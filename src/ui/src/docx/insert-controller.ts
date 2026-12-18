@@ -60,12 +60,8 @@ import { syncInstalledRibbonTabs } from '../ribbon/add-in-tabs';
 import { loadWordAddInSelection } from './add-in-selection-loader';
 import { insertTextBox, selectedTextBox, updateTextBox } from './text-box-commands';
 import { focusView } from './focus-view';
-import {
-	changePicture,
-	changePictureFromClipboard,
-	refuseRestricted,
-	type PictureChangeHost,
-} from './picture-change';
+import type { PictureChangeHost } from './picture-change';
+import { pictureCopyPlugin } from './picture-copy';
 import { lazyDialog } from './lazy-dialog';
 import type { FormatDialog } from './font-dialog';
 import { updateBodyFields } from './body-fields';
@@ -145,6 +141,7 @@ export class InsertController {
 						stageMedia: (name, part) => host.stageMedia?.(name, part),
 						pendingMedia: this.pendingMedia,
 						refresh: () => host.refresh?.(),
+						protection: () => this.host.model().protection,
 						canEdit: () => Boolean(host.view()?.editable),
 						locale: () => this.locale,
 						restoreFocus: () => focusView(host.view()),
@@ -160,7 +157,7 @@ export class InsertController {
 		this.changeInput.addEventListener('change', () => {
 			const file = this.changeInput.files?.[0];
 			this.changeInput.value = '';
-			if (file) void changePicture(this.pictureChangeHost(), file);
+			if (file) void this.changePicture(file);
 		});
 		this.bulletInput = document.createElement('input');
 		this.bulletInput.type = 'file';
@@ -250,11 +247,10 @@ export class InsertController {
 				this.pictureDialog.open(selection.from);
 		} else if (action.type === 'picture' && action.key === 'changePicture') {
 			if (action.value === 'file') this.changeInput.click();
-			else void changePictureFromClipboard(this.pictureChangeHost());
+			else void this.changePicture();
 		} else if (action.type === 'picture' && action.key === 'compress') {
 			if (editable && view && selectedPicturePos(view.state) !== undefined)
 				this.compressDialog.open();
-			else if (view) refuseRestricted(this.pictureChangeHost());
 		} else if (action.type === 'picture') {
 			const pos = view && selectedPicturePos(view.state);
 			if (!view || !editable || pos === undefined) return true;
@@ -344,6 +340,10 @@ export class InsertController {
 			wordPicturesPlugin(this.host, this.pendingMedia, (view, html, text, fallback) => {
 				const pictures = stageWordPictures(view, html, fallback) ?? [];
 				pastePayload(view, { html, text, pictures }, 'source');
+			}),
+			pictureCopyPlugin({
+				...this.pictureChangeHost(),
+				media: (partName) => this.host.mediaBytes?.(partName),
 			}),
 			pictureClipboardPlugin(
 				(view) => view === this.host.view(),
@@ -602,6 +602,21 @@ export class InsertController {
 			);
 			if (file && this.host.view() === view && view.editable && selection.eq(view.state.selection))
 				await this.insertPictureFile(file);
+		} catch (cause) {
+			this.host.reportError(cause instanceof Error ? cause : new Error(String(cause)));
+		}
+	}
+
+	/** Change Picture to `file`, or to the picture on the clipboard. */
+	private async changePicture(file?: File): Promise<void> {
+		// The picture selected now: the selection can move while the command loads.
+		const chosen = this.host.view()?.state;
+		try {
+			const command = await import('./picture-change');
+			const host = this.pictureChangeHost();
+			await (file
+				? command.changePicture(host, file, chosen)
+				: command.changePictureFromClipboard(host, chosen));
 		} catch (cause) {
 			this.host.reportError(cause instanceof Error ? cause : new Error(String(cause)));
 		}

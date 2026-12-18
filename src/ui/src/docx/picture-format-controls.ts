@@ -159,7 +159,7 @@ export function syncPictureControls(
 	node: ProseMirrorNode | null,
 	locale: EditorLocale,
 ): void {
-	const legacy = node?.attrs.vmlFloat || node?.attrs.vmlPicture;
+	const legacy = node?.attrs.vmlFloat || node?.attrs.vmlPicture || node?.attrs.signatureLine;
 	for (const group of panel.querySelectorAll<HTMLElement>('[data-picture-format]')) {
 		for (const control of group.querySelectorAll<
 			HTMLInputElement | HTMLSelectElement | HTMLButtonElement

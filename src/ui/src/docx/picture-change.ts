@@ -3,21 +3,28 @@
 // The new image is read and checked first (type by content, bytes and pixels bounded); the editor
 // may have moved on by then, so the edit applies only to the same picture in the same document.
 import { replacePictureImage } from 'ooxml-core/docx';
-import { editRestrictionOf, trackChangesPluginKey, wordYjsPluginKey } from 'ooxml-core/docx/ui';
+import { wordYjsPluginKey } from 'ooxml-core/docx/ui';
 import { inspectRasterImage, RASTER_IMAGE_LIMITS } from 'ooxml-core/drawingml';
-import type { PendingMediaPart } from 'ooxml-core/docx';
+import type { DocumentModel, PendingMediaPart } from 'ooxml-core/docx';
 import { closeHistory } from 'prosemirror-history';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { pictureSize, readBytes } from './picture-commands';
 import { pictureOf, selectedPicturePos } from './picture-format-commands';
+import {
+	canReplaceImage,
+	editableTargets,
+	locatePicture,
+	showRefusal,
+	sourceAttrs,
+} from './picture-image-edit';
 import { translate, type EditorLocale } from './localization';
 
 export interface PictureChangeHost {
 	view(): EditorView | undefined;
 	locale(): EditorLocale;
 	/** The document's protection, to name it when it is what refuses the command. */
-	protection(): Parameters<typeof editRestrictionOf>[0];
+	protection(): DocumentModel['protection'];
 	newMediaPartName(contentType: string): string;
 	stageMedia(partName: string, part: PendingMediaPart): void;
 	pendingMedia: Map<string, PendingMediaPart>;
@@ -48,50 +55,38 @@ export async function readReplacement(
 	};
 }
 
-/** Refuses an edit in a document that is read-only; when protection is the reason, says so. */
-export function refuseRestricted(host: PictureChangeHost): false {
-	if (editRestrictionOf(host.protection()))
-		host.reportError(
-			new Error(translate(host.locale(), 'Editing is restricted by document protection')),
-		);
-	return false;
-}
-
-/** Changes the selected picture to `source`; false when nothing changed. */
-export async function changePicture(host: PictureChangeHost, source: Blob): Promise<boolean> {
+/**
+ * Changes the picture selected in `chosen`, the editor as it was when the user gave the command, to
+ * `source`; false when nothing changed.
+ */
+export async function changePicture(
+	host: PictureChangeHost,
+	source: Blob,
+	chosen = host.view()?.state,
+): Promise<boolean> {
 	const view = host.view();
-	if (!view || view.isDestroyed) return false;
+	if (!view || !chosen || view.isDestroyed) return false;
 	const locale = host.locale();
-	const start = selectedPicturePos(view.state);
-	if (start === undefined) return false;
-	if (!view.editable) {
-		if (editRestrictionOf(host.protection()))
-			host.reportError(
-				new Error(translate(locale, 'Editing is restricted by document protection')),
-			);
+	const pos = selectedPicturePos(chosen);
+	if (pos === undefined || !view.editable) return false;
+	const { doc } = chosen;
+	const target = { node: doc.nodeAt(pos)!, pos };
+	const { node } = target;
+	if (!canReplaceImage(node)) return false;
+	const refused = async () => {
+		await showRefusal(view, host.protection(), locale);
 		return false;
-	}
-	const node = view.state.doc.nodeAt(start)!;
-	// A picture another author deleted is not there to change; a legacy VML picture has no blip.
-	if (
-		node.attrs.vmlFloat ||
-		node.attrs.vmlPicture ||
-		node.marks.some((m) => m.type.name === 'deletion')
-	)
-		return false;
+	};
 	try {
+		if (!editableTargets(chosen, [target]).length) return await refused();
 		const next = await readReplacement(source, locale);
+		// Another document, the editor gone, or the selection moved to another picture meanwhile.
+		if (host.view() !== view || view.isDestroyed || !view.editable) return false;
+		const at = locatePicture(target, doc, view.state.doc);
 		const { selection } = view.state;
-		// Another document, the editor gone, or the selection moved to something else meanwhile.
-		if (
-			host.view() !== view ||
-			view.isDestroyed ||
-			!view.editable ||
-			!(selection instanceof NodeSelection) ||
-			selection.node !== node
-		)
+		if (at === undefined || !(selection instanceof NodeSelection) || selection.from !== at)
 			return false;
-		const pos = selection.from;
+		if (!editableTargets(view.state, [{ node, pos: at }]).length) return await refused();
 		const partName = host.newMediaPartName(next.part.contentType);
 		const image = replacePictureImage(pictureOf(node), {
 			partName,
@@ -103,8 +98,9 @@ export async function changePicture(host: PictureChangeHost, source: Blob): Prom
 		host.pendingMedia.set(partName, next.part);
 		const history = wordYjsPluginKey.getState(view.state);
 		history?.stopCapturing();
-		const tr = view.state.tr.setNodeMarkup(pos, undefined, {
+		const tr = view.state.tr.setNodeMarkup(at, undefined, {
 			...node.attrs,
+			...sourceAttrs(node),
 			partName,
 			contentType: image.contentType,
 			svgPartName: null,
@@ -114,20 +110,13 @@ export async function changePicture(host: PictureChangeHost, source: Blob): Prom
 		});
 		view.dispatch(closeHistory(tr));
 		// With track changes on, the old picture stays as a deletion beside the new, inserted one.
-		// The new one is a picture of its own, so it no longer names the old picture's relationship.
-		let shown = pos;
-		view.state.doc.descendants((child, at) => {
-			if (child.type.name === 'image' && child.attrs.partName === partName) shown = at;
-			return child.type.name !== 'image';
+		let shown: number | undefined;
+		view.state.doc.descendants((child, childPos) => {
+			if (child.attrs.partName === partName) shown = childPos;
+			return shown === undefined;
 		});
-		const now = view.state.doc.nodeAt(shown);
-		const tracked = shown !== pos;
-		const fresh = view.state.tr;
-		if (tracked && now)
-			fresh
-				.setNodeMarkup(shown, undefined, { ...now.attrs, relId: '' })
-				.setMeta(trackChangesPluginKey, { tracked: true });
-		view.dispatch(fresh.setSelection(NodeSelection.create(fresh.doc, shown)));
+		if (shown === undefined) return await refused();
+		view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, shown)));
 		history?.stopCapturing();
 		host.refresh?.();
 		return true;
@@ -147,7 +136,10 @@ export async function clipboardPicture(): Promise<Blob | undefined> {
 	return undefined;
 }
 
-export async function changePictureFromClipboard(host: PictureChangeHost): Promise<boolean> {
+export async function changePictureFromClipboard(
+	host: PictureChangeHost,
+	chosen = host.view()?.state,
+): Promise<boolean> {
 	let blob: Blob | undefined;
 	try {
 		blob = await clipboardPicture();
@@ -159,5 +151,5 @@ export async function changePictureFromClipboard(host: PictureChangeHost): Promi
 		host.reportError(new Error(translate(host.locale(), 'The clipboard has no picture.')));
 		return false;
 	}
-	return changePicture(host, blob);
+	return changePicture(host, blob, chosen);
 }

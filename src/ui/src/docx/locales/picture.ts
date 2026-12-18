@@ -67,6 +67,12 @@ const formatStrings = {
 		'El Portapapeles no contiene ninguna imagen.',
 		'剪贴板中没有图片。',
 	],
+	'A picture could not be pasted: copy it again.': [
+		'Une image n’a pas pu être collée : copiez-la à nouveau.',
+		'Ein Bild konnte nicht eingefügt werden: Kopieren Sie es erneut.',
+		'No se pudo pegar una imagen: cópiela de nuevo.',
+		'无法粘贴图片：请重新复制。',
+	],
 	Brightness: ['Luminosité', 'Helligkeit', 'Brillo', '亮度'],
 	Contrast: ['Contraste', 'Kontrast', 'Contraste', '对比度'],
 } as const;

@@ -61,6 +61,8 @@ export const imageNodeSpec: NodeSpec = {
 		relId: { default: '' },
 		partName: { default: '' },
 		contentType: { default: '' },
+		/** The part a picture was read with, once its image was changed. */
+		sourcePartName: { default: null },
 		widthPx: { default: 96 },
 		heightPx: { default: 96 },
 		altText: { default: null },
@@ -119,6 +121,7 @@ export const imageNodeSpec: NodeSpec = {
 				relId: (el as HTMLElement).dataset.relId || '',
 				partName: (el as HTMLElement).dataset.partName || '',
 				contentType: (el as HTMLElement).dataset.contentType || '',
+				sourcePartName: (el as HTMLElement).dataset.sourcePart || null,
 				widthPx: Number((el as HTMLElement).dataset.widthPx) || 96,
 				heightPx: Number((el as HTMLElement).dataset.heightPx) || 96,
 				altText: (el as HTMLElement).getAttribute('alt') || null,
@@ -154,6 +157,9 @@ export const imageNodeSpec: NodeSpec = {
 							'data-rel-id': node.attrs.relId,
 							'data-part-name': node.attrs.partName,
 							'data-content-type': node.attrs.contentType,
+							...(node.attrs.sourcePartName
+								? { 'data-source-part': node.attrs.sourcePartName }
+								: {}),
 							'data-width-px': String(node.attrs.widthPx),
 							'data-height-px': String(node.attrs.heightPx),
 							'data-anchored': node.attrs.anchored ? '1' : '0',

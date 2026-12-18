@@ -62,6 +62,11 @@ export interface InlineImage {
 	/** Package part name holding the image bytes, e.g. `word/media/image1.png`. */
 	partName: string;
 	contentType: string;
+	/**
+	 * The part this picture was read with, when its image was changed since (Change Picture,
+	 * Compress Pictures): with `relId` it names the drawing the save writes the new image into.
+	 */
+	sourcePartName?: string;
 	/** Shared source-backed crop, placement and ordered picture effects. */
 	pictureFill?: Extract<import('../drawingml/types').DrawingFill, { kind: 'picture' }>;
 	/** DrawingML effect list (`pic:spPr/a:effectLst`), e.g. picture drop shadows. */

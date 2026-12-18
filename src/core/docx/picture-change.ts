@@ -26,14 +26,43 @@ export interface ReplacementPicture {
 const SAME_ASPECT = 0.01;
 
 /**
- * A copy of `image` showing `next`. It keeps its source relationship id, which is how the save
- * finds the drawing to patch; the writer gives it a relationship of its own to the new part, so
- * other pictures that share the old part keep it.
+ * Whether the image of a picture can be replaced and saved: a picture drawn with DrawingML, an
+ * online video's poster included. Legacy VML pictures, signature lines, watermarks, ink, charts,
+ * shapes and the previews of embedded objects and 3-D models have no image of their own to change.
+ */
+export function canReplacePictureImage(image: InlineImage): boolean {
+	return Boolean(
+		image.partName &&
+		!image.vmlFloat &&
+		!image.vmlPicture &&
+		!image.payload &&
+		!image.shape &&
+		!image.unsupported &&
+		!image.ink &&
+		!image.legacyInk &&
+		!image.watermark &&
+		!image.pictureWatermark &&
+		!image.signatureLine,
+	);
+}
+
+/** What marks `image` as read from its present part, for a copy of it that shows another one. */
+export const pictureSourceMark = ({
+	relId,
+	partName,
+	sourcePartName = relId ? partName : undefined,
+}: Pick<InlineImage, 'relId' | 'partName' | 'sourcePartName'>): { sourcePartName?: string } =>
+	sourcePartName ? { sourcePartName } : {};
+
+/**
+ * A copy of `image` showing `next`. It keeps its relationship id and the part it was read with,
+ * which is how the save finds the drawing to patch; the writer gives it a relationship of its own
+ * to the new part, so other pictures that share the old part keep it.
  */
 export function replacePictureImage(image: InlineImage, next: ReplacementPicture): InlineImage {
 	if (image.vmlFloat || image.vmlPicture)
 		throw new Error('This edit is unavailable for legacy VML pictures.');
-	if (!image.pictureFill || image.unsupported || image.payload || image.shape || !image.partName)
+	if (!image.pictureFill || !canReplacePictureImage(image))
 		throw new Error('Only a picture can be changed.');
 	const { svgPartName: _old, ...rest } = image;
 	const measured = next.widthPx > 0 && next.heightPx > 0;
@@ -56,6 +85,7 @@ export function replacePictureImage(image: InlineImage, next: ReplacementPicture
 	}
 	return {
 		...rest,
+		...pictureSourceMark(image),
 		partName: next.partName,
 		contentType: next.contentType,
 		...(next.svgPartName ? { svgPartName: next.svgPartName } : {}),

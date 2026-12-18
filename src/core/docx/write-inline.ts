@@ -15,6 +15,7 @@ import {
 
 import { createRun } from './write-run';
 import { createContentControl, resetContentControl } from './write-content-control';
+import { changedPictureSources } from './changed-picture-sources';
 import { inlineSourceLookup } from './inline-source';
 import { takeSimpleFieldCommentEdges } from './simple-field-comments';
 import { writeFieldFlags } from './field-flags';
@@ -31,6 +32,8 @@ import type { PlacedRun } from './inline-markers';
 import type { InlineSlot } from './inline-slots';
 import { convertToDeleteText, revisionWrapper } from './write-revisions';
 import { getW, makeW, REL_NS, WORD_NS, type XmlDocument, type XmlElement } from './xml';
+
+const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
 
 function setW(element: XmlElement, local: string, value: string): void {
 	element.setAttributeNS(WORD_NS, `w:${local}`, value);
@@ -156,7 +159,19 @@ export function buildInlineContent(
 	// Ranges continuing from an earlier paragraph or into a later one open or close there instead.
 	const { opens, closes } = rangeEdges(runs, ranges);
 	const runAt = (at: number) => expectDefined(runs[at], `run ${at}`);
-	const sourceFor = inlineSourceLookup(runs, base);
+	const changed = changedPictureSources(runs, base);
+	const sourceFor = inlineSourceLookup(runs, base, changed);
+	// A changed picture beside the one it came from is written over a copy of that one's drawing,
+	// taken before any run is written.
+	const drawingCopies = new Map(
+		[...(changed?.copies ?? [])].flatMap(([index, at]) => {
+			const copy = slots[at]?.element?.cloneNode(true) as XmlElement | undefined;
+			if (!copy || !allocator) return [];
+			for (const properties of Array.from(copy.getElementsByTagNameNS(WP_NS, 'docPr')))
+				properties.setAttribute('id', allocator.docPrIds.next());
+			return [[index, { copy, source: base?.[at] }] as const];
+		}),
+	);
 	const placed: PlacedRun[] = [];
 	const containers = new Map<XmlElement, Set<XmlElement>>();
 	const sourceIndexes: (number | undefined)[] = [];
@@ -176,6 +191,18 @@ export function buildInlineContent(
 	};
 	const runNodesAt = (index: number, sourceIndex: number | undefined) => {
 		const run = runAt(index);
+		const drawing = drawingCopies.get(index);
+		if (drawing)
+			return runNodes(
+				doc,
+				run,
+				drawing.source,
+				drawing.copy,
+				opens.get(index) ?? [],
+				closes.get(index) ?? [],
+				allocator,
+				styles,
+			);
 		const at = anew.has(index) ? undefined : sourceIndex;
 		const source = at === undefined ? undefined : base?.[at];
 		const old = at === undefined ? undefined : slots[at]?.element;

@@ -78,6 +78,7 @@ async function open(settings?: string) {
 			configurable: true,
 			value: [new File([bytes.slice()], name, { type })],
 		});
+		await import('./picture-change');
 		input.dispatchEvent(new Event('change'));
 		await new Promise((resolve) => setTimeout(resolve, 20));
 	};

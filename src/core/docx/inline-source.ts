@@ -1,18 +1,24 @@
+import { changedPictureSources } from './changed-picture-sources';
 import type { InlineImage, TextRun } from './model';
 
 /**
- * A media relationship identifies the source drawing independently of preceding text runs. A
- * picture whose image was changed (Change Picture) keeps its source relationship id, so it still
- * finds its drawing although it now names another part.
+ * Whether two pictures were read from the same image of the same part, by relationship id and part
+ * name: ids alone are local to a part, so a picture pasted from a header may share one with the
+ * body's. A picture whose image was changed names the part it was read with in `sourcePartName`.
  */
 export function samePictureSource(a: InlineImage | undefined, b: InlineImage | undefined): boolean {
-	if (!a?.partName || !b?.partName) return false;
-	return a.relId === b.relId && (a.partName === b.partName || a.relId !== '');
+	return (
+		!!a?.partName &&
+		!!b?.partName &&
+		a.relId === b.relId &&
+		(a.sourcePartName ?? a.partName) === (b.sourcePartName ?? b.partName)
+	);
 }
 
 export function inlineSourceLookup(
 	runs: TextRun[],
 	base: TextRun[] | undefined,
+	changed = changedPictureSources(runs, base),
 ): (index: number) => number | undefined {
 	const usedPictures = new Set<number>();
 	const usedDrawings = new Set<number>();
@@ -76,6 +82,7 @@ export function inlineSourceLookup(
 		if (run.image && base?.[index]?.image?.ink) return undefined;
 		if (run.image && !run.image.partName) return drawingSource(index);
 		if (!run.image?.partName) return index;
+		if (changed?.sources.has(index)) return changed.sources.get(index);
 		const candidates = (base ?? []).flatMap((source, at) =>
 			samePictureSource(source.image, run.image) ? [at] : [],
 		);

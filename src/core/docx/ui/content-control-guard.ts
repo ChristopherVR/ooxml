@@ -75,6 +75,19 @@ function changesAttributesOnly(step: RangeStep, doc: ProseMirrorNode): boolean {
 	);
 }
 
+/** The picture `step` gives other attributes to: a leaf is replaced whole, in the control it was in. */
+function changedPicture(step: RangeStep, doc: ProseMirrorNode): ProseMirrorNode | undefined {
+	if (!(step instanceof ReplaceStep)) return undefined;
+	const next = step.slice.content.firstChild;
+	const node = next?.type.name === 'image' ? doc.nodeAt(step.from) : null;
+	if (!node || node.type !== next!.type || step.slice.content.childCount !== 1) return undefined;
+	const control = inlineRunProperties(node).contentControl;
+	return step.to - step.from === node.nodeSize &&
+		sameControl(control, inlineRunProperties(next!).contentControl)
+		? node
+		: undefined;
+}
+
 /** Whether two controls have one id: the same control, whatever kind and lock either holds. */
 function sameId(left: unknown, right: unknown): boolean {
 	const id = (left as { id?: unknown } | null)?.id;
@@ -183,15 +196,15 @@ export function violatesControlLock(
 	formatting = false,
 ): boolean {
 	const locked = locksFor(state.doc);
+	// An inline atom keeps its control with its run properties rather than as a mark.
+	const lockedAtom = (node: ProseMirrorNode | null | undefined) =>
+		Boolean(node && isContentControlLocked(inlineRunProperties(node).contentControl, 'content'));
 	return tr.steps.some((step, index) => {
 		if (formatting && changesFormattingOnly(step, tr.docs[index]!, tr.docs[index + 1] ?? tr.doc))
 			return false;
 		const before = tr.mapping.slice(0, index);
 		if (step instanceof AttrStep) {
-			// An inline atom keeps its control with its run properties rather than as a mark.
-			const node = tr.docs[index]?.nodeAt(step.pos);
-			if (node && isContentControlLocked(inlineRunProperties(node).contentControl, 'content'))
-				return true;
+			if (lockedAtom(tr.docs[index]?.nodeAt(step.pos))) return true;
 			return locked.some(
 				(occurrence) =>
 					isContentControlLocked(occurrence.spans[0]!.control, 'content') &&
@@ -199,10 +212,13 @@ export function violatesControlLock(
 					step.pos < before.map(occurrence.to, -1),
 			);
 		}
-		if (!locked.length || !isRangeStep(step)) return false;
+		if (!isRangeStep(step)) return false;
 		const { from, to } = step as { from: number; to: number };
 		const inserts = from === to;
 		const kept = changesAttributesOnly(step, tr.docs[index]!);
+		const picture = changedPicture(step, tr.docs[index]!);
+		if (lockedAtom(picture)) return true;
+		if (!locked.length) return false;
 		return locked.some((occurrence) => {
 			const span = occurrence.spans[0]!;
 			const spanFrom = before.map(occurrence.from, 1);

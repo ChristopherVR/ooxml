@@ -517,7 +517,8 @@ function writeImageRun(
 	if (
 		base &&
 		oldDrawing &&
-		(sameUnderlyingImage(base, image) || retargetPicture(oldDrawing, base, image, allocator))
+		(sameUnderlyingImage(base, image) ||
+			retargetPicture(oldDrawing, oldContainer, base, image, allocator))
 	) {
 		// A floating object keeps its VML source: only its frame and position are patched.
 		if (base.vmlFloat && isOleDrawing(oldDrawing)) {

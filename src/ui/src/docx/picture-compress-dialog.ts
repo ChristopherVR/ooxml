@@ -9,14 +9,16 @@ import {
 	onDialogDismiss,
 	setDialogOpen,
 } from './dialog-shell';
+import type { DocumentModel } from 'ooxml-core/docx';
 import type { FormatDialog } from './font-dialog';
 import type { EditorLocale } from './localization';
 import { canvasRasterCodec } from './canvas-raster-codec';
+import { refusalReason } from './picture-image-edit';
 import {
 	DEFAULT_COMPRESS_PPI,
 	compressPictures,
 	pictureTargets,
-	uncompressibleCount,
+	planCompression,
 	type PictureCompressHost,
 } from './picture-compress';
 
@@ -34,6 +36,7 @@ const en = {
 	working: 'Compressing…',
 	done: 'Pictures compressed: {n}. Skipped: {m}. Saved: {size}.',
 	changed: 'The document changed while the pictures were compressed, so nothing was changed.',
+	refused: 'Pictures that cannot be edited: {n}.',
 } as const;
 type Key = keyof typeof en;
 const from = (values: string[]): Record<Key, string> =>
@@ -57,6 +60,7 @@ const strings: Record<EditorLocale, Record<Key, string>> = {
 		'Compression en cours…',
 		'Images compressées : {n}. Ignorées : {m}. Économisé : {size}.',
 		'Le document a changé pendant la compression, rien n’a été modifié.',
+		'Images non modifiables : {n}.',
 	]),
 	de: from([
 		'Bilder komprimieren',
@@ -72,6 +76,7 @@ const strings: Record<EditorLocale, Record<Key, string>> = {
 		'Wird komprimiert…',
 		'Komprimierte Bilder: {n}. Übersprungen: {m}. Eingespart: {size}.',
 		'Das Dokument hat sich während der Komprimierung geändert, daher wurde nichts geändert.',
+		'Nicht bearbeitbare Bilder: {n}.',
 	]),
 	es: from([
 		'Comprimir imágenes',
@@ -87,6 +92,7 @@ const strings: Record<EditorLocale, Record<Key, string>> = {
 		'Comprimiendo…',
 		'Imágenes comprimidas: {n}. Omitidas: {m}. Ahorrado: {size}.',
 		'El documento cambió durante la compresión, por lo que no se modificó nada.',
+		'Imágenes que no se pueden editar: {n}.',
 	]),
 	'zh-CN': from([
 		'压缩图片',
@@ -102,6 +108,7 @@ const strings: Record<EditorLocale, Record<Key, string>> = {
 		'正在压缩…',
 		'已压缩的图片：{n}。已跳过：{m}。节省：{size}。',
 		'压缩期间文档已更改，因此未做任何更改。',
+		'无法编辑的图片：{n}。',
 	]),
 };
 
@@ -117,6 +124,7 @@ const fill = (text: string, values: Record<string, string | number>) =>
 
 export interface PictureCompressDialogHost extends PictureCompressHost {
 	canEdit(): boolean;
+	protection(): DocumentModel['protection'];
 	locale(): EditorLocale;
 	restoreFocus(): void;
 }
@@ -159,14 +167,21 @@ export function createPictureCompressDialog(host: PictureCompressDialogHost): Fo
 			input.setAttribute('aria-label', text[key]);
 		}
 	};
+	/** How many pictures the user may not edit, and why. */
+	const refusal = (count: number) =>
+		count
+			? ` ${fill(t().refused, { n: count })} ${refusalReason(host.protection(), host.locale())}`
+			: '';
 	const plan = () => {
 		const view = host.view();
 		const targets = view ? pictureTargets(view, only.input.checked) : [];
-		const skipped = uncompressibleCount(targets);
+		const { compress, unsuitable, refused } = view
+			? planCompression(view, targets)
+			: { compress: [], unsuitable: 0, refused: 0 };
 		status.textContent = targets.length
-			? fill(t().plan, { n: targets.length - skipped, m: skipped })
+			? fill(t().plan, { n: compress.length, m: unsuitable }) + refusal(refused)
 			: t().none;
-		ok.disabled = targets.length - skipped <= 0;
+		ok.disabled = !compress.length;
 	};
 	const hide = () => {
 		finished = false;
@@ -191,14 +206,21 @@ export function createPictureCompressDialog(host: PictureCompressDialogHost): Fo
 		status.textContent = t().working;
 		only.input.disabled = crop.input.disabled = true;
 		for (const { input } of radios) input.disabled = true;
-		const report = await compressPictures(
-			{ ...host, codec: canvasRasterCodec },
-			view,
-			targets,
-			choice,
-			controller.signal,
-		);
-		if (controller.signal.aborted && !isDialogOpen(element)) return;
+		let report: Awaited<ReturnType<typeof compressPictures>>;
+		try {
+			report = await compressPictures(
+				{ ...host, codec: canvasRasterCodec },
+				view,
+				targets,
+				choice,
+				controller.signal,
+			);
+		} catch (cause) {
+			report = { compressed: 0, skipped: targets.length, refused: 0, bytesSaved: 0 };
+			report.error = cause instanceof Error ? cause : new Error(String(cause));
+		}
+		// Closed meanwhile, and perhaps opened again for another run.
+		if (running !== controller) return;
 		running = undefined;
 		if (report.aborted) {
 			status.textContent = t().changed;
@@ -210,7 +232,10 @@ export function createPictureCompressDialog(host: PictureCompressDialogHost): Fo
 			report.bytesSaved >= 1048576
 				? `${kb.format(report.bytesSaved / 1048576)} MB`
 				: `${kb.format(report.bytesSaved / 1024)} KB`;
-		status.textContent = fill(t().done, { n: report.compressed, m: report.skipped, size });
+		status.textContent =
+			fill(t().done, { n: report.compressed, m: report.skipped, size }) +
+			refusal(report.refused) +
+			(report.error ? ` ${report.error.message}` : '');
 		// The result stays on screen until OK closes the dialog.
 		finished = true;
 		ok.disabled = false;

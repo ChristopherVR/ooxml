@@ -3326,10 +3326,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `docx/picture-format.test.ts`), complete effect preset menus, Picture Layout and direct frame
       edits on legacy VML pictures. Change Picture (file and clipboard) and Compress Pictures work
       (`docx/picture-change.test.ts`, `docx/picture-compress.test.ts`,
-      `e2e/docx/picture-change.spec.ts`); open: Compress with "Apply only to this picture" off
-      covers the pictures of the part being edited (body, or the open header, footer or note), not
-      the whole document, and accepting a tracked Change Picture leaves the old image part in the
-      package, as deleting any picture does.
+      `docx/picture-sources.test.ts`, `docx/picture-image-edit.test.ts`,
+      `drawingml/raster-resample.test.ts`, `e2e/docx/picture-change.spec.ts`): in the body, table
+      cells, headers, footers and notes, for online video posters too, and refused with a message
+      under protection, in locked content controls and for VML pictures and signature lines. The
+      size rule of Change Picture (the same proportions keep size and crop, anything else fits
+      inside the old frame) is a guess: no Microsoft statement of Word's rule was found and it was
+      not measured in Word. Open: pictures in comments and text boxes cannot be selected, so
+      neither command reaches them; Compress with "Apply only to this picture" off covers the
+      pictures of the part being edited (body, or the open header, footer or note), not the whole
+      document; a picture whose colour profile does not fit the result (CMYK, gray, damaged) is
+      skipped; accepting a tracked Change Picture leaves the old image part in the package, as
+      deleting any picture does; and a picture copied to another document brings its image along
+      only between editors on one page (between tabs it is left out, with a message).
 - [x] **P2** Draw tab: drawing, the eraser, the lasso, Ink to Shape, Ink Replay and the clipboard
       work and save as Word ink (`docx/ink.test.ts`, `e2e/docx/draw-tab.spec.ts`). The Ruler
       (Stencils) lies on the pages as in PowerPoint and Excel (shared `office-ui-ink-canvas`),
