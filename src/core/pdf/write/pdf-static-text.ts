@@ -5,6 +5,7 @@ import {
 	type PdfPairKerning,
 } from './pdf-embedded-font';
 import { encodeWinAnsi, pdfBaseFont, pdfTextWidth } from './pdf-fonts';
+import { RankedPdfFontSet } from './pdf-ranked-font-set';
 import type { PdfVectorPage } from './pdf-vector';
 
 export interface StaticPdfFontOptions {
@@ -25,7 +26,8 @@ export function staticPdfFonts(
 			face,
 		]),
 	);
-	return new PdfFontSet(options.fonts, {
+	// The fonts and substitutions are fixed for the export: each family and style is ranked once.
+	return new RankedPdfFontSet(options.fonts, {
 		embedAll: options.pdfA === true,
 		truncateWidths: options.truncateWidths === true,
 		...(pairKerning && { pairKerning }),
