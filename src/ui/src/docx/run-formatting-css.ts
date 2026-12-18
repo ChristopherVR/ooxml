@@ -65,7 +65,9 @@ export function runFormattingCss(
 		direct.imprint === false
 	)
 		css.push('text-shadow:none;-webkit-text-stroke:0;-webkit-text-fill-color:currentColor');
-	if (formatting.fontSize) css.push(`font-size:${runFontSizePt(formatting.fontSize, script)}pt`);
+	// A size can come from a collaboration peer: only a number may reach the CSS.
+	if (Number.isFinite(formatting.fontSize) && formatting.fontSize)
+		css.push(`font-size:${runFontSizePt(formatting.fontSize, script)}pt`);
 	if (formatting.verticalAlign && direct.verticalAlign === undefined)
 		css.push(
 			`vertical-align:${formatting.verticalAlign === 'baseline' ? 'baseline' : formatting.verticalAlign === 'superscript' ? 'super' : 'sub'}`,

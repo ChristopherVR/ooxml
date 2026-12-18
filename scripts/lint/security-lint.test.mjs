@@ -134,6 +134,11 @@ describe('security lint rules', () => {
 			'import { finiteNumberText } from \'./finite\'; export function svg(width: number) { return `<svg width="${finiteNumberText(width)}"/>`; }',
 		],
 		[
+			'no-unchecked-pasted-json',
+			"export const rule = { getAttrs: (el: HTMLElement) => { try { return { props: JSON.parse((el as HTMLElement).dataset.runProps || 'null') }; } catch { return false; } } };",
+			"export const rule = { getAttrs: (el: HTMLElement) => ({ props: clean(JSON.parse(el.getAttribute('data-x') ?? 'null')) }) }; export const read = (el: HTMLElement) => JSON.parse(el.dataset.own!);",
+		],
+		[
 			'no-super-linear-backtracking',
 			'export const f = (x: string) => /r="(\\w*?)(\\d+)"/.test(x);',
 			'export const f = (x: string) => /r="([A-Z]*)(\\d+)"/.test(x);',

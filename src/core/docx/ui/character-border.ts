@@ -16,6 +16,10 @@ export function characterBorderShown(border: TableBorderSide | undefined): boole
 	return !!border && border.style !== 'none' && border.style !== 'nil';
 }
 
+/** A border can come from a collaboration peer: only a finite number may reach the CSS. */
+const points = (value: unknown, fallback: number): number =>
+	typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+
 const CSS_STYLES: Record<string, string> = {
 	double: 'double',
 	dotted: 'dotted',
@@ -35,13 +39,14 @@ const CSS_STYLES: Record<string, string> = {
 export function characterBorderStyle(border: TableBorderSide | undefined): string {
 	if (!characterBorderShown(border)) return '';
 	const side = border!;
-	const width = Math.max(0.25, (side.sizeEighthPoints ?? 4) / 8);
+	const width = Math.max(0.25, points(side.sizeEighthPoints, 4) / 8);
 	const style = CSS_STYLES[side.style ?? 'single'] ?? 'solid';
 	const color =
 		side.color && /^#?[0-9a-f]{6}$/i.test(side.color)
 			? `#${side.color.replace(/^#/, '')}`
 			: 'currentColor';
 	const css = [`border:${width}pt ${style} ${color}`];
-	if (side.spacePoints) css.push(`padding:0 ${side.spacePoints}pt`);
+	const space = points(side.spacePoints, 0);
+	if (space > 0) css.push(`padding:0 ${space}pt`);
 	return css.join(';');
 }

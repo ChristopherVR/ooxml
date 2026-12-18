@@ -30,7 +30,8 @@
 		"security/no-exponential-regexp": "error",
 		"security/no-adjacent-overlapping-runs": "error",
 		"security/no-unchecked-resource-src": "error",
-		"security/no-raw-markup-attribute": "error"
+		"security/no-raw-markup-attribute": "error",
+		"security/no-unchecked-pasted-json": "error"
 	},
 	"ignorePatterns": [
 		"**/dist/**",
@@ -55,7 +56,8 @@
 				"security/no-unanchored-trailing-match": "off",
 				"security/no-adjacent-overlapping-runs": "off",
 				"security/no-unchecked-resource-src": "off",
-				"security/no-raw-markup-attribute": "off"
+				"security/no-raw-markup-attribute": "off",
+				"security/no-unchecked-pasted-json": "off"
 			}
 		},
 		{

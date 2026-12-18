@@ -4,6 +4,7 @@ import {
 	inlineRunProperties,
 	inlineRunPropertiesDomAttrs,
 } from './inline-run-properties';
+import { runFormatFromData } from './run-properties-data';
 import { formFieldNodeDisplay, formFieldOfNode } from './form-field-commands';
 
 /** A line break carries its own run properties through element-based collaboration mappings. */
@@ -17,7 +18,7 @@ export const hardBreakNodeSpec: NodeSpec = {
 	parseDOM: [
 		{
 			tag: 'br',
-			getAttrs: (el) => ({ format: (el as HTMLElement).dataset.runProperties ?? null }),
+			getAttrs: (el) => ({ format: runFormatFromData((el as HTMLElement).dataset.runProperties) }),
 		},
 	],
 	toDOM: (node) => ['br', inlineRunPropertiesDomAttrs(node)],
@@ -36,7 +37,7 @@ export const pageBreakNodeSpec: NodeSpec = {
 			tag: 'span[data-docx-break]',
 			getAttrs: (el) => ({
 				kind: (el as HTMLElement).dataset.docxBreak === 'column' ? 'column' : 'page',
-				format: (el as HTMLElement).dataset.runProperties ?? null,
+				format: runFormatFromData((el as HTMLElement).dataset.runProperties),
 			}),
 		},
 	],
@@ -77,7 +78,7 @@ export const noteReferenceNodeSpec: NodeSpec = {
 			priority: 60,
 			getAttrs: (el) => ({
 				kind: (el as HTMLElement).dataset.docxNoteKind === 'endnote' ? 'endnote' : 'footnote',
-				format: (el as HTMLElement).dataset.runProperties ?? null,
+				format: runFormatFromData((el as HTMLElement).dataset.runProperties),
 				id: (el as HTMLElement).dataset.docxNoteId || '',
 				number: Number((el as HTMLElement).textContent) || 1,
 				customMark: (el as HTMLElement).dataset.docxCustomMark ?? null,
@@ -126,7 +127,7 @@ export const fieldMarkerNodeSpec: NodeSpec = {
 			tag: 'span[data-field-marker]',
 			getAttrs: (el) => ({
 				kind: (el as HTMLElement).dataset.fieldMarker || 'begin',
-				format: (el as HTMLElement).dataset.runProperties ?? null,
+				format: runFormatFromData((el as HTMLElement).dataset.runProperties),
 				code: (el as HTMLElement).dataset.fieldCode ?? null,
 			}),
 		},

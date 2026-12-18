@@ -3,6 +3,7 @@ import type { MarkSpec } from 'prosemirror-model';
 import { ligatureStyle } from './ligature-style';
 import { textEffectStyle } from './text-effect-style';
 import { characterBorderStyle } from './character-border';
+import { runPropertiesFromData } from './run-properties-data';
 
 /**
  * Run properties modeled by docx-core that have no dedicated editor control yet. They travel
@@ -144,13 +145,7 @@ export const runPropertiesMark: MarkSpec = {
 	parseDOM: [
 		{
 			tag: 'span[data-run-props]',
-			getAttrs: (el) => {
-				try {
-					return { props: JSON.parse((el as HTMLElement).dataset.runProps || 'null') };
-				} catch {
-					return { props: null };
-				}
-			},
+			getAttrs: (el) => ({ props: runPropertiesFromData((el as HTMLElement).dataset.runProps) }),
 		},
 	],
 	toDOM: (mark) => {

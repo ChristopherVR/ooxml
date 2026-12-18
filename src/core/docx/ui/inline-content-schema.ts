@@ -1,5 +1,6 @@
 import type { DOMOutputSpec, NodeSpec, MarkSpec } from 'prosemirror-model';
 import { inlineRunFormattingAttrs, inlineRunPropertiesDomAttrs } from './inline-run-properties';
+import { runFormatFromData } from './run-properties-data';
 import { chartNodeSpec } from './chart-spec';
 import { inkClipboardAttrs, inkFromClipboard } from './ink-clipboard';
 import { isWordNavigableHref } from '../hyperlink';
@@ -117,7 +118,7 @@ export const imageNodeSpec: NodeSpec = {
 		{
 			tag: 'img[data-docx-image], span[data-docx-image-placeholder]',
 			getAttrs: (el) => ({
-				format: (el as HTMLElement).dataset.runProperties ?? null,
+				format: runFormatFromData((el as HTMLElement).dataset.runProperties),
 				relId: (el as HTMLElement).dataset.relId || '',
 				partName: (el as HTMLElement).dataset.partName || '',
 				contentType: (el as HTMLElement).dataset.contentType || '',

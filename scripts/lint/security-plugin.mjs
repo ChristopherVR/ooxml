@@ -1224,6 +1224,55 @@ const noRawMarkupAttribute = {
 	},
 };
 
+/** `el.dataset.x` or `el.getAttribute(...)`, through a cast, `??`, `||` or `!`. */
+function readsDomAttribute(node) {
+	switch (node?.type) {
+		case 'TSAsExpression':
+		case 'TSNonNullExpression':
+		case 'ChainExpression':
+		case 'ParenthesizedExpression':
+			return readsDomAttribute(node.expression);
+		case 'LogicalExpression':
+			return readsDomAttribute(node.left) || readsDomAttribute(node.right);
+		case 'MemberExpression':
+			return propertyName(node.object) === 'dataset';
+		case 'CallExpression':
+			return methodName(node) === 'getAttribute';
+		default:
+			return false;
+	}
+}
+
+const isFunction = (node) =>
+	node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression';
+
+const noUncheckedPastedJson = {
+	meta: {
+		type: 'problem',
+		docs: {
+			description:
+				"JSON in a pasted element's attribute is checked field by field before it becomes editor attributes.",
+		},
+		messages: {
+			raw: 'A pasted page can put any JSON in this attribute, and the editor draws it into CSS and saves it (js/xss-through-dom). Rebuild it from what each field may hold: pass the attribute to a reader such as runPropertiesFromData, or the parsed value straight to a checking function.',
+		},
+		schema: [],
+	},
+	create(context) {
+		return {
+			CallExpression(node) {
+				if (methodName(node) !== 'parse' || node.callee.object.name !== 'JSON') return;
+				if (!readsDomAttribute(node.arguments[0])) return;
+				// Handed straight to a function that checks it.
+				if (node.parent?.type === 'CallExpression' && node.parent.arguments.includes(node)) return;
+				for (let at = node.parent; at; at = at.parent)
+					if (isFunction(at) && at.parent?.type === 'Property' && at.parent.key.name === 'getAttrs')
+						return context.report({ node, messageId: 'raw' });
+			},
+		};
+	},
+};
+
 export default {
 	meta: { name: 'security' },
 	rules: {
@@ -1245,5 +1294,6 @@ export default {
 		'no-fs-check-then-use': noFsCheckThenUse,
 		'no-unchecked-resource-src': noUncheckedResourceSrc,
 		'no-raw-markup-attribute': noRawMarkupAttribute,
+		'no-unchecked-pasted-json': noUncheckedPastedJson,
 	},
 };

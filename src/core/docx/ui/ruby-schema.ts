@@ -2,6 +2,7 @@ import type { NodeSpec } from 'prosemirror-model';
 import { parseRuby, type RubyGuide } from '../ruby';
 import { parseXml } from '../xml';
 import { inlineRunFormattingAttrs, inlineRunPropertiesDomAttrs } from './inline-run-properties';
+import { runFormatFromData } from './run-properties-data';
 
 const alignment = {
 	center: 'center',
@@ -28,7 +29,7 @@ export const rubyNodeSpec: NodeSpec = {
 					const root = parseXml(el.getAttribute('data-docx-ruby') ?? '').documentElement;
 					const guide = root && parseRuby(root);
 					if (!guide) return false;
-					return { guide, format: el.getAttribute('data-run-properties') };
+					return { guide, format: runFormatFromData(el.getAttribute('data-run-properties')) };
 				} catch {
 					return false;
 				}
