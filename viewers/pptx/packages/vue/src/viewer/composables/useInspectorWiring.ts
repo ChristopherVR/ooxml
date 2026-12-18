@@ -1,4 +1,10 @@
-import { formatLiveText, motionPathFor, planFormatFanOut, setMotionPath } from 'ooxml-ui/pptx';
+import {
+	deferWhileComposing,
+	formatLiveText,
+	motionPathFor,
+	planFormatFanOut,
+	setMotionPath,
+} from 'ooxml-ui/pptx';
 import type { LiveListSession } from 'ooxml-ui/pptx';
 /**
  * useInspectorWiring: what the right-hand property inspector sees, and where
@@ -97,6 +103,9 @@ export function useInspectorWiring(options: UseInspectorWiringOptions): UseInspe
 	}
 
 	function onInspectorUpdate(patch: Partial<PptxElement>): void {
+		if (deferWhileComposing(() => onInspectorUpdate(patch))) {
+			return;
+		}
 		const el = selectedElements.value[0];
 		if (!el) {
 			return;

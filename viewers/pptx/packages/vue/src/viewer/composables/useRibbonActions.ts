@@ -7,6 +7,7 @@ import type {
 } from 'ooxml-ui/pptx';
 import {
 	applyTextStyleUpdate,
+	deferWhileComposing,
 	readEditableText,
 	buildInlineListStylePatch,
 	getInlineEditorSelectionResult,
@@ -139,6 +140,9 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 	}
 
 	function ribbonUpdateTextStyle(updates: Partial<TextStyle>): void {
+		if (deferWhileComposing(() => ribbonUpdateTextStyle(updates))) {
+			return;
+		}
 		const id = selectedElementIds.value[0];
 		if (!id || !canEdit()) {
 			return;

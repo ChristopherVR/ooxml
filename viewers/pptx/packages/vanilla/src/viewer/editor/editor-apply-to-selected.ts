@@ -1,4 +1,5 @@
 import {
+	deferWhileComposing,
 	formatSelectionElements,
 	inlineListBodyText,
 	keepFormatChange,
@@ -41,7 +42,10 @@ export function createApplyToSelected(
 	ops: EditorOps,
 	scope: FormatFanOutScope = { active: false },
 ): ApplyToSelected {
-	return (build) => {
+	const apply: ApplyToSelected = (build) => {
+		if (deferWhileComposing(() => apply(build))) {
+			return;
+		}
 		const state = store.get();
 		const id = state.selectedElementId;
 		const el = ops.selectedElement(state);
@@ -115,4 +119,5 @@ export function createApplyToSelected(
 		);
 		ops.commitChange();
 	};
+	return apply;
 }

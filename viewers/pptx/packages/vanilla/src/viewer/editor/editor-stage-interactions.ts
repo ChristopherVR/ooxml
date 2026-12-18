@@ -195,6 +195,7 @@ export function createStageInteractions(deps: StageInteractionsDeps): StageInter
 			box: { x: el.x, y: el.y, width: el.width, height: el.height, rotation: el.rotation ?? 0 },
 			scale: deps.getScale(),
 			element: el,
+			getElement: () => findActiveElement(store.get(), id),
 			spellCheck: state.spellCheckEnabled,
 			collaboration: inlineTextCollaboration(state, id, deps.getLivePatcher?.()),
 			onInput: (text) => deps.onInlineTextInput?.(id, text),

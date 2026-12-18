@@ -386,6 +386,30 @@ describe('angular list editor', () => {
 		}
 	});
 
+	it('stays open when typing goes on before Angular reports its own format', () => {
+		const editor = mountedEditor();
+		const source = editor.component.element();
+		const cancel = vi.spyOn(editor.component.textCancel, 'emit');
+		const type = (text: string) => {
+			editor.root.querySelector('span')!.textContent = text;
+			editor.root.dispatchEvent(new Event('input'));
+		};
+		try {
+			type('Current');
+			const { controller } = editor.sessions.mock.lastCall![0];
+			const snapshot = editor.inputs.mock.lastCall![0].snapshot!;
+			expect(controller.format(snapshot).kind).toBe('supported');
+			Object.assign(editor.component, {
+				element: () => ({ ...source, text: snapshot.text, textSegments: snapshot.textSegments }),
+			});
+			type('Curren');
+			editor.component.ngOnChanges();
+			expect(cancel).not.toHaveBeenCalled();
+		} finally {
+			editor.cleanup();
+		}
+	});
+
 	it('reads typed list runs and commits the same semantic snapshot', () => {
 		const editor = mountedEditor();
 		try {

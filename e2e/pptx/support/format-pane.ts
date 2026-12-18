@@ -21,8 +21,19 @@ export async function openFormatSection(page: Page, id: string): Promise<Locator
 	const section = formatSection(page, id);
 	await section.waitFor();
 	if ((await section.getAttribute('open')) === null) {
-		await section.locator('summary').click();
+		// Not a `summary` inside the section, such as the text warp gallery's.
+		await section.locator('summary[part="heading"]').click();
 	}
 	await expect(section).toHaveAttribute('open', '');
 	return section;
+}
+
+/** The picker settles on `hex`: the one `change` a drag ends with. */
+export async function settleColor(input: Locator, hex: string): Promise<void> {
+	await input.evaluate((element, value) => {
+		const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+		setter?.call(element, value);
+		element.dispatchEvent(new Event('input', { bubbles: true }));
+		element.dispatchEvent(new Event('change', { bubbles: true }));
+	}, hex);
 }

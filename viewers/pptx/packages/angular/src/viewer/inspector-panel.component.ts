@@ -36,6 +36,7 @@ import {
 	applyTableStyleDelete,
 	applyTableStyleMapChange,
 	createLiveColorInput,
+	deferWhileComposing,
 	sizePositionSections,
 	elementLockTogglePatch,
 	formatEditPatch,
@@ -1107,6 +1108,9 @@ export class InspectorPanelComponent {
 	 * fields it changed on the rest of the selection (shared `planFormatFanOut`).
 	 */
 	private commitFormat(patch: Partial<PptxElement>, id?: string): void {
+		if (deferWhileComposing(() => this.commitFormat(patch, id))) {
+			return;
+		}
 		// The element as the deck holds it now: `el()` can still show the last previewed shade of a
 		// colour drag, which the settled pick would then look like no change against.
 		const cur = this.elementLookup(id ?? this.el().id) ?? this.el();

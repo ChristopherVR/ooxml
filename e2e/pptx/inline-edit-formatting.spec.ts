@@ -12,7 +12,9 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-import { elementWithText, fixture, loadDeck, selectElement } from './support/deck';
+import { elementWithText, fixture, inspector, loadDeck, selectElement } from './support/deck';
+import { openFormatSection, settleColor } from './support/format-pane';
+import { pressShortcut } from './support/keyboard';
 
 // Home groups collapse into popups below about 1900px; this spec drives the expanded controls.
 test.use({ viewport: { width: 1920, height: 1000 } });
@@ -20,7 +22,9 @@ test.use({ viewport: { width: 1920, height: 1000 } });
 interface RunStyle {
 	bold?: boolean;
 	italic?: boolean;
+	underline?: boolean;
 	fontSize?: number;
+	color?: string;
 	align?: string;
 }
 
@@ -36,25 +40,36 @@ interface ViewerWindow {
 	__pptxViewer: {
 		getSlides(): { elements: ModelElement[] }[];
 		updateElement(id: string, patch: Record<string, unknown>): void;
+		undo(): void;
+		getSelectedElementIds(): string[];
 	};
 }
 
 const editor = (page: Page) => page.locator('[data-inline-editor]');
 
 /** Open the box "SOURCE" for typing, as a bulleted list when asked, and type ` typed` at its end. */
-async function typeIntoBox(page: Page, list: boolean): Promise<string> {
+async function typeIntoBox(
+	page: Page,
+	list: boolean,
+	segments?: Record<string, unknown>[],
+): Promise<string> {
 	await loadDeck(page, fixture('format-painter.pptx'));
-	const id = await page.evaluate((bulleted) => {
-		const viewer = (window as unknown as ViewerWindow).__pptxViewer;
-		const source = viewer.getSlides()[0]!.elements.find((el) => el.text?.includes('SOURCE'))!;
-		const style = { ...source.textSegments?.[0]?.style, bold: false, italic: false };
-		viewer.updateElement(source.id, {
-			text: 'Item',
-			textStyle: { ...source.textStyle, bold: false, italic: false },
-			textSegments: [{ text: 'Item', style, ...(bulleted ? { bulletInfo: { char: '•' } } : {}) }],
-		});
-		return source.id;
-	}, list);
+	const id = await page.evaluate(
+		([bulleted, own]) => {
+			const viewer = (window as unknown as ViewerWindow).__pptxViewer;
+			const source = viewer.getSlides()[0]!.elements.find((el) => el.text?.includes('SOURCE'))!;
+			const style = { ...source.textSegments?.[0]?.style, bold: false, italic: false };
+			viewer.updateElement(source.id, {
+				text: own?.map((segment) => segment.text).join('') ?? 'Item',
+				textStyle: { ...source.textStyle, bold: false, italic: false },
+				textSegments: own?.map((segment) => ({ ...segment, style })) ?? [
+					{ text: 'Item', style, ...(bulleted ? { bulletInfo: { char: '•' } } : {}) },
+				],
+			});
+			return source.id;
+		},
+		[list, segments] as const,
+	);
 	const target = elementWithText(page, 'Item');
 	await selectElement(page, target);
 	await target.dblclick();
@@ -70,6 +85,15 @@ async function selectLast(page: Page, count: number): Promise<void> {
 		await page.keyboard.press('Shift+ArrowLeft');
 	}
 }
+
+async function backspace(page: Page, count: number): Promise<void> {
+	for (let index = 0; index < count; index++) {
+		await page.keyboard.press('Backspace');
+	}
+}
+
+const undo = (page: Page) =>
+	page.evaluate(() => (window as unknown as ViewerWindow).__pptxViewer.undo());
 
 const leave = (page: Page) => page.keyboard.press('ControlOrMeta+Enter');
 
@@ -152,6 +176,110 @@ for (const list of [true, false]) {
 				]);
 		});
 
+		test('Ctrl+U underlines the selected characters', async ({ page }) => {
+			const id = await typeIntoBox(page, list);
+			await selectLast(page, 5);
+			await page.keyboard.press('ControlOrMeta+u');
+			await leave(page);
+			await expect
+				.poll(() => runs(page, id, 'underline'))
+				.toEqual([
+					['Item ', false],
+					['typed', true],
+				]);
+		});
+
+		test('Clear Formatting clears the selected characters and keeps the rest', async ({ page }) => {
+			const id = await typeIntoBox(page, list);
+			await page.keyboard.press('ControlOrMeta+b');
+			await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item typed', true]]);
+			await selectLast(page, 5);
+			await page.getByRole('button', { name: 'Clear Formatting', exact: true }).first().click();
+			await expect
+				.poll(() => runs(page, id, 'bold'))
+				.toEqual([
+					['Item ', true],
+					['typed', false],
+				]);
+		});
+
+		test('a larger font size reaches only the selected characters', async ({ page }) => {
+			const id = await typeIntoBox(page, list);
+			const [[, size]] = (await runs(page, id, 'fontSize')) as [[string, number]];
+			await selectLast(page, 5);
+			await page.keyboard.press('ControlOrMeta+Shift+>');
+			await leave(page);
+			await expect
+				.poll(async () => (await runs(page, id, 'fontSize')).map(([text]) => text))
+				.toEqual(['Item ', 'typed']);
+			const [first, second] = await runs(page, id, 'fontSize');
+			expect(first![1]).toBe(size);
+			expect(second![1]).toBeGreaterThan(size);
+		});
+
+		test('a Format pane edit keeps the typed text', async ({ page }) => {
+			const id = await typeIntoBox(page, list);
+			await expect(inspector(page)).toBeVisible();
+			const font = await openFormatSection(page, 'font');
+			await settleColor(font.locator('input[type="color"]').first(), '#ff00ff');
+			await expect.poll(() => runs(page, id, 'color')).toEqual([['Item typed', '#ff00ff']]);
+		});
+
+		test('Escape after a format keeps the text and the format, and leaves the box selected', async ({
+			page,
+		}) => {
+			const id = await typeIntoBox(page, list);
+			await page.keyboard.press('ControlOrMeta+b');
+			await page.keyboard.type(' more');
+			await page.keyboard.press('Escape');
+			await expect(editor(page)).toBeHidden();
+			await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item typed more', true]]);
+			await expect(elementWithText(page, 'Item typed more')).toBeVisible();
+			expect(
+				await page.evaluate(() =>
+					(window as unknown as ViewerWindow).__pptxViewer.getSelectedElementIds(),
+				),
+			).toEqual([id]);
+		});
+
+		test('text deleted after a format stays deleted', async ({ page }) => {
+			const id = await typeIntoBox(page, list);
+			await page.keyboard.press('ControlOrMeta+b');
+			await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item typed', true]]);
+			await backspace(page, 6);
+			await leave(page);
+			await expect(editor(page)).toBeHidden();
+			await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item', true]]);
+			await expect(elementWithText(page, 'Item')).not.toContainText('typed');
+		});
+
+		test('a format waits for an IME composition to end', async ({ page }) => {
+			const id = await typeIntoBox(page, list);
+			const input = await page.context().newCDPSession(page);
+			await input.send('Input.imeSetComposition', {
+				text: 'に',
+				selectionStart: 1,
+				selectionEnd: 1,
+			});
+			await expect(editor(page)).toContainText('に');
+			await page.getByRole('button', { name: 'Bold', exact: true }).first().click();
+			await page.getByRole('button', { name: 'Underline', exact: true }).first().click();
+			await expect(editor(page)).toContainText('に');
+			await input.send('Input.insertText', { text: '日本' });
+			await expect(editor(page)).toContainText('日本');
+			// A list editor refuses a format during a composition; a plain one runs them afterwards.
+			if (!list) {
+				await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item typed日本', true]]);
+				expect(await runs(page, id, 'underline')).toEqual([['Item typed日本', true]]);
+			}
+			await page.keyboard.press('ControlOrMeta+End');
+			await page.keyboard.type('!');
+			await page.keyboard.press('ControlOrMeta+i');
+			await leave(page);
+			await expect(editor(page)).toBeHidden();
+			await expect.poll(() => runs(page, id, 'italic')).toEqual([['Item typed日本!', true]]);
+		});
+
 		test('the Home tab centres the typed paragraph', async ({ page }) => {
 			const id = await typeIntoBox(page, list);
 			await page.getByRole('button', { name: 'Align center', exact: true }).first().click();
@@ -159,3 +287,85 @@ for (const list of [true, false]) {
 		});
 	});
 }
+
+test.describe('deleting typed text after a format, in other plain text', () => {
+	const SHAPES = {
+		'several paragraphs': [
+			{ text: 'One', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text: 'Item', style: {} },
+		],
+		'a field before the text': [
+			{
+				text: '7',
+				style: {},
+				fieldType: 'slidenum',
+				fieldGuid: '{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}',
+			},
+			{ text: ' Item', style: {} },
+		],
+	};
+	for (const [name, textSegments] of Object.entries(SHAPES)) {
+		test(name, async ({ page }) => {
+			const id = await typeIntoBox(page, false, textSegments);
+			const text = () => runs(page, id, 'bold').then((all) => all.map(([run]) => run).join(''));
+			await page.keyboard.press('ControlOrMeta+b');
+			await expect.poll(text).toMatch(/Item typed$/u);
+			await backspace(page, 6);
+			await leave(page);
+			await expect(editor(page)).toBeHidden();
+			await expect.poll(text).toMatch(/Item$/u);
+		});
+	}
+});
+
+test.describe('the text on screen follows the model', () => {
+	test('after undo, open and closed', async ({ page }) => {
+		const id = await typeIntoBox(page, false);
+		await page.keyboard.press('ControlOrMeta+b');
+		await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item typed', true]]);
+		await undo(page);
+		await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item', false]]);
+		if (await editor(page).isVisible()) {
+			await expect(editor(page)).toHaveText('Item');
+			await leave(page);
+		}
+		await expect(editor(page)).toBeHidden();
+		await expect(elementWithText(page, 'Item')).toBeVisible();
+		await expect(elementWithText(page, 'Item')).not.toContainText('typed');
+		expect(await runs(page, id, 'bold')).toEqual([['Item', false]]);
+	});
+
+	test('after a change from outside while the editor is open', async ({ page }) => {
+		const id = await typeIntoBox(page, false);
+		await page.evaluate((elementId) => {
+			(window as unknown as ViewerWindow).__pptxViewer.updateElement(elementId, {
+				text: 'Elsewhere',
+				textSegments: [{ text: 'Elsewhere', style: { bold: false } }],
+			});
+		}, id);
+		await expect.poll(() => runs(page, id, 'bold')).toEqual([['Elsewhere', false]]);
+		if (await editor(page).isVisible()) {
+			await expect(editor(page)).toHaveText('Elsewhere');
+			await leave(page);
+		}
+		await expect(editor(page)).toBeHidden();
+		await expect(elementWithText(page, 'Elsewhere')).toBeVisible();
+		expect(await runs(page, id, 'bold')).toEqual([['Elsewhere', false]]);
+	});
+
+	test('after Replace just after the editor closed, and its undo', async ({ page }) => {
+		const id = await typeIntoBox(page, false);
+		await leave(page);
+		await expect(editor(page)).toBeHidden();
+		await pressShortcut(page, 'Control+h');
+		await page.locator('input[placeholder*="Find" i]').first().fill('typed');
+		await page.locator('input[placeholder*="Replace with" i]').first().fill('swapped');
+		await page.getByRole('button', { name: /^Replace (?:All|all matches)$/u }).click();
+		await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item swapped', false]]);
+		await expect(elementWithText(page, 'Item swapped')).toBeVisible();
+		await undo(page);
+		await expect(elementWithText(page, 'Item typed')).toBeVisible();
+		await expect(elementWithText(page, 'Item swapped')).toHaveCount(0);
+	});
+});

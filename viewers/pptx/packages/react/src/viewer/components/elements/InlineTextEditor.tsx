@@ -9,7 +9,9 @@ import {
 	readEditableText,
 	restoreEditorKeyboardFocus,
 	spaceBeforeCaretRange,
+	syncLiveText,
 	takePendingCaretPoint,
+	trackLiveText,
 } from 'ooxml-ui/pptx';
 import { isChoosingInlineSymbol } from 'ooxml-ui/pptx';
 import type { InlineTextEditSnapshot } from 'ooxml-ui/pptx';
@@ -170,6 +172,22 @@ export function InlineTextEditor({
 		placeCaretAt(el, takePendingCaretPoint());
 	}, []);
 
+	// The children are drawn once, so a model change is shown here: undo, a collaborator, Replace.
+	const isList = Boolean(list.seed);
+	const trackedRef = useRef(false);
+	useLayoutEffect(() => {
+		const el = editorRef.current;
+		if (!el || isList) {
+			return;
+		}
+		if (trackedRef.current) {
+			syncLiveText(el, element);
+		} else {
+			trackedRef.current = true;
+			trackLiveText(el, element);
+		}
+	}, [element, isList]);
+
 	// After a formatting update, React re-renders the contentEditable children
 	// which destroys the DOM selection. Restore it from the pending info.
 	const mountedRef = useRef(false);
@@ -279,6 +297,10 @@ export function InlineTextEditor({
 				onCommit();
 			}}
 			onKeyDown={(e) => {
+				// Keys of an open IME composition belong to the IME.
+				if (e.nativeEvent.isComposing) {
+					return;
+				}
 				// Inline formatting shortcuts (Ctrl/Cmd + B/I/U), resolved by the
 				// same shared helper Svelte and Vanilla use, so the three chords
 				// cannot drift from one binding to the next.

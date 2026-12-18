@@ -18,6 +18,7 @@
 		handleInlineEditorTab,
 		initializeInlineListDom,
 		inlineListBodyText,
+		liveTextNeedsCommit,
 		mapInlineEditorChord,
 		markInsertedParagraph,
 		readListActivationSelection,
@@ -25,7 +26,9 @@
 		restoreInlineListBodySelection,
 		placeCaretAt,
 		seedPlainInlineText,
+		syncLiveText,
 		takePendingCaretPoint,
+		trackLiveText,
 	} from 'ooxml-ui/pptx';
 	import { isChoosingInlineSymbol } from 'ooxml-ui/pptx';
 	// oxlint-disable-next-line import/no-duplicates -- type-only imports stay top-level (consistent-type-specifier-style).
@@ -94,6 +97,7 @@
 			const seed = createInlineListSeed($state.snapshot(element));
 			const body = 'textSegments' in element ? inlineListBodyText(element.textSegments) : '';
 			if (!seed) {
+				syncLiveText(el, $state.snapshot(element));
 				return;
 			}
 			if (readEditableText(el) !== body) { close(null); return; }
@@ -147,7 +151,7 @@
 		if (el?.contains(document.activeElement)) {
 			restoreEditorKeyboardFocus(el);
 		}
-		if (commitText !== null && (snapshot ? buildInlineTextCommitPatch(element, commitText, snapshot) : commitText !== initialText)) {
+		if (commitText !== null && (snapshot ? buildInlineTextCommitPatch(element, commitText, snapshot) : liveTextNeedsCommit(el, $state.snapshot(element), commitText))) {
 			oncommit(commitText, snapshot);
 		}
 		listController?.dispose();
@@ -185,6 +189,10 @@
 		// etc. props (this component has no direct access to `EditorState`,
 		// only to `EditorController`, via those callbacks).
 		event.stopPropagation();
+		// Keys of an open IME composition belong to the IME.
+		if (event.isComposing) {
+			return;
+		}
 		// Escape and Ctrl/Cmd+Enter both leave the edit, keeping the text; Tab types a tab.
 		// Ctrl/Cmd+D is only cancelled: the viewer keymap stands down mid-edit,
 		// so nothing else stops the browser opening its bookmark dialog.
@@ -266,6 +274,7 @@
 					initialText,
 					'textStyle' in snapshot ? snapshot.textStyle : undefined,
 				);
+				trackLiveText(el, snapshot);
 			}
 			el.focus();
 			// The caret goes where the click that opened the editor landed

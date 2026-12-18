@@ -3,6 +3,7 @@ import {
 	applyTextStyleUpdate,
 	applyActiveInlineListFormatting,
 	buildInlineListStylePatch,
+	deferWhileComposing,
 	getInlineEditorSelectionResult,
 	inlineListBodyText,
 	liveTextFormatPatch,
@@ -15,7 +16,8 @@ import {
 } from 'ooxml-ui/pptx';
 import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement, TextSegment, TextStyle } from 'pptx-viewer-core';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
+import { flushSync } from 'react-dom';
 
 import { setPendingSelectionRestore } from '../utils/inline-selection-utils';
 import type { InlineTextSelection } from '../utils/inline-selection-utils';
@@ -83,8 +85,14 @@ export function useTextElementOperations(input: TextOperationsInput) {
 		);
 	}, [selectedElement, inlineEditingElementId, inlineEditingText, inlineEditingSnapshotRef]);
 
+	const latestStyleUpdate = useRef<((updates: Partial<TextStyle>) => void) | undefined>(undefined);
 	const updateSelectedTextStyle = useCallback(
 		(updates: Partial<TextStyle>) => {
+			// Held formats run one after another; each needs the element the one before it rendered.
+			const held = () => flushSync(() => latestStyleUpdate.current?.(updates));
+			if (deferWhileComposing(held)) {
+				return;
+			}
 			if (!selectedElement || !hasTextProperties(selectedElement)) {
 				return;
 			}
@@ -181,6 +189,8 @@ export function useTextElementOperations(input: TextOperationsInput) {
 			listConversionScope,
 		],
 	);
+
+	latestStyleUpdate.current = updateSelectedTextStyle;
 
 	const toggleSelectedBullets = useCallback(
 		(kind: 'bullet' | 'numbered') => {

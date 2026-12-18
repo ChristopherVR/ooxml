@@ -64,6 +64,8 @@ import {
 	RULER_FONT_SIZE,
 	RULER_THICKNESS,
 	seedPlainInlineText,
+	syncLiveText,
+	trackLiveText,
 	setPendingCaretPoint,
 	spaceBeforeCaretRange,
 	stageKeepsElementIds,
@@ -633,6 +635,7 @@ export class SlideCanvasComponent implements SlideContext {
 				return;
 			}
 			if (this.seededEditId === box.id) {
+				syncLiveText(editor.nativeElement, box.element);
 				return;
 			}
 			this.seededEditId = box.id;
@@ -646,6 +649,7 @@ export class SlideCanvasComponent implements SlideContext {
 				box.text,
 				hasTextProperties(box.element) ? box.element.textStyle : undefined,
 			);
+			trackLiveText(root, box.element);
 			root.focus();
 			// Never select-all. The caret goes where the click that opened the
 			// editor landed (PowerPoint; the shared one-shot pending caret point),

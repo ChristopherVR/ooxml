@@ -144,6 +144,9 @@ export function observeInlineTextModel(
 			}
 			const read = session?.readList();
 			if (!read) {
+				if (model) {
+					session?.syncText?.(model);
+				}
 				return read;
 			}
 			const change = observer.check(model, read);

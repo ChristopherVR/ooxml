@@ -19,4 +19,5 @@ open for a multi-selection instead of showing the slide settings.
 
 Formatting also follows what you are typing. Select a few characters in a text box and press Ctrl+B
 or use the Home tab, and only those change, with the text you just typed kept. An alignment now
-reaches paragraphs that set their own, and stays after saving.
+reaches paragraphs that set their own, stays after saving and leaves the paragraph's other settings
+and its neighbours as they were. Undo while you are typing shows at once in the open text box.

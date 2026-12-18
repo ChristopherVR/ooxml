@@ -5,6 +5,7 @@ import {
 	buildInlineTextCommitPatch,
 	createInlineListSeed,
 	initializeInlineListDom,
+	liveTextNeedsCommit,
 	getInlineEditorSelection,
 	handleInlineEditorTab,
 	mapInlineEditorChord,
@@ -13,7 +14,9 @@ import {
 	readEditableText,
 	restoreEditorKeyboardFocus,
 	seedPlainInlineText,
+	syncLiveText,
 	takePendingCaretPoint,
+	trackLiveText,
 } from 'ooxml-ui/pptx';
 import { isChoosingInlineSymbol } from 'ooxml-ui/pptx';
 import type {
@@ -143,10 +146,9 @@ export function openInlineEditor(options: OpenInlineEditorOptions): InlineEditor
 			withText?.textStyle,
 		);
 	}
-	// Compare commits against the same authored-text projection used on close.
-	// `element.text` can include core-generated bullet markers, while the editor
-	// correctly excludes their display-only spans.
-	const initialEditableText = readEditableText(surface);
+	if (!listSeed && !collaborative) {
+		trackLiveText(surface, element);
+	}
 
 	let closed = false;
 	const readSnapshot = (): InlineTextEditSnapshot | undefined => {
@@ -188,7 +190,7 @@ export function openInlineEditor(options: OpenInlineEditorOptions): InlineEditor
 			commitText !== null &&
 			(snapshot
 				? buildInlineTextCommitPatch(element, commitText, snapshot)
-				: commitText !== initialEditableText)
+				: liveTextNeedsCommit(surface, options.getElement?.() ?? element, commitText))
 		) {
 			if (snapshot) {
 				options.onCommit(commitText, snapshot);
@@ -218,6 +220,11 @@ export function openInlineEditor(options: OpenInlineEditorOptions): InlineEditor
 		if (!isChoosingInlineSymbol(surface)) close(readEditableText(surface));
 	});
 	surface.addEventListener('keydown', (event) => {
+		// Keys of an open IME composition belong to the IME.
+		if (event.isComposing) {
+			event.stopPropagation();
+			return;
+		}
 		if (options.onLiveFormatKey?.(event)) {
 			event.preventDefault();
 			event.stopPropagation();
@@ -292,6 +299,11 @@ export function openInlineEditor(options: OpenInlineEditorOptions): InlineEditor
 	return {
 		el: surface,
 		checkModel: connected?.checkModel,
+		syncText: (model) => {
+			if (!closed && !listController) {
+				syncLiveText(surface, model);
+			}
+		},
 		readAccepted: connected?.readAccepted,
 		activateList: (model) =>
 			!closed && (Boolean(listController) || activateInlineTextList(surface, model, attachList)),

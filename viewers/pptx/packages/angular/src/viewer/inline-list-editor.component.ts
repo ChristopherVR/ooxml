@@ -139,7 +139,7 @@ export class InlineListEditorComponent implements AfterViewInit, OnChanges, OnDe
 			if (!initializeInlineListDom(root, seed)) {
 				return;
 			}
-			this.controller = attachInlineListController(root, seed, {
+			const controller = attachInlineListController(root, seed, {
 				isCurrent: () =>
 					!this.disposed && this.seed() === seed && this.element().id === seed.elementId,
 				onRead: (result) =>
@@ -149,6 +149,18 @@ export class InlineListEditorComponent implements AfterViewInit, OnChanges, OnDe
 						snapshot: result.kind === 'supported' ? result.snapshot : undefined,
 					}),
 			});
+			this.controller = {
+				...controller,
+				// The model is about to hold this text. Typing can go on before Angular reports it, and
+				// that is not somebody else's change, which would end the edit.
+				format: (snapshot) => {
+					const result = controller.format(snapshot);
+					if (result.kind === 'supported') {
+						this.modelBody = inlineListBodyText(snapshot.textSegments);
+					}
+					return result;
+				},
+			};
 		}
 		this.listSession.emit({ controller: this.controller, active: true });
 		root.focus();

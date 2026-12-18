@@ -1,6 +1,7 @@
 import type { ElementBoxPatch } from 'ooxml-ui/pptx';
 import {
 	cloneElementForPaste,
+	deferWhileComposing,
 	inlineListBodyText,
 	keepFormatChange,
 	liveTextFormatPatch,
@@ -146,6 +147,9 @@ export class EditorElementController {
 			  ) => Partial<PptxElement>),
 		scope: 'primary' | 'selection' = 'primary',
 	): void {
+		if (deferWhileComposing(() => this.patchSelected(build, scope))) {
+			return;
+		}
 		const id = this.#editor.selectedElementId;
 		const element = this.#editor.selectedElement;
 		if (!id || !element || !this.#editor.editable) {

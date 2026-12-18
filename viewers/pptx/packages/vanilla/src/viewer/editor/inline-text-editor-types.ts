@@ -15,6 +15,8 @@ export interface InlineEditorSession {
 	/** Canonical accepted state only, for retirement before a host permission veto. */
 	readAccepted?: () => InlineTextEditSnapshot | undefined;
 	activateList(element: PptxElement): boolean | undefined;
+	/** Show a model change in a plain editor, which draws its runs itself. */
+	syncText?: (element: PptxElement) => void;
 	readSnapshot(): InlineTextEditSnapshot | undefined;
 	readList(): InlineListReadResult | undefined;
 	formatSnapshot(snapshot: InlineTextEditSnapshot): boolean;
@@ -32,6 +34,8 @@ export interface OpenInlineEditorOptions {
 	box: OverlayBox;
 	scale: number;
 	element: PptxElement;
+	/** The element as the model holds it now; a format during the edit changes it. */
+	getElement?: () => PptxElement | undefined;
 	spellCheck?: boolean;
 	/** Use the existing connected slide channel, never create another session. */
 	collaboration?: { patcher: CollaborationLivePatcher; slideId?: string };

@@ -88,6 +88,29 @@ test.describe('rich table cell editing', () => {
 		await expect(cellWithText(page, 'Added')).toBeVisible();
 	});
 
+	test('formatting while typing keeps the text and reaches the selected part', async ({ page }) => {
+		await loadDeck(page);
+		const editor = await editCell(page, cellWithText(page, 'Revenue grew 42%'));
+		await page.keyboard.press('Control+End');
+		await page.keyboard.type(' typed');
+		for (let index = 0; index < 5; index++) {
+			await page.keyboard.press('Shift+ArrowLeft');
+		}
+		await page.keyboard.press('Control+i');
+		await page.keyboard.press('Control+u');
+		await page.keyboard.press('Control+End');
+		await page.keyboard.type('!!');
+		await page.keyboard.press('Backspace');
+		await page.keyboard.press('Escape');
+		await expect(editor).toBeHidden();
+		const cell = cellWithText(page, 'Revenue grew 42% typed!');
+		await expect(cell).toBeVisible();
+		const last = cell.locator('span').last();
+		await expect(last).toHaveText('typed!');
+		await expect(last).toHaveCSS('font-style', 'italic');
+		await expect(last).toHaveCSS('text-decoration-line', 'underline');
+	});
+
 	test('pasting tab-separated text fills cells from the edited cell', async ({ page }) => {
 		await loadDeck(page);
 		const editor = await editCell(page, slideTable(page).locator('td').first());

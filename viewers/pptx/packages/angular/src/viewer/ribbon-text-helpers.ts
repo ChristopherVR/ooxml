@@ -1,10 +1,12 @@
 import {
 	buildInlineListStylePatch,
+	deferWhileComposing,
 	elementAtLiveSelection,
 	getInlineEditorSelectionResult,
 	liveTextFormatPatch,
 	readEditableText,
 	setElementBullets,
+	slideSpaceElement,
 	transformInlineListCase,
 } from 'ooxml-ui/pptx';
 import type {
@@ -113,6 +115,18 @@ export function patchTextStyle(
 	options?: ListStyleUpdateOptions,
 ): void {
 	if (!el || !hasTextProperties(el)) {
+		return;
+	}
+	const again = () => {
+		// As the model holds it by then: another held format may have run first.
+		const slide = editor.slides()[slideIndex];
+		const current =
+			slide &&
+			(slideSpaceElement(slide.elements, el.id) ??
+				editor.templateElementsBySlideId()[slide.id]?.find((other) => other.id === el.id));
+		patchTextStyle(editor, slideIndex, current ?? el, patch, snapshot, formatSnapshot, options);
+	};
+	if (deferWhileComposing(again)) {
 		return;
 	}
 	const { listType, ...stylePatch } = patch;

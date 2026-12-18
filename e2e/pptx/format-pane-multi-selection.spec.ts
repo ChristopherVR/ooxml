@@ -8,10 +8,10 @@
  * Run: bunx playwright test format-pane-multi-selection
  */
 import { expect, test } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { inspector, loadDeck, selectElement, elementWithText, settledBox } from './support/deck';
-import { openFormatSection } from './support/format-pane';
+import { openFormatSection, settleColor } from './support/format-pane';
 import { chooseSelectValue, expectSelectValue } from './support/select-control';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -219,16 +219,6 @@ test('a solid colour pick, a native colour drag and a font size reach both shape
 			.toBe(1);
 	}
 });
-
-/** The picker settles on `hex`: the one `change` a drag ends with. */
-async function settleColor(input: Locator, hex: string): Promise<void> {
-	await input.evaluate((element, value) => {
-		const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-		setter?.call(element, value);
-		element.dispatchEvent(new Event('input', { bubbles: true }));
-		element.dispatchEvent(new Event('change', { bubbles: true }));
-	}, hex);
-}
 
 type ShapeStyle = Record<string, unknown>;
 

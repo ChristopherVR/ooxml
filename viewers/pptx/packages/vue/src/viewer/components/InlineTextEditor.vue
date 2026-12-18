@@ -17,7 +17,9 @@ import {
 	restoreInlineListBodySelection,
 	seedPlainInlineText,
 	spaceBeforeCaretRange,
+	syncLiveText,
 	takePendingCaretPoint,
+	trackLiveText,
 } from 'ooxml-ui/pptx';
 import { isChoosingInlineSymbol } from 'ooxml-ui/pptx';
 import type {
@@ -84,6 +86,7 @@ watch(
 		}
 		const seed = createInlineListSeed(toRaw(element));
 		if (!seed) {
+			syncLiveText(editorRef.value, toRaw(element));
 			return;
 		}
 		const body = inlineListBodyText('textSegments' in element ? element.textSegments : undefined);
@@ -164,6 +167,7 @@ function initializeEditor(selection?: { start: number; end: number }): void {
 			seedText(),
 			'textStyle' in element ? element.textStyle : undefined,
 		);
+		trackLiveText(node, element);
 	}
 	node.focus();
 	// The caret goes where the click that opened the editor landed (PowerPoint),
@@ -254,7 +258,8 @@ function trimTrailingSpaceBeforeCaret(): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-	if (listController && event.isComposing) {
+	// Keys of an open IME composition belong to the IME.
+	if (event.isComposing) {
 		return;
 	}
 	// Inline formatting shortcuts (Ctrl/Cmd + B/I/U): resolved by the shared

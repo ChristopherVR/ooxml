@@ -23,12 +23,11 @@ import type { InlineTextEditSnapshot } from './inline-list-types';
 import { restoreSegmentSelection } from './inline-selection-utils';
 import type { InlineTextSelection } from './inline-selection-utils';
 import { readEditableText } from './inline-text-extract';
-import { seedPlainInlineText } from './inline-text-seed';
 import { formatChangeOf, keepFormatChange } from './inspector/format-change';
 import { formatChangeFromPatch } from './inspector/format-fan-out';
+import { drawLiveText, noteLiveTextDrawn } from './live-text-session';
 import { remapTextToSegments } from './remap-text';
 import { contentSegmentsInSelection } from './selection-format-state';
-import { buildTextBlockStyle } from './text-block-style';
 import { applyTextStyleUpdate } from './text-style-update';
 
 /** What an open plain (not list) inline editor holds for the element being edited. */
@@ -118,21 +117,6 @@ function readLivePlainText(element: PptxElement): LivePlainText | undefined {
 	};
 }
 
-/** Block-level text properties a format can change on the open editor itself. */
-const SURFACE_TEXT_STYLES = [
-	'color',
-	'direction',
-	'fontFamily',
-	'fontSize',
-	'fontStyle',
-	'fontWeight',
-	'justifyContent',
-	'lineHeight',
-	'textAlign',
-	'textDecoration',
-	'textDecorationLine',
-] as const;
-
 /** Redraw the open editor with the formatted runs, keeping the selection or caret. */
 function showFormattedText(
 	{ surface, text, caret }: LivePlainText,
@@ -142,15 +126,8 @@ function showFormattedText(
 	if (!hasTextProperties(element)) {
 		return;
 	}
-	const block = buildTextBlockStyle(element, { bodyLayout: true, pxLengths: true });
-	for (const key of SURFACE_TEXT_STYLES) {
-		// The editor's own default colour stands when the body names none.
-		if (block[key] !== undefined || key !== 'color') {
-			surface.style[key] = String(block[key] ?? '');
-		}
-	}
-	surface.replaceChildren();
-	seedPlainInlineText(surface, element.textSegments, text, element.textStyle);
+	drawLiveText(surface, element, text);
+	noteLiveTextDrawn(surface, element);
 	if (selection) {
 		restoreSegmentSelection(
 			surface,
