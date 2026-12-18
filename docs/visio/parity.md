@@ -2023,8 +2023,9 @@ every rule it checks gives Visio's issues (`visio/validation-check.test.ts`).
 A rule it cannot work out is listed as not checked, with the reason, and never
 as passed: OnBoundaryOf, text compared with `=`, colours, names in another
 language, glue between two lines, cells the file leaves out, and rules an add-in
-checks with its own code (BPMN). Reading the expressions and running them on every shape share one work limit. When
-the check itself fails, every rule is listed as not checked, with the reason.
+checks with its own code (BPMN). Reading the expressions and running them on
+every shape share one work limit. When the check itself fails, every rule is
+listed as not checked, with the reason.
 
 In an editable drawing the issues found are saved as Visio saves them, as one
 undoable step: an issue found again keeps its ID and Ignored flag, issues of
@@ -2036,7 +2037,11 @@ issue of a read-only drawing, are ignored for the session only.
 Deleting a shape or page, by any command or by a collaborator, takes its saved
 issues away in the same step, and undo brings them back; a new shape that gets the
 freed ID starts without them (`visio/edit-validation-prune.test.ts`,
-`visio/collab/issue-targets.test.ts`).
+`visio/collab/issue-targets.test.ts`). In a shared room undo does not always bring
+them back: when one person deletes a flagged shape, another then deletes a different
+flagged shape and the first person undoes, the shape returns without its issue or
+its Ignored flag. Merging two saved copies that each deleted a different flagged
+shape reports a conflict; it does not combine their issues.
 Import Rules From copies every rule set of another .vsdx drawing as Visio's
 [AddCopy](https://learn.microsoft.com/en-us/office/vba/api/visio.validationrulesets.addcopy)
 does: one with the same name (in any case) replaces the drawing's own and takes
