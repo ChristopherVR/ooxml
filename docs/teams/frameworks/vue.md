@@ -141,3 +141,26 @@ shares the workspace between tabs of one browser. See [Collaboration](/collabora
 and files.
 
 The [Vue demo](/demo-vue/){target="_self"} is `demos/teams/vue`.
+
+## Presence, defaults and the assistant
+
+`openteams-vue-viewer` exports `useTeamsCollaboration` (a `ComputedRef`), `useTeamsAssistant`,
+`OfficeDefaultsProvider`, `provideOfficeDefaults`, `useOfficeDefaults`, `createAssistantBridge` and
+`useAssistantBridge`. A provider gives `theme` and `locale` to every `<Teams>` below it, and a prop
+on `<Teams>` wins:
+
+```ts
+import { ref } from 'vue';
+import {
+	provideOfficeDefaults,
+	useTeamsCollaboration,
+	type TeamsHandle,
+} from 'openteams-vue-viewer';
+
+const theme = ref<'light' | 'dark' | 'auto'>('dark');
+provideOfficeDefaults(() => ({ theme: theme.value, locale: 'de' })); // in the parent's setup
+const teams = ref<TeamsHandle | null>(null); // <Teams ref="teams" ... />
+const presence = useTeamsCollaboration(teams); // presence.value.status
+```
+
+See [Collaboration, defaults and the assistant](/host-features) for the rules and the assistant.

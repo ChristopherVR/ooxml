@@ -26,7 +26,9 @@ document.documentElement.removeAttribute('data-office-theme'); // follow the OS 
 }
 ```
 
-Die Teams-spezifischen Tokens tragen das Präfix `--office-teams-` (die Markenfarbe mit ihren Varianten für Hover, Vordergrund, Schrift und dezente Farbe, Leiste, Feld, Blase (und eigene Nachrichtenblase), Trennlinie, gedämpfter Text sowie Nachrichtenabstand und Innenabstand). Die App hat keine eigene Eigenschaft `theme`: Gestaltet wird mit diesen Tokens. Die Akzentfarbe der
+Die Teams-spezifischen Tokens tragen das Präfix `--office-teams-` (die Markenfarbe mit ihren Varianten für Hover, Vordergrund, Schrift und dezente Farbe, Leiste, Feld, Blase (und eigene Nachrichtenblase), Trennlinie, gedämpfter Text sowie Nachrichtenabstand und Innenabstand). Die App hat keine eigene Farbeigenschaft: Gestaltet wird mit diesen Tokens. Ein Host kann das Farbschema
+(`light`, `dark` oder `auto`) mit der Prop `theme` der Bindings setzen; sie hat Vorrang vor dem Farbschema, das
+die Person gespeichert hat; siehe [Zusammenarbeit, Voreinstellungen und Assistent](/de/host-features). Die Akzentfarbe der
 Dokumentation auf dieser Website ist bewusst ein neutrales Blaugrün; OpenTeams übernimmt keine Markenfarben von Microsoft.
 
 ## Dem Design der Dokumentationsseite folgen {#following-the-docs-site-theme}

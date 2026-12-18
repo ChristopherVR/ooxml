@@ -112,3 +112,25 @@ Il n’y a pas de chiffrement de bout en bout.
 
 La [démo vanilla](/demo/){target="_self"} est `demos/teams/vanilla` à la racine du dépôt : un seul
 `<teams-app>` monté avec `mountTeams` et quelques lignes de configuration.
+
+## Présence, valeurs par défaut et assistant
+
+`openteams-vanilla-viewer` exporte `createTeamsCollaboration`, `createTeamsAssistant`, le type
+`OfficeDefaults` et `createAssistantBridge`. Les deux fonctions `createTeams...` acceptent ce que
+renvoie `mountTeams`, un élément `<teams-app>` ou un client. Il n’y a pas de fournisseur : répartissez
+un même objet de valeurs par défaut dans chaque montage.
+
+```ts
+import {
+	createTeamsCollaboration,
+	mountTeams,
+	type OfficeDefaults,
+} from 'openteams-vanilla-viewer';
+
+const shared: OfficeDefaults = { theme: 'dark', locale: 'de' };
+const mounted = mountTeams(container, { ...shared, workspaceId: 'acme', userName: 'Ada' });
+const presence = createTeamsCollaboration(mounted);
+presence.subscribe(() => render(presence.getSnapshot()));
+```
+
+Voir [Collaboration, valeurs par défaut et assistant](/fr/host-features) pour les règles et l’assistant.

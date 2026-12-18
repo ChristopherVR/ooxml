@@ -76,6 +76,7 @@ as properties:
 | `userId`      | `string`                                              | Stable id for authorship; by default one remembered in this browser.                                                       |
 | `config`      | `TeamsServerConfig \| null`                           | `mode`, `syncUrl`, `signalingUrl`, `iceServers`; optional `iceTransportPolicy`, `token`, `sessionToken`. `null` clears it. |
 | `locale`      | `string`                                              | BCP 47 tag such as `de` or `zh-CN`; empty or unknown means English.                                                        |
+| `theme`       | `'light' \| 'dark' \| 'auto'`                         | Wins over the theme the person saved; `auto` follows the page. Leave it out to use the saved theme.                        |
 | `uploadFile`  | `(file, { workspaceId, signal }) => Promise<{ url }>` | Where attachments go; by default the server's `/files` endpoint.                                                           |
 | `openers`     | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | One function per file kind, called with the open-file detail.                                                              |
 | `embeds`      | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | One function per file kind returning a viewer page URL for the preview pane.                                               |
@@ -152,6 +153,33 @@ the connection drops, the app keeps working on its local copy and merges when it
 (`onStatusChange` and `onError` tell you). Without `config`, local mode shares the workspace
 between tabs of one browser. See [collaboration](https://christophervr.github.io/ooxml/teams/collaboration) and
 [bring your own server](https://christophervr.github.io/ooxml/teams/server).
+
+## Collaboration, defaults and assistant
+
+`createTeamsCollaboration` takes what `mountTeams` returns, a `<teams-app>` element or a client, and
+gives who is in the workspace and the connection, read-only: there is no join or leave, because a
+workspace is shared by nature. There is no provider: spread one `OfficeDefaults` object into each
+mount to give `theme` and `locale`. `createTeamsAssistant` lets your own model list channels, read
+messages and draft a message; a person approves each draft before it is posted. Call `release()`
+before you remove the workspace. The package makes no network request for these features itself.
+
+```ts
+import {
+	createTeamsAssistant,
+	createTeamsCollaboration,
+	mountTeams,
+	type OfficeDefaults,
+} from 'openteams-vanilla-viewer';
+
+const shared: OfficeDefaults = { theme: 'dark', locale: 'de' };
+const mounted = mountTeams(container, { ...shared, workspaceId: 'acme', userName: 'Ada' });
+const presence = createTeamsCollaboration(mounted);
+presence.subscribe(() => render(presence.getSnapshot()));
+const assistant = createTeamsAssistant();
+assistant.follow(mounted);
+```
+
+See [collaboration, defaults and the assistant](https://christophervr.github.io/ooxml/teams/host-features) for the rules, the modes and the limits.
 
 ## Theming
 

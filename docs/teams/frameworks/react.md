@@ -179,3 +179,27 @@ shares the workspace between tabs of one browser. See [Collaboration](/collabora
 encryption: your server can read chat and files.
 
 The [React demo](/demo-react/){target="_self"} is `demos/teams/react/src/App.tsx`.
+
+## Presence, defaults and the assistant
+
+`openteams-react-viewer` exports `useTeamsCollaboration`, `useTeamsAssistant`,
+`OfficeDefaultsProvider`, `useOfficeDefaults`, `createAssistantBridge` and `useAssistantBridge`.
+A provider gives `theme` and `locale` to every `<Teams>` below it, and a prop on `<Teams>` wins:
+
+```tsx
+import {
+	OfficeDefaultsProvider,
+	Teams,
+	useTeamsCollaboration,
+	type TeamsHandle,
+} from 'openteams-react-viewer';
+
+const teams = useRef<TeamsHandle>(null);
+const presence = useTeamsCollaboration(teams); // presence.status, presence.peers
+
+<OfficeDefaultsProvider theme="dark" locale="de">
+	<Teams ref={teams} workspaceId="acme" userName="Ada" />
+</OfficeDefaultsProvider>;
+```
+
+See [Collaboration, defaults and the assistant](/host-features) for the rules and the assistant.

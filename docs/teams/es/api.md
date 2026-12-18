@@ -10,6 +10,7 @@ Todos los bindings envuelven el mismo elemento personalizado `<teams-app>`. Los 
 | `userName`         | `user-name`     | Nombre para mostrar.                                                                                                                       |
 | `userId`           | `user-id`       | Id estable; por defecto usa uno recordado en este navegador.                                                                               |
 | `locale`           | `locale`        | Idioma de la interfaz: una etiqueta BCP 47 como `de` o `zh-CN`. Un valor desconocido o vacío es inglés.                                    |
+| `theme` (bindings) |                 | `light`, `dark`, `auto` o `undefined`. Los bindings lo pasan a `setHostTheme`; consulta [funciones del anfitrión](/es/host-features).      |
 | `config`           | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`. El atributo acepta JSON. |
 | `uploadFile`       |                 | Adónde van los adjuntos; por defecto, el endpoint `/files` del servidor.                                                                   |
 | `openers`          |                 | Manejadores por tipo de archivo de Office (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                |
@@ -95,6 +96,7 @@ Las grafías de los bindings se listan en [Cómo funcionan los bindings](/es/bin
 | `startCall(channelId?)`    | Abre una llamada en su pantalla previa a la unión.                                                               |
 | `focusWorkspace()`         | Mueve el teclado al cuadro de mensajes, o a la barra de aplicaciones.                                            |
 | `previewContent(detail)`   | Muestra un sitio web o un archivo en el panel de vista previa.                                                   |
+| `setHostTheme(theme)`      | Fija el tema que pide el anfitrión: `light`, `dark`, `auto` (sigue a la página) o `undefined` (vuelve a aplicar el tema guardado). Prevalece sobre el tema guardado de la persona. |
 
 Los bindings exponen estos métodos en el [handle](/es/bindings#the-handle) (`subscribeState` es `subscribe`,
 `openChannel` es `selectChannel`, `focusWorkspace` es `focus`).

@@ -98,3 +98,22 @@ blocks.mount('composer', document.querySelector<HTMLElement>('#composer')!);
 针对同一服务器打开相同 `workspaceId` 的每个人都共享同一个 Yjs 工作区：频道、消息、表情回应、置顶和文件实时同步，在线状态显示谁在线、正在输入，通话则通过你的服务器进行信令交换、以点对点 WebRTC 方式进行。没有 `config` 时，本地模式会在同一浏览器的标签页之间共享工作区。请参阅[协作](/zh/collaboration)和[自带服务器](/zh/server)。没有端到端加密。
 
 [原生 JavaScript 演示](/demo/){target="_self"}即 `demos/teams/vanilla`（位于仓库根目录）：一个由 `mountTeams` 挂载的 `<teams-app>`，只需几行设置代码。
+
+## 在线状态、默认值与助手 {#presence-defaults-and-the-assistant}
+
+`openteams-vanilla-viewer` 导出 `createTeamsCollaboration`、`createTeamsAssistant`、`OfficeDefaults` 类型以及 `createAssistantBridge`。两个 `createTeams...` 函数都接受 `mountTeams` 的返回值，即 `<teams-app>` 元素或客户端。没有提供方：请将一个默认值对象展开到每次挂载中。
+
+```ts
+import {
+	createTeamsCollaboration,
+	mountTeams,
+	type OfficeDefaults,
+} from 'openteams-vanilla-viewer';
+
+const shared: OfficeDefaults = { theme: 'dark', locale: 'de' };
+const mounted = mountTeams(container, { ...shared, workspaceId: 'acme', userName: 'Ada' });
+const presence = createTeamsCollaboration(mounted);
+presence.subscribe(() => render(presence.getSnapshot()));
+```
+
+规则和助手的说明参见[协作、默认值与助手](/zh/host-features)。

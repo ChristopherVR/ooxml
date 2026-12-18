@@ -23,7 +23,7 @@ document.documentElement.removeAttribute('data-office-theme'); // follow the OS 
 }
 ```
 
-Teams 专用令牌以 `--office-teams-` 为前缀：品牌色及其悬停色、前景色、墨色和次要变体、侧栏、面板、气泡（以及自己消息的气泡）、分隔线、次要文字，以及消息间距和内边距。该应用没有自己的 `theme` 属性：主题通过这些令牌来设置。本站文档的强调色是有意选用的中性青色；OpenTeams 不借用 Microsoft 的品牌色。
+Teams 专用令牌以 `--office-teams-` 为前缀：品牌色及其悬停色、前景色、墨色和次要变体、侧栏、面板、气泡（以及自己消息的气泡）、分隔线、次要文字，以及消息间距和内边距。该应用没有自己的颜色属性：颜色通过这些令牌来设置。宿主可以使用绑定的 `theme` 属性设置主题（`light`、`dark` 或 `auto`），该设置优先于人员保存的主题；参见[协作、默认值与助手](/zh/host-features)。本站文档的强调色是有意选用的中性青色；OpenTeams 不借用 Microsoft 的品牌色。
 
 ## 跟随文档站点主题 {#following-the-docs-site-theme}
 

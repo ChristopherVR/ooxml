@@ -76,3 +76,23 @@ Il n’y a pas de chiffrement de bout en bout.
 
 Pour une fonction de montage avec comparaison des propriétés, utilisez [`mountTeams`](/fr/frameworks/vanilla) ;
 pour les blocs de construction, voir [Blocs de construction](/fr/building-blocks).
+
+## Thème
+
+`<teams-app>` a une méthode, `setHostTheme(theme)`, que les liaisons utilisent pour leur propriété
+`theme`. Elle accepte `'light'`, `'dark'`, `'auto'` (suivre la page) ou `undefined`. Une valeur que
+vous définissez l’emporte sur le thème enregistré par la personne, et `undefined` rend le thème
+enregistré. La méthode se trouve dans le même paquet que `defineTeamsApp`, `openteams-vanilla-viewer` :
+
+```js
+import { defineTeamsApp } from 'openteams-vanilla-viewer';
+
+defineTeamsApp();
+const el = document.querySelector('teams-app');
+el.setHostTheme('dark'); // l’emporte sur le thème enregistré
+el.setHostTheme(undefined); // le thème enregistré s’applique de nouveau
+```
+
+L’élément n’a ni présence ni assistant propres. Utilisez `createTeamsCollaboration` et
+`createTeamsAssistant` du même paquet avec l’élément. Voir
+[Collaboration, valeurs par défaut et assistant](/fr/host-features).

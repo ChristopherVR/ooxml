@@ -110,3 +110,22 @@ pestañas de un mismo navegador. Consulta [Colaboración](/es/collaboration) y
 
 La [demo vanilla](/demo/){target="_self"} es `demos/teams/vanilla` en la raíz del repositorio: un
 `<teams-app>` montado con `mountTeams` y unas pocas líneas de configuración.
+
+## Presencia, valores predeterminados y asistente
+
+`openteams-vanilla-viewer` exporta `createTeamsCollaboration`, `createTeamsAssistant`, el tipo `OfficeDefaults` y `createAssistantBridge`. Ambas funciones `createTeams...` reciben lo que devuelve `mountTeams`, un elemento `<teams-app>` o un cliente. No hay proveedor: reparte un único objeto de valores predeterminados en cada montaje.
+
+```ts
+import {
+	createTeamsCollaboration,
+	mountTeams,
+	type OfficeDefaults,
+} from 'openteams-vanilla-viewer';
+
+const shared: OfficeDefaults = { theme: 'dark', locale: 'de' };
+const mounted = mountTeams(container, { ...shared, workspaceId: 'acme', userName: 'Ada' });
+const presence = createTeamsCollaboration(mounted);
+presence.subscribe(() => render(presence.getSnapshot()));
+```
+
+Consulta [Colaboración, valores predeterminados y asistente](/es/host-features) para las reglas y el asistente.

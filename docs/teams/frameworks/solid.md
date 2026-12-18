@@ -114,3 +114,29 @@ shares the workspace between tabs of one browser. See [Collaboration](/collabora
 [Bring your own server](/server). There is no end-to-end encryption.
 
 The [Solid demo](/demo-solid/){target="_self"} is `demos/teams/solid`.
+
+## Presence, defaults and the assistant
+
+`openteams-solid-viewer` exports `createTeamsCollaboration`, `createTeamsAssistant`,
+`OfficeDefaultsProvider`, `useOfficeDefaults`, `createAssistantBridge` and
+`createAssistantBridgeState`. A provider gives `theme` and `locale` to every `Teams` below it, and
+a prop on `Teams` wins:
+
+```tsx
+import { createSignal } from 'solid-js';
+import {
+	createTeamsCollaboration,
+	OfficeDefaultsProvider,
+	Teams,
+	type TeamsHandle,
+} from 'openteams-solid-viewer';
+
+const [teams, setTeams] = createSignal<TeamsHandle>();
+const presence = createTeamsCollaboration(teams); // presence().status
+
+<OfficeDefaultsProvider theme="dark" locale="de">
+	<Teams ref={setTeams} workspaceId="acme" userName="Ada" />
+</OfficeDefaultsProvider>;
+```
+
+See [Collaboration, defaults and the assistant](/host-features) for the rules and the assistant.

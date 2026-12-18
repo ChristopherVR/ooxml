@@ -168,3 +168,12 @@ und Dateien lesen.
 Die eigenständigen Teile der App (Kanalliste, Nachrichten, Eingabefeld, Vorbeitritt, Anrufsteuerung und
 Anrufbühne) lassen sich allein über einen Client oder ein eingebundenes Handle platzieren: siehe
 [Bausteine](/de/building-blocks).
+
+## Präsenz, Voreinstellungen und Assistent
+
+Drei Funktionen stehen neben der Komponente und lesen in jedem Framework dasselbe Handle oder denselben Client:
+Präsenz (`useTeamsCollaboration` und seine Entsprechungen), den Provider für Farbschema und Sprache sowie die
+Assistenten-Brücke (`useTeamsAssistant`). Sie werden aus jedem Framework-Paket unter den eigenen Namen exportiert,
+wobei `createAssistantBridge` von allen geteilt wird. Teams hat kein Beitreten und kein Verlassen. Die Prop `theme`
+wird mit `setHostTheme` auf das Element angewendet. Siehe
+[Zusammenarbeit, Voreinstellungen und Assistent](/de/host-features).

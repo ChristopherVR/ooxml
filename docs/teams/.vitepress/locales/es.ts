@@ -17,6 +17,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 		items: [
 			{ text: 'API del elemento y eventos', link: '/es/api' },
 			{ text: 'Cómo funcionan los bindings', link: '/es/bindings' },
+			{ text: 'Colaboración, valores predeterminados y asistente', link: '/es/host-features' },
 			{ text: 'Bloques de construcción', link: '/es/building-blocks' },
 			{ text: 'Enlaces de OneDrive', link: '/es/onedrive' },
 			{ text: 'Temas', link: '/es/theming' },

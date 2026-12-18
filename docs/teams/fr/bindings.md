@@ -171,3 +171,13 @@ chiffrement de bout en bout : votre serveur peut lire les discussions et les fic
 Les éléments autonomes de l’application (liste des canaux, messages, zone de saisie, pré-connexion,
 commandes d’appel et scène d’appel) peuvent être placés seuls au-dessus d’un client ou d’un handle monté :
 voir [Blocs de construction](/fr/building-blocks).
+
+## Présence, valeurs par défaut et assistant
+
+Trois fonctionnalités se placent à côté du composant et lisent le même handle ou le même client dans
+chaque framework : la présence (`useTeamsCollaboration` et ses équivalents), le fournisseur de thème
+et de langue, et le pont de l’assistant (`useTeamsAssistant`). Elles sont exportées par chaque paquet
+de framework sous leurs propres noms, avec `createAssistantBridge` partagé par toutes. Teams n’a ni
+commande pour rejoindre un espace de travail ni commande pour le quitter. La propriété `theme` est
+appliquée à l’élément avec `setHostTheme`. Voir
+[Collaboration, valeurs par défaut et assistant](/fr/host-features).

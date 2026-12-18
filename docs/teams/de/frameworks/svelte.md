@@ -150,3 +150,28 @@ lokale Modus den Arbeitsbereich zwischen Tabs eines Browsers. Siehe [Zusammenarb
 [Eigenen Server mitbringen](/de/server). Es gibt keine Ende-zu-Ende-Verschlüsselung.
 
 Die [Svelte-Demo](/demo-svelte/){target="_self"} ist `demos/teams/svelte`.
+
+## Präsenz, Voreinstellungen und Assistent
+
+Die Hooks und Voreinstellungen kommen aus dem Einstiegspunkt `/runtime`, `openteams-svelte-viewer/runtime`: Sie
+arbeiten mit Runes-Gettern. `setOfficeDefaults` gibt `theme` und `locale` an jedes `Teams` unterhalb der aufrufenden
+Komponente weiter, und eine Prop an `Teams` gewinnt. `setOfficeDefaults` und `getOfficeDefaults` heißen in jedem
+Svelte-Produkt gleich.
+
+```svelte
+<script>
+	import Teams from 'openteams-svelte-viewer';
+	import { setOfficeDefaults, useTeamsCollaboration } from 'openteams-svelte-viewer/runtime';
+
+	let theme = $state('dark');
+	setOfficeDefaults(() => ({ theme, locale: 'de' }));
+
+	let handle = $state();
+	const presence = useTeamsCollaboration(() => handle);
+</script>
+
+<Teams bind:handle workspaceId="acme" userName="Ada" />
+<p>{presence.state.status}</p>
+```
+
+Siehe [Zusammenarbeit, Voreinstellungen und Assistent](/de/host-features) für die Regeln und den Assistenten.

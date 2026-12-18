@@ -167,3 +167,12 @@ and files.
 The standalone pieces of the app (channel list, messages, composer, pre-join, call controls and
 call stage) can be placed on their own over a client or a mounted handle: see
 [Building blocks](/building-blocks).
+
+## Presence, defaults and the assistant
+
+Three features sit beside the component and read the same handle or client in each framework:
+presence (`useTeamsCollaboration` and its equivalents), the theme and locale provider, and the
+assistant bridge (`useTeamsAssistant`). They are exported from each framework package under its own
+names, with `createAssistantBridge` shared by all of them. Teams has no join or leave. The `theme`
+prop is applied to the element with `setHostTheme`. See
+[Collaboration, defaults and the assistant](/host-features).

@@ -23,7 +23,9 @@ Override any token where you want it to apply:
 }
 ```
 
-The Teams-specific tokens are prefixed `--office-teams-`: the brand colour and its hover, foreground, ink and subtle variants, rail, panel, bubble (and own-message bubble), divider, subtle text, and the message gap and padding. The app has no `theme` property of its own: theming is done with these tokens. The docs accent on this site is a neutral teal on purpose; OpenTeams does not borrow Microsoft's brand colours.
+The Teams-specific tokens are prefixed `--office-teams-`: the brand colour and its hover, foreground, ink and subtle variants, rail, panel, bubble (and own-message bubble), divider, subtle text, and the message gap and padding. The app has no colour property of its own: theming is done with these tokens. A host can set the
+theme (`light`, `dark` or `auto`) with the `theme` prop of the bindings, which wins over the theme
+the person saved; see [Collaboration, defaults and the assistant](/host-features). The docs accent on this site is a neutral teal on purpose; OpenTeams does not borrow Microsoft's brand colours.
 
 ## Following the docs site theme
 

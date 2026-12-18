@@ -10,6 +10,7 @@ Jedes Binding umhüllt dasselbe Custom Element `<teams-app>`. Die Bindings leite
 | `userName`       | `user-name`     | Anzeigename.                                                                                                                                        |
 | `userId`         | `user-id`       | Stabile ID; standardmäßig eine, die in diesem Browser gespeichert ist.                                                                              |
 | `locale`         | `locale`        | Anzeigesprache: ein BCP-47-Tag wie `de` oder `zh-CN`. Unbekannt oder leer bedeutet Englisch.                                                        |
+| `theme` (Bindings) |               | `light`, `dark`, `auto` oder `undefined`. Die Bindings übergeben sie an `setHostTheme`; siehe [Zusammenarbeit, Voreinstellungen und Assistent](/de/host-features). |
 | `config`         | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`. Das Attribut nimmt JSON entgegen. |
 | `uploadFile`     |                 | Wohin Anhänge gehen; standardmäßig der `/files`-Endpunkt des Servers.                                                                               |
 | `openers`        |                 | Handler je Office-Typ (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                                             |
@@ -123,6 +124,7 @@ Die Schreibweisen je Binding sind auf [So funktionieren die Bindings](/de/bindin
 | `startCall(channelId?)`    | Öffnet einen Anruf auf dessen Vorbeitritts-Bildschirm.                                                                    |
 | `focusWorkspace()`         | Verschiebt die Tastatur in das Nachrichtenfeld oder in die App-Leiste.                                                    |
 | `previewContent(detail)`   | Zeigt eine Website oder Datei im Vorschaubereich.                                                                         |
+| `setHostTheme(theme)`      | Setzt das Farbschema, das der Host verlangt: `light`, `dark`, `auto` (der Seite folgen) oder `undefined` (das gespeicherte Farbschema wieder). Es hat Vorrang vor dem gespeicherten Farbschema der Person. |
 
 Die Bindings stellen diese als [Handle](/de/bindings#the-handle) bereit (`subscribeState` ist `subscribe`,
 `openChannel` ist `selectChannel`, `focusWorkspace` ist `focus`).

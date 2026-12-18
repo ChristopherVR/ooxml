@@ -95,3 +95,26 @@ const blocks = createTeamsBuildingBlocks(teams);
 针对同一服务器打开相同 `workspaceId` 的每个人都共享同一个 Yjs 工作区：频道、消息、表情回应、置顶和文件实时同步，在线状态显示谁在线、正在输入，通话则通过你的服务器进行信令交换、以点对点 WebRTC 方式进行。没有 `config` 时，本地模式会在同一浏览器的标签页之间共享工作区。请参阅[协作](/zh/collaboration)和[自带服务器](/zh/server)。没有端到端加密。
 
 [Solid 演示](/demo-solid/){target="_self"}的代码位于 `demos/teams/solid`。
+
+## 在线状态、默认值与助手 {#presence-defaults-and-the-assistant}
+
+`openteams-solid-viewer` 导出 `createTeamsCollaboration`、`createTeamsAssistant`、`OfficeDefaultsProvider`、`useOfficeDefaults`、`createAssistantBridge` 和 `createAssistantBridgeState`。提供方会为其下方的每个 `Teams` 提供 `theme` 和 `locale`，而 `Teams` 上的属性优先：
+
+```tsx
+import { createSignal } from 'solid-js';
+import {
+	createTeamsCollaboration,
+	OfficeDefaultsProvider,
+	Teams,
+	type TeamsHandle,
+} from 'openteams-solid-viewer';
+
+const [teams, setTeams] = createSignal<TeamsHandle>();
+const presence = createTeamsCollaboration(teams); // presence().status
+
+<OfficeDefaultsProvider theme="dark" locale="de">
+	<Teams ref={setTeams} workspaceId="acme" userName="Ada" />
+</OfficeDefaultsProvider>;
+```
+
+规则和助手的说明参见[协作、默认值与助手](/zh/host-features)。

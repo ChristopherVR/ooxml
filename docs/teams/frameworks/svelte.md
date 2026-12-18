@@ -150,3 +150,28 @@ shares the workspace between tabs of one browser. See [Collaboration](/collabora
 [Bring your own server](/server). There is no end-to-end encryption.
 
 The [Svelte demo](/demo-svelte/){target="_self"} is `demos/teams/svelte`.
+
+## Presence, defaults and the assistant
+
+The hooks and defaults come from the `/runtime` entry, `openteams-svelte-viewer/runtime`: they
+work with runes getters. `setOfficeDefaults` gives `theme` and `locale` to every `Teams` below the
+calling component, and a prop on `Teams` wins. `setOfficeDefaults` and `getOfficeDefaults` are
+the same names in every Svelte product.
+
+```svelte
+<script>
+	import Teams from 'openteams-svelte-viewer';
+	import { setOfficeDefaults, useTeamsCollaboration } from 'openteams-svelte-viewer/runtime';
+
+	let theme = $state('dark');
+	setOfficeDefaults(() => ({ theme, locale: 'de' }));
+
+	let handle = $state();
+	const presence = useTeamsCollaboration(() => handle);
+</script>
+
+<Teams bind:handle workspaceId="acme" userName="Ada" />
+<p>{presence.state.status}</p>
+```
+
+See [Collaboration, defaults and the assistant](/host-features) for the rules and the assistant.

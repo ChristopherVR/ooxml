@@ -111,3 +111,25 @@ lokale Modus den Arbeitsbereich zwischen Tabs eines Browsers. Siehe [Zusammenarb
 
 Die [Vanilla-Demo](/demo/){target="_self"} ist `demos/teams/vanilla` im Root des Repositorys: ein `<teams-app>`, eingebunden
 mit `mountTeams` und wenigen Zeilen Einrichtung.
+
+## Präsenz, Voreinstellungen und Assistent
+
+`openteams-vanilla-viewer` exportiert `createTeamsCollaboration`, `createTeamsAssistant`, den Typ
+`OfficeDefaults` und `createAssistantBridge`. Beide `createTeams...`-Funktionen nehmen, was `mountTeams`
+zurückgibt, also ein `<teams-app>`-Element oder einen Client. Es gibt keinen Provider: Verteilen Sie ein
+Objekt mit Voreinstellungen in jede Einbindung.
+
+```ts
+import {
+	createTeamsCollaboration,
+	mountTeams,
+	type OfficeDefaults,
+} from 'openteams-vanilla-viewer';
+
+const shared: OfficeDefaults = { theme: 'dark', locale: 'de' };
+const mounted = mountTeams(container, { ...shared, workspaceId: 'acme', userName: 'Ada' });
+const presence = createTeamsCollaboration(mounted);
+presence.subscribe(() => render(presence.getSnapshot()));
+```
+
+Siehe [Zusammenarbeit, Voreinstellungen und Assistent](/de/host-features) für die Regeln und den Assistenten.

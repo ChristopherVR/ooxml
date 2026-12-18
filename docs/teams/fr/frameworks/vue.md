@@ -142,3 +142,26 @@ même navigateur. Voir [Collaboration](/fr/collaboration) et [Apportez votre pro
 Il n’y a pas de chiffrement de bout en bout : votre serveur peut lire les discussions et les fichiers.
 
 La [démo Vue](/demo-vue/){target="_self"} est `demos/teams/vue`.
+
+## Présence, valeurs par défaut et assistant
+
+`openteams-vue-viewer` exporte `useTeamsCollaboration` (un `ComputedRef`), `useTeamsAssistant`,
+`OfficeDefaultsProvider`, `provideOfficeDefaults`, `useOfficeDefaults`, `createAssistantBridge` et
+`useAssistantBridge`. Un fournisseur donne `theme` et `locale` à chaque `<Teams>` situé en dessous, et
+une propriété sur `<Teams>` l’emporte :
+
+```ts
+import { ref } from 'vue';
+import {
+	provideOfficeDefaults,
+	useTeamsCollaboration,
+	type TeamsHandle,
+} from 'openteams-vue-viewer';
+
+const theme = ref<'light' | 'dark' | 'auto'>('dark');
+provideOfficeDefaults(() => ({ theme: theme.value, locale: 'de' })); // dans le setup du parent
+const teams = ref<TeamsHandle | null>(null); // <Teams ref="teams" ... />
+const presence = useTeamsCollaboration(teams); // presence.value.status
+```
+
+Voir [Collaboration, valeurs par défaut et assistant](/fr/host-features) pour les règles et l’assistant.

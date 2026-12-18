@@ -122,3 +122,23 @@ const blocks = useTeamsBuildingBlocks(teams);
 针对同一服务器打开相同 `workspaceId` 的每个人都共享同一个 Yjs 工作区：频道、消息、表情回应、置顶和文件实时同步，在线状态显示谁在线、正在输入，通话则通过你的服务器进行信令交换、以点对点 WebRTC 方式进行。没有 `config` 时，本地模式会在同一浏览器的标签页之间共享工作区。请参阅[协作](/zh/collaboration)和[自带服务器](/zh/server)。没有端到端加密：你的服务器可以读取聊天内容和文件。
 
 [Vue 演示](/demo-vue/){target="_self"}的代码位于 `demos/teams/vue`。
+
+## 在线状态、默认值与助手 {#presence-defaults-and-the-assistant}
+
+`openteams-vue-viewer` 导出 `useTeamsCollaboration`（一个 `ComputedRef`）、`useTeamsAssistant`、`OfficeDefaultsProvider`、`provideOfficeDefaults`、`useOfficeDefaults`、`createAssistantBridge` 和 `useAssistantBridge`。提供方会为其下方的每个 `<Teams>` 提供 `theme` 和 `locale`，而 `<Teams>` 上的属性优先：
+
+```ts
+import { ref } from 'vue';
+import {
+	provideOfficeDefaults,
+	useTeamsCollaboration,
+	type TeamsHandle,
+} from 'openteams-vue-viewer';
+
+const theme = ref<'light' | 'dark' | 'auto'>('dark');
+provideOfficeDefaults(() => ({ theme: theme.value, locale: 'de' })); // 在父组件的 setup 中
+const teams = ref<TeamsHandle | null>(null); // <Teams ref="teams" ... />
+const presence = useTeamsCollaboration(teams); // presence.value.status
+```
+
+规则和助手的说明参见[协作、默认值与助手](/zh/host-features)。

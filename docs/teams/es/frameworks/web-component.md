@@ -73,3 +73,18 @@ No hay cifrado de extremo a extremo.
 
 Para una función de montaje con diferencia de props, usa [`mountTeams`](/es/frameworks/vanilla); para
 bloques de construcción, consulta [Bloques de construcción](/es/building-blocks).
+
+## Tema
+
+`<teams-app>` tiene un método, `setHostTheme(theme)`, que los bindings de los frameworks usan para su prop `theme`. Acepta `'light'`, `'dark'`, `'auto'` (sigue a la página) o `undefined`. Un valor que fijas prevalece sobre el tema que guardó la persona, y `undefined` devuelve el tema guardado. El método está en el mismo paquete que `defineTeamsApp`, `openteams-vanilla-viewer`:
+
+```js
+import { defineTeamsApp } from 'openteams-vanilla-viewer';
+
+defineTeamsApp();
+const el = document.querySelector('teams-app');
+el.setHostTheme('dark'); // tiene prioridad sobre el tema guardado
+el.setHostTheme(undefined); // vuelve a aplicarse el tema guardado
+```
+
+El elemento no tiene presencia ni asistente propios. Usa `createTeamsCollaboration` y `createTeamsAssistant`, del mismo paquete, con el elemento. Consulta [Colaboración, valores predeterminados y asistente](/es/host-features).

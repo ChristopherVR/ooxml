@@ -115,3 +115,29 @@ lokale Modus den Arbeitsbereich zwischen Tabs eines Browsers. Siehe [Zusammenarb
 [Eigenen Server mitbringen](/de/server). Es gibt keine Ende-zu-Ende-Verschlüsselung.
 
 Die [Solid-Demo](/demo-solid/){target="_self"} ist `demos/teams/solid`.
+
+## Präsenz, Voreinstellungen und Assistent
+
+`openteams-solid-viewer` exportiert `createTeamsCollaboration`, `createTeamsAssistant`,
+`OfficeDefaultsProvider`, `useOfficeDefaults`, `createAssistantBridge` und
+`createAssistantBridgeState`. Ein Provider gibt `theme` und `locale` an jedes `Teams` darunter weiter, und
+eine Prop an `Teams` gewinnt:
+
+```tsx
+import { createSignal } from 'solid-js';
+import {
+	createTeamsCollaboration,
+	OfficeDefaultsProvider,
+	Teams,
+	type TeamsHandle,
+} from 'openteams-solid-viewer';
+
+const [teams, setTeams] = createSignal<TeamsHandle>();
+const presence = createTeamsCollaboration(teams); // presence().status
+
+<OfficeDefaultsProvider theme="dark" locale="de">
+	<Teams ref={setTeams} workspaceId="acme" userName="Ada" />
+</OfficeDefaultsProvider>;
+```
+
+Siehe [Zusammenarbeit, Voreinstellungen und Assistent](/de/host-features) für die Regeln und den Assistenten.

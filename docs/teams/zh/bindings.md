@@ -129,3 +129,7 @@ Vue 的 `@open-file` 接收 `(detail, event)`。Angular 使用信号式的输入
 ## 构建块 {#building-blocks}
 
 应用中的独立组成部分（频道列表、消息、编辑器、加入前屏幕、通话控制和通话舞台）可以单独放置，并建立在某个客户端或已挂载的句柄之上：参见[构建块](/zh/building-blocks)。
+
+## 在线状态、默认值与助手 {#presence-defaults-and-the-assistant}
+
+三项功能位于组件旁边，并在每个框架中读取同一个句柄或客户端：在线状态（`useTeamsCollaboration` 及其对应版本）、主题与语言的提供方，以及助手桥梁（`useTeamsAssistant`）。它们从各框架包中以各自的名称导出，并且 `createAssistantBridge` 由所有这些框架共用。Teams 没有加入或离开的操作。`theme` 属性通过 `setHostTheme` 应用到元素上。参见[协作、默认值与助手](/zh/host-features)。

@@ -17,6 +17,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 		items: [
 			{ text: '元素 API 与事件', link: '/zh/api' },
 			{ text: '绑定的工作方式', link: '/zh/bindings' },
+			{ text: '协作、默认值与助手', link: '/zh/host-features' },
 			{ text: '构建块', link: '/zh/building-blocks' },
 			{ text: 'OneDrive 链接', link: '/zh/onedrive' },
 			{ text: '主题定制', link: '/zh/theming' },

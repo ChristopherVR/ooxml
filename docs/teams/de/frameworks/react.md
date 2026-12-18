@@ -179,3 +179,27 @@ lokale Modus den Arbeitsbereich zwischen Tabs eines Browsers. Siehe [Zusammenarb
 Verschlüsselung: Ihr Server kann Chats und Dateien lesen.
 
 Die [React-Demo](/demo-react/){target="_self"} ist `demos/teams/react/src/App.tsx`.
+
+## Präsenz, Voreinstellungen und Assistent
+
+`openteams-react-viewer` exportiert `useTeamsCollaboration`, `useTeamsAssistant`,
+`OfficeDefaultsProvider`, `useOfficeDefaults`, `createAssistantBridge` und `useAssistantBridge`.
+Ein Provider gibt `theme` und `locale` an jedes `<Teams>` darunter weiter, und eine Prop an `<Teams>` gewinnt:
+
+```tsx
+import {
+	OfficeDefaultsProvider,
+	Teams,
+	useTeamsCollaboration,
+	type TeamsHandle,
+} from 'openteams-react-viewer';
+
+const teams = useRef<TeamsHandle>(null);
+const presence = useTeamsCollaboration(teams); // presence.status, presence.peers
+
+<OfficeDefaultsProvider theme="dark" locale="de">
+	<Teams ref={teams} workspaceId="acme" userName="Ada" />
+</OfficeDefaultsProvider>;
+```
+
+Siehe [Zusammenarbeit, Voreinstellungen und Assistent](/de/host-features) für die Regeln und den Assistenten.

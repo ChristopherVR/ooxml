@@ -10,6 +10,7 @@ Toutes les intégrations enveloppent le même élément personnalisé `<teams-ap
 | `userName`      | `user-name`     | Nom affiché.                                                                                                                                  |
 | `userId`        | `user-id`       | Identifiant stable ; par défaut, un identifiant mémorisé dans ce navigateur.                                                                  |
 | `locale`        | `locale`        | Langue d’affichage : une étiquette BCP 47 comme `de` ou `zh-CN`. Valeur inconnue ou vide : anglais.                                           |
+| `theme` (liaisons) |              | `light`, `dark`, `auto` ou `undefined`. Les liaisons la transmettent à `setHostTheme` ; voir [fonctionnalités de l’hôte](/fr/host-features).      |
 | `config`        | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`. L’attribut accepte du JSON. |
 | `uploadFile`    |                 | La destination des pièces jointes ; par défaut, le point d’accès `/files` du serveur.                                                         |
 | `openers`       |                 | Gestionnaires par type Office (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                               |
@@ -127,6 +128,7 @@ Notations selon l’intégration : les noms des gestionnaires sont listés dans 
 | `startCall(channelId?)`    | Ouvre un appel sur son écran de pré-connexion.                                                                        |
 | `focusWorkspace()`         | Place le clavier dans la zone de message, ou dans la barre d’application.                                             |
 | `previewContent(detail)`   | Affiche un site web ou un fichier dans le volet d’aperçu.                                                             |
+| `setHostTheme(theme)`      | Définit le thème demandé par l’hôte : `light`, `dark`, `auto` (suivre la page) ou `undefined` (de nouveau le thème enregistré). Il l’emporte sur le thème enregistré par la personne. |
 
 Les liaisons exposent ces méthodes par le [handle](/fr/bindings#the-handle) (`subscribeState` est `subscribe`,
 `openChannel` est `selectChannel`, `focusWorkspace` est `focus`).

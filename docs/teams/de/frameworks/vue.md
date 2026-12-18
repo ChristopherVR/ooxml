@@ -141,3 +141,26 @@ lokale Modus den Arbeitsbereich zwischen Tabs eines Browsers. Siehe [Zusammenarb
 und Dateien lesen.
 
 Die [Vue-Demo](/demo-vue/){target="_self"} ist `demos/teams/vue`.
+
+## Präsenz, Voreinstellungen und Assistent
+
+`openteams-vue-viewer` exportiert `useTeamsCollaboration` (ein `ComputedRef`), `useTeamsAssistant`,
+`OfficeDefaultsProvider`, `provideOfficeDefaults`, `useOfficeDefaults`, `createAssistantBridge` und
+`useAssistantBridge`. Ein Provider gibt `theme` und `locale` an jedes `<Teams>` darunter weiter, und eine Prop
+an `<Teams>` gewinnt:
+
+```ts
+import { ref } from 'vue';
+import {
+	provideOfficeDefaults,
+	useTeamsCollaboration,
+	type TeamsHandle,
+} from 'openteams-vue-viewer';
+
+const theme = ref<'light' | 'dark' | 'auto'>('dark');
+provideOfficeDefaults(() => ({ theme: theme.value, locale: 'de' })); // im setup des Elternelements
+const teams = ref<TeamsHandle | null>(null); // <Teams ref="teams" ... />
+const presence = useTeamsCollaboration(teams); // presence.value.status
+```
+
+Siehe [Zusammenarbeit, Voreinstellungen und Assistent](/de/host-features) für die Regeln und den Assistenten.

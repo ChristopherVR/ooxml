@@ -149,3 +149,25 @@ pestañas de un mismo navegador. Consulta [Colaboración](/es/collaboration) y
 [Aporta tu propio servidor](/es/server). No hay cifrado de extremo a extremo.
 
 La [demo de Svelte](/demo-svelte/){target="_self"} es `demos/teams/svelte`.
+
+## Presencia, valores predeterminados y asistente
+
+Los hooks y los valores predeterminados vienen de la entrada `/runtime`, `openteams-svelte-viewer/runtime`: funcionan con los getters de runes. `setOfficeDefaults` da `theme` y `locale` a cada `Teams` que haya debajo del componente que lo llama, y una prop en `Teams` prevalece. `setOfficeDefaults` y `getOfficeDefaults` tienen los mismos nombres en todos los productos Svelte.
+
+```svelte
+<script>
+	import Teams from 'openteams-svelte-viewer';
+	import { setOfficeDefaults, useTeamsCollaboration } from 'openteams-svelte-viewer/runtime';
+
+	let theme = $state('dark');
+	setOfficeDefaults(() => ({ theme, locale: 'de' }));
+
+	let handle = $state();
+	const presence = useTeamsCollaboration(() => handle);
+</script>
+
+<Teams bind:handle workspaceId="acme" userName="Ada" />
+<p>{presence.state.status}</p>
+```
+
+Consulta [Colaboración, valores predeterminados y asistente](/es/host-features) para las reglas y el asistente.

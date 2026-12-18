@@ -180,3 +180,27 @@ OpenTeams n’est pas Microsoft Teams, et il n’y a pas de chiffrement de bout 
 lire les discussions et les fichiers.
 
 La [démo React](/demo-react/){target="_self"} est `demos/teams/react/src/App.tsx`.
+
+## Présence, valeurs par défaut et assistant
+
+`openteams-react-viewer` exporte `useTeamsCollaboration`, `useTeamsAssistant`,
+`OfficeDefaultsProvider`, `useOfficeDefaults`, `createAssistantBridge` et `useAssistantBridge`.
+Un fournisseur donne `theme` et `locale` à chaque `<Teams>` situé en dessous, et une propriété sur `<Teams>` l’emporte :
+
+```tsx
+import {
+	OfficeDefaultsProvider,
+	Teams,
+	useTeamsCollaboration,
+	type TeamsHandle,
+} from 'openteams-react-viewer';
+
+const teams = useRef<TeamsHandle>(null);
+const presence = useTeamsCollaboration(teams); // presence.status, presence.peers
+
+<OfficeDefaultsProvider theme="dark" locale="de">
+	<Teams ref={teams} workspaceId="acme" userName="Ada" />
+</OfficeDefaultsProvider>;
+```
+
+Voir [Collaboration, valeurs par défaut et assistant](/fr/host-features) pour les règles et l’assistant.

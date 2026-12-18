@@ -115,3 +115,29 @@ même navigateur. Voir [Collaboration](/fr/collaboration) et [Apportez votre pro
 Il n’y a pas de chiffrement de bout en bout.
 
 La [démo Solid](/demo-solid/){target="_self"} est `demos/teams/solid`.
+
+## Présence, valeurs par défaut et assistant
+
+`openteams-solid-viewer` exporte `createTeamsCollaboration`, `createTeamsAssistant`,
+`OfficeDefaultsProvider`, `useOfficeDefaults`, `createAssistantBridge` et
+`createAssistantBridgeState`. Un fournisseur donne `theme` et `locale` à chaque `Teams` situé en
+dessous, et une propriété sur `Teams` l’emporte :
+
+```tsx
+import { createSignal } from 'solid-js';
+import {
+	createTeamsCollaboration,
+	OfficeDefaultsProvider,
+	Teams,
+	type TeamsHandle,
+} from 'openteams-solid-viewer';
+
+const [teams, setTeams] = createSignal<TeamsHandle>();
+const presence = createTeamsCollaboration(teams); // presence().status
+
+<OfficeDefaultsProvider theme="dark" locale="de">
+	<Teams ref={setTeams} workspaceId="acme" userName="Ada" />
+</OfficeDefaultsProvider>;
+```
+
+Voir [Collaboration, valeurs par défaut et assistant](/fr/host-features) pour les règles et l’assistant.

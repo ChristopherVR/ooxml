@@ -75,3 +75,23 @@ Verschlüsselung.
 
 Für eine Mount-Funktion mit Prop-Abgleich verwenden Sie [`mountTeams`](/de/frameworks/vanilla); für Bausteine
 siehe [Bausteine](/de/building-blocks).
+
+## Farbschema
+
+`<teams-app>` hat eine Methode, `setHostTheme(theme)`, die die Framework-Bindings für ihre Prop `theme` verwenden. Sie
+nimmt `'light'`, `'dark'`, `'auto'` (der Seite folgen) oder `undefined` entgegen. Ein Wert, den Sie setzen, hat Vorrang
+vor dem Farbschema, das die Person gespeichert hat, und `undefined` gibt das gespeicherte Farbschema zurück. Die Methode
+steht im selben Paket wie `defineTeamsApp`, `openteams-vanilla-viewer`:
+
+```js
+import { defineTeamsApp } from 'openteams-vanilla-viewer';
+
+defineTeamsApp();
+const el = document.querySelector('teams-app');
+el.setHostTheme('dark'); // hat Vorrang vor dem gespeicherten Farbschema
+el.setHostTheme(undefined); // das gespeicherte Farbschema gilt wieder
+```
+
+Das Element hat keine eigene Präsenz und keinen eigenen Assistenten. Verwenden Sie `createTeamsCollaboration` und
+`createTeamsAssistant` aus demselben Paket mit dem Element. Siehe
+[Zusammenarbeit, Voreinstellungen und Assistent](/de/host-features).

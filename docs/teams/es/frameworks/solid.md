@@ -113,3 +113,26 @@ pestañas de un mismo navegador. Consulta [Colaboración](/es/collaboration) y
 [Aporta tu propio servidor](/es/server). No hay cifrado de extremo a extremo.
 
 La [demo de Solid](/demo-solid/){target="_self"} es `demos/teams/solid`.
+
+## Presencia, valores predeterminados y asistente
+
+`openteams-solid-viewer` exporta `createTeamsCollaboration`, `createTeamsAssistant`, `OfficeDefaultsProvider`, `useOfficeDefaults`, `createAssistantBridge` y `createAssistantBridgeState`. Un proveedor da `theme` y `locale` a cada `Teams` que haya debajo, y una prop en `Teams` prevalece:
+
+```tsx
+import { createSignal } from 'solid-js';
+import {
+	createTeamsCollaboration,
+	OfficeDefaultsProvider,
+	Teams,
+	type TeamsHandle,
+} from 'openteams-solid-viewer';
+
+const [teams, setTeams] = createSignal<TeamsHandle>();
+const presence = createTeamsCollaboration(teams); // presence().status
+
+<OfficeDefaultsProvider theme="dark" locale="de">
+	<Teams ref={setTeams} workspaceId="acme" userName="Ada" />
+</OfficeDefaultsProvider>;
+```
+
+Consulta [Colaboración, valores predeterminados y asistente](/es/host-features) para las reglas y el asistente.

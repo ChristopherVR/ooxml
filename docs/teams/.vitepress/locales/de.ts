@@ -17,6 +17,7 @@ const sidebar: DefaultTheme.Sidebar = [
 		items: [
 			{ text: 'Element-API und Ereignisse', link: '/de/api' },
 			{ text: 'So funktionieren die Bindings', link: '/de/bindings' },
+			{ text: 'Zusammenarbeit, Voreinstellungen und Assistent', link: '/de/host-features' },
 			{ text: 'Bausteine', link: '/de/building-blocks' },
 			{ text: 'OneDrive-Links', link: '/de/onedrive' },
 			{ text: 'Theming', link: '/de/theming' },
@@ -89,7 +90,7 @@ export const de = {
 			{
 				text: 'Leitfaden',
 				link: '/de/getting-started',
-				activeMatch: '/de/(getting-started|limitations|api|collaboration|server|deploy)',
+				activeMatch: '/de/(getting-started|limitations|api|bindings|host-features|collaboration|server|deploy)',
 			},
 			{
 				text: 'OOXML Office',

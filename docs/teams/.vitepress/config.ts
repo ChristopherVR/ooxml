@@ -47,7 +47,7 @@ export default defineConfig({
 				text: 'Guide',
 				link: '/getting-started',
 				activeMatch:
-					'/(getting-started|architecture|limitations|api|bindings|building-blocks|theming|collaboration|server|deploy)',
+					'/(getting-started|architecture|limitations|api|bindings|host-features|building-blocks|theming|collaboration|server|deploy)',
 			},
 			{
 				text: 'OOXML Office',
@@ -75,6 +75,7 @@ export default defineConfig({
 				items: [
 					{ text: 'Element API and events', link: '/api' },
 					{ text: 'How the bindings work', link: '/bindings' },
+					{ text: 'Collaboration, defaults and the assistant', link: '/host-features' },
 					{ text: 'Building blocks', link: '/building-blocks' },
 					{ text: 'OneDrive links', link: '/onedrive' },
 					{ text: 'Theming', link: '/theming' },

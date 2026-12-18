@@ -75,3 +75,23 @@ encryption.
 
 For a mount function with prop diffing, use [`mountTeams`](/frameworks/vanilla); for building
 blocks, see [Building blocks](/building-blocks).
+
+## Theme
+
+`<teams-app>` has a method, `setHostTheme(theme)`, which the framework bindings use for their
+`theme` prop. It takes `'light'`, `'dark'`, `'auto'` (follow the page) or `undefined`. A value you
+set wins over the theme the person saved, and `undefined` gives the saved theme back. The method is
+in the same package as `defineTeamsApp`, `openteams-vanilla-viewer`:
+
+```js
+import { defineTeamsApp } from 'openteams-vanilla-viewer';
+
+defineTeamsApp();
+const el = document.querySelector('teams-app');
+el.setHostTheme('dark'); // wins over the saved theme
+el.setHostTheme(undefined); // the saved theme applies again
+```
+
+The element has no presence or assistant of its own. Use `createTeamsCollaboration` and
+`createTeamsAssistant` from the same package with the element. See
+[Collaboration, defaults and the assistant](/host-features).

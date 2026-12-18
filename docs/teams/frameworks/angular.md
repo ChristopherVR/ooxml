@@ -158,3 +158,24 @@ shares the workspace between tabs of one browser. See [Collaboration](/collabora
 [Bring your own server](/server). There is no end-to-end encryption.
 
 The [Angular demo](/demo-angular/){target="_self"} is `demos/teams/angular`.
+
+## Presence, defaults and the assistant
+
+`openteams-angular-viewer` exports `injectTeamsCollaboration`, `injectTeamsAssistant`,
+`provideOfficeDefaults`, `injectOfficeDefaults`, `createAssistantBridge` and the types. Pass the
+`viewChild` of `TeamsWorkspaceComponent` to the injectors. A provider gives `theme` and `locale`
+to every workspace below it, and the `theme` input on the component wins:
+
+```ts
+import { viewChild } from '@angular/core';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { injectTeamsCollaboration, provideOfficeDefaults, TeamsWorkspaceComponent } from 'openteams-angular-viewer';
+
+bootstrapApplication(App, { providers: [provideOfficeDefaults({ theme: 'dark', locale: 'de' })] });
+
+// In a component's field initialiser
+readonly workspace = viewChild(TeamsWorkspaceComponent);
+readonly presence = injectTeamsCollaboration(this.workspace); // presence().status
+```
+
+See [Collaboration, defaults and the assistant](/host-features) for the rules and the assistant.

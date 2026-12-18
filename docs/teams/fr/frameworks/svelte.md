@@ -150,3 +150,28 @@ même navigateur. Voir [Collaboration](/fr/collaboration) et [Apportez votre pro
 Il n’y a pas de chiffrement de bout en bout.
 
 La [démo Svelte](/demo-svelte/){target="_self"} est `demos/teams/svelte`.
+
+## Présence, valeurs par défaut et assistant
+
+Les hooks et les valeurs par défaut viennent de l’entrée `/runtime`, `openteams-svelte-viewer/runtime` :
+ils fonctionnent avec les getters des runes. `setOfficeDefaults` donne `theme` et `locale` à chaque
+`Teams` situé sous le composant appelant, et une propriété sur `Teams` l’emporte. `setOfficeDefaults`
+et `getOfficeDefaults` portent les mêmes noms dans chaque produit Svelte.
+
+```svelte
+<script>
+	import Teams from 'openteams-svelte-viewer';
+	import { setOfficeDefaults, useTeamsCollaboration } from 'openteams-svelte-viewer/runtime';
+
+	let theme = $state('dark');
+	setOfficeDefaults(() => ({ theme, locale: 'de' }));
+
+	let handle = $state();
+	const presence = useTeamsCollaboration(() => handle);
+</script>
+
+<Teams bind:handle workspaceId="acme" userName="Ada" />
+<p>{presence.state.status}</p>
+```
+
+Voir [Collaboration, valeurs par défaut et assistant](/fr/host-features) pour les règles et l’assistant.

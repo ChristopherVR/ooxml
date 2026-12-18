@@ -26,8 +26,8 @@ Sobrescribe cualquier token donde quieras que se aplique:
 }
 ```
 
-Los tokens específicos de Teams llevan el prefijo `--office-teams-` (la marca y sus variantes de hover, primer plano, tinta y suave, barra lateral, panel, burbuja (y la burbuja de los propios mensajes), divisor, texto secundario, y el espaciado y el relleno entre mensajes). La aplicación no tiene una propiedad `theme` propia: el tema se
-define con estos tokens. El color de énfasis de la documentación de este sitio es un verde azulado
+Los tokens específicos de Teams llevan el prefijo `--office-teams-` (la marca y sus variantes de hover, primer plano, tinta y suave, barra lateral, panel, burbuja (y la burbuja de los propios mensajes), divisor, texto secundario, y el espaciado y el relleno entre mensajes). La aplicación no tiene ninguna propiedad de color propia: el tema se
+define con estos tokens. Un anfitrión puede fijar el tema (`light`, `dark` o `auto`) con la prop `theme` de los bindings, que prevalece sobre el tema que guardó la persona; consulta [Colaboración, valores predeterminados y asistente](/es/host-features). El color de énfasis de la documentación de este sitio es un verde azulado
 neutro a propósito; OpenTeams no toma prestados los colores de marca de Microsoft.
 
 ## Seguir el tema del sitio de documentación {#following-the-docs-site-theme}

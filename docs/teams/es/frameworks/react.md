@@ -179,3 +179,25 @@ pestañas de un mismo navegador. Consulta [Colaboración](/es/collaboration) y
 a extremo: tu servidor puede leer el chat y los archivos.
 
 La [demo de React](/demo-react/){target="_self"} es `demos/teams/react/src/App.tsx`.
+
+## Presencia, valores predeterminados y asistente
+
+`openteams-react-viewer` exporta `useTeamsCollaboration`, `useTeamsAssistant`, `OfficeDefaultsProvider`, `useOfficeDefaults`, `createAssistantBridge` y `useAssistantBridge`. Un proveedor da `theme` y `locale` a cada `<Teams>` que haya debajo, y una prop en `<Teams>` prevalece:
+
+```tsx
+import {
+	OfficeDefaultsProvider,
+	Teams,
+	useTeamsCollaboration,
+	type TeamsHandle,
+} from 'openteams-react-viewer';
+
+const teams = useRef<TeamsHandle>(null);
+const presence = useTeamsCollaboration(teams); // presence.status, presence.peers
+
+<OfficeDefaultsProvider theme="dark" locale="de">
+	<Teams ref={teams} workspaceId="acme" userName="Ada" />
+</OfficeDefaultsProvider>;
+```
+
+Consulta [Colaboración, valores predeterminados y asistente](/es/host-features) para las reglas y el asistente.

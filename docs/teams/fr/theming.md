@@ -26,8 +26,10 @@ Surchargez n’importe quel jeton là où vous voulez qu’il s’applique :
 }
 ```
 
-Les jetons propres à Teams portent le préfixe `--office-teams-` : la couleur de marque et ses variantes au survol, au premier plan, en encre et atténuée, la barre, le panneau, la bulle (et la bulle des messages propres), le séparateur, le texte secondaire, ainsi que l’espacement et le rembourrage des messages. L’application n’a pas de propriété `theme` : le thème se règle avec
-ces jetons. L’accent de la documentation de ce site est un sarcelle neutre, voulu ainsi : OpenTeams
+Les jetons propres à Teams portent le préfixe `--office-teams-` : la couleur de marque et ses variantes au survol, au premier plan, en encre et atténuée, la barre, le panneau, la bulle (et la bulle des messages propres), le séparateur, le texte secondaire, ainsi que l’espacement et le rembourrage des messages. L’application n’a pas de propriété de couleur : le thème se règle avec
+ces jetons. Un hôte peut régler le thème (`light`, `dark` ou `auto`) avec la propriété `theme` des
+liaisons, qui l’emporte sur le thème enregistré par la personne ; voir
+[Collaboration, valeurs par défaut et assistant](/fr/host-features). L’accent de la documentation de ce site est un sarcelle neutre, voulu ainsi : OpenTeams
 n’emprunte pas les couleurs de marque de Microsoft.
 
 ## Suivre le thème du site de documentation {#following-the-docs-site-theme}

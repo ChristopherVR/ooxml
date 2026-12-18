@@ -17,6 +17,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 		items: [
 			{ text: 'API de l’élément et événements', link: '/fr/api' },
 			{ text: 'Comment fonctionnent les liaisons', link: '/fr/bindings' },
+			{ text: 'Collaboration, valeurs par défaut et assistant', link: '/fr/host-features' },
 			{ text: 'Blocs de construction', link: '/fr/building-blocks' },
 			{ text: 'Liens OneDrive', link: '/fr/onedrive' },
 			{ text: 'Thèmes', link: '/fr/theming' },
@@ -89,7 +90,7 @@ export const fr = {
 			{
 				text: 'Guide',
 				link: '/fr/getting-started',
-				activeMatch: '/fr/(getting-started|limitations|api|collaboration|server|deploy)',
+				activeMatch: '/fr/(getting-started|limitations|api|collaboration|host-features|server|deploy)',
 			},
 			{
 				text: 'OOXML Office',

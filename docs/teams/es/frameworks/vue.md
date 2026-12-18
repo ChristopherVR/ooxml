@@ -141,3 +141,23 @@ pestañas de un mismo navegador. Consulta [Colaboración](/es/collaboration) y
 el chat y los archivos.
 
 La [demo de Vue](/demo-vue/){target="_self"} es `demos/teams/vue`.
+
+## Presencia, valores predeterminados y asistente
+
+`openteams-vue-viewer` exporta `useTeamsCollaboration` (un `ComputedRef`), `useTeamsAssistant`, `OfficeDefaultsProvider`, `provideOfficeDefaults`, `useOfficeDefaults`, `createAssistantBridge` y `useAssistantBridge`. Un proveedor da `theme` y `locale` a cada `<Teams>` que haya debajo, y una prop en `<Teams>` prevalece:
+
+```ts
+import { ref } from 'vue';
+import {
+	provideOfficeDefaults,
+	useTeamsCollaboration,
+	type TeamsHandle,
+} from 'openteams-vue-viewer';
+
+const theme = ref<'light' | 'dark' | 'auto'>('dark');
+provideOfficeDefaults(() => ({ theme: theme.value, locale: 'de' })); // en el setup del padre
+const teams = ref<TeamsHandle | null>(null); // <Teams ref="teams" ... />
+const presence = useTeamsCollaboration(teams); // presence.value.status
+```
+
+Consulta [Colaboración, valores predeterminados y asistente](/es/host-features) para las reglas y el asistente.

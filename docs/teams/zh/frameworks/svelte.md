@@ -132,3 +132,25 @@ npm install openteams-svelte-viewer svelte
 针对同一服务器打开相同 `workspaceId` 的每个人都共享同一个 Yjs 工作区：频道、消息、表情回应、置顶和文件实时同步，在线状态显示谁在线、正在输入，通话则通过你的服务器进行信令交换、以点对点 WebRTC 方式进行。没有 `config` 时，本地模式会在同一浏览器的标签页之间共享工作区。请参阅[协作](/zh/collaboration)和[自带服务器](/zh/server)。没有端到端加密。
 
 [Svelte 演示](/demo-svelte/){target="_self"}的代码位于 `demos/teams/svelte`。
+
+## 在线状态、默认值与助手 {#presence-defaults-and-the-assistant}
+
+这些 hook 和默认值来自 `/runtime` 入口，即 `openteams-svelte-viewer/runtime`：它们与 runes 的 getter 配合使用。`setOfficeDefaults` 会为调用它的组件下方的每个 `Teams` 提供 `theme` 和 `locale`，而 `Teams` 上的属性优先。`setOfficeDefaults` 和 `getOfficeDefaults` 在每个 Svelte 产品中都是相同的名称。
+
+```svelte
+<script>
+	import Teams from 'openteams-svelte-viewer';
+	import { setOfficeDefaults, useTeamsCollaboration } from 'openteams-svelte-viewer/runtime';
+
+	let theme = $state('dark');
+	setOfficeDefaults(() => ({ theme, locale: 'de' }));
+
+	let handle = $state();
+	const presence = useTeamsCollaboration(() => handle);
+</script>
+
+<Teams bind:handle workspaceId="acme" userName="Ada" />
+<p>{presence.state.status}</p>
+```
+
+规则和助手的说明参见[协作、默认值与助手](/zh/host-features)。

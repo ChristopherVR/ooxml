@@ -154,3 +154,21 @@ pestañas de un mismo navegador. Consulta [Colaboración](/es/collaboration) y
 [Aporta tu propio servidor](/es/server). No hay cifrado de extremo a extremo.
 
 La [demo de Angular](/demo-angular/){target="_self"} es `demos/teams/angular`.
+
+## Presencia, valores predeterminados y asistente
+
+`openteams-angular-viewer` exporta `injectTeamsCollaboration`, `injectTeamsAssistant`, `provideOfficeDefaults`, `injectOfficeDefaults`, `createAssistantBridge` y los tipos. Pasa el `viewChild` de `TeamsWorkspaceComponent` a los inyectores. Un proveedor da `theme` y `locale` a cada espacio de trabajo que haya debajo, y la entrada `theme` del componente prevalece:
+
+```ts
+import { viewChild } from '@angular/core';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { injectTeamsCollaboration, provideOfficeDefaults, TeamsWorkspaceComponent } from 'openteams-angular-viewer';
+
+bootstrapApplication(App, { providers: [provideOfficeDefaults({ theme: 'dark', locale: 'de' })] });
+
+// En el inicializador de campos de un componente
+readonly workspace = viewChild(TeamsWorkspaceComponent);
+readonly presence = injectTeamsCollaboration(this.workspace); // presence().status
+```
+
+Consulta [Colaboración, valores predeterminados y asistente](/es/host-features) para las reglas y el asistente.

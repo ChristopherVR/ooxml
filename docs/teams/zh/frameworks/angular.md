@@ -132,3 +132,21 @@ export class Layout implements AfterViewInit, OnDestroy {
 针对同一服务器打开相同 `workspaceId` 的每个人都共享同一个 Yjs 工作区：频道、消息、表情回应、置顶和文件实时同步，在线状态显示谁在线、正在输入，通话则通过你的服务器进行信令交换、以点对点 WebRTC 方式进行。没有 `config` 时，本地模式会在同一浏览器的标签页之间共享工作区。请参阅[协作](/zh/collaboration)和[自带服务器](/zh/server)。没有端到端加密。
 
 [Angular 演示](/demo-angular/){target="_self"}的代码位于 `demos/teams/angular`。
+
+## 在线状态、默认值与助手 {#presence-defaults-and-the-assistant}
+
+`openteams-angular-viewer` 导出 `injectTeamsCollaboration`、`injectTeamsAssistant`、`provideOfficeDefaults`、`injectOfficeDefaults`、`createAssistantBridge` 以及相关类型。将 `TeamsWorkspaceComponent` 的 `viewChild` 传给注入函数。提供方会为其下方的每个工作区提供 `theme` 和 `locale`，而组件上的 `theme` 输入优先：
+
+```ts
+import { viewChild } from '@angular/core';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { injectTeamsCollaboration, provideOfficeDefaults, TeamsWorkspaceComponent } from 'openteams-angular-viewer';
+
+bootstrapApplication(App, { providers: [provideOfficeDefaults({ theme: 'dark', locale: 'de' })] });
+
+// 在组件的字段初始化器中
+readonly workspace = viewChild(TeamsWorkspaceComponent);
+readonly presence = injectTeamsCollaboration(this.workspace); // presence().status
+```
+
+规则和助手的说明参见[协作、默认值与助手](/zh/host-features)。

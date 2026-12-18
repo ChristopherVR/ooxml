@@ -61,3 +61,18 @@ app.previewContent({ attachment: { name: 'Site', kind: 'other', mime: 'text/html
 针对同一服务器打开相同工作区的每个人都共享同一个 Yjs 工作区，并具有在线状态和点对点通话；本地模式则在同一浏览器的标签页之间共享。请参阅[协作](/zh/collaboration)和[自带服务器](/zh/server)。没有端到端加密。
 
 若需要带属性差异比较的挂载函数，请使用 [`mountTeams`](/zh/frameworks/vanilla)；构建块请参阅[构建块](/zh/building-blocks)。
+
+## 主题 {#theme}
+
+`<teams-app>` 有一个方法 `setHostTheme(theme)`，框架绑定会将其用于各自的 `theme` 属性。它接受 `'light'`、`'dark'`、`'auto'`（跟随页面）或 `undefined`。你设置的值优先于人员保存的主题，而 `undefined` 会恢复保存的主题。该方法与 `defineTeamsApp` 位于同一个包中，即 `openteams-vanilla-viewer`：
+
+```js
+import { defineTeamsApp } from 'openteams-vanilla-viewer';
+
+defineTeamsApp();
+const el = document.querySelector('teams-app');
+el.setHostTheme('dark'); // 优先于已保存的主题
+el.setHostTheme(undefined); // 重新应用已保存的主题
+```
+
+该元素本身没有在线状态或助手。请与该元素一起使用同一包中的 `createTeamsCollaboration` 和 `createTeamsAssistant`。参见[协作、默认值与助手](/zh/host-features)。

@@ -131,3 +131,7 @@ Todos los clientes del mismo `workspaceId` en el mismo servidor comparten un ún
 ## Bloques de construcción {#building-blocks}
 
 Las piezas independientes de la aplicación (lista de canales, mensajes, redactor, pantalla previa a la unión, controles de llamada y escenario de llamada) pueden colocarse por separado sobre un cliente o un handle montado: consulta [Bloques de construcción](/es/building-blocks).
+
+## Presencia, valores predeterminados y asistente {#presence-defaults-and-the-assistant}
+
+Tres funciones se sitúan junto al componente y leen el mismo handle o cliente en cada framework: la presencia (`useTeamsCollaboration` y sus equivalentes), el proveedor de tema e idioma y el puente del asistente (`useTeamsAssistant`). Se exportan desde el paquete de cada framework con sus propios nombres, y `createAssistantBridge` lo comparten todas. Teams no tiene acciones de unirse ni de salir. La prop `theme` se aplica al elemento con `setHostTheme`. Consulta [Colaboración, valores predeterminados y asistente](/es/host-features).

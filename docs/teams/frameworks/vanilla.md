@@ -111,3 +111,25 @@ shares the workspace between tabs of one browser. See [Collaboration](/collabora
 
 The [vanilla demo](/demo/){target="_self"} is `demos/teams/vanilla` at the repository root: one
 `<teams-app>` mounted with `mountTeams` and a few lines of setup.
+
+## Presence, defaults and the assistant
+
+`openteams-vanilla-viewer` exports `createTeamsCollaboration`, `createTeamsAssistant`, the
+`OfficeDefaults` type and `createAssistantBridge`. Both `createTeams...` functions take what
+`mountTeams` returns, a `<teams-app>` element or a client. There is no provider: spread one
+defaults object into each mount.
+
+```ts
+import {
+	createTeamsCollaboration,
+	mountTeams,
+	type OfficeDefaults,
+} from 'openteams-vanilla-viewer';
+
+const shared: OfficeDefaults = { theme: 'dark', locale: 'de' };
+const mounted = mountTeams(container, { ...shared, workspaceId: 'acme', userName: 'Ada' });
+const presence = createTeamsCollaboration(mounted);
+presence.subscribe(() => render(presence.getSnapshot()));
+```
+
+See [Collaboration, defaults and the assistant](/host-features) for the rules and the assistant.

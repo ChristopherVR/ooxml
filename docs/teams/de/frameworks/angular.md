@@ -159,3 +159,24 @@ lokale Modus den Arbeitsbereich zwischen Tabs eines Browsers. Siehe [Zusammenarb
 [Eigenen Server mitbringen](/de/server). Es gibt keine Ende-zu-Ende-Verschlüsselung.
 
 Die [Angular-Demo](/demo-angular/){target="_self"} ist `demos/teams/angular`.
+
+## Präsenz, Voreinstellungen und Assistent
+
+`openteams-angular-viewer` exportiert `injectTeamsCollaboration`, `injectTeamsAssistant`,
+`provideOfficeDefaults`, `injectOfficeDefaults`, `createAssistantBridge` und die Typen. Übergeben Sie das
+`viewChild` von `TeamsWorkspaceComponent` an die Injectors. Ein Provider gibt `theme` und `locale` an jeden
+Arbeitsbereich darunter weiter, und der Input `theme` an der Komponente gewinnt:
+
+```ts
+import { viewChild } from '@angular/core';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { injectTeamsCollaboration, provideOfficeDefaults, TeamsWorkspaceComponent } from 'openteams-angular-viewer';
+
+bootstrapApplication(App, { providers: [provideOfficeDefaults({ theme: 'dark', locale: 'de' })] });
+
+// Im Feldinitialisierer einer Komponente
+readonly workspace = viewChild(TeamsWorkspaceComponent);
+readonly presence = injectTeamsCollaboration(this.workspace); // presence().status
+```
+
+Siehe [Zusammenarbeit, Voreinstellungen und Assistent](/de/host-features) für die Regeln und den Assistenten.

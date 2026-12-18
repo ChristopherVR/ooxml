@@ -66,6 +66,7 @@ mode, where tabs of one browser share the workspace over `BroadcastChannel`.
 | `userId`      | `string`                                              | Stable id for authorship; by default one remembered in this browser.                                                       |
 | `config`      | `TeamsServerConfig \| null`                           | `mode`, `syncUrl`, `signalingUrl`, `iceServers`; optional `iceTransportPolicy`, `token`, `sessionToken`. `null` clears it. |
 | `locale`      | `string`                                              | BCP 47 tag such as `de` or `zh-CN`; empty or unknown means English.                                                        |
+| `theme`       | `'light' \| 'dark' \| 'auto'`                         | Wins over the theme the person saved; `auto` follows the page. Leave it out to use the saved theme.                        |
 | `uploadFile`  | `(file, { workspaceId, signal }) => Promise<{ url }>` | Where attachments go; by default the server's `/files` endpoint.                                                           |
 | `openers`     | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | One function per file kind, called with the open-file detail.                                                              |
 | `embeds`      | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | One function per file kind returning a viewer page URL for the preview pane.                                               |
@@ -178,6 +179,31 @@ the connection drops, the app keeps working on its local copy and merges when it
 (`onStatusChange` and `onError` tell you). Without `config`, local mode shares the workspace
 between tabs of one browser. See [collaboration](https://christophervr.github.io/ooxml/teams/collaboration) and
 [bring your own server](https://christophervr.github.io/ooxml/teams/server).
+
+## Collaboration, defaults and assistant
+
+`useTeamsCollaboration` gives who is in the workspace and the connection, read-only: there is no
+join or leave, because a workspace is shared by nature. `setOfficeDefaults` gives `theme` and
+`locale` to every `Teams` below the calling component, and a prop on `Teams` wins.
+`useTeamsAssistant` lets your own model list channels, read messages and draft a message; a person
+approves each draft before it is posted. These hooks and defaults come from the `/runtime` entry,
+and the package makes no network request for them itself.
+
+```svelte
+<script>
+	import Teams from 'openteams-svelte-viewer';
+	import { setOfficeDefaults, useTeamsAssistant, useTeamsCollaboration } from 'openteams-svelte-viewer/runtime';
+
+	setOfficeDefaults(() => ({ theme: 'dark', locale: 'de' }));
+	let handle = $state();
+	const presence = useTeamsCollaboration(() => handle); // presence.state.status
+	const assistant = useTeamsAssistant(() => handle); // assistant.state.pending
+</script>
+
+<Teams bind:handle workspaceId="acme" userName="Ada" />
+```
+
+See [collaboration, defaults and the assistant](https://christophervr.github.io/ooxml/teams/host-features) for the rules, the modes and the limits.
 
 ## Theming
 
