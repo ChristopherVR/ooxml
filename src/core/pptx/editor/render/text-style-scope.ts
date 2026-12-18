@@ -269,9 +269,12 @@ export function overrideParagraphProperties(
 /**
  * Apply the paragraph members of `updates` to the paragraphs that
  * `firstIndex`..`lastIndex` touch, leaving the others alone: what PowerPoint
- * does with an alignment while some text is selected. A paragraph that
- * declared nothing first takes the body's values it was showing, because from
- * then on it is saved with exactly what it declares.
+ * does with an alignment while some text is selected. A loaded paragraph
+ * gains only the keys in `updates`: what the body shows is resolved, partly
+ * from other paragraphs, and the rest goes on inheriting from the file. Text
+ * that never came from a file has only the body style to say how it looks, and
+ * a paragraph that declares something is saved with exactly that, so there the
+ * first declaration takes the body's values along.
  */
 export function applyToSelectedParagraphs(
 	segments: readonly TextSegment[],
@@ -289,11 +292,13 @@ export function applyToSelectedParagraphs(
 	while (last + 1 < segments.length && !opensParagraph(segments, last + 1)) {
 		last += 1;
 	}
-	const shown = withParagraphKeys(
-		undefined,
-		bodyStyle ?? {},
-		Object.keys(bodyStyle ?? {}).filter(isParagraphKey),
-	);
+	const shown = bodyStyle?.resolvedParagraphGeometry
+		? undefined
+		: withParagraphKeys(
+				undefined,
+				bodyStyle ?? {},
+				Object.keys(bodyStyle ?? {}).filter(isParagraphKey),
+			);
 	return segments.map((segment, index) => {
 		if (index < first || index > last) {
 			return segment;

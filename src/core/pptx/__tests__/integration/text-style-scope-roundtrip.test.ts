@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { readFile } from 'node:fs/promises';
 import { XMLParser } from 'fast-xml-parser';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
 	hasTextProperties,
 	type PptxElement,
@@ -11,6 +11,7 @@ import {
 import { PptxHandler } from '../../core/PptxHandler';
 import { mergeTextStyleUpdate } from '../../editor/render/font-family-update';
 import {
+	applyToSelectedParagraphs,
 	paragraphOverridePatch,
 	withExclusiveLineSpacing,
 } from '../../editor/render/text-style-scope';
@@ -195,3 +196,111 @@ it.each([
 		}
 	},
 );
+
+type ParagraphXml = Record<string, unknown>;
+
+const LIST_STYLES = [
+	'<a:lstStyle/>',
+	'<a:lstStyle><a:lvl1pPr marL="114300" algn="r"><a:spcBef><a:spcPts val="300"/></a:spcBef><a:defRPr sz="2000"/></a:lvl1pPr></a:lstStyle>',
+];
+
+/** Three paragraphs: only the second declares properties, and loading must not lend them out. */
+async function editParagraphs(
+	listStyle: string,
+	edit: (element: TextPptxElement) => void,
+): Promise<{ before: ParagraphXml[]; after: ParagraphXml[]; listLevel: ParagraphXml }> {
+	const source = await readFile(new URL('../fixtures/e2e/linked-textbox.pptx', import.meta.url));
+	const zip = await JSZip.loadAsync(source);
+	const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+	const body = `<p:txBody><a:bodyPr/>${listStyle}<a:p><a:r><a:t>First</a:t></a:r></a:p><a:p><a:pPr marL="342900" indent="-342900"><a:spcBef><a:spcPts val="600"/></a:spcBef><a:buChar char="\u2022"/><a:tabLst><a:tab pos="914400" algn="l"/></a:tabLst></a:pPr><a:r><a:t>Second</a:t></a:r></a:p><a:p><a:r><a:t>Third</a:t></a:r></a:p></p:txBody>`;
+	zip.file('ppt/slides/slide1.xml', xml.replace(/<p:txBody>[\s\S]*?<\/p:txBody>/u, body));
+	const read = (text: string) => {
+		const match = text.match(/<p:txBody>[\s\S]*?<\/p:txBody>/u)![0];
+		const parsed = new XMLParser({ ignoreAttributes: false }).parse(match)['p:txBody'];
+		return {
+			paragraphs: (parsed['a:p'] as ParagraphXml[]).map(
+				(paragraph) => (paragraph['a:pPr'] as ParagraphXml | undefined) ?? {},
+			),
+			listLevel: (parsed['a:lstStyle']['a:lvl1pPr'] ?? {}) as ParagraphXml,
+		};
+	};
+	const handler = new PptxHandler();
+	try {
+		const data = await handler.load(await zip.generateAsync({ type: 'arraybuffer' }));
+		const target = data.slides[0]!.elements.find(
+			(element) => hasTextProperties(element) && element.text?.startsWith('First'),
+		);
+		if (!target || !hasTextProperties(target)) throw new Error('Missing source shape');
+		edit(target as TextPptxElement);
+		const saved = await JSZip.loadAsync(await handler.save(data.slides));
+		const result = read(await saved.file('ppt/slides/slide1.xml')!.async('string'));
+		return {
+			before: read(body).paragraphs,
+			after: result.paragraphs,
+			listLevel: result.listLevel,
+		};
+	} finally {
+		handler.dispose();
+	}
+}
+
+describe.each(LIST_STYLES)('what an edit saves with %s', (listStyle) => {
+	it.each([
+		['First', { align: 'center' }, { '@_algn': 'ctr' }],
+		['Second', { align: 'center' }, { '@_algn': 'ctr' }],
+		['Third', { align: 'center' }, { '@_algn': 'ctr' }],
+		['First', { rtl: true }, { '@_rtl': '1' }],
+		['Second', { rtl: true }, { '@_rtl': '1' }],
+		['First', { paragraphSpacingBefore: 16 }, { 'a:spcBef': { 'a:spcPts': { '@_val': '1200' } } }],
+		['First', { paragraphMarginLeft: 48 }, { '@_marL': '457200' }],
+		['First', { paragraphIndent: 24 }, { '@_indent': '228600' }],
+		['First', { lineSpacing: 2 }, { 'a:lnSpc': { 'a:spcPct': { '@_val': '200000' } } }],
+	] as [string, Partial<TextStyle>, ParagraphXml][])(
+		'adds to the selected paragraph %s only %o',
+		async (name, change, expected) => {
+			const { before, after } = await editParagraphs(listStyle, (element) => {
+				const segments = element.textSegments!;
+				const index = segments.findIndex((segment) => segment.text === name);
+				element.textSegments = applyToSelectedParagraphs(
+					segments,
+					index,
+					index,
+					withExclusiveLineSpacing(change),
+					element.textStyle,
+				);
+			});
+			const at = ['First', 'Second', 'Third'].indexOf(name);
+			expect(after).toEqual(
+				before.map((paragraph, index) =>
+					index === at ? { ...paragraph, ...expected } : paragraph,
+				),
+			);
+		},
+	);
+
+	it.each([
+		[{ align: 'center' }, { '@_algn': 'ctr' }],
+		[{ rtl: true }, { '@_rtl': '1' }],
+		[{ paragraphSpacingBefore: 16 }, { 'a:spcBef': { 'a:spcPts': { '@_val': '1200' } } }],
+		[{ paragraphSpacingAfter: 16 }, { 'a:spcAft': { 'a:spcPts': { '@_val': '1200' } } }],
+		[{ lineSpacing: 2 }, { 'a:lnSpc': { 'a:spcPct': { '@_val': '200000' } } }],
+		[{ paragraphMarginLeft: 48 }, { '@_marL': '457200' }],
+		[{ paragraphIndent: 24 }, { '@_indent': '228600' }],
+	] as [Partial<TextStyle>, ParagraphXml][])(
+		'gives every paragraph %o and nothing of another one',
+		async (change, expected) => {
+			const { before, after, listLevel } = await editParagraphs(listStyle, (element) => {
+				const update = withExclusiveLineSpacing(change);
+				Object.assign(element, paragraphOverridePatch(element, update), {
+					textStyle: mergeTextStyleUpdate(element.textStyle, update),
+				});
+			});
+			// A paragraph that declares nothing takes the edit from the list style, or declares just it.
+			for (const index of [0, 2]) {
+				expect({ ...expected, ...after[index] }).toEqual(expected);
+				expect({ ...listLevel, ...after[index] }).toMatchObject(expected);
+			}
+			expect(after[1]).toEqual({ ...before[1], ...expected });
+		},
+	);
+});

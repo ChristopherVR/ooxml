@@ -128,6 +128,18 @@ export function withoutElementParagraphGeometry(
 	return pruned as TextStyle;
 }
 
+/** Children of CT_TextParagraphProperties that stand outside the bullet group, around it. */
+const CHILDREN_BEFORE_BULLET = ['a:lnSpc', 'a:spcBef', 'a:spcAft'];
+const CHILDREN_AFTER_BULLET = ['a:tabLst', 'a:defRPr', 'a:extLst'];
+
+/** Schema position of a child; the bullet group shares one, so its authored order stands. */
+function childRank(key: string): number {
+	const before = CHILDREN_BEFORE_BULLET.indexOf(key);
+	return before === -1
+		? CHILDREN_BEFORE_BULLET.length + 1 + CHILDREN_AFTER_BULLET.indexOf(key)
+		: before;
+}
+
 /**
  * Merge the freshly built element-scope properties into the text body's
  * `a:lstStyle`, preserving anything the source already declared there.
@@ -154,38 +166,18 @@ export function applyElementParagraphGeometryToListStyle(
 			? (existingLevel1 as XmlObject)
 			: {};
 	const isAttribute = (key: string): boolean => key.startsWith('@_');
-	const sourceDeclaresChildren = Object.keys(level1).some((key) => !isAttribute(key));
-	// Attributes are order-free, so they merge unconditionally. CHILD elements
-	// are not: CT_TextParagraphProperties fixes the sequence
-	// (lnSpc, spcBef, spcAft, bullet group, tabLst, defRPr, extLst) and
-	// fast-xml-parser serialises keys in insertion order, so splicing ours in
-	// beside an authored `a:buChar` would emit them out of sequence and
-	// PowerPoint would offer to repair the file. When the source already
-	// declares children its own `a:lvl1pPr` is left intact: it is already the
-	// element-scope statement these values were resolved from.
+	// Attributes are order-free. CHILD elements are not: CT_TextParagraphProperties fixes their
+	// sequence and fast-xml-parser serialises keys in insertion order, so ours go into their place
+	// among the authored ones (an edited `a:spcBef` before an authored `a:buChar`), or PowerPoint
+	// would offer to repair the file.
+	const all: XmlObject = { ...level1, ...properties };
 	const merged: XmlObject = {};
-	for (const [key, value] of Object.entries(properties)) {
-		if (isAttribute(key)) {
-			merged[key] = value;
-		}
+	for (const key of Object.keys(all).filter(isAttribute)) {
+		merged[key] = all[key];
 	}
-	for (const [key, value] of Object.entries(level1)) {
-		if (isAttribute(key) && !(key in merged)) {
-			merged[key] = value;
-		}
-	}
-	if (sourceDeclaresChildren) {
-		for (const [key, value] of Object.entries(level1)) {
-			if (!isAttribute(key)) {
-				merged[key] = value;
-			}
-		}
-	} else {
-		for (const [key, value] of Object.entries(properties)) {
-			if (!isAttribute(key)) {
-				merged[key] = value;
-			}
-		}
+	const children = Object.keys(all).filter((key) => !isAttribute(key));
+	for (const key of [...children].sort((a, b) => childRank(a) - childRank(b))) {
+		merged[key] = all[key];
 	}
 	listStyle['a:lvl1pPr'] = merged;
 	txBody['a:lstStyle'] = listStyle;
