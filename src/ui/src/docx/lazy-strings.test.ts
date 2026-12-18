@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { StringRow } from './lazy-strings';
 import { phoneticGuideStrings } from './locales/phonetic-guide';
+import { textEffectsStrings } from './locales/text-effects';
 
-const groups: Record<string, readonly StringRow[]> = { 'Phonetic Guide': phoneticGuideStrings };
+const groups: Record<string, readonly StringRow[]> = {
+	'Phonetic Guide': phoneticGuideStrings,
+	'Text Effects': textEffectsStrings,
+};
 const placeholders = (text: string) => [...text.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort();
 
 describe('strings of dialogs that load on first open', () => {

@@ -244,14 +244,40 @@ export interface TextRun extends NumberTypography {
 	 * Office 2010 `w14:shadow` text effect: blur radius and distance in EMU, direction in 60000ths of
 	 * a degree. Read for the line height; the source XML keeps the effect on save.
 	 */
-	textShadow?: { blurRad: number; dist: number; dir: number };
-	/** Office 2010 `w14:glow` text effect radius in EMU. Read for the line height; the XML keeps it. */
-	textGlow?: { rad: number };
+	textShadow?: {
+		blurRad: number;
+		dist: number;
+		dir: number;
+		color?: import('./text-effects').TextEffectColor;
+	};
+	/** Office 2010 `w14:glow` text effect: radius in EMU and its colour. */
+	textGlow?: { rad: number; color?: import('./text-effects').TextEffectColor };
 	/**
 	 * Office 2010 `w14:reflection`: blur and distance in EMU, the visible end and the vertical scale in
 	 * 1000ths of a percent. Read for the line height; the source XML keeps the effect on save.
 	 */
-	textReflection?: { blurRad: number; dist: number; endPos: number; sy: number };
+	textReflection?: {
+		blurRad: number;
+		dist: number;
+		endPos: number;
+		sy: number;
+	};
+	/**
+	 * `w14:textOutline`: the line width in EMU and its colour, or `none`. `custom` marks a line the
+	 * model cannot hold (a gradient): the XML keeps it, and replacing it writes the new value.
+	 */
+	textOutline?: {
+		widthEmu: number;
+		color?: import('./text-effects').TextEffectColor;
+		none?: true;
+		custom?: true;
+	};
+	/** `w14:textFill`: a solid colour or no fill; `custom` marks a gradient the XML keeps. */
+	textFill?: { color?: import('./text-effects').TextEffectColor; none?: true; custom?: true };
+	/** `w14:stylisticSets`: OpenType `ss01` to `ss20`, at most 20, each on or off. */
+	stylisticSets?: readonly { id: number; on: boolean }[];
+	/** `w14:cntxtAlts`: OpenType contextual alternates. */
+	contextualAlternates?: boolean;
 	/** Word 2010 camera and lighting for text. The original effect XML is retained on save. */
 	textScene3d?: {
 		scene: import('../drawingml/text-3d-model').DrawingScene3D;

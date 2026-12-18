@@ -9,6 +9,7 @@ export type {
 export * from './model';
 export type { PageFill } from './page-fill';
 export type { PagePattern } from './page-pattern';
+export { MAX_STYLISTIC_SET, type TextEffectColor } from './text-effects';
 export { editRubyText, RUBY_MAX_POINTS, type RubyGuide } from './ruby';
 export {
 	createRubyGuide,

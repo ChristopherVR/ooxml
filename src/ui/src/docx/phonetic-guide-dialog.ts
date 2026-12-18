@@ -51,7 +51,7 @@ const ERRORS = {
 	select: 'Select text within one paragraph, or an existing guide.',
 	paragraphs: 'Select text within one paragraph, or an existing guide.',
 	tooMany: 'Select no more than 50 characters or words.',
-	empty: 'The selection has no text to give a guide.',
+	empty: 'Select text within one paragraph, or an existing guide.',
 	reading: 'A reading is one line of up to 100 characters.',
 	numbers: 'Offset 0 to 1638 points, size 1 to 1638 points.',
 } as const;

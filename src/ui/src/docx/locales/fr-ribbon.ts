@@ -276,6 +276,7 @@ export const frRibbon: RibbonStrings = {
 	Subscript: 'Indice',
 	'Character border': 'Bordure de caractère',
 	'Phonetic guide': 'Guide phonétique',
+	'Text effects and typography': 'Effets de texte et typographie',
 	'Font color': 'Couleur de police',
 	'Text highlight': 'Surlignage',
 	'No highlight': 'Sans surlignage',

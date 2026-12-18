@@ -133,6 +133,10 @@ export function buildHomePanel(panels: Map<string, HTMLElement>): void {
 				tool('Subscript', 'subscript', { type: 'format', key: 'subscript' }),
 				tool('Superscript', 'superscript', { type: 'format', key: 'superscript' }),
 				tool('Character border', 'characterBorder', { type: 'format', key: 'characterBorder' }),
+				tool('Text effects and typography', 'textEffects', {
+					type: 'formatDialog',
+					kind: 'textEffects',
+				}),
 				colorSplit(
 					'Text highlight',
 					'highlight',

@@ -4,6 +4,7 @@ import { writeRuby } from './ruby';
 import { orderChildren, RPR_ORDER } from './element-order';
 import { writeLigatures } from './ligatures';
 import { writeNumberTypography } from './number-typography';
+import { TEXT_EFFECT_KEYS, writeTextEffects } from './text-effects';
 import type { ParagraphStyleCatalog, TextRun } from './model';
 import {
 	children,
@@ -153,6 +154,7 @@ export function setRunProperties(
 			run.ligatures !== undefined ||
 			run.numSpacing !== undefined ||
 			run.numForm !== undefined ||
+			TEXT_EFFECT_KEYS.some((key) => run[key] !== undefined) ||
 			run.kerningHalfPoints !== undefined ||
 			run.positionHalfPoints !== undefined ||
 			run.textBorder ||
@@ -306,6 +308,7 @@ export function setRunProperties(
 	// w14:* run properties (MS-DOCX CT_RPr) come after the ECMA-376 w:* sequence.
 	if (changed('ligatures')) writeLigatures(doc, props, run.ligatures);
 	writeNumberTypography(doc, props, run, changed);
+	writeTextEffects(doc, props, run, changed);
 	if (!props.childNodes.length && !props.attributes.length) runNode.removeChild(props);
 }
 

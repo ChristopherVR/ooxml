@@ -274,6 +274,7 @@ export const enRibbon = {
 	Subscript: 'Subscript',
 	'Character border': 'Character border',
 	'Phonetic guide': 'Phonetic guide',
+	'Text effects and typography': 'Text effects and typography',
 	'Font color': 'Font color',
 	'Text highlight': 'Text highlight',
 	'No highlight': 'No highlight',

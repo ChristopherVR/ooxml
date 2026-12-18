@@ -65,13 +65,6 @@ export const phoneticGuideStrings: readonly StringRow[] = [
 		'最多选择 50 个字符或单词。',
 	],
 	[
-		'The selection has no text to give a guide.',
-		'La sélection ne contient pas de texte à annoter.',
-		'Die Auswahl enthält keinen Text für eine Hilfe.',
-		'La selección no tiene texto para una guía.',
-		'所选内容中没有可添加指南的文字。',
-	],
-	[
 		'A reading is one line of up to 100 characters.',
 		'Une lecture tient sur une ligne de 100 caractères au plus.',
 		'Eine Lesung ist eine Zeile mit höchstens 100 Zeichen.',

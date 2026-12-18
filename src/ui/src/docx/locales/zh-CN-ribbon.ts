@@ -280,6 +280,7 @@ export const zhCNRibbon: RibbonStrings = {
 	Subscript: '下标',
 	'Character border': '字符边框',
 	'Phonetic guide': '拼音指南',
+	'Text effects and typography': '文字效果和版式',
 	'Font color': '字体颜色',
 	'Text highlight': '文本突出显示颜色',
 	'No highlight': '无突出显示',

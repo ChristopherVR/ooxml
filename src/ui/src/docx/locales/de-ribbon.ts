@@ -283,6 +283,7 @@ export const deRibbon: RibbonStrings = {
 	Subscript: 'Tiefgestellt',
 	'Character border': 'Zeichenrahmen',
 	'Phonetic guide': 'Phonetische Hilfe',
+	'Text effects and typography': 'Texteffekte und Typografie',
 	'Font color': 'Schriftfarbe',
 	'Text highlight': 'Texthervorhebungsfarbe',
 	'No highlight': 'Keine Hervorhebung',

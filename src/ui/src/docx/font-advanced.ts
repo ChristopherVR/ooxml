@@ -11,6 +11,18 @@ import type { FontFormat, FontFormatState } from './font-format';
 import { LIGATURE_VALUES, effectiveTextScalePercent, isLigatures } from 'ooxml-core/docx';
 import { ligatureCss } from 'ooxml-core/docx/ui';
 
+/** The ligature choices, labelled as the Font dialog and the Text Effects dialog show them. */
+export const LIGATURE_OPTIONS: ReadonlyArray<readonly [string, string]> = LIGATURE_VALUES.map(
+	(value) => [
+		value,
+		value === 'none'
+			? 'None'
+			: value === 'all'
+				? 'All'
+				: value.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase()),
+	],
+);
+
 /** Word's Advanced character spacing controls. Untouched mixed values stay mixed. */
 export function createFontAdvanced(mark: (...fields: Array<keyof FontFormat>) => void) {
 	const scale = numberInput(0, 600, 1);
@@ -28,16 +40,7 @@ export function createFontAdvanced(mark: (...fields: Array<keyof FontFormat>) =>
 	const positionBy = numberInput(0, 1584, 0.5);
 	const kerning = checkbox('Kerning for fonts');
 	const kerningBy = numberInput(0.5, 1638, 0.5);
-	const ligatures = selectOf(
-		LIGATURE_VALUES.map((value) => [
-			value,
-			value === 'none'
-				? 'None'
-				: value === 'all'
-					? 'All'
-					: value.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase()),
-		]),
-	);
+	const ligatures = selectOf(LIGATURE_OPTIONS);
 	const element = fieldset(
 		'Character spacing',
 		row(labelled('Scale (%)', scale)),

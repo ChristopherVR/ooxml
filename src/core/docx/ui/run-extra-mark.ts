@@ -1,7 +1,7 @@
 import type { TextRun } from '../index';
 import type { MarkSpec } from 'prosemirror-model';
 import { ligatureStyle } from './ligature-style';
-import { textEffectStyle } from './text-effect-style';
+import { textEffectStyle, typographyStyle } from './text-effect-style';
 import { characterBorderStyle } from './character-border';
 import { runPropertiesFromData } from './run-properties-data';
 
@@ -49,6 +49,13 @@ export const extraRunFields = [
 	'ligatures',
 	'numSpacing',
 	'numForm',
+	'textShadow',
+	'textGlow',
+	'textReflection',
+	'textOutline',
+	'textFill',
+	'stylisticSets',
+	'contextualAlternates',
 	'kerningHalfPoints',
 	'positionHalfPoints',
 	'textBorder',
@@ -101,7 +108,8 @@ export function emphasisStyle(mark: TextRun['emphasis']): string {
 	}
 }
 
-function extraRunStyle(props: ExtraRunProperties): string {
+/** The CSS the editing surface draws a run's extra properties with. */
+export function extraRunStyle(props: ExtraRunProperties): string {
 	const css: string[] = [];
 	if (props.emphasis) css.push(emphasisStyle(props.emphasis));
 	if (!props.fitText && props.eastAsianLayout?.vert && !props.eastAsianLayout.combine)
@@ -113,6 +121,7 @@ function extraRunStyle(props: ExtraRunProperties): string {
 	if (props.smallCaps) css.push('font-variant-caps:small-caps');
 	const effect = textEffectStyle(props);
 	if (effect) css.push(effect);
+	css.push(...typographyStyle(props));
 	const decorations: string[] = [];
 	if (props.underlineStyle) decorations.push('underline');
 	if (props.doubleStrike) decorations.push('line-through');

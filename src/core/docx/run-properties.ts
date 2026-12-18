@@ -23,12 +23,13 @@ import {
 	parseTintShade,
 	parseUnsignedInteger,
 } from './simple-types';
-import { elements, firstWordChildren, getW, type XmlElement } from './xml';
+import { firstWordChildren, getW, type XmlElement } from './xml';
 import { first } from '../xml/index';
 import { isWordUnderlineStyle } from './underline';
 import { borderSide } from './table-borders';
 import { WORD_2010_NS } from './ligatures';
 import { parseOpenTypeRunProperties } from './number-typography';
+import { parseTextEffects } from './text-effects';
 import { THEME_FONT_ATTRIBUTES } from './theme-model';
 import {
 	readScene3DValues,
@@ -51,50 +52,6 @@ export function parseTextScene3d(props: XmlElement): TextRun['textScene3d'] {
 				...(shape && { shape: readText3DValues(shape, wordText3dReader) }),
 			}
 		: undefined;
-}
-
-/** The run's `w14:shadow` text effect (absent attributes are zero), or undefined without one. */
-function parseTextShadow(props: XmlElement): TextRun['textShadow'] {
-	const shadow = elements(props).find(
-		(element) => element.namespaceURI === WORD_2010_NS && element.localName === 'shadow',
-	);
-	if (!shadow) return undefined;
-	const number = (name: string) => {
-		const value = Number(shadow.getAttributeNS(WORD_2010_NS, name));
-		return Number.isFinite(value) ? value : 0;
-	};
-	return { blurRad: number('blurRad'), dist: number('dist'), dir: number('dir') };
-}
-
-/** The run's `w14:glow` text effect radius, or undefined without one. */
-function parseTextGlow(props: XmlElement): TextRun['textGlow'] {
-	const glow = elements(props).find(
-		(element) => element.namespaceURI === WORD_2010_NS && element.localName === 'glow',
-	);
-	if (!glow) return undefined;
-	const rad = Number(glow.getAttributeNS(WORD_2010_NS, 'rad'));
-	return Number.isFinite(rad) && rad > 0 ? { rad } : undefined;
-}
-
-/** The run's `w14:reflection` text effect, or undefined without one. */
-function parseTextReflection(props: XmlElement): TextRun['textReflection'] {
-	const reflection = elements(props).find(
-		(element) => element.namespaceURI === WORD_2010_NS && element.localName === 'reflection',
-	);
-	if (!reflection) return undefined;
-	const number = (name: string, fallback: number) => {
-		const value = Number(reflection.getAttributeNS(WORD_2010_NS, name) ?? Number.NaN);
-		return reflection.hasAttributeNS(WORD_2010_NS, name) && Number.isFinite(value)
-			? value
-			: fallback;
-	};
-	// DrawingML defaults: no blur or distance, visible to the end, unscaled.
-	return {
-		blurRad: number('blurRad', 0),
-		dist: number('dist', 0),
-		endPos: number('endPos', 100000),
-		sy: number('sy', 100000),
-	};
 }
 
 /** Parsed snapshots allocate fresh objects; compare values before rewriting opaque XML. */
@@ -152,12 +109,7 @@ function parseIndexedRunProperties(
 	const result: RunFormatting = {};
 	const language = getW(properties.get('lang'), 'val');
 	if (language !== undefined && readableLanguage(language)) result.language = language;
-	const textShadow = parseTextShadow(props);
-	if (textShadow) result.textShadow = textShadow;
-	const textGlow = parseTextGlow(props);
-	if (textGlow) result.textGlow = textGlow;
-	const textReflection = parseTextReflection(props);
-	if (textReflection) result.textReflection = textReflection;
+	parseTextEffects(props, result);
 	const textScene = parseTextScene3d(props);
 	if (textScene) result.textScene3d = textScene;
 	parseOpenTypeRunProperties(props, result);

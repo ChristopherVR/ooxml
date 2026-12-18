@@ -96,7 +96,7 @@ function underlineKind(resolved: RunFormatting): UnderlineKind {
 }
 
 /** A run's formatting after its character and paragraph styles. */
-function resolvedOf(
+export function resolvedOf(
 	state: EditorState,
 	text: ProseMirrorNode,
 	paragraph: ProseMirrorNode,
@@ -148,14 +148,14 @@ function formatOf(
 	};
 }
 
-interface Piece {
+export interface Piece {
 	node: ProseMirrorNode;
 	parent: ProseMirrorNode;
 	pos: number;
 }
 
 /** Each text piece the selection covers (the caret's own when collapsed). */
-function piecesOf(state: EditorState, selection = state.selection): Piece[] {
+export function piecesOf(state: EditorState, selection = state.selection): Piece[] {
 	const { doc } = state;
 	const pieces: Piece[] = [];
 	const { $from } = selection;
@@ -212,7 +212,10 @@ function setToggle(view: EditorView, key: ToggleKey, desired: boolean): void {
 type ExtraPatch = RunFormattingPatch;
 
 /** Applies a property patch through the shared text and inline-object command. */
-function patchExtraProps(view: EditorView, patch: ExtraPatch): void {
+export function patchExtraProps(
+	view: EditorView,
+	patch: Parameters<typeof applyRunFormattingPatch>[0],
+): void {
 	applyRunFormattingPatch(patch)(view.state, view.dispatch, view);
 }
 

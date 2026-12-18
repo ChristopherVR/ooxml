@@ -26,6 +26,7 @@ const chartDialogs = () =>
 export type FormatDialogKind =
 	| 'font'
 	| 'phoneticGuide'
+	| 'textEffects'
 	| 'paragraph'
 	| 'bookmark'
 	| 'pageSetup'
@@ -289,6 +290,14 @@ export class FormatDialogs {
 						() => host.historyView?.() ?? host.view(),
 						() => host.fontFamilies?.(),
 						() => host.recordsChanges?.() ?? false,
+					),
+				),
+			),
+			textEffects: lazy(() =>
+				import('./text-effects-dialog').then((m) =>
+					m.createTextEffectsDialog(
+						() => host.view(),
+						() => host.historyView?.() ?? host.view(),
 					),
 				),
 			),

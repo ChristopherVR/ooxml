@@ -117,7 +117,10 @@ export function refreshEditorControls(
 				if (reason) button.setAttribute('aria-description', translate(locale, reason));
 				else button.removeAttribute('aria-description');
 			}
-			if (action.type === 'formatDialog' && action.kind === 'phoneticGuide')
+			if (
+				action.type === 'formatDialog' &&
+				(action.kind === 'phoneticGuide' || action.kind === 'textEffects')
+			)
 				button.disabled = readOnly || formattingLimited(state);
 			if (action.type === 'formatDialog' && action.kind === 'tableProperties')
 				button.disabled = readOnly || !tablePropertiesContext(state);

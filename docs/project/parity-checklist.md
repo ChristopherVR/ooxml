@@ -3489,8 +3489,22 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Not done: it is refused while Track Changes records (no tracked guide is written), a selection across
       paragraphs, grouping several characters under one reading, and a comparison with a file Word saves
       (`src/ui/src/docx/phonetic-guide.test.ts`, `e2e/docx/phonetic-guide.spec.ts`).
+- [x] **P2** Home > Text Effects and Typography (a dialog with six presets, and outline, shadow,
+      reflection and glow levels, ligatures, number spacing, number form, one stylistic set and
+      contextual alternates) writes the run's own `w14` properties (`w14:glow`, `shadow`, `reflection`,
+      `textOutline`, `textFill`, `ligatures`, `numForm`, `numSpacing`, `stylisticSets`, `cntxtAlts`) in Word's
+      order with `w14` declared in `mc:Ignorable`, in one undo step, as a stored mark at a caret, across table
+      cells and stories, and as a tracked formatting change. A file's colours, modifiers, ends and counts are
+      read bounded (20 stylistic sets, 1638 pt lengths); a gradient fill or outline, 3-D and anything else the
+      model does not hold keeps its XML. A selection that differs shows blank, and only touched fields change.
+      The button is disabled, and the command refused, under formatting protection.
+      Not done: a reflection is not drawn on the editing surface; Print Layout and PDF export do not draw
+      `w14` effects, stylistic sets or contextual alternates (the dialog says so); theme colours are drawn in
+      Office's default palette without luminance modifiers; stylistic sets are not applied in layout; no
+      custom colours, widths, angles or several sets at once; no comparison with a file Word saves
+      (`src/core/docx/text-effects.test.ts`, `src/ui/src/docx/text-effects.test.ts`, `e2e/docx/text-effects.spec.ts`).
 - [ ] **P2** View: Window group; Review: Thesaurus, Translate, Block Authors, Hide Ink;
-      Home: Text Effects, Enclosed Characters; Backstage: Share, Close.
+      Home: Enclosed Characters; Backstage: Share, Close.
 
 ## PowerPoint
 
