@@ -73,6 +73,12 @@ export interface Paragraph {
 	hangingTwips?: Twips;
 	/** Direct `w:numPr` on this paragraph; undefined may still inherit numbering through `style`. */
 	numbering?: { numId: number; level: number };
+	/**
+	 * `w:pPr/w15:collapsed`: the heading is saved collapsed. Read, and set to `false` by Inspect
+	 * Document's Collapsed Headings, which makes the writer remove the element (it never adds one;
+	 * an absent value leaves the saved mark alone).
+	 */
+	collapsed?: boolean;
 	/** `w:pPr/w:pageBreakBefore`: start a new page; false cancels an inherited style. */
 	pageBreakBefore?: boolean;
 	/** Tracked insertion/deletion of the paragraph mark itself (the paragraph break). */

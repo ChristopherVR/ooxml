@@ -1,4 +1,5 @@
 import type { Paragraph } from './model';
+import { collapsedElements } from './paragraph-properties';
 import { writeParagraphDecoration } from './write-paragraph-decoration';
 import { children, first, makeW, type XmlDocument, type XmlElement, WORD_NS } from './xml';
 
@@ -213,6 +214,8 @@ export function writeParagraphProperties(
 			props.appendChild(element);
 		}
 	}
+	if (base?.collapsed && paragraph.collapsed === false)
+		for (const element of collapsedElements(props)) props.removeChild(element);
 	updatePageBreakBefore(doc, props, paragraph, base);
 	updateKeepOptions(doc, props, paragraph, base);
 	updateFrame(doc, props, paragraph, base);

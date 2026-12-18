@@ -129,16 +129,15 @@ function inspectHeadersFooters(model: DocumentModel): InspectionFinding[] {
 	];
 }
 
-/** Keep inspection and removal on the same policy. For inherited formatting, only ordinary
- * body character styles are measured; other stories keep their direct-formatting behavior. */
+/** Keep inspection and removal on the same policy. Text hidden by a character style counts and
+ * goes in every story the inspector walks (Word 16.0.20625 removed it from a table cell, a header
+ * and a footnote); a paragraph style that hides text is left to the checklist. */
 export function hiddenTextMatcher(model: DocumentModel) {
-	const body = new Set(model.blocks);
 	return (paragraph: Paragraph, run: Paragraph['runs'][number]): boolean => {
 		if (run.fieldChar || run.fieldCode !== undefined) return false;
 		if (run.vanish !== undefined) return run.vanish;
 		if (
 			!model.characterStyles ||
-			!body.has(paragraph) ||
 			!run.style ||
 			!run.text ||
 			paragraph.contentControl ||
@@ -174,6 +173,20 @@ function inspectHiddenText(model: DocumentModel): InspectionFinding[] {
 		});
 	for (const blocks of documentBlockLists(model)) visit(blocks);
 	return finding('hiddenText', count);
+}
+
+/**
+ * How many paragraphs are saved collapsed (`w15:collapsed`): Word's Collapsed Headings inspector
+ * reports any paragraph with the mark, a heading or not, whatever follows it (Word 16.0.20625).
+ * It is not one of `INSPECTION_CATEGORIES` yet: the Inspect Document dialog lists those.
+ */
+export function collapsedHeadingCount(model: DocumentModel): number {
+	let count = 0;
+	for (const blocks of documentBlockLists(model))
+		forEachParagraph(blocks, (paragraph) => {
+			if (paragraph.collapsed === true) count++;
+		});
+	return count;
 }
 
 const INSPECTORS: Record<InspectionCategory, (model: DocumentModel) => InspectionFinding[]> = {

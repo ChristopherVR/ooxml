@@ -140,6 +140,15 @@ function withoutHiddenText(model: DocumentModel): DocumentModel {
 	});
 }
 
+/** Expands every collapsed heading, as Inspect Document's Collapsed Headings removal does. */
+export function expandCollapsedHeadings(model: DocumentModel): DocumentModel {
+	return mapDocumentParagraphs(model, (paragraph) => {
+		if (paragraph.collapsed !== true) return paragraph;
+		// `false`, not absent: a paragraph an editor rebuilds without the field keeps its mark.
+		return { ...paragraph, collapsed: false };
+	});
+}
+
 const REMOVERS: Record<InspectionCategory, (model: DocumentModel) => DocumentModel> = {
 	comments: (model) => acceptAllRevisions(withoutComments(model)),
 	properties: withoutProperties,

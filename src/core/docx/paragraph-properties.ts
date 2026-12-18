@@ -1,6 +1,6 @@
 import { parsePercentageShading } from './percentage-shading';
 import type { Paragraph } from './model';
-import { first, firstWordChildren, getW, type XmlElement } from './xml';
+import { elements, first, firstWordChildren, getW, type XmlElement } from './xml';
 import { parseTabStops } from './tab-stops';
 import { parseJustification } from './paragraph-alignment';
 import {
@@ -22,6 +22,12 @@ import {
 	parseParagraphShadingFill,
 	parseShadingThemeFill,
 } from './table-borders';
+
+const W15_NS = 'http://schemas.microsoft.com/office/word/2012/wordml';
+
+/** The `w15:collapsed` marks of a `w:pPr` (a heading saved collapsed). */
+export const collapsedElements = (props: XmlElement): XmlElement[] =>
+	elements(props).filter((e) => e.namespaceURI === W15_NS && e.localName === 'collapsed');
 
 export type DirectParagraphProperties = Omit<
 	Paragraph,
@@ -55,6 +61,7 @@ export function parseDirectParagraphProperties(
 	if (justification) paragraph.justification = justification;
 	const style = getW(properties.get('pStyle'), 'val');
 	if (style) paragraph.style = style;
+	if (collapsedElements(props).length) paragraph.collapsed = true;
 	const pageBreakBefore = onOffElement(properties.get('pageBreakBefore'));
 	if (pageBreakBefore !== undefined) paragraph.pageBreakBefore = pageBreakBefore;
 	for (const key of PARAGRAPH_TOGGLES) {

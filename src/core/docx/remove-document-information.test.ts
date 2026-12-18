@@ -3,12 +3,15 @@ import JSZip from 'jszip';
 import { loadDocx } from './parse';
 import { WORD_NS } from './xml';
 import {
+	collapsedHeadingCount,
 	inspectDocument,
 	INSPECTION_CATEGORIES,
 	type InspectionCategory,
 } from './inspect-document';
 import { scrubPersonalXml } from './personal-information';
-import { removeDocumentInformation } from './remove-document-information';
+import { expandCollapsedHeadings, removeDocumentInformation } from './remove-document-information';
+import { readFile } from 'node:fs/promises';
+import type { Paragraph } from './model';
 import { AUTHOR, inspectFixture, REVIEWER, xmlParts } from './test-support/inspect-fixture';
 
 /** Loads the fixture, removes `categories`, saves (as the editor does) and reloads. */
@@ -177,5 +180,56 @@ describe('removeDocumentInformation', () => {
 		const { model } = await loadDocx(await inspectFixture());
 		const clean = removeDocumentInformation(model, ['customXml', 'hiddenText', 'headersFooters']);
 		expect(removeDocumentInformation(clean, ['customXml'])).toBe(clean);
+	});
+});
+
+describe('collapsed headings and text hidden by a character style (Word 16.0.20625)', () => {
+	it('reports and expands the headings Word saved collapsed', async () => {
+		// Word saved "Head A" and "Head B" collapsed (`w15:collapsed`); its Collapsed Headings
+		// inspector found them and its removal wrote the two headings without the mark.
+		const bytes = await readFile(
+			new URL('./__fixtures__/inspect/collapsed-headings.docx', import.meta.url),
+		);
+		const loaded = await loadDocx(new Uint8Array(bytes));
+		expect(collapsedHeadingCount(loaded.model)).toBe(2);
+		const expanded = expandCollapsedHeadings(loaded.model);
+		expect(collapsedHeadingCount(expanded)).toBe(0);
+		const saved = await loaded.save(expanded);
+		const document = (await xmlParts(saved)).get('word/document.xml')!;
+		expect(document).not.toContain('collapsed');
+		expect(document).toMatch(/<w:pStyle w:val="Heading1"\/><\/w:pPr><w:r><w:t>Head A/);
+		expect(collapsedHeadingCount((await loadDocx(saved)).model)).toBe(0);
+		// Unchanged paragraphs keep the mark when a document is saved untouched.
+		const again = await loadDocx(await loaded.save(loaded.model));
+		expect(collapsedHeadingCount(again.model)).toBe(2);
+	});
+
+	it('removes text hidden by a character style in tables, headers and notes', async () => {
+		const zip = new JSZip();
+		zip.file(
+			'word/styles.xml',
+			`<w:styles xmlns:w="${WORD_NS}"><w:style w:type="character" w:styleId="Hid"><w:rPr><w:vanish/></w:rPr></w:style></w:styles>`,
+		);
+		const hidden = (text: string) =>
+			`<w:r><w:rPr><w:rStyle w:val="Hid"/></w:rPr><w:t>${text}</w:t></w:r>`;
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${WORD_NS}"><w:body><w:tbl><w:tr><w:tc><w:p><w:r><w:t>cell </w:t></w:r>${hidden('HIDCELL')}</w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>body</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const note = (id: string, text: string): Paragraph => ({
+			type: 'paragraph',
+			id,
+			runs: [{ text }, { text: 'HIDNOTE', style: 'Hid' }],
+		});
+		const model = { ...loaded.model, footnotes: [{ id: '1', blocks: [note('n', 'note ')] }] };
+		expect(findings(model as typeof loaded.model, 'hiddenText')).toEqual([
+			{ kind: 'hiddenText', count: 2 },
+		]);
+		const cleaned = removeDocumentInformation(model as typeof loaded.model, ['hiddenText']);
+		expect(findings(cleaned, 'hiddenText')).toEqual([]);
+		const table = cleaned.blocks[0] as { rows: { paragraphs: Paragraph[] }[][] };
+		expect(table.rows[0]![0]!.paragraphs[0]!.runs.map((run) => run.text)).toEqual(['cell ']);
+		expect(cleaned.footnotes![0]!.blocks[0]).toMatchObject({ runs: [{ text: 'note ' }] });
 	});
 });
