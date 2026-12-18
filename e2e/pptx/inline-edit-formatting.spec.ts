@@ -404,10 +404,11 @@ test('a format held during a composition never reaches the shape selected next',
 }) => {
 	const id = await typeIntoBox(page, false);
 	const color = await openFontThenType(page, 'Item typed', ' more');
+	// Without `rawXml`: a save rewrites it to an equal form (one paragraph to a list of one).
 	const other = await page.evaluate(() => {
 		const viewer = (window as unknown as ViewerWindow).__pptxViewer;
 		const target = viewer.getSlides()[0]!.elements.find((el) => el.text?.includes('TARGET'))!;
-		return { id: target.id, before: JSON.stringify(target) };
+		return { id: target.id, before: JSON.stringify({ ...target, rawXml: undefined }) };
 	});
 	// Dispatched events, so that the composition ends only after the other shape is selected.
 	const surface = (await editor(page).elementHandle())!;
@@ -433,11 +434,12 @@ test('a format held during a composition never reaches the shape selected next',
 	await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
 	const after = await page.evaluate(
 		(otherId) =>
-			JSON.stringify(
-				(window as unknown as ViewerWindow).__pptxViewer
+			JSON.stringify({
+				...(window as unknown as ViewerWindow).__pptxViewer
 					.getSlides()[0]!
 					.elements.find((el) => el.id === otherId),
-			),
+				rawXml: undefined,
+			}),
 		other.id,
 	);
 	expect(after).toBe(other.before);
