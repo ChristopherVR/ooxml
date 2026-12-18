@@ -309,3 +309,47 @@ describe('picture adjust helpers', () => {
 		});
 	});
 });
+
+describe('SVG graphics fill', () => {
+	const makeSvg = (effects: PptxImageEffects) =>
+		({ ...picture(effects), svgPath: 'ppt/media/icon.svg' }) as PptxElement;
+
+	it('applies a custom or recent colour without losing other effects, and resets only the recolour', () => {
+		const remembered: string[] = [];
+		const ctx = {
+			element: makeSvg({ grayscale: true }),
+			recentColors: remembered,
+			rememberColor: (hex: string) => remembered.push(hex),
+		};
+		for (const id of ['moreColors', 'eyedropper']) {
+			const applied = applyRibbonGalleryItem('graphicsFill', id, ctx, '#3A7BD5');
+			expect(applied).toMatchObject({
+				kind: 'element',
+				elementId: 'p1',
+				patch: { imageEffects: { grayscale: true, clrRepl: { color: '#3a7bd5' } } },
+			});
+		}
+		expect(remembered).toContain('#3a7bd5');
+		ctx.element = makeSvg({ grayscale: true, clrRepl: { color: '#3a7bd5' } });
+		const view = buildRibbonGallery('graphicsFill', ctx);
+		expect(view.footer?.[0]).toMatchObject({ id: 'moreColors', value: '#3a7bd5' });
+		expect(view.sections.find((section) => section.id === 'recent')?.items).toMatchObject([
+			{ id: 'recent-3a7bd5', applied: true },
+		]);
+		expect(applyRibbonGalleryItem('graphicsFill', 'recent-3a7bd5', ctx)).toMatchObject({
+			patch: { imageEffects: { grayscale: true, clrRepl: { color: '#3a7bd5' } } },
+		});
+		expect(effectsAfter('graphicsFill', 'original', ctx.element)).toEqual({ grayscale: true });
+	});
+
+	it('ignores cancellation, malformed colour or an ordinary raster picture', () => {
+		const element = makeSvg({});
+		expect(applyRibbonGalleryItem('graphicsFill', 'moreColors', { element })).toBeNull();
+		expect(applyRibbonGalleryItem('graphicsFill', 'moreColors', { element }, 'red')).toBeNull();
+		expect(applyRibbonGalleryItem('graphicsFill', 'recent-aaaaaa', { element })).toBeNull();
+		expect(
+			applyRibbonGalleryItem('graphicsFill', 'moreColors', { element: picture() }, '#3a7bd5'),
+		).toBeNull();
+		expect(buildRibbonGallery('graphicsFill', { element: picture() }).footer).toBeUndefined();
+	});
+});

@@ -1,7 +1,19 @@
 import type { PptxElement } from 'ooxml-core/pptx';
 
+import {
+	colourGalleryFooter,
+	EYEDROPPER_ID,
+	MORE_COLORS_ID,
+	recentColourSection,
+	resolveColourGalleryPick,
+} from './gallery-colour-sections';
 import type { RibbonGalleryModule } from './gallery-module';
-import { adjustGalleryModule, sameHex } from './picture-adjust-gallery';
+import {
+	adjustGalleryModule,
+	mergeImageEffects,
+	pictureEffects,
+	sameHex,
+} from './picture-adjust-gallery';
 import type { AdjustPreset } from './picture-adjust-gallery';
 
 const STANDARD = [
@@ -66,9 +78,36 @@ const gallery = adjustGalleryModule(
 export const GRAPHICS_FILL_GALLERY: RibbonGalleryModule = {
 	build(ctx) {
 		const view = gallery.build(ctx);
-		return eligible(ctx.element) ? view : { ...view, disabled: true, sections: [] };
+		if (!ctx.element || !eligible(ctx.element)) return { ...view, disabled: true, sections: [] };
+		const current = pictureEffects(ctx.element).clrRepl?.color;
+		const presetApplied = view.sections.some((section) =>
+			section.items.some((item) => item.applied),
+		);
+		const recent = recentColourSection(ctx, presetApplied ? undefined : current?.toLowerCase());
+		return {
+			...view,
+			sections: recent ? [...view.sections, recent] : view.sections,
+			footer: colourGalleryFooter(
+				'pptx.gallery.tableDesign.shading.moreColors',
+				'More Fill Colors...',
+				current,
+			),
+		};
 	},
-	apply(id, ctx) {
-		return eligible(ctx.element) ? gallery.apply(id, ctx) : null;
+	apply(id, ctx, action) {
+		if (!ctx.element || !eligible(ctx.element)) return null;
+		if (id !== MORE_COLORS_ID && id !== EYEDROPPER_ID && !id.startsWith('recent-'))
+			return gallery.apply(id, ctx);
+		const picked = resolveColourGalleryPick(id, ctx, action);
+		if (!picked) return null;
+		return {
+			kind: 'element',
+			elementId: ctx.element.id,
+			patch: {
+				imageEffects: mergeImageEffects(pictureEffects(ctx.element), {
+					clrRepl: { color: picked.hex },
+				}),
+			} as Partial<PptxElement>,
+		};
 	},
 };

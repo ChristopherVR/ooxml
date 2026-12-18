@@ -95,6 +95,44 @@ test('inserts icons, symbols, editable WordArt and a Slide Zoom, then reopens th
 		.toBeGreaterThan(0);
 });
 
+test('reopens an inserted icon with its custom Graphics Fill', async ({ page }, testInfo) => {
+	await loadDeck(page);
+	await ribbonTab(page, 'Insert').click();
+	const insert = page.locator('pptx-ui-ribbon-insert');
+	await insert.getByRole('button', { name: 'Icons', exact: true }).click();
+	await page.getByRole('searchbox', { name: 'Search icons' }).fill('light bulb');
+	await page.getByRole('button', { name: 'Light bulb', exact: true }).click();
+	await insert
+		.locator('office-ui-dialog')
+		.getByRole('button', { name: 'Insert', exact: true })
+		.click();
+	const open = async () => {
+		await selectElement(page, slideElements(page).last());
+		await page.locator('[data-ribbon-contextual-tab="pictureFormat"]').first().click();
+		await page.getByRole('button', { name: 'Graphics Fill', exact: true }).click();
+	};
+	await open();
+	const popup = page.locator('[data-ribbon-gallery-popup]:visible');
+	await popup.locator('[data-gallery-footer="moreColors"]').evaluate((button) => {
+		const input = button.closest('[data-office-gallery]')?.querySelector('input[type="color"]');
+		if (!(input instanceof HTMLInputElement)) throw new Error('Missing native colour input');
+		input.click = () => {};
+		(button as HTMLButtonElement).click();
+		input.value = '#3a7bd5';
+		input.dispatchEvent(new Event('change'));
+	});
+	const path = testInfo.outputPath('custom-graphics-fill.pptx');
+	await (await savePptxViaBackstage(page)).saveAs(path);
+	const saved = await JSZip.loadAsync(await readFile(path));
+	const slide = await saved.file('ppt/slides/slide1.xml')?.async('string');
+	expect(slide).toMatch(/<a:clrRepl>\s*<a:srgbClr val="3a7bd5"/iu);
+	await loadDeck(page, path);
+	await open();
+	const recent = popup.locator('[data-gallery-item="recent-3a7bd5"]');
+	await expect(recent).toBeVisible();
+	await expect(recent).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('inserts and reopens Section and Summary Zoom previews for existing sections', async ({
 	page,
 }, testInfo) => {

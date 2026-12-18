@@ -160,26 +160,34 @@ export function colourGallerySections(
 			applied: plain && hex === swatch.hex,
 		})),
 	});
-	const recent = recentColours(ctx);
-	if (recent.length > 0) {
-		sections.push({
-			id: 'recent',
-			titleKey: 'pptx.colorPicker.recentColors',
-			title: 'Recent Colors',
-			columns: OFFICE_COLOR_SWATCHES.length,
-			tileWidth: TILE,
-			tileHeight: TILE,
-			items: recent.map((color) => ({
-				id: `recent-${color.slice(1)}`,
-				labelKey: 'pptx.colorPicker.recentColor',
-				labelParams: { hex: color.toUpperCase() },
-				label: `Recent ${color.toUpperCase()}`,
-				previewSvg: colourTile(color),
-				applied: plain && !standardHit && hex === color,
-			})),
-		});
-	}
+	const recent = recentColourSection(ctx, plain && !standardHit ? hex : undefined);
+	if (recent) sections.push(recent);
 	return sections;
+}
+
+/** Recent colours, with an applied mark unless another swatch is already marked. */
+export function recentColourSection(
+	ctx: RibbonGalleryContext,
+	active: string | undefined,
+): RibbonGallerySection | undefined {
+	const recent = recentColours(ctx);
+	if (recent.length === 0) return undefined;
+	return {
+		id: 'recent',
+		titleKey: 'pptx.colorPicker.recentColors',
+		title: 'Recent Colors',
+		columns: OFFICE_COLOR_SWATCHES.length,
+		tileWidth: TILE,
+		tileHeight: TILE,
+		items: recent.map((color) => ({
+			id: `recent-${color.slice(1)}`,
+			labelKey: 'pptx.colorPicker.recentColor',
+			labelParams: { hex: color.toUpperCase() },
+			label: `Recent ${color.toUpperCase()}`,
+			previewSvg: colourTile(color),
+			applied: active === color,
+		})),
+	};
 }
 
 /** More Colors (the browser's colour dialog, starting at `value`) and Eyedropper. */

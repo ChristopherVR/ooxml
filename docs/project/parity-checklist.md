@@ -4618,7 +4618,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       vector paths that resize and can be recolored with the existing Line control.
 - [x] **P1** Graphics Fill recolors selected SVGs in PowerPoint, Word and Excel using a DrawingML
       color replacement effect. Visio uses its native Line control on inserted vector icons.
-- [ ] **P1** The Microsoft 365 stock catalog, PowerPoint custom Graphics Fill colors, and themed
+- [x] **P1** PowerPoint Graphics Fill accepts a custom solid colour for an SVG, stores it in Recent Colors, and saves and reloads it in the deck. See `e2e/pptx/insert-graphics.spec.ts`.
+- [ ] **P1** The Microsoft 365 stock catalog and themed
       gradients or additional graphics-specific formatting are open.
 
 ### Symbol-font fallback (#290)
