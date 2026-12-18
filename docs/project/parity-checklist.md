@@ -1690,7 +1690,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** `PAGEREF \p` words for German, French, Portuguese, Russian, Chinese, Japanese and
       Korean display languages are unsourced (their Microsoft articles keep the English "on page #"
       or contradict their own examples, and no localized Word was measured), so they show English;
-      header and footer cross-references still need pagination support.
+      relative references in headers and footers still need pagination support.
+  - [x] **P2** Print Layout and PDF resolve ordinary numeric header and footer page references
+        to a body bookmark using its displayed page number, including section numbering.
+        Locked fields keep the saved result. Targets in headers or footers and fields inside
+        header or footer text boxes are not covered.
 - [x] **P2** Word Print Layout refreshes body page references using the editor's display language,
       including when it changes on an open document. The Spanish editor shows localized relative
       references, with English retained for languages without verified words

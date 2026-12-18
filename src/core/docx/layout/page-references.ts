@@ -1,8 +1,9 @@
 import { documentParagraphs } from '../cell-blocks';
-import { fieldResultSpans } from '../field-result-spans';
-import type { DocumentModel, Paragraph } from '../model';
+import { fieldResultSpans, withFieldResults } from '../field-result-spans';
+import type { Block, DocumentModel, Paragraph } from '../model';
 import {
 	pageReference,
+	pageReferenceBookmark,
 	relativePageReferenceKey,
 	relativePageReferenceText,
 } from '../page-reference-field';
@@ -36,14 +37,30 @@ function anchorSourceOffset(paragraph: Paragraph, position: number): number {
 /** Where the bookmarks referenced by unlocked, supported page fields start. */
 export function pageReferenceTargets(
 	model: DocumentModel,
+	storyOnly = false,
 ): ReadonlyMap<string, PageReferenceTarget> {
 	const names = new Set<string>();
 	const paragraphs = documentParagraphs(model.blocks);
-	for (const paragraph of paragraphs) {
-		for (const field of fieldResultSpans(paragraph.runs, { resultless: true })) {
-			if (field.locked) continue;
-			const reference = pageReference(field.instr);
-			if (reference) names.add(reference.bookmark);
+	if (!storyOnly) {
+		for (const paragraph of paragraphs)
+			for (const field of fieldResultSpans(paragraph.runs, { resultless: true })) {
+				if (field.locked) continue;
+				const reference = pageReference(field.instr);
+				if (reference) names.add(reference.bookmark);
+			}
+	}
+	const stories = new Set(
+		model.sections?.flatMap((section) => [
+			...Object.values(section.headers ?? {}),
+			...Object.values(section.footers ?? {}),
+		]),
+	);
+	for (const story of stories) {
+		for (const paragraph of documentParagraphs(story.blocks)) {
+			for (const field of fieldResultSpans(paragraph.runs)) {
+				const name = !field.locked && pageReferenceBookmark(field.instr);
+				if (name) names.add(name);
+			}
 		}
 	}
 	const targets = new Map<string, PageReferenceTarget>();
@@ -79,6 +96,19 @@ export function pageReferenceTargets(
 	return targets;
 }
 
+/** Show the paginated label of a body bookmark in a header or footer's numeric reference. */
+export function fillStoryPageReferences(
+	blocks: Block[],
+	labels: ReadonlyMap<string, string> | undefined,
+): Block[] {
+	if (!labels?.size) return blocks;
+	return withFieldResults(blocks, (field) => {
+		const name = pageReferenceBookmark(field.instr);
+		const text = name ? labels.get(name) : undefined;
+		return text === undefined ? undefined : { text };
+	});
+}
+
 /**
  * What the page references show after `result`: each bookmark's page label by its name, and each
  * `\p` field's "above", "below" or "on page N" (in Word's display `language`) by
@@ -89,10 +119,11 @@ export function pageReferenceLabels(
 	targets: ReadonlyMap<string, PageReferenceTarget>,
 	result: LayoutResult,
 	language?: string,
+	storyOnly = false,
 ): ReadonlyMap<string, string> {
 	const labels = pageNumbers(model, result.pages);
 	const pageOf = printBlockPages(result);
-	const paragraphs = documentParagraphs(model.blocks);
+	const paragraphs = storyOnly ? [] : documentParagraphs(model.blocks);
 	const order = new Map(paragraphs.map((paragraph, index) => [paragraph.id, index]));
 	const references = new Map<string, string>();
 	const located = new Map<string, { page: number; order: number; offset: number; label: string }>();

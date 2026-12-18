@@ -37,6 +37,11 @@ import { applyDocumentGrid } from './document-grid';
 import { footerWrapExclusions } from './footer-wrap';
 import { footerFloatingTables } from './footer-floating-tables';
 import { compatibilityProfile } from '../compatibility';
+import {
+	fillStoryPageReferences,
+	pageReferenceLabels,
+	pageReferenceTargets,
+} from './page-references';
 
 const DEFAULT_DISTANCE_PX = 48;
 
@@ -405,6 +410,11 @@ export function createPageStories(
 	const counts = sectionPageCounts(pages);
 	const styleRefs = pageStyleRefs(model, pages);
 	const cache = new WeakMap<Block[], Map<string, ReturnType<typeof flowStory>>>();
+	const targets = options.refreshPageReferences ? pageReferenceTargets(model, true) : undefined;
+	const labels = targets?.size
+		? pageReferenceLabels(model, targets, { pages, approximations: [] }, undefined, true)
+		: undefined;
+	const storyReferences = new WeakMap<Block[], Block[]>();
 	return (
 		index: number,
 		page = pages[index],
@@ -426,7 +436,13 @@ export function createPageStories(
 		for (const kind of ['header', 'footer'] as const) {
 			const content = headerFooterForPage(model, page, pageNumber, `${kind}s`);
 			if (!content) continue;
-			const source = fillFields(styleRefs.content(content, index).blocks, values, model);
+			const blocks = styleRefs.content(content, index).blocks;
+			let referenced = storyReferences.get(blocks);
+			if (!referenced) {
+				referenced = fillStoryPageReferences(blocks, labels);
+				storyReferences.set(blocks, referenced);
+			}
+			const source = fillFields(referenced, values, model);
 			const distance =
 				kind === 'header' ? section?.headerDistanceTwips : section?.footerDistanceTwips;
 			const distancePx = distance === undefined ? DEFAULT_DISTANCE_PX : distance / 15;

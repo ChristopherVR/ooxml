@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { loadDocx } from '../index';
+import { createDocument, loadDocx, sectionsOf } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { openPdf } from '../../pdf/index';
 import { pageReference, relativePageReferenceText } from '../page-reference-field';
@@ -38,6 +38,45 @@ async function pagesText(body: string, options: DocxPdfOptions = {}): Promise<st
 		);
 	return texts;
 }
+
+it('exports numeric page references to a body bookmark from repeating headers and footers', async () => {
+	const model = createDocument();
+	model.blocks = [
+		{ type: 'paragraph', id: 'first', runs: [{ text: 'First page' }] },
+		{
+			type: 'paragraph',
+			id: 'second',
+			pageBreakBefore: true,
+			bookmarks: ['Target'],
+			runs: [{ text: 'Second page' }],
+		},
+	];
+	const story = (id: string, locked: boolean) => ({
+		blocks: [
+			{
+				type: 'paragraph' as const,
+				id,
+				runs: [
+					{ text: locked ? 'Footer ' : 'Header ' },
+					{ text: '9', field: { instr: 'PAGEREF Target', simple: true }, fieldFlags: { locked } },
+				],
+			},
+		],
+	});
+	model.sections = sectionsOf(model).map((section) => ({
+		...section,
+		pageNumbering: { start: 4, format: 'lowerRoman' },
+		headers: { default: story('header', false) },
+		footers: { default: story('footer', true) },
+	}));
+	const pdf = await openPdf((await exportDocxPdf(model, { measurer })).bytes);
+	expect(pdf.pageCount).toBe(2);
+	for (let index = 0; index < pdf.pageCount; index++) {
+		const text = (await pdf.page(index)).spans.map((span) => span.text).join('');
+		expect(text).toContain('Header v');
+		expect(text).toContain('Footer 9');
+	}
+});
 
 describe('PAGEREF \\p', () => {
 	it('reads the switch beside \\h and MERGEFORMAT', () => {

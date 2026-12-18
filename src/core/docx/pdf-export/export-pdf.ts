@@ -403,6 +403,7 @@ export async function exportDocxPdf(
 		measurer,
 		{
 			reviewDisplayMode: mode,
+			refreshPageReferences: true,
 			includeLineEndMarks: true,
 			...shortDate,
 			...(englishHyphenation && { englishHyphenation }),

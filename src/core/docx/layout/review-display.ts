@@ -19,7 +19,7 @@ export interface LayoutReviewOptions {
 	now?: Date;
 	/** The machine's DATE and TIME pictures for fields without `\@` (`ClockFieldDefaults`). */
 	clockDefaults?: import('../field-date').ClockFieldDefaults;
-	/** Resolve unlocked page-number cross-references after paginating for PDF export. */
+	/** Resolve unlocked page cross-references after pagination for Print Layout and PDF export. */
 	refreshPageReferences?: boolean;
 	/**
 	 * Word's display language for the words of `PAGEREF \p` (`relativePageReferenceText`); Word

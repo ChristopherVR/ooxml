@@ -1,4 +1,4 @@
-import type { DocumentModel, HeaderFooterContent } from '../model';
+import type { Block, DocumentModel, HeaderFooterContent } from '../model';
 import type { LayoutPageGeometry, StoryMargins } from './input';
 import type { TextMeasurer } from './measure';
 import type { LayoutPageBox } from './result';
@@ -11,6 +11,7 @@ import { drawingSizeKey, drawingSizePage } from './float-relative-size';
 import type { LayoutReviewOptions } from './review-display';
 import { twipsToPx } from './units';
 import { twips } from '../index';
+import { fillStoryPageReferences } from './page-references';
 
 const DEFAULT_STORY_DISTANCE = twips(720);
 
@@ -26,10 +27,7 @@ export interface SectionStoryMarginInfo {
 type StoryMarginsProbe = (sectionIndex: number, page: LayoutPageGeometry) => SectionStoryMarginInfo;
 
 const storyMarginsProbes = new WeakMap<StoryMargins, StoryMarginsProbe>();
-const storyHeightCaches = new WeakMap<
-	TextMeasurer,
-	WeakMap<HeaderFooterContent, Map<string, number>>
->();
+const storyHeightCaches = new WeakMap<TextMeasurer, WeakMap<Block[], Map<string, number>>>();
 
 export function getStoryMarginsInfo(
 	storyMargins: StoryMargins | undefined,
@@ -68,6 +66,7 @@ export function createStoryMargins(
 	options: LayoutReviewOptions,
 	note: (message: string) => void,
 	pageCount: () => number | undefined = () => undefined,
+	bookmarkPages: () => ReadonlyMap<string, string> | undefined = () => undefined,
 ): StoryMargins | undefined {
 	const { sections, ...base } = model;
 	if (!sections?.some((section) => section.headers || section.footers)) return undefined;
@@ -76,6 +75,19 @@ export function createStoryMargins(
 		cache = new WeakMap();
 		storyHeightCaches.set(measurer, cache);
 	}
+	const references = new WeakMap<
+		ReadonlyMap<string, string>,
+		WeakMap<HeaderFooterContent, Block[]>
+	>();
+	const referencedBlocks = (content: HeaderFooterContent): Block[] => {
+		const labels = bookmarkPages();
+		if (!labels?.size) return content.blocks;
+		let stories = references.get(labels);
+		if (!stories) references.set(labels, (stories = new WeakMap()));
+		let blocks = stories.get(content);
+		if (!blocks) stories.set(content, (blocks = fillStoryPageReferences(content.blocks, labels)));
+		return blocks;
+	};
 	const heightOf = (
 		content: HeaderFooterContent,
 		widthPx: number,
@@ -85,8 +97,9 @@ export function createStoryMargins(
 		kind: 'headers' | 'footers',
 		distancePx: number,
 	): number => {
-		let heights = cache!.get(content);
-		if (!heights) cache!.set(content, (heights = new Map()));
+		const blocks = referencedBlocks(content);
+		let heights = cache!.get(blocks);
+		if (!heights) cache!.set(blocks, (heights = new Map()));
 		const sizePage = drawingSizePage(page, number);
 		const count = pageCount();
 		const values: PageFieldContext = {
@@ -99,8 +112,8 @@ export function createStoryMargins(
 			sectionPages: String(count ?? displayed),
 			...(options.now ? { now: options.now } : {}),
 		};
-		const filled = fillFields(content.blocks, values, model);
-		const fields = filled === content.blocks ? '' : `:${values.page}:${values.numPages}`;
+		const filled = fillFields(blocks, values, model);
+		const fields = filled === blocks ? '' : `:${values.page}:${values.numPages}`;
 		const key = `${drawingSizeKey(sizePage)}:${kind}:${distancePx}${fields}`;
 		const cached = heights.get(key);
 		if (cached !== undefined) return cached;

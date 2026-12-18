@@ -422,19 +422,20 @@ export function layoutDocumentModel(
 	const input = adaptDocumentModel(document, note, options, textBoxes, adaptCache, measurer);
 	// NUMPAGES in a header or footer starts from the count Word saved, then from pagination's.
 	let storyPageCount = savedStoryPageCount(projected.model);
+	let labels: ReadonlyMap<string, string> | undefined;
 	const storyMargins = createStoryMargins(
 		projected.model,
 		measurer,
 		options,
 		note,
 		() => storyPageCount,
+		() => labels,
 	);
 	if (storyMargins) input.storyMargins = storyMargins;
 	const storyWrap = createStoryWrap(projected.model, measurer, options, note);
 	if (storyWrap) input.storyWrap = storyWrap;
 	if (options.oversizedCantSplitRow) input.oversizedCantSplitRow = options.oversizedCantSplitRow;
 	let pages: FieldPageLookup | undefined;
-	let labels: ReadonlyMap<string, string> | undefined;
 	const paginate = () =>
 		layout(
 			withFieldCodeRuns(

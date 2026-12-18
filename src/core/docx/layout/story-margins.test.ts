@@ -66,3 +66,15 @@ it('measures NUMPAGES with the page count pagination gives', async () => {
 	expect(pages.length).toBeGreaterThan(9);
 	expect(pages[0]!.marginBottomPx).toBe(paged[9]!.marginBottomPx);
 });
+
+it('reserves room when a refreshed footer page reference wraps', async () => {
+	const model = await load(field('PAGEREF Target', '1'));
+	const last = model.blocks.at(-1);
+	if (last?.type !== 'paragraph') throw new Error('Expected a final paragraph');
+	last.bookmarks = ['Target'];
+	const saved = layoutDocumentModel(model, measurer).pages;
+	expect(saved.length).toBeGreaterThan(9);
+	const refreshed = layoutDocumentModel(model, measurer, { refreshPageReferences: true }).pages;
+	expect(refreshed[0]!.marginBottomPx).toBeGreaterThan(saved[0]!.marginBottomPx);
+	expect(paragraphsOn(refreshed)[0]).toBeLessThan(paragraphsOn(saved)[0]!);
+});

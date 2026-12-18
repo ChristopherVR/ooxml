@@ -101,6 +101,7 @@ export function createPageDecorator(
 		measurer,
 		{
 			reviewDisplayMode,
+			refreshPageReferences: true,
 			...(englishHyphenation && { englishHyphenation }),
 		},
 		undefined,
