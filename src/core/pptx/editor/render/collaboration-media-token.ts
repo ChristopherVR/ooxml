@@ -18,9 +18,9 @@ const TOKEN = /^ooxml-media:([0-9a-f]{32})$/u;
 const idByUrl = new Map<string, string>();
 const urlById = new Map<string, string>();
 let collecting: Set<string> | undefined;
-// Whether the write being collected also shares `data:` URLs as tokens (a room whose host
+// Which `data:` URLs the write being collected also shares as tokens (a room whose host
 // stores media outside it, see `storeMedia` in collaboration-media.ts).
-let sharingDataUrls = false;
+let sharingDataUrl: ((url: string) => boolean) | undefined;
 // `data:` URLs this page minted from a room's bytes: written back as their token in any room.
 const mintedDataUrls = new Set<string>();
 
@@ -39,7 +39,7 @@ const isSharedAsToken = (value: unknown): value is string =>
 	isLocalOnlyUrl(value) ||
 	(typeof value === 'string' &&
 		value.startsWith('data:') &&
-		(mintedDataUrls.has(value) || (sharingDataUrls && isInlineDataUrl(value))));
+		(mintedDataUrls.has(value) || (isInlineDataUrl(value) && sharingDataUrl?.(value) === true)));
 
 /** The id inside a well-formed media token, or `undefined`. */
 export function mediaTokenId(value: unknown): string | undefined {
@@ -123,7 +123,7 @@ export function stringifyShared(value: unknown): string {
 	const json = JSON.stringify(value);
 	return json !== undefined &&
 		(json.includes('"blob:') ||
-			((sharingDataUrls || mintedDataUrls.size > 0) && json.includes('"data:')))
+			((sharingDataUrl !== undefined || mintedDataUrls.size > 0) && json.includes('"data:')))
 		? JSON.stringify(value, sharedReplacer)
 		: json;
 }
@@ -131,19 +131,22 @@ export function stringifyShared(value: unknown): string {
 /**
  * Run `write` and return the ids of the media tokens it wrote, so the caller can put their
  * bytes in the room. Writes are synchronous, so the collector sees exactly this call's tokens.
- * With `shareDataUrls`, base64 `data:` URLs are written as tokens too.
+ * A base64 `data:` URL is written as a token too when `shareDataUrl` returns true for it.
  */
-export function collectSharedMedia(write: () => void, shareDataUrls = false): Set<string> {
+export function collectSharedMedia(
+	write: () => void,
+	shareDataUrl?: (url: string) => boolean,
+): Set<string> {
 	const outer = collecting;
-	const outerSharing = sharingDataUrls;
+	const outerSharing = sharingDataUrl;
 	const ids = new Set<string>();
 	collecting = ids;
-	sharingDataUrls = shareDataUrls;
+	sharingDataUrl = shareDataUrl;
 	try {
 		write();
 	} finally {
 		collecting = outer;
-		sharingDataUrls = outerSharing;
+		sharingDataUrl = outerSharing;
 		if (outer) {
 			for (const id of ids) {
 				outer.add(id);

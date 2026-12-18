@@ -45,12 +45,19 @@ export function inboundString(
 		issues.push({ field: key, reason: 'invalid' });
 		return undefined;
 	}
+	if (value.startsWith('data:')) {
+		media.noteInlineDataUrl(value);
+	}
 	return value;
 }
 
-/** Whether a JSON text from the room holds anything {@link inboundString} would change. */
-function needsInbound(json: string): boolean {
-	return json.includes('"ooxml-media:') || json.includes('"blob:');
+/** Whether a JSON text from the room holds anything {@link inboundString} handles. */
+function needsInbound(media: CollaborationMedia, json: string): boolean {
+	return (
+		json.includes('"ooxml-media:') ||
+		json.includes('"blob:') ||
+		(media.dataUrlSharing() !== undefined && json.includes('"data:'))
+	);
 }
 
 /** `JSON.parse(json)` with every string passed through {@link inboundString}. */
@@ -59,7 +66,7 @@ export function parseInbound(
 	json: string,
 	issues: MediaValueIssue[],
 ): unknown {
-	if (!media || !needsInbound(json)) {
+	if (!media || !needsInbound(media, json)) {
 		return JSON.parse(json);
 	}
 	return JSON.parse(json, (key, value: unknown) =>

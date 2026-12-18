@@ -590,7 +590,7 @@ export function writeSlidesToYDoc(
 					arr.push([ymap]);
 				}
 			}, origin),
-		media.sharesDataUrls(),
+		media.dataUrlSharing(),
 	);
 	void media.upload(shared, origin);
 }

@@ -113,8 +113,13 @@ export interface CollaborationMedia {
 	upload: (ids: Iterable<string>, origin: unknown) => Promise<void>;
 	/** Call `onChange` when the room's media change, or media stored outside it arrive. */
 	observe: (onChange: YDeepObserver) => () => void;
-	/** Whether writes to this room share `data:` URLs as tokens (the host stores media). */
-	sharesDataUrls: () => boolean;
+	/**
+	 * Which `data:` URLs a write to this room shares as tokens, or `undefined` when none are
+	 * (the host does not store media). A `data:` URL the room already holds as text stays text.
+	 */
+	dataUrlSharing: () => ((url: string) => boolean) | undefined;
+	/** Note a `data:` URL read from the room as text, so writing it back keeps it as text. */
+	noteInlineDataUrl: (url: string) => void;
 }
 
 /** The origin of the change reported when media stored outside the room have been read. */
@@ -230,6 +235,9 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMedia {
 	const loading = new Set<string>();
 	const unreadable = new Set<string>();
 	const listeners = new Set<YDeepObserver>();
+	// `data:` URLs read from this room as text.
+	const inline = new Set<string>();
+	const sharesDataUrl = (url: string): boolean => !inline.has(url);
 	let destroyed = false;
 	let options: CollaborationMediaOptions = {};
 
@@ -237,6 +245,7 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMedia {
 	destroyable.on?.('destroy', () => {
 		destroyed = true;
 		listeners.clear();
+		inline.clear();
 		for (const { url } of minted.values()) {
 			forgetMediaUrl(url);
 			if (isLocalOnlyUrl(url)) {
@@ -422,8 +431,13 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMedia {
 				listeners.delete(listener);
 			};
 		},
-		sharesDataUrls() {
-			return options.storeMedia !== undefined;
+		dataUrlSharing() {
+			return options.storeMedia === undefined ? undefined : sharesDataUrl;
+		},
+		noteInlineDataUrl(url) {
+			if (options.storeMedia !== undefined) {
+				inline.add(url);
+			}
 		},
 	};
 }

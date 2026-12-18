@@ -243,7 +243,7 @@ configureCollaborationMedia(doc, {
 The room then holds `{ t: <MIME type>, r: <reference>, n: <size> }` for each new file instead of
 its bytes, and the reference does not count toward the room's media budget. With `storeMedia`
 set, a picture inserted from a `data:` URL is shared as a media token too, instead of as its
-base64 text on the slide. A participant draws the file once its `loadMedia` returns the bytes;
+base64 text on the slide. A `data:` URL the room already holds as text stays as it is. A participant draws the file once its `loadMedia` returns the bytes;
 until then, and when the read fails, the slide keeps the token and draws nothing. A failed read
 is not retried until the participant joins again. If `storeMedia` rejects or returns nothing,
 the bytes go in the room as before. A participant without `loadMedia` does not draw the file; one with an

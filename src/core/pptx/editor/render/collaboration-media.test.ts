@@ -397,6 +397,32 @@ describe('collaboration media: a host that stores media outside the room', () =>
 		expect([...mediaEntries(joiner).values()]).toEqual([{ t: 'image/png', b: PNG }]);
 	});
 
+	it('leaves a data URL the room already holds as text alone', async () => {
+		const { sharer, joiner } = room();
+		const source = dataUrlOf(PNG, 'image/png');
+		reconcileSlidesInYDoc([slideOf(picture(source))], asDoc(sharer), factories);
+		const host = hostStore();
+		configureCollaborationMedia(asDoc(joiner), { storeMedia: host.storeMedia });
+		const before = Y.encodeStateVector(sharer);
+
+		// A participant whose host stores media publishes the slides it read: nothing changes.
+		reconcileSlidesInYDoc(readSlidesFromYDoc(asDoc(joiner)), asDoc(joiner), factories);
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		expect(Y.encodeStateVector(sharer)).toEqual(before);
+		expect(host.storeMedia).not.toHaveBeenCalled();
+
+		// A picture new to the room still goes to the host.
+		const other = dataUrlOf(MP4, 'image/png');
+		const slides = readSlidesFromYDoc(asDoc(joiner));
+		reconcileSlidesInYDoc(
+			[{ ...slides[0]!, elements: [...slides[0]!.elements, picture(other, { id: 'new' })] }],
+			asDoc(joiner),
+			factories,
+		);
+		await vi.waitFor(() => expect(host.storeMedia).toHaveBeenCalledTimes(1));
+		expect(firstElement(sharer).imageData).toBe(source);
+	});
+
 	it('leaves a data URL in the slide when no host store is set', () => {
 		const { sharer, joiner } = room();
 		const source = dataUrlOf(PNG, 'image/png');
