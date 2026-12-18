@@ -73,13 +73,16 @@ export const vbaSharedControls = {
 /**
  * The small `bindings/angular` and `bindings/element-state` entries take the kit from
  * `ooxml-ui/bindings` instead of sharing chunks with it: built with the other entries, they would
- * split the kit into more files for every framework.
+ * split the kit into more files for every framework. `handlers-within` is not in the kit's entry
+ * (only Svelte bindings use it), so `element-state` holds it itself.
  */
 export const bindingsKitShared = {
 	name: 'bindings-kit-shared',
 	setup(build: { onResolve: Function }) {
-		build.onResolve({ filter: /^\.\// }, (args: { kind: string }) =>
-			args.kind === 'entry-point' ? undefined : { path: 'ooxml-ui/bindings', external: true },
+		build.onResolve({ filter: /^\.\// }, (args: { kind: string; path: string }) =>
+			args.kind === 'entry-point' || args.path === './handlers-within'
+				? undefined
+				: { path: 'ooxml-ui/bindings', external: true },
 		);
 	},
 };

@@ -19,11 +19,12 @@ the product that defines a contract and the adapter that consumes it.
 | `tracker.ts`                     | `createPropTracker`                                                                                                                                                                                                       |
 | `equality.ts`                    | `shallowEqual`, `sameList`                                                                                                                                                                                                |
 | `handle.ts`                      | `deferredHandle`, `installHandle`, `handleKeys`                                                                                                                                                                           |
+| `handlers-within.ts`             | `handlersWithin` (handlers run in a wrapper such as Svelte's `untrack`; from `ooxml-ui/bindings/element-state`)                                                                                                           |
 | `src-loader.ts`                  | `createSrcLoader`, `nameFromUrl`                                                                                                                                                                                          |
 | `react.ts`, `vue.ts`, `solid.ts` | `createReactBinding` and `useBindingState`, `defineVueBinding` and `useBindingState`, `createSolidBinding` and `createBindingState` (the `ooxml-ui/bindings/react`, `/vue`, `/solid` subpaths)                            |
 | `collaboration/`                 | `createEditorCollaboration`, `injectEditorCollaboration`, `teamsCollaboration` (see [section 4](#4-features-beside-an-editor))                                                                                            |
 | `defaults/`                      | `resolveDefaults`, `liveDefaults`, `mergeDefaults`, `OFFICE_DEFAULT_RULES`, `angularDefaults`, `svelteDefaults`; the providers are in its `/react`, `/vue` and `/solid`                                                   |
-| `assistant/`                     | `createAssistantBridge`, `createEditorAssistant`, `injectEditorAssistant`                                                                                                                                                 |
+| `assistant/`                     | `createAssistantBridge`, `createEditorAssistant`, `injectEditorAssistant`, `readAssistantOptions`                                                                                                                         |
 | `follow/`                        | Internal: following the element behind a ref, handle or instance, shared by `collaboration` and `assistant`                                                                                                               |
 
 React, Vue and Solid are optional peer dependencies, so a product that never imports a factory
@@ -212,7 +213,11 @@ Solid factories use it internally; vanilla, Angular and Svelte adapters call it 
 - **Svelte**: `svelteHandlerName(option)` gives the lower-case callback prop name
   (`onDocumentChange` becomes `ondocumentchange`, `onDirtyChange` becomes `ondirtychange`); the
   component's exports are the handle. State is a Svelte store, `readableState(controller.state)`
-  (`$state` in markup, `fromStore(...).current` with runes). This package ships no `.svelte.ts`
+  (`$state` in markup, `fromStore(...).current` with runes).
+  Svelte removes a block's elements while a block effect runs, where a host that writes `$state`
+  gets `state_unsafe_mutation`: pass Svelte's `untrack` as the second argument of `readableState`,
+  wrap the host's callbacks with `handlersWithin(untrack)(options)`, and subscribe to anything else
+  through `untrack` too. This package ships no `.svelte.ts`
   files, so a product that wants a runes object wraps `createElementState` in its own:
 
   ```ts
@@ -278,7 +283,8 @@ const { status, owner, peers, role, error, join, leave } = useEditorCollaboratio
 - **The `collaboration` prop wins.** `owner` says who holds the room: `prop`, `join`, `editor` (the
   user, in the Share dialog) or `none`. `join` is refused while the prop or the user holds a room,
   and a prop set after a `join` takes the room over; clearing it does not bring the join back.
-  `leave` ends a joined or user-shared room, never the prop's.
+  `leave` ends a joined or user-shared room, never the prop's. A Share dialog that starts its room
+  through the property marks the options it sets with `SHARED` (`collaboration/marks.ts`).
 - `join` may be called before the editor is mounted, and a remounted editor joins again. It
   resolves once the room is open. Failures are in `error` too, so the promise may be ignored.
 - Unmounting the component that called the hook does **not** leave the room: closing a side panel
@@ -316,6 +322,9 @@ const { pending, describe, call, approve, reject } = useEditorAssistant('docx', 
 
 - `mode` is `review` (default), `auto` or `read-only`; a `policy` (`normalizeAiPolicy` of
   `ooxml-core/ai`) can only take rights away. Teams drafts are always reviewed, also in `auto`.
+- The options are copied when they are given, so changing the host's object does nothing until it is
+  given again: the mode that decides is always the one the state shows. An adapter that takes a
+  reactive object reads it with `readAssistantOptions(options)`, which touches every property.
 - The tools are a large bundle, loaded by the first `describe()` or `call()` with an editor mounted.
   `tools` serves a smaller list.
 - Unmounting the editor or the calling component, replacing the editor and tightening to

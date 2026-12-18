@@ -1,14 +1,24 @@
 // `ooxml-ui/bindings/element-state`: a binding's state for code that has no component factory of the kit:
 // plain JavaScript (`createElementState`), Svelte stores (`readableState`) and a handle that is
-// still to come (`handleState`).
+// still to come (`handleState`). `handlersWithin` is here as well: only Svelte bindings need it.
+import type { CallWithin } from './handlers-within';
 import { createStateStore, followStore, stateOf, type StateSpec, type StateStore } from './state';
+
+export { handlersWithin, type CallWithin } from './handlers-within';
 
 /** A Svelte store over a state store: `$state` in a component, `fromStore(...)` in runes. */
 export interface ReadableState<S> {
 	subscribe(run: (snapshot: S | null) => void): () => void;
 }
-export function readableState<S>(store: StateStore<S>): ReadableState<S> {
-	return { subscribe: (run) => followStore(store, run) };
+/**
+ * `within` wraps each delivery. A Svelte package passes `untrack`: an editor reports that it stopped
+ * while Svelte removes its block, where a subscriber's write to `$state` is refused unless untracked.
+ */
+export function readableState<S>(
+	store: StateStore<S>,
+	within: CallWithin = (call) => call(),
+): ReadableState<S> {
+	return { subscribe: (run) => followStore(store, (snapshot) => within(() => run(snapshot))) };
 }
 
 /**
