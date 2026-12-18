@@ -87,6 +87,7 @@
 	"canonicalShapeDataValue",
 	"captureVisioClipboard",
 	"checkVisioAlternativeText",
+	"checkVisioValidationRules",
 	"classifyVisioOleEmbedding",
 	"collectVisioWebfontRuns",
 	"convertVisioMetafile",
