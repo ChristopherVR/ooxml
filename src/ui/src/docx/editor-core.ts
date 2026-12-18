@@ -327,6 +327,8 @@ export class EditorCore {
 			newMediaPartName: (contentType) =>
 				this.collab.yjs?.media.partName(contentType) ?? newPicturePartName(contentType),
 			stageMedia: (name, part) => this.collab.yjs?.media.publish(name, part),
+			mediaBytes: (name) =>
+				this.collab.yjs?.media.get(name)?.bytes ?? this.inserts.media(name, this.loaded?.media),
 		});
 		this.formatDialogs = new FormatDialogs({
 			view: () => this.targetView(),

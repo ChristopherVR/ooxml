@@ -36,6 +36,12 @@ const formatStrings = {
 		'图片宽度（英寸）',
 	],
 	'Change Picture': ['Changer l’image', 'Bild ändern', 'Cambiar imagen', '更改图片'],
+	'Compress Pictures': [
+		'Compresser les images',
+		'Bilder komprimieren',
+		'Comprimir imágenes',
+		'压缩图片',
+	],
 	'From a File…': ['À partir d’un fichier…', 'Aus einer Datei…', 'Desde un archivo…', '来自文件…'],
 	'From Clipboard': [
 		'Depuis le Presse-papiers',

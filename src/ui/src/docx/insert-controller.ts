@@ -63,8 +63,11 @@ import { focusView } from './focus-view';
 import {
 	changePicture,
 	changePictureFromClipboard,
+	refuseRestricted,
 	type PictureChangeHost,
 } from './picture-change';
+import { lazyDialog } from './lazy-dialog';
+import type { FormatDialog } from './font-dialog';
 import { updateBodyFields } from './body-fields';
 import { fieldPlugins, selectedFields } from './field-commands';
 import {
@@ -90,6 +93,8 @@ export interface InsertControllerHost {
 	/** Shared media hosts allocate immutable room-wide names and publish bytes before insertion. */
 	newMediaPartName?(contentType: string): string;
 	stageMedia?(partName: string, part: PendingMediaPart): void;
+	/** The bytes of a media part of the document, in this session or loaded (Compress Pictures). */
+	mediaBytes?(partName: string): Uint8Array | undefined;
 }
 
 /** Picture, link, character style and hidden-text commands shared by every editor instance. */
@@ -99,6 +104,8 @@ export class InsertController {
 	readonly pictureInput: HTMLInputElement;
 	/** File chooser behind Picture Format > Change Picture > From a File. */
 	readonly changeInput: HTMLInputElement;
+	/** Picture Format > Compress Pictures, built on first use. */
+	readonly compressDialog: FormatDialog;
 	/** File chooser behind Bullets > Picture bullet. */
 	readonly bulletInput: HTMLInputElement;
 	/** Bytes for pictures inserted since the document was loaded; passed to save. */
@@ -128,6 +135,23 @@ export class InsertController {
 		this.pictureInput.hidden = true;
 		this.pictureInput.className = 'dve-picture-input';
 		this.pictureInput.addEventListener('change', () => void this.insertSelectedPicture());
+		this.compressDialog = lazyDialog(
+			() =>
+				import('./picture-compress-dialog').then(({ createPictureCompressDialog }) =>
+					createPictureCompressDialog({
+						view: () => host.view(),
+						media: (partName) => host.mediaBytes?.(partName),
+						newMediaPartName: (type) => (host.newMediaPartName ?? newPicturePartName)(type),
+						stageMedia: (name, part) => host.stageMedia?.(name, part),
+						pendingMedia: this.pendingMedia,
+						refresh: () => host.refresh?.(),
+						canEdit: () => Boolean(host.view()?.editable),
+						locale: () => this.locale,
+						restoreFocus: () => focusView(host.view()),
+					}),
+				),
+			(error) => host.reportError(error),
+		);
 		this.changeInput = document.createElement('input');
 		this.changeInput.type = 'file';
 		this.changeInput.accept = 'image/png,image/jpeg,image/gif';
@@ -227,6 +251,10 @@ export class InsertController {
 		} else if (action.type === 'picture' && action.key === 'changePicture') {
 			if (action.value === 'file') this.changeInput.click();
 			else void changePictureFromClipboard(this.pictureChangeHost());
+		} else if (action.type === 'picture' && action.key === 'compress') {
+			if (editable && view && selectedPicturePos(view.state) !== undefined)
+				this.compressDialog.open();
+			else if (view) refuseRestricted(this.pictureChangeHost());
 		} else if (action.type === 'picture') {
 			const pos = view && selectedPicturePos(view.state);
 			if (!view || !editable || pos === undefined) return true;
@@ -366,12 +394,14 @@ export class InsertController {
 		this.equations.reset();
 		if (this.linkDialog.isOpen) this.linkDialog.close();
 		if (this.pictureDialog.isOpen) this.pictureDialog.close();
+		this.compressDialog.close();
 	}
 
 	setLocale(locale: EditorLocale): void {
 		this.locale = locale;
 		this.linkDialog.setLocale(locale);
 		this.pictureDialog.setLocale(locale);
+		this.compressDialog.setLocale(locale);
 		this.smartArt.setLocale(locale);
 		this.equations.setLocale(locale);
 		this.pictureInput.setAttribute('aria-label', translate(locale, 'Insert picture'));

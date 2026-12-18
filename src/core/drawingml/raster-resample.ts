@@ -33,6 +33,11 @@ export interface CompressRasterOptions {
 	codec?: RasterPictureCodec;
 	/** Keep the re-encoded image even if it is not smaller than the input (e.g. PDF downsampling). */
 	allowLarger?: boolean;
+	/**
+	 * Write the result in the format it came in (PNG stays PNG, JPEG stays JPEG) instead of
+	 * choosing JPEG for opaque pictures, so nothing becomes lossy that was not.
+	 */
+	keepFormat?: boolean;
 }
 
 export type CompressRasterOutcome =
@@ -275,7 +280,11 @@ export async function compressRasterImage(
 		options.deleteCrop,
 	);
 	const transparent = hasTransparency(raster.alpha);
-	const targetMime: 'image/jpeg' | 'image/png' = transparent ? 'image/png' : 'image/jpeg';
+	const targetMime: 'image/jpeg' | 'image/png' = options.keepFormat
+		? info.mimeType
+		: transparent
+			? 'image/png'
+			: 'image/jpeg';
 	const quality = options.jpegQuality ?? 0.85;
 
 	let encoded = options.codec?.encode

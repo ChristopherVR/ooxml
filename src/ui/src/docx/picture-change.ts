@@ -48,6 +48,15 @@ export async function readReplacement(
 	};
 }
 
+/** Refuses an edit in a document that is read-only; when protection is the reason, says so. */
+export function refuseRestricted(host: PictureChangeHost): false {
+	if (editRestrictionOf(host.protection()))
+		host.reportError(
+			new Error(translate(host.locale(), 'Editing is restricted by document protection')),
+		);
+	return false;
+}
+
 /** Changes the selected picture to `source`; false when nothing changed. */
 export async function changePicture(host: PictureChangeHost, source: Blob): Promise<boolean> {
 	const view = host.view();

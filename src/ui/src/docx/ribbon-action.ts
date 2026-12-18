@@ -235,6 +235,7 @@ export type RibbonAction =
 	| { type: 'picture'; key: 'aspectRatio'; value: string }
 	| { type: 'picture'; key: 'graphicsFill' }
 	| { type: 'picture'; key: 'changePicture'; value: 'file' | 'clipboard' }
+	| { type: 'picture'; key: 'compress' }
 	| { type: 'picture'; key: 'format'; edit: import('ooxml-core/docx').PictureFormatEdit }
 	| { type: 'link' }
 	| { type: 'characterStyle'; value: string }

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { zipSync } from 'fflate';
 import { encodePng } from '../drawingml/raster-encode';
-import { compressPackagePictures } from './compress-pictures';
+import {
+	compressPackagePictures,
+	compressPictureBytes,
+	pictureTargetPixels,
+} from './compress-pictures';
 import { indexZipArchive, inflateZipEntry } from './zip-archive';
 
 function makeLargeOpaquePng(width: number, height: number): Uint8Array {
@@ -188,5 +192,59 @@ describe('compressPackagePictures (#501)', () => {
 		const result = await compressPackagePictures(pkg, { targetPpi: 150 });
 		expect(performance.now() - start).toBeLessThan(500);
 		expect(result.report.rewritten).toEqual([]);
+	});
+});
+
+describe('compressing one picture (Word and the editors)', () => {
+	it('sizes the target from the drawn size, the crop and the choice to delete it', () => {
+		const drawn = { widthInches: 2, heightInches: 1 };
+		expect(pictureTargetPixels(drawn, undefined, 150, false)).toEqual({
+			maxWidthPx: 300,
+			maxHeightPx: 150,
+		});
+		// A kept crop leaves half of the image showing: the whole image needs twice the pixels.
+		expect(pictureTargetPixels(drawn, [0.25, 0, 0.25, 0], 150, false).maxWidthPx).toBe(600);
+		// A deleted crop is measured on what is left.
+		expect(pictureTargetPixels(drawn, [0.25, 0, 0.25, 0], 150, true).maxWidthPx).toBe(300);
+		expect(pictureTargetPixels(undefined, undefined, 150, false).maxWidthPx).toBe(Infinity);
+	});
+
+	it('keeps an opaque PNG a PNG when asked, and never makes it larger', async () => {
+		const png = makeLargeOpaquePng(200, 100);
+		const request = { drawn: { widthInches: 1, heightInches: 0.5 }, targetPpi: 50 };
+		const jpeg = await compressPictureBytes(png, 'image/png', request);
+		expect(jpeg).toMatchObject({ status: 'compressed', mimeType: 'image/jpeg' });
+		const kept = await compressPictureBytes(png, 'image/png', { ...request, keepFormat: true });
+		expect(kept).toMatchObject({ status: 'compressed', mimeType: 'image/png', width: 50 });
+		const same = await compressPictureBytes(png, 'image/png', {
+			drawn: { widthInches: 10, heightInches: 5 },
+			targetPpi: 96,
+			keepFormat: true,
+		});
+		expect(same).toEqual({ status: 'skipped', reason: 'not-smaller' });
+	});
+
+	it('keeps transparency and deletes a crop so the visible part is what is stored', async () => {
+		const out = await compressPictureBytes(makeTransparentPng(120, 80), 'image/png', {
+			drawn: { widthInches: 0.6, heightInches: 0.8 },
+			crop: [0.5, 0, 0, 0],
+			targetPpi: 50,
+			deleteCrop: true,
+			keepFormat: true,
+		});
+		expect(out).toMatchObject({ status: 'compressed', mimeType: 'image/png', deletedCrop: true });
+		if (out.status === 'compressed') expect(out.width).toBeLessThanOrEqual(60);
+	});
+
+	it('skips vector pictures and animated GIFs', async () => {
+		const request = { targetPpi: 96 };
+		expect(await compressPictureBytes(new Uint8Array([60]), 'image/svg+xml', request)).toEqual({
+			status: 'skipped',
+			reason: 'vector',
+		});
+		expect(await compressPictureBytes(makeAnimatedGif(), 'image/gif', request)).toEqual({
+			status: 'skipped',
+			reason: 'animated-gif',
+		});
 	});
 });

@@ -8,6 +8,7 @@
 		"paths": {
 			"ooxml-ui/pptx/dom": ["./.types-pptx/pptx/dom/index.d.ts"],
 			"ooxml-core/opc/vba": ["../core/dist/opc/vba.d.ts"],
+			"ooxml-core/opc/compress-pictures": ["../core/dist/opc/compress-pictures.d.ts"],
 			"ooxml-core/*": ["../core/dist/*/index.d.ts"]
 		}
 	},

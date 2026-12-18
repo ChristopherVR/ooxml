@@ -72,6 +72,14 @@ export function pictureFormatGroups(): HTMLElement[] {
 				}),
 				menu,
 			),
+			tool(
+				'Compress Pictures',
+				'picture',
+				{ type: 'picture', key: 'compress' },
+				{
+					inline: true,
+				},
+			),
 		),
 		tool('Reset Picture', 'resetPicture', action({ key: 'reset' }), { large: true }),
 	);

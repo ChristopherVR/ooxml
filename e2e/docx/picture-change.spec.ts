@@ -70,3 +70,53 @@ test('Change Picture swaps the image, keeps alt text and size, undoes in one ste
 	await expect(picture).toHaveAttribute('src', before!);
 	expect(errors).toEqual([]);
 });
+
+test('Compress Pictures downsamples in the browser, keeps PNG and says how many it skipped', async ({
+	page,
+}) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.goto('/?framework=vanilla');
+	await newDocument(page);
+	const editor = page.locator('docx-editor');
+	const surface = editor.locator('.ProseMirror');
+	await surface.click();
+	const noise = await page.evaluate(() => {
+		const canvas = document.createElement('canvas');
+		canvas.width = 1600;
+		canvas.height = 800;
+		const context = canvas.getContext('2d')!;
+		const data = context.createImageData(1600, 800);
+		for (let i = 0; i < data.data.length; i += 4) {
+			data.data[i] = Math.random() * 255;
+			data.data[i + 1] = Math.random() * 255;
+			data.data[i + 2] = Math.random() * 255;
+			data.data[i + 3] = 255;
+		}
+		context.putImageData(data, 0, 0);
+		return canvas.toDataURL('image/png').split(',')[1]!;
+	});
+	await insertPicture(editor, noise, 'noise.png');
+	const picture = surface.locator('img[data-docx-image]');
+	await expect(picture).toHaveCount(1);
+	await picture.click();
+	await editor.getByRole('button', { name: 'Compress Pictures' }).click();
+	const dialog = editor.locator('.dve-picture-compress-dialog');
+	await expect(dialog).toBeVisible();
+	await expect(dialog).toContainText('Pictures that will be compressed: 1');
+	await dialog.getByLabel('E-mail (96 ppi)').check();
+	await dialog.getByRole('button', { name: 'OK' }).click();
+	await expect(dialog).toContainText('Pictures compressed: 1. Skipped: 0.');
+	await dialog.getByRole('button', { name: 'OK' }).click();
+	await expect(dialog).toBeHidden();
+	const zip = await savedZip(editor);
+	const media = Object.keys(zip.files).filter((name) => /^word\/media\/.+\.png$/.test(name));
+	expect(media).toHaveLength(1);
+	const png = await zip.file(media[0]!)!.async('uint8array');
+	const width = new DataView(png.buffer, png.byteOffset).getUint32(16);
+	expect(width).toBeLessThanOrEqual(700);
+	expect(width).toBeGreaterThan(300);
+	await page.keyboard.press('Control+z');
+	await expect(picture).toBeVisible();
+	expect(errors).toEqual([]);
+});

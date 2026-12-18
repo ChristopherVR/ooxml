@@ -49,6 +49,85 @@ export interface CompressPackagePicturesOptions {
 	imageLimits?: ImageLimits;
 }
 
+/** Fractional crop edges `[left, top, right, bottom]` of a picture. */
+export type PictureCropEdges = readonly [number, number, number, number];
+
+/**
+ * The most pixels a picture drawn `widthInches` x `heightInches` needs at `targetPpi`: the visible
+ * part of the stored image gets that resolution, so a picture whose crop is kept keeps the pixels
+ * behind the crop in proportion, and one whose crop is deleted is measured on what is left.
+ * Infinity on an axis means the drawn size is not known (nothing is downsampled there).
+ */
+export function pictureTargetPixels(
+	drawn: { widthInches: number; heightInches: number } | undefined,
+	crop: PictureCropEdges | undefined,
+	targetPpi: number,
+	deleteCrop: boolean,
+): { maxWidthPx: number; maxHeightPx: number } {
+	if (!drawn || !(drawn.widthInches > 0 && drawn.heightInches > 0))
+		return { maxWidthPx: Infinity, maxHeightPx: Infinity };
+	const visibleX = crop ? Math.max(0.01, 1 - crop[0] - crop[2]) : 1;
+	const visibleY = crop ? Math.max(0.01, 1 - crop[1] - crop[3]) : 1;
+	const deleted = deleteCrop && crop !== undefined;
+	return {
+		maxWidthPx: Math.max(1, Math.round((drawn.widthInches * targetPpi) / (deleted ? 1 : visibleX))),
+		maxHeightPx: Math.max(
+			1,
+			Math.round((drawn.heightInches * targetPpi) / (deleted ? 1 : visibleY)),
+		),
+	};
+}
+
+/** What to do with one picture's bytes (see {@link compressPictureBytes}). */
+export interface PictureBytesRequest {
+	drawn?: { widthInches: number; heightInches: number };
+	/**
+	 * The pixel limits themselves, for a picture used several times with different crops (the
+	 * most any use needs, from {@link pictureTargetPixels}); replaces `drawn`.
+	 */
+	target?: { maxWidthPx: number; maxHeightPx: number };
+	crop?: PictureCropEdges;
+	targetPpi: number;
+	/** Cut the cropped areas out of the stored image (only when `crop` is positive). */
+	deleteCrop?: boolean;
+	/** Keep PNG as PNG and JPEG as JPEG (the editors do: no lossy change without need). */
+	keepFormat?: boolean;
+	jpegQuality?: number;
+	codec?: RasterPictureCodec;
+	imageLimits?: ImageLimits;
+}
+
+/**
+ * Downsamples (never upscales) and, on request, crops one picture's bytes, with the same codec
+ * and limits as {@link compressPackagePictures}. Vector pictures and animated GIFs are skipped, an
+ * image that would not get smaller is skipped, and so is anything over the pixel or byte limits.
+ */
+export async function compressPictureBytes(
+	bytes: Uint8Array,
+	mimeType: string,
+	request: PictureBytesRequest,
+): Promise<import('../drawingml/raster-resample').CompressRasterOutcome> {
+	const { compressRasterImage } = await import('../drawingml/raster-resample');
+	const { maxWidthPx, maxHeightPx } =
+		request.target ??
+		pictureTargetPixels(
+			request.drawn,
+			request.crop,
+			request.targetPpi,
+			request.deleteCrop === true,
+		);
+	return compressRasterImage(bytes, mimeType, {
+		maxWidthPx,
+		maxHeightPx,
+		...(request.crop ? { crop: request.crop } : {}),
+		deleteCrop: request.deleteCrop === true && request.crop !== undefined,
+		jpegQuality: request.jpegQuality ?? 0.85,
+		...(request.imageLimits ? { limits: request.imageLimits } : {}),
+		...(request.codec ? { codec: request.codec } : {}),
+		...(request.keepFormat ? { keepFormat: true } : {}),
+	});
+}
+
 export interface RewrittenPackagePicture {
 	partName: string;
 	newPartName: string;
@@ -291,26 +370,15 @@ export async function compressPackagePictures(
 		const mimeHint = contentTypes.overrides.get(`/${partName}`) ?? mimeFromExtension(partName);
 
 		const crop = usage ? sharedCrop(usage.crops) : undefined;
-		const visibleX = crop ? Math.max(0.01, 1 - crop[0] - crop[2]) : 1;
-		const visibleY = crop ? Math.max(0.01, 1 - crop[1] - crop[3]) : 1;
 		// When drawn dimensions are known, target pixels = drawn inches * targetPpi (adjusted for crop if kept).
-		const hasExtent = usage !== undefined && usage.maxWidthInches > 0 && usage.maxHeightInches > 0;
-		const maxWidthPx = hasExtent
-			? Math.max(
-					1,
-					Math.round(
-						(usage.maxWidthInches * targetPpi) / (deleteCroppedAreas && crop ? 1 : visibleX),
-					),
-				)
-			: Infinity;
-		const maxHeightPx = hasExtent
-			? Math.max(
-					1,
-					Math.round(
-						(usage.maxHeightInches * targetPpi) / (deleteCroppedAreas && crop ? 1 : visibleY),
-					),
-				)
-			: Infinity;
+		const { maxWidthPx, maxHeightPx } = pictureTargetPixels(
+			usage && usage.maxWidthInches > 0 && usage.maxHeightInches > 0
+				? { widthInches: usage.maxWidthInches, heightInches: usage.maxHeightInches }
+				: undefined,
+			crop,
+			targetPpi,
+			deleteCroppedAreas,
+		);
 
 		const outcome = await compressRasterImage(raw, mimeHint, {
 			maxWidthPx,
