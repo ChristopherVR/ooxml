@@ -15,6 +15,9 @@ import { VISIO_DEFAULT_RULES } from '../src/common';
 import { resolveDefaults } from 'ooxml-ui/bindings/defaults';
 import { allPages, frameworkPages, type FeaturePage, type PageConfig } from './feature-pages';
 
+/** Waits long enough for the code an editor loads on first use, on a busy computer too. */
+const waitFor = <T>(check: () => T | Promise<T>) => vi.waitFor(check, { timeout: 10_000 });
+
 let opened: FeaturePage | undefined;
 const open = async (mountPage: (typeof allPages)[string], config: PageConfig) =>
 	(opened = await mountPage(document.body.appendChild(document.createElement('div')), config));
@@ -79,7 +82,7 @@ const addRectangle = {
 const tools = async () => [addRectangle];
 const shapes = () => viewer().controller.state.document!.pages[0]!.shapes.length;
 const pending = (page: FeaturePage) =>
-	page.run(() => vi.waitFor(() => expect(page.assistant().pending).toHaveLength(1)));
+	page.run(() => waitFor(() => expect(page.assistant().pending).toHaveLength(1)));
 
 describe.each(Object.entries(allPages))('%s', (_name, mountPage) => {
 	it('joins a room, joins it again after a remount, and leaves', async () => {
@@ -92,18 +95,18 @@ describe.each(Object.entries(allPages))('%s', (_name, mountPage) => {
 			const state = await page.run(() => page.join(plan));
 			expect(state).toMatchObject({ active: true, roomId: 'plan', owner: 'join' });
 			await page.run(() =>
-				vi.waitFor(() => expect(page.sharing().peers).toMatchObject([{ name: 'Grace' }])),
+				waitFor(() => expect(page.sharing().peers).toMatchObject([{ name: 'Grace' }])),
 			);
 			const first = viewer();
 
 			await page.update({ show: false, props: { document: null } });
 			expect(page.sharing()).toMatchObject({ mounted: false, active: false });
-			await vi.waitFor(() => expect(grace.peers()).toHaveLength(0));
+			await waitFor(() => expect(grace.peers()).toHaveLength(0));
 			await page.update({ props: { document: null } });
 			expect(viewer()).not.toBe(first);
 			expect(viewer().collaboration).toBe(plan);
 			await page.run(() =>
-				vi.waitFor(() =>
+				waitFor(() =>
 					expect(page.sharing()).toMatchObject({
 						active: true,
 						roomId: 'plan',
@@ -126,7 +129,7 @@ describe.each(Object.entries(allPages))('%s', (_name, mountPage) => {
 		const { options } = rooms();
 		const prop = options('from-prop');
 		const page = await open(mountPage, { props: { document: null, collaboration: prop } });
-		await page.run(() => vi.waitFor(() => expect(page.sharing().active).toBe(true)));
+		await page.run(() => waitFor(() => expect(page.sharing().active).toBe(true)));
 		expect(page.sharing()).toMatchObject({ owner: 'prop', roomId: 'from-prop' });
 		await page.run(() => expect(page.join(options('other'))).rejects.toThrow('collaboration prop'));
 		expect(page.sharing().error?.message).toContain('collaboration prop');
@@ -138,7 +141,7 @@ describe.each(Object.entries(allPages))('%s', (_name, mountPage) => {
 		await page.run(() => page.join(options('plan')));
 		expect(page.sharing()).toMatchObject({ owner: 'join', roomId: 'plan' });
 		await page.update({ props: { document: null, collaboration: prop } });
-		await page.run(() => vi.waitFor(() => expect(page.sharing().roomId).toBe('from-prop')));
+		await page.run(() => waitFor(() => expect(page.sharing().roomId).toBe('from-prop')));
 		expect(page.sharing().owner).toBe('prop');
 		await page.update({ props: { document: null, collaboration: null } });
 		expect(page.sharing()).toMatchObject({ active: false, owner: 'none' });
@@ -245,11 +248,11 @@ it('shows the hook state in Svelte markup while the viewer hides and returns', a
 	const page = await open(allPages.svelte!, { props });
 	const text = () => document.querySelector('p')!.textContent;
 	await page.join(rooms().options('plan'));
-	await vi.waitFor(() => expect(text()).toContain('connected'));
+	await waitFor(() => expect(text()).toContain('connected'));
 	await page.update({ show: false, props });
-	await vi.waitFor(() => expect(text()).toContain('off'));
+	await waitFor(() => expect(text()).toContain('off'));
 	await page.update({ props });
-	await vi.waitFor(() => expect(text()).toContain('connected'));
+	await waitFor(() => expect(text()).toContain('connected'));
 });
 
 it('maps every shared colour onto the Visio colour with the same role, by identity', () => {

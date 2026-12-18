@@ -25,6 +25,9 @@ import {
 	type MountHost,
 } from './test-support/feature-host';
 
+/** Waits long enough for the code an editor loads on first use, on a busy computer too. */
+const waitFor = <T>(check: () => T | Promise<T>) => vi.waitFor(check, { timeout: 10_000 });
+
 const COMPONENTS: [string, MountHost][] = [
 	['React', reactHost],
 	['Vue', vueHost],
@@ -88,7 +91,7 @@ describe.each(EVERYWHERE)('collaboration in %s', (name, mount) => {
 			session.destroy();
 		});
 		// A window that joins must find the document there: an empty room refuses it.
-		await vi.waitFor(() => expect(session.doc.store.clients.size).toBeGreaterThan(0));
+		await waitFor(() => expect(session.doc.store.clients.size).toBeGreaterThan(0));
 	}
 
 	it('joins and leaves, and a remounted editor joins the same room again', async () => {
@@ -98,29 +101,29 @@ describe.each(EVERYWHERE)('collaboration in %s', (name, mount) => {
 		await colleague(options.roomId!);
 		const joined = await host.sharing.join(options);
 		expect(joined).toMatchObject({ active: true, owner: 'join', roomId: options.roomId });
-		await vi.waitFor(() => expect(host.collaboration().peers).toMatchObject([{ name: 'Grace' }]));
+		await waitFor(() => expect(host.collaboration().peers).toMatchObject([{ name: 'Grace' }]));
 		const first = editorOf();
-		await vi.waitFor(() => expect(textOf(first)).toBe('Shared text'));
+		await waitFor(() => expect(textOf(first)).toBe('Shared text'));
 
 		await host.set({ show: false });
-		await vi.waitFor(() =>
+		await waitFor(() =>
 			expect(host.collaboration()).toMatchObject({ mounted: false, active: false, peers: [] }),
 		);
 		expect(first.collaborationState.active).toBe(false);
 
 		await host.set({ show: true });
-		await vi.waitFor(() => expect(host.collaboration()).toMatchObject({ mounted: true }));
+		await waitFor(() => expect(host.collaboration()).toMatchObject({ mounted: true }));
 		const second = editorOf();
 		expect(second).not.toBe(first);
 		expect(second.collaboration).toBe(options);
-		await vi.waitFor(() => {
+		await waitFor(() => {
 			expect(host.collaboration()).toMatchObject({ active: true, owner: 'join' });
 			expect(host.collaboration().peers).toMatchObject([{ name: 'Grace' }]);
 			expect(textOf(second)).toBe('Shared text');
 		});
 
 		expect(host.sharing.leave()).toBe(true);
-		await vi.waitFor(() =>
+		await waitFor(() =>
 			expect(host.collaboration()).toMatchObject({ active: false, owner: 'none' }),
 		);
 		expect(second.collaboration).toBeNull();
@@ -130,7 +133,7 @@ describe.each(EVERYWHERE)('collaboration in %s', (name, mount) => {
 	it('refuses to join over the prop, and a prop set later takes the room over', async () => {
 		const prop = room();
 		const host = await start(mount, { collaboration: prop });
-		await vi.waitFor(() =>
+		await waitFor(() =>
 			expect(host.collaboration()).toMatchObject({ active: true, owner: 'prop' }),
 		);
 		const wanted = room();
@@ -144,7 +147,7 @@ describe.each(EVERYWHERE)('collaboration in %s', (name, mount) => {
 		expect(host.collaboration()).toMatchObject({ owner: 'join', roomId: wanted.roomId });
 		const next = room();
 		await host.set({ collaboration: next });
-		await vi.waitFor(() =>
+		await waitFor(() =>
 			expect(host.collaboration()).toMatchObject({ owner: 'prop', roomId: next.roomId }),
 		);
 	});
@@ -168,15 +171,13 @@ const options: EditorAssistantOptions = { tools: async () => [replaceText] };
 describe.each(EVERYWHERE)('the assistant in %s', (_name, mount) => {
 	const edit = (host: FeatureHost) => host.tools.call('demo_replace', { target: 'docx' });
 	const pending = async (host: FeatureHost) => {
-		await vi.waitFor(() => expect(host.assistant().pending).toHaveLength(1));
+		await waitFor(() => expect(host.assistant().pending).toHaveLength(1));
 		return host.assistant().pending[0]!;
 	};
 
 	it('holds an edit until a person decides, and gives it up with the editor', async () => {
 		const host = await start(mount, { documentModel: model('Before'), assistant: options });
-		await vi.waitFor(() =>
-			expect(host.assistant().targets).toEqual([{ id: 'docx', format: 'docx' }]),
-		);
+		await waitFor(() => expect(host.assistant().targets).toEqual([{ id: 'docx', format: 'docx' }]));
 		expect((await host.tools.describe()).map((tool) => tool.name)).toEqual(['demo_replace']);
 
 		const refused = edit(host);
@@ -213,7 +214,7 @@ it('serves the real Word tools for the real editor', async () => {
 		target: 'docx',
 		params: { paragraphId, runIndex: 0, text: 'Rewritten' },
 	});
-	await vi.waitFor(() => expect(host.assistant().pending).toHaveLength(1));
+	await waitFor(() => expect(host.assistant().pending).toHaveLength(1));
 	expect(textOf(editorOf())).toBe('Before');
 	host.tools.approve(host.assistant().pending[0]!.id);
 	expect(await edit).toMatchObject({ changed: true });

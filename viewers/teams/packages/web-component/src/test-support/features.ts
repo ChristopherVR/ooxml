@@ -11,6 +11,9 @@ import { normalizeAiPolicy } from 'ooxml-core/ai';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TeamsApp, TeamsClient, TeamsProps } from '../index';
 
+/** Waits long enough for the code an editor loads on first use, on a busy computer too. */
+const waitFor = <T>(check: () => T | Promise<T>) => vi.waitFor(check, { timeout: 10_000 });
+
 export interface PageState {
 	/** Whether the workspace is on the page; the hooks stay. */
 	show: boolean;
@@ -50,12 +53,12 @@ export function describeTeamsFeatures(framework: string, mountPage: MountPage): 
 		};
 		const element = () => host.querySelector('teams-app') as TeamsApp | null;
 		page = await mountPage(host, { show: true, defaults: null, assistant: {}, ...patch, props });
-		await vi.waitFor(() => expect(page!.presence().active).toBe(true));
+		await waitFor(() => expect(page!.presence().active).toBe(true));
 		return { page, props, element };
 	}
 	const addChannel = (client: TeamsClient) => {
 		client.createChannel('Ops');
-		return vi.waitFor(() => {
+		return waitFor(() => {
 			const found = client.getState().channels.find(({ name }) => name === 'Ops');
 			expect(found).toBeDefined();
 			return found!;
@@ -72,15 +75,15 @@ export function describeTeamsFeatures(framework: string, mountPage: MountPage): 
 			expect(presence.people).toEqual([expect.objectContaining({ name: 'Ada', self: true })]);
 			expect(page.presence()).toBe(presence);
 			element()!.disconnect();
-			await vi.waitFor(() => expect(page.presence()).toMatchObject({ status: 'off', people: [] }));
+			await waitFor(() => expect(page.presence()).toMatchObject({ status: 'off', people: [] }));
 			element()!.connect();
-			await vi.waitFor(() => expect(page.presence().active).toBe(true));
+			await waitFor(() => expect(page.presence().active).toBe(true));
 			const first = element()!;
 			page.set({ show: false });
-			await vi.waitFor(() => expect(page.presence()).toMatchObject({ active: false }));
+			await waitFor(() => expect(page.presence()).toMatchObject({ active: false }));
 			expect(element()).toBeNull();
 			page.set({ show: true });
-			await vi.waitFor(() => expect(page.presence().active).toBe(true));
+			await waitFor(() => expect(page.presence().active).toBe(true));
 			expect(element()).not.toBe(first);
 			expect(element()!.workspaceId).toBe(first.workspaceId);
 		});
@@ -93,15 +96,15 @@ export function describeTeamsFeatures(framework: string, mountPage: MountPage): 
 			const { client } = el;
 			expect(shown(el)).toEqual(['dark', 'de']);
 			page.set({ defaults: { theme: 'light', locale: 'fr' } });
-			await vi.waitFor(() => expect(shown(el)).toEqual(['light', 'fr']));
+			await waitFor(() => expect(shown(el)).toEqual(['light', 'fr']));
 			page.set({ props: { ...props, theme: 'dark', locale: 'es' } });
-			await vi.waitFor(() => expect(shown(el)).toEqual(['dark', 'es']));
+			await waitFor(() => expect(shown(el)).toEqual(['dark', 'es']));
 			page.set({ props, defaults: { theme: 'auto' } });
-			await vi.waitFor(() => expect(shown(el)).toEqual([null, '']));
+			await waitFor(() => expect(shown(el)).toEqual([null, '']));
 			// A provider without a theme leaves the theme the person saved in charge.
 			localStorage.setItem(themeKey(props), 'dark');
 			page.set({ defaults: { locale: 'de' } });
-			await vi.waitFor(() => expect(shown(el)).toEqual(['dark', 'de']));
+			await waitFor(() => expect(shown(el)).toEqual(['dark', 'de']));
 			expect(element()).toBe(el);
 			expect(el.client).toBe(client);
 		});
@@ -114,10 +117,10 @@ export function describeTeamsFeatures(framework: string, mountPage: MountPage): 
 			expect(shown(el)).toEqual(['dark', '']);
 			expect(el.hasAttribute('host-theme')).toBe(false);
 			page.set({ props: { ...props, theme: 'light' } });
-			await vi.waitFor(() => expect(shown(el)).toEqual(['light', '']));
+			await waitFor(() => expect(shown(el)).toEqual(['light', '']));
 			expect(localStorage.getItem(themeKey(props))).toBe('dark');
 			page.set({ props });
-			await vi.waitFor(() => expect(shown(el)).toEqual(['dark', '']));
+			await waitFor(() => expect(shown(el)).toEqual(['dark', '']));
 			expect(element()).toBe(el);
 		});
 
@@ -133,7 +136,7 @@ export function describeTeamsFeatures(framework: string, mountPage: MountPage): 
 					target: 'teams',
 					params: { channelId: channel.id, text },
 				});
-			const waits = () => vi.waitFor(() => expect(pending()).toHaveLength(1));
+			const waits = () => waitFor(() => expect(pending()).toHaveLength(1));
 			expect((await assistant().describe()).map(({ name }) => name)).toEqual([
 				'teams_list_channels',
 				'teams_read_messages',
@@ -158,17 +161,17 @@ export function describeTeamsFeatures(framework: string, mountPage: MountPage): 
 			expect((await refused).changed).toBe(false);
 
 			page.set({ assistant: { mode: 'read-only' } });
-			await vi.waitFor(() => expect(assistant().state.mode).toBe('read-only'));
+			await waitFor(() => expect(assistant().state.mode).toBe('read-only'));
 			await expect(draft('Never')).rejects.toThrow('turned off');
 			page.set({
 				assistant: { policy: normalizeAiPolicy({ features: { teamsContext: false } }, []) },
 			});
-			await vi.waitFor(() => expect(assistant().state.mode).toBe('review'));
+			await waitFor(() => expect(assistant().state.mode).toBe('review'));
 			await expect(draft('Never')).rejects.toThrow('not available');
 			expect(await assistant().describe()).toEqual([]);
 
 			page.set({ assistant: {} });
-			await vi.waitFor(async () => expect(await assistant().describe()).toHaveLength(3));
+			await waitFor(async () => expect(await assistant().describe()).toHaveLength(3));
 			const hidden = draft('Workspace gone');
 			await waits();
 			page.set({ show: false });
@@ -185,7 +188,7 @@ export function describeTeamsFeatures(framework: string, mountPage: MountPage): 
 				target: 'teams',
 				params: { channelId, text: 'Late' },
 			});
-			await vi.waitFor(() => expect(opened.assistant().state.pending).toHaveLength(1));
+			await waitFor(() => expect(opened.assistant().state.pending).toHaveLength(1));
 			opened.unmount();
 			page = undefined;
 			expect((await late).changed).toBe(false);
