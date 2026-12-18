@@ -2,7 +2,7 @@
 // Paragraphs with position markers or form fields edited through the editor and saved: the editor
 // merges equally formatted runs and keeps or drops marks the way ProseMirror does, so the writer
 // sees what a user edit really produces.
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -12,6 +12,7 @@ import { DocxEditorElement, registerDocxEditor } from './index';
 import { openBlocksEditor } from './header-footer-editor';
 import { docToModel, modelToDoc } from './model-adapter';
 import { SearchController } from './search-controller';
+import { stubTextLayout } from './text-layout.fixtures';
 
 registerDocxEditor();
 
@@ -56,23 +57,7 @@ function expectInOrder(xml: string, needles: string[]) {
 	}
 }
 
-// jsdom has no text layout, which a paste with the cursor in the editor asks for. Other test files
-// in this worker may have their own, so it is put back.
-const RECTS = ['getClientRects', 'getBoundingClientRect'] as const;
-const ownRects = RECTS.map((name) => Object.getOwnPropertyDescriptor(Range.prototype, name));
-beforeAll(() => {
-	Object.defineProperties(Range.prototype, {
-		getClientRects: { configurable: true, writable: true, value: () => [] },
-		getBoundingClientRect: { configurable: true, writable: true, value: () => new DOMRect() },
-	});
-});
-afterAll(() => {
-	RECTS.forEach((name, index) => {
-		const own = ownRects[index];
-		if (own) Object.defineProperty(Range.prototype, name, own);
-		else Reflect.deleteProperty(Range.prototype, name);
-	});
-});
+stubTextLayout();
 afterEach(() => document.body.replaceChildren());
 
 describe('saving paragraphs with markers edited in the editor', () => {

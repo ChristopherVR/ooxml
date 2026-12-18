@@ -16,8 +16,10 @@ import { modelToDoc, docToModel } from './model-adapter';
 import { applyTableProperties } from './table-properties';
 import { executeTableCommand } from './table-commands';
 import { createTablePropertiesDialog } from './table-properties-dialog';
+import { stubTextLayout } from './text-layout.fixtures';
 
 const views: EditorView[] = [];
+stubTextLayout();
 afterEach(() => {
 	views.forEach((view) => view.destroy());
 	views.length = 0;
@@ -64,6 +66,8 @@ function openModel(model: DocumentModel, allRows = false) {
 		}),
 	});
 	views.push(view);
+	// With the cursor in the editor, an undo also scrolls to it.
+	view.focus();
 	const read = () => docToModel(view.state.doc, model).blocks[0] as Table;
 	const dialog = createTablePropertiesDialog(() => view);
 	document.body.append(dialog.element);
