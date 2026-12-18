@@ -6,6 +6,25 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.0.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-svelte-viewer@3.0.0) - Unreleased
+
+<!-- release-notes: openteams-3.0 -->
+
+`<Teams>` gains a handle for driving the workspace and bindable live state. Its props and callbacks work as before; the one thing that can break is CSS that expects `<teams-app>` directly inside your own element.
+
+### Breaking changes
+
+- `<teams-app>` now sits inside a `<div>` with `display: contents`. The div takes no space, but a CSS child selector such as `.panel > teams-app` no longer matches; use `.panel teams-app`.
+
+### Added
+
+- The handle every OpenTeams binding shares: `client`, `getState`, `subscribe`, `connect`, `disconnect`, `selectChannel`, `send`, `startCall`, `leaveCall`, `previewContent`, `focus` and `element`. Get it with `bind:handle`, or call the same members on `bind:this`.
+- `bind:state` gives the state of the workspace on screen, across reconnects, as a value runes track; `teamsState(...)` gives the same as a store.
+- `teamsBuildingBlocks` and the `teamsBlock` action place the channel list, messages, composer and call panes in your own layout.
+- Events for client changes, the connection status, errors and sign-in sessions.
+
+Guides: [Svelte](https://christophervr.github.io/ooxml/teams/frameworks/svelte), [how the bindings work](https://christophervr.github.io/ooxml/teams/bindings) and [building blocks](https://christophervr.github.io/ooxml/teams/building-blocks).
+
 ## [2.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-svelte-viewer@2.1.0) - 2026-12-05
 
 ### Documentation

@@ -6,6 +6,30 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.0.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-angular-viewer@3.0.0) - Unreleased
+
+<!-- release-notes: openteams-3.0 -->
+
+`<teams-workspace>` now uses signal inputs and outputs, and the component is the workspace handle. Templates that bind inputs and outputs need no change; code that touches the component instance or writes to `TeamsService` signals does.
+
+### Breaking changes
+
+- Needs `@angular/core` 17.3 or later (it was 17).
+- The component's inputs are signals. Read `workspace.userName()` instead of `workspace.userName`, and set them from a template or with `componentRef.setInput('userName', name)`; assigning the property no longer works.
+- `ready`, `openFile` and `configChange` are `output()`s, not `EventEmitter`s. `subscribe` works as before; for RxJS operators, wrap them with `outputToObservable` from `@angular/core/rxjs-interop`.
+- The component's `host` is its wrapper `<div>`, not `<teams-app>`. Use `workspace.element`.
+- `TeamsService.client` and `TeamsService.state` are read-only signals. Call `connect`, `follow` or `disconnect` instead of `set`.
+- `<teams-app>` now sits inside a `<div>` with `display: contents`. The div takes no space, but a CSS child selector such as `.panel > teams-app` no longer matches; use `.panel teams-app`.
+
+### Added
+
+- The handle every OpenTeams binding shares: `client`, `getState`, `subscribe`, `connect`, `disconnect`, `selectChannel`, `send`, `startCall`, `leaveCall`, `previewContent`, `focus` and `element`. It is on the component and on its `handle` field.
+- A read-only `state` signal on the component, and `TeamsService.follow(workspace)`, follow the workspace on screen across reconnects.
+- The `teamsBlock` directive and `createTeamsBuildingBlocks` place the channel list, messages, composer and call panes in your own layout.
+- Events for client changes, the connection status, errors and sign-in sessions.
+
+Guides: [Angular](https://christophervr.github.io/ooxml/teams/frameworks/angular), [how the bindings work](https://christophervr.github.io/ooxml/teams/bindings) and [building blocks](https://christophervr.github.io/ooxml/teams/building-blocks).
+
 ## [2.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-angular-viewer@2.1.0) - 2026-12-05
 
 ### Documentation

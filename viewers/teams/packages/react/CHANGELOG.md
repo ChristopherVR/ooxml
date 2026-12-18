@@ -6,6 +6,26 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.0.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-react-viewer@3.0.0) - Unreleased
+
+<!-- release-notes: openteams-3.0 -->
+
+A `ref` on `<Teams>` now gives you a handle for driving the workspace instead of the raw element. If you use that ref, read the breaking changes below; the props, the existing callbacks, `useTeams` and `useTeamsClient` work as before.
+
+### Breaking changes
+
+- A `ref` on `<Teams>` is now a `TeamsHandle`, not the `<teams-app>` element. Replace `ref.current` with `ref.current.element` wherever you use the element, and type the ref as `useRef<TeamsHandle>(null)`.
+- `<teams-app>` now sits inside a `<div>` with `display: contents`. The div takes no space, but a CSS child selector such as `.panel > teams-app` no longer matches; use `.panel teams-app`.
+
+### Added
+
+- The handle every OpenTeams binding shares: `client`, `getState`, `subscribe`, `connect`, `disconnect`, `selectChannel`, `send`, `startCall`, `leaveCall`, `previewContent`, `focus` and `element`.
+- `useTeamsState(ref)` follows the workspace on screen, across reconnects; passing a client still works.
+- `useTeamsBuildingBlocks` and `<TeamsBlock>` place the channel list, messages, composer and call panes in your own layout.
+- Events for client changes, the connection status, errors and sign-in sessions.
+
+Guides: [React](https://christophervr.github.io/ooxml/teams/frameworks/react), [how the bindings work](https://christophervr.github.io/ooxml/teams/bindings) and [building blocks](https://christophervr.github.io/ooxml/teams/building-blocks).
+
 ## [2.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-react-viewer@2.1.0) - 2026-12-05
 
 ### Documentation

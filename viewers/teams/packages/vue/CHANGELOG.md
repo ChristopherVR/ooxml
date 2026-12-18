@@ -6,6 +6,27 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.0.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-vue-viewer@3.0.0) - Unreleased
+
+<!-- release-notes: openteams-3.0 -->
+
+The template ref on `<Teams>` now carries the full workspace handle. `teams.value.element` still gives you the element; what can break is code or CSS that relied on `<teams-app>` being the component's root.
+
+### Breaking changes
+
+- The component's root element is now a `<div>` with `display: contents` around `<teams-app>`. `$el` is that div; use the template ref's `element` for the workspace.
+- A `style` on `<Teams>` lands on that div, which has no box, so it no longer sizes or decorates the workspace. Style the parent element, or use `class`, which is still applied to `<teams-app>`.
+- A CSS child selector such as `.panel > teams-app` no longer matches; use `.panel teams-app`.
+
+### Added
+
+- The handle every OpenTeams binding shares: `client`, `getState`, `subscribe`, `connect`, `disconnect`, `selectChannel`, `send`, `startCall`, `leaveCall`, `previewContent`, `focus` and `element`.
+- `useTeamsState(ref)` follows the workspace on screen, across reconnects.
+- `useTeamsBuildingBlocks` and `<TeamsBlock>` place the channel list, messages, composer and call panes in your own layout.
+- Events for client changes, the connection status, errors and sign-in sessions.
+
+Guides: [Vue](https://christophervr.github.io/ooxml/teams/frameworks/vue), [how the bindings work](https://christophervr.github.io/ooxml/teams/bindings) and [building blocks](https://christophervr.github.io/ooxml/teams/building-blocks).
+
 ## [2.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-vue-viewer@2.1.0) - 2026-12-05
 
 ### Documentation

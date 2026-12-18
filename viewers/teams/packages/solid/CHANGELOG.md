@@ -6,6 +6,26 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.0.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-solid-viewer@3.0.0) - Unreleased
+
+<!-- release-notes: openteams-3.0 -->
+
+`Teams()` now returns its host `<div>`, and a new `ref` prop gives you a handle for driving the workspace. If you used the returned element directly, read the breaking changes below.
+
+### Breaking changes
+
+- `Teams(props)` returns the host `HTMLDivElement`, not the `<teams-app>` element. Take the element from the new `ref` prop: `<Teams ref={(teams) => use(teams.element)} />`.
+- `<teams-app>` now sits inside a `<div>` with `display: contents`. The div takes no space, but a CSS child selector such as `.panel > teams-app` no longer matches; use `.panel teams-app`.
+
+### Added
+
+- The handle every OpenTeams binding shares: `client`, `getState`, `subscribe`, `connect`, `disconnect`, `selectChannel`, `send`, `startCall`, `leaveCall`, `previewContent`, `focus` and `element`.
+- `createTeamsState` follows a client or the workspace on screen as a signal.
+- `createTeamsBuildingBlocks` and `TeamsBlock` place the channel list, messages, composer and call panes in your own layout.
+- Events for client changes, the connection status, errors and sign-in sessions.
+
+Guides: [Solid](https://christophervr.github.io/ooxml/teams/frameworks/solid), [how the bindings work](https://christophervr.github.io/ooxml/teams/bindings) and [building blocks](https://christophervr.github.io/ooxml/teams/building-blocks).
+
 ## [2.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-solid-viewer@2.1.0) - 2026-12-05
 
 ### Documentation

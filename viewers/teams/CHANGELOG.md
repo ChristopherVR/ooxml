@@ -7,6 +7,49 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## Unreleased
+
+_Releases: openteams-react-viewer@3.0.0, openteams-vue-viewer@3.0.0, openteams-angular-viewer@3.0.0, openteams-svelte-viewer@3.0.0, openteams-solid-viewer@3.0.0_
+
+<!-- release-notes: openteams-3.0 -->
+
+Every binding now gives you one shared handle for driving the workspace. That changes what a React
+ref and Solid's `Teams()` return, moves Angular to signal inputs, and puts `<teams-app>` inside a
+wrapper, so the React, Vue, Angular, Svelte and Solid packages move to 3.0.0. The vanilla package
+gains the same handle without a breaking change.
+
+### Breaking changes
+
+- React: a `ref` on `<Teams>` is now a `TeamsHandle`, not the `<teams-app>` element. Replace `ref.current` with `ref.current.element` wherever you use the element, and type the ref as `useRef<TeamsHandle>(null)`.
+- React: `<teams-app>` now sits inside a `<div>` with `display: contents`. The div takes no space, but a CSS child selector such as `.panel > teams-app` no longer matches; use `.panel teams-app`.
+- Vue: the component's root element is now a `<div>` with `display: contents` around `<teams-app>`. `$el` is that div; use the template ref's `element` for the workspace.
+- Vue: a `style` on `<Teams>` lands on that div, which has no box, so it no longer sizes or decorates the workspace. Style the parent element, or use `class`, which is still applied to `<teams-app>`.
+- Vue: a CSS child selector such as `.panel > teams-app` no longer matches; use `.panel teams-app`.
+- Angular: needs `@angular/core` 17.3 or later (it was 17).
+- Angular: the component's inputs are signals. Read `workspace.userName()` instead of `workspace.userName`, and set them from a template or with `componentRef.setInput('userName', name)`; assigning the property no longer works.
+- Angular: `ready`, `openFile` and `configChange` are `output()`s, not `EventEmitter`s. `subscribe` works as before; for RxJS operators, wrap them with `outputToObservable` from `@angular/core/rxjs-interop`.
+- Angular: the component's `host` is its wrapper `<div>`, not `<teams-app>`. Use `workspace.element`.
+- Angular: `TeamsService.client` and `TeamsService.state` are read-only signals. Call `connect`, `follow` or `disconnect` instead of `set`.
+- Angular: `<teams-app>` now sits inside a `<div>` with `display: contents`. The div takes no space, but a CSS child selector such as `.panel > teams-app` no longer matches; use `.panel teams-app`.
+- Svelte: `<teams-app>` now sits inside a `<div>` with `display: contents`. The div takes no space, but a CSS child selector such as `.panel > teams-app` no longer matches; use `.panel teams-app`.
+- Solid: `Teams(props)` returns the host `HTMLDivElement`, not the `<teams-app>` element. Take the element from the new `ref` prop: `<Teams ref={(teams) => use(teams.element)} />`.
+- Solid: `<teams-app>` now sits inside a `<div>` with `display: contents`. The div takes no space, but a CSS child selector such as `.panel > teams-app` no longer matches; use `.panel teams-app`.
+
+### Added
+
+- All five: the handle every OpenTeams binding shares: `client`, `getState`, `subscribe`, `connect`, `disconnect`, `selectChannel`, `send`, `startCall`, `leaveCall`, `previewContent`, `focus` and `element`.
+- All five: events for client changes, the connection status, errors and sign-in sessions.
+- React: `useTeamsState(ref)` follows the workspace on screen, across reconnects; passing a client still works.
+- React: `useTeamsBuildingBlocks` and `<TeamsBlock>` place the channel list, messages, composer and call panes in your own layout.
+- Vue: `useTeamsState(ref)` follows the workspace on screen, across reconnects.
+- Vue: `useTeamsBuildingBlocks` and `<TeamsBlock>` place the channel list, messages, composer and call panes in your own layout.
+- Angular: a read-only `state` signal on the component, and `TeamsService.follow(workspace)`, follow the workspace on screen across reconnects.
+- Angular: the `teamsBlock` directive and `createTeamsBuildingBlocks` place the channel list, messages, composer and call panes in your own layout.
+- Svelte: `bind:state` gives the state of the workspace on screen, across reconnects, as a value runes track; `teamsState(...)` gives the same as a store.
+- Svelte: `teamsBuildingBlocks` and the `teamsBlock` action place the channel list, messages, composer and call panes in your own layout.
+- Solid: `createTeamsState` follows a client or the workspace on screen as a signal.
+- Solid: `createTeamsBuildingBlocks` and `TeamsBlock` place the channel list, messages, composer and call panes in your own layout.
+
 ## 2026-12-16
 
 _Releases: openteams-server@2.1.3, openteams-server@2.1.2_
