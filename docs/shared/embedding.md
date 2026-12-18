@@ -364,9 +364,13 @@ limits") and each product's collaboration page.
 editor.collaboration = {
 	roomId: 'plan-2026',
 	serverUrl: 'wss://sync.example.com',
-	user: { name: 'Ada', color: '#2b6cb0', role: 'editor' },
+	user: { name: 'Ada', color: '#2b6cb0', role: 'collaborator' },
 };
 ```
+
+In a framework, `ooxml-ui/bindings/collaboration` gives your own Share button and people list the same
+state with `join` and `leave`; the `collaboration` property always wins over `join` (see the binding
+kit's README, `src/ui/src/bindings/README.md`).
 
 ## Letting your assistant drive the open editor
 
@@ -403,6 +407,11 @@ loads a deck: `host.register('deck', { format: 'pptx', save: () => viewer.getCon
   loaded) when the user changed the document while the tool or your `review` ran (the revision and
   modified date PowerPoint saves restamp do not count as a change), and edits to one
   document run one at a time. `review` is where a host asks the user to accept a change.
+- **Edits can be turned off.** While the `allowEdits` option returns `false`, edit tools are neither
+  described nor run. `aiWriteMode(policy, wanted)` from `ooxml-core/ai` holds a wanted `review`,
+  `auto` or `read-only` to a deployment's policy.
+- **A shared document is refused** where loading a file would replace the room's document for
+  everyone (Word and Excel); Visio merges the change.
 - **Create tools are not offered**: they have no document to target. Build the file with the tool
   and open it as a new document yourself.
 - **Not a transaction.** The tools work on bytes, so an accepted edit is loaded back as a document
@@ -410,6 +419,13 @@ loads a deck: `host.register('deck', { format: 'pptx', save: () => viewer.getCon
   carried over); applying tool edits in place is not implemented.
 - Like capabilities, this is a client-side convenience, not access control: enforce what an agent
   may change on your server.
+
+In a framework, `ooxml-ui/bindings/assistant` wraps this for mounted editors: hooks register the editor
+and clean up, and every edit waits in reactive `pending` state for `approve` or `reject`.
+
+A Teams client has its own host, `createLiveTeamsHost({ review })`: it lists conversations, reads
+recent messages and drafts a message, which is posted only when `review` resolves to `true`. There is
+no automatic mode, because a message goes to other people in the user's name.
 
 For a headless backend with no editor on screen, use the tools on bytes directly (`docs/shared/mcp.md`).
 

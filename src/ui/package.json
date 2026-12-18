@@ -129,6 +129,66 @@
 			"import": "./dist/bindings/solid.js",
 			"default": "./dist/bindings/solid.js"
 		},
+		"./bindings/collaboration": {
+			"types": "./dist/bindings/collaboration/index.d.ts",
+			"import": "./dist/bindings/collaboration.js",
+			"default": "./dist/bindings/collaboration.js"
+		},
+		"./bindings/collaboration/react": {
+			"types": "./dist/bindings/collaboration/react.d.ts",
+			"import": "./dist/bindings/collaboration/react.js",
+			"default": "./dist/bindings/collaboration/react.js"
+		},
+		"./bindings/collaboration/vue": {
+			"types": "./dist/bindings/collaboration/vue.d.ts",
+			"import": "./dist/bindings/collaboration/vue.js",
+			"default": "./dist/bindings/collaboration/vue.js"
+		},
+		"./bindings/collaboration/solid": {
+			"types": "./dist/bindings/collaboration/solid.d.ts",
+			"import": "./dist/bindings/collaboration/solid.js",
+			"default": "./dist/bindings/collaboration/solid.js"
+		},
+		"./bindings/defaults": {
+			"types": "./dist/bindings/defaults/index.d.ts",
+			"import": "./dist/bindings/defaults.js",
+			"default": "./dist/bindings/defaults.js"
+		},
+		"./bindings/defaults/react": {
+			"types": "./dist/bindings/defaults/react.d.ts",
+			"import": "./dist/bindings/defaults/react.js",
+			"default": "./dist/bindings/defaults/react.js"
+		},
+		"./bindings/defaults/vue": {
+			"types": "./dist/bindings/defaults/vue.d.ts",
+			"import": "./dist/bindings/defaults/vue.js",
+			"default": "./dist/bindings/defaults/vue.js"
+		},
+		"./bindings/defaults/solid": {
+			"types": "./dist/bindings/defaults/solid.d.ts",
+			"import": "./dist/bindings/defaults/solid.js",
+			"default": "./dist/bindings/defaults/solid.js"
+		},
+		"./bindings/assistant": {
+			"types": "./dist/bindings/assistant/index.d.ts",
+			"import": "./dist/bindings/assistant.js",
+			"default": "./dist/bindings/assistant.js"
+		},
+		"./bindings/assistant/react": {
+			"types": "./dist/bindings/assistant/react.d.ts",
+			"import": "./dist/bindings/assistant/react.js",
+			"default": "./dist/bindings/assistant/react.js"
+		},
+		"./bindings/assistant/vue": {
+			"types": "./dist/bindings/assistant/vue.d.ts",
+			"import": "./dist/bindings/assistant/vue.js",
+			"default": "./dist/bindings/assistant/vue.js"
+		},
+		"./bindings/assistant/solid": {
+			"types": "./dist/bindings/assistant/solid.d.ts",
+			"import": "./dist/bindings/assistant/solid.js",
+			"default": "./dist/bindings/assistant/solid.js"
+		},
 		"./suite": {
 			"types": "./dist/suite/index.d.ts",
 			"import": "./dist/suite.js",

@@ -21,6 +21,10 @@ the product that defines a contract and the adapter that consumes it.
 | `handle.ts`                      | `deferredHandle`, `installHandle`, `handleKeys`                                                                                                                                                                           |
 | `src-loader.ts`                  | `createSrcLoader`, `nameFromUrl`                                                                                                                                                                                          |
 | `react.ts`, `vue.ts`, `solid.ts` | `createReactBinding` and `useBindingState`, `defineVueBinding` and `useBindingState`, `createSolidBinding` and `createBindingState` (the `ooxml-ui/bindings/react`, `/vue`, `/solid` subpaths)                            |
+| `collaboration/`                 | `createEditorCollaboration`, `injectEditorCollaboration`, `teamsCollaboration` (see [section 4](#4-features-beside-an-editor))                                                                                            |
+| `defaults/`                      | `resolveDefaults`, `liveDefaults`, `mergeDefaults`, `OFFICE_DEFAULT_RULES`, `angularDefaults`, `svelteDefaults`; the providers are in its `/react`, `/vue` and `/solid`                                                   |
+| `assistant/`                     | `createAssistantBridge`, `createEditorAssistant`, `injectEditorAssistant`                                                                                                                                                 |
+| `follow/`                        | Internal: following the element behind a ref, handle or instance, shared by `collaboration` and `assistant`                                                                                                               |
 
 React, Vue and Solid are optional peer dependencies, so a product that never imports a factory
 does not need the framework installed. Angular components and Svelte components need their own
@@ -250,7 +254,80 @@ component. Before mount, `get` members throw the product's `message` option (Wor
 `Editor is not mounted`, unless `lenientGetters` is set), `call` members throw, `async` members reject, `optional-call` members do nothing and fallbacks
 read their value.
 
-## 4. Tests
+## 4. Features beside an editor
+
+Three optional features work on the handle (or a framework's ref to it) of any product. Each is an
+entry of its own, with `/react`, `/vue` and `/solid` below it, so a product that uses none of them
+downloads none. They are built apart from the other entries (`bindingFeatures` in
+`tsup.config.ts`) and may be bundled twice on a page, so nothing in them relies on module identity.
+
+### Collaboration (`ooxml-ui/bindings/collaboration`)
+
+What a host's own Share button, status chip and people list need, for the Word, Excel and Visio
+elements (anything that keeps the embedding contract of `ooxml-core/collab`):
+
+```tsx
+const editor = useRef<EditorHandle>(null);
+const { status, owner, peers, role, error, join, leave } = useEditorCollaboration(editor);
+```
+
+- `useEditorCollaboration` (React and Vue, where the state is the `state` ref),
+  `createEditorCollaboration` (Solid, an accessor), `injectEditorCollaboration` (Angular, a signal;
+  Angular's functions are passed in) and the controller `createEditorCollaboration()` with `follow`,
+  `subscribe` and `getSnapshot` for Svelte and plain JavaScript.
+- **The `collaboration` prop wins.** `owner` says who holds the room: `prop`, `join`, `editor` (the
+  user, in the Share dialog) or `none`. `join` is refused while the prop or the user holds a room,
+  and a prop set after a `join` takes the room over; clearing it does not bring the join back.
+  `leave` ends a joined or user-shared room, never the prop's.
+- `join` may be called before the editor is mounted, and a remounted editor joins again. It
+  resolves once the room is open. Failures are in `error` too, so the promise may be ignored.
+- Unmounting the component that called the hook does **not** leave the room: closing a side panel
+  must not stop sharing. Unmounting the editor does.
+- Teams has no room to join, so it gets `teamsCollaboration(state)`: `status`, `people`, `peers`,
+  `role` and `readOnly` picked from its state snapshot, and no `join` or `leave`.
+
+### Theme and locale defaults (`ooxml-ui/bindings/defaults`)
+
+`OfficeDefaultsProvider` (React, Vue, Solid), `provideOfficeDefaults` (Vue, Angular),
+`setOfficeDefaults` (Svelte) give `theme`, `themeColors` and `locale` to every product component
+below; `useOfficeDefaults`, `injectOfficeDefaults` and `getOfficeDefaults` read them.
+
+- A product opts in by wrapping its component: `withOfficeDefaults(component, rules)`. The rules map
+  its props; Word and Excel use the default, `OFFICE_DEFAULT_RULES`, Visio maps the colour names.
+- **An explicit prop wins**, as a whole: `themeColors` on a component is not merged with the
+  provider's. Nested providers do merge, colour by colour, and inherit what they leave out.
+- A change reaches mounted editors as a prop change: nothing remounts. A value the provider drops
+  resets the editor to the rule's `rest`.
+- Without a provider a wrapped component passes its props on untouched.
+- The context is found through `globalThis` per copy of the framework, so products built apart
+  share one provider. Two copies of React on a page have two, as everywhere in React.
+
+### Assistant (`ooxml-ui/bindings/assistant`)
+
+Bring your own assistant: the bridge serves the document tools of `ooxml-core/automation` for the
+mounted editors and holds each edit until a person decides. It makes no network request and has no
+model, provider or chat panel.
+
+```tsx
+const { pending, describe, call, approve, reject } = useEditorAssistant('docx', editor);
+// describe() -> function-calling specs for your model; call(name, { target: 'docx', params })
+// pending.map((edit) => <Diff {...edit} onAccept={() => approve(edit.id)} />)
+```
+
+- `mode` is `review` (default), `auto` or `read-only`; a `policy` (`normalizeAiPolicy` of
+  `ooxml-core/ai`) can only take rights away. Teams drafts are always reviewed, also in `auto`.
+- The tools are a large bundle, loaded by the first `describe()` or `call()` with an editor mounted.
+  `tools` serves a smaller list.
+- Unmounting the editor or the calling component, replacing the editor and tightening to
+  `read-only` reject what is pending. `call` then resolves with `changed: false`.
+- Edits for one editor run one at a time: while one waits for a person, the next call to that
+  editor waits too.
+- For one chat over several editors create a bridge (`createAssistantBridge()`), pass it to each
+  hook as `bridge` with a distinct `id`, and read it with `useAssistantBridge(bridge)`.
+- An editor sharing through a live room refuses assistant edits where loading a file would replace
+  the room's document (Word and Excel). An applied edit is a document load: undo history is lost.
+
+## 5. Tests
 
 Each product has a parity test that reads its contract and checks every adapter's props, events and
 handle members against it, so an adapter cannot drift from the contract. A change to the kit
@@ -258,3 +335,6 @@ itself is covered by `bindings.test.ts` (policies, handlers, contract mapping, t
 source loader), `frameworks.test.ts` (the React, Vue and Solid factories), `state.test.ts` (the
 state store, lifecycle slots, the controller and the Angular helpers) and
 `state-frameworks.test.ts` (each framework's state hook, StrictMode and cleanup) in this folder.
+The features have their controllers' tests beside them; `test-support/follow-frameworks.test.ts`
+and `defaults/frameworks.test.ts` run every framework's half over a small demo product, and
+`test-support/features.ssr.test.ts` renders them on a server.

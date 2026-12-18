@@ -84,6 +84,21 @@ export const bindingsKitShared = {
 	},
 };
 
+/**
+ * The binding features (`bindings/<feature>` and its framework subpaths). Built apart from the other
+ * entries, they share chunks with each other only, so no existing entry is split or grows for them.
+ * What must be one object per page (contexts, the mark of a join) is found through `globalThis` or
+ * the element, never through module identity, so the few helpers they copy from the kit are safe.
+ */
+const bindingFeatures = Object.fromEntries(
+	['collaboration', 'defaults', 'assistant'].flatMap((feature) =>
+		['index', 'react', 'vue', 'solid'].map((file) => [
+			`bindings/${feature}${file === 'index' ? '' : `/${file}`}`,
+			`src/bindings/${feature}/${file}.ts`,
+		]),
+	),
+);
+
 const external = [/^ooxml-core(\/|$)/, /^ooxml-ui\/pptx(\/|$)/];
 
 // ESM only: custom elements need a browser (or a DOM) anyway. Declarations come from tsc
@@ -149,6 +164,21 @@ export default defineConfig([
 		treeshake: true,
 		platform: 'browser',
 		external: [...external, 'ooxml-ui/bindings'],
+		esbuildOptions(options) {
+			options.minifySyntax = true;
+		},
+	},
+	{
+		entry: bindingFeatures,
+		outDir: 'dist',
+		tsconfig: 'tsconfig.build.json',
+		format: ['esm'],
+		dts: false,
+		splitting: true,
+		clean: false,
+		treeshake: true,
+		platform: 'browser',
+		external,
 		esbuildOptions(options) {
 			options.minifySyntax = true;
 		},

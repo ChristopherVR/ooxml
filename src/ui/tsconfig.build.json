@@ -16,6 +16,7 @@
 		"src/**/*.test.ts",
 		"src/**/__fixtures__/**",
 		"src/conformance/**",
+		"src/bindings/test-support/**",
 		"dist",
 		"node_modules",
 		"src/pptx"
