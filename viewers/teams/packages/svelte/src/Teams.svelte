@@ -7,6 +7,7 @@
 		createBindingController,
 		followStore,
 		getOfficeDefaults,
+		handlersWithin,
 		mountTeamsElement,
 		readableState,
 		svelteTeamsOptions,
@@ -39,11 +40,13 @@
 	// `setOfficeDefaults` in a component above supplies `locale` and `theme` where the prop is left out;
 	// Teams has no colour option, so it ignores `themeColors`.
 	const defaults = getOfficeDefaults();
-	const options = () => svelteTeamsOptions(props, defaults());
+	// The element leaves the page while Svelte updates the block it is in and reports it there, where
+	// an assignment to reactive state is an error unless it is untracked: so is everything that
+	// reaches the host, its callbacks, the state store and `subscribe`.
+	const untracked = handlersWithin(untrack);
+	const options = () => untracked(svelteTeamsOptions(props, defaults()));
 
 	onMount(() => {
-		// Untracked: the element leaves the page while Svelte updates the block it is in, where an
-		// assignment to reactive state is an error otherwise.
 		const stop = followStore(controller.state, (value) =>
 			untrack(() => (shown = value ?? null)),
 		);
@@ -64,11 +67,12 @@
 	export const getHandle = (): TeamsHandle | undefined =>
 		controller.binding ? controller.handle : undefined;
 	/** A Svelte store of the state (`$store`, or `fromStore(...)` with runes). */
-	export const getStateStore = () => readableState(controller.state);
+	export const getStateStore = () => readableState(controller.state, untrack);
 	export const getClient = () => live().client;
 	export const getElement = () => (controller.binding ? live().element : undefined);
 	export const getState: TeamsHandle['getState'] = () => live().getState() ?? null;
-	export const subscribe: TeamsHandle['subscribe'] = (listener) => live().subscribe(listener);
+	export const subscribe: TeamsHandle['subscribe'] = (listener) =>
+		live().subscribe(() => untrack(listener));
 	export const connect: TeamsHandle['connect'] = () => live().connect();
 	export const disconnect: TeamsHandle['disconnect'] = () => live().disconnect();
 	export const selectChannel: TeamsHandle['selectChannel'] = (id) => live().selectChannel(id);

@@ -1,10 +1,11 @@
 // Presence, the assistant and the shared defaults for Svelte components. A plain module, not a runes
 // file: `toStore` follows a getter over `$state` and `fromStore` makes the result reactive, so the
 // one bundled runtime serves them without another entry for the host's Svelte compiler.
-import { getContext, onDestroy, setContext } from 'svelte';
+import { getContext, onDestroy, setContext, untrack } from 'svelte';
 import { fromStore, readable, toStore } from 'svelte/store';
 import {
 	createEditorAssistant,
+	readAssistantOptions,
 	type AssistantBridge,
 	type AssistantCommands,
 	type AssistantState,
@@ -40,11 +41,13 @@ export const getOfficeDefaults: SvelteDefaults['getOfficeDefaults'] = defaults.g
 export function useTeamsCollaboration(source: () => TeamsStateSource | null | undefined): {
 	readonly state: TeamsCollaborationState;
 } {
-	const sources = toStore(source);
+	// A fresh object each time: `toStore` hands a new subscriber its first value and skips the current
+	// one when the two are equal, so a source that went away and came back would read as gone.
+	const sources = toStore(() => ({ current: source() }));
 	const presence = fromStore(
 		readable(teamsCollaboration(null), (set) => {
 			let stop = (): void => {};
-			const end = sources.subscribe((current) => {
+			const end = sources.subscribe(({ current }) => {
 				stop();
 				stop = followUntracked(teamsStateStore(current), (state) => set(teamsCollaboration(state)));
 			});
@@ -75,13 +78,15 @@ export function useTeamsAssistant(
 	source: () => TeamsBlockSource | null | undefined,
 	options: () => EditorAssistantOptions = () => ({}),
 ): AssistantCommands & { readonly state: AssistantState; readonly bridge: AssistantBridge } {
-	const assistant = createEditorAssistant('teams', options());
+	const assistant = createEditorAssistant('teams', untrack(options));
 	const view = fromStore(
 		readable(assistant.getSnapshot(), (set) => followUntracked(assistant, (state) => set(state!))),
 	);
 	const stops = [
-		toStore(options).subscribe((next) => assistant.update(next)),
-		toStore(source).subscribe((target) => assistant.follow(target)),
+		toStore(() => readAssistantOptions(options())).subscribe((next) =>
+			untrack(() => assistant.update(next)),
+		),
+		toStore(source).subscribe((target) => untrack(() => assistant.follow(target))),
 	];
 	onDestroy(() => {
 		for (const stop of stops) stop();
