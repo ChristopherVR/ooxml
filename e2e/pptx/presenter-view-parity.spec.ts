@@ -371,10 +371,8 @@ test.describe('cross-binding presenter view', () => {
 							if (!pane) {
 								return null;
 							}
-							// Sizes and containment, not viewport positions: on a phone the
-							// slide-show toolbar is wider than the screen in some bindings, and
-							// the forced click that opens the console scrolls their clipped
-							// root sideways, which moves the console as a whole.
+							// Sizes and containment against the pane's own box, so the check
+							// does not depend on where the console sits in the viewport.
 							const view = { width: window.innerWidth, height: window.innerHeight };
 							const box = pane.getBoundingClientRect();
 							// The phone console names its orientation; the split-screen
@@ -428,11 +426,15 @@ test.describe('cross-binding presenter view', () => {
 							`${framework.name}: slide does not fit the ${value.view.width}x${value.view.height} screen (${value.outside.join('; ')})`,
 						);
 					}
-					if (value.orientation !== 'portrait') {
+					// Landscape is the two-column phone console (slide beside the
+					// details), so only the fit above applies there.
+					const wanted = phone === 'Pixel 7' ? 'portrait' : 'landscape';
+					if (value.orientation !== wanted) {
 						problems.push(
-							`${framework.name}: no single-column phone console (orientation ${String(value.orientation)})`,
+							`${framework.name}: no ${wanted} phone console (orientation ${String(value.orientation)})`,
 						);
 					}
+					if (wanted === 'landscape') continue;
 					if (!value.belowSlide) {
 						problems.push(`${framework.name}: the Next control is not below the slide`);
 					}
