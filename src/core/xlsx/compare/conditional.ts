@@ -7,7 +7,7 @@ import { boundingStart, formatAddress, formatRange } from '../address';
 import type { CfvoThreshold, ConditionalFormat, ConditionalRule } from '../model';
 import { stableKey } from '../stable-key';
 import { withCanonicalColors } from './format-key';
-import { longestIncreasing } from './sheets';
+import { longestIncreasing } from '../../geometry/longest-increasing';
 import type { SheetDifference } from './types';
 
 /** One rule with the ranges of its format. */

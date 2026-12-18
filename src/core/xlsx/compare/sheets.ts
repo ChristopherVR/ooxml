@@ -1,3 +1,4 @@
+import { longestIncreasing } from '../../geometry/longest-increasing';
 import type { Workbook, Worksheet } from '../model';
 import type { SheetMatch, WorkbookDifference } from './types';
 
@@ -35,29 +36,6 @@ export function matchSheets(before: Workbook, after: Workbook, mode: SheetMatch)
 	if (mode !== 'sheetId') pairBy((sheet) => sheet.name.toLowerCase(), 'name');
 	if (mode !== 'name') pairBy((sheet) => sheet.sheetId, 'sheetId');
 	return pairs.sort((x, y) => x.after - y.after);
-}
-
-/**
- * Positions (into `values`) of one longest strictly increasing subsequence: the items (sheets,
- * conditional format rules) that kept their relative order. Every other item moved.
- */
-export function longestIncreasing(values: readonly number[]): Set<number> {
-	const tails: number[] = [];
-	const previous: number[] = [];
-	values.forEach((value, i) => {
-		let lo = 0;
-		let hi = tails.length;
-		while (lo < hi) {
-			const mid = (lo + hi) >> 1;
-			if ((values[tails[mid] ?? 0] ?? 0) < value) lo = mid + 1;
-			else hi = mid;
-		}
-		previous[i] = tails[lo - 1] ?? -1;
-		tails[lo] = i;
-	});
-	const keep = new Set<number>();
-	for (let i = tails.at(-1) ?? -1; i >= 0; i = previous[i] ?? -1) keep.add(i);
-	return keep;
 }
 
 /** Sheets removed, added, renamed, moved and shown or hidden. */

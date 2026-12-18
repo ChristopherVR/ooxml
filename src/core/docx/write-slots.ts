@@ -2,6 +2,7 @@
 // Puts rewritten paragraphs, tables, rows, cells and grid columns where the ones they replace were.
 // xmldom re-indexes every child of a parent on each insertion or removal that is not an append, so
 // moving every block of a long document is quadratic: only the nodes that must move are moved.
+import { longestIncreasing } from '../geometry/longest-increasing';
 import type { XmlElement } from './xml';
 
 /**
@@ -126,26 +127,4 @@ function reorderChildren(owner: XmlElement, target: readonly Node[]): void {
 		if (!stays.has(index)) owner.insertBefore(node, next);
 		next = node;
 	}
-}
-
-/** Indices of a longest strictly increasing run of `values`; negative values never join it. */
-function longestIncreasing(values: readonly number[]): Set<number> {
-	// tails[k]: index of the smallest value ending an increasing run of length k + 1.
-	const tails: number[] = [];
-	const previous = new Array<number>(values.length).fill(-1);
-	values.forEach((value, index) => {
-		if (value < 0) return;
-		let low = 0;
-		let high = tails.length;
-		while (low < high) {
-			const middle = (low + high) >> 1;
-			if (values[tails[middle]!]! < value) low = middle + 1;
-			else high = middle;
-		}
-		previous[index] = low > 0 ? tails[low - 1]! : -1;
-		tails[low] = index;
-	});
-	const stays = new Set<number>();
-	for (let index = tails.at(-1) ?? -1; index >= 0; index = previous[index]!) stays.add(index);
-	return stays;
 }
