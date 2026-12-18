@@ -1,4 +1,6 @@
 import { Plugin, type EditorState } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import type { Node } from 'prosemirror-model';
 import type * as Y from 'yjs';
 import { ySyncPluginKey } from 'y-prosemirror';
 import type { SharedNoteParts } from './yjs-note-parts';
@@ -14,6 +16,32 @@ export const LOCAL_DOCUMENT_ATTRIBUTES: ReadonlySet<string> = new Set([
 	'styleCatalogs',
 ]);
 
+/**
+ * Whether note references came to, left or moved in the body. Only what differs is read: a key typed
+ * costs a look at the one character, however long the document is.
+ */
+export function noteReferencesChanged(before: Node, after: Node): boolean {
+	const start =
+		before.content === after.content ? null : before.content.findDiffStart(after.content);
+	const end = start === null ? null : before.content.findDiffEnd(after.content);
+	if (start === null || !end) return false;
+	// Equal text on both sides can make the two ends overlap the start.
+	const overlap = Math.max(0, start - Math.min(end.a, end.b));
+	return (
+		[
+			[before, end.a],
+			[after, end.b],
+		] as const
+	).some(([doc, to]) => {
+		let found = false;
+		doc.nodesBetween(start, to + overlap, (node) => {
+			found ||= node.type.name === 'noteReference';
+			return !found;
+		});
+		return found;
+	});
+}
+
 /** Word root attributes use a separate map because the body binding omits them. */
 export function wordYjsDocumentAttributes(
 	attrs: Y.Map<unknown>,
@@ -22,10 +50,12 @@ export function wordYjsDocumentAttributes(
 	/** Writes to the room as part of the undo step of the text change just made. */
 	commitWithText: (action: (transaction: Y.Transaction) => void) => void,
 ): Plugin {
-	const patch = (state: EditorState) => {
+	const patch = (state: EditorState, only?: string) => {
 		const tr = state.tr;
-		for (const [key, stored] of attrs.entries()) {
-			const value = key === 'noteParts' ? notes.value() : stored;
+		// Undoing the first note takes the attribute out of the map; the document still holds it.
+		const keys = only ? [only] : new Set([...attrs.keys(), 'noteParts']);
+		for (const key of keys) {
+			const value = key === 'noteParts' ? (notes.value() ?? null) : attrs.get(key);
 			if (
 				!LOCAL_DOCUMENT_ATTRIBUTES.has(key) &&
 				key in (state.doc.type.spec.attrs ?? {}) &&
@@ -42,9 +72,9 @@ export function wordYjsDocumentAttributes(
 			transactions.some((tr) => tr.getMeta(ySyncPluginKey)) ? patch(state) : null,
 		view: (view) => {
 			let settling = false;
-			const changed = () => {
+			const changed = (event?: unknown) => {
 				if (notes.writing) return;
-				const tr = patch(view.state);
+				const tr = patch(view.state, event ? undefined : 'noteParts');
 				if (tr) {
 					// Root-map notifications can precede body notifications. Project attributes
 					// under the binding mutex so an older body is never written back to Yjs.
@@ -60,31 +90,38 @@ export function wordYjsDocumentAttributes(
 					});
 				}
 			};
+			const store = (next: EditorView, previous: EditorState) => {
+				if (previous.doc.attrs === next.state.doc.attrs || !canWrite()) return;
+				const noteParts: unknown = next.state.doc.attrs.noteParts;
+				const notesEdited =
+					previous.doc.attrs.noteParts !== noteParts && notes.value() !== noteParts;
+				if (notesEdited) notes.prepare(previous.doc.attrs.noteParts, noteParts);
+				const write = (transaction: Y.Transaction) => {
+					transaction.meta.set('addToHistory', thisPlugin.getState(next.state));
+					if (notesEdited) notes.store(previous.doc.attrs.noteParts, noteParts);
+					for (const [key, value] of Object.entries(next.state.doc.attrs))
+						if (
+							key !== 'noteParts' &&
+							!LOCAL_DOCUMENT_ATTRIBUTES.has(key) &&
+							attrs.get(key) !== value &&
+							JSON.stringify(attrs.get(key)) !== JSON.stringify(value)
+						)
+							attrs.set(key, value);
+				};
+				// A note is one step with its reference, however long the two took to write.
+				if (previous.doc.content === next.state.doc.content)
+					attrs.doc!.transact(write, ySyncPluginKey);
+				else commitWithText(write);
+			};
 			attrs.observe(changed);
 			const unobserveNotes = notes.observe(changed);
 			return {
 				update: (next, previous) => {
-					if (previous.doc.attrs === next.state.doc.attrs || !canWrite()) return;
-					const noteParts: unknown = next.state.doc.attrs.noteParts;
-					const notesEdited =
-						previous.doc.attrs.noteParts !== noteParts && notes.value() !== noteParts;
-					if (notesEdited) notes.prepare(previous.doc.attrs.noteParts, noteParts);
-					const write = (transaction: Y.Transaction) => {
-						transaction.meta.set('addToHistory', thisPlugin.getState(next.state));
-						if (notesEdited) notes.store(previous.doc.attrs.noteParts, noteParts);
-						for (const [key, value] of Object.entries(next.state.doc.attrs))
-							if (
-								key !== 'noteParts' &&
-								!LOCAL_DOCUMENT_ATTRIBUTES.has(key) &&
-								attrs.get(key) !== value &&
-								JSON.stringify(attrs.get(key)) !== JSON.stringify(value)
-							)
-								attrs.set(key, value);
-					};
-					// A note is one step with its reference, however long the two took to write.
-					if (previous.doc.content === next.state.doc.content)
-						attrs.doc!.transact(write, ySyncPluginKey);
-					else commitWithText(write);
+					// A note counts while the body refers to it, so a reference that is pasted, moved or
+					// brought back can bring its note back. The body is in the room by now.
+					const moved = canWrite() && noteReferencesChanged(previous.doc, next.state.doc);
+					store(next, previous);
+					if (moved) changed();
 				},
 				destroy: () => {
 					attrs.unobserve(changed);

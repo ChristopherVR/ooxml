@@ -75,6 +75,19 @@ function referencedIn(body: Y.XmlFragment): Set<string> {
 	return found;
 }
 
+/**
+ * Whether a transaction only numbers note references. The numbers that follow a co-author's note are
+ * written with the next thing this person does, and are no step of their undo history.
+ */
+export const onlyNumbersNotes = ({ changed }: Y.Transaction): boolean =>
+	changed.size > 0 &&
+	[...changed].every(
+		([type, keys]) =>
+			(type as unknown) instanceof Y.XmlElement &&
+			(type as unknown as Y.XmlElement).nodeName === 'noteReference' &&
+			[...keys].every((key) => key === 'number' || key === 'label'),
+	);
+
 export class SharedNoteParts {
 	/** Both stores are being written: neither says yet what the notes are. */
 	writing = false;
@@ -98,7 +111,7 @@ export class SharedNoteParts {
 	/** The document's `noteParts` with every editor's notes in it. */
 	value(): unknown {
 		const raw = this.attributes.get(ATTRIBUTE);
-		if (!this.records.size) return raw;
+		if (!this.records.size && !this.recorded.size) return raw;
 		const { cached } = this;
 		if (cached && cached.raw === raw) return cached.value;
 		const { notes, kinds, check } = this.textsOf(raw);
@@ -110,27 +123,29 @@ export class SharedNoteParts {
 			if (list) list.push(note);
 			else found.set(kind, [note]);
 		};
+		let body: Set<string> | undefined;
+		const referenced = (key: string) => (body ??= referencedIn(this.body)).has(key);
 		for (const [key, note] of notes) {
 			const record = this.records.get(key);
+			// One without its record was taken out, or an older editor gave its id to a note of its own.
 			if (record === undefined) {
-				if (!this.recorded.has(key)) add(key, note);
+				if (!this.recorded.has(key) || referenced(key)) add(key, note);
 			} else add(key, older || record === note ? note : (recordedNote(key, record) ?? note));
 		}
 		// A note the attribute lacks was added by someone else at the same time, or deleted by an
 		// older editor, which leaves its record: it belongs to the document while it is referred to.
-		const others = [...this.records.keys()].filter((key) => !notes.has(key)).sort();
-		const referenced = others.length ? referencedIn(this.body) : undefined;
-		for (const key of others) {
-			const note = referenced!.has(key) ? recordedNote(key, this.records.get(key)) : undefined;
+		for (const key of [...this.records.keys()].sort()) {
+			if (notes.has(key)) continue;
+			const note = referenced(key) ? recordedNote(key, this.records.get(key)) : undefined;
 			if (note) add(key, note);
 		}
 		const lists = KINDS.flatMap((kind) => {
 			const list = found.get(kind);
 			return list ? [`"${kind}":[${list.join()}]`] : [];
 		});
-		const value = `{${lists.join()}}`;
-		// With a note left out the answer changes with the body.
-		this.cached = others.every((key) => referenced!.has(key)) ? { raw, value } : undefined;
+		const value = lists.length || typeof raw === 'string' ? `{${lists.join()}}` : null;
+		// Where the body was asked, the answer changes with it.
+		this.cached = body ? undefined : { raw, value };
 		return value;
 	}
 
@@ -186,11 +201,12 @@ export class SharedNoteParts {
 
 	/** Whether the attribute lacks what the records hold, or an older editor wrote it. */
 	get behind(): boolean {
+		if (!this.records.size && !this.recorded.size) return false;
 		const raw = this.attributes.get(ATTRIBUTE);
+		const value = this.value();
 		return (
-			this.records.size > 0 &&
-			typeof raw === 'string' &&
-			(this.value() !== raw || this.attributes.get(CHECK) !== this.textsOf(raw).check)
+			typeof value === 'string' &&
+			(value !== raw || this.attributes.get(CHECK) !== this.textsOf(raw).check)
 		);
 	}
 

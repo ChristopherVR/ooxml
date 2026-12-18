@@ -11,7 +11,7 @@ import {
 	transportProvider,
 	type CollabSession,
 } from 'ooxml-core/collab';
-import { insertContentControl, wordYjsPluginKey } from 'ooxml-core/docx/ui';
+import { insertContentControl, toggleTrackChanges, wordYjsPluginKey } from 'ooxml-core/docx/ui';
 import type { EditorView } from 'prosemirror-view';
 import { TextSelection } from 'prosemirror-state';
 import { CollaborationAuthority, DocxEditorElement } from './index';
@@ -21,6 +21,7 @@ import { editorBindings } from './editor-commands';
 import { modelToDoc } from './model-adapter';
 import { convertNotesInView, insertNote, type NoteKind } from './note-commands';
 import { notesTransaction } from './parts-story-writes';
+import { acceptAllChanges, rejectAllChanges } from './review-commands';
 
 const editors: DocxEditorElement[] = [];
 const sessions: CollabSession[] = [];
@@ -50,6 +51,15 @@ function mount(): DocxEditorElement {
 				runs: [{ text: 'First' }, { text: '', noteReference: { kind: 'footnote', id: '1' } }],
 			},
 			{ type: 'paragraph', id: 'p2', runs: [{ text: 'Second' }] },
+			{
+				type: 'table',
+				id: 't1',
+				rows: [
+					['one', 'two'].map((text) => ({
+						paragraphs: [{ type: 'paragraph', id: text, runs: [{ text }] }],
+					})),
+				],
+			},
 		],
 		footnotes: [note('1', 'Shared')],
 	};
@@ -61,6 +71,8 @@ interface Pair {
 	b: DocxEditorElement;
 	/** Delivers what both did while apart. */
 	meet(): void;
+	/** Both work offline again (a step session always does, between two `meet`s). */
+	part(): void;
 	/** A third one who joins now. */
 	join(): DocxEditorElement;
 }
@@ -96,6 +108,7 @@ function yjsPair(): Pair {
 		a,
 		b,
 		join: () => start(enter()),
+		part: () => void (online = false),
 		meet() {
 			online = true;
 			a.resyncCollaboration();
@@ -116,6 +129,7 @@ function stepPair(): Pair {
 		a,
 		b,
 		join: () => b,
+		part: () => undefined,
 		meet() {
 			for (let round = 0; round < 4; round++)
 				for (const sender of [a, b]) {
@@ -424,6 +438,116 @@ describe('notes in a Yjs room', () => {
 		const written = [...xml.matchAll(/w:footnoteReference[^>]* w:id="(\d+)"/g)].map((m) => m[1]);
 		expect(written.sort()).toEqual(['1', added[0], added[1]].sort());
 		for (const id of written) expect(part.split(`w:id="${id}"`)).toHaveLength(2);
+	});
+
+	/** Positions of the references to `id`, and of the text `text`. */
+	const placeOf = (view: EditorView, id: string) => {
+		let at = -1;
+		view.state.doc.descendants((node, pos) => {
+			if (node.type.name === 'noteReference' && node.attrs.id === id) at = pos;
+		});
+		return at;
+	};
+	const textAt = (view: EditorView, text: string) => {
+		let at = -1;
+		view.state.doc.descendants((node, pos) => {
+			if (node.isText && node.text!.includes(text)) at = pos + node.text!.indexOf(text);
+		});
+		expect(at).toBeGreaterThan(-1);
+		return at;
+	};
+	const press = (view: EditorView, key: 'Mod-z' | 'Mod-y') =>
+		expect(editorBindings[key]!(view.state, view.dispatch, view)).toBe(true);
+	const cut = (view: EditorView, id: string) => {
+		const at = placeOf(view, id);
+		const slice = view.state.doc.slice(at, at + 1);
+		const html = view.serializeForClipboard(slice).dom.innerHTML;
+		wordYjsPluginKey.getState(view.state)!.stopCapturing();
+		view.dispatch(view.state.tr.delete(at, at + 1).setMeta('uiEvent', 'cut'));
+		wordYjsPluginKey.getState(view.state)!.stopCapturing();
+		return html;
+	};
+	const paste = (view: EditorView, html: string, at: number) => {
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+		expect(view.pasteHTML(html, new Event('paste') as ClipboardEvent)).toBe(true);
+	};
+	const track = (view: EditorView) => toggleTrackChanges(view.state, view.dispatch);
+
+	// What one person does to a note while the other adds one: `before` the other's note arrives and
+	// `after` it. Each has to end with the note beside its reference, at both and in the file.
+	const moves: Record<
+		string,
+		{ before(view: EditorView, id: string): unknown; after(view: EditorView, done: never): void }
+	> = {
+		'cut and pasted': {
+			before: cut,
+			after: (view, html) => paste(view, html, textAt(view, 'cond') + 2),
+		},
+		'cut from a table cell and pasted in another': {
+			before(view, id) {
+				paste(view, cut(view, id), textAt(view, 'one') + 1);
+				return cut(view, id);
+			},
+			after: (view, html) => paste(view, html, textAt(view, 'two') + 1),
+		},
+		'deleted and brought back by undo': {
+			before: cut,
+			after(view) {
+				press(view, 'Mod-z');
+				press(view, 'Mod-y');
+				press(view, 'Mod-z');
+			},
+		},
+		dragged: {
+			before: (_view, id) => id,
+			after(view, id) {
+				const at = placeOf(view, id);
+				const { tr } = view.state;
+				const node = tr.doc.nodeAt(at)!;
+				tr.delete(at, at + 1);
+				view.dispatch(tr.insert(tr.mapping.map(textAt(view, 'two') + 1), node));
+			},
+		},
+		'deleted as a tracked change that is rejected': {
+			before(view, id) {
+				track(view);
+				cut(view, id);
+			},
+			after: (view) => void rejectAllChanges(view),
+		},
+	};
+	for (const [how, { before, after }] of Object.entries(moves))
+		it.each([0, 1])(`keeps a note that is ${how} while the other adds one (%i)`, async (which) => {
+			const { a, b, meet } = yjsPair();
+			const [moving, adding] = which ? [b, a] : [a, b];
+			// The other has not seen the note when adding one.
+			const id = addNote(moving, 'footnote', 3, 'moved');
+			const done = before(viewOf(moving), id);
+			addNote(adding, 'footnote', textAt(viewOf(adding), 'Second') + 1, 'added');
+			meet();
+			await Promise.resolve();
+			after(viewOf(moving), done as never);
+			// At once, and again when both have settled.
+			expect((await savedNotes(moving, 'footnote')).sort()).toEqual(['Shared', 'added', 'moved']);
+			for (const editor of [a, b])
+				expect((await savedNotes(editor, 'footnote')).sort()).toEqual(['Shared', 'added', 'moved']);
+			expect(viewOf(a).state.doc.attrs.noteParts).toBe(viewOf(b).state.doc.attrs.noteParts);
+		});
+
+	it('lets a note go with its tracked deletion, and keeps the one added meanwhile', async () => {
+		const { a, b, meet, part } = yjsPair();
+		const id = addNote(a, 'footnote', 3, 'moved');
+		meet();
+		await Promise.resolve();
+		part();
+		track(viewOf(a));
+		cut(viewOf(a), id);
+		addNote(b, 'footnote', textAt(viewOf(b), 'Second') + 1, 'added');
+		meet();
+		await Promise.resolve();
+		acceptAllChanges(viewOf(a));
+		for (const editor of [a, b])
+			expect((await savedNotes(editor, 'footnote')).sort()).toEqual(['Shared', 'added']);
 	});
 
 	it('gives converted notes ids of their own', async () => {

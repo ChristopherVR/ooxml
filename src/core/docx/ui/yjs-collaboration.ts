@@ -11,7 +11,7 @@ import { wordInlinePropertyCodec } from './inline-run-properties';
 import { independentCommentAnchors, seedEmptyParagraphText } from './yjs-bootstrap';
 import { guardDeletedNodeSelection } from './yjs-node-selection';
 import { LOCAL_DOCUMENT_ATTRIBUTES, wordYjsDocumentAttributes } from './yjs-document-attributes';
-import { SharedNoteParts } from './yjs-note-parts';
+import { onlyNumbersNotes, SharedNoteParts } from './yjs-note-parts';
 import type { EditorView } from 'prosemirror-view';
 import {
 	initProseMirrorDoc,
@@ -163,7 +163,8 @@ export class WordYjsCollaboration {
 			{
 				trackedOrigins: new Set([ySyncPluginKey]),
 				deleteFilter: (item) => defaultDeleteFilter(item, new Set(['paragraph'])),
-				captureTransaction: (transaction) => transaction.meta.get('addToHistory') !== false,
+				captureTransaction: (transaction) =>
+					transaction.meta.get('addToHistory') !== false && !onlyNumbersNotes(transaction),
 			},
 		);
 		session.doc.on('afterTransaction', this.ensureTextContainers);
