@@ -118,6 +118,8 @@ export class ProductVba {
 	}
 
 	#ensure(): Promise<VbaDocumentSession | null> {
+		// An editor can load its document before it is attached, and open macros after.
+		this.#observe();
 		const options = this.options();
 		if (!this.enabled || !options) return Promise.resolve(null);
 		const generation = this.#generation;
