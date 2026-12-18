@@ -39,6 +39,7 @@ import { applyNumberingCatalog } from './numbering-package';
 import { applyHeaderFooterEdits, createHeaderFooterParts } from './write-header-footer';
 import { applyNoteEdits } from './write-notes';
 import { writeNewRelationships } from './part-relationships';
+import { pruneReleasedMedia } from './prune-media';
 import {
 	applyCompatibilityMode,
 	applyCompatSetting,
@@ -403,6 +404,7 @@ export async function saveDocx(
 	if (vbaProject !== undefined) await editVbaLazily(zip, vbaProject, { ...options, mainPart });
 	if (options?.packageKind) await setWordPackageKind(zip, mainPart, options.packageKind);
 	await mapStrictPackageParts?.(zip, mainPart, 'write');
+	if (env.releasedMedia) await pruneReleasedMedia(zip, env.releasedMedia);
 	dropAddedFolders(zip, sourceEntries);
 	keepCompressedMedia(zip);
 	dateZipEntries(zip, env.zipDate);

@@ -89,6 +89,11 @@ export interface SaveEnvironment {
 	 * (a new chart's embedded workbook). Unset: `OFFICE_THEME_FONTS.minor` (drawingml).
 	 */
 	minorFont?: string;
+	/**
+	 * Media parts a picture stopped using in this save (Change Picture), by part name. The save
+	 * drops each one, with its relationships, once nothing in the package refers to it any more.
+	 */
+	releasedMedia?: Set<string>;
 }
 
 function validDate(date: Date | undefined, name: string): Date | undefined {

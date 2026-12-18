@@ -166,6 +166,7 @@ export {
 	setPictureShape,
 	uncroppedPictureSize,
 } from './picture-crop-edit';
+export { replacePictureImage, type ReplacementPicture } from './picture-change';
 export {
 	computeListLabels,
 	displayListLabel,

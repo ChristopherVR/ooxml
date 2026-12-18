@@ -1,0 +1,63 @@
+// Drops the media parts a save released (Change Picture replaced the image of the last picture
+// using them). A part goes only when no relationship in the package still points at it, and a
+// relationship goes only when its owner part no longer names its id, so a picture elsewhere, in
+// a header, a text box or a note, that shares the part keeps it.
+import type JSZip from 'jszip';
+import {
+	buildContentTypesXml,
+	buildRelationshipsXml,
+	parseContentTypes,
+	parseRelationships,
+	relationshipSource,
+	resolvePartPath,
+} from '../opc/index';
+
+const IMAGE_TYPE = /\/image$/;
+
+/** `"rId1"` or `'rId1'` anywhere in the owner part's text counts as a use of the id. */
+function names(xml: string, id: string): boolean {
+	return xml.includes(`"${id}"`) || xml.includes(`'${id}'`);
+}
+
+export async function pruneReleasedMedia(zip: JSZip, released: ReadonlySet<string>): Promise<void> {
+	if (!released.size) return;
+	const keys = new Set([...released].map((name) => name.toLowerCase()));
+	const stillUsed = new Set<string>();
+	for (const relsName of Object.keys(zip.files)) {
+		if (!/\.rels$/i.test(relsName) || zip.files[relsName]?.dir) continue;
+		const owner = relationshipSource(relsName);
+		if (owner === undefined) continue;
+		const text = await zip.file(relsName)!.async('string');
+		const relationships = parseRelationships(text);
+		let ownerXml: string | undefined;
+		let changed = false;
+		for (const [id, relationship] of [...relationships]) {
+			if (relationship.mode === 'External') continue;
+			const target = resolvePartPath(owner, relationship.target).replace(/^\//, '');
+			if (!keys.has(target.toLowerCase())) continue;
+			if (IMAGE_TYPE.test(relationship.type)) {
+				const file = owner ? zip.file(owner) : undefined;
+				ownerXml ??= file ? await file.async('string') : '';
+				if (file && !names(ownerXml, id)) {
+					relationships.delete(id);
+					changed = true;
+					continue;
+				}
+			}
+			stillUsed.add(target.toLowerCase());
+		}
+		if (changed) zip.file(relsName, buildRelationshipsXml(relationships));
+	}
+	const removed: string[] = [];
+	for (const name of released)
+		if (!stillUsed.has(name.toLowerCase()) && zip.file(name)) {
+			zip.remove(name);
+			removed.push(name);
+		}
+	const typesXml = await zip.file('[Content_Types].xml')?.async('string');
+	if (!typesXml || !removed.length) return;
+	const types = parseContentTypes(typesXml);
+	let edited = false;
+	for (const name of removed) edited = types.overrides.delete(`/${name}`) || edited;
+	if (edited) zip.file('[Content_Types].xml', buildContentTypesXml(types));
+}

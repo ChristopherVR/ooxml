@@ -336,6 +336,7 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 		core.inserts.smartArt.dialog.element,
 		...core.formatDialogs.elements.filter((el) => el !== core.formatDialogs.restrictEditingPane),
 		core.inserts.pictureInput,
+		core.inserts.changeInput,
 		core.inserts.bulletInput,
 	);
 	if (core.pendingFileName) chrome.fileName = core.pendingFileName;

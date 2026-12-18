@@ -3322,8 +3322,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Width resize proportionally. Crop, Wrap Text, Alt Text and Arrange stay available.
       `e2e/docx/picture-drop-wrap.spec.ts` checks preview, undo, save, reopen and reset.
 - [ ] **P1** Picture Format still needs Remove Background, sharpening, the wider recolour and
-      artistic galleries, Compress Pictures, Change Picture, Reset Picture & Size (Reset Picture
-      itself works and keeps the size: `docx/picture-format.test.ts`), complete
+      artistic galleries, Compress Pictures, Reset Picture & Size (Reset Picture
+      itself works and keeps the size: `docx/picture-format.test.ts`; Change Picture works from a
+      file and the clipboard: `docx/picture-change.test.ts`, `e2e/docx/picture-change.spec.ts`), complete
       effect preset menus, Picture Layout and direct frame edits on legacy VML pictures.
 - [x] **P2** Draw tab: drawing, the eraser, the lasso, Ink to Shape, Ink Replay and the clipboard
       work and save as Word ink (`docx/ink.test.ts`, `e2e/docx/draw-tab.spec.ts`). The Ruler

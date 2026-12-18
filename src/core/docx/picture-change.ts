@@ -1,0 +1,66 @@
+// Word's Picture Format > Change Picture: the picture's image is swapped and everything else about
+// the drawing stays (position, wrapping, effects, border, shape, alt text, hyperlink, caption).
+//
+// Public sources: Microsoft's "Replace or delete a picture in Microsoft Office" support article
+// describes Change Picture as replacing the image while the picture keeps its formatting, and
+// "Use image drop zones" says the new picture takes the placeholder's size and formatting. Neither
+// states what happens to the size when the new aspect ratio differs, so this follows the
+// observable rule: the frame (the box the picture shows in) is the limit, the aspect ratio of the
+// new image is kept, and a crop (fractions of the old image, meaningless for a new one) is
+// cleared unless the new image has the old one's proportions.
+import { pictureCropOf, uncroppedPictureSize } from './picture-crop-edit';
+import type { InlineImage } from './inline-model';
+
+/** The image Change Picture brings in: its new part and its natural size in CSS pixels. */
+export interface ReplacementPicture {
+	partName: string;
+	contentType: string;
+	/** An SVG original whose raster fallback is `partName`. */
+	svgPartName?: string;
+	/** The natural size of the new image; 0 when the host could not measure it. */
+	widthPx: number;
+	heightPx: number;
+}
+
+/** Aspect ratios this close count as the same picture shape (a recompressed copy, a new crop). */
+const SAME_ASPECT = 0.01;
+
+/**
+ * A copy of `image` showing `next`. It keeps its source relationship id, which is how the save
+ * finds the drawing to patch; the writer gives it a relationship of its own to the new part, so
+ * other pictures that share the old part keep it.
+ */
+export function replacePictureImage(image: InlineImage, next: ReplacementPicture): InlineImage {
+	if (image.vmlFloat || image.vmlPicture)
+		throw new Error('This edit is unavailable for legacy VML pictures.');
+	if (!image.pictureFill || image.unsupported || image.payload || image.shape || !image.partName)
+		throw new Error('Only a picture can be changed.');
+	const { svgPartName: _old, ...rest } = image;
+	const measured = next.widthPx > 0 && next.heightPx > 0;
+	const whole = uncroppedPictureSize(image);
+	const cropped = Object.values(pictureCropOf(image)).some((side) => side !== 0);
+	const sameShape =
+		!measured ||
+		Math.abs(next.widthPx / next.heightPx / (whole.widthPx / Math.max(1e-9, whole.heightPx)) - 1) <
+			SAME_ASPECT;
+	let { widthPx, heightPx } = image;
+	let pictureFill = image.pictureFill;
+	if (!sameShape) {
+		const scale = Math.min(image.widthPx / next.widthPx, image.heightPx / next.heightPx);
+		widthPx = Math.max(1, next.widthPx * scale);
+		heightPx = Math.max(1, next.heightPx * scale);
+		if (cropped) {
+			const { crop: _crop, ...fill } = pictureFill;
+			pictureFill = fill;
+		}
+	}
+	return {
+		...rest,
+		partName: next.partName,
+		contentType: next.contentType,
+		...(next.svgPartName ? { svgPartName: next.svgPartName } : {}),
+		widthPx,
+		heightPx,
+		pictureFill,
+	};
+}

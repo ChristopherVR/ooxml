@@ -57,6 +57,22 @@ export function pictureFormatGroups(): HTMLElement[] {
 				menu,
 			),
 		),
+		stack(
+			menuSelect(
+				'Change Picture',
+				'picture',
+				[
+					['file', 'From a File…'],
+					['clipboard', 'From Clipboard'],
+				],
+				(value) => ({
+					type: 'picture',
+					key: 'changePicture',
+					value: value as 'file' | 'clipboard',
+				}),
+				menu,
+			),
+		),
 		tool('Reset Picture', 'resetPicture', action({ key: 'reset' }), { large: true }),
 	);
 	const styles = group(

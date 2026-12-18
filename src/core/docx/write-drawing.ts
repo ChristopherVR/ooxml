@@ -52,6 +52,7 @@ import {
 import { isElement, makeNS, makeW, named, REL_NS, type XmlDocument, type XmlElement } from './xml';
 import { patchVmlFloat } from './vml-placement';
 import { writeSourceDrawing } from './write-source-drawing';
+import { retargetPicture } from './write-picture-retarget';
 
 const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
@@ -513,7 +514,11 @@ function writeImageRun(
 		node.appendChild(drawing);
 		return node;
 	}
-	if (base && oldDrawing && sameUnderlyingImage(base, image)) {
+	if (
+		base &&
+		oldDrawing &&
+		(sameUnderlyingImage(base, image) || retargetPicture(oldDrawing, base, image, allocator))
+	) {
 		// A floating object keeps its VML source: only its frame and position are patched.
 		if (base.vmlFloat && isOleDrawing(oldDrawing)) {
 			patchVmlFloat(oldDrawing, image, base);

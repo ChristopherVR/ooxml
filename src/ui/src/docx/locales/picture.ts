@@ -35,6 +35,32 @@ const formatStrings = {
 		'Ancho de imagen (pulgadas)',
 		'图片宽度（英寸）',
 	],
+	'Change Picture': ['Changer l’image', 'Bild ändern', 'Cambiar imagen', '更改图片'],
+	'From a File…': ['À partir d’un fichier…', 'Aus einer Datei…', 'Desde un archivo…', '来自文件…'],
+	'From Clipboard': [
+		'Depuis le Presse-papiers',
+		'Aus der Zwischenablage',
+		'Desde el Portapapeles',
+		'来自剪贴板',
+	],
+	'Choose a PNG, JPEG or GIF picture.': [
+		'Choisissez une image PNG, JPEG ou GIF.',
+		'Wählen Sie ein PNG-, JPEG- oder GIF-Bild.',
+		'Elija una imagen PNG, JPEG o GIF.',
+		'请选择 PNG、JPEG 或 GIF 图片。',
+	],
+	'The picture is too large to use.': [
+		'L’image est trop volumineuse.',
+		'Das Bild ist zu groß.',
+		'La imagen es demasiado grande.',
+		'图片太大，无法使用。',
+	],
+	'The clipboard has no picture.': [
+		'Le Presse-papiers ne contient aucune image.',
+		'Die Zwischenablage enthält kein Bild.',
+		'El Portapapeles no contiene ninguna imagen.',
+		'剪贴板中没有图片。',
+	],
 	Brightness: ['Luminosité', 'Helligkeit', 'Brillo', '亮度'],
 	Contrast: ['Contraste', 'Kontrast', 'Contraste', '对比度'],
 } as const;

@@ -60,6 +60,11 @@ import { syncInstalledRibbonTabs } from '../ribbon/add-in-tabs';
 import { loadWordAddInSelection } from './add-in-selection-loader';
 import { insertTextBox, selectedTextBox, updateTextBox } from './text-box-commands';
 import { focusView } from './focus-view';
+import {
+	changePicture,
+	changePictureFromClipboard,
+	type PictureChangeHost,
+} from './picture-change';
 import { updateBodyFields } from './body-fields';
 import { fieldPlugins, selectedFields } from './field-commands';
 import {
@@ -92,6 +97,8 @@ export class InsertController {
 	readonly linkDialog: LinkDialog;
 	readonly pictureDialog: PictureDialog;
 	readonly pictureInput: HTMLInputElement;
+	/** File chooser behind Picture Format > Change Picture > From a File. */
+	readonly changeInput: HTMLInputElement;
 	/** File chooser behind Bullets > Picture bullet. */
 	readonly bulletInput: HTMLInputElement;
 	/** Bytes for pictures inserted since the document was loaded; passed to save. */
@@ -121,6 +128,16 @@ export class InsertController {
 		this.pictureInput.hidden = true;
 		this.pictureInput.className = 'dve-picture-input';
 		this.pictureInput.addEventListener('change', () => void this.insertSelectedPicture());
+		this.changeInput = document.createElement('input');
+		this.changeInput.type = 'file';
+		this.changeInput.accept = 'image/png,image/jpeg,image/gif';
+		this.changeInput.hidden = true;
+		this.changeInput.className = 'dve-picture-change-input';
+		this.changeInput.addEventListener('change', () => {
+			const file = this.changeInput.files?.[0];
+			this.changeInput.value = '';
+			if (file) void changePicture(this.pictureChangeHost(), file);
+		});
 		this.bulletInput = document.createElement('input');
 		this.bulletInput.type = 'file';
 		this.bulletInput.accept = Object.keys(PICTURE_TYPES).join(',');
@@ -207,6 +224,9 @@ export class InsertController {
 				!selection.node.attrs.payload
 			)
 				this.pictureDialog.open(selection.from);
+		} else if (action.type === 'picture' && action.key === 'changePicture') {
+			if (action.value === 'file') this.changeInput.click();
+			else void changePictureFromClipboard(this.pictureChangeHost());
 		} else if (action.type === 'picture') {
 			const pos = view && selectedPicturePos(view.state);
 			if (!view || !editable || pos === undefined) return true;
@@ -555,6 +575,19 @@ export class InsertController {
 		} catch (cause) {
 			this.host.reportError(cause instanceof Error ? cause : new Error(String(cause)));
 		}
+	}
+
+	private pictureChangeHost(): PictureChangeHost {
+		return {
+			view: () => this.host.view(),
+			locale: () => this.locale,
+			protection: () => this.host.model().protection,
+			newMediaPartName: (type) => (this.host.newMediaPartName ?? newPicturePartName)(type),
+			stageMedia: (name, part) => this.host.stageMedia?.(name, part),
+			pendingMedia: this.pendingMedia,
+			reportError: (error) => this.host.reportError(error),
+			refresh: () => this.host.refresh?.(),
+		};
 	}
 
 	private async insertSelectedPicture(): Promise<void> {

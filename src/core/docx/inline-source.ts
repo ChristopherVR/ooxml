@@ -1,8 +1,13 @@
 import type { InlineImage, TextRun } from './model';
 
-/** A media relationship identifies the source drawing independently of preceding text runs. */
+/**
+ * A media relationship identifies the source drawing independently of preceding text runs. A
+ * picture whose image was changed (Change Picture) keeps its source relationship id, so it still
+ * finds its drawing although it now names another part.
+ */
 export function samePictureSource(a: InlineImage | undefined, b: InlineImage | undefined): boolean {
-	return !!a?.partName && a.partName === b?.partName && a.relId === b?.relId;
+	if (!a?.partName || !b?.partName) return false;
+	return a.relId === b.relId && (a.partName === b.partName || a.relId !== '');
 }
 
 export function inlineSourceLookup(
