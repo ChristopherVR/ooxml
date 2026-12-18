@@ -56,6 +56,15 @@ const copyDeclarations = (from, to) =>
 		recursive: true,
 		filter: (file) => !/\.(?:js|jsx)$/.test(file),
 	});
+/** Copies a binding's declaration and every binding declaration it imports, so no type is missing. */
+function copyBindingDeclarations(name, to, copied = new Set()) {
+	if (copied.has(name)) return;
+	copied.add(name);
+	const source = readFileSync(resolve(declarations, `packages/bindings/src/${name}.d.ts`), 'utf8');
+	writeFileSync(resolve(to, `${name}.d.ts`), source);
+	for (const [, imported] of source.matchAll(/\bfrom ['"]\.\/([\w-]+)['"]/g))
+		copyBindingDeclarations(imported, to, copied);
+}
 for (const [key, meta] of Object.entries(VIEWER_PACKAGES)) {
 	const directory = resolve(root, meta.dir);
 	const outDir = resolve(directory, 'dist');
@@ -122,18 +131,8 @@ for (const [key, meta] of Object.entries(VIEWER_PACKAGES)) {
 		copyDeclarations(resolve(declarations, 'src'), resolve(types, 'src'));
 		const bindings = resolve(types, 'packages/bindings/src');
 		mkdirSync(bindings, { recursive: true });
-		cpSync(
-			resolve(declarations, 'packages/bindings/src/common.d.ts'),
-			resolve(bindings, 'common.d.ts'),
-		);
-		cpSync(
-			resolve(declarations, 'packages/bindings/src/building-blocks.d.ts'),
-			resolve(bindings, 'building-blocks.d.ts'),
-		);
-		cpSync(
-			resolve(declarations, 'packages/bindings/src/toolbar-controls.d.ts'),
-			resolve(bindings, 'toolbar-controls.d.ts'),
-		);
+		for (const name of ['common', 'building-blocks', 'toolbar-controls'])
+			copyBindingDeclarations(name, bindings);
 		if (key === 'svelte') {
 			cpSync(
 				resolve(root, 'packages/bindings/src/VisioViewer.svelte'),
@@ -240,10 +239,7 @@ export default VisioViewer;
 				"export { createViewerBuildingBlocks } from './runtime.js';\n" + exports,
 			);
 		} else {
-			cpSync(
-				resolve(declarations, `packages/bindings/src/${key}.d.ts`),
-				resolve(bindings, `${key}.d.ts`),
-			);
+			copyBindingDeclarations(key, bindings);
 			copyDeclarations(resolve(declarations, meta.dir), resolve(types, meta.dir));
 			writeFileSync(
 				resolve(outDir, 'index.d.ts'),
