@@ -16,4 +16,9 @@ export const EDITOR_TABLE_GRIDLINES_CSS = `
   [data-office-gallery] .trigger.command[aria-pressed="true"] {
     border-color: var(--office-border); background: var(--office-selected);
   }
+  @media (forced-colors: active) {
+    [data-office-gallery] .trigger.command[aria-pressed="true"] {
+      outline: var(--office-focus-width) solid Highlight; border-color: Highlight;
+    }
+  }
 `;

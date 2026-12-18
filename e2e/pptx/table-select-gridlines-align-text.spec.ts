@@ -37,6 +37,25 @@ async function openTable(page: Page, row = 1, column = 1): Promise<void> {
 const style = (cell: Locator, property: 'verticalAlign' | 'textAlign' | 'outlineStyle') =>
 	cell.evaluate((node, name) => getComputedStyle(node)[name], property);
 
+test('Home > Paragraph keeps Align Text on its second row without widening the group', async ({
+	page,
+}) => {
+	await openTable(page);
+	await selectRibbonTab(page, 'Home');
+	const box = async (name: string) =>
+		(await ribbon(page).locator(`[data-ribbon-control="home.paragraph.${name}"]`).boundingBox())!;
+	const rows = await Promise.all(
+		['bullets', 'lineSpacing', 'alignLeft', 'columns', 'alignText'].map(box),
+	);
+	const [bullets, spacing, left, columns, alignText] = rows.map((row) => row.y + row.height / 2);
+	expect(Math.abs(bullets! - spacing!)).toBeLessThan(4);
+	expect(left!).toBeGreaterThan(bullets! + 10);
+	expect(Math.abs(left! - columns!)).toBeLessThan(4);
+	expect(Math.abs(left! - alignText!)).toBeLessThan(4);
+	// CI's wider interface font collapses the Drawing group when this strip grows.
+	expect(rows[4]!.x + rows[4]!.width - rows[2]!.x).toBeLessThanOrEqual(197);
+});
+
 test('Home > Align Text anchors the text of the selected cell, and marks the current anchor', async ({
 	page,
 }) => {

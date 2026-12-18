@@ -75,9 +75,10 @@ export const EDITOR_HOME_LAYOUT_CSS = `
   ${R} [data-ribbon-control="home.font.highlightColor"] { order: 17; }
   ${R} [data-ribbon-control="home.font.fontColor"] { order: 18; }
 
-  /* Paragraph: lists, indents and line spacing, then alignment, direction and columns. */
+  /* Paragraph: lists, indents and line spacing, then alignment, direction, columns and Align Text.
+     The second row is seven 28px buttons side by side, so the group stays as narrow as with six. */
   ${R} [data-ribbon-group="home.paragraph"] [data-pptx-chrome="paragraph-controls"] {
-    flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 5px 2px; width: 216px;
+    flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 5px 0; width: 196px;
   }
   ${R} [data-ribbon-group="home.paragraph"] [data-pptx-chrome="paragraph-controls"]::after { ${BREAK} }
   ${R} [data-ribbon-control="home.paragraph.bullets"] { order: 1; }
