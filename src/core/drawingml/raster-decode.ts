@@ -89,6 +89,50 @@ function unfilter(data: Uint8Array, stride: number, height: number, bpp: number)
 	return true;
 }
 
+/** Inflates a zlib stream known to hold exactly `length` bytes; `undefined` when it does not. */
+export function inflateSamples(data: Uint8Array, length: number): Uint8Array | undefined {
+	if (!(length > 0) || length > 128 * 1024 * 1024) return undefined;
+	try {
+		const out = unzlibSync(data, { out: new Uint8Array(length + 1) });
+		return out.length === length ? out : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * Decodes the filtered zlib datastream of a non-interlaced 8-bit grey or RGB PNG (what a PDF
+ * `/Predictor 15` image holds) to RGB samples. `undefined` when malformed or over the size bound.
+ */
+export function decodePngSamples(
+	data: Uint8Array,
+	width: number,
+	height: number,
+	channels: 1 | 3,
+): Uint8Array | undefined {
+	const stride = width * channels;
+	const size = (stride + 1) * height;
+	if (!(size > 0) || size > 128 * 1024 * 1024) return undefined;
+	let raw: Uint8Array;
+	try {
+		raw = unzlibSync(data, { out: new Uint8Array(size + 1) });
+	} catch {
+		return undefined;
+	}
+	if (raw.length !== size || !unfilter(raw, stride, height, channels)) return undefined;
+	const rgb = new Uint8Array(width * height * 3);
+	for (let y = 0; y < height; y++) {
+		for (let x = 0; x < width; x++) {
+			const from = y * (stride + 1) + 1 + x * channels;
+			const to = (y * width + x) * 3;
+			rgb[to] = raw[from]!;
+			rgb[to + 1] = channels === 3 ? raw[from + 1]! : raw[from]!;
+			rgb[to + 2] = channels === 3 ? raw[from + 2]! : raw[from]!;
+		}
+	}
+	return rgb;
+}
+
 /**
  * Decodes a PNG (including Adam7, with 16-bit samples reduced to 8) into RGB and alpha planes.
  * Returns `undefined` for malformed images. The size limits of `inspectRasterImage` apply,

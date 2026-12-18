@@ -14,6 +14,7 @@ export const translations: Record<string, string> = {
 	'pptx.pdfExport.dialog.handouts': '讲义',
 	'pptx.pdfExport.dialog.outline': '大纲',
 	'pptx.pdfExport.dialog.properties': '文档属性',
+	'pptx.pdfExport.dialog.minimumSize': '最小文件大小(联机发布)',
 	'pptx.pdfExport.dialog.tagged': '用于辅助功能的文档结构标记',
 	'pptx.pdfExport.dialog.tooMany': '每个 PDF 最多可选择 2,000 张幻灯片。',
 	'pptx.pdfExport.dialog.slides': '幻灯片',

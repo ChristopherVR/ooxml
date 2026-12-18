@@ -1,5 +1,9 @@
 import { decodeBase64 } from '../../digest';
-import { decodeInspectedPng } from '../../drawingml/raster-decode';
+import {
+	decodeInspectedPng,
+	decodePngSamples,
+	inflateSamples,
+} from '../../drawingml/raster-decode';
 import { jpegComponents } from '../../drawingml/jpeg-components';
 import type { opaquePngStream } from '../../drawingml/png-stream';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
@@ -13,6 +17,13 @@ export interface PdfOptimizeOptions {
 	targetPpi?: number;
 	/** JPEG quality in `0.1..1` when `optimizeFor` is `'minimumSize'` (default `0.78`). */
 	jpegQuality?: number;
+	/** JPEG encoder for hosts where `jpeg-js` cannot run (a browser): 8-bit RGB in, JPEG bytes out. */
+	encodeJpeg?: (
+		width: number,
+		height: number,
+		rgb: Uint8Array,
+		quality: number,
+	) => Promise<Uint8Array>;
 }
 
 const LARGE_PDF_PICTURES = { ...RASTER_IMAGE_LIMITS, maxPixels: 48_000_000 };
@@ -193,6 +204,38 @@ export async function optimizePdfPicture(
 		} catch {
 			return { resource, downsampled: false };
 		}
+	} else if (
+		resource.filter === 'FlateDecode' &&
+		resource.pngPredictor &&
+		(resource.bitsPerComponent ?? 8) === 8 &&
+		!resource.palette &&
+		!resource.alpha &&
+		needsResize
+	) {
+		const rgb = decodePngSamples(
+			resource.data,
+			resource.width,
+			resource.height,
+			resource.pngPredictor,
+		);
+		if (rgb) decoded = { width: resource.width, height: resource.height, rgb };
+	} else if (
+		resource.filter === 'FlateDecode' &&
+		!resource.pngPredictor &&
+		!resource.palette &&
+		(resource.colorSpace ?? 'DeviceRGB') === 'DeviceRGB' &&
+		needsResize
+	) {
+		// A browser-decoded picture: Flate-compressed 8-bit RGB, with an optional alpha plane.
+		const pixels = resource.width * resource.height;
+		const rgb = inflateSamples(resource.data, pixels * 3);
+		const alpha = resource.alpha
+			? resource.alpha.filter
+				? inflateSamples(resource.alpha.data, pixels)
+				: resource.alpha.data
+			: undefined;
+		if (rgb && (!resource.alpha || (alpha && alpha.length === pixels)))
+			decoded = { width: resource.width, height: resource.height, rgb, ...(alpha && { alpha }) };
 	} else if (!resource.filter && resource.data.length === resource.width * resource.height * 3) {
 		decoded = {
 			width: resource.width,
@@ -208,7 +251,8 @@ export async function optimizePdfPicture(
 	const { raster } = resampleRaster(decoded, maxWidthPx, maxHeightPx);
 	const resized = raster.width < resource.width || raster.height < resource.height;
 	if (hasTransparency(raster.alpha)) {
-		if (!resized) return { resource, downsampled: false };
+		if (!resized || raster.rgb.length + (raster.alpha?.length ?? 0) >= resource.data.length)
+			return { resource, downsampled: false };
 		return {
 			resource: {
 				width: raster.width,
@@ -220,7 +264,17 @@ export async function optimizePdfPicture(
 		};
 	}
 
-	const jpeg = await encodeJpeg(raster.width, raster.height, raster.rgb, jpegQuality);
+	let jpeg: Uint8Array;
+	try {
+		jpeg = await (options.encodeJpeg ?? encodeJpeg)(
+			raster.width,
+			raster.height,
+			raster.rgb,
+			jpegQuality,
+		);
+	} catch {
+		return { resource, downsampled: false };
+	}
 	if (!resized && resource.filter === 'DCTDecode' && jpeg.byteLength >= resource.data.byteLength) {
 		return { resource, downsampled: false };
 	}

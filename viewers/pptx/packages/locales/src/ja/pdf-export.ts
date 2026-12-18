@@ -14,6 +14,7 @@ export const translations = {
 	'pptx.pdfExport.dialog.handouts': '配布資料',
 	'pptx.pdfExport.dialog.outline': 'アウトライン',
 	'pptx.pdfExport.dialog.properties': 'ドキュメントのプロパティ',
+	'pptx.pdfExport.dialog.minimumSize': '最小サイズ (オンライン発行)',
 	'pptx.pdfExport.dialog.tagged': 'アクセシビリティ用のドキュメント構造タグ',
 	'pptx.pdfExport.dialog.tooMany': 'PDF ごとにスライドを 2,000 枚まで選択してください。',
 	'pptx.pdfExport.dialog.slides': 'スライド指定',

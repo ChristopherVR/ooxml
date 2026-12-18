@@ -14,6 +14,7 @@ export const translations = {
 	'pptx.pdfExport.dialog.handouts': '유인물',
 	'pptx.pdfExport.dialog.outline': '개요',
 	'pptx.pdfExport.dialog.properties': '문서 속성',
+	'pptx.pdfExport.dialog.minimumSize': '최소 크기(온라인 게시)',
 	'pptx.pdfExport.dialog.tagged': '접근성을 위한 문서 구조 태그',
 	'pptx.pdfExport.dialog.tooMany': 'PDF당 슬라이드를 최대 2,000개까지 선택하세요.',
 	'pptx.pdfExport.dialog.slides': '슬라이드',

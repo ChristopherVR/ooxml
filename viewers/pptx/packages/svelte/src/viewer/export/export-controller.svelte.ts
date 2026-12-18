@@ -57,6 +57,8 @@ export interface ExportPdfOptions {
 	slideIndexes?: readonly number[];
 	orderedSlideIndexes?: readonly number[];
 	publication?: import('ooxml-ui/pptx').PdfSlideSelection['publication'];
+	/** Save as PDF > Optimize for (Minimum size downsamples pictures). */
+	optimizeFor?: import('ooxml-ui/pptx').PdfSlideSelection['optimizeFor'];
 	/** `pictures` writes one image per slide (the compatibility export); default from the options. */
 	mode?: PdfExportSettings['mode'];
 	/** Told what the vector PDF approximated (effects drawn as pictures, substituted fonts). */
@@ -254,6 +256,7 @@ export class ExportController {
 							? { orderedSlideIndexes: options.orderedSlideIndexes }
 							: {}),
 						...(options.publication ? { publication: options.publication } : {}),
+						...(options.optimizeFor ? { optimizeFor: options.optimizeFor } : {}),
 						...(signal ? { signal } : {}),
 						...(onProgress ? { onProgress } : {}),
 					},

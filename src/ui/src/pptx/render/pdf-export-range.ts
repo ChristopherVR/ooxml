@@ -31,6 +31,7 @@ export interface PdfExportChoice {
 	includeHiddenSlides: boolean;
 	indexes?: readonly number[];
 	publication?: PdfSlideSelection['publication'];
+	optimizeFor?: PdfSlideSelection['optimizeFor'];
 }
 
 /** Why a choice cannot be exported (a dictionary key suffix under `pptx.pdfExport.dialog.`). */
@@ -52,6 +53,15 @@ export function resolvePdfExportSelection(
 	choice: PdfExportChoice,
 	currentIndex: number,
 	customShows: readonly PdfExportCustomShow[] = [],
+): PdfSlideSelection {
+	const selection = selectionOf(choice, currentIndex, customShows);
+	return choice.optimizeFor ? { ...selection, optimizeFor: choice.optimizeFor } : selection;
+}
+
+function selectionOf(
+	choice: PdfExportChoice,
+	currentIndex: number,
+	customShows: readonly PdfExportCustomShow[],
 ): PdfSlideSelection {
 	const publication = choice.publication ? { publication: choice.publication } : {};
 	switch (choice.range) {

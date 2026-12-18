@@ -41,6 +41,7 @@ export interface PdfExportDialogText {
 	outline: string;
 	properties: string;
 	tagged: string;
+	minimumSize: string;
 	slides: string;
 	from: string;
 	to: string;
@@ -168,6 +169,8 @@ export function createPdfExportDialogBody(
 	archive.name('PDF/A-2u');
 	const properties = checkbox();
 	const tagged = checkbox();
+	const minimum = checkbox();
+	minimum.box.dataset.testid = 'pptx-pdf-export-minimum-size';
 	const hiddenLabel = doc.createElement('label');
 	const hidden = doc.createElement('pptx-ui-checkbox') as Checkable;
 	hidden.dataset.testid = 'pptx-pdf-export-include-hidden';
@@ -187,6 +190,7 @@ export function createPdfExportDialogBody(
 		properties.label,
 		tagged.label,
 		archive.label,
+		minimum.label,
 		errorLine,
 	);
 
@@ -221,7 +225,7 @@ export function createPdfExportDialogBody(
 			selected.replaceChildren(...slideBoxes.map((box) => box.parentElement!));
 			radios.get('selection')!.radio.disabled = !slideCount;
 			layout.selectedIndex = 0;
-			for (const item of [archive, properties, tagged]) item.box.checked = false;
+			for (const item of [archive, properties, tagged, minimum]) item.box.checked = false;
 			for (const [id, entry] of radios) entry.radio.checked = id === choice.range;
 			from.value = String(choice.from);
 			to.value = String(choice.to);
@@ -250,6 +254,7 @@ export function createPdfExportDialogBody(
 						...(tagged.box.checked && { tagged: true }),
 					},
 				}),
+				...(minimum.box.checked && { optimizeFor: 'minimumSize' as const }),
 				from: parsePdfSlideNumber(from.value),
 				to: parsePdfSlideNumber(to.value),
 				includeHiddenSlides: hidden.checked,
@@ -284,6 +289,7 @@ export function createPdfExportDialogBody(
 			publishLabel.textContent = text.publish;
 			properties.name(text.properties);
 			tagged.name(text.tagged);
+			minimum.name(text.minimumSize);
 			for (const [i, kind] of layouts.entries())
 				layoutOptions[i]!.textContent =
 					typeof kind === 'number' ? `${text.handouts} (${kind})` : text[kind];

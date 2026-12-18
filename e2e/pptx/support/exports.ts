@@ -116,6 +116,8 @@ export interface PdfOptionsChoice {
 	to?: number;
 	/** Toggle "Include hidden slides" to this value. */
 	includeHidden?: boolean;
+	/** Tick Optimize for > Minimum size (publishing online). */
+	minimumSize?: boolean;
 	/** Cancel instead of exporting. */
 	cancel?: boolean;
 }
@@ -146,6 +148,7 @@ export async function confirmPdfOptions(
 		)
 			await box.click();
 	}
+	if (choice.minimumSize) await host.getByTestId('pptx-pdf-export-minimum-size').click();
 	const footer = host.locator('office-ui-dialog-footer');
 	await footer.locator(`button[data-action="${choice.cancel ? 'cancel' : 'insert'}"]`).click();
 	return true;

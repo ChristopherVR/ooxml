@@ -3776,10 +3776,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       per selected slide). Each box is checked end to end by
       `src/core/pptx/pdf-export/publication-options.test.ts` (properties write the deck title and
       author, tags write a `/StructTreeRoot`, PDF/A writes the XMP part and level and an output
-      intent, and the report says when a standard font makes it level B and not conformant). Still
-      missing: Optimize for Standard or Minimum size (the writer has `optimizeFor`, the dialog and
-      the vector export do not pass it) and "Bitmap text when fonts may not be embedded"; PDF/A is
-      part 2 level U, not PowerPoint's ISO 19005-1.
+      intent, and the report says when a standard font makes it level B and not conformant). Optimize for Minimum size is a checkbox in the dialog (pictures go to 150 ppi at drawn size,
+      JPEG for opaque ones; covered by `pdf-vector-optimize.test.ts`). Still missing: "Bitmap text
+      when fonts may not be embedded"; PDF/A is part 2 level U, not PowerPoint's ISO 19005-1.
 - [x] **P2** Table cells: explicit `bold: false` (`b="0"`) inside bold cells emits normal weight
       (`table-style.ts`), Home-tab highlight, character spacing, text shadow and change case apply
       to selected table cells (`table-cells-format.ts`, `table-cells-format.test.ts`), and `Esc`

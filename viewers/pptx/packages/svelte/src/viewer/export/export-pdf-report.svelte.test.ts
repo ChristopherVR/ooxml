@@ -62,10 +62,15 @@ describe('svelte PDF export report', () => {
 	});
 
 	it('passes the chosen slides to the vector export', async () => {
-		await controller().exportPdf({ slideIndexes: [1], includeHiddenSlides: true });
+		await controller().exportPdf({
+			slideIndexes: [1],
+			includeHiddenSlides: true,
+			optimizeFor: 'minimumSize',
+		});
 		const options = await lastRun();
 		expect(options.settings.includeHiddenSlides).toBe(true);
 		expect(options.vector.slideIndexes).toEqual([1]);
+		expect(options.vector.optimizeFor).toBe('minimumSize');
 	});
 
 	it('hands the viewer host fonts through the export wiring to the vector export', async () => {

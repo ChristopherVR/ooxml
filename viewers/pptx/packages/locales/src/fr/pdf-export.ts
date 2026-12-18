@@ -15,6 +15,7 @@ export const translations: Record<string, string> = {
 	'pptx.pdfExport.dialog.handouts': 'Documents',
 	'pptx.pdfExport.dialog.outline': 'Plan',
 	'pptx.pdfExport.dialog.properties': 'Propriétés du document',
+	'pptx.pdfExport.dialog.minimumSize': 'Taille minimale (publication en ligne)',
 	'pptx.pdfExport.dialog.tagged': 'Balises de structure pour l’accessibilité',
 	'pptx.pdfExport.dialog.tooMany': 'Sélectionnez au maximum 2 000 diapositives par PDF.',
 	'pptx.pdfExport.dialog.slides': 'Diapositives',

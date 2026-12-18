@@ -54,8 +54,13 @@ describe('Vue vector PDF report and notice', () => {
 			onReport,
 			notify,
 		});
-		await exporter.exportPdf({ onReport: perCall, slideIndexes: [1] });
+		await exporter.exportPdf({
+			onReport: perCall,
+			slideIndexes: [1],
+			optimizeFor: 'minimumSize',
+		});
 		expect(runs[0]!.vector.slideIndexes).toEqual([1]);
+		expect(runs[0]!.vector.optimizeFor).toBe('minimumSize');
 		expect(perCall).toHaveBeenCalledExactlyOnceWith(RESULT);
 		expect(onReport).toHaveBeenCalledExactlyOnceWith(RESULT);
 		expect(notify).toHaveBeenCalledExactlyOnceWith(NOTICE);

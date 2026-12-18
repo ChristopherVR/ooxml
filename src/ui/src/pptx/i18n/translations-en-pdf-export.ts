@@ -18,6 +18,7 @@ export const pdfExportTranslationsEn: Record<string, string> = {
 	'pptx.pdfExport.dialog.handouts': 'Handouts',
 	'pptx.pdfExport.dialog.outline': 'Outline',
 	'pptx.pdfExport.dialog.properties': 'Document properties',
+	'pptx.pdfExport.dialog.minimumSize': 'Minimum size (publishing online)',
 	'pptx.pdfExport.dialog.tagged': 'Document structure tags for accessibility',
 	'pptx.pdfExport.dialog.tooMany': 'Choose up to 2,000 slides per PDF.',
 	'pptx.pdfExport.dialog.slides': 'Slides',

@@ -9,7 +9,7 @@
  * identical to it.
  */
 import { collectLocalFontFiles } from '../../export/pdf-font-faces';
-import { PdfFontSet, type PdfFontFile } from 'ooxml-core/pdf/write';
+import { PdfFontSet, type PdfFontFile, type PdfImageResource } from 'ooxml-core/pdf/write';
 import {
 	paintPptxPdfNotes,
 	writePptxPdfOutline,
@@ -23,6 +23,7 @@ import { distinctPdfDiagnostics, type PdfExportDiagnostic } from './pdf-export-d
 import { collectSlide, type CollectedSlide } from './pdf-vector-collect';
 import type { DisplayItem } from './pdf-vector-display-list';
 import { IDENTITY } from './pdf-vector-display-list';
+import { optimizeSlideImages } from './pdf-vector-optimize';
 import { rasterizeIsolatedTiles } from './pdf-vector-raster';
 import { externalFontCache } from './pdf-vector-raster-batch';
 import type { PdfSlideSelection } from './pdf-vector-select';
@@ -101,6 +102,10 @@ export async function exportSlidesVectorPdf(
 		H = options.canvasSize.height;
 	const externalFonts = externalFontCache(options.document);
 	const reports: VectorPdfSlideReport[] = [];
+	const optimizedImages = new Map<
+		PdfImageResource,
+		{ drawn: number; resource: PdfImageResource }
+	>();
 	const slideSize =
 		options.slideSize && options.slideSize.widthEmu > 0 && options.slideSize.heightEmu > 0
 			? options.slideSize
@@ -236,6 +241,8 @@ export async function exportSlidesVectorPdf(
 							throw new Error('Unable to capture the selected slide picture.');
 						if (!image) collected.diagnostics.push({ code: 'slideNotCaptured' });
 					}
+					if (options.optimizeFor === 'minimumSize')
+						await optimizeSlideImages(items, optimizedImages, options.document);
 					reports.push({
 						index,
 						mode,

@@ -15,6 +15,7 @@ export const translations: Record<string, string> = {
 	'pptx.pdfExport.dialog.handouts': 'Handzettel',
 	'pptx.pdfExport.dialog.outline': 'Gliederung',
 	'pptx.pdfExport.dialog.properties': 'Dokumenteigenschaften',
+	'pptx.pdfExport.dialog.minimumSize': 'Minimale Größe (Onlineveröffentlichung)',
 	'pptx.pdfExport.dialog.tagged': 'Dokumentstrukturtags für Barrierefreiheit',
 	'pptx.pdfExport.dialog.tooMany': 'Wählen Sie höchstens 2.000 Folien pro PDF aus.',
 	'pptx.pdfExport.dialog.slides': 'Folien',

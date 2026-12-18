@@ -19,6 +19,8 @@ export interface PdfSlideSelection {
 	slideIndexes?: readonly number[];
 	/** Ordered 0-based targets of a custom show; repeated slides remain distinct pages. */
 	orderedSlideIndexes?: readonly number[];
+	/** Save as PDF > Optimize for: `minimumSize` downsamples and recompresses pictures (150 ppi). */
+	optimizeFor?: 'standard' | 'minimumSize';
 	publication?: {
 		layout?: PptxPdfLayout;
 		notesMaster?: PptxNotesMaster;

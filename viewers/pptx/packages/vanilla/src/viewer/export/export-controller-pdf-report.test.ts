@@ -46,9 +46,15 @@ describe('vanilla vector PDF report wiring', () => {
 			notify,
 			onPdfExportReport,
 		});
-		await controller.exportPdf({ slideIndexes: [2], includeHiddenSlides: true, onReport });
+		await controller.exportPdf({
+			slideIndexes: [2],
+			includeHiddenSlides: true,
+			optimizeFor: 'minimumSize',
+			onReport,
+		});
 		const [options] = runPdfExport.mock.calls[0]!;
 		expect(options.vector.slideIndexes).toEqual([2]);
+		expect(options.vector.optimizeFor).toBe('minimumSize');
 		expect(options.settings).toEqual({ mode: 'vector', includeHiddenSlides: true });
 		expect(options.notify).toBe(notify);
 		const result = { diagnostics: [{ code: 'shadowAsPicture' }] } as VectorPdfExportResult;

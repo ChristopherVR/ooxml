@@ -12,7 +12,7 @@
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { inflateSync } from 'node:zlib';
+import { crc32, deflateSync, inflateSync } from 'node:zlib';
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -134,6 +134,61 @@ async function exportPdf(
 	expect(download.suggestedFilename()).toMatch(/\.pdf$/u);
 	return { ...readPdf(await downloadBytes(download)), asked: pdfOptionsAsked.get(page) === true };
 }
+
+/** A noisy PNG of `width` by `height`: a photo-like picture that does not compress to nothing. */
+function noisyPng(width: number, height: number): string {
+	const row = width * 3 + 1;
+	const raw = Buffer.alloc(row * height);
+	let seed = 11;
+	for (let y = 0; y < height; y += 1) {
+		for (let x = 0; x < width * 3; x += 1) {
+			seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+			raw[y * row + 1 + x] = ((x / 3 + y) / 6 + (seed % 48)) & 0xff;
+		}
+	}
+	const chunk = (type: string, body: Buffer): Buffer => {
+		const head = Buffer.alloc(4);
+		head.writeUInt32BE(body.length);
+		const crc = Buffer.alloc(4);
+		crc.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type), body])));
+		return Buffer.concat([head, Buffer.from(type), body, crc]);
+	};
+	const header = Buffer.alloc(13);
+	header.writeUInt32BE(width, 0);
+	header.writeUInt32BE(height, 4);
+	header.set([8, 2, 0, 0, 0], 8);
+	const png = Buffer.concat([
+		Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+		chunk('IHDR', header),
+		chunk('IDAT', deflateSync(raw)),
+		chunk('IEND', Buffer.alloc(0)),
+	]);
+	return `data:image/png;base64,${png.toString('base64')}`;
+}
+
+test.describe('Save as PDF > Optimize for', () => {
+	test('Minimum size writes a smaller PDF than Standard for a deck with a large picture', async ({
+		page,
+	}) => {
+		const { handler, createSlide } = await PptxHandler.create();
+		const slide = createSlide('Blank')
+			.addImage(noisyPng(1400, 1000), { x: 40, y: 40, width: 400, height: 285 })
+			.build();
+		const path = join(await mkdtemp(join(tmpdir(), 'pdf-optimize-')), 'large-picture.pptx');
+		await writeFile(path, new Uint8Array(await handler.save([slide])));
+		const sizes: number[] = [];
+		for (const minimumSize of [false, true]) {
+			await loadDeck(page, path);
+			await openBackstageExport(page);
+			const download = await downloadViaCard(page, PDF_CARD, 180_000, { minimumSize });
+			const bytes = await downloadBytes(download);
+			expect(isPdf(bytes)).toBe(true);
+			sizes.push(bytes.length);
+		}
+		const [standard, minimum] = sizes as [number, number];
+		expect(minimum).toBeLessThan(standard / 2);
+	});
+});
 
 test.describe('vector PDF export', () => {
 	test('keeps web links and slide jumps on the linked text ranges', async ({ page }) => {
