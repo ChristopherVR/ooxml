@@ -79,7 +79,6 @@ import { applyContainerEdit, isVisioContainerEdit } from './edit-container-optio
 import { applyPictureEdit, isVisioPictureEdit } from './edit-picture-adjust';
 import { editPictureRaster } from './edit-picture-raster';
 import { insertVisioCallout, insertVisioContainer } from './edit-diagram-parts';
-import { applySwimlaneEdit, swimlaneDeleteTargets } from './edit-swimlane-ops';
 import { isVisioSwimlaneEdit } from './edit-swimlane-commands';
 import { loadCffMasters } from './cff-masters';
 import { relateCffMasters, stampCffMasters, unstampCffMasters } from './edit-swimlane-stamp';
@@ -792,10 +791,17 @@ async function runTransaction(
 		// Deleting a stencil shape removes it whole; it needs no proof about its master's formulas.
 		const removals = geometryCommands.filter((command) => command.type === 'delete-shape');
 		// Deleting a swimlane deletes the shapes in it, stencil instances included, in one step.
+		// The code of the flowchart commands is loaded with the first one.
+		const swimlanes = commands.some(isVisioSwimlaneEdit)
+			? await import('./edit-swimlane-ops')
+			: undefined;
+		const inLanes = commands.flatMap(
+			(command) => swimlanes?.swimlaneDeleteTargets(roots, command) ?? [],
+		);
 		instanceDeletes = await admitInstanceDeletes(
 			pkg,
 			roots,
-			[...removals, ...commands.flatMap((command) => swimlaneDeleteTargets(roots, command))],
+			[...removals, ...inLanes],
 			masterTemplate(pkg),
 			check,
 		);
@@ -996,6 +1002,7 @@ async function runTransaction(
 				setVisioContainerMembers(root, command, check);
 				dirty.set(path, root);
 			} else if (isVisioSwimlaneEdit(command)) {
+				const { applySwimlaneEdit } = await import('./edit-swimlane-ops');
 				applySwimlaneEdit(roots, document!, command, check, instanceDeletes, cffMasters);
 				dirty.set(path, root);
 			} else if (command.type === 'reconcile-containers') {
