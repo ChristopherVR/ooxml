@@ -15,6 +15,8 @@ export interface StyleMetadata {
 	semiHidden?: boolean;
 	/** `w:unhideWhenUsed`: Word clears `semiHidden` when the user applies the style. */
 	unhideWhenUsed?: boolean;
+	/** `w:locked`: with formatting protection enforced, the style cannot be applied. */
+	locked?: boolean;
 	/** `w:aliases`: other names, comma-separated; Word shows them after the name. */
 	aliases?: string;
 }
@@ -29,6 +31,7 @@ export function readStyleMetadata(element: XmlElement, id: string): StyleMetadat
 	const hidden = onOffElement(first(element, 'hidden'));
 	const semiHidden = onOffElement(first(element, 'semiHidden'));
 	const unhideWhenUsed = onOffElement(first(element, 'unhideWhenUsed'));
+	const locked = onOffElement(first(element, 'locked'));
 	const aliases = getW(first(element, 'aliases'), 'val');
 	return {
 		id,
@@ -41,6 +44,7 @@ export function readStyleMetadata(element: XmlElement, id: string): StyleMetadat
 		...(hidden !== undefined && { hidden }),
 		...(semiHidden !== undefined && { semiHidden }),
 		...(unhideWhenUsed !== undefined && { unhideWhenUsed }),
+		...(locked !== undefined && { locked }),
 		...(aliases && { aliases }),
 	};
 }

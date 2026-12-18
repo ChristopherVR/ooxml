@@ -20,6 +20,11 @@ import {
 	ReplaceStep,
 } from 'prosemirror-transform';
 import type { DocumentProtection, PermissionRange } from '../model';
+import {
+	formattingRestricted,
+	formattingTransactionAllowed,
+	stripPastedFormatting,
+} from './formatting-restriction';
 
 export type EditRestriction = 'readOnly' | 'comments' | 'trackedChanges';
 
@@ -143,9 +148,14 @@ export function transactionAllowed(
 export function editRestrictionPlugin(
 	protection: () => DocumentProtection | undefined,
 	user: () => string,
+	styleLocked: (styleId: string) => boolean = () => false,
 ): Plugin<EditableRange[]> {
 	return new Plugin<EditableRange[]>({
 		key: editRestrictionKey,
+		props: {
+			transformPasted: (slice) =>
+				formattingRestricted(protection()) ? stripPastedFormatting(slice, styleLocked) : slice,
+		},
 		state: {
 			init: (_config, state) => permissionRanges(state.doc),
 			apply: (tr, ranges) =>
@@ -194,9 +204,21 @@ export function editRestrictionPlugin(
 			return tr.docChanged ? tr.setMeta('addToHistory', false) : null;
 		},
 		filterTransaction: (tr, state) => {
-			const restriction = editRestrictionOf(protection());
-			if (!restriction || !tr.docChanged || isRemote(tr)) return true;
-			return transactionAllowed(tr, restriction, editableRanges(state, user()));
+			if (isRemote(tr)) return true;
+			const current = protection();
+			const restriction = editRestrictionOf(current);
+			if (
+				restriction &&
+				tr.docChanged &&
+				!transactionAllowed(tr, restriction, editableRanges(state, user()))
+			)
+				return false;
+			// Formatting protection is its own restriction: it also holds in an editable range.
+			return (
+				!formattingRestricted(current) ||
+				(!tr.docChanged && !tr.storedMarksSet) ||
+				formattingTransactionAllowed(tr, state, styleLocked)
+			);
 		},
 	});
 }

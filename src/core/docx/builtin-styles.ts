@@ -124,6 +124,12 @@ function latentSettings(latent: LatentStyles, name: string) {
 	return { ...latent.defaults, ...exception };
 }
 
+/** Whether the document's latent table locks built-in style `id` (`w:locked`, ECMA-376 17.7.4.5). */
+export function latentStyleLocked(latent: LatentStyles | undefined, id: string): boolean {
+	const name = builtins().get(id)?.name;
+	return name !== undefined && latentSettings(latentOf(latent), name).locked === true;
+}
+
 /**
  * The built-in styles the document has not defined that Word lists, by the document's
  * `w:latentStyles` table (Word 16's for a document without one): a semi-hidden latent style is
@@ -143,6 +149,7 @@ export function latentStyleChoices(
 		const { uiPriority: _uiPriority, quickFormat: _quickFormat, ...rest } = own;
 		choices.push({
 			...rest,
+			...(settings.locked !== undefined && { locked: settings.locked }),
 			...(settings.uiPriority !== undefined && { uiPriority: settings.uiPriority }),
 			...(settings.qFormat !== undefined && { quickFormat: settings.qFormat }),
 		});
