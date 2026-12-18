@@ -289,7 +289,15 @@ describe('localized rendering', () => {
 		expect(translateTemplate('de', 'status.page', { current: 2, total: 5 })).toBe('Seite 2 von 5');
 		expect(translateTemplate('es', 'presence.cursor', { name: 'Ana' })).toBe('Cursor de Ana');
 		const host = document.createElement('div');
-		const texts = ['1.0 lines', '1.15 lines', 'Automatic 1.1 lines (264/240)', 'At least 12 pt'];
+		const texts = [
+			'1.0 lines',
+			'1.15 lines',
+			'Automatic 1.1 lines (264/240)',
+			'At least 12 pt',
+			'Exact 14.5 pt',
+			'Exact rule (no amount)',
+			'At least rule (no amount)',
+		];
 		for (const text of texts)
 			host.append(Object.assign(document.createElement('p'), { textContent: text }));
 		localizeElement(host, 'de');
@@ -298,6 +306,9 @@ describe('localized rendering', () => {
 			'1.15 Zeilen',
 			'Automatisch 1.1 Zeilen (264/240)',
 			'Mindestens 12 Pt.',
+			translateTemplate('de', 'dyn.exact', { n: '14.5' }),
+			translate('de', 'dyn.exactRule'),
+			translate('de', 'dyn.atLeastRule'),
 		]);
 		localizeElement(host, 'en');
 		expect([...host.children].map((child) => child.textContent)).toEqual(texts);

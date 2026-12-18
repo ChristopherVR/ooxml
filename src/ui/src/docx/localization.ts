@@ -1,5 +1,6 @@
 /** Display-language strings for the shared editor UI. This locale never changes DOCX language marks. */
 import { interpolate, normalizeLocale } from 'ooxml-core/i18n';
+import { AUTOMATIC_SPACING_LABEL } from './automatic-spacing-label';
 import {
 	EDITOR_LOCALES,
 	strings,
@@ -53,20 +54,19 @@ function translateDynamic(locale: EditorLocale, text: string): string {
 		return translateTemplate(locale, Number(line[1]) === 1 ? 'dyn.line' : 'dyn.lines', {
 			n: line[1] ?? '',
 		});
-	const automatic = /^Automatic (.+) lines \((.+)\)$/.exec(text);
+	const automatic = AUTOMATIC_SPACING_LABEL.exec(text);
 	if (automatic)
 		return translateTemplate(locale, 'dyn.automatic', {
 			n: automatic[1] ?? '',
 			ratio: automatic[2] ?? '',
 		});
-	const ruleOnly = /^(Exact|At least) rule \(no amount\)$/.exec(text);
-	if (ruleOnly)
-		return translate(locale, ruleOnly[1] === 'Exact' ? 'dyn.exactRule' : 'dyn.atLeastRule');
-	const points = /^(Exact|At least) (.+) pt$/.exec(text);
-	if (points)
-		return translateTemplate(locale, points[1] === 'Exact' ? 'dyn.exact' : 'dyn.atLeast', {
-			n: points[2] ?? '',
-		});
+	const rule = /^(Exact|At least) (?:rule \(no amount\)|(.+) pt)$/.exec(text);
+	if (rule) {
+		const key = rule[1] === 'Exact' ? 'dyn.exact' : 'dyn.atLeast';
+		return rule[2]
+			? translateTemplate(locale, key, { n: rule[2] })
+			: translate(locale, `${key}Rule`);
+	}
 	return text;
 }
 export function translateUiText(root: HTMLElement, englishText: string): string {
@@ -76,15 +76,12 @@ export function translateUiText(root: HTMLElement, englishText: string): string 
 	);
 }
 export function formatWordCount(locale: EditorLocale, count: number): string {
-	return translate(locale, 'status.words').replace(
-		'{count}',
-		new Intl.NumberFormat(locale).format(count),
-	);
+	return translateTemplate(locale, 'status.words', {
+		count: new Intl.NumberFormat(locale).format(count),
+	});
 }
 export function formatPageStatus(locale: EditorLocale, current: number, total: number): string {
-	return translate(locale, 'status.page')
-		.replace('{current}', String(current))
-		.replace('{total}', String(total));
+	return translateTemplate(locale, 'status.page', { current, total });
 }
 
 /** A language's name in the display locale (`Intl.DisplayNames`), or the English fallback. */
@@ -146,7 +143,7 @@ export function localizeElement(root: HTMLElement, locale: EditorLocale): void {
 		if (description)
 			element.setAttribute('aria-description', translate(locale, description as LocalizationKey));
 		for (const attribute of ['aria-label', 'title', 'placeholder']) {
-			const property = `locale${attribute.replace(/[^a-z]/gi, '')}`;
+			const property = `locale${attribute.replace('-', '')}`;
 			const value = element.dataset[property] ?? element.getAttribute(attribute);
 			if (value && value in strings.en) {
 				element.dataset[property] = value;
