@@ -22,4 +22,8 @@ Every framework can also follow the editor's state reactively: React and Vue hav
 `<spreadsheet-editor-signals>`, written with signal inputs, outputs and a `model()` for
 `[(readOnly)]`, and Svelte's building blocks gain a runes form, `useViewerBuildingBlocks`.
 
+**Upgrading:** in Solid, the handle from `editorRef` now throws "not mounted" when it is called
+after the editor has unmounted, instead of acting on a destroyed editor. In Angular and Vue, `error` on the editor now carries
+the editor's own error, the same one as `workbookError`, not a DOM event that bubbled up.
+
 Learn more: [React guide](../../../xlsx/frameworks/react.md)
