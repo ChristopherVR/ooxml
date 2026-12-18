@@ -4,6 +4,7 @@ import { editVsdx } from './edit';
 import { analyzeVisioMasterFormula } from './formula-master';
 import { assertVisioMasterIndependence } from './edit-master-scope';
 import { VisioPackage } from './package';
+import { parseVsdx } from './parser';
 import { cell, fixture, rectangle, section, row, shape } from './test-fixtures';
 
 const dimensions = cell('PinX', 2) + cell('PinY', 3) + cell('Width', 2) + cell('Height', 1);
@@ -204,20 +205,50 @@ describe('independent active master locality review', () => {
 			),
 		);
 	});
-	it('bounds multiplied effective master construction before allocating all bindings', async () => {
-		const manyCells =
-			'<Section N="User">' +
-			Array.from({ length: 400 }, (_, i) => `<Row N="item${i}"><Cell N="Value" V="1"/></Row>`).join(
-				'',
-			) +
-			'</Section>';
-		const manyInstances = Array.from({ length: 120 }, (_, i) =>
-			shape(String(i + 2), '', 'Master="7" MasterShape="10"'),
+	const manyCells =
+		'<Section N="User">' +
+		Array.from({ length: 400 }, (_, i) => `<Row N="item${i}"><Cell N="Value" V="1"/></Row>`).join(
+			'',
+		) +
+		'</Section>';
+	const manyInstances = (extra: string) =>
+		Array.from({ length: 120 }, (_, i) =>
+			shape(String(i + 2), extra, 'Master="7" MasterShape="10"'),
 		).join('');
-		const bytes = await source(master(manyCells), manyInstances);
+	it('bounds multiplied effective master construction before allocating all bindings', async () => {
+		// Each instance reads the moved shape's sheet, so each must be proven with all its cells.
+		const reader = cell('LocPinX', 1, 'Sheet.1!Width*0.5');
+		const bytes = await source(master(manyCells), manyInstances(reader));
 		await expect(editVsdx(bytes, [move]).then(() => 'saved')).rejects.toThrow(
 			/construction budget/,
 		);
+	});
+	it('spends no construction on instances that read no other sheet', async () => {
+		const own = cell('LocPinX', 1, 'Width*0.5');
+		const saved = await editVsdx(await source(master(manyCells), manyInstances(own)), [move]);
+		const moved = (await parseVsdx(saved.bytes)).pages[0]!.shapes[0]!;
+		expect([moved.rotation!.pinX, moved.rotation!.pinY]).toEqual([4, 5]);
+	});
+	it.each([
+		['the instance', master(), instance(cell('LocPinX', 1, 'Sheet.1!PinX'))],
+		[
+			'a string of its master',
+			master(cell('LocPinX', 1, 'INDIRECT(&quot;Sheet.1!PinX&quot;)')),
+			instance(),
+		],
+		[
+			'a part of the instance',
+			master(),
+			instance(
+				`<Shapes>${shape('3', cell('PinX', 1, 'Sheet.1!PinX'), 'MasterShape="11"')}</Shapes>`,
+			),
+		],
+	])('still proves an instance when %s names the moved sheet', async (_name, template, local) => {
+		const group = template.replace(
+			'</Shape>',
+			`<Shapes>${shape('11', dimensions)}</Shapes></Shape>`,
+		);
+		await refused(editVsdx(await source(group, local), [move]));
 	});
 	it('does not hide a selected line-style dependency behind a later category cell collision', async () => {
 		const document =

@@ -105,10 +105,11 @@ export function prepareMasterMovePins(
 		for (const name of protection) {
 			charge();
 			const node = binding.cells.get(name.toLowerCase())?.node;
-			const cached = node ? numeric(node) : NaN;
+			// A sheet that says nothing of a lock has Visio's default, unlocked.
+			if (!node) continue;
+			const cached = numeric(node);
 			const moving = name === 'LockMoveX' || name === 'LockMoveY';
 			if (
-				!node ||
 				visioFormulaCachedValue(attribute(node, 'V') ?? '', attribute(node, 'U')).unit !==
 					'scalar' ||
 				![0, 1].includes(cached) ||

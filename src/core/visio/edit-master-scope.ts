@@ -22,6 +22,7 @@ import {
 	type MasterCellSource as Source,
 } from './edit-master-index';
 import { masterLayers } from './edit-master-layers';
+import { masterIsolation } from './edit-master-isolated';
 
 interface Binding {
 	id: string;
@@ -93,6 +94,8 @@ export async function assertVisioMasterIndependence(
 		if (--buildWork < 0) problem('Master effective-cell construction budget exceeded.');
 	};
 	const layers = masterLayers(document, check, charge);
+	const isolation = masterIsolation(commands);
+	const isolated = new Set<string>();
 	const pageBindings = new Map<string, Binding>();
 	const movingTargets = new Set<string>();
 	for (const command of commands) {
@@ -142,6 +145,18 @@ export async function assertVisioMasterIndependence(
 			if (byTemplate.has(id)) problem('MasterShape mappings are ambiguous.');
 			byTemplate.set(id, local);
 		}
+		// An instance no edit can reach needs no effective cells, only a valid master mapping.
+		const alone =
+			isolation.untouched(pageId, locals) &&
+			locals.every((local) => isolation.readsItself(masterCells(local, charge))) &&
+			templates.every(
+				(template) =>
+					isolation.readsItself(layers.cells(template)) &&
+					isolation.readsItself(
+						layers.styles(template, byTemplate.get(attribute(template, 'ID') ?? '')),
+					),
+			);
+		const templateIds = new Set<string>();
 		for (const template of templates) {
 			charge();
 			if (bindings.length >= 10_000) problem('Master effective binding limit exceeded.');
@@ -149,7 +164,10 @@ export async function assertVisioMasterIndependence(
 			if (template.hasAttribute('Master') || template.hasAttribute('MasterShape'))
 				problem('Chained master definitions are unsupported.');
 			const templateId = attribute(template, 'ID');
-			if (!templateId || context.has(templateId)) problem('Master-local sheet IDs are ambiguous.');
+			if (!templateId || templateIds.has(templateId))
+				problem('Master-local sheet IDs are ambiguous.');
+			templateIds.add(templateId);
+			if (alone) continue;
 			const local = byTemplate.get(templateId);
 			const movedInstance =
 				local === instance && movingTargets.has(JSON.stringify([pageId, attribute(local, 'ID')]));
@@ -175,7 +193,9 @@ export async function assertVisioMasterIndependence(
 			if (local) pageBindings.set(JSON.stringify([pageId, attribute(local, 'ID')]), binding);
 		}
 		for (const id of byTemplate.keys())
-			if (!context.has(id)) problem('MasterShape refers to a missing template.');
+			if (!templateIds.has(id)) problem('MasterShape refers to a missing template.');
+		if (alone)
+			for (const local of locals) isolated.add(JSON.stringify([pageId, attribute(local, 'ID')]));
 	}
 	const movePins = prepareMasterMovePins(roots, commands, bindings, check);
 	const changed = commands.flatMap((command) =>
@@ -388,6 +408,8 @@ export async function assertVisioMasterIndependence(
 							query({ pageId: binding.pageId, shapeId: ref.shapeId, cell: ref.cell }, changed)
 						)
 							problem('Effective master cache depends on an edited page shape.');
+						// What an isolated instance holds follows no edited cell.
+						if (isolated.has(JSON.stringify([binding.pageId, ref.shapeId]))) continue;
 						inspect(pageInput(binding.pageId, ref.shapeId), ref.cell);
 					}
 				}

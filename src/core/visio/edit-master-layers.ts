@@ -32,6 +32,8 @@ export function masterLayers(document: Element, check: () => void, charge: () =>
 	};
 	return {
 		styles,
+		/** A template's own cells, built once. */
+		cells: cellsOf,
 		/** The master's sheets, after proving once that every formula in it is in a known cell. */
 		templates(root: Element): readonly Element[] {
 			let templates = proven.get(root);

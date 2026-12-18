@@ -108,6 +108,10 @@ describe('proven local master rotation-pin moves', () => {
 			).toBe('EDIT_PROTECTED_CELL');
 		},
 	);
+	it('moves an instance whose sheets say nothing of locks, as Visio leaves it unlocked', async () => {
+		const bytes = await source({ document: '<StyleSheets><StyleSheet ID="0"/></StyleSheets>' });
+		await expect(editVsdx(bytes, [command()])).resolves.toBeDefined();
+	});
 	it.each(['GUARD(2)', 'SETATREF(User.Pin)', 'Inh'])(
 		'refuses protected or inherited local PinX %s',
 		async (formula) => {
