@@ -37,6 +37,12 @@ Sub Many()
   calls = i
  Next
 End Sub
+Sub Typed()
+ Dim text As String, number As Long
+ text = "5"
+ number = 5
+ text = "6"
+End Sub
 Sub Nest(ByVal n As Long)
  If n = 0 Then calls = 9 Else Nest n - 1
  n = n + 1
@@ -140,6 +146,17 @@ it('steps into and out past a False condition', async () => {
 		['step', lineOf(' calls = calls + 1')],
 		['step', lineOf(' k = 1')],
 	]);
+});
+
+it('reads typed variables and refuses a trailing continuation', async () => {
+	const typed = await trace('Typed', { breakpoints: [point(' text = "6"', 'text = number')] });
+	expect(typed.pauses).toHaveLength(1);
+	expect(typed.pauses[0]).not.toHaveProperty('conditionError');
+	runner.dispose();
+	const swallowed = await trace('Typed', {
+		breakpoints: [point(' text = "6"', "number = 5 ' five _")],
+	});
+	expect(swallowed.pauses[0]).toMatchObject({ conditionError: { reason: 'syntax' } });
 });
 
 it('steps out to the caller from any depth, also past the snapshot', async () => {

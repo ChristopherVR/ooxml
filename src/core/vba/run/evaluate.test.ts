@@ -112,7 +112,7 @@ it('refuses what the copy does not have, and never calls a procedure', async () 
 		expect(await error('Touch() + 1')).toEqual({ reason: 'name', name: 'Touch' });
 		expect(await error('Left("abc", 1)')).toEqual({ reason: 'name', name: 'Left' });
 		expect(await error('Right("abc", 1)')).toEqual({ reason: 'name', name: 'Right' });
-		expect(await error('Main.calls')).toEqual({ reason: 'name', name: 'Main' });
+		expect(await error('Main.calls')).toEqual({ reason: 'name', name: 'Main.calls' });
 		expect(await error('nothingHere')).toEqual({ reason: 'name', name: 'nothingHere' });
 		expect(await error('n / 0')).toEqual({
 			reason: 'runtime',
@@ -165,7 +165,7 @@ it('prints compound and multi-line Immediate code in the paused frame, and refus
 	await paused(
 		async () => {
 			answers.push(
-				await runner.print("?n + 1; word\n' note\n  ? price * 2: Debug.Print Tax", 1),
+				await runner.print("?n + 1&; word\n' note\n  ? price * 2: Debug.Print Tax", 1),
 				await runner.print('?n'),
 				await runner.print('? 1\n? 1 / 0\n? 2'),
 				await runner.print('? Touch()'),

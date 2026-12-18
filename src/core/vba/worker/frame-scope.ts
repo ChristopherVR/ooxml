@@ -7,113 +7,69 @@
  */
 import {
 	forEachChild,
-	parseModule,
-	type ModuleNode,
+	type AsClause,
+	type Expression,
+	type NameExpression,
+	type NameRef,
 	type ProcedureDeclaration,
 } from 'vba-interpreter/lang';
 import { forEachStatement } from 'vba-interpreter/semantic';
-import type { VbaDebugFrame } from '../run/debug';
+import type { VbaDebugFrame, VbaDebugLocal } from '../run/debug';
 import type { VbaLoadRequest } from '../run/protocol';
-import type { prepareBasic } from './basic';
-
-type Module = ReturnType<typeof prepareBasic>[number];
-type Node = Parameters<typeof forEachChild>[0];
-
-interface Entry {
-	readonly module: Module;
-	readonly node: ModuleNode;
-	/** Constants and enums by lower-case name; true when other modules see them. */
-	readonly constants: ReadonlyMap<string, boolean>;
-	/** Every other declaration, the same way. */
-	readonly others: ReadonlyMap<string, boolean>;
-	/** The options and constants as source, and the names that source uses. */
-	readonly source: string;
-	readonly uses: readonly string[];
-}
+import {
+	declare,
+	lines,
+	namesIn,
+	read,
+	type Constant,
+	type Entry,
+	type Module,
+	type Node,
+	type Path,
+} from './project-constants';
 
 /** One procedure's view: what a generated function in its module may use. */
 export interface FrameScope {
 	/** Distinguishes procedures (a Property Get and Let share a name). */
 	readonly key: string;
-	readonly module: Module;
-	/** The procedure's own `Const` lines. */
-	readonly constants: string;
-	/** Other modules whose constants `names` need, or the name that is not available. */
+	/** The type a local is declared with; its value tells which, unless it is a Variant. */
+	typeOf(local: VbaDebugLocal): string;
+	/** The variables and constants `names` need, or the name that is not available. */
 	resolve(
-		names: readonly string[],
-		locals: ReadonlySet<string>,
-	): { readonly unavailable: string } | { readonly modules: readonly Module[] };
+		names: readonly Path[],
+		locals: ReadonlyMap<string, unknown>,
+	):
+		| { readonly unavailable: string }
+		| {
+				/** Lower-case names of the locals used. */
+				readonly used: ReadonlySet<string>;
+				readonly module: Module;
+				/** The procedure's own `Const` lines. */
+				readonly constants: string;
+				readonly modules: readonly Module[];
+		  };
 }
+
+/** The declared type of a scalar with this value type; the rest exist only in a Variant. */
+const TYPES: Readonly<Record<number, string>> = {
+	2: 'Integer',
+	3: 'Long',
+	4: 'Single',
+	5: 'Double',
+	6: 'Currency',
+	7: 'Date',
+	8: 'String',
+	11: 'Boolean',
+	17: 'Byte',
+	20: 'LongLong',
+};
 
 /** State of the run itself, which the copy does not have. */
 const RUN_STATE = new Set(['err', 'erl', 'rnd', 'me']);
 
-/** Every plain name an expression or statement reads, as written. */
-export function namesIn(roots: Iterable<Node>): string[] {
-	const names: string[] = [];
-	const pending = [...roots];
-	while (pending.length) {
-		const node = pending.pop()!;
-		if (node.kind === 'Me') names.push('Me');
-		if (node.kind === 'Name' && 'name' in node)
-			names.push((node as Node & { name: { name: string } }).name.name);
-		else forEachChild(node, (child) => pending.push(child));
-	}
-	return names;
-}
-
-const slice = (source: string, node: Node) =>
-	source.slice(node.span.start.offset, node.span.end.offset);
-
-function read(module: Module, conditions: VbaLoadRequest['constants']): Entry {
-	const node = parseModule(module.source, {
-		moduleKind: module.kind,
-		basic: module.basic === true,
-		constants: conditions,
-	}).module;
-	const constants = new Map<string, boolean>();
-	const others = new Map<string, boolean>();
-	const lines = ['Option Explicit'];
-	const used: Node[] = [];
-	const standard = module.kind === 'standard';
-	for (const member of node.members) {
-		switch (member.kind) {
-			case 'OptionBase':
-			case 'OptionCompare':
-				lines.push(slice(module.source, member));
-				break;
-			case 'ConstDeclaration':
-				for (const item of member.declarators)
-					constants.set(
-						item.name.name.toLowerCase(),
-						standard && (member.scope === 'Public' || member.scope === 'Global'),
-					);
-				lines.push(slice(module.source, member));
-				used.push(member);
-				break;
-			case 'EnumDeclaration':
-				for (const item of [member, ...member.members])
-					constants.set(item.name.name.toLowerCase(), member.scope !== 'Private');
-				lines.push(slice(module.source, member));
-				used.push(member);
-				break;
-			case 'VariableDeclaration':
-				for (const item of member.declarators)
-					others.set(
-						item.name.name.toLowerCase(),
-						standard && (member.keyword === 'Public' || member.keyword === 'Global'),
-					);
-				break;
-			case 'ProcedureDeclaration':
-			case 'DeclareStatement':
-				others.set(member.name.name.toLowerCase(), standard && member.scope !== 'Private');
-		}
-	}
-	return { module, node, constants, others, source: lines.join('\r\n'), uses: namesIn(used) };
-}
-
 export class ProjectScope {
 	#entries: Entry[] | undefined;
+	readonly #frames = new Map<ProcedureDeclaration, FrameScope>();
 
 	constructor(
 		readonly modules: readonly Module[],
@@ -132,51 +88,104 @@ export class ProjectScope {
 				m.span.end.line >= frame.line,
 		);
 		if (!own || !procedure) return;
-		const declared = new Set(procedure.parameters.map((p) => p.name.name.toLowerCase()));
-		const constants: Node[] = [];
-		const named = new Set<string>();
-		forEachStatement(procedure.body, (statement) => {
-			if (statement.kind === 'VariableDeclaration')
-				for (const item of statement.declarators) declared.add(item.name.name.toLowerCase());
-			if (statement.kind !== 'ConstDeclaration') return;
-			constants.push(statement);
-			for (const item of statement.declarators) named.add(item.name.name.toLowerCase());
-		});
-		const uses = namesIn(constants);
-		return {
-			key: `${own.module.name}:${procedure.span.start.offset}`,
-			module: { ...own.module, kind: 'standard', source: own.source },
-			constants: constants.map((node) => slice(own.module.source, node)).join('\r\n'),
-			resolve(names, locals) {
-				const needed = new Set<Entry>();
-				const check = (name: string): string | undefined => {
-					const key = name.toLowerCase();
-					if (locals.has(key) || named.has(key)) return;
-					if (RUN_STATE.has(key) || declared.has(key)) return name;
-					return shared(name, own);
-				};
-				const shared = (name: string, from: Entry): string | undefined => {
-					const key = name.toLowerCase();
-					if (from.constants.has(key)) return;
-					if (from.others.has(key)) return name;
-					const owner = entries.find((e) => e.constants.get(key));
-					if (owner) needed.add(owner);
-					else if (entries.some((e) => e.others.get(key) || e.module.name.toLowerCase() === key))
-						return name;
-					return;
-				};
-				for (const name of [...names, ...uses]) {
-					const unavailable = check(name);
-					if (unavailable) return { unavailable };
-				}
-				for (const name of own.uses) shared(name, own);
-				// A Set visits what is added while it is walked.
-				for (const entry of needed) for (const name of entry.uses) shared(name, entry);
-				needed.delete(own);
-				return {
-					modules: Array.from(needed, (entry) => ({ ...entry.module, source: entry.source })),
-				};
-			},
-		};
+		let scope = this.#frames.get(procedure);
+		if (!scope) this.#frames.set(procedure, (scope = scopeOf(entries, own, procedure)));
+		return scope;
 	}
+}
+
+function scopeOf(
+	entries: readonly Entry[],
+	own: Entry,
+	procedure: ProcedureDeclaration,
+): FrameScope {
+	/** Declared names, and whether each is a Variant. */
+	const declared = new Map<string, boolean>();
+	const variant = ({ name, suffix }: NameRef, as: AsClause | null = null) =>
+		as ? as.type.builtin === 'Variant' : !suffix && !own.typed.has(name.charAt(0).toLowerCase());
+	const add = (name: NameRef, as: AsClause | null) =>
+		declared.set(name.name.toLowerCase(), variant(name, as));
+	if (procedure.procedureKind !== 'Sub') add(procedure.name, procedure.returnType);
+	for (const item of procedure.parameters) add(item.name, item.asClause);
+	const named = new Map<string, Constant>();
+	forEachStatement(procedure.body, (statement) => {
+		if (statement.kind === 'VariableDeclaration')
+			for (const item of statement.declarators) add(item.name, item.asClause);
+		if (statement.kind === 'ConstDeclaration') declare(named, own.module.source, statement);
+	});
+	// An undeclared variable has the type its first use gives it.
+	const implicit = new Map<string, NameRef>();
+	const pending: Node[] = [...procedure.body];
+	while (pending.length) {
+		const node = pending.pop()! as Node | Expression;
+		if (node.kind === 'Name') {
+			const { name } = node as NameExpression;
+			const key = name.name.toLowerCase();
+			const first = implicit.get(key);
+			if (!first || name.span.start.offset < first.span.start.offset) implicit.set(key, name);
+		} else forEachChild(node, (child) => pending.push(child));
+	}
+	return {
+		key: `${own.module.name}:${procedure.span.start.offset}`,
+		typeOf({ name, vt }) {
+			const key = name.toLowerCase();
+			const first = implicit.get(key);
+			const any = declared.get(key) ?? (!first || variant(first));
+			return (!any && TYPES[vt]) || 'Variant';
+		},
+		resolve(names, locals) {
+			const used = new Set<string>();
+			const mine = new Set<Constant>();
+			const needed = new Map<Entry, Set<Constant>>([[own, new Set()]]);
+			// What a constant needs is added while the list is walked.
+			const pending = names.map((path) => ({ path, from: own, inside: true }));
+			const take = (set: Set<Constant>, constant: Constant, from: Entry, inside = false) => {
+				if (set.has(constant)) return;
+				set.add(constant);
+				for (const path of namesIn([constant.node])) pending.push({ path, from, inside });
+			};
+			for (const { path, from, inside } of pending) {
+				const [name, member] = path;
+				const key = name.toLowerCase();
+				if (inside) {
+					const constant = named.get(key);
+					if (locals.has(key)) used.add(key);
+					else if (constant) take(mine, constant, own, true);
+					else if (RUN_STATE.has(key) || declared.has(key)) return { unavailable: name };
+					if (locals.has(key) || constant) continue;
+				}
+				const shared = (entry: Entry, constant: Constant) => {
+					const set = needed.get(entry) ?? new Set();
+					needed.set(entry, set);
+					take(set, constant, entry);
+				};
+				const constant = from.constants.get(key);
+				if (constant) {
+					shared(from, constant);
+					continue;
+				}
+				if (from.others.has(key)) return { unavailable: name };
+				const owner = entries.find((e) => e.constants.get(key)?.global);
+				if (owner) {
+					shared(owner, owner.constants.get(key)!);
+					continue;
+				}
+				const module = entries.find((e) => e.module.name.toLowerCase() === key);
+				const qualified = member && module?.constants.get(member.toLowerCase());
+				if (module && qualified && (qualified.global || module === from)) shared(module, qualified);
+				else if (module) return { unavailable: member ? `${name}.${member}` : name };
+				else if (entries.some((e) => e.others.get(key))) return { unavailable: name };
+			}
+			const [module, ...modules] = Array.from(needed, ([entry, constants]) => ({
+				...entry.module,
+				source: [...entry.options, ...lines(constants)].join('\r\n'),
+			}));
+			return {
+				used,
+				module: { ...module!, kind: 'standard' },
+				constants: lines(mine).join('\r\n'),
+				modules,
+			};
+		},
+	};
 }

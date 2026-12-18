@@ -283,8 +283,9 @@ The editor remembers up to 64 watches and 1,024 breakpoints for this project
 session. Values are available only during a pause.
 
 Watches never change the macro or the document. An expression works on copies of
-the selected procedure's scalar variables, with the project's constants and VBA's
-own functions. It cannot call the project's procedures: a watch on a procedure
+the selected procedure's scalar variables, with their declared types, so it compares
+and overflows as it would in the macro. It can also use the project's constants
+(`Module1.Limit` too) and VBA's own functions. It cannot call the project's procedures: a watch on a procedure
 with side effects would run it again at every pause, so the watch says the name
 is not available instead. Module variables, objects, arrays, text over 256
 characters, `Err` and `Rnd` are refused the same way. One pause may spend a second on
