@@ -263,6 +263,35 @@ test('selects a particular search result with Arrow keys and Enter', async ({ pa
 	await expect(search).toHaveValue('');
 });
 
+test('incoming messages do not retarget the focused search result', async ({ page, context }) => {
+	const room = `search-live-focus-${Date.now()}`;
+	await page.goto(`/?local=1&name=Ada&room=${room}`);
+	const peer = await context.newPage();
+	await peer.goto(`/?local=1&name=Bob&room=${room}`);
+	const composer = peer.getByRole('textbox', { name: 'Message', exact: true });
+	await composer.fill('Delivery plan for Friday');
+	await composer.press('Enter');
+
+	const search = page.getByRole('searchbox', { name: 'Search messages', exact: true });
+	const results = page.getByRole('list', { name: 'Search results', exact: true });
+	const friday = results.getByRole('button', { name: /Delivery plan for Friday/u });
+	await search.fill('Delivery plan');
+	await expect(friday).toBeVisible();
+	await search.press('ArrowDown');
+	await expect(friday).toBeFocused();
+
+	await composer.fill('Delivery plan for Monday');
+	await composer.press('Enter');
+	await expect(results.getByRole('button').first()).toContainText('Delivery plan for Monday');
+	await expect(friday).toBeFocused();
+	await page.keyboard.press('Enter');
+
+	const thread = page.getByRole('complementary', { name: 'Thread', exact: true });
+	const message = thread.locator('[data-message-id]', { hasText: 'Delivery plan for Friday' });
+	await expect(message).toBeFocused();
+	await expect(search).toHaveValue('');
+});
+
 test('finds a shared filename and opens its owning reply from the keyboard', async ({ page }) => {
 	await page.goto(`/?local=1&name=Ada&room=search-attachments-${Date.now()}`);
 	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible({

@@ -3,6 +3,7 @@
 // file only decides what is on screen (`render`) and forwards user intent to client actions.
 import { definer } from '../../registry';
 import { type LitElement, html, nothing, unsafeCSS, type PropertyValues } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import { withTokens } from '../../base';
 import { TeamsLitElement } from '../i18n/lit-element';
 import { describeActivityIn } from '../i18n/describe';
@@ -1078,7 +1079,9 @@ export class TeamsApp extends TeamsLitElement {
 									${
 										noSearchResults
 											? html`<li class="none" aria-hidden="true">${this.t('search.none')}</li>`
-											: s.searchResults.map(
+											: repeat(
+													s.searchResults,
+													(h) => `${h.channelId}:${h.message.id}`,
 													(h) =>
 														html`<li>
 															<button

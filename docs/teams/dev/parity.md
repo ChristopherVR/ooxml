@@ -110,6 +110,13 @@ thread opener. Unsent draft text stays available when the thread is reopened. Es
 the mention picker or cancels an active edit first, and does not close the thread during text
 composition.
 
+## Workspace search keyboard focus
+
+[Microsoft Teams search](https://support.microsoft.com/en-us/teams/chat/search-for-messages-and-more-in-microsoft-teams)
+lets you choose a result to view its message. In OpenTeams, Arrow keys move through the live
+results and Enter opens the focused message. If a newer match appears, it does not change which
+message has keyboard focus.
+
 ## Mentions, activity and notifications
 
 - **@mentions.** Typing `@` in the composer opens a people picker (people who wrote in the
