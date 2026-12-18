@@ -82,8 +82,13 @@ function makeContainer(width: number, height: number): HTMLElement {
 	return el;
 }
 
+// The worker is shared with other test files, which need the real one back.
+const ownMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+
 afterEach(() => {
 	vi.unstubAllGlobals();
+	if (ownMatchMedia) Object.defineProperty(window, 'matchMedia', ownMatchMedia);
+	else Reflect.deleteProperty(window, 'matchMedia');
 });
 
 describe('useIsMobile', () => {
