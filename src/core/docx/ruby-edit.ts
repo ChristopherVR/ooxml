@@ -1,6 +1,7 @@
 // Making, restyling and taking apart a phonetic guide (`w:ruby`). `ruby.ts` reads and writes one
 // and edits its text; this adds what Home > Phonetic Guide needs. Every function returns a new
 // guide parsed back from the changed source XML, so the model never holds a value the file cannot.
+import { orderChildren, RPR_ORDER } from './element-order';
 import { isStRubyAlign, type StRubyAlign } from './generated/wml-simple-types';
 import type { TextRun } from './model';
 import { parseRuby, RUBY_MAX_POINTS, type RubyGuide } from './ruby';
@@ -89,8 +90,22 @@ function applyOptions(doc: XmlDocument, node: XmlElement, options: RubyOptions):
 		setVal(doc, props, 'lid', options.language);
 	}
 	orderPr(props);
+	if (options.sizePt !== undefined) setReadingSize(doc, node, options.sizePt);
 	if (options.fontFamily !== undefined && first(node, 'rt'))
 		setReadingFont(doc, node, options.fontFamily);
+}
+
+/** Word draws the reading at the `w:sz` of its runs, whatever `w:hps` says; it writes both alike. */
+function setReadingSize(doc: XmlDocument, node: XmlElement, sizePt: number): void {
+	const rt = first(node, 'rt');
+	for (const run of rt ? children(rt, 'r') : []) {
+		let props = first(run, 'rPr');
+		if (!props) run.insertBefore((props = makeW(doc, 'rPr')), run.firstChild);
+		const size = halfPointsOf(sizePt, 1, 'sizePt');
+		setVal(doc, props, 'sz', size);
+		if (first(props, 'szCs')) setVal(doc, props, 'szCs', size);
+		orderChildren(props, RPR_ORDER);
+	}
 }
 
 function setReadingFont(doc: XmlDocument, node: XmlElement, family: string): void {
@@ -117,7 +132,12 @@ function setReadingFont(doc: XmlDocument, node: XmlElement, family: string): voi
 function tierRun(doc: XmlDocument, text: string, format: Partial<TextRun> | undefined): XmlElement {
 	const run = makeW(doc, 'r');
 	const direct: Record<string, unknown> = {};
-	for (const key of DIRECT_RUN_PROPERTY_KEYS)
+	// The source XML carries what the model does not hold: a gradient fill, 3-D.
+	for (const key of [
+		...DIRECT_RUN_PROPERTY_KEYS,
+		'sourceRunPropertiesXml',
+		'restoredRunPropertiesXml',
+	] as const)
 		if (format?.[key] !== undefined) direct[key] = format[key];
 	writeRunPropertiesOf(doc, run, { text, ...direct });
 	const t = makeW(doc, 't');
@@ -129,9 +149,18 @@ function tierRun(doc: XmlDocument, text: string, format: Partial<TextRun> | unde
 }
 
 /**
+ * The size and offset Word 16 gives a guide over text of `baseSizePt`, measured from 8 to 72 pt:
+ * half the size in whole points, raised by one point less than it.
+ */
+export function rubyDefaults(baseSizePt: number): { sizePt: number; raisePt: number } {
+	const whole = Math.floor(baseSizePt);
+	return { sizePt: Math.max(1, whole / 2), raisePt: Math.max(0, whole - 1) };
+}
+
+/**
  * A new guide over `base`, whose base run has the formatting of the text it replaces. Word writes
- * every guide property; the ones not given are the usual: centred, a reading of half the base
- * size raised by the base size.
+ * every guide property; the ones not given are the usual: centred, at
+ * `rubyDefaults`.
  */
 export function createRubyGuide(
 	base: string,
@@ -143,24 +172,21 @@ export function createRubyGuide(
 	lineOf(annotation, 'reading');
 	const doc = parseXml(`<w:ruby xmlns:w="${WORD_NS}"/>`);
 	const node = doc.documentElement;
-	const baseSize = options.baseSizePt;
 	const props = makeW(doc, 'rubyPr');
 	node.appendChild(props);
 	const language = format?.eastAsiaLanguage ?? format?.language ?? 'en-US';
-	applyOptions(doc, node, {
-		alignment: 'center',
-		sizePt: Math.max(1, Math.round(baseSize) / 2),
-		raisePt: Math.round(baseSize),
-		language,
-		...options,
-	});
 	const rt = makeW(doc, 'rt');
 	rt.appendChild(tierRun(doc, annotation, undefined));
 	const rubyBase = makeW(doc, 'rubyBase');
 	rubyBase.appendChild(tierRun(doc, base, format));
 	node.appendChild(rt);
 	node.appendChild(rubyBase);
-	if (options.fontFamily) setReadingFont(doc, node, options.fontFamily);
+	applyOptions(doc, node, {
+		alignment: 'center',
+		...rubyDefaults(options.baseSizePt),
+		language,
+		...options,
+	});
 	const guide = parseRuby(parseXml(buildXml(node)).documentElement);
 	if (!guide) throw new Error('Cannot make a phonetic guide of this text.');
 	return guide;

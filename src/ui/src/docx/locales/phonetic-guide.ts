@@ -78,4 +78,11 @@ export const phoneticGuideStrings: readonly StringRow[] = [
 		'Desplazamiento de 0 a 1638 puntos, tamaño de 1 a 1638 puntos.',
 		'偏移量 0 至 1638 磅,字号 1 至 1638 磅。',
 	],
+	[
+		'This text has changed. Close this dialog, select the text again and repeat.',
+		'Ce texte a changé. Fermez cette boîte de dialogue, resélectionnez le texte et recommencez.',
+		'Dieser Text wurde geändert. Schließen Sie dieses Dialogfeld, markieren Sie den Text erneut und wiederholen Sie den Vorgang.',
+		'Este texto ha cambiado. Cierre este cuadro de diálogo, vuelva a seleccionar el texto y repita.',
+		'此文本已更改。请关闭此对话框,重新选择文本后重试。',
+	],
 ];

@@ -116,8 +116,14 @@ export interface LayoutRun extends NumberTypography {
 	rtl?: boolean;
 }
 
-/** Word's legacy text effects (`w:outline`, `w:shadow`, `w:emboss`, `w:imprint`). */
-export interface LayoutTextEffects {
+/**
+ * Word's legacy text effects (`w:outline`, `w:shadow`, `w:emboss`, `w:imprint`) and the `w14` ones
+ * a view draws, their colours resolved against the document's theme.
+ */
+export interface LayoutTextEffects extends Pick<
+	import('../model').TextRun,
+	'textShadow' | 'textGlow' | 'textFill' | 'textOutline'
+> {
 	outline?: true;
 	shadow?: true;
 	emboss?: true;

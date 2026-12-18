@@ -15,6 +15,7 @@ export {
 	createRubyGuide,
 	restyleRubyGuide,
 	rubyBaseRuns,
+	rubyDefaults,
 	RUBY_MAX_TEXT,
 	type RubyOptions,
 } from './ruby-edit';

@@ -1,0 +1,40 @@
+/* Home > Text Effects and Typography; loaded with the dialog. */
+.dve-effects-gallery {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+}
+.dve-effects-gallery button {
+	min-height: 34px;
+	padding: 4px 8px;
+	border: 1px solid var(--line);
+	border-radius: var(--dve-radius, var(--office-radius, 4px));
+	background: var(--surface);
+	color: var(--ink);
+	font: inherit;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+.dve-effects-gallery button:hover {
+	border-color: var(--word);
+}
+.dve-effects-gallery button[aria-pressed='true'] {
+	border-color: var(--word);
+	box-shadow: inset 0 0 0 1px var(--word);
+	font-weight: 600;
+}
+/* A long option (ligatures) must not push its list over the next one. */
+.dve-effects-dialog label {
+	min-width: 0;
+	align-content: end;
+}
+.dve-effects-dialog select {
+	width: 100%;
+	min-width: 0;
+}
+@media (forced-colors: active) {
+	.dve-effects-gallery button[aria-pressed='true'] {
+		outline: 2px solid Highlight;
+		outline-offset: -3px;
+	}
+}

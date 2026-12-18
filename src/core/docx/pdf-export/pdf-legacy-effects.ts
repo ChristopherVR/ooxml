@@ -18,6 +18,12 @@ export interface LegacyEffectLayer {
 	outlined?: true;
 }
 
+/** Whether a run has a toggle effect; the `w14` ones are not drawn in a PDF. */
+export const hasLegacyEffects = (
+	effects: LayoutTextEffects | undefined,
+): effects is LayoutTextEffects =>
+	!!effects && !!(effects.outline || effects.shadow || effects.emboss || effects.imprint);
+
 /** Outline pen width in px (0.14 pt). */
 export const LEGACY_OUTLINE_WIDTH_PX = (0.14 * 4) / 3;
 const STEP_PT = 72 / 600;

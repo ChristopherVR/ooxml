@@ -1,8 +1,9 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { createDocument, loadDocx, saveDocx, type DocumentModel } from './index';
+import { createDocument, loadDocx, saveDocx, type DocumentModel, type TextRun } from './index';
 import { expectParagraph } from './test-support/access';
 import { WORD_2010_NS } from './ligatures';
+import { isEffectOff } from './text-effect-color';
 import { WORD_NS } from './xml';
 
 const W14 = `xmlns:w14="${WORD_2010_NS}"`;
@@ -77,7 +78,7 @@ describe('text effects read from a file', () => {
 		const run = firstRun(model);
 		expect(run.textFill).toEqual({ custom: true });
 		expect(run.textOutline).toEqual({ widthEmu: 20802600, custom: true });
-		expect(run.textShadow).toEqual({ blurRad: 20802600, dist: 0, dir: 21600000 });
+		expect(run.textShadow).toMatchObject({ blurRad: 20802600, dist: 0, dir: 21600000 });
 		expect(run.textGlow).toEqual({ rad: 0 });
 		expect(run.textReflection).toMatchObject({ sy: 1000000, endPos: 100000 });
 		expect(run.stylisticSets).toHaveLength(20);
@@ -160,5 +161,91 @@ describe('text effects written to a file', () => {
 		const xml = await xmlOf(await save(model));
 		expect(xml).not.toContain('w14:glow');
 		expect(xml).toContain('<w14:gradFill/>');
+	});
+
+	it('writes every attribute Word writes: it draws nothing where the scale is missing', async () => {
+		const model = createDocument();
+		model.blocks = [
+			{
+				type: 'paragraph',
+				id: 'p',
+				runs: [
+					{
+						text: 'x',
+						textShadow: {
+							...{ blurRad: 0, dist: 38100, dir: 2700000 },
+							color: { srgb: '000000', alpha: 60000 },
+						},
+						textReflection: { blurRad: 6350, dist: 0, endPos: 45500, sy: -100000 },
+						textOutline: { widthEmu: 9525, color: { scheme: 'accent1' } },
+					},
+				],
+			},
+		];
+		const xml = await xmlOf(await saveDocx(model));
+		// As Word 16 saves the same effects.
+		expect(xml).toContain(
+			'<w14:shadow w14:blurRad="0" w14:dist="38100" w14:dir="2700000" w14:sx="100000" w14:sy="100000" w14:kx="0" w14:ky="0" w14:algn="tl"><w14:srgbClr w14:val="000000"><w14:alpha w14:val="60000"/></w14:srgbClr></w14:shadow>',
+		);
+		expect(xml).toContain(
+			'<w14:reflection w14:blurRad="6350" w14:stA="52000" w14:stPos="0" w14:endA="300" w14:endPos="45500" w14:dist="0" w14:dir="5400000" w14:fadeDir="5400000" w14:sx="100000" w14:sy="-100000" w14:kx="0" w14:ky="0" w14:algn="bl"/>',
+		);
+		expect(xml).toContain(
+			'<w14:textOutline w14:w="9525" w14:cap="rnd" w14:cmpd="sng" w14:algn="ctr"><w14:solidFill><w14:schemeClr w14:val="accent1"/></w14:solidFill><w14:prstDash w14:val="solid"/><w14:round/></w14:textOutline>',
+		);
+	});
+
+	it('keeps the dash, join, cap, compound and colour modifiers when the width changes', async () => {
+		const { model, save } = await open(
+			`<w14:textOutline w14:w="9525" w14:cap="sq" w14:cmpd="dbl" w14:algn="in"><w14:solidFill><w14:schemeClr w14:val="accent2"><w14:satMod w14:val="175000"/><w14:lumMod w14:val="75000"/><w14:alpha w14:val="60000"/></w14:schemeClr></w14:solidFill><w14:prstDash w14:val="sysDot"/><w14:miter w14:lim="800000"/></w14:textOutline>`,
+		);
+		const run = firstRun(model);
+		run.textOutline = { ...run.textOutline!, widthEmu: 19050 };
+		expect(await xmlOf(await save(model))).toContain(
+			'<w14:textOutline w14:w="19050" w14:cap="sq" w14:cmpd="dbl" w14:algn="in"><w14:solidFill><w14:schemeClr w14:val="accent2"><w14:satMod w14:val="175000"/><w14:lumMod w14:val="75000"/><w14:alpha w14:val="60000"/></w14:schemeClr></w14:solidFill><w14:prstDash w14:val="sysDot"/><w14:miter w14:lim="800000"/></w14:textOutline>',
+		);
+	});
+
+	it('changes the width of a gradient outline and keeps the gradient', async () => {
+		const { model, save } = await open(
+			`<w14:textOutline w14:w="9525"><w14:gradFill><w14:gsLst/></w14:gradFill></w14:textOutline>`,
+		);
+		const run = firstRun(model);
+		run.textOutline = { ...run.textOutline!, widthEmu: 19050 };
+		const xml = await xmlOf(await save(model));
+		expect(xml).toContain('<w14:textOutline w14:w="19050"><w14:gradFill><w14:gsLst/>');
+	});
+
+	it('reads what Word writes for no effect as off, and writes the same', async () => {
+		const off: Partial<TextRun> = {
+			textShadow: { blurRad: 0, dist: 0, dir: 0, none: true, color: { srgb: '000000' } },
+			textGlow: { rad: 0 },
+			textReflection: { blurRad: 0, dist: 0, endPos: 0, sy: 0, none: true },
+			textOutline: { widthEmu: 9525, none: true },
+		};
+		const model = createDocument();
+		model.blocks = [{ type: 'paragraph', id: 'p', runs: [{ text: 'x', ...off }] }];
+		const bytes = await saveDocx(model);
+		const run = firstRun((await loadDocx(bytes)).model);
+		expect(run).toMatchObject(off);
+		for (const effect of [run.textShadow, run.textGlow, run.textReflection, run.textOutline])
+			expect(isEffectOff(effect)).toBe(true);
+		const xml = await xmlOf(bytes);
+		// As Word 16 saves an effect of a style that is turned off on the text.
+		expect(xml).toContain(
+			'<w14:shadow w14:blurRad="0" w14:dist="0" w14:dir="0" w14:sx="0" w14:sy="0" w14:kx="0" w14:ky="0" w14:algn="none"><w14:srgbClr w14:val="000000"/></w14:shadow>',
+		);
+		expect(xml).toContain(
+			'<w14:reflection w14:blurRad="0" w14:stA="0" w14:stPos="0" w14:endA="0" w14:endPos="0" w14:dist="0" w14:dir="0" w14:fadeDir="0" w14:sx="0" w14:sy="0" w14:kx="0" w14:ky="0" w14:algn="none"/>',
+		);
+		expect(xml).toContain('<w14:noFill/>');
+	});
+
+	it('writes a visible effect anew over one that was off', async () => {
+		const { model, save } = await open(
+			'<w14:shadow w14:blurRad="0" w14:dist="0" w14:dir="0" w14:sx="0" w14:sy="0" w14:kx="0" w14:ky="0" w14:algn="none"><w14:srgbClr w14:val="000000"/></w14:shadow>',
+		);
+		firstRun(model).textShadow = { blurRad: 0, dist: 9, dir: 0, color: { srgb: '000000' } };
+		expect(await xmlOf(await save(model))).toContain('w14:sx="100000"');
 	});
 });

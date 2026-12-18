@@ -53,6 +53,7 @@ const ERRORS = {
 	tooMany: 'Select no more than 50 characters or words.',
 	empty: 'Select text within one paragraph, or an existing guide.',
 	reading: 'A reading is one line of up to 100 characters.',
+	moved: 'This text has changed. Close this dialog, select the text again and repeat.',
 	numbers: 'Offset 0 to 1638 points, size 1 to 1638 points.',
 } as const;
 
@@ -144,6 +145,7 @@ export function createPhoneticGuideDialog(
 	const submit = (readings = inputs.map((input) => input.value)) => {
 		const view = getView();
 		if (!view?.editable || !session) return close();
+		if (recordsChanges()) return show('tracked');
 		const history = getHistoryView() ?? view;
 		history.dispatch(closeHistory(history.state.tr));
 		const problem = applyGuides(view, session, readings, changes());
@@ -170,6 +172,15 @@ export function createPhoneticGuideDialog(
 	size.addEventListener('input', () => mark('size'));
 	font.addEventListener('input', () => mark('font'));
 	onDialogDismiss(element, close);
+	// Enter and Escape of an IME composition take or drop its text; neither is for the dialog. In the
+	// capture phase: the frame closes on Escape before the listener below.
+	element.addEventListener(
+		'keydown',
+		(event) => {
+			if (event.isComposing || event.keyCode === 229) event.stopPropagation();
+		},
+		true,
+	);
 	element.addEventListener('keydown', (event) => {
 		if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
 			event.preventDefault();

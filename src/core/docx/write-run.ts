@@ -2,22 +2,12 @@
 import { keptAlternates } from './alternate-text';
 import { writeRuby } from './ruby';
 import { orderChildren, RPR_ORDER } from './element-order';
-import { writeLigatures } from './ligatures';
-import { writeNumberTypography } from './number-typography';
-import { TEXT_EFFECT_KEYS, writeTextEffects } from './text-effects';
+import { writeTextEffects } from './text-effects';
 import type { ParagraphStyleCatalog, TextRun } from './model';
-import {
-	children,
-	first,
-	importElement,
-	makeW,
-	type XmlDocument,
-	type XmlElement,
-	WORD_NS,
-} from './xml';
+import { first, importElement, makeW, type XmlDocument, type XmlElement, WORD_NS } from './xml';
 import { writeBorderSide } from './table-defaults';
-import { setExtendedRunProperties } from './write-run-extra';
-import { fractionToThemeByte } from './theme-color';
+import { replaceProperty, type Attributes } from './replace-property';
+import { setExtendedRunProperties, themeAttributes } from './write-run-extra';
 import { THEME_FONT_ATTRIBUTES } from './theme-model';
 import { createImageRun } from './write-drawing';
 import type { RelationshipAllocator } from './relationship-allocator';
@@ -38,41 +28,6 @@ import {
 function setAttribute(element: XmlElement, local: string, value: string): void {
 	element.setAttributeNS(WORD_NS, `w:${local}`, value);
 }
-function removeChildren(element: XmlElement, local: string): void {
-	for (const child of children(element, local)) element.removeChild(child);
-}
-/** Writes a toggle property: on, explicitly off (`w:val="0"`, which cancels a style), or absent. */
-export function setToggle(
-	doc: XmlDocument,
-	props: XmlElement,
-	local: string,
-	value: boolean | undefined,
-): void {
-	removeChildren(props, local);
-	if (value === undefined) return;
-	const element = makeW(doc, local);
-	if (!value) setAttribute(element, 'val', '0');
-	props.appendChild(element);
-}
-
-function setBooleanAttribute(
-	doc: XmlDocument,
-	props: XmlElement,
-	local: string,
-	value: boolean | undefined,
-): void {
-	let element = first(props, local);
-	if (value === undefined) {
-		removeChildren(props, local);
-		return;
-	}
-	if (!element) {
-		element = makeW(doc, local);
-		props.appendChild(element);
-	}
-	setAttribute(element, 'val', value ? '1' : '0');
-}
-
 function setLanguageAttribute(
 	doc: XmlDocument,
 	props: XmlElement,
@@ -103,146 +58,36 @@ export function setRunProperties(
 ): void {
 	let props = first(runNode, 'rPr');
 	const changed = (key: keyof TextRun): boolean => runPropertyChanged(run, base, key);
-	if (
-		!props &&
-		(run.formatRevision?.kind === 'formatChange' ||
-			run.revision?.kind === 'formatChange' ||
-			[
-				run.bold,
-				run.italic,
-				run.underline,
-				run.strike,
-				run.caps,
-				run.smallCaps,
-				run.doubleStrike,
-				run.outline,
-				run.shadow,
-				run.emboss,
-				run.imprint,
-				run.vanish,
-				run.noProof,
-			].some((value) => value !== undefined) ||
-			run.highlight ||
-			run.verticalAlign ||
-			run.language !== undefined ||
-			run.eastAsiaLanguage !== undefined ||
-			run.bidiLanguage !== undefined ||
-			run.rtl !== undefined ||
-			run.fontSize ||
-			run.fontFamily ||
-			run.fontFamilyHAnsi ||
-			run.fontFamilyEastAsia ||
-			run.fontHint ||
-			run.fontFamilyComplexScript ||
-			run.fontSizeComplexScript !== undefined ||
-			run.boldComplexScript !== undefined ||
-			run.italicComplexScript !== undefined ||
-			run.forceComplexScript !== undefined ||
-			run.color ||
-			run.colorTheme ||
-			run.style ||
-			run.caps ||
-			run.smallCaps ||
-			run.doubleStrike ||
-			run.vanish ||
-			run.underlineStyle ||
-			run.characterSpacingTwips !== undefined ||
-			run.textScalePercent !== undefined ||
-			run.fitText !== undefined ||
-			run.emphasis !== undefined ||
-			run.eastAsianLayout !== undefined ||
-			run.ligatures !== undefined ||
-			run.numSpacing !== undefined ||
-			run.numForm !== undefined ||
-			TEXT_EFFECT_KEYS.some((key) => run[key] !== undefined) ||
-			run.kerningHalfPoints !== undefined ||
-			run.positionHalfPoints !== undefined ||
-			run.textBorder ||
-			run.shadingFill ||
-			run.shadingThemeFill ||
-			run.fontTheme)
-	) {
+	// Taken away again at the end when nothing is written.
+	if (!props) {
 		props = makeW(doc, 'rPr');
 		runNode.insertBefore(props, runNode.firstChild);
 	}
-	if (!props) return;
 	if (updateRevision) writeRunFormatRevision(doc, props, run.formatRevision ?? run.revision);
-	if (changed('bold')) setToggle(doc, props, 'b', run.bold);
-	if (changed('italic')) setToggle(doc, props, 'i', run.italic);
-	if (changed('boldComplexScript')) setToggle(doc, props, 'bCs', run.boldComplexScript);
-	if (changed('italicComplexScript')) setToggle(doc, props, 'iCs', run.italicComplexScript);
-	if (changed('forceComplexScript')) setToggle(doc, props, 'cs', run.forceComplexScript);
-	if (changed('fontSizeComplexScript')) {
-		removeChildren(props, 'szCs');
-		if (run.fontSizeComplexScript !== undefined) {
-			const size = makeW(doc, 'szCs');
-			setAttribute(size, 'val', String(Math.round(run.fontSizeComplexScript * 2)));
-			props.appendChild(size);
-		}
-	}
-	if (changed('strike')) {
-		setToggle(doc, props, 'strike', run.strike);
-		// Single and double strikethrough are exclusive in Word's UI.
-		if (run.strike && !run.doubleStrike) removeChildren(props, 'dstrike');
-	}
-	if (changed('noProof')) setToggle(doc, props, 'noProof', run.noProof);
 	if (
 		changed('underline') ||
 		changed('underlineStyle') ||
 		changed('underlineColor') ||
 		changed('underlineColorTheme')
 	) {
-		removeChildren(props, 'u');
-		if (run.underline === false) {
-			const none = makeW(doc, 'u');
-			setAttribute(none, 'val', 'none');
-			props.appendChild(none);
-		} else if (run.underline) {
-			const underline = makeW(doc, 'u');
-			setAttribute(underline, 'val', run.underlineStyle ?? 'single');
-			if (run.underlineColor)
-				setAttribute(underline, 'color', run.underlineColor.replace(/^#/, ''));
-			const theme = run.underlineColorTheme;
-			if (theme) {
-				if (!run.underlineColor) setAttribute(underline, 'color', 'auto');
-				setAttribute(underline, 'themeColor', theme.token);
-				if (theme.tint !== undefined)
-					setAttribute(underline, 'themeTint', fractionToThemeByte(theme.tint));
-				if (theme.shade !== undefined)
-					setAttribute(underline, 'themeShade', fractionToThemeByte(theme.shade));
-			}
-			props.appendChild(underline);
-		}
-	}
-	if (changed('highlight')) {
-		removeChildren(props, 'highlight');
-		if (run.highlight) {
-			const highlight = makeW(doc, 'highlight');
-			setAttribute(highlight, 'val', run.highlight);
-			props.appendChild(highlight);
-		}
-	}
-	if (changed('verticalAlign')) {
-		removeChildren(props, 'vertAlign');
-		if (run.verticalAlign) {
-			const verticalAlign = makeW(doc, 'vertAlign');
-			setAttribute(verticalAlign, 'val', run.verticalAlign);
-			props.appendChild(verticalAlign);
-		}
+		const theme = run.underlineColorTheme;
+		replaceProperty(
+			doc,
+			props,
+			'u',
+			run.underline
+				? {
+						val: run.underlineStyle ?? 'single',
+						color: run.underlineColor ? run.underlineColor.replace(/^#/, '') : theme && 'auto',
+						...themeAttributes(theme, 'themeColor'),
+					}
+				: run.underline === false && { val: 'none' },
+		);
 	}
 	if (changed('language')) setLanguageAttribute(doc, props, 'val', run.language);
 	if (changed('eastAsiaLanguage'))
 		setLanguageAttribute(doc, props, 'eastAsia', run.eastAsiaLanguage);
 	if (changed('bidiLanguage')) setLanguageAttribute(doc, props, 'bidi', run.bidiLanguage);
-	if (changed('rtl')) setBooleanAttribute(doc, props, 'rtl', run.rtl);
-	if (changed('fontSize')) {
-		removeChildren(props, 'sz');
-		if (run.fontSize !== undefined) {
-			const size = makeW(doc, 'sz');
-			setAttribute(size, 'val', String(Math.round(run.fontSize * 2)));
-			props.appendChild(size);
-		}
-	}
 	if (
 		changed('fontFamily') ||
 		changed('fontFamilyHAnsi') ||
@@ -251,63 +96,45 @@ export function setRunProperties(
 		changed('fontFamilyComplexScript') ||
 		changed('fontHint')
 	) {
-		removeChildren(props, 'rFonts');
-		if (
-			run.fontFamily ||
-			run.fontTheme ||
-			run.fontFamilyEastAsia ||
-			run.fontFamilyComplexScript ||
-			run.fontHint
-		) {
-			const fonts = makeW(doc, 'rFonts');
-			if (run.fontFamily) {
-				setAttribute(fonts, 'ascii', run.fontFamily);
-				setAttribute(fonts, 'hAnsi', run.fontFamilyHAnsi ?? run.fontFamily);
-			}
-			if (run.fontFamilyEastAsia) setAttribute(fonts, 'eastAsia', run.fontFamilyEastAsia);
-			if (run.fontFamilyComplexScript) setAttribute(fonts, 'cs', run.fontFamilyComplexScript);
-			if (run.fontHint) setAttribute(fonts, 'hint', run.fontHint);
-			for (const script of ['ascii', 'hAnsi', 'eastAsia', 'cs'] as const) {
-				const ref = run.fontTheme?.[script];
-				const [attribute, suffix] = THEME_FONT_ATTRIBUTES[script];
-				if (ref) {
-					const name = ref === 'major' || ref === 'minor' ? `${ref}${suffix}` : ref;
-					setAttribute(fonts, attribute, name);
-				}
-			}
-			props.appendChild(fonts);
+		const fonts: Attributes = {
+			ascii: run.fontFamily || undefined,
+			hAnsi: run.fontFamily ? (run.fontFamilyHAnsi ?? run.fontFamily) : undefined,
+			eastAsia: run.fontFamilyEastAsia || undefined,
+			cs: run.fontFamilyComplexScript || undefined,
+			hint: run.fontHint,
+		};
+		for (const script of ['ascii', 'hAnsi', 'eastAsia', 'cs'] as const) {
+			const ref = run.fontTheme?.[script];
+			const [attribute, suffix] = THEME_FONT_ATTRIBUTES[script];
+			if (ref) fonts[attribute] = ref === 'major' || ref === 'minor' ? `${ref}${suffix}` : ref;
 		}
+		replaceProperty(
+			doc,
+			props,
+			'rFonts',
+			!!(run.fontTheme || Object.values(fonts).some(Boolean)) && fonts,
+		);
 	}
 	if (changed('color') || changed('colorTheme')) {
-		removeChildren(props, 'color');
 		// `w:color/@w:val` must be RRGGBB or `auto`; anything else (e.g. a CSS rgb()) is not written.
 		const hex = run.color && /^#?([0-9a-f]{6})$/i.exec(run.color)?.[1];
-		if (hex || run.color === 'auto' || run.colorTheme) {
-			const color = makeW(doc, 'color');
-			setAttribute(color, 'val', hex || 'auto');
-			if (run.colorTheme) {
-				setAttribute(color, 'themeColor', run.colorTheme.token);
-				if (run.colorTheme.tint !== undefined)
-					setAttribute(color, 'themeTint', fractionToThemeByte(run.colorTheme.tint));
-				if (run.colorTheme.shade !== undefined)
-					setAttribute(color, 'themeShade', fractionToThemeByte(run.colorTheme.shade));
-			}
-			props.appendChild(color);
-		}
+		replaceProperty(
+			doc,
+			props,
+			'color',
+			!!(hex || run.color === 'auto' || run.colorTheme) && {
+				val: hex || 'auto',
+				...themeAttributes(run.colorTheme, 'themeColor'),
+			},
+		);
 	}
 	if (changed('textBorder')) {
-		removeChildren(props, 'bdr');
-		if (run.textBorder) {
-			const edge = makeW(doc, 'bdr');
-			writeBorderSide(edge, run.textBorder);
-			props.appendChild(edge);
-		}
+		const edge = replaceProperty(doc, props, 'bdr', run.textBorder && {});
+		if (edge) writeBorderSide(edge, run.textBorder!);
 	}
-	setExtendedRunProperties(doc, props, run, base);
+	setExtendedRunProperties(doc, props, run, changed);
 	orderChildren(props, RPR_ORDER);
 	// w14:* run properties (MS-DOCX CT_RPr) come after the ECMA-376 w:* sequence.
-	if (changed('ligatures')) writeLigatures(doc, props, run.ligatures);
-	writeNumberTypography(doc, props, run, changed);
 	writeTextEffects(doc, props, run, changed);
 	if (!props.childNodes.length && !props.attributes.length) runNode.removeChild(props);
 }

@@ -3485,9 +3485,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       offset, font and size, a preview, Clear Reading and Remove Guide, in one undo step. An existing guide keeps
       its source XML (its `w:dirty`, run properties and base formatting); only the reading and the changed
       properties are rewritten. The button is disabled, and the command refused, under formatting protection.
+      A new guide has the size and offset Word 16 gives it (measured from 8 to 72 pt), a resized one the size
+      on its reading's runs too, and a gradient or 3-D base text keeps its effect. When another author types
+      meanwhile, the guide follows its text, or is refused with a message where the text itself changed.
       The editor has no reading dictionary, so every reading is typed (the dialog says so).
       Not done: it is refused while Track Changes records (no tracked guide is written), a selection across
-      paragraphs, grouping several characters under one reading, and a comparison with a file Word saves
+      paragraphs, and grouping several characters under one reading
       (`src/ui/src/docx/phonetic-guide.test.ts`, `e2e/docx/phonetic-guide.spec.ts`).
 - [x] **P2** Home > Text Effects and Typography (a dialog with six presets, and outline, shadow,
       reflection and glow levels, ligatures, number spacing, number form, one stylistic set and
@@ -3498,10 +3501,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       read bounded (20 stylistic sets, 1638 pt lengths); a gradient fill or outline, 3-D and anything else the
       model does not hold keeps its XML. A selection that differs shows blank, and only touched fields change.
       The button is disabled, and the command refused, under formatting protection.
-      Not done: a reflection is not drawn on the editing surface; Print Layout and PDF export do not draw
-      `w14` effects, stylistic sets or contextual alternates (the dialog says so); theme colours are drawn in
-      Office's default palette without luminance modifiers; stylistic sets are not applied in layout; no
-      custom colours, widths, angles or several sets at once; no comparison with a file Word saves
+      The XML has every attribute Word 16 writes, and Word shows all six presets (read through its object
+      model and from its PDF export); None and Clear turn off an effect that comes from a style as Word does.
+      The editing surface and Print Layout draw the fill, outline, shadow and glow in the document's theme
+      colours with their modifiers.
+      Not done: a reflection, a dash, a compound line and a shadow's scale are not drawn; PDF export draws no
+      `w14` effect; Print Layout and PDF export do not apply stylistic sets or contextual alternates (the
+      dialog says which); no custom colours, widths, angles or several sets at once
       (`src/core/docx/text-effects.test.ts`, `src/ui/src/docx/text-effects.test.ts`, `e2e/docx/text-effects.spec.ts`).
 - [ ] **P2** View: Window group; Review: Thesaurus, Translate, Block Authors, Hide Ink;
       Home: Enclosed Characters; Backstage: Share, Close.

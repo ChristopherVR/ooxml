@@ -1,7 +1,8 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { createDocument, loadDocx, saveDocx, resolveRunFormatting, type Ligatures } from './index';
-import { LIGATURE_VALUES, WORD_2010_NS, writeLigatures } from './ligatures';
+import { LIGATURE_VALUES, WORD_2010_NS } from './ligatures';
+import { writeTextEffects } from './text-effects';
 import { parseXml, WORD_NS } from './xml';
 import { runHasUnknownProperties } from './write-run-validation';
 import { parseRunProperties } from './run-properties';
@@ -16,7 +17,7 @@ describe('Office 2010 ligatures', () => {
 		const doc = parseXml(
 			`<w:rPr xmlns:w="${WORD_NS}" xmlns:w14="urn:existing" xmlns:mc="urn:other"/>`,
 		);
-		writeLigatures(doc, doc.documentElement, 'all');
+		writeTextEffects(doc, doc.documentElement, { ligatures: 'all' }, (key) => key === 'ligatures');
 		expect(doc.documentElement.lookupNamespaceURI('w14')).toBe('urn:existing');
 		expect(doc.documentElement.lookupNamespaceURI('mc')).toBe('urn:other');
 		expect(doc.documentElement.lookupNamespaceURI('w141')).toBe(WORD_2010_NS);

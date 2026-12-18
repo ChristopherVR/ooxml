@@ -82,9 +82,11 @@
 }
 .ribbon-combo.font-family-combo {
 	width: 132px;
+	min-width: 0;
 }
 .ribbon-combo.font-size-combo {
 	width: 58px;
+	margin-inline: 2px;
 }
 .ribbon-combo input {
 	flex: 1;

@@ -44,7 +44,11 @@ import { effectiveTextScalePercent } from '../simple-types';
 import type { WordFragmentPlacement } from './pdf-word-advances';
 import type { SmallCapsPdfLine } from './pdf-word-small-caps';
 import { paintFlatTextScene } from './pdf-text-scenes';
-import { LEGACY_OUTLINE_WIDTH_PX, legacyEffectLayers } from './pdf-legacy-effects';
+import {
+	hasLegacyEffects,
+	LEGACY_OUTLINE_WIDTH_PX,
+	legacyEffectLayers,
+} from './pdf-legacy-effects';
 import { shapeWordGlyphs } from './word-glyphs';
 
 export { cssRgba };
@@ -320,7 +324,7 @@ export class DocxPdfText {
 							part,
 						);
 				}
-			} else if (fragment.textEffects && !fragment.leader)
+			} else if (hasLegacyEffects(fragment.textEffects) && !fragment.leader)
 				for (const layer of legacyEffectLayers(fragment.textEffects, font.sizePx)) {
 					if (layer.outlined) {
 						const pen = cssRgba(fragment.color ?? '#000000');

@@ -20,79 +20,31 @@ import { isLigatures } from '../ligatures';
 import type { TextRun } from '../model';
 import { isNumberForm, isNumberSpacing } from '../number-typography';
 import { isWordUnderlineStyle } from '../underline';
-import { parseXml } from '../xml';
 import { controlFromValue } from './content-control-spans';
-
-/** A field's value as it may be kept, or undefined when it is not one. */
-type Reader = (value: unknown) => unknown;
+import {
+	each,
+	flag,
+	integer,
+	list,
+	matching,
+	object,
+	on,
+	oneOf,
+	text,
+	when,
+	within,
+	xml,
+	type Reader,
+} from './data-readers';
+import { TEXT_EFFECT_FIELDS } from './text-effect-data';
 
 const MAX_DATA = 4 * 1024 * 1024;
-const MAX_XML = 1024 * 1024;
-
-const flag: Reader = (value) => (typeof value === 'boolean' ? value : undefined);
-const on: Reader = (value) => (value === true ? true : undefined);
-const within =
-	(low: number, high: number): Reader =>
-	(value) =>
-		typeof value === 'number' && value >= low && value <= high ? value : undefined;
-const text =
-	(max: number): Reader =>
-	(value) =>
-		typeof value === 'string' && value.length <= max ? value : undefined;
-const oneOf =
-	(...values: readonly string[]): Reader =>
-	(value) =>
-		typeof value === 'string' && values.includes(value) ? value : undefined;
-const when =
-	(test: (value: unknown) => boolean): Reader =>
-	(value) =>
-		test(value) ? value : undefined;
-const matching =
-	(pattern: RegExp): Reader =>
-	(value) =>
-		typeof value === 'string' && pattern.test(value) ? value : undefined;
-const list =
-	(max: number, item: Reader): Reader =>
-	(value) =>
-		Array.isArray(value) && value.length <= max
-			? value.map(item).filter((entry) => entry !== undefined)
-			: undefined;
-
-/** An object rebuilt from `fields`, or undefined when a `required` one is missing. */
-const object =
-	(fields: Record<string, Reader>, required: readonly string[] = []): Reader =>
-	(value) => {
-		if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-		const clean: Record<string, unknown> = {};
-		for (const [key, read] of Object.entries(fields)) {
-			const kept = Object.hasOwn(value, key)
-				? read((value as Record<string, unknown>)[key])
-				: undefined;
-			if (kept !== undefined) clean[key] = kept;
-		}
-		return required.some((key) => clean[key] === undefined) ? undefined : clean;
-	};
-
-/** A property element kept as XML: what does not parse would make every later save fail. */
-const xml =
-	(root: string): Reader =>
-	(value) => {
-		if (typeof value !== 'string' || value.length > MAX_XML) return undefined;
-		try {
-			return parseXml(value).documentElement?.localName === root ? value : undefined;
-		} catch {
-			return undefined;
-		}
-	};
 
 const color = matching(/^(?:auto|#?[0-9a-f]{6})$/i);
 const name = text(255);
 const session = matching(/^[0-9a-f]{1,8}$/i);
-const integer: Reader = (value) =>
-	Number.isSafeInteger(value) && Math.abs(value as number) <= 2 ** 32 ? value : undefined;
 const points = within(0, 32_767);
 const twips = within(-1_000_000, 1_000_000);
-const emu = within(0, 2_147_483_647);
 const fraction = within(0, 1);
 
 const themeColor = object({ token: when(isStThemeColor), tint: fraction, shade: fraction }, [
@@ -127,8 +79,6 @@ const SHAPE_NUMBERS = [
 	...['extrusionHeight', 'z', 'contourWidth', 'bevelTopWidth', 'bevelTopHeight'],
 	...['bevelBottomWidth', 'bevelBottomHeight'],
 ];
-const each = (keys: readonly string[], read: Reader) =>
-	Object.fromEntries(keys.map((key) => [key, read]));
 const coordinate = within(-(2 ** 53), 2 ** 53);
 
 /** Every run property a copied run or inline object carries, with what it may hold. */
@@ -170,14 +120,7 @@ const FIELDS: { readonly [K in keyof TextRun]?: Reader } = {
 	ligatures: when(isLigatures),
 	numSpacing: when(isNumberSpacing),
 	numForm: when(isNumberForm),
-	textShadow: object({ blurRad: emu, dist: emu, dir: emu }, ['blurRad', 'dist', 'dir']),
-	textGlow: object({ rad: emu }, ['rad']),
-	textReflection: object({ blurRad: emu, dist: emu, endPos: emu, sy: integer }, [
-		'blurRad',
-		'dist',
-		'endPos',
-		'sy',
-	]),
+	...TEXT_EFFECT_FIELDS,
 	textScene3d: object(
 		{
 			scene: object({

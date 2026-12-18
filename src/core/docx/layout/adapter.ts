@@ -750,7 +750,7 @@ export function adaptDocumentModel(
 		if (formatting.textGlow !== undefined) adapted.textGlow = formatting.textGlow;
 		if (formatting.textReflection !== undefined) adapted.textReflection = formatting.textReflection;
 		if (formatting.textScene3d !== undefined) adapted.textScene3d = formatting.textScene3d;
-		const effects = layoutTextEffects(formatting);
+		const effects = layoutTextEffects(formatting, model.theme);
 		if (effects) adapted.textEffects = effects;
 		if (formatting.caps) adapted.capsLanguage = formatting.language ?? '';
 		if (model.autoHyphenation && formatting.language) adapted.language = formatting.language;

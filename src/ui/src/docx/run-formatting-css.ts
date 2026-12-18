@@ -56,13 +56,13 @@ export function runFormattingCss(
 	// The longhand: the font-variant shorthand would turn the run's ligatures back on (#444).
 	if (formatting.smallCaps) css.push('font-variant-caps:small-caps');
 	else if (direct.smallCaps) css.push('font-variant-caps:normal');
-	const effect = textEffectStyle(formatting);
-	if (effect) css.push(effect);
-	else if (
-		direct.outline === false ||
-		direct.shadow === false ||
-		direct.emboss === false ||
-		direct.imprint === false
+	const effect = textEffectStyle(formatting, theme);
+	if (
+		!effect &&
+		(direct.outline === false ||
+			direct.shadow === false ||
+			direct.emboss === false ||
+			direct.imprint === false)
 	)
 		css.push('text-shadow:none;-webkit-text-stroke:0;-webkit-text-fill-color:currentColor');
 	// A size can come from a collaboration peer: only a number may reach the CSS.
@@ -82,6 +82,8 @@ export function runFormattingCss(
 			? safeColor(resolveThemeColorReference(formatting.colorTheme, theme))
 			: undefined) ?? safeColor(formatting.color);
 	if (color) css.push(`color:${color}`);
+	// After the colour: a `w14:textFill` is what Word fills the text with.
+	if (effect) css.push(effect);
 	// Theme references repaint with the document theme; their cached colours sit on the marks.
 	if (theme) {
 		const underline =

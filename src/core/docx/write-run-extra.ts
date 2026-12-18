@@ -1,101 +1,91 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type { TextRun } from './model';
-import { children, makeW, type XmlDocument, type XmlElement, WORD_NS } from './xml';
+import { replaceProperty, replaceToggle, type Attributes } from './replace-property';
+import type { XmlDocument, XmlElement } from './xml';
 import { fractionToThemeByte } from './theme-color';
-import { runPropertyChanged } from './run-properties';
 import { writeEastAsianLayout } from './east-asian-layout';
 
-function setAttribute(element: XmlElement, local: string, value: string): void {
-	element.setAttributeNS(WORD_NS, `w:${local}`, value);
-}
-function removeChildren(element: XmlElement, local: string): void {
-	for (const child of children(element, local)) element.removeChild(child);
-}
-/** On, explicitly off (`w:val="0"`, cancelling a style), or absent. */
-function setToggle(
-	doc: XmlDocument,
-	props: XmlElement,
-	local: string,
-	value: boolean | undefined,
-): void {
-	removeChildren(props, local);
-	if (value === undefined) return;
-	const element = makeW(doc, local);
-	if (!value) setAttribute(element, 'val', '0');
-	props.appendChild(element);
+/** The attributes of a theme colour reference, under the names `color` and `shd` give them. */
+export function themeAttributes(theme: TextRun['colorTheme'], name: string): Attributes {
+	if (!theme) return {};
+	const byte = (part: number | undefined) =>
+		part === undefined ? undefined : fractionToThemeByte(part);
+	return {
+		[name]: theme.token,
+		[name.replace('Color', '') + 'Tint']: byte(theme.tint),
+		[name.replace('Color', '') + 'Shade']: byte(theme.shade),
+	};
 }
 
-/** Writes the run properties added for character styles, theming and table fidelity. */
+/** On, explicitly off (`w:val="0"`, cancelling a style), or absent. */
+const TOGGLES: [key: keyof TextRun, local: string][] = [
+	['bold', 'b'],
+	['italic', 'i'],
+	['boldComplexScript', 'bCs'],
+	['italicComplexScript', 'iCs'],
+	['forceComplexScript', 'cs'],
+	['strike', 'strike'],
+	['noProof', 'noProof'],
+	['caps', 'caps'],
+	['smallCaps', 'smallCaps'],
+	['doubleStrike', 'dstrike'],
+	['outline', 'outline'],
+	['shadow', 'shadow'],
+	['emboss', 'emboss'],
+	['imprint', 'imprint'],
+	['snapToGrid', 'snapToGrid'],
+	['vanish', 'vanish'],
+];
+/** Properties that are one `w:val`; `scale` turns a model number into the file's whole number. */
+const VALUES: [key: keyof TextRun, local: string, scale?: number][] = [
+	['style', 'rStyle'],
+	['fontSize', 'sz', 2],
+	['fontSizeComplexScript', 'szCs', 2],
+	['highlight', 'highlight'],
+	['verticalAlign', 'vertAlign'],
+	['textScalePercent', 'w'],
+	['emphasis', 'em'],
+	['kerningHalfPoints', 'kern'],
+	['positionHalfPoints', 'position'],
+	['characterSpacingTwips', 'spacing', 1],
+];
+
+/** Writes the run properties that are a toggle, one value or a small set of attributes. */
 export function setExtendedRunProperties(
 	doc: XmlDocument,
 	props: XmlElement,
 	run: TextRun,
-	base?: TextRun,
+	changed: (key: keyof TextRun) => boolean,
 ): void {
-	const changed = (key: keyof TextRun): boolean => runPropertyChanged(run, base, key);
-	if (changed('style')) {
-		removeChildren(props, 'rStyle');
-		if (run.style) {
-			const style = makeW(doc, 'rStyle');
-			setAttribute(style, 'val', run.style);
-			props.insertBefore(style, props.firstChild);
-		}
-	}
-	if (changed('caps')) setToggle(doc, props, 'caps', run.caps);
-	if (changed('smallCaps')) setToggle(doc, props, 'smallCaps', run.smallCaps);
-	if (changed('doubleStrike')) setToggle(doc, props, 'dstrike', run.doubleStrike);
-	for (const key of ['outline', 'shadow', 'emboss', 'imprint'] as const)
-		if (changed(key)) setToggle(doc, props, key, run[key]);
-	if (changed('snapToGrid')) setToggle(doc, props, 'snapToGrid', run.snapToGrid);
-	if (changed('vanish')) setToggle(doc, props, 'vanish', run.vanish);
-	for (const [key, local] of [
-		['textScalePercent', 'w'],
-		['emphasis', 'em'],
-		['kerningHalfPoints', 'kern'],
-		['positionHalfPoints', 'position'],
-	] as const) {
+	const replace = (local: string, attributes: Attributes | false | undefined) =>
+		replaceProperty(doc, props, local, attributes);
+	// Single and double strikethrough are exclusive in Word's UI.
+	if (changed('strike') && run.strike && !run.doubleStrike) replace('dstrike', undefined);
+	for (const [key, local] of TOGGLES)
+		if (changed(key)) replaceToggle(doc, props, local, run[key] as boolean | undefined);
+	for (const [key, local, scale] of VALUES) {
 		if (!changed(key)) continue;
-		removeChildren(props, local);
-		if (run[key] === undefined) continue;
-		const element = makeW(doc, local);
-		setAttribute(element, 'val', String(run[key]));
-		props.appendChild(element);
+		const value = run[key] as string | number | undefined;
+		replace(
+			local,
+			value !== undefined &&
+				value !== '' && { val: scale ? Math.round((value as number) * scale) : value },
+		);
 	}
+	if (changed('rtl')) replace('rtl', run.rtl !== undefined && { val: run.rtl ? '1' : '0' });
 	if (changed('eastAsianLayout')) {
-		removeChildren(props, 'eastAsianLayout');
+		replace('eastAsianLayout', undefined);
 		if (run.eastAsianLayout) props.appendChild(writeEastAsianLayout(doc, run.eastAsianLayout));
 	}
-	if (changed('fitText')) {
-		removeChildren(props, 'fitText');
-		if (run.fitText) {
-			const fit = makeW(doc, 'fitText');
-			setAttribute(fit, 'val', String(run.fitText.widthTwips));
-			if (run.fitText.id !== undefined) setAttribute(fit, 'id', String(run.fitText.id));
-			props.appendChild(fit);
-		}
-	}
-	if (changed('characterSpacingTwips')) {
-		removeChildren(props, 'spacing');
-		if (run.characterSpacingTwips !== undefined) {
-			const spacing = makeW(doc, 'spacing');
-			setAttribute(spacing, 'val', String(Math.round(run.characterSpacingTwips)));
-			props.appendChild(spacing);
-		}
-	}
-	if (changed('shadingFill') || changed('shadingThemeFill')) {
-		removeChildren(props, 'shd');
-		if (run.shadingFill || run.shadingThemeFill) {
-			const shd = makeW(doc, 'shd');
-			setAttribute(shd, 'val', 'clear');
-			setAttribute(shd, 'fill', run.shadingFill ? run.shadingFill.replace(/^#/, '') : 'auto');
-			if (run.shadingThemeFill) {
-				setAttribute(shd, 'themeFill', run.shadingThemeFill.token);
-				if (run.shadingThemeFill.tint !== undefined)
-					setAttribute(shd, 'themeFillTint', fractionToThemeByte(run.shadingThemeFill.tint));
-				if (run.shadingThemeFill.shade !== undefined)
-					setAttribute(shd, 'themeFillShade', fractionToThemeByte(run.shadingThemeFill.shade));
-			}
-			props.appendChild(shd);
-		}
-	}
+	if (changed('fitText'))
+		replace('fitText', run.fitText && { val: run.fitText.widthTwips, id: run.fitText.id });
+	if (changed('shadingFill') || changed('shadingThemeFill'))
+		replace(
+			'shd',
+			!!(run.shadingFill || run.shadingThemeFill) && {
+				val: 'clear',
+				fill: run.shadingFill ? run.shadingFill.replace(/^#/, '') : 'auto',
+				...themeAttributes(run.shadingThemeFill, 'themeFill'),
+			},
+		);
 }

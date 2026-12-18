@@ -34,10 +34,10 @@ export const textEffectsStrings: readonly StringRow[] = [
 		'上下文替换',
 	],
 	[
-		'Not drawn: reflection, and every effect in Print Layout and PDF export.',
-		'Non dessiné : la réflexion, et tous les effets en Mise en page et export PDF.',
-		'Nicht gezeichnet: Spiegelung sowie alle Effekte im Drucklayout und PDF-Export.',
-		'No se dibuja: la reflexión, ni ningún efecto en Diseño de impresión y PDF.',
-		'不绘制: 映像,以及页面视图和 PDF 导出中的所有效果。',
+		'Not drawn: reflection; in Print Layout, stylistic sets and contextual alternates; in PDF export, any of these effects.',
+		'Non dessinés : la réflexion ; en Mise en page, les jeux stylistiques et les variantes contextuelles ; en export PDF, tous ces effets.',
+		'Nicht gezeichnet: Spiegelung; im Drucklayout stilistische Sätze und kontextuelle Alternativen; im PDF-Export alle diese Effekte.',
+		'No se dibujan: la reflexión; en Diseño de impresión, los conjuntos estilísticos y las alternativas contextuales; en PDF, ninguno de estos efectos.',
+		'不绘制: 映像;页面视图中的样式集和上下文替换;PDF 导出中的所有这些效果。',
 	],
 ];

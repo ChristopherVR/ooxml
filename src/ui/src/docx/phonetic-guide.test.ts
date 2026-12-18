@@ -210,4 +210,75 @@ describe('Home > Phonetic Guide', () => {
 		});
 		expect(found).toBe(1);
 	});
+
+	it('leaves Enter and Escape to an IME that is composing', async () => {
+		const editor = mount([p('a', [{ text: '東' }])] as never);
+		select(viewOf(editor), 1, 2);
+		await open(editor);
+		const input = readings(editor)[0]!;
+		input.focus();
+		type(input, 'とう');
+		const press = (init: KeyboardEventInit) =>
+			input.dispatchEvent(
+				new KeyboardEvent('keydown', { bubbles: true, composed: true, cancelable: true, ...init }),
+			);
+		press({ key: 'Enter', isComposing: true });
+		press({ key: 'Enter', keyCode: 229 });
+		press({ key: 'Escape', isComposing: true });
+		expect(dialog(editor).open).toBe(true);
+		expect(rubies(editor)).toEqual([]);
+		press({ key: 'Enter' });
+		expect(dialog(editor).open).toBe(false);
+		expect(rubies(editor)[0]!.ruby!.annotation).toBe('とう');
+	});
+
+	it('follows the text when another author types before it or in another paragraph', async () => {
+		const editor = mount([p('a', [{ text: 'one' }]), p('b', [{ text: 'x東京y' }])] as never);
+		select(viewOf(editor), 7, 9);
+		await open(editor);
+		type(readings(editor)[0]!, 'とう');
+		const view = viewOf(editor);
+		view.dispatch(view.state.tr.insertText('remote ', 1));
+		view.dispatch(view.state.tr.insertText('zz', 14));
+		view.dispatch(view.state.tr.insertText('end', view.state.doc.content.size - 1));
+		click(editor, 'OK');
+		expect(runs(editor, 0).map((run) => run.text)).toEqual(['remote one']);
+		const text = runs(editor, 1).map((run) => run.ruby?.base ?? run.text);
+		expect(text.join('')).toBe('xzz東京yend');
+		expect(runs(editor, 1).find((run) => run.ruby)!.ruby).toMatchObject({
+			base: '東',
+			annotation: 'とう',
+		});
+	});
+
+	it('refuses with a message when the text itself changed, and writes nothing', async () => {
+		const editor = mount([p('a', [{ text: '東京' }])] as never);
+		select(viewOf(editor), 1, 3);
+		await open(editor);
+		type(readings(editor)[0]!, 'とう');
+		viewOf(editor).dispatch(viewOf(editor).state.tr.insertText('!', 2));
+		click(editor, 'OK');
+		expect(status(editor).textContent).toContain('This text has changed');
+		expect(dialog(editor).open).toBe(true);
+		expect(runs(editor).map((run) => run.text)).toEqual(['東!京']);
+	});
+
+	it('keeps a gradient and 3-D on the base text, and sizes the reading as Word does', async () => {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:body><w:p><w:r><w:rPr><w:sz w:val="28"/><w14:textFill><w14:gradFill/></w14:textFill><w14:props3d w14:extrusionH="1"/></w:rPr><w:t>東</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const editor = mount(loaded.model.blocks as never);
+		select(viewOf(editor), 1, 2);
+		await open(editor);
+		expect(field(editor, 'Offset (points)').value).toBe('13');
+		expect(field(editor, 'Size (points)').value).toBe('7');
+		type(readings(editor)[0]!, 'とう');
+		click(editor, 'OK');
+		const xml = rubies(editor)[0]!.ruby!.sourceXml;
+		expect(xml).toMatch(/<w:rubyBase>.*gradFill.*props3d.*<\/w:rubyBase>/s);
+		expect(xml).toMatch(/<w:rt><w:r><w:rPr><w:sz w:val="14"\/>/);
+	});
 });

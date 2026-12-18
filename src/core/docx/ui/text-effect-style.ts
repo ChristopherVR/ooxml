@@ -1,64 +1,51 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type { TextRun } from '../model';
+import { isEffectOff, resolveTextEffectColor } from '../text-effect-color';
 import type { TextEffectColor } from '../text-effects';
+import type { ThemeCatalog } from '../theme-model';
 
-/** Office's default theme colours, for effects drawn without the document's theme. */
-const PALETTE: Record<string, string> = {
-	bg1: 'fff',
-	tx1: '000',
-	bg2: 'e7e6e6',
-	tx2: '44546a',
-	accent1: '4472c4',
-	accent2: 'ed7d31',
-	accent3: 'a5a5a5',
-	accent4: 'ffc000',
-	accent5: '5b9bd5',
-	accent6: '70ad47',
-	lt1: 'fff',
-	dk1: '000',
-	lt2: 'e7e6e6',
-	dk2: '44546a',
-};
 const EMU_PER_PX = 9525;
-
-/**
- * A text effect colour as CSS. A theme colour is drawn in Office's default palette (the editing
- * surface does not see the document's theme here) and a luminance modifier is not applied.
- */
-export function textEffectColorCss(color: TextEffectColor | undefined, fallback = '000') {
-	const hex = color?.srgb ?? PALETTE[color?.scheme ?? ''] ?? fallback;
-	const alpha = Math.round(Math.min(color?.alpha ?? 100000, 100000) * 0.00255);
-	return `#${hex.length === 3 ? hex.replace(/./g, '$&$&') : hex}${alpha < 255 ? alpha.toString(16).padStart(2, '0') : ''}`;
+/** A text effect colour as CSS: `fallback` where it names none or one that is not a colour. */
+export function textEffectColorCss(
+	color: TextEffectColor | undefined,
+	theme?: ThemeCatalog,
+	fallback = '000000',
+): string {
+	const { srgb = fallback, alpha = 0 } = resolveTextEffectColor(color, theme) ?? {};
+	const opacity = Math.round((1 - Math.min(Math.max(alpha, 0), 100_000) / 100_000) * 255);
+	return `#${srgb.toLowerCase()}${opacity < 255 ? opacity.toString(16).padStart(2, '0') : ''}`;
 }
 
-const px = (emu: number) => `${Math.round((emu / EMU_PER_PX) * 100) / 100}px`;
+/** A length in EMU as CSS; what is not a number (a collaborator's document) is 0. */
+const px = (emu: number) => `${Math.round((emu / EMU_PER_PX) * 100) / 100 || 0}px`;
 
 /** The `text-shadow` layers of the `w14` shadow and glow. */
-function w14Shadows({
-	textShadow: shadow,
-	textGlow: glow,
-}: Pick<TextRun, 'textShadow' | 'textGlow'>) {
+function w14Shadows(
+	{ textShadow: shadow, textGlow: glow }: Pick<TextRun, 'textShadow' | 'textGlow'>,
+	theme?: ThemeCatalog,
+) {
 	const layers: string[] = [];
-	if (shadow) {
+	if (shadow && !isEffectOff(shadow)) {
 		const angle = (shadow.dir / 60000) * (Math.PI / 180);
 		const [x, y] = [Math.cos(angle), Math.sin(angle)].map((unit) => px(unit * shadow.dist));
-		layers.push(`${x} ${y} ${px(shadow.blurRad)} ${textEffectColorCss(shadow.color)}`);
+		layers.push(`${x} ${y} ${px(shadow.blurRad)} ${textEffectColorCss(shadow.color, theme)}`);
 	}
-	if (glow) layers.push(`0 0 ${px(glow.rad)} ${textEffectColorCss(glow.color, '4472c4')}`);
+	if (glow && !isEffectOff(glow))
+		layers.push(`0 0 ${px(glow.rad)} ${textEffectColorCss(glow.color, theme, '4472c4')}`);
 	return layers;
 }
 
 /** Fill and line of the `w14` text fill and outline. */
-function w14Paint({
-	textFill: fill,
-	textOutline: outline,
-}: Pick<TextRun, 'textFill' | 'textOutline'>) {
+function w14Paint(
+	{ textFill: fill, textOutline: outline }: Pick<TextRun, 'textFill' | 'textOutline'>,
+	theme?: ThemeCatalog,
+) {
 	const css: string[] = [];
 	if (fill?.none) css.push('-webkit-text-fill-color:transparent');
-	else if (fill?.color) css.push(`color:${textEffectColorCss(fill.color)}`);
+	else if (fill?.color) css.push(`color:${textEffectColorCss(fill.color, theme)}`);
 	if (outline && !outline.custom)
 		css.push(
-			`-webkit-text-stroke:${outline.none ? 0 : px(outline.widthEmu)} ${textEffectColorCss(outline.color)}`,
+			`-webkit-text-stroke:${outline.none ? 0 : px(outline.widthEmu)} ${textEffectColorCss(outline.color, theme)}`,
 		);
 	return css;
 }
@@ -79,9 +66,9 @@ export function typographyStyle(
 		.map((value) => FIGURES[value ?? ''])
 		.filter(Boolean);
 	if (figures.length) css.push(`font-variant-numeric:${figures.join(' ')}`);
-	const features = (run.stylisticSets ?? []).map(
-		(set) => `"ss${String(set.id).padStart(2, '0')}" ${+set.on}`,
-	);
+	const features = (run.stylisticSets ?? [])
+		.filter((set) => Number.isInteger(set.id))
+		.map((set) => `"ss${String(set.id).padStart(2, '0')}" ${+set.on}`);
 	if (run.contextualAlternates !== undefined) features.push(`"calt" ${+run.contextualAlternates}`);
 	if (features.length) css.push(`font-feature-settings:${features.join(',')}`);
 	return css;
@@ -93,7 +80,7 @@ export function typographyStyle(
  * size right and down, emboss draws a black copy 0.96 pt up and left of the text and a #999999 one
  * as far down and right, and engrave mirrors it. Emboss and engrave win over a shadow. The `w14`
  * fill, outline, shadow and glow follow; their shadow layers join the toggle effects'.
- * A reflection is not drawn.
+ * A reflection, a dash and a compound line are not drawn. `theme` resolves theme colours.
  */
 export function textEffectStyle(
 	run: Pick<
@@ -107,6 +94,7 @@ export function textEffectStyle(
 		| 'textFill'
 		| 'textOutline'
 	>,
+	theme?: ThemeCatalog,
 ): string {
 	const css: string[] = [];
 	const shadows: string[] = [];
@@ -117,8 +105,8 @@ export function textEffectStyle(
 	if (run.emboss) shadows.push('-1.28px -1.28px 0 #000000', '1.28px 1.28px 0 #999999');
 	else if (run.imprint) shadows.push('1.28px 1.28px 0 #000000', '-1.28px -1.28px 0 #999999');
 	else if (run.shadow) shadows.push('0.0417em 0.0417em 0 #c0c0c0');
-	shadows.push(...w14Shadows(run));
+	shadows.push(...w14Shadows(run, theme));
 	if (shadows.length) css.push(`text-shadow:${shadows.join(',')}`);
-	css.push(...w14Paint(run));
+	css.push(...w14Paint(run, theme));
 	return css.join(';');
 }

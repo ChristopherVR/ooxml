@@ -5,7 +5,8 @@ import { EAST_ASIAN_TYPOGRAPHY_KEYS } from './paragraph-styles';
 import type { RunFormatting } from './run-style-model';
 import { orderParagraphProperties } from './tab-stops';
 import { writeParagraphProperties } from './write-paragraph-properties';
-import { setRunProperties, setToggle } from './write-run';
+import { replaceToggle } from './replace-property';
+import { setRunProperties } from './write-run';
 import { children, first, makeW, WORD_NS, type XmlElement } from './xml';
 
 export function setStyleAttribute(
@@ -84,7 +85,7 @@ export function patchStyleParagraph(
 		)
 			setStyleValue(pPr, 'jc', paragraphJustification(after, direction));
 		for (const key of [...EAST_ASIAN_TYPOGRAPHY_KEYS, 'suppressAutoHyphens'] as const)
-			if (after[key] !== before[key]) setToggle(doc, pPr, key, after[key]);
+			if (after[key] !== before[key]) replaceToggle(doc, pPr, key, after[key]);
 		writeParagraphProperties(doc, pPr, after, before);
 		for (const [key, attr] of [
 			['spacingBeforeAuto', 'beforeAutospacing'],

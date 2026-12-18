@@ -248,6 +248,8 @@ export interface TextRun extends NumberTypography {
 		blurRad: number;
 		dist: number;
 		dir: number;
+		/** Turned off: what a style has is not drawn. */
+		none?: true;
 		color?: import('./text-effects').TextEffectColor;
 	};
 	/** Office 2010 `w14:glow` text effect: radius in EMU and its colour. */
@@ -261,6 +263,7 @@ export interface TextRun extends NumberTypography {
 		dist: number;
 		endPos: number;
 		sy: number;
+		none?: true;
 	};
 	/**
 	 * `w14:textOutline`: the line width in EMU and its colour, or `none`. `custom` marks a line the

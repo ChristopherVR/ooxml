@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument, loadDocx, saveDocx, type TextRun } from './index';
-import { createRubyGuide, restyleRubyGuide, rubyBaseRuns } from './ruby-edit';
+import { createRubyGuide, restyleRubyGuide, rubyBaseRuns, rubyDefaults } from './ruby-edit';
 import { editRubyText, parseRuby } from './ruby';
 import { expectParagraph } from './test-support/access';
 import { elements, parseXml } from './xml';
@@ -23,7 +23,7 @@ describe('creating a phonetic guide', () => {
 			annotation: 'とうきょう',
 			alignment: 'center',
 			sizePt: 6,
-			raisePt: 12,
+			raisePt: 11,
 			baseSizePt: 12,
 			language: 'en-US',
 		});
@@ -115,5 +115,26 @@ describe('restyling a phonetic guide', () => {
 		const read = parseRuby(parseXml(xml).documentElement);
 		expect(read).toBeDefined();
 		expect(rubyBaseRuns(read!)[0]!.sourceRunPropertiesXml).toContain('glow');
+	});
+
+	it('resizes the runs of a reading Word made, which it draws at their own size', () => {
+		const xml =
+			'<w:ruby xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="18"/><w:hpsRaise w:val="34"/><w:hpsBaseText w:val="36"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii="Calibri"/><w:sz w:val="18"/><w:szCs w:val="18"/><w:lang w:val="en-US"/></w:rPr><w:t>a</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:sz w:val="36"/></w:rPr><w:t>b</w:t></w:r></w:rubyBase></w:ruby>';
+		const guide = restyleRubyGuide(parseRuby(parseXml(xml).documentElement)!, { sizePt: 5 });
+		expect(guide.sourceXml).toContain(
+			'<w:rFonts w:ascii="Calibri"/><w:sz w:val="10"/><w:szCs w:val="10"/><w:lang w:val="en-US"/>',
+		);
+		expect(guide.sourceXml).toContain('<w:sz w:val="36"/>');
+	});
+
+	it('has the size and offset Word 16 gives each base size', () => {
+		expect([8, 9, 10.5, 11, 20, 72].map(rubyDefaults)).toEqual([
+			{ sizePt: 4, raisePt: 7 },
+			{ sizePt: 4.5, raisePt: 8 },
+			{ sizePt: 5, raisePt: 9 },
+			{ sizePt: 5.5, raisePt: 10 },
+			{ sizePt: 10, raisePt: 19 },
+			{ sizePt: 36, raisePt: 71 },
+		]);
 	});
 });

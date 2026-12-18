@@ -10,6 +10,7 @@ import {
 	editRubyText,
 	restyleRubyGuide,
 	rubyBaseRuns,
+	rubyDefaults,
 	RUBY_MAX_POINTS,
 	RUBY_MAX_TEXT,
 	type RubyGuide,
@@ -45,6 +46,10 @@ export interface GuideProperties {
 }
 
 export interface GuideSession {
+	/** The document the positions below are in, and the paragraph that holds them. */
+	doc: ProseMirrorNode;
+	parent: ProseMirrorNode;
+	start: number;
 	from: number;
 	to: number;
 	units: GuideUnit[];
@@ -157,17 +162,19 @@ export function readGuides(state: EditorState): GuideRead {
 		.map((row) => row.node.attrs.guide as RubyGuide);
 	const same = <T>(values: T[]): T | null =>
 		values.every((value) => value === values[0]) ? values[0]! : null;
-	const firstText = rows.find((row) => row.kind === 'text') ?? rows[0]!;
+	const { raisePt, sizePt } = rubyDefaults(
+		(rows.find((row) => row.kind === 'text') ?? rows[0]!).baseSizePt,
+	);
 	return {
 		session: {
+			doc: state.doc,
+			parent,
+			start,
 			from,
 			to,
 			units,
 			rows,
-			defaults: {
-				offset: Math.round(firstText.baseSizePt),
-				size: Math.max(1, Math.round(firstText.baseSizePt) / 2),
-			},
+			defaults: { offset: raisePt, size: sizePt },
 			properties: rubies.length
 				? {
 						alignment: same(rubies.map((guide) => guide.alignment ?? 'center')),
@@ -252,6 +259,59 @@ function unwrapped(node: ProseMirrorNode, state: EditorState): ProseMirrorNode[]
 }
 
 /**
+ * How far `[from, to)` of `before` has moved in `after`, or undefined when something inside it
+ * changed. Positions are relative to the two nodes' content.
+ */
+function movedBy(
+	before: ProseMirrorNode,
+	after: ProseMirrorNode,
+	from: number,
+	to: number,
+): number | undefined {
+	const at = before.content.findDiffStart(after.content);
+	const end = before.content.findDiffEnd(after.content);
+	if (at === null || !end) return 0;
+	const overlap = Math.max(0, at - Math.min(end.a, end.b));
+	if (at >= to) return 0;
+	return end.a + overlap <= from ? end.b - end.a : undefined;
+}
+
+/** The same, where the paragraph changed on both sides: the one place the text still stands. */
+function foundAt(
+	before: ProseMirrorNode,
+	after: ProseMirrorNode,
+	from: number,
+	to: number,
+): number | undefined {
+	const text = before.slice(from, to).content;
+	const places: number[] = [];
+	for (let at = 0; at + to - from <= after.content.size && places.length < 2; at++)
+		if (after.slice(at, at + to - from).content.eq(text)) places.push(at - from);
+	return places.length === 1 ? places[0] : undefined;
+}
+
+/**
+ * How far the session's text has moved in `doc`: another author may type while the dialog is open.
+ * Undefined when the text itself changed or is gone, so the readings no longer belong to it.
+ */
+export function sessionShift(session: GuideSession, doc: ProseMirrorNode): number | undefined {
+	const { parent, start, from, to } = session;
+	if (doc.eq(session.doc)) return 0;
+	const same: number[] = [];
+	const named: { pos: number; node: ProseMirrorNode }[] = [];
+	doc.descendants((node, pos) => {
+		if (node === parent) same.push(pos + 1);
+		if (node.type === parent.type && node.attrs.id && node.attrs.id === parent.attrs.id)
+			named.push({ pos: pos + 1, node });
+	});
+	if (same.length === 1) return same[0]! - start;
+	if (named.length !== 1) return movedBy(session.doc, doc, from, to);
+	const range = [parent, named[0]!.node, from - start, to - start] as const;
+	const inside = movedBy(...range) ?? foundAt(...range);
+	return inside === undefined ? undefined : named[0]!.pos - start + inside;
+}
+
+/**
  * Writes `readings` (one per row, a blank one meaning no guide) and the `changed` properties in one
  * transaction. Returns what is wrong with the input, or undefined when it was applied (or nothing
  * changed).
@@ -261,11 +321,13 @@ export function applyGuides(
 	session: GuideSession,
 	readings: readonly string[],
 	changed: RubyOptions,
-): 'reading' | 'numbers' | undefined {
+): 'reading' | 'numbers' | 'moved' | undefined {
 	if (!view.editable) return undefined;
 	const problem = readings.map(readingProblem).find(Boolean) ?? optionsProblem(changed);
 	if (problem) return problem;
 	const { state } = view;
+	const shift = sessionShift(session, state.doc);
+	if (shift === undefined) return 'moved';
 	const tr = state.tr;
 	const edits: { from: number; to: number; nodes: ProseMirrorNode[] }[] = [];
 	let row = 0;
@@ -297,8 +359,11 @@ export function applyGuides(
 			});
 	}
 	if (!edits.length) return undefined;
-	for (const edit of edits.reverse()) tr.replaceWith(edit.from, edit.to, edit.nodes);
-	tr.setSelection(TextSelection.create(tr.doc, session.from, tr.mapping.map(session.to)));
+	for (const edit of edits.reverse())
+		tr.replaceWith(edit.from + shift, edit.to + shift, edit.nodes);
+	tr.setSelection(
+		TextSelection.create(tr.doc, session.from + shift, tr.mapping.map(session.to + shift)),
+	);
 	view.dispatch(tr.scrollIntoView());
 	return undefined;
 }

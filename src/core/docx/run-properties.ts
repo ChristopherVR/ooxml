@@ -102,6 +102,16 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 	return props ? parseIndexedRunProperties(props, firstWordChildren(props)) : {};
 }
 
+/** A theme colour reference: `name` and its tint and shade, which `color`, `u` and `shd` share. */
+function themeReference(node: XmlElement | undefined, name: string): TextRun['colorTheme'] {
+	const token = enumValue(isStThemeColor, getW(node, name), `w:${name}`);
+	if (!token) return undefined;
+	const part = name.replace('Color', '');
+	const tint = parseTintShade(getW(node, `${part}Tint`));
+	const shade = parseTintShade(getW(node, `${part}Shade`));
+	return { token, ...(tint !== undefined && { tint }), ...(shade !== undefined && { shade }) };
+}
+
 function parseIndexedRunProperties(
 	props: XmlElement,
 	properties: ReadonlyMap<string, XmlElement>,
@@ -114,7 +124,6 @@ function parseIndexedRunProperties(
 	if (textScene) result.textScene3d = textScene;
 	parseOpenTypeRunProperties(props, result);
 	// Toggles are kept when explicitly off too (`w:val="0"`): that cancels a style's value.
-	const toggle = (local: string) => onOffElement(properties.get(local));
 	for (const [local, key] of [
 		['b', 'bold'],
 		['i', 'italic'],
@@ -131,8 +140,9 @@ function parseIndexedRunProperties(
 		['shadow', 'shadow'],
 		['emboss', 'emboss'],
 		['imprint', 'imprint'],
+		['snapToGrid', 'snapToGrid'],
 	] as const) {
-		const value = toggle(local);
+		const value = onOffElement(properties.get(local));
 		if (value !== undefined) result[key] = value;
 	}
 	const underline = properties.get('u');
@@ -145,14 +155,8 @@ function parseIndexedRunProperties(
 			result.underlineStyle = underlineValue;
 		const color = parseRgbColor(getW(underline, 'color'));
 		if (color) result.underlineColor = color;
-		const theme = enumValue(isStThemeColor, getW(underline, 'themeColor'), 'w:themeColor');
-		if (theme) {
-			result.underlineColorTheme = { token: theme };
-			const tint = parseTintShade(getW(underline, 'themeTint'));
-			const shade = parseTintShade(getW(underline, 'themeShade'));
-			if (tint !== undefined) result.underlineColorTheme.tint = tint;
-			if (shade !== undefined) result.underlineColorTheme.shade = shade;
-		}
+		const theme = themeReference(underline, 'themeColor');
+		if (theme) result.underlineColorTheme = theme;
 	}
 	const highlight = enumValue(
 		isStHighlightColor,
@@ -162,10 +166,6 @@ function parseIndexedRunProperties(
 	if (highlight) result.highlight = highlight;
 	const verticalAlign = getW(properties.get('vertAlign'), 'val');
 	if (isStVerticalAlignRun(verticalAlign)) result.verticalAlign = verticalAlign;
-	const size = parseHalfPoints(getW(properties.get('sz'), 'val'));
-	if (size !== undefined) result.fontSize = size / 2;
-	const complexSize = parseHalfPoints(getW(properties.get('szCs'), 'val'));
-	if (complexSize !== undefined) result.fontSizeComplexScript = complexSize / 2;
 	const fonts = properties.get('rFonts');
 	const family = getW(fonts, 'ascii') ?? getW(fonts, 'hAnsi');
 	if (family) result.fontFamily = family;
@@ -196,18 +196,18 @@ function parseIndexedRunProperties(
 	const value = getW(color, 'val');
 	const ink = value === 'auto' ? value : parseRgbColor(value);
 	if (ink) result.color = ink;
-	const themeColor = enumValue(isStThemeColor, getW(color, 'themeColor'), 'w:themeColor');
-	if (themeColor) {
-		result.colorTheme = { token: themeColor };
-		const tint = parseTintShade(getW(color, 'themeTint'));
-		const shade = parseTintShade(getW(color, 'themeShade'));
-		if (tint !== undefined) result.colorTheme.tint = tint;
-		if (shade !== undefined) result.colorTheme.shade = shade;
+	const colorTheme = themeReference(color, 'themeColor');
+	if (colorTheme) result.colorTheme = colorTheme;
+	for (const [local, key, parse, perUnit = 1] of [
+		['sz', 'fontSize', parseHalfPoints, 2],
+		['szCs', 'fontSizeComplexScript', parseHalfPoints, 2],
+		['spacing', 'characterSpacingTwips', parseSignedTwips],
+		['kern', 'kerningHalfPoints', parseHalfPoints],
+		['position', 'positionHalfPoints', parseSignedHalfPoints],
+	] as const) {
+		const measure = parse(getW(properties.get(local), 'val'));
+		if (measure !== undefined) (result as Record<string, number>)[key] = measure / perUnit;
 	}
-	const spacing = parseSignedTwips(getW(properties.get('spacing'), 'val'));
-	if (spacing !== undefined) result.characterSpacingTwips = spacing;
-	const snapToGrid = onOffElement(properties.get('snapToGrid'));
-	if (snapToGrid !== undefined) result.snapToGrid = snapToGrid;
 	const scaleElement = properties.get('w');
 	const scale = scaleElement ? parseTextScale(getW(scaleElement, 'val') ?? '100') : undefined;
 	if (scale !== undefined) result.textScalePercent = scale;
@@ -223,10 +223,6 @@ function parseIndexedRunProperties(
 		if (widthTwips !== undefined)
 			result.fitText = { widthTwips, ...(id !== undefined ? { id } : {}) };
 	}
-	const kerning = parseHalfPoints(getW(properties.get('kern'), 'val'));
-	if (kerning !== undefined) result.kerningHalfPoints = kerning;
-	const position = parseSignedHalfPoints(getW(properties.get('position'), 'val'));
-	if (position !== undefined) result.positionHalfPoints = position;
 	const border = properties.get('bdr');
 	const textBorder = borderSide(border);
 	if (textBorder) {
@@ -237,13 +233,7 @@ function parseIndexedRunProperties(
 	const shd = properties.get('shd');
 	const fill = parseRgbColor(getW(shd, 'fill'));
 	if (fill) result.shadingFill = fill;
-	const shdTheme = enumValue(isStThemeColor, getW(shd, 'themeFill'), 'w:themeFill');
-	if (shdTheme) {
-		result.shadingThemeFill = { token: shdTheme };
-		const tint = parseTintShade(getW(shd, 'themeFillTint'));
-		const shade = parseTintShade(getW(shd, 'themeFillShade'));
-		if (tint !== undefined) result.shadingThemeFill.tint = tint;
-		if (shade !== undefined) result.shadingThemeFill.shade = shade;
-	}
+	const shadingTheme = themeReference(shd, 'themeFill');
+	if (shadingTheme) result.shadingThemeFill = shadingTheme;
 	return result;
 }

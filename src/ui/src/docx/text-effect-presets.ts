@@ -3,6 +3,7 @@
 // dialog writes is what any file with those properties reads back as. Colours are theme colours
 // (accent 1), which Word resolves against the document's theme.
 import type { TextEffectColor, TextRun } from 'ooxml-core/docx';
+import { isEffectOff } from 'ooxml-core/docx/ui';
 
 export type EffectKey = 'textOutline' | 'textFill' | 'textShadow' | 'textGlow' | 'textReflection';
 export type TextEffectPatch = { [K in EffectKey]?: TextRun[K] | undefined };
@@ -24,34 +25,42 @@ export const LEVEL_UNIT: Record<LevelField, string> = {
 	glow: ' pt',
 	reflection: '%',
 };
-export const EFFECT_OF: Record<LevelField, EffectKey> = {
+export const EFFECT_OF = {
 	outline: 'textOutline',
 	shadow: 'textShadow',
 	glow: 'textGlow',
 	reflection: 'textReflection',
-};
+} as const satisfies Record<LevelField, EffectKey>;
 
-/** The effect at a level; an outline keeps `color`. */
-const MAKE = {
-	outline: (level: number, color = ACCENT_1) => ({ widthEmu: pt(level), color }),
-	shadow: (level: number) => ({
-		blurRad: pt(level * 2),
-		dist: pt(level),
-		dir: 2700000,
-		color: { srgb: '000000', alpha: 40000 },
-	}),
-	glow: (level: number) => ({ rad: pt(level), color: { scheme: 'accent1', alpha: 40000 } }),
-	reflection: (level: number) => ({ blurRad: 6350, dist: 0, endPos: level * 1000, sy: -100000 }),
-};
+/** The new effect at a level. Alpha is Word's transparency: 60 %, as in its own gallery. */
+const MAKE: { [F in LevelField]: (level: number) => NonNullable<TextRun[(typeof EFFECT_OF)[F]]> } =
+	{
+		outline: (level) => ({ widthEmu: pt(level), color: ACCENT_1 }),
+		shadow: (level) => ({
+			blurRad: pt(level * 2),
+			dist: pt(level),
+			dir: 2700000,
+			color: { srgb: '000000', alpha: 60000 },
+		}),
+		glow: (level) => ({ rad: pt(level), color: { ...ACCENT_1, alpha: 60000 } }),
+		reflection: (level) => ({ blurRad: 6350, dist: 0, endPos: level * 1000, sy: -100000 }),
+	};
+/** What a level is of each effect. */
+const MEASURE = { outline: 'widthEmu', shadow: 'dist', glow: 'rad', reflection: 'endPos' } as const;
+
+const isOff = (field: LevelField, value: unknown): boolean =>
+	!value || isEffectOff(value as object);
+
+/** `current` at another level, all else as it is; a new effect where there is none to change. */
 export function levelValue<F extends LevelField>(
 	field: F,
 	level: number,
-	color?: TextEffectColor,
-): ReturnType<(typeof MAKE)[F]> {
-	return (MAKE[field] as (level: number, color?: TextEffectColor) => unknown)(
-		level,
-		color,
-	) as ReturnType<(typeof MAKE)[F]>;
+	current?: TextRun[(typeof EFFECT_OF)[F]],
+): NonNullable<TextRun[(typeof EFFECT_OF)[F]]> {
+	const made = MAKE[field](level);
+	if (isOff(field, current)) return made;
+	const measure = MEASURE[field];
+	return { ...current!, [measure]: (made as unknown as Record<string, number>)[measure] };
 }
 
 const NONE: TextEffectPatch = {
@@ -83,17 +92,35 @@ export const TEXT_EFFECT_PRESETS: readonly {
 	},
 ];
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
 /** The level `run` has of `field`: `none`, one of its levels, or `custom` (anything else). */
 export function levelOf(field: LevelField, run: Pick<TextRun, EffectKey>): string {
 	const value = run[EFFECT_OF[field]];
-	if (!value || ('none' in value && value.none)) return 'none';
+	if (!value || isOff(field, value)) return 'none';
 	if ('custom' in value && value.custom) return 'custom';
-	const level = LEVELS[field].find((item) =>
-		field === 'outline'
-			? (value as { widthEmu: number }).widthEmu === pt(item)
-			: same(value, levelValue(field, item)),
-	);
+	const measure = MEASURE[field];
+	const at = (effect: unknown) => (effect as Record<string, number>)[measure];
+	const level = LEVELS[field].find((item) => at(MAKE[field](item)) === at(value));
 	return level === undefined ? 'custom' : String(level);
+}
+
+const NO_EFFECT = {
+	textShadow: { blurRad: 0, dist: 0, dir: 0, none: true },
+	textGlow: { rad: 0 },
+	textReflection: { blurRad: 0, dist: 0, endPos: 0, sy: 0, none: true },
+	textOutline: { widthEmu: 9525, none: true },
+} as const satisfies Partial<TextRun>;
+
+/**
+ * The value that takes an effect off a run: nothing, or where a style has the effect, what Word
+ * writes to turn it off. A style's fill is covered by the run's own colour.
+ */
+export function offValue(
+	key: EffectKey,
+	inherited: Pick<TextRun, EffectKey>,
+	color: string | undefined,
+): TextEffectPatch[EffectKey] {
+	if (!inherited[key]) return undefined;
+	if (key !== 'textFill') return isEffectOff(inherited[key]) ? undefined : NO_EFFECT[key];
+	const srgb = /^#([0-9a-f]{6})$/i.exec(color ?? '')?.[1];
+	return { color: srgb ? { srgb } : { scheme: 'tx1' } };
 }

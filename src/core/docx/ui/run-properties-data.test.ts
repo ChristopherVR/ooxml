@@ -47,6 +47,41 @@ describe('run properties read from HTML attributes', () => {
 		expect(format('{not json')).toBeNull();
 	});
 
+	it('keeps no hostile value of a text effect, however deep', () => {
+		const color = { srgb: `red;${HOSTILE}`, alpha: HOSTILE };
+		const read = (props: unknown) => runPropertiesFromData(JSON.stringify(props));
+		expect(read({ textGlow: { rad: 5, color } })).toEqual({ textGlow: { rad: 5 } });
+		expect(read({ textGlow: { rad: 5, color: { scheme: HOSTILE } } })).toEqual({
+			textGlow: { rad: 5 },
+		});
+		expect(
+			read({ textGlow: { rad: 5, color: { srgb: '112233', satMod: HOSTILE, x: 1 } } }),
+		).toEqual({ textGlow: { rad: 5, color: { srgb: '112233' } } });
+		expect(
+			read({
+				textOutline: { widthEmu: 1, none: HOSTILE, custom: HOSTILE, color },
+				textShadow: { blurRad: 1, dist: 2, dir: 3, none: HOSTILE, color },
+				stylisticSets: [
+					{ id: HOSTILE, on: true },
+					{ id: 2, on: true },
+				],
+				contextualAlternates: HOSTILE,
+			}),
+		).toEqual({
+			textOutline: { widthEmu: 1 },
+			textShadow: { blurRad: 1, dist: 2, dir: 3 },
+			stylisticSets: [{ id: 2, on: true }],
+		});
+		expect(pasted({ textGlow: { rad: 9525, color }, textFill: { color } })).toBe(
+			'text-shadow:0 0 1px #4472c4',
+		);
+	});
+
+	it('copies colour modifiers in their order, which they apply in', () => {
+		const data = '{"textFill":{"color":{"lumOff":1,"scheme":"tx1","lumMod":2}}}';
+		expect(JSON.stringify(runPropertiesFromData(data))).toBe(data);
+	});
+
 	it('drops property XML that would make a save fail', () => {
 		const good = '<w:rPr xmlns:w="urn:x"><w:b/></w:rPr>';
 		expect(
@@ -77,8 +112,13 @@ describe('run properties read from HTML attributes', () => {
 			eastAsianLayout: { id: 1, combine: true, combineBrackets: 'round' },
 			ligatures: 'all',
 			numForm: 'oldStyle',
-			textShadow: { blurRad: 1, dist: 2, dir: 3 },
+			textShadow: { blurRad: 1, dist: 2, dir: 3, none: true, color: { srgb: '000000' } },
 			textReflection: { blurRad: 1, dist: 2, endPos: 3, sy: -100000 },
+			textGlow: { rad: 5, color: { scheme: 'accent1', satMod: 175000, alpha: 60000 } },
+			textOutline: { widthEmu: 9525, color: { srgb: 'ff0000' } },
+			textFill: { none: true },
+			stylisticSets: [{ id: 20, on: false }],
+			contextualAlternates: false,
 			textBorder: { style: 'double', sizeEighthPoints: 4, spacePoints: 1, color: '#ff0000' },
 			symbols: [{ offset: 0, length: 1, font: 'Wingdings', char: 'F0FE' }],
 			positionalTab: { alignment: 'right', relativeTo: 'margin', leader: 'dot' },

@@ -16,6 +16,23 @@ export type NoteNumberLookup = (
 	id: string,
 ) => { number: number; label: string };
 
+/** The properties of an inline object's run as its `format` attribute; null without any. */
+const formatJson = (format: object) => (Object.keys(format).length ? JSON.stringify(format) : null);
+const attributeJson = (value: object | undefined) => (value ? JSON.stringify(value) : null);
+
+/** The image node's attributes that are the picture's own values, and those kept as JSON. */
+const IMAGE_VALUES = [
+	...['relId', 'partName', 'contentType', 'widthPx', 'heightPx', 'sourcePartName'],
+	...['altText', 'title', 'drawingId', 'drawingName', 'svgPartName', 'unsupported'],
+	...['textBoxEditable', 'textBoxBorder'],
+] as const;
+const IMAGE_OBJECTS = [
+	...['placement', 'inlineEffectExtentPx', 'transform', 'pictureFill', 'effects', 'frameFill'],
+	...['outline', 'geometry', 'picture3d', 'textBoxText', 'textBoxContent', 'diagram'],
+	...['chart', 'payload', 'shape', 'ink', 'legacyInk', 'watermark'],
+	...['pictureWatermark', 'signatureLine', 'webVideo'],
+] as const;
+
 export function runToInlineNodes(
 	run: TextRun,
 	schema: Schema,
@@ -26,7 +43,7 @@ export function runToInlineNodes(
 		return [
 			schema.node('ruby', {
 				guide: ruby,
-				format: Object.keys(format).length ? JSON.stringify(format) : null,
+				format: formatJson(format),
 			}),
 		];
 	}
@@ -36,7 +53,7 @@ export function runToInlineNodes(
 			schema.node('equation', {
 				omml: equation.omml,
 				display: equation.display,
-				format: Object.keys(format).length ? JSON.stringify(format) : null,
+				format: formatJson(format),
 			}),
 		];
 	}
@@ -45,7 +62,7 @@ export function runToInlineNodes(
 		return [
 			schema.node('pageBreak', {
 				kind,
-				format: Object.keys(format).length ? JSON.stringify(format) : null,
+				format: formatJson(format),
 			}),
 		];
 	}
@@ -55,7 +72,7 @@ export function runToInlineNodes(
 			schema.node('fieldMarker', {
 				kind: fieldChar ?? 'code',
 				code: fieldCode ?? null,
-				format: Object.keys(format).length ? JSON.stringify(format) : null,
+				format: formatJson(format),
 			}),
 		];
 	}
@@ -69,12 +86,12 @@ export function runToInlineNodes(
 				number: noteNumber?.(kind, id).number ?? 1,
 				label: customMark ?? noteNumber?.(kind, id).label ?? null,
 				customMark: customMark ?? null,
-				format: Object.keys(format).length ? JSON.stringify(format) : null,
+				format: formatJson(format),
 			}),
 		];
 	}
 	if (run.image) {
-		const { text: _text, image: _image, ...format } = run;
+		const { text: _text, image, ...format } = run;
 		const marks =
 			run.link && !schema.nodes.image?.spec.attrs?.runFormat_bold
 				? [
@@ -90,51 +107,12 @@ export function runToInlineNodes(
 			schema.node(
 				'image',
 				{
-					format: Object.keys(format).length ? JSON.stringify(format) : null,
-					relId: run.image.relId,
-					partName: run.image.partName,
-					contentType: run.image.contentType,
-					sourcePartName: run.image.sourcePartName ?? null,
-					widthPx: run.image.widthPx,
-					heightPx: run.image.heightPx,
-					altText: run.image.altText ?? null,
-					title: run.image.title ?? null,
-					drawingId: run.image.drawingId ?? null,
-					drawingName: run.image.drawingName ?? null,
-					anchored: Boolean(run.image.anchored),
-					placement: run.image.placement ? JSON.stringify(run.image.placement) : null,
-					inlineEffectExtentPx: run.image.inlineEffectExtentPx
-						? JSON.stringify(run.image.inlineEffectExtentPx)
-						: null,
-					svgPartName: run.image.svgPartName ?? null,
-					transform: run.image.transform ? JSON.stringify(run.image.transform) : null,
-					pictureFill: run.image.pictureFill ? JSON.stringify(run.image.pictureFill) : null,
-					effects: run.image.effects ? JSON.stringify(run.image.effects) : null,
-					frameFill: run.image.frameFill ? JSON.stringify(run.image.frameFill) : null,
-					outline: run.image.outline ? JSON.stringify(run.image.outline) : null,
-					geometry: run.image.geometry ? JSON.stringify(run.image.geometry) : null,
-					picture3d: run.image.picture3d ? JSON.stringify(run.image.picture3d) : null,
-					vmlFloat: run.image.vmlFloat === true,
-					vmlPicture: run.image.vmlPicture === true,
-					unsupported: run.image.unsupported ?? null,
-					textBoxText: run.image.textBoxText ? JSON.stringify(run.image.textBoxText) : null,
-					textBoxEditable: run.image.textBoxEditable ?? null,
-					textBoxBorder: run.image.textBoxBorder ?? null,
-					textBoxContent: run.image.textBoxContent
-						? JSON.stringify(run.image.textBoxContent)
-						: null,
-					diagram: run.image.diagram ? JSON.stringify(run.image.diagram) : null,
-					chart: run.image.chart ? JSON.stringify(run.image.chart) : null,
-					payload: run.image.payload ? JSON.stringify(run.image.payload) : null,
-					shape: run.image.shape ? JSON.stringify(run.image.shape) : null,
-					ink: run.image.ink ? JSON.stringify(run.image.ink) : null,
-					legacyInk: run.image.legacyInk ? JSON.stringify(run.image.legacyInk) : null,
-					watermark: run.image.watermark ? JSON.stringify(run.image.watermark) : null,
-					pictureWatermark: run.image.pictureWatermark
-						? JSON.stringify(run.image.pictureWatermark)
-						: null,
-					signatureLine: run.image.signatureLine ? JSON.stringify(run.image.signatureLine) : null,
-					webVideo: run.image.webVideo ? JSON.stringify(run.image.webVideo) : null,
+					format: formatJson(format),
+					...Object.fromEntries(IMAGE_VALUES.map((key) => [key, image[key] ?? null])),
+					...Object.fromEntries(IMAGE_OBJECTS.map((key) => [key, attributeJson(image[key])])),
+					anchored: Boolean(image.anchored),
+					vmlFloat: image.vmlFloat === true,
+					vmlPicture: image.vmlPicture === true,
 				},
 				undefined,
 				marks,
@@ -173,7 +151,7 @@ export function runToInlineNodes(
 	const breakNode = () =>
 		hardBreak?.spec.attrs?.format
 			? schema.node('hardBreak', {
-					format: Object.keys(format).length ? JSON.stringify(format) : null,
+					format: formatJson(format),
 				})
 			: schema.node('hardBreak', null, undefined, marks);
 	return run.text
@@ -256,89 +234,40 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 	}
 	if (child.type.name === 'image') {
 		const imageLink = linkFromMarks(child);
+		const { attrs } = child;
+		const values = (...keys: string[]) =>
+			Object.fromEntries(keys.filter((key) => attrs[key]).map((key) => [key, attrs[key]]));
+		const parsed = (...keys: string[]) =>
+			Object.fromEntries(
+				keys
+					.filter((key) => typeof attrs[key] === 'string')
+					.map((key) => [key, (key === 'ink' ? inkAttr : JSON.parse)(attrs[key])]),
+			);
 		runs.push({
 			text: '',
+			// Same key order as the parser's run: the writer compares an unchanged placeholder run by JSON.
 			image: {
-				relId: child.attrs.relId,
-				partName: child.attrs.partName,
-				contentType: child.attrs.contentType,
-				...(child.attrs.sourcePartName ? { sourcePartName: child.attrs.sourcePartName } : {}),
-				widthPx: child.attrs.widthPx,
-				heightPx: child.attrs.heightPx,
-				...(child.attrs.altText ? { altText: child.attrs.altText } : {}),
-				...(child.attrs.title ? { title: child.attrs.title } : {}),
-				...(child.attrs.drawingId ? { drawingId: child.attrs.drawingId } : {}),
-				...(child.attrs.drawingName ? { drawingName: child.attrs.drawingName } : {}),
-				...(child.attrs.anchored ? { anchored: true } : {}),
-				...(child.attrs.vmlFloat === true ? { vmlFloat: true } : {}),
-				...(child.attrs.vmlPicture === true ? { vmlPicture: true } : {}),
-				...(child.attrs.svgPartName ? { svgPartName: child.attrs.svgPartName } : {}),
-				...(typeof child.attrs.transform === 'string'
-					? { transform: JSON.parse(child.attrs.transform) }
+				relId: attrs.relId,
+				partName: attrs.partName,
+				contentType: attrs.contentType,
+				...values('sourcePartName'),
+				widthPx: attrs.widthPx,
+				heightPx: attrs.heightPx,
+				...values('altText', 'title', 'drawingId', 'drawingName'),
+				...(attrs.anchored ? { anchored: true } : {}),
+				...(attrs.vmlFloat === true ? { vmlFloat: true } : {}),
+				...(attrs.vmlPicture === true ? { vmlPicture: true } : {}),
+				...values('svgPartName'),
+				...parsed('transform', 'inlineEffectExtentPx', 'pictureFill', 'effects', 'frameFill'),
+				...parsed('outline', 'geometry', 'picture3d'),
+				...values('unsupported'),
+				...parsed('diagram', 'chart', 'payload', 'shape', 'ink', 'legacyInk', 'watermark'),
+				...parsed('pictureWatermark', 'signatureLine', 'webVideo', 'placement', 'textBoxText'),
+				...(attrs.textBoxEditable ? { textBoxEditable: true } : {}),
+				...(attrs.textBoxEditable && attrs.textBoxBorder !== null
+					? { textBoxBorder: Boolean(attrs.textBoxBorder) }
 					: {}),
-				...(typeof child.attrs.inlineEffectExtentPx === 'string'
-					? { inlineEffectExtentPx: JSON.parse(child.attrs.inlineEffectExtentPx) }
-					: {}),
-				...(typeof child.attrs.pictureFill === 'string'
-					? { pictureFill: JSON.parse(child.attrs.pictureFill) }
-					: {}),
-				...(typeof child.attrs.effects === 'string'
-					? { effects: JSON.parse(child.attrs.effects) }
-					: {}),
-				...(typeof child.attrs.frameFill === 'string'
-					? { frameFill: JSON.parse(child.attrs.frameFill) }
-					: {}),
-				...(typeof child.attrs.outline === 'string'
-					? { outline: JSON.parse(child.attrs.outline) }
-					: {}),
-				...(typeof child.attrs.geometry === 'string'
-					? { geometry: JSON.parse(child.attrs.geometry) }
-					: {}),
-				...(typeof child.attrs.picture3d === 'string'
-					? { picture3d: JSON.parse(child.attrs.picture3d) }
-					: {}),
-				// Same key order as the parser's run: the writer compares an unchanged placeholder run by JSON.
-				...(child.attrs.unsupported ? { unsupported: child.attrs.unsupported } : {}),
-				...(typeof child.attrs.diagram === 'string'
-					? { diagram: JSON.parse(child.attrs.diagram) }
-					: {}),
-				...(typeof child.attrs.chart === 'string' ? { chart: JSON.parse(child.attrs.chart) } : {}),
-				...(typeof child.attrs.payload === 'string'
-					? { payload: JSON.parse(child.attrs.payload) }
-					: {}),
-				...(typeof child.attrs.shape === 'string' ? { shape: JSON.parse(child.attrs.shape) } : {}),
-				...(typeof child.attrs.ink === 'string' ? { ink: inkAttr(child.attrs.ink) } : {}),
-				...(typeof child.attrs.legacyInk === 'string'
-					? { legacyInk: JSON.parse(child.attrs.legacyInk) }
-					: {}),
-				...(typeof child.attrs.watermark === 'string'
-					? { watermark: JSON.parse(child.attrs.watermark) }
-					: {}),
-				...(typeof child.attrs.pictureWatermark === 'string'
-					? { pictureWatermark: JSON.parse(child.attrs.pictureWatermark) }
-					: {}),
-				...(typeof child.attrs.signatureLine === 'string'
-					? { signatureLine: JSON.parse(child.attrs.signatureLine) }
-					: {}),
-				...(typeof child.attrs.webVideo === 'string'
-					? { webVideo: JSON.parse(child.attrs.webVideo) }
-					: {}),
-				...(typeof child.attrs.placement === 'string'
-					? { placement: JSON.parse(child.attrs.placement) }
-					: {}),
-				...(typeof child.attrs.inlineEffectExtentPx === 'string'
-					? { inlineEffectExtentPx: JSON.parse(child.attrs.inlineEffectExtentPx) }
-					: {}),
-				...(typeof child.attrs.textBoxText === 'string'
-					? { textBoxText: JSON.parse(child.attrs.textBoxText) }
-					: {}),
-				...(child.attrs.textBoxEditable ? { textBoxEditable: true } : {}),
-				...(child.attrs.textBoxEditable && child.attrs.textBoxBorder !== null
-					? { textBoxBorder: Boolean(child.attrs.textBoxBorder) }
-					: {}),
-				...(typeof child.attrs.textBoxContent === 'string'
-					? { textBoxContent: JSON.parse(child.attrs.textBoxContent) }
-					: {}),
+				...parsed('textBoxContent'),
 			},
 			...(imageLink && { link: imageLink }),
 		});

@@ -15,12 +15,13 @@ import {
 	setDialogOpen,
 } from './dialog-shell';
 import { focusView } from './focus-view';
-import { LIGATURE_OPTIONS } from './font-advanced';
+import { LIGATURE_OPTIONS } from './font-format';
 import type { FormatDialog } from './font-dialog';
 import { addLazyStrings } from './lazy-strings';
 import type { EditorLocale } from './localization';
 import { LEVELS, LEVEL_UNIT, TEXT_EFFECT_PRESETS, type LevelField } from './text-effect-presets';
 import { textEffectsStrings } from './locales/text-effects';
+import css from './styles/text-effects-dialog.css?raw';
 import { applyEffects, readEffects, type EffectsChanges } from './text-effects-format';
 
 addLazyStrings(textEffectsStrings);
@@ -81,6 +82,8 @@ export function createTextEffectsDialog(
 		'Text effects and typography',
 		'dve-format-dialog dve-effects-dialog',
 	);
+	const style = document.createElement('style');
+	style.textContent = css;
 	const gallery = document.createElement('div');
 	gallery.setAttribute('role', 'group');
 	gallery.setAttribute('aria-label', 'Effects');
@@ -108,14 +111,17 @@ export function createTextEffectsDialog(
 	controls.set('stylistic', stylistic);
 	const note = document.createElement('p');
 	note.className = 'dve-dialog-note';
-	note.textContent = 'Not drawn: reflection, and every effect in Print Layout and PDF export.';
+	note.textContent =
+		'Not drawn: reflection; in Print Layout, stylistic sets and contextual alternates; in PDF export, any of these effects.';
 	const cancel = dialogButton('Cancel');
 	const confirm = dialogButton('OK', true);
 	element.append(
+		style,
 		gallery,
 		row(...selects.slice(0, 4)),
-		row(...selects.slice(4, 7), labelled('Stylistic set', stylistic)),
-		row(selects[7]!),
+		row(...selects.slice(4, 6)),
+		row(selects[6]!, selects[7]!),
+		row(labelled('Stylistic set', stylistic)),
 		note,
 		dialogActions(cancel, confirm),
 	);

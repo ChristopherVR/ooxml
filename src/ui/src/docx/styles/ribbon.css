@@ -198,13 +198,14 @@
 .ribbon-group select.font-size-select {
 	width: 52px;
 }
-.ribbon-group[data-label='Font'] .ribbon-row button {
-	min-width: 28px;
-	padding-inline: 0;
+/* Word's small Font buttons stand edge to edge; 24px keeps each a full target. */
+.ribbon-group[data-label='Font'] .ribbon-row {
+	gap: 0;
 }
-/* Split-button carets keep their 24px target (ribbon-buttons.css), not the row minimum. */
-.ribbon-group[data-label='Font'] .ribbon-row .ribbon-split .ribbon-caret {
+.ribbon-group[data-label='Font'] .ribbon-row button {
+	width: 24px;
 	min-width: 24px;
+	padding-inline: 0;
 }
 .ribbon-group select.spacing-select {
 	width: 150px;

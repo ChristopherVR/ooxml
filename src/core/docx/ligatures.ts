@@ -1,4 +1,4 @@
-import { elements, type XmlDocument, type XmlElement } from './xml';
+import type { XmlDocument } from './xml';
 
 export const LIGATURE_VALUES = [
 	'none',
@@ -62,27 +62,4 @@ export function declareIgnorableExtension(doc: XmlDocument, ns: string, preferre
 	ignored.add(prefix);
 	doc.documentElement.setAttributeNS(MC, `${mc}:Ignorable`, [...ignored].join(' '));
 	return prefix;
-}
-export function writeLigatures(
-	doc: XmlDocument,
-	props: XmlElement,
-	value: Ligatures | undefined,
-): void {
-	writeWord2010RunProperty(doc, props, 'ligatures', value);
-}
-
-export function writeWord2010RunProperty(
-	doc: XmlDocument,
-	props: XmlElement,
-	name: 'ligatures' | 'numSpacing' | 'numForm',
-	value: string | undefined,
-): void {
-	for (const element of elements(props))
-		if (element.namespaceURI === WORD_2010_NS && element.localName === name)
-			props.removeChild(element);
-	if (value === undefined) return;
-	const prefix = declareIgnorableExtension(doc, WORD_2010_NS, 'w14');
-	const element = doc.createElementNS(WORD_2010_NS, `${prefix}:${name}`);
-	element.setAttributeNS(WORD_2010_NS, `${prefix}:val`, value);
-	props.appendChild(element);
 }

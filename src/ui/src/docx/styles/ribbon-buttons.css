@@ -292,9 +292,12 @@
 .ribbon-group .ribbon-menu select.ribbon-menu-input {
 	position: absolute;
 	inset: 0;
+	box-sizing: border-box;
 	width: 100%;
 	max-width: none;
 	height: 100%;
+	/* With the list's own padding a narrow caret's would cover the next button. */
+	padding: 0;
 	opacity: 0;
 	cursor: pointer;
 	border: 0;

@@ -278,13 +278,8 @@ export class FormatDialogs {
 					),
 				failed,
 			),
-			tracking: lazy(() =>
-				loadSet().then((m) =>
-					m.createReviewOptionsDialog(() => (host.reviewView ? host.reviewView() : host.view())),
-				),
-			),
 			phoneticGuide: lazy(() =>
-				import('./phonetic-guide-dialog').then((m) =>
+				import('./text-dialog-set').then((m) =>
 					m.createPhoneticGuideDialog(
 						() => host.view(),
 						() => host.historyView?.() ?? host.view(),
@@ -294,11 +289,16 @@ export class FormatDialogs {
 				),
 			),
 			textEffects: lazy(() =>
-				import('./text-effects-dialog').then((m) =>
+				import('./text-dialog-set').then((m) =>
 					m.createTextEffectsDialog(
 						() => host.view(),
 						() => host.historyView?.() ?? host.view(),
 					),
+				),
+			),
+			tracking: lazy(() =>
+				loadSet().then((m) =>
+					m.createReviewOptionsDialog(() => (host.reviewView ? host.reviewView() : host.view())),
 				),
 			),
 		};

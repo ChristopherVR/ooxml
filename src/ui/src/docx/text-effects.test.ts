@@ -202,4 +202,64 @@ describe('Home > Text Effects and Typography', () => {
 		click(editor, 'Glow');
 		expect(presets.filter((b) => b.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
 	});
+
+	it('keeps the dash, join, cap and colour of an outline whose width changes', async () => {
+		const line = (width: number) =>
+			`<w14:textOutline w14:w="${width}" w14:cap="sq" w14:cmpd="dbl" w14:algn="in"><w14:solidFill><w14:schemeClr w14:val="accent2"><w14:satMod w14:val="175000"/><w14:alpha w14:val="20000"/></w14:schemeClr></w14:solidFill><w14:prstDash w14:val="sysDot"/><w14:miter w14:lim="800000"/></w14:textOutline>`;
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:body><w:p><w:r><w:rPr>${line(9525)}</w:rPr><w:t>Line</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
+		);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const editor = mount(model.blocks);
+		select(viewOf(editor), 1, 5);
+		await open(editor);
+		choose(editor, 'Outline', '1.5');
+		click(editor, 'OK');
+		const saved = await JSZip.loadAsync(await editor.saveBytes());
+		const xml = await saved.file('word/document.xml')!.async('string');
+		expect(xml).toContain('mc:Ignorable="w14"');
+		expect(xml.replaceAll(/ xmlns:w14="[^"]*"/g, '')).toContain(line(19050));
+	});
+
+	it('turns off an effect that comes from a style, and only then writes that it is off', async () => {
+		const style = { textShadow: { blurRad: 1, dist: 38100, dir: 0 } };
+		const styles = {
+			characterStyles: {
+				docDefaults: {},
+				styles: { Fx: { id: 'Fx', name: 'Fx', type: 'character', formatting: style } },
+			},
+		} as unknown as Partial<DocumentModel>;
+		const glow = { rad: 101600, color: { scheme: 'accent1' } };
+		for (const pick of ['None', 'Clear text effects']) {
+			const editor = mount([p('a', [{ text: 'styled', style: 'Fx', textGlow: glow }])], styles);
+			select(viewOf(editor), 1, 7);
+			await open(editor);
+			expect(field(editor, 'Shadow').value).toBe('3');
+			if (pick === 'None') {
+				choose(editor, 'Shadow', 'none');
+				choose(editor, 'Glow', 'none');
+			} else click(editor, pick);
+			click(editor, 'OK');
+			const run = runs(editor)[0]!;
+			expect(run.textShadow, pick).toMatchObject({ none: true, dist: 0 });
+			expect(run.textGlow, pick).toBeUndefined();
+			await open(editor);
+			expect(field(editor, 'Shadow').value).toBe('none');
+			click(editor, 'Cancel');
+		}
+	});
+
+	it('draws a theme colour in the colour the document theme gives it', async () => {
+		const theme = {
+			...{ name: 'T', colorSchemeName: 'T', fontSchemeName: 'T', colorMapping: {} },
+			colors: { accent1: '#12ab34' },
+			fonts: { major: { latin: 'Arial' }, minor: { latin: 'Arial' } },
+		} as unknown as NonNullable<DocumentModel['theme']>;
+		const textFill = { color: { scheme: 'accent1' } };
+		const editor = mount([p('a', [{ text: 'themed', color: '#ff0000', textFill }])], { theme });
+		const inner = [...viewOf(editor).dom.querySelectorAll<HTMLElement>('p span')].at(-1)!;
+		expect(inner.style.color).toBe('rgb(18, 171, 52)');
+	});
 });

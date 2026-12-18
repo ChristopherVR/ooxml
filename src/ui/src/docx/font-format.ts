@@ -2,6 +2,7 @@ import {
 	effectiveTextScalePercent,
 	resolveRunFormatting,
 	isLigatures,
+	LIGATURE_VALUES,
 	type Ligatures,
 	type RunFormatting,
 	type ThemeColorReference,
@@ -23,6 +24,18 @@ import { schema } from './schema';
 import { toggleFormat, type ToggleKey } from './toggle-commands';
 import { batchFontFormat } from './font-format-batch';
 import { signedTwips, halfPointsFromPoints } from 'ooxml-core/docx';
+
+/** The ligature choices, labelled as the Font dialog and the Text Effects dialog show them. */
+export const LIGATURE_OPTIONS: ReadonlyArray<readonly [string, string]> = LIGATURE_VALUES.map(
+	(value) => [
+		value,
+		value === 'none'
+			? 'None'
+			: value === 'all'
+				? 'All'
+				: value.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase()),
+	],
+);
 
 export type UnderlineKind = 'none' | 'single' | 'double' | 'dotted' | 'dash' | 'wave';
 export type Script = 'none' | 'superscript' | 'subscript';
@@ -100,9 +113,12 @@ export function resolvedOf(
 	state: EditorState,
 	text: ProseMirrorNode,
 	paragraph: ProseMirrorNode,
+	/** Direct properties to leave out: what the run would have without them. */
+	without: readonly (keyof RunFormatting)[] = [],
 ): RunFormatting {
 	const model = styleModelOf(state);
 	const run = runOf(text);
+	if (run) for (const key of without) delete run[key];
 	return run && model
 		? resolveRunFormatting(run, {
 				runCatalog: model.characterStyles,

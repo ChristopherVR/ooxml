@@ -1,5 +1,6 @@
-import { isLigatures, type Ligatures, WORD_2010_NS, writeWord2010RunProperty } from './ligatures';
-import { elements, type XmlDocument, type XmlElement } from './xml';
+import { isLigatures, type Ligatures, WORD_2010_NS } from './ligatures';
+import { first } from '../xml/index';
+import type { XmlElement } from './xml';
 
 const NUMBER_SPACING = ['default', 'proportional', 'tabular'] as const;
 const NUMBER_FORM = ['default', 'lining', 'oldStyle'] as const;
@@ -22,26 +23,12 @@ export function parseOpenTypeRunProperties(
 	props: XmlElement,
 	formatting: NumberTypography & { ligatures?: Ligatures },
 ): void {
-	let seenLigatures = false;
-	for (const child of elements(props)) {
-		if (child.namespaceURI !== WORD_2010_NS) continue;
-		const value = child.getAttributeNS(WORD_2010_NS, 'val');
-		if (child.localName === 'ligatures' && !seenLigatures) {
-			if (isLigatures(value)) formatting.ligatures = value;
-			seenLigatures = true;
-		}
-		if (child.localName === 'numSpacing' && isNumberSpacing(value)) formatting.numSpacing = value;
-		if (child.localName === 'numForm' && isNumberForm(value)) formatting.numForm = value;
+	for (const [name, valid] of [
+		['ligatures', isLigatures],
+		['numSpacing', isNumberSpacing],
+		['numForm', isNumberForm],
+	] as const) {
+		const value = first(props, name, WORD_2010_NS)?.getAttributeNS(WORD_2010_NS, 'val');
+		if (valid(value)) Object.assign(formatting, { [name]: value });
 	}
-}
-
-export function writeNumberTypography(
-	doc: XmlDocument,
-	props: XmlElement,
-	formatting: NumberTypography,
-	changed: (key: keyof NumberTypography) => boolean,
-): void {
-	if (changed('numSpacing'))
-		writeWord2010RunProperty(doc, props, 'numSpacing', formatting.numSpacing);
-	if (changed('numForm')) writeWord2010RunProperty(doc, props, 'numForm', formatting.numForm);
 }

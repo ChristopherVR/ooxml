@@ -2,18 +2,15 @@
 // transaction that changes the ones the user picked. The effects are the run model's own
 // properties (`w14` shadow, glow, reflection, outline, fill, ligatures, number style and form,
 // stylistic sets, contextual alternates); this adds no second model.
-import {
-	isLigatures,
-	type Ligatures,
-	type RunFormatting,
-	type TextEffectColor,
-} from 'ooxml-core/docx';
+import { isLigatures, type Ligatures, type RunFormatting } from 'ooxml-core/docx';
 import {
 	EFFECT_OF,
 	LEVELS,
 	TEXT_EFFECT_PRESETS,
 	levelOf,
 	levelValue,
+	offValue,
+	type EffectKey,
 	type LevelField,
 } from './text-effect-presets';
 import type { RunFormattingPatch } from 'ooxml-core/docx/ui';
@@ -54,6 +51,14 @@ function formatOf(run: RunFormatting): EffectsFormat {
 	};
 }
 
+const EFFECT_KEYS = [
+	'textOutline',
+	'textFill',
+	'textShadow',
+	'textGlow',
+	'textReflection',
+] as const satisfies readonly EffectKey[];
+
 const FIELDS = [
 	'outline',
 	'shadow',
@@ -82,19 +87,29 @@ export function readEffects(state: EditorState): EffectsState {
 /** The fields the user changed; a `custom` choice means keep what the text has. */
 export type EffectsChanges = Partial<EffectsFormat> & { preset?: string };
 
-/** The run properties `changes` sets, given the colour the text's outline has now. */
+/** The text a change applies to: what it has, and what it would have without its own effects. */
+export interface EffectsSource {
+	current: RunFormatting;
+	inherited: RunFormatting;
+}
+
+/** The run properties `changes` sets on `source`. */
 export function effectsPatch(
 	changes: EffectsChanges,
-	outlineColour: TextEffectColor | undefined,
+	{ current, inherited }: EffectsSource,
 ): RunFormattingPatch {
 	const patch: RunFormattingPatch = {};
+	const set = (key: EffectKey, value: RunFormatting[EffectKey]) =>
+		Object.assign(patch, { [key]: value ?? offValue(key, inherited, current.color) });
 	const preset = TEXT_EFFECT_PRESETS.find((item) => item.id === changes.preset);
-	if (preset) Object.assign(patch, preset.effects);
+	if (preset) for (const key of EFFECT_KEYS) set(key, preset.effects[key]);
 	for (const field of Object.keys(LEVELS) as LevelField[]) {
 		const level = changes[field];
-		if (level && level !== 'custom')
-			(patch as Record<string, unknown>)[EFFECT_OF[field]] =
-				level === 'none' ? undefined : levelValue(field, Number(level), outlineColour);
+		if (!level || level === 'custom') continue;
+		const key = EFFECT_OF[field];
+		// A level picked after a preset changes the preset's effect, not the one it replaced.
+		const from = preset ? preset.effects[key] : current[key];
+		set(key, level === 'none' ? undefined : levelValue(field, Number(level), from as never));
 	}
 	if (isLigatures(changes.ligatures)) patch.ligatures = changes.ligatures;
 	if (changes.numSpacing) patch.numSpacing = changes.numSpacing;
@@ -114,7 +129,10 @@ export function applyEffects(view: EditorView, changes: EffectsChanges): void {
 	if (!view.editable) return;
 	batchFontFormat(view, (draft) =>
 		patchExtraProps(draft, (state, node, parent) =>
-			effectsPatch(changes, resolvedOf(state, node, parent).textOutline?.color),
+			effectsPatch(changes, {
+				current: resolvedOf(state, node, parent),
+				inherited: resolvedOf(state, node, parent, EFFECT_KEYS),
+			}),
 		),
 	);
 }
