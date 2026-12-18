@@ -50,7 +50,7 @@ describe('svg drawings in mail bodies', () => {
 
 	it('draws the rest and reports what it cannot draw', async () => {
 		const { page, result } = await print(`<svg width="100" height="100">
-<symbol id="s"><rect width="9" height="9"/></symbol><use href="#s"/>
+<use href="https://example.test/a.svg#s"/>
 <foreignObject><p>foreign</p></foreignObject><script>bad()</script>
 <rect width="50" height="50" fill="#2b6cb0"/><image href="https://example.test/a.png" width="9" height="9"/></svg>`);
 		expect(fills(page, '#2b6cb0')).toHaveLength(1);
@@ -59,6 +59,41 @@ describe('svg drawings in mail bodies', () => {
 			'drawing',
 			'remote-picture',
 		]);
+	});
+
+	it('draws a <use> of an element of the same drawing where it is placed', async () => {
+		const { page, result } = await print(`<svg width="200" height="100">
+<defs><symbol id="s"><rect width="10" height="10" fill="#2b6cb0"/></symbol><rect id="r" width="20" height="10" fill="#aa0000"/></defs>
+<use href="#s" x="50" y="5"/><use xlink:href="#s" x="100"/><use href="#r" x="10" y="40" fill="#00aa00"/></svg>`);
+		const boxes = fills(page, '#2b6cb0').sort((a, b) => a.x0 - b.x0);
+		expect(boxes).toHaveLength(2);
+		// 100 user units are 75 points wide in a 200 unit drawing, so 50 units are 37.5 points.
+		expect(boxes[1]!.x0 - boxes[0]!.x0).toBeCloseTo(37.5, 0);
+		expect(fills(page, '#aa0000')).toHaveLength(1);
+		expect(result.report.omitted).toEqual([]);
+	});
+
+	it('leaves out a <use> that refers to itself, to nothing or to another file', async () => {
+		const { page, result } = await print(`<svg width="100" height="100">
+<g id="a"><rect width="10" height="10" fill="#2b6cb0"/><use href="#a"/></g>
+<g id="b"><use href="#c"/></g><g id="c"><use href="#b"/><rect width="5" height="5" fill="#aa0000"/></g>
+<use href="#missing"/></svg>`);
+		expect(fills(page, '#2b6cb0')).toHaveLength(1);
+		expect(fills(page, '#aa0000').length).toBeLessThanOrEqual(4);
+		expect(result.report.omitted.map(({ kind }) => kind)).toEqual(['drawing']);
+	});
+
+	it('stops a chain of <use> that doubles at every level', async () => {
+		let defs = '<rect id="l0" width="1" height="1" fill="#2b6cb0"/>';
+		for (let level = 1; level <= 40; level++)
+			defs += `<g id="l${level}"><use href="#l${level - 1}"/><use href="#l${level - 1}"/></g>`;
+		const started = Date.now();
+		const { page, result } = await print(
+			`<svg width="100" height="100"><defs>${defs}</defs><use href="#l40"/></svg>`,
+		);
+		expect(Date.now() - started).toBeLessThan(10_000);
+		expect(fills(page, '#2b6cb0').length).toBeLessThanOrEqual(2000);
+		expect(result.report.omitted.map(({ kind }) => kind)).toEqual(['drawing']);
 	});
 
 	it('shows the description of a drawing it cannot read', async () => {

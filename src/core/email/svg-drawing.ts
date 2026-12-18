@@ -11,6 +11,7 @@ import type { EmailBlock, EmailInline } from './html-blocks';
 import { sheetDeclarations, type EmailStyleSheet } from './html-style';
 import type { PdfWriter } from './pdf-flow';
 import { svgXml } from './svg-markup';
+import { UseExpander } from './svg-use';
 
 type EmailDrawingInline = Extract<EmailInline, { kind: 'drawing' }>;
 
@@ -86,6 +87,8 @@ interface Visit {
 	inherited: Properties;
 	/** Inside a clip path or marker. */
 	reused: boolean;
+	/** The ids of the `<use>` targets this element is a copy inside of. */
+	via?: readonly string[];
 }
 
 /** A length in user units (pixels); `em` against `size` pixels. */
@@ -99,6 +102,7 @@ class Preparation {
 	#stops = 0;
 	#reused = 0;
 	readonly #box: readonly [number, number, number];
+	readonly #uses: UseExpander;
 	constructor(
 		readonly root: Element,
 		readonly context: SvgContext,
@@ -112,6 +116,7 @@ class Preparation {
 		const sized = view.length === 4 && view[2]! > 0 && view[3]! > 0;
 		const [w, h] = sized ? [view[2]!, view[3]!] : [width, height];
 		this.#box = [w, h, Math.sqrt((w * w + h * h) / 2)];
+		this.#uses = new UseExpander(root);
 	}
 
 	run(inherited: Properties): void {
@@ -139,6 +144,7 @@ class Preparation {
 		if (UNUSED.has(name)) return this.#drop(element, false);
 		if (--this.context.elements < 0) return this.#drop(element);
 		if (name === 'a') return this.#link(visit);
+		if (name === 'use') return this.#use(visit);
 		const container = name === 'g' || name === 'svg' || RESOURCES.has(name);
 		const styled = SHAPES.has(name) || TEXT.has(name);
 		if (!container && !styled && name !== 'image') return this.#drop(element);
@@ -166,9 +172,12 @@ class Preparation {
 		if (name === 'image') return this.#image(element);
 		if (TEXT.has(name)) this.#text(element);
 		const inside = reused || name === 'clipPath' || name === 'marker';
-		return this.context.writer
-			.childElements(element)
-			.map((child) => ({ element: child, inherited: values, reused: inside }));
+		return this.context.writer.childElements(element).map((child) => ({
+			element: child,
+			inherited: values,
+			reused: inside,
+			...(visit.via && { via: visit.via }),
+		}));
 	}
 
 	/** Writes the inherited properties on a shape or text, and its percentages as numbers. */
@@ -242,6 +251,27 @@ class Preparation {
 		while (element.firstChild) group.appendChild(element.firstChild);
 		parent.replaceChild(group, element);
 		return [{ ...visit, element: group }];
+	}
+
+	/** A `<use>` of an element of this drawing draws a copy of it, moved by `x` and `y`. */
+	#use(visit: Visit): Visit[] {
+		const { element } = visit;
+		const parent = element.parentNode;
+		const expanded = parent && this.#uses.expand(element, visit.via ?? []);
+		if (!expanded) return this.#drop(element);
+		const { group, id, scaled } = expanded;
+		for (const name of ['class', 'style', ...PROPERTIES]) {
+			const value = element.getAttribute(name);
+			if (value) group.setAttribute(name, value);
+		}
+		const move = `translate(${Number.parseFloat(element.getAttribute('x') ?? '') || 0} ${
+			Number.parseFloat(element.getAttribute('y') ?? '') || 0
+		})`;
+		group.setAttribute('transform', `${element.getAttribute('transform') ?? ''} ${move}`.trim());
+		// A symbol's own view box would scale it to the use's size; that is not applied.
+		if (scaled) this.context.simplified = true;
+		parent.replaceChild(group, element);
+		return [{ ...visit, element: group, via: [...(visit.via ?? []), id] }];
 	}
 
 	#image(element: Element): Visit[] {
