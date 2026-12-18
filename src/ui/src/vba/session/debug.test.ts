@@ -125,6 +125,67 @@ it('gates stepping on consent, maps hidden headers and enters an unopened module
 	expect(editor.debug.breakpoints).toHaveLength(0);
 });
 
+const WATCHED = `Private calls As Long
+Sub Main()
+ Dim n As Long
+ n = 4
+ Probe n * 10
+ Debug.Print calls
+End Sub
+Sub Probe(ByVal n As Long)
+ n = n + 1
+End Sub
+Function Touch() As Long
+ calls = calls + 1
+End Function`;
+
+const rows = (editor: OfficeUiVbaEditor) =>
+	Object.fromEntries(
+		[...editor.renderRoot.querySelectorAll('#panel-watches tbody tr')].map((row) => [
+			row.querySelector('th bdi')!.textContent,
+			[...row.querySelectorAll('td')].map((cell) => cell.textContent?.trim()),
+		]),
+	);
+
+it('evaluates expression watches in the selected frame on every pause', async () => {
+	const { editor, enable, onNotice } = await book(WATCHED);
+	enable();
+	editor.renderRoot.querySelector<HTMLElement>('#tab-watches')!.click();
+	await editor.updateComplete;
+	// Watches can be typed before a run.
+	for (const text of ['n + 1 > 5', ' ', 'Touch()', 'n / 0', 'TypeName(n)']) {
+		const form = editor.renderRoot.querySelector<HTMLFormElement>('.watch-add')!;
+		const input = form.querySelector('input')!;
+		expect(input.getAttribute('aria-label')).toBe('Expression');
+		input.value = text;
+		form.dispatchEvent(new Event('submit', { cancelable: true }));
+		await editor.updateComplete;
+	}
+	expect(Object.keys(rows(editor))).toEqual(['n + 1 > 5', 'Touch()', 'n / 0', 'TypeName(n)']);
+	expect(rows(editor)['n + 1 > 5']).toEqual(['Out of scope', '']);
+	editor.codePane!.reveal(5);
+	key(editor, 'F9');
+	key(editor, 'F5');
+	await expect.poll(() => rows(editor)['n + 1 > 5']).toEqual(['False', 'Boolean']);
+	expect(rows(editor)['TypeName(n)']).toEqual(['"Long"', 'String']);
+	expect(rows(editor)['n / 0']![0]).toBe('Error 11: Division by zero');
+	expect(rows(editor)['Touch()']![0]).toContain('Touch is not available here');
+	key(editor, 'F8');
+	await expect.poll(() => rows(editor)['n + 1 > 5']).toEqual(['True', 'Boolean']);
+	editor.debug.select(1);
+	await expect.poll(() => rows(editor)['n + 1 > 5']).toEqual(['False', 'Boolean']);
+	editor.renderRoot
+		.querySelector<HTMLElement>('[aria-label="Remove watch for Touch()"]')!
+		.click();
+	await editor.updateComplete;
+	expect(Object.keys(rows(editor))).not.toContain('Touch()');
+	key(editor, 'F5');
+	await expect.poll(() => editor.running).toBe(false);
+	// The watched call never ran.
+	expect(editor.immediateLines.join('').trim()).toBe('0');
+	expect(onNotice).not.toHaveBeenCalled();
+});
+
 it('cancels a suspended run on close and forgets watched names when a project is replaced', async () => {
 	const { editor, enable, read, onNotice } = await book();
 	enable();

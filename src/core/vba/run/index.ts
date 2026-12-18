@@ -70,6 +70,9 @@ export type {
 	VbaDebugLocation,
 	VbaDebugPause,
 	VbaDebugSettings,
+	VbaDebugValue,
+	VbaEvaluation,
+	VbaEvaluationError,
 	VbaPauseHandler,
 } from './debug';
 export {

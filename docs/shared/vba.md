@@ -126,12 +126,22 @@ truncated strings and lists. Wide numbers arrive as decimal text and Date
 as a serial. Inspecting a snapshot cannot invoke properties or change variables.
 Ordinary calls without a third argument keep their existing behavior.
 
+While the run is paused, `runner.evaluate(['n + 1', 'Len(text)'], frame)` evaluates
+expressions in a frame of the stack (0 is the innermost) when the load result has
+`evaluate`. Each answer is a `value` in the form of a local, or an `error` with a
+`reason`: `syntax`, `name`, `runtime`, `limit` or `type`. The interpreter has no hook for
+running code in a paused frame, so the Worker compiles each expression into a program of
+its own, with copies of the frame's scalars as arguments. That program has no project
+procedures, host objects or dialogs. A request holds at most 64 expressions of 8,192
+characters and computes for at most one second; `graceMillis` later the page stops the
+Worker. The answer is undefined once the run goes on.
+
 ### The protocol
 
 Messages are plain structured-cloneable objects (version `VBA_RUN_PROTOCOL`, 1). The page sends
 `load`, `run`, `event` (a document module's handler, `Workbook_Open`), `immediate`, `reset`,
-`break`, `cancel` and `reply`. The Worker sends `ready`, `loaded` (diagnostics and procedures), `result`,
-`host` (a member call on a host object), `ui` (dialogs, forms or debugger), `debug` (Debug.Print) and
+`break`, `evaluate`, `cancel` and `reply`. The Worker sends `ready`, `loaded` (diagnostics and procedures), `result`,
+`host` (a member call on a host object), `ui` (dialogs, forms or debugger), `evaluated` (answers to `evaluate`), `debug` (Debug.Print) and
 `fault`. Values cross as tagged wire values (`{ t: 'long', v: 42 }`, `{ t: 'object', id, class }`,
 arrays with their bounds).
 
@@ -247,11 +257,19 @@ cancel the debugging run. Changes already made to the document remain.
 Choose **Locals** to see scalar variables and their types. Select a caller in
 **Call stack** to inspect its code and values. Execution always resumes from
 the most recent call. Use **+** beside a variable to keep its name in
-**Watches**. Watches match local names in the selected frame, ignoring case.
-The editor remembers up to 64 names and 1,024 breakpoints for this project
-session. Values are available only during a pause. Expressions, object
-expansion, editing suspended variables and conditional breakpoints remain
-unsupported. See [debugging a run](#debugging-a-run) for snapshot limits.
+**Watches**, or type an expression there, such as `count > 10 And Len(name) = 0`.
+Each pause shows its value and type in the selected frame, or why it has none.
+The editor remembers up to 64 watches and 1,024 breakpoints for this project
+session. Values are available only during a pause.
+
+Watches never change the macro or the document. An expression works on copies of
+the selected procedure's scalar variables, with the project's constants and VBA's
+own functions. It cannot call the project's procedures: a watch on a procedure
+with side effects would run it again at every pause, so the watch says the name
+is not available instead. Module variables, objects, arrays, text over 256
+characters, `Err` and `Rnd` are refused the same way. One pause may spend a second on
+all watches together. Object expansion, editing suspended variables and conditional
+breakpoints remain unsupported. See [debugging a run](#debugging-a-run) for snapshot limits.
 
 ### Assigning and renaming macros
 

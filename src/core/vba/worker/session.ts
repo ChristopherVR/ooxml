@@ -18,7 +18,7 @@ import {
 	type VbaWorkerMessage,
 } from '../run/protocol';
 import { formOwners } from '../run/form-owners';
-import { isCommand, type VbaDebugSettings } from '../run/debug';
+import { isCommand, type VbaDebugPause, type VbaDebugSettings } from '../run/debug';
 import { parsePageMessage } from '../run/validate';
 import { VBA_NAME, type VbaWireValue } from '../run/wire';
 import { immediateModule } from './immediate';
@@ -26,6 +26,7 @@ import { immediateState, liveImmediateCall, type ImmediateState } from './immedi
 import { ProxyTable } from './proxies';
 import { toValue, toWire } from './values';
 import { prepareBasic } from './basic';
+import { FrameEvaluator } from './evaluate';
 import { UnoStructs } from './uno-structs';
 
 /** Where the session talks to the page: a Worker's global scope or a MessagePort. */
@@ -42,6 +43,8 @@ interface Loaded {
 	readonly program: ReturnType<typeof createInterpreter>;
 	readonly objects: ProxyTable;
 	readonly state?: ImmediateState;
+	/** Only a project loaded for debugging. */
+	readonly evaluator?: FrameEvaluator;
 }
 
 class WorkerSession {
@@ -60,6 +63,7 @@ class WorkerSession {
 	#waited = 0;
 	#waitingSince: number | undefined;
 	#debugRun: { id: number; settings: VbaDebugSettings; pause: boolean } | undefined;
+	#paused: VbaDebugPause | undefined;
 	#debugChars = 0;
 	#debugCut = false;
 
@@ -97,6 +101,13 @@ class WorkerSession {
 			case 'break':
 				if (this.#debugRun?.id === message.id) this.#debugRun.pause = true;
 				return;
+			case 'evaluate': {
+				const frame = this.#paused?.stack[message.frame];
+				const results =
+					(frame && (await this.#loaded?.evaluator?.evaluate(message.code, frame))) ?? [];
+				this.#post({ type: 'evaluated', id: message.id, results });
+				return;
+			}
 			case 'cancel':
 				this.#cancelled = true;
 				for (const call of this.#calls.values())
@@ -152,15 +163,19 @@ class WorkerSession {
 		this.#loaded?.program.dispose();
 		this.#loaded = undefined;
 		const objects = new ProxyTable(request.classes, (call) => this.#host(call));
-		this.#loaded = this.#loadProgram(
-			{ ...request, modules: prepareBasic(request.modules) },
-			objects,
-		);
+		const modules = prepareBasic(request.modules);
+		this.#loaded = {
+			...this.#loadProgram({ ...request, modules }, objects),
+			...(request.debugger && {
+				evaluator: new FrameEvaluator(request, modules, () => this.#cancelled),
+			}),
+		};
 		const { program, state } = this.#loaded;
 		this.#post({
 			type: 'loaded',
 			id,
 			...(request.debugger && program.supportsDebugger ? { debugger: true as const } : {}),
+			...(request.debugger && { evaluate: true as const }),
 			modal: program.supportsHostEventContinuation,
 			...(request.lazyUserForms && formOwners(request).size
 				? { lazyUserForms: true as const }
@@ -235,10 +250,13 @@ class WorkerSession {
 					onPause: async (pause) => {
 						// A cancellation must be observed by the interpreter's guard,
 						// not converted into a failed debugger callback.
-						const answer = await this.#ui({ kind: 'debugger', pause }).catch((error: unknown) => {
-							if (this.#cancelled) return undefined;
-							throw error;
-						});
+						this.#paused = pause;
+						const answer = await this.#ui({ kind: 'debugger', pause })
+							.catch((error: unknown) => {
+								if (this.#cancelled) return undefined;
+								throw error;
+							})
+							.finally(() => (this.#paused = undefined));
 						if (this.#cancelled) return 'stop';
 						if (answer?.t !== 'string' || answer.tailByte !== undefined || !isCommand(answer.v))
 							throw new VbaAbort('internal', 'Invalid debugger command.');

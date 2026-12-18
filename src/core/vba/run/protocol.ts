@@ -5,7 +5,7 @@
  * `call` (Worker) number their answer repeats.
  */
 import type { VbaModuleKind } from '../types';
-import type { VbaDebugPause, VbaDebugSettings } from './debug';
+import type { VbaDebugPause, VbaDebugSettings, VbaEvaluation } from './debug';
 import type { VbaWireObject, VbaWireValue } from './wire';
 
 export const VBA_RUN_PROTOCOL = 1;
@@ -114,6 +114,13 @@ export type VbaPageMessage =
 	| { readonly type: 'reset'; readonly id: number }
 	| { readonly type: 'cancel' }
 	| { readonly type: 'break'; readonly id: number }
+	/** Expressions over copies of a paused frame's scalars (0 is the innermost frame). */
+	| {
+			readonly type: 'evaluate';
+			readonly id: number;
+			readonly frame: number;
+			readonly code: readonly string[];
+	  }
 	| {
 			readonly type: 'reply';
 			readonly call: number;
@@ -226,6 +233,7 @@ export type VbaWorkerMessage =
 	| {
 			readonly type: 'loaded';
 			readonly debugger?: true;
+			readonly evaluate?: true;
 			readonly modal?: true;
 			readonly lazyUserForms?: true;
 			readonly id: number;
@@ -238,6 +246,12 @@ export type VbaWorkerMessage =
 			readonly result: VbaRunResult;
 			/** For `event`: the arguments after the handler (`Cancel = True`). */
 			readonly args?: readonly VbaWireValue[];
+	  }
+	/** In the order asked; empty when the run was no longer paused there. */
+	| {
+			readonly type: 'evaluated';
+			readonly id: number;
+			readonly results: readonly VbaEvaluation[];
 	  }
 	| ({ readonly type: 'host'; readonly call: number } & VbaHostRequest)
 	| ({ readonly type: 'ui'; readonly call: number } & VbaUiRequest)

@@ -4,20 +4,35 @@ import type {
 	VbaDebugFrame,
 	VbaDebugPause,
 	VbaDebugSettings,
+	VbaEvaluation,
 } from 'ooxml-core/vba/run';
 
 /** The visible editor uses code lines. The worker sees hidden module headers too. */
 type Headers = ReadonlyMap<string, number>;
 type Update = (frame?: VbaDebugFrame) => void;
+/** Evaluates expressions in a frame of the current pause; undefined once it is over. */
+export type EvaluateInFrame = (
+	code: readonly string[],
+	frame: number,
+) => Promise<readonly VbaEvaluation[] | undefined>;
 
-/** One editor's breakpoints, watched names and suspended command. No evaluator or live
- * object references. Only one snapshot exists at a time, and only while paused. */
+/** Most watches kept; one evaluation request holds as many. */
+export const MAX_WATCHES = 64;
+export const MAX_EXPRESSION = 1024;
+
+/** VBA names ignore case; the text inside another expression may not. */
+export const watchKey = (code: string) => (/^[\p{L}\p{Nd}_]+$/u.test(code) ? code.toLowerCase() : code);
+
+/** One editor's breakpoints, watches and suspended command. No live object references:
+ * expressions are evaluated in the Worker, over copies of the selected frame. Only one snapshot exists at a time, and only while paused. */
 export class EditorDebugger {
 	#points: VbaBreakpoint[] = [];
 	lastPoint: (VbaBreakpoint & { added: boolean }) | undefined;
 	#finish: ((command: VbaDebugCommand) => void) | undefined;
 	#headers: Headers | undefined;
 	#watched = new Map<string, string>();
+	#results = new Map<string, VbaEvaluation>();
+	#evaluate: EvaluateInFrame | undefined;
 	#snapshot: VbaDebugPause | undefined;
 	#frame = 0;
 	constructor(private readonly update: Update) {}
@@ -41,6 +56,11 @@ export class EditorDebugger {
 		return this.#watched;
 	}
 
+	/** What a watch that is not itself a listed local came to; undefined until it is known. */
+	result(key: string): VbaEvaluation | undefined {
+		return this.#results.get(key);
+	}
+
 	toggle(module: string, line: number) {
 		if (this.running || !module || line < 1 || !Number.isSafeInteger(line)) return;
 		const points = this.#points;
@@ -61,20 +81,58 @@ export class EditorDebugger {
 	}
 
 	watch(name: string) {
-		const key = name.toLowerCase();
+		const key = watchKey(name);
 		if (
 			!this.#watched.delete(key) &&
-			this.#watched.size < 64 &&
+			this.#watched.size < MAX_WATCHES &&
 			this.current?.locals.some((l) => l.name === name)
 		)
 			this.#watched.set(key, name);
 		this.update();
 	}
 
+	/** Watches an expression, now or before a run. False when it is empty, too long or one too many. */
+	addWatch(text: string): boolean {
+		const code = text.trim();
+		const key = watchKey(code);
+		if (!code || code.length > MAX_EXPRESSION || /[\r\n]/.test(code)) return false;
+		if (!this.#watched.has(key) && this.#watched.size >= MAX_WATCHES) return false;
+		this.#watched.set(key, code);
+		this.#refresh();
+		this.update();
+		return true;
+	}
+
+	removeWatch(key: string) {
+		if (this.#watched.delete(key)) this.update();
+	}
+
+	/** Evaluates the watches that are not simply a listed local of the selected frame. */
+	#refresh() {
+		this.#results = new Map();
+		const results = this.#results;
+		const locals = new Set(this.current?.locals.map((l) => l.name.toLowerCase()));
+		const codes = [...this.#watched].filter(([key]) => !locals.has(key));
+		if (!this.#evaluate || !this.#snapshot || !codes.length) return;
+		void this.#evaluate(
+			codes.map(([, code]) => code),
+			this.#frame,
+		).then(
+			(values) => {
+				// Another pause, frame or watch has asked again since.
+				if (!values || results !== this.#results) return;
+				codes.forEach(([key], i) => values[i] && results.set(key, values[i]));
+				this.update();
+			},
+			() => undefined,
+		);
+	}
+
 	select(index: number) {
 		const frame = this.#snapshot?.stack[index];
 		if (!frame) return;
 		this.#frame = index;
+		this.#refresh();
 		this.update(frame);
 	}
 
@@ -91,7 +149,11 @@ export class EditorDebugger {
 		};
 	}
 
-	hold(data: VbaDebugPause, signal: AbortSignal): Promise<VbaDebugCommand> {
+	hold(
+		data: VbaDebugPause,
+		signal: AbortSignal,
+		evaluate?: EvaluateInFrame,
+	): Promise<VbaDebugCommand> {
 		const headers = this.#headers;
 		if (this.#finish || !headers || signal.aborted) return Promise.resolve('stop');
 		const visible = <T extends VbaBreakpoint>(item: T) => ({
@@ -106,6 +168,8 @@ export class EditorDebugger {
 			...(data.deferredFrom ? { deferredFrom: visible(data.deferredFrom) } : {}),
 		};
 		this.#frame = 0;
+		this.#evaluate = evaluate;
+		this.#refresh();
 		return new Promise((resolve) => {
 			const cancel = () => this.resume('stop');
 			signal.addEventListener('abort', cancel, { once: true });
@@ -113,6 +177,8 @@ export class EditorDebugger {
 				signal.removeEventListener('abort', cancel);
 				this.#finish = undefined;
 				this.#snapshot = undefined;
+				this.#evaluate = undefined;
+				this.#results = new Map();
 				resolve(command);
 				this.update();
 			};

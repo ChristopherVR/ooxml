@@ -7,7 +7,14 @@
  * cancel, has its Worker stopped; the next run starts a fresh one. DOM-free.
  */
 import { Deadline, SYSTEM_TIMERS, type VbaTimers } from './deadline';
-import { debugSettings, isCommand, type VbaDebugSettings, type VbaPauseHandler } from './debug';
+import {
+	debugSettings,
+	EVALUATION_MILLIS,
+	isCommand,
+	type VbaDebugSettings,
+	type VbaEvaluation,
+	type VbaPauseHandler,
+} from './debug';
 import { formOwners } from './form-owners';
 import { unloadForm } from './form-unload';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
@@ -87,6 +94,8 @@ export interface VbaRunProgram {
 export interface VbaLoadResult {
 	/** Both sides support per-run debugger settings. */
 	readonly debugger?: true;
+	/** Expressions can be evaluated while a debugging run is paused. */
+	readonly evaluate?: true;
 	/** Supports deferred UserForm initialization and guarded Unload. */
 	readonly lazyUserForms?: true;
 	/** Whether the interpreter can suspend Show while running form handlers. */
@@ -109,6 +118,7 @@ export class VbaRunner {
 	readonly #options: VbaRunnerOptions;
 	readonly #deadline: Deadline;
 	readonly #wallDeadline: Deadline;
+	readonly #evaluationDeadline: Deadline;
 	#channel: VbaWorkerChannel | undefined;
 	#unsubscribe: (() => void) | undefined;
 	#program: VbaLoadRequest | undefined;
@@ -128,6 +138,12 @@ export class VbaRunner {
 	#running = false;
 	#debugRun: number | undefined;
 	#answering = false;
+	/** Identifies the pause in progress, so a late request never reads another one. */
+	#paused: object | undefined;
+	#evaluations: Promise<unknown> = Promise.resolve();
+	#evaluation:
+		| { id: number; resolve: (results: readonly VbaEvaluation[] | undefined) => void }
+		| undefined;
 	#disposed = false;
 
 	constructor(options: VbaRunnerOptions) {
@@ -136,6 +152,7 @@ export class VbaRunner {
 		const timers = options.timers ?? SYSTEM_TIMERS;
 		this.#deadline = new Deadline(timers, (reason) => this.#stop(reason));
 		this.#wallDeadline = new Deadline(timers, (reason) => this.#stop(reason));
+		this.#evaluationDeadline = new Deadline(timers, (reason) => this.#stop(reason));
 	}
 
 	/** True while a run, event or Immediate statement is in progress. */
@@ -234,6 +251,43 @@ export class VbaRunner {
 		return true;
 	}
 
+	/**
+	 * Evaluates expressions in a frame of the paused debugging run (0 is the innermost). They see
+	 * copies of the frame's scalar variables and the project's constants, in an interpreter of
+	 * their own with no procedures, host objects or dialogs, so they change nothing. Undefined
+	 * when the run is not paused, goes on meanwhile, or its Worker cannot evaluate.
+	 */
+	evaluate(code: readonly string[], frame = 0): Promise<readonly VbaEvaluation[] | undefined> {
+		const paused = this.#paused;
+		const next = this.#evaluations.then(async () => {
+			const channel = this.#channel;
+			if (!channel || !paused || paused !== this.#paused || !this.#loaded?.evaluate) return;
+			const id = this.#next++;
+			// The run's own deadline is held during a pause.
+			this.#evaluationDeadline.start(
+				EVALUATION_MILLIS + this.limits.graceMillis,
+				'An expression did not finish, so the macro was stopped.',
+			);
+			return new Promise<readonly VbaEvaluation[] | undefined>((resolve, reject) => {
+				this.#evaluation = { id, resolve };
+				try {
+					channel.postMessage({ type: 'evaluate', id, frame, code });
+				} catch (error) {
+					this.#endEvaluation();
+					reject(error);
+				}
+			});
+		});
+		this.#evaluations = next.catch(() => undefined);
+		return next;
+	}
+
+	#endEvaluation(results?: readonly VbaEvaluation[]): void {
+		this.#evaluationDeadline.clear();
+		this.#evaluation?.resolve(results);
+		this.#evaluation = undefined;
+	}
+
 	/** Runs a document module's event handler (`ThisWorkbook`, `Open`); a missing one is no error. */
 	fireEvent(
 		object: string,
@@ -308,6 +362,8 @@ export class VbaRunner {
 	/** Asks the running macro to stop; its Worker is stopped if it has not within `graceMillis`. */
 	cancel(): void {
 		if (!this.#channel || !this.#running || this.#runEnded.signal.aborted) return;
+		this.#paused = undefined;
+		this.#endEvaluation();
 		this.#runEnded.abort();
 		this.#channel.postMessage({ type: 'cancel' });
 		this.#deadline.reset();
@@ -367,6 +423,9 @@ export class VbaRunner {
 			throw new StoppedError(answer.result.message ?? 'The program did not load.');
 		this.#loaded = {
 			...(answer.debugger && this.#options.onPause ? { debugger: true as const } : {}),
+			...(answer.evaluate && answer.debugger && this.#options.onPause
+				? { evaluate: true as const }
+				: {}),
 			...(answer.modal ? { modal: true as const } : {}),
 			...(answer.lazyUserForms && this.#forms.size ? { lazyUserForms: true as const } : {}),
 			diagnostics: answer.diagnostics,
@@ -463,6 +522,9 @@ export class VbaRunner {
 			case 'debug':
 				if (this.#running && !this.#runEnded.signal.aborted) this.#options.debug?.(message.text);
 				return;
+			case 'evaluated':
+				if (message.id === this.#evaluation?.id) this.#endEvaluation(message.results);
+				return;
 			case 'host': {
 				if (!this.#acceptCall()) return;
 				const { type: _type, call, ...request } = message;
@@ -514,7 +576,16 @@ export class VbaRunner {
 		try {
 			await this.#answer(channel, call, async (): Promise<VbaWireValue> => {
 				if (request.kind === 'debugger') {
-					const command = await this.#options.onPause?.(request.pause, signal);
+					const paused = (this.#paused = {});
+					let command: unknown;
+					try {
+						command = await this.#options.onPause?.(request.pause, signal);
+					} finally {
+						if (this.#paused === paused) {
+							this.#paused = undefined;
+							this.#endEvaluation();
+						}
+					}
 					if (!isCommand(command)) throw new VbaProtocolError('Expected a debugger command.');
 					return { t: 'string', v: command };
 				}
@@ -598,6 +669,8 @@ export class VbaRunner {
 	/** Stops the Worker; what waits on it ends as `stopped`, and the next run starts another. */
 	#stop(reason: string): void {
 		this.#debugRun = undefined;
+		this.#paused = undefined;
+		this.#endEvaluation();
 		this.#deadline.reset();
 		this.#wallDeadline.reset();
 		this.#running = false;

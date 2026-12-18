@@ -26,7 +26,7 @@ import {
 	checkWireValues,
 } from './wire';
 
-import { debugPause, debugSettings } from './debug';
+import { debugPause, debugSettings, evaluationCode, evaluations, frameIndex } from './debug';
 
 const MIB = 1024 * 1024;
 /** What a load may carry: the model's own source limits, with room for the rest. */
@@ -221,6 +221,13 @@ export function parsePageMessage(data: unknown): VbaPageMessage {
 				id: counter(m.id, 'id'),
 				code: meter.text(m.code, 'Immediate code', MAX_TEXT),
 			};
+		case 'evaluate':
+			return {
+				type: 'evaluate',
+				id: counter(m.id, 'id'),
+				frame: frameIndex(m.frame),
+				code: evaluationCode(m.code, meter),
+			};
 		case 'reset':
 			return { type: 'reset', id: counter(m.id, 'id') };
 		case 'cancel':
@@ -318,6 +325,7 @@ export function parseWorkerMessage(data: unknown): VbaWorkerMessage {
 			return {
 				type: 'loaded',
 				...(flag(m.debugger, 'Debugger') ? { debugger: true as const } : {}),
+				...(flag(m.evaluate, 'Evaluation') ? { evaluate: true as const } : {}),
 				...(flag(m.modal, 'Modal forms') ? { modal: true as const } : {}),
 				...(flag(m.lazyUserForms, 'UserForm lifecycle') ? { lazyUserForms: true as const } : {}),
 				id: counter(m.id, 'id'),
@@ -419,6 +427,12 @@ export function parseWorkerMessage(data: unknown): VbaWorkerMessage {
 				};
 			return fail('A UI request is unknown.');
 		}
+		case 'evaluated':
+			return {
+				type: 'evaluated',
+				id: counter(m.id, 'id'),
+				results: evaluations(m.results, meter),
+			};
 		case 'debug':
 			return { type: 'debug', text: meter.text(m.text, 'Debug text', MAX_TEXT) };
 		case 'fault':

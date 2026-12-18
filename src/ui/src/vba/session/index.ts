@@ -113,7 +113,9 @@ export class VbaDocumentSession {
 				const editor = this.#editor;
 				if (this.#disposed || !this.#enabled || this.#project?.locked || !editor?.isConnected)
 					return 'stop';
-				return editor.debug.hold(data, signal);
+				return editor.debug.hold(data, signal, (code, frame) =>
+					this.#runner.evaluate(code, frame),
+				);
 			},
 			runForm: async (modal, run) => {
 				const revision = this.#revision;

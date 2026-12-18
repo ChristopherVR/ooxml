@@ -19,14 +19,39 @@ export interface VbaDebugLocation extends VbaBreakpoint {
 	readonly column: number;
 }
 
-/** Copies of scalar data only. Date uses its serial, exact wide numbers use text. */
-export interface VbaDebugLocal {
-	readonly name: string;
+/** A copy of scalar data only. Date uses its serial, exact wide numbers use text. */
+export interface VbaDebugValue {
 	readonly vt: number;
 	readonly value: string | number | boolean | null;
 	readonly tailByte?: number;
 	readonly truncated?: true;
 }
+
+export interface VbaDebugLocal extends VbaDebugValue {
+	readonly name: string;
+}
+
+/**
+ * Why an expression has no value: `syntax` (not one expression, or a compile error), `name`
+ * (`name` is not a scalar local or a constant of the paused frame), `runtime` (a VBA error),
+ * `limit` (out of time) or `type` (the result is an object, array or record).
+ */
+export interface VbaEvaluationError {
+	readonly reason: 'syntax' | 'name' | 'runtime' | 'limit' | 'type';
+	readonly name?: string;
+	readonly number?: number;
+	readonly description?: string;
+}
+
+export type VbaEvaluation =
+	| { readonly value: VbaDebugValue; readonly error?: undefined }
+	| { readonly error: VbaEvaluationError; readonly value?: undefined };
+
+/** Most expressions one request evaluates, and the most characters in each. */
+export const MAX_EVALUATIONS = 64;
+export const MAX_EVALUATION_CHARS = 8192;
+/** Time one request may compute, in milliseconds; the page stops the Worker `graceMillis` later. */
+export const EVALUATION_MILLIS = 1000;
 
 export interface VbaDebugFrame extends VbaDebugLocation {
 	readonly locals: readonly VbaDebugLocal[];
@@ -108,8 +133,11 @@ function location(frame: Record<string, unknown>, meter: WireMeter): VbaDebugLoc
 }
 
 function local(raw: unknown, meter: WireMeter): VbaDebugLocal {
+	return { name: meter.text(fields(raw).name, 'A local name', 128), ...scalar(raw, meter) };
+}
+
+function scalar(raw: unknown, meter: WireMeter): VbaDebugValue {
 	const item = fields(raw);
-	const name = meter.text(item.name, 'A local name', 128);
 	const vt = index(item.vt, 20);
 	const value = item.value;
 	const truncated = flag(item.truncated);
@@ -117,7 +145,6 @@ function local(raw: unknown, meter: WireMeter): VbaDebugLocal {
 		const text = meter.text(value, 'A local string', 256);
 		if (truncated && item.tailByte !== undefined) invalid();
 		return {
-			name,
 			vt,
 			value: text,
 			...(item.tailByte !== undefined && { tailByte: index(item.tailByte, 255) }),
@@ -128,12 +155,12 @@ function local(raw: unknown, meter: WireMeter): VbaDebugLocal {
 	if (vt === 6 || vt === 14 || vt === 20) {
 		const number = meter.text(value, 'An exact local number', 40);
 		if (!/^-?\d+(?:\.\d+)?$/u.test(number)) invalid();
-		return { name, vt, value: number };
+		return { vt, value: number };
 	}
-	if ((vt === 0 || vt === 1) && value === null) return { name, vt, value };
-	if (vt === 11 && typeof value === 'boolean') return { name, vt, value };
+	if ((vt === 0 || vt === 1) && value === null) return { vt, value };
+	if (vt === 11 && typeof value === 'boolean') return { vt, value };
 	if ([2, 3, 4, 5, 7, 10, 17].includes(vt) && typeof value === 'number' && Number.isFinite(value))
-		return { name, vt, value };
+		return { vt, value };
 	return invalid();
 }
 
@@ -166,4 +193,46 @@ export function debugPause(value: unknown, meter: WireMeter): VbaDebugPause {
 			deferredFrom: location(fields(data.deferredFrom), meter),
 		}),
 	};
+}
+
+/** Checks what a page asks to evaluate. */
+export function evaluationCode(value: unknown, meter: WireMeter): string[] {
+	return list(value, MAX_EVALUATIONS).map((code) =>
+		meter.text(code, 'An expression', MAX_EVALUATION_CHARS),
+	);
+}
+
+export function frameIndex(value: unknown): number {
+	return index(value, 31);
+}
+
+function evaluationError(value: unknown, meter: WireMeter): VbaEvaluationError {
+	const { reason, name, number, description } = fields(value);
+	if (
+		reason !== 'syntax' &&
+		reason !== 'name' &&
+		reason !== 'runtime' &&
+		reason !== 'limit' &&
+		reason !== 'type'
+	)
+		invalid();
+	if (number !== undefined && (typeof number !== 'number' || !Number.isSafeInteger(number)))
+		invalid();
+	return {
+		reason,
+		...(name !== undefined && { name: meter.text(name, 'A name', 255) }),
+		...(number !== undefined && { number }),
+		...(description !== undefined && {
+			description: meter.text(description, 'An error description', 1024),
+		}),
+	};
+}
+
+export function evaluations(value: unknown, meter: WireMeter): VbaEvaluation[] {
+	return list(value, MAX_EVALUATIONS).map((raw) => {
+		const item = fields(raw);
+		return item.error === undefined
+			? { value: scalar(item.value, meter) }
+			: { error: evaluationError(item.error, meter) };
+	});
 }

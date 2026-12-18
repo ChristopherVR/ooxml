@@ -7,6 +7,7 @@ import {
 	VbaHostObjects,
 	VbaRunner,
 	type VbaLoadResult,
+	type VbaEvaluation,
 	type VbaDebugSettings,
 	type VbaPauseHandler,
 	type BasicVbaProject,
@@ -203,6 +204,14 @@ export class VbaRunBridge {
 
 	pause(): boolean {
 		return this.#runner?.pause() ?? false;
+	}
+
+	/** Reads copies of a paused frame's variables; undefined when the run is not paused. */
+	async evaluate(
+		code: readonly string[],
+		frame: number,
+	): Promise<readonly VbaEvaluation[] | undefined> {
+		return this.#runner?.evaluate(code, frame);
 	}
 
 	fireEvent(module: string, event: string): Promise<VbaRunResult> {
