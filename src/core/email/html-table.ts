@@ -118,8 +118,10 @@ export function emailTable(
 			style: boxStyle(box, text) ?? {},
 			cellSpacing: box.collapse ? 0 : Math.min(Math.max(spacingAttr, 0), 50),
 			collapse: box.collapse,
+			...(text.direction === 'rtl' && { rtl: true }),
 			...spacing(box),
 		};
+		if (text.direction === 'rtl') table.style.align ??= 'right';
 		if (!caption.length) return table;
 		return { kind: 'box', blocks: [...blocksOf(caption, text, context), table], style: {} };
 	} finally {

@@ -130,15 +130,29 @@ export function parseCssColorHex(text: string): string | undefined {
 
 /** One lexical item of clipboard HTML. */
 export type HtmlToken =
-	| { kind: 'open'; name: string; attrs: Map<string, string>; selfClosing: boolean }
+	| {
+			kind: 'open';
+			name: string;
+			attrs: Map<string, string>;
+			selfClosing: boolean;
+			/** The whole element as written: an `<svg>` read with `HtmlTokenOptions.svg`. */
+			markup?: string;
+	  }
 	| { kind: 'close'; name: string }
 	| { kind: 'text'; text: string }
 	/** Word's `<![if !supportLists]>` (true) and `<![endif]>` (false) conditional markers. */
 	| { kind: 'conditional'; open: boolean; supportLists: boolean };
 
-/** Elements whose content is never markup and never pasted text. */
+export interface HtmlTokenOptions {
+	/** Read the content of `<noscript>` as markup, for a reader that never runs scripts. */
+	noscript?: boolean;
+	/** Return an `<svg>` element as one self-closing `open` token with its `markup`. */
+	svg?: boolean;
+}
+
 const MAX_TAG_LENGTH = 8192;
 
+/** Elements whose content is never markup and never pasted text. */
 const RAW_TEXT = new Set([
 	'script',
 	'style',
@@ -198,18 +212,42 @@ function tagEnd(html: string, from: number, picture = false): number {
 }
 
 /**
+ * The index after the `</svg>` that closes the `<svg>` whose content starts at `from`, nested ones
+ * counted, or -1 when it is never closed. Linear: each tag is looked at once.
+ */
+function svgEnd(html: string, from: number): number {
+	const tags = /<(\/?)svg(?=[\s/>])/gi;
+	tags.lastIndex = from;
+	let depth = 1;
+	for (let tag = tags.exec(html); tag; tag = tags.exec(html)) {
+		const end = tagEnd(html, tag.index + 1);
+		if (end < 0) continue;
+		if (tag[1]) depth--;
+		else if (html[end - 1] !== '/') depth++;
+		if (!depth) return end + 1;
+	}
+	return -1;
+}
+
+/**
  * Splits HTML into tokens in one pass. Comments, doctypes and processing instructions are
  * dropped, raw-text elements (`script`, `style`...) are skipped with their content, and a `<`
  * that does not start a tag stays text. At most `maxTokens` tokens are produced; the rest of the
  * input is then returned as one text token with its tags removed.
  */
-export function tokenizeHtml(html: string, maxTokens = Number.POSITIVE_INFINITY): HtmlToken[] {
+export function tokenizeHtml(
+	html: string,
+	maxTokens = Number.POSITIVE_INFINITY,
+	options: HtmlTokenOptions = {},
+): HtmlToken[] {
 	const tokens: HtmlToken[] = [];
 	let text = '';
 	const flush = (): void => {
 		if (text) tokens.push({ kind: 'text', text: decodeHtmlEntities(text) });
 		text = '';
 	};
+	/** Cleared once an `<svg>` is never closed, so a flood of them costs one scan. */
+	let nestedSvg = true;
 	let i = 0;
 	while (i < html.length) {
 		if (tokens.length >= maxTokens) {
@@ -269,7 +307,26 @@ export function tokenizeHtml(html: string, maxTokens = Number.POSITIVE_INFINITY)
 		const inner = html.slice(i + 1 + nameMatch[0].length, end);
 		const selfClosing = inner.trimEnd().endsWith('/');
 		i = end + 1;
-		if (RAW_TEXT.has(name)) {
+		if (options.svg && name === 'svg') {
+			let after = selfClosing ? i : nestedSvg ? svgEnd(html, i) : -1;
+			if (after < 0) {
+				nestedSvg = false;
+				const close = html.slice(i).search(/<\/svg[\s>]/i);
+				after = close < 0 ? -1 : html.indexOf('>', i + close) + 1 || -1;
+			}
+			const token: HtmlToken = {
+				kind: 'open',
+				name,
+				attrs: parseHtmlAttributes(inner),
+				selfClosing: true,
+			};
+			if (after >= 0) {
+				tokens.push({ ...token, markup: html.slice(lt, after) });
+				i = after;
+				continue;
+			}
+		}
+		if (RAW_TEXT.has(name) && !(options.noscript && name === 'noscript')) {
 			// Counted as a token so a flood of empty raw elements still meets the cap.
 			tokens.push({ kind: 'text', text: '' });
 			if (selfClosing) continue;

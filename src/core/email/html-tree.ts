@@ -9,6 +9,8 @@ export interface HtmlElement {
 	name: string;
 	attrs: Map<string, string>;
 	children: HtmlNode[];
+	/** An `<svg>` element as written; it has no `children`. */
+	markup?: string;
 }
 
 export type HtmlNode = HtmlElement | string;
@@ -102,7 +104,7 @@ export function parseHtmlTree(html: string, maxTokens = 200_000): HtmlElement {
 		return false;
 	};
 
-	for (const token of tokenizeHtml(html, maxTokens)) {
+	for (const token of tokenizeHtml(html, maxTokens, { noscript: true, svg: true })) {
 		if (token.kind === 'text') {
 			if (!token.text) continue;
 			const children = top().children;
@@ -122,6 +124,7 @@ export function parseHtmlTree(html: string, maxTokens = 200_000): HtmlElement {
 		const rule = implied(name);
 		if (rule) closeTo(rule.close, rule.stop);
 		const element: HtmlElement = { name, attrs: token.attrs, children: [] };
+		if (token.markup !== undefined) element.markup = token.markup;
 		top().children.push(element);
 		if (!VOID.has(name) && !token.selfClosing && stack.length < MAX_DEPTH) stack.push(element);
 	}

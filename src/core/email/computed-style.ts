@@ -27,7 +27,8 @@ import {
 } from './css-values';
 import type { Declarations } from './html-style';
 
-export type TextAlign = 'left' | 'center' | 'right' | 'justify';
+/** Unset, text starts at the left, or at the right in a right-to-left paragraph. */
+export type TextAlign = 'left' | 'center' | 'right' | 'justify' | 'end';
 
 export interface TextState {
 	/** `RRGGBB`; unset prints black. */
@@ -40,6 +41,8 @@ export interface TextState {
 	underline: boolean;
 	strike: boolean;
 	align?: TextAlign;
+	/** The declared base direction; unset, each paragraph's first strong letter decides. */
+	direction?: 'ltr' | 'rtl';
 	pre: boolean;
 	transform?: 'uppercase' | 'lowercase';
 	href?: string;
@@ -70,6 +73,8 @@ export interface BoxState {
 	collapse: boolean;
 	float?: 'left' | 'right';
 	clear?: boolean;
+	/** The direction the element itself declares. */
+	direction?: 'ltr' | 'rtl' | 'auto';
 }
 
 const EDGES = ['top', 'right', 'bottom', 'left'] as const;
@@ -146,8 +151,14 @@ export function computeStyle(
 				break;
 			case 'text-align':
 				if (/^(left|center|right|justify)$/.test(lower)) text.align = lower as TextAlign;
-				else if (lower === 'start') text.align = 'left';
-				else if (lower === 'end') text.align = 'right';
+				else if (lower === 'start') delete text.align;
+				else if (lower === 'end') text.align = 'end';
+				break;
+			case 'direction':
+				if (lower !== 'ltr' && lower !== 'rtl' && lower !== 'auto') break;
+				box.direction = lower;
+				if (lower === 'auto') delete text.direction;
+				else text.direction = lower;
 				break;
 			case 'white-space':
 				text.pre = lower === 'pre' || lower === 'pre-wrap' || lower === 'pre-line';

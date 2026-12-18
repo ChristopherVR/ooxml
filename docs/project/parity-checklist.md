@@ -295,7 +295,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       out with tables (`colspan` and `rowspan`), boxes, backgrounds, `cid:` / `data:` background
       pictures, solid, dashed, dotted and double borders, simple left and right floats, one-line
       flex rows and simple `<style>` rules (#702; 2026-12-17 evidence:
-      `email/pdf-layout-css.test.ts`, `email/pdf-layout-float.test.ts`). Still open: grid (printed
+      `email/pdf-layout-css.test.ts`, `email/pdf-layout-float.test.ts`), with right-to-left text and
+      joined Arabic letters (#1141), inline `<svg>` drawings (#1143) and `<noscript>` content (#1142;
+      2026-12-18 evidence: `email/pdf-layout-rtl.test.ts`, `email/pdf-svg.test.ts`). Still open:
+      Arabic mark positioning, SVG filters, masks, patterns and `<use>`, grid (printed
       as blocks), wrapping flex rows (one line), `inline-block` columns, text wrapping inside a
       decorated box beside a float (the box is narrowed whole) and pictures other than PNG, JPEG
       and GIF (web pictures are never fetched). An ordinary RTF `.msg` body keeps its paragraph and

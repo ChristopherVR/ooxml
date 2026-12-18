@@ -3,15 +3,18 @@
 // its tables, boxes and backgrounds, scaled to the page width when it is wider.
 
 import { DEFAULT_LABELS, formatAddress, headerFields } from './header-fields';
-import { emailHtmlBlocks, emailTextBlocks, type EmailBlock } from './html-flow';
+import { emailTextBlocks, readEmailHtml, type EmailBlock } from './html-flow';
+import type { EmailStyleSheet } from './html-style';
 import { layoutBlocks, MAX_FRAMED_BOXES, type LayoutContext } from './layout-blocks';
 import { intrinsic, requiredWidth } from './layout-intrinsic';
-import { lineSlice, breakItems } from './layout-text';
+import { bidiParagraph } from './layout-bidi';
+import { lineSlice, breakItems, type Item } from './layout-text';
 import { layoutTable, tableIntrinsic } from './layout-table';
 import type { EmailMessage } from './model';
 import type { EmailPdfOptions, EmailPdfReport, EmailPdfResult } from './pdf-export';
 import { PdfFlow, type PdfWriter } from './pdf-flow';
 import { PictureResolver } from './pictures';
+import { readEmailDrawings } from './svg-drawing';
 
 const SIZES = { a4: { width: 595.28, height: 841.89 }, letter: { width: 612, height: 792 } };
 /** The narrowest a wide layout is scaled to, as a share of its width. */
@@ -19,11 +22,11 @@ const MIN_SCALE = 0.3;
 
 export { formatSent } from './header-fields';
 
-export function renderEmailPdf(
+export async function renderEmailPdf(
 	writer: PdfWriter,
 	message: EmailMessage,
 	options: EmailPdfOptions,
-): EmailPdfResult {
+): Promise<EmailPdfResult> {
 	const { buildVectorPdf, pdfALevel, staticPdfFonts } = writer;
 	const size =
 		typeof options.pageSize === 'object' ? options.pageSize : SIZES[options.pageSize ?? 'a4'];
@@ -53,9 +56,11 @@ export function renderEmailPdf(
 
 	let body: EmailPdfReport['body'] = 'none';
 	let blocks: EmailBlock[] = [];
+	let sheet: EmailStyleSheet | undefined;
 	if (message.body.html !== undefined) {
-		const html = emailHtmlBlocks(message.body.html, { fontSize });
+		const html = readEmailHtml(message.body.html, { fontSize });
 		blocks = html.blocks;
+		sheet = html.sheet;
 		body = 'html';
 		if (html.simplified.length) omitted.set('layout', html.simplified.join(' '));
 	} else if (message.body.text !== undefined) {
@@ -63,6 +68,7 @@ export function renderEmailPdf(
 		body = 'text';
 	}
 	const pictures = new PictureResolver(writer, message.attachments, omitted);
+	const drawings = sheet && (await readEmailDrawings(blocks, { writer, pictures, sheet }));
 	const required = requiredWidth(blocks);
 	const scale =
 		required > flow.contentWidth ? Math.max(flow.contentWidth / required, MIN_SCALE) : 1;
@@ -74,6 +80,7 @@ export function renderEmailPdf(
 		flow,
 		base: fontSize,
 		pictures,
+		drawings: drawings?.found ?? new Map(),
 		backgrounds: options.backgrounds !== false,
 		maxImageHeight: flow.contentHeight / scale,
 		frames: 0,
@@ -89,6 +96,11 @@ export function renderEmailPdf(
 		omitted.set('layout', layout ? `${layout} ${note}` : note);
 	}
 
+	if (drawings?.simplified || flow.simplifiedDrawing)
+		omitted.set(
+			'drawing',
+			'Parts of an SVG drawing that cannot be printed (filters, masks, patterns, reused symbols) are left out.',
+		);
 	if (flow.missingGlyphs)
 		omitted.set(
 			'glyphs',
@@ -125,12 +137,15 @@ function printHeader(
 	options: EmailPdfOptions,
 	fontSize: number,
 ): void {
-	const text = (value: string, size: number, bold = false) => [
-		{ kind: 'text' as const, run: { text: value, size, ...(bold && { bold }) } },
-	];
+	/** The lines of a value, its right-to-left words in display order. */
+	const lines = (value: string, size: number, width: number, bold = false) => {
+		const items: Item[] = [{ kind: 'text', run: { text: value, size, ...(bold && { bold }) } }];
+		const bidi = bidiParagraph(flow, items, 'ltr');
+		return breakItems(flow, bidi.items, width).map((line) => bidi.order(line));
+	};
 	if (options.heading) {
 		const size = fontSize * 1.45;
-		for (const line of breakItems(flow, text(options.heading, size, true), flow.contentWidth))
+		for (const line of lines(options.heading, size, flow.contentWidth, true))
 			flow.place(lineSlice(line, 0, size, 'FFFFFF'));
 	}
 	flow.place({
@@ -146,15 +161,10 @@ function printHeader(
 	);
 	const valueWidth = Math.max(flow.contentWidth - labelWidth, fontSize * 4);
 	for (const [label, value] of headerFields(message, options)) {
-		breakItems(flow, text(value, fontSize), valueWidth).forEach((line, index) => {
+		lines(value, fontSize, valueWidth).forEach((line, index) => {
 			const slice = lineSlice(line, labelWidth, fontSize, 'FFFFFF');
 			if (!index) {
-				const head = lineSlice(
-					breakItems(flow, text(label, fontSize, true), labelWidth)[0]!,
-					0,
-					fontSize,
-					'FFFFFF',
-				);
+				const head = lineSlice(lines(label, fontSize, labelWidth, true)[0]!, 0, fontSize, 'FFFFFF');
 				slice.ops.unshift(...head.ops);
 			}
 			flow.place(slice);

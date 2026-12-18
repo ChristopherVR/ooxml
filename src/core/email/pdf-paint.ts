@@ -1,11 +1,13 @@
 // Painting what a filled rectangle cannot show: dashed, dotted and double borders (stroked with
 // a PDF dash array, in phase with the page so a border split across lines stays regular) and
-// background pictures (clipped, drawn once or tiled with a PDF tiling pattern). Coordinates are
+// background pictures (clipped, drawn once or tiled with a PDF tiling pattern), and `<svg>`
+// drawings. Coordinates are
 // page points, y down, after the fit-to-width scale.
 
-import type { PdfImageResource, PdfVectorPage } from '../pdf/write/index';
+import type { PdfFontSet, PdfImageResource, PdfVectorPage } from '../pdf/write/index';
 import type { BorderPaint } from './layout-ops';
 import type { PdfWriter } from './pdf-flow';
+import type { EmailDrawing } from './svg-drawing';
 
 interface Rect {
 	x: number;
@@ -118,4 +120,32 @@ export function paintBackdrop(
 		page.drawImage(op.resource);
 	}
 	page.restore();
+}
+
+/**
+ * A drawing as vector shapes and text in `area`, clipped to it; false when part of it could not
+ * be drawn. `family` maps a listed `font-family` as for the text around it.
+ */
+export function paintDrawing(
+	writer: PdfWriter,
+	page: PdfVectorPage,
+	drawing: EmailDrawing,
+	area: Rect,
+	fonts: PdfFontSet,
+	family: (listed: string) => string,
+): boolean {
+	const { root, images } = drawing;
+	const { x, y, w, h } = area;
+	if (!(w > 0 && h > 0)) return true;
+	// Without a view box, user units are CSS pixels.
+	const scale = root.hasAttribute('viewBox') ? 1 : w / drawing.width;
+	page.save();
+	page.rect(x, y, w, h);
+	page.op('W n');
+	page.concat([scale, 0, 0, scale, x, y]);
+	page.concat(writer.viewBoxMatrix(root, w / scale, h / scale));
+	const alpha = writer.number(root.getAttribute('opacity'), 1);
+	const { omitted } = writer.drawSvgLayers(page, root, images, fonts, alpha, family);
+	page.restore();
+	return !omitted.length;
 }

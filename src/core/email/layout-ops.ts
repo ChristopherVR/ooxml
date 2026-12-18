@@ -5,11 +5,16 @@
 
 import type { PdfImageResource } from '../pdf/write/index';
 import type { EmailTextStyle } from './html-blocks';
+import type { EmailDrawing } from './svg-drawing';
 
 /** A run of text as measured and painted. `family` is the resolved family. */
 export interface Run extends EmailTextStyle {
 	text: string;
 	size: number;
+	/** Where the text starts in its paragraph, in a paragraph ordered for display (`layout-bidi`). */
+	offset?: number;
+	/** Read right to left: painted from its last character to its first. */
+	rtl?: boolean;
 }
 
 /** How a border rectangle is drawn when it is not solid: along its length, vertical or not. */
@@ -50,6 +55,7 @@ export type Op =
 			repeat: boolean;
 	  }
 	| { kind: 'image'; x: number; y: number; w: number; h: number; resource: PdfImageResource }
+	| { kind: 'drawing'; x: number; y: number; w: number; h: number; drawing: EmailDrawing }
 	| { kind: 'link'; x: number; y: number; w: number; h: number; uri: string };
 
 export interface Slice {
@@ -60,7 +66,8 @@ export interface Slice {
 /** The vertical extent of an operation that must not be cut. */
 function atom(op: Op): [number, number] | undefined {
 	if (op.kind === 'text') return [op.top, op.bottom];
-	if (op.kind === 'image' || op.kind === 'link') return [op.y, op.y + op.h];
+	if (op.kind === 'image' || op.kind === 'drawing' || op.kind === 'link')
+		return [op.y, op.y + op.h];
 	return undefined;
 }
 

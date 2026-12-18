@@ -101,7 +101,11 @@ export function requiredWidth(blocks: readonly EmailBlock[], depth = 0): number 
 		let width = 0;
 		if (block.kind === 'paragraph') {
 			for (const inline of block.inlines)
-				if (inline.kind === 'image' && inline.width && inline.width <= 1600)
+				if (
+					(inline.kind === 'image' || inline.kind === 'drawing') &&
+					inline.width &&
+					inline.width <= 1600
+				)
 					width = Math.max(width, inline.width * 0.75 + block.indent * INDENT);
 		} else if (block.kind === 'box') {
 			const own = block.style.width;

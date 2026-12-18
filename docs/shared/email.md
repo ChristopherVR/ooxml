@@ -118,6 +118,19 @@ An HTML body is laid out the way a browser prints it, in outline:
 - **Inline.** Styled runs, links (as link annotations, in the link's own colour or Outlook's
   blue), runs and links with a background (a link styled as a button, with its padding), and
   pictures in the line, sized by their `width` and `height` attributes or CSS.
+- **Right-to-left text.** Each line is ordered for display by the Unicode bidirectional algorithm
+  (UAX #9), header fields included, with numbers and bracket pairs kept readable, and Arabic
+  letters take their joined forms from the font (its OpenType features, else its presentation
+  forms). `dir`, CSS `direction`, `<bdi>` and `<bdo>` are read. A right-to-left paragraph starts at
+  the right edge, its list markers sit to the right of it, and the columns of a right-to-left
+  table run from right to left. Where a message declares no direction, the first strong letter of
+  each paragraph decides, as in a mail client that shows messages with `dir="auto"`. `fonts` must
+  cover the script.
+- **Drawings.** An `<svg>` element prints as vector shapes and text at its size (or at the ratio of
+  its `viewBox`, as wide as the line), styled by its attributes, inline `style` and the body's
+  simple `<style>` rules. What cannot be printed is left out and reported as `drawing`; a drawing
+  that cannot be read is replaced by its `aria-label` or `<title>`.
+- **Scripts.** Scripts never run, so the content of `<noscript>` is printed.
 - **Width.** A body wider than the page (a 600 to 1200 pixel newsletter) is scaled down to the
   page width, text included, as a browser does when printing; the report says so in `notes`.
 - **Legible text.** Text is never printed in a colour that vanishes on what it lands on: white
@@ -145,7 +158,7 @@ GIF, WebP and BMP, recognised by their bytes); a picture on the web is replaced 
 description (reported as `remote-picture`). Embedded pictures are limited to 12 MiB per data URL and
 24 MiB for all exported picture URLs, counting each occurrence. Callers can lower the total with
 `maxInlinePictureBytes`. Pictures exceeding either limit are replaced by their descriptions when
-available, reported as `picture-budget`. The body is sanitised with an allow-list: no scripts,
+available, reported as `picture-budget`. The content of `<noscript>` is kept. The body is sanitised with an allow-list: no scripts,
 event handlers, forms, frames, objects, embeds, media, `base` or `meta` elements; links only to
 `http:`, `https:`, `mailto:`, `tel:` and in-page anchors; styles without `url()`, `expression()`,
 `@import`, escapes, unbalanced quotes or `!important`, and without what moves a box out of its
@@ -162,6 +175,10 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
   next to a float (the whole box is narrowed instead), absolute positioning, columns,
   `line-height`, `letter-spacing`, rounded corners and shadows are not applied. Background
   pictures on the web are not printed; their colour is.
+- Arabic marks (harakat) keep the place their glyph gives them (the font's mark positioning is not
+  read), and other scripts that need shaping, such as Devanagari, are printed letter by letter.
+- In an `<svg>`: filters, masks, patterns, `<use>`, `<foreignObject>`, animation and right-to-left
+  text. An `<svg>` used as an `<img>` or background picture is not printed.
 - Pictures are printed only from `cid:` attachments and `data:` URLs: PNG, JPEG and the first frame
   of a GIF. Pictures on the web are never downloaded; their descriptions are printed instead
   (reported as `remote-picture`).

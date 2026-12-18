@@ -33,6 +33,18 @@ export type EmailInline =
 	| ({ kind: 'text'; text: string } & EmailTextStyle)
 	/** `width` and `height` are CSS pixels. */
 	| { kind: 'image'; src: string; alt?: string; width?: number; height?: number }
+	/** An `<svg>` element as written, with the text style it inherits; sizes are CSS pixels. */
+	| ({
+			kind: 'drawing';
+			markup: string;
+			alt?: string;
+			width?: number;
+			height?: number;
+			/** Its width over its height, from its view box. */
+			ratio?: number;
+			/** A width in percent of the line; a drawing with a ratio and no size fills it. */
+			percent?: number;
+	  } & EmailTextStyle)
 	| { kind: 'break' }
 	/** Horizontal room, such as an inline element's padding, painted with its background. */
 	| { kind: 'space'; width: number; background?: string; backgroundPad?: number };
@@ -74,6 +86,8 @@ export interface EmailParagraph extends EmailBlockSpacing {
 	heading?: number;
 	preformatted?: boolean;
 	align?: TextAlign;
+	/** The base direction it declares (`dir`, CSS `direction`); its first strong letter's otherwise. */
+	direction?: 'ltr' | 'rtl';
 	/** The font size of the paragraph's own text, in points, when it is not the body size. */
 	size?: number;
 }
@@ -108,6 +122,8 @@ export type EmailBlock =
 			/** The gap between cells and around them (`cellspacing`); 0 when borders collapse. */
 			cellSpacing: number;
 			collapse: boolean;
+			/** Columns run from right to left. */
+			rtl?: boolean;
 	  } & EmailBlockSpacing);
 
 export interface EmailHtmlFlow {

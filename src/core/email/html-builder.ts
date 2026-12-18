@@ -6,6 +6,8 @@ import type { TextState } from './computed-style';
 import type { EmailBlock, EmailInline, EmailParagraph, EmailTextStyle } from './html-blocks';
 import { runStyle, type FlowContext } from './html-flow-style';
 
+import { needsBidi, withoutBidiControls } from '../text/bidi-scan';
+
 const round = (value: number) => Math.round(value * 100) / 100;
 
 /** Builds the blocks of one container: inline content gathers into paragraphs. */
@@ -28,7 +30,8 @@ export class Builder {
 		this.marker = undefined;
 		if (this.heading) paragraph.heading = this.heading;
 		if (text.pre) paragraph.preformatted = true;
-		if (text.align && text.align !== 'left') paragraph.align = text.align;
+		if (text.align) paragraph.align = text.align;
+		if (text.direction) paragraph.direction = text.direction;
 		if (text.size !== this.context.base) paragraph.size = round(text.size);
 		this.cleared(paragraph);
 		return (this.current = paragraph);
@@ -39,8 +42,17 @@ export class Builder {
 		const last = current.inlines.at(-1);
 		if (last?.kind === 'text') last.text = last.text.replace(/[ \t\n]+$/, '');
 		const visible = current.inlines.some(
-			(inline) => inline.kind !== 'text' || inline.text.replace(/[ \t\n]+/g, '') !== '',
+			(inline) =>
+				inline.kind !== 'text' || withoutBidiControls(inline.text).replace(/[ \t\n]+/g, '') !== '',
 		);
+		// Text that can only run left to right needs no record of where it starts.
+		const rightToLeft =
+			current.direction === 'rtl' ||
+			current.inlines.some((inline) => inline.kind === 'text' && needsBidi(inline.text));
+		if (!rightToLeft) {
+			if (current.align === 'left') delete current.align;
+			else if (current.align === 'end') current.align = 'right';
+		}
 		if (visible || current.marker) this.blocks.push(current);
 		this.current = undefined;
 		this.space = undefined;
@@ -95,6 +107,11 @@ export class Builder {
 			if (this.current || out) this.space = style;
 		}
 		if (out) this.paragraph(text).inlines.push({ kind: 'text', text: out, ...style });
+	}
+	/** A character that steers the text's direction, after any waiting space. */
+	control(character: string, text: TextState): void {
+		this.emitSpace();
+		this.paragraph(text).inlines.push({ kind: 'text', text: character });
 	}
 	/**
 	 * Write a waiting space in the style of the text it came from, so a link's underline or a

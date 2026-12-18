@@ -3,8 +3,10 @@
 // not fit below the cursor starts a new page, and one taller than a page is cut between lines.
 
 import type { PdfFontSet, PdfVectorPage } from '../pdf/write/index';
+import { withoutBidiControls } from '../text/bidi-scan';
+import { directedPdfText, needsDirectedText } from './directed-text';
 import { cutSlice, type Op, type Run, type Slice } from './layout-ops';
-import { paintBackdrop, paintBorder } from './pdf-paint';
+import { paintBackdrop, paintBorder, paintDrawing } from './pdf-paint';
 
 /** The PDF writer entry, loaded by `exportEmailPdf` on first use. */
 export type PdfWriter = typeof import('../pdf/write/index');
@@ -34,6 +36,8 @@ export class PdfFlow {
 	page!: PdfVectorPage;
 	y = 0;
 	missingGlyphs = false;
+	/** Set when part of a drawing could not be printed. */
+	simplifiedDrawing = false;
 	readonly #cache = new Map<string, number>();
 	readonly #families = new Map<string, string>();
 	constructor(
@@ -84,6 +88,12 @@ export class PdfFlow {
 		}
 		return family;
 	}
+	#text(run: Run, scale = 1) {
+		const style = this.#style(run, scale);
+		return needsDirectedText(run.text, !!run.rtl)
+			? directedPdfText(this.writer, run.text, style, this.fonts.fonts, !!run.rtl)
+			: this.writer.staticPdfText(withoutBidiControls(run.text), style, this.fonts.fonts);
+	}
 	#style(run: Run, scale = 1) {
 		return {
 			family: this.family(run),
@@ -96,7 +106,7 @@ export class PdfFlow {
 		const key = `${run.monospace ? 1 : 0}${run.bold ? 1 : 0}${run.italic ? 1 : 0}${run.size}|${run.family ?? ''}|${run.text}`;
 		let width = this.#cache.get(key);
 		if (width === undefined) {
-			width = this.writer.staticPdfText(run.text, this.#style(run), this.fonts.fonts).width;
+			width = this.#text(run).width;
 			if (this.#cache.size < 20_000) this.#cache.set(key, width);
 		}
 		return width;
@@ -158,11 +168,7 @@ export class PdfFlow {
 				};
 				paintBackdrop(this.writer, page, op, { x, y, w: op.w * scale, h: op.h * scale }, placed);
 			} else if (op.kind === 'text') {
-				const text = this.writer.staticPdfText(
-					op.run.text,
-					this.#style(op.run, scale),
-					this.fonts.fonts,
-				);
+				const text = this.#text(op.run, scale);
 				if (text.missingGlyphs) this.missingGlyphs = true;
 				const color = rgb(op.color);
 				page.fillColor(color.r, color.g, color.b);
@@ -174,6 +180,11 @@ export class PdfFlow {
 				page.concat([w, 0, 0, -h, x, y + h]);
 				page.drawImage(op.resource);
 				page.restore();
+			} else if (op.kind === 'drawing') {
+				const area = { x, y, w: op.w * scale, h: op.h * scale };
+				const family = (listed: string) => this.family({ family: listed });
+				if (!paintDrawing(this.writer, page, op.drawing, area, this.fonts.fonts, family))
+					this.simplifiedDrawing = true;
 			} else if (/^(?:https?|mailto):/i.test(op.uri) && op.uri.length <= 2048) {
 				const pdfTop = this.box.height - y;
 				page.annotate({

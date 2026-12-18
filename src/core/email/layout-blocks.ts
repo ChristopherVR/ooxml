@@ -8,12 +8,15 @@ import { frameOps, resolveBackdrop, type Frame } from './layout-frame';
 import { besideLines, FloatBand, floatOf, floatWidth, unfloated } from './layout-float';
 import { stackSlices, type Run, type Slice } from './layout-ops';
 import { INDENT, paragraphSlices, type Item, type TextMeasure } from './layout-text';
+import type { EmailDrawing } from './svg-drawing';
 
 export interface LayoutContext {
 	flow: TextMeasure & { family(run: Pick<Run, 'family' | 'monospace'>): string };
 	/** The body font size. */
 	base: number;
 	pictures: { resolve(src: string): PdfImageResource | undefined };
+	/** The drawings of the body that could be read. */
+	drawings: ReadonlyMap<EmailInline, EmailDrawing>;
 	/** Paint background colours; when false, text is still kept legible on white. */
 	backgrounds: boolean;
 	/** The tallest a picture may be, in layout points (a page). */
@@ -67,9 +70,35 @@ export function paragraphItems(
 				height: 0,
 				...(fill && { background: fill, pad: inline.backgroundPad ?? 0 }),
 			});
-		} else items.push(...pictureItems(inline, size, width, context));
+		} else if (inline.kind === 'drawing') items.push(...drawingItems(inline, size, width, context));
+		else items.push(...pictureItems(inline, size, width, context));
 	}
 	return items;
+}
+
+/** A drawing at its size, else the width of the line at its ratio, else 300 by 150 pixels. */
+function drawingItems(
+	inline: Extract<EmailInline, { kind: 'drawing' }>,
+	size: number,
+	width: number,
+	context: LayoutContext,
+): Item[] {
+	const drawing = context.drawings.get(inline);
+	if (!drawing)
+		return inline.alt
+			? [{ kind: 'text', run: { text: `[${inline.alt}]`, size, italic: true } }]
+			: [];
+	const { ratio } = inline;
+	const percent = inline.percent ?? (ratio && !inline.width && !inline.height ? 100 : undefined);
+	let w = inline.width && inline.width * 0.75;
+	const h = inline.height && inline.height * 0.75;
+	// While a column is measured by its content, a share of its width is unknown.
+	if (percent && Number.isFinite(width)) w = (width * percent) / 100;
+	w ??= h && ratio ? h * ratio : 225;
+	const tall = h ?? (ratio ? w / ratio : 112.5);
+	const fit = Math.min(1, width / w, context.maxImageHeight / tall);
+	if (!(w * fit > 0 && tall * fit > 0)) return [];
+	return [{ kind: 'atom', width: w * fit, height: tall * fit, drawing }];
 }
 
 function pictureItems(

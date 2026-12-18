@@ -1,0 +1,335 @@
+// An `<svg>` of a mail body ready for the PDF writer, which reads the plain attributes of the
+// drawings this library writes. Here the CSS an author relies on is written out: `style` and
+// `<style>` rules over presentation attributes, inherited properties on the shapes that use them,
+// percentages against the view box and collapsed white space. What the writer cannot draw is
+// taken out and reported. The markup is hostile input: sizes, references and nesting are bounded.
+
+import type { PdfImageResource } from '../pdf/write/index';
+import { parseDeclarations } from '../text/css-rules';
+import { cssColor, cssLength } from './css-values';
+import type { EmailBlock, EmailInline } from './html-blocks';
+import { sheetDeclarations, type EmailStyleSheet } from './html-style';
+import type { PdfWriter } from './pdf-flow';
+import { svgXml } from './svg-markup';
+
+type EmailDrawingInline = Extract<EmailInline, { kind: 'drawing' }>;
+
+export interface EmailDrawing {
+	root: Element;
+	images: ReadonlyMap<string, PdfImageResource>;
+	/** Its width in user units when it has no view box. */
+	width: number;
+}
+
+interface SvgContext {
+	writer: PdfWriter;
+	sheet: EmailStyleSheet;
+	pictures: { resolve(src: string): PdfImageResource | undefined };
+	/** Elements the message's drawings may still hold. */
+	elements: number;
+	/** Set when something was left out of a drawing. */
+	simplified: boolean;
+}
+
+/** The elements all drawings of a message may hold together. */
+export const MAX_DRAWING_ELEMENTS = 10_000;
+/** Bounds on what is read again for every shape that refers to it. */
+const MAX_REUSED_PATH = 4096;
+const MAX_REUSED_CHILDREN = 32;
+const MAX_GRADIENT_STOPS = 64;
+
+const INHERITED = (
+	'color fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap ' +
+	'stroke-linejoin stroke-dasharray marker-start marker-end clip-rule visibility font-family ' +
+	'font-size font-weight font-style letter-spacing text-anchor'
+).split(' ');
+const OWN = (
+	'opacity display clip-path mask filter transform stop-color stop-opacity text-decoration ' +
+	'dominant-baseline'
+).split(' ');
+const PROPERTIES = new Set([...INHERITED, ...OWN]);
+
+const SHAPES = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon']);
+const TEXT = new Set(['text', 'tspan']);
+const RESOURCES = new Set([
+	'defs',
+	'clipPath',
+	'marker',
+	'linearGradient',
+	'radialGradient',
+	'stop',
+]);
+/** Drawn only where something refers to them; what refers to them is reported. */
+const UNUSED = new Set(['symbol', 'mask', 'filter', 'pattern', 'view']);
+const COLORS = new Set(['fill', 'stroke', 'stop-color', 'color']);
+/** The side of the view box a percentage is of: its width, its height or their mean. */
+const PERCENT_OF: readonly [string, 0 | 1 | 2][] = [
+	['x', 0],
+	['y', 1],
+	['width', 0],
+	['height', 1],
+	['cx', 0],
+	['cy', 1],
+	['rx', 0],
+	['ry', 1],
+	['r', 2],
+	['x1', 0],
+	['y1', 1],
+	['x2', 0],
+	['y2', 1],
+];
+
+type Properties = Record<string, string | undefined>;
+
+interface Visit {
+	element: Element;
+	inherited: Properties;
+	/** Inside a clip path or marker. */
+	reused: boolean;
+}
+
+/** A length in user units (pixels); `em` against `size` pixels. */
+const pixels = (value: string, size: number): string => {
+	const points = cssLength(value, size * 0.75);
+	return points === undefined ? value : `${Math.round((points / 0.75) * 1000) / 1000}`;
+};
+
+class Preparation {
+	readonly images = new Map<string, PdfImageResource>();
+	#stops = 0;
+	#reused = 0;
+	readonly #box: readonly [number, number, number];
+	constructor(
+		readonly root: Element,
+		readonly context: SvgContext,
+		width: number,
+		height: number,
+	) {
+		const view = (root.getAttribute('viewBox') ?? '')
+			.trim()
+			.split(/[\s,]+/)
+			.map(Number);
+		const sized = view.length === 4 && view[2]! > 0 && view[3]! > 0;
+		const [w, h] = sized ? [view[2]!, view[3]!] : [width, height];
+		this.#box = [w, h, Math.sqrt((w * w + h * h) / 2)];
+	}
+
+	run(inherited: Properties): void {
+		const stack: Visit[] = [{ element: this.root, inherited, reused: false }];
+		for (let visit = stack.pop(); visit; visit = stack.pop()) {
+			const next = this.#element(visit);
+			for (let index = next.length - 1; index >= 0; index--) stack.push(next[index]!);
+		}
+	}
+
+	#drop(element: Element, report = true): Visit[] {
+		if (report) this.context.simplified = true;
+		element.parentNode?.removeChild(element);
+		return [];
+	}
+
+	#create(name: string): Element {
+		return this.root.ownerDocument.createElementNS('http://www.w3.org/2000/svg', name);
+	}
+
+	/** Writes out the style of one element; returns its children, still to visit. */
+	#element(visit: Visit): Visit[] {
+		const { element, inherited, reused } = visit;
+		const name = element.localName;
+		if (UNUSED.has(name)) return this.#drop(element, false);
+		if (--this.context.elements < 0) return this.#drop(element);
+		if (name === 'a') return this.#link(visit);
+		const container = name === 'g' || name === 'svg' || RESOURCES.has(name);
+		const styled = SHAPES.has(name) || TEXT.has(name);
+		if (!container && !styled && name !== 'image') return this.#drop(element);
+		if (name === 'stop' && ++this.#stops > MAX_GRADIENT_STOPS) return this.#drop(element);
+		if (reused) {
+			const length = (element.getAttribute('d') ?? element.getAttribute('points') ?? '').length;
+			if (++this.#reused > MAX_REUSED_CHILDREN || length > MAX_REUSED_PATH)
+				return this.#drop(element);
+		}
+		const own = this.#declared(element);
+		if (own.display === 'none') return this.#drop(element, false);
+		const values: Properties = { ...inherited };
+		for (const property of INHERITED) if (own[property]) values[property] = own[property];
+		const size = Number.parseFloat(inherited['font-size'] ?? '') || 16;
+		if (own['font-size']) values['font-size'] = fontSize(own['font-size'], size);
+		if (!container && /^(?:hidden|collapse)$/.test(values.visibility ?? ''))
+			return this.#drop(element, false);
+		if (own.mask || own.filter) this.context.simplified = true;
+		for (const property of PROPERTIES) element.removeAttribute(property);
+		element.removeAttribute('style');
+		for (const property of OWN)
+			if (own[property] && property !== 'mask' && property !== 'filter')
+				element.setAttribute(property, own[property]);
+		if (styled) this.#inherit(element, values, reused);
+		if (name === 'image') return this.#image(element);
+		if (TEXT.has(name)) this.#text(element);
+		const inside = reused || name === 'clipPath' || name === 'marker';
+		return this.context.writer
+			.childElements(element)
+			.map((child) => ({ element: child, inherited: values, reused: inside }));
+	}
+
+	/** Writes the inherited properties on a shape or text, and its percentages as numbers. */
+	#inherit(element: Element, values: Properties, reused: boolean): void {
+		const size = Number.parseFloat(values['font-size'] ?? '') || 16;
+		for (const property of INHERITED) {
+			const value = values[property];
+			// A marker drawn on a marker would never end.
+			if (!value || property === 'visibility' || (reused && property.startsWith('marker')))
+				continue;
+			const length = property === 'stroke-width' || property === 'letter-spacing';
+			element.setAttribute(property, length ? pixels(value, size) : value);
+		}
+		this.#percentages(element);
+	}
+
+	/** Presentation attributes, then style rules, then the `style` attribute. */
+	#declared(element: Element): Properties {
+		const attrs = new Map<string, string>();
+		for (const name of ['class', 'id']) {
+			const value = element.getAttribute(name);
+			if (value) attrs.set(name, value);
+		}
+		const own: Properties = {};
+		const take = (property: string, raw: string) => {
+			const value = raw.trim();
+			if (!PROPERTIES.has(property) || !value || /^inherit$/i.test(value)) return;
+			own[property] = COLORS.has(property) ? this.#paint(value) : value;
+		};
+		for (const property of PROPERTIES) take(property, element.getAttribute(property) ?? '');
+		const like = { name: element.localName.toLowerCase(), attrs, children: [] };
+		for (const [property, value] of sheetDeclarations(this.context.sheet, like))
+			take(property, value);
+		const inline = parseDeclarations(element.getAttribute('style') ?? undefined);
+		for (const [property, value] of inline)
+			take(property, value.replace(/(?<!\s)\s*!important\s*$/i, ''));
+		return own;
+	}
+
+	/** A colour the writer reads: one it does not know is drawn black and reported. */
+	#paint(value: string): string {
+		if (/^(?:none|currentcolor|url\()/i.test(value)) return value;
+		try {
+			this.context.writer.parseColor(value);
+			return value;
+		} catch {
+			const color = cssColor(value);
+			if (!color) this.context.simplified = true;
+			return `#${color ?? '000000'}`;
+		}
+	}
+
+	#percentages(element: Element): void {
+		for (const [name, side] of PERCENT_OF) {
+			const value = element.getAttribute(name);
+			const percent = value && /^\s*(-?\d+(?:\.\d+)?)%\s*$/.exec(value);
+			if (percent) element.setAttribute(name, `${(this.#box[side] * Number(percent[1])) / 100}`);
+		}
+	}
+
+	/** A link draws what it holds. */
+	#link(visit: Visit): Visit[] {
+		const { element } = visit;
+		const parent = element.parentNode;
+		if (!parent) return [];
+		const group = this.#create(TEXT.has(parent.nodeName) ? 'tspan' : 'g');
+		for (const name of ['class', 'style', ...PROPERTIES]) {
+			const value = element.getAttribute(name);
+			if (value) group.setAttribute(name, value);
+		}
+		while (element.firstChild) group.appendChild(element.firstChild);
+		parent.replaceChild(group, element);
+		return [{ ...visit, element: group }];
+	}
+
+	#image(element: Element): Visit[] {
+		this.#percentages(element);
+		const src = element.getAttribute('href') ?? '';
+		// A picture on the web is reported by the resolver, never fetched.
+		const resource = /^(?:cid|data|https?):/i.test(src)
+			? this.context.pictures.resolve(src)
+			: undefined;
+		if (!resource) return this.#drop(element);
+		// A short name, so the writer does not compare megabytes of data.
+		const name = `picture-${this.images.size}`;
+		element.setAttribute('href', name);
+		this.images.set(name, resource);
+		return [];
+	}
+
+	/** Collapses white space and puts loose text beside `tspan`s into one of its own. */
+	#text(element: Element): void {
+		const outer = element.localName === 'text';
+		const nodes = Array.from(element.childNodes);
+		const spans = nodes.some((node) => node.nodeType === 1);
+		for (const [index, node] of nodes.entries()) {
+			if (node.nodeType !== 3) continue;
+			let value = (node.nodeValue ?? '').replace(/\s+/g, ' ');
+			if (outer && !index) value = value.trimStart();
+			if (outer && index === nodes.length - 1) value = value.trimEnd();
+			const text = this.root.ownerDocument.createTextNode(value);
+			if (!value) element.removeChild(node);
+			else if (!spans) element.replaceChild(text, node);
+			else {
+				const span = this.#create('tspan');
+				span.appendChild(text);
+				element.replaceChild(span, node);
+			}
+		}
+	}
+}
+
+/** A `font-size` in pixels against the parent's. */
+function fontSize(value: string, size: number): string {
+	const percent = /^(\d{1,6}(?:\.\d{1,6})?)%$/.exec(value);
+	return percent ? `${(size * Number(percent[1])) / 100}` : pixels(value, size);
+}
+
+/** The drawing of `inline`, parsed and styled, or `undefined` when it cannot be read. */
+async function readDrawing(
+	inline: EmailDrawingInline,
+	context: SvgContext,
+): Promise<EmailDrawing | undefined> {
+	const xml = context.elements > 0 ? svgXml(inline.markup) : undefined;
+	const root = xml ? await context.writer.parseSvgMarkup(xml) : undefined;
+	if (!root) return undefined;
+	const width = inline.width ?? 300;
+	const preparation = new Preparation(root, context, width, inline.height ?? 150);
+	preparation.run({
+		color: `#${inline.color ?? '000000'}`,
+		'font-size': `${(inline.size ?? 12) / 0.75}`,
+		...(inline.family && { 'font-family': inline.family }),
+		...(inline.bold && { 'font-weight': 'bold' }),
+		...(inline.italic && { 'font-style': 'italic' }),
+	});
+	return { root, images: preparation.images, width };
+}
+
+/** The drawings in `blocks`, in document order, at any depth. */
+function* drawingInlines(blocks: readonly EmailBlock[]): Generator<EmailDrawingInline> {
+	for (const block of blocks) {
+		if (block.kind === 'paragraph') {
+			for (const inline of block.inlines) if (inline.kind === 'drawing') yield inline;
+		} else if (block.kind === 'box') yield* drawingInlines(block.blocks);
+		else if (block.kind === 'table')
+			for (const row of block.rows)
+				for (const cell of row.cells) yield* drawingInlines(cell.blocks);
+	}
+}
+
+/** Every drawing of a body that can be read, and whether something was left out of one. */
+export async function readEmailDrawings(
+	blocks: readonly EmailBlock[],
+	options: Pick<SvgContext, 'writer' | 'sheet' | 'pictures'>,
+): Promise<{ found: Map<EmailInline, EmailDrawing>; simplified: boolean }> {
+	const context: SvgContext = { ...options, elements: MAX_DRAWING_ELEMENTS, simplified: false };
+	const found = new Map<EmailInline, EmailDrawing>();
+	for (const inline of drawingInlines(blocks)) {
+		const drawing = await readDrawing(inline, context);
+		if (drawing) found.set(inline, drawing);
+		else context.simplified = true;
+	}
+	return { found, simplified: context.simplified };
+}

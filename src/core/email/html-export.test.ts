@@ -188,3 +188,14 @@ describe('exportEmailHtml', () => {
 		expect(result.report.body).toBe('text');
 	});
 });
+
+describe('noscript', () => {
+	it('keeps the content sanitised, without the element', async () => {
+		const { sanitizeEmailHtml } = await import('./html-sanitize');
+		const { html } = sanitizeEmailHtml(
+			'<noscript><p onclick="x()">Shown</p><script>bad()</script><img src=x onerror=y></noscript>',
+			{ picture: () => undefined },
+		);
+		expect(html).toBe('<p>Shown</p>');
+	});
+});

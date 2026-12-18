@@ -4,8 +4,10 @@
 // on is printed black (or white on a dark background).
 
 import type { PdfImageResource } from '../pdf/write/index';
+import { bidiParagraph } from './layout-bidi';
 import type { EmailParagraph } from './html-blocks';
 import { legibleColor, type Op, type Run, type Slice } from './layout-ops';
+import type { EmailDrawing } from './svg-drawing';
 
 export const INDENT = 22;
 const LINK = '0563C1';
@@ -17,15 +19,18 @@ export type Item =
 			width: number;
 			height: number;
 			resource?: PdfImageResource;
+			drawing?: EmailDrawing;
 			background?: string;
 			pad?: number;
+			/** Where it stands in its paragraph's text (`layout-bidi`). */
+			offset?: number;
 	  };
 
 export interface TextMeasure {
 	measure(run: Run): number;
 }
 
-interface Placed {
+export interface Placed {
 	item: Item;
 	width: number;
 }
@@ -68,8 +73,10 @@ export function breakItems(
 			newLine();
 			continue;
 		}
+		let offset = run.offset;
 		for (const word of run.text.match(/\S+\s*|\s+/gu) ?? []) {
-			const piece = { ...run, text: word };
+			const piece = { ...run, text: word, ...(offset !== undefined && { offset }) };
+			if (offset !== undefined) offset += word.length;
 			const full = flow.measure(piece);
 			const bare = flow.measure({ ...run, text: word.trimEnd() });
 			if (used > 0 && used + bare > width) {
@@ -80,8 +87,10 @@ export function breakItems(
 				push({ kind: 'text', run: piece }, full);
 				continue;
 			}
+			let at = piece.offset;
 			for (const character of word) {
-				const glyph = { ...run, text: character };
+				const glyph = { ...run, text: character, ...(at !== undefined && { offset: at }) };
+				if (at !== undefined) at += character.length;
 				const advance = flow.measure(glyph);
 				if (used > 0 && used + advance > width) newLine();
 				push({ kind: 'text', run: glyph }, advance);
@@ -126,7 +135,7 @@ export function lineSlice(
 	x: number,
 	size: number,
 	background: string,
-	marker?: Run,
+	marker?: Run & { x?: number },
 ): Slice {
 	let ascent = size * 0.95;
 	let descent = size * 0.3;
@@ -142,7 +151,7 @@ export function lineSlice(
 	if (marker)
 		ops.push({
 			kind: 'text',
-			x: x - INDENT * 0.8,
+			x: marker.x ?? x - INDENT * 0.8,
 			y: baseline,
 			top: 0,
 			bottom: ascent + descent,
@@ -163,7 +172,7 @@ export function lineSlice(
 				h: runSize * 1.25 + 2 * pad,
 				color: fill,
 			});
-		} else if (fill && item.kind === 'atom' && !item.resource) {
+		} else if (fill && item.kind === 'atom' && !item.resource && !item.drawing) {
 			backgrounds.push({
 				kind: 'rect',
 				x: at,
@@ -182,6 +191,15 @@ export function lineSlice(
 					w: width,
 					h: item.height,
 					resource: item.resource,
+				});
+			if (item.drawing)
+				ops.push({
+					kind: 'drawing',
+					x: at,
+					y: baseline - item.height,
+					w: width,
+					h: item.height,
+					drawing: item.drawing,
 				});
 			at += width;
 			continue;
@@ -211,6 +229,14 @@ export interface NarrowLines {
 	width: number;
 }
 
+/** A list item's bullet or number: to the left of the text, or to the right of its `edge`. */
+function paragraphMarker(flow: TextMeasure, text: string, size: number, edge?: number) {
+	if (edge === undefined) return { text, size };
+	// "12." reads right to left as a number with its full stop on the left.
+	const run: Run = { text: text.replace(/^(\d+)\.$/, '.$1'), size };
+	return { ...run, x: edge + INDENT * 0.8 - flow.measure(run) };
+}
+
 /** A paragraph's lines, as slices, in the column from `x` of `width`. */
 export function paragraphSlices(
 	flow: TextMeasure,
@@ -226,18 +252,27 @@ export function paragraphSlices(
 	const columnOf = (line: number) =>
 		narrow && line < narrow.lines ? { x: narrow.x, width: narrow.width } : { x, width };
 	const availableOf = (line: number) => Math.max(columnOf(line).width - indent, size * 2);
+	const bidi = bidiParagraph(flow, items, paragraph.direction);
+	const rtl = bidi.direction === 'rtl';
 	const lines = items.length
-		? breakItems(flow, items, narrow ? availableOf : availableOf(0))
+		? breakItems(flow, bidi.items, narrow ? availableOf : availableOf(0))
 		: [[]];
 	// A line break at the end of a paragraph adds no line, as in a browser.
 	if (lines.length > 1 && !lines.at(-1)!.length) lines.pop();
-	const marker: Run | undefined = paragraph.marker ? { text: paragraph.marker, size } : undefined;
-	return lines.map((line, index) => {
-		const free = availableOf(index) - lineWidth(line);
-		const offset = paragraph.align === 'center' ? free / 2 : paragraph.align === 'right' ? free : 0;
+	const marker = paragraph.marker
+		? paragraphMarker(flow, paragraph.marker, size, rtl ? x + width - indent : undefined)
+		: undefined;
+	const align = paragraph.align ?? 'start';
+	const atEdge = align === 'right' || (align === 'end' ? !rtl : rtl && align !== 'left');
+	return lines.map((broken, index) => {
+		const line = bidi.order(broken);
+		// In a column narrower than the least line width, text still aligns to the column.
+		const free = columnOf(index).width - indent - lineWidth(line);
+		const offset = align === 'center' ? free / 2 : atEdge ? free : 0;
 		return lineSlice(
 			line,
-			columnOf(index).x + indent + Math.max(0, offset),
+			// A right-to-left paragraph is indented from the right edge.
+			columnOf(index).x + (rtl ? 0 : indent) + Math.max(0, offset),
 			size,
 			background,
 			index ? undefined : marker,

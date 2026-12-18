@@ -56,11 +56,13 @@ export function layoutTable(
 		backdrop: resolveBackdrop(style.backgroundImage, context),
 		borders: [top, right, bottom, leftBorder],
 	};
-	const columnX: number[] = [];
-	let at = left + (leftBorder?.width ?? 0) + padLeft + spacing;
-	for (const value of widths) {
-		columnX.push(at);
-		at += value + spacing;
+	const columnX: number[] = widths.map(() => 0);
+	const firstX = left + (leftBorder?.width ?? 0) + padLeft + spacing;
+	let at = firstX;
+	for (let step = 0; step < widths.length; step++) {
+		const column = table.rtl ? widths.length - 1 - step : step;
+		columnX[column] = at;
+		at += widths[column]! + spacing;
 	}
 	const slices: Slice[] = [];
 	const head = (top?.width ?? 0) + padTop;
@@ -68,7 +70,7 @@ export function layoutTable(
 		const rowFill = context.backgrounds ? row.background : undefined;
 		const cells = layout.rows[index]!.map(({ cell, column, rowSpan }) => {
 			const count = span(cell, column, layout.columns);
-			const cellX = columnX[column]!;
+			const cellX = columnX[table.rtl ? column + count - 1 : column]!;
 			const cellWidth =
 				widths.slice(column, column + count).reduce((sum, value) => sum + value, 0) +
 				spacing * (count - 1);
@@ -133,9 +135,9 @@ export function layoutTable(
 			if (rowFill)
 				ops.push({
 					kind: 'rect',
-					x: columnX[0]!,
+					x: firstX,
 					y: starts[r]! - starts[first]! + spacing,
-					w: at - spacing - columnX[0]!,
+					w: at - spacing - firstX,
 					h,
 					color: rowFill,
 				});

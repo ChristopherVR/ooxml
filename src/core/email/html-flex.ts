@@ -166,18 +166,24 @@ export function flexBlock(
 			cells.push(end);
 		}
 	}
+	const rtl = text.direction === 'rtl';
 	const fill = grows || spread || justify === 'stretch';
 	const align = /^(center)$/.test(justify)
 		? 'center'
-		: /^(flex-end|end|right)$/.test(justify)
-			? 'right'
-			: undefined;
+		: /^(flex-end|end)$/.test(justify)
+			? rtl
+				? 'left'
+				: 'right'
+			: justify === 'right' || (rtl && justify !== 'left')
+				? 'right'
+				: undefined;
 	const row: EmailBlock = {
 		kind: 'table',
 		rows: [{ cells }],
 		style: { ...(fill && { width: { percent: 100 } }), ...(align && { align }) },
 		cellSpacing: 0,
 		collapse: false,
+		...(rtl && { rtl: true }),
 	};
 	const outer = boxStyle(box, text);
 	if (!outer) return { ...row, ...spacing(box) };

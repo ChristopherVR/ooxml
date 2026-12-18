@@ -4,7 +4,8 @@
 // `z-index`, filters and negative margins), links only to web, mail and telephone
 // addresses, and pictures only as `data:` URLs (`cid:` pictures are inlined by the caller; a
 // picture on the web becomes its description). Scripts, event handlers, forms, frames, objects
-// and embedded documents never pass; the shared tokenizer drops their content.
+// and embedded documents never pass; the shared tokenizer drops their content. The content of
+// `<noscript>` is kept and sanitised like the rest, without the element: the document runs no scripts.
 
 import { parseDeclarations, readStyleRules } from '../text/css-rules';
 import { tokenizeHtml } from '../text/html-tokens';
@@ -157,7 +158,7 @@ export function sanitizeEmailHtml(html: string, options: SanitizeOptions): Sanit
 	const pictures = { remote: 0, missing: 0, limited: 0 };
 	const stack: string[] = [];
 	let out = '';
-	for (const token of tokenizeHtml(html, options.maxTokens ?? 200_000)) {
+	for (const token of tokenizeHtml(html, options.maxTokens ?? 200_000, { noscript: true })) {
 		if (token.kind === 'text') {
 			out += escapeText(token.text);
 			continue;

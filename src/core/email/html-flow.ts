@@ -7,9 +7,10 @@ import { computeStyle, type BoxState, type TextState } from './computed-style';
 import type { EmailBlock, EmailHtmlFlow, EmailInline } from './html-blocks';
 import { Builder } from './html-builder';
 import { flexBlock } from './html-flex';
-import { boxStyle, localPicture, spacing, type FlowContext } from './html-flow-style';
-import { elementDeclarations, readEmailStyleSheet } from './html-style';
+import { boxStyle, localPicture, runStyle, spacing, type FlowContext } from './html-flow-style';
+import { elementDeclarations, readEmailStyleSheet, type EmailStyleSheet } from './html-style';
 import { emailTable } from './html-table';
+import { decodeHtmlEntities } from '../text/html-tokens';
 import { parseHtmlTree, type HtmlElement, type HtmlNode } from './html-tree';
 
 export type * from './html-blocks';
@@ -57,8 +58,9 @@ function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
 		} else builder.inline({ kind: 'break' }, text);
 		return;
 	}
-	if (name === 'img') {
-		image(builder, node, text, box);
+	if (name === 'img' || name === 'svg') {
+		const picture = name === 'img' ? image(node, box) : drawing(builder, node, text, box);
+		if (picture) placePicture(builder, picture, text, box);
 		return;
 	}
 	if (name === 'hr') {
@@ -103,7 +105,10 @@ function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
 	}
 	const block = display === 'block' || (BLOCKS.has(name) && !display?.startsWith('inline'));
 	if (!block) {
+		const isolate = inlineDirection(name, box);
+		if (isolate) builder.control(isolate[0], parent);
 		walkInline(builder, node, text, box);
+		if (isolate && builder.current) builder.control(isolate[1], parent);
 		return;
 	}
 	if (name === 'ul' || name === 'ol') {
@@ -150,22 +155,73 @@ function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
 	if (last && spaceAfter) last.spaceAfter = Math.max(last.spaceAfter ?? 0, spaceAfter);
 }
 
+/**
+ * The characters that open and close the direction an inline element sets for itself (`dir`,
+ * `<bdi>`, `<bdo>`), for the bidirectional algorithm to read; they are never printed.
+ */
+function inlineDirection(name: string, box: BoxState): [string, string] | undefined {
+	const direction = box.direction;
+	if (name === 'bdo' && (direction === 'ltr' || direction === 'rtl'))
+		return [direction === 'ltr' ? '\u202d' : '\u202e', '\u202c'];
+	if (direction === 'ltr') return ['\u2066', '\u2069'];
+	if (direction === 'rtl') return ['\u2067', '\u2069'];
+	return direction === 'auto' || name === 'bdi' ? ['\u2068', '\u2069'] : undefined;
+}
+
 const floats = (block: EmailBlock) =>
 	(block.kind === 'box' || block.kind === 'table') && block.style.float !== undefined;
 
-function image(builder: Builder, node: HtmlElement, text: TextState, box: BoxState): void {
-	const src = node.attrs.get('src') ?? '';
-	const alt = node.attrs.get('alt');
-	const px = (value: number | undefined) => (value ? round(value / 0.75) : undefined);
+const px = (value: number | undefined) => (value ? round(value / 0.75) : undefined);
+
+/** The width and height a picture's attributes or CSS give it, in pixels. */
+function pictureSize(box: BoxState) {
 	const width = box.width && 'pt' in box.width ? px(box.width.pt) : undefined;
 	const height = px(box.height);
-	const picture: EmailInline = {
-		kind: 'image',
-		src,
+	return { ...(width && { width }), ...(height && { height }) };
+}
+
+function image(node: HtmlElement, box: BoxState): EmailInline {
+	const src = node.attrs.get('src') ?? '';
+	const alt = node.attrs.get('alt');
+	return { kind: 'image', src, ...(alt && { alt }), ...pictureSize(box) };
+}
+
+/** An `<svg>` element as an inline drawing. */
+function drawing(
+	builder: Builder,
+	node: HtmlElement,
+	text: TextState,
+	box: BoxState,
+): EmailInline | undefined {
+	const markup = node.markup;
+	if (!markup) return undefined;
+	const title = /<title>([^<]{1,500})</i.exec(markup)?.[1]?.trim();
+	const alt = node.attrs.get('aria-label') ?? (title && decodeHtmlEntities(title));
+	const view = (node.attrs.get('viewbox') ?? '')
+		.trim()
+		.split(/[\s,]+/)
+		.map(Number);
+	const ratio = view.length === 4 && view[2]! > 0 && view[3]! > 0 ? view[2]! / view[3]! : undefined;
+	const percent = box.width && 'percent' in box.width ? box.width.percent : undefined;
+	return {
+		...runStyle(text, builder.context.base),
+		kind: 'drawing',
+		markup,
+		size: text.size,
 		...(alt && { alt }),
-		...(width && { width }),
-		...(height && { height }),
+		...(ratio && Number.isFinite(ratio) && { ratio }),
+		...(percent && { percent }),
+		...pictureSize(box),
 	};
+}
+
+/** A picture in the line, or in a box of its own beside the text when it floats. */
+function placePicture(
+	builder: Builder,
+	picture: EmailInline,
+	text: TextState,
+	box: BoxState,
+): void {
 	if (box.float) {
 		const [top, right, bottom, left] = box.margin.map((side) =>
 			typeof side === 'number' ? round(Math.min(Math.max(side, 0), 500)) : 0,
@@ -213,12 +269,11 @@ export function blocksOf(nodes: readonly HtmlNode[], text: TextState, context: F
 	return builder.blocks;
 }
 
-/** The printable blocks of an HTML mail body (a number is `maxTokens`, as in 2.10). */
-export function emailHtmlBlocks(
+/** The blocks of a mail body, with its style sheet for what is styled later (its drawings). */
+export function readEmailHtml(
 	html: string,
-	settings: EmailHtmlOptions | number = {},
-): EmailHtmlFlow {
-	const options = typeof settings === 'number' ? { maxTokens: settings } : settings;
+	options: EmailHtmlOptions = {},
+): EmailHtmlFlow & { sheet: EmailStyleSheet } {
 	const base = Math.min(Math.max(options.fontSize ?? 11, 4), 72);
 	const sheet = readEmailStyleSheet(html);
 	const context: FlowContext = { sheet, simplified: new Set(), base, tables: 0, cells: 0 };
@@ -237,7 +292,17 @@ export function emailHtmlBlocks(
 	const blocks = blocksOf(root.children, text, context);
 	if (sheet.limited)
 		context.simplified.add('The style sheet is too large: some of its rules are not applied.');
-	return { blocks, simplified: [...context.simplified] };
+	return { blocks, simplified: [...context.simplified], sheet };
+}
+
+/** The printable blocks of an HTML mail body (a number is `maxTokens`, as in 2.10). */
+export function emailHtmlBlocks(
+	html: string,
+	settings: EmailHtmlOptions | number = {},
+): EmailHtmlFlow {
+	const options = typeof settings === 'number' ? { maxTokens: settings } : settings;
+	const { blocks, simplified } = readEmailHtml(html, options);
+	return { blocks, simplified };
 }
 
 /** A plain-text body as paragraphs: one per line, blank lines kept. */

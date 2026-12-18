@@ -99,12 +99,14 @@ class Converter {
 	resetLayer(): void {
 		this.#glow = undefined;
 	}
-	#ids = new Map<string, Element>();
+	#ids: Map<string, Element> | undefined;
 	#byId(id: string | undefined): Element | undefined {
 		if (!id) return undefined;
-		if (!this.#ids.size)
+		if (!this.#ids) {
+			this.#ids = new Map();
 			for (const node of descendantElements(this.root))
 				if (node.hasAttribute('id')) this.#ids.set(elementId(node), node);
+		}
 		return this.#ids.get(id);
 	}
 	/** Office preset geometry or a single image covering the entire repeating tile. */
@@ -377,7 +379,10 @@ class Converter {
 		this.page.restore();
 		if (outline) this.#markers(element, segments, alpha);
 	}
+	/** Set while a marker is drawn: its own shapes carry none, so a marker cannot hold itself. */
+	#marking = false;
 	#markers(element: Element, segments: readonly PathSegment[], alpha: number): void {
+		if (this.#marking) return;
 		const ends = pathEnds(segments);
 		for (const side of ['start', 'end'] as const) {
 			const marker = this.#byId(urlId(element.getAttribute(`marker-${side}`)));
@@ -406,7 +411,12 @@ class Converter {
 				-number(marker.getAttribute('refX')),
 				-number(marker.getAttribute('refY')),
 			]);
-			for (const child of childElements(marker)) this.walk(child, alpha);
+			this.#marking = true;
+			try {
+				for (const child of childElements(marker)) this.walk(child, alpha);
+			} finally {
+				this.#marking = false;
+			}
 			this.page.restore();
 		}
 	}

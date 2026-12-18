@@ -1,6 +1,7 @@
 /**
  * Direct OpenType GSUB single and ligature substitutions, including extension lookups,
- * for the default Latin language system. A cluster keeps its original Unicode text.
+ * for the default language system of a script (Latin unless asked). A cluster keeps its
+ * original Unicode text.
  */
 import { coverage, readU16 as u16, readU32 as u32 } from './layout-table';
 import type { TrueTypeFont } from './parse';
@@ -32,24 +33,32 @@ const offset16 = (v: DataView, base: number, field: number) => {
 	return offset && base + offset < v.byteLength ? base + offset : 0;
 };
 
+/** The joined forms of a letter (`isol`, `init`, `medi`, `fina`). */
+const isFormFeature = (tag: string) =>
+	tag === 'isol' || tag === 'init' || tag === 'medi' || tag === 'fina';
+
 const isNumberFeature = (tag: string) =>
 	tag === 'pnum' || tag === 'tnum' || tag === 'lnum' || tag === 'onum';
 
-/** Feature lookup indices for Latin, or the default script when Latin is absent. */
-function featureLookups(view: DataView, tags: readonly string[]): [number, Set<LookupType>][] {
+/** Feature lookup indices for a script, or the default script when it is absent. */
+function featureLookups(
+	view: DataView,
+	tags: readonly string[],
+	scriptTag: string,
+): [number, Set<LookupType>][] {
 	const scripts = offset16(view, 0, 4);
 	const features = offset16(view, 0, 6);
 	if (!scripts || !features) return [];
-	let latin = 0;
+	let named = 0;
 	let fallback = 0;
 	for (let i = 0, count = u16(view, scripts); i < count; i++) {
 		const record = scripts + 2 + i * 6;
 		const tag = tagAt(view, record);
 		if (!tag) break;
-		if (tag === 'latn') latin = offset16(view, scripts, record + 4);
+		if (tag === scriptTag) named = offset16(view, scripts, record + 4);
 		if (tag === 'DFLT') fallback = offset16(view, scripts, record + 4);
 	}
-	const script = latin || fallback;
+	const script = named || fallback;
 	const lang = script && offset16(view, script, script);
 	if (!lang) return [];
 	const featureCount = u16(view, features);
@@ -68,7 +77,7 @@ function featureLookups(view: DataView, tags: readonly string[]): [number, Set<L
 			const entry = feature + 4 + j * 2;
 			if (entry + 2 > view.byteLength) break;
 			const lookup = u16(view, entry);
-			const type = isNumberFeature(tag) ? 1 : 4;
+			const type = isNumberFeature(tag) || isFormFeature(tag) ? 1 : 4;
 			const types = indices.get(lookup);
 			if (types) types.add(type);
 			else indices.set(lookup, new Set([type]));
@@ -77,9 +86,10 @@ function featureLookups(view: DataView, tags: readonly string[]): [number, Set<L
 	return [...indices].sort(([a], [b]) => a - b);
 }
 
-function substitutionLookups(
+function readSubstitutionLookups(
 	font: TrueTypeFont,
 	tags: readonly string[],
+	script: string,
 ): SubstitutionLookups | undefined {
 	const table = font.tables.get('GSUB');
 	if (!table || table.length < 10) return undefined;
@@ -89,7 +99,7 @@ function substitutionLookups(
 	if (!list) return undefined;
 	const count = u16(view, list);
 	const lookups: SubstitutionTable[][] = [];
-	for (const [index, types] of featureLookups(view, tags)) {
+	for (const [index, types] of featureLookups(view, tags, script)) {
 		if (index >= count) continue;
 		const lookup = offset16(view, list, list + 2 + index * 2);
 		const type = u16(view, lookup);
@@ -120,6 +130,14 @@ function substitutionLookups(
 
 /** Caches the direct lookups, including fonts that supply none of the requested features. */
 const cached = new WeakMap<TrueTypeFont, Map<string, SubstitutionLookups | undefined>>();
+
+function substitutionLookups(font: TrueTypeFont, tags: readonly string[], script = 'latn') {
+	let entries = cached.get(font);
+	if (!entries) cached.set(font, (entries = new Map()));
+	const key = `${script}:${tags.join(',')}`;
+	if (!entries.has(key)) entries.set(key, readSubstitutionLookups(font, tags, script));
+	return entries.get(key);
+}
 
 function matchSingle(view: DataView, subtable: number, glyph: number, glyphCount: number) {
 	if (subtable + 6 > view.byteLength) return undefined;
@@ -179,14 +197,7 @@ export function substituteGlyphs(
 	const canLigate = text.length >= 2 && /\p{Script=Latin}/u.test(text);
 	const canSubstitute = tags.some(isNumberFeature);
 	if (!canLigate && !canSubstitute) return undefined;
-	let entries = cached.get(font);
-	if (!entries) {
-		entries = new Map();
-		cached.set(font, entries);
-	}
-	const key = tags.join(',');
-	if (!entries.has(key)) entries.set(key, substitutionLookups(font, tags));
-	const found = entries.get(key);
+	const found = substitutionLookups(font, tags);
 	if (!found) return undefined;
 	let clusters = Array.from(text, (char) => ({
 		glyph: font.glyphFor(char === '\u00a0' ? 32 : char.codePointAt(0)!),
@@ -225,6 +236,44 @@ export function substituteGlyphs(
 		clusters = next;
 	}
 	return changed ? clusters : undefined;
+}
+
+/** The glyph a single-substitution feature of `script` puts in place of `glyph`, if any. */
+export function featureGlyph(
+	font: TrueTypeFont,
+	glyph: number,
+	tag: 'isol' | 'init' | 'medi' | 'fina',
+	script: string,
+): number | undefined {
+	const found = glyph ? substitutionLookups(font, [tag], script) : undefined;
+	for (const lookup of found?.lookups ?? [])
+		for (const { type, offset } of lookup) {
+			const match =
+				type === 1 ? matchSingle(found!.view, offset, glyph, font.glyphCount) : undefined;
+			if (match) return match.glyph;
+		}
+	return undefined;
+}
+
+/** The ligature of `script` that starts at `clusters[start]` (`rlig`, then `liga`), if any. */
+export function scriptLigature(
+	font: TrueTypeFont,
+	clusters: readonly GlyphCluster[],
+	start: number,
+	script: string,
+): { glyph: number; length: number } | undefined {
+	for (const tag of ['rlig', 'liga']) {
+		const found = substitutionLookups(font, [tag], script);
+		for (const lookup of found?.lookups ?? [])
+			for (const { type, offset } of lookup) {
+				const match =
+					type === 4
+						? matchLigature(found!.view, offset, clusters, start, font.glyphCount)
+						: undefined;
+				if (match) return match;
+			}
+	}
+	return undefined;
 }
 
 export type FontGlyphCluster = GlyphCluster;

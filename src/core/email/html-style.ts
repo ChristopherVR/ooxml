@@ -103,7 +103,7 @@ function simpleSelector(text: string) {
 }
 
 /** The declarations of the rules of `sheet` that match `element`, in cascade order. */
-function sheetDeclarations(sheet: EmailStyleSheet, element: HtmlElement): Declarations {
+export function sheetDeclarations(sheet: EmailStyleSheet, element: HtmlElement): Declarations {
 	if (!sheet.byKey.size && !sheet.universal.length) return [];
 	const classes = [
 		...new Set((element.attrs.get('class') ?? '').split(/\s+/).filter(Boolean)),
@@ -210,6 +210,9 @@ const pixels = (value: string): string =>
 function presentational(element: HtmlElement): Declarations {
 	const { name, attrs } = element;
 	const out: Declarations = [];
+	const dir = attrs.get('dir')?.trim().toLowerCase();
+	// `auto` is no CSS value: the paragraph's own text decides.
+	if (dir === 'ltr' || dir === 'rtl' || dir === 'auto') out.push(['direction', dir]);
 	const bgcolor = attrs.get('bgcolor');
 	if (bgcolor) out.push(['background-color', bgcolor]);
 	const picture = attrs.get('background');
@@ -232,9 +235,9 @@ function presentational(element: HtmlElement): Declarations {
 	const valign = attrs.get('valign');
 	if (valign) out.push(['vertical-align', valign]);
 	const width = attrs.get('width');
-	if (width && /^(table|td|th|img|hr|div|col)$/.test(name)) out.push(['width', pixels(width)]);
+	if (width && /^(table|td|th|img|svg|hr|div|col)$/.test(name)) out.push(['width', pixels(width)]);
 	const height = attrs.get('height');
-	if (height && /^(td|th|tr|img)$/.test(name)) out.push(['height', pixels(height)]);
+	if (height && /^(td|th|tr|img|svg)$/.test(name)) out.push(['height', pixels(height)]);
 	if (name === 'table') {
 		const border = Number(attrs.get('border') ?? '0');
 		if (border > 0) out.push(['border', `${Math.min(border, 20)}px outset #808080`]);

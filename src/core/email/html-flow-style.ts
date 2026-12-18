@@ -36,6 +36,8 @@ export function boxStyle(box: BoxState, text: TextState): EmailBoxStyle | undefi
 	if (box.height) style.height = round(box.height);
 	if (left === 'auto') style.align = right === 'auto' ? 'center' : 'right';
 	else if (text.align === 'center' && (box.width || box.maxWidth)) style.align = 'center';
+	// A narrower box starts at the right edge of a right-to-left container.
+	else if (text.direction === 'rtl' && (box.width || box.maxWidth)) style.align = 'right';
 	return Object.keys(style).length ? style : undefined;
 }
 
