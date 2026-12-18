@@ -117,4 +117,11 @@ describe('nested table transaction boundary', () => {
 		const split = state.applyTransaction(state.tr.split(pos));
 		expect(split.transactions).toEqual([]);
 	});
+	it("takes a co-author's edit, which their own guard let through", () => {
+		const state = create();
+		const split = (meta: string) => state.applyTransaction(state.tr.split(6).setMeta(meta, true));
+		expect(split('other').transactions).toEqual([]);
+		expect(split('y-sync$').transactions).toHaveLength(1);
+		expect(split('dve-remote').transactions).toHaveLength(1);
+	});
 });

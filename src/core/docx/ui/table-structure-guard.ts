@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 import { subtreeSome } from './subtree-some';
+import { REMOTE_TRANSACTION_META } from './track-changes-mode';
 /** Enforce the serializer's existing structure boundary before unsupported edits enter history. */
 /** Meta on a transaction made by the merge-aware table commands, which may restructure a merged table. */
 export const RESTRUCTURE_TABLE_META = 'docx-restructure-table';
@@ -54,6 +55,12 @@ export function tableStructureGuardPlugin(): Plugin {
 	return new Plugin({
 		filterTransaction(transaction, state) {
 			if (!transaction.docChanged || transaction.getMeta(RESTRUCTURE_TABLE_META)) return true;
+			// A peer's edit passed its own guard: refusing it here would leave the two documents apart.
+			if (
+				transaction.getMeta('y-sync$') !== undefined ||
+				transaction.getMeta(REMOTE_TRANSACTION_META)
+			)
+				return true;
 			// Undo and redo only move between states a structure command (or the source) produced.
 			if (transaction.getMeta('history$')) return true;
 			if (!hasLockedTable(state.doc)) return true;
