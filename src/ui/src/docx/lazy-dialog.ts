@@ -44,6 +44,8 @@ export function lazyDialog(
 				(dialog) => {
 					if (pending !== token) return;
 					pending = undefined;
+					// The editor was removed from the page while the module loaded.
+					if (!element.isConnected) return;
 					dialog.open(opener);
 				},
 				(cause: unknown) => {

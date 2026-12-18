@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FormatDialog } from './font-dialog';
 import { lazyDialog } from './lazy-dialog';
+
+afterEach(() => document.body.replaceChildren());
+
+/** A lazy dialog on the page, as the editor keeps its dialogs. */
+function mounted(...args: Parameters<typeof lazyDialog>): FormatDialog {
+	const dialog = lazyDialog(...args);
+	document.body.append(dialog.element);
+	return dialog;
+}
 
 function fake(): FormatDialog & { opened: number } {
 	let open = false;
@@ -36,7 +45,7 @@ function deferred() {
 describe('lazyDialog', () => {
 	it('counts as open while it loads and opens once, however often it is asked', async () => {
 		const load = deferred();
-		const dialog = lazyDialog(() => load.promise);
+		const dialog = mounted(() => load.promise);
 		dialog.open();
 		dialog.open();
 		expect(dialog.isOpen).toBe(true);
@@ -50,7 +59,7 @@ describe('lazyDialog', () => {
 
 	it('does not open after it was closed during the load', async () => {
 		const load = deferred();
-		const dialog = lazyDialog(() => load.promise);
+		const dialog = mounted(() => load.promise);
 		dialog.open();
 		dialog.close();
 		expect(dialog.isOpen).toBe(false);
@@ -61,11 +70,24 @@ describe('lazyDialog', () => {
 		expect(real.opened).toBe(0);
 	});
 
+	it('does not open once its editor was removed during the load', async () => {
+		const load = deferred();
+		const dialog = mounted(() => load.promise);
+		dialog.open();
+		dialog.element.remove();
+		const real = fake();
+		load.settle(real);
+		await load.promise;
+		await Promise.resolve();
+		expect(real.opened).toBe(0);
+		expect(dialog.isOpen).toBe(false);
+	});
+
 	it('reports a failed load and tries again on the next open', async () => {
 		const failed = vi.fn();
 		let attempt = 0;
 		const real = fake();
-		const dialog = lazyDialog(
+		const dialog = mounted(
 			() => (attempt++ ? Promise.resolve(real) : Promise.reject(new Error('offline'))),
 			failed,
 		);
