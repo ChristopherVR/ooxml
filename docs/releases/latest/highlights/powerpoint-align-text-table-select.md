@@ -1,6 +1,6 @@
 ---
 title: Align Text, table Select and View Gridlines in PowerPoint
-product: pptx
+product: powerpoint
 date: 2026-12-19
 ---
 

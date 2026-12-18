@@ -11,6 +11,7 @@ import type { Locator, Page } from '@playwright/test';
 import { selectTableCell } from './support/context-menu';
 import { fixture, loadDeck, ribbon } from './support/deck';
 import { selectRibbonTab } from './support/render-ready';
+import { SHOW_STAGE, startPresenting } from './support/show';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -107,4 +108,18 @@ test('Table Layout > View Gridlines is a view preference: pressed, drawn, no und
 	await button.click();
 	await expect(button).toHaveAttribute('aria-pressed', 'false');
 	await expect.poll(() => style(cellAt(page, 0, 0), 'outlineStyle')).not.toBe('dashed');
+});
+
+test('Table Layout > View Gridlines never reaches the slide show', async ({ page }) => {
+	await openTable(page);
+	await page.locator('[data-ribbon-contextual-tab="tableLayout"]').first().click();
+	await control(page, 'tableLayout.table.viewGridlines').click();
+	await expect.poll(() => style(cellAt(page, 0, 0), 'outlineStyle')).toBe('dashed');
+	await startPresenting(page);
+	const shown = page.locator(`${SHOW_STAGE} table td`);
+	await expect(shown.first()).toBeVisible();
+	const outlines = await shown.evaluateAll((cells) =>
+		cells.map((cell) => getComputedStyle(cell).outlineStyle),
+	);
+	expect(outlines).not.toContain('dashed');
 });
