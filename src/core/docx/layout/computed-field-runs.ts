@@ -4,10 +4,17 @@
 // result replaces the text of the field's result runs, and a field Word saves without a result
 // draws on its `end` marker, which takes one position like every field marker.
 import { documentParagraphs } from '../cell-blocks';
+import { noteReferencesInOrder } from '../notes';
 import { computedFields, type ComputedFieldResult, type FieldPageLookup } from '../computed-fields';
 import { fieldResultSpans, type FieldResultSpan } from '../field-result-spans';
 import type { DocumentModel, Paragraph } from '../model';
-import type { LayoutBlock, LayoutDocumentInput, LayoutParagraph, LayoutRun } from './input';
+import type {
+	LayoutBlock,
+	LayoutDocumentInput,
+	LayoutNote,
+	LayoutParagraph,
+	LayoutRun,
+} from './input';
 import { reviewSourceLength } from './review-display';
 import { allCapsText, smallCapsText } from '../caps-display';
 import { dateFieldResult, type ClockFieldDefaults } from '../field-date';
@@ -108,6 +115,7 @@ function patched(run: LayoutRun, patch: Patch, first: boolean): LayoutRun {
 		...(first && result?.fontSizePt ? { fontSizePt: result.fontSizePt } : {}),
 		...(first && result?.keepLineSpacing ? { keepLineSpacing: true } : {}),
 		...(first && result?.toggleBold ? { bold: !run.bold } : {}),
+		...(first && result?.bold ? { bold: true } : {}),
 	};
 }
 
@@ -163,6 +171,52 @@ function hasAnyField(blocks: readonly DocumentModel['blocks'][number][]): boolea
 	return false;
 }
 
+/** The footnote story of a document, to compute the fields of its notes together. */
+interface FootnoteFields {
+	fields: ReturnType<typeof computedFields>;
+	model: DocumentModel;
+	paragraphs: Map<string, Paragraph>;
+}
+
+/**
+ * The fields of a document's footnotes as one story, in the order the notes are referenced, as
+ * Word counts them: LISTNUM runs on from note to note and AUTONUM shows "Main Document Only."
+ */
+function footnoteFields(model: DocumentModel): FootnoteFields | undefined {
+	const notes = model.footnotes;
+	if (!notes?.length) return undefined;
+	const order = [...noteReferencesInOrder(model.blocks, 'footnote').keys()];
+	const blocks = order.flatMap((id) => notes.find((note) => note.id === id)?.blocks ?? []);
+	if (!hasAnyField(blocks)) return undefined;
+	const story = { ...model, blocks };
+	return {
+		fields: computedFields(story, { story: true }),
+		model: story,
+		paragraphs: new Map(documentParagraphs(blocks).map((item) => [item.id, item])),
+	};
+}
+
+/** `note` with the results of its paragraphs' computed fields. */
+function withNoteResults(
+	note: LayoutNote,
+	story: FootnoteFields,
+	now: Date,
+	clockDefaults: ClockFieldDefaults | undefined,
+): LayoutNote {
+	const results = (paragraph: LayoutParagraph) =>
+		paragraphWithResults(
+			paragraph,
+			story.paragraphs.get(paragraph.id),
+			story.fields,
+			story.model,
+			now,
+			clockDefaults,
+		);
+	const paragraphs = note.paragraphs.map(results);
+	if (paragraphs.every((paragraph, index) => paragraph === note.paragraphs[index])) return note;
+	return { ...note, paragraphs };
+}
+
 /**
  * `input` with the results of `model`'s computed fields drawn in its paragraphs (in tables too).
  * `model` is the one `input` was adapted from. The input itself when nothing changes.
@@ -175,9 +229,12 @@ export function withComputedFieldRuns(
 	bookmarkPages?: ReadonlyMap<string, string>,
 	pages?: FieldPageLookup,
 	clockDefaults?: ClockFieldDefaults,
+	story = false,
 ): LayoutDocumentInput {
-	if (!hasAnyField(model.blocks)) return input;
+	const noteFields = story ? undefined : footnoteFields(model);
+	if (!hasAnyField(model.blocks) && !noteFields) return input;
 	const fields = computedFields(model, {
+		...(story && { story }),
 		sequences: true,
 		...(bookmarkBlocks && { bookmarkBlocks }),
 		...(bookmarkPages && { bookmarkPages }),
@@ -185,8 +242,24 @@ export function withComputedFieldRuns(
 	});
 	const paragraphs = new Map(documentParagraphs(model.blocks).map((item) => [item.id, item]));
 	const block = (item: LayoutBlock): LayoutBlock => {
-		if (item.kind === 'paragraph')
-			return paragraphWithResults(item, paragraphs.get(item.id), fields, model, now, clockDefaults);
+		if (item.kind === 'paragraph') {
+			const own = paragraphWithResults(
+				item,
+				paragraphs.get(item.id),
+				fields,
+				model,
+				now,
+				clockDefaults,
+			);
+			return noteFields && own.footnotes?.length
+				? {
+						...own,
+						footnotes: own.footnotes.map((note) =>
+							withNoteResults(note, noteFields, now, clockDefaults),
+						),
+					}
+				: own;
+		}
 		let changed = false;
 		const rows = item.rows.map((row) => {
 			const cells = row.cells.map((cell) => {

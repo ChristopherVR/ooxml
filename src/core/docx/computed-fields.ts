@@ -52,6 +52,9 @@ import type { DocumentPropertySet } from '../opc/properties/types';
 import type { Block, DocumentModel, Paragraph } from './model';
 
 /** What a computed field shows, and the font it draws in when that is not the run's own. */
+/** What Word draws, in bold, for AUTONUM, AUTONUMLGL and AUTONUMOUT outside the main document. */
+export const MAIN_DOCUMENT_ONLY = 'Main Document Only.';
+
 export interface ComputedFieldResult {
 	text: string;
 	/** `\* CHARFORMAT`: formatted like the first letter of the field name. */
@@ -163,6 +166,12 @@ export function computedFields(
 	model: DocumentModel,
 	options: {
 		errors?: boolean;
+		/**
+		 * `model.blocks` is a header, footer, note or text box story, not the main document: the
+		 * automatic number fields show Word's "Main Document Only." there, and LISTNUM counts
+		 * the story's own paragraphs.
+		 */
+		story?: boolean;
 		/** Refresh saved values that Word replaces only when the user updates the field. */
 		explicitUpdate?: boolean;
 		bookmarkBlocks?: readonly Block[];
@@ -324,6 +333,7 @@ export function computedFields(
 				return dollarTextError || isUndefinedBookmarkError(text) ? { text, bold: true } : { text };
 			}
 			if (AUTO_NUMBER_FIELDS.has(name)) {
+				if (options.story) return { text: MAIN_DOCUMENT_ONLY, bold: true };
 				const state = (autoNumbers ??= autoNumberStates(model)).get(paragraph.id);
 				const text = state && autoNumberResult(field.instr, state);
 				return text === undefined ? undefined : { text };

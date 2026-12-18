@@ -130,6 +130,7 @@ export function flowStory(
 		undefined,
 		undefined,
 		options.clockDefaults,
+		true,
 	);
 	let result = layoutSections(computedInput, measurer);
 	const flowedWraps = new WeakSet<LayoutFloatBox>();
@@ -524,6 +525,7 @@ export function storyTextBoxLayouts(
 				undefined,
 				undefined,
 				options.clockDefaults,
+				true,
 			);
 			const blocks = computed.sections[0]?.blocks ?? [];
 			const grid = grids.get(content);
