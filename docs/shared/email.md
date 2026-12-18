@@ -68,8 +68,8 @@ scoped to their own part.
 of Outlook's memo style (an optional `heading` over a thick rule; From, Sent, To, Cc, Subject and
 Attachments, with Bcc on request, and a meeting's When and Where) and then the body. A plain text body is printed line by line.
 Options: `pageSize`, `margin`, `fontSize`, `fontFamily`, `monospaceFamily`, `fonts` (font files to
-embed), `pdfA`, `labels`, `locale`, `timeZone`, `includeBcc`, `backgrounds`, `maxPages` and
-`date`.
+embed), `pdfA`, `labels`, `locale`, `timeZone`, `includeBcc`, `backgrounds`, `maxPages`,
+`date` and `header` (`false` prints the body alone, as a browser prints an HTML page).
 
 An HTML body is laid out the way a browser prints it, in outline:
 

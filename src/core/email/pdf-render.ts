@@ -49,7 +49,7 @@ export function renderEmailPdf(
 	const notes = new Set<string>(message.warnings);
 	const listed = message.attachments.filter((attachment) => !attachment.inline);
 
-	printHeader(flow, message, options, fontSize);
+	if (options.header !== false) printHeader(flow, message, options, fontSize);
 
 	let body: EmailPdfReport['body'] = 'none';
 	let blocks: EmailBlock[] = [];
