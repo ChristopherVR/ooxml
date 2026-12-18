@@ -20,9 +20,10 @@ describe('View > Color/Grayscale', () => {
 			expect(EDITOR_VIEW_COLOR_CSS).toContain(computeColorFilter(mode));
 	});
 
-	it('keeps the slide show out of the filter', () => {
+	it('filters around the slide, which exports read, and nothing in or around the slide show', () => {
+		expect(EDITOR_VIEW_COLOR_CSS).toContain(':has(> [aria-roledescription="slide"])');
 		expect(EDITOR_VIEW_COLOR_CSS).toContain(
-			':not([data-pptx-presenting], [data-pptx-presenting] *)',
+			':not([data-pptx-presenting], [data-pptx-presenting] *, :has([data-pptx-presenting]))',
 		);
 	});
 

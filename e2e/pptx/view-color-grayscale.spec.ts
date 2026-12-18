@@ -9,7 +9,14 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
 import { loadDeck, ribbon, selectElement, slideElements, slideStage } from './support/deck';
-import { downloadBytes, downloadViaCard, openBackstageExport, PNG_CARD } from './support/exports';
+import {
+	downloadBytes,
+	downloadViaCard,
+	openBackstageExport,
+	PDF_CARD,
+	pdfImageXObjectCount,
+	PNG_CARD,
+} from './support/exports';
 import { selectRibbonTab } from './support/render-ready';
 import { SHOW_STAGE, startPresenting } from './support/show';
 
@@ -18,8 +25,15 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const control = (page: Page, id: string): Locator =>
 	ribbon(page).locator(`[data-ribbon-control="${id}"] button`).first();
 
+/** The filter a thing is shown with: its own or that of the nearest element around it. */
 const filterOf = (target: Locator): Promise<string> =>
-	target.evaluate((node) => getComputedStyle(node).filter);
+	target.evaluate((start) => {
+		for (let node: Element | null = start; node; node = node.parentElement) {
+			const { filter } = getComputedStyle(node);
+			if (filter !== 'none') return filter;
+		}
+		return 'none';
+	});
 
 async function openView(page: Page): Promise<void> {
 	await loadDeck(page);
@@ -111,6 +125,19 @@ test('an exported slide keeps its colours while the view is grayscale', async ({
 		return count;
 	}, Buffer.from(png).toString('base64'));
 	expect(colored).toBeGreaterThan(50);
+});
+
+test('a PDF keeps its pages as text and shapes while the view is grayscale', async ({ page }) => {
+	await openView(page);
+	await openBackstageExport(page);
+	const color = await downloadBytes(await downloadViaCard(page, PDF_CARD));
+	await page.keyboard.press('Escape');
+	await selectRibbonTab(page, 'View');
+	await control(page, 'view.colorGrayscale.grayscale').click();
+	await expect.poll(() => filterOf(slideStage(page))).toContain('grayscale(1)');
+	await openBackstageExport(page);
+	const gray = await downloadBytes(await downloadViaCard(page, PDF_CARD));
+	expect(pdfImageXObjectCount(gray)).toBe(pdfImageXObjectCount(color));
 });
 
 test('Grayscale never reaches the slide show (or any ancestor of it)', async ({ page }) => {
