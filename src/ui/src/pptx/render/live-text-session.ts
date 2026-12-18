@@ -172,7 +172,12 @@ export function syncLiveText(surface: HTMLElement | null | undefined, element: P
 		return;
 	}
 	if (session.composing) {
-		session.afterComposition.push(() => syncLiveText(surface, element));
+		// An editor that closed meanwhile would report this text to whoever mirrors the typing.
+		session.afterComposition.push(() => {
+			if (surface.isConnected) {
+				syncLiveText(surface, element);
+			}
+		});
 		return;
 	}
 	const replaced = bodyOf(element) !== session.body;

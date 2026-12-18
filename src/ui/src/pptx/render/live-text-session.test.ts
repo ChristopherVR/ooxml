@@ -163,4 +163,19 @@ describe('an IME composition', () => {
 		await vi.waitFor(() => expect(last).toHaveBeenCalledOnce());
 		expect(held).not.toHaveBeenCalled();
 	});
+
+	it('leaves a closed editor alone when the model changed while it composed', async () => {
+		const surface = open(box({ text: 'Item', style: {} }));
+		const mirrored = vi.fn();
+		surface.addEventListener('input', mirrored);
+		surface.dispatchEvent(new CompositionEvent('compositionstart'));
+		syncLiveText(surface, box({ text: 'Changed elsewhere', style: {} }));
+		surface.dispatchEvent(new CompositionEvent('compositionend'));
+		surface.remove();
+		const last = vi.fn();
+		setTimeout(last);
+		await vi.waitFor(() => expect(last).toHaveBeenCalledOnce());
+		expect(mirrored).not.toHaveBeenCalled();
+		expect(surface.textContent).toBe('Item');
+	});
 });
