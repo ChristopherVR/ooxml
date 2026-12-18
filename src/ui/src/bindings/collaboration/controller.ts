@@ -71,7 +71,11 @@ const ERROR_EVENTS = ['document-error', 'workbook-error'] as const;
 const JOINED: unique symbol = Symbol.for('ooxml-ui.joined-collaboration') as never;
 
 type SharedElement<O> = EventTarget &
-	Omit<CollaborativeEditor, 'collaboration'> & { collaboration: O | null; [JOINED]?: O };
+	Omit<CollaborativeEditor, 'collaboration'> & {
+		collaboration: O | null;
+		readonly isConnected?: boolean;
+		[JOINED]?: O;
+	};
 
 interface Join<O> {
 	readonly options: O;
@@ -111,10 +115,14 @@ export function createEditorCollaboration<
 	let error: Error | undefined;
 	let snapshot = OFF;
 	let detach: (() => void) | undefined;
+	/** The editor that gave up the joined room by itself: the user stopped sharing, or it is going. */
+	let stopped: SharedElement<O> | undefined;
 
 	const follower = createElementFollower<SharedElement<O>>((element) => {
 		detach?.();
 		detach = element && listen(element);
+		if (element && element === stopped) drop(left());
+		if (element) stopped = undefined;
 		if (element && wanted) {
 			if (ownerOf(element) === 'none') apply(element, wanted.options);
 			else if (element.collaboration !== wanted.options)
@@ -140,6 +148,21 @@ export function createEditorCollaboration<
 		if (!join || join.settled) return;
 		join.settled = true;
 		join.reject(reason);
+	}
+	/**
+	 * The joined room is gone from the property. While the editor stays on the page the user left; one
+	 * that is being unmounted leaves the room too, and the next editor joins it again. Which of the
+	 * two it is shows once the current task is done.
+	 */
+	function roomStopped(element: SharedElement<O>): void {
+		if (stopped === element) return;
+		stopped = element;
+		const join = wanted;
+		queueMicrotask(() => {
+			if (wanted !== join || stopped !== element || !element.isConnected) return;
+			drop(left());
+			refresh();
+		});
 	}
 	function listen(element: SharedElement<O>): () => void {
 		const failed = (event: Event) => {
@@ -179,11 +202,17 @@ export function createEditorCollaboration<
 	}
 	function refresh(): void {
 		const { element } = follower;
-		// The prop replaced the room, or the user stopped sharing in the editor: not ours any more.
-		if (element && wanted && element.collaboration !== wanted.options)
-			drop(element.collaboration ? new Error(COLLABORATION_PROP_MESSAGE) : left());
+		if (element && wanted && element.collaboration !== wanted.options) {
+			if (element.collaboration) drop(new Error(COLLABORATION_PROP_MESSAGE));
+			else roomStopped(element);
+		}
 		const opened =
-			element?.collaborationState.active && wanted && !wanted.settled ? wanted : undefined;
+			wanted &&
+			!wanted.settled &&
+			element?.collaboration === wanted.options &&
+			element.collaborationState.active
+				? wanted
+				: undefined;
 		if (opened) opened.settled = true;
 		const next = read();
 		if (next.error !== snapshot.error || JSON.stringify(next) !== JSON.stringify(snapshot)) {
@@ -203,6 +232,8 @@ export function createEditorCollaboration<
 		// The room stays: a panel that closes does not stop sharing. `leave` does.
 		release: () => follower.follow(null),
 		join(options) {
+			if (stopped && stopped === follower.element) drop(left());
+			stopped = undefined;
 			if (wanted?.options === options) return wanted.promise;
 			const { element } = follower;
 			const owner = element ? ownerOf(element) : 'none';

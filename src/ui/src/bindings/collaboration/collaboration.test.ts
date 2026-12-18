@@ -186,6 +186,48 @@ describe('following', () => {
 		controller.follow(element);
 		expect(element.collaboration).toBeNull();
 	});
+
+	// What a product's binding does on unmount, seen by a hook that follows the element itself.
+	it('rejoins through the next element when the last one left the room as it was unmounted', async () => {
+		const first = document.body.appendChild(createDemoEditor());
+		const controller = follow(first);
+		const options = room('plan');
+		const joined = controller.join(options);
+		first.openRoom();
+		await joined;
+		first.stopCollaboration();
+		first.remove();
+		await Promise.resolve();
+		controller.follow(null);
+		const second = createDemoEditor();
+		controller.follow(second);
+		expect(second.collaboration).toBe(options);
+	});
+
+	it('does not join through the next element after the user stopped sharing', async () => {
+		const first = document.body.appendChild(createDemoEditor());
+		const controller = follow(first);
+		const options = room('plan');
+		const joined = controller.join(options);
+		first.stopCollaboration();
+		first.openRoom();
+		await expect(joined).rejects.toMatchObject({ name: 'AbortError' });
+		expect(controller.getSnapshot()).toMatchObject({ joining: false, owner: 'editor' });
+		first.stopCollaboration();
+		void controller.join(options);
+		first.openRoom();
+		first.stopCollaboration();
+		// Joining again at once is a new join, not the one the user just left.
+		void controller.join(options);
+		expect(first.collaboration).toBe(options);
+		first.openRoom();
+		first.stopCollaboration();
+		await Promise.resolve();
+		first.remove();
+		const second = createDemoEditor();
+		controller.follow(second);
+		expect(second.collaboration).toBeNull();
+	});
 });
 
 describe('teamsCollaboration', () => {
