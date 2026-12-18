@@ -135,13 +135,14 @@ export function parseCalendar(text: string): EmailCalendarEvent | undefined {
 	let method: string | undefined;
 	let depth = 0;
 	let inEvent = false;
+	let eventDepth = 0;
 	for (const line of lines) {
 		const parsed = contentLine(line);
 		if (!parsed) continue;
 		const { name, params, value } = parsed;
 		if (name === 'BEGIN') {
 			depth++;
-			if (value.toUpperCase() === 'VEVENT' && !inEvent) inEvent = true;
+			if (value.toUpperCase() === 'VEVENT' && !inEvent) [inEvent, eventDepth] = [true, depth];
 			continue;
 		}
 		if (name === 'END') {
@@ -150,7 +151,8 @@ export function parseCalendar(text: string): EmailCalendarEvent | undefined {
 			continue;
 		}
 		if (name === 'METHOD' && depth === 1) method = value.trim().toUpperCase().slice(0, 32);
-		if (!inEvent) continue;
+		// An alarm inside the event has its own summary and attendees.
+		if (!inEvent || depth > eventDepth) continue;
 		if (name === 'SUMMARY') event.summary = unescape(value).trim();
 		else if (name === 'LOCATION') event.location = unescape(value).trim();
 		else if (name === 'DTSTART' || name === 'DTEND') {

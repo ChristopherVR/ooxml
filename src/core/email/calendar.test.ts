@@ -92,6 +92,20 @@ describe('recurrence and attendees', () => {
 		);
 	});
 
+	it('leaves out what an alarm inside the event says', () => {
+		const parsed = event([
+			'SUMMARY:Sync',
+			'ATTENDEE:mailto:bob@example.test',
+			'BEGIN:VALARM',
+			'SUMMARY:Reminder',
+			'ATTENDEE:mailto:alarm@example.test',
+			'END:VALARM',
+			'LOCATION:Room 1',
+		]);
+		expect(parsed).toMatchObject({ summary: 'Sync', location: 'Room 1' });
+		expect(parsed.attendees).toEqual([{ address: 'bob@example.test' }]);
+	});
+
 	it('bounds the attendees it keeps', () => {
 		const lines = Array.from({ length: 500 }, (_, i) => `ATTENDEE:mailto:a${i}@example.test`);
 		expect(event(lines).attendees).toHaveLength(200);
@@ -103,10 +117,11 @@ describe('recurrence and attendees', () => {
 		expect(words('FREQ=DAILY;INTERVAL=3;COUNT=10')).toBe('Every 3 days, 10 times');
 		expect(words('FREQ=WEEKLY;BYDAY=MO,WE,FR')).toBe('Every week on Monday, Wednesday and Friday');
 		expect(words('FREQ=WEEKLY;INTERVAL=2;UNTIL=20261231T000000Z')).toBe(
-			'Every 2 weeks, until 2026-12-31',
+			'Every 2 weeks, until 2026-12-31 (UTC)',
 		);
+		expect(words('FREQ=DAILY;UNTIL=20261231')).toBe('Every day, until 2026-12-31');
 		expect(words('FREQ=MONTHLY;BYMONTHDAY=15')).toBe('Every month on day 15');
-		expect(words('FREQ=MONTHLY;BYMONTHDAY=1,-1')).toBe('Every month on day 1 and -1');
+		expect(words('FREQ=MONTHLY;BYMONTHDAY=1,15')).toBe('Every month on day 1 and 15');
 		expect(words('FREQ=MONTHLY;BYDAY=2TU')).toBe('Every month on the second Tuesday');
 		expect(words('FREQ=MONTHLY;BYDAY=-1FR;COUNT=1')).toBe('Every month on the last Friday, 1 time');
 		expect(words('FREQ=YEARLY;BYMONTH=6;BYMONTHDAY=4')).toBe('Every year on June 4');
@@ -125,6 +140,10 @@ describe('recurrence and attendees', () => {
 			'FREQ=DAILY;COUNT=3;UNTIL=20260101',
 			'FREQ=YEARLY;BYMONTH=13;BYMONTHDAY=1',
 			'FREQ=MONTHLY;BYMONTHDAY=32',
+			'FREQ=MONTHLY;BYMONTHDAY=-1',
+			'FREQ=MONTHLY;BYDAY=-2MO',
+			// Every part counts, however long the list is.
+			'FREQ=MONTHLY;BYDAY=1MO,1TU,1WE,1TH,1FR,2MO,2TU,2WE,XX',
 			'FREQ=DAILY;FREQ=WEEKLY',
 			'nonsense',
 		])

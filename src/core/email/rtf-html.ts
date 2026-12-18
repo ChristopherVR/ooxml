@@ -196,15 +196,22 @@ export class RtfHtmlOut {
 	cell(css: string): void {
 		if (!this.#edges) return this.paragraph(css);
 		if (this.#inner.length || !this.#cell.length) this.paragraph(css);
+		// The last cell allowed also takes the text of the ones after it.
+		if (this.#cells.length < MAX_CELLS - 1) this.#close();
+	}
+	#close(): void {
 		const at = this.#cells.length;
-		const width = (this.#edges[at] ?? 0) - (this.#edges[at - 1] ?? 0);
+		const width = (this.#edges?.[at] ?? 0) - (this.#edges?.[at - 1] ?? 0);
 		const style = width > 0 ? ` style="width:${points(width)}"` : '';
-		if (at < MAX_CELLS) this.#cells.push(`<td${style}>${this.#cell.join('')}</td>`);
+		this.#cells.push(`<td${style}>${this.#cell.join('')}</td>`);
 		this.#cell = [];
 	}
-	row(): void {
+	row(css: string): void {
 		if (!this.#edges) return;
-		if (this.#rows.length < MAX_CELLS * 32) this.#rows.push(`<tr>${this.#cells.join('')}</tr>`);
+		if (this.#inner.length) this.paragraph(css);
+		if (this.#cell.length) this.#close();
+		this.#rows.push(`<tr>${this.#cells.join('')}</tr>`);
+		if (this.#rows.length >= MAX_CELLS * 32) this.#out.push(this.#table());
 		[this.#cells, this.#cell, this.#edges] = [[], [], undefined];
 	}
 	#table(): string {
@@ -213,10 +220,8 @@ export class RtfHtmlOut {
 		return rows && `<table>${rows}</table>\n`;
 	}
 	result(css: string): string {
-		if (this.#edges) {
-			this.cell(css);
-			this.row();
-		} else if (this.#inner.length) this.paragraph(css);
+		if (this.#edges) this.row(css);
+		else if (this.#inner.length) this.paragraph(css);
 		return this.#out.join('\n') + this.#table();
 	}
 }

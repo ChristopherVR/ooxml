@@ -44,10 +44,10 @@ const month = (number: number, locale?: string) =>
 		new Date(Date.UTC(2024, number - 1, 1)),
 	);
 
-/** The numbers of a list (`1,15,-1`) within `[-max, max]`, or `undefined` when one is not. */
+/** The numbers of a list (`1,15`) from 1 to `max`, or `undefined` when one is not. */
 function numbers(value: string, max: number): number[] | undefined {
-	const items = value.split(',', 40).map((item) => (/^-?\d{1,2}$/.test(item) ? Number(item) : NaN));
-	return items.every((item) => item && Math.abs(item) <= max) ? items : undefined;
+	const items = value.split(',').map((item) => (/^\d{1,2}$/.test(item) ? Number(item) : NaN));
+	return items.every((item) => item && item <= max) ? items : undefined;
 }
 
 const list = (items: readonly string[]) =>
@@ -56,7 +56,7 @@ const list = (items: readonly string[]) =>
 /** The rule in words, or `undefined` when it is not one of the forms described. */
 function describeRule(rule: string, locale?: string): string | undefined {
 	const parts = new Map<string, string>();
-	for (const part of rule.split(';', 24)) {
+	for (const part of rule.split(';')) {
 		const at = part.indexOf('=');
 		const key = part.slice(0, at).toUpperCase();
 		if (at < 1 || !KEYS.has(key) || parts.has(key)) return undefined;
@@ -66,13 +66,12 @@ function describeRule(rule: string, locale?: string): string | undefined {
 	const every = parts.get('INTERVAL') ?? '1';
 	if (!unit || !/^\d{1,3}$/.test(every) || !Number(every)) return undefined;
 	let text = Number(every) > 1 ? `Every ${every} ${unit}s` : `Every ${unit}`;
-	const days = (parts.get('BYDAY')?.toUpperCase().split(',', 8) ?? []).map((day) =>
-		/^(-?[1-5])?(MO|TU|WE|TH|FR|SA|SU)$/.exec(day),
+	const days = (parts.get('BYDAY')?.toUpperCase().split(',') ?? []).map((day) =>
+		/^(-1|[1-5])?(MO|TU|WE|TH|FR|SA|SU)$/.exec(day),
 	);
 	const monthDays = parts.has('BYMONTHDAY') ? numbers(parts.get('BYMONTHDAY')!, 31) : [];
 	const months = parts.has('BYMONTH') ? numbers(parts.get('BYMONTH')!, 12) : [];
-	if (days.includes(null) || !monthDays || !months || months.some((month) => month < 1))
-		return undefined;
+	if (days.includes(null) || !monthDays || !months) return undefined;
 	const named = days.map((day) => {
 		const name = weekday(day![2]!, locale);
 		return day![1] ? `the ${ORDINALS[day![1]]} ${name}` : name;
@@ -99,16 +98,17 @@ function describeRule(rule: string, locale?: string): string | undefined {
 	}
 	const until = parts.get('UNTIL');
 	if (until !== undefined) {
-		const date = /^(\d{4})(\d{2})(\d{2})(?:T\d{6}Z?)?$/.exec(until);
+		const date = /^(\d{4})(\d{2})(\d{2})(?:T\d{6}(Z)?)?$/.exec(until);
 		if (!date || count !== undefined) return undefined;
-		text += `, until ${date[1]}-${date[2]}-${date[3]}`;
+		// A UTC end can fall on another day where the meeting is.
+		text += `, until ${date[1]}-${date[2]}-${date[3]}${date[4] ? ' (UTC)' : ''}`;
 	}
 	return text;
 }
 
 /** What an invitation's `RRULE` says; a rule not described is printed as written, and says so. */
 export function describeRecurrence(rule: string, locale?: string): string {
-	const text = describeRule(rule.trim().slice(0, MAX_RULE), locale);
+	const text = rule.length > MAX_RULE ? undefined : describeRule(rule.trim(), locale);
 	return text ?? `A repeating rule not described here (${rule.slice(0, 120)})`;
 }
 

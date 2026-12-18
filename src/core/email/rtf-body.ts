@@ -277,7 +277,7 @@ function walk(
 				if (!state.suppress && mode === 'rtf') writer.table(item.word, rtfParagraphCss(state.para));
 				break;
 			case 'cellx':
-				if (value !== undefined) writer.html?.cellx(value);
+				if (value !== undefined && !state.suppress) writer.html?.cellx(value);
 				break;
 			case 'tab':
 				if (!state.suppress) writer.text('\t', css());

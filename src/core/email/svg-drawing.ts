@@ -264,9 +264,11 @@ class Preparation {
 			const value = element.getAttribute(name);
 			if (value) group.setAttribute(name, value);
 		}
-		const move = `translate(${Number.parseFloat(element.getAttribute('x') ?? '') || 0} ${
-			Number.parseFloat(element.getAttribute('y') ?? '') || 0
-		})`;
+		const offset = (name: string) => {
+			const value = Number.parseFloat(element.getAttribute(name) ?? '');
+			return Number.isFinite(value) ? value : 0;
+		};
+		const move = `translate(${offset('x')} ${offset('y')})`;
 		group.setAttribute('transform', `${element.getAttribute('transform') ?? ''} ${move}`.trim());
 		// A symbol's own view box would scale it to the use's size; that is not applied.
 		if (scaled) this.context.simplified = true;

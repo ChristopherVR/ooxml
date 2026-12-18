@@ -75,13 +75,24 @@ describe('rtfBody', () => {
 
 	it('bounds the cells and rows of a table and closes a row without \\row', () => {
 		const wide = String.raw`{\rtf1\ansi\trowd${'\\cellx100'.repeat(200)}${'x\\cell '.repeat(200)}\row}`;
-		expect(rtfBody(bytes(wide)).html!.match(/<td[ >]/g)).toHaveLength(64);
+		const cells = rtfBody(bytes(wide)).html!;
+		expect(cells.match(/<td[ >]/g)).toHaveLength(64);
+		expect(cells.match(/>x</g), 'no text is lost').toHaveLength(200);
 		const rows = `{${BACKSLASH}rtf1${BACKSLASH}ansi${`${BACKSLASH}trowd${BACKSLASH}cellx9 a${BACKSLASH}cell${BACKSLASH}row`.repeat(2100)}}`;
-		expect(rtfBody(bytes(rows)).html!.match(/<tr>/g)).toHaveLength(2048);
+		const tables = rtfBody(bytes(rows)).html!;
+		expect(tables.match(/<tr>/g)).toHaveLength(2100);
+		expect(tables.match(/<table>/g)).toHaveLength(2);
 		const open = String.raw`{\rtf1\ansi\trowd\cellx900 last}`;
 		expect(rtfBody(bytes(open)).html).toContain(
 			'<td style="width:45pt"><p style="margin:0">last</p></td>',
 		);
+	});
+
+	it('ignores the cell edges of a skipped group and keeps text before \\row', () => {
+		const rtf = String.raw`{\rtf1\ansi\trowd{\*\unknown\cellx50}\cellx900 a\cell b\row}`;
+		const html = rtfBody(bytes(rtf)).html!;
+		expect(html).toContain('<td style="width:45pt"><p style="margin:0 0 0">a</p></td>');
+		expect(html).toContain('<td><p style="margin:0 0 0">b</p></td>');
 	});
 
 	it('lays an RTF table out in columns in the PDF', async () => {
