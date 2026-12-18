@@ -384,6 +384,15 @@ Numeric collection indexes start at one.
   of 4,096 cells, array elements or repeated lookup comparisons.
   For example, if A1 contains `#N/A`, `Application.Sum(Range("A1"))` returns an Error value
   and `WorksheetFunction.Sum(Range("A1"))` raises error 1004.
+  About a hundred more worksheet functions (`Round`, `Large`, `Percentile_Inc`, `SumProduct`, `Text`,
+  `Substitute`, `TextJoin`, `Npv`, `Pmt`, `NetworkDays`, `Norm_Dist`, `IsNumber` and others; an
+  underscore stands for the dot of `PERCENTILE.INC`) run the workbook's own formula engine
+  through the host's `evaluate` callback, so a macro and a cell formula give the same result. Range
+  and array arguments are read once under the same 4,096-cell and text limits and passed by
+  value, so reference-only functions (`Indirect`, `Offset`, `Subtotal`, `Aggregate`) are not
+  offered and raise error 438, as does every function when the host gives no `evaluate`. An error
+  value raises 1004 from `WorksheetFunction` and is returned by `Application`. Array results
+  reduce to their first element.
 
 - Excel macros can format cells through `Range.Font` (`Name`, `Size`, `Bold`, `Italic`,
   `Strikethrough`, `Underline` and `Color`), `Interior` and `WrapText`. For example,

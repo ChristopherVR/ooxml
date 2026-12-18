@@ -102,6 +102,8 @@ export function excelVbaHost(input: {
 	readonly activeSheet: () => number;
 	readonly readOnly: () => boolean;
 	readonly isAddin?: () => boolean;
+	/** Evaluates a formula without cell references, as the worksheet functions do. */
+	readonly evaluate?: (formula: string) => CellValue;
 	readonly selection?: (activeCell: boolean) => CellRange | readonly CellRange[] | undefined;
 }): VbaOfficeHost {
 	return (objects) => {
@@ -122,7 +124,7 @@ export function excelVbaHost(input: {
 			(sheet): VbaWireObject => tabs.wrap(sheet),
 			events,
 		);
-		const functions = excelFunctions(objects, refs, range);
+		const functions = excelFunctions(objects, refs, range, input.evaluate);
 		const names = excelNames(objects, input, {
 			application: () => application,
 			workbook: () => workbook,

@@ -128,6 +128,11 @@ export function workbookVbaHost(core: EditorCore, signal?: AbortSignal, basic = 
 		codeName: () => current().codeName ?? 'ThisWorkbook',
 		names: () => current().definedNames,
 		isAddin,
+		evaluate: (formula) => {
+			current();
+			if (!core.session) throw new VbaHostError(1004);
+			return core.session.calc.evaluate(formula, { sheet: core.activeSheet, row: 0, col: 0 });
+		},
 		activeTab: () => core.activeSheet,
 		carriedTabs: () =>
 			current()

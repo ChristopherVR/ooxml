@@ -351,7 +351,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       worksheet and range values with bounded scalar and array edits, relative subranges
       and SpecialCells for blanks, constants, formulas, the last cell and visible areas.
       WorksheetFunction supports 13 aggregates,
-      four lookup and reference functions and four conditional counts and sums.
+      four lookup and reference functions, four conditional counts and sums and
+      about a hundred more functions through the formula engine (not the
+      reference-only ones, and array results reduce to their first element).
       Excel macros can change the font, text wrapping and the interior (color, pattern,
       pattern color, color index, theme color and tint) of a range and clear formats.
       Gradient fills and per-character styles remain open.

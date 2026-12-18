@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { readVbaProject, saveVbaProject } from 'ooxml-core/vba';
-import { loadXlsx } from 'ooxml-core/xlsx';
+import { loadXlsx, styleAt } from 'ooxml-core/xlsx';
 import {
 	editor,
 	editorProperty,
@@ -28,6 +28,8 @@ If Range("E2").Value2 <> "Reviewed" Then
  Cancel = True
  Else
  Range("F2").Value2 = "In file"
+ Range("H2").Value2 = WorksheetFunction.Round(2.345, 2)
+ Range("H2").Interior.Pattern = xlPatternLightUp
 End If
 End Sub
 Private Sub Workbook_AfterSave(ByVal Success As Boolean)
@@ -81,6 +83,8 @@ for (const framework of FRAMEWORKS)
 		expect(row?.get(4)?.value).toBe('Reviewed');
 		expect(row?.get(5)?.value).toBe('In file');
 		expect(row?.get(6)?.value).toBeUndefined();
+		expect(row?.get(7)?.value).toBe(2.35);
+		expect(styleAt(book, row?.get(7)?.styleId).fill).toMatchObject({ pattern: 'lightUp' });
 		expect((await readVbaProject(bytes)).status).toBe('ok');
 		await expect.poll(cells).toEqual(['Reviewed', 'In file', 'After']);
 		expect(await editorProperty<boolean>(page, 'dirty')).toBe(true);
