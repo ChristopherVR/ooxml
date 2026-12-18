@@ -92,6 +92,37 @@ describe('React <Teams>', () => {
 		expect(seen).toBeNull();
 	});
 
+	it('useTeamsState(ref) and the building blocks follow a <Teams> that is mounted again', async () => {
+		let state: TeamsState | null = null;
+		let client: unknown;
+		let teams!: RefObject<TeamsHandle | null>;
+		function App({ show }: { show: boolean }) {
+			teams = useRef<TeamsHandle>(null);
+			state = useTeamsState(teams);
+			client = useTeamsBuildingBlocks(teams).client;
+			return show
+				? createElement(Teams, {
+						ref: teams,
+						workspaceId: 'react-remount',
+						userName: 'Ada',
+						config: LOCAL,
+					})
+				: null;
+		}
+		const draw = async (show: boolean) => {
+			act(() => root!.render(createElement(App, { show })));
+			await act(async () => void (await teams.current?.element.updateComplete));
+		};
+		render(createElement(App, { show: true }));
+		await draw(true);
+		expect(state).not.toBeNull();
+		await draw(false);
+		expect([state, client]).toEqual([null, null]);
+		await draw(true);
+		expect((state as TeamsState | null)?.user.name).toBe('Ada');
+		expect(client).toBe(teams.current!.client);
+	});
+
 	it('useTeamsState keeps one subscription across re-renders', () => {
 		const unsubscribe = vi.fn();
 		const source: TeamsStateSource = {
