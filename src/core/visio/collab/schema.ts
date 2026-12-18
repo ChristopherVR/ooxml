@@ -2,7 +2,8 @@
 // two peers initialise a room at once, unlike nested maps created concurrently). Every entry is a
 // plain JSON record replaced atomically per key:
 //   visio:meta      v, pagesPath, pagesOpen, pagesClose (the `Pages` part around the page list),
-//                   mastersPath, mastersOpen, mastersClose (the same for `Masters`, when present)
+//                   mastersPath, mastersOpen, mastersClose (the same for `Masters`, when present),
+//                   issueTargets (what Check Diagram's saved issues name, see issue-targets.ts)
 //   visio:pages     page key -> PageEntry { pos, id, back?, xml }   (a `Page` element, `Rel` removed)
 //   visio:bodies    page key -> BodyEntry { shell, rels?, b? }      (page part without shapes/connects)
 //   visio:shapes    `${page key}/${shape key}` -> ShapeEntry { pos, parent?, open, b? }

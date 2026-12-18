@@ -21,6 +21,23 @@ export function visioIssueTarget(issue: VisioValidationIssue): {
 /** The checked rules of a check, with what each found. */
 export type VisioCheckedRule = Pick<VisioRuleResult, 'ruleSetId' | 'ruleId' | 'issues'>;
 
+/**
+ * Gives IDs no entry has: after the highest one, and from 1 again past the 32-bit numbers Visio
+ * reads (4294967295 stands for "none").
+ */
+export function freeValidationIds(taken: Iterable<string>): () => string {
+	const used = new Set(Array.from(taken, Number));
+	const limit = Number(NO_VALIDATION_TARGET) - 1;
+	let last = 0;
+	for (const id of used) if (id <= limit && id > last) last = id;
+	return () => {
+		do last = last >= limit ? 1 : last + 1;
+		while (used.has(last));
+		used.add(last);
+		return String(last);
+	};
+}
+
 const key = (...parts: (string | undefined)[]) => parts.map((part) => part ?? '').join('/');
 
 /**
@@ -45,9 +62,8 @@ export function mergeVisioRuleResults(
 			key(rule.ruleSetId, rule.ruleId),
 			new Set(rule.issues.map((issue) => key(issue.pageId, issue.shapeId))),
 		);
-	let last = 0;
+	const nextId = freeValidationIds(saved.map((issue) => issue.id));
 	const kept = saved.filter((issue) => {
-		last = Math.max(last, Number(issue.id));
 		const target = visioIssueTarget(issue);
 		if (issue.rule?.ruleSetId !== undefined && disabled.has(issue.rule.ruleSetId)) return false;
 		const targets = found.get(key(issue.rule?.ruleSetId, issue.rule?.ruleId));
@@ -60,7 +76,7 @@ export function mergeVisioRuleResults(
 		for (const { pageId, shapeId } of issues) {
 			if (!targets.delete(key(pageId, shapeId))) continue;
 			added.push({
-				id: String(++last),
+				id: nextId(),
 				target: {
 					pageId: pageId ?? NO_VALIDATION_TARGET,
 					shapeId: shapeId ?? NO_VALIDATION_TARGET,

@@ -217,6 +217,8 @@ export async function assertGeometryPackageScope(
 			/^visio\/masters\//i.test(path) ||
 			(admitted(root) && ['MasterContents', 'Masters'].includes(root.localName));
 		if (masterScope) continue;
+		// Check Diagram's issues name shapes; those of a deleted one go with it (edit.ts).
+		if (admitted(root) && root.localName === 'Validation') continue;
 		if (admitted(root) && root.localName === 'VisioDocument') {
 			if (documentRoot)
 				fail('EDIT_UNSUPPORTED_PACKAGE_DEPENDENCY', 'Multiple document scopes are ambiguous.');

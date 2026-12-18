@@ -10,6 +10,7 @@ import { fail } from './package-common';
 import { related, visioXml } from './parts';
 import { attribute, child, children } from './sheet';
 import type { VisioValidationRuleSet } from './validation';
+import { freeValidationIds } from './validation-issues';
 
 const nameOf = (set: { nameU?: string; name?: string }) => (set.nameU ?? set.name)?.toLowerCase();
 
@@ -42,11 +43,11 @@ export function importRuleSets(
 	const own = children(sets, 'RuleSet');
 	const issueNodes = issues ? children(issues, 'Issue') : [];
 	// An issue may name a rule set that is gone: a copy must not take its number over.
-	let last = 0;
-	for (const id of [...own.map((set) => attribute(set, 'ID')), ...issueNodes.map(ruleSetOf)])
-		if (id && /^\d{1,10}$/.test(id) && id !== '4294967295') last = Math.max(last, Number(id));
-	if (last + imported.length >= 0xffffffff)
-		fail('LIMIT_VALIDATION', 'No rule set IDs remain available.');
+	const nextId = freeValidationIds(
+		[...own.map((set) => attribute(set, 'ID')), ...issueNodes.map(ruleSetOf)].flatMap((id) =>
+			id === undefined ? [] : [id],
+		),
+	);
 	// The last of several copies with one name stays, as after one AddCopy each.
 	const named = new Map<string, VisioValidationRuleSet>();
 	for (const set of imported) if (nameOf(set)) named.set(nameOf(set)!, set);
@@ -68,7 +69,7 @@ export function importRuleSets(
 		if (id !== undefined && replaced.has(id)) issues!.removeChild(issue);
 	}
 	appendValidation(sets, 'RuleSets', {
-		ruleSets: copies.map((set) => ({ ...set, id: String(++last) })),
+		ruleSets: copies.map((set) => ({ ...set, id: nextId() })),
 	});
 	return true;
 }

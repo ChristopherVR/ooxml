@@ -6,7 +6,7 @@ import { evaluateFormulaText } from './formula-text-functions';
 import type { Cell } from './sheet';
 import type { RulePage, RuleScope, RuleShape } from './validation-scope';
 import { evaluateRuleFunction } from './validation-functions';
-import { parseRule } from './validation-parse';
+import { parseRule, parsingSteps, type ParsedRule } from './validation-parse';
 import {
 	compare,
 	errorValue,
@@ -79,6 +79,7 @@ const noReference = () => unproven('a cell');
  */
 export class RuleEvaluator {
 	#steps = 0;
+	readonly #parsed = new Map<string, ParsedRule>();
 	readonly filtered = new WeakMap<readonly RuleShape[], Map<string, readonly RuleShape[]>>();
 	constructor(
 		readonly scope: RuleScope,
@@ -93,7 +94,7 @@ export class RuleEvaluator {
 		const outer = this.#steps;
 		this.#steps = 0;
 		try {
-			const { ast, named, references } = parseRule(source);
+			const { ast, named, references } = this.#parse(source);
 			for (const name of named) {
 				this.tick();
 				if (target.kind !== 'shape') return unproven(name);
@@ -115,6 +116,16 @@ export class RuleEvaluator {
 		} finally {
 			this.#steps = outer;
 		}
+	}
+
+	/** Each expression is read once, at a cost that also bounds how many of them are kept. */
+	#parse(source: string): ParsedRule {
+		let result = this.#parsed.get(source);
+		if (!result) {
+			this.budget.spend(parsingSteps(source));
+			this.#parsed.set(source, (result = parseRule(source)));
+		}
+		return result;
 	}
 
 	tick(steps = 1): void {

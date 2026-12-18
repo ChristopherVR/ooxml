@@ -73,6 +73,9 @@ export class DrawingKeys {
 	findPage(id: string): string | undefined {
 		return this.#pages.get(id);
 	}
+	findShape(pageKey: string, id: string): string | undefined {
+		return this.#shapes.get(pageKey)?.get(id);
+	}
 	forgetPage(key: string): void {
 		for (const [id, k] of this.#pages) if (k === key) this.#pages.delete(id);
 		this.#shapes.delete(key);

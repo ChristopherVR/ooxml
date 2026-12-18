@@ -8,8 +8,8 @@ import {
 	validationModel,
 	validationSection,
 } from './edit-validation-part';
+import { pageShapeIds } from './edit-validation-prune';
 import { fail } from './package-common';
-import { visioXml } from './parts';
 import { attribute, child, children } from './sheet';
 import { mergeVisioRuleResults } from './validation-issues';
 
@@ -26,16 +26,7 @@ function targetReader(
 				const path = pages.get(pageId);
 				if (!path || shapes.has(pageId)) continue;
 				check();
-				const root = await visioXml(pkg, path, 'PageContents');
-				shapes.set(
-					pageId,
-					new Set(
-						Array.from(
-							root.getElementsByTagNameNS(root.namespaceURI, 'Shape'),
-							(shape) => attribute(shape, 'ID') ?? '',
-						),
-					),
-				);
+				shapes.set(pageId, await pageShapeIds(pkg, path));
 			}
 		},
 		exists: ({ pageId, shapeId }: { pageId?: string; shapeId?: string }) =>

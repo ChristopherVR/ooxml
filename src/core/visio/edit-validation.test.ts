@@ -113,6 +113,14 @@ describe('what a check keeps', () => {
 		]);
 	});
 
+	it('gives free 32-bit numbers when a saved issue has the last one', async () => {
+		const taken = ['1', '4294967294', NONE, '9999999999'];
+		const validation = filterRules(['TRUE', 'NONSENSE()']);
+		validation.issues = taken.map((id) => issue(id, ['1', '2'], [NONE, NONE]));
+		const edited = await check(await drawingWithValidation(validation, { pages }));
+		expect((await model(edited.bytes)).issues!.map(({ id }) => id)).toEqual([...taken, '2', '3']);
+	});
+
 	it('leaves content it does not know in the part', async () => {
 		const bytes = await drawingWithValidation(
 			{ ...filterRules(['TRUE']), issues: [issue('1', ['1', '1'], ['0', '1'])] },

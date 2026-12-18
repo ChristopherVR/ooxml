@@ -11,7 +11,7 @@ import {
 } from './validation';
 import { readRuleScope, type RuleScope, type RuleShape } from './validation-scope';
 import { RuleBudget, RuleEvaluator, type RuleTarget } from './validation-evaluate';
-import { walkRule } from './validation-parse';
+import { parsingSteps, walkRule } from './validation-parse';
 import { RuleUnproven, unproven, type VisioRuleSkipReason } from './validation-values';
 
 /** Where a rule raised an issue: a shape, a page (no shape) or the document (neither). */
@@ -42,8 +42,11 @@ export interface VisioRuleCheckOptions {
  */
 export const VISIO_RULE_CHECK_STEPS = 4_000_000;
 
-/** The lower-case cells that expressions name, also inside their FILTERSET filters. */
-function namedCells(sources: Iterable<string>): Set<string> {
+/**
+ * The lower-case cells that expressions name, also inside their FILTERSET filters. Reading stops
+ * when the limit is spent: no rule is checked after that.
+ */
+function namedCells(sources: Iterable<string>, budget: RuleBudget): Set<string> {
 	const cells = new Set<string>(),
 		seen = new Set<string>();
 	const pending = [...sources];
@@ -51,12 +54,14 @@ function namedCells(sources: Iterable<string>): Set<string> {
 		if (seen.has(source)) continue;
 		seen.add(source);
 		try {
+			budget.spend(parsingSteps(source));
 			walkRule(
 				parseVisioFormula(source, { qualified: true }),
 				({ cell }) => cells.add(cell.toLowerCase()),
 				(filter) => pending.push(filter),
 			);
 		} catch (error) {
+			if (error instanceof RuleUnproven) break;
 			if (!(error instanceof VisioFormulaError)) throw error;
 		}
 	}
@@ -110,14 +115,15 @@ function masterName(shape: RuleShape, masters: ReadonlyMap<string, MasterNames>)
 		: unproven('MASTERNAME');
 }
 
-function targetsOf(scope: RuleScope, rule: VisioValidationRule): RuleTarget[] {
+/** One at a time: a rule that stops early, or meets a spent limit, costs no list of them all. */
+function* targetsOf(scope: RuleScope, rule: VisioValidationRule): Generator<RuleTarget> {
 	const target = rule.target ?? 0;
-	if (target === 2) return [{ kind: 'document' }];
-	if (target === 1) return scope.pages.map((page) => ({ kind: 'page', page }));
-	if (target !== 0) return unproven('RuleTarget');
-	return scope.pages.flatMap((page) =>
-		page.targets.map((shape) => ({ kind: 'shape' as const, shape, page })),
-	);
+	if (target === 2) yield { kind: 'document' };
+	else if (target !== 0 && target !== 1) unproven('RuleTarget');
+	else
+		for (const page of scope.pages)
+			if (target === 1) yield { kind: 'page', page };
+			else for (const shape of page.targets) yield { kind: 'shape', shape, page };
 }
 
 /** Both expressions are empty: an add-in checks the rule (its own code adds the issues). */
@@ -130,11 +136,12 @@ export async function createRuleEvaluator(
 	limits: Partial<VisioPackageLimits>,
 	maxSteps = VISIO_RULE_CHECK_STEPS,
 ): Promise<RuleEvaluator> {
-	const scope = await readRuleScope(input, namedCells(sources), limits);
+	const budget = new RuleBudget(maxSteps);
+	const scope = await readRuleScope(input, namedCells(sources, budget), limits);
 	const masters = sources.some((source) => /NAME/i.test(source))
 		? await readMasterNames(input, limits)
 		: new Map<string, MasterNames>();
-	return new RuleEvaluator(scope, new RuleBudget(maxSteps), (shape) => masterName(shape, masters));
+	return new RuleEvaluator(scope, budget, (shape) => masterName(shape, masters));
 }
 
 function checkRule(

@@ -10,7 +10,7 @@ import {
 import { openEditablePackage, verifyPageRewrite, writeEditedPackage } from './edit-package';
 import { DEFAULT_XML_LIMITS } from '../xml/index';
 import { prepareVisioPackageForEditWithPackage } from './package-kind';
-import type { VisioPackage } from './package';
+import { VisioPackage } from './package';
 import { convertVsdxToTemplate } from './save-template';
 import { serializeEditedXml } from './edit-text';
 import { masterTemplate, replaceScopedPlainText } from './edit-text-scope';
@@ -271,13 +271,14 @@ async function editVsdxWith(
 			: []),
 	];
 	const { saveAsTemplate, ...innerOptions } = options;
-	const final = await editWithDeletionsLast(
+	const edited = await editWithDeletionsLast(
 		prepared.bytes,
 		snapshot,
 		innerOptions,
 		clock,
 		prepared.pkg,
 	);
+	const final = await dropRemovedIssues(prepared, snapshot, options, edited);
 	const output = saveAsTemplate
 		? {
 				...final,
@@ -293,6 +294,32 @@ async function editVsdxWith(
 			}
 		: final;
 	return notes.length ? { ...output, diagnostics: [...notes, ...output.diagnostics] } : output;
+}
+
+/** Check Diagram's saved issues go with the shape or page they name (`edit-validation-prune.ts`). */
+async function dropRemovedIssues(
+	{ bytes, pkg }: { bytes: Uint8Array; pkg?: VisioPackage },
+	edits: readonly VisioEdit[],
+	options: EditVsdxOptions,
+	result: EditVsdxResult,
+): Promise<EditVsdxResult> {
+	if (!result.changedParts.length || edits.every(isVisioValidationEdit)) return result;
+	const limits = { ...DEFAULTS, ...options.limits };
+	return operationStep(options.limits, async () => {
+		const opened = pkg ?? (await VisioPackage.openReadOnly(bytes, limits));
+		const documentPart = (await related(opened, '', 'document'))!;
+		if (!(await related(opened, documentPart, 'validation', false))) return result;
+		const { dropIssuesOfRemovedTargets } = await import('./edit-validation-prune');
+		return dropIssuesOfRemovedTargets(
+			// The edit changed the pages of its own package in place.
+			await VisioPackage.openReadOnly(bytes, limits),
+			edits,
+			result,
+			limits,
+			positive(options.maxOutputBytes ?? limits.maxInputBytes),
+			Date.now() + limits.maxRuntimeMs,
+		);
+	});
 }
 
 /**
