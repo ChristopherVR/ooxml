@@ -1,5 +1,6 @@
-import { onDestroy } from 'svelte';
+import { onDestroy, untrack } from 'svelte';
 import { derived, readable, type Readable } from 'svelte/store';
+import { handlersWithin } from 'ooxml-ui/bindings/element-state';
 import {
 	createBuildingBlockSession,
 	type BuildingBlockOptions,
@@ -25,10 +26,15 @@ export function createViewerBuildingBlocks(
 	options: BuildingBlockOptions | Readable<BuildingBlockOptions> = {},
 ) {
 	const session = createBuildingBlockSession();
-	const stopOptions =
-		'subscribe' in options ? options.subscribe((next) => session.update(next)) : undefined;
-	if (!stopOptions) session.update(options as BuildingBlockOptions);
-	const state = readable(session.state, (set) => session.subscribe(set));
+	// Untracked: the canvas reports its last changes while Svelte removes the block it is in, where
+	// Svelte refuses a tracked write to `$state`.
+	const untracked = handlersWithin(untrack);
+	const update = (next: BuildingBlockOptions) => session.update(untracked(next));
+	const stopOptions = 'subscribe' in options ? options.subscribe(update) : undefined;
+	if (!stopOptions) update(options as BuildingBlockOptions);
+	const state = readable(session.state, (set) =>
+		session.subscribe((next) => untrack(() => set(next))),
+	);
 	const destroy = () => {
 		stopOptions?.();
 		session.destroy();
@@ -47,7 +53,7 @@ export function createViewerBuildingBlocks(
 		selection: derived(state, (value) => value.selection),
 		collaboration: derived(state, (value) => value.collaboration),
 		actions: derived(state, (value) => value.actions),
-		update: (next: BuildingBlockOptions) => session.update(next),
+		update,
 		destroy,
 	};
 }

@@ -1,4 +1,6 @@
+import { attachState, createStateStore } from 'ooxml-ui/bindings';
 import * as officeTheme from 'ooxml-ui/theme';
+import { EDITOR_STATE } from './editor-state';
 import {
 	deferredHandle,
 	mountEditorSurface,
@@ -64,6 +66,10 @@ export function createBuildingBlockSession(initial: BuildingBlockOptions = {}) {
 	};
 	// Every member reads the mounted engine at call time; `load` also reports loading and errors.
 	const handle: EditorHandle = deferredHandle(() => binding);
+	// The store a component's handle carries too: the state, collaboration and assistant hooks follow
+	// the canvas through mount, unmount and remount with it.
+	const store = createStateStore(EDITOR_STATE);
+	attachState(handle, store);
 	Object.defineProperty(handle, 'load', {
 		value: (input: Uint8Array | ArrayBuffer) => load(input),
 		enumerable: true,
@@ -189,12 +195,16 @@ export function createBuildingBlockSession(initial: BuildingBlockOptions = {}) {
 		++generation;
 		unsubscribe?.();
 		unsubscribe = undefined;
-		binding?.destroy();
+		const last = binding;
 		binding = undefined;
+		// Before the editor leaves its room, so a join is kept for the next canvas.
+		store.detach();
+		last?.destroy();
 		lastBytes = undefined;
 		if (host) {
 			binding = mountEditorSurface(host, effective());
 			unsubscribe = binding.subscribe(refresh);
+			store.attach(binding.element);
 		}
 		refresh();
 		if (host) options.onReady?.(handle);

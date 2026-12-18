@@ -31,8 +31,11 @@ export * from './contract';
 export * from './editor-state';
 // The kit's state and controller helpers the Svelte component and the runes module import here.
 export { createBindingController, followStore, type StateStore } from 'ooxml-ui/bindings';
+// The assistant rune tracks the host's options through this.
+export { readAssistantOptions } from 'ooxml-ui/bindings/assistant';
 export {
 	createElementState,
+	handlersWithin,
 	readableState,
 	type ElementState,
 	type ReadableState,

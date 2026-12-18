@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { getContext, setContext } from 'svelte';
+  import { getContext, setContext, untrack } from 'svelte';
   import { svelteDefaults } from './index';
   // Theme, colours and locale for every Office component below: a host's layout component calls
   // `setOfficeDefaults(() => ({ theme, locale }))` while it initialises.
@@ -8,7 +8,7 @@
 <script lang="ts">
   import type { CloudOpenedFile } from 'ooxml-core/embedding';
   import type { DocumentView, DocxEditorMode } from './index';
-  import { createBindingController, EDITOR_CONTRACT, mountEditorBinding, readableState, resolveDefaults, svelteEditorOptions, type EditorBinding, type EditorEventHandlers, type EditorHandle, type EditorLifecycleOptions, type EditorOptions, type EditorProps, type WordEditorState } from './index';
+  import { createBindingController, EDITOR_CONTRACT, handlersWithin, mountEditorBinding, readableState, resolveDefaults, svelteEditorOptions, type EditorBinding, type EditorEventHandlers, type EditorHandle, type EditorLifecycleOptions, type EditorOptions, type EditorProps, type WordEditorState } from './index';
   type Props = EditorProps & {
     ondocumentchange?: EditorEventHandlers['document-change'];
     ondocumenterror?: EditorEventHandlers['document-error'];
@@ -41,9 +41,11 @@
   let dirtyState = $state(false);
   const element = $derived(mountedElement);
   const dirty = $derived(dirtyState);
+  // An editor being removed still reports changes; Svelte refuses a callback's `$state` writes then, unless untracked.
+  const untracked = handlersWithin(untrack);
   function attach(host: HTMLElement, options: Props) {
     // Callback props are the lower-case options (`ondocumentchange`); `dirty` is tracked on the way.
-    const tracked = (value: Props): EditorOptions => ({ ...svelteEditorOptions(value), onDirtyChange: (next: boolean) => { dirtyState = next; value.ondirtychange?.(next); } });
+    const tracked = (value: Props): EditorOptions => untracked({ ...svelteEditorOptions(value), onDirtyChange: (next: boolean) => { dirtyState = next; value.ondirtychange?.(next); } });
     const binding = controller.mount(host, tracked(options));
     mountedElement = binding.element;
     dirtyState = binding.dirty;
@@ -73,7 +75,7 @@
   export function getView() { return handle.getView(); }
   export function setView(view: DocumentView) { return handle.setView(view); }
   /** The editor's reactive state as a Svelte store: `$state` in markup, `fromStore(...)` in runes. `null` while unmounted. */
-  export function getState() { return readableState<WordEditorState>(controller.state); }
+  export function getState() { return readableState<WordEditorState>(controller.state, untrack); }
   /** @deprecated Read the dirty property instead; kept so existing callers keep working. */
   export function isDirty() { return handle.dirty; }
   export { element, dirty };

@@ -2,12 +2,16 @@
 // Svelte 5 runes over the editor's state and the building blocks: call these during component
 // initialisation; each value is a getter on a `$state` cell, so markup and `$derived` track it, and
 // the subscription ends with the component. Shipped as `docx-svelte-viewer/runes`.
+// Writes are untracked: an editor leaving the page still reports its last changes while Svelte removes
+// the block it is in, where Svelte refuses a tracked write.
 import { untrack } from 'svelte';
 import {
 	createBuildingBlockSession,
 	createWordAssistant,
 	createWordCollaboration,
 	createWordEditorState,
+	handlersWithin,
+	readAssistantOptions,
 	type BuildingBlockOptions,
 	type BuildingBlockState,
 	type EditorAssistantOptions,
@@ -31,7 +35,7 @@ export function useWordEditorState(element: () => EditorHandle['element'] | unde
 			return;
 		}
 		const state = createWordEditorState(target);
-		const stop = state.subscribe((value) => (current = value));
+		const stop = state.subscribe((value) => untrack(() => (current = value)));
 		return () => {
 			stop();
 			state.dispose();
@@ -45,7 +49,8 @@ export function useWordEditorState(element: () => EditorHandle['element'] | unde
 	};
 }
 
-type EditorElement = () => EditorHandle['element'] | undefined | null;
+/** What the hooks below follow: the element, or the `handle` of the building blocks. */
+type EditorTarget = () => EditorHandle['element'] | EditorHandle | undefined | null;
 
 /** The kit's controllers as runes: the snapshot in a `$state` cell, the target from `element()`. */
 function follow<S>(
@@ -55,11 +60,11 @@ function follow<S>(
 		follow(target: unknown): void;
 		release(): void;
 	},
-	element: EditorElement,
+	element: EditorTarget,
 ): () => S {
 	let state = $state.raw(controller.getSnapshot());
 	$effect(() => {
-		const stop = controller.subscribe(() => (state = controller.getSnapshot()));
+		const stop = controller.subscribe(() => untrack(() => (state = controller.getSnapshot())));
 		state = controller.getSnapshot();
 		return () => {
 			stop();
@@ -75,11 +80,11 @@ function follow<S>(
 
 /**
  * Collaboration for your own Share button and people list. Pass a getter for the element
- * (`() => editor?.element`). `state` is the status, `peers`, `owner` and `error`, beside
+ * (`() => editor?.element`) or for the building blocks' handle (`() => blocks.handle`). `state` is the status, `peers`, `owner` and `error`, beside
  * `join({ roomId })`, `leave()` and `reconnect()`. The `collaboration` prop wins over `join`. A
  * remounted editor joins its room again; destroying the calling component does not leave it.
  */
-export function useWordCollaboration(element: EditorElement) {
+export function useWordCollaboration(element: EditorTarget) {
 	const controller = createWordCollaboration();
 	const state = follow(controller, element);
 	const { join, leave, reconnect } = controller;
@@ -101,12 +106,12 @@ export function useWordCollaboration(element: EditorElement) {
  * getter, so it may read `$state`. Destroying the calling component rejects what is pending.
  */
 export function useWordAssistant(
-	element: EditorElement,
+	element: EditorTarget,
 	options: () => EditorAssistantOptions = () => ({}),
 ) {
 	const assistant = createWordAssistant(untrack(options));
 	$effect(() => {
-		const next = options();
+		const next = readAssistantOptions(options());
 		untrack(() => assistant.update(next));
 	});
 	const state = follow(assistant, element);
@@ -132,9 +137,10 @@ export function useWordAssistant(
 export function useViewerBuildingBlocks(options: () => BuildingBlockOptions = () => ({})) {
 	const session = createBuildingBlockSession();
 	let state = $state.raw<BuildingBlockState>(session.state);
-	const stop = session.subscribe((next) => (state = next));
+	const untracked = handlersWithin(untrack);
+	const stop = session.subscribe((next) => untrack(() => (state = next)));
 	$effect.pre(() => {
-		session.update(options());
+		session.update(untracked(options()));
 	});
 	$effect(() => () => {
 		stop();
