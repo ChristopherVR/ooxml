@@ -377,13 +377,15 @@ describe('formatting under formatting protection', () => {
 		const editor = mount();
 		const view = viewOf(editor);
 		select(view, 9);
-		view.pasteText('X');
+		// jsdom has no ClipboardEvent, which a paste without an event would construct.
+		const event = new Event('paste') as ClipboardEvent;
+		view.pasteText('X', event);
 		expect(shown(view.state.doc)).toContain('boXld[bold]');
 		select(view, 2);
 		pastePayload(view, { html: '<p><b>B</b></p>', text: 'B' }, 'source');
 		expect(shown(view.state.doc)).toContain('pBlain []');
 		select(view, find(view, 'ntre'));
-		view.pasteHTML('<p>one</p><p style="text-align:right"><i>two</i></p><p>three</p>');
+		view.pasteHTML('<p>one</p><p style="text-align:right"><i>two</i></p><p>three</p>', event);
 		expect(view.state.doc.textContent).toContain('ceonetwothreentre');
 		expect(shown(view.state.doc)).not.toMatch(/right|italic/u);
 	});
