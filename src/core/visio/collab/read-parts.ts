@@ -13,7 +13,7 @@
 // both paths, so no relationship target of a peer is left dangling.
 import { type DeclaredType, relativeTarget, resolveTarget } from './package';
 import { masterScope } from './baseline';
-import { type Fixup, assignIds, fixedId, renumRecord } from './read-ids';
+import { type Fixup, assignIds, compare, fixedId, renumRecord } from './read-ids';
 import { setAttr } from './read-shapes';
 import { attrOf } from './scan';
 import {
@@ -44,8 +44,6 @@ export interface ResolvedMedia {
 	/** Base64 of the bytes. */
 	data: string;
 }
-
-const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 export function resolveMasters(
 	shared: SharedDrawing,

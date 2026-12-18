@@ -11,6 +11,8 @@ import {
 	connectId,
 	masterId,
 	masterScope,
+	metaFields,
+	metaId,
 	pageContent,
 	pageId,
 } from './baseline';
@@ -40,7 +42,7 @@ function removeScope(shared: SharedDrawing, name: string): void {
 }
 
 function removePage(shared: SharedDrawing, name: string): void {
-	shared.dead.set(name, true);
+	setIfChanged(shared.dead, name, true);
 	for (const map of [shared.pages, shared.bodies]) map.delete(name);
 	removeScope(shared, name);
 }
@@ -57,20 +59,25 @@ export function writeSharedDrawing(
 		if (setIfChanged(map, key, value)) writes++;
 	};
 	const now = new Map<string, string>();
-	const ctx: WriteContext = { shared, keys, now, batch: keys.batch(), write };
+	const ranks = new Map([...keys.known.keys()].map((id, i) => [id, i]));
+	const ctx: WriteContext = {
+		shared,
+		keys,
+		now,
+		batch: keys.batch(),
+		rank: (id) => ranks.get(id),
+		write,
+	};
 	write(shared.meta, 'v', SCHEMA_VERSION);
-	write(shared.meta, 'pagesPath', snapshot.pagesPath);
-	write(shared.meta, 'pagesOpen', snapshot.pagesOpen);
-	write(shared.meta, 'pagesClose', snapshot.pagesClose);
-	if (snapshot.mastersPath !== undefined) {
-		write(shared.meta, 'mastersPath', snapshot.mastersPath);
-		write(shared.meta, 'mastersOpen', snapshot.mastersOpen);
-		write(shared.meta, 'mastersClose', snapshot.mastersClose);
+	for (const [name, value] of metaFields(snapshot)) {
+		now.set(metaId(name), value);
+		if (keys.known.get(metaId(name)) !== value) write(shared.meta, name, value);
 	}
 
 	const pagePos = assignPositions(
 		snapshot.pages.map((p) => p.key),
 		(key) => pageEntry(shared.pages.get(key))?.pos,
+		(key) => ctx.rank(pageId(key)),
 	);
 	for (const page of snapshot.pages) {
 		const room = pageEntry(shared.pages.get(page.key));
@@ -121,7 +128,8 @@ export function writeSharedDrawing(
 				const page = name.slice(0, slash);
 				if (!now.has(page.startsWith(masterScope('')) ? masterId(page.slice(2)) : pageId(page)))
 					break;
-				shared.dead.set(name, true);
+				// Deleted by a collaborator too: their tombstone stands, and is theirs to undo.
+				setIfChanged(shared.dead, name, true);
 				shared.shapes.delete(name);
 				keys.forgetShape(page, name.slice(slash + 1));
 				writes++;

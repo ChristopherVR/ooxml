@@ -166,20 +166,7 @@ export function sharedDrawing(doc: Y.Doc): SharedDrawing {
 }
 
 /** Every top-level map, for an UndoManager scope. */
-export const sharedTypes = (shared: SharedDrawing): Y.Map<unknown>[] => [
-	shared.meta,
-	shared.pages,
-	shared.bodies,
-	shared.shapes,
-	shared.cells,
-	shared.connects,
-	shared.dead,
-	shared.masters,
-	shared.renum,
-	shared.media,
-	shared.blobs,
-	shared.parts,
-];
+export const sharedTypes = (shared: SharedDrawing): Y.Map<unknown>[] => Object.values(shared);
 
 /** True when no peer has written a drawing to the room yet. */
 export const isSharedDrawingEmpty = (shared: SharedDrawing): boolean =>

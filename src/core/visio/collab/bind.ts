@@ -6,7 +6,7 @@
 //
 // The editor works on whole packages and its edits are asynchronous, so the binding is a small
 // work loop: publish the local edit first (a rebuild would drop it), then rebuild from the room.
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 import type { CollabSession } from '../../collab/session';
 import { composeDrawing } from './compose';
 import { applyFixups } from './fixups';
@@ -14,6 +14,8 @@ import { DrawingKeys } from './keys';
 import { readSharedDrawing } from './read';
 import { SchemaVersionError, isSharedDrawingEmpty, sharedDrawing, sharedTypes } from './schema';
 import { snapshotDrawing } from './snapshot';
+import { watchRemoved } from './stale';
+import { drawingUndo } from './undo';
 import { writeSharedDrawing } from './write';
 
 /** Origin of the binding's per-edit transactions (the ones its undo manager tracks). */
@@ -22,6 +24,7 @@ export const VISIO_EDIT_ORIGIN: unique symbol = Symbol('ooxml-core:visio:edit');
 export const VISIO_SYNC_ORIGIN: unique symbol = Symbol('ooxml-core:visio:sync');
 /** Origin of the fix-ups that persist renumbered ids: not a local edit, so never in an undo history. */
 export const VISIO_FIXUP_ORIGIN: unique symbol = Symbol('ooxml-core:visio:fixup');
+const OWN = new Set<unknown>([VISIO_EDIT_ORIGIN, VISIO_SYNC_ORIGIN, VISIO_FIXUP_ORIGIN]);
 
 /** What differs between the drawing last applied and the next one, when only page content does. */
 export interface DrawingChange {
@@ -90,17 +93,15 @@ export function bindDrawingSession(
 	const shared = sharedDrawing(doc);
 	const types = sharedTypes(shared);
 	const keys = new DrawingKeys(options.keyTag ?? doc.clientID.toString(36));
-	const undoManager = new Y.UndoManager(types, {
-		trackedOrigins: new Set([VISIO_EDIT_ORIGIN]),
-		captureTimeout: 0,
-	});
+	const history = drawingUndo(shared, VISIO_EDIT_ORIGIN, (key) => keys.isOwn(key));
+	const { manager: undoManager } = history;
+	const removed = watchRemoved(shared, (origin) => OWN.has(origin) || origin === undoManager);
 	const historyListeners = new Set<() => void>();
 	const historyChanged = (): void => {
 		for (const listener of [...historyListeners]) listener();
 	};
 	for (const event of ['stack-item-added', 'stack-item-popped', 'stack-cleared'] as const)
 		undoManager.on(event, historyChanged);
-
 	let disposed = false;
 	let settled = false;
 	let localDirty = false;
@@ -124,6 +125,7 @@ export function bindDrawingSession(
 		if (disposed) return;
 		// Only a drawing that fills an empty room is a seed; anything later is an undoable edit.
 		const seed = isSharedDrawingEmpty(shared);
+		doc.transact(() => removed.restore(snapshot, keys), VISIO_SYNC_ORIGIN);
 		doc.transact(
 			() => writeSharedDrawing(shared, snapshot, keys),
 			seed ? VISIO_SYNC_ORIGIN : VISIO_EDIT_ORIGIN,
@@ -132,6 +134,7 @@ export function bindDrawingSession(
 	};
 
 	const rebuild = async (): Promise<void> => {
+		const gone = removed.seen();
 		const resolved = readSharedDrawing(shared);
 		if (!resolved) return;
 		// Persist renumbered ids (what every peer computes alike); the drawing itself is unchanged.
@@ -139,7 +142,10 @@ export function bindDrawingSession(
 			doc.transact(() => applyFixups(shared, resolved.fixups), VISIO_FIXUP_ORIGIN);
 		const version = editor.version();
 		// Nothing the room holds changed the drawing this editor already shows.
-		if (keys.applied?.signature === resolved.signature && keys.applied.version === version) return;
+		if (keys.applied?.signature === resolved.signature && keys.applied.version === version) {
+			removed.forget(gone);
+			return;
+		}
 		// Only page content differs from what the editor shows: let it read just those pages.
 		const before = keys.applied;
 		const change: DrawingChange | undefined =
@@ -164,6 +170,7 @@ export function bindDrawingSession(
 			return;
 		}
 		composed.commit();
+		removed.forget(gone);
 		keys.applied = {
 			signature: composed.signature,
 			version: editor.version(),
@@ -232,13 +239,7 @@ export function bindDrawingSession(
 
 	const afterTransaction = (transaction: Y.Transaction): void => {
 		if (disposed) return;
-		const origin = transaction.origin;
-		if (
-			origin === VISIO_EDIT_ORIGIN ||
-			origin === VISIO_SYNC_ORIGIN ||
-			origin === VISIO_FIXUP_ORIGIN
-		)
-			return;
+		if (OWN.has(transaction.origin)) return;
 		const changed = transaction.changed as Map<unknown, unknown>;
 		if (!types.some((type) => changed.has(type))) return;
 		if (!settled) {
@@ -272,10 +273,7 @@ export function bindDrawingSession(
 	};
 	const replay = async (kind: 'undo' | 'redo'): Promise<boolean> => {
 		await idle();
-		const stack = kind === 'undo' ? undoManager.undoStack : undoManager.redoStack;
-		if (disposed || !stack.length) return false;
-		if (kind === 'undo') undoManager.undo();
-		else undoManager.redo();
+		if (disposed || !history.replay(kind)) return false;
 		await idle();
 		return true;
 	};
@@ -296,6 +294,7 @@ export function bindDrawingSession(
 			doc.off('afterTransaction', afterTransaction);
 			for (const stop of stops) stop();
 			undoManager.destroy();
+			removed.dispose();
 			historyListeners.clear();
 		},
 	};

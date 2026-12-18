@@ -69,6 +69,8 @@ export function stripPageOverrides(xml: string): string {
 export const withPageOverrides = (xml: string, pagePaths: readonly string[]): string =>
 	withOverrides(stripPageOverrides(xml), PAGE_CONTENT_TYPE, pagePaths);
 
+export const MASTERS_TYPE = 'http://schemas.microsoft.com/visio/2010/relationships/masters';
+export const MASTERS_CONTENT_TYPE = 'application/vnd.ms-visio.masters+xml';
 export const MASTER_TYPE = 'http://schemas.microsoft.com/visio/2010/relationships/master';
 export const MASTER_CONTENT_TYPE = 'application/vnd.ms-visio.master+xml';
 

@@ -1,24 +1,44 @@
 // Fractional positions keep a list's order in plain JSON entries: a peer that moves or inserts
 // one item rewrites only that item, and two peers inserting at the same place tie-break by key.
 
+/** Indexes of a longest increasing run of `ranks` (undefined ones are never in it). */
+function increasing(ranks: readonly (number | undefined)[]): Set<number> {
+	const tails: number[] = [];
+	const before: number[] = [];
+	for (const [i, rank] of ranks.entries()) {
+		if (rank === undefined) continue;
+		let lo = 0;
+		let hi = tails.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+			if (ranks[tails[mid]!]! < rank) lo = mid + 1;
+			else hi = mid;
+		}
+		before[i] = lo > 0 ? tails[lo - 1]! : -1;
+		tails[lo] = i;
+	}
+	const run = new Set<number>();
+	for (let i = tails.at(-1) ?? -1; i >= 0; i = before[i]!) run.add(i);
+	return run;
+}
+
 /**
- * Positions for `order` (keys in local order) that keep every existing position that is still in
- * increasing order and give the others a value between their neighbours.
+ * Positions for `order` (keys in local order). `current` is the position the room holds for a key
+ * and `rank` the key's place in the order this peer last wrote or applied (by default the room's
+ * order). An item the person did not move against its neighbours keeps the room's position, even
+ * one a collaborator just gave it that is not applied here yet; the others, moved or new, get a
+ * value between their neighbours.
  */
 export function assignPositions(
 	order: readonly string[],
 	current: (key: string) => number | undefined,
+	rank: (key: string) => number | undefined = current,
 ): Map<string, number> {
 	const result = new Map<string, number>();
-	const kept: (number | undefined)[] = [];
-	let last = -Infinity;
-	for (const key of order) {
-		const pos = current(key);
-		if (pos !== undefined && pos > last) {
-			kept.push(pos);
-			last = pos;
-		} else kept.push(undefined);
-	}
+	const room = order.map(current);
+	const still = increasing(order.map((key, i) => (room[i] === undefined ? undefined : rank(key))));
+	const kept = room.map((pos, i) => (still.has(i) ? pos : undefined));
+	const taken = [...new Set(kept.filter((pos) => pos !== undefined))].sort((a, b) => a - b);
 	let i = 0;
 	while (i < order.length) {
 		const known = kept[i];
@@ -27,10 +47,16 @@ export function assignPositions(
 			i++;
 			continue;
 		}
+		let lo = i > 0 ? result.get(order[i - 1]!) : undefined;
+		// Two items at one position (added at once) leave no room between them: move the second too.
 		let end = i;
-		while (end < order.length && kept[end] === undefined) end++;
-		const lo = i > 0 ? kept[i - 1] : undefined;
-		const hi = end < order.length ? kept[end] : undefined;
+		while (end < order.length && (kept[end] === undefined || kept[end] === lo)) end++;
+		let hi = end < order.length ? kept[end] : undefined;
+		// A collaborator may have moved a neighbour: first and last stay so, and anything else
+		// stays right after the item before it.
+		if (lo === undefined) hi = taken[0];
+		else if (hi === undefined) lo = Math.max(lo, taken.at(-1) ?? lo);
+		else if (hi < lo) hi = taken.find((pos) => pos > lo!);
 		const count = end - i;
 		for (let j = 0; j < count; j++) {
 			const key = order[i + j]!;

@@ -36,6 +36,37 @@ describe('assignPositions', () => {
 		expect(result.get('b')).toBeGreaterThan(1);
 		expect(result.get('b')).toBeLessThan(2);
 	});
+
+	/** Positions for `local`, when this peer last applied `base` and the room now holds `room`. */
+	const after = (base: string, local: string, room: Record<string, number>) => {
+		const result = assignPositions(
+			[...local],
+			(key) => room[key],
+			(key) => (base.includes(key) ? base.indexOf(key) : undefined),
+		);
+		return {
+			order: [...result].sort((x, y) => x[1] - y[1]).map(([key]) => key),
+			moved: [...result].filter(([key, pos]) => room[key] !== pos).map(([key]) => key),
+		};
+	};
+	it('writes only the moved item, in either direction', () => {
+		const room = { a: 1, b: 2, c: 3, d: 4 };
+		expect(after('abcd', 'dabc', room)).toEqual({ order: ['d', 'a', 'b', 'c'], moved: ['d'] });
+		expect(after('abcd', 'bcda', room)).toEqual({ order: ['b', 'c', 'd', 'a'], moved: ['a'] });
+	});
+	it('keeps a move by a collaborator that is not applied here yet', () => {
+		const room = { a: 9, b: 2, c: 3, d: 4 };
+		expect(after('abcd', 'abcd', room).moved).toEqual([]);
+		expect(after('abcd', 'dabc', room)).toEqual({ order: ['d', 'b', 'c', 'a'], moved: ['d'] });
+		expect(after('abcd', 'abcde', room)).toEqual({
+			order: ['b', 'c', 'd', 'a', 'e'],
+			moved: ['e'],
+		});
+	});
+	it('puts an item between two that share a position', () => {
+		const result = after('abc', 'acb', { a: 1, b: 1, c: 2 });
+		expect(result.order).toEqual(['a', 'c', 'b']);
+	});
 });
 
 describe('renumberShape', () => {

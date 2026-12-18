@@ -15,6 +15,7 @@ export function syncMasters(ctx: WriteContext, snapshot: DrawingSnapshot): void 
 	const pos = assignPositions(
 		snapshot.masters.map((m) => m.key),
 		(key) => masterEntry(shared.masters.get(key))?.pos,
+		(key) => ctx.rank(masterId(key)),
 	);
 	for (const master of snapshot.masters) {
 		const room = masterEntry(shared.masters.get(master.key));
@@ -50,7 +51,8 @@ export function syncMedia(ctx: WriteContext, snapshot: DrawingSnapshot): void {
 		const known = ctx.keys.mediaKeys.get(item.path);
 		const key = known?.startsWith(`${item.hash}|`) ? known : mediaKey(item.hash, item.path);
 		ctx.now.set(mediaId(key), '');
-		if (!mediaEntry(shared.media.get(key))) {
+		// Known here and gone from the room: a collaborator removed it.
+		if (!ctx.keys.known.has(mediaId(key)) && !mediaEntry(shared.media.get(key)))
 			ctx.write(shared.media, key, {
 				path: item.path,
 				hash: item.hash,
@@ -58,8 +60,7 @@ export function syncMedia(ctx: WriteContext, snapshot: DrawingSnapshot): void {
 				d: item.d,
 				b: ctx.batch,
 			});
-			shared.blobs.set(item.hash, toBase64(item.data));
-		} else if (!shared.blobs.has(item.hash)) shared.blobs.set(item.hash, toBase64(item.data));
+		if (!shared.blobs.has(item.hash)) shared.blobs.set(item.hash, toBase64(item.data));
 	}
 }
 

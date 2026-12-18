@@ -15,12 +15,15 @@ import {
 	masterId,
 	masterScope,
 	mediaId,
+	metaFields,
+	metaId,
 	pageContent,
 	pageId,
 	shapeId,
 	shellContent,
 } from './baseline';
 import { type ListItem, placeList } from './compose-lists';
+import { referMasters } from './compose-master-list';
 import type { DrawingKeys } from './keys';
 import {
 	CONTENT_TYPES,
@@ -153,6 +156,7 @@ export async function composeDrawing(
 			if (!file.dir && isLocalOnlyPart(path) && !files.has(path))
 				files.set(path, await file.async('uint8array'));
 		}
+	const hasMasterList = referMasters(drawing, files, prints);
 	let contentTypes =
 		files.get(CONTENT_TYPES) !== undefined
 			? decoder.decode(files.get(CONTENT_TYPES) as Uint8Array)
@@ -211,7 +215,7 @@ export async function composeDrawing(
 	});
 	contentTypes = withPageOverrides(contentTypes, [...pagePaths.values()]);
 	let masterPaths = new Map<string, string>();
-	if (drawing.mastersPath !== undefined) {
+	if (drawing.mastersPath !== undefined && hasMasterList) {
 		masterPaths = await placeList({
 			listPath: drawing.mastersPath,
 			open: drawing.mastersOpen ?? '<Masters>',
@@ -250,7 +254,9 @@ export async function composeDrawing(
 		const pageIds = new Map<string, string>();
 		const shapeIds = new Map<string, Map<string, string>>();
 		const masterIds = new Map<string, string>();
+		// In document order: the next edit tells from it which items the person moved (order.ts).
 		const known = new Map<string, string>();
+		for (const [name, value] of metaFields(drawing)) known.set(metaId(name), value);
 		const recordShapes = (
 			scope: string,
 			shapes: readonly ResolvedShape[],
@@ -259,7 +265,7 @@ export async function composeDrawing(
 			shapeIds.set(scope, new Map(shapes.map((s) => [s.id, s.key])));
 			for (const shape of shapes) {
 				known.set(shapeId(scope, shape.key), shellContent(shape));
-				for (const [path, entry] of shape.entries)
+				for (const [path, entry] of [...shape.entries].sort((a, b) => a[1].pos - b[1].pos))
 					known.set(cellId(scope, shape.key, path), entryContent(entry));
 			}
 			for (const connect of connects) known.set(connectId(connect.key), '');
