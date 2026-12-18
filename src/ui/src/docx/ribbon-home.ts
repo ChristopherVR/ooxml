@@ -123,6 +123,7 @@ export function buildHomePanel(panels: Map<string, HTMLElement>): void {
 					{ compact: true, momentary: true },
 				),
 				tool('Clear formatting', 'clear', { type: 'clear' }),
+				tool('Phonetic guide', 'phoneticGuide', { type: 'formatDialog', kind: 'phoneticGuide' }),
 			),
 			row(
 				tool('Bold', 'bold', { type: 'format', key: 'bold' }),

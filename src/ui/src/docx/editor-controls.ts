@@ -10,7 +10,7 @@ import { syncStylePicker } from './paragraph-styles';
 import { syncCharacterStylePicker } from './character-style-picker';
 import { canExecuteTableCommand, tableCommandUnavailableReason } from './table-commands';
 import type { RibbonAction } from './ribbon';
-import { documentWordCount, forcesTrackChanges } from 'ooxml-core/docx/ui';
+import { documentWordCount, forcesTrackChanges, formattingLimited } from 'ooxml-core/docx/ui';
 import { syncSpellingButton } from './spelling';
 import { syncIndentInputs } from './indent-commands';
 import { syncParagraphToggles } from './paragraph-toggle-sync';
@@ -117,6 +117,8 @@ export function refreshEditorControls(
 				if (reason) button.setAttribute('aria-description', translate(locale, reason));
 				else button.removeAttribute('aria-description');
 			}
+			if (action.type === 'formatDialog' && action.kind === 'phoneticGuide')
+				button.disabled = readOnly || formattingLimited(state);
 			if (action.type === 'formatDialog' && action.kind === 'tableProperties')
 				button.disabled = readOnly || !tablePropertiesContext(state);
 			if (action.type === 'formatDialog' && action.kind === 'splitCells')

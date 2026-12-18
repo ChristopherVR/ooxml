@@ -273,6 +273,7 @@ export const enRibbon = {
 	Superscript: 'Superscript',
 	Subscript: 'Subscript',
 	'Character border': 'Character border',
+	'Phonetic guide': 'Phonetic guide',
 	'Font color': 'Font color',
 	'Text highlight': 'Text highlight',
 	'No highlight': 'No highlight',

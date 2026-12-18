@@ -27,7 +27,14 @@ export interface RubyGuide {
 	readonly sizePt?: number;
 	readonly baseSizePt?: number;
 	readonly raisePt?: number;
+	/** The font of the reading (`w:rFonts` of its first run), when it names one. */
+	readonly fontFamily?: string;
 }
+
+/** Word's limit on a size or offset, in points (`ST_HpsMeasure` allows more; nothing draws it). */
+export const RUBY_MAX_POINTS = 1638;
+const boundedPoints = (halfPoints: number | undefined): number | undefined =>
+	halfPoints !== undefined && halfPoints <= RUBY_MAX_POINTS * 2 ? halfPoints / 2 : undefined;
 
 /** Only text runs can travel as a self-contained guide. Fields, drawings and ranges need slots. */
 function tier(node: XmlElement | undefined): XmlElement[] | undefined {
@@ -53,18 +60,20 @@ export function parseRuby(node: XmlElement): RubyGuide | undefined {
 	const value = (name: string) => getW(first(props, name), 'val');
 	const alignment = value('rubyAlign');
 	const language = value('lid');
-	const size = parseHalfPoints(value('hps'));
-	const baseSize = parseHalfPoints(value('hpsBaseText'));
-	const raise = parseHalfPoints(value('hpsRaise'));
+	const size = boundedPoints(parseHalfPoints(value('hps')));
+	const baseSize = boundedPoints(parseHalfPoints(value('hpsBaseText')));
+	const raise = boundedPoints(parseHalfPoints(value('hpsRaise')));
+	const font = getW(first(first(first(first(node, 'rt'), 'r'), 'rPr'), 'rFonts'), 'ascii');
 	return {
 		sourceXml: buildXml(node),
 		base: base.map(textContent).join(''),
 		annotation: rt.map(textContent).join(''),
 		...(isStRubyAlign(alignment) ? { alignment } : {}),
 		...(language ? { language } : {}),
-		...(size ? { sizePt: size / 2 } : {}),
-		...(baseSize ? { baseSizePt: baseSize / 2 } : {}),
-		...(raise !== undefined ? { raisePt: raise / 2 } : {}),
+		...(size ? { sizePt: size } : {}),
+		...(baseSize ? { baseSizePt: baseSize } : {}),
+		...(raise !== undefined ? { raisePt: raise } : {}),
+		...(font && font.length <= 64 ? { fontFamily: font } : {}),
 	};
 }
 
@@ -85,6 +94,7 @@ export function writeRuby(doc: XmlDocument, ruby: RubyGuide): XmlElement {
 		'sizePt',
 		'baseSizePt',
 		'raisePt',
+		'fontFamily',
 	] as const)
 		if (guide[key] !== ruby[key])
 			throw new Error('The phonetic guide no longer matches its source. Use editRubyText.');

@@ -25,6 +25,7 @@ const chartDialogs = () =>
 
 export type FormatDialogKind =
 	| 'font'
+	| 'phoneticGuide'
 	| 'paragraph'
 	| 'bookmark'
 	| 'pageSetup'
@@ -63,6 +64,8 @@ export interface FormatDialogsHost {
 	/** Recording preferences always belong to the main document, including while editing a story. */
 	reviewView?(): EditorView | undefined;
 	model(): DocumentModel;
+	/** Whether edits are recorded as tracked changes. */
+	recordsChanges?(): boolean;
 	canDefineList?(): boolean;
 	/** Page Setup edits the section holding the selection. */
 	pageSetup?: Omit<PageSetupHost, 'restoreFocus'>;
@@ -277,6 +280,16 @@ export class FormatDialogs {
 			tracking: lazy(() =>
 				loadSet().then((m) =>
 					m.createReviewOptionsDialog(() => (host.reviewView ? host.reviewView() : host.view())),
+				),
+			),
+			phoneticGuide: lazy(() =>
+				import('./phonetic-guide-dialog').then((m) =>
+					m.createPhoneticGuideDialog(
+						() => host.view(),
+						() => host.historyView?.() ?? host.view(),
+						() => host.fontFamilies?.(),
+						() => host.recordsChanges?.() ?? false,
+					),
 				),
 			),
 		};

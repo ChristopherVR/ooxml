@@ -282,6 +282,7 @@ export const esRibbon: RibbonStrings = {
 	Superscript: 'Superíndice',
 	Subscript: 'Subíndice',
 	'Character border': 'Borde de carácter',
+	'Phonetic guide': 'Guía fonética',
 	'Font color': 'Color de fuente',
 	'Text highlight': 'Color de resaltado del texto',
 	'No highlight': 'Sin resaltado',

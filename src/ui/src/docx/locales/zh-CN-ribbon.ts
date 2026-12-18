@@ -279,6 +279,7 @@ export const zhCNRibbon: RibbonStrings = {
 	Superscript: '上标',
 	Subscript: '下标',
 	'Character border': '字符边框',
+	'Phonetic guide': '拼音指南',
 	'Font color': '字体颜色',
 	'Text highlight': '文本突出显示颜色',
 	'No highlight': '无突出显示',

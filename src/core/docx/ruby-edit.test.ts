@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { createDocument, loadDocx, saveDocx, type TextRun } from './index';
+import { createRubyGuide, restyleRubyGuide, rubyBaseRuns } from './ruby-edit';
+import { editRubyText, parseRuby } from './ruby';
+import { expectParagraph } from './test-support/access';
+import { elements, parseXml } from './xml';
+
+const guide = () =>
+	createRubyGuide('東京', 'とうきょう', { baseSizePt: 12 }, { bold: true, fontSize: 12 });
+
+async function roundTrip(run: TextRun) {
+	const model = createDocument();
+	model.blocks = [{ type: 'paragraph', id: 'p', runs: [{ text: 'a' }, run, { text: 'b' }] }];
+	const bytes = await saveDocx(model);
+	return expectParagraph((await loadDocx(bytes)).model.blocks[0]).runs.find((r) => r.ruby)!;
+}
+
+describe('creating a phonetic guide', () => {
+	it('writes every guide property in schema order and keeps the base formatting', async () => {
+		const created = guide();
+		expect(created).toMatchObject({
+			base: '東京',
+			annotation: 'とうきょう',
+			alignment: 'center',
+			sizePt: 6,
+			raisePt: 12,
+			baseSizePt: 12,
+			language: 'en-US',
+		});
+		const xml = parseXml(created.sourceXml).documentElement;
+		const pr = elements(xml.getElementsByTagName('w:rubyPr')[0]!).map((c) => c.localName);
+		expect(pr).toEqual(['rubyAlign', 'hps', 'hpsRaise', 'hpsBaseText', 'lid']);
+		expect(elements(xml).map((c) => c.localName)).toEqual(['rubyPr', 'rt', 'rubyBase']);
+		expect(rubyBaseRuns(created)).toMatchObject([{ text: '東京', bold: true, fontSize: 12 }]);
+		const saved = await roundTrip({ text: '', ruby: created });
+		expect(saved.ruby).toMatchObject({ base: '東京', annotation: 'とうきょう' });
+		expect(saved.ruby!.sourceXml).toContain('w:rubyBase');
+	});
+
+	it('sets alignment, size, offset and the font of the reading', () => {
+		const made = createRubyGuide('漢', 'かん', {
+			baseSizePt: 11,
+			alignment: 'distributeSpace',
+			sizePt: 5.5,
+			raisePt: 9,
+			fontFamily: 'MS Mincho',
+		});
+		expect(made).toMatchObject({
+			alignment: 'distributeSpace',
+			sizePt: 5.5,
+			raisePt: 9,
+			fontFamily: 'MS Mincho',
+		});
+	});
+
+	it('refuses text and numbers the file format cannot hold', () => {
+		for (const [base, reading] of [
+			['', 'a'],
+			['a', ''],
+			['a\nb', 'x'],
+			['a', 'x'.repeat(101)],
+		] as const)
+			expect(() => createRubyGuide(base, reading, { baseSizePt: 12 })).toThrow(/one line/);
+		for (const sizePt of [0, -1, 1639, Number.NaN])
+			expect(() => createRubyGuide('a', 'b', { baseSizePt: 12, sizePt })).toThrow(/points/);
+		expect(() => createRubyGuide('a', 'b', { baseSizePt: 12, fontFamily: 'a"b' })).toThrow();
+		expect(() => createRubyGuide('a', 'b', { baseSizePt: 12, alignment: 'x' as 'left' })).toThrow();
+	});
+});
+
+describe('restyling a phonetic guide', () => {
+	it('changes the properties and keeps text, run formatting and other properties', () => {
+		const edited = editRubyText(guide(), { annotation: 'とうけい' });
+		const restyled = restyleRubyGuide(edited, {
+			alignment: 'left',
+			raisePt: 3,
+			fontFamily: 'Arial',
+		});
+		expect(restyled).toMatchObject({
+			base: '東京',
+			annotation: 'とうけい',
+			alignment: 'left',
+			raisePt: 3,
+			sizePt: 6,
+			language: 'en-US',
+			fontFamily: 'Arial',
+		});
+		expect(rubyBaseRuns(restyled)[0]!.bold).toBe(true);
+		const cleared = restyleRubyGuide(restyled, { fontFamily: '' });
+		expect(cleared.fontFamily).toBeUndefined();
+		expect(cleared.sourceXml).not.toContain('rFonts');
+	});
+
+	it('keeps properties it does not know, such as dirty, after the known ones', () => {
+		const xml = guide().sourceXml.replace('</w:rubyPr>', '<w:dirty w:val="1"/></w:rubyPr>');
+		const source = parseRuby(parseXml(xml).documentElement)!;
+		const restyled = restyleRubyGuide(source, { language: 'ja-JP', sizePt: 7 });
+		const names = elements(parseXml(restyled.sourceXml).getElementsByTagName('w:rubyPr')[0]!);
+		expect(names.map((c) => c.localName).at(-1)).toBe('dirty');
+		expect(restyled).toMatchObject({ language: 'ja-JP', sizePt: 7 });
+	});
+
+	it('bounds sizes read from a file', () => {
+		const xml = guide().sourceXml.replace('w:val="12"', 'w:val="60000"');
+		const read = parseRuby(parseXml(xml).documentElement)!;
+		expect(read.sizePt === undefined || read.sizePt <= 1638).toBe(true);
+		expect(Object.values(read).filter((v) => typeof v === 'number' && v > 1638)).toEqual([]);
+	});
+
+	it('keeps unknown base run properties when the guide is taken apart', () => {
+		const xml = guide().sourceXml.replace(
+			'<w:rPr><w:b/>',
+			'<w:rPr><w:b/><w14:glow xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" w14:rad="63500"/>',
+		);
+		const read = parseRuby(parseXml(xml).documentElement);
+		expect(read).toBeDefined();
+		expect(rubyBaseRuns(read!)[0]!.sourceRunPropertiesXml).toContain('glow');
+	});
+});

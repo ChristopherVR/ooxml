@@ -1,0 +1,213 @@
+// @vitest-environment jsdom
+// Home > Phonetic Guide in the mounted editor with its full set of plugins.
+import JSZip from 'jszip';
+import { loadDocx, type DocumentModel, type Paragraph } from 'ooxml-core/docx';
+import { createRubyGuide } from 'ooxml-core/docx';
+import { undo } from 'prosemirror-history';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
+import { describe, expect, it, vi } from 'vitest';
+import type { DocxEditorElement } from './index';
+import {
+	coreOf,
+	LIMITED,
+	mount as mountLimited,
+	notices,
+	p,
+	select,
+	viewOf,
+} from './__fixtures__/limited-editor';
+
+const mount = (blocks: Paragraph[] | DocumentModel['blocks'], rest: Partial<DocumentModel> = {}) =>
+	mountLimited(blocks as never, rest, false);
+const button = (editor: DocxEditorElement) =>
+	editor.shadowRoot!.querySelector<HTMLButtonElement>('.dve-ribbon [aria-label="Phonetic guide"]')!;
+const dialog = (editor: DocxEditorElement) =>
+	editor.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('.dve-phonetic-dialog')!;
+const field = (editor: DocxEditorElement, label: string) =>
+	dialog(editor).querySelector<HTMLInputElement | HTMLSelectElement>(`[aria-label="${label}"]`)!;
+const readings = (editor: DocxEditorElement) => [
+	...dialog(editor).querySelectorAll<HTMLInputElement>('input[aria-label^="Reading for"]'),
+];
+const status = (editor: DocxEditorElement) => dialog(editor).querySelector('[role="status"]')!;
+async function open(editor: DocxEditorElement) {
+	button(editor).click();
+	await vi_waitFor(() => expect(dialog(editor)?.open).toBe(true));
+}
+async function vi_waitFor(check: () => void) {
+	const { vi } = await import('vitest');
+	await vi.waitFor(check);
+}
+function type(input: HTMLInputElement, value: string) {
+	input.value = value;
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+const click = (editor: DocxEditorElement, label: string) =>
+	[...dialog(editor).querySelectorAll('button')].find((b) => b.textContent === label)!.click();
+const model = (editor: DocxEditorElement) => editor.documentModel!;
+const runs = (editor: DocxEditorElement, block = 0) =>
+	(model(editor).blocks[block] as Paragraph).runs;
+const rubies = (editor: DocxEditorElement) => runs(editor).filter((run) => run.ruby);
+
+describe('Home > Phonetic Guide', () => {
+	it('adds a guide to each character, saves it and reloads it, in one undo step', async () => {
+		const editor = mount([p('a', [{ text: '東京は', bold: true, fontSize: 14 }])] as never);
+		select(viewOf(editor), 1, 4);
+		await open(editor);
+		expect(readings(editor).map((input) => input.getAttribute('aria-label'))).toEqual([
+			'Reading for 東',
+			'Reading for 京',
+			'Reading for は',
+		]);
+		type(readings(editor)[0]!, 'とう');
+		type(readings(editor)[1]!, 'きょう');
+		click(editor, 'OK');
+		expect(rubies(editor).map((run) => run.ruby!.annotation)).toEqual(['とう', 'きょう']);
+		expect(rubies(editor)[0]!.ruby).toMatchObject({
+			base: '東',
+			baseSizePt: 14,
+			alignment: 'center',
+		});
+		expect(runs(editor).map((run) => run.text)).toEqual(['', '', 'は']);
+		expect(runs(editor)[2]).toMatchObject({ bold: true });
+		const bytes = await editor.saveBytes();
+		const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+		expect(xml).toMatch(/<w:ruby><w:rubyPr><w:rubyAlign w:val="center"\/><w:hps /);
+		const reopened = (await loadDocx(bytes)).model.blocks[0] as Paragraph;
+		expect(reopened.runs.filter((run) => run.ruby).map((run) => run.ruby!.annotation)).toEqual([
+			'とう',
+			'きょう',
+		]);
+		undo(viewOf(editor).state, viewOf(editor).dispatch);
+		expect(runs(editor)).toMatchObject([{ text: '東京は', bold: true }]);
+	});
+
+	it('edits an existing guide: the reading, alignment, offset and size, keeping its other parts', async () => {
+		const guide = createRubyGuide('東', 'とう', { baseSizePt: 12 }, { italic: true });
+		const xml = guide.sourceXml.replace('</w:rubyPr>', '<w:dirty w:val="1"/></w:rubyPr>');
+		const editor = mount([
+			p('a', [{ text: 'x' }, { text: '', ruby: { ...guide, sourceXml: xml } }]),
+		] as never);
+		viewOf(editor).dispatch(
+			viewOf(editor).state.tr.setSelection(NodeSelection.create(viewOf(editor).state.doc, 2)),
+		);
+		await open(editor);
+		expect(readings(editor)[0]!.value).toBe('とう');
+		expect((field(editor, 'Alignment') as HTMLSelectElement).value).toBe('center');
+		type(readings(editor)[0]!, 'ひがし');
+		const align = field(editor, 'Alignment') as HTMLSelectElement;
+		align.value = 'left';
+		align.dispatchEvent(new Event('change'));
+		type(field(editor, 'Offset (points)') as HTMLInputElement, '20');
+		click(editor, 'OK');
+		const edited = rubies(editor)[0]!.ruby!;
+		expect(edited).toMatchObject({
+			annotation: 'ひがし',
+			alignment: 'left',
+			raisePt: 20,
+			sizePt: 6,
+		});
+		expect(edited.sourceXml).toContain('w:dirty');
+		expect(edited.sourceXml).toMatch(/<w:i\/>/);
+	});
+
+	it('takes a guide off and keeps the formatting of its base text', async () => {
+		const guide = createRubyGuide('東京', 'とうきょう', { baseSizePt: 12 }, { bold: true });
+		const editor = mount([
+			p('a', [{ text: 'a' }, { text: '', ruby: guide, color: '#ff0000' }]),
+		] as never);
+		select(viewOf(editor), 1, 3);
+		viewOf(editor).dispatch(
+			viewOf(editor).state.tr.setSelection(NodeSelection.create(viewOf(editor).state.doc, 2)),
+		);
+		await open(editor);
+		click(editor, 'Remove Guide');
+		expect(rubies(editor)).toEqual([]);
+		expect(runs(editor).map((run) => [run.text, run.bold, run.color])).toEqual([
+			['a', undefined, undefined],
+			['東京', true, '#ff0000'],
+		]);
+	});
+
+	it('clears one reading to leave plain text and keeps the other guide', async () => {
+		const editor = mount([p('a', [{ text: '東京' }])] as never);
+		select(viewOf(editor), 1, 3);
+		await open(editor);
+		type(readings(editor)[0]!, 'とう');
+		type(readings(editor)[1]!, 'きょう');
+		click(editor, 'OK');
+		viewOf(editor).dispatch(
+			viewOf(editor).state.tr.setSelection(TextSelection.create(viewOf(editor).state.doc, 1, 3)),
+		);
+		await open(editor);
+		readings(editor)[0]!.focus();
+		click(editor, 'Clear Reading');
+		click(editor, 'OK');
+		expect(runs(editor).map((run) => run.ruby?.annotation ?? run.text)).toEqual(['東', 'きょう']);
+	});
+
+	it('says what is wrong with a selection and an input, and writes nothing', async () => {
+		const editor = mount([p('a', [{ text: '東' }]), p('b', [{ text: '京' }])] as never);
+		select(viewOf(editor), 1, 4);
+		await open(editor);
+		expect(status(editor).textContent).toBe(
+			'Select text within one paragraph, or an existing guide.',
+		);
+		expect(
+			(dialog(editor).querySelector('.dve-dialog-primary') as HTMLButtonElement).disabled,
+		).toBe(true);
+		click(editor, 'Cancel');
+		select(viewOf(editor), 1, 2);
+		await open(editor);
+		type(readings(editor)[0]!, 'x'.repeat(100));
+		type(field(editor, 'Size (points)') as HTMLInputElement, '2000');
+		click(editor, 'OK');
+		expect(status(editor).textContent).toContain('Offset 0 to 1638');
+		expect(rubies(editor)).toEqual([]);
+		expect(dialog(editor).open).toBe(true);
+	});
+
+	it('is disabled and refused under formatting protection', async () => {
+		const editor = mountLimited([p('a', [{ text: '東京' }])], {}, true);
+		expect(button(editor).disabled).toBe(true);
+		select(viewOf(editor), 1, 3);
+		coreOf(editor).formatDialogs.open('phoneticGuide');
+		await vi.waitFor(() => expect(notices(editor)).toHaveLength(1));
+		expect(dialog(editor)?.open ?? false).toBe(false);
+		expect(LIMITED.formatting).toBe(true);
+	});
+
+	it('refuses to add a guide while changes are tracked, as it cannot record one', async () => {
+		const editor = mount([p('a', [{ text: '東京' }])] as never, { trackChanges: true });
+		select(viewOf(editor), 1, 2);
+		await open(editor);
+		expect(status(editor).textContent).toContain('not tracked yet');
+		expect(
+			(dialog(editor).querySelector('.dve-dialog-primary') as HTMLButtonElement).disabled,
+		).toBe(true);
+		expect(readings(editor)).toEqual([]);
+		expect(runs(editor).map((run) => run.text)).toEqual(['東京']);
+	});
+
+	it('works inside a table cell', async () => {
+		const editor = mount([
+			{
+				type: 'table',
+				id: 't',
+				rows: [[{ paragraphs: [{ type: 'paragraph', id: 'c', runs: [{ text: '漢字' }] }] }]],
+			},
+		] as never);
+		let at = 0;
+		viewOf(editor).state.doc.descendants((node, pos) => {
+			if (node.isText && !at) at = pos;
+		});
+		select(viewOf(editor), at, at + 2);
+		await open(editor);
+		type(readings(editor)[0]!, 'かん');
+		click(editor, 'OK');
+		let found = 0;
+		viewOf(editor).state.doc.descendants((node) => {
+			if (node.type.name === 'ruby') found++;
+		});
+		expect(found).toBe(1);
+	});
+});

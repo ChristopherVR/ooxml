@@ -3480,8 +3480,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       box on the editing surface as well as in Print Layout and PDF
       (`src/ui/src/docx/character-border.test.ts`, `docx/ui/character-border.test.ts`); not yet
       compared with a file Word saves.
+- [x] **P2** Home > Phonetic Guide adds, edits and removes `w:ruby` guides on a selection of up to
+      50 characters or words in one paragraph (the body, a table cell, or the story being edited): a reading per Han, kana or Hangul character and per other word, alignment,
+      offset, font and size, a preview, Clear Reading and Remove Guide, in one undo step. An existing guide keeps
+      its source XML (its `w:dirty`, run properties and base formatting); only the reading and the changed
+      properties are rewritten. The button is disabled, and the command refused, under formatting protection.
+      The editor has no reading dictionary, so every reading is typed (the dialog says so).
+      Not done: it is refused while Track Changes records (no tracked guide is written), a selection across
+      paragraphs, grouping several characters under one reading, and a comparison with a file Word saves
+      (`src/ui/src/docx/phonetic-guide.test.ts`, `e2e/docx/phonetic-guide.spec.ts`).
 - [ ] **P2** View: Window group; Review: Thesaurus, Translate, Block Authors, Hide Ink;
-      Home: Text Effects, Phonetic Guide, Enclosed Characters; Backstage: Share, Close.
+      Home: Text Effects, Enclosed Characters; Backstage: Share, Close.
 
 ## PowerPoint
 

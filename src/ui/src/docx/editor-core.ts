@@ -345,6 +345,7 @@ export class EditorCore {
 			reviewView: () => this.view,
 			historyView: () => (this.parts.usesBodyHistory() ? this.view : this.targetView()),
 			model: () => this.model,
+			recordsChanges: () => this.recordsChanges(),
 			canDefineList: () => !this.readOnly && !this.collab.active,
 			theme: () => this.model.theme,
 			fontFamilies: () => this.viewOptions.customization.fontFamilies,

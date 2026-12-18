@@ -1,0 +1,88 @@
+import type { StringRow } from '../lazy-strings';
+
+/** The Phonetic Guide dialog; its module adds them to the display locales when it first opens. */
+export const phoneticGuideStrings: readonly StringRow[] = [
+	['Phonetic Guide', 'Guide phonétique', 'Phonetische Hilfe', 'Guía fonética', '拼音指南'],
+	['Base text', 'Texte de base', 'Basistext', 'Texto base', '基准文字'],
+	['Reading', 'Lecture', 'Lesung', 'Lectura', '读音'],
+	[
+		'Reading for {text}',
+		'Lecture de {text}',
+		'Lesung für {text}',
+		'Lectura de {text}',
+		'{text} 的读音',
+	],
+	[
+		'Offset (points)',
+		'Décalage (points)',
+		'Abstand (Punkte)',
+		'Desplazamiento (puntos)',
+		'偏移量(磅)',
+	],
+	['Size (points)', 'Taille (points)', 'Größe (Punkte)', 'Tamaño (puntos)', '字号(磅)'],
+	[
+		'Distributed (0-1-0)',
+		'Réparti (0-1-0)',
+		'Verteilt (0-1-0)',
+		'Distribuido (0-1-0)',
+		'分散对齐 (0-1-0)',
+	],
+	[
+		'Distributed (1-2-1)',
+		'Réparti (1-2-1)',
+		'Verteilt (1-2-1)',
+		'Distribuido (1-2-1)',
+		'分散对齐 (1-2-1)',
+	],
+	['Clear Reading', 'Effacer la lecture', 'Lesung löschen', 'Borrar lectura', '清除读音'],
+	['Remove Guide', 'Supprimer le guide', 'Hilfe entfernen', 'Quitar guía', '删除指南'],
+	[
+		'Type each reading yourself: the editor does not suggest readings.',
+		'Saisissez chaque lecture vous-même : l’éditeur ne propose aucune lecture.',
+		'Geben Sie jede Lesung selbst ein: Der Editor schlägt keine Lesungen vor.',
+		'Escriba cada lectura usted mismo: el editor no sugiere lecturas.',
+		'请自行输入每个读音:编辑器不会提供读音建议。',
+	],
+	[
+		'Select text within one paragraph, or an existing guide.',
+		'Sélectionnez du texte dans un seul paragraphe, ou un guide existant.',
+		'Wählen Sie Text innerhalb eines Absatzes oder eine vorhandene Hilfe aus.',
+		'Seleccione texto dentro de un párrafo, o una guía existente.',
+		'请在同一段落内选择文字,或选择已有的指南。',
+	],
+	[
+		'Phonetic guides are not tracked yet. Turn off Track Changes to add or change one.',
+		'Les guides phonétiques ne sont pas encore suivis. Désactivez le suivi des modifications pour en ajouter ou en modifier un.',
+		'Phonetische Hilfen werden noch nicht nachverfolgt. Schalten Sie die Änderungsnachverfolgung aus, um eine hinzuzufügen oder zu ändern.',
+		'Las guías fonéticas aún no se controlan. Desactive el control de cambios para agregar o cambiar una.',
+		'拼音指南尚无法被修订跟踪。请关闭修订跟踪后再添加或更改。',
+	],
+	[
+		'Select no more than 50 characters or words.',
+		'Sélectionnez au plus 50 caractères ou mots.',
+		'Wählen Sie höchstens 50 Zeichen oder Wörter aus.',
+		'Seleccione como máximo 50 caracteres o palabras.',
+		'最多选择 50 个字符或单词。',
+	],
+	[
+		'The selection has no text to give a guide.',
+		'La sélection ne contient pas de texte à annoter.',
+		'Die Auswahl enthält keinen Text für eine Hilfe.',
+		'La selección no tiene texto para una guía.',
+		'所选内容中没有可添加指南的文字。',
+	],
+	[
+		'A reading is one line of up to 100 characters.',
+		'Une lecture tient sur une ligne de 100 caractères au plus.',
+		'Eine Lesung ist eine Zeile mit höchstens 100 Zeichen.',
+		'Una lectura es una línea de hasta 100 caracteres.',
+		'读音为一行,最多 100 个字符。',
+	],
+	[
+		'Offset 0 to 1638 points, size 1 to 1638 points.',
+		'Décalage de 0 à 1638 points, taille de 1 à 1638 points.',
+		'Abstand 0 bis 1638 Punkte, Größe 1 bis 1638 Punkte.',
+		'Desplazamiento de 0 a 1638 puntos, tamaño de 1 a 1638 puntos.',
+		'偏移量 0 至 1638 磅,字号 1 至 1638 磅。',
+	],
+];

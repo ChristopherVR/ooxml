@@ -9,7 +9,14 @@ export type {
 export * from './model';
 export type { PageFill } from './page-fill';
 export type { PagePattern } from './page-pattern';
-export { editRubyText, type RubyGuide } from './ruby';
+export { editRubyText, RUBY_MAX_POINTS, type RubyGuide } from './ruby';
+export {
+	createRubyGuide,
+	restyleRubyGuide,
+	rubyBaseRuns,
+	RUBY_MAX_TEXT,
+	type RubyOptions,
+} from './ruby-edit';
 export * from './highlight';
 export { listNumberDecoration, type ListNumberDecoration } from './numbering-marker-run';
 export { LIGATURE_VALUES, isLigatures, type Ligatures } from './ligatures';
