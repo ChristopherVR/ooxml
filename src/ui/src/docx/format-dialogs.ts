@@ -4,7 +4,7 @@ import type { EditorView } from 'prosemirror-view';
 import { createFontDialog, type FormatDialog } from './font-dialog';
 import type { EditorLocale } from './localization';
 import { createBookmarkDialog } from './bookmark-dialog';
-import { createWatermarkDialog, type WatermarkHost } from './watermark-dialog';
+import type { WatermarkHost } from './watermark-dialog';
 import { createPageBordersDialog, type PageBordersHost } from './page-borders-dialog';
 import { createTextBoxDialog } from './text-box-dialog';
 import { selectedTextBox } from './text-box-commands';
@@ -30,10 +30,7 @@ import { createColumnsDialog, type ColumnsHost } from './columns-dialog';
 import { createMultilevelListDialog } from './multilevel-list-dialog';
 import { createReviewOptionsDialog } from './review-options-dialog';
 import { createRestrictEditingPane, type RestrictEditingHost } from './restrict-editing-pane';
-import {
-	createDocumentInspectorDialog,
-	type DocumentInspectorHost,
-} from './document-inspector-dialog';
+import type { DocumentInspectorHost } from './document-inspector-dialog';
 
 /** The chart dialogs, once the chart painter has loaded (the chart they insert paints at once). */
 const chartDialogs = () =>
@@ -141,10 +138,21 @@ export class FormatDialogs {
 			deleteCells: createCellsDialog('delete', () => host.view()),
 			insertCells: createCellsDialog('insert', () => host.view()),
 			pasteSpecial: createPasteSpecialDialog(() => host.view()),
-			watermark: createWatermarkDialog({
-				...(host.watermark ?? { current: () => undefined, canEdit: () => false, apply: () => {} }),
-				restoreFocus: () => focusView(host.view()),
-			}),
+			// Rarely opened, so loaded on first use: they are no part of what an editor downloads to start.
+			watermark: lazyDialog(
+				() =>
+					import('./watermark-dialog').then((m) =>
+						m.createWatermarkDialog({
+							...(host.watermark ?? {
+								current: () => undefined,
+								canEdit: () => false,
+								apply: () => {},
+							}),
+							restoreFocus: () => focusView(host.view()),
+						}),
+					),
+				failed,
+			),
 			pageBorders: createPageBordersDialog({
 				...(host.pageBorders ?? {
 					section: () => undefined,
@@ -205,11 +213,17 @@ export class FormatDialogs {
 				highlight: () => host.restrictEditing?.highlight() ?? true,
 				setHighlight: (on) => host.restrictEditing?.setHighlight(on),
 			}),
-			inspectDocument: createDocumentInspectorDialog({
-				model: () => host.model(),
-				...(host.inspector ?? { blocked: () => 'readOnly', remove: () => false }),
-				restoreFocus: () => focusView(host.view()),
-			}),
+			inspectDocument: lazyDialog(
+				() =>
+					import('./document-inspector-dialog').then((m) =>
+						m.createDocumentInspectorDialog({
+							model: () => host.model(),
+							...(host.inspector ?? { blocked: () => 'readOnly', remove: () => false }),
+							restoreFocus: () => focusView(host.view()),
+						}),
+					),
+				failed,
+			),
 			tracking: createReviewOptionsDialog(() =>
 				host.reviewView ? host.reviewView() : host.view(),
 			),

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import JSZip from 'jszip';
 import {
 	createDocument,
@@ -217,7 +217,12 @@ describe('picture watermark in the editor', () => {
 		document.body.append(editor);
 		const root = editor.shadowRoot!;
 		root.querySelector<HTMLButtonElement>('.dve-ribbon [aria-label="Watermark"]')!.click();
-		const dialog = root.querySelector<HTMLElement>('.dve-watermark-dialog')!;
+		// The dialog loads on first use.
+		const dialog = await vi.waitFor(() => {
+			const found = root.querySelector<HTMLElement>('.dve-watermark-dialog');
+			if (!found) throw new Error('the Watermark dialog has not loaded');
+			return found;
+		});
 		const setting = dialog.querySelector<HTMLSelectElement>('[aria-label="Setting"]')!;
 		setting.value = 'picture';
 		setting.dispatchEvent(new Event('change'));
