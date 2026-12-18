@@ -36,13 +36,17 @@ Ein eingebettetes Diagramm wird erst gezeichnet, wenn die Diagramm-Engine gelade
 
 Jedes Binding akzeptiert dieselben Eigenschaften und meldet dieselben Ereignisse (der Vertrag sind `ViewerProperties` und `ViewerEvents` in `ooxml-ui/visio`; die [Bindings](/de/bindings) listen die nativen Formen auf).
 
-| Oberfläche    | Vertrag                                                                                                                                                                                |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Eigenschaften | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`                 |
-| Ereignisse    | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
+| Oberfläche    | Vertrag                                                                                                                                                                                                               |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Eigenschaften | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `theme`, `themeColors`, `fonts`                        |
+| Ereignisse    | `document-load`, `document-change`, `document-error`, `dirty-change`, `mode-change`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 
 - `canEdit` (boolean) ist die Bearbeitungsberechtigung. Der vollständige Viewer ist standardmäßig bearbeitbar, und `canEdit: false` macht ihn schreibgeschützt; die [Bausteine](/de/building-blocks) sind schreibgeschützt, bis der Host `true` übergibt. Eine Zeichnung ohne Paket-Bytes (ein als `document` übergebenes Modell, eine ältere `.vsd`) ist unabhängig von `canEdit` schreibgeschützt.
+- `readOnly` (boolean) ist eine eigene Einschränkung: `true` macht die Zeichnung schreibgeschützt und hat Vorrang vor `canEdit`; `false` (oder das Weglassen nach `true`) hebt nur diese Einschränkung auf.
 - `document-change` liefert `{ document, dirty, kind }`. `kind` ist `edit`, `undo` oder `redo` für Änderungen dieses Fensters, `remote`, wenn die Änderung eines Mitwirkenden angewendet wurde, und `save` nach `markClean()`.
+- `dirty-change` (boolean) wird ausgelöst, wenn die Zeichnung geändert oder wieder unverändert wird, einmal pro Übergang: die erste Bearbeitung nach einem Speichern, `markClean()` oder ein Rückgängigmachen bis zum gespeicherten Stand.
+- `mode-change` (`'edit' | 'view'`) wird ausgelöst, wenn die Zeichnung bearbeitbar oder schreibgeschützt wird. Sie folgt der wirksamen Berechtigung (`canEdit`, `readOnly`, `customization.capabilities.edit`, einer Rolle `viewer` bei der Zusammenarbeit, einer schreibgeschützten Cloud-Datei, einer zu großen Zeichnung zum Bearbeiten) und davon, ob die geöffnete Zeichnung eine bearbeitbare Quelle hat. Es ist derselbe Wert wie `mode` der Bausteine.
+- `theme` (`'light' | 'dark' | 'auto'`) und `themeColors` (`VisioThemeColors | null`) gestalten nur diesen Viewer: ein begrenztes `data-office-theme` und Überschreibungen `--vv-*` als Inline-Stil. Siehe [Design](/de/theming#the-theme-and-themecolors-properties).
 - `markClean()` (auf `viewer.controller` und auf den Bausteinen) erklärt den aktuellen Inhalt für gespeichert. Ein Host, der `exportVsdx()` selbst speichert, ruft es danach auf: `edit.dirty` wird `false`, ein `document-change` der Art `save` wird ausgelöst, und spätere Bearbeitungen und Rückgängig-Schritte werden ab diesem Punkt gemessen. Bei einer Zeichnung, die nicht zurückgespeichert werden kann, bewirkt es nichts.
 - Während eines interaktiven Zooms (Strg+Mausrad, Zusammenziehen mit zwei Fingern, der Zoomregler, die Tasten + und -) wird die Zeichnung als Vorschau skaliert; der Zoom wird angewendet, sobald die Eingabe 300 ms pausiert, die Geste endet oder ein Zeigerdruck oder ein Bildlauf die gerenderte Seite braucht. Erst dann feuert `zoom-change` (der neue Zoom), einmal pro Geste, mit dem Zoom am Ende der Geste; bis dahin enthalten die Eigenschaft `zoom` und der Controller-Zustand noch den Zoom vom Beginn der Geste, bis zu 300 ms hinter dem, was der Benutzer sieht.
 - `collaboration` (`VisioCollaborationOptions | null`) teilt die geöffnete Zeichnung in einem Raum, solange sie gesetzt ist. `collaboration-change` liefert einen `CollaborationState`, wenn das Teilen beginnt oder endet und sich Status, Synchronisierung oder Teilnehmer ändern. Am Element (`viewer.element` eines Handles) liest `collaborationState` den aktuellen Zustand, und `reconnectCollaboration()` und `stopCollaboration()` wirken darauf. Siehe [Zusammenarbeit](/de/collaboration).
@@ -249,24 +253,30 @@ Registerkarte darf nicht die ID einer eingebauten Registerkarte verwenden
 
 ## Anpassung {#customization}
 
-`customization` nimmt ein `VisioCustomization`-Objekt entgegen, den gemeinsamen Vertrag von `ooxml-core/embedding`, den auch die anderen Editoren verwenden. Jedes Binding reicht es als Prop bzw. Input `customization` weiter. Es wird angewendet, wenn sich die Objektidentität ändert; halten Sie es daher stabil. `null` stellt die Standardwerte wieder her.
+`customization` nimmt ein einziges Objekt `VisioCustomization` entgegen, den gemeinsamen Vertrag von `ooxml-core/embedding`, den auch Word, Excel und PowerPoint verwenden. Es ist eine Eigenschaft des Elements und eine Prop (Input) jedes Framework-Bindings:
 
-```ts
+```tsx
 const customization = {
 	capabilities: { export: false, print: false, copy: false },
-	backstage: { extraPages: [{ id: 'policies', label: 'Policies', render: 'acme-policies' }] },
+	backstage: {
+		extraPages: [{ id: 'policies', label: 'Policies', render: 'acme-policies' }],
+	},
 	contextMenu: {
 		extraCommands: [{ id: 'send', label: 'Send to chat', onSelect: ({ shapes }) => send(shapes) }],
 	},
 };
+
+<VisioViewer customization={customization} />;
 ```
 
-- `capabilities`: `false` entfernt jeden Weg zur Funktion (`edit`, `open`, `save`, `export`, `print`, `share`, `settings`, `copy`, `comment`, `find`): Menüband, Seiten im Datei-Register, Menüs und Tastenkürzel. `hiddenActions` bleibt unverändert; beide werden vereinigt.
-- `ribbon.hiddenTabs`: native Registerkarten, die entfernt werden (auch kontextbezogene). `file` entfernt die Registerkarte Datei samt Backstage in jeder Breite: keine Zugriffstaste (Alt, F) und kein anderer Weg öffnet sie, und eine offene Backstage wird geschlossen. Speichern über die Schnellzugriffsleiste, `storage` und `file-command` funktionieren weiter, sofern keine Capability sie entfernt. Host-Registerkarten (`ribbonAddIns`) sind nicht betroffen.
-- `backstage.extraPages`: Host-Seiten `{ id, label, group?, order?, render }` im Datei-Register, nach den eingebauten Seiten ihrer Gruppe. `render` ist eine Mount-Funktion, ein Custom-Element-Tag oder `{ element, properties }` und erhält einen `VisioRegionContext`.
-- `contextMenu.extraCommands`: Host-Befehle `{ id, label, icon?, group?, when?, disabled?, onSelect }` oberhalb (`top`, Standard) oder unterhalb (`bottom`) der eingebauten Einträge. `onSelect` läuft nach dem Schließen des Menüs mit einem `VisioMenuContext`. Beschriftungen werden unverändert angezeigt (lokalisieren Sie sie selbst).
+| Feld                        | Wirkung                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `capabilities`              | `false` entfernt jeden Weg zur Fähigkeit (`VISIO_CAPABILITY_IDS`): `edit` (schreibgeschützt, was `canEdit` auch sagt), `open` (Neu, Öffnen), `save` (Speichern, Speichern unter), `export`, `print`, `share`, `settings` (Optionen), `copy` (Ausschneiden, Kopieren und ihre Tasten), `comment` (Neuer Kommentar, Kommentar hinzufügen) und `find` (Suchen, Ersetzen). Seiten des Datei-Reiters sowie Befehle des Menübands und der Menüs werden ausgeblendet, und die passenden Aktionen werden abgelehnt.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `ribbon.hiddenTabs`         | Native Registerkarten des Menübands, die entfernt werden (`VISIO_RIBBON_TAB_IDS`), kontextbezogene eingeschlossen. `file` entfernt die Registerkarte Datei und ihre Backstage in jeder Breite: Weder eine Zugriffstaste (Alt, F) noch ein anderer Weg in der Oberfläche öffnet sie, `openBackstage()` tut nichts, solange sie ausgeblendet ist, und eine offene Backstage schließt sich und gibt den Fokus an das Menüband zurück. Speichern über die Schnellzugriffsleiste, `storage` und `file-command` funktionieren weiter, sofern keine Fähigkeit sie entfernt. Eine ausgeblendete ausgewählte Registerkarte übergibt an die erste verbleibende; Host-Registerkarten (`ribbonAddIns`) sind nicht betroffen. Das Signatur-Abzeichen und die Meldungsleiste zeigen den Prüfstand weiterhin als Klartext, und „Was möchten Sie tun?“ lässt Befehle aus, die nur auf ausgeblendeten Registerkarten liegen. Änderungen wirken zur Laufzeit je Instanz. |
+| `backstage.extraPages`      | Host-Seiten des Datei-Reiters `{ id, label, group?, order?, render }` nach den eingebauten Seiten ihrer Gruppe. `render` ist eine Mount-Funktion `(container, context) => cleanup \| { update, destroy }`, ein Custom-Element-Tag oder `{ element, properties }`. Sie wird beim ersten Anzeigen der Seite gemountet, erhält einen `VisioRegionContext` (`viewer`, `locale`, `canEdit`, `pageIndex`, `pageCount`, `close`) und wird abgebaut, wenn die Seite entfernt wird.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `contextMenu.extraCommands` | Host-Befehle `{ id, label, icon?, group?, when?, disabled?, onSelect }` in den Form- und Seitenmenüs, oberhalb (`top`, Standard) oder unterhalb (`bottom`) der eingebauten Einträge. `onSelect` erhält einen `VisioMenuContext` (`target`, `pageIndex`, `pageId`, `shapes`). Beschriftungen werden wie angegeben angezeigt.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
-`edit: false` ist eine eigene Schreibsperre neben dem schreibgeschützten Schalter des Hosts und einer Zusammenarbeitsrolle `viewer`: Keine hebt eine andere auf. Capabilities sind eine UI-Richtlinie, kein Dokumentschutz. Das Ersetzen von Bereichen (Optionsdialog, Bereiche) wird für Visio noch nicht angeboten. Alle Produkte im Überblick: [Einbettungsleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md).
+Das Objekt wird angewendet, sobald sich seine Identität ändert; halten Sie es daher stabil. Wie bei den anderen Props behält es bei einer partiellen Aktualisierung seinen aktuellen Wert, wenn Sie es weglassen; übergeben Sie `null`, um die Standardwerte wiederherzustellen. `edit: false` ist eine eigene Sperre neben `canEdit`, `readOnly` und einer Rolle `viewer` bei der Zusammenarbeit: Keine von ihnen hebt eine andere auf, und das Verlassen eines Raums lässt sie bestehen. Fähigkeiten sind eine Richtlinie der Oberfläche, kein Schutz des Dokuments. Das Ersetzen eingebauter Bereiche (der Dialog Optionen, die Bereiche) wird für Visio noch nicht angeboten. Alle Produkte nebeneinander sind im [Einbettungsleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md) abgebildet.
 
 ## Vom Host verwalteter Speicher und Dateibefehle {#host-owned-storage-and-file-commands}
 
@@ -463,15 +473,15 @@ Steuerelemente oder ein Wechsel der Absicht bricht die ausstehende Operation ab.
 
 ## Experimentelle lokale Nur-Text-Bearbeitung {#experimental-local-plain-text-editing}
 
+Bleibt experimentell. Es fehlen: das native Wiederöffnen der von Visio gespeicherten Referenz über COM (die Prüfung hing am 2026-10-09), Nachweise am Referenzkorpus, Rich Text und Felder, die abgelehnt werden.
+
 Nach `load(bytesOrBlob)` wählen Sie eine lokale Form aus und nutzen die
 gemeinsamen Textsteuerelemente, oder Sie rufen `replacePlainText(pageId, shapeId, text)`
 an einem beliebigen eingehängten bzw. nativen Handle auf. `undo()` und `redo()`
 nutzen den begrenzten Dokumentverlauf; `cancelEdit()` bricht ausstehende Arbeit
 ab. Alle sechs Adapter leiten dieselben Methoden und das Ereignis
-`document-change` weiter, dessen Detail `{ document, dirty, kind }` (kind `edit`, `undo` oder `redo` sowie `remote` und `save`; siehe oben)
-lautet. Prüfen Sie `controller.state.edit` auf Quellverfügbarkeit, Beschäftigt-
-und Geändert-Status, Verfügbarkeit von Rückgängig/Wiederholen, Kürzung des
-Verlaufs, Fehler und Diagnosen.
+`document-change` weiter, dessen Detail `{ document, dirty, kind }` ist (kind `edit`, `undo` oder `redo` sowie `remote` und `save`; siehe oben).
+Prüfen Sie `controller.state.edit` auf Quellverfügbarkeit, Beschäftigt- und Geändert-Status, Verfügbarkeit von Rückgängig/Wiederholen, Kürzung des Verlaufs, Fehler und Diagnosen.
 
 Quellbasierte VSDX-Dokumente, die der Viewer geladen oder erstellt hat, lassen
 sich bearbeiten oder als VSDX exportieren.
@@ -506,6 +516,8 @@ Wiederöffnen decken bestimmte aufgezeichnete Fälle ab und stehen im
 [Verifikationsprotokoll](/verification); sie belegen keine allgemeine Treue.
 
 ## Formatierung und Anordnung {#experimental-formatting-and-arrangement}
+
+Stabiler Umfang: die Befehle `format-text`, `format-shape` und `reorder-shape` für gewöhnliche lokale Blattformen und für Master-Instanzen mit einer einzigen Form, wie unten aufgeführt. Native Nachweise: Visio 16.0 öffnete jedes aufgezeichnete Ergebnis ohne Reparatur, las jede zwischengespeicherte Zelle zurück, berechnete die Formeln neu und speicherte eine Kopie (`evidence/native-edit-families-full-2026-10-29.json`, Fälle `formatting`, `arrangement`, `master-instance-format`, `master-instance-arrange`; [Verifikationsprotokoll](/verification)). Grenzen: eine Visio-Version und ein Rechner, kein Pixelvergleich mit Visio-Renderings, Gruppen, Ebenen und verklebte Verbinder außerhalb des Zulassungsumfangs von Ausrichten und Position. Alles außerhalb des aufgeführten Umfangs wird abgelehnt und niemals angenähert. Die Form dieser Befehle ist durch `src/core/visio/public-surface.test.ts` und die Typen `VisioEdit` unter der [Stabilitätsrichtlinie](../../project/stability.md) festgelegt.
 
 Das Menüband Start und `applyEdits()` teilen sich die Befehle `format-text`,
 `format-shape` und `reorder-shape`. Die Textformatierung umfasst gespeicherte
@@ -571,99 +583,96 @@ Bearbeitungen.
 
 ## Duplizieren {#experimental-duplication}
 
+Stabiler Umfang: `duplicate-shapes` für gewöhnliche lokale 2D-Blätter, Master-Instanzen, Linien und Verbinder sowie eine Form, an die Verbinder verklebt sind. Ein Verbinder-Master mit einer einzigen Wurzel behält seine Geometrie und seine Unterformen. Kopien, die einen dynamischen Verbinder kreuzen, erhalten die Sprungstellen der Seite. Die rechtwinklige Kreuzung ist in `src/core/visio/__fixtures__/native-connector-copy-drop.json` festgehalten. Parallele und deckungsgleiche Verläufe können sich weiterhin vom Layout von Visio unterscheiden. Der Befehl wendet den mitgelieferten Versatz an, auch für einen einzelnen verklebten dynamischen Verbinder. Lokal gezeichnete Gruppen, gezeichnete Formen auf Ebenen, fremde Inhalte und ein Verbinder, der mit seinem Klebeziel ausgewählt ist, bleiben außerhalb des Duplizierens.
+
+**Verklebung.** Wie bei Visio behält eine Kopie einer verklebten Linie ihre Endpunkte und verliert ihre Verklebung: Es werden keine Connect-Zeilen geschrieben, Endformeln werden zu einfachen Werten (ein Schablonen-Verbinder behält seine `_WALKGLUE`-Formeln, und seine Auslöser nennen das eigene Blatt der Kopie). Das Kopieren einer Form, an die Verbinder verklebt sind, lässt die Verbinder beim Original. Das Verschieben oder Ändern der Größe einer verklebten Form folgt ihren Verbindern (das Wandern der Verklebung bei rechtwinkligen dynamischen Verbindern von Visio, Punktverklebung bei gezeichneten Linien); Formen ohne Verbindungspunkte lassen den Verbinder entlang der gemeinsamen Ausdehnung schweben, wie Visio es tut.
+
 `duplicateSelection(): Promise<void>` am Controller und an jedem eingehängten
 bzw. nativen Handle dupliziert zugelassene ausgewählte Formen der aktuellen
 Seite. Das Einfügen-Menü auf der Registerkarte Start, das Kontextmenü der Form,
-„Sagen Sie mir, was Sie tun möchten“ und Strg+D rufen dieselbe Methode auf.
-Texteingaben behalten ihr natives Tastaturverhalten. Das Duplizieren nutzt nicht
-die System-Zwischenablage.
+„Was möchten Sie tun?“ und Strg+D rufen dieselbe Methode auf. Texteingabefelder
+behalten ihr natives Tastaturverhalten. Duplizieren verwendet nicht die
+Systemzwischenablage.
 
 Der Kern-Helfer `visioDuplicateCommand(page, selectedIds)` erzeugt einen
 Quellbefehl `duplicate-shapes` mit neuen seitenlokalen IDs. Kopien behalten
 Quell-XML, gemischten Text und Stapelreihenfolge, erhalten neue Namen ohne
-kopierte eindeutige IDs und werden um 0,33 Zeichnungszoll nach rechts und unten
-verschoben. Die Quellvalidierung lässt derzeit lokale, unverklebte
-2D-Blattformen zu und schließt Master, Gruppen, Fremdinhalte, Ebenen, mehrdeutige
-Identitäten und nicht unterstützte Abhängigkeiten aus. Pin-Schutz und betroffene
-Formel-Caches werden geprüft, bevor eine Quelländerung angenommen wird.
+kopierte eindeutige IDs und werden 0,33 Zeichnungszoll nach rechts und nach unten
+verschoben. Die Quellvalidierung prüft außerdem mehrdeutige Identitäten und
+nicht unterstützte Abhängigkeiten. Pin-Schutz und betroffene Formel-Caches werden
+geprüft, bevor eine Quelländerung angenommen wird.
 
-Die entstandenen Kopien werden in einem atomaren Verlaufsschritt zur Auswahl.
-Rückgängig stellt die ursprüngliche Auswahl wieder her, Wiederholen die Kopien,
-sofern keine neuere Auswahl- oder Seitenaktion dies verdrängt. Fehlgeschlagene,
-abgebrochene oder überholte Operationen können Quellbytes oder Auswahl nicht
-teilweise ändern. Die gewöhnlichen Ereignisse `selection-change` und
-`document-change` machen das akzeptierte Ergebnis dem nativen Framework-Zustand
-zugänglich.
+Die entstandenen Kopien werden in einem einzigen atomaren Verlaufsschritt zur
+Auswahl. Rückgängig stellt die ursprüngliche Auswahl wieder her, und Wiederholen
+stellt die Kopien wieder her, sofern keine neuere Auswahl- oder Seitenaktion sie
+ersetzt. Fehlgeschlagene, abgebrochene oder ersetzte Vorgänge können Quellbytes
+oder die Auswahl nicht teilweise ändern. Die gewöhnlichen Ereignisse
+`selection-change` und `document-change` machen das angenommene Ergebnis für den
+nativen Zustand des Frameworks sichtbar.
 
 ## Experimentelle Formen-Zwischenablage {#experimental-shape-clipboard}
 
-Jedes eingehängte bzw. native Handle stellt `copySelection()`, `cutSelection()`
-und `pasteSelection()` bereit, die jeweils `Promise<void>` liefern. Rufen Sie sie
-aus einer Benutzergeste auf, damit der Browser den Zugriff auf die
-Zwischenablage gewähren kann. Start, Kontextmenüs, „Sagen Sie mir, was Sie tun
-möchten“ und Strg/Meta+C, X und V nutzen denselben gemeinsamen Adapter.
-Texteingaben behalten das native Zwischenablageverhalten. Fehler der
-Zwischenablage erscheinen im Viewer, ohne Quellbytes, Verlauf oder Auswahl zu
-ändern. Ausschneiden schreibt in die Zwischenablage, bevor gelöscht wird; verhindert
-ein Schutz das Löschen, bleiben die kopierten Formen in der Zwischenablage, und der
+Bleibt experimentell. Es fehlen: native Nachweise für das Einfügen über Seiten und Dokumente hinweg, skalierte Seiten und die Einfüge-Kaskade (aufgezeichnet ist nur ein Fall auf derselben Seite mit `captureVisioClipboard` und danach `paste-shapes`) sowie eine Entscheidung über das Übertragungsformat.
+
+Jeder eingehängte bzw. native Handle stellt `copySelection()`, `cutSelection()` und
+`pasteSelection()` bereit, die jeweils `Promise<void>` zurückgeben. Rufen Sie sie aus einer
+Benutzergeste auf, damit der Browser den Zugriff auf die Zwischenablage gewährt.
+Start, Kontextmenüs, „Was möchten Sie tun?“ und Strg/Meta+C, X und V verwenden
+denselben gemeinsamen Adapter. Texteingabefelder behalten das native Verhalten der
+Zwischenablage. Fehler der Zwischenablage erscheinen im Viewer, ohne Quellbytes, Verlauf
+oder Auswahl zu ändern. Ausschneiden schreibt zuerst in die Zwischenablage, bevor gelöscht wird;
+verhindert der Schutz das Löschen, bleiben die kopierten Formen in der Zwischenablage, und der
 Viewer meldet, dass sie nicht ausgeschnitten werden konnten.
 
-Die Nutzlast ist begrenzter `text/plain`-Text mit dem Marker
-`OOXML-VISIO-SHAPES/1`. Sie enthält das erfasste Form-XML und den benötigten
-Quellkontext, sodass das Bearbeiten oder Ausschneiden der Originale den
-kopierten Inhalt nicht ungültig macht. Das Einfügen liest immer die aktuelle
-System-Zwischenablage; es verwendet nicht stillschweigend eine interne frühere
-Kopie wieder. Native Zwischenablageformate von Microsoft Visio, beliebiger Text,
-Bilder und Inhalte einfügen sind nicht unterstützt. Eingefügte Formen erhalten
-neue IDs und Namen sowie einen Versatz von 0,33 Zeichnungszoll nach rechts und
-unten. Wiederholtes Einfügen nutzt denselben Versatz; die native Kaskade beim
-Einfügen und die seitenübergreifende Platzierung sind nicht belegt.
+Die Nutzlast ist `text/plain` mit begrenzter Größe und der Markierung `OOXML-VISIO-SHAPES/1`. Sie
+enthält das erfasste Form-XML und den nötigen Quellkontext, sodass das Bearbeiten oder Ausschneiden
+der Originale den kopierten Inhalt nicht ungültig macht. Das Einfügen liest immer die aktuelle
+Systemzwischenablage; es verwendet nicht stillschweigend eine interne frühere Kopie wieder.
+Native Zwischenablage-Formate von Microsoft Visio, beliebiger Text, Bilder und „Inhalte einfügen“ (Spezial)
+werden nicht unterstützt. Eingefügte Formen erhalten neue IDs und Namen sowie einen Versatz
+von 0,33 Zeichnungszoll nach rechts und nach unten. Wiederholtes Einfügen verwendet denselben
+Versatz; eine native Einfüge-Kaskade und die Platzierung über Seiten hinweg sind nicht belegt.
 
-Der erste unterstützte Umfang sind gewöhnliche lokale, unverklebte
-2D-Blattformen mit übereinstimmenden Schrift-, Stil- und Design-Definitionen
-des Dokuments sowie übereinstimmenden Seiteneinstellungen, Ordnungszahl,
-Hintergrundkontext und Zeichnungsverhältnis. Verweise müssen innerhalb der
-kopierten Auswahl bleiben. Gruppen, Master, Ebenen, Fremdinhalte, Fragmente mit
-Beziehungen, nicht unterstützte Formeln und der Ressourcenimport bleiben
-abgelehnt. Der Kern validiert die gesamte Nutzlast vor einer atomaren
-Quellbearbeitung. Das Einfügen wählt seine Kopien aus und teilt sich mit
-Duplizieren die Regeln für begrenzten Verlauf und Auswahlabsicht.
+Der erste unterstützte Umfang sind gewöhnliche lokale, nicht verklebte 2D-Blätter mit
+passenden Schrift-, Stil- und Designdefinitionen des Dokuments sowie den Seiteneinstellungen,
+der Ordinalzahl, dem Hintergrundkontext und dem Zeichnungsverhältnis. Verweise müssen innerhalb
+der kopierten Auswahl bleiben. Gruppen, Master, Ebenen, fremde Inhalte, Fragmente mit Beziehungen,
+nicht unterstützte Formeln und der Import von Ressourcen bleiben abgelehnt. Der Kern prüft die
+gesamte Nutzlast, bevor eine atomare Quellbearbeitung erfolgt. Das Einfügen wählt seine Kopien aus
+und teilt sich den begrenzten Verlauf und die Auswahlregeln des Duplizierens.
 
-`controller.state.clipboard` stellt den unveränderlichen Zustand `ready`,
-`preparing` und `error` über das bestehende reaktive Abonnement des jeweiligen
-Frameworks bereit. Die Quellerfassung läuft in einem abbrechbaren Worker und
-wird durch Änderungen von Auswahl, Seite, Sichtbarkeit oder Dokument ungültig.
-Hosts mit eigenem Zwischenablage-Transport können am Controller
-`captureClipboardToken()`, `prepareClipboardSelection(token)`,
-`getPreparedClipboard(token)`, `cutPreparedSelection(token)` und
-`pasteClipboardText(text, token)` verwenden. Tokens lehnen veraltete Aktionen
-ab. Der DOM-freie Kern exportiert `captureVisioClipboard`,
-`serializeVisioClipboard`, `deserializeVisioClipboard`, die Bearbeitung
-`paste-shapes` und den Befehlsbauer `visioPasteCommand(page, clipboard, offset?)`.
+`controller.state.clipboard` stellt unveränderliche Zustände `ready`, `preparing` und `error` über die
+bestehende reaktive Abonnierung jedes Frameworks bereit. Die Erfassung der Quelle läuft in einem
+abbrechbaren Worker und wird durch Änderungen an Auswahl, Seite, Sichtbarkeit oder Dokument ungültig.
+Hosts mit eigenem Transportweg für die Zwischenablage können am Controller `captureClipboardToken()`,
+`prepareClipboardSelection(token)`, `getPreparedClipboard(token)`, `cutPreparedSelection(token)` und
+`pasteClipboardText(text, token)` verwenden. Tokens weisen veraltete Aktionen zurück.
+Der DOM-freie Kern exportiert `captureVisioClipboard`, `serializeVisioClipboard`,
+`deserializeVisioClipboard`, die Bearbeitung `paste-shapes` und den Befehlsersteller
+`visioPasteCommand(page, clipboard, offset?)`.
 
 ## Geometriebearbeitung {#experimental-geometry-editing}
 
-Die gemeinsamen Geometrie-Steuerelemente bieten Rechteck erstellen, Verschieben,
-Größe ändern und sicheres Löschen. Jedes native bzw. eingehängte Framework-Handle
-leitet außerdem `applyEdits(edits: readonly VisioEdit[])` für einen atomaren
-Stapel über denselben Worker, Verlauf und Abbruchpfad weiter.
+Stabiler Umfang: Erstellen, Verschieben, Größe ändern (mit Anker), Drehen, Spiegeln, Endpunkte von Linien und sicheres Löschen auf lokalen Formen, Master-Instanzen mit einer einzigen Form, Gruppen (Größe ändern mit Anker, Drehen) sowie verklebte Formen mit ihren Verbindern. Native Nachweise: die Fälle `geometry-*`, `multi-selection-resize`, `group-resize`, `master-instance-move`, `master-instance-resize`, `glue-move-*`, `glue-resize-target`, `glue-delete-line` sowie die Befunde zum Löschen `evidence/native-delete-freeze-2026-10-29.json` und `native-delete-error-2026-10-29.json` (Visio friert eine Zelle, die eine gelöschte Form gelesen hat, auf ihr letztes Ergebnis ein; der Kern tut dasselbe). Grenzen: Formeln, die der Kern nicht auswerten kann, lehnen eine Bearbeitung nur ab, wenn die Bearbeitung sie erreicht; das Routing von Verbindern ist die in den Nachweisen festgehaltene Teilmenge des Verklebens, nicht der Router von Visio, und vertikale schwebende Ausrichtung und nicht aufgeführte Layouts sind ungeprüft; eine Visio-Version.
 
-Start > Textwerkzeug und Einfügen > Textfeld nutzen denselben gemeinsamen
-Entwurf eines Textfelds fester Größe. Ziehen Sie über leeren Seitenraum, geben
-Sie Nur-Text ein und nutzen Sie dann „Textfeld hinzufügen“ oder Strg/Meta+Eingabe;
-Escape bricht ab. Leere Entwürfe erzeugen keine Quellformen; beabsichtigte
-Leerzeichen und Zeilenumbrüche bleiben erhalten. Ein Klick mit dem Textwerkzeug
-auf eine bestehende Form wählt sie aus und blendet die vorhandenen
-Textbearbeitungs-Steuerelemente ein. Das Zeichnen von Rechtecken, Ellipsen und
-Linien nutzt denselben abgesicherten Erstellungs-Lebenszyklus. Ihre interne
-Controller-Transaktion erfasst vor dem Zeichnen Quelle, Seite, geordnete
-Auswahl, Zoom und Sichtbarkeitsabsicht, prüft diese Absicht vor der
-Quellannahme und wählt erstellte Formen im selben Rückgängig-Schritt aus. Eine
-neuere Absicht oder das Entsorgen verdrängt eine ausstehende Erstellung. Interne
-Erstellungs-Tokens sind keine zusätzliche native Binding-API.
+Die gemeinsamen Geometriesteuerelemente bieten Rechteck erstellen, Verschieben, Größe ändern und
+sicheres Löschen. Jeder native bzw. eingehängte Framework-Handle leitet außerdem
+`applyEdits(edits: readonly VisioEdit[])` für einen atomaren Stapel über denselben Worker, Verlauf
+und Abbruchpfad weiter.
 
-Alle sechs öffentlichen Handles akzeptieren den neuen gewöhnlichen Befehl über
-`applyEdits()`:
+Menüband Start > Textwerkzeug und Einfügen > Textfeld verwenden denselben gemeinsamen Entwurf
+für ein Textfeld mit fester Größe. Ziehen Sie auf eine leere Stelle der Seite, geben Sie Klartext ein
+und verwenden Sie dann „Textfeld hinzufügen“ oder Strg/Meta+Eingabe; Escape bricht ihn ab. Leere
+Entwürfe erzeugen keine Quellformen; beabsichtigte Leerzeichen und Zeilenumbrüche bleiben erhalten.
+Ein Klick auf eine vorhandene Form mit dem Textwerkzeug wählt sie aus und zeigt die vorhandenen
+Steuerelemente zur Textbearbeitung. Das Zeichnen von Rechteck, Ellipse und Linie nutzt denselben
+abgesicherten Erstellungsablauf. Ihre interne Transaktion des Controllers erfasst vor dem Zeichnen
+Quelle, Seite, geordnete Auswahl, Zoom und die Absicht zur Sichtbarkeit, prüft diese Absicht vor der
+Annahme der Quelle und wählt die erstellten Formen im selben Verlaufsschritt aus. Eine neuere Absicht
+oder das Verwerfen ersetzt eine ausstehende Erstellung. Interne Erstellungs-Tokens sind keine
+zusätzliche API der nativen Bindings.
+
+Alle sechs öffentlichen Handles akzeptieren den neuen gewöhnlichen Befehl über `applyEdits()`:
 
 ```ts
 await handle.applyEdits([
@@ -680,23 +689,21 @@ await handle.applyEdits([
 ]);
 ```
 
-Text ist erforderlich. Der gespeicherte Standard-Textstil liefert die anfängliche
-Zeichenformatierung. Explizites `FillPattern=0` und `LinePattern=0` machen das
-neue Feld farblos; das Ändern allein der Linienfarbe aktiviert keine Kontur.
-Das Erstellen von Entwürfen fester Größe belegt weder native Standardwerte des
-GUI-Textwerkzeugs noch automatische Textgrößenanpassung oder die Bearbeitung von
-Rich-Text-Inhalten. Das generische `applyEdits()` behält sein bestehendes
-Auswahlverhalten; das gemeinsame Zeichenwerkzeug verantwortet die Auswahl
-erstellter Formen. Native Nachweise decken 24 gespeicherte API-Fälle mit festen
-Feldern bei drei Zeichnungsmaßstäben ab, unter Verwendung der Standard- und
-benutzerdefinierten Stile Text Only/Arial 18 pt, wobei die Kern-Ausgaben in
-Visio wieder geöffnet wurden. Diese Fälle mit gespeicherten Stilen messen keine
-interaktiven GUI-Standardwerte; siehe das [Verifikationsprotokoll](/verification).
+Text ist erforderlich. Der gespeicherte Standardstil für Text liefert die anfängliche Zeichenformatierung.
+Ausdrückliches `FillPattern=0` und `LinePattern=0` machen das neue Feld ohne Farbfläche; das Ändern
+allein der Linienfarbe aktiviert keine Kontur. Das Erstellen mit fester Größe legt keine nativen
+Standardwerte des GUI-Textwerkzeugs, keine automatische Textgrößenanpassung und keine Bearbeitung von
+Rich-Text-Inhalten fest. Das generische `applyEdits()` behält sein bestehendes Auswahlverhalten; das
+gemeinsame Zeichenwerkzeug bestimmt die Auswahl der erstellten Form. Die nativen Nachweise decken 24
+gespeicherte Fälle mit fester Feldgröße bei drei Zeichnungsmaßstäben ab, mit Standardstilen und
+eigenen Stilen Nur Text/Arial 18 pt, wobei die Ausgaben des Kerns in Visio wieder geöffnet wurden.
+Diese Fälle mit gespeichertem Stil messen keine interaktiven GUI-Standardwerte; siehe das
+[Verifikationsprotokoll](/verification).
 
-Einfügen > Neue Seite läuft über den bestehenden quellbasierten Befehl zum
-Einfügen von Seiten und wählt dann die neue Seite aus. Es teilt sich Einfügeverhalten,
-Rückgängig/Wiederholen und Quellzulassung mit der Seitenleiste; dies fügt keine
-vorlagenbasierte Seitenerstellung hinzu.
+Einfügen > Neue Seite läuft über den bestehenden quellgestützten Befehl zum Einfügen einer Seite und
+wählt danach die neue Seite aus. Er teilt sich das Verhalten der Seitenleiste beim Einfügen,
+Rückgängig/Wiederholen und die Zulassung der Quelle; dies fügt keine auf Schablonen gestützte
+Seitenerstellung hinzu.
 
 ```ts
 await handle.applyEdits([
@@ -714,39 +721,34 @@ await handle.applyEdits([
 ]);
 ```
 
-Koordinaten sind Positionen des Drehpunkts in Zeichnungszoll, Ursprung unten
-links, nach oben positiv. Die Größenänderung hält den Pin fest, sofern der
-Befehl nicht `anchor: { x, y }` enthält. Jede Anker-Koordinate ist `0`, `0.5`
-oder `1` und bezeichnet den festen Punkt in den normalisierten, nach oben
-gerichteten lokalen Breiten- und Höhengrenzen der Form. Zum Beispiel hält
-`{ x: 0, y: 0 }` die lokale linke untere Ecke fest. Die verankerte Größenänderung
-hat einen eigenen Quellnachweis für lokale Pins, betroffene Caches und feste
-Dreh- bzw. Spiegelungswerte. IDs sind explizit. Bestehende zugelassene lokale
-2D-Formen der obersten Ebene können bearbeitet werden, auch solche, die von
-anderen Erzeugern importiert wurden. Der Kern wertet unterstützte betroffene
-numerische ShapeSheet-Abhängigkeiten aus und erhält unberührte ZIP-Nutzlasten.
-Der Viewer verändert XML nie selbst.
+Koordinaten sind Positionen des Drehpunkts in Zeichnungszoll mit Ursprung unten links und
+Richtung nach oben. Beim Ändern der Größe bleibt der Drehpunkt fest, sofern der Befehl nicht
+`anchor: { x, y }` enthält. Jede Ankerkoordinate ist `0`, `0.5` oder `1` und kennzeichnet den
+festen Punkt in den normalisierten, nach oben gerichteten lokalen Breiten- und Höhengrenzen der
+Form. `{ x: 0, y: 0 }` hält zum Beispiel die lokale untere linke Ecke fest. Das Ändern der Größe
+mit Anker hat einen eigenen Quellnachweis für lokale Pins, betroffene Caches sowie feste
+Dreh- und Spiegelwerte. IDs sind explizit. Bestehende zugelassene lokale 2D-Formen der obersten
+Ebene können bearbeitet werden, auch Formen, die aus anderen Erzeugern importiert wurden. Der Kern
+wertet unterstützte betroffene numerische ShapeSheet-Abhängigkeiten aus und bewahrt unberührte
+ZIP-Nutzlasten. Der Viewer verändert das XML nie selbst.
 
-Dies ist eine schmale zugelassene Teilmenge. Master, Gruppen und Fremdformen,
-Verbinder und Klebungen, unsicherer Schutz bzw. unsichere Umleitung, nicht
+Dies ist ein eng zugelassener Teilbereich. Master, Gruppen und fremde Formen,
+Verbinder und Verklebung, unsicherer Schutz oder unsichere Umleitung, nicht
 unterstützte betroffene Formeln, mehrdeutige Paketabhängigkeiten und das Löschen
-referenzierter Formen schlagen mit einem sichtbaren Fehler fehl. Relative
-Liniengeometrie wird skaliert; absolute Liniengeometrie benötigt eine
-unterstützte Dimensionsabhängigkeit. Den Befehlsvertrag, numerische Limits,
-Ausschlussgründe und nächste Erweiterungen beschreibt die
+einer referenzierten Form schlagen mit einem sichtbaren Fehler fehl. Relative
+Liniengeometrie skaliert; absolute Liniengeometrie benötigt eine unterstützte
+Maßabhängigkeit. Siehe den Kern
 [`src/core/visio/README.md`](https://github.com/ChristopherVR/ooxml/blob/main/src/core/visio/README.md)
-des Kerns. Das [Funktionsverzeichnis](/de/parity) hält die aktuell zugelassene
-Menge fest, die inzwischen auch begrenzte primitive Verschiebungen von
-Master-Instanzen mit expliziten lokalen Pins umfasst.
+für den Befehlsvertrag, numerische Grenzen, Ausschlussgründe und die nächsten Erweiterungen.
+Das [Funktionsverzeichnis](/de/parity) hält den aktuell zugelassenen Umfang fest, der jetzt
+auch begrenzte primitive Verschiebungen von Master-Instanzen mit ausdrücklichen lokalen Pins
+umfasst.
 
-Tests mit generierten bzw. importierten einfachen Formen und ein lokaler
-Chrome-Workflow bestehen. Die 19 akzeptierten Diagramme des öffentlichen Korpus
-lassen derzeit null Geometriebearbeitungen zu, weil sich der Abhängigkeitsbereich
-außerhalb der Seite noch nicht als unabhängig nachweisen lässt. Bei dreizehn
-fehlt außerdem eine geeignete lokale Form. Die praktische Bearbeitungsabdeckung
-für diesen Korpus bleibt blockiert; die nächsten Arbeiten sind ein
-Abhängigkeitsgraph für Paket, Master und Design mit Bereichsbezug und die
-Bearbeitung von Master-Instanzen, gefolgt vom Routing verklebter Endpunkte. Das
-native Wiederöffnen wurde inzwischen für die konkreten Aufzeichnungen zu
-Formatierung und Anordnung im [Verifikationsprotokoll](/verification) verifiziert;
-die allgemeine Treue bleibt unverifiziert.
+Generierte bzw. importierte einfache Formtests und ein lokaler Chrome-Ablauf bestehen. Die 19
+akzeptierten öffentlichen Korpus-Diagramme lassen derzeit null Geometriebearbeitungen zu, weil sich
+der Bereich nicht seitenfremder Abhängigkeiten noch nicht unabhängig belegen lässt. Dreizehn haben
+außerdem keine geeignete lokale Form. Praktische Bearbeitungsabdeckung für diesen Korpus bleibt
+blockiert; die nächste Arbeit ist ein eng gefasster Abhängigkeitsgraph für Paket, Master und Design
+mit der Bearbeitung von Master-Instanzen, gefolgt vom Routing verklebter Endpunkte. Das native
+Wiederöffnen wurde inzwischen für die konkreten Aufzeichnungen zu Formatierung und Anordnung im
+[Verifikationsprotokoll](/verification) verifiziert; die allgemeine Treue bleibt unverifiziert.

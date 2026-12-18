@@ -26,7 +26,20 @@ visio-viewer {
 }
 ```
 
-浅色和深色外观跟随套件主题：查看器默认为浅色，系统偏好深色时则为深色；文档根元素上的 `data-office-theme="light" | "dark"` 属性可强制使用某一种。元素上没有 `theme` 属性；页面上用于切换其他 Office 元素主题的同一开关，也会切换查看器的主题。
+浅色和深色外观跟随套件主题：查看器默认为浅色，系统偏好深色时则为深色；文档根元素上的 `data-office-theme="light" | "dark"` 属性可强制使用某一种，因此页面上用于切换其他 Office 元素主题的同一开关，也会切换查看器的主题。
+
+## `theme` 和 `themeColors` 属性 {#the-theme-and-themecolors-properties}
+
+若要在不影响页面的情况下为单个查看器设置主题，每个绑定都接受两个属性（在元素上也是如此，`theme` 会反映到 `theme` 特性上）：
+
+- `theme`：`'light'`、`'dark'` 或 `'auto'`（默认值）。`light` 和 `dark` 会在查看器自身上设置一个限定范围的 `data-office-theme`，因此共享的 `--office-*` 令牌仅在其内部按该模式解析。`auto` 会移除它设置的范围（绝不会移除你的页面放在元素上的范围），并重新继承页面的主题。在框架绑定中删除该属性即恢复为 `auto`。
+- `themeColors`：以对象形式给出的 `--vv-*` 覆盖项，例如 `{ accent: '#0f6cbd', statusBackground: '#0f6cbd', statusInk: '#fff' }`。键是下面各令牌的驼峰形式（`font`、`background`、`surface`、`secondary`、`ink`、`muted`、`border`、`accent`、`accentSoft`、`accentInk`、`accentText`、`focus`、`danger`、`shadow`、`statusBackground`、`statusInk`）。它们以内联方式设置在元素上，因此在浅色和深色下都会生效；你省略的键仍跟随主题，而 `null` 或 `{}` 会将它们全部移除。包含 `;`、`{` 或 `}` 的值会被忽略。
+
+```tsx
+<VisioViewer theme="dark" themeColors={{ accent: '#c2431f' }} />
+```
+
+更改其中任何一项都不会重新加载图纸、重置缩放，或改动图纸自身的颜色：只有界面外观会重新设置。
 
 默认强调色也因此发生了变化。此前查看器硬编码为 `#3955a3`；现在它读取 `--office-accent`（浅色为 `#2563eb`，深色为 `#6366f1`）。若宿主希望保留原来的颜色，请设置 `--office-accent: #3955a3` 或下文的 `--vv-accent` 覆盖项。
 

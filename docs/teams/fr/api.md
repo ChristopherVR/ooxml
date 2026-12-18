@@ -99,22 +99,46 @@ résultat.
 
 ## Événements
 
-| Événement             | Signification                                                                                         |
-| --------------------- | ----------------------------------------------------------------------------------------------------- |
-| `teams-ready`         | L’élément est prêt.                                                                                   |
-| `teams-open-file`     | Un utilisateur a ouvert un fichier joint. Annulable : `preventDefault()` pour l’ouvrir vous-même.     |
-| `teams-config-change` | L’utilisateur a enregistré de nouveaux paramètres de serveur dans la boîte de dialogue de paramètres. |
+| Événement             | Détail                   | Signification                                                                                           |
+| --------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `teams-ready`         | `{ user }`               | Un client a démarré et connaît l’utilisateur (de nouveau après chaque redémarrage).                     |
+| `teams-open-file`     | `OpenFileDetail`         | Un utilisateur a ouvert un fichier joint. Annulable : `preventDefault()` pour l’ouvrir vous-même.       |
+| `teams-config-change` | `{ config }`             | L’utilisateur a enregistré de nouveaux paramètres de serveur dans la boîte de dialogue de paramètres.   |
+| `teams-client-change` | `{ client }`             | Un client a démarré ou s’est arrêté (`client` vaut `null`).                                             |
+| `teams-status-change` | `{ status, mode }`       | L’état de la connexion a changé (`disconnected`, `connecting`, `connected`, `error`).                   |
+| `teams-error`         | `{ kind, error }`        | `start` : aucun client n’a pu être créé à partir des paramètres ; `connection` : la connexion a échoué. |
+| `teams-signed-in`     | `{ userId, expiresAt? }` | Quelqu’un s’est connecté sur un serveur qui exige des comptes.                                          |
+| `teams-signed-out`    | `{ userId }`             | La personne s’est déconnectée.                                                                          |
+| `teams-session-ended` | `{ userId }`             | Le serveur a mis fin à la session ; l’écran de connexion revient.                                       |
 
-Notations selon l’intégration : `onReady`, `onOpenFile`, `onConfigChange` (React, Solid, Svelte, JS natif) ; `@ready`, `@open-file`, `@config-change` (Vue) ; `(ready)`, `(openFile)`, `(configChange)` (Angular).
+Notations selon l’intégration : les noms des gestionnaires sont listés dans [Comment fonctionnent les liaisons](/fr/bindings#handler-names-per-framework) :
+`onReady` et ainsi de suite (React, Solid, JS natif), `onready` ou `onReady` (Svelte), `@ready`,
+`@open-file` et ainsi de suite (Vue), `(ready)`, `(openFile)` et ainsi de suite (Angular).
+
+## Méthodes
+
+| Méthode                    | Rôle                                                                                                                  |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `getState()`               | L’état affiché, ou `null` tant qu’aucun client ne fonctionne.                                                         |
+| `subscribeState(listener)` | Appelle `listener` à chaque changement et à chaque redémarrage du client, pendant toute la durée de vie de l’élément. |
+| `connect()`                | Relance le client (après `disconnect()`, ou pour se reconnecter immédiatement).                                       |
+| `disconnect()`             | Arrête le client jusqu’à `connect()`.                                                                                 |
+| `openChannel(id)`          | Ouvre un canal ou une discussion comme s’il avait été cliqué ; `false` lorsqu’un aperçu non enregistré l’a retenu.    |
+| `startCall(channelId?)`    | Ouvre un appel sur son écran de pré-connexion.                                                                        |
+| `focusWorkspace()`         | Place le clavier dans la zone de message, ou dans la barre d’application.                                             |
+| `previewContent(detail)`   | Affiche un site web ou un fichier dans le volet d’aperçu.                                                             |
+
+Les liaisons exposent ces méthodes par le [handle](/fr/bindings#the-handle) (`subscribeState` est `subscribe`,
+`openChannel` est `selectChannel`, `focusWorkspace` est `focus`).
 
 ## Le client brut
 
 `createTeams(options)` (le hook brut de chaque intégration) renvoie le client du cœur :
 
 ```ts
-const stop = teams.subscribe(() => render(teams.getState())); // coalesced per tick
+const stop = teams.subscribe(() => render(teams.getState())); // regroupé à chaque tick
 teams.send({ text: 'hello' });
-teams.on('notice', (notice) => show(notice)); // errors a user should see
+teams.on('notice', (notice) => show(notice)); // erreurs à montrer à l’utilisateur
 ```
 
 `getState()` renvoie un `TeamsState` immuable : `status` de la connexion, `channels` avec compteurs de non-lus, `messages`, `files` et `pinned` du canal sélectionné, `people` (présence, y compris les messages de statut), votre propre `presence`, `typing`, l’état de la zone de saisie, les résultats de recherche et `call`. Les actions comprennent `select`, `createChannel`, `send`, `startReply`, `startEdit`, `deleteMessage`, `toggleReaction`, `pinMessage`, `unpinMessage`, `notifyTyping`, `setAvailability(status, duration?)`, `setStatusMessage(message, duration?)`, `setIdleMinutes`, `noteActivity`, `search`, `openCall`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`, `toggleScreenShare`, `toggleHand` et `destroy`. Voir [Architecture](/fr/architecture) pour l’articulation des couches.

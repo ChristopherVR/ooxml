@@ -11,7 +11,7 @@ import { WordEditor } from 'docx-react-viewer';
 <WordEditor documentModel={model} readOnly={false} onDocumentChange={setModel} />;
 ```
 
-`ref` expone `element`, `load(bytes)`, `save()`, `download()`, `markClean()`, `openCloudFile()` y `dirty`.
+`ref` expone el [manejador imperativo](#el-manejador-imperativo): `element`, `load(bytes)`, `save()`, `download()`, `markClean()`, `openCloudFile()`, `dirty`, y los miembros de página, zoom, historial y modo.
 
 Vue:
 
@@ -57,7 +57,7 @@ function DocumentEditor() {
 }
 ```
 
-Solid utiliza las mismas opciones `documentModel`, `readOnly`, `locale`, `onDocumentChange` y `onDocumentError` que el adaptador compartido. Use `editorRef` para obtener los métodos `element`, `load` y `save` del editor montado. El propietario de Solid limpia el editor y sus escuchadores cuando el componente se desmonta.
+Solid utiliza las mismas opciones `documentModel`, `readOnly`, `locale`, `onDocumentChange` y `onDocumentError` que el adaptador compartido. Use `editorRef` para obtener el [manejador](#el-manejador-imperativo) del editor montado. El propietario de Solid limpia el editor y sus escuchadores cuando el componente se desmonta.
 
 Elemento personalizado:
 
@@ -169,5 +169,55 @@ Las demás propiedades se reenvían con su propio nombre, igual en todos los ada
 | `readonly-change`      | `onReadOnlyChange(readOnly)`   | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      |
 | `ribbon-action`        | `onRibbonAction(detail)`       | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
 | `ribbon-customize`     | `onRibbonCustomize(ids)`       | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
+| `document-load`        | `onDocumentLoad(detail)`       | `document-load`        | `documentLoad`        | `ondocumentload`        |
+| `zoom-change`          | `onZoomChange(percent)`        | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
+| `mode-change`          | `onModeChange(detail)`         | `mode-change`          | `modeChange`          | `onmodechange`          |
 
 `file-command` es el único evento cancelable, así que su gestor recibe el propio evento y no su detalle. Llame a `event.preventDefault()` para asumir un comando de archivo (Guardar, Abrir, Nuevo y similares); `event.detail.command` indica cuál es. Los gestores de Vue, Angular y Svelte reciben el mismo objeto `CustomEvent`. Los demás eventos pasan su detalle directamente.
+
+## El manejador imperativo {#el-manejador-imperativo}
+
+Todos los adaptadores exponen un único manejador con los mismos miembros (`EDITOR_HANDLE_KEYS` en el contrato compartido): la `ref` de React, la referencia de plantilla de Vue, la instancia del componente de Angular (`viewChild`), el callback `editorRef` de Solid, las exportaciones del componente de Svelte (`bind:this`) y el objeto que devuelve `mountEditor`. Los bloques de construcción devuelven el mismo manejador como `handle`.
+
+| Miembro                                                  | Tipo                         | Qué hace                                                                                                                  |
+| -------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `element`                                                | `DocxEditorElement`          | El `<docx-editor>` montado, para todo lo que el manejador no envuelve ([API del elemento](/es/api)).                      |
+| `load(bytes)`                                            | `Promise<void>`              | Abre bytes de DOCX, DOC heredado o PDF; después se emite `document-load`.                                                 |
+| `save()`                                                 | `Promise<Blob>`              | El documento guardado. No borra `dirty`; llame a `markClean()` cuando lo haya persistido.                                 |
+| `download(fileName?)`                                    | `Promise<void>`              | Guarda, descarga y marca el documento como limpio.                                                                        |
+| `markClean()`                                            | `void`                       | Declara guardado el contenido.                                                                                            |
+| `openCloudFile(file)`                                    | `Promise<void>`              | Abre un archivo de un `CloudFileProvider`, como hace Archivo > Abrir.                                                     |
+| `dirty`                                                  | `boolean`                    | Cambios sin guardar. Es un getter simple: use `onDirtyChange` (o `dirty` de los bloques de construcción) para reaccionar. |
+| `getPage()`, `getPageCount()`                            | `number`                     | Página y número de páginas del Diseño de impresión (paginación aproximada); `1` sin páginas.                              |
+| `goToPage(page)`, `nextPage()`, `previousPage()`         | `boolean`                    | Se mueve por las páginas del Diseño de impresión; `false` cuando no hay adónde ir.                                        |
+| `getZoom()`, `setZoom(percent)`, `zoomIn()`, `zoomOut()` | `number` / `boolean`         | El zoom en porcentaje, ajustado entre 25 y 200, en pasos de 10.                                                           |
+| `undo()`, `redo()`, `canUndo()`, `canRedo()`             | `boolean`                    | El historial de edición; `false` mientras es de solo lectura, se carga o no hay nada que deshacer o rehacer.              |
+| `getSelection()`                                         | `DocxSelectionRange \| null` | La selección del cuerpo en posiciones de automatización (`getSelectionRange()` en el elemento).                           |
+| `getMode()`, `setMode(mode)`                             | `'edit' \| 'view'`           | El modo de edición efectivo; `setMode` fija el interruptor de solo lectura del host (un bloqueo por rol se mantiene).     |
+| `getView()`, `setView(view)`                             | `DocumentView` / `boolean`   | La vista del documento (`print`, `draft`, `web`, `read`, `outline`, `focus`).                                             |
+
+Antes de que el editor se monte, y después de que se desmonte, todo método lanza `Editor is not mounted` (los asíncronos rechazan la promesa), `markClean()` no hace nada y `dirty` vale `false`. Vue y Angular leen `element` como `undefined` hasta entonces. Ejecute el código que necesite un documento desde `onDocumentLoad` (Vue `@document-load`, Angular `(documentLoad)`, Svelte `ondocumentload`): para entonces el número de páginas, el zoom y la selección describen el nuevo documento.
+
+## Estado reactivo {#estado-reactivo}
+
+Cada adaptador tiene un único accesor para el estado del editor, una instantánea `WordEditorState` con `dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration`, `loading` y `fileName`. Es `null` antes de montarse y después de desmontarse, y conserva el mismo objeto mientras nada cambie, de modo que un host solo vuelve a renderizar ante un cambio real:
+
+| Framework     | Accesor                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| React         | `useWordEditorState(ref)`                                                                  |
+| Vue           | `useWordEditorState(templateRef)`, un `shallowRef` de solo lectura                         |
+| Solid         | `createWordEditorState(handleAccessor)`, un accesor                                        |
+| Angular       | la señal `state` de solo lectura de `WordEditorComponent` y `WordEditorSignalsComponent`   |
+| Svelte        | el store `getState()` del componente, o `useWordEditorState(() => element)` desde `/runes` |
+| Vanilla       | `createWordEditorState(element)`: `current`, `subscribe(run)`, `dispose()`                 |
+| Web component | los eventos, o `createWordEditorState(element)` desde `docx-vanilla-viewer`                |
+
+Cada adaptador también acepta los callbacks de ciclo de vida estándar que comparten los adaptadores de todos los productos: `onReady(handle)`, una vez tras el montaje, y `onLoad` y `onError`, los nombres compartidos de `onDocumentLoad` y `onDocumentError` (Angular no tiene salida `load`, porque `load` es un método del manejador; use `documentLoad`). `onDirtyChange`, `onModeChange`, `onZoomChange` y `onSelectionChange` son eventos propios de Word con los mismos nombres, así que nada se dispara dos veces.
+
+Angular también tiene `WordEditorSignalsComponent` (`<word-editor-signals>`), escrito con `input()` de señales, un `model()` para `[(readOnly)]`, `output()` y un campo `handle`; consulte la [página de Angular](/es/frameworks/angular#signal-component). `WordEditorComponent` conserva sus campos `@Input` / `EventEmitter`.
+
+Los eventos de un solo valor (`onDirtyChange`, `onPageChange`, `onZoomChange`, `onModeChange`, `onSelectionChange`, `onCollaborationChange`) siguen funcionando para un host que necesita un solo valor. Los [bloques de construcción](/es/building-blocks) conservan su estado como valores reactivos nativos (estado de React, computed refs de Vue, señales de Angular, stores o runes de Svelte, accesores de Solid), incluido un objeto `actions` cuyo `availability` indica qué operaciones pueden ejecutarse ahora.
+
+## Limpieza {#limpieza}
+
+Cada adaptador destruye el editor junto con su propietario: React al desmontar, Vue en `onBeforeUnmount`, Angular en `ngOnDestroy`, Svelte cuando se destruye la acción, Solid en `onCleanup` y `mountEditor` en `destroy()`. Destruir el editor elimina todos los escuchadores, abandona una sala de colaboración a la que se unió el adaptador (una sesión que el host inició por sí mismo sigue siendo del host) y elimina el elemento; el `collaboration-change` que informa de la salida sí llega al host.

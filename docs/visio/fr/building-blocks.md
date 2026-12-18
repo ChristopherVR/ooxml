@@ -23,7 +23,7 @@ function EmbeddedDiagram({ content, canEdit, handle }) {
 }
 ```
 
-`content` accepte la même source (octets ou Blob) que le visualiseur. `handle` reçoit le ViewerController existant ; utilisez `load`, `applyEdits`, `exportVsdx` et son `state.edit.dirty` réactif pour la persistance côté hôte. `onDocumentChange`, `onDirtyChange` et `onDocumentError` sont facultatifs. Donnez au conteneur du canevas une hauteur et laissez-le monté pendant le chargement.
+`content` accepte la même source (octets ou Blob) que le visualiseur. `handle` reçoit le ViewerController existant ; utilisez `load`, `applyEdits`, `exportVsdx` et son `state.edit.dirty` réactif pour la persistance côté hôte. `onDocumentChange`, `onDirtyChange`, `onModeChange` et `onDocumentError` sont facultatifs ; `onDirtyChange` et `onModeChange` sont appelés une fois par transition, et non à chaque modification. Donnez au conteneur du canevas une hauteur et laissez-le monté pendant le chargement.
 
 Le `toolbarProps` à plat constitue tout le contrat dont une interface personnalisée a besoin ; chaque champ provient du contrôleur existant, de sorte que rien n'est stocké deux fois :
 
@@ -39,8 +39,44 @@ Le `toolbarProps` à plat constitue tout le contrat dont une interface personnal
 | `onPageChange`, `onZoomChange`, `onZoomIn`, `onZoomOut`, `onFit`                                                                    | Actions d'affichage, toujours disponibles.                                                                                                                                                                                                                                                                                                                   |
 | `onUndo`, `onRedo`, `onDuplicate`, `onGroup`, `onUngroup`, `onDelete`, `onCut`, `onCopy`, `onPaste`, `onToolChange`, `onTextChange` | Actions de modification. Elles conservent les contrôles d'autorisation, de chargement et de format source du contrôleur. Les actions du presse-papiers utilisent le canevas monté et le presse-papiers du navigateur, elles nécessitent donc un geste de l'utilisateur.                                                                                      |
 | `onSearchChange`, `onNextSearchResult`, `onPreviousSearchResult`                                                                    | Recherche, toujours disponible.                                                                                                                                                                                                                                                                                                                              |
+| `actions`                                                                                                                           | Disponibilité de chaque action et raison de son indisponibilité (voir ci-dessous). Les indicateurs `can...` correspondent à `actions[id].available`.                                                                                                                                                                                                         |
 
 `Inspector` consomme `inspectorProps`, et `ShapesPane` consomme `shapesProps`. Le canevas lui-même ne monte ni barre de titre, ni ruban, ni commandes de page, ni volet des formes ou des gabarits, ni inspecteur, ni interface de fichier, ni récupération, ni boîtes de dialogue de paramètres ou de partage. Les limites existantes de modification et de protection des VSDX s'appliquent toujours.
+
+## Disponibilité des actions {#action-availability}
+
+`toolbarProps.actions` répond à la question « puis-je le faire maintenant, et si non, pourquoi ? » pour chaque action, afin qu'une interface personnalisée puisse désactiver un contrôle et en dire la raison avec ses propres mots. Chaque entrée est `{ available, reason?, needsHostUi }` ; `reason` est un code, jamais un texte en anglais.
+
+| Identifiants d'action                                                             | Remarques                                                                                     |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `undo`, `redo`, `duplicate`, `group`, `ungroup`, `delete`, `cut`, `paste`, `draw` | Modification : nécessitent l'autorisation, une source modifiable et un visualiseur inactif.   |
+| `copy`                                                                            | Nécessite un dessin adossé à une source et une sélection sur la page, pas l'autorisation.     |
+| `zoomIn`, `zoomOut`, `fit`                                                        | Nécessitent une page.                                                                         |
+| `openFile`, `pageSetup`, `settings`, `share`                                      | `needsHostUi: true` : l'hôte affiche la boîte de dialogue à partir de son rappel `onOpen...`. |
+
+| Code                                 | Signification                                                                                                          |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `not-ready`                          | Pas encore de dessin, ou un dessin est en cours de chargement.                                                         |
+| `busy`                               | Une autre modification est encore en cours d'application.                                                              |
+| `read-only`                          | La modification est désactivée (autorisation de l'hôte, rôle `viewer`, fichier en lecture seule, `capabilities.edit`). |
+| `no-source`                          | Le dessin n'a pas de source modifiable (ancien `.vsd`, modèle passé comme `document`).                                 |
+| `no-page`                            | Le dessin n'a pas de page courante.                                                                                    |
+| `no-selection`                       | Rien n'est sélectionné.                                                                                                |
+| `needs-multiple`                     | Le groupement nécessite au moins deux formes.                                                                          |
+| `off-page`                           | La sélection comprend une forme d'une autre page.                                                                      |
+| `nothing-to-undo`, `nothing-to-redo` | L'historique n'a pas d'étape dans ce sens.                                                                             |
+| `zoom-limit`                         | Le zoom est déjà à 10 % ou 800 %.                                                                                      |
+| `not-enabled`                        | L'hôte n'a pas passé le rappel `onOpen...` de cette boîte de dialogue.                                                 |
+
+```tsx
+const { toolbarProps } = useViewerBuildingBlocks({ content, canEdit });
+const paste = toolbarProps.actions.paste;
+<button disabled={!paste.available} title={paste.reason && t(`visio.${paste.reason}`)}>
+	Coller
+</button>;
+```
+
+`describeDiagramActions(state, callbacks)` (depuis `ooxml-ui/visio`) calcule le même enregistrement à partir de l'état d'un contrôleur, pour un hôte qui gère son propre magasin.
 
 ## Autorisation et mode {#permission-and-mode}
 
@@ -201,7 +237,7 @@ export class EmbeddedDiagram implements OnChanges {
 }
 ```
 
-Le service délimité expose les signaux en lecture seule `state`, `toolbarProps`, `loading`, `error` et `mode`, le contrôleur existant, ainsi que les émetteurs d'événements `documentChange`, `dirtyChange` et `documentError`. `DiagramCanvasComponent`, `ToolbarComponent`, `PageNavigationComponent`, `InspectorComponent` et `ShapesPaneComponent` injectent ce propriétaire. Placez le fournisseur sur chaque hôte d'éditeur, plutôt qu'au niveau de toute l'application, pour isoler plusieurs documents. Vous pouvez aussi envelopper les commandes dans `<visio-building-blocks [content]="bytes" [canEdit]="allowed" (dirtyChange)="saveNeeded = $event">` avec `ViewerBuildingBlocksComponent`, qui fournit les entrées, les sorties et un fournisseur délimité.
+Le service délimité expose les signaux en lecture seule `state`, `toolbarProps`, `loading`, `error` et `mode`, le contrôleur existant, ainsi que les émetteurs d'événements `documentChange`, `dirtyChange`, `modeChange` et `documentError` (sorties de `ViewerBuildingBlocksComponent` aussi). `DiagramCanvasComponent`, `ToolbarComponent`, `PageNavigationComponent`, `InspectorComponent` et `ShapesPaneComponent` injectent ce propriétaire. Placez le fournisseur sur chaque hôte d'éditeur, plutôt qu'au niveau de toute l'application, pour isoler plusieurs documents. Vous pouvez aussi envelopper les commandes dans `<visio-building-blocks [content]="bytes" [canEdit]="allowed" (dirtyChange)="saveNeeded = $event">` avec `ViewerBuildingBlocksComponent`, qui fournit les entrées, les sorties et un fournisseur délimité.
 
 Toutes les commandes facultatives s'affichent avec des modèles natifs du framework. Les hôtes peuvent les omettre et appeler les actions à plat de la barre d'outils depuis leur propre interface. Les rappels de la barre d'outils conservent les contrôles d'autorisation, de chargement et de format source du contrôleur. Des tests de régression dans le navigateur couvrent les six compositions natives, y compris la modification, annuler/rétablir, le retrait d'autorisation, la sérialisation et le rechargement, la reprise sur erreur et le démontage.
 

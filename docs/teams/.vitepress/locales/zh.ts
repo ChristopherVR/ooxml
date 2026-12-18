@@ -16,6 +16,8 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 		text: '参考',
 		items: [
 			{ text: '元素 API 与事件', link: '/zh/api' },
+			{ text: '绑定的工作方式', link: '/zh/bindings' },
+			{ text: '构建块', link: '/zh/building-blocks' },
 			{ text: 'OneDrive 链接', link: '/zh/onedrive' },
 			{ text: '主题定制', link: '/zh/theming' },
 		],
@@ -29,6 +31,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 			{ text: 'Svelte', link: '/zh/frameworks/svelte' },
 			{ text: 'Solid', link: '/zh/frameworks/solid' },
 			{ text: '原生 JS', link: '/zh/frameworks/vanilla' },
+			{ text: 'Web 组件', link: '/zh/frameworks/web-component' },
 		],
 	},
 	{

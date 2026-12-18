@@ -1,6 +1,6 @@
 # 元素 API 与事件
 
-每个绑定都封装同一个 `<teams-app>` 自定义元素。绑定会转发这些属性，并以其框架的惯用方式重新发出这些事件（参见[框架指南](/zh/frameworks/react)）。
+每个绑定都封装同一个 `<teams-app>` 自定义元素。绑定会以其框架的惯用方式转发这些属性，并重新发出这些事件（参见[框架指南](/zh/frameworks/react)）。
 
 ## 特性与属性
 
@@ -66,15 +66,36 @@ const workbook = await teams.createWorkbook(channelId, 'Budget'); // Budget.xlsx
 
 ## 事件
 
-| 事件                  | 含义                                                               |
-| --------------------- | ------------------------------------------------------------------ |
-| `teams-ready`         | 元素已就绪。                                                       |
-| `teams-open-file`     | 用户打开了附件文件。可取消：调用 `preventDefault()` 即可自行打开。 |
-| `teams-config-change` | 用户在设置对话框中保存了新的服务器设置。                           |
+| 事件                  | 详情                     | 含义                                                                   |
+| --------------------- | ------------------------ | ---------------------------------------------------------------------- |
+| `teams-ready`         | `{ user }`               | 客户端已启动并知道用户（每次重启后都会再次触发）。                     |
+| `teams-open-file`     | `OpenFileDetail`         | 用户打开了附件文件。可取消：调用 `preventDefault()` 即可自行打开。     |
+| `teams-config-change` | `{ config }`             | 用户在设置对话框中保存了新的服务器设置。                               |
+| `teams-client-change` | `{ client }`             | 客户端已启动或停止（`client` 为 `null`）。                             |
+| `teams-status-change` | `{ status, mode }`       | 连接状态已改变（`disconnected`、`connecting`、`connected`、`error`）。 |
+| `teams-error`         | `{ kind, error }`        | `start`：无法根据设置创建客户端；`connection`：连接失败。              |
+| `teams-signed-in`     | `{ userId, expiresAt? }` | 有人在要求账户的服务器上登录。                                         |
+| `teams-signed-out`    | `{ userId }`             | 该用户已登出。                                                         |
+| `teams-session-ended` | `{ userId }`             | 服务器结束了会话；登录界面重新出现。                                   |
 
-各绑定的写法：`onReady`、`onOpenFile`、`onConfigChange`（React、Solid、Svelte、原生）；`@ready`、`@open-file`、`@config-change`（Vue）；`(ready)`、`(openFile)`、`(configChange)`（Angular）。
+各绑定中的写法请参见[绑定的工作方式](/zh/bindings#handler-names-per-framework)：React、Solid 和原生 JS 使用 `onReady` 等形式，Svelte 使用 `onready` 或 `onReady`，Vue 使用 `@ready`、`@open-file` 等形式，Angular 使用 `(ready)`、`(openFile)` 等形式。
 
-## 原始客户端
+## 方法
+
+| 方法                       | 作用                                                                    |
+| -------------------------- | ----------------------------------------------------------------------- |
+| `getState()`               | 屏幕上的状态；没有客户端运行时为 `null`。                               |
+| `subscribeState(listener)` | 每次状态变化和客户端重启时调用 `listener`，在元素的整个生命周期内有效。 |
+| `connect()`                | 重新启动客户端（在 `disconnect()` 之后，或要立即重新连接时）。          |
+| `disconnect()`             | 停止客户端，直到调用 `connect()`。                                      |
+| `openChannel(id)`          | 像被点击一样打开频道或聊天；当未保存的预览使其保持打开时返回 `false`。  |
+| `startCall(channelId?)`    | 打开通话的加入前屏幕。                                                  |
+| `focusWorkspace()`         | 将键盘焦点移到消息输入框，或应用栏。                                    |
+| `previewContent(detail)`   | 在预览窗格中显示网站或文件。                                            |
+
+绑定会将这些方法以 [handle](/zh/bindings#the-handle) 的形式暴露（`subscribeState` 对应 `subscribe`，`openChannel` 对应 `selectChannel`，`focusWorkspace` 对应 `focus`）。
+
+## 原始客户端 {#the-raw-client}
 
 `createTeams(options)`（每个绑定中的原始 hook）返回核心客户端：
 

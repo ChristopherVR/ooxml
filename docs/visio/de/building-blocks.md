@@ -23,7 +23,7 @@ function EmbeddedDiagram({ content, canEdit, handle }) {
 }
 ```
 
-`content` akzeptiert dieselbe Byte- oder Blob-Quelle wie der Viewer. `handle` erhält den vorhandenen ViewerController; für die Persistenz im Host verwenden Sie `load`, `applyEdits`, `exportVsdx` und dessen reaktives `state.edit.dirty`. `onDocumentChange`, `onDirtyChange` und `onDocumentError` sind optional. Geben Sie dem Container der Canvas eine Höhe und lassen Sie ihn während des Ladens gemountet.
+`content` akzeptiert dieselbe Byte- oder Blob-Quelle wie der Viewer. `handle` erhält den vorhandenen ViewerController; für die Persistenz im Host verwenden Sie `load`, `applyEdits`, `exportVsdx` und dessen reaktives `state.edit.dirty`. `onDocumentChange`, `onDirtyChange`, `onModeChange` und `onDocumentError` sind optional; `onDirtyChange` und `onModeChange` werden einmal pro Übergang aufgerufen, nicht bei jeder Bearbeitung. Geben Sie dem Container der Canvas eine Höhe und lassen Sie ihn während des Ladens gemountet.
 
 Das flache `toolbarProps` ist der gesamte Vertrag, den eine eigene Oberfläche benötigt; jedes Feld stammt aus dem vorhandenen Controller, sodass nichts doppelt gespeichert wird:
 
@@ -39,8 +39,44 @@ Das flache `toolbarProps` ist der gesamte Vertrag, den eine eigene Oberfläche b
 | `onPageChange`, `onZoomChange`, `onZoomIn`, `onZoomOut`, `onFit`                                                                    | Anzeigeaktionen, immer verfügbar.                                                                                                                                                                                                                                                                                                                       |
 | `onUndo`, `onRedo`, `onDuplicate`, `onGroup`, `onUngroup`, `onDelete`, `onCut`, `onCopy`, `onPaste`, `onToolChange`, `onTextChange` | Bearbeitungsaktionen. Sie behalten die Prüfungen des Controllers für Berechtigung, Laden und Quellformat bei. Zwischenablage-Aktionen verwenden die gemountete Canvas und die Browser-Zwischenablage und benötigen daher eine Benutzergeste.                                                                                                            |
 | `onSearchChange`, `onNextSearchResult`, `onPreviousSearchResult`                                                                    | Suche, immer verfügbar.                                                                                                                                                                                                                                                                                                                                 |
+| `actions`                                                                                                                           | Verfügbarkeit jeder Aktion und der Grund, warum sie nicht verfügbar ist (siehe unten). Die Flags `can...` entsprechen `actions[id].available`.                                                                                                                                                                                                          |
 
 `Inspector` verwendet `inspectorProps`, und `ShapesPane` verwendet `shapesProps`. Die Canvas selbst mountet keine Titelleiste, keine Multifunktionsleiste, keine Seitensteuerung, keinen Formen- oder Schablonenbereich, keinen Inspektor, keine Datei-Oberfläche, keine Wiederherstellung und keine Einstellungs- oder Freigabedialoge. Die vorhandenen Grenzen für VSDX-Bearbeitung und -Schutz gelten weiterhin.
+
+## Verfügbarkeit von Aktionen {#action-availability}
+
+`toolbarProps.actions` beantwortet für jede Aktion die Frage „Kann ich das jetzt tun, und falls nicht, warum?“, damit eine eigene Oberfläche ein Steuerelement deaktivieren und den Grund in eigenen Worten nennen kann. Jeder Eintrag ist `{ available, reason?, needsHostUi }`; `reason` ist ein Code, nie englischer Text.
+
+| Aktions-IDs                                                                       | Hinweise                                                                                  |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `undo`, `redo`, `duplicate`, `group`, `ungroup`, `delete`, `cut`, `paste`, `draw` | Bearbeitung: braucht Berechtigung, eine bearbeitbare Quelle und einen untätigen Viewer.   |
+| `copy`                                                                            | Braucht eine quellgestützte Zeichnung und eine Auswahl auf der Seite, keine Berechtigung. |
+| `zoomIn`, `zoomOut`, `fit`                                                        | Brauchen eine Seite.                                                                      |
+| `openFile`, `pageSetup`, `settings`, `share`                                      | `needsHostUi: true`: Der Host zeigt den Dialog über seinen Callback `onOpen...` an.       |
+
+| Code                                 | Bedeutung                                                                                                   |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `not-ready`                          | Noch keine Zeichnung, oder eine wird gerade geladen.                                                        |
+| `busy`                               | Eine andere Bearbeitung wird noch angewendet.                                                               |
+| `read-only`                          | Bearbeitung ist aus (Berechtigung des Hosts, Rolle `viewer`, schreibgeschützte Datei, `capabilities.edit`). |
+| `no-source`                          | Die Zeichnung hat keine bearbeitbare Quelle (älteres `.vsd`, ein als `document` übergebenes Modell).        |
+| `no-page`                            | Die Zeichnung hat keine aktuelle Seite.                                                                     |
+| `no-selection`                       | Nichts ist ausgewählt.                                                                                      |
+| `needs-multiple`                     | Gruppieren braucht mindestens zwei Formen.                                                                  |
+| `off-page`                           | Die Auswahl enthält eine Form einer anderen Seite.                                                          |
+| `nothing-to-undo`, `nothing-to-redo` | Der Verlauf hat in diese Richtung keinen Schritt.                                                           |
+| `zoom-limit`                         | Der Zoom steht bereits bei 10 % oder 800 %.                                                                 |
+| `not-enabled`                        | Der Host hat für diesen Dialog den Callback `onOpen...` nicht übergeben.                                    |
+
+```tsx
+const { toolbarProps } = useViewerBuildingBlocks({ content, canEdit });
+const paste = toolbarProps.actions.paste;
+<button disabled={!paste.available} title={paste.reason && t(`visio.${paste.reason}`)}>
+	Einfügen
+</button>;
+```
+
+`describeDiagramActions(state, callbacks)` (aus `ooxml-ui/visio`) berechnet denselben Datensatz aus einem Controller-Zustand, für einen Host, der seinen eigenen Speicher führt.
 
 ## Berechtigung und Modus {#permission-and-mode}
 
@@ -69,12 +105,14 @@ Wie die `onOpen...`-Callbacks in PowerPoint gehören Dialoge dem Host; die Bibli
 
 Drückt der Benutzer ein vom Host verwaltetes Speichern, während er in einer Form tippt, ist der Entwurf noch nicht im Dokument. Rufen Sie zuerst `await commitTextEdit()` auf (am Hook-Ergebnis, an der Session, an den Vanilla-Blöcken, am Angular-Dienst oder am Controller/Handle) und danach `exportVsdx()`. Der Aufruf endet erst, wenn die Änderung des Entwurfs abgeschlossen ist, auch wenn Blur oder Esc sie bereits gestartet haben, und liefert ein `TextEditOutcome`:
 
-- `committed`: Der Entwurf wurde als eine rückgängig machbare Änderung angewendet; `text` ist der angewendete Text.
-- `unchanged` (`reason`: `no-draft` oder `same-text`): Nichts anzuwenden.
-- `refused` (`reason`: `read-only` oder `rejected`): Der Editor hat abgelehnt; `message` nennt den Grund, `text` behält den Entwurf zur Wiederherstellung.
-- `cancelled` (`reason`: `stale-document`, `superseded` oder `destroyed`): Das Dokument des Entwurfs ist weg oder die Änderung wurde ersetzt; `text` ist der Entwurf.
+| `status`    | `reason`                                    | Bedeutung                                                                                             |
+| ----------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `committed` |                                             | Der Entwurf wurde als eine rückgängig machbare Änderung angewendet; `text` ist der angewendete Text.  |
+| `unchanged` | `no-draft`, `same-text`                     | Nichts anzuwenden.                                                                                    |
+| `refused`   | `read-only`, `rejected`                     | Der Editor hat abgelehnt; `message` nennt den Grund, `text` behält den Entwurf zur Wiederherstellung. |
+| `cancelled` | `stale-document`, `superseded`, `destroyed` | Das Dokument des Entwurfs ist weg oder die Änderung wurde ersetzt; `text` ist der Entwurf.            |
 
-Jedes Ergebnis enthält `sourceGeneration` und `documentGeneration`, sowie `pageId` und `shapeId`, wenn es einen Entwurf gab. Ein Entwurf gehört zu dem Dokument, in dem er getippt wurde: Wird eine andere Datei geladen oder die Canvas entfernt, verfällt er und wird nie auf ein anderes Dokument angewendet. Hat ein Ladevorgang einen ungespeicherten Entwurf verworfen, gibt der nächste Aufruf von `commitTextEdit()` ihn einmalig als `cancelled` / `stale-document` mit `text`, `pageId`, `shapeId` und der alten `sourceGeneration` zurück, damit ein Speichern, das mit einem Dokumentwechsel zusammenfällt, das Getippte wiederherstellen kann. Validierung und Rückgängig/Wiederholen laufen über den normalen Änderungsweg. Speichern Sie nur, wenn `status` `committed` oder `unchanged` ist:
+Jedes Ergebnis enthält `sourceGeneration` und `documentGeneration`, sowie `pageId` und `shapeId`, wenn es einen Entwurf gab. Ein Entwurf gehört zu dem Dokument, in dem er getippt wurde: Wird eine andere Datei geladen, verfällt er, und wenn die Canvas ausgehängt wird, wird er verworfen; er wird also nie auf ein anderes Dokument angewendet. Hat ein Ladevorgang einen ungespeicherten Entwurf verworfen, gibt der nächste Aufruf von `commitTextEdit()` ihn einmalig als `cancelled` / `stale-document` mit seinem `text`, `pageId`, `shapeId` und der alten `sourceGeneration` zurück, damit ein Speichern, das mit einem Dokumentwechsel zusammenfällt, das Getippte wiederherstellen kann. Validierung und Rückgängig/Wiederholen laufen über den normalen Änderungsweg. Speichern Sie nur, wenn `status` `committed` oder `unchanged` ist:
 
 ```ts
 const outcome = await blocks.commitTextEdit();
@@ -200,7 +238,7 @@ export class EmbeddedDiagram implements OnChanges {
 }
 ```
 
-Der gescopte Dienst stellt die schreibgeschützten Signale `state`, `toolbarProps`, `loading`, `error` und `mode`, den vorhandenen Controller sowie die Event-Emitter `documentChange`, `dirtyChange` und `documentError` bereit. `DiagramCanvasComponent`, `ToolbarComponent`, `PageNavigationComponent`, `InspectorComponent` und `ShapesPaneComponent` injizieren diesen Besitzer. Platzieren Sie den Provider auf jedem Editor-Host statt anwendungsweit, um mehrere Dokumente voneinander zu isolieren. Alternativ umschließen Sie die Steuerelemente mit `<visio-building-blocks [content]="bytes" [canEdit]="allowed" (dirtyChange)="saveNeeded = $event">` über `ViewerBuildingBlocksComponent`, der Eingaben, Ausgaben und einen gescopten Provider liefert.
+Der gescopte Dienst stellt die schreibgeschützten Signale `state`, `toolbarProps`, `loading`, `error` und `mode`, den vorhandenen Controller sowie die Event-Emitter `documentChange`, `dirtyChange`, `modeChange` und `documentError` bereit (auch die Outputs von `ViewerBuildingBlocksComponent`). `DiagramCanvasComponent`, `ToolbarComponent`, `PageNavigationComponent`, `InspectorComponent` und `ShapesPaneComponent` injizieren diesen Besitzer. Platzieren Sie den Provider auf jedem Editor-Host statt anwendungsweit, um mehrere Dokumente voneinander zu isolieren. Alternativ umschließen Sie die Steuerelemente mit `<visio-building-blocks [content]="bytes" [canEdit]="allowed" (dirtyChange)="saveNeeded = $event">` über `ViewerBuildingBlocksComponent`, der Eingaben, Ausgaben und einen gescopten Provider liefert.
 
 Alle optionalen Steuerelemente rendern native Framework-Templates. Hosts können sie weglassen und die flachen Toolbar-Aktionen aus ihrer eigenen Oberfläche aufrufen. Toolbar-Callbacks behalten die Prüfungen des Controllers für Berechtigung, Laden und Quellformat bei. Browser-Regressionstests decken alle sechs nativen Kompositionen ab, einschließlich Bearbeitung, Rückgängig und Wiederholen, Widerruf der Berechtigung, Serialisierung und erneutes Laden, Fehlerwiederherstellung und Abbau.
 

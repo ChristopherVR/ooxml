@@ -36,13 +36,17 @@ function EmbeddedWord({ documentModel, canEdit, handle }) {
 
 ## Hook 的返回值 {#what-the-hook-returns}
 
-| 字段                       | 内容                                                          |
-| -------------------------- | ------------------------------------------------------------- |
-| `canvasProps`              | 展开到 `DocumentCanvas` 上。负责挂载并释放编辑器。            |
-| `toolbarProps`             | 选区与格式状态，以及编辑回调（见下文）。                      |
-| `navigationProps`          | 页码、总页数、视图模式以及页面导航回调。                      |
-| `statusProps`              | 字数和缩放，以及对应的回调。                                  |
-| `loading`、`error`、`mode` | 加载状态、最近一次加载或文档错误，以及 `'view'` 或 `'edit'`。 |
+| 字段                       | 内容                                                            |
+| -------------------------- | --------------------------------------------------------------- |
+| `canvasProps`              | 展开到 `DocumentCanvas` 上。负责挂载并释放编辑器。              |
+| `toolbarProps`             | 选区与格式状态，以及编辑回调（见下文）。                        |
+| `navigationProps`          | 页码、总页数、视图模式以及页面导航回调。                        |
+| `statusProps`              | 字数和缩放，以及对应的回调。                                    |
+| `loading`、`error`、`mode` | 加载状态、最近一次加载或文档错误，以及 `'view'` 或 `'edit'`。   |
+| `dirty`                    | 自上次加载、保存或 `markClean()` 以来的未保存更改。             |
+| `selection`                | 正文选区（`DocxSelectionRange`），或 `null`。                   |
+| `collaboration`            | `{ active, roomId, status, synced, people }`；挂载前为 `null`。 |
+| `actions`                  | 各项操作及其 `availability`（见下文）。                         |
 
 ### toolbarProps {#toolbarprops}
 
@@ -62,19 +66,19 @@ function EmbeddedWord({ documentModel, canEdit, handle }) {
 
 表面本身不挂载任何对话框。这些工作流属于宿主，命名方式与 PowerPoint 的 `onOpen...` 回调一致。将它们作为选项传入即可；此时 `toolbarProps` 会携带对应的 `open...` 打开器（`openHyperlinkDialog`、`openFindReplace`、`openImagePicker`）、一个 `can...` 标志，以及 `hostWorkflows`（列出已提供了哪些回调）。
 
-| 选项                    | 请求对象                                                                         | 启用条件                     |
-| ----------------------- | -------------------------------------------------------------------------------- | ---------------------------- |
-| `onOpenHyperlinkDialog` | `{ href, text, apply(href, text?), remove() }`，针对选区中的链接                 | 可编辑                       |
-| `onOpenFindReplace`     | `{ search, findNext, findPrevious, replaceOne, replaceAll, status, canReplace }` | 已加载（只读时保留查找功能） |
-| `onOpenImagePicker`     | `{ insert(file) }`：由宿主选择文件并将其交回                                     | 可编辑                       |
+| 选项                    | 请求对象                                                                                 | 启用条件                     |
+| ----------------------- | ---------------------------------------------------------------------------------------- | ---------------------------- |
+| `onOpenHyperlinkDialog` | `{ href, text, apply(href, text?), remove() }`，针对选区中的链接                         | 可编辑                       |
+| `onOpenFindReplace`     | `{ search, scopes, findNext, findPrevious, replaceOne, replaceAll, status, canReplace }` | 已加载（只读时保留查找功能） |
+| `onOpenImagePicker`     | `{ insert(file) }`：由宿主选择文件并将其交回                                             | 可编辑                       |
+
+`search(query, options)` 会搜索正在编辑的文本（正文，或已打开的页眉、页脚或注释）。若要像编辑器自身的“查找”那样搜索文档的其他部分，请将“查找范围”的选项作为第三个参数传入（`'all'`、`'main'`、`'headersFooters'`、`'comments'`、`'footnotes'`、`'endnotes'` 或 `'textBoxes'`）；`scopes()` 会列出该文档可用的选项，供选择器使用，而 `status.story` 会给出当前匹配项所在的部分。对多个部分执行“全部替换”会作为一次撤销步骤。
 
 省略某个回调时，`canInsertLink`、`canFindReplace` 或 `canInsertPicture` 为 false，对应的打开器返回 `false`。请求在使用时会重新检查权限，因此在切换为只读后仍保持打开的对话框无法进行编辑。
 
 ## 朗读 {#read-aloud}
 
-`toolbarProps` 带有一个朗读控件，使用编辑器自身的实现（浏览器的语音合成；不会发送任何数据）。
-它朗读所选内容；未选择时，从插入点朗读到文档末尾。它在只读文档中同样可用：不会编辑文档，也不会将其标记为已修改。
-调用它不会移动选区或焦点，因此您界面中的按钮可以先获得焦点。
+`toolbarProps` 带有一个朗读控件，使用编辑器自身的实现（浏览器的语音合成；不会发送任何数据）。它朗读所选内容；未选择时，从插入点朗读到文档末尾。它在只读文档中同样可用：不会编辑文档，也不会将其标记为已修改。调用它不会移动选区或焦点，因此您界面中的按钮可以先获得焦点。
 
 | 属性或回调          | 含义                                                                                  |
 | ------------------- | ------------------------------------------------------------------------------------- |
@@ -84,15 +88,9 @@ function EmbeddedWord({ documentModel, canEdit, handle }) {
 | `onReadAloud()`     | 开始朗读（必要时重新开始）；返回 `'started'`、`'unsupported'`、`'empty'` 或 `'error'` |
 | `onStopReadAloud()` | 停止此编辑器的朗读；返回此前是否在朗读                                                |
 
-浏览器只有一个语音。在一个编辑器中开始朗读会从另一个编辑器接管，后者的 `readingAloud` 变为 `false`。
-编辑器在其文档被替换、加载文件或卸载时一律停止朗读。提示文字由您自行编写；库只提供代码。
-可选的 `Toolbar` 会绘制一个“Read aloud”开关，并在不支持语音的环境中省略它。字段说明（含类型和示例）见[元素 API](/zh/api#read-aloud)。
+浏览器只有一个语音。在一个编辑器中开始朗读会从另一个编辑器接管，后者的 `readingAloud` 变为 `false`。编辑器在其文档被替换、加载文件或卸载时一律停止朗读。提示文字由您自行编写；库只提供代码。可选的 `Toolbar` 会绘制一个“Read aloud”开关，并在不支持语音的环境中省略它。字段说明（含类型和示例）见[元素 API](/zh/api#read-aloud)。
 
-普通编辑（本地或协作者所做）默认不会停止朗读：Microsoft 关于 Word 的公开文档（support.microsoft.com，
-“Listen to your Word documents”和“Use Immersive Reader in Word”）描述了如何开始和退出朗读，并说明可以点击文档进行阅读或编辑，
-但并未说明编辑会使其停止。因此朗读会继续使用开始时的文本。将 `readAloud: { stopOnEdit: true }` 作为构建块选项传入
-（或设置编辑器的 `readAloud` 属性），即可改为每次编辑都停止。所有绑定都会转发它：React、Vue、Solid、Angular 和 Svelte
-中的 `readAloud` 属性，以及 vanilla 构建块的选项。
+普通编辑（本地或协作者所做）默认不会停止朗读：Microsoft 关于 Word 的公开文档（support.microsoft.com，“Listen to your Word documents”和“Use Immersive Reader in Word”）描述了如何开始和退出朗读，并说明可以点击文档进行阅读或编辑，但并未说明编辑会使其停止。因此朗读会继续使用开始时的文本。将 `readAloud: { stopOnEdit: true }` 作为构建块选项传入（或设置编辑器的 `readAloud` 属性），即可改为每次编辑都停止。所有绑定都会转发它：React、Vue、Solid、Angular 和 Svelte 中的 `readAloud` 属性，以及 vanilla 构建块的选项。
 
 ## 库组件 {#library-components}
 
@@ -114,11 +112,22 @@ function EmbeddedWord({ documentModel, canEdit, handle }) {
 
 除非宿主传入 `canEdit: true`，否则该表面**保持只读**，这与 PowerPoint 和 Visio 的构建模块保持一致（完整的 `WordEditor` 默认仍可编辑）。该权限会在画布挂载前生效，因此 `mode` 从 `'view'` 开始，不会出现可编辑状态的闪烁。`readOnly` 的优先级仍高于 `canEdit: true`。在只读状态下，每个编辑回调都返回 `false`，文档无法被修改。读者仍可以让表面获得焦点，使用鼠标或键盘选择文本（方向键、Shift+方向键、Home、End、Ctrl+A），进行复制，并从 `toolbarProps.selection` 读取选区。属于应用本身的快捷键（查找、保存、打印）不会安装在表面上；请将它们接到你自己的控件。
 
+### actions {#actions}
+
+`actions` 包含宿主自己的按钮所调用的操作：`undo`、`redo`、`zoomIn`、`zoomOut`、`previousPage`、`nextPage`、`goToPage(page)`、`setZoom(percent)`、`setMode(mode)`、`setView(view)`、`save()`、`download(fileName?)` 和 `markClean()`。对于 `undo`、`redo`、`zoomIn`、`zoomOut`、`previousPage`、`nextPage`、`save` 和 `download`（`WORD_BUILDING_BLOCK_ACTIONS`），`actions.availability` 会说明该操作此刻是否会产生效果；在画布挂载之前，所有项都为 `false`。只要某个 availability 没有变化，该对象就保持同一身份，因此将按钮的 `disabled` 绑定到它时，只有真正变化时才会重新渲染。
+
+```tsx
+const { actions } = useViewerBuildingBlocks(options);
+<button disabled={!actions.availability.undo} onClick={actions.undo}>
+	Undo
+</button>;
+```
+
 **迁移宿主。** 构建模块过去默认可编辑。依赖这一行为的宿主现在必须传入 `canEdit: true`（在选项对象中，或对于原生适配器，在响应式选项中）；否则表面会以只读方式打开，每个编辑回调都返回 `false`。
 
 ## 生命周期 {#lifecycle}
 
-使用 `bytes` 加载文件，或使用句柄的 `load`、`save`、`download`、`markClean` 和 `dirty`。在宿主确认已持久化之前，保存操作不会将文档标记为干净。画布不会挂载标题栏、功能区、后台视图、状态栏或应用程序对话框。
+使用 `bytes` 加载文件，或使用句柄的 `load`、`save`、`download`、`markClean` 和 `dirty`。句柄与完整编辑器暴露的是同一个句柄，包含页面、缩放、历史记录、模式和视图相关的成员（[句柄](/zh/bindings#the-imperative-handle)）；`handle.setMode('edit')` 会解除 `readOnly`，直到下一次选项更新再次改变它。在宿主确认已持久化之前，保存操作不会将文档标记为干净。画布不会挂载标题栏、功能区、后台视图、状态栏或应用程序对话框。
 
 每个框架包还导出 `mountEditorSurface(host, options)`，供原生生命周期适配器使用。其绑定暴露 `getToolbarProps()`、`getNavigationProps()`、`getStatusProps()` 和 `subscribe(listener)`，以及编辑器句柄、`update` 和 `destroy`。表面选项不包括仅适用于功能区的选项（`showToolbar`、`showThumbnails`、`hiddenActions`、`ribbonAddIns`、`onRibbonAddIn`），因此 TypeScript 宿主无法传入一个会被忽略的选项。
 
@@ -126,7 +135,7 @@ function EmbeddedWord({ documentModel, canEdit, handle }) {
 
 ## 原生框架组合 {#native-framework-composition}
 
-框架适配器位于各自的框架包中。它们共享引擎生命周期辅助函数，以及可选组件所绘制的控件描述符（`bindings/src/controls.ts`）。每个适配器都暴露 `toolbarProps`、`navigationProps`、`statusProps`、`loading`、`error`、`mode` 和 `canvasProps`，以及编辑器 `handle`（React 将 `handle` ref 作为选项传入，而不是返回它），还有组件 `Toolbar`、`PageNavigation` 和 `StatusBar`（Angular 为 `ToolbarComponent`、`PageNavigationComponent`、`StatusBarComponent`；Svelte 为 `docx-svelte-viewer/Toolbar`、`/PageNavigation`、`/StatusBar`）。它们的状态使用各框架常规的响应式原语，其画布组件则挂载现有的 Word 文档表面。
+框架适配器位于各自的框架包中。它们共享引擎生命周期辅助函数，以及可选组件所绘制的控件描述符（`bindings/src/controls.ts`）。每个适配器都暴露 `toolbarProps`、`navigationProps`、`statusProps`、`loading`、`error`、`mode`、`dirty`、`selection`、`collaboration`、`actions` 和 `canvasProps`，以及编辑器 `handle`（React 将 `handle` ref 作为选项传入，而不是返回它），还有组件 `Toolbar`、`PageNavigation` 和 `StatusBar`（Angular 为 `ToolbarComponent`、`PageNavigationComponent`、`StatusBarComponent`；Svelte 为 `docx-svelte-viewer/Toolbar`、`/PageNavigation`、`/StatusBar`）。它们的状态使用各框架常规的响应式原语，其画布组件则挂载现有的 Word 文档表面。
 
 ### Vue {#vue}
 
@@ -146,7 +155,7 @@ const { canvasProps, toolbarProps, error, handle } = useViewerBuildingBlocks(
 </template>
 ```
 
-该组合式函数会监听一个 ref、computed ref 或 getter，并在其作用域销毁时释放引擎。`toolbarProps`、`loading`、`error` 和 `mode` 都是只读的 computed ref。`handle` 暴露现有的命令式编辑器 API。
+该组合式函数会监听一个 ref、computed ref 或 getter，并在其作用域销毁时释放引擎。`toolbarProps`、`loading`、`error`、`mode`、`dirty`、`selection`、`collaboration` 和 `actions` 都是只读的 computed ref。`handle` 暴露现有的命令式编辑器 API。
 
 ### Angular {#angular}
 
@@ -184,7 +193,7 @@ export class EmbeddedWord {
 }
 ```
 
-该服务暴露只读的 `toolbarProps`、`loading`、`error` 和 `mode` signal，一个稳定的 `handle`，以及带类型的 `documentChange`、`documentError`、`dirtyChange` 和 `pageChange` 事件发射器。可以订阅这些发射器，也可以提供现有的选项回调。对于命令式宿主，请注入该服务并调用 `update(options)`，而不是使用辅助函数。
+该服务暴露只读的 `toolbarProps`、`loading`、`error`、`mode`、`dirty`、`selection`、`collaboration` 和 `actions` signal，一个稳定的 `handle`，以及带类型的 `documentChange`、`documentError`、`dirtyChange` 和 `pageChange` 事件发射器。可以订阅这些发射器，也可以提供现有的选项回调。对于命令式宿主，请注入该服务并调用 `update(options)`，而不是使用辅助函数。
 
 ### Svelte 5 {#svelte-5}
 
@@ -204,7 +213,20 @@ export class EmbeddedWord {
 {#if $error}<p role="alert">{$error.message}</p>{/if}
 ```
 
-在组件初始化期间调用该工厂函数。它接受一个可读的选项 store，或一个初始选项对象；`blocks.update(next)` 也支持由 rune 驱动的 `$effect` 更新。快照是可读的 store。`documentCanvas` 以 action 的形式导出，供自定义宿主标记使用。组件销毁时会取消订阅选项并销毁引擎。
+在组件初始化期间调用该工厂函数。它接受一个可读的选项 store，或一个初始选项对象；`blocks.update(next)` 也支持由 rune 驱动的 `$effect` 更新。快照（从 `toolbarProps` 到 `actions`）都是可读的 store。`documentCanvas` 以 action 的形式导出，供自定义宿主标记使用。组件销毁时会取消订阅选项并销毁引擎。
+
+使用 runes 时，来自 `docx-svelte-viewer/runes` 的 `useViewerBuildingBlocks(() => options)` 会返回相同的构建块，其中每个快照都是实时的 getter（`blocks.dirty`、`blocks.actions.availability`）；只要其所用的 `$state` 发生变化，getter 就会被重新读取。
+
+```svelte
+<script lang="ts">
+  import { useViewerBuildingBlocks } from 'docx-svelte-viewer/runes';
+  import DocumentCanvas from 'docx-svelte-viewer/DocumentCanvas';
+  let canEdit = $state(true);
+  const blocks = useViewerBuildingBlocks(() => ({ canEdit }));
+</script>
+<DocumentCanvas {...blocks.canvasProps} />
+<button disabled={!blocks.actions.availability.undo} onclick={() => blocks.actions.undo()}>Undo</button>
+```
 
 ### Solid {#solid}
 
@@ -225,7 +247,7 @@ function EmbeddedWord() {
 }
 ```
 
-该工厂函数在 effect 中跟踪其选项访问器，并为 `toolbarProps`、`loading`、`error` 和 `mode` 返回 signal 访问器。其 owner 通过 `onCleanup` 控制清理。可选的工具栏控件在格式状态变化时保留其 DOM 节点，因此键盘焦点得以保留。所有适配器都以响应式方式接受 `bytes`，在新模型或新加载到达时清除失败的加载，并在画布替换时保持其句柄稳定。
+该工厂函数在 effect 中跟踪其选项访问器，并为 `toolbarProps`、`loading`、`error`、`mode`、`dirty`、`selection`、`collaboration` 和 `actions` 返回 signal 访问器。其 owner 通过 `onCleanup` 控制清理。可选的工具栏控件在格式状态变化时保留其 DOM 节点，因此键盘焦点得以保留。所有适配器都以响应式方式接受 `bytes`，在新模型或新加载到达时清除失败的加载，并在画布替换时保持其句柄稳定。
 
 ### 原生 JavaScript {#vanilla}
 

@@ -16,7 +16,7 @@ Alle Bindings, einschließlich `mountEditorSurface`, akzeptieren `limits?: XlsxL
 | `locale`          | `string`                      | `en`         | `en`, `fr`, `de`, `es`, `zh-CN` oder ein Tag, das auf eine dieser Sprachen abgebildet wird (`de-DE`).                                                                                                                                                                                                                                    |
 | `theme`           | `'light' \| 'dark' \| 'auto'` | `auto`       | `auto` folgt dem Betriebssystem.                                                                                                                                                                                                                                                                                                         |
 | `authorName`      | `string`                      | `Author`     | Wird bei neuen Kommentaren erfasst.                                                                                                                                                                                                                                                                                                      |
-| `validateReplace` | `boolean`                     | `false`      | Prüft jeden Ersatzwert beim Ersetzen und Alle ersetzen gegen die Datenüberprüfung der Zelle und lässt abgelehnte Zellen unverändert. Excel tut das nicht.                                                                                                                                                                                |
+| `validateReplace` | `boolean`                     | `false`      | Prüft jeden Ersatzwert in Ersetzen und Alle ersetzen gegen die Datenüberprüfung der Zelle und lässt abgelehnte Zellen unverändert. Excel tut das nicht.                                                                                                                                                                                  |
 | `showToolbar`     | `boolean`                     | `true`       | Das Menüband.                                                                                                                                                                                                                                                                                                                            |
 | `showFormulaBar`  | `boolean`                     | `true`       | Das Namensfeld und die Bearbeitungsleiste.                                                                                                                                                                                                                                                                                               |
 | `hiddenActions`   | `string[]`                    | `[]`         | Menübandsteuerelemente, Elemente der Titelleiste und Einträge des Kontextmenüs, die über ihre stabile ID ausgeblendet werden. `file.encrypt` entfernt die Karte „Arbeitsmappe schützen“ unter Datei > Informationen und ihren Befehl „Arbeitsmappe verschlüsseln“ in Tell me (eine schreibgeschützte Arbeitsmappe bietet beides nie an). |
@@ -32,23 +32,29 @@ Alle Bindings, einschließlich `mountEditorSurface`, akzeptieren `limits?: XlsxL
 
 ## Callbacks und Ereignisse {#callbacks-and-events}
 
-| Callback (React, Solid, Vanilla) | Vue-Ereignis           | Angular-Ausgabe       | Svelte-Prop             | Nutzlast                                     |
-| -------------------------------- | ---------------------- | --------------------- | ----------------------- | -------------------------------------------- |
-| `onWorkbookChange`               | `workbook-change`      | `workbookChange`      | `onworkbookchange`      | `Workbook`                                   |
-| `onWorkbookError`                | `workbook-error`       | `workbookError`       | `onworkbookerror`       | `Error`                                      |
-| `onSelectionChange`              | `selection-change`     | `selectionChange`     | `onselectionchange`     | `{ sheet, ref, active }`                     |
-| `onDirtyChange`                  | `dirty-change`         | `dirtyChange`         | `ondirtychange`         | `boolean`                                    |
-| `onReadOnlyChange`               | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      | `boolean`                                    |
-| `onFileCommand`                  | `file-command`         | `fileCommand`         | `onfilecommand`         | `CustomEvent<FileCommandDetail>`, abbrechbar |
-| `onWorkbookWarning`              | `workbook-warning`     | `workbookWarning`     | `onworkbookwarning`     | `string[]`                                   |
-| `onRibbonAction`                 | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        | `{ id }`                                     |
-| `onRibbonCustomize`              | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     | `string[]` (ausgeblendete Aktionen)          |
-| `onSheetChange`                  | `sheet-change`         | `sheetChange`         | `onsheetchange`         | `{ index, name }`                            |
-| `onRibbonAddIn`                  | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         | `{ tab, command }`                           |
-| `onCollaborationChange`          | `collaboration-change` | `collaborationChange` | `oncollaborationchange` | `XlsxCollaborationState`                     |
-| `onReady`                        | `ready`                | `ready`               | `onready`               | das Element `<xlsx-editor>`                  |
+| Callback (React, Solid, Vanilla) | Vue-Ereignis           | Angular-Ausgabe       | Svelte-Prop             | Nutzlast                                         |
+| -------------------------------- | ---------------------- | --------------------- | ----------------------- | ------------------------------------------------ |
+| `onWorkbookChange`               | `workbook-change`      | `workbookChange`      | `onworkbookchange`      | `Workbook`                                       |
+| `onLoad`                         | `workbook-load`        | `workbookLoad`        | `onload`                | `{ workbook, fileName, sheetCount }`             |
+| `onWorkbookError`                | `workbook-error`       | `workbookError`       | `onworkbookerror`       | `Error`                                          |
+| `onSelectionChange`              | `selection-change`     | `selectionChange`     | `onselectionchange`     | `{ sheet, ref, active }`                         |
+| `onDirtyChange`                  | `dirty-change`         | `dirtyChange`         | `ondirtychange`         | `boolean`                                        |
+| `onReadOnlyChange`               | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      | `boolean`                                        |
+| `onModeChange`                   | `mode-change`          | `modeChange`          | `onmodechange`          | `'edit' \| 'view'`, dann `{ mode, locked }`      |
+| `onZoomChange`                   | `zoom-change`          | `zoomChange`          | `onzoomchange`          | Prozentwert, dann `{ zoom, sheet }`              |
+| `onFileCommand`                  | `file-command`         | `fileCommand`         | `onfilecommand`         | `CustomEvent<FileCommandDetail>`, abbrechbar     |
+| `onWorkbookWarning`              | `workbook-warning`     | `workbookWarning`     | `onworkbookwarning`     | `string[]`                                       |
+| `onRibbonAction`                 | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        | `{ id }`                                         |
+| `onRibbonCustomize`              | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     | `string[]` (ausgeblendete Aktionen)              |
+| `onSheetChange`                  | `sheet-change`         | `sheetChange`         | `onsheetchange`         | `{ index, name }`                                |
+| `onRibbonAddIn`                  | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         | `{ tab, command }`                               |
+| `onCollaborationChange`          | `collaboration-change` | `collaborationChange` | `oncollaborationchange` | `XlsxCollaborationState`                         |
+| `onError`                        | `error`                | `error`               | `onerror`               | `Error` (der Standardname für `onWorkbookError`) |
+| `onReady`                        | `ready`                | `ready`               | `onready`               | das Element `<xlsx-editor>`                      |
 
-Ladefehler (beschädigte, verschlüsselte oder nicht unterstützte Dateien) erreichen `onWorkbookError`; ein fehlgeschlagenes Laden von `src` ebenso. Ein `src`-Abruf, der noch läuft, wird verworfen, sobald neue `bytes` oder eine neue `workbook` ankommen oder `src` geleert oder geändert wird.
+`onReady` wird einmal ausgelöst, sobald das Element erzeugt und angehängt ist. `onLoad` wird jedes Mal ausgelöst, wenn eine Datei fertig geöffnet ist (`bytes`, `src`, `load()`, `openCloudFile()` oder Datei > Öffnen), nachdem das Laden abgeschlossen ist. Damit ist es der richtige Ort, um die Arbeitsmappe zu lesen oder eine Auswahl wiederherzustellen. `onModeChange` meldet den wirksamen Modus (eine Rolle `viewer` oder `capabilities.edit` kann `view` erzwingen), während `onReadOnlyChange` außerdem den eigenen Schalter des Hosts für eine gesteuerte `readOnly`-Prop meldet.
+
+Ladefehler (beschädigte, verschlüsselte oder nicht unterstützte Dateien) erreichen `onWorkbookError` und dessen Standardalias `onError` (jeweils einmal pro Fehler aufgerufen); ein fehlgeschlagener `src`-Abruf ebenso. Ein `src`-Abruf, der noch läuft, wird verworfen, sobald neue `bytes` oder eine neue `workbook` ankommen oder `src` geleert oder geändert wird.
 
 `onFileCommand` erhält das abbrechbare Ereignis `file-command` selbst und nicht dessen Detail: Rufen Sie `event.preventDefault()` auf, um einen Befehl aus dem Menü Datei (Neu, Öffnen, Speichern, Speichern unter, Exportieren, CSV exportieren, Drucken, Freigeben) zu übernehmen, und lesen Sie `event.detail.command`, um festzustellen, welcher Befehl es ist. Vue, Angular und Svelte geben dasselbe Ereignisobjekt aus bzw. übergeben es an den Callback. Jeder andere Callback erhält seine Nutzlast direkt. Siehe [Element-API](/de/api).
 
@@ -101,11 +107,32 @@ Jeder Adapter stellt dasselbe Handle bereit: React über `ref`, Vue über die Te
 | `markClean()`                   | Setzt `dirty` zurück, nachdem Sie einen gespeicherten Blob selbst abgelegt haben.                                                                                |
 | `select(ref)`, `getSelection()` | Auswahl als A1-Referenz (`'B2:D8'`).                                                                                                                             |
 | `setActiveSheet(index)`         | Wechselt das Blatt.                                                                                                                                              |
+| `getActiveSheet()`              | Der Index des angezeigten Blatts.                                                                                                                                |
+| `undo()`, `redo()`              | Macht die letzte Änderung rückgängig bzw. stellt sie wieder her; bei gemeinsamer Bearbeitung nur die Änderungen dieses Fensters.                                 |
+| `canUndo()`, `canRedo()`        | Ob Rückgängig bzw. Wiederherstellen jetzt etwas bewirken würde.                                                                                                  |
+| `getZoom()`, `setZoom(percent)` | Zoom des angezeigten Blatts in Prozent; `setZoom` begrenzt auf 10 bis 400 und ist kein Rückgängig-Schritt.                                                       |
+| `getMode()`, `setMode(mode)`    | `'edit'` oder `'view'`. `setMode` setzt den Schreibschutz-Schalter des Hosts und meldet ihn über `onReadOnlyChange`.                                             |
 | `share()`                       | Öffnet den Dialog Freigeben. Das Entfernen des Editors verlässt jeden freigegebenen Raum.                                                                        |
 | `openCloudFile(file)`           | Öffnet eine Datei aus einem `CloudFileProvider`, so wie Datei > Öffnen > OneDrive es tut: mit ihrem Namen, ihrem Schreibschutz und ihrem Speicher für Speichern. |
 | `dirty`                         | Ungespeicherte Änderungen. Svelte-`isDirty()` ist veraltet; lesen Sie `dirty`.                                                                                   |
 
-Der Aufruf einer Handle-Methode, bevor der Editor eingebunden ist, löst `Editor is not mounted` aus.
+Der Aufruf einer Handle-Methode, bevor der Editor eingebunden ist, löst `Editor is not mounted` aus. Die Framework-Seiten zeigen das Handle für jedes Framework: [React](/de/frameworks/react#handle), [Vue](/de/frameworks/vue#handle), [Angular](/de/frameworks/angular#handle), [Svelte](/de/frameworks/svelte#handle), [Solid](/de/frameworks/solid#handle), [Vanilla](/de/frameworks/vanilla#handle) und die [Web-Komponente](/de/frameworks/web-component).
+
+## Reaktiver Zustand {#reactive-state}
+
+Jedes Framework liest denselben Snapshot des Editors, `SpreadsheetEditorState`: `dirty`, `readOnly`, `mode`, `zoom`, `activeSheet`, `selection`, `loading`, `canUndo`, `canRedo` und `fileName`. Er ist nur dann ein neues Objekt, wenn sich ein Wert geändert hat, und `null` vor dem Einbinden und nach dem Entfernen.
+
+| Framework      | Zugriff                                                                                        |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| React          | `useSpreadsheetEditorState(ref)`                                                               |
+| Vue            | `useSpreadsheetEditorState(templateRef)`, ein schreibgeschütztes `shallowRef`                  |
+| Angular        | `state()`, ein Signal auf `SpreadsheetEditorComponent` und `SpreadsheetEditorSignalsComponent` |
+| Svelte         | `editorState`, ein reaktiver Export der Komponente                                             |
+| Solid          | `createSpreadsheetEditorState(handleAccessor)`                                                 |
+| Vanilla        | `createSpreadsheetEditorState(binding)`: `current`, `subscribe(run)`, `dispose()`              |
+| Web-Komponente | `subscribeEditorState(listener)` und die Eigenschaften des Elements                            |
+
+Angular hat außerdem `SpreadsheetEditorSignalsComponent` (`<spreadsheet-editor-signals>`), das mit Signal-`input()`s, einem `model()` für `[(readOnly)]`, `output()`s und einem Feld `handle` geschrieben ist; siehe die [Angular-Seite](/de/frameworks/angular#signal-component).
 
 ## Serverseitiges Rendern {#server-rendering}
 

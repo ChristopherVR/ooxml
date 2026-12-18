@@ -26,7 +26,20 @@ visio-viewer {
 }
 ```
 
-Le mode clair et le mode sombre suivent le thème de la suite : le visualiseur est clair par défaut, sombre lorsque le système le préfère, et l'attribut `data-office-theme="light" | "dark"` sur la racine du document en impose un. L'élément n'a pas de propriété `theme` ; le même commutateur qui thématise les autres éléments Office de la page thématise aussi le visualiseur.
+Le mode clair et le mode sombre suivent le thème de la suite : le visualiseur est clair par défaut, sombre lorsque le système le préfère, et l'attribut `data-office-theme="light" | "dark"` sur la racine du document en impose un, si bien que le même commutateur qui thématise les autres éléments Office de la page thématise aussi le visualiseur.
+
+## Les propriétés `theme` et `themeColors` {#the-theme-and-themecolors-properties}
+
+Pour thématiser un seul visualiseur sans toucher à la page, chaque liaison accepte deux propriétés (aussi sur l'élément, où `theme` se reflète dans l'attribut `theme`) :
+
+- `theme` : `'light'`, `'dark'` ou `'auto'` (la valeur par défaut). `light` et `dark` posent un `data-office-theme` limité au visualiseur lui-même, de sorte que les jetons `--office-*` partagés se résolvent pour ce mode à l'intérieur de lui seul. `auto` retire la portée qu'il avait posée (jamais celle que votre page a mise sur l'élément) et rétablit le thème de la page. Retirer la propriété dans une liaison de framework revient à `auto`.
+- `themeColors` : surcharges `--vv-*` sous forme d'objet, par exemple `{ accent: '#0f6cbd', statusBackground: '#0f6cbd', statusInk: '#fff' }`. Les clés sont les jetons ci-dessous en casse camel (`font`, `background`, `surface`, `secondary`, `ink`, `muted`, `border`, `accent`, `accentSoft`, `accentInk`, `accentText`, `focus`, `danger`, `shadow`, `statusBackground`, `statusInk`). Elles sont posées en ligne sur l'élément, donc elles l'emportent aussi bien en mode clair qu'en mode sombre ; les clés omises continuent de suivre le thème, et `null` ou `{}` les retire toutes. Une valeur qui contient `;`, `{` ou `}` est ignorée.
+
+```tsx
+<VisioViewer theme="dark" themeColors={{ accent: '#c2431f' }} />
+```
+
+Modifier l'une ou l'autre ne recharge jamais le dessin, ne réinitialise pas le zoom et ne touche pas aux couleurs du dessin lui-même : seule l'interface se restyle.
 
 La couleur d'accentuation par défaut a changé à cette occasion. Le visualiseur codait auparavant `#3955a3` en dur ; il prend désormais `--office-accent` (`#2563eb` en clair, `#6366f1` en sombre). Un hôte qui veut l'ancienne couleur définit `--office-accent: #3955a3` ou le remplacement `--vv-accent` ci-dessous.
 

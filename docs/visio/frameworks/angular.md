@@ -177,7 +177,7 @@ destroyed with the injector that provides it, so provide it per editor host.
 
 ## Collaboration
 
-Set `the `collaboration` input` to share the open drawing in a room; `null` leaves it. Sharing state arrives as the
+Set the `collaboration` input to share the open drawing in a room; `null` leaves it. Sharing state arrives as the
 `collaboration-change` event, and the handle's `element` has `collaborationState`,
 `reconnectCollaboration()` and `stopCollaboration()`. See [collaboration](/collaboration).
 

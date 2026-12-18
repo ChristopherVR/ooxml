@@ -23,7 +23,7 @@ function EmbeddedDiagram({ content, canEdit, handle }) {
 }
 ```
 
-`content` 接受与查看器相同的字节/Blob 来源。`handle` 会接收现有的 ViewerController；宿主持久化时，可使用 `load`、`applyEdits`、`exportVsdx` 及其响应式的 `state.edit.dirty`。`onDocumentChange`、`onDirtyChange` 和 `onDocumentError` 均为可选。请为画布容器设置高度，并在加载期间保持其挂载。
+`content` 接受与查看器相同的字节/Blob 来源。`handle` 会接收现有的 ViewerController；宿主持久化时，可使用 `load`、`applyEdits`、`exportVsdx` 及其响应式的 `state.edit.dirty`。`onDocumentChange`、`onDirtyChange`、`onModeChange` 和 `onDocumentError` 均为可选；`onDirtyChange` 和 `onModeChange` 在每次状态转换时各调用一次，而不是每次编辑都调用。请为画布容器设置高度，并在加载期间保持其挂载。
 
 扁平的 `toolbarProps` 是自定义界面所需的全部约定；每个字段都取自现有的控制器，因此没有任何内容被重复存储：
 
@@ -39,8 +39,44 @@ function EmbeddedDiagram({ content, canEdit, handle }) {
 | `onPageChange`, `onZoomChange`, `onZoomIn`, `onZoomOut`, `onFit`                                                                    | 查看操作，始终可用。                                                                                                                                                                                             |
 | `onUndo`, `onRedo`, `onDuplicate`, `onGroup`, `onUngroup`, `onDelete`, `onCut`, `onCopy`, `onPaste`, `onToolChange`, `onTextChange` | 编辑操作。它们保留控制器的权限、加载和源格式检查。剪贴板操作使用已挂载的画布和浏览器剪贴板，因此需要用户手势。                                                                                                   |
 | `onSearchChange`, `onNextSearchResult`, `onPreviousSearchResult`                                                                    | 搜索，始终可用。                                                                                                                                                                                                 |
+| `actions`                                                                                                                           | 每个操作的可用性及其不可用的原因（见下文）。`can...` 标志即 `actions[id].available`。                                                                                                                            |
 
 `Inspector` 使用 `inspectorProps`，`ShapesPane` 使用 `shapesProps`。画布本身不挂载标题栏、功能区、页面控件、形状/模具窗格、检查器、文件界面、恢复、设置或共享对话框。现有的 VSDX 编辑和保护限制仍然适用。
+
+## 操作可用性 {#action-availability}
+
+`toolbarProps.actions` 对每个操作回答“现在能否执行？如果不能，原因是什么？”，因此自定义界面可以禁用某个控件，并用自己的文字说明原因。每个条目的形式为 `{ available, reason?, needsHostUi }`；`reason` 是一个代码，而不是英文文本。
+
+| 操作 ID                                                                           | 说明                                                           |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `undo`、`redo`、`duplicate`、`group`、`ungroup`、`delete`、`cut`、`paste`、`draw` | 编辑操作：需要编辑权限、可编辑的源以及空闲的查看器。           |
+| `copy`                                                                            | 需要基于源的图纸以及当前页面上的选择，不需要编辑权限。         |
+| `zoomIn`、`zoomOut`、`fit`                                                        | 需要页面。                                                     |
+| `openFile`、`pageSetup`、`settings`、`share`                                      | `needsHostUi: true`：由宿主根据其 `onOpen...` 回调渲染对话框。 |
+
+| 代码                                 | 含义                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------- |
+| `not-ready`                          | 尚无图纸，或图纸正在加载。                                             |
+| `busy`                               | 另一项编辑仍在应用中。                                                 |
+| `read-only`                          | 编辑已关闭（宿主权限、`viewer` 角色、只读文件、`capabilities.edit`）。 |
+| `no-source`                          | 图纸没有可编辑的源（旧版 `.vsd`，或作为 `document` 传入的模型）。      |
+| `no-page`                            | 图纸没有当前页面。                                                     |
+| `no-selection`                       | 没有选中任何内容。                                                     |
+| `needs-multiple`                     | 组合至少需要两个形状。                                                 |
+| `off-page`                           | 选择中包含另一页面上的形状。                                           |
+| `nothing-to-undo`、`nothing-to-redo` | 历史记录中没有可沿该方向执行的步骤。                                   |
+| `zoom-limit`                         | 缩放已处于 10% 或 800%。                                               |
+| `not-enabled`                        | 宿主没有为该对话框传入 `onOpen...` 回调。                              |
+
+```tsx
+const { toolbarProps } = useViewerBuildingBlocks({ content, canEdit });
+const paste = toolbarProps.actions.paste;
+<button disabled={!paste.available} title={paste.reason && t(`visio.${paste.reason}`)}>
+	Paste
+</button>;
+```
+
+`describeDiagramActions(state, callbacks)`（来自 `ooxml-ui/visio`）会根据控制器状态计算出相同的记录，供保有自身存储的宿主使用。
 
 ## 权限与模式 {#permission-and-mode}
 
@@ -199,7 +235,7 @@ export class EmbeddedDiagram implements OnChanges {
 }
 ```
 
-该作用域服务公开只读的 `state`、`toolbarProps`、`loading`、`error` 和 `mode` 信号、现有的控制器，以及 `documentChange`、`dirtyChange` 和 `documentError` 事件发射器。`DiagramCanvasComponent`、`ToolbarComponent`、`PageNavigationComponent`、`InspectorComponent` 和 `ShapesPaneComponent` 都注入该所有者。应将提供者放在每个编辑器宿主上，而不是应用范围内，以隔离多个文档。也可以用 `ViewerBuildingBlocksComponent` 将控件包裹在 `<visio-building-blocks [content]="bytes" [canEdit]="allowed" (dirtyChange)="saveNeeded = $event">` 中，它会提供输入、输出和作用域提供者。
+该作用域服务公开只读的 `state`、`toolbarProps`、`loading`、`error` 和 `mode` 信号、现有的控制器，以及 `documentChange`、`dirtyChange`、`modeChange` 和 `documentError` 事件发射器（`ViewerBuildingBlocksComponent` 同样提供这些输出）。`DiagramCanvasComponent`、`ToolbarComponent`、`PageNavigationComponent`、`InspectorComponent` 和 `ShapesPaneComponent` 都注入该所有者。应将提供者放在每个编辑器宿主上，而不是应用范围内，以隔离多个文档。也可以用 `ViewerBuildingBlocksComponent` 将控件包裹在 `<visio-building-blocks [content]="bytes" [canEdit]="allowed" (dirtyChange)="saveNeeded = $event">` 中，它会提供输入、输出和作用域提供者。
 
 所有可选控件都渲染原生框架模板。宿主可以省略它们，并从自己的界面调用扁平的工具栏操作。工具栏回调保留控制器的权限、加载和源格式检查。浏览器回归测试涵盖了全部六种原生组合，包括编辑、撤销/重做、权限撤销、序列化/重新加载、错误恢复和释放。
 

@@ -1,4 +1,4 @@
-# Design
+# Design {#theming}
 
 Der Viewer zeichnet seine eigene Oberfläche (Multifunktionsleiste, Backstage, Statusleiste, Formenfenster) aus gemeinsamen `ooxml-ui`-Steuerelementen. Das Element liest seine Farben aus CSS-Custom-Properties, sodass ein Host es aus seinem eigenen Stylesheet umgestalten kann.
 
@@ -26,7 +26,20 @@ visio-viewer {
 }
 ```
 
-Hell und dunkel folgen dem Design der Suite: Der Viewer ist standardmäßig hell, dunkel, wenn das System dies bevorzugt, und das Attribut `data-office-theme="light" | "dark"` am Dokumentstamm erzwingt eines davon. Das Element hat keine Eigenschaft `theme`; derselbe Schalter, der die anderen Office-Elemente auf der Seite gestaltet, gestaltet auch den Viewer.
+Hell und dunkel folgen dem Design der Suite: Der Viewer ist standardmäßig hell, dunkel, wenn das System dies bevorzugt, und das Attribut `data-office-theme="light" | "dark"` am Dokumentstamm erzwingt eines davon. Derselbe Schalter, der die anderen Office-Elemente auf der Seite gestaltet, gestaltet also auch den Viewer.
+
+## Die Eigenschaften `theme` und `themeColors` {#the-theme-and-themecolors-properties}
+
+Um einen Viewer zu gestalten, ohne die Seite zu berühren, nehmen alle Bindings zwei Eigenschaften entgegen (auch am Element; `theme` wird als Attribut `theme` gespiegelt):
+
+- `theme`: `'light'`, `'dark'` oder `'auto'` (der Standard). `light` und `dark` setzen ein begrenztes `data-office-theme` auf dem Viewer selbst, sodass die gemeinsamen Tokens `--office-*` für diesen Modus nur darin aufgelöst werden. `auto` entfernt den Geltungsbereich, den es gesetzt hat (nie einen, den Ihre Seite auf das Element gesetzt hat), und übernimmt wieder das Design der Seite. Das Entfernen der Eigenschaft in einem Framework-Binding kehrt zu `auto` zurück.
+- `themeColors`: Überschreibungen `--vv-*` als Objekt, etwa `{ accent: '#0f6cbd', statusBackground: '#0f6cbd', statusInk: '#fff' }`. Die Schlüssel sind die Tokens unten in camelCase (`font`, `background`, `surface`, `secondary`, `ink`, `muted`, `border`, `accent`, `accentSoft`, `accentInk`, `accentText`, `focus`, `danger`, `shadow`, `statusBackground`, `statusInk`). Sie werden inline auf dem Element gesetzt und gelten daher im hellen wie im dunklen Design; weggelassene Schlüssel folgen weiterhin dem Design, und `null` oder `{}` entfernt alle. Ein Wert, der `;`, `{` oder `}` enthält, wird ignoriert.
+
+```tsx
+<VisioViewer theme="dark" themeColors={{ accent: '#c2431f' }} />
+```
+
+Das Ändern einer dieser Eigenschaften lädt die Zeichnung nie neu, setzt den Zoom nicht zurück und berührt auch nicht die eigenen Farben der Zeichnung: Nur die Oberfläche wird neu gestaltet.
 
 Die Standardakzentfarbe hat sich dadurch geändert. Der Viewer hat früher `#3955a3` fest vorgegeben; jetzt verwendet er `--office-accent` (`#2563eb` im hellen, `#6366f1` im dunklen Design). Ein Host, der die bisherige Farbe möchte, setzt `--office-accent: #3955a3` oder die Überschreibung `--vv-accent` unten.
 

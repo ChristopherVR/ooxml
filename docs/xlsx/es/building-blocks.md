@@ -32,8 +32,9 @@ function EmbeddedSheet({ workbook, canEdit, handle }) {
 ```
 
 El hook también devuelve `mode` (`'view'` o `'edit'`) y los valores reactivos `dirty`, `selection` (texto A1),
-`collaboration` (quién está en la sala y el estado de la conexión) y `editError` (vea
-[Fallos de validación](#validation-failures)). Renderice el lienzo mientras carga; `toolbarProps`
+`collaboration` (quién está en la sala y el estado de la conexión), `editError` (vea
+[Fallos de validación](#validation-failures)) y `availability` (vea
+[Disponibilidad de acciones](#action-availability)). Renderice el lienzo mientras carga; `toolbarProps`
 es null hasta que se monta. Dé una altura
 a su contenedor. El lienzo monta solo la cuadrícula. Archivo, configuración, uso compartido, barra de título, cinta, barra de estado,
 barra de fórmulas y pestañas de hoja no aparecen a menos que el host proporcione controles aparte.
@@ -175,6 +176,29 @@ fallo se informa mediante `onValidationError` / `editError`.
 Los controles personalizados también deben mostrar `editError` y permitir al usuario corregir el borrador con
 `onFormulaInput` o descartarlo con `onCancelEdit`.
 
+## Disponibilidad de acciones {#action-availability}
+
+`availability` (también `toolbarProps.availability`) indica, para cada acción, si puede ejecutarse ahora
+y, cuando no puede, por qué: `{ available: false, reason }` con un código como `not-ready`,
+`read-only`, `protected`, `hidden`, `nothing-to-undo`, `nothing-to-redo` o `no-host-action`
+(la lista completa está en la [API del elemento](/es/api#toolbarprops-availability)). `available` coincide siempre
+con el indicador `enabled`, así que los controles existentes siguen funcionando. Los códigos no son texto: muestre
+su propio mensaje en su propio idioma.
+
+`runBlockAction(toolbarProps, id, run)`, exportado por cada paquete de framework, ejecuta una acción
+y devuelve `{ ok: true }` o `{ ok: false, code }`; una edición de celda que se negó a confirmarse devuelve
+`edit-invalid`:
+
+```ts
+import { runBlockAction } from '@christophervr/xlsx-react-viewer';
+
+const result = await runBlockAction(toolbarProps, 'bold', toolbarProps.onBold);
+if (!result.ok) showHint(t(`blocked.${result.code}`));
+```
+
+La `Toolbar` de la biblioteca escribe el motivo de un control deshabilitado en `data-reason`, así que un estilo o
+una descripción emergente puede explicarlo (`button[data-reason='read-only']`).
+
 ## Toolbar opcional {#optional-toolbar}
 
 La `Toolbar` de la biblioteca muestra cada control que admiten las propiedades, así que puede sustituir a una
@@ -219,15 +243,15 @@ La superficie es **de solo lectura hasta que el host pasa `canEdit: true`**, igu
 `readOnly` sigue teniendo prioridad sobre `canEdit: true`.
 
 Cada `mount*` devuelve su función de liberación. `getState()` devuelve la misma instantánea que los hooks
-(`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration`, `editError`) y
-`handle` es el handle imperativo habitual. Los controles parchean sus elementos en su sitio, así que el foco y
+(`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration`, `editError`,
+`availability`) y `handle` es el handle imperativo habitual. Los controles parchean sus elementos en su sitio, así que el foco y
 los borradores sobreviven a las actualizaciones.
 
 ## Composición nativa de frameworks {#native-framework-composition}
 
 El código de cada framework se distribuye desde su propio paquete. Todos los adaptadores son dueños de un
 motor de cuadrícula existente y exponen el mismo `EditorHandle`; sus instantáneas reactivas nativas exponen
-`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` y `editError`. Los controles nativos opcionales reciben una
+`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration`, `editError` y `availability`. Los controles nativos opcionales reciben una
 prop/input `toolbarProps`. Los controles personalizados llaman a las acciones de esa misma instantánea.
 
 ### Vue {#vue}
@@ -354,6 +378,27 @@ Los fuentes de los componentes y sus declaraciones se publican como subrutas exp
   <FormulaBar toolbarProps={$blocks.toolbarProps} />
   <button onclick={() => $blocks.toolbarProps?.onBold()}>Custom bold</button>
   <SheetTabs toolbarProps={$blocks.toolbarProps} />
+{/if}
+<SpreadsheetCanvas {...blocks.canvasProps} />
+```
+
+`useViewerBuildingBlocks` es la forma con runes del mismo motor: su estado es un conjunto de propiedades
+reactivas (`blocks.toolbarProps`, `blocks.loading`, `blocks.availability`, `blocks.dirty`, ...)
+que se leen sin el prefijo `$` de los stores, y conserva `update`, `handle`, `canvasProps` y
+`destroy`.
+
+```svelte
+<script lang="ts">
+  import { useViewerBuildingBlocks, type Workbook } from 'xlsx-svelte-viewer/runtime';
+  import SpreadsheetCanvas from 'xlsx-svelte-viewer/SpreadsheetCanvas.svelte';
+  import Toolbar from 'xlsx-svelte-viewer/Toolbar.svelte';
+  let { workbook, canEdit = false }: {workbook: Workbook; canEdit?: boolean} = $props();
+  const blocks = useViewerBuildingBlocks();
+  $effect(() => blocks.update({workbook, canEdit}));
+</script>
+{#if blocks.toolbarProps}
+  <Toolbar toolbarProps={blocks.toolbarProps} />
+  <p>{blocks.availability?.bold?.available ? 'Bold is available' : blocks.availability?.bold?.reason}</p>
 {/if}
 <SpreadsheetCanvas {...blocks.canvasProps} />
 ```

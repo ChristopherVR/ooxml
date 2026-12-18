@@ -12,7 +12,7 @@ function EmbeddedWord({ documentModel, canEdit, handle }) {
 			canEdit,
 			handle,
 			onDirtyChange: (dirty) => console.log(dirty),
-			// Host-owned dialogs: omit one and its action reports as not enabled.
+			// Dialoge des Hosts: Lassen Sie einen weg, und seine Aktion meldet sich als nicht aktiviert.
 			onOpenHyperlinkDialog: (request) => openMyLinkDialog(request),
 			onOpenFindReplace: (request) => openMyFindBar(request),
 			onOpenImagePicker: (request) => openMyFilePicker(request),
@@ -43,6 +43,10 @@ Rendern Sie die Zeichenfläche auch während des Ladens. Die Props sind null, bi
 | `navigationProps`          | Seite, Seitenanzahl, Ansichtsmodus und Callbacks zur Seitennavigation.              |
 | `statusProps`              | Wortanzahl und Zoom mit Callbacks.                                                  |
 | `loading`, `error`, `mode` | Ladezustand, der letzte Lade- oder Dokumentfehler, `'view'` oder `'edit'`.          |
+| `dirty`                    | Nicht gespeicherte Änderungen seit dem letzten Laden, Speichern oder `markClean()`. |
+| `selection`                | Die Auswahl im Textkörper (`DocxSelectionRange`) oder `null`.                       |
+| `collaboration`            | `{ active, roomId, status, synced, people }`; `null` vor dem Einbinden.             |
+| `actions`                  | Operationen mit ihrer `availability` (unten).                                       |
 
 ### toolbarProps {#toolbarprops}
 
@@ -121,11 +125,22 @@ Vanilla-Building-Blocks.
 
 Die Oberfläche ist **schreibgeschützt, bis der Host `canEdit: true` übergibt**. Das entspricht den Bausteinen von PowerPoint und Visio (der vollständige `WordEditor` ist dagegen standardmäßig bearbeitbar). Die Berechtigung wird angewendet, bevor die Zeichenfläche eingebunden wird. Deshalb beginnt `mode` mit `'view'`, und es gibt kein kurzes Aufblitzen eines bearbeitbaren Zustands. `readOnly` setzt sich gegenüber `canEdit: true` durch. Im Schreibschutz geben alle Bearbeitungs-Callbacks `false` zurück, und das Dokument kann sich nicht ändern. Die Leserin oder der Leser kann die Oberfläche trotzdem fokussieren, Text mit der Maus oder der Tastatur auswählen (Pfeiltasten, Umschalt mit Pfeiltasten, Pos1, Ende, Strg+A), kopieren und die Auswahl aus `toolbarProps.selection` lesen. Tastenkombinationen der Anwendung (Suchen, Speichern, Drucken) werden auf einer Oberfläche nicht installiert. Verbinden Sie sie mit Ihren eigenen Steuerelementen.
 
+### actions
+
+`actions` enthält die Operationen, die die eigenen Schaltflächen eines Hosts aufrufen: `undo`, `redo`, `zoomIn`, `zoomOut`, `previousPage`, `nextPage`, `goToPage(page)`, `setZoom(percent)`, `setMode(mode)`, `setView(view)`, `save()`, `download(fileName?)` und `markClean()`. `actions.availability` gibt für `undo`, `redo`, `zoomIn`, `zoomOut`, `previousPage`, `nextPage`, `save` und `download` (`WORD_BUILDING_BLOCK_ACTIONS`) an, ob die Operation jetzt etwas bewirken würde; vor dem Einbinden der Zeichenfläche ist alles `false`. Das Objekt behält seine Identität, bis sich eine Verfügbarkeit ändert, sodass das Binden von `disabled` einer Schaltfläche an dieses Objekt nur bei einer echten Änderung neu rendert.
+
+```tsx
+const { actions } = useViewerBuildingBlocks(options);
+<button disabled={!actions.availability.undo} onClick={actions.undo}>
+	Rückgängig
+</button>;
+```
+
 **Migration eines Hosts.** Bausteine waren früher standardmäßig bearbeitbar. Ein Host, der sich darauf verlassen hat, muss jetzt `canEdit: true` übergeben (im Optionsobjekt oder bei einem nativen Adapter in den reaktiven Optionen). Ohne diese Angabe öffnet sich die Oberfläche schreibgeschützt, und jeder Bearbeitungs-Callback gibt `false` zurück.
 
 ## Lebenszyklus {#lifecycle}
 
-Verwenden Sie `bytes`, um eine Datei zu laden, oder die Handle-Methoden `load`, `save`, `download`, `markClean` und `dirty`. Ein Speichervorgang markiert ein Dokument erst dann als sauber, wenn der Host die Speicherung bestätigt. Die Zeichenfläche bindet keine Titelleiste, Multifunktionsleiste, Backstage, Statusleiste oder Anwendungsdialoge ein.
+Verwenden Sie `bytes`, um eine Datei zu laden, oder die Handle-Methoden `load`, `save`, `download`, `markClean` und `dirty`. Das Handle ist dasselbe, das der vollständige Editor bereitstellt, mit den Mitgliedern für Seite, Zoom, Verlauf, Modus und Ansicht ([das Handle](/de/bindings#the-imperative-handle)); `handle.setMode('edit')` hebt `readOnly` auf, bis das nächste Update der Optionen es wieder ändert. Ein Speichervorgang markiert ein Dokument erst dann als sauber, wenn der Host die Speicherung bestätigt. Die Zeichenfläche bindet keine Titelleiste, Multifunktionsleiste, Backstage, Statusleiste oder Anwendungsdialoge ein.
 
 Jedes Framework-Paket exportiert außerdem `mountEditorSurface(host, options)` für native Lebenszyklus-Adapter. Dessen Binding stellt `getToolbarProps()`, `getNavigationProps()`, `getStatusProps()` und `subscribe(listener)` bereit, dazu das Editor-Handle, `update` und `destroy`. Die Optionen der Oberfläche schließen die Optionen aus, die nur für die Multifunktionsleiste gelten (`showToolbar`, `showThumbnails`, `hiddenActions`, `ribbonAddIns`, `onRibbonAddIn`). So kann ein TypeScript-Host keine Option übergeben, die ignoriert würde.
 
@@ -133,7 +148,7 @@ Die Composition-API benötigt die passende Laufzeitumgebung `ooxml-ui`, die zusa
 
 ## Native Framework-Komposition {#native-framework-composition}
 
-Framework-Adapter liegen in ihrem eigenen Framework-Paket. Sie teilen sich den Helfer für die Lebensdauer der Engine und die Steuerelement-Beschreibungen (`bindings/src/controls.ts`), die die optionalen Komponenten zeichnen. Jeder Adapter stellt `toolbarProps`, `navigationProps`, `statusProps`, `loading`, `error`, `mode` und `canvasProps` bereit, dazu das Editor-`handle` (React übernimmt ein `handle`-Ref als Option statt es zurückzugeben) und die Komponenten `Toolbar`, `PageNavigation` und `StatusBar` (Angular: `ToolbarComponent`, `PageNavigationComponent`, `StatusBarComponent`; Svelte: `docx-svelte-viewer/Toolbar`, `/PageNavigation`, `/StatusBar`). Ihr Zustand nutzt die üblichen reaktiven Primitive des Frameworks, und ihre Zeichenflächen-Komponenten binden die vorhandene Word-Dokumentoberfläche ein.
+Framework-Adapter liegen in ihrem eigenen Framework-Paket. Sie teilen sich den Helfer für die Lebensdauer der Engine und die Steuerelement-Beschreibungen (`bindings/src/controls.ts`), die die optionalen Komponenten zeichnen. Jeder Adapter stellt `toolbarProps`, `navigationProps`, `statusProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration`, `actions` und `canvasProps` bereit, dazu das Editor-`handle` (React übernimmt ein `handle`-Ref als Option statt es zurückzugeben) und die Komponenten `Toolbar`, `PageNavigation` und `StatusBar` (Angular: `ToolbarComponent`, `PageNavigationComponent`, `StatusBarComponent`; Svelte: `docx-svelte-viewer/Toolbar`, `/PageNavigation`, `/StatusBar`). Ihr Zustand nutzt die üblichen reaktiven Primitive des Frameworks, und ihre Zeichenflächen-Komponenten binden die vorhandene Word-Dokumentoberfläche ein.
 
 ### Vue {#vue}
 
@@ -153,7 +168,7 @@ const { canvasProps, toolbarProps, error, handle } = useViewerBuildingBlocks(
 </template>
 ```
 
-Die Composable beobachtet einen Ref, einen berechneten Ref oder einen Getter und gibt die Engine mit ihrem Scope frei. `toolbarProps`, `loading`, `error` und `mode` sind schreibgeschützte berechnete Refs. `handle` stellt die vorhandene imperative Editor-API bereit.
+Die Composable beobachtet einen Ref, einen berechneten Ref oder einen Getter und gibt die Engine mit ihrem Scope frei. `toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` und `actions` sind schreibgeschützte berechnete Refs. `handle` stellt die vorhandene imperative Editor-API bereit.
 
 ### Angular {#angular}
 
@@ -191,7 +206,7 @@ export class EmbeddedWord {
 }
 ```
 
-Der Dienst stellt schreibgeschützte Signale `toolbarProps`, `loading`, `error` und `mode`, ein stabiles `handle` sowie typisierte Event-Emitter für `documentChange`, `documentError`, `dirtyChange` und `pageChange` bereit. Abonnieren Sie diese Emitter oder übergeben Sie die vorhandenen Optionen als Callbacks. Für imperative Hosts injizieren Sie den Dienst und rufen `update(options)` auf, statt den Helfer zu verwenden.
+Der Dienst stellt schreibgeschützte Signale `toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` und `actions`, ein stabiles `handle` sowie typisierte Event-Emitter für `documentChange`, `documentError`, `dirtyChange` und `pageChange` bereit. Abonnieren Sie diese Emitter oder übergeben Sie die vorhandenen Optionen als Callbacks. Für imperative Hosts injizieren Sie den Dienst und rufen `update(options)` auf, statt den Helfer zu verwenden.
 
 ### Svelte 5 {#svelte-5}
 
@@ -211,7 +226,20 @@ Der Dienst stellt schreibgeschützte Signale `toolbarProps`, `loading`, `error` 
 {#if $error}<p role="alert">{$error.message}</p>{/if}
 ```
 
-Rufen Sie die Factory während der Initialisierung der Komponente auf. Sie akzeptiert einen lesbaren Optionsspeicher oder ein anfängliches Optionsobjekt. `blocks.update(next)` unterstützt außerdem Aktualisierungen über `$effect` mit Runes. Snapshots sind lesbare Speicher. `documentCanvas` wird als Action für eigenes Host-Markup exportiert. Das Zerstören der Komponente beendet das Abonnement der Optionen und zerstört die Engine.
+Rufen Sie die Factory während der Initialisierung der Komponente auf. Sie akzeptiert einen lesbaren Optionsspeicher oder ein anfängliches Optionsobjekt. `blocks.update(next)` unterstützt außerdem Aktualisierungen über `$effect` mit Runes. Snapshots (`toolbarProps` bis `actions`) sind lesbare Speicher. `documentCanvas` wird als Action für eigenes Host-Markup exportiert. Das Zerstören der Komponente beendet das Abonnement der Optionen und zerstört die Engine.
+
+Mit Runes gibt `useViewerBuildingBlocks(() => options)` aus `docx-svelte-viewer/runes` dieselben Bausteine zurück, wobei jeder Snapshot als live lesbarer Getter vorliegt (`blocks.dirty`, `blocks.actions.availability`); der Getter wird jedes Mal neu gelesen, wenn sich das `$state` ändert, das er verwendet.
+
+```svelte
+<script lang="ts">
+  import { useViewerBuildingBlocks } from 'docx-svelte-viewer/runes';
+  import DocumentCanvas from 'docx-svelte-viewer/DocumentCanvas';
+  let canEdit = $state(true);
+  const blocks = useViewerBuildingBlocks(() => ({ canEdit }));
+</script>
+<DocumentCanvas {...blocks.canvasProps} />
+<button disabled={!blocks.actions.availability.undo} onclick={() => blocks.actions.undo()}>Rückgängig</button>
+```
 
 ### Solid {#solid}
 
@@ -232,7 +260,7 @@ function EmbeddedWord() {
 }
 ```
 
-Die Factory beobachtet ihren Optionszugriff in einem Effect und gibt Signalzugriffe für `toolbarProps`, `loading`, `error` und `mode` zurück. Der Besitzer steuert das Aufräumen über `onCleanup`. Optionale Steuerelemente der Multifunktionsleiste behalten ihre DOM-Knoten, während sich der Formatierungszustand ändert, sodass der Tastaturfokus erhalten bleibt. Alle Adapter nehmen `bytes` reaktiv entgegen, verwerfen fehlgeschlagene Ladevorgänge, wenn ein neues Modell oder Laden eintrifft, und behalten ihr Handle stabil, wenn die Zeichenfläche ersetzt wird.
+Die Factory beobachtet ihren Optionszugriff in einem Effect und gibt Signalzugriffe für `toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` und `actions` zurück. Der Besitzer steuert das Aufräumen über `onCleanup`. Optionale Steuerelemente der Multifunktionsleiste behalten ihre DOM-Knoten, während sich der Formatierungszustand ändert, sodass der Tastaturfokus erhalten bleibt. Alle Adapter nehmen `bytes` reaktiv entgegen, verwerfen fehlgeschlagene Ladevorgänge, wenn ein neues Modell oder Laden eintrifft, und behalten ihr Handle stabil, wenn die Zeichenfläche ersetzt wird.
 
 ### Vanilla {#vanilla}
 

@@ -26,13 +26,16 @@ viewer.destroy(); // idempotent; later commands reject
 
 每个绑定都接受相同的属性并报告相同的事件（约定为 `ooxml-ui/visio` 中的 `ViewerProperties` 和 `ViewerEvents`；[绑定](/zh/bindings)列出了各框架的原生形式）。
 
-| 接口 | 约定                                                                                                                                                                                   |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 属性 | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`                 |
-| 事件 | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
+| 接口 | 约定                                                                                                                                                                                                                  |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 属性 | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `theme`, `themeColors`, `fonts`                        |
+| 事件 | `document-load`, `document-change`, `document-error`, `dirty-change`, `mode-change`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 
 - `canEdit`（布尔值）是编辑权限。完整查看器默认可编辑，`canEdit: false` 使其只读；[构建模块](/zh/building-blocks)在宿主传入 `true` 之前是只读的。没有包字节的图纸（作为 `document` 传入的模型、旧版 `.vsd`）无论 `canEdit` 取何值都是只读的。
 - `document-change` 携带 `{ document, dirty, kind }`。`kind` 对本窗口自己的更改为 `edit`、`undo` 或 `redo`，应用协作者的更改时为 `remote`，`markClean()` 之后为 `save`。
+- `dirty-change`（布尔值）在图纸变为已修改或重新变为干净状态时触发，每次状态转换触发一次：保存后的第一次编辑、`markClean()`，或撤销回已保存的位置。
+- `mode-change`（`'edit' | 'view'`）在图纸变为可编辑或只读时触发。它跟随有效的权限（`canEdit`、`readOnly`、`customization.capabilities.edit`、协作中的 `viewer` 角色、只读的云端文件、过大而无法编辑的图纸），以及打开的图纸是否有可编辑的源。它与构建模块的 `mode` 取值相同。
+- `theme`（`'light' | 'dark' | 'auto'`）和 `themeColors`（`VisioThemeColors | null`）仅为此查看器设定主题：即限定范围的 `data-office-theme` 与内联的 `--vv-*` 覆盖项。参见[主题](/zh/theming#the-theme-and-themecolors-properties)。
 - `markClean()`（位于 `viewer.controller` 和构建模块上）声明当前内容已保存。自行保存 `exportVsdx()` 结果的宿主在保存后调用它：`edit.dirty` 变为 `false`，触发一次 `kind` 为 `save` 的 `document-change`，之后的编辑和撤销步骤以该点为基准计算。对无法回存的图纸，它不执行任何操作。
 - 交互式缩放期间（Ctrl+滚轮、双指缩放、缩放滑块、+ 和 - 键），绘图以预览方式缩放；当输入暂停 300 毫秒、手势结束，或指针按下或滚动需要已渲染的页面时，才应用缩放。此时触发 `zoom-change`（新的缩放值），每个手势一次，值为手势结束时的缩放；在此之前，`zoom` 属性和控制器状态仍是手势开始时的缩放，最多比用户看到的滞后 300 毫秒。
 - `collaboration`（`VisioCollaborationOptions | null`）在设置期间于房间中共享已打开的图纸。共享开始或结束，以及状态、同步或参与者发生变化时，`collaboration-change` 会携带一个 `CollaborationState`。在元素上（句柄的 `viewer.element`），`collaborationState` 读取当前状态，`reconnectCollaboration()` 和 `stopCollaboration()` 对其起作用。参见[协作](/zh/collaboration)。
@@ -170,7 +173,7 @@ const customization = {
 
 `commitTextEdit(): Promise<TextEditOutcome>` 将正在挂载画布的形状中输入的文本应用到文档，使宿主的保存
 能导出它。它只在草稿的编辑完成后才解析。失焦或 Esc 已经开始的提交会被等待，而不会重复执行。流程见
-[编辑形状文字时保存](building-blocks.md#saving-while-editing-text)。
+[编辑形状文字时保存](/zh/building-blocks#saving-while-editing-text)。
 
 可用位置：
 

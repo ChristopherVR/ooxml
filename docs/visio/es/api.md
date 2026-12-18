@@ -15,32 +15,37 @@ const viewer = mountViewer(container, {
 	zoom: 1,
 	events: { 'document-error': (error) => console.error(error) },
 });
-await viewer.load(file); // Blob, Uint8Array or ArrayBuffer
+await viewer.load(file); // Blob, Uint8Array o ArrayBuffer
 viewer.fit();
 viewer.update({ pageIndex: 1 });
-const snapshot = viewer.exportSvg(); // SVG string, dimensions, byteLength and diagnostics
-const prepared = viewer.createPrintSnapshot(); // Frozen current-page artifacts, no printing
-viewer.destroy(); // idempotent; later commands reject
+const snapshot = viewer.exportSvg(); // cadena SVG, dimensiones, byteLength y diagnósticos
+const prepared = viewer.createPrintSnapshot(); // artefactos congelados de la página actual, sin imprimir
+viewer.destroy(); // idempotente; los comandos posteriores se rechazan
 ```
 
 Importar el módulo es seguro para SSR; el montaje y el registro del elemento
 solo ocurren en el navegador. `ViewerController` no depende del DOM, de modo que otro renderizador puede suscribirse
-al mismo estado y a los mismos eventos. `renderPage` es el puerto del renderizador SVG. Consulte la
+al mismo estado y a los mismos eventos. `renderPage` es el puerto del renderizador SVG, y solo dibuja un
+gráfico incrustado una vez cargado el motor de gráficos (hasta entonces, el marco etiquetado del gráfico), así que quien
+invoque el renderizador debe esperar antes a `prepareVisioCharts(document)`. El visor lo hace
+automáticamente, y un dibujo sin gráficos nunca carga el motor. Consulte la
 [arquitectura](/es/architecture) para ver la responsabilidad de cada módulo.
-
-Un gráfico incrustado solo se dibuja una vez cargado el motor de gráficos; hasta entonces aparece su marco con una etiqueta. Quien invoque el renderizador directamente debe esperar a `prepareVisioCharts(document)`. El visor lo hace automáticamente y no carga el motor si el dibujo no contiene gráficos.
 
 ## Propiedades y eventos {#properties-and-events}
 
 Todos los bindings aceptan las mismas propiedades y notifican los mismos eventos (el contrato son `ViewerProperties` y `ViewerEvents` en `ooxml-ui/visio`; [bindings](/es/bindings) lista las formas nativas).
 
-| Superficie  | Contrato                                                                                                                                                                               |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Propiedades | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`                 |
-| Eventos     | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
+| Superficie  | Contrato                                                                                                                                                                                                              |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Propiedades | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `theme`, `themeColors`, `fonts`                        |
+| Eventos     | `document-load`, `document-change`, `document-error`, `dirty-change`, `mode-change`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 
 - `canEdit` (booleano) es el permiso de edición. El visor completo es editable por defecto y `canEdit: false` lo deja en solo lectura; los [bloques de construcción](/es/building-blocks) son de solo lectura hasta que el anfitrión pase `true`. Un dibujo sin bytes de paquete (un modelo pasado como `document`, un `.vsd` heredado) es de solo lectura sea cual sea `canEdit`.
+- `readOnly` (booleano) es una restricción propia: `true` hace el dibujo de solo lectura y prevalece sobre `canEdit`; `false` (o no indicarlo tras `true`) levanta únicamente esa restricción.
 - `document-change` entrega `{ document, dirty, kind }`. `kind` es `edit`, `undo` o `redo` para los cambios de esta ventana, `remote` cuando se aplicó el cambio de un colaborador y `save` tras `markClean()`.
+- `dirty-change` (booleano) se emite cuando el dibujo pasa a modificado o a limpio de nuevo, una vez por transición: la primera edición tras un guardado, `markClean()` o un deshacer hasta el punto guardado.
+- `mode-change` (`'edit' | 'view'`) se emite cuando el dibujo pasa a ser editable o de solo lectura. Sigue al permiso efectivo (`canEdit`, `readOnly`, `customization.capabilities.edit`, el rol `viewer` de una colaboración, un archivo de la nube de solo lectura, un dibujo demasiado grande para editar) y a si el dibujo abierto tiene un origen editable. Es el mismo valor que el `mode` de los bloques de construcción.
+- `theme` (`'light' | 'dark' | 'auto'`) y `themeColors` (`VisioThemeColors | null`) dan tema solo a este visor: un `data-office-theme` con ámbito y sobrescrituras `--vv-*` en línea. Véase [temas](/es/theming#the-theme-and-themecolors-properties).
 - `markClean()` (en `viewer.controller` y en los bloques de construcción) declara guardado el contenido actual. Un anfitrión que guarda `exportVsdx()` por su cuenta lo llama después: `edit.dirty` pasa a `false`, se emite un `document-change` de tipo `save`, y las ediciones y pasos de deshacer posteriores se miden desde ese punto. No hace nada con un dibujo que no se puede guardar de vuelta.
 - Durante un zoom interactivo (Ctrl+rueda, pellizcar, el control deslizante de zoom, las teclas + y -) el dibujo se escala como vista previa, y el zoom se aplica cuando la entrada se detiene 300 ms, termina el gesto o una pulsación del puntero o un desplazamiento necesita la página representada. Entonces se emite `zoom-change` (el nuevo zoom), una vez por gesto, con el zoom en que terminó; hasta entonces la propiedad `zoom` y el estado del controlador conservan el zoom con que empezó el gesto, hasta 300 ms por detrás de lo que ve el usuario.
 - `collaboration` (`VisioCollaborationOptions | null`) comparte el dibujo abierto en una sala mientras esté definida. `collaboration-change` entrega un `CollaborationState` cuando el uso compartido empieza o termina y cuando cambian el estado, la sincronización o las personas. En el elemento (`viewer.element` de un handle), `collaborationState` lee el estado actual, y `reconnectCollaboration()` y `stopCollaboration()` actúan sobre él. Véase [Colaboración](/es/collaboration).
@@ -223,24 +228,31 @@ una pestaña integrada (`home`, `insert`, `design`, `data`, `process`, `review`,
 
 ## Personalización {#customization}
 
-`customization` acepta un objeto `VisioCustomization`, el contrato compartido de `ooxml-core/embedding` que también usan los demás editores. Cada adaptador lo reenvía como la prop o entrada `customization`. Se aplica cuando cambia la identidad del objeto, así que manténgalo estable; `null` restaura los valores predeterminados.
+`customization` acepta un objeto `VisioCustomization`, el contrato compartido de `ooxml-core/embedding` que también usan Word, Excel y PowerPoint. Es una propiedad del elemento y una prop (entrada) de cada enlace de framework:
 
-```ts
+```tsx
 const customization = {
 	capabilities: { export: false, print: false, copy: false },
-	backstage: { extraPages: [{ id: 'policies', label: 'Policies', render: 'acme-policies' }] },
+	backstage: {
+		extraPages: [{ id: 'policies', label: 'Policies', render: 'acme-policies' }],
+	},
 	contextMenu: {
 		extraCommands: [{ id: 'send', label: 'Send to chat', onSelect: ({ shapes }) => send(shapes) }],
 	},
 };
+
+<VisioViewer customization={customization} />;
 ```
 
-- `capabilities`: `false` elimina todas las vías a la capacidad (`edit`, `open`, `save`, `export`, `print`, `share`, `settings`, `copy`, `comment`, `find`): cinta, páginas de la pestaña Archivo, menús y atajos. `hiddenActions` no cambia; ambos se combinan.
-- `ribbon.hiddenTabs`: pestañas nativas de la cinta que se quitan (también las contextuales). `file` quita la pestaña Archivo y su vista Backstage en cualquier ancho: ninguna KeyTip (Alt, F) ni otra ruta la abre, y una vista Backstage abierta se cierra. Guardar desde la barra de herramientas de acceso rápido, `storage` y `file-command` siguen funcionando salvo que una capacidad los quite. Las pestañas del host (`ribbonAddIns`) no se ven afectadas.
-- `backstage.extraPages`: páginas del host `{ id, label, group?, order?, render }` en la pestaña Archivo, tras las páginas integradas de su grupo. `render` es una función de montaje, una etiqueta de elemento personalizado o `{ element, properties }` y recibe un `VisioRegionContext`.
-- `contextMenu.extraCommands`: comandos del host `{ id, label, icon?, group?, when?, disabled?, onSelect }` encima (`top`, predeterminado) o debajo (`bottom`) de las entradas integradas. `onSelect` se ejecuta tras cerrarse el menú con un `VisioMenuContext`. Las etiquetas se muestran tal cual (localícelas usted mismo).
+| Campo                       | Efecto                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `capabilities`              | `false` elimina todas las vías a la capacidad (`VISIO_CAPABILITY_IDS`): `edit` (de solo lectura sea cual sea el valor de `canEdit`), `open` (Nuevo, Abrir), `save` (Guardar, Guardar como), `export`, `print`, `share`, `settings` (Opciones), `copy` (Cortar, Copiar y sus atajos), `comment` (Nuevo comentario, Agregar comentario) y `find` (Buscar, Reemplazar). Las páginas de la pestaña Archivo, los comandos de la cinta y de los menús se ocultan, y las acciones correspondientes se rechazan.                                                                                                                                                                                                                                                                                                                                                                                       |
+| `ribbon.hiddenTabs`         | Pestañas nativas de la cinta que se quitan (`VISIO_RIBBON_TAB_IDS`), también las contextuales. `file` quita la pestaña Archivo y su vista Backstage en cualquier ancho: ninguna KeyTip (Alt, F) ni otra ruta de la interfaz la abre, `openBackstage()` no hace nada mientras está oculta, y una vista Backstage abierta se cierra y devuelve el foco a la cinta. Guardar desde la barra de herramientas de acceso rápido, `storage` y `file-command` siguen funcionando salvo que una capacidad los quite. Si la pestaña seleccionada queda oculta, el foco pasa a la primera restante; las pestañas del anfitrión (`ribbonAddIns`) no se ven afectadas. La insignia de firma y la barra de mensajes siguen mostrando el estado de verificación como texto plano, y Dígame omite los comandos que solo viven en pestañas ocultas. Los cambios se aplican en tiempo de ejecución por instancia. |
+| `backstage.extraPages`      | Páginas del anfitrión en la pestaña Archivo `{ id, label, group?, order?, render }`, después de las páginas integradas de su grupo. `render` es una función de montaje `(container, context) => cleanup \| { update, destroy }`, una etiqueta de elemento personalizado o `{ element, properties }`; se monta la primera vez que se muestra la página, recibe un `VisioRegionContext` (`viewer`, `locale`, `canEdit`, `pageIndex`, `pageCount`, `close`) y se desmonta cuando se quita la página.                                                                                                                                                                                                                                                                                                                                                                                              |
+| `contextMenu.extraCommands` | Comandos del anfitrión `{ id, label, icon?, group?, when?, disabled?, onSelect }` en los menús de la forma y de la página, encima (`top`, predeterminado) o debajo (`bottom`) de las entradas integradas. `onSelect` recibe un `VisioMenuContext` (`target`, `pageIndex`, `pageId`, `shapes`). Las etiquetas se muestran tal como se indican.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
-`edit: false` es un bloqueo de solo lectura propio, junto al interruptor de solo lectura del host y un rol de colaboración `viewer`: ninguno anula a otro. Las capacidades son una política de interfaz, no protección del documento. El reemplazo de regiones (cuadro de opciones, paneles) aún no se ofrece para Visio. Todos los productos juntos: [guía de integración](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md).
+El objeto se aplica cuando cambia su identidad, así que manténgalo estable. Como con las demás props,
+omitirlo en una actualización parcial conserva el valor actual; pase `null` para restaurar los valores predeterminados. `edit: false` es un bloqueo propio, junto a `canEdit`, `readOnly` y un rol de colaboración `viewer`: ninguno de ellos levanta a otro, y salir de una sala lo mantiene. Las capacidades son una política de interfaz, no una protección del documento. Reemplazar regiones integradas (el cuadro de opciones, los paneles) todavía no se ofrece para Visio. Todos los productos juntos se asignan en la [guía de integración](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md).
 
 ## Almacenamiento gestionado por el anfitrión y comandos de archivo {#host-owned-storage-and-file-commands}
 
@@ -252,7 +264,8 @@ maneje el evento DOM cancelable con `preventDefault()`. Cancelar la operación n
 
 `storage` (propiedad del elemento y prop de cada adaptador) recibe un `DocumentStorage` de `ooxml-core/embedding`. Cuando está definido:
 
-- Guardar entrega el dibujo a `storage.save(bytes, meta)` en lugar de descargar una copia. `meta` es `{ fileName, mimeType: 'application/vnd.ms-visio.drawing', reason: 'save' }`, y el nombre es el propio del dibujo como `.vsdx`. Cuando se resuelve, el dibujo se marca como guardado; un `{ fileName }` con el que se resuelva pasa a ser el nombre del dibujo. Un rechazo se informa como `document-error` y el dibujo sigue modificado, con su copia de AutoRecuperación. Solo se ejecuta un guardado a la vez (un Guardar mientras hay uno pendiente se ignora), y una edición hecha mientras se ejecuta el guardado del anfitrión mantiene el dibujo modificado y su copia de AutoRecuperación.
+- Guardar entrega el dibujo a `storage.save(bytes, meta)` en lugar de descargar una copia. `meta` es `{ fileName, mimeType: 'application/vnd.ms-visio.drawing', reason: 'save' }`, y el nombre es el propio del dibujo como `.vsdx`. Cuando se resuelve, el dibujo se marca como guardado; un `{ fileName }` con el que se resuelva pasa a ser el nombre del dibujo.
+  Un rechazo se informa como `document-error` y el dibujo sigue modificado, con su copia de AutoRecuperación. Solo se ejecuta un guardado a la vez (un Guardar mientras hay uno pendiente se ignora), y una edición hecha mientras se ejecuta el guardado del anfitrión mantiene el dibujo modificado y su copia de AutoRecuperación.
 - Un comando que una capacidad eliminó (`save: false`, `open: false`) no lanza `file-command` ni llega nunca a `storage`.
 - Abrir llama a `storage.open()` cuando el almacenamiento lo tiene, en lugar del selector de archivos.
 - AutoRecuperación guarda sus copias mediante `readRecovery`, `writeRecovery` y `clearRecovery` (con el nombre de archivo como clave) en lugar de la base de datos IndexedDB del visor, cuando el almacenamiento ofrece los tres. Se ofrece una copia al abrir un dibujo con ese nombre y se borra al guardarlo.
@@ -269,7 +282,7 @@ maneje el evento DOM cancelable con `preventDefault()`. Cancelar la operación n
 `commitTextEdit(): Promise<TextEditOutcome>` aplica el texto que se escribe en una forma del lienzo
 montado, para que un Guardar del host lo exporte. Se resuelve solo cuando terminó la edición del
 borrador. Una confirmación que ya inició un desenfoque o Esc se espera, no se repite. El flujo está
-en [Guardar mientras se edita el texto de una forma](building-blocks.md#saving-while-editing-text).
+en [Guardar mientras se edita el texto de una forma](/es/building-blocks#saving-while-editing-text).
 
 Dónde está disponible:
 
@@ -406,6 +419,8 @@ Cerrar los controles o cambiar de intención cancela la operación pendiente.
 
 ## Edición local experimental de texto sin formato {#experimental-local-plain-text-editing}
 
+Se mantiene experimental. Faltan: la reapertura nativa de la referencia guardada por Visio a través de COM (la prueba se colgó, 2026-10-09), evidencia sobre el corpus de referencia, texto enriquecido y campos, que se rechazan.
+
 Tras `load(bytesOrBlob)`, seleccione una forma local y use los controles de texto compartidos,
 o llame a `replacePlainText(pageId, shapeId, text)` en cualquier manejador montado o nativo.
 `undo()` y `redo()` usan el historial acotado del documento; `cancelEdit()` cancela
@@ -441,6 +456,8 @@ reapertura nativa cubre casos registrados concretos, descritos en el
 [registro de verificación](/verification); no establece una fidelidad general.
 
 ## Formato y organización {#experimental-formatting-and-arrangement}
+
+Alcance estable: los comandos `format-text`, `format-shape` y `reorder-shape` sobre formas hoja locales ordinarias y sobre instancias de una sola forma de plantilla maestra, tal como se indica más abajo. Evidencia nativa: Visio 16.0 abrió cada resultado registrado sin reparación, leyó cada celda en caché, recalculó las fórmulas y guardó una copia (`evidence/native-edit-families-full-2026-10-29.json`, casos `formatting`, `arrangement`, `master-instance-format`, `master-instance-arrange`; [registro de verificación](/verification)). Límites: una sola versión y una sola máquina de Visio, sin comparación de píxeles con los renderizados de Visio, y grupos, capas y conectores pegados fuera del ámbito de admisión de Alinear y Posicionar. Todo lo que quede fuera del alcance indicado se rechaza, nunca se aproxima. La forma de estos comandos está congelada por `src/core/visio/public-surface.test.ts` y los tipos `VisioEdit`, bajo la [política de estabilidad](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md).
 
 La cinta Inicio y `applyEdits()` comparten los comandos `format-text`, `format-shape` y
 `reorder-shape`. El formato de texto incluye familias de fuentes guardadas, tamaño en puntos,
@@ -493,6 +510,10 @@ comparten con las demás ediciones el historial, la conservación de la selecci�
 
 ## Duplicación {#experimental-duplication}
 
+Alcance estable: `duplicate-shapes` de hojas 2D locales ordinarias, instancias de plantillas maestras, líneas y conectores, y una forma a la que están pegados conectores. Un conector maestro de una sola raíz conserva su geometría y sus subformas. Las copias que cruzan un conector dinámico reciben los saltos de línea de la página. El cruce perpendicular está registrado en `src/core/visio/__fixtures__/native-connector-copy-drop.json`. Los tramos paralelos y coincidentes todavía pueden diferir del diseño de Visio. El comando aplica el desplazamiento indicado, también a un conector dinámico pegado suelto. Los grupos dibujados localmente, las formas dibujadas en capas, el contenido externo y un conector seleccionado junto con su destino de pegado quedan fuera del alcance de la duplicación.
+
+**Pegado.** Como en Visio, copiar una línea pegada conserva sus puntos finales y descarta su pegado: no se escriben filas Connect, y las fórmulas de los extremos pasan a ser valores simples (un conector de plantilla conserva sus fórmulas `_WALKGLUE` y sus disparadores nombran la hoja de la copia). Copiar una forma a la que están pegados conectores deja los conectores con el original. Mover o cambiar el tamaño de una forma pegada hace que sus conectores la sigan (pegado que recorre la forma para los conectores dinámicos en ángulo recto, pegado por puntos para las líneas dibujadas); las formas sin puntos de conexión hacen que el conector flote a lo largo de la extensión compartida, como hace Visio.
+
 `duplicateSelection(): Promise<void>` en el controlador y en todo manejador montado o nativo
 duplica las formas seleccionadas admitidas de la página actual. El menú Pegar de Inicio,
 el menú contextual de la forma, Tell me y Ctrl+D llaman al mismo método. Los campos
@@ -502,9 +523,8 @@ del sistema.
 El asistente del núcleo `visioDuplicateCommand(page, selectedIds)` produce un
 comando de origen `duplicate-shapes` con ID nuevos locales a la página. Las copias conservan el XML de origen,
 el texto mixto y el orden de apilamiento, reciben nombres nuevos sin los ID únicos copiados,
-y se desplazan 0,33 pulgadas de dibujo a la derecha y hacia abajo. La validación del origen admite por ahora
-formas hoja 2D locales y sin pegar, con exclusión de plantillas maestras, grupos, contenido externo,
-capas, identidades ambiguas y dependencias no admitidas. La protección de pines y las cachés
+y se desplazan 0,33 pulgadas de dibujo a la derecha y hacia abajo. La validación del origen también comprueba
+las identidades ambiguas y las dependencias no admitidas. La protección de pines y las cachés
 de fórmulas afectadas se comprueban antes de aceptar cualquier cambio en el origen.
 
 Las copias resultantes pasan a ser la selección en un único paso atómico de historial. Deshacer
@@ -514,6 +534,8 @@ Los eventos ordinarios `selection-change` y `document-change` exponen el resulta
 estado nativo del framework.
 
 ## Portapapeles de formas experimental {#experimental-shape-clipboard}
+
+Se mantiene experimental. Faltan: evidencia nativa de pegar entre páginas y documentos, páginas escaladas y la cascada de pegado (solo se ha registrado un caso de `captureVisioClipboard` seguido de `paste-shapes` en la misma página), y una decisión sobre el formato de transmisión.
 
 Todo manejador montado o nativo expone `copySelection()`, `cutSelection()` y
 `pasteSelection()`, y cada uno devuelve `Promise<void>`. Invóquelos desde un gesto
@@ -553,6 +575,8 @@ El núcleo sin DOM exporta `captureVisioClipboard`, `serializeVisioClipboard`,
 `visioPasteCommand(page, clipboard, offset?)`.
 
 ## Edición de geometría {#experimental-geometry-editing}
+
+Alcance estable: crear, mover, cambiar de tamaño (con ancla), girar, voltear, puntos finales de línea y eliminación segura en formas locales, instancias de una sola forma de plantilla maestra, grupos (cambio de tamaño con ancla, giro) y formas pegadas con sus conectores. Evidencia nativa: casos `geometry-*`, `multi-selection-resize`, `group-resize`, `master-instance-move`, `master-instance-resize`, `glue-move-*`, `glue-resize-target`, `glue-delete-line` y los hallazgos de eliminación `evidence/native-delete-freeze-2026-10-29.json` y `native-delete-error-2026-10-29.json` (Visio congela una celda que leyó una forma eliminada en su último resultado; el núcleo hace lo mismo). Límites: las fórmulas que el núcleo no puede evaluar rechazan una edición solo cuando la edición llega a ellas; el enrutamiento de conectores es el subconjunto de pegado que recorre la forma registrado en la evidencia, no el enrutador de Visio, y la alineación flotante vertical y los diseños no listados no están verificados; una sola versión de Visio.
 
 Los controles de geometría compartidos exponen crear rectángulo, mover, cambiar de tamaño y eliminar
 de forma segura. Todo manejador de framework nativo o montado reenvía además

@@ -1,26 +1,166 @@
 # Solid
 
-`visio-solid-viewer` vous donne le `<visio-viewer>` partagé comme intégration native Solid.
+`visio-solid-viewer` vous donne le `<visio-viewer>` partagé sous forme de composant Solid natif, avec un rappel de handle et un accesseur d'état.
+
+## Installation {#install}
 
 ```bash
 npm install visio-solid-viewer solid-js
 ```
 
-```tsx
-import { VisioViewer } from 'visio-solid-viewer';
-import type { VisioDocument } from 'visio-solid-viewer';
+## Utilisation {#usage}
 
-export function Diagram(props: { diagram: VisioDocument }) {
+```tsx
+import { createSignal } from 'solid-js';
+import { VisioViewer, createVisioViewerState, type ViewerHandle } from 'visio-solid-viewer';
+
+export function Diagram() {
+	const [viewer, setViewer] = createSignal<ViewerHandle>();
+	const state = createVisioViewerState(viewer);
+	const [dirty, setDirty] = createSignal(false);
 	return (
-		<VisioViewer
-			document={props.diagram}
-			style={{ height: '600px' }}
-			events={{ 'document-error': console.error }}
-		/>
+		<>
+			<input
+				type="file"
+				accept=".vsdx,.vsd"
+				onChange={(event) => {
+					const file = event.currentTarget.files?.[0];
+					if (file) void viewer()?.load(file);
+				}}
+			/>
+			<span>
+				Page {(state()?.pageIndex ?? 0) + 1}
+				{dirty() ? ' (unsaved)' : ''}
+			</span>
+			<VisioViewer
+				viewerRef={setViewer}
+				theme="auto"
+				style={{ height: '600px' }}
+				events={{ 'dirty-change': setDirty, 'document-error': console.error }}
+			/>
+		</>
 	);
 }
 ```
 
-Passez `viewerRef` pour recevoir le handle au montage (et `undefined` au démontage).
+`class`, `style` et `aria-label` vont à l'hôte, qui doit avoir une hauteur.
 
-Les propriétés (`document`, `limits`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`, `events`) et le handle sont identiques dans chaque framework : voir le [contrat des liaisons](/fr/bindings) et l'[API du visualiseur](/fr/api). Pour composer votre propre interface à partir des éléments du visualiseur, voir les [blocs de construction](/fr/building-blocks) ; pour partager un dessin, voir [collaboration](/fr/collaboration). [Essayer la démo Solid](/demo-solid/){target="_self"}.
+## Props {#props}
+
+| Prop            | Type                                | Ce qu'elle fait                                                                                                                                                                  |
+| --------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `document`      | `VisioDocument \| null`             | Un dessin analysé à afficher, ou `null` pour le vider. Utilisez `load()` pour des octets, un `Blob` ou un `File`.                                                                |
+| `pageIndex`     | `number`                            | La page à afficher, à partir de zéro.                                                                                                                                            |
+| `zoom`          | `number`                            | Le zoom, où `1` vaut 100 % (10 % à 800 %).                                                                                                                                       |
+| `showToolbar`   | `boolean`                           | Affiche ou masque le ruban.                                                                                                                                                      |
+| `canEdit`       | `boolean`                           | Autorisation de modification. Le visualiseur est modifiable sauf si vous passez `false`.                                                                                         |
+| `readOnly`      | `boolean`                           | `true` rend le dessin en lecture seule et l'emporte sur `canEdit` ; l'omettre ne lève que cette restriction.                                                                     |
+| `locale`        | `string`                            | Langue de l'interface, par exemple `fr` ou `zh-CN`. Vide : suit Fichier > Options, `lang`, la page et le navigateur.                                                             |
+| `theme`         | `'light' \| 'dark' \| 'auto'`       | Limite le thème Office à ce visualiseur ; `auto` (par défaut, aussi lorsque vous retirez la prop) suit la page. Voir [thèmes](/fr/theming#the-theme-and-themecolors-properties). |
+| `themeColors`   | `VisioThemeColors \| null`          | Surcharges de couleurs `--vv-*`, par exemple `{ accent: '#0f6cbd' }` ; retirer la prop les supprime.                                                                             |
+| `ribbonAddIns`  | `RibbonAddInTab[]`                  | Onglets que votre application ajoute après Aide, comme le fait un complément Office.                                                                                             |
+| `collaboration` | `VisioCollaborationOptions \| null` | Partage le dessin ouvert dans une salle tant qu'elle est définie ; `null` le quitte.                                                                                             |
+| `storage`       | `DocumentStorage \| null`           | Enregistrer, Ouvrir et récupération automatique gérés par l'hôte, au lieu des téléchargements et d'IndexedDB.                                                                    |
+| `fileProviders` | `CloudFileProvider[]`               | Emplacements cloud pour Fichier > Ouvrir, comme OneDrive.                                                                                                                        |
+| `customization` | `VisioCustomization \| null`        | Capacités, onglets du ruban masqués, pages de l'onglet Fichier de l'hôte et commandes du menu contextuel.                                                                        |
+| `fonts`         | `HostFontsOption`                   | Fichiers de polices fournis par votre application : dessinés, imprimés et intégrés au PDF.                                                                                       |
+| `limits`        | `Partial<VisioPackageLimits>`       | Limites de paquet pour les dessins ouverts ensuite ; retirer la prop restaure les valeurs par défaut.                                                                            |
+| `events`        | `ViewerCallbacks`                   | La table de rappels d'événements, indexée par nom d'événement. Renvoyez `false` depuis `file-command` pour l'annuler.                                                            |
+| `viewerRef`     | `(handle \| undefined) => void`     | Reçoit le handle au montage, et `undefined` au démontage ou lorsque le rappel est remplacé.                                                                                      |
+| `class`         | `string`                            | Classe de l'élément hôte.                                                                                                                                                        |
+| `style`         | `JSX.CSSProperties`                 | Style de l'élément hôte ; il doit avoir une hauteur.                                                                                                                             |
+| `aria-label`    | `string`                            | Nom accessible de l'hôte.                                                                                                                                                        |
+
+## Événements {#events}
+
+Les événements arrivent par la prop `events`, indexée par nom d'événement. Renvoyez `false` depuis `file-command` pour annuler la commande.
+
+| Événement              | Charge utile                                                                                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `document-load`        | Le `VisioDocument` chargé.                                                                                                                                |
+| `document-change`      | `{ document, dirty, kind }`, `kind` valant `edit`, `undo`, `redo`, `remote` ou `save`.                                                                    |
+| `document-error`       | Une `Error`, son message dans la langue du visualiseur.                                                                                                   |
+| `dirty-change`         | `true` quand des modifications non enregistrées apparaissent, `false` une fois enregistré (ou annulé jusqu'au point enregistré). Une fois par transition. |
+| `mode-change`          | `'edit'` ou `'view'` : le dessin est devenu modifiable ou en lecture seule (autorisation, rôle `viewer`, fichier en lecture seule, ancien dessin).        |
+| `page-change`          | Le nouvel index de page.                                                                                                                                  |
+| `zoom-change`          | Le nouveau zoom, une fois par geste de zoom.                                                                                                              |
+| `shape-select`         | La forme sélectionnée principale, ou `null`.                                                                                                              |
+| `selection-change`     | Chaque forme sélectionnée, dans l'ordre.                                                                                                                  |
+| `office-ribbon-add-in` | Une commande d'un de vos onglets `ribbonAddIns` a été choisie.                                                                                            |
+| `collaboration-change` | Le partage a démarré, s'est arrêté, ou son état, sa synchronisation ou ses personnes ont changé.                                                          |
+| `file-command`         | Nouveau, Ouvrir, Enregistrer ou Partager est sur le point de s'exécuter ; annulable par `events`.                                                         |
+
+## Rappels de cycle de vie {#lifecycle-callbacks}
+
+Les rappels de cycle de vie standard que chaque liaison de visualiseur OOXML propose sous les mêmes noms (Word, Excel, PowerPoint et Visio). Chacun est appelé une fois par événement, après le rappel `events` correspondant, et n'est jamais transmis à l'élément.
+
+| Rappel              | Appelé avec                                                        |
+| ------------------- | ------------------------------------------------------------------ |
+| `onReady`           | Le handle, une fois par montage, dès que ses membres fonctionnent. |
+| `onLoad`            | Le `VisioDocument` chargé (`document-load`).                       |
+| `onError`           | Une `Error` (`document-error`).                                    |
+| `onDirtyChange`     | `true` ou `false` (`dirty-change`).                                |
+| `onModeChange`      | `'edit'` ou `'view'` (`mode-change`).                              |
+| `onZoomChange`      | Le nouveau zoom (`zoom-change`).                                   |
+| `onSelectionChange` | Chaque forme sélectionnée (`selection-change`).                    |
+
+```tsx
+<VisioViewer onReady={(handle) => handle.fit()} onDirtyChange={setDirty} onModeChange={setMode} />
+```
+
+`<VisioViewer>` est construit sur `createSolidBinding`, partagé depuis `ooxml-ui/bindings/solid`, comme les composants Solid de Word et d'Excel ; `class`, `style` et `aria-label` vont toujours à son hôte.
+
+## Handle impératif {#imperative-handle}
+
+`viewerRef` reçoit le `ViewerHandle`. Les membres lèvent une erreur (ou rejettent) avant le montage et après le démontage.
+
+| Membre                                         | Ce qu'il fait                                                                                                                                             |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `element`                                      | L'élément `<visio-viewer>` (membres propres à l'élément, comme `googleFonts`, `collaborationState`, `reconnectCollaboration()` et `stopCollaboration()`). |
+| `controller`                                   | Le contrôleur d'état : `state`, `subscribe(listener)`, `markClean()`, `commitTextEdit()`.                                                                 |
+| `load(source, fileName?)`                      | Ouvre un `File`, un `Blob`, un `Uint8Array` ou un `ArrayBuffer`.                                                                                          |
+| `createBlankDrawing(options?)`                 | Démarre un dessin vierge.                                                                                                                                 |
+| `openCloudFile(file)`                          | Ouvre un fichier d'un `CloudFileProvider`, comme le fait Fichier > Ouvrir.                                                                                |
+| `applyEdits(edits)`                            | Modifications validées par le cœur, en une seule étape d'annulation.                                                                                      |
+| `replacePlainText(pageId, shapeId, text)`      | Remplace le texte brut d'une forme.                                                                                                                       |
+| `selectShapes(shapes)`                         | Sélectionne des formes par leur identité limitée à la page.                                                                                               |
+| `selectAll()`                                  | Sélectionne toutes les formes de la page.                                                                                                                 |
+| `clearSelection()`                             | Vide la sélection.                                                                                                                                        |
+| `duplicateSelection()`                         | Duplique la sélection.                                                                                                                                    |
+| `copySelection()`                              | Copie la sélection (nécessite un geste de l'utilisateur).                                                                                                 |
+| `cutSelection()`                               | Coupe la sélection (nécessite un geste de l'utilisateur).                                                                                                 |
+| `pasteSelection()`                             | Colle des formes (nécessite un geste de l'utilisateur).                                                                                                   |
+| `undo()`                                       | Annule une étape.                                                                                                                                         |
+| `redo()`                                       | Rétablit une étape.                                                                                                                                       |
+| `cancelEdit()`                                 | Annule une modification en cours.                                                                                                                         |
+| `exportVsdx()`                                 | Renvoie `{ bytes, dirty, diagnostics }` ; ne modifie jamais `dirty`.                                                                                      |
+| `saveDrawing()`                                | Comme `exportVsdx()`, écrit aussi les modifications de projet VBA en attente.                                                                             |
+| `fit()`                                        | Ajuste la page à la fenêtre.                                                                                                                              |
+| `setLayerVisibility(pageId, layerId, visible)` | Affiche ou masque un calque, dans cette seule vue.                                                                                                        |
+| `resetLayerVisibility(pageId?)`                | Restaure la visibilité enregistrée des calques.                                                                                                           |
+| `exportSvg(options?)`                          | SVG statique de la page courante.                                                                                                                         |
+| `createPrintSnapshot(options?)`                | Pages figées, prêtes à imprimer.                                                                                                                          |
+
+## État réactif {#reactive-state}
+
+`createVisioViewerState(handle)` prend un accesseur de handle et renvoie un accesseur de l'état du contrôleur (page, zoom, sélection, recherche, état de modification et d'annulation), valant `null` jusqu'au montage. Il suit les changements de handle et se nettoie avec son propriétaire.
+
+## Blocs de construction {#building-blocks}
+
+`createViewerBuildingBlocks(() => options)` renvoie le contrôleur, les accesseurs `state`, `toolbarProps`, `loading`, `error` et `mode`, ainsi que `canvasProps`, `inspectorProps`, `shapesProps`, `markClean()` et `commitTextEdit()`. Les composants sont `DiagramCanvas`, `Toolbar`, `PageNavigation`, `Inspector` et `ShapesPane`.
+
+`toolbarProps` transporte la liste des pages, le zoom, la sélection, la recherche, les `labels` localisés, les indicateurs `can...`, chaque rappel d'action et `actions`, la disponibilité de chaque action avec un code d'échec (`not-ready`, `read-only`, `no-selection` et ainsi de suite ; voir [disponibilité des actions](/fr/building-blocks#action-availability)). Les blocs sont en lecture seule tant que vous ne passez pas `canEdit: true`. `onDirtyChange` et `onModeChange` se déclenchent une fois par transition, et `markClean()` acquitte un enregistrement.
+
+## Nettoyage {#cleanup}
+
+La disposition du propriétaire détruit le visualiseur et appelle `viewerRef(undefined)` ; l'accesseur d'état et les blocs de construction se nettoient avec leur propriétaire (`onCleanup`).
+
+## Collaboration {#collaboration}
+
+Définissez la prop `collaboration` pour partager le dessin ouvert dans une salle ; `null` le quitte. L'état du partage arrive par l'événement `collaboration-change`, et l'`element` du handle dispose de `collaborationState`, `reconnectCollaboration()` et `stopCollaboration()`. Voir [collaboration](/fr/collaboration).
+
+## Thèmes {#theming}
+
+`theme` choisit le mode clair ou sombre pour ce seul visualiseur, et `themeColors` surcharge ses couleurs `--vv-*` ; aucune des deux ne recharge le dessin ni ne modifie ses couleurs. Sans elles, le visualiseur suit les jetons `--office-*` partagés de la page (et `data-office-theme` sur la racine du document). Voir [thèmes](/fr/theming).
+
+Voir aussi : le [contrat des liaisons](/fr/bindings), l'[API du visualiseur](/fr/api), les [blocs de construction](/fr/building-blocks). [Essayer la démo Solid](/demo-solid/){target="_self"}.

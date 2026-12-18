@@ -26,7 +26,20 @@ visio-viewer {
 }
 ```
 
-El modo claro y el oscuro siguen el tema de la suite: el visor es claro por defecto, oscuro cuando el sistema lo prefiere, y el atributo `data-office-theme="light" | "dark"` en la raíz del documento fuerza uno de los dos. El elemento no tiene una propiedad `theme`; el mismo selector que da tema a los demás elementos de Office de la página da tema también al visor.
+El modo claro y el oscuro siguen el tema de la suite: el visor es claro por defecto, oscuro cuando el sistema lo prefiere, y el atributo `data-office-theme="light" | "dark"` en la raíz del documento fuerza uno de los dos, de modo que el mismo selector que da tema a los demás elementos de Office de la página da tema también al visor.
+
+## La propiedad `theme` y `themeColors` {#the-theme-and-themecolors-properties}
+
+Para dar tema a un solo visor sin tocar la página, todos los enlaces aceptan dos propiedades (también en el elemento, donde `theme` se refleja en el atributo `theme`):
+
+- `theme`: `'light'`, `'dark'` o `'auto'` (el predeterminado). `light` y `dark` establecen un `data-office-theme` con ámbito en el propio visor, de modo que los tokens compartidos `--office-*` se resuelven para ese modo solo dentro de él. `auto` elimina el ámbito que estableció (nunca uno que su página haya puesto en el elemento) y vuelve a heredar el tema de la página. Quitar la propiedad en un enlace de framework vuelve a `auto`.
+- `themeColors`: sobrescrituras `--vv-*` como objeto, por ejemplo `{ accent: '#0f6cbd', statusBackground: '#0f6cbd', statusInk: '#fff' }`. Las claves son los tokens de abajo en camel case (`font`, `background`, `surface`, `secondary`, `ink`, `muted`, `border`, `accent`, `accentSoft`, `accentInk`, `accentText`, `focus`, `danger`, `shadow`, `statusBackground`, `statusInk`). Se establecen en línea en el elemento, así que prevalecen igual en claro y en oscuro; las claves que omita siguen el tema, y `null` o `{}` las elimina todas. Un valor que contenga `;`, `{` o `}` se ignora.
+
+```tsx
+<VisioViewer theme="dark" themeColors={{ accent: '#c2431f' }} />
+```
+
+Cambiar cualquiera de las dos cosas nunca recarga el dibujo, no restablece el zoom ni toca los colores propios del dibujo: solo se reestilizan los controles.
 
 El color de énfasis por defecto ha cambiado con esto. Antes el visor tenía fijo `#3955a3`; ahora toma `--office-accent` (`#2563eb` en claro y `#6366f1` en oscuro). Un anfitrión que quiera el color anterior define `--office-accent: #3955a3` o la sobrescritura `--vv-accent` que aparece más abajo.
 

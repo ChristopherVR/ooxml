@@ -16,6 +16,8 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 		text: 'Référence',
 		items: [
 			{ text: 'API de l’élément et événements', link: '/fr/api' },
+			{ text: 'Comment fonctionnent les liaisons', link: '/fr/bindings' },
+			{ text: 'Blocs de construction', link: '/fr/building-blocks' },
 			{ text: 'Liens OneDrive', link: '/fr/onedrive' },
 			{ text: 'Thèmes', link: '/fr/theming' },
 		],
@@ -29,6 +31,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 			{ text: 'Svelte', link: '/fr/frameworks/svelte' },
 			{ text: 'Solid', link: '/fr/frameworks/solid' },
 			{ text: 'JS natif', link: '/fr/frameworks/vanilla' },
+			{ text: 'Composant web', link: '/fr/frameworks/web-component' },
 		],
 	},
 	{

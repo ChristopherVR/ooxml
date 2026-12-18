@@ -4,17 +4,17 @@ Jedes Binding umhüllt dasselbe Custom Element `<teams-app>`. Die Bindings leite
 
 ## Attribute und Eigenschaften
 
-| Eigenschaft     | Attribut        | Beschreibung                                                                                                                                        |
-| --------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workspaceId`   | `workspace-id`  | Der gemeinsame Raum: 1 bis 128 Zeichen aus Buchstaben, Ziffern, `-` und `_`; jeder andere Wert fällt auf `demo` zurück.                             |
-| `userName`      | `user-name`     | Anzeigename.                                                                                                                                        |
-| `userId`        | `user-id`       | Stabile ID; standardmäßig eine, die in diesem Browser gespeichert ist.                                                                              |
-| `locale`        | `locale`        | Anzeigesprache: ein BCP-47-Tag wie `de` oder `zh-CN`. Unbekannt oder leer bedeutet Englisch.                                                        |
-| `config`        | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`. Das Attribut nimmt JSON entgegen. |
-| `uploadFile`    |                 | Wohin Anhänge gehen; standardmäßig der `/files`-Endpunkt des Servers.                                                                               |
-| `openers`       |                 | Handler je Office-Typ (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                                             |
-| `embeds`        |                 | Callbacks je Dateityp, die die URL einer Sandbox-kompatiblen Viewer-Seite liefern; nützlich für PowerPoint.                                         |
-| `client` (read) |                 | Der Core-Client hinter dem Element (Zustand hinein, Aktionen hinaus).                                                                               |
+| Eigenschaft      | Attribut        | Beschreibung                                                                                                                                        |
+| ---------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspaceId`    | `workspace-id`  | Der gemeinsame Raum: 1 bis 128 Zeichen aus Buchstaben, Ziffern, `-` und `_`; jeder andere Wert fällt auf `demo` zurück.                             |
+| `userName`       | `user-name`     | Anzeigename.                                                                                                                                        |
+| `userId`         | `user-id`       | Stabile ID; standardmäßig eine, die in diesem Browser gespeichert ist.                                                                              |
+| `locale`         | `locale`        | Anzeigesprache: ein BCP-47-Tag wie `de` oder `zh-CN`. Unbekannt oder leer bedeutet Englisch.                                                        |
+| `config`         | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`. Das Attribut nimmt JSON entgegen. |
+| `uploadFile`     |                 | Wohin Anhänge gehen; standardmäßig der `/files`-Endpunkt des Servers.                                                                               |
+| `openers`        |                 | Handler je Office-Typ (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                                             |
+| `embeds`         |                 | Callbacks je Dateityp, die die URL einer Sandbox-kompatiblen Viewer-Seite liefern; nützlich für PowerPoint.                                         |
+| `client` (lesen) |                 | Der Core-Client hinter dem Element (Zustand hinein, Aktionen hinaus).                                                                               |
 
 Lassen Sie `config` weg, dann bietet das Element einen Einstellungsdialog an (in diesem Browser gespeichert) oder läuft im lokalen Modus.
 
@@ -95,22 +95,46 @@ Anlegen oder Hochladen, sodass die Auswahl eines anderen Kanals das Ergebnis nic
 
 ## Ereignisse
 
-| Ereignis              | Bedeutung                                                                                                 |
-| --------------------- | --------------------------------------------------------------------------------------------------------- |
-| `teams-ready`         | Das Element ist bereit.                                                                                   |
-| `teams-open-file`     | Ein Benutzer hat eine angehängte Datei geöffnet. Abbrechbar: `preventDefault()`, um sie selbst zu öffnen. |
-| `teams-config-change` | Der Benutzer hat neue Servereinstellungen im Einstellungsdialog gespeichert.                              |
+| Ereignis              | Detail                   | Bedeutung                                                                                                           |
+| --------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `teams-ready`         | `{ user }`               | Ein Client wurde gestartet und kennt den Benutzer (nach jedem Neustart erneut).                                     |
+| `teams-open-file`     | `OpenFileDetail`         | Ein Benutzer hat eine angehängte Datei geöffnet. Abbrechbar: `preventDefault()`, um sie selbst zu öffnen.           |
+| `teams-config-change` | `{ config }`             | Der Benutzer hat neue Servereinstellungen im Einstellungsdialog gespeichert.                                        |
+| `teams-client-change` | `{ client }`             | Ein Client wurde gestartet oder beendet (`client` ist dann `null`).                                                 |
+| `teams-status-change` | `{ status, mode }`       | Der Verbindungsstatus hat sich geändert (`disconnected`, `connecting`, `connected`, `error`).                       |
+| `teams-error`         | `{ kind, error }`        | `start`: aus den Einstellungen konnte kein Client erstellt werden; `connection`: die Verbindung ist fehlgeschlagen. |
+| `teams-signed-in`     | `{ userId, expiresAt? }` | Jemand hat sich auf einem Server angemeldet, der Konten verlangt.                                                   |
+| `teams-signed-out`    | `{ userId }`             | Die Person hat sich abgemeldet.                                                                                     |
+| `teams-session-ended` | `{ userId }`             | Der Server hat die Sitzung beendet; der Anmeldebildschirm erscheint wieder.                                         |
 
-Schreibweisen je Binding: `onReady`, `onOpenFile`, `onConfigChange` (React, Solid, Svelte, Vanilla); `@ready`, `@open-file`, `@config-change` (Vue); `(ready)`, `(openFile)`, `(configChange)` (Angular).
+Die Schreibweisen je Binding sind auf [So funktionieren die Bindings](/de/bindings#handler-names-per-framework) aufgelistet:
+`onReady` und so weiter (React, Solid, Vanilla), `onready` oder `onReady` (Svelte), `@ready`,
+`@open-file` und so weiter (Vue), `(ready)`, `(openFile)` und so weiter (Angular).
+
+## Methoden
+
+| Methode                    | Tut Folgendes                                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `getState()`               | Der angezeigte Zustand oder `null`, solange kein Client läuft.                                                            |
+| `subscribeState(listener)` | Ruft `listener` bei jeder Änderung und jedem Neustart des Clients auf, solange das Element existiert.                     |
+| `connect()`                | Startet den Client erneut (nach `disconnect()` oder um sofort neu zu verbinden).                                          |
+| `disconnect()`             | Stoppt den Client bis `connect()`.                                                                                        |
+| `openChannel(id)`          | Öffnet einen Kanal oder Chat, als wäre er angeklickt worden; `false`, wenn eine ungespeicherte Vorschau ihn gehalten hat. |
+| `startCall(channelId?)`    | Öffnet einen Anruf auf dessen Vorbeitritts-Bildschirm.                                                                    |
+| `focusWorkspace()`         | Verschiebt die Tastatur in das Nachrichtenfeld oder in die App-Leiste.                                                    |
+| `previewContent(detail)`   | Zeigt eine Website oder Datei im Vorschaubereich.                                                                         |
+
+Die Bindings stellen diese als [Handle](/de/bindings#the-handle) bereit (`subscribeState` ist `subscribe`,
+`openChannel` ist `selectChannel`, `focusWorkspace` ist `focus`).
 
 ## Der rohe Client
 
 `createTeams(options)` (der rohe Hook in jedem Binding) liefert den Core-Client:
 
 ```ts
-const stop = teams.subscribe(() => render(teams.getState())); // coalesced per tick
+const stop = teams.subscribe(() => render(teams.getState())); // zusammengefasst pro Takt
 teams.send({ text: 'hello' });
-teams.on('notice', (notice) => show(notice)); // errors a user should see
+teams.on('notice', (notice) => show(notice)); // Fehler, die ein Benutzer sehen sollte
 ```
 
 `getState()` ist ein unveränderlicher `TeamsState`: Verbindungs-`status`, `channels` mit Zählern für Ungelesenes, `messages`, `files` und `pinned` des ausgewählten Kanals (angeheftete Nachrichten), `people` (Präsenz, einschließlich Statusnachrichten), Ihre eigene `presence`, `typing`, der Zustand des Eingabefelds, Suchergebnisse und `call`. Zu den Aktionen gehören `select`, `createChannel`, `send`, `startReply`, `startEdit`, `deleteMessage`, `toggleReaction`, `pinMessage`, `unpinMessage`, `notifyTyping`, `setAvailability(status, duration?)`, `setStatusMessage(message, duration?)`, `setIdleMinutes`, `noteActivity`, `search`, `openCall`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`, `toggleScreenShare`, `toggleHand` und `destroy`. Siehe [Architektur](/de/architecture), wie die Schichten zusammenspielen.

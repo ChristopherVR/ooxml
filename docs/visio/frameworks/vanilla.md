@@ -165,7 +165,7 @@ idempotent. Each mount function's disposer removes only its own piece.
 
 ## Collaboration
 
-Set `the `collaboration`option (or`update({ collaboration })`)` to share the open drawing in a room; `null` leaves it. Sharing state arrives as the
+Set the `collaboration` option (or `update({ collaboration })`) to share the open drawing in a room; `null` leaves it. Sharing state arrives as the
 `collaboration-change` event, and the handle's `element` has `collaborationState`,
 `reconnectCollaboration()` and `stopCollaboration()`. See [collaboration](/collaboration).
 

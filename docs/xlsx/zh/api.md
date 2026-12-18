@@ -12,7 +12,7 @@ document.body.append(editor);
 await editor.load(bytes, 'Budget.xlsx');
 ```
 
-## 特性与属性
+## 特性与属性 {#attributes-and-properties}
 
 | 特性               | 属性             | 类型                                                      | 默认值       |
 | ------------------ | ---------------- | --------------------------------------------------------- | ------------ |
@@ -24,26 +24,30 @@ await editor.load(bytes, 'Budget.xlsx');
 | `show-toolbar`     | `showToolbar`    | 布尔值（`"false"` 表示隐藏）                              | `true`       |
 | `show-formula-bar` | `showFormulaBar` | 布尔值（`"false"` 表示隐藏）                              | `true`       |
 
+将 `locale` 设置为法语、德语、西班牙语或简体中文时，会按需加载该语言。编辑器在加载期间使用英语，并在就绪时重新标注正在运行的界面。
+
 仅属性：
 
-| 属性                 | 类型                               | 说明                                                                                                                                                                                                                                                    |
-| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `themeColors`        | `Partial<Record<...>>`             | 以 `--xve-*` 自定义属性应用的令牌覆盖（[主题](/zh/theming)）。                                                                                                                                                                                          |
-| `validateReplace`    | `boolean`                          | “替换”和“全部替换”会检查数据验证；被拒绝的单元格保持不变（默认 `false`，与 Excel 一致）。                                                                                                                                                               |
-| `hiddenActions`      | `string[]`                         | 按稳定 ID 隐藏的功能区控件、标题栏项目和右键菜单项。`file.encrypt` 会移除“文件 > 信息”中的“保护工作簿”卡片及“告诉我”中对应的“加密工作簿”命令（只读工作簿从不提供二者）。                                                                                |
-| `ribbonAddIns`       | `RibbonAddInTab[]`                 | 宿主在内置选项卡之后添加的选项卡（[绑定](/zh/bindings#ribbon-add-in-tabs)）。                                                                                                                                                                           |
-| `customization`      | `ExcelCustomization \| null`       | 能力（capabilities）、宿主的“文件”选项卡页面和宿主菜单命令（参见[自定义](#customization)）。                                                                                                                                                            |
-| `workbook`           | `Workbook \| null`                 | 获取已打开的工作簿，或设置一个工作簿以替换它。                                                                                                                                                                                                          |
-| `dirty`              | `boolean`（只读）                  | 存在未保存的编辑。                                                                                                                                                                                                                                      |
-| `activeSheet`        | `number`                           | 当前可见工作表的从零开始的索引。                                                                                                                                                                                                                        |
-| `collaboration`      | `XlsxCollaborationOptions \| null` | 设置期间在房间中共享已打开的工作簿（[协作](/zh/collaboration)）。                                                                                                                                                                                       |
-| `collaborationState` | `XlsxCollaborationState`（只读）   | 是否正在共享、连接状态以及房间中的人员。                                                                                                                                                                                                                |
-| `googleFonts`        | `false \| { baseUrl }`             | 对读取器既未安装也未嵌入的字体，回退到网页字体。未设置时，采用读取器“信任中心”的选择（默认关闭）。                                                                                                                                                      |
-| `fonts`              | `HostFont[] \| null`               | 宿主提供的字体文件：`{ family, data, bold?, italic? }` 字节、`FontFace` 对象或 `{ family, src }` URL。在加载的工作簿首次排版之前注册，并在打印时使用；更改后会替换字体并重新排版文本，移除元素时也会移除这些字体。除宿主指定的 URL 外，不下载任何内容。 |
-| `surfaceOnly`        | 布尔值                             | 挂载前设置，以省略应用界面；与 `surfaceActions` 配合使用。                                                                                                                                                                                              |
-| `surfaceActions`     | `SurfaceHostActions`               | 当设置了 `surfaceOnly` 时，代替对话框的宿主回调。没有回调的工作流会在 `getToolbarProps().enabled` 中报告为未启用。                                                                                                                                      |
-| `loading`            | `boolean`（只读）                  | 工作簿是否正在打开。                                                                                                                                                                                                                                    |
-| `limits`             | `XlsxLoadLimits \| undefined`      | 后续加载所用的包限制（例如 `maxInputBytes`）；省略的字段保留核心默认值。绑定会将其作为 `limits` 属性转发。                                                                                                                                              |
+| 属性                 | 类型                               | 说明                                                                                                                                                                                                                                                     |
+| -------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `themeColors`        | `Partial<Record<...>>`             | 以 `--xve-*` 自定义属性应用的令牌覆盖（[主题](/zh/theming)）。                                                                                                                                                                                           |
+| `validateReplace`    | `boolean`                          | “替换”和“全部替换”会检查数据验证；被拒绝的单元格保持不变（默认 `false`，与 Excel 一致）。                                                                                                                                                                |
+| `hiddenActions`      | `string[]`                         | 按稳定 ID 隐藏的功能区控件、标题栏项目和右键菜单项。`file.encrypt` 会移除“文件 > 信息”中的“保护工作簿”卡片及“告诉我”中对应的“加密工作簿”命令（只读工作簿从不提供二者）。                                                                                 |
+| `ribbonAddIns`       | `RibbonAddInTab[]`                 | 宿主在内置选项卡之后添加的选项卡（[绑定](/zh/bindings#ribbon-add-in-tabs)）。                                                                                                                                                                            |
+| `workbook`           | `Workbook \| null`                 | 获取已打开的工作簿，或设置一个工作簿以替换它。                                                                                                                                                                                                           |
+| `dirty`              | `boolean`（只读）                  | 存在未保存的编辑。                                                                                                                                                                                                                                       |
+| `activeSheet`        | `number`                           | 当前可见工作表的从零开始的索引。                                                                                                                                                                                                                         |
+| `zoom`               | `number`                           | 当前显示工作表的缩放比例（百分比，无工作簿时为 100）。设置时会像“视图 > 缩放”一样限定在 10 到 400 之间，并随工作表一同保存；不计入撤销步骤。会触发 `zoom-change`。                                                                                       |
+| `mode`               | `'edit' \| 'view'`                 | Excel 的“编辑 / 查看”。设置它会同时设置 `readOnly`；当 `viewer` 角色、只读文件或 `capabilities.edit` 控制工作簿时，`edit` 仍保持为 `view`。会触发 `mode-change`。                                                                                        |
+| `collaboration`      | `XlsxCollaborationOptions \| null` | 设置期间在房间中共享已打开的工作簿（[协作](/zh/collaboration)）。                                                                                                                                                                                        |
+| `collaborationState` | `XlsxCollaborationState`（只读）   | 是否正在共享、连接状态以及房间中的人员。                                                                                                                                                                                                                 |
+| `customization`      | `ExcelCustomization \| null`       | 能力（capabilities）、隐藏的功能区选项卡（包括“文件”）、宿主的“文件”选项卡页面和宿主菜单命令，以及 `proofing`（拼写检查、同义词库和翻译提供程序）、`account`（“文件 > 账户”配置文件）和 `help`（“帮助”、培训和反馈链接）（参见[下文](#customization)）。 |
+| `googleFonts`        | `false \| { baseUrl }`             | 对读取器既未安装也未嵌入的字体，回退到网页字体。未设置时，采用读取器“信任中心”的选择（默认关闭）。                                                                                                                                                       |
+| `fonts`              | `HostFont[] \| null`               | 宿主提供的字体文件：`{ family, data, bold?, italic? }` 字节、`FontFace` 对象或 `{ family, src }` URL。在加载的工作簿首次排版之前注册，并在打印时使用；更改后会替换字体并重新排版文本，移除元素时也会移除这些字体。除宿主指定的 URL 外，不下载任何内容。  |
+| `surfaceOnly`        | 布尔值                             | 挂载前设置，以省略应用界面；与 `surfaceActions` 配合使用。                                                                                                                                                                                               |
+| `surfaceActions`     | `SurfaceHostActions`               | 当设置了 `surfaceOnly` 时，代替对话框的宿主回调。没有回调的工作流会在 `getToolbarProps().enabled` 中报告为未启用。                                                                                                                                       |
+| `loading`            | `boolean`（只读）                  | 工作簿是否正在打开。                                                                                                                                                                                                                                     |
+| `limits`             | `XlsxLoadLimits \| undefined`      | 后续加载所用的包限制（例如 `maxInputBytes`）；省略的字段保留核心默认值。绑定会将其作为 `limits` 属性转发。                                                                                                                                               |
 
 ## 自定义 {#customization}
 
@@ -63,13 +67,14 @@ editor.customization = {
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `capabilities`              | 设为 `false` 会移除通往该功能的所有路径（`EXCEL_CAPABILITY_IDS`）：`edit`（只读，与 `readOnly` 的值无关）、`open`（新建、打开）、`save`、`export`（另存为、导出）、`print`、`share`、`settings`（选项）、`copy`（复制、剪切，执行后不产生任何效果，编辑栏和对话框中的原生复制同样不可用）、`comment`（新建批注和删除批注）以及 `find`（查找、替换）。这些命令通过与 `hiddenActions` 相同的注册表隐藏（功能区、“告诉我”、右键菜单、快捷键、标题栏），且拒绝执行；其在“文件”选项卡中的页面也会消失。`hiddenActions` 保持不变，两者取并集。                                                                                                                      |
 | `ribbon.hiddenTabs`         | 要移除的原生功能区选项卡（`EXCEL_RIBBON_TAB_IDS`），包括上下文选项卡。`file` 会在任何宽度下移除“文件”选项卡及其后台视图：不显示快捷键提示（Alt、F），也没有其他界面路径能打开它；“信息”、“另存为”、“选项”和“加密工作簿”命令（包括“告诉我”）会被隐藏并拒绝执行，状态栏中的兼容性说明一并消失；已打开的后台视图会关闭并将焦点交还功能区。除非能力设置将其移除，否则“保存”、Ctrl+S、Ctrl+O、Ctrl+P、快速访问工具栏中的保存、`storage` 和 `file-command` 仍然可用。被隐藏的当前选项卡会移交给第一个剩余选项卡；宿主选项卡（`ribbonAddIns`）不受影响。签名标记和消息栏仍以文字形式显示验证状态，“告诉我”会省略只存在于隐藏选项卡上的命令。更改在运行时按实例生效。 |
+| `people`                    | 宿主的人员目录，用于线程批注中的 @提及：`{ search({ query, limit, signal }) }` 返回 `{ id, displayName, userId?, providerId?, email?, avatarUrl? }` 记录（同步返回或以 Promise 形式返回）。在批注或回复框中输入 `@` 会打开建议列表（方向键选择，Enter 或 Tab 确认，Escape 关闭）；选中的人员会保存为提及和人员记录。未提供时，`@` 只是普通文本，且不发出任何请求。                                                                                                                                                                                                                                                                                            |
 | `backstage.extraPages`      | 宿主在“文件”选项卡中的页面 `{ id, label, group?, order?, render }`，位于其分组内置页面之后。`render` 是挂载函数 `(container, context) => cleanup \| { update, destroy }`、自定义元素标签或 `{ element, properties }`；页面首次显示时挂载，接收 `ExcelRegionContext`（`editor`、`fileName`、`locale`、`canEdit`、`activeSheet`、`close`），页面被移除或编辑器断开连接时拆卸。                                                                                                                                                                                                                                                                                  |
-| `dataSources`               | 选择启用“数据 > 编辑链接”和“查询和连接”所列内容的刷新。`linkedWorkbooks.resolve({ target, index, signal })` 返回链接工作簿的字节以更新值；`connections.refresh({ connection, maxRows, maxColumns, signal })` 为连接的查询表返回 `{ columns?, rows }`（可选 `canRefresh(connection)`）。没有它们时两者保持禁用并说明原因；编辑器本身从不下载任何内容。调用 60 秒后超时，结果有上限。工作簿只读或共享时，链接和连接为只读。                                                                                                                                                                                                                                     |
+| `dataSources`               | 选择启用“数据 > 编辑链接”和“查询和连接”所列内容的刷新。`linkedWorkbooks.resolve({ target, index, signal })` 返回链接工作簿的字节以更新值；`connections.refresh({ connection, maxRows, maxColumns, signal })` 为连接的查询表返回 `{ columns?, rows }`（可选 `canRefresh(connection)` 可关闭某个连接）。没有它们时两者保持禁用并说明原因；编辑器本身从不下载任何内容。调用 60 秒后超时，结果（行、列、单元格、文本）有上限，且只会成为单元格的值。工作簿只读或共享时，链接和连接才会被读取。参见 [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#excel-data-connections-and-external-links)。                                          |
 | `contextMenu.extraCommands` | 宿主命令 `{ id, label, icon?, group?, when?, disabled?, onSelect }`，显示在单元格、行标题、列标题和工作表标签菜单中，位于内置条目之上（`top`，默认）或之下（`bottom`）。`onSelect` 在菜单关闭后运行，接收 `ExcelMenuContext`（`menu`：`cell`、`row`、`column` 或 `sheetTab`；`sheet`、`sheetName`、`ref`、`active`、`readOnly`）；使用 `when` 可限定命令只出现在某些菜单中。标签按原样显示。                                                                                                                                                                                                                                                                  |
 
 `edit: false` 是独立的只读锁，与宿主的 `readOnly` 以及协作的 `viewer` 角色并列：三者互不解除，离开房间也会保留它。`readonly-change` 会在 `readOnly` 中报告它，并设置 `locked: false`（只有 `viewer` 角色才会设置 `locked`），同时不改动 `hostReadOnly`，因此镜像 `hostReadOnly` 的绑定永远不会把该能力写回。能力属于界面策略，并非工作簿保护。Excel 目前尚未提供区域替换（选项对话框、窗格）。各产品的对照见[嵌入指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md)。
 
-## 方法
+## 方法 {#methods}
 
 | 方法                             | 返回值                    | 说明                                                                                                                                                                             |
 | -------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -84,6 +89,7 @@ editor.customization = {
 | `setActiveSheet(index)`          | `void`                    |                                                                                                                                                                                  |
 | `calculateNow()`                 | `void`                    | 重新计算整个工作簿，例如宿主图像提供程序加载完成之后。                                                                                                                           |
 | `undo()`, `redo()`               | `void`                    | 共享期间，只撤销本窗口的编辑。                                                                                                                                                   |
+| `canUndo()`, `canRedo()`         | `boolean`                 | `undo()` 或 `redo()` 此刻是否会生效（只读或加载期间为 false）。                                                                                                                  |
 | `startCollaboration(options)`    | `Promise<void>`           | 加入房间；如果已在共享或没有打开的工作簿，则 reject。                                                                                                                            |
 | `stopCollaboration()`            | `void`                    | 离开房间并清除 `collaboration`；工作簿保持原样。                                                                                                                                 |
 | `reconnectCollaboration()`       | `void`                    | 重新启动连接，并保留离线时所做的更改。                                                                                                                                           |
@@ -98,23 +104,26 @@ editor.customization = {
 
 所有事件都是会冒泡并穿越 shadow 边界（`composed`）的 `CustomEvent`。
 
-| 事件                   | `detail`                                                                                                         | 说明                                                           |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `workbook-change`      | `{ workbook }`                                                                                                   | 编辑、加载或新建工作簿之后。                                   |
-| `workbook-error`       | `{ error, message }`                                                                                             | 加载或保存失败。                                               |
-| `workbook-warning`     | `{ warnings }`                                                                                                   | 加载器读取到但无法建模的内容。                                 |
-| `readonly-change`      | `{ readOnly, locked, hostReadOnly }`                                                                             |                                                                |
-| `ribbon-action`        | `{ id }`                                                                                                         | 执行了一个功能区命令。                                         |
-| `ribbon-customize`     | `{ hiddenActions }`                                                                                              | 用户更改了显示哪些功能区命令（“文件 > 选项 > 自定义功能区”）。 |
-| `file-command`         | `{ command: 'new' \| 'open' \| 'save' \| 'saveAs' \| 'export' \| 'exportCsv' \| 'print' \| 'share' \| 'close' }` | **可取消**：调用 `preventDefault()` 以自行处理。               |
-| `selection-change`     | `{ sheet, ref, active }`                                                                                         | `ref` 为所选区域，`active` 为活动单元格。                      |
-| `sheet-change`         | `{ index, name }`                                                                                                |                                                                |
-| `dirty-change`         | `{ dirty }`                                                                                                      |                                                                |
-| `office-ribbon-add-in` | `{ tab, command }`                                                                                               | 选择了宿主选项卡（`ribbonAddIns`）的一个命令。                 |
-| `collaboration-change` | `{ active, roomId, status, synced, people }`                                                                     | 共享开始或停止、连接变化，或有人加入或离开。                   |
-| `validation-error`     | `{ message, title?, ref, style? }`                                                                               | 单元格编辑未通过校验，保持打开状态，直到更正或取消。           |
+| 事件                   | `detail`                                                                                                         | 说明                                                                                                              |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `workbook-change`      | `{ workbook }`                                                                                                   | 编辑、加载或新建工作簿之后。                                                                                      |
+| `workbook-load`        | `{ workbook, fileName, sheetCount }`                                                                             | 文件无错误地打开完成（`load()`、`openCloudFile()`、“文件 > 打开”）。不适用于 `newWorkbook()` 或 `workbook` 模型。 |
+| `workbook-error`       | `{ error, message }`                                                                                             | 加载或保存失败。                                                                                                  |
+| `workbook-warning`     | `{ warnings }`                                                                                                   | 加载器读取到但无法建模的内容。                                                                                    |
+| `readonly-change`      | `{ readOnly, locked, hostReadOnly }`                                                                             | 实际生效的只读状态。`locked` 由协作的 `viewer` 角色设置；`hostReadOnly` 是宿主自身的开关。                        |
+| `mode-change`          | `{ mode, locked }`                                                                                               | 实际生效的模式在 `edit` 与 `view` 之间切换；当实际值变化时与 `readonly-change` 一同触发。                         |
+| `zoom-change`          | `{ zoom, sheet }`                                                                                                | 当前显示工作表的缩放比例发生变化（“视图 > 缩放”、状态栏滑块、`zoom`、切换工作表或加载）。                         |
+| `ribbon-action`        | `{ id }`                                                                                                         | 执行了一个功能区命令。                                                                                            |
+| `ribbon-customize`     | `{ hiddenActions }`                                                                                              | 用户更改了显示哪些功能区命令（“文件 > 选项 > 自定义功能区”）。                                                    |
+| `file-command`         | `{ command: 'new' \| 'open' \| 'save' \| 'saveAs' \| 'export' \| 'exportCsv' \| 'print' \| 'share' \| 'close' }` | **可取消**：调用 `preventDefault()` 以自行处理。                                                                  |
+| `selection-change`     | `{ sheet, ref, active }`                                                                                         | `ref` 为所选区域，`active` 为活动单元格。                                                                         |
+| `sheet-change`         | `{ index, name }`                                                                                                |                                                                                                                   |
+| `dirty-change`         | `{ dirty }`                                                                                                      |                                                                                                                   |
+| `office-ribbon-add-in` | `{ tab, command }`                                                                                               | 选择了宿主选项卡（`ribbonAddIns`）的一个命令。                                                                    |
+| `collaboration-change` | `{ active, roomId, status, synced, people }`                                                                     | 共享开始或停止、连接变化，或有人加入或离开。                                                                      |
+| `validation-error`     | `{ message, title?, ref, style? }`                                                                               | 单元格编辑未通过校验，保持打开状态，直到更正或取消。                                                              |
 
-框架绑定还会转发 `file-command`、`workbook-warning`、`ribbon-action` 和 `sheet-change`（例如 `onFileCommand`、`fileCommand` 和 `onfilecommand`）；参见[框架绑定](/zh/bindings#callbacks-and-events)。
+框架绑定会转发除 `validation-error` 之外的每个事件（`mountEditorSurface` 会将其报告为 `onValidationError`），包括 `workbook-load`（`onLoad`）、`mode-change`（`onModeChange`）和 `zoom-change`（`onZoomChange`），以及 `file-command`、`workbook-warning`、`ribbon-action` 和 `sheet-change`（例如 `onFileCommand`、`fileCommand` 和 `onfilecommand`）；参见[框架绑定](/zh/bindings#callbacks-and-events)。
 
 ```ts
 editor.addEventListener('file-command', (event) => {
@@ -371,6 +380,23 @@ interface InsertFunctionOperations {
 
 每个 `toolbarProps` 快照都会计算这些标志。每个操作在运行时都会重新检查其状态。
 
+### toolbarProps.availability {#toolbarprops-availability}
+
+`availability` 的键与 `enabled` 相同（另外还有 `undo`、`redo` 以及格式设置控件），每项为 `{ available, reason? }`。`available` 始终等于 `enabled` 标志；当它为 false 时，`reason` 是一个代码而非文本，因此宿主应以自己的语言显示自己的消息：
+
+| 代码              | 含义                                                                            |
+| ----------------- | ------------------------------------------------------------------------------- |
+| `not-ready`       | 未连接、没有打开的工作簿，或文件仍在加载。                                      |
+| `read-only`       | 处于查看状态、`viewer` 角色、只读文件，或 `capabilities.edit` 已关闭。          |
+| `protected`       | 工作表保护在活动工作表上禁止该操作。                                            |
+| `hidden`          | 宿主隐藏了该命令（`hiddenActions` 或 `customization`）。                        |
+| `nothing-to-undo` | 没有可撤销的历史记录（重做对应 `nothing-to-redo`）。                            |
+| `no-host-action`  | 该工作流需要宿主回调（`onOpenFormatCells`、`onOpenShareDialog` 等），但未传入。 |
+| `edit-invalid`    | 仅来自 `runBlockAction`：正在进行的单元格编辑拒绝提交。                         |
+| `unavailable`     | 因其他原因在此不可用。                                                          |
+
+每个框架包都导出 `runBlockAction(toolbarProps, id, run)`，它返回 `{ ok: true }` 或带有上述代码之一的 `{ ok: false, code }`。
+
 ### 示例 {#host-menus-and-workflows-example}
 
 ```tsx
@@ -391,6 +417,6 @@ const { toolbarProps } = useViewerBuildingBlocks({
 toolbarProps?.workflows.formatCells.apply({ font: { bold: true } });
 ```
 
-## Shadow part
+## Shadow 部件 {#shadow-parts}
 
 该元素将其各个区域公开为 CSS shadow part，可用 `xlsx-editor::part(grid)` 设置样式，也可用于测试：`ribbon`、`name-box`、`formula-bar`、`grid`、`sheet-tabs`、`status-bar`、`title-bar`、`backstage` 和 `page-layout`（页面布局视图）。

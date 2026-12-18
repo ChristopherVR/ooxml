@@ -11,7 +11,7 @@ import { WordEditor } from 'docx-react-viewer';
 <WordEditor documentModel={model} readOnly={false} onDocumentChange={setModel} />;
 ```
 
-`ref` 暴露 `element`、`load(bytes)`、`save()`、`download()`、`markClean()`、`openCloudFile()` 和 `dirty`。
+`ref` 暴露[命令式句柄](#the-imperative-handle)：`element`、`load(bytes)`、`save()`、`download()`、`markClean()`、`openCloudFile()`、`dirty`，以及页面、缩放、历史和模式相关的成员。
 
 Vue：
 
@@ -28,7 +28,7 @@ Angular：
 
 ```ts
 import { WordEditorComponent } from 'docx-angular-viewer';
-// Add WordEditorComponent to your standalone component imports.
+// 将 WordEditorComponent 添加到独立组件的 imports 中。
 ```
 
 ```html
@@ -57,7 +57,7 @@ function DocumentEditor() {
 }
 ```
 
-Solid 使用与共享适配器相同的 `documentModel`、`readOnly`、`locale`、`onDocumentChange` 和 `onDocumentError` 选项。使用 `editorRef` 可以获取已挂载编辑器的 `element`、`load` 和 `save` 方法。组件卸载时，Solid 的 owner 会清理编辑器及其监听器。
+Solid 使用与共享适配器相同的 `documentModel`、`readOnly`、`locale`、`onDocumentChange` 和 `onDocumentError` 选项。使用 `editorRef` 可以获取已挂载编辑器的[句柄](#the-imperative-handle)。组件卸载时，Solid 的 owner 会清理编辑器及其监听器。
 
 自定义元素：
 
@@ -167,5 +167,55 @@ const tabs = [
 | `readonly-change`      | `onReadOnlyChange(readOnly)`   | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      |
 | `ribbon-action`        | `onRibbonAction(detail)`       | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
 | `ribbon-customize`     | `onRibbonCustomize(ids)`       | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
+| `document-load`        | `onDocumentLoad(detail)`       | `document-load`        | `documentLoad`        | `ondocumentload`        |
+| `zoom-change`          | `onZoomChange(percent)`        | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
+| `mode-change`          | `onModeChange(detail)`         | `mode-change`          | `modeChange`          | `onmodechange`          |
 
 `file-command` 是唯一可取消的事件，因此其处理函数接收的是事件对象本身，而不是 detail。调用 `event.preventDefault()` 即可接管文件命令（保存、打开、新建等）；`event.detail.command` 表示具体是哪一个命令。Vue、Angular 和 Svelte 的处理函数接收的是同一个 `CustomEvent` 对象。其他事件则直接传递其 detail。
+
+## 命令式句柄 {#the-imperative-handle}
+
+每个适配器都暴露一个具有相同成员的句柄（共享契约中的 `EDITOR_HANDLE_KEYS`）：React 的 `ref`、Vue 的模板 ref、Angular 的组件实例（`viewChild`）、Solid 的 `editorRef` 回调、Svelte 组件的导出（`bind:this`），以及 `mountEditor` 返回的对象。构建块同样以 `handle` 的形式返回该句柄。
+
+| 成员                                                     | 类型                         | 作用                                                                                              |
+| -------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| `element`                                                | `DocxEditorElement`          | 已挂载的 `<docx-editor>`，用于句柄未封装的任何操作（[元素 API](/zh/api)）。                       |
+| `load(bytes)`                                            | `Promise<void>`              | 打开 DOCX、旧版 DOC 或 PDF 字节；随后触发 `document-load`。                                       |
+| `save()`                                                 | `Promise<Blob>`              | 已保存的文档。不会清除 `dirty`；在你持久化之后调用 `markClean()`。                                |
+| `download(fileName?)`                                    | `Promise<void>`              | 保存、下载，并将文档标记为已保存。                                                                |
+| `markClean()`                                            | `void`                       | 声明内容已保存。                                                                                  |
+| `openCloudFile(file)`                                    | `Promise<void>`              | 从 `CloudFileProvider` 打开文件，与“文件 > 打开”的行为相同。                                      |
+| `dirty`                                                  | `boolean`                    | 未保存的更改。这是一个普通的 getter：如需响应变化，请使用 `onDirtyChange`（或构建块的 `dirty`）。 |
+| `getPage()`, `getPageCount()`                            | `number`                     | 打印版式中的页码与总页数（分页为近似值）；没有页面时为 `1`。                                      |
+| `goToPage(page)`, `nextPage()`, `previousPage()`         | `boolean`                    | 在打印版式的页面之间移动；无处可去时返回 `false`。                                                |
+| `getZoom()`, `setZoom(percent)`, `zoomIn()`, `zoomOut()` | `number` / `boolean`         | 以百分比表示的缩放，限制在 25 到 200 之间，每步 10。                                              |
+| `undo()`, `redo()`, `canUndo()`, `canRedo()`             | `boolean`                    | 编辑历史；只读、加载中或没有可撤销或重做的内容时返回 `false`。                                    |
+| `getSelection()`                                         | `DocxSelectionRange \| null` | 以自动化位置表示的正文选区（元素上为 `getSelectionRange()`）。                                    |
+| `getMode()`, `setMode(mode)`                             | `'edit' \| 'view'`           | 当前有效的编辑模式；`setMode` 设置宿主的只读开关（角色锁定仍然生效）。                            |
+| `getView()`, `setView(view)`                             | `DocumentView` / `boolean`   | 文档视图（`print`、`draft`、`web`、`read`、`outline`、`focus`）。                                 |
+
+编辑器挂载之前和卸载之后，每个方法都会抛出 `Editor is not mounted`（异步方法则返回被拒绝的 Promise），`markClean()` 不做任何事，`dirty` 读取为 `false`。在此之前，Vue 和 Angular 的 `element` 读取为 `undefined`。需要文档的代码应在 `onDocumentLoad`（Vue 的 `@document-load`、Angular 的 `(documentLoad)`、Svelte 的 `ondocumentload`）中运行：到那时，页数、缩放和选区都已反映新文档。
+
+## 响应式状态 {#reactive-state}
+
+每个绑定都提供一个用于读取编辑器状态的访问器，即 `WordEditorState` 快照，包含 `dirty`、`mode`、`view`、`zoom`、`page`、`pageCount`、`canUndo`、`canRedo`、`selection`、`collaboration`、`loading` 和 `fileName`。挂载之前和卸载之后它为 `null`；在没有任何变化时保持同一个对象，因此宿主只会在真正变化时重新渲染：
+
+| 框架     | 访问器                                                                            |
+| -------- | --------------------------------------------------------------------------------- |
+| React    | `useWordEditorState(ref)`                                                         |
+| Vue      | `useWordEditorState(templateRef)`，一个只读的 `shallowRef`                        |
+| Solid    | `createWordEditorState(handleAccessor)`，一个访问器                               |
+| Angular  | `WordEditorComponent` 和 `WordEditorSignalsComponent` 的只读 `state` 信号         |
+| Svelte   | 组件的 `getState()` store，或来自 `/runes` 的 `useWordEditorState(() => element)` |
+| 原生 JS  | `createWordEditorState(element)`：`current`、`subscribe(run)`、`dispose()`        |
+| Web 组件 | 事件，或来自 `docx-vanilla-viewer` 的 `createWordEditorState(element)`            |
+
+每个绑定还接受所有产品绑定共用的标准生命周期回调：挂载后一次性调用的 `onReady(handle)`，以及 `onLoad` 和 `onError`，它们是 `onDocumentLoad` 和 `onDocumentError` 的共享名称（Angular 没有 `load` 输出，因为 `load` 是句柄的方法；请使用 `documentLoad`）。`onDirtyChange`、`onModeChange`、`onZoomChange` 和 `onSelectionChange` 是 Word 自身使用相同名称的事件，因此不会重复触发。
+
+Angular 还提供 `WordEditorSignalsComponent`（`<word-editor-signals>`），它使用信号式的 `input()`、用于 `[(readOnly)]` 的 `model()`、`output()` 以及 `handle` 字段；参见 [Angular 页面](/zh/frameworks/angular#signal-component)。`WordEditorComponent` 保留其 `@Input` / `EventEmitter` 字段。
+
+对于只需要单个值的宿主，单值事件（`onDirtyChange`、`onPageChange`、`onZoomChange`、`onModeChange`、`onSelectionChange`、`onCollaborationChange`）仍然可用。[构建块](/zh/building-blocks)则以原生的响应式值保存各自的状态（React state、Vue 计算引用、Angular 信号、Svelte store 或 runes、Solid 访问器），并包含一个 `actions` 对象，其 `availability` 说明哪些操作当前可以执行。
+
+## 清理 {#cleanup}
+
+每个适配器都会随其 owner 销毁编辑器：React 在卸载时，Vue 在 `onBeforeUnmount` 中，Angular 在 `ngOnDestroy` 中，Svelte 在 action 被销毁时，Solid 在 `onCleanup` 中，原生 JS 的 `mountEditor` 则在调用 `destroy()` 时。销毁会移除所有监听器，离开绑定加入的协作房间（宿主自己发起的会话仍归宿主所有），并移除元素；报告离开的 `collaboration-change` 仍会到达宿主。

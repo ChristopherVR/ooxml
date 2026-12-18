@@ -1,8 +1,8 @@
 # API del elemento y eventos
 
-Todos los bindings envuelven el mismo elemento personalizado `<teams-app>`. Los bindings reenvían estas propiedades y vuelven a emitir estos eventos según el idioma de su framework (consulta las [guías por framework](/es/frameworks/react)).
+Todos los bindings envuelven el mismo elemento personalizado `<teams-app>`. Los bindings reenvían estas propiedades y vuelven a emitir estos eventos con la forma propia de su framework (consulta las [guías por framework](/es/frameworks/react)).
 
-## Atributos y propiedades
+## Atributos y propiedades {#attributes-and-properties}
 
 | Propiedad          | Atributo        | Descripción                                                                                                                                |
 | ------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -18,7 +18,7 @@ Todos los bindings envuelven el mismo elemento personalizado `<teams-app>`. Los 
 
 Si omites `config`, el elemento ofrece un cuadro de diálogo de ajustes (recordado en este navegador) o funciona en modo local.
 
-## Vistas previas de contenido
+## Vistas previas de contenido {#content-previews}
 
 Al abrir un adjunto se muestra por defecto una vista previa del espacio de trabajo. Word y Excel usan los elementos de editor nativos, inicialmente en solo lectura; Visio usa su visor. Markdown tiene un renderizador de un subconjunto seguro; los archivos de texto muestran el texto literal; HTML y los sitios web usan marcos en sandbox. `openers` y el evento cancelable `teams-open-file` siguen teniendo prioridad.
 
@@ -36,7 +36,7 @@ Pasa `embeds` a cualquier binding de componente. La página debe entender la URL
 El método `previewContent({ attachment, url })` del elemento abre localmente contenido proporcionado por el anfitrión. Para un sitio web usa `attachment: { name: 'Project site', kind:
 'other', mime: 'text/html' }`. Esto no crea una pestaña de canal compartida. La vista de archivos también ofrece **Preview website**. Los sitios que rechazan ser enmarcados pueden abrirse externamente.
 
-## Pestañas de canal compartidas y copias de Excel
+## Pestañas de canal compartidas y copias de Excel {#shared-channel-tabs-and-excel-copies}
 
 Usa **Pin as tab** junto a un archivo subido, o **Add tab** para añadir un sitio web con nombre. Las definiciones se comparten; cada usuario selecciona su propia pestaña. El creador puede renombrarla o quitarla mediante comprobaciones de propiedad en el cliente. Quitar una pestaña en otro lugar mantiene disponible un panel local ya abierto hasta que se cierre.
 
@@ -54,7 +54,7 @@ await teams.saveFileCopy(channelId, file);
 
 `TeamsState.tabs` contiene las definiciones del canal seleccionado; `canUploadFiles` indica que hay almacenamiento configurado. `OpenFileDetail.channelId` registra el canal capturado al abrir. `previewContent` también acepta este campo cuando un anfitrión quiere habilitar las copias guardadas en el canal. Las comprobaciones de propiedad requieren autorización en el servidor antes de poder tratarse como control de acceso.
 
-## Creación, subida y búsqueda de archivos
+## Creación, subida y búsqueda de archivos {#file-creation-upload-and-search}
 
 Ambas vistas de archivos ofrecen subida, creación de un libro de Excel en blanco y búsqueda. Las subidas y los libros nuevos tienen como destino el canal seleccionado, que aparece nombrado junto a los controles. Necesitan almacenamiento configurado; los fallos pueden reintentarse en el canal original. Los archivos con el mismo nombre usan URL de almacenamiento separadas. Las subidas aceptan hasta 20 archivos de 32 MiB cada uno (el límite propio del servidor de referencia es de 25 MB por archivo salvo que aumente `maxFileBytes`); la interfaz informa de la actividad y permite cancelarla, pero no ofrece progreso en bytes.
 
@@ -65,24 +65,48 @@ const workbook = await teams.createWorkbook(channelId, 'Budget'); // Budget.xlsx
 
 La creación publica un adjunto respaldado por un archivo XLSX real. La búsqueda filtra los metadatos cargados por nombre de archivo, autor, canal y tipo reconocido. No busca dentro del contenido de los archivos. Estas acciones capturan el canal explícito antes de la creación o subida asíncrona, de modo que seleccionar otro canal no puede redirigir el resultado.
 
-## Eventos
+## Eventos {#events}
 
-| Evento                | Significado                                                                                     |
-| --------------------- | ----------------------------------------------------------------------------------------------- |
-| `teams-ready`         | El elemento está listo.                                                                         |
-| `teams-open-file`     | Un usuario abrió un archivo adjunto. Cancelable: `preventDefault()` para abrirlo por tu cuenta. |
-| `teams-config-change` | El usuario guardó una nueva configuración del servidor en el cuadro de diálogo de ajustes.      |
+| Evento                | Detalle                  | Significado                                                                                     |
+| --------------------- | ------------------------ | ----------------------------------------------------------------------------------------------- |
+| `teams-ready`         | `{ user }`               | Un cliente se ha iniciado y conoce al usuario (de nuevo tras cada reinicio).                    |
+| `teams-open-file`     | `OpenFileDetail`         | Un usuario abrió un archivo adjunto. Cancelable: `preventDefault()` para abrirlo por tu cuenta. |
+| `teams-config-change` | `{ config }`             | El usuario guardó nuevos ajustes del servidor en el cuadro de diálogo de ajustes.               |
+| `teams-client-change` | `{ client }`             | Un cliente se inició o se detuvo (`client` es `null`).                                          |
+| `teams-status-change` | `{ status, mode }`       | Cambió el estado de la conexión (`disconnected`, `connecting`, `connected`, `error`).           |
+| `teams-error`         | `{ kind, error }`        | `start`: no se pudo crear ningún cliente con los ajustes; `connection`: falló la conexión.      |
+| `teams-signed-in`     | `{ userId, expiresAt? }` | Alguien inició sesión en un servidor que exige cuentas.                                         |
+| `teams-signed-out`    | `{ userId }`             | La persona cerró sesión.                                                                        |
+| `teams-session-ended` | `{ userId }`             | El servidor terminó la sesión; vuelve la pantalla de inicio de sesión.                          |
 
-Grafías en los bindings: `onReady`, `onOpenFile`, `onConfigChange` (React, Solid, Svelte, vanilla); `@ready`, `@open-file`, `@config-change` (Vue); `(ready)`, `(openFile)`, `(configChange)` (Angular).
+Las grafías de los bindings se listan en [Cómo funcionan los bindings](/es/bindings#handler-names-per-framework):
+`onReady` y así sucesivamente (React, Solid, JS puro), `onready` u `onReady` (Svelte), `@ready`,
+`@open-file` y así sucesivamente (Vue), `(ready)`, `(openFile)` y así sucesivamente (Angular).
 
-## El cliente sin procesar
+## Métodos {#methods}
+
+| Método                     | Hace                                                                                                             |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `getState()`               | El estado en pantalla, o `null` mientras no hay ningún cliente en marcha.                                        |
+| `subscribeState(listener)` | Llama a `listener` en cada cambio y en cada reinicio del cliente, durante la vida del elemento.                  |
+| `connect()`                | Vuelve a iniciar el cliente (tras `disconnect()`, o para reconectar ahora).                                      |
+| `disconnect()`             | Detiene el cliente hasta `connect()`.                                                                            |
+| `openChannel(id)`          | Abre un canal o chat como si se hubiera pulsado; `false` cuando una vista previa sin guardar lo mantuvo abierto. |
+| `startCall(channelId?)`    | Abre una llamada en su pantalla previa a la unión.                                                               |
+| `focusWorkspace()`         | Mueve el teclado al cuadro de mensajes, o a la barra de aplicaciones.                                            |
+| `previewContent(detail)`   | Muestra un sitio web o un archivo en el panel de vista previa.                                                   |
+
+Los bindings exponen estos métodos en el [handle](/es/bindings#the-handle) (`subscribeState` es `subscribe`,
+`openChannel` es `selectChannel`, `focusWorkspace` es `focus`).
+
+## El cliente sin procesar {#the-raw-client}
 
 `createTeams(options)` (el hook sin procesar de cada binding) devuelve el cliente del núcleo:
 
 ```ts
-const stop = teams.subscribe(() => render(teams.getState())); // coalesced per tick
+const stop = teams.subscribe(() => render(teams.getState())); // agrupado por tick
 teams.send({ text: 'hello' });
-teams.on('notice', (notice) => show(notice)); // errors a user should see
+teams.on('notice', (notice) => show(notice)); // errores que un usuario debe ver
 ```
 
 `getState()` es un único `TeamsState` inmutable: `status` de la conexión, `channels` con contadores de no leídos, los `messages`, `files` y `pinned` del canal seleccionado, `people` (presencia, incluidos los mensajes de estado), tu propia `presence`, `typing`, el estado del compositor, los resultados de búsqueda y `call`. Las acciones incluyen `select`, `createChannel`, `send`, `startReply`, `startEdit`, `deleteMessage`, `toggleReaction`, `pinMessage`, `unpinMessage`, `notifyTyping`, `setAvailability(status, duration?)`, `setStatusMessage(message, duration?)`, `setIdleMinutes`, `noteActivity`, `search`, `openCall`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`, `toggleScreenShare`, `toggleHand` y `destroy`. Consulta [Arquitectura](/es/architecture) para ver cómo encajan las capas.

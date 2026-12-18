@@ -62,6 +62,7 @@ export const de = {
 					{ text: 'Vanilla JS', link: '/de/frameworks/vanilla' },
 					{ text: 'Svelte', link: '/de/frameworks/svelte' },
 					{ text: 'Solid', link: '/de/frameworks/solid' },
+					{ text: 'Web-Komponente', link: '/de/frameworks/web-component' },
 				],
 			},
 			{

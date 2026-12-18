@@ -35,10 +35,13 @@ Toutes les liaisons, y compris `mountEditorSurface`, acceptent `limits?: XlsxLoa
 | Rappel (React, Solid, vanilla) | Événement Vue          | Sortie Angular        | Prop Svelte             | Charge utile                                |
 | ------------------------------ | ---------------------- | --------------------- | ----------------------- | ------------------------------------------- |
 | `onWorkbookChange`             | `workbook-change`      | `workbookChange`      | `onworkbookchange`      | `Workbook`                                  |
+| `onLoad`                       | `workbook-load`        | `workbookLoad`        | `onload`                | `{ workbook, fileName, sheetCount }`        |
 | `onWorkbookError`              | `workbook-error`       | `workbookError`       | `onworkbookerror`       | `Error`                                     |
 | `onSelectionChange`            | `selection-change`     | `selectionChange`     | `onselectionchange`     | `{ sheet, ref, active }`                    |
 | `onDirtyChange`                | `dirty-change`         | `dirtyChange`         | `ondirtychange`         | `boolean`                                   |
 | `onReadOnlyChange`             | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      | `boolean`                                   |
+| `onModeChange`                 | `mode-change`          | `modeChange`          | `onmodechange`          | `'edit' \| 'view'`, puis `{ mode, locked }` |
+| `onZoomChange`                 | `zoom-change`          | `zoomChange`          | `onzoomchange`          | pourcentage, puis `{ zoom, sheet }`         |
 | `onFileCommand`                | `file-command`         | `fileCommand`         | `onfilecommand`         | `CustomEvent<FileCommandDetail>`, annulable |
 | `onWorkbookWarning`            | `workbook-warning`     | `workbookWarning`     | `onworkbookwarning`     | `string[]`                                  |
 | `onRibbonAction`               | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        | `{ id }`                                    |
@@ -46,9 +49,12 @@ Toutes les liaisons, y compris `mountEditorSurface`, acceptent `limits?: XlsxLoa
 | `onSheetChange`                | `sheet-change`         | `sheetChange`         | `onsheetchange`         | `{ index, name }`                           |
 | `onRibbonAddIn`                | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         | `{ tab, command }`                          |
 | `onCollaborationChange`        | `collaboration-change` | `collaborationChange` | `oncollaborationchange` | `XlsxCollaborationState`                    |
+| `onError`                      | `error`                | `error`               | `onerror`               | `Error` (nom standard de `onWorkbookError`) |
 | `onReady`                      | `ready`                | `ready`               | `onready`               | l’élément `<xlsx-editor>`                   |
 
-Les échecs de chargement (fichiers corrompus, chiffrés ou non pris en charge) parviennent à `onWorkbookError` ; un échec de récupération de `src` aussi. Une récupération `src` encore en cours est abandonnée lorsque de nouveaux `bytes` ou un nouveau `workbook` arrivent, ou lorsque `src` est effacé ou modifié.
+`onReady` se déclenche une fois, lorsque l’élément est créé et attaché ; `onLoad` se déclenche à chaque fois qu’un fichier finit de s’ouvrir (`bytes`, `src`, `load()`, `openCloudFile()` ou Fichier > Ouvrir), une fois le chargement terminé, c’est donc l’endroit où lire le classeur ou restaurer une sélection. `onModeChange` donne le mode effectif (un rôle `viewer` ou `capabilities.edit` peut maintenir `view`), tandis que `onReadOnlyChange` signale aussi le commutateur propre à l’hôte pour une prop `readOnly` contrôlée.
+
+Les échecs de chargement (fichiers corrompus, chiffrés ou non pris en charge) parviennent à `onWorkbookError` et à son alias standard `onError` (chacun est appelé une fois par échec) ; un échec de récupération de `src` aussi. Une récupération `src` encore en cours est abandonnée lorsque de nouveaux `bytes` ou un nouveau `workbook` arrivent, ou lorsque `src` est effacé ou modifié.
 
 `onFileCommand` reçoit l’événement `file-command` annulable lui-même, et non son détail : appelez `event.preventDefault()` pour empêcher une commande du menu Fichier (Nouveau, Ouvrir, Enregistrer, Enregistrer sous, Exporter, Exporter en CSV, Imprimer, Partager), et lisez `event.detail.command` pour savoir laquelle. Vue, Angular et Svelte émettent ou rappellent avec ce même objet événement. Chaque autre rappel reçoit directement sa charge utile. Voir l’[API de l’élément](/fr/api).
 
@@ -106,11 +112,32 @@ Chaque adaptateur expose la même poignée : React par `ref`, Vue par la référ
 | `markClean()`                   | Réinitialise `dirty` après que vous avez vous-même conservé un Blob enregistré.                                                                         |
 | `select(ref)`, `getSelection()` | Sélection sous forme de référence A1 (`'B2:D8'`).                                                                                                       |
 | `setActiveSheet(index)`         | Change de feuille.                                                                                                                                      |
+| `getActiveSheet()`              | L’index de la feuille affichée.                                                                                                                         |
+| `undo()`, `redo()`              | Annule ou rétablit la dernière modification ; pendant un partage, seulement les modifications de cette fenêtre.                                         |
+| `canUndo()`, `canRedo()`        | Indique si annuler ou rétablir aurait un effet maintenant.                                                                                              |
+| `getZoom()`, `setZoom(percent)` | Zoom de la feuille affichée en pourcentage ; `setZoom` le ramène entre 10 et 400 et ce n’est pas une étape d’annulation.                                |
+| `getMode()`, `setMode(mode)`    | `'edit'` ou `'view'`. `setMode` règle le commutateur de lecture seule de l’hôte et le signale par `onReadOnlyChange`.                                   |
 | `share()`                       | Ouvre la boîte de dialogue Partager. Le démontage de l’éditeur quitte toute salle partagée.                                                             |
 | `openCloudFile(file)`           | Ouvre un fichier d’un `CloudFileProvider` comme le fait Fichier > Ouvrir > OneDrive : son nom, son état lecture seule et son stockage pour Enregistrer. |
 | `dirty`                         | Modifications non enregistrées. `isDirty()` de Svelte est déprécié ; lisez `dirty`.                                                                     |
 
-Appeler une méthode de la poignée avant que l’éditeur soit monté lève l’erreur `Editor is not mounted`.
+Appeler une méthode de la poignée avant que l’éditeur soit monté lève l’erreur `Editor is not mounted`. Les pages par framework montrent la poignée dans chacun : [React](/fr/frameworks/react#handle), [Vue](/fr/frameworks/vue#handle), [Angular](/fr/frameworks/angular#handle), [Svelte](/fr/frameworks/svelte#handle), [Solid](/fr/frameworks/solid#handle), [vanilla](/fr/frameworks/vanilla#handle) et le [composant web](/fr/frameworks/web-component).
+
+## État réactif {#reactive-state}
+
+Chaque framework lit le même instantané de l’éditeur, `SpreadsheetEditorState` : `dirty`, `readOnly`, `mode`, `zoom`, `activeSheet`, `selection`, `loading`, `canUndo`, `canRedo` et `fileName`. C’est un nouvel objet uniquement lorsqu’une valeur a changé, et `null` avant le montage et après le démontage.
+
+| Framework     | Accesseur                                                                                      |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| React         | `useSpreadsheetEditorState(ref)`                                                               |
+| Vue           | `useSpreadsheetEditorState(templateRef)`, un `shallowRef` en lecture seule                     |
+| Angular       | `state()`, un signal de `SpreadsheetEditorComponent` et de `SpreadsheetEditorSignalsComponent` |
+| Svelte        | `editorState`, un export réactif du composant                                                  |
+| Solid         | `createSpreadsheetEditorState(handleAccessor)`                                                 |
+| Vanilla       | `createSpreadsheetEditorState(binding)` : `current`, `subscribe(run)`, `dispose()`             |
+| Composant web | `subscribeEditorState(listener)` et les propriétés de l’élément                                |
+
+Angular dispose aussi de `SpreadsheetEditorSignalsComponent` (`<spreadsheet-editor-signals>`), écrit avec des `input()` de signal, un `model()` pour `[(readOnly)]`, des `output()` et un champ `handle` ; voir la [page Angular](/fr/frameworks/angular#signal-component).
 
 ## Rendu côté serveur {#server-rendering}
 

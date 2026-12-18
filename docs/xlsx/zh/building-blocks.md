@@ -32,9 +32,9 @@ function EmbeddedSheet({ workbook, canEdit, handle }) {
 ```
 
 该 hook 还会返回 `mode`（`'view'` 或 `'edit'`）以及响应式的 `dirty`、`selection`（A1 文本）、
-`collaboration`（房间中的成员和连接状态）和 `editError`（参见[验证失败](#validation-failures)）。加载期间渲染画布；
-`toolbarProps` 在挂载之前为 null。请为其容器设置高度。画布只挂载网格。除非宿主提供单独的控件，否则不包含“文件”、
-设置、共享、标题栏、功能区、状态栏、编辑栏和工作表标签。
+`collaboration`（房间中的成员和连接状态）、`editError`（参见[验证失败](#validation-failures)）和 `availability`（参见
+[操作可用性](#action-availability)）。加载期间渲染画布；`toolbarProps` 在挂载之前为 null。请为其容器设置高度。画布只挂载网格。
+除非宿主提供单独的控件，否则不包含“文件”、设置、共享、标题栏、功能区、状态栏、编辑栏和工作表标签。
 
 `toolbarProps` 包含选区/活动单元格、工作表状态、公式文本、格式设置以及 `enabled` 状态。可将 `onBold`、`onItalic`、
 `onUnderline`、`onFontFamilyChange`、`onFontSizeChange`、`onNumberFormatChange`、`onAlignmentChange`、`onUndo` 和
@@ -103,8 +103,8 @@ useViewerBuildingBlocks({
 返回 `true` 可抑制原生菜单，并在 `request.x`、`request.y` 处渲染 `request.items`
 （`id`、`label`、`command`、`enabled`、`checked`、`shortcut`、`separatorBefore`）；用 `request.execute(id)` 执行所选项。
 返回其他值则显示原生菜单。没有右键事件时，`toolbarProps.contextMenu('cell' | 'row' | 'column' | 'tab', sheet?)`
-返回同样的模型，拥有自己工作表标签的宿主可据此获得标签菜单。表面模式只注册少量命令，因此多数项以 `enabled: false` 列出；
-当安装了 `onOpenFormatCells` 且工作簿可编辑时，Format Cells 为可用。`enabled.contextMenu`、`enabled.find`、
+返回同样的模型，拥有自己工作表标签的宿主可据此获得标签菜单。表面模式只注册少量命令，因此多数项以 `enabled: false` 列出，
+而不是假装可以使用；当安装了 `onOpenFormatCells` 且工作簿可编辑时，Format Cells 为可用。`enabled.contextMenu`、`enabled.find`、
 `enabled.replace`、`enabled.applyFormatCells` 和 `enabled.insertFunctionCall` 反映当前可用的功能。
 若要保留原生菜单并修改它，请改为传入 `onContextMenuItems(request)`（仅当 `onContextMenu` 未返回 `true` 时运行），并返回 `{ hide, add }`。`hide` 列出 `request.items` 中要隐藏的原生项 id；`add` 列出宿主项 `{ id, label, enabled, requiresEdit, checked, separatorBefore, position, onSelect(request) }`，放在原生项上方（`position: 'top'`，默认）或下方（`'bottom'`）。`enabled` 可以是函数。原生项保持其禁用状态并在执行时重新检查；宿主项同样会重新检查（其 `enabled`，以及 `requiresEdit` 相对于只读工作簿），因此遗留的打开菜单无法执行过时的选择。它补充了 `customization` 中的 `hiddenActions` 和 `contextMenu.extraCommands`（适用于随附的应用程序）。
 
@@ -137,6 +137,25 @@ useViewerBuildingBlocks({
 只有宿主提供了回调时，`toolbarProps.enabled.validationAlert` 才为 true。完整的 `SpreadsheetEditor` 和 `<xlsx-editor>` 仍保留其内置提示框。
 
 自定义控件还应显示 `editError`，并让用户通过 `onFormulaInput` 修正草稿，或通过 `onCancelEdit` 丢弃草稿。
+
+## 操作可用性 {#action-availability}
+
+`availability`（也就是 `toolbarProps.availability`）会针对每个操作说明它现在能否执行；若不能，则说明原因：
+`{ available: false, reason }`，其中的代码例如 `not-ready`、`read-only`、`protected`、`hidden`、`nothing-to-undo`、
+`nothing-to-redo` 或 `no-host-action`（完整列表见[元素 API](/zh/api#toolbarprops-availability)）。`available` 始终与 `enabled` 标志一致，
+因此现有控件无需修改即可继续工作。这些代码并非文本：请用你自己的语言显示你自己的消息。
+
+每个框架包都导出的 `runBlockAction(toolbarProps, id, run)` 会执行一个操作，并报告 `{ ok: true }` 或 `{ ok: false, code }`；
+无法提交的单元格编辑会报告 `edit-invalid`：
+
+```ts
+import { runBlockAction } from '@christophervr/xlsx-react-viewer';
+
+const result = await runBlockAction(toolbarProps, 'bold', toolbarProps.onBold);
+if (!result.ok) showHint(t(`blocked.${result.code}`));
+```
+
+库中的 `Toolbar` 会将禁用控件的原因写入 `data-reason`，因此样式或工具提示可以解释原因（`button[data-reason='read-only']`）。
 
 ## 可选的工具栏 {#optional-toolbar}
 
@@ -176,12 +195,12 @@ blocks.destroy();
 权限在画布挂载之前即已生效，因此 `mode` 从 `'view'` 开始，不会出现可编辑状态的闪烁。`readOnly` 仍优先于 `canEdit: true`。
 
 每个 `mount*` 都会返回其释放函数（disposer）。`getState()` 返回与 hook 相同的快照（`toolbarProps`、`loading`、`error`、`mode`、
-`dirty`、`selection`、`collaboration`、`editError`），`handle` 则是常用的命令式句柄。控件会就地更新其元素，因此更新时焦点和草稿都会保留。
+`dirty`、`selection`、`collaboration`、`editError`、`availability`），`handle` 则是常用的命令式句柄。控件会就地更新其元素，因此更新时焦点和草稿都会保留。
 
 ## 原生框架组合 {#native-framework-composition}
 
 框架代码随各自的框架包一同发布。所有适配器都拥有一个现有的网格引擎，并暴露相同的 `EditorHandle`；其原生响应式快照提供
-`toolbarProps`、`loading`、`error`、`mode`、`dirty`、`selection`、`collaboration` 和 `editError`。可选的原生控件接收一个
+`toolbarProps`、`loading`、`error`、`mode`、`dirty`、`selection`、`collaboration`、`editError` 和 `availability`。可选的原生控件接收一个
 `toolbarProps` 属性或输入。自定义控件调用同一快照中的操作。
 
 ### Vue {#vue}
@@ -307,6 +326,25 @@ function WorkbookHost(props: { workbook: Workbook; canEdit: boolean }) {
 <SpreadsheetCanvas {...blocks.canvasProps} />
 ```
 
+`useViewerBuildingBlocks` 是同一引擎的 runes 形式：其状态是一组响应式属性（`blocks.toolbarProps`、`blocks.loading`、`blocks.availability`、`blocks.dirty` 等），
+无需 `$` store 前缀即可读取，并保留 `update`、`handle`、`canvasProps` 和 `destroy`。
+
+```svelte
+<script lang="ts">
+  import { useViewerBuildingBlocks, type Workbook } from 'xlsx-svelte-viewer/runtime';
+  import SpreadsheetCanvas from 'xlsx-svelte-viewer/SpreadsheetCanvas.svelte';
+  import Toolbar from 'xlsx-svelte-viewer/Toolbar.svelte';
+  let { workbook, canEdit = false }: {workbook: Workbook; canEdit?: boolean} = $props();
+  const blocks = useViewerBuildingBlocks();
+  $effect(() => blocks.update({workbook, canEdit}));
+</script>
+{#if blocks.toolbarProps}
+  <Toolbar toolbarProps={blocks.toolbarProps} />
+  <p>{blocks.availability?.bold?.available ? 'Bold is available' : blocks.availability?.bold?.reason}</p>
+{/if}
+<SpreadsheetCanvas {...blocks.canvasProps} />
+```
+
 `FormulaBar` 与网格共享实时草稿。按下 Enter 提交；被拒绝的输入会设置 `aria-invalid`。“重试”允许修正；Escape 取消。
 当验证拒绝草稿时，与之冲突的格式设置、选区、工作表导航和保存仍会被阻止。只读模式会阻止修改，同时保留选区、
 工作表导航和序列化。
@@ -318,4 +356,4 @@ function WorkbookHost(props: { workbook: Workbook; canEdit: boolean }) {
 `--office-border`、`--office-accent`、`--office-ring`、`--office-font` 和 `--office-radius`。运行时的更改会保留草稿和焦点。
 
 画布现有的 `theme` 和 `themeColors` 选项仍然只在本地生效；它们不会改写宿主的祖先元素或同级控件。公共祖先上的旧版 `--xve-*`
-覆盖仍会同时作用于画布和可选控件。有关作用域和兼容性示例，请参见[主题](/zh/theming)。
+覆盖仍会同时作用于画布和可选控件。有关作用域和兼容性示例，请参见[主题](./theming)。

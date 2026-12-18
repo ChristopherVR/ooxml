@@ -1,27 +1,180 @@
 # Vue
 
-Vue 3 适配器是一个带有共享属性和短横线命名事件的组件。
+`SpreadsheetEditor` 是一个 Vue 3 组件，接收共享属性、短横线命名的事件，支持 `v-model:readOnly`，句柄则位于其模板引用（template ref）上。
+
+## 安装 {#install}
+
+```sh
+npm install xlsx-vue-viewer
+```
+
+Vue 3.5 或更高版本是对等依赖。该包会重新导出工作簿模型 API（`createWorkbook`、`loadWorkbook` 等）。
+
+## 使用组件 {#use-the-component}
 
 ```vue
 <script setup lang="ts">
-import { shallowRef } from 'vue';
-import { createWorkbook, SpreadsheetEditor } from 'xlsx-vue-viewer';
+import { shallowRef, useTemplateRef } from 'vue';
+import { createWorkbook, SpreadsheetEditor, type EditorHandle } from 'xlsx-vue-viewer';
 
 const workbook = shallowRef(createWorkbook());
-const editor = shallowRef();
+const readOnly = shallowRef(false);
+const zoom = shallowRef(100);
+const editor = useTemplateRef<EditorHandle>('editor');
 </script>
 
 <template>
+	<button @click="editor?.setZoom(zoom + 10)">Zoom in ({{ zoom }}%)</button>
+	<button @click="editor?.undo()">Undo</button>
 	<SpreadsheetEditor
 		ref="editor"
+		v-model:read-only="readOnly"
 		:workbook="workbook"
 		file-name="Budget.xlsx"
 		@workbook-change="workbook = $event"
-		@selection-change="(s) => console.log(s.ref)"
+		@zoom-change="zoom = $event"
+		@workbook-load="({ fileName }) => console.log('opened', fileName)"
 	/>
 </template>
 ```
 
-工作簿使用 `shallowRef`：它是一个较大的普通对象，深层响应式不会带来任何好处。模板引用公开了[句柄](/zh/bindings#handle)。
+对工作簿使用 `shallowRef`：它是一个较大的普通对象，深层响应式不会带来任何好处。
 
-参见[完整的绑定契约](/zh/bindings)，或[试用 Vue 演示](/demo-vue/)。
+## 属性 {#props}
+
+以 Vue 属性的形式声明；在模板中请使用短横线命名（`file-name`、`show-toolbar`）。
+
+| 属性              | 类型                               | 说明                                                                                       |
+| ----------------- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| `workbook`        | `Workbook`                         | 要显示的模型；仅在传入新对象时赋值，且不会回写。                                           |
+| `bytes`           | `Uint8Array \| ArrayBuffer`        | 文件字节（.xlsx、.xlsm、.xltx、.xls、.csv）；每传入一个新数组就重新加载一次。              |
+| `src`             | `string`                           | 变化时获取并打开的 URL；名称默认为 URL 的最后一段。                                        |
+| `fileName`        | `string`                           | 标题栏和保存时使用的名称（默认 `Book1.xlsx`）；仅在你修改时转发。                          |
+| `readOnly`        | `boolean`                          | 宿主的只读开关（默认 `false`）。                                                           |
+| `locale`          | `string`                           | `en`、`fr`、`de`、`es`、`zh-CN`，或映射到其中之一的标签（默认 `en`）。                     |
+| `theme`           | `'light' \| 'dark' \| 'auto'`      | 默认 `auto`（跟随操作系统）。                                                              |
+| `authorName`      | `string`                           | 记录在新批注上（默认 `Author`）。                                                          |
+| `validateReplace` | `boolean`                          | “替换”会检查数据验证（默认 `false`，与 Excel 一致）。                                      |
+| `showToolbar`     | `boolean`                          | 功能区（默认 `true`）。                                                                    |
+| `showFormulaBar`  | `boolean`                          | 名称框和编辑栏（默认 `true`）。                                                            |
+| `hiddenActions`   | `string[]`                         | 按稳定 id 隐藏的功能区、标题栏和菜单命令。                                                 |
+| `ribbonAddIns`    | `RibbonAddInTab[]`                 | 位于 Excel 自带选项卡之后的宿主选项卡（[加载项选项卡](/zh/bindings#ribbon-add-in-tabs)）。 |
+| `themeColors`     | `XlsxThemeColors`                  | 令牌覆盖（[主题](/zh/theming)）。                                                          |
+| `collaboration`   | `XlsxCollaborationOptions \| null` | 设置期间在房间中共享工作簿（[协作](/zh/collaboration)）。                                  |
+| `storage`         | `DocumentStorage \| null`          | 宿主自有的保存、另存为和打开。                                                             |
+| `fileProviders`   | `CloudFileProvider[]`              | “文件 > 打开”中的云位置（[OneDrive](/zh/onedrive)）；请保持该数组稳定。                    |
+| `imageProvider`   | `ImageProvider`                    | 选择启用 `IMAGE` 公式。                                                                    |
+| `googleFonts`     | `false \| { baseUrl }`             | 网页字体回退；未设置时由信任中心决定（关闭）。                                             |
+| `fonts`           | `HostFont[]`                       | 宿主提供的字体文件，在排版和打印之前注册。                                                 |
+| `limits`          | `XlsxLoadLimits`                   | 后续加载所用的包限制（`maxInputBytes` 等）。                                               |
+| `customization`   | `ExcelCustomization \| null`       | 能力、隐藏的选项卡、“文件”页面和菜单命令；请保持其稳定。                                   |
+
+`v-model:read-only`（或 `v-model:readOnly`）绑定宿主的开关：更新携带的是 `hostReadOnly`，因此协作中 `viewer` 的锁定永远不会被回写。
+
+## 事件 {#events}
+
+每个元素事件都会以其自身的名称发出，并带有回调的参数。
+
+| 事件                    | 元素事件               | 参数                                            | 触发时机                                               |
+| ----------------------- | ---------------------- | ----------------------------------------------- | ------------------------------------------------------ |
+| `@ready`                | （绑定）               | `<xlsx-editor>` 元素                            | 元素挂接之后触发一次。                                 |
+| `@workbook-load`        | `workbook-load`        | `{ workbook, fileName, sheetCount }`            | 文件打开完成（不包括 `newWorkbook()` 或模型）。        |
+| `@workbook-change`      | `workbook-change`      | `Workbook`                                      | 编辑、加载或新建工作簿之后。                           |
+| `@workbook-error`       | `workbook-error`       | `Error`                                         | 加载、获取、保存或命令失败。                           |
+| `@error`                | `workbook-error`       | `Error`                                         | 同一回调的标准名称：相同的 `Error`，每次失败触发一次。 |
+| `@workbook-warning`     | `workbook-warning`     | `string[]`                                      | 加载器读取到但无法建模的内容。                         |
+| `@dirty-change`         | `dirty-change`         | `boolean`                                       | 未保存更改状态发生切换。                               |
+| `@readonly-change`      | `readonly-change`      | `boolean`，`{ readOnly, locked, hostReadOnly }` | 镜像 `hostReadOnly`，而不是 `readOnly`。               |
+| `@mode-change`          | `mode-change`          | `'edit' \| 'view'`，`{ mode, locked }`          | 实际生效的模式发生切换。                               |
+| `@zoom-change`          | `zoom-change`          | 百分比，`{ zoom, sheet }`                       | 当前显示工作表的缩放比例发生变化。                     |
+| `@selection-change`     | `selection-change`     | `{ sheet, ref, active }`                        | 选区和活动单元格的 A1 文本。                           |
+| `@sheet-change`         | `sheet-change`         | `{ index, name }`                               | 活动工作表发生变化。                                   |
+| `@file-command`         | `file-command`         | `CustomEvent<FileCommandDetail>`                | 可取消：调用 `preventDefault()` 即可接管该命令。       |
+| `@ribbon-action`        | `ribbon-action`        | `{ id }`                                        | 某个命令已执行。                                       |
+| `@ribbon-customize`     | `ribbon-customize`     | `string[]`                                      | “自定义功能区”更改了隐藏的命令。                       |
+| `@office-ribbon-add-in` | `office-ribbon-add-in` | `{ tab, command }`                              | 选择了宿主选项卡的一个命令。                           |
+| `@collaboration-change` | `collaboration-change` | `XlsxCollaborationState`                        | 共享、连接或人员发生变化。                             |
+
+## 句柄 {#handle}
+
+模板引用即为 `EditorHandle`。挂载之前，模板中的 `element` 为 `undefined`，调用方法会抛出 `Editor is not mounted`。
+
+| 成员                     | 作用                                                                  |
+| ------------------------ | --------------------------------------------------------------------- |
+| `element`                | `<xlsx-editor>` 元素                                                  |
+| `load(bytes, fileName?)` | 打开 `.xlsx`、`.xlsm`、`.xls`、`.csv` 字节；失败时 reject。           |
+| `newWorkbook()`          | 空白的 `Book1.xlsx`。                                                 |
+| `save()`                 | 解析为 `.xlsx` Blob；不清除 `dirty`。                                 |
+| `saveBytes(format?)`     | `'xlsx'`（默认）、`'csv'`（活动工作表）或 `'ods'` 字节。              |
+| `download(fileName?)`    | 保存、下载并标记为已保存。                                            |
+| `markClean()`            | 在你持久化字节之后清除 `dirty`。                                      |
+| `openCloudFile(file)`    | 以其名称、只读状态和存储打开 `CloudFileProvider` 中的文件。           |
+| `select(ref)`            | 选中 `'B2:D8'` 或 `'Sheet2!A1'` 并滚动到该位置。                      |
+| `getSelection()`         | 以 A1 文本表示的选区。                                                |
+| `setActiveSheet(index)`  | 切换工作表。                                                          |
+| `getActiveSheet()`       | 当前显示工作表的索引。                                                |
+| `share()`                | 打开“共享”对话框（或表面的 `onOpenShareDialog`）。                    |
+| `undo()`                 | 撤销上一次编辑；共享期间只撤销本窗口的编辑。                          |
+| `redo()`                 | 重做上一次撤销的编辑。                                                |
+| `canUndo()`              | `undo()` 此刻是否会生效。                                             |
+| `canRedo()`              | `redo()` 此刻是否会生效。                                             |
+| `getZoom()`              | 当前显示工作表的缩放比例（百分比）。                                  |
+| `setZoom(percent)`       | 设置缩放比例，限定在 10 到 400 之间；随工作表保存，且不计入撤销步骤。 |
+| `getMode()`              | `'edit'` 或 `'view'`。                                                |
+| `setMode(mode)`          | 设置宿主的只读开关；通过只读回调报告。                                |
+| `dirty`                  | 未保存的编辑（挂载前为 `false`）。                                    |
+
+## 响应式状态 {#reactive-state}
+
+`useSpreadsheetEditorState(templateRef)` 会将编辑器的状态以只读的 `shallowRef` 形式返回，并跟随模板引用变化（挂载、替换、卸载）：
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { SpreadsheetEditor, useSpreadsheetEditorState, type EditorHandle } from 'xlsx-vue-viewer';
+
+const editor = ref<EditorHandle>();
+const state = useSpreadsheetEditorState(editor);
+</script>
+
+<template>
+	<p>{{ state?.dirty ? 'Unsaved changes' : 'Saved' }} - {{ state?.zoom ?? 100 }}%</p>
+	<button :disabled="!state?.canUndo" @click="editor?.undo()">Undo</button>
+	<SpreadsheetEditor ref="editor" :bytes="bytes" />
+</template>
+```
+
+状态包含以下字段：
+
+| 字段          | 类型               | 含义                                                      |
+| ------------- | ------------------ | --------------------------------------------------------- |
+| `dirty`       | `boolean`          | 自上次加载、保存或 `markClean()` 以来的未保存更改。       |
+| `readOnly`    | `boolean`          | 实际生效的只读状态（宿主开关、`viewer` 角色或能力设置）。 |
+| `mode`        | `'edit' \| 'view'` | 编辑或查看。                                              |
+| `zoom`        | `number`           | 当前显示工作表的缩放比例（百分比）。                      |
+| `activeSheet` | `number`           | 当前显示工作表的索引。                                    |
+| `selection`   | `string`           | 以 A1 文本表示的选区。                                    |
+| `loading`     | `boolean`          | 正在打开文件。                                            |
+| `canUndo`     | `boolean`          | 有可撤销的内容。                                          |
+| `canRedo`     | `boolean`          | 有可重做的内容。                                          |
+| `fileName`    | `string`           | 当前文件名。                                              |
+
+只有当某个值发生变化时，快照才会是新对象，因此可以通过标识比较。编辑器挂载之前和卸载之后，它为 `null`。
+
+## 构建模块 {#building-blocks}
+
+`useViewerBuildingBlocks(() => options)`（在 `setup` 中调用）仅挂载网格，并返回 `canvasProps`、`handle`，以及计算引用：`toolbarProps`、`loading`、`error`、`mode`、`dirty`、`selection`、`collaboration`、`editError` 和 `availability`。请传入 getter，以便跟踪响应式输入和权限变化。`SpreadsheetCanvas`、`Toolbar`、`FormulaBar` 和 `SheetTabs` 是接收 `toolbar-props` 的组件。参见[构建模块](/zh/building-blocks#vue)。
+
+## 清理 {#cleanup}
+
+卸载组件（或销毁调用了 `useViewerBuildingBlocks` 的作用域）会移除元素、其监听器以及任何正在进行的获取，并离开已共享的房间。
+
+## 协作 {#collaboration}
+
+将 `collaboration` 属性设置为一个房间（`roomId`、`serverUrl` 或 `provider`、`user`）；传入新对象会重新加入，传入 `null` 则离开。`@collaboration-change` 报告 `{ active, roomId, status, synced, people }`。`viewer` 角色会使编辑器变为只读：`@mode-change` 报告 `'view'` 且 `locked: true`，只读回调则保持 `hostReadOnly` 不变，因此受控的父组件永远不会保存这一锁定状态。卸载时会离开房间。参见[协作](/zh/collaboration)。
+
+## 主题 {#theming}
+
+`theme`（`'light'`、`'dark'` 或 `'auto'`）和 `themeColors`（令牌覆盖，以 `--xve-*` 自定义属性的形式应用）是属性；编辑器同时继承宿主的 `data-office-theme` 和 `--office-*` 令牌。更改其中任何一项都会保留已打开的工作簿、选区和撤销历史。参见[主题](/zh/theming)。
+
+参见[完整的绑定契约](/zh/bindings)、[元素 API](/zh/api)，或[试用 Vue 演示](/demo-vue/)。

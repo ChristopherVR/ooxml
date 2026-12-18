@@ -30,6 +30,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 			{ text: 'JS vanilla', link: '/fr/frameworks/vanilla' },
 			{ text: 'Svelte', link: '/fr/frameworks/svelte' },
 			{ text: 'Solid', link: '/fr/frameworks/solid' },
+			{ text: 'Composant web', link: '/fr/frameworks/web-component' },
 		],
 	},
 	{

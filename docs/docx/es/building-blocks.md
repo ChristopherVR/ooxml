@@ -47,6 +47,10 @@ al contenedor del lienzo.
 | `navigationProps`          | Página, número de páginas, modo de vista y callbacks de navegación entre páginas. |
 | `statusProps`              | Recuento de palabras y zoom, con sus callbacks.                                   |
 | `loading`, `error`, `mode` | Estado de carga, el último error de carga o de documento, `'view'` o `'edit'`.    |
+| `dirty`                    | Cambios sin guardar desde la última carga, guardado o `markClean()`.              |
+| `selection`                | La selección del cuerpo (`DocxSelectionRange`) o `null`.                          |
+| `collaboration`            | `{ active, roomId, status, synced, people }`; `null` antes del montaje.           |
+| `actions`                  | Operaciones con su `availability` (abajo).                                        |
 
 ### toolbarProps {#toolbarprops}
 
@@ -152,6 +156,22 @@ superficie, seleccionar texto con el ratón o el teclado (flechas, Mayús+flecha
 copiar, y leer la selección desde `toolbarProps.selection`. Los atajos de teclado que pertenecen a la
 aplicación (buscar, guardar, imprimir) no se instalan en una superficie; conéctelos a sus propios controles.
 
+### actions
+
+`actions` contiene las operaciones que llaman los botones propios del anfitrión: `undo`, `redo`, `zoomIn`, `zoomOut`,
+`previousPage`, `nextPage`, `goToPage(page)`, `setZoom(percent)`, `setMode(mode)`, `setView(view)`, `save()`,
+`download(fileName?)` y `markClean()`. `actions.availability` indica, para `undo`, `redo`, `zoomIn`, `zoomOut`,
+`previousPage`, `nextPage`, `save` y `download` (`WORD_BUILDING_BLOCK_ACTIONS`), si la operación haría algo ahora;
+todo vale `false` antes de que se monte el lienzo. El objeto conserva su identidad hasta que cambie una disponibilidad,
+de modo que enlazar el `disabled` de un botón con él solo vuelve a renderizar ante un cambio real.
+
+```tsx
+const { actions } = useViewerBuildingBlocks(options);
+<button disabled={!actions.availability.undo} onClick={actions.undo}>
+	Deshacer
+</button>;
+```
+
 **Migrar un anfitrión.** Antes, los bloques de construcción eran editables por defecto. Un anfitrión que
 dependía de eso debe pasar ahora `canEdit: true` (en el objeto de opciones o, para un adaptador nativo,
 en las opciones reactivas); sin ello, la superficie se abre en solo lectura y todos los callbacks de
@@ -160,7 +180,7 @@ edición devuelven `false`.
 ## Ciclo de vida {#lifecycle}
 
 Use `bytes` para cargar un archivo, o los métodos del manejador `load`, `save`, `download`, `markClean` y
-`dirty`. Guardar no marca el documento como limpio hasta que el anfitrión confirma la persistencia.
+`dirty`. El manejador es el mismo que expone el editor completo, con los miembros de página, zoom, historial, modo y vista ([el manejador](/es/bindings#el-manejador-imperativo)); `handle.setMode('edit')` quita `readOnly` hasta que la siguiente actualización de opciones lo cambie. Guardar no marca el documento como limpio hasta que el anfitrión confirma la persistencia.
 El lienzo no monta barra de título, cinta, backstage, barra de estado ni diálogos de la aplicación.
 
 Cada paquete de framework también exporta `mountEditorSurface(host, options)` para adaptadores de ciclo
@@ -179,7 +199,7 @@ la interfaz de la aplicación por accidente.
 Los adaptadores de framework viven en su propio paquete de framework. Comparten el auxiliar de duración
 del motor y los descriptores de controles (`bindings/src/controls.ts`) que dibujan los componentes
 opcionales. Cada adaptador expone `toolbarProps`, `navigationProps`, `statusProps`, `loading`, `error`,
-`mode` y `canvasProps`, además del `handle` del editor (React recibe un `handle` como ref de opción en
+`mode`, `dirty`, `selection`, `collaboration`, `actions` y `canvasProps`, además del `handle` del editor (React recibe un `handle` como ref de opción en
 lugar de devolverlo), y los componentes `Toolbar`, `PageNavigation` y `StatusBar` (Angular:
 `ToolbarComponent`, `PageNavigationComponent`, `StatusBarComponent`; Svelte: `docx-svelte-viewer/Toolbar`,
 `/PageNavigation`, `/StatusBar`). Su estado usa las primitivas reactivas normales de cada framework, y sus
@@ -204,7 +224,7 @@ const { canvasProps, toolbarProps, error, handle } = useViewerBuildingBlocks(
 ```
 
 El composable observa una ref, una ref computada o un getter, y libera el motor junto con su ámbito.
-`toolbarProps`, `loading`, `error` y `mode` son refs computadas de solo lectura. `handle` expone la API
+`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` y `actions` son refs computadas de solo lectura. `handle` expone la API
 imperativa existente del editor.
 
 ### Angular {#angular}
@@ -245,7 +265,7 @@ export class EmbeddedWord {
 }
 ```
 
-El servicio expone las señales de solo lectura `toolbarProps`, `loading`, `error` y `mode`, un `handle`
+El servicio expone las señales de solo lectura `toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` y `actions`, un `handle`
 estable, y emisores de eventos tipados `documentChange`, `documentError`, `dirtyChange` y `pageChange`.
 Suscríbase a esos emisores o proporcione los callbacks de opción existentes. Para anfitriones
 imperativos, inyecte el servicio y llame a `update(options)` en lugar de usar el auxiliar.
@@ -270,8 +290,21 @@ imperativos, inyecte el servicio y llame a `update(options)` en lugar de usar el
 
 Llame a la fábrica durante la inicialización del componente. Acepta un store de opciones de solo lectura o un
 objeto de opciones inicial; `blocks.update(next)` también admite actualizaciones de `$effect` basadas en runes.
-Las instantáneas son stores de solo lectura. `documentCanvas` se exporta como acción para un marcado
+Las instantáneas (`toolbarProps` a `actions`) son stores de solo lectura. `documentCanvas` se exporta como acción para un marcado
 personalizado del anfitrión. La destrucción del componente se da de baja de las opciones y destruye el motor.
+
+Con runes, `useViewerBuildingBlocks(() => options)` desde `docx-svelte-viewer/runes` devuelve los mismos bloques con cada instantánea como getter reactivo (`blocks.dirty`, `blocks.actions.availability`); el getter se vuelve a leer cuando cambia el `$state` que usa.
+
+```svelte
+<script lang="ts">
+  import { useViewerBuildingBlocks } from 'docx-svelte-viewer/runes';
+  import DocumentCanvas from 'docx-svelte-viewer/DocumentCanvas';
+  let canEdit = $state(true);
+  const blocks = useViewerBuildingBlocks(() => ({ canEdit }));
+</script>
+<DocumentCanvas {...blocks.canvasProps} />
+<button disabled={!blocks.actions.availability.undo} onclick={() => blocks.actions.undo()}>Deshacer</button>
+```
 
 ### Solid {#solid}
 
@@ -293,7 +326,7 @@ function EmbeddedWord() {
 ```
 
 La fábrica sigue su accesor de opciones en un efecto y devuelve accesores de señal para
-`toolbarProps`, `loading`, `error` y `mode`. Su propietario controla la limpieza mediante `onCleanup`.
+`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` y `actions`. Su propietario controla la limpieza mediante `onCleanup`.
 Los controles opcionales de la barra de herramientas mantienen sus nodos del DOM mientras cambia el estado
 de formato, de modo que se conserva el foco del teclado. Todos los adaptadores aceptan `bytes` de forma
 reactiva, borran las cargas fallidas cuando llega un nuevo modelo o una nueva carga, y mantienen su

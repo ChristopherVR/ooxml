@@ -11,7 +11,7 @@ import { WordEditor } from 'docx-react-viewer';
 <WordEditor documentModel={model} readOnly={false} onDocumentChange={setModel} />;
 ```
 
-`ref` stellt `element`, `load(bytes)`, `save()`, `download()`, `markClean()`, `openCloudFile()` und `dirty` bereit.
+`ref` stellt das [imperative Handle](#the-imperative-handle) bereit: `element`, `load(bytes)`, `save()`, `download()`, `markClean()`, `openCloudFile()`, `dirty` sowie die Mitglieder für Seite, Zoom, Verlauf und Modus.
 
 Vue:
 
@@ -57,7 +57,7 @@ function DocumentEditor() {
 }
 ```
 
-Solid verwendet dieselben Optionen wie der gemeinsame Adapter: `documentModel`, `readOnly`, `locale`, `onDocumentChange` und `onDocumentError`. Über `editorRef` erhalten Sie die Methoden `element`, `load` und `save` des eingebundenen Editors. Der Besitzer der Solid-Komponente räumt den Editor und seine Listener auf, sobald die Komponente entfernt wird.
+Solid verwendet dieselben Optionen `documentModel`, `readOnly`, `locale`, `onDocumentChange` und `onDocumentError` wie der gemeinsame Adapter. Über `editorRef` erhalten Sie das [imperative Handle](#the-imperative-handle) des eingebundenen Editors. Der Besitzer der Solid-Komponente räumt den Editor und seine Listener auf, sobald die Komponente entfernt wird.
 
 Custom Element:
 
@@ -167,5 +167,55 @@ Die übrigen Eigenschaften werden in jedem Binding unter ihrem eigenen Namen gle
 | `readonly-change`      | `onReadOnlyChange(readOnly)`   | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      |
 | `ribbon-action`        | `onRibbonAction(detail)`       | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
 | `ribbon-customize`     | `onRibbonCustomize(ids)`       | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
+| `document-load`        | `onDocumentLoad(detail)`       | `document-load`        | `documentLoad`        | `ondocumentload`        |
+| `zoom-change`          | `onZoomChange(percent)`        | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
+| `mode-change`          | `onModeChange(detail)`         | `mode-change`          | `modeChange`          | `onmodechange`          |
 
 `file-command` ist das einzige abbrechbare Ereignis. Deshalb erhält sein Handler das Ereignis selbst und nicht dessen Detail. Rufen Sie `event.preventDefault()` auf, um einen Dateibefehl zu übernehmen (Speichern, Öffnen, Neu und so weiter). `event.detail.command` gibt an, welcher Befehl es ist. Die Handler von Vue, Angular und Svelte erhalten dasselbe `CustomEvent`-Objekt. Die anderen Ereignisse übergeben ihr Detail direkt.
+
+## Das imperative Handle {#the-imperative-handle}
+
+Jeder Adapter stellt ein Handle (`EditorHandle`) mit denselben Mitgliedern bereit (`EDITOR_HANDLE_KEYS` im gemeinsamen Vertrag): die React-`ref`, die Vue-Template-Ref, die Angular-Komponenteninstanz (`viewChild`), der Solid-Callback `editorRef`, die Exporte der Svelte-Komponente (`bind:this`) und das Objekt, das `mountEditor` zurückgibt. Die Building Blocks liefern dasselbe Handle als `handle`.
+
+| Mitglied                                                 | Typ                          | Was es tut                                                                                                                                |
+| -------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `element`                                                | `DocxEditorElement`          | Das eingebundene `<docx-editor>` für alles, was das Handle nicht umschließt ([Element-API](/de/api)).                                     |
+| `load(bytes)`                                            | `Promise<void>`              | Öffnet DOCX-, DOC- oder PDF-Bytes; danach folgt `document-load`.                                                                          |
+| `save()`                                                 | `Promise<Blob>`              | Das gespeicherte Dokument. Hebt `dirty` nicht auf; rufen Sie `markClean()` auf, sobald Sie es dauerhaft gespeichert haben.                |
+| `download(fileName?)`                                    | `Promise<void>`              | Speichert, lädt herunter und markiert das Dokument als unverändert.                                                                       |
+| `markClean()`                                            | `void`                       | Erklärt den Inhalt für gespeichert.                                                                                                       |
+| `openCloudFile(file)`                                    | `Promise<void>`              | Öffnet eine Datei aus einem `CloudFileProvider`, so wie Datei > Öffnen es tut.                                                            |
+| `dirty`                                                  | `boolean`                    | Nicht gespeicherte Änderungen. Ein einfacher Getter: Reagieren Sie mit `onDirtyChange` (oder dem `dirty` der Building Blocks) darauf.     |
+| `getPage()`, `getPageCount()`                            | `number`                     | Seite und Seitenanzahl im Drucklayout (näherungsweise Seitenumbruch); `1` ohne Seiten.                                                    |
+| `goToPage(page)`, `nextPage()`, `previousPage()`         | `boolean`                    | Blättert durch die Seiten des Drucklayouts; `false`, wenn es nirgendwohin geht.                                                           |
+| `getZoom()`, `setZoom(percent)`, `zoomIn()`, `zoomOut()` | `number` / `boolean`         | Der Zoom in Prozent, begrenzt auf 25 bis 200, in Schritten von 10.                                                                        |
+| `undo()`, `redo()`, `canUndo()`, `canRedo()`             | `boolean`                    | Der Bearbeitungsverlauf; `false` bei Schreibschutz, während des Ladens oder wenn es nichts rückgängig zu machen oder zu wiederholen gibt. |
+| `getSelection()`                                         | `DocxSelectionRange \| null` | Die Auswahl im Textkörper in Automatisierungspositionen (`getSelectionRange()` am Element).                                               |
+| `getMode()`, `setMode(mode)`                             | `'edit' \| 'view'`           | Der wirksame Bearbeitungsmodus; `setMode` setzt den Schreibschutzschalter des Hosts (eine Rollensperre bleibt bestehen).                  |
+| `getView()`, `setView(view)`                             | `DocumentView` / `boolean`   | Die Dokumentansicht (`print`, `draft`, `web`, `read`, `outline`, `focus`).                                                                |
+
+Bevor der Editor eingebunden und nachdem er entfernt wurde, wirft jede Methode `Editor is not mounted` (die asynchronen lehnen ab), `markClean()` tut nichts und `dirty` liefert `false`. Vue und Angular liefern `element` bis dahin als `undefined`. Führen Sie Code, der ein Dokument braucht, aus `onDocumentLoad` aus (Vue `@document-load`, Angular `(documentLoad)`, Svelte `ondocumentload`): Dann beschreiben Seitenanzahl, Zoom und Auswahl das neue Dokument.
+
+## Reaktiver Zustand {#reactive-state}
+
+Jedes Binding hat einen Zugriff auf den Zustand des Editors, einen Snapshot `WordEditorState` mit `dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration`, `loading` und `fileName`. Er ist `null`, bevor der Editor eingebunden und nachdem er entfernt wurde, und er behält dasselbe Objekt, solange sich nichts geändert hat. Ein Host rendert also nur bei einer echten Änderung neu:
+
+| Framework     | Zugriff                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| React         | `useWordEditorState(ref)`                                                                       |
+| Vue           | `useWordEditorState(templateRef)`, ein schreibgeschütztes `shallowRef`                          |
+| Solid         | `createWordEditorState(handleAccessor)`, ein Accessor                                           |
+| Angular       | das schreibgeschützte `state`-Signal von `WordEditorComponent` und `WordEditorSignalsComponent` |
+| Svelte        | der Store `getState()` der Komponente oder `useWordEditorState(() => element)` aus `/runes`     |
+| Vanilla       | `createWordEditorState(element)`: `current`, `subscribe(run)`, `dispose()`                      |
+| Web Component | die Ereignisse oder `createWordEditorState(element)` aus `docx-vanilla-viewer`                  |
+
+Jedes Binding nimmt außerdem die Standard-Lebenszyklus-Callbacks entgegen, die alle Binding-Pakete der Produkte teilen: `onReady(handle)` einmal nach dem Einbinden sowie `onLoad` und `onError`, die gemeinsamen Namen von `onDocumentLoad` und `onDocumentError` (Angular hat keinen `load`-Output, weil `load` die Methode des Handles ist; verwenden Sie `documentLoad`). `onDirtyChange`, `onModeChange`, `onZoomChange` und `onSelectionChange` sind Word-eigene Ereignisse unter denselben Namen, sodass nichts doppelt ausgelöst wird.
+
+Angular hat außerdem `WordEditorSignalsComponent` (`<word-editor-signals>`), geschrieben mit signalbasierten `input()`s, einem `model()` für `[(readOnly)]`, `output()`s und einem Feld `handle`; siehe die [Angular-Seite](/de/frameworks/angular#signal-component). `WordEditorComponent` behält seine Felder `@Input` / `EventEmitter`.
+
+Die Einzelwert-Ereignisse (`onDirtyChange`, `onPageChange`, `onZoomChange`, `onModeChange`, `onSelectionChange`, `onCollaborationChange`) funktionieren weiterhin für einen Host, der nur einen Wert braucht. Die [Building Blocks](/de/building-blocks) verwalten ihren eigenen Zustand als native reaktive Werte (React-State, Vue-Computed-Refs, Angular-Signale, Svelte-Stores oder Runes, Solid-Accessors), zusammen mit einem Objekt `actions`, dessen `availability` angibt, welche Operationen jetzt ausgeführt werden können.
+
+## Aufräumen {#cleanup}
+
+Jeder Adapter zerstört den Editor mit seinem Besitzer: React beim Unmount, Vue in `onBeforeUnmount`, Angular in `ngOnDestroy`, Svelte beim Zerstören der Action, Solid in `onCleanup` und `mountEditor` bei `destroy()`. Das Zerstören entfernt jeden Listener, verlässt einen Raum für Zusammenarbeit, dem das Binding beigetreten ist (eine Sitzung, die der Host selbst gestartet hat, bleibt Sache des Hosts), und entfernt das Element. Das Ereignis `collaboration-change`, das das Verlassen meldet, erreicht den Host trotzdem.

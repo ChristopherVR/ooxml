@@ -188,7 +188,7 @@ their controller in `onDestroy`.
 
 ## Collaboration
 
-Set `the `collaboration` prop` to share the open drawing in a room; `null` leaves it. Sharing state arrives as the
+Set the `collaboration` prop to share the open drawing in a room; `null` leaves it. Sharing state arrives as the
 `collaboration-change` event, and the handle's `element` has `collaborationState`,
 `reconnectCollaboration()` and `stopCollaboration()`. See [collaboration](/collaboration).
 

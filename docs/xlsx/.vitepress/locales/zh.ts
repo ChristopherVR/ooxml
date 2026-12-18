@@ -30,6 +30,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 			{ text: '原生 JS', link: '/zh/frameworks/vanilla' },
 			{ text: 'Svelte', link: '/zh/frameworks/svelte' },
 			{ text: 'Solid', link: '/zh/frameworks/solid' },
+			{ text: 'Web 组件', link: '/zh/frameworks/web-component' },
 		],
 	},
 	{

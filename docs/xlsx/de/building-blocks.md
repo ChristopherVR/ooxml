@@ -34,8 +34,9 @@ function EmbeddedSheet({ workbook, canEdit, handle }) {
 ```
 
 Der Hook liefert außerdem `mode` (`'view'` oder `'edit'`) sowie die reaktiven Werte `dirty`, `selection`
-(als Text in A1-Notation), `collaboration` (wer im Raum ist und der Verbindungszustand) und `editError`
-(siehe [Validierungsfehler](#validation-failures)). Rendern Sie die Arbeitsfläche während des Ladens;
+(als Text in A1-Notation), `collaboration` (wer im Raum ist und der Verbindungszustand), `editError`
+(siehe [Validierungsfehler](#validation-failures)) und `availability`
+(siehe [Aktionsverfügbarkeit](#action-availability)). Rendern Sie die Arbeitsfläche während des Ladens;
 `toolbarProps` ist bis zum Einbinden null. Geben Sie ihrem Container eine Höhe. Die Arbeitsfläche
 bindet nur das Raster ein. Datei, Einstellungen, Freigabe, Titelleiste, Menüband, Statusleiste,
 Bearbeitungsleiste und Blattregister fehlen, sofern der Host keine eigenen Steuerelemente bereitstellt.
@@ -191,6 +192,21 @@ vollständige `SpreadsheetEditor` und `<xlsx-editor>` behalten ihren eingebauten
 Eigene Steuerelemente sollten außerdem `editError` anzeigen und dem Nutzer erlauben, den Entwurf über
 `onFormulaInput` zu korrigieren oder über `onCancelEdit` zu verwerfen.
 
+## Aktionsverfügbarkeit {#action-availability}
+
+`availability` (auch `toolbarProps.availability`) sagt für jede Aktion, ob sie jetzt ausgeführt werden kann und, falls nicht, warum: `{ available: false, reason }` mit einem Code wie `not-ready`, `read-only`, `protected`, `hidden`, `nothing-to-undo`, `nothing-to-redo` oder `no-host-action` (die vollständige Liste steht in der [Element-API](/de/api#toolbarprops-availability)). `available` entspricht immer dem Flag `enabled`, daher funktionieren bestehende Steuerelemente weiter. Die Codes sind kein Text: Zeigen Sie Ihre eigene Meldung in Ihrer eigenen Sprache.
+
+`runBlockAction(toolbarProps, id, run)`, von jedem Framework-Paket exportiert, führt eine Aktion aus und meldet `{ ok: true }` oder `{ ok: false, code }`. Eine Zellbearbeitung, die das Übernehmen abgelehnt hat, meldet `edit-invalid`:
+
+```ts
+import { runBlockAction } from '@christophervr/xlsx-react-viewer';
+
+const result = await runBlockAction(toolbarProps, 'bold', toolbarProps.onBold);
+if (!result.ok) showHint(t(`blocked.${result.code}`));
+```
+
+Die Bibliotheks-`Toolbar` schreibt den Grund eines deaktivierten Steuerelements als `data-reason`, sodass ein Stil oder ein Tooltip ihn erklären kann (`button[data-reason='read-only']`).
+
 ## Optionale Werkzeugleiste {#optional-toolbar}
 
 Die Bibliothek-`Toolbar` zeigt jedes Steuerelement an, das die Props unterstützen, sodass sie eine selbst
@@ -240,14 +256,14 @@ und kein bearbeitbares Aufblitzen entsteht. `readOnly` setzt sich weiterhin gege
 
 Jedes `mount*` liefert seine Entsorgungsfunktion zurück. `getState()` liefert denselben Schnappschuss wie
 die Hooks (`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration`,
-`editError`), und `handle` ist das übliche imperative Handle. Die Steuerelemente aktualisieren ihre
+`editError`, `availability`), und `handle` ist das übliche imperative Handle. Die Steuerelemente aktualisieren ihre
 Elemente an Ort und Stelle, daher bleiben Fokus und Entwürfe bei Aktualisierungen erhalten.
 
 ## Native Komposition in Frameworks {#native-framework-composition}
 
 Der Framework-Code wird aus dem Paket jedes Frameworks ausgeliefert. Alle Adapter besitzen eine vorhandene
 Raster-Engine und stellen dasselbe `EditorHandle` bereit; ihre nativen reaktiven Schnappschüsse liefern
-`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` und `editError`.
+`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration`, `editError` und `availability`.
 Optionale native Steuerelemente erhalten eine Prop bzw. Eingabe `toolbarProps`. Eigene Steuerelemente
 rufen die Aktionen desselben Schnappschusses auf.
 
@@ -378,6 +394,24 @@ Komponente. Die Quellen der Komponenten und ihre Deklarationen sind als eigene U
   <FormulaBar toolbarProps={$blocks.toolbarProps} />
   <button onclick={() => $blocks.toolbarProps?.onBold()}>Custom bold</button>
   <SheetTabs toolbarProps={$blocks.toolbarProps} />
+{/if}
+<SpreadsheetCanvas {...blocks.canvasProps} />
+```
+
+`useViewerBuildingBlocks` ist die Runes-Form derselben Engine: Ihr Zustand ist eine Menge reaktiver Eigenschaften (`blocks.toolbarProps`, `blocks.loading`, `blocks.availability`, `blocks.dirty`, ...), die Sie ohne das `$`-Präfix des Stores lesen, und sie behält `update`, `handle`, `canvasProps` und `destroy`.
+
+```svelte
+<script lang="ts">
+  import { useViewerBuildingBlocks, type Workbook } from 'xlsx-svelte-viewer/runtime';
+  import SpreadsheetCanvas from 'xlsx-svelte-viewer/SpreadsheetCanvas.svelte';
+  import Toolbar from 'xlsx-svelte-viewer/Toolbar.svelte';
+  let { workbook, canEdit = false }: {workbook: Workbook; canEdit?: boolean} = $props();
+  const blocks = useViewerBuildingBlocks();
+  $effect(() => blocks.update({workbook, canEdit}));
+</script>
+{#if blocks.toolbarProps}
+  <Toolbar toolbarProps={blocks.toolbarProps} />
+  <p>{blocks.availability?.bold?.available ? 'Bold is available' : blocks.availability?.bold?.reason}</p>
 {/if}
 <SpreadsheetCanvas {...blocks.canvasProps} />
 ```

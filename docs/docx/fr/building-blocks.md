@@ -36,13 +36,17 @@ Affichez le canevas même pendant le chargement. Les propriétés valent `null` 
 
 ## Ce que renvoie le hook {#what-the-hook-returns}
 
-| Champ                      | Contenu                                                                                 |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| `canvasProps`              | À répartir sur `DocumentCanvas`. Monte et libère l'éditeur.                             |
-| `toolbarProps`             | État de la sélection et de la mise en forme, plus les callbacks d'édition (ci-dessous). |
-| `navigationProps`          | Page, nombre de pages, mode d'affichage et callbacks de navigation entre les pages.     |
-| `statusProps`              | Nombre de mots et zoom, avec leurs callbacks.                                           |
-| `loading`, `error`, `mode` | État du chargement, dernière erreur de chargement ou de document, `'view'` ou `'edit'`. |
+| Champ                      | Contenu                                                                                       |
+| -------------------------- | --------------------------------------------------------------------------------------------- |
+| `canvasProps`              | À répartir sur `DocumentCanvas`. Monte et libère l'éditeur.                                   |
+| `toolbarProps`             | État de la sélection et de la mise en forme, plus les callbacks d'édition (ci-dessous).       |
+| `navigationProps`          | Page, nombre de pages, mode d'affichage et callbacks de navigation entre les pages.           |
+| `statusProps`              | Nombre de mots et zoom, avec leurs callbacks.                                                 |
+| `loading`, `error`, `mode` | État du chargement, dernière erreur de chargement ou de document, `'view'` ou `'edit'`.       |
+| `dirty`                    | Modifications non enregistrées depuis le dernier chargement, enregistrement ou `markClean()`. |
+| `selection`                | La sélection du corps (`DocxSelectionRange`) ou `null`.                                       |
+| `collaboration`            | `{ active, roomId, status, synced, people }` ; `null` avant le montage.                       |
+| `actions`                  | Opérations avec leur `availability` (ci-dessous).                                             |
 
 ### toolbarProps {#toolbarprops}
 
@@ -120,11 +124,22 @@ Solid, Angular et Svelte, et l'option des blocs vanilla.
 
 La surface est **en lecture seule tant que l'hôte ne passe pas `canEdit: true`**, comme les blocs de construction PowerPoint et Visio (le `WordEditor` complet reste modifiable par défaut). L'autorisation est appliquée avant le montage du canevas, de sorte que `mode` démarre à `'view'` et qu'il n'y a aucun clignotement en mode édition. `readOnly` l'emporte toujours sur `canEdit: true`. En lecture seule, chaque callback d'édition renvoie `false` et le document ne peut pas changer. Le lecteur peut tout de même donner le focus à la surface, sélectionner du texte à la souris ou au clavier (flèches, Maj+flèches, Début, Fin, Ctrl+A), copier, et lire la sélection depuis `toolbarProps.selection`. Les raccourcis clavier propres à l'application (rechercher, enregistrer, imprimer) ne sont pas installés sur une surface ; reliez-les à vos propres contrôles.
 
+### actions {#actions}
+
+`actions` regroupe les opérations que les boutons de l'hôte appellent : `undo`, `redo`, `zoomIn`, `zoomOut`, `previousPage`, `nextPage`, `goToPage(page)`, `setZoom(percent)`, `setMode(mode)`, `setView(view)`, `save()`, `download(fileName?)` et `markClean()`. `actions.availability` indique, pour `undo`, `redo`, `zoomIn`, `zoomOut`, `previousPage`, `nextPage`, `save` et `download` (`WORD_BUILDING_BLOCK_ACTIONS`), si l'opération aurait un effet maintenant ; tout vaut `false` avant le montage du canevas. L'objet garde son identité tant qu'une disponibilité ne change pas, de sorte que lier le `disabled` d'un bouton à cet objet ne provoque un nouveau rendu qu'en cas de changement réel.
+
+```tsx
+const { actions } = useViewerBuildingBlocks(options);
+<button disabled={!actions.availability.undo} onClick={actions.undo}>
+	Undo
+</button>;
+```
+
 **Migrer un hôte.** Les blocs de construction étaient autrefois modifiables par défaut. Un hôte qui s'appuyait sur ce comportement doit désormais passer `canEdit: true` (dans l'objet d'options ou, pour un adaptateur natif, dans les options réactives) ; sans cela, la surface s'ouvre en lecture seule et chaque callback d'édition renvoie `false`.
 
 ## Cycle de vie {#lifecycle}
 
-Utilisez `bytes` pour charger un fichier, ou les méthodes du handle `load`, `save`, `download`, `markClean` et `dirty`. L'enregistrement ne marque pas le document comme propre tant que l'hôte n'a pas confirmé la persistance. Le canevas ne monte ni barre de titre, ni ruban, ni backstage, ni barre d'état, ni boîte de dialogue d'application.
+Utilisez `bytes` pour charger un fichier, ou les méthodes du handle `load`, `save`, `download`, `markClean` et `dirty`. Le handle est le même que celui de l'éditeur complet, avec les membres de page, de zoom, d'historique, de mode et de vue ([le handle](/fr/bindings#the-imperative-handle)) ; `handle.setMode('edit')` lève `readOnly` jusqu'à ce que la prochaine mise à jour des options le change. L'enregistrement ne marque pas le document comme propre tant que l'hôte n'a pas confirmé la persistance. Le canevas ne monte ni barre de titre, ni ruban, ni backstage, ni barre d'état, ni boîte de dialogue d'application.
 
 Chaque paquet de framework exporte aussi `mountEditorSurface(host, options)` pour les adaptateurs à cycle de vie natif. Son binding expose `getToolbarProps()`, `getNavigationProps()`, `getStatusProps()` et `subscribe(listener)`, ainsi que le handle de l'éditeur, `update` et `destroy`. Les options de surface excluent celles qui ne concernent que le ruban (`showToolbar`, `showThumbnails`, `hiddenActions`, `ribbonAddIns`, `onRibbonAddIn`), de sorte qu'un hôte TypeScript ne puisse pas en passer une qui serait ignorée.
 
@@ -132,7 +147,7 @@ L'API de composition exige le runtime `ooxml-ui` correspondant, publié avec ces
 
 ## Composition native par framework {#native-framework-composition}
 
-Les adaptateurs de framework vivent dans leur propre paquet de framework. Ils partagent l'assistant de durée de vie du moteur et les descripteurs de contrôles (`bindings/src/controls.ts`) que dessinent les composants facultatifs. Chaque adaptateur expose `toolbarProps`, `navigationProps`, `statusProps`, `loading`, `error`, `mode` et `canvasProps`, ainsi que le `handle` de l'éditeur (React prend une référence `handle` comme option au lieu d'en renvoyer une), et les composants `Toolbar`, `PageNavigation` et `StatusBar` (Angular : `ToolbarComponent`, `PageNavigationComponent`, `StatusBarComponent` ; Svelte : `docx-svelte-viewer/Toolbar`, `/PageNavigation`, `/StatusBar`). Leur état utilise les primitives réactives habituelles du framework, et leurs composants de canevas montent la surface de document Word existante.
+Les adaptateurs de framework vivent dans leur propre paquet de framework. Ils partagent l'assistant de durée de vie du moteur et les descripteurs de contrôles (`bindings/src/controls.ts`) que dessinent les composants facultatifs. Chaque adaptateur expose `toolbarProps`, `navigationProps`, `statusProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration`, `actions` et `canvasProps`, ainsi que le `handle` de l'éditeur (React prend une référence `handle` comme option au lieu d'en renvoyer une), et les composants `Toolbar`, `PageNavigation` et `StatusBar` (Angular : `ToolbarComponent`, `PageNavigationComponent`, `StatusBarComponent` ; Svelte : `docx-svelte-viewer/Toolbar`, `/PageNavigation`, `/StatusBar`). Leur état utilise les primitives réactives habituelles du framework, et leurs composants de canevas montent la surface de document Word existante.
 
 ### Vue {#vue}
 
@@ -152,7 +167,7 @@ const { canvasProps, toolbarProps, error, handle } = useViewerBuildingBlocks(
 </template>
 ```
 
-Le composable observe une ref, une computed ref ou un getter, et libère le moteur avec son scope. `toolbarProps`, `loading`, `error` et `mode` sont des computed refs en lecture seule. `handle` expose l'API impérative existante de l'éditeur.
+Le composable observe une ref, une computed ref ou un getter, et libère le moteur avec son scope. `toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` et `actions` sont des computed refs en lecture seule. `handle` expose l'API impérative existante de l'éditeur.
 
 ### Angular {#angular}
 
@@ -190,7 +205,7 @@ export class EmbeddedWord {
 }
 ```
 
-Le service expose les signaux en lecture seule `toolbarProps`, `loading`, `error` et `mode`, un `handle` stable, et des émetteurs d'événements typés `documentChange`, `documentError`, `dirtyChange` et `pageChange`. Abonnez-vous à ces émetteurs ou fournissez les callbacks d'options existants. Pour les hôtes impératifs, injectez le service et appelez `update(options)` au lieu de l'assistant.
+Le service expose les signaux en lecture seule `toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` et `actions`, un `handle` stable, et des émetteurs d'événements typés `documentChange`, `documentError`, `dirtyChange` et `pageChange`. Abonnez-vous à ces émetteurs ou fournissez les callbacks d'options existants. Pour les hôtes impératifs, injectez le service et appelez `update(options)` au lieu de l'assistant.
 
 ### Svelte 5 {#svelte-5}
 
@@ -210,7 +225,20 @@ Le service expose les signaux en lecture seule `toolbarProps`, `loading`, `error
 {#if $error}<p role="alert">{$error.message}</p>{/if}
 ```
 
-Appelez la fabrique pendant l'initialisation du composant. Elle accepte un store lisible d'options ou un objet d'options initial ; `blocks.update(next)` prend aussi en charge les mises à jour `$effect` pilotées par les runes. Les instantanés sont des stores lisibles. `documentCanvas` est exporté comme action pour un balisage hôte personnalisé. La destruction du composant se désabonne des options et détruit le moteur.
+Appelez la fabrique pendant l'initialisation du composant. Elle accepte un store lisible d'options ou un objet d'options initial ; `blocks.update(next)` prend aussi en charge les mises à jour `$effect` pilotées par les runes. Les instantanés (de `toolbarProps` à `actions`) sont des stores lisibles. `documentCanvas` est exporté comme action pour un balisage hôte personnalisé. La destruction du composant se désabonne des options et détruit le moteur.
+
+Avec les runes, `useViewerBuildingBlocks(() => options)` depuis `docx-svelte-viewer/runes` renvoie les mêmes blocs, chaque instantané étant un getter actif (`blocks.dirty`, `blocks.actions.availability`) ; le getter est relu chaque fois que le `$state` qu'il utilise change.
+
+```svelte
+<script lang="ts">
+  import { useViewerBuildingBlocks } from 'docx-svelte-viewer/runes';
+  import DocumentCanvas from 'docx-svelte-viewer/DocumentCanvas';
+  let canEdit = $state(true);
+  const blocks = useViewerBuildingBlocks(() => ({ canEdit }));
+</script>
+<DocumentCanvas {...blocks.canvasProps} />
+<button disabled={!blocks.actions.availability.undo} onclick={() => blocks.actions.undo()}>Undo</button>
+```
 
 ### Solid {#solid}
 
@@ -231,7 +259,7 @@ function EmbeddedWord() {
 }
 ```
 
-La fabrique suit son accesseur d'options dans un effet et renvoie des accesseurs de signaux pour `toolbarProps`, `loading`, `error` et `mode`. Son propriétaire contrôle le nettoyage via `onCleanup`. Les contrôles facultatifs de la barre d'outils conservent leurs nœuds DOM pendant que l'état de mise en forme change, de sorte que le focus clavier est préservé. Tous les adaptateurs acceptent `bytes` de façon réactive, effacent les chargements échoués lorsqu'un nouveau modèle ou un nouveau chargement arrive, et gardent leur handle stable lors du remplacement du canevas.
+La fabrique suit son accesseur d'options dans un effet et renvoie des accesseurs de signaux pour `toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` et `actions`. Son propriétaire contrôle le nettoyage via `onCleanup`. Les contrôles facultatifs de la barre d'outils conservent leurs nœuds DOM pendant que l'état de mise en forme change, de sorte que le focus clavier est préservé. Tous les adaptateurs acceptent `bytes` de façon réactive, effacent les chargements échoués lorsqu'un nouveau modèle ou un nouveau chargement arrive, et gardent leur handle stable lors du remplacement du canevas.
 
 ### Vanilla {#vanilla}
 
