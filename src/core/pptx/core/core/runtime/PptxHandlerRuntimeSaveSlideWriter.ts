@@ -15,7 +15,11 @@ import { PptxSlideRelationshipRegistry, PptxShapeIdValidator } from '../builders
 import type { PptxSaveState, IPptxSlideRelationshipRegistry } from '../builders';
 import type { PptxSaveConstants } from '../factories';
 import { slideBackgroundOrigin } from './authored-slide-background';
-import { originWithInlineBackground, slideWithPackageBackground } from './shared-slide-background';
+import {
+	originWithInlineBackground,
+	ownsBlipPicture,
+	slideWithPackageBackground,
+} from './shared-slide-background';
 import { visitMarkupRelationships } from './element-relationship-ids';
 import { relativePartTarget } from './chart-part-registration';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveElementWriter';
@@ -369,6 +373,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			relationshipRegistry: slideRelationshipRegistry,
 			slideImageRelationshipType: constants.slideImageRelationshipType,
 			authoredBackground,
+			ownsBackgroundImage: (props) =>
+				ownsBlipPicture(props, slideRelationships, constants.slideImageRelationshipType),
 			bindBackgroundImages: (props) => {
 				// Deleting a slide can remove or recycle every id in its fill, including the
 				// editable source inside a picture effect. Bind by original target, never by id alone.

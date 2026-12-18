@@ -48,6 +48,11 @@ export interface PptxSlideBackgroundBuilderInput {
 	 * Returns false when its main picture no longer has a relationship.
 	 */
 	bindBackgroundImages?: (props: XmlObject) => boolean;
+	/**
+	 * Whether the picture fill in `props` names a picture of this slide. Asked for a slide the
+	 * handler never loaded, whose XML may carry the relationship ids of the slide it came from.
+	 */
+	ownsBackgroundImage?: (props: XmlObject) => boolean;
 }
 
 export interface IPptxSlideBackgroundBuilder {
@@ -129,9 +134,18 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 		// it previously fell through this guard unnoticed and the stale image
 		// kept rendering after save, because nothing distinguished "empty
 		// because never touched" from "empty because the user cleared it".
-		const existingBg = cSld['p:bg'] as XmlObject | undefined;
+		let existingBg = cSld['p:bg'] as XmlObject | undefined;
 		const existingBgPr = existingBg?.['p:bgPr'] as XmlObject | undefined;
-		const existingHasBlipFill = existingBgPr?.['a:blipFill'] !== undefined;
+		const existingBlipFill = existingBgPr?.['a:blipFill'] as XmlObject | undefined;
+		// A slide brought from another deck, or copied without its relationships, names a picture
+		// that is not there. Keep where the picture is placed, and embed the model's own image.
+		const foreignPicture =
+			init.authoredBackground === undefined &&
+			existingBgPr !== undefined &&
+			existingBlipFill !== undefined &&
+			init.ownsBackgroundImage?.(existingBgPr) === false;
+		if (foreignPicture) existingBg = undefined;
+		const existingHasBlipFill = existingBlipFill !== undefined && !foreignPicture;
 		const backgroundImageUnchangedFromAuthored =
 			init.authoredBackground === undefined ||
 			rawBackgroundImage === (init.authoredBackground.image ?? '');
@@ -276,8 +290,8 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 				);
 				backgroundProperties['a:blipFill'] = reorderObjectKeys(
 					{
+						...(foreignPicture ? existingBlipFill : { 'a:stretch': { 'a:fillRect': {} } }),
 						'a:blip': { '@_r:embed': backgroundRelationshipId },
-						'a:stretch': { 'a:fillRect': {} },
 					},
 					BLIP_FILL_ORDER,
 				);

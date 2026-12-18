@@ -1,5 +1,5 @@
 import type JSZip from 'jszip';
-import type { PptxSlide } from '../../types';
+import type { PptxSlide, XmlObject } from '../../types';
 import { isSharedSlide } from '../../utils/shared-model';
 import type { AuthoredSlideBackground } from './authored-slide-background';
 
@@ -50,4 +50,22 @@ export async function originWithInlineBackground(
 	}
 	const original = await encoded.catch(() => undefined);
 	return original === image.slice(image.indexOf(',') + 1) ? { ...origin, image } : origin;
+}
+
+/**
+ * Whether the picture a background fill embeds or links is one of `relationships`. The id alone
+ * does not say so: in a slide copied without its relationships, it can name the layout.
+ */
+export function ownsBlipPicture(
+	props: XmlObject,
+	relationships: readonly XmlObject[],
+	imageType: string,
+): boolean {
+	const blip = (props['a:blipFill'] as XmlObject | undefined)?.['a:blip'] as XmlObject | undefined;
+	const ids = [blip?.['@_r:embed'], blip?.['@_r:link']].filter(
+		(id) => id !== undefined && id !== '',
+	);
+	return ids.every((id) =>
+		relationships.some((rel) => rel['@_Id'] === id && rel['@_Type'] === imageType),
+	);
 }
