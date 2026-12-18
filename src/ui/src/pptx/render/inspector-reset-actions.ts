@@ -23,7 +23,7 @@
 import type { PptxChartSeries, PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
 import { canInteractWithElement } from './element-locks';
-import { describeFormatPatch } from './inspector/format-fan-out';
+import { describeFormatPatch } from './inspector/format-change';
 import { clearBackgroundPatch } from './slide-background-patch';
 
 /** Translation keys of the five actions (identical in every binding). */

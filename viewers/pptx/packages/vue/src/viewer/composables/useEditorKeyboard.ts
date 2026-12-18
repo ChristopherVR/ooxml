@@ -1,6 +1,7 @@
 import {
 	announceSlideObject,
 	cycleSelectableElement,
+	elementAtLiveSelection,
 	isFeatureEnabled,
 	stepFontSizePt,
 	textFontSizePtToPx,
@@ -174,7 +175,8 @@ export function useEditorKeyboard(input: UseEditorKeyboardInput): UseEditorKeybo
 
 	/** Step the current selection's font size one rung along PowerPoint's ladder. */
 	function stepSelectedFontSize(direction: 'increase' | 'decrease'): void {
-		const el = selectedElements.value[0];
+		const selected = selectedElements.value[0];
+		const el = selected && elementAtLiveSelection(selected);
 		const currentPx =
 			(el && hasTextProperties(el) ? el.textStyle?.fontSize : undefined) ?? textFontSizePtToPx(18);
 		const steppedPt = stepFontSizePt(textFontSizePxToPt(currentPx), direction);

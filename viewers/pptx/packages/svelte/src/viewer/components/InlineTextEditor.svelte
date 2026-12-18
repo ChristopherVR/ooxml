@@ -199,7 +199,7 @@
 			return;
 		}
 		if (
-			handleInlineFormatShortcut(event, element, {
+			handleInlineFormatShortcut(event, {
 				onformat,
 				oncopyformat,
 				onpasteformat,

@@ -1,4 +1,5 @@
 import {
+	liveTextFormatPatch,
 	stepFontSizePt,
 	textFontSizePatch,
 	textFontSizePtToPx,
@@ -23,7 +24,7 @@ import type { InlineTextEditSnapshot } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 
 import type { EditorStateService } from './editor-state.service';
-import { isTextElement, patchTextStyle, textStyleOf } from './ribbon-text-helpers';
+import { isTextElement, patchTextStyle, selectedTextStyleOf } from './ribbon-text-helpers';
 
 /** The pieces `applyTextCommand` needs from {@link ViewerCanvasEditingService}. */
 export interface InlineSnapshotAccess {
@@ -65,7 +66,7 @@ export function stepSelectionFontSize(
 	if (!element || !isTextElement(element)) {
 		return;
 	}
-	const currentFontSizePx = textStyleOf(element)?.fontSize;
+	const currentFontSizePx = selectedTextStyleOf(element)?.fontSize;
 	const currentPt = currentFontSizePx === undefined ? 24 : textFontSizePxToPt(currentFontSizePx);
 	const nextFontSize = textFontSizePtToPx(stepFontSizePt(currentPt, direction));
 
@@ -74,5 +75,6 @@ export function stepSelectionFontSize(
 		applyTextCommand(editor, slideIndex, element, { fontSize: nextFontSize }, inlineEditing);
 		return;
 	}
-	editor.updateElement(slideIndex, element.id, textFontSizePatch(element, nextFontSize));
+	const patch = liveTextFormatPatch(element, textFontSizePatch(element, nextFontSize));
+	editor.updateElement(slideIndex, element.id, patch);
 }

@@ -3,6 +3,7 @@ import {
 	announceSlideObject,
 	editSlideObjectText,
 	cycleSelectableElement,
+	elementAtLiveSelection,
 	parentSelection,
 	stepFontSizePt,
 	textFontSizePtToPx,
@@ -207,7 +208,7 @@ function stepSelectedFontSize(
 	ops: ElementOperations,
 	direction: 'increase' | 'decrease',
 ): void {
-	const selected = state.selectedElement;
+	const selected = state.selectedElement && elementAtLiveSelection(state.selectedElement);
 	const currentPx =
 		(selected && hasTextProperties(selected) ? selected.textStyle?.fontSize : undefined) ??
 		textFontSizePtToPx(18);

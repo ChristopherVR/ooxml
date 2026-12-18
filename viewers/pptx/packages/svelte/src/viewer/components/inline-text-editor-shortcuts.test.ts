@@ -28,29 +28,47 @@ function callbacks(over: Partial<InlineFormatCallbacks> = {}): InlineFormatCallb
 	};
 }
 
+/** The patch the dispatched builder makes on the element as it is now. */
+function formatted(deps: InlineFormatCallbacks, element = TEXT_ELEMENT): Partial<PptxElement> {
+	const [build] = vi.mocked(deps.onformat!).mock.calls[0]!;
+	return build(element);
+}
+
 describe('handleInlineFormatShortcut', () => {
+	it.each([
+		{ key: 'b', ctrlKey: true },
+		{ key: ']', ctrlKey: true },
+		{ key: ' ', ctrlKey: true },
+		{ key: 'e', ctrlKey: true },
+	])('formats the text as it is when the patch is applied: %o', (key) => {
+		const deps = callbacks();
+		handleInlineFormatShortcut(key, deps);
+		const now = { ...TEXT_ELEMENT, textSegments: [{ text: 'Item typed', style: {} }] };
+		expect(formatted(deps, now as PptxElement)).toMatchObject({
+			textSegments: [{ text: 'Item typed' }],
+		});
+	});
+
 	it('toggles bold/italic/underline via mapInlineTextFormatKey', () => {
 		const deps = callbacks();
-		expect(
-			handleInlineFormatShortcut({ key: 'b', ctrlKey: true }, TEXT_ELEMENT, deps),
-		).toBeTruthy();
-		expect(deps.onformat).toHaveBeenCalledWith(
+		expect(handleInlineFormatShortcut({ key: 'b', ctrlKey: true }, deps)).toBeTruthy();
+		expect(formatted(deps)).toStrictEqual(
 			expect.objectContaining({ textStyle: expect.objectContaining({ bold: true }) }),
 		);
 	});
 
 	it('dispatches paragraph alignment', () => {
 		const deps = callbacks();
-		handleInlineFormatShortcut({ key: 'e', ctrlKey: true }, TEXT_ELEMENT, deps);
-		expect(deps.onformat).toHaveBeenCalledWith(
+		handleInlineFormatShortcut({ key: 'e', ctrlKey: true }, deps);
+		expect(formatted(deps)).toStrictEqual(
 			expect.objectContaining({ textStyle: expect.objectContaining({ align: 'center' }) }),
 		);
 	});
 
 	it('steps the font size along the ladder', () => {
 		const deps = callbacks();
-		handleInlineFormatShortcut({ key: ']', ctrlKey: true }, TEXT_ELEMENT, deps);
-		expect(deps.onformat).toHaveBeenCalledWith(
+		handleInlineFormatShortcut({ key: ']', ctrlKey: true }, deps);
+		expect(formatted(deps)).toStrictEqual(
 			expect.objectContaining({
 				textStyle: expect.objectContaining({ fontSize: expect.any(Number) }),
 			}),
@@ -60,20 +78,20 @@ describe('handleInlineFormatShortcut', () => {
 	it('dispatches format painter copy/paste', () => {
 		const deps = callbacks();
 		expect(
-			handleInlineFormatShortcut({ key: 'c', ctrlKey: true, shiftKey: true }, TEXT_ELEMENT, deps),
+			handleInlineFormatShortcut({ key: 'c', ctrlKey: true, shiftKey: true }, deps),
 		).toBeTruthy();
 		expect(deps.oncopyformat).toHaveBeenCalledOnce();
 		expect(
-			handleInlineFormatShortcut({ key: 'v', ctrlKey: true, shiftKey: true }, TEXT_ELEMENT, deps),
+			handleInlineFormatShortcut({ key: 'v', ctrlKey: true, shiftKey: true }, deps),
 		).toBeTruthy();
 		expect(deps.onpasteformat).toHaveBeenCalledOnce();
 	});
 
 	it('dispatches hyperlink, find, and find & replace', () => {
 		const deps = callbacks();
-		handleInlineFormatShortcut({ key: 'k', ctrlKey: true }, TEXT_ELEMENT, deps);
-		handleInlineFormatShortcut({ key: 'f', ctrlKey: true }, TEXT_ELEMENT, deps);
-		handleInlineFormatShortcut({ key: 'h', ctrlKey: true }, TEXT_ELEMENT, deps);
+		handleInlineFormatShortcut({ key: 'k', ctrlKey: true }, deps);
+		handleInlineFormatShortcut({ key: 'f', ctrlKey: true }, deps);
+		handleInlineFormatShortcut({ key: 'h', ctrlKey: true }, deps);
 		expect(deps.onhyperlink).toHaveBeenCalledOnce();
 		expect(deps.onfind).toHaveBeenCalledOnce();
 		expect(deps.onfindreplace).toHaveBeenCalledOnce();
@@ -81,22 +99,20 @@ describe('handleInlineFormatShortcut', () => {
 
 	it('clears character formatting on Ctrl+Space', () => {
 		const deps = callbacks();
-		expect(
-			handleInlineFormatShortcut({ key: ' ', ctrlKey: true }, TEXT_ELEMENT, deps),
-		).toBeTruthy();
-		expect(deps.onformat).toHaveBeenCalledWith(
+		expect(handleInlineFormatShortcut({ key: ' ', ctrlKey: true }, deps)).toBeTruthy();
+		expect(formatted(deps)).toStrictEqual(
 			expect.objectContaining({ textStyle: expect.objectContaining({ bold: false }) }),
 		);
 	});
 
 	it('returns false for a key none of the live-format chords or mapEditorKey claims', () => {
 		const deps = callbacks();
-		expect(handleInlineFormatShortcut({ key: 'z', ctrlKey: true }, TEXT_ELEMENT, deps)).toBeFalsy();
+		expect(handleInlineFormatShortcut({ key: 'z', ctrlKey: true }, deps)).toBeFalsy();
 		expect(deps.onformat).not.toHaveBeenCalled();
 	});
 
 	it('returns false for a bare printable key (ordinary typing)', () => {
 		const deps = callbacks();
-		expect(handleInlineFormatShortcut({ key: 'e' }, TEXT_ELEMENT, deps)).toBeFalsy();
+		expect(handleInlineFormatShortcut({ key: 'e' }, deps)).toBeFalsy();
 	});
 });

@@ -77,7 +77,7 @@
 		onregister={(reader, cancel) => controller.registerInlineReader(editingElement.id, reader, cancel)}
 		onretire={() => controller.retainAcceptedInlineText(true)}
 		onclose={() => controller.closeInline()}
-		onformat={(patch) => controller.patchSelected(patch)}
+		onformat={(build) => controller.patchSelected(build)}
 		oncopyformat={() => controller.copyFormat()}
 		onpasteformat={() => controller.pasteFormat()}
 		onhyperlink={() => controller.openHyperlink()}

@@ -1,15 +1,18 @@
-import { fontSizeOf, mapEditorKey, mapInlineTextFormatKey, stepFontSizePt } from 'ooxml-ui/pptx';
+import { mapEditorKey, mapInlineTextFormatKey } from 'ooxml-ui/pptx';
 import type { EditorKeyInput } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 
-import { setFontSizePatch, toggleTextFlagPatch } from '../editor/editor-format-mutations';
+import { stepFontSizePatch, toggleTextFlagPatch } from '../editor/editor-format-mutations';
 import { setAlignPatch } from '../editor/editor-paragraph-mutations';
 import { clearFormattingPatch } from '../editor/editor-text-extra-mutations';
 
 /** The formatting shortcuts `InlineTextEditor` can dispatch mid-edit. */
 export interface InlineFormatCallbacks {
-	/** An element patch to apply, built by the same functions the ribbon uses. */
-	onformat?: (patch: Partial<PptxElement>) => void;
+	/**
+	 * Format the edited element. `build` gets the element with the text as it is in the editor now:
+	 * a patch built here, from the model, would put back the text from before the edit.
+	 */
+	onformat?: (build: (element: PptxElement) => Partial<PptxElement>) => void;
 	oncopyformat?: () => void;
 	onpasteformat?: () => void;
 	onhyperlink?: () => void;
@@ -34,39 +37,38 @@ export interface InlineFormatCallbacks {
  */
 export function handleInlineFormatShortcut(
 	event: EditorKeyInput,
-	element: PptxElement,
 	callbacks: InlineFormatCallbacks,
 ): boolean {
 	const { onformat, oncopyformat, onpasteformat, onhyperlink, onfind, onfindreplace } = callbacks;
 
 	const boldItalicUnderline = mapInlineTextFormatKey(event);
 	if (boldItalicUnderline) {
-		onformat?.(toggleTextFlagPatch(element, boldItalicUnderline));
+		onformat?.((element) => toggleTextFlagPatch(element, boldItalicUnderline));
 		return true;
 	}
 
 	const { action } = mapEditorKey(event, { isEditingText: true, hasSelection: true });
 	switch (action) {
 		case 'alignLeft':
-			onformat?.(setAlignPatch(element, 'left'));
+			onformat?.((element) => setAlignPatch(element, 'left'));
 			return true;
 		case 'alignCenter':
-			onformat?.(setAlignPatch(element, 'center'));
+			onformat?.((element) => setAlignPatch(element, 'center'));
 			return true;
 		case 'alignRight':
-			onformat?.(setAlignPatch(element, 'right'));
+			onformat?.((element) => setAlignPatch(element, 'right'));
 			return true;
 		case 'alignJustify':
-			onformat?.(setAlignPatch(element, 'justify'));
+			onformat?.((element) => setAlignPatch(element, 'justify'));
 			return true;
 		case 'increaseFontSize':
-			onformat?.(setFontSizePatch(element, stepFontSizePt(fontSizeOf(element), 'increase')));
+			onformat?.((element) => stepFontSizePatch(element, 'increase'));
 			return true;
 		case 'decreaseFontSize':
-			onformat?.(setFontSizePatch(element, stepFontSizePt(fontSizeOf(element), 'decrease')));
+			onformat?.((element) => stepFontSizePatch(element, 'decrease'));
 			return true;
 		case 'clearFormatting':
-			onformat?.(clearFormattingPatch(element));
+			onformat?.((element) => clearFormattingPatch(element));
 			return true;
 		case 'copyFormat':
 			oncopyformat?.();

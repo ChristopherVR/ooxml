@@ -1,6 +1,7 @@
 import type { ChangeCaseMode } from 'ooxml-ui/pptx';
 import {
 	applyCaseTransformToSegments,
+	elementAtLiveSelection,
 	readEditableText,
 	remapTextToSegments,
 	textFontFamilyPatch,
@@ -24,7 +25,8 @@ function textStyleBase(el: PptxElement): TextStyle {
 
 /** Toggle the strikethrough flag. */
 export function toggleStrikethroughPatch(el: PptxElement): Partial<PptxElement> {
-	return wholeTextStylePatch(el, { strikethrough: textStyleFlagsOf(el).strikethrough !== 'on' });
+	const { strikethrough } = textStyleFlagsOf(elementAtLiveSelection(el));
+	return wholeTextStylePatch(el, { strikethrough: strikethrough !== 'on' });
 }
 
 /**

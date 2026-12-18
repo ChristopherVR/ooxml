@@ -4125,6 +4125,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 ### Ribbon
 
 - [x] **P1** Insert WordArt creates editable text with a preset from the WordArt Styles gallery.
+- [x] **P1** Formatting while PowerPoint text is being typed keeps the typed text in all five
+      bindings (Ctrl+B/I/U, Clear Formatting, size, alignment, the Home tab and the Format pane) and,
+      with characters selected, formats only those; alignment and text direction reach the selected
+      paragraphs. A paragraph that declares its own `a:pPr` is saved with the new alignment,
+      direction, spacing or indent (`live-text-format.test.ts`,
+      `text-style-scope-roundtrip.test.ts`, `e2e/pptx/inline-edit-formatting.spec.ts`).
+- [ ] **P2** With PowerPoint text selected or a caret in one paragraph, indent and spacing still
+      change every paragraph of the text box, and alignment with a bare caret does too; PowerPoint
+      changes only the selected paragraphs or the one holding the caret.
 - [x] **P1** Insert > Text Box opens a focused, empty inline editor in all five bindings
       (`e2e/pptx/ribbon-insert-migration.spec.ts`).
 - [x] **P1** Insert > Text Box > Draw Text Box lets users drag on a slide or click to place a

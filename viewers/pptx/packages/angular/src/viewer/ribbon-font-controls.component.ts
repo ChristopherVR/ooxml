@@ -12,6 +12,7 @@ import {
 	COMMON_FONT_SIZES,
 	fontHomeControls,
 	fontPickerHomeControls,
+	liveTextFormatPatch,
 	mergeHostFontFamilies,
 	stepFontSizePt,
 	textFontFamilyPatch,
@@ -42,6 +43,7 @@ import { homeLanguage, homeTranslator } from './ribbon-home-lang';
 import {
 	isTextElement,
 	patchTextStyle,
+	selectedTextStyleOf,
 	textStyleOf,
 	transformSelectedTextCase,
 } from './ribbon-text-helpers';
@@ -248,7 +250,7 @@ export class RibbonFontControlsComponent {
 	}
 
 	protected toggleShadow(): void {
-		const has = Boolean(this.curStyle()?.textShadowColor);
+		const has = Boolean(this.selectedStyle()?.textShadowColor);
 		this.patch(
 			has
 				? {
@@ -278,11 +280,17 @@ export class RibbonFontControlsComponent {
 	}
 
 	protected toggleStyle(key: 'bold' | 'italic' | 'underline' | 'strikethrough'): void {
-		this.patch({ [key]: !this.curStyle()?.[key] });
+		this.patch({ [key]: !this.selectedStyle()?.[key] });
 	}
 	/** Step the selection's font size up or down through the FONT_SIZES ladder. */
 	protected stepFontSize(direction: 1 | -1): void {
-		this.patchFontSize(textFontSizePtToPx(steppedFontSizePt(this.curFontSize(), direction)));
+		const px = this.selectedStyle()?.fontSize;
+		const current = px === undefined ? this.curFontSize() : textFontSizePxToPt(px);
+		this.patchFontSize(textFontSizePtToPx(steppedFontSizePt(current, direction)));
+	}
+	/** The style a toggle or step starts from: of the text selected in the open editor, if any. */
+	private selectedStyle() {
+		return this.isText() ? selectedTextStyleOf(this.selectedElement()) : this.curStyle();
 	}
 	private patchFontSize(fontSize: number): void {
 		this.patchWholeBox({ fontSize }, (element) => textFontSizePatch(element, fontSize));
@@ -307,7 +315,8 @@ export class RibbonFontControlsComponent {
 			this.patch(stylePatch);
 			return;
 		}
-		this.editor.updateElement(this.slideIndex(), element.id, wholeBox(element));
+		const patch = liveTextFormatPatch(element, wholeBox(element));
+		this.editor.updateElement(this.slideIndex(), element.id, patch);
 	}
 	/** Clear character formatting (bold/italic/underline/strikethrough) on the selection. */
 	protected clearFormatting(): void {

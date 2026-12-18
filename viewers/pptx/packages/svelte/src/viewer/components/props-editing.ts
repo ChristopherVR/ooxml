@@ -83,7 +83,7 @@ export interface InlineTextEditorProps {
 	 * Ctrl+Shift+>/< and Ctrl+]/[, Ctrl+Space): the element patch to apply,
 	 * built by the same pure functions the ribbon's formatting buttons use.
 	 */
-	onformat?: (patch: Partial<PptxElement>) => void;
+	onformat?: (build: (element: PptxElement) => Partial<PptxElement>) => void;
 	/** Ctrl+Shift+C mid-edit: arm the format painter from the edited element. */
 	oncopyformat?: () => void;
 	/** Ctrl+Shift+V mid-edit: apply the copied format to the edited element. */

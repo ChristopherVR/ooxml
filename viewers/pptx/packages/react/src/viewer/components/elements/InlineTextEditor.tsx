@@ -1,4 +1,5 @@
 import {
+	elementAtLiveSelection,
 	getInlineEditorSelectionResult,
 	handleInlineEditorTab,
 	isBulletMarkerSegment,
@@ -94,6 +95,30 @@ export function InlineTextEditor({
 		};
 	}
 	const seed = seedRef.current;
+	// Never drawn again either. Typing splits and joins the nodes React drew, so a second render over
+	// them doubled words or moved the caret; formatting redraws the live text itself
+	// (`liveTextFormatPatch`). Becoming a list mounts a new surface.
+	const plainRef = useRef<{ children: React.ReactNode } | null>(null);
+	if (!list.seed && plainRef.current === null) {
+		plainRef.current = {
+			children: seed.hasRichSegments
+				? renderTextSegments(
+						element,
+						DEFAULT_TEXT_COLOR,
+						undefined,
+						undefined,
+						undefined,
+						undefined,
+						undefined,
+						undefined,
+						undefined,
+						undefined,
+						undefined,
+						true,
+					)
+				: seed.initialText,
+		};
+	}
 
 	// Extract authored text from the contentEditable div. Rendered list markers
 	// are annotated presentation chrome and are intentionally excluded.
@@ -204,8 +229,14 @@ export function InlineTextEditor({
 		) {
 			return;
 		}
+		if (!result.snapshot) {
+			// The selection is counted in the text on screen, which the model does not hold yet.
+			const live = elementAtLiveSelection(element);
+			const run = hasTextProperties(live) ? live.textSegments?.[0]?.style : undefined;
+			return !(run?.[property] ?? element.textStyle?.[property]);
+		}
 		const selection = result.selection;
-		const segments = result.snapshot?.textSegments ?? element.textSegments;
+		const segments = result.snapshot.textSegments ?? element.textSegments;
 		const segment = selection
 			? segments?.[selection.startSegIdx]
 			: list.seed
@@ -298,24 +329,7 @@ export function InlineTextEditor({
 				document.execCommand('insertText', false, text);
 			}}
 		>
-			{list.seed
-				? list.children
-				: seed.hasRichSegments
-					? renderTextSegments(
-							element,
-							DEFAULT_TEXT_COLOR,
-							undefined,
-							undefined,
-							undefined,
-							undefined,
-							undefined,
-							undefined,
-							undefined,
-							undefined,
-							undefined,
-							true,
-						)
-					: seed.initialText}
+			{list.seed ? list.children : plainRef.current?.children}
 		</div>
 	);
 }

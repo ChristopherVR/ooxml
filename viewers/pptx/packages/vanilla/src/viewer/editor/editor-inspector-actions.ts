@@ -1,9 +1,10 @@
 import {
-	applyStyleToSelectedSegments,
+	applyTextStyleUpdate,
 	buildOleObjectNamePatch,
 	elementLockTogglePatch,
 	formatEditPatch,
 	isElementLocked,
+	readLiveTextSelection,
 	reflowSmartArtData,
 	remapTextToSegments,
 	textAdvancedPatch,
@@ -108,22 +109,15 @@ export function createInspectorActions(applyToSelected: ApplyToSelected): Inspec
 				if (!('textStyle' in el)) {
 					return {};
 				}
-				if (selection && el.textSegments?.length) {
-					// The inline editor is uncontrolled: reconcile against its live
-					// text (same remap the commit path uses) before slicing by
-					// `selection`, or the style applies to stale pre-keystroke
-					// content and is discarded when the edit session commits. See
-					// `currentInlineEditorText`.
-					const liveText = currentInlineEditorText();
-					const currentSegments =
-						liveText !== undefined
-							? remapTextToSegments(liveText, el.textSegments, el.textStyle)
-							: el.textSegments;
-					return {
-						textSegments: applyStyleToSelectedSegments(currentSegments, selection, patch)
-							.newSegments,
-						...(liveText !== undefined ? { text: liveText } : {}),
-					};
+				// An open editor that still holds the selection is read by `applyToSelected`.
+				if (selection && readLiveTextSelection(el.textSegments) === undefined) {
+					const text = currentInlineEditorText();
+					if (text === undefined) {
+						return applyTextStyleUpdate(el, patch, selection).patch;
+					}
+					const textSegments = remapTextToSegments(text, el.textSegments, el.textStyle);
+					const live = { ...el, text, textSegments } as PptxElement;
+					return { text, ...applyTextStyleUpdate(live, patch, selection).patch };
 				}
 				// No selection: the whole text, body AND every run, the ribbon's update.
 				// A run is painted from its own style, so a body-only change to a run

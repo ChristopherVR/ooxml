@@ -16,3 +16,7 @@ reach the other pictures, and a shape type or adjustment reaches shapes of the s
 fields you changed travel, so an outline edit leaves each fill alone. A locked element is skipped,
 but a locked element you edit yourself is still edited. In the Vue viewer the Format pane now stays
 open for a multi-selection instead of showing the slide settings.
+
+Formatting also follows what you are typing. Select a few characters in a text box and press Ctrl+B
+or use the Home tab, and only those change, with the text you just typed kept. An alignment now
+reaches paragraphs that set their own, and stays after saving.

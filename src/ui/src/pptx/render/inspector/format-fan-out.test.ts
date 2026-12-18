@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 
 import { cropResetPatch, imageResetPatch } from '../inspector-reset-actions';
 import { SHAPE_QUICK_STYLES } from '../shape-quick-styles';
-import { formatEditPatch, keepFormatChange, planFormatFanOut } from './format-fan-out';
-import type { FormatChange } from './format-fan-out';
+import { keepFormatChange } from './format-change';
+import type { FormatChange } from './format-change';
+import { formatEditPatch, planFormatFanOut } from './format-fan-out';
 
 const shape = (id: string, over: Record<string, unknown> = {}): PptxElement =>
 	({

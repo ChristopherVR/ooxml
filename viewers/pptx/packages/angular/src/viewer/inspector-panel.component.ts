@@ -39,6 +39,7 @@ import {
 	sizePositionSections,
 	elementLockTogglePatch,
 	formatEditPatch,
+	formatLiveText,
 	formatSelectionElements,
 	planFormatFanOut,
 	handleLiveColorEvent,
@@ -105,6 +106,7 @@ import { TextAdvancedPanelComponent } from './text-advanced-panel.component';
 import { TextEffectsPanelComponent } from './text-effects-panel.component';
 import { TextWarpGalleryComponent } from './text-warp-gallery.component';
 import { ThemeColorSwatchGridComponent } from './theme-color-swatch-grid.component';
+import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
 import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 
 @Component({
@@ -894,6 +896,7 @@ export class InspectorPanelComponent {
 	/** The shared Size & Position descriptors (X, Y, W, H, rotation). */
 	protected readonly geometrySections = computed(() => sizePositionSections(this.el()));
 	private readonly translation = inject(TranslateService, { optional: true });
+	private readonly inlineEditing = inject(ViewerCanvasEditingService, { optional: true });
 	protected readonly zoomCoverState = computed(() => ({
 		element: this.el(),
 		disabled: !this.canEdit(),
@@ -1113,7 +1116,18 @@ export class InspectorPanelComponent {
 			this.editor.selectedIds().flatMap((other) => this.elementLookup(other) ?? []),
 		);
 		const others = planFormatFanOut(cur, patch, selection);
-		this.editor.updateElements(this.slideIndex(), [{ id: cur.id, patch }, ...others]);
+		// While the text is being typed into, the change goes over what the editor holds.
+		const editing = this.inlineEditing;
+		const live =
+			editing?.editingId() === cur.id
+				? formatLiveText(cur, patch, {
+						read: () => editing.readInlineSnapshot(),
+						format: (next) => editing.formatInlineSnapshot(next),
+					})
+				: patch;
+		if (live) {
+			this.editor.updateElements(this.slideIndex(), [{ id: cur.id, patch: live }, ...others]);
+		}
 	}
 
 	/** Commit a fully-replaced element (table/chart data editors) as one history entry. */

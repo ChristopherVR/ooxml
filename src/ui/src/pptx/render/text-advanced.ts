@@ -13,6 +13,7 @@
 import type { PptxElement, TextStyle } from 'ooxml-core/pptx';
 import { hasTextProperties } from 'ooxml-core/pptx';
 
+import { describeFormatPatch } from './inspector/format-change';
 import { paragraphOverridePatch, withExclusiveLineSpacing } from './text-style-scope';
 
 /**
@@ -140,13 +141,14 @@ export function textAdvancedPatch(
 ): Partial<PptxElement> {
 	const base: TextStyle = hasTextProperties(el) ? (el.textStyle ?? {}) : {};
 	const exclusive = withExclusiveLineSpacing(changes);
-	return {
+	const patch = {
 		...paragraphOverridePatch(el, exclusive),
 		textStyle: {
 			...base,
 			...exclusive,
 		},
 	} as Partial<PptxElement>;
+	return describeFormatPatch(patch, { textStyle: changes });
 }
 
 /**

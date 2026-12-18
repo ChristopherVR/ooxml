@@ -4,15 +4,21 @@ import {
 	applyActiveInlineListFormatting,
 	buildInlineListStylePatch,
 	getInlineEditorSelectionResult,
+	inlineListBodyText,
+	liveTextFormatPatch,
+	readLiveTextSelection,
+	showLiveText,
 	transformInlineListCase,
 	remapTextToSegments,
 	toggleSelectionBullets,
+	wholeTextStylePatch,
 } from 'ooxml-ui/pptx';
 import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement, TextSegment, TextStyle } from 'pptx-viewer-core';
 import { useCallback } from 'react';
 
 import { setPendingSelectionRestore } from '../utils/inline-selection-utils';
+import type { InlineTextSelection } from '../utils/inline-selection-utils';
 import { applyCaseTransformToSegments, transformTextCase } from '../utils/text-case-transform';
 import type { ChangeCaseMode } from '../utils/text-case-transform';
 import type { UseElementOperationsInput } from './useElementOperations';
@@ -26,6 +32,14 @@ type TextOperationsInput = Pick<
 	| 'setInlineEditingElementId'
 	| 'listConversionScope'
 > & { updateSelectedElement: (updates: Partial<PptxElement>) => void };
+
+/** Show runs whose characters a command changed, and tell the editor's owner the new text. */
+function showRewrittenText(element: PptxElement, selection: InlineTextSelection | null): void {
+	showLiveText(element, selection);
+	document
+		.querySelector('[data-inline-editor]')
+		?.dispatchEvent(new InputEvent('input', { bubbles: true }));
+}
 
 /** Text commands reconcile the current native draft before writing the model. */
 export function useTextElementOperations(input: TextOperationsInput) {
@@ -89,6 +103,18 @@ export function useTextElementOperations(input: TextOperationsInput) {
 			}
 			currentSegments = selectionResult.snapshot?.textSegments ?? currentSegments;
 			const inlineSel = selectionResult.selection;
+			if (isLiveEditing && !selectionResult.snapshot && updates.listType === undefined) {
+				// The plain editor owns its DOM: the shared helper reads the typed text and the selection
+				// from it and redraws it, as in the other bindings.
+				const live = liveTextFormatPatch(
+					selectedElement,
+					wholeTextStylePatch(selectedElement, updates),
+				);
+				if ('text' in live) {
+					updateSelectedElement(live);
+					return;
+				}
+			}
 			if (selectionResult.snapshot) {
 				const draft = selectionResult.snapshot;
 				const patch = buildInlineListStylePatch(
@@ -232,7 +258,10 @@ export function useTextElementOperations(input: TextOperationsInput) {
 				return;
 			}
 			currentSegments = selectionResult.snapshot?.textSegments ?? currentSegments;
-			const inlineSel = selectionResult.selection;
+			const inlineSel =
+				(isLiveEditing && !selectionResult.snapshot
+					? readLiveTextSelection(currentSegments)
+					: undefined) ?? selectionResult.selection;
 			if (selectionResult.snapshot) {
 				const next = transformInlineListCase(selectionResult.snapshot, inlineSel, mode);
 				if (next !== selectionResult.snapshot) {
@@ -246,10 +275,12 @@ export function useTextElementOperations(input: TextOperationsInput) {
 			}
 			if (inlineSel && currentSegments) {
 				const newSegments = applyCaseTransformToSegments(currentSegments, inlineSel, mode);
-				updateSelectedElement({
-					textSegments: newSegments,
-					...(isLiveEditing ? { text: inlineEditingText } : {}),
-				} as Partial<PptxElement>);
+				const text = isLiveEditing ? inlineListBodyText(newSegments) : undefined;
+				const patch = { textSegments: newSegments, ...(text === undefined ? {} : { text }) };
+				if (isLiveEditing) {
+					showRewrittenText({ ...selectedElement, ...patch } as PptxElement, inlineSel);
+				}
+				updateSelectedElement(patch as Partial<PptxElement>);
 				return;
 			}
 
@@ -265,6 +296,9 @@ export function useTextElementOperations(input: TextOperationsInput) {
 			const baseText = isLiveEditing ? inlineEditingText : selectedElement.text;
 			if (typeof baseText === 'string') {
 				(updates as { text?: string }).text = transformTextCase(baseText, mode);
+			}
+			if (isLiveEditing) {
+				showRewrittenText({ ...selectedElement, ...updates } as PptxElement, null);
 			}
 			updateSelectedElement(updates);
 		},

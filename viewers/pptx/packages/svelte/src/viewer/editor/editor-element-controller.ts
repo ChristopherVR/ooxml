@@ -3,6 +3,7 @@ import {
 	cloneElementForPaste,
 	inlineListBodyText,
 	keepFormatChange,
+	liveTextFormatPatch,
 	planFormatFanOut,
 	replaceElementInList,
 	updateSlideNotes,
@@ -164,6 +165,10 @@ export class EditorElementController {
 		if (!Object.keys(patch).length) {
 			return;
 		}
+		// The text in the open editor, and only its selected part, not the text in the model.
+		const live = liveTextFormatPatch(element, patch, snapshot);
+		const rebuilt = live !== patch;
+		patch = live;
 		if (
 			snapshot &&
 			hasTextProperties(current) &&
@@ -175,7 +180,7 @@ export class EditorElementController {
 				),
 			);
 			const segments = ('textSegments' in patch ? patch.textSegments : snapshot.textSegments)?.map(
-				(segment) => updateTextSegmentStyle(segment, changes),
+				(segment) => (rebuilt ? segment : updateTextSegmentStyle(segment, changes)),
 			);
 			const text = inlineListBodyText(segments);
 			if (text !== snapshot.text) {

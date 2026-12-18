@@ -62,3 +62,122 @@ describe('useTextElementOperations paragraph formatting', () => {
 		expect(patch.paragraphIndents).toStrictEqual([{ marginLeft: 24 }]);
 	});
 });
+
+describe('useTextElementOperations while the text is typed', () => {
+	it('counts the selected characters in the live text, not in the runs on screen', () => {
+		// "One" and "Two" are two runs; "X" was typed into the first, so the runs no longer line up.
+		const element = {
+			...authoredElement(),
+			text: 'OneTwo',
+			textSegments: [
+				{ text: 'One', style: { italic: true } },
+				{ text: 'Two', style: {} },
+			],
+		} as PptxElement;
+		const surface = document.createElement('div');
+		surface.setAttribute('data-inline-editor', '');
+		surface.innerHTML = '<span data-seg-idx="0">OneX</span><span data-seg-idx="1">Two</span>';
+		document.body.append(surface);
+		const two = surface.lastElementChild!.firstChild!;
+		window.getSelection()!.setBaseAndExtent(two, 0, two, 3);
+		const updateSelectedElement = vi.fn();
+		let ops: ReturnType<typeof useTextElementOperations> | undefined;
+		function Probe(): null {
+			ops = useTextElementOperations({
+				selectedElement: element,
+				inlineEditingElementId: 't1',
+				inlineEditingText: 'OneXTwo',
+				setInlineEditingElementId: vi.fn(),
+				updateSelectedElement,
+			});
+			return null;
+		}
+		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+		const root = createRoot(document.createElement('div'));
+		try {
+			act(() => root.render(<Probe />));
+			ops?.updateSelectedTextStyle({ bold: true });
+		} finally {
+			act(() => root.unmount());
+			surface.remove();
+			globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+		}
+		const patch = updateSelectedElement.mock.calls[0]?.[0] as {
+			text?: string;
+			textSegments: TextSegment[];
+		};
+		expect(patch.text).toBe('OneXTwo');
+		const bold = patch.textSegments.filter((run) => run.style?.bold).map((run) => run.text);
+		expect(bold.join('')).toBe('Two');
+	});
+
+	it('redraws the typed text once and keeps a bare caret in it', () => {
+		const surface = document.createElement('div');
+		surface.setAttribute('data-inline-editor', '');
+		surface.innerHTML = '<span data-seg-idx="0">hello typed</span>';
+		document.body.append(surface);
+		window.getSelection()!.collapse(surface.firstChild!.firstChild, 11);
+		let ops: ReturnType<typeof useTextElementOperations> | undefined;
+		function Probe(): null {
+			ops = useTextElementOperations({
+				selectedElement: authoredElement(),
+				inlineEditingElementId: 't1',
+				inlineEditingText: 'hello typed',
+				setInlineEditingElementId: vi.fn(),
+				updateSelectedElement: vi.fn(),
+			});
+			return null;
+		}
+		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+		const root = createRoot(document.createElement('div'));
+		try {
+			act(() => root.render(<Probe />));
+			ops?.updateSelectedTextStyle({ italic: true });
+			expect(surface.textContent).toBe('hello typed');
+			expect(surface.querySelector('span')?.style.fontStyle).toBe('italic');
+			const caret = window.getSelection()!;
+			expect([caret.anchorNode?.textContent, caret.anchorOffset]).toEqual(['hello typed', 11]);
+			expect(caret.isCollapsed).toBe(true);
+		} finally {
+			act(() => root.unmount());
+			surface.remove();
+			globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+		}
+	});
+
+	it('changes the case of the selected typed text on screen and in the model', () => {
+		const surface = document.createElement('div');
+		surface.setAttribute('data-inline-editor', '');
+		surface.innerHTML = '<span data-seg-idx="0">hello typed</span>';
+		document.body.append(surface);
+		const typed = surface.firstChild!.firstChild!;
+		window.getSelection()!.setBaseAndExtent(typed, 6, typed, 11);
+		const published = vi.fn();
+		surface.addEventListener('input', published);
+		const updateSelectedElement = vi.fn();
+		let ops: ReturnType<typeof useTextElementOperations> | undefined;
+		function Probe(): null {
+			ops = useTextElementOperations({
+				selectedElement: authoredElement(),
+				inlineEditingElementId: 't1',
+				inlineEditingText: 'hello typed',
+				setInlineEditingElementId: vi.fn(),
+				updateSelectedElement,
+			});
+			return null;
+		}
+		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+		const root = createRoot(document.createElement('div'));
+		try {
+			act(() => root.render(<Probe />));
+			ops?.updateSelectedTextCase('upper');
+			expect(surface.textContent).toBe('hello TYPED');
+			expect(published).toHaveBeenCalledOnce();
+			expect(updateSelectedElement.mock.calls[0]?.[0]).toMatchObject({ text: 'hello TYPED' });
+		} finally {
+			act(() => root.unmount());
+			surface.remove();
+			globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+		}
+	});
+});

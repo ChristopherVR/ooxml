@@ -1,8 +1,8 @@
 import {
-	applyTextStyleUpdate,
 	getInlineEditorSelectionResult,
 	remapTextToSegments,
 	toggleSelectionBullets,
+	wholeTextStylePatch,
 } from 'ooxml-ui/pptx';
 import type { InlineTextEditSnapshot, ListStyleUpdateOptions } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
@@ -15,7 +15,8 @@ import { currentInlineEditorText } from './inline-text-editor';
  * (list type, indent, alignment, line spacing). Split out of
  * `editor-format-mutations.ts` (character-level formatting) to keep both
  * files within the project's file-size budget. List commands use the active
- * paragraph selection or caret; the other controls retain whole-element scope.
+ * paragraph selection or caret; alignment follows the selected paragraphs, the
+ * other controls keep whole-element scope.
  */
 
 /** Indent step in px applied by the increase/decrease indent buttons. */
@@ -25,7 +26,7 @@ function patchTextStyle(el: PptxElement, patch: Partial<TextStyle>): Partial<Ppt
 	if (!canFormatText(el)) {
 		return {};
 	}
-	return applyTextStyleUpdate(el, patch, null).patch;
+	return wholeTextStylePatch(el, patch);
 }
 
 /**

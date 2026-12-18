@@ -18,6 +18,7 @@ import { hasShapeProperties, hasTextProperties } from 'ooxml-core/pptx';
 import { textRunsStylePatch } from 'ooxml-core/pptx/editor/render/text-runs-style-patch';
 
 import { mergeTextStyleUpdate } from './font-family-update';
+import { describeFormatPatch } from './inspector/format-change';
 import { shapeOutlineChange } from './ribbon-home-commands';
 import { textStyleFlagsOf } from './selection-format-state';
 import { textFontSizePxToPt } from './text-format-presets';
@@ -185,7 +186,7 @@ export function textStylePatch(el: PptxElement, changes: Partial<TextStyle>): Pa
 	const exclusive = withExclusiveLineSpacing(changes);
 	const paragraphs = paragraphOverridePatch(el, exclusive);
 	const segments = paragraphs.textSegments ?? (hasTextProperties(el) ? el.textSegments : undefined);
-	return {
+	const patch = {
 		...paragraphs,
 		...(segments?.some((segment) => segment.paragraphInsertionStyle)
 			? {
@@ -199,6 +200,7 @@ export function textStylePatch(el: PptxElement, changes: Partial<TextStyle>): Pa
 			: {}),
 		textStyle: mergeTextStyleUpdate(base, exclusive),
 	} as Partial<PptxElement>;
+	return describeFormatPatch(patch, { textStyle: changes });
 }
 
 /**
@@ -216,13 +218,14 @@ export function wholeTextStylePatch(
 	if (!hasTextProperties(el) || !el.textSegments || Object.keys(run).length === 0) {
 		return patch as Partial<PptxElement>;
 	}
-	return {
+	const whole = {
 		...patch,
 		textSegments: (patch.textSegments ?? el.textSegments).map((segment) => ({
 			...segment,
 			style: mergeTextStyleUpdate(segment.style, run, el.textStyle),
 		})),
 	} as Partial<PptxElement>;
+	return describeFormatPatch(whole, { textStyle: updates });
 }
 
 /** Apply `updates` to the element's body style and to every one of its runs. */
@@ -232,10 +235,8 @@ function textRunsPatch(el: PptxElement, updates: Partial<TextStyle>): Partial<Pp
 		return patch;
 	}
 	const runs = textRunsStylePatch(el, updates);
-	return {
-		...patch,
-		textSegments: runs.textSegments,
-	} as Partial<PptxElement>;
+	const whole = { ...patch, textSegments: runs.textSegments } as Partial<PptxElement>;
+	return describeFormatPatch(whole, { textStyle: updates });
 }
 
 /** Apply an ordinary-text model pixel size to the element and all of its runs. */

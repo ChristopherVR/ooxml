@@ -5,6 +5,7 @@ import {
 	planFormatFanOut,
 	scaleSlidesForSizeChange,
 	slideSizeToCanvasPx,
+	textChangeOf,
 } from 'ooxml-ui/pptx';
 import type { FormatChange } from 'ooxml-ui/pptx';
 import type { PptxAiBridge, PptxAiConfig } from 'ooxml-ui/pptx/ai';
@@ -167,6 +168,24 @@ export function ViewerSidePanels(props: ViewerSidePanelsProps) {
 			commitFormat(patch, () => single(patch));
 		}
 	};
+	/** A patch for one element: an element being typed in takes its text half through the editor. */
+	const updateSingle = (patch: Partial<PptxElement>): void => {
+		const typing = selectedElement && s.inlineEditingElementId === selectedElement.id;
+		const textStyle = typing && !('text' in patch) && textChangeOf(selectedElement, patch);
+		if (!textStyle) {
+			ops.updateSelectedElement(patch);
+			return;
+		}
+		ops.updateSelectedTextStyle(textStyle);
+		const rest = Object.fromEntries(
+			Object.entries(patch).filter(
+				([key]) => key !== 'textStyle' && key !== 'textSegments' && key !== 'paragraphIndents',
+			),
+		) as Partial<PptxElement>;
+		if (Object.keys(rest).length > 0) {
+			ops.updateSelectedElement(rest);
+		}
+	};
 	const customization = useViewerCustomizationContext();
 	const inspectorOpen =
 		(mode === 'edit' || mode === 'master') &&
@@ -207,7 +226,7 @@ export function ViewerSidePanels(props: ViewerSidePanelsProps) {
 					updateFormat({ textStyle: updates }, () => ops.updateSelectedTextStyle(updates));
 				}}
 				onUpdateElement={(patch) => {
-					commitFormat(patch, () => ops.updateSelectedElement(patch));
+					commitFormat(patch, () => updateSingle(patch));
 				}}
 				onPreviewElement={(id, patch) =>
 					history.withoutUndoStep(() => ops.updateElementById(id, patch))

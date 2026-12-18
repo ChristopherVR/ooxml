@@ -190,5 +190,7 @@ export {
 	formatSectionForAnchor,
 	revealFormatSection,
 } from './format-section-reveal';
-export { formatEditPatch, keepFormatChange, planFormatFanOut } from './format-fan-out';
-export type { FormatChange, FormatFanOutEntry } from './format-fan-out';
+export { keepFormatChange } from './format-change';
+export type { FormatChange } from './format-change';
+export { formatEditPatch, planFormatFanOut } from './format-fan-out';
+export type { FormatFanOutEntry } from './format-fan-out';

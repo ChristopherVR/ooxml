@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ChangeCaseMode } from 'ooxml-ui/pptx';
-import { textFontSizePtToPx } from 'ooxml-ui/pptx';
+import { elementAtLiveSelection, textFontSizePtToPx } from 'ooxml-ui/pptx';
 /** Vue's Home character-formatting controls and thin editor wiring. */
 import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement, PptxThemeColorRef, TextStyle } from 'pptx-viewer-core';
@@ -81,11 +81,19 @@ function handleHighlightChange(highlightColor: string): void {
 	props.onUpdateTextStyle({ highlightColor });
 }
 
+/** The style a toggle or size step starts from: of the text selected in the open editor, if any. */
+function selectedTs(): TextStyle | undefined {
+	const source = props.selectedElement && elementAtLiveSelection(props.selectedElement);
+	return source && source !== props.selectedElement && hasTextProperties(source)
+		? source.textStyle
+		: effectiveTs.value;
+}
+
 function handleFmtClick(id: string): void {
 	if (!canFormat.value || !props.selectedElement) {
 		return;
 	}
-	const ts = effectiveTs.value;
+	const ts = selectedTs();
 	switch (id) {
 		case 'bold':
 			props.onUpdateTextStyle({ bold: !ts?.bold });
@@ -106,7 +114,7 @@ function handleIncreaseFontSize(): void {
 	if (!canFormat.value || !props.selectedElement) {
 		return;
 	}
-	const current = effectiveTs.value?.fontSize ?? (isTextEl.value ? textFontSizePtToPx(18) : 18);
+	const current = selectedTs()?.fontSize ?? (isTextEl.value ? textFontSizePtToPx(18) : 18);
 	const delta = isTextEl.value ? textFontSizePtToPx(2) : 2;
 	props.onUpdateTextStyle({ fontSize: current + delta });
 }
@@ -115,7 +123,7 @@ function handleDecreaseFontSize(): void {
 	if (!canFormat.value || !props.selectedElement) {
 		return;
 	}
-	const current = effectiveTs.value?.fontSize ?? (isTextEl.value ? textFontSizePtToPx(18) : 18);
+	const current = selectedTs()?.fontSize ?? (isTextEl.value ? textFontSizePtToPx(18) : 18);
 	const delta = isTextEl.value ? textFontSizePtToPx(2) : 2;
 	const minimum = isTextEl.value ? textFontSizePtToPx(1) : 1;
 	props.onUpdateTextStyle({ fontSize: Math.max(minimum, current - delta) });

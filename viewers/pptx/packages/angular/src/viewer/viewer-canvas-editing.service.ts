@@ -24,9 +24,12 @@ import {
 	overlayInlineTextSnapshot,
 	reportInlineTextDraft,
 	slideSpaceElement,
-	wholeTextStylePatch,
 } from 'ooxml-ui/pptx';
-import type { InlineListController, InlineTextEditSnapshot } from 'ooxml-ui/pptx';
+import type {
+	InlineListController,
+	InlineTextEditSnapshot,
+	InlineTextFormatProperty,
+} from 'ooxml-ui/pptx';
 import type {
 	InkPptxElement,
 	PptxElement,
@@ -42,7 +45,7 @@ import { CollaborationService } from './collaboration.service';
 import { EditorStateService } from './editor-state.service';
 import { InlineListSession } from './inline-list-session';
 import { ListConversionScopeService } from './list-conversion-scope.service';
-import { patchTextStyle } from './ribbon-text-helpers';
+import { patchTextStyle, toggledTextFlag } from './ribbon-text-helpers';
 import { setCellText, tableCellEditPatch } from './table-data-helpers';
 import type { TableCellCommit } from './table-renderer.component';
 import { ViewerDialogsService } from './viewer-dialogs.service';
@@ -217,7 +220,11 @@ export class ViewerCanvasEditingService {
 	}
 
 	/** Apply a Ctrl/Cmd+B/I/U toggle from the inline editor (undoable). */
-	onTextFormat(event: { id: string; updates: Partial<TextStyle> }): void {
+	onTextFormat(event: {
+		id: string;
+		updates: Partial<TextStyle>;
+		toggle?: InlineTextFormatProperty;
+	}): void {
 		if (this.listSession.isPending()) {
 			return;
 		}
@@ -229,22 +236,15 @@ export class ViewerCanvasEditingService {
 		if (!element) {
 			return;
 		}
-		const snapshot = this.readInlineSnapshot();
-		if (snapshot) {
-			patchTextStyle(
-				this.editor,
-				host.activeSlideIndex(),
-				element,
-				event.updates,
-				snapshot,
-				(next) => this.formatInlineSnapshot(next),
-				this.listScope?.options(),
-			);
-			return;
-		}
-		this.editor.updateElement(host.activeSlideIndex(), event.id, {
-			...wholeTextStylePatch(element, event.updates),
-		});
+		patchTextStyle(
+			this.editor,
+			host.activeSlideIndex(),
+			element,
+			event.toggle ? toggledTextFlag(element, event.toggle) : event.updates,
+			this.readInlineSnapshot(),
+			(next) => this.formatInlineSnapshot(next),
+			this.listScope?.options(),
+		);
 	}
 
 	/**

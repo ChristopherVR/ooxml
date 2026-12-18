@@ -3,8 +3,8 @@
  * inspector and the inline editor's keyboard shortcuts.
  *
  * With an inline selection the run-level half of `updates` is scoped to the
- * selected characters (`applyStyleToSelectedSegments`) while the body-level
- * half (`text-style-scope.ts`) still reaches `element.textStyle`; the
+ * selected characters (`applyStyleToSelectedSegments`), an alignment or text
+ * direction to the selected paragraphs, while the body-level half (`text-style-scope.ts`) still reaches `element.textStyle`; the
  * decoration flags the edit touched are then reconciled so the body's CSS
  * decoration agrees with the runs. Without a selection the whole update goes
  * to the body and to every run, the behaviour all five bindings already had.
@@ -19,7 +19,9 @@ import type { InlineTextSelection } from './inline-selection-utils';
 import { applyStyleToSelectedSegments } from './inline-selection-utils';
 import type { TextDecorationFlag } from './selection-format-state';
 import { TEXT_DECORATION_FLAGS } from './selection-format-state';
+import { restoreParagraphMetadata } from './text-list-style-update';
 import {
+	applyToSelectedParagraphs,
 	overrideParagraphIndents,
 	overrideParagraphProperties,
 	reconcileDecorationFlags,
@@ -56,18 +58,33 @@ export function applyTextStyleUpdate(
 	const exclusive = withExclusiveLineSpacing(updates);
 
 	if (selection && current && current.length > 0) {
-		const { body, run } = splitTextStyleUpdate(exclusive);
+		const { body, run: scoped } = splitTextStyleUpdate(exclusive);
+		const { align, rtl, ...run } = scoped;
+		const paragraph: Partial<TextStyle> = {
+			...('align' in scoped ? { align } : {}),
+			...('rtl' in scoped ? { rtl } : {}),
+		};
 		let textStyle: TextStyle = mergeTextStyleUpdate(element.textStyle, body);
 		let textSegments: TextSegment[] = overrideParagraphProperties(
 			current,
-			exclusive,
+			body,
 			element.textStyle?.inheritedParagraphSpacing,
 		);
+		if (Object.keys(paragraph).length > 0) {
+			textSegments = applyToSelectedParagraphs(
+				textSegments,
+				selection.startSegIdx,
+				selection.endSegIdx,
+				paragraph,
+				textStyle,
+			);
+		}
 		let newSelection = selection;
 		if (Object.keys(run).length > 0) {
-			const scoped = applyStyleToSelectedSegments(textSegments, selection, run, element.textStyle);
-			textSegments = scoped.newSegments;
-			newSelection = scoped.newSelection;
+			const styled = applyStyleToSelectedSegments(textSegments, selection, run, element.textStyle);
+			// A run split at the start of a paragraph leaves the paragraph's own properties behind.
+			textSegments = restoreParagraphMetadata(textSegments, styled.newSegments);
+			newSelection = styled.newSelection;
 		}
 		const touched = TEXT_DECORATION_FLAGS.filter((flag): flag is TextDecorationFlag => flag in run);
 		if (touched.length > 0) {

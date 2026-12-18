@@ -2,6 +2,7 @@ import {
 	formatSelectionElements,
 	inlineListBodyText,
 	keepFormatChange,
+	liveTextFormatPatch,
 	planFormatFanOut,
 	updateTextSegmentStyle,
 } from 'ooxml-ui/pptx';
@@ -60,6 +61,10 @@ export function createApplyToSelected(
 		if (Object.keys(patch).length === 0) {
 			return;
 		}
+		// The text in the open editor, and only its selected part, not the text in the model.
+		const formatted = liveTextFormatPatch(el, patch, snapshot);
+		const rebuilt = formatted !== patch;
+		patch = formatted;
 		if (
 			snapshot &&
 			hasTextProperties(current) &&
@@ -71,7 +76,7 @@ export function createApplyToSelected(
 				),
 			);
 			const segments = ('textSegments' in patch ? patch.textSegments : snapshot.textSegments)?.map(
-				(segment) => updateTextSegmentStyle(segment, changes),
+				(segment) => (rebuilt ? segment : updateTextSegmentStyle(segment, changes)),
 			);
 			const text = inlineListBodyText(segments);
 			if (text !== snapshot.text) {

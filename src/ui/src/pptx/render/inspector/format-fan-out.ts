@@ -22,7 +22,7 @@
  *
  * @module render/inspector/format-fan-out
  */
-import type { PptxElement, PptxThemeColorRef, ShapeStyle, TextStyle } from 'ooxml-core/pptx';
+import type { PptxElement, ShapeStyle, TextStyle } from 'ooxml-core/pptx';
 import {
 	getShapeType,
 	hasShapeProperties,
@@ -32,6 +32,8 @@ import {
 
 import { canInteractWithElement, isElementLocked } from '../element-locks';
 import { shapeStylePatch, strokeColorChange, wholeTextStylePatch } from '../inspector-helpers';
+import { describeFormatPatch, formatChangeOf } from './format-change';
+import type { FormatChange } from './format-change';
 import { isLineFormatElement } from './format-sections';
 import { shapeFillModeChange, shapeFillModeOf } from './shape-fill-fields';
 
@@ -42,24 +44,6 @@ export interface FormatFanOutEntry {
 }
 
 type Bag = Record<string, unknown>;
-
-/** The intended change of a Format pane edit. */
-export interface FormatChange {
-	/** Shape-style fields as the control set them (a key present with `undefined` clears it). */
-	readonly shapeStyle?: Partial<ShapeStyle>;
-	/** An outline colour pick, evaluated per element (a shape with no line gets one). */
-	readonly stroke?: { readonly color: string; readonly ref?: PptxThemeColorRef | undefined };
-	/** Text-style fields: run properties reach every run, body properties the body. */
-	readonly textStyle?: Partial<TextStyle>;
-	/** Top-level fields every element has (`x`, `y`, `width`, `height`, `rotation`, flips, `opacity`). */
-	readonly geometry?: Bag;
-	/** Picture fields: `cropLeft`/`Top`/`Right`/`Bottom` and `cropShape`. */
-	readonly crop?: Bag;
-	/** Picture effects to merge; `null` removes them all (Reset Picture). */
-	readonly imageEffects?: Bag | null;
-	readonly shapeAdjustments?: Record<string, number> | undefined;
-	readonly shapeType?: string;
-}
 
 const GEOMETRY_FIELDS = [
 	'x',
@@ -72,21 +56,6 @@ const GEOMETRY_FIELDS = [
 	'opacity',
 ] as const;
 const CROP_FIELDS = ['cropLeft', 'cropTop', 'cropRight', 'cropBottom', 'cropShape'] as const;
-
-/** The change behind each patch {@link formatEditPatch} built; a copied patch has none. */
-const describedChanges = new WeakMap<object, FormatChange>();
-
-/** Remember `change` as what `patch` does, for {@link planFormatFanOut}. */
-export function describeFormatPatch<P extends object>(patch: P, change: FormatChange): P {
-	describedChanges.set(patch, change);
-	return patch;
-}
-
-/** `next`, a rebuilt copy of the patch `from`, still described by the same change. */
-export function keepFormatChange<P extends object>(from: object, next: P): P {
-	const change = describedChanges.get(from);
-	return change ? describeFormatPatch(next, change) : next;
-}
 
 /** The patch `change` makes on `element`, described so the rest of a selection follows it. */
 export function formatEditPatch(element: PptxElement, change: FormatChange): Partial<PptxElement> {
@@ -288,7 +257,7 @@ export function planFormatFanOut(
 	if (selection.length < 2) {
 		return [];
 	}
-	const change = describedChanges.get(patch) ?? formatChangeFromPatch(primary, patch);
+	const change = formatChangeOf(patch) ?? formatChangeFromPatch(primary, patch);
 	return selection.flatMap((element) => {
 		if (!change || element.id === primary.id || isElementLocked(element)) {
 			return [];

@@ -10,12 +10,14 @@ import {
 	readEditableText,
 	buildInlineListStylePatch,
 	getInlineEditorSelectionResult,
+	liveTextFormatPatch,
 	remapTextToSegments,
 	setElementBullets,
 	tableCellsChangeCasePatch,
 	tableCellsTextStylePatch,
 	transformTextCase,
 	transformInlineListCase,
+	wholeTextStylePatch,
 } from 'ooxml-ui/pptx';
 import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement, PptxSlide, TablePptxElement, TextStyle } from 'pptx-viewer-core';
@@ -201,8 +203,13 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 			ops.updateElement(id, { text: snapshot.text, ...patch });
 			return;
 		}
-		const listed =
-			listType === undefined ? base : { ...base, ...setElementBullets(base, listType) };
+		if (listType === undefined) {
+			// The text in the open editor, and only its selected part, not the text in the model.
+			const draft = snapshot?.textSegments ? snapshot : undefined;
+			ops.updateElement(id, liveTextFormatPatch(el, wholeTextStylePatch(el, styleUpdates), draft));
+			return;
+		}
+		const listed = { ...base, ...setElementBullets(base, listType) };
 		if (!hasTextProperties(listed)) {
 			return;
 		}

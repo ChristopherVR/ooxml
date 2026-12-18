@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { SHAPE_QUICK_STYLES } from 'ooxml-ui/pptx';
+import { formatEditPatch, SHAPE_QUICK_STYLES } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 import { computed, ref, shallowRef } from 'vue';
@@ -23,7 +23,10 @@ const shape = (id: string, fill: string, extra: Record<string, unknown> = {}): P
 		...extra,
 	}) as unknown as PptxElement;
 
-function setup(selected: PptxElement[]) {
+function setup(
+	selected: PptxElement[],
+	inlineEdit?: Parameters<typeof useInspectorWiring>[0]['inlineEdit'],
+) {
 	const updateElement = vi.fn();
 	const previewElement = vi.fn();
 	const slides = shallowRef<PptxSlide[]>([]);
@@ -36,9 +39,45 @@ function setup(selected: PptxElement[]) {
 		updateElement,
 		previewElement,
 		findActiveElement: () => undefined,
+		inlineEdit,
 	});
 	return { wiring, updateElement, previewElement };
 }
+
+describe('a Format pane edit while the text is typed', () => {
+	const box = shape('a', '#111111', {
+		text: 'Item',
+		textStyle: {},
+		textSegments: [{ text: 'Item', style: {} }],
+	});
+	const draft = {
+		elementId: 'a',
+		text: 'Item typed',
+		textSegments: [{ text: 'Item typed', style: {} }],
+	};
+
+	it.each([true, false])('keeps the typed text of a list draft (accepted: %s)', (accepted) => {
+		const format = vi.fn(() => accepted);
+		const { wiring, updateElement } = setup([box], {
+			elementId: () => 'a',
+			read: () => draft,
+			format,
+		});
+		wiring.onInspectorUpdate(formatEditPatch(box, { textStyle: { color: '#ff0000' } }));
+		expect(format).toHaveBeenCalledOnce();
+		if (!accepted) {
+			expect(updateElement).not.toHaveBeenCalled();
+			return;
+		}
+		expect(updateElement).toHaveBeenCalledWith(
+			'a',
+			expect.objectContaining({
+				text: 'Item typed',
+				textSegments: [expect.objectContaining({ text: 'Item typed' })],
+			}),
+		);
+	});
+});
 
 describe('useInspectorWiring multi-selection', () => {
 	it('keeps the single-selection target hidden but formats the primary of a multi-selection', () => {

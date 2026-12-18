@@ -12,6 +12,7 @@ import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement, PptxSlide, TextSegment } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
+import { CollaborationService } from './collaboration.service';
 import { componentSource } from './component-source.test-support';
 import { EditorStateService } from './editor-state.service';
 import { ListConversionScopeService } from './list-conversion-scope.service';
@@ -22,6 +23,9 @@ import {
 	formatInlineListStyle,
 } from './ribbon-text-helpers';
 import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
+import { ViewerDialogsService } from './viewer-dialogs.service';
+import { ViewerFormatPainterService } from './viewer-format-painter.service';
+import { stepSelectionFontSize } from './viewer-keyboard-text-commands';
 
 function textElement(): PptxElement {
 	return {
@@ -59,6 +63,93 @@ describe('patchTextStyle paragraph formatting', () => {
 		patchTextStyle(svc, 0, source, { lineSpacing: 2 });
 		const updated = svc.slides()[0].elements[0] as PptxElement & { textSegments: TextSegment[] };
 		expect(updated.textSegments[0]?.paragraphProperties).toStrictEqual({ lineSpacing: 2 });
+	});
+});
+
+/** An open plain inline editor holding `text`, with its characters `start`..`end` selected. */
+function openEditor(text: string, start?: number, end?: number): HTMLElement {
+	const surface = document.createElement('div');
+	surface.setAttribute('data-inline-editor', '');
+	surface.setAttribute('contenteditable', 'true');
+	surface.textContent = text;
+	document.body.append(surface);
+	const selection = window.getSelection()!;
+	selection.removeAllRanges();
+	if (start !== undefined && end !== undefined) {
+		const node = surface.firstChild!;
+		selection.setBaseAndExtent(node, start, node, end);
+	}
+	return surface;
+}
+
+describe('formatting while the text is typed', () => {
+	const updatedBox = (svc: EditorStateService) =>
+		svc.slides()[0].elements[0] as PptxElement & { text: string; textSegments: TextSegment[] };
+
+	it.each([{ bold: true }, { fontSize: 40 }, { align: 'center' as const }])(
+		'never writes the text from before the edit: %o',
+		(change) => {
+			const source = textElement();
+			const svc = service(source);
+			const surface = openEditor('hello world typed');
+			patchTextStyle(svc, 0, source, change);
+			surface.remove();
+			expect(updatedBox(svc).text).toBe('hello world typed');
+			expect(updatedBox(svc).textSegments.map((run) => run.text)).toEqual(['hello world typed']);
+		},
+	);
+
+	it('flips a flag from the model, though the canvas still shows the runs from before', () => {
+		const svc = service(textElement());
+		const canvas = runInInjectionContext(
+			Injector.create({
+				providers: [
+					{ provide: EditorStateService, useValue: svc },
+					{ provide: ViewerDialogsService, useValue: {} },
+					{ provide: ViewerFormatPainterService, useValue: {} },
+					{ provide: CollaborationService, useValue: {} },
+				],
+			}),
+			() => new ViewerCanvasEditingService(),
+		);
+		canvas.bind({
+			canEdit: () => true,
+			activeSlide: () => svc.slides()[0],
+			activeSlideIndex: () => 0,
+			activeTemplateElements: () => [],
+		});
+		const surface = openEditor('hello world typed', 12, 17);
+		// Two quick presses: both events carry what the canvas read before the first one landed.
+		const press = { id: 't1', updates: { bold: true }, toggle: 'bold' as const };
+		canvas.onTextFormat(press);
+		expect(updatedBox(svc).textSegments.at(-1)?.style?.bold).toBe(true);
+		canvas.onTextFormat(press);
+		surface.remove();
+		expect(updatedBox(svc).textSegments.some((run) => run.style?.bold)).toBe(false);
+	});
+
+	it('steps the size of the selected characters only', () => {
+		const source = textElement();
+		const svc = service(source);
+		const surface = openEditor('hello world typed', 12, 17);
+		stepSelectionFontSize(svc, 0, source, 'increase', null);
+		surface.remove();
+		const runs = updatedBox(svc).textSegments;
+		expect(runs.map((run) => run.text)).toEqual(['hello world ', 'typed']);
+		expect(runs[0]?.style?.fontSize).toBe(18);
+		expect(runs[1]?.style?.fontSize).toBeGreaterThan(18);
+	});
+
+	it('formats only the selected characters', () => {
+		const source = textElement();
+		const svc = service(source);
+		const surface = openEditor('hello world typed', 12, 17);
+		patchTextStyle(svc, 0, source, { bold: true });
+		surface.remove();
+		expect(updatedBox(svc).textSegments.map((run) => [run.text, run.style?.bold])).toEqual([
+			['hello world ', undefined],
+			['typed', true],
+		]);
 	});
 });
 

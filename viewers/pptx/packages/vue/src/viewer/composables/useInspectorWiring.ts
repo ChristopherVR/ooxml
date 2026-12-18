@@ -1,4 +1,5 @@
-import { motionPathFor, planFormatFanOut, setMotionPath } from 'ooxml-ui/pptx';
+import { formatLiveText, motionPathFor, planFormatFanOut, setMotionPath } from 'ooxml-ui/pptx';
+import type { LiveListSession } from 'ooxml-ui/pptx';
 /**
  * useInspectorWiring: what the right-hand property inspector sees, and where
  * its patches are written back to.
@@ -33,6 +34,8 @@ export interface UseInspectorWiringOptions {
 	 * and template elements included (the selection model's lookup).
 	 */
 	findActiveElement: (id: string) => PptxElement | undefined;
+	/** The element whose text is being typed into, and the draft of its list editor. */
+	inlineEdit?: LiveListSession & { elementId: () => string | null };
 }
 
 export interface UseInspectorWiringResult {
@@ -109,7 +112,15 @@ export function useInspectorWiring(options: UseInspectorWiringOptions): UseInspe
 			}
 			return;
 		}
-		options.updateElement(el.id, patch);
+		// While the text is being typed into, the change goes over what the editor holds.
+		const live =
+			options.inlineEdit?.elementId() === el.id
+				? formatLiveText(el, patch, options.inlineEdit)
+				: patch;
+		if (!live) {
+			return;
+		}
+		options.updateElement(el.id, live);
 		// The rest of the selection follows without a snapshot of its own, so the
 		// whole edit is the one undo step the primary's write recorded.
 		for (const entry of planFormatFanOut(el, patch, selectedElements.value)) {

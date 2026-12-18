@@ -1,7 +1,9 @@
 import {
+	elementAtLiveSelection,
 	fontSizeOf,
 	shapeFillChange,
 	shapeStylePatch,
+	stepFontSizePt,
 	strokeColorPatch,
 	textFontSizePatch,
 	textFontSizePtToPx,
@@ -23,7 +25,8 @@ import { hasShapeProperties, hasTextProperties } from 'pptx-viewer-core';
  * them (extraction candidate: extend those shared change types).
  *
  * NOTE (rich runs): a text edit applies to the whole element, so it also goes
- * to every run: a run is painted from its own style.
+ * to every run: a run is painted from its own style. During an inline edit,
+ * `patchSelected` makes the same change over the typed text and the selection.
  */
 
 /** Smallest / largest font size (pt) the toolbar will set. */
@@ -39,7 +42,9 @@ export type TextFlag = 'bold' | 'italic' | 'underline';
 
 /** Flip a boolean text flag (bold / italic / underline). */
 export function toggleTextFlagPatch(el: PptxElement, flag: TextFlag): Partial<PptxElement> {
-	return wholeTextStylePatch(el, { [flag]: textStyleFlagsOf(el)[flag] !== 'on' });
+	return wholeTextStylePatch(el, {
+		[flag]: textStyleFlagsOf(elementAtLiveSelection(el))[flag] !== 'on',
+	});
 }
 
 /** Set an absolute font size (clamped to a sane range). */
@@ -49,7 +54,15 @@ export function setFontSizePatch(el: PptxElement, size: number): Partial<PptxEle
 
 /** Nudge the font size by `delta` points (clamped). */
 export function adjustFontSizePatch(el: PptxElement, delta: number): Partial<PptxElement> {
-	return setFontSizePatch(el, fontSizeOf(el) + delta);
+	return setFontSizePatch(el, fontSizeOf(elementAtLiveSelection(el)) + delta);
+}
+
+/** Step the font size one rung along PowerPoint's size ladder. */
+export function stepFontSizePatch(
+	el: PptxElement,
+	direction: 'increase' | 'decrease',
+): Partial<PptxElement> {
+	return setFontSizePatch(el, stepFontSizePt(fontSizeOf(elementAtLiveSelection(el)), direction));
 }
 
 /**

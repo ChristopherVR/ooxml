@@ -1981,6 +1981,15 @@ export type { InlineListModelChange } from './inline-list-model';
 export { transformInlineListCase } from './inline-list-case';
 export { initializeInlineListDom } from './inline-list-dom';
 export { applyInlineRunStyle, seedPlainInlineText } from './inline-text-seed';
+export {
+	elementAtLiveSelection,
+	formatLiveText,
+	liveTextFormatPatch,
+	readLiveTextSelection,
+	showLiveText,
+	textChangeOf,
+} from './live-text-format';
+export type { LiveListSession } from './live-text-format';
 export { markInsertedParagraph } from './inline-text-paragraph-marker';
 export { spaceBeforeCaretRange } from './inline-trailing-space';
 export type { InlineListController, InlineListControllerOptions } from './inline-list-controller';

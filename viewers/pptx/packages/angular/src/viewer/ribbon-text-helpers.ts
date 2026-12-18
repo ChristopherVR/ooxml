@@ -1,6 +1,8 @@
 import {
 	buildInlineListStylePatch,
+	elementAtLiveSelection,
 	getInlineEditorSelectionResult,
+	liveTextFormatPatch,
 	readEditableText,
 	setElementBullets,
 	transformInlineListCase,
@@ -8,6 +10,7 @@ import {
 import type {
 	ElementBulletPatch,
 	InlineTextEditSnapshot,
+	InlineTextFormatProperty,
 	ListStyleUpdateOptions,
 } from 'ooxml-ui/pptx';
 import { INLINE_EDITOR_SELECTOR } from 'ooxml-ui/pptx/render/context-menu-target';
@@ -45,6 +48,21 @@ function currentInlineEditorText(): string | undefined {
 /** The selection's text style, or null when the element carries no text props. */
 export function textStyleOf(el: PptxElement | null): TextStyle | null {
 	return el && hasTextProperties(el) ? (el.textStyle ?? null) : null;
+}
+
+/** {@link textStyleOf} for a toggle or a size step: of the text selected in the open editor, if any. */
+export function selectedTextStyleOf(el: PptxElement | null): TextStyle | null {
+	return textStyleOf(el && elementAtLiveSelection(el));
+}
+
+/** The change that flips `property` on the text selected in the open editor, else on the first run. */
+export function toggledTextFlag(
+	el: PptxElement,
+	property: InlineTextFormatProperty,
+): Partial<TextStyle> {
+	const styled = elementAtLiveSelection(el);
+	const run = hasTextProperties(styled) ? styled.textSegments?.[0]?.style : undefined;
+	return { [property]: !(run?.[property] ?? textStyleOf(styled)?.[property]) };
 }
 
 /** Whether the given element can take text formatting. */
@@ -134,11 +152,12 @@ export function patchTextStyle(
 		});
 		return;
 	}
-	const current = draft ? { ...el, text: draft.text, textSegments: draft.textSegments } : el;
-	editor.updateElement(slideIndex, el.id, {
-		...(draft ? { text: draft.text, textSegments: draft.textSegments } : {}),
-		...wholeTextStylePatch(current, patch),
-	});
+	// The text in the open editor, and only its selected part, not the text in the model.
+	editor.updateElement(
+		slideIndex,
+		el.id,
+		liveTextFormatPatch(el, wholeTextStylePatch(el, patch), draft),
+	);
 }
 
 /**

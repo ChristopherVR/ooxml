@@ -35,6 +35,22 @@ function textElement(): PptxElement {
 	} as PptxElement;
 }
 
+/** An open plain inline editor holding `text`, with its characters `start`..`end` selected. */
+function openEditor(text: string, start?: number, end?: number): HTMLElement {
+	const surface = document.createElement('div');
+	surface.setAttribute('data-inline-editor', '');
+	surface.setAttribute('contenteditable', 'true');
+	surface.textContent = text;
+	document.body.append(surface);
+	const selection = window.getSelection()!;
+	selection.removeAllRanges();
+	if (start !== undefined && end !== undefined) {
+		const node = surface.firstChild!;
+		selection.setBaseAndExtent(node, start, node, end);
+	}
+	return surface;
+}
+
 function slideWith(element: PptxElement): PptxSlide {
 	return { id: 's1', rId: 's1', slideNumber: 1, elements: [element] };
 }
@@ -249,6 +265,34 @@ describe('ribbonUpdateTextStyle list commands', () => {
 				{ text: 'Current body', style: { italic: true, bold: true }, paragraphLevel: 1 },
 			],
 		});
+	});
+
+	it.each([{ bold: true }, { fontSize: 40 }, { align: 'center' as const }])(
+		'never writes the text from before an open edit: %o',
+		(change) => {
+			const { actions, element } = useHarness(textElement());
+			const surface = openEditor('hello world typed');
+			actions.ribbonUpdateTextStyle(change);
+			surface.remove();
+			expect(element()).toMatchObject({
+				text: 'hello world typed',
+				textSegments: [{ text: 'hello world typed' }],
+			});
+		},
+	);
+
+	it('formats only the characters selected in a plain text box', () => {
+		const { actions, element } = useHarness(textElement());
+		const surface = openEditor('hello world typed', 12, 17);
+		actions.ribbonUpdateTextStyle({ bold: true });
+		surface.remove();
+		const updated = element();
+		expect(
+			hasTextProperties(updated) && updated.textSegments?.map((run) => [run.text, run.style?.bold]),
+		).toEqual([
+			['hello world ', undefined],
+			['typed', true],
+		]);
 	});
 
 	it('creates markers for plain multiline text without segments', () => {

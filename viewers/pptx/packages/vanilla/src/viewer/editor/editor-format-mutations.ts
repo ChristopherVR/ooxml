@@ -1,7 +1,7 @@
-import { textRunsStylePatch } from 'ooxml-core/pptx/editor/render/text-runs-style-patch';
 import type { ChangeCaseMode } from 'ooxml-ui/pptx';
 import {
 	applyCaseTransformToSegments,
+	elementAtLiveSelection,
 	elementBulletKind,
 	formatEditPatch,
 	remapTextToSegments,
@@ -9,6 +9,7 @@ import {
 	tableCellsTextFormat,
 	textFontSizePtToPx,
 	textFontSizePxToPt,
+	wholeTextStylePatch,
 } from 'ooxml-ui/pptx';
 import type {
 	PptxElement,
@@ -30,14 +31,12 @@ import { currentInlineEditorText } from './inline-text-editor';
  * `updateElement` mutation (which shallow-merges it over a cloned element).
  * Nothing is mutated in place.
  *
- * Scope note (documented limitation): text formatting is applied at the
- * *element* level: the boolean/size/colour is written to `textStyle` AND to
- * every `textSegments[].style`, so the change is uniformly visible whether the
- * renderer reads the container style or the per-run styles. There is no
- * character-range selection model in this binding, so per-run partial
- * formatting (e.g. bold only the middle word) is out of scope; a whole-element
- * toggle mirrors what the React/Vue/Angular inspector "Text" panel applies when
- * no sub-range is selected.
+ * Scope note: text formatting is built for the whole element: the
+ * boolean/size/colour is written to `textStyle` AND to every
+ * `textSegments[].style`, so the change is uniformly visible whether the
+ * renderer reads the container style or the per-run styles. While the text is
+ * being edited, `createApplyToSelected` makes the same change over the typed
+ * text, on the selected characters when there are any.
  */
 
 /** The character toggles the ribbon Font group exposes. */
@@ -153,17 +152,17 @@ function tableTextFormatState(el: TablePptxElement): TextFormatState {
 	};
 }
 
-/** Apply `patch` to the element `textStyle` and to every run style. */
+/** Apply `patch` to the element's body, its paragraphs and, for run properties, every run. */
 export function patchTextStyle(el: PptxElement, patch: Partial<TextStyle>): Partial<PptxElement> {
 	if (!canFormatText(el)) {
 		return {};
 	}
-	return textRunsStylePatch(el, patch);
+	return wholeTextStylePatch(el, patch);
 }
 
 /** Toggle a boolean character property (bold/italic/underline) element-wide. */
 export function toggleTextProp(el: PptxElement, key: TextToggleKey): Partial<PptxElement> {
-	const state = readTextFormatState(el);
+	const state = readTextFormatState(elementAtLiveSelection(el));
 	return patchTextStyle(el, { [key]: !state[key] });
 }
 
@@ -175,7 +174,7 @@ export function setFontSize(el: PptxElement, size: number): Partial<PptxElement>
 
 /** Step the font size by `delta` points from the current effective size. */
 export function adjustFontSize(el: PptxElement, delta: number): Partial<PptxElement> {
-	return setFontSize(el, readTextFormatState(el).fontSize + delta);
+	return setFontSize(el, readTextFormatState(elementAtLiveSelection(el)).fontSize + delta);
 }
 
 /**
@@ -186,7 +185,8 @@ export function stepFontSize(
 	el: PptxElement,
 	direction: 'increase' | 'decrease',
 ): Partial<PptxElement> {
-	return setFontSize(el, stepFontSizePt(readTextFormatState(el).fontSize, direction));
+	const { fontSize } = readTextFormatState(elementAtLiveSelection(el));
+	return setFontSize(el, stepFontSizePt(fontSize, direction));
 }
 
 /**
@@ -233,7 +233,7 @@ const DEFAULT_TEXT_SHADOW: Partial<TextStyle> = {
 
 /** Toggle a default text-drop-shadow element-wide (on when absent, cleared when present). */
 export function toggleTextShadow(el: PptxElement): Partial<PptxElement> {
-	const hasShadow = readTextFormatState(el).hasTextShadow;
+	const hasShadow = readTextFormatState(elementAtLiveSelection(el)).hasTextShadow;
 	return patchTextStyle(
 		el,
 		hasShadow

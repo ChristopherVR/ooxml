@@ -109,6 +109,7 @@ import {
 import { inlineEditorStyle } from './inline-editor-style';
 import { InlineListEditorComponent } from './inline-list-editor.component';
 import { PictureCropService } from './picture-crop.service';
+import { toggledTextFlag } from './ribbon-text-helpers';
 import { RotateHandlePlacementDirective } from './rotate-handle-placement.directive';
 import { RulerGuidesService } from './ruler-guides.service';
 import { rulerHighlight, rulerStripTicks } from './ruler-strips';
@@ -468,7 +469,12 @@ export class SlideCanvasComponent implements SlideContext {
 	/** Emitted when an inline edit is cancelled. */
 	readonly textCancel = output<void>();
 	/** Emitted on Ctrl/Cmd+B/I/U while inline-editing (parity with React/Vue). */
-	readonly textFormat = output<{ id: string; updates: Partial<TextStyle> }>();
+	readonly textFormat = output<{
+		id: string;
+		updates: Partial<TextStyle>;
+		/** The flag to flip: the slide input can lag behind the model a quick second press toggles. */
+		toggle?: InlineTextFormatProperty;
+	}>();
 	readonly listSession = output<{ controller: InlineListController; active: boolean }>();
 	/** Emitted during a rotate gesture with the new rotation (degrees). */
 	readonly rotateUpdate = output<{ id: string; rotation: number }>();
@@ -1232,9 +1238,7 @@ export class SlideCanvasComponent implements SlideContext {
 		if (!id || !el) {
 			return;
 		}
-		const styled = el as { textSegments?: Array<{ style?: TextStyle }>; textStyle?: TextStyle };
-		const ts = styled.textSegments?.[0]?.style ?? styled.textStyle;
-		this.textFormat.emit({ id, updates: { [property]: !ts?.[property] } });
+		this.textFormat.emit({ id, updates: toggledTextFlag(el, property), toggle: property });
 	}
 
 	/** Mirror each keystroke out for the collaboration live preview. */

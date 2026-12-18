@@ -3,6 +3,7 @@ import {
 	attachCollaborationInlineEditor,
 	attachInlineListController,
 	createInlineListSeed,
+	elementAtLiveSelection,
 	handleInlineEditorTab,
 	initializeInlineListDom,
 	inlineListBodyText,
@@ -211,12 +212,12 @@ function onBlur(): void {
 
 /** The style the B/I/U toggles read their current state from. */
 function currentTextStyle(): TextStyle | undefined {
-	const el = props.element as {
+	const el = (listController ? props.element : elementAtLiveSelection(toRaw(props.element))) as {
 		textSegments?: Array<{ style?: TextStyle }>;
 		textStyle?: TextStyle;
 	};
 	if (!listController) {
-		return el.textSegments?.[0]?.style ?? el.textStyle;
+		return { ...el.textStyle, ...el.textSegments?.[0]?.style };
 	}
 	const current = listController.readSelection();
 	const style =

@@ -4,6 +4,7 @@ import {
 	remapTextToSegments,
 	textStylePatch,
 	toggleSelectionBullets,
+	wholeTextStylePatch,
 } from 'ooxml-ui/pptx';
 import type { InlineTextEditSnapshot, ListStyleUpdateOptions } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
@@ -74,9 +75,9 @@ export function adjustIndentPatch(el: PptxElement, delta: 1 | -1): Partial<PptxE
 	return textStylePatch(el, { paragraphMarginLeft: next });
 }
 
-/** Set the paragraph alignment. */
+/** Set the paragraph alignment, on every run too: a run carries its paragraph's alignment. */
 export function setAlignPatch(el: PptxElement, align: TextStyle['align']): Partial<PptxElement> {
-	return textStylePatch(el, { align });
+	return wholeTextStylePatch(el, { align });
 }
 
 /** Set the line spacing multiplier (e.g. 1.15 = 115%). */

@@ -898,6 +898,11 @@ const inspector = useInspectorWiring({
 	updateElement: (id, patch) => ops.updateElement(id, patch),
 	previewElement: (id, patch) => ops.previewElement(id, patch),
 	findActiveElement,
+	inlineEdit: {
+		elementId: () => inlineEdit.inlineEditingElementId.value,
+		read: () => inlineEdit.readInlineSnapshot(),
+		format: (snapshot) => inlineEdit.formatInlineSnapshot(snapshot),
+	},
 });
 // A colour picker drag's live shades reach the slide without an undo step.
 provide(InspectorPreviewKey, inspector.inspectorPreview);

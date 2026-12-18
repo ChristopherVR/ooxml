@@ -6,6 +6,7 @@ import { isBulletMarkerSegment } from './bullet-toggle';
 import type { InlineTextSelection } from './inline-selection-utils';
 import type { ListStyleUpdateOptions } from './text-list-style-update';
 import { applyListStyleUpdate, restoreParagraphMetadata } from './text-list-style-update';
+import { overrideParagraphProperties, withExclusiveLineSpacing } from './text-style-scope';
 import { applyTextStyleUpdate } from './text-style-update';
 import { updateTextSegmentStyle } from './update-text-segment-style';
 
@@ -36,12 +37,17 @@ export function buildInlineListStylePatch(
 			),
 		};
 	}
+	const exclusive = withExclusiveLineSpacing(updates);
 	return {
-		textSegments: element.textSegments.map((segment) =>
-			updateTextSegmentStyle(segment, updates, {
+		textSegments: overrideParagraphProperties(
+			element.textSegments,
+			exclusive,
+			element.textStyle?.inheritedParagraphSpacing,
+		).map((segment) =>
+			updateTextSegmentStyle(segment, exclusive, {
 				updateBodyStyle: !(segment.paragraphInsertionStyle && isBulletMarkerSegment(segment)),
 			}),
 		),
-		textStyle: { ...element.textStyle, ...updates },
+		textStyle: { ...element.textStyle, ...exclusive },
 	};
 }
