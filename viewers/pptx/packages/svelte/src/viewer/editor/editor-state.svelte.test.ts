@@ -491,6 +491,27 @@ describe('editorState history-tracked mutations', () => {
 		expect(editor.slides[0].elements[0].y).toBe(20);
 	});
 
+	it.each(['undo', 'redo'] as const)('a nudge right after %s is its own step', (direction) => {
+		const { editor } = make();
+		editor.setSlides([slide('a', [shape('e1')])]);
+		const x = () => editor.slides[0].elements[0].x;
+		editor.select('e1');
+		editor.nudgeSelected(1, 0);
+		editor.undo();
+		if (direction === 'redo') {
+			editor.redo();
+		}
+		const before = x();
+		editor.select('e1');
+		editor.nudgeSelected(5, 0);
+		expect(x()).toBe(before + 5);
+		expect(editor.canRedo).toBe(false);
+		editor.undo();
+		expect(x()).toBe(before);
+		editor.redo();
+		expect(x()).toBe(before + 5);
+	});
+
 	it('commitInlineText rewrites the element text', () => {
 		const { editor } = make();
 		editor.setSlides([slide('a', [shape('e1', { text: 'old' })])]);

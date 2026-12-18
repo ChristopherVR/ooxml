@@ -335,6 +335,8 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 	const step = (move: (current: EditorSnapshot) => EditorSnapshot | undefined): void => {
 		const current = snapshot();
 		const next = move(current);
+		// A nudge after Undo or Redo is a step of its own, not part of the one that was undone.
+		lastNudgeAt = 0;
 		if (next) {
 			restoreStoreTheme(store, deps.getHandler(), current.theme, next.theme);
 		}

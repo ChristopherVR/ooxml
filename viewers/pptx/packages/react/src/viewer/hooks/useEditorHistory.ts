@@ -12,12 +12,10 @@ import { useRef, useState, useCallback, useEffect } from 'react';
 
 import type { CanvasSize, EditorHistorySnapshot } from '../types';
 import { cloneHistorySnapshot, cloneSlide, cloneTemplateElementsBySlideId } from '../utils/clone';
-import {
-	differsOnlyInMasterSet,
-	recordExplicitSlideUpdate,
-	serializeHistoryDocument as serializeDocument,
-} from './explicit-slide-history';
+import { HistoryChangeTracker } from './history-change-tracker';
+import type { RenderedDocument } from './history-change-tracker';
 import { useController } from './useController';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { usePointerReleaseWakeup } from './usePointerReleaseWakeup';
 
 // ---------------------------------------------------------------------------
@@ -26,6 +24,11 @@ import { usePointerReleaseWakeup } from './usePointerReleaseWakeup';
 
 export interface EditorHistoryInput {
 	slides: PptxSlide[];
+	/**
+	 * The logical deck (`useSlideState`), which is ahead of `slides` while an edit waits for its
+	 * render. With it, Undo called in the same tick as an edit undoes that edit.
+	 */
+	slidesRef?: { readonly current: PptxSlide[] };
 	sections?: PptxSection[];
 	setSections?: (sections: PptxSection[]) => void;
 	canvasSize: CanvasSize;
@@ -152,6 +155,7 @@ export interface EditorHistoryResult {
 export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult {
 	const {
 		slides,
+		slidesRef,
 		sections,
 		setSections,
 		canvasSize,
@@ -183,49 +187,21 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 	 */
 	const [history] = useState(() => createEditorHistoryController<EditorHistorySnapshot>());
 	const historyState = useController(history);
-	const lastHistorySnapshotRef = useRef<EditorHistorySnapshot | null>(null);
-	const lastHistorySerializedRef = useRef<string>('');
-	/**
-	 * Cheap structural hash so we can short-circuit the expensive
-	 * JSON.stringify when no slide-shape change has occurred. Only when the
-	 * cheap hash differs do we fall back to a full deep stringify comparison.
-	 */
-	const lastCheapHashRef = useRef<string>('');
-	/**
-	 * The document inputs the tracking effect last settled on. While they are
-	 * the same objects, a re-run can only be a slide change: state updates
-	 * replace these objects, and every edit commit bumps a nonce in `key`.
-	 */
-	const lastExaminedRef = useRef<{
-		key: string;
-		slides: readonly PptxSlide[];
-		templates: Record<string, PptxElement[]>;
-		theme: PptxTheme | undefined;
-		slideMasters: readonly PptxSlideMaster[] | undefined;
-	} | null>(null);
-	const isApplyingHistoryRef = useRef(false);
 	const trackingHeldRef = useRef(false);
-	const unlockHistoryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	// -- State --------------------------------------------------------------
 
 	/**
 	 * Monotonic counter bumped by every `markDirty()` call, i.e. by every local
-	 * edit-commit choke point in the editor.
+	 * edit-commit choke point in the editor, and by every undo, redo and explicit commit.
 	 *
-	 * It exists because the cheap hash below is deliberately blind to an
-	 * element's CONTENT: it only sees slide / element counts. An edit that
-	 * rewrites a property in place (any inspector field, a ribbon format
-	 * command, an inline-text commit) changes no count, so without a nonce the
-	 * hash is byte-identical before and after and the effect returns before it
-	 * ever reaches the snapshot push. The edit lands on screen and is silently
-	 * absent from the undo stack.
-	 *
-	 * `markDirty` previously flipped a boolean, which changes state exactly
-	 * once in a session and so could not re-open the gate. Counting instead
-	 * makes every commit distinguishable.
+	 * The tracker's cheap gate only sees slide and element counts; the counter is what makes a
+	 * content-only edit (an inspector field, a ribbon format command, an inline-text commit)
+	 * visible to it. It also tells the tracker which edits a render carries. The ref is the
+	 * count so far, the state is the count the current render shows.
 	 */
 	const [editCommitNonce, setEditCommitNonce] = useState(0);
+	const editNonceRef = useRef(0);
 	/**
 	 * Re-runs the tracking effect once a pointer interaction it deferred behind
 	 * has ended. `pointerCommitNonce` only covers a pointer-up that MOVED
@@ -295,15 +271,6 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		],
 	);
 
-	const unlockHistoryTracking = useCallback(() => {
-		if (unlockHistoryTimerRef.current) {
-			clearTimeout(unlockHistoryTimerRef.current);
-		}
-		unlockHistoryTimerRef.current = setTimeout(() => {
-			isApplyingHistoryRef.current = false;
-		}, 0);
-	}, []);
-
 	/**
 	 * Held in a ref so `markDirty` can stay identity-stable: it is passed down
 	 * into dozens of memoised handlers, and a changing identity would invalidate
@@ -317,13 +284,41 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 	/** Depth of {@link withoutUndoStep} calls in progress; `markDirty` is a no-op inside one. */
 	const untrackedDepthRef = useRef(0);
 
+	const nextEditNonce = useCallback((): number => {
+		editNonceRef.current += 1;
+		setEditCommitNonce(editNonceRef.current);
+		return editNonceRef.current;
+	}, []);
+
 	const markDirty = useCallback(() => {
 		if (untrackedDepthRef.current > 0) {
 			return;
 		}
-		setEditCommitNonce((previous) => previous + 1);
+		nextEditNonce();
 		onDirtyRef.current?.();
-	}, []);
+	}, [nextEditNonce]);
+
+	const [tracker] = useState(
+		() => new HistoryChangeTracker({ history, onDirty: () => onDirtyRef.current?.() }),
+	);
+	/** The document on screen: written as each render commits, read by Undo and Redo. */
+	const rendered: RenderedDocument = {
+		slides,
+		sections,
+		activeSlideIndex,
+		canvasSize,
+		templates: templateElementsBySlideId,
+		theme,
+		slideMasters,
+		editNonce: editCommitNonce,
+		pointerKey: `${pointerCommitNonce}|${pointerReleaseNonce}`,
+		snapshot: buildHistorySnapshot,
+	};
+	const untracked = loading || Boolean(error);
+	const renderedRef = useRef({ document: rendered, untracked });
+	useIsomorphicLayoutEffect(() => {
+		renderedRef.current = { document: rendered, untracked };
+	});
 
 	const onRestoreThemeRef = useRef(onRestoreTheme);
 	useEffect(() => {
@@ -351,96 +346,54 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 
 	// -- Stack navigation ---------------------------------------------------
 
-	const handleUndo = useCallback(() => {
-		if (!history.getSnapshot().canUndo) {
-			return;
-		}
-		const currentSnapshot = buildHistorySnapshot();
-		const result = history.undo(currentSnapshot);
-		if (!result) {
-			return;
-		}
-
-		isApplyingHistoryRef.current = true;
-		const nextSnapshot = cloneHistorySnapshot(result.snapshot);
-		lastHistorySnapshotRef.current = cloneHistorySnapshot(nextSnapshot);
-		lastHistorySerializedRef.current = serializeDocument(nextSnapshot);
-		applyHistorySnapshot(nextSnapshot);
-		restoreTheme(currentSnapshot, nextSnapshot);
-		unlockHistoryTracking();
-		markDirty();
-	}, [
-		applyHistorySnapshot,
-		buildHistorySnapshot,
-		history,
-		markDirty,
-		restoreTheme,
-		unlockHistoryTracking,
-	]);
-
-	const handleRedo = useCallback(() => {
-		if (!history.getSnapshot().canRedo) {
-			return;
-		}
-		const currentSnapshot = buildHistorySnapshot();
-		const result = history.redo(currentSnapshot);
-		if (!result) {
-			return;
-		}
-
-		isApplyingHistoryRef.current = true;
-		const targetSnapshot = cloneHistorySnapshot(result.snapshot);
-		lastHistorySnapshotRef.current = cloneHistorySnapshot(targetSnapshot);
-		lastHistorySerializedRef.current = serializeDocument(targetSnapshot);
-		applyHistorySnapshot(targetSnapshot);
-		restoreTheme(currentSnapshot, targetSnapshot);
-		unlockHistoryTracking();
-		markDirty();
-	}, [
-		applyHistorySnapshot,
-		buildHistorySnapshot,
-		history,
-		markDirty,
-		restoreTheme,
-		unlockHistoryTracking,
-	]);
+	/**
+	 * Undo and Redo first record what the tracking effect has not got to yet. The effect runs
+	 * after paint for an edit that did not come from a key or pointer event (a paste), and not
+	 * before a pointer is released, so the key press can overtake it.
+	 */
+	const stepHistory = useCallback(
+		(direction: 'undo' | 'redo') => {
+			const { document, untracked: blocked } = renderedRef.current;
+			const live = slidesRef?.current;
+			const nonce = editNonceRef.current;
+			const now =
+				blocked || trackingHeldRef.current
+					? tracker.current(document, live, nonce)
+					: tracker.settle(document, live, nonce);
+			const { canUndo, canRedo } = history.getSnapshot();
+			if (!(direction === 'undo' ? canUndo : canRedo)) {
+				return;
+			}
+			const currentSnapshot = now.snapshot();
+			const result = history[direction](currentSnapshot);
+			if (!result) {
+				return;
+			}
+			const target = cloneHistorySnapshot(result.snapshot);
+			tracker.adopt(target, nextEditNonce());
+			applyHistorySnapshot(target);
+			restoreTheme(currentSnapshot, target);
+			onDirtyRef.current?.();
+		},
+		[applyHistorySnapshot, history, nextEditNonce, restoreTheme, slidesRef, tracker],
+	);
+	const handleUndo = useCallback(() => stepHistory('undo'), [stepHistory]);
+	const handleRedo = useCallback(() => stepHistory('redo'), [stepHistory]);
 
 	// -- Reset --------------------------------------------------------------
 
 	const resetHistory = useCallback(
 		(initialSnapshot?: EditorHistorySnapshot | null) => {
 			history.clear();
-			lastExaminedRef.current = null;
-			if (initialSnapshot) {
-				const clonedInitial = cloneHistorySnapshot(initialSnapshot);
-				lastHistorySnapshotRef.current = clonedInitial;
-				lastHistorySerializedRef.current = serializeDocument(clonedInitial);
-			} else {
-				lastHistorySnapshotRef.current = null;
-				lastHistorySerializedRef.current = '';
-			}
+			tracker.reset(initialSnapshot ? cloneHistorySnapshot(initialSnapshot) : null);
 		},
-		[history],
+		[history, tracker],
 	);
-
-	// -- Cleanup timer on unmount -------------------------------------------
-
-	useEffect(() => {
-		return () => {
-			if (unlockHistoryTimerRef.current) {
-				clearTimeout(unlockHistoryTimerRef.current);
-				unlockHistoryTimerRef.current = null;
-			}
-		};
-	}, []);
 
 	// -- History tracking effect --------------------------------------------
 
 	useEffect(() => {
-		if (loading || error) {
-			return;
-		}
-		if (isApplyingHistoryRef.current || trackingHeldRef.current) {
+		if (untracked || !tracker.arrived(rendered) || trackingHeldRef.current) {
 			return;
 		}
 		if (hasActivePointerInteraction()) {
@@ -450,103 +403,8 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 			deferUntilPointerReleased();
 			return;
 		}
-
-		// ── Cheap hash gate ────────────────────────────────────────────
-		// Skip the deep stringify when slide / element counts and ids
-		// match the previous snapshot. This catches the very common case
-		// where the effect re-runs but no real state shape changed.
-		//
-		// Both nonces are part of the hash because the counts alone cannot see
-		// a content-only edit, and a content-only edit is still an undo step:
-		//   - `pointerCommitNonce` covers a committed pointer interaction
-		//     (move / resize / adjust / on-canvas chart edit).
-		//   - `editCommitNonce` covers every other local commit, via the
-		//     `markDirty()` that each edit choke point already calls: inspector
-		//     fields, ribbon formatting, inline-text commits, table and theme
-		//     edits. Without it none of those armed Undo.
-		//   - `pointerReleaseNonce` covers a run this effect deferred behind an
-		//     active pointer interaction (a click-away commit; see
-		//     `usePointerReleaseWakeup`), which no other nonce re-opens.
-		// Opening the gate only costs a stringify; the serialized comparison
-		// below still rejects a commit that changed nothing, so a handler that
-		// calls `markDirty()` without touching the deck pushes no entry.
-		const cheapHash = `${pointerCommitNonce}|${editCommitNonce}|${pointerReleaseNonce}|${slides.length}|${activeSlideIndex}|${canvasSize.width}x${canvasSize.height}|${slides
-			.map((s) => `${s.id}:${s.elements.length}`)
-			.join('/')}`;
-		if (cheapHash === lastCheapHashRef.current) {
-			return;
-		}
-		const examinedKey = `${pointerCommitNonce}|${editCommitNonce}|${pointerReleaseNonce}|${canvasSize.width}x${canvasSize.height}`;
-		const settle = (): void => {
-			lastCheapHashRef.current = cheapHash;
-			lastExaminedRef.current = {
-				key: examinedKey,
-				slides,
-				templates: templateElementsBySlideId,
-				theme,
-				slideMasters,
-			};
-		};
-		const examined = lastExaminedRef.current;
-		if (
-			examined?.key === examinedKey &&
-			examined.slides === slides &&
-			examined.templates === templateElementsBySlideId &&
-			examined.theme === theme &&
-			examined.slideMasters === slideMasters
-		) {
-			// Only the slide index moved: skip cloning and serializing the deck,
-			// which made every slide change cost time in proportion to the deck.
-			const previous = lastHistorySnapshotRef.current;
-			if (previous && previous.activeSlideIndex !== activeSlideIndex) {
-				lastHistorySnapshotRef.current = { ...previous, activeSlideIndex };
-			}
-			lastCheapHashRef.current = cheapHash;
-			return;
-		}
-
-		const snapshot = buildHistorySnapshot();
-		// Document only: see `serializeDocument`. A slide selection reaches here
-		// (the cheap hash above deliberately still lets it through, so the gate
-		// cannot swallow a same-tick edit) and stops on this comparison instead of
-		// being reported as a mutation.
-		const serialized = serializeDocument(snapshot);
-		if (serialized === lastHistorySerializedRef.current) {
-			// Nothing about the deck moved, only the view. Keep the stored
-			// snapshot's index current so a later undo returns to the slide the
-			// user was actually editing, then stop: no dirty flag, no undo entry.
-			const previous = lastHistorySnapshotRef.current;
-			if (previous && previous.activeSlideIndex !== snapshot.activeSlideIndex) {
-				lastHistorySnapshotRef.current = {
-					...previous,
-					activeSlideIndex: snapshot.activeSlideIndex,
-				};
-			}
-			settle();
-			return;
-		}
-
-		const previousSnapshot = lastHistorySnapshotRef.current;
-		// Both snapshots are already isolated from live state; transfer ownership.
-		// A master added or removed with nothing else changed is no undo step either: the
-		// snapshot only records which masters exist because each one's theme part is recorded.
-		if (!previousSnapshot || differsOnlyInMasterSet(previousSnapshot, snapshot)) {
-			lastHistorySnapshotRef.current = snapshot;
-			lastHistorySerializedRef.current = serialized;
-			settle();
-			return;
-		}
-
-		// Reaching here means the deck genuinely differs from the last snapshot,
-		// which is the strongest "this document is dirty" signal there is: it is
-		// true even for an edit path that forgot to call `markDirty()`. The very
-		// first snapshot after a load takes the `!previousSnapshot` branch above
-		// and so never reports dirty.
-		onDirtyRef.current?.();
-		history.record(previousSnapshot, previousSnapshot.actionLabel);
-		lastHistorySnapshotRef.current = snapshot;
-		lastHistorySerializedRef.current = serialized;
-		settle();
+		tracker.examine(rendered);
+		// oxlint-disable-next-line react-hooks/exhaustive-deps -- `rendered` is a new object each render; its parts are listed
 	}, [
 		activeSlideIndex,
 		buildHistorySnapshot,
@@ -554,16 +412,15 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		canvasSize.width,
 		deferUntilPointerReleased,
 		editCommitNonce,
-		error,
 		hasActivePointerInteraction,
-		history,
-		loading,
 		pointerCommitNonce,
 		pointerReleaseNonce,
 		slides,
 		slideMasters,
 		templateElementsBySlideId,
 		theme,
+		tracker,
+		untracked,
 	]);
 
 	// -- Public API ---------------------------------------------------------
@@ -582,10 +439,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 			slides: nextSlides.map(cloneSlide),
 			...(afterTheme ? { theme: afterTheme } : {}),
 		};
-		recordExplicitSlideUpdate(history, lastHistorySnapshotRef.current, before, label);
-		lastHistorySnapshotRef.current = cloneHistorySnapshot(after);
-		lastHistorySerializedRef.current = serializeDocument(after);
-		isApplyingHistoryRef.current = false;
+		tracker.commit(before, after, label, nextEditNonce());
 	};
 
 	const commitSlides = (
@@ -604,10 +458,8 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 	}, []);
 
 	const markSaved = useCallback(() => {
-		const snapshot = buildHistorySnapshot();
-		lastHistorySnapshotRef.current = snapshot;
-		lastHistorySerializedRef.current = serializeDocument(snapshot);
-	}, [buildHistorySnapshot]);
+		tracker.saved(renderedRef.current.document, slidesRef?.current, editNonceRef.current);
+	}, [slidesRef, tracker]);
 
 	return {
 		commitSlides,

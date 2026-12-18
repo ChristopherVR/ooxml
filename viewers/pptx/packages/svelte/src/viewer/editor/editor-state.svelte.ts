@@ -699,11 +699,14 @@ export class EditorState {
 		// Undo in crop mode first commits the crop, so it is the step undone.
 		this.cropOps.commit();
 		restoreEditorSnapshot(this, this.history.undo(this.snapshot()));
+		// A nudge after Undo or Redo is a step of its own, not part of the one that was undone.
+		this.elementOps.resetNudge();
 	}
 
 	redo(): void {
 		this.cropOps.commit();
 		restoreEditorSnapshot(this, this.history.redo(this.snapshot()));
+		this.elementOps.resetNudge();
 	}
 
 	save(format?: PptxSaveFormat): Promise<Uint8Array> {

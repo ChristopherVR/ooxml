@@ -159,6 +159,7 @@ export function useViewerBuildingBlocksCore(
 
 	const history = useEditorHistory({
 		slides,
+		slidesRef: state.slidesRef,
 		sections: state.sections,
 		setSections: state.setSections,
 		canvasSize,

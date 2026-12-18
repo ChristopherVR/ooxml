@@ -1,5 +1,5 @@
 import { DEFAULT_EDITOR_HISTORY_DEPTH } from 'ooxml-ui/pptx';
-import type { PptxSlide } from 'pptx-viewer-core';
+import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createInitialViewerState, createStore } from '../state';
@@ -37,5 +37,33 @@ describe('vanilla editor history', () => {
 		ops.undo();
 		expect(ops.canRedo()).toBe(true);
 		expect(ops.redoLabel()).toBe('Move');
+	});
+
+	it.each(['undo', 'redo'] as const)('a nudge right after %s is its own step', (direction) => {
+		const element = { id: 'e1', type: 'shape', x: 10, y: 20, width: 30, height: 40 };
+		const store = createStore<ViewerState>({
+			...createInitialViewerState(),
+			slides: [{ id: 's1', rId: 'rId1', slideNumber: 1, elements: [element as PptxElement] }],
+			editable: true,
+		});
+		const ops = createEditorOps({ store, getHandler: () => null, onHistoryChange: vi.fn() });
+		const x = () => store.get().slides[0]?.elements[0]?.x;
+		const nudge = (dx: number) => {
+			ops.select('e1');
+			ops.nudgeSelected(dx, 0);
+		};
+		nudge(1);
+		ops.undo();
+		if (direction === 'redo') {
+			ops.redo();
+		}
+		const before = x() ?? 0;
+		nudge(5);
+		expect(x()).toBe(before + 5);
+		expect(ops.canRedo()).toBe(false);
+		ops.undo();
+		expect(x()).toBe(before);
+		ops.redo();
+		expect(x()).toBe(before + 5);
 	});
 });

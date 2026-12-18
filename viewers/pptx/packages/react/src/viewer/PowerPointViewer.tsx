@@ -844,6 +844,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		const restoreHistoryThemeRef = useRef<((theme: HistoryTheme) => void) | undefined>(undefined);
 		const history = useEditorHistory({
 			slides,
+			slidesRef: state.slidesRef,
 			canvasSize,
 			activeSlideIndex,
 			templateElementsBySlideId,
