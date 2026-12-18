@@ -111,6 +111,22 @@ describe('bounded Visio ShapeSheet formulas', () => {
 		expect(evaluateVisioFormula('-2^2', resolve)).toEqual(scalar(-4));
 		expect(evaluateVisioFormula('1e-3+2E-3', resolve)).toEqual(scalar(0.003));
 	});
+	it('compares by size before it compares for equality, as Visio 16 does', () => {
+		// Results of these formulas in a User cell of a 2 in wide shape, read through Visio's COM API.
+		for (const [formula, result] of [
+			['1=Width>1 in', 1],
+			['(1=2)>1', 0],
+			['1=2<3', 1],
+			['3>2=1', 1],
+			['2=2>1', 0],
+			['0<>1<2', 1],
+			['0<>1=0', 0],
+			['1=2=0', 1],
+			['3>2>1', 0],
+			['2+3=5', 1],
+		] as const)
+			expect(evaluateVisioFormula(formula, resolve), formula).toEqual(scalar(result));
+	});
 	it('analyzes unsupported static calls and flags redirection/dynamic references', () => {
 		const analysis = analyzeVisioFormula('GUARD(LOG(Width,Height))');
 		expect(analysis.guarded).toBe(true);
