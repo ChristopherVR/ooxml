@@ -200,8 +200,11 @@ message has keyboard focus.
   view and the forms are separate full-screen views.
 - **Times and zones.** Meetings store UTC instants plus the organizer's IANA zone. A repeat keeps
   the organizer's wall-clock time across daylight saving changes (`ooxml-core/teams` `calendar`,
-  `time-zone`; DST gaps move forward and repeated hours take the first); everything is rendered in
-  the viewer's zone. A repeat ends never, on a date (the end of that day on the organizer's device)
+  `time-zone`; generated occurrences in a DST gap move forward and repeated hours take the first).
+  Everything is rendered in the viewer's zone. In the meeting form, a manually entered start or
+  end in a [skipped local hour](https://www.nist.gov/pml/time-and-frequency-division/popular-links/daylight-saving-time-dst)
+  calls for a correction rather than silently scheduling a different time. A repeat ends never,
+  on a date (the end of that day on the organizer's device)
   or after N occurrences. The organizer can cancel or change one occurrence (Edit or Cancel on a
   repeating meeting asks "This event" or "All events in the series"); exceptions are keyed by the
   occurrence's original start and are voided when the series start or repeat changes. If two events

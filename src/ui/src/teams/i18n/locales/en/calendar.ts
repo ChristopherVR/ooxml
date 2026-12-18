@@ -39,6 +39,8 @@ export const enCalendar = {
 	'meeting.numberOfEvents': 'Number of events',
 	'meeting.onlyThisEvent': 'Only this event changes. The rest of the series stays as it is.',
 	'meeting.pickStartEnd': 'Pick a start and end.',
+	'meeting.skippedTime':
+		'A selected time does not occur in your time zone. Choose a different time.',
 	'meeting.repeat': 'Repeat',
 	'meeting.send': 'Send',
 	'meeting.start': 'Start',

@@ -34,7 +34,13 @@ function localDateTime(instant: number): LocalDateTime {
 
 function editLocalDateTime(current: LocalDateTime, text: string): LocalDateTime {
 	// A repeated clock time can name two instants. Keep the known one until the input changes.
-	return text === current.text ? current : { text, instant: new Date(text).getTime() };
+	if (text === current.text) return current;
+	const instant = new Date(text).getTime();
+	// Date rolls a skipped local time forward. Do not schedule a different time from the input.
+	return {
+		text,
+		instant: Number.isFinite(instant) && text.startsWith(toLocalInput(instant)) ? instant : NaN,
+	};
 }
 
 const repeatOption = (o: { value: string; label: string }, current: string) =>
@@ -168,7 +174,8 @@ export class TeamsMeetingDialog extends TeamsDialog {
 	 */
 	private repeatToStore(start: number): RepeatSelection {
 		const choice = this.repeatChoice;
-		if (choice.repeat !== 'monthly' || choice.monthlyBy !== 'weekday') return choice;
+		if (!Number.isFinite(start) || choice.repeat !== 'monthly' || choice.monthlyBy !== 'weekday')
+			return choice;
 		const fits = repeatOptions(start, this.zone(), this.i18n).map((o) => o.value);
 		return fits.includes(repeatValue(choice))
 			? choice
@@ -203,6 +210,11 @@ export class TeamsMeetingDialog extends TeamsDialog {
 		const start = this.startTime.instant;
 		const end = this.endTime.instant;
 		if (!this.meetingTitle.trim()) this.issue = this.t('meeting.addTitle');
+		else if (
+			(this.startTime.text && !Number.isFinite(start)) ||
+			(this.endTime.text && !Number.isFinite(end))
+		)
+			this.issue = this.t('meeting.skippedTime');
 		else if (!Number.isFinite(start) || !Number.isFinite(end))
 			this.issue = this.t('meeting.pickStartEnd');
 		else if (end <= start) this.issue = this.t('meeting.endAfterStart');

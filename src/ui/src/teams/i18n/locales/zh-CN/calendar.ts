@@ -40,6 +40,7 @@ export const zhCNCalendar: Record<keyof typeof enCalendar, string> = {
 	'meeting.numberOfEvents': '事件数',
 	'meeting.onlyThisEvent': '仅更改此事件。系列中的其余部分保持不变。',
 	'meeting.pickStartEnd': '请选择开始和结束时间。',
+	'meeting.skippedTime': '所选时间在你的时区中不存在。请选择其他时间。',
 	'meeting.repeat': '重复',
 	'meeting.send': '发送',
 	'meeting.start': '开始',

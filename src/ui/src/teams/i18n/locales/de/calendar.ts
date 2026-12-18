@@ -43,6 +43,8 @@ export const deCalendar: Record<keyof typeof enCalendar, string> = {
 	'meeting.onlyThisEvent':
 		'Nur dieser Termin wird geändert. Der Rest der Serie bleibt unverändert.',
 	'meeting.pickStartEnd': 'Wählen Sie Beginn und Ende aus.',
+	'meeting.skippedTime':
+		'Eine ausgewählte Uhrzeit gibt es in Ihrer Zeitzone nicht. Wählen Sie eine andere Uhrzeit.',
 	'meeting.repeat': 'Wiederholen',
 	'meeting.send': 'Senden',
 	'meeting.start': 'Beginn',

@@ -41,6 +41,8 @@ export const esCalendar: Record<keyof typeof enCalendar, string> = {
 	'meeting.numberOfEvents': 'Número de eventos',
 	'meeting.onlyThisEvent': 'Solo cambia este evento. El resto de la serie queda como está.',
 	'meeting.pickStartEnd': 'Elige un inicio y un fin.',
+	'meeting.skippedTime':
+		'Una de las horas seleccionadas no existe en tu zona horaria. Elige otra hora.',
 	'meeting.repeat': 'Repetir',
 	'meeting.send': 'Enviar',
 	'meeting.start': 'Inicio',
