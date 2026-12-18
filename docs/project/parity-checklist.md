@@ -4236,17 +4236,19 @@ installed Visio 16 build is used to check that saved files open without repair.
       exhaust the master proof, and fill and line edits pass container and list lookups that name
       their cells (`edit-replaced-formulas.test.ts`, `edit-formatting-lookups.test.ts`,
       `edit-master-review.test.ts`). Open: a `SETATREF` pin or size is refused (Visio writes the
-      value to the cell it names); format, style and page-size edits still refuse a cell whose own
-      formula reads other cells or is dynamic (`edit-formatting-cell-admission.ts`,
-      `edit-style-admission.ts`, `edit-page-size.ts`); a line weight or other cell that a
-      `CONTAINERSHEETREF(...)!` formula names is refused instead of recalculated, and so is a fill
-      or line that another part of the stencil shape copies (such as a frame or lane in chart
-      styles other than 1 to 3); moving the swimlane list or phase list of a cross-functional
-      flowchart is refused because a formula may read its master pin (`edit-master-move.ts`);
-      resizing refuses stencil geometry it cannot evaluate; an axis that a move leaves in place
-      keeps its formula, where `SetCenter` drops it; and a cache kept with `FORMULA_STALE` stays
-      out of date until Visio recalculates. Master-defined cells are not read through master
-      inheritance.
+      value to the cell it names); a pin, size, angle or local pin with `BOUND` limits is refused
+      (Visio writes the value into the first argument and applies the limits, or drops a nested
+      `BOUND`); a handle resize is refused when a pin it leaves in place holds a formula that may
+      read anything; format, style and page-size edits still refuse a cell whose own formula reads
+      other cells or is dynamic (`edit-formatting-cell-admission.ts`, `edit-style-admission.ts`,
+      `edit-page-size.ts`); a line weight or other cell that a `CONTAINERSHEETREF(...)!` formula
+      names is refused instead of recalculated, and so is a fill or line that another part of the
+      stencil shape copies (such as a frame or lane in chart styles other than 1 to 3); moving the
+      swimlane list or phase list of a cross-functional flowchart is refused because a formula may
+      read its master pin (`edit-master-move.ts`); resizing refuses stencil geometry it cannot
+      evaluate; an axis that a move leaves in place keeps its formula, where `SetCenter` drops it;
+      and a cache kept with `FORMULA_STALE` stays out of date until Visio recalculates.
+      Master-defined cells are not read through master inheritance.
 - [x] **P1** `.vsdm`, `.vstx` and `.vstm` open as drawings and `.vssm` for its masters; an edit
       keeps the VBA project byte for byte, saves a template as a drawing and removes a
       standard signature with a notice (`package-kind.ts`, `package-kinds.test.ts`).

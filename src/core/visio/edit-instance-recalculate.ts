@@ -320,18 +320,28 @@ export function recalculateInstanceCaches(
 	return { writes, pinned };
 }
 
-/** Whether a cell's effective formula is one this editor may replace with a local value. */
-export function assertOverridable(cell: InstanceCell | undefined, what: string): void {
+/**
+ * Whether a cell's effective formula is one this editor may replace with a local value, or with
+ * `replacement` (a control handle's, which keeps the limits of its `BOUND`).
+ */
+export function assertOverridable(
+	cell: InstanceCell | undefined,
+	what: string,
+	replacement = '',
+): void {
 	if (!cell) return;
 	const node = effectiveNode(cell);
 	if (node?.hasAttribute('E')) fail('UNSUPPORTED_INSTANCE_EDIT', `${what} has an error value.`);
 	const source = effectiveFormula(cell);
 	if (!source) return;
+	const keepsLimits = /^\s*BOUND\(/i.test(replacement);
 	let guarded: boolean;
 	try {
-		guarded = analyzeVisioFormula(source).guarded;
+		const analysis = analyzeVisioFormula(source);
+		// A constant in place of BOUND would leave its limits.
+		guarded = analysis.guarded || (analysis.bounded && !keepsLimits);
 	} catch {
-		guarded = /\bGUARD\s*\(/i.test(source);
+		guarded = (keepsLimits ? /\bGUARD\s*\(/i : /\b(?:GUARD|BOUND)\s*\(/i).test(source);
 	}
 	if (guarded) fail('EDIT_PROTECTED_CELL', `${what} is protected by the stencil shape.`);
 }

@@ -231,6 +231,7 @@ export function visioCellDependsOn(
 export function createVisioDependencyQuery(
 	roots: ReadonlyMap<string, Element>,
 	options: VisioRecalculationOptions = {},
+	replaced = false,
 ): (source: VisioCellKey, targets: readonly VisioCellKey[]) => boolean {
 	const cells = indexCells(roots, { scope: 'affected', storedSheets: true, ...options });
 	const maxSteps = bound(options.maxSteps, 100_000);
@@ -267,6 +268,11 @@ export function createVisioDependencyQuery(
 			seen.add(id);
 			if (seen.size > maxSteps) fail('LIMIT_FORMULA_STEPS', 'Dependency analysis limit exceeded.');
 			const item = cells.get(id);
+			// A cell the edit replaces counts as reached, whatever its formula is.
+			if (replaced && wanted.has(id) && item?.formula && !item.node?.hasAttribute('E')) {
+				found = true;
+				continue;
+			}
 			if (!item || item.unsafe || item.node?.hasAttribute('E')) return false;
 			if (
 				item.formula &&

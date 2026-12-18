@@ -83,7 +83,8 @@ export function commitSheetCells(
 ): readonly string[] {
 	const root = roots.get(pageId)!;
 	const sheet = scope.root;
-	for (const write of writes) assertOverridable(write.cell, write.cell.names[0] ?? 'The cell');
+	for (const write of writes)
+		assertOverridable(write.cell, write.cell.names[0] ?? 'The cell', write.formula);
 	const overrides = new Map(writes.map((write) => [write.cell, write.value] as const));
 	const { writes: caches } = recalculateInstanceCaches(scope, overrides, check);
 	const changed = new Map<string, Set<string>>();

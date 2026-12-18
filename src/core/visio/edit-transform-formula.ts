@@ -15,7 +15,9 @@ export function editableTransformCell(
 	options: VisioRecalculationOptions = {},
 ): void {
 	const formula = executableCellFormula(attribute(node, 'F'));
-	if (!formula || !analyzeVisioFormula(formula).references.length) return editableCell(node);
+	const analysis = formula ? analyzeVisioFormula(formula) : undefined;
+	// `editableCell` refuses BOUND whatever it reads.
+	if (!analysis?.references.length || analysis.bounded) return editableCell(node);
 	const evaluate = createVisioCellEvaluator(
 		indexCells(roots, { ...options, check }),
 		{ ...options, check },

@@ -151,6 +151,8 @@ export interface VisioFormulaAnalysis {
 	 */
 	opaque: boolean;
 	guarded: boolean;
+	/** Holds a `BOUND` call: a new value must stay inside its limits. */
+	bounded: boolean;
 	/** The functions that made the formula dynamic: what the recalculation decides how to follow. */
 	dynamicCalls: string[];
 }
@@ -208,7 +210,8 @@ export function analyzeVisioFormula(
 		dynamicCalls = new Set<string>();
 	let unsafe = false,
 		opaque = false,
-		guarded = false;
+		guarded = false,
+		bounded = false;
 	traverse(ast, limits, (node, sourceCall) => {
 		if (node.kind === 'reference')
 			references.set(
@@ -263,6 +266,7 @@ export function analyzeVisioFormula(
 			)
 				opaque = true;
 			if (node.name === 'GUARD') guarded = true;
+			if (node.name === 'BOUND') bounded = true;
 		}
 	});
 	const result: VisioFormulaAnalysis = {
@@ -271,6 +275,7 @@ export function analyzeVisioFormula(
 		dynamic: unsafe,
 		opaque,
 		guarded,
+		bounded,
 		dynamicCalls: [...dynamicCalls],
 	};
 	if (canCache) {

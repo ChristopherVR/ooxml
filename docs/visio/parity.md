@@ -1815,12 +1815,17 @@ documentation and is not yet checked against Visio.
 
 ### Plain edits replace formulas as Visio does, 2026-12-19
 
-Moving or resizing an ordinary page shape writes the new pin or size in place of the formula the
-cell held, also when that formula reads other sheets or calls a function the editor cannot run, and
-recalculates the cells that read it. A `GUARD` around the whole formula and `SETATREF` still refuse
-the edit. Visio 16 (build 20625) did the same with `Shape.SetCenter`, and the saved values match it
-cell for cell (`scripts/office/visio/record-visio-replaced-formulas.ps1`). One difference: an axis
-whose position does not change keeps its formula here.
+Moving an ordinary page shape, or resizing it with a handle or by its size, writes the new pin or
+size in place of the formula the cell held, also when that formula reads other sheets, calls a
+function the editor cannot run or holds a `GUARD` inside a larger expression, and recalculates the
+cells that read it, on other pages too. A `GUARD` around the whole formula and `SETATREF` still
+refuse the edit. Visio 16 (build 20625) did the same with `Shape.SetCenter` and `Shape.Resize`, and
+the saved values match it (`scripts/office/visio/record-visio-replaced-formulas.ps1`). One
+difference: an axis whose position does not change keeps its formula here.
+
+A pin, size, rotation or local pin with `BOUND` limits refuses a plain edit. Visio puts the new
+value in the first argument of a `BOUND` that is the whole formula and applies the limits
+(`BOUND(3 in,0,FALSE,0 in,2.5 in)` gives 2.5 in), and drops a `BOUND` inside a larger expression.
 
 Moving a stencil shape no longer builds the effective cells of every other instance: an instance
 whose own, master and style formulas read no other sheet cannot follow the edit. The proof budgets
@@ -1828,7 +1833,8 @@ are unchanged. A movement or size lock that no sheet mentions counts as off, Vis
 
 Fill, line and text formatting passes formulas such as `CONTAINERSHEETREF(1)!User.Style`,
 `DEPENDSON(cell)` and `SETF(GetRef(cell), LISTMEMBERCOUNT())`, whose cells are spelled out even
-though the sheet is found at run time, unless they name a cell the edit changes. A stencil shape is
+though the sheet is found at run time, unless they name a cell the edit changes or take it from a
+theme function (`THEMEVAL` reads the Quick Style cells unnamed). A stencil shape is
 refused as a whole when another of its parts inherits a formula that reads a formatted cell. The
 parts of a cross-functional flowchart do this with the fill in styles other than 1 to 3, where
 Visio changes `User.FillForegnd` with it and the saved value would have stayed as it was.

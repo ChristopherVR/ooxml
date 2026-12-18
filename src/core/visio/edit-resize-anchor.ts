@@ -7,16 +7,17 @@ import {
 	resizeGeometry,
 	editableCell,
 	guardedCell,
+	replaceableCell,
 	setCell,
 	isLineSheet,
 } from './edit-geometry-admission';
-import { indexCells, key, type IndexedCell } from './edit-recalculate-index';
+import { indexCells, indexContext, key, type IndexedCell } from './edit-recalculate-index';
 import { createVisioCellEvaluator } from './edit-recalculate-values';
 import { parseVisioFormula, analyzeVisioFormula, visioFormulaCachedValue } from './formula';
 import { transform } from './geometry';
 import { attribute, children, VISIO_NS, VISIO_LEGACY_NS } from './sheet';
 import { visioAnchoredResizeGeometry } from './resize-anchor';
-import { fail } from './package-common';
+import { fail, VisioPackageError } from './package-common';
 import { localGroupResize, planGroupResize } from './edit-group-resize';
 import {
 	assertCanonicalResizeCells,
@@ -26,6 +27,36 @@ import {
 } from './edit-resize-plan';
 
 type Resize = Extract<VisioGeometryEdit, { type: 'resize-shape' }>;
+/**
+ * A size or pin whose formula cannot be followed here (a page sheet's cell, a container lookup)
+ * counts as the value it was saved and drawn with: where the edit changes the cell, the formula
+ * goes. Returns the cells whose formula may read cells it does not name.
+ */
+function savedValuesOfUnfollowed(
+	graph: Map<string, IndexedCell>,
+	ids: readonly string[],
+	evaluator: (graph: ReadonlyMap<string, IndexedCell>) => (id: string) => unknown,
+): string[] {
+	const unproven: string[] = [];
+	for (const cellId of ids) {
+		const item = graph.get(cellId);
+		if (!item?.formula) continue;
+		try {
+			evaluator(graph)(cellId);
+		} catch (error) {
+			if (
+				!(error instanceof VisioPackageError) ||
+				!/^EDIT_UNSUPPORTED_(?:DEPENDENCY|FORMULA)$/.test(error.code)
+			)
+				throw error;
+			const { formula: _formula, refusal: _refusal, ...saved } = item;
+			graph.set(cellId, { ...saved, unsafe: false });
+			if (item.opaque) unproven.push(cellId);
+		}
+	}
+	return unproven;
+}
+
 /** All source and proposed caches are evaluated before writing either geometry or dependent caches. */
 export function resizeVisioShapeAtAnchor(
 	roots: ReadonlyMap<string, Element>,
@@ -68,6 +99,11 @@ export function resizeVisioShapeAtAnchor(
 		...(group ? { groupResizeShapes: group.shapes } : {}),
 	});
 	const id = (cell: string) => key({ pageId: edit.pageId, shapeId: edit.shapeId, cell });
+	const unproven = savedValuesOfUnfollowed(
+		graph,
+		['Width', 'Height', 'PinX', 'PinY'].map(id),
+		(cells) => createVisioCellEvaluator(cells, { check, glueShapes }, true),
+	);
 	const source = createVisioCellEvaluator(graph, { check, glueShapes }, true);
 	const read = (name: string, fallback?: number): number =>
 		graph.has(id(name)) ? source(id(name)).value : numeric(local.get(name), fallback);
@@ -134,7 +170,7 @@ export function resizeVisioShapeAtAnchor(
 	] as const)
 		if (value !== old) {
 			if (locked) fail('EDIT_PROTECTED_CELL', `Lock${name} prevents this operation.`);
-			writable(name);
+			replaceableCell(local.get(name));
 			writes.push({ name, value });
 		}
 	const changedDimensions = writes.map((write) => id(write.name));
@@ -149,10 +185,21 @@ export function resizeVisioShapeAtAnchor(
 			(dimensionClosure.has(id(name)) && !guardedCell(local.get(name)))
 		) {
 			if (!close(value, old)) unlocked(name === 'PinX' ? 'LockMoveX' : 'LockMoveY');
-			writable(name);
+			replaceableCell(local.get(name));
 			writes.push({ name, value: close(value, old) ? old : value });
 		}
+	// A formula goes only with the value the edit changes; one that may follow the edit cannot stay.
+	for (const cellId of unproven)
+		if (
+			!writes.some(
+				(write) => id(write.name) === cellId && write.value !== numeric(local.get(write.name)),
+			)
+		)
+			fail('EDIT_UNSUPPORTED_DEPENDENCY', 'The size or pin follows cells that cannot be proven.');
 	const projected = new Map(graph);
+	// The copy keeps the page names, so a reader on another page is recalculated too.
+	const context = indexContext(graph);
+	const pages = context ? { context } : {};
 	const writeId = (write: Write) =>
 		key({ pageId: edit.pageId, shapeId: attribute(write.shape ?? shape, 'ID')!, cell: write.name });
 	const install = (write: Write): void => {
@@ -199,7 +246,7 @@ export function resizeVisioShapeAtAnchor(
 			install(write);
 		}
 	}
-	const projectedPins = createVisioCellEvaluator(projected, { check });
+	const projectedPins = createVisioCellEvaluator(projected, { check, ...pages });
 	for (const pin of guardedPins)
 		if (!close(projectedPins(id(pin.name)).value, pin.value))
 			fail(
@@ -224,7 +271,7 @@ export function resizeVisioShapeAtAnchor(
 				'UNSUPPORTED_GEOMETRY_EDIT',
 				'Affected text fields need native display-cache regeneration.',
 			);
-	const evaluate = createVisioCellEvaluator(projected, { check }),
+	const evaluate = createVisioCellEvaluator(projected, { check, ...pages }),
 		values = new Map<string, number>();
 	for (const cellId of affected) {
 		if (graph.has(cellId)) source(cellId);

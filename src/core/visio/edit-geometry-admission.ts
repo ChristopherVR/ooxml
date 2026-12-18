@@ -30,6 +30,12 @@ export function guardedCell(node: Element | undefined): boolean {
 	const source = executableCellFormula(attribute(node, 'F'));
 	return !!(source && analyzeVisioFormula(source).guarded);
 }
+/**
+ * Visio writes a new value into the first argument of `BOUND` and applies its limits. The editor
+ * does not rewrite the call yet, and a constant in its place would leave the limits.
+ */
+const failBounded = (): never =>
+	fail('EDIT_PROTECTED_CELL', 'A cell with BOUND limits cannot be overwritten.');
 export function editableCell(
 	node: Element | undefined,
 	resolve?: (reference: VisioFormulaReference) => VisioFormulaValue,
@@ -42,6 +48,7 @@ export function editableCell(
 	const formula = executableCellFormula(source);
 	if (!formula) return;
 	const analysis = analyzeVisioFormula(formula);
+	if (analysis.bounded) failBounded();
 	if (
 		analysis.guarded ||
 		analysis.dynamic ||
@@ -58,11 +65,12 @@ export function editableCell(
 	);
 }
 /**
- * A cell that a plain edit overwrites with a constant. Visio drops whatever formula the cell had,
- * including references to other sheets and functions this editor cannot run; only a `GUARD` around
- * the whole formula keeps it, and `SETATREF` sends the value to another cell (measured on Visio 16
- * with `Shape.SetCenter` and `Shape.Resize`). The old formula goes, so it needs no evaluation:
- * the cells that read this one are recalculated from the new value.
+ * A cell that a plain edit overwrites with a constant. Visio drops the formula the cell had,
+ * including references to other sheets, functions this editor cannot run and a `GUARD` inside a
+ * larger expression. Only a `GUARD` around the whole formula keeps it, `SETATREF` sends the value
+ * to another cell, and `BOUND` takes it as its first argument. Recorded from Visio 16 for PinX with
+ * `Shape.SetCenter` and for Width with `Shape.Resize` (`edit-replaced-formulas.test.ts`). The old
+ * formula goes, so it needs no evaluation: what reads this cell is recalculated from the new value.
  */
 export function replaceableCell(node: Element | undefined): void {
 	if (!node) return;
@@ -73,9 +81,11 @@ export function replaceableCell(node: Element | undefined): void {
 	const formula = executableCellFormula(source);
 	if (!formula) return;
 	const ast = parseVisioFormula(formula, { qualified: true });
+	const analysis = analyzeVisioFormula(ast);
+	if (analysis.bounded) failBounded();
 	if (
 		(ast.kind === 'call' && ast.name === 'GUARD') ||
-		analyzeVisioFormula(ast).dynamicCalls.some((name) => name.startsWith('SETATREF'))
+		analysis.dynamicCalls.some((name) => name.startsWith('SETATREF'))
 	)
 		fail('EDIT_PROTECTED_CELL', 'GUARD and SETATREF cells cannot be overwritten.');
 }
@@ -358,12 +368,11 @@ export function resizeGeometry(
 				const analysis = analyzeVisioFormula(formula);
 				if (!analysis.references.length && numeric(node) === 0) continue;
 				const cell = `Geometry${Number(attribute(section, 'IX') ?? '0') + 1}.${attribute(node, 'N')}${attribute(row, 'IX')}`;
-				depends ??= createVisioDependencyQuery(roots, {
-					check,
-					lineEditShapes,
-					glueShapes,
-					groupResizeShapes,
-				});
+				depends ??= createVisioDependencyQuery(
+					roots,
+					{ check, lineEditShapes, glueShapes, groupResizeShapes },
+					true,
+				);
 				if (
 					!depends(
 						{ pageId: edit.pageId, shapeId: edit.shapeId, cell },
