@@ -42,11 +42,12 @@ export interface VbaDebugLocal extends VbaDebugValue {
 /**
  * Why an expression has no value: `syntax` (not one expression, or a compile error), `name`
  * (`name` is not a scalar local or a constant of the paused frame), `runtime` (a VBA error),
- * `limit` (out of time), `type` (the result is an object, array or record) or `frame` (a
- * breakpoint's condition in a synchronous property, which has already returned).
+ * `limit` (out of time), `type` (the result is an object, array or record), `frame` (a
+ * breakpoint's condition in a synchronous property, which has already returned) or `statement`
+ * (Immediate code that does more than print while the run is paused).
  */
 export interface VbaEvaluationError {
-	readonly reason: 'syntax' | 'name' | 'runtime' | 'limit' | 'type' | 'frame';
+	readonly reason: 'syntax' | 'name' | 'runtime' | 'limit' | 'type' | 'frame' | 'statement';
 	readonly name?: string;
 	readonly number?: number;
 	readonly description?: string;
@@ -233,7 +234,8 @@ function evaluationError(value: unknown, meter: WireMeter): VbaEvaluationError {
 		reason !== 'runtime' &&
 		reason !== 'limit' &&
 		reason !== 'type' &&
-		reason !== 'frame'
+		reason !== 'frame' &&
+		reason !== 'statement'
 	)
 		invalid();
 	if (number !== undefined && (typeof number !== 'number' || !Number.isSafeInteger(number)))

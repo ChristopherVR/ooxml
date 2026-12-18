@@ -105,8 +105,14 @@ class WorkerSession {
 				return;
 			case 'evaluate': {
 				const frame = this.#paused?.stack[message.frame];
+				const evaluator = this.#loaded?.evaluator;
+				const { code } = message;
 				const results =
-					(frame && (await this.#loaded?.evaluator?.evaluate(message.code, frame))) ?? [];
+					!frame || !evaluator
+						? []
+						: message.print
+							? [await evaluator.print(code.join('\n'), frame, (text) => this.#debug(text))]
+							: await evaluator.evaluate(code, frame);
 				this.#post({ type: 'evaluated', id: message.id, results });
 				return;
 			}

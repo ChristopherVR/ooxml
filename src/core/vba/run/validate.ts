@@ -227,6 +227,7 @@ export function parsePageMessage(data: unknown): VbaPageMessage {
 				id: counter(m.id, 'id'),
 				frame: frameIndex(m.frame),
 				code: evaluationCode(m.code, meter),
+				...(flag(m.print, 'Print') ? { print: true as const } : {}),
 			};
 		case 'reset':
 			return { type: 'reset', id: counter(m.id, 'id') };

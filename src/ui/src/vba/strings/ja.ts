@@ -101,6 +101,8 @@ export const vbaStringsJa: VbaUiStrings = {
 	editCondition: 'ブレークポイントの条件を編集',
 	conditionFailed: '{line} 行目の条件を確認できなかったため、マクロを一時停止しました。{reason}',
 	evaluateFrame: 'プロシージャは既に終了していました。',
+	evaluateStatement:
+		'マクロの一時停止中、このウィンドウでは値の出力のみ可能です。? と式を使用してください。',
 	runSub: 'Sub の実行',
 	runShortcut: 'Sub の実行 (F5)',
 	reset: 'リセット',
@@ -160,7 +162,8 @@ export const vbaStringsJa: VbaUiStrings = {
 	severityInfo: '情報',
 	moreProblems: 'ほかに {count} 件の問題があります (一覧には表示されません)。',
 	immediateInput: 'イミディエイト ステートメント',
-	immediatePlaceholder: 'ステートメント、または ? と式を入力して Enter キーを押します',
+	immediatePlaceholder:
+		'ステートメント、または ? と式を入力して Enter キーを押します。Shift+Enter で行を追加します。',
 	resizeExplorer: 'プロジェクト エクスプローラーのサイズを変更',
 	resizeBottom: '下部ウィンドウのサイズを変更',
 	hidePanel: 'ウィンドウを非表示',

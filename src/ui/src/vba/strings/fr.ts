@@ -104,6 +104,8 @@ export const vbaStringsFr: VbaUiStrings = {
 	conditionFailed:
 		'La macro est suspendue, car la condition de la ligne {line} n’a pas pu être vérifiée. {reason}',
 	evaluateFrame: 'La procédure était déjà terminée.',
+	evaluateStatement:
+		'Lorsqu’une macro est suspendue, cette fenêtre affiche uniquement des valeurs. Utilisez ? suivi d’une expression.',
 	runSub: 'Exécuter Sub',
 	runShortcut: 'Exécuter Sub (F5)',
 	reset: 'Réinitialiser',
@@ -165,7 +167,8 @@ export const vbaStringsFr: VbaUiStrings = {
 	severityInfo: 'Information',
 	moreProblems: '{count} autres problèmes ne sont pas listés.',
 	immediateInput: "Instruction d'exécution",
-	immediatePlaceholder: 'Tapez une instruction, ou ? et une expression, puis appuyez sur Entrée',
+	immediatePlaceholder:
+		'Tapez une instruction, ou ? et une expression, puis appuyez sur Entrée. Maj+Entrée ajoute une ligne.',
 	resizeExplorer: "Redimensionner l'Explorateur de projets",
 	resizeBottom: 'Redimensionner le volet inférieur',
 	hidePanel: 'Masquer le volet',

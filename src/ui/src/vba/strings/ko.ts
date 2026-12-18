@@ -99,6 +99,8 @@ export const vbaStringsKo: VbaUiStrings = {
 	editCondition: '중단점 조건 편집',
 	conditionFailed: '{line}행의 조건을 확인할 수 없어 매크로를 일시 중지했습니다. {reason}',
 	evaluateFrame: '프로시저가 이미 끝났습니다.',
+	evaluateStatement:
+		'매크로가 일시 중지된 동안 이 창에서는 값만 출력할 수 있습니다. ?와 식을 사용하세요.',
 	runSub: 'Sub 실행',
 	runShortcut: 'Sub 실행 (F5)',
 	reset: '재설정',
@@ -158,7 +160,8 @@ export const vbaStringsKo: VbaUiStrings = {
 	severityInfo: '정보',
 	moreProblems: '{count}개의 문제가 더 있지만 표시되지 않습니다.',
 	immediateInput: '직접 실행 문',
-	immediatePlaceholder: '문을 입력하거나 ?와 식을 입력한 다음 Enter 키를 누르세요',
+	immediatePlaceholder:
+		'문을 입력하거나 ?와 식을 입력한 다음 Enter 키를 누르세요. Shift+Enter로 줄을 추가합니다.',
 	resizeExplorer: '프로젝트 탐색기 크기 조정',
 	resizeBottom: '아래쪽 창 크기 조정',
 	hidePanel: '창 숨기기',

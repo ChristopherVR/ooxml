@@ -416,8 +416,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       design; macros that depend on them do not run.
 - [ ] **P2** VBA document modules cannot be added, renamed or removed (they follow their sheet or
       document). Immediate uses live state for direct public standard-module calls with literal
-      arguments and selected scalar reads and writes. Compound expressions and multi-line input
-      still use a fresh program. `WithEvents` on product objects is not wired, and locked
+      arguments and selected scalar reads and writes. While a macro is paused, compound and
+      multi-line `?` and `Debug.Print` input reads copies of the selected frame's scalars;
+      assignments and calls are refused there. Other compound expressions and multi-line
+      input still use a fresh program. `WithEvents` on product objects is not wired, and locked
       projects are never unlocked (their macros still run).
 
 ## Excel

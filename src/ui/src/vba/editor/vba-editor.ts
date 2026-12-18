@@ -1,6 +1,7 @@
 import type { PropertyValues } from 'lit';
 import type { VbaEditorModule } from '../types';
 import { debugKey, EditorDebugger, type DebugAction } from './debugger';
+import { evaluationMessage } from './debug-panel';
 import { renderBottom } from './editor-bottom';
 import { VbaEditorBase, VBA_EDITOR_EVENTS } from './editor-base';
 import { renderSide, renderToolbar, type Problem } from './editor-panels';
@@ -108,6 +109,12 @@ export class OfficeUiVbaEditor extends VbaEditorBase {
 		);
 	}
 
+	/** A paused macro holds the session, so the host could only answer after it ends. */
+	private async printPaused(text: string): Promise<void> {
+		const error = await this.debug.print(text).catch(() => undefined);
+		if (error) this.appendImmediate(evaluationMessage(error, this.t));
+	}
+
 	protected override debugShortcut(event: KeyboardEvent): boolean {
 		const action = debugKey(event);
 		if (!action || !this.debuggerEnabled) return false;
@@ -204,9 +211,10 @@ export class OfficeUiVbaEditor extends VbaEditorBase {
 					if (id) this.openModule(id, line);
 				},
 				immediateKey: (event) =>
-					this.immediateLog.onKey(event, (text) =>
-						this.fire(VBA_EDITOR_EVENTS.immediate, { text }),
-					),
+					this.immediateLog.onKey(event, (text) => {
+						if (this.debug.snapshot) void this.printPaused(text);
+						else this.fire(VBA_EDITOR_EVENTS.immediate, { text });
+					}),
 			},
 		);
 		return renderEditorView({

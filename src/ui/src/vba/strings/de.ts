@@ -105,6 +105,8 @@ export const vbaStringsDe: VbaUiStrings = {
 	conditionFailed:
 		'Das Makro wurde angehalten, weil die Bedingung in Zeile {line} nicht geprüft werden konnte. {reason}',
 	evaluateFrame: 'Die Prozedur war bereits beendet.',
+	evaluateStatement:
+		'Während ein Makro angehalten ist, gibt dieses Fenster nur Werte aus. Verwenden Sie ? und einen Ausdruck.',
 	runSub: 'Sub ausführen',
 	runShortcut: 'Sub ausführen (F5)',
 	reset: 'Zurücksetzen',
@@ -165,7 +167,8 @@ export const vbaStringsDe: VbaUiStrings = {
 	severityInfo: 'Information',
 	moreProblems: '{count} weitere Probleme werden nicht aufgeführt.',
 	immediateInput: 'Direktanweisung',
-	immediatePlaceholder: 'Anweisung oder ? und einen Ausdruck eingeben, dann Eingabetaste drücken',
+	immediatePlaceholder:
+		'Anweisung oder ? und einen Ausdruck eingeben, dann Eingabetaste drücken. Umschalt+Eingabe fügt eine Zeile hinzu.',
 	resizeExplorer: 'Größe des Projekt-Explorers ändern',
 	resizeBottom: 'Größe des unteren Bereichs ändern',
 	hidePanel: 'Bereich ausblenden',

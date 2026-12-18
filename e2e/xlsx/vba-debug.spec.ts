@@ -101,6 +101,15 @@ for (const framework of FRAMEWORKS)
 		await page.keyboard.press('Enter');
 		const watched = watches.getByRole('row', { name: /subtotal \+ fee/ });
 		await expect(watched).toContainText('False');
+		await ide.getByRole('tab', { name: 'Immediate' }).click();
+		const immediate = ide.getByRole('textbox', { name: 'Immediate statement' });
+		await immediate.fill('?subtotal * 2');
+		await immediate.press('Shift+Enter');
+		await immediate.pressSequentially('?fee + 1000');
+		await immediate.press('Enter');
+		await expect(ide.getByRole('log')).toContainText(/240\s*1015/);
+		await ide.getByRole('button', { name: 'Clear Immediate window' }).click();
+		await ide.getByRole('tab', { name: 'Watches' }).click();
 		await page.keyboard.press('Control+Shift+F8');
 		await expect(current).toHaveText('9');
 		await expect(watches).toContainText('135');

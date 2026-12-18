@@ -38,6 +38,7 @@ function display(local: VbaDebugValue) {
 export function evaluationMessage(error: VbaEvaluationError, t: VbaTranslate): string {
 	const { reason, name = '', number = 0, description = '' } = error;
 	if (reason === 'name') return t('evaluateName', { name });
+	if (reason === 'statement') return t('evaluateStatement');
 	if (reason === 'frame') return t('evaluateFrame');
 	if (reason === 'limit') return t('evaluateLimit');
 	if (reason === 'type') return t('evaluateType');

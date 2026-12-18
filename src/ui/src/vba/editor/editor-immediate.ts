@@ -1,9 +1,9 @@
 /**
  * The Immediate window: Debug.Print output streamed from the host, and an input line whose
- * statements (`?expr`, `x = 1`) the host evaluates. The log is a list of line elements appended as
+ * statements (`?expr`, `x = 1`) the host evaluates. Shift+Enter or Ctrl+Enter adds a line. The log is a list of line elements appended as
  * output arrives (a screen reader hears only the new lines), at most {@link IMMEDIATE_LINES} of
- * them, each cut at {@link IMMEDIATE_LINE_LENGTH} characters. Up and Down in the input recall
- * earlier statements.
+ * them, each cut at {@link IMMEDIATE_LINE_LENGTH} characters. Up in the input's first line and
+ * Down in its last recall earlier statements.
  *
  * @module vba/editor/editor-immediate
  */
@@ -17,6 +17,15 @@ export const IMMEDIATE_LINE_LENGTH = 1024;
 
 const clip = (line: string) =>
 	line.length > IMMEDIATE_LINE_LENGTH ? `${line.slice(0, IMMEDIATE_LINE_LENGTH)}…` : line;
+
+/** Lines the input grows to before it scrolls. */
+const INPUT_ROWS = 6;
+
+/** Set the input's text, or only fit its height to the text typed. */
+function fill(input: HTMLTextAreaElement, text = input.value): void {
+	if (text !== input.value) input.value = text;
+	input.rows = Math.min(INPUT_ROWS, text.split('\n').length);
+}
 
 export class ImmediateLog {
 	/** The lines shown, oldest first (kept here too, so output before the first render is not lost). */
@@ -72,24 +81,35 @@ export class ImmediateLog {
 
 	/** The input line's keys: Enter sends a statement; Up and Down recall earlier ones. */
 	onKey(event: KeyboardEvent, send: (text: string) => void): void {
-		const input = event.target as HTMLInputElement;
+		const input = event.target as HTMLTextAreaElement;
 		if (event.isComposing) return;
 		if (event.key === 'Enter') {
+			if (event.shiftKey) return;
 			event.preventDefault();
+			if (event.ctrlKey) {
+				if (input.readOnly) return;
+				input.setRangeText('\n', input.selectionStart, input.selectionEnd, 'end');
+				return fill(input);
+			}
 			const text = input.value;
 			if (!text.trim() || input.readOnly) return;
 			this.recalled.push(text);
 			this.recall = -1;
-			input.value = '';
+			fill(input, '');
 			this.append(text, true);
 			send(text);
 		} else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && this.recalled.length) {
+			const edge =
+				event.key === 'ArrowUp'
+					? input.value.slice(0, input.selectionStart)
+					: input.value.slice(input.selectionEnd);
+			if (edge.includes('\n')) return;
 			event.preventDefault();
 			const last = this.recalled.length - 1;
 			if (event.key === 'ArrowUp')
 				this.recall = this.recall < 0 ? last : Math.max(0, this.recall - 1);
 			else this.recall = this.recall < 0 || this.recall >= last ? -1 : this.recall + 1;
-			input.value = this.recall < 0 ? '' : (this.recalled[this.recall] ?? '');
+			fill(input, this.recall < 0 ? '' : (this.recalled[this.recall] ?? ''));
 		}
 	}
 }
@@ -109,8 +129,8 @@ export function renderImmediate(
 		></div
 		><div class="immediate-input"
 			><span class="prompt" aria-hidden="true">&gt;</span
-			><input
-				type="text"
+			><textarea
+				rows="1"
 				autocomplete="off"
 				spellcheck="false"
 				aria-label=${t('immediateInput')}
@@ -119,7 +139,9 @@ export function renderImmediate(
 				?readonly=${!!disabledReason}
 				aria-disabled=${disabledReason ? 'true' : nothing}
 				@keydown=${onKey}
-			/>${
+				@input=${(event: Event) => fill(event.currentTarget as HTMLTextAreaElement)}
+			></textarea
+			>${
 				disabledReason
 					? html`<span id="immediate-reason" class="reason">${disabledReason}</span>`
 					: nothing

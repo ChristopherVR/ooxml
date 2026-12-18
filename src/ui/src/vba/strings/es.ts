@@ -104,6 +104,8 @@ export const vbaStringsEs: VbaUiStrings = {
 	conditionFailed:
 		'La macro se pausó porque no se pudo comprobar la condición de la línea {line}. {reason}',
 	evaluateFrame: 'El procedimiento ya había terminado.',
+	evaluateStatement:
+		'Mientras una macro está en pausa, esta ventana solo muestra valores. Usa ? y una expresión.',
 	runSub: 'Ejecutar Sub',
 	runShortcut: 'Ejecutar Sub (F5)',
 	reset: 'Restablecer',
@@ -163,7 +165,8 @@ export const vbaStringsEs: VbaUiStrings = {
 	severityInfo: 'Información',
 	moreProblems: 'No se muestran {count} problemas más.',
 	immediateInput: 'Instrucción inmediata',
-	immediatePlaceholder: 'Escriba una instrucción, o ? y una expresión, y presione Entrar',
+	immediatePlaceholder:
+		'Escriba una instrucción, o ? y una expresión, y presione Entrar. Mayús+Entrar agrega una línea.',
 	resizeExplorer: 'Cambiar el tamaño del Explorador de proyectos',
 	resizeBottom: 'Cambiar el tamaño del panel inferior',
 	hidePanel: 'Ocultar panel',

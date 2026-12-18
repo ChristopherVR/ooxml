@@ -214,6 +214,11 @@ export class VbaRunBridge {
 		return this.#runner?.evaluate(code, frame);
 	}
 
+	/** Prints in a paused frame, as `evaluate` reads it. */
+	async print(code: string, frame: number): Promise<VbaEvaluation | undefined> {
+		return this.#runner?.print(code, frame);
+	}
+
 	fireEvent(module: string, event: string): Promise<VbaRunResult> {
 		return this.#ensure().fireEvent(module, event);
 	}

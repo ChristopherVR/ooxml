@@ -159,6 +159,42 @@ it('reaches no host object', async () => {
 	expect(get).not.toHaveBeenCalled();
 });
 
+it('prints compound and multi-line Immediate code in the paused frame, and refuses the rest', async () => {
+	const printed: string[] = [];
+	const answers: unknown[] = [];
+	await paused(
+		async () => {
+			answers.push(
+				await runner.print("?n + 1; word\n' note\n  ? price * 2: Debug.Print Tax", 1),
+				await runner.print('?n'),
+				await runner.print('? 1\n? 1 / 0\n? 2'),
+				await runner.print('? Touch()'),
+				await runner.print('n = 5'),
+				await runner.print('? n\nTouch'),
+				await runner.print('? 1\nEnd Sub\nSub X()'),
+				await runner.print('? ('),
+				await runner.print('?'.repeat(9000)),
+			);
+		},
+		{ debug: (text) => printed.push(text.trim().replace(/\s+/g, ' ')) },
+	);
+	expect(printed).toEqual(['32768 Ab', '84.02', '0.5', '32767', '1', '0']);
+	const ok = { value: { vt: 0, value: null } };
+	expect(answers).toMatchObject([
+		ok,
+		ok,
+		{ error: { reason: 'runtime', number: 11 } },
+		{ error: { reason: 'name', name: 'Touch' } },
+		{ error: { reason: 'statement' } },
+		{ error: { reason: 'statement' } },
+		{ error: { reason: 'statement' } },
+		{ error: { reason: 'syntax' } },
+		{ error: { reason: 'syntax' } },
+	]);
+	// The run goes on from where it was.
+	expect(await runner.print('?1')).toBeUndefined();
+});
+
 it('answers only during the pause it was asked in', async () => {
 	let late: Promise<unknown> | undefined;
 	const { result } = await paused(async () => {

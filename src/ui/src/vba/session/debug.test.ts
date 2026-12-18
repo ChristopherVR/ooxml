@@ -236,6 +236,38 @@ it('edits a breakpoint condition, pauses when it is True and explains one it can
 	expect(root.querySelector('#panel-breakpoints')!.textContent).toContain('No breakpoints are set');
 });
 
+it('prints Immediate lines in the selected frame of a paused macro', async () => {
+	const { editor, enable, onNotice } = await book(WATCHED);
+	enable();
+	editor.codePane!.reveal(9);
+	key(editor, 'F9');
+	editor.codePane!.reveal(4);
+	key(editor, 'F5');
+	await expect.poll(() => editor.debug.current?.procedure).toBe('Probe');
+	const send = (text: string) => {
+		const input = editor.renderRoot.querySelector<HTMLTextAreaElement>(
+			'.immediate-input textarea',
+		)!;
+		input.value = text;
+		input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+	};
+	const output = () => editor.immediateLines.map((line) => line.trim());
+	send('?n + 2\n? TypeName(n)');
+	await expect.poll(output).toEqual(['?n + 2', '? TypeName(n)', '42', 'Long']);
+	editor.debug.select(1);
+	editor.clearImmediate();
+	send('?n + 2');
+	await expect.poll(output).toEqual(['?n + 2', '6']);
+	editor.clearImmediate();
+	send('n = 9');
+	await expect.poll(() => output().at(-1)).toContain('only prints');
+	editor.clearImmediate();
+	key(editor, 'F5');
+	await expect.poll(() => editor.running).toBe(false);
+	expect(output()).toEqual(['0']);
+	expect(onNotice).not.toHaveBeenCalled();
+});
+
 it('cancels a suspended run on close and forgets watched names when a project is replaced', async () => {
 	const { editor, enable, read, onNotice } = await book();
 	enable();

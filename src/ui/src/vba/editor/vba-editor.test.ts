@@ -168,7 +168,7 @@ describe('office-ui-vba-editor', () => {
 		editor.addEventListener('office-vba-immediate', (event) =>
 			sent.push((event as CustomEvent<{ text: string }>).detail.text),
 		);
-		const input = root.querySelector('.immediate-input input') as HTMLInputElement;
+		const input = root.querySelector('.immediate-input textarea') as HTMLTextAreaElement;
 		expect(input.getAttribute('aria-label')).toBe('Immediate statement');
 		input.value = '?1 + 1';
 		key(input, 'Enter');
@@ -179,13 +179,28 @@ describe('office-ui-vba-editor', () => {
 		expect(input.value).toBe('?1 + 1');
 		key(input, 'ArrowDown');
 		expect(input.value).toBe('');
+		// Shift+Enter and Ctrl+Enter add a line; arrows recall only past the first and last line.
+		input.value = '?1';
+		expect(key(input, 'Enter', { shiftKey: true })).toBe(true);
+		input.setSelectionRange(2, 2);
+		key(input, 'Enter', { ctrlKey: true });
+		expect([input.value, Number(input.rows), sent.length]).toEqual(['?1\n', 2, 1]);
+		key(input, 'ArrowUp');
+		expect(input.value).toBe('?1\n');
+		input.value = '?1\n?2';
+		key(input, 'Enter');
+		expect(sent.at(-1)).toBe('?1\n?2');
+		expect([input.value, Number(input.rows)]).toEqual(['', 1]);
+		key(input, 'ArrowUp');
+		expect([input.value, Number(input.rows)]).toEqual(['?1\n?2', 2]);
+		key(input, 'ArrowDown');
 		editor.immediateDisabledReason = 'No runtime is connected.';
 		expect(input.readOnly).toBe(true);
 		expect(input.getAttribute('aria-disabled')).toBe('true');
 		expect(root.querySelector('#immediate-reason')?.textContent).toBe('No runtime is connected.');
 		input.value = 'Debug.Print 1';
 		key(input, 'Enter');
-		expect(sent).toHaveLength(1);
+		expect(sent).toHaveLength(2);
 	});
 
 	it('resizes the side and the bottom with splitters, and hides the bottom panel', () => {

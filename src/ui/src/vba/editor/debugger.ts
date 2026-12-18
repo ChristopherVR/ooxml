@@ -11,11 +11,11 @@ import type {
 /** The visible editor uses code lines. The worker sees hidden module headers too. */
 type Headers = ReadonlyMap<string, number>;
 type Update = (frame?: VbaDebugFrame) => void;
-/** Evaluates expressions in a frame of the current pause; undefined once it is over. */
-export type EvaluateInFrame = (
-	code: readonly string[],
-	frame: number,
-) => Promise<readonly VbaEvaluation[] | undefined>;
+/** Reads a frame of the current pause; every answer is undefined once it is over. */
+export interface FrameReader {
+	evaluate(code: readonly string[], frame: number): Promise<readonly VbaEvaluation[] | undefined>;
+	print(code: string, frame: number): Promise<VbaEvaluation | undefined>;
+}
 
 /** Most watches kept; one evaluation request holds as many. */
 export const MAX_WATCHES = 64;
@@ -34,7 +34,7 @@ export class EditorDebugger {
 	#headers: Headers | undefined;
 	#watched = new Map<string, string>();
 	#results = new Map<string, VbaEvaluation>();
-	#evaluate: EvaluateInFrame | undefined;
+	#reader: FrameReader | undefined;
 	#snapshot: VbaDebugPause | undefined;
 	#frame = 0;
 	constructor(private readonly update: Update) {}
@@ -127,11 +127,12 @@ export class EditorDebugger {
 		const results = this.#results;
 		const locals = new Set(this.current?.locals.map((l) => l.name.toLowerCase()));
 		const codes = [...this.#watched].filter(([key]) => !locals.has(key));
-		if (!this.#evaluate || !this.#snapshot || !codes.length) return;
-		void this.#evaluate(
+		if (!this.#reader || !this.#snapshot || !codes.length) return;
+		const asked = this.#reader.evaluate(
 			codes.map(([, code]) => code),
 			this.#frame,
-		).then(
+		);
+		void asked.then(
 			(values) => {
 				// Another pause, frame or watch has asked again since.
 				if (!values || results !== this.#results) return;
@@ -140,6 +141,11 @@ export class EditorDebugger {
 			},
 			() => undefined,
 		);
+	}
+
+	/** Prints Immediate code in the selected frame; resolves to what went wrong, if anything. */
+	async print(code: string) {
+		return (await this.#reader?.print(code, this.#frame))?.error;
 	}
 
 	select(index: number) {
@@ -165,11 +171,7 @@ export class EditorDebugger {
 		};
 	}
 
-	hold(
-		data: VbaDebugPause,
-		signal: AbortSignal,
-		evaluate?: EvaluateInFrame,
-	): Promise<VbaDebugCommand> {
+	hold(data: VbaDebugPause, signal: AbortSignal, reader?: FrameReader): Promise<VbaDebugCommand> {
 		const headers = this.#headers;
 		if (this.#finish || !headers || signal.aborted) return Promise.resolve('stop');
 		const visible = <T extends VbaSourceLine>(item: T) => ({
@@ -184,7 +186,7 @@ export class EditorDebugger {
 			...(data.deferredFrom ? { deferredFrom: visible(data.deferredFrom) } : {}),
 		};
 		this.#frame = 0;
-		this.#evaluate = evaluate;
+		this.#reader = reader;
 		this.#refresh();
 		return new Promise((resolve) => {
 			const cancel = () => this.resume('stop');
@@ -193,7 +195,7 @@ export class EditorDebugger {
 				signal.removeEventListener('abort', cancel);
 				this.#finish = undefined;
 				this.#snapshot = undefined;
-				this.#evaluate = undefined;
+				this.#reader = undefined;
 				this.#results = new Map();
 				resolve(command);
 				this.update();

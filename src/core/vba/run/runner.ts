@@ -11,6 +11,8 @@ import {
 	debugSettings,
 	EVALUATION_MILLIS,
 	isCommand,
+	MAX_EVALUATION_CHARS,
+	MAX_EVALUATIONS,
 	type VbaDebugSettings,
 	type VbaEvaluation,
 	type VbaPauseHandler,
@@ -258,6 +260,17 @@ export class VbaRunner {
 	 * when the run is not paused, goes on meanwhile, or its Worker cannot evaluate.
 	 */
 	evaluate(code: readonly string[], frame = 0): Promise<readonly VbaEvaluation[] | undefined> {
+		return this.#evaluate(code, frame, false);
+	}
+
+	#evaluate(
+		code: readonly string[],
+		frame: number,
+		print: boolean,
+	): Promise<readonly VbaEvaluation[] | undefined> {
+		// The Worker treats a request past its bounds as a fault, which would end the run.
+		if (code.length > MAX_EVALUATIONS || code.some((text) => text.length > MAX_EVALUATION_CHARS))
+			return Promise.resolve(code.map(() => ({ error: { reason: 'syntax' } })));
 		const paused = this.#paused;
 		const next = this.#evaluations.then(async () => {
 			const channel = this.#channel;
@@ -271,7 +284,13 @@ export class VbaRunner {
 			return new Promise<readonly VbaEvaluation[] | undefined>((resolve, reject) => {
 				this.#evaluation = { id, resolve };
 				try {
-					channel.postMessage({ type: 'evaluate', id, frame, code });
+					channel.postMessage({
+						type: 'evaluate',
+						id,
+						frame,
+						code,
+						...(print && { print: true as const }),
+					});
 				} catch (error) {
 					this.#endEvaluation();
 					reject(error);
@@ -280,6 +299,14 @@ export class VbaRunner {
 		});
 		this.#evaluations = next.catch(() => undefined);
 		return next;
+	}
+
+	/**
+	 * Immediate lines that print (`?n + 1`) in a frame of the paused run, under the rules of
+	 * `evaluate`. The text goes to `debug`; the answer holds only an error. Undefined as there.
+	 */
+	async print(code: string, frame = 0): Promise<VbaEvaluation | undefined> {
+		return (await this.#evaluate([code], frame, true))?.[0];
 	}
 
 	#endEvaluation(results?: readonly VbaEvaluation[]): void {

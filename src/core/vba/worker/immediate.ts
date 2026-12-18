@@ -8,6 +8,12 @@ import type { VbaRunModule } from '../run/protocol';
 
 const PROCEDURE = 'ImmediateRun';
 
+/** `?expr` written as the `Debug.Print expr` it stands for. */
+export const immediateLines = (code: string): string[] =>
+	code
+		.split(/\r\n|\r|\n/)
+		.map((line) => (/^\s*\?/.test(line) ? line.replace(/^(\s*)\?/, '$1Debug.Print ') : line));
+
 /** The module that runs `code`, or why it cannot. */
 export function immediateModule(
 	code: string,
@@ -16,9 +22,7 @@ export function immediateModule(
 	const taken = new Set(modules.map((module) => module.name.toLowerCase()));
 	let name = 'ImmediateWindow';
 	for (let n = 2; taken.has(name.toLowerCase()); n++) name = `ImmediateWindow${n}`;
-	const lines = code
-		.split(/\r\n|\r|\n/)
-		.map((line) => (/^\s*\?/.test(line) ? line.replace(/^(\s*)\?/, '$1Debug.Print ') : line));
+	const lines = immediateLines(code);
 	const source = `Public Sub ${PROCEDURE}()\r\n${lines.join('\r\n')}\r\nEnd Sub\r\n`;
 	let procedures;
 	try {

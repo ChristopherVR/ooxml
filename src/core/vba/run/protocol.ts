@@ -120,6 +120,8 @@ export type VbaPageMessage =
 			readonly id: number;
 			readonly frame: number;
 			readonly code: readonly string[];
+			/** Immediate lines that print, instead of expressions; the text arrives as `debug`. */
+			readonly print?: true;
 	  }
 	| {
 			readonly type: 'reply';

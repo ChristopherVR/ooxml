@@ -135,7 +135,7 @@ Ordinary calls without a third argument keep their existing behavior.
 While the run is paused, `runner.evaluate(['n + 1', 'Len(text)'], frame)` evaluates
 expressions in a frame of the stack (0 is the innermost) when the load result has
 `evaluate`. Each answer is a `value` in the form of a local, or an `error` with a
-`reason`: `syntax`, `name`, `runtime`, `limit` or `type`. The interpreter has no hook for
+`reason`: `syntax`, `name`, `runtime`, `limit`, `type` or, from `runner.print`, `statement`. The interpreter has no hook for
 running code in a paused frame, so the Worker compiles each expression into a program of
 its own, with copies of the frame's scalars as arguments. That program has no project
 procedures, host objects or dialogs. A request holds at most 64 expressions of 8,192
@@ -228,6 +228,14 @@ accessor is excluded from the macro list and saved file. Reset clears the runnin
 state. Multiple statements, compound expressions, private variables and other unsupported
 forms still use a fresh copy of the program. They can still edit the open document through
 the same host. Declarations and code that leaves the procedure are refused.
+
+In the editor, Enter runs the input, and Shift+Enter or Ctrl+Enter adds a line. While a macro
+is paused, the window prints values from the procedure selected in **Call stack**, for example
+`?count * 2; Len(name)`, over one line or several. It reads what a
+[watch](#stepping-through-a-macro) can. Other statements are refused there, since they would
+change a copy of the variables and not the paused macro. Hosts call
+`runner.print(code, frame)` for this. Its text arrives through `debug`, and its answer
+holds an `error` if a line failed; an earlier line may already have printed.
 
 ## VBA in the editors
 

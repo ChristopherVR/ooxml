@@ -106,6 +106,8 @@ export const vbaStringsEn = {
 	conditionFailed:
 		'The macro paused because the condition on line {line} could not be checked. {reason}',
 	evaluateFrame: 'The procedure had already finished.',
+	evaluateStatement:
+		'While a macro is paused, this window only prints values. Use ? and an expression.',
 	runSub: 'Run Sub',
 	runShortcut: 'Run Sub (F5)',
 	reset: 'Reset',
@@ -165,7 +167,8 @@ export const vbaStringsEn = {
 	severityInfo: 'Information',
 	moreProblems: '{count} more problems are not listed.',
 	immediateInput: 'Immediate statement',
-	immediatePlaceholder: 'Type a statement, or ? and an expression, then press Enter',
+	immediatePlaceholder:
+		'Type a statement, or ? and an expression, then press Enter. Shift+Enter adds a line.',
 	resizeExplorer: 'Resize the Project Explorer',
 	resizeBottom: 'Resize the bottom panel',
 	hidePanel: 'Hide panel',

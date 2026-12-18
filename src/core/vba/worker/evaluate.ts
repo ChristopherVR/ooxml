@@ -1,14 +1,14 @@
 /**
- * Evaluates watch expressions in a paused frame. The interpreter cannot run code inside a frame
+ * Evaluates watches, breakpoint conditions and Immediate lines that print in a paused frame. The interpreter cannot run code inside a frame
  * it has paused, so each expression is compiled into a program of its own, with the frame's
  * scalar locals as ByVal arguments and the project's constants beside it. That program has no
- * project procedures, host objects, dialogs or output: an expression cannot change the macro or
+ * project procedures, host objects or dialogs: an expression cannot change the macro or
  * the document, and a call with side effects is refused rather than made. The language library
  * has the refusals it has in a macro.
  */
 import type { VbaProgram } from 'vba-interpreter/exec';
 import { createInterpreter } from 'vba-interpreter/interp';
-import { parseExpression } from 'vba-interpreter/lang';
+import { parseExpression, parseModule } from 'vba-interpreter/lang';
 import {
 	EMPTY,
 	NULL,
@@ -37,13 +37,17 @@ import {
 import type { VbaLoadRequest } from '../run/protocol';
 import { VBA_NAME } from '../run/wire';
 import type { prepareBasic } from './basic';
+import { immediateLines } from './immediate';
 import { namesIn, ProjectScope, type FrameScope } from './frame-scope';
 
-/** One expression runs a few statements; there is nothing it could loop over. */
-const MAX_STEPS = 1000;
+/** The code holds no loop and calls no procedure: this is far more than its statements. */
+const MAX_STEPS = 10_000;
 /** Compiled expressions kept between pauses, oldest dropped first. */
 const MAX_PROGRAMS = 128;
 const MAX_TEXT = 256;
+
+/** A value, a breakpoint's condition as `If` reads it, or Immediate lines that print. */
+type Mode = 'value' | 'condition' | 'print';
 
 interface Compiled {
 	readonly program: VbaProgram;
@@ -62,6 +66,7 @@ export class FrameEvaluator {
 	readonly #scope: ProjectScope;
 	readonly #programs = new Map<string, Compiled>();
 	#deadline = 0;
+	#write: ((text: string) => void) | undefined;
 
 	constructor(
 		readonly request: VbaLoadRequest,
@@ -82,20 +87,30 @@ export class FrameEvaluator {
 	/** Whether a breakpoint's condition holds, as `If` reads it, or why that is not known. */
 	async test(condition: string, frame: VbaDebugFrame): Promise<boolean | VbaEvaluationError> {
 		const deadline = Date.now() + EVALUATION_MILLIS;
-		const { value, error } = await this.#evaluate(condition, frame, deadline, true);
+		const { value, error } = await this.#evaluate(condition, frame, deadline, 'condition');
 		return error ?? value?.value === true;
+	}
+
+	/** Runs Immediate code that only prints, sending its text to `write`. */
+	async print(
+		code: string,
+		frame: VbaDebugFrame,
+		write: (text: string) => void,
+	): Promise<VbaEvaluation> {
+		this.#write = write;
+		return this.#evaluate(code, frame, Date.now() + EVALUATION_MILLIS, 'print');
 	}
 
 	async #evaluate(
 		code: string,
 		frame: VbaDebugFrame,
 		deadline: number,
-		condition = false,
+		mode: Mode = 'value',
 	): Promise<VbaEvaluation> {
 		if (Date.now() >= deadline) return failed('limit');
 		try {
 			const locals = frame.locals.filter((l) => !l.truncated && VBA_NAME.test(l.name));
-			const compiled = this.#compile(code, frame, locals, condition);
+			const compiled = this.#compile(code, frame, locals, mode);
 			if ('error' in compiled) return compiled;
 			this.#deadline = deadline;
 			const result = await compiled.program.run(compiled.procedure, locals.map(valueOf));
@@ -117,16 +132,16 @@ export class FrameEvaluator {
 		code: string,
 		frame: VbaDebugFrame,
 		locals: readonly VbaDebugLocal[],
-		condition: boolean,
+		mode: Mode,
 	): Compiled | { error: VbaEvaluationError } {
 		const scope = this.#scope.frame(frame);
 		if (!scope) return syntax();
-		const key = JSON.stringify([scope.key, locals.map((l) => l.name), condition, code]);
+		const key = JSON.stringify([scope.key, locals.map((l) => l.name), mode, code]);
 		const known = this.#programs.get(key);
 		if (known) return known;
-		const parsed = parseExpression(code);
-		if (parsed.diagnostics.length) return syntax(parsed.diagnostics[0]?.message);
-		const compiled = this.#build(code, namesIn([parsed.expression]), scope, locals, condition);
+		const parsed = mode === 'print' ? printed(code) : expression(code);
+		if ('error' in parsed) return parsed;
+		const compiled = this.#build(code, parsed.names, scope, locals, mode);
 		if ('error' in compiled) return compiled;
 		if (this.#programs.size >= MAX_PROGRAMS) {
 			const [oldest, dropped] = this.#programs.entries().next().value!;
@@ -142,7 +157,7 @@ export class FrameEvaluator {
 		names: readonly string[],
 		scope: FrameScope,
 		locals: readonly VbaDebugLocal[],
-		condition: boolean,
+		mode: Mode,
 	): Compiled | { error: VbaEvaluationError } {
 		const taken = new Set(locals.map((l) => l.name.toLowerCase()));
 		const resolved = scope.resolve(names, taken);
@@ -155,16 +170,19 @@ export class FrameEvaluator {
 			scope.module.source,
 			`Public Function ${name}(${locals.map((l) => `ByVal ${l.name} As Variant`).join(', ')}) As Variant`,
 			scope.constants,
-			`${name} = ${code}`,
+			...(mode === 'print' ? immediateLines(code) : [`${name} = ${code}`]),
 			// The line break above ends a comment in the expression.
-			...(condition ? [`If ${name} Then ${name} = True Else ${name} = False`] : []),
+			...(mode === 'condition' ? [`If ${name} Then ${name} = True Else ${name} = False`] : []),
 			'End Function',
 			'',
 		].join('\r\n');
 		const program = createInterpreter({
 			modules: [{ ...scope.module, source }, ...resolved.modules],
 			constants: this.request.constants,
-			session: { projectName: this.request.projectName },
+			session: {
+				projectName: this.request.projectName,
+				debug: { print: (text) => this.#write?.(text) },
+			},
 			limits: { maxSteps: MAX_STEPS, maxMillis: EVALUATION_MILLIS, maxCallDepth: 8 },
 			isCancelled: () => this.isCancelled() || Date.now() >= this.#deadline,
 		});
@@ -175,6 +193,28 @@ export class FrameEvaluator {
 			? failed('name', { name: problem.message.split(': ').at(-1)!.slice(0, 255) })
 			: syntax(problem.message);
 	}
+}
+
+type Parsed = { readonly names: readonly string[] } | { readonly error: VbaEvaluationError };
+
+function expression(code: string): Parsed {
+	const { expression: root, diagnostics } = parseExpression(code);
+	return diagnostics.length ? syntax(diagnostics[0]?.message) : { names: namesIn([root]) };
+}
+
+/** Only `Debug.Print`: an assignment or a call would change a copy, not the paused macro. */
+function printed(code: string): Parsed {
+	const source = `Sub P()\r\n${immediateLines(code).join('\r\n')}\r\nEnd Sub`;
+	const { module, diagnostics } = parseModule(source, { moduleKind: 'standard' });
+	const [procedure, ...rest] = module.members;
+	if (
+		rest.length ||
+		module.directives.length ||
+		procedure?.kind !== 'ProcedureDeclaration' ||
+		procedure.body.some((s) => s.kind !== 'Print' || s.channel !== 'debug')
+	)
+		return failed('statement');
+	return diagnostics.length ? syntax(diagnostics[0]?.message) : { names: namesIn(procedure.body) };
 }
 
 /** A snapshot's scalar as the value the variable holds. */
