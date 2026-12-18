@@ -17,7 +17,10 @@ function textEntry(entry: Record<string, unknown>) {
 	return { text: entry.v, runs: entry.r };
 }
 
-/** A formula, its type and value must come from the same edit. Styles can move independently. */
+/**
+ * A formula, its type and value must come from the same edit. Styles, and the character formats
+ * inside a text, can move independently.
+ */
 export const mergeCell: SnapshotResolver = (base, local, remote, path, issues) => {
 	if (path.startsWith('xlsx:comments/') && /\/[A-Z]+\d+\/d$/u.test(path))
 		return mergeNote(base, local, remote, path, issues);
@@ -35,7 +38,11 @@ export const mergeCell: SnapshotResolver = (base, local, remote, path, issues) =
 		const before = textEntry(b);
 		const left = textEntry(l);
 		const right = textEntry(r);
-		if (before && left && right) {
+		// A cell holds one value. Text typed over it by both sides is a conflict, as two numbers are:
+		// combining the words would save a value nobody entered or drop one side without asking.
+		const sameText =
+			left?.text === right?.text || before?.text === left?.text || before?.text === right?.text;
+		if (before && left && right && sameText) {
 			const merged = mergeSpreadsheetText(before, left, right);
 			if (merged) next = { t: 's', v: merged.text, ...(merged.runs && { r: merged.runs }) };
 		}

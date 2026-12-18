@@ -68,6 +68,52 @@ describe('saved workbook merge', () => {
 			(await mergeWorkbookSnapshots(base, await saveXlsx(local), await saveXlsx(remote))).status,
 		).toBe('unresolved');
 	});
+	it.each([
+		['Local collaboration', 'Local Excel retained', 'Remote Excel retained'],
+		['Budget 2025', 'Budget 2026', 'Forecast 2025'],
+		['Approved', 'Rejected', 'Approved by Anna'],
+	])('never blends two new values typed over the text cell %s', async (before, mine, theirs) => {
+		const { local: initial } = await branches();
+		getCell(initial.sheets[0]!, 0, 0)!.value = before;
+		const base = await saveXlsx(initial);
+		const edited = async (value: string) => {
+			const book = await loadXlsx(base);
+			putCell(book.sheets[0]!, 0, 0, { value });
+			return saveXlsx(book);
+		};
+		const [a, b] = [await edited(mine), await edited(theirs)];
+		for (const result of [
+			await mergeWorkbookSnapshots(base, a, b),
+			await mergeWorkbookSnapshots(base, b, a),
+		]) {
+			expect(result.status).toBe('unresolved');
+			if (result.status === 'unresolved') expect(result.issues.join()).toContain('/cells/A1');
+		}
+	});
+	it('combines a new text with an independent character format in the same cell', async () => {
+		const { local: initial } = await branches();
+		putCell(initial.sheets[0]!, 0, 0, {
+			value: 'Total due',
+			richText: [{ text: 'Total ', font: { bold: true } }, { text: 'due' }],
+		});
+		const base = await saveXlsx(initial),
+			local = await loadXlsx(base),
+			remote = await loadXlsx(base);
+		const mine = getCell(local.sheets[0]!, 0, 0)!;
+		mine.value = 'Total paid';
+		mine.richText![1]!.text = 'paid';
+		getCell(remote.sheets[0]!, 0, 0)!.richText![0]!.font = { bold: true, italic: true };
+		const result = await mergeWorkbookSnapshots(
+			base,
+			await saveXlsx(local),
+			await saveXlsx(remote),
+		);
+		expect(result.status).toBe('merged');
+		if (result.status !== 'merged') return;
+		const cell = getCell((await loadXlsx(result.bytes)).sheets[0]!, 0, 0)!;
+		expect(cell.value).toBe('Total paid');
+		expect(cell.richText?.[0]?.font).toMatchObject({ bold: true, italic: true });
+	});
 	it('retains unilaterally changed unshared model fields and opaque referenced binary parts', async () => {
 		const { base, local, remote } = await branches();
 		local.sheets[0]!.pageSetup = { orientation: 'landscape' };
