@@ -52,7 +52,6 @@ export function nativeAnimationStartAvailability(
 ): NativeAnimationStartAvailability {
 	const target = nativeTimingTarget(rawTiming, animations, nodeId);
 	if (!target) return { options: [], refusal: 'nestedTiming' };
-	if (target.animation.interactiveSequence) return { options: [], refusal: 'eventTiming' };
 	const start = target.animation.startMode ?? target.animation.trigger;
 	const modes: NativeAnimationStart[] = ['onClick', 'withPrevious', 'afterPrevious'];
 	const options: NativeAnimationStart[] = [];
@@ -122,7 +121,6 @@ export function editNativeEffectTiming(
 		};
 	} else if (edit.field === 'start') {
 		if (
-			animation.interactiveSequence ||
 			(animation.startMode ?? animation.trigger) === edit.value ||
 			changeNativeAnimationStart(timing, ref, animations, edit.value) !== 'ok'
 		)

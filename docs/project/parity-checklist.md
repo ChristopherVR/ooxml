@@ -3851,10 +3851,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       merges one into the previous group (With or After Previous on its first effect), rebasing
       the moved offsets and recomputing After Previous starts, through save and reload
       (`native-animation-start-regroup.ts`, `native-animation-start-regroup.test.ts`, 2026-11-27).
-- [ ] **P2** Start changes stay refused, with the reason in the Start field, for triggered
-      (interactive) effects, nested `p:seq`/`p:excl` timing, wrappers or effects that start on a
-      condition other than a delay, and After Previous after an effect whose length is not
-      measurable (repeat until next click or end of slide).
+- [ ] **P2** Start changes stay refused, with the reason in the Start field, for On Click and
+      for the first effect of a triggered (interactive) sequence, for interactive sequences with
+      more than one group or without the click group, wrapper, effect nesting, for nested
+      `p:seq`/`p:excl` timing, wrappers or effects that start on a condition other than a delay,
+      and After Previous after an effect whose length is not measurable (repeat until next click
+      or end of slide). With and After Previous between the later effects of a triggered
+      sequence's single group regroup like the main sequence
+      (`native-animation-start-interactive.test.ts`); a second trigger click and nested
+      containers are not guessed because no public source shows PowerPoint's structure for them.
 - [x] **P1** Ink: Lasso, pen presets, Ink to Shape, Ink to Math, Ruler and Ink Replay
       (2026-11-27).
 - [ ] **P2** Ink Replay's per-point timing is lost after PowerPoint desktop saves the file again.

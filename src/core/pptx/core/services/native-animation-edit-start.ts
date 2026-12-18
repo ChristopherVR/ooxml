@@ -29,11 +29,28 @@ import {
 
 export type NativeAnimationStart = 'onClick' | 'withPrevious' | 'afterPrevious';
 export type { NativeAnimationStartRefusal } from './native-animation-start-regroup';
+
+function sequenceTime(node: XmlObject): XmlObject | undefined {
+	const cTn = node['p:cTn'];
+	return isXmlObject(cTn) ? cTn : undefined;
+}
+
+function isSequenceLink(node: XmlObject): boolean {
+	const nodeType = sequenceTime(node)?.['@_nodeType'];
+	return nodeType === 'mainSeq' || nodeType === 'interactiveSeq';
+}
+
+/** Matches effects of a sequence that sit outside `group`. */
+function outsideGroup(group: EffectNodeRef['chain'][number]) {
+	return (item: EffectNodeRef) => !item.chain.some((link) => link.node === group.node);
+}
+
 /** `'ok'` when the Start change applies (or would apply, for a dry run). */
 export type NativeAnimationStartResult = 'ok' | NativeAnimationStartRefusal;
 
 /**
- * Move a main-sequence effect between PowerPoint's click and time-offset groups.
+ * Move an effect between PowerPoint's click and time-offset groups. In a triggered sequence only
+ * With and After Previous inside its single group are possible.
  *
  * Splitting a click group (On Click in its middle) and merging one into the
  * previous group (With or After Previous on its first effect) regroup the tree
@@ -49,11 +66,32 @@ export function changeNativeAnimationStart(
 	start: NativeAnimationStart,
 	dryRun = false,
 ): NativeAnimationStartResult {
-	const main = findMainSequenceCTn(rawTiming);
+	const result = regroupStart(rawTiming, ref, animations, start, dryRun);
+	// A triggered effect that is not in the plain shape reads as triggered timing.
+	return result === 'nestedTiming' && triggerOf(ref) ? 'eventTiming' : result;
+}
+
+function triggerOf(ref: EffectNodeRef): boolean {
+	return ref.chain.some((link) => sequenceTime(link.node)?.['@_nodeType'] === 'interactiveSeq');
+}
+
+function regroupStart(
+	rawTiming: XmlObject,
+	ref: EffectNodeRef,
+	animations: readonly PptxNativeAnimation[],
+	start: NativeAnimationStart,
+	dryRun: boolean,
+): NativeAnimationStartResult {
+	// The sequence the effect plays in: the main sequence, or the interactive
+	// sequence a shape click starts (its groups are not click gated, see below).
+	const sequence = [...ref.chain].reverse().find((link) => isSequenceLink(link.node));
+	const main = sequence ? sequenceTime(sequence.node) : undefined;
 	const holder = main?.['p:childTnLst'];
 	if (!main || !isXmlObject(holder)) return 'eventTiming';
+	const interactive = main['@_nodeType'] === 'interactiveSeq';
+	if (!interactive && main !== findMainSequenceCTn(rawTiming)) return 'eventTiming';
 	const group = ref.chain.find((link) => link.holder === holder);
-	if (!group) return 'eventTiming';
+	if (!group) return 'nestedTiming';
 	const leaf = ref.chain.at(-1);
 	const wrapper = ref.chain.at(-2);
 	if (
@@ -100,6 +138,13 @@ export function changeNativeAnimationStart(
 	);
 	const groupTime = group.node['p:cTn'];
 	if (!isXmlObject(groupTime)) return 'nestedTiming';
+
+	// PowerPoint starts an interactive sequence's first group with the trigger
+	// click itself (`delay="0"`), so only moves inside that one group are
+	// regrouped: a further click on the trigger shape is not a structure this
+	// editor can justify, and a first effect has nothing to follow.
+	if (interactive && (start === 'onClick' || !previousInGroup || refs.some(outsideGroup(group))))
+		return 'eventTiming';
 
 	if (start === 'onClick') {
 		if (!previousInGroup) {
