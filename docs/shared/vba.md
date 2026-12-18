@@ -388,7 +388,7 @@ Numeric collection indexes start at one.
   `Substitute`, `TextJoin`, `Npv`, `Pmt`, `NetworkDays`, `Norm_Dist` and others; an underscore
   stands for the dot of `PERCENTILE.INC`) run the workbook's own formula engine through the host's
   `evaluate` callback, so a macro and a cell formula give the same result. They live in the
-  separate entry `ooxml-core/vba/run/excel` (about 10.7 KB gzipped; the budget's 143 KB counts the
+  separate entry `ooxml-core/vba/run/excel` (about 11 KB gzipped; the budget's 144 KB counts the
   `ooxml-core/vba/run` it imports), which a host passes to `excelVbaHost` as `extras`
   (`ooxml-ui/xlsx` does); the Word, PowerPoint and Visio hosts never load it, and without it
   `excelVbaHost` offers the aggregates above only and the rest raise 438. `evaluate` reads only the
