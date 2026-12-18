@@ -54,6 +54,12 @@ export interface VisioInsertContainerEdit {
 	style: VisioContainerStyle;
 	heading: string;
 	box?: VisioPartBox;
+	/**
+	 * Drawing units per inch of paper (1 / the page's drawing-to-page ratio). Visio's own lists and
+	 * containers write their margin and spacing as `0.25IN*DropOnPageScale`, so the gap on paper
+	 * stays the same on a scaled page; the cells hold drawing units. Defaults to 1 (unscaled).
+	 */
+	paperUnit?: number;
 }
 /**
  * Insert a callout: a text box at `box` plus a leader connector (`leaderId`) whose ends glue to
@@ -115,6 +121,11 @@ const text = (value: unknown): string => {
 		fail('INVALID_EDIT', 'Diagram part text must be short plain text.');
 	return value;
 };
+function paperUnit(value: unknown): number {
+	if (typeof value !== 'number' || !Number.isFinite(value) || value < 1e-6 || value > 1e6)
+		fail('INVALID_EDIT', 'The paper unit must be a finite positive number.');
+	return value;
+}
 function partBox(value: unknown): VisioPartBox {
 	const source = (value ?? {}) as Partial<Record<keyof VisioPartBox, unknown>>;
 	const finite = (number: unknown, positive: boolean): number => {
@@ -193,5 +204,6 @@ export function snapshotDiagramPartEdit(edit: VisioDiagramPartEdit): VisioDiagra
 		style: edit.style,
 		heading: text(edit.heading),
 		...(edit.box === undefined ? {} : { box: partBox(edit.box) }),
+		...(edit.paperUnit === undefined ? {} : { paperUnit: paperUnit(edit.paperUnit) }),
 	};
 }

@@ -247,25 +247,152 @@ it('keeps the new order but moves nothing when a member is locked in place', asy
 	expect(slots['1']).toEqual([2, 7.4]);
 });
 
-it('keeps a connector glued to an item that the reflow moves', async () => {
-	const start = await list('vertical-list');
-	const wired = await editVsdx(start, [
-		{
-			type: 'create-line',
-			pageId,
-			shapeId: '9',
-			beginX: 2,
-			beginY: 5.5,
-			endX: 9,
-			endY: 5.5,
-			connect: { begin: '1', end: '3' },
-		} as never,
-	]);
-	const before = (await read(wired.bytes)).connectors.find((c) => c.fromShapeId === '9')!;
-	const out = await drag(wired.bytes, '1', 2.2, 7.4);
-	const page = await read(out);
-	const after = page.connectors.find((c) => c.fromShapeId === '9' || c.toShapeId === '9');
-	expect(before).toBeDefined();
-	expect(after).toBeDefined();
-	expect(page.shapes.find((s) => s.id === '9')?.rotation?.pinY).not.toBe(5.5);
+const num = (bytes: Uint8Array, id: string, cell: string) =>
+	VisioPackage.open(bytes).then(async (pkg) =>
+		Number(
+			attribute(cells(topShape(await pkg.readXml('visio/pages/page1.xml'), id)!).get(cell), 'V'),
+		),
+	);
+async function sizedList(style: 'vertical-list' | 'horizontal-list', scale?: number) {
+	let bytes = await createVsdx();
+	if (scale)
+		bytes = (
+			await editVsdx(bytes, [
+				{ type: 'set-page-setup', pageId, scale: { page: 1, drawing: scale, unit: 'FT' } },
+			])
+		).bytes;
+	const k = scale ?? 1;
+	const sizes = [
+		[1, 1],
+		[2, 0.5],
+		[1.5, 1.25],
+	] as const;
+	bytes = (
+		await editVsdx(
+			bytes,
+			ids.map((shapeId, i) => ({
+				type: 'create-rectangle' as const,
+				shapeId,
+				pageId,
+				x: (2 + i * 1.5) * k,
+				y: (6 + i) * k,
+				width: sizes[i]![0] * k,
+				height: sizes[i]![1] * k,
+			})),
+		)
+	).bytes;
+	const page = await read(bytes);
+	const command = visioContainerCommand(page, ids, style, 'List')!;
+	return (await editVsdx(bytes, visioContainerInsertionEdits(page, command))).bytes;
+}
+const left = async (bytes: Uint8Array, id: string) =>
+	(await num(bytes, id, 'PinX')) - (await num(bytes, id, 'Width')) / 2;
+const top = async (bytes: Uint8Array, id: string) =>
+	(await num(bytes, id, 'PinY')) + (await num(bytes, id, 'Height')) / 2;
+
+it.each([
+	['vertical-list', left],
+	['horizontal-list', top],
+] as const)(
+	'writes alignment 0 for a %s and keeps the other items across the axis after a drag',
+	async (style, edge) => {
+		const bytes = await sizedList(style);
+		const page = await read(bytes);
+		expect(page.shapes[0]!.structure).toMatchObject({ type: 'list' });
+		const before = await Promise.all(ids.map((id) => edge(bytes, id)));
+		// All items share one edge: alignment 0 is left (vertical) or top (horizontal).
+		for (const value of before) expect(value).toBeCloseTo(before[0]!);
+		const out = await drag(
+			bytes,
+			'2',
+			style === 'vertical-list' ? 2.1 : 3.3,
+			style === 'vertical-list' ? 7.9 : 8.2,
+		);
+		const after = await Promise.all(ids.map((id) => edge(out, id)));
+		after.forEach((value, index) => expect(value).toBeCloseTo(before[index]!));
+	},
+);
+
+it('keeps list margin and spacing constant on paper on a scaled page', async () => {
+	const bytes = await sizedList('vertical-list', 12);
+	const list = (await read(bytes)).shapes[0]!.id;
+	const pkg = await VisioPackage.open(bytes);
+	const sheet = topShape(await pkg.readXml('visio/pages/page1.xml'), list)!;
+	const row = (name: string) =>
+		Number(
+			attribute(
+				children(
+					Array.from(sheet.getElementsByTagNameNS(sheet.namespaceURI, 'Row')).find(
+						(node) => attribute(node, 'N') === name,
+					),
+					'Cell',
+				)[0],
+				'V',
+			),
+		);
+	// A quarter inch on paper is three drawing feet at 1 in = 12 ft.
+	expect(row('msvSDListSpacing')).toBeCloseTo(3);
+	expect(row('msvSDContainerMargin')).toBeCloseTo(3);
+	const out = await drag(bytes, '1', 2 * 12, 6.5 * 12);
+	const ordered = (await read(out)).shapes[0]!.structure as { memberIds: string[] };
+	const heights: Record<string, number> = { '1': 12, '2': 6, '3': 15 };
+	const tops = await Promise.all(
+		ordered.memberIds.map(async (id) => [id, await top(out, id)] as const),
+	);
+	for (let i = 1; i < tops.length; i++)
+		expect(tops[i - 1]![1] - heights[tops[i - 1]![0]]! - tops[i]![1]).toBeCloseTo(3);
+});
+
+it('keeps a connector glued to the connection points of items that the reflow moves', async () => {
+	const start = await sizedList('vertical-list');
+	const wired = (
+		await editVsdx(start, [
+			{
+				type: 'create-line',
+				pageId,
+				shapeId: '9',
+				beginX: 0,
+				beginY: 0,
+				endX: 5,
+				endY: 5,
+				connect: { begin: '1', end: '3' },
+			} as never,
+		])
+	).bytes;
+	const connects = async (bytes: Uint8Array) =>
+		children(
+			(
+				await (await VisioPackage.open(bytes)).readXml('visio/pages/page1.xml')
+			).getElementsByTagNameNS('*', 'Connects')[0],
+			'Connect',
+		).map((node) => Array.from(node.attributes, (a) => `${a.name}=${a.value}`).join(' '));
+	const records = await connects(wired);
+	expect(records).toHaveLength(2);
+	const out = await drag(wired, '1', 2.2, 9.1);
+	// The list reflowed: the dragged item moved to its slot.
+	expect(await pins(out)).not.toEqual(await pins(wired));
+	expect(await connects(out)).toEqual(records);
+	// Whole-shape glue ends on the middle of a side of the shape it is glued to.
+	const sides = async (id: string) => {
+		const x = await num(out, id, 'PinX'),
+			y = await num(out, id, 'PinY');
+		const w = (await num(out, id, 'Width')) / 2,
+			h = (await num(out, id, 'Height')) / 2;
+		return [
+			[x - w, y],
+			[x + w, y],
+			[x, y - h],
+			[x, y + h],
+		];
+	};
+	for (const [id, cx, cy] of [
+		['1', 'BeginX', 'BeginY'],
+		['3', 'EndX', 'EndY'],
+	] as const) {
+		const point = [await num(out, '9', cx), await num(out, '9', cy)];
+		const near = (await sides(id)).some(
+			([x, y]) => Math.abs(x! - point[0]!) < 1e-6 && Math.abs(y! - point[1]!) < 1e-6,
+		);
+		expect(near, `connector end at ${point} is not a side midpoint of shape ${id}`).toBe(true);
+	}
 });

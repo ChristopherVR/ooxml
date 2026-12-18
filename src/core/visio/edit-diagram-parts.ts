@@ -120,11 +120,13 @@ export function insertVisioContainer(
 	if (members.length !== wanted.size)
 		fail('EDIT_TARGET_NOT_FOUND', 'Container members must be unique top-level local shapes.');
 	let frame: VisioPartBox;
+	const unit = edit.paperUnit ?? 1;
+	const margin = VISIO_CONTAINER_MARGIN * unit,
+		headingBand = VISIO_CONTAINER_HEADING * unit;
 	if (members.length) {
 		const bounds = visioShapeBounds(members);
-		const margin = VISIO_CONTAINER_MARGIN;
 		const width = bounds.maxX - bounds.minX + 2 * margin;
-		const height = bounds.maxY - bounds.minY + 2 * margin + VISIO_CONTAINER_HEADING;
+		const height = bounds.maxY - bounds.minY + 2 * margin + headingBand;
 		frame = {
 			x: bounds.minX - margin + width / 2,
 			y: bounds.minY - margin + height / 2,
@@ -139,7 +141,7 @@ export function insertVisioContainer(
 	applyShapeCreationStyles(shape, document);
 	placeBox(shape, frame);
 	const look = CONTAINER_LOOK[edit.style];
-	const fraction = Math.min(0.5, VISIO_CONTAINER_HEADING / frame.height);
+	const fraction = Math.min(0.5, headingBand / frame.height);
 	setCell(shape, 'LineWeight', 0.01);
 	setCell(shape, 'LinePattern', look.dashed ? 2 : 1);
 	setCell(shape, 'FillPattern', look.fill ? 1 : 0);
@@ -173,14 +175,14 @@ export function insertVisioContainer(
 		edit.style === 'vertical-list' ? 2 : edit.style === 'horizontal-list' ? 0 : undefined;
 	const rows: [string, string, string?][] = [
 		['msvStructureType', direction === undefined ? 'Container' : 'List'],
-		[VISIO_CONTAINER_MARGIN_ROW, String(VISIO_CONTAINER_MARGIN), 'IN'],
+		[VISIO_CONTAINER_MARGIN_ROW, String(margin), 'IN'],
 		[VISIO_CONTAINER_RESIZE_ROW, '1', 'STR'],
-		[VISIO_CONTAINER_HEADING_ROW, String(VISIO_CONTAINER_HEADING), 'IN'],
+		[VISIO_CONTAINER_HEADING_ROW, String(headingBand), 'IN'],
 	];
 	if (direction !== undefined)
 		rows.push(
 			['msvSDListDirection', String(direction), ''],
-			['msvSDListSpacing', String(VISIO_LIST_SPACING), 'IN'],
+			['msvSDListSpacing', String(VISIO_LIST_SPACING * unit), 'IN'],
 			['msvSDListAlignment', '0', ''],
 		);
 	shape.appendChild(userSection(shape, rows));

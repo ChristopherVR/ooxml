@@ -96,6 +96,7 @@ export function visioContainerCommand(
 		}),
 	);
 	const memberIds = [...shapeIds].sort((a, b) => order.get(a)! - order.get(b)!);
+	const paperUnit = 1 / (page.drawingToPageScale ?? 1);
 	return {
 		type: 'insert-container',
 		pageId: page.id,
@@ -103,6 +104,7 @@ export function visioContainerCommand(
 		memberIds,
 		style,
 		heading,
+		...(paperUnit === 1 ? {} : { paperUnit }),
 		...(memberIds.length
 			? {}
 			: {
@@ -124,8 +126,7 @@ export function visioContainerInsertionEdits(
 	const vertical = command.style === 'vertical-list';
 	if ((!vertical && command.style !== 'horizontal-list') || !command.memberIds.length)
 		return [command];
-	const scale = page.drawingToPageScale ?? 1;
-	const gap = VISIO_LIST_SPACING * scale;
+	const gap = VISIO_LIST_SPACING;
 	const members = command.memberIds.map((id) => {
 		const shape = topLevel(page, id);
 		if (!shape?.rotation) throw new Error('A list item must have a position on the current page.');
@@ -137,7 +138,7 @@ export function visioContainerInsertionEdits(
 		heights = members.map((m) => m.height);
 	const width = vertical ? Math.max(...widths) : span(widths);
 	const height = vertical ? span(heights) : Math.max(...heights);
-	const margin = VISIO_CONTAINER_MARGIN * scale;
+	const margin = VISIO_CONTAINER_MARGIN;
 	const left = clamp(
 		Math.min(...members.map((m) => m.bounds.minX)),
 		margin,
@@ -146,14 +147,16 @@ export function visioContainerInsertionEdits(
 	const bottom = clamp(
 		Math.max(...members.map((m) => m.bounds.maxY)) - height,
 		margin,
-		page.height - height - margin - VISIO_CONTAINER_HEADING * scale,
+		page.height - height - margin - VISIO_CONTAINER_HEADING,
 	);
 	let offset = 0;
 	const moves: VisioEdit[] = [];
 	for (const member of members) {
 		const { shape, bounds } = member;
-		const x = left + (vertical ? width / 2 : offset + member.width / 2);
-		const y = bottom + (vertical ? height - offset - member.height / 2 : height / 2);
+		// Alignment 0, as Visio's own lists write it: left of a vertical list, top of a horizontal one.
+		const x = left + (vertical ? member.width / 2 : offset + member.width / 2);
+		const y =
+			bottom + (vertical ? height - offset - member.height / 2 : height - member.height / 2);
 		offset += (vertical ? member.height : member.width) + gap;
 		const dx = x - (bounds.minX + bounds.maxX) / 2,
 			dy = y - (bounds.minY + bounds.maxY) / 2;

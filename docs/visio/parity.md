@@ -3,8 +3,10 @@
 ## Ordered lists
 
 Insert > Container offers Horizontal list and Vertical list for ordinary top-level shapes.
-It sorts the selection along the list axis, centres the items across the axis and adds
-quarter-inch gaps. The moves and the new frame form a single undo step. A list moves with
+It sorts the selection along the list axis, aligns the items to the left (vertical) or top (horizontal), as Visio's own lists do
+(`msvSDListAlignment` 0), and adds quarter-inch gaps of paper. The list cells hold drawing units,
+so on a scaled page they hold the gap divided by the page-to-drawing ratio (COM-confirmed:
+Visio spaces by the cell value in drawing units; its own masters write `0.25IN*DropOnPageScale`). The moves and the new frame form a single undo step. A list moves with
 its members. Dropping a shape in or out updates the ordered relationships and the reverse
 links. Lock Container prevents membership changes. After a drag, drop into or removal from a list the items snap back into the list's
 direction, alignment, spacing and margin cells, the order in the list relationships follows
