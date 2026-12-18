@@ -4189,8 +4189,12 @@ installed Visio 16 build is used to check that saved files open without repair.
       [Visio 16 reopened both edited macro-enabled files](../visio/parity.md) with the original
       VBA project intact. Undeclared VBA remains refused.
 - [ ] **P1** Legacy `.vsd` is preview only (no groups, masters, styles, connections, layers or
-      text formats; no conversion or editing); `.vdx` is not supported; `.vss` and `.vst` are
-      refused.
+      text formats; no conversion or editing). `.vdx` opens as a read-only preview
+      (`src/core/visio/load/vdx.ts`): it is converted to a temporary package with its pages,
+      masters, style sheets, layers, connection points, groups, connects, text and bitmaps, from
+      stored values, with a `legacy-vdx-preview` notice; it cannot be edited or saved, and
+      embedded objects other than bitmaps and the VBA project stay in the original file. The Open
+      dialog does not offer `.vss` and `.vst`.
 - [x] **P1** New Stencil, Add to My Shapes, Edit Stencil (add, rename, delete with confirmation,
       undo) and Save Stencil write `.vssx` packages with master ShapeSheets, connection points
       and icons that Visio 16 opens for editing (`src/core/visio/stencil-editor.ts`, 2026-11-26).
