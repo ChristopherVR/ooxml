@@ -23,6 +23,8 @@ function setup(format?: 'xlam') {
 		session: core.session!,
 		app,
 		call,
+		set: (obj: VbaWireObject, member: string, value: VbaWireValue) =>
+			objects.dispatch({ op: 'let', object: obj.id!, member, args: [], value }),
 		range: async (v: string) =>
 			(await call(app, 'Range', [{ t: 'string', v }])) as VbaWireObject & { id: string },
 		dispose() {
@@ -88,6 +90,28 @@ it('answers WorksheetFunction.Text with the format code, as a formula does', asy
 			t: 'string',
 			v: '1,234.50',
 		});
+	} finally {
+		dispose();
+	}
+});
+
+it('formats characters through the open workbook and undoes the change in one step', async () => {
+	const { session, book, call, set, range, dispose } = setup();
+	try {
+		session.setCellValue(0, 0, 0, 'hello world');
+		const chars = (await call(await range('A1'), 'Characters', [num(2), num(3)])) as VbaWireObject;
+		const font = (await call(chars, 'Font')) as VbaWireObject;
+		await set(font, 'Bold', { t: 'boolean', v: true });
+		const cell = () => book.sheets[0]!.rows.get(0)?.get(0);
+		expect(cell()?.richText?.map((run) => run.text)).toEqual(['h', 'ell', 'o world']);
+		expect(cell()?.richText?.map((run) => !!run.font?.bold)).toEqual([false, true, false]);
+		expect(await call(font, 'Bold')).toEqual({ t: 'boolean', v: true });
+		expect(await call(chars, 'Text')).toEqual({ t: 'string', v: 'ell' });
+		session.undo();
+		expect(cell()?.richText).toBeUndefined();
+		expect(cell()?.value).toBe('hello world');
+		session.redo();
+		expect(cell()?.richText).toHaveLength(3);
 	} finally {
 		dispose();
 	}

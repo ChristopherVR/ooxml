@@ -1,5 +1,5 @@
 ---
-title: Excel macros get fill patterns and more worksheet functions
+title: Excel macros get fill patterns, character fonts and more worksheet functions
 product: vba
 date: 2026-12-19
 ---
@@ -15,3 +15,7 @@ Ninety-five more worksheet functions, such as `WorksheetFunction.Round`, `Large`
 macro and a cell formula give the same answer. The results were compared with the same formulas
 evaluated in Excel. An error result raises error 1004, as in Excel. These parts ship in their
 own entry that only the Excel editor loads.
+
+A macro can also format part of a cell's text with `Range.Characters(start, length).Font`, such as
+`Range("A1").Characters(2, 3).Font.Bold = True`. The other runs of the cell are kept when the
+workbook is saved and reopened, and Undo reverts one such change in one step.

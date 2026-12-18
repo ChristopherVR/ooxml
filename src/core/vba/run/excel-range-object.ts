@@ -127,6 +127,18 @@ export function excelRanges(
 				Value: read,
 				Value2: read,
 				Application: application,
+				...(input.extras?.characters && {
+					Characters: (args: readonly VbaWireValue[]) =>
+						input.extras!.characters!.create({
+							objects,
+							sheet,
+							areas,
+							args,
+							readOnly: input.readOnly,
+							application,
+							parent: () => handle,
+						}),
+				}),
 				Areas: ([index]) =>
 					areaCollection(
 						objects,

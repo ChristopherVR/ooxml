@@ -16,6 +16,7 @@ import type {
 	CellStyle,
 	UnsupportedDrawingObject,
 	CellValue,
+	RichTextRun,
 	ChartObject,
 	Color,
 	PivotTableOptions,
@@ -186,6 +187,13 @@ export interface EditSession {
 	arrayFormulas?(sheet: number, area: CellRange): readonly CellRange[];
 	setCellInput(sheet: number, row: number, col: number, text: string): void;
 	setCellValue(sheet: number, row: number, col: number, value: CellValue): void;
+	/** Sets the runs of a text cell (they must spell its text), or removes them. One undo step. */
+	setCellRichText(
+		sheet: number,
+		row: number,
+		col: number,
+		runs: readonly RichTextRun[] | undefined,
+	): void;
 	setRangeValues(sheet: number, at: CellAddress, values: CellValue[][]): void;
 	setRangeFormulas?(
 		sheet: number,

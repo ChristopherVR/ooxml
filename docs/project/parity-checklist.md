@@ -357,8 +357,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (the rest, such as Subtotal and the reference-only ones, remain open).
       Excel macros can change the font, text wrapping and the interior (color, pattern,
       pattern color, color index, theme color and tint) of a range and clear formats.
-      Gradient fills and per-character styles (`Characters(start, length).Font`) remain
-      open.
+      `Range.Characters(start, length).Font` reads and writes the runs of a text cell
+      (mixed values read as Null; start and length clip as in Excel, checked through COM);
+      gradient fills, `Characters` on several cells and the mixed value of `Range.Font` over
+      a rich-text cell remain open.
       Worker tests cover named ByRef writes and binary strings in dictionary keys,
       arrays and host calls. Calc supports used-area cursors and selection.
       Calc macros can set cell background, font and wrapping on cells, ranges

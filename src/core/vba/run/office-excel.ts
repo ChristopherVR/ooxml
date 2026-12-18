@@ -12,6 +12,7 @@ import type { StylePatch } from '../../xlsx/styles';
 import type {
 	CellStyle,
 	CellValue,
+	RichTextRun,
 	ColumnInfo,
 	DefinedName,
 	Font,
@@ -74,6 +75,13 @@ export interface VbaWorksheetPort {
 	): { style: CellStyle; defaultFont: Font; theme: ThemePalette };
 	/** Apply only the supplied fields, retaining unrelated formats and cell values. */
 	applyStyle?(range: CellRange, patch: StylePatch): void;
+	/** The text and runs of a text cell; undefined for a formula, a number or an empty cell. */
+	richText?(
+		row: number,
+		col: number,
+	): { text: string; runs?: readonly RichTextRun[] | undefined } | undefined;
+	/** Replaces the runs of a text cell (they spell its text), or removes them. */
+	setRichText?(row: number, col: number, runs: readonly RichTextRun[] | undefined): void;
 	clearFormats?(range: CellRange): void;
 	setNumberFormat?(range: CellRange, code: string): void;
 	groups?(range: CellRange, kind: 'array' | 'merge'): readonly CellRange[];

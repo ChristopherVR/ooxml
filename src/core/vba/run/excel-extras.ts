@@ -1,9 +1,10 @@
 import type { CellRange } from '../../xlsx/address';
 import type { CellValue } from '../../xlsx/model';
 import type { RangeReferences } from './excel-range';
-import type { VbaHostMember } from './protocol';
+import type { VbaHostClass, VbaHostMember } from './protocol';
+import type { VbaHostObjects } from './host-objects';
 import type { VbaWorksheetPort } from './office-excel';
-import type { VbaWireValue } from './wire';
+import type { VbaWireObject, VbaWireValue } from './wire';
 
 /**
  * The larger parts of the Excel object model, kept in `ooxml-core/vba/run/excel` so that the
@@ -42,7 +43,23 @@ export interface ExcelInteriorExtras {
 	): void;
 }
 
+export interface ExcelCharactersExtras {
+	readonly classes: readonly VbaHostClass[];
+	/** The `Range.Characters(Start, Length)` member. */
+	readonly member: VbaHostMember;
+	create(context: {
+		objects: VbaHostObjects;
+		sheet: VbaWorksheetPort;
+		areas: readonly CellRange[];
+		args: readonly VbaWireValue[];
+		readOnly(): boolean;
+		application(): VbaWireObject;
+		parent(): VbaWireObject;
+	}): VbaWireObject;
+}
+
 export interface ExcelHostExtras {
+	readonly characters?: ExcelCharactersExtras;
 	readonly functions?: ExcelFunctionExtras;
 	readonly interior?: ExcelInteriorExtras;
 }

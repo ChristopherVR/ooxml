@@ -422,7 +422,18 @@ Numeric collection indexes start at one.
   Formatting uses the same cell limits, edit permissions and undo history as other writes.
   Embedded hosts provide `cellStyle`, `applyStyle` and `clearFormats` on the worksheet port.
   Gradient fill colors (reading or writing `Pattern = xlPatternLinearGradient` raises error 1004)
-  and formatting individual characters are outside this support.
+  are outside this support.
+  `Range.Characters(Start, Length).Font` (also in `ooxml-core/vba/run/excel`) reads and writes
+  `Name`, `Size`, `Bold`, `Italic`, `Strikethrough`, `Underline` and `Color` of those characters of
+  a single text cell, and `.Text` returns them. It follows what Excel does when driven through COM:
+  the span is clipped to the text, a length of 0 counts as one character, a start past the end
+  changes nothing, a value that differs inside the span reads as `Null`, and a change that covers
+  the whole text becomes the cell's own format. A number, a formula or an empty cell has no
+  characters, so Excel (and this host) formats the whole cell. A negative start or length, or a
+  range of several cells, raises 1004 (Excel accepts the latter). A cell carries at most 4,096
+  runs and 32,767 characters. The write is one undo step; the runs save and reload with the
+  other runs of the cell kept. `Range.Font` over a rich-text cell still reads the cell's own font
+  where Excel reports `Null` for a mixed one.
 - Word range positions are zero-based and cover the main body. Paragraph text includes its
   ending mark. Ranges track edits made through the host. Use `Selection.TypeText` and
   `Selection.TypeParagraph` to type at the insertion point. `Options.ReplaceSelection` applies

@@ -392,6 +392,7 @@ export function createEditSession(
 		arrayFormulas: (sheet, area) => structuredClone(arrays.intersect(sheet, area)),
 		setCellInput: (s, r, c, text) => values.setCellInput(ctx, s, r, c, text),
 		setCellValue: (s, r, c, value) => values.setCellValue(ctx, s, r, c, value),
+		setCellRichText: (s, r, c, runs) => values.setCellRichText(ctx, s, r, c, runs),
 		setRangeValues: (s, at, rows) => values.setRangeValues(ctx, s, at, rows),
 		setRangeFormulas: (s, at, rows, options) => setRangeFormulas(ctx, s, at, rows, options),
 		clearRange: (s, range, what) => values.clearRange(ctx, s, range, what),

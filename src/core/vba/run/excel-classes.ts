@@ -7,6 +7,7 @@ import { functionMembers as baseFunctionMembers } from './excel-functions';
 /** The product object model available to this workbook's interpreter. */
 export function defineExcelClasses(objects: VbaHostObjects, extras?: ExcelHostExtras): void {
 	defineFormatClasses(objects, extras?.interior?.members);
+	extras?.characters?.classes.forEach((cls) => objects.defineClass(cls));
 	const functionMembers = [...baseFunctionMembers, ...(extras?.functions?.members ?? [])];
 	const tabs = ['Sheets', 'Worksheets', 'Charts'].map(officeIndexedProperty);
 	const rangeMember = {
@@ -118,6 +119,7 @@ export function defineExcelClasses(objects: VbaHostObjects, extras?: ExcelHostEx
 		members: [
 			officeIndexedProperty('Areas'),
 			rangeMember,
+			...(extras?.characters ? [extras.characters.member] : []),
 			{ name: 'SpecialCells', get: true, params: ['Type', 'Value'], required: 1 },
 			{ name: 'Value', get: true, let: true, params: [] },
 			{ name: 'Value2', get: true, let: true, params: [] },

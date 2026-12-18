@@ -7,7 +7,7 @@ import {
 	rangesIntersect,
 } from '../address';
 import { deleteCell, forEachCellInRange, getCell } from '../cells';
-import type { Cell, CellValue, Worksheet } from '../model';
+import type { Cell, CellValue, RichTextRun, Worksheet } from '../model';
 import { applyStylePatch, styleAt } from '../styles';
 import {
 	type EditContext,
@@ -380,4 +380,32 @@ export function clearIn(ctx: EditContext, sheet: Worksheet, r: CellRange, what: 
 		);
 	if (what === 'all' || what === 'hyperlinks')
 		sheet.hyperlinks = sheet.hyperlinks.filter((h) => !rangesIntersect(h.range, r));
+}
+
+/** Replaces the runs of a text cell (its text is unchanged) in one undo step. */
+export function setCellRichText(
+	ctx: EditContext,
+	s: number,
+	row: number,
+	col: number,
+	runs: readonly RichTextRun[] | undefined,
+): void {
+	const sheet = sheetAt(ctx.workbook, s);
+	const cell = getCell(sheet, row, col);
+	if (!cell || cell.formula !== undefined || typeof cell.value !== 'string')
+		throw new Error('Only a text cell has rich text.');
+	if (runs && runs.map((run) => run.text).join('') !== cell.value)
+		throw new Error('The runs must spell the text of the cell.');
+	const range = cellRange(row, col);
+	ctx.run(
+		`Format characters in ${formatAddress({ row, col })}`,
+		'cells',
+		writeScopes(sheet, s, range),
+		() => {
+			const target = getCell(sheet, row, col)!;
+			if (runs?.length) target.richText = structuredClone([...runs]);
+			else delete target.richText;
+		},
+		{ sheet: s, ranges: [range] },
+	);
 }

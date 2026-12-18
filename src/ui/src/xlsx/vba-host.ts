@@ -312,6 +312,18 @@ export function workbookVbaHost(core: EditorCore, signal?: AbortSignal, basic = 
 						theme: book.theme,
 					};
 				},
+				richText: (row, col) => {
+					current(sheet);
+					const cell = sheet.rows.get(row)?.get(col);
+					if (!cell || cell.formula !== undefined || typeof cell.value !== 'string')
+						return undefined;
+					return { text: cell.value, runs: cell.richText };
+				},
+				setRichText: (row, col, runs) => {
+					const at = { start: { row, col }, end: { row, col } };
+					const { session, index } = writable(sheet, at, 'write');
+					session.setCellRichText(index, row, col, runs);
+				},
 				applyStyle: (range, patch) => {
 					const { session, index } = writable(sheet, range, 'format');
 					session.applyStyle(index, [range], patch);
