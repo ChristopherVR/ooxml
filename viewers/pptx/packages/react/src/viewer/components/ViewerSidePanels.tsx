@@ -1,10 +1,11 @@
 import type { SlideSizeEmu, SlideSizeRescaleMode } from 'ooxml-ui/pptx';
 import {
-	formatSelectionElements,
+	applyTextStyleUpdate,
 	isPanelVisible,
 	planFormatFanOut,
 	planStyleFanOut,
 	scaleSlidesForSizeChange,
+	shapeStylePatch,
 	slideSizeToCanvasPx,
 } from 'ooxml-ui/pptx';
 import type { FormatFanOutEntry } from 'ooxml-ui/pptx';
@@ -135,15 +136,30 @@ export function ViewerSidePanels(props: ViewerSidePanelsProps) {
 	});
 
 	const effectiveSlide = mode === 'master' ? masterPseudoSlide : activeSlide;
-	// An edit in the Format pane reaches every selected element that supports the
-	// field (the primary through its own handler, the rest here), as one undo step.
-	const writeOthers = (entries: readonly FormatFanOutEntry[]): void => {
-		for (const entry of entries) {
-			ops.updateElementById(entry.id, entry.patch);
-		}
-	};
+	// An edit in the Format pane reaches every selected element that supports the field. The
+	// primary and the others are one write, so a master or layout view keeps all of them and one
+	// undo step takes them back. The selection resolves through the element lookup, which holds
+	// the inherited template elements of edit-template mode too.
 	const formatSelection = (): PptxElement[] =>
-		formatSelectionElements(selectedElement, s.effectiveSelectedIds, effectiveSlide?.elements);
+		selectedElement
+			? [
+					selectedElement,
+					...s.effectiveSelectedIds
+						.filter((id) => id !== selectedElement.id)
+						.flatMap((id) => s.elementLookup.get(id) ?? []),
+				]
+			: [];
+	const commitFormat = (
+		primaryPatch: Partial<PptxElement>,
+		others: readonly FormatFanOutEntry[],
+		single: () => void,
+	): void => {
+		if (!selectedElement || others.length === 0) {
+			single();
+			return;
+		}
+		ops.updateElementsById([{ id: selectedElement.id, patch: primaryPatch }, ...others]);
+	};
 	const customization = useViewerCustomizationContext();
 	const inspectorOpen =
 		(mode === 'edit' || mode === 'master') &&
@@ -177,22 +193,30 @@ export function ViewerSidePanels(props: ViewerSidePanelsProps) {
 				onSetSidebarPanelMode={s.setSidebarPanelMode}
 				onClose={() => s.setIsInspectorPaneOpen(false)}
 				onUpdateElementStyle={(updates) => {
-					ops.updateSelectedShapeStyle(updates);
-					if (selectedElement) {
-						writeOthers(planStyleFanOut('shapeStyle', updates, selectedElement, formatSelection()));
-					}
+					const others = selectedElement
+						? planStyleFanOut('shapeStyle', updates, selectedElement, formatSelection())
+						: [];
+					commitFormat(
+						selectedElement ? shapeStylePatch(selectedElement, updates) : {},
+						others,
+						() => ops.updateSelectedShapeStyle(updates),
+					);
 				}}
 				onUpdateTextStyle={(updates) => {
-					ops.updateSelectedTextStyle(updates);
-					if (selectedElement) {
-						writeOthers(planStyleFanOut('textStyle', updates, selectedElement, formatSelection()));
-					}
+					const others = selectedElement
+						? planStyleFanOut('textStyle', updates, selectedElement, formatSelection())
+						: [];
+					commitFormat(
+						selectedElement ? applyTextStyleUpdate(selectedElement, updates, null).patch : {},
+						others,
+						() => ops.updateSelectedTextStyle(updates),
+					);
 				}}
 				onUpdateElement={(patch) => {
-					ops.updateSelectedElement(patch);
-					if (selectedElement) {
-						writeOthers(planFormatFanOut(selectedElement, patch, formatSelection()));
-					}
+					const others = selectedElement
+						? planFormatFanOut(selectedElement, patch, formatSelection())
+						: [];
+					commitFormat(patch, others, () => ops.updateSelectedElement(patch));
 				}}
 				onPreviewElement={(id, patch) =>
 					history.withoutUndoStep(() => ops.updateElementById(id, patch))

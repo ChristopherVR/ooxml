@@ -77,3 +77,66 @@ describe('planStyleFanOut', () => {
 		]);
 	});
 });
+
+describe('planFormatFanOut per-element evaluation', () => {
+	const solidEdit = (a: PptxElement, color: string, ref?: unknown) => ({
+		shapeStyle: {
+			...(a as never as { shapeStyle: object }).shapeStyle,
+			fillColor: color,
+			fillColorRef: ref,
+			fillMode: 'solid',
+		},
+	});
+
+	it('turns a gradient or theme-referenced fill solid when the primary was already solid', () => {
+		const a = shape('a', { shapeStyle: { fillColor: '#111111', fillMode: 'solid' } });
+		const b = shape('b', {
+			shapeStyle: { fillColor: '#222222', fillMode: 'gradient', fillColorRef: { name: 'accent1' } },
+		});
+		const plan = planFormatFanOut(a, solidEdit(a, '#ff0000') as never, [a, b]);
+		const style = (plan[0]!.patch as { shapeStyle: Record<string, unknown> }).shapeStyle;
+		expect(style).toMatchObject({ fillColor: '#ff0000', fillMode: 'solid' });
+		expect(style.fillColorRef).toBeUndefined();
+	});
+
+	it('gives a shape with no line the default line when an outline colour is picked', () => {
+		const a = shape('a', { shapeStyle: { strokeColor: '#000000', strokeWidth: 2 } });
+		const b = shape('b', { shapeStyle: { strokeWidth: 0 } });
+		const edit = { shapeStyle: { strokeColor: '#ff0000', strokeWidth: 2 } };
+		const plan = planFormatFanOut(a, edit as never, [a, b]);
+		const style = (plan[0]!.patch as { shapeStyle: Record<string, unknown> }).shapeStyle;
+		expect(style).toMatchObject({ strokeColor: '#ff0000', strokeFillMode: 'solid' });
+		expect(style.strokeWidth as number).toBeGreaterThan(0);
+	});
+
+	it('updates the text runs of the others, not only their body style', () => {
+		const run = (size: number) => [{ text: 'hi', style: { fontSize: size } }];
+		const a = shape('a', { textStyle: { fontSize: 18 }, text: 'hi', textSegments: run(18) });
+		const b = shape('b', { textStyle: { fontSize: 18 }, text: 'hi', textSegments: run(18) });
+		const plan = planFormatFanOut(a, { textStyle: { fontSize: 40 } } as never, [a, b]);
+		const patch = plan[0]!.patch as { textSegments: { style: { fontSize: number } }[] };
+		expect(patch.textSegments.map((segment) => segment.style.fontSize)).toEqual([40]);
+	});
+
+	it('carries crop, image effects, adjustments and shape type to elements of the same kind only', () => {
+		const pic = (id: string, over: Record<string, unknown> = {}) =>
+			({ id, type: 'image', x: 0, y: 0, width: 10, height: 10, ...over }) as unknown as PptxElement;
+		const a = pic('a', { imageEffects: { brightness: 0 } });
+		const b = pic('b', { imageEffects: { contrast: 5 }, imagePath: 'ppt/media/b.png' });
+		const s = shape('s');
+		const plan = planFormatFanOut(
+			a,
+			{ cropLeft: 0.1, imageEffects: { brightness: 20 }, imagePath: 'other.png' } as never,
+			[a, b, s],
+		);
+		expect(plan.map((entry) => entry.id)).toEqual(['b']);
+		expect(plan[0]!.patch).toEqual({
+			cropLeft: 0.1,
+			imageEffects: { contrast: 5, brightness: 20 },
+		});
+		const rect = shape('r');
+		const ellipse = shape('e', { shapeType: 'ellipse' });
+		const typePlan = planFormatFanOut(rect, { shapeType: 'star5' } as never, [rect, ellipse, a]);
+		expect(typePlan).toEqual([{ id: 'e', patch: { shapeType: 'star5' } }]);
+	});
+});

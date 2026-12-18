@@ -59,3 +59,45 @@ describe('svelte Format pane multi-selection edits', () => {
 		expect(fill(editor, 'b')).toBe('#222222');
 	});
 });
+
+describe('svelte Format pane per-element evaluation', () => {
+	it('turns a gradient fill solid and carries a font size into the text runs', () => {
+		const editor = new EditorState({ getCurrent: () => 0, getHandler: () => null });
+		editor.editable = true;
+		const text = (id: string, style: Record<string, unknown>): PptxElement =>
+			({
+				...shape(id, '#111111', { shapeStyle: style }),
+				text: 'hi',
+				textStyle: { fontSize: 18 },
+				textSegments: [{ text: 'hi', style: { fontSize: 18 } }],
+			}) as unknown as PptxElement;
+		editor.setSlides([
+			{
+				id: 's1',
+				rId: 'rId1',
+				slideNumber: 1,
+				elements: [
+					text('a', { fillColor: '#111111', fillMode: 'solid' }),
+					text('b', {
+						fillColor: '#222222',
+						fillMode: 'gradient',
+						fillColorRef: { name: 'accent1' },
+					}),
+				],
+				notes: '',
+			},
+		]);
+		editor.selection.setAll(['a', 'b']);
+		editor.applyFormatPatch('a', {
+			shapeStyle: { fillColor: '#ff0000', fillMode: 'solid', fillColorRef: undefined },
+			textStyle: { fontSize: 40 },
+		} as unknown as Partial<PptxElement>);
+		const b = editor.elementById('b') as unknown as {
+			shapeStyle: Record<string, unknown>;
+			textSegments: { style: { fontSize: number } }[];
+		};
+		expect(b.shapeStyle).toMatchObject({ fillColor: '#ff0000', fillMode: 'solid' });
+		expect(b.shapeStyle.fillColorRef).toBeUndefined();
+		expect(b.textSegments[0]!.style.fontSize).toBe(40);
+	});
+});

@@ -60,3 +60,30 @@ describe('useInspectorWiring multi-selection', () => {
 		});
 	});
 });
+
+describe('useInspectorWiring per-element evaluation', () => {
+	it('turns a gradient fill solid and reaches the text runs of the others', () => {
+		const text = (id: string, style: Record<string, unknown>): PptxElement =>
+			shape(id, '#111111', {
+				shapeStyle: style,
+				text: 'hi',
+				textStyle: { fontSize: 18 },
+				textSegments: [{ text: 'hi', style: { fontSize: 18 } }],
+			});
+		const { wiring, previewElement } = setup([
+			text('a', { fillColor: '#111111', fillMode: 'solid' }),
+			text('b', { fillColor: '#222222', fillMode: 'gradient', fillColorRef: { name: 'accent1' } }),
+		]);
+		wiring.onInspectorUpdate({
+			shapeStyle: { fillColor: '#ff0000', fillMode: 'solid', fillColorRef: undefined },
+			textStyle: { fontSize: 40 },
+		} as unknown as Partial<PptxElement>);
+		const patch = previewElement.mock.calls[0]![1] as {
+			shapeStyle: Record<string, unknown>;
+			textSegments: { style: { fontSize: number } }[];
+		};
+		expect(patch.shapeStyle).toMatchObject({ fillColor: '#ff0000', fillMode: 'solid' });
+		expect(patch.shapeStyle.fillColorRef).toBeUndefined();
+		expect(patch.textSegments[0]!.style.fontSize).toBe(40);
+	});
+});

@@ -961,7 +961,10 @@ export class InspectorPanelComponent {
 		formatSelectionElements(
 			this.el(),
 			this.editor.selectedIds(),
-			this.editor.slides()[this.slideIndex()]?.elements,
+			// By id through the deck, so inherited template elements and group members count too.
+			this.editor
+				.selectedIds()
+				.flatMap((id) => this.editor.elementById(this.slideIndex(), id) ?? []),
 		),
 	);
 
@@ -1103,9 +1106,16 @@ export class InspectorPanelComponent {
 	 * Commit an edit of the primary element and, in the same undo step, the
 	 * fields it changed on the rest of the selection (shared `planFormatFanOut`).
 	 */
-	private commitFormat(patch: Partial<PptxElement>): void {
-		const cur = this.el();
-		const others = planFormatFanOut(cur, patch, this.formatElements());
+	private commitFormat(patch: Partial<PptxElement>, id?: string): void {
+		// The element as the deck holds it now: `el()` can still show the last previewed shade of a
+		// colour drag, which the settled pick would then look like no change against.
+		const cur = (id ? this.elementLookup(id) : undefined) ?? this.el();
+		const selection = formatSelectionElements(
+			cur,
+			this.editor.selectedIds(),
+			this.editor.selectedIds().flatMap((other) => this.elementLookup(other) ?? []),
+		);
+		const others = planFormatFanOut(cur, patch, selection);
 		this.editor.updateElements(this.slideIndex(), [{ id: cur.id, patch }, ...others]);
 	}
 
@@ -1288,7 +1298,7 @@ export class InspectorPanelComponent {
 			patch,
 			lookup: (key) => this.elementLookup(key),
 			preview: (next, key) => this.editor.previewElement(this.slideIndex(), key, next),
-			commit: (next, key) => this.editor.updateElement(this.slideIndex(), key, next),
+			commit: (next, key) => this.commitFormat(next, key),
 			remember: (hex) => this.recentColors.push(hex),
 		});
 	}

@@ -305,3 +305,24 @@ export function isMasterViewEditable(
 ): boolean {
 	return masterViewParts(document, target).length > 0;
 }
+
+/**
+ * {@link updateMasterViewElement} for several elements at once: every patch lands in the one
+ * write, so a multi-selection edit is not a chain of writes that each start from the same
+ * document and overwrite one another.
+ */
+export function updateMasterViewElements(
+	document: MasterViewDocument,
+	target: MasterViewTarget | null | undefined,
+	entries: readonly { readonly id: string; readonly patch: Partial<PptxElement> }[],
+): MasterViewWrite | null {
+	const current = masterViewElements(document, target);
+	const patches = new Map(entries.map((entry) => [entry.id, entry.patch]));
+	if (!current.some((element) => patches.has(element.id))) {
+		return null;
+	}
+	const next = current.map((element) =>
+		patches.has(element.id) ? ({ ...element, ...patches.get(element.id) } as PptxElement) : element,
+	);
+	return replaceMasterViewElements(document, target, next);
+}

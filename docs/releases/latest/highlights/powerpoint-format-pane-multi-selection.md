@@ -4,8 +4,11 @@ product: powerpoint
 date: 2026-12-19
 ---
 
-Select two or more shapes and change a fill, an outline, a font or a size in the Format pane: the
-change now reaches every selected element that supports the field, and one undo takes it back.
-Only the fields you changed travel, so an outline edit leaves each shape's own fill alone, and
-locked elements are skipped. In the Vue viewer the Format pane now stays open for a
-multi-selection instead of showing the slide settings.
+Select two or more shapes and change a fill, an outline, a font, a size or a position in the Format
+pane: the change reaches every other selected element that supports the field, and one undo takes
+it back. Each element is evaluated on its own, so a solid colour replaces a gradient or a theme
+link and an outline colour turns a line on where there is none. Text changes reach the runs,
+picture crop and effects reach the other pictures, and a shape type or adjustment reaches shapes of
+the same kind. Only the fields you changed travel, so an outline edit leaves each fill alone.
+A locked element is skipped, but a locked element you edit yourself is still edited. In the Vue
+viewer the Format pane now stays open for a multi-selection instead of showing the slide settings.

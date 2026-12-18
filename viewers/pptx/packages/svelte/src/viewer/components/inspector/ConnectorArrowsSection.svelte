@@ -42,7 +42,7 @@
 		if (!changeable) {
 			return;
 		}
-		editor.patchSelected({
+		editor.patchSelectedFormat({
 			shapeStyle: { ...style, ...connectorArrowPatch(control, raw) },
 		} as Partial<PptxElement>);
 	}

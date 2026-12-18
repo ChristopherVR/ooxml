@@ -3,6 +3,7 @@ import {
 	replaceMasterViewElements,
 	updateElement as updateSlideElement,
 	updateMasterViewElement,
+	updateMasterViewElements,
 } from 'ooxml-ui/pptx';
 import type { MasterViewWrite } from 'ooxml-ui/pptx';
 import { hasShapeProperties } from 'pptx-viewer-core';
@@ -127,6 +128,52 @@ export function useElementOperations(input: UseElementOperationsInput): ElementO
 		],
 	);
 
+	/** Patch several elements in one write (a multi-selection edit): each patch lands, whatever the store. */
+	const updateElementsById = useCallback(
+		(entries: readonly { readonly id: string; readonly patch: Partial<PptxElement> }[]) => {
+			if (entries.length === 0) {
+				return;
+			}
+			if (masterView?.target) {
+				applyMasterViewWrite(updateMasterViewElements(masterView, masterView.target, entries));
+				return;
+			}
+			const patches = new Map(entries.map((entry) => [entry.id, entry.patch]));
+			const slideId = activeSlide?.id;
+			const apply = (list: PptxElement[]): PptxElement[] =>
+				list.map((el) =>
+					patches.has(el.id) ? ({ ...el, ...patches.get(el.id) } as PptxElement) : el,
+				);
+			if (slideId && entries.some((entry) => isTemplateElementId(entry.id))) {
+				setTemplateElementsBySlideId((prev) => ({
+					...prev,
+					[slideId]: apply(prev[slideId] ?? []),
+				}));
+			}
+			if (entries.some((entry) => !isTemplateElementId(entry.id))) {
+				setSlides((prev) =>
+					entries.reduce(
+						(acc, entry) =>
+							isTemplateElementId(entry.id)
+								? acc
+								: updateSlideElement(acc, activeSlideIndex, entry.id, entry.patch),
+						prev,
+					),
+				);
+			}
+			history.markDirty();
+		},
+		[
+			activeSlide?.id,
+			activeSlideIndex,
+			applyMasterViewWrite,
+			history,
+			masterView,
+			setSlides,
+			setTemplateElementsBySlideId,
+		],
+	);
+
 	const updateSelectedElement = useCallback(
 		(updates: Partial<PptxElement>) => {
 			if (!selectedElementId) {
@@ -234,6 +281,7 @@ export function useElementOperations(input: UseElementOperationsInput): ElementO
 		applySelection,
 		clearSelection,
 		updateElementById,
+		updateElementsById,
 		updateSelectedElement,
 		updateSelectedShapeStyle,
 		updateSelectedTextStyle,

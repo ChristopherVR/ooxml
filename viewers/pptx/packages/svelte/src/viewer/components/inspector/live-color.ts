@@ -31,7 +31,7 @@ export function liveElementColor(
 		patch: patchOf,
 		lookup: (key) => editor().elementById(key),
 		preview: (patch, key) => editor().previewElement(key, patch),
-		commit: (patch) => editor().patchSelected(patch),
+		commit: (patch) => editor().patchSelectedFormat(patch),
 		remember: (hex) => editor().recordRecentColor(hex),
 	});
 }

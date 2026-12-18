@@ -163,6 +163,34 @@ describe('useElementOperations master-view routing', () => {
 		expect(h.slideMasters()[0].elements?.[0].x).toBe(0);
 	});
 
+	it('keeps every patch of a multi-element write in the master view, as one change', () => {
+		const h = mount({ tab: 'slides', masterIndex: 0, layoutIndex: 0 });
+		act(() =>
+			h.ops().updateElementsById([
+				{ id: 'slide-master-slideMaster1-shape-0', patch: { x: 42 } },
+				{ id: 'slide-layout-slideLayout1-shape-0', patch: { x: 42 } },
+			]),
+		);
+		expect(h.slideMasters()[0].elements?.[0].x).toBe(42);
+		expect(h.slideMasters()[0].layouts?.[0].elements?.[0].x).toBe(42);
+		expect(h.markDirty).toHaveBeenCalledOnce();
+	});
+
+	it('writes a multi-element slide edit in one state update', () => {
+		const h = mount(null);
+		act(() =>
+			h.ops().updateElementsById([
+				{ id: 'ppt/slides/slide1.xml-shape-0', patch: { x: 3 } },
+				{ id: 'ppt/slides/slide1.xml-shape-1', patch: { x: 3 } },
+			]),
+		);
+		expect(h.setSlides).toHaveBeenCalledOnce();
+		const updater = h.setSlides.mock.calls[0]?.[0] as (prev: PptxSlide[]) => PptxSlide[];
+		const two = { ...slide, elements: [...slide.elements, shape('ppt/slides/slide1.xml-shape-1')] };
+		expect(updater([two])[0].elements.map((el) => el.x)).toEqual([3, 3]);
+		expect(h.markDirty).toHaveBeenCalledOnce();
+	});
+
 	it('routes a notes-master edit to the notes master', () => {
 		const h = mount({ tab: 'notes', masterIndex: 0, layoutIndex: null });
 		act(() => h.ops().updateElementById('notes-master-shape-0', { x: 5 }));

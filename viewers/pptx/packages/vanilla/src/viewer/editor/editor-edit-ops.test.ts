@@ -337,3 +337,71 @@ describe('createEditActions Format pane multi-selection', () => {
 		expect(elementById(store, 'b')).toMatchObject({ x: 200, width: 321 });
 	});
 });
+
+describe('createEditActions Format pane per-element evaluation', () => {
+	const gradient = (id: string, x: number): PptxElement =>
+		({
+			...shape(id, x),
+			shapeStyle: {
+				fillColor: '#222222',
+				fillMode: 'gradient',
+				fillColorRef: { name: 'accent1' },
+				strokeWidth: 0,
+			},
+		}) as unknown as PptxElement;
+	const styleOf = (store: ReturnType<typeof setup>['store'], id: string) =>
+		(elementById(store, id) as PptxElement & { shapeStyle: Record<string, unknown> }).shapeStyle;
+
+	it('turns a gradient or theme-linked fill solid, and gives a line-less shape its line', () => {
+		const { store, actions } = setup({
+			slides: [slide([shape('a'), gradient('b', 200)])],
+			selectedElementIds: ['a', 'b'],
+		});
+		actions.inFormatPane(() => actions.setShapeFill('#abcdef'));
+		expect(styleOf(store, 'b')).toMatchObject({ fillColor: '#abcdef', fillMode: 'solid' });
+		expect(styleOf(store, 'b').fillColorRef).toBeUndefined();
+		actions.inFormatPane(() => actions.setShapeStroke('#123456'));
+		expect(styleOf(store, 'b')).toMatchObject({ strokeColor: '#123456', strokeFillMode: 'solid' });
+		expect(styleOf(store, 'b').strokeWidth as number).toBeGreaterThan(0);
+	});
+
+	it('changes the text runs of the other elements too', () => {
+		const { store, actions } = setup({ selectedElementIds: ['a', 'b'] });
+		actions.inFormatPane(() => actions.setTextStyle({ fontSize: 40 }));
+		const sizes = ['a', 'b'].map(
+			(id) =>
+				(
+					elementById(store, id) as PptxElement & {
+						textSegments: { style: { fontSize: number } }[];
+					}
+				).textSegments[0]!.style.fontSize,
+		);
+		expect(sizes).toEqual([40, 40]);
+	});
+
+	it('fans a settled native colour pick out as one undo step', () => {
+		const { store, ops, actions } = setup({ selectedElementIds: ['a', 'b'] });
+		actions.inFormatPane(() => actions.liveColor('fill', 'input', '#00ff00'));
+		actions.inFormatPane(() => actions.liveColor('fill', 'input', '#0000ff'));
+		actions.inFormatPane(() => actions.liveColor('fill', 'change', '#0000ff'));
+		expect(styleOf(store, 'a').fillColor).toBe('#0000ff');
+		expect(styleOf(store, 'b').fillColor).toBe('#0000ff');
+		ops.undo();
+		expect(styleOf(store, 'a').fillColor).toBe('#ffffff');
+		expect(styleOf(store, 'b').fillColor).toBe('#ffffff');
+	});
+});
+
+describe('createEditActions Format pane text colour', () => {
+	it('changes the runs of the other element for a native text colour pick', () => {
+		const { store, actions } = setup({ selectedElementIds: ['a', 'b'] });
+		actions.inFormatPane(() => actions.liveColor('text', 'input', '#ff00ff'));
+		actions.inFormatPane(() => actions.liveColor('text', 'change', '#ff00ff'));
+		const other = elementById(store, 'b') as PptxElement & {
+			textStyle: { color?: string };
+			textSegments: { style: { color?: string } }[];
+		};
+		expect(other.textStyle.color).toBe('#ff00ff');
+		expect(other.textSegments.map((segment) => segment.style.color)).toEqual(['#ff00ff']);
+	});
+});

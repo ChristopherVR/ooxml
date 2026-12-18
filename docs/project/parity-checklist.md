@@ -3717,11 +3717,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       inside a cell.
 - [ ] **P2** Format pane: the Properties tab shows selection-aware collapsible sections in all five
       bindings, and Format Shape, Size and Position and Alt Text open it on their section. With
-      several elements selected an edit reaches every unlocked element that supports the field, as
-      one undo step, in all five bindings (`planFormatFanOut` in `render/inspector/format-fan-out.ts`;
-      only the fields the edit changed travel, so position and size do not collapse). Open: a
+      several elements selected, a Format pane edit also reaches the other unlocked elements, in
+      one write and one undo step, in all five bindings (`planFormatChange` in
+      `render/inspector/format-fan-out.ts`, evaluated per element): position, size, rotation,
+      flips and opacity; shape style (a solid fill replaces a gradient or theme link, an outline
+      colour turns a line on where there is none); text style including the runs; picture crop and
+      effects (pictures only); shape adjustments from the pane (same preset only); shape type (shapes only);
+      connector arrowheads; native colour drags settle on all of them. A locked primary is still
+      edited, a locked other element is skipped, and a picture replacement, relationship id or
+      media path never fans out. Open: a
       multi-selection shows only a section-level "Mixed" badge (no per-field mixed values), and
-      typing the primary's own value into a field the others disagree on changes nothing; tables
+      typing the primary's own value into a field the others disagree on changes nothing (a finished
+      patch fans out what it changed); canvas gestures (crop and adjustment handles) and table,
+      chart, media and Alt Text edits still change the primary only; tables
       have no table-wide Font/Paragraph section; section reordering is visual only (tab order
       unchanged).
 - [ ] **P2** Format Shape > Fill: the six kinds (no fill, solid, gradient, picture, pattern, slide

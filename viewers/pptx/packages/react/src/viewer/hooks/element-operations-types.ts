@@ -79,6 +79,10 @@ export interface ElementOperations {
 	applySelection: (primaryId: string | null, ids?: string[]) => void;
 	clearSelection: () => void;
 	updateElementById: (elementId: string, updates: Partial<PptxElement>) => void;
+	/** Several element patches in one write (a multi-selection edit). */
+	updateElementsById: (
+		entries: readonly { readonly id: string; readonly patch: Partial<PptxElement> }[],
+	) => void;
 	updateSelectedElement: (updates: Partial<PptxElement>) => void;
 	updateSelectedShapeStyle: (updates: Partial<ShapeStyle>) => void;
 	updateSelectedTextStyle: (updates: Partial<TextStyle>) => void;

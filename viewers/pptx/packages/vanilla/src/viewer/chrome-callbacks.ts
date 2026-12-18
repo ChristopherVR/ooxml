@@ -380,10 +380,11 @@ export function buildChromeCallbacks(
 		setShapeStrokeWidth: (width) =>
 			formatPane(() => deps.getEditActions().setShapeStrokeWidth(width)),
 		setShapeStyle: (patch) => formatPane(() => deps.getEditActions().setShapeStyle(patch)),
-		liveColor: (target, type, hex) => deps.getEditActions().liveColor(target, type, hex),
+		liveColor: (target, type, hex) =>
+			formatPane(() => deps.getEditActions().liveColor(target, type, hex)),
 		previewShapeStyle: (patch, target) => deps.getEditActions().previewShapeStyle(patch, target),
 		shapeStyleOf: (id) => deps.getEditActions().shapeStyleOf(id),
-		setShapeType: (shapeType) => deps.getEditActions().setShapeType(shapeType),
+		setShapeType: (shapeType) => formatPane(() => deps.getEditActions().setShapeType(shapeType)),
 		pushRecentColor: (hex) => deps.getEditActions().pushRecentColor(hex),
 
 		setTextVerticalAlign: (vAlign) =>
@@ -398,7 +399,7 @@ export function buildChromeCallbacks(
 
 		patchSelectedElement: (patch) =>
 			formatPane(() => deps.getEditActions().patchSelectedElement(patch)),
-		setImageEffects: (patch) => deps.getEditActions().setImageEffects(patch),
+		setImageEffects: (patch) => formatPane(() => deps.getEditActions().setImageEffects(patch)),
 		replaceImage: () => void deps.getEditActions().replaceSelectedImage(),
 		resetImage: () => deps.getEditActions().resetSelectedImage(),
 		resetCrop: () => deps.getEditActions().resetSelectedCrop(),

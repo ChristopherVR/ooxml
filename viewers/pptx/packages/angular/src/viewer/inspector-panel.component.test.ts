@@ -97,3 +97,13 @@ describe('inspector panel text effects', () => {
 		expect(paragraph).toBeLessThan(advanced);
 	});
 });
+
+describe('inspector panel multi-selection commits', () => {
+	it('settles a native colour drag through the fan-out, against the deck element', () => {
+		expect(source).toContain('commit: (next, key) => this.commitFormat(next, key),');
+		expect(source).toContain('(id ? this.elementLookup(id) : undefined) ?? this.el()');
+		expect(source).toContain(
+			'this.editor.updateElements(this.slideIndex(), [{ id: cur.id, patch }, ...others]);',
+		);
+	});
+});

@@ -8,7 +8,7 @@
  * Run: bunx playwright test format-pane-multi-selection
  */
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { inspector, loadDeck, selectElement, elementWithText, settledBox } from './support/deck';
 import { openFormatSection } from './support/format-pane';
@@ -84,3 +84,130 @@ test('a fill and an outline edit reach both selected shapes and undo together', 
 		.poll(async () => (await shapeFacts(page)).map((el) => el.fillMode))
 		.toEqual(before.map((el) => el.fillMode));
 });
+
+interface RichFacts {
+	id: string;
+	fillColor: string | undefined;
+	fillMode: string | undefined;
+	hasRef: boolean;
+	textColor: string | undefined;
+	runColors: (string | undefined)[];
+	fontSize: number | undefined;
+	runSizes: (number | undefined)[];
+}
+
+/** The first two shapes with text, with the fill and font facts the Format pane edits. */
+function richFacts(page: Page): Promise<RichFacts[]> {
+	return page.evaluate(() => {
+		const viewer = (window as unknown as { __pptxViewer: { getSlides(): unknown[] } }).__pptxViewer;
+		const slide = viewer.getSlides()[0] as { elements: Record<string, any>[] };
+		return slide.elements
+			.filter((el) => el.shapeStyle && typeof el.text === 'string' && el.text.trim() !== '')
+			.slice(0, 2)
+			.map((el) => ({
+				id: el.id as string,
+				fillColor: (el.shapeStyle.fillColor as string | undefined)?.toLowerCase(),
+				fillMode: el.shapeStyle.fillMode as string | undefined,
+				hasRef: Boolean(el.shapeStyle.fillColorRef),
+				textColor: (el.textStyle?.color as string | undefined)?.toLowerCase(),
+				runColors: ((el.textSegments ?? []) as { style?: { color?: string } }[]).map((segment) =>
+					segment.style?.color?.toLowerCase(),
+				),
+				fontSize: el.textStyle?.fontSize as number | undefined,
+				runSizes: ((el.textSegments ?? []) as { style?: { fontSize?: number } }[]).map(
+					(segment) => segment.style?.fontSize,
+				),
+			}));
+	});
+}
+
+test('a solid colour pick, a native colour drag and a font size reach both shapes', async ({
+	page,
+}) => {
+	await loadDeck(page);
+	const [first, second] = await shapeFacts(page);
+	const needle = (text: string): string => text.trim().split('\n')[0]!.slice(0, 20);
+	// The second shape starts on a theme-linked gradient, which a solid pick must replace.
+	await page.evaluate((id) => {
+		const viewer = (window as any).__pptxViewer;
+		const el = viewer.getSlides()[0].elements.find((e: any) => e.id === id);
+		viewer.updateElement(id, {
+			shapeStyle: {
+				...el.shapeStyle,
+				fillMode: 'gradient',
+				fillColorRef: { schemeClr: 'accent1' },
+			},
+		});
+	}, second!.id);
+	await selectElement(page, elementWithText(page, needle(first!.text)));
+	const box = await settledBox(
+		elementWithText(page, needle(second!.text)),
+		'the second shape has no bounding box',
+	);
+	await page.keyboard.down('Shift');
+	await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+	await page.keyboard.up('Shift');
+	await expect(inspector(page)).toBeVisible();
+
+	// A native colour drag settles on blue: the primary and the gradient shape turn solid blue.
+	const fill = await openFormatSection(page, 'fill');
+	const kind = fill.locator('[data-testid="fill-mode"]').first();
+	await chooseSelectValue(page, kind, 'solid');
+	const picker = fill.locator('input[type="color"]').first();
+	await picker.evaluate((element) => {
+		const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+		for (const shade of ['#00ff00', '#0000ff']) {
+			setter?.call(element, shade);
+			element.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		element.dispatchEvent(new Event('change', { bubbles: true }));
+	});
+	await expect
+		.poll(async () =>
+			(await richFacts(page)).map((el) => [el.fillColor, el.fillMode, el.hasRef].join('|')),
+		)
+		.toEqual(['#0000ff|solid|false', '#0000ff|solid|false']);
+
+	// A text colour pick reaches both shapes.
+	const font = await openFormatSection(page, 'font');
+	await settleColor(font.locator('input[type="color"]').first(), '#ff00ff');
+	// The body style of both changes, and the runs of at least the element that was not edited
+	// directly (the primary's own runs are what each binding's colour control does with them;
+	// which element is primary after a shift-click differs between the bindings).
+	await expect
+		.poll(async () => {
+			const facts = await richFacts(page);
+			return [
+				facts.map((el) => el.textColor).join(),
+				facts.filter((el) => el.runColors.length > 0 && el.runColors.every((c) => c === '#ff00ff'))
+					.length >= 1,
+			];
+		})
+		.toEqual(['#ff00ff,#ff00ff', true]);
+
+	// A font size, where the pane has the field, reaches the body style and the runs of both.
+	const size = font.locator('input[type="number"]:not([data-testid])').first();
+	if ((await size.count()) > 0 && (await size.getAttribute('aria-label')) === null) {
+		await size.fill('40');
+		await size.press('Enter');
+		await expect
+			.poll(
+				async () =>
+					(await richFacts(page)).filter((el) => new Set([el.fontSize, ...el.runSizes]).size === 1)
+						.length >= 1,
+			)
+			.toBe(true);
+		const [a, b] = await richFacts(page);
+		expect(a!.fontSize).toBe(b!.fontSize);
+	}
+});
+
+/** The picker settles on `hex`: the one `change` a drag ends with. */
+async function settleColor(input: Locator, hex: string): Promise<void> {
+	await input.evaluate((element, value) => {
+		const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+		setter?.call(element, value);
+		element.dispatchEvent(new Event('input', { bubbles: true }));
+		element.dispatchEvent(new Event('change', { bubbles: true }));
+	}, hex);
+}

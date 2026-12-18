@@ -8,6 +8,7 @@ import {
 	partitionMasterViewElements,
 	replaceMasterViewElements,
 	updateMasterViewElement,
+	updateMasterViewElements,
 } from './master-view';
 import type { MasterViewDocument, MasterViewTarget } from './master-view';
 
@@ -100,6 +101,26 @@ describe('partitionMasterViewElements', () => {
 		const split = partitionMasterViewElements(parts, [shape('brand-new')]);
 		expect(split.get(LAYOUT_PATH)?.map((el) => el.id)).toStrictEqual(['brand-new']);
 		expect(split.get(MASTER_PATH)).toStrictEqual([]);
+	});
+});
+
+describe('updateMasterViewElements', () => {
+	it('keeps every patch of one write, not only the last', () => {
+		const document = makeDocument();
+		const ids = ['slide-master-slideMaster1-shape-0', 'slide-layout-slideLayout2-shape-0'];
+		const write = updateMasterViewElements(
+			document,
+			layoutTarget,
+			ids.map((id) => ({ id, patch: { x: 42 } })),
+		);
+		expect(write?.slideMasters?.[0].elements?.[0].x).toBe(42);
+		expect(write?.slideMasters?.[0].layouts?.[1].elements?.[0].x).toBe(42);
+	});
+
+	it('is null when no patched element is in the part', () => {
+		expect(
+			updateMasterViewElements(makeDocument(), masterTarget, [{ id: 'nope', patch: { x: 1 } }]),
+		).toBeNull();
 	});
 });
 
