@@ -6,6 +6,10 @@ import css from './ribbon-group.css?raw';
 
 type GroupConfig = { launcherEvent: string; collapseEvent: string };
 
+/** Lets a label such as `Color/Grayscale` wrap after its slash; browsers keep it on one line. */
+const breakAfterSlash = (label: string) =>
+	label.split(/(?<=\/)/u).map((part, index) => (index ? html`<wbr />${part}` : part));
+
 /** A length token resolved on `el`, in pixels (falls back when unset or not in px). */
 function tokenPx(el: Element, name: string, fallback: number): number {
 	const value = el.ownerDocument.defaultView?.getComputedStyle(el).getPropertyValue(name).trim();
@@ -151,7 +155,7 @@ export class OfficeUiRibbonGroup extends OfficeElement {
 					aria-expanded=${String(this.hasAttribute('data-open'))}
 					title=${label}
 					@click=${this.onFace}
-					>${glyph(this.iconName(), 'face-icon')}<span>${label}</span>${glyph('chevronDown', 'chev')}</button
+					>${glyph(this.iconName(), 'face-icon')}<span>${breakAfterSlash(label)}</span>${glyph('chevronDown', 'chev')}</button
 				>
 				<div class="row">
 					<slot @slotchange=${this.observe}></slot>

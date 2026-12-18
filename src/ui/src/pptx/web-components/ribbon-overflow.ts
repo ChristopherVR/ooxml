@@ -73,6 +73,7 @@ export const PATH_FACE: Readonly<Record<string, string>> = {
 	'view.show': 'ruler',
 	'view.zoom': 'zoomIn',
 	'view.color': 'palette',
+	'view.colorGrayscale': 'palette',
 	'view.window': 'panelRight',
 	'view.macros': 'code',
 	'tableDesign.tableStyleOptions': 'settings',

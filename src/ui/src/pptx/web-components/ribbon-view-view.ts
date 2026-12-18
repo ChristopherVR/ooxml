@@ -138,6 +138,7 @@ const COLOR_MODES = [
 		id: 'view.colorGrayscale.color',
 		icon: 'colorMode',
 		colorMode: 'color',
+		compact: true,
 		label: ['pptx.view.colorMode.color', 'Color'],
 		title: ['pptx.view.colorMode.colorTooltip', 'Show the slides in color'],
 	}),
@@ -145,6 +146,7 @@ const COLOR_MODES = [
 		id: 'view.colorGrayscale.grayscale',
 		icon: 'grayMode',
 		colorMode: 'grayscale',
+		compact: true,
 		label: ['pptx.view.colorMode.grayscale', 'Grayscale'],
 		title: ['pptx.view.colorMode.grayscaleTooltip', 'Show the slides in grayscale'],
 	}),
@@ -152,6 +154,7 @@ const COLOR_MODES = [
 		id: 'view.colorGrayscale.blackAndWhite',
 		icon: 'bwMode',
 		colorMode: 'blackAndWhite',
+		compact: true,
 		label: ['pptx.view.colorMode.blackAndWhite', 'Black and White'],
 		title: ['pptx.view.colorMode.blackAndWhiteTooltip', 'Show the slides in black and white'],
 	}),
@@ -265,10 +268,13 @@ export function createRibbonViewView(
 			stack(toggles[3].el, showCommands[2], showCommands[0]),
 			stack(showCommands[1], guides),
 		),
-		group('view.colorGrayscale', ...COLOR_MODES.map((item) => command(item))),
+		// One column of small buttons, as in PowerPoint.
+		group('view.colorGrayscale', stack(...COLOR_MODES.map((item) => command(item)))),
 		group('view.zoom', ...ZOOM.map((item) => command(item))),
 		group('view.window', templates, command(MACROS)),
 	];
+	// On a narrow ribbon this group folds before the ones that were here first.
+	groups.get('view.colorGrayscale')!.dataset.ribbonPriority = '-1';
 	const captions: Record<string, Label> = {
 		'view.presentationViews': ['pptx.view.presentationViews', 'Presentation Views'],
 		'view.masterViews': ['pptx.view.masterViews', 'Master Views'],

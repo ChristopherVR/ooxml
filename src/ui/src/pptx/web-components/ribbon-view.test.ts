@@ -41,6 +41,15 @@ describe('shared View ribbon', () => {
 		expect(host.querySelectorAll('pptx-ui-ribbon-toggle')).toHaveLength(4);
 	});
 
+	it('keeps Color/Grayscale one small column that folds before the other groups', () => {
+		const groups = [...mount().querySelectorAll<HTMLElement>('[data-ribbon-group]')];
+		const color = groups.find((group) => group.dataset.ribbonGroup === 'view.colorGrayscale')!;
+		expect([...color.children].map((child) => child.className)).toEqual(['stack']);
+		expect(color.querySelectorAll('.stack > pptx-ui-ribbon-command[compact]')).toHaveLength(3);
+		expect(Number(color.dataset.ribbonPriority)).toBeLessThan(0);
+		expect(groups.filter((group) => group.dataset.ribbonPriority)).toEqual([color]);
+	});
+
 	it('dispatches typed command, option and guide intents', () => {
 		const host = mount();
 		const request = vi.fn();

@@ -96,6 +96,16 @@ describe('office-ui-ribbon-group collapse and layout', () => {
 		expect(spy).toHaveBeenCalledWith({ command: 'arrange-dialog' });
 	});
 
+	it('lets a folded group label wrap after a slash without changing its text', async () => {
+		const el = document.createElement('office-ui-ribbon-group');
+		el.setAttribute('label', 'Color/Grayscale');
+		document.body.append(el);
+		await (el as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+		const label = el.shadowRoot!.querySelector('.face > span')!;
+		expect(label.textContent).toBe('Color/Grayscale');
+		expect(label.querySelectorAll('wbr')).toHaveLength(1);
+	});
+
 	it('collapses to a face that asks the overflow controller to open it', () => {
 		const el = group('<office-ui-button label="Align"></office-ui-button>');
 		el.setAttribute('icon', 'alignObjects');
