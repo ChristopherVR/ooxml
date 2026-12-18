@@ -27,6 +27,7 @@ export function collaborationStateOf(session: CollabSession<object>): Collaborat
 		status: session.status,
 		synced: session.synced,
 		...(session.refusal && { refusal: session.refusal }),
+		...(session.role && { role: session.role }),
 		people: [
 			{
 				clientId: session.clientId,

@@ -138,6 +138,8 @@ describe('collaboration state', () => {
 		const state = collaborationStateOf(ada);
 		expect(state.active).toBe(true);
 		expect(state.roomId).toBe('room-1');
+		expect(state.role).toBe('collaborator');
+		expect('role' in COLLABORATION_OFF_STATE).toBe(false);
 		expect(state.people[0]).toMatchObject({ name: 'Ada', self: true });
 		expect(state.people.map((p) => p.name)).toContain('Ben');
 		ben.disconnect();

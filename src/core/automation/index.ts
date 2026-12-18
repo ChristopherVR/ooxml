@@ -30,3 +30,4 @@ export type { VisioEdit } from '../visio/index';
 export * from './outline';
 export * from './tools/index';
 export * from './live';
+export * from './live-teams';

@@ -221,6 +221,22 @@ export const aiFeatureEnabled = (policy: AiPolicy, feature: AiFeature): boolean 
 	policy.enabled && policy.features[feature];
 
 /**
+ * What happens to an assistant's edits: a person approves each one (`review`), they are applied
+ * straight away (`auto`), or they are refused (`read-only`).
+ */
+export type AiWriteMode = 'review' | 'auto' | 'read-only';
+
+/**
+ * The write mode a host asked for, held to the deployment's policy: `read-only` when the policy
+ * turns editing (or the assistant) off. Without a policy the host's own choice stands, and without
+ * a choice every edit is reviewed.
+ */
+export const aiWriteMode = (
+	policy: AiPolicy | null | undefined,
+	wanted: AiWriteMode = 'review',
+): AiWriteMode => (policy && !aiFeatureEnabled(policy, 'editFiles') ? 'read-only' : wanted);
+
+/**
  * The endpoint a user may connect to, normalised: HTTPS, or plain HTTP to this computer only,
  * without credentials or a fragment. Throws otherwise.
  */

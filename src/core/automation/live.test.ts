@@ -203,3 +203,65 @@ test('elements adapt by format: Visio exports, the rest save bytes', async () =>
 	});
 	await expect(Promise.resolve().then(() => editing.save())).rejects.toThrow('cell edit');
 });
+
+test('edits can be turned off while reads keep working', async () => {
+	let allowed = false;
+	const host = createLiveToolHost(tools, { allowEdits: () => allowed });
+	host.register('sheet', fakeEditor('xlsx', await book('a')));
+	const edit = () =>
+		host.call('xlsx_set_cells', {
+			target: 'sheet',
+			params: { sheetIndex: 0, cells: [{ address: 'A1', input: 'b' }] },
+		});
+	expect(host.describe().every((tool) => tool.kind === 'read')).toBe(true);
+	await expect(edit()).rejects.toThrow('turned off');
+	await expect(
+		host.call('xlsx_read_range', { target: 'sheet', params: readA1 }),
+	).resolves.toBeTruthy();
+	allowed = true;
+	expect(host.describe().some((tool) => tool.kind === 'edit')).toBe(true);
+	expect((await edit()).changed).toBe(true);
+});
+
+test('an accepted edit is not loaded into an editor that was closed during the review', async () => {
+	const editor = fakeEditor('xlsx', await book('a'));
+	let stop = () => {};
+	const host = createLiveToolHost(tools, {
+		review: () => {
+			stop();
+			return true;
+		},
+	});
+	stop = host.register('sheet', editor);
+	await expect(
+		host.call('xlsx_set_cells', {
+			target: 'sheet',
+			params: { sheetIndex: 0, cells: [{ address: 'A1', input: 'b' }] },
+		}),
+	).rejects.toThrow('was closed');
+	expect(editor.loads).toBe(0);
+});
+
+test('a shared Word or Excel document refuses edits its room would undo; names are kept', async () => {
+	const bytes = await book('a');
+	const loads: unknown[] = [];
+	const element = {
+		fileName: 'Renamed.xlsx',
+		collaborationState: { active: true },
+		saveBytes: () => bytes,
+		load: (_bytes: Uint8Array, name?: string) => loads.push(name),
+	};
+	const host = createLiveToolHost(tools);
+	host.register('sheet', liveEditorFromElement('xlsx', element));
+	const edit = () =>
+		host.call('xlsx_set_cells', {
+			target: 'sheet',
+			params: { sheetIndex: 0, cells: [{ address: 'A1', input: 'b' }] },
+		});
+	await expect(edit()).rejects.toThrow('shared in a room');
+	element.collaborationState.active = false;
+	await edit();
+	expect(loads).toEqual(['Renamed.xlsx']);
+	element.collaborationState.active = true;
+	expect(liveEditorFromElement('visio', element).roomOwned).toBe(false);
+});

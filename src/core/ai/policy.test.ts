@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
 	aiFeatureEnabled,
+	aiWriteMode,
 	checkAiEndpoint,
 	normalizeAiPolicy,
 	userConnectionRefusal,
@@ -145,4 +146,15 @@ describe('userConnectionRefusal', () => {
 test('checkAiEndpoint normalises an allowed endpoint', () => {
 	expect(checkAiEndpoint('https://api.example.test/v1')).toBe('https://api.example.test/v1');
 	expect(() => checkAiEndpoint('https://api.example.test/v1#x')).toThrow(/HTTPS/);
+});
+
+test('aiWriteMode reviews by default and never exceeds the policy', () => {
+	expect(aiWriteMode(undefined)).toBe('review');
+	expect(aiWriteMode(undefined, 'auto')).toBe('auto');
+	const open = normalizeAiPolicy({}, providers);
+	expect(aiWriteMode(open, 'auto')).toBe('auto');
+	expect(aiWriteMode(open, 'read-only')).toBe('read-only');
+	const closed = normalizeAiPolicy({ features: { editFiles: false } }, providers);
+	expect(aiWriteMode(closed, 'auto')).toBe('read-only');
+	expect(aiWriteMode(normalizeAiPolicy(undefined, providers))).toBe('read-only');
 });

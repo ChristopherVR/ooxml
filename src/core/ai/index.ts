@@ -8,6 +8,8 @@ export {
 	aiFeatureEnabled,
 	type AiPolicy,
 	type AiProviderSpec,
+	aiWriteMode,
+	type AiWriteMode,
 	checkAiEndpoint,
 	normalizeAiPolicy,
 	userConnectionRefusal,

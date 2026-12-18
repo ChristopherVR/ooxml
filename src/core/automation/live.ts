@@ -19,6 +19,11 @@ export interface LiveEditor {
 	load(bytes: Uint8Array): Promise<void> | void;
 	/** True while the editor refuses edits (a read-only role, a locked document). */
 	readonly readOnly?: boolean;
+	/**
+	 * True while the open document is shared in a room whose own content replaces a loaded file, so
+	 * a loaded edit would be lost. Reads still work; edits are refused until the room is left.
+	 */
+	readonly roomOwned?: boolean;
 }
 
 /** A tool call: the target document, then the tool's own parameters. */
@@ -55,6 +60,11 @@ export interface LiveToolHostOptions {
 	 * to apply edits straight away.
 	 */
 	review?(proposal: LiveEditProposal): boolean | Promise<boolean>;
+	/**
+	 * Whether edits are allowed now, asked on every `describe` and edit. While it returns false the
+	 * edit tools are not described and calling one is refused. Leave it out to allow edits.
+	 */
+	allowEdits?(): boolean;
 }
 
 export interface LiveToolDescriptor {
@@ -114,6 +124,24 @@ export function createLiveToolHost(
 		return editor;
 	}
 
+	const editsAllowed = () => options.allowEdits?.() ?? true;
+	/** Throws the reason an edit of `target` cannot be applied now. */
+	function assertEditable(target: string, editor: LiveEditor, when = 'is') {
+		if (!editsAllowed()) throw new Error('Edits are turned off for the assistant.');
+		if (editors.get(target) !== editor)
+			throw new Error(`"${target}" was closed, so the edit was not applied.`);
+		if (editor.readOnly)
+			throw new Error(
+				when === 'is'
+					? `"${target}" is read-only, so it cannot be edited.`
+					: `"${target}" became read-only, so the edit was not applied.`,
+			);
+		if (editor.roomOwned)
+			throw new Error(
+				`"${target}" is shared in a room, whose document would replace the edit. Leave the room first.`,
+			);
+	}
+
 	async function run(name: string, call: LiveToolCall): Promise<LiveToolResult> {
 		const tool = serve.find((candidate) => candidate.name === name);
 		if (!tool) throw new Error(`Unknown tool "${name}".`);
@@ -126,7 +154,7 @@ export function createLiveToolHost(
 		const before = new Uint8Array(await editor.save());
 		if (tool.kind === 'read')
 			return { target, tool: name, result: await tool.run(before, call.params), changed: false };
-		if (editor.readOnly) throw new Error(`"${target}" is read-only, so it cannot be edited.`);
+		assertEditable(target, editor);
 		const { bytes: after, ...result } = await (
 			tool as Extract<AutomationTool, { kind: 'edit' }>
 		).run(before, call.params);
@@ -145,10 +173,10 @@ export function createLiveToolHost(
 		}
 		// The user may have typed while the tool ran or the host reviewed; loading `after` would
 		// silently drop that, so refuse and let the caller read the document again.
-		if (editor.readOnly)
-			throw new Error(`"${target}" became read-only, so the edit was not applied.`);
+		assertEditable(target, editor, 'became');
 		if (!(await sameDocument(editor.format, before, new Uint8Array(await editor.save()))))
 			throw new Error(`"${target}" changed while the edit was prepared; read it again and retry.`);
+		assertEditable(target, editor, 'became');
 		await editor.load(after);
 		return { target, tool: name, result, changed: true };
 	}
@@ -170,7 +198,7 @@ export function createLiveToolHost(
 		describe() {
 			const open = new Set([...editors.values()].map((editor) => editor.format));
 			return serve
-				.filter((tool) => open.has(tool.format))
+				.filter((tool) => open.has(tool.format) && (tool.kind === 'read' || editsAllowed()))
 				.map((tool) => {
 					const schema = tool.jsonSchema() as {
 						properties?: Record<string, unknown>;
@@ -218,11 +246,17 @@ export interface LiveEditorElement {
 	load(bytes: Uint8Array, name?: string): Promise<unknown> | unknown;
 	commitEdit?(): boolean;
 	readOnly?: boolean;
+	/** The name shown for the open file; kept by an edit unless a `name` is given. */
+	readonly fileName?: string;
+	/** The embedding contract's sharing state (`ooxml-core/collab`). */
+	readonly collaborationState?: { readonly active: boolean };
 }
 
 /**
  * Adapts a mounted editor element (`<docx-editor>`, `<xlsx-editor>`, `<visio-editor>`) so it can be
- * registered with a host. `name` is the file name the editor shows. A PowerPoint viewer has no such
+ * registered with a host. `name` is the file name the editor shows after an edit; without one it
+ * keeps its current name. While Word or Excel is shared the room's document wins over a loaded one,
+ * so their edits are refused then; Visio merges a loaded drawing into the room. A PowerPoint viewer has no such
  * element: register `{ format: 'pptx', save: () => viewer.getContent(), load }`.
  */
 export function liveEditorFromElement(
@@ -240,10 +274,13 @@ export function liveEditorFromElement(
 			return element.saveBytes();
 		},
 		load: async (bytes) => {
-			await element.load(bytes, name);
+			await element.load(bytes, name ?? element.fileName);
 		},
 		get readOnly() {
 			return element.readOnly === true;
+		},
+		get roomOwned() {
+			return format !== 'visio' && element.collaborationState?.active === true;
 		},
 	};
 }

@@ -85,6 +85,8 @@ export interface CollaborationState {
 	synced: boolean;
 	/** Why sharing stopped, when an update was refused; the status is then `error`. */
 	refusal?: UpdateRefusalCode;
+	/** This window's role, when the session has one. `viewer` is read-only (advisory). */
+	role?: CollaborationRole;
 	people: Collaborator[];
 	/**
 	 * The owner's write-back (`onWriteBack`), present only in the window that writes back. `saved`
