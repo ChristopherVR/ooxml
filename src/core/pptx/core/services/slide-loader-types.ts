@@ -173,6 +173,8 @@ export interface PptxSlideLoaderParams {
 	extractBackgroundGradient: (slideXml: XmlObject) => string | undefined;
 	/** Get gradient background from the slide's layout (fallback). */
 	getLayoutBackgroundGradient: (slidePath: string) => Promise<string | undefined>;
+	/** Find the original package part behind a resolved background URL. */
+	backgroundImagePath?: (url: string) => string | undefined;
 	/** Extract background image data URI from slide XML. */
 	extractBackgroundImage: (slideXml: XmlObject, slidePath: string) => Promise<string | undefined>;
 	/** Extract crop, tiling and image effects from a background blip fill. */

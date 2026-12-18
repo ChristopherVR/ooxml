@@ -121,6 +121,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					},
 				};
 				delete next.backgroundImage;
+				delete next.backgroundImagePath;
 				delete next.backgroundImageProperties;
 				delete next.backgroundPattern;
 				delete next.backgroundShadeToTitle;

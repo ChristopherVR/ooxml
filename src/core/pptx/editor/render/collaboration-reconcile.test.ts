@@ -55,6 +55,34 @@ function syncDocs(a: Y.Doc, b: Y.Doc): void {
 }
 
 describe('reconcileSlidesInYDoc', () => {
+	it('keeps URL-like speaker notes as text during seeding and reconciliation', () => {
+		const doc = new Y.Doc();
+		const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unexpected fetch'));
+		try {
+			const slides = (notes: string) => [
+				makeSlide('s1', [], {
+					notes,
+					notesSegments: [{ text: notes, style: { bold: true } }],
+					notesShapes: [
+						makeElement('body', notes, {
+							rawXml: { 'p:txBody': { 'a:p': { 'a:r': { 'a:t': notes } } } },
+						}),
+					],
+				}),
+			];
+			writeSlidesToYDoc(slides('blob:literal'), asDoc(doc), factories);
+			expect(readSlidesFromYDoc(asDoc(doc))[0]).toMatchObject(slides('blob:literal')[0]!);
+			for (const notes of ['blob:edited', 'ooxml-media:literal']) {
+				reconcileSlidesInYDoc(slides(notes), asDoc(doc), factories);
+				expect(readSlidesFromYDoc(asDoc(doc))[0]).toMatchObject(slides(notes)[0]!);
+			}
+			expect(fetch).not.toHaveBeenCalled();
+		} finally {
+			fetch.mockRestore();
+			doc.destroy();
+		}
+	});
+
 	it('preserves a mounted native draft while reconciling other model fields', () => {
 		const doc = new Y.Doc();
 		const baseline = makeElement('e1', 'Original', { text: 'Original' });

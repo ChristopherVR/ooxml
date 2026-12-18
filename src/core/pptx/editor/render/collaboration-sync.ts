@@ -61,6 +61,7 @@ import { shareModel } from '../../core/utils/shared-model';
 
 export * from './collaboration-assets';
 export * from './collaboration-media';
+export * from './collaboration-package';
 export * from './collaboration-remote-values';
 export * from './collaboration-text-codec';
 
@@ -132,6 +133,7 @@ export const SCALAR_ELEMENT_KEYS: ReadonlySet<string> = new Set([
 	'rotation',
 	'shapeId',
 	'relationshipSourcePath',
+	'packageFingerprint',
 	'skewX',
 	'skewY',
 	'flipHorizontal',
@@ -317,6 +319,8 @@ export const SCALAR_SLIDE_KEYS: ReadonlySet<string> = new Set([
 	'sectionId',
 	'backgroundColor',
 	'backgroundImage',
+	'backgroundImagePath',
+	'packageFingerprint',
 	'backgroundGradient',
 	'backgroundShadeToTitle',
 	'notes',
@@ -394,7 +398,7 @@ export function writeElementToYMap(
 			continue;
 		}
 		if (SCALAR_ELEMENT_KEYS.has(key)) {
-			ymap.set(key, sharedValue(value));
+			ymap.set(key, sharedValue(value, key));
 		} else if (key === 'textSegments') {
 			if (Array.isArray(value)) {
 				const ytext = factories.createText();
@@ -485,7 +489,7 @@ export function writeSlideToYMap(
 	const rec = sharedSlideRecord(slide);
 	for (const key of SCALAR_SLIDE_KEYS) {
 		if (rec[key] !== undefined) {
-			ymap.set(key, sharedValue(rec[key]));
+			ymap.set(key, sharedValue(rec[key], key));
 		}
 	}
 	for (const [original, prefixed] of Object.entries(COMPLEX_SLIDE_FIELDS)) {

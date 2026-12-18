@@ -2,6 +2,7 @@ import type { PptxElement, PptxSlide, TextSegment } from 'ooxml-core/pptx';
 import { cloneElement, cloneSlide, duplicateElement } from 'ooxml-core/pptx';
 
 import { updateElementInTree } from './group-drill';
+import { mergeSlidePatch } from './slide-background-patch';
 
 /**
  * Pure, immutable slide-array mutations for the editor.
@@ -181,7 +182,9 @@ export function updateSlide(
 	slideIndex: number,
 	patch: Partial<PptxSlide>,
 ): PptxSlide[] {
-	return slides.map((slide, i) => (i === slideIndex ? { ...cloneSlide(slide), ...patch } : slide));
+	return slides.map((slide, i) =>
+		i === slideIndex ? mergeSlidePatch(cloneSlide(slide), patch) : slide,
+	);
 }
 
 /**
@@ -192,5 +195,5 @@ export function updateAllSlides(
 	slides: readonly PptxSlide[],
 	patch: Partial<PptxSlide>,
 ): PptxSlide[] {
-	return slides.map((slide) => ({ ...cloneSlide(slide), ...patch }));
+	return slides.map((slide) => mergeSlidePatch(cloneSlide(slide), patch));
 }

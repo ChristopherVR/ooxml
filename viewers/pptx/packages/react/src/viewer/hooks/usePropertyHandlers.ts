@@ -1,4 +1,4 @@
-import { mergeSlideTransition } from 'ooxml-ui/pptx';
+import { mergeSlidePatch, mergeSlideTransition } from 'ooxml-ui/pptx';
 import type {
 	PptxSlide,
 	PptxSlideTransition,
@@ -109,7 +109,7 @@ export function usePropertyHandlers(input: UsePropertyHandlersInput): PropertyHa
 
 	const handleUpdateSlide = (updates: Partial<PptxSlide>) => {
 		ops.updateSlides((prev) =>
-			prev.map((s, i) => (i === activeSlideIndex ? { ...s, ...updates } : s)),
+			prev.map((s, i) => (i === activeSlideIndex ? mergeSlidePatch(s, updates) : s)),
 		);
 		history.markDirty();
 	};

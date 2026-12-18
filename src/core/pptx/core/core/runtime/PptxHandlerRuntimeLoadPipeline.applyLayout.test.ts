@@ -15,6 +15,7 @@ import { rememberSlideBackgroundOrigin, slideBackgroundOrigin } from './authored
 
 type Harness = {
 	zip: { file: (path: string) => { async: (kind: string) => Promise<string> } | null };
+	imageDataCache: Map<string, string>;
 	parser: { parse: (xml: string) => unknown };
 	builder: { build: (xml: unknown) => string };
 	slideRelsMap: Map<string, Map<string, string>>;
@@ -49,6 +50,7 @@ beforeAll(async () => {
 	makeHarness = () => {
 		const harness = Object.create(PptxHandlerRuntime.prototype) as Harness;
 		harness.zip = { file: () => null };
+		harness.imageDataCache = new Map();
 		harness.parser = { parse: () => ({}) };
 		harness.builder = { build: () => '' };
 		harness.slideRelsMap = new Map();

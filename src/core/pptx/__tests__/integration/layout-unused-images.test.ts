@@ -7,6 +7,8 @@ import {
 	templateElementSignature,
 } from '../../core/core/runtime/master-part-element-signature';
 import { resolveTemplateImages } from '../../core/core/runtime/resolve-template-images';
+import { packageFingerprint } from '../../core/utils/package-fingerprint';
+import { indexZipArchive } from '../../../opc/zip-archive';
 import { PptxHandler } from '../../core/PptxHandler';
 import type {
 	GroupPptxElement,
@@ -254,5 +256,19 @@ describe('images from layouts not used by a loaded slide', () => {
 		const template = await handler.getTemplateElementsForSlide(data.slides[0].id);
 		expect(picture(template, 'Unused Layout Logo').imageData).toBeUndefined();
 		expect(fetchSpy).not.toHaveBeenCalled();
+	});
+
+	it('records the package fingerprint on inherited pictures without rewriting the layout', async () => {
+		const handler = newHandler();
+		const { slides } = await handler.load(arrayBuffer(bytes));
+		const logo = slides[0]!.elements.find((el) => el.type === 'picture' && /^layout-/u.test(el.id));
+		expect(logo).toMatchObject({ packageFingerprint: packageFingerprint(indexZipArchive(bytes)!) });
+		// An edit makes the save write the slide and compare each inherited copy with its baseline.
+		const edited = [{ ...slides[0]!, backgroundColor: '#123456' }, ...slides.slice(1)];
+		const saved = await JSZip.loadAsync(await handler.save(edited));
+		const original = await JSZip.loadAsync(bytes);
+		expect(await saved.file(USED_LAYOUT_PATH)!.async('string')).toBe(
+			await original.file(USED_LAYOUT_PATH)!.async('string'),
+		);
 	});
 });

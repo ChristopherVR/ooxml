@@ -82,12 +82,17 @@ export function shareMediaUrl(url: string): string {
 	return mediaToken(id);
 }
 
-/** `value` as it is written to the shared document: a page-local URL becomes its token. */
-export function sharedValue<T>(value: T): T | string {
-	return isLocalOnlyUrl(value) ? shareMediaUrl(value) : value;
+/** Text runs also appear in the preserved DrawingML. Neither copy is a media reference. */
+export function isLiteralText(field?: string): boolean {
+	return field === 'notes' || field === 'text' || field === 'a:t' || field === '#text';
 }
 
-const sharedReplacer = (_key: string, value: unknown): unknown => sharedValue(value);
+/** A page-local media URL becomes its token in the shared document. */
+export function sharedValue<T>(value: T, field?: string): T | string {
+	return !isLiteralText(field) && isLocalOnlyUrl(value) ? shareMediaUrl(value) : value;
+}
+
+const sharedReplacer = (key: string, value: unknown): unknown => sharedValue(value, key);
 
 /** `JSON.stringify(value)`, with every page-local URL inside written as its token. */
 export function stringifyShared(value: unknown): string {

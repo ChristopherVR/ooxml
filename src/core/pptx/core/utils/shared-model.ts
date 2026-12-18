@@ -25,12 +25,16 @@ function sharedElement(element: PptxElement): boolean {
 	);
 }
 
-export function containsSharedModel(slides: readonly PptxSlide[]): boolean {
-	return slides.some(
-		(slide) =>
-			shared.has(slide) ||
-			shared.has(slide.elements) ||
-			!!(slide.rawXml && shared.has(slide.rawXml)) ||
-			slide.elements.some(sharedElement),
+/** Whether `slide` came from a shared document, including an edited copy of such a slide. */
+export function isSharedSlide(slide: PptxSlide): boolean {
+	return (
+		shared.has(slide) ||
+		shared.has(slide.elements) ||
+		!!(slide.rawXml && shared.has(slide.rawXml)) ||
+		slide.elements.some(sharedElement)
 	);
+}
+
+export function containsSharedModel(slides: readonly PptxSlide[]): boolean {
+	return slides.some(isSharedSlide);
 }

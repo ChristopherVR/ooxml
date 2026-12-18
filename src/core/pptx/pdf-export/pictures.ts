@@ -10,6 +10,7 @@ import {
 	resolveBakedEffectSpec,
 	type BakedEffectSpec,
 } from '../core/utils/baked-picture-effects';
+import { isSharedSlide } from '../core/utils/shared-model';
 import type { PptxPdfMetafileContext } from './metafile-pictures';
 
 export { backgroundTiles } from './background-tiles';
@@ -242,7 +243,11 @@ export function presentationPictures(
 		}
 	}
 	return async (slide) => {
+		// A room names an unedited background by its package path. On a slide loaded locally,
+		// a path without its image is a background that was removed.
 		let backgroundImage = slide.backgroundImage;
+		if (!backgroundImage && slide.backgroundImagePath && isSharedSlide(slide))
+			backgroundImage = await source(slide.backgroundImagePath, undefined);
 		if (backgroundImage?.startsWith('blob:')) {
 			let href = backgrounds.get(backgroundImage);
 			if (href === undefined) {

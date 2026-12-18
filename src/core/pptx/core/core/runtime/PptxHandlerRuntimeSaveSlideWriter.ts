@@ -15,6 +15,8 @@ import { PptxSlideRelationshipRegistry, PptxShapeIdValidator } from '../builders
 import type { PptxSaveState, IPptxSlideRelationshipRegistry } from '../builders';
 import type { PptxSaveConstants } from '../factories';
 import { slideBackgroundOrigin } from './authored-slide-background';
+import { originWithInlineBackground, slideWithPackageBackground } from './shared-slide-background';
+import { visitMarkupRelationships } from './element-relationship-ids';
 import { relativePartTarget } from './chart-part-registration';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveElementWriter';
 import { hasPendingOleEdits } from './PptxHandlerRuntimeSaveOleContent';
@@ -346,14 +348,67 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			contentType: constants.slideSyncContentType,
 		});
 
+		// A room names an unedited background by its package path, or may carry it inline
+		// instead of this handler's object URL. Preserve the original XML or inheritance only
+		// when it is still the same part, or the inline data holds exactly its bytes.
+		const loadedBackground = slideBackgroundOrigin(this, slide.id);
+		const backgroundSlide = await slideWithPackageBackground(slide, loadedBackground, (path) =>
+			this.getImageData(path),
+		);
+		const authoredBackground = await originWithInlineBackground(
+			this.zip,
+			loadedBackground,
+			backgroundSlide.backgroundImage,
+		);
+
 		await this.slideBackgroundBuilder.applyBackground({
 			slideNode,
-			slide,
+			slide: backgroundSlide,
 			zip: this.zip,
 			saveState: saveSession,
 			relationshipRegistry: slideRelationshipRegistry,
 			slideImageRelationshipType: constants.slideImageRelationshipType,
-			authoredBackground: slideBackgroundOrigin(this, slide.id),
+			authoredBackground,
+			bindBackgroundImages: (props) => {
+				// Deleting a slide can remove or recycle every id in its fill, including the
+				// editable source inside a picture effect. Bind by original target, never by id alone.
+				const targets = authoredBackground?.pictureTargets;
+				if (!targets) return true;
+				const type = constants.slideImageRelationshipType;
+				const embed = () =>
+					((props['a:blipFill'] as XmlObject | undefined)?.['a:blip'] as XmlObject | undefined)?.[
+						'@_r:embed'
+					];
+				const embedded = typeof embed() === 'string';
+				visitMarkupRelationships(props, (node, key) => {
+					const id = node[key] as string;
+					const target = targets.get(id);
+					if (
+						target &&
+						slideRelationships.some((rel) => rel['@_Id'] === id && rel['@_Target'] === target)
+					)
+						return;
+					// Never recreate a lost external link or copy a stale relationship id.
+					delete node[key];
+					if (!target || key !== '@_r:embed' || this.externalRelsMap.get(slide.id)?.has(id)) return;
+					const path = this.resolveImagePath(slide.id, target);
+					if (!path.startsWith('ppt/media/') || !this.zip.file(path)) return;
+					const existing = slideRelationships.find(
+						(rel) =>
+							rel['@_Type'] === type &&
+							rel['@_TargetMode'] !== 'External' &&
+							rel['@_Target'] === target,
+					)?.['@_Id'];
+					if (typeof existing === 'string') {
+						node[key] = existing;
+						return;
+					}
+					const next = slideRelationshipRegistry.nextRelationshipId();
+					slideRelationshipRegistry.upsertRelationship(next, type, target);
+					node[key] = next;
+				});
+				return !embedded || typeof embed() === 'string';
+			},
 			resolveImageToBytes: (url) => this.resolveMediaToBytes(url),
 			reportUnsupportedBackground: (imageUrl) =>
 				this.compatibilityService.reportWarning({

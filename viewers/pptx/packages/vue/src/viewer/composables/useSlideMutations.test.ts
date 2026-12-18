@@ -119,3 +119,21 @@ describe('useSlideMutations onNotesUpdate', () => {
 		expect(slides.value[0].notesSegments).toHaveLength(1);
 	});
 });
+
+describe('useSlideMutations applySlideBackgroundPatch', () => {
+	it('drops the loaded picture path when the background picture is removed', () => {
+		const { slides, mutations } = setup();
+		slides.value = [
+			{
+				...slides.value[0],
+				backgroundImage: 'blob:loaded',
+				backgroundImagePath: 'ppt/media/image1.png',
+			} as PptxSlide,
+		];
+
+		mutations.applySlideBackgroundPatch({ backgroundImage: undefined });
+
+		expect(slides.value[0]).not.toHaveProperty('backgroundImagePath');
+		expect(slides.value[0].backgroundImage).toBeUndefined();
+	});
+});

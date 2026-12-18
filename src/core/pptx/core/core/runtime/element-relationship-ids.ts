@@ -80,6 +80,14 @@ function visitMarkup(
 	}
 }
 
+/** Visit the relationship attributes in a single part's XML subtree. */
+export function visitMarkupRelationships(
+	node: XmlObject,
+	visit: (holder: XmlObject, key: string) => void,
+): void {
+	visitMarkup(node, undefined, visit, new WeakSet());
+}
+
 function visitOwnMarkup(
 	element: PptxElement,
 	visit: (holder: XmlObject, key: string) => void,

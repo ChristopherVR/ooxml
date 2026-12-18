@@ -208,7 +208,11 @@ export interface PptxSlide {
 	sectionId?: string | undefined;
 	elements: PptxElement[];
 	backgroundColor?: string | undefined;
-	backgroundImage?: string | undefined; // base64 data URL for background image
+	backgroundImage?: string | undefined;
+	/** Source part for the loaded background, including inherited layout and master pictures. */
+	backgroundImagePath?: string | undefined;
+	/** The package `backgroundImagePath` was loaded from, as `packageFingerprint` computes it. */
+	packageFingerprint?: string | undefined;
 	/** Crop, tiling and image effects authored on the background blip fill. */
 	backgroundImageProperties?: PptxImageProperties | undefined;
 	backgroundGradient?: string | undefined; // CSS gradient string for background

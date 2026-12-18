@@ -141,6 +141,11 @@ export interface PptxElementBase {
 	 * relationships (and owned parts) of their own there.
 	 */
 	relationshipSourcePath?: string | undefined;
+	/**
+	 * The package this element's picture paths were loaded from, as `packageFingerprint`
+	 * computes it.
+	 */
+	packageFingerprint?: string | undefined;
 	/** Shape-level click action (from `a:hlinkClick` on `p:cNvPr`). */
 	actionClick?: PptxAction | undefined;
 	/** Shape-level hover action (from `a:hlinkHover` on `p:cNvPr`). */

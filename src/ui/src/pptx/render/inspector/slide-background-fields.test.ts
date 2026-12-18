@@ -33,6 +33,7 @@ describe('slide background fields', () => {
 		).toStrictEqual({
 			backgroundColor: '#123456',
 			backgroundImage: undefined,
+			backgroundImagePath: undefined,
 			backgroundGradient: undefined,
 			backgroundPattern: undefined,
 		});

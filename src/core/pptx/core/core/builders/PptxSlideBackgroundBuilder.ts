@@ -43,6 +43,11 @@ export interface PptxSlideBackgroundBuilderInput {
 	 * values on the model are the only description available.
 	 */
 	authoredBackground?: AuthoredSlideBackground | undefined;
+	/**
+	 * Resolve a snapshot's picture against the current slide relationships.
+	 * Returns false when its main picture no longer has a relationship.
+	 */
+	bindBackgroundImages?: (props: XmlObject) => boolean;
 }
 
 export interface IPptxSlideBackgroundBuilder {
@@ -89,6 +94,8 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 		// save, and the themed or picture background it was inheriting was gone
 		// for good. Leave the part exactly as authored instead.
 		if (slideBackgroundIsPurelyInherited(init.authoredBackground, init.slide)) {
+			// Undo can return to an inherited picture after a previous save added an override.
+			if (init.authoredBackground?.image) delete cSld['p:bg'];
 			return;
 		}
 
@@ -130,7 +137,34 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 			rawBackgroundImage === (init.authoredBackground.image ?? '');
 		const backgroundImageIsOverride =
 			hasDataUrlBackgroundImage && init.authoredBackground === undefined;
-		if (!backgroundImageIsOverride && existingHasBlipFill && backgroundImageUnchangedFromAuthored) {
+		// A previous save can have changed or cleared the cached blip. Restore the loaded
+		// relationship and effects, not the replacement currently in the slide XML.
+		const originalPicture = init.authoredBackground?.rawBgPr;
+		// When the loaded picture cannot be bound again, neither copy of its XML is usable.
+		// Embed the model's image below instead of writing an empty blip.
+		let pictureBound = true;
+		if (
+			hasBackgroundImage &&
+			backgroundImageUnchangedFromAuthored &&
+			originalPicture?.['a:blipFill']
+		) {
+			const props = structuredClone(originalPicture);
+			pictureBound = init.bindBackgroundImages?.(props) ?? true;
+			if (pictureBound) {
+				const bg: XmlObject = { ...existingBg, 'p:bgPr': props };
+				delete bg['p:bgRef'];
+				cSld['p:bg'] = bg;
+				this.reorderCSldBgFirst(cSld, bg);
+				init.slideNode['p:cSld'] = cSld;
+				return;
+			}
+		}
+		if (
+			pictureBound &&
+			!backgroundImageIsOverride &&
+			existingHasBlipFill &&
+			backgroundImageUnchangedFromAuthored
+		) {
 			// OOXML CT_CommonSlideData requires child order: bg, spTree, ...
 			// Reorder cSld so p:bg comes first while preserving the raw node.
 			this.reorderCSldBgFirst(cSld, existingBg!);

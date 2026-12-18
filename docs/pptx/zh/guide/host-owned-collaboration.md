@@ -37,6 +37,15 @@ npm install yjs
 
 不使用协作的普通查看和编辑不需要此 peer 依赖。宿主还需自行安装所选的 provider 和 awareness 实现。如果依赖树中存在多个 Yjs 版本，请进行去重：来自不同运行时副本的类型无法安全地混用。
 
+## 将原始图片保留在 PPTX 中 {#keeping-original-pictures-in-the-pptx}
+
+如果所有参与者都有对应的 PPTX 文件，可以从 `ooxml-core/pptx/editor/render/collaboration-sync` 导入 `preparePackageSlides` 和 `packagePictureView`。此方式无需不可变基础文档，也不必把原始位图上传到协作房间。
+
+1. 仅在初始化空房间时，对已加载的幻灯片（无论是否已编辑）调用 `preparePackageSlides(slides, fileBytes, budgetBytes)`。将返回的幻灯片交给 `writeSlidesToYDoc`。未编辑的图片和背景（包括许多幻灯片共用的版式或母版图片）按包内路径共享。如果返回 `'unsupported-media'` 或 `'size-limit'`，请勿初始化。预算涵盖准备好的幻灯片中所有内联图片，包括保留的 data URL 和转换后的本地 URL，但不包括文档编码后的其余内容，仍需检查传输上限。
+2. 仅在渲染时调用 `packagePictureView(roomSlides, urls)`。通过当前处理程序的 `getImageData(path)` 加载 `missing` 中的路径，按本次加载缓存结果（包括 `undefined`），然后再次调用并渲染 `display`。编辑和保存时仍使用原始房间数据。
+
+仅在所有客户端都支持此约定时使用。加入者的文件中必须在原路径（可位于任意包文件夹）下有对应的媒体。在房间幻灯片中，`backgroundImagePath` 代替背景图片。加载时会在每张幻灯片以及设置了图片路径的每个元素上记录 `packageFingerprint`：它是包内所有图片部件的名称、CRC-32 值和大小的摘要。它是普通数据，编辑、撤销、`structuredClone`、Worker 消息和 JSON 都会保留它。只有旁边的指纹与 `fileBytes` 一致且该部件存在时，路径才可信。保存不会使指纹失效，除非保存添加、删除或重写了图片部件；此后请用当初加载的文件初始化，或重新加载保存后的文件。来自其他演示文稿的图片（例如 `mergePresentation` 添加的幻灯片或粘贴的元素）保留原演示文稿的指纹，因此保留其内联数据；如果此类图片只有路径或仅在当前页面有效的 URL，`preparePackageSlides` 会返回 `'unsupported-media'`。与 ZIP 目录一样，指纹按 CRC-32 和大小区分部件，而不是按字节的加密摘要。匹配的路径会按原样采用，因此编辑时必须清除它。请使用 `ooxml-core/pptx/editor/render/slide-background-patch` 中的 `mergeSlidePatch` 或内置的背景补丁编辑背景，它们会在替换或删除图片时清除该路径。替换图片时请使用 `ooxml-core/pptx` 中的 `replacePicturePatch`，它会清除图片路径并设置 `imageDataEdited`。保存后撤销删除幻灯片时，如果普通幻灯片的位图仍在文件中，写入器可恢复图片关系，但无法恢复已删除的备注部件中的图像或已移除的媒体数据。需要异步上传的本地图片项目符号会返回 `'unsupported-media'`。导出 PDF（包括备注页和背景）时，请传入房间幻灯片和 `loadImage: path => handler.getMediaArrayBuffer(path)`。打印渲染器需要图片字节，而非显示用的 URL。
+
 ## 仅共享不可变 PPTX 的更改 {#sharing-only-changes-to-an-immutable-pptx}
 
 如果所有参与者都有同一份原始文件，可以从 `ooxml-core/pptx/editor/render/collaboration-overlay` 导入 `openPptxOverlay`。五个框架都沿用 `externalSession` 约定。宿主仅在独占创建空房间时设置 `initialize: true`，加入时先恢复并同步专用的 `room`。调用 `await openPptxOverlay({ source, room, initialize, onError })` 后，将 `room` 和 `overlay.awareness` 交给 provider，将 `overlay.session(connectionStore)` 作为查看器的 `externalSession`，并使用 `sessionIntent: 'join'`。
