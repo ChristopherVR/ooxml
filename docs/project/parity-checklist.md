@@ -4124,8 +4124,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`ribbon-galleries/smartart-commands.ts`, `smartart-layout.ts`, `smartart-commands.test.ts`
       and per-binding ribbon gallery regressions).
 - [ ] **P2** Table Design lacks Effects, and Draw Borders has no Draw Table or Eraser (drawing and
-      erasing lines on the slide with the pen); Table Layout's Select, View Gridlines, Table Size
-      and Arrange are disabled.
+      erasing lines on the slide with the pen); Table Layout's Table Size and Arrange are disabled.
+      (Select, with Cell, Column, Row and Table, and View Gridlines are done: Select sets the cell
+      selection the other Table Layout commands act on, and View Gridlines is a viewer preference,
+      off by default, that draws dashed cell outlines in the editing canvas only and never reaches
+      the file, an export, a print or the slide show; `ribbon-galleries/table-select-gallery.ts`,
+      `table-view-options.ts`, `e2e/pptx/table-select-gridlines-align-text.spec.ts`.)
 - [x] **P2** Table Design > Shading fills the selected cells, or the whole table, with a theme
       colour (stored as the scheme reference with its lighter or darker step, so it follows a
       theme change), one of Office's ten Standard Colors, or No Fill, which writes an explicit

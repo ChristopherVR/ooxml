@@ -14,6 +14,7 @@
  *
  * @module render/ribbon-galleries/gallery-types
  */
+import type { TableViewOptionsStore } from './table-view-options';
 import type {
 	PptxElement,
 	PptxSlide,
@@ -224,6 +225,8 @@ export interface RibbonGalleryCommandView {
 	/** i18n key and English fallback of the tooltip, e.g. why the command is unavailable. */
 	hintKey?: string;
 	hint?: string;
+	/** A toggle command (View Gridlines): drawn pressed while it is on. */
+	pressed?: boolean;
 }
 
 /**
@@ -270,6 +273,11 @@ export interface RibbonGalleryContext {
 	 * use a pen of their own that lasts only for the call.
 	 */
 	tablePen?: TableBorderPenStore;
+	/**
+	 * The viewer's table view preferences (View Gridlines). One per viewer, from
+	 * `createTableViewOptions()`; without it View Gridlines is unavailable.
+	 */
+	tableView?: TableViewOptionsStore;
 }
 
 /** The Draw Borders pen: dash, weight in points and `#rrggbb` colour (see `table-border-pen.ts`). */
@@ -351,6 +359,18 @@ export type RibbonGalleryApplyResult =
 			/** A command the host runs (Format Background... opens its background pane; Text Pane toggles the SmartArt text pane). */
 			kind: 'command';
 			command: RibbonGalleryCommandId;
+	  }
+	| {
+			/**
+			 * Table Layout > Select: make these cells the table's cell selection (the cursor cell
+			 * plus the range). Nothing in the deck changes.
+			 */
+			kind: 'tableSelection';
+			elementId: string;
+			rowIndex: number;
+			columnIndex: number;
+			/** The whole range when it covers more than one cell (row-major, merges expanded). */
+			selectedCells?: Array<{ row: number; col: number }>;
 	  }
 	| {
 			/** Several results in order (a real theme variant: colours and fonts, effects, background). */

@@ -1,6 +1,8 @@
 import {
+	bindTableViewOptions,
 	commitsThroughDeckStyle,
 	createTableBorderPen,
+	createTableViewOptions,
 	galleryDeckView,
 	tableLayoutCells,
 } from 'ooxml-ui/pptx';
@@ -29,7 +31,7 @@ import type {
 	PptxThemeColorScheme,
 	PptxThemeFontScheme,
 } from 'pptx-viewer-core';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { RefObject } from 'react';
 
 import type { RibbonGalleryCommands } from '../components/ribbon-gallery-context';
@@ -43,6 +45,10 @@ export interface UseRibbonGalleryCommandsInput {
 	editable: boolean;
 	/** The table cell cursor / range (Table Layout commands act on it). */
 	tableEditorState?: TableCellEditorState | null;
+	/** The element the viewer's table view options (View Gridlines) are mirrored onto. */
+	viewRootRef?: RefObject<HTMLElement | null>;
+	/** Make these cells the table's cell selection (Table Layout > Select). */
+	selectTableCells?: (state: TableCellEditorState) => void;
 	updateElementById: (elementId: string, updates: Partial<PptxElement>) => void;
 	/** Replace one element on the active slide with one or more elements (e.g. Convert to Shapes). */
 	replaceElement?: (elementId: string, elements: PptxElement[]) => void;
@@ -76,6 +82,8 @@ export function useRibbonGalleryCommands(
 		handlerRef,
 		editable,
 		tableEditorState,
+		viewRootRef,
+		selectTableCells,
 		updateElementById,
 		replaceElement,
 		onCommand,
@@ -89,6 +97,12 @@ export function useRibbonGalleryCommands(
 	} = input;
 	// The Table Design > Draw Borders pen: one per viewer, kept for its life.
 	const [tablePen] = useState(createTableBorderPen);
+	// Table view options (View Gridlines): a viewer preference, never written to the deck.
+	const [tableView] = useState(createTableViewOptions);
+	useEffect(() => {
+		const root = viewRootRef?.current;
+		return root ? bindTableViewOptions(tableView, root) : undefined;
+	}, [tableView, viewRootRef]);
 	// Read at render time: the handler is created by the load pipeline, which
 	// also replaces `theme`, so a new handler always comes with a re-render.
 	const handler = handlerRef.current;
@@ -109,6 +123,7 @@ export function useRibbonGalleryCommands(
 			...(recentColors && { recentColors }),
 			...(rememberColor && { rememberColor }),
 			tablePen,
+			tableView,
 		}),
 		[
 			selectedElement,
@@ -120,6 +135,7 @@ export function useRibbonGalleryCommands(
 			recentColors,
 			rememberColor,
 			tablePen,
+			tableView,
 		],
 	);
 	const dispatch = useCallback(
@@ -146,6 +162,13 @@ export function useRibbonGalleryCommands(
 				case 'command':
 					onCommand?.(result.command);
 					return;
+				case 'tableSelection':
+					selectTableCells?.({
+						rowIndex: result.rowIndex,
+						columnIndex: result.columnIndex,
+						...(result.selectedCells && { selectedCells: result.selectedCells }),
+					});
+					return;
 				case 'theme':
 					void applyThemeData?.(result.colorScheme, result.fontScheme, result.name);
 					return;
@@ -161,6 +184,7 @@ export function useRibbonGalleryCommands(
 			updateElementById,
 			replaceElement,
 			onCommand,
+			selectTableCells,
 			updateThemeColorScheme,
 			updateThemeFontScheme,
 			applyThemeData,

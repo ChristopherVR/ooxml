@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildRibbonGallery, applyRibbonGalleryItem } from './gallery-registry';
 import type { RibbonGalleryContext, RibbonGalleryId } from './gallery-types';
+import { createTableViewOptions } from './table-view-options';
 
 function table(): PptxElement {
 	const cell = (text: string) => ({ text });
@@ -165,12 +166,62 @@ describe('Table Layout commands', () => {
 	});
 
 	it('keeps the commands the viewer cannot back disabled with a reason', () => {
-		for (const id of ['tableSelect', 'tableViewGridlines', 'tableSize', 'tableArrange'] as const) {
+		for (const id of ['tableViewGridlines', 'tableSize', 'tableArrange'] as const) {
 			const gallery = buildRibbonGallery(id, { element: table() });
 			expect(gallery.disabled, id).toBe(true);
 			expect(gallery.command?.hintKey, id).toBeTruthy();
 			expect(run(id, { element: table() }), id).toBeNull();
 		}
+	});
+
+	it('View Gridlines flips the viewer preference and shows it pressed', () => {
+		const tableView = createTableViewOptions();
+		const ctx = { element: table(), tableView };
+		const before = buildRibbonGallery('tableViewGridlines', ctx);
+		expect(before.disabled).toBe(false);
+		expect(before.command?.pressed).toBe(false);
+		expect(before.live).toBeTruthy();
+		expect(run('tableViewGridlines', ctx)).toBeNull();
+		expect(tableView.gridlines()).toBe(true);
+		expect(buildRibbonGallery('tableViewGridlines', ctx).command?.pressed).toBe(true);
+		run('tableViewGridlines', ctx);
+		expect(tableView.gridlines()).toBe(false);
+		// Only the viewer preference moved: the deck's element is untouched.
+		expect(ctx.element).toStrictEqual(table());
+	});
+
+	it('Select picks the cell, column, row or table as the cell selection', () => {
+		const ctx = { element: table(), selectedTableCells: [{ row: 1, column: 2 }] };
+		const pick = (id: string) => applyRibbonGalleryItem('tableSelect', id, ctx);
+		expect(
+			buildRibbonGallery('tableSelect', ctx).sections[0]?.items.map((i) => i.id),
+		).toStrictEqual(['cell', 'column', 'row', 'table']);
+		expect(pick('cell')).toStrictEqual({
+			kind: 'tableSelection',
+			elementId: 't1',
+			rowIndex: 1,
+			columnIndex: 2,
+		});
+		expect(pick('column')).toMatchObject({
+			columnIndex: 2,
+			selectedCells: [
+				{ row: 0, col: 2 },
+				{ row: 1, col: 2 },
+				{ row: 2, col: 2 },
+			],
+		});
+		expect(pick('row')).toMatchObject({
+			rowIndex: 1,
+			selectedCells: [
+				{ row: 1, col: 0 },
+				{ row: 1, col: 1 },
+				{ row: 1, col: 2 },
+			],
+		});
+		expect(pick('table')).toMatchObject({ rowIndex: 0, columnIndex: 0 });
+		expect((pick('table') as { selectedCells: unknown[] }).selectedCells).toHaveLength(9);
+		expect(pick('nope')).toBeNull();
+		expect(buildRibbonGallery('tableSelect', { element: null }).disabled).toBe(true);
 	});
 
 	it('is disabled for a non-table selection', () => {

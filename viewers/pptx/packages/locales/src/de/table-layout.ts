@@ -10,6 +10,12 @@ export const translations: Record<string, string> = {
 	'pptx.ribbon.groupArrange': 'Anordnen',
 	'pptx.gallery.tableLayout.select': 'Auswählen',
 	'pptx.gallery.tableLayout.viewGridlines': 'Gitternetzlinien anzeigen',
+	'pptx.gallery.tableLayout.select.cell': 'Zelle auswählen',
+	'pptx.gallery.tableLayout.select.column': 'Spalte auswählen',
+	'pptx.gallery.tableLayout.select.row': 'Zeile auswählen',
+	'pptx.gallery.tableLayout.select.table': 'Tabelle auswählen',
+	'pptx.gallery.tableLayout.noViewOptions':
+		'Dieser Viewer speichert keine Tabellenansichtsoptionen',
 	'pptx.gallery.tableLayout.deleteRows': 'Zeilen löschen',
 	'pptx.gallery.tableLayout.deleteColumns': 'Spalten löschen',
 	'pptx.gallery.tableLayout.insertAbove': 'Oberhalb einfügen',

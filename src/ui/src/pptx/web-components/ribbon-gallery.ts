@@ -93,6 +93,7 @@ export function officeGalleryState(
 					icon: `pptx:gallery-${descriptor.id}`,
 					large: command.large,
 					hint: commandHint ?? label,
+					...(command.pressed !== undefined && { pressed: command.pressed }),
 				}
 			: undefined,
 		sections: descriptor.sections.map((section) => ({

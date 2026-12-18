@@ -94,6 +94,7 @@ export function createRibbonGalleryHost(
 			recentColors: editor.mruColors,
 			rememberColor: (hex: string) => editor.recordRecentColor(hex),
 			tablePen,
+			tableView: editor.tableView,
 		};
 	};
 
@@ -112,6 +113,24 @@ export function createRibbonGalleryHost(
 			editor.replaceElement(result.elementId, result.elements);
 		} else if (result.kind === 'command') {
 			oncommand?.(result.command);
+		} else if (result.kind === 'tableSelection') {
+			const data = editor.selectedElement?.id === result.elementId ? editor.selectedElement : null;
+			const tableData = data?.type === 'table' ? data.tableData : undefined;
+			const last = result.selectedCells?.at(-1);
+			if (tableData) {
+				editor.tableCells.begin(
+					result.elementId,
+					{ rowIndex: result.rowIndex, columnIndex: result.columnIndex },
+					tableData,
+				);
+				if (last) {
+					editor.tableCells.extend(
+						result.elementId,
+						{ rowIndex: last.row, columnIndex: last.col },
+						tableData,
+					);
+				}
+			}
 		}
 	}
 

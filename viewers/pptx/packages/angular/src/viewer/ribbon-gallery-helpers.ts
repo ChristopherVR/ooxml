@@ -41,7 +41,7 @@ export function galleryContextFor(
 	activeSlide?: PptxSlide | null,
 	deckStyle?: DeckStyleHost | null,
 	/** Viewer state the colour and pen galleries read: Recent Colors and the Draw Borders pen. */
-	extras?: Pick<RibbonGalleryContext, 'recentColors' | 'rememberColor' | 'tablePen'>,
+	extras?: Pick<RibbonGalleryContext, 'recentColors' | 'rememberColor' | 'tablePen' | 'tableView'>,
 ): RibbonGalleryContext {
 	const handler = deck?.getHandler();
 	// While a hover preview shows, galleries are built from the original deck (stable tiles).
@@ -75,6 +75,8 @@ export interface GalleryDispatchTargets {
 	themes: Pick<ViewerThemeGalleryService, 'applyThemeVariant'> | null;
 	/** The Design galleries' hover preview and their effect and background commits. */
 	deckStyle?: DeckStyleHost | null;
+	/** Make these cells the table's cell selection (Table Layout > Select). */
+	selectTableCells?: (selection: GalleryTableSelection) => void;
 }
 
 /**
@@ -104,6 +106,15 @@ export function dispatchGalleryResult(
 	}
 	targets.deckStyle?.endPreview();
 	if (result.kind === 'command') {
+		return true;
+	}
+	if (result.kind === 'tableSelection') {
+		targets.selectTableCells?.({
+			elementId: result.elementId,
+			rowIndex: result.rowIndex,
+			columnIndex: result.columnIndex,
+			...(result.selectedCells && { selectedCells: result.selectedCells }),
+		});
 		return true;
 	}
 	if (result.kind === 'replaceElement') {

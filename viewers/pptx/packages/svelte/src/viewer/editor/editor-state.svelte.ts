@@ -12,6 +12,7 @@ import type {
 } from 'ooxml-ui/pptx';
 import {
 	canInteractWithElement,
+	createTableViewOptions,
 	describeFontEmbedding,
 	type TextBoxBounds,
 	insertTextBoxForEditing,
@@ -250,6 +251,8 @@ export class EditorState {
 	readonly selection = new EditorSelection();
 	/** The block of table cells marquee'd inside the selected table, if any. */
 	readonly tableCells = new TableCellSelection();
+	/** Table view preferences (View Gridlines): a viewer preference, never written to the deck. */
+	readonly tableView = createTableViewOptions();
 	editable = $state(false);
 	dirty = $state(false);
 	/**

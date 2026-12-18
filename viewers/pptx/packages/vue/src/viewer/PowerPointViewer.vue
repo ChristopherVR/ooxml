@@ -2047,6 +2047,10 @@ provideRibbonGalleryHost({
 	themeColorMap,
 	handler,
 	tableSelection: () => tableSelection.value,
+	viewRoot: () => viewerRootRef.value,
+	selectTableCells: (next) => {
+		tableSelection.value = next;
+	},
 	updateElement: (id, patch) => ops.updateElement(id, patch),
 	replaceElement: (id, elements) => {
 		const slide = activeSlide.value;

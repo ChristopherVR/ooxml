@@ -82,6 +82,7 @@ import {
 	hostAudienceDeckSession,
 	loadPresenterSessionDeck,
 	audienceSlideToFollow,
+	bindTableViewOptions,
 } from 'ooxml-ui/pptx';
 import type {
 	GoogleFontsOption,
@@ -242,6 +243,7 @@ import { SlideTemplateGalleryDialogComponent } from './slide-template-gallery-di
 import { SlidesPanelComponent } from './slides-panel.component';
 import { StatusBarComponent } from './status-bar.component';
 import { TableSelectionService } from './table-selection.service';
+import { TableViewOptionsService } from './table-view-options.service';
 import { buildSaveSlides } from './template-mode';
 import { ThemeEditorFieldsComponent } from './theme-editor-fields.component';
 import { ThemeGalleryComponent } from './theme-gallery.component';
@@ -2068,6 +2070,7 @@ export class PowerPointViewerComponent
 	private readonly zoomTarget = inject(ZoomTargetService);
 	protected readonly presenterWindow = inject(PresenterWindowService);
 	private readonly destroyRef = inject(DestroyRef);
+	private readonly tableViewOptions = inject(TableViewOptionsService);
 	protected readonly dialogs = inject(ViewerDialogsService);
 	protected readonly viewerOpts = inject(ViewerOptionsService);
 	/**
@@ -2705,6 +2708,13 @@ export class PowerPointViewerComponent
 			if (this.loader.isEncrypted()) {
 				this.dialogs.showEncrypted.set(true);
 			}
+		});
+
+		// Mirror the table view options (View Gridlines) onto the viewer root; never the deck.
+		effect((onCleanup) => {
+			const root = this.viewerRoot()?.nativeElement;
+			if (!root) return;
+			onCleanup(bindTableViewOptions(this.tableViewOptions.options, root));
 		});
 
 		// Mount the macro host on the viewer root.

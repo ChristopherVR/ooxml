@@ -10,6 +10,12 @@ export const translations: Record<string, string> = {
 	'pptx.ribbon.groupArrange': 'Organiser',
 	'pptx.gallery.tableLayout.select': 'Sélectionner',
 	'pptx.gallery.tableLayout.viewGridlines': 'Afficher le quadrillage',
+	'pptx.gallery.tableLayout.select.cell': 'Sélectionner la cellule',
+	'pptx.gallery.tableLayout.select.column': 'Sélectionner la colonne',
+	'pptx.gallery.tableLayout.select.row': 'Sélectionner la ligne',
+	'pptx.gallery.tableLayout.select.table': 'Sélectionner le tableau',
+	'pptx.gallery.tableLayout.noViewOptions':
+		"Ce visualiseur ne conserve pas les options d'affichage des tableaux",
 	'pptx.gallery.tableLayout.deleteRows': 'Supprimer les lignes',
 	'pptx.gallery.tableLayout.deleteColumns': 'Supprimer les colonnes',
 	'pptx.gallery.tableLayout.insertAbove': 'Insérer au-dessus',

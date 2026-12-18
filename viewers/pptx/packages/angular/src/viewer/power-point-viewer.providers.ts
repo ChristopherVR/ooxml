@@ -52,6 +52,7 @@ import { ReviewCommentsNavigationService } from './review-comments-navigation.se
 import { RibbonAddInsService } from './ribbon-add-ins.service';
 import { TableBorderPenService } from './table-border-pen.service';
 import { TableSelectionService } from './table-selection.service';
+import { TableViewOptionsService } from './table-view-options.service';
 import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
 import { ViewerCollabCursorService } from './viewer-collab-cursor.service';
 import { ViewerCollaborationSessionService } from './viewer-collaboration-session.service';
@@ -107,6 +108,7 @@ export const POWER_POINT_VIEWER_PROVIDERS = [
 	FieldContextService,
 	RecentColorsService,
 	TableBorderPenService,
+	TableViewOptionsService,
 	RibbonAddInsService,
 	ListConversionScopeService,
 	ZoomTargetService,

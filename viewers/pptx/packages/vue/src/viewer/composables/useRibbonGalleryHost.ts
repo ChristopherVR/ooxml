@@ -1,6 +1,8 @@
 import {
+	bindTableViewOptions,
 	commitsThroughDeckStyle,
 	createTableBorderPen,
+	createTableViewOptions,
 	galleryDeckView,
 	tableLayoutCells,
 } from 'ooxml-ui/pptx';
@@ -27,7 +29,7 @@ import type {
  * inert host (no selection, no-op dispatch) when mounted standalone.
  */
 import type { PptxElement, PptxHandler, PptxSlide, PptxTheme } from 'pptx-viewer-core';
-import { computed, inject, provide } from 'vue';
+import { computed, inject, onScopeDispose, provide, watch } from 'vue';
 import type { ComputedRef, InjectionKey, Ref, ShallowRef } from 'vue';
 
 export interface RibbonGalleryHost {
@@ -53,6 +55,13 @@ export interface RibbonGallerySinks {
 	replaceElement?: (id: string, elements: PptxElement[]) => void;
 	/** Host command triggered by a gallery/command button (e.g. SmartArt Text Pane). */
 	onCommand?: (command: RibbonGalleryCommandId) => void;
+	/** Make these cells the table's cell selection (Table Layout > Select). */
+	selectTableCells?: (selection: {
+		elementId: string;
+		rowIndex: number;
+		columnIndex: number;
+		selectedCells?: Array<{ row: number; col: number }>;
+	}) => void;
 	/** Deck-wide theme update; unset scheme parts keep the current theme's. */
 	applyTheme: (updates: Partial<PptxTheme>) => void;
 	/** The Design galleries' hover preview and their effect and background commits. */
@@ -82,6 +91,14 @@ export function dispatchRibbonGalleryResult(
 		case 'command':
 			sinks.onCommand?.(result.command);
 			return;
+		case 'tableSelection':
+			sinks.selectTableCells?.({
+				elementId: result.elementId,
+				rowIndex: result.rowIndex,
+				columnIndex: result.columnIndex,
+				...(result.selectedCells && { selectedCells: result.selectedCells }),
+			});
+			return;
 		case 'theme':
 			sinks.applyTheme({
 				colorScheme: result.colorScheme,
@@ -106,6 +123,8 @@ export interface UseRibbonGalleryHostInput extends RibbonGallerySinks {
 	handler: ShallowRef<PptxHandler | null>;
 	/** The table cell cursor / range (Table Layout commands act on it). */
 	tableSelection?: () => TableCursorState | null;
+	/** The viewer root the table view options (View Gridlines) are mirrored onto. */
+	viewRoot?: () => HTMLElement | null | undefined;
 	/** The slide being edited, for Background Styles' applied mark. */
 	activeSlide?: () => PptxSlide | null;
 	/** The viewer's Recent Colors, shown by the colour galleries (Shading, Pen Color). */
@@ -118,6 +137,18 @@ export interface UseRibbonGalleryHostInput extends RibbonGallerySinks {
 export function provideRibbonGalleryHost(input: UseRibbonGalleryHostInput): RibbonGalleryHost {
 	// The Table Design > Draw Borders pen: one per viewer, kept for its life.
 	const tablePen = createTableBorderPen();
+	// Table view options (View Gridlines): a viewer preference, never written to the deck.
+	const tableView = createTableViewOptions();
+	let unbindView: (() => void) | undefined;
+	watch(
+		() => input.viewRoot?.(),
+		(root) => {
+			unbindView?.();
+			unbindView = root ? bindTableViewOptions(tableView, root) : undefined;
+		},
+		{ immediate: true, flush: 'post' },
+	);
+	onScopeDispose(() => unbindView?.());
 	const context = computed<RibbonGalleryContext>(() => {
 		const handler = input.handler.value;
 		// While a hover preview shows, galleries are built from the original deck (stable tiles).
@@ -139,6 +170,7 @@ export function provideRibbonGalleryHost(input: UseRibbonGalleryHostInput): Ribb
 			...(input.recentColors && { recentColors: input.recentColors() }),
 			...(input.rememberColor && { rememberColor: input.rememberColor }),
 			tablePen,
+			tableView,
 		};
 	});
 	const host: RibbonGalleryHost = {

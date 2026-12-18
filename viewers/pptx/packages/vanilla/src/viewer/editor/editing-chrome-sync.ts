@@ -2,7 +2,9 @@ import {
 	canCropElement,
 	canInteractWithElement,
 	canMergeShapes,
+	bindTableViewOptions,
 	createTableBorderPen,
+	createTableViewOptions,
 	galleryDeckView,
 	mergeHostFontFamilies,
 } from 'ooxml-ui/pptx';
@@ -76,7 +78,7 @@ export function buildRibbonGalleryContext(
 	handler: PptxHandler | null | undefined,
 	held?: DeckStyleState | undefined,
 	/** Viewer state the colour and pen galleries read: Recent Colors and the Draw Borders pen. */
-	extras?: Pick<RibbonGalleryContext, 'recentColors' | 'rememberColor' | 'tablePen'>,
+	extras?: Pick<RibbonGalleryContext, 'recentColors' | 'rememberColor' | 'tablePen' | 'tableView'>,
 ): RibbonGalleryContext {
 	// While a hover preview shows, galleries are built from the original deck (stable tiles).
 	const deck = galleryDeckView(held, {
@@ -137,11 +139,18 @@ export interface EditingChromeSyncDeps {
 export function createEditingChromeSync(deps: EditingChromeSyncDeps): () => void {
 	// The Table Design > Draw Borders pen: one per viewer, kept for its life.
 	const tablePen = createTableBorderPen();
+	// Table view preferences (View Gridlines): a viewer preference, mirrored onto the root only.
+	const tableView = createTableViewOptions();
+	let boundRoot: HTMLElement | undefined;
 	const rememberColor = (hex: string) => recordRecentColor(deps.store, hex);
 	return () => {
 		const state = deps.store.get();
 		const chrome = deps.getChrome();
 		const { ribbon, inspector } = chrome;
+		if (chrome.root !== boundRoot) {
+			boundRoot = chrome.root;
+			bindTableViewOptions(tableView, chrome.root);
+		}
 		const editingVisible = state.editable && !state.presenting;
 		// The thumbnail rail's pinned Add Slide footer is an editing affordance.
 		chrome.thumbnails?.setAddSlideVisible(editingVisible);
@@ -199,7 +208,7 @@ export function createEditingChromeSync(deps: EditingChromeSyncDeps): () => void
 				el,
 				deps.getHandler?.(),
 				deps.getHeldDeckStyle?.(),
-				{ recentColors: currentRecentColors(state), rememberColor, tablePen },
+				{ recentColors: currentRecentColors(state), rememberColor, tablePen, tableView },
 			),
 			picture: {
 				slideIndex: state.currentSlide,

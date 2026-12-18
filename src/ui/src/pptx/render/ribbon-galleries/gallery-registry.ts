@@ -16,6 +16,7 @@ import type {
 	RibbonGalleryDescriptor,
 	RibbonGalleryId,
 } from './gallery-types';
+import { TABLE_SELECT_GALLERY } from './table-select-gallery';
 import { NUMBERING_GALLERY } from './numbering-gallery';
 import { PICTURE_ARTISTIC_EFFECTS_GALLERY } from './picture-artistic-gallery';
 import { GRAPHICS_FILL_GALLERY } from './graphics-fill-gallery';
@@ -67,6 +68,7 @@ const MODULES: Record<RibbonGalleryId, RibbonGalleryModule> = {
 	numbering: NUMBERING_GALLERY,
 	tableStyles: TABLE_STYLES_GALLERY,
 	...TABLE_LAYOUT_COMMAND_MODULES,
+	tableSelect: TABLE_SELECT_GALLERY,
 	tableTextDirection: TABLE_TEXT_DIRECTION_GALLERY,
 	tableCellMargins: TABLE_CELL_MARGINS_GALLERY,
 	tableShading: TABLE_SHADING_GALLERY,

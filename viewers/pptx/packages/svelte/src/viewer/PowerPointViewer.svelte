@@ -12,7 +12,7 @@
 	 * requires the component itself to `export`.
 	 */
 	import { onDestroy } from 'svelte';
-	import { mountPowerPointVba, slideShowChrome } from 'ooxml-ui/pptx';
+	import { bindTableViewOptions, mountPowerPointVba, slideShowChrome } from 'ooxml-ui/pptx';
 	import {
 		attachViewerHyperlinks,
 		attachDrawCanvas,
@@ -156,6 +156,7 @@
 		},
 	);
 	$effect(() => rootEl && attachDrawCanvas(rootEl, drawCanvasPort));
+	$effect(() => (rootEl ? bindTableViewOptions(vm.editor.tableView, rootEl) : undefined));
 	$effect(() => {
 		drawCanvasPort.getSlide();
 		if (rootEl) notifyDrawCanvas(rootEl);

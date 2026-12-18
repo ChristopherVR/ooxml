@@ -1346,6 +1346,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			handlerRef,
 			editable: canEdit && (mode === 'edit' || mode === 'master'),
 			tableEditorState: state.tableEditorState,
+			viewRootRef: containerRef,
+			selectTableCells: (next) => state.setTableEditorState(next),
 			updateElementById: editorOps.ops.updateElementById,
 			replaceElement: (elementId, elements) => {
 				const index = editorOps.ops.activeElements.findIndex((el) => el.id === elementId);

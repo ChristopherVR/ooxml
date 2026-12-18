@@ -28,6 +28,7 @@ export {
 	TABLE_PEN_DASHES,
 	TABLE_PEN_WEIGHTS,
 } from './table-border-pen';
+export * from './table-view-options';
 export { buildQuickStylesGallery, quickStyleShapeStyle } from './quick-styles-gallery';
 export { buildTextWarpGallery, textWarpStyle } from './text-warp-gallery';
 export type { TableCursorState, TableLayoutCell } from './table-layout-ops';

@@ -46,15 +46,17 @@ interface CommandSpec {
 	/** Extra gate on the selection (merge needs a rectangle, delete needs cells). */
 	enabled?: (t: Targets) => boolean;
 	run?: (t: Targets) => RibbonGalleryApplyResult | null;
+	/** A view toggle: pressed while the viewer's table view option is on, flipped by a pick. */
+	toggle?: boolean;
 }
 
 const NEEDS_CELLS = {
 	key: 'pptx.gallery.tableLayout.needsCells',
 	text: 'Select cells in the table to use this command',
 };
-const NO_ENGINE = {
-	key: 'pptx.gallery.smartArtCommand.unsupported',
-	text: 'Not available yet in this viewer',
+const NO_VIEW_OPTIONS = {
+	key: 'pptx.gallery.tableLayout.noViewOptions',
+	text: 'This viewer does not keep table view options',
 };
 const IN_INSPECTOR = {
 	key: 'pptx.gallery.tableLayout.inInspector',
@@ -76,22 +78,12 @@ const valign = (key: 'top' | 'middle' | 'bottom'): CommandSpec['run'] => {
 
 const SPECS: readonly CommandSpec[] = [
 	{
-		id: 'tableSelect',
-		key: 'select',
-		label: 'Select',
-		iconPath: 'M3 3h14v14H3zM3 8h14M8 3v14',
-		large: true,
-		unavailable: {
-			key: 'pptx.gallery.tableLayout.selectHint',
-			text: 'Click or drag cells in the table to select them',
-		},
-	},
-	{
 		id: 'tableViewGridlines',
 		key: 'viewGridlines',
 		label: 'View Gridlines',
 		iconPath: 'M3 3h14v14H3zM3 10h14M10 3v14',
-		unavailable: NO_ENGINE,
+		unavailable: NO_VIEW_OPTIONS,
+		toggle: true,
 	},
 	{
 		id: 'tableDeleteRows',
@@ -239,22 +231,33 @@ function targetsOf(ctx: RibbonGalleryContext): Targets | null {
 
 function moduleFor(spec: CommandSpec): RibbonGalleryModule {
 	const labelKey = `pptx.gallery.tableLayout.${spec.key}`;
-	return {
+	const store = (ctx: RibbonGalleryContext) => (spec.toggle ? ctx.tableView : undefined);
+	const module: RibbonGalleryModule = {
 		build(ctx) {
 			const targets = targetsOf(ctx);
 			const gated = targets !== null && spec.enabled !== undefined && !spec.enabled(targets);
-			const hint = spec.unavailable ?? (gated ? NEEDS_CELLS : undefined);
+			const view = store(ctx);
+			// A toggle is available whenever the viewer keeps the option; the others have their own gate.
+			const unavailable = spec.toggle ? (view ? undefined : spec.unavailable) : spec.unavailable;
+			const hint = unavailable ?? (gated ? NEEDS_CELLS : undefined);
 			return {
 				id: spec.id,
 				labelKey,
 				label: spec.label,
-				disabled: !targets || gated || Boolean(spec.unavailable),
+				disabled: !targets || gated || Boolean(unavailable),
 				command: {
 					iconPath: spec.iconPath,
 					large: spec.large,
 					hintKey: hint?.key,
 					hint: hint?.text,
+					...(view && { pressed: view.gridlines() }),
 				},
+				...(view && {
+					live: {
+						subscribe: (listener) => view.subscribe(listener),
+						rebuild: () => module.build(ctx),
+					},
+				}),
 				sections: [
 					{
 						id: 'command',
@@ -268,6 +271,11 @@ function moduleFor(spec: CommandSpec): RibbonGalleryModule {
 		},
 		apply(itemId, ctx) {
 			const targets = targetsOf(ctx);
+			const view = store(ctx);
+			if (itemId === 'run' && targets && view) {
+				view.setGridlines(!view.gridlines());
+				return null;
+			}
 			if (itemId !== 'run' || !targets || spec.unavailable || !spec.run) {
 				return null;
 			}
@@ -277,12 +285,12 @@ function moduleFor(spec: CommandSpec): RibbonGalleryModule {
 			return spec.run(targets);
 		},
 	};
+	return module;
 }
 
 /** Gallery ids that are Table Layout command buttons. */
 export type TableLayoutCommandGalleryId = Extract<
 	RibbonGalleryId,
-	| 'tableSelect'
 	| 'tableViewGridlines'
 	| 'tableDeleteRows'
 	| 'tableDeleteColumns'

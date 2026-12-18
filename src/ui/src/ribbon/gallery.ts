@@ -74,7 +74,15 @@ export interface OfficeGalleryState {
 	moreLabel?: string | undefined;
 	disabled?: boolean | undefined;
 	disabledReason?: string | undefined;
-	command?: { icon: string; large?: boolean | undefined; hint?: string | undefined } | undefined;
+	command?:
+		| {
+				icon: string;
+				large?: boolean | undefined;
+				hint?: string | undefined;
+				/** A toggle command (View Gridlines): reflected as `aria-pressed`. */
+				pressed?: boolean | undefined;
+		  }
+		| undefined;
 	sections: readonly OfficeGallerySection[];
 	/** Tiles shown inline (`mode="inline"`); defaults to the first section's items. */
 	inline?: readonly OfficeGalleryItem[] | undefined;
@@ -620,6 +628,7 @@ export class OfficeUiGallery extends OfficeElement {
 			title=${disabled ? (state?.disabledReason ?? triggerTitle) : triggerTitle}
 			aria-label=${command ? title : triggerTitle}
 			aria-description=${ifDefined(disabled ? state?.disabledReason : undefined)}
+			aria-pressed=${ifDefined(command?.pressed === undefined ? undefined : String(command.pressed))}
 			aria-haspopup=${ifDefined(command ? undefined : 'dialog')}
 			aria-expanded=${ifDefined(command || !state ? undefined : String(this.opened))}
 			?disabled=${!state || disabled}

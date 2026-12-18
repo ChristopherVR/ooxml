@@ -110,6 +110,16 @@ export function createGalleryActions(deps: GalleryActionsDeps): GalleryActions {
 			if (result.kind === 'command') {
 				return;
 			}
+			if (result.kind === 'tableSelection') {
+				// A selection only: nothing in the deck changes, so no history step.
+				store.set({
+					selectedTableCell: { row: result.rowIndex, column: result.columnIndex },
+					selectedTableCells: (
+						result.selectedCells ?? [{ row: result.rowIndex, col: result.columnIndex }]
+					).map(({ row, col }) => ({ row, column: col })),
+				});
+				return;
+			}
 			if (result.kind === 'replaceElement') {
 				const elements = getActiveElements(state);
 				const next = replaceElementInList(elements, result.elementId, result.elements);

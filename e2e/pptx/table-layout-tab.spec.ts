@@ -161,9 +161,9 @@ test('Table Design > Shading fills and clears the selected cell', async ({ page 
 	await page.keyboard.press('Escape');
 });
 
-test('Table Size and Select stay disabled with a reason', async ({ page }) => {
+test('Table Size stays disabled with a reason', async ({ page }) => {
 	await openTableLayout(page);
-	for (const id of ['tableLayout.tableSize.size', 'tableLayout.table.select']) {
+	for (const id of ['tableLayout.tableSize.size']) {
 		const button = command(page, id);
 		await expect(button).toBeDisabled();
 		await expect(button).toHaveAttribute('title', /.+/u);

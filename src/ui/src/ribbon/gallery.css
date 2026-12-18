@@ -103,6 +103,10 @@
 	border-color: var(--office-border);
 	background: var(--office-selected);
 }
+[data-office-gallery] .trigger.command[aria-pressed='true'] {
+	border-color: var(--office-border);
+	background: var(--office-selected);
+}
 [data-office-gallery] .trigger.command svg {
 	color: var(--office-command-icon-color);
 }

@@ -87,6 +87,7 @@ export function createRibbonGalleryHub(
 				// Shading and Pen Color show Recent Colors (a fresh array on every sync too).
 				resolved.recentColors?.join(','),
 				resolved.tablePen,
+				resolved.tableView,
 				nextEditable,
 			];
 			ctx = resolved;

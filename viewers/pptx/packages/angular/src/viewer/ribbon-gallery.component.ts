@@ -48,6 +48,7 @@ import { RecentColorsService } from './recent-colors.service';
 import { dispatchGalleryResult, galleryContextFor } from './ribbon-gallery-helpers';
 import { TableBorderPenService } from './table-border-pen.service';
 import { TableSelectionService } from './table-selection.service';
+import { TableViewOptionsService } from './table-view-options.service';
 import { ViewerDeckStyleService } from './viewer-deck-style.service';
 import { ViewerThemeGalleryService } from './viewer-theme-gallery.service';
 
@@ -99,6 +100,7 @@ export class RibbonGalleryComponent {
 	private readonly deckStyle = inject(ViewerDeckStyleService, { optional: true });
 	private readonly recentColors = inject(RecentColorsService, { optional: true });
 	private readonly tablePen = inject(TableBorderPenService, { optional: true });
+	private readonly tableView = inject(TableViewOptionsService, { optional: true });
 	private readonly translateService = inject(TranslateService, { optional: true });
 	protected readonly hostEl: HTMLElement = inject(ElementRef<HTMLElement>).nativeElement;
 
@@ -178,6 +180,7 @@ export class RibbonGalleryComponent {
 					rememberColor: (hex: string) => this.recentColors?.push(hex),
 				}),
 				...(this.tablePen && { tablePen: this.tablePen.pen }),
+				...(this.tableView && { tableView: this.tableView.options }),
 			},
 		);
 	}
@@ -238,6 +241,11 @@ export class RibbonGalleryComponent {
 			slideIndex: this.slideIndex,
 			themes: this.themes,
 			deckStyle: this.deckStyle?.host ?? null,
+			selectTableCells: ({ selectedCells, ...next }) =>
+				this.tableSelection?.selection.set({
+					...next,
+					...(selectedCells && { selectedCells: [...selectedCells] }),
+				}),
 		});
 	}
 }
