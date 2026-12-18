@@ -79,8 +79,7 @@ export function createStateSync(deps: StateSyncDeps): StoreListener<ViewerState>
 			// Enable Content: the linked pictures and media are drawn now.
 			state.externalContentEnabled !== previous.externalContentEnabled;
 		if (
-			((state.slides !== previous.slides || thumbnailContextChanged) &&
-				!state.interactionActive) ||
+			((state.slides !== previous.slides || thumbnailContextChanged) && !state.interactionActive) ||
 			(previous.interactionActive && !state.interactionActive)
 		) {
 			renderer.renderThumbnails(thumbnailContextChanged);

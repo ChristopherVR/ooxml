@@ -81,8 +81,7 @@ import { ViewerOptionsService } from './viewer-options.service';
 				<ruby [ngStyle]="r.style"
 					><ng-container [ngTemplateOutlet]="runContent" [ngTemplateOutletContext]="{ r: r }" /><rp>
 						(</rp
-					><rt [ngStyle]="r.rubyStyle">{{ r.rubyText }}</rt
-					><rp>)</rp></ruby
+					><rt [ngStyle]="r.rubyStyle">{{ r.rubyText }}</rt><rp>)</rp></ruby
 				>
 			} @else {
 				<span [ngStyle]="r.style"

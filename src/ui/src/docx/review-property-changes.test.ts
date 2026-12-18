@@ -101,7 +101,8 @@ describe('recording table formatting while tracking', () => {
 			});
 			const bytes = await editor.saveBytes();
 			const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
-			if (!/<w:tcPrChange [^>]*w:author="[^"]*"[^>]*>s*<w:tcPr>.*w:fill="FFFF00"/s.test(xml)) throw new Error(xml.slice(xml.indexOf('<w:tbl>'), xml.indexOf('<w:tbl>') + 3000));
+			if (!/<w:tcPrChange [^>]*w:author="[^"]*"[^>]*>s*<w:tcPr>.*w:fill="FFFF00"/s.test(xml))
+				throw new Error(xml.slice(xml.indexOf('<w:tbl>'), xml.indexOf('<w:tbl>') + 3000));
 			expect(xml).toMatch(/<w:tcPrChange [^>]*w:author="[^"]*"[^>]*>\s*<w:tcPr>.*w:fill="FFFF00"/s);
 			expect(xml).toContain('<w:tblPrChange');
 			const reloaded = (await loadDocx(bytes)).model;

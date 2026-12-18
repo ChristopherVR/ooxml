@@ -62,7 +62,9 @@ describe('w:hint="eastAsia"', () => {
 	});
 
 	it('leaves a run without the hint to its own font slots', async () => {
-		expect(await fragments(run('\u2014', 'w:ascii="Calibri" w:hAnsi="Calibri"'))).toEqual(['\u2014|Calibri']);
+		expect(await fragments(run('\u2014', 'w:ascii="Calibri" w:hAnsi="Calibri"'))).toEqual([
+			'\u2014|Calibri',
+		]);
 	});
 
 	it('takes the East Asian font from General Punctuation to Dingbats only', () => {

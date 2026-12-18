@@ -66,7 +66,9 @@ it('wraps a header around the drawn rectangle, not a synthetic overlap', async (
 	const normal = await story(undefined);
 	const prevented = await story(false);
 	expect(prevented.floats[1]!.xPx).toBeCloseTo(normal.floats[1]!.xPx);
-	expect(prevented.floats[1]!.yPx + prevented.floats[1]!.heightPx).toBeLessThan(prevented.floats[0]!.yPx);
+	expect(prevented.floats[1]!.yPx + prevented.floats[1]!.heightPx).toBeLessThan(
+		prevented.floats[0]!.yPx,
+	);
 	expect(normal.right).toBeCloseTo(normal.width);
 	expect(prevented.right).toBeCloseTo(normal.right);
 });

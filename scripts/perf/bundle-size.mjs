@@ -21,8 +21,7 @@ import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 export const MARKER = '<!-- ooxml-bundle-size -->';
-const STATIC_IMPORT =
-	/\b(?:import|export)\s*(?:[\w*{}\s,$]*?from\s*)?['"](\.{1,2}\/[^'"]+)['"]/g;
+const STATIC_IMPORT = /\b(?:import|export)\s*(?:[\w*{}\s,$]*?from\s*)?['"](\.{1,2}\/[^'"]+)['"]/g;
 
 /** The ESM file of an `exports` target, or undefined for types, JSON and CSS-only entries. */
 function esmTarget(target) {

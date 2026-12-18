@@ -29,16 +29,10 @@ describe('shared Options categories', () => {
 	});
 
 	it('uses the ids the products and the Office order rely on', () => {
-		const ids = (
-			['proofing', 'language', 'accessibility', 'advanced', 'ribbon'] as const
-		).map((kind) => unavailableCategory(english, kind).id);
-		expect(ids).toEqual([
-			'proofing',
-			'language',
-			'accessibility',
-			'advanced',
-			'ribbon',
-		]);
+		const ids = (['proofing', 'language', 'accessibility', 'advanced', 'ribbon'] as const).map(
+			(kind) => unavailableCategory(english, kind).id,
+		);
+		expect(ids).toEqual(['proofing', 'language', 'accessibility', 'advanced', 'ribbon']);
 	});
 
 	it('translates labels, reasons and buttons through the product dictionary', () => {
