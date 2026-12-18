@@ -13,6 +13,7 @@ import {
 	BODY_TEXT_STYLE_KEYS,
 	isBodyTextStyleKey,
 	overrideParagraphIndents,
+	applyToSelectedParagraphs,
 	overrideParagraphProperties,
 	paragraphOverridePatch,
 	reconcileDecorationFlags,
@@ -146,14 +147,18 @@ describe('overrideParagraphProperties', () => {
 		expect(out?.paragraphProperties).toStrictEqual({ paragraphMarginLeft: 24 });
 	});
 
-	it('pins nothing new onto a paragraph that does not declare the key', () => {
+	it('writes a key a declaring paragraph lacks, since it is saved with what it declares', () => {
 		const segment = para({ align: 'left' });
 		const plain = seg('b');
 		const out = overrideParagraphProperties([segment, plain], {
 			lineSpacing: 2,
 			paragraphIndent: 5,
 		});
-		expect(out[0]).toBe(segment);
+		expect(out[0]?.paragraphProperties).toStrictEqual({
+			align: 'left',
+			lineSpacing: 2,
+			paragraphIndent: 5,
+		});
 		expect(out[1]).toBe(plain);
 	});
 
@@ -222,7 +227,7 @@ describe('overrideParagraphProperties', () => {
 				seg('content'),
 				{ text: '\n' },
 				{ text: '\n' },
-				{ text: 'unknown level', paragraphLevel: 1 },
+				{ text: 'nested', paragraphLevel: 1 },
 			];
 			const out = overrideParagraphProperties(
 				source,
@@ -234,15 +239,60 @@ describe('overrideParagraphProperties', () => {
 			expect(out[1]).toBe(source[1]);
 			expect(out[2]).toBe(source[2]);
 			expect(out[3]?.paragraphProperties).toEqual({ lineSpacing: 1.2 });
-			expect(out[4]).toBe(source[4]);
+			// A nested paragraph is saved with only what it declares.
+			expect(out[4]?.paragraphProperties).toEqual({ lineSpacing: 1.2 });
 		},
 	);
 });
 
-describe('paragraph overrides leave run-level keys alone', () => {
-	it('does not rewrite an authored alignment', () => {
-		const segment: TextSegment = { text: 'a', style: {}, paragraphProperties: { align: 'left' } };
-		expect(overrideParagraphProperties([segment], { align: 'center' })[0]).toBe(segment);
+describe('paragraph overrides and run-level keys', () => {
+	const segment: TextSegment = {
+		text: 'a',
+		style: {},
+		paragraphProperties: { align: 'left', rtl: true },
+	};
+
+	it('rewrites an authored alignment and direction', () => {
+		const [out] = overrideParagraphProperties([segment], { align: 'center', rtl: false });
+		expect(out?.paragraphProperties).toStrictEqual({ align: 'center', rtl: false });
+	});
+
+	it('leaves run keys alone', () => {
+		expect(overrideParagraphProperties([segment], { bold: true })[0]).toBe(segment);
+	});
+});
+
+describe('applyToSelectedParagraphs', () => {
+	const source: TextSegment[] = [
+		{ text: 'One', style: {}, paragraphProperties: { align: 'left' } },
+		{ text: '\n', style: {}, isParagraphBreak: true },
+		{ text: 'Two', style: {} },
+		{ text: ' more', style: {} },
+		{ text: '\n', style: {}, isParagraphBreak: true },
+		{ text: 'Three', style: {}, paragraphProperties: { align: 'left' } },
+	];
+
+	it('aligns every run of the touched paragraph and nothing else', () => {
+		const out = applyToSelectedParagraphs(source, 3, 3, { align: 'center' }, { lineSpacing: 2 });
+		expect(out.map((segment) => segment.style?.align)).toEqual([
+			undefined,
+			undefined,
+			'center',
+			'center',
+			'center',
+			undefined,
+		]);
+		// It showed the body's spacing; now that it declares something, it has to say so.
+		expect(out[2]?.paragraphProperties).toEqual({ align: 'center', lineSpacing: 2 });
+		expect(out[0]).toBe(source[0]);
+		expect(out[5]).toBe(source[5]);
+	});
+
+	it('rewrites what each selected paragraph declared', () => {
+		const out = applyToSelectedParagraphs(source, 0, 3, { align: 'right' }, undefined);
+		expect(out[0]?.paragraphProperties).toEqual({ align: 'right' });
+		expect(out[2]?.paragraphProperties).toEqual({ align: 'right' });
+		expect(out[5]).toBe(source[5]);
 	});
 });
 

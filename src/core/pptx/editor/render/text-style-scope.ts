@@ -163,14 +163,65 @@ export function withExclusiveLineSpacing(updates: Partial<TextStyle>): Partial<T
 	return next;
 }
 
+/** The `a:pPr` members of `TextStyle`: what a paragraph can declare for itself. */
+const PARAGRAPH_TEXT_STYLE_KEYS: ReadonlySet<keyof TextStyle> = new Set<keyof TextStyle>([
+	'align',
+	'rtl',
+	'paragraphMarginLeft',
+	'paragraphMarginRight',
+	'paragraphIndent',
+	'paragraphSpacingBefore',
+	'paragraphSpacingAfter',
+	'lineSpacing',
+	'lineSpacingExactPt',
+	'tabStops',
+	'defaultTabSize',
+	'eaLineBreak',
+	'latinLineBreak',
+	'fontAlignment',
+	'hangingPunctuation',
+]);
+
+const isParagraphKey = (key: string): key is keyof TextStyle =>
+	PARAGRAPH_TEXT_STYLE_KEYS.has(key as keyof TextStyle);
+
+/** Whether `segments[index]` opens a paragraph, so it carries that paragraph's own properties. */
+function opensParagraph(segments: readonly TextSegment[], index: number): boolean {
+	const previous = segments[index - 1];
+	return (
+		!previous ||
+		Boolean(previous.isParagraphBreak) ||
+		(previous.text === '\n' && !previous.isLineBreak)
+	);
+}
+
+/** `own` with each of `keys` set to its value in `updates`; a key cleared there is dropped. */
+function withParagraphKeys(
+	own: TextStyle | undefined,
+	updates: Partial<TextStyle>,
+	keys: readonly (keyof TextStyle)[],
+): TextStyle {
+	const next: TextStyle = { ...own };
+	for (const key of keys) {
+		if (updates[key] === undefined) {
+			delete next[key];
+		} else {
+			Object.assign(next, { [key]: updates[key] });
+		}
+	}
+	return next;
+}
+
 /**
  * Apply a body-wide paragraph update over each paragraph's own `a:pPr`.
  *
  * A paragraph's authored properties (`segment.paragraphProperties`) win over
- * `element.textStyle` both on screen and on save, so an element-wide line
- * spacing or indent change is invisible on any paragraph that declares its
- * own. Body-level keys the paragraph already declares (or whose line-spacing
- * twin it declares) are rewritten; run-level keys keep their old behaviour.
+ * `element.textStyle` both on screen and on save, so an element-wide alignment,
+ * line spacing or indent change is lost on any paragraph that declares its
+ * own. And a paragraph that declares any property (or sits at a nested level)
+ * is saved with exactly what it declares, so a key it lacks has to be written
+ * too, or the edit is dropped from the file. A plain top-level paragraph takes
+ * the body's value and stays unchanged.
  * When parsed inheritance is available, an explicit line-spacing edit overrides
  * a conflicting inherited value on the paragraph's first segment. Equal body
  * values still represent an edit, so comparing against the body baseline cannot
@@ -182,16 +233,14 @@ export function overrideParagraphProperties(
 	updates: Partial<TextStyle>,
 	inheritedSpacing?: TextStyle['inheritedParagraphSpacing'],
 ): TextSegment[] {
-	const keys = (Object.keys(updates) as (keyof TextStyle)[]).filter(isBodyTextStyleKey);
+	const keys = Object.keys(updates).filter(isParagraphKey);
+	if (keys.length === 0) {
+		return [...segments];
+	}
 	return segments.map((segment, index) => {
 		const own = segment.paragraphProperties;
-		const previous = segments[index - 1];
-		const inherited =
-			index === 0 ||
-			previous?.isParagraphBreak ||
-			(previous?.text === '\n' && !previous.isLineBreak)
-				? inheritedSpacing?.[segment.paragraphLevel ?? 0]
-				: undefined;
+		const opens = opensParagraph(segments, index);
+		const inherited = opens ? inheritedSpacing?.[segment.paragraphLevel ?? 0] : undefined;
 		const pinned = keys.filter(
 			(key) =>
 				(key === 'lineSpacing' || key === 'lineSpacingExactPt') &&
@@ -202,26 +251,60 @@ export function overrideParagraphProperties(
 					(LINE_SPACING_TWIN[key] !== undefined &&
 						inherited[LINE_SPACING_TWIN[key]!] !== undefined)),
 		);
+		const savesOnlyDeclared = own !== undefined || (opens && (segment.paragraphLevel ?? 0) > 0);
 		const declared = keys.filter((key) => {
 			const twin = LINE_SPACING_TWIN[key];
 			return (
-				(own && (key in own || (twin !== undefined && twin in own))) ||
+				(savesOnlyDeclared && (updates[key] !== undefined || (own && key in own))) ||
 				pinned.includes(key) ||
 				(twin !== undefined && pinned.includes(twin))
 			);
 		});
-		if (declared.length === 0) {
+		return declared.length === 0
+			? segment
+			: { ...segment, paragraphProperties: withParagraphKeys(own, updates, declared) };
+	});
+}
+
+/**
+ * Apply the paragraph members of `updates` to the paragraphs that
+ * `firstIndex`..`lastIndex` touch, leaving the others alone: what PowerPoint
+ * does with an alignment while some text is selected. A paragraph that
+ * declared nothing first takes the body's values it was showing, because from
+ * then on it is saved with exactly what it declares.
+ */
+export function applyToSelectedParagraphs(
+	segments: readonly TextSegment[],
+	firstIndex: number,
+	lastIndex: number,
+	updates: Partial<TextStyle>,
+	bodyStyle: TextStyle | undefined,
+): TextSegment[] {
+	const keys = Object.keys(updates).filter(isParagraphKey);
+	let first = firstIndex;
+	while (first > 0 && !opensParagraph(segments, first)) {
+		first -= 1;
+	}
+	let last = lastIndex;
+	while (last + 1 < segments.length && !opensParagraph(segments, last + 1)) {
+		last += 1;
+	}
+	const shown = withParagraphKeys(
+		undefined,
+		bodyStyle ?? {},
+		Object.keys(bodyStyle ?? {}).filter(isParagraphKey),
+	);
+	return segments.map((segment, index) => {
+		if (index < first || index > last) {
 			return segment;
 		}
-		const next: TextStyle = { ...own };
-		for (const key of declared) {
-			if (updates[key] === undefined) {
-				delete next[key];
-			} else {
-				Object.assign(next, { [key]: updates[key] });
-			}
+		const styled = { ...segment, style: withParagraphKeys(segment.style, updates, keys) };
+		const opens = opensParagraph(segments, index);
+		if (!opens && !segment.paragraphProperties) {
+			return styled;
 		}
-		return { ...segment, paragraphProperties: next };
+		const own = segment.paragraphProperties ?? (segment.paragraphLevel ? undefined : shown);
+		return { ...styled, paragraphProperties: withParagraphKeys(own, updates, keys) };
 	});
 }
 

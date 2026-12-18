@@ -2,7 +2,12 @@ import JSZip from 'jszip';
 import { readFile } from 'node:fs/promises';
 import { XMLParser } from 'fast-xml-parser';
 import { expect, it } from 'vitest';
-import { hasTextProperties, type PptxElement, type TextPptxElement } from '../../core/types';
+import {
+	hasTextProperties,
+	type PptxElement,
+	type TextPptxElement,
+	type TextStyle,
+} from '../../core/types';
 import { PptxHandler } from '../../core/PptxHandler';
 import { mergeTextStyleUpdate } from '../../editor/render/font-family-update';
 import {
@@ -127,6 +132,63 @@ it.each(['<a:buChar char="•"/>', '<a:buAutoNum type="arabicPeriod"/>'])(
 			)!;
 			if (!hasTextProperties(restored)) throw new Error('Missing restored shape');
 			expect(restored.textStyle?.inheritedParagraphSpacing?.[0]?.lineSpacing).toBe(1.5);
+		} finally {
+			handler.dispose();
+			reopened.dispose();
+		}
+	},
+);
+
+/** Load a deck whose shape has three paragraphs that each declare different `a:pPr` members. */
+async function loadDeclaringParagraphs(handler: PptxHandler) {
+	const source = await readFile(new URL('../fixtures/e2e/linked-textbox.pptx', import.meta.url));
+	const zip = await JSZip.loadAsync(source);
+	const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+	const body = `<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="l" rtl="0"/><a:r><a:t>First</a:t></a:r></a:p><a:p><a:pPr marL="342900" indent="-342900"/><a:r><a:t>Second</a:t></a:r></a:p><a:p><a:pPr lvl="1"/><a:r><a:t>Third</a:t></a:r></a:p></p:txBody>`;
+	zip.file('ppt/slides/slide1.xml', xml.replace(/<p:txBody>[\s\S]*?<\/p:txBody>/u, body));
+	const data = await handler.load(await zip.generateAsync({ type: 'arraybuffer' }));
+	const target = data.slides[0]!.elements.find(
+		(element) => hasTextProperties(element) && element.text?.startsWith('First'),
+	);
+	if (!target || !hasTextProperties(target)) throw new Error('Missing source shape');
+	return { data, target };
+}
+
+it.each([
+	[{ align: 'center' }, /algn="ctr"/u],
+	[{ rtl: true }, /rtl="1"/u],
+	[{ lineSpacing: 2 }, /<a:spcPct val="200000"/u],
+	[{ paragraphSpacingBefore: 12 }, /<a:spcBef>/u],
+	[{ paragraphSpacingAfter: 12 }, /<a:spcAft>/u],
+	[{ paragraphMarginLeft: 48 }, /marL="457200"/u],
+	[{ paragraphIndent: 24 }, /indent="228600"/u],
+] as [Partial<TextStyle>, RegExp][])(
+	'saves %o on every paragraph, whatever each one declared',
+	async (change, expected) => {
+		const handler = new PptxHandler();
+		const reopened = new PptxHandler();
+		try {
+			const { data, target } = await loadDeclaringParagraphs(handler);
+			const update = withExclusiveLineSpacing(change);
+			Object.assign(target, paragraphOverridePatch(target, update), {
+				textStyle: mergeTextStyleUpdate(target.textStyle, update),
+			});
+			const bytes = await handler.save(data.slides);
+			const zip = await JSZip.loadAsync(bytes);
+			const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+			const body = xml.match(/<p:txBody>[\s\S]*?<\/p:txBody>/u)![0];
+			const paragraphs = body.match(/<a:p>[\s\S]*?<\/a:p>/gu)!;
+			expect(paragraphs).toHaveLength(3);
+			for (const paragraph of paragraphs) {
+				expect(paragraph).toMatch(expected);
+			}
+			const saved = await reopened.load(bytes);
+			const restored = saved.slides[0]!.elements.find(
+				(element) => hasTextProperties(element) && element.text?.startsWith('First'),
+			);
+			if (!restored || !hasTextProperties(restored)) throw new Error('Missing saved shape');
+			const first = restored.textSegments?.find((segment) => segment.text === 'First');
+			expect(first?.paragraphProperties).toMatchObject(change);
 		} finally {
 			handler.dispose();
 			reopened.dispose();
