@@ -12,14 +12,14 @@ Ces outils passent par l’élément éditeur. Le paquet ne fournit aucun pannea
 
 Chaque framework propose un seul appel pour l’éditeur que vous montez. Il renvoie l’état de la salle et trois commandes : `join(options)`, `leave()` et `reconnect()`.
 
-| Framework | Appel                                                                           |
-| --------- | ------------------------------------------------------------------------------- |
-| React     | `useExcelCollaboration(ref)`                                                    |
-| Vue       | `useExcelCollaboration(editor)`, avec `editor` une référence de modèle          |
-| Solid     | `createExcelCollaboration(handle)`, avec `handle` la valeur de `editorRef`      |
-| Angular   | `injectExcelCollaboration(editor)`, avec `editor` un signal `viewChild`         |
-| Svelte    | `useExcelCollaboration(() => editor?.element)` depuis `/runtime`                |
-| Vanilla   | `createExcelCollaboration()`, puis `follow(editor)`                             |
+| Framework | Appel                                                                      |
+| --------- | -------------------------------------------------------------------------- |
+| React     | `useExcelCollaboration(ref)`                                               |
+| Vue       | `useExcelCollaboration(editor)`, avec `editor` une référence de modèle     |
+| Solid     | `createExcelCollaboration(handle)`, avec `handle` la valeur de `editorRef` |
+| Angular   | `injectExcelCollaboration(editor)`, avec `editor` un signal `viewChild`    |
+| Svelte    | `useExcelCollaboration(() => editor?.element)` depuis `/runtime`           |
+| Vanilla   | `createExcelCollaboration()`, puis `follow(editor)`                        |
 
 L’état contient les champs suivants :
 
@@ -172,13 +172,13 @@ Un fournisseur de valeurs par défaut transmet `theme`, `themeColors` et `locale
 
 Fournisseurs et lecteurs, par framework :
 
-| Framework | Fournisseur                                                                  | Lecteur                                     |
-| --------- | ---------------------------------------------------------------------------- | ------------------------------------------- |
-| React     | `OfficeDefaultsProvider` (props `theme`, `themeColors`, `locale`)            | `useOfficeDefaults()`                       |
-| Vue       | composant `OfficeDefaultsProvider` ou `provideOfficeDefaults(source)`        | `useOfficeDefaults()`, une ref calculée     |
-| Solid     | `OfficeDefaultsProvider` (mêmes props que React)                             | `useOfficeDefaults()`, un accesseur         |
-| Angular   | `provideOfficeDefaults(source)` dans `providers`                             | `injectOfficeDefaults()`, un signal         |
-| Svelte    | `setOfficeDefaults(source)` dans le script d’un composant                    | `getOfficeDefaults()`, un getter            |
+| Framework | Fournisseur                                                           | Lecteur                                 |
+| --------- | --------------------------------------------------------------------- | --------------------------------------- |
+| React     | `OfficeDefaultsProvider` (props `theme`, `themeColors`, `locale`)     | `useOfficeDefaults()`                   |
+| Vue       | composant `OfficeDefaultsProvider` ou `provideOfficeDefaults(source)` | `useOfficeDefaults()`, une ref calculée |
+| Solid     | `OfficeDefaultsProvider` (mêmes props que React)                      | `useOfficeDefaults()`, un accesseur     |
+| Angular   | `provideOfficeDefaults(source)` dans `providers`                      | `injectOfficeDefaults()`, un signal     |
+| Svelte    | `setOfficeDefaults(source)` dans le script d’un composant             | `getOfficeDefaults()`, un getter        |
 
 React :
 
@@ -317,7 +317,9 @@ export function Budget() {
 	return (
 		<>
 			<For each={assistant.state().pending}>
-				{(edit) => <button onClick={() => assistant.approve(edit.id)}>Appliquer {edit.tool}</button>}
+				{(edit) => (
+					<button onClick={() => assistant.approve(edit.id)}>Appliquer {edit.tool}</button>
+				)}
 			</For>
 			<SpreadsheetEditor editorRef={setHandle} src="/files/budget.xlsx" />
 		</>

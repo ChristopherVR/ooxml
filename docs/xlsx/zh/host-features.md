@@ -12,14 +12,14 @@
 
 每个框架都有一个调用，用于你挂载的编辑器。它返回房间状态以及三个命令：`join(options)`、`leave()` 和 `reconnect()`。
 
-| 框架   | 调用                                                                 |
-| ------ | -------------------------------------------------------------------- |
-| React  | `useExcelCollaboration(ref)`                                         |
-| Vue    | `useExcelCollaboration(editor)`，其中 `editor` 为模板引用            |
-| Solid  | `createExcelCollaboration(handle)`，其中 `handle` 为 `editorRef` 的值 |
+| 框架    | 调用                                                                  |
+| ------- | --------------------------------------------------------------------- |
+| React   | `useExcelCollaboration(ref)`                                          |
+| Vue     | `useExcelCollaboration(editor)`，其中 `editor` 为模板引用             |
+| Solid   | `createExcelCollaboration(handle)`，其中 `handle` 为 `editorRef` 的值 |
 | Angular | `injectExcelCollaboration(editor)`，其中 `editor` 为 `viewChild` 信号 |
-| Svelte | 来自 `/runtime` 的 `useExcelCollaboration(() => editor?.element)`   |
-| 原生 JS | `createExcelCollaboration()`，然后调用 `follow(editor)`              |
+| Svelte  | 来自 `/runtime` 的 `useExcelCollaboration(() => editor?.element)`     |
+| 原生 JS | `createExcelCollaboration()`，然后调用 `follow(editor)`               |
 
 状态包含以下字段：
 
@@ -172,13 +172,13 @@ await sharing.join({ roomId: 'budget-2026' });
 
 各框架的提供者与读取器：
 
-| 框架    | 提供者                                                                       | 读取器                                 |
-| ------- | ---------------------------------------------------------------------------- | -------------------------------------- |
-| React   | `OfficeDefaultsProvider`（属性 `theme`、`themeColors`、`locale`）           | `useOfficeDefaults()`                  |
-| Vue     | `OfficeDefaultsProvider` 组件或 `provideOfficeDefaults(source)`              | `useOfficeDefaults()`，一个计算引用    |
-| Solid   | `OfficeDefaultsProvider`（与 React 相同的属性）                              | `useOfficeDefaults()`，一个访问器      |
-| Angular | `providers` 中的 `provideOfficeDefaults(source)`                             | `injectOfficeDefaults()`，一个信号     |
-| Svelte  | 在组件脚本中调用 `setOfficeDefaults(source)`                                 | `getOfficeDefaults()`，一个 getter     |
+| 框架    | 提供者                                                            | 读取器                              |
+| ------- | ----------------------------------------------------------------- | ----------------------------------- |
+| React   | `OfficeDefaultsProvider`（属性 `theme`、`themeColors`、`locale`） | `useOfficeDefaults()`               |
+| Vue     | `OfficeDefaultsProvider` 组件或 `provideOfficeDefaults(source)`   | `useOfficeDefaults()`，一个计算引用 |
+| Solid   | `OfficeDefaultsProvider`（与 React 相同的属性）                   | `useOfficeDefaults()`，一个访问器   |
+| Angular | `providers` 中的 `provideOfficeDefaults(source)`                  | `injectOfficeDefaults()`，一个信号  |
+| Svelte  | 在组件脚本中调用 `setOfficeDefaults(source)`                      | `getOfficeDefaults()`，一个 getter  |
 
 React：
 

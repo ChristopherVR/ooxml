@@ -90,7 +90,8 @@ export const de = {
 			{
 				text: 'Leitfaden',
 				link: '/de/getting-started',
-				activeMatch: '/de/(getting-started|limitations|api|bindings|host-features|collaboration|server|deploy)',
+				activeMatch:
+					'/de/(getting-started|limitations|api|bindings|host-features|collaboration|server|deploy)',
 			},
 			{
 				text: 'OOXML Office',

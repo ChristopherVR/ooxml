@@ -144,13 +144,13 @@ Style-Hooks sind in jedem Framework nativ: React `className`/`style`, Vue vererb
 
 Jedes Framework-Paket exportiert neben dem Viewer dieselben Funktionen. Die Namen unterscheiden sich je Framework. Die vollständige Anleitung steht unter [Zusammenarbeit, Standardwerte und Assistent](/de/host-features).
 
-| Framework | Zusammenarbeit                                | Assistent                                          | Standardwerte                                             |
-| --------- | --------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------- |
-| React     | `useVisioCollaboration(ref)`                  | `useVisioAssistant(ref, options)`                  | `OfficeDefaultsProvider`, `useOfficeDefaults()`           |
-| Vue       | `useVisioCollaboration(viewer)`               | `useVisioAssistant(viewer, options)`               | `OfficeDefaultsProvider`, `provideOfficeDefaults()`       |
-| Solid     | `createVisioCollaboration(handle)`            | `createVisioAssistant(handle, options)`            | `OfficeDefaultsProvider`, `useOfficeDefaults()`           |
-| Angular   | `injectVisioCollaboration(viewer)`            | `injectVisioAssistant(viewer, options)`            | `provideOfficeDefaults(source)`, `injectOfficeDefaults()` |
-| Svelte    | `useVisioCollaboration(viewer)` aus `/runes`  | `useVisioAssistant(viewer, options)` aus `/runes`  | `setOfficeDefaults(source)`, `getOfficeDefaults()`        |
-| Vanilla   | `createVisioCollaboration()`                  | `createVisioAssistant(options)`                    | keine: die Viewer-Optionen an jedem Viewer setzen         |
+| Framework | Zusammenarbeit                               | Assistent                                         | Standardwerte                                             |
+| --------- | -------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------- |
+| React     | `useVisioCollaboration(ref)`                 | `useVisioAssistant(ref, options)`                 | `OfficeDefaultsProvider`, `useOfficeDefaults()`           |
+| Vue       | `useVisioCollaboration(viewer)`              | `useVisioAssistant(viewer, options)`              | `OfficeDefaultsProvider`, `provideOfficeDefaults()`       |
+| Solid     | `createVisioCollaboration(handle)`           | `createVisioAssistant(handle, options)`           | `OfficeDefaultsProvider`, `useOfficeDefaults()`           |
+| Angular   | `injectVisioCollaboration(viewer)`           | `injectVisioAssistant(viewer, options)`           | `provideOfficeDefaults(source)`, `injectOfficeDefaults()` |
+| Svelte    | `useVisioCollaboration(viewer)` aus `/runes` | `useVisioAssistant(viewer, options)` aus `/runes` | `setOfficeDefaults(source)`, `getOfficeDefaults()`        |
+| Vanilla   | `createVisioCollaboration()`                 | `createVisioAssistant(options)`                   | keine: die Viewer-Optionen an jedem Viewer setzen         |
 
 Jedes Paket exportiert außerdem `createAssistantBridge(options?)`, das einen Assistenten über mehrere Editoren hinweg teilt, sowie die Typen `EditorCollaborationState`, `CollaborationOwner`, `EditorAssistantOptions`, `AssistantState`, `PendingEdit`, `AssistantBridge` und `OfficeDefaults`.

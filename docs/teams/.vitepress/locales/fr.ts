@@ -90,7 +90,8 @@ export const fr = {
 			{
 				text: 'Guide',
 				link: '/fr/getting-started',
-				activeMatch: '/fr/(getting-started|limitations|api|collaboration|host-features|server|deploy)',
+				activeMatch:
+					'/fr/(getting-started|limitations|api|collaboration|host-features|server|deploy)',
 			},
 			{
 				text: 'OOXML Office',

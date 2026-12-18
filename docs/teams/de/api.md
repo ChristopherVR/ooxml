@@ -4,18 +4,18 @@ Jedes Binding umhüllt dasselbe Custom Element `<teams-app>`. Die Bindings leite
 
 ## Attribute und Eigenschaften
 
-| Eigenschaft      | Attribut        | Beschreibung                                                                                                                                        |
-| ---------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workspaceId`    | `workspace-id`  | Der gemeinsame Raum: 1 bis 128 Zeichen aus Buchstaben, Ziffern, `-` und `_`; jeder andere Wert fällt auf `demo` zurück.                             |
-| `userName`       | `user-name`     | Anzeigename.                                                                                                                                        |
-| `userId`         | `user-id`       | Stabile ID; standardmäßig eine, die in diesem Browser gespeichert ist.                                                                              |
-| `locale`         | `locale`        | Anzeigesprache: ein BCP-47-Tag wie `de` oder `zh-CN`. Unbekannt oder leer bedeutet Englisch.                                                        |
-| `theme` (Bindings) |               | `light`, `dark`, `auto` oder `undefined`. Die Bindings übergeben sie an `setHostTheme`; siehe [Zusammenarbeit, Voreinstellungen und Assistent](/de/host-features). |
-| `config`         | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`. Das Attribut nimmt JSON entgegen. |
-| `uploadFile`     |                 | Wohin Anhänge gehen; standardmäßig der `/files`-Endpunkt des Servers.                                                                               |
-| `openers`        |                 | Handler je Office-Typ (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                                             |
-| `embeds`         |                 | Callbacks je Dateityp, die die URL einer Sandbox-kompatiblen Viewer-Seite liefern; nützlich für PowerPoint.                                         |
-| `client` (lesen) |                 | Der Core-Client hinter dem Element (Zustand hinein, Aktionen hinaus).                                                                               |
+| Eigenschaft        | Attribut        | Beschreibung                                                                                                                                                       |
+| ------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `workspaceId`      | `workspace-id`  | Der gemeinsame Raum: 1 bis 128 Zeichen aus Buchstaben, Ziffern, `-` und `_`; jeder andere Wert fällt auf `demo` zurück.                                            |
+| `userName`         | `user-name`     | Anzeigename.                                                                                                                                                       |
+| `userId`           | `user-id`       | Stabile ID; standardmäßig eine, die in diesem Browser gespeichert ist.                                                                                             |
+| `locale`           | `locale`        | Anzeigesprache: ein BCP-47-Tag wie `de` oder `zh-CN`. Unbekannt oder leer bedeutet Englisch.                                                                       |
+| `theme` (Bindings) |                 | `light`, `dark`, `auto` oder `undefined`. Die Bindings übergeben sie an `setHostTheme`; siehe [Zusammenarbeit, Voreinstellungen und Assistent](/de/host-features). |
+| `config`           | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`. Das Attribut nimmt JSON entgegen.                |
+| `uploadFile`       |                 | Wohin Anhänge gehen; standardmäßig der `/files`-Endpunkt des Servers.                                                                                              |
+| `openers`          |                 | Handler je Office-Typ (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                                                            |
+| `embeds`           |                 | Callbacks je Dateityp, die die URL einer Sandbox-kompatiblen Viewer-Seite liefern; nützlich für PowerPoint.                                                        |
+| `client` (lesen)   |                 | Der Core-Client hinter dem Element (Zustand hinein, Aktionen hinaus).                                                                                              |
 
 Lassen Sie `config` weg, dann bietet das Element einen Einstellungsdialog an (in diesem Browser gespeichert) oder läuft im lokalen Modus.
 
@@ -114,16 +114,16 @@ Die Schreibweisen je Binding sind auf [So funktionieren die Bindings](/de/bindin
 
 ## Methoden
 
-| Methode                    | Tut Folgendes                                                                                                             |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `getState()`               | Der angezeigte Zustand oder `null`, solange kein Client läuft.                                                            |
-| `subscribeState(listener)` | Ruft `listener` bei jeder Änderung und jedem Neustart des Clients auf, solange das Element existiert.                     |
-| `connect()`                | Startet den Client erneut (nach `disconnect()` oder um sofort neu zu verbinden).                                          |
-| `disconnect()`             | Stoppt den Client bis `connect()`.                                                                                        |
-| `openChannel(id)`          | Öffnet einen Kanal oder Chat, als wäre er angeklickt worden; `false`, wenn eine ungespeicherte Vorschau ihn gehalten hat. |
-| `startCall(channelId?)`    | Öffnet einen Anruf auf dessen Vorbeitritts-Bildschirm.                                                                    |
-| `focusWorkspace()`         | Verschiebt die Tastatur in das Nachrichtenfeld oder in die App-Leiste.                                                    |
-| `previewContent(detail)`   | Zeigt eine Website oder Datei im Vorschaubereich.                                                                         |
+| Methode                    | Tut Folgendes                                                                                                                                                                                              |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getState()`               | Der angezeigte Zustand oder `null`, solange kein Client läuft.                                                                                                                                             |
+| `subscribeState(listener)` | Ruft `listener` bei jeder Änderung und jedem Neustart des Clients auf, solange das Element existiert.                                                                                                      |
+| `connect()`                | Startet den Client erneut (nach `disconnect()` oder um sofort neu zu verbinden).                                                                                                                           |
+| `disconnect()`             | Stoppt den Client bis `connect()`.                                                                                                                                                                         |
+| `openChannel(id)`          | Öffnet einen Kanal oder Chat, als wäre er angeklickt worden; `false`, wenn eine ungespeicherte Vorschau ihn gehalten hat.                                                                                  |
+| `startCall(channelId?)`    | Öffnet einen Anruf auf dessen Vorbeitritts-Bildschirm.                                                                                                                                                     |
+| `focusWorkspace()`         | Verschiebt die Tastatur in das Nachrichtenfeld oder in die App-Leiste.                                                                                                                                     |
+| `previewContent(detail)`   | Zeigt eine Website oder Datei im Vorschaubereich.                                                                                                                                                          |
 | `setHostTheme(theme)`      | Setzt das Farbschema, das der Host verlangt: `light`, `dark`, `auto` (der Seite folgen) oder `undefined` (das gespeicherte Farbschema wieder). Es hat Vorrang vor dem gespeicherten Farbschema der Person. |
 
 Die Bindings stellen diese als [Handle](/de/bindings#the-handle) bereit (`subscribeState` ist `subscribe`,

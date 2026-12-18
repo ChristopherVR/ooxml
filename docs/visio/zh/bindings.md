@@ -143,13 +143,13 @@ Vue 已把 `onDirtyChange` 映射到 `@dirty-change`，而 Angular 的输出本�
 
 每个框架包都在查看器旁导出相同的功能，名称因框架而异。完整指南见[协作、默认设置与助手](/zh/host-features)。
 
-| 框架    | 协作                                          | 助手                                               | 默认设置                                                  |
-| ------- | --------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------- |
-| React   | `useVisioCollaboration(ref)`                  | `useVisioAssistant(ref, options)`                  | `OfficeDefaultsProvider`、`useOfficeDefaults()`           |
-| Vue     | `useVisioCollaboration(viewer)`               | `useVisioAssistant(viewer, options)`               | `OfficeDefaultsProvider`、`provideOfficeDefaults()`       |
-| Solid   | `createVisioCollaboration(handle)`            | `createVisioAssistant(handle, options)`            | `OfficeDefaultsProvider`、`useOfficeDefaults()`           |
-| Angular | `injectVisioCollaboration(viewer)`            | `injectVisioAssistant(viewer, options)`            | `provideOfficeDefaults(source)`、`injectOfficeDefaults()` |
+| 框架    | 协作                                           | 助手                                                | 默认设置                                                  |
+| ------- | ---------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------- |
+| React   | `useVisioCollaboration(ref)`                   | `useVisioAssistant(ref, options)`                   | `OfficeDefaultsProvider`、`useOfficeDefaults()`           |
+| Vue     | `useVisioCollaboration(viewer)`                | `useVisioAssistant(viewer, options)`                | `OfficeDefaultsProvider`、`provideOfficeDefaults()`       |
+| Solid   | `createVisioCollaboration(handle)`             | `createVisioAssistant(handle, options)`             | `OfficeDefaultsProvider`、`useOfficeDefaults()`           |
+| Angular | `injectVisioCollaboration(viewer)`             | `injectVisioAssistant(viewer, options)`             | `provideOfficeDefaults(source)`、`injectOfficeDefaults()` |
 | Svelte  | `useVisioCollaboration(viewer)`，来自 `/runes` | `useVisioAssistant(viewer, options)`，来自 `/runes` | `setOfficeDefaults(source)`、`getOfficeDefaults()`        |
-| 原生    | `createVisioCollaboration()`                  | `createVisioAssistant(options)`                    | 无：请在每个查看器上设置查看器选项                        |
+| 原生    | `createVisioCollaboration()`                   | `createVisioAssistant(options)`                     | 无：请在每个查看器上设置查看器选项                        |
 
 每个包还导出 `createAssistantBridge(options?)`，它让多个编辑器共享一个助手，并导出以下类型：`EditorCollaborationState`、`CollaborationOwner`、`EditorAssistantOptions`、`AssistantState`、`PendingEdit`、`AssistantBridge` 和 `OfficeDefaults`。

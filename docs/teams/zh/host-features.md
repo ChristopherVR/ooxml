@@ -12,15 +12,15 @@
 
 `useTeamsCollaboration`（及其对应版本）返回以下状态。它是只读的，并会跟随屏幕上的工作区，包括元素启动新客户端之后：
 
-| 字段       | 含义                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------------------- |
-| `active`   | 有客户端运行时为 `true`，否则为 `false`。                                                         |
-| `status`   | 连接状态：`disconnected`、`connecting`、`connected` 或 `error`。没有客户端运行时为 `off`。       |
-| `mode`     | `local`（同一浏览器的标签页）或 `server`。没有客户端运行时为 `undefined`。                       |
-| `people`   | 工作区中的所有人，包括此窗口。                                                                    |
-| `peers`    | 除此窗口以外的所有人。                                                                            |
-| `role`     | `moderator` 或 `member`。没有客户端运行时为 `undefined`。                                         |
-| `readOnly` | 此窗口只能读取工作区时为 `true`。                                                                 |
+| 字段       | 含义                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| `active`   | 有客户端运行时为 `true`，否则为 `false`。                                                  |
+| `status`   | 连接状态：`disconnected`、`connecting`、`connected` 或 `error`。没有客户端运行时为 `off`。 |
+| `mode`     | `local`（同一浏览器的标签页）或 `server`。没有客户端运行时为 `undefined`。                 |
+| `people`   | 工作区中的所有人，包括此窗口。                                                             |
+| `peers`    | 除此窗口以外的所有人。                                                                     |
+| `role`     | `moderator` 或 `member`。没有客户端运行时为 `undefined`。                                  |
+| `readOnly` | 此窗口只能读取工作区时为 `true`。                                                          |
 
 Teams 没有可加入或离开的房间：工作区本质上就是共享的。因此没有 `join`、`leave` 或 `reconnect` 命令，也没有任何可以覆盖它们的协作属性。若要上线或下线，请使用句柄上的 `connect()` 和 `disconnect()`。卸载组件会移除其显示的在线状态；对同一 `workspaceId` 重新挂载后，在线状态会再次显示。
 
@@ -175,11 +175,11 @@ mounted.update({ ...shared, workspaceId: 'acme', theme: 'light' }); // applied i
 
 助手让你选择的模型与工作区协同工作。它有三个工具：
 
-| 工具                  | 参数                                          | 作用                                                                             |
-| --------------------- | --------------------------------------------- | -------------------------------------------------------------------------------- |
-| `teams_list_channels` | 无                                            | 列出人员可见的频道和聊天：`id`、`name`、`kind`、`unread`。                       |
-| `teams_read_messages` | `channelId`、`limit`（1 到 100，默认 30）     | 读取某个频道或聊天的最新消息。                                                   |
-| `teams_draft_message` | `channelId`、`text`（最多 20,000 个字符）     | 提议一条消息。在人员批准之前，不会发布任何内容。                                 |
+| 工具                  | 参数                                      | 作用                                                       |
+| --------------------- | ----------------------------------------- | ---------------------------------------------------------- |
+| `teams_list_channels` | 无                                        | 列出人员可见的频道和聊天：`id`、`name`、`kind`、`unread`。 |
+| `teams_read_messages` | `channelId`、`limit`（1 到 100，默认 30） | 读取某个频道或聊天的最新消息。                             |
+| `teams_draft_message` | `channelId`、`text`（最多 20,000 个字符） | 提议一条消息。在人员批准之前，不会发布任何内容。           |
 
 助手是一座桥梁。`describe()` 为你的模型返回函数调用规范。模型请求某个工具，然后你的代码调用 `call(name, { target, params })`。Teams 工作区的 target 默认为 `teams`；若要使用其他工作区，请在选项中传入 `id`。
 
@@ -275,14 +275,14 @@ assistant.subscribe(() => render(assistant.getSnapshot().pending));
 
 当页面同时有 Teams 工作区和 Word 或 Excel 编辑器时，请创建一座桥梁，并将其传给每个 hook。该桥梁随后会保存所有这些编辑器的待处理项。在每个框架中，桥梁都是同一个值：`createAssistantBridge(options?)`。使用框架自己的 hook 或状态函数读取它：
 
-| 框架    | 创建桥梁                        | 读取方式                                        |
-| ------- | ------------------------------- | ----------------------------------------------- |
-| React   | `createAssistantBridge`（React） | `useAssistantBridge(bridge)`                    |
-| Vue     | `createAssistantBridge`（Vue）   | `useAssistantBridge(bridge)`                    |
-| Angular | `createAssistantBridge`         | 由 `injectTeamsAssistant` 返回的 `bridge`       |
-| Svelte  | `createAssistantBridge`         | 由 `useTeamsAssistant` 返回的 `bridge`          |
-| Solid   | `createAssistantBridge`         | `createAssistantBridgeState(bridge)`            |
-| 原生 JS | `createAssistantBridge`         | `assistant.bridge`                              |
+| 框架    | 创建桥梁                         | 读取方式                                  |
+| ------- | -------------------------------- | ----------------------------------------- |
+| React   | `createAssistantBridge`（React） | `useAssistantBridge(bridge)`              |
+| Vue     | `createAssistantBridge`（Vue）   | `useAssistantBridge(bridge)`              |
+| Angular | `createAssistantBridge`          | 由 `injectTeamsAssistant` 返回的 `bridge` |
+| Svelte  | `createAssistantBridge`          | 由 `useTeamsAssistant` 返回的 `bridge`    |
+| Solid   | `createAssistantBridge`          | `createAssistantBridgeState(bridge)`      |
+| 原生 JS | `createAssistantBridge`          | `assistant.bridge`                        |
 
 请在每个编辑器的选项中为其设置独立的 `id`。
 

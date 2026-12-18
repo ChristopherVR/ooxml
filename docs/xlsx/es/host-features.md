@@ -12,14 +12,14 @@ Las utilidades funcionan a través del elemento del editor. El paquete no incluy
 
 Cada framework tiene una única llamada para el editor que monta. Devuelve el estado de la sala y tres comandos: `join(options)`, `leave()` y `reconnect()`.
 
-| Framework | Llamada                                                                       |
-| --------- | ----------------------------------------------------------------------------- |
-| React     | `useExcelCollaboration(ref)`                                                  |
-| Vue       | `useExcelCollaboration(editor)`, con `editor` una ref de plantilla            |
-| Solid     | `createExcelCollaboration(handle)`, con `handle` el valor de `editorRef`      |
-| Angular   | `injectExcelCollaboration(editor)`, con `editor` una signal de `viewChild`    |
-| Svelte    | `useExcelCollaboration(() => editor?.element)` desde `/runtime`               |
-| Vanilla   | `createExcelCollaboration()`, y después `follow(editor)`                       |
+| Framework | Llamada                                                                    |
+| --------- | -------------------------------------------------------------------------- |
+| React     | `useExcelCollaboration(ref)`                                               |
+| Vue       | `useExcelCollaboration(editor)`, con `editor` una ref de plantilla         |
+| Solid     | `createExcelCollaboration(handle)`, con `handle` el valor de `editorRef`   |
+| Angular   | `injectExcelCollaboration(editor)`, con `editor` una signal de `viewChild` |
+| Svelte    | `useExcelCollaboration(() => editor?.element)` desde `/runtime`            |
+| Vanilla   | `createExcelCollaboration()`, y después `follow(editor)`                   |
 
 El estado tiene estos campos:
 
@@ -172,13 +172,13 @@ Un proveedor de valores por defecto da `theme`, `themeColors` y `locale` a cada 
 
 Proveedores y lectores, por framework:
 
-| Framework | Proveedor                                                                  | Lector                                              |
-| --------- | -------------------------------------------------------------------------- | --------------------------------------------------- |
-| React     | `OfficeDefaultsProvider` (props `theme`, `themeColors`, `locale`)          | `useOfficeDefaults()`                               |
-| Vue       | componente `OfficeDefaultsProvider` o `provideOfficeDefaults(source)`      | `useOfficeDefaults()`, una ref computada            |
-| Solid     | `OfficeDefaultsProvider` (las mismas props que React)                      | `useOfficeDefaults()`, un accesor                   |
-| Angular   | `provideOfficeDefaults(source)` en `providers`                             | `injectOfficeDefaults()`, una signal                |
-| Svelte    | `setOfficeDefaults(source)` en el script de un componente                  | `getOfficeDefaults()`, un getter                    |
+| Framework | Proveedor                                                             | Lector                                   |
+| --------- | --------------------------------------------------------------------- | ---------------------------------------- |
+| React     | `OfficeDefaultsProvider` (props `theme`, `themeColors`, `locale`)     | `useOfficeDefaults()`                    |
+| Vue       | componente `OfficeDefaultsProvider` o `provideOfficeDefaults(source)` | `useOfficeDefaults()`, una ref computada |
+| Solid     | `OfficeDefaultsProvider` (las mismas props que React)                 | `useOfficeDefaults()`, un accesor        |
+| Angular   | `provideOfficeDefaults(source)` en `providers`                        | `injectOfficeDefaults()`, una signal     |
+| Svelte    | `setOfficeDefaults(source)` en el script de un componente             | `getOfficeDefaults()`, un getter         |
 
 React:
 

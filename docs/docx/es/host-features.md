@@ -10,18 +10,18 @@ Los ganchos muestran la sala en la que está el editor. No sustituyen la prop `c
 
 El estado tiene estos campos:
 
-| Campo     | Significado                                                                                                                                                       |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `active`  | El documento se comparte en una sala.                                                                                                                             |
-| `roomId`  | El nombre de la sala, cuando la hay.                                                                                                                              |
-| `status`  | `off` cuando no se comparte; si no, el estado de la conexión.                                                                                                     |
-| `synced`  | Ha terminado el primer intercambio con la sala.                                                                                                                   |
-| `role`    | El rol de esta ventana, cuando la sesión lo tiene. `viewer` es de solo lectura.                                                                                  |
-| `owner`   | Quién tiene la sala: `none`, `prop` (la prop `collaboration`), `join` (su llamada a `join`) o `editor` (el diálogo Compartir).                                   |
-| `peers`   | Todas las personas de la sala, excepto esta ventana.                                                                                                              |
-| `mounted` | El editor está en la página.                                                                                                                                      |
-| `joining` | Se llamó a `join` y la sala todavía no está abierta.                                                                                                              |
-| `error`   | Por qué falló la última unión o por qué se dejó de compartir. Lo borran `join` y `leave`.                                                                         |
+| Campo     | Significado                                                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `active`  | El documento se comparte en una sala.                                                                                          |
+| `roomId`  | El nombre de la sala, cuando la hay.                                                                                           |
+| `status`  | `off` cuando no se comparte; si no, el estado de la conexión.                                                                  |
+| `synced`  | Ha terminado el primer intercambio con la sala.                                                                                |
+| `role`    | El rol de esta ventana, cuando la sesión lo tiene. `viewer` es de solo lectura.                                                |
+| `owner`   | Quién tiene la sala: `none`, `prop` (la prop `collaboration`), `join` (su llamada a `join`) o `editor` (el diálogo Compartir). |
+| `peers`   | Todas las personas de la sala, excepto esta ventana.                                                                           |
+| `mounted` | El editor está en la página.                                                                                                   |
+| `joining` | Se llamó a `join` y la sala todavía no está abierta.                                                                           |
+| `error`   | Por qué falló la última unión o por qué se dejó de compartir. Lo borran `join` y `leave`.                                      |
 
 Los comandos son `join(options)`, `leave()` y `reconnect()`. `join` acepta las mismas opciones que la prop `collaboration` (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc` o `session`). Se resuelve cuando la sala está abierta, y además escribe cualquier fallo en `error`, así que la promesa puede ignorarse. `leave()` devuelve `false` y no cambia nada cuando no hay ninguna sala que el gancho abriera o cuando la prop `collaboration` tiene la sala. `reconnect()` reinicia la conexión y conserva el documento; devuelve `false` cuando el documento no se comparte.
 

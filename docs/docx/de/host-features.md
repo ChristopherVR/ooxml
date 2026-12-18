@@ -10,18 +10,18 @@ Die Hooks zeigen den Raum, in dem sich der Editor befindet. Sie ersetzen die Pro
 
 Der Zustand hat diese Felder:
 
-| Feld      | Bedeutung                                                                                                                                                                         |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `active`  | Das Dokument wird in einem Raum geteilt.                                                                                                                                          |
-| `roomId`  | Der Raumname, sofern vorhanden.                                                                                                                                                   |
-| `status`  | `off`, wenn nicht geteilt wird; sonst der Verbindungsstatus.                                                                                                                      |
-| `synced`  | Der erste Austausch mit dem Raum ist abgeschlossen.                                                                                                                               |
-| `role`    | Die Rolle dieses Fensters, sofern die Sitzung eine hat. `viewer` ist nur lesend.                                                                                                  |
-| `owner`   | Wer den Raum hält: `none`, `prop` (die Prop `collaboration`), `join` (Ihr Aufruf von `join`) oder `editor` (der Dialog „Teilen“).                                                |
-| `peers`   | Alle im Raum außer diesem Fenster.                                                                                                                                                |
-| `mounted` | Der Editor ist auf der Seite.                                                                                                                                                     |
-| `joining` | `join` wurde aufgerufen und der Raum ist noch nicht geöffnet.                                                                                                                     |
-| `error`   | Warum der letzte Beitritt fehlschlug oder warum die Freigabe endete. Wird von `join` und `leave` gelöscht.                                                                        |
+| Feld      | Bedeutung                                                                                                                         |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `active`  | Das Dokument wird in einem Raum geteilt.                                                                                          |
+| `roomId`  | Der Raumname, sofern vorhanden.                                                                                                   |
+| `status`  | `off`, wenn nicht geteilt wird; sonst der Verbindungsstatus.                                                                      |
+| `synced`  | Der erste Austausch mit dem Raum ist abgeschlossen.                                                                               |
+| `role`    | Die Rolle dieses Fensters, sofern die Sitzung eine hat. `viewer` ist nur lesend.                                                  |
+| `owner`   | Wer den Raum hält: `none`, `prop` (die Prop `collaboration`), `join` (Ihr Aufruf von `join`) oder `editor` (der Dialog „Teilen“). |
+| `peers`   | Alle im Raum außer diesem Fenster.                                                                                                |
+| `mounted` | Der Editor ist auf der Seite.                                                                                                     |
+| `joining` | `join` wurde aufgerufen und der Raum ist noch nicht geöffnet.                                                                     |
+| `error`   | Warum der letzte Beitritt fehlschlug oder warum die Freigabe endete. Wird von `join` und `leave` gelöscht.                        |
 
 Die Befehle sind `join(options)`, `leave()` und `reconnect()`. `join` nimmt dieselben Optionen wie die Prop `collaboration` (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc` oder `session`). Die Zusage wird aufgelöst, sobald der Raum geöffnet ist; ein Fehler wird zusätzlich in `error` geschrieben, daher darf das Promise ignoriert werden. `leave()` liefert `false` und ändert nichts, wenn der Hook keinen Raum geöffnet hat oder wenn die Prop `collaboration` den Raum hält. `reconnect()` startet die Verbindung neu und behält das Dokument; es liefert `false`, wenn das Dokument nicht geteilt wird.
 
@@ -110,13 +110,13 @@ Ein Provider setzt `theme`, `themeColors` und `locale` für jede Komponente unte
 
 Jedes Framework hat seine eigene Form:
 
-| Framework | Bereitstellen                                                    | Lesen                    |
-| --------- | ---------------------------------------------------------------- | ------------------------ |
-| React     | `<OfficeDefaultsProvider theme locale themeColors>`              | `useOfficeDefaults()`    |
-| Vue       | `provideOfficeDefaults(source)` oder `<OfficeDefaultsProvider>`  | `useOfficeDefaults()`    |
-| Solid     | `<OfficeDefaultsProvider theme locale themeColors>`              | `useOfficeDefaults()`    |
-| Angular   | `provideOfficeDefaults(source)` in `providers`                    | `injectOfficeDefaults()` |
-| Svelte    | `setOfficeDefaults(source)`, während eine Komponente initialisiert wird | `getOfficeDefaults()` |
+| Framework | Bereitstellen                                                           | Lesen                    |
+| --------- | ----------------------------------------------------------------------- | ------------------------ |
+| React     | `<OfficeDefaultsProvider theme locale themeColors>`                     | `useOfficeDefaults()`    |
+| Vue       | `provideOfficeDefaults(source)` oder `<OfficeDefaultsProvider>`         | `useOfficeDefaults()`    |
+| Solid     | `<OfficeDefaultsProvider theme locale themeColors>`                     | `useOfficeDefaults()`    |
+| Angular   | `provideOfficeDefaults(source)` in `providers`                          | `injectOfficeDefaults()` |
+| Svelte    | `setOfficeDefaults(source)`, während eine Komponente initialisiert wird | `getOfficeDefaults()`    |
 
 **Rangfolge.** Eine ausdrückliche Prop an einer Komponente hat als Ganzes Vorrang: Eine Prop `themeColors` wird nicht mit der des Providers zusammengeführt. Verschachtelte Provider führen Farbe für Farbe zusammen, und jeder übernimmt die Werte, die er auslässt. Eine Komponente außerhalb jedes Providers erhält ihre Props unverändert.
 

@@ -12,15 +12,15 @@ Chaque fonctionnalité se trouve dans le paquet du framework, sous les noms prop
 
 `useTeamsCollaboration` (et ses équivalents) renvoie cet état. Il est en lecture seule et suit l’espace de travail affiché, y compris après que l’élément a démarré un nouveau client :
 
-| Champ      | Ce qu’il contient                                                                                                                         |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `active`   | `true` tant qu’un client fonctionne, `false` sinon.                                                                                       |
-| `status`   | L’état de la connexion : `disconnected`, `connecting`, `connected` ou `error`. `off` tant qu’aucun client ne fonctionne.                  |
-| `mode`     | `local` (onglets d’un même navigateur) ou `server`. `undefined` tant qu’aucun client ne fonctionne.                                       |
-| `people`   | Toutes les personnes de l’espace de travail, cette fenêtre comprise.                                                                      |
-| `peers`    | Toutes les personnes sauf cette fenêtre.                                                                                                  |
-| `role`     | `moderator` ou `member`. `undefined` tant qu’aucun client ne fonctionne.                                                                  |
-| `readOnly` | `true` lorsque cette fenêtre ne peut que lire l’espace de travail.                                                                        |
+| Champ      | Ce qu’il contient                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `active`   | `true` tant qu’un client fonctionne, `false` sinon.                                                                      |
+| `status`   | L’état de la connexion : `disconnected`, `connecting`, `connected` ou `error`. `off` tant qu’aucun client ne fonctionne. |
+| `mode`     | `local` (onglets d’un même navigateur) ou `server`. `undefined` tant qu’aucun client ne fonctionne.                      |
+| `people`   | Toutes les personnes de l’espace de travail, cette fenêtre comprise.                                                     |
+| `peers`    | Toutes les personnes sauf cette fenêtre.                                                                                 |
+| `role`     | `moderator` ou `member`. `undefined` tant qu’aucun client ne fonctionne.                                                 |
+| `readOnly` | `true` lorsque cette fenêtre ne peut que lire l’espace de travail.                                                       |
 
 Teams n’a ni salle à rejoindre ni salle à quitter : un espace de travail est partagé par nature. Il n’existe donc ni commandes `join`, `leave` ou `reconnect`, ni propriété de collaboration qui pourrait l’emporter sur elles. Utilisez `connect()` et `disconnect()` sur le handle pour passer en ligne ou hors ligne. Démonter le composant retire la présence qu’il affichait, et le monter de nouveau pour le même `workspaceId` l’affiche à nouveau.
 
@@ -175,11 +175,11 @@ mounted.update({ ...shared, workspaceId: 'acme', theme: 'light' }); // appliqué
 
 L’assistant permet à un modèle de votre choix de travailler avec un espace de travail. Il propose trois outils :
 
-| Outil                 | Paramètres                                     | Ce qu’il fait                                                                                    |
-| --------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `teams_list_channels` | aucun                                          | Liste les canaux et discussions que la personne peut voir : `id`, `name`, `kind`, `unread`.       |
-| `teams_read_messages` | `channelId`, `limit` (1 à 100, 30 par défaut)  | Lit les derniers messages d’un canal ou d’une discussion.                                        |
-| `teams_draft_message` | `channelId`, `text` (jusqu’à 20 000 caractères) | Propose un message. Rien n’est publié tant qu’une personne ne l’a pas approuvé.                 |
+| Outil                 | Paramètres                                      | Ce qu’il fait                                                                               |
+| --------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `teams_list_channels` | aucun                                           | Liste les canaux et discussions que la personne peut voir : `id`, `name`, `kind`, `unread`. |
+| `teams_read_messages` | `channelId`, `limit` (1 à 100, 30 par défaut)   | Lit les derniers messages d’un canal ou d’une discussion.                                   |
+| `teams_draft_message` | `channelId`, `text` (jusqu’à 20 000 caractères) | Propose un message. Rien n’est publié tant qu’une personne ne l’a pas approuvé.             |
 
 L’assistant est un pont. `describe()` renvoie les spécifications d’appel de fonction pour votre modèle. Votre modèle demande un outil, et votre code appelle `call(name, { target, params })`. La cible d’un espace de travail Teams est `teams` par défaut ; passez `id` dans les options pour en utiliser une autre.
 
@@ -275,14 +275,14 @@ assistant.subscribe(() => render(assistant.getSnapshot().pending));
 
 Lorsqu’une page contient un espace de travail Teams et un éditeur Word ou Excel, créez un seul pont et passez-le à chaque hook. Le pont détient alors les éléments en attente de tous. Le pont a la même forme dans chaque framework : `createAssistantBridge(options?)`. Lisez-le avec la fonction de hook ou d’état propre au framework :
 
-| Framework | Créer le pont                     | Le lire                                                   |
-| --------- | --------------------------------- | --------------------------------------------------------- |
-| React     | `createAssistantBridge` (React)   | `useAssistantBridge(bridge)`                              |
-| Vue       | `createAssistantBridge` (Vue)     | `useAssistantBridge(bridge)`                              |
-| Angular   | `createAssistantBridge`           | le `bridge` renvoyé par `injectTeamsAssistant`            |
-| Svelte    | `createAssistantBridge`           | le `bridge` renvoyé par `useTeamsAssistant`               |
-| Solid     | `createAssistantBridge`           | `createAssistantBridgeState(bridge)`                      |
-| JS natif  | `createAssistantBridge`           | `assistant.bridge`                                        |
+| Framework | Créer le pont                   | Le lire                                        |
+| --------- | ------------------------------- | ---------------------------------------------- |
+| React     | `createAssistantBridge` (React) | `useAssistantBridge(bridge)`                   |
+| Vue       | `createAssistantBridge` (Vue)   | `useAssistantBridge(bridge)`                   |
+| Angular   | `createAssistantBridge`         | le `bridge` renvoyé par `injectTeamsAssistant` |
+| Svelte    | `createAssistantBridge`         | le `bridge` renvoyé par `useTeamsAssistant`    |
+| Solid     | `createAssistantBridge`         | `createAssistantBridgeState(bridge)`           |
+| JS natif  | `createAssistantBridge`         | `assistant.bridge`                             |
 
 Donnez à chaque éditeur son propre `id` dans ses options.
 

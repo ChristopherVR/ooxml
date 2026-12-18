@@ -10,7 +10,7 @@
 | `userName`       | `user-name`     | 显示名称。                                                                                                                          |
 | `userId`         | `user-id`       | 稳定的 id；默认使用此浏览器中记住的 id。                                                                                            |
 | `locale`         | `locale`        | 显示语言：BCP 47 标签，例如 `de` 或 `zh-CN`。未知或为空时使用英语。                                                                 |
-| `theme`（绑定） |                 | `light`、`dark`、`auto` 或 `undefined`。绑定会将其传给 `setHostTheme`；参见[协作、默认值与助手](/zh/host-features)。                 |
+| `theme`（绑定）  |                 | `light`、`dark`、`auto` 或 `undefined`。绑定会将其传给 `setHostTheme`；参见[协作、默认值与助手](/zh/host-features)。                |
 | `config`         | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`。该特性接受 JSON。 |
 | `uploadFile`     |                 | 附件的去向；默认为服务器的 `/files` 端点。                                                                                          |
 | `openers`        |                 | 按 Office 类型区分的处理程序（`docx`、`xlsx`、`pptx`、`vsdx`）。                                                                    |
@@ -83,16 +83,16 @@ const workbook = await teams.createWorkbook(channelId, 'Budget'); // Budget.xlsx
 
 ## 方法
 
-| 方法                       | 作用                                                                    |
-| -------------------------- | ----------------------------------------------------------------------- |
-| `getState()`               | 屏幕上的状态；没有客户端运行时为 `null`。                               |
-| `subscribeState(listener)` | 每次状态变化和客户端重启时调用 `listener`，在元素的整个生命周期内有效。 |
-| `connect()`                | 重新启动客户端（在 `disconnect()` 之后，或要立即重新连接时）。          |
-| `disconnect()`             | 停止客户端，直到调用 `connect()`。                                      |
-| `openChannel(id)`          | 像被点击一样打开频道或聊天；当未保存的预览使其保持打开时返回 `false`。  |
-| `startCall(channelId?)`    | 打开通话的加入前屏幕。                                                  |
-| `focusWorkspace()`         | 将键盘焦点移到消息输入框，或应用栏。                                    |
-| `previewContent(detail)`   | 在预览窗格中显示网站或文件。                                            |
+| 方法                       | 作用                                                                                                                    |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `getState()`               | 屏幕上的状态；没有客户端运行时为 `null`。                                                                               |
+| `subscribeState(listener)` | 每次状态变化和客户端重启时调用 `listener`，在元素的整个生命周期内有效。                                                 |
+| `connect()`                | 重新启动客户端（在 `disconnect()` 之后，或要立即重新连接时）。                                                          |
+| `disconnect()`             | 停止客户端，直到调用 `connect()`。                                                                                      |
+| `openChannel(id)`          | 像被点击一样打开频道或聊天；当未保存的预览使其保持打开时返回 `false`。                                                  |
+| `startCall(channelId?)`    | 打开通话的加入前屏幕。                                                                                                  |
+| `focusWorkspace()`         | 将键盘焦点移到消息输入框，或应用栏。                                                                                    |
+| `previewContent(detail)`   | 在预览窗格中显示网站或文件。                                                                                            |
 | `setHostTheme(theme)`      | 设置宿主请求的主题：`light`、`dark`、`auto`（跟随页面）或 `undefined`（重新使用已保存的主题）。它优先于人员保存的主题。 |
 
 绑定会将这些方法以 [handle](/zh/bindings#the-handle) 的形式暴露（`subscribeState` 对应 `subscribe`，`openChannel` 对应 `selectChannel`，`focusWorkspace` 对应 `focus`）。

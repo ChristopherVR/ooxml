@@ -17,15 +17,15 @@ gehören zu Ihrem eigenen Code.
 `useTeamsCollaboration` (und seine Entsprechungen) liefert diesen Zustand. Er ist nur lesbar und folgt dem Arbeitsbereich
 auf dem Bildschirm, auch nachdem das Element einen neuen Client gestartet hat:
 
-| Feld       | Was es enthält                                                                                                 |
-| ---------- | -------------------------------------------------------------------------------------------------------------- |
-| `active`   | `true`, solange ein Client läuft, sonst `false`.                                                               |
+| Feld       | Was es enthält                                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| `active`   | `true`, solange ein Client läuft, sonst `false`.                                                                 |
 | `status`   | Der Verbindungsstatus: `disconnected`, `connecting`, `connected` oder `error`. `off`, solange kein Client läuft. |
-| `mode`     | `local` (Tabs eines Browsers) oder `server`. `undefined`, solange kein Client läuft.                           |
-| `people`   | Alle im Arbeitsbereich, einschließlich dieses Fensters.                                                        |
-| `peers`    | Alle außer diesem Fenster.                                                                                     |
-| `role`     | `moderator` oder `member`. `undefined`, solange kein Client läuft.                                             |
-| `readOnly` | `true`, wenn dieses Fenster den Arbeitsbereich nur lesen kann.                                                 |
+| `mode`     | `local` (Tabs eines Browsers) oder `server`. `undefined`, solange kein Client läuft.                             |
+| `people`   | Alle im Arbeitsbereich, einschließlich dieses Fensters.                                                          |
+| `peers`    | Alle außer diesem Fenster.                                                                                       |
+| `role`     | `moderator` oder `member`. `undefined`, solange kein Client läuft.                                               |
+| `readOnly` | `true`, wenn dieses Fenster den Arbeitsbereich nur lesen kann.                                                   |
 
 Teams hat keinen Raum, dem man beitreten oder den man verlassen könnte: Ein Arbeitsbereich ist von Natur aus gemeinsam.
 Deshalb gibt es keine Befehle `join`, `leave` oder `reconnect`, und es gibt keine Zusammenarbeits-Prop, die sie
@@ -191,11 +191,11 @@ mounted.update({ ...shared, workspaceId: 'acme', theme: 'light' }); // wird an O
 
 Der Assistent lässt ein Modell Ihrer Wahl mit einem Arbeitsbereich arbeiten. Er hat drei Werkzeuge:
 
-| Werkzeug              | Parameter                                      | Was es tut                                                                                 |
-| --------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `teams_list_channels` | keine                                          | Listet die Kanäle und Chats auf, die die Person sehen kann: `id`, `name`, `kind`, `unread`. |
-| `teams_read_messages` | `channelId`, `limit` (1 bis 100, Standard 30)  | Liest die neuesten Nachrichten eines Kanals oder Chats.                                    |
-| `teams_draft_message` | `channelId`, `text` (bis zu 20.000 Zeichen)    | Schlägt eine Nachricht vor. Nichts wird gesendet, bevor eine Person sie genehmigt.         |
+| Werkzeug              | Parameter                                     | Was es tut                                                                                  |
+| --------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `teams_list_channels` | keine                                         | Listet die Kanäle und Chats auf, die die Person sehen kann: `id`, `name`, `kind`, `unread`. |
+| `teams_read_messages` | `channelId`, `limit` (1 bis 100, Standard 30) | Liest die neuesten Nachrichten eines Kanals oder Chats.                                     |
+| `teams_draft_message` | `channelId`, `text` (bis zu 20.000 Zeichen)   | Schlägt eine Nachricht vor. Nichts wird gesendet, bevor eine Person sie genehmigt.          |
 
 Der Assistent ist eine Brücke. `describe()` liefert Function-Calling-Spezifikationen für Ihr Modell. Ihr Modell fordert
 ein Werkzeug an, und Ihr Code ruft `call(name, { target, params })` auf. Das Ziel eines Teams-Arbeitsbereichs ist
@@ -304,14 +304,14 @@ sie an jeden Hook. Die Brücke hält dann die ausstehenden Einträge aller diese
 Framework derselbe Wert: `createAssistantBridge(options?)`. Lesen Sie sie mit dem eigenen Hook oder der eigenen
 Zustandsfunktion des Frameworks:
 
-| Framework | Brücke erzeugen                  | Auslesen                                                       |
-| --------- | -------------------------------- | -------------------------------------------------------------- |
-| React     | `createAssistantBridge` (React)  | `useAssistantBridge(bridge)`                                   |
-| Vue       | `createAssistantBridge` (Vue)    | `useAssistantBridge(bridge)`                                   |
-| Angular   | `createAssistantBridge`          | die `bridge`, die `injectTeamsAssistant` zurückgibt            |
-| Svelte    | `createAssistantBridge`          | die `bridge`, die `useTeamsAssistant` zurückgibt               |
-| Solid     | `createAssistantBridge`          | `createAssistantBridgeState(bridge)`                           |
-| Vanilla   | `createAssistantBridge`          | `assistant.bridge`                                             |
+| Framework | Brücke erzeugen                 | Auslesen                                            |
+| --------- | ------------------------------- | --------------------------------------------------- |
+| React     | `createAssistantBridge` (React) | `useAssistantBridge(bridge)`                        |
+| Vue       | `createAssistantBridge` (Vue)   | `useAssistantBridge(bridge)`                        |
+| Angular   | `createAssistantBridge`         | die `bridge`, die `injectTeamsAssistant` zurückgibt |
+| Svelte    | `createAssistantBridge`         | die `bridge`, die `useTeamsAssistant` zurückgibt    |
+| Solid     | `createAssistantBridge`         | `createAssistantBridgeState(bridge)`                |
+| Vanilla   | `createAssistantBridge`         | `assistant.bridge`                                  |
 
 Geben Sie jedem Editor in seinen Optionen eine eigene `id`.
 

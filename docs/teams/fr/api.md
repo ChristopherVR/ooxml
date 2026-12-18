@@ -4,18 +4,18 @@ Toutes les intégrations enveloppent le même élément personnalisé `<teams-ap
 
 ## Attributs et propriétés
 
-| Propriété       | Attribut        | Description                                                                                                                                   |
-| --------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workspaceId`   | `workspace-id`  | La salle partagée : 1 à 128 caractères parmi lettres, chiffres, `-` et `_` ; toute autre valeur revient à `demo`.                             |
-| `userName`      | `user-name`     | Nom affiché.                                                                                                                                  |
-| `userId`        | `user-id`       | Identifiant stable ; par défaut, un identifiant mémorisé dans ce navigateur.                                                                  |
-| `locale`        | `locale`        | Langue d’affichage : une étiquette BCP 47 comme `de` ou `zh-CN`. Valeur inconnue ou vide : anglais.                                           |
-| `theme` (liaisons) |              | `light`, `dark`, `auto` ou `undefined`. Les liaisons la transmettent à `setHostTheme` ; voir [fonctionnalités de l’hôte](/fr/host-features).      |
-| `config`        | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`. L’attribut accepte du JSON. |
-| `uploadFile`    |                 | La destination des pièces jointes ; par défaut, le point d’accès `/files` du serveur.                                                         |
-| `openers`       |                 | Gestionnaires par type Office (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                               |
-| `embeds`        |                 | Rappels par type de fichier renvoyant l’URL d’une page de visionneuse compatible avec le bac à sable ; utile pour PowerPoint.                 |
-| `client` (read) |                 | Le client du cœur derrière l’élément (état en entrée, actions en sortie).                                                                     |
+| Propriété          | Attribut        | Description                                                                                                                                   |
+| ------------------ | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspaceId`      | `workspace-id`  | La salle partagée : 1 à 128 caractères parmi lettres, chiffres, `-` et `_` ; toute autre valeur revient à `demo`.                             |
+| `userName`         | `user-name`     | Nom affiché.                                                                                                                                  |
+| `userId`           | `user-id`       | Identifiant stable ; par défaut, un identifiant mémorisé dans ce navigateur.                                                                  |
+| `locale`           | `locale`        | Langue d’affichage : une étiquette BCP 47 comme `de` ou `zh-CN`. Valeur inconnue ou vide : anglais.                                           |
+| `theme` (liaisons) |                 | `light`, `dark`, `auto` ou `undefined`. Les liaisons la transmettent à `setHostTheme` ; voir [fonctionnalités de l’hôte](/fr/host-features).  |
+| `config`           | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`. L’attribut accepte du JSON. |
+| `uploadFile`       |                 | La destination des pièces jointes ; par défaut, le point d’accès `/files` du serveur.                                                         |
+| `openers`          |                 | Gestionnaires par type Office (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                               |
+| `embeds`           |                 | Rappels par type de fichier renvoyant l’URL d’une page de visionneuse compatible avec le bac à sable ; utile pour PowerPoint.                 |
+| `client` (read)    |                 | Le client du cœur derrière l’élément (état en entrée, actions en sortie).                                                                     |
 
 Si vous omettez `config`, l’élément propose une boîte de dialogue de paramètres (mémorisée dans ce navigateur) ou s’exécute en mode local.
 
@@ -118,16 +118,16 @@ Notations selon l’intégration : les noms des gestionnaires sont listés dans 
 
 ## Méthodes
 
-| Méthode                    | Rôle                                                                                                                  |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `getState()`               | L’état affiché, ou `null` tant qu’aucun client ne fonctionne.                                                         |
-| `subscribeState(listener)` | Appelle `listener` à chaque changement et à chaque redémarrage du client, pendant toute la durée de vie de l’élément. |
-| `connect()`                | Relance le client (après `disconnect()`, ou pour se reconnecter immédiatement).                                       |
-| `disconnect()`             | Arrête le client jusqu’à `connect()`.                                                                                 |
-| `openChannel(id)`          | Ouvre un canal ou une discussion comme s’il avait été cliqué ; `false` lorsqu’un aperçu non enregistré l’a retenu.    |
-| `startCall(channelId?)`    | Ouvre un appel sur son écran de pré-connexion.                                                                        |
-| `focusWorkspace()`         | Place le clavier dans la zone de message, ou dans la barre d’application.                                             |
-| `previewContent(detail)`   | Affiche un site web ou un fichier dans le volet d’aperçu.                                                             |
+| Méthode                    | Rôle                                                                                                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getState()`               | L’état affiché, ou `null` tant qu’aucun client ne fonctionne.                                                                                                                         |
+| `subscribeState(listener)` | Appelle `listener` à chaque changement et à chaque redémarrage du client, pendant toute la durée de vie de l’élément.                                                                 |
+| `connect()`                | Relance le client (après `disconnect()`, ou pour se reconnecter immédiatement).                                                                                                       |
+| `disconnect()`             | Arrête le client jusqu’à `connect()`.                                                                                                                                                 |
+| `openChannel(id)`          | Ouvre un canal ou une discussion comme s’il avait été cliqué ; `false` lorsqu’un aperçu non enregistré l’a retenu.                                                                    |
+| `startCall(channelId?)`    | Ouvre un appel sur son écran de pré-connexion.                                                                                                                                        |
+| `focusWorkspace()`         | Place le clavier dans la zone de message, ou dans la barre d’application.                                                                                                             |
+| `previewContent(detail)`   | Affiche un site web ou un fichier dans le volet d’aperçu.                                                                                                                             |
 | `setHostTheme(theme)`      | Définit le thème demandé par l’hôte : `light`, `dark`, `auto` (suivre la page) ou `undefined` (de nouveau le thème enregistré). Il l’emporte sur le thème enregistré par la personne. |
 
 Les liaisons exposent ces méthodes par le [handle](/fr/bindings#the-handle) (`subscribeState` est `subscribe`,

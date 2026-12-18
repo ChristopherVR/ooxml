@@ -10,18 +10,18 @@ Les hooks affichent la salle dans laquelle se trouve l’éditeur. Ils ne rempla
 
 L’état comporte ces champs :
 
-| Champ     | Signification                                                                                                                                                       |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `active`  | Le document est partagé dans une salle.                                                                                                                             |
-| `roomId`  | Le nom de la salle, s’il y en a une.                                                                                                                                |
-| `status`  | `off` lorsqu’il n’y a pas de partage ; sinon l’état de la connexion.                                                                                                |
-| `synced`  | Le premier échange avec la salle est terminé.                                                                                                                       |
-| `role`    | Le rôle de cette fenêtre, lorsque la session en a un. `viewer` est en lecture seule.                                                                                |
-| `owner`   | Qui tient la salle : `none`, `prop` (la propriété `collaboration`), `join` (votre appel à `join`) ou `editor` (la boîte de dialogue Partager).                       |
-| `peers`   | Toutes les personnes présentes dans la salle, sauf cette fenêtre.                                                                                                   |
-| `mounted` | L’éditeur est présent sur la page.                                                                                                                                  |
-| `joining` | `join` a été appelé et la salle n’est pas encore ouverte.                                                                                                           |
-| `error`   | Pourquoi la dernière adhésion a échoué, ou pourquoi le partage s’est arrêté. Effacé par `join` et `leave`.                                                           |
+| Champ     | Signification                                                                                                                                  |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `active`  | Le document est partagé dans une salle.                                                                                                        |
+| `roomId`  | Le nom de la salle, s’il y en a une.                                                                                                           |
+| `status`  | `off` lorsqu’il n’y a pas de partage ; sinon l’état de la connexion.                                                                           |
+| `synced`  | Le premier échange avec la salle est terminé.                                                                                                  |
+| `role`    | Le rôle de cette fenêtre, lorsque la session en a un. `viewer` est en lecture seule.                                                           |
+| `owner`   | Qui tient la salle : `none`, `prop` (la propriété `collaboration`), `join` (votre appel à `join`) ou `editor` (la boîte de dialogue Partager). |
+| `peers`   | Toutes les personnes présentes dans la salle, sauf cette fenêtre.                                                                              |
+| `mounted` | L’éditeur est présent sur la page.                                                                                                             |
+| `joining` | `join` a été appelé et la salle n’est pas encore ouverte.                                                                                      |
+| `error`   | Pourquoi la dernière adhésion a échoué, ou pourquoi le partage s’est arrêté. Effacé par `join` et `leave`.                                     |
 
 Les commandes sont `join(options)`, `leave()` et `reconnect()`. `join` accepte les mêmes options que la propriété `collaboration` (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc` ou `session`). Elle se résout une fois la salle ouverte, et elle écrit aussi tout échec dans `error` ; la promesse peut donc être ignorée. `leave()` renvoie `false`, sans rien modifier, lorsqu’il n’existe aucune salle ouverte par le hook ou lorsque la propriété `collaboration` tient la salle. `reconnect()` redémarre la connexion et conserve le document ; elle renvoie `false` lorsque le document n’est pas partagé.
 
@@ -116,7 +116,7 @@ Chaque framework a sa propre forme :
 | Vue       | `provideOfficeDefaults(source)`, ou `<OfficeDefaultsProvider>`      | `useOfficeDefaults()`    |
 | Solid     | `<OfficeDefaultsProvider theme locale themeColors>`                 | `useOfficeDefaults()`    |
 | Angular   | `provideOfficeDefaults(source)` dans `providers`                    | `injectOfficeDefaults()` |
-| Svelte    | `setOfficeDefaults(source)` pendant l’initialisation d’un composant  | `getOfficeDefaults()`    |
+| Svelte    | `setOfficeDefaults(source)` pendant l’initialisation d’un composant | `getOfficeDefaults()`    |
 
 **Priorité.** Une prop explicite sur un composant l’emporte en bloc : une prop `themeColors` n’est pas fusionnée avec celle du fournisseur. Les fournisseurs imbriqués fusionnent couleur par couleur, et chacun hérite des valeurs qu’il ne définit pas. Un composant hors de tout fournisseur conserve ses props telles quelles.
 

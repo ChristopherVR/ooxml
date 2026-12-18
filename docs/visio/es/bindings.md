@@ -144,13 +144,13 @@ Las funciones de estilo son nativas de cada framework: `className`/`style` en Re
 
 Cada paquete de framework exporta las mismas funciones junto a su visor. Los nombres cambian según el framework. La guía completa está en [colaboración, valores predeterminados y asistente](/es/host-features).
 
-| Framework | Colaboración                                  | Asistente                                          | Valores predeterminados                                   |
-| --------- | --------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------- |
-| React     | `useVisioCollaboration(ref)`                  | `useVisioAssistant(ref, options)`                  | `OfficeDefaultsProvider`, `useOfficeDefaults()`           |
-| Vue       | `useVisioCollaboration(viewer)`               | `useVisioAssistant(viewer, options)`               | `OfficeDefaultsProvider`, `provideOfficeDefaults()`       |
-| Solid     | `createVisioCollaboration(handle)`            | `createVisioAssistant(handle, options)`            | `OfficeDefaultsProvider`, `useOfficeDefaults()`           |
-| Angular   | `injectVisioCollaboration(viewer)`            | `injectVisioAssistant(viewer, options)`            | `provideOfficeDefaults(source)`, `injectOfficeDefaults()` |
+| Framework | Colaboración                                   | Asistente                                           | Valores predeterminados                                   |
+| --------- | ---------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------- |
+| React     | `useVisioCollaboration(ref)`                   | `useVisioAssistant(ref, options)`                   | `OfficeDefaultsProvider`, `useOfficeDefaults()`           |
+| Vue       | `useVisioCollaboration(viewer)`                | `useVisioAssistant(viewer, options)`                | `OfficeDefaultsProvider`, `provideOfficeDefaults()`       |
+| Solid     | `createVisioCollaboration(handle)`             | `createVisioAssistant(handle, options)`             | `OfficeDefaultsProvider`, `useOfficeDefaults()`           |
+| Angular   | `injectVisioCollaboration(viewer)`             | `injectVisioAssistant(viewer, options)`             | `provideOfficeDefaults(source)`, `injectOfficeDefaults()` |
 | Svelte    | `useVisioCollaboration(viewer)` desde `/runes` | `useVisioAssistant(viewer, options)` desde `/runes` | `setOfficeDefaults(source)`, `getOfficeDefaults()`        |
-| Vanilla   | `createVisioCollaboration()`                  | `createVisioAssistant(options)`                    | ninguno: defina las opciones del visor en cada visor      |
+| Vanilla   | `createVisioCollaboration()`                   | `createVisioAssistant(options)`                     | ninguno: defina las opciones del visor en cada visor      |
 
 Cada paquete exporta también `createAssistantBridge(options?)`, que comparte un asistente entre varios editores, y los tipos `EditorCollaborationState`, `CollaborationOwner`, `EditorAssistantOptions`, `AssistantState`, `PendingEdit`, `AssistantBridge` y `OfficeDefaults`.

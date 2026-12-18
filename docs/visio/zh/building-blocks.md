@@ -104,12 +104,12 @@ const paste = toolbarProps.actions.paste;
 
 当用户在形状内输入时按下宿主自有的“保存”，草稿尚未进入文档。请先调用 `await commitTextEdit()`（可在 Hook 结果、会话、vanilla 构建块、Angular 服务或控制器/句柄上调用），再调用 `exportVsdx()`。它只在草稿的编辑完成后才会兑现，即使失焦或 Esc 已经启动了该编辑，并返回 `TextEditOutcome`：
 
-| 状态        | 原因                                        | 含义                                                                       |
-| ----------- | ------------------------------------------- | -------------------------------------------------------------------------- |
-| `committed` |                                             | 草稿已作为一次可撤销的编辑应用；`text` 为已应用的文字。                    |
-| `unchanged` | `no-draft`、`same-text`                     | 无需应用。                                                                 |
-| `refused`   | `read-only`、`rejected`                     | 编辑器拒绝；`message` 说明原因，`text` 保留草稿以便恢复。                  |
-| `cancelled` | `stale-document`、`superseded`、`destroyed` | 草稿所属文档已不存在，或该编辑已被取代；`text` 为草稿。                    |
+| 状态        | 原因                                        | 含义                                                      |
+| ----------- | ------------------------------------------- | --------------------------------------------------------- |
+| `committed` |                                             | 草稿已作为一次可撤销的编辑应用；`text` 为已应用的文字。   |
+| `unchanged` | `no-draft`、`same-text`                     | 无需应用。                                                |
+| `refused`   | `read-only`、`rejected`                     | 编辑器拒绝；`message` 说明原因，`text` 保留草稿以便恢复。 |
+| `cancelled` | `stale-document`、`superseded`、`destroyed` | 草稿所属文档已不存在，或该编辑已被取代；`text` 为草稿。   |
 
 每个结果都带有 `sourceGeneration` 和 `documentGeneration`，有草稿时还有 `pageId` 和 `shapeId`。草稿属于输入它的那个文档：加载其他文件或卸载画布会丢弃草稿，因此它绝不会应用到另一个文档。如果加载丢弃了未保存的草稿，下一次调用 `commitTextEdit()` 会一次性以 `cancelled` / `stale-document` 返回它，并带有 `text`、`pageId`、`shapeId` 以及旧的 `sourceGeneration`，这样与文档切换同时发生的保存也能找回已输入的内容。验证和撤销/重做走正常的编辑路径。仅当 `status` 为 `committed` 或 `unchanged` 时才保存：
 

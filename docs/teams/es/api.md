@@ -86,16 +86,16 @@ Las grafías de los bindings se listan en [Cómo funcionan los bindings](/es/bin
 
 ## Métodos {#methods}
 
-| Método                     | Hace                                                                                                             |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `getState()`               | El estado en pantalla, o `null` mientras no hay ningún cliente en marcha.                                        |
-| `subscribeState(listener)` | Llama a `listener` en cada cambio y en cada reinicio del cliente, durante la vida del elemento.                  |
-| `connect()`                | Vuelve a iniciar el cliente (tras `disconnect()`, o para reconectar ahora).                                      |
-| `disconnect()`             | Detiene el cliente hasta `connect()`.                                                                            |
-| `openChannel(id)`          | Abre un canal o chat como si se hubiera pulsado; `false` cuando una vista previa sin guardar lo mantuvo abierto. |
-| `startCall(channelId?)`    | Abre una llamada en su pantalla previa a la unión.                                                               |
-| `focusWorkspace()`         | Mueve el teclado al cuadro de mensajes, o a la barra de aplicaciones.                                            |
-| `previewContent(detail)`   | Muestra un sitio web o un archivo en el panel de vista previa.                                                   |
+| Método                     | Hace                                                                                                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getState()`               | El estado en pantalla, o `null` mientras no hay ningún cliente en marcha.                                                                                                          |
+| `subscribeState(listener)` | Llama a `listener` en cada cambio y en cada reinicio del cliente, durante la vida del elemento.                                                                                    |
+| `connect()`                | Vuelve a iniciar el cliente (tras `disconnect()`, o para reconectar ahora).                                                                                                        |
+| `disconnect()`             | Detiene el cliente hasta `connect()`.                                                                                                                                              |
+| `openChannel(id)`          | Abre un canal o chat como si se hubiera pulsado; `false` cuando una vista previa sin guardar lo mantuvo abierto.                                                                   |
+| `startCall(channelId?)`    | Abre una llamada en su pantalla previa a la unión.                                                                                                                                 |
+| `focusWorkspace()`         | Mueve el teclado al cuadro de mensajes, o a la barra de aplicaciones.                                                                                                              |
+| `previewContent(detail)`   | Muestra un sitio web o un archivo en el panel de vista previa.                                                                                                                     |
 | `setHostTheme(theme)`      | Fija el tema que pide el anfitrión: `light`, `dark`, `auto` (sigue a la página) o `undefined` (vuelve a aplicar el tema guardado). Prevalece sobre el tema guardado de la persona. |
 
 Los bindings exponen estos métodos en el [handle](/es/bindings#the-handle) (`subscribeState` es `subscribe`,

@@ -168,7 +168,9 @@ import { VisioViewerComponent, injectVisioCollaboration } from 'visio-angular-vi
 	selector: 'app-sharing',
 	imports: [VisioViewerComponent],
 	template: `
-		<button (click)="sharing.join({ roomId: 'plan' })">Partager ({{ sharing.state().status }})</button>
+		<button (click)="sharing.join({ roomId: 'plan' })">
+			Partager ({{ sharing.state().status }})
+		</button>
 		<visio-viewer-host style="display: block; height: 600px" />
 	`,
 })
