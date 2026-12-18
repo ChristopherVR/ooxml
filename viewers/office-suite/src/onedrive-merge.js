@@ -10,9 +10,9 @@ const lazy =
 
 /** Hosts may replace individual handlers, disable them with undefined, or replace the router. */
 export const officeMergeHandlers = {
-	docx: lazy(async () => (await import('ooxml-core/docx')).mergeDocxSnapshots),
-	xlsx: lazy(async () => (await import('ooxml-core/xlsx/collab')).mergeWorkbookSnapshots),
-	pptx: lazy(async () => (await import('ooxml-core/pptx')).mergePptxSnapshots),
-	vsdx: lazy(async () => (await import('ooxml-core/visio/collab')).mergeDrawingSnapshots),
+	docx: lazy(async () => (await import('./merge-engines.js')).mergeDocx),
+	xlsx: lazy(async () => (await import('./merge-engines.js')).mergeXlsx),
+	pptx: lazy(async () => (await import('./merge-engines.js')).mergePptx),
+	vsdx: lazy(async () => (await import('./merge-engines.js')).mergeVisio),
 };
 export const mergeOneDriveChanges = createStorageMerger(officeMergeHandlers);
