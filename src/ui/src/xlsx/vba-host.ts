@@ -49,20 +49,22 @@ export function workbookVbaHost(core: EditorCore, signal?: AbortSignal, basic = 
 	const writable = (
 		sheet: Worksheet,
 		range: CellRange,
-		action: 'write' | 'clear' | 'merge' | 'format',
+		action: 'write' | 'clear' | 'merge' | 'format' | 'runs',
 	) => {
 		const { session, index, book } = sheetSession(sheet);
 		// Committing a pending cell can change protection or invoke a host callback. Check
 		// the whole target after that commit and before changing even the first cell.
-		if (action === 'format') {
+		// 'runs' formats part of a cell's text: it needs formatCells like any format, not an
+		// unlocked cell, and keeps the merge, array and spill checks of a write.
+		if (action === 'format' || action === 'runs') {
 			if (sheet.protection?.sheet && !sheet.protection.allow?.includes('formatCells'))
 				throw new VbaHostError(1004);
-			return { session, index };
+			if (action === 'format') return { session, index };
 		}
 		if (action === 'merge' && sheet.protection?.sheet) throw new VbaHostError(1004);
 		for (const merge of sheet.merges) {
 			if (!rangesIntersect(merge, range)) continue;
-			if (action === 'write') {
+			if (action === 'write' || action === 'runs') {
 				if (
 					range.start.row !== merge.start.row ||
 					range.start.col !== merge.start.col ||
@@ -82,7 +84,7 @@ export function workbookVbaHost(core: EditorCore, signal?: AbortSignal, basic = 
 				throw new VbaHostError(1004);
 		for (let row = range.start.row; row <= range.end.row; row++) {
 			for (let col = range.start.col; col <= range.end.col; col++) {
-				if (sheet.protection?.sheet) {
+				if (sheet.protection?.sheet && action !== 'runs') {
 					const style = styleAt(book, effectiveStyleId(sheet, row, col));
 					if (style.protection?.locked !== false) throw new VbaHostError(1004);
 				}
@@ -321,7 +323,7 @@ export function workbookVbaHost(core: EditorCore, signal?: AbortSignal, basic = 
 				},
 				setRichText: (row, col, runs) => {
 					const at = { start: { row, col }, end: { row, col } };
-					const { session, index } = writable(sheet, at, 'write');
+					const { session, index } = writable(sheet, at, 'runs');
 					session.setCellRichText(index, row, col, runs);
 				},
 				applyStyle: (range, patch) => {

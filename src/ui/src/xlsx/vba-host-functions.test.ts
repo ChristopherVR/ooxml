@@ -116,3 +116,32 @@ it('formats characters through the open workbook and undoes the change in one st
 		dispose();
 	}
 });
+
+it('formats characters under sheet protection by formatCells, not by the lock', async () => {
+	const { book, session, call, set, range, dispose } = setup();
+	try {
+		session.setCellValue(0, 0, 0, 'hello');
+		session.setCellValue(0, 0, 1, 'world');
+		session.applyStyle(0, [{ start: { row: 0, col: 0 }, end: { row: 0, col: 0 } }], {
+			protection: { locked: false },
+		});
+		const bold = async (address: string) => {
+			const chars = (await call(await range(address), 'Characters', [
+				num(1),
+				num(2),
+			])) as VbaWireObject;
+			const font = (await call(chars, 'Font')) as VbaWireObject;
+			return set(font, 'Bold', { t: 'boolean', v: true });
+		};
+		const runs = (col: number) => book.sheets[0]!.rows.get(0)?.get(col)?.richText;
+		book.sheets[0]!.protection = { sheet: true, allow: [] } as never;
+		await expect(bold('A1')).rejects.toMatchObject({ number: 1004 });
+		await expect(bold('B1')).rejects.toMatchObject({ number: 1004 });
+		expect(runs(0)).toBeUndefined();
+		book.sheets[0]!.protection = { sheet: true, allow: ['formatCells'] } as never;
+		await bold('B1');
+		expect(runs(1)?.map((run) => run.text)).toEqual(['wo', 'rld']);
+	} finally {
+		dispose();
+	}
+});
