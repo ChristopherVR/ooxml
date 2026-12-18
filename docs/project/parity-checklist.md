@@ -4233,8 +4233,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       in reading order. Visio 16 reopened the saved files and reported the same members and
       reverse links for containers (`DEPENDSON` kinds 1 and 4) and lists (2 and 5).
       Dragging updates list order and membership, subject to locks (`edit-ordered-list.test.ts`).
-- [ ] **P1** List items retain their drop positions after dragging. Reflow them to the list's
-      spacing and alignment after changes. Visio's
+- [ ] **P1** List items keep their drop positions after dragging: members snap to the list's
+      direction, alignment, spacing and margin (`edit-list-reflow.ts`, `edit-ordered-list.test.ts`)
+      in the same undo step, glued connectors follow, and the list grows or fits as its resize
+      setting says. Locked or turned lists, and lists whose members are turned, nested containers,
+      or refused by the move rules (locks, formulas), only change order and membership. Open: Visio's
       [InsertListMember](https://learn.microsoft.com/en-us/office/vba/api/visio.containerproperties.insertlistmember)
       enforces category restrictions. Imported required and excluded category rules and their
       membership links survive a same-page save and reopen (`edit-ordered-list.test.ts`);

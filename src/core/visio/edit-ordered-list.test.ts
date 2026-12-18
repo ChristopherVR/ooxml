@@ -170,3 +170,102 @@ it.each([
 			expect(await relation(saved.bytes, id)).toBe(await relation(imported, id));
 	},
 );
+
+const pins = async (bytes: Uint8Array) =>
+	Object.fromEntries(
+		(await read(bytes)).shapes.map((s) => [s.id, [s.rotation!.pinX, s.rotation!.pinY]]),
+	);
+async function drag(bytes: Uint8Array, shapeId: string, x: number, y: number) {
+	const page = await read(bytes);
+	const command: VisioEdit = { type: 'move-shape', pageId, shapeId, x, y };
+	return (await editVsdx(bytes, [command, visioContainerUpkeep(page, [command])!])).bytes;
+}
+async function setRow(bytes: Uint8Array, listId: string, name: string, value: string) {
+	const path = 'visio/pages/page1.xml';
+	const root = await (await VisioPackage.open(bytes)).readXml(path);
+	const row = Array.from(
+		topShape(root, listId)!.getElementsByTagNameNS(root.namespaceURI, 'Row'),
+	).filter((node) => attribute(node, 'N') === name)[0]!;
+	const cell = children(row, 'Cell')[0]!;
+	cell.setAttribute('V', value);
+	cell.setAttribute('F', value);
+	const zip = await JSZip.loadAsync(bytes);
+	zip.file(path, buildXml(root.ownerDocument!));
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+it('snaps a dragged item into its slot and closes the gap when one leaves', async () => {
+	const start = await list('vertical-list');
+	expect(await pins(start)).toMatchObject({ '1': [2, 5.5], '2': [2, 6.75], '3': [2, 8] });
+	// Item 1 (bottom) dropped between 3 and 2: reading order top to bottom is 3, 1, 2.
+	const dropped = await drag(start, '1', 2.2, 7.4);
+	expect((await read(dropped)).shapes[0]!.structure).toMatchObject({ memberIds: ['3', '1', '2'] });
+	const slots = await pins(dropped);
+	expect(slots['3']![1]! - slots['1']![1]!).toBeCloseTo(1.25);
+	expect(slots['1']![1]! - slots['2']![1]!).toBeCloseTo(1.25);
+	expect([slots['1']![0], slots['2']![0], slots['3']![0]]).toEqual([2, 2, 2]);
+	// Taking an item out closes the gap it left.
+	const out = await drag(start, '2', 9, 2);
+	expect((await read(out)).shapes[0]!.structure).toMatchObject({ memberIds: ['3', '1'] });
+	const left = await pins(out);
+	expect(left['3']![1]! - left['1']![1]!).toBeCloseTo(1.25);
+	expect(await relation(out, '2')).toBeUndefined();
+	// Survives save and reopen: another unrelated edit keeps the positions.
+	const saved = await editVsdx(dropped, [
+		{ type: 'create-rectangle', pageId, shapeId: '9', x: 9, y: 1, width: 1, height: 1 },
+	]);
+	expect(await pins(saved.bytes)).toMatchObject(slots);
+});
+
+it('reflows to the direction, spacing and alignment cells', async () => {
+	let bytes = await list('horizontal-list');
+	bytes = await setRow(bytes, '4', 'msvSDListSpacing', '0.5');
+	bytes = await setRow(bytes, '4', 'msvSDListDirection', '1');
+	const out = await drag(bytes, '2', 3.4, 8);
+	const slots = await pins(out);
+	// Right to left, 1 inch wide items, 0.5 gap: pitch 1.5 and the first item at the right margin.
+	const xs = ['1', '2', '3'].map((id) => slots[id]![0]!);
+	expect(xs[1]! - xs[0]!).toBeCloseTo(1.5);
+	expect(xs[2]! - xs[1]!).toBeCloseTo(1.5);
+});
+
+it('keeps the new order but moves nothing when a member is locked in place', async () => {
+	const path = 'visio/pages/page1.xml';
+	const start = await list('vertical-list');
+	const root = await (await VisioPackage.open(start)).readXml(path);
+	const lock = root.ownerDocument!.createElementNS(root.namespaceURI, 'Cell');
+	lock.setAttribute('N', 'LockMoveY');
+	lock.setAttribute('V', '1');
+	topShape(root, '2')!.appendChild(lock);
+	const zip = await JSZip.loadAsync(start);
+	zip.file(path, buildXml(root.ownerDocument!));
+	const bytes = await zip.generateAsync({ type: 'uint8array' });
+	const out = await drag(bytes, '1', 2, 7.4);
+	expect((await read(out)).shapes[0]!.structure).toMatchObject({ memberIds: ['3', '1', '2'] });
+	const slots = await pins(out);
+	expect(slots['2']).toEqual([2, 6.75]);
+	expect(slots['1']).toEqual([2, 7.4]);
+});
+
+it('keeps a connector glued to an item that the reflow moves', async () => {
+	const start = await list('vertical-list');
+	const wired = await editVsdx(start, [
+		{
+			type: 'create-line',
+			pageId,
+			shapeId: '9',
+			beginX: 2,
+			beginY: 5.5,
+			endX: 9,
+			endY: 5.5,
+			connect: { begin: '1', end: '3' },
+		} as never,
+	]);
+	const before = (await read(wired.bytes)).connectors.find((c) => c.fromShapeId === '9')!;
+	const out = await drag(wired.bytes, '1', 2.2, 7.4);
+	const page = await read(out);
+	const after = page.connectors.find((c) => c.fromShapeId === '9' || c.toShapeId === '9');
+	expect(before).toBeDefined();
+	expect(after).toBeDefined();
+	expect(page.shapes.find((s) => s.id === '9')?.rotation?.pinY).not.toBe(5.5);
+});

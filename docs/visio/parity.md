@@ -6,8 +6,11 @@ Insert > Container offers Horizontal list and Vertical list for ordinary top-lev
 It sorts the selection along the list axis, centres the items across the axis and adds
 quarter-inch gaps. The moves and the new frame form a single undo step. A list moves with
 its members. Dropping a shape in or out updates the ordered relationships and the reverse
-links. Lock Container prevents membership changes. Free dragging still leaves items where
-they were dropped. Category-restricted lists and swimlane or phase lists stay outside the
+links. Lock Container prevents membership changes. After a drag, drop into or removal from a list the items snap back into the list's
+direction, alignment, spacing and margin cells, the order in the list relationships follows
+the drop, glued connectors follow and the list grows or fits as `msvSDContainerResize` says,
+in the same undo step. A locked or turned list, or a member that is turned, a container, locked or
+driven by formulas, is not reflowed: only the order and membership change. Category-restricted lists and swimlane or phase lists stay outside the
 ordinary list editor.
 
 Visio 16 opened the three-rectangle examples in `edit-ordered-list.test.ts`.

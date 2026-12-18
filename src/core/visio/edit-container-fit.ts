@@ -3,6 +3,7 @@ import { cells, numeric } from './edit-geometry-cells';
 import { visioShapeBounds } from './edit-group';
 import { applyGeometryEdit } from './edit-geometry';
 import { listPosition } from './container-relationships';
+import { reflowVisioList } from './edit-list-reflow';
 import {
 	VISIO_CONTAINER_HEADING_ROW,
 	VISIO_CONTAINER_MARGIN,
@@ -241,6 +242,10 @@ export function reconcileVisioContainers(
 			changed = true;
 		}
 	}
+	// Items keep to the list's direction, alignment, spacing and margin after the order changed.
+	for (const list of touched)
+		if (isOrdinaryList(list) && reflowVisioList(roots, document, edit.pageId, list, check))
+			changed = true;
 	// Grow outwards: a fitted container may itself be a member of another one.
 	const queue = [...touched];
 	for (let step = 0; queue.length && step < 1000; step++) {
