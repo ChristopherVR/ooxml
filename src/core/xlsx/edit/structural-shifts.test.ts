@@ -498,20 +498,11 @@ describe('Insert cells / Delete cells over ranges that straddle the band (Excel)
 				if (value !== undefined && value !== null && value !== '')
 					got[address(row, col)] = String(value);
 			}
-		// Known gap: a column inserted into a table gets the header Excel names it (here `hB3`, a copy
-		// of an old header; `Column1` in the usual case), which the model names `Column1`.
-		const inserted = c.verb === 'insert-right' ? 'C2' : undefined;
-		const want = { ...c.cells };
-		if (inserted) {
-			delete want[inserted];
-			delete got[inserted];
-		}
-		expect(got, 'cell values').toEqual(want);
-		if (!inserted)
-			expect(
-				sheet.tables[0]?.columns.map((col) => col.name),
-				'columns',
-			).toEqual(c.columns);
+		expect(got, 'cell values').toEqual(c.cells);
+		expect(
+			sheet.tables[0]?.columns.map((col) => col.name),
+			'columns',
+		).toEqual(c.columns);
 	}
 	const norm = (kind: string, list: string[]): Set<string> | string[] =>
 		kind.startsWith('name')

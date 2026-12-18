@@ -949,8 +949,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       all filter rows move together (measured). Some table filter shifts still differ.
       Excel 16 allows horizontal cell shifts entirely left of a table when the selection
       includes all table rows, including with active filters. A column inserted
-      into a table by Insert cells is named `Column1` where Excel named it after an old header in
-      the recording; deleting every data row of a table keeps a one-row table in Excel, not here;
+      into a table by Insert cells continues the header to its left as Excel does (the recorded
+      `hB3` case passes, `xlsx/edit/structural-shifts.test.ts`); deleting every data row of a
+      table keeps a one-row table in Excel, not here (no recording of it is held yet);
       a rule whose bounding-box anchor lies in none of its ranges (Excel splits off the deleted
       cell with `#REF!` and wraps the other formula to `B1048575`) is not reproduced; a multi-range rule is
       not extended into cells inserted inside its bounding box, and Excel's
