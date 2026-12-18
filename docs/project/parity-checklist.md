@@ -4238,8 +4238,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       `edit-master-review.test.ts`). Open: a `SETATREF` pin or size is refused (Visio writes the
       value to the cell it names); a pin, size, angle or local pin with `BOUND` limits is refused
       (Visio writes the value into the first argument and applies the limits, or drops a nested
-      `BOUND`); a handle resize is refused when a pin it leaves in place holds a formula that may
-      read anything; format, style and page-size edits still refuse a cell whose own formula reads
+      `BOUND`); a resize is refused when a size, pin or local pin that keeps its formula
+      cannot be proven to still hold (`edit-resize-paths.test.ts`); format, style and page-size edits still refuse a cell whose own formula reads
       other cells or is dynamic (`edit-formatting-cell-admission.ts`, `edit-style-admission.ts`,
       `edit-page-size.ts`); a line weight or other cell that a `CONTAINERSHEETREF(...)!` formula
       names is refused instead of recalculated, and so is a fill or line that another part of the

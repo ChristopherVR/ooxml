@@ -1823,6 +1823,13 @@ refuse the edit. Visio 16 (build 20625) did the same with `Shape.SetCenter` and 
 the saved values match it (`scripts/office/visio/record-visio-replaced-formulas.ps1`). One
 difference: an axis whose position does not change keeps its formula here.
 
+A resize with a handle and a resize by size share one recalculation. Readers on the page and
+document sheets and references computed with `INDIRECT` are followed, a lookup the editor cannot run
+keeps its value with the `FORMULA_STALE` notice, and the resize is refused when a size, pin or local
+pin that keeps its formula cannot be proven to still hold (`edit-resize-paths.test.ts`). A handle
+also replaces a pin formula that follows the size, and refuses a text field whose value changes or a
+drawing whose saved values already disagree with the formulas that follow the edit.
+
 A pin, size, rotation or local pin with `BOUND` limits refuses a plain edit. Visio puts the new
 value in the first argument of a `BOUND` that is the whole formula and applies the limits
 (`BOUND(3 in,0,FALSE,0 in,2.5 in)` gives 2.5 in), and drops a `BOUND` inside a larger expression.
