@@ -19,8 +19,8 @@ import { effectiveFormula } from './edit-instance-sheet';
 import { proveLocalShapeTree, assertFollowedGlueTree, groupConnector } from './edit-group-rotation';
 import { analyzeVisioFormula, visioFormulaCachedValue, type VisioFormulaValue } from './formula';
 import { executableCellFormula } from './cell-formula';
-import { key } from './edit-recalculate-index';
-import { assertCanonicalResizeCells, resizeClose, type VisioResizeWrite } from './edit-resize-plan';
+import { key, sameMeasure } from './edit-recalculate-index';
+import { assertCanonicalResizeCells, type VisioResizeWrite } from './edit-resize-plan';
 import type { VisioGeometryEdit } from './edit-commands';
 
 type Resize = Extract<VisioGeometryEdit, { type: 'resize-shape' }>;
@@ -184,13 +184,13 @@ export function planGroupResize(
 			const lockAspect = inst
 				? instanceNumber(inst, 'LockAspect', 0)
 				: numeric(local.get('LockAspect'), 0);
-			if (lockAspect !== 0 && !resizeClose(sizeX, sizeY))
+			if (lockAspect !== 0 && !sameMeasure(sizeX, sizeY))
 				fail('EDIT_PROTECTED_CELL', 'A group member LockAspect prevents resizing.');
 			const isGroup = attribute(shape, 'Type') === 'Group';
 			if (
 				!inst &&
 				scaling &&
-				(!resizeClose(sx, 1) || !resizeClose(sy, 1)) &&
+				(!sameMeasure(sx, 1) || !sameMeasure(sy, 1)) &&
 				(!isGroup || children(shape, 'Section').some((item) => attribute(item, 'N') === 'Geometry'))
 			)
 				resizeGeometry(
@@ -227,7 +227,7 @@ export function planGroupResize(
 				)
 					fail('UNSUPPORTED_GEOMETRY_EDIT', 'Resized group member exceeds coordinate limits.');
 				if (!inst) expected.set(key({ pageId: edit.pageId, shapeId: id, cell: name }), value);
-				if (resizeClose(value, old)) continue;
+				if (sameMeasure(value, old)) continue;
 				if (lock && (inst ? instanceNumber(inst, lock, 0) : numeric(local.get(lock), 0)) !== 0)
 					fail('EDIT_PROTECTED_CELL', `A group member ${lock} prevents resizing.`);
 				if (inst) {
@@ -240,11 +240,8 @@ export function planGroupResize(
 				// follow the requested member pose; otherwise refuse instead of severing a dependency.
 				if (guardedCell(node) || (existing && analyzeVisioFormula(existing).references.length))
 					continue;
-				editableCell(node, (reference) =>
-					source(
-						key({ pageId: edit.pageId, shapeId: reference.shapeId ?? id, cell: reference.cell }),
-					),
-				);
+				// What is left names no cell.
+				editableCell(node);
 				writes.push({ shape, name, value, formula });
 			}
 			if (inst && pose.length)

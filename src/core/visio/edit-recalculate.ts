@@ -16,29 +16,40 @@ import {
 	key,
 	parseKey,
 	bound,
+	sameMeasure,
+	type IndexedCell,
 	type VisioCellKey,
 	type VisioRecalculationOptions,
 } from './edit-recalculate-index';
 export type { VisioCellKey, VisioRecalculationOptions } from './edit-recalculate-index';
 
-/** Compute first, write caches only after the entire affected closure succeeds. F and U remain untouched. */
-export function recalculateVisioCells(
+/** The cells of every sheet an edit of `changed` can reach, and those it reads. */
+export function indexReachedCells(
 	roots: ReadonlyMap<string, Element>,
 	changed: readonly VisioCellKey[],
-	options: VisioRecalculationOptions = {},
-): readonly string[] {
+	options: VisioRecalculationOptions,
+) {
 	// Cells depend only on cells of their own page (every key carries its page), so the
 	// recalculation reads just the pages the edit touches; the other pages cannot be reached.
 	const context = options.context ?? visioRecalculationContext(roots);
-	const reach = reachableRoots(roots, changed, context, options.check);
-	const cells = indexCells(reach.roots, {
+	const { roots: reached, loose } = reachableRoots(roots, changed, context, options.check);
+	const cells = indexCells(reached, {
 		scope: 'affected',
 		storedSheets: true,
 		follow: true,
-		looseFormulas: reach.loose,
+		looseFormulas: loose,
 		...(context ? { context } : {}),
 		...options,
 	});
+	return { cells, context, loose };
+}
+
+/** `seeds` and every cell whose formula names one of them, directly or through other cells. */
+export function dependentCells(
+	cells: ReadonlyMap<string, IndexedCell>,
+	seeds: Iterable<string>,
+	options: VisioRecalculationOptions,
+): Set<string> {
 	const reverse = new Map<string, string[]>();
 	for (const [id, item] of cells)
 		for (const dependency of item.dependencies) {
@@ -46,7 +57,26 @@ export function recalculateVisioCells(
 			next.push(id);
 			reverse.set(dependency, next);
 		}
-	const affected = new Set(changed.map(key));
+	const affected = new Set(seeds);
+	const maxAffected = bound(options.maxAffectedCells, 10_000);
+	// A set visits what is added to it while it is walked.
+	for (const id of affected) {
+		options.check?.();
+		for (const reader of reverse.get(id) ?? []) affected.add(reader);
+		if (affected.size > maxAffected)
+			fail('LIMIT_FORMULA_AFFECTED', 'Affected ShapeSheet cell limit exceeded.');
+	}
+	return affected;
+}
+
+/** Compute first, write caches only after the entire affected closure succeeds. F and U remain untouched. */
+export function recalculateVisioCells(
+	roots: ReadonlyMap<string, Element>,
+	changed: readonly VisioCellKey[],
+	options: VisioRecalculationOptions = {},
+): readonly string[] {
+	const { cells, context, loose } = indexReachedCells(roots, changed, options);
+	const seeds = changed.map(key);
 	// A formula that may read cells it does not name is reached by every edit on its page.
 	const editedPages = new Set(changed.map((cell) => cell.pageId));
 	for (const [id, item] of cells)
@@ -54,27 +84,18 @@ export function recalculateVisioCells(
 			(item.opaque &&
 				// A page that reads the edited set is treated like an edited page; a page that is only
 				// read is reached only by a formula that names another page or the document.
-				(!reach.loose.has(item.pageId) ||
+				(!loose.has(item.pageId) ||
 					editedPages.has(item.pageId) ||
 					namesOtherSheet(item.node?.getAttribute('F') ?? null))) ||
 			item.crossUnresolved
 		)
-			affected.add(id);
-	const pending = [...affected];
-	const maxAffected = bound(options.maxAffectedCells, 10_000);
-	for (let i = 0; i < pending.length; i++) {
-		options.check?.();
-		for (const id of reverse.get(pending[i]!) ?? [])
-			if (!affected.has(id)) {
-				affected.add(id);
-				pending.push(id);
-			}
-		if (affected.size > maxAffected)
-			fail('LIMIT_FORMULA_AFFECTED', 'Affected ShapeSheet cell limit exceeded.');
-	}
+			seeds.push(id);
+	const affected = dependentCells(cells, seeds, options);
+	const unproven = new Set<string>();
 	const evaluate = createVisioCellEvaluator(cells, {
 		follow: true,
 		affected,
+		unproven,
 		textOf: (pageId, shapeId) => plainShapeText(roots.get(pageId), shapeId),
 		...options,
 	});
@@ -123,6 +144,28 @@ export function recalculateVisioCells(
 			});
 		}
 	}
+	for (const [id, expected] of options.expected ?? []) {
+		const item = cells.get(id);
+		const value = !item
+			? 0
+			: affected.has(id) || !item.node
+				? evaluate(id).value
+				: Number(attribute(item.node, 'V'));
+		if (unproven.has(id) || (expected !== undefined && !sameMeasure(value, expected)))
+			fail(
+				'EDIT_UNSUPPORTED_DEPENDENCY',
+				'Dependent formulas would violate the requested geometry, or cannot be proven to keep it.',
+			);
+	}
+	if (options.retainFields)
+		for (const [id, { value }] of values) {
+			const item = cells.get(id);
+			if (/^Field\./i.test(item?.cell ?? '') && Number(attribute(item!.node, 'V')) !== value)
+				fail(
+					'UNSUPPORTED_GEOMETRY_EDIT',
+					'Affected text fields need native display-cache regeneration.',
+				);
+		}
 	const pages = new Set<string>();
 	for (const id of affected) {
 		const item = cells.get(id);

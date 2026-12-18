@@ -55,6 +55,16 @@ export interface VisioRecalculationOptions {
 	follow?: boolean;
 	/** Receives one entry per cell that kept its cache because of a cycle. */
 	diagnostics?: { code: string; message: string }[];
+	/**
+	 * Cells (by key) the edit promises: each must be computed, from computed cells only, and equal
+	 * its value when one is given. Checked before any cache is written, so a formula that stays is
+	 * never saved with a value that may be stale.
+	 */
+	expected?: ReadonlyMap<string, number | undefined>;
+	/** Refuse a text field whose value would change: its saved display text is not written again. */
+	retainFields?: boolean;
+	/** `follow` only: receives the affected cells whose value rests on a cache that was kept. */
+	unproven?: Set<string>;
 	/** The plain text of a shape for `TheText` readers; recalculation fills it from the pages. */
 	textOf?: (pageId: string, shapeId: string) => string | undefined;
 	/** `follow` only: the cells the edit reaches; any other cell of an unsafe shape is an input. */
@@ -95,6 +105,9 @@ export function parseKey(id: string): [string, string, string] {
 	const second = id.indexOf('\0', first + 1);
 	return [id.slice(0, first), id.slice(first + 1, second), id.slice(second + 1)];
 }
+/** Equal up to the rounding of a scaled length. */
+export const sameMeasure = (a: number, b: number) =>
+	Math.abs(a - b) <= 1e-10 * Math.max(1, Math.abs(a), Math.abs(b));
 export function bound(value: number | undefined, fallback: number): number {
 	const result = value ?? fallback;
 	if (!Number.isSafeInteger(result) || result < 1)

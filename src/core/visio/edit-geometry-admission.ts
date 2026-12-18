@@ -26,10 +26,11 @@ const locks = [
 	'LockAspect',
 	'LockDelete',
 ] as const;
+export const transformCells = ['Width', 'Height', 'PinX', 'PinY', 'LocPinX', 'LocPinY'] as const;
 /** Shared GUARD recognition for cells a native transform leaves in place. */
 export function guardedCell(node: Element | undefined): boolean {
 	const source = executableCellFormula(attribute(node, 'F'));
-	return !!(source && analyzeVisioFormula(source).guarded);
+	return !!source && analyzeVisioFormula(parseVisioFormula(source, { qualified: true })).guarded;
 }
 const failOverwrite = (): never =>
 	fail(
@@ -394,7 +395,7 @@ export function resizeGeometry(
 
 /** Shared unit admission for local leaf and group descendant transforms. */
 export function assertLengthTransformCells(local: ReadonlyMap<string, Element>): void {
-	for (const name of ['Width', 'Height', 'PinX', 'PinY', 'LocPinX', 'LocPinY']) {
+	for (const name of transformCells) {
 		const cell = local.get(name),
 			unit = attribute(cell, 'U');
 		if (unit && visioFormulaCachedValue('0', unit).unit !== 'length')

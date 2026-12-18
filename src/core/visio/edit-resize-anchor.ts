@@ -11,29 +11,35 @@ import {
 	setCell,
 	isLineSheet,
 } from './edit-geometry-admission';
-import { indexCells, indexContext, key, type IndexedCell } from './edit-recalculate-index';
+import { dependentCells, indexReachedCells, recalculateVisioCells } from './edit-recalculate';
+import { referenceKey } from './edit-recalculate-context';
+import {
+	key,
+	sameMeasure as close,
+	type VisioRecalculationOptions,
+} from './edit-recalculate-index';
 import { createVisioCellEvaluator } from './edit-recalculate-values';
-import { parseVisioFormula, analyzeVisioFormula, visioFormulaCachedValue } from './formula';
+import { visioFormulaCachedValue } from './formula';
 import { transform } from './geometry';
 import { attribute, children, VISIO_NS, VISIO_LEGACY_NS } from './sheet';
 import { visioAnchoredResizeGeometry } from './resize-anchor';
 import { fail, type VisioPackageError } from './package-common';
 import { localGroupResize, planGroupResize } from './edit-group-resize';
-import {
-	assertCanonicalResizeCells,
-	resizeClosure as closure,
-	resizeClose as close,
-	type VisioResizeWrite as Write,
-} from './edit-resize-plan';
+import { assertCanonicalResizeCells, type VisioResizeWrite as Write } from './edit-resize-plan';
 
 type Resize = Extract<VisioGeometryEdit, { type: 'resize-shape' }>;
-/** All source and proposed caches are evaluated before writing either geometry or dependent caches. */
+/**
+ * A resize by a handle: the anchor point stays, so the pin moves. The saved drawing is read and
+ * checked here; the cells that follow are computed and saved by the same recalculation as any other
+ * geometry edit. A refusal puts back what was written.
+ */
 export function resizeVisioShapeAtAnchor(
 	roots: ReadonlyMap<string, Element>,
 	document: Element,
 	edit: Resize,
 	check: () => void,
 	glueShapes: ReadonlySet<Element> = new Set(),
+	diagnostics?: { code: string; message: string }[],
 ): readonly string[] {
 	check();
 	const root = roots.get(edit.pageId);
@@ -62,17 +68,23 @@ export function resizeVisioShapeAtAnchor(
 				['FromSheet', 'ToSheet'].some((name) => attribute(connection, name) === edit.shapeId)
 			)
 				fail('UNSUPPORTED_GEOMETRY_EDIT', 'Glued shapes require routing outside this subset.');
-	const graph = indexCells(roots, {
+	const own = (cell: string) => ({ pageId: edit.pageId, shapeId: edit.shapeId, cell });
+	const id = (cell: string) => key(own(cell));
+	const options: VisioRecalculationOptions = {
 		check,
-		scope: 'affected',
 		glueShapes,
+		...(diagnostics ? { diagnostics } : {}),
 		...(group ? { groupResizeShapes: group.shapes } : {}),
-	});
-	const id = (cell: string) => key({ pageId: edit.pageId, shapeId: edit.shapeId, cell });
-	const source = createVisioCellEvaluator(graph, { check, glueShapes }, true);
-	// A size or pin whose formula cannot be followed here (a page sheet's cell, a container lookup)
-	// counts as the value it was saved and drawn with: where the edit changes it, the formula goes.
-	const unproven: string[] = [];
+	};
+	const { cells: graph, context } = indexReachedCells(roots, [own('Width')], options);
+	// The saved drawing: nothing is affected yet, so no cell is reported.
+	const source = createVisioCellEvaluator(
+		graph,
+		{ check, follow: true, affected: new Set() },
+		true,
+	);
+	// A size or pin whose formula reads what is not there counts as the value it was saved and
+	// drawn with: where the edit changes it, the formula goes.
 	for (const cellId of ['Width', 'Height', 'PinX', 'PinY'].map(id)) {
 		const item = graph.get(cellId);
 		if (!item?.formula) continue;
@@ -83,8 +95,6 @@ export function resizeVisioShapeAtAnchor(
 			const saved = { ...item, unsafe: false };
 			delete saved.formula;
 			graph.set(cellId, saved);
-			// It may read cells it does not name.
-			if (item.opaque) unproven.push(cellId);
 		}
 	}
 	const read = (name: string, fallback?: number): number =>
@@ -132,16 +142,6 @@ export function resizeVisioShapeAtAnchor(
 	)
 		fail('UNSUPPORTED_GEOMETRY_EDIT', 'Anchored geometry exceeds coordinate limits.');
 	const writes: Write[] = [];
-	const writable = (name: string) =>
-		editableCell(local.get(name), (reference) =>
-			source(
-				key({
-					pageId: edit.pageId,
-					shapeId: reference.shapeId ?? edit.shapeId,
-					cell: reference.cell,
-				}),
-			),
-		);
 	const unlocked = (name: string) => {
 		if (numeric(local.get(name), 0) !== 0)
 			fail('EDIT_PROTECTED_CELL', `${name} prevents this operation.`);
@@ -156,141 +156,82 @@ export function resizeVisioShapeAtAnchor(
 			writes.push({ name, value });
 		}
 	const changedDimensions = writes.map((write) => id(write.name));
-	const dimensionClosure = closure(graph, changedDimensions, check);
+	const follows = dependentCells(graph, changedDimensions, options);
 	for (const [name, value, old] of [
 		['PinX', geometry.pinX, pinX],
 		['PinY', geometry.pinY, pinY],
 	] as const)
+		// A pin that follows the size is held by its value. One that may read more than it names stays,
+		// and the recalculation refuses when it cannot prove that it still holds.
 		if (
 			!local.has(name) ||
 			!close(value, old) ||
-			(dimensionClosure.has(id(name)) && !guardedCell(local.get(name)))
+			(follows.has(id(name)) &&
+				!graph.get(id(name))?.opaque &&
+				!graph.get(id(name))?.keepCache &&
+				!guardedCell(local.get(name)))
 		) {
 			if (!close(value, old)) unlocked(name === 'PinX' ? 'LockMoveX' : 'LockMoveY');
 			replaceableCell(local.get(name));
 			writes.push({ name, value: close(value, old) ? old : value });
 		}
-	// A formula goes only with the value the edit changes; one that may follow the edit cannot stay.
-	for (const cellId of unproven)
-		if (
-			!writes.some(
-				(write) => id(write.name) === cellId && write.value !== numeric(local.get(write.name)),
-			)
-		)
-			fail(
-				'EDIT_UNSUPPORTED_DEPENDENCY',
-				'Dependent formulas would violate the requested anchor or dimensions.',
-			);
-	const projected = new Map(graph);
-	// The copy keeps the page names, so a reader on another page is recalculated too.
-	const options = { check, context: indexContext(graph)! };
-	const writeId = (write: Write) =>
-		key({ pageId: edit.pageId, shapeId: attribute(write.shape ?? shape, 'ID')!, cell: write.name });
-	const install = (write: Write): void => {
-		const owner = write.shape ?? shape,
-			ownerId = attribute(owner, 'ID')!;
-		const original = cells(owner).get(write.name);
-		const node = original
-			? (original.cloneNode(true) as Element)
-			: shape.ownerDocument!.createElementNS(shape.namespaceURI, 'Cell');
-		node.setAttribute('N', write.name);
-		node.setAttribute('V', String(write.value));
-		if (write.formula) node.setAttribute('F', write.formula);
-		else node.removeAttribute('F');
-		const cell: IndexedCell = {
-			pageId: edit.pageId,
-			shapeId: ownerId,
-			cell: write.name,
-			node,
-			unsafe: false,
-			unit: 'length',
-			dependencies: [],
-		};
-		if (write.formula) {
-			cell.formula = parseVisioFormula(write.formula);
-			cell.dependencies = analyzeVisioFormula(cell.formula).references.map((reference) =>
-				key({ pageId: edit.pageId, shapeId: reference.shapeId ?? ownerId, cell: reference.cell }),
-			);
-		}
-		projected.set(writeId(write), cell);
-	};
-	for (const write of writes) install(write);
-	const guardedPins: { name: string; value: number }[] = [];
 	for (const [name, dimension, old, oldDimension, next] of [
 		['LocPinX', 'Width', locX, width, geometry.locPinX],
 		['LocPinY', 'Height', locY, height, geometry.locPinY],
 	] as const) {
 		if ((dimension === 'Width' ? edit.width : edit.height) === oldDimension) continue;
-		if (guardedCell(local.get(name))) {
-			guardedPins.push({ name, value: next });
-		} else {
-			writable(name);
-			const write = { name, value: next, formula: `${dimension}*${old / oldDimension}` };
-			writes.push(write);
-			install(write);
-		}
+		// A guarded local pin stays, and must scale with the size on its own.
+		if (guardedCell(local.get(name))) continue;
+		editableCell(local.get(name), (reference) =>
+			source(referenceKey(reference, own(name), context)),
+		);
+		writes.push({ name, value: next, formula: `${dimension}*${old / oldDimension}` });
 	}
-	const projectedPins = createVisioCellEvaluator(projected, options);
-	for (const pin of guardedPins)
-		if (!close(projectedPins(id(pin.name)).value, pin.value))
-			fail(
-				'EDIT_PROTECTED_CELL',
-				'Guarded local pin does not scale proportionally with the requested dimension.',
-			);
 	const members = group && planGroupResize(group, roots, edit, source, check);
-	for (const write of members?.writes ?? []) {
-		writes.push(write);
-		install(write);
-	}
-	const affected = closure(projected, writes.map(writeId), check);
-	for (const name of ['Angle', 'FlipX', 'FlipY'])
-		if (affected.has(id(name)))
-			fail(
-				'UNSUPPORTED_GEOMETRY_EDIT',
-				'Anchored resizing cannot change dependent Angle or Flip formulas.',
-			);
-	for (const cellId of affected)
-		if (/^Field\./i.test(projected.get(cellId)!.cell))
-			fail(
-				'UNSUPPORTED_GEOMETRY_EDIT',
-				'Affected text fields need native display-cache regeneration.',
-			);
-	const evaluate = createVisioCellEvaluator(projected, options),
-		values = new Map<string, number>();
-	for (const cellId of affected) {
-		if (graph.has(cellId)) source(cellId);
-		values.set(cellId, evaluate(cellId).value);
-	}
-	for (const [name, expected] of [
-		['Width', edit.width],
-		['Height', edit.height],
-		['PinX', geometry.pinX],
-		['PinY', geometry.pinY],
-		['LocPinX', geometry.locPinX],
-		['LocPinY', geometry.locPinY],
-	] as const)
-		if (!close(projected.has(id(name)) ? evaluate(id(name)).value : read(name), expected))
-			fail(
-				'EDIT_UNSUPPORTED_DEPENDENCY',
-				'Dependent formulas would violate the requested anchor or dimensions.',
-			);
-	for (const [cellId, expected] of members?.expected ?? [])
-		if (!close(projected.has(cellId) ? evaluate(cellId).value : 0, expected))
-			fail(
-				'EDIT_UNSUPPORTED_DEPENDENCY',
-				'Dependent formulas would violate a resized group member pose.',
-			);
-	check();
-	for (const write of writes) setCell(write.shape ?? shape, write.name, write.value, write.formula);
-	const dirty = new Set([edit.pageId]);
-	for (const [cellId, value] of values) {
+	writes.push(...(members?.writes ?? []));
+	const changed = writes.map((write) => ({
+		...own(write.name),
+		shapeId: attribute(write.shape ?? shape, 'ID')!,
+	}));
+	// What follows from the edit must agree with its formula first: a stale drawing is not resized.
+	for (const cellId of dependentCells(graph, changed.map(key), options)) {
 		const item = graph.get(cellId);
-		if (!item?.node || !item.formula || writes.some((write) => writeId(write) === cellId)) continue;
-		if (attribute(item.node, 'V') !== String(value)) {
-			item.node.setAttribute('V', String(value));
-			dirty.add(item.pageId);
-		}
+		if (item && !item.keepCache) source(cellId);
+	}
+	const undo: (() => void)[] = [];
+	for (const { shape: owner = shape, name, value, formula } of writes) {
+		const before = cells(owner).get(name)?.cloneNode(true);
+		setCell(owner, name, value, formula);
+		const written = cells(owner).get(name)!;
+		undo.push(() => {
+			if (before) owner.replaceChild(before, written);
+			else owner.removeChild(written);
+		});
+	}
+	let pages: readonly string[];
+	try {
+		pages = recalculateVisioCells(roots, changed, {
+			...options,
+			retainFields: true,
+			expected: new Map([
+				...Object.entries({
+					Width: edit.width,
+					Height: edit.height,
+					PinX: geometry.pinX,
+					PinY: geometry.pinY,
+					LocPinX: geometry.locPinX,
+					LocPinY: geometry.locPinY,
+					Angle: angle,
+					FlipX: flipX,
+					FlipY: flipY,
+				}).map(([name, value]) => [id(name), value] as const),
+				...(members?.expected ?? []),
+			]),
+		});
+	} catch (error) {
+		for (const restore of undo) restore();
+		throw error;
 	}
 	for (const commit of members?.commits ?? []) commit();
-	return [...dirty];
+	return [...new Set([edit.pageId, ...pages])];
 }

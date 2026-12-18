@@ -1,5 +1,6 @@
 import { proveLocalGroupRotation, groupConnector } from './edit-group-rotation';
 import { resizeVisioShapeAtAnchor } from './edit-resize-anchor';
+import { key } from './edit-recalculate-index';
 import { executableCellFormula } from './cell-formula';
 import { editableTransformCell } from './edit-transform-formula';
 import { createRectangle, createEllipse, createLine } from './edit-shape-create';
@@ -48,6 +49,7 @@ import {
 	admitted,
 	protectedShape,
 	resizeGeometry,
+	transformCells,
 } from './edit-geometry-admission';
 
 export function applyGeometryEdit(
@@ -92,7 +94,7 @@ export function applyGeometryEdit(
 		return [...result];
 	};
 	if (edit.type === 'resize-shape' && edit.anchor)
-		return reroute(resizeVisioShapeAtAnchor(roots, document, edit, check, glueShapes));
+		return reroute(resizeVisioShapeAtAnchor(roots, document, edit, check, glueShapes, diagnostics));
 	const groupRotation = proveLocalGroupRotation(root, edit, check);
 	const changed: VisioCellKey[] = [];
 	let expected: { width: number; height: number; x: number; y: number } | undefined;
@@ -340,6 +342,17 @@ export function applyGeometryEdit(
 		lineEditShapes,
 		glueShapes,
 		groupRotationCells: groupRotation.angleCells,
+		// What stays of the resized shape's own size and pin must be known to still hold.
+		...(edit.type === 'resize-shape'
+			? {
+					expected: new Map(
+						transformCells.map((cell) => [
+							key({ pageId: edit.pageId, shapeId: edit.shapeId, cell }),
+							undefined,
+						]),
+					),
+				}
+			: {}),
 	});
 	const resultShape = admitted(
 		root,

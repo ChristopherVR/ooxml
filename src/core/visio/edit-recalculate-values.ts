@@ -75,17 +75,15 @@ export function createVisioCellEvaluator(
 		if (--steps < 0)
 			fail('LIMIT_FORMULA_STEPS', 'ShapeSheet dependency evaluation limit exceeded.');
 		const cached = values.get(id);
-		if (cached) return cached;
+		if (cached) {
+			if (options.unproven?.has(id)) unprove();
+			return cached;
+		}
 		if (active.has(id)) fail('EDIT_FORMULA_CYCLE', 'Affected ShapeSheet dependency cycle.');
 		if (active.size >= maxDepth)
 			fail('LIMIT_FORMULA_DEPTH', 'ShapeSheet dependency depth limit exceeded.');
 		const item = cells.get(id);
-		if (
-			options.follow &&
-			!verifyCaches &&
-			options.affected?.has(id) === false &&
-			(!item || item.unsafe)
-		) {
+		if (options.follow && options.affected?.has(id) === false && (!item || item.unsafe)) {
 			const input = inheritedInput(cells, id, item, options.check);
 			if (typeof input === 'string') return evaluate(input);
 			if (input) {
@@ -158,9 +156,13 @@ export function createVisioCellEvaluator(
 			attribute(item.node, 'U') ??
 				(item.unit === 'length' ? 'DL' : item.unit === 'angle' ? 'DA' : undefined),
 		);
+	/** Every cell being evaluated reads the one at hand. */
+	const unprove = () => active.forEach((id) => options.unproven?.add(id));
 	const reported = new Set<string>();
 	const stale = (id: string, item: IndexedCell) => {
-		if (reported.has(id) || !options.affected?.has(id)) return;
+		if (!options.affected?.has(id)) return;
+		unprove();
+		if (reported.has(id)) return;
 		reported.add(id);
 		const message = `Kept the cached value of ${item.cell} on shape ${item.shapeId || 'page'} (page ${item.pageId}): its formula cannot be evaluated here, so the value may be out of date until Visio recalculates it.`;
 		// Once per transaction: the same cell met again by a later command is not reported again.
@@ -244,7 +246,7 @@ export function createVisioCellEvaluator(
 			fail('EDIT_FORMULA_UNIT', 'Affected formula cache has incompatible units.');
 		if (!Number.isFinite(result.value) || Math.abs(result.value) > 1e9)
 			fail('EDIT_FORMULA_VALUE', 'Affected formula cache exceeds supported magnitude.');
-		if (verifyCaches && item.node) {
+		if (verifyCaches && item.node && !inherited) {
 			const cachedValue = visioFormulaCachedValue(attribute(item.node, 'V') ?? '', declared);
 			const cacheSerial =
 				item.formula && declared?.toUpperCase() === 'DATE'

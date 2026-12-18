@@ -3,7 +3,7 @@ import { related, visioXml } from './parts';
 import { attribute, children } from './sheet';
 import { readPageQualifier } from './formula-page-qualifier';
 import type { VisioFormulaReference } from './formula';
-import { fail } from './package-common';
+import { fail, VisioPackageError } from './package-common';
 import { editMaxCells } from './memory-budget';
 
 /**
@@ -112,7 +112,11 @@ export function resolveVisioPage(
 }
 
 /** A reference to another page or the document that cannot be followed here. */
-export class UnresolvedReference extends Error {}
+export class UnresolvedReference extends VisioPackageError {
+	constructor(message: string) {
+		super('EDIT_UNSUPPORTED_DEPENDENCY', message);
+	}
+}
 
 const key = (cell: { pageId: string; shapeId: string; cell: string }) =>
 	`${cell.pageId}\0${cell.shapeId}\0${cell.cell.toLowerCase()}`;

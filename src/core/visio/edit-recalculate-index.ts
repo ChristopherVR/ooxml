@@ -39,6 +39,7 @@ export {
 	isBooleanLiteral,
 	key,
 	parseKey,
+	sameMeasure,
 	type IndexedCell,
 	type VisioCellKey,
 	type VisioRecalculationOptions,

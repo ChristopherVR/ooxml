@@ -17,6 +17,7 @@ import {
 	type InstanceSheet,
 } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
+import { sameMeasure } from './edit-recalculate-types';
 import { visioFormulaCachedValue } from './formula';
 import { fail, VisioPackageError } from './package-common';
 import { attribute, children } from './sheet';
@@ -136,9 +137,6 @@ export async function assertGroupMemberLayersUnlocked(
 	}
 }
 
-const close = (a: number, b: number) =>
-	Math.abs(a - b) <= 1e-10 * Math.max(1, Math.abs(a), Math.abs(b));
-
 /** A cell in effect over the master, as a number. */
 export function instanceNumber(inst: GroupMemberInstance, name: string, fallback?: number): number {
 	const item = inst.sheet.byName.get(name.toLowerCase());
@@ -212,7 +210,7 @@ export function planInstanceMember(
 	}
 	for (const [name, expected] of expectedLocPin) {
 		const written = writes.find((write) => write.cell === cell(name));
-		if (!written || !close(written.value, expected))
+		if (!written || !sameMeasure(written.value, expected))
 			fail(
 				'EDIT_UNSUPPORTED_DEPENDENCY',
 				'A stencil member places its pin with a formula that does not follow the group scaling.',
