@@ -991,6 +991,7 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `view.presentationViews`            | Presentation Views           |
 | `view.masterViews`                  | Master Views                 |
 | `view.show`                         | Show                         |
+| `view.colorGrayscale`               | Color/Grayscale              |
 | `view.zoom`                         | Zoom                         |
 | `view.window`                       | Window                       |
 | `help.help`                         | Help                         |
@@ -1252,6 +1253,9 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `view.show.selectionPane`                         | Selection Pane                                                                |
 | `view.show.eyedropper`                            | Eyedropper                                                                    |
 | `view.show.notes`                                 | Notes                                                                         |
+| `view.colorGrayscale.color`                       | Color                                                                         |
+| `view.colorGrayscale.grayscale`                   | Grayscale                                                                     |
+| `view.colorGrayscale.blackAndWhite`               | Black and White                                                               |
 | `view.zoom.zoom`                                  | Zoom                                                                          |
 | `view.zoom.fitToWindow`                           | Fit to Window                                                                 |
 | `view.window.templateEditing`                     | Edit template elements                                                        |
