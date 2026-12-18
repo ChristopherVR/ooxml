@@ -44,12 +44,12 @@ export class ViewerIssues {
 	) {
 		this.pane = new IssuesPane(root);
 		this.#own = new OwnRules(controller);
-		this.ruleSets = new OwnRuleSets(root, controller, (edit, success) =>
+		const apply = (edit: VisioEdit, success: string) =>
 			this.run(async () => {
 				await this.controller.applyEdits([edit]);
 				if (this.#checked) this.check();
-			}, success),
-		);
+			}, success);
+		this.ruleSets = new OwnRuleSets(root, controller, apply, announce);
 		this.pane.label(this.#t);
 	}
 	get host(): HTMLElement {

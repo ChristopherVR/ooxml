@@ -53,7 +53,7 @@ export function buildProcessPanel(doc: Document, panel: HTMLElement): void {
 						{
 							id: 'import-rules',
 							label: 'Import Rules From',
-							unsupported: 'Copying rule sets from another drawing is not built yet.',
+							action: review('import-rules'),
 						},
 					],
 				}),

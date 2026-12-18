@@ -40,7 +40,7 @@ it('enables comments, reports, checks and subprocess commands honestly', async (
 	expect(view.button('spelling').title).toMatch(/browser spell checker/);
 	expect(view.button('thesaurus').disabled).toBe(true);
 	expect(view.button('thesaurus').title).toMatch(/No thesaurus dictionary/);
-	expect(view.button('import-rules').title).toMatch(/not built yet/);
+	expect(view.button('import-rules').disabled).toBe(false);
 	expect(view.button('ignore-issue').disabled).toBe(true);
 	for (const id of ['create-new', 'create-from-selection', 'link-existing'])
 		expect(view.button(id).disabled, id).toBe(true);
@@ -53,6 +53,8 @@ it('enables comments, reports, checks and subprocess commands honestly', async (
 	expect(readOnly.button('new-comment').disabled).toBe(true);
 	expect(readOnly.button('new-comment').title).toMatch(/Open a .vsdx file/);
 	expect(readOnly.button('shape-reports').disabled).toBe(false);
+	expect(readOnly.button('import-rules').disabled).toBe(true);
+	expect(readOnly.button('import-rules').title).toMatch(/for editing/);
 	readOnly.dispose();
 });
 

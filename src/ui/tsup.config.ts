@@ -130,7 +130,6 @@ export default defineConfig([
 			'parse-worker': 'src/visio/parse-worker.ts',
 			'clipboard-worker': 'src/visio/clipboard-worker.ts',
 			'stencil-worker': 'src/visio/stencil-worker.ts',
-			'rules-worker': 'src/visio/rules-worker.ts',
 			'xlsx-open-worker': 'src/xlsx/xlsx-open-worker.ts',
 			'xlsx-picture-compress-worker': 'src/xlsx/xlsx-picture-compress-worker.ts',
 			'mailings-recipient-worker': 'src/docx/mailings/mailings-recipient-worker.ts',
@@ -168,6 +167,22 @@ export default defineConfig([
 		treeshake: true,
 		platform: 'browser',
 		external: [...external, 'ooxml-ui/bindings'],
+		esbuildOptions(options) {
+			options.minifySyntax = true;
+		},
+	},
+	{
+		// Built apart: it shares nothing with the other entries, so none is split or grows for it.
+		entry: { 'rules-worker': 'src/visio/rules-worker.ts' },
+		outDir: 'dist',
+		tsconfig: 'tsconfig.build.json',
+		format: ['esm'],
+		dts: false,
+		splitting: false,
+		clean: false,
+		treeshake: true,
+		platform: 'browser',
+		external,
 		esbuildOptions(options) {
 			options.minifySyntax = true;
 		},

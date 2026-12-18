@@ -86,6 +86,7 @@ export type VisioReviewCommand =
 	| 'issues-window'
 	| 'ignore-issue'
 	| 'rule-set'
+	| 'import-rules'
 	| 'subprocess-new'
 	| 'subprocess-existing'
 	| 'subprocess-selection';

@@ -55,6 +55,8 @@ export class ViewerReview {
 			case 'rule-set':
 				if (action.ruleSet) this.issues.toggleRuleSet(action.ruleSet);
 				return;
+			case 'import-rules':
+				return this.issues.ruleSets.importFrom();
 			case 'subprocess-new':
 				return this.subprocess.start('new');
 			case 'subprocess-existing':

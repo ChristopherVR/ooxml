@@ -1529,8 +1529,9 @@ Review > Shape Reports 列出当前页面或每个前景页面的形状（页面
 Process > Check Diagram 运行此查看器自己的通用规则：仅一端粘合的连接线、命名类似连接线但两端都未粘合的形状、
 两端粘合到同一形状的连接线、完全位于页面之外的形状、恰好叠放在另一形状上的形状，以及没有文本且不绘制任何内容的形状，
 这些规则分为 Connectivity、Placement 和 Content 规则集，由 Rules to Check 开启和关闭。Issues 窗口列出它们；选择其中一项会选中对应的形状。
-Ignore This Issue 仅在本次会话中隐藏所选问题：Visio 把已忽略的问题保存在文档的 `Validation` 元素及其自己的规则集中，
-此查看器既不评估它们（Import Rules From 保持禁用），也不写入它们。Flowchart、BPMN 和其他内置的 Visio 规则集没有重现。
+随后运行绘图自带的规则集（`visio/validation.xml`）：计算 RuleFilter 和 RuleTest；无法计算的规则会标为未检查，绝不会标为通过。
+在可编辑的绘图中，发现的问题以及用 Ignore This Issue 或 Ignore Rule 忽略的内容会按 Visio 的方式保存。
+Import Rules From 会复制另一绘图的规则集。不提供 Visio 内置的 Flowchart 规则集；由 Visio 代码检查的 BPMN 规则会标为未检查。
 
 Process > Create New 会在当前页面之后插入一个页面，并用页面超链接把所选形状链接到该页面；Create from Selection 会把所选顶层形状移到新页面
 （位置不变），并以一个标有页面名称并链接到该页面的矩形替换它们；Link to Existing 会把所选形状链接到另一个页面。

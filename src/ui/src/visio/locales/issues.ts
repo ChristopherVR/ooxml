@@ -52,6 +52,11 @@ const en = {
 	'Check Diagram no longer uses {name}.': 'Check Diagram no longer uses {name}.',
 	'Open the drawing for editing to change its rule sets.':
 		'Open the drawing for editing to change its rule sets.',
+	'{file} is too large to open.': '{file} is too large to open.',
+	'{file} could not be read.': '{file} could not be read.',
+	'Imported the rule sets of {file}.': 'Imported the rule sets of {file}.',
+	'Import Rules From: copy the rule sets of another drawing':
+		'Import Rules From: copy the rule sets of another drawing',
 };
 type Strings = Record<keyof typeof en, string>;
 
@@ -106,6 +111,11 @@ const de: Strings = {
 	'Check Diagram no longer uses {name}.': '„Diagramm überprüfen“ verwendet {name} nicht mehr.',
 	'Open the drawing for editing to change its rule sets.':
 		'Öffnen Sie die Zeichnung zum Bearbeiten, um ihre Regelsätze zu ändern.',
+	'{file} is too large to open.': '{file} ist zu groß zum Öffnen.',
+	'{file} could not be read.': '{file} konnte nicht gelesen werden.',
+	'Imported the rule sets of {file}.': 'Die Regelsätze von {file} wurden importiert.',
+	'Import Rules From: copy the rule sets of another drawing':
+		'Regeln importieren aus: Regelsätze einer anderen Zeichnung kopieren',
 };
 
 const es: Strings = {
@@ -157,6 +167,11 @@ const es: Strings = {
 	'Check Diagram no longer uses {name}.': 'Comprobar diagrama ya no usa {name}.',
 	'Open the drawing for editing to change its rule sets.':
 		'Abra el dibujo para editarlo y cambiar sus conjuntos de reglas.',
+	'{file} is too large to open.': '{file} es demasiado grande para abrirlo.',
+	'{file} could not be read.': 'No se pudo leer {file}.',
+	'Imported the rule sets of {file}.': 'Se importaron los conjuntos de reglas de {file}.',
+	'Import Rules From: copy the rule sets of another drawing':
+		'Importar reglas desde: copiar los conjuntos de reglas de otro dibujo',
 };
 
 const fr: Strings = {
@@ -210,6 +225,11 @@ const fr: Strings = {
 	'Check Diagram no longer uses {name}.': 'Vérifier le diagramme n’utilise plus {name}.',
 	'Open the drawing for editing to change its rule sets.':
 		'Ouvrez le dessin en modification pour changer ses ensembles de règles.',
+	'{file} is too large to open.': '{file} est trop volumineux pour être ouvert.',
+	'{file} could not be read.': 'Impossible de lire {file}.',
+	'Imported the rule sets of {file}.': 'Les ensembles de règles de {file} ont été importés.',
+	'Import Rules From: copy the rule sets of another drawing':
+		'Importer les règles depuis : copier les ensembles de règles d’un autre dessin',
 };
 
 const zhCN: Strings = {
@@ -257,6 +277,10 @@ const zhCN: Strings = {
 	'Check Diagram uses {name}.': '“检查图表”使用 {name}。',
 	'Check Diagram no longer uses {name}.': '“检查图表”不再使用 {name}。',
 	'Open the drawing for editing to change its rule sets.': '请打开绘图进行编辑以更改其规则集。',
+	'{file} is too large to open.': '{file} 太大，无法打开。',
+	'{file} could not be read.': '无法读取 {file}。',
+	'Imported the rule sets of {file}.': '已导入 {file} 的规则集。',
+	'Import Rules From: copy the rule sets of another drawing': '导入规则自：复制另一绘图的规则集',
 };
 
 export const VISIO_ISSUES_STRINGS = { en, de, es, fr, 'zh-CN': zhCN } satisfies Record<

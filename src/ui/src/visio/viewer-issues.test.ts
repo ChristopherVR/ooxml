@@ -135,6 +135,47 @@ it("lists the drawing's own rule sets in Rules to Check and switches them off", 
 	view.dispose();
 });
 
+it('imports the rule sets of another drawing, replacing those with the same name', async () => {
+	const view = await setup();
+	await view.checked();
+	view.press('import-rules');
+	const input = view.root.querySelector<HTMLInputElement>('[data-import-rules]')!;
+	const choose = async (bytes: Uint8Array, name: string) => {
+		const said = view.feedback.length;
+		const file = new File([Uint8Array.from(bytes)], name);
+		Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+		input.dispatchEvent(new Event('change'));
+		await vi.waitFor(() => expect(view.feedback.length).toBeGreaterThan(said));
+		await view.done();
+	};
+	const other = filterRules(['FALSE']);
+	other.ruleSets![0]!.nameU = 'SET';
+	other.ruleSets![0]!.name = 'House rules';
+	await choose(await drawingWithValidation(other), 'house.vsdx');
+	expect(view.feedback).toContain('Imported the rule sets of house.vsdx.');
+	await vi.waitFor(() =>
+		expect(view.button('own-rule-set-2')?.getAttribute('label')).toBe('House rules'),
+	);
+	expect(view.button('own-rule-set-1')).toBeNull();
+	// The replaced set took its issues with it, and the copy was checked at once.
+	await vi.waitFor(() => expect(view.summary()).not.toMatch(/Checking/));
+	expect(view.own()).toHaveLength(0);
+	const before = view.controller.documentGeneration;
+	// An edit the core refuses is reported by the viewer's status bar.
+	Object.defineProperty(input, 'files', {
+		configurable: true,
+		value: [new File([Uint8Array.from(view.bytes)], 'plain.vsdx')],
+	});
+	input.dispatchEvent(new Event('change'));
+	await vi.waitFor(() =>
+		expect(view.controller.state.edit.error?.message).toBe(
+			'The drawing has no rule sets to import.',
+		),
+	);
+	expect(view.controller.documentGeneration).toBe(before);
+	view.dispose();
+});
+
 it('only lists what it finds in a read-only drawing', async () => {
 	const view = await setup();
 	view.controller.canEdit = false;

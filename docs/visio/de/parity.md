@@ -1012,8 +1012,7 @@ Weiterhin deaktiviert, mit je einem schlichten Satz:
   wurde nicht aufgezeichnet, daher gibt es keine ehrliche Bearbeitung des Alternativtexts, die dazu
   passt), die Registerkarte Tabs des Dialogs Text, Data Graphics Position, Configure und Auto Space,
   Data Graphic Fields, Advanced Data Graphics und Link Data.
-- Keine mitgelieferten Daten oder kein Codec: Review > Thesaurus und CAD Drawing,
-  Import Rules From.
+- Keine mitgelieferten Daten oder kein Codec: Review > Thesaurus und CAD Drawing.
 - In einem Browser-Editor nicht möglich: SharePoint Workflow, New Window, Arrange All, Cascade, Switch
   Windows, Macros, Add-Ons und Ink.
 

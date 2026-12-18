@@ -84,8 +84,6 @@ export const frText: Readonly<Record<string, string>> = {
 	'Rows are linked by dragging them from the External Data window; the linking wizard is not built yet.':
 		"Les lignes se lient en les faisant glisser depuis la fenêtre Données externes ; l'assistant de liaison n'est pas encore disponible.",
 	'The viewer shows one drawing window.': 'La visionneuse affiche une seule fenêtre de dessin.',
-	'Copying rule sets from another drawing is not built yet.':
-		"La copie d'ensembles de règles depuis un autre dessin n'est pas encore disponible.",
 	'Bottom Right': 'En bas à droite',
 	Bottom: 'En bas',
 	'Bottom Left': 'En bas à gauche',

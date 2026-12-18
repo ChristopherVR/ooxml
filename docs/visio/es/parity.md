@@ -928,8 +928,7 @@ Siguen deshabilitados, con una frase simple cada uno:
   así que no hay una edición Alt Text honesta con la que emparejarlo),
   la pestaña Tabs del cuadro de diálogo Text, Data Graphics Position, Configure y Auto Space,
   Data Graphic Fields, Advanced Data Graphics y Link Data.
-- Sin datos ni códec incluidos: Review > Thesaurus y CAD Drawing,
-  Import Rules From.
+- Sin datos ni códec incluidos: Review > Thesaurus y CAD Drawing.
 - No es posible en un editor de navegador: SharePoint Workflow, New Window, Arrange
   All, Cascade, Switch Windows, Macros, Add-Ons e Ink.
 
@@ -1604,11 +1603,12 @@ pegados a la misma forma por ambos extremos, formas totalmente fuera de la pági
 apiladas exactamente sobre otra forma, y formas sin texto que no dibujan nada,
 agrupadas en los conjuntos de reglas Connectivity, Placement y Content que Rules to Check
 activa y desactiva. La ventana Issues las lista; al elegir una se selecciona la forma.
-Ignore This Issue oculta el problema seleccionado solo durante la sesión: Visio guarda los problemas
-ignorados en el elemento `Validation` del documento con sus propios conjuntos de reglas,
-que este visor ni evalúa (Import Rules From sigue deshabilitado) ni
-escribe. Los conjuntos de reglas integrados de Visio Flowchart, BPMN y otros no se
-reproducen.
+Los conjuntos de reglas propios del dibujo (`visio/validation.xml`) se ejecutan después: se evalúan
+RuleFilter y RuleTest, y una regla que no se puede calcular aparece como no comprobada, nunca como
+superada. En un dibujo editable, los problemas encontrados y lo que se omite con Ignore This Issue o
+Ignore Rule se guardan como los guarda Visio. Import Rules From copia los conjuntos de reglas de otro
+dibujo. El conjunto Flowchart integrado en Visio no se ofrece, y las reglas BPMN, que comprueba código
+de Visio, aparecen como no comprobadas.
 
 Process > Create New inserta una página después de la página actual y vincula la
 forma seleccionada a ella con un hipervínculo de página; Create from Selection mueve las

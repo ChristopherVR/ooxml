@@ -79,8 +79,6 @@ export const esText: Readonly<Record<string, string>> = {
 	'Rows are linked by dragging them from the External Data window; the linking wizard is not built yet.':
 		'Las filas se vinculan arrastrándolas desde la ventana Datos externos; el asistente de vinculación aún no está disponible.',
 	'The viewer shows one drawing window.': 'El visor muestra una sola ventana de dibujo.',
-	'Copying rule sets from another drawing is not built yet.':
-		'Copiar conjuntos de reglas de otro dibujo aún no está disponible.',
 	'Bottom Right': 'Abajo a la derecha',
 	Bottom: 'Abajo',
 	'Bottom Left': 'Abajo a la izquierda',

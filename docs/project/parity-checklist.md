@@ -4439,7 +4439,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       another language, glue between two lines, cells the file leaves out, and rules an add-in
       checks by code (BPMN). Check Diagram runs them and saves their issues, ignored issues and
       ignored rules as Visio does (`visio/edit-validation.test.ts`, `viewer-issues.test.ts` in
-      `ooxml-ui`). Import Rules From stays disabled.
+      `ooxml-ui`), and Import Rules From copies the rule sets of another drawing. Visio's built-in
+      Flowchart rule set is not offered.
 
 ### Editing and behaviour
 
@@ -4708,8 +4709,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [x] **P1** Insert > Get Add-ins opens the shared Office Add-ins dialog; the Marketplace handoff
       is available when the host enables it (2026-11-27).
 - [ ] **P1** Local add-in manifests cannot be installed in Visio; the controls say why.
-- [ ] **P2** Disabled: CAD Drawing, Object, Thesaurus, Ink, Import Rules From,
-      SharePoint Workflow, the Window group, Macros and Add-Ons.
+- [ ] **P2** Disabled: CAD Drawing, Object, Thesaurus, Ink, SharePoint Workflow,
+      the Window group, Macros and Add-Ons.
 
 ## Review history
 

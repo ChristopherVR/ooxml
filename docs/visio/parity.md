@@ -1287,8 +1287,7 @@ Still disabled, with one plain sentence each:
   text was not recorded, so there is no honest Alt Text edit to pair it with),
   the Text dialog's Tabs tab, Data Graphics Position, Configure and Auto Space,
   Data Graphic Fields, Advanced Data Graphics and Link Data.
-- No bundled data or codec: Review > Thesaurus and CAD Drawing,
-  Import Rules From.
+- No bundled data or codec: Review > Thesaurus and CAD Drawing.
 - Not possible in a browser editor: SharePoint Workflow, New Window, Arrange
   All, Cascade, Switch Windows, Macros, Add-Ons and Ink.
 
@@ -2032,8 +2031,15 @@ rules that were not checked or are ignored stay, and content this viewer does
 not know stays in the part. Ignore This Issue, Ignore Rule and their opposites
 in the Issues window write Visio's Ignored flags, and Rules to Check lists the
 drawing's rule sets and writes Enabled. Issues of the generic rules, and any
-issue of a read-only drawing, are ignored for the session only. Import Rules
-From is disabled, and Visio's built-in Flowchart rule set is not offered.
+issue of a read-only drawing, are ignored for the session only.
+Import Rules From copies every rule set of another .vsdx drawing as Visio's
+[AddCopy](https://learn.microsoft.com/en-us/office/vba/api/visio.validationrulesets.addcopy)
+does: one with the same name (in any case) replaces the drawing's own and takes
+its issues away, a switched off set stays off, and neither issues nor ignored
+rules are copied (compared with a file Visio 16 saved,
+`visio/edit-validation.test.ts`). Attributes and elements of the other file's
+rule sets that this viewer does not know are not copied. Visio's built-in
+Flowchart rule set is not offered.
 
 Process > Create New inserts a page after the current page and links the
 selected shape to it with a page hyperlink; Create from Selection moves the

@@ -82,8 +82,6 @@ export const deText: Readonly<Record<string, string>> = {
 	'Rows are linked by dragging them from the External Data window; the linking wizard is not built yet.':
 		'Zeilen werden verknüpft, indem sie aus dem Fenster „Externe Daten“ gezogen werden; der Verknüpfungs-Assistent ist noch nicht verfügbar.',
 	'The viewer shows one drawing window.': 'Der Viewer zeigt ein Zeichnungsfenster.',
-	'Copying rule sets from another drawing is not built yet.':
-		'Das Kopieren von Regelsätzen aus einer anderen Zeichnung ist noch nicht umgesetzt.',
 	'Bottom Right': 'Unten rechts',
 	Bottom: 'Unten',
 	'Bottom Left': 'Unten links',

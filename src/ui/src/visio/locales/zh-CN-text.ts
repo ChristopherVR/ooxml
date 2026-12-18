@@ -73,7 +73,6 @@ export const zhCNText: Readonly<Record<string, string>> = {
 	'Rows are linked by dragging them from the External Data window; the linking wizard is not built yet.':
 		'通过从“外部数据”窗口拖动行来链接；尚未提供链接向导。',
 	'The viewer shows one drawing window.': '查看器只显示一个绘图窗口。',
-	'Copying rule sets from another drawing is not built yet.': '尚不支持从其他绘图复制规则集。',
 	'Bottom Right': '右下',
 	Bottom: '下',
 	'Bottom Left': '左下',

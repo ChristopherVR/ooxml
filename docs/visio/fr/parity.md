@@ -931,8 +931,7 @@ Toujours désactivés, avec une phrase simple chacun :
   de remplacement d'une forme n'a pas été consignée, il n'y a donc pas de véritable modification Alt Text à lui associer),
   l'onglet Tabs de la boîte de dialogue Texte, Data Graphics Position, Configure et Auto Space,
   Data Graphic Fields, Advanced Data Graphics et Link Data.
-- Aucune donnée ni aucun codec fourni : Review > Thesaurus et CAD Drawing,
-  Import Rules From.
+- Aucune donnée ni aucun codec fourni : Review > Thesaurus et CAD Drawing.
 - Impossible dans un éditeur de navigateur : SharePoint Workflow, New Window, Arrange
   All, Cascade, Switch Windows, Macros, Add-Ons et Ink.
 
@@ -1607,11 +1606,12 @@ collés à la même forme aux deux extrémités, formes entièrement hors de la 
 empilées exactement sur une autre forme, et formes sans texte qui ne dessinent rien,
 regroupées en jeux de règles Connectivity, Placement et Content que Rules to Check
 active et désactive. La fenêtre Issues les liste ; en choisir une sélectionne la forme.
-Ignore This Issue masque le problème sélectionné pour la session uniquement : Visio conserve les
-problèmes ignorés dans l'élément `Validation` du document avec ses propres jeux de règles,
-que ce visualiseur n'évalue pas (Import Rules From reste désactivé) et
-n'écrit pas. Les jeux de règles Flowchart, BPMN et autres jeux intégrés de Visio ne sont pas
-reproduits.
+Les jeux de règles propres au dessin (`visio/validation.xml`) s'exécutent ensuite : RuleFilter et
+RuleTest sont évalués, et une règle qui ne peut pas être calculée est signalée comme non vérifiée,
+jamais comme respectée. Dans un dessin modifiable, les problèmes trouvés et ce que l'on ignore avec
+Ignore This Issue ou Ignore Rule sont enregistrés comme le fait Visio. Import Rules From copie les jeux
+de règles d'un autre dessin. Le jeu Flowchart intégré à Visio n'est pas proposé, et les règles BPMN,
+que Visio vérifie par du code, sont signalées comme non vérifiées.
 
 Process > Create New insère une page après la page courante et lie la
 forme sélectionnée à celle-ci par un lien hypertexte de page ; Create from Selection déplace les
