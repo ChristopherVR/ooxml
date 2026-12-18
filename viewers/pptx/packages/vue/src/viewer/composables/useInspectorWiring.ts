@@ -1,4 +1,4 @@
-import { motionPathFor, setMotionPath } from 'ooxml-ui/pptx';
+import { motionPathFor, planFormatFanOut, setMotionPath } from 'ooxml-ui/pptx';
 /**
  * useInspectorWiring: what the right-hand property inspector sees, and where
  * its patches are written back to.
@@ -40,6 +40,8 @@ export interface UseInspectorWiringResult {
 	inspectorElement: ComputedRef<PptxElement | undefined>;
 	/** `inspectorElement` augmented with this element's slide-level animations. */
 	inspectorElementForPanels: ComputedRef<PptxElement | undefined>;
+	/** Every selected element, primary first: what the Format pane formats. */
+	inspectorSelection: ComputedRef<PptxElement[]>;
 	onInspectorUpdate: (patch: Partial<PptxElement>) => void;
 	/**
 	 * The panels' live preview channel (`InspectorPreviewKey`): a frame on an
@@ -60,8 +62,9 @@ export function useInspectorWiring(options: UseInspectorWiringOptions): UseInspe
 		selectedElements.value.length === 1 ? selectedElements.value[0] : undefined,
 	);
 
+	// The Format pane formats the primary element of a multi-selection too.
 	const inspectorElementForPanels = computed<PptxElement | undefined>(() => {
-		const el = inspectorElement.value;
+		const el = selectedElements.value[0];
 		if (!el) {
 			return undefined;
 		}
@@ -91,7 +94,7 @@ export function useInspectorWiring(options: UseInspectorWiringOptions): UseInspe
 	}
 
 	function onInspectorUpdate(patch: Partial<PptxElement>): void {
-		const el = inspectorElement.value;
+		const el = selectedElements.value[0];
 		if (!el) {
 			return;
 		}
@@ -107,6 +110,11 @@ export function useInspectorWiring(options: UseInspectorWiringOptions): UseInspe
 			return;
 		}
 		options.updateElement(el.id, patch);
+		// The rest of the selection follows without a snapshot of its own, so the
+		// whole edit is the one undo step the primary's write recorded.
+		for (const entry of planFormatFanOut(el, patch, selectedElements.value)) {
+			options.previewElement(entry.id, entry.patch);
+		}
 	}
 
 	const inspectorPreview: InspectorPreview = {
@@ -130,6 +138,7 @@ export function useInspectorWiring(options: UseInspectorWiringOptions): UseInspe
 	return {
 		inspectorElement,
 		inspectorElementForPanels,
+		inspectorSelection: selectedElements,
 		onInspectorUpdate,
 		inspectorPreview,
 		writeSlideAnimations,

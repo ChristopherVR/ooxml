@@ -3716,11 +3716,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       whole table (all five bindings). Open: the ribbon formats whole cells, not the text selected
       inside a cell.
 - [ ] **P2** Format pane: the Properties tab shows selection-aware collapsible sections in all five
-      bindings, and Format Shape, Size and Position and Alt Text open it on their section. Open: a
-      multi-selection shows only a section-level "Mixed" badge (no per-field mixed values) and
-      edits apply to the primary element only; Vue shows the slide inspector for
-      multi-selections; tables have no table-wide Font/Paragraph section; section reordering is
-      visual only (tab order unchanged).
+      bindings, and Format Shape, Size and Position and Alt Text open it on their section. With
+      several elements selected an edit reaches every unlocked element that supports the field, as
+      one undo step, in all five bindings (`planFormatFanOut` in `render/inspector/format-fan-out.ts`;
+      only the fields the edit changed travel, so position and size do not collapse). Open: a
+      multi-selection shows only a section-level "Mixed" badge (no per-field mixed values), and
+      typing the primary's own value into a field the others disagree on changes nothing; tables
+      have no table-wide Font/Paragraph section; section reordering is visual only (tab order
+      unchanged).
 - [ ] **P2** Format Shape > Fill: the six kinds (no fill, solid, gradient, picture, pattern, slide
       background) are one shared section in all five bindings, and a slide background fill saves
       as `useBgFill`. Newly switched shapes and loaded solid or gradient background fills follow the current slide background live.

@@ -51,6 +51,8 @@ const props = defineProps<{
 	inspectorOpen: boolean;
 	onCloseInspector: () => void;
 	inspectorElement: PptxElement | undefined;
+	/** Every selected element, primary first. */
+	inspectorSelection?: readonly PptxElement[];
 	activeSlide: PptxSlide | undefined;
 	slideCount: number;
 	authorName: string;
@@ -103,6 +105,7 @@ const signaturesAvailable = computed(() => isDialogAvailable(customization.value
 		v-if="canEdit && !isMobile && inspectorOpen && inspectorVisible"
 		:deck="deck"
 		:element="inspectorElement"
+		:selection="inspectorSelection"
 		:active-slide="activeSlide"
 		:can-edit="canEdit"
 		:edit-template-mode="editTemplateMode"

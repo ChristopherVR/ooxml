@@ -54,6 +54,8 @@ const props = defineProps<{
 	keyboardInset: number;
 	/** The single selected element, already augmented with its slide animations. */
 	inspectorElement: PptxElement | undefined;
+	/** Every selected element, primary first. */
+	inspectorSelection?: readonly PptxElement[];
 	authorName: string;
 	/**
 	 * The deck's notes master, when loaded. Threaded into the notes sheet's
@@ -152,6 +154,7 @@ function panelVisible(panel: ViewerPanelId): boolean {
 			mobile
 			:deck="deck"
 			:element="inspectorElement"
+			:selection="inspectorSelection"
 			:active-slide="activeSlide"
 			:can-edit="canEdit"
 			:edit-template-mode="editTemplateMode"

@@ -36,6 +36,8 @@ const props = defineProps<{
 	mobile?: boolean;
 	/** The single selected element, already augmented with its slide animations. */
 	element: PptxElement | undefined;
+	/** Every selected element, primary first (a multi-selection formats together). */
+	selection?: readonly PptxElement[];
 	activeSlide: PptxSlide | undefined;
 	canEdit: boolean;
 	editTemplateMode?: boolean;
@@ -76,6 +78,7 @@ const regionContext = computed(() => region.context(props.onClose));
 		v-else-if="element"
 		:mobile="mobile"
 		:element="element"
+		:selection="selection"
 		:can-edit="canEdit"
 		:slide-count="slideCount"
 		:media-data-urls="deck.mediaDataUrls.value"
