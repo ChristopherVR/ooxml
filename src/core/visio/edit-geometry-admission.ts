@@ -8,6 +8,7 @@ import { fail } from './package-common';
 import {
 	analyzeVisioFormula,
 	evaluateVisioFormula,
+	parseVisioFormula,
 	visioFormulaCachedValue,
 	type VisioFormulaReference,
 	type VisioFormulaValue,
@@ -55,6 +56,28 @@ export function editableCell(
 		formula,
 		resolve ?? (() => fail('UNSUPPORTED_GEOMETRY_EDIT', 'Unexpected formula dependency.')),
 	);
+}
+/**
+ * A cell that a plain edit overwrites with a constant. Visio drops whatever formula the cell had,
+ * including references to other sheets and functions this editor cannot run; only a `GUARD` around
+ * the whole formula keeps it, and `SETATREF` sends the value to another cell (measured on Visio 16
+ * with `Shape.SetCenter` and `Shape.Resize`). The old formula goes, so it needs no evaluation:
+ * the cells that read this one are recalculated from the new value.
+ */
+export function replaceableCell(node: Element | undefined): void {
+	if (!node) return;
+	if (node.hasAttribute('E')) fail('UNSUPPORTED_GEOMETRY_EDIT', 'Cannot overwrite an error cell.');
+	const source = attribute(node, 'F');
+	if (source === 'Inh')
+		fail('EDIT_PROTECTED_CELL', 'Inherited transform formulas cannot be overwritten.');
+	const formula = executableCellFormula(source);
+	if (!formula) return;
+	const ast = parseVisioFormula(formula, { qualified: true });
+	if (
+		(ast.kind === 'call' && ast.name === 'GUARD') ||
+		analyzeVisioFormula(ast).dynamicCalls.some((name) => name.startsWith('SETATREF'))
+	)
+		fail('EDIT_PROTECTED_CELL', 'GUARD and SETATREF cells cannot be overwritten.');
 }
 export const isLineSheet = (local: ReadonlyMap<string, Element>): boolean =>
 	['BeginX', 'BeginY', 'EndX', 'EndY'].some((name) => local.has(name)) ||

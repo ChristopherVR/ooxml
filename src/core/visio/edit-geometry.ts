@@ -40,8 +40,8 @@ import {
 } from './edit-line-move';
 import {
 	numeric,
-	editableCell,
 	guardedCell,
+	replaceableCell,
 	setCell,
 	cells,
 	isLineSheet,
@@ -272,7 +272,7 @@ export function applyGeometryEdit(
 					)
 						continue;
 					unlocked(lock);
-					editableCell(local.get(name));
+					replaceableCell(local.get(name));
 					setCell(shape, name, value);
 					add(name);
 				}
@@ -321,7 +321,7 @@ export function applyGeometryEdit(
 			] as const) {
 				if (numeric(local.get(name)) === value) continue;
 				if (locked) fail('EDIT_PROTECTED_CELL', `${lock} prevents this operation.`);
-				if (!lineResize || name !== 'Width') editableCell(local.get(name));
+				if (!lineResize || name !== 'Width') replaceableCell(local.get(name));
 				setCell(shape, name, value);
 				add(name);
 			}

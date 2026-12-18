@@ -1,0 +1,485 @@
+{
+  "application": "Visio 16.0 build 20625",
+  "cases": [
+    {
+      "name": "own-cell",
+      "formula": "Width*2",
+      "shapeId": "2",
+      "readerId": "3",
+      "x": 4.25,
+      "y": 1.75,
+      "after": {
+        "PinX": {
+          "formula": "4.25 in",
+          "value": 4.25
+        },
+        "PinY": {
+          "formula": "1.75 in",
+          "value": 1.75
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        }
+      },
+      "readerAfter": {
+        "PinX": {
+          "formula": "5.5 in",
+          "value": 5.5
+        },
+        "PinY": {
+          "formula": "1.25 in",
+          "value": 1.25
+        },
+        "Width": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 0.5
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        },
+        "User.Follow": {
+          "formula": "Sheet.2!PinX*2",
+          "value": 8.5
+        },
+        "User.Next": {
+          "formula": "User.Follow+1 in",
+          "value": 9.5
+        }
+      }
+    },
+    {
+      "name": "other-sheet",
+      "formula": "Sheet.1!PinX+3 in",
+      "shapeId": "4",
+      "readerId": "5",
+      "x": 4.25,
+      "y": 2.75,
+      "after": {
+        "PinX": {
+          "formula": "4.25 in",
+          "value": 4.25
+        },
+        "PinY": {
+          "formula": "2.75 in",
+          "value": 2.75
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        }
+      },
+      "readerAfter": {
+        "PinX": {
+          "formula": "5.5 in",
+          "value": 5.5
+        },
+        "PinY": {
+          "formula": "2.25 in",
+          "value": 2.25
+        },
+        "Width": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 0.5
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        },
+        "User.Follow": {
+          "formula": "Sheet.4!PinX*2",
+          "value": 8.5
+        },
+        "User.Next": {
+          "formula": "User.Follow+1 in",
+          "value": 9.5
+        }
+      }
+    },
+    {
+      "name": "page-sheet",
+      "formula": "ThePage!PageWidth*0.5",
+      "shapeId": "6",
+      "readerId": "7",
+      "x": 4.25,
+      "y": 3.75,
+      "after": {
+        "PinX": {
+          "formula": "4.25 in",
+          "value": 4.25
+        },
+        "PinY": {
+          "formula": "3.75 in",
+          "value": 3.75
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        }
+      },
+      "readerAfter": {
+        "PinX": {
+          "formula": "5.5 in",
+          "value": 5.5
+        },
+        "PinY": {
+          "formula": "3.25 in",
+          "value": 3.25
+        },
+        "Width": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 0.5
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        },
+        "User.Follow": {
+          "formula": "Sheet.6!PinX*2",
+          "value": 8.5
+        },
+        "User.Next": {
+          "formula": "User.Follow+1 in",
+          "value": 9.5
+        }
+      }
+    },
+    {
+      "name": "inner-guard",
+      "formula": "GUARD(Width)*2",
+      "shapeId": "8",
+      "readerId": "9",
+      "x": 4.25,
+      "y": 4.75,
+      "after": {
+        "PinX": {
+          "formula": "4.25 in",
+          "value": 4.25
+        },
+        "PinY": {
+          "formula": "4.75 in",
+          "value": 4.75
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        }
+      },
+      "readerAfter": {
+        "PinX": {
+          "formula": "5.5 in",
+          "value": 5.5
+        },
+        "PinY": {
+          "formula": "4.25 in",
+          "value": 4.25
+        },
+        "Width": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 0.5
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        },
+        "User.Follow": {
+          "formula": "Sheet.8!PinX*2",
+          "value": 8.5
+        },
+        "User.Next": {
+          "formula": "User.Follow+1 in",
+          "value": 9.5
+        }
+      }
+    },
+    {
+      "name": "lookup",
+      "formula": "IF(CONTAINERCOUNT()>0,1 in,2 in)",
+      "shapeId": "10",
+      "readerId": "11",
+      "x": 4.25,
+      "y": 5.75,
+      "after": {
+        "PinX": {
+          "formula": "4.25 in",
+          "value": 4.25
+        },
+        "PinY": {
+          "formula": "5.75 in",
+          "value": 5.75
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        }
+      },
+      "readerAfter": {
+        "PinX": {
+          "formula": "5.5 in",
+          "value": 5.5
+        },
+        "PinY": {
+          "formula": "5.25 in",
+          "value": 5.25
+        },
+        "Width": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 0.5
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        },
+        "User.Follow": {
+          "formula": "Sheet.10!PinX*2",
+          "value": 8.5
+        },
+        "User.Next": {
+          "formula": "User.Follow+1 in",
+          "value": 9.5
+        }
+      }
+    },
+    {
+      "name": "guard",
+      "formula": "GUARD(2 in)",
+      "shapeId": "12",
+      "readerId": "13",
+      "x": 4.25,
+      "y": 6.75,
+      "after": {
+        "PinX": {
+          "formula": "GUARD(2 in)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "6.75 in",
+          "value": 6.75
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        }
+      },
+      "readerAfter": {
+        "PinX": {
+          "formula": "5.5 in",
+          "value": 5.5
+        },
+        "PinY": {
+          "formula": "6.25 in",
+          "value": 6.25
+        },
+        "Width": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 0.5
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        },
+        "User.Follow": {
+          "formula": "Sheet.12!PinX*2",
+          "value": 4.0
+        },
+        "User.Next": {
+          "formula": "User.Follow+1 in",
+          "value": 5.0
+        }
+      }
+    },
+    {
+      "name": "setatref",
+      "formula": "SETATREF(User.Target)",
+      "shapeId": "14",
+      "readerId": "15",
+      "x": 4.25,
+      "y": 7.75,
+      "after": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 4.25
+        },
+        "PinY": {
+          "formula": "7.75 in",
+          "value": 7.75
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        },
+        "User.Target": {
+          "formula": "4.25 in",
+          "value": 4.25
+        }
+      },
+      "readerAfter": {
+        "PinX": {
+          "formula": "5.5 in",
+          "value": 5.5
+        },
+        "PinY": {
+          "formula": "7.25 in",
+          "value": 7.25
+        },
+        "Width": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "Height": {
+          "formula": "0.5 in",
+          "value": 0.5
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 0.5
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.25
+        },
+        "User.Follow": {
+          "formula": "Sheet.14!PinX*2",
+          "value": 8.5
+        },
+        "User.Next": {
+          "formula": "User.Follow+1 in",
+          "value": 9.5
+        }
+      }
+    }
+  ]
+}
