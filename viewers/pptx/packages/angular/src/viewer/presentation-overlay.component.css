@@ -8,20 +8,15 @@
 	-webkit-user-select: none;
 	user-select: none;
 	/*
-	 * Matches Vue's `.pptx-vue-presentation` (and React's fixed show wrapper):
-	 * the show toolbar's 17-slot strip is wider than a phone viewport and is
-	 * centred with `left: 50%; transform: translateX(-50%)` (see
-	 * `PRESENT_TOOLBAR_CLASSES.wrapper` in pptx-viewer-shared), so on a phone
-	 * it overflows both edges. Without a clipping ancestor here, an
-	 * off-screen control (e.g. "Presenter View", one of the last slots before
-	 * "End") had NO scrollable ancestor at all: this host and
-	 * `.pptx-ng-presentation-root` were both `overflow: visible`, so nothing
-	 * could bring it into the viewport - not focus scrolling, and not
-	 * Playwright's `scrollIntoViewIfNeeded`, which is why only Angular failed
-	 * `presenter-view-parity.spec.ts`'s phone case while the other four
-	 * bindings (whose fullscreen root already clips) passed.
+	 * Matches Vue's `.pptx-vue-presentation` (and React's show root): the show
+	 * clips whatever leaves the screen and never scrolls. `clip`, not `hidden`:
+	 * a `hidden` box is still a scroll container, and when the show toolbar was
+	 * wider than a phone, focusing its Presenter View button scrolled the whole
+	 * show sideways. The toolbar now folds its secondary tools into More on a
+	 * narrow screen (`PRESENT_TOOLBAR_COMPACT_QUERY`), so every control is on
+	 * screen and nothing here needs scrolling.
 	 */
-	overflow: hidden;
+	overflow: clip;
 }
 
 .pptx-ng-presentation-root {
@@ -29,7 +24,7 @@
 	inset: 0;
 	/* Allow vertical scrolling/pinch but let us interpret horizontal swipes. */
 	touch-action: pan-y;
-	overflow: hidden;
+	overflow: clip;
 }
 
 .pptx-ng-presentation-close:hover,

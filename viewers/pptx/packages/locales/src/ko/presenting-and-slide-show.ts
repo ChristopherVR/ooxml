@@ -196,6 +196,7 @@ export const translations = {
 	'pptx.presentationToolbar.highlighterColorValue': '형광펜 색 {{color}}',
 	'pptx.presentationToolbar.clearAnnotations': '주석 지우기',
 	'pptx.presentationToolbar.presenterView': '발표자 보기',
+	'pptx.presentationToolbar.moreTools': '기타 슬라이드 쇼 도구',
 	'pptx.presenterView.currentTime': '현재 시간',
 	'pptx.presenterView.decreaseFontSize': '글꼴 크기 작게',
 	'pptx.presenterView.increaseFontSize': '글꼴 크기 크게',

@@ -3,6 +3,7 @@ import {
 	formatSlideCounter,
 	HIGHLIGHTER_COLORS,
 	PEN_COLORS,
+	PRESENT_TOOLBAR_COLLAPSIBLE,
 	PRESENT_TOOLBAR_CONTROLS,
 	presentToolbarBlackboardActive,
 } from '../render';
@@ -27,8 +28,11 @@ export interface PresentToolbarView {
 	render(state: PresentToolbarViewState): void;
 	/** Update the elapsed readout; ticks call this once a second. */
 	renderElapsed(startTime: number | null): void;
+	/** Close the colour palettes and the More panel. */
 	closePalettes(): void;
 }
+
+const MORE_LABEL_KEY = 'pptx.presentationToolbar.moreTools';
 
 /** Build the show toolbar DOM once from the shared inventory; `render` only patches. */
 export function createPresentToolbarView(
@@ -51,6 +55,25 @@ export function createPresentToolbarView(
 	const bars = new Map<PaletteTool, HTMLElement>();
 	const palettes = new Map<PaletteTool, { box: HTMLElement; swatches: HTMLButtonElement[] }>();
 	let open: PaletteTool | null = null;
+	// On a narrow screen the secondary tools sit in a panel the More button opens
+	// (`PRESENT_TOOLBAR_COLLAPSIBLE`). On a wide one the panel is `display:
+	// contents` and More is not drawn, so the bar is the same row it always was.
+	// The open state only matters to the narrow layout; see the element's styles.
+	const more = el('button', 'more');
+	more.type = 'button';
+	more.dataset.pptxPresentMore = '';
+	more.setAttribute('aria-expanded', 'false');
+	more.setAttribute('aria-controls', 'pptx-present-more');
+	more.append(createLucideIcon(doc, 'ellipsis'));
+	labelled.push([more, MORE_LABEL_KEY]);
+	const panel = el('div', 'secondary');
+	panel.id = 'pptx-present-more';
+	panel.setAttribute('part', 'more-panel');
+	panel.dataset.pptxPresentMorePanel = '';
+	const setMoreOpen = (value: boolean): void => {
+		panel.classList.toggle('open', value);
+		more.setAttribute('aria-expanded', String(value));
+	};
 	const syncPalettes = (): void => {
 		for (const [tool, { box }] of palettes) {
 			box.hidden = open !== tool;
@@ -59,11 +82,29 @@ export function createPresentToolbarView(
 	const closePalettes = (): void => {
 		open = null;
 		syncPalettes();
+		setMoreOpen(false);
 	};
 	const togglePalette = (tool: PaletteTool): void => {
 		open = open === tool ? null : tool;
 		syncPalettes();
 	};
+	const moreOpen = (): boolean => more.getAttribute('aria-expanded') === 'true';
+	more.addEventListener('click', () => {
+		const next = !moreOpen();
+		closePalettes();
+		setMoreOpen(next);
+	});
+	// Escape while the panel is open closes it and returns to More, rather than
+	// reaching the show's own Escape (which ends the show).
+	bar.addEventListener('keydown', (event) => {
+		if (event.key !== 'Escape' || !moreOpen()) {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		closePalettes();
+		more.focus();
+	});
 	const button = (id: string, className: string, icon: LucideIconName, labelKey: string) => {
 		const node = el('button', className);
 		node.type = 'button';
@@ -124,17 +165,25 @@ export function createPresentToolbarView(
 					emit({ id: 'blackboard' });
 				});
 			} else if (id === 'clear') {
-				node.addEventListener('click', () => emit({ id: 'clear' }));
+				node.addEventListener('click', () => {
+					closePalettes();
+					emit({ id: 'clear' });
+				});
 			} else if (id === 'presenter-view') {
 				node.addEventListener('click', () => emit({ id: 'presenterView' }));
 			} else if (id === 'end') {
 				node.addEventListener('click', () => emit({ id: 'end' }));
 			}
 		}
+		// The secondary slots land in the More panel, which follows the More button.
+		const parent = PRESENT_TOOLBAR_COLLAPSIBLE.includes(control.id) ? panel : bar;
+		if (parent === panel && !bar.contains(panel)) {
+			bar.append(more, panel);
+		}
 		if (control.id === 'pen' || control.id === 'highlighter') {
 			group = el('div', 'group');
 			group.append(node);
-			bar.append(group);
+			parent.append(group);
 		} else if ((control.id === 'pen-color' || control.id === 'highlighter-color') && group) {
 			const tool: PaletteTool = control.id === 'pen-color' ? 'pen' : 'highlighter';
 			const box = el('div', 'palette');
@@ -155,7 +204,7 @@ export function createPresentToolbarView(
 			group.append(node, box);
 			group = null;
 		} else {
-			bar.append(node);
+			parent.append(node);
 		}
 	}
 	const get = (id: string) => buttons.get(id)!;

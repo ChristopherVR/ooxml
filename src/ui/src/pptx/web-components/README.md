@@ -827,7 +827,14 @@ palettes are element state: a caret or a right click on Pen or Highlighter opens
 outside mousedown and `closePalettes()`. The host decides whether re-selecting a tool
 disarms it (React sets it, Angular and Svelte toggle) and arms the tool after a
 swatch pick. The auto-hiding positioner and the annotation model stay with the host.
-Targets are 36px and grow to 44px on coarse pointers.
+Targets are 36px and grow to 44px on coarse pointers. On a narrow screen
+(`PRESENT_TOOLBAR_COMPACT_QUERY`: below 700px, or 800px with a coarse pointer) the
+bar keeps navigation, Presenter View and End, and the `PRESENT_TOOLBAR_COLLAPSIBLE`
+tools fold into a panel above it, opened by a More button (`data-pptx-present-more`,
+`aria-expanded`; not an inventory slot, so the order contract is unchanged). Tool
+choices, a swatch pick, Clear, an outside mousedown, Escape and `closePalettes()`
+close the panel. Show roots clip (`overflow: clip`) rather than scroll, so focusing a
+show control never moves the show sideways.
 
 `pptx-ui-presenter-console` renders `PRESENTER_CONSOLE_CONTROLS` with
 `data-pptx-presenter-control` ids. `state`: `active` and `disabled` id lists (derive

@@ -188,6 +188,7 @@ export const translations = {
 	'pptx.presentationToolbar.highlighterColorValue': 'Textmarkerfarbe {{color}}',
 	'pptx.presentationToolbar.clearAnnotations': 'Anmerkungen löschen',
 	'pptx.presentationToolbar.presenterView': 'Referentenansicht',
+	'pptx.presentationToolbar.moreTools': 'Weitere Bildschirmpräsentationstools',
 	'pptx.presenterView.currentTime': 'Aktuelle Uhrzeit',
 	'pptx.presenterView.decreaseFontSize': 'Schriftgröße verringern',
 	'pptx.presenterView.increaseFontSize': 'Schriftgröße erhöhen',

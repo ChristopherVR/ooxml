@@ -1,12 +1,19 @@
-import { PRESENT_TOOLBAR_METRICS as m } from '../render';
+import { PRESENT_TOOLBAR_COMPACT_QUERY, PRESENT_TOOLBAR_METRICS as m } from '../render';
 
-/** Scoped styles for `pptx-ui-present-toolbar`, from the shared show-toolbar metrics. */
+/**
+ * Scoped styles for `pptx-ui-present-toolbar`, from the shared show-toolbar metrics.
+ *
+ * Under `PRESENT_TOOLBAR_COMPACT_QUERY` (a phone) the bar keeps navigation,
+ * Presenter View and End, and the secondary tools move into a panel that More
+ * opens above the bar, so the bar fits the screen. Wide, the panel is `display:
+ * contents` and More is not drawn.
+ */
 export const PRESENT_TOOLBAR_STYLES = `
 :host { display: block; }
 :host([hidden]) { display: none !important; }
 [hidden] { display: none !important; }
 .bar {
-	box-sizing: border-box; display: flex; align-items: center; gap: ${m.gap}px; width: max-content;
+	position: relative; box-sizing: border-box; display: flex; align-items: center; gap: ${m.gap}px; width: max-content;
 	padding: ${m.paddingY}px ${m.paddingX}px; border: 1px solid ${m.borderColor}; border-radius: ${m.radius}px;
 	background: ${m.background}; color: #fff; box-shadow: 0 25px 50px -12px rgb(0 0 0 / 50%);
 	-webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
@@ -40,6 +47,23 @@ button.caret { width: ${m.caretWidth}px; margin-left: -${m.caretOverlap}px; bord
 button.swatch { width: ${m.swatchSize}px; height: ${m.swatchSize}px; border: 2px solid rgb(255 255 255 / 20%); border-radius: 9999px; transition: transform .15s; }
 button.swatch:hover:not(:disabled) { transform: scale(1.1); background: inherit; }
 button.swatch[aria-pressed="true"] { border-color: #fff; }
+button.more { display: none; }
+.secondary { display: contents; }
+@media ${PRESENT_TOOLBAR_COMPACT_QUERY} {
+	button.more { display: flex; }
+	button.more[aria-expanded="true"] { background: rgb(255 255 255 / 25%); color: #fff; }
+	.secondary {
+		position: absolute; bottom: 100%; left: 50%; z-index: 1; box-sizing: border-box; display: none;
+		flex-wrap: wrap; align-items: center; justify-content: center; gap: ${m.gap}px;
+		width: max-content; max-width: calc(100vw - 16px); margin-bottom: 8px; padding: ${m.paddingY}px ${m.paddingX}px;
+		border: 1px solid ${m.borderColor}; border-radius: ${m.radius}px; background: ${m.background};
+		box-shadow: 0 25px 50px -12px rgb(0 0 0 / 50%); transform: translateX(-50%);
+	}
+	.secondary.open { display: flex; }
+	.secondary > .divider { display: none; }
+	/* The palettes open above the panel, centred on it, rather than on their tool. */
+	.secondary .group { position: static; }
+}
 @media (pointer: coarse) { button { min-width: 44px; min-height: 44px; } button.swatch { width: 44px; height: 44px; } .palette { grid-template-columns: repeat(${m.paletteColumns}, 44px); } }
 @media (forced-colors: active) {
 	.bar { border-color: CanvasText; background: Canvas; color: CanvasText; }
@@ -47,6 +71,6 @@ button.swatch[aria-pressed="true"] { border-color: #fff; }
 	button:hover:not(:disabled) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 	button[aria-pressed="true"], button.swatch[aria-pressed="true"] { border: 2px solid Highlight; }
 	button:focus-visible { outline-color: Highlight; }
-	.divider { background: CanvasText; } .palette { border-color: CanvasText; background: Canvas; }
+	.divider { background: CanvasText; } .palette, .secondary { border-color: CanvasText; background: Canvas; }
 }
 `;

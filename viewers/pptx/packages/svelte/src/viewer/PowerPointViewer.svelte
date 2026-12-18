@@ -676,6 +676,9 @@
 
 	.pptx-svelte-fullscreen {
 		background: #000;
+		/* A running show never scrolls sideways: `clip` is no scroll container, so
+		 * focusing a show control cannot shift the show off screen. */
+		overflow: clip;
 	}
 
 </style>

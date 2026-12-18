@@ -187,6 +187,7 @@ export const translations = {
 	'pptx.presentationToolbar.highlighterColorValue': 'Couleur du surligneur {{color}}',
 	'pptx.presentationToolbar.clearAnnotations': 'Effacer les annotations',
 	'pptx.presentationToolbar.presenterView': 'Vue du présentateur',
+	'pptx.presentationToolbar.moreTools': 'Plus d’outils de diaporama',
 	'pptx.presenterView.currentTime': 'Heure actuelle',
 	'pptx.presenterView.decreaseFontSize': 'Diminuer la taille de la police',
 	'pptx.presenterView.increaseFontSize': 'Augmenter la taille de la police',

@@ -195,6 +195,7 @@ export const translations = {
 	'pptx.presentationToolbar.highlighterColorValue': '荧光笔颜色 {{color}}',
 	'pptx.presentationToolbar.clearAnnotations': '清除墨迹标注',
 	'pptx.presentationToolbar.presenterView': '演示者视图',
+	'pptx.presentationToolbar.moreTools': '更多幻灯片放映工具',
 	'pptx.presenterView.currentTime': '当前时间',
 	'pptx.presenterView.decreaseFontSize': '减小字体大小',
 	'pptx.presenterView.increaseFontSize': '增加字体大小',

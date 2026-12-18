@@ -1629,6 +1629,9 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					// oxlint-disable-next-line no-noninteractive-tabindex
 					tabIndex={0}
 					className='h-full w-full flex flex-col overflow-hidden outline-none'
+					// A running show never scrolls sideways: `clip` is not a scroll container, so
+					// focusing a show control cannot shift the stage and its chrome off screen.
+					style={mode === 'present' ? { overflow: 'clip' } : undefined}
 				>
 					{/* Loading/error render AS CHILDREN of this measured container
 					    rather than replacing the component's whole return value. A

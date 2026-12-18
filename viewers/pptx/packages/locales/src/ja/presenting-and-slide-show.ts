@@ -198,6 +198,7 @@ export const translations = {
 	'pptx.presentationToolbar.highlighterColorValue': '蛍光ペンの色 {{color}}',
 	'pptx.presentationToolbar.clearAnnotations': '注釈の消去',
 	'pptx.presentationToolbar.presenterView': '発表者ツール',
+	'pptx.presentationToolbar.moreTools': 'その他のスライド ショー ツール',
 	'pptx.presenterView.currentTime': '現在の時刻',
 	'pptx.presenterView.decreaseFontSize': 'フォント サイズの縮小',
 	'pptx.presenterView.increaseFontSize': 'フォント サイズの拡大',

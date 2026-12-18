@@ -25,7 +25,11 @@ declare global {
  * annotation model and every effect; each activation emits one bubbling,
  * composed `present-toolbar-request` intent. Palettes are element state: they
  * close on a tool choice, a swatch pick, Blackboard, an outside mousedown and
- * `closePalettes()`. The host is the toolbar: it carries `data-pptx-present-toolbar`,
+ * `closePalettes()`. On a narrow screen (`PRESENT_TOOLBAR_COMPACT_QUERY`) the tools in
+ * `PRESENT_TOOLBAR_COLLAPSIBLE` fold into a panel opened by a More button
+ * (`data-pptx-present-more`, not an inventory slot), so the bar fits a phone; tool
+ * choices, an outside press, Escape and `closePalettes()` close that panel too.
+ * The host is the toolbar: it carries `data-pptx-present-toolbar`,
  * `role="toolbar"` and its accessible name.
  */
 export function definePptxPresentToolbar(registry: CustomElementRegistry): void {

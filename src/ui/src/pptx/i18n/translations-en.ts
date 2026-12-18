@@ -2067,6 +2067,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.presentationToolbar.highlighterColorValue': 'Highlighter colour {{color}}',
 	'pptx.presentationToolbar.clearAnnotations': 'Clear annotations',
 	'pptx.presentationToolbar.presenterView': 'Presenter view',
+	'pptx.presentationToolbar.moreTools': 'More slide show tools',
 	'pptx.presenterView.currentTime': 'Current time',
 	'pptx.presenterView.decreaseFontSize': 'Decrease font size',
 	'pptx.presenterView.increaseFontSize': 'Increase font size',

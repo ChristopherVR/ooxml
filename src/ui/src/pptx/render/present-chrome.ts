@@ -138,6 +138,31 @@ export const PRESENT_TOOLBAR_LABEL_KEYS: readonly string[] = PRESENT_TOOLBAR_CON
 	(control) => (control.labelKey === undefined ? [] : [control.labelKey]),
 );
 
+/**
+ * The slots that fold into the toolbar's More panel on a narrow screen, in order.
+ *
+ * The whole bar is about 650px wide with a mouse and 750px with touch-sized
+ * targets, so on a phone it ran off both edges of the show: the Presenter View
+ * and End buttons could not be reached, and focusing one scrolled the show's
+ * clipped root sideways. PowerPoint's phone show keeps navigation and the exits
+ * on screen and puts the ink tools behind one button, and so does this list:
+ * navigation, Presenter View and End stay on the bar, and everything between
+ * the navigation and the presenter group opens from More.
+ */
+export const PRESENT_TOOLBAR_COLLAPSIBLE: readonly string[] = [
+	'timer',
+	'divider-timer',
+	'laser',
+	'pen',
+	'pen-color',
+	'highlighter',
+	'highlighter-color',
+	'eraser',
+	'blackboard',
+	'clear',
+	'divider-tools',
+];
+
 /** Show-toolbar measurements, in CSS pixels unless the name says otherwise. */
 export const PRESENT_TOOLBAR_METRICS = {
 	/** Square control edge length (`w-9 h-9`). */
@@ -204,7 +229,22 @@ export const PRESENT_TOOLBAR_METRICS = {
 	/** Underline marking a tool's current colour (`w-3 h-0.5`). */
 	swatchBarWidth: 12,
 	swatchBarHeight: 2,
+	/**
+	 * Widest viewport, with a mouse, on which the toolbar folds
+	 * {@link PRESENT_TOOLBAR_COLLAPSIBLE} into its More panel. The full bar is
+	 * about 650px wide, so anything narrower than this cannot hold it with a margin.
+	 */
+	compactMaxWidth: 699,
+	/** The same with a coarse pointer, whose 44px targets make the bar about 750px wide. */
+	compactMaxWidthCoarse: 799,
 } as const;
+
+/**
+ * The media query under which the show toolbar is compact (its secondary tools
+ * behind More). One query for the shared element and any host that needs to
+ * agree with it.
+ */
+export const PRESENT_TOOLBAR_COMPACT_QUERY = `(max-width: ${String(PRESENT_TOOLBAR_METRICS.compactMaxWidth)}px), (pointer: coarse) and (max-width: ${String(PRESENT_TOOLBAR_METRICS.compactMaxWidthCoarse)}px)`;
 
 /**
  * Tailwind tokens for the show toolbar, applied by React, Vue and Angular.

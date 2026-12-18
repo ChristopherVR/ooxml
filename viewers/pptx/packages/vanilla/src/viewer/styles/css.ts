@@ -829,6 +829,9 @@ const CHROME_CSS = `
    canvas's top alignment is overridden back to centred here. */
 .pptxv.pptxv-presenting .pptxv-viewport { background: #000; padding: 0; place-items: center; }
 .pptxv.pptxv-presenting .pptxv-stage-wrap { box-shadow: none; }
+/* A running show never scrolls sideways: \`clip\` is no scroll container, so
+   focusing a show control cannot shift the show off screen. */
+.pptxv.pptxv-presenting { overflow: clip; }
 /* A slide show is not a document: dragging across it must not select text the
    way it does on the editing canvas. */
 .pptxv.pptxv-presenting .pptxv-stage-wrap,

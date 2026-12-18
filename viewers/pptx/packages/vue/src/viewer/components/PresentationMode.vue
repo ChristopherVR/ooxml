@@ -963,7 +963,10 @@ useTouchGestures({
 	align-items: center;
 	justify-content: center;
 	background-color: #000000;
-	overflow: hidden;
+	/* `clip`, not `hidden`: a clipped box is no scroll container, so focusing a
+	   show control can never scroll the show sideways. The show toolbar fits a phone
+	   (its secondary tools fold into More), so nothing here needs scrolling. */
+	overflow: clip;
 	cursor: default;
 	-webkit-user-select: none;
 	user-select: none;

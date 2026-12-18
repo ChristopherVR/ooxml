@@ -5,6 +5,11 @@
 export type LucideNode = readonly [tag: string, attrs: Readonly<Record<string, string>>];
 
 export const LUCIDE_ICON_NODES = {
+	ellipsis: [
+		['circle', { cx: '12', cy: '12', r: '1' }],
+		['circle', { cx: '19', cy: '12', r: '1' }],
+		['circle', { cx: '5', cy: '12', r: '1' }],
+	],
 	menu: [
 		['path', { d: 'M4 5h16' }],
 		['path', { d: 'M4 12h16' }],
