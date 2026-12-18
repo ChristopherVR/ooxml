@@ -406,7 +406,8 @@ Numeric collection indexes start at one.
   `SumProduct`, and so on). A VBA `Empty` argument acts as a blank cell (`Concat("a", Empty, "b")`
   is `"ab"`, `Trim(Empty)` is `""`, `IsNumber(Empty)` is False and `Text(Empty, "0.0")` is
   `"0.0"`); it needs the last cell of the sheet to be blank and raises 1004 otherwise.
-  `Transpose` and `MMult` always return a VBA array, even of one element.
+  `MMult` returns a VBA array even of one element, and so does `Transpose` of a one-element array;
+  `Transpose` of one cell or one value returns that value.
   The results are compared with `__fixtures__/excel-worksheet-functions.json`, recorded from
   desktop Excel by `scripts/vba-worksheet-functions-fixture.ps1`: Excel evaluates the same
   function as a formula over the same data sheet (not as a `WorksheetFunction` call from VBA), so
@@ -428,8 +429,8 @@ Numeric collection indexes start at one.
   `ClearFormats` leaves cell content intact. It rejects a partial merge with error 1004.
   Formatting uses the same cell limits, edit permissions and undo history as other writes.
   Embedded hosts provide `cellStyle`, `applyStyle` and `clearFormats` on the worksheet port.
-  Gradient fill colors (reading or writing `Pattern = xlPatternLinearGradient` raises error 1004)
-  are outside this support.
+  Gradient fills are outside this support: reading `Pattern` returns the gradient constant, writing
+  one raises error 1004, and writing a color over a gradient replaces it with a solid fill.
   `Range.Characters(Start, Length).Font` (also in `ooxml-core/vba/run/excel`) reads and writes
   `Name`, `Size`, `Bold`, `Italic`, `Strikethrough`, `Underline` and `Color` of those characters of
   a single text cell, and `.Text` returns them. It follows what Excel does when driven through COM:

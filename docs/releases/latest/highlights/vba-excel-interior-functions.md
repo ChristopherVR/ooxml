@@ -7,8 +7,8 @@ date: 2026-12-19
 A macro can now read and write the whole `Range.Interior` object, not only `Color`: `Pattern`
 (for example `xlPatternLightUp`), `PatternColor`, `ColorIndex`, `ThemeColor`,
 `PatternThemeColor`, `TintAndShade` and `PatternTintAndShade`. The values save to the workbook as the fill Excel writes and reopen unchanged, and
-Undo restores the formatting of the whole macro in one step. Gradient fills are not supported and
-raise error 1004.
+Undo restores the formatting of the whole macro in one step. Creating a gradient fill is not
+supported and raises error 1004; writing a color over one replaces it with a solid fill.
 
 Ninety-five more worksheet functions, such as `WorksheetFunction.Round`, `Large`, `Text`,
 `SumProduct`, `Pmt` and `Norm_Dist`, now run through the workbook's own formula engine, so a

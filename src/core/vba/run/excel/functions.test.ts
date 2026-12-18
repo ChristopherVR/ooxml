@@ -196,6 +196,14 @@ describe('WorksheetFunction through the formula engine', () => {
 		}
 	});
 
+	it('returns a plain value from Transpose of one cell or one value, as Excel does', async () => {
+		for (const call of ['Transpose(5)', 'Transpose(Range("A1"))', 'Transpose(Empty)']) {
+			const { result } = await run(go(`WorksheetFunction.${call}`));
+			expect(result.ok).toBe(true);
+			expect(result.value?.t).not.toBe('array');
+		}
+	});
+
 	it('handles an array result as a VBA array and an array where a scalar is expected', async () => {
 		const out = await run(go('WorksheetFunction.Transpose(Array(1, 2))'));
 		expect(out.result.value?.t).toBe('array');

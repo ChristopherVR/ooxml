@@ -48,7 +48,8 @@ export const engineMembers = engineNames.map((name) => ({
 }));
 
 const BLANK = 'XFD1048576';
-const ARRAYS = new Set(['Transpose', 'MMult']);
+const keepsArray = (name: string, args: readonly VbaWireValue[]): boolean =>
+	name === 'MMult' || (name === 'Transpose' && args[0]?.t === 'array');
 
 function literal(arg: VbaWireValue, input: FunctionInputs): string {
 	if (arg.t === 'missing') return '';
@@ -93,10 +94,10 @@ export function engineCall(
 	const formula = `${name.replaceAll('_', '.').toUpperCase()}(${args.map((arg) => literal(arg, input)).join(',')})`;
 	const grid = evaluate(formula);
 	const value = grid[0]?.[0] ?? null;
-	// Transpose and MMult give an array even for one element, as Excel's do.
+	// MMult gives an array even for one element, and Transpose does when it was given one.
 	if (grid.length === 1 && grid[0]!.length === 1) {
 		if (isCellError(value)) fail(value);
-		if (!ARRAYS.has(name)) return excelValue(value);
+		if (!keepsArray(name, args)) return excelValue(value);
 	}
 	return functionArray(grid.length, grid[0]?.length ?? 0, (row, col) => grid[row]![col] ?? null);
 }
