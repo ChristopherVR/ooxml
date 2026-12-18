@@ -2288,8 +2288,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Comments pane. Source formatting survives save and desktop Word reopen.
 - [ ] **P2** Other rich comment content such as pictures and tables is retained in source parts
       but is not rendered or authored. The comment editor does not author run formatting.
-- [ ] **P2** Embedded fonts are kept, not used for rendering; `altChunk` and art page borders
-      are kept, not drawn.
+- [ ] **P2** `altChunk` content is kept, not drawn. Art page borders are drawn as plain lines
+      (the PDF export says so in its report), not with their art. Embedded fonts are used: the
+      editor registers them as the document's faces, Print Layout measures with them
+      (`layout/glyph-fallback.ts`) and the PDF export embeds them (`embedded-fonts.ts`).
 - [x] **P2** Solid theme page backgrounds resolve their theme colour, logical mapping and
       tint/shade, taking precedence over stale cached RGB. Text edits preserve the theme reference;
       an explicit page colour replaces it. Evidence: `docx/page-background.test.ts`, the native
@@ -2667,10 +2669,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`docx/computed-fields-extra.test.ts`, measured in Word 16).
 - [x] **P2** SYMBOL `\h` keeps the surrounding
       Print Layout line spacing without changing glyph size or width (`docx/layout/line-height-effects.test.ts`).
-- [ ] **P1** Right-to-left text: paragraph direction is applied but runs are not reordered by
-      the bidirectional algorithm, and the Word UI has no right-to-left locale or mirrored chrome.
-      Runs inside `w:dir` and `w:bdo` survive load and save; their embedding and override directions
-      still need to be applied in Print Layout and PDF export.
+- [ ] **P1** Right-to-left text: paragraph direction is applied and runs are reordered by the
+      bidirectional algorithm in Print Layout and the PDF export, `w:dir` and `w:bdo` embeddings
+      and overrides included (`layout/paragraph-fragments.ts`, `text/bidi.ts`,
+      `docx/layout/bidi-run-order.test.ts`). Still open: the weak-type and neutral rules are
+      simplified (a number in a `w:dir` rtl run after Latin text is not reversed as Unicode
+      does), and the Word UI has no right-to-left locale or mirrored chrome.
 - [x] **P1** Tight and Through follow the saved polygon on each line. Square, Tight and Through
       honour left-only and right-only text even on the narrower side. When the chosen side is
       blocked, layout retries below the picture or farther down its contour. See
@@ -3308,7 +3312,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Width resize proportionally. Crop, Wrap Text, Alt Text and Arrange stay available.
       `e2e/docx/picture-drop-wrap.spec.ts` checks preview, undo, save, reopen and reset.
 - [ ] **P1** Picture Format still needs Remove Background, sharpening, the wider recolour and
-      artistic galleries, Compress Pictures, Change Picture, Reset Picture and Size, complete
+      artistic galleries, Compress Pictures, Change Picture, Reset Picture & Size (Reset Picture
+      itself works and keeps the size: `docx/picture-format.test.ts`), complete
       effect preset menus, Picture Layout and direct frame edits on legacy VML pictures.
 - [x] **P2** Draw tab: drawing, the eraser, the lasso, Ink to Shape, Ink Replay and the clipboard
       work and save as Word ink (`docx/ink.test.ts`, `e2e/docx/draw-tab.spec.ts`). The Ruler
