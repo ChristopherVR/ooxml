@@ -275,7 +275,8 @@ export async function optimizePdfPicture(
 	} catch {
 		return { resource, downsampled: false };
 	}
-	if (!resized && resource.filter === 'DCTDecode' && jpeg.byteLength >= resource.data.byteLength) {
+	// A flat drawing or an already small JPEG can grow, even with fewer pixels: keep the original.
+	if (jpeg.byteLength >= resource.data.byteLength) {
 		return { resource, downsampled: false };
 	}
 	return {

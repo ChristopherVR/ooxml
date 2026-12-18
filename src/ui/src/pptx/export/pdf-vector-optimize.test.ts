@@ -98,6 +98,37 @@ describe('Save as PDF > Optimize for', () => {
 		expect(c!.width).toBeLessThanOrEqual(40);
 	});
 
+	it('keeps enough pixels for a picture drawn larger by its group', async () => {
+		const item = { ...pictureItem(photo()), matrix: [2, 0, 0, 2, 0, 0] } as DisplayItem;
+		await optimizeSlideImages([item], new Map());
+		// 960 css px at 150 ppi needs 1500 px: the 1200 px picture must not be reduced.
+		expect((item as { image: PdfImageResource }).image.width).toBe(SIZE);
+	});
+
+	it('encodes again when a later use is drawn taller, though not wider', async () => {
+		const shared = photo();
+		const wide = { ...pictureItem(shared), width: 480, height: 100 } as DisplayItem;
+		const tall = { ...pictureItem(shared), width: 100, height: 480 } as DisplayItem;
+		const cache = new Map();
+		await optimizeSlideImages([wide, tall], cache);
+		expect(cache.get(shared)).toMatchObject({ width: 480, height: 480 });
+		expect((tall as { image: PdfImageResource }).image.height).toBe(750);
+	});
+
+	it('keeps a flat drawing whose JPEG would be larger than the original', async () => {
+		const data = new Uint8Array(SIZE * SIZE * 3).fill(200);
+		for (let i = 0; i < data.length; i += 3 * 40) data[i] = 20;
+		const flat: PdfImageResource = {
+			width: SIZE,
+			height: SIZE,
+			data: new Uint8Array(deflateSync(data)),
+			filter: 'FlateDecode',
+		};
+		const item = pictureItem(flat);
+		expect(await optimizeSlideImages([item], new Map())).toBe(0);
+		expect((item as { image: PdfImageResource }).image).toBe(flat);
+	});
+
 	it('the dialog choice reaches the export selection, for every range', () => {
 		const choice = {
 			range: 'all' as const,
