@@ -13,6 +13,13 @@ import type { PrintColorMode } from '../export/print-document';
 /** Root attribute the editor stylesheet reads; absent while the view is in colour. */
 export const VIEW_COLOR_MODE_ATTRIBUTE = 'data-pptx-color-view';
 
+/**
+ * On the element around the slide of the editing canvas, in every binding; never while that stage
+ * runs the slide show. The filter sits here, not on the slide: some viewers export the live slide,
+ * and its own filter would colour the picture (and turn a PDF page into one).
+ */
+export const SLIDE_FRAME_ATTRIBUTE = 'data-pptx-slide-frame';
+
 export type ViewColorMode = PrintColorMode;
 export const VIEW_COLOR_MODES: readonly ViewColorMode[] = ['color', 'grayscale', 'blackAndWhite'];
 

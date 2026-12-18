@@ -338,6 +338,7 @@ function SlideCanvasContent({
 		>
 			<div
 				ref={zoom.editWrapperRef}
+				data-pptx-slide-frame
 				className='relative m-auto'
 				style={{
 					width: canvasSize.width * zoom.editorScale + rulerOffset,

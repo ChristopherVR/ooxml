@@ -16,6 +16,7 @@ import {
 	masterViewPseudoSlide,
 	stageKeepsElementIds,
 	visibleTemplateElements,
+	SLIDE_FRAME_ATTRIBUTE,
 } from 'ooxml-ui/pptx';
 /* oxlint-disable eslint/one-var -- pervasive pre-existing pattern in this file
    (many independent short-lived `const`s per render pass); merging them
@@ -371,6 +372,7 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 		if (!state.presenting) {
 			lastEditingFit = fitScaleFor(state.canvasSize);
 		}
+		chrome.stageWrap.toggleAttribute(SLIDE_FRAME_ATTRIBUTE, !state.presenting);
 		chrome.stageWrap.style.width = `${pageSize.width * scale}px`;
 		chrome.stageWrap.style.height = `${pageSize.height * scale}px`;
 		// A live editor owns native selection/history. Repaint its model underneath

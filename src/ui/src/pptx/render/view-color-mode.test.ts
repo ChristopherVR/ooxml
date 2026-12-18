@@ -7,6 +7,7 @@ import {
 	findViewColorRoot,
 	getViewColorMode,
 	setViewColorMode,
+	SLIDE_FRAME_ATTRIBUTE,
 	VIEW_COLOR_MODE_ATTRIBUTE,
 	viewColorFilter,
 } from './view-color-mode';
@@ -20,11 +21,9 @@ describe('View > Color/Grayscale', () => {
 			expect(EDITOR_VIEW_COLOR_CSS).toContain(computeColorFilter(mode));
 	});
 
-	it('filters around the slide, which exports read, and nothing in or around the slide show', () => {
-		expect(EDITOR_VIEW_COLOR_CSS).toContain(':has(> [aria-roledescription="slide"])');
-		expect(EDITOR_VIEW_COLOR_CSS).toContain(
-			':not([data-pptx-presenting], [data-pptx-presenting] *, :has([data-pptx-presenting]))',
-		);
+	it('filters the marked element around the slide, never the slide, which exports read', () => {
+		expect(EDITOR_VIEW_COLOR_CSS).toContain(`[data-pptx-viewport] [${SLIDE_FRAME_ATTRIBUTE}]`);
+		expect(EDITOR_VIEW_COLOR_CSS).not.toMatch(/:has\(|aria-roledescription/);
 	});
 
 	it('is a root attribute, colour meaning no attribute', () => {

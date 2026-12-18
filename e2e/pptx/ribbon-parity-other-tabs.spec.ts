@@ -171,12 +171,13 @@ test.describe('fixed tabs match the PowerPoint ribbon structure', () => {
 		).toBeVisible();
 	});
 
-	test('View: five groups, Show is three columns of three rows', async ({ page }) => {
+	test('View: six groups, Show is three columns of three rows', async ({ page }) => {
 		const groups = await openTab(page, 'View');
 		expect(labels(groups)).toEqual([
 			'Presentation Views',
 			'Master Views',
 			'Show',
+			'Color/Grayscale',
 			'Zoom',
 			'Window',
 		]);

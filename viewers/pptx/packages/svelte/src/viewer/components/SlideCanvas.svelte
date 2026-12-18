@@ -95,6 +95,7 @@
 <div
 	use:attachStageHolder={onstageholder}
 	class="pptx-svelte-stage-holder"
+	data-pptx-slide-frame={presenting ? undefined : ''}
 	class:pptx-svelte-editing={editingActive}
 	class:pptx-svelte-ai-picking={pickActive}
 	data-pptx-ai-active={aiActive ? 'true' : undefined}

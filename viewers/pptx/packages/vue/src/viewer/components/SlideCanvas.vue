@@ -203,6 +203,7 @@ watch(
 	<div ref="viewportRef" class="pptx-vue-canvas-viewport" data-pptx-viewport>
 		<div
 			class="pptx-vue-canvas-wrapper"
+			data-pptx-slide-frame
 			:style="wrapperStyle"
 			role="region"
 			aria-roledescription="slide"

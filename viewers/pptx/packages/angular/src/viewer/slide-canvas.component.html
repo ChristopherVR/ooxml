@@ -4,7 +4,11 @@
 	[attr.data-pptx-viewport]="interactive() ? '' : null"
 	(pointerdown)="onViewportPointerDown($event)"
 >
-	<div class="pptx-ng-canvas-wrapper" [ngStyle]="wrapperStyle()">
+	<div
+		class="pptx-ng-canvas-wrapper"
+		[attr.data-pptx-slide-frame]="interactive() && !presenting() ? '' : null"
+		[ngStyle]="wrapperStyle()"
+	>
 		<div
 			#stage
 			class="pptx-ng-canvas-stage"

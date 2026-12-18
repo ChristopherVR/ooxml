@@ -67,7 +67,7 @@ describe('createViewTab', () => {
 		for (const [id, label] of Object.entries(labels)) {
 			expect(control(tab, id).getAttribute('label')).toBe(label);
 		}
-		expect(tab.el.querySelectorAll('[data-ribbon-group]')).toHaveLength(5);
+		expect(tab.el.querySelectorAll('[data-ribbon-group]')).toHaveLength(6);
 	});
 
 	it('does not duplicate the status bar navigation', () => {
