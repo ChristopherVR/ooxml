@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { closeHistory } from 'prosemirror-history';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { loadDocx } from 'ooxml-core/docx';
 import { DocxEditorElement, registerDocxEditor } from './index';
 import { acceptAllChanges, collectRevisionRanges } from './review-commands';
@@ -16,6 +16,8 @@ beforeAll(() => {
 		getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }),
 	});
 });
+// The next file in this worker shares the document.
+afterAll(() => void Reflect.deleteProperty(document, 'execCommand'));
 afterEach(() => document.body.replaceChildren());
 
 const bookmark = (id: string, name: string, text: string) =>

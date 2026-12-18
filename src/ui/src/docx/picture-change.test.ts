@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { loadDocx, type Paragraph } from 'ooxml-core/docx';
 import { encodePng } from 'ooxml-core/drawingml';
@@ -14,6 +14,8 @@ registerDocxEditor();
 beforeAll(() => {
 	Object.defineProperty(document, 'execCommand', { configurable: true, value: () => false });
 });
+// The next file in this worker shares the document.
+afterAll(() => void Reflect.deleteProperty(document, 'execCommand'));
 afterEach(() => document.body.replaceChildren());
 
 const NS = [
