@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 import type { Note } from '../model';
 
 const KINDS = ['footnotes', 'endnotes'] as const;
-type NoteLists = Partial<Record<(typeof KINDS)[number], Note[]>>;
+type Kind = (typeof KINDS)[number];
 
 const ATTRIBUTE = 'noteParts';
 const CHECK = 'noteParts#';
@@ -16,22 +16,22 @@ const CHECK = 'noteParts#';
 const isNote = (value: unknown): value is Note =>
 	typeof (value as Note | null)?.id === 'string' && Array.isArray((value as Note).blocks);
 
-function parse(value: unknown): NoteLists {
-	if (typeof value !== 'string') return {};
+function parse(text: unknown): unknown {
+	if (typeof text !== 'string') return undefined;
 	try {
-		return (JSON.parse(value) as NoteLists | null) ?? {};
-	} catch {
-		return {};
-	}
-}
-
-function parseNote(value: string): Note | undefined {
-	try {
-		const note: unknown = JSON.parse(value);
-		return isNote(note) ? note : undefined;
+		return JSON.parse(text);
 	} catch {
 		return undefined;
 	}
+}
+
+/** The text of `noteParts` taken apart, with whatever is no note left out. */
+interface NoteTexts {
+	/** The JSON of each note by its record's key, `kind:id`. */
+	notes: ReadonlyMap<string, string>;
+	/** The kinds it has a list of. */
+	kinds: readonly Kind[];
+	check: string;
 }
 
 function checkOf(text: string): string {
@@ -41,24 +41,37 @@ function checkOf(text: string): string {
 	return String(hash);
 }
 
-/** Every note as its record: `kind:id` and its JSON. */
-function recordsOf(value: unknown): Map<string, string> {
-	const lists = parse(value);
-	return new Map(
-		KINDS.flatMap((kind) =>
-			(lists[kind] ?? []).map((note) => [`${kind}:${note.id}`, JSON.stringify(note)] as const),
-		),
-	);
+function takeApart(text: unknown): NoteTexts {
+	const lists = parse(text) as Partial<Record<Kind, unknown>> | null | undefined;
+	const kinds = KINDS.filter((kind) => Array.isArray(lists?.[kind]));
+	const notes = new Map<string, string>();
+	for (const kind of kinds)
+		for (const note of lists![kind] as unknown[]) {
+			const key = isNote(note) ? `${kind}:${note.id}` : undefined;
+			if (key && !notes.has(key)) notes.set(key, JSON.stringify(note));
+		}
+	return { notes, kinds, check: typeof text === 'string' ? checkOf(text) : '' };
+}
+
+const kindOf = (key: string) => KINDS.find((kind) => key.startsWith(`${kind}:`));
+
+/** The note a record holds, when it is the note its key names. */
+function recordedNote(key: string, text: unknown): string | undefined {
+	const note = parse(text);
+	return isNote(note) && key === `${kindOf(key)}:${note.id}` ? JSON.stringify(note) : undefined;
 }
 
 /** The `kind:id` of each note the shared body refers to. */
-function referencedIn(body: Y.XmlFragment, found = new Set<string>()): Set<string> {
-	for (const child of body.toArray()) {
-		if (!(child instanceof Y.XmlElement)) continue;
-		if (child.nodeName === 'noteReference')
-			found.add(`${child.getAttribute('kind')}s:${child.getAttribute('id')}`);
-		else referencedIn(child, found);
-	}
+function referencedIn(body: Y.XmlFragment): Set<string> {
+	const found = new Set<string>();
+	const left: Y.XmlFragment[] = [body];
+	for (let parent = left.pop(); parent; parent = left.pop())
+		for (const child of parent.toArray()) {
+			if (!(child instanceof Y.XmlElement)) continue;
+			if (child.nodeName === 'noteReference')
+				found.add(`${child.getAttribute('kind')}s:${child.getAttribute('id')}`);
+			else left.push(child);
+		}
 	return found;
 }
 
@@ -66,6 +79,8 @@ export class SharedNoteParts {
 	/** Both stores are being written: neither says yet what the notes are. */
 	writing = false;
 	private cached: { raw: unknown; value: unknown } | undefined;
+	/** The last few texts taken apart: an edit asks for the same two again and again. */
+	private readonly known = new Map<unknown, NoteTexts>();
 
 	constructor(
 		private readonly attributes: Y.Map<unknown>,
@@ -86,34 +101,36 @@ export class SharedNoteParts {
 		if (!this.records.size) return raw;
 		const { cached } = this;
 		if (cached && cached.raw === raw) return cached.value;
-		const older = typeof raw !== 'string' || this.attributes.get(CHECK) !== checkOf(raw);
-		const lists = parse(raw);
-		const found = new Map<string, Note[]>(KINDS.map((kind) => [kind, []]));
-		const seen = new Set<string>();
-		for (const kind of KINDS)
-			for (const note of lists[kind] ?? []) {
-				const key = `${kind}:${note.id}`;
-				seen.add(key);
-				const record = this.records.get(key);
-				if (record === undefined ? !this.recorded.has(key) : older) found.get(kind)!.push(note);
-				else if (record !== undefined) found.get(kind)!.push(parseNote(record) ?? note);
-			}
+		const { notes, kinds, check } = this.textsOf(raw);
+		const older = typeof raw !== 'string' || this.attributes.get(CHECK) !== check;
+		const found = new Map<Kind, string[]>(kinds.map((kind) => [kind, []]));
+		const add = (key: string, note: string) => {
+			const kind = kindOf(key)!;
+			const list = found.get(kind);
+			if (list) list.push(note);
+			else found.set(kind, [note]);
+		};
+		for (const [key, note] of notes) {
+			const record = this.records.get(key);
+			if (record === undefined) {
+				if (!this.recorded.has(key)) add(key, note);
+			} else add(key, older || record === note ? note : (recordedNote(key, record) ?? note));
+		}
 		// A note the attribute lacks was added by someone else at the same time, or deleted by an
 		// older editor, which leaves its record: it belongs to the document while it is referred to.
-		const others = [...this.records.keys()].filter((key) => !seen.has(key)).sort();
-		const referenced = others.length ? referencedIn(this.body) : seen;
+		const others = [...this.records.keys()].filter((key) => !notes.has(key)).sort();
+		const referenced = others.length ? referencedIn(this.body) : undefined;
 		for (const key of others) {
-			const note = referenced.has(key) ? parseNote(this.records.get(key)!) : undefined;
-			if (note) found.get(key.slice(0, key.indexOf(':')))?.push(note);
+			const note = referenced!.has(key) ? recordedNote(key, this.records.get(key)) : undefined;
+			if (note) add(key, note);
 		}
-		const next: NoteLists = {};
-		for (const kind of KINDS) {
-			const notes = found.get(kind)!;
-			if (notes.length || lists[kind]) next[kind] = notes;
-		}
-		const value = JSON.stringify(next);
+		const lists = KINDS.flatMap((kind) => {
+			const list = found.get(kind);
+			return list ? [`"${kind}":[${list.join()}]`] : [];
+		});
+		const value = `{${lists.join()}}`;
 		// With a note left out the answer changes with the body.
-		this.cached = others.every((key) => referenced.has(key)) ? { raw, value } : undefined;
+		this.cached = others.every((key) => referenced!.has(key)) ? { raw, value } : undefined;
 		return value;
 	}
 
@@ -125,8 +142,8 @@ export class SharedNoteParts {
 
 	/** Stores an edit: the notes that differ between `previous` and `next`. */
 	store(previous: unknown, next: unknown): void {
-		const before = recordsOf(previous);
-		const after = recordsOf(next);
+		const before = this.textsOf(previous).notes;
+		const after = this.textsOf(next).notes;
 		this.write(() => {
 			for (const [key, note] of after) if (before.get(key) !== note) this.records.set(key, note);
 			for (const key of before.keys()) if (!after.has(key)) this.records.delete(key);
@@ -139,8 +156,8 @@ export class SharedNoteParts {
 	 * step, which so has a state to go back to whatever others write to the attribute meanwhile.
 	 */
 	prepare(previous: unknown, next: unknown): void {
-		const before = recordsOf(previous);
-		const after = recordsOf(next);
+		const before = this.textsOf(previous).notes;
+		const after = this.textsOf(next).notes;
 		const raw = this.attributes.get(ATTRIBUTE);
 		this.write(() => {
 			for (const key of new Set([...before.keys(), ...after.keys()])) {
@@ -158,8 +175,11 @@ export class SharedNoteParts {
 		const value = this.value();
 		if (!this.behind || typeof value !== 'string') return;
 		this.write(() => {
-			for (const [key, note] of recordsOf(value))
-				if (this.recorded.has(key) && this.records.get(key) !== note) this.records.set(key, note);
+			for (const [key, note] of this.textsOf(value).notes) {
+				const record = this.records.get(key);
+				if (record !== note && (record !== undefined || this.recorded.has(key)))
+					this.records.set(key, note);
+			}
 			this.writeAttribute(value);
 		});
 	}
@@ -170,8 +190,17 @@ export class SharedNoteParts {
 		return (
 			this.records.size > 0 &&
 			typeof raw === 'string' &&
-			(this.value() !== raw || this.attributes.get(CHECK) !== checkOf(raw))
+			(this.value() !== raw || this.attributes.get(CHECK) !== this.textsOf(raw).check)
 		);
+	}
+
+	private textsOf(text: unknown): NoteTexts {
+		let texts = this.known.get(text);
+		if (!texts) {
+			if (this.known.size > 3) this.known.delete(this.known.keys().next().value);
+			this.known.set(text, (texts = takeApart(text)));
+		}
+		return texts;
 	}
 
 	private write(action: () => void): void {
@@ -188,6 +217,8 @@ export class SharedNoteParts {
 
 	private writeAttribute(value: unknown): void {
 		if (this.attributes.get(ATTRIBUTE) !== value) this.attributes.set(ATTRIBUTE, value);
-		if (typeof value === 'string') this.attributes.set(CHECK, checkOf(value));
+		if (typeof value !== 'string') return;
+		const { check } = this.textsOf(value);
+		if (this.attributes.get(CHECK) !== check) this.attributes.set(CHECK, check);
 	}
 }

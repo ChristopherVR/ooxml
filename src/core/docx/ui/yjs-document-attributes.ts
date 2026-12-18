@@ -19,6 +19,8 @@ export function wordYjsDocumentAttributes(
 	attrs: Y.Map<unknown>,
 	canWrite: () => boolean,
 	notes: SharedNoteParts,
+	/** Writes to the room as part of the undo step of the text change just made. */
+	commitWithText: (action: (transaction: Y.Transaction) => void) => void,
 ): Plugin {
 	const patch = (state: EditorState) => {
 		const tr = state.tr;
@@ -27,6 +29,7 @@ export function wordYjsDocumentAttributes(
 			if (
 				!LOCAL_DOCUMENT_ATTRIBUTES.has(key) &&
 				key in (state.doc.type.spec.attrs ?? {}) &&
+				state.doc.attrs[key] !== value &&
 				JSON.stringify(state.doc.attrs[key]) !== JSON.stringify(value)
 			)
 				tr.setDocAttribute(key, value);
@@ -66,17 +69,22 @@ export function wordYjsDocumentAttributes(
 					const notesEdited =
 						previous.doc.attrs.noteParts !== noteParts && notes.value() !== noteParts;
 					if (notesEdited) notes.prepare(previous.doc.attrs.noteParts, noteParts);
-					attrs.doc!.transact((transaction) => {
+					const write = (transaction: Y.Transaction) => {
 						transaction.meta.set('addToHistory', thisPlugin.getState(next.state));
 						if (notesEdited) notes.store(previous.doc.attrs.noteParts, noteParts);
 						for (const [key, value] of Object.entries(next.state.doc.attrs))
 							if (
 								key !== 'noteParts' &&
 								!LOCAL_DOCUMENT_ATTRIBUTES.has(key) &&
+								attrs.get(key) !== value &&
 								JSON.stringify(attrs.get(key)) !== JSON.stringify(value)
 							)
 								attrs.set(key, value);
-					}, ySyncPluginKey);
+					};
+					// A note is one step with its reference, however long the two took to write.
+					if (previous.doc.content === next.state.doc.content)
+						attrs.doc!.transact(write, ySyncPluginKey);
+					else commitWithText(write);
 				},
 				destroy: () => {
 					attrs.unobserve(changed);

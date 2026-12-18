@@ -69,7 +69,11 @@ function yjsPair(): Pair {
 	let online = true;
 	const hub = createMemoryHub({ filter: () => online });
 	const enter = () => {
+		// Which of two concurrent writes wins goes by these ids, random otherwise.
+		const doc = new Y.Doc();
+		doc.clientID = sessions.length + 1;
 		const session = createCollabSession({
+			doc,
 			roomId: 'notes',
 			provider: transportProvider({ transport: hub.createTransport('notes') }),
 			user: { name: `user ${sessions.length}` },
@@ -317,6 +321,34 @@ describe('notes in a Yjs room', () => {
 		run('Mod-z');
 		expect(inStep(session!, a, b)).toEqual(['1', id]);
 	});
+
+	it('undoes a note with its reference, however long the two took to write', () => {
+		const { a, b, meet } = yjsPair();
+		meet();
+		const view = viewOf(a);
+		const { undoManager } = wordYjsPluginKey.getState(view.state) as unknown as {
+			undoManager: Y.UndoManager;
+		};
+		undoManager.captureTimeout = 0;
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
+		insertNote(view, a.documentModel!, 'footnote');
+		expect(editorBindings['Mod-z']!(view.state, view.dispatch, view)).toBe(true);
+		expect(inStep(sessions[0]!, a, b)).toEqual(['1']);
+	});
+
+	it.each([{ footnotes: 5 }, { footnotes: [null] }])(
+		'opens and follows a room whose notes are %j',
+		async (parts) => {
+			const { a, b, meet, join } = yjsPair();
+			addNote(a, 'footnote', 2, 'from Ada');
+			meet();
+			const attributes = sessions[1]!.doc.getMap('docx:attributes');
+			attributes.set('noteParts', JSON.stringify(parts));
+			await Promise.resolve();
+			for (const editor of [a, b, join()])
+				expect(editor.documentModel!.footnotes!.map((item) => item.blocks.length)).toEqual([1]);
+		},
+	);
 
 	it.each([0, 1])('undoes a note edit after the other added a note (%i)', async (which) => {
 		const { a, b, meet } = yjsPair();

@@ -171,7 +171,7 @@ export class WordYjsCollaboration {
 
 	/** The comment update follows its text edit in a microtask. Only this synchronous
 	 * transaction can exceed the typing interval. Explicit capture breaks still apply. */
-	private commitWithText(action: () => void): void {
+	private commitWithText(action: (transaction: Y.Transaction) => void): void {
 		const timeout = this.undoManager.captureTimeout;
 		try {
 			this.undoManager.captureTimeout = Infinity;
@@ -201,7 +201,12 @@ export class WordYjsCollaboration {
 			),
 			plugins: [
 				ySyncPlugin(this.fragment, { mapping }),
-				wordYjsDocumentAttributes(this.attributes, () => this.session.canWrite(), this.notes),
+				wordYjsDocumentAttributes(
+					this.attributes,
+					() => this.session.canWrite(),
+					this.notes,
+					(action) => this.commitWithText(action),
+				),
 				...(this.sharedInlineComments ? [this.comments.inlineAnchors.plugin()] : []),
 				new Plugin({
 					key: wordYjsPluginKey,
