@@ -128,24 +128,30 @@ Vue 使用 `:ribbon-add-ins` 并发出 `office-ribbon-add-in`；Angular 使用 `
 
 ## 自定义 {#customization}
 
-`customization` 接受一个 `VisioCustomization` 对象，即 `ooxml-core/embedding` 的共享约定，其他编辑器也使用它。每个绑定都将其作为 `customization` prop 或输入转发。对象标识变化时才会应用，因此请保持其稳定；`null` 恢复默认值。
+`customization` 接受一个 `VisioCustomization` 对象，即 `ooxml-core/embedding` 的共享约定，Word、Excel 和 PowerPoint 也接受同一个对象。它是元素的属性，也是每个框架绑定的 prop（输入）：
 
-```ts
+```tsx
 const customization = {
 	capabilities: { export: false, print: false, copy: false },
-	backstage: { extraPages: [{ id: 'policies', label: 'Policies', render: 'acme-policies' }] },
+	backstage: {
+		extraPages: [{ id: 'policies', label: 'Policies', render: 'acme-policies' }],
+	},
 	contextMenu: {
 		extraCommands: [{ id: 'send', label: 'Send to chat', onSelect: ({ shapes }) => send(shapes) }],
 	},
 };
+
+<VisioViewer customization={customization} />;
 ```
 
-- `capabilities`：`false` 会移除通往该能力（`edit`, `open`, `save`, `export`, `print`, `share`, `settings`, `copy`, `comment`, `find`）的所有入口：功能区、“文件”选项卡页面、菜单和快捷键。`hiddenActions` 不变，两者取并集。
-- `ribbon.hiddenTabs`：要移除的原生功能区选项卡（包括上下文选项卡）。`file` 会在任何宽度下移除“文件”选项卡及其 Backstage 视图：按键提示（Alt、F）和其他入口都无法打开它，已打开的 Backstage 会关闭。快速访问工具栏中的保存、`storage` 和 `file-command` 照常工作，除非某项能力将其移除。宿主选项卡（`ribbonAddIns`）不受影响。
-- `backstage.extraPages`：宿主在“文件”选项卡中添加的页面 `{ id, label, group?, order?, render }`，位于其分组的内置页面之后。`render` 是挂载函数、自定义元素标签或 `{ element, properties }`，并会收到一个 `VisioRegionContext`。
-- `contextMenu.extraCommands`：宿主命令 `{ id, label, icon?, group?, when?, disabled?, onSelect }`，位于内置项之上（`top`，默认）或之下（`bottom`）。`onSelect` 在菜单关闭后运行，并收到一个 `VisioMenuContext`。标签按原样显示（请自行本地化）。
+| 字段                        | 作用                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `capabilities`              | `false` 会移除通往该能力（`VISIO_CAPABILITY_IDS`）的每一条路径：`edit`（无论 `canEdit` 如何都为只读）、`open`（新建、打开）、`save`（保存、另存为）、`export`、`print`、`share`、`settings`（选项）、`copy`（剪切、复制及其快捷键）、`comment`（新建批注、添加批注）和 `find`（查找、替换）。“文件”选项卡页面、功能区和菜单命令会被隐藏，对应操作会被拒绝。                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `ribbon.hiddenTabs`         | 要移除的原生功能区选项卡（`VISIO_RIBBON_TAB_IDS`），包括上下文选项卡。`file` 会在任何宽度下移除“文件”选项卡及其 Backstage 视图：按键提示（Alt、F）或其他界面路径都无法打开它，`openBackstage()` 在其隐藏时不起作用，已打开的 Backstage 会关闭并把焦点交还给功能区。快速访问工具栏中的保存、`storage` 和 `file-command` 继续工作，除非某项能力将其移除。被隐藏的选中选项卡会移交给第一个剩余的选项卡；宿主选项卡（`ribbonAddIns`）不受影响。签名徽章和消息栏继续以纯文本显示验证状态，“告诉我”会省略只存在于隐藏选项卡上的命令。更改按实例在运行时生效。 |
+| `backstage.extraPages`      | 宿主的“文件”选项卡页面 `{ id, label, group?, order?, render }`，位于其分组内置页面之后。`render` 是挂载函数 `(container, context) => cleanup \| { update, destroy }`、自定义元素标签或 `{ element, properties }`；它在页面首次显示时挂载，接收 `VisioRegionContext`（`viewer`、`locale`、`canEdit`、`pageIndex`、`pageCount`、`close`），并在页面被移除时被拆除。                                                                                                                                                                                                                                                                                                                             |
+| `contextMenu.extraCommands` | 形状和页面菜单中的宿主命令 `{ id, label, icon?, group?, when?, disabled?, onSelect }`，位于内置项之上（`top`，默认）或之下（`bottom`）。`onSelect` 接收 `VisioMenuContext`（`target`、`pageIndex`、`pageId`、`shapes`）。标签按原样显示。                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
-`edit: false` 是独立的只读锁，与宿主的只读开关和协作角色 `viewer` 并存：彼此互不解除。能力是界面策略，而不是文档保护。Visio 暂不提供区域替换（选项对话框、窗格）。各产品汇总：[嵌入指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md)。
+对象在其标识变化时才会应用，因此请保持其稳定。与其他属性一样，在部分更新中省略它会保留当前值；传入 `null` 可恢复默认值。`edit: false` 是与 `canEdit`、`readOnly` 以及协作中的 `viewer` 角色并存的独立只读锁：它们之间互不解除，离开房间也会保留它。能力是界面策略，而不是文档保护。Visio 暂不提供替换内置区域（选项对话框、窗格）。各产品汇总：[嵌入指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md)。
 
 ## 宿主自有存储与文件命令 {#host-owned-storage-and-file-commands}
 

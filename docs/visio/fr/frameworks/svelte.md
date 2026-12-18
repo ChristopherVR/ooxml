@@ -170,4 +170,23 @@ Définissez la prop `collaboration` pour partager le dessin ouvert dans une sall
 
 `theme` choisit le mode clair ou sombre pour ce seul visualiseur, et `themeColors` surcharge ses couleurs `--vv-*` ; aucune des deux ne recharge le dessin ni ne modifie ses couleurs. Sans elles, le visualiseur suit les jetons `--office-*` partagés de la page (et `data-office-theme` sur la racine du document). Voir [thèmes](/fr/theming).
 
+## Collaboration, défauts et assistant
+
+Le composant principal exporte `setOfficeDefaults(source)` et `getOfficeDefaults()`. L'entrée `visio-svelte-viewer/runes` exporte `useVisioCollaboration(viewer)` et `useVisioAssistant(viewer, options)`. Passez un getter vers le composant lié, par exemple `() => viewer`. Les hooks renvoient un `state` réactif avec les commandes. L'assistant ne fait aucune requête réseau et le paquet n'embarque aucun panneau de discussion.
+
+```svelte
+<script lang="ts">
+	import VisioViewer from 'visio-svelte-viewer';
+	import { useVisioCollaboration } from 'visio-svelte-viewer/runes';
+
+	let viewer = $state<VisioViewer>();
+	const sharing = useVisioCollaboration(() => viewer);
+</script>
+
+<button onclick={() => sharing.join({ roomId: 'plan' })}>Partager ({sharing.state.status})</button>
+<VisioViewer bind:this={viewer} style="height: 600px" />
+```
+
+Lisez les règles et les limites dans [collaboration, défauts et assistant](/fr/host-features).
+
 Voir aussi : le [contrat des liaisons](/fr/bindings), l'[API du visualiseur](/fr/api), les [blocs de construction](/fr/building-blocks). [Essayer la démo Svelte 5](/demo-svelte/){target="_self"}.

@@ -170,4 +170,23 @@ Setzen Sie die Prop `collaboration`, um die geöffnete Zeichnung in einem Raum z
 
 `theme` wählt helles oder dunkles Design nur für diesen Viewer, und `themeColors` überschreibt seine Farben `--vv-*`; keines von beiden lädt die Zeichnung neu oder ändert ihre Farben. Ohne sie folgt der Viewer den gemeinsamen Tokens `--office-*` der Seite (und `data-office-theme` am Dokumentstamm). Siehe [Design](/de/theming).
 
+## Zusammenarbeit, Standardwerte und Assistent {#collaboration-defaults-and-the-assistant}
+
+Der Haupteintrag exportiert `setOfficeDefaults(source)` und `getOfficeDefaults()`. Der Eintrag `visio-svelte-viewer/runes` exportiert `useVisioCollaboration(viewer)` und `useVisioAssistant(viewer, options)`. Übergeben Sie einen Getter für die gebundene Komponente, etwa `() => viewer`. Die Hooks liefern einen reaktiven `state` mit den Befehlen. Der Assistent stellt keine Netzwerkanfrage, und das Paket enthält kein Chatfenster.
+
+```svelte
+<script lang="ts">
+	import VisioViewer from 'visio-svelte-viewer';
+	import { useVisioCollaboration } from 'visio-svelte-viewer/runes';
+
+	let viewer = $state<VisioViewer>();
+	const sharing = useVisioCollaboration(() => viewer);
+</script>
+
+<button onclick={() => sharing.join({ roomId: 'plan' })}>Freigeben ({sharing.state.status})</button>
+<VisioViewer bind:this={viewer} style="height: 600px" />
+```
+
+Die Regeln und Grenzen lesen Sie unter [Zusammenarbeit, Standardwerte und Assistent](/de/host-features).
+
 Siehe auch: der [Binding-Vertrag](/de/bindings), die [Viewer-API](/de/api), die [Bausteine](/de/building-blocks). [Die Svelte-5-Demo ausprobieren](/demo-svelte/){target="_self"}.

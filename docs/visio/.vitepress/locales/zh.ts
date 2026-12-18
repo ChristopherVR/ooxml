@@ -30,7 +30,7 @@ export const zh = {
 				text: '指南',
 				link: '/zh/getting-started',
 				activeMatch:
-					'/(zh/(getting-started|architecture|api|collaboration|onedrive)|(getting-started|architecture|bindings|api|theming|building-blocks|collaboration|demos|frameworks|onedrive))',
+					'/(zh/(getting-started|architecture|host-features|api|collaboration|onedrive)|(getting-started|architecture|bindings|host-features|api|theming|building-blocks|collaboration|demos|frameworks|onedrive))',
 			},
 			{
 				text: 'OOXML Office',
@@ -49,6 +49,7 @@ export const zh = {
 					{ text: '在线演示', link: '/zh/demos' },
 					{ text: '架构', link: '/zh/architecture' },
 					{ text: '框架绑定', link: '/zh/bindings' },
+					{ text: '协作、默认设置与助手', link: '/zh/host-features' },
 				],
 			},
 			{

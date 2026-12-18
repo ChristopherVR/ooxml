@@ -207,5 +207,34 @@ colours; neither reloads the drawing nor changes its colours. Without them the v
 shared `--office-*` tokens of the page (and `data-office-theme` on the document root). See
 [theming](/theming).
 
+## Collaboration, defaults and the assistant
+
+`visio-react-viewer` exports `useVisioCollaboration(ref)`, `useVisioAssistant(ref, options)`, `OfficeDefaultsProvider`, `useOfficeDefaults()` and `useAssistantBridge(bridge)`. The hooks take the viewer's ref (not `ref.current`) and return its state with the commands. The assistant makes no network request and the package ships no chat panel.
+
+```tsx
+import { useRef } from 'react';
+import {
+	OfficeDefaultsProvider,
+	VisioViewer,
+	useVisioCollaboration,
+	type ViewerHandle,
+} from 'visio-react-viewer';
+
+export function Sharing() {
+	const ref = useRef<ViewerHandle>(null);
+	const sharing = useVisioCollaboration(ref);
+	return (
+		<OfficeDefaultsProvider locale="de">
+			<button onClick={() => void sharing.join({ roomId: 'plan' })}>
+				Share ({sharing.status})
+			</button>
+			<VisioViewer ref={ref} style={{ height: 600 }} />
+		</OfficeDefaultsProvider>
+	);
+}
+```
+
+Read the rules and the limits in the [collaboration, defaults and the assistant](/host-features).
+
 See also: the [binding contract](/bindings), the [viewer API](/api), the
 [building blocks](/building-blocks). [Try the React demo](/demo-react/){target="_self"}.

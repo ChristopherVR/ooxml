@@ -180,5 +180,26 @@ colours; neither reloads the drawing nor changes its colours. Without them the v
 shared `--office-*` tokens of the page (and `data-office-theme` on the document root). See
 [theming](/theming).
 
+## Collaboration, defaults and the assistant
+
+`visio-vue-viewer` exports `useVisioCollaboration(viewer)`, `useVisioAssistant(viewer, options)`, `OfficeDefaultsProvider`, `provideOfficeDefaults(defaults)`, `useOfficeDefaults()` and `useAssistantBridge(bridge)`. The composables take the template ref and return a readonly `state` ref with the commands. The assistant makes no network request and the package ships no chat panel.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { VisioViewer, useVisioCollaboration, type ViewerHandle } from 'visio-vue-viewer';
+
+const viewer = ref<ViewerHandle | null>(null);
+const { state, join } = useVisioCollaboration(viewer);
+</script>
+
+<template>
+	<button @click="join({ roomId: 'plan' })">Share ({{ state.status }})</button>
+	<VisioViewer ref="viewer" style="height: 600px" />
+</template>
+```
+
+Read the rules and the limits in the [collaboration, defaults and the assistant](/host-features).
+
 See also: the [binding contract](/bindings), the [viewer API](/api), the
 [building blocks](/building-blocks). [Try the Vue 3 demo](/demo-vue/){target="_self"}.

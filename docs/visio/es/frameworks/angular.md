@@ -156,4 +156,28 @@ Defina la entrada `collaboration` para compartir el dibujo abierto en una sala; 
 
 `theme` elige el modo claro u oscuro solo para este visor y `themeColors` sobrescribe sus colores `--vv-*`; ninguno de los dos recarga el dibujo ni cambia sus colores. Sin ellos, el visor sigue los tokens compartidos `--office-*` de la página (y `data-office-theme` en la raíz del documento). Véase [temas](/es/theming).
 
+## Colaboración, valores predeterminados y asistente
+
+`visio-angular-viewer` exporta `injectVisioCollaboration(viewer)`, `injectVisioAssistant(viewer, options)`, `provideOfficeDefaults(source)` e `injectOfficeDefaults()`. Llame a las funciones inject en un contexto de inyección, como un inicializador de campo. Reciben una función que devuelve el visor (por ejemplo, una señal `viewChild`) y devuelven una señal `state` con los comandos. El asistente no hace ninguna petición de red y el paquete no incluye panel de chat.
+
+```ts
+import { Component, viewChild } from '@angular/core';
+import { VisioViewerComponent, injectVisioCollaboration } from 'visio-angular-viewer';
+
+@Component({
+	selector: 'app-sharing',
+	imports: [VisioViewerComponent],
+	template: `
+		<button (click)="sharing.join({ roomId: 'plan' })">Compartir ({{ sharing.state().status }})</button>
+		<visio-viewer-host style="display: block; height: 600px" />
+	`,
+})
+export class SharingComponent {
+	readonly viewer = viewChild.required(VisioViewerComponent);
+	readonly sharing = injectVisioCollaboration(this.viewer);
+}
+```
+
+Lea las reglas y los límites en [colaboración, valores predeterminados y asistente](/es/host-features).
+
 Véanse también: el [contrato de enlaces](/es/bindings), la [API del visor](/es/api) y los [bloques de construcción](/es/building-blocks). [Pruebe la demostración de Angular](/demo-angular/){target="_self"}.

@@ -156,4 +156,28 @@ Setzen Sie die Eingabe `collaboration`, um die geöffnete Zeichnung in einem Rau
 
 `theme` wählt helles oder dunkles Design nur für diesen Viewer, und `themeColors` überschreibt seine Farben `--vv-*`; keines von beiden lädt die Zeichnung neu oder ändert ihre Farben. Ohne sie folgt der Viewer den gemeinsamen Tokens `--office-*` der Seite (und `data-office-theme` am Dokumentstamm). Siehe [Design](/de/theming).
 
+## Zusammenarbeit, Standardwerte und Assistent {#collaboration-defaults-and-the-assistant}
+
+`visio-angular-viewer` exportiert `injectVisioCollaboration(viewer)`, `injectVisioAssistant(viewer, options)`, `provideOfficeDefaults(source)` und `injectOfficeDefaults()`. Rufen Sie die inject-Funktionen in einem Injektionskontext auf, etwa in einem Feldinitialisierer. Sie nehmen eine Funktion, die den Viewer liefert (etwa ein `viewChild`-Signal), und geben ein `state`-Signal mit den Befehlen zurück. Der Assistent stellt keine Netzwerkanfrage, und das Paket enthält kein Chatfenster.
+
+```ts
+import { Component, viewChild } from '@angular/core';
+import { VisioViewerComponent, injectVisioCollaboration } from 'visio-angular-viewer';
+
+@Component({
+	selector: 'app-sharing',
+	imports: [VisioViewerComponent],
+	template: `
+		<button (click)="sharing.join({ roomId: 'plan' })">Freigeben ({{ sharing.state().status }})</button>
+		<visio-viewer-host style="display: block; height: 600px" />
+	`,
+})
+export class SharingComponent {
+	readonly viewer = viewChild.required(VisioViewerComponent);
+	readonly sharing = injectVisioCollaboration(this.viewer);
+}
+```
+
+Die Regeln und Grenzen lesen Sie unter [Zusammenarbeit, Standardwerte und Assistent](/de/host-features).
+
 Siehe auch: der [Binding-Vertrag](/de/bindings), die [Viewer-API](/de/api), die [Bausteine](/de/building-blocks). [Die Angular-Demo ausprobieren](/demo-angular/){target="_self"}.

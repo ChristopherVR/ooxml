@@ -156,4 +156,28 @@ readonly canUndo = computed(() => this.viewer().state()?.edit.canUndo ?? false);
 
 `theme` 仅为此查看器选择浅色或深色，`themeColors` 覆盖其 `--vv-*` 颜色；两者都不会重新加载绘图，也不会改变其颜色。若二者都未设置，查看器会跟随页面共享的 `--office-*` 令牌（以及文档根元素上的 `data-office-theme`）。参见[主题](/zh/theming)。
 
+## 协作、默认设置与助手 {#collaboration-defaults-and-the-assistant}
+
+`visio-angular-viewer` 导出 `injectVisioCollaboration(viewer)`、`injectVisioAssistant(viewer, options)`、`provideOfficeDefaults(source)` 和 `injectOfficeDefaults()`。请在注入上下文（例如字段初始化器）中调用注入函数。它们接收一个返回查看器的函数（例如 `viewChild` signal），并返回带有命令的 `state` signal。助手不发出任何网络请求，该包也不附带聊天面板。
+
+```ts
+import { Component, viewChild } from '@angular/core';
+import { VisioViewerComponent, injectVisioCollaboration } from 'visio-angular-viewer';
+
+@Component({
+	selector: 'app-sharing',
+	imports: [VisioViewerComponent],
+	template: `
+		<button (click)="sharing.join({ roomId: 'plan' })">Share ({{ sharing.state().status }})</button>
+		<visio-viewer-host style="display: block; height: 600px" />
+	`,
+})
+export class SharingComponent {
+	readonly viewer = viewChild.required(VisioViewerComponent);
+	readonly sharing = injectVisioCollaboration(this.viewer);
+}
+```
+
+规则与限制请参阅[协作、默认设置与助手](/zh/host-features)。
+
 另见：[绑定约定](/zh/bindings)、[查看器 API](/zh/api)、[构建模块](/zh/building-blocks)。[试用 Angular 演示](/demo-angular/){target="_self"}。

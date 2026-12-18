@@ -128,6 +128,30 @@ The standard lifecycle callbacks `onReady(handle)`, `onLoad`, `onError`, `onDirt
 
 To lay out your own window instead of mounting the whole viewer, `useViewerBuildingBlocks` returns flat `toolbarProps`, `mode`, `loading`, `error` and `markClean()` for the `DiagramCanvas`, `Toolbar`, `PageNavigation`, `Inspector` and `ShapesPane` components. `toolbarProps.actions` says, for every action, whether it can run now and a failure code when not (`not-ready`, `read-only`, `no-selection` and so on), and `onDirtyChange` and `onModeChange` report transitions. They are read-only until you pass `canEdit: true`. See [building blocks](https://christophervr.github.io/ooxml/visio/building-blocks).
 
+## Collaboration, defaults and assistant
+
+`visio-react-viewer` exports `useVisioCollaboration(ref)`, which returns the sharing state with `join`, `leave` and `reconnect`; `useVisioAssistant(ref, options)`, which gives your own assistant `describe`, `call`, `approve` and `reject`; and `OfficeDefaultsProvider`, which sets one theme, colour set and locale for the page's Office components. The assistant makes no network request and the package ships no chat panel.
+
+```tsx
+import { useRef } from 'react';
+import { VisioViewer, useVisioCollaboration, type ViewerHandle } from 'visio-react-viewer';
+
+export function Sharing() {
+	const ref = useRef<ViewerHandle>(null);
+	const sharing = useVisioCollaboration(ref);
+	return (
+		<>
+			<button onClick={() => void sharing.join({ roomId: 'plan' })}>
+				Share ({sharing.status})
+			</button>
+			<VisioViewer ref={ref} style={{ height: 600 }} />
+		</>
+	);
+}
+```
+
+See [collaboration, defaults and the assistant](https://christophervr.github.io/ooxml/visio/host-features) for the rules, the modes and the limits.
+
 ## Theming
 
 The viewer follows the shared `--office-*` tokens (`--office-accent`, `--office-background`, `--office-foreground` and the rest) set on `:root`, a container or the element. It is light by default and dark when the system prefers it; `data-office-theme="light"` or `"dark"` on the document root forces one. `--vv-*` tokens restyle this viewer alone. To theme one viewer from code, pass `theme` (`'light'`, `'dark'` or `'auto'`, a scoped `data-office-theme`) and `themeColors` (inline `--vv-*` overrides); neither touches the drawing. See [theming](https://christophervr.github.io/ooxml/visio/theming).

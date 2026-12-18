@@ -199,5 +199,24 @@ colours; neither reloads the drawing nor changes its colours. Without them the v
 shared `--office-*` tokens of the page (and `data-office-theme` on the document root). See
 [theming](/theming).
 
+## Collaboration, defaults and the assistant
+
+The main entry exports `setOfficeDefaults(source)` and `getOfficeDefaults()`. The `visio-svelte-viewer/runes` entry exports `useVisioCollaboration(viewer)` and `useVisioAssistant(viewer, options)`. Pass a getter for the bound component, for example `() => viewer`. The hooks return a reactive `state` with the commands. The assistant makes no network request and the package ships no chat panel.
+
+```svelte
+<script lang="ts">
+	import VisioViewer from 'visio-svelte-viewer';
+	import { useVisioCollaboration } from 'visio-svelte-viewer/runes';
+
+	let viewer = $state<VisioViewer>();
+	const sharing = useVisioCollaboration(() => viewer);
+</script>
+
+<button onclick={() => sharing.join({ roomId: 'plan' })}>Share ({sharing.state.status})</button>
+<VisioViewer bind:this={viewer} style="height: 600px" />
+```
+
+Read the rules and the limits in the [collaboration, defaults and the assistant](/host-features).
+
 See also: the [binding contract](/bindings), the [viewer API](/api), the
 [building blocks](/building-blocks). [Try the Svelte 5 demo](/demo-svelte/){target="_self"}.

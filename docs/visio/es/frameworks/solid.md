@@ -163,4 +163,28 @@ Defina la prop `collaboration` para compartir el dibujo abierto en una sala; `nu
 
 `theme` elige el modo claro u oscuro solo para este visor y `themeColors` sobrescribe sus colores `--vv-*`; ninguno de los dos recarga el dibujo ni cambia sus colores. Sin ellos, el visor sigue los tokens compartidos `--office-*` de la página (y `data-office-theme` en la raíz del documento). Véase [temas](/es/theming).
 
+## Colaboración, valores predeterminados y asistente
+
+`visio-solid-viewer` exporta `createVisioCollaboration(handle)`, `createVisioAssistant(handle, options)`, `OfficeDefaultsProvider`, `useOfficeDefaults()` y `createAssistantBridgeState(bridge)`. Las funciones reciben un accessor del handle del visor y devuelven un accessor `state` con los comandos. El asistente no hace ninguna petición de red y el paquete no incluye panel de chat.
+
+```tsx
+import { createSignal } from 'solid-js';
+import { VisioViewer, createVisioCollaboration, type ViewerHandle } from 'visio-solid-viewer';
+
+export function Sharing() {
+	const [viewer, setViewer] = createSignal<ViewerHandle>();
+	const sharing = createVisioCollaboration(viewer);
+	return (
+		<>
+			<button onClick={() => void sharing.join({ roomId: 'plan' })}>
+				Compartir ({sharing.state().status})
+			</button>
+			<VisioViewer viewerRef={setViewer} style={{ height: '600px' }} />
+		</>
+	);
+}
+```
+
+Lea las reglas y los límites en [colaboración, valores predeterminados y asistente](/es/host-features).
+
 Véanse también: el [contrato de enlaces](/es/bindings), la [API del visor](/es/api) y los [bloques de construcción](/es/building-blocks). [Pruebe la demostración de Solid](/demo-solid/){target="_self"}.

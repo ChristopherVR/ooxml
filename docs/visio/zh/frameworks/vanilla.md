@@ -155,4 +155,20 @@ const paste = blocks.toolbarProps.actions.paste; // 形如 { available, reason?,
 
 `theme` 仅为此查看器选择浅色或深色，`themeColors` 覆盖其 `--vv-*` 颜色；两者都不会重新加载绘图，也不会改变其颜色。若二者都未设置，查看器会跟随页面共享的 `--office-*` 令牌（以及文档根元素上的 `data-office-theme`）。参见[主题](/zh/theming)。
 
+## 协作、默认设置与助手 {#collaboration-defaults-and-the-assistant}
+
+`visio-vanilla-viewer` 导出 `createVisioCollaboration()` 和 `createVisioAssistant(options?)`。二者各返回一个控制器：`follow(target)` 接收 `createVisioViewer` 的结果或 `<visio-viewer>` 元素，`subscribe` 和 `getSnapshot` 读取状态，`release` 停止跟随。这里没有默认值提供者：请在每个查看器上设置 `theme`、`themeColors` 和 `locale`。助手不发出任何网络请求，该包也不附带聊天面板。
+
+```js
+import { createVisioCollaboration, createVisioViewer } from 'visio-vanilla-viewer';
+
+const viewer = createVisioViewer(document.querySelector('#diagram'));
+const sharing = createVisioCollaboration();
+sharing.follow(viewer);
+sharing.subscribe(() => console.log(sharing.getSnapshot().status));
+sharing.join({ roomId: 'plan' });
+```
+
+规则与限制请参阅[协作、默认设置与助手](/zh/host-features)。
+
 另见：[绑定约定](/zh/bindings)、[查看器 API](/zh/api)、[构建模块](/zh/building-blocks)。[试用原生 JavaScript 演示](/demo/){target="_self"}。

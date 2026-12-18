@@ -155,4 +155,20 @@ Setzen Sie die Option `collaboration` (oder `update({ collaboration })`), um die
 
 `theme` wählt helles oder dunkles Design nur für diesen Viewer, und `themeColors` überschreibt seine Farben `--vv-*`; keines von beiden lädt die Zeichnung neu oder ändert ihre Farben. Ohne sie folgt der Viewer den gemeinsamen Tokens `--office-*` der Seite (und `data-office-theme` am Dokumentstamm). Siehe [Design](/de/theming).
 
+## Zusammenarbeit, Standardwerte und Assistent {#collaboration-defaults-and-the-assistant}
+
+`visio-vanilla-viewer` exportiert `createVisioCollaboration()` und `createVisioAssistant(options?)`. Jede Funktion gibt einen Controller zurück: `follow(target)` nimmt ein Ergebnis von `createVisioViewer` oder ein `<visio-viewer>`-Element, `subscribe` und `getSnapshot` lesen den Zustand, und `release` beendet das Folgen. Hier gibt es keinen Provider für Standardwerte: Setzen Sie `theme`, `themeColors` und `locale` an jedem Viewer. Der Assistent stellt keine Netzwerkanfrage, und das Paket enthält kein Chatfenster.
+
+```js
+import { createVisioCollaboration, createVisioViewer } from 'visio-vanilla-viewer';
+
+const viewer = createVisioViewer(document.querySelector('#diagram'));
+const sharing = createVisioCollaboration();
+sharing.follow(viewer);
+sharing.subscribe(() => console.log(sharing.getSnapshot().status));
+sharing.join({ roomId: 'plan' });
+```
+
+Die Regeln und Grenzen lesen Sie unter [Zusammenarbeit, Standardwerte und Assistent](/de/host-features).
+
 Siehe auch: der [Binding-Vertrag](/de/bindings), die [Viewer-API](/de/api), die [Bausteine](/de/building-blocks). [Die Demo für Vanilla JavaScript ausprobieren](/demo/){target="_self"}.

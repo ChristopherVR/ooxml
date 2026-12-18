@@ -129,6 +129,30 @@ The standard lifecycle callbacks `onReady(handle)`, `onLoad`, `onError`, `onDirt
 
 To lay out your own window instead of mounting the whole viewer, `createViewerBuildingBlocks` returns accessors for the flat `toolbarProps`, `mode`, `loading`, `error` and `markClean()`, used with the `DiagramCanvas`, `Toolbar`, `PageNavigation`, `Inspector` and `ShapesPane` components. `toolbarProps.actions` says, for every action, whether it can run now and a failure code when not (`not-ready`, `read-only`, `no-selection` and so on), and `onDirtyChange` and `onModeChange` report transitions. They are read-only until you pass `canEdit: true`. See [building blocks](https://christophervr.github.io/ooxml/visio/building-blocks).
 
+## Collaboration, defaults and assistant
+
+`visio-solid-viewer` exports `createVisioCollaboration(handle)`, which returns a `state` accessor with `join`, `leave` and `reconnect`; `createVisioAssistant(handle, options)`, which gives your own assistant `describe`, `call`, `approve` and `reject`; and `OfficeDefaultsProvider`, which sets one theme, colour set and locale for the page's Office components. The assistant makes no network request and the package ships no chat panel.
+
+```tsx
+import { createSignal } from 'solid-js';
+import { VisioViewer, createVisioCollaboration, type ViewerHandle } from 'visio-solid-viewer';
+
+export function Sharing() {
+	const [viewer, setViewer] = createSignal<ViewerHandle>();
+	const sharing = createVisioCollaboration(viewer);
+	return (
+		<>
+			<button onClick={() => void sharing.join({ roomId: 'plan' })}>
+				Share ({sharing.state().status})
+			</button>
+			<VisioViewer viewerRef={setViewer} style={{ height: '600px' }} />
+		</>
+	);
+}
+```
+
+See [collaboration, defaults and the assistant](https://christophervr.github.io/ooxml/visio/host-features) for the rules, the modes and the limits.
+
 ## Theming
 
 The viewer follows the shared `--office-*` tokens (`--office-accent`, `--office-background`, `--office-foreground` and the rest) set on `:root`, a container or the element. It is light by default and dark when the system prefers it; `data-office-theme="light"` or `"dark"` on the document root forces one. `--vv-*` tokens restyle this viewer alone. To theme one viewer from code, pass `theme` (`'light'`, `'dark'` or `'auto'`, a scoped `data-office-theme`) and `themeColors` (inline `--vv-*` overrides); neither touches the drawing. See [theming](https://christophervr.github.io/ooxml/visio/theming).

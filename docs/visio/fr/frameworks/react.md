@@ -182,4 +182,33 @@ Définissez la prop `collaboration` pour partager le dessin ouvert dans une sall
 
 `theme` choisit le mode clair ou sombre pour ce seul visualiseur, et `themeColors` surcharge ses couleurs `--vv-*` ; aucune des deux ne recharge le dessin ni ne modifie ses couleurs. Sans elles, le visualiseur suit les jetons `--office-*` partagés de la page (et `data-office-theme` sur la racine du document). Voir [thèmes](/fr/theming).
 
+## Collaboration, défauts et assistant
+
+`visio-react-viewer` exporte `useVisioCollaboration(ref)`, `useVisioAssistant(ref, options)`, `OfficeDefaultsProvider`, `useOfficeDefaults()` et `useAssistantBridge(bridge)`. Les hooks prennent la référence du visualiseur (et non `ref.current`) et renvoient son état avec les commandes. L'assistant ne fait aucune requête réseau et le paquet n'embarque aucun panneau de discussion.
+
+```tsx
+import { useRef } from 'react';
+import {
+	OfficeDefaultsProvider,
+	VisioViewer,
+	useVisioCollaboration,
+	type ViewerHandle,
+} from 'visio-react-viewer';
+
+export function Sharing() {
+	const ref = useRef<ViewerHandle>(null);
+	const sharing = useVisioCollaboration(ref);
+	return (
+		<OfficeDefaultsProvider locale="de">
+			<button onClick={() => void sharing.join({ roomId: 'plan' })}>
+				Partager ({sharing.status})
+			</button>
+			<VisioViewer ref={ref} style={{ height: 600 }} />
+		</OfficeDefaultsProvider>
+	);
+}
+```
+
+Lisez les règles et les limites dans [collaboration, défauts et assistant](/fr/host-features).
+
 Voir aussi : le [contrat des liaisons](/fr/bindings), l'[API du visualiseur](/fr/api), les [blocs de construction](/fr/building-blocks). [Essayer la démo React](/demo-react/){target="_self"}.

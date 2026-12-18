@@ -184,5 +184,29 @@ colours; neither reloads the drawing nor changes its colours. Without them the v
 shared `--office-*` tokens of the page (and `data-office-theme` on the document root). See
 [theming](/theming).
 
+## Collaboration, defaults and the assistant
+
+`visio-solid-viewer` exports `createVisioCollaboration(handle)`, `createVisioAssistant(handle, options)`, `OfficeDefaultsProvider`, `useOfficeDefaults()` and `createAssistantBridgeState(bridge)`. The functions take an accessor of the viewer handle and return a `state` accessor with the commands. The assistant makes no network request and the package ships no chat panel.
+
+```tsx
+import { createSignal } from 'solid-js';
+import { VisioViewer, createVisioCollaboration, type ViewerHandle } from 'visio-solid-viewer';
+
+export function Sharing() {
+	const [viewer, setViewer] = createSignal<ViewerHandle>();
+	const sharing = createVisioCollaboration(viewer);
+	return (
+		<>
+			<button onClick={() => void sharing.join({ roomId: 'plan' })}>
+				Share ({sharing.state().status})
+			</button>
+			<VisioViewer viewerRef={setViewer} style={{ height: '600px' }} />
+		</>
+	);
+}
+```
+
+Read the rules and the limits in the [collaboration, defaults and the assistant](/host-features).
+
 See also: the [binding contract](/bindings), the [viewer API](/api), the
 [building blocks](/building-blocks). [Try the Solid demo](/demo-solid/){target="_self"}.

@@ -170,4 +170,23 @@ npm install visio-svelte-viewer svelte
 
 `theme` 仅为此查看器选择浅色或深色，`themeColors` 覆盖其 `--vv-*` 颜色；两者都不会重新加载绘图，也不会改变其颜色。若二者都未设置，查看器会跟随页面共享的 `--office-*` 令牌（以及文档根元素上的 `data-office-theme`）。参见[主题](/zh/theming)。
 
+## 协作、默认设置与助手 {#collaboration-defaults-and-the-assistant}
+
+主入口导出 `setOfficeDefaults(source)` 和 `getOfficeDefaults()`。`visio-svelte-viewer/runes` 入口导出 `useVisioCollaboration(viewer)` 和 `useVisioAssistant(viewer, options)`。请传入绑定组件的 getter，例如 `() => viewer`。这些钩子返回带有命令的响应式 `state`。助手不发出任何网络请求，该包也不附带聊天面板。
+
+```svelte
+<script lang="ts">
+	import VisioViewer from 'visio-svelte-viewer';
+	import { useVisioCollaboration } from 'visio-svelte-viewer/runes';
+
+	let viewer = $state<VisioViewer>();
+	const sharing = useVisioCollaboration(() => viewer);
+</script>
+
+<button onclick={() => sharing.join({ roomId: 'plan' })}>Share ({sharing.state.status})</button>
+<VisioViewer bind:this={viewer} style="height: 600px" />
+```
+
+规则与限制请参阅[协作、默认设置与助手](/zh/host-features)。
+
 另见：[绑定约定](/zh/bindings)、[查看器 API](/zh/api)、[构建模块](/zh/building-blocks)。[试用 Svelte 5 演示](/demo-svelte/){target="_self"}。

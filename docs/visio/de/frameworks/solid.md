@@ -163,4 +163,28 @@ Setzen Sie die Prop `collaboration`, um die geöffnete Zeichnung in einem Raum z
 
 `theme` wählt helles oder dunkles Design nur für diesen Viewer, und `themeColors` überschreibt seine Farben `--vv-*`; keines von beiden lädt die Zeichnung neu oder ändert ihre Farben. Ohne sie folgt der Viewer den gemeinsamen Tokens `--office-*` der Seite (und `data-office-theme` am Dokumentstamm). Siehe [Design](/de/theming).
 
+## Zusammenarbeit, Standardwerte und Assistent {#collaboration-defaults-and-the-assistant}
+
+`visio-solid-viewer` exportiert `createVisioCollaboration(handle)`, `createVisioAssistant(handle, options)`, `OfficeDefaultsProvider`, `useOfficeDefaults()` und `createAssistantBridgeState(bridge)`. Die Funktionen nehmen einen Accessor des Viewer-Handles und liefern einen `state`-Accessor mit den Befehlen. Der Assistent stellt keine Netzwerkanfrage, und das Paket enthält kein Chatfenster.
+
+```tsx
+import { createSignal } from 'solid-js';
+import { VisioViewer, createVisioCollaboration, type ViewerHandle } from 'visio-solid-viewer';
+
+export function Sharing() {
+	const [viewer, setViewer] = createSignal<ViewerHandle>();
+	const sharing = createVisioCollaboration(viewer);
+	return (
+		<>
+			<button onClick={() => void sharing.join({ roomId: 'plan' })}>
+				Freigeben ({sharing.state().status})
+			</button>
+			<VisioViewer viewerRef={setViewer} style={{ height: '600px' }} />
+		</>
+	);
+}
+```
+
+Die Regeln und Grenzen lesen Sie unter [Zusammenarbeit, Standardwerte und Assistent](/de/host-features).
+
 Siehe auch: der [Binding-Vertrag](/de/bindings), die [Viewer-API](/de/api), die [Bausteine](/de/building-blocks). [Die Solid-Demo ausprobieren](/demo-solid/){target="_self"}.

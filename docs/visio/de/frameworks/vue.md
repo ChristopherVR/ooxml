@@ -155,4 +155,25 @@ Setzen Sie die Prop `collaboration`, um die geöffnete Zeichnung in einem Raum z
 
 `theme` wählt helles oder dunkles Design nur für diesen Viewer, und `themeColors` überschreibt seine Farben `--vv-*`; keines von beiden lädt die Zeichnung neu oder ändert ihre Farben. Ohne sie folgt der Viewer den gemeinsamen Tokens `--office-*` der Seite (und `data-office-theme` am Dokumentstamm). Siehe [Design](/de/theming).
 
+## Zusammenarbeit, Standardwerte und Assistent {#collaboration-defaults-and-the-assistant}
+
+`visio-vue-viewer` exportiert `useVisioCollaboration(viewer)`, `useVisioAssistant(viewer, options)`, `OfficeDefaultsProvider`, `provideOfficeDefaults(defaults)`, `useOfficeDefaults()` und `useAssistantBridge(bridge)`. Die Composables nehmen die Template-Ref und liefern einen schreibgeschützten `state`-Ref mit den Befehlen. Der Assistent stellt keine Netzwerkanfrage, und das Paket enthält kein Chatfenster.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { VisioViewer, useVisioCollaboration, type ViewerHandle } from 'visio-vue-viewer';
+
+const viewer = ref<ViewerHandle | null>(null);
+const { state, join } = useVisioCollaboration(viewer);
+</script>
+
+<template>
+	<button @click="join({ roomId: 'plan' })">Freigeben ({{ state.status }})</button>
+	<VisioViewer ref="viewer" style="height: 600px" />
+</template>
+```
+
+Die Regeln und Grenzen lesen Sie unter [Zusammenarbeit, Standardwerte und Assistent](/de/host-features).
+
 Siehe auch: der [Binding-Vertrag](/de/bindings), die [Viewer-API](/de/api), die [Bausteine](/de/building-blocks). [Die Vue-3-Demo ausprobieren](/demo-vue/){target="_self"}.

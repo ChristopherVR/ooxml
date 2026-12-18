@@ -155,4 +155,20 @@ Définissez l'option `collaboration` (ou appelez `update({ collaboration })`) po
 
 `theme` choisit le mode clair ou sombre pour ce seul visualiseur, et `themeColors` surcharge ses couleurs `--vv-*` ; aucune des deux ne recharge le dessin ni ne modifie ses couleurs. Sans elles, le visualiseur suit les jetons `--office-*` partagés de la page (et `data-office-theme` sur la racine du document). Voir [thèmes](/fr/theming).
 
+## Collaboration, défauts et assistant
+
+`visio-vanilla-viewer` exporte `createVisioCollaboration()` et `createVisioAssistant(options?)`. Chacune renvoie un contrôleur : `follow(target)` prend un résultat de `createVisioViewer` ou un élément `<visio-viewer>`, `subscribe` et `getSnapshot` lisent l'état, et `release` arrête le suivi. Il n'y a pas de fournisseur de valeurs par défaut ici : définissez `theme`, `themeColors` et `locale` sur chaque visualiseur. L'assistant ne fait aucune requête réseau et le paquet n'embarque aucun panneau de discussion.
+
+```js
+import { createVisioCollaboration, createVisioViewer } from 'visio-vanilla-viewer';
+
+const viewer = createVisioViewer(document.querySelector('#diagram'));
+const sharing = createVisioCollaboration();
+sharing.follow(viewer);
+sharing.subscribe(() => console.log(sharing.getSnapshot().status));
+sharing.join({ roomId: 'plan' });
+```
+
+Lisez les règles et les limites dans [collaboration, défauts et assistant](/fr/host-features).
+
 Voir aussi : le [contrat des liaisons](/fr/bindings), l'[API du visualiseur](/fr/api), les [blocs de construction](/fr/building-blocks). [Essayer la démo JavaScript natif](/demo/){target="_self"}.

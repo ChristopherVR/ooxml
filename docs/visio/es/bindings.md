@@ -139,3 +139,18 @@ Vue ya asocia `onDirtyChange` a `@dirty-change` y las salidas de Angular son los
 Aquí `onReady` recibe el handle del enlace, una vez por montaje, como en Word. El argumento no es el mismo en todos los productos: el `onReady` de Excel pasa el elemento del editor, y el de Teams pasa el detalle de `teams-ready`, `{ user }`. El código compartido entre productos no debe suponer una única forma.
 
 Las funciones de estilo son nativas de cada framework: `className`/`style` en React, atributos heredados en Vue, atributos del host en Angular, `class`/`style` en Svelte y `class`/`style` en Solid. La aplicación debe dar al host una altura utilizable. El estilo compartido del visor y la accesibilidad residen en el elemento personalizado.
+
+## Colaboración, valores predeterminados y asistente
+
+Cada paquete de framework exporta las mismas funciones junto a su visor. Los nombres cambian según el framework. La guía completa está en [colaboración, valores predeterminados y asistente](/es/host-features).
+
+| Framework | Colaboración                                  | Asistente                                          | Valores predeterminados                                   |
+| --------- | --------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------- |
+| React     | `useVisioCollaboration(ref)`                  | `useVisioAssistant(ref, options)`                  | `OfficeDefaultsProvider`, `useOfficeDefaults()`           |
+| Vue       | `useVisioCollaboration(viewer)`               | `useVisioAssistant(viewer, options)`               | `OfficeDefaultsProvider`, `provideOfficeDefaults()`       |
+| Solid     | `createVisioCollaboration(handle)`            | `createVisioAssistant(handle, options)`            | `OfficeDefaultsProvider`, `useOfficeDefaults()`           |
+| Angular   | `injectVisioCollaboration(viewer)`            | `injectVisioAssistant(viewer, options)`            | `provideOfficeDefaults(source)`, `injectOfficeDefaults()` |
+| Svelte    | `useVisioCollaboration(viewer)` desde `/runes` | `useVisioAssistant(viewer, options)` desde `/runes` | `setOfficeDefaults(source)`, `getOfficeDefaults()`        |
+| Vanilla   | `createVisioCollaboration()`                  | `createVisioAssistant(options)`                    | ninguno: defina las opciones del visor en cada visor      |
+
+Cada paquete exporta también `createAssistantBridge(options?)`, que comparte un asistente entre varios editores, y los tipos `EditorCollaborationState`, `CollaborationOwner`, `EditorAssistantOptions`, `AssistantState`, `PendingEdit`, `AssistantBridge` y `OfficeDefaults`.

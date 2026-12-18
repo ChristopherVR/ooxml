@@ -155,4 +155,25 @@ const blocks = useViewerBuildingBlocks(() => ({
 
 `theme` 仅为此查看器选择浅色或深色，`themeColors` 覆盖其 `--vv-*` 颜色；两者都不会重新加载绘图，也不会改变其颜色。若二者都未设置，查看器会跟随页面共享的 `--office-*` 令牌（以及文档根元素上的 `data-office-theme`）。参见[主题](/zh/theming)。
 
+## 协作、默认设置与助手 {#collaboration-defaults-and-the-assistant}
+
+`visio-vue-viewer` 导出 `useVisioCollaboration(viewer)`、`useVisioAssistant(viewer, options)`、`OfficeDefaultsProvider`、`provideOfficeDefaults(defaults)`、`useOfficeDefaults()` 和 `useAssistantBridge(bridge)`。这些组合式函数接收模板 ref，并返回只读的 `state` ref 以及命令。助手不发出任何网络请求，该包也不附带聊天面板。
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { VisioViewer, useVisioCollaboration, type ViewerHandle } from 'visio-vue-viewer';
+
+const viewer = ref<ViewerHandle | null>(null);
+const { state, join } = useVisioCollaboration(viewer);
+</script>
+
+<template>
+	<button @click="join({ roomId: 'plan' })">Share ({{ state.status }})</button>
+	<VisioViewer ref="viewer" style="height: 600px" />
+</template>
+```
+
+规则与限制请参阅[协作、默认设置与助手](/zh/host-features)。
+
 另见：[绑定约定](/zh/bindings)、[查看器 API](/zh/api)、[构建模块](/zh/building-blocks)。[试用 Vue 3 演示](/demo-vue/){target="_self"}。

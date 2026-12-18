@@ -155,4 +155,20 @@ Defina la opción `collaboration` (o `update({ collaboration })`) para compartir
 
 `theme` elige el modo claro u oscuro solo para este visor y `themeColors` sobrescribe sus colores `--vv-*`; ninguno de los dos recarga el dibujo ni cambia sus colores. Sin ellos, el visor sigue los tokens compartidos `--office-*` de la página (y `data-office-theme` en la raíz del documento). Véase [temas](/es/theming).
 
+## Colaboración, valores predeterminados y asistente
+
+`visio-vanilla-viewer` exporta `createVisioCollaboration()` y `createVisioAssistant(options?)`. Cada una devuelve un controlador: `follow(target)` acepta un resultado de `createVisioViewer` o un elemento `<visio-viewer>`, `subscribe` y `getSnapshot` leen el estado, y `release` deja de seguir. Aquí no hay proveedor de valores predeterminados: defina `theme`, `themeColors` y `locale` en cada visor. El asistente no hace ninguna petición de red y el paquete no incluye panel de chat.
+
+```js
+import { createVisioCollaboration, createVisioViewer } from 'visio-vanilla-viewer';
+
+const viewer = createVisioViewer(document.querySelector('#diagram'));
+const sharing = createVisioCollaboration();
+sharing.follow(viewer);
+sharing.subscribe(() => console.log(sharing.getSnapshot().status));
+sharing.join({ roomId: 'plan' });
+```
+
+Lea las reglas y los límites en [colaboración, valores predeterminados y asistente](/es/host-features).
+
 Véanse también: el [contrato de enlaces](/es/bindings), la [API del visor](/es/api) y los [bloques de construcción](/es/building-blocks). [Pruebe la demostración de JavaScript vanilla](/demo/){target="_self"}.

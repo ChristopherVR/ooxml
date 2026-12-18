@@ -182,4 +182,33 @@ Setzen Sie die Prop `collaboration`, um die geöffnete Zeichnung in einem Raum z
 
 `theme` wählt helles oder dunkles Design nur für diesen Viewer, und `themeColors` überschreibt seine Farben `--vv-*`; keines von beiden lädt die Zeichnung neu oder ändert ihre Farben. Ohne sie folgt der Viewer den gemeinsamen Tokens `--office-*` der Seite (und `data-office-theme` am Dokumentstamm). Siehe [Design](/de/theming).
 
+## Zusammenarbeit, Standardwerte und Assistent {#collaboration-defaults-and-the-assistant}
+
+`visio-react-viewer` exportiert `useVisioCollaboration(ref)`, `useVisioAssistant(ref, options)`, `OfficeDefaultsProvider`, `useOfficeDefaults()` und `useAssistantBridge(bridge)`. Die Hooks nehmen die Referenz des Viewers (nicht `ref.current`) und liefern dessen Zustand mit den Befehlen. Der Assistent stellt keine Netzwerkanfrage, und das Paket enthält kein Chatfenster.
+
+```tsx
+import { useRef } from 'react';
+import {
+	OfficeDefaultsProvider,
+	VisioViewer,
+	useVisioCollaboration,
+	type ViewerHandle,
+} from 'visio-react-viewer';
+
+export function Sharing() {
+	const ref = useRef<ViewerHandle>(null);
+	const sharing = useVisioCollaboration(ref);
+	return (
+		<OfficeDefaultsProvider locale="de">
+			<button onClick={() => void sharing.join({ roomId: 'plan' })}>
+				Freigeben ({sharing.status})
+			</button>
+			<VisioViewer ref={ref} style={{ height: 600 }} />
+		</OfficeDefaultsProvider>
+	);
+}
+```
+
+Die Regeln und Grenzen lesen Sie unter [Zusammenarbeit, Standardwerte und Assistent](/de/host-features).
+
 Siehe auch: der [Binding-Vertrag](/de/bindings), die [Viewer-API](/de/api), die [Bausteine](/de/building-blocks). [Die React-Demo ausprobieren](/demo-react/){target="_self"}.

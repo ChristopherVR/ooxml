@@ -141,3 +141,18 @@ Vue already maps `onDirtyChange` to `@dirty-change` and Angular's outputs are th
 `onReady` receives the binding's handle here, once per mount, as in Word. The argument is not the same in every product: Excel's `onReady` passes the editor element, and Teams' passes the `teams-ready` detail, `{ user }`. Code shared across products should not assume one shape.
 
 Style hooks are native to each framework: React `className`/`style`, Vue inherited attributes, Angular host attributes, Svelte `class`/`style`, and Solid `class`/`style`. The application must give the host a usable height. Shared viewer styling and accessibility live in the custom element.
+
+## Collaboration, defaults and the assistant
+
+Every framework package exports the same features beside its viewer. The names differ by framework. The full guide is in the [collaboration, defaults and the assistant](/host-features).
+
+| Framework | Collaboration                                 | Assistant                                          | Defaults                                                  |
+| --------- | --------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------- |
+| React     | `useVisioCollaboration(ref)`                  | `useVisioAssistant(ref, options)`                  | `OfficeDefaultsProvider`, `useOfficeDefaults()`           |
+| Vue       | `useVisioCollaboration(viewer)`               | `useVisioAssistant(viewer, options)`               | `OfficeDefaultsProvider`, `provideOfficeDefaults()`       |
+| Solid     | `createVisioCollaboration(handle)`            | `createVisioAssistant(handle, options)`            | `OfficeDefaultsProvider`, `useOfficeDefaults()`           |
+| Angular   | `injectVisioCollaboration(viewer)`            | `injectVisioAssistant(viewer, options)`            | `provideOfficeDefaults(source)`, `injectOfficeDefaults()` |
+| Svelte    | `useVisioCollaboration(viewer)` from `/runes` | `useVisioAssistant(viewer, options)` from `/runes` | `setOfficeDefaults(source)`, `getOfficeDefaults()`        |
+| Vanilla   | `createVisioCollaboration()`                  | `createVisioAssistant(options)`                    | none: set the viewer options on each viewer               |
+
+Every package also exports `createAssistantBridge(options?)`, which shares one assistant across several editors, and the types `EditorCollaborationState`, `CollaborationOwner`, `EditorAssistantOptions`, `AssistantState`, `PendingEdit`, `AssistantBridge` and `OfficeDefaults`.

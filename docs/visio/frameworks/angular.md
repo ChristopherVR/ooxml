@@ -188,5 +188,29 @@ colours; neither reloads the drawing nor changes its colours. Without them the v
 shared `--office-*` tokens of the page (and `data-office-theme` on the document root). See
 [theming](/theming).
 
+## Collaboration, defaults and the assistant
+
+`visio-angular-viewer` exports `injectVisioCollaboration(viewer)`, `injectVisioAssistant(viewer, options)`, `provideOfficeDefaults(source)` and `injectOfficeDefaults()`. Call the inject functions in an injection context, such as a field initialiser. They take a function that returns the viewer (for example a `viewChild` signal) and return a `state` signal with the commands. The assistant makes no network request and the package ships no chat panel.
+
+```ts
+import { Component, viewChild } from '@angular/core';
+import { VisioViewerComponent, injectVisioCollaboration } from 'visio-angular-viewer';
+
+@Component({
+	selector: 'app-sharing',
+	imports: [VisioViewerComponent],
+	template: `
+		<button (click)="sharing.join({ roomId: 'plan' })">Share ({{ sharing.state().status }})</button>
+		<visio-viewer-host style="display: block; height: 600px" />
+	`,
+})
+export class SharingComponent {
+	readonly viewer = viewChild.required(VisioViewerComponent);
+	readonly sharing = injectVisioCollaboration(this.viewer);
+}
+```
+
+Read the rules and the limits in the [collaboration, defaults and the assistant](/host-features).
+
 See also: the [binding contract](/bindings), the [viewer API](/api), the
 [building blocks](/building-blocks). [Try the Angular demo](/demo-angular/){target="_self"}.

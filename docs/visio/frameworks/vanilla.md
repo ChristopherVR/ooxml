@@ -176,5 +176,21 @@ colours; neither reloads the drawing nor changes its colours. Without them the v
 shared `--office-*` tokens of the page (and `data-office-theme` on the document root). See
 [theming](/theming).
 
+## Collaboration, defaults and the assistant
+
+`visio-vanilla-viewer` exports `createVisioCollaboration()` and `createVisioAssistant(options?)`. Each returns a controller: `follow(target)` takes a `createVisioViewer` result or a `<visio-viewer>` element, `subscribe` and `getSnapshot` read the state, and `release` stops following. There is no defaults provider here: set `theme`, `themeColors` and `locale` on each viewer. The assistant makes no network request and the package ships no chat panel.
+
+```js
+import { createVisioCollaboration, createVisioViewer } from 'visio-vanilla-viewer';
+
+const viewer = createVisioViewer(document.querySelector('#diagram'));
+const sharing = createVisioCollaboration();
+sharing.follow(viewer);
+sharing.subscribe(() => console.log(sharing.getSnapshot().status));
+sharing.join({ roomId: 'plan' });
+```
+
+Read the rules and the limits in the [collaboration, defaults and the assistant](/host-features).
+
 See also: the [binding contract](/bindings), the [viewer API](/api), the
 [building blocks](/building-blocks). [Try the Vanilla JavaScript demo](/demo/){target="_self"}.

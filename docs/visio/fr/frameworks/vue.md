@@ -155,4 +155,25 @@ Définissez la prop `collaboration` pour partager le dessin ouvert dans une sall
 
 `theme` choisit le mode clair ou sombre pour ce seul visualiseur, et `themeColors` surcharge ses couleurs `--vv-*` ; aucune des deux ne recharge le dessin ni ne modifie ses couleurs. Sans elles, le visualiseur suit les jetons `--office-*` partagés de la page (et `data-office-theme` sur la racine du document). Voir [thèmes](/fr/theming).
 
+## Collaboration, défauts et assistant
+
+`visio-vue-viewer` exporte `useVisioCollaboration(viewer)`, `useVisioAssistant(viewer, options)`, `OfficeDefaultsProvider`, `provideOfficeDefaults(defaults)`, `useOfficeDefaults()` et `useAssistantBridge(bridge)`. Les composables prennent la ref du template et renvoient une ref en lecture seule `state` avec les commandes. L'assistant ne fait aucune requête réseau et le paquet n'embarque aucun panneau de discussion.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { VisioViewer, useVisioCollaboration, type ViewerHandle } from 'visio-vue-viewer';
+
+const viewer = ref<ViewerHandle | null>(null);
+const { state, join } = useVisioCollaboration(viewer);
+</script>
+
+<template>
+	<button @click="join({ roomId: 'plan' })">Partager ({{ state.status }})</button>
+	<VisioViewer ref="viewer" style="height: 600px" />
+</template>
+```
+
+Lisez les règles et les limites dans [collaboration, défauts et assistant](/fr/host-features).
+
 Voir aussi : le [contrat des liaisons](/fr/bindings), l'[API du visualiseur](/fr/api), les [blocs de construction](/fr/building-blocks). [Essayer la démo Vue 3](/demo-vue/){target="_self"}.
