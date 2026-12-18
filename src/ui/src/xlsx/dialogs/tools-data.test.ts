@@ -162,6 +162,48 @@ describe('Series', () => {
 		expect(seriesValues(45306, 2, 'date', 1, { unit: 'month' })).toEqual([45306, 45337]);
 	});
 
+	it('fits a linear trend for each row and undoes the whole fit', async () => {
+		const ctx = setup();
+		ctx.session()!.setRangeValues(0, { row: 0, col: 0 }, [
+			[1, 2, 6],
+			[2, null, 6],
+		]);
+		ctx.select('A1:E2');
+		const result = ctx.dialogs.open('fill-series');
+		const dialog = dialogEl(ctx, 'fill-series');
+		const step = inputByLabel<HTMLInputElement>(dialog, 'Step value:');
+		setValue(step, 'not a step');
+		const trend = inputByLabel<HTMLInputElement>(dialog, 'Trend');
+		expect(trend.disabled).toBe(false);
+		trend.click();
+		expect(step.disabled).toBe(true);
+		expect(inputByLabel<HTMLInputElement>(dialog, 'Stop value:').disabled).toBe(true);
+		clickButton(dialog, 'OK');
+		expect(await result).toBe(10);
+		expect([0, 1, 2, 3, 4].map((c) => v(ctx, 0, c))).toEqual([0.5, 3, 5.5, 8, 10.5]);
+		expect([0, 1, 2, 3, 4].map((c) => v(ctx, 1, c))).toEqual([2, 4, 6, 8, 10]);
+		ctx.session()!.undo();
+		expect([0, 1, 2, 3, 4].map((c) => v(ctx, 0, c))).toEqual([1, 2, 6, undefined, undefined]);
+	});
+
+	it('fits a growth trend down a column but leaves nonpositive seeds alone', async () => {
+		const ctx = setup();
+		ctx.session()!.setRangeValues(0, { row: 0, col: 0 }, [
+			[2, 2],
+			[6, 0],
+			[18, 7],
+		]);
+		ctx.select('A1:B5');
+		const result = ctx.dialogs.open('fill-series');
+		const dialog = dialogEl(ctx, 'fill-series');
+		inputByLabel<HTMLInputElement>(dialog, 'Growth').click();
+		inputByLabel<HTMLInputElement>(dialog, 'Trend').click();
+		clickButton(dialog, 'OK');
+		expect(await result).toBe(5);
+		expect([0, 1, 2, 3, 4].map((r) => v(ctx, r, 0))).toEqual([2, 6, 18, 54, 162]);
+		expect([0, 1, 2, 3, 4].map((r) => v(ctx, r, 1))).toEqual([2, 0, 7, undefined, undefined]);
+	});
+
 	it('fills the selected row with a step', async () => {
 		const ctx = setup();
 		ctx.session()!.setCellInput(0, 0, 0, '5');

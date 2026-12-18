@@ -1,4 +1,5 @@
 export { findErrorsInRange } from '../audit/error-check';
+export { fitFillTrend } from '../edit/fill-series';
 export {
 	canGroupDrawings,
 	canRegroupDrawings,

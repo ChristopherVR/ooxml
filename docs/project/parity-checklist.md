@@ -1124,6 +1124,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       left-to-right sorting, a table's own saved sort, Data > Reapply and File > Options > Advanced > Edit Custom Lists (add, edit/rename, delete, and import from cells;
       `src/ui/src/xlsx/backstage/options-custom-lists.ts`, `options-custom-lists.test.ts`) are done
       (`src/ui/src/xlsx/dialogs/sort-dialog.ts`, `src/core/xlsx/edit/sort*.ts`).
+- [x] **P2** Home > Fill > Series fits a Linear or Growth trend over selected cells and is
+      undoable as one edit. It follows [Microsoft's documented trend calculation](https://support.microsoft.com/en-gb/excel/project-values-in-a-series):
+      the existing numeric values set the fit and Step is ignored. The editor fills the selected
+      rows or columns; it leaves mixed-content lanes and nonpositive growth inputs unchanged.
 - [ ] **P2** User custom lists are kept in the browser's localStorage (session only when it is
       blocked), not in a roaming profile; hidden columns are skipped when sorting left to right but
       that was not checked against Excel; value, custom-list and left-to-right sorts and the filter

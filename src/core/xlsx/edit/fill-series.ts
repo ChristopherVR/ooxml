@@ -47,20 +47,46 @@ function matchCase(item: string, sample: string): string {
 	return item;
 }
 
-/** Least-squares line through `(i, values[i])`, as Excel's AutoFill trend uses. */
-function linearTrend(values: number[]): (k: number) => number {
+/** Least-squares line, defaulting to consecutive zero-based sample positions. */
+function fitLine(values: readonly number[], positions?: readonly number[]): (k: number) => number {
 	const n = values.length;
-	const meanX = (n - 1) / 2;
+	const meanX = positions ? positions.reduce((a, b) => a + b, 0) / n : (n - 1) / 2;
 	const meanY = values.reduce((a, b) => a + b, 0) / n;
 	let num = 0;
 	let den = 0;
-	values.forEach((y, x) => {
-		num += (x - meanX) * (y - meanY);
-		den += (x - meanX) ** 2;
+	values.forEach((y, i) => {
+		const dx = (positions?.[i] ?? i) - meanX;
+		num += dx * (y - meanY);
+		den += dx ** 2;
 	});
 	const slope = den ? num / den : 0;
-	// Round away floating noise (0.1 + 0.2) the way Excel's 15 significant digits do.
-	return (k) => Number((meanY + slope * (k - meanX)).toPrecision(15));
+	return (k) => meanY + slope * (k - meanX);
+}
+
+// Round away floating noise (0.1 + 0.2) the way Excel's 15 significant digits do.
+const roundTrend = (value: number): number => Number(value.toPrecision(15));
+function linearTrend(values: readonly number[]): (k: number) => number {
+	const fit = fitLine(values);
+	return (k) => roundTrend(fit(k));
+}
+
+/** Fit the numeric cells, then replace the entire selected row or column with the fit. */
+export function fitFillTrend(
+	lane: readonly (number | null)[],
+	kind: 'linear' | 'growth',
+): number[] | undefined {
+	const values: number[] = [];
+	const positions: number[] = [];
+	for (const [position, value] of lane.entries()) {
+		if (value === null) continue;
+		if (!Number.isFinite(value) || (kind === 'growth' && value <= 0)) return undefined;
+		values.push(kind === 'growth' ? Math.log(value) : value);
+		positions.push(position);
+	}
+	if (values.length < 2) return undefined;
+	const fit = fitLine(values, positions);
+	const result = lane.map((_, k) => roundTrend(kind === 'growth' ? Math.exp(fit(k)) : fit(k)));
+	return result.every(Number.isFinite) ? result : undefined;
 }
 
 const isDigit = (ch: string | undefined): boolean => ch !== undefined && ch >= '0' && ch <= '9';

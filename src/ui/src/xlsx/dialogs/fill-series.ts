@@ -1,7 +1,7 @@
 // Fill > Series: linear, growth and date series from the first cell of each row or column of the
-// selection, with a step and an optional stop value. Trend fitting is not offered.
+// selection, with fixed steps or a least-squares linear/growth fit over the selected cells.
 import { dateToSerial, getCell, serialToDate, styleAt } from 'ooxml-core/xlsx';
-import { target } from 'ooxml-core/xlsx/ui';
+import { fitFillTrend, target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { checkbox, field, radios, row, textInput } from './fields';
 import { showDialog } from './frame';
@@ -98,14 +98,18 @@ export function openFillSeries(ctx: EditorContext): Promise<number | undefined> 
 		'day',
 	);
 	const trend = checkbox(ctx, 'Trend');
-	trend.input.disabled = true;
 	const step = textInput(ctx, '1');
 	const stop = textInput(ctx, '');
-	const syncUnit = (): void => {
-		for (const input of unit.inputs) input.disabled = type.get() !== 'date';
+	const syncInputs = (): void => {
+		const date = type.get() === 'date';
+		for (const input of unit.inputs) input.disabled = !date;
+		trend.input.disabled = date;
+		if (date) trend.input.checked = false;
+		step.disabled = stop.disabled = trend.input.checked;
 	};
-	for (const input of type.inputs) input.addEventListener('change', syncUnit);
-	syncUnit();
+	for (const input of type.inputs) input.addEventListener('change', syncInputs);
+	trend.input.addEventListener('change', syncInputs);
+	syncInputs();
 	return showDialog<number>(ctx, {
 		name: 'fill-series',
 		heading: 'Series',
@@ -116,21 +120,27 @@ export function openFillSeries(ctx: EditorContext): Promise<number | undefined> 
 		],
 		opened: () => step.focus(),
 		submit: () => {
+			const kind = type.get() as SeriesType;
+			const fit = trend.input.checked && kind !== 'date';
 			const stepValue = Number(step.value.trim());
 			const stopValue = stop.value.trim() ? Number(stop.value.trim()) : undefined;
 			if (
-				!step.value.trim() ||
-				!Number.isFinite(stepValue) ||
-				(stopValue !== undefined && !Number.isFinite(stopValue))
+				!fit &&
+				(!step.value.trim() ||
+					!Number.isFinite(stepValue) ||
+					(stopValue !== undefined && !Number.isFinite(stopValue)))
 			) {
 				ctx.toast(ctx.t('Enter a number.'), 'warning');
 				step.focus();
 				return undefined;
 			}
-			const kind = type.get() as SeriesType;
 			const rows = direction.get() === 'rows';
 			const lanes = rows ? r.end.row - r.start.row + 1 : r.end.col - r.start.col + 1;
 			const length = rows ? r.end.col - r.start.col + 1 : r.end.row - r.start.row + 1;
+			if (fit && length * lanes > 20_000) {
+				ctx.toast(ctx.t('Select a smaller range for the trend.'), 'warning');
+				return undefined;
+			}
 			let written = 0;
 			t.session.batch('Series', () => {
 				for (let lane = 0; lane < lanes; lane++) {
@@ -138,11 +148,32 @@ export function openFillSeries(ctx: EditorContext): Promise<number | undefined> 
 					const col0 = rows ? r.start.col : r.start.col + lane;
 					const first = getCell(t.ws, row0, col0);
 					if (typeof first?.value !== 'number') continue;
-					const values = seriesValues(first.value, length, kind, stepValue, {
-						...(stopValue !== undefined ? { stop: stopValue } : {}),
-						unit: unit.get() as DateUnit,
-						date1904: t.workbook.date1904,
-					});
+					let values: number[] | undefined;
+					if (fit) {
+						const cells = Array.from({ length }, (_, k) =>
+							getCell(t.ws, rows ? row0 : row0 + k, rows ? col0 + k : col0),
+						);
+						// A fitted trend replaces its inputs; do not overwrite formulas or text.
+						if (
+							cells.some(
+								(cell) =>
+									cell?.formula !== undefined ||
+									(cell?.value != null && typeof cell.value !== 'number'),
+							)
+						)
+							continue;
+						values = fitFillTrend(
+							cells.map((cell) => (typeof cell?.value === 'number' ? cell.value : null)),
+							kind,
+						);
+					} else {
+						values = seriesValues(first.value, length, kind, stepValue, {
+							...(stopValue !== undefined ? { stop: stopValue } : {}),
+							unit: unit.get() as DateUnit,
+							date1904: t.workbook.date1904,
+						});
+					}
+					if (!values) continue;
 					const grid = rows ? [values] : values.map((v) => [v]);
 					t.session.setRangeValues(t.sheet, { row: row0, col: col0 }, grid);
 					const numFmt = styleAt(t.workbook, first.styleId).numFmt;
@@ -154,6 +185,10 @@ export function openFillSeries(ctx: EditorContext): Promise<number | undefined> 
 					written += values.length;
 				}
 			});
+			if (fit && written === 0) {
+				ctx.toast(ctx.t('Start the trend with two numbers (positive for growth).'), 'warning');
+				return undefined;
+			}
 			return written;
 		},
 	});

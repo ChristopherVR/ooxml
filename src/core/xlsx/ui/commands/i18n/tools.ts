@@ -606,6 +606,18 @@ export const TOOLS_STRINGS: Translations = {
 		'Escriba un número.',
 		'请输入数字。',
 	],
+	'Select a smaller range for the trend.': [
+		'Sélectionnez une plage plus petite pour la tendance.',
+		'Wählen Sie einen kleineren Bereich für den Trend.',
+		'Selecciona un rango más pequeño para la tendencia.',
+		'请选择较小的趋势区域。',
+	],
+	'Start the trend with two numbers (positive for growth).': [
+		'Commencez la tendance avec deux nombres (positifs pour la croissance).',
+		'Beginnen Sie den Trend mit zwei Zahlen (positiv für Wachstum).',
+		'Inicia la tendencia con dos números (positivos para crecimiento).',
+		'请用两个数字开始趋势（增长趋势需要正数）。',
+	],
 	// Create Table
 	'Create Table': ['Créer un tableau', 'Tabelle erstellen', 'Crear tabla', '创建表'],
 	'Where is the data for your table?': [
