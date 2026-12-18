@@ -219,3 +219,7 @@ Angular 还提供 `WordEditorSignalsComponent`（`<word-editor-signals>`），�
 ## 清理 {#cleanup}
 
 每个适配器都会随其 owner 销毁编辑器：React 在卸载时，Vue 在 `onBeforeUnmount` 中，Angular 在 `ngOnDestroy` 中，Svelte 在 action 被销毁时，Solid 在 `onCleanup` 中，原生 JS 的 `mountEditor` 则在调用 `destroy()` 时。销毁会移除所有监听器，离开绑定加入的协作房间（宿主自己发起的会话仍归宿主所有），并移除元素；报告离开的 `collaboration-change` 仍会到达宿主。
+
+## 协作、默认值与助手
+
+协作 hook、主题与语言 provider 以及助手桥接在每个包中的名称相同：`useWordCollaboration`、`useWordAssistant`、`OfficeDefaultsProvider`（或 `provideOfficeDefaults`、`setOfficeDefaults`）和 `createAssistantBridge`。每个框架的导入位于其指南页面，行为见[协作、默认值与助手](/zh/host-features)。

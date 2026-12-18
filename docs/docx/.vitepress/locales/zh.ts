@@ -49,6 +49,7 @@ export const zh = {
 					{ text: '在线演示', link: '/zh/demos' },
 					{ text: '架构', link: '/zh/architecture' },
 					{ text: '框架绑定', link: '/zh/bindings' },
+					{ text: '协作、默认值与助手', link: '/zh/host-features' },
 					{ text: '构建块', link: '/zh/building-blocks' },
 					{ text: '模型单位', link: '/zh/model-units' },
 				],

@@ -34,6 +34,7 @@ export const es = {
 					{ text: 'Las demos en vivo', link: '/es/demos' },
 					{ text: 'Arquitectura', link: '/es/architecture' },
 					{ text: 'Adaptadores de framework', link: '/es/bindings' },
+					{ text: 'Colaboración, valores predeterminados y asistente', link: '/es/host-features' },
 					{ text: 'Bloques de construcción', link: '/es/building-blocks' },
 					{ text: 'Unidades del modelo', link: '/es/model-units' },
 				],

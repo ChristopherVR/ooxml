@@ -202,3 +202,19 @@ export class DocumentComponent {
 ## 主题 {#theming}
 
 `theme` 可取 `light`、`dark` 或 `auto`（跟随最近的 `data-office-theme` 作用域，然后跟随系统）。界面读取共享的 `--office-*` 令牌，因此 `data-office-theme` 祖先会让编辑器与页面其余部分使用同一主题；`themeColors` 则在其上应用 Word 的 `--dve-*` 覆盖值。主题切换永远不会改变文档。参见[主题](/zh/theming)。
+
+## 协作、默认值与助手
+
+从 `docx-angular-viewer` 导入：`injectWordCollaboration`、`injectWordAssistant`、`provideOfficeDefaults` 和 `injectOfficeDefaults`。在注入上下文中调用注入函数，例如在字段初始化器中，并传入编辑器的 `viewChild` signal。`WordEditorComponent` 和 `WordEditorSignalsComponent` 都接受默认值。
+
+```ts
+providers: [provideOfficeDefaults(() => ({ theme: 'dark', locale: 'de' }))];
+
+export class HostComponent {
+	private readonly editor = viewChild(WordEditorComponent);
+	protected readonly sharing = injectWordCollaboration(this.editor);
+	protected readonly assistant = injectWordAssistant(this.editor, () => ({ mode: 'review' }));
+}
+```
+
+两者的 `state` 都是 signal。`locale` 和 `theme` 输入在设置之前读取为 `undefined`；编辑器仍以 `en` 和 `auto` 启动。规则、模式和限制见[协作、默认值与助手](/zh/host-features)。

@@ -170,3 +170,17 @@ Setzen Sie `collaboration`, um das geladene Dokument in einem Raum zu teilen, un
 ## Theming
 
 `theme` ist `light`, `dark` oder `auto` (folgt dem nächsten Bereich `data-office-theme` und danach dem System). Die Oberfläche liest die gemeinsamen Tokens `--office-*`, sodass ein Vorfahre mit `data-office-theme` den Editor zusammen mit der übrigen Seite gestaltet; `themeColors` wendet die Überschreibungen `--dve-*` von Word darüber an. Theming ändert nie das Dokument. Siehe [Theming](/de/theming).
+
+## Zusammenarbeit, Standardwerte und Assistent
+
+Importieren Sie aus `docx-vanilla-viewer`: `createWordCollaboration`, `createWordAssistant` und `createAssistantBridge`. Es gibt keinen Provider für Standardwerte: Übergeben Sie `theme` und `locale` in den Optionen jedes Aufrufs. Jede Hilfsfunktion folgt dem Handle aus `mountEditor` oder dem Element `<docx-editor>` selbst.
+
+```js
+const sharing = createWordCollaboration();
+sharing.follow(editor);
+const assistant = createWordAssistant({ mode: 'review' });
+assistant.follow(editor);
+assistant.subscribe(() => render(assistant.getSnapshot().pending));
+```
+
+Die Regeln, die Modi und die Grenzen stehen auf [Zusammenarbeit, Standardwerte und der Assistent](/de/host-features).

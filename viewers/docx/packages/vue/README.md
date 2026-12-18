@@ -137,6 +137,30 @@ To draw only the controls you need, in your own design system, use the building 
 
 The interface is in English (`en`), French (`fr`), German (`de`), Spanish (`es`) and Simplified Chinese (`zh-CN`). Set `locale` to one of them, or to a tag such as `de-DE` that maps to one; anything else falls back to English. Document content is never translated.
 
+## Collaboration, defaults and assistant
+
+Import from `docx-vue-viewer`: `useWordCollaboration` and `useWordAssistant` take the template ref of `WordEditor` (`state` is a readonly ref), and `OfficeDefaultsProvider` sets the theme and locale for the editors below it.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import {
+	useWordCollaboration,
+	useWordAssistant,
+	WordEditor,
+	type EditorHandle,
+} from 'docx-vue-viewer';
+const editor = ref<EditorHandle>();
+const { state, join } = useWordCollaboration(editor);
+const assistant = useWordAssistant(editor, { mode: 'review' });
+</script>
+<template>
+	<WordEditor ref="editor" />
+</template>
+```
+
+The rules, the modes and the limits are in the [features guide](https://christophervr.github.io/ooxml/docx/host-features).
+
 ## Status and limits
 
 Word is **Stable** under the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md): a semver-stable API, the [preservation guarantee](https://christophervr.github.io/ooxml/docx/preservation) (an unchanged document saves as its original bytes, supported edits keep the parts the model does not cover, and an edit that cannot be saved safely is refused) and saved files checked in desktop Word. Stable is not a claim of Word parity or of a lossless round trip. Unsupported content is reported in File > Info and kept on save where the editor can keep it.

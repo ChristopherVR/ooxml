@@ -34,6 +34,7 @@ export const de = {
 					{ text: 'Die Live-Demos', link: '/de/demos' },
 					{ text: 'Architektur', link: '/de/architecture' },
 					{ text: 'Framework-Bindings', link: '/de/bindings' },
+					{ text: 'Zusammenarbeit, Standardwerte und der Assistent', link: '/de/host-features' },
 					{ text: 'Bausteine', link: '/de/building-blocks' },
 					{ text: 'Modelleinheiten', link: '/de/model-units' },
 				],

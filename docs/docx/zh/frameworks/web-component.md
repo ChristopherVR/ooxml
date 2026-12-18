@@ -139,3 +139,15 @@ console.log(editor.getZoom(), editor.getView(), editor.dirty);
 ## 主题 {#theming}
 
 `theme` 可取 `light`、`dark` 或 `auto`（跟随最近的 `data-office-theme` 作用域，然后跟随系统）。界面读取共享的 `--office-*` 令牌，因此 `data-office-theme` 祖先会让编辑器与页面其余部分使用同一主题；`themeColors` 则在其上应用 Word 的 `--dve-*` 覆盖值。主题切换永远不会改变文档。参见[主题](/zh/theming)。
+
+## 协作、默认值与助手
+
+`<docx-editor>` 元素没有框架 hook。对于房间和助手，请使用 `docx-vanilla-viewer` 中的辅助函数并跟随该元素：`createWordCollaboration()` 和 `createWordAssistant(options?)`，每个都带有 `follow(element)`。元素的 `collaboration` 属性按[协作](/zh/collaboration)所述共享文档。
+
+```js
+import { createWordAssistant } from 'docx-vanilla-viewer';
+const assistant = createWordAssistant({ mode: 'review' });
+assistant.follow(element); // <docx-editor> 元素
+```
+
+规则、模式和限制见[协作、默认值与助手](/zh/host-features)。

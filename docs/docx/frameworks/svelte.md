@@ -171,3 +171,22 @@ Set `collaboration` to share the loaded document in a room and to `null` to leav
 ## Theming
 
 `theme` is `light`, `dark` or `auto` (follows the nearest `data-office-theme` scope, then the system). The chrome reads the shared `--office-*` tokens, so a `data-office-theme` ancestor themes the editor with the rest of the page; `themeColors` applies Word's `--dve-*` overrides on top. Theming never changes the document. See [Theming](/theming).
+
+## Collaboration, defaults and assistant
+
+The main entry (`docx-svelte-viewer`) exports `setOfficeDefaults` and `getOfficeDefaults`. Call `setOfficeDefaults` in the parent component while it initialises; it takes a value or a getter. The hooks come from `docx-svelte-viewer/runes`: `useWordCollaboration` and `useWordAssistant`, which take a getter for the element. `state` is a getter.
+
+```svelte
+<script lang="ts">
+	import WordEditor, { setOfficeDefaults } from 'docx-svelte-viewer';
+	import { useWordCollaboration, useWordAssistant } from 'docx-svelte-viewer/runes';
+	setOfficeDefaults({ theme: 'dark', locale: 'de' });
+	let editor: ReturnType<typeof WordEditor>;
+	const sharing = useWordCollaboration(() => editor?.element);
+	const assistant = useWordAssistant(() => editor?.element, () => ({ mode: 'review' }));
+</script>
+
+<WordEditor bind:this={editor} />
+```
+
+The rules, the modes and the limits are on [Collaboration, defaults and the assistant](/host-features).

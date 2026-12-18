@@ -139,3 +139,15 @@ Defina `collaboration` para compartir el documento cargado en una sala, y `null`
 ## Temas
 
 `theme` es `light`, `dark` o `auto` (sigue el ámbito `data-office-theme` más cercano y, después, el sistema). El marco lee los tokens compartidos `--office-*`, así que un ancestro `data-office-theme` da al editor el mismo tema que al resto de la página; `themeColors` aplica encima las sustituciones `--dve-*` de Word. El tema nunca cambia el documento. Consulte [Temas](/es/theming).
+
+## Colaboración, valores predeterminados y asistente
+
+El elemento `<docx-editor>` no tiene gancho de framework. Para la sala y el asistente, use los ayudantes de `docx-vanilla-viewer` y siga el elemento: `createWordCollaboration()` y `createWordAssistant(options?)`, cada uno con `follow(element)`. La propiedad `collaboration` del elemento comparte el documento como se describe en [Colaboración](/es/collaboration).
+
+```js
+import { createWordAssistant } from 'docx-vanilla-viewer';
+const assistant = createWordAssistant({ mode: 'review' });
+assistant.follow(element); // el elemento <docx-editor>
+```
+
+Las reglas, los modos y los límites están en [Colaboración, valores predeterminados y asistente](/es/host-features).

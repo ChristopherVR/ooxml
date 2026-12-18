@@ -282,3 +282,7 @@ Angular in `ngOnDestroy`, Svelte when the action is destroyed, Solid in `onClean
 `mountEditor` on `destroy()`. Destroying removes every listener, leaves a collaboration room the
 binding joined (a session the host started itself stays the host's) and removes the element; the
 `collaboration-change` that reports leaving still reaches the host.
+
+## Collaboration, defaults and the assistant
+
+The collaboration hooks, the theme and locale provider and the assistant bridge are the same names in every package: `useWordCollaboration`, `useWordAssistant`, `OfficeDefaultsProvider` (or `provideOfficeDefaults`, `setOfficeDefaults`) and `createAssistantBridge`. Each framework's imports are on its guide page, and the behaviour is on [Collaboration, defaults and the assistant](/host-features).

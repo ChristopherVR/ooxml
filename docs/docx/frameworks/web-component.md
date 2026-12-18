@@ -139,3 +139,15 @@ Set `collaboration` to share the loaded document in a room and to `null` to leav
 ## Theming
 
 `theme` is `light`, `dark` or `auto` (follows the nearest `data-office-theme` scope, then the system). The chrome reads the shared `--office-*` tokens, so a `data-office-theme` ancestor themes the editor with the rest of the page; `themeColors` applies Word's `--dve-*` overrides on top. Theming never changes the document. See [Theming](/theming).
+
+## Collaboration, defaults and assistant
+
+The `<docx-editor>` element has no framework hook. For the room and the assistant, use the helpers of `docx-vanilla-viewer` and follow the element: `createWordCollaboration()` and `createWordAssistant(options?)`, each with `follow(element)`. The element's `collaboration` property shares the document as described on [Collaboration](/collaboration).
+
+```js
+import { createWordAssistant } from 'docx-vanilla-viewer';
+const assistant = createWordAssistant({ mode: 'review' });
+assistant.follow(element); // the <docx-editor> element
+```
+
+The rules, the modes and the limits are on [Collaboration, defaults and the assistant](/host-features).

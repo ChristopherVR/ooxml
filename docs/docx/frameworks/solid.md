@@ -168,3 +168,18 @@ Set `collaboration` to share the loaded document in a room and to `null` to leav
 ## Theming
 
 `theme` is `light`, `dark` or `auto` (follows the nearest `data-office-theme` scope, then the system). The chrome reads the shared `--office-*` tokens, so a `data-office-theme` ancestor themes the editor with the rest of the page; `themeColors` applies Word's `--dve-*` overrides on top. Theming never changes the document. See [Theming](/theming).
+
+## Collaboration, defaults and assistant
+
+Import from `docx-solid-viewer`: `createWordCollaboration`, `createWordAssistant`, `createAssistantBridgeState`, `OfficeDefaultsProvider` and `useOfficeDefaults`. Pass the signal that `editorRef` fills; `state` is an accessor.
+
+```tsx
+const [editor, setEditor] = createSignal<EditorHandle>();
+const sharing = createWordCollaboration(editor);
+const assistant = createWordAssistant(editor, () => ({ mode: 'review' }));
+<OfficeDefaultsProvider theme="dark" locale="de">
+	<WordEditor editorRef={setEditor} />
+</OfficeDefaultsProvider>;
+```
+
+The rules, the modes and the limits are on [Collaboration, defaults and the assistant](/host-features).

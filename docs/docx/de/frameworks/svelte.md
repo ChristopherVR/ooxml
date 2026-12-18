@@ -171,3 +171,22 @@ Setzen Sie `collaboration`, um das geladene Dokument in einem Raum zu teilen, un
 ## Theming
 
 `theme` ist `light`, `dark` oder `auto` (folgt dem nächsten Bereich `data-office-theme` und danach dem System). Die Oberfläche liest die gemeinsamen Tokens `--office-*`, sodass ein Vorfahre mit `data-office-theme` den Editor zusammen mit der übrigen Seite gestaltet; `themeColors` wendet die Überschreibungen `--dve-*` von Word darüber an. Theming ändert nie das Dokument. Siehe [Theming](/de/theming).
+
+## Zusammenarbeit, Standardwerte und Assistent
+
+Das Hauptmodul (`docx-svelte-viewer`) exportiert `setOfficeDefaults` und `getOfficeDefaults`. Rufen Sie `setOfficeDefaults` in der übergeordneten Komponente auf, während sie initialisiert wird; es nimmt einen Wert oder einen Getter entgegen. Die Hooks stammen aus `docx-svelte-viewer/runes`: `useWordCollaboration` und `useWordAssistant`, die einen Getter für das Element entgegennehmen. `state` ist ein Getter.
+
+```svelte
+<script lang="ts">
+	import WordEditor, { setOfficeDefaults } from 'docx-svelte-viewer';
+	import { useWordCollaboration, useWordAssistant } from 'docx-svelte-viewer/runes';
+	setOfficeDefaults({ theme: 'dark', locale: 'de' });
+	let editor: ReturnType<typeof WordEditor>;
+	const sharing = useWordCollaboration(() => editor?.element);
+	const assistant = useWordAssistant(() => editor?.element, () => ({ mode: 'review' }));
+</script>
+
+<WordEditor bind:this={editor} />
+```
+
+Die Regeln, die Modi und die Grenzen stehen auf [Zusammenarbeit, Standardwerte und der Assistent](/de/host-features).

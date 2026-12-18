@@ -139,3 +139,15 @@ Setzen Sie `collaboration`, um das geladene Dokument in einem Raum zu teilen, un
 ## Theming
 
 `theme` ist `light`, `dark` oder `auto` (folgt dem nächsten Bereich `data-office-theme` und danach dem System). Die Oberfläche liest die gemeinsamen Tokens `--office-*`, sodass ein Vorfahre mit `data-office-theme` den Editor zusammen mit der übrigen Seite gestaltet; `themeColors` wendet die Überschreibungen `--dve-*` von Word darüber an. Theming ändert nie das Dokument. Siehe [Theming](/de/theming).
+
+## Zusammenarbeit, Standardwerte und Assistent
+
+Das Element `<docx-editor>` hat keinen Framework-Hook. Verwenden Sie für den Raum und den Assistenten die Hilfsfunktionen aus `docx-vanilla-viewer` und folgen Sie dem Element: `createWordCollaboration()` und `createWordAssistant(options?)`, jeweils mit `follow(element)`. Die Eigenschaft `collaboration` des Elements teilt das Dokument wie unter [Zusammenarbeit](/de/collaboration) beschrieben.
+
+```js
+import { createWordAssistant } from 'docx-vanilla-viewer';
+const assistant = createWordAssistant({ mode: 'review' });
+assistant.follow(element); // das Element <docx-editor>
+```
+
+Die Regeln, die Modi und die Grenzen stehen auf [Zusammenarbeit, Standardwerte und der Assistent](/de/host-features).

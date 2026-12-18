@@ -221,3 +221,7 @@ Los eventos de un solo valor (`onDirtyChange`, `onPageChange`, `onZoomChange`, `
 ## Limpieza {#limpieza}
 
 Cada adaptador destruye el editor junto con su propietario: React al desmontar, Vue en `onBeforeUnmount`, Angular en `ngOnDestroy`, Svelte cuando se destruye la acción, Solid en `onCleanup` y `mountEditor` en `destroy()`. Destruir el editor elimina todos los escuchadores, abandona una sala de colaboración a la que se unió el adaptador (una sesión que el host inició por sí mismo sigue siendo del host) y elimina el elemento; el `collaboration-change` que informa de la salida sí llega al host.
+
+## Colaboración, valores predeterminados y asistente {#colaboracion-valores-predeterminados-y-asistente}
+
+Los ganchos de colaboración, el proveedor de tema e idioma y el puente del asistente tienen los mismos nombres en todos los paquetes: `useWordCollaboration`, `useWordAssistant`, `OfficeDefaultsProvider` (o `provideOfficeDefaults`, `setOfficeDefaults`) y `createAssistantBridge`. La importación de cada framework está en la página de su guía, y el comportamiento está en [Colaboración, valores predeterminados y asistente](/es/host-features).

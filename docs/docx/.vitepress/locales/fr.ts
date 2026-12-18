@@ -49,6 +49,7 @@ export const fr = {
 					{ text: 'Les démos en direct', link: '/fr/demos' },
 					{ text: 'Architecture', link: '/fr/architecture' },
 					{ text: 'Adaptateurs de frameworks', link: '/fr/bindings' },
+					{ text: 'Collaboration, valeurs par défaut et assistant', link: '/fr/host-features' },
 					{ text: 'Blocs de construction', link: '/fr/building-blocks' },
 					{ text: 'Unités du modèle', link: '/fr/model-units' },
 				],

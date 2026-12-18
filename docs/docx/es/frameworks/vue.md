@@ -184,3 +184,28 @@ Defina `collaboration` para compartir el documento cargado en una sala, y `null`
 ## Temas
 
 `theme` es `light`, `dark` o `auto` (sigue el ámbito `data-office-theme` más cercano y, después, el sistema). El marco lee los tokens compartidos `--office-*`, así que un ancestro `data-office-theme` da al editor el mismo tema que al resto de la página; `themeColors` aplica encima las sustituciones `--dve-*` de Word. El tema nunca cambia el documento. Consulte [Temas](/es/theming).
+
+## Colaboración, valores predeterminados y asistente
+
+Importe desde `docx-vue-viewer`: `useWordCollaboration`, `useWordAssistant`, `useAssistantBridge`, `provideOfficeDefaults`, `OfficeDefaultsProvider` y `useOfficeDefaults`. Los composables reciben la template ref de `WordEditor`; `state` es una ref de solo lectura.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import {
+	useWordCollaboration,
+	useWordAssistant,
+	WordEditor,
+	type EditorHandle,
+} from 'docx-vue-viewer';
+const editor = ref<EditorHandle>();
+const { state, join } = useWordCollaboration(editor);
+const assistant = useWordAssistant(editor, { mode: 'review' });
+</script>
+<template>
+	<WordEditor ref="editor" />
+	<button @click="join({ roomId: 'report-1' })">Compartir</button>
+</template>
+```
+
+Las reglas, los modos y los límites están en [Colaboración, valores predeterminados y asistente](/es/host-features).

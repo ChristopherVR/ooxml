@@ -219,3 +219,7 @@ Les événements à valeur unique (`onDirtyChange`, `onPageChange`, `onZoomChang
 ## Nettoyage {#cleanup}
 
 Chaque adaptateur détruit l’éditeur avec son propriétaire : React au démontage, Vue dans `onBeforeUnmount`, Angular dans `ngOnDestroy`, Svelte lorsque l’action est détruite, Solid dans `onCleanup`, et `mountEditor` sur `destroy()`. La destruction retire tous les écouteurs, quitte une salle de collaboration que l’adaptateur a rejointe (une session que l’hôte a démarrée lui-même reste la sienne) et supprime l’élément ; l’événement `collaboration-change` qui signale le départ parvient tout de même à l’hôte.
+
+## Collaboration, valeurs par défaut et assistant
+
+Les hooks de collaboration, le fournisseur de thème et de langue et le pont de l’assistant portent les mêmes noms dans chaque paquet : `useWordCollaboration`, `useWordAssistant`, `OfficeDefaultsProvider` (ou `provideOfficeDefaults`, `setOfficeDefaults`) et `createAssistantBridge`. Les imports de chaque framework figurent sur sa page de guide, et le comportement est décrit sur [Collaboration, valeurs par défaut et assistant](/fr/host-features).

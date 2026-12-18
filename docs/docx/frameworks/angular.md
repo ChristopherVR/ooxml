@@ -202,3 +202,19 @@ Set `collaboration` to share the loaded document in a room and to `null` to leav
 ## Theming
 
 `theme` is `light`, `dark` or `auto` (follows the nearest `data-office-theme` scope, then the system). The chrome reads the shared `--office-*` tokens, so a `data-office-theme` ancestor themes the editor with the rest of the page; `themeColors` applies Word's `--dve-*` overrides on top. Theming never changes the document. See [Theming](/theming).
+
+## Collaboration, defaults and assistant
+
+Import from `docx-angular-viewer`: `injectWordCollaboration`, `injectWordAssistant`, `provideOfficeDefaults` and `injectOfficeDefaults`. Call the injectors in an injection context, such as a field initialiser, and pass the `viewChild` signal of the editor. Both `WordEditorComponent` and `WordEditorSignalsComponent` take the defaults.
+
+```ts
+providers: [provideOfficeDefaults(() => ({ theme: 'dark', locale: 'de' }))];
+
+export class HostComponent {
+	private readonly editor = viewChild(WordEditorComponent);
+	protected readonly sharing = injectWordCollaboration(this.editor);
+	protected readonly assistant = injectWordAssistant(this.editor, () => ({ mode: 'review' }));
+}
+```
+
+`state` is a signal on both. The `locale` and `theme` inputs read `undefined` until set; the editor still starts with `en` and `auto`. The rules, the modes and the limits are on [Collaboration, defaults and the assistant](/host-features).

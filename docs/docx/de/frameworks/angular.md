@@ -202,3 +202,19 @@ Setzen Sie `collaboration`, um das geladene Dokument in einem Raum zu teilen, un
 ## Theming
 
 `theme` ist `light`, `dark` oder `auto` (folgt dem nächsten Bereich `data-office-theme` und danach dem System). Die Oberfläche liest die gemeinsamen Tokens `--office-*`, sodass ein Vorfahre mit `data-office-theme` den Editor zusammen mit der übrigen Seite gestaltet; `themeColors` wendet die Überschreibungen `--dve-*` von Word darüber an. Theming ändert nie das Dokument. Siehe [Theming](/de/theming).
+
+## Zusammenarbeit, Standardwerte und Assistent
+
+Importieren Sie aus `docx-angular-viewer`: `injectWordCollaboration`, `injectWordAssistant`, `provideOfficeDefaults` und `injectOfficeDefaults`. Rufen Sie die Injektoren in einem Injektionskontext auf, etwa in einem Feldinitialisierer, und übergeben Sie das Signal `viewChild` des Editors. Sowohl `WordEditorComponent` als auch `WordEditorSignalsComponent` nehmen die Standardwerte an.
+
+```ts
+providers: [provideOfficeDefaults(() => ({ theme: 'dark', locale: 'de' }))];
+
+export class HostComponent {
+	private readonly editor = viewChild(WordEditorComponent);
+	protected readonly sharing = injectWordCollaboration(this.editor);
+	protected readonly assistant = injectWordAssistant(this.editor, () => ({ mode: 'review' }));
+}
+```
+
+`state` ist auf beiden ein Signal. Die Eingaben `locale` und `theme` liefern `undefined`, bis sie gesetzt werden; der Editor startet trotzdem mit `en` und `auto`. Die Regeln, die Modi und die Grenzen stehen auf [Zusammenarbeit, Standardwerte und der Assistent](/de/host-features).

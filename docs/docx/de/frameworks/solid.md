@@ -168,3 +168,18 @@ Setzen Sie `collaboration`, um das geladene Dokument in einem Raum zu teilen, un
 ## Theming
 
 `theme` ist `light`, `dark` oder `auto` (folgt dem nächsten Bereich `data-office-theme` und danach dem System). Die Oberfläche liest die gemeinsamen Tokens `--office-*`, sodass ein Vorfahre mit `data-office-theme` den Editor zusammen mit der übrigen Seite gestaltet; `themeColors` wendet die Überschreibungen `--dve-*` von Word darüber an. Theming ändert nie das Dokument. Siehe [Theming](/de/theming).
+
+## Zusammenarbeit, Standardwerte und Assistent
+
+Importieren Sie aus `docx-solid-viewer`: `createWordCollaboration`, `createWordAssistant`, `createAssistantBridgeState`, `OfficeDefaultsProvider` und `useOfficeDefaults`. Übergeben Sie das Signal, das `editorRef` füllt; `state` ist ein Accessor.
+
+```tsx
+const [editor, setEditor] = createSignal<EditorHandle>();
+const sharing = createWordCollaboration(editor);
+const assistant = createWordAssistant(editor, () => ({ mode: 'review' }));
+<OfficeDefaultsProvider theme="dark" locale="de">
+	<WordEditor editorRef={setEditor} />
+</OfficeDefaultsProvider>;
+```
+
+Die Regeln, die Modi und die Grenzen stehen auf [Zusammenarbeit, Standardwerte und der Assistent](/de/host-features).

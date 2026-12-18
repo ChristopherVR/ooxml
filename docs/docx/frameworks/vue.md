@@ -184,3 +184,28 @@ Set `collaboration` to share the loaded document in a room and to `null` to leav
 ## Theming
 
 `theme` is `light`, `dark` or `auto` (follows the nearest `data-office-theme` scope, then the system). The chrome reads the shared `--office-*` tokens, so a `data-office-theme` ancestor themes the editor with the rest of the page; `themeColors` applies Word's `--dve-*` overrides on top. Theming never changes the document. See [Theming](/theming).
+
+## Collaboration, defaults and assistant
+
+Import from `docx-vue-viewer`: `useWordCollaboration`, `useWordAssistant`, `useAssistantBridge`, `provideOfficeDefaults`, `OfficeDefaultsProvider` and `useOfficeDefaults`. The composables take the template ref of `WordEditor`; `state` is a readonly ref.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import {
+	useWordCollaboration,
+	useWordAssistant,
+	WordEditor,
+	type EditorHandle,
+} from 'docx-vue-viewer';
+const editor = ref<EditorHandle>();
+const { state, join } = useWordCollaboration(editor);
+const assistant = useWordAssistant(editor, { mode: 'review' });
+</script>
+<template>
+	<WordEditor ref="editor" />
+	<button @click="join({ roomId: 'report-1' })">Share</button>
+</template>
+```
+
+The rules, the modes and the limits are on [Collaboration, defaults and the assistant](/host-features).

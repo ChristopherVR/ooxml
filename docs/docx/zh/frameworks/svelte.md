@@ -171,3 +171,22 @@ const mode = editor.getMode();
 ## 主题 {#theming}
 
 `theme` 可取 `light`、`dark` 或 `auto`（跟随最近的 `data-office-theme` 作用域，然后跟随系统）。界面读取共享的 `--office-*` 令牌，因此 `data-office-theme` 祖先会让编辑器与页面其余部分使用同一主题；`themeColors` 则在其上应用 Word 的 `--dve-*` 覆盖值。主题切换永远不会改变文档。参见[主题](/zh/theming)。
+
+## 协作、默认值与助手
+
+主入口（`docx-svelte-viewer`）导出 `setOfficeDefaults` 和 `getOfficeDefaults`。在父组件初始化时调用 `setOfficeDefaults`；它接受一个值或一个 getter。hook 来自 `docx-svelte-viewer/runes`：`useWordCollaboration` 和 `useWordAssistant`，它们接受元素的 getter。`state` 是 getter。
+
+```svelte
+<script lang="ts">
+	import WordEditor, { setOfficeDefaults } from 'docx-svelte-viewer';
+	import { useWordCollaboration, useWordAssistant } from 'docx-svelte-viewer/runes';
+	setOfficeDefaults({ theme: 'dark', locale: 'de' });
+	let editor: ReturnType<typeof WordEditor>;
+	const sharing = useWordCollaboration(() => editor?.element);
+	const assistant = useWordAssistant(() => editor?.element, () => ({ mode: 'review' }));
+</script>
+
+<WordEditor bind:this={editor} />
+```
+
+规则、模式和限制见[协作、默认值与助手](/zh/host-features)。

@@ -219,3 +219,7 @@ Die Einzelwert-Ereignisse (`onDirtyChange`, `onPageChange`, `onZoomChange`, `onM
 ## Aufräumen {#cleanup}
 
 Jeder Adapter zerstört den Editor mit seinem Besitzer: React beim Unmount, Vue in `onBeforeUnmount`, Angular in `ngOnDestroy`, Svelte beim Zerstören der Action, Solid in `onCleanup` und `mountEditor` bei `destroy()`. Das Zerstören entfernt jeden Listener, verlässt einen Raum für Zusammenarbeit, dem das Binding beigetreten ist (eine Sitzung, die der Host selbst gestartet hat, bleibt Sache des Hosts), und entfernt das Element. Das Ereignis `collaboration-change`, das das Verlassen meldet, erreicht den Host trotzdem.
+
+## Zusammenarbeit, Standardwerte und der Assistent
+
+Die Hooks für die Zusammenarbeit, die Provider für Theme und Sprache sowie die Assistenten-Brücke haben in jedem Paket dieselben Namen: `useWordCollaboration`, `useWordAssistant`, `OfficeDefaultsProvider` (oder `provideOfficeDefaults`, `setOfficeDefaults`) und `createAssistantBridge`. Die Imports jedes Frameworks stehen auf seiner Leitfadenseite; das Verhalten steht unter [Zusammenarbeit, Standardwerte und der Assistent](/de/host-features).

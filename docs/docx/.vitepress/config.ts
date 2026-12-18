@@ -68,6 +68,7 @@ export default defineConfig({
 					{ text: 'The live demos', link: '/demos' },
 					{ text: 'Architecture', link: '/architecture' },
 					{ text: 'Framework bindings', link: '/bindings' },
+					{ text: 'Collaboration, defaults and the assistant', link: '/host-features' },
 					{ text: 'Building blocks', link: '/building-blocks' },
 					{ text: 'Model units', link: '/model-units' },
 				],

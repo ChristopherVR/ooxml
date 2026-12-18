@@ -140,6 +140,21 @@ To draw only the controls you need, in your own design system, use the building 
 
 The interface is in English (`en`), French (`fr`), German (`de`), Spanish (`es`) and Simplified Chinese (`zh-CN`). Set `locale` to one of them, or to a tag such as `de-DE` that maps to one; anything else falls back to English. Document content is never translated.
 
+## Collaboration, defaults and assistant
+
+Import from `docx-vanilla-viewer`: `createWordCollaboration`, `createWordAssistant` and `createAssistantBridge`. There is no provider: pass `theme` and `locale` in each mount's options. Each helper follows the handle from `mountEditor` (or the element).
+
+```js
+const sharing = createWordCollaboration();
+sharing.follow(editor);
+await sharing.join({ roomId: 'report-1' });
+const assistant = createWordAssistant({ mode: 'review' });
+assistant.follow(editor);
+assistant.subscribe(() => render(assistant.getSnapshot().pending));
+```
+
+The rules, the modes and the limits are in the [features guide](https://christophervr.github.io/ooxml/docx/host-features).
+
 ## Status and limits
 
 Word is **Stable** under the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md): a semver-stable API, the [preservation guarantee](https://christophervr.github.io/ooxml/docx/preservation) (an unchanged document saves as its original bytes, supported edits keep the parts the model does not cover, and an edit that cannot be saved safely is refused) and saved files checked in desktop Word. Stable is not a claim of Word parity or of a lossless round trip. Unsupported content is reported in File > Info and kept on save where the editor can keep it.

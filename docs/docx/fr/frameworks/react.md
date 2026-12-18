@@ -176,3 +176,18 @@ Définissez `collaboration` pour partager le document chargé dans une salle, et
 ## Thèmes {#theming}
 
 `theme` vaut `light`, `dark` ou `auto` (suit la portée `data-office-theme` la plus proche, puis le système). L’habillage lit les jetons partagés `--office-*`, si bien qu’un ancêtre `data-office-theme` thème l’éditeur avec le reste de la page ; `themeColors` applique par-dessus les remplacements `--dve-*` de Word. Le thème ne modifie jamais le document. Voir [Thèmes](/fr/theming).
+
+## Collaboration, valeurs par défaut et assistant
+
+Importez depuis `docx-react-viewer` : `useWordCollaboration`, `useWordAssistant`, `useAssistantBridge`, `OfficeDefaultsProvider` et `useOfficeDefaults`. Les hooks prennent la même `ref` que `WordEditor`.
+
+```tsx
+const editor = useRef<EditorHandle>(null);
+const { status, owner, join, leave } = useWordCollaboration(editor);
+const { pending, approve, reject } = useWordAssistant(editor, { mode: 'review' });
+<OfficeDefaultsProvider theme="dark" locale="de">
+	<WordEditor ref={editor} />
+</OfficeDefaultsProvider>;
+```
+
+Les règles, les modes et les limites figurent dans [Collaboration, valeurs par défaut et assistant](/fr/host-features).

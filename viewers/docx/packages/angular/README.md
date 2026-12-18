@@ -138,6 +138,22 @@ To draw only the controls you need, in your own design system, use the building 
 
 The interface is in English (`en`), French (`fr`), German (`de`), Spanish (`es`) and Simplified Chinese (`zh-CN`). Set `locale` to one of them, or to a tag such as `de-DE` that maps to one; anything else falls back to English. Document content is never translated.
 
+## Collaboration, defaults and assistant
+
+Import from `docx-angular-viewer`: `injectWordCollaboration` and `injectWordAssistant` are called in an injection context with the `viewChild` of the editor, and `provideOfficeDefaults` sets the theme and locale for the editors below it.
+
+```ts
+providers: [provideOfficeDefaults(() => ({ theme: 'dark', locale: 'de' }))];
+
+export class HostComponent {
+	private readonly editor = viewChild(WordEditorComponent);
+	protected readonly sharing = injectWordCollaboration(this.editor);
+	protected readonly assistant = injectWordAssistant(this.editor, () => ({ mode: 'review' }));
+}
+```
+
+The rules, the modes and the limits are in the [features guide](https://christophervr.github.io/ooxml/docx/host-features).
+
 ## Status and limits
 
 Word is **Stable** under the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md): a semver-stable API, the [preservation guarantee](https://christophervr.github.io/ooxml/docx/preservation) (an unchanged document saves as its original bytes, supported edits keep the parts the model does not cover, and an edit that cannot be saved safely is refused) and saved files checked in desktop Word. Stable is not a claim of Word parity or of a lossless round trip. Unsupported content is reported in File > Info and kept on save where the editor can keep it.
