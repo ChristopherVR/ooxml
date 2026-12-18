@@ -1,13 +1,15 @@
-import { parseArgbHex, rgbToUpperHex } from '../../color/hex-rgb';
 import type { CellRange } from '../../xlsx/address';
+import { parseArgbHex } from '../../color/hex-rgb';
 import { resolveColor } from '../../xlsx/layout/colors';
 import { cellFont, fontFamilyName } from '../../xlsx/layout/style-view';
-import type { Color, UnderlineStyle } from '../../xlsx/model';
+import type { Fill, UnderlineStyle } from '../../xlsx/model';
 import type { StylePatch } from '../../xlsx/styles';
-import { editAreas } from './excel-areas';
+import { boundedAreas, editAreas } from './excel-areas';
+import { interiorMembers, interiorWriter, readInterior } from './excel-interior';
 import { commonProperty } from './excel-values';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
-import { officeNumeric, officeLong } from './office';
+import { officeLong } from './office';
+import { color, colorKey, numeric } from './excel-format-values';
 import type { VbaWorksheetPort } from './office-excel';
 import type { VbaWireObject, VbaWireValue } from './wire';
 
@@ -30,7 +32,7 @@ const fontMembers = ['Name', 'Size', 'Bold', 'Italic', 'Strikethrough', 'Underli
 
 export function defineFormatClasses(objects: VbaHostObjects) {
 	for (const name of ['Font', 'Interior']) {
-		const fields = name === 'Font' ? fontMembers : ['Color'];
+		const fields = name === 'Font' ? fontMembers : interiorMembers;
 		objects.defineClass({
 			name,
 			members: [
@@ -40,19 +42,6 @@ export function defineFormatClasses(objects: VbaHostObjects) {
 			],
 		});
 	}
-}
-
-function numeric(value: VbaWireValue): number {
-	if (value.t === 'string') {
-		const text = value.v.trim();
-		if (text.length > 64 || !/^[+0-9.eE-]+$/.test(text) || !Number.isFinite(Number(text)))
-			throw new VbaHostError(1004);
-		return Number(text);
-	}
-	if (value.t === 'currency') return Number(value.v) / 10000;
-	if (value.t === 'longlong') return Number(value.v);
-	if (value.t === 'decimal') return Number(value.v) / 10 ** value.s;
-	return officeNumeric(value);
 }
 
 function flag(value: VbaWireValue): boolean {
@@ -73,17 +62,6 @@ function underline(value: VbaWireValue): UnderlineStyle {
 	for (const [style, number] of Object.entries(underlineCodes))
 		if (number === code) return style as UnderlineStyle;
 	throw new VbaHostError(1004);
-}
-
-function color(value: VbaWireValue, font: boolean): Color {
-	const number = numeric(value);
-	const low = Math.floor(number);
-	// Color is converted to a Long, including ties to even.
-	const n = number - low === 0.5 && low % 2 === 0 ? low : Math.round(number);
-	if (n < -2147483648 || n > 2147483647) throw new VbaHostError(1004);
-	if (font && n === -1) return { auto: true };
-	// Excel packs RGB with red in the least significant byte.
-	return { rgb: 'FF' + rgbToUpperHex([n & 255, (n >>> 8) & 255, (n >>> 16) & 255]).slice(1) };
 }
 
 function patch(field: string, value: VbaWireValue): StylePatch | undefined {
@@ -110,8 +88,6 @@ function patch(field: string, value: VbaWireValue): StylePatch | undefined {
 			return { font: { underline: underline(value) } };
 		case 'Color':
 			return { font: { color: color(value, true) } };
-		case 'Fill':
-			return { fill: { type: 'pattern', pattern: 'solid', fgColor: color(value, false) } };
 		case 'WrapText':
 			return { alignment: { wrapText: flag(value) } };
 		default:
@@ -145,24 +121,6 @@ function readStyle({ style, defaultFont, theme }: Style, field: string): number 
 	}
 }
 
-function colorSource(style: Style['style'], interior: boolean): Color | undefined {
-	if (!interior) return style.font.color;
-	const { fill } = style;
-	if (fill.type !== 'pattern') throw new VbaHostError(1004);
-	if (fill.pattern === 'none') return undefined;
-	return fill.pattern === 'solid' ? (fill.fgColor ?? fill.bgColor) : fill.bgColor;
-}
-
-// A theme or indexed color differs from an explicit RGB value even if
-// both currently resolve to the same display color.
-function colorKey(source: Color | undefined): string {
-	if (source?.rgb !== undefined)
-		return 'rgb:' + source.rgb.slice(-6).toUpperCase() + ':' + (source.tint ?? 0);
-	if (source?.theme !== undefined) return 'theme:' + source.theme + ':' + (source.tint ?? 0);
-	if (source?.indexed !== undefined) return 'index:' + source.indexed + ':' + (source.tint ?? 0);
-	return 'auto';
-}
-
 export function rangeFormat(
 	objects: VbaHostObjects,
 	sheet: VbaWorksheetPort,
@@ -174,29 +132,72 @@ export function rangeFormat(
 ) {
 	const read = (field: string): VbaWireValue => {
 		if (!sheet.cellStyle) throw new VbaHostError(438);
-		if (field === 'Color' || field === 'Fill') {
-			const interior = field === 'Fill';
+		if (field === 'Color') {
 			let color: number | undefined;
 			const result = common((area) =>
 				commonProperty(area, (r, c) => {
 					const { style, theme } = sheet.cellStyle!(r, c);
-					const source = colorSource(style, interior);
+					const source = style.font.color;
 					if (color === undefined) {
-						const rgb = parseArgbHex(
-							resolveColor(source, theme) ?? (interior ? 'FFFFFF' : '000000'),
-						)!;
+						const rgb = parseArgbHex(resolveColor(source, theme) ?? '000000')!;
 						color = rgb[0] | (rgb[1] << 8) | (rgb[2] << 16);
 					}
 					return colorKey(source);
 				}),
 			);
-			if (result.t === 'null') return interior ? { t: 'double', v: 0 } : result;
-			return { t: 'double', v: color! };
+			return result.t === 'null' ? result : { t: 'double', v: color! };
 		}
 		const value = common((area) =>
 			commonProperty(area, (r, c) => readStyle(sheet.cellStyle!(r, c), field)),
 		);
 		return field === 'Underline' && value.t === 'double' ? officeLong(value.v) : value;
+	};
+	const longs = new Set([
+		'Pattern',
+		'ColorIndex',
+		'PatternColorIndex',
+		'ThemeColor',
+		'PatternThemeColor',
+	]);
+	const readFill = (field: string): VbaWireValue => {
+		if (!sheet.cellStyle) throw new VbaHostError(438);
+		let first: number | undefined;
+		const result = common((area) =>
+			commonProperty(area, (r, c) => {
+				const { style, theme } = sheet.cellStyle!(r, c);
+				const cell = readInterior(field, style.fill, theme);
+				first ??= cell.value;
+				return cell.key;
+			}),
+		);
+		if (result.t === 'null') return field === 'Color' ? { t: 'double', v: 0 } : result;
+		return longs.has(field) ? officeLong(first!) : { t: 'double', v: first! };
+	};
+	const writeFill = (field: string, value: VbaWireValue) => {
+		if (input.readOnly()) throw new VbaHostError(1004);
+		if (!sheet.applyStyle || !sheet.cellStyle) throw new VbaHostError(438);
+		const change = interiorWriter(field, value);
+		boundedAreas(areas);
+		// One edit per area when its cells agree, else one per cell: each keeps its own pattern.
+		const edits: { area: CellRange; fill: Fill }[] = [];
+		for (const area of areas) {
+			let uniform: { fill: Fill; key: string } | undefined;
+			const cells: typeof edits = [];
+			for (let row = area.start.row; row <= area.end.row; row++)
+				for (let col = area.start.col; col <= area.end.col; col++) {
+					const fill = change(sheet.cellStyle(row, col).style.fill);
+					const key = JSON.stringify(fill);
+					uniform ??= { fill, key };
+					if (uniform.key !== key) uniform = { fill, key: '' };
+					cells.push({ area: { start: { row, col }, end: { row, col } }, fill });
+				}
+			if (uniform?.key) edits.push({ area, fill: uniform.fill });
+			else edits.push(...cells);
+		}
+		const apply = () => edits.forEach(({ area, fill }) => sheet.applyStyle!(area, { fill }));
+		if (edits.length < 2) return apply();
+		if (!sheet.batch) throw new VbaHostError(438);
+		sheet.batch(apply);
 	};
 	const write = (field: string, value: VbaWireValue) => {
 		if (input.readOnly()) throw new VbaHostError(1004);
@@ -205,11 +206,11 @@ export function rangeFormat(
 		if (update) editAreas(sheet, areas, (area) => sheet.applyStyle!(area, update));
 	};
 	const object = (name: 'Font' | 'Interior') => {
-		const field = (key: string) => (name === 'Interior' ? 'Fill' : key);
+		const [get, set] = name === 'Interior' ? [readFill, writeFill] : [read, write];
 		return objects.add(name, {
 			get: (key) =>
-				key === 'Application' ? application() : key === 'Parent' ? parent() : read(field(key)),
-			let: (key, _args, value) => write(field(key), value),
+				key === 'Application' ? application() : key === 'Parent' ? parent() : get(key),
+			let: (key, _args, value) => set(key, value),
 		});
 	};
 	return {

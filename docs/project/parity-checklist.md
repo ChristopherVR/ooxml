@@ -352,8 +352,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and SpecialCells for blanks, constants, formulas, the last cell and visible areas.
       WorksheetFunction supports 13 aggregates,
       four lookup and reference functions and four conditional counts and sums.
-      Excel macros can change the font, fill color and text wrapping of a range
-      and clear formats. Gradient fills and per-character styles remain open.
+      Excel macros can change the font, text wrapping and the interior (color, pattern,
+      pattern color, color index, theme color and tint) of a range and clear formats.
+      Gradient fills and per-character styles remain open.
       Worker tests cover named ByRef writes and binary strings in dictionary keys,
       arrays and host calls. Calc supports used-area cursors and selection.
       Calc macros can set cell background, font and wrapping on cells, ranges

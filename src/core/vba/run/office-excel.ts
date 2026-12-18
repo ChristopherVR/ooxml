@@ -7,6 +7,7 @@ import { specialCellConstants } from './excel-special-cells';
 import { combineRanges, unionAreas } from './excel-areas';
 import { excelRanges, xlDirection } from './excel-range-object';
 import { underlineConstants } from './excel-format';
+import { interiorConstants } from './excel-interior';
 import type { StylePatch } from '../../xlsx/styles';
 import type {
 	CellStyle,
@@ -257,6 +258,7 @@ export function excelVbaHost(input: {
 				xlSheetVeryHidden: 2,
 				...xlDirection,
 				...underlineConstants,
+				...interiorConstants,
 				...referenceStyles,
 				...sheetTypes,
 				...findConstants,

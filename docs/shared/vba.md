@@ -386,13 +386,21 @@ Numeric collection indexes start at one.
   and `WorksheetFunction.Sum(Range("A1"))` raises error 1004.
 
 - Excel macros can format cells through `Range.Font` (`Name`, `Size`, `Bold`, `Italic`,
-  `Strikethrough`, `Underline` and `Color`), `Interior.Color` and `WrapText`. For example,
-  `Range("B2:C2").Interior.Color = RGB(240, 230, 90)` applies a solid fill. For mixed
-  values, font properties and wrapping return `Null` and the fill color returns zero.
+  `Strikethrough`, `Underline` and `Color`), `Interior` and `WrapText`. For example,
+  `Range("B2:C2").Interior.Color = RGB(240, 230, 90)` applies a solid fill. `Interior` reads and
+  writes `Pattern` (the `xlPattern*` constants other than the gradients), `PatternColor`,
+  `ColorIndex`, `PatternColorIndex`, `ThemeColor`, `PatternThemeColor`, `TintAndShade` and
+  `PatternTintAndShade`. As in Excel, `Color` and `PatternColor` swap their stored fields when a
+  fill changes between solid and a pattern, and a cell keeps its own pattern when a range is
+  written. A palette index maps to the workbook's indexed color `n + 7`; reading `ColorIndex` of a
+  color that is not on the palette returns the nearest one, which can differ from Excel's choice.
+  Other `Interior` members raise error 438. For mixed values, font properties and wrapping
+  return `Null`, and so do the new `Interior` members; the fill color returns zero.
   `ClearFormats` leaves cell content intact. It rejects a partial merge with error 1004.
   Formatting uses the same cell limits, edit permissions and undo history as other writes.
   Embedded hosts provide `cellStyle`, `applyStyle` and `clearFormats` on the worksheet port.
-  Gradient fill colors and formatting individual characters are outside this support.
+  Gradient fill colors (reading or writing `Pattern = xlPatternLinearGradient` raises error 1004)
+  and formatting individual characters are outside this support.
 - Word range positions are zero-based and cover the main body. Paragraph text includes its
   ending mark. Ranges track edits made through the host. Use `Selection.TypeText` and
   `Selection.TypeParagraph` to type at the insertion point. `Options.ReplaceSelection` applies
