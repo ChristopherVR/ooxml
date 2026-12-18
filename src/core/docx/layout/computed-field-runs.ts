@@ -185,8 +185,9 @@ interface FootnoteFields {
 function footnoteFields(model: DocumentModel): FootnoteFields | undefined {
 	const notes = model.footnotes;
 	if (!notes?.length) return undefined;
+	const byId = new Map(notes.map((note) => [note.id, note.blocks]));
 	const order = [...noteReferencesInOrder(model.blocks, 'footnote').keys()];
-	const blocks = order.flatMap((id) => notes.find((note) => note.id === id)?.blocks ?? []);
+	const blocks = order.flatMap((id) => byId.get(id) ?? []);
 	if (!hasAnyField(blocks)) return undefined;
 	const story = { ...model, blocks };
 	return {

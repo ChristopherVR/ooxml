@@ -18,6 +18,7 @@ import {
 } from './doc-property-field';
 import { compareFieldResult, ifFieldResult, quoteFieldResult } from './conditional-field';
 import { documentParagraphs } from './cell-blocks';
+import { documentBlockLists } from './document-paragraphs';
 import { fieldTokens } from './field-instruction';
 import { pageReference, relativePageReferenceKey } from './page-reference-field';
 import { textBoxBookmarks } from './text-box-bookmarks';
@@ -51,10 +52,10 @@ import { docVariableResult } from './document-variables';
 import type { DocumentPropertySet } from '../opc/properties/types';
 import type { Block, DocumentModel, Paragraph } from './model';
 
-/** What a computed field shows, and the font it draws in when that is not the run's own. */
 /** What Word draws, in bold, for AUTONUM, AUTONUMLGL and AUTONUMOUT outside the main document. */
 export const MAIN_DOCUMENT_ONLY = 'Main Document Only.';
 
+/** What a computed field shows, and the font it draws in when that is not the run's own. */
 export interface ComputedFieldResult {
 	text: string;
 	/** `\* CHARFORMAT`: formatted like the first letter of the field name. */
@@ -316,10 +317,11 @@ export function computedFields(
 					options.errors && options.tableReferences
 						? (tables ??= options.tableReferences(
 								model.blocks,
-								(bookmarks ??= bookmarkNames(
-									options.bookmarkBlocks ?? model.blocks,
+								// A bookmark of another story is known but not read: the field keeps its result.
+								bookmarkNames(
+									[...documentBlockLists(model).flat(), ...(options.bookmarkBlocks ?? [])],
 									model.blockBookmarks,
-								)),
+								),
 							))(paragraph)
 						: undefined;
 				const text = formulaFieldResult(field.instr, references, options.numberPicture, () =>

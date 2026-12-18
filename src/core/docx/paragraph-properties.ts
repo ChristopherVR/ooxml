@@ -61,7 +61,8 @@ export function parseDirectParagraphProperties(
 	if (justification) paragraph.justification = justification;
 	const style = getW(properties.get('pStyle'), 'val');
 	if (style) paragraph.style = style;
-	if (collapsedElements(props).length) paragraph.collapsed = true;
+	if (collapsedElements(props).some((mark) => onOffElement(mark) === true))
+		paragraph.collapsed = true;
 	const pageBreakBefore = onOffElement(properties.get('pageBreakBefore'));
 	if (pageBreakBefore !== undefined) paragraph.pageBreakBefore = pageBreakBefore;
 	for (const key of PARAGRAPH_TOGGLES) {

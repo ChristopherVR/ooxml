@@ -196,4 +196,22 @@ describe('formula result formats and missing bookmarks (Word 16.0.20625, measure
 			bold: true,
 		});
 	});
+
+	it('keeps the saved result for a bookmark in a header, a footer or a note', () => {
+		const instr = '= Missing + 1';
+		const paragraph = formula('f', instr).paragraphs[0] as Paragraph;
+		const marked = [
+			{ type: 'paragraph', id: 'm', bookmarks: ['Missing'], runs: [{ text: '41' }] },
+		] as Paragraph[];
+		const result = (extra: object) =>
+			computedFields({ ...model(), blocks: [paragraph], ...extra } as DocumentModel, {
+				errors: true,
+				tableReferences: formulaTableReferences,
+			}).result({ from: 0, instr }, paragraph);
+		expect(result({})?.text).toBe('!Undefined Bookmark, MISSING');
+		expect(result({ sections: [{ headers: { default: { blocks: marked } } }] })).toBeUndefined();
+		expect(result({ sections: [{ footers: { first: { blocks: marked } } }] })).toBeUndefined();
+		expect(result({ footnotes: [{ id: '1', blocks: marked }] })).toBeUndefined();
+		expect(result({ endnotes: [{ id: '1', blocks: marked }] })).toBeUndefined();
+	});
 });

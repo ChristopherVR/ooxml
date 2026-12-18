@@ -204,6 +204,18 @@ describe('collapsed headings and text hidden by a character style (Word 16.0.206
 		expect(collapsedHeadingCount(again.model)).toBe(2);
 	});
 
+	it('does not count a collapsed mark that is turned off', async () => {
+		const zip = await JSZip.loadAsync(
+			await readFile(new URL('./__fixtures__/inspect/collapsed-headings.docx', import.meta.url)),
+		);
+		const xml = await zip.file('word/document.xml')!.async('string');
+		const off = xml.replace(/<w15:collapsed\s*\/>/, '<w15:collapsed w:val="0"/>');
+		expect(off).not.toBe(xml);
+		zip.file('word/document.xml', off);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		expect(collapsedHeadingCount(model)).toBe(1);
+	});
+
 	it('removes text hidden by a character style in tables, headers and notes', async () => {
 		const zip = new JSZip();
 		zip.file(
