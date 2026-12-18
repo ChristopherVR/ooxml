@@ -30,12 +30,14 @@ import {
 	announceFileCommand,
 	binaryCopyExtension,
 	blobFor,
+	changePackageFormat,
 	convertedSource,
 	currentExtension,
 	downloadBytes,
 	extensionOf,
 	keepSaveFormat,
 	needsExcelPackage,
+	openedFormat,
 	pickFile,
 	rememberSaveFormat,
 	requiresConversionCopy,
@@ -724,7 +726,11 @@ async function saveDownload(
 		return downloadBinaryCopy(core, requestedName);
 	let acknowledge: ((name: string) => void) | undefined;
 	const workbook = core.workbook;
-	const source = workbook?.format;
+	// An approved assistant edit swaps the workbook but not the file: the bytes already on their way
+	// are then an older state of it, as they are when cells were edited meanwhile.
+	const file = core.fileGeneration;
+	const sameFile = () => core.fileGeneration === file;
+	const source = workbook && openedFormat(workbook);
 	const packageKind =
 		!directDownload && reason === 'saveAs' ? saveAsPackageKind(requestedName) : undefined;
 	const format = reason === 'saveAs' ? saveFormat(requestedName) : currentSaveFormat(core);
@@ -785,7 +791,7 @@ async function saveDownload(
 			},
 			basicCopy?.basicModules,
 		);
-		if (core.workbook !== workbook) return;
+		if (!sameFile()) return;
 		if (basicCopy && !basicCopy.current()) {
 			chrome?.setSaveState(core.dirty.dirty ? 'dirty' : 'saved');
 			return;
@@ -800,7 +806,7 @@ async function saveDownload(
 					),
 				),
 			);
-			if (core.workbook !== workbook) return;
+			if (!sameFile()) return;
 			if (!confirmed) {
 				chrome?.setSaveState(core.dirty.dirty ? 'dirty' : 'saved');
 				return;
@@ -827,7 +833,7 @@ async function saveDownload(
 				...documentSaveMeta(name, writeReason, workbookMime(name)),
 				...(copyOnly ? { keepOriginal: true } : {}),
 				onProgress: (progress) => {
-					if (core.workbook !== workbook) return;
+					if (!sameFile()) return;
 					chrome?.setSaveState(
 						'saving',
 						saveProgressLabel(progress, (text) => core.ctx.t(text)),
@@ -838,12 +844,10 @@ async function saveDownload(
 			copyOnly ||= result.keepOriginal;
 		} else downloadBytes(core.host.ownerDocument, bytes, name);
 		persisted = true;
-		if (!directDownload && !copyOnly && core.workbook === committed)
-			rememberSaveFormat(committed, format);
+		const shown = sameFile() && !copyOnly ? core.workbook : undefined;
+		if (shown && !directDownload) rememberSaveFormat(shown, format);
 		if (
-			core.workbook === workbook &&
-			workbook &&
-			!copyOnly &&
+			shown &&
 			packageKind &&
 			(extension === 'xlsx' ||
 				extension === 'xlsm' ||
@@ -851,8 +855,8 @@ async function saveDownload(
 				extension === 'xltm' ||
 				extension === 'xlam')
 		)
-			workbook.format = extension;
-		if (!copyOnly && !directDownload && core.workbook === workbook && name !== core.fileName) {
+			changePackageFormat(shown, extension);
+		if (shown && !directDownload && name !== core.fileName) {
 			core.fileName = name;
 			chrome?.fileNameChanged();
 			const saved = saveFormat(name);
@@ -875,7 +879,7 @@ async function saveDownload(
 				);
 		}
 	} catch (error) {
-		if (core.workbook === workbook) chrome?.setSaveState(core.dirty.dirty ? 'dirty' : 'saved');
+		if (sameFile()) chrome?.setSaveState(core.dirty.dirty ? 'dirty' : 'saved');
 		throw error;
 	} finally {
 		try {
@@ -885,7 +889,7 @@ async function saveDownload(
 			saving.delete(core);
 		}
 	}
-	if (core.workbook !== workbook) return;
+	if (!sameFile()) return;
 	if (copyOnly || directDownload) {
 		chrome?.setSaveState(core.dirty.dirty ? 'dirty' : 'saved');
 		return;

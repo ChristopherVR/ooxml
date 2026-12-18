@@ -114,6 +114,8 @@ export class EditorCore {
 	appliedThemeVars: string[] = [];
 	hiddenActions: string[] = [];
 	loadGeneration = 0;
+	/** Counts the files shown; an edited copy of the open one (`replaceContent`) is the same file. */
+	fileGeneration = 0;
 	/** Counts the edits, so content read meanwhile is never shown over one (`replaceContent`). */
 	revision = 0;
 	loading = false;
@@ -419,6 +421,7 @@ export class EditorCore {
 		if (this.collab.suspend() && !this.collab.wanted)
 			this.shell?.toast(this.ctx.t('Sharing stopped because another workbook was opened.'));
 		if (!sameFile) {
+			this.fileGeneration++;
 			this.savePassword = undefined;
 			this.openedEncrypted = false;
 			this.fileStorage = undefined;

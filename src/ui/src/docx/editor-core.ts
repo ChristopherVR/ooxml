@@ -148,6 +148,11 @@ export class EditorCore {
 		return wordOutputExtension(template, macros);
 	}
 	loadGeneration = 0;
+	/**
+	 * Counts the documents shown: another file's, or a room's. An edited copy of the open one
+	 * (`replaceContent`) is the same file, and one still being read is not shown yet.
+	 */
+	fileGeneration = 0;
 	/** Counts the edits, so content read meanwhile is never shown over one (`replaceContent`). */
 	revision = 0;
 	loading = false;

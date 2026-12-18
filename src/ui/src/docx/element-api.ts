@@ -448,9 +448,9 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 		const { core } = this;
 		const pending = core.pendingWordDesign;
 		if (pending) {
-			const generation = core.loadGeneration;
+			const generation = core.fileGeneration;
 			await pending;
-			if (generation !== core.loadGeneration) throw new Error('The document changed during save.');
+			if (generation !== core.fileGeneration) throw new Error('The document changed during save.');
 		}
 		const loaded = core.loaded;
 		const requireCurrent = core.vba.saveCheckpoint();
@@ -517,7 +517,7 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 			this.requiresSignatureCopy ||
 			this.requiresRecoveryCopy ||
 			this.requiresConversionCopy;
-		const generation = this.core.loadGeneration;
+		const generation = this.core.fileGeneration;
 		let edited = false;
 		const changed = () => (edited = true);
 		this.addEventListener('document-change', changed);
@@ -527,7 +527,7 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 				/\.[^./\\]+$/.test(name) ? name : `${name}.docx`,
 				bytes,
 			);
-			if (generation !== this.core.loadGeneration) return;
+			if (generation !== this.core.fileGeneration) return;
 			downloadBytes(bytes, copyOnly ? wordCopyName(target, source) : target);
 			if (!edited && !copyOnly) this.markClean();
 		} finally {

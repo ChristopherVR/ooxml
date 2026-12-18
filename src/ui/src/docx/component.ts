@@ -600,6 +600,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
 		core.collab.start(config);
 		core.loadGeneration++;
+		core.fileGeneration++;
 		core.detachedState = undefined;
 		renderDocument(core);
 	}
@@ -652,6 +653,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 			session?.basicSource ? { basic: 'text', bytes: session.basicSource } : undefined,
 		);
 		if (!sameFile) {
+			core.fileGeneration++;
 			core.mailings?.disconnect();
 			delete core.mailings;
 			this.removeAttribute('data-highlight-merge-fields');

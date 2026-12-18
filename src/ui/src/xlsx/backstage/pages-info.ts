@@ -4,7 +4,7 @@ import {
 	type Workbook,
 	type WorkbookProperties,
 } from 'ooxml-core/xlsx';
-import { binaryCopyExtension } from '../file-commands';
+import { binaryCopyExtension, openedFormat } from '../file-commands';
 import {
 	card,
 	facts,
@@ -22,13 +22,14 @@ type T = PageContext['t'];
 
 /** Notes about what this editor does with the opened format (shown on Info and on load). */
 export function formatNotes(workbook: Workbook, t: T): string[] {
-	if (workbook.format === 'xls' && workbook.legacyAddin)
+	const format = openedFormat(workbook);
+	if (format === 'xls' && workbook.legacyAddin)
 		return [
 			t(
 				'Save converts this add-in to an .xlam copy. Keep the original .xla file for features that cannot be converted.',
 			),
 		];
-	if (workbook.format === 'xls')
+	if (format === 'xls')
 		return [
 			workbook.vba?.trusted
 				? t(
@@ -38,7 +39,7 @@ export function formatNotes(workbook: Workbook, t: T): string[] {
 						'Save converts this Excel 97-2003 file to .xlsx. Keep the original for features that cannot be converted.',
 					),
 		];
-	if (workbook.format === 'xlsb')
+	if (format === 'xlsb')
 		return [
 			workbook.vba?.trusted
 				? t(
@@ -48,7 +49,7 @@ export function formatNotes(workbook: Workbook, t: T): string[] {
 						'This workbook was opened from an Excel Binary Workbook (.xlsb). Save writes an Excel Workbook (.xlsx); the original .xlsb file is not changed.',
 					),
 		];
-	if (workbook.format === 'csv')
+	if (format === 'csv')
 		return [
 			t(
 				'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.',
@@ -301,7 +302,7 @@ export function renderInfo(page: PageContext): void {
 					'Format',
 					binaryCopyExtension(host.fileName(), workbook) === 'xla'
 						? t('Excel 97-2003 Add-In (.xla)')
-						: t(FORMAT_NAMES[workbook.format]),
+						: t(FORMAT_NAMES[openedFormat(workbook)]),
 				],
 				['Created', stamp(workbook.properties.created)],
 				['Last modified', stamp(workbook.properties.modified)],

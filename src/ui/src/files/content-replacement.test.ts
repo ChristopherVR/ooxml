@@ -4,14 +4,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { automationTools, createLiveToolHost, liveEditorFromElement } from 'ooxml-core/automation';
 import { createDocument, loadDocx, saveDocx, type DocumentModel } from 'ooxml-core/docx';
-import type { CloudOpenedFile, DocumentRecoveryEntry, DocumentStorage } from 'ooxml-core/embedding';
+import type {
+	CloudOpenedFile,
+	DocumentRecoveryEntry,
+	DocumentSaveMeta,
+	DocumentStorage,
+} from 'ooxml-core/embedding';
 import { createEditSession, createWorkbook, saveXlsx } from 'ooxml-core/xlsx';
+import { loadWorkbook, saveWorkbook } from 'ooxml-core/xlsx/load';
+import JSZip from 'jszip';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { EditorCore as WordCore } from '../docx/editor-core';
 import { registerDocxEditor } from '../docx/index';
 import { protectCopies } from '../docx/protected-copies';
 import type { EditorCore as ExcelCore } from '../xlsx/editor-core';
+import { isSaving, runFileCommand, type FileChrome } from '../xlsx/editor-files';
+import { compatibilityNotes } from '../xlsx/backstage';
 import { defineXlsxEditor } from '../xlsx/index';
 
 type Editor = HTMLElementTagNameMap['docx-editor' | 'xlsx-editor'];
@@ -55,6 +64,8 @@ const products = {
 				type: () => view().dispatch(view().state.tr.insertText('typed ', 1)),
 				content: () => view().state.doc.textContent,
 				save: () => core.shell.chrome!.run('save'),
+				saveAs: (name: string) => core.shell.chrome!.run('saveAs', name),
+				saveState: () => Reflect.get(core.shell.chrome!, 'state') as string,
 			};
 		},
 		tool: 'docx_set_run_text',
@@ -68,6 +79,8 @@ const products = {
 			defineXlsxEditor();
 			const editor = document.createElement('xlsx-editor');
 			const { core } = editor as unknown as { core: ExcelCore };
+			const chrome = () => (editor as unknown as { chrome: FileChrome }).chrome;
+			let state = 'saved';
 			return {
 				editor,
 				core,
@@ -78,6 +91,12 @@ const products = {
 						.map((at) => String(editor.workbook?.sheets[0]?.rows.get(at)?.get(at)?.value ?? ''))
 						.join('|'),
 				save: () => core.commands.run('file.save'),
+				saveAs: (name: string) => {
+					const spy = vi.spyOn(chrome(), 'setSaveState');
+					spy.mockImplementation((next) => void (state = next));
+					return runFileCommand(core, 'saveAs', name, { chrome: chrome() });
+				},
+				saveState: () => state,
 			};
 		},
 		tool: 'xlsx_set_cells',
@@ -170,6 +189,46 @@ for (const [format, product] of Object.entries(products) as [
 			]);
 			expect(general.save).not.toHaveBeenCalled();
 			await vi.waitFor(() => expect(editor.dirty).toBe(false));
+		});
+
+		it('lets a save already under way finish for the same file', async () => {
+			const target = `Plan v2.${format}`;
+			const stored = { fileName: `Stored.${format}` };
+			const pending: ((result: { fileName: string }) => void)[] = [];
+			const save = vi.fn(
+				() => new Promise<{ fileName: string }>((resolve) => void pending.push(resolve)),
+			);
+			const { editor, saveAs, saveState, save: again } = mount({ save });
+			await editor.load(await product.bytes(), name);
+			const saving = saveAs(target);
+			await vi.waitFor(() => expect(pending).toHaveLength(1));
+			expect((await assistant(editor)()).changed).toBe(true);
+			pending[0]!(stored);
+			await saving;
+			// The file is the one the storage now has; the edit came too late to be in it.
+			expect(editor.fileName).toBe(stored.fileName);
+			expect(editor.dirty).toBe(true);
+			expect(saveState()).toBe('dirty');
+
+			const second = again();
+			await vi.waitFor(() => expect(pending).toHaveLength(2));
+			expect(save.mock.lastCall).toEqual([
+				expect.any(Uint8Array),
+				expect.objectContaining({ fileName: stored.fileName, reason: 'save' }),
+			]);
+			// An edit that cannot be shown takes nothing from the save.
+			await expect(editor.replaceContent(new TextEncoder().encode('PK\x03\x04'))).rejects.toThrow();
+			pending[1]!(stored);
+			await second;
+			await vi.waitFor(() => expect(editor.dirty).toBe(false));
+
+			// Another file is another file: a save that ends after it opened does not rename it.
+			const late = saveAs(target);
+			await vi.waitFor(() => expect(pending).toHaveLength(3));
+			await editor.load(await product.bytes(), `Next.${format}`);
+			pending[2]!(stored);
+			await late;
+			expect(editor.fileName).toBe(`Next.${format}`);
 		});
 
 		it('keeps a read-only cloud file locked against the change', async () => {
@@ -288,6 +347,53 @@ describe('what else an approved edit keeps', () => {
 		await excel.replaceContent(await excel.saveBytes());
 		expect(excel.requiresConversionCopy).toBe(true);
 		expect(excel.fileName).toBe('data.csv');
+	});
+
+	it('Word still lists what the original lost when it was opened', async () => {
+		const word = products.docx.create();
+		document.body.append(word.editor);
+		await word.editor.load(await products.docx.bytes(), 'Plan.docx');
+		word.core.model.warnings.push('Not read from the file.');
+		const listed = [...word.core.model.warnings];
+		await word.editor.replaceContent(await products.docx.bytes());
+		expect(word.core.model.warnings).toEqual(listed);
+	});
+
+	it('Excel still asks before saving over an .ods that had more than it could open', async () => {
+		const zip = await JSZip.loadAsync(await saveWorkbook(createWorkbook(), 'ods'));
+		zip.file('Object 1/content.xml', '<x/>');
+		const { editor, core, save } = products.xlsx.create();
+		const stored = vi.fn(async (_bytes: Uint8Array, _meta: DocumentSaveMeta) => undefined);
+		editor.storage = { save: stored };
+		document.body.append(editor);
+		await editor.load(await zip.generateAsync({ type: 'uint8array' }), 'Budget.ods');
+		const lost = 'Embedded objects are not retained on save.';
+		// Twice: the second edit is made to a copy that was itself read from an Excel package.
+		for (let edit = 0; edit < 2; edit++) await editor.replaceContent(await editor.saveBytes());
+		expect(editor.workbook!.warnings).toEqual([lost]);
+		expect(compatibilityNotes(editor.workbook!, (text) => text)).toContain(lost);
+
+		for (const button of ['cancel', 'confirm']) {
+			await save();
+			const root = editor.shadowRoot!;
+			await vi.waitFor(() =>
+				expect(root.querySelector('office-ui-message-dialog')?.shadowRoot?.textContent).toContain(
+					'cannot be preserved in .ods',
+				),
+			);
+			root
+				.querySelector('office-ui-message-dialog')!
+				.shadowRoot!.querySelector<HTMLButtonElement>(`button.${button}`)!
+				.click();
+			await vi.waitFor(() => expect(isSaving(core)).toBe(false));
+			expect(stored).toHaveBeenCalledTimes(button === 'cancel' ? 0 : 1);
+		}
+		const [bytes, meta] = stored.mock.calls[0]!;
+		expect((await loadWorkbook(bytes)).format).toBe('ods');
+		expect(meta).toMatchObject({ reason: 'saveAs', keepOriginal: true });
+		expect(meta.fileName).not.toBe('Budget.ods');
+		expect(editor.fileName).toBe('Budget.ods');
+		expect(editor.dirty).toBe(true);
 	});
 
 	it('Word saves over neither a signed original nor, unprotected, an encrypted one', async () => {

@@ -47,7 +47,8 @@ import type { PdfOptionsContext } from './pdf/pdf-options-form';
 export interface ChromeHost {
 	element: HTMLElement;
 	model(): DocumentModel;
-	loadGeneration?(): number;
+	/** Changes when another file opens, not when the open one is edited or replaced in place. */
+	fileGeneration?(): number;
 	/** The serializer must remove an untrusted project. Leave the source and recovery data intact. */
 	saveCopyOnly?(): boolean;
 	wordExtension?(): 'docx' | 'docm' | 'dotx' | 'dotm';
@@ -328,12 +329,12 @@ export class EditorChrome {
 						throw new Error('The original Word 97-2003 format cannot carry these changes.');
 					// This is a local export. Never replace the connected file or
 					// acknowledge an edit to the converted WordprocessingML session.
-					const generation = this.host.loadGeneration?.();
+					const generation = this.host.fileGeneration?.();
 					const source = this.sourceName;
 					this.saving = true;
 					try {
 						const bytes = await this.host.save('doc');
-						if (generation === this.host.loadGeneration?.() && this.host.binaryCopyAvailable())
+						if (generation === this.host.fileGeneration?.() && this.host.binaryCopyAvailable())
 							downloadBytes(bytes, wordCopyName(target, source));
 					} finally {
 						this.saving = false;
@@ -350,12 +351,12 @@ export class EditorChrome {
 			} else if (command === 'save') await this.saveDocument('save');
 			// Export the session's package, including its media, template type and trusted VBA.
 			else if (command === 'export') {
-				const generation = this.host.loadGeneration?.();
+				const generation = this.host.fileGeneration?.();
 				const source = this.sourceName;
 				const copyOnly = this.host.saveCopyOnly?.();
 				const bytes = await this.host.save();
 				const name = await savedWordFileName(source, bytes);
-				if (generation === this.host.loadGeneration?.())
+				if (generation === this.host.fileGeneration?.())
 					downloadBytes(bytes, copyOnly ? wordCopyName(name, source) : name);
 			}
 		} catch (cause) {
@@ -395,8 +396,8 @@ export class EditorChrome {
 		target = this._fileName,
 	): Promise<void> {
 		const element = this.host.element;
-		const generation = this.host.loadGeneration?.();
-		const current = () => this.host.loadGeneration?.() === generation;
+		const generation = this.host.fileGeneration?.();
+		const current = () => this.host.fileGeneration?.() === generation;
 		const storage = useStorage ? this.host.storage?.() : undefined;
 		const source = this.sourceName;
 		const template = /\.dot[xm]$/i.test(target);

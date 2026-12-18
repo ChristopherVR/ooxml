@@ -148,6 +148,24 @@ it('saves a cloud file back to its own storage', async () => {
 	viewer.destroy();
 });
 
+it('lets a save already under way finish for the same file', async () => {
+	let finish: ((result: { fileName: string }) => void) | undefined;
+	const save = vi.fn(() => new Promise<{ fileName: string }>((resolve) => void (finish = resolve)));
+	const { viewer, element, approve } = setup({ save });
+	await element.load(await drawing(), 'Plan.vsdx');
+	await viewer.replacePlainText('0', '1', 'Typed');
+	const button = element.shadowRoot!.querySelector<HTMLButtonElement>(
+		'[data-backstage-action="download"]',
+	)!;
+	button.click();
+	await vi.waitFor(() => expect(finish).toBeDefined());
+	await approve();
+	finish!({ fileName: 'Stored.vsdx' });
+	await vi.waitFor(() => expect(element.fileName).toBe('Stored.vsdx'));
+	expect(viewer.controller.state.edit.dirty).toBe(true);
+	viewer.destroy();
+});
+
 it('offers the recovery copy of the edit when the stored file is opened again', async () => {
 	let kept: DocumentRecoveryEntry | undefined;
 	const storage: DocumentStorage = {

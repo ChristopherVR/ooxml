@@ -94,31 +94,43 @@ export function rememberSaveFormat(workbook: Workbook, format: 'xlsx' | 'ods'): 
 
 export function currentExtension(fileName: string, workbook: Workbook | undefined) {
 	if (!workbook) return saveExtension(fileName, undefined);
-	const format = activeFormats.get(workbook) ?? workbook.format;
+	const format = activeFormats.get(workbook) ?? openedFormat(workbook);
 	if (format === 'new') return saveExtension(fileName, workbook);
 	if (format === 'ods' && !needsExcelPackage(workbook)) return 'ods';
 	return saveExtension('', workbook);
 }
 
-/** Edited copies of a converted workbook: their own format is the package they were read from. */
-const convertedCopies = new WeakSet<Workbook>();
+/** The file's format, for edited copies: their own is the Excel package they were read from. */
+const openedFormats = new WeakMap<Workbook, Workbook['format']>();
 
-/** An edited copy of the open workbook is still saved as the file it came from is. */
+/** The format of the file the workbook came from, whatever an edited copy of it was read from. */
+export const openedFormat = (workbook: Workbook): Workbook['format'] =>
+	openedFormats.get(workbook) ?? workbook.format;
+
+/**
+ * An edited copy of the open workbook is still saved as the file it came from is, and still lacks
+ * what could not be read from that file.
+ */
 export function keepSaveFormat(from: Workbook, to: Workbook): void {
-	const format = activeFormats.get(from) ?? from.format;
-	if (convertedSource(from)) convertedCopies.add(to);
-	else if (format === 'ods') activeFormats.set(to, format);
+	const opened = openedFormat(from);
+	const active = activeFormats.get(from);
+	if (['new', 'ods', 'csv', 'xls', 'xlsb'].includes(opened)) openedFormats.set(to, opened);
+	if (active) activeFormats.set(to, active);
+	to.warnings = [...new Set([...from.warnings, ...to.warnings])];
+}
+
+/** Save As made the workbook an Excel package of another kind (a template, an add-in). */
+export function changePackageFormat(workbook: Workbook, format: Workbook['format']): void {
+	openedFormats.delete(workbook);
+	workbook.format = format;
 }
 
 /** A converted binary file can already have an XML extension. Comparing names alone
  * would let a provider replace the original by id on the first Save. */
 export function convertedSource(workbook: Workbook): boolean {
+	const format = openedFormat(workbook);
 	return (
-		!activeFormats.has(workbook) &&
-		(convertedCopies.has(workbook) ||
-			workbook.format === 'xlsb' ||
-			workbook.format === 'xls' ||
-			workbook.format === 'csv')
+		!activeFormats.has(workbook) && (format === 'xlsb' || format === 'xls' || format === 'csv')
 	);
 }
 
@@ -127,7 +139,7 @@ export function convertedSource(workbook: Workbook): boolean {
 export function requiresConversionCopy(workbook: Workbook | undefined): boolean {
 	return (
 		!!workbook &&
-		(convertedSource(workbook) || (activeFormats.get(workbook) ?? workbook.format) === 'ods')
+		(convertedSource(workbook) || (activeFormats.get(workbook) ?? openedFormat(workbook)) === 'ods')
 	);
 }
 

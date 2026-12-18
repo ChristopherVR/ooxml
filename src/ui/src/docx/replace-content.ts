@@ -55,6 +55,8 @@ export async function replaceWordContent(
 /** What saving must still respect about the file the document came from. */
 function keepOriginal(core: EditorCore, session: LoadedDocument): void {
 	const { loaded } = core;
+	// What could not be read from the file is still missing, so Info still lists it.
+	session.model.warnings = [...new Set([...core.model.warnings, ...session.model.warnings])];
 	if (loaded) {
 		keepProtection(loaded, session);
 		if (loaded.requiresConversionCopy) session.requiresConversionCopy = true;

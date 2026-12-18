@@ -243,6 +243,7 @@ export function joinYjs(core: EditorCore, session: CollabSession, options: WordY
 		initialComments: options.initialComments ?? core.model.comments ?? [],
 	});
 	core.loadGeneration++;
+	core.fileGeneration++;
 	core.detachedState = undefined;
 	renderDocument(core);
 	core.roleChanged();
