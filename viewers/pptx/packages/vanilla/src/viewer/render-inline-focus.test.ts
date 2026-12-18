@@ -1,5 +1,5 @@
 import { createTextElement, PptxHandler } from 'pptx-viewer-core';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { PptxViewer } from './PptxViewer';
 
@@ -41,6 +41,9 @@ test('preserves plain inline focus and selection while repainting another elemen
 		expect(document.activeElement).toBe(surface);
 		expect(window.getSelection()!.anchorNode).toBe(anchor);
 	} finally {
+		// Double-click mounts the contextual ribbon, which imports its controls on
+		// demand; under load that import outlived the test environment.
+		await vi.dynamicImportSettled();
 		viewer.destroy();
 		handler.dispose();
 		container.remove();
