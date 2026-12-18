@@ -186,7 +186,12 @@ async function writeSvelteRunes(distDir) {
 		path.join(typesDir, 'packages/svelte/src/runes.svelte.d.ts'),
 		'utf8',
 	);
-	await writeFile(path.join(distDir, 'runes.svelte.d.ts'), runtime(declarations));
+	// Inferred types name the private packages; the runtime re-exports all of them.
+	const inlined = declarations.replace(
+		/import\("docx-(?:web-component|bindings)(?:\/common)?"\)/g,
+		'import("./runtime.js")',
+	);
+	await writeFile(path.join(distDir, 'runes.svelte.d.ts'), runtime(inlined));
 }
 
 async function copyCoreDeclarations(distDir) {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { CloudOpenedFile } from 'ooxml-core/embedding';
-  import type { DocumentView, DocxEditorMode } from 'docx-web-component';
+  import type { DocumentView, DocxEditorMode } from './index';
   import { createBindingController, EDITOR_CONTRACT, mountEditorBinding, readableState, svelteEditorOptions, type EditorBinding, type EditorEventHandlers, type EditorHandle, type EditorLifecycleOptions, type EditorOptions, type EditorProps, type WordEditorState } from './index';
   type Props = EditorProps & {
     ondocumentchange?: EditorEventHandlers['document-change'];
