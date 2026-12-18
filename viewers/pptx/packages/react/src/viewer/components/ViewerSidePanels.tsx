@@ -1,14 +1,12 @@
 import type { SlideSizeEmu, SlideSizeRescaleMode } from 'ooxml-ui/pptx';
 import {
-	applyTextStyleUpdate,
+	formatEditPatch,
 	isPanelVisible,
 	planFormatFanOut,
-	planStyleFanOut,
 	scaleSlidesForSizeChange,
-	shapeStylePatch,
 	slideSizeToCanvasPx,
 } from 'ooxml-ui/pptx';
-import type { FormatFanOutEntry } from 'ooxml-ui/pptx';
+import type { FormatChange } from 'ooxml-ui/pptx';
 import type { PptxAiBridge, PptxAiConfig } from 'ooxml-ui/pptx/ai';
 import type { PptxAiAssistant } from 'ooxml-ui/pptx/ai/host';
 /**
@@ -149,16 +147,25 @@ export function ViewerSidePanels(props: ViewerSidePanelsProps) {
 						.flatMap((id) => s.elementLookup.get(id) ?? []),
 				]
 			: [];
-	const commitFormat = (
-		primaryPatch: Partial<PptxElement>,
-		others: readonly FormatFanOutEntry[],
-		single: () => void,
-	): void => {
+	const commitFormat = (patch: Partial<PptxElement>, single: () => void): void => {
+		const others = selectedElement
+			? planFormatFanOut(selectedElement, patch, formatSelection())
+			: [];
 		if (!selectedElement || others.length === 0) {
 			single();
 			return;
 		}
-		ops.updateElementsById([{ id: selectedElement.id, patch: primaryPatch }, ...others]);
+		ops.updateElementsById([{ id: selectedElement.id, patch }, ...others]);
+	};
+	/** A change a control described, planned for the primary and the others alike. */
+	const updateFormat = (
+		change: FormatChange,
+		single: (patch: Partial<PptxElement>) => void,
+	): void => {
+		if (selectedElement) {
+			const patch = formatEditPatch(selectedElement, change);
+			commitFormat(patch, () => single(patch));
+		}
 	};
 	const customization = useViewerCustomizationContext();
 	const inspectorOpen =
@@ -193,30 +200,14 @@ export function ViewerSidePanels(props: ViewerSidePanelsProps) {
 				onSetSidebarPanelMode={s.setSidebarPanelMode}
 				onClose={() => s.setIsInspectorPaneOpen(false)}
 				onUpdateElementStyle={(updates) => {
-					const others = selectedElement
-						? planStyleFanOut('shapeStyle', updates, selectedElement, formatSelection())
-						: [];
-					commitFormat(
-						selectedElement ? shapeStylePatch(selectedElement, updates) : {},
-						others,
-						() => ops.updateSelectedShapeStyle(updates),
-					);
+					updateFormat({ shapeStyle: updates }, (patch) => ops.updateSelectedElement(patch));
 				}}
 				onUpdateTextStyle={(updates) => {
-					const others = selectedElement
-						? planStyleFanOut('textStyle', updates, selectedElement, formatSelection())
-						: [];
-					commitFormat(
-						selectedElement ? applyTextStyleUpdate(selectedElement, updates, null).patch : {},
-						others,
-						() => ops.updateSelectedTextStyle(updates),
-					);
+					// On its own, an element being typed in takes the change through its inline editor.
+					updateFormat({ textStyle: updates }, () => ops.updateSelectedTextStyle(updates));
 				}}
 				onUpdateElement={(patch) => {
-					const others = selectedElement
-						? planFormatFanOut(selectedElement, patch, formatSelection())
-						: [];
-					commitFormat(patch, others, () => ops.updateSelectedElement(patch));
+					commitFormat(patch, () => ops.updateSelectedElement(patch));
 				}}
 				onPreviewElement={(id, patch) =>
 					history.withoutUndoStep(() => ops.updateElementById(id, patch))

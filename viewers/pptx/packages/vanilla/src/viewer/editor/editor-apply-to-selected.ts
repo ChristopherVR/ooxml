@@ -1,6 +1,7 @@
 import {
 	formatSelectionElements,
 	inlineListBodyText,
+	keepFormatChange,
 	planFormatFanOut,
 	updateTextSegmentStyle,
 } from 'ooxml-ui/pptx';
@@ -78,7 +79,11 @@ export function createApplyToSelected(
 			} else if (!ops.formatInlineList?.({ elementId: id, text, textSegments: segments })) {
 				return;
 			}
-			patch = { ...patch, text, textSegments: segments } as Partial<PptxElement>;
+			patch = keepFormatChange(patch, {
+				...patch,
+				text,
+				textSegments: segments,
+			} as Partial<PptxElement>);
 		}
 		const active = getActiveElements(state);
 		const others = scope.active

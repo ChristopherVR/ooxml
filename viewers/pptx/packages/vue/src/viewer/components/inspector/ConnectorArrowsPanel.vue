@@ -5,6 +5,7 @@ import {
 	CONNECTOR_ARROW_CONTROLS,
 	connectorArrowPatch,
 	connectorArrowValue,
+	formatEditPatch,
 	schemaLabel,
 } from 'ooxml-ui/pptx';
 /**
@@ -65,9 +66,7 @@ function onChange(control: ConnectorArrowControl, event: Event): void {
 		return;
 	}
 	const patch = connectorArrowPatch(control, (event.target as HTMLSelectElement).value);
-	emit('update', {
-		shapeStyle: { ...shapeStyle.value, ...patch },
-	} as Partial<PptxElement>);
+	emit('update', formatEditPatch(props.element, { shapeStyle: patch }));
 }
 </script>
 

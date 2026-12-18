@@ -9,7 +9,7 @@ import {
 	insertTextBoxForEditing,
 	isElementIdInteractive,
 	shapeFillChange,
-	strokeColorChange,
+	formatEditPatch,
 } from 'ooxml-ui/pptx';
 import type {
 	ElementGeometryPatch,
@@ -275,7 +275,7 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 
 		// Picking a flat colour swatch implies solid fill, so it also clears any
 		// active gradient/pattern mode (mirrors the React/Vue "Fill & Stroke" panel).
-		// The patch itself comes from the shared `shapeFillChange`/`strokeColorChange`
+		// The patch itself comes from the shared `shapeFillChange`/`formatEditPatch`
 		// decision functions so the two keys can't drift from the other bindings.
 		setShapeFill: (color, ref, committed = true) => {
 			if (committed) {
@@ -287,7 +287,7 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 			if (committed) {
 				recordRecentColor(store, color);
 			}
-			applyToSelected((el) => patchShapeStyle(el, strokeColorChange(el, color, ref)));
+			applyToSelected((el) => formatEditPatch(el, { stroke: { color, ref } }));
 		},
 		setShapeStrokeWidth: (width) =>
 			applyToSelected((el) => patchShapeStyle(el, { strokeWidth: Math.max(0, width) })),

@@ -1,4 +1,4 @@
-import { buildParagraphs } from 'ooxml-ui/pptx';
+import { buildParagraphs, SHAPE_QUICK_STYLES } from 'ooxml-ui/pptx';
 /* oxlint-disable eslint/one-var -- many independent `it()` blocks, each with
    its own short arrange/act/assert consts. */
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
@@ -403,5 +403,92 @@ describe('createEditActions Format pane text colour', () => {
 		};
 		expect(other.textStyle.color).toBe('#ff00ff');
 		expect(other.textSegments.map((segment) => segment.style.color)).toEqual(['#ff00ff']);
+	});
+});
+
+describe('createEditActions Format pane plans the primary and the others alike', () => {
+	const styled = (id: string, shapeStyle: Record<string, unknown>): PptxElement =>
+		({ ...shape(id), shapeStyle }) as unknown as PptxElement;
+	const stylesOf = (store: ReturnType<typeof setup>['store']) =>
+		store
+			.get()
+			.slides[0]!.elements.map(
+				(el) => (el as unknown as { shapeStyle: Record<string, unknown> }).shapeStyle,
+			);
+
+	it('leaves the gradient of the other alone when the transparency changes', () => {
+		const { store, actions } = setup({
+			slides: [
+				slide([
+					styled('a', { fillColor: '#111111', fillMode: 'solid' }),
+					styled('b', { fillMode: 'gradient' }),
+				]),
+			],
+			selectedElementIds: ['a', 'b'],
+		});
+		actions.inFormatPane(() => actions.setShapeStyle({ fillOpacity: 0.4 }));
+		expect(stylesOf(store).map((style) => [style.fillMode, style.fillOpacity])).toEqual([
+			['solid', 0.4],
+			['gradient', 0.4],
+		]);
+	});
+
+	it('gives both the line width of a Quick Style', () => {
+		const { store, actions } = setup({
+			slides: [slide([styled('a', { strokeWidth: 4 }), styled('b', { strokeWidth: 6 })])],
+			selectedElementIds: ['a', 'b'],
+		});
+		const preset = SHAPE_QUICK_STYLES[0]!.style;
+		actions.inFormatPane(() => actions.setShapeStyle(preset));
+		for (const style of stylesOf(store)) {
+			expect(style).toMatchObject(preset);
+		}
+	});
+
+	it('puts a native text colour pick on the runs of a single selected element', () => {
+		const { store, actions } = setup();
+		actions.inFormatPane(() => actions.liveColor('text', 'input', '#ff00ff'));
+		actions.inFormatPane(() => actions.liveColor('text', 'change', '#ff00ff'));
+		const el = elementById(store, 'a') as unknown as {
+			textSegments: { style: { color?: string } }[];
+		};
+		expect(el.textSegments[0]!.style.color).toBe('#ff00ff');
+	});
+
+	it('resets the effects and the crop of every selected picture as one undo step each', () => {
+		const picture = (id: string): PptxElement =>
+			({
+				id,
+				type: 'image',
+				x: 0,
+				y: 0,
+				width: 10,
+				height: 10,
+				imageEffects: { brightness: 20 },
+				cropLeft: 0.2,
+			}) as unknown as PptxElement;
+		const { store, ops, actions } = setup({
+			slides: [slide([picture('a'), picture('b')])],
+			selectedElementIds: ['a', 'b'],
+		});
+		const facts = () =>
+			store
+				.get()
+				.slides[0]!.elements.map(
+					(el) => el as unknown as { imageEffects?: object; cropLeft: number },
+				)
+				.map((el) => [el.imageEffects === undefined, el.cropLeft]);
+		actions.inFormatPane(() => actions.resetSelectedImage());
+		actions.inFormatPane(() => actions.resetSelectedCrop());
+		expect(facts()).toEqual([
+			[true, 0],
+			[true, 0],
+		]);
+		ops.undo();
+		ops.undo();
+		expect(facts()).toEqual([
+			[false, 0.2],
+			[false, 0.2],
+		]);
 	});
 });

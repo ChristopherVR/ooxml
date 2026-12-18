@@ -24,6 +24,7 @@ import {
 	overlayInlineTextSnapshot,
 	reportInlineTextDraft,
 	slideSpaceElement,
+	wholeTextStylePatch,
 } from 'ooxml-ui/pptx';
 import type { InlineListController, InlineTextEditSnapshot } from 'ooxml-ui/pptx';
 import type {
@@ -40,7 +41,6 @@ import { AutosaveService } from './autosave.service';
 import { CollaborationService } from './collaboration.service';
 import { EditorStateService } from './editor-state.service';
 import { InlineListSession } from './inline-list-session';
-import { textStylePatch } from './inspector-helpers';
 import { ListConversionScopeService } from './list-conversion-scope.service';
 import { patchTextStyle } from './ribbon-text-helpers';
 import { setCellText, tableCellEditPatch } from './table-data-helpers';
@@ -243,7 +243,7 @@ export class ViewerCanvasEditingService {
 			return;
 		}
 		this.editor.updateElement(host.activeSlideIndex(), event.id, {
-			...textStylePatch(element, event.updates),
+			...wholeTextStylePatch(element, event.updates),
 		});
 	}
 

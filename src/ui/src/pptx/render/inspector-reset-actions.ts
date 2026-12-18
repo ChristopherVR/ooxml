@@ -23,6 +23,7 @@
 import type { PptxChartSeries, PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
 import { canInteractWithElement } from './element-locks';
+import { describeFormatPatch } from './inspector/format-fan-out';
 import { clearBackgroundPatch } from './slide-background-patch';
 
 /** Translation keys of the five actions (identical in every binding). */
@@ -69,7 +70,10 @@ export function imageResetState(
 }
 
 export function imageResetPatch(): Partial<PptxElement> {
-	return { imageEffects: undefined, cropShape: 'none' } as Partial<PptxElement>;
+	return describeFormatPatch(
+		{ imageEffects: undefined, cropShape: 'none' } as Partial<PptxElement>,
+		{ imageEffects: null, crop: { cropShape: 'none' } },
+	);
 }
 
 export function cropResetState(
@@ -84,7 +88,8 @@ export function cropResetState(
 }
 
 export function cropResetPatch(): Partial<PptxElement> {
-	return { cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0 } as Partial<PptxElement>;
+	const crop = { cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0 };
+	return describeFormatPatch({ ...crop } as Partial<PptxElement>, { crop });
 }
 
 export function mediaTrimResetState(

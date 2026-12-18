@@ -9,7 +9,12 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { RibbonGalleryPickEvent } from 'ooxml-ui/pptx';
-import { buildTextWarpGallery, TEXT_WARP_PRESETS, textWarpStyle } from 'ooxml-ui/pptx';
+import {
+	buildTextWarpGallery,
+	formatEditPatch,
+	TEXT_WARP_PRESETS,
+	textWarpStyle,
+} from 'ooxml-ui/pptx';
 import type { PptxElement, PptxTextWarpPreset, TextStyle } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
 
@@ -19,8 +24,7 @@ export function textWarpPatch(
 	element: PptxElement,
 	value: PptxTextWarpPreset,
 ): Partial<PptxElement> {
-	const current = (element as PptxElement & { textStyle?: TextStyle }).textStyle;
-	return { textStyle: { ...current, ...textWarpStyle(value) } } as Partial<PptxElement>;
+	return formatEditPatch(element, { textStyle: { ...textWarpStyle(value) } });
 }
 
 @Component({

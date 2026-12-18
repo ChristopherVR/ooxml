@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SHAPE_EFFECT_SECTIONS, shapeQuickStylePatch } from 'ooxml-ui/pptx';
+import { formatEditPatch, SHAPE_EFFECT_SECTIONS } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
 import { computed } from 'vue';
@@ -15,7 +15,7 @@ import QuickStylesGallery from './QuickStylesGallery.vue';
  * edge, reflection, blur, top bevel). The effect fields are the shared
  * `SHAPE_EFFECT_SECTIONS` descriptors drawn by the generic
  * {@link InspectorFields} renderer; their `Partial<ShapeStyle>` patches are
- * merged into the element with the shared `shapeQuickStylePatch`. This
+ * merged into the element with the shared `formatEditPatch`. This
  * component itself only owns opacity (the one field that is NOT part of
  * `shapeStyle`) and the shape-like gate.
  *
@@ -44,7 +44,7 @@ const shapeStyle = computed(() =>
 
 /** Merge an effect field's shape-style patch into the element. */
 function onEffectPatch(patch: Partial<ShapeStyle>): void {
-	emit('update', shapeQuickStylePatch(props.element, patch));
+	emit('update', formatEditPatch(props.element, { shapeStyle: patch }));
 }
 
 const preview = injectInspectorPreview();
@@ -62,17 +62,17 @@ function styleOf(id: string): ShapeStyle | undefined {
 function onEffectPreview(patch: Partial<ShapeStyle>, target: string): void {
 	const owner = preview?.element(target);
 	if (owner) {
-		preview?.preview(shapeQuickStylePatch(owner, patch), target);
+		preview?.preview(formatEditPatch(owner, { shapeStyle: patch }), target);
 	}
 }
 
 /**
  * Apply a Quick Styles gallery preset (a `Partial<ShapeStyle>` of unrelated
  * fields, e.g. fill/outline) on top of the CURRENT shapeStyle, through the
- * shared `shapeQuickStylePatch` merge.
+ * shared `formatEditPatch` planner.
  */
 function onQuickStyleSelect(preset: Partial<ShapeStyle>): void {
-	emit('update', shapeQuickStylePatch(props.element, preset));
+	emit('update', formatEditPatch(props.element, { shapeStyle: preset }));
 }
 
 // ---------------------------------------------------------------------------

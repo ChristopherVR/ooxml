@@ -12,17 +12,16 @@
 	 */
 	import type { PptxElement, PptxThemeColorRef, TextStyle } from 'pptx-viewer-core';
 	import {
+		formatEditPatch,
 		CHARACTER_SPACING_SECTIONS,
 		PARAGRAPH_SPACING_SECTIONS,
 		TEXT_BOX_SECTIONS,
 		textColorOf,
-		textStylePatch,
 	} from 'ooxml-ui/pptx';
 	import type { ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
-	import { setTextColorPatch } from '../../editor';
 	import InspectorFields from './InspectorFields.svelte';
 	import { liveColorEvents, liveElementColor } from './live-color';
 	import RecentColorsRow from './RecentColorsRow.svelte';
@@ -55,19 +54,19 @@
 		() => editor,
 		() => el,
 		textColorOf,
-		(cur, hex) => setTextColorPatch(cur, hex, undefined),
+		(cur, hex) => formatEditPatch(cur, { textStyle: { color: hex, colorRef: undefined } }),
 	);
 
 	/** A swatch or recent-colour pick: one committed edit. */
 	function commitTextColor(hex: string, ref?: PptxThemeColorRef): void {
-		editor.patchSelectedFormat(setTextColorPatch(el, hex, ref));
+		patchText({ color: hex, colorRef: ref });
 		editor.recordRecentColor(hex);
 	}
 	function commitTextColorTheme(commit: ThemeColorPickerCommit): void {
 		commitTextColor(commit.hex, commit.ref);
 	}
 	function patchText(next: Partial<TextStyle>): void {
-		editor.patchSelectedFormat(textStylePatch(el, next));
+		editor.patchSelectedFormat(formatEditPatch(el, { textStyle: next }));
 	}
 </script>
 

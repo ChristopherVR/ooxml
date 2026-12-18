@@ -15,6 +15,7 @@ import {
 	CONNECTOR_ARROW_SIZE_VALUES,
 	connectorArrowPatch,
 	connectorArrowValue,
+	formatEditPatch,
 	OLE_OBJECT_NAME_SECTIONS,
 	resolveOleSummaryRows,
 } from 'ooxml-ui/pptx';
@@ -48,8 +49,7 @@ export function connectorStylePatch(
 	element: PptxElement,
 	update: Partial<ShapeStyle>,
 ): Partial<PptxElement> {
-	const current = (element as { shapeStyle?: ShapeStyle }).shapeStyle;
-	return { shapeStyle: { ...current, ...update } } as Partial<PptxElement>;
+	return formatEditPatch(element, { shapeStyle: update });
 }
 
 @Component({

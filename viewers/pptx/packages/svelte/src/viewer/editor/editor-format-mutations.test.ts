@@ -181,3 +181,21 @@ describe('theme colour refs (W3-G2)', () => {
 		expect(patch.shapeStyle).toMatchObject({ fillColor: '#ff0000', fillColorRef: undefined });
 	});
 });
+
+describe('editor-format-mutations over styled runs', () => {
+	const styled = textEl({
+		textStyle: {},
+		textSegments: [{ text: 'Hi', style: { color: '#123456', bold: true } }],
+	} as Partial<PptxElement>);
+	const runStyle = (patch: Partial<PptxElement>) =>
+		(patch as { textSegments: { style: Record<string, unknown> }[] }).textSegments[0]!.style;
+
+	it('reaches the runs, as every other ribbon does', () => {
+		expect(runStyle(setTextColorPatch(styled, '#ff0000')).color).toBe('#ff0000');
+		expect(runStyle(setHighlightColorPatch(styled, '#ffff00')).highlightColor).toBe('#ffff00');
+	});
+
+	it('turns bold off when the runs are bold', () => {
+		expect(runStyle(toggleTextFlagPatch(styled, 'bold')).bold).toBe(false);
+	});
+});

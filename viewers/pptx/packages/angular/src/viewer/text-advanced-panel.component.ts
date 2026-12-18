@@ -35,13 +35,13 @@ import {
 	CHARACTER_SPACING_SECTIONS,
 	PARAGRAPH_SPACING_SECTIONS,
 	TEXT_BOX_SECTIONS,
-	textStylePatch,
+	formatEditPatch,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
 
 import { InspectorFieldsComponent } from './inspector-fields.component';
-import { ALIGN_OPTIONS, alignPatch, textAdvancedStateOf } from './text-advanced-helpers';
+import { ALIGN_OPTIONS, textAdvancedStateOf } from './text-advanced-helpers';
 import type { TextAdvancedState } from './text-advanced-helpers';
 
 @Component({
@@ -241,14 +241,14 @@ export class TextAdvancedPanelComponent {
 	// ── Alignment ─────────────────────────────────────────────────────────────
 
 	protected onAlignChange(align: NonNullable<TextStyle['align']>): void {
-		this.emit(alignPatch(this.element(), align));
+		this.emit(formatEditPatch(this.element(), { textStyle: { align } }));
 	}
 
 	// ── Text box options ──────────────────────────────────────────────────────
 
 	/** Merge a Text Box field's body-level text-style patch into the element. */
 	protected onTextBoxPatch(patch: Partial<TextStyle>): void {
-		this.emit(textStylePatch(this.element(), patch));
+		this.emit(formatEditPatch(this.element(), { textStyle: patch }));
 	}
 
 	// ── Internal ──────────────────────────────────────────────────────────────

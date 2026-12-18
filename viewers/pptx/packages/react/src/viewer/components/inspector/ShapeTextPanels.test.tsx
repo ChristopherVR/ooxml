@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 /** ShapeTextPanels interaction tests, including font size and recent colours. */
+import { planFormatFanOut } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -351,5 +352,51 @@ describe('shapeTextPanels', () => {
 			);
 		});
 		expect(container.querySelector('[data-pptx-accessibility-text]')).toBeNull();
+	});
+});
+
+describe('ShapeTextPanels outline colour over a multi-selection', () => {
+	it('is planned per element: a shape with no line gets one, a wide line keeps its width', () => {
+		const box = (id: string, strokeWidth: number) =>
+			({
+				type: 'shape',
+				id,
+				shapeType: 'rect',
+				x: 0,
+				y: 0,
+				width: 9,
+				height: 9,
+				shapeStyle: { strokeColor: '#000000', strokeWidth },
+			}) as unknown as PptxElement;
+		const primary = box('a', 2);
+		const onUpdateElement = vi.fn();
+		act(() =>
+			root.render(
+				<ShapeTextPanels
+					selectedElement={primary}
+					canEdit
+					part='outline'
+					onUpdateElement={onUpdateElement}
+					onUpdateElementStyle={vi.fn()}
+					onUpdateTextStyle={vi.fn()}
+				/>,
+			),
+		);
+		const input = container.querySelector<HTMLInputElement>('input[type="color"]')!;
+		act(() => {
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+				input,
+				'#ff0000',
+			);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		});
+		expect(onUpdateElement).toHaveBeenCalled();
+		const patch = onUpdateElement.mock.calls.at(-1)![0] as Partial<PptxElement>;
+		const widths = planFormatFanOut(primary, patch, [primary, box('b', 0), box('c', 5)]).map(
+			(entry) => (entry.patch as { shapeStyle: { strokeWidth: number } }).shapeStyle.strokeWidth,
+		);
+		expect(widths[0]).toBeGreaterThan(0);
+		expect(widths[1]).toBe(5);
 	});
 });

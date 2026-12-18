@@ -29,7 +29,7 @@ import {
 	SHAPE_FILL_MODE_SECTIONS,
 	shapeFillOptionsSections,
 	shapeFillPatch,
-	shapeQuickStylePatch,
+	formatEditPatch,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
@@ -162,7 +162,7 @@ export class ShapeFillSectionComponent {
 
 	/** Merge a fill field's shape-style patch into the element. */
 	protected onStylePatch(patch: Partial<ShapeStyle>): void {
-		this.patch.emit(shapeQuickStylePatch(this.element(), patch));
+		this.patch.emit(formatEditPatch(this.element(), { shapeStyle: patch }));
 	}
 
 	protected onImageUrl(event: Event): void {

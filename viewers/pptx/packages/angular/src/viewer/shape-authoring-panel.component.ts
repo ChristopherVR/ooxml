@@ -16,7 +16,7 @@ import {
 	SHAPE_ADJUSTMENT_MAX,
 	SHAPE_ADJUSTMENT_MIN,
 	SHAPE_PRESET_DEFS,
-	shapeQuickStylePatch,
+	formatEditPatch,
 } from 'ooxml-ui/pptx';
 import type { RibbonGalleryPickEvent } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
@@ -197,7 +197,7 @@ export class ShapeAuthoringPanelComponent {
 	protected onQuickStyle(event: Event): void {
 		const style = quickStyleShapeStyle((event as RibbonGalleryPickEvent).detail.itemId);
 		if (style) {
-			this.patch.emit(shapeQuickStylePatch(this.element(), style));
+			this.patch.emit(formatEditPatch(this.element(), { shapeStyle: style }));
 		}
 	}
 }

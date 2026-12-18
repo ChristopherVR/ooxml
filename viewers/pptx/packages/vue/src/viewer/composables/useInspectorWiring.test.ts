@@ -1,7 +1,13 @@
+import { mount } from '@vue/test-utils';
+import { SHAPE_QUICK_STYLES } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 import { computed, ref, shallowRef } from 'vue';
+import type { Component } from 'vue';
 
+import EffectsPanel from '../components/inspector/EffectsPanel.vue';
+import FillPanel from '../components/inspector/FillPanel.vue';
+import TextPanel from '../components/inspector/TextPanel.vue';
 import { useInspectorWiring } from './useInspectorWiring';
 
 const shape = (id: string, fill: string, extra: Record<string, unknown> = {}): PptxElement =>
@@ -85,5 +91,66 @@ describe('useInspectorWiring per-element evaluation', () => {
 		expect(patch.shapeStyle).toMatchObject({ fillColor: '#ff0000', fillMode: 'solid' });
 		expect(patch.shapeStyle.fillColorRef).toBeUndefined();
 		expect(patch.textSegments[0]!.style.fontSize).toBe(40);
+	});
+});
+
+interface Edited {
+	shapeStyle: Record<string, unknown>;
+	textStyle: Record<string, unknown>;
+	textSegments: { style: Record<string, unknown> }[];
+}
+
+describe('useInspectorWiring with the panels that edit', () => {
+	/** Mount `panel` over `a`, act on it, and return the patches `a` and `b` got. */
+	async function edits(
+		panel: Component,
+		a: PptxElement,
+		b: PptxElement,
+		act: (wrapper: ReturnType<typeof mount>) => unknown,
+	) {
+		const { wiring, updateElement, previewElement } = setup([a, b]);
+		const wrapper = mount(panel, { props: { element: a, onUpdate: wiring.onInspectorUpdate } });
+		await act(wrapper);
+		return [updateElement, previewElement].map((spy) => spy.mock.calls.at(-1)![1] as Edited);
+	}
+
+	it('leaves the gradient of the other alone when the transparency changes', async () => {
+		const a = shape('a', '#111111', { shapeStyle: { fillColor: '#111111', fillMode: 'solid' } });
+		const b = shape('b', '#222222', { shapeStyle: { fillMode: 'gradient' } });
+		const [first, second] = await edits(FillPanel, a, b, (wrapper) =>
+			wrapper.find('input[type="range"]').setValue('40'),
+		);
+		expect(first!.shapeStyle).toMatchObject({ fillMode: 'solid', fillOpacity: 0.4 });
+		expect(second!.shapeStyle).toEqual({ fillMode: 'gradient', fillOpacity: 0.4 });
+	});
+
+	it('gives both the line width of a Quick Style', async () => {
+		const a = shape('a', '#111111', { shapeStyle: { strokeWidth: 4 } });
+		const b = shape('b', '#222222', { shapeStyle: { strokeWidth: 6 } });
+		const patches = await edits(EffectsPanel, a, b, (wrapper) =>
+			wrapper.find<HTMLButtonElement>('[data-gallery-item]').element.click(),
+		);
+		for (const patch of patches) {
+			expect(patch.shapeStyle).toMatchObject(SHAPE_QUICK_STYLES[0]!.style);
+		}
+	});
+
+	it('puts a text colour on the runs of both', async () => {
+		const text = (id: string) =>
+			shape(id, '#111111', {
+				text: 'hi',
+				textStyle: { color: '#000000' },
+				textSegments: [{ text: 'hi', style: { color: '#123456' } }],
+			});
+		const patches = await edits(TextPanel, text('a'), text('b'), async (wrapper) => {
+			const input = wrapper.find<HTMLInputElement>('input[type="color"]');
+			input.element.value = '#ff00ff';
+			await input.trigger('input');
+			await input.trigger('change');
+		});
+		for (const patch of patches) {
+			expect(patch.textStyle.color).toBe('#ff00ff');
+			expect(patch.textSegments[0]!.style.color).toBe('#ff00ff');
+		}
 	});
 });

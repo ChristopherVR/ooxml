@@ -1,7 +1,10 @@
 import type { PptxElement } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
-import { planFormatFanOut, planStyleFanOut } from './format-fan-out';
+import { cropResetPatch, imageResetPatch } from '../inspector-reset-actions';
+import { SHAPE_QUICK_STYLES } from '../shape-quick-styles';
+import { formatEditPatch, keepFormatChange, planFormatFanOut } from './format-fan-out';
+import type { FormatChange } from './format-fan-out';
 
 const shape = (id: string, over: Record<string, unknown> = {}): PptxElement =>
 	({
@@ -67,17 +70,6 @@ describe('planFormatFanOut', () => {
 	});
 });
 
-describe('planStyleFanOut', () => {
-	it('merges the changes into each other element, skipping unsupported ones', () => {
-		const a = shape('a');
-		const b = shape('b', { shapeStyle: { strokeColor: '#999999' } });
-		const plan = planStyleFanOut('shapeStyle', { fillColor: '#0f0' }, a, [a, b, chart('c')]);
-		expect(plan).toEqual([
-			{ id: 'b', patch: { shapeStyle: { strokeColor: '#999999', fillColor: '#0f0' } } },
-		]);
-	});
-});
-
 describe('planFormatFanOut per-element evaluation', () => {
 	const solidEdit = (a: PptxElement, color: string, ref?: unknown) => ({
 		shapeStyle: {
@@ -138,5 +130,139 @@ describe('planFormatFanOut per-element evaluation', () => {
 		const ellipse = shape('e', { shapeType: 'ellipse' });
 		const typePlan = planFormatFanOut(rect, { shapeType: 'star5' } as never, [rect, ellipse, a]);
 		expect(typePlan).toEqual([{ id: 'e', patch: { shapeType: 'star5' } }]);
+	});
+});
+
+type Style = Record<string, unknown>;
+const styleIn = (patch: unknown): Style => (patch as { shapeStyle: Style }).shapeStyle;
+
+/** What `change` gives the primary `a` and the other selected element `b`. */
+function edit(a: PptxElement, b: PptxElement, change: FormatChange) {
+	const patch = formatEditPatch(a, change);
+	return { primary: patch, other: planFormatFanOut(a, patch, [a, b])[0]?.patch };
+}
+
+describe('formatEditPatch plans the primary and the others alike', () => {
+	it('gives a zero-width other a line and keeps the width of a wide one', () => {
+		const stroke = { color: '#ff0000' };
+		const lined = shape('a', { shapeStyle: { strokeColor: '#000000', strokeWidth: 2 } });
+		const bare = shape('b', { shapeStyle: { strokeWidth: 0 } });
+		const thin = edit(lined, bare, { stroke });
+		expect(styleIn(thin.primary).strokeWidth).toBe(2);
+		expect(styleIn(thin.other).strokeColor).toBe('#ff0000');
+		expect(styleIn(thin.other).strokeWidth as number).toBeGreaterThan(0);
+
+		const wide = shape('b', { shapeStyle: { strokeColor: '#000000', strokeWidth: 5 } });
+		const kept = edit(shape('a', { shapeStyle: { strokeWidth: 0 } }), wide, { stroke });
+		expect(styleIn(kept.primary).strokeWidth as number).toBeGreaterThan(0);
+		expect(styleIn(kept.other)).toMatchObject({ strokeColor: '#ff0000', strokeWidth: 5 });
+	});
+
+	it('leaves a gradient a gradient when only the transparency changes', () => {
+		const a = shape('a', { shapeStyle: { fillColor: '#111111', fillMode: 'solid' } });
+		const b = shape('b', { shapeStyle: { fillMode: 'gradient' } });
+		const { other } = edit(a, b, { shapeStyle: { fillOpacity: 0.4 } });
+		expect(styleIn(other)).toEqual({ fillMode: 'gradient', fillOpacity: 0.4 });
+	});
+
+	it('applies the whole Quick Style, its line width included, and drops a theme link', () => {
+		const a = shape('a', { shapeStyle: { strokeWidth: 1 } });
+		const b = shape('b', {
+			shapeStyle: {
+				strokeWidth: 6,
+				fillMode: 'gradient',
+				fillColorRef: { scheme: 'accent1' },
+				strokeColorRef: { scheme: 'accent2' },
+			},
+		});
+		const preset = SHAPE_QUICK_STYLES[0]!.style;
+		const { primary, other } = edit(a, b, { shapeStyle: preset });
+		expect(styleIn(primary)).toMatchObject(preset);
+		expect(styleIn(other)).toMatchObject(preset);
+		expect(styleIn(other).fillColorRef).toBeUndefined();
+		expect(styleIn(other).strokeColorRef).toBeUndefined();
+	});
+
+	it('writes run properties to the runs of both and body properties to the body only', () => {
+		const text = (id: string) =>
+			shape(id, {
+				text: 'hi',
+				textStyle: { color: '#000000' },
+				textSegments: [{ text: 'hi', style: { color: '#123456' } }],
+			});
+		const { primary, other } = edit(text('a'), text('b'), {
+			textStyle: { color: '#ff00ff', vAlign: 'middle' },
+		});
+		for (const patch of [primary, other]) {
+			const { textStyle, textSegments } = patch as {
+				textStyle: Style;
+				textSegments: { style: Style }[];
+			};
+			expect(textStyle).toMatchObject({ color: '#ff00ff', vAlign: 'middle' });
+			expect(textSegments[0]!.style).toEqual({ color: '#ff00ff' });
+		}
+	});
+
+	it("applies the primary's own value to the others", () => {
+		const b = shape('b', { shapeStyle: { fillColor: '#333333' } });
+		const { other } = edit(shape('a'), b, {
+			shapeStyle: { fillColor: '#111111', fillMode: 'solid' },
+		});
+		expect(styleIn(other)).toMatchObject({ fillColor: '#111111', fillMode: 'solid' });
+	});
+
+	it('follows a described patch made from a stale element, and a rebuilt copy of it', () => {
+		const stale = shape('a', { shapeStyle: { glowColor: '#00ff00', glowRadius: 4 } });
+		const patch = formatEditPatch(stale, { shapeStyle: { glowColor: '#00ff00' } });
+		const b = shape('b');
+		for (const sent of [patch, keepFormatChange(patch, { ...patch, text: 'typed' } as never)]) {
+			const plan = planFormatFanOut(stale, sent, [stale, b]);
+			expect(styleIn(plan[0]!.patch).glowColor).toBe('#00ff00');
+			expect(plan[0]!.patch).not.toHaveProperty('text');
+		}
+	});
+
+	it('puts arrowheads on lines only', () => {
+		const line = (id: string) => shape(id, { type: 'connector', shapeStyle: {} });
+		const change = { shapeStyle: { connectorEndArrow: 'triangle' } } as const;
+		expect(edit(line('a'), shape('b'), change).other).toBeUndefined();
+		expect(styleIn(edit(line('a'), line('b'), change).other).connectorEndArrow).toBe('triangle');
+	});
+
+	it('resets the picture effects and the crop of every selected picture', () => {
+		const pic = (id: string, over: Style = {}) =>
+			({ id, type: 'image', x: 0, y: 0, width: 9, height: 9, ...over }) as unknown as PptxElement;
+		// The primary has nothing to reset: the change still reaches the other picture.
+		const a = pic('a');
+		const b = pic('b', { imageEffects: { brightness: 20 }, cropShape: 'ellipse', cropLeft: 0.2 });
+		expect(planFormatFanOut(a, imageResetPatch(), [a, b])).toEqual([
+			{ id: 'b', patch: { imageEffects: undefined, cropShape: 'none' } },
+		]);
+		expect(planFormatFanOut(a, cropResetPatch(), [a, b, shape('s')])).toEqual([
+			{ id: 'b', patch: { cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0 } },
+		]);
+		const fixed = pic('b', { cropLeft: 0.2, locks: { noCrop: true } });
+		expect(planFormatFanOut(a, cropResetPatch(), [a, fixed])).toEqual([]);
+	});
+});
+
+describe('the comparison an undescribed patch falls back to', () => {
+	it('does not carry the fill kind along with a transparency', () => {
+		const a = shape('a', { shapeStyle: { fillColor: '#111111', fillMode: 'solid' } });
+		const b = shape('b', { shapeStyle: { fillMode: 'gradient' } });
+		const patch = { shapeStyle: { fillColor: '#111111', fillMode: 'solid', fillOpacity: 0.4 } };
+		expect(styleIn(planFormatFanOut(a, patch as never, [a, b])[0]!.patch).fillMode).toBe(
+			'gradient',
+		);
+	});
+
+	it('keeps a line width the edit set along with the line colour', () => {
+		const a = shape('a', { shapeStyle: { strokeColor: '#000000', strokeWidth: 3 } });
+		const b = shape('b', { shapeStyle: { strokeColor: '#000000', strokeWidth: 6 } });
+		const patch = { shapeStyle: { strokeColor: '#ff0000', strokeWidth: 1 } };
+		expect(styleIn(planFormatFanOut(a, patch as never, [a, b])[0]!.patch)).toMatchObject({
+			strokeColor: '#ff0000',
+			strokeWidth: 1,
+		});
 	});
 });

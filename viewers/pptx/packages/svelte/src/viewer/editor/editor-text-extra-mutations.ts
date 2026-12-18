@@ -4,7 +4,8 @@ import {
 	readEditableText,
 	remapTextToSegments,
 	textFontFamilyPatch,
-	textStylePatch,
+	textStyleFlagsOf,
+	wholeTextStylePatch,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
@@ -23,8 +24,7 @@ function textStyleBase(el: PptxElement): TextStyle {
 
 /** Toggle the strikethrough flag. */
 export function toggleStrikethroughPatch(el: PptxElement): Partial<PptxElement> {
-	const base = textStyleBase(el);
-	return textStylePatch(el, { strikethrough: !base.strikethrough });
+	return wholeTextStylePatch(el, { strikethrough: textStyleFlagsOf(el).strikethrough !== 'on' });
 }
 
 /**
@@ -37,7 +37,7 @@ export function setFontFamilyPatch(el: PptxElement, fontFamily: string): Partial
 
 /** Set the character spacing (1/100 pt, OOXML `spc` units). */
 export function setCharacterSpacingPatch(el: PptxElement, spacing: number): Partial<PptxElement> {
-	return textStylePatch(el, { characterSpacing: spacing });
+	return wholeTextStylePatch(el, { characterSpacing: spacing });
 }
 
 /**
@@ -77,7 +77,7 @@ export function changeCasePatch(el: PptxElement, mode: ChangeCaseMode): Partial<
 
 /** Reset bold/italic/underline/strikethrough/highlight to their defaults. */
 export function clearFormattingPatch(el: PptxElement): Partial<PptxElement> {
-	return textStylePatch(el, {
+	return wholeTextStylePatch(el, {
 		bold: false,
 		italic: false,
 		underline: false,

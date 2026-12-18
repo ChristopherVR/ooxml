@@ -3,6 +3,7 @@ import type { ChangeCaseMode } from 'ooxml-ui/pptx';
 import {
 	applyCaseTransformToSegments,
 	elementBulletKind,
+	formatEditPatch,
 	remapTextToSegments,
 	stepFontSizePt,
 	tableCellsTextFormat,
@@ -208,11 +209,7 @@ export function setHighlightColor(el: PptxElement, color: string): Partial<PptxE
 
 /** Merge a shape-style patch (fill/stroke/width) onto the element. */
 export function patchShapeStyle(el: PptxElement, patch: Partial<ShapeStyle>): Partial<PptxElement> {
-	if (!canFormatShape(el)) {
-		return {};
-	}
-	const shapeStyle: ShapeStyle = { ...el.shapeStyle, ...patch };
-	return { shapeStyle } as Partial<PptxElement>;
+	return formatEditPatch(el, { shapeStyle: patch });
 }
 
 /** Set the font family element-wide. */

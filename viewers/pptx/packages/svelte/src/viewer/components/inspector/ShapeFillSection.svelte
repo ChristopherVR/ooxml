@@ -15,17 +15,17 @@
 	import type { ShapeFillAction, ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 	import {
 		fillColorOf,
+		formatEditPatch,
 		linkedContentUrl,
 		resolveShapeFillView,
 		SHAPE_FILL_MODE_SECTIONS,
+		shapeFillChange,
 		shapeFillOptionsSections,
 		shapeFillPatch,
-		shapeQuickStylePatch,
 	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
-	import { setSolidFillPatch } from '../../editor';
 	import GradientPanel from './GradientPanel.svelte';
 	import InspectorFields from './InspectorFields.svelte';
 	import { getLinkedContentGetter } from '../../state/linked-content';
@@ -46,7 +46,7 @@
 	const imagePreview = $derived(linkedContentUrl(view.image?.url, getLinkedContent()));
 
 	function patchStyle(patch: Partial<ShapeStyle>): void {
-		editor.patchSelectedFormat(shapeQuickStylePatch(el, patch));
+		editor.patchSelectedFormat(formatEditPatch(el, { shapeStyle: patch }));
 	}
 
 	function act(action: ShapeFillAction): void {
@@ -62,7 +62,7 @@
 		() => editor,
 		() => el,
 		fillColorOf,
-		(cur, hex) => setSolidFillPatch(cur, hex, undefined),
+		(cur, hex) => formatEditPatch(cur, { shapeStyle: shapeFillChange(hex) }),
 	);
 
 	function commitFill(hex: string): void {

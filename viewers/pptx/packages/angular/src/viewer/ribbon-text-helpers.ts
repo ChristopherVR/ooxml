@@ -11,7 +11,7 @@ import type {
 	ListStyleUpdateOptions,
 } from 'ooxml-ui/pptx';
 import { INLINE_EDITOR_SELECTOR } from 'ooxml-ui/pptx/render/context-menu-target';
-import { textStylePatch } from 'ooxml-ui/pptx/render/inspector-helpers';
+import { wholeTextStylePatch } from 'ooxml-ui/pptx/render/inspector-helpers';
 import { remapTextToSegments } from 'ooxml-ui/pptx/render/remap-text';
 import type { ChangeCaseMode } from 'ooxml-ui/pptx/render/text-case-transform';
 import { transformTextCase } from 'ooxml-ui/pptx/render/text-case-transform';
@@ -130,14 +130,14 @@ export function patchTextStyle(
 		editor.updateElement(slideIndex, el.id, {
 			...(liveText !== undefined ? { text: liveText } : {}),
 			textSegments: listed.textSegments,
-			...textStylePatch(listed, stylePatch),
+			...wholeTextStylePatch(listed, stylePatch),
 		});
 		return;
 	}
 	const current = draft ? { ...el, text: draft.text, textSegments: draft.textSegments } : el;
 	editor.updateElement(slideIndex, el.id, {
 		...(draft ? { text: draft.text, textSegments: draft.textSegments } : {}),
-		...textStylePatch(current, patch),
+		...wholeTextStylePatch(current, patch),
 	});
 }
 

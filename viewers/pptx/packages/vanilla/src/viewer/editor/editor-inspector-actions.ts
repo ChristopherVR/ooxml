@@ -1,15 +1,12 @@
 import {
 	applyStyleToSelectedSegments,
-	applyTextStyleUpdate,
-	autoFitModePatch,
 	buildOleObjectNamePatch,
 	elementLockTogglePatch,
+	formatEditPatch,
 	isElementLocked,
 	reflowSmartArtData,
 	remapTextToSegments,
 	textAdvancedPatch,
-	textWrapPatch,
-	vAlignPatch,
 	switchSmartArtLayoutData,
 	setSmartArtInspectorColor,
 	withCellStyle,
@@ -97,9 +94,14 @@ export function createInspectorActions(applyToSelected: ApplyToSelected): Inspec
 		// so the button's state can never drift from what the canvas enforces.
 		toggleElementLock: () =>
 			applyToSelected((el) => ({ locks: elementLockTogglePatch(!isElementLocked(el)) })),
-		setTextVerticalAlign: (vAlign) => applyToSelected((el) => vAlignPatch(el, vAlign)),
-		setTextWrap: (wrap) => applyToSelected((el) => textWrapPatch(el, wrap)),
-		setAutoFitMode: (mode) => applyToSelected((el) => autoFitModePatch(el, mode)),
+		setTextVerticalAlign: (vAlign) =>
+			applyToSelected((el) => formatEditPatch(el, { textStyle: { vAlign } })),
+		setTextWrap: (wrap) =>
+			applyToSelected((el) => formatEditPatch(el, { textStyle: { textWrap: wrap } })),
+		setAutoFitMode: (mode) =>
+			applyToSelected((el) =>
+				formatEditPatch(el, { textStyle: { autoFitMode: mode, autoFit: mode !== 'none' } }),
+			),
 		setTextAdvanced: (patch) => applyToSelected((el) => textAdvancedPatch(el, patch)),
 		setTextStyle: (patch, selection) =>
 			applyToSelected((el) => {
@@ -126,7 +128,7 @@ export function createInspectorActions(applyToSelected: ApplyToSelected): Inspec
 				// No selection: the whole text, body AND every run, the ribbon's update.
 				// A run is painted from its own style, so a body-only change to a run
 				// property (colour, outline, shadow, glow) never reached the slide.
-				return applyTextStyleUpdate(el, patch, null).patch;
+				return formatEditPatch(el, { textStyle: patch });
 			}),
 
 		setStrokeOpacity: (opacity) =>

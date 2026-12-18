@@ -1,9 +1,8 @@
 /* oxlint-disable vitest/prefer-importing-vitest-globals -- Playwright spec, `test`/`expect` come from @playwright/test */
 /**
  * With several elements selected, an edit in the Format pane changes every selected element that
- * supports the field, as one undo step. The pane formats the primary element; the shared
- * `planFormatFanOut` carries the fields the edit changed to the rest of the selection, in all five
- * bindings. Only the changed fields travel, so an outline edit leaves each fill alone.
+ * supports the field, as one undo step. A control describes its change, and the shared planner
+ * evaluates it for the primary and for the rest of the selection alike, in all five bindings. Only the changed fields travel, so an outline edit leaves each fill alone.
  *
  * Run: bunx playwright test format-pane-multi-selection
  */
@@ -171,19 +170,12 @@ test('a solid colour pick, a native colour drag and a font size reach both shape
 	// A text colour pick reaches both shapes.
 	const font = await openFormatSection(page, 'font');
 	await settleColor(font.locator('input[type="color"]').first(), '#ff00ff');
-	// The body style of both changes, and the runs of at least the element that was not edited
-	// directly (the primary's own runs are what each binding's colour control does with them;
-	// which element is primary after a shift-click differs between the bindings).
+	// Body and runs alike: the primary gets the same change as the other.
 	await expect
-		.poll(async () => {
-			const facts = await richFacts(page);
-			return [
-				facts.map((el) => el.textColor).join(),
-				facts.filter((el) => el.runColors.length > 0 && el.runColors.every((c) => c === '#ff00ff'))
-					.length >= 1,
-			];
-		})
-		.toEqual(['#ff00ff,#ff00ff', true]);
+		.poll(async () =>
+			(await richFacts(page)).map((el) => [...new Set([el.textColor, ...el.runColors])].join()),
+		)
+		.toEqual(['#ff00ff', '#ff00ff']);
 
 	// A font size, where the pane has the field, reaches the body style and the runs of both.
 	const size = font.locator('input[type="number"]:not([data-testid])').first();
@@ -193,12 +185,9 @@ test('a solid colour pick, a native colour drag and a font size reach both shape
 		await expect
 			.poll(
 				async () =>
-					(await richFacts(page)).filter((el) => new Set([el.fontSize, ...el.runSizes]).size === 1)
-						.length >= 1,
+					new Set((await richFacts(page)).flatMap((el) => [el.fontSize, ...el.runSizes])).size,
 			)
-			.toBe(true);
-		const [a, b] = await richFacts(page);
-		expect(a!.fontSize).toBe(b!.fontSize);
+			.toBe(1);
 	}
 });
 
@@ -210,4 +199,121 @@ async function settleColor(input: Locator, hex: string): Promise<void> {
 		element.dispatchEvent(new Event('input', { bubbles: true }));
 		element.dispatchEvent(new Event('change', { bubbles: true }));
 	}, hex);
+}
+
+type ShapeStyle = Record<string, unknown>;
+
+/**
+ * Give the first two text shapes `styles`, then select both, clicking `order[0]` first. Which of
+ * the two is then the primary differs between the bindings, so each spec runs both orders.
+ */
+async function selectStyledPair(
+	page: Page,
+	styles: [ShapeStyle, ShapeStyle],
+	order: readonly [number, number],
+): Promise<() => Promise<ShapeStyle[]>> {
+	await loadDeck(page);
+	const pair = await shapeFacts(page);
+	await page.evaluate(
+		(entries) => {
+			const viewer = (window as any).__pptxViewer;
+			for (const [id, shapeStyle] of entries) {
+				viewer.updateElement(id, { shapeStyle });
+			}
+		},
+		pair.map((el, index) => [el.id, styles[index]!] as const),
+	);
+	const needle = (index: number): string => pair[index]!.text.trim().split('\n')[0]!.slice(0, 20);
+	await selectElement(page, elementWithText(page, needle(order[0])));
+	const box = await settledBox(
+		elementWithText(page, needle(order[1])),
+		'the other shape has no bounding box',
+	);
+	await page.keyboard.down('Shift');
+	await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+	await page.keyboard.up('Shift');
+	await expect(inspector(page)).toBeVisible();
+	return () =>
+		page.evaluate(
+			(ids) => {
+				const { elements } = (window as any).__pptxViewer.getSlides()[0];
+				return ids.map((id) => elements.find((el: any) => el.id === id).shapeStyle);
+			},
+			pair.map((el) => el.id),
+		);
+}
+
+for (const order of [
+	[0, 1],
+	[1, 0],
+] as const) {
+	const name = `selected ${order[0] === 0 ? 'in order' : 'in reverse'}`;
+
+	test(`an outline colour gives the bare shape a line and keeps the wide one, ${name}`, async ({
+		page,
+	}) => {
+		const styles = await selectStyledPair(
+			page,
+			[
+				{ fillMode: 'solid', fillColor: '#ffffff', strokeWidth: 0 },
+				{ fillMode: 'solid', fillColor: '#eeeeee', strokeColor: '#000000', strokeWidth: 5 },
+			],
+			order,
+		);
+		const outline = await openFormatSection(page, 'outline');
+		await settleColor(outline.locator('input[type="color"]').first(), '#ff0000');
+		await expect
+			.poll(async () => (await styles()).map((el) => String(el.strokeColor).toLowerCase()))
+			.toEqual(['#ff0000', '#ff0000']);
+		const [bare, wide] = await styles();
+		expect(bare!.strokeWidth as number).toBeGreaterThan(0);
+		expect(wide!.strokeWidth).toBe(5);
+		expect([bare!.fillColor, wide!.fillColor]).toEqual(['#ffffff', '#eeeeee']);
+
+		// One undo step takes both back.
+		await page.evaluate(() => (window as any).__pptxViewer.undo());
+		await expect
+			.poll(async () => (await styles()).map((el) => [el.strokeColor ?? null, el.strokeWidth]))
+			.toEqual([
+				[null, 0],
+				['#000000', 5],
+			]);
+	});
+
+	test(`a fill transparency leaves each shape its own kind of fill, ${name}`, async ({ page }) => {
+		const styles = await selectStyledPair(
+			page,
+			[
+				{ fillMode: 'solid', fillColor: '#4472c4' },
+				{
+					fillMode: 'gradient',
+					fillColor: '#4472c4',
+					fillGradientType: 'linear',
+					fillGradientAngle: 90,
+					fillGradientStops: [
+						{ color: '#4472c4', position: 0 },
+						{ color: '#ffffff', position: 100 },
+					],
+				},
+			],
+			order,
+		);
+		const fill = await openFormatSection(page, 'fill');
+		const slider = fill.locator('[data-testid="fill-opacity"]').first();
+		await slider.focus();
+		await slider.press('Home');
+		await expect
+			.poll(async () => (await styles()).map((el) => [el.fillMode, el.fillOpacity]))
+			.toEqual([
+				['solid', 0],
+				['gradient', 0],
+			]);
+		await page.evaluate(() => (window as any).__pptxViewer.undo());
+		await expect
+			.poll(async () => (await styles()).map((el) => [el.fillMode, el.fillOpacity ?? 1]))
+			.toEqual([
+				['solid', 1],
+				['gradient', 1],
+			]);
+	});
 }

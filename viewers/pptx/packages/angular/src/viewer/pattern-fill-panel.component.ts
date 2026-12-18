@@ -8,7 +8,7 @@
  * The swatches (56 presets, each tile in the shape's own colours) and colours
  * are the shared `resolveShapeFillView` pattern view, and every control is a
  * shared `shapeFillPatch` action merged into the element with
- * `shapeQuickStylePatch`.
+ * `formatEditPatch`.
  *
  * Contract:
  *   [element]     : the selected PptxElement (required)
@@ -23,7 +23,7 @@ import {
 	resolveShapeFillView,
 	shapeFillModeChange,
 	shapeFillPatch,
-	shapeQuickStylePatch,
+	formatEditPatch,
 } from 'ooxml-ui/pptx';
 import type { ShapeFillAction, ShapeFillView } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
@@ -189,7 +189,7 @@ export class PatternFillPanelComponent {
 	private act(action: ShapeFillAction): void {
 		const patch = shapeFillPatch(this.style(), action);
 		if (patch) {
-			this.patch.emit(shapeQuickStylePatch(this.element(), patch));
+			this.patch.emit(formatEditPatch(this.element(), { shapeStyle: patch }));
 		}
 	}
 }

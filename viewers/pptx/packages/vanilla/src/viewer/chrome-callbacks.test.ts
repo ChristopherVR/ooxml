@@ -54,4 +54,24 @@ describe('buildChromeCallbacks', () => {
 		// Save As .pptx is Save As too (the host's storage sees `saveAs`); File > Save is `save()`.
 		expect(downloadAs.mock.calls).toStrictEqual([['pptx'], ['ppsx'], ['pptm'], ['ppt']]);
 	});
+
+	it('runs Reset Picture and Reset Crop as Format pane edits, so they reach the selection', () => {
+		let inPane = false;
+		const seen: boolean[] = [];
+		const actions = {
+			inFormatPane: (run: () => void) => {
+				inPane = true;
+				run();
+				inPane = false;
+			},
+			resetSelectedImage: () => seen.push(inPane),
+			resetSelectedCrop: () => seen.push(inPane),
+		};
+		const { inspectorHandlers } = buildChromeCallbacks(
+			buildDeps({ getEditActions: () => actions as never }),
+		);
+		inspectorHandlers.resetImage();
+		inspectorHandlers.resetCrop();
+		expect(seen).toStrictEqual([true, true]);
+	});
 });

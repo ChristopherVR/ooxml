@@ -10,7 +10,7 @@
  * The fields are the shared `TEXT_EFFECT_SECTIONS` descriptors drawn by the
  * generic `pptx-inspector-fields` renderer. These are run properties, and a run
  * is painted from its own style, so each `Partial<TextStyle>` goes to the body
- * AND every run through the shared `applyTextStyleUpdate` (the ribbon's
+ * AND every run through the shared `formatEditPatch` (the ribbon's
  * whole-text update, as React's inspector applies them); this component holds
  * no field logic of its own.
  *
@@ -22,7 +22,7 @@
  * @module viewer/text-effects-panel
  */
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { TEXT_EFFECT_SECTIONS, applyTextStyleUpdate } from 'ooxml-ui/pptx';
+import { TEXT_EFFECT_SECTIONS, formatEditPatch } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
 
@@ -59,6 +59,6 @@ export class TextEffectsPanelComponent {
 
 	/** Apply a text effect field's text-style patch to the body and every run. */
 	protected onEffectPatch(patch: Partial<TextStyle>): void {
-		this.patch.emit(applyTextStyleUpdate(this.element(), patch, null).patch);
+		this.patch.emit(formatEditPatch(this.element(), { textStyle: patch }));
 	}
 }

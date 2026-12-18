@@ -9,6 +9,7 @@
 import type {
 	PlaceholderDefaults,
 	PptxElement,
+	PptxElementWithText,
 	PptxThemeColorRef,
 	ShapeStyle,
 	TextStyle,
@@ -20,7 +21,11 @@ import { mergeTextStyleUpdate } from './font-family-update';
 import { shapeOutlineChange } from './ribbon-home-commands';
 import { textStyleFlagsOf } from './selection-format-state';
 import { textFontSizePxToPt } from './text-format-presets';
-import { paragraphOverridePatch, withExclusiveLineSpacing } from './text-style-scope';
+import {
+	paragraphOverridePatch,
+	splitTextStyleUpdate,
+	withExclusiveLineSpacing,
+} from './text-style-scope';
 import { updateTextSegmentStyle } from './update-text-segment-style';
 
 const DEFAULT_FILL = '#ffffff';
@@ -193,6 +198,30 @@ export function textStylePatch(el: PptxElement, changes: Partial<TextStyle>): Pa
 				}
 			: {}),
 		textStyle: mergeTextStyleUpdate(base, exclusive),
+	} as Partial<PptxElement>;
+}
+
+/**
+ * A whole-text style edit (no characters selected): body and paragraph
+ * properties go where {@link textStylePatch} puts them, and the run properties
+ * (colour, bold, size, ...) also to every run, since a run is painted from its
+ * own style. A run never receives a body property.
+ */
+export function wholeTextStylePatch(
+	el: PptxElement,
+	updates: Partial<TextStyle>,
+): Partial<PptxElement> {
+	const patch = textStylePatch(el, updates) as Partial<PptxElementWithText>;
+	const { run } = splitTextStyleUpdate(updates);
+	if (!hasTextProperties(el) || !el.textSegments || Object.keys(run).length === 0) {
+		return patch as Partial<PptxElement>;
+	}
+	return {
+		...patch,
+		textSegments: (patch.textSegments ?? el.textSegments).map((segment) => ({
+			...segment,
+			style: mergeTextStyleUpdate(segment.style, run, el.textStyle),
+		})),
 	} as Partial<PptxElement>;
 }
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
-	import { SHAPE_PRESET_DEFS } from 'ooxml-ui/pptx';
+	import { formatEditPatch, SHAPE_PRESET_DEFS } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 
@@ -27,7 +27,7 @@
 	const shapeType = $derived('shapeType' in el ? el.shapeType : undefined);
 
 	function patchStyle(next: Partial<ShapeStyle>): void {
-		editor.patchSelectedFormat({ shapeStyle: { ...style, ...next } } as Partial<PptxElement>);
+		editor.patchSelectedFormat(formatEditPatch(el, { shapeStyle: next }));
 	}
 	function setShapeType(next: string): void {
 		editor.patchSelectedFormat({ shapeType: next } as Partial<PptxElement>);

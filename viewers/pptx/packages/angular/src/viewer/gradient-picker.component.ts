@@ -7,7 +7,7 @@
  *
  * The rows are the shared `resolveShapeFillView` stop views and every control
  * is a shared `shapeFillPatch` action, merged into the element with
- * `shapeQuickStylePatch`. The gradient type and angle are shared fill
+ * `formatEditPatch`. The gradient type and angle are shared fill
  * descriptor fields, drawn above it by `pptx-shape-fill-section`.
  *
  * Contract:
@@ -32,7 +32,7 @@ import {
 	resolveShapeFillView,
 	shapeFillModeChange,
 	shapeFillPatch,
-	shapeQuickStylePatch,
+	formatEditPatch,
 } from 'ooxml-ui/pptx';
 import type { ShapeFillAction, ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
@@ -280,7 +280,7 @@ export class GradientPickerComponent {
 			themeColorMap: this.loader?.themeColorMap(),
 		});
 		if (patch) {
-			this.patch.emit(shapeQuickStylePatch(this.element(), patch));
+			this.patch.emit(formatEditPatch(this.element(), { shapeStyle: patch }));
 		}
 	}
 

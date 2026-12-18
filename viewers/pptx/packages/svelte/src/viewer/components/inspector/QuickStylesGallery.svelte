@@ -6,15 +6,15 @@
 	 * The tiles are the shared `pptx-ui-ribbon-gallery` panel (compact) over
 	 * `buildQuickStylesGallery`, so the presets, previews, accessible names and
 	 * touch sizes match every other binding. A pick applies the preset through
-	 * the shared `shapeQuickStylePatch`, which MERGES over the element's current
+	 * the shared `formatEditPatch`, which MERGES over the element's current
 	 * `shapeStyle` instead of replacing it (a quick style is an overlay in
 	 * PowerPoint, not a reset). A read-only viewer shows the tiles disabled.
 	 */
 	import type { PptxElement } from 'pptx-viewer-core';
 	import {
 		buildQuickStylesGallery,
+		formatEditPatch,
 		quickStyleShapeStyle,
-		shapeQuickStylePatch,
 	} from 'ooxml-ui/pptx';
 	import type { RibbonGalleryPickEvent } from 'ooxml-ui/pptx';
 
@@ -36,7 +36,7 @@
 	function pick(event: Event): void {
 		const style = quickStyleShapeStyle((event as RibbonGalleryPickEvent).detail.itemId);
 		if (style) {
-			editor.applyFormatPatch(el.id, shapeQuickStylePatch(el, style));
+			editor.applyFormatPatch(el.id, formatEditPatch(el, { shapeStyle: style }));
 		}
 	}
 </script>

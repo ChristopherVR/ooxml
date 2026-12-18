@@ -38,10 +38,12 @@ import {
 	clampText3dPt,
 	hasText3dExtrusion,
 	mergeText3d,
+	formatEditPatch,
 	normalizeHexColor,
 	text3dEmuToPt,
 	text3dPtToEmu,
-	text3dStylePatch,
+	text3dFieldsPatch,
+	text3dInheritsFromTemplate,
 	toggleText3dExtrusion,
 } from 'ooxml-ui/pptx';
 import type { MaterialPresetType, PptxElement, Text3DStyle } from 'pptx-viewer-core';
@@ -249,6 +251,10 @@ export class Text3DPanelComponent {
 	}
 
 	private emitText3d(next: Text3DStyle | undefined): void {
-		this.patch.emit(text3dStylePatch(this.element(), next));
+		this.patch.emit(
+			formatEditPatch(this.element(), {
+				textStyle: text3dFieldsPatch(next, text3dInheritsFromTemplate(this.element())),
+			}),
+		);
 	}
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ThemeColorPickerCommit } from 'ooxml-ui/pptx';
-import { SHAPE_LINE_SECTIONS, strokeColorOf, strokeColorPatch } from 'ooxml-ui/pptx';
+import { formatEditPatch, SHAPE_LINE_SECTIONS, strokeColorOf } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
 import { computed } from 'vue';
@@ -45,24 +45,27 @@ const shapeStyle = computed<ShapeStyle | undefined>(() =>
 const strokeColor = computed<string>(() => shapeStyle.value?.strokeColor ?? '#000000');
 
 function patchShapeStyle(next: Partial<ShapeStyle>): void {
-	emit('update', { shapeStyle: { ...shapeStyle.value, ...next } } as Partial<PptxElement>);
+	emit('update', formatEditPatch(props.element, { shapeStyle: next }));
 }
 
 /** The native picker: live while dragging, one `update` and one recent colour per pick. */
 const strokeColorEvents = useLiveElementColor({
 	element: () => props.element,
 	colorOf: strokeColorOf,
-	patch: (el, hex) => strokeColorPatch(el, hex),
+	patch: (el, hex) => formatEditPatch(el, { stroke: { color: hex } }),
 	commit: (patch) => emit('update', patch),
 });
 
 function onColorPick(hex: string): void {
-	emit('update', strokeColorPatch(props.element, hex));
+	emit('update', formatEditPatch(props.element, { stroke: { color: hex } }));
 	recentColors?.push(hex);
 }
 
 function onThemeColor(commit: ThemeColorPickerCommit): void {
-	emit('update', strokeColorPatch(props.element, commit.hex, commit.ref));
+	emit(
+		'update',
+		formatEditPatch(props.element, { stroke: { color: commit.hex, ref: commit.ref } }),
+	);
 	recentColors?.push(commit.hex);
 }
 </script>

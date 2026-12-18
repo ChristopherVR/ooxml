@@ -5,7 +5,8 @@ import {
 	strokeColorPatch,
 	textFontSizePatch,
 	textFontSizePtToPx,
-	textStylePatch,
+	textStyleFlagsOf,
+	wholeTextStylePatch,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxThemeColorRef } from 'pptx-viewer-core';
 import { hasShapeProperties, hasTextProperties } from 'pptx-viewer-core';
@@ -16,16 +17,13 @@ import { hasShapeProperties, hasTextProperties } from 'pptx-viewer-core';
  * Each function reads the CURRENT element and returns a `Partial<PptxElement>`
  * that shallow-merges (via `updateElement`) onto it, preserving every other
  * `textStyle` / `shapeStyle` field. The common text/shape merges reuse the
- * shared `textStylePatch` / `shapeStylePatch` helpers (`inspector-helpers`);
+ * shared `wholeTextStylePatch` / `shapeStylePatch` helpers (`inspector-helpers`);
  * `highlightColor` (text) and `strokeWidth` (shape) are merged locally because
  * the shared `TextStyleChanges` / `ShapeStyleChanges` types don't yet cover
  * them (extraction candidate: extend those shared change types).
  *
- * NOTE (rich runs): formatting is applied at the *element* `textStyle` level,
- * which the shared paragraph builder uses as the base for every run. Elements
- * that carry per-run overrides (`textSegments`/`paragraphs` with their own
- * styles) keep those overrides; this pass intentionally does not rewrite
- * individual runs (no per-selection run formatting).
+ * NOTE (rich runs): a text edit applies to the whole element, so it also goes
+ * to every run: a run is painted from its own style.
  */
 
 /** Smallest / largest font size (pt) the toolbar will set. */
@@ -41,8 +39,7 @@ export type TextFlag = 'bold' | 'italic' | 'underline';
 
 /** Flip a boolean text flag (bold / italic / underline). */
 export function toggleTextFlagPatch(el: PptxElement, flag: TextFlag): Partial<PptxElement> {
-	const current = hasTextProperties(el) ? (el.textStyle?.[flag] ?? false) : false;
-	return textStylePatch(el, { [flag]: !current });
+	return wholeTextStylePatch(el, { [flag]: textStyleFlagsOf(el)[flag] !== 'on' });
 }
 
 /** Set an absolute font size (clamped to a sane range). */
@@ -65,7 +62,7 @@ export function setTextColorPatch(
 	color: string,
 	ref?: PptxThemeColorRef,
 ): Partial<PptxElement> {
-	return textStylePatch(el, { color, colorRef: ref });
+	return wholeTextStylePatch(el, { color, colorRef: ref });
 }
 
 /** Read the text highlight colour (empty string when unset). */
@@ -75,7 +72,7 @@ export function highlightColorOf(el: PptxElement): string {
 
 /** Set the text highlight colour, preserving other text-style fields. */
 export function setHighlightColorPatch(el: PptxElement, color: string): Partial<PptxElement> {
-	return textStylePatch(el, { highlightColor: color });
+	return wholeTextStylePatch(el, { highlightColor: color });
 }
 
 /** Set the shape fill colour. */

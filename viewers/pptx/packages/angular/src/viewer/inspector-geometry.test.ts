@@ -64,7 +64,7 @@ describe('inspector Size & Position fields', () => {
 
 	it('routes a move, a resize and a rotation to the editor operations', () => {
 		const editor = { setPosition: vi.fn(), resize: vi.fn(), updateElement: vi.fn() };
-		const host = { el: () => frame, slideIndex: () => 2, editor };
+		const host = { el: () => frame, formatElements: () => [frame], slideIndex: () => 2, editor };
 		const commit = (
 			InspectorPanelComponent.prototype as unknown as {
 				onGeometryPatch(this: typeof host, patch: ElementGeometryPatch): void;

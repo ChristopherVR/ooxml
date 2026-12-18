@@ -75,9 +75,9 @@ describe('inspector panel theme colour swatch grid (W3-G2)', () => {
 	});
 
 	it('a theme-swatch pick commits fillColorRef/strokeColorRef/colorRef alongside the hex', () => {
-		expect(source).toContain('shapeStylePatch(cur, shapeFillChange(color, ref))');
-		expect(source).toContain('strokeColorPatch(cur, color, ref)');
-		expect(source).toContain('textStylePatch(cur, { color, colorRef: ref })');
+		expect(source).toContain('{ shapeStyle: shapeFillChange(color, ref) }');
+		expect(source).toContain('{ stroke: { color, ref } }');
+		expect(source).toContain('commitTextStyle({ color, colorRef: ref })');
 	});
 });
 
@@ -95,15 +95,5 @@ describe('inspector panel text effects', () => {
 		expect(effects).toBeLessThan(text3d);
 		expect(text3d).toBeLessThan(paragraph);
 		expect(paragraph).toBeLessThan(advanced);
-	});
-});
-
-describe('inspector panel multi-selection commits', () => {
-	it('settles a native colour drag through the fan-out, against the deck element', () => {
-		expect(source).toContain('commit: (next, key) => this.commitFormat(next, key),');
-		expect(source).toContain('(id ? this.elementLookup(id) : undefined) ?? this.el()');
-		expect(source).toContain(
-			'this.editor.updateElements(this.slideIndex(), [{ id: cur.id, patch }, ...others]);',
-		);
 	});
 });

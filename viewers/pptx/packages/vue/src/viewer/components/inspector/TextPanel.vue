@@ -4,14 +4,11 @@ import {
 	CHARACTER_SPACING_SECTIONS,
 	PARAGRAPH_SPACING_SECTIONS,
 	TEXT_BOX_SECTIONS,
-	applyTextStyleUpdate,
+	formatEditPatch,
 	text3dInheritsFromTemplate,
 	textColorOf,
-	textFontFamilyPatch,
-	textFontSizePatch,
 	textFontSizePtToPx,
 	textFontSizePxToPt,
-	textStylePatch,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
@@ -104,31 +101,27 @@ const color = computed<string>(() => textStyle.value?.color ?? '#000000');
 const colorRef = computed(() => textStyle.value?.colorRef);
 const align = computed<AlignValue | undefined>(() => textStyle.value?.align);
 
+/** Run properties reach every run, body properties the body (shared `formatEditPatch`). */
 function patchTextStyle(next: Partial<TextStyle>): void {
-	emit('update', textStylePatch(props.element, next));
+	emit('update', formatEditPatch(props.element, { textStyle: next }));
 }
 
 function onFontFamily(event: Event): void {
 	const value = (event.target as HTMLSelectElement).value;
-	if (value.length === 0) {
-		patchTextStyle({ fontFamily: undefined });
-		return;
-	}
-	// Like the size field: the runs carry their own font, so the body alone is not enough.
-	emit('update', textFontFamilyPatch(props.element, value));
+	patchTextStyle({ fontFamily: value || undefined });
 }
 
 function onFontSize(event: Event): void {
 	const raw = Number.parseFloat((event.target as HTMLInputElement).value);
 	const points = Number.isFinite(raw) ? Math.max(1, raw) : 1;
-	emit('update', textFontSizePatch(props.element, textFontSizePtToPx(points)));
+	patchTextStyle({ fontSize: textFontSizePtToPx(points) });
 }
 
 /** The native picker: live while dragging, one `update` and one recent colour per pick. */
 const colorEvents = useLiveElementColor({
 	element: () => props.element,
 	colorOf: textColorOf,
-	patch: (el, hex) => textStylePatch(el, { color: hex, colorRef: undefined }),
+	patch: (el, hex) => formatEditPatch(el, { textStyle: { color: hex, colorRef: undefined } }),
 	commit: (patch) => emit('update', patch),
 });
 
@@ -156,11 +149,6 @@ function setAlign(value: AlignValue): void {
 
 function onWarpSelect(style: Pick<TextStyle, 'textWarpPreset'>): void {
 	patchTextStyle(style);
-}
-
-/** Run effects (`a:rPr/a:effectLst`) reach every run, as the ribbon applies them. */
-function onTextEffectPatch(patch: Partial<TextStyle>): void {
-	emit('update', applyTextStyleUpdate(props.element, patch, null).patch);
 }
 </script>
 
@@ -311,7 +299,7 @@ function onTextEffectPatch(patch: Partial<TextStyle>): void {
 			<template v-if="props.part !== 'paragraph'">
 				<TextWarpGallery :ts="textStyle" :disabled="!props.canEdit" @select="onWarpSelect" />
 
-				<TextEffectsPanel :ts="textStyle" :disabled="!props.canEdit" @update="onTextEffectPatch" />
+				<TextEffectsPanel :ts="textStyle" :disabled="!props.canEdit" @update="patchTextStyle" />
 
 				<Text3DProperties
 					:ts="textStyle"

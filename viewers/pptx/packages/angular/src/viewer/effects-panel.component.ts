@@ -7,7 +7,7 @@
  *
  * The fields are the shared `SHAPE_EFFECT_SECTIONS` descriptors drawn by the
  * generic `pptx-inspector-fields` renderer; each `Partial<ShapeStyle>` patch
- * is merged into the element with the shared `shapeQuickStylePatch`, so this
+ * is merged into the element with the shared `formatEditPatch`, so this
  * component holds no field logic of its own.
  *
  * Contract:
@@ -23,7 +23,7 @@
  */
 
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { SHAPE_EFFECT_SECTIONS, shapeQuickStylePatch } from 'ooxml-ui/pptx';
+import { SHAPE_EFFECT_SECTIONS, formatEditPatch } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
 
@@ -79,7 +79,7 @@ export class EffectsPanelComponent {
 
 	/** Merge an effect field's shape-style patch into the element. */
 	protected onEffectPatch(patch: Partial<ShapeStyle>): void {
-		this.patch.emit(shapeQuickStylePatch(this.element(), patch));
+		this.patch.emit(formatEditPatch(this.element(), { shapeStyle: patch }));
 	}
 
 	/** Pass an effect colour drag's shade up as it is: the inspector merges it into its element. */

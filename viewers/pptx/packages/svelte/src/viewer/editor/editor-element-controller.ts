@@ -2,6 +2,7 @@ import type { ElementBoxPatch } from 'ooxml-ui/pptx';
 import {
 	cloneElementForPaste,
 	inlineListBodyText,
+	keepFormatChange,
 	planFormatFanOut,
 	replaceElementInList,
 	updateSlideNotes,
@@ -184,7 +185,11 @@ export class EditorElementController {
 			) {
 				return;
 			}
-			patch = { ...patch, text, textSegments: segments } as Partial<PptxElement>;
+			patch = keepFormatChange(patch, {
+				...patch,
+				text,
+				textSegments: segments,
+			} as Partial<PptxElement>);
 		}
 		if (scope === 'selection') {
 			this.applyFormatPatch(id, patch);

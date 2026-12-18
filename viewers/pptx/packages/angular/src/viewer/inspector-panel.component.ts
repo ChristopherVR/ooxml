@@ -38,6 +38,7 @@ import {
 	createLiveColorInput,
 	sizePositionSections,
 	elementLockTogglePatch,
+	formatEditPatch,
 	formatSelectionElements,
 	planFormatFanOut,
 	handleLiveColorEvent,
@@ -45,8 +46,6 @@ import {
 	rebuildDrawingShapesIfCleared,
 	resolvePalette,
 	shapeFillChange,
-	shapeQuickStylePatch,
-	strokeColorPatch,
 	textFontSizePtToPx,
 } from 'ooxml-ui/pptx';
 import type {
@@ -61,6 +60,7 @@ import type {
 	ShapeStyle,
 	SmartArtPptxElement,
 	TablePptxElement,
+	TextStyle,
 } from 'pptx-viewer-core';
 import { hasShapeProperties, hasTextProperties } from 'pptx-viewer-core';
 
@@ -85,11 +85,8 @@ import {
 	isBold,
 	isItalic,
 	isUnderline,
-	shapeStylePatch,
 	strokeColorOf,
 	textColorOf,
-	textFontSizePatch,
-	textStylePatch,
 } from './inspector-helpers';
 import { IsMobileService } from './is-mobile';
 import { LineFormatPanelComponent } from './line-format-panel.component';
@@ -1109,7 +1106,7 @@ export class InspectorPanelComponent {
 	private commitFormat(patch: Partial<PptxElement>, id?: string): void {
 		// The element as the deck holds it now: `el()` can still show the last previewed shade of a
 		// colour drag, which the settled pick would then look like no change against.
-		const cur = (id ? this.elementLookup(id) : undefined) ?? this.el();
+		const cur = this.elementLookup(id ?? this.el().id) ?? this.el();
 		const selection = formatSelectionElements(
 			cur,
 			this.editor.selectedIds(),
@@ -1257,7 +1254,11 @@ export class InspectorPanelComponent {
 		const slide = this.slideIndex();
 		const owner = this.editor.elementById(slide, preview.target);
 		if (owner) {
-			this.editor.previewElement(slide, preview.target, shapeQuickStylePatch(owner, preview.patch));
+			this.editor.previewElement(
+				slide,
+				preview.target,
+				formatEditPatch(owner, { shapeStyle: preview.patch }),
+			);
 		}
 	}
 
@@ -1270,13 +1271,13 @@ export class InspectorPanelComponent {
 	 * custom colour.
 	 */
 	protected readonly fillColorInput = this.liveColorInput(fillColorOf, (cur, hex) =>
-		shapeStylePatch(cur, shapeFillChange(hex)),
+		formatEditPatch(cur, { shapeStyle: shapeFillChange(hex) }),
 	);
 	protected readonly strokeColorInput = this.liveColorInput(strokeColorOf, (cur, hex) =>
-		strokeColorPatch(cur, hex),
+		formatEditPatch(cur, { stroke: { color: hex } }),
 	);
 	protected readonly textColorInput = this.liveColorInput(textColorOf, (cur, hex) =>
-		textStylePatch(cur, { color: hex, colorRef: undefined }),
+		formatEditPatch(cur, { textStyle: { color: hex, colorRef: undefined } }),
 	);
 
 	/** A colour input's `input`, `change` or `blur`, for its live colour controller. */
@@ -1316,8 +1317,7 @@ export class InspectorPanelComponent {
 	}
 
 	private commitFillColor(color: string, ref?: PptxThemeColorRef): void {
-		const cur = this.el();
-		this.commitFormat(shapeStylePatch(cur, shapeFillChange(color, ref)));
+		this.commitFormat(formatEditPatch(this.el(), { shapeStyle: shapeFillChange(color, ref) }));
 		this.recentColors.push(color);
 	}
 
@@ -1332,8 +1332,7 @@ export class InspectorPanelComponent {
 	}
 
 	private commitStrokeColor(color: string, ref?: PptxThemeColorRef): void {
-		const cur = this.el();
-		this.commitFormat(strokeColorPatch(cur, color, ref));
+		this.commitFormat(formatEditPatch(this.el(), { stroke: { color, ref } }));
 		this.recentColors.push(color);
 	}
 
@@ -1349,9 +1348,12 @@ export class InspectorPanelComponent {
 		this.commitTextColor(commit.hex, commit.ref);
 	}
 
+	private commitTextStyle(textStyle: Partial<TextStyle>): void {
+		this.commitFormat(formatEditPatch(this.el(), { textStyle }));
+	}
+
 	private commitTextColor(color: string, ref?: PptxThemeColorRef): void {
-		const cur = this.el();
-		this.commitFormat(textStylePatch(cur, { color, colorRef: ref }));
+		this.commitTextStyle({ color, colorRef: ref });
 		this.recentColors.push(color);
 	}
 
@@ -1360,23 +1362,19 @@ export class InspectorPanelComponent {
 		if (val === null || val < 1) {
 			return;
 		}
-		const cur = this.el();
-		this.commitFormat(textFontSizePatch(cur, textFontSizePtToPx(val)));
+		this.commitTextStyle({ fontSize: textFontSizePtToPx(val) });
 	}
 
 	protected onBoldToggle(): void {
-		const cur = this.el();
-		this.commitFormat(textStylePatch(cur, { bold: !this.currentBold() }));
+		this.commitTextStyle({ bold: !this.currentBold() });
 	}
 
 	protected onItalicToggle(): void {
-		const cur = this.el();
-		this.commitFormat(textStylePatch(cur, { italic: !this.currentItalic() }));
+		this.commitTextStyle({ italic: !this.currentItalic() });
 	}
 
 	protected onUnderlineToggle(): void {
-		const cur = this.el();
-		this.commitFormat(textStylePatch(cur, { underline: !this.currentUnderline() }));
+		this.commitTextStyle({ underline: !this.currentUnderline() });
 	}
 }
 

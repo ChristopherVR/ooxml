@@ -10,11 +10,10 @@
 	import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 	import { hasShapeProperties } from 'pptx-viewer-core';
 	import type { ThemeColorPickerCommit } from 'ooxml-ui/pptx';
-	import { SHAPE_LINE_SECTIONS, shapeQuickStylePatch, strokeColorOf } from 'ooxml-ui/pptx';
+	import { formatEditPatch, SHAPE_LINE_SECTIONS, strokeColorOf } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
-	import { setStrokeColorPatch } from '../../editor';
 	import InspectorFields from './InspectorFields.svelte';
 	import { liveColorEvents, liveElementColor } from './live-color';
 	import RecentColorsRow from './RecentColorsRow.svelte';
@@ -42,16 +41,16 @@
 		() => editor,
 		() => el,
 		strokeColorOf,
-		(cur, hex) => setStrokeColorPatch(cur, hex, undefined),
+		(cur, hex) => formatEditPatch(cur, { stroke: { color: hex } }),
 	);
 
 	function commitStroke(hex: string): void {
-		editor.patchSelectedFormat(setStrokeColorPatch(el, hex, undefined));
+		editor.patchSelectedFormat(formatEditPatch(el, { stroke: { color: hex } }));
 		editor.recordRecentColor(hex);
 	}
 
 	function commitStrokeTheme(commit: ThemeColorPickerCommit): void {
-		editor.patchSelectedFormat(setStrokeColorPatch(el, commit.hex, commit.ref));
+		editor.patchSelectedFormat(formatEditPatch(el, { stroke: { color: commit.hex, ref: commit.ref } }));
 		editor.recordRecentColor(commit.hex);
 	}
 
@@ -60,7 +59,7 @@
 	);
 
 	function patchLine(patch: Partial<ShapeStyle>): void {
-		editor.patchSelectedFormat(shapeQuickStylePatch(el, patch));
+		editor.patchSelectedFormat(formatEditPatch(el, { shapeStyle: patch }));
 	}
 </script>
 

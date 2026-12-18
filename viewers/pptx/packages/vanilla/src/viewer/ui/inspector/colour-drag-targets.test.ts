@@ -4,8 +4,8 @@
  * selection moving mid-drag puts the first shape back without landing the pick
  * on the second, an edit to another field of the dragged shape survives the
  * commit and its undo step, an effects colour field tells a new target from a
- * re-render of its own drag, and a pick with several shapes selected edits the
- * primary one alone, as `applyToSelected` always has. Wired end to end: the
+ * re-render of its own drag, and a pick with several shapes selected reaches
+ * each of them, keeping everything else they have. Wired end to end: the
  * sections, the chrome's inspector handlers, the real edit actions and history
  * (`colour-drag.test-support.ts`).
  */
@@ -203,13 +203,21 @@ describe('an effects colour field whose target changes mid-drag', () => {
 });
 
 describe('a pick with several shapes selected', () => {
-	it('edits the primary shape alone, and copies nothing onto the others', () => {
+	it('reaches every selected shape and copies nothing else onto the others, as one undo step', () => {
 		const view = mount();
 		view.select('a', 'b');
 		view.fire(view.fillInput, 'input', '#00ff00');
 		view.fire(view.fillInput, 'change', '#00ff00');
 
 		expect(view.style('a').fillColor).toBe('#00ff00');
+		expect(view.style('b')).toStrictEqual({
+			...B_STYLE,
+			fillColor: '#00ff00',
+			fillColorRef: undefined,
+			fillMode: 'solid',
+		});
+		view.ops.undo();
+		expect(view.style('a')).toStrictEqual(A_STYLE);
 		expect(view.style('b')).toStrictEqual(B_STYLE);
 	});
 });

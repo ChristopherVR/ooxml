@@ -7,7 +7,7 @@
  *
  * The fields are the shared `SHAPE_LINE_SECTIONS` descriptors drawn by the
  * generic `pptx-inspector-fields` renderer; each `Partial<ShapeStyle>` patch
- * is merged into the element with the shared `shapeQuickStylePatch`.
+ * is merged into the element with the shared `formatEditPatch`.
  *
  * Contract:
  *   [element]     : the selected PptxElement (required)
@@ -18,7 +18,7 @@
  */
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { SHAPE_LINE_SECTIONS, shapeQuickStylePatch } from 'ooxml-ui/pptx';
+import { SHAPE_LINE_SECTIONS, formatEditPatch } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
 
@@ -67,6 +67,6 @@ export class LineFormatPanelComponent {
 
 	/** Merge a line field's shape-style patch into the element. */
 	protected onLinePatch(patch: Partial<ShapeStyle>): void {
-		this.patch.emit(shapeQuickStylePatch(this.element(), patch));
+		this.patch.emit(formatEditPatch(this.element(), { shapeStyle: patch }));
 	}
 }

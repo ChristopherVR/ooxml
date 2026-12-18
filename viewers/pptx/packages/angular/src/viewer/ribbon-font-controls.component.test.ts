@@ -54,7 +54,7 @@ describe('ordinary text font size units', () => {
 		expect(ribbonSource).toContain('this.patchFontSize(textFontSizePtToPx(steppedFontSizePt(');
 		expect(ribbonSource).toContain('textFontSizePatch(element, fontSize)');
 		expect(inspectorSource).toContain('fontSize: fontSizeOf(cur)');
-		expect(inspectorSource).toContain('textFontSizePatch(cur, textFontSizePtToPx(val))');
+		expect(inspectorSource).toContain('commitTextStyle({ fontSize: textFontSizePtToPx(val) })');
 	});
 
 	it('keeps authored fractional point sizes visible and editable', () => {

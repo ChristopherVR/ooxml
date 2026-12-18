@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import {
 	fillColorOf,
+	formatEditPatch,
 	resolveShapeFillView,
 	SHAPE_FILL_MODE_SECTIONS,
 	shapeFillChange,
 	shapeFillOptionsSections,
 	shapeFillPatch,
-	shapeStylePatch,
 } from 'ooxml-ui/pptx';
 import type { ShapeFillAction, ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
@@ -31,7 +31,7 @@ import ThemeColorSwatchGrid from './ThemeColorSwatchGrid.vue';
  * ({@link FillGradientControls}), the pattern swatches and colours and the
  * picture source are what `resolveShapeFillView` asks for, and their events
  * are the shared `shapeFillPatch` actions. Every patch is emitted as the full
- * merged `shapeStyle` (`shapeStylePatch`). A muted note stands in for
+ * merged `shapeStyle` (`formatEditPatch`). A muted note stands in for
  * elements without shape properties.
  */
 const props = defineProps<{
@@ -59,7 +59,7 @@ const view = computed(() => resolveShapeFillView(style.value));
 const imagePreview = useLinkedContentUrl(() => view.value.image?.url);
 
 function patchStyle(patch: Partial<ShapeStyle>): void {
-	emit('update', shapeStylePatch(props.element, patch));
+	emit('update', formatEditPatch(props.element, { shapeStyle: patch }));
 }
 
 function act(action: ShapeFillAction): void {
@@ -73,7 +73,7 @@ function act(action: ShapeFillAction): void {
 const fillColorEvents = useLiveElementColor({
 	element: () => props.element,
 	colorOf: fillColorOf,
-	patch: (el, hex) => shapeStylePatch(el, shapeFillChange(hex)),
+	patch: (el, hex) => formatEditPatch(el, { shapeStyle: shapeFillChange(hex) }),
 	commit: (patch) => emit('update', patch),
 });
 

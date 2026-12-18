@@ -4,11 +4,11 @@
 	 * soft edge, reflection, blur, top bevel). The fields are the shared
 	 * `SHAPE_EFFECT_SECTIONS` descriptors drawn by the generic
 	 * `InspectorFields` renderer; each `Partial<ShapeStyle>` patch is merged
-	 * into the element with the shared `shapeQuickStylePatch`. Rendered by
+	 * into the element with the shared `formatEditPatch`. Rendered by
 	 * `InspectorPanel` alongside `FillStrokeSection` for shape-property
 	 * elements only.
 	 */
-	import { SHAPE_EFFECT_SECTIONS, shapeQuickStylePatch } from 'ooxml-ui/pptx';
+	import { formatEditPatch, SHAPE_EFFECT_SECTIONS } from 'ooxml-ui/pptx';
 	import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 	import { hasShapeProperties } from 'pptx-viewer-core';
 
@@ -20,7 +20,7 @@
 	const shapeStyle = $derived(hasShapeProperties(el) ? el.shapeStyle : undefined);
 
 	function onpatch(patch: Partial<ShapeStyle>): void {
-		editor.patchSelectedFormat(shapeQuickStylePatch(el, patch));
+		editor.patchSelectedFormat(formatEditPatch(el, { shapeStyle: patch }));
 	}
 
 	/** The shape style of element `id` now: what a drag the selection left is put back on. */
@@ -36,7 +36,7 @@
 	function onpreview(patch: Partial<ShapeStyle>, target: string): void {
 		const owner = editor.elementById(target);
 		if (owner) {
-			editor.previewElement(target, shapeQuickStylePatch(owner, patch));
+			editor.previewElement(target, formatEditPatch(owner, { shapeStyle: patch }));
 		}
 	}
 </script>

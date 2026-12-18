@@ -1,11 +1,10 @@
 import {
 	createLiveColorInput,
 	fillColorOf,
+	formatEditPatch,
 	shapeFillChange,
-	strokeColorChange,
 	strokeColorOf,
 	textColorOf,
-	textStylePatch,
 } from 'ooxml-ui/pptx';
 import type { LiveColorInput } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
@@ -75,9 +74,9 @@ export function createLiveColorActions(deps: {
 	// commit path that does not come from a theme swatch.
 	const inputs: Record<LiveColorTarget, LiveColorInput> = {
 		fill: liveInput(fillColorOf, (el, hex) => patchShapeStyle(el, shapeFillChange(hex, undefined))),
-		line: liveInput(strokeColorOf, (el, hex) => patchShapeStyle(el, strokeColorChange(el, hex))),
+		line: liveInput(strokeColorOf, (el, hex) => formatEditPatch(el, { stroke: { color: hex } })),
 		text: liveInput(textColorOf, (el, hex) =>
-			'textStyle' in el ? textStylePatch(el, { color: hex, colorRef: undefined }) : {},
+			formatEditPatch(el, { textStyle: { color: hex, colorRef: undefined } }),
 		),
 	};
 

@@ -26,7 +26,7 @@ export function templateEventBindings(source: string, marker: string): Map<strin
 	const end = source.indexOf('>', at);
 	const tag = source.slice(start, end);
 	const bindings = new Map<string, string>();
-	for (const match of tag.matchAll(/\((\w+)\)="([^"]*)"/gu)) {
+	for (const match of tag.matchAll(/\(([\w-]+)\)="([^"]*)"/gu)) {
 		bindings.set(match[1]!, match[2]!);
 	}
 	return bindings;

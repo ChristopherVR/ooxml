@@ -1,7 +1,7 @@
 import {
 	applyTextStyleUpdate,
 	shouldShowAccessibilitySection,
-	strokeColorChange,
+	formatEditPatch,
 	textFontSizePtToPx,
 	textFontSizePxToPt,
 } from 'ooxml-ui/pptx';
@@ -128,7 +128,7 @@ export function ShapeTextPanels({
 							onUpdateElementStyle({ fillColor: hex, fillMode: 'solid', fillColorRef: ref })
 						}
 						onSetStrokeColor={(hex, ref) =>
-							onUpdateElementStyle(strokeColorChange(selectedElement, hex, ref))
+							onUpdateElement(formatEditPatch(selectedElement, { stroke: { color: hex, ref } }))
 						}
 					/>
 				</div>

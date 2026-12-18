@@ -21,6 +21,7 @@
 		CONNECTOR_ARROW_CONTROLS,
 		connectorArrowPatch,
 		connectorArrowValue,
+		formatEditPatch,
 		schemaLabel,
 	} from 'ooxml-ui/pptx';
 
@@ -39,12 +40,12 @@
 	const changeable = $derived(canInteractWithElement(el, 'changeArrowheads'));
 
 	function onChange(control: ConnectorArrowControl, raw: string): void {
-		if (!changeable) {
+		if (!changeable || !el) {
 			return;
 		}
-		editor.patchSelectedFormat({
-			shapeStyle: { ...style, ...connectorArrowPatch(control, raw) },
-		} as Partial<PptxElement>);
+		editor.patchSelectedFormat(
+			formatEditPatch(el, { shapeStyle: connectorArrowPatch(control, raw) }),
+		);
 	}
 </script>
 
