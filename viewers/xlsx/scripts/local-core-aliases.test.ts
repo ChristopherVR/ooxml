@@ -42,7 +42,15 @@ it('resolves shared PowerPoint editor leaves alongside area entry points', () =>
 it('resolves the ooxml-ui binding kit and its framework factories', () => {
 	vi.stubEnv('OOXML_CORE_SRC', checkout);
 	const aliases = localCoreAliases(root);
-	for (const name of ['ooxml-ui/bindings', 'ooxml-ui/bindings/react', 'ooxml-ui/bindings/vue']) {
+	const features = ['collaboration', 'defaults', 'assistant'].flatMap((feature) =>
+		['', '/react', '/vue', '/solid'].map((part) => `ooxml-ui/bindings/${feature}${part}`),
+	);
+	for (const name of [
+		'ooxml-ui/bindings',
+		'ooxml-ui/bindings/react',
+		'ooxml-ui/bindings/vue',
+		...features,
+	]) {
 		const entry = aliases.find((alias) => alias.find.test(name))!;
 		expect(existsSync(name.replace(entry.find, entry.replacement))).toBe(true);
 	}

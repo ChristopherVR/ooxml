@@ -26,6 +26,14 @@ export function localCoreAliases(root: string): { find: RegExp; replacement: str
 			find: /^ooxml-ui\/bindings\/(react|vue|solid|angular|element-state)$/,
 			replacement: resolve(base, 'src/ui/src/bindings/$1.ts'),
 		},
+		{
+			find: /^ooxml-ui\/bindings\/(collaboration|defaults|assistant)$/,
+			replacement: resolve(base, 'src/ui/src/bindings/$1/index.ts'),
+		},
+		{
+			find: /^ooxml-ui\/bindings\/(collaboration|defaults|assistant)\/(react|vue|solid)$/,
+			replacement: resolve(base, 'src/ui/src/bindings/$1/$2.ts'),
+		},
 		{ find: /^ooxml-ui\/pptx\/dom$/, replacement: resolve(base, 'src/ui/src/pptx/dom/index.ts') },
 		{
 			find: /^ooxml-ui\/(xlsx|docx|visio|teams|suite)$/,

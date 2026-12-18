@@ -1,14 +1,18 @@
 import {
 	Component,
+	DestroyRef,
 	ElementRef,
 	EventEmitter,
 	Input,
 	Output,
+	effect,
 	inject,
 	signal,
+	untracked,
 	type AfterViewInit,
 	type OnChanges,
 	type OnDestroy,
+	type Signal,
 } from '@angular/core';
 import type { ImageProvider, Workbook, XlsxLoadLimits } from '@christophervr/xlsx-core';
 import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
@@ -28,20 +32,37 @@ import type {
 	ExcelCustomization,
 	HostFontsOption,
 } from 'xlsx-web-component';
-import { angularOutputs, followStore, installHandle } from 'ooxml-ui/bindings';
+import {
+	angularOutputs,
+	createBindingController,
+	followStore,
+	installHandle,
+} from 'ooxml-ui/bindings';
+import {
+	injectEditorAssistant,
+	type AssistantState,
+	type EditorAssistantOptions,
+} from 'ooxml-ui/bindings/assistant';
+import {
+	injectEditorCollaboration,
+	type EditorCollaborationState,
+} from 'ooxml-ui/bindings/collaboration';
+import { resolveDefaults } from 'ooxml-ui/bindings/defaults';
+import { injectOfficeDefaults } from './angular-defaults';
 import {
 	EDITOR_CALLBACKS,
 	EDITOR_CONTRACT,
-	createSpreadsheetEditorState,
 	mountEditor,
 	pickEditorProps,
 	type EditorBinding,
 	type EditorEventOptions,
 	type EditorHandle,
+	type EditorOptions,
 	type SpreadsheetEditorState,
 } from './index';
 
 export { SpreadsheetEditorSignalsComponent } from './angular-signals';
+export { injectOfficeDefaults, provideOfficeDefaults } from './angular-defaults';
 
 /** The handle members, defined on the prototype from `EDITOR_CONTRACT.handle`. */
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- members come from installHandle.
@@ -57,8 +78,10 @@ export class SpreadsheetEditorComponent implements AfterViewInit, OnChanges, OnD
 	@Input() src?: string;
 	@Input() fileName?: string;
 	@Input() readOnly = false;
-	@Input() locale = 'en';
-	@Input() theme: EditorThemeMode = 'auto';
+	/** Unset: the `provideOfficeDefaults` value, else `en`. */
+	@Input() locale?: string | undefined;
+	/** Unset: the `provideOfficeDefaults` value, else `auto`. */
+	@Input() theme?: EditorThemeMode | undefined;
 	@Input() authorName = 'Author';
 	@Input() validateReplace = false;
 	@Input() showToolbar = true;
@@ -109,36 +132,81 @@ export class SpreadsheetEditorComponent implements AfterViewInit, OnChanges, OnD
 	 */
 	readonly state = signal<SpreadsheetEditorState | null>(null);
 	private host = inject<ElementRef<HTMLElement>>(ElementRef);
+	private readonly defaults = injectOfficeDefaults();
+	private readonly controller = createBindingController<
+		EditorOptions,
+		EditorHandle,
+		EditorBinding,
+		XlsxEditorElement,
+		SpreadsheetEditorState
+	>({ handle: EDITOR_CONTRACT.handle, mount: mountEditor, contract: EDITOR_CONTRACT });
+	/** The imperative handle as one object; the same members are on the component itself. */
+	readonly handle: EditorHandle = this.controller.handle;
+	private readonly stopState = followStore(this.controller.state, (value) => this.state.set(value));
 	private binding?: EditorBinding;
-	private stopState?: () => void;
 	static {
 		installHandle(this.prototype, EDITOR_CONTRACT.handle, (self) => self.binding, {
 			lenientGetters: true,
 		});
 	}
-	private options() {
+	constructor() {
+		// `ngOnChanges` does not run when only the provided defaults change.
+		effect(() => {
+			this.defaults();
+			untracked(() => this.controller.update(this.options()));
+		});
+	}
+	private options(): EditorOptions {
 		return {
-			...pickEditorProps(this),
+			...resolveDefaults(pickEditorProps(this), this.defaults()),
 			...angularOutputs<EditorEventOptions>(EDITOR_CONTRACT, this, EDITOR_CALLBACKS, {
 				onLoad: (detail) => this.workbookLoad.emit(detail),
 			}),
 		};
 	}
 	ngAfterViewInit() {
-		this.binding = mountEditor(this.host.nativeElement, this.options());
-		const source = createSpreadsheetEditorState(this.binding);
-		const stop = followStore(source.store, (value) => this.state.set(value));
-		this.stopState = () => {
-			stop();
-			source.dispose();
-			this.state.set(null);
-		};
+		this.binding = this.controller.mount(this.host.nativeElement, this.options());
 	}
 	ngOnChanges() {
-		this.binding?.update(this.options());
+		this.controller.update(this.options());
 	}
 	ngOnDestroy() {
-		this.stopState?.();
-		this.binding?.destroy();
+		this.controller.destroy();
+		this.stopState();
 	}
+}
+
+const angular = { signal, effect, untracked, inject, DestroyRef };
+
+/**
+ * Collaboration for the host's own Share button, status and people list: a `state` signal for the
+ * editor a `viewChild` signal holds (either Excel component), with `join`, `leave` and `reconnect`.
+ * Call it in an injection context, such as a field initialiser. `join` waits for the editor, a
+ * remounted editor joins again, and destroying the calling component does not leave the room. The
+ * `collaboration` input wins over `join`.
+ *
+ * ```ts
+ * readonly editor = viewChild(SpreadsheetEditorComponent);
+ * readonly sharing = injectExcelCollaboration(this.editor);
+ * ```
+ */
+export function injectExcelCollaboration(editor: () => unknown) {
+	const bound = injectEditorCollaboration<XlsxCollaborationOptions>(angular, editor);
+	return { ...bound, state: bound.state as Signal<EditorCollaborationState> };
+}
+
+/**
+ * Bring your own assistant for the editor a `viewChild` signal holds: send `describe()` to your
+ * model, hand its tool calls to `call()` and show `state().pending` for a person to `approve` or
+ * `reject`. `options` is read in an effect, so it may read signals. Call it in an injection context;
+ * destroying the calling component rejects what is pending. An approved edit opens the changed
+ * workbook, so undo history and selection are lost.
+ */
+export function injectExcelAssistant(
+	editor: () => unknown,
+	options?: () => EditorAssistantOptions,
+) {
+	// Not spread: `bridge` is a getter.
+	const bound = injectEditorAssistant(angular, 'xlsx', editor, options);
+	return Object.assign(bound, { state: bound.state as Signal<AssistantState> });
 }

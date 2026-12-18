@@ -119,9 +119,9 @@ async function bundleDeclarations(name, manifest, distDir) {
 /** Svelte ships the component source; its helper import is repointed at the bundled runtime. */
 async function writeSvelteComponent(distDir) {
 	const source = await readFile(path.join(packagesDir, 'bindings/src/XlsxEditor.svelte'), 'utf8');
-	const component = source.replace(/from '\.\/index'/g, "from './runtime.js'");
+	const component = source.replace(/from '\.\/svelte'/g, "from './runtime.js'");
 	if (component === source)
-		throw new Error("XlsxEditor.svelte no longer imports from './index'; update this step");
+		throw new Error("XlsxEditor.svelte no longer imports from './svelte'; update this step");
 	await writeFile(path.join(distDir, 'XlsxEditor.svelte'), component);
 	for (const name of ['SpreadsheetCanvas', 'Toolbar', 'FormulaBar', 'SheetTabs']) {
 		const blockSource = await readFile(path.join(packagesDir, `svelte/src/${name}.svelte`), 'utf8');
@@ -148,6 +148,7 @@ async function writeSvelteComponent(distDir) {
 			"type Exports = { load(input: Uint8Array | ArrayBuffer, fileName?: string): Promise<void>; newWorkbook(): void; save(): Promise<Blob>; saveBytes(format?: 'xlsx' | 'csv'): Promise<Uint8Array>; download(fileName?: string): Promise<void>; markClean(): void; select(ref: string): void; getSelection(): string; setActiveSheet(index: number): void; /** @deprecated Use dirty. */ isDirty(): boolean; /** @deprecated Use element. */ getElement(): XlsxEditorElement | undefined; readonly element: XlsxEditorElement | undefined; readonly dirty: boolean };",
 			'declare const XlsxEditor: Component<Props, Exports>;',
 			'export default XlsxEditor;',
+			"export { getOfficeDefaults, setOfficeDefaults } from './runtime';",
 			'',
 		].join('\n'),
 	);

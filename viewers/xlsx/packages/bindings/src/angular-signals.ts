@@ -36,11 +36,13 @@ import type {
 	XlsxThemeColors,
 } from 'xlsx-web-component';
 import { createBindingController, followStore } from 'ooxml-ui/bindings';
+import { resolveDefaults } from 'ooxml-ui/bindings/defaults';
 import {
 	angularSignalOptions,
 	signalInputDecorator,
 	signalOutputDecorator,
 } from 'ooxml-ui/bindings/angular';
+import { injectOfficeDefaults } from './angular-defaults';
 import {
 	EDITOR_CALLBACKS,
 	EDITOR_CONTRACT,
@@ -68,8 +70,10 @@ export class SpreadsheetEditorSignalsComponent implements AfterViewInit, OnDestr
 	@SignalInput()
 	@SignalOutput('readOnlyChange')
 	readonly readOnly = model<boolean>(false);
-	@SignalInput() readonly locale = input<EditorLocaleInput>('en');
-	@SignalInput() readonly theme = input<EditorThemeMode>('auto');
+	/** Unset: the `provideOfficeDefaults` value, else `en`. */
+	@SignalInput() readonly locale = input<EditorLocaleInput>();
+	/** Unset: the `provideOfficeDefaults` value, else `auto`. */
+	@SignalInput() readonly theme = input<EditorThemeMode>();
 	@SignalInput() readonly authorName = input<string>('Author');
 	@SignalInput() readonly validateReplace = input<boolean>(false);
 	@SignalInput() readonly showToolbar = input<boolean>(true);
@@ -107,6 +111,7 @@ export class SpreadsheetEditorSignalsComponent implements AfterViewInit, OnDestr
 	@SignalOutput() readonly ready = output<XlsxEditorElement>();
 
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+	private readonly defaults = injectOfficeDefaults();
 	private readonly controller = createBindingController<
 		EditorOptions,
 		EditorHandle,
@@ -124,7 +129,10 @@ export class SpreadsheetEditorSignalsComponent implements AfterViewInit, OnDestr
 		effect(() => this.controller.update(this.options()));
 	}
 	private options(): EditorOptions {
-		return angularSignalOptions<EditorOptions>(EDITOR_CONTRACT, this, EDITOR_CALLBACKS);
+		return resolveDefaults(
+			angularSignalOptions<EditorOptions>(EDITOR_CONTRACT, this, EDITOR_CALLBACKS),
+			this.defaults(),
+		);
 	}
 	ngAfterViewInit() {
 		this.controller.mount(

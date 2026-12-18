@@ -25,3 +25,13 @@ export type {
 } from './index';
 
 export { mountEditorSurface, type SurfaceOptions } from './index';
+/** One assistant shared by several editors: pass it to each hook as `bridge`, with distinct ids. */
+export { createAssistantBridge } from 'ooxml-ui/bindings/assistant';
+export type {
+	AssistantBridge,
+	AssistantState,
+	EditorAssistantOptions,
+	PendingEdit,
+} from 'ooxml-ui/bindings/assistant';
+export type { CollaborationOwner, EditorCollaborationState } from 'ooxml-ui/bindings/collaboration';
+export type { OfficeDefaults } from 'ooxml-ui/bindings/defaults';

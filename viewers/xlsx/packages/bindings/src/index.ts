@@ -13,8 +13,10 @@ import {
 	type EditorOptions,
 	type SpreadsheetEditorState,
 } from './contract';
+import { trackMount } from './editor-features';
 
 export * from './contract';
+export { createExcelAssistant, createExcelCollaboration } from './editor-features';
 
 /** All framework adapters share property, event and lifecycle semantics here. */
 export function mountEditor(
@@ -104,6 +106,7 @@ export function mountEditor(
 		destroy() {
 			if (destroyed) return;
 			destroyed = true;
+			untrack();
 			src.cancel();
 			// Leave the room: an unmounted editor must not keep editing the shared workbook. (Checked,
 			// so the binding still works on an ooxml-ui release without collaboration.)
@@ -112,6 +115,7 @@ export function mountEditor(
 			element.remove();
 		},
 	};
+	const untrack = trackMount(binding);
 	binding.update(initial);
 	host.append(element);
 	options.onReady?.(element);

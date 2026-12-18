@@ -123,6 +123,16 @@ for (const key of ['SpreadsheetBuildingBlocks', 'ViewerBuildingBlocks', 'Spreads
 
 for (const [name, entry] of Object.entries(frameworks))
 	assert.equal(typeof entry.mountEditorSurface, 'function', name + ' must export mountEditorSurface');
+const features = {
+	react: ['useExcelCollaboration', 'useExcelAssistant', 'useAssistantBridge', 'OfficeDefaultsProvider', 'useOfficeDefaults'],
+	vue: ['useExcelCollaboration', 'useExcelAssistant', 'useAssistantBridge', 'OfficeDefaultsProvider', 'provideOfficeDefaults', 'useOfficeDefaults'],
+	angular: ['injectExcelCollaboration', 'injectExcelAssistant', 'provideOfficeDefaults', 'injectOfficeDefaults'],
+	solid: ['createExcelCollaboration', 'createExcelAssistant', 'createAssistantBridgeState', 'OfficeDefaultsProvider', 'useOfficeDefaults'],
+	svelte: ['useExcelCollaboration', 'useExcelAssistant', 'setOfficeDefaults', 'getOfficeDefaults'],
+	vanilla: ['createExcelCollaboration', 'createExcelAssistant'],
+};
+for (const [name, keys] of Object.entries(features))
+	for (const key of [...keys, 'createAssistantBridge']) assert(frameworks[name][key], name + ' must export ' + key);
 assert.equal(typeof vanilla.mountEditor, 'function');
 assert.equal(typeof svelte.mountEditor, 'function');
 
@@ -154,18 +164,22 @@ import { SpreadsheetEditor as ReactEditor, loadWorkbook, type EditorOptions } fr
 import { SpreadsheetEditor as VueEditor, useViewerBuildingBlocks as vueBlocks, SpreadsheetCanvas as VueCanvas, Toolbar as VueToolbar, FormulaBar as VueFormula, SheetTabs as VueTabs } from 'xlsx-vue-viewer';
 import { SpreadsheetEditorComponent, ViewerBuildingBlocks, SpreadsheetCanvasComponent, ToolbarComponent, FormulaBarComponent, SheetTabsComponent } from 'xlsx-angular-viewer';
 import { SpreadsheetEditor as SolidEditor, createViewerBuildingBlocks as solidBlocks, SpreadsheetCanvas as SolidCanvas, Toolbar as SolidToolbar, FormulaBar as SolidFormula, SheetTabs as SolidTabs } from 'xlsx-solid-viewer';
-import SvelteEditor from 'xlsx-svelte-viewer';
-import {createViewerBuildingBlocks as svelteBlocks} from 'xlsx-svelte-viewer/runtime';
+import SvelteEditor, { getOfficeDefaults, setOfficeDefaults } from 'xlsx-svelte-viewer';
+import {createViewerBuildingBlocks as svelteBlocks, useExcelAssistant, useExcelCollaboration} from 'xlsx-svelte-viewer/runtime';
 import SvelteCanvas from 'xlsx-svelte-viewer/SpreadsheetCanvas.svelte';
 import SvelteToolbar from 'xlsx-svelte-viewer/Toolbar.svelte';
 import SvelteFormula from 'xlsx-svelte-viewer/FormulaBar.svelte';
 import SvelteTabs from 'xlsx-svelte-viewer/SheetTabs.svelte';
-import { mountEditor, XlsxEditorElement, type EditorHandle } from 'xlsx-vanilla-viewer';
+import { mountEditor, createExcelCollaboration, XlsxEditorElement, type AssistantBridge, type AssistantState, type CollaborationOwner, type EditorAssistantOptions, type EditorCollaborationState, type EditorHandle, type OfficeDefaults, type PendingEdit } from 'xlsx-vanilla-viewer';
 const options: EditorOptions = { workbook: createWorkbook(), locale: 'fr', showFormulaBar: false };
 const workbook: Workbook = options.workbook!;
 const format: WorkbookFormat = 'xls';
 void [workbook, format, loadAny, ReactEditor, loadWorkbook, VueEditor, SpreadsheetEditorComponent, SolidEditor, SvelteEditor, mountEditor, XlsxEditorElement];
 void [vueBlocks, VueCanvas, VueToolbar, VueFormula, VueTabs, solidBlocks, SolidCanvas, SolidToolbar, SolidFormula, SolidTabs, svelteBlocks, SvelteCanvas, SvelteToolbar, SvelteFormula, SvelteTabs, ViewerBuildingBlocks, SpreadsheetCanvasComponent, ToolbarComponent, FormulaBarComponent, SheetTabsComponent];
+const sharing: EditorCollaborationState = createExcelCollaboration().getSnapshot();
+const defaults: OfficeDefaults = { theme: 'dark', locale: 'de' };
+void [sharing, () => setOfficeDefaults(() => defaults), getOfficeDefaults, useExcelAssistant, useExcelCollaboration];
+export type Features = [AssistantBridge, AssistantState, CollaborationOwner, EditorAssistantOptions, PendingEdit];
 export type Handle = EditorHandle;
 `;
 
