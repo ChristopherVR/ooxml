@@ -29,7 +29,8 @@ const TEST_BED = /\bTestBed\.initTestEnvironment\(/;
 const SSR = /ssr\.test\.tsx?$/;
 const TEST_FILE = /\.test\.tsx?$/;
 // A shared worker keeps every file's heap until it exits, so give it room (the default can run out).
-const EXEC_ARGV = ['--max-old-space-size=4096'];
+// `gc` lets the closed-viewer tests prove that a destroyed viewer is freed.
+const EXEC_ARGV = ['--max-old-space-size=4096', '--expose-gc'];
 // Every binding suite mounts whole viewers, bundles its module graph (the runtime-boundary tests)
 // or scans its sources, and runs four workers beside the other suites: Vitest's 5 s default failed
 // such tests on loaded runners in each package that kept it, so all of them get one budget here.
