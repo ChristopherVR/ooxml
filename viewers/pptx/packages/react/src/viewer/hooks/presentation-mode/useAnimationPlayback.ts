@@ -190,9 +190,12 @@ export function useAnimationPlayback(input: UseAnimationPlaybackInput): UseAnima
 		};
 	}, [onPlayActionSound]);
 
-	// Stop the build loop on unmount so a detached RAF never touches state.
+	// Stop the build loop and the step timers on unmount, so neither touches state afterwards.
 	useEffect(() => {
+		const timers = presentationTimersRef.current;
 		return () => {
+			for (const timer of timers) window.clearTimeout(timer);
+			timers.length = 0;
 			cancelBuildReveal(buildRafRef);
 		};
 	}, []);

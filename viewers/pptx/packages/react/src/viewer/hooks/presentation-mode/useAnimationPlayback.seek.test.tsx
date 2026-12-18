@@ -92,4 +92,21 @@ describe('useAnimationPlayback rapid next seek', () => {
 
 		await act(async () => expect(latest!.playNextAnimationGroup()).toBeFalsy());
 	});
+
+	it('leaves no step timer running after the viewer is removed', async () => {
+		let latest: UseAnimationPlaybackResult | undefined;
+		await act(async () => {
+			root.render(<Harness onResult={(result) => (latest = result)} />);
+		});
+		await act(async () => latest!.seedSlideAnimations(0));
+		await act(async () => expect(latest!.playNextAnimationGroup()).toBeTruthy());
+		const pending = [...latest!.presentationTimersRef.current];
+		expect(pending).not.toHaveLength(0);
+		const clear = vi.spyOn(window, 'clearTimeout');
+		await act(async () => root.unmount());
+		const cleared = clear.mock.calls.map(([timer]) => timer);
+		clear.mockRestore();
+		expect(cleared).toEqual(expect.arrayContaining(pending));
+		root = createRoot(container);
+	});
 });
