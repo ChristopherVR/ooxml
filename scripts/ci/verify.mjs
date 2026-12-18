@@ -294,6 +294,18 @@ if (p.a11y?.run) {
 			exclusive: true,
 			env: { A11Y_PORT: process.env.A11Y_PORT ?? '4610' },
 		});
+		if (p.a11y.onedrive) {
+			const port = process.env.SUITE_ONEDRIVE_PORT ?? '8146';
+			const url = `http://localhost:${port}`;
+			add(
+				'suite:onedrive',
+				`node scripts/suite/preview-site.mjs ${port} & trap 'kill %1' EXIT; ` +
+					`curl -sfo /dev/null --retry 20 --retry-delay 1 --retry-connrefused ${url}/ && bun run test:suite:onedrive`,
+				'.',
+				needs,
+				{ exclusive: true, env: { SUITE_URL: url } },
+			);
+		}
 	}
 }
 

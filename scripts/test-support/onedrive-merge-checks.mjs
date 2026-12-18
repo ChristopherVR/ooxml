@@ -100,3 +100,62 @@ export async function checkConcurrentMerges({ page, cloud, openCloud, edit }) {
 		);
 	}
 }
+
+const MINE = 'Kept on this device';
+const THEIRS = 'Written by somebody else';
+
+/** Both sides replaced the same text: Save must ask, write nothing and keep both versions. */
+export async function checkOverlappingText({ page, cloud, openCloud, edit }) {
+	for (const kind of ['pptx', 'vsdx']) {
+		await openCloud(kind);
+		const remote = cloud.files.get(kind);
+		if (kind === 'pptx') {
+			const title = (await inspectPresentationText(remote.bytes)).slides[0].elements.find(
+				(shape) => shape.text,
+			);
+			assert.ok(title);
+			const host = page.locator('.document-host:not([hidden])');
+			await host.locator('[aria-label="Go to slide 1"]').click();
+			await host
+				.locator('[data-pptx-viewport] [data-pptx-element="true"]')
+				.filter({ hasText: title.text.trim() })
+				.first()
+				.dblclick();
+			await expect(host.locator('[data-inline-editor]').first()).toBeVisible();
+			await page.keyboard.press('ControlOrMeta+A');
+			await page.keyboard.type(MINE);
+			await page.keyboard.press('Escape');
+			remote.bytes = Buffer.from(
+				await setPresentationRunText(remote.bytes, 0, title.id, 0, THEIRS),
+			);
+		} else {
+			await edit(kind, MINE);
+			remote.bytes = Buffer.from(
+				(
+					await editVsdx(remote.bytes, [
+						{ type: 'replace-plain-text', pageId: '0', shapeId: '1', text: THEIRS },
+					])
+				).bytes,
+			);
+		}
+		remote.revision++;
+		const theirs = Buffer.from(remote.bytes);
+		const writes = cloud.writes.length;
+		await fileCommand(page, 'save');
+		await expect(page.locator('#onedrive-conflict')).toBeVisible();
+		assert.equal(cloud.writes.length, writes, `${kind}: nothing is written before the choice`);
+		await page.locator('[data-cloud-recovery=copy]').click();
+		await expect.poll(() => cloud.writes.length).toBe(writes + 1);
+		await expect(page.locator('#save-state')).toHaveText('Saved to OneDrive');
+		const text = async (bytes) =>
+			JSON.stringify(
+				kind === 'pptx' ? await inspectPresentationText(bytes) : await parseVsdx(bytes),
+			);
+		const copy = cloud.files.get(cloud.writes.at(-1));
+		assert.notEqual(copy.id, kind);
+		assert.match(await text(copy.bytes), new RegExp(MINE, 'u'));
+		assert.deepEqual(remote.bytes, theirs);
+		assert.match(await text(remote.bytes), new RegExp(THEIRS, 'u'));
+		console.log(`${kind}: edits to the same text asked first and kept both versions`);
+	}
+}

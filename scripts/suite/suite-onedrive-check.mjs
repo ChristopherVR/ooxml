@@ -4,7 +4,10 @@ import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { fileCommand } from './suite-check-init.mjs';
 import { interceptOneDrive } from '../test-support/onedrive-http.mjs';
-import { checkConcurrentMerges } from '../test-support/onedrive-merge-checks.mjs';
+import {
+	checkConcurrentMerges,
+	checkOverlappingText,
+} from '../test-support/onedrive-merge-checks.mjs';
 import { checkCustomStorage } from '../test-support/custom-storage-checks.mjs';
 import {
 	checkBrowse,
@@ -196,8 +199,14 @@ try {
 		).bytes,
 	);
 	remoteExcel.revision++;
+	const excelWrites = cloud.writes.length;
 	await fileCommand(page, 'save');
 	await expect(page.locator('#onedrive-conflict')).toBeVisible();
+	assert.equal(cloud.writes.length, excelWrites, 'nothing is written before the choice');
+	assert.equal(
+		(await readXlsxRange(remoteExcel.bytes, 0, 'A1')).cells[0].value,
+		'Remote Excel retained',
+	);
 	const downloaded = page.waitForEvent('download');
 	await page.locator('[data-cloud-recovery=download-latest]').click();
 	assert.equal(
@@ -240,8 +249,10 @@ try {
 	});
 	await fileCommand(page, 'save');
 	await expect(page.locator('#save-state')).toContainText('OneDrive save pending');
-	await expect(page.locator(':light(#status)')).toContainText('Sign in to Microsoft again');
-	await expect(page.locator(':light(#status)')).not.toContainText('Private token provider failure');
+	// Errors stay in the workspace error panel, apart from the status line.
+	const problems = page.locator('#workspace-error-panel');
+	await expect(problems).toContainText('Sign in to Microsoft again');
+	await expect(page.locator('body')).not.toContainText('Private token provider failure');
 	await page.reload();
 	await expect(page.locator('#save-state')).toContainText('OneDrive save pending');
 	await fileCommand(page, 'save');
@@ -253,6 +264,7 @@ try {
 	console.log(
 		'Latest-version recovery keeps a local backup; failed saves survive reload and retry',
 	);
+	await checkOverlappingText({ page, cloud, openCloud, edit });
 	await page.evaluate(() => {
 		globalThis.__oneDriveReadOnly = true;
 	});

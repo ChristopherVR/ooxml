@@ -448,10 +448,19 @@ const BUDGET_REACH =
 const CORE_WRITER = /^src\/core\/.*(writ|serializ|save)/i;
 
 /**
+ * What decides whether a OneDrive save keeps both sides' edits: the mergers and the storage
+ * sessions in the core, and the check itself. The suite's own code is in A11Y_REACH.
+ */
+const ONEDRIVE_REACH =
+	/^(src\/core\/(embedding\/|(?:.*\/)?merge-)|scripts\/(suite\/suite-(onedrive-check|check-init)|test-support\/(onedrive-|custom-storage-).*)\.mjs$)/;
+
+/**
  * Whether the gates run, with which Playwright projects, spec files (none: all of them) and on
  * how many shards. A change to the suite, the shared UI, a viewer or the gates themselves runs the
  * suite project; the five PowerPoint demo projects join when the change also reaches PowerPoint.
- * A change to a core writer alone runs the export round trip.
+ * A change to a core writer alone runs the export round trip. `onedrive` adds the suite's OneDrive
+ * save check (scripts/suite/suite-onedrive-check.mjs, under a minute) to the first shard, which
+ * already has the built suite and Chromium.
  */
 export function a11yPlan(files, { everything, pptxReached }) {
 	const reached = files.filter(
@@ -462,7 +471,12 @@ export function a11yPlan(files, { everything, pptxReached }) {
 	);
 	const writers = files.filter((file) => CORE_WRITER.test(file) && !isTestFile(file));
 	const all = everything || reached.length > 0;
-	const run = all || writers.length > 0;
+	const onedrive =
+		all ||
+		files.some(
+			(file) => ONEDRIVE_REACH.test(file) && !(file.startsWith('src/') && isTestFile(file)),
+		);
+	const run = all || writers.length > 0 || onedrive;
 	const pptx =
 		all && (everything || pptxReached || reached.some((file) => file.startsWith('e2e/a11y/')));
 	const total = !run ? 0 : pptx ? A11Y_SHARDS.withPowerPoint : A11Y_SHARDS.suiteOnly;
@@ -471,6 +485,7 @@ export function a11yPlan(files, { everything, pptxReached }) {
 		pptx,
 		projects: pptx ? ['suite', ...PPTX_BINDINGS.map((binding) => `pptx-${binding}`)] : ['suite'],
 		specs: all ? [] : ['export.spec.ts'],
+		onedrive,
 		matrix: Array.from({ length: total }, (_, i) => ({ shard: i + 1, total })),
 	};
 }

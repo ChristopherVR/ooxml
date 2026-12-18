@@ -17,9 +17,13 @@ const connected = (page) =>
 		});
 		try {
 			return await new Promise((resolve, reject) => {
-				const request = db.transaction('cloud').objectStore('cloud').getAll();
+				const request = db.transaction('info').objectStore('info').getAll();
 				request.onsuccess = () =>
-					resolve(request.result.map((doc) => `${doc.cloud.file.itemId}:${doc.id}`));
+					resolve(
+						request.result
+							.filter((doc) => doc.cloud)
+							.map((doc) => `${doc.cloud.file.itemId}:${doc.id}`),
+					);
 				request.onerror = () => reject(request.error);
 			});
 		} finally {

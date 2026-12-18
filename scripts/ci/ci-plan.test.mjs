@@ -976,6 +976,24 @@ test('a core writer change runs the export round trip, and only that', () => {
 	assert.deepEqual(plan([], { full: true }).a11y.specs, []);
 });
 
+test('the OneDrive save check runs for the mergers, the storage sessions and the suite', () => {
+	for (const file of [
+		'src/core/xlsx/collab/merge-cell.ts',
+		'src/core/docx/merge-snapshots.ts',
+		'src/core/text/merge-three-way.ts',
+		'src/core/embedding/storage-session.ts',
+		'viewers/office-suite/src/cloud-files.js',
+		'scripts/suite/suite-onedrive-check.mjs',
+		'scripts/test-support/onedrive-merge-checks.mjs',
+	]) {
+		const { a11y, build, ui } = plan([file]);
+		assert.equal(a11y.run && a11y.onedrive, true, file);
+		assert.equal(build && ui, true, file);
+	}
+	assert.equal(plan(['src/core/docx/write-table.ts']).a11y.onedrive, false);
+	assert.equal(plan(['src/core/xlsx/collab/merge-snapshots.test.ts']).a11y.run, false);
+});
+
 test('the baselines are compared with a real commit, even for a full plan', () => {
 	const commits = { HEAD: 'h', 'HEAD^': 'p', before: 'b', 'origin/main': 'h' };
 	const commitOf = (ref) => commits[ref] ?? '';
