@@ -65,3 +65,32 @@ test("Check Diagram runs a drawing's own rules, ignores and imports rule sets, a
 	}).toPass({ timeout: 10_000 });
 	expect(errors).toEqual([]);
 });
+
+test('A shape Visio flagged can be deleted, and its issues go and come back with it', async ({
+	page,
+}) => {
+	await openDemo(page);
+	const viewer = page.locator('visio-viewer');
+	await page.locator('#file').setInputFiles({
+		name: 'Flagged.vsdx',
+		mimeType: 'application/vnd.ms-visio.drawing',
+		buffer: drawing('import-before'),
+	});
+	await expect(page.locator('#file-name')).toHaveText('Flagged.vsdx');
+	const saved = async () => {
+		const bytes = await viewer.evaluate((element) => [
+			...(element as VisioViewerElement).controller.exportVsdx().bytes,
+		]);
+		const { pages, validation } = await parseVsdx(Uint8Array.from(bytes));
+		return [pages[0]!.shapes.length, validation!.issues?.length ?? 0];
+	};
+	expect(await saved()).toEqual([1, 2]);
+	await viewer.evaluate((element) =>
+		(element as VisioViewerElement).controller.selectShape({ id: '1', name: '' }),
+	);
+	await viewer.locator('.viewport').focus();
+	await page.keyboard.press('Delete');
+	await expect(async () => expect(await saved()).toEqual([0, 0])).toPass({ timeout: 10_000 });
+	await page.keyboard.press('Control+z');
+	await expect(async () => expect(await saved()).toEqual([1, 2])).toPass({ timeout: 10_000 });
+});

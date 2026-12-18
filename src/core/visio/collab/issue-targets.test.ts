@@ -85,9 +85,10 @@ describe("a drawing's saved issues in a room", () => {
 	it('follow a shape that two peers gave the same ID', async () => {
 		const a = await seedPeer(await drawing());
 		const b = await joinFrom(a, 'b');
-		await a.edit(draw('3', 1));
-		await b.edit(draw('3', 7));
-		await b.edit(ignoring('1', '3'));
+		// The lowest key keeps the ID, so the shape of the peer that saved the issue is renumbered.
+		await a.edit(draw('3', 7));
+		await a.edit(ignoring('1', '3'));
+		await b.edit(draw('3', 1));
 		await convergeStable(a, b);
 		for (const peer of [a, b]) {
 			const shapes = (await peer.model()).pages[0]!.shapes;
