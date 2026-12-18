@@ -1,7 +1,12 @@
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import type { DocumentModel } from 'ooxml-core/docx';
-import { runToInlineNodes, type Bibliography, type WordReferences } from 'ooxml-core/docx/ui';
+import {
+	markGenerated,
+	runToInlineNodes,
+	type Bibliography,
+	type WordReferences,
+} from 'ooxml-core/docx/ui';
 import { schema } from '../schema';
 
 export function refreshCitationResults(
@@ -41,11 +46,8 @@ export function refreshCitationResults(
 		const last = node.content.findDiffEnd(next);
 		if (first !== null && last) {
 			const overlap = Math.max(0, first - Math.min(last.a, last.b));
-			tr.replaceWith(
-				pos + 1 + first,
-				pos + 1 + last.a + overlap,
-				next.cut(first, last.b + overlap),
-			);
+			const result = next.cut(first, last.b + overlap);
+			markGenerated(tr, result).replaceWith(pos + 1 + first, pos + 1 + last.a + overlap, result);
 		}
 	}
 }

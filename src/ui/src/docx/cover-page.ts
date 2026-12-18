@@ -1,5 +1,6 @@
 import { closeHistory } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
+import { markGenerated } from 'ooxml-core/docx/ui';
 import { schema } from './schema';
 
 export interface CoverPageText {
@@ -34,11 +35,12 @@ export function insertCoverPage(
 		line(text.author, { spacingBeforeTwips: 1440 }),
 		line(text.date),
 	];
-	let tr = view.state.tr.insert(0, cover);
+	let tr = markGenerated(view.state.tr, cover).insert(0, cover);
 	const first = doc.firstChild;
 	if (first?.type.name === 'paragraph') {
 		const pos = cover.reduce((size, node) => size + node.nodeSize, 0);
 		tr = tr.setNodeAttribute(pos, 'pageBreakBefore', true);
+		markGenerated(tr, tr.doc.nodeAt(pos)!);
 	}
 	view.dispatch(closeHistory(tr).scrollIntoView());
 	return true;

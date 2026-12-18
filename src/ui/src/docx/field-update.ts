@@ -23,6 +23,7 @@ import {
 	emptySimpleFieldResult,
 	fieldResultRanges,
 	inlineNodeRun,
+	markGenerated,
 	runToInlineNodes,
 	type FieldResultRange,
 } from 'ooxml-core/docx/ui';
@@ -492,7 +493,12 @@ function refreshPass(
 			const [first, ...rest] = run.parts;
 			// The new result goes into the first stretch that shows; text a revision removes stays.
 			for (const part of rest.reverse()) tr.delete(part.from, part.to);
-			if (text) tr.replaceWith(first!.from, first!.to, formatted ?? resultNodes(run, text));
+			if (text)
+				markGenerated(tr, formatted ?? []).replaceWith(
+					first!.from,
+					first!.to,
+					formatted ?? resultNodes(run, text),
+				);
 			// An empty result keeps its field: removed text that stays holds it, or what shows
 			// becomes one letter of its text first, so that a simple field is found as one result to
 			// empty, which keeps its instruction.
@@ -506,7 +512,8 @@ function refreshPass(
 	}));
 	if (source)
 		for (const { at, nodes } of emptyStyleRefResults(tr.doc, source))
-			if (scope.inScope(at, at)) edits.push({ at, apply: () => void tr.insert(at, nodes) });
+			if (scope.inScope(at, at))
+				edits.push({ at, apply: () => void markGenerated(tr, nodes).insert(at, nodes) });
 	// Later fields first, so an edit never shifts the positions still to be processed.
 	for (const edit of edits.sort((a, b) => b.at - a.at)) edit.apply();
 	return edits.length > 0;

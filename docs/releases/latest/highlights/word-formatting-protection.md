@@ -11,5 +11,6 @@ tooltip, and the style lists leave the locked styles out. A shortcut such as Ctr
 and a short notice says why, in headers, footers and notes as well as in the body.
 
 Typing, Enter, undo, tracked changes, accepting and rejecting, notes, form fields and edits from
-collaborators keep working. Text pasted into a paragraph takes the formatting of the place it lands
+collaborators keep working, and so does what the editor formats itself: check boxes, tables of
+contents, indexes, bibliographies and updated fields. Text pasted into a paragraph takes the formatting of the place it lands
 in, and text dragged to another place keeps its own.

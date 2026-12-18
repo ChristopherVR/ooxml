@@ -9,7 +9,7 @@ import {
 	type DocumentPropertyId,
 	type GlossaryEntry,
 } from 'ooxml-core/docx';
-import { everyControlSpan, insertBoundControl } from 'ooxml-core/docx/ui';
+import { everyControlSpan, insertBoundControl, limitedSlice } from 'ooxml-core/docx/ui';
 import { closeHistory } from 'prosemirror-history';
 import { Fragment, Slice } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
@@ -70,7 +70,9 @@ export function insertGlossaryEntry(
 		return false;
 	}
 	const single = content.childCount === 1 && content.firstChild?.type.name === 'paragraph';
-	const slice = single ? new Slice(content, 1, 1) : new Slice(content, 0, 0);
+	const depth = single ? 1 : 0;
+	// An entry holds whatever formatting it was saved with, so protection takes it as pasted.
+	const slice = limitedSlice(view.state, new Slice(content, depth, depth));
 	view.dispatch(closeHistory(view.state.tr.replaceSelection(slice)).scrollIntoView());
 	return true;
 }

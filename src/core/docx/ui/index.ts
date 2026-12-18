@@ -107,6 +107,7 @@ export {
 } from '../find-format-replace';
 export * from '../find-format-document';
 export * from './edit-restriction';
+export { markGenerated } from './generated-formatting';
 export * from './restricted-controls';
 export { EQUATION_GALLERY, type GalleryEquation } from '../../math/equation-gallery';
 export { EQUATION_UI_STRINGS } from '../../math/equation-strings';

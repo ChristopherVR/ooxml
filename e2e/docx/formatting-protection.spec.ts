@@ -71,7 +71,8 @@ async function limited(page: Page, members: Record<string, unknown> = {}) {
 			...extra,
 		};
 	}, members);
-	await expect.poll(async () => (await state(page)).text).toBe('plain bold tail');
+	const text = members.blocks ? 'FirstDone: ☐' : 'plain bold tail';
+	await expect.poll(async () => (await state(page)).text).toBe(text);
 	await editor(page).locator('.ProseMirror').first().click();
 }
 const runs = (page: Page) =>
@@ -150,4 +151,29 @@ test('Ctrl+B in a header is refused with the reason', async ({ page }) => {
 	await page.keyboard.press('End');
 	await page.keyboard.type(' Ltd');
 	await expect(story).toContainText('Header text Ltd');
+});
+
+test('check boxes and F9 on a table of contents work', async ({ page }) => {
+	const contentControl = { id: '5', level: 'inline', kind: 'checkbox', checked: false };
+	await limited(page, {
+		blocks: [
+			{ type: 'paragraph', id: 'e', runs: [] },
+			{ type: 'paragraph', id: 'h', style: 'Heading1', runs: [{ text: 'First' }] },
+			{ type: 'paragraph', id: 'c', runs: [{ text: 'Done: ' }, { text: '☐', contentControl }] },
+		],
+	});
+	const story = editor(page).locator('.ProseMirror').first();
+	await story.locator('.dve-sdt[data-sdt-kind="checkbox"]').click();
+	await expect(story).toContainText('☒');
+	await story.locator('p').first().click();
+	await editor(page).getByRole('tab', { name: 'References', exact: true }).click();
+	await editor(page).getByLabel('Insert table of contents').first().selectOption('3');
+	await expect.poll(async () => (await state(page)).text.match(/First/g)?.length).toBe(2);
+	await story.getByText('First', { exact: true }).last().click();
+	await page.keyboard.press('End');
+	await page.keyboard.type(' chapter');
+	await page.keyboard.press('Control+A');
+	await page.keyboard.press('F9');
+	await expect.poll(async () => (await state(page)).text.match(/First chapter/g)?.length).toBe(2);
+	await expect(editor(page).getByRole('alert')).toHaveCount(0);
 });

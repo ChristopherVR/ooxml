@@ -2,10 +2,10 @@
 // to the document after it, not step by step: text that stays keeps its formatting, and text and
 // paragraphs that come in bring only formatting that was already there (next to them, at the
 // caret, or on what the same edit removed, as a move does) or none.
-import type { Node } from 'prosemirror-model';
+import type { Mark, Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
-import { AddMarkStep, AttrStep, RemoveMarkStep } from 'prosemirror-transform';
-import { changedRanges, type ChangedRange } from './changed-ranges';
+import { AddMarkStep, AttrStep, RemoveMarkStep, type Mapping } from 'prosemirror-transform';
+import { changedRanges, replacedRanges, type ChangedRange } from './changed-ranges';
 import {
 	inlineFormatting,
 	leavesList,
@@ -13,6 +13,7 @@ import {
 	paragraphFormatting,
 	type Formatting,
 } from './formatting-restriction';
+import { generatedIn } from './generated-formatting';
 import type { StyleLocks } from '../style-locks';
 import { sameJson } from './run-compare';
 import { REMOTE_TRANSACTION_META, trackChangesPluginKey } from './track-changes-mode';
@@ -21,7 +22,29 @@ import { REMOTE_TRANSACTION_META, trackChangesPluginKey } from './track-changes-
 interface Run extends Formatting {
 	text: string;
 	atom: boolean;
+	marks: readonly Mark[];
 }
+
+/** The formatting that edited content may have: what is in and around the place of the edit. */
+class Known {
+	private readonly directs = new Set(['']);
+	private readonly styles = new Set(['']);
+
+	add({ style, direct }: Formatting): void {
+		this.directs.add(direct);
+		this.styles.add(style);
+	}
+	/** Whether new content may have this formatting. */
+	allows({ style, direct }: Formatting, locks: StyleLocks): boolean {
+		return this.directs.has(direct) && styled(style, this.styles, locks);
+	}
+}
+
+/** Whether a style may be applied: not locked, or one that `known` holds or leads to. */
+const styled = (style: string, known: Iterable<string>, locks: StyleLocks): boolean =>
+	!style ||
+	!locks.locked(style) ||
+	[...known].some((other) => other === style || locks.next?.(other) === style);
 
 /** Sorts ranges and joins those that touch. */
 function merged(ranges: readonly ChangedRange[]): ChangedRange[] {
@@ -47,14 +70,36 @@ function without(ranges: readonly ChangedRange[], holes: readonly ChangedRange[]
 	});
 }
 
-function runsIn(doc: Node, { from, to }: ChangedRange): Run[] {
-	const runs: Run[] = [];
-	doc.nodesBetween(from, to, (node, pos) => {
+/** Calls `visit` for each node in one of the sorted `ranges`, in one walk over `doc`. */
+function walk(
+	doc: Node,
+	ranges: readonly ChangedRange[],
+	visit: (node: Node, pos: number, index: number) => void,
+): void {
+	let first = 0;
+	doc.descendants((node, pos) => {
+		const end = pos + node.nodeSize;
+		while (first < ranges.length && ranges[first]!.to <= pos) first++;
+		let found = false;
+		for (let at = first; at < ranges.length && ranges[at]!.from < end; at++)
+			if (ranges[at]!.to > ranges[at]!.from) {
+				found = true;
+				visit(node, pos, at);
+			}
+		return found;
+	});
+}
+
+/** The inline content of each of the sorted `ranges`. */
+function runsIn(doc: Node, ranges: readonly ChangedRange[]): Run[][] {
+	const runs: Run[][] = ranges.map(() => []);
+	walk(doc, ranges, (node, pos, index) => {
 		if (!node.isInline) return;
+		const { from, to } = ranges[index]!;
 		const text = node.isText
 			? node.text!.slice(Math.max(0, from - pos), to - pos)
 			: `\uFFFC${node.type.name}`;
-		if (text) runs.push({ text, atom: !node.isText, ...inlineFormatting(node) });
+		runs[index]!.push({ text, atom: !node.isText, marks: node.marks, ...inlineFormatting(node) });
 	});
 	return runs;
 }
@@ -80,23 +125,26 @@ function judge(tr: Transaction, state: EditorState, styles: StyleLocks): boolean
 			return [{ step, from: item.from, to: item.to }];
 		return item instanceof AttrStep ? [{ step, from: item.pos, to: item.pos + 1 }] : [];
 	});
-	const changed = changedRanges(tr.mapping.maps, points);
-	const moved = changed.length - points.length;
-	const inserted = merged(changed.slice(0, moved));
-	const formatted = without(merged(changed.slice(moved)), inserted);
-	const back = tr.mapping.invert();
-	const old = ({ from, to }: ChangedRange) => ({ from: back.map(from, -1), to: back.map(to, 1) });
+	const inserted = replacedRanges(tr.mapping.maps);
+	const moved = inserted.length > 0;
+	const formatted =
+		moved && points.length
+			? without(merged(changedRanges(tr.mapping.maps, points).slice(-points.length)), inserted)
+			: merged(points);
+	let back: Mapping | undefined;
+	const old = (pos: number, side: number) =>
+		moved ? (back ??= tr.mapping.invert()).map(pos, side) : pos;
 
 	// The formatting the place of the edit, its caret and what it removed have.
-	const texts: Formatting[] = [];
-	const paragraphs: Formatting[] = [];
+	const texts = new Known();
+	const paragraphs = new Known();
 	const know = (node: Node) => {
-		if (node.isInline) texts.push(inlineFormatting(node));
-		else if (node.type.name === 'paragraph') paragraphs.push(paragraphFormatting(node));
+		if (node.isInline) texts.add(inlineFormatting(node));
+		else if (node.type.name === 'paragraph') paragraphs.add(paragraphFormatting(node));
 	};
 	const knowAround = (pos: number) => {
 		const $pos = before.resolve(pos);
-		texts.push(markFormatting($pos.marks()));
+		texts.add(markFormatting($pos.marks()));
 		know($pos.parent);
 		for (const near of [$pos.nodeBefore, $pos.nodeAfter])
 			if (near) {
@@ -104,26 +152,19 @@ function judge(tr: Transaction, state: EditorState, styles: StyleLocks): boolean
 				near.descendants(know);
 			}
 	};
-	texts.push(markFormatting(state.storedMarks ?? []));
+	texts.add(markFormatting(state.storedMarks ?? []));
 	knowAround(state.selection.from);
-	for (const range of inserted.map(old)) {
-		knowAround(range.from);
-		knowAround(range.to);
-		before.nodesBetween(range.from, range.to, know);
+	const removed = inserted.map((range) => range.old);
+	for (const { from, to } of removed) {
+		knowAround(from);
+		if (to > from) knowAround(to);
 	}
+	walk(before, removed, know);
 
-	/** Whether a style may be applied: not locked, or the one `known` formatting has or leads to. */
-	const styled = (style: string, known: readonly Formatting[]) =>
-		!style ||
-		!styles.locked(style) ||
-		known.some((other) => other.style === style || styles.next?.(other.style) === style);
+	const generated = generatedIn(tr);
 	/** Whether `next` may stand where `was` stood. */
 	const keeps = (was: Formatting, next: Formatting) =>
-		was.direct === next.direct && styled(next.style, [was]);
-	/** Whether new content may have this formatting. */
-	const brings = (next: Formatting, known: readonly Formatting[]) =>
-		(!next.direct || known.some((other) => other.direct === next.direct)) &&
-		styled(next.style, known);
+		was.direct === next.direct && styled(next.style, [was.style], styles);
 	/** Whether each character has the formatting it had. */
 	const sameRuns = (was: readonly Run[], now: readonly Run[]) => {
 		let index = 0;
@@ -131,7 +172,7 @@ function judge(tr: Transaction, state: EditorState, styles: StyleLocks): boolean
 		return now.every((run) => {
 			for (let size = run.text.length; size > 0;) {
 				left ||= was[index]?.text.length ?? 0;
-				if (!left || !keeps(was[index]!, run)) return false;
+				if (!left || !(generated?.text(run) || keeps(was[index]!, run))) return false;
 				const step = Math.min(size, left);
 				size -= step;
 				left -= step;
@@ -147,19 +188,25 @@ function judge(tr: Transaction, state: EditorState, styles: StyleLocks): boolean
 		const next = markFormatting(storedMarks);
 		const here = markFormatting(selection.$from.marks());
 		const current = markFormatting(state.storedMarks ?? state.selection.$from.marks());
-		if (docChanged ? !brings(next, [here, ...texts]) : !keeps(current, next) && !keeps(here, next))
-			return false;
+		if (docChanged) {
+			texts.add(here);
+			if (!texts.allows(next, styles)) return false;
+		} else if (!keeps(current, next) && !keeps(here, next)) return false;
 	}
 
-	for (const range of formatted)
-		if (!sameRuns(runsIn(before, old(range)), runsIn(doc, range))) return false;
-	for (const range of inserted) {
-		const was = runsIn(before, old(range));
-		const now = runsIn(doc, range);
+	const same = runsIn(
+		before,
+		formatted.map(({ from, to }) => ({ from: old(from, -1), to: old(to, 1) })),
+	);
+	if (!runsIn(doc, formatted).every((now, index) => sameRuns(same[index]!, now))) return false;
+	const gone = runsIn(before, removed);
+	for (const [index, now] of runsIn(doc, inserted).entries()) {
+		const was = gone[index]!;
 		// Text that was replaced by the same text only changed its formatting.
 		if (!pasted && textOf(was) === textOf(now)) {
 			if (!sameRuns(was, now)) return false;
-		} else if (!now.every((run) => run.atom || brings(run, texts))) return false;
+		} else if (!now.every((run) => run.atom || generated?.text(run) || texts.allows(run, styles)))
+			return false;
 	}
 
 	let ids: Map<unknown, Node[]>[] | undefined;
@@ -181,24 +228,22 @@ function judge(tr: Transaction, state: EditorState, styles: StyleLocks): boolean
 			return copied ? undefined : was;
 		}
 		// A paragraph that was given another id in the same edit.
-		const at = before.nodeAt(back.map(pos, 1));
+		const at = before.nodeAt(old(pos, 1));
 		return at?.type.name === 'paragraph' && !are.has(at.attrs.id) && at.content.eq(next.content)
 			? at
 			: undefined;
 	};
 	let allowed = true;
-	for (const { from, to } of merged([...inserted, ...formatted]))
-		doc.nodesBetween(from, to, (node, pos) => {
-			if (node.type.name !== 'paragraph') return !node.isInline;
-			if (allowed && pos >= from && pos < to) {
-				const next = paragraphFormatting(node);
-				const was = origin(node, pos);
-				allowed = was
-					? keeps(paragraphFormatting(was), next) || leavesList(was, node)
-					: brings(next, paragraphs);
-			}
-			return false;
-		});
+	const ranges = merged([...inserted, ...formatted]);
+	walk(doc, ranges, (node, pos, index) => {
+		if (!allowed || node.type.name !== 'paragraph' || pos < ranges[index]!.from) return;
+		if (generated?.paragraph(node)) return;
+		const next = paragraphFormatting(node);
+		const was = origin(node, pos);
+		allowed = was
+			? keeps(paragraphFormatting(was), next) || leavesList(was, node)
+			: paragraphs.allows(next, styles);
+	});
 	return allowed;
 }
 

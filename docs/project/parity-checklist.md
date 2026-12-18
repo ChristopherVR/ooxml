@@ -2239,8 +2239,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       refuses direct character and paragraph formatting and locked styles (`w:locked` on styles and
       latent styles) in the body, headers, footers and notes, and disables those commands, but the pane
       cannot choose which styles are locked, table, page, picture and theme formatting and the
-      formatting of inserted header and footer designs are not limited, and cut or copied text loses its
-      direct formatting when pasted back; the Word 97 four-byte `w:hash`
+      formatting of inserted header and footer designs are not limited, cut or copied text and building
+      blocks lose their direct formatting when they go in, a caption is refused while its style is locked,
+      and automatic lists stay text; the Word 97 four-byte `w:hash`
       (no `cryptAlgorithmSid`) cannot be verified, so that protection cannot be stopped here.
       Word-written passwords (legacy key text, SHA-1/256/384/512 by sid) are checked against
       fixtures saved by Word 16 (SHA-512 only; the other sids are checked against an independent

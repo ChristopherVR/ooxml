@@ -26,6 +26,7 @@ import {
 	everyControlSpan,
 	type ControlSpan,
 } from './content-control-spans';
+import { markGenerated } from './generated-formatting';
 
 /** Transactions carrying this meta are the control's own edits and bypass the lock guard. */
 export const CONTROL_EDIT_META = 'dve-content-control';
@@ -162,10 +163,13 @@ export function replaceControlContent(
 		span.level === 'inline' && !edit.text && !edit.removed ? placeholderChange(edit.control) : edit;
 	const marks = contentMarks(state, span, change);
 	const text = change.text ? state.schema.text(change.text, marks) : null;
+	const tr = state.tr;
+	// The control itself chooses the font of a check box's glyph and the style of a placeholder.
+	if (text && (change.font || change.control.showingPlaceholder)) markGenerated(tr, text);
 	if (span.level !== 'cell')
-		return state.tr.replaceWith(span.from, span.to, text ?? []).setMeta(CONTROL_EDIT_META, true);
+		return tr.replaceWith(span.from, span.to, text ?? []).setMeta(CONTROL_EDIT_META, true);
 	const cell = state.doc.nodeAt(span.from)!;
-	const tr = state.tr.replaceWith(span.from + 1, span.to - 1, cellContent(state, cell, text));
+	tr.replaceWith(span.from + 1, span.to - 1, cellContent(state, cell, text));
 	tr.setNodeMarkup(span.from, undefined, {
 		...cell.attrs,
 		contentControl: change.removed ? null : change.control,
@@ -498,7 +502,8 @@ export function insertContentControl(
 	if (change.font && state.schema.marks.font)
 		marks.push(state.schema.marks.font.create({ family: change.font, size: null, color: null }));
 	const start = state.selection.from;
-	const tr = state.tr.replaceSelectionWith(state.schema.text(change.text, marks), false);
+	const text = state.schema.text(change.text, marks);
+	const tr = markGenerated(state.tr, text).replaceSelectionWith(text, false);
 	// Word selects a new control's placeholder, so the first typed character replaces it.
 	if (kind !== 'checkbox')
 		tr.setSelection(TextSelection.create(tr.doc, start, start + change.text.length));
@@ -523,7 +528,8 @@ export function insertBoundControl(
 	const marks = [type.create({ data: JSON.stringify(filled.control) })];
 	if (!value && state.schema.marks.characterStyle)
 		marks.push(state.schema.marks.characterStyle.create({ id: PLACEHOLDER_STYLE }));
-	return state.tr
-		.replaceSelectionWith(state.schema.text(filled.text, marks), false)
+	const text = state.schema.text(filled.text, marks);
+	return markGenerated(state.tr, text)
+		.replaceSelectionWith(text, false)
 		.setMeta(CONTROL_EDIT_META, true);
 }

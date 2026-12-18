@@ -9,6 +9,7 @@ import {
 } from 'ooxml-core/docx';
 import {
 	inlineNodeRun,
+	markGenerated,
 	newControlId,
 	runToInlineNodes,
 	sectionPartsJson,
@@ -205,7 +206,8 @@ export function changeReferenceTables(
 		const to = offsets[item.end + 1];
 		if (from === undefined || to === undefined) continue;
 		const content = modelToDoc({ ...model, blocks: item.paragraphs }).content;
-		if (!tr.doc.slice(from, to).content.eq(content)) tr.replaceWith(from, to, content);
+		if (!tr.doc.slice(from, to).content.eq(content))
+			markGenerated(tr, content).replaceWith(from, to, content);
 		if (item.sections)
 			tr.setDocAttribute('sections', sectionLayoutJson(item.sections)).setDocAttribute(
 				'sectionParts',

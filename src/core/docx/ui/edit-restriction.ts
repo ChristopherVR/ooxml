@@ -3,7 +3,7 @@
 // everyone or the current user), comments only adds the comments as well, and tracked changes
 // forces Track Changes on and keeps it from being turned off. Forms protection has its own guard
 // (form-field-guard.ts).
-import type { Node } from 'prosemirror-model';
+import type { Slice, Node } from 'prosemirror-model';
 import {
 	Plugin,
 	PluginKey,
@@ -144,6 +144,7 @@ export function transactionAllowed(
 /** What {@link formattingLimited} and {@link refusesFormatting} read from the plugin. */
 interface RestrictionSpec {
 	limitsFormatting(): boolean;
+	strip(slice: Slice, state: EditorState, plain?: boolean): Slice;
 	refused?: ((view: EditorView) => void) | undefined;
 }
 const specOf = (state: EditorState) =>
@@ -152,6 +153,10 @@ const specOf = (state: EditorState) =>
 /** Whether the editor enforces "Limit formatting to a selection of styles". */
 export const formattingLimited = (state: EditorState): boolean =>
 	Boolean(specOf(state)?.limitsFormatting());
+
+/** `slice` as formatting protection lets it in: without its direct formatting, as a paste. */
+export const limitedSlice = (state: EditorState, slice: Slice): Slice =>
+	specOf(state)?.strip(slice, state) ?? slice;
 
 /** For a formatting command the guard does not see: whether to stop, after telling the user. */
 export function refusesFormatting(view: EditorView): boolean {
@@ -176,17 +181,20 @@ export function editRestrictionPlugin(
 		const current = styles && protection();
 		return Boolean(current?.enforced && current.formatting);
 	};
+	const strip = (slice: Slice, state: EditorState, plain?: boolean) =>
+		styles && limitsFormatting()
+			? stripPastedFormatting(slice, styles().locked, state, plain)
+			: slice;
 	let refusal = false;
 	const spec: PluginSpec<EditableRange[]> & RestrictionSpec = {
 		key: editRestrictionKey,
 		limitsFormatting,
+		strip,
 		refused,
 		props: {
 			// Text dragged within this editor only moves: it keeps its formatting.
 			transformPasted: (slice, view, plain) =>
-				styles && limitsFormatting() && !view.dragging?.move
-					? stripPastedFormatting(slice, styles().locked, view.state, plain)
-					: slice,
+				view.dragging?.move ? slice : strip(slice, view.state, plain),
 		},
 		view: () => ({
 			// A refused transaction leaves the state as it was; a state a command only tried does not

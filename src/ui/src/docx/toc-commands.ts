@@ -13,6 +13,7 @@ import {
 	type Paragraph,
 } from 'ooxml-core/docx';
 import { layoutDocumentModel, type LayoutResult, type TextMeasurer } from 'ooxml-core/docx/layout';
+import { markGenerated } from 'ooxml-core/docx/ui';
 import { createCanvasMeasurer } from './canvas-measurer';
 import { closeHistory } from 'prosemirror-history';
 import type { Transaction } from 'prosemirror-state';
@@ -86,7 +87,7 @@ function replaceBlocks(
 	let to = from;
 	for (let index = start; index <= end; index++) to += doc.child(index).nodeSize;
 	const content = modelToDoc({ ...model, blocks: paragraphs }).content;
-	tr.replaceWith(from, to, content);
+	markGenerated(tr, content).replaceWith(from, to, content);
 	// Headings get the `_Toc` bookmarks their entries link to, in the same undoable step.
 	tr.doc.descendants((node, pos) => {
 		const name = node.type.name === 'paragraph' ? added.get(String(node.attrs.id)) : undefined;

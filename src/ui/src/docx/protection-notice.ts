@@ -13,25 +13,28 @@ const STYLE =
 
 const timers = new WeakMap<Element, ReturnType<typeof setTimeout>>();
 
-/** Shows `message` over the editor for a few seconds; screen readers announce it. */
+/**
+ * Shows `message` over the editor for a few seconds; screen readers announce it. Refused again
+ * while it shows (a held key), it only stays longer.
+ */
 export function showProtectionNotice(view: EditorView, message: string): void {
 	if (view.isDestroyed) return;
 	const root = view.dom.getRootNode() as Document | ShadowRoot;
 	const frame = root.querySelector('.dve-frame') ?? view.dom.parentElement;
 	if (!frame) return;
-	const shown = frame.querySelector(':scope > .dve-protection-notice');
-	if (shown) {
-		clearTimeout(timers.get(shown));
-		shown.remove();
+	let notice = frame.querySelector<HTMLElement>(':scope > .dve-protection-notice');
+	if (!notice) {
+		notice = view.dom.ownerDocument.createElement('div');
+		notice.className = 'dve-protection-notice';
+		notice.setAttribute('role', 'alert');
+		notice.style.cssText = STYLE;
+		frame.append(notice);
 	}
-	const notice = view.dom.ownerDocument.createElement('div');
-	notice.className = 'dve-protection-notice';
-	notice.setAttribute('role', 'alert');
-	notice.style.cssText = STYLE;
-	notice.textContent = message;
-	frame.append(notice);
+	if (notice.textContent !== message) notice.textContent = message;
+	const shown = notice;
+	clearTimeout(timers.get(shown));
 	timers.set(
-		notice,
-		setTimeout(() => notice.remove(), SHOWN_MS),
+		shown,
+		setTimeout(() => shown.remove(), SHOWN_MS),
 	);
 }

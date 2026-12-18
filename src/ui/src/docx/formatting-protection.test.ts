@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 // "Limit formatting to a selection of styles" in the mounted editor, with its full set of plugins.
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { undo, redo } from 'prosemirror-history';
-import { AllSelection, TextSelection } from 'prosemirror-state';
-import { Slice, type Node } from 'prosemirror-model';
+import { AllSelection } from 'prosemirror-state';
+import { Slice } from 'prosemirror-model';
 import { EditorView } from 'prosemirror-view';
-import { createDocument, type Block, type DocumentModel, type TextRun } from 'ooxml-core/docx';
+import { createDocument, type DocumentModel, type TextRun } from 'ooxml-core/docx';
 import {
 	createCollabSession,
 	createMemoryHub,
@@ -15,97 +15,33 @@ import {
 import { acceptAllChanges, applyWordLink, rejectAllChanges } from 'ooxml-core/docx/ui';
 import { wordAddInSelection } from './add-in-selection';
 import { insertCaption } from './caption-commands';
-import type { EditorCore } from './editor-core';
 import { updateFields } from './field-update';
 import { withBlankHeaderFooter } from './header-footer-commands';
-import { CollaborationAuthority, registerDocxEditor, type DocxEditorElement } from './index';
+import { CollaborationAuthority, type DocxEditorElement } from './index';
 import { modelToDoc } from './model-adapter';
 import { insertTable } from './ribbon-commands';
 import { SearchController } from './search-controller';
 import { pastePayload } from './paste-options';
+import {
+	coreOf,
+	find,
+	key,
+	LIMITED,
+	mixed,
+	mount,
+	notices,
+	p,
+	REASON,
+	select,
+	shown,
+	type,
+	viewOf,
+} from './__fixtures__/limited-editor';
 
-registerDocxEditor();
-beforeAll(() => {
-	// jsdom has neither, and ProseMirror's paste and focus ask for them.
-	vi.stubGlobal('ClipboardEvent', globalThis.ClipboardEvent ?? class extends Event {});
-	Object.assign(document, { execCommand: () => false });
-	vi.spyOn(EditorView.prototype, 'focus').mockImplementation(() => {});
-	return () => {
-		vi.unstubAllGlobals();
-		vi.restoreAllMocks();
-		delete (document as unknown as { execCommand?: unknown }).execCommand;
-	};
-});
 const sessions: CollabSession[] = [];
 afterEach(() => {
-	document.body.replaceChildren();
 	for (const session of sessions.splice(0)) session.destroy();
 });
-
-const LIMITED = { edit: 'none', enforced: true, formatting: true } as const;
-const REASON = 'Editing is restricted by document protection';
-const coreOf = (editor: DocxEditorElement) => (editor as unknown as { core: EditorCore }).core;
-const viewOf = (editor: DocxEditorElement) => coreOf(editor).view!;
-
-const p = (id: string, runs: TextRun[], rest: Partial<Block> = {}): Block =>
-	({ type: 'paragraph', id, runs, ...rest }) as Block;
-/** "plain **bold** tail", a centred paragraph and a list item. */
-const mixed = (): Block[] => [
-	p('a', [{ text: 'plain ' }, { text: 'bold', bold: true }, { text: ' tail' }]),
-	p('b', [{ text: 'centre' }], { align: 'center' } as Partial<Block>),
-	p('c', [{ text: 'item' }], { numbering: { numId: 1, level: 0 } } as Partial<Block>),
-];
-function mount(blocks = mixed(), rest: Partial<DocumentModel> = {}, limited = true) {
-	const editor = document.createElement('docx-editor') as DocxEditorElement;
-	document.body.append(editor);
-	editor.documentModel = {
-		...createDocument(),
-		blocks,
-		...(limited && { protection: LIMITED }),
-		...rest,
-	};
-	return editor;
-}
-/** The document's text with its marks and paragraph formatting, without ids and dates. */
-function shown(doc: Node): string {
-	const parts: string[] = [];
-	doc.descendants((node) => {
-		if (node.isInline)
-			parts.push(`${node.text ?? node.type.name}[${node.marks.map((mark) => mark.type.name)}]`);
-		else if (node.type.name === 'paragraph') {
-			const { align, numId, ilvl, style, markRevision } = node.attrs;
-			parts.push(`¶${JSON.stringify([align, numId, ilvl, style, markRevision?.kind ?? null])}`);
-		} else parts.push(node.type.name);
-	});
-	return parts.join(' ');
-}
-function select(view: EditorView, from: number, to = from) {
-	view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, to)));
-}
-/** The position of `text` in the document. */
-function find(view: EditorView, text: string): number {
-	let found = -1;
-	view.state.doc.descendants((node, pos) => {
-		const at = node.text?.indexOf(text) ?? -1;
-		if (found < 0 && at >= 0) found = pos + at;
-	});
-	expect(found).toBeGreaterThan(-1);
-	return found;
-}
-function key(view: EditorView, name: string, init: KeyboardEventInit = {}) {
-	const event = new KeyboardEvent('keydown', { key: name, cancelable: true, ...init });
-	return Boolean(view.someProp('handleKeyDown', (handle) => handle(view, event)));
-}
-function type(view: EditorView, text: string) {
-	for (const char of text) {
-		const { from, to } = view.state.selection;
-		const insert = () => view.state.tr.insertText(char, from, to);
-		if (!view.someProp('handleTextInput', (handle) => handle(view, from, to, char, insert)))
-			view.dispatch(insert());
-	}
-}
-const notices = (editor: DocxEditorElement) =>
-	[...editor.shadowRoot!.querySelectorAll('.dve-protection-notice')].map((el) => el.textContent);
 
 type Edit = (editor: DocxEditorElement, view: EditorView) => void;
 /** Edits that are not formatting: the result is the same with the protection and without it. */
@@ -343,6 +279,28 @@ describe('formatting under formatting protection', () => {
 			expect(shown(viewOf(editor).state.doc)).toBe(shown(doc));
 			await vi.waitFor(() => expect(notices(editor)).toEqual([REASON]));
 		});
+
+	it('shows one notice for a repeated shortcut and keeps it while it repeats', async () => {
+		const editor = mount();
+		const press = () => {
+			select(viewOf(editor), 1, 4);
+			key(viewOf(editor), 'b', { ctrlKey: true });
+		};
+		press();
+		await vi.waitFor(() => expect(notices(editor)).toEqual([REASON]));
+		const node = editor.shadowRoot!.querySelector('.dve-protection-notice');
+		const changes = new MutationObserver(() => {});
+		changes.observe(editor.shadowRoot!.querySelector('.dve-frame')!, { childList: true });
+		const timers = vi.spyOn(globalThis, 'setTimeout');
+		for (let count = 0; count < 4; count++) press();
+		await vi.waitFor(() =>
+			expect(timers.mock.calls.filter(([, ms]) => ms === 5000)).toHaveLength(4),
+		);
+		timers.mockRestore();
+		expect(changes.takeRecords()).toEqual([]);
+		expect(editor.shadowRoot!.querySelectorAll('.dve-protection-notice')).toHaveLength(1);
+		expect(editor.shadowRoot!.querySelector('.dve-protection-notice')).toBe(node);
+	});
 
 	it('applies the formatting of a model the host sets, in place', async () => {
 		const editor = mount();

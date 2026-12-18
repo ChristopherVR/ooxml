@@ -1,5 +1,6 @@
 import { loadMailMergeStationery, type EnvelopeOptions } from 'ooxml-core/docx/mail-merge';
 import { saveDocx, type DocumentModel } from 'ooxml-core/docx';
+import { markGenerated } from 'ooxml-core/docx/ui';
 import { Selection } from 'prosemirror-state';
 import { closeHistory } from 'prosemirror-history';
 import { checkbox, fieldset, labelled, numberInput, row, selectOf } from '../dialog-fields';
@@ -127,7 +128,8 @@ export function applyDocument(
 	const next = modelToDoc(model);
 	const { doc } = view.state;
 	const transaction = closeHistory(view.state.tr);
-	if (!next.content.eq(doc.content)) transaction.replaceWith(0, doc.content.size, next.content);
+	if (!next.content.eq(doc.content))
+		markGenerated(transaction, next.content).replaceWith(0, doc.content.size, next.content);
 	for (const key of [
 		'pageWidth',
 		'pageHeight',
