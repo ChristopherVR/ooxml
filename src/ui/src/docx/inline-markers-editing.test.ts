@@ -2,7 +2,7 @@
 // Paragraphs with position markers or form fields edited through the editor and saved: the editor
 // merges equally formatted runs and keeps or drops marks the way ProseMirror does, so the writer
 // sees what a user edit really produces.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -56,6 +56,23 @@ function expectInOrder(xml: string, needles: string[]) {
 	}
 }
 
+// jsdom has no text layout, which a paste with the cursor in the editor asks for. Other test files
+// in this worker may have their own, so it is put back.
+const RECTS = ['getClientRects', 'getBoundingClientRect'] as const;
+const ownRects = RECTS.map((name) => Object.getOwnPropertyDescriptor(Range.prototype, name));
+beforeAll(() => {
+	Object.defineProperties(Range.prototype, {
+		getClientRects: { configurable: true, writable: true, value: () => [] },
+		getBoundingClientRect: { configurable: true, writable: true, value: () => new DOMRect() },
+	});
+});
+afterAll(() => {
+	RECTS.forEach((name, index) => {
+		const own = ownRects[index];
+		if (own) Object.defineProperty(Range.prototype, name, own);
+		else Reflect.deleteProperty(Range.prototype, name);
+	});
+});
 afterEach(() => document.body.replaceChildren());
 
 describe('saving paragraphs with markers edited in the editor', () => {
@@ -217,6 +234,8 @@ describe('pasting and replacing tabs beside a positional tab', () => {
 		});
 		const end = view!.state.doc.firstChild!.nodeSize - 1;
 		view!.dispatch(view!.state.tr.setSelection(TextSelection.create(view!.state.doc, end)));
+		// With the cursor in the editor, a paste also scrolls to it.
+		view!.focus();
 		view!.pasteText('a\tb', new Event('paste') as ClipboardEvent);
 		const [paragraph] = changed;
 		if (paragraph?.type !== 'paragraph') throw new Error('Expected a paragraph');
