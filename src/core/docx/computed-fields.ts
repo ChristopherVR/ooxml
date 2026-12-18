@@ -167,11 +167,7 @@ export function computedFields(
 	model: DocumentModel,
 	options: {
 		errors?: boolean;
-		/**
-		 * `model.blocks` is a header, footer, note or text box story, not the main document: the
-		 * automatic number fields show Word's "Main Document Only." there, and LISTNUM counts
-		 * the story's own paragraphs.
-		 */
+		/** `model.blocks` is a header, footer, note or text box story, not the main document. */
 		story?: boolean;
 		/** Refresh saved values that Word replaces only when the user updates the field. */
 		explicitUpdate?: boolean;

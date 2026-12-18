@@ -128,7 +128,7 @@ function evaluateTokens(
 ): number | undefined {
 	let pos = 0;
 	let depth = 0;
-	// Inside a function's arguments a name that is no reference is a syntax error, not a bookmark.
+	// Word reads an unknown name in a function's arguments as a syntax error.
 	let inCall = 0;
 	const read = (name: string): number[] | undefined => {
 		const before = seen.missing;
@@ -309,30 +309,9 @@ function splitFormulaAndSwitches(instr: string): { expr: string; switches: strin
 }
 
 export const ZERO_DIVIDE_ERROR = '!Zero Divide';
-/** Word's error for a name that is no bookmark: the name in capitals (measured in Word 16). */
-export const undefinedBookmarkError = (name: string) =>
-	`!Undefined Bookmark, ${name.toUpperCase()}`;
 
-/** Whether `text` is a formula's missing-bookmark error, which Word draws in bold. */
+/** Whether `text` is the missing-bookmark error, which Word draws in bold. */
 export const isUndefinedBookmarkError = (text: string) => text.startsWith('!Undefined Bookmark, ');
-
-/**
- * A result without a `\#` picture in the number format of the cells it read, as Word 16.0.20625
- * shows it: a dollar sign gives `$#,##0.00;($#,##0.00)` (more decimals when the result has up to
- * four), digit grouping gives grouping. Other results are plain.
- */
-function readNumberText(value: number, seen: FormulaReadings): string {
-	if (!seen.currency && !seen.grouping) return String(value);
-	const plain = String(Math.abs(value));
-	if (/e/i.test(plain)) return String(value);
-	const places = plain.split('.')[1]?.length ?? 0;
-	const decimals = Math.max(seen.currency ? 2 : 0, places > 4 ? 2 : places);
-	const [whole = '0', fraction] = Math.abs(value).toFixed(decimals).split('.');
-	const grouped = seen.grouping || seen.currency ? whole.replace(/\B(?=(\d{3})+$)/g, ',') : whole;
-	const number = fraction ? `${grouped}.${fraction}` : grouped;
-	if (seen.currency) return value < 0 ? `($${number})` : `$${number}`;
-	return value < 0 ? `-${number}` : number;
-}
 
 export const DOLLAR_TEXT_RANGE_ERROR = 'Error! Number cannot be represented in specified format.';
 
@@ -399,17 +378,14 @@ export function formulaFieldResult(
 	const seen: FormulaReadings = {};
 	try {
 		const value = evaluateTokens(tokens, references, seen);
-		if (value === undefined)
-			return seen.missing === undefined ? undefined : undefinedBookmarkError(seen.missing);
+		if (value === undefined) return seen.missing;
 		const normalized = Object.is(value, -0) ? 0 : Math.round(value * 1e12) / 1e12;
 		// Word ignores the numeric picture when the last numeric switch is DollarText.
 		if (spellsDollars && format) return dollarText(normalized, format.steps.slice(lastNumber + 1));
 		const text =
 			format?.numberPicture !== undefined && numberPicture
 				? numberPicture(normalized, format.numberPicture)
-				: format?.numberPicture === undefined
-					? readNumberText(normalized, seen)
-					: String(normalized);
+				: (format?.numberPicture === undefined && seen.text?.(normalized)) || String(normalized);
 		return format ? applyFieldFormat(text, format) : text;
 	} catch (error) {
 		if (error instanceof ZeroDivideError) return ZERO_DIVIDE_ERROR;

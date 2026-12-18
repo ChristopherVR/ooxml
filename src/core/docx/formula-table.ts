@@ -15,8 +15,27 @@ export interface FormulaReadings {
 	currency?: boolean;
 	/** A number the formula read had comma digit grouping. */
 	grouping?: boolean;
-	/** The first name that is no bookmark nor table reference (`!Undefined Bookmark`). */
+	/** Writes a result without a `\#` picture in the format of the cells read. */
+	text?: (value: number) => string;
+	/** Word's error for the first name that is no bookmark nor table reference. */
 	missing?: string | undefined;
+}
+
+/**
+ * A result in the number format of the cells it read, as Word 16.0.20625 shows it: a dollar
+ * sign gives `$#,##0.00;($#,##0.00)` (more decimals when the result has up to four), digit
+ * grouping gives grouping.
+ */
+function readNumberText(value: number, seen: FormulaReadings): string {
+	const plain = String(Math.abs(value));
+	if (/e/i.test(plain)) return String(value);
+	const places = plain.split('.')[1]?.length ?? 0;
+	const decimals = Math.max(seen.currency ? 2 : 0, places > 4 ? 2 : places);
+	const [whole = '0', fraction] = Math.abs(value).toFixed(decimals).split('.');
+	const grouped = whole.replace(/\B(?=(\d{3})+$)/g, ',');
+	const number = fraction ? `${grouped}.${fraction}` : grouped;
+	if (seen.currency) return value < 0 ? `($${number})` : `$${number}`;
+	return value < 0 ? `-${number}` : number;
 }
 
 /**
@@ -68,6 +87,7 @@ function noteFormat(text: string, seen: FormulaReadings | undefined) {
 	if (!match) return;
 	if (/^[-+(]?\$/.test(text.trim())) seen.currency = true;
 	if (/\d,\d{3}/.test(match[3]!)) seen.grouping = true;
+	if (seen.currency || seen.grouping) seen.text ??= (value) => readNumberText(value, seen);
 }
 
 /** The first grid column of each cell of a row. */
@@ -229,7 +249,7 @@ function bookmarkNumbers(
 		// A name no bookmark has is an error in Word, shown in capitals (measured, Word 16.0.20625).
 		// Table words and cell names outside a table are not bookmark names, so they stay unread.
 		if (value === undefined && seen && !names!.has(name.toLowerCase()) && !RESERVED.test(name))
-			seen.missing ??= name.toUpperCase();
+			seen.missing ??= `!Undefined Bookmark, ${name.toUpperCase()}`;
 		return value === undefined ? undefined : [value];
 	};
 }
