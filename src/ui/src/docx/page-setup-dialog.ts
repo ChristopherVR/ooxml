@@ -83,16 +83,16 @@ export function createPageSetupDialog(host: PageSetupHost): FormatDialog {
 	element.replaceChildren();
 
 	const values = (): PageSetupValues => ({
-		topIn: Number(top.value),
-		bottomIn: Number(bottom.value),
-		leftIn: Number(left.value),
-		rightIn: Number(right.value),
-		gutterIn: Number(gutter.value),
-		headerIn: Number(header.value),
-		footerIn: Number(footer.value),
+		topIn: top.valueAsNumber,
+		bottomIn: bottom.valueAsNumber,
+		leftIn: left.valueAsNumber,
+		rightIn: right.valueAsNumber,
+		gutterIn: gutter.valueAsNumber,
+		headerIn: header.valueAsNumber,
+		footerIn: footer.valueAsNumber,
 		orientation: orientation.value === 'landscape' ? 'landscape' : 'portrait',
-		widthIn: Number(width.value),
-		heightIn: Number(height.value),
+		widthIn: width.valueAsNumber,
+		heightIn: height.valueAsNumber,
 	});
 	const say = (problem: PageSetupProblem | null) => {
 		message.textContent = problem ? MESSAGES[problem] : '';
@@ -112,7 +112,13 @@ export function createPageSetupDialog(host: PageSetupHost): FormatDialog {
 		validate();
 	});
 	const syncPreset = () => {
-		size.value = presetOf(values()) ?? 'custom';
+		const hasPaperSize = [width, height].every(
+			(input) =>
+				Number.isFinite(input.valueAsNumber) &&
+				!input.validity.rangeUnderflow &&
+				!input.validity.rangeOverflow,
+		);
+		size.value = (hasPaperSize ? presetOf(values()) : null) ?? 'custom';
 		validate();
 	};
 	width.addEventListener('input', syncPreset);
@@ -127,8 +133,9 @@ export function createPageSetupDialog(host: PageSetupHost): FormatDialog {
 		host.restoreFocus();
 	};
 	const submit = () => {
-		if (validatePageSetup(values())) return;
-		host.apply(values());
+		const settings = values();
+		if (validatePageSetup(settings)) return;
+		host.apply(settings);
 		hide();
 	};
 	cancel.addEventListener('click', hide);

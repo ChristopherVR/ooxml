@@ -2368,6 +2368,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Editing and behaviour
 
+- [x] **P2** Word's Page Setup could silently save a cleared margin as zero. The
+      [custom margins workflow](https://support.microsoft.com/en-us/word/create-custom-margins)
+      now distinguishes a missing measurement from an explicit zero. Invalid paper dimensions
+      show the same validation notice rather than interrupting the paper preset control.
+      Evidence: `e2e/docx/page-setup-values.spec.ts` on all six bindings.
+
 - [ ] **P1** Mail merge: the headless engine (`ooxml-core/docx/mail-merge`,
       `docs/docx/dev/mail-merge.md`) reads CSV, TSV, `.xlsx` and host-supplied recipients, filters and
       sorts them, evaluates MERGEFIELD, NEXT, NEXTIF, SKIPIF, MERGEREC, MERGESEQ, ASK, FILLIN and
