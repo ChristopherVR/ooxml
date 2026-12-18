@@ -11,7 +11,7 @@ import { mountThemes } from './themes.js';
 import { settings } from './settings.js';
 import { mountProfile } from './profile.js';
 import { documentDatabase } from './profile-state.js';
-import { renderLibrary, toggleFavourite } from './home.js';
+import { renderLibrary, setFavourite } from './home.js';
 import { product, mountProduct, suiteBase } from './product.js';
 import { mountFileActions } from './file-actions.js';
 import { mountDiskSearch } from './disk-search.js';
@@ -707,14 +707,13 @@ document.addEventListener('click', (event) => {
 	}
 	if (b.dataset.favourite) {
 		try {
-			toggleFavourite(b.dataset.favourite);
+			setFavourite(b.dataset.favourite, b.getAttribute('aria-pressed') !== 'true');
 		} catch (cause) {
-			if (cause?.name !== 'AbortError')
-				reportSuiteError(
-					new Error('Could not save the favourite change. Try selecting the star again.', {
-						cause,
-					}),
-				);
+			reportSuiteError(
+				new Error('Could not save the favourite change. Try selecting the star again.', {
+					cause,
+				}),
+			);
 			return;
 		}
 		renderFiles();

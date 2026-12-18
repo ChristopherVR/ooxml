@@ -4,26 +4,31 @@ import { icon } from './icons.js';
 import { cloudProviderLabel } from './cloud-files.js';
 
 const key = () => `suite-favourites-${currentProfile().id}`;
-function favourites() {
+function readFavourites() {
+	const raw = localStorage.getItem(key());
+	if (raw === null) return new Set();
+	const items = JSON.parse(raw);
+	if (!Array.isArray(items)) throw new Error('Invalid favourites list.');
+	return new Set(items);
+}
+function displayedFavourites() {
 	try {
-		const items = JSON.parse(localStorage.getItem(key()));
-		return new Set(Array.isArray(items) ? items : []);
+		return readFavourites();
 	} catch {
+		// Home can still show documents when the preference store is unavailable.
 		return new Set();
 	}
 }
-export function toggleFavourite(id) {
-	const items = favourites();
-	if (items.has(id)) {
-		items.delete(id);
-	} else {
-		items.add(id);
-	}
+export function setFavourite(id, selected) {
+	// Never use the display fallback for a write: it could erase the existing list.
+	const items = readFavourites();
+	if (selected) items.add(id);
+	else items.delete(id);
 	localStorage.setItem(key(), JSON.stringify([...items]));
 }
 export function renderLibrary(files, filter) {
 	const query = $('search').value.toLowerCase();
-	const saved = favourites();
+	const saved = displayedFavourites();
 	const rows = files
 		.filter(
 			(d) =>

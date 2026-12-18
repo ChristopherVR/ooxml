@@ -30,7 +30,7 @@ Local profiles are organizational conveniences, not authentication or authorizat
 - If Office cannot read or save a selected file, Office errors tells you to choose the file again. Office still imports the other selected files. Unsupported file types are reported before saving. For Word 97–2003 .doc files, keep the original and save a separate .docx copy in Word, or .docm if you need to keep macros. Home does not convert .doc files.
 - If opening a saved workspace file is interrupted, Office errors tells you to reopen it from Home without removing the file.
 - Connected-folder search keeps the files it could read and reports both a scan limit and skipped items if both affect the results. A complete refresh clears the warnings.
-- If Office cannot save a favourite, the star stays unchanged and Office errors tells you to try the star again.
+- If Office cannot read or save the favourites list when you select a star, existing favourites stay saved. Office errors tells you to try the star again.
 - Version history keeps download errors in the dialog, including an interrupted local storage read. Retry downloads the same earlier version without changing the current document.
 - Share a local document reference in Teams, reopen it in its existing editor and return to the captured channel. Local channel links point to the same saved document. Download actions are intercepted by the host so they return file bytes, not the launcher HTML. Pinned file tabs use the same opening contract.
 - With a configured Teams server, upload through its authenticated storage endpoint and save edited documents as new channel copies. Existing remote attachments are imported as local copies; they are never silently overwritten.

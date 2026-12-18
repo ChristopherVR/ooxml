@@ -51,3 +51,82 @@ test('a failed favourite change keeps the star unchanged and can be retried', as
 	await expect(add).toHaveAttribute('aria-pressed', 'false');
 	await expect(errors).toBeHidden();
 });
+
+for (const errorName of ['UnknownError', 'AbortError']) {
+	test(`a failed favourite-list read preserves existing stars and permits retry (${errorName})`, async ({
+		page,
+	}) => {
+		await openHome(page);
+		for (let i = 0; i < 2; i++) {
+			await page.locator('[data-create="docx"]').click();
+			await expect(page.locator('.document-host:not([hidden])')).toBeVisible();
+			await page.locator('#tabs [data-home]').click();
+		}
+		const first = page.getByRole('button', {
+			name: 'Add to favourites: Document 1.docx',
+			exact: true,
+		});
+		const second = page.getByRole('button', {
+			name: 'Add to favourites: Document 2.docx',
+			exact: true,
+		});
+		const prior = page.getByRole('button', {
+			name: 'Remove from favourites: Document 1.docx',
+			exact: true,
+		});
+		await first.click();
+		await expect(prior).toHaveAttribute('aria-pressed', 'true');
+		const savedList = () =>
+			page.evaluate(() => {
+				const key = Object.keys(localStorage).find((key) => key.startsWith('suite-favourites-'));
+				return key && localStorage.getItem(key);
+			});
+		const before = await savedList();
+		expect(before).toBeTruthy();
+		await page.evaluate((name) => {
+			const read = Storage.prototype.getItem;
+			Storage.prototype.getItem = function (key) {
+				if (this === localStorage && key.startsWith('suite-favourites-')) {
+					Storage.prototype.getItem = read;
+					throw new DOMException('Test read interruption', name);
+				}
+				return read.call(this, key);
+			};
+		}, errorName);
+		await second.click();
+		await expect.poll(savedList).toBe(before);
+		await expect(
+			page.getByRole('region', { name: 'Office errors' }).getByRole('listitem'),
+		).toHaveText('Could not save the favourite change. Try selecting the star again.');
+		await page.reload();
+		await expect(prior).toHaveAttribute('aria-pressed', 'true');
+		await expect(second).toHaveAttribute('aria-pressed', 'false');
+		await second.click();
+		await page.reload();
+		await expect(page.getByRole('button', { name: /^Remove from favourites:/u })).toHaveCount(2);
+	});
+}
+
+test('selecting an unrefreshed star keeps the choice already made in another tab', async ({
+	page,
+	context,
+}) => {
+	await openHome(page);
+	await page.locator('[data-create="docx"]').click();
+	await expect(page.locator('.document-host:not([hidden])')).toBeVisible();
+	await page.locator('#tabs [data-home]').click();
+	const second = await context.newPage();
+	await openHome(second);
+	const add = /^Add to favourites:/u;
+	const remove = /^Remove from favourites:/u;
+	await expect(second.getByRole('button', { name: add })).toHaveAttribute('aria-pressed', 'false');
+	await page.getByRole('button', { name: add }).click();
+	await expect(page.getByRole('button', { name: remove })).toHaveAttribute('aria-pressed', 'true');
+	await second.getByRole('button', { name: add }).click();
+	await expect(second.getByRole('button', { name: remove })).toHaveAttribute(
+		'aria-pressed',
+		'true',
+	);
+	await page.reload();
+	await expect(page.getByRole('button', { name: remove })).toHaveAttribute('aria-pressed', 'true');
+});
