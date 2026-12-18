@@ -353,7 +353,10 @@ export interface Comment extends CommentMessage {
 	/** Formatted runs and pronunciation guides on a legacy note. */
 	richText?: RichTextRun[];
 	phonetic?: PhoneticText;
-	/** Legacy note box, relative to its owner so it moves with a copied note. */
+	/**
+	 * Legacy note box, relative to its owner so it moves with a copied note. An empty `anchor`
+	 * means the note has no saved box yet (Show/Hide Note on a new note): the writer places it.
+	 */
 	noteBox?: { anchor: number[]; visible: boolean; move: boolean; size: boolean };
 	/** Source person records needed by this thread, also carried by clipboard and collaboration. */
 	threadedPersons?: Record<string, string>;

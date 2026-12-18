@@ -148,7 +148,7 @@ export const commentSpec: PartSpec<Comment> = {
 			const box = raw.noteBox;
 			if (
 				isRecord(box) &&
-				validNoteAnchor(box.anchor) &&
+				(validNoteAnchor(box.anchor) || (Array.isArray(box.anchor) && box.anchor.length === 0)) &&
 				typeof box.visible === 'boolean' &&
 				typeof box.move === 'boolean' &&
 				typeof box.size === 'boolean'

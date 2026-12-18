@@ -1,5 +1,5 @@
 import { formatAddress, type CellAddress, type Comment, type Worksheet } from 'ooxml-core/xlsx';
-import type { EditorContext } from 'ooxml-core/xlsx/ui';
+import { sheetLocked, target, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { h } from './dom';
 import type { GridView } from './grid-view';
 
@@ -10,17 +10,33 @@ const activeSheet = (ctx: EditorContext) => ctx.workbook()?.sheets[ctx.activeShe
 
 export const isNote = (comment: Comment): boolean => comment.replies === undefined;
 
+const noteShown = (comment: Comment) => comment.noteBox?.visible === true;
+
+/** Whether every note of the sheet is shown: saved with the workbook, or pinned for viewing. */
 export function allNotesShown(ctx: EditorContext): boolean {
 	const sheet = activeSheet(ctx);
-	return sheet !== undefined && (showAll.get(ctx)?.has(sheet) ?? false);
+	if (!sheet) return false;
+	if (showAll.get(ctx)?.has(sheet)) return true;
+	const notes = sheet.comments.filter(isNote);
+	return notes.length > 0 && notes.every(noteShown);
 }
 
+/** Notes can be saved as shown only where the workbook can be edited; elsewhere the view pins them. */
+const canSaveVisibility = (ctx: EditorContext): boolean =>
+	!ctx.readOnly() && !sheetLocked(ctx, 'objects');
+
+/** Show All Notes: shows or hides every note of the sheet (saved, undoable), or pins them in a view that cannot edit. */
 export function toggleAllNotes(ctx: EditorContext): void {
 	const sheet = activeSheet(ctx);
 	if (!sheet) return;
+	const shown = allNotesShown(ctx);
 	let sheets = showAll.get(ctx);
 	if (!sheets) showAll.set(ctx, (sheets = new WeakSet()));
-	if (sheets.has(sheet)) sheets.delete(sheet);
+	const t = target(ctx);
+	if (t && canSaveVisibility(ctx)) {
+		sheets.delete(sheet);
+		t.session.setNotesVisible(t.sheet, !shown);
+	} else if (shown) sheets.delete(sheet);
 	else sheets.add(sheet);
 	navigated.delete(ctx);
 	ctx.grid()?.invalidate();
@@ -29,19 +45,29 @@ export function toggleAllNotes(ctx: EditorContext): void {
 
 const noteKey = (at: CellAddress) => `${at.row}:${at.col}`;
 
-/** Whether the note at `at` was pinned open by Show/Hide Note (a view setting, not saved). */
+/** Whether the note at `at` is shown by Show/Hide Note (saved with the workbook, or pinned for viewing). */
 export function notePinned(ctx: EditorContext, sheet: Worksheet, at: CellAddress): boolean {
-	return pinned.get(ctx)?.get(sheet)?.has(noteKey(at)) ?? false;
+	const note = sheet.comments.find((c) => c.address.row === at.row && c.address.col === at.col);
+	return (
+		(note !== undefined && isNote(note) && noteShown(note)) ||
+		(pinned.get(ctx)?.get(sheet)?.has(noteKey(at)) ?? false)
+	);
 }
 
-/** Show/Hide Note: pins the note at `at` open, or closes it again. */
+/** Show/Hide Note: shows the note at `at` or hides it again, saved and undoable where the workbook can be edited. */
 export function toggleNotePinned(ctx: EditorContext, sheet: Worksheet, at: CellAddress): void {
-	let sheets = pinned.get(ctx);
-	if (!sheets) pinned.set(ctx, (sheets = new WeakMap()));
-	let keys = sheets.get(sheet);
-	if (!keys) sheets.set(sheet, (keys = new Set()));
-	const key = noteKey(at);
-	if (!keys.delete(key)) keys.add(key);
+	const t = target(ctx);
+	if (t && t.ws === sheet && canSaveVisibility(ctx)) {
+		pinned.get(ctx)?.get(sheet)?.delete(noteKey(at));
+		t.session.setNotesVisible(t.sheet, !notePinned(ctx, sheet, at), [at]);
+	} else {
+		let sheets = pinned.get(ctx);
+		if (!sheets) pinned.set(ctx, (sheets = new WeakMap()));
+		let keys = sheets.get(sheet);
+		if (!keys) sheets.set(sheet, (keys = new Set()));
+		const key = noteKey(at);
+		if (!keys.delete(key)) keys.add(key);
+	}
 	ctx.grid()?.invalidate();
 	ctx.requestRender();
 }
@@ -80,9 +106,10 @@ export function installNotePopups(view: GridView): () => void {
 		const selected = navigated.get(ctx);
 		const all = allNotesShown(ctx);
 		const pins = sheet ? pinned.get(ctx)?.get(sheet) : undefined;
-		if (!all && selected?.sheet !== sheet && !pins?.size && !popups.size) return;
+		const saved = sheet?.comments.some((c) => isNote(c) && noteShown(c)) ?? false;
+		if (!all && selected?.sheet !== sheet && !pins?.size && !saved && !popups.size) return;
 		const showing = new Set<string>();
-		if (sheet && (all || selected?.sheet === sheet || pins?.size)) {
+		if (sheet && (all || saved || selected?.sheet === sheet || pins?.size)) {
 			const { rows, cols, frozenRows, frozenCols } = view.visible;
 			const visibleRows = new Set([...rows, ...frozenRows]);
 			const visibleCols = new Set([...cols, ...frozenCols]);
@@ -93,6 +120,7 @@ export function installNotePopups(view: GridView): () => void {
 					!visibleRows.has(at.row) ||
 					!visibleCols.has(at.col) ||
 					(!all &&
+						!noteShown(note) &&
 						!pins?.has(noteKey(at)) &&
 						(selected?.sheet !== sheet || at.row !== selected.at.row || at.col !== selected.at.col))
 				)

@@ -13,7 +13,7 @@ import { joinAdjacent, rangeWithin } from './range-math';
 import { prepareConditionalFormatFormulas } from '../formula/prepare-filterxml';
 import type { ConditionalFormat, Workbook } from '../model';
 import * as annotations from './annotations';
-import { convertNotesToComments } from './note-conversion';
+import { convertNotesToComments, setNotesVisible } from './note-conversion';
 import * as borders from './borders';
 import * as cellShift from './cell-shift';
 import * as values from './cell-values';
@@ -437,6 +437,7 @@ export function createEditSession(
 		setCommentReply: (s, at, index, text, mentions) =>
 			annotations.setCommentReply(ctx, s, at, index, text, mentions),
 		setCommentResolved: (s, at, resolved) => annotations.setCommentResolved(ctx, s, at, resolved),
+		setNotesVisible: (s, visible, at) => setNotesVisible(ctx, s, visible, at),
 		convertNotesToComments: (sheet) => convertNotesToComments(ctx, sheet),
 		setHyperlink: (s, range, link) => annotations.setHyperlink(ctx, s, range, link),
 		addConditionalFormat: (s, cf) => {

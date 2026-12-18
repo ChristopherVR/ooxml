@@ -273,6 +273,11 @@ export interface EditSession {
 		mentions?: readonly CommentMention[],
 	): void;
 	setCommentResolved(sheet: number, at: CellAddress, resolved: boolean): void;
+	/**
+	 * Review > Show/Hide Note and Show All Notes: shows or hides the legacy notes of `sheet` (at
+	 * `at`, or every note) as one undoable step saved with the workbook; returns how many changed.
+	 */
+	setNotesVisible(sheet: number, visible: boolean, at?: readonly CellAddress[]): number;
 	/** Turns the legacy notes of the workbook (or of `sheet`) into threaded comments; returns the count. */
 	convertNotesToComments(sheet?: number): number;
 	setHyperlink(sheet: number, range: CellRange, link: Omit<Hyperlink, 'range'> | undefined): void;

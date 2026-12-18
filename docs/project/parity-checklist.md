@@ -1338,7 +1338,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       six bindings; Convert to Comments reopened by Excel 16 with threaded comments).
 - [ ] **P2** View > Window (New Window, Arrange All, Hide, Unhide, View Side by Side, Switch
       Windows: present but disabled, the editor has one window per workbook). Accessibility rules
-      are not compared with Excel's, Show/Hide Note is not saved, and the Convert to Comments
+      are not compared with Excel's, and the Convert to Comments
       output was not compared with Excel's own command (not reachable through COM).
 
 ## Word
