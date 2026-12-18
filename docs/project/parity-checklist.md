@@ -1191,8 +1191,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and locks, and carries unmodelled drawing siblings through edits. Local module-qualified
       assignments follow a VBA editor rename on buttons and supported DrawingML frames,
       including grouped members and worksheet history.
-- [ ] **P1** External assignments, ActiveX events and actions assigned to the group itself
-      remain unavailable. To change an individual member's assignment, ungroup it first.
+- [ ] **P1** External assignments and ActiveX events remain unavailable. A macro on the group
+      itself cannot be saved: the public schema gives `xdr:grpSp` (CT_GroupShape) no `macro`
+      attribute (only `sp`, `cxnSp`, `pic` and `graphicFrame` have one), so the editor assigns
+      and changes members only; to change an individual member's assignment, ungroup it first.
 - [ ] **P1** Shapes draw no 3-D bevel, extrusion or rotation. PDF export applies no blur or
       soft-edge filter and leaves out reflections (it says so in its notes).
 - [x] **P1** Page Layout view and Page Break Preview copy, cut, paste and undo through the same
