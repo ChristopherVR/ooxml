@@ -208,6 +208,8 @@ async function checkSvelte(inspected, installed) {
 		pathToFileURL(path.join(installed, 'xlsx-svelte-viewer', 'dist', 'runtime.js')).href
 	);
 	for (const [, names, from] of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*'([^']+)'/g)) {
+		// The host's own Svelte, a peer dependency.
+		if (from === 'svelte') continue;
 		assert.equal(from, './runtime.js', 'XlsxEditor.svelte must import its sibling runtime');
 		for (const name of names
 			.split(',')

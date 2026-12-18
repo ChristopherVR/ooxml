@@ -19,7 +19,9 @@ const mounts = new WeakMap<object, object>();
 
 /**
  * Registers a mounted binding. Call the result first on teardown: whoever follows the binding or
- * its element lets go before the room is left, so a remounted editor joins it again.
+ * its element lets go before the room is left. The kit keeps the join of an editor that left as it
+ * was unmounted, but a destroyed binding still has its element, so without this its followers would
+ * say `mounted` and hold its pending edits for good.
  */
 export function trackMount(binding: { readonly element: XlsxEditorElement }): () => void {
 	const { element } = binding;

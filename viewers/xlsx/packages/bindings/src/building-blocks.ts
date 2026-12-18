@@ -1,4 +1,5 @@
-import { deferredHandle, mountEditorSurface, type SurfaceOptions } from './index';
+import { attachState, createStateStore } from 'ooxml-ui/bindings';
+import { deferredHandle, EDITOR_CONTRACT, mountEditorSurface, type SurfaceOptions } from './index';
 import type {
 	SpreadsheetBlockActionId,
 	SpreadsheetBlockAvailability,
@@ -70,6 +71,13 @@ export function createBuildingBlockSession(changed: (state: BuildingBlockState) 
 	let options: BuildingBlockOptions = {};
 	let error: Error | null = null;
 	let wasLoading = false;
+	// The store a component's handle carries too: the state, collaboration and assistant hooks follow
+	// the canvas through mount, unmount and remount with it.
+	const store = createStateStore(EDITOR_CONTRACT.state!);
+	const handle = attachState(
+		deferredHandle(() => binding),
+		store,
+	);
 	const refresh = () => {
 		const loading = binding?.element.loading ?? false;
 		if (loading && !wasLoading) error = null;
@@ -96,12 +104,15 @@ export function createBuildingBlockSession(changed: (state: BuildingBlockState) 
 		currentHost = null;
 		stop?.();
 		stop = undefined;
-		binding?.destroy();
+		const last = binding;
 		binding = undefined;
+		// Before the editor leaves its room, so a join is kept for the next canvas.
+		store.detach();
+		last?.destroy();
 		refresh();
 	};
 	return {
-		handle: deferredHandle(() => binding),
+		handle,
 		mount(host: HTMLElement | null) {
 			if (host && host === currentHost) return;
 			unmount();
@@ -110,6 +121,7 @@ export function createBuildingBlockSession(changed: (state: BuildingBlockState) 
 			binding = mountEditorSurface(host, effective());
 			currentHost = host;
 			stop = binding.subscribe(refresh);
+			store.attach(binding.element);
 			refresh();
 		},
 		update(next: BuildingBlockOptions) {

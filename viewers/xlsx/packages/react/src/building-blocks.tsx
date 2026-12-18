@@ -1,3 +1,4 @@
+import { attachState, createStateStore } from 'ooxml-ui/bindings';
 import { prepareBlock } from '../../bindings/src/block-theme';
 import {
 	createElement,
@@ -11,6 +12,7 @@ import {
 import {
 	mountEditorSurface,
 	deferredHandle,
+	EDITOR_CONTRACT,
 	type SurfaceOptions,
 	type EditorHandle,
 } from '../../bindings/src/index';
@@ -32,6 +34,9 @@ export function useViewerBuildingBlocks(options: BuildingBlockOptions = {}) {
 	const latest = useRef(options);
 	latest.current = options;
 	const binding = useRef<Surface | null>(null);
+	// The store a component's handle carries too: the state, collaboration and assistant hooks follow
+	// the canvas through mount, unmount and remount with it.
+	const [store] = useState(() => createStateStore(EDITOR_CONTRACT.state!));
 	const stop = useRef<(() => void) | undefined>(undefined);
 	const [toolbarProps, setToolbarProps] = useState<SpreadsheetToolbarProps | null>(null);
 	const [loading, setLoading] = useState(false);
@@ -62,8 +67,11 @@ export function useViewerBuildingBlocks(options: BuildingBlockOptions = {}) {
 	const mount = useCallback((host: HTMLDivElement | null) => {
 		stop.current?.();
 		stop.current = undefined;
-		binding.current?.destroy();
+		const last = binding.current;
 		binding.current = null;
+		// Before the editor leaves its room, so a join is kept for the next canvas.
+		store.detach();
+		last?.destroy();
 		if (!host) {
 			setToolbarProps(null);
 			setLoading(false);
@@ -73,6 +81,7 @@ export function useViewerBuildingBlocks(options: BuildingBlockOptions = {}) {
 		lastBytes.current = undefined;
 		binding.current = mountEditorSurface(host, effective());
 		stop.current = binding.current.subscribe(refresh);
+		store.attach(binding.current.element);
 		refresh();
 	}, []);
 	useEffect(() => {
@@ -102,7 +111,15 @@ export function useViewerBuildingBlocks(options: BuildingBlockOptions = {}) {
 				}
 			});
 	}, [options.bytes, mountVersion]);
-	useImperativeHandle(options.handle, () => deferredHandle(() => binding.current), []);
+	useImperativeHandle(
+		options.handle,
+		() =>
+			attachState(
+				deferredHandle(() => binding.current),
+				store,
+			),
+		[],
+	);
 	return {
 		canvasProps: { mount } satisfies CanvasProps,
 		toolbarProps,

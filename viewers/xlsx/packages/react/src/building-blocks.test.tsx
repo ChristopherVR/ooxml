@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { act, createElement, createRef, StrictMode } from 'react';
+import { act, createElement, createRef, memo, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
 	useViewerBuildingBlocks,
@@ -11,6 +11,7 @@ import {
 } from './building-blocks';
 import type { EditorHandle } from '../../bindings/src/index';
 import { mountEditor } from '../../bindings/src/index';
+import { useExcelAssistant, useExcelCollaboration } from '../../bindings/src/react';
 import { createWorkbook, saveXlsx } from '../../core/src/index';
 
 afterEach(() => {
@@ -40,6 +41,50 @@ it('keeps one name box and formula input when their cell keys overlap', async ()
 		binding.destroy();
 	}
 });
+it('the hooks follow a canvas through mount, unmount and remount by its handle', async () => {
+	vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+	const host = document.createElement('div');
+	document.body.append(host);
+	const root = createRoot(host);
+	const handle = createRef<EditorHandle>();
+	const model = createWorkbook();
+	let sharing!: ReturnType<typeof useExcelCollaboration>;
+	let assistant!: ReturnType<typeof useExcelAssistant>;
+	function Host({ show, opened = true }: { show: boolean; opened?: boolean }) {
+		const { canvasProps } = useViewerBuildingBlocks({ workbook: model, canEdit: true, handle });
+		return createElement(
+			'div',
+			null,
+			opened ? createElement(Panel) : null,
+			show ? createElement(SpreadsheetCanvas, canvasProps) : null,
+		);
+	}
+	// Not rendered again with the canvas, so only the handle can tell it what is mounted.
+	const Panel = memo(function Panel() {
+		sharing = useExcelCollaboration(handle);
+		assistant = useExcelAssistant(handle);
+		return null;
+	});
+	const show = (next: boolean) => act(async () => root.render(createElement(Host, { show: next })));
+	const options = { roomId: 'react-blocks' };
+	try {
+		await act(async () => root.render(createElement(Host, { show: true, opened: false })));
+		await show(true);
+		expect(sharing.mounted).toBe(true);
+		await act(() => sharing.join(options));
+		expect(sharing).toMatchObject({ active: true, owner: 'join' });
+		await show(false);
+		expect(sharing).toMatchObject({ mounted: false, active: false });
+		expect(assistant.targets).toEqual([]);
+		await show(true);
+		expect(sharing.mounted).toBe(true);
+		expect(assistant.targets).toHaveLength(1);
+		expect(handle.current!.element.collaboration).toBe(options);
+		expect(sharing.leave()).toBe(true);
+	} finally {
+		await act(async () => root.unmount());
+	}
+}, 30_000);
 it('composes a surface in StrictMode and keeps lifecycle, callbacks and permission reactive', async () => {
 	vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 	const host = document.createElement('div');

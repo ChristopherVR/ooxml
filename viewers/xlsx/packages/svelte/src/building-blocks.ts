@@ -1,4 +1,5 @@
-import { onDestroy } from 'svelte';
+import { handlersWithin } from 'ooxml-ui/bindings/element-state';
+import { onDestroy, untrack } from 'svelte';
 import { fromStore, writable } from 'svelte/store';
 import {
 	createBuildingBlockSession,
@@ -14,12 +15,16 @@ export { toolbarModel, selectReference, runBlockAction } from '../../bindings/sr
 /** Create during component initialization; use $blocks for state and $effect(() => blocks.update(options)). */
 export function createViewerBuildingBlocks(initial: BuildingBlockOptions = {}) {
 	const store = writable(emptyBuildingBlockState());
-	const session = createBuildingBlockSession(store.set);
-	session.update(initial);
+	// Untracked: the canvas reports its last changes while Svelte removes the block it is in, where
+	// Svelte refuses a tracked write to `$state`.
+	const session = createBuildingBlockSession((state) => untrack(() => store.set(state)));
+	const untracked = handlersWithin(untrack);
+	const update = (next: BuildingBlockOptions) => session.update(untracked(next));
+	update(initial);
 	onDestroy(session.destroy);
 	return {
 		subscribe: store.subscribe,
-		update: session.update,
+		update,
 		handle: session.handle,
 		canvasProps: { mount: session.mount },
 		destroy: session.destroy,
