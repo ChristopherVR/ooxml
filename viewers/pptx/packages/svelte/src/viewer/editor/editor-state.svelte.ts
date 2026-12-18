@@ -640,6 +640,14 @@ export class EditorState {
 		this.elementOps.applyElementPatch(id, patch);
 	replaceElement = (id: string, elements: readonly PptxElement[]): void =>
 		this.elementOps.replaceElement(id, elements);
+	applyFormatPatch = (id: string, patch: Partial<PptxElement>): void =>
+		this.elementOps.applyFormatPatch(id, patch);
+	/** {@link patchSelected} for the Format pane: the edit reaches the whole selection. */
+	patchSelectedFormat = (
+		patch:
+			| Partial<PptxElement>
+			| ((element: PptxElement, snapshot?: InlineTextEditSnapshot) => Partial<PptxElement>),
+	): void => this.elementOps.patchSelected(patch, 'selection');
 	patchSelected = (
 		patch:
 			| Partial<PptxElement>

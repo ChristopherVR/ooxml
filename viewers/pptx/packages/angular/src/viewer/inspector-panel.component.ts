@@ -39,6 +39,7 @@ import {
 	sizePositionSections,
 	elementLockTogglePatch,
 	formatSelectionElements,
+	planFormatFanOut,
 	handleLiveColorEvent,
 	isElementLocked,
 	rebuildDrawingShapesIfCleared,
@@ -1095,7 +1096,17 @@ export class InspectorPanelComponent {
 
 	/** Commit a partial-element patch from an advanced sub-panel as one history entry. */
 	protected onPatch(patch: Partial<PptxElement>): void {
-		this.editor.updateElement(this.slideIndex(), this.el().id, patch);
+		this.commitFormat(patch);
+	}
+
+	/**
+	 * Commit an edit of the primary element and, in the same undo step, the
+	 * fields it changed on the rest of the selection (shared `planFormatFanOut`).
+	 */
+	private commitFormat(patch: Partial<PptxElement>): void {
+		const cur = this.el();
+		const others = planFormatFanOut(cur, patch, this.formatElements());
+		this.editor.updateElements(this.slideIndex(), [{ id: cur.id, patch }, ...others]);
 	}
 
 	/** Commit a fully-replaced element (table/chart data editors) as one history entry. */
@@ -1199,6 +1210,10 @@ export class InspectorPanelComponent {
 	protected onGeometryPatch(patch: ElementGeometryPatch): void {
 		const cur = this.el();
 		const slide = this.slideIndex();
+		if (this.formatElements().length > 1) {
+			this.commitFormat(patch as Partial<PptxElement>);
+			return;
+		}
 		if (patch.x !== undefined || patch.y !== undefined) {
 			this.editor.setPosition(slide, cur.id, patch.x ?? cur.x, patch.y ?? cur.y);
 		}
@@ -1217,10 +1232,7 @@ export class InspectorPanelComponent {
 			return;
 		}
 		const clamped = Math.min(1, Math.max(0, val));
-		const cur = this.el();
-		this.editor.updateElement(this.slideIndex(), cur.id, {
-			opacity: clamped,
-		} as Partial<PptxElement>);
+		this.commitFormat({ opacity: clamped } as Partial<PptxElement>);
 	}
 
 	/** The deck's element `id` now: what a colour drag the selection left goes back on. */
@@ -1295,11 +1307,7 @@ export class InspectorPanelComponent {
 
 	private commitFillColor(color: string, ref?: PptxThemeColorRef): void {
 		const cur = this.el();
-		this.editor.updateElement(
-			this.slideIndex(),
-			cur.id,
-			shapeStylePatch(cur, shapeFillChange(color, ref)),
-		);
+		this.commitFormat(shapeStylePatch(cur, shapeFillChange(color, ref)));
 		this.recentColors.push(color);
 	}
 
@@ -1315,7 +1323,7 @@ export class InspectorPanelComponent {
 
 	private commitStrokeColor(color: string, ref?: PptxThemeColorRef): void {
 		const cur = this.el();
-		this.editor.updateElement(this.slideIndex(), cur.id, strokeColorPatch(cur, color, ref));
+		this.commitFormat(strokeColorPatch(cur, color, ref));
 		this.recentColors.push(color);
 	}
 
@@ -1333,11 +1341,7 @@ export class InspectorPanelComponent {
 
 	private commitTextColor(color: string, ref?: PptxThemeColorRef): void {
 		const cur = this.el();
-		this.editor.updateElement(
-			this.slideIndex(),
-			cur.id,
-			textStylePatch(cur, { color, colorRef: ref }),
-		);
+		this.commitFormat(textStylePatch(cur, { color, colorRef: ref }));
 		this.recentColors.push(color);
 	}
 
@@ -1347,38 +1351,22 @@ export class InspectorPanelComponent {
 			return;
 		}
 		const cur = this.el();
-		this.editor.updateElement(
-			this.slideIndex(),
-			cur.id,
-			textFontSizePatch(cur, textFontSizePtToPx(val)),
-		);
+		this.commitFormat(textFontSizePatch(cur, textFontSizePtToPx(val)));
 	}
 
 	protected onBoldToggle(): void {
 		const cur = this.el();
-		this.editor.updateElement(
-			this.slideIndex(),
-			cur.id,
-			textStylePatch(cur, { bold: !this.currentBold() }),
-		);
+		this.commitFormat(textStylePatch(cur, { bold: !this.currentBold() }));
 	}
 
 	protected onItalicToggle(): void {
 		const cur = this.el();
-		this.editor.updateElement(
-			this.slideIndex(),
-			cur.id,
-			textStylePatch(cur, { italic: !this.currentItalic() }),
-		);
+		this.commitFormat(textStylePatch(cur, { italic: !this.currentItalic() }));
 	}
 
 	protected onUnderlineToggle(): void {
 		const cur = this.el();
-		this.editor.updateElement(
-			this.slideIndex(),
-			cur.id,
-			textStylePatch(cur, { underline: !this.currentUnderline() }),
-		);
+		this.commitFormat(textStylePatch(cur, { underline: !this.currentUnderline() }));
 	}
 }
 

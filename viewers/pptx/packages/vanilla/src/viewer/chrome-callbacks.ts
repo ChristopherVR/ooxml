@@ -328,6 +328,8 @@ export function buildChromeCallbacks(
 			setWidth: (width) => deps.setDrawWidth(width),
 		},
 	};
+	/** A Format pane edit reaches the whole selection (see `EditActions.inFormatPane`). */
+	const formatPane = (run: () => void): void => deps.getEditActions().inFormatPane(run);
 	const inspectorHandlers: ChromeOptions['inspectorHandlers'] = {
 		...(deps.formatPane ? { formatPane: deps.formatPane } : {}),
 		selectElement: (id) => deps.selectElement(id),
@@ -369,28 +371,33 @@ export function buildChromeCallbacks(
 		reorderAnimation: (elementId, direction) =>
 			deps.getEditActions().reorderAnimation(elementId, direction),
 		moveAnimation: (elementId, index) => deps.getEditActions().moveAnimation(elementId, index),
-		setGeometry: (patch) => deps.getEditActions().setGeometry(patch),
+		setGeometry: (patch) => formatPane(() => deps.getEditActions().setGeometry(patch)),
 		toggleElementLock: () => deps.getEditActions().toggleElementLock(),
 		setShapeFill: (color, ref, committed) =>
-			deps.getEditActions().setShapeFill(color, ref, committed),
+			formatPane(() => deps.getEditActions().setShapeFill(color, ref, committed)),
 		setShapeStroke: (color, ref, committed) =>
-			deps.getEditActions().setShapeStroke(color, ref, committed),
-		setShapeStrokeWidth: (width) => deps.getEditActions().setShapeStrokeWidth(width),
-		setShapeStyle: (patch) => deps.getEditActions().setShapeStyle(patch),
+			formatPane(() => deps.getEditActions().setShapeStroke(color, ref, committed)),
+		setShapeStrokeWidth: (width) =>
+			formatPane(() => deps.getEditActions().setShapeStrokeWidth(width)),
+		setShapeStyle: (patch) => formatPane(() => deps.getEditActions().setShapeStyle(patch)),
 		liveColor: (target, type, hex) => deps.getEditActions().liveColor(target, type, hex),
 		previewShapeStyle: (patch, target) => deps.getEditActions().previewShapeStyle(patch, target),
 		shapeStyleOf: (id) => deps.getEditActions().shapeStyleOf(id),
 		setShapeType: (shapeType) => deps.getEditActions().setShapeType(shapeType),
 		pushRecentColor: (hex) => deps.getEditActions().pushRecentColor(hex),
 
-		setTextVerticalAlign: (vAlign) => deps.getEditActions().setTextVerticalAlign(vAlign),
-		setTextWrap: (wrap) => deps.getEditActions().setTextWrap(wrap),
-		setAutoFitMode: (mode) => deps.getEditActions().setAutoFitMode(mode),
-		setTextStyle: (patch, selection) => deps.getEditActions().setTextStyle(patch, selection),
+		setTextVerticalAlign: (vAlign) =>
+			formatPane(() => deps.getEditActions().setTextVerticalAlign(vAlign)),
+		setTextWrap: (wrap) => formatPane(() => deps.getEditActions().setTextWrap(wrap)),
+		setAutoFitMode: (mode) => formatPane(() => deps.getEditActions().setAutoFitMode(mode)),
+		setTextStyle: (patch, selection) =>
+			formatPane(() => deps.getEditActions().setTextStyle(patch, selection)),
 
-		setStrokeOpacity: (opacity) => deps.getEditActions().setStrokeOpacity(opacity),
+		setStrokeOpacity: (opacity) =>
+			formatPane(() => deps.getEditActions().setStrokeOpacity(opacity)),
 
-		patchSelectedElement: (patch) => deps.getEditActions().patchSelectedElement(patch),
+		patchSelectedElement: (patch) =>
+			formatPane(() => deps.getEditActions().patchSelectedElement(patch)),
 		setImageEffects: (patch) => deps.getEditActions().setImageEffects(patch),
 		replaceImage: () => void deps.getEditActions().replaceSelectedImage(),
 		resetImage: () => deps.getEditActions().resetSelectedImage(),

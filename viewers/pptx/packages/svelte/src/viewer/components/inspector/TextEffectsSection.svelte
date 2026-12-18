@@ -35,7 +35,7 @@
 	const bevels: readonly string[] = ['none', 'circle', 'relaxedInset', 'coolSlant', 'angle', 'softRound', 'convex'];
 
 	function patch(next: Partial<TextStyle>): void {
-		editor.patchSelected({ textStyle: { ...style, ...next } } as Partial<PptxElement>);
+		editor.patchSelectedFormat({ textStyle: { ...style, ...next } } as Partial<PptxElement>);
 	}
 	/**
 	 * Shadow, glow and reflection are run properties (`a:rPr/a:effectLst`), and a run is painted
@@ -43,7 +43,7 @@
 	 * React's inspector applies them), or the slide would not show them.
 	 */
 	function patchRuns(next: Partial<TextStyle>): void {
-		editor.patchSelected(applyTextStyleUpdate(el, next, null).patch);
+		editor.patchSelectedFormat(applyTextStyleUpdate(el, next, null).patch);
 	}
 	/** Tick or untick one effect with the shared section's defaults (what every binding writes). */
 	function toggleEffect(id: 'shadow' | 'glow' | 'reflection', on: boolean): void {

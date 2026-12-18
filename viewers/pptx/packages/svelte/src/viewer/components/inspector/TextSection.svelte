@@ -60,14 +60,14 @@
 
 	/** A swatch or recent-colour pick: one committed edit. */
 	function commitTextColor(hex: string, ref?: PptxThemeColorRef): void {
-		editor.patchSelected(setTextColorPatch(el, hex, ref));
+		editor.patchSelectedFormat(setTextColorPatch(el, hex, ref));
 		editor.recordRecentColor(hex);
 	}
 	function commitTextColorTheme(commit: ThemeColorPickerCommit): void {
 		commitTextColor(commit.hex, commit.ref);
 	}
 	function patchText(next: Partial<TextStyle>): void {
-		editor.patchSelected(textStylePatch(el, next));
+		editor.patchSelectedFormat(textStylePatch(el, next));
 	}
 </script>
 

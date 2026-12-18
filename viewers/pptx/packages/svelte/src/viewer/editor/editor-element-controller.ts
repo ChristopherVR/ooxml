@@ -2,6 +2,7 @@ import type { ElementBoxPatch } from 'ooxml-ui/pptx';
 import {
 	cloneElementForPaste,
 	inlineListBodyText,
+	planFormatFanOut,
 	replaceElementInList,
 	updateSlideNotes,
 	updateElementInTree,
@@ -115,6 +116,25 @@ export class EditorElementController {
 		this.#editor.commitChange();
 	}
 
+	/**
+	 * {@link applyElementPatch} for an edit made in the Format pane: the fields it
+	 * changed on `id` also reach the rest of the selection that supports them,
+	 * in the same undo step.
+	 */
+	applyFormatPatch(id: string, patch: Partial<PptxElement>): void {
+		const primary = this.#editor.elementById(id);
+		if (!this.#editor.editable || !primary) {
+			return;
+		}
+		const others = planFormatFanOut(primary, patch, this.#editor.selectedElements);
+		this.#editor.pushHistory();
+		this.#editor.replaceActiveElements(this.#patched(id, patch));
+		for (const other of others) {
+			this.#editor.replaceActiveElements(this.#patched(other.id, other.patch));
+		}
+		this.#editor.commitChange();
+	}
+
 	patchSelected(
 		build:
 			| Partial<PptxElement>
@@ -122,6 +142,7 @@ export class EditorElementController {
 					element: PptxElement,
 					snapshot?: import('ooxml-ui/pptx').InlineTextEditSnapshot,
 			  ) => Partial<PptxElement>),
+		scope: 'primary' | 'selection' = 'primary',
 	): void {
 		const id = this.#editor.selectedElementId;
 		const element = this.#editor.selectedElement;
@@ -165,7 +186,11 @@ export class EditorElementController {
 			}
 			patch = { ...patch, text, textSegments: segments } as Partial<PptxElement>;
 		}
-		this.applyElementPatch(id, patch);
+		if (scope === 'selection') {
+			this.applyFormatPatch(id, patch);
+		} else {
+			this.applyElementPatch(id, patch);
+		}
 	}
 
 	insertElement(element: PptxElement): string | null {

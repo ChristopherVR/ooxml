@@ -30,6 +30,7 @@ import { getActiveElements } from './editor-active-elements';
 import type { AnimationActions } from './editor-animation-actions';
 import { createAnimationActions } from './editor-animation-actions';
 import { createApplyToSelected } from './editor-apply-to-selected';
+import type { FormatFanOutScope } from './editor-apply-to-selected';
 import type { ArrangeActions } from './editor-arrange-actions';
 import { createArrangeActions } from './editor-arrange-actions';
 import type { SlideBackgroundActions } from './editor-background-actions';
@@ -139,6 +140,11 @@ export interface EditActions
 	pushRecentColor(hex: string): void;
 	/** Commit an inspector geometry edit (X/Y/W/H/rotation). */
 	setGeometry(patch: GeometryPatch): void;
+	/**
+	 * Run a Format pane edit so the fields it changes on the primary element also
+	 * reach the rest of the selection, in the same undo step.
+	 */
+	inFormatPane(run: () => void): void;
 	insert(
 		kind: InsertKind,
 		shapeType?: ShapePresetType,
@@ -201,7 +207,8 @@ export interface EditActionsDeps {
  */
 export function createEditActions(deps: EditActionsDeps): EditActions {
 	const { doc, store, ops } = deps;
-	const applyToSelected = createApplyToSelected(store, ops);
+	const fanOut: FormatFanOutScope = { active: false };
+	const applyToSelected = createApplyToSelected(store, ops, fanOut);
 	const deckActions = createDeckActions({ store, ops, getHandler: deps.getHandler });
 
 	/** Append a freshly-built element to the current slide, selected. */
@@ -225,6 +232,15 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 
 	return {
 		insertElement,
+		inFormatPane(run) {
+			const previous = fanOut.active;
+			fanOut.active = true;
+			try {
+				run();
+			} finally {
+				fanOut.active = previous;
+			}
+		},
 		...createTextActions(store, applyToSelected, deps.getListConversionScope),
 		...createArrangeActions({ store, ops, applyToSelected }),
 		...createClipboardActions({ store, ops }),

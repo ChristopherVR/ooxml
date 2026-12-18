@@ -888,7 +888,7 @@ const noopClose = (): void => undefined;
 										<pptx-slide-default-inspector
 											[slideIndex]="activeSlideIndex()"
 											[canEdit]="canEdit()"
-											[selectedElement]="selectedElement()"
+											[selectedElement]="primarySelectedElement()"
 											[comments]="activeComments()"
 											[modernCommentAuthors]="loader.modernCommentAuthors()"
 										/>

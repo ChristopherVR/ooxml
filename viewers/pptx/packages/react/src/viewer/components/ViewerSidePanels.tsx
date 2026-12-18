@@ -1,5 +1,13 @@
 import type { SlideSizeEmu, SlideSizeRescaleMode } from 'ooxml-ui/pptx';
-import { isPanelVisible, scaleSlidesForSizeChange, slideSizeToCanvasPx } from 'ooxml-ui/pptx';
+import {
+	formatSelectionElements,
+	isPanelVisible,
+	planFormatFanOut,
+	planStyleFanOut,
+	scaleSlidesForSizeChange,
+	slideSizeToCanvasPx,
+} from 'ooxml-ui/pptx';
+import type { FormatFanOutEntry } from 'ooxml-ui/pptx';
 import type { PptxAiBridge, PptxAiConfig } from 'ooxml-ui/pptx/ai';
 import type { PptxAiAssistant } from 'ooxml-ui/pptx/ai/host';
 /**
@@ -127,6 +135,15 @@ export function ViewerSidePanels(props: ViewerSidePanelsProps) {
 	});
 
 	const effectiveSlide = mode === 'master' ? masterPseudoSlide : activeSlide;
+	// An edit in the Format pane reaches every selected element that supports the
+	// field (the primary through its own handler, the rest here), as one undo step.
+	const writeOthers = (entries: readonly FormatFanOutEntry[]): void => {
+		for (const entry of entries) {
+			ops.updateElementById(entry.id, entry.patch);
+		}
+	};
+	const formatSelection = (): PptxElement[] =>
+		formatSelectionElements(selectedElement, s.effectiveSelectedIds, effectiveSlide?.elements);
 	const customization = useViewerCustomizationContext();
 	const inspectorOpen =
 		(mode === 'edit' || mode === 'master') &&
@@ -159,9 +176,24 @@ export function ViewerSidePanels(props: ViewerSidePanelsProps) {
 				commentAuthors={s.modernCommentAuthors}
 				onSetSidebarPanelMode={s.setSidebarPanelMode}
 				onClose={() => s.setIsInspectorPaneOpen(false)}
-				onUpdateElementStyle={ops.updateSelectedShapeStyle}
-				onUpdateTextStyle={ops.updateSelectedTextStyle}
-				onUpdateElement={ops.updateSelectedElement}
+				onUpdateElementStyle={(updates) => {
+					ops.updateSelectedShapeStyle(updates);
+					if (selectedElement) {
+						writeOthers(planStyleFanOut('shapeStyle', updates, selectedElement, formatSelection()));
+					}
+				}}
+				onUpdateTextStyle={(updates) => {
+					ops.updateSelectedTextStyle(updates);
+					if (selectedElement) {
+						writeOthers(planStyleFanOut('textStyle', updates, selectedElement, formatSelection()));
+					}
+				}}
+				onUpdateElement={(patch) => {
+					ops.updateSelectedElement(patch);
+					if (selectedElement) {
+						writeOthers(planFormatFanOut(selectedElement, patch, formatSelection()));
+					}
+				}}
 				onPreviewElement={(id, patch) =>
 					history.withoutUndoStep(() => ops.updateElementById(id, patch))
 				}

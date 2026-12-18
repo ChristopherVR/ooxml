@@ -37,17 +37,17 @@
 			return;
 		}
 		const reader = new FileReader();
-		reader.onload = () => editor.patchSelected(replacePicturePatch(String(reader.result)) as Partial<PptxElement>);
+		reader.onload = () => editor.patchSelectedFormat(replacePicturePatch(String(reader.result)) as Partial<PptxElement>);
 		reader.readAsDataURL(file);
 	}
 	function resetImage(): void {
 		if (resetPictureEnabled) {
-			editor.patchSelected(imageResetPatch());
+			editor.patchSelectedFormat(imageResetPatch());
 		}
 	}
 	function resetCrop(): void {
 		if (croppable) {
-			editor.patchSelected(cropResetPatch());
+			editor.patchSelectedFormat(cropResetPatch());
 		}
 	}
 </script>
@@ -58,7 +58,7 @@
 	sections={PICTURE_ADJUSTMENT_SECTIONS}
 	target={el}
 	disabled={!editor.editable}
-	onpatch={(patch) => editor.patchSelected(patch)}
+	onpatch={(patch) => editor.patchSelectedFormat(patch)}
 />
 <InspectorFields
 	sections={PICTURE_CROP_SECTIONS}
@@ -66,7 +66,7 @@
 	disabled={!croppable}
 	onpatch={(patch) => {
 		if (croppable) {
-			editor.patchSelected(patch);
+			editor.patchSelectedFormat(patch);
 		}
 	}}
 />
@@ -77,16 +77,16 @@
 	sections={PICTURE_ARTISTIC_SECTIONS}
 	target={el}
 	disabled={!editor.editable}
-	onpatch={(patch) => editor.patchSelected(patch)}
+	onpatch={(patch) => editor.patchSelectedFormat(patch)}
 />
 <InspectorFields
 	sections={PICTURE_EFFECT_SECTIONS}
 	target={el}
 	disabled={!editor.editable}
-	onpatch={(patch) => editor.patchSelected(patch)}
+	onpatch={(patch) => editor.patchSelectedFormat(patch)}
 	oncolorcommit={(hex) => editor.recordRecentColor(hex)}
 />
-<div class="pptx-svelte-duotone"><span>{t('pptx.image.duotonePresets')}</span>{#each DUOTONE_PRESETS as preset}<button type="button" data-testid="picture-duotone-preset" title={t(preset.labelKey)} aria-label={t(preset.labelKey)} disabled={!editor.editable} style={`--shadow:${preset.shadow};--highlight:${preset.highlight}`} onclick={() => editor.patchSelected(pictureDuotonePresetPatch(el, preset))}></button>{/each}</div>
+<div class="pptx-svelte-duotone"><span>{t('pptx.image.duotonePresets')}</span>{#each DUOTONE_PRESETS as preset}<button type="button" data-testid="picture-duotone-preset" title={t(preset.labelKey)} aria-label={t(preset.labelKey)} disabled={!editor.editable} style={`--shadow:${preset.shadow};--highlight:${preset.highlight}`} onclick={() => editor.patchSelectedFormat(pictureDuotonePresetPatch(el, preset))}></button>{/each}</div>
 
 <style>
 	.pptx-svelte-duotone{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:10px}.pptx-svelte-duotone>span{width:100%;color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));font-size:10px}.pptx-svelte-duotone button{width:24px;height:24px;border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:50%;background:linear-gradient(135deg,var(--shadow) 50%,var(--highlight) 50%);color:inherit}

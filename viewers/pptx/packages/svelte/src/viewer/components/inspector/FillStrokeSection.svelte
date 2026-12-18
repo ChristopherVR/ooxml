@@ -46,12 +46,12 @@
 	);
 
 	function commitStroke(hex: string): void {
-		editor.patchSelected(setStrokeColorPatch(el, hex, undefined));
+		editor.patchSelectedFormat(setStrokeColorPatch(el, hex, undefined));
 		editor.recordRecentColor(hex);
 	}
 
 	function commitStrokeTheme(commit: ThemeColorPickerCommit): void {
-		editor.patchSelected(setStrokeColorPatch(el, commit.hex, commit.ref));
+		editor.patchSelectedFormat(setStrokeColorPatch(el, commit.hex, commit.ref));
 		editor.recordRecentColor(commit.hex);
 	}
 
@@ -60,7 +60,7 @@
 	);
 
 	function patchLine(patch: Partial<ShapeStyle>): void {
-		editor.patchSelected(shapeQuickStylePatch(el, patch));
+		editor.patchSelectedFormat(shapeQuickStylePatch(el, patch));
 	}
 </script>
 

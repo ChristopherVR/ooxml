@@ -20,7 +20,7 @@
 	const shapeStyle = $derived(hasShapeProperties(el) ? el.shapeStyle : undefined);
 
 	function onpatch(patch: Partial<ShapeStyle>): void {
-		editor.patchSelected(shapeQuickStylePatch(el, patch));
+		editor.patchSelectedFormat(shapeQuickStylePatch(el, patch));
 	}
 
 	/** The shape style of element `id` now: what a drag the selection left is put back on. */

@@ -37,7 +37,7 @@
 	}
 
 	function commit(patch: ElementGeometryPatch): void {
-		editor.applyElementPatch(el.id, patch as Partial<PptxElement>);
+		editor.applyFormatPatch(el.id, patch as Partial<PptxElement>);
 	}
 
 	// Shared decides both what reads as "locked" and what the toggle writes, so
@@ -45,7 +45,7 @@
 	const isLocked = $derived(isElementLocked(el));
 
 	function toggleLock(): void {
-		editor.applyElementPatch(el.id, { locks: elementLockTogglePatch(!isLocked) } as Partial<PptxElement>);
+		editor.applyFormatPatch(el.id, { locks: elementLockTogglePatch(!isLocked) } as Partial<PptxElement>);
 	}
 </script>
 

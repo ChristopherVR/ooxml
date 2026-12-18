@@ -397,6 +397,22 @@ export class EditorStateService {
 		);
 	}
 
+	/** Patch several elements of one slide as a single undo step (a multi-selection edit). */
+	updateElements(
+		slideIndex: number,
+		entries: readonly { readonly id: string; readonly patch: Partial<PptxElement> }[],
+	): void {
+		if (entries.length === 0) {
+			return;
+		}
+		this.commit(this.t('pptx.undoAction.edit'), slideIndex, (els) =>
+			entries.reduce<PptxElement[]>(
+				(acc, entry) => updateElementById(acc, entry.id, entry.patch),
+				[...els],
+			),
+		);
+	}
+
 	replaceElement(slideIndex: number, id: string, elements: readonly PptxElement[]): void {
 		if (elements.length === 0) {
 			return;

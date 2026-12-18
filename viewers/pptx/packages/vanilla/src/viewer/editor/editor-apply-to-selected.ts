@@ -1,4 +1,9 @@
-import { inlineListBodyText, updateTextSegmentStyle } from 'ooxml-ui/pptx';
+import {
+	formatSelectionElements,
+	inlineListBodyText,
+	planFormatFanOut,
+	updateTextSegmentStyle,
+} from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
 
@@ -20,7 +25,20 @@ export type ApplyToSelected = (
 	) => Partial<PptxElement>,
 ) => void;
 
-export function createApplyToSelected(store: Store<ViewerState>, ops: EditorOps): ApplyToSelected {
+/**
+ * Whether an edit also reaches the rest of a multi-selection. The Format pane
+ * turns it on around its handlers (see `EditActions.inFormatPane`); the ribbon
+ * and every other caller edit the primary element only.
+ */
+export interface FormatFanOutScope {
+	active: boolean;
+}
+
+export function createApplyToSelected(
+	store: Store<ViewerState>,
+	ops: EditorOps,
+	scope: FormatFanOutScope = { active: false },
+): ApplyToSelected {
 	return (build) => {
 		const state = store.get();
 		const id = state.selectedElementId;
@@ -62,12 +80,26 @@ export function createApplyToSelected(store: Store<ViewerState>, ops: EditorOps)
 			}
 			patch = { ...patch, text, textSegments: segments } as Partial<PptxElement>;
 		}
+		const active = getActiveElements(state);
+		const others = scope.active
+			? new Map(
+					planFormatFanOut(
+						el,
+						patch,
+						formatSelectionElements(el, state.selectedElementIds, active),
+					).map((entry) => [entry.id, entry.patch]),
+				)
+			: new Map<string, Partial<PptxElement>>();
 		ops.pushHistory();
 		store.set(
 			replaceActiveElements(
 				state,
-				getActiveElements(state).map((element) =>
-					element.id === id ? ({ ...element, ...patch } as PptxElement) : element,
+				active.map((element) =>
+					element.id === id
+						? ({ ...element, ...patch } as PptxElement)
+						: others.has(element.id)
+							? ({ ...element, ...others.get(element.id) } as PptxElement)
+							: element,
 				),
 			),
 		);

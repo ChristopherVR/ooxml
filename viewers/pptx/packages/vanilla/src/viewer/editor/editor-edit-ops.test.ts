@@ -299,3 +299,41 @@ describe('createEditActions recent colours for shape fill and outline', () => {
 		expect(store.get().presentationProperties.mruColors ?? []).toStrictEqual([]);
 	});
 });
+
+describe('createEditActions Format pane multi-selection', () => {
+	const fillOf = (store: ReturnType<typeof setup>['store'], id: string) =>
+		(elementById(store, id) as PptxElement & { shapeStyle: { fillColor?: string } }).shapeStyle
+			.fillColor;
+
+	it('edits only the primary element outside the Format pane', () => {
+		const { store, actions } = setup({ selectedElementIds: ['a', 'b'] });
+		actions.setShapeFill('#abcdef');
+		expect(fillOf(store, 'a')).toBe('#abcdef');
+		expect(fillOf(store, 'b')).toBe('#ffffff');
+	});
+
+	it('fans a Format pane edit out to every selected element as one undo step, skipping locked ones', () => {
+		const locked = { ...shape('c', 400), locks: { noMove: true } } as PptxElement;
+		const { store, ops, actions } = setup({
+			slides: [slide([shape('a'), shape('b', 200), locked])],
+			selectedElementIds: ['a', 'b', 'c'],
+		});
+		actions.inFormatPane(() => actions.setShapeFill('#abcdef'));
+		actions.inFormatPane(() => actions.setShapeStroke('#123456'));
+		expect(fillOf(store, 'a')).toBe('#abcdef');
+		expect(fillOf(store, 'b')).toBe('#abcdef');
+		expect(fillOf(store, 'c')).toBe('#ffffff');
+		ops.undo();
+		expect(fillOf(store, 'a')).toBe('#abcdef');
+		expect(fillOf(store, 'b')).toBe('#abcdef');
+		ops.undo();
+		expect(fillOf(store, 'a')).toBe('#ffffff');
+		expect(fillOf(store, 'b')).toBe('#ffffff');
+	});
+
+	it('does not collapse positions when only the width is typed', () => {
+		const { store, actions } = setup({ selectedElementIds: ['a', 'b'] });
+		actions.inFormatPane(() => actions.setGeometry({ width: 321 }));
+		expect(elementById(store, 'b')).toMatchObject({ x: 200, width: 321 });
+	});
+});

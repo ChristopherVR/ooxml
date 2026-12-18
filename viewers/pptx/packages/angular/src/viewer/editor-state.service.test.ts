@@ -929,3 +929,17 @@ describe('editorStateService updateSlide', () => {
 		expect(svc.slides()[0]?.backgroundImage).toBeUndefined();
 	});
 });
+
+describe('updateElements', () => {
+	it('patches several elements as one undo step', () => {
+		const svc = service();
+		svc.updateElements(0, [
+			{ id: 'a', patch: { x: 10 } },
+			{ id: 'b', patch: { x: 20 } },
+		]);
+		const xs = () => svc.slides()[0].elements.map((el) => el.x);
+		expect(xs()).toEqual([10, 20, 0]);
+		svc.undo();
+		expect(xs()).toEqual([0, 0, 0]);
+	});
+});

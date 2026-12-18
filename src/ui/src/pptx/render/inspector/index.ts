@@ -190,3 +190,5 @@ export {
 	formatSectionForAnchor,
 	revealFormatSection,
 } from './format-section-reveal';
+export { planFormatFanOut, planStyleFanOut } from './format-fan-out';
+export type { FormatFanOutEntry } from './format-fan-out';

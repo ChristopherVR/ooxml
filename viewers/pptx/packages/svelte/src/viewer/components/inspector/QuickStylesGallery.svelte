@@ -36,7 +36,7 @@
 	function pick(event: Event): void {
 		const style = quickStyleShapeStyle((event as RibbonGalleryPickEvent).detail.itemId);
 		if (style) {
-			editor.applyElementPatch(el.id, shapeQuickStylePatch(el, style));
+			editor.applyFormatPatch(el.id, shapeQuickStylePatch(el, style));
 		}
 	}
 </script>

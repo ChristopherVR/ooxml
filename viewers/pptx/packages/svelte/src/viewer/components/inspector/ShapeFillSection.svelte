@@ -46,7 +46,7 @@
 	const imagePreview = $derived(linkedContentUrl(view.image?.url, getLinkedContent()));
 
 	function patchStyle(patch: Partial<ShapeStyle>): void {
-		editor.patchSelected(shapeQuickStylePatch(el, patch));
+		editor.patchSelectedFormat(shapeQuickStylePatch(el, patch));
 	}
 
 	function act(action: ShapeFillAction): void {

@@ -27,10 +27,10 @@
 	const shapeType = $derived('shapeType' in el ? el.shapeType : undefined);
 
 	function patchStyle(next: Partial<ShapeStyle>): void {
-		editor.patchSelected({ shapeStyle: { ...style, ...next } } as Partial<PptxElement>);
+		editor.patchSelectedFormat({ shapeStyle: { ...style, ...next } } as Partial<PptxElement>);
 	}
 	function setShapeType(next: string): void {
-		editor.patchSelected({ shapeType: next } as Partial<PptxElement>);
+		editor.patchSelectedFormat({ shapeType: next } as Partial<PptxElement>);
 	}
 	async function sampleFill(): Promise<void> {
 		const Picker = (window as unknown as { EyeDropper?: new () => { open(): Promise<{ sRGBHex: string }> } }).EyeDropper;
