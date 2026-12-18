@@ -1,0 +1,12 @@
+// What the Word editor loads the first time a repeating section or picture control is edited
+// (`loadRepeatingSections` on the `ooxml-core/docx/ui` entry).
+export { editSectionItem } from './section-items';
+export type {
+	SectionItemEdit,
+	SectionItemOptions,
+	SectionItemRefusal,
+	SectionItemResult,
+} from './section-items';
+export { insertRepeatingSection } from './wrap-section';
+export type { WrapRefusal } from './wrap-section';
+export { placeholderPicture, placeholderPicturePng } from './picture-placeholder';

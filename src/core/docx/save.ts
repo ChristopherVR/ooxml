@@ -373,6 +373,11 @@ export async function saveDocx(
 	if (!deepEqual(model.comments ?? [], binding?.base.comments ?? []))
 		await applyComments(zip, model.comments ?? [], docPrIds);
 	await applyPackageInformation(zip, model.packageInformation, binding?.base.packageInformation);
+	// The nodes of a bound repeating section follow its items before the values in them are written.
+	if (binding && /repeatingSection[\s/>]/.test(binding.sourceXml)) {
+		const { syncBoundSections } = await import('./section-binding');
+		await syncBoundSections(zip, mainPart, binding.sourceXml);
+	}
 	// Bound edits go last, so the package information writer cannot overwrite them; bindings are read
 	// from the document as written, so a control inserted in this session counts.
 	await applyDataBindings(zip, model, binding?.base ?? { ...model, blocks: [] }, () =>

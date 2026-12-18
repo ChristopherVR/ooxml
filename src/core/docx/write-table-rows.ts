@@ -6,7 +6,7 @@ import { rowEditKey, type BlockCopies } from './block-copies';
 import { mapStoryBlocks } from './cell-blocks';
 import { writeNestedTables, type TableWriter } from './write-nested-tables';
 import type { Paragraph, Table } from './model';
-import { flatCellParagraphs, flatCells, flatRows } from './parse-content-control';
+import { flatCellParagraphs, flatCells, flatRows, type FlatBlock } from './parse-content-control';
 import { placeCellParagraphs, placeControlledById } from './write-block-placement';
 import { replaceSlots } from './write-slots';
 import { placeTableControl } from './write-table-controls';
@@ -99,4 +99,23 @@ export function writeMergedRows(
 	if (!placeControlledById(doc, node, flat, holders, nextRows, null))
 		replaceSlots(node, oldRows, nextRows);
 	return node;
+}
+
+/**
+ * Places the rows of a table whose rows sit in nested controls (a repeating section around its
+ * items), which `placeTableControl` does not follow: a new row goes inside the section it shares
+ * with the row beside it. False, with nothing changed, for rows with one control at most.
+ */
+export function placeNestedRowControls(
+	doc: XmlDocument,
+	node: XmlElement,
+	flat: FlatBlock[],
+	table: Table,
+	rows: XmlElement[],
+): boolean {
+	const holders = table.rows.map((_, index) => table.rowProperties?.[index]);
+	return (
+		holders.some((holder) => holder?.outerContentControls?.length) &&
+		placeControlledById(doc, node, flat, holders, rows, null)
+	);
 }

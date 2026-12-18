@@ -1,0 +1,233 @@
+// The items of a repeating section in the editor: a new item before or after one, or an item
+// deleted, for a section around paragraphs, in a table cell or around table rows, nested ones
+// included. A new item copies the one beside it with its controls emptied (`reset-item.ts`) and
+// shares no id with it. Nothing is changed when the section, a lock or its data forbids it.
+import { mapStoryBlocks } from '../cell-blocks';
+import { isContentControlLocked, type ContentControl } from '../content-control-model';
+import { mapBlockLists } from '../mail-merge/stories';
+import { createDocument, type Block, type DocumentModel, type Note, type Table } from '../model';
+import { acceptAllRevisions, listRevisions } from '../revision-commands';
+import { cleanCopy, copyableDrawings } from './clean-copy';
+import { forEachControl } from './controls';
+import { copyUnder } from './copy-under';
+import { resetBlocks, resetRowUnits, type ResetOptions } from './reset-item';
+import { sectionBindingState } from './section-binding-check';
+import { itemAround, type ItemPlace } from './section-place';
+import { repeatingSectionProperties } from './section-properties';
+
+export type SectionItemEdit = 'before' | 'after' | 'delete';
+
+/** Why an item is not added or deleted. */
+export type SectionItemRefusal =
+	/** `w15:doNotAllowInsertDeleteSection`. */
+	| 'fixed'
+	/** A lock on the item, what is around it or (to delete it) a control in it. */
+	| 'locked'
+	/** A section keeps one item at least. */
+	| 'last'
+	/** A merged cell runs on past the item's rows. */
+	| 'merged'
+	/** A drawing that only its source XML describes. */
+	| 'drawing'
+	/** The section's custom XML could not be kept in step. */
+	| 'data';
+
+export interface SectionItemResult {
+	blocks: Block[];
+	/** The paragraph the caret goes to: the first of the new item, or of the item beside a deleted one. */
+	focus: string;
+	/** The notes with the copies of the ones a new item refers to. */
+	footnotes?: Note[];
+	endnotes?: Note[];
+	/** The id of each copied table, and the table it copies. */
+	copiedTables: Map<string, string>;
+}
+
+export interface SectionItemOptions extends ResetOptions {
+	/** The blocks are the document's body: only its bound controls are kept in step with their data. */
+	body?: boolean;
+	/** Note ids in use beside the model's notes (separators). */
+	reservedNoteIds?: Iterable<string>;
+}
+
+const paragraphsIn = (blocks: readonly Block[]) => {
+	const found: Parameters<Parameters<typeof mapStoryBlocks>[1]>[0][] = [];
+	mapStoryBlocks([...blocks], (paragraph) => (found.push(paragraph), paragraph));
+	return found;
+};
+
+/** Whether a vertical merge crosses the item's first or last row. */
+function crossesMerge({ level, from, to }: ItemPlace): boolean {
+	if (level.kind !== 'rows') return false;
+	const continues = (unit: Block | undefined) =>
+		unit?.type === 'table' &&
+		(unit.rows[0] ?? []).some((cell) => cell.verticalMerge === 'continue');
+	return continues(level.units[from]) || continues(level.units[to]);
+}
+
+function refusalFor(
+	place: ItemPlace,
+	edit: SectionItemEdit,
+	supported: boolean,
+): SectionItemRefusal | undefined {
+	const unit = place.level.units.slice(place.from, place.to);
+	if (repeatingSectionProperties(place.section).fixedItems) return 'fixed';
+	// A group leaves the controls in it to their own locks.
+	if (place.around.some((c) => c.kind !== 'group' && isContentControlLocked(c, 'content')))
+		return 'locked';
+	if (edit === 'delete') {
+		if (place.items.length < 2) return 'last';
+		const { section, item } = place;
+		let locked = [section, item].some((control) => isContentControlLocked(control, 'content'));
+		const outside = new Set([...place.around, section].map((control) => control.id));
+		forEachControl(unit, (control) => {
+			if (!outside.has(control.id)) locked ||= isContentControlLocked(control, 'control');
+		});
+		if (locked) return 'locked';
+	}
+	if (crossesMerge(place)) return 'merged';
+	if (!supported) return 'data';
+	if (edit !== 'delete' && !paragraphsIn(unit).every(copyableDrawings)) return 'drawing';
+	return undefined;
+}
+
+/** Every control id of the document and of `blocks`. */
+function usedControlIds(model: DocumentModel, blocks: readonly Block[]): Set<string> {
+	const used = new Set<string>();
+	const add = (control: ContentControl) => used.add(control.id);
+	mapBlockLists(model, (list) => (forEachControl(list, add), list));
+	forEachControl(blocks, add);
+	return used;
+}
+
+/** A key that makes new block ids of the old ones. */
+function copySuffix(model: DocumentModel, blocks: readonly Block[]): string {
+	const ids = new Set<string>();
+	const add = (list: Block[]) => {
+		for (const block of list) ids.add(block.id);
+		return list;
+	};
+	mapBlockLists(model, add);
+	mapBlockLists({ ...createDocument(), blocks: [...blocks] }, add);
+	let serial = 1;
+	const taken = (suffix: string) => [...ids].some((id) => id.endsWith(suffix));
+	while (taken(`-item${serial}`)) serial++;
+	return `-item${serial}`;
+}
+
+/** Copies of notes for a new item, under ids no note has. */
+function noteCopies(model: DocumentModel, suffix: string, reserved: Iterable<string>) {
+	const lists = { footnote: model.footnotes, endnote: model.endnotes };
+	const taken = new Set([
+		...[...(model.footnotes ?? []), ...(model.endnotes ?? [])].map((note) => note.id),
+		...reserved,
+	]);
+	const changed: { footnotes?: Note[]; endnotes?: Note[] } = {};
+	const copyNote = ({ kind, id }: { kind: 'footnote' | 'endnote'; id: string }) => {
+		const source = lists[kind]?.find((note) => note.id === id);
+		if (!source) return undefined;
+		let next = 1;
+		while (taken.has(String(next))) next++;
+		taken.add(String(next));
+		const rekey = (block: string) => `${block}${suffix}`;
+		const blocks = mapStoryBlocks(
+			source.blocks,
+			(paragraph) => {
+				const env = { used: new Set<string>(), rekey, copyNote: () => undefined };
+				return { ...cleanCopy(paragraph, env), id: rekey(paragraph.id) };
+			},
+			rekey,
+		);
+		const list = [...lists[kind]!, { ...source, id: String(next), blocks }];
+		lists[kind] = list;
+		changed[kind === 'footnote' ? 'footnotes' : 'endnotes'] = list;
+		return String(next);
+	};
+	return { changed, copyNote };
+}
+
+/** The table ids of a copy, each with the one it copies. */
+function pairTables(
+	source: readonly Block[],
+	copy: readonly Block[],
+	pairs: Map<string, string>,
+): void {
+	const tables = (blocks: readonly Block[]): Table[] =>
+		blocks.flatMap((block) =>
+			block.type === 'table'
+				? [
+						block,
+						...block.rows.flatMap((row) => row.flatMap((cell) => tables(cell.sourceBlocks ?? []))),
+					]
+				: [],
+		);
+	const originals = tables(source);
+	tables(copy).forEach((table, index) => {
+		const original = originals[index];
+		if (table.id && original) pairs.set(table.id, original.id);
+	});
+}
+
+/**
+ * Adds an item before or after the one around paragraph `id` of `blocks` (a story of `model`), or
+ * deletes it. Undefined when the paragraph is in no item.
+ */
+export function editSectionItem(
+	model: DocumentModel,
+	blocks: readonly Block[],
+	id: string,
+	edit: SectionItemEdit,
+	options: SectionItemOptions = {},
+): SectionItemResult | SectionItemRefusal | undefined {
+	const place = itemAround(blocks, id);
+	if (!place) return undefined;
+	const { level, from, to, depth } = place;
+	const { units } = level;
+	const data = sectionBindingState(place, model, options.body === true);
+	const refused = refusalFor(place, edit, data.supported);
+	if (refused) return refused;
+	const copiedTables = new Map<string, string>();
+	const firstId = (list: readonly Block[]) => paragraphsIn(list)[0]?.id ?? id;
+	if (edit === 'delete') {
+		const left = [...units.slice(0, from), ...units.slice(to)];
+		const inSection = (index: number) =>
+			level.chains[index]?.some((control) => control.id === place.section.id) === true;
+		const beside = inSection(to) ? units[to]! : units[from - 1]!;
+		return { blocks: level.replace(left), focus: firstId([beside]), copiedTables };
+	}
+	// The copy holds the text as it stands: the item's pending revisions stay the item's.
+	const item = units.slice(from, to);
+	const plain = { ...createDocument(), blocks: item };
+	const accepted = listRevisions(plain).length ? acceptAllRevisions(plain).blocks : item;
+	const source = accepted.length ? accepted : item;
+	const suffix = copySuffix(model, blocks);
+	const rekey = (key: string) => (key ? `${key}${suffix}` : key);
+	const notes = noteCopies(model, suffix, options.reservedNoteIds ?? []);
+	const env = {
+		used: usedControlIds(model, blocks),
+		rekey,
+		copyNote: options.body ? notes.copyNote : () => undefined,
+	};
+	const reset = { ...options, keep: (control: ContentControl) => !data.ofItem(control) };
+	const emptied =
+		level.kind === 'blocks'
+			? resetBlocks(source, depth, reset)
+			: resetRowUnits(source as Table[], depth, reset);
+	const outside = new Set([...place.around, place.section].map((control) => control.id));
+	const clean = mapStoryBlocks(emptied, (paragraph) => cleanCopy(paragraph, env));
+	const copy = copyUnder(clean, env, (control) => outside.has(control.id), rekey);
+	if (level.kind === 'blocks') pairTables(emptied, copy, copiedTables);
+	else
+		emptied.forEach((row, index) => {
+			const cells = (unit: Block | undefined) =>
+				(unit as Table).rows.flatMap((r) => r.flatMap((cell) => cell.sourceBlocks ?? []));
+			pairTables(cells(row), cells(copy[index]), copiedTables);
+		});
+	const at = edit === 'before' ? from : to;
+	return {
+		blocks: level.replace([...units.slice(0, at), ...copy, ...units.slice(at)]),
+		focus: firstId(copy),
+		...notes.changed,
+		copiedTables,
+	};
+}

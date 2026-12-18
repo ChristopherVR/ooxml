@@ -117,6 +117,11 @@ export { EQUATION_UI_STRINGS } from '../../math/equation-strings';
 export const loadWordTableTools = () => import('./table-tools');
 export type WordTableTools = Awaited<ReturnType<typeof loadWordTableTools>>;
 export type { TableAutoFit, TableSort, TableTextSeparator } from './table-tools';
+/** Load the items, insertion and placeholder picture of repeating section and picture controls. */
+export const loadRepeatingSections = () => import('../content-controls/editing');
+export type RepeatingSections = Awaited<ReturnType<typeof loadRepeatingSections>>;
+export type { SectionItemEdit, SectionItemRefusal } from '../content-controls/section-items';
+export { repeatingSectionProperties } from '../content-controls/section-properties';
 export const loadWordReferences = () => import('../references');
 export type WordReferences = Awaited<ReturnType<typeof loadWordReferences>>;
 export type {

@@ -86,7 +86,7 @@ export const isOptional = (tag: string | undefined, env: FillEnvironment): boole
 	Boolean(tag && env.options.optionalSuffix && tag.endsWith(env.options.optionalSuffix));
 
 /** A new control id, unique in the document. */
-export function freshId(env: FillEnvironment): string {
+export function freshId(env: Pick<FillEnvironment, 'used'>): string {
 	const id = freshControlId(env.used);
 	env.used.add(id);
 	return id;

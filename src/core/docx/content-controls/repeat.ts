@@ -3,31 +3,13 @@
 // block and control ids. Each copy's inner controls, or the block control itself if it has none,
 // are numbered (`item_template_qty` becomes `item_2_qty`). The copies of story
 // blocks are recorded for the writer, which then copies the source XML of the block they repeat.
-import { mapStoryBlocks } from '../cell-blocks';
 import type { ContentControl } from '../content-control-model';
 import type { Block } from '../model';
 import { chainOf, groupAt, retag, shortTag } from './chains';
 import { forEachControl, mapControls } from './controls';
-import { copyKey, freshId, lookup, report, type FillEnvironment, type Scope } from './environment';
+import { copyUnder } from './copy-under';
+import { copyKey, lookup, report, type FillEnvironment, type Scope } from './environment';
 import { fillBlocks, fillGroup } from './fill-blocks';
-
-/** Every control of `blocks` but the ones `keep` names under a new id, the same for one control. */
-export function freshControls(
-	blocks: readonly Block[],
-	env: FillEnvironment,
-	keep: (control: ContentControl) => boolean,
-): Block[] {
-	const ids = new Map<string, string>();
-	return mapControls(blocks, (control) => {
-		if (keep(control)) return control;
-		let id = ids.get(control.id);
-		if (!id) ids.set(control.id, (id = freshId(env)));
-		// A copy is formatted like the control it copies.
-		const kept = env.keptFormatting?.get(control.id);
-		if (kept) env.keptFormatting!.set(id, kept);
-		return { ...control, id };
-	});
-}
 
 /** The tags of every control of `blocks` but the ones `keep` names, for copy `item`. */
 export const retagControls = (
@@ -39,19 +21,6 @@ export const retagControls = (
 		control.tag === undefined || keep(control)
 			? control
 			: { ...control, tag: retag(control.tag, item) },
-	);
-
-/** A copy of `blocks` with every block id rekeyed and new control ids. */
-export const copyUnder = (
-	blocks: readonly Block[],
-	env: FillEnvironment,
-	keep: (control: ContentControl) => boolean,
-	rekey: (id: string) => string,
-): Block[] =>
-	freshControls(
-		mapStoryBlocks([...blocks], (paragraph) => ({ ...paragraph, id: rekey(paragraph.id) }), rekey),
-		env,
-		keep,
 	);
 
 /**

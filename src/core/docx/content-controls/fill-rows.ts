@@ -7,9 +7,8 @@
 import { rowEditKey } from '../block-copies';
 import { documentParagraphs } from '../cell-blocks';
 import type { ContentControl } from '../content-control-model';
-import type { Table, TableCell } from '../model';
-import type { TableRowProperties } from '../table-model';
-import { chainOf, groupAt } from './chains';
+import type { Table } from '../model';
+import { groupAt } from './chains';
 import { anyControlShowsValue, blocksText, forEachControl } from './controls';
 import {
 	copyKey,
@@ -21,12 +20,9 @@ import {
 	type Scope,
 } from './environment';
 import { fillCell } from './fill-cells';
-import { copyUnder, retagControls } from './repeat';
-
-interface Row {
-	cells: TableCell[];
-	props: TableRowProperties | undefined;
-}
+import { copyUnder } from './copy-under';
+import { retagControls } from './repeat';
+import { asTable, fromTable, rowChain, type Row } from './rows';
 
 interface TableFill {
 	table: Table;
@@ -35,16 +31,6 @@ interface TableFill {
 	/** Rows were copied or removed. */
 	structural: boolean;
 }
-
-const rowChain = (row: Row) => chainOf(row.props);
-const asTable = (rows: readonly Row[]): Table => ({
-	type: 'table',
-	id: '',
-	rows: rows.map((row) => row.cells),
-	rowProperties: rows.map((row) => row.props ?? {}),
-});
-const fromTable = (table: Table): Row[] =>
-	table.rows.map((cells, index) => ({ cells, props: table.rowProperties?.[index] }));
 
 /** The tags of the controls in the cells of rows (not of the controls around the rows). */
 function rowTags(rows: readonly Row[]): string[] {

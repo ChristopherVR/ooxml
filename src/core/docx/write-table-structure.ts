@@ -23,6 +23,7 @@ import {
 } from './write-table-properties';
 import { patchTableGrid, patchTableProperties } from './write-table-level-properties';
 import { orderChildren } from './element-order';
+import { placeNestedRowControls } from './write-table-rows';
 import { placeTableControl, unwrapDroppedControls } from './write-table-controls';
 import { placeCellParagraphs } from './write-block-placement';
 import {
@@ -153,7 +154,8 @@ export function writeRestructuredTable(
 ): XmlElement {
 	if (table.rows.some((row) => !row.length || row.some((cell) => !cell.paragraphs.length)))
 		throw new Error('Every table row needs a cell and every cell a paragraph.');
-	const oldRows = flatRows(node).map((entry) => entry.element);
+	const sourceRowsFlat = flatRows(node);
+	const oldRows = sourceRowsFlat.map((entry) => entry.element);
 	const oldCells = oldRows.map((tr) => flatCells(tr).map((entry) => entry.element));
 	const cellById = new Map<string, { tc: XmlElement; model: TableCell; row: number }>();
 	const paragraphById = new Map<string, { element: XmlElement; model: Paragraph }>();
@@ -281,20 +283,22 @@ export function writeRestructuredTable(
 		const after = oldRows.slice(index + 1).find((row) => keptRows.has(row));
 		return [{ element: tr, ...(before ? { before } : {}), ...(after ? { after } : {}) }];
 	});
-	placeInOrder(node, oldRows, nextRows, 'tr');
-	nextRows.forEach((tr, ri) => {
-		const sourceRow = sourceRows[ri];
-		placeTableControl(
-			doc,
-			tr,
-			table.rowProperties?.[ri]?.contentControl,
-			sourceRow === undefined ? undefined : base.rowProperties?.[sourceRow]?.contentControl,
+	if (!placeNestedRowControls(doc, node, sourceRowsFlat, table, nextRows)) {
+		placeInOrder(node, oldRows, nextRows, 'tr');
+		nextRows.forEach((tr, ri) => {
+			const sourceRow = sourceRows[ri];
+			placeTableControl(
+				doc,
+				tr,
+				table.rowProperties?.[ri]?.contentControl,
+				sourceRow === undefined ? undefined : base.rowProperties?.[sourceRow]?.contentControl,
+			);
+		});
+		unwrapDroppedControls(
+			nextRows,
+			nextRows.map((_, ri) => table.rowProperties?.[ri]?.contentControl),
 		);
-	});
-	unwrapDroppedControls(
-		nextRows,
-		nextRows.map((_, ri) => table.rowProperties?.[ri]?.contentControl),
-	);
+	}
 	dropEmptyControls(node, 'tr');
 	moveBookmarkEdges(doc, [...removedRows, ...removedCells]);
 	patchTableProperties(doc, table, node, base);

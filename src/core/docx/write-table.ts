@@ -38,7 +38,12 @@ import { canEditTableStructure, canRestructureTable } from './table-structure-ch
 import { movesBetweenRows, restructured, writeRestructuredTable } from './write-table-structure';
 import { tableGrid } from './table-grid';
 import { normalizeHorizontalMerges } from './table-hmerge';
-import { hasMergedRows, writeMergedRows, type RowCopies } from './write-table-rows';
+import {
+	hasMergedRows,
+	writeMergedRows,
+	type RowCopies,
+	placeNestedRowControls,
+} from './write-table-rows';
 import { copiedShape, newRowFrom, rowSources as rowSourcesOf } from './write-table-structure-parts';
 
 export { canEditTableStructure };
@@ -144,7 +149,8 @@ export function writeTable(
 		)
 	)
 		throw new Error('Tables must contain rectangular rows and at least one paragraph per cell.');
-	const oldRows = flatRows(node).map((entry) => entry.element);
+	const sourceRowsFlat = flatRows(node);
+	const oldRows = sourceRowsFlat.map((entry) => entry.element);
 	type Source = {
 		row: number;
 		col: number;
@@ -265,20 +271,22 @@ export function writeTable(
 		);
 		return tr;
 	});
-	replaceSlots(node, oldRows, nextRows);
-	nextRows.forEach((tr, ri) => {
-		const sourceRow = rowSources[ri];
-		placeTableControl(
-			doc,
-			tr,
-			table.rowProperties?.[ri]?.contentControl,
-			sourceRow === undefined ? undefined : base?.rowProperties?.[sourceRow]?.contentControl,
+	if (!placeNestedRowControls(doc, node, sourceRowsFlat, table, nextRows)) {
+		replaceSlots(node, oldRows, nextRows);
+		nextRows.forEach((tr, ri) => {
+			const sourceRow = rowSources[ri];
+			placeTableControl(
+				doc,
+				tr,
+				table.rowProperties?.[ri]?.contentControl,
+				sourceRow === undefined ? undefined : base?.rowProperties?.[sourceRow]?.contentControl,
+			);
+		});
+		unwrapDroppedControls(
+			nextRows,
+			nextRows.map((_, ri) => table.rowProperties?.[ri]?.contentControl),
 		);
-	});
-	unwrapDroppedControls(
-		nextRows,
-		nextRows.map((_, ri) => table.rowProperties?.[ri]?.contentControl),
-	);
+	}
 	const gridEdited =
 		Boolean(table.grid?.length) && JSON.stringify(table.grid) !== JSON.stringify(base?.grid);
 	const grid = first(node, 'tblGrid');

@@ -8,6 +8,10 @@ import type JSZip from 'jszip';
 import type { Block, DocumentModel, Paragraph } from './model';
 import { buildXml, elements, first, getW, parseXml, WORD_NS } from './xml';
 import type { XmlElement } from './xml';
+import { bindingOf, parseXPath, type Binding, type Step } from './binding-path';
+import { cellSourceBlocks } from './cell-blocks';
+import type { ContentControl } from './content-control-model';
+import { forEachControl } from './content-controls/controls';
 import {
 	ensureContentTypeOverride,
 	ensureRelationship,
@@ -17,101 +21,79 @@ import {
 } from '../opc/index';
 import { CORE_PROPERTIES_STORE, EXTENDED_PROPERTIES_STORE } from './quick-parts';
 
-interface Binding {
-	xpath: string;
-	prefixes: Map<string, string>;
-	storeItemId: string;
-}
-
-interface Step {
-	prefix: string;
-	name: string;
-	index: number;
-}
-
-/** `xmlns:p='uri'` declarations of `w:prefixMappings`. */
-function parsePrefixes(text: string | undefined): Map<string, string> {
-	const map = new Map<string, string>();
-	for (const match of (text ?? '').matchAll(/xmlns:([\w.-]+)\s*=\s*(?:'([^']*)'|"([^"]*)")/g))
-		map.set(match[1]!, match[2] ?? match[3] ?? '');
-	return map;
-}
-
 /** Bindings of the source document's controls, by control id (`w:dataBinding`, `w15:dataBinding`). */
 function sourceBindings(sourceXml: string): Map<string, Binding> {
 	const result = new Map<string, Binding>();
 	const document = parseXml(sourceXml);
 	for (const sdt of Array.from(document.getElementsByTagNameNS(WORD_NS, 'sdt'))) {
 		const sdtPr = first(sdt, 'sdtPr');
-		const element = sdtPr && elements(sdtPr).find((node) => node.localName === 'dataBinding');
 		const id = getW(first(sdtPr, 'id'), 'val');
-		const xpath = element?.getAttributeNS(WORD_NS, 'xpath');
-		const storeItemId = element?.getAttributeNS(WORD_NS, 'storeItemID');
-		if (id && element && xpath && storeItemId)
-			result.set(id, {
-				xpath,
-				storeItemId,
-				prefixes: parsePrefixes(element.getAttributeNS(WORD_NS, 'prefixMappings') ?? undefined),
-			});
+		const binding = bindingOf(sdtPr);
+		if (id && binding) result.set(id, binding);
 	}
 	return result;
 }
 
-function paragraphsOf(blocks: readonly Block[]): Paragraph[] {
-	return blocks.flatMap((block) =>
-		block.type === 'paragraph'
-			? [block]
-			: block.rows.flatMap((row) => row.flatMap((c) => c.paragraphs)),
-	);
-}
-
-/** The text of each data-bound control of the body, by id; block controls join paragraphs by newline. */
+/**
+ * The text of each data-bound control of the body, by id; a control around several paragraphs joins
+ * them by newline. A control that shows its placeholder holds no value.
+ */
 function boundTexts(model: DocumentModel): Map<string, string> {
 	const parts = new Map<string, string[]>();
 	const add = (id: string, text: string) => parts.set(id, [...(parts.get(id) ?? []), text]);
-	for (const paragraph of paragraphsOf(model.blocks)) {
-		const own = paragraph.contentControl;
-		if (own?.dataBound) {
-			add(own.id, paragraph.runs.map((run) => run.text).join(''));
-			continue;
+	const textOf = (control: ContentControl, paragraph: Paragraph) =>
+		control.showingPlaceholder ? '' : paragraph.runs.map((run) => run.text).join('');
+	const visit = (blocks: readonly Block[]): void => {
+		for (const block of blocks) {
+			if (block.type === 'paragraph') {
+				const own = block.contentControl;
+				if (own?.dataBound) {
+					add(own.id, textOf(own, block));
+					continue;
+				}
+				const inline = new Map<string, string>();
+				for (const run of block.runs) {
+					const control = run.contentControl;
+					if (!control?.dataBound) continue;
+					if (!inline.has(control.id)) inline.set(control.id, '');
+					if (!control.showingPlaceholder)
+						inline.set(control.id, inline.get(control.id)! + run.text);
+				}
+				for (const [id, text] of inline) add(id, text);
+				continue;
+			}
+			for (const cell of block.rows.flat()) {
+				const control = cell.contentControl;
+				if (control?.dataBound)
+					for (const paragraph of cell.paragraphs) add(control.id, textOf(control, paragraph));
+				else visit(cellSourceBlocks(cell));
+			}
 		}
-		const inline = new Map<string, string>();
-		for (const run of paragraph.runs) {
-			const control = run.contentControl;
-			if (!control?.dataBound) continue;
-			if (!inline.has(control.id)) inline.set(control.id, '');
-			if (!control.showingPlaceholder) inline.set(control.id, inline.get(control.id)! + run.text);
-		}
-		for (const [id, text] of inline) add(id, text);
-	}
+	};
+	visit(model.blocks);
 	return new Map([...parts].map(([id, texts]) => [id, texts.join('\n')]));
 }
 
-function parseXPath(binding: Binding): { steps: Step[]; attribute?: Step } | undefined {
-	const parts = binding.xpath.split('/');
-	if (parts.shift() !== '' || !parts.length) return undefined;
-	if (parts.at(-1) === 'text()') parts.pop();
-	const parse = (raw: string, attribute: boolean): Step | undefined => {
-		const match = /^(?:([A-Za-z_][\w.-]*):)?([A-Za-z_][\w.-]*)(?:\[(\d+)\])?$/.exec(raw);
-		if (!match || (attribute && match[3])) return undefined;
-		const [, prefix = '', name = '', index] = match;
-		if (prefix && !binding.prefixes.has(prefix)) return undefined;
-		return { prefix, name, index: index ? Number(index) : 1 };
-	};
-	const last = parts.at(-1);
-	const attribute = last?.startsWith('@') ? parse(last.slice(1), true) : undefined;
-	if (last?.startsWith('@')) {
-		parts.pop();
-		if (!attribute) return undefined;
-	}
-	const steps = parts.map((part) => parse(part, false));
-	if (!steps.length || steps.some((step) => !step)) return undefined;
-	return { steps: steps as Step[], ...(attribute ? { attribute } : {}) };
+/** The bound check boxes of the body that are clear, by id. */
+function clearedCheckboxes(model: DocumentModel): Set<string> {
+	const found = new Set<string>();
+	forEachControl(model.blocks, (control) => {
+		if (control.kind === 'checkbox' && control.dataBound && !control.checked) found.add(control.id);
+	});
+	return found;
 }
 
 const matches = (element: XmlElement, step: Step, binding: Binding): boolean =>
 	element.localName === step.name &&
 	(element.namespaceURI ?? '') === (step.prefix ? (binding.prefixes.get(step.prefix) ?? '') : '');
+
+/** The elements `step` names in `parent`; the root itself without one. */
+export const stepInto = (
+	parent: XmlElement | undefined,
+	root: XmlElement,
+	step: Step,
+	binding: Binding,
+): XmlElement[] => (parent ? elements(parent) : [root]).filter((e) => matches(e, step, binding));
 
 /**
  * Sets the text of the node `binding` selects in `root`; false when the path selects nothing.
@@ -128,10 +110,7 @@ function writeValue(
 	if (!path) return 'unsupported';
 	let node: XmlElement | undefined = root;
 	for (const [depth, step] of path.steps.entries()) {
-		const candidates: XmlElement[] =
-			depth === 0
-				? [root].filter((e) => matches(e, step, binding))
-				: elements(node!).filter((e) => matches(e, step, binding));
+		const candidates = stepInto(depth ? node : undefined, root, step, binding);
 		const parent: XmlElement | undefined = node;
 		node = candidates[step.index - 1];
 		if (!node && create && parent && depth === path.steps.length - 1 && !path.attribute) {
@@ -165,7 +144,7 @@ function writeValue(
 }
 
 /** The custom XML item part whose `ds:itemID` is `storeItemId`, if the package has one. */
-async function findItemPart(zip: JSZip, storeItemId: string): Promise<string | undefined> {
+export async function findItemPart(zip: JSZip, storeItemId: string): Promise<string | undefined> {
 	const wanted = storeItemId.toLowerCase();
 	// Word's built-in stores: the document's own property parts.
 	if (wanted === CORE_PROPERTIES_STORE.toLowerCase()) return PROPERTY_PART_NAMES.core;
@@ -194,12 +173,16 @@ export async function applyDataBindings(
 	const now = boundTexts(model);
 	// The document part is only read when the body holds a bound control.
 	if (!now.size) return;
+	const documentXml = await readDocument();
 	const before = boundTexts(base);
-	const bindings = sourceBindings(await readDocument());
+	const bindings = sourceBindings(documentXml);
+	const added = new Set([...now.keys()].filter((id) => !before.has(id)));
+	// The node of a new item is empty, and so are its controls: a clear check box has no value yet.
+	const cleared = added.size ? clearedCheckboxes(model) : added;
 	const parsed = new Map<string, ReturnType<typeof parseXml>>();
 	for (const [id, text] of now) {
 		const binding = bindings.get(id);
-		if (!binding || before.get(id) === text) continue;
+		if (!binding || before.get(id) === text || (added.has(id) && cleared.has(id))) continue;
 		const part = await findItemPart(zip, binding.storeItemId);
 		if (!part) continue;
 		const file = zip.file(part);
