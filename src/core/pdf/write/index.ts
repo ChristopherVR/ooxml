@@ -23,6 +23,7 @@ export * from './pdf-svg-text';
 export * from './pdf-svg-viewbox';
 export * from './pdf-text-layer-font';
 export * from './pdf-static-text';
+export * from './pdf-ranked-font-set';
 export * from './pdf-picture-resource';
 export * from './pdf-vector';
 export * from './pdf-drawing-font';
