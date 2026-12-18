@@ -1,0 +1,1812 @@
+﻿{
+    "data":  {
+                 "A1":  1.5,
+                 "A2":  2.5,
+                 "A3":  10,
+                 "A5":  "x",
+                 "B1":  "abc",
+                 "B2":  "x",
+                 "B3":  "y",
+                 "B5":  5,
+                 "C1":  1,
+                 "C2":  2,
+                 "C3":  3,
+                 "D1":  4,
+                 "D2":  5,
+                 "D3":  6,
+                 "E1":  2,
+                 "E2":  4,
+                 "E3":  7,
+                 "F1":  {
+                            "error":  "#N/A"
+                        }
+             },
+    "cases":  [
+                  {
+                      "name":  "Ceiling",
+                      "args":  [
+                                   2.1,
+                                   0.5
+                               ],
+                      "result":  2.5
+                  },
+                  {
+                      "name":  "Ceiling",
+                      "args":  [
+                                   2.1,
+                                   -1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Even",
+                      "args":  [
+                                   1.5
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Even",
+                      "args":  [
+                                   "a"
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Fact",
+                      "args":  [
+                                   5
+                               ],
+                      "result":  120
+                  },
+                  {
+                      "name":  "Fact",
+                      "args":  [
+                                   -1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Floor",
+                      "args":  [
+                                   2.7,
+                                   0.5
+                               ],
+                      "result":  2.5
+                  },
+                  {
+                      "name":  "Floor",
+                      "args":  [
+                                   2.7,
+                                   -1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Ln",
+                      "args":  [
+                                   10
+                               ],
+                      "result":  2.3025850929940459
+                  },
+                  {
+                      "name":  "Ln",
+                      "args":  [
+                                   0
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Log",
+                      "args":  [
+                                   100,
+                                   10
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Log",
+                      "args":  [
+                                   100
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Log",
+                      "args":  [
+                                   0,
+                                   10
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Log10",
+                      "args":  [
+                                   1000
+                               ],
+                      "result":  3
+                  },
+                  {
+                      "name":  "Log10",
+                      "args":  [
+                                   -1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Mod",
+                      "args":  [
+                                   10,
+                                   3
+                               ],
+                      "result":  {
+                                     "missing":  true
+                                 }
+                  },
+                  {
+                      "name":  "MRound",
+                      "args":  [
+                                   10,
+                                   3
+                               ],
+                      "result":  9
+                  },
+                  {
+                      "name":  "MRound",
+                      "args":  [
+                                   5,
+                                   -2
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Odd",
+                      "args":  [
+                                   2
+                               ],
+                      "result":  3
+                  },
+                  {
+                      "name":  "Odd",
+                      "args":  [
+                                   "a"
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Pi",
+                      "args":  [
+
+                               ],
+                      "result":  3.1415926535897931
+                  },
+                  {
+                      "name":  "Sign",
+                      "args":  [
+                                   -5
+                               ],
+                      "result":  {
+                                     "missing":  true
+                                 }
+                  },
+                  {
+                      "name":  "Sign",
+                      "args":  [
+                                   "a"
+                               ],
+                      "result":  {
+                                     "missing":  true
+                                 }
+                  },
+                  {
+                      "name":  "Sqrt",
+                      "args":  [
+                                   16
+                               ],
+                      "result":  {
+                                     "missing":  true
+                                 }
+                  },
+                  {
+                      "name":  "Sqrt",
+                      "args":  [
+                                   -1
+                               ],
+                      "result":  {
+                                     "missing":  true
+                                 }
+                  },
+                  {
+                      "name":  "Exp",
+                      "args":  [
+                                   1
+                               ],
+                      "result":  {
+                                     "missing":  true
+                                 }
+                  },
+                  {
+                      "name":  "Exp",
+                      "args":  [
+                                   "a"
+                               ],
+                      "result":  {
+                                     "missing":  true
+                                 }
+                  },
+                  {
+                      "name":  "Power",
+                      "args":  [
+                                   2,
+                                   10
+                               ],
+                      "result":  1024
+                  },
+                  {
+                      "name":  "Power",
+                      "args":  [
+                                   0,
+                                   -1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Round",
+                      "args":  [
+                                   2.345,
+                                   2
+                               ],
+                      "result":  2.35
+                  },
+                  {
+                      "name":  "Round",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   1
+                               ],
+                      "result":  {
+                                     "array":  [
+                                                   [
+                                                       1.5
+                                                   ],
+                                                   [
+                                                       2.5
+                                                   ],
+                                                   [
+                                                       10
+                                                   ]
+                                               ]
+                                 }
+                  },
+                  {
+                      "name":  "Round",
+                      "args":  [
+                                   {
+                                       "array":  [
+                                                     1.26,
+                                                     2.35
+                                                 ]
+                                   },
+                                   1
+                               ],
+                      "result":  {
+                                     "array":  [
+                                                   [
+                                                       1.3,
+                                                       2.4
+                                                   ]
+                                               ]
+                                 }
+                  },
+                  {
+                      "name":  "Round",
+                      "args":  [
+                                   "a",
+                                   1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "RoundDown",
+                      "args":  [
+                                   2.789,
+                                   1
+                               ],
+                      "result":  2.7
+                  },
+                  {
+                      "name":  "RoundDown",
+                      "args":  [
+                                   "a",
+                                   1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "RoundUp",
+                      "args":  [
+                                   2.111,
+                                   1
+                               ],
+                      "result":  2.2
+                  },
+                  {
+                      "name":  "RoundUp",
+                      "args":  [
+                                   "a",
+                                   1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Large",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   2
+                               ],
+                      "result":  2.5
+                  },
+                  {
+                      "name":  "Large",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A5"
+                                   },
+                                   1
+                               ],
+                      "result":  10
+                  },
+                  {
+                      "name":  "Large",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   5
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Small",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   2
+                               ],
+                      "result":  2.5
+                  },
+                  {
+                      "name":  "Small",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A5"
+                                   },
+                                   1
+                               ],
+                      "result":  1.5
+                  },
+                  {
+                      "name":  "Small",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   0
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Rank",
+                      "args":  [
+                                   2.5,
+                                   {
+                                       "range":  "A1:A3"
+                                   }
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Rank",
+                      "args":  [
+                                   2.5,
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   1
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Rank",
+                      "args":  [
+                                   99,
+                                   {
+                                       "range":  "A1:A3"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Rank_Eq",
+                      "args":  [
+                                   2.5,
+                                   {
+                                       "range":  "A1:A5"
+                                   }
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Rank_Eq",
+                      "args":  [
+                                   99,
+                                   {
+                                       "range":  "A1:A3"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Percentile",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   0.5
+                               ],
+                      "result":  2.5
+                  },
+                  {
+                      "name":  "Percentile",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A5"
+                                   },
+                                   0.25
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Percentile",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   2
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Percentile_Inc",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   0.5
+                               ],
+                      "result":  2.5
+                  },
+                  {
+                      "name":  "Percentile_Inc",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A5"
+                                   },
+                                   0.25
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Percentile_Inc",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   2
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Quartile",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   1
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Quartile",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A5"
+                                   },
+                                   3
+                               ],
+                      "result":  6.25
+                  },
+                  {
+                      "name":  "Quartile",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   9
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Quartile_Inc",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   1
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Quartile_Inc",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A5"
+                                   },
+                                   3
+                               ],
+                      "result":  6.25
+                  },
+                  {
+                      "name":  "Quartile_Inc",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   9
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Correl",
+                      "args":  [
+                                   {
+                                       "range":  "C1:C3"
+                                   },
+                                   {
+                                       "range":  "D1:D3"
+                                   }
+                               ],
+                      "result":  1
+                  },
+                  {
+                      "name":  "Correl",
+                      "args":  [
+                                   {
+                                       "range":  "C1:C3"
+                                   },
+                                   {
+                                       "range":  "A1:A5"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Correl",
+                      "args":  [
+                                   {
+                                       "range":  "C1:C3"
+                                   },
+                                   {
+                                       "range":  "E1:E2"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Slope",
+                      "args":  [
+                                   {
+                                       "range":  "E1:E3"
+                                   },
+                                   {
+                                       "range":  "C1:C3"
+                                   }
+                               ],
+                      "result":  2.5
+                  },
+                  {
+                      "name":  "Slope",
+                      "args":  [
+                                   {
+                                       "range":  "E1:E2"
+                                   },
+                                   {
+                                       "range":  "C1:C3"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Intercept",
+                      "args":  [
+                                   {
+                                       "range":  "E1:E3"
+                                   },
+                                   {
+                                       "range":  "C1:C3"
+                                   }
+                               ],
+                      "result":  -0.666666666666667
+                  },
+                  {
+                      "name":  "Intercept",
+                      "args":  [
+                                   {
+                                       "range":  "E1:E2"
+                                   },
+                                   {
+                                       "range":  "C1:C3"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Forecast",
+                      "args":  [
+                                   4,
+                                   {
+                                       "range":  "E1:E3"
+                                   },
+                                   {
+                                       "range":  "C1:C3"
+                                   }
+                               ],
+                      "result":  9.3333333333333321
+                  },
+                  {
+                      "name":  "Forecast",
+                      "args":  [
+                                   4,
+                                   {
+                                       "range":  "E1:E2"
+                                   },
+                                   {
+                                       "range":  "C1:C3"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Text",
+                      "args":  [
+                                   1234.5,
+                                   "#,##0.00"
+                               ],
+                      "result":  "1,234.50"
+                  },
+                  {
+                      "name":  "Text",
+                      "args":  [
+                                   0.256,
+                                   "0.0%"
+                               ],
+                      "result":  "25.6%"
+                  },
+                  {
+                      "name":  "Text",
+                      "args":  [
+                                   {
+                                       "range":  "A1"
+                                   },
+                                   "0.00"
+                               ],
+                      "result":  "1.50"
+                  },
+                  {
+                      "name":  "Trim",
+                      "args":  [
+                                   "  a   b  "
+                               ],
+                      "result":  "a b"
+                  },
+                  {
+                      "name":  "Trim",
+                      "args":  [
+                                   {
+                                       "range":  "B1"
+                                   }
+                               ],
+                      "result":  "abc"
+                  },
+                  {
+                      "name":  "Trim",
+                      "args":  [
+                                   {
+                                       "range":  "A4"
+                                   }
+                               ],
+                      "result":  ""
+                  },
+                  {
+                      "name":  "Proper",
+                      "args":  [
+                                   "hello world"
+                               ],
+                      "result":  "Hello World"
+                  },
+                  {
+                      "name":  "Proper",
+                      "args":  [
+                                   {
+                                       "range":  "B1:B1"
+                                   }
+                               ],
+                      "result":  "Abc"
+                  },
+                  {
+                      "name":  "Substitute",
+                      "args":  [
+                                   "a-b-c",
+                                   "-",
+                                   "+"
+                               ],
+                      "result":  "a+b+c"
+                  },
+                  {
+                      "name":  "Substitute",
+                      "args":  [
+                                   "a-b-c",
+                                   "-",
+                                   "+",
+                                   2
+                               ],
+                      "result":  "a-b+c"
+                  },
+                  {
+                      "name":  "Substitute",
+                      "args":  [
+                                   "abc",
+                                   "",
+                                   "x"
+                               ],
+                      "result":  "abc"
+                  },
+                  {
+                      "name":  "Replace",
+                      "args":  [
+                                   "abcdef",
+                                   2,
+                                   3,
+                                   "X"
+                               ],
+                      "result":  "aXef"
+                  },
+                  {
+                      "name":  "Replace",
+                      "args":  [
+                                   "abc",
+                                   0,
+                                   1,
+                                   "x"
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Rept",
+                      "args":  [
+                                   "ab",
+                                   3
+                               ],
+                      "result":  "ababab"
+                  },
+                  {
+                      "name":  "Rept",
+                      "args":  [
+                                   "ab",
+                                   -1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Clean",
+                      "args":  [
+                                   "a\u0007b"
+                               ],
+                      "result":  "ab"
+                  },
+                  {
+                      "name":  "Clean",
+                      "args":  [
+                                   {
+                                       "range":  "B1"
+                                   }
+                               ],
+                      "result":  "abc"
+                  },
+                  {
+                      "name":  "Find",
+                      "args":  [
+                                   "b",
+                                   "abc"
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Find",
+                      "args":  [
+                                   "b",
+                                   "abc",
+                                   3
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Find",
+                      "args":  [
+                                   "z",
+                                   "abc"
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Search",
+                      "args":  [
+                                   "B",
+                                   "abc"
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Search",
+                      "args":  [
+                                   "a?c",
+                                   "abc"
+                               ],
+                      "result":  1
+                  },
+                  {
+                      "name":  "Search",
+                      "args":  [
+                                   "z",
+                                   "abc"
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Len",
+                      "args":  [
+                                   "abc"
+                               ],
+                      "result":  {
+                                     "missing":  true
+                                 }
+                  },
+                  {
+                      "name":  "IfError",
+                      "args":  [
+                                   1,
+                                   2
+                               ],
+                      "result":  1
+                  },
+                  {
+                      "name":  "IfError",
+                      "args":  [
+                                   "a",
+                                   2
+                               ],
+                      "result":  "a"
+                  },
+                  {
+                      "name":  "Transpose",
+                      "args":  [
+                                   {
+                                       "array":  [
+                                                     1,
+                                                     2
+                                                 ]
+                                   }
+                               ],
+                      "result":  {
+                                     "array":  [
+                                                   [
+                                                       1
+                                                   ],
+                                                   [
+                                                       2
+                                                   ]
+                                               ]
+                                 }
+                  },
+                  {
+                      "name":  "Transpose",
+                      "args":  [
+                                   {
+                                       "range":  "C1:D3"
+                                   }
+                               ],
+                      "result":  {
+                                     "array":  [
+                                                   [
+                                                       1,
+                                                       2,
+                                                       3
+                                                   ],
+                                                   [
+                                                       4,
+                                                       5,
+                                                       6
+                                                   ]
+                                               ]
+                                 }
+                  },
+                  {
+                      "name":  "Transpose",
+                      "args":  [
+                                   {
+                                       "array":  [
+                                                     [
+                                                         1,
+                                                         2
+                                                     ],
+                                                     [
+                                                         3,
+                                                         4
+                                                     ]
+                                                 ]
+                                   }
+                               ],
+                      "result":  {
+                                     "array":  [
+                                                   [
+                                                       1,
+                                                       3
+                                                   ],
+                                                   [
+                                                       2,
+                                                       4
+                                                   ]
+                                               ]
+                                 }
+                  },
+                  {
+                      "name":  "MMult",
+                      "args":  [
+                                   {
+                                       "range":  "C1:D2"
+                                   },
+                                   {
+                                       "range":  "C1:D2"
+                                   }
+                               ],
+                      "result":  {
+                                     "array":  [
+                                                   [
+                                                       9,
+                                                       24
+                                                   ],
+                                                   [
+                                                       12,
+                                                       33
+                                                   ]
+                                               ]
+                                 }
+                  },
+                  {
+                      "name":  "MMult",
+                      "args":  [
+                                   {
+                                       "range":  "C1:C3"
+                                   },
+                                   {
+                                       "range":  "C1:C3"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Npv",
+                      "args":  [
+                                   0.1,
+                                   {
+                                       "range":  "C1:C3"
+                                   }
+                               ],
+                      "result":  4.8159278737791134
+                  },
+                  {
+                      "name":  "Npv",
+                      "args":  [
+                                   0.1,
+                                   {
+                                       "range":  "A1:A5"
+                                   }
+                               ],
+                      "result":  10.94290007513148
+                  },
+                  {
+                      "name":  "Npv",
+                      "args":  [
+                                   0.1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Irr",
+                      "args":  [
+                                   {
+                                       "array":  [
+                                                     -100,
+                                                     60,
+                                                     60
+                                                 ]
+                                   }
+                               ],
+                      "result":  0.13066238629180749
+                  },
+                  {
+                      "name":  "Irr",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Pmt",
+                      "args":  [
+                                   0.01,
+                                   12,
+                                   1000
+                               ],
+                      "result":  -88.848788678341677
+                  },
+                  {
+                      "name":  "Pmt",
+                      "args":  [
+                                   0.01,
+                                   12,
+                                   1000,
+                                   0,
+                                   1
+                               ],
+                      "result":  -87.9690977013284
+                  },
+                  {
+                      "name":  "Pmt",
+                      "args":  [
+                                   0.01,
+                                   12,
+                                   1000,
+                                   {
+                                       "missing":  true
+                                   },
+                                   1
+                               ],
+                      "result":  -87.9690977013284
+                  },
+                  {
+                      "name":  "Pmt",
+                      "args":  [
+                                   0.01,
+                                   0,
+                                   1000
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Fv",
+                      "args":  [
+                                   0.01,
+                                   12,
+                                   -100
+                               ],
+                      "result":  1268.2503013196977
+                  },
+                  {
+                      "name":  "Fv",
+                      "args":  [
+                                   0.01,
+                                   12,
+                                   -100,
+                                   {
+                                       "missing":  true
+                                   },
+                                   1
+                               ],
+                      "result":  1280.9328043328946
+                  },
+                  {
+                      "name":  "Pv",
+                      "args":  [
+                                   0.01,
+                                   12,
+                                   -100
+                               ],
+                      "result":  1125.5077473484635
+                  },
+                  {
+                      "name":  "Pv",
+                      "args":  [
+                                   0.01,
+                                   12,
+                                   -100,
+                                   0,
+                                   1
+                               ],
+                      "result":  1136.762824821948
+                  },
+                  {
+                      "name":  "Rate",
+                      "args":  [
+                                   12,
+                                   -100,
+                                   1000
+                               ],
+                      "result":  0.02922854076913774
+                  },
+                  {
+                      "name":  "Rate",
+                      "args":  [
+                                   "a",
+                                   -100,
+                                   1000
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Nper",
+                      "args":  [
+                                   0.01,
+                                   -100,
+                                   1000
+                               ],
+                      "result":  10.588644459423231
+                  },
+                  {
+                      "name":  "Nper",
+                      "args":  [
+                                   0,
+                                   0,
+                                   1000
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Ipmt",
+                      "args":  [
+                                   0.01,
+                                   1,
+                                   12,
+                                   1000
+                               ],
+                      "result":  -9.9999999999999982
+                  },
+                  {
+                      "name":  "Ipmt",
+                      "args":  [
+                                   0.01,
+                                   13,
+                                   12,
+                                   1000
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Ppmt",
+                      "args":  [
+                                   0.01,
+                                   1,
+                                   12,
+                                   1000
+                               ],
+                      "result":  -78.848788678341677
+                  },
+                  {
+                      "name":  "Ppmt",
+                      "args":  [
+                                   0.01,
+                                   13,
+                                   12,
+                                   1000
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "NetworkDays",
+                      "args":  [
+                                   44200,
+                                   44230
+                               ],
+                      "result":  23
+                  },
+                  {
+                      "name":  "NetworkDays",
+                      "args":  [
+                                   44200,
+                                   44230,
+                                   {
+                                       "range":  "C1"
+                                   }
+                               ],
+                      "result":  23
+                  },
+                  {
+                      "name":  "WorkDay",
+                      "args":  [
+                                   44200,
+                                   10
+                               ],
+                      "result":  44214
+                  },
+                  {
+                      "name":  "WorkDay",
+                      "args":  [
+                                   44200,
+                                   10,
+                                   {
+                                       "range":  "C1"
+                                   }
+                               ],
+                      "result":  44214
+                  },
+                  {
+                      "name":  "EoMonth",
+                      "args":  [
+                                   44200,
+                                   1
+                               ],
+                      "result":  44255
+                  },
+                  {
+                      "name":  "EoMonth",
+                      "args":  [
+                                   "a",
+                                   1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "EDate",
+                      "args":  [
+                                   44200,
+                                   1
+                               ],
+                      "result":  44231
+                  },
+                  {
+                      "name":  "EDate",
+                      "args":  [
+                                   "a",
+                                   1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Norm_Dist",
+                      "args":  [
+                                   1,
+                                   0,
+                                   1,
+                                   true
+                               ],
+                      "result":  0.841344746068543
+                  },
+                  {
+                      "name":  "Norm_Dist",
+                      "args":  [
+                                   1,
+                                   0,
+                                   1,
+                                   false
+                               ],
+                      "result":  0.24197072451914337
+                  },
+                  {
+                      "name":  "Norm_Dist",
+                      "args":  [
+                                   1,
+                                   0,
+                                   0,
+                                   true
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Norm_S_Dist",
+                      "args":  [
+                                   1,
+                                   true
+                               ],
+                      "result":  0.841344746068543
+                  },
+                  {
+                      "name":  "Norm_S_Dist",
+                      "args":  [
+                                   1,
+                                   false
+                               ],
+                      "result":  0.24197072451914337
+                  },
+                  {
+                      "name":  "Norm_Inv",
+                      "args":  [
+                                   0.9,
+                                   0,
+                                   1
+                               ],
+                      "result":  1.2815515655446006
+                  },
+                  {
+                      "name":  "Norm_Inv",
+                      "args":  [
+                                   2,
+                                   0,
+                                   1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Var_S",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   }
+                               ],
+                      "result":  21.583333333333336
+                  },
+                  {
+                      "name":  "Var_S",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A5"
+                                   }
+                               ],
+                      "result":  21.583333333333336
+                  },
+                  {
+                      "name":  "Var_S",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A1"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "StDev_S",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   }
+                               ],
+                      "result":  4.6457866215887851
+                  },
+                  {
+                      "name":  "StDev_S",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A5"
+                                   }
+                               ],
+                      "result":  4.6457866215887851
+                  },
+                  {
+                      "name":  "StDev_S",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A1"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "AverageIf",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   "\u003e2"
+                               ],
+                      "result":  6.25
+                  },
+                  {
+                      "name":  "AverageIf",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A5"
+                                   },
+                                   "\u003e2",
+                                   {
+                                       "range":  "C1:C3"
+                                   }
+                               ],
+                      "result":  2.5
+                  },
+                  {
+                      "name":  "AverageIf",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   "\u003e100"
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "AverageIfs",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   "\u003e2"
+                               ],
+                      "result":  6.25
+                  },
+                  {
+                      "name":  "AverageIfs",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   "\u003e100"
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "MaxIfs",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   "\u003e2"
+                               ],
+                      "result":  10
+                  },
+                  {
+                      "name":  "MaxIfs",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   "\u003e100"
+                               ],
+                      "result":  0
+                  },
+                  {
+                      "name":  "MinIfs",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   "\u003e2"
+                               ],
+                      "result":  2.5
+                  },
+                  {
+                      "name":  "MinIfs",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   {
+                                       "range":  "A1:A3"
+                                   },
+                                   "\u003e100"
+                               ],
+                      "result":  0
+                  },
+                  {
+                      "name":  "CountBlank",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A5"
+                                   }
+                               ],
+                      "result":  1
+                  },
+                  {
+                      "name":  "CountBlank",
+                      "args":  [
+                                   {
+                                       "range":  "A1:B5"
+                                   }
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "SumProduct",
+                      "args":  [
+                                   {
+                                       "array":  [
+                                                     1,
+                                                     2,
+                                                     3
+                                                 ]
+                                   },
+                                   {
+                                       "array":  [
+                                                     4,
+                                                     5,
+                                                     6
+                                                 ]
+                                   }
+                               ],
+                      "result":  32
+                  },
+                  {
+                      "name":  "SumProduct",
+                      "args":  [
+                                   {
+                                       "range":  "C1:C3"
+                                   },
+                                   {
+                                       "range":  "D1:D3"
+                                   }
+                               ],
+                      "result":  32
+                  },
+                  {
+                      "name":  "SumProduct",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A5"
+                                   },
+                                   {
+                                       "range":  "B1:B5"
+                                   }
+                               ],
+                      "result":  0
+                  },
+                  {
+                      "name":  "SumProduct",
+                      "args":  [
+                                   {
+                                       "range":  "C1:C3"
+                                   },
+                                   {
+                                       "range":  "D1:D2"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "SumSq",
+                      "args":  [
+                                   3,
+                                   4
+                               ],
+                      "result":  25
+                  },
+                  {
+                      "name":  "SumSq",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A5"
+                                   }
+                               ],
+                      "result":  108.5
+                  },
+                  {
+                      "name":  "Gcd",
+                      "args":  [
+                                   12,
+                                   18
+                               ],
+                      "result":  6
+                  },
+                  {
+                      "name":  "Gcd",
+                      "args":  [
+                                   {
+                                       "range":  "C1:C3"
+                                   }
+                               ],
+                      "result":  1
+                  },
+                  {
+                      "name":  "Gcd",
+                      "args":  [
+                                   -1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Lcm",
+                      "args":  [
+                                   4,
+                                   6
+                               ],
+                      "result":  12
+                  },
+                  {
+                      "name":  "Lcm",
+                      "args":  [
+                                   0,
+                                   5
+                               ],
+                      "result":  0
+                  },
+                  {
+                      "name":  "Concat",
+                      "args":  [
+                                   "a",
+                                   "b",
+                                   1
+                               ],
+                      "result":  "ab1"
+                  },
+                  {
+                      "name":  "Concat",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A5"
+                                   }
+                               ],
+                      "result":  "1.52.510x"
+                  },
+                  {
+                      "name":  "Concat",
+                      "args":  [
+                                   {
+                                       "range":  "A1:B2"
+                                   }
+                               ],
+                      "result":  "1.5abc2.5x"
+                  },
+                  {
+                      "name":  "TextJoin",
+                      "args":  [
+                                   ",",
+                                   true,
+                                   {
+                                       "range":  "B1:B5"
+                                   }
+                               ],
+                      "result":  "abc,x,y,5"
+                  },
+                  {
+                      "name":  "TextJoin",
+                      "args":  [
+                                   ",",
+                                   false,
+                                   {
+                                       "range":  "A1:B4"
+                                   }
+                               ],
+                      "result":  "1.5,abc,2.5,x,10,y,,"
+                  },
+                  {
+                      "name":  "TextJoin",
+                      "args":  [
+                                   ",",
+                                   true,
+                                   "a",
+                                   {
+                                       "missing":  true
+                                   },
+                                   "b"
+                               ],
+                      "result":  "a,b"
+                  }
+              ]
+}

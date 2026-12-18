@@ -10,6 +10,6 @@ A macro can now read and write the whole `Range.Interior` object, not only `Colo
 Undo restores the formatting of the whole macro in one step. Gradient fills are not supported and
 raise error 1004.
 
-About a hundred more worksheet functions, such as `WorksheetFunction.Round`, `Large`, `Text`,
+About seventy more worksheet functions, such as `WorksheetFunction.Round`, `Large`, `Text`,
 `SumProduct`, `Pmt` and `Norm_Dist`, now run through the workbook's own formula engine, so a
-macro and a cell formula give the same answer. An error result raises error 1004, as in Excel.
+macro and a cell formula give the same answer, checked against Excel. An error result raises error 1004, as in Excel.

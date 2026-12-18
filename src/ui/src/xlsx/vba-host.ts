@@ -131,7 +131,7 @@ export function workbookVbaHost(core: EditorCore, signal?: AbortSignal, basic = 
 		evaluate: (formula) => {
 			current();
 			if (!core.session) throw new VbaHostError(1004);
-			return core.session.calc.evaluate(formula, { sheet: core.activeSheet, row: 0, col: 0 });
+			return core.session.calc.evaluateArray(formula, { sheet: core.activeSheet, row: 0, col: 0 });
 		},
 		activeTab: () => core.activeSheet,
 		carriedTabs: () =>

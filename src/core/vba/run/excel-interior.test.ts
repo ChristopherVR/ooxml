@@ -144,7 +144,6 @@ With Range("A3").Interior
  .PatternColorIndex = 5
  .ThemeColor = xlThemeColorDark1
  .TintAndShade = -0.25
- .PatternThemeColor = xlThemeColorLight2
 End With
 Range("A4").Interior.ColorIndex = xlColorIndexNone
 Range("A5").Interior.Color = RGB(255, 0, 0)
@@ -160,7 +159,7 @@ Debug.Print Range("A5").Interior.ThemeColor`);
 		expect(fill(2, 0)).toEqual({
 			type: 'pattern',
 			pattern: 'darkHorizontal',
-			fgColor: { theme: 2 },
+			fgColor: { indexed: 12 },
 			bgColor: { theme: 1, tint: -0.25 },
 		});
 		expect(fill(3, 0)).toMatchObject({ pattern: 'none' });

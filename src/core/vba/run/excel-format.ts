@@ -152,13 +152,7 @@ export function rangeFormat(
 		);
 		return field === 'Underline' && value.t === 'double' ? officeLong(value.v) : value;
 	};
-	const longs = new Set([
-		'Pattern',
-		'ColorIndex',
-		'PatternColorIndex',
-		'ThemeColor',
-		'PatternThemeColor',
-	]);
+	const longs = new Set(['Pattern', 'ColorIndex', 'PatternColorIndex', 'ThemeColor']);
 	const readFill = (field: string): VbaWireValue => {
 		if (!sheet.cellStyle) throw new VbaHostError(438);
 		let first: number | undefined;

@@ -103,7 +103,7 @@ export function excelVbaHost(input: {
 	readonly readOnly: () => boolean;
 	readonly isAddin?: () => boolean;
 	/** Evaluates a formula without cell references, as the worksheet functions do. */
-	readonly evaluate?: (formula: string) => CellValue;
+	readonly evaluate?: (formula: string) => CellValue[][];
 	readonly selection?: (activeCell: boolean) => CellRange | readonly CellRange[] | undefined;
 }): VbaOfficeHost {
 	return (objects) => {

@@ -67,7 +67,7 @@ export class FunctionInputs {
 
 	constructor(readonly refs: RangeReferences) {}
 
-	private reserve(count: number) {
+	reserve(count: number) {
 		if (count < 1) fail(ERR.VALUE);
 		this.remaining -= count;
 		if (this.remaining < 0) throw new VbaHostError(1004);

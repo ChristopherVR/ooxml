@@ -115,7 +115,7 @@ export function excelFunctions(
 	objects: VbaHostObjects,
 	refs: RangeReferences,
 	range: RangeFactory,
-	evaluate?: (formula: string) => CellValue,
+	evaluate?: (formula: string) => CellValue[][],
 ) {
 	const getters = (strict: boolean) =>
 		Object.fromEntries(

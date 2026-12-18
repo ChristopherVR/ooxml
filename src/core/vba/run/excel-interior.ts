@@ -11,51 +11,9 @@ export const interiorMembers = [
 	'Pattern',
 	'PatternColor',
 	'PatternColorIndex',
-	'PatternThemeColor',
-	'PatternTintAndShade',
 	'ThemeColor',
 	'TintAndShade',
 ];
-
-/** XlPattern, XlColorIndex and XlThemeColor, by their documented names. */
-export const interiorConstants = {
-	xlPatternAutomatic: -4105,
-	xlPatternNone: -4142,
-	xlPatternSolid: 1,
-	xlPatternGray75: -4126,
-	xlPatternGray50: -4125,
-	xlPatternGray25: -4124,
-	xlPatternGray16: 17,
-	xlPatternGray8: 18,
-	xlPatternHorizontal: -4128,
-	xlPatternVertical: -4166,
-	xlPatternDown: -4121,
-	xlPatternUp: -4162,
-	xlPatternChecker: 9,
-	xlPatternSemiGray75: 10,
-	xlPatternLightHorizontal: 11,
-	xlPatternLightVertical: 12,
-	xlPatternLightDown: 13,
-	xlPatternLightUp: 14,
-	xlPatternGrid: 15,
-	xlPatternCrissCross: 16,
-	xlPatternLinearGradient: 4000,
-	xlPatternRectangularGradient: 4001,
-	xlColorIndexAutomatic: -4105,
-	xlColorIndexNone: -4142,
-	xlThemeColorDark1: 1,
-	xlThemeColorLight1: 2,
-	xlThemeColorDark2: 3,
-	xlThemeColorLight2: 4,
-	xlThemeColorAccent1: 5,
-	xlThemeColorAccent2: 6,
-	xlThemeColorAccent3: 7,
-	xlThemeColorAccent4: 8,
-	xlThemeColorAccent5: 9,
-	xlThemeColorAccent6: 10,
-	xlThemeColorHyperlink: 11,
-	xlThemeColorFollowedHyperlink: 12,
-};
 
 const AUTOMATIC = -4105;
 const NONE = -4142;
@@ -64,28 +22,46 @@ const RECTANGULAR = 4001;
 type Pattern = Extract<Fill, { type: 'pattern' }>;
 type Slot = 'color' | 'pattern';
 
-// xlPattern constants and the pattern each one saves as in a workbook Excel wrote.
-const patternCodes: Record<number, PatternType> = {
-	1: 'solid',
-	[-4126]: 'darkGray',
-	[-4125]: 'mediumGray',
-	[-4124]: 'lightGray',
-	17: 'gray125',
-	18: 'gray0625',
-	[-4128]: 'darkHorizontal',
-	[-4166]: 'darkVertical',
-	[-4121]: 'darkDown',
-	[-4162]: 'darkUp',
-	9: 'darkGrid',
-	10: 'darkTrellis',
-	11: 'lightHorizontal',
-	12: 'lightVertical',
-	13: 'lightDown',
-	14: 'lightUp',
-	15: 'lightGrid',
-	16: 'lightTrellis',
+// xlPattern constants, as the name after `xlPattern`, the value and the pattern a workbook Excel
+// wrote saves it as.
+const patterns: [string, number, PatternType][] = [
+	['Solid', 1, 'solid'],
+	['Gray75', -4126, 'darkGray'],
+	['Gray50', -4125, 'mediumGray'],
+	['Gray25', -4124, 'lightGray'],
+	['Gray16', 17, 'gray125'],
+	['Gray8', 18, 'gray0625'],
+	['Horizontal', -4128, 'darkHorizontal'],
+	['Vertical', -4166, 'darkVertical'],
+	['Down', -4121, 'darkDown'],
+	['Up', -4162, 'darkUp'],
+	['Checker', 9, 'darkGrid'],
+	['SemiGray75', 10, 'darkTrellis'],
+	['LightHorizontal', 11, 'lightHorizontal'],
+	['LightVertical', 12, 'lightVertical'],
+	['LightDown', 13, 'lightDown'],
+	['LightUp', 14, 'lightUp'],
+	['Grid', 15, 'lightGrid'],
+	['CrissCross', 16, 'lightTrellis'],
+];
+const patternCodes = new Map(patterns.map(([, code, name]) => [code, name]));
+const codeOf = new Map(patterns.map(([, code, name]) => [name, code]));
+const themeNames =
+	'Dark1 Light1 Dark2 Light2 Accent1 Accent2 Accent3 Accent4 Accent5 Accent6 Hyperlink FollowedHyperlink'.split(
+		' ',
+	);
+
+/** XlPattern, XlColorIndex and XlThemeColor, by their documented names. */
+export const interiorConstants = {
+	...Object.fromEntries(patterns.map(([name, code]) => ['xlPattern' + name, code])),
+	xlPatternAutomatic: AUTOMATIC,
+	xlPatternNone: NONE,
+	xlPatternLinearGradient: LINEAR,
+	xlPatternRectangularGradient: RECTANGULAR,
+	xlColorIndexAutomatic: AUTOMATIC,
+	xlColorIndexNone: NONE,
+	...Object.fromEntries(themeNames.map((name, i) => ['xlThemeColor' + name, i + 1])),
 };
-const codeOf = new Map(Object.entries(patternCodes).map(([code, name]) => [name, Number(code)]));
 // Excel's xlThemeColor order against the theme slots of a workbook: dark1, light1, dark2, light2.
 const themeSlots = [1, 0, 3, 2, 4, 5, 6, 7, 8, 9, 10, 11];
 
@@ -213,7 +189,7 @@ function setPattern(code: number): (fill: Fill) => Fill {
 	if (code === NONE) return () => ({ type: 'pattern', pattern: 'none' });
 	if (code === LINEAR || code === RECTANGULAR)
 		throw new VbaHostError(1004, 'Gradient fills are not supported');
-	const pattern = code === AUTOMATIC ? 'solid' : patternCodes[code];
+	const pattern = code === AUTOMATIC ? 'solid' : patternCodes.get(code);
 	if (!pattern) throw new VbaHostError(1004);
 	return (source) => {
 		const was = source.type === 'pattern' ? source : undefined;
