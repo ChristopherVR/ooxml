@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import {
 		TEAMS_CONTRACT,
 		TEAMS_HANDLE,
@@ -38,7 +38,11 @@
 	const options = () => svelteTeamsOptions(props);
 
 	onMount(() => {
-		const stop = followStore(controller.state, (value) => (shown = value ?? null));
+		// Untracked: the element leaves the page while Svelte updates the block it is in, where an
+		// assignment to reactive state is an error otherwise.
+		const stop = followStore(controller.state, (value) =>
+			untrack(() => (shown = value ?? null)),
+		);
 		controller.mount(host!, options());
 		handle = controller.handle;
 		return () => {

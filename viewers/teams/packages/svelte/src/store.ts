@@ -1,5 +1,6 @@
+import { untrack } from 'svelte';
 import { readable, type Readable } from 'svelte/store';
-import { followStore } from 'ooxml-ui/bindings';
+import { followStore, type StateStore } from 'ooxml-ui/bindings';
 import {
 	createTeams,
 	teamsStateStore,
@@ -45,6 +46,16 @@ export function teamsStore(options: TeamsClientOptions): Readable<TeamsState | n
 }
 
 /**
+ * `followStore` for a store that may change while Svelte updates a block: a workspace inside `{#if}`
+ * reports that it stopped as Svelte removes it, where writing reactive state is an error unless it
+ * is untracked.
+ */
+export const followUntracked = <S>(
+	store: StateStore<S>,
+	set: (value: S | null) => void,
+): (() => void) => followStore(store, (value) => untrack(() => set(value)));
+
+/**
  * The state of a client or of a mounted `Teams` (its `handle`, from `bind:handle`) as a store. With
  * a handle it follows every client the element starts.
  *
@@ -57,7 +68,7 @@ export function teamsState(source: TeamsStateSource): Readable<TeamsState | null
 	// A `Teams` handle carries the binding's shared state store; a client is its own source.
 	const store = teamsStateStore(source);
 	return readable<TeamsState | null>(store.getSnapshot() ?? null, (set) =>
-		followStore(store, (value) => set(value ?? null)),
+		followUntracked(store, (value) => set(value ?? null)),
 	);
 }
 
