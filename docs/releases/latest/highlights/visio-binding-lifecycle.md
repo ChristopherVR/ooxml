@@ -20,7 +20,8 @@ object with the handle, `getState()`, `subscribe()`, `on()`, setters and an idem
 Every binding also offers the standard lifecycle callbacks the Word, Excel and PowerPoint bindings
 use: `onReady`, `onLoad`, `onError`, `onDirtyChange`, `onModeChange`, `onZoomChange` and
 `onSelectionChange` (Vue `@ready` with its kebab events, Angular `(ready)` with its outputs).
-Angular's inputs are now signal inputs, Svelte gains the runes helper `useVisioViewerState`, and
-the Solid component runs on the shared binding kit. Existing templates and handles keep working.
+Angular gains `<visio-viewer-signals>`, the same viewer written with signal inputs and outputs,
+beside the existing component, Svelte gains the runes helper `useVisioViewerState`, and the Solid
+component runs on the shared binding kit. Existing templates and handles keep working.
 
 Learn more: [Visio framework bindings](../../../visio/bindings.md)
