@@ -141,7 +141,7 @@ export function resolveShapes(input: ShapeInput): {
 			renumbered.get(key),
 			claims.has(key),
 		);
-		const record: RenumEntry = { ...(idRecord ?? input.renum.get(key)) };
+		const record: RenumEntry = { ...input.renum.get(key), ...idRecord };
 		let dirty = idRecord !== undefined;
 		const master = attrOf(open, 'Master');
 		const persisted = record.m && record.m[0] === master ? record.m[1] : undefined;

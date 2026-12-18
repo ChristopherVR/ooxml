@@ -168,3 +168,15 @@ export const unescapeAttr = (value: string): string =>
 			entity[1]?.toLowerCase() === 'x' ? parseInt(entity.slice(2), 16) : +entity.slice(1);
 		return Number.isFinite(code) ? String.fromCodePoint(code) : '';
 	});
+
+/** A content part whose root element is self-closing (an empty page), with the root opened. */
+export function openRoot(xml: string): string {
+	const text = xml.trimEnd();
+	const at = text.lastIndexOf('<');
+	const name = /^<([^\s/>?!]+)/.exec(text.slice(at))?.[1];
+	if (at < 0 || !name || !text.endsWith('/>')) return xml;
+	// Only declarations and comments may stand before the root.
+	for (let i = text.indexOf('<'); i < at; i = text.indexOf('<', i + 1))
+		if (text[i + 1] !== '?' && text[i + 1] !== '!') return xml;
+	return `${text.slice(0, -2).trimEnd()}></${name}>`;
+}

@@ -1,6 +1,8 @@
 // Real-time collaboration for Visio drawings (`ooxml-core/visio/collab`): the Yjs mapping of a
 // VSDX package (pages, shapes and connects as keyed entries, every other part verbatim) and the
 // binding that keeps an editor and a shared drawing in step. See docs/shared/collab.md.
+import type { mergeDrawingSnapshots as MergeDrawingSnapshots } from './merge-snapshots';
+
 export {
 	VISIO_EDIT_ORIGIN,
 	VISIO_FIXUP_ORIGIN,
@@ -42,4 +44,6 @@ export {
 } from './schema';
 export { snapshotDrawing, type DrawingSnapshot } from './snapshot';
 export { writeSharedDrawing } from './write';
-export { mergeDrawingSnapshots } from './merge-snapshots';
+/** Combines independent saved edits of one drawing; its code loads with the first call. */
+export const mergeDrawingSnapshots: typeof MergeDrawingSnapshots = async (...args) =>
+	(await import('./merge-snapshots')).mergeDrawingSnapshots(...args);

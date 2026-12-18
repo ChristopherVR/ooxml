@@ -4,12 +4,19 @@
 import type JSZip from 'jszip';
 import * as Y from 'yjs';
 import type { VisioEdit } from '../../index';
-import { type DrawingBinding, bindDrawingSession } from '../bind';
+import { type DrawingBinding, VISIO_EDIT_ORIGIN, bindDrawingSession } from '../bind';
 import { readSharedDrawing, sharedDrawing } from '../index';
 import { makeEditor } from './peers';
+import {
+	VISIO_EDIT_ORIGIN as RELEASED_ORIGIN,
+	bindDrawingSession as bindReleasedSession,
+} from './released/bind';
 
 /** Edits through the edit API, or a change of the package itself. */
-export type Change = VisioEdit[] | ((zip: JSZip) => Promise<void>);
+export type Change =
+	| VisioEdit[]
+	| ((zip: JSZip) => Promise<void>)
+	| { bytes: (bytes: Uint8Array) => Promise<Uint8Array> };
 export type Link = 'live' | 'offline' | 'late';
 
 export interface LinkedPeer {
@@ -27,17 +34,26 @@ async function settle(peers: readonly LinkedPeer[]): Promise<void> {
 		peers
 			.map((p) => `${Y.encodeStateVector(p.session.doc).join()}|${p.side.editor.version()}`)
 			.join(';');
+	let rounds = 0;
 	for (let before = ''; before !== progress();) {
+		if (++rounds > 200) throw new Error('The peers keep changing the room.');
 		before = progress();
 		for (const peer of peers) await peer.binding.idle();
 		await turn();
 	}
 }
 
-export async function linkedPeers(count: number, seed: Uint8Array) {
+export async function linkedPeers(
+	count: number,
+	seed: Uint8Array,
+	/** Peers that run the code of a released client. */
+	released: ReadonlySet<number> = new Set(),
+) {
 	let link: Link = 'live';
 	const peers: LinkedPeer[] = [];
-	const held: (() => void)[] = [];
+	/** The peer whose own undo or redo is running: that waits for its own rebuild. */
+	let replaying: Y.Doc | undefined;
+	const held: { doc: Y.Doc; run: () => void }[] = [];
 	const deliver = (update: Uint8Array, from: Y.Doc): void => {
 		for (const { session } of peers)
 			if (session.doc !== from) Y.applyUpdate(session.doc, update, 'network');
@@ -52,13 +68,14 @@ export async function linkedPeers(count: number, seed: Uint8Array) {
 		doc.on('update', (update: Uint8Array, origin: unknown) => {
 			if (origin !== 'network' && link !== 'offline') deliver(update, doc);
 		});
-		const binding = bindDrawingSession(
+		const bind = released.has(i) ? bindReleasedSession : bindDrawingSession;
+		const binding = bind(
 			{ doc, synced: true, canWrite: () => true, on: () => () => undefined },
 			side.editor,
 			{
 				onError: (error) => errors.push(error),
 				schedule: (run) => {
-					if (link === 'late') held.push(run);
+					if (link === 'late' && replaying !== doc) held.push({ doc, run });
 					else setImmediate(run);
 				},
 			},
@@ -73,17 +90,47 @@ export async function linkedPeers(count: number, seed: Uint8Array) {
 			link = mode;
 			await act();
 			link = 'live';
-			for (const run of held.splice(0)) run();
+			for (const { run } of held.splice(0)) run();
 			for (const { session } of peers) deliver(Y.encodeStateAsUpdate(session.doc), session.doc);
 			await settle(peers);
 		},
 		/** One local edit, published to the peer's own room. */
 		async edit(peer: LinkedPeer, change: Change): Promise<void> {
-			const before = Y.encodeStateVector(peer.session.doc).join();
-			await (typeof change === 'function' ? peer.side.patch(change) : peer.side.edit(...change));
-			// `idle()` would wait for a rebuild that `late` holds back.
-			while (Y.encodeStateVector(peer.session.doc).join() === before) await turn();
+			// Not `idle()`, which would wait for a rebuild that `late` holds back.
+			let late: ReturnType<typeof setTimeout> | undefined;
+			const published = new Promise<void>((resolve, reject) => {
+				late = setTimeout(
+					() => reject(new Error(`Not published. ${peer.errors.map(String).join()}`)),
+					5000,
+				);
+				const done = (transaction: Y.Transaction): void => {
+					if (transaction.origin !== VISIO_EDIT_ORIGIN && transaction.origin !== RELEASED_ORIGIN)
+						return;
+					peer.session.doc.off('afterTransaction', done);
+					resolve();
+				};
+				peer.session.doc.on('afterTransaction', done);
+			});
+			try {
+				if ('bytes' in change) await peer.side.rewrite(change.bytes);
+				else if (typeof change !== 'function') await peer.side.edit(...change);
+				else await peer.side.patch(change);
+				await published;
+			} finally {
+				clearTimeout(late);
+			}
 		},
+		/** An undo or redo, also while the rebuilds of the other peers are held back. */
+		async replay(peer: LinkedPeer, kind: 'undo' | 'redo'): Promise<boolean> {
+			replaying = peer.session.doc;
+			try {
+				return await peer.binding[kind]();
+			} finally {
+				replaying = undefined;
+			}
+		},
+		/** Whether a rebuild of `peer` is held back (an undo would wait for it). */
+		waiting: (peer: LinkedPeer) => held.some((item) => item.doc === peer.session.doc),
 		settle: () => settle(peers),
 		destroy(): void {
 			for (const { binding, session } of peers.splice(0)) {

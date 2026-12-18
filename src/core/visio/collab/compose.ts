@@ -23,7 +23,6 @@ import {
 	shellContent,
 } from './baseline';
 import { type ListItem, placeList } from './compose-lists';
-import { referMasters } from './compose-master-list';
 import type { DrawingKeys } from './keys';
 import {
 	CONTENT_TYPES,
@@ -42,7 +41,7 @@ import {
 	withPageOverrides,
 } from './package';
 import type { ResolvedDrawing, ResolvedMaster, ResolvedPage, ResolvedShape } from './read';
-import { attrOf, escapeAttr, scanContainer } from './scan';
+import { attrOf, escapeAttr, openRoot, scanContainer } from './scan';
 import { CONNECTS_MARK, SHAPES_MARK } from './schema';
 import { readZip, zipText } from './snapshot';
 import { writeStoredZip } from './zip-store';
@@ -78,6 +77,7 @@ function contentsXml(
 	hasShapes: boolean,
 	connects: ResolvedPage['connects'],
 ): string {
+	if (hasShapes || connects.length) shell = openRoot(shell);
 	const outer = scanContainer(shell, root);
 	if (hasShapes && !shell.includes(SHAPES_MARK) && outer && !outer.selfClosing)
 		shell =
@@ -156,7 +156,6 @@ export async function composeDrawing(
 			if (!file.dir && isLocalOnlyPart(path) && !files.has(path))
 				files.set(path, await file.async('uint8array'));
 		}
-	const hasMasterList = referMasters(drawing, files, prints);
 	let contentTypes =
 		files.get(CONTENT_TYPES) !== undefined
 			? decoder.decode(files.get(CONTENT_TYPES) as Uint8Array)
@@ -215,7 +214,7 @@ export async function composeDrawing(
 	});
 	contentTypes = withPageOverrides(contentTypes, [...pagePaths.values()]);
 	let masterPaths = new Map<string, string>();
-	if (drawing.mastersPath !== undefined && hasMasterList) {
+	if (drawing.mastersPath !== undefined) {
 		masterPaths = await placeList({
 			listPath: drawing.mastersPath,
 			open: drawing.mastersOpen ?? '<Masters>',

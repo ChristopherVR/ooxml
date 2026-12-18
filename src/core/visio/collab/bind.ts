@@ -12,9 +12,16 @@ import { composeDrawing } from './compose';
 import { applyFixups } from './fixups';
 import { DrawingKeys } from './keys';
 import { readSharedDrawing } from './read';
-import { SchemaVersionError, isSharedDrawingEmpty, sharedDrawing, sharedTypes } from './schema';
+import {
+	SchemaVersionError,
+	assertSchemaVersion,
+	isSharedDrawingEmpty,
+	sharedDrawing,
+	sharedTypes,
+} from './schema';
 import { snapshotDrawing } from './snapshot';
-import { watchRemoved } from './stale';
+import { RoomMemory } from './memory';
+import { repairDrawing } from './repair';
 import { drawingUndo } from './undo';
 import { writeSharedDrawing } from './write';
 
@@ -72,7 +79,10 @@ export interface DrawingBindingOptions {
 }
 
 export interface DrawingBinding {
-	/** Undoes the last local edit (never a collaborator's); resolves false when there is none. */
+	/**
+	 * Undoes the last local edit (never a collaborator's). Resolves false when nothing changed:
+	 * there is none, or collaborators' later work stands on everything it touched.
+	 */
 	undo: () => Promise<boolean>;
 	redo: () => Promise<boolean>;
 	canUndo: () => boolean;
@@ -93,9 +103,9 @@ export function bindDrawingSession(
 	const shared = sharedDrawing(doc);
 	const types = sharedTypes(shared);
 	const keys = new DrawingKeys(options.keyTag ?? doc.clientID.toString(36));
-	const history = drawingUndo(shared, VISIO_EDIT_ORIGIN, (key) => keys.isOwn(key));
+	const memory = new RoomMemory(shared);
+	const history = drawingUndo(doc, shared, VISIO_EDIT_ORIGIN, memory);
 	const { manager: undoManager } = history;
-	const removed = watchRemoved(shared, (origin) => OWN.has(origin) || origin === undoManager);
 	const historyListeners = new Set<() => void>();
 	const historyChanged = (): void => {
 		for (const listener of [...historyListeners]) listener();
@@ -125,7 +135,7 @@ export function bindDrawingSession(
 		if (disposed) return;
 		// Only a drawing that fills an empty room is a seed; anything later is an undoable edit.
 		const seed = isSharedDrawingEmpty(shared);
-		doc.transact(() => removed.restore(snapshot, keys), VISIO_SYNC_ORIGIN);
+		doc.transact(() => memory.restore(snapshot, keys), VISIO_SYNC_ORIGIN);
 		doc.transact(
 			() => writeSharedDrawing(shared, snapshot, keys),
 			seed ? VISIO_SYNC_ORIGIN : VISIO_EDIT_ORIGIN,
@@ -134,7 +144,10 @@ export function bindDrawingSession(
 	};
 
 	const rebuild = async (): Promise<void> => {
-		const gone = removed.seen();
+		if (host.canWrite() && !isSharedDrawingEmpty(shared)) {
+			assertSchemaVersion(shared);
+			doc.transact(() => repairDrawing(shared, memory), VISIO_FIXUP_ORIGIN);
+		}
 		const resolved = readSharedDrawing(shared);
 		if (!resolved) return;
 		// Persist renumbered ids (what every peer computes alike); the drawing itself is unchanged.
@@ -142,10 +155,7 @@ export function bindDrawingSession(
 			doc.transact(() => applyFixups(shared, resolved.fixups), VISIO_FIXUP_ORIGIN);
 		const version = editor.version();
 		// Nothing the room holds changed the drawing this editor already shows.
-		if (keys.applied?.signature === resolved.signature && keys.applied.version === version) {
-			removed.forget(gone);
-			return;
-		}
+		if (keys.applied?.signature === resolved.signature && keys.applied.version === version) return;
 		// Only page content differs from what the editor shows: let it read just those pages.
 		const before = keys.applied;
 		const change: DrawingChange | undefined =
@@ -170,7 +180,6 @@ export function bindDrawingSession(
 			return;
 		}
 		composed.commit();
-		removed.forget(gone);
 		keys.applied = {
 			signature: composed.signature,
 			version: editor.version(),
@@ -239,6 +248,7 @@ export function bindDrawingSession(
 
 	const afterTransaction = (transaction: Y.Transaction): void => {
 		if (disposed) return;
+		memory.record(transaction);
 		if (OWN.has(transaction.origin)) return;
 		const changed = transaction.changed as Map<unknown, unknown>;
 		if (!types.some((type) => changed.has(type))) return;
@@ -273,9 +283,11 @@ export function bindDrawingSession(
 	};
 	const replay = async (kind: 'undo' | 'redo'): Promise<boolean> => {
 		await idle();
-		if (disposed || !history.replay(kind)) return false;
+		if (disposed) return false;
+		const changed = history.replay(kind);
+		historyChanged();
 		await idle();
-		return true;
+		return changed;
 	};
 
 	return {
@@ -294,7 +306,6 @@ export function bindDrawingSession(
 			doc.off('afterTransaction', afterTransaction);
 			for (const stop of stops) stop();
 			undoManager.destroy();
-			removed.dispose();
 			historyListeners.clear();
 		},
 	};

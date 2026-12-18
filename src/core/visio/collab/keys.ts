@@ -40,10 +40,6 @@ export class DrawingKeys {
 	mint(): string {
 		return `${this.tag}.${(++this.#counter).toString(36)}`;
 	}
-	/** Whether this peer minted `key` (a key of a seeded room is nobody's). */
-	isOwn(key: string): boolean {
-		return key.startsWith(`${this.tag}.`);
-	}
 	/** A fresh id for one write batch: entries written together share it. */
 	batch(): string {
 		return this.mint();

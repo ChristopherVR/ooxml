@@ -89,6 +89,16 @@ export function makeEditor(initial: Uint8Array | undefined) {
 			}
 			announce();
 		},
+		/** Replaces the package by `change(bytes)` as one local edit. */
+		async rewrite(change: (bytes: Uint8Array) => Promise<Uint8Array>) {
+			working = true;
+			try {
+				bytes = await change(bytes!);
+			} finally {
+				working = false;
+			}
+			announce();
+		},
 		model: async () => parseVsdx(bytes!),
 		async text(path: string): Promise<string | undefined> {
 			return (await JSZip.loadAsync(bytes!)).file(path)?.async('string');

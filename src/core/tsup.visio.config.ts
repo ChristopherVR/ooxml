@@ -7,8 +7,8 @@ const visio = {
 	'visio/load/index': 'visio/load/index.ts',
 	'visio/ui/index': 'visio/ui/index.ts',
 };
+const collab = { 'visio/collab/index': 'visio/collab/index.ts' };
 const standalone = {
-	'visio/collab/index': 'visio/collab/index.ts',
 	// Loaded by the Visio entries only for drawings that show macros (see scripts/lazy-entries.ts).
 	'opc/vba': 'opc/vba.ts',
 	'xlsx/embedded-chart': 'xlsx/ui/dialogs/embedded-chart-entry.ts',
@@ -50,6 +50,16 @@ export default defineConfig(
 		},
 		{
 			...common,
+			entry: collab,
+			format: ['esm'],
+			splitting: true,
+			outExtension: () => ({ js: '.mjs' }),
+			esbuildOptions(options) {
+				options.chunkNames = 'visio/collab/chunks/[name]-[hash]';
+			},
+		},
+		{
+			...common,
 			entry: standalone,
 			format: ['esm'],
 			splitting: false,
@@ -57,7 +67,7 @@ export default defineConfig(
 		},
 		{
 			...common,
-			entry: { ...visio, ...standalone },
+			entry: { ...visio, ...collab, ...standalone },
 			format: ['cjs'],
 			splitting: false,
 			outExtension: () => ({ js: '.cjs' }),

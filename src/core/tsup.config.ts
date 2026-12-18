@@ -398,6 +398,7 @@ const {
 	'visio/index': _visio,
 	'visio/load/index': _visioLoad,
 	'visio/ui/index': _visioUi,
+	'visio/collab/index': visioCollab,
 	'docx/index': docx,
 	'docx/embedded': docxEmbedded,
 	'docx/load/index': docxLoad,
@@ -487,6 +488,8 @@ const configs: Options[] = [
 	ownChunks('docx/index', docx, 'docx/chunks', [docxWriterInline], true),
 	ownChunks('docx/embedded', docxEmbedded, 'docx/embedded-chunks', [docxWriterInline]),
 	ownChunks('docx/load/index', docxLoad, 'docx/load/chunks'),
+	// The merge of two saved drawings is a chunk loaded on first use.
+	ownChunks('visio/collab/index', visioCollab, 'visio/collab/chunks'),
 	// The package signer (`signature.signPackage`) downloads on the first signing, as a file of its
 	// own beside the OPC entry, so reading and verifying packages does not carry it.
 	{
