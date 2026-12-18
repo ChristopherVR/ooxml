@@ -4231,11 +4231,22 @@ installed Visio 16 build is used to check that saved files open without repair.
       not parse, drawn `Polyline`/`NURBS` data (a stale outline would be drawn), an edit that itself
       reaches a grouped or inherited cell, a read of a cell that only the master defines
       (`F="Inh"` or no local cell), and an `INDIRECT` target that does not exist.
-- [ ] **P1** The static admission guards (`analysis.dynamic` in `edit-geometry-admission.ts`,
-      `edit-style-admission.ts`, `edit-scope.ts`, `edit-page-size.ts` and others) still refuse an
-      edit of a cell whose own formula is dynamic, and kept caches are not recomputed: Visio would
-      recompute them, so they can be stale until it recalculates. Master-defined cells are not read
-      through master inheritance.
+- [ ] **P1** Formulas that still stop an edit. A move or resize of an ordinary page shape replaces
+      the formula of its pin or size as Visio does, stencil drawings with many instances no longer
+      exhaust the master proof, and fill and line edits pass container and list lookups that name
+      their cells (`edit-replaced-formulas.test.ts`, `edit-formatting-lookups.test.ts`,
+      `edit-master-review.test.ts`). Open: a `SETATREF` pin or size is refused (Visio writes the
+      value to the cell it names); format, style and page-size edits still refuse a cell whose own
+      formula reads other cells or is dynamic (`edit-formatting-cell-admission.ts`,
+      `edit-style-admission.ts`, `edit-page-size.ts`); a line weight or other cell that a
+      `CONTAINERSHEETREF(...)!` formula names is refused instead of recalculated, and so is a fill
+      or line that another part of the stencil shape copies (such as a frame or lane in chart
+      styles other than 1 to 3); moving the swimlane list or phase list of a cross-functional
+      flowchart is refused because a formula may read its master pin (`edit-master-move.ts`);
+      resizing refuses stencil geometry it cannot evaluate; an axis that a move leaves in place
+      keeps its formula, where `SetCenter` drops it; and a cache kept with `FORMULA_STALE` stays
+      out of date until Visio recalculates. Master-defined cells are not read through master
+      inheritance.
 - [x] **P1** `.vsdm`, `.vstx` and `.vstm` open as drawings and `.vssm` for its masters; an edit
       keeps the VBA project byte for byte, saves a template as a drawing and removes a
       standard signature with a notice (`package-kind.ts`, `package-kinds.test.ts`).

@@ -6,6 +6,7 @@ import { visioFormulaCachedValue } from './formula';
 import { textFormattingWrites } from './edit-formatting-text';
 import { shapeFormattingPlan, assertShapeFormattingPaintScope } from './edit-formatting-paint';
 import { assertFormattingDependencies } from './edit-formatting-scope';
+import { assertNoStaleParts, StalePartError } from './edit-formatting-siblings';
 import {
 	assertInstanceLayersUnlocked,
 	commitInstanceFormatting,
@@ -88,6 +89,7 @@ export async function applyFormattingEdit(
 		} catch (error) {
 			if (
 				!(error instanceof VisioPackageError) ||
+				error instanceof StalePartError ||
 				error.code.startsWith('LIMIT_') ||
 				error.code === 'INVALID_EDIT'
 			)
@@ -207,6 +209,7 @@ async function formatTarget(
 		check,
 		instance?.view,
 	);
+	if (instance) assertNoStaleParts(instance, changed.keys(), check);
 	for (const write of writes) {
 		check();
 		if (!changed.has(write.name)) continue;

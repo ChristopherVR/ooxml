@@ -9,6 +9,7 @@ import { isConnectedGlueCell, visioGlueTriggerTarget } from './edit-connector-gl
 import { textReadFormula } from './edit-recalculate-text';
 import { textSizeFormula } from './edit-text-size-formula';
 import { independentTextFieldFormula } from './text-field-independent';
+import { spellsOutItsCells } from './edit-formatting-lookups';
 
 /** Nonnumeric font/color caches cannot be recalculated by the numeric engine.
  * Refuse every dependent formula, including metadata/styles/masters, before writes.
@@ -35,7 +36,8 @@ export async function assertFormattingDependencies(
 		scope: 'affected',
 		formulaPageId: pageId,
 	}).values())
-		if (item.refusal)
+		// A formula that spells out the cells it reads is judged by them below (`inspect`).
+		if (item.refusal && !(item.formula && spellsOutItsCells(item.formula)))
 			fail(
 				'EDIT_UNKNOWN_DEPENDENCY',
 				`Cannot prove ShapeSheet dependency closure: ${item.refusal}`,
@@ -144,6 +146,10 @@ export async function assertFormattingDependencies(
 			)
 				continue;
 			if (named && analysis.dynamic) {
+				if (mentions()) failure();
+				continue;
+			}
+			if (analysis.dynamic && spellsOutItsCells(parseVisioFormula(source, { qualified: true }))) {
 				if (mentions()) failure();
 				continue;
 			}

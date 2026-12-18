@@ -1810,8 +1810,28 @@ document-property functions, `FONT`, unknown functions) keeps its cached value a
 `FORMULA_STALE` diagnostic (Visio would recompute it, so it can be out of date until it does), and cells
 of grouped, instanced or connected shapes are read as inputs when the edit does not reach them. Still
 refused: formulas that do not parse, `Polyline`/`NURBS` data, an edit that itself reaches a grouped or
-inherited cell, cells only a master defines, and the static admission guards for edits of a dynamic cell. The `ROUND` digits meaning is from the function's
+inherited cell, cells only a master defines, and the static admission guards named in the 2026-12-19 section below. The `ROUND` digits meaning is from the function's
 documentation and is not yet checked against Visio.
+
+### Plain edits replace formulas as Visio does, 2026-12-19
+
+Moving or resizing an ordinary page shape writes the new pin or size in place of the formula the
+cell held, also when that formula reads other sheets or calls a function the editor cannot run, and
+recalculates the cells that read it. A `GUARD` around the whole formula and `SETATREF` still refuse
+the edit. Visio 16 (build 20625) did the same with `Shape.SetCenter`, and the saved values match it
+cell for cell (`scripts/office/visio/record-visio-replaced-formulas.ps1`). One difference: an axis
+whose position does not change keeps its formula here.
+
+Moving a stencil shape no longer builds the effective cells of every other instance: an instance
+whose own, master and style formulas read no other sheet cannot follow the edit. The proof budgets
+are unchanged. A movement or size lock that no sheet mentions counts as off, Visio's default.
+
+Fill, line and text formatting passes formulas such as `CONTAINERSHEETREF(1)!User.Style`,
+`DEPENDSON(cell)` and `SETF(GetRef(cell), LISTMEMBERCOUNT())`, whose cells are spelled out even
+though the sheet is found at run time, unless they name a cell the edit changes. A stencil shape is
+refused as a whole when another of its parts inherits a formula that reads a formatted cell. The
+parts of a cross-functional flowchart do this with the fill in styles other than 1 to 3, where
+Visio changes `User.FillForegnd` with it and the saved value would have stayed as it was.
 
 ### ShapeSheet guards recognize stable saved cell errors, 2026-12-09
 
