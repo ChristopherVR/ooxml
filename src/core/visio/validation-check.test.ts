@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest';
+import { parseVsdx } from './parser';
+import { cell, section, shape } from './test-fixtures';
+import { checkVisioValidationRules } from './validation-rules';
+import { createRuleEvaluator } from './validation-check';
+import {
+	drawingWithValidation,
+	filterRules,
+	nativeValidation as native,
+} from './validation-test-fixtures';
+import { RuleUnproven } from './validation-values';
+import type { VisioValidationRule } from './validation';
+
+const NONE = '4294967295';
+
+/**
+ * Visio 16 checked these drawings itself and saved what it found. Every rule must give exactly
+ * those issues or say that it was not checked.
+ */
+describe('the rules of drawings Visio checked', () => {
+	it.each([
+		['rules-native', 300],
+		['cff-native', 50],
+	])("%s: every checked rule has Visio's issues", async (name, least) => {
+		const bytes = native(name);
+		const validation = (await parseVsdx(bytes)).validation!;
+		const saved = new Map<string, string[]>();
+		for (const { rule, target } of validation.issues!) {
+			const key = `${rule!.ruleSetId}/${rule!.ruleId}`;
+			saved.set(key, [...(saved.get(key) ?? []), `${target!.pageId}/${target!.shapeId}`]);
+		}
+		const results = await checkVisioValidationRules(bytes);
+		expect(results).toHaveLength(validation.ruleSets!.flatMap((set) => set.rules).length);
+		const checked = results.filter((result) => result.status === 'checked');
+		expect(checked.length).toBeGreaterThanOrEqual(least);
+		for (const { ruleSetId, ruleId, issues } of checked)
+			expect({
+				ruleId,
+				issues: issues.map(({ pageId = NONE, shapeId = NONE }) => `${pageId}/${shapeId}`).sort(),
+			}).toEqual({ ruleId, issues: (saved.get(`${ruleSetId}/${ruleId}`) ?? []).sort() });
+		for (const result of results)
+			if (result.status !== 'checked') {
+				expect(result.reason).toBeDefined();
+				expect(result.issues).toEqual([]);
+			}
+	});
+
+	/** Target by target, so that one shape a rule cannot be proven for does not hide the others. */
+	it.each([
+		['rules-native', 13_900],
+		['cff-native', 930],
+	])('%s: every proven target agrees with Visio', async (name, least) => {
+		const bytes = native(name);
+		const validation = (await parseVsdx(bytes)).validation!;
+		const set = validation.ruleSets![0]!;
+		const rules = set.rules.filter((rule) => rule.filter && rule.target !== 2);
+		const evaluator = await createRuleEvaluator(
+			bytes,
+			rules.map((rule) => rule.filter!),
+			{},
+			50_000_000,
+		);
+		const raised = new Set(
+			validation.issues!.map(
+				({ rule, target }) =>
+					`${rule!.ruleSetId}/${rule!.ruleId} ${target?.pageId}/${target?.shapeId}`,
+			),
+		);
+		const wrong: string[] = [];
+		let proven = 0;
+		for (const rule of rules)
+			for (const page of evaluator.scope.pages)
+				for (const shape of rule.target === 1 ? [undefined] : page.targets)
+					try {
+						const result = evaluator.condition(
+							rule.filter!,
+							shape ? { kind: 'shape', shape, page } : { kind: 'page', page },
+						);
+						proven++;
+						if (result !== raised.has(`${set.id}/${rule.id} ${page.id}/${shape?.id ?? NONE}`))
+							wrong.push(
+								`${rule.filter} of ${shape?.attributes.get('Name') ?? shape?.id}: ${result}`,
+							);
+					} catch (error) {
+						if (!(error instanceof RuleUnproven)) throw error;
+					}
+		expect(wrong).toEqual([]);
+		expect(proven).toBeGreaterThan(least);
+	});
+});
+
+const run = async (
+	filters: readonly string[],
+	contents: string,
+	extra: Partial<VisioValidationRule> = {},
+	options: { maxSteps?: number } = {},
+) =>
+	checkVisioValidationRules(
+		await drawingWithValidation(filterRules(filters, extra), {
+			pages: [{ id: '0', contents: `<Shapes>${contents}</Shapes>` }],
+		}),
+		options,
+	);
+const box = (id: string, extra = '') =>
+	shape(id, cell('PinX', 1) + cell('PinY', 1) + cell('Width', 1) + cell('Height', 1) + extra);
+
+describe('what is not checked', () => {
+	it('reports rules without an expression as checked by code', async () => {
+		expect(await run([''], box('1'), { test: ' ' })).toEqual([
+			{ ruleSetId: '1', ruleId: '1', status: 'not-checked', reason: 'code', issues: [] },
+		]);
+	});
+
+	it.each([
+		'AGGCOUNT(ONBOUNDARYOF())=0',
+		// Visio refuses the whole formula for these, wherever they stand.
+		'OR(TRUE,NONSENSE())',
+		'OR(TRUE,NOT())',
+		'OR(TRUE,IS1D)',
+		'Width>',
+		// Text that Visio reads as zero in a comparison.
+		'"Done"="Open"',
+		// A cell that is not in the file, a colour, a value that changes by itself.
+		'LocPinY=0',
+		'LineColor=0',
+		'User.When>0',
+		'Pages[Page-1]!PageWidth=8.5',
+		'AGGCOUNT(FILTERSET(SHAPESONPAGE(),"RO"&"LE()=0"))>0',
+	])('does not claim a result for %s', async (filter) => {
+		const when = section('User', `<Row N="When"><Cell N="Value" V="5" F="NOW()"/></Row>`);
+		const [result] = await run([filter], box('1', cell('LineColor', 0) + when));
+		expect(result).toMatchObject({ status: 'not-checked', reason: 'unsupported', issues: [] });
+	});
+
+	it('does not check one of two rules with the same ID, and runs no disabled set', async () => {
+		const validation = filterRules(['TRUE', 'TRUE', 'TRUE']);
+		validation.ruleSets![0]!.rules[1]!.id = '1';
+		validation.ruleSets!.push({ ...filterRules(['TRUE']).ruleSets![0]!, id: '2', enabled: false });
+		const bytes = await drawingWithValidation(validation, {
+			pages: [{ id: '0', contents: `<Shapes>${box('1')}</Shapes>` }],
+		});
+		expect((await checkVisioValidationRules(bytes)).map((rule) => rule.status)).toEqual([
+			'not-checked',
+			'not-checked',
+			'checked',
+		]);
+	});
+
+	it('leaves an ignored rule out', async () => {
+		expect(await run(['TRUE'], box('1'), { ignored: true })).toMatchObject([
+			{ status: 'ignored', issues: [] },
+		]);
+	});
+
+	it('trusts no relationship that only one side names', async () => {
+		const container =
+			cell('Relationships', 0, 'SUM(DEPENDSON(1,Sheet.2!SheetRef()))') +
+			section('User', `<Row N="msvStructureType"><Cell N="Value" V="Container" U="STR"/></Row>`);
+		const back = cell('Relationships', 0, 'SUM(DEPENDSON(4,Sheet.1!SheetRef()))');
+		const filter = ['AGGCOUNT(CONTAINERMEMBERS())=1'];
+		expect((await run(filter, box('1', container) + box('2')))[0]).toMatchObject({
+			status: 'not-checked',
+		});
+		expect((await run(filter, box('1', container) + box('2', back)))[0]).toMatchObject({
+			status: 'checked',
+			issues: [{ pageId: '0', shapeId: '1' }],
+		});
+	});
+
+	it('does not read a drawing without rules twice', async () => {
+		expect(await checkVisioValidationRules(await drawingWithValidation({}))).toEqual([]);
+	});
+});
+
+describe('the shared work limit', () => {
+	const many = (count: number) =>
+		Array.from({ length: count }, (_, index) => box(String(index + 1))).join('');
+	// Every shape filters every shape, with a filter per rule that cannot be shared.
+	const costly = (index: number) =>
+		`AGGCOUNT(FILTERSET(SHAPESONPAGE(),"AND(Width>${index},AGGCOUNT(FILTERSET(SHAPESONPAGE(),""Height>${index}""))>0)"))>0`;
+
+	it('covers all rules and shapes together', async () => {
+		const results = await run(['Width=1', costly(1), 'Width=1'], many(200), {}, { maxSteps: 2500 });
+		expect(results[0]).toMatchObject({ status: 'checked' });
+		expect(results[0]!.issues).toHaveLength(200);
+		// The limit is spent: what comes later is not checked either, and nothing is called passed.
+		expect(results[1]).toMatchObject({ status: 'not-checked', reason: 'limit', issues: [] });
+		expect(results[2]).toMatchObject({ status: 'not-checked', reason: 'limit', issues: [] });
+	});
+
+	it('ends a hostile set of rules', async () => {
+		const bomb = `LEN(${'SUBSTITUTE('.repeat(20)}REPLACE("${'a'.repeat(2000)}",1,0,"a")${`,"a","${'a'.repeat(300)}")`.repeat(20)})>0`;
+		const filters = [
+			bomb,
+			`${'NOT('.repeat(80)}TRUE${')'.repeat(80)}`,
+			...Array.from({ length: 300 }, (_, index) => costly(index)),
+		];
+		const started = performance.now();
+		const results = await run(filters, many(1500));
+		expect(performance.now() - started).toBeLessThan(20_000);
+		expect(results).toHaveLength(filters.length);
+		expect(results[0]).toMatchObject({ status: 'not-checked' });
+		expect(results[1]).toMatchObject({ status: 'not-checked' });
+		expect(results.at(-1)).toMatchObject({ status: 'not-checked', reason: 'limit' });
+	});
+
+	it('says so when the rules read more cells than it keeps', async () => {
+		const cells = Array.from({ length: 150 }, (_, index) => `Wanted${index}`);
+		const instances = Array.from({ length: 2000 }, (_, index) =>
+			shape(String(index + 1), '', 'Master="1"'),
+		).join('');
+		const bytes = await drawingWithValidation(
+			filterRules(['ROLE()=1', cells.map((name) => `${name}=1`).join('+')]),
+			{
+				pages: [{ id: '0', contents: `<Shapes>${instances}</Shapes>` }],
+				masters: [{ id: '1', shapes: box('1', cells.map((name) => cell(name, 1)).join('')) }],
+			},
+		);
+		const results = await checkVisioValidationRules(bytes);
+		expect(results).toMatchObject([
+			{ status: 'checked', issues: [] },
+			{ status: 'not-checked', reason: 'limit' },
+		]);
+	}, 60_000);
+});

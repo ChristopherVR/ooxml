@@ -21,6 +21,31 @@ function literal(cell: Cell): string | undefined {
 	return cell.value;
 }
 
+/**
+ * Visits every cell of a sheet, section by section, with the names a formula can use for it.
+ */
+export function visitSheetCells(
+	effective: Sheet,
+	own: Sheet | undefined,
+	add: (cells: Cells, local: Cells | undefined, names: (key: string) => string[]) => void,
+): void {
+	add(effective.cells, own?.cells, (key) => [key]);
+	for (const [key, section] of effective.sections) {
+		if (section.deleted) continue;
+		const local = own?.sections.get(key);
+		const prefix =
+			section.name === 'Geometry' ? `Geometry${Number(section.index) + 1}` : section.name;
+		add(section.cells, local?.cells, (name) => [`${prefix}.${name}`]);
+		for (const [index, row] of section.rows) {
+			if (row.deleted) continue;
+			const ix = row.index === row.name ? undefined : row.index;
+			add(row.cells, local?.rows.get(index)?.cells, (name) =>
+				rowReferenceNames(section.name, section.index, ix, row.name, name),
+			);
+		}
+	}
+}
+
 /** Build the lookup only for a requested page. Don't retain XML or raw scene graphs in
  * the viewer. Inherited/style values use the same resolution as the geometry reader. */
 export async function readVisioPageCells(input: Uint8Array | ArrayBuffer, pageId: string) {
@@ -53,21 +78,7 @@ export async function readVisioPageCells(input: Uint8Array | ArrayBuffer, pageId
 				}
 			}
 		}
-		add(effective.cells, own?.cells, (key) => [key]);
-		for (const [key, section] of effective.sections) {
-			if (section.deleted) continue;
-			const local = own?.sections.get(key);
-			const prefix =
-				section.name === 'Geometry' ? `Geometry${Number(section.index) + 1}` : section.name;
-			add(section.cells, local?.cells, (name) => [`${prefix}.${name}`]);
-			for (const [index, row] of section.rows) {
-				if (row.deleted) continue;
-				const ix = row.index === row.name ? undefined : row.index;
-				add(row.cells, local?.rows.get(index)?.cells, (name) =>
-					rowReferenceNames(section.name, section.index, ix, row.name, name),
-				);
-			}
-		}
+		visitSheetCells(effective, own, add);
 	}
 	await parseVsdxWithSheets(input, { pages: [pageId] }, collect);
 	return (shapeId: string | undefined, name: string) => {

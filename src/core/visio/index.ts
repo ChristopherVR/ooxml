@@ -433,6 +433,13 @@ export {
 	type VisioValidationRule,
 	type VisioValidationRuleSet,
 } from './validation';
+export {
+	checkVisioValidationRules,
+	type VisioRuleCheckOptions,
+	type VisioRuleResult,
+	type VisioRuleSkipReason,
+	type VisioRuleTarget,
+} from './validation-rules';
 export { VISIO_PICTURE_MAX_BYTES, VISIO_METADATA_TEXT_LIMIT } from './edit-metadata-commands';
 export {
 	VISIO_CHART_OBJECT_MAX_BYTES,

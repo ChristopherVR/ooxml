@@ -4431,10 +4431,14 @@ installed Visio 16 build is used to check that saved files open without repair.
       `visio/ui/diagram-check-stored.ts`; evidence `visio/validation.test.ts` with
       `__fixtures__/validation-native.vsdx` from `record-visio-validation.ps1`, and
       `viewer-review.test.ts` in `ooxml-ui`).
-- [ ] **P2** Visio's rule formulas (RuleFilter, RuleTest) are not evaluated, so Check Diagram
-      cannot re-run a drawing's own or built-in rule sets (Flowchart, BPMN) and a saved issue stays
-      listed until Visio checks again; an issue ignored in the viewer is not written to the
-      validation part, and Import Rules From stays disabled.
+- [ ] **P2** A drawing's own rule sets run in the core (`checkVisioValidationRules`): RuleFilter
+      and RuleTest with Microsoft's validation functions, agreeing with Visio 16 on every rule and
+      target they can prove (`visio/validation-check.test.ts` with fixtures from
+      `record-visio-validation-rules.ps1`); any other rule reports itself as not checked. Open:
+      OnBoundaryOf, text compared with `=` (Visio compares it as numbers), colours, names in
+      another language, glue between two lines, cells the file leaves out, and rules an add-in
+      checks by code (BPMN). The viewer does not run the rules yet, an issue ignored in it is not
+      written to the validation part, and Import Rules From stays disabled.
 
 ### Editing and behaviour
 

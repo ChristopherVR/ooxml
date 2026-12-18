@@ -59,7 +59,13 @@ function combinedStyleSheet(shape: RawShape, context: ShapeContext): Sheet {
 }
 
 export interface ShapeContext extends StyleContext {
-	visitSheet?: (id: string | undefined, effective: Sheet, local: Sheet | undefined) => void;
+	visitSheet?: (
+		id: string | undefined,
+		effective: Sheet,
+		local: Sheet | undefined,
+		/** The shape with what it inherits from its master, and as it is written on the page. */
+		source?: { shape: RawShape; own: RawShape },
+	) => void;
 	metadataBudget: VisioMetadataBudget;
 	layerBudget: LayerBudget;
 	masters: Map<string, RawShape[]>;
@@ -218,7 +224,10 @@ export function normalizeShapes(
 					sheet.cells.set('Angle', { value: String(Math.atan2(endY - beginY, endX - beginX)) });
 			}
 			const type = shape.attributes.get('Type');
-			context.visitSheet?.(shape.id, sheet, shape.id.includes(':master:') ? undefined : original);
+			context.visitSheet?.(shape.id, sheet, shape.id.includes(':master:') ? undefined : original, {
+				shape,
+				own: original,
+			});
 			const mode =
 				(type === 'Group' || shape.children.length) && sheet.cells.has('DisplayMode')
 					? number(sheet.cells, 'DisplayMode', NaN, report)

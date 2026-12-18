@@ -622,7 +622,7 @@ export interface VisioDocument {
 	comments?: VisioComment[];
 	/**
 	 * Visio's Check Diagram rule sets and the issues it last stored (visio/validation.xml). The
-	 * rule formulas are kept as text and never evaluated.
+	 * rule formulas are kept as text; `checkVisioValidationRules` runs them.
 	 */
 	validation?: VisioValidation;
 	/**

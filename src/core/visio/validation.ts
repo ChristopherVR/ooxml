@@ -7,7 +7,7 @@ import { attribute, child, children, yes, type Report, VISIO_NS } from './sheet'
  * The validation part ([MS-VSDX] Validation: ValidationProperties, RuleSets and Issues) that
  * Visio's Check Diagram keeps in a drawing: its rule sets with their rules, the issues the last
  * check found and which of them the user ignored. The rule formulas (RuleFilter, RuleTest) are
- * ShapeSheet expressions; they are kept as text and never evaluated here.
+ * ShapeSheet expressions; they are kept as text here, and `validation-check.ts` runs them.
  */
 export const VISIO_VALIDATION_CONTENT_TYPE = 'application/vnd.ms-visio.validation+xml';
 export const VISIO_VALIDATION_RELATIONSHIP =
@@ -32,6 +32,8 @@ export interface VisioValidationRule {
 	/** RuleFilter and RuleTest formula text; `''` for an empty element, absent for none. */
 	filter?: string;
 	test?: string;
+	/** Ignored: the user ignored the rule, so a check leaves it and its saved issues alone. */
+	ignored?: boolean;
 	other?: VisioValidationOther;
 }
 export interface VisioValidationRuleSet {
@@ -142,8 +144,9 @@ export function visioValidationFromXml(root: Element): VisioValidation {
 									target !== undefined && /^-?\d{1,5}$/.test(target) ? Number(target) : undefined,
 								filter: formula(child(rule, 'RuleFilter')),
 								test: formula(child(rule, 'RuleTest')),
+								ignored: bool(attribute(rule, 'Ignored')),
 							}),
-							...other(rule, ['ID', 'NameU', 'Category', 'Description', 'RuleTarget']),
+							...other(rule, ['ID', 'NameU', 'Category', 'Description', 'RuleTarget', 'Ignored']),
 						},
 					];
 				}),
@@ -253,6 +256,7 @@ export function writeVisioValidation(validation: VisioValidation): string {
 					['Category', rule.category],
 					['Description', rule.description],
 					['RuleTarget', rule.target],
+					['Ignored', rule.ignored],
 				])}${extra(rule.other)}>${element('RuleFilter', rule.filter)}${element('RuleTest', rule.test)}</Rule>`;
 			xml += '</RuleSet>';
 		}
