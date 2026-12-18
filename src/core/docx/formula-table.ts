@@ -5,8 +5,25 @@
 // It imports nothing at run time: Update Field loads it (`loadFormulaTableReferences`).
 import type { Block, Paragraph, Table, TableCell } from './model';
 
-/** Resolves a reference of a formula to its numbers; undefined for a name it does not know. */
-export type FormulaReferences = (name: string) => number[] | undefined;
+/**
+ * What a formula learns about the cells it reads: Word shows the result in the number format of
+ * those cells when the field has no `\#` picture (Word 16.0.20625: `$5` + `$7.25` is `$12.25`,
+ * `1,000` + `2` is `1,002`), and shows an error for a name that is no bookmark.
+ */
+export interface FormulaReadings {
+	/** A number the formula read had a dollar sign. */
+	currency?: boolean;
+	/** A number the formula read had comma digit grouping. */
+	grouping?: boolean;
+	/** The first name that is no bookmark nor table reference (`!Undefined Bookmark`). */
+	missing?: string | undefined;
+}
+
+/**
+ * Resolves a reference of a formula to its numbers; undefined for a name it does not know. A
+ * resolver notes the format of the cells it reads, and a name that no bookmark has, in `seen`.
+ */
+export type FormulaReferences = (name: string, seen?: FormulaReadings) => number[] | undefined;
 
 interface CellAt {
 	table: Table;
@@ -44,6 +61,15 @@ export function cellNumber(text: string): number | undefined {
 	return percent ? number / 100 : number;
 }
 
+/** Notes the number format of a cell's text in `seen`. */
+function noteFormat(text: string, seen: FormulaReadings | undefined) {
+	if (!seen) return;
+	const match = LEADING_NUMBER.exec(text.trim());
+	if (!match) return;
+	if (/^[-+(]?\$/.test(text.trim())) seen.currency = true;
+	if (/\d,\d{3}/.test(match[3]!)) seen.grouping = true;
+}
+
 /** The first grid column of each cell of a row. */
 function gridStarts(row: readonly TableCell[]): number[] {
 	let column = 0;
@@ -64,14 +90,19 @@ function cellInColumn(row: readonly TableCell[], column: number): TableCell | un
 }
 
 /** The numbers of `cells` from the nearest on, up to the first cell without one. */
-function adjacentNumbers(cells: readonly (TableCell | undefined)[]): number[] {
+function adjacentNumbers(
+	cells: readonly (TableCell | undefined)[],
+	seen?: FormulaReadings,
+): number[] {
 	const numbers: number[] = [];
 	for (const cell of cells) {
 		if (!cell) break;
 		// A vertically merged continuation belongs to the cell it continues.
 		if (cell.verticalMerge === 'continue') continue;
-		const value = cellNumber(cellText(cell));
+		const text = cellText(cell);
+		const value = cellNumber(text);
 		if (value === undefined) break;
+		noteFormat(text, seen);
 		numbers.push(value);
 	}
 	return numbers;
@@ -83,7 +114,7 @@ const columnIndex = (letters: string) =>
 	[...letters].reduce((total, letter) => total * 26 + letter.charCodeAt(0) - 64, 0) - 1;
 
 /** The numbers an A1-style reference or range names in `table`. */
-function rangeNumbers(table: Table, name: string): number[] | undefined {
+function rangeNumbers(table: Table, name: string, seen?: FormulaReadings): number[] | undefined {
 	const match = CELL_RANGE.exec(name);
 	if (!match) return undefined;
 	const [c0, r0] = [columnIndex(match[1]!), Number(match[2]) - 1];
@@ -92,8 +123,11 @@ function rangeNumbers(table: Table, name: string): number[] | undefined {
 	for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++)
 		for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) {
 			const cell = table.rows[r]?.[c];
-			const value = cell && cellNumber(cellText(cell));
-			if (value !== undefined) numbers.push(value);
+			const text = cell ? cellText(cell) : '';
+			const value = cell && cellNumber(text);
+			if (value === undefined) continue;
+			noteFormat(text, seen);
+			numbers.push(value);
 		}
 	return numbers;
 }
@@ -101,7 +135,7 @@ function rangeNumbers(table: Table, name: string): number[] | undefined {
 function referencesAt({ table, row, cell }: CellAt): FormulaReferences {
 	const cells = table.rows[row]!;
 	const column = gridStarts(cells)[cell]!;
-	return (name) => {
+	return (name, seen) => {
 		switch (name) {
 			case 'ABOVE':
 				return adjacentNumbers(
@@ -109,17 +143,19 @@ function referencesAt({ table, row, cell }: CellAt): FormulaReferences {
 						.slice(0, row)
 						.reverse()
 						.map((other) => cellInColumn(other, column)),
+					seen,
 				);
 			case 'BELOW':
 				return adjacentNumbers(
 					table.rows.slice(row + 1).map((other) => cellInColumn(other, column)),
+					seen,
 				);
 			case 'LEFT':
-				return adjacentNumbers(cells.slice(0, cell).reverse());
+				return adjacentNumbers(cells.slice(0, cell).reverse(), seen);
 			case 'RIGHT':
-				return adjacentNumbers(cells.slice(cell + 1));
+				return adjacentNumbers(cells.slice(cell + 1), seen);
 			default:
-				return rangeNumbers(table, name);
+				return rangeNumbers(table, name, seen);
 		}
 	};
 }
@@ -130,6 +166,7 @@ function referencesAt({ table, row, cell }: CellAt): FormulaReferences {
  */
 export function formulaTableReferences(
 	blocks: readonly Block[],
+	knownBookmarks?: ReadonlySet<string>,
 ): (paragraph: Paragraph) => FormulaReferences | undefined {
 	const found = new Map<string, CellAt>();
 	const visit = (items: readonly Block[]) => {
@@ -147,13 +184,15 @@ export function formulaTableReferences(
 		}
 	};
 	visit(blocks);
-	const bookmarks = bookmarkNumbers(blocks);
+	const bookmarks = bookmarkNumbers(blocks, knownBookmarks);
 	return (paragraph) => {
 		const at = found.get(paragraph.id);
 		const cells = at && referencesAt(at);
-		return (name) => cells?.(name) ?? bookmarks(name);
+		return (name, seen) => cells?.(name, seen) ?? bookmarks(name, seen);
 	};
 }
+
+const RESERVED = /^(?:ABOVE|BELOW|LEFT|RIGHT)$|^[A-Z]{1,2}\d{1,4}(?::[A-Z]{1,2}\d{1,4})?$/i;
 
 /** The first number in `text`, as a formula reads a bookmark's text (`Total 5300 here` is 5300). */
 const FIRST_NUMBER = /-?(?:\d[\d,]*(?:\.\d*)?|\.\d+)/u;
@@ -162,14 +201,20 @@ const FIRST_NUMBER = /-?(?:\d[\d,]*(?:\.\d*)?|\.\d+)/u;
  * A formula's bookmark references: the first number in the text of the paragraph a bookmark
  * starts in (bookmark ranges are not modelled finer than that), by name as Word matches it.
  */
-function bookmarkNumbers(blocks: readonly Block[]): FormulaReferences {
+function bookmarkNumbers(
+	blocks: readonly Block[],
+	knownBookmarks?: ReadonlySet<string>,
+): FormulaReferences {
 	let numbers: Map<string, number> | undefined;
-	return (name) => {
+	let names: Set<string> | undefined;
+	return (name, seen) => {
 		if (!numbers) {
 			numbers = new Map();
+			names = new Set(knownBookmarks);
 			const visit = (items: readonly Block[]) => {
 				for (const block of items)
 					if (block.type === 'paragraph') {
+						for (const bookmark of block.bookmarks ?? []) names!.add(bookmark.toLowerCase());
 						const match = block.bookmarks?.length && FIRST_NUMBER.exec(paragraphText(block));
 						if (match)
 							for (const bookmark of block.bookmarks!)
@@ -181,6 +226,10 @@ function bookmarkNumbers(blocks: readonly Block[]): FormulaReferences {
 			visit(blocks);
 		}
 		const value = numbers.get(name.toUpperCase());
+		// A name no bookmark has is an error in Word, shown in capitals (measured, Word 16.0.20625).
+		// Table words and cell names outside a table are not bookmark names, so they stay unread.
+		if (value === undefined && seen && !names!.has(name.toLowerCase()) && !RESERVED.test(name))
+			seen.missing ??= name.toUpperCase();
 		return value === undefined ? undefined : [value];
 	};
 }

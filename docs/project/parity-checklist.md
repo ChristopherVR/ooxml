@@ -2024,10 +2024,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       character count without spaces (`docx/statistic-fields.test.ts`, measured in Word 16).
 - [ ] **P2** Fields an update leaves as saved: INCLUDETEXT, INCLUDEPICTURE, LINK, DDE, DATABASE,
       FILESIZE, TEMPLATE, USERNAME and the other sources outside the document, FILENAME `\p` and
-      FILENAME of an unnamed document, DOCVARIABLE with unsupported switches, formulas naming a
-      missing bookmark (Word shows "!Undefined Bookmark") and other fields this editor does not
-      compute; a formula's result
-      does not take the currency format of the cells it sums as Word's does (`$1,010.00`); bookmark
+      FILENAME of an unnamed document, DOCVARIABLE with unsupported switches and other fields this
+      editor does not compute. An explicit update shows a formula naming a missing bookmark as
+      Word's bold `!Undefined Bookmark, NAME`, and a result without a `\#` picture takes the dollar
+      sign and digit grouping of the cells it reads (`$1,010.00`; `docx/formula-table.test.ts`,
+      Word 16.0.20625). Still open there: a result with more digits than four takes two decimals
+      where Word keeps the operands' scale (`$5.00 / $7.25` is `$0.6897`), bookmarks in headers,
+      footers and notes are not found by name, and `SUM(Missing)` (Word: `!Syntax Error`) keeps its
+      saved result. Bookmark
       numbers come from the paragraph a bookmark starts in. The load notice names those a document
       holds
       (`docx/field-notice.ts`). MERGEFIELD and the other merge fields update only through

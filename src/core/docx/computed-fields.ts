@@ -25,6 +25,7 @@ import {
 	DOLLAR_TEXT_RANGE_ERROR,
 	ZERO_DIVIDE_ERROR,
 	formulaFieldResult,
+	isUndefinedBookmarkError,
 	type NumberPictureFormat,
 } from './formula-field';
 import type { FormulaReferences } from './formula-table';
@@ -184,6 +185,7 @@ export function computedFields(
 		/** The table references of formulas (`formulaTableReferences`), read only for `errors`. */
 		tableReferences?: (
 			blocks: readonly Block[],
+			knownBookmarks?: ReadonlySet<string>,
 		) => (paragraph: Paragraph) => FormulaReferences | undefined;
 	} = {},
 ): ComputedFields {
@@ -303,7 +305,13 @@ export function computedFields(
 				// Word recalculates a formula over table cells only when asked, as it does any field.
 				const references =
 					options.errors && options.tableReferences
-						? (tables ??= options.tableReferences(model.blocks))(paragraph)
+						? (tables ??= options.tableReferences(
+								model.blocks,
+								(bookmarks ??= bookmarkNames(
+									options.bookmarkBlocks ?? model.blocks,
+									model.blockBookmarks,
+								)),
+							))(paragraph)
 						: undefined;
 				const text = formulaFieldResult(field.instr, references, options.numberPicture, () =>
 					resultLanguage(model, paragraph, field.from),
@@ -313,7 +321,7 @@ export function computedFields(
 					text.length === DOLLAR_TEXT_RANGE_ERROR.length &&
 					text.toLowerCase() === DOLLAR_TEXT_RANGE_ERROR.toLowerCase();
 				if (!options.errors && (text === ZERO_DIVIDE_ERROR || dollarTextError)) return undefined;
-				return dollarTextError ? { text, bold: true } : { text };
+				return dollarTextError || isUndefinedBookmarkError(text) ? { text, bold: true } : { text };
 			}
 			if (AUTO_NUMBER_FIELDS.has(name)) {
 				const state = (autoNumbers ??= autoNumberStates(model)).get(paragraph.id);

@@ -100,7 +100,7 @@ describe('formula table references', () => {
 		const references = formulaTableReferences([marked, invoice])(outside);
 		expect(formulaFieldResult('=amount*2', references)).toBe('10600');
 		expect(formulaFieldResult('=SUM(ABOVE)', references)).toBeUndefined();
-		expect(formulaFieldResult('=Missing+1', references)).toBeUndefined();
+		expect(formulaFieldResult('=Missing+1', references)).toBe('!Undefined Bookmark, MISSING');
 		expect(formulaFieldResult('=SUM(ABOVE)')).toBeUndefined();
 		expect(formulaFieldResult('= 1234.5 \\# "#,##0.00"')).toBeUndefined();
 		expect(formulaFieldResult('= 1234.5 \\# "#,##0.00"', undefined, formatMergeNumber)).toBe(
@@ -116,5 +116,84 @@ describe('formula table references', () => {
 		expect(loaded.warnings.filter((warning) => /field codes|fields keep/i.test(warning))).toEqual(
 			[],
 		);
+	});
+});
+
+describe('formula result formats and missing bookmarks (Word 16.0.20625, measured through COM)', () => {
+	const table = (a: string, b: string): [Table, Paragraph] => {
+		const total = formula('total', '=SUM(ABOVE)');
+		const grid = {
+			type: 'table',
+			rows: [[cell('a', a)], [cell('b', b)], [total]],
+		} as unknown as Table;
+		return [grid, total.paragraphs[0] as Paragraph];
+	};
+	const sum = (a: string, b: string, instr = '=SUM(ABOVE)') => {
+		const [grid, paragraph] = table(a, b);
+		const references = formulaTableReferences([grid])(paragraph);
+		return formulaFieldResult(instr, references);
+	};
+
+	it.each([
+		['$1,000.00', '$10.00', '$1,010.00'],
+		['$5.00', '$7.25', '$12.25'],
+		['$5', '6.5', '$11.50'],
+		['$5', '7', '$12.00'],
+		['7', '$5.00', '$12.00'],
+		['$1,000', '$10', '$1,010.00'],
+		['$5.123', '$1', '$6.123'],
+		['$5', '-$8', '($3.00)'],
+		['$0.50', '$0.25', '$0.75'],
+		['1,000', '2,000', '3,000'],
+		['1,000.50', '12', '1,012.5'],
+		['1,000', '5', '1,005'],
+		['500', '600', '1100'],
+		['5.00', '7.25', '12.25'],
+		['12.50', '7', '19.5'],
+		['5%', '7%', '0.12'],
+	])('sums %s and %s into %s', (a, b, expected) => {
+		expect(sum(a, b)).toBe(expected);
+	});
+
+	it('takes the currency of any cell a formula reads, and a picture overrides it', () => {
+		expect(sum('$5.00', '$7.25', '=SUM(ABOVE)+1')).toBe('$13.25');
+		expect(sum('$5.00', '$7.25', '=SUM(ABOVE)*2')).toBe('$24.50');
+		expect(sum('$5.00', '$7.25', '=B1+B2')).toBe(undefined);
+		expect(sum('$5.00', '$7.25', '=-SUM(ABOVE)')).toBe('($12.25)');
+		expect(sum('1,000', '2,000', '=SUM(ABOVE)-6000')).toBe('-3,000');
+		expect(sum('$5.00', '$7.25', '=SUM(ABOVE) \\# "0.0"')).toBeUndefined();
+		const [grid, paragraph] = table('$5.00', '$7.25');
+		const references = formulaTableReferences([grid])(paragraph);
+		expect(formulaFieldResult('=SUM(ABOVE) \\# "0.0"', references, formatMergeNumber)).toBe('12.3');
+	});
+
+	it("shows Word's bold error for a name that is no bookmark", () => {
+		const outside: Paragraph = { type: 'paragraph', id: 'x', runs: [] };
+		const marked: Paragraph = { type: 'paragraph', id: 'm', bookmarks: ['Amount'], runs: [] };
+		const references = formulaTableReferences([marked])(outside);
+		// Word 16 draws "!Undefined Bookmark, MISSING" and then stray characters it left in memory.
+		expect(formulaFieldResult('= Missing + 1', references)).toBe('!Undefined Bookmark, MISSING');
+		expect(formulaFieldResult('= 2 * missing2 \\# "0.00"', references, formatMergeNumber)).toBe(
+			'!Undefined Bookmark, MISSING2',
+		);
+		// A bookmark without a number, a table word outside a table and a name inside a call stay as saved.
+		expect(formulaFieldResult('= Amount + 1', references)).toBeUndefined();
+		expect(formulaFieldResult('= SUM(ABOVE)', references)).toBeUndefined();
+		expect(formulaFieldResult('= SUM(Missing)', references)).toBeUndefined();
+		const known = formulaTableReferences([marked], new Set(['elsewhere']))(outside);
+		expect(formulaFieldResult('= Elsewhere + 1', known)).toBeUndefined();
+	});
+
+	it('writes the error in bold on an explicit update only', () => {
+		const paragraph = formula('f', '= Missing + 1').paragraphs[0] as Paragraph;
+		const doc = { ...model(), blocks: [paragraph] } as DocumentModel;
+		const instr = '= Missing + 1';
+		const quiet = computedFields(doc, { tableReferences: formulaTableReferences });
+		expect(quiet.result({ from: 0, instr }, paragraph)).toBeUndefined();
+		const loud = computedFields(doc, { errors: true, tableReferences: formulaTableReferences });
+		expect(loud.result({ from: 0, instr }, paragraph)).toEqual({
+			text: '!Undefined Bookmark, MISSING',
+			bold: true,
+		});
 	});
 });
