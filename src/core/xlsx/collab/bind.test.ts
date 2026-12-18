@@ -340,6 +340,50 @@ describe('bindWorkbookSession', () => {
 		expect(value(a, 'D4')).toBe('late');
 	});
 
+	it('keeps a deletion and an edit a blocked peer received before it publishes its own', () => {
+		const a = peer();
+		a.edit.setCellInput(0, 0, 0, 'old');
+		a.edit.setCellInput(0, 1, 0, 'old');
+		a.edit.addSheet('Gone');
+		const b = join(a);
+		b.block();
+		b.edit.setCellInput(0, 2, 0, 'mine');
+		a.edit.setCellInput(0, 0, 0, '');
+		a.edit.setCellInput(0, 1, 0, 'theirs');
+		a.edit.deleteSheet(1);
+		sync(a, b);
+		b.open();
+		sync(a, b);
+		for (const p of [a, b]) {
+			expect(names(p)).toEqual(['Sheet1']);
+			expect([value(p, 'A1'), value(p, 'A2'), value(p, 'A3')]).toEqual([null, 'theirs', 'mine']);
+		}
+	});
+
+	it.each([
+		[0, 1],
+		[1, 0],
+	])('undoes and redoes two deletions in either order (%i then %i)', (first, second) => {
+		const a = peer();
+		a.edit.setCellInput(0, 0, 0, 'one');
+		a.edit.setCellInput(0, 1, 0, 'two');
+		const b = join(a);
+		const peers = [a, b] as const;
+		a.edit.setCellInput(0, 0, 0, '');
+		b.edit.setCellInput(0, 1, 0, '');
+		sync(a, b);
+		for (const index of [first, second]) {
+			peers[index as 0 | 1].binding.undo();
+			sync(a, b);
+		}
+		for (const p of peers) expect([value(p, 'A1'), value(p, 'A2')]).toEqual(['one', 'two']);
+		for (const index of [first, second]) {
+			peers[index as 0 | 1].binding.redo();
+			sync(a, b);
+		}
+		for (const p of peers) expect([value(p, 'A1'), value(p, 'A2')]).toEqual([null, null]);
+	});
+
 	it('publishes the selection with the sheet key and resolves it back', () => {
 		const a = peer();
 		a.binding.setSelection(0, { start: { row: 1, col: 1 }, end: { row: 3, col: 2 } });

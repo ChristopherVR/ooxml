@@ -876,6 +876,54 @@ describe('Word Yjs collaboration', () => {
 		expect(viewOf(a).state.doc.textContent).toBe('Bob');
 		expect(viewOf(b).state.doc.textContent).toBe('Bob');
 	});
+	it.each([
+		[0, 1],
+		[1, 0],
+	])(
+		'never writes back a paragraph deleted while apart, undone %i then %i',
+		async (first, second) => {
+			let connected = true;
+			const peers = pair(false, () => connected);
+			const editors = [mount(), mount()] as const;
+			start(editors[0], editors[1], peers);
+			const view = (index: number) => viewOf(editors[index as 0 | 1]);
+			const texts = (index: number) => {
+				const out: string[] = [];
+				view(index).state.doc.forEach((node) => out.push(node.textContent));
+				return out;
+			};
+			const { schema } = view(0).state;
+			const paragraph = (text: string) => schema.nodes.paragraph!.create(null, schema.text(text));
+			view(0).dispatch(
+				view(0).state.tr.replaceWith(0, view(0).state.doc.content.size, [
+					paragraph('one'),
+					paragraph('two'),
+					paragraph('three'),
+				]),
+			);
+			const bindings = [0, 1].map((index) => wordYjsPluginKey.getState(view(index).state)!);
+			for (const binding of bindings) binding.stopCapturing();
+			const size = view(0).state.doc.child(0).nodeSize;
+			connected = false;
+			view(0).dispatch(view(0).state.tr.delete(0, size));
+			view(1).dispatch(view(1).state.tr.delete(size, size + view(1).state.doc.child(1).nodeSize));
+			connected = true;
+			for (const session of peers) session.resync();
+			for (const binding of bindings) binding.stopCapturing();
+			// An edit made right after the room changed, from each editor.
+			view(1).dispatch(view(1).state.tr.insertText('!', view(1).state.doc.content.size - 1));
+			bindings[1]!.stopCapturing();
+			expect([texts(0), texts(1)]).toEqual([['three!'], ['three!']]);
+			bindings[1]!.undo();
+			for (const index of [first, second]) bindings[index]!.undo();
+			expect([texts(0), texts(1)]).toEqual([
+				['one', 'two', 'three'],
+				['one', 'two', 'three'],
+			]);
+			for (const index of [first, second]) bindings[index]!.redo();
+			expect([texts(0), texts(1)]).toEqual([['three'], ['three']]);
+		},
+	);
 	it('preserves section settings and local undo across view teardown', () => {
 		const peers = pair();
 		const a = mount();
