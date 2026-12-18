@@ -236,6 +236,65 @@ it('edits a breakpoint condition, pauses when it is True and explains one it can
 	expect(root.querySelector('#panel-breakpoints')!.textContent).toContain('No breakpoints are set');
 });
 
+it('uses a condition as typed when a key runs the macro from its field', async () => {
+	const { editor, enable } = await book(
+		'Sub Main()\n Dim i As Long\n For i = 1 To 4\n  Debug.Print i\n Next\nEnd Sub',
+	);
+	enable();
+	const root = editor.renderRoot;
+	editor.codePane!.reveal(4);
+	key(editor, 'F9');
+	root.querySelector<HTMLElement>('#tab-breakpoints')!.click();
+	await editor.updateComplete;
+	const field = root.querySelector<HTMLInputElement>('#panel-breakpoints input')!;
+	// No change event: the field still has focus when the key is pressed.
+	for (const text of ['i', 'i ', 'i =', 'i = ', 'i = 3', 'i = 3 ']) {
+		field.value = text;
+		field.dispatchEvent(new Event('input'));
+		await editor.updateComplete;
+		expect(field.value).toBe(text);
+	}
+	const press = (name: string) =>
+		field.dispatchEvent(
+			new KeyboardEvent('keydown', { key: name, bubbles: true, composed: true, cancelable: true }),
+		);
+	press('F5');
+	await expect.poll(() => editor.debug.current?.locals[0]?.value).toBe(3);
+	key(editor, 'F5');
+	await expect.poll(() => editor.running).toBe(false);
+	root.querySelector<HTMLElement>('#tab-breakpoints')!.click();
+	await editor.updateComplete;
+	const again = root.querySelector<HTMLInputElement>('#panel-breakpoints input')!;
+	expect(again.value.trim()).toBe('i = 3');
+	again.value = 'i = 2';
+	again.dispatchEvent(new Event('input'));
+	again.dispatchEvent(
+		new KeyboardEvent('keydown', { key: 'F8', bubbles: true, composed: true, cancelable: true }),
+	);
+	await expect.poll(() => editor.debug.snapshot?.reason).toBe('entry');
+	key(editor, 'F5');
+	await expect.poll(() => editor.debug.current?.locals[0]?.value).toBe(2);
+	key(editor, 'F5');
+	await expect.poll(() => editor.running).toBe(false);
+});
+
+it('keeps a watch that is typed but not added when the macro runs and pauses', async () => {
+	const { editor, enable } = await book(WATCHED);
+	enable();
+	editor.codePane!.reveal(5);
+	key(editor, 'F9');
+	editor.renderRoot.querySelector<HTMLElement>('#tab-watches')!.click();
+	await editor.updateComplete;
+	const field = () => editor.renderRoot.querySelector<HTMLInputElement>('.watch-add input')!;
+	field().value = 'n + 1';
+	key(editor, 'F5');
+	await expect.poll(() => editor.debug.current?.line).toBe(5);
+	await editor.updateComplete;
+	expect(field().value).toBe('n + 1');
+	key(editor, 'F5');
+	await expect.poll(() => editor.running).toBe(false);
+});
+
 it('prints Immediate lines in the selected frame of a paused macro', async () => {
 	const { editor, enable, onNotice } = await book(WATCHED);
 	enable();

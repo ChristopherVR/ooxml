@@ -266,7 +266,8 @@ source, breakpoints or locals.
 
 You can also click a line number. Only executable statements can stop a run.
 Choose **Edit Breakpoint Condition** on the toolbar, or open the **Breakpoints** tab, to
-pause at a line only when an expression such as `i = 10` is True. A hollow marker shows
+pause at a line only when an expression such as `i = 10` is True. It applies as you type it,
+so F5 and F8 use it at once. A hollow marker shows
 a breakpoint with a condition. Conditions can read what a [watch](#stepping-through-a-macro)
 can and never call your procedures. If one cannot be checked, the macro pauses and the editor
 says why. Conditions, like breakpoints, can be changed only while no macro runs.

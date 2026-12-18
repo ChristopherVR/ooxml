@@ -75,10 +75,11 @@ export class EditorDebugger {
 		this.update();
 	}
 
-	/** Pauses at a breakpoint only when `text` is True; empty text pauses every time. */
+	/** Pauses at a breakpoint only when `text` is True; blank text pauses every time. */
 	setCondition(module: string, line: number, text: string) {
-		const condition = text.trim();
-		if (this.running || condition.length > MAX_EXPRESSION) return;
+		// Kept as typed: trimming here would take the space out of a field being edited.
+		const condition = text.trim() && text;
+		if (this.running || text.length > MAX_EXPRESSION) return;
 		this.#points = this.#points.map((point) =>
 			point.module === module && point.line === line
 				? { module, line, ...(condition && { condition }) }
@@ -166,7 +167,7 @@ export class EditorDebugger {
 				const offset = headers.get(module.toLowerCase());
 				return offset === undefined
 					? []
-					: [{ module, line: line + offset, ...(condition && { condition }) }];
+					: [{ module, line: line + offset, ...(condition && { condition: condition.trim() }) }];
 			}),
 		};
 	}

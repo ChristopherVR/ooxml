@@ -20,6 +20,7 @@ export function renderBreakpoints(
 		<tbody
 			>${debug.breakpoints.map(({ module, line, condition = '' }) => {
 				const at = { module, line };
+				const typed = ({ currentTarget }: Event) => (currentTarget as HTMLInputElement).value;
 				const remove = t('removeBreakpoint', at);
 				return html`<tr
 					><th scope="row"
@@ -46,12 +47,8 @@ export function renderBreakpoints(
 							placeholder=${t('conditionPlaceholder')}
 							.value=${live(condition)}
 							?disabled=${debug.running}
-							@change=${(event: Event) =>
-								debug.setCondition(
-									module,
-									line,
-									(event.currentTarget as HTMLInputElement).value,
-								)} /></td
+							@input=${(event: Event) => debug.setCondition(module, line, typed(event))}
+							@change=${(event: Event) => debug.setCondition(module, line, typed(event).trim())} /></td
 				></tr>`;
 			})}</tbody
 		>

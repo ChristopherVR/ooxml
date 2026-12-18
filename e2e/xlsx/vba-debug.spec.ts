@@ -119,6 +119,9 @@ for (const framework of FRAMEWORKS)
 		await expect.poll(value).toBe(135);
 		await expect(status).toHaveCount(0);
 		await expect(watched).toContainText('Out of scope');
+		const pinned = watches.getByRole('row', { name: /Remove watch for subtotal subtotal/ });
+		await expect(pinned).toContainText('Out of scope');
+		await expect(watches).not.toContainText('135');
 		const point = pane.locator('.number[data-line="9"]');
 		await point.click();
 		await expect(point).toHaveAttribute('data-breakpoint', '');
@@ -132,9 +135,9 @@ for (const framework of FRAMEWORKS)
 		await expect(ide.getByRole('log')).toContainText(/135\s*135/);
 		await expect(status).toHaveCount(0);
 		await ide.getByRole('tab', { name: 'Breakpoints' }).click();
+		// The key runs the macro while the field still has focus.
 		await condition.fill('subtotal = 135');
-		await condition.press('Enter');
-		await ide.getByRole('button', { name: 'Run Sub' }).click();
+		await condition.press('F5');
 		await expect(current).toHaveText('9');
 		await ide.getByRole('button', { name: 'Reset' }).click();
 		await expect(status).toHaveCount(0);
