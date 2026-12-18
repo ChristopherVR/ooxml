@@ -3,7 +3,16 @@
 // handle to a ref callback prop (`editorRef`). On the server it renders the empty host, which the
 // browser claims while hydrating.
 import { createEffect, createSignal, onCleanup, onMount, type Accessor } from 'solid-js';
-import { escape, getNextElement, isServer, ssr, ssrHydrationKey, ssrStyle } from 'solid-js/web';
+import {
+	escape,
+	getNextElement,
+	isServer,
+	ssr,
+	ssrHydrationKey,
+	ssrStyle,
+	setAttribute,
+	style,
+} from 'solid-js/web';
 import type { MountedBinding } from './contract';
 import { createBindingController, type ControllerContract } from './controller';
 import type { DeferredHandleOptions, HandleSpec } from './handle';
@@ -52,11 +61,16 @@ export function createSolidBinding<
 		const host = getNextElement(() => document.createElement('div')) as HTMLDivElement;
 		if (config.host) {
 			const read = config.host;
-			let previous: SolidHostAttributes = {};
+			let shown: SolidHostStyle | undefined;
+			let previous: SolidHostAttributes['attributes'];
 			createEffect(() => {
 				const next = read(props);
-				applyHostAttributes(host, next, previous);
-				previous = next;
+				// `style` returns what it wrote, to compare with next time.
+				shown = style(host, next.style as never, shown as never) as SolidHostStyle | undefined;
+				for (const name of Object.keys({ ...previous, ...next.attributes }))
+					if (ATTRIBUTE_NAME.test(name))
+						setAttribute(host, name, next.attributes?.[name] as string);
+				previous = next.attributes;
 			});
 		}
 		const [binding, setBinding] = createSignal<B>();
@@ -103,28 +117,6 @@ function serverHost(className: string | undefined, host: SolidHostAttributes | u
 		if (value !== undefined && ATTRIBUTE_NAME.test(name))
 			attributes += ` ${name}="${quote(value, true)}"`;
 	return ssr(['<div', '', '></div>'], ssrHydrationKey(), attributes) as unknown as HTMLDivElement;
-}
-
-/** Applies `next` to the host, removing what `previous` set and `next` drops. */
-function applyHostAttributes(
-	host: HTMLElement,
-	next: SolidHostAttributes,
-	previous: SolidHostAttributes,
-): void {
-	const style = next.style ?? {};
-	for (const name of Object.keys(previous.style ?? {}))
-		if (style[name] === undefined) host.style.removeProperty(name);
-	for (const [name, value] of Object.entries(style))
-		if (value === undefined) host.style.removeProperty(name);
-		else host.style.setProperty(name, String(value));
-	const attributes = next.attributes ?? {};
-	for (const name of Object.keys(previous.attributes ?? {}))
-		if (attributes[name] === undefined) host.removeAttribute(name);
-	for (const [name, value] of Object.entries(attributes)) {
-		if (!ATTRIBUTE_NAME.test(name)) continue;
-		if (value === undefined) host.removeAttribute(name);
-		else host.setAttribute(name, value);
-	}
 }
 
 /**

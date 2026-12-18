@@ -4,6 +4,7 @@
 import type { Equality } from './equality';
 import type { HandleSpec } from './handle';
 import { lifecycleEmitName, lifecycleOptionNames, type LifecycleMap } from './lifecycle';
+import { pickProps } from './props';
 import type { StateSpec } from './state';
 
 /** How `bindElement` forwards one prop to the element. */
@@ -116,9 +117,6 @@ export interface AnyContract {
 	readonly lifecycle?: LifecycleMap;
 }
 
-export function propKeys(contract: Pick<AnyContract, 'props'>): string[] {
-	return Object.keys(contract.props);
-}
 export function eventNames(contract: Pick<AnyContract, 'events'>): string[] {
 	return Object.keys(contract.events);
 }
@@ -138,24 +136,6 @@ export const svelteHandlerName = (option: string): string => option.toLowerCase(
 /** Angular outputs drop the `on`: `onDocumentChange` is `documentChange`. */
 export const angularOutputName = (option: string): string =>
 	option.charAt(2).toLowerCase() + option.slice(3);
-
-/**
- * Copies the contract's props out of a framework's props or component instance. `undefined`
- * values are copied too (meaning "not provided") unless `definedOnly` drops them.
- */
-export function pickProps<P extends object>(
-	contract: Pick<AnyContract, 'props'>,
-	source: object,
-	definedOnly = false,
-): P {
-	const from = source as Record<string, unknown>;
-	const picked: Record<string, unknown> = {};
-	for (const key of propKeys(contract)) {
-		const value = from[key];
-		if (!definedOnly || value !== undefined) picked[key] = value;
-	}
-	return picked as P;
-}
 
 /** Maps handlers keyed by event name onto the contract's handler options. */
 export function eventOptions<O extends object>(

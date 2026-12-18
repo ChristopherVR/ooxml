@@ -35,16 +35,11 @@ interface WithLifecycle {
 /** The slot rules to listen for: those the contract maps to an event and its events do not
  * already deliver under the same option name. */
 export function lifecycleRules(contract: WithLifecycle): [LifecycleSlot, LifecycleRule][] {
-	const lifecycle = contract.lifecycle;
-	if (!lifecycle) return [];
-	const delivered = new Set(Object.values(contract.events).map((rule) => rule.option));
-	const rules: [LifecycleSlot, LifecycleRule][] = [];
-	for (const slot of LIFECYCLE_SLOTS) {
-		const entry = lifecycle[slot];
-		if (entry === undefined || entry === 'mount' || delivered.has(slot)) continue;
-		rules.push([slot, typeof entry === 'string' ? { event: entry } : entry]);
-	}
-	return rules;
+	return lifecycleOptionNames(contract).flatMap((slot): [LifecycleSlot, LifecycleRule][] => {
+		const entry = contract.lifecycle![slot]!;
+		if (entry === 'mount') return [];
+		return [[slot, typeof entry === 'string' ? { event: entry } : entry]];
+	});
 }
 
 /** The slots a contract adds as handler options (every mapped slot its events do not name). */
@@ -54,10 +49,6 @@ export function lifecycleOptionNames(contract: WithLifecycle): LifecycleSlot[] {
 	const delivered = new Set(Object.values(contract.events).map((rule) => rule.option));
 	return LIFECYCLE_SLOTS.filter((slot) => lifecycle[slot] !== undefined && !delivered.has(slot));
 }
-
-/** Whether the binding calls `onReady(handle)` itself after mounting. */
-export const readyOnMount = (contract: { readonly lifecycle?: LifecycleMap }): boolean =>
-	contract.lifecycle?.onReady === 'mount';
 
 /** Vue emit and Angular output name of a slot: `onDirtyChange` is `dirtyChange`. */
 export const lifecycleEmitName = (slot: string): string =>

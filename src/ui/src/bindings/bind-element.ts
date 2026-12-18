@@ -7,38 +7,58 @@ import { createPropTracker } from './tracker';
 /** Stops some (or, without names, all) of the listeners `listenEvents` added. */
 export type Unlisten = (names?: Iterable<string>) => void;
 
+interface Subscription {
+	readonly event: string;
+	/** The handler option to call. */
+	readonly option: string;
+	readonly args?: ((event: CustomEvent) => readonly unknown[]) | undefined;
+}
+
+/** Calls the handler option of each subscription, read through `handlers()` at event time. */
+function listen(
+	element: EventTarget,
+	subscriptions: readonly Subscription[],
+	handlers: () => object,
+	onEvent?: (name: string, event: CustomEvent) => void,
+): Unlisten {
+	let active = subscriptions.map(({ event: name, option, args }) => {
+		const listener = (event: Event) => {
+			const custom = event as CustomEvent;
+			onEvent?.(name, custom);
+			const handler = (handlers() as Record<string, unknown>)[option];
+			if (typeof handler === 'function')
+				(handler as (...values: unknown[]) => void)(...(args?.(custom) ?? [custom.detail]));
+		};
+		element.addEventListener(name, listener);
+		return { name, listener };
+	});
+	return (names) => {
+		const only = names && new Set(names);
+		active = active.filter(({ name, listener }) => {
+			if (only && !only.has(name)) return true;
+			element.removeEventListener(name, listener);
+			return false;
+		});
+	};
+}
+
 /**
  * Listens to every event in `events` on `element`; each one calls the handler option the rule
  * names, read through `handlers()` at event time, with the rule's arguments. `onEvent` runs first
  * (a product records what the element emitted, so it is not echoed back as a prop).
  */
-export function listenEvents(
+export const listenEvents = (
 	element: EventTarget,
 	events: Readonly<Record<string, EventRule>>,
 	handlers: () => object,
 	onEvent?: (name: string, event: CustomEvent) => void,
-): Unlisten {
-	const listeners = new Map<string, EventListener>();
-	for (const [name, rule] of Object.entries(events)) {
-		const listener = (event: Event) => {
-			const custom = event as CustomEvent;
-			onEvent?.(name, custom);
-			const handler = (handlers() as Record<string, unknown>)[rule.option];
-			if (typeof handler === 'function')
-				(handler as (...args: unknown[]) => void)(...(rule.args?.(custom) ?? [custom.detail]));
-		};
-		listeners.set(name, listener);
-		element.addEventListener(name, listener);
-	}
-	return (names = [...listeners.keys()]) => {
-		for (const name of names) {
-			const listener = listeners.get(name);
-			if (!listener) continue;
-			element.removeEventListener(name, listener);
-			listeners.delete(name);
-		}
-	};
-}
+): Unlisten =>
+	listen(
+		element,
+		Object.entries(events).map(([event, { option, args }]) => ({ event, option, args })),
+		handlers,
+		onEvent,
+	);
 
 export interface BoundElement<P> {
 	/** Forwards the props whose policy says so (every policy but `manual`). */
@@ -57,35 +77,19 @@ export interface BindElementOptions {
  * calls the handler option of the slot's name. Slots the contract's events already deliver under
  * the same option are skipped, so no callback runs twice.
  */
-export function listenLifecycle(
+export const listenLifecycle = (
 	element: EventTarget,
 	contract: {
 		readonly events: Readonly<Record<string, EventRule>>;
 		readonly lifecycle?: LifecycleMap;
 	},
 	handlers: () => object,
-): Unlisten {
-	const listeners: [string, EventListener][] = [];
-	for (const [slot, rule] of lifecycleRules(contract)) {
-		const listener = (event: Event) => {
-			const custom = event as CustomEvent;
-			const handler = (handlers() as Record<string, unknown>)[slot];
-			if (typeof handler === 'function')
-				(handler as (...args: unknown[]) => void)(...(rule.args?.(custom) ?? [custom.detail]));
-		};
-		listeners.push([rule.event, listener]);
-		element.addEventListener(rule.event, listener);
-	}
-	return (names) => {
-		const only = names ? new Set(names) : undefined;
-		for (let index = listeners.length - 1; index >= 0; index--) {
-			const [name, listener] = listeners[index]!;
-			if (only && !only.has(name)) continue;
-			element.removeEventListener(name, listener);
-			listeners.splice(index, 1);
-		}
-	};
-}
+): Unlisten =>
+	listen(
+		element,
+		lifecycleRules(contract).map(([option, { event, args }]) => ({ event, option, args })),
+		handlers,
+	);
 
 /**
  * Wires `element` to a product contract. `handlers()` returns the current handler options (the

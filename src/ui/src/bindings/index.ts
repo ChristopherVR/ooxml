@@ -1,7 +1,9 @@
 // `ooxml-ui/bindings`: the framework-neutral kit every product's framework adapters are built on
 // (Word, Excel, Visio, Teams). No framework imports and no DOM work at import time. The React, Vue
 // and Solid component factories (and their state hooks) are the `/react`, `/vue` and `/solid`
-// subpaths; the vanilla, Angular and Svelte helpers are here.
+// subpaths, the Angular signal helpers are `/angular` and the state helpers of vanilla JavaScript
+// and Svelte are `/element-state`; the vanilla, Svelte and other Angular
+// helpers are here.
 export {
 	angularOutputName,
 	angularOutputs,
@@ -11,8 +13,6 @@ export {
 	eventOptions,
 	handlerOptions,
 	optionNames,
-	pickProps,
-	propKeys,
 	readOnlyChange,
 	svelteHandlerName,
 	type AnyContract,
@@ -23,6 +23,7 @@ export {
 	type MountedBinding,
 	type PropRule,
 } from './contract';
+export { pickProps, propKeys } from './props';
 export {
 	bindElement,
 	listenEvents,
@@ -32,13 +33,6 @@ export {
 	type BoundElement,
 	type Unlisten,
 } from './bind-element';
-export {
-	angularSignalOptions,
-	signalInputDecorator,
-	signalInputs,
-	signalOutputDecorator,
-} from './angular';
-export type { FieldDecorator } from './angular';
 export {
 	createBindingController,
 	type BindingController,
@@ -51,7 +45,6 @@ export {
 	lifecycleEmitName,
 	lifecycleOptionNames,
 	lifecycleRules,
-	readyOnMount,
 	type LifecycleMap,
 	type LifecycleRule,
 	type LifecycleSlot,
@@ -59,15 +52,10 @@ export {
 export {
 	BINDING_STATE,
 	attachState,
-	createElementState,
 	createStateStore,
 	followStore,
-	handleState,
-	readableState,
 	stateOf,
-	type ElementState,
 	type ElementStateStore,
-	type ReadableState,
 	type StateSpec,
 	type StateStore,
 } from './state';

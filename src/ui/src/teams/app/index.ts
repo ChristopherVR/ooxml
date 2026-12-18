@@ -47,12 +47,3 @@ export type {
 } from './lifecycle';
 export * from './store';
 export { loadConfig, loadIdentity, safeStorage, saveConfig, saveIdentity } from './storage';
-export {
-	TEAMS_BLOCKS,
-	createTeamsBlocks,
-	renderTeamsBlock,
-	type TeamsBlockKind,
-	type TeamsBlockOptions,
-	type TeamsBlockSource,
-	type TeamsBlocks,
-} from './blocks';

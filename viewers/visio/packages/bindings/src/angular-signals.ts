@@ -14,14 +14,12 @@ import {
 	type AfterViewInit,
 	type OnDestroy,
 } from '@angular/core';
+import { createBindingController, followStore, installHandle } from 'ooxml-ui/bindings';
 import {
-	createBindingController,
-	followStore,
-	installHandle,
 	signalInputDecorator,
 	signalOutputDecorator,
 	signalInputs,
-} from 'ooxml-ui/bindings';
+} from 'ooxml-ui/bindings/angular';
 import { angularViewerOptions, type ViewerOutputs } from './angular-options';
 import {
 	mountFrameworkViewer,

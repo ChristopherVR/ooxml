@@ -11,7 +11,8 @@ import {
 	watch,
 	type ComponentObjectPropsOptions,
 } from 'vue';
-import { pickProps, type AnyContract, type MountedBinding } from './contract';
+import { type AnyContract, type MountedBinding } from './contract';
+import { pickProps } from './props';
 import { createBindingController, type ControllerContract } from './controller';
 import type { DeferredHandleOptions, HandleSpec } from './handle';
 import { lifecycleEmitName, lifecycleOptionNames } from './lifecycle';

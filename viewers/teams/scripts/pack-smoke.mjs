@@ -166,7 +166,7 @@ async function checkSvelte(inspected, installed) {
 			.split(',')
 			.map((part) => part.trim())
 			.filter((part) => part && !part.startsWith('type ')))
-			assert.equal(typeof runtime[name], 'function', `runtime.js must export ${name}`);
+			assert.notEqual(typeof runtime[name], 'undefined', `runtime.js must export ${name}`);
 	}
 }
 

@@ -4,12 +4,8 @@ import {
 	type ValidationErrorDetail,
 } from 'xlsx-web-component';
 import type { Workbook } from '@christophervr/xlsx-core';
-import {
-	bindElement,
-	createElementState,
-	createSrcLoader,
-	type ElementState,
-} from 'ooxml-ui/bindings';
+import { bindElement, createSrcLoader } from 'ooxml-ui/bindings';
+import { createElementState, type ElementState } from 'ooxml-ui/bindings/element-state';
 import {
 	EDITOR_CONTRACT,
 	readEditorState,

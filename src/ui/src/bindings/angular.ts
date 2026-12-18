@@ -2,7 +2,8 @@
 // beside `installHandle` and `angularOutputs` for `@Input` / `EventEmitter` components. No Angular
 // import: an input signal is read by calling it, and an `OutputEmitterRef` has the same `emit` as
 // an `EventEmitter`, so `angularOutputs` already drives `output()` fields.
-import { angularOutputs, propKeys, type AnyContract } from './contract';
+import { angularOutputs, type AnyContract } from './contract';
+import { propKeys } from './props';
 
 /**
  * Reads the contract's props from a component whose props are all signal inputs (`label =

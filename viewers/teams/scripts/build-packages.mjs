@@ -29,7 +29,10 @@ export const PUBLISHED = {
 };
 
 /** Private workspace packages that get inlined, by import specifier -> source file. */
-export const INTERNAL_SOURCES = new Map([['teams-viewer', 'packages/web-component/src/index.ts']]);
+export const INTERNAL_SOURCES = new Map([
+	['teams-viewer', 'packages/web-component/src/index.ts'],
+	['teams-viewer/blocks', 'packages/web-component/src/blocks.ts'],
+]);
 
 const run = (command, args) => {
 	const result = spawnSync(command, args, { cwd: root, stdio: 'inherit' });

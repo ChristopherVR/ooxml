@@ -1,4 +1,4 @@
-import type { ReadableState } from 'ooxml-ui/bindings';
+import type { ReadableState } from 'ooxml-ui/bindings/element-state';
 import type { ViewerState } from './common';
 
 /** What the runes helper needs from a bound `<VisioViewer>`: its state store. */

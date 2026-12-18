@@ -70,6 +70,20 @@ export const vbaSharedControls = {
 	},
 };
 
+/**
+ * The small `bindings/angular` and `bindings/element-state` entries take the kit from
+ * `ooxml-ui/bindings` instead of sharing chunks with it: built with the other entries, they would
+ * split the kit into more files for every framework.
+ */
+export const bindingsKitShared = {
+	name: 'bindings-kit-shared',
+	setup(build: { onResolve: Function }) {
+		build.onResolve({ filter: /^\.\// }, (args: { kind: string }) =>
+			args.kind === 'entry-point' ? undefined : { path: 'ooxml-ui/bindings', external: true },
+		);
+	},
+};
+
 const external = [/^ooxml-core(\/|$)/, /^ooxml-ui\/pptx(\/|$)/];
 
 // ESM only: custom elements need a browser (or a DOM) anyway. Declarations come from tsc
@@ -85,6 +99,7 @@ export default defineConfig([
 			presence: 'src/presence.ts',
 			smartart: 'src/smartart.ts',
 			teams: 'src/teams/index.ts',
+			'teams/blocks': 'src/teams/blocks.ts',
 			bindings: 'src/bindings/index.ts',
 			'bindings/react': 'src/bindings/react.ts',
 			'bindings/vue': 'src/bindings/vue.ts',
@@ -115,6 +130,25 @@ export default defineConfig([
 		treeshake: true,
 		platform: 'browser',
 		external,
+		esbuildOptions(options) {
+			options.minifySyntax = true;
+		},
+	},
+	{
+		entry: {
+			'bindings/angular': 'src/bindings/angular.ts',
+			'bindings/element-state': 'src/bindings/element-state.ts',
+		},
+		outDir: 'dist',
+		tsconfig: 'tsconfig.build.json',
+		format: ['esm'],
+		dts: false,
+		esbuildPlugins: [bindingsKitShared],
+		splitting: false,
+		clean: false,
+		treeshake: true,
+		platform: 'browser',
+		external: [...external, 'ooxml-ui/bindings'],
 		esbuildOptions(options) {
 			options.minifySyntax = true;
 		},

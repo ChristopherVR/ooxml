@@ -9,20 +9,15 @@ import {
 	type RefObject,
 } from 'react';
 import { createReactBinding } from 'ooxml-ui/bindings/react';
-import { handleState } from 'ooxml-ui/bindings';
+import { handleState } from 'ooxml-ui/bindings/element-state';
 import {
 	TEAMS_CONTRACT,
 	TEAMS_HANDLE,
 	TEAMS_HANDLE_OPTIONS,
 	createTeams,
-	createTeamsBlocks,
 	mountTeamsElement,
 	teamsStateStore,
 	type MountedTeamsElement,
-	type TeamsBlockKind,
-	type TeamsBlockOptions,
-	type TeamsBlockSource,
-	type TeamsBlocks,
 	type TeamsClient,
 	type TeamsClientOptions,
 	type TeamsElementProps,
@@ -30,11 +25,15 @@ import {
 	type TeamsState,
 	type TeamsStateSource,
 } from 'teams-viewer';
+import {
+	createTeamsBlocks,
+	type TeamsBlockKind,
+	type TeamsBlockOptions,
+	type TeamsBlockSource,
+	type TeamsBlocks,
+} from 'teams-viewer/blocks';
 
 export type {
-	TeamsBlockKind,
-	TeamsBlockOptions,
-	TeamsBlockSource,
 	TeamsClient,
 	TeamsClientChangeDetail,
 	TeamsClientOptions,
@@ -45,6 +44,7 @@ export type {
 	TeamsStateSource,
 	TeamsStatusDetail,
 } from 'teams-viewer';
+export type { TeamsBlockKind, TeamsBlockOptions, TeamsBlockSource } from 'teams-viewer/blocks';
 
 export type TeamsComponentProps = TeamsElementProps;
 

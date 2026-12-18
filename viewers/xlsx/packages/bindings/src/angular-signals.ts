@@ -35,13 +35,12 @@ import type {
 	XlsxEditorMode,
 	XlsxThemeColors,
 } from 'xlsx-web-component';
+import { createBindingController, followStore } from 'ooxml-ui/bindings';
 import {
 	angularSignalOptions,
-	createBindingController,
-	followStore,
 	signalInputDecorator,
 	signalOutputDecorator,
-} from 'ooxml-ui/bindings';
+} from 'ooxml-ui/bindings/angular';
 import {
 	EDITOR_CALLBACKS,
 	EDITOR_CONTRACT,

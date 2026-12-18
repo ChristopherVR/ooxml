@@ -67,7 +67,6 @@ import { defineTeamsPinnedBar } from './pinned-bar';
 import { activityShortcut, allowsTeamsShortcut } from '../activity-shortcuts';
 import { watchActivity } from './activity';
 import { browserDeliveryEnv, deliverNotification } from './notify-delivery';
-import { defineTeamsAddTabDialog } from './add-tab-dialog';
 import { icon } from '../icons';
 import type { ChatSendDetail, OfficeUiChatComposer } from '../chat-composer';
 import { defineTeamsCreateChannelDialog } from './create-channel-dialog';
@@ -365,7 +364,6 @@ export class TeamsApp extends TeamsLitElement {
 		defineTeamsFilesPanel();
 		defineTeamsProfileMenu();
 		defineTeamsPinnedBar();
-		defineTeamsAddTabDialog();
 		defineTeamsCreateChannelDialog();
 		defineTeamsNewChatDialog();
 		defineTeamsChatPeopleDialog();
@@ -392,6 +390,7 @@ export class TeamsApp extends TeamsLitElement {
 	}
 
 	protected override willUpdate(changed: PropertyValues<this>): void {
+		if (changed.has('addingTab') && this.addingTab) void this.loadAddTabDialog();
 		if (this.popoutRequested) return;
 		if (this.offline) return this.teams.stop();
 		const base = this.resolveConfig();
@@ -486,6 +485,17 @@ export class TeamsApp extends TeamsLitElement {
 			this.renderRoot.querySelector('.thread-pane')
 		)
 			this.teams.client?.markThreadRead(state.selectedChannelId, state.thread.root.id);
+	}
+
+	/** Add a Tab is opened rarely, so its dialog loads then; the element upgrades in place, open. */
+	private async loadAddTabDialog(): Promise<void> {
+		try {
+			(await import('./add-tab-dialog')).defineTeamsAddTabDialog();
+		} catch {
+			// Offline or a failed request: closed again, so the next press retries.
+			this.addingTab = false;
+			this.notify(this.t('tab.openFailed'));
+		}
 	}
 
 	private notify(text: string): void {

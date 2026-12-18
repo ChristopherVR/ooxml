@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { CloudOpenedFile } from 'ooxml-core/embedding';
   import type { CreateVsdxOptions } from './common';
-  import { createBindingController, readableState } from 'ooxml-ui/bindings';
+  import { createBindingController } from 'ooxml-ui/bindings';
+import { readableState } from 'ooxml-ui/bindings/element-state';
   import type { VisioViewerElement } from 'ooxml-ui/visio';
   import { mountFrameworkViewer, viewerOptions, VIEWER_CONTRACT, VIEWER_HANDLE_OPTIONS, type FrameworkViewerOptions, type ViewerHandle, type ViewerState, type MountedViewer, type ViewerProps, type VsdxSource, type VisioEdit, type VisioShapeSelection, type SvgExportOptions, type CurrentPagePrintSnapshotOptions } from './common';
   type Props = ViewerProps & { class?: string; style?: string; 'aria-label'?: string };

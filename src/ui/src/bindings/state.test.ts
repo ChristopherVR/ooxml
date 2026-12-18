@@ -2,24 +2,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	angularOutputs,
-	angularSignalOptions,
 	bindElement,
 	contractOptions,
 	createBindingController,
-	createElementState,
 	createStateStore,
 	deferredHandle,
 	followStore,
-	handleState,
 	lifecycleOptionNames,
-	readableState,
-	signalInputDecorator,
-	signalOutputDecorator,
-	signalInputs,
 	stateOf,
 	type BindingContract,
 	type StateSpec,
 } from './index';
+import { createElementState, handleState, readableState } from './element-state';
+import {
+	angularSignalOptions,
+	signalInputDecorator,
+	signalOutputDecorator,
+	signalInputs,
+} from './angular';
 import { vueEmits } from './vue';
 
 // A small element whose state is two attributes and whose events say when they change.

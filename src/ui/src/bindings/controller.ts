@@ -3,7 +3,7 @@
 // Solid factories run on it; vanilla, Angular and Svelte adapters call it directly.
 import type { MountedBinding } from './contract';
 import { deferredHandle, type DeferredHandleOptions, type HandleSpec } from './handle';
-import { readyOnMount, type LifecycleMap } from './lifecycle';
+import type { LifecycleMap } from './lifecycle';
 import { attachState, createStateStore, type StateSpec, type StateStore } from './state';
 
 /** The parts of a contract the controller reads: the reactive state and `onReady: 'mount'`. */
@@ -86,7 +86,7 @@ export function createBindingController<
 			config.onBinding?.(mounted);
 			const element = elementOf(mounted);
 			if (store && element) store.attach(element);
-			if (config.contract && readyOnMount(config.contract)) {
+			if (config.contract?.lifecycle?.onReady === 'mount') {
 				const onReady = (options as { onReady?: unknown } | undefined)?.onReady;
 				if (typeof onReady === 'function') (onReady as (handle: H) => void)(handle);
 			}

@@ -21,15 +21,25 @@ export default {
 						{ find: /^ooxml-ui$/, replacement: `${ooxml}src/ui/src/index.ts` },
 						{ find: /^ooxml-ui\/teams$/, replacement: `${ooxml}src/ui/src/teams/index.ts` },
 						{
+							find: /^ooxml-ui\/teams\/blocks$/,
+							replacement: `${ooxml}src/ui/src/teams/blocks.ts`,
+						},
+						{
 							find: /^ooxml-ui\/bindings$/,
 							replacement: `${ooxml}src/ui/src/bindings/index.ts`,
 						},
 						{
-							find: /^ooxml-ui\/bindings\/(react|vue|solid)$/,
+							find: /^ooxml-ui\/bindings\/(react|vue|solid|angular|element-state)$/,
 							replacement: `${ooxml}src/ui/src/bindings/$1.ts`,
 						},
 					]
 				: []),
+			{
+				find: /^teams-viewer\/blocks$/,
+				replacement: fileURLToPath(
+					new URL('./packages/web-component/src/blocks.ts', import.meta.url),
+				),
+			},
 			{
 				find: /^teams-viewer$/,
 				replacement: fileURLToPath(

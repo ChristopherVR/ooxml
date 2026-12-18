@@ -15,14 +15,16 @@ import {
 } from '@angular/core';
 import type { TeamsServerConfig } from 'ooxml-core/teams';
 import {
-	angularSignalOptions,
 	attachState,
 	createBindingController,
 	followStore,
 	installHandle,
+} from 'ooxml-ui/bindings';
+import {
+	angularSignalOptions,
 	signalInputDecorator,
 	signalOutputDecorator,
-} from 'ooxml-ui/bindings';
+} from 'ooxml-ui/bindings/angular';
 import {
 	TEAMS_CONTRACT,
 	TEAMS_HANDLE,
@@ -43,9 +45,6 @@ import {
 } from 'teams-viewer';
 
 export type {
-	TeamsBlockKind,
-	TeamsBlockOptions,
-	TeamsBlockSource,
 	TeamsClient,
 	TeamsClientChangeDetail,
 	TeamsClientOptions,
@@ -56,6 +55,7 @@ export type {
 	TeamsStateSource,
 	TeamsStatusDetail,
 } from 'teams-viewer';
+export type { TeamsBlockKind, TeamsBlockOptions, TeamsBlockSource } from 'teams-viewer/blocks';
 
 /**
  * The metadata Angular's compiler adds for a signal `input()`. This package is built by Vite, not

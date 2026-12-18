@@ -94,10 +94,25 @@
 			"import": "./dist/teams.js",
 			"default": "./dist/teams.js"
 		},
+		"./teams/blocks": {
+			"types": "./dist/teams/blocks.d.ts",
+			"import": "./dist/teams/blocks.js",
+			"default": "./dist/teams/blocks.js"
+		},
 		"./bindings": {
 			"types": "./dist/bindings/index.d.ts",
 			"import": "./dist/bindings.js",
 			"default": "./dist/bindings.js"
+		},
+		"./bindings/angular": {
+			"types": "./dist/bindings/angular.d.ts",
+			"import": "./dist/bindings/angular.js",
+			"default": "./dist/bindings/angular.js"
+		},
+		"./bindings/element-state": {
+			"types": "./dist/bindings/element-state.d.ts",
+			"import": "./dist/bindings/element-state.js",
+			"default": "./dist/bindings/element-state.js"
 		},
 		"./bindings/react": {
 			"types": "./dist/bindings/react.d.ts",

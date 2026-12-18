@@ -18,27 +18,27 @@ import {
 	TEAMS_HANDLE,
 	TEAMS_HANDLE_OPTIONS,
 	createTeams,
-	createTeamsBlocks,
 	mountTeamsElement,
 	teamsStateStore,
 	type FileEmbeds,
 	type FileOpeners,
 	type FileUploader,
 	type MountedTeamsElement,
-	type TeamsBlockKind,
-	type TeamsBlockOptions,
-	type TeamsBlockSource,
 	type TeamsClient,
 	type TeamsClientOptions,
 	type TeamsElementProps,
 	type TeamsState,
 	type TeamsStateSource,
 } from 'teams-viewer';
+import {
+	createTeamsBlocks,
+	type TeamsBlockKind,
+	type TeamsBlockOptions,
+	type TeamsBlockSource,
+	type TeamsBlocks,
+} from 'teams-viewer/blocks';
 
 export type {
-	TeamsBlockKind,
-	TeamsBlockOptions,
-	TeamsBlockSource,
 	TeamsClient,
 	TeamsClientChangeDetail,
 	TeamsClientOptions,
@@ -49,6 +49,7 @@ export type {
 	TeamsStateSource,
 	TeamsStatusDetail,
 } from 'teams-viewer';
+export type { TeamsBlockKind, TeamsBlockOptions, TeamsBlockSource } from 'teams-viewer/blocks';
 
 /**
  * Vue puts a fallthrough `class` on the host `<div>`; mirror it onto the element, where every
@@ -185,7 +186,8 @@ export function useTeamsBuildingBlocks(
 	input: MaybeRefOrGetter<TeamsBlockSource | null | undefined>,
 	options: MaybeRefOrGetter<TeamsBlockOptions> = {},
 ) {
-	const blocks = createTeamsBlocks(null, toValue(options));
+	// Annotated, so the published declarations do not name the private module it comes from.
+	const blocks: TeamsBlocks = createTeamsBlocks(null, toValue(options));
 	watch(
 		() => toValue(input),
 		(source) => blocks.setSource(source ?? null),

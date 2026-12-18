@@ -65,25 +65,26 @@ For an application, prefer the editor package of your framework ([Word](https://
 
 ## Entries
 
-| Entry                           | Contents                                                                                                                |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `ooxml-ui`                      | Everything below except the product editors and `ooxml-ui/vba`, plus `registerOfficeUi()` and `OFFICE_UI_TAGS`.         |
-| `ooxml-ui/theme`                | `THEME_CSS`, `OFFICE_TOKENS`, `installOfficeUiTheme()`, `applyOfficeLook()`, `shadcnBridge()` and `themeBridge()`.      |
-| `ooxml-ui/icons`                | The icon registry (`registerIcon`, `getIcon`, `listIcons`) and `<office-ui-icon>`.                                      |
-| `ooxml-ui/controls`             | Buttons, form controls, ribbon, menus, dialogs, status bar, backstage and the host services below.                      |
-| `ooxml-ui/presence`             | `<office-ui-presence>`, the avatar stack for collaboration awareness.                                                   |
-| `ooxml-ui/smartart`             | `<office-ui-smartart>`, the SmartArt picker, text pane and Design galleries.                                            |
-| `ooxml-ui/chart-format-locales` | The Chart Format pane's own translations (`CHART_FORMAT_STRINGS`), for a product dictionary to extend.                  |
-| `ooxml-ui/teams`                | The Teams elements and `<teams-app>`.                                                                                   |
-| `ooxml-ui/vba`                  | The VBA elements (Macros dialog, VBA editor, trust bar, MsgBox, InputBox) and `showVbaMsgBox`; load it on demand.       |
-| `ooxml-ui/vba/product`          | Hosts an editor's document-scoped macro session and loads the VBA interface on demand.                                  |
-| `ooxml-ui/bindings`             | The framework binding kit; `/bindings/react`, `/vue` and `/solid` are its component factories.                          |
-| `ooxml-ui/suite`                | The browser document and add-in preference persistence the Office suite and demos use.                                  |
-| `ooxml-ui/docx`                 | The Word editor and viewer elements (`<docx-editor>`).                                                                  |
-| `ooxml-ui/docx/editor`          | `<docx-editor>` without its collaboration code, which loads when a document is shared (`prepareDocxCollaboration`).     |
-| `ooxml-ui/xlsx`                 | The Excel editor and viewer elements (`<xlsx-editor>`).                                                                 |
-| `ooxml-ui/visio`                | The Visio editor and viewer elements (`<visio-viewer>`).                                                                |
-| `ooxml-ui/pptx`                 | The PowerPoint renderer, editor and web components; also `/pptx/theme`, `/loader`, `/i18n`, `/ai`, `/dom`, `/onedrive`. |
+| Entry                           | Contents                                                                                                                                                                                                 |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ooxml-ui`                      | Everything below except the product editors and `ooxml-ui/vba`, plus `registerOfficeUi()` and `OFFICE_UI_TAGS`.                                                                                          |
+| `ooxml-ui/theme`                | `THEME_CSS`, `OFFICE_TOKENS`, `installOfficeUiTheme()`, `applyOfficeLook()`, `shadcnBridge()` and `themeBridge()`.                                                                                       |
+| `ooxml-ui/icons`                | The icon registry (`registerIcon`, `getIcon`, `listIcons`) and `<office-ui-icon>`.                                                                                                                       |
+| `ooxml-ui/controls`             | Buttons, form controls, ribbon, menus, dialogs, status bar, backstage and the host services below.                                                                                                       |
+| `ooxml-ui/presence`             | `<office-ui-presence>`, the avatar stack for collaboration awareness.                                                                                                                                    |
+| `ooxml-ui/smartart`             | `<office-ui-smartart>`, the SmartArt picker, text pane and Design galleries.                                                                                                                             |
+| `ooxml-ui/chart-format-locales` | The Chart Format pane's own translations (`CHART_FORMAT_STRINGS`), for a product dictionary to extend.                                                                                                   |
+| `ooxml-ui/teams`                | The Teams elements and `<teams-app>`.                                                                                                                                                                    |
+| `ooxml-ui/teams/blocks`         | The pieces of `<teams-app>` (channel list, messages, composer, call panes) mounted on their own.                                                                                                         |
+| `ooxml-ui/vba`                  | The VBA elements (Macros dialog, VBA editor, trust bar, MsgBox, InputBox) and `showVbaMsgBox`; load it on demand.                                                                                        |
+| `ooxml-ui/vba/product`          | Hosts an editor's document-scoped macro session and loads the VBA interface on demand.                                                                                                                   |
+| `ooxml-ui/bindings`             | The framework binding kit; `/bindings/react`, `/vue` and `/solid` are its component factories. `/angular` has its signal helpers and `/element-state` its state helpers for plain JavaScript and Svelte. |
+| `ooxml-ui/suite`                | The browser document and add-in preference persistence the Office suite and demos use.                                                                                                                   |
+| `ooxml-ui/docx`                 | The Word editor and viewer elements (`<docx-editor>`).                                                                                                                                                   |
+| `ooxml-ui/docx/editor`          | `<docx-editor>` without its collaboration code, which loads when a document is shared (`prepareDocxCollaboration`).                                                                                      |
+| `ooxml-ui/xlsx`                 | The Excel editor and viewer elements (`<xlsx-editor>`).                                                                                                                                                  |
+| `ooxml-ui/visio`                | The Visio editor and viewer elements (`<visio-viewer>`).                                                                                                                                                 |
+| `ooxml-ui/pptx`                 | The PowerPoint renderer, editor and web components; also `/pptx/theme`, `/loader`, `/i18n`, `/ai`, `/dom`, `/onedrive`.                                                                                  |
 
 Most entries declare an `import` and a `default` condition, so CommonJS consumers on Node 20.19+ or 22.12+ load them through `require(esm)`; the `ooxml-ui/pptx` entries also ship a CommonJS build. `custom-elements.json` (the package's `customElements` field, also exported as `ooxml-ui/custom-elements.json`) lists every element with its attributes, properties and events for editor tooling.
 

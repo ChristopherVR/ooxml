@@ -4,7 +4,8 @@ import {
 	type SurfaceHostActions,
 } from 'docx-web-component';
 import type { DocumentModel } from 'docx-core';
-import { bindElement, createElementState, type ElementState } from 'ooxml-ui/bindings';
+import { bindElement } from 'ooxml-ui/bindings';
+import { createElementState, type ElementState } from 'ooxml-ui/bindings/element-state';
 import {
 	EDITOR_CONTRACT,
 	EDITOR_EVENT_NAMES,
@@ -14,18 +15,18 @@ import {
 } from './contract';
 import { EDITOR_STATE, type WordEditorState } from './editor-state';
 
+// The published `WordEditor.svelte` may name only this module (it becomes `./runtime.js`).
+export type { DocumentView, DocxEditorMode } from 'docx-web-component';
 export * from './contract';
 export * from './editor-state';
 // The kit's state and controller helpers the Svelte component and the runes module import here.
+export { createBindingController, followStore, type StateStore } from 'ooxml-ui/bindings';
 export {
-	createBindingController,
 	createElementState,
-	followStore,
 	readableState,
 	type ElementState,
 	type ReadableState,
-	type StateStore,
-} from 'ooxml-ui/bindings';
+} from 'ooxml-ui/bindings/element-state';
 
 /**
  * The editor's reactive state for code that holds the element (vanilla, the web component, a

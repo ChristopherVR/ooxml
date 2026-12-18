@@ -12,7 +12,7 @@ import {
 	type TeamsBlockOptions,
 	type TeamsBlockSource,
 	type TeamsBlocks,
-} from 'teams-viewer';
+} from 'teams-viewer/blocks';
 
 /**
  * The standalone pieces of the app (channel list, messages, composer, pre-join, call controls,

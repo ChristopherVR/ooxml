@@ -18,6 +18,7 @@
 		"useDefineForClassFields": false,
 		"paths": {
 			"teams-viewer": ["./packages/web-component/src/index.ts"],
+			"teams-viewer/blocks": ["./packages/web-component/src/blocks.ts"],
 			"openteams-react-viewer": ["./packages/react/src/index.ts"],
 			"openteams-vue-viewer": ["./packages/vue/src/index.ts"],
 			"openteams-solid-viewer": ["./packages/solid/src/index.ts"],

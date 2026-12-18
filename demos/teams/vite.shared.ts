@@ -36,9 +36,13 @@ export function sharedConfig(port: number): UserConfig {
 							{ find: /^ooxml-core\/(.+)$/, replacement: `${ooxml}src/core/$1` },
 							{ find: /^ooxml-ui$/, replacement: `${ooxml}src/ui/src/index.ts` },
 							{ find: /^ooxml-ui\/teams$/, replacement: `${ooxml}src/ui/src/teams/index.ts` },
+							{
+								find: /^ooxml-ui\/teams\/blocks$/,
+								replacement: `${ooxml}src/ui/src/teams/blocks.ts`,
+							},
 							{ find: /^ooxml-ui\/bindings$/, replacement: `${ooxml}src/ui/src/bindings/index.ts` },
 							{
-								find: /^ooxml-ui\/bindings\/(react|vue|solid)$/,
+								find: /^ooxml-ui\/bindings\/(react|vue|solid|angular|element-state)$/,
 								replacement: `${ooxml}src/ui/src/bindings/$1.ts`,
 							},
 							{
@@ -51,6 +55,7 @@ export function sharedConfig(port: number): UserConfig {
 				...(useDist
 					? []
 					: [
+							{ find: /^teams-viewer\/blocks$/, replacement: local('web-component/src/blocks.ts') },
 							{ find: /^teams-viewer$/, replacement: local('web-component/src/index.ts') },
 							{ find: /^openteams-vanilla-viewer$/, replacement: local('vanilla/src/index.ts') },
 							{ find: /^openteams-react-viewer$/, replacement: local('react/src/index.ts') },

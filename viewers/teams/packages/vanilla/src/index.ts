@@ -1,4 +1,5 @@
-import { attachState, createElementState, type StateStore } from 'ooxml-ui/bindings';
+import { attachState, type StateStore } from 'ooxml-ui/bindings';
+import { createElementState } from 'ooxml-ui/bindings/element-state';
 import {
 	TEAMS_STATE,
 	mountTeamsElement,
@@ -11,16 +12,10 @@ import {
 // `<teams-app>` markup: the private `teams-viewer` package is inlined into this one when it is
 // built, so re-export what users need.
 export {
-	TEAMS_BLOCKS,
 	TeamsApp,
 	createTeams,
-	createTeamsBlocks,
 	defineTeamsApp,
 	teamsStateSource,
-	type TeamsBlockKind,
-	type TeamsBlockOptions,
-	type TeamsBlockSource,
-	type TeamsBlocks,
 	type TeamsClient,
 	type TeamsClientChangeDetail,
 	type TeamsClientOptions,
@@ -32,6 +27,14 @@ export {
 	type TeamsStateSource,
 	type TeamsStatusDetail,
 } from 'teams-viewer';
+export {
+	TEAMS_BLOCKS,
+	createTeamsBlocks,
+	type TeamsBlockKind,
+	type TeamsBlockOptions,
+	type TeamsBlockSource,
+	type TeamsBlocks,
+} from 'teams-viewer/blocks';
 
 /**
  * What `mountTeams` returns: the `TeamsHandle` (`element`, `client`, `getState`, `subscribe`,

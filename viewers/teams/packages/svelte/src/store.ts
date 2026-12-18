@@ -2,17 +2,19 @@ import { readable, type Readable } from 'svelte/store';
 import { followStore } from 'ooxml-ui/bindings';
 import {
 	createTeams,
-	createTeamsBlocks,
 	teamsStateStore,
-	type TeamsBlockKind,
-	type TeamsBlockOptions,
-	type TeamsBlockSource,
-	type TeamsBlocks,
 	type TeamsClient,
 	type TeamsClientOptions,
 	type TeamsState,
 	type TeamsStateSource,
 } from 'teams-viewer';
+import {
+	createTeamsBlocks,
+	type TeamsBlockKind,
+	type TeamsBlockOptions,
+	type TeamsBlockSource,
+	type TeamsBlocks,
+} from 'teams-viewer/blocks';
 
 export type { TeamsClient, TeamsClientOptions, TeamsState } from 'teams-viewer';
 
