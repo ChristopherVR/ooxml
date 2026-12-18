@@ -157,6 +157,53 @@ describe('runPdfExport notice', () => {
 		expect(dismissNotice).toHaveBeenCalledWith(PDF_EXPORT_NOTICE_ID);
 	});
 
+	it('reports a failed PDF save without claiming success or swallowing the original error', async () => {
+		vi.spyOn(pdfVectorExportEntry, 'exportSlidesVectorPdf').mockResolvedValue({
+			blob: new Blob(),
+			bytes: new Uint8Array(),
+			slides: [{ index: 0, mode: 'picture', diagnostics: [] }],
+			diagnostics: [],
+		} as never);
+		const failure = new Error('Temporary download failure');
+		const notify = vi.fn();
+		const dismissNotice = vi.fn();
+		const options = {
+			settings: { mode: 'vector' as const, includeHiddenSlides: false },
+			vector: {} as never,
+			pictures: vi.fn(),
+			notify,
+			dismissNotice,
+			save: vi.fn().mockRejectedValue(failure),
+		};
+		await expect(runPdfExport(options)).rejects.toBe(failure);
+		expect(notify).toHaveBeenCalledExactlyOnceWith({
+			id: PDF_EXPORT_NOTICE_ID,
+			code: 'PDF_EXPORT_FAILED',
+			severity: 'warning',
+			messageKey: 'pptx.pdfExport.failed',
+		});
+		expect(dismissNotice).not.toHaveBeenCalled();
+	});
+
+	it('does not show a failed export warning for cancellation', async () => {
+		const cancel = new DOMException('Export cancelled', 'AbortError');
+		vi.spyOn(pdfVectorExportEntry, 'exportSlidesVectorPdf').mockRejectedValue(cancel);
+		const notify = vi.fn();
+		const dismissNotice = vi.fn();
+		await expect(
+			runPdfExport({
+				settings: { mode: 'vector', includeHiddenSlides: false },
+				vector: {} as never,
+				pictures: vi.fn(),
+				save: vi.fn(),
+				notify,
+				dismissNotice,
+			}),
+		).rejects.toBe(cancel);
+		expect(notify).not.toHaveBeenCalled();
+		expect(dismissNotice).not.toHaveBeenCalled();
+	});
+
 	it('embeds the host fonts ahead of the fonts the binding passes', async () => {
 		const run = vi.spyOn(pdfVectorExportEntry, 'exportSlidesVectorPdf').mockResolvedValue({
 			blob: new Blob(),

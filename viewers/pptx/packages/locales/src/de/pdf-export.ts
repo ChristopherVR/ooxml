@@ -26,6 +26,8 @@ export const translations: Record<string, string> = {
 		'Geben Sie Foliennummern von 1 bis {{count}} ein; die erste darf nicht größer als die letzte sein.',
 	'pptx.pdfExport.dialog.rangeEmpty':
 		'In diesem Bereich gibt es keine Folien zum Exportieren. Schließen Sie ausgeblendete Folien ein oder wählen Sie andere Folien.',
+	'pptx.pdfExport.failed':
+		'Die PDF-Datei konnte nicht gespeichert werden. Versuchen Sie, sie erneut zu exportieren.',
 	'pptx.pdfExport.summary.message': 'PDF mit Annäherungen gespeichert: {{parts}}.',
 	'pptx.pdfExport.summary.pictures.one': '1 Element wurde als Bild gespeichert',
 	'pptx.pdfExport.summary.pictures.other': '{{count}} Elemente wurden als Bilder gespeichert',

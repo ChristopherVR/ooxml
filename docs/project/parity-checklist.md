@@ -3736,6 +3736,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       export dismisses any earlier notice (`export/pdf-export-notice.ts`, `export/pdf-export-run.ts`,
       `web-components/pdf-export-dialog.ts`). Export > PDF first offers Range (All, Current slide,
       Slides from-to) and Include hidden slides.
+- [x] **P2** PowerPoint reports a PDF export or save failure in the viewer instead of only in
+      the console. Cancellation shows no failure; a successful retry clears or replaces the
+      earlier notice. Tested from File > Export > Create PDF with a temporary download failure.
 - [x] **P1** Save as PDF (vector, the default) is fast on effect-heavy decks and its element
       pictures hold only their element. Each slide's styled clone is built once and every picture
       is cut from it (`export/pdf-vector-raster-batch.ts`); a picture shows only its target

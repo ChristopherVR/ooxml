@@ -29,6 +29,7 @@ export const pdfExportTranslationsEn: Record<string, string> = {
 		'Enter slide numbers from 1 to {{count}}, with the first no greater than the last.',
 	'pptx.pdfExport.dialog.rangeEmpty':
 		'There are no slides to export in this range. Include hidden slides or choose other slides.',
+	'pptx.pdfExport.failed': 'The PDF could not be saved. Try exporting it again.',
 	'pptx.pdfExport.summary.message': 'PDF saved with approximations: {{parts}}.',
 	'pptx.pdfExport.summary.pictures.one': '1 element was saved as a picture',
 	'pptx.pdfExport.summary.pictures.other': '{{count}} elements were saved as pictures',

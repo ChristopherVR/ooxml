@@ -26,6 +26,7 @@ export const translations: Record<string, string> = {
 		'Entrez des numéros de diapositive de 1 à {{count}}, le premier ne dépassant pas le dernier.',
 	'pptx.pdfExport.dialog.rangeEmpty':
 		'Cette étendue ne contient aucune diapositive à exporter. Incluez les diapositives masquées ou choisissez d’autres diapositives.',
+	'pptx.pdfExport.failed': 'Impossible de sauvegarder le PDF. Réessayez.',
 	'pptx.pdfExport.summary.message': 'PDF enregistré avec des approximations : {{parts}}.',
 	'pptx.pdfExport.summary.pictures.one': '1 élément a été enregistré comme image',
 	'pptx.pdfExport.summary.pictures.other': '{{count}} éléments ont été enregistrés comme images',

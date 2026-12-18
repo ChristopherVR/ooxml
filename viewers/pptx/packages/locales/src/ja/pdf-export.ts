@@ -25,6 +25,7 @@ export const translations = {
 		'1 から {{count}} までのスライド番号を、開始が終了以下になるように入力してください。',
 	'pptx.pdfExport.dialog.rangeEmpty':
 		'この範囲にはエクスポートするスライドがありません。非表示スライドを含めるか、別のスライドを選択してください。',
+	'pptx.pdfExport.failed': 'PDF を保存できませんでした。もう一度エクスポートしてください。',
 	'pptx.pdfExport.summary.message': 'PDF は近似表現を含めて保存されました: {{parts}}。',
 	'pptx.pdfExport.summary.pictures.one': '1 個の要素が画像として保存されました',
 	'pptx.pdfExport.summary.pictures.other': '{{count}} 個の要素が画像として保存されました',

@@ -25,6 +25,7 @@ export const translations = {
 		'1부터 {{count}}까지의 슬라이드 번호를 입력하세요. 첫 번호는 마지막 번호보다 클 수 없습니다.',
 	'pptx.pdfExport.dialog.rangeEmpty':
 		'이 범위에는 내보낼 슬라이드가 없습니다. 숨겨진 슬라이드를 포함하거나 다른 슬라이드를 선택하세요.',
+	'pptx.pdfExport.failed': 'PDF를 저장하지 못했습니다. 다시 내보내세요.',
 	'pptx.pdfExport.summary.message': 'PDF가 근사치로 저장되었습니다: {{parts}}.',
 	'pptx.pdfExport.summary.pictures.one': '요소 1개가 그림으로 저장됨',
 	'pptx.pdfExport.summary.pictures.other': '요소 {{count}}개가 그림으로 저장됨',

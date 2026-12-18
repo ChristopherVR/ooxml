@@ -25,6 +25,7 @@ export const translations: Record<string, string> = {
 		'请输入 1 到 {{count}} 之间的幻灯片编号，且起始编号不大于结束编号。',
 	'pptx.pdfExport.dialog.rangeEmpty':
 		'此范围内没有可导出的幻灯片。请包括隐藏的幻灯片或选择其他幻灯片。',
+	'pptx.pdfExport.failed': '无法保存 PDF。请重新导出。',
 	'pptx.pdfExport.summary.message': 'PDF 已保存，但有近似处理：{{parts}}。',
 	'pptx.pdfExport.summary.pictures.one': '1 个元素已保存为图片',
 	'pptx.pdfExport.summary.pictures.other': '{{count}} 个元素已保存为图片',

@@ -21,9 +21,11 @@ import { PptxHandler } from 'pptx-viewer-core';
 
 import { fixture, loadDeck, loadDeckAt } from './support/deck';
 import {
+	confirmPdfOptions,
 	downloadBytes,
 	downloadViaCard,
 	EXPORT_DECK,
+	exportCard,
 	isPdf,
 	openBackstageExport,
 	PDF_CARD,
@@ -272,6 +274,46 @@ test.describe('vector PDF export', () => {
 			expect(problems.join('\n')).toBe('');
 		},
 	);
+
+	test('reports a failed PDF download and clears the warning after a successful retry', async ({
+		page,
+	}) => {
+		await loadDeck(page, EXPORT_DECK);
+		await page.evaluate(() => {
+			const create = URL.createObjectURL.bind(URL);
+			URL.createObjectURL = (blob) => {
+				if (blob instanceof Blob && blob.type === 'application/pdf') {
+					URL.createObjectURL = create;
+					throw new DOMException('Temporary PDF download failure', 'NotReadableError');
+				}
+				return create(blob);
+			};
+		});
+		const failed = page.locator('[data-testid="pptx-compat-toast"][data-code="PDF_EXPORT_FAILED"]');
+		const downloads: string[] = [];
+		page.on('download', (download) => downloads.push(download.suggestedFilename()));
+
+		await openBackstageExport(page);
+		await exportCard(page, PDF_CARD).click();
+		expect(await confirmPdfOptions(page, { cancel: true })).toBe(true);
+		await expect(pdfOptionsDialog(page)).toHaveCount(0);
+		await expect(failed).toHaveCount(0);
+		expect(downloads).toEqual([]);
+
+		await openBackstageExport(page);
+		await exportCard(page, PDF_CARD).click();
+		expect(await confirmPdfOptions(page, { range: 'current' })).toBe(true);
+		await expect(failed).toContainText('The PDF could not be saved. Try exporting it again.', {
+			timeout: 120_000,
+		});
+		expect(downloads).toEqual([]);
+
+		const retry = await exportPdf(page, { range: 'current' });
+		expect(retry.isPdf).toBe(true);
+		expect(retry.pages).toBe(1);
+		await expect(failed).toHaveCount(0);
+		expect(downloads).toHaveLength(1);
+	});
 
 	test('keeps the picture export as the compatibility option', async ({ page }) => {
 		const facts = await deckFacts(EXPORT_DECK);
