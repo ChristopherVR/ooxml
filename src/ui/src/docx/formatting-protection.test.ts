@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // "Limit formatting to a selection of styles" in the mounted editor, with its full set of plugins.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { undo, redo } from 'prosemirror-history';
 import { AllSelection } from 'prosemirror-state';
 import { Slice } from 'prosemirror-model';
@@ -300,6 +300,29 @@ describe('formatting under formatting protection', () => {
 		expect(changes.takeRecords()).toEqual([]);
 		expect(editor.shadowRoot!.querySelectorAll('.dve-protection-notice')).toHaveLength(1);
 		expect(editor.shadowRoot!.querySelector('.dve-protection-notice')).toBe(node);
+	});
+
+	it('announces another refused command again, and drops the notice with the document', async () => {
+		const editor = mount();
+		const now = vi.spyOn(Date, 'now');
+		onTestFinished(() => now.mockRestore());
+		const start = performance.timeOrigin + performance.now();
+		now.mockReturnValue(start);
+		const press = (letter: string) => {
+			select(viewOf(editor), 1, 4);
+			key(viewOf(editor), letter, { ctrlKey: true });
+		};
+		const node = () => editor.shadowRoot!.querySelector('.dve-protection-notice');
+		press('b');
+		await vi.waitFor(() => expect(notices(editor)).toEqual([REASON]));
+		const first = node();
+		now.mockReturnValue(start + 2000);
+		press('i');
+		await vi.waitFor(() => expect(node()).not.toBe(first));
+		expect(notices(editor)).toEqual([REASON]);
+		const { protection: _limits, ...free } = editor.documentModel!;
+		editor.documentModel = free;
+		await vi.waitFor(() => expect(node()).toBeNull());
 	});
 
 	it('applies the formatting of a model the host sets, in place', async () => {

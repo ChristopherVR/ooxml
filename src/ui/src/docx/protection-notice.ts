@@ -11,11 +11,17 @@ const STYLE =
 	'color:var(--office-foreground,CanvasText);box-shadow:var(--office-shadow-lg);' +
 	'font:var(--office-font-size-sm,13px)/1.4 var(--office-font,system-ui);pointer-events:none';
 
-const timers = new WeakMap<Element, ReturnType<typeof setTimeout>>();
+/** A refusal this soon after the last one is a key held down, not another command. */
+const REPEAT_MS = 700;
+
+const shownNotices = new WeakMap<
+	Element,
+	{ timer: ReturnType<typeof setTimeout>; refused: number }
+>();
 
 /**
- * Shows `message` over the editor for a few seconds; screen readers announce it. Refused again
- * while it shows (a held key), it only stays longer.
+ * Shows `message` over the editor for a few seconds; screen readers announce it. A held
+ * key only keeps it longer; another refused command replaces it, so it is announced again.
  */
 export function showProtectionNotice(view: EditorView, message: string): void {
 	if (view.isDestroyed) return;
@@ -23,18 +29,18 @@ export function showProtectionNotice(view: EditorView, message: string): void {
 	const frame = root.querySelector('.dve-frame') ?? view.dom.parentElement;
 	if (!frame) return;
 	let notice = frame.querySelector<HTMLElement>(':scope > .dve-protection-notice');
-	if (!notice) {
+	const last = notice && shownNotices.get(notice);
+	if (last) clearTimeout(last.timer);
+	const refused = Date.now();
+	if (!notice || !last || notice.textContent !== message || refused - last.refused > REPEAT_MS) {
+		notice?.remove();
 		notice = view.dom.ownerDocument.createElement('div');
 		notice.className = 'dve-protection-notice';
 		notice.setAttribute('role', 'alert');
 		notice.style.cssText = STYLE;
 		frame.append(notice);
+		notice.textContent = message;
 	}
-	if (notice.textContent !== message) notice.textContent = message;
 	const shown = notice;
-	clearTimeout(timers.get(shown));
-	timers.set(
-		shown,
-		setTimeout(() => shown.remove(), SHOWN_MS),
-	);
+	shownNotices.set(shown, { refused, timer: setTimeout(() => shown.remove(), SHOWN_MS) });
 }

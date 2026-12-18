@@ -37,6 +37,11 @@ export function syncProtectionControls(
 		control.removeAttribute(TITLE);
 	}
 	const { controls, review } = restrictedControls(toolbar, protection);
+	if (!controls.length && !review.length) {
+		// A document without restrictions took the place of one whose refusal still shows.
+		const root = toolbar.getRootNode() as Document | ShadowRoot;
+		root.querySelector('.dve-protection-notice')?.remove();
+	}
 	const commands = review.map((label) => findLocalizedControl<HTMLButtonElement>(toolbar, label));
 	for (const control of [...controls, ...commands]) {
 		if (!control) continue;

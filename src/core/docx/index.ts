@@ -434,7 +434,13 @@ export {
 } from './style-list';
 export type { StyleMetadata } from './style-metadata';
 export { latentStyleChoices, stylesForApply, type LatentStyleChoice } from './builtin-styles';
-export * from './style-locks';
+export {
+	allowedCharacterStyles,
+	allowedParagraphStyles,
+	styleLocks,
+	type StyleLocks,
+	type StyleLockSource,
+} from './style-locks';
 
 export {
 	canBaseStyleOn,
