@@ -6,6 +6,7 @@ import { EDITOR_CONTRACT, mountEditorBinding } from './index';
 
 export interface WordEditorProps extends EditorOptions {
 	class?: string;
+	/** Receives the handle after mount. Its calls throw "not mounted" once the editor unmounts. */
 	editorRef?: (handle: EditorHandle) => void;
 }
 

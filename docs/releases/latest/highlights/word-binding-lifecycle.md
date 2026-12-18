@@ -22,5 +22,8 @@ selection and sharing) and changes only when a value does: `useWordEditorState` 
 in Svelte, the `getState()` store or the runes in `docx-svelte-viewer/runes`. Every binding also
 takes the callbacks the other products share: `onReady` once after mount, `onLoad` and `onError`.
 
+**Upgrading:** in Solid, the handle from `editorRef` now throws "not mounted" when it is called
+after the editor has unmounted, instead of acting on a destroyed editor.
+
 Learn more: [The imperative handle](../../../docx/bindings.md#the-imperative-handle) and
 [Reactive state](../../../docx/bindings.md#reactive-state)
