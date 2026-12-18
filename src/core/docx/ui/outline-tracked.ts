@@ -154,5 +154,5 @@ export function trackedMoveOutline(
 	tr.setSelection(
 		TextSelection.between(tr.doc.resolve(anchor + shift), tr.doc.resolve(head + shift)),
 	);
-	return tr.setMeta(trackChangesPluginKey, { tracked: true });
+	return tr.setMeta(trackChangesPluginKey, { tracked: true, replay: true });
 }

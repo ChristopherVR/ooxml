@@ -9,6 +9,7 @@ import {
 	PluginKey,
 	TextSelection,
 	type EditorState,
+	type PluginSpec,
 	type Transaction,
 } from 'prosemirror-state';
 import {
@@ -19,14 +20,11 @@ import {
 	ReplaceAroundStep,
 	ReplaceStep,
 } from 'prosemirror-transform';
+import type { EditorView } from 'prosemirror-view';
 import type { DocumentProtection, PermissionRange } from '../model';
-import {
-	formattingRestricted,
-	formattingTransactionAllowed,
-	isStyleLocked,
-	type StyleLockSource,
-	stripPastedFormatting,
-} from './formatting-restriction';
+import { formattingTransactionAllowed } from './formatting-changes';
+import type { StyleLocks } from '../style-locks';
+import { stripPastedFormatting } from './formatting-restriction';
 
 export type EditRestriction = 'readOnly' | 'comments' | 'trackedChanges';
 
@@ -143,23 +141,61 @@ export function transactionAllowed(
 	});
 }
 
+/** What {@link formattingLimited} and {@link refusesFormatting} read from the plugin. */
+interface RestrictionSpec {
+	limitsFormatting(): boolean;
+	refused?: ((view: EditorView) => void) | undefined;
+}
+const specOf = (state: EditorState) =>
+	editRestrictionKey.get(state)?.spec as RestrictionSpec | undefined;
+
+/** Whether the editor enforces "Limit formatting to a selection of styles". */
+export const formattingLimited = (state: EditorState): boolean =>
+	Boolean(specOf(state)?.limitsFormatting());
+
+/** For a formatting command the guard does not see: whether to stop, after telling the user. */
+export function refusesFormatting(view: EditorView): boolean {
+	if (!formattingLimited(view.state)) return false;
+	specOf(view.state)?.refused?.(view);
+	return true;
+}
+
 /**
  * Rejects local edits the enforced restriction forbids. `user` names the person whose exceptions
- * count (the review author); `model` also gives the styles that formatting protection locks; the editable ranges follow the text through edits.
+ * count (the review author); the editable ranges follow the text through edits. With `styles`,
+ * which says what styles are locked, formatting protection is enforced too, and `refused` is
+ * called when an edit the user made was refused for its formatting.
  */
 export function editRestrictionPlugin(
-	model: () => StyleLockSource & { protection?: DocumentProtection | undefined },
+	protection: () => DocumentProtection | undefined,
 	user: () => string,
+	styles?: () => StyleLocks,
+	refused?: (view: EditorView) => void,
 ): Plugin<EditableRange[]> {
-	const protection = () => model().protection;
-	return new Plugin<EditableRange[]>({
+	const limitsFormatting = () => {
+		const current = styles && protection();
+		return Boolean(current?.enforced && current.formatting);
+	};
+	let refusal = false;
+	const spec: PluginSpec<EditableRange[]> & RestrictionSpec = {
 		key: editRestrictionKey,
+		limitsFormatting,
+		refused,
 		props: {
-			transformPasted: (slice) =>
-				formattingRestricted(protection())
-					? stripPastedFormatting(slice, (id) => isStyleLocked(model(), id))
+			// Text dragged within this editor only moves: it keeps its formatting.
+			transformPasted: (slice, view, plain) =>
+				styles && limitsFormatting() && !view.dragging?.move
+					? stripPastedFormatting(slice, styles().locked, view.state, plain)
 					: slice,
 		},
+		view: () => ({
+			// A refused transaction leaves the state as it was; a state a command only tried does not
+			// reach the view.
+			update(view, previous) {
+				if (refusal && view.state === previous) refused?.(view);
+				refusal = false;
+			},
+		}),
 		state: {
 			init: (_config, state) => permissionRanges(state.doc),
 			apply: (tr, ranges) =>
@@ -208,23 +244,22 @@ export function editRestrictionPlugin(
 			return tr.docChanged ? tr.setMeta('addToHistory', false) : null;
 		},
 		filterTransaction: (tr, state) => {
-			if (isRemote(tr)) return true;
-			const current = protection();
-			const restriction = editRestrictionOf(current);
+			const restriction = editRestrictionOf(protection());
 			if (
 				restriction &&
 				tr.docChanged &&
+				!isRemote(tr) &&
 				!transactionAllowed(tr, restriction, editableRanges(state, user()))
 			)
 				return false;
 			// Formatting protection is its own restriction: it also holds in an editable range.
-			return (
-				!formattingRestricted(current) ||
-				(!tr.docChanged && !tr.storedMarksSet) ||
-				formattingTransactionAllowed(tr, state, (id) => isStyleLocked(model(), id))
-			);
+			if (!styles || !limitsFormatting() || formattingTransactionAllowed(tr, state, styles()))
+				return true;
+			refusal = true;
+			return false;
 		},
-	});
+	};
+	return new Plugin<EditableRange[]>(spec);
 }
 
 /** Why Restrict Editing's exceptions could not change the selection. */

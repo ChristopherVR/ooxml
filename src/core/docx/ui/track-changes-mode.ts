@@ -31,6 +31,11 @@ interface TrackState {
 }
 interface TrackMeta {
 	tracked: true;
+	/**
+	 * Not the user's own formatting, so formatting protection does not judge it: an accepted edit
+	 * redone as a revision, a revision resolved, or a document model the host applies.
+	 */
+	replay?: true;
 	cut?: TrackState['lastCut'];
 	pasted?: boolean;
 }
@@ -290,9 +295,9 @@ export function trackChangesPlugin(
 				idGenerator('revision'),
 			);
 			if (table === 'untracked') return null;
-			if (table) return table.setMeta(trackChangesPluginKey, { tracked: true });
+			if (table) return table.setMeta(trackChangesPluginKey, { tracked: true, replay: true });
 			const boundary = trackParagraphBoundary(steps, oldState, newState, author, date, idGenerator);
-			if (boundary) return boundary.setMeta(trackChangesPluginKey, { tracked: true });
+			if (boundary) return boundary.setMeta(trackChangesPluginKey, { tracked: true, replay: true });
 			if (!steps.length || !steps.every((step) => step instanceof ReplaceStep)) {
 				if (newState.doc.attrs.trackFormatting === false && !forcesFormatting()) return null;
 				const formatting =
@@ -308,7 +313,7 @@ export function trackChangesPlugin(
 					trackTableFormatting(steps, oldState, newState, author, date, () =>
 						idGenerator('revision'),
 					);
-				return formatting?.setMeta(trackChangesPluginKey, { tracked: true }) ?? null;
+				return formatting?.setMeta(trackChangesPluginKey, { tracked: true, replay: true }) ?? null;
 			}
 			const transform = new Transform(oldState.doc);
 			// Each step's positions refer to the document after the earlier untracked steps; map them
@@ -346,7 +351,7 @@ export function trackChangesPlugin(
 			for (const { step, doc } of [...applied].reverse()) result.step(step.invert(doc));
 			for (const step of transform.steps) result.step(step);
 			for (const step of noteParts) result.step(step);
-			const meta: TrackMeta = { tracked: true };
+			const meta: TrackMeta = { tracked: true, replay: true };
 			const events = new Set(relevant.map((tr) => tr.getMeta('uiEvent')));
 			if (lastInput && Date.now() - lastInput.at < 1000) events.add(lastInput.event);
 			lastInput = undefined;

@@ -1,6 +1,6 @@
 import { closeHistory } from 'prosemirror-history';
 import { isFieldLocked } from 'ooxml-core/docx';
-import { inlineNodeRun } from 'ooxml-core/docx/ui';
+import { formattingLimited, inlineNodeRun } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -66,7 +66,9 @@ export function insertCaption(view: EditorView, options: CaptionOptions): boolea
 	view.state.doc.forEach((node, offset, i) => {
 		if (i === index) at = options.position === 'above' ? offset : offset + node.nodeSize;
 	});
-	const italic = options.style ? [] : [schema.marks.italic!.create()];
+	// Without a Caption style the caption is italic, unless protection allows no direct formatting.
+	const plain = options.style || formattingLimited(view.state);
+	const italic = plain ? [] : [schema.marks.italic!.create()];
 	const number = schema.text('1', [
 		...italic,
 		schema.marks.field!.create({ instr: seqInstruction(options.label), simple: true }),

@@ -106,13 +106,14 @@ export function applyModelEdit(core: EditorCore, model: DocumentModel): boolean 
 		return true;
 	}
 	// Out of the undo history: the host's values are its own, and Undo is held to content locks.
-	// It fills locked controls, and the model is the result: no tracked revision of it.
+	// It fills locked controls, and the model is the result: no tracked revision of it, and no
+	// formatting of the user's (a refusal would only replace the whole document instead).
 	incomingModels.set(tr, model);
 	view.dispatch(
 		tr
 			.setMeta('addToHistory', false)
 			.setMeta(CONTROL_EDIT_META, true)
-			.setMeta(trackChangesPluginKey, { tracked: true }),
+			.setMeta(trackChangesPluginKey, { tracked: true, replay: true }),
 	);
 	return view.state.doc !== before;
 }

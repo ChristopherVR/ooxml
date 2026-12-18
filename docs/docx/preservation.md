@@ -70,7 +70,7 @@ lists and numbering definitions, sections and page setup, headers, footers and f
 (editable results, Update Fields), comments and tracked changes, content controls and form fields,
 tables (below), hyperlinks and bookmarks, pictures, simple shapes and text boxes, SmartArt, classic
 charts and admitted ChartEx, document properties, and the editing restrictions Word reads (form
-protection is enforced; other restrictions are kept but not enforced).
+protection, read-only, comments, tracked changes and formatting restrictions are enforced).
 
 ### Tables
 
@@ -148,7 +148,7 @@ package over a limit is rejected before any part is read.
 3D models (kept with their saved image), embedded Office objects (kept with their icon when
 available), and complex `HYPERLINK` fields (kept as field codes),
 table-structure tracked changes (kept in the XML, not in the model), picture bullets and some
-style-linked numbering, and editing restrictions that are kept but not enforced.
+style-linked numbering.
 
 Insert > 3D Models adds a local, self-contained GLB and a static preview. Insert > Object
 embeds a local .docx, .xlsx or .pptx as an icon. The native payloads stay in the DOCX on save.

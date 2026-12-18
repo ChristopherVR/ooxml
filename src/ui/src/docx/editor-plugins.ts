@@ -9,7 +9,6 @@ import {
 	commentLifecyclePlugin,
 	type CommentThreadStore,
 	contentControlPlugin,
-	editRestrictionPlugin,
 	fieldGuardPlugin,
 	fieldSelectPlugin,
 	type FieldSelection,
@@ -41,6 +40,7 @@ import { keyboardCaretPlugin } from './keyboard-caret';
 import { bookmarkAnchorsPlugin } from './bookmark-anchors';
 import { bookmarkMarksPlugin } from './bookmark-marks-view';
 import { forcedTrackingPlugin } from './forced-tracking';
+import { protectionPlugin } from './protection-controls';
 
 /** Word's paste: its HTML read as Word means it, Paste Options after it, Paste Special. */
 function pastePlugins(host: BodyPluginHost): Plugin[] {
@@ -114,10 +114,7 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 		contentControlPlugin(() => host.contentLockAllowsFormatting?.() ?? false),
 		contentControlViewPlugin(),
 		formFieldGuardPlugin(() => host.model().protection),
-		editRestrictionPlugin(
-			() => host.model(),
-			() => host.reviewAuthor(),
-		),
+		protectionPlugin(host),
 		editableRegionViewPlugin(
 			() => host.model().protection,
 			() => host.reviewAuthor(),

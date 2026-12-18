@@ -37,7 +37,7 @@ export function documentInformationRemoval(
 		if (current.attrs[key] !== value) tr.setDocAttribute(key, value);
 	if (!tr.docChanged) return null;
 	// The removal is never itself a tracked change, even with Track Changes on.
-	return tr.setMeta(trackChangesPluginKey, { tracked: true });
+	return tr.setMeta(trackChangesPluginKey, { tracked: true, replay: true });
 }
 
 /** Why a category cannot be removed now, or undefined when it can. */

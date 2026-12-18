@@ -1,10 +1,11 @@
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { hasFormatCriteria, type ReplaceFormatPatch } from 'ooxml-core/docx';
+import { hasFormatCriteria, hasReplaceFormat, type ReplaceFormatPatch } from 'ooxml-core/docx';
 import {
 	expectDefined,
 	FIND_SCOPES,
 	FindPatternError,
+	refusesFormatting,
 	type FindOptions,
 	type FindScope,
 } from 'ooxml-core/docx/ui';
@@ -300,6 +301,7 @@ export class SearchController {
 		replacement: string,
 		replaceFormat?: ReplaceFormatPatch,
 	): number {
+		if (hasReplaceFormat(replaceFormat) && refusesFormatting(view)) return 0;
 		try {
 			const count = applyReplacements(view, this.stories, matches, {
 				replacement,

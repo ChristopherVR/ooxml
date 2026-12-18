@@ -319,7 +319,7 @@ function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept'
 		ranges.filter((range) => CELL_MARKS.has(range.kind)),
 		mode,
 	);
-	return tr.setMeta(trackChangesPluginKey, { tracked: true });
+	return tr.setMeta(trackChangesPluginKey, { tracked: true, replay: true });
 }
 
 /** Accepting an insertion keeps the text; accepting a deletion removes it. Moves resolve both sides. */

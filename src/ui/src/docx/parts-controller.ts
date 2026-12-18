@@ -25,6 +25,7 @@ import { trackChangesPlugin } from './track-changes-mode';
 import { effectiveHeaderFooter, withHeaderFooterLink } from './header-footer-link';
 import type { HeaderFooterContext } from './header-footer-ribbon';
 import { storyPreview, selectSectionStart } from './header-footer-navigation';
+import { protectionPlugin } from './protection-controls';
 import {
 	headerFooterStoryKey,
 	headerFooterTransaction,
@@ -242,6 +243,7 @@ export class PartsController {
 			},
 			plugins: [
 				...this.host.plugins(),
+				protectionPlugin(this.host),
 				// Typing in a header, footer or note is recorded like typing in the body, as in Word.
 				trackChangesPlugin(
 					() => this.host.reviewAuthor?.() ?? 'Author',

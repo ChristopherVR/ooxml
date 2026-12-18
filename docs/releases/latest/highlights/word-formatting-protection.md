@@ -7,6 +7,9 @@ date: 2026-12-19
 A document protected with "Limit formatting to a selection of styles" now refuses direct character
 and paragraph formatting, and the styles the document locks can no longer be applied. The
 formatting commands in the Font and Paragraph groups are disabled with the usual protection
-tooltip, shortcuts such as Ctrl+B do nothing, and the style gallery leaves the locked styles out.
-Typing, Enter, undo and edits from collaborators keep working, and pasted text takes the
-formatting of the place it lands in.
+tooltip, and the style lists leave the locked styles out. A shortcut such as Ctrl+B changes nothing
+and a short notice says why, in headers, footers and notes as well as in the body.
+
+Typing, Enter, undo, tracked changes, accepting and rejecting, notes, form fields and edits from
+collaborators keep working. Text pasted into a paragraph takes the formatting of the place it lands
+in, and text dragged to another place keeps its own.

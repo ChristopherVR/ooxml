@@ -1,6 +1,11 @@
 import { emit } from './events';
 import type { EditorView } from 'prosemirror-view';
-import { styleCatalogsOf, stylesForApply, type DocumentModel } from 'ooxml-core/docx';
+import {
+	allowedCharacterStyles,
+	styleCatalogsOf,
+	stylesForApply,
+	type DocumentModel,
+} from 'ooxml-core/docx';
 import { translate, type EditorLocale } from './localization';
 import { schema } from './schema';
 
@@ -63,9 +68,7 @@ export function syncCharacterStylePicker(
 		group.querySelector('[data-style-state]')?.append(select);
 	}
 	select.setAttribute('aria-label', translate(locale, 'Character style'));
-	const definitions = Object.values(model.characterStyles?.styles ?? {}).filter(
-		(style) => style.type === 'character',
-	);
+	const definitions = allowedCharacterStyles(model);
 	const selected = characterStyleAtSelection(view);
 	const options = [
 		{ id: '', name: translate(locale, 'No character style') },

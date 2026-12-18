@@ -6,11 +6,8 @@ import { readStyleMetadata } from '../style-metadata';
 import { parseXml, type XmlElement } from '../xml';
 import type { DocumentProtection } from '../model';
 import { editRestrictionPlugin } from './edit-restriction';
-import {
-	formattingRestricted,
-	isStyleLocked,
-	stripPastedFormatting,
-} from './formatting-restriction';
+import { formattingRestricted, isStyleLocked } from '../style-locks';
+import { stripPastedFormatting } from './formatting-restriction';
 
 const schema = new Schema({
 	nodes: {
@@ -49,14 +46,9 @@ function start(...paragraphs: ReturnType<typeof para>[]) {
 		plugins: [
 			history(),
 			editRestrictionPlugin(
-				() => ({
-					protection,
-					latentStyles: {
-						defaults: {},
-						exceptions: [...LOCKED].map((name) => ({ name, locked: true })),
-					},
-				}),
+				() => protection,
 				() => 'Ann',
+				() => ({ locked }),
 			),
 		],
 	});
@@ -141,12 +133,14 @@ describe('formatting protection', () => {
 			0,
 			0,
 		);
-		const out = stripPastedFormatting(slice, locked).content.firstChild!;
+		const state = start(para('hello'));
+		const out = stripPastedFormatting(slice, locked, state).content.firstChild!;
 		expect(out.attrs).toMatchObject({ align: null, style: '', numId: null, id: 'k' });
 		expect(out.firstChild!.marks).toHaveLength(0);
 		const kept = stripPastedFormatting(
 			new Slice(Fragment.from(para('x', { style: 'Heading1' })), 0, 0),
 			locked,
+			state,
 		);
 		expect(kept.content.firstChild!.attrs.style).toBe('Heading1');
 	});
@@ -174,6 +168,19 @@ describe('formatting protection', () => {
 		expect(accepted(state, (tr) => tr.addMark(1, 4, bold))).toBe(true);
 		protection = undefined;
 		expect(accepted(state, (tr) => tr.setNodeAttribute(0, 'align', 'center'))).toBe(true);
+	});
+
+	it('is left to hosts that give the plugin no model, whose edit protection stays', () => {
+		const edit = (type: 'none' | 'readOnly') => {
+			const plugin = editRestrictionPlugin(
+				() => ({ edit: type, enforced: true, formatting: true }),
+				() => 'Ann',
+			);
+			const doc = schema.node('doc', null, [para('hello')]);
+			return EditorState.create({ doc, schema, plugins: [plugin] });
+		};
+		expect(accepted(edit('none'), (tr) => tr.addMark(1, 4, bold))).toBe(true);
+		expect(accepted(edit('readOnly'), (tr) => tr.insertText('X', 2))).toBe(false);
 	});
 
 	it('also holds while an editable range allows editing', () => {

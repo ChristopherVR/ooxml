@@ -3,6 +3,7 @@
 // pressing Ctrl+Z once reverts the AutoCorrect back to what the user typed (matching Word).
 import { closeHistory } from 'prosemirror-history';
 import { Plugin } from 'prosemirror-state';
+import { formattingLimited } from 'ooxml-core/docx/ui';
 import {
 	autoCorrectTextInput,
 	ensureListDefinition,
@@ -26,8 +27,9 @@ export function autoCorrectPlugin(
 				if (!action) return false;
 
 				if (action.kind === 'list') {
-					// Only auto-start a list on a paragraph that is not already in a list.
-					if ($from.parent.attrs.numId != null) return false;
+					// Only auto-start a list on a paragraph that is not already in a list, and where the
+					// document's protection lets the paragraph be formatted.
+					if ($from.parent.attrs.numId != null || formattingLimited(state)) return false;
 					// Step 1: insert the space literally so Undo reverts the auto-list back to "- ".
 					view.dispatch(closeHistory(state.tr.insertText(text, from, to)));
 					// Step 2: remove the trigger prefix + space and attach the new list definition.

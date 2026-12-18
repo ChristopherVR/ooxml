@@ -108,12 +108,6 @@ export {
 export * from '../find-format-document';
 export * from './edit-restriction';
 export * from './restricted-controls';
-export {
-	allowedStyles,
-	formattingRestricted,
-	isStyleLocked,
-	type StyleLockSource,
-} from './formatting-restriction';
 export { EQUATION_GALLERY, type GalleryEquation } from '../../math/equation-gallery';
 export { EQUATION_UI_STRINGS } from '../../math/equation-strings';
 /** Load table editing tools and gallery presets when a table command needs them. */
