@@ -65,7 +65,7 @@ export function wordYjsDocumentAttributes(
 					const noteParts: unknown = next.state.doc.attrs.noteParts;
 					const notesEdited =
 						previous.doc.attrs.noteParts !== noteParts && notes.value() !== noteParts;
-					if (notesEdited) notes.prepare();
+					if (notesEdited) notes.prepare(previous.doc.attrs.noteParts, noteParts);
 					attrs.doc!.transact((transaction) => {
 						transaction.meta.set('addToHistory', thisPlugin.getState(next.state));
 						if (notesEdited) notes.store(previous.doc.attrs.noteParts, noteParts);

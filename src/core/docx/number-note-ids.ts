@@ -1,5 +1,5 @@
-// The note ids a file may have. Editors that share a document draw large random ids, and an id that
-// two of them picked leaves two references to one note. Word 16 was measured to call a file corrupt
+// The note ids a file may have. A file or host may bring larger ones, and an id that two people
+// picked at once, or a copied reference, leaves two references to one note. Word 16 was measured to call a file corrupt
 // for a note id above 32767 and for two references to one note, so a save gives such notes ids and
 // copies of their own.
 import { mapStoryBlocks } from './cell-blocks';
@@ -7,9 +7,10 @@ import type { DocumentModel, Note, TextRun } from './model';
 
 type Reference = NonNullable<TextRun['noteReference']>;
 
-const MAX_ID = 32767;
+/** The largest note id Word accepts. */
+export const MAX_NOTE_ID = 32767;
 const KEYS = { footnote: 'footnotes', endnote: 'endnotes' } as const;
-const writable = (id: string) => /^\d{1,5}$/.test(id) && Number(id) <= MAX_ID;
+const writable = (id: string) => /^\d{1,5}$/.test(id) && Number(id) <= MAX_NOTE_ID;
 
 /** `model` with note ids Word accepts; the model itself when they all are. */
 export function numberNoteIds(model: DocumentModel, base?: DocumentModel): DocumentModel {
@@ -42,7 +43,7 @@ export function numberNoteIds(model: DocumentModel, base?: DocumentModel): Docum
 		let next = 2;
 		const free = () => {
 			while (taken.has(String(next))) next++;
-			if (next > MAX_ID) throw new Error(`The document has more than ${MAX_ID} ${key}.`);
+			if (next > MAX_NOTE_ID) throw new Error(`The document has more than ${MAX_NOTE_ID} ${key}.`);
 			return String(next++);
 		};
 		const renamed = new Map<string, string>();

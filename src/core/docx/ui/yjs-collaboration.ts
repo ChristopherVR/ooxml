@@ -97,7 +97,12 @@ export class WordYjsCollaboration {
 		this.fragment = session.doc.getXmlFragment('docx:body');
 		this.media = new WordYjsMedia(session);
 		this.attributes = session.doc.getMap('docx:attributes');
-		this.notes = new SharedNoteParts(this.attributes, session.doc.getMap('docx:notes'));
+		this.notes = new SharedNoteParts(
+			this.attributes,
+			session.doc.getMap('docx:notes'),
+			session.doc.getMap('docx:notes:recorded'),
+			this.fragment,
+		);
 		this.sourceAttributes = initial.attrs;
 		const identity = session.doc.getMap<string>('docx:identity');
 		const format = wordInlinePropertyCodec(initial.type.schema);

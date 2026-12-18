@@ -71,7 +71,10 @@ export function createNote(
 	shared = false,
 ) {
 	const key = kind === 'footnote' ? 'footnotes' : 'endnotes';
-	const id = shared ? sharedNoteId() : nextNoteId(model[key], specialNoteIds(model, kind));
+	const reserved = specialNoteIds(model, kind);
+	const id = shared
+		? sharedNoteId([...(model[key] ?? []).map((note) => note.id), ...reserved])
+		: nextNoteId(model[key], reserved);
 	const formatting = referenceFormatting(model, kind);
 	const textStyle = STYLES[kind].text;
 	const paragraph: Paragraph = {
@@ -147,12 +150,22 @@ export function convertNotesInView(
 	reservedIds?: Partial<Record<NoteKind, Iterable<string>>>,
 ): NoteConversionPlan {
 	const parts = restoreNoteParts(view.state.doc.attrs.noteParts, model);
+	const used = new Set([
+		...[...(parts.footnotes ?? []), ...(parts.endnotes ?? [])].map((note) => note.id),
+		...specialNoteIds(model, 'footnote'),
+		...Object.values(reservedIds ?? {}).flatMap((ids) => [...(ids ?? [])]),
+	]);
+	const newId = () => {
+		const id = sharedNoteId(used);
+		used.add(id);
+		return id;
+	};
 	const plan = planNoteConversion(
 		parts,
 		selection,
 		model,
 		reservedIds,
-		isSharedDocument(view.state) ? sharedNoteId : undefined,
+		isSharedDocument(view.state) ? newId : undefined,
 	);
 	if (!plan.moved.size) return plan;
 	const tr = view.state.tr;
