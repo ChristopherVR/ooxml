@@ -271,7 +271,9 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 	set locale(value: string) {
 		const { core } = this;
 		const { toolbar, searchPanel, review, chrome, canvas, paper } = core.shell;
+		const previous = core.locale;
 		core.locale = normalizeEditorLocale(value);
+		if (core.locale !== previous) core.pages.relayout();
 		if (toolbar) setRibbonLocale(toolbar, core.locale);
 		searchPanel?.setLocale(core.locale);
 		core.parts.render(canvas, paper);

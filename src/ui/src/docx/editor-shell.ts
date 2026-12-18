@@ -216,7 +216,10 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 		() => core.refreshControls(),
 		() => core.reviewDisplayMode,
 		() => core.pages.viewMode === 'print',
-		() => fieldCodeDisplay(core.view?.state),
+		() => {
+			const fieldCodes = fieldCodeDisplay(core.view?.state);
+			return { pageReferenceLanguage: core.locale, ...(fieldCodes && { fieldCodes }) };
+		},
 	);
 
 	canvas.append(printLayout.element);

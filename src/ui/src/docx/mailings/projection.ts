@@ -52,6 +52,8 @@ export class MailingsProjection {
 			(part, contentType) => core.imageMedia.urlFor(part, contentType),
 			undefined,
 			() => core.reviewDisplayMode,
+			undefined,
+			() => ({ pageReferenceLanguage: core.locale }),
 		);
 		this.layout.element.dataset.mergeProjection = '';
 		this.layout.setActive(true);
