@@ -126,6 +126,29 @@ Vanilla 保留 `onCollaborationStatus` 和 `getCollaborationStatus()`，用于�
 
 它不会增加评论后端集成、新的仅本地撤销实现，也不会同步每一个演示文稿级字段。在将这些工作流暴露到协作产品中之前，请单独验证。在原生 PowerPoint 中重新打开同样是与两个浏览器对等端收敛不同的另一项保真度检查。
 
+### 宿主存储中的媒体 {#host-stored-media}
+
+已有文件存储的宿主可以让新的图片和媒体不进入房间。请在查看器写入房间之前配置房间的文档：
+
+```ts
+import { configureCollaborationMedia } from 'ooxml-core/pptx/editor/render/collaboration-sync';
+
+configureCollaborationMedia(doc, {
+	// 当前页面每共享一个新文件调用一次。返回要保留的引用，
+	// 或返回 undefined，像以前一样把字节放入房间。
+	storeMedia: async ({ bytes, type }) => (await uploadFile(bytes, type)).id,
+	// 每个显示该文件的参与者都会调用。引用来自房间：
+	// 请检查当前用户是否有权读取。
+	loadMedia: async (reference) =>
+		new Uint8Array(await (await downloadFile(reference)).arrayBuffer()),
+	// 可选：通过 data: URL 显示读取的媒体，适用于不允许页面读回自身 blob: URL
+	// 的内容安全策略（保存演示文稿时会读取它们）。
+	preferDataUrls: true,
+});
+```
+
+此后，房间为每个新文件保存 `{ t: <MIME 类型>, r: <引用>, n: <大小> }` 而不是其字节，引用不计入房间的媒体预算。设置 `storeMedia` 后，从 `data:` URL 插入的图片也会作为媒体令牌共享，而不是以 base64 文本形式留在幻灯片上。参与者在其 `loadMedia` 返回字节后绘制该文件；在此之前以及读取失败时，幻灯片保留令牌且不绘制任何内容。读取失败后，在参与者重新加入之前不会重试。如果 `storeMedia` 拒绝或未返回引用，字节会像以前一样放入房间。没有 `loadMedia` 的参与者不会绘制该文件；使用旧版本的参与者会将其报告为未共享（`COLLABORATION_MEDIA_WITHHELD`）。请为所有参与者提供相同的 `loadMedia`。
+
 ## 试用演示 {#trying-the-demos}
 
 启动演示中继（`bun run collab`）和一个框架演示，然后打开：
