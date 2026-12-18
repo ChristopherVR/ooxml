@@ -104,12 +104,14 @@ try {
 	}
 	// Excel's host parts load on their own and take VbaHostError from the run entry, so the run
 	// entry must not reach them and they must not carry a second copy of the class.
-	for (const [file, extra] of [
-		['dist/vba/run/index.mjs', 'vba/run/excel'],
-		['dist/vba/run/index.cjs', 'vba/run/excel'],
-	]) {
+	for (const file of ['dist/vba/run/index.mjs', 'dist/vba/run/index.cjs']) {
 		const text = await readFile(path.join(root, file), 'utf8');
-		assert(!text.includes(extra) && !/excel\/index/.test(text), `${file} reaches ${extra}`);
+		// A bundler comment names the source file `vba/run/excel-values.ts`; an import or a
+		// reference to the entry would be `vba/run/excel'`, `vba/run/excel/` or `excelHostExtras`.
+		assert(
+			!/vba\/run\/excel(?:['"/]|\/index)|excelHostExtras/.test(text),
+			`${file} reaches vba/run/excel`,
+		);
 	}
 	const excelEntry = await readFile(path.join(root, 'dist/vba/run/excel/index.mjs'), 'utf8');
 	assert(
