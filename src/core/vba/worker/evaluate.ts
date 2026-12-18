@@ -79,11 +79,23 @@ export class FrameEvaluator {
 		return results;
 	}
 
-	async #evaluate(code: string, frame: VbaDebugFrame, deadline: number): Promise<VbaEvaluation> {
+	/** Whether a breakpoint's condition holds, as `If` reads it, or why that is not known. */
+	async test(condition: string, frame: VbaDebugFrame): Promise<boolean | VbaEvaluationError> {
+		const deadline = Date.now() + EVALUATION_MILLIS;
+		const { value, error } = await this.#evaluate(condition, frame, deadline, true);
+		return error ?? value?.value === true;
+	}
+
+	async #evaluate(
+		code: string,
+		frame: VbaDebugFrame,
+		deadline: number,
+		condition = false,
+	): Promise<VbaEvaluation> {
 		if (Date.now() >= deadline) return failed('limit');
 		try {
 			const locals = frame.locals.filter((l) => !l.truncated && VBA_NAME.test(l.name));
-			const compiled = this.#compile(code, frame, locals);
+			const compiled = this.#compile(code, frame, locals, condition);
 			if ('error' in compiled) return compiled;
 			this.#deadline = deadline;
 			const result = await compiled.program.run(compiled.procedure, locals.map(valueOf));
@@ -105,15 +117,16 @@ export class FrameEvaluator {
 		code: string,
 		frame: VbaDebugFrame,
 		locals: readonly VbaDebugLocal[],
+		condition: boolean,
 	): Compiled | { error: VbaEvaluationError } {
 		const scope = this.#scope.frame(frame);
 		if (!scope) return syntax();
-		const key = JSON.stringify([scope.key, locals.map((l) => l.name), code]);
+		const key = JSON.stringify([scope.key, locals.map((l) => l.name), condition, code]);
 		const known = this.#programs.get(key);
 		if (known) return known;
 		const parsed = parseExpression(code);
 		if (parsed.diagnostics.length) return syntax(parsed.diagnostics[0]?.message);
-		const compiled = this.#build(code, namesIn([parsed.expression]), scope, locals);
+		const compiled = this.#build(code, namesIn([parsed.expression]), scope, locals, condition);
 		if ('error' in compiled) return compiled;
 		if (this.#programs.size >= MAX_PROGRAMS) {
 			const [oldest, dropped] = this.#programs.entries().next().value!;
@@ -129,6 +142,7 @@ export class FrameEvaluator {
 		names: readonly string[],
 		scope: FrameScope,
 		locals: readonly VbaDebugLocal[],
+		condition: boolean,
 	): Compiled | { error: VbaEvaluationError } {
 		const taken = new Set(locals.map((l) => l.name.toLowerCase()));
 		const resolved = scope.resolve(names, taken);
@@ -142,6 +156,8 @@ export class FrameEvaluator {
 			`Public Function ${name}(${locals.map((l) => `ByVal ${l.name} As Variant`).join(', ')}) As Variant`,
 			scope.constants,
 			`${name} = ${code}`,
+			// The line break above ends a comment in the expression.
+			...(condition ? [`If ${name} Then ${name} = True Else ${name} = False`] : []),
 			'End Function',
 			'',
 		].join('\r\n');

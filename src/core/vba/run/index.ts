@@ -74,6 +74,7 @@ export type {
 	VbaEvaluation,
 	VbaEvaluationError,
 	VbaPauseHandler,
+	VbaSourceLine,
 } from './debug';
 export {
 	DEFAULT_WIRE_BUDGET,

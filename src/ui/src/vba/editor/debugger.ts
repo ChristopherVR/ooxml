@@ -5,6 +5,7 @@ import type {
 	VbaDebugPause,
 	VbaDebugSettings,
 	VbaEvaluation,
+	VbaSourceLine,
 } from 'ooxml-core/vba/run';
 
 /** The visible editor uses code lines. The worker sees hidden module headers too. */
@@ -21,7 +22,8 @@ export const MAX_WATCHES = 64;
 export const MAX_EXPRESSION = 1024;
 
 /** VBA names ignore case; the text inside another expression may not. */
-export const watchKey = (code: string) => (/^[\p{L}\p{Nd}_]+$/u.test(code) ? code.toLowerCase() : code);
+export const watchKey = (code: string) =>
+	/^[\p{L}\p{Nd}_]+$/u.test(code) ? code.toLowerCase() : code;
 
 /** One editor's breakpoints, watches and suspended command. No live object references:
  * expressions are evaluated in the Worker, over copies of the selected frame. Only one snapshot exists at a time, and only while paused. */
@@ -70,6 +72,18 @@ export class EditorDebugger {
 			this.#points = [...points, { module, line }];
 		else return;
 		this.lastPoint = { module, line, added: index < 0 };
+		this.update();
+	}
+
+	/** Pauses at a breakpoint only when `text` is True; empty text pauses every time. */
+	setCondition(module: string, line: number, text: string) {
+		const condition = text.trim();
+		if (this.running || condition.length > MAX_EXPRESSION) return;
+		this.#points = this.#points.map((point) =>
+			point.module === module && point.line === line
+				? { module, line, ...(condition && { condition }) }
+				: point,
+		);
 		this.update();
 	}
 
@@ -142,9 +156,11 @@ export class EditorDebugger {
 		this.update();
 		return {
 			breakOnEntry,
-			breakpoints: this.#points.flatMap(({ module, line }) => {
+			breakpoints: this.#points.flatMap(({ module, line, condition }) => {
 				const offset = headers.get(module.toLowerCase());
-				return offset === undefined ? [] : [{ module, line: line + offset }];
+				return offset === undefined
+					? []
+					: [{ module, line: line + offset, ...(condition && { condition }) }];
 			}),
 		};
 	}
@@ -156,7 +172,7 @@ export class EditorDebugger {
 	): Promise<VbaDebugCommand> {
 		const headers = this.#headers;
 		if (this.#finish || !headers || signal.aborted) return Promise.resolve('stop');
-		const visible = <T extends VbaBreakpoint>(item: T) => ({
+		const visible = <T extends VbaSourceLine>(item: T) => ({
 			...item,
 			line: Math.max(1, item.line - (headers.get(item.module.toLowerCase()) ?? 0)),
 		});
@@ -204,7 +220,7 @@ export class EditorDebugger {
 	}
 }
 
-export type DebugAction = VbaDebugCommand | 'pause' | 'toggle' | 'clear';
+export type DebugAction = VbaDebugCommand | 'pause' | 'toggle' | 'condition' | 'clear';
 
 /** Return a VBA command only for an unambiguous chord, leaving Alt+F8 to the document. */
 export function debugKey(event: KeyboardEvent): DebugAction | undefined {

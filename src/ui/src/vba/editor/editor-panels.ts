@@ -82,6 +82,7 @@ function debugTools(state: ToolbarState, t: VbaTranslate, actions: ToolbarAction
 		${button('stepOut', 'stepOut', 'stepOut', 'Ctrl+Shift+F8', paused)}
 		<span class="separator" role="separator" aria-orientation="vertical"></span>
 		${button('breakpoint', 'toggleBreakpoint', 'toggle', 'F9', !state.running && state.hasCode)}
+		${tool('condition', t('editCondition'), !state.running && state.hasCode, () => actions.debugAction('condition'), { id: 'condition' })}
 		${button('clearBreakpoints', 'clearBreakpoints', 'clear', 'Ctrl+Shift+F9', !state.running && !!debug.breakpoints.length)}
 		<span role="status" class="breakpoint-note"
 			>${point ? t(point.added ? 'breakpointSet' : 'breakpointRemoved', { module: point.module, line: point.line }) : ''}</span

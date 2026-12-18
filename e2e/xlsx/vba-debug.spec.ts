@@ -113,6 +113,18 @@ for (const framework of FRAMEWORKS)
 		const point = pane.locator('.number[data-line="9"]');
 		await point.click();
 		await expect(point).toHaveAttribute('data-breakpoint', '');
+		await ide.getByRole('tab', { name: 'Breakpoints' }).click();
+		const condition = ide.getByRole('textbox', { name: 'Condition for Module1, line 9' });
+		await condition.fill('subtotal > 1000');
+		await condition.press('Enter');
+		await expect(point).toHaveAttribute('data-condition', '');
+		await ide.getByRole('button', { name: 'Run Sub' }).click();
+		await ide.getByRole('tab', { name: 'Immediate' }).click();
+		await expect(ide.getByRole('log')).toContainText(/135\s*135/);
+		await expect(status).toHaveCount(0);
+		await ide.getByRole('tab', { name: 'Breakpoints' }).click();
+		await condition.fill('subtotal = 135');
+		await condition.press('Enter');
 		await ide.getByRole('button', { name: 'Run Sub' }).click();
 		await expect(current).toHaveText('9');
 		await ide.getByRole('button', { name: 'Reset' }).click();

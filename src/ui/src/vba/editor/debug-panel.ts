@@ -38,6 +38,7 @@ function display(local: VbaDebugValue) {
 export function evaluationMessage(error: VbaEvaluationError, t: VbaTranslate): string {
 	const { reason, name = '', number = 0, description = '' } = error;
 	if (reason === 'name') return t('evaluateName', { name });
+	if (reason === 'frame') return t('evaluateFrame');
 	if (reason === 'limit') return t('evaluateLimit');
 	if (reason === 'type') return t('evaluateType');
 	if (reason === 'syntax') return `${t('evaluateSyntax')} ${description}`.trim();
@@ -147,7 +148,17 @@ function renderStack(debug: EditorDebugger, t: VbaTranslate) {
 	const frame = debug.current;
 	if (!snapshot || !frame) return html`<p>${t('pauseToInspect')}</p>`;
 	const origin = snapshot.deferredFrom;
-	return html`<div class="debug-stack">
+	const failure = snapshot.conditionError;
+	return html`${
+			failure
+				? html`<p class="failed" role="alert"
+						>${t('conditionFailed', {
+							line: (origin ?? snapshot.stack[0] ?? frame).line,
+							reason: evaluationMessage(failure, t),
+						})}</p
+					>`
+				: nothing
+		}<div class="debug-stack">
 			<label
 				>${t('callStack')}<select
 					.value=${live(String(debug.frame))}
@@ -164,6 +175,6 @@ function renderStack(debug: EditorDebugger, t: VbaTranslate) {
 			>
 			${snapshot.reason === 'assert' || snapshot.reason === 'stop' ? html`<code>${snapshot.reason === 'assert' ? 'Debug.Assert' : 'Stop'}</code>` : nothing}
 			${origin ? t('deferredAt', { procedure: origin.procedure, line: origin.line }) : nothing}
-			${snapshot.stackTruncated || frame.localsTruncated ? t('incompleteSnapshot') : nothing} </div
-		>`;
+			${snapshot.stackTruncated || frame.localsTruncated ? t('incompleteSnapshot') : nothing}
+		</div>`;
 }

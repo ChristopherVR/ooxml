@@ -165,6 +165,12 @@
 	border-radius: 50%;
 	background: var(--office-danger);
 }
+/* A ring: this breakpoint does not always pause. */
+.number[data-condition]::before {
+	box-sizing: border-box;
+	border: 3px solid var(--office-danger);
+	background: transparent;
+}
 .number[data-next]::after {
 	width: 14px;
 	height: 14px;
@@ -188,6 +194,10 @@
 	.number[data-breakpoint]::before {
 		forced-color-adjust: none;
 		background: CanvasText;
+	}
+	.number[data-condition]::before {
+		border-color: CanvasText;
+		background: transparent;
 	}
 	.line[data-next] {
 		outline: 1px solid Highlight;

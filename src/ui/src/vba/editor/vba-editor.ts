@@ -52,7 +52,7 @@ export class OfficeUiVbaEditor extends VbaEditorBase {
 		if (!changed.has('project')) return;
 		if (!this.debuggerEnabled) {
 			this.debug.reset();
-			if (this.tab === 'locals' || this.tab === 'watches') this.tab = 'immediate';
+			if (this.tab !== 'errors') this.tab = 'immediate';
 			return;
 		}
 		if (this.debug.breakpoints.length) {
@@ -78,17 +78,34 @@ export class OfficeUiVbaEditor extends VbaEditorBase {
 		if (!this.debuggerEnabled) return;
 		if (action === 'pause') {
 			if (this.debug.running && !this.debug.snapshot) this.fire(VBA_EDITOR_EVENTS.pause, {});
-		} else if (action === 'toggle' || action === 'clear') {
+		} else if (action === 'toggle' || action === 'condition' || action === 'clear') {
 			if (this.running) return;
 			const module = this.module(this.active);
 			if (action === 'clear') this.debug.clearBreakpoints();
-			else if (module && this.codePane) this.debug.toggle(module.name, this.codePane.caret.line);
+			else if (module && this.codePane) {
+				const { line } = this.codePane.caret;
+				if (action === 'toggle') this.debug.toggle(module.name, line);
+				else this.editCondition(module.name, line);
+			}
 		} else if (this.debug.snapshot) this.debug.resume(action);
 		else if (action === 'stepInto' && !this.running && this.active)
 			this.fire(VBA_EDITOR_EVENTS.stepInto, {
 				module: this.active,
 				procedure: this.codePane?.currentProcedure?.name ?? null,
 			});
+	}
+
+	/** Opens the condition of a line's breakpoint, setting the breakpoint when there is none. */
+	private editCondition(module: string, line: number): void {
+		const set = () => this.debug.breakpoints.some((p) => p.module === module && p.line === line);
+		if (!set()) this.debug.toggle(module, line);
+		if (!set()) return;
+		this.selectTab('breakpoints');
+		void this.updateComplete.then(() =>
+			this.renderRoot
+				.querySelector<HTMLInputElement>(`[data-point="${CSS.escape(`${module}:${line}`)}"]`)
+				?.focus(),
+		);
 	}
 
 	protected override debugShortcut(event: KeyboardEvent): boolean {
@@ -182,6 +199,10 @@ export class OfficeUiVbaEditor extends VbaEditorBase {
 				toggle: () => (this.bottomOpen = !this.bottomOpen),
 				clear: () => this.clearImmediate(),
 				open: (problem) => this.openModule(problem.module.id, problem.line, problem.column),
+				openLine: (name, line) => {
+					const id = this.modules.find((m) => m.name === name)?.id;
+					if (id) this.openModule(id, line);
+				},
 				immediateKey: (event) =>
 					this.immediateLog.onKey(event, (text) =>
 						this.fire(VBA_EDITOR_EVENTS.immediate, { text }),

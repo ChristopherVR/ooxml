@@ -27,6 +27,7 @@ import { ProxyTable } from './proxies';
 import { toValue, toWire } from './values';
 import { prepareBasic } from './basic';
 import { FrameEvaluator } from './evaluate';
+import { PausePolicy } from './pause-policy';
 import { UnoStructs } from './uno-structs';
 
 /** Where the session talks to the page: a Worker's global scope or a MessagePort. */
@@ -64,6 +65,7 @@ class WorkerSession {
 	#waitingSince: number | undefined;
 	#debugRun: { id: number; settings: VbaDebugSettings; pause: boolean } | undefined;
 	#paused: VbaDebugPause | undefined;
+	#policy: PausePolicy | undefined;
 	#debugChars = 0;
 	#debugCut = false;
 
@@ -125,8 +127,15 @@ class WorkerSession {
 					this.#post({ type: 'fault', message: 'Debugger not enabled for this project.' });
 					return;
 				}
-				if (message.debug)
+				if (message.debug) {
 					this.#debugRun = { id: message.id, settings: message.debug, pause: false };
+					const evaluator = this.#loaded?.evaluator;
+					this.#policy =
+						evaluator &&
+						new PausePolicy(message.debug.breakpoints ?? [], (condition, frame) =>
+							evaluator.test(condition, frame),
+						);
+				}
 				try {
 					await this.#run(message.id, (program, objects) =>
 						program.run(
@@ -136,6 +145,7 @@ class WorkerSession {
 					);
 				} finally {
 					this.#debugRun = undefined;
+					this.#policy = undefined;
 				}
 				return;
 			}
@@ -247,7 +257,11 @@ class WorkerSession {
 						this.#debugRun.pause = false;
 						return true;
 					},
-					onPause: async (pause) => {
+					onPause: async (reported) => {
+						const policy = this.#policy;
+						const pause = policy ? await policy.decide(reported) : reported;
+						if (this.#cancelled) return 'stop';
+						if (typeof pause === 'string') return pause;
 						// A cancellation must be observed by the interpreter's guard,
 						// not converted into a failed debugger callback.
 						this.#paused = pause;
@@ -260,7 +274,7 @@ class WorkerSession {
 						if (this.#cancelled) return 'stop';
 						if (answer?.t !== 'string' || answer.tailByte !== undefined || !isCommand(answer.v))
 							throw new VbaAbort('internal', 'Invalid debugger command.');
-						return answer.v;
+						return policy ? policy.resume(answer.v, pause) : answer.v;
 					},
 				},
 			}),

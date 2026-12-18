@@ -114,6 +114,7 @@ input:focus-visible {
 	color: var(--office-vba-run, light-dark(#107c10, #6ccb5f));
 }
 .tool-breakpoint,
+.tool-condition,
 .tool-clearBreakpoints {
 	color: var(--office-danger);
 }
@@ -375,6 +376,9 @@ office-ui-vba-code-pane {
 	background: var(--office-background);
 	color: var(--office-foreground);
 	font-family: ui-monospace, Consolas, monospace;
+}
+.breakpoints input {
+	width: 100%;
 }
 .inspector .failed {
 	color: var(--office-danger);

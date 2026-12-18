@@ -9,10 +9,11 @@ import type { VbaTranslate } from '../strings/index';
 import { vbaGlyph } from '../icons';
 import { renderImmediate } from './editor-immediate';
 import type { EditorDebugger } from './debugger';
+import { renderBreakpoints } from './breakpoint-panel';
 import { renderInspector } from './debug-panel';
 import { renderProblems, type Problem } from './editor-panels';
 
-export type BottomTab = 'immediate' | 'errors' | 'locals' | 'watches';
+export type BottomTab = 'immediate' | 'errors' | 'locals' | 'watches' | 'breakpoints';
 
 export interface BottomState {
 	debug: EditorDebugger | null;
@@ -28,6 +29,7 @@ export interface BottomActions {
 	toggle(): void;
 	clear(): void;
 	open(problem: Problem): void;
+	openLine(module: string, line: number): void;
 	immediateKey(event: KeyboardEvent): void;
 }
 
@@ -45,7 +47,7 @@ export function renderBottom(state: BottomState, t: VbaTranslate, actions: Botto
 			>${label}</button
 		>`;
 	const shows = (id: BottomTab) => state.open && state.tab === id;
-	const inspector = (id: 'locals' | 'watches') =>
+	const inspector = (id: 'locals' | 'watches' | 'breakpoints') =>
 		html`<div
 			id=${`panel-${id}`}
 			class="inspector"
@@ -53,7 +55,13 @@ export function renderBottom(state: BottomState, t: VbaTranslate, actions: Botto
 			aria-labelledby=${`tab-${id}`}
 			?hidden=${!shows(id)}
 		>
-			${shows(id) && state.debug ? renderInspector(state.debug, t, id === 'watches') : null}
+			${
+				!shows(id) || !state.debug
+					? null
+					: id === 'breakpoints'
+						? renderBreakpoints(state.debug, t, actions.openLine)
+						: renderInspector(state.debug, t, id === 'watches')
+			}
 		</div>`;
 	return html`<div class=${state.open ? 'bottom' : 'bottom closed'} id="bottom"
 		><div class="tab-row"
@@ -61,14 +69,14 @@ export function renderBottom(state: BottomState, t: VbaTranslate, actions: Botto
 				>${tab('immediate', t('immediate'))}${tab(
 					'errors',
 					errors ? `${t('errorList')} (${errors})` : t('errorList'),
-				)}${state.debug ? [tab('locals', t('locals')), tab('watches', t('watches'))] : null}</div
+				)}${state.debug ? [tab('locals', t('locals')), tab('watches', t('watches')), tab('breakpoints', t('breakpoints'))] : null}</div
 			><button type="button" class="clear" ?hidden=${!shows('immediate')} @click=${actions.clear}
 				>${t('clearImmediate')}</button
 			><button
 				type="button"
 				class="collapse"
 				aria-expanded=${String(state.open)}
-				aria-controls=${state.debug ? 'panel-immediate panel-errors panel-locals panel-watches' : 'panel-immediate panel-errors'}
+				aria-controls=${state.debug ? 'panel-immediate panel-errors panel-locals panel-watches panel-breakpoints' : 'panel-immediate panel-errors'}
 				aria-label=${state.open ? t('hidePanel') : t('showPanel')}
 				title=${state.open ? t('hidePanel') : t('showPanel')}
 				@click=${actions.toggle}
@@ -83,6 +91,6 @@ export function renderBottom(state: BottomState, t: VbaTranslate, actions: Botto
 			>${renderImmediate(t, state.immediateReason, actions.immediateKey)}</div
 		><div id="panel-errors" role="tabpanel" aria-labelledby="tab-errors" ?hidden=${!shows('errors')}
 			>${renderProblems(state.problems, t, actions.open)}</div
-		>${state.debug ? [inspector('locals'), inspector('watches')] : null}</div
+		>${state.debug ? [inspector('locals'), inspector('watches'), inspector('breakpoints')] : null}</div
 	>`;
 }

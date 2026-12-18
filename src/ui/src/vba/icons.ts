@@ -16,6 +16,7 @@ export type VbaGlyph =
 	| 'stepOut'
 	| 'pause'
 	| 'breakpoint'
+	| 'condition'
 	| 'clearBreakpoints'
 	| 'reset'
 	| 'module'
@@ -40,6 +41,7 @@ const SHAPES: Readonly<Record<VbaGlyph, TemplateResult>> = {
 	stepOut: svg`<path d="M10 12V3 M6 7l4-4 4 4"></path><circle class="fill" cx="10" cy="16" r="2"></circle>`,
 	pause: svg`<path class="fill" d="M5 4h3v12H5z M12 4h3v12h-3z"></path>`,
 	breakpoint: svg`<circle class="fill" cx="10" cy="10" r="6"></circle>`,
+	condition: svg`<circle cx="10" cy="10" r="7"></circle><path d="M7 8.5h6 M7 11.5h6"></path>`,
 	clearBreakpoints: svg`<circle cx="8" cy="8" r="5"></circle><path d="M12 12l6 6 M12 18l6-6"></path>`,
 	run: svg`<path class="fill" d="M6 4l10 6-10 6z"></path>`,
 	reset: svg`<rect class="fill" x="5" y="5" width="10" height="10" rx="1"></rect>`,

@@ -323,8 +323,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       calls. F9 and the gutter set breakpoints. Locals and Watches show scalar values in
       the selected stack frame (`src/ui/src/vba/session/debug.test.ts` and
       `e2e/xlsx/vba-debug.spec.ts`).
-- [ ] **P2** The debugger still needs object expansion, conditional breakpoints and editing
-      suspended variables. Expression watches read copies of the selected frame's scalar
+- [ ] **P2** The debugger still needs object expansion and editing suspended variables.
+      Expression watches and breakpoint conditions read copies of the selected frame's scalar
       variables and the project's constants. Watching module variables, objects, arrays,
       long text and procedure calls needs an evaluate hook in the interpreter.
 - [ ] **P1** VBA editor (`<office-ui-vba-editor>`: Project Explorer, highlighted code pane with

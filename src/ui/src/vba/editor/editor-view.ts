@@ -82,6 +82,11 @@ export function renderPanes(input: CodePanesInput): TemplateResult {
 										.filter((p) => p.module === module.name)
 										.map((p) => p.line),
 								),
+								conditions: new Set(
+									input.debug.breakpoints
+										.filter((p) => p.module === module.name && p.condition)
+										.map((p) => p.line),
+								),
 								current:
 									input.debug.current?.module.toLowerCase() === module.name.toLowerCase()
 										? input.debug.current.line

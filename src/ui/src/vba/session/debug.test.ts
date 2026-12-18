@@ -174,9 +174,7 @@ it('evaluates expression watches in the selected frame on every pause', async ()
 	await expect.poll(() => rows(editor)['n + 1 > 5']).toEqual(['True', 'Boolean']);
 	editor.debug.select(1);
 	await expect.poll(() => rows(editor)['n + 1 > 5']).toEqual(['False', 'Boolean']);
-	editor.renderRoot
-		.querySelector<HTMLElement>('[aria-label="Remove watch for Touch()"]')!
-		.click();
+	editor.renderRoot.querySelector<HTMLElement>('[aria-label="Remove watch for Touch()"]')!.click();
 	await editor.updateComplete;
 	expect(Object.keys(rows(editor))).not.toContain('Touch()');
 	key(editor, 'F5');
@@ -184,6 +182,58 @@ it('evaluates expression watches in the selected frame on every pause', async ()
 	// The watched call never ran.
 	expect(editor.immediateLines.join('').trim()).toBe('0');
 	expect(onNotice).not.toHaveBeenCalled();
+});
+
+it('edits a breakpoint condition, pauses when it is True and explains one it cannot check', async () => {
+	const { editor, enable } = await book(
+		'Sub Main()\n Dim i As Long\n For i = 1 To 4\n  Debug.Print i\n Next\nEnd Sub',
+	);
+	enable();
+	const root = editor.renderRoot;
+	const field = () => root.querySelector<HTMLInputElement>('#panel-breakpoints input')!;
+	const condition = async (text: string) => {
+		field().value = text;
+		field().dispatchEvent(new Event('change'));
+		await editor.updateComplete;
+	};
+	editor.codePane!.reveal(4);
+	const button = root.querySelector<HTMLButtonElement>('[data-tool="condition"]')!;
+	expect(button.getAttribute('aria-label')).toBe('Edit Breakpoint Condition');
+	button.click();
+	await editor.updateComplete;
+	await expect.poll(() => (root as ShadowRoot).activeElement).toBe(field());
+	expect(field().getAttribute('aria-label')).toBe('Condition for Module1, line 4');
+	await condition(' i = 3 ');
+	expect(editor.debug.breakpoints).toEqual([{ module: 'Module1', line: 4, condition: 'i = 3' }]);
+	// Asking again edits the same breakpoint.
+	button.click();
+	expect(editor.debug.breakpoints).toHaveLength(1);
+	await editor.codePane!.updateComplete;
+	expect(editor.codePane!.renderRoot.querySelectorAll('.number[data-condition]')).toHaveLength(1);
+	key(editor, 'F5');
+	await expect.poll(() => editor.debug.current?.locals[0]?.value).toBe(3);
+	expect(editor.debug.snapshot?.conditionError).toBeUndefined();
+	root.querySelector<HTMLElement>('#tab-breakpoints')!.click();
+	await editor.updateComplete;
+	expect(field().disabled).toBe(true);
+	key(editor, 'F5');
+	await expect.poll(() => editor.running).toBe(false);
+	expect(editor.immediateLines.join('').replace(/\s/g, '')).toBe('1234');
+	await editor.updateComplete;
+	await condition('missing > 1');
+	key(editor, 'F5');
+	await expect
+		.poll(() => root.querySelector('[role="alert"]')?.textContent)
+		.toContain('condition on line 4 could not be checked. missing is not available here');
+	editor.dispatchEvent(new CustomEvent(VBA_EDITOR_EVENTS.reset));
+	await expect.poll(() => editor.running).toBe(false);
+	root.querySelector<HTMLElement>('#tab-breakpoints')!.click();
+	await editor.updateComplete;
+	await condition('');
+	expect(editor.debug.breakpoints).toEqual([{ module: 'Module1', line: 4 }]);
+	root.querySelector<HTMLElement>('[aria-label="Remove breakpoint from Module1, line 4"]')!.click();
+	await editor.updateComplete;
+	expect(root.querySelector('#panel-breakpoints')!.textContent).toContain('No breakpoints are set');
 });
 
 it('cancels a suspended run on close and forgets watched names when a project is replaced', async () => {

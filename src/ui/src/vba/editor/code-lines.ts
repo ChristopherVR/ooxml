@@ -151,6 +151,8 @@ export function hasLongLine(lines: readonly string[], window: CodeWindow): boole
 
 export interface CodeDebugLines {
 	readonly points: ReadonlySet<number>;
+	/** The lines whose breakpoint has a condition. */
+	readonly conditions?: ReadonlySet<number>;
 	readonly current: number;
 	toggle?(line: number): void;
 }
@@ -202,6 +204,7 @@ export function renderLines(input: RenderLinesInput): {
 				style=${top}
 				data-line=${line}
 				?data-breakpoint=${point}
+				?data-condition=${input.debugLines?.conditions?.has(line)}
 				?data-next=${active}
 				?data-toggle=${!!toggle}
 				@click=${toggle ? () => toggle(line) : undefined}

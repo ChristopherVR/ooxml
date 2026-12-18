@@ -118,6 +118,12 @@ and failed `Debug.Assert` checks also pause. A synchronous initializer or
 property may have to wait until the next resumable statement. In that case
 `deferredFrom` records the original location.
 
+Add `condition: 'i = 10'` to a breakpoint to pause only when the expression is True, as
+`If` reads it. The Worker checks it as it evaluates a watch (below), without asking the page,
+and its time counts toward `maxMillis`. An error in the condition pauses with
+`conditionError`. A False condition does not end a step in progress. Past 32 frames the
+debugger cannot tell how deep a step is, so it may pause early rather than miss it.
+
 The callback returns `continue`, `stepInto`, `stepOver`, `stepOut` or `stop`,
 or a promise for one of these commands. The signal aborts when the session
 ends. Up to 32 frames show the next statement first and up to 32 scalar
@@ -251,7 +257,13 @@ source, breakpoints or locals.
 | Ctrl+Shift+F9 | Clear all breakpoints while idle                          |
 
 You can also click a line number. Only executable statements can stop a run.
-Editing a module clears its breakpoints. **Reset** and closing the editor
+Choose **Edit Breakpoint Condition** on the toolbar, or open the **Breakpoints** tab, to
+pause at a line only when an expression such as `i = 10` is True. A hollow marker shows
+a breakpoint with a condition. Conditions can read what a [watch](#stepping-through-a-macro)
+can and never call your procedures. If one cannot be checked, the macro pauses and the editor
+says why. Conditions, like breakpoints, can be changed only while no macro runs.
+
+Editing a module clears its breakpoints and their conditions. **Reset** and closing the editor
 cancel the debugging run. Changes already made to the document remain.
 
 Choose **Locals** to see scalar variables and their types. Select a caller in
@@ -268,8 +280,7 @@ own functions. It cannot call the project's procedures: a watch on a procedure
 with side effects would run it again at every pause, so the watch says the name
 is not available instead. Module variables, objects, arrays, text over 256
 characters, `Err` and `Rnd` are refused the same way. One pause may spend a second on
-all watches together. Object expansion, editing suspended variables and conditional
-breakpoints remain unsupported. See [debugging a run](#debugging-a-run) for snapshot limits.
+all watches together. Object expansion and editing suspended variables remain unsupported. See [debugging a run](#debugging-a-run) for snapshot limits.
 
 ### Assigning and renaming macros
 

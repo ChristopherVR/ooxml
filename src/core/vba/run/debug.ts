@@ -1,9 +1,17 @@
 import { VBA_NAME, VbaProtocolError, WireMeter } from './wire';
 
-export interface VbaBreakpoint {
+export interface VbaSourceLine {
 	readonly module: string;
 	/** The 1-based physical line in the source sent to the Worker. */
 	readonly line: number;
+}
+
+export interface VbaBreakpoint extends VbaSourceLine {
+	/**
+	 * Pause only when this expression is True, as `If` reads it. It is evaluated like a watch, in
+	 * the frame about to run the line. An error in it pauses (`conditionError`).
+	 */
+	readonly condition?: string;
 }
 
 /** Applies to one explicit run and any procedures it invokes. */
@@ -14,7 +22,7 @@ export interface VbaDebugSettings {
 
 export type VbaDebugCommand = 'continue' | 'stepInto' | 'stepOver' | 'stepOut' | 'stop';
 
-export interface VbaDebugLocation extends VbaBreakpoint {
+export interface VbaDebugLocation extends VbaSourceLine {
 	readonly procedure: string;
 	readonly column: number;
 }
@@ -34,10 +42,11 @@ export interface VbaDebugLocal extends VbaDebugValue {
 /**
  * Why an expression has no value: `syntax` (not one expression, or a compile error), `name`
  * (`name` is not a scalar local or a constant of the paused frame), `runtime` (a VBA error),
- * `limit` (out of time) or `type` (the result is an object, array or record).
+ * `limit` (out of time), `type` (the result is an object, array or record) or `frame` (a
+ * breakpoint's condition in a synchronous property, which has already returned).
  */
 export interface VbaEvaluationError {
-	readonly reason: 'syntax' | 'name' | 'runtime' | 'limit' | 'type';
+	readonly reason: 'syntax' | 'name' | 'runtime' | 'limit' | 'type' | 'frame';
 	readonly name?: string;
 	readonly number?: number;
 	readonly description?: string;
@@ -50,6 +59,7 @@ export type VbaEvaluation =
 /** Most expressions one request evaluates, and the most characters in each. */
 export const MAX_EVALUATIONS = 64;
 export const MAX_EVALUATION_CHARS = 8192;
+export const MAX_CONDITION_CHARS = 1024;
 /** Time one request may compute, in milliseconds; the page stops the Worker `graceMillis` later. */
 export const EVALUATION_MILLIS = 1000;
 
@@ -65,6 +75,8 @@ export interface VbaDebugPause {
 	readonly stackTruncated?: true;
 	/** A synchronous property access or initializer could not wait for the page. */
 	readonly deferredFrom?: VbaDebugLocation;
+	/** Why the breakpoint's condition could not be checked; the run paused for that. */
+	readonly conditionError?: VbaEvaluationError;
 }
 
 export type VbaPauseHandler = (
@@ -118,7 +130,11 @@ export function debugSettings(value: unknown, meter = new WireMeter()): VbaDebug
 					const module = meter.text(item.module, 'A breakpoint module', 128);
 					const line = index(item.line);
 					if (!line || !VBA_NAME.test(module)) invalid();
-					return { module, line };
+					const condition =
+						item.condition === undefined
+							? ''
+							: meter.text(item.condition, 'A breakpoint condition', MAX_CONDITION_CHARS).trim();
+					return { module, line, ...(condition && { condition }) };
 				});
 	return { ...(flag(settings.breakOnEntry) && { breakOnEntry: true }), breakpoints };
 }
@@ -192,6 +208,9 @@ export function debugPause(value: unknown, meter: WireMeter): VbaDebugPause {
 		...(data.deferredFrom !== undefined && {
 			deferredFrom: location(fields(data.deferredFrom), meter),
 		}),
+		...(data.conditionError !== undefined && {
+			conditionError: evaluationError(data.conditionError, meter),
+		}),
 	};
 }
 
@@ -213,7 +232,8 @@ function evaluationError(value: unknown, meter: WireMeter): VbaEvaluationError {
 		reason !== 'name' &&
 		reason !== 'runtime' &&
 		reason !== 'limit' &&
-		reason !== 'type'
+		reason !== 'type' &&
+		reason !== 'frame'
 	)
 		invalid();
 	if (number !== undefined && (typeof number !== 'number' || !Number.isSafeInteger(number)))
