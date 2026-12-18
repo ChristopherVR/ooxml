@@ -8,9 +8,11 @@ Select two or more shapes and change a fill, an outline, a font, a size or a pos
 pane: the change reaches every other selected element that supports the field, and one undo takes
 it back. Each element is evaluated on its own, so a solid colour replaces a gradient or a theme
 link and an outline colour turns a line on where there is none. A transparency keeps each
-shape's own kind of fill, and a Quick Style arrives whole, line width included. Text changes reach
-the runs of every selected shape (in the Angular and Svelte viewers now with one shape selected and
-from the Home tab too), picture crop and effects, and their resets, reach the other pictures, and a shape type or adjustment reaches shapes of
-the same kind. Only the fields you changed travel, so an outline edit leaves each fill alone.
-A locked element is skipped, but a locked element you edit yourself is still edited. In the Vue
-viewer the Format pane now stays open for a multi-selection instead of showing the slide settings.
+shape's own kind of fill, and a Quick Style arrives whole, line width included.
+
+Text changes reach the text of every selected shape. In the Angular and Svelte viewers they now do
+so with one shape selected and from the Home tab too. Picture crop and effects, and their resets,
+reach the other pictures, and a shape type or adjustment reaches shapes of the same kind. Only the
+fields you changed travel, so an outline edit leaves each fill alone. A locked element is skipped,
+but a locked element you edit yourself is still edited. In the Vue viewer the Format pane now stays
+open for a multi-selection instead of showing the slide settings.

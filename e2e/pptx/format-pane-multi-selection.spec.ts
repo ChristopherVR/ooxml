@@ -2,7 +2,8 @@
 /**
  * With several elements selected, an edit in the Format pane changes every selected element that
  * supports the field, as one undo step. A control describes its change, and the shared planner
- * evaluates it for the primary and for the rest of the selection alike, in all five bindings. Only the changed fields travel, so an outline edit leaves each fill alone.
+ * evaluates it for the primary and for the rest of the selection alike, in all five bindings. Only
+ * the changed fields travel, so an outline edit leaves each fill alone.
  *
  * Run: bunx playwright test format-pane-multi-selection
  */
@@ -15,6 +16,34 @@ import { chooseSelectValue, expectSelectValue } from './support/select-control';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
+interface FontFacts {
+	color?: string;
+	fontSize?: number;
+}
+
+/** The parts of a model element these specs read. */
+interface ModelElement {
+	id: string;
+	text?: string;
+	shapeStyle?: {
+		fillMode?: string;
+		fillColor?: string;
+		fillColorRef?: unknown;
+		strokeWidth?: number;
+	};
+	textStyle?: FontFacts;
+	textSegments?: { style?: FontFacts }[];
+}
+
+/** The viewer handle every demo puts on `window`. */
+interface ViewerWindow {
+	__pptxViewer: {
+		getSlides(): { elements: ModelElement[] }[];
+		updateElement(id: string, patch: Record<string, unknown>): void;
+		undo(): void;
+	};
+}
+
 interface StyleFacts {
 	id: string;
 	text: string;
@@ -25,16 +54,18 @@ interface StyleFacts {
 /** The first two elements of slide 1 that carry a shape style and text, as the model holds them. */
 function shapeFacts(page: Page): Promise<StyleFacts[]> {
 	return page.evaluate(() => {
-		const viewer = (window as unknown as { __pptxViewer: { getSlides(): unknown[] } }).__pptxViewer;
-		const slide = viewer.getSlides()[0] as { elements: Record<string, any>[] };
-		return slide.elements
-			.filter((el) => el.shapeStyle && typeof el.text === 'string' && el.text.trim() !== '')
+		const viewer = (window as unknown as ViewerWindow).__pptxViewer;
+		return viewer
+			.getSlides()[0]!
+			.elements.filter(
+				(el) => el.shapeStyle && typeof el.text === 'string' && el.text.trim() !== '',
+			)
 			.slice(0, 2)
 			.map((el) => ({
-				id: el.id as string,
-				text: el.text as string,
-				fillMode: el.shapeStyle.fillMode as string | undefined,
-				strokeWidth: el.shapeStyle.strokeWidth as number | undefined,
+				id: el.id,
+				text: el.text ?? '',
+				fillMode: el.shapeStyle?.fillMode,
+				strokeWidth: el.shapeStyle?.strokeWidth,
 			}));
 	});
 }
@@ -73,12 +104,12 @@ test('a fill and an outline edit reach both selected shapes and undo together', 
 		.toEqual([7, 7]);
 
 	// One undo takes back the outline of both shapes and leaves the fill change in place.
-	await page.evaluate(() => (window as any).__pptxViewer.undo());
+	await page.evaluate(() => (window as unknown as ViewerWindow).__pptxViewer.undo());
 	await expect
 		.poll(async () => (await shapeFacts(page)).map((el) => el.strokeWidth))
 		.toEqual(before.map((el) => el.strokeWidth));
 	expect((await shapeFacts(page)).map((el) => el.fillMode)).toEqual(['none', 'none']);
-	await page.evaluate(() => (window as any).__pptxViewer.undo());
+	await page.evaluate(() => (window as unknown as ViewerWindow).__pptxViewer.undo());
 	await expect
 		.poll(async () => (await shapeFacts(page)).map((el) => el.fillMode))
 		.toEqual(before.map((el) => el.fillMode));
@@ -98,24 +129,22 @@ interface RichFacts {
 /** The first two shapes with text, with the fill and font facts the Format pane edits. */
 function richFacts(page: Page): Promise<RichFacts[]> {
 	return page.evaluate(() => {
-		const viewer = (window as unknown as { __pptxViewer: { getSlides(): unknown[] } }).__pptxViewer;
-		const slide = viewer.getSlides()[0] as { elements: Record<string, any>[] };
-		return slide.elements
-			.filter((el) => el.shapeStyle && typeof el.text === 'string' && el.text.trim() !== '')
+		const viewer = (window as unknown as ViewerWindow).__pptxViewer;
+		return viewer
+			.getSlides()[0]!
+			.elements.filter(
+				(el) => el.shapeStyle && typeof el.text === 'string' && el.text.trim() !== '',
+			)
 			.slice(0, 2)
 			.map((el) => ({
-				id: el.id as string,
-				fillColor: (el.shapeStyle.fillColor as string | undefined)?.toLowerCase(),
-				fillMode: el.shapeStyle.fillMode as string | undefined,
-				hasRef: Boolean(el.shapeStyle.fillColorRef),
-				textColor: (el.textStyle?.color as string | undefined)?.toLowerCase(),
-				runColors: ((el.textSegments ?? []) as { style?: { color?: string } }[]).map((segment) =>
-					segment.style?.color?.toLowerCase(),
-				),
-				fontSize: el.textStyle?.fontSize as number | undefined,
-				runSizes: ((el.textSegments ?? []) as { style?: { fontSize?: number } }[]).map(
-					(segment) => segment.style?.fontSize,
-				),
+				id: el.id,
+				fillColor: el.shapeStyle?.fillColor?.toLowerCase(),
+				fillMode: el.shapeStyle?.fillMode,
+				hasRef: Boolean(el.shapeStyle?.fillColorRef),
+				textColor: el.textStyle?.color?.toLowerCase(),
+				runColors: (el.textSegments ?? []).map((segment) => segment.style?.color?.toLowerCase()),
+				fontSize: el.textStyle?.fontSize,
+				runSizes: (el.textSegments ?? []).map((segment) => segment.style?.fontSize),
 			}));
 	});
 }
@@ -128,11 +157,11 @@ test('a solid colour pick, a native colour drag and a font size reach both shape
 	const needle = (text: string): string => text.trim().split('\n')[0]!.slice(0, 20);
 	// The second shape starts on a theme-linked gradient, which a solid pick must replace.
 	await page.evaluate((id) => {
-		const viewer = (window as any).__pptxViewer;
-		const el = viewer.getSlides()[0].elements.find((e: any) => e.id === id);
+		const viewer = (window as unknown as ViewerWindow).__pptxViewer;
+		const el = viewer.getSlides()[0]!.elements.find((e) => e.id === id);
 		viewer.updateElement(id, {
 			shapeStyle: {
-				...el.shapeStyle,
+				...el?.shapeStyle,
 				fillMode: 'gradient',
 				fillColorRef: { schemeClr: 'accent1' },
 			},
@@ -216,7 +245,7 @@ async function selectStyledPair(
 	const pair = await shapeFacts(page);
 	await page.evaluate(
 		(entries) => {
-			const viewer = (window as any).__pptxViewer;
+			const viewer = (window as unknown as ViewerWindow).__pptxViewer;
 			for (const [id, shapeStyle] of entries) {
 				viewer.updateElement(id, { shapeStyle });
 			}
@@ -236,8 +265,8 @@ async function selectStyledPair(
 	return () =>
 		page.evaluate(
 			(ids) => {
-				const { elements } = (window as any).__pptxViewer.getSlides()[0];
-				return ids.map((id) => elements.find((el: any) => el.id === id).shapeStyle);
+				const { elements } = (window as unknown as ViewerWindow).__pptxViewer.getSlides()[0]!;
+				return ids.map((id) => elements.find((el) => el.id === id)?.shapeStyle ?? {});
 			},
 			pair.map((el) => el.id),
 		);
@@ -271,7 +300,7 @@ for (const order of [
 		expect([bare!.fillColor, wide!.fillColor]).toEqual(['#ffffff', '#eeeeee']);
 
 		// One undo step takes both back.
-		await page.evaluate(() => (window as any).__pptxViewer.undo());
+		await page.evaluate(() => (window as unknown as ViewerWindow).__pptxViewer.undo());
 		await expect
 			.poll(async () => (await styles()).map((el) => [el.strokeColor ?? null, el.strokeWidth]))
 			.toEqual([
@@ -308,7 +337,7 @@ for (const order of [
 				['solid', 0],
 				['gradient', 0],
 			]);
-		await page.evaluate(() => (window as any).__pptxViewer.undo());
+		await page.evaluate(() => (window as unknown as ViewerWindow).__pptxViewer.undo());
 		await expect
 			.poll(async () => (await styles()).map((el) => [el.fillMode, el.fillOpacity ?? 1]))
 			.toEqual([
