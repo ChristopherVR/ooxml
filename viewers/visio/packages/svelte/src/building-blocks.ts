@@ -1,4 +1,5 @@
-import { onDestroy } from 'svelte';
+import { handlersWithin } from 'ooxml-ui/bindings/element-state';
+import { onDestroy, untrack } from 'svelte';
 import { derived, get, writable, type Readable } from 'svelte/store';
 import {
 	createBuildingBlockSession,
@@ -9,20 +10,23 @@ import {
 export function createViewerBuildingBlocks(
 	options: BuildingBlockOptions | Readable<BuildingBlockOptions> = {},
 ) {
+	// Untracked: a report while Svelte removes a block may write `$state`, which Svelte refuses otherwise.
+	const untracked = handlersWithin(untrack);
 	const source = 'subscribe' in options ? options : undefined;
-	const initial = source ? get(source) : (options as BuildingBlockOptions);
+	const initial = untracked(source ? get(source) : (options as BuildingBlockOptions));
 	// Permission is applied at creation, before the canvas can mount or be used.
 	const session = createBuildingBlockSession(initial);
 	const state = writable(session.controller.state);
 	const latest = writable<BuildingBlockOptions>(initial);
-	const stop = session.controller.subscribe((value) => state.set(value));
+	const stop = session.controller.subscribe((value) => untrack(() => state.set(value)));
 	let stopOptions = () => {};
 	onDestroy(() => {
 		stopOptions();
 		stop();
 		session.destroy();
 	});
-	const update = (next: BuildingBlockOptions) => {
+	const update = (given: BuildingBlockOptions) => {
+		const next = untracked(given);
 		latest.set(next);
 		session.update(next);
 	};

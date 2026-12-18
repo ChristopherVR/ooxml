@@ -1,6 +1,7 @@
 import { untrack } from 'svelte';
 import {
 	createEditorAssistant,
+	readAssistantOptions,
 	type AssistantBridge,
 	type AssistantCommands,
 	type AssistantState,
@@ -43,7 +44,7 @@ export function useVisioViewerState(viewer: () => VisioViewerStateSource | undef
 			current = null;
 			return;
 		}
-		return bound.getState().subscribe((value) => (current = value));
+		return bound.getState().subscribe((value) => untrack(() => (current = value)));
 	});
 	return {
 		get current() {
@@ -120,7 +121,7 @@ export function useVisioAssistant(
 ): AssistantCommands & { readonly state: AssistantState; readonly bridge: AssistantBridge } {
 	const assistant = createEditorAssistant('visio', untrack(options));
 	$effect(() => {
-		const next = options();
+		const next = readAssistantOptions(options());
 		untrack(() => assistant.update(next));
 	});
 	const state = followViewer(assistant, viewer);

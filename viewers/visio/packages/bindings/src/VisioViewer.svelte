@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { CloudOpenedFile } from 'ooxml-core/embedding';
   import type { CreateVsdxOptions } from './common';
+  import { untrack } from 'svelte';
   import { createBindingController } from 'ooxml-ui/bindings';
   import { resolveDefaults } from 'ooxml-ui/bindings/defaults';
   import { getOfficeDefaults } from './svelte-features';
-import { readableState } from 'ooxml-ui/bindings/element-state';
+import { handlersWithin, readableState } from 'ooxml-ui/bindings/element-state';
   import type { VisioViewerElement } from 'ooxml-ui/visio';
   import { mountFrameworkViewer, viewerOptions, VIEWER_CONTRACT, VIEWER_HANDLE_OPTIONS, VISIO_DEFAULT_RULES, type FrameworkViewerOptions, type ViewerHandle, type ViewerState, type MountedViewer, type ViewerProps, type VsdxSource, type VisioEdit, type VisioShapeSelection, type SvgExportOptions, type CurrentPagePrintSnapshotOptions } from './common';
   type Props = ViewerProps & { class?: string; style?: string; 'aria-label'?: string };
@@ -16,11 +17,17 @@ import { readableState } from 'ooxml-ui/bindings/element-state';
   const controller = createBindingController<FrameworkViewerOptions, ViewerHandle, MountedViewer, VisioViewerElement, ViewerState>({ handle: VIEWER_CONTRACT.handle, handleOptions: VIEWER_HANDLE_OPTIONS, mount: mountFrameworkViewer, contract: VIEWER_CONTRACT });
   const handle = controller.handle;
   // Subscribers made before mount still see updates; the snapshot is null while unmounted.
-  const state = readableState<ViewerState>(controller.state);
+  const state = readableState<ViewerState>(controller.state, untrack);
+  // A viewer being removed still reports changes; Svelte refuses a callback's `$state` writes then, unless untracked.
+  const untracked = handlersWithin(untrack);
+  function frameworkOptions(props: ViewerProps): FrameworkViewerOptions {
+    const own = viewerOptions(props);
+    return { ...untracked(own), events: untracked(own.events ?? {}, () => true) };
+  }
   function attach(host: HTMLElement, props: ViewerProps) {
-    controller.mount(host, viewerOptions(props));
+    controller.mount(host, frameworkOptions(props));
     return {
-      update(next: ViewerProps) { controller.update(viewerOptions(next)); },
+      update(next: ViewerProps) { controller.update(frameworkOptions(next)); },
       destroy() { controller.destroy(); },
     };
   }
