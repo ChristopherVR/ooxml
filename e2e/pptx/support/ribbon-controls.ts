@@ -241,6 +241,14 @@ export async function collectRibbonInventory(
 		}
 		await trigger.first().click();
 		await page.waitForTimeout(250);
+		if (tab === 'Draw') {
+			// Most Draw tools load with the tab. If they never come, the comparison names them.
+			await page
+				.getByRole('button', { name: 'Lasso Select' })
+				.first()
+				.waitFor({ timeout: 15_000 })
+				.catch(() => undefined);
+		}
 		inventory.push({ tab, present: true, controls: await readTabControls(page, tab) });
 		await dismissOverlay(page, tab);
 	}
