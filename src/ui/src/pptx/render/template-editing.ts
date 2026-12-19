@@ -4,6 +4,7 @@ export {
 	findTemplateElement,
 	isElementIdInteractive,
 	visibleTemplateElements,
+	slideWithTemplateElements,
 	partitionTemplateElements,
 	buildSaveSlides,
 } from 'ooxml-core/pptx/editor/render/template-editing';

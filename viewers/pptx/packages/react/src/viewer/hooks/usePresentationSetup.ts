@@ -29,8 +29,11 @@ import { shouldLoopContinuously, applyRehearsalTimings } from './usePresentation
 export interface UsePresentationSetupInput {
 	mode: ViewerMode;
 	slides: PptxSlide[];
-	/** Master/layout shapes painted beneath each slide, by slide id (see `usePresentationMode`). */
-	templateElementsBySlideId?: Record<string, PptxElement[]>;
+	/**
+	 * Master/layout shapes painted beneath each slide, by slide id (see `usePresentationMode`).
+	 * Required: without them a Morph quietly leaves those shapes out.
+	 */
+	templateElementsBySlideId: Record<string, PptxElement[]>;
 	visibleSlideIndexes: number[];
 	/**
 	 * The slide canvas size (px), in the same unit the elements' own

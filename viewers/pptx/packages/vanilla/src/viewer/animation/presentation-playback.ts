@@ -19,9 +19,10 @@ import {
 	resolveMediaBookmarkTimesMs,
 	resolveMediaTimeNodeElementIds,
 	scheduleAutoAdvanceChain,
+	slideWithTemplateElements,
 	stopDeckSound,
 } from 'ooxml-ui/pptx';
-import type { PptxSlide, PptxSlideTransition } from 'pptx-viewer-core';
+import type { PptxElement, PptxSlide, PptxSlideTransition } from 'pptx-viewer-core';
 
 import {
 	applyElementAnimationStyles,
@@ -40,6 +41,11 @@ export interface SyncStageParams {
 	stage: HTMLElement;
 	/** The slide the stage renders, or `undefined` when empty. */
 	slide: PptxSlide | undefined;
+	/**
+	 * The slide's layout and master elements, which the stage paints behind it and the
+	 * loaded deck holds apart from `slide.elements`. A morph matches them too.
+	 */
+	templateElements?: readonly PptxElement[] | undefined;
 	/** Zero-based index of the rendered slide. */
 	slideIndex: number;
 	/** True only when the live (fullscreen) presentation stage is active. */
@@ -167,6 +173,8 @@ export function createPresentationPlayback(): PresentationPlayback {
 	let seededCompleted = false;
 	/** The slide the stage currently renders, kept so a back press can replay it. */
 	let lastSlide: PptxSlide | undefined;
+	/** {@link lastSlide} with its template elements, as its stage painted it. */
+	let lastPaintedSlide: PptxSlide | undefined;
 	/**
 	 * The slide canvas size + theme colour map from the most recent `syncStage`,
 	 * kept so `replayCurrentSlide` (which has no `SyncStageParams` of its own)
@@ -411,6 +419,8 @@ export function createPresentationPlayback(): PresentationPlayback {
 			// match shapes between them.
 			const outgoingSlide = lastSlide;
 			lastSlide = params.slide;
+			const outgoingPaintedSlide = lastPaintedSlide;
+			lastPaintedSlide = slideWithTemplateElements(params.slide, params.templateElements);
 
 			if (entering || slideChanged || !controller) {
 				// A new slide owns a fresh timeline: drop the old slide's pending
@@ -461,8 +471,8 @@ export function createPresentationPlayback(): PresentationPlayback {
 					outgoing: previousStage,
 					incoming,
 					transition,
-					outgoingSlide,
-					incomingSlide: params.slide,
+					outgoingSlide: outgoingPaintedSlide,
+					incomingSlide: lastPaintedSlide,
 					...(params.canvasSize ? { slideSize: params.canvasSize } : {}),
 					onDone: () => {
 						cancelTransition = null;

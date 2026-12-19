@@ -925,6 +925,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			usePresentationSetup({
 				mode,
 				slides,
+				templateElementsBySlideId: state.templateElementsBySlideId,
 				visibleSlideIndexes,
 				// The slide size and theme colours let the slide show resolve each
 				// effect against the shape's real box (a Fly In from the slide edge,

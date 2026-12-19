@@ -6,8 +6,10 @@ import {
 	firstShowSlideIndex,
 	morphOptionToMode,
 	presentationEntrySlideIndex,
+	slideWithTemplateElements,
 } from 'ooxml-ui/pptx';
 import type { ZoomExcursion } from 'ooxml-ui/pptx';
+import type { PptxSlide } from 'pptx-viewer-core';
 import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { acceptsPresentationInput } from './presentation-mode/audience-content-store';
@@ -580,20 +582,20 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		if (!transitionOverlay || transitionOverlay.transition.type !== 'morph') {
 			return undefined;
 		}
-		const incoming = slides[transitionOverlay.incomingSlideIndex];
+		// The loaded deck holds layout and master shapes apart from the slides, but they
+		// morph like any other shape (issue #1145). Merged in paint order,
+		// an element's index is its z-index on the stage, so no `zIndexBase` is needed.
+		const painted = (index: number): PptxSlide | undefined => {
+			const slide = slides[index];
+			return slide && slideWithTemplateElements(slide, templateElementsBySlideId?.[slide.id]);
+		};
 		return buildMorphTransitionPlan(
-			slides[transitionOverlay.outgoingSlideIndex],
-			incoming,
+			painted(transitionOverlay.outgoingSlideIndex),
+			painted(transitionOverlay.incomingSlideIndex),
 			transitionOverlay.durationMs,
 			morphOptionToMode(transitionOverlay.transition.morphOption),
-			// `PresentationStage` stacks the incoming slide's elements above its
-			// template shapes (`zIndex = templateElements.length + index`), so a
-			// z-index journey has to start counting where the stage does.
 			// A turning flip is seen from the slide's centre (shared `morph-flip-turn`).
-			{
-				zIndexBase: incoming ? (templateElementsBySlideId?.[incoming.id]?.length ?? 0) : 0,
-				...(canvasSize ? { slideSize: canvasSize } : {}),
-			},
+			canvasSize ? { slideSize: canvasSize } : {},
 		);
 	}, [transitionOverlay, slides, templateElementsBySlideId, canvasSize]);
 

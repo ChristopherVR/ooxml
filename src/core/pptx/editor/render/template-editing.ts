@@ -51,6 +51,19 @@ export function visibleTemplateElements(
 	return slide?.showMasterShapes === false ? [] : templateElements;
 }
 
+/**
+ * `slide` as it is painted: its visible template elements (see
+ * {@link visibleTemplateElements}) behind its own. Returns `slide` itself when
+ * no template element is visible.
+ */
+export function slideWithTemplateElements(
+	slide: PptxSlide,
+	templateElements: readonly PptxElement[] | undefined,
+): PptxSlide {
+	const visible = visibleTemplateElements(slide, templateElements ?? []);
+	return visible.length > 0 ? { ...slide, elements: [...visible, ...slide.elements] } : slide;
+}
+
 /** Split layout/master elements out of each loaded slide while preserving order. */
 export function partitionTemplateElements(slides: PptxSlide[]): TemplateElementPartition {
 	const templateElementsBySlideId: Record<string, PptxElement[]> = {};

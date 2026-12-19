@@ -2,8 +2,8 @@ import type { MorphTransitionPlan } from 'ooxml-ui/pptx';
 import {
 	MORPH_CROSSFADE_GROUP_STYLE,
 	MORPH_CROSSFADE_HALF_BLEND_MODE,
-	visibleTemplateElements as filterVisibleTemplateElements,
 	morphOverlayStackSlots,
+	slideWithTemplateElements,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
@@ -16,22 +16,6 @@ import type { StyleMap } from './element-style';
  * `presentation-transition-overlay.component.test.ts`), so every function
  * here is exported and unit-tested directly rather than through a fixture.
  */
-
-/**
- * `slide` with `templateElements` merged ahead of its own, when any are
- * visible. Shared by every consumer that paints a slide "as authored" (the
- * classic incoming layer and the outgoing layer).
- */
-export function withTemplateElements(
-	slide: PptxSlide,
-	templateElements: readonly PptxElement[],
-): PptxSlide {
-	const visible = filterVisibleTemplateElements(slide, templateElements);
-	if (visible.length === 0) {
-		return slide;
-	}
-	return { ...slide, elements: [...visible, ...slide.elements] };
-}
 
 /**
  * The slide the incoming (arriving) layer paints for a CLASSIC transition, or
@@ -53,7 +37,7 @@ export function classicIncomingLayerSlide(
 	if (isMorph || incomingAnimation === 'none' || !incomingSlide) {
 		return undefined;
 	}
-	return withTemplateElements(incomingSlide, templateElements);
+	return slideWithTemplateElements(incomingSlide, templateElements);
 }
 
 /** The z-index of the morph's first overlay layer, as the ghost layer had. */

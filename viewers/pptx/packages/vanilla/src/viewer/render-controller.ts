@@ -15,7 +15,7 @@ import {
 	masterViewCrudActions,
 	masterViewPseudoSlide,
 	stageKeepsElementIds,
-	visibleTemplateElements,
+	slideWithTemplateElements,
 	SLIDE_FRAME_ATTRIBUTE,
 } from 'ooxml-ui/pptx';
 /* oxlint-disable eslint/one-var -- pervasive pre-existing pattern in this file
@@ -229,13 +229,7 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 		canvasSize = store.get().canvasSize,
 	): HTMLElement => {
 		const state = store.get();
-		const template = visibleTemplateElements(
-			slide,
-			state.templateElementsBySlideId[slide.id] ?? [],
-		);
-		const renderSlide = template.length
-			? { ...slide, elements: [...template, ...slide.elements] }
-			: slide;
+		const renderSlide = slideWithTemplateElements(slide, state.templateElementsBySlideId[slide.id]);
 		return renderSlideStage({
 			document: doc,
 			slide: renderSlide,
@@ -499,6 +493,7 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 				stageWrap: chrome.stageWrap,
 				stage: stageNode,
 				slide,
+				templateElements: slide && state.templateElementsBySlideId[slide.id],
 				slideIndex: state.currentSlide,
 				presenting: state.presenting,
 				showWithAnimation: state.presentationProperties.showWithAnimation,

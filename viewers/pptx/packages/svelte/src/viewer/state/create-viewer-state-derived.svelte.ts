@@ -1,5 +1,5 @@
 import type { ViewerMode } from 'ooxml-ui/pptx';
-import { visibleTemplateElements } from 'ooxml-ui/pptx';
+import { slideWithTemplateElements } from 'ooxml-ui/pptx';
 
 import type { CollaborationController } from '../collab';
 import type { EditorState } from '../editor/editor-state.svelte';
@@ -67,13 +67,9 @@ export function useViewerDerived(deps: ViewerDerivedDeps): ViewerDerived {
 	// Graphics" (`showMasterShapes === false`) drops its master/layout layer
 	// from what's actually painted, without touching what gets saved.
 	const displaySlides = $derived(
-		editor.slides.map((slide) => {
-			const template = visibleTemplateElements(
-				slide,
-				editor.templateElementsBySlideId[slide.id] ?? [],
-			);
-			return template.length > 0 ? { ...slide, elements: [...template, ...slide.elements] } : slide;
-		}),
+		editor.slides.map((slide) =>
+			slideWithTemplateElements(slide, editor.templateElementsBySlideId[slide.id]),
+		),
 	);
 	const activeSlide = $derived(displaySlides[viewer.current]);
 	const chromeVisible = $derived(!viewer.isFullscreen);

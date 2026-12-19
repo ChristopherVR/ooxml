@@ -5,6 +5,7 @@ import {
 	buildMorphTransitionPlan,
 	getFragmentedTransitionDescriptor,
 	morphOptionToMode,
+	slideWithTemplateElements,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide, PptxSlideTransition } from 'pptx-viewer-core';
 
@@ -17,7 +18,6 @@ import {
 	classicIncomingLayerSlide,
 	morphCrossfadeGroupSlides,
 	morphOverlayLayerSlides,
-	withTemplateElements,
 } from './presentation-transition-overlay-morph';
 import {
 	getSlideTransitionAnimations,
@@ -106,7 +106,7 @@ export function createTransitionOverlayState(inputs: {
 	 */
 	const incomingFragmentSlide = computed<PptxSlide | undefined>(() => {
 		const incoming = inputs.incomingSlide();
-		return incoming ? withTemplateElements(incoming, inputs.templateElements()) : undefined;
+		return incoming ? slideWithTemplateElements(incoming, inputs.templateElements()) : undefined;
 	});
 
 	/**
@@ -147,7 +147,7 @@ export function createTransitionOverlayState(inputs: {
 	 * morph paints its ghosts in {@link overlayLayers} instead.
 	 */
 	const layerSlide = computed<PptxSlide>(() =>
-		withTemplateElements(inputs.outgoingSlide(), inputs.templateElements()),
+		slideWithTemplateElements(inputs.outgoingSlide(), inputs.templateElements()),
 	);
 
 	/**

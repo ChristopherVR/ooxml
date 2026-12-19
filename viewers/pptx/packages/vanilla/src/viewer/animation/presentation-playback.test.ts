@@ -72,6 +72,35 @@ describe('createPresentationPlayback (native-timing controller)', () => {
 		expect(playback.advance()).toBeFalsy();
 	});
 
+	// Issue #1145: the loaded deck keeps layout shapes apart from the slides.
+	it('morphs a layout shape into its counterpart on the next layout', () => {
+		const playback = createPresentationPlayback();
+		const badge = (id: string, x: number): PptxElement =>
+			({ ...shapeElement(id), name: '!!badge', x }) as PptxElement;
+		const sync = (index: number, own: string, badgeId: string, x: number) => {
+			const stage = buildStage(doc, [badgeId, own]);
+			stageWrap.replaceChildren(stage);
+			playback.syncStage({
+				doc,
+				stageWrap,
+				stage,
+				slide: {
+					...slideWith([shapeElement(own)], undefined, { type: 'morph', durationMs: 1000 }),
+					id: `s${index}`,
+				},
+				templateElements: [badge(badgeId, x)],
+				slideIndex: index,
+				presenting: true,
+			});
+		};
+		sync(0, 'a', 'layout-1-badge', 0);
+		sync(1, 'b', 'layout-2-badge', 500);
+		const css = [...doc.querySelectorAll('style')].map((node) => node.textContent).join('\n');
+		expect(css).toMatch(
+			/data-pptx-morph-(?:incoming|lifted)[^{]*layout-2-badge[^{]*\{[^}]*animation:/u,
+		);
+	});
+
 	it('does not hide or step builds when presentation animations are disabled', () => {
 		const playback = createPresentationPlayback();
 		const stage = buildStage(doc, ['a']);

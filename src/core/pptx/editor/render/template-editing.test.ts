@@ -7,6 +7,7 @@ import {
 	isElementIdInteractive,
 	partitionTemplateElements,
 	setTemplateElements,
+	slideWithTemplateElements,
 	visibleTemplateElements,
 } from './template-editing';
 
@@ -42,6 +43,15 @@ describe('template editing helpers', () => {
 		const partition = partitionTemplateElements([original]);
 		expect(partition.slides[0]).toBe(original);
 		expect(buildSaveSlides(partition.slides, {})[0]).toBe(original);
+	});
+
+	it('gives the slide as it is painted, template elements behind its own', () => {
+		const original = slide([element('shape-1')]);
+		const painted = slideWithTemplateElements(original, [element('master-bg')]);
+		expect(painted.elements.map(({ id }) => id)).toStrictEqual(['master-bg', 'shape-1']);
+		expect(slideWithTemplateElements(original, undefined)).toBe(original);
+		const hidden = { ...original, showMasterShapes: false };
+		expect(slideWithTemplateElements(hidden, [element('master-bg')])).toBe(hidden);
 	});
 
 	it('supports immutable lookup updates and interaction gating', () => {
