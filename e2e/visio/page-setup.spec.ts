@@ -77,3 +77,57 @@ test('Design page setup, backgrounds, borders and page breaks edit the drawing w
 	await expect.poll(() => pageSize(viewer)).toEqual([8.5, 11]);
 	expect(errors).toEqual([]);
 });
+
+for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid']) {
+	test(`${framework}: Page Setup returns to invalid fields and keeps other edits`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1600, height: 1000 });
+		await openDemo(page, `/demo-${framework}/?sample=1`);
+		const viewer = page.locator('visio-viewer');
+		await viewer.locator('office-ui-ribbon .file').click();
+		await viewer.locator('[data-backstage-item="new"]').click();
+		await viewer.locator('[data-backstage-action="new-blank"]').click();
+		await expect(viewer.locator('svg.paper')).toBeVisible();
+		await viewer.getByRole('tab', { name: 'Design', exact: true }).click();
+		await viewer.locator('office-ui-ribbon-group[launcher="page-setup-dialog"] .launcher').click();
+
+		const dialog = viewer.locator('.page-setup-dialog');
+		const ok = dialog.getByRole('button', { name: 'OK', exact: true });
+		const properties = dialog.getByRole('tab', { name: 'Page Properties', exact: true });
+		const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
+		const routing = dialog.getByRole('tab', { name: 'Layout and Routing', exact: true });
+		const spacing = dialog.getByRole('spinbutton', {
+			name: 'Vertical line spacing (in)',
+			exact: true,
+		});
+		const alert = dialog.getByRole('alert');
+
+		await properties.click();
+		await name.fill('Edited site plan');
+		await routing.click();
+		await spacing.fill('');
+		await properties.click();
+		await ok.click();
+		await expect(alert).toHaveText('Enter a line spacing from 0 to 10000 inches.');
+		await expect(routing).toHaveAttribute('aria-selected', 'true');
+		await expect(spacing).toBeFocused();
+		await expect(spacing).toHaveAttribute('aria-invalid', 'true');
+		await expect(spacing).toHaveAccessibleDescription(
+			'Enter a line spacing from 0 to 10000 inches.',
+		);
+		await expect(viewer.locator('.page-tabs').getByRole('tab').first()).not.toHaveText(
+			'Edited site plan',
+		);
+		await spacing.fill('0');
+		await expect(spacing).not.toHaveAttribute('aria-invalid');
+		await expect(dialog.locator('[data-setup-error]')).toBeEmpty();
+		await properties.click();
+		await expect(name).toHaveValue('Edited site plan');
+		await ok.click();
+		await expect(viewer.locator('.page-tabs').getByRole('tab').first()).toHaveText(
+			'Edited site plan',
+		);
+		await expect(dialog.getByRole('tab', { name: 'Page Properties' })).not.toBeVisible();
+	});
+}

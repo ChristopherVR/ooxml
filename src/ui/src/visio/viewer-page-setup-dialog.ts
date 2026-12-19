@@ -21,6 +21,17 @@ import {
 	type SetupSelect,
 } from './page-setup-dialog-form';
 
+type SetupIssue = {
+	tab: VisioPageSetupTab;
+	field: SetupField;
+	message: string;
+};
+const issue = (tab: VisioPageSetupTab, field: SetupField, message: string): SetupIssue => ({
+	tab,
+	field,
+	message,
+});
+
 const round = (value: number) => String(+value.toFixed(4));
 
 /**
@@ -33,6 +44,7 @@ export class ViewerPageSetupDialog {
 	#pageId = '';
 	#generation = -1;
 	#tab: VisioPageSetupTab = 'print';
+	#invalidField: SetupField | undefined;
 	constructor(
 		root: ShadowRoot,
 		private readonly controller: ViewerController,
@@ -65,6 +77,11 @@ export class ViewerPageSetupDialog {
 		});
 		this.#field('size-mode').addEventListener('change', () => this.#sizeMode());
 		this.#field('scale-mode').addEventListener('change', () => this.#scaleMode());
+		for (const [field, input] of view.fields) {
+			input.addEventListener('input', () => {
+				if (this.#invalidField === field) this.#clearError();
+			});
+		}
 		root.append(view.dialog);
 	}
 	get element(): HTMLElement {
@@ -87,6 +104,15 @@ export class ViewerPageSetupDialog {
 			this.#view.tabs.get(id)!.tabIndex = selected ? 0 : -1;
 			this.#view.panels.get(id)!.hidden = !selected;
 		}
+	}
+	#clearError(): void {
+		if (this.#invalidField) {
+			const field = this.#field(this.#invalidField);
+			field.removeAttribute('aria-invalid');
+			field.removeAttribute('aria-describedby');
+			this.#invalidField = undefined;
+		}
+		this.#view.error.textContent = '';
 	}
 	#page(): VisioPage | undefined {
 		const state = this.controller.state;
@@ -143,7 +169,7 @@ export class ViewerPageSetupDialog {
 			...backs.map((item) => ({ value: item.id, label: item.name })),
 		];
 		back.value = page.backgroundPageId ?? '';
-		this.#view.error.textContent = '';
+		this.#clearError();
 		this.#sizeMode();
 		this.#scaleMode();
 		this.#select(tab);
@@ -155,6 +181,7 @@ export class ViewerPageSetupDialog {
 		this.#view.dialog.close();
 	}
 	#sizeMode(): void {
+		if (this.#invalidField === 'width' || this.#invalidField === 'height') this.#clearError();
 		const mode = this.#field('size-mode').value;
 		const page = this.#page();
 		const preset = VISIO_PAPER_SIZES.find((size) => `preset:${size.id}` === mode);
@@ -179,6 +206,8 @@ export class ViewerPageSetupDialog {
 		width.disabled = height.disabled = mode !== 'custom';
 	}
 	#scaleMode(): void {
+		if (this.#invalidField === 'scale-page' || this.#invalidField === 'scale-drawing')
+			this.#clearError();
 		const custom = this.#field('scale-mode').value === 'custom';
 		for (const name of ['scale-page', 'scale-drawing', 'scale-unit'] as const)
 			this.#field(name).disabled = !custom;
@@ -200,14 +229,19 @@ export class ViewerPageSetupDialog {
 		this.#view.ok.disabled = state.edit.busy;
 	}
 	/** The page transaction the form describes, or a message for the first invalid field. */
-	edits(page: VisioPage): VisioEdit[] | string {
+	#edits(page: VisioPage): VisioEdit[] | SetupIssue {
 		const f = (name: SetupField) => this.#field(name).value;
 		const edits: VisioEdit[] = [];
 		const setup = page.pageSetup;
 		const unit = f('scale-unit') as VisioScaleUnit;
 		const scalePage = Number(f('scale-page')),
 			scaleDrawing = Number(f('scale-drawing')) * (UNIT_INCHES[unit] ?? 1);
-		if (!(scalePage > 0 && scaleDrawing > 0)) return 'Enter a positive drawing scale.';
+		if (!(scalePage > 0 && scaleDrawing > 0))
+			return issue(
+				'scale',
+				!(scalePage > 0) ? 'scale-page' : 'scale-drawing',
+				'Enter a positive drawing scale.',
+			);
 		if (
 			Math.abs(scalePage - (setup?.pageScale ?? 1)) > 1e-9 ||
 			Math.abs(scaleDrawing - (setup?.drawingScale ?? 1)) > 1e-9 ||
@@ -219,7 +253,7 @@ export class ViewerPageSetupDialog {
 				scale: { page: scalePage, drawing: scaleDrawing, unit },
 			});
 		const name = f('name');
-		if (!name.trim()) return 'Enter a page name.';
+		if (!name.trim()) return issue('properties', 'name', 'Enter a page name.');
 		if (name !== page.name) edits.push({ type: 'rename-page', pageId: page.id, name });
 		const background = f('type') === 'background';
 		const backPageId = f('back-page') || null;
@@ -234,7 +268,11 @@ export class ViewerPageSetupDialog {
 			const width = Number(f('width')),
 				height = Number(f('height'));
 			if (!(width > 0 && height > 0 && width <= 1e5 && height <= 1e5))
-				return 'Enter a positive page size.';
+				return issue(
+					'size',
+					!(width > 0 && width <= 1e5) ? 'width' : 'height',
+					'Enter a positive page size.',
+				);
 			if (Math.abs(width - page.width) > 1e-4 || Math.abs(height - page.height) > 1e-4)
 				edits.push({ type: 'set-page-size', pageId: page.id, width, height });
 		}
@@ -271,7 +309,11 @@ export class ViewerPageSetupDialog {
 				value = Number(raw);
 			if (value === layout[key] && raw) continue;
 			if (!raw || !Number.isFinite(value) || value < 0 || value > 1e4)
-				return translateRibbonText(this.#locale, 'Enter a line spacing from 0 to 10000 inches.');
+				return issue(
+					'layout',
+					field,
+					translateRibbonText(this.#locale, 'Enter a line spacing from 0 to 10000 inches.'),
+				);
 			jump[key] = value;
 		}
 		for (const [field, key] of [
@@ -281,7 +323,11 @@ export class ViewerPageSetupDialog {
 			const raw = f(field).trim();
 			const value = Number(raw) / 100;
 			if (!raw || !Number.isFinite(value) || value < 0 || value > 10)
-				return 'Line jump size must be between 0% and 1000% of routing spacing.';
+				return issue(
+					'layout',
+					field,
+					'Line jump size must be between 0% and 1000% of routing spacing.',
+				);
 			if (
 				raw !== round((layout[key] ?? 2 / 3) * 100) &&
 				Math.abs(value - (layout[key] ?? 2 / 3)) > 1e-10
@@ -295,9 +341,16 @@ export class ViewerPageSetupDialog {
 		const page = this.#page();
 		if (!page || !this.#view.dialog.open || this.controller.documentGeneration !== this.#generation)
 			return;
-		const edits = this.edits(page);
-		if (typeof edits === 'string') {
-			this.#view.error.textContent = edits;
+		this.#clearError();
+		const edits = this.#edits(page);
+		if (!Array.isArray(edits)) {
+			this.#select(edits.tab);
+			this.#invalidField = edits.field;
+			const field = this.#field(edits.field);
+			this.#view.error.textContent = edits.message;
+			field.setAttribute('aria-invalid', 'true');
+			field.setAttribute('aria-describedby', this.#view.error.id);
+			field.focus();
 			return;
 		}
 		const fit = this.#field('size-mode').value === 'fit';

@@ -215,6 +215,7 @@ export function createPageSetupDialog(doc: Document) {
 		buttons.set(id, tab);
 	}
 	const error = doc.createElement('p');
+	error.id = 'visio-page-setup-error';
 	error.setAttribute('role', 'alert');
 	error.dataset.setupError = '';
 	const actions = ['OK', 'Cancel'].map((label) => {

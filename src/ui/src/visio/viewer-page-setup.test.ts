@@ -373,3 +373,50 @@ it('commits the Page Setup dialog as one page transaction', async () => {
 	expect(ui.page().pageSetup).toMatchObject({ drawingScale: 12, paperKind: 9 });
 	ui.dispose();
 });
+
+it.each([
+	['scale-drawing', 'scale', 'Enter a positive drawing scale.'],
+	['name', 'properties', 'Enter a page name.'],
+	['height', 'size', 'Enter a positive page size.'],
+	['line-spacing-y', 'layout', 'Enter a line spacing from 0 to 10000 inches.'],
+	['jump-size-y', 'layout', 'Line jump size must be between 0% and 1000% of routing spacing.'],
+])(
+	'identifies the rejected Page Setup field %s without committing',
+	async (field, tab, message) => {
+		const ui = await setup();
+		try {
+			ui.run(setupAction({ op: 'dialog', tab: 'print' }));
+			const dialog = ui.root.querySelector('.page-setup-dialog')!;
+			const input = dialog.querySelector<HTMLInputElement>(`[data-setup-field="${field}"]`)!;
+			const modeField = tab === 'size' ? 'size-mode' : tab === 'scale' ? 'scale-mode' : undefined;
+			if (modeField) {
+				const mode = dialog.querySelector<HTMLElement & { value: string }>(
+					`[data-setup-field="${modeField}"]`,
+				)!;
+				mode.value = 'custom';
+				mode.dispatchEvent(new Event('change'));
+			}
+			expect(input.disabled).toBe(false);
+			const alert = dialog.querySelector('[data-setup-error]')!;
+			const original = input.value;
+			input.value = '';
+			dialog
+				.querySelector('[command="page-setup-ok"]')!
+				.dispatchEvent(new CustomEvent('office-command'));
+			expect(ui.edits).toHaveLength(0);
+			expect(alert.textContent).toBe(message);
+			expect(dialog.querySelector(`[data-setup-tab="${tab}"]`)?.getAttribute('aria-selected')).toBe(
+				'true',
+			);
+			expect(input.getAttribute('aria-invalid')).toBe('true');
+			expect(input.getAttribute('aria-describedby')).toBe(alert.id);
+			input.value = original;
+			input.dispatchEvent(new Event('input'));
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+			expect(input.hasAttribute('aria-describedby')).toBe(false);
+			expect(alert.textContent).toBe('');
+		} finally {
+			ui.dispose();
+		}
+	},
+);
