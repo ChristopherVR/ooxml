@@ -40,6 +40,23 @@ test.describe('Office popup keyboard exit', () => {
 		await expect.poll(async () => (await focusStop(page, SUITE.docx)).key).toBe(next.key);
 	});
 
+	test('Shift+F10 opens the focused document tab menu and Escape returns to the tab', async ({
+		page,
+	}) => {
+		const tab = page.getByRole('tab', { name: /Document 1\.docx/u });
+		await expect(tab).toHaveAttribute('aria-haspopup', 'menu');
+		await expect(
+			page.locator('#tabs').getByRole('tab', { name: 'Home', exact: true }),
+		).not.toHaveAttribute('aria-haspopup', 'menu');
+		await tab.focus();
+		await page.keyboard.press('Shift+F10');
+		const menu = page.locator('.workspace-context-menu');
+		await expect(menu.getByRole('menuitem', { name: 'Close', exact: true })).toBeFocused();
+		await page.keyboard.press('Escape');
+		await expect(menu).toHaveCount(0);
+		await expect(tab).toBeFocused();
+	});
+
 	test('typing an initial cycles through enabled file commands without running them', async ({
 		page,
 	}) => {
@@ -103,6 +120,21 @@ test.describe('Office popup keyboard exit', () => {
 		await expect(menu).toBeHidden();
 		await expect(trigger).toBeFocused();
 	});
+});
+
+test('Teams announces its tab menu and Escape returns without closing the tab', async ({
+	page,
+}) => {
+	await openSurface(page, 'teams');
+	const tab = page.locator('#tabs').getByRole('tab', { name: 'Teams', exact: true });
+	await expect(tab).toHaveAttribute('aria-haspopup', 'menu');
+	await tab.focus();
+	await page.keyboard.press('Shift+F10');
+	const menu = page.locator('.workspace-context-menu');
+	await expect(menu.getByRole('menuitem', { name: 'Close', exact: true })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+	await expect(tab).toBeFocused();
 });
 
 const unsaved = (page: import('@playwright/test').Page) =>

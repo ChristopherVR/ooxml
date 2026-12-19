@@ -30,6 +30,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Shared layer and every product
 
+- [x] **P2** Document and Teams tabs expose their available context menu to assistive
+      technology, unlike Home which has no tab menu. Shift+F10 opens the menu in Chromium
+      and Escape returns to the tab: `e2e/a11y/keyboard.spec.ts`.
+
 - [x] **P2** In the suite's file actions menu, typing a command's first letter focuses it
       without running it. Repeating the letter cycles through matching enabled commands.
       Chromium regression: `e2e/a11y/keyboard.spec.ts`.
