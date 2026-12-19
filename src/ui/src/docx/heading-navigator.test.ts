@@ -68,6 +68,29 @@ describe('heading navigation', () => {
 		nav.element.remove();
 		view.destroy();
 	});
+	it('handles Escape once anywhere in the pane without interrupting text composition', () => {
+		const { nav, view, close, items } = setup();
+		try {
+			const stop = nav.element.querySelector<HTMLButtonElement>('.dve-heading-head button')!;
+			stop.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true }),
+			);
+			expect(close).not.toHaveBeenCalled();
+			for (const target of [stop, items()[0]!]) {
+				const key = new KeyboardEvent('keydown', {
+					key: 'Escape',
+					bubbles: true,
+					cancelable: true,
+				});
+				target.dispatchEvent(key);
+				expect(key.defaultPrevented).toBe(true);
+			}
+			expect(close).toHaveBeenCalledTimes(2);
+		} finally {
+			nav.element.remove();
+			view.destroy();
+		}
+	});
 	it('tracks the selection, refreshed text and locale, and explains an empty outline', () => {
 		const { nav, view, setModel, model, items } = setup();
 		view.dispatch(

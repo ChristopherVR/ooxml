@@ -1379,6 +1379,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Word
 
+- [x] **P2** Escape closes the Navigation pane from its search box, a result, a heading or
+      the close button and returns focus to the document. See `e2e/docx/heading-navigation.spec.ts`.
+
 - [x] **P2** `loadDocument` imports RTF and OpenDocument Text (`.odt`, `.ott`, `.fodt`) as
       editable Word documents. Permitted embedded TrueType/OpenType faces, footnotes and
       endnotes carry into DOCX (#527).

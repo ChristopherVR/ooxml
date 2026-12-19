@@ -46,6 +46,12 @@ export class HeadingNavigator {
 		this.empty.className = 'dve-heading-empty';
 		this.empty.setAttribute('role', 'status');
 		this.tree.addEventListener('keydown', (event) => this.onKey(event));
+		this.element.addEventListener('keydown', (event) => {
+			if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+			event.preventDefault();
+			event.stopPropagation();
+			host.close();
+		});
 		this.element.append(style, head, this.empty, this.tree);
 		if (host.stories) {
 			const results = new NavigationResults(
@@ -269,10 +275,6 @@ export class HeadingNavigator {
 		if (next >= 0) {
 			event.preventDefault();
 			visible[next]?.focus();
-		}
-		if (event.key === 'Escape') {
-			event.preventDefault();
-			this.host.close();
 		}
 	}
 }

@@ -53,3 +53,25 @@ for (const framework of ['vanilla', 'react', 'vue', 'svelte', 'angular', 'jquery
 		await expect(rail).toBeHidden();
 	});
 }
+
+test('Escape in the Navigation pane returns the keyboard to the document', async ({ page }) => {
+	await openSample(page);
+	const editor = page.locator('docx-editor');
+	await editor.getByRole('tab', { name: 'View', exact: true }).click();
+	const toggle = editor.getByRole('button', { name: 'Navigation pane', exact: true });
+	await reveal(editor, toggle);
+	const pane = editor.getByRole('complementary', { name: 'Navigation pane', exact: true });
+	const search = pane.getByRole('searchbox', { name: 'Search document' });
+	for (const stop of ['search', 'result', 'close']) {
+		await toggle.click();
+		if (stop === 'search') await search.focus();
+		else if (stop === 'result') {
+			await search.fill('title');
+			await pane.getByRole('list', { name: 'Results' }).getByRole('button').first().focus();
+		} else await pane.getByRole('button', { name: 'Close navigation pane' }).focus();
+		await page.keyboard.press('Escape');
+		await expect(pane).toBeHidden();
+		await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+		await expect(editor.locator('.dve-paper > .ProseMirror')).toBeFocused();
+	}
+});

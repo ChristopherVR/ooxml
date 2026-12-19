@@ -48,7 +48,8 @@ in a header, footer or note opens its editor; a match in a comment opens the Com
 pane on its thread. **Find in** limits the search to one of them: Main Document,
 Headers and Footers, Comments, Footnotes, Endnotes or Text Boxes, listing only those the
 document has. The Navigation pane's search box lists every match in **Results**, with
-its story and the words around it; choose one to go to it.
+its story and the words around it; choose one to go to it. Press **Escape** inside the pane to close it
+and return keyboard focus to the document.
 
 **Replace** changes the current match; **Replace all** changes the document's
 matches in one undoable operation, across every story. A comment changes only when you
