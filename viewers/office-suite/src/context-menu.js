@@ -57,7 +57,7 @@ export function contextMenu(event, items) {
 	menu.querySelector('button:not(:disabled)')?.focus();
 }
 
-/** Arrows move inside the menu; Tab closes it without canceling normal browser focus movement. */
+/** Arrows and initial letters move within the menu; Tab leaves using normal browser navigation. */
 export function menuArrowKeys(menu, leaveByTab) {
 	menu.addEventListener('keydown', (e) => {
 		if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -75,6 +75,16 @@ export function menuArrowKeys(menu, leaveByTab) {
 						? buttons.length - 1
 						: (index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
 			]?.focus();
+		} else if (!e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey && /^\p{L}$/u.test(e.key)) {
+			const initial = e.key.toLowerCase();
+			for (let offset = 1; offset <= buttons.length; offset++) {
+				const button = buttons[(index + offset) % buttons.length];
+				if (button.textContent.trimStart().toLowerCase().startsWith(initial)) {
+					e.preventDefault();
+					button.focus();
+					break;
+				}
+			}
 		}
 	});
 }

@@ -40,6 +40,30 @@ test.describe('Office popup keyboard exit', () => {
 		await expect.poll(async () => (await focusStop(page, SUITE.docx)).key).toBe(next.key);
 	});
 
+	test('typing an initial cycles through enabled file commands without running them', async ({
+		page,
+	}) => {
+		const tab = page.getByRole('tab', { name: /Document 1\.docx/u });
+		await tab.click({ button: 'right' });
+		const menu = page.locator('.workspace-context-menu');
+		const close = menu.getByRole('menuitem', { name: 'Close', exact: true });
+		const closeAll = menu.getByRole('menuitem', { name: 'Close all documents' });
+		await expect(close).toBeFocused();
+		await expect(menu.getByRole('menuitem', { name: 'Close others' })).toBeDisabled();
+		await page.keyboard.press('c');
+		await expect(closeAll).toBeFocused();
+		await page.keyboard.press('Shift+C');
+		await expect(close).toBeFocused();
+		await page.keyboard.press('v');
+		const versions = menu.getByRole('menuitem', { name: 'Version history' });
+		await expect(versions).toBeFocused();
+		await page.keyboard.press('z');
+		await expect(versions).toBeFocused();
+		await page.keyboard.press('Escape');
+		await expect(menu).toBeHidden();
+		await expect(tab).toBeVisible();
+	});
+
 	test('clicking Search outside a Home file popup keeps typing in Search', async ({ page }) => {
 		await page.locator('#tabs').getByRole('tab', { name: 'Home', exact: true }).click();
 		const trigger = page.getByRole('button', { name: 'File actions: Document 1.docx' });

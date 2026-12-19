@@ -30,6 +30,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Shared layer and every product
 
+- [x] **P2** In the suite's file actions menu, typing a command's first letter focuses it
+      without running it. Repeating the letter cycles through matching enabled commands.
+      Chromium regression: `e2e/a11y/keyboard.spec.ts`.
+
 - [x] **P2** Clicking Search to dismiss the Home file actions menu keeps the input focused and
       ready to type; Escape still returns focus to the trigger. Chromium regression:
       `e2e/a11y/keyboard.spec.ts`.
