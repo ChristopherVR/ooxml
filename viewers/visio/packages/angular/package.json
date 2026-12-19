@@ -1,6 +1,6 @@
 {
 	"name": "visio-angular-viewer",
-	"version": "2.3.1",
+	"version": "2.4.0",
 	"description": "Local-first Visio viewer for angular",
 	"homepage": "https://christophervr.github.io/ooxml/visio/",
 	"bugs": {
@@ -33,7 +33,7 @@
 		"emf-converter": "^5.0.15",
 		"ooxml-core": "*",
 		"ooxml-ui": "*",
-		"visio-core": "^2.1.0"
+		"visio-core": "^2.2.0"
 	},
 	"devDependencies": {
 		"@angular/compiler": "^22.3.3",

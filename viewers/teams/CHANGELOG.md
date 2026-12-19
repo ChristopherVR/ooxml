@@ -7,7 +7,7 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
-## Unreleased
+## 2026-12-19
 
 _Releases: openteams-react-viewer@3.0.0, openteams-vue-viewer@3.0.0, openteams-angular-viewer@3.0.0, openteams-svelte-viewer@3.0.0, openteams-solid-viewer@3.0.0_
 
@@ -66,6 +66,31 @@ gains the same handle without a breaking change.
 - React: `useTeamsState` and `useTeamsBuildingBlocks` follow a workspace that is removed and shown again.
 - Svelte: Removing a running workspace inside `{#if}` no longer raises `state_unsafe_mutation`.
 - All five: an Add a tab dialog that is reopened quickly stays open.
+
+## 2026-12-19
+
+_Releases: openteams-vanilla-viewer@2.2.0_
+
+### Features
+
+- **teams:** Give the workspace a handle, lifecycle events and blocks ([921e7b5](https://github.com/ChristopherVR/ooxml/commit/921e7b5ff479619c9b2b376c1735585d872445e0))
+- **teams:** Run the bindings on the kit's shared state and lifecycle ([085f52e](https://github.com/ChristopherVR/ooxml/commit/085f52eb07783cdf111f5cf1e3ff13a62ac199fc))
+- **teams:** Add presence, assistant and shared theme hooks ([b3e3668](https://github.com/ChristopherVR/ooxml/commit/b3e366893bb22dc453805d394f76ebc5066b8dbf))
+
+### Performance
+
+- **ui:** Split the angular, state and teams block helpers out ([f217641](https://github.com/ChristopherVR/ooxml/commit/f217641b22d9d93cef8d13934c5f6114af40c156))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+- **teams:** Document the binding handle, events and building blocks ([a14daf4](https://github.com/ChristopherVR/ooxml/commit/a14daf4964acf0c33ef417c1458001f4391740da))
+- **teams:** Cover the shared state store, Angular signals, Svelte runes ([36d2792](https://github.com/ChristopherVR/ooxml/commit/36d279253eea986fdec0bfdb329cfe94c8be077f))
+- **teams:** Document collaboration, defaults and the assistant ([301d48d](https://github.com/ChristopherVR/ooxml/commit/301d48df4b9645e49a2f1acdb1a65b5987b84b9d))
+
+### Testing
+
+- Wait longer for code the binding features load on first use ([5b3725e](https://github.com/ChristopherVR/ooxml/commit/5b3725e0b561c816bba57abd5ac8ed40ac16df73))
 
 ## 2026-12-16
 

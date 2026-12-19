@@ -6,6 +6,16 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/@christophervr/xlsx-core@2.2.0) - 2026-12-19
+
+### Features
+
+- **xlsx:** Add collaboration, assistant and shared theme hooks ([08f1dfd](https://github.com/ChristopherVR/ooxml/commit/08f1dfd2256d08e80984a10eb1d970a5c4523f78))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+
 ## [2.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/@christophervr/xlsx-core@2.1.0) - 2026-12-05
 
 ### Documentation

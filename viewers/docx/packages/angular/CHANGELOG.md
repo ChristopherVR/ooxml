@@ -6,6 +6,38 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.9.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-angular-viewer@2.9.0) - 2026-12-19
+
+### Features
+
+- **docx:** Give every binding the editor's lifecycle handle and events ([280ca54](https://github.com/ChristopherVR/ooxml/commit/280ca54e0d53efbbc07ab6db598d259b5b621a70))
+- **docx:** Follow the editor state and lifecycle in every binding ([630dc6d](https://github.com/ChristopherVR/ooxml/commit/630dc6d0ecc96e588311bf7352d8a683c612d2c2))
+- **docx:** Add a signal-based Angular Word editor component ([00ac498](https://github.com/ChristopherVR/ooxml/commit/00ac4989f14295e5c94f4c8123ed6d53fe6ce05a))
+- **docx:** Add sharing, page defaults and assistant hooks for Word ([feda923](https://github.com/ChristopherVR/ooxml/commit/feda923bd8e09acad8c0e6467f691cd4f184ae5d))
+
+### Bug Fixes
+
+- **ui:** Let signal angular components compile ahead of time ([0b9ba95](https://github.com/ChristopherVR/ooxml/commit/0b9ba95c568a758481a7f2593e026252b0175859))
+- **docx:** Keep private package names out of the svelte package ([a1a2ae5](https://github.com/ChristopherVR/ooxml/commit/a1a2ae5dc3a0c7a2b0ec8c9e25644beed7752d0d))
+- **docx:** Follow building blocks and publish untracked in Svelte ([f9ac434](https://github.com/ChristopherVR/ooxml/commit/f9ac43414c844acf489bc8524edeed525aba14af))
+
+### Performance
+
+- **ui:** Split the angular, state and teams block helpers out ([f217641](https://github.com/ChristopherVR/ooxml/commit/f217641b22d9d93cef8d13934c5f6114af40c156))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+- Document the Word bindings' handle, events and state per framework ([4a91ced](https://github.com/ChristopherVR/ooxml/commit/4a91ced65cd183576ba12de8bce2cbe9c54b001e))
+- Document the Word bindings' state accessors and lifecycle slots ([6c2fb1b](https://github.com/ChristopherVR/ooxml/commit/6c2fb1b0d4bd3e6ee419500c07a9f457785a72f3))
+- **docx:** Say that a solid handle throws once the editor unmounts ([a3d3e9c](https://github.com/ChristopherVR/ooxml/commit/a3d3e9ce117083b291c11de110659e0978a31461))
+- **docx:** Document collaboration, defaults and the assistant ([3d5d361](https://github.com/ChristopherVR/ooxml/commit/3d5d361660ac5281918411a3a0f7d0ed597d21cf))
+
+### Testing
+
+- **docx:** Settle the lazy locale import before angular teardown ([6eb53c1](https://github.com/ChristopherVR/ooxml/commit/6eb53c10a7e5cedfdfaaa441a7bc19c8f3fc4a97))
+- Wait longer for code the binding features load on first use ([5b3725e](https://github.com/ChristopherVR/ooxml/commit/5b3725e0b561c816bba57abd5ac8ed40ac16df73))
+
 ## [2.8.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-angular-viewer@2.8.0) - 2026-12-16
 
 ### Features

@@ -6,6 +6,21 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-core@2.3.0) - 2026-12-19
+
+### Features
+
+- **docx:** Follow the editor state and lifecycle in every binding ([630dc6d](https://github.com/ChristopherVR/ooxml/commit/630dc6d0ecc96e588311bf7352d8a683c612d2c2))
+- **docx:** Add sharing, page defaults and assistant hooks for Word ([feda923](https://github.com/ChristopherVR/ooxml/commit/feda923bd8e09acad8c0e6467f691cd4f184ae5d))
+
+### Bug Fixes
+
+- **docx:** Keep private package names out of the svelte package ([a1a2ae5](https://github.com/ChristopherVR/ooxml/commit/a1a2ae5dc3a0c7a2b0ec8c9e25644beed7752d0d))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+
 ## [2.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-core@2.2.0) - 2026-12-05
 
 ### Documentation

@@ -6,6 +6,43 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.4.0](https://github.com/ChristopherVR/ooxml/releases/tag/xlsx-angular-viewer@2.4.0) - 2026-12-19
+
+### Features
+
+- **xlsx:** Add load, mode and zoom lifecycle to every excel binding ([91951fc](https://github.com/ChristopherVR/ooxml/commit/91951fcbe7deab2731296755dd0d85df1a928963))
+- **xlsx:** Reactive editor state and signal components in every binding ([c9a0299](https://github.com/ChristopherVR/ooxml/commit/c9a0299cb039f2c04b811c505d5b8121c8fbb6b9))
+- **ui:** Share the Angular signal input decorator in the bindings kit ([5fb5de7](https://github.com/ChristopherVR/ooxml/commit/5fb5de78c9acd3662385ecebf8cd9346f384f0cf))
+- **xlsx:** Add collaboration, assistant and shared theme hooks ([08f1dfd](https://github.com/ChristopherVR/ooxml/commit/08f1dfd2256d08e80984a10eb1d970a5c4523f78))
+
+### Bug Fixes
+
+- **xlsx:** Preserve print titles with continuous page numbers ([465636b](https://github.com/ChristopherVR/ooxml/commit/465636b2418e0f7fc990246a214cd2111c768c7a))
+- **ui:** Let signal angular components compile ahead of time ([0b9ba95](https://github.com/ChristopherVR/ooxml/commit/0b9ba95c568a758481a7f2593e026252b0175859))
+- **xlsx:** Follow building blocks and publish untracked in Svelte ([c183512](https://github.com/ChristopherVR/ooxml/commit/c1835128712f737bb7b453f4c9ba58d0a62ad207))
+
+### Performance
+
+- **ui:** Split the angular, state and teams block helpers out ([f217641](https://github.com/ChristopherVR/ooxml/commit/f217641b22d9d93cef8d13934c5f6114af40c156))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+- Expand the excel framework guides and package readmes ([78059bd](https://github.com/ChristopherVR/ooxml/commit/78059bd7bdd14e6d5e26d744b342b9555dc423c1))
+- Document the excel editor's reactive state per framework ([587e370](https://github.com/ChristopherVR/ooxml/commit/587e370765fd670acfac12d28abd579e77bf893a))
+- **xlsx:** Say that a solid handle throws once the editor unmounts ([b7773f7](https://github.com/ChristopherVR/ooxml/commit/b7773f72c26439325074a395b6eee33fa1dd03fd))
+- **xlsx:** Document collaboration, defaults and the assistant ([3870bd4](https://github.com/ChristopherVR/ooxml/commit/3870bd4d23d38cda37b55f35982cdb2a867e1aac))
+- Describe approved edits as changes to the open file ([0e8649b](https://github.com/ChristopherVR/ooxml/commit/0e8649bdde0a8676d62eff75bcadc6161f2331a4))
+
+### Testing
+
+- **xlsx:** Allow the lazy editor to start under parallel verification ([7e57a1e](https://github.com/ChristopherVR/ooxml/commit/7e57a1e48f46acc215311b9342079107baa1f1c0))
+
+### Dependencies
+
+- **deps:** Bump the angular group with 6 updates ([e7f353e](https://github.com/ChristopherVR/ooxml/commit/e7f353ee06a8887132444975f5f19f8ebcdafdc0))
+- **deps:** Bump the angular group across 1 directory with 8 updates ([49572ad](https://github.com/ChristopherVR/ooxml/commit/49572ada61a1c0b541d73f00050406578898eaea))
+
 ## [2.3.1](https://github.com/ChristopherVR/ooxml/releases/tag/xlsx-angular-viewer@2.3.1) - 2026-12-06
 
 ### Bug Fixes

@@ -6,6 +6,22 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-viewer-mcp@2.2.0) - 2026-12-19
+
+### Features
+
+- **visio:** Run the bindings on the shared contract state and slots ([229dee8](https://github.com/ChristopherVR/ooxml/commit/229dee87a119888f2cafbbb6a38d6f001d088f7f))
+- **visio:** Add sharing, page-wide defaults and assistant hooks ([85163fc](https://github.com/ChristopherVR/ooxml/commit/85163fcf5ee459e15f59a0e76a7a665f84394f42))
+
+### Bug Fixes
+
+- **visio:** Restore the Angular decorator API and add a signals twin ([0ae2afa](https://github.com/ChristopherVR/ooxml/commit/0ae2afafaa3455d620c75c5c68e8fabe3584f71c))
+- **visio:** Ship the type declarations the packages refer to ([af10d0d](https://github.com/ChristopherVR/ooxml/commit/af10d0d2167ecd92d51f7584f358d7c8c33b37d1))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+
 ## [2.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-viewer-mcp@2.1.0) - 2026-12-05
 
 ### Documentation

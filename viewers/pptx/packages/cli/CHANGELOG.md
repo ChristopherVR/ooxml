@@ -6,6 +6,21 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.1.2](https://github.com/ChristopherVR/ooxml/releases/tag/@christophervr/pptx-viewer@3.1.2) - 2026-12-19
+
+### Bug Fixes
+
+- **pptx:** Clear the viewer's lint errors ([fe3aa14](https://github.com/ChristopherVR/ooxml/commit/fe3aa149d184ca7c82d14d2c7ec3b9c116c31cbf))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 6 updates ([129a94c](https://github.com/ChristopherVR/ooxml/commit/129a94cc493484b0e3de25768f53a3b765cb1a02))
+- **deps-dev:** Bump @types/node ([ff60ade](https://github.com/ChristopherVR/ooxml/commit/ff60adeedf93e81347beed867b40b3a00ba1bd24))
+
 ## [3.1.1](https://github.com/ChristopherVR/ooxml/releases/tag/@christophervr/pptx-viewer@3.1.1) - 2026-12-10
 
 ### Bug Fixes

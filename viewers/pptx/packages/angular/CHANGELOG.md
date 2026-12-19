@@ -6,6 +6,84 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.17.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.17.0) - 2026-12-19
+
+### Features
+
+- **ui:** Let hosts gate live assistant edits and draft in Teams ([fb4d416](https://github.com/ChristopherVR/ooxml/commit/fb4d4167bb2a455f9c374b6dfdf6977ff6052007))
+- **automation:** Apply an approved edit as a change to the open file ([15477ee](https://github.com/ChristopherVR/ooxml/commit/15477ee644bd6e90b0c1995c650c335aabc3f105))
+- **pptx:** Load shared pictures from the backing package ([58c7e27](https://github.com/ChristopherVR/ooxml/commit/58c7e27a1f118e400bc79a621347fcd53278e7af))
+- **email:** Print right-to-left text, svg drawings and noscript content ([026edae](https://github.com/ChristopherVR/ooxml/commit/026edaea8a2e4f58bd0d69c2e23ecbe46175f16c))
+- **pptx:** Change Start inside a triggered animation sequence ([4215855](https://github.com/ChristopherVR/ooxml/commit/4215855d07e33ae0a168b2872307d1ad217e1c7c))
+- **pptx:** Add Align Text to the Home paragraph group ([2536a6a](https://github.com/ChristopherVR/ooxml/commit/2536a6a6f1d9aea9175a921f615b1daf293e76c6))
+- **pptx:** Add table Select and View Gridlines to Table Layout ([1477aad](https://github.com/ChristopherVR/ooxml/commit/1477aad20c4b390a29ee799a5eaf1689d7acaf04))
+- **docx:** Add Change Picture to Picture Format ([cf1e57c](https://github.com/ChristopherVR/ooxml/commit/cf1e57c4f5cd2d1cc0bcb3a81fd4b90a1257d820))
+- **docx:** Add Compress Pictures to Picture Format ([73432b8](https://github.com/ChristopherVR/ooxml/commit/73432b84bb9cb56d6c4fcb27d1fb4395dc39e303))
+- **pptx:** Add View Color/Grayscale for the editing view ([4062738](https://github.com/ChristopherVR/ooxml/commit/4062738657af920edbcd5a264c846c297807fc27))
+- **pptx:** Add Minimum size to the Save as PDF options ([2c09b92](https://github.com/ChristopherVR/ooxml/commit/2c09b92c3e844a9174080e29e73ea15c9cdec304))
+- **pptx:** Apply Format pane edits to the whole multi-selection ([ab023e1](https://github.com/ChristopherVR/ooxml/commit/ab023e1d8c2e275f22e1afd93bf15983784c944d))
+- **pptx:** Pause and resume a show that advances on its timings ([bc8811c](https://github.com/ChristopherVR/ooxml/commit/bc8811c78ed96512eae88a88129574fe2ebf0de1))
+- **pptx:** Keep new room media in the host's file storage ([1c7ae6e](https://github.com/ChristopherVR/ooxml/commit/1c7ae6e8a2bf56fbf56d668d45143db20d8a0229))
+
+### Bug Fixes
+
+- **docx:** Lay a symbol the font lacks out on the face Word draws it in ([cde23a1](https://github.com/ChristopherVR/ooxml/commit/cde23a146b72c4f713c91b19f13e8f8479f5e039))
+- **docx:** Generate the symbol coverage table from the fonts' cmaps ([37b3b4b](https://github.com/ChristopherVR/ooxml/commit/37b3b4b9d434e5af948b57db782486a479c24906))
+- **pptx:** Tile embedded BMP slide backgrounds in SVG exports ([d96f485](https://github.com/ChristopherVR/ooxml/commit/d96f4857f549329725d9197cd0feb677e84cb523))
+- **docx:** Match short day-period field pictures in Word ([07992b1](https://github.com/ChristopherVR/ooxml/commit/07992b100ca664111a85119867434c29dd0c488b))
+- **docx:** Size JPEG picture bullets from EXIF density ([c367e1f](https://github.com/ChristopherVR/ooxml/commit/c367e1f7a15a3caa7289cbbe67c0e5b8ed96d1ec))
+- **pptx:** Hide the outline editing hint on a read-only deck ([9e0223c](https://github.com/ChristopherVR/ooxml/commit/9e0223c980d4b1e71891504444db3af75f3f6f77))
+- **pptx:** Draw the laser pointer as a fixed-size round dot ([37e4437](https://github.com/ChristopherVR/ooxml/commit/37e443722f2a39f630e96769ed9fbbe0bbe6ae46))
+- **pptx:** Make the audience window a mirror without show controls ([5b8a094](https://github.com/ChristopherVR/ooxml/commit/5b8a094518dd870ec9dbfd2fbbd6d568896fca17))
+- **pptx:** Gate the more-options menu and sorter copy on the host ([135a9b8](https://github.com/ChristopherVR/ooxml/commit/135a9b881bfa93d5402388287c1795775dbed395))
+- **pptx:** Mirror presenter ink over the slide in every binding ([cc10d43](https://github.com/ChristopherVR/ooxml/commit/cc10d4399ccbb4e394aecf99faf39924e64a9f5c))
+- **pptx:** Follow a broadcast by one rule in every binding ([d1f5770](https://github.com/ChristopherVR/ooxml/commit/d1f5770284320ff3fa1ae4bf31ba0fc7ee389240))
+- **pptx:** Gate file info cards and sorter copy on edit and copy state ([668ec76](https://github.com/ChristopherVR/ooxml/commit/668ec761adf2fb5ef439b4b6496383e8656f7aaa))
+- **pptx:** Let the phone presenter console draw in every binding ([aa75cbe](https://github.com/ChristopherVR/ooxml/commit/aa75cbef2b0026b0c5e724f1724cf685b91160cf))
+- **pptx:** Clear the viewer's lint errors ([fe3aa14](https://github.com/ChristopherVR/ooxml/commit/fe3aa149d184ca7c82d14d2c7ec3b9c116c31cbf))
+- **pptx:** Fit the presenter slide to a phone screen in every binding ([a41b838](https://github.com/ChristopherVR/ooxml/commit/a41b8386791cf7a6e9eae388180b65f6b08d88a9))
+- **pptx:** Open the audience window on the presenter's slide ([a03a76e](https://github.com/ChristopherVR/ooxml/commit/a03a76e9c655def9490464beb009a1e3b9281179))
+- **pptx:** Fold the slide show toolbar into a more panel on phones ([c459474](https://github.com/ChristopherVR/ooxml/commit/c459474fdbb9fa626d3b8ff5d898b2989b04e2cc))
+- **pptx:** Keep new media names distinct from mixed-case media parts ([bd03edf](https://github.com/ChristopherVR/ooxml/commit/bd03edf224cf8892f432ce109e17c0f6b42d274d))
+- **pptx:** Drop the old picture's paths when an image is replaced ([216dd99](https://github.com/ChristopherVR/ooxml/commit/216dd99f5a14c7f806f0b8eaca9535a073106b4e))
+- **pptx:** Save the background picture of a slide from another deck ([ad82a0c](https://github.com/ChristopherVR/ooxml/commit/ad82a0c05b3143e7bafedb092d9244fa69876d43))
+- **pptx:** Show a notice when PDF export cannot save ([c550747](https://github.com/ChristopherVR/ooxml/commit/c550747a5282938ee48ff006a66cc0de505335d8))
+- **drawingml:** Keep colour, orientation and profile when compressing ([2b8e9af](https://github.com/ChristopherVR/ooxml/commit/2b8e9af74fcc5efad11a8957213c4f15f9d17a45))
+- **docx:** Keep changed, copied and protected pictures safe to save ([eea2a65](https://github.com/ChristopherVR/ooxml/commit/eea2a65e2886d772c44c9a0b8f5f6e8efe3da007))
+- **drawingml:** Delete the cropped areas of turned photos ([6b53fba](https://github.com/ChristopherVR/ooxml/commit/6b53fba2e7d2158d4b11ded5b49bfa180cb3588f))
+- **pptx:** Drop :has() from the Color/Grayscale view style ([bb17dcd](https://github.com/ChristopherVR/ooxml/commit/bb17dcd3af13a4e012e485a0a560d17f00eda841))
+- **pptx:** Evaluate Format pane multi-selection edits per element ([02d0e55](https://github.com/ChristopherVR/ooxml/commit/02d0e550b8137abcf03ce8bc18ab43d5ddc8bc66))
+- **pptx:** Plan Format pane edits alike for every selected element ([b6da5e8](https://github.com/ChristopherVR/ooxml/commit/b6da5e8dd88aaac27d25fe6e6ba0a27caa75ca3e))
+- **pptx:** Save alignment and spacing a paragraph declares itself ([506b6f4](https://github.com/ChristopherVR/ooxml/commit/506b6f41de7fc7d18e48d601c915121aac6869d6))
+- **ui:** Keep typed PowerPoint text when formatting mid-edit ([d907a2d](https://github.com/ChristopherVR/ooxml/commit/d907a2d5865a701cc5424f15707090b8f1ce15a4))
+- **pptx:** Save only the edited keys on a selected paragraph ([ce09df2](https://github.com/ChristopherVR/ooxml/commit/ce09df2c8c0ff51eae1b323cb787b7c727ae1eed))
+- **ui:** Keep open PowerPoint text in step with the model ([6c75fe5](https://github.com/ChristopherVR/ooxml/commit/6c75fe57d69c5bcff98feeb1ac42d4c2ddbd79ee))
+- **ui:** Keep PowerPoint formats and text on the box they were made in ([9108fa5](https://github.com/ChristopherVR/ooxml/commit/9108fa503f6a9de4b859f8b55cb42eeb461242bb))
+- **ui:** Keep a bulleted box open when typing follows a format ([67d18e9](https://github.com/ChristopherVR/ooxml/commit/67d18e939c6b82ef48dc4dc5cc615b75c73a4943))
+- **pptx:** Stop a stated placeholder transform inheriting rotation ([ea6005c](https://github.com/ChristopherVR/ooxml/commit/ea6005c561643e49e09f5db4c495fcde51866d10))
+- **pptx:** Morph layout and master shapes in React and Vanilla ([4df77fb](https://github.com/ChristopherVR/ooxml/commit/4df77fb4b090588db0b0a88cf9f5999628fafc9c))
+- **pptx:** Keep data URLs a room already holds as text ([c0407d5](https://github.com/ChristopherVR/ooxml/commit/c0407d58a2e1cf6eb5201386c33cdda519f7fd8e))
+- **pptx:** Never re-share room media read from host storage ([5f713a4](https://github.com/ChristopherVR/ooxml/commit/5f713a4f7806450d4157e5c5ac38cb6df28307e3))
+
+### Performance
+
+- **drawingml:** Share one PNG writer and load picture metadata lazily ([c9c1834](https://github.com/ChristopherVR/ooxml/commit/c9c1834bafcaac181776579653cc6c9a619bb627))
+
+### Documentation
+
+- Move area guidance into nested AGENTS.md files ([a641a2d](https://github.com/ChristopherVR/ooxml/commit/a641a2dd1030838f1bc50752dda7184d10684945))
+
+### Testing
+
+- **pptx:** Verify the documented Narrow table cell margins ([1e8a10c](https://github.com/ChristopherVR/ooxml/commit/1e8a10ceb584a97e56d70827de2bddf8f4d1d5ef))
+- **pptx:** Match the angular outline hint across formatter line breaks ([a71a8a5](https://github.com/ChristopherVR/ooxml/commit/a71a8a539414890998bc8490857460b4fb0b2848))
+- **pptx:** Cover the laser dot, audience window and more-actions gates ([891b19a](https://github.com/ChristopherVR/ooxml/commit/891b19a7245a1a637e6f6c8576d8b52f485ef0e6))
+- **pptx:** Pin what each Save as PDF option writes ([24954dc](https://github.com/ChristopherVR/ooxml/commit/24954dc36cfbea3c18ae97c0da5a501aa38724dd))
+
+### Styling
+
+- Format the files oxfmt reports ([7c2e1c5](https://github.com/ChristopherVR/ooxml/commit/7c2e1c582d4749f241831ab18ee61d1c03461a0d))
+
 ## [5.16.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.16.0) - 2026-12-17
 
 ### Features

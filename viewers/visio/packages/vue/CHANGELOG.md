@@ -6,6 +6,32 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.4.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-vue-viewer@2.4.0) - 2026-12-19
+
+### Features
+
+- **visio:** Add dirty and mode events, theme props and action states ([5620206](https://github.com/ChristopherVR/ooxml/commit/5620206f0c9d530952595a82221ee260c60d3dfb))
+- **visio:** Run the bindings on the shared contract state and slots ([229dee8](https://github.com/ChristopherVR/ooxml/commit/229dee87a119888f2cafbbb6a38d6f001d088f7f))
+- **visio:** Add sharing, page-wide defaults and assistant hooks ([85163fc](https://github.com/ChristopherVR/ooxml/commit/85163fcf5ee459e15f59a0e76a7a665f84394f42))
+
+### Bug Fixes
+
+- **ui:** Render the Solid binding host without a trailing class space ([0f624c9](https://github.com/ChristopherVR/ooxml/commit/0f624c941dc577fd68e930e08aaca0ecc0379978))
+- **visio:** Restore the Angular decorator API and add a signals twin ([0ae2afa](https://github.com/ChristopherVR/ooxml/commit/0ae2afafaa3455d620c75c5c68e8fabe3584f71c))
+- **ui:** Let signal angular components compile ahead of time ([0b9ba95](https://github.com/ChristopherVR/ooxml/commit/0b9ba95c568a758481a7f2593e026252b0175859))
+- **visio:** Ship the type declarations the packages refer to ([af10d0d](https://github.com/ChristopherVR/ooxml/commit/af10d0d2167ecd92d51f7584f358d7c8c33b37d1))
+- **visio:** Publish untracked in Svelte and track assistant options ([4fd146b](https://github.com/ChristopherVR/ooxml/commit/4fd146ba0b3067e40c3758c3e23f4490596b5082))
+
+### Performance
+
+- **ui:** Split the angular, state and teams block helpers out ([f217641](https://github.com/ChristopherVR/ooxml/commit/f217641b22d9d93cef8d13934c5f6114af40c156))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+- Expand the Visio framework guides and package READMEs ([04c4dce](https://github.com/ChristopherVR/ooxml/commit/04c4dce994bbb84995a4f4bc343db081de1ec612))
+- **visio:** Document collaboration, defaults and the assistant ([3775aa7](https://github.com/ChristopherVR/ooxml/commit/3775aa7d1d37f107bb8604d7b49f02eff197e5c5))
+
 ## [2.3.1](https://github.com/ChristopherVR/ooxml/releases/tag/visio-vue-viewer@2.3.1) - 2026-12-16
 
 ### Dependencies
