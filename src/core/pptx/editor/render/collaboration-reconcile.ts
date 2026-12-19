@@ -341,19 +341,21 @@ export function reconcileSlidesInYDoc(
 ): void {
 	const assets = getAssetsMap(ydoc);
 	const media = collaborationMedia(ydoc);
-	const shared = collectSharedMedia(() =>
-		ydoc.transact(() => {
-			const arr = ydoc.getArray(YDOC_SLIDES_KEY);
-			reconcileYArrayById<PptxSlide>(arr, slides, {
-				idOf: (slide) => (typeof slide.id === 'string' ? slide.id : undefined),
-				create: (slide) => {
-					const map = factories.createMap();
-					writeSlideToYMap(slide, map, factories, assets, media);
-					return map;
-				},
-				update: (map, slide) => reconcileSlideYMap(map, slide, factories, assets, media),
-			});
-		}, origin),
+	const shared = collectSharedMedia(
+		() =>
+			ydoc.transact(() => {
+				const arr = ydoc.getArray(YDOC_SLIDES_KEY);
+				reconcileYArrayById<PptxSlide>(arr, slides, {
+					idOf: (slide) => (typeof slide.id === 'string' ? slide.id : undefined),
+					create: (slide) => {
+						const map = factories.createMap();
+						writeSlideToYMap(slide, map, factories, assets, media);
+						return map;
+					},
+					update: (map, slide) => reconcileSlideYMap(map, slide, factories, assets, media),
+				});
+			}, origin),
+		media.dataUrlSharing(),
 	);
 	void media.upload(shared, origin);
 }

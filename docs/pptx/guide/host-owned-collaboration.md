@@ -218,6 +218,37 @@ or synchronization for every deck-level field. Validate those workflows separate
 before exposing them in a collaborative product. A native PowerPoint reopen is also
 a separate fidelity check from two browser peers converging.
 
+### Media in the host's storage {#host-stored-media}
+
+A host that already stores files can keep new pictures and media out of the room. Configure the
+room's document before the viewer writes to it:
+
+```ts
+import { configureCollaborationMedia } from 'ooxml-core/pptx/editor/render/collaboration-sync';
+
+configureCollaborationMedia(doc, {
+	// Called once per new file this page shares. Return the reference to keep, or
+	// undefined to put the bytes in the room as before.
+	storeMedia: async ({ bytes, type }) => (await uploadFile(bytes, type)).id,
+	// Called on every participant that shows the file. The reference comes from the room:
+	// check that this user may read it.
+	loadMedia: async (reference) =>
+		new Uint8Array(await (await downloadFile(reference)).arrayBuffer()),
+	// Optional: show read media through data: URLs, for a content security policy that does not
+	// let the page read its own blob: URLs back (saving the deck reads them).
+	preferDataUrls: true,
+});
+```
+
+The room then holds `{ t: <MIME type>, r: <reference>, n: <size> }` for each new file instead of
+its bytes, and the reference does not count toward the room's media budget. With `storeMedia`
+set, a picture inserted from a `data:` URL is shared as a media token too, instead of as its
+base64 text on the slide. A `data:` URL the room already holds as text stays as it is. A participant draws the file once its `loadMedia` returns the bytes;
+until then, and when the read fails, the slide keeps the token and draws nothing. A failed read
+is not retried until the participant joins again. If `storeMedia` rejects or returns nothing,
+the bytes go in the room as before. A participant without `loadMedia` does not draw the file; one with an
+older version reports it as withheld (`COLLABORATION_MEDIA_WITHHELD`). Give every participant the same `loadMedia`.
+
 ## Trying the demos
 
 Start the demo relay (`bun run collab`) and a framework demo, then open:

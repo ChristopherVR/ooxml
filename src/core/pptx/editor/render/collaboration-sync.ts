@@ -577,18 +577,20 @@ export function writeSlidesToYDoc(
 ): void {
 	const assets = getAssetsMap(ydoc);
 	const media = collaborationMedia(ydoc);
-	const shared = collectSharedMedia(() =>
-		ydoc.transact(() => {
-			const arr = ydoc.getArray(YDOC_SLIDES_KEY);
-			if (arr.length > 0) {
-				arr.delete(0, arr.length);
-			}
-			for (const slide of slides) {
-				const ymap = factories.createMap();
-				writeSlideToYMap(slide, ymap, factories, assets, media);
-				arr.push([ymap]);
-			}
-		}, origin),
+	const shared = collectSharedMedia(
+		() =>
+			ydoc.transact(() => {
+				const arr = ydoc.getArray(YDOC_SLIDES_KEY);
+				if (arr.length > 0) {
+					arr.delete(0, arr.length);
+				}
+				for (const slide of slides) {
+					const ymap = factories.createMap();
+					writeSlideToYMap(slide, ymap, factories, assets, media);
+					arr.push([ymap]);
+				}
+			}, origin),
+		media.dataUrlSharing(),
 	);
 	void media.upload(shared, origin);
 }
