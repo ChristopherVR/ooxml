@@ -1,3 +1,5 @@
+import { MAX_ZOOM, MIN_ZOOM } from './viewer-touch-math';
+
 /**
  * Visio's status bar on the shared `office-ui-status-bar`: Page n of m, the selection's Width,
  * Height and Angle, and the drawing language on the left; Presentation Mode and the shared zoom
@@ -28,6 +30,8 @@ export function createStatusBar(doc: Document): HTMLElement {
 	zoom.setAttribute('label', 'Canvas zoom');
 	zoom.setAttribute('fit', 'Fit page to current window');
 	zoom.setAttribute('value', '100');
+	zoom.setAttribute('min', String(MIN_ZOOM * 100));
+	zoom.setAttribute('max', String(MAX_ZOOM * 100));
 	// Visio's view switch beside the zoom slider; ViewerPresentation enables and handles it.
 	const presentation = doc.createElement('office-ui-button');
 	presentation.slot = 'end';

@@ -254,6 +254,25 @@
 	background: #fff;
 	box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
 }
+.pan-zoom-controls {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 32px;
+	padding: 2px 8px;
+	border-top: 1px solid var(--_vv-border);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+.pan-zoom-controls input {
+	flex: 1;
+	min-width: 0;
+	accent-color: var(--_vv-accent);
+}
+.pan-zoom-controls span {
+	min-width: 4ch;
+	text-align: end;
+}
 .pan-zoom-frame {
 	fill: rgb(220 38 38 / 8%);
 	stroke: #dc2626;

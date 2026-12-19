@@ -61,6 +61,29 @@ describe('Visio Pan & Zoom window', () => {
 		viewer.destroy();
 	});
 
+	it('uses the same zoom as the drawing and status bar in both directions', () => {
+		const { viewer, root, press } = setup();
+		openRibbonTab(root, 'view');
+		openRibbonMenu(root, 'task-panes');
+		press('pan-zoom');
+		const slider = root.querySelector<HTMLInputElement>('.pan-zoom input[type="range"]')!;
+		const status = root.querySelector<HTMLElement & { value: number }>('.status .zoom-controls')!;
+		expect(slider.value).toBe('100');
+
+		viewer.element.controller.setZoom(8);
+		expect(slider.value).toBe('800');
+		expect(slider.getAttribute('aria-valuetext')).toBe('800%');
+		expect(status.value).toBe(800);
+
+		slider.value = '175';
+		slider.dispatchEvent(new Event('input', { bubbles: true }));
+		slider.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(viewer.element.controller.state.zoom).toBe(1.75);
+		expect(slider.getAttribute('aria-valuetext')).toBe('175%');
+		expect(status.value).toBe(175);
+		viewer.destroy();
+	});
+
 	it('pans the drawing window with the arrow keys', () => {
 		const { viewer, root, press } = setup();
 		const viewport = root.querySelector<HTMLElement>('.viewport')!;

@@ -41,3 +41,34 @@ test('Pan & Zoom outlines the visible area and pans the drawing window', async (
 	await window.getByRole('button', { name: 'Close Pan & Zoom' }).click();
 	await expect(window).toBeHidden();
 });
+
+for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid']) {
+	test(`Pan & Zoom slider follows and changes the drawing zoom (${framework})`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await openDemo(
+			page,
+			framework === 'vanilla' ? '/demo/?sample=1' : `/demo-${framework}/?sample=1`,
+		);
+		const viewer = page.locator('visio-viewer');
+		const paper = viewer.locator('svg.paper');
+		await expect(paper).toHaveCount(1);
+		await zoomPreset(viewer, 200);
+		await taskPane(viewer, 'Pan & Zoom');
+		const pane = viewer.getByRole('region', { name: 'Pan & Zoom' });
+		const slider = pane.getByRole('slider', { name: 'Pan & Zoom level' });
+		const status = viewer.locator('.status .zoom-controls output');
+		await expect(slider).toHaveAttribute('aria-valuetext', '200%');
+		const before = (await paper.boundingBox())!.width;
+
+		await slider.press('ArrowRight');
+		await expect(status).toHaveText('201%');
+		await expect(slider).toHaveAttribute('aria-valuetext', '201%');
+		await expect.poll(async () => (await paper.boundingBox())!.width).toBeGreaterThan(before);
+
+		await zoomPreset(viewer, 100);
+		await expect(slider).toHaveValue('100');
+		await expect(status).toHaveText('100%');
+	});
+}

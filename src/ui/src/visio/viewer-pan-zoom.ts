@@ -1,4 +1,5 @@
 import type { ViewerController } from './controller';
+import { MAX_ZOOM, MIN_ZOOM } from './viewer-touch-math';
 import type { ViewerZoomGesture } from './viewer-zoom-gesture';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -28,7 +29,17 @@ export function createPanZoom(doc: Document): HTMLElement {
 		'aria-label',
 		'Page overview. Click or drag to pan; arrow keys move the view; Ctrl and the mouse wheel zoom.',
 	);
-	pane.append(heading, view);
+	const controls = doc.createElement('div');
+	controls.className = 'pan-zoom-controls';
+	const slider = doc.createElement('input');
+	slider.type = 'range';
+	slider.min = String(MIN_ZOOM * 100);
+	slider.max = String(MAX_ZOOM * 100);
+	slider.setAttribute('aria-label', 'Pan & Zoom level');
+	const value = doc.createElement('span');
+	value.setAttribute('aria-hidden', 'true');
+	controls.append(slider, value);
+	pane.append(heading, view, controls);
 	return pane;
 }
 
@@ -39,6 +50,8 @@ export function createPanZoom(doc: Document): HTMLElement {
 export class ViewerPanZoom {
 	readonly #pane: HTMLElement;
 	readonly #view: HTMLElement;
+	readonly #slider: HTMLInputElement;
+	readonly #value: HTMLElement;
 	#paper: Element | null = null;
 	#frame: SVGRectElement | null = null;
 	#raf = 0;
@@ -51,6 +64,8 @@ export class ViewerPanZoom {
 	) {
 		this.#pane = root.querySelector('.pan-zoom')!;
 		this.#view = this.#pane.querySelector('.pan-zoom-view')!;
+		this.#slider = this.#pane.querySelector('.pan-zoom-controls input')!;
+		this.#value = this.#pane.querySelector('.pan-zoom-controls span')!;
 	}
 	get open(): boolean {
 		return !this.#pane.hidden;
@@ -85,6 +100,12 @@ export class ViewerPanZoom {
 			},
 			options,
 		);
+		this.#slider.addEventListener(
+			'input',
+			() => this.zoom.zoomTo(this.#slider.valueAsNumber / 100),
+			options,
+		);
+		this.#slider.addEventListener('change', () => this.zoom.settle(), options);
 		this.viewport.addEventListener('scroll', () => this.#schedule(), { ...options, passive: true });
 		let dragging = false;
 		const panTo = (event: PointerEvent) => {
@@ -175,6 +196,14 @@ export class ViewerPanZoom {
 		if (!this.open) return;
 		const paper = this.viewport.querySelector('svg.paper');
 		const page = this.#page();
+		const percent = Math.round(this.zoom.zoom * 100);
+		const value = `${percent}%`;
+		this.#slider.disabled = !page;
+		if (this.#slider.valueAsNumber !== percent) this.#slider.valueAsNumber = percent;
+		if (this.#value.textContent !== value) {
+			this.#value.textContent = value;
+			this.#slider.setAttribute('aria-valuetext', value);
+		}
 		if (!paper || !page) {
 			this.#view.replaceChildren();
 			this.#paper = null;

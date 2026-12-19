@@ -537,14 +537,15 @@ export class VisioViewerElement extends BaseElement {
 		);
 		this.#chrome = new ViewerChrome(this.#root, this.controller);
 		const zoom = this.#pointer.zoom;
-		zoom.onPreview = (value) => {
-			this.#zoomSlider.value = Math.round(value * 100);
-			// The rotation handle sits over the drawing window, not on the scaled paper.
-			this.#rotationHandle.render(this.controller.state);
-		};
 		this.#panZoom = new ViewerPanZoom(this.#root, this.#viewport, this.controller, zoom, (open) =>
 			this.#checkCommand('pan-zoom', open),
 		);
+		zoom.onPreview = (value) => {
+			this.#zoomSlider.value = Math.round(value * 100);
+			this.#panZoom.render();
+			// The rotation handle sits over the drawing window, not on the scaled paper.
+			this.#rotationHandle.render(this.controller.state);
+		};
 		this.#inlineSize = new ViewerInlineSize(this.#root, this.controller);
 		this.#sizePosition = new ViewerSizePosition(this.#root, this.controller, (open) =>
 			this.#checkCommand('size-position', open),
