@@ -26,6 +26,23 @@ function setup() {
 }
 
 describe('find and replace dialog', () => {
+	it('switches replacement controls with the arrow keys on the tab strip', () => {
+		const ctx = setup();
+		void ctx.dialogs.open('find-replace');
+		const dialog = dialogEl(ctx, 'find-replace');
+		const find = dialog.querySelector<HTMLButtonElement>('[data-tab="find"]')!;
+		const replace = dialog.querySelector<HTMLButtonElement>('[data-tab="replace"]')!;
+		const replaceRow = inputByLabel(dialog, 'Replace with:').closest('label')!;
+		find.focus();
+		pressKey(find, 'ArrowRight');
+		expect(replace.getAttribute('aria-selected')).toBe('true');
+		expect(replaceRow.hidden).toBe(false);
+		expect(ctx.root.activeElement).toBe(replace);
+		pressKey(replace, 'ArrowLeft');
+		expect(replaceRow.hidden).toBe(true);
+		expect(ctx.root.activeElement).toBe(find);
+	});
+
 	it('orders matches after the active cell, wrapping', () => {
 		const m = (sheet: number, row: number, col: number) => ({ sheet, row, col, text: '' });
 		expect(
@@ -164,7 +181,15 @@ describe('find and replace dialog', () => {
 			'[data-tab="replace"]',
 		)!;
 		expect(tab.disabled).toBe(true);
-		expect(tab.getAttribute('aria-selected')).toBe('false');
+		const find = dialogEl(ctx, 'find-replace').querySelector<HTMLButtonElement>(
+			'[data-tab="find"]',
+		)!;
+		find.focus();
+		for (const key of ['ArrowRight', 'ArrowLeft']) {
+			pressKey(find, key);
+			expect(tab.getAttribute('aria-selected')).toBe('false');
+			expect(ctx.root.activeElement).toBe(find);
+		}
 	});
 
 	it('Escape closes without changes', async () => {

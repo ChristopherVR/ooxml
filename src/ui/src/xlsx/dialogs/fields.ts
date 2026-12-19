@@ -1,5 +1,6 @@
 // Small DOM builders for dialog forms. Every label is an English key translated through ctx.t.
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
+import { nextEnabledIndex } from '../../menu/menu-model';
 
 type El = HTMLElement;
 
@@ -278,10 +279,11 @@ export function tabs(
 			const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
 			if (!delta) return;
 			event.preventDefault();
-			const next = pages[(i + delta + pages.length) % pages.length];
-			if (!next) return;
-			show(next.id);
-			buttons[pages.indexOf(next)]?.focus();
+			const next = buttons[nextEnabledIndex(buttons, i, delta)];
+			if (!next || next === b) return;
+			// Use the same activation path as a pointer click, including dialog-specific controls.
+			next.click();
+			next.focus();
 		});
 		buttons.push(b);
 		list.append(b);
