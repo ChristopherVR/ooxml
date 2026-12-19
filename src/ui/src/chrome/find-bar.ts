@@ -106,8 +106,7 @@ export class OfficeUiFindBar extends OfficeElement {
 		this.replaceAllDisabled = false;
 		this.error = '';
 		this.addEventListener('keydown', (event) => {
-			if (present(this.replaceMode) && event.key === 'Escape' && !event.defaultPrevented)
-				this.onKey(event);
+			if (event.key === 'Escape' && !event.defaultPrevented) this.onKey(event);
 		});
 	}
 
@@ -149,6 +148,7 @@ export class OfficeUiFindBar extends OfficeElement {
 			if (this.value) {
 				this.value = '';
 				this.fire('office-find-input', { query: '' });
+				if (!present(this.replaceMode)) this.input?.focus();
 			} else this.close();
 		}
 	}

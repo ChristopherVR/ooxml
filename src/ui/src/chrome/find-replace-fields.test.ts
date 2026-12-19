@@ -102,3 +102,35 @@ it('renders errors as text and keeps query navigation separate from replacement 
 	expect(root.querySelector('[role="alert"]')!.textContent).toBe('<script>bad</script>');
 	expect(root.querySelector('script')).toBeNull();
 });
+
+it('clears and closes ordinary Find from its navigation and close buttons', async () => {
+	const { bar, root } = await setup(false);
+	const events: string[] = [];
+	bar.addEventListener('office-find-input', (event) => {
+		events.push((event as CustomEvent<{ query: string }>).detail.query);
+		bar.navigationDisabled = true;
+	});
+	bar.addEventListener('office-find-close', () => events.push('closed'));
+	bar.value = 'diagram';
+	await bar.updateComplete;
+	const next = root.querySelector<HTMLButtonElement>('[data-action="next"]')!;
+	const close = root.querySelector<HTMLButtonElement>('[data-action="close"]')!;
+	const escape = () =>
+		new KeyboardEvent('keydown', {
+			key: 'Escape',
+			bubbles: true,
+			composed: true,
+			cancelable: true,
+		});
+	next.focus();
+	next.dispatchEvent(escape());
+	await bar.updateComplete;
+	expect(events).toEqual(['']);
+	expect(bar.open).toBe(true);
+	expect(next.disabled).toBe(true);
+	expect(root.activeElement).toBe(root.querySelector('input'));
+	close.focus();
+	close.dispatchEvent(escape());
+	expect(events).toEqual(['', 'closed']);
+	expect(bar.open).toBe(false);
+});

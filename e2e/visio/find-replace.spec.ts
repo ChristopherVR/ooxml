@@ -40,6 +40,32 @@ async function selectAll(viewer: Locator) {
 }
 
 for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid']) {
+	test(`${framework}: Escape clears and closes ordinary Find from its buttons`, async ({
+		page,
+	}) => {
+		await openDemo(
+			page,
+			framework === 'vanilla' ? '/demo/?sample=1' : `/demo-${framework}/?sample=1`,
+		);
+		const viewer = page.locator('visio-viewer'),
+			viewport = viewer.locator('.viewport'),
+			bar = viewer.locator('office-ui-find-bar'),
+			query = bar.getByRole('searchbox'),
+			next = bar.getByRole('button', { name: 'Next matching shape', exact: true });
+		await viewport.focus();
+		await page.keyboard.press('ControlOrMeta+f');
+		await query.fill('Start with an idea');
+		await expect(next).toBeEnabled();
+		await next.focus();
+		await page.keyboard.press('Escape');
+		await expect(query).toHaveValue('');
+		await expect(next).toBeDisabled();
+		await expect(query).toBeFocused();
+		await bar.locator('[data-action="close"]').focus();
+		await page.keyboard.press('Escape');
+		await expect(bar).not.toBeVisible();
+		await expect(viewport).toBeFocused();
+	});
 	test(`${framework}: literal Find and Replace retains scoped intent and atomic source history`, async ({
 		page,
 	}) => {
