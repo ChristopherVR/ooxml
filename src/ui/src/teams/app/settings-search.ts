@@ -53,23 +53,32 @@ const TOPICS: readonly {
 export const categoryLabel = (category: SettingsCategory, i18n: TeamsI18n): string =>
 	i18n.t(SETTINGS_CATEGORIES.find(([id]) => id === category)![1]);
 
+// Search accepts ordinary keyboards without changing the localized labels or non-Latin text.
+function searchKey(text: string, locale: TeamsI18n['locale']): string {
+	return text
+		.toLocaleLowerCase(locale)
+		.normalize('NFD')
+		.replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+		.normalize('NFC');
+}
+
 export function settingsSearch(
 	query: string,
 	select: (topic: SettingTopic) => void,
 	i18n: TeamsI18n = teamsI18n(),
 ) {
 	const { t } = i18n;
-	const words = query.trim().toLocaleLowerCase(i18n.locale).split(/\s+/u);
+	const words = searchKey(query.trim(), i18n.locale).split(/\s+/u);
 	const topics: SettingTopic[] = TOPICS.map((topic) => ({
 		category: topic.category,
 		title: t(topic.title),
 		description: t(topic.description),
 	}));
 	const matches = topics.filter((topic) => {
-		const text =
-			`${categoryLabel(topic.category, i18n)} ${topic.title} ${topic.description}`.toLocaleLowerCase(
-				i18n.locale,
-			);
+		const text = searchKey(
+			`${categoryLabel(topic.category, i18n)} ${topic.title} ${topic.description}`,
+			i18n.locale,
+		);
 		return words.every((word) => text.includes(word));
 	});
 	return html`<section class="settings-results" aria-label=${t('settings.resultsLabel')}>

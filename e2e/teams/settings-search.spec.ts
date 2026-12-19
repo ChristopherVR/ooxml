@@ -91,3 +91,23 @@ test('finds working settings and saves app labels per user and workspace', async
 	});
 	await expect(rail).not.toHaveAttribute('hide-labels');
 });
+
+test('finds accented French settings without requiring accents on the keyboard', async ({
+	page,
+}) => {
+	await page.goto(`/?local=1&name=Ada&room=settings-search-fr-${Date.now()}&locale=fr`);
+	await page.getByRole('button', { name: 'Paramètres et plus', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Paramètres', exact: true }).click();
+	const search = page.getByRole('searchbox', {
+		name: 'Rechercher dans les paramètres',
+		exact: true,
+	});
+	const result = page.getByRole('button', { name: /^Thème Apparence/ });
+	for (const query of ['THEME', 'Thème']) {
+		await search.fill(query);
+		await expect(result).toBeVisible();
+	}
+	await result.press('Enter');
+	await expect(page.getByRole('heading', { name: 'Thème', exact: true })).toBeFocused();
+	await expect(search).toHaveValue('');
+});
