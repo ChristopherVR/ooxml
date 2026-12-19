@@ -66,19 +66,18 @@ export interface ViewportHandlers {
 const keyBuffer = createPresentationKeyBuffer();
 
 /**
- * Resolve one key against PowerPoint's slide-show map and perform it. Returns
- * true when the key was consumed.
+ * Resolve one key against PowerPoint's slide-show map and perform it.
  */
-function handleShowKey(event: KeyboardEvent, deps: ViewportHandlersDeps): boolean {
+function handleShowKey(event: KeyboardEvent, deps: ViewportHandlersDeps): void {
 	// An audience display mirrors the presenter's screen. If its own keyboard
 	// navigated, a stray key moved it off the presenter's slide and the next
 	// snapshot yanked it back, which reads as the display refusing to advance.
 	if (!acceptsPresentationInput()) {
-		return false;
+		return;
 	}
 	const mapped = mapPresentationKey(event, keyBuffer);
 	if (mapped.action === 'none') {
-		return false;
+		return;
 	}
 	event.preventDefault();
 
@@ -87,7 +86,7 @@ function handleShowKey(event: KeyboardEvent, deps: ViewportHandlersDeps): boolea
 			// An advance first steps through the current slide's element-animation
 			// builds; only once they are exhausted does the slide itself advance.
 			deps.presentation.advance();
-			return true;
+			return;
 		case 'previous':
 			// `retreat()` owns the end screen and the replay of a slide entered
 			// backward; only when it declines does the show leave the slide.
@@ -96,53 +95,50 @@ function handleShowKey(event: KeyboardEvent, deps: ViewportHandlersDeps): boolea
 				// going back exactly as it is going forward.
 				deps.presentation.previousSlide();
 			}
-			return true;
+			return;
 		case 'first':
 			deps.presentation.firstSlide();
-			return true;
+			return;
 		case 'last':
 			deps.presentation.lastSlide();
-			return true;
+			return;
 		case 'goto': {
 			const index = mapped.slideNumber - 1;
 			if (index >= 0 && index < deps.viewer.slideCount) {
 				deps.viewer.goTo(index);
 			}
-			return true;
+			return;
 		}
 		case 'end':
 			deps.onEndShow?.();
-			return true;
+			return;
 		case 'pointerTool':
 			// PowerPoint's Ctrl+A "arrow" is the plain pointer: no active tool.
 			deps.setPointerTool?.(mapped.tool === 'arrow' ? 'none' : mapped.tool);
-			return true;
+			return;
 		case 'eraseAnnotations':
 			deps.eraseAnnotations?.();
-			return true;
+			return;
 		case 'toggleInkMarkup':
 			deps.toggleInkMarkup?.();
-			return true;
+			return;
 		case 'toggleBlackScreen':
 			deps.toggleBlank?.('black');
-			return true;
+			return;
 		case 'toggleWhiteScreen':
 			deps.toggleBlank?.('white');
-			return true;
+			return;
 		case 'toggleSubtitles':
 			deps.toggleSubtitles?.();
-			return true;
-		// Both resolved in the shared map and were then dropped: `handleShowKey`
-		// returned true for them via its `default`, so the show consumed the key
-		// (after `preventDefault()`) and did nothing at all.
+			return;
 		case 'toggleChrome':
 			deps.toggleChrome?.();
-			return true;
+			return;
 		case 'showAllSlides':
 			deps.showAllSlides?.();
-			return true;
+			return;
 		default:
-			return true;
+			return;
 	}
 }
 
@@ -237,10 +233,10 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 					return;
 				}
 			}
-			// A running show takes PowerPoint's full shortcut set. Outside one only
-			// the arrows/paging keys navigate: the bare-letter commands (N, P, B, W,
-			// E) belong to the show and would hijack typing in the editor.
-			if (deps.viewer.isFullscreen && handleShowKey(event, deps)) {
+			// A running show uses only its own map. An unclaimed chord must not
+			// fall through to editor navigation, which looks at the key alone.
+			if (deps.viewer.isFullscreen) {
+				handleShowKey(event, deps);
 				return;
 			}
 			// A field owns what is typed into it: Space is a space there, and the arrows, Home, End

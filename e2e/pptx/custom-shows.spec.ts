@@ -81,6 +81,25 @@ async function visibleTitle(page: Page): Promise<string> {
 	return 'none';
 }
 
+async function pressMediaChord(page: Page, key: 'PageDown' | 'PageUp'): Promise<void> {
+	const wasPrevented = await page.evaluateHandle((target) => {
+		let pressed: KeyboardEvent | undefined;
+		const capture = (event: KeyboardEvent) => {
+			if (event.key !== target) return;
+			window.removeEventListener('keydown', capture, true);
+			pressed = event;
+		};
+		window.addEventListener('keydown', capture, true);
+		return () => pressed?.defaultPrevented;
+	}, key);
+	try {
+		await page.keyboard.press(`Alt+Shift+${key}`);
+		expect(await wasPrevented.evaluate((read) => read())).toBe(false);
+	} finally {
+		await wasPrevented.dispose();
+	}
+}
+
 /*
  * Both assertions are BEHAVIOURAL rather than about chrome, on purpose.
  *
@@ -98,6 +117,21 @@ async function visibleTitle(page: Page): Promise<string> {
  * deck and lands on Beta.
  */
 test.describe('custom shows', () => {
+	test('media shortcut chords do not turn slides in the show', async ({ page }) => {
+		await openInPresentMode(page);
+		await pressMediaChord(page, 'PageDown');
+		expect(await visibleTitle(page)).toBe(TITLES[0]);
+
+		await page.keyboard.press('PageDown');
+		await expect.poll(() => visibleTitle(page)).toBe(TITLES[2]);
+
+		await pressMediaChord(page, 'PageUp');
+		expect(await visibleTitle(page)).toBe(TITLES[2]);
+
+		await page.keyboard.press('PageUp');
+		await expect.poll(() => visibleTitle(page)).toBe(TITLES[0]);
+	});
+
 	test('a deck authored to open into a custom show plays only that show', async ({ page }) => {
 		await openInPresentMode(page);
 		expect(await visibleTitle(page)).toBe(TITLES[0]);

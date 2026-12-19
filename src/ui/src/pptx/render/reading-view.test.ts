@@ -109,6 +109,7 @@ describe('handleReadingViewKey', () => {
 		['p', { ctrlKey: true }],
 		['F12', {}],
 		['s', { metaKey: true }],
+		['ArrowLeft', { altKey: true }],
 	])('lets the modifier chord %s through to the browser', (key, mods) => {
 		const handling = handleReadingViewKey({ key, ...mods });
 		expect(handling.command).toStrictEqual({ command: 'none' });

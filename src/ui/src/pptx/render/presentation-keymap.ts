@@ -139,6 +139,12 @@ export function mapPresentationKey(
 		}
 	}
 
+	// Alt chords are not slide navigation. For example, Alt+Shift+Page Down
+	// seeks through media in PowerPoint and Alt+Left is browser history.
+	if (input.altKey) {
+		return { action: 'none' };
+	}
+
 	// -- Context menu -------------------------------------------------------
 	if ((key === 'F10' && input.shiftKey) || key === 'ContextMenu') {
 		return { action: 'contextMenu' };

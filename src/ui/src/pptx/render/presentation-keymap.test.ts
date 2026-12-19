@@ -26,6 +26,20 @@ describe('mapPresentationKey', () => {
 			expect(mapPresentationKey(press('Home'))).toStrictEqual({ action: 'first' });
 			expect(mapPresentationKey(press('End'))).toStrictEqual({ action: 'last' });
 		});
+
+		it.each([
+			['ArrowLeft', { altKey: true }],
+			['ArrowRight', { altKey: true }],
+			['ArrowDown', { altKey: true }],
+			['Home', { altKey: true }],
+			['End', { altKey: true }],
+			['Enter', { altKey: true }],
+			['PageDown', { altKey: true, shiftKey: true }],
+			['PageUp', { altKey: true, shiftKey: true }],
+			['F10', { altKey: true, shiftKey: true }],
+		])('leaves %s with Alt to the browser or media controls', (key, modifiers) => {
+			expect(mapPresentationKey(press(key, modifiers))).toStrictEqual({ action: 'none' });
+		});
 	});
 
 	describe('slide-number jump', () => {
@@ -50,6 +64,18 @@ describe('mapPresentationKey', () => {
 			mapPresentationKey(press('3'), buffer);
 			mapPresentationKey(press('Enter'), buffer);
 			expect(mapPresentationKey(press('Enter'), buffer)).toStrictEqual({ action: 'next' });
+		});
+
+		it('does not consume a pending slide number on Alt+Enter', () => {
+			const buffer = createPresentationKeyBuffer();
+			mapPresentationKey(press('3'), buffer);
+			expect(mapPresentationKey(press('Enter', { altKey: true }), buffer)).toStrictEqual({
+				action: 'none',
+			});
+			expect(mapPresentationKey(press('Enter'), buffer)).toStrictEqual({
+				action: 'goto',
+				slideNumber: 3,
+			});
 		});
 
 		it('discards a pending number when a navigation key interrupts it', () => {

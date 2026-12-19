@@ -70,6 +70,29 @@ describe('slide-show chrome shortcuts', () => {
 		expect(showAllSlides).not.toHaveBeenCalled();
 		expect(toggleChrome).not.toHaveBeenCalled();
 	});
+
+	it('does not treat an unclaimed show chord as an editor paging key', () => {
+		const handleNavigationKey = vi.fn(() => true);
+		const { handlers } = harness({
+			viewer: {
+				isFullscreen: true,
+				slideCount: 3,
+				goTo: vi.fn(),
+				handleNavigationKey,
+			} as unknown as ViewportHandlersDeps['viewer'],
+		});
+		const event = new KeyboardEvent('keydown', {
+			key: 'PageDown',
+			altKey: true,
+			shiftKey: true,
+			cancelable: true,
+		});
+
+		handlers.onKeydown(event);
+
+		expect(event.defaultPrevented).toBeFalsy();
+		expect(handleNavigationKey).not.toHaveBeenCalled();
+	});
 });
 
 /**
