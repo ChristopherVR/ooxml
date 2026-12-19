@@ -38,6 +38,47 @@ describe('go to', () => {
 		expect(resolveReference(ctx, 'unknown')).toBeUndefined();
 	});
 
+	it('resolves a qualified worksheet name in its own scope, without falling back to a workbook name', () => {
+		const ctx = setup();
+		const session = ctx.session()!;
+		session.setDefinedName({ name: 'TeamArea', localSheet: 0, formula: '$A$2' });
+		session.setDefinedName({ name: 'TeamArea', localSheet: 1, formula: '$B$3' });
+		expect(resolveReference(ctx, "'my data'!teamarea")).toEqual({
+			sheet: 1,
+			range: { start: { row: 2, col: 1 }, end: { row: 2, col: 1 } },
+		});
+		expect(resolveReference(ctx, 'TeamArea')?.sheet).toBe(0);
+		expect(resolveReference(ctx, "'My Data'!Totals")).toBeUndefined();
+		expect(resolveReference(ctx, 'Missing!TeamArea')).toBeUndefined();
+	});
+
+	it('opens the explicitly picked workbook name even when a local name shadows it', async () => {
+		const ctx = setup();
+		ctx.session()!.setDefinedName({ name: 'Totals', localSheet: 0, formula: '$D$5' });
+		const done = ctx.dialogs.open('go-to');
+		const dialog = dialogEl(ctx, 'go-to');
+		const options = [...dialog.querySelectorAll<HTMLElement>('[role="option"]')];
+		expect(options.map((o) => o.textContent)).toEqual(['Totals', 'Sheet1!Totals']);
+		options[0]!.click();
+		clickButton(dialog, 'OK');
+		expect(await done).toBe('Totals');
+		expect(ctx.activeSheet()).toBe(1);
+		expect(ctx.selection.get().active).toEqual({ row: 1, col: 1 });
+	});
+
+	it('does not navigate a picked name with an ambiguous same-scope definition', async () => {
+		const ctx = setup();
+		ctx.workbook()!.definedNames.push({ name: 'TOTALS', formula: 'Sheet1!$D$5' });
+		const done = ctx.dialogs.open('go-to');
+		const dialog = dialogEl(ctx, 'go-to');
+		(dialog.querySelector('[role="option"]') as HTMLElement).click();
+		clickButton(dialog, 'OK');
+		expect(ctx.toasts.at(-1)?.message).toBe('Reference is not valid.');
+		expect(ctx.selection.get().active).toEqual({ row: 0, col: 0 });
+		pressKey(inputByLabel(dialog, 'Reference:'), 'Escape');
+		expect(await done).toBeUndefined();
+	});
+
 	it('selects a typed reference', async () => {
 		const ctx = setup();
 		const done = ctx.dialogs.open('go-to');

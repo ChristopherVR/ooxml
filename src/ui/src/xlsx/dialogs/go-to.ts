@@ -1,5 +1,11 @@
 // Go To (names and references) and Go To Special (cells of a kind).
-import type { CellAddress, CellRange } from 'ooxml-core/xlsx';
+import {
+	quoteSheetName,
+	sheetByName,
+	type CellAddress,
+	type CellRange,
+	type DefinedName,
+} from 'ooxml-core/xlsx';
 import {
 	findDefinedName,
 	parseSheetReference,
@@ -23,31 +29,56 @@ export function resolveReference(
 	input: string,
 	depth = 0,
 	r1c1Base?: CellAddress,
+	sheet = ctx.activeSheet(),
 ): { sheet: number; range: CellRange } | undefined {
 	const workbook = ctx.workbook();
 	if (!workbook || depth > 4) return undefined;
 	const ref = input.trim().replace(/^=/, '');
 	if (!ref) return undefined;
-	const target = parseSheetReference(workbook, ctx.activeSheet(), ref, r1c1Base);
-	if (target || ref.includes('!')) return target;
-	const named = findDefinedName(workbook, ctx.activeSheet(), ref);
-	return named ? resolveReference(ctx, named.formula, depth + 1) : undefined;
+	const target = parseSheetReference(workbook, sheet, ref, r1c1Base);
+	if (target) return target;
+	const bang = ref.lastIndexOf('!');
+	if (bang >= 0) {
+		const prefix = ref.slice(0, bang);
+		const owner = sheetByName(
+			workbook,
+			prefix.startsWith("'") && prefix.endsWith("'")
+				? prefix.slice(1, -1).replace(/''/g, "'")
+				: prefix,
+		);
+		if (!owner) return undefined;
+		sheet = workbook.sheets.indexOf(owner);
+	}
+	const named = findDefinedName(workbook, sheet, ref.slice(bang + 1));
+	if (!named || (bang >= 0 && named.localSheet !== sheet)) return undefined;
+	return resolveReference(ctx, named.formula, depth + 1, undefined, named.localSheet ?? sheet);
 }
 
 export function openGoTo(ctx: EditorContext): Promise<string | undefined> {
 	const workbook = ctx.workbook();
 	const reference = textInput(ctx);
 	let confirm: (() => void) | undefined;
+	const choices = new Map<string, DefinedName>();
+	for (const named of workbook?.definedNames ?? []) {
+		if (named.hidden || named.name.startsWith('_xlnm.')) continue;
+		const owner = named.localSheet === undefined ? undefined : workbook?.sheets[named.localSheet];
+		if (named.localSheet !== undefined && !owner) continue;
+		choices.set(owner ? `${quoteSheetName(owner.name)}!${named.name}` : named.name, named);
+	}
+	let picked: DefinedName | undefined;
+	reference.addEventListener('input', () => {
+		picked = undefined;
+	});
 	const list = listBox(
 		ctx,
 		'Go to:',
-		(name) => (reference.value = name),
+		(name) => {
+			reference.value = name;
+			picked = choices.get(name);
+		},
 		() => confirm?.(),
 	);
-	const names = (workbook?.definedNames ?? []).filter(
-		(n) => !n.hidden && !n.name.startsWith('_xlnm.'),
-	);
-	list.setItems(names.map((n) => [n.name, n.name] as const));
+	list.setItems([...choices.keys()].map((name) => [name, name] as const));
 	const special = button(ctx, 'Special...');
 	return showDialog<string>(
 		ctx,
@@ -63,7 +94,24 @@ export function openGoTo(ctx: EditorContext): Promise<string | undefined> {
 			opened: () => reference.focus(),
 			submit: () => {
 				const base = workbook?.refMode === 'R1C1' ? ctx.selection.get().active : undefined;
-				const target = resolveReference(ctx, reference.value, 0, base);
+				// An explicitly picked workbook name remains distinct from a same-named local one.
+				// Do not navigate an ambiguous same-scope name from a malformed workbook.
+				if (
+					picked &&
+					workbook &&
+					findDefinedName(workbook, picked.localSheet ?? -1, picked.name) !== picked
+				) {
+					return invalid(ctx, reference, 'Reference is not valid.');
+				}
+				const target = picked
+					? resolveReference(
+							ctx,
+							picked.formula,
+							1,
+							undefined,
+							picked.localSheet ?? ctx.activeSheet(),
+						)
+					: resolveReference(ctx, reference.value, 0, base);
 				if (!target) return invalid(ctx, reference, 'Reference is not valid.');
 				selectOn(ctx, target.sheet, target.range);
 				return reference.value.trim();
