@@ -10,6 +10,8 @@
 
 import type { TextSegment, TextStyle } from 'ooxml-core/pptx';
 
+import { collaborationMedia } from './collaboration-media';
+import { collectSharedMedia } from './collaboration-media-token';
 import { reconcileElementTextBody } from './collaboration-reconcile';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from './collaboration-sync';
 import { YDOC_SLIDES_KEY } from './collaboration-sync';
@@ -119,6 +121,10 @@ export function applyLivePatch(
 			ymap.set('text', value);
 		}
 		const segments = remapTextToSegments(value, source.textSegments, source.textStyle);
-		reconcileElementTextBody(ymap, { textSegments: segments }, factories);
+		// The commit that follows shares the bytes of any media the text names.
+		collectSharedMedia(
+			() => reconcileElementTextBody(ymap, { textSegments: segments }, factories),
+			collaborationMedia(doc).dataUrlIds(),
+		);
 	}
 }

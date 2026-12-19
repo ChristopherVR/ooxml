@@ -226,6 +226,8 @@ export const translations = {
 		'埋め込みフォントのライセンスで使用が許可されていないため、代替フォントで表示しています。フォント データはファイル内に保持されます。',
 	'pptx.compatibility.embeddedFontNotEmbeddable':
 		'編集可能なプレゼンテーションへの埋め込みがライセンスで許可されていないため、フォントは埋め込まれませんでした。',
+	'pptx.compatibility.collaborationMediaUnreadable':
+		'共同編集者が共有した画像またはビデオは、保存場所から読み取れなかったため表示されません。',
 	'pptx.compatibility.collaborationMediaWithheld':
 		'共同編集者が共有した画像またはビデオは、セッションの全員に送信するには大きすぎるため表示されません。',
 	'pptx.compatibility.collaborationValueRejected':

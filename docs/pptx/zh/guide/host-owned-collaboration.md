@@ -137,8 +137,8 @@ configureCollaborationMedia(doc, {
 	// 当前页面每共享一个新文件调用一次。返回要保留的引用，
 	// 或返回 undefined，像以前一样把字节放入房间。
 	storeMedia: async ({ bytes, type }) => (await uploadFile(bytes, type)).id,
-	// 每个显示该文件的参与者都会调用。引用来自房间：
-	// 请检查当前用户是否有权读取。
+	// 每个显示该文件的参与者都会调用。任何参与者都可以在房间中写入任意引用：
+	// 请检查该文件是为此房间或演示文稿存储的，并且当前用户有权读取。
 	loadMedia: async (reference) =>
 		new Uint8Array(await (await downloadFile(reference)).arrayBuffer()),
 	// 可选：通过 data: URL 显示读取的媒体，适用于不允许页面读回自身 blob: URL
@@ -147,7 +147,15 @@ configureCollaborationMedia(doc, {
 });
 ```
 
-此后，房间为每个新文件保存 `{ t: <MIME 类型>, r: <引用>, n: <大小> }` 而不是其字节，引用不计入房间的媒体预算。设置 `storeMedia` 后，从 `data:` URL 插入的图片也会作为媒体令牌共享，而不是以 base64 文本形式留在幻灯片上。房间中已以文本形式保存的 `data:` URL 保持不变。参与者在其 `loadMedia` 返回字节后绘制该文件；在此之前以及读取失败时，幻灯片保留令牌且不绘制任何内容。读取失败后，在参与者重新加入之前不会重试。如果 `storeMedia` 拒绝或未返回引用，字节会像以前一样放入房间。没有 `loadMedia` 的参与者不会绘制该文件；使用旧版本的参与者会将其报告为未共享（`COLLABORATION_MEDIA_WITHHELD`）。请为所有参与者提供相同的 `loadMedia`。
+此后，房间为每个新文件保存 `{ t: <MIME 类型>, r: <引用>, n: <大小> }` 而不是其字节，引用不计入房间的媒体预算。设置 `storeMedia` 后，从 `data:` URL 插入的图片也会作为媒体令牌共享，而不是以 base64 文本形式留在幻灯片上。房间中已以文本形式保存的 `data:` URL 保持不变。
+
+参与者在其 `loadMedia` 返回字节后绘制该文件；在此之前，幻灯片保留令牌且不绘制任何内容。同一时间只读取少量文件，因此 `loadMedia` 应始终完成或拒绝。读取失败或参与者没有 `loadMedia` 时，幻灯片会带有 `COLLABORATION_MEDIA_UNREADABLE` 警告，查看器会提示无法读取该文件。配置新的 `loadMedia` 函数即可重试这些文件。使用旧版本的参与者会将其报告为未共享（`COLLABORATION_MEDIA_WITHHELD`）。请为所有参与者提供相同的 `loadMedia`。
+
+::: warning 请检查引用的归属
+仅检查“当前用户有权读取该文件”是不够的。参与者可以把其他用户私有文件的引用写入房间，而有权读取该文件的用户的查看器会在那里显示它。查看器绝不会把从 `loadMedia` 得到的字节放回房间或交给 `storeMedia`，但只有您的检查才能阻止其他演示文稿的文件进入此演示文稿。
+:::
+
+如果 `storeMedia` 拒绝或未返回引用，字节会像以前一样放入房间。在它运行期间，幻灯片已经保存了该文件的令牌：如果页面在 `storeMedia` 完成之前关闭，任何参与者都无法显示该文件。关闭查看器之前，请等待正在进行的上传完成。
 
 ## 试用演示 {#trying-the-demos}
 

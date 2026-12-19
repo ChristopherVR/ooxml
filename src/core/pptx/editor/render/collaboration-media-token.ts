@@ -9,7 +9,8 @@
  *
  * Object URLs belong to the page, not to one document, so the mapping between a URL and its
  * token is kept per page here. A URL this page minted from a room's bytes maps back to the
- * token it came from, so writing it again never uploads the bytes a second time.
+ * token it came from, so writing it again never uploads the bytes a second time. Equal files
+ * have equal `data:` URLs, so those belong to one document: its bridge maps them (DataUrlIds).
  */
 
 const TOKEN_PREFIX = 'ooxml-media:';
@@ -18,11 +19,12 @@ const TOKEN = /^ooxml-media:([0-9a-f]{32})$/u;
 const idByUrl = new Map<string, string>();
 const urlById = new Map<string, string>();
 let collecting: Set<string> | undefined;
-// Which `data:` URLs the write being collected also shares as tokens (a room whose host
-// stores media outside it, see `storeMedia` in collaboration-media.ts).
-let sharingDataUrl: ((url: string) => boolean) | undefined;
-// `data:` URLs this page minted from a room's bytes: written back as their token in any room.
-const mintedDataUrls = new Set<string>();
+
+/** The media id a document shares a `data:` URL under, or `undefined` to write its text. */
+export type DataUrlIds = (url: string) => string | undefined;
+
+// How the document being written shares `data:` URLs.
+let dataUrlIds: DataUrlIds | undefined;
 
 /** Whether `value` is a page-local URL that must not enter the shared document as is. */
 export function isLocalOnlyUrl(value: unknown): value is string {
@@ -33,13 +35,6 @@ export function isLocalOnlyUrl(value: unknown): value is string {
 export function isInlineDataUrl(value: unknown): value is string {
 	return typeof value === 'string' && /^data:[^,;]+(?:;[^,;]+)*;base64,/iu.test(value);
 }
-
-// A `data:` URL this page minted from a token goes back as that token, never as its text.
-const isSharedAsToken = (value: unknown): value is string =>
-	isLocalOnlyUrl(value) ||
-	(typeof value === 'string' &&
-		value.startsWith('data:') &&
-		(mintedDataUrls.has(value) || (isInlineDataUrl(value) && sharingDataUrl?.(value) === true)));
 
 /** The id inside a well-formed media token, or `undefined`. */
 export function mediaTokenId(value: unknown): string | undefined {
@@ -52,21 +47,16 @@ export function mediaToken(id: string): string {
 	return `${TOKEN_PREFIX}${id}`;
 }
 
-function newId(): string {
+/** A new media id: unguessable, so one room cannot name another room's media. */
+export function newMediaId(): string {
 	const bytes = new Uint8Array(16);
 	globalThis.crypto.getRandomValues(bytes);
 	return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/**
- * Record that `url` (a URL this page made) stands for media `id`; the first URL of an id stays.
- * `minted` marks a URL made from a room's bytes.
- */
-export function rememberMediaUrl(url: string, id: string, minted = false): void {
+/** Record that `url` (a URL this page made) stands for media `id`; the first URL of an id stays. */
+export function rememberMediaUrl(url: string, id: string): void {
 	idByUrl.set(url, id);
-	if (minted && url.startsWith('data:')) {
-		mintedDataUrls.add(url);
-	}
 	if (!urlById.has(id)) {
 		urlById.set(id, url);
 	}
@@ -76,7 +66,6 @@ export function rememberMediaUrl(url: string, id: string, minted = false): void 
 export function forgetMediaUrl(url: string): void {
 	const id = idByUrl.get(url);
 	idByUrl.delete(url);
-	mintedDataUrls.delete(url);
 	if (id !== undefined && urlById.get(id) === url) {
 		urlById.delete(id);
 	}
@@ -99,7 +88,7 @@ export function mediaUrlOf(id: string): string | undefined {
 export function shareMediaUrl(url: string): string {
 	let id = idByUrl.get(url);
 	if (id === undefined) {
-		id = newId();
+		id = newMediaId();
 		rememberMediaUrl(url, id);
 	}
 	collecting?.add(id);
@@ -113,7 +102,19 @@ export function isLiteralText(field?: string): boolean {
 
 /** A page-local media URL becomes its token in the shared document. */
 export function sharedValue<T>(value: T, field?: string): T | string {
-	return !isLiteralText(field) && isSharedAsToken(value) ? shareMediaUrl(value) : value;
+	if (typeof value !== 'string' || isLiteralText(field)) {
+		return value;
+	}
+	const text: string = value;
+	if (isLocalOnlyUrl(text)) {
+		return shareMediaUrl(text);
+	}
+	const id = value.startsWith('data:') ? dataUrlIds?.(value) : undefined;
+	if (id === undefined) {
+		return value;
+	}
+	collecting?.add(id);
+	return mediaToken(id);
 }
 
 const sharedReplacer = (key: string, value: unknown): unknown => sharedValue(value, key);
@@ -122,8 +123,7 @@ const sharedReplacer = (key: string, value: unknown): unknown => sharedValue(val
 export function stringifyShared(value: unknown): string {
 	const json = JSON.stringify(value);
 	return json !== undefined &&
-		(json.includes('"blob:') ||
-			((sharingDataUrl !== undefined || mintedDataUrls.size > 0) && json.includes('"data:')))
+		(json.includes('"blob:') || (dataUrlIds !== undefined && json.includes('"data:')))
 		? JSON.stringify(value, sharedReplacer)
 		: json;
 }
@@ -131,27 +131,24 @@ export function stringifyShared(value: unknown): string {
 /**
  * Run `write` and return the ids of the media tokens it wrote, so the caller can put their
  * bytes in the room. Writes are synchronous, so the collector sees exactly this call's tokens.
- * A base64 `data:` URL is written as a token too when `shareDataUrl` returns true for it.
+ * A `data:` URL is written as a token too when `ids` gives a media id for it.
  */
-export function collectSharedMedia(
-	write: () => void,
-	shareDataUrl?: (url: string) => boolean,
-): Set<string> {
+export function collectSharedMedia(write: () => void, ids?: DataUrlIds): Set<string> {
 	const outer = collecting;
-	const outerSharing = sharingDataUrl;
-	const ids = new Set<string>();
-	collecting = ids;
-	sharingDataUrl = shareDataUrl;
+	const outerIds = dataUrlIds;
+	const written = new Set<string>();
+	collecting = written;
+	dataUrlIds = ids;
 	try {
 		write();
 	} finally {
 		collecting = outer;
-		sharingDataUrl = outerSharing;
+		dataUrlIds = outerIds;
 		if (outer) {
-			for (const id of ids) {
+			for (const id of written) {
 				outer.add(id);
 			}
 		}
 	}
-	return ids;
+	return written;
 }

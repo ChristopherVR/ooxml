@@ -230,8 +230,9 @@ configureCollaborationMedia(doc, {
 	// Called once per new file this page shares. Return the reference to keep, or
 	// undefined to put the bytes in the room as before.
 	storeMedia: async ({ bytes, type }) => (await uploadFile(bytes, type)).id,
-	// Called on every participant that shows the file. The reference comes from the room:
-	// check that this user may read it.
+	// Called on every participant that shows the file. Any participant can write any reference
+	// into the room: check that the file was stored for this room or deck, and that this user
+	// may read it.
 	loadMedia: async (reference) =>
 		new Uint8Array(await (await downloadFile(reference)).arrayBuffer()),
 	// Optional: show read media through data: URLs, for a content security policy that does not
@@ -243,11 +244,26 @@ configureCollaborationMedia(doc, {
 The room then holds `{ t: <MIME type>, r: <reference>, n: <size> }` for each new file instead of
 its bytes, and the reference does not count toward the room's media budget. With `storeMedia`
 set, a picture inserted from a `data:` URL is shared as a media token too, instead of as its
-base64 text on the slide. A `data:` URL the room already holds as text stays as it is. A participant draws the file once its `loadMedia` returns the bytes;
-until then, and when the read fails, the slide keeps the token and draws nothing. A failed read
-is not retried until the participant joins again. If `storeMedia` rejects or returns nothing,
-the bytes go in the room as before. A participant without `loadMedia` does not draw the file; one with an
-older version reports it as withheld (`COLLABORATION_MEDIA_WITHHELD`). Give every participant the same `loadMedia`.
+base64 text on the slide. A `data:` URL the room already holds as text stays as it is.
+
+A participant draws the file once its `loadMedia` returns the bytes; until then the slide keeps
+the token and draws nothing. A few files are read at a time, so `loadMedia` should always settle.
+When a read fails, or a participant has no `loadMedia`, the slide carries a
+`COLLABORATION_MEDIA_UNREADABLE` warning and the viewer says that the file could not be read.
+Configure a new `loadMedia` function to try those files again. A participant with an older version
+reports the file as withheld (`COLLABORATION_MEDIA_WITHHELD`). Give every participant the same
+`loadMedia`.
+
+::: warning Check what a reference belongs to
+"This user may read the file" is not enough. A participant can write the reference of another
+user's private file into the room, and the viewer of a user who may read it would show it there.
+The viewer never puts bytes it got from `loadMedia` back into the room or into `storeMedia`, but
+only your check keeps files of other decks out of this one.
+:::
+
+If `storeMedia` rejects or returns nothing, the bytes go in the room as before. While it runs, the
+slide already holds the file's token: if the page closes before `storeMedia` finishes, no
+participant can show that file. Wait for running uploads before you close the viewer.
 
 ## Trying the demos
 

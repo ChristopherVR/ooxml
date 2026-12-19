@@ -355,7 +355,7 @@ export function reconcileSlidesInYDoc(
 					update: (map, slide) => reconcileSlideYMap(map, slide, factories, assets, media),
 				});
 			}, origin),
-		media.dataUrlSharing(),
+		media.dataUrlIds(),
 	);
 	void media.upload(shared, origin);
 }

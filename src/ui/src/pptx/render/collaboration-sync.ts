@@ -33,6 +33,8 @@ export {
 	MAX_SHARED_MEDIA_BYTES,
 	MAX_PEER_TO_PEER_MEDIA_BYTES,
 	YDOC_MEDIA_KEY,
+	HOST_MEDIA_LOADED_ORIGIN,
+	MAX_MEDIA_REFERENCE_LENGTH,
 } from 'ooxml-core/pptx/editor/render/collaboration-sync';
 export type {
 	DeltaOp,
@@ -45,5 +47,6 @@ export type {
 	YjsFactories,
 	CollaborationMedia,
 	CollaborationMediaOptions,
+	HostMedia,
 	MediaResolution,
 } from 'ooxml-core/pptx/editor/render/collaboration-sync';

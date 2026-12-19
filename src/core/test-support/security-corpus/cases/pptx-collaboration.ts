@@ -2,10 +2,12 @@ import * as Y from 'yjs';
 
 import type { PptxSlide } from '../../../pptx/core/types';
 import {
+	configureCollaborationMedia,
 	readSlidesFromYDoc,
 	writeSlidesToYDoc,
 	type YDocLike,
 	type YjsFactories,
+	YDOC_MEDIA_KEY,
 } from '../../../pptx/editor/render/collaboration-sync';
 import type { SecurityCase } from '../case';
 
@@ -73,5 +75,37 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { data: null, path: null },
+	},
+	{
+		name: 'a file only this participant may read is not copied into the room for a peer',
+		limits: { ms: 2_000, heapMb: 160 },
+		async run() {
+			// The peer names a stored file it cannot read, then removes the entry once it was read.
+			const id = 'a'.repeat(32);
+			const doc = new Y.Doc();
+			const room = doc as unknown as YDocLike;
+			const entries = doc.getMap(YDOC_MEDIA_KEY);
+			configureCollaborationMedia(room, {
+				loadMedia: async () => new Uint8Array([1, 2, 3]),
+				preferDataUrls: true,
+			});
+			entries.set(id, { t: 'image/png', r: 'private' });
+			const picture = { ...box, id: 'pic-1', type: 'image', imageData: `ooxml-media:${id}` };
+			const slide = { id: 's1', slideNumber: 1, elements: [picture] };
+			writeSlidesToYDoc([slide as unknown as PptxSlide], room, factories);
+			readSlidesFromYDoc(room);
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			const slides = readSlidesFromYDoc(room);
+			const shown = slides[0]?.elements[0] as { imageData?: unknown } | undefined;
+			const read = String(shown?.imageData);
+			entries.delete(id);
+			writeSlidesToYDoc(slides, room, factories);
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			return { read: read.slice(0, 5), entries: entries.toJSON() };
+		},
+		expected: {
+			read: 'data:',
+			entries: { ['a'.repeat(32)]: { t: 'image/png', r: 'private', n: 3 } },
+		},
 	},
 ];

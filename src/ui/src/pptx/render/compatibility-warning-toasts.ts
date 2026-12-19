@@ -19,6 +19,7 @@
 
 import type { UpdateRefusalCode } from 'ooxml-core/collab';
 import {
+	REMOTE_MEDIA_UNREADABLE,
 	REMOTE_MEDIA_WITHHELD,
 	REMOTE_VALUE_REJECTED,
 } from 'ooxml-core/pptx/editor/render/collaboration-sync';
@@ -117,6 +118,7 @@ const CODE_MESSAGE_KEYS: Readonly<Record<string, string>> = {
 	// `collaboration-remote-values.ts`); see {@link createRemoteValueNotifier}.
 	[REMOTE_VALUE_REJECTED]: 'pptx.compatibility.collaborationValueRejected',
 	[REMOTE_MEDIA_WITHHELD]: 'pptx.compatibility.collaborationMediaWithheld',
+	[REMOTE_MEDIA_UNREADABLE]: 'pptx.compatibility.collaborationMediaUnreadable',
 };
 
 /** Fallback key for a warning code with no entry in {@link CODE_MESSAGE_KEYS}. */
@@ -163,7 +165,8 @@ interface SlideWarningsSource {
  * Watch the slides a binding adopts from a collaboration room for values a
  * peer sent that were left out (`COLLABORATION_REMOTE_VALUE_REJECTED`), or for a
  * picture or media file a peer could not share because it is too large
- * (`COLLABORATION_MEDIA_WITHHELD`).
+ * (`COLLABORATION_MEDIA_WITHHELD`) or this participant could not read from the
+ * host's storage (`COLLABORATION_MEDIA_UNREADABLE`).
  * Returns a function to call with each newly adopted slide list: it gives the
  * toast to show when the list carries a rejection not reported before, and
  * `undefined` otherwise, so a dismissed toast only returns for new content.
@@ -192,7 +195,10 @@ export function remoteValueWarnings(
 ): (CompatibilityWarningSource & { readonly message?: string })[] {
 	return slides.flatMap((slide) =>
 		(slide.warnings ?? []).filter(
-			(warning) => warning.code === REMOTE_VALUE_REJECTED || warning.code === REMOTE_MEDIA_WITHHELD,
+			(warning) =>
+				warning.code === REMOTE_VALUE_REJECTED ||
+				warning.code === REMOTE_MEDIA_WITHHELD ||
+				warning.code === REMOTE_MEDIA_UNREADABLE,
 		),
 	);
 }

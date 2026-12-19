@@ -3,7 +3,7 @@
  * shows them.
  *
  * Every media token becomes this page's own URL for the bytes the room holds. A token whose
- * bytes have not arrived, or were too large to send, stays as it is: it draws nothing, and a
+ * bytes have not arrived, were too large to send or could not be read, stays as it is: it draws nothing, and a
  * write of this viewer's slides keeps it in the room instead of deleting it. A `blob:` URL
  * another page wrote is left out. Linked addresses pass through: each viewer gates them where
  * it draws.
@@ -15,7 +15,7 @@ import { isLiteralText, isLocalOnlyUrl, mediaTokenId } from './collaboration-med
 /** Why a value from the room was left out, when the reader should be told. */
 export interface MediaValueIssue {
 	readonly field: string;
-	readonly reason: 'invalid' | 'withheld';
+	readonly reason: 'invalid' | 'withheld' | 'unreadable';
 }
 
 /** One string from the room as this viewer uses it, or `undefined` to leave it out. */
@@ -36,8 +36,8 @@ export function inboundString(
 			issues.push({ field: key, reason: 'invalid' });
 			return undefined;
 		}
-		if (resolved.missing === 'withheld') {
-			issues.push({ field: key, reason: 'withheld' });
+		if (resolved.missing !== 'pending') {
+			issues.push({ field: key, reason: resolved.missing });
 		}
 		return value;
 	}
@@ -56,7 +56,7 @@ function needsInbound(media: CollaborationMedia, json: string): boolean {
 	return (
 		json.includes('"ooxml-media:') ||
 		json.includes('"blob:') ||
-		(media.dataUrlSharing() !== undefined && json.includes('"data:'))
+		(media.sharesDataUrls() && json.includes('"data:'))
 	);
 }
 

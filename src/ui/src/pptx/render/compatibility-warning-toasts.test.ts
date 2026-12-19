@@ -122,4 +122,12 @@ describe('createRemoteValueNotifier', () => {
 			'COLLABORATION_REMOTE_VALUE_REJECTED',
 		);
 	});
+
+	it('says that a file could not be read from its storage', () => {
+		const code = 'COLLABORATION_MEDIA_UNREADABLE';
+		const toast = createRemoteValueNotifier()([
+			{ id: 's1', warnings: [{ code, severity: 'warning', message: 'unread', elementId: 'a' }] },
+		]);
+		expect(toast?.messageKey).toBe('pptx.compatibility.collaborationMediaUnreadable');
+	});
 });

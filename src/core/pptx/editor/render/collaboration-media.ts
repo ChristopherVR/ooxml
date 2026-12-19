@@ -25,29 +25,34 @@
  * `data:` URL leaves the slide as a token instead of its base64 text.
  */
 
-import { decodeBase64, encodeBase64 } from '../../../digest/base64';
-import { mayUseOriginBlobUrl } from '../../../opc/picture-url';
+import { resourceKindAccepts, type ResourceKind } from '../../../opc/safe-resource-url';
 import {
-	normalizeMimeType,
-	resourceKindAccepts,
-	type ResourceKind,
-} from '../../../opc/safe-resource-url';
+	entrySize,
+	isMediaReference,
+	localUrlFor,
+	MAX_SHARED_MEDIA_BYTES,
+	type MediaEntry,
+	readEntry,
+	readLocalUrl,
+} from './collaboration-media-entry';
+import { createHostMediaReader } from './collaboration-media-host';
+import { referencedMediaIds } from './collaboration-media-scan';
 import {
+	type DataUrlIds,
 	forgetMediaUrl,
 	isInlineDataUrl,
 	isLocalOnlyUrl,
 	mediaIdOf,
 	mediaTokenId,
 	mediaUrlOf,
+	newMediaId,
 	rememberMediaUrl,
 } from './collaboration-media-token';
-import { referencedMediaIds } from './collaboration-media-scan';
 import type { YDeepObserver, YDocLike, YMapLike, YTransactionLike } from './collaboration-sync';
 
-export const YDOC_MEDIA_KEY = 'pptx:media';
+export { MAX_MEDIA_REFERENCE_LENGTH, MAX_SHARED_MEDIA_BYTES } from './collaboration-media-entry';
 
-/** Half of the largest update a client accepts, leaving the other half for the slides. */
-export const MAX_SHARED_MEDIA_BYTES = 16 * 1024 * 1024;
+export const YDOC_MEDIA_KEY = 'pptx:media';
 
 /**
  * The budget of a peer-to-peer (y-webrtc) room. y-webrtc sends a joiner the whole room in one
@@ -66,12 +71,16 @@ export interface CollaborationMediaOptions {
 	/**
 	 * Store media outside the room. Called once per new file this page shares; the room keeps
 	 * only the returned reference, which every participant passes to its `loadMedia`. Return
-	 * `undefined` (or reject) to put the bytes in the room instead.
+	 * `undefined` (or reject) to put the bytes in the room instead. The slide holds the file's
+	 * token while this runs: if the page closes first, no participant can show the file.
 	 */
 	storeMedia?: ((media: HostMedia) => Promise<string | undefined>) | undefined;
 	/**
-	 * Read back media a participant's `storeMedia` stored. `reference` comes from the room, so
-	 * check that this user may read it. Return `undefined` (or reject) when it cannot be read.
+	 * Read back media a participant's `storeMedia` stored. Any participant can write any
+	 * `reference` into the room, so check that it was stored for this room or deck, as well as
+	 * that this user may read it. Return `undefined` (or reject) when it cannot be read: the
+	 * slide then carries a `COLLABORATION_MEDIA_UNREADABLE` warning, and the file is tried again
+	 * once a different function is configured. A few files are read at a time, so always settle.
 	 */
 	loadMedia?: ((reference: string, type: string) => Promise<Uint8Array | undefined>) | undefined;
 	/**
@@ -88,13 +97,10 @@ export interface HostMedia {
 	readonly type: string;
 }
 
-/** The longest reference a room entry may hold. */
-export const MAX_MEDIA_REFERENCE_LENGTH = 2048;
-
 /** What a media token stands for here. */
 export type MediaResolution =
 	| { readonly url: string }
-	| { readonly missing: 'pending' | 'withheld' | 'invalid' };
+	| { readonly missing: 'pending' | 'withheld' | 'unreadable' | 'invalid' };
 
 export interface CollaborationMedia {
 	/** Set the given options; options left out keep their value. */
@@ -114,94 +120,22 @@ export interface CollaborationMedia {
 	/** Call `onChange` when the room's media change, or media stored outside it arrive. */
 	observe: (onChange: YDeepObserver) => () => void;
 	/**
-	 * Which `data:` URLs a write to this room shares as tokens, or `undefined` when none are
-	 * (the host does not store media). A `data:` URL the room already holds as text stays text.
+	 * The media id a write to this room shares each `data:` URL under, or `undefined` when it
+	 * shares none. A `data:` URL the room already holds as text stays text.
 	 */
-	dataUrlSharing: () => ((url: string) => boolean) | undefined;
+	dataUrlIds: () => DataUrlIds | undefined;
+	/** Whether new `data:` URLs are shared as tokens (the host stores media). */
+	sharesDataUrls: () => boolean;
 	/** Note a `data:` URL read from the room as text, so writing it back keeps it as text. */
 	noteInlineDataUrl: (url: string) => void;
 }
 
-/** The origin of the change reported when media stored outside the room have been read. */
+/** The origin of the change reported when media stored outside the room were read, or failed. */
 export const HOST_MEDIA_LOADED_ORIGIN = 'pptx-viewer:host-media-loaded';
-
-interface MediaEntry {
-	readonly t: string;
-	readonly b?: Uint8Array;
-	readonly n?: number;
-	readonly r?: string;
-}
 
 interface ObservableMap extends YMapLike {
 	observe?: (handler: (event: unknown, transaction: YTransactionLike) => void) => void;
 	unobserve?: (handler: (event: unknown, transaction: YTransactionLike) => void) => void;
-}
-
-const readEntry = (value: unknown): MediaEntry | 'invalid' | undefined => {
-	if (value === undefined) {
-		return undefined;
-	}
-	if (typeof value !== 'object' || value === null) {
-		return 'invalid';
-	}
-	const { t, b, n, r } = value as Record<string, unknown>;
-	const type = normalizeMimeType(t);
-	if (type === undefined) {
-		return 'invalid';
-	}
-	if (b instanceof Uint8Array && b.length > 0 && b.length <= MAX_SHARED_MEDIA_BYTES) {
-		return { t: type, b };
-	}
-	if (typeof r === 'string') {
-		return b === undefined && r.length > 0 && r.length <= MAX_MEDIA_REFERENCE_LENGTH
-			? { t: type, r }
-			: 'invalid';
-	}
-	return b === undefined && typeof n === 'number' ? { t: type, n } : 'invalid';
-};
-
-const entrySize = (value: unknown): number => {
-	const entry = readEntry(value);
-	return typeof entry === 'object' ? (entry.b?.length ?? 0) : 0;
-};
-
-const isPlayable = (type: string): boolean => /^(?:audio|video)\//u.test(type);
-
-/**
- * A URL of this page for `bytes`: a `blob:` URL for a raster picture, audio or video (types a
- * browser shows inertly when the URL is opened on its own), a `data:` URL for anything else,
- * whose origin is opaque.
- */
-function localUrlFor(bytes: Uint8Array, type: string, preferDataUrl = false): string {
-	const url = globalThis.URL as { createObjectURL?: (blob: Blob) => string } | undefined;
-	if (
-		!preferDataUrl &&
-		typeof url?.createObjectURL === 'function' &&
-		typeof globalThis.Blob === 'function' &&
-		(mayUseOriginBlobUrl(type) || isPlayable(type))
-	) {
-		return url.createObjectURL(new Blob([bytes.slice()], { type }));
-	}
-	return `data:${type};base64,${encodeBase64(bytes)}`;
-}
-
-async function readLocalUrl(url: string): Promise<{ bytes: Uint8Array; type: string }> {
-	if (isInlineDataUrl(url)) {
-		// Decoded here: a page may not be allowed to request even its own `data:` URLs.
-		const bytes = decodeBase64(url.slice(url.indexOf(',') + 1));
-		if (!bytes) throw new Error('Expected base64 media');
-		return {
-			bytes,
-			type: normalizeMimeType(url.slice(5, url.indexOf(';'))) ?? 'application/octet-stream',
-		};
-	}
-	const address = new URL(url);
-	if (address.protocol !== 'blob:') throw new Error('Expected a local media blob URL');
-	const blob = await (await fetch(address, { redirect: 'error' })).blob();
-	return {
-		bytes: new Uint8Array(await blob.arrayBuffer()),
-		type: normalizeMimeType(blob.type.split(';', 1)[0]) ?? 'application/octet-stream',
-	};
 }
 
 const bridges = new WeakMap<YDocLike, CollaborationMedia>();
@@ -231,24 +165,48 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMedia {
 	const inflight = new Set<string>();
 	// Media this page wrote into this room: read back as the URL it was written from.
 	const written = new Map<string, string>();
-	// Media stored outside the room: being read, or that could not be read on this page.
-	const loading = new Set<string>();
-	const unreadable = new Set<string>();
+	// Media the host stores, by id. Their bytes are never shared from here again: any peer can
+	// name a file this user may read, then remove its entry so that this page puts it back.
+	const hosted = new Map<string, MediaEntry>();
 	const listeners = new Set<YDeepObserver>();
 	// `data:` URLs read from this room as text.
 	const inline = new Set<string>();
-	const sharesDataUrl = (url: string): boolean => !inline.has(url);
+	// `data:` URLs shared as tokens. Equal files have equal URLs, so unlike `blob:` URLs they are
+	// kept per document, and one URL can stand for several ids.
+	const dataUrlById = new Map<string, string>();
+	const idByDataUrl = new Map<string, string>();
 	let destroyed = false;
 	let options: CollaborationMediaOptions = {};
+
+	// The smallest id wins, so participants that hold equal files agree on the one they write.
+	const linkDataUrl = (url: string, id: string): void => {
+		dataUrlById.set(id, url);
+		const known = idByDataUrl.get(url);
+		if (known === undefined || id < known) {
+			idByDataUrl.set(url, id);
+		}
+	};
+	const dataUrlId = (url: string): string | undefined => {
+		const known = idByDataUrl.get(url);
+		if (known !== undefined || !options.storeMedia || inline.has(url) || !isInlineDataUrl(url)) {
+			return known;
+		}
+		const id = newMediaId();
+		linkDataUrl(url, id);
+		return id;
+	};
 
 	const destroyable = doc as { on?: (event: string, handler: () => void) => void };
 	destroyable.on?.('destroy', () => {
 		destroyed = true;
+		reader.dispose();
 		listeners.clear();
 		inline.clear();
+		dataUrlById.clear();
+		idByDataUrl.clear();
 		for (const { url } of minted.values()) {
-			forgetMediaUrl(url);
 			if (isLocalOnlyUrl(url)) {
+				forgetMediaUrl(url);
 				globalThis.URL?.revokeObjectURL?.(url);
 			}
 		}
@@ -260,61 +218,39 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMedia {
 		const url = localUrlFor(bytes, type, options.preferDataUrls === true);
 		minted.set(id, { url, type });
 		mintedTypes.set(url, type);
-		rememberMediaUrl(url, id, true);
+		if (isLocalOnlyUrl(url)) {
+			rememberMediaUrl(url, id);
+		} else {
+			linkDataUrl(url, id);
+		}
 		return url;
 	};
 
-	// Read media stored outside the room once; tell observers when they can be drawn.
-	const load = (id: string, reference: string, type: string): void => {
-		const read = options.loadMedia;
-		if (!read || loading.has(id) || unreadable.has(id)) {
-			return;
-		}
-		loading.add(id);
-		void (async () => {
-			try {
-				const bytes = await read(reference, type);
-				if (destroyed || minted.has(id)) {
-					return;
-				}
-				if (!(bytes instanceof Uint8Array) || bytes.length === 0) {
-					unreadable.add(id);
-					return;
-				}
+	const reader = createHostMediaReader(
+		(id, bytes, { reference, type }) => {
+			hosted.set(id, { t: type, r: reference, n: bytes.length });
+			if (!minted.has(id)) {
 				mint(id, bytes, type);
-			} catch {
-				unreadable.add(id);
-				return;
-			} finally {
-				loading.delete(id);
 			}
+		},
+		() => {
 			for (const listener of [...listeners]) {
 				listener(undefined, { origin: HOST_MEDIA_LOADED_ORIGIN });
 			}
-		})();
-	};
+		},
+	);
 
 	// The reference `storeMedia` keeps these bytes under, or `undefined` to keep the bytes.
 	const store = async (bytes: Uint8Array, type: string): Promise<string | undefined> => {
 		try {
 			const reference = await options.storeMedia?.({ bytes, type });
-			return typeof reference === 'string' &&
-				reference.length > 0 &&
-				reference.length <= MAX_MEDIA_REFERENCE_LENGTH
-				? reference
-				: undefined;
+			return isMediaReference(reference) ? reference : undefined;
 		} catch {
 			return undefined;
 		}
 	};
 
-	const put = (
-		id: string,
-		bytes: Uint8Array,
-		type: string,
-		origin: unknown,
-		reference?: string,
-	): void => {
+	const put = (id: string, entry: MediaEntry, origin: unknown): void => {
 		doc.transact(() => {
 			const entries = map();
 			if (entries.get(id) !== undefined) {
@@ -333,20 +269,16 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMedia {
 			for (const key of unused) {
 				entries.delete(key);
 			}
-			entries.set(
-				id,
-				reference !== undefined
-					? { t: type, r: reference, n: bytes.length }
-					: total + bytes.length > (options.maxBytes ?? MAX_SHARED_MEDIA_BYTES)
-						? { t: type, n: bytes.length }
-						: { t: type, b: bytes },
-			);
+			const size = entry.b?.length ?? 0;
+			const fits = size === 0 || total + size <= (options.maxBytes ?? MAX_SHARED_MEDIA_BYTES);
+			entries.set(id, fits ? entry : { t: entry.t, n: size });
 		}, origin);
 	};
 
 	return {
 		configure(next) {
 			options = { ...options, ...next };
+			reader.setLoader(options.loadMedia);
 		},
 		localMediaUrl(path) {
 			const url = options.localMediaUrl?.(path);
@@ -366,8 +298,7 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMedia {
 			}
 			if (entry.r !== undefined) {
 				// Stored outside the room: drawn once this page has read it back.
-				load(id, entry.r, entry.t);
-				return { missing: 'pending' };
+				return { missing: reader.request(id, entry.r, entry.t) };
 			}
 			if (!entry.b) {
 				return { missing: 'withheld' };
@@ -393,14 +324,22 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMedia {
 		async upload(ids, origin) {
 			const pending = [...ids];
 			for (const id of pending) {
-				const url = mediaUrlOf(id);
+				const url = dataUrlById.get(id) ?? mediaUrlOf(id);
 				if (url !== undefined && !written.has(id)) {
 					written.set(id, url);
 				}
 			}
 			for (const id of pending) {
 				const url = written.get(id);
-				if (url === undefined || inflight.has(id) || map().get(id) !== undefined) {
+				if (destroyed || inflight.has(id) || map().get(id) !== undefined) {
+					continue;
+				}
+				const kept = hosted.get(id);
+				if (kept) {
+					put(id, kept, origin);
+					continue;
+				}
+				if (url === undefined) {
 					continue;
 				}
 				inflight.add(id);
@@ -408,8 +347,11 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMedia {
 					const { bytes, type } = await readLocalUrl(url);
 					if (bytes.length > 0) {
 						const reference = options.storeMedia ? await store(bytes, type) : undefined;
+						if (!destroyed && reference !== undefined) {
+							hosted.set(id, { t: type, r: reference, n: bytes.length });
+						}
 						if (!destroyed) {
-							put(id, bytes, type, origin, reference);
+							put(id, hosted.get(id) ?? { t: type, b: bytes }, origin);
 						}
 					}
 				} catch {
@@ -431,8 +373,11 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMedia {
 				listeners.delete(listener);
 			};
 		},
-		dataUrlSharing() {
-			return options.storeMedia === undefined ? undefined : sharesDataUrl;
+		dataUrlIds() {
+			return options.storeMedia || idByDataUrl.size > 0 ? dataUrlId : undefined;
+		},
+		sharesDataUrls() {
+			return options.storeMedia !== undefined;
 		},
 		noteInlineDataUrl(url) {
 			if (options.storeMedia !== undefined) {

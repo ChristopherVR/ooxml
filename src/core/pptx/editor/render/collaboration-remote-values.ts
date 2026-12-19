@@ -32,19 +32,44 @@ export const REMOTE_VALUE_REJECTED = 'COLLABORATION_REMOTE_VALUE_REJECTED';
 /** Warning code for a picture or media file a peer could not share because it is too large. */
 export const REMOTE_MEDIA_WITHHELD = 'COLLABORATION_MEDIA_WITHHELD';
 
+/** Warning code for a file kept in the host's storage that this participant could not read. */
+export const REMOTE_MEDIA_UNREADABLE = 'COLLABORATION_MEDIA_UNREADABLE';
+
 /** One value a peer sent that was left out of this client's deck. */
 export interface RemoteValueRejection {
 	/** The element it belonged to; absent when the element itself was left out. */
 	readonly elementId?: string | undefined;
 	readonly field: string;
-	/** `withheld`: the file was too large to share; otherwise the value was not allowed. */
-	readonly reason?: 'invalid' | 'withheld' | undefined;
+	/**
+	 * `withheld`: the file was too large to share; `unreadable`: the host could not read it;
+	 * otherwise the value was not allowed.
+	 */
+	readonly reason?: 'invalid' | 'withheld' | 'unreadable' | undefined;
 }
 
 const VIEW_ONLY_CODES: ReadonlySet<string> = new Set([
 	REMOTE_VALUE_REJECTED,
 	REMOTE_MEDIA_WITHHELD,
+	REMOTE_MEDIA_UNREADABLE,
 ]);
+
+const REJECTIONS = {
+	invalid: {
+		code: REMOTE_VALUE_REJECTED,
+		message: (field: string) =>
+			`A collaborator sent a value for ${field} that is not allowed, so it was left out.`,
+	},
+	withheld: {
+		code: REMOTE_MEDIA_WITHHELD,
+		message: (field: string) =>
+			`A collaborator's file for ${field} is too large to share, so it is not shown.`,
+	},
+	unreadable: {
+		code: REMOTE_MEDIA_UNREADABLE,
+		message: (field: string) =>
+			`A collaborator's file for ${field} could not be read from its storage, so it is not shown.`,
+	},
+} as const;
 
 /**
  * Element fields that hold a resource URL, with where each may point. Web URLs are the
@@ -182,11 +207,8 @@ export function sanitizeRemoteSlide(
 	slide.warnings = [
 		...existing,
 		...rejected.map((rejection): PptxCompatibilityWarning => ({
-			code: rejection.reason === 'withheld' ? REMOTE_MEDIA_WITHHELD : REMOTE_VALUE_REJECTED,
-			message:
-				rejection.reason === 'withheld'
-					? `A collaborator's file for ${rejection.field} is too large to share, so it is not shown.`
-					: `A collaborator sent a value for ${rejection.field} that is not allowed, so it was left out.`,
+			code: REJECTIONS[rejection.reason ?? 'invalid'].code,
+			message: REJECTIONS[rejection.reason ?? 'invalid'].message(rejection.field),
 			severity: 'warning',
 			scope: rejection.elementId === undefined ? 'slide' : 'element',
 			...(slideId === undefined ? {} : { slideId }),

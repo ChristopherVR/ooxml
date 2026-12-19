@@ -224,6 +224,8 @@ export const translations = {
 		'포함된 글꼴의 라이선스에서 사용을 허용하지 않아 대체 글꼴이 표시됩니다. 글꼴 데이터는 파일에 유지됩니다.',
 	'pptx.compatibility.embeddedFontNotEmbeddable':
 		'글꼴의 라이선스에서 편집 가능한 프레젠테이션에 포함하는 것을 허용하지 않아 글꼴을 포함하지 않았습니다.',
+	'pptx.compatibility.collaborationMediaUnreadable':
+		'공동 작업자가 공유한 그림이나 동영상을 저장 위치에서 읽을 수 없어 표시되지 않습니다.',
 	'pptx.compatibility.collaborationMediaWithheld':
 		'공동 작업자가 공유한 그림이나 동영상이 세션의 모든 사람에게 보내기에는 너무 커서 표시되지 않습니다.',
 	'pptx.compatibility.collaborationValueRejected':
