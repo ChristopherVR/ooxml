@@ -342,6 +342,7 @@ export class EditorCore {
 			zoom: {
 				percent: () => Math.round(this.pages.zoom * 100),
 				setPercent: (percent) => this.pages.setZoom(percent),
+				fitPercent: (mode) => this.pages.measureFit(mode) ?? 100,
 				fit: (mode) => this.pages.zoomTo(mode),
 			},
 			pageSetup: {

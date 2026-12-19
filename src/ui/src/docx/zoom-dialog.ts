@@ -15,6 +15,8 @@ export interface ZoomHost {
 	/** The current zoom, in percent. */
 	percent(): number;
 	setPercent(percent: number): void;
+	/** Measure a page fit for the preview without applying it. */
+	fitPercent(mode: ZoomFit): number;
 	fit(mode: ZoomFit): void;
 	restoreFocus(): void;
 }
@@ -78,7 +80,12 @@ export function createZoomDialog(host: ZoomHost): FormatDialog {
 	const chosen = (): Choice => [...radios].find(([, input]) => input.checked)?.[0] ?? 'custom';
 	const showPreview = () => {
 		const value = chosen();
-		const size = value === 'custom' ? parseZoomPercent(percent.value) : Number(value);
+		const size =
+			value === 'width' || value === 'page' || value === 'pages'
+				? host.fitPercent(value)
+				: value === 'custom'
+					? parseZoomPercent(percent.value)
+					: Number(value);
 		preview.style.fontSize = `${Math.round(((size ?? 100) / 100) * 14)}px`;
 	};
 	let session: ReturnType<typeof createDialogSession<true>> | undefined;

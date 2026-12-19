@@ -15,10 +15,18 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await expect(dialog).toBeHidden();
 		await expect(editor.locator('.dve-status')).toContainText('75%');
 		await editor.getByRole('button', { name: 'Zoom dialog' }).click();
+		const field = dialog.getByLabel('Percent', { exact: true });
+		const preview = dialog.locator('.dve-zoom-preview');
+		await field.fill('500');
+		await expect(preview).toHaveCSS('font-size', '70px');
 		await dialog.getByLabel('Page width', { exact: true }).check();
+		await expect(preview).not.toHaveCSS('font-size', '70px');
+		const previewSize = await preview.evaluate((el) => getComputedStyle(el).fontSize);
 		await dialog.getByRole('button', { name: 'OK' }).click();
 		await expect(editor.locator('.dve-status')).not.toContainText('75%');
 		await editor.getByRole('button', { name: 'Zoom dialog' }).click();
+		const applied = Number(await field.inputValue());
+		expect(previewSize).toBe(`${Math.round((applied / 100) * 14)}px`);
 		await page.keyboard.press('Escape');
 		await expect(dialog).toBeHidden();
 	});

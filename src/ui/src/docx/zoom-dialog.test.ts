@@ -9,6 +9,7 @@ function setup(percent = 100) {
 		percent: () => percent,
 		setPercent: vi.fn(),
 		fit: vi.fn(),
+		fitPercent: vi.fn(() => 63),
 		restoreFocus: vi.fn(),
 	};
 	const dialog = createZoomDialog(host);
@@ -53,6 +54,25 @@ describe('Zoom dialog', () => {
 		field.dispatchEvent(new Event('input', { bubbles: true }));
 		button(dialog.element, 'OK').click();
 		expect(host.setPercent).toHaveBeenCalledWith(85);
+	});
+
+	it('previews each page fit without applying it or retaining the previous numeric size', () => {
+		const { dialog, host } = setup(200);
+		dialog.open();
+		const preview = dialog.element.querySelector<HTMLElement>('.dve-zoom-preview')!;
+		expect(preview.style.fontSize).toBe('28px');
+		for (const [label, mode] of [
+			['Page width', 'width'],
+			['Whole page', 'page'],
+			['Two pages', 'pages'],
+		] as const) {
+			radio(dialog.element, label).click();
+			expect(preview.style.fontSize).toBe('9px');
+			expect(host.fitPercent).toHaveBeenLastCalledWith(mode);
+		}
+		button(dialog.element, 'Cancel').click();
+		expect(host.fit).not.toHaveBeenCalled();
+		expect(host.setPercent).not.toHaveBeenCalled();
 	});
 
 	it('fits the page width or whole page, and Cancel changes nothing', () => {

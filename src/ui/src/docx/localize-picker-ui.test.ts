@@ -60,6 +60,7 @@ describe('pickers follow the display language', () => {
 		const dialog = createZoomDialog({
 			percent: () => 100,
 			setPercent: () => {},
+			fitPercent: () => 100,
 			fit: () => {},
 			restoreFocus: () => {},
 		});
