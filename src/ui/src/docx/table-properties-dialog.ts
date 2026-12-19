@@ -54,6 +54,7 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 	note.textContent =
 		'Row settings apply to selected rows. Cell margins apply to selected cells; untouched overrides are kept.';
 	const message = document.createElement('p');
+	message.id = 'dve-table-properties-measurement-error';
 	message.setAttribute('role', 'alert');
 	const cancel = dialogButton('Cancel');
 	const ok = dialogButton('OK', true);
@@ -98,23 +99,27 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 	const validate = () => {
 		height.disabled = rule.disabled = !specified.input.checked;
 		indent.disabled = alignment.value !== 'left';
-		const invalid = Object.entries(controls).some(
+		const invalid = Object.entries(controls).filter(
 			([key, control]) =>
-				changed.has(key) &&
+				(changed.has(key) || (key === 'height' && changed.has('specified'))) &&
 				control instanceof HTMLInputElement &&
 				control.type === 'number' &&
 				!control.disabled &&
-				(control.value === '' ||
-					!Number.isFinite(Number(control.value)) ||
-					Number(control.value) < Number(control.min) ||
-					Number(control.value) > Number(control.max)),
+				(!Number.isFinite(control.valueAsNumber) ||
+					control.valueAsNumber < Number(control.min) ||
+					control.valueAsNumber > Number(control.max)),
 		);
-		const invalidCell = !cellMargins.valid();
-		ok.disabled = invalid || invalidCell;
-		message.textContent =
-			invalid || invalidCell ? 'Enter a measurement within the displayed range.' : '';
+		if (invalid.some(([, control]) => control === height)) {
+			height.setAttribute('aria-invalid', 'true');
+			height.setAttribute('aria-describedby', message.id);
+		} else {
+			height.removeAttribute('aria-invalid');
+			height.removeAttribute('aria-describedby');
+		}
+		ok.disabled = invalid.length > 0 || !cellMargins.valid();
+		message.textContent = ok.disabled ? 'Enter a measurement within the displayed range.' : '';
 		localizeElement(message, locale);
-		return !invalid && !invalidCell;
+		return !ok.disabled;
 	};
 	for (const [key, control] of Object.entries(controls)) {
 		control.addEventListener('input', () => {
@@ -138,15 +143,6 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 		if (!view || !validate()) return;
 		const patch: RowPatch = {};
 		if (changed.has('specified') || changed.has('height') || changed.has('rule')) {
-			if (
-				specified.input.checked &&
-				(changed.has('specified') || changed.has('height')) &&
-				(!height.value || Number(height.value) <= 0)
-			) {
-				changed.add('height');
-				validate();
-				return;
-			}
 			if (!specified.input.checked) {
 				patch.heightTwips = undefined;
 				patch.heightRule = undefined;

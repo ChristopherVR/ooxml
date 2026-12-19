@@ -142,3 +142,37 @@ test('Escape gives focus back to the Table Properties button', async ({ page }) 
 	await expect(dialogByHeading(editor, 'Table properties')).toBeHidden();
 	await expect(opener).toBeFocused();
 });
+
+for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid']) {
+	test(`${framework}: prompts for a row height as soon as Specify height is enabled`, async ({
+		page,
+	}) => {
+		await page.goto(`/?framework=${framework}`);
+		await newDocument(page);
+		await insertTableOfSize(page);
+		const editor = page.locator('docx-editor');
+		const row = editor.locator('.ProseMirror tr').first();
+		await row.locator('td').first().click();
+		await editor.getByRole('tab', { name: 'Table Layout', exact: true }).click();
+		await editor.getByRole('button', { name: 'Table properties', exact: true }).click();
+		const dialog = dialogByHeading(editor, 'Table properties');
+		const specified = dialog.getByRole('checkbox', { name: 'Specify height', exact: true });
+		const height = dialog.getByRole('spinbutton', { name: 'Height (inches)', exact: true });
+		const ok = dialog.getByRole('button', { name: 'OK', exact: true });
+		await expect(height).toBeDisabled();
+		await expect(height).not.toHaveAttribute('aria-invalid');
+		await specified.check();
+		await expect(height).toHaveValue('');
+		await expect(ok).toBeDisabled();
+		await expect(height).toHaveAttribute('aria-invalid', 'true');
+		await expect(height).toHaveAccessibleDescription(
+			'Enter a measurement within the displayed range.',
+		);
+		await expect(row).not.toHaveAttribute('style');
+		await height.fill('0.4');
+		await expect(height).not.toHaveAttribute('aria-invalid');
+		await ok.click();
+		await expect(dialog).toBeHidden();
+		await expect(row).toHaveAttribute('style', /height:\s*38\.4px/);
+	});
+}

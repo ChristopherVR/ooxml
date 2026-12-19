@@ -86,6 +86,32 @@ function openModel(model: DocumentModel, allRows = false) {
 	return { view, model, read, dialog, input, change, submit };
 }
 describe('Table Properties', () => {
+	it('requires an explicit height before applying a newly specified mixed-row height', () => {
+		const { view, dialog, input, change, submit, read } = setup(true);
+		const original = view.state.doc;
+		dialog.open();
+		const height = input('Height (inches)');
+		const ok = [...dialog.element.querySelectorAll('button')].find(
+			(button) => button.textContent === 'OK',
+		)!;
+		const message = dialog.element.querySelector('[role="alert"]')!;
+		expect(height.value).toBe('');
+		expect(height.hasAttribute('aria-invalid')).toBe(false);
+		expect(ok.disabled).toBe(false);
+		change('Specify height', false);
+		change('Specify height', true);
+		expect(ok.disabled).toBe(true);
+		expect(height.getAttribute('aria-invalid')).toBe('true');
+		expect(height.getAttribute('aria-describedby')).toBe(message.id);
+		expect(view.state.doc.eq(original)).toBe(true);
+		change('Height (inches)', '0.4');
+		expect(height.hasAttribute('aria-invalid')).toBe(false);
+		expect(height.hasAttribute('aria-describedby')).toBe(false);
+		submit();
+		expect(dialog.isOpen).toBe(false);
+		expect(read().rowProperties?.map((row) => row.heightTwips)).toEqual([576, 576]);
+	});
+
 	it('saves edited properties into a new DOCX and patches an opened package on the next save', async () => {
 		const { view, model } = setup();
 		applyTableProperties(
