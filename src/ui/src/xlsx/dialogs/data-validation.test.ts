@@ -76,6 +76,34 @@ describe('data validation dialog', () => {
 		expect(dvs(ctx)[0]).toMatchObject({ type: 'date', operator: 'greaterThan', formula1: '45292' });
 	});
 
+	it.each([
+		['decimal', 'Minimum:', 'Error Alert', 'error'],
+		['list', 'Source:', 'Input Message', 'input'],
+		['custom', 'Formula:', 'Error Alert', 'error'],
+	] as const)('returns to Settings for the missing %s operand', async (type, label, tab, tabId) => {
+		const ctx = setup();
+		const result = ctx.dialogs.open('data-validation');
+		const d = dialogEl(ctx, 'data-validation');
+		setValue(inputByLabel<HTMLSelectElement>(d, 'Allow:'), type);
+		clickButton(d, tab);
+		expect(d.querySelector(`[data-tab="${tabId}"]`)?.getAttribute('aria-selected')).toBe('true');
+
+		clickButton(d, 'OK');
+		await tick();
+		expect(d.querySelector('[data-tab="settings"]')?.getAttribute('aria-selected')).toBe('true');
+		const operand = inputByLabel(d, label);
+		expect(operand.getRootNode()).toHaveProperty('activeElement', operand);
+		expect(operand.getAttribute('aria-invalid')).toBe('true');
+		expect(dvs(ctx)).toEqual([]);
+
+		setValue(operand, type === 'custom' ? '=B2>0' : type === 'list' ? 'Yes,No' : '0');
+		expect(operand.hasAttribute('aria-invalid')).toBe(false);
+		if (type === 'decimal') setValue(inputByLabel(d, 'Maximum:'), '2');
+		clickButton(d, 'OK');
+		await result;
+		expect(dvs(ctx)[0]?.type).toBe(type);
+	});
+
 	it('Clear All removes the validation; invalid input keeps the dialog open', async () => {
 		const ctx = setup();
 		ctx

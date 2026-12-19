@@ -179,9 +179,22 @@ export function dataValidationDialog(
 			),
 		},
 	]);
+	const operands = [min, max, source, formula];
+	const clearInvalid = () => {
+		for (const control of operands) control.removeAttribute('aria-invalid');
+	};
+	for (const control of operands) {
+		control.addEventListener('input', () => control.removeAttribute('aria-invalid'));
+	}
+	// OK can be pressed from any tab. Reveal the Settings control before focusing it.
+	const invalidOperand = (control: HTMLInputElement, message: string): undefined => {
+		pages.show('settings');
+		return invalid(ctx, control, message);
+	};
 	const clear = button(ctx, 'Clear All');
 	clear.addEventListener('click', () => {
 		load(undefined);
+		clearInvalid();
 		ignoreBlank.input.checked = true;
 		dropDown.input.checked = true;
 		showInput.input.checked = true;
@@ -206,22 +219,22 @@ export function dataValidationDialog(
 			const two = operator.value === 'between' || operator.value === 'notBetween';
 			dv.operator = operator.value as ConditionalOperator;
 			const f1 = store(type, min.value);
-			if (f1 === undefined) return invalid(ctx, min, 'Enter a valid value.');
+			if (f1 === undefined) return invalidOperand(min, 'Enter a valid value.');
 			dv.formula1 = f1;
 			if (two) {
 				const f2 = store(type, max.value);
-				if (f2 === undefined) return invalid(ctx, max, 'Enter a valid value.');
+				if (f2 === undefined) return invalidOperand(max, 'Enter a valid value.');
 				dv.formula2 = f2;
 			}
 		} else if (type === 'list') {
 			const f1 = store(type, source.value);
 			if (f1 === undefined)
-				return invalid(ctx, source, 'The Source currently evaluates to an error.');
+				return invalidOperand(source, 'The Source currently evaluates to an error.');
 			dv.formula1 = f1;
 			dv.showDropDown = dropDown.input.checked;
 		} else if (type === 'custom') {
 			const f1 = store(type, formula.value);
-			if (f1 === undefined) return invalid(ctx, formula, 'Enter a formula.');
+			if (f1 === undefined) return invalidOperand(formula, 'Enter a formula.');
 			dv.formula1 = f1;
 		}
 		dv.showInputMessage = showInput.input.checked;
