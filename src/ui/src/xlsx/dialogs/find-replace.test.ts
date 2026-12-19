@@ -147,6 +147,20 @@ describe('find and replace dialog', () => {
 			expect(ctx.toasts.at(-1)?.message).toBe('All done. We made 3 replacements.');
 		});
 
+		it('keeps refused matches in a visible Find All list after replacing the rest', () => {
+			const ctx = validated(true);
+			void ctx.dialogs.open('find-replace', { tab: 'replace' });
+			const dialog = dialogEl(ctx, 'find-replace');
+			setValue(inputByLabel(dialog, 'Find what:'), 'a');
+			clickButton(dialog, 'Find All');
+			expect(dialog.querySelectorAll('tbody tr')).toHaveLength(3);
+			clickButton(dialog, 'Replace All');
+			expect(Array.from(dialog.querySelectorAll('tbody tr'), (tr) => tr.textContent)).toEqual([
+				'Sheet1A1a1',
+			]);
+			expect(ctx.toasts.at(-1)?.message).toBe('All done. We made 2 replacements.');
+		});
+
 		it('skips cells whose new value fails validation when the editor opts in', () => {
 			const ctx = validated(true);
 			replaceAllWith(ctx, '');

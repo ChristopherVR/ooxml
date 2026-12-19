@@ -147,32 +147,9 @@ export function openFindReplace(
 				'warning',
 			);
 	};
-	const next = (): boolean => {
-		const q = query();
+	const renderResults = (matches: FindMatch[]): void => {
 		const session = ctx.session();
-		if (!q || !session) return false;
-		const active = ctx.selection.get().active;
-		const list = orderFrom(
-			session.findAll(q),
-			ctx.activeSheet(),
-			active.row,
-			active.col,
-			q.order === 'columns',
-		);
-		const m = list[0];
-		if (!m) {
-			notFound();
-			return false;
-		}
-		show(m);
-		return true;
-	};
-	findNext.addEventListener('click', () => void next());
-	findAll.addEventListener('click', () => {
-		const q = query();
-		const session = ctx.session();
-		if (!q || !session) return;
-		const matches = session.findAll(q);
+		if (!session) return;
 		const table = doc.createElement('table');
 		const head = table.createTHead().insertRow();
 		for (const label of ['Sheet', 'Cell', 'Value']) {
@@ -213,6 +190,36 @@ export function openFindReplace(
 		summary.hidden = false;
 		results.replaceChildren(table);
 		results.hidden = false;
+	};
+	const next = (refreshResults = false): boolean => {
+		const q = query();
+		const session = ctx.session();
+		if (!q || !session) return false;
+		const active = ctx.selection.get().active;
+		const matches = session.findAll(q);
+		if (refreshResults && !results.hidden) renderResults(matches);
+		const list = orderFrom(
+			matches,
+			ctx.activeSheet(),
+			active.row,
+			active.col,
+			q.order === 'columns',
+		);
+		const m = list[0];
+		if (!m) {
+			notFound();
+			return false;
+		}
+		show(m);
+		return true;
+	};
+	findNext.addEventListener('click', () => void next());
+	findAll.addEventListener('click', () => {
+		const q = query();
+		const session = ctx.session();
+		if (!q || !session) return;
+		const matches = session.findAll(q);
+		renderResults(matches);
 		if (!matches.length) notFound();
 	});
 	replaceOne.addEventListener('click', () => {
@@ -225,7 +232,7 @@ export function openFindReplace(
 			else session.replaceOne(q, withText.value, current);
 		}
 		current = undefined;
-		next();
+		next(true);
 	});
 	let replaced: number | undefined;
 	replaceAll.addEventListener('click', () => {
@@ -239,8 +246,10 @@ export function openFindReplace(
 			reportRefused(result.refused);
 		} else count = session.replaceAll(q, withText.value);
 		replaced = (replaced ?? 0) + count;
-		if (count) ctx.toast(ctx.t('All done. We made {count} replacements.', { count }), 'info');
-		else notFound();
+		if (count) {
+			if (!results.hidden) renderResults(session.findAll(q));
+			ctx.toast(ctx.t('All done. We made {count} replacements.', { count }), 'info');
+		} else notFound();
 	});
 	return showDialog<number>(
 		ctx,
