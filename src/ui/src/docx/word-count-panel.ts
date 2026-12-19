@@ -2,6 +2,7 @@ import type { EditorView } from 'prosemirror-view';
 import { countCharactersWithoutSpaces, countWords } from 'ooxml-core/docx/ui';
 import { localeOf, translate, type EditorLocale } from './localization';
 import { composedWithin } from '../composed';
+import { hideFromTopLayer, placePopover, showInTopLayer } from '../ribbon/top-layer';
 
 export interface DocumentCounts {
 	words: number;
@@ -40,16 +41,19 @@ export function closeWordCount(scope?: Node): void {
 	if (!scope || composedWithin(open, scope)) close?.();
 }
 
-/** Shows the counts in a small dismissible panel under `anchor`. */
+/** Shows the counts beside the ribbon or status-bar control that opened them. */
 export function showWordCount(
 	anchor: HTMLElement,
 	view: EditorView,
 	locale: EditorLocale = localeOf(anchor),
 	language?: string,
+	root: Node = anchor.getRootNode(),
 ): void {
 	close?.();
 	const counts = documentCounts(view, language);
+	const document = anchor.ownerDocument;
 	const panel = document.createElement('div');
+	panel.tabIndex = -1;
 	panel.className = 'ribbon-popover dve-word-count';
 	panel.setAttribute('role', 'dialog');
 	panel.setAttribute('aria-label', translate(locale, 'Word count'));
@@ -67,16 +71,26 @@ export function showWordCount(
 		amount.textContent = number.format(value);
 		panel.append(name, amount);
 	}
-	const box = anchor.getBoundingClientRect();
-	panel.style.left = `${Math.max(4, box.left)}px`;
-	panel.style.top = `${box.bottom + 2}px`;
-	const root = anchor.getRootNode();
+	const dismiss = document.createElement('button');
+	dismiss.type = 'button';
+	dismiss.className = 'dve-word-count-close';
+	dismiss.textContent = translate(locale, 'Close');
+	const closeAndRestore = () => {
+		close?.();
+		if (anchor.isConnected) anchor.focus({ preventScroll: true });
+	};
+	dismiss.addEventListener('click', closeAndRestore);
+	panel.append(dismiss);
 	(root instanceof ShadowRoot ? root : document.body).append(panel);
+	showInTopLayer(panel);
+	placePopover(panel, anchor.getBoundingClientRect());
 	const outside = (event: Event) => {
 		if (!event.composedPath().includes(panel)) close?.();
 	};
 	const escape = (event: KeyboardEvent) => {
-		if (event.key === 'Escape') close?.();
+		if (event.key !== 'Escape') return;
+		event.preventDefault();
+		closeAndRestore();
 	};
 	document.addEventListener('pointerdown', outside, true);
 	document.addEventListener('keydown', escape, true);
@@ -84,7 +98,9 @@ export function showWordCount(
 	close = () => {
 		document.removeEventListener('pointerdown', outside, true);
 		document.removeEventListener('keydown', escape, true);
+		hideFromTopLayer(panel);
 		panel.remove();
 		close = open = undefined;
 	};
+	panel.focus({ preventScroll: true });
 }

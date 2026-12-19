@@ -43,6 +43,7 @@ import { fontDownloadOptions, setFontDownloads } from './docx-webfonts';
 import type { EditorPdfOptions } from './pdf/editor-pdf';
 import { editorPdfContext } from './pdf/pdf-context';
 import { attachCopyGate } from './copy-gate';
+import { showWordCount } from './word-count-panel';
 
 /** Element-level operations the chrome needs; they stay on the element because they are public API. */
 export interface ShellApi {
@@ -75,6 +76,11 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 		wordCount: () => {
 			const doc = core.view?.state.doc;
 			return doc ? documentWordCount(doc, element.lang || undefined) : 0;
+		},
+		showWordCount: (anchor) => {
+			const view = core.targetView();
+			if (view)
+				showWordCount(anchor, view, core.locale, element.lang || undefined, element.shadowRoot!);
 		},
 		locale: () => core.locale,
 		readOnly: () => core.readOnly,

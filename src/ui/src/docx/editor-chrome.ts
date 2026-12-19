@@ -55,6 +55,7 @@ export interface ChromeHost {
 	binaryCopyAvailable?(): boolean;
 	ribbon(): HTMLElement | undefined;
 	wordCount(): number;
+	showWordCount(anchor: HTMLElement): void;
 	locale(): EditorLocale;
 	readOnly(): boolean;
 	setReadOnly(readOnly: boolean): void;
@@ -188,6 +189,7 @@ export class EditorChrome {
 			setViewMode: (mode) => host.setViewMode(mode),
 			setZoom: (percent) => host.setZoom(percent),
 			showCompatibilityNotes: () => this.backstage.open('info'),
+			showWordCount: (anchor) => host.showWordCount(anchor),
 		});
 		this.signatures = createSignatureChrome(document, () => this.backstage.open('info'));
 		this.statusBar.element.append(this.signatures.badge);

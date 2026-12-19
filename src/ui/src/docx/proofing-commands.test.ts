@@ -113,8 +113,16 @@ describe('word count', () => {
 		const panel = document.querySelector('.dve-word-count')!;
 		expect(panel.getAttribute('aria-label')).toBe('Nombre de mots');
 		expect(panel.textContent).toContain('Mots');
+		expect(document.activeElement).toBe(panel);
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 		expect(document.querySelector('.dve-word-count')).toBeNull();
+		expect(document.activeElement).toBe(button);
+
+		showWordCount(button, view, 'en');
+		document.querySelector<HTMLButtonElement>('.dve-word-count-close')!.click();
+		expect(document.querySelector('.dve-word-count')).toBeNull();
+		expect(document.activeElement).toBe(button);
+		view.destroy();
 	});
 });
 

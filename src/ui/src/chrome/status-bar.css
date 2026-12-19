@@ -129,6 +129,13 @@
 	cursor: pointer;
 	touch-action: manipulation;
 }
+.bar .text-action {
+	display: inline-block;
+	padding-inline: 0 var(--office-space-1);
+}
+.bar .text-action:focus-visible {
+	outline-offset: calc(-1 * var(--office-focus-width));
+}
 .bar button:hover {
 	background: var(--office-selected);
 	color: var(--office-foreground);

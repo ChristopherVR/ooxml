@@ -13,6 +13,8 @@ export interface OfficeStatusText {
 	id: string;
 	text: string;
 	title?: string | undefined;
+	/** A labelled text button that emits an activation with this item's id. */
+	action?: boolean | undefined;
 	tone?: 'idle' | 'saving' | 'error' | undefined;
 	/** Announce changes politely (a page counter). */
 	live?: boolean | undefined;
@@ -168,15 +170,25 @@ export class OfficeUiStatusBar extends OfficeElement {
 						items,
 						(spec) => spec.id,
 						(spec) =>
-							html`<span
-								class="item${spec.tone === 'saving' ? ' saving' : ''}${
-									spec.tone === 'error' ? ' error' : ''
-								}${spec.narrowHide ? ' narrow-hide' : ''}${spec.srOnly ? ' sr' : ''}"
-								data-item=${spec.id}
-								title=${ifDefined(spec.title)}
-								aria-live=${ifDefined(spec.live ? 'polite' : undefined)}
-								>${spec.text}</span
-							>`,
+							spec.action
+								? html`<button
+										type="button"
+										class="item text-action"
+										data-item=${spec.id}
+										title=${ifDefined(spec.title)}
+										@click=${() => this.activate(spec.id)}
+										@keydown=${this.onKeydown}
+										>${spec.text}</button
+									>`
+								: html`<span
+										class="item${spec.tone === 'saving' ? ' saving' : ''}${
+											spec.tone === 'error' ? ' error' : ''
+										}${spec.narrowHide ? ' narrow-hide' : ''}${spec.srOnly ? ' sr' : ''}"
+										data-item=${spec.id}
+										title=${ifDefined(spec.title)}
+										aria-live=${ifDefined(spec.live ? 'polite' : undefined)}
+										>${spec.text}</span
+									>`,
 					)}
 				</span>
 				<slot></slot>

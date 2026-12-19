@@ -15,6 +15,7 @@ export interface StatusBarHandlers {
 	setViewMode(mode: DocumentView): void;
 	setZoom(percent: number): void;
 	showCompatibilityNotes(): void;
+	showWordCount(anchor: HTMLButtonElement): void;
 }
 
 export interface StatusBar {
@@ -96,7 +97,9 @@ export function createStatusBar(handlers: StatusBarHandlers): StatusBar {
 						: translate(t, 'nav.approximate'),
 					live: true,
 				},
-				...(layout.words ? [{ id: 'words', text: model.words }] : []),
+				...(layout.words && model.words
+					? [{ id: 'words', text: model.words, title: translate(t, 'Word count'), action: true }]
+					: []),
 				...(model.language && layout.language
 					? [{ id: 'language', text: model.language, narrowHide: true }]
 					: []),
@@ -121,7 +124,12 @@ export function createStatusBar(handlers: StatusBarHandlers): StatusBar {
 	element.addEventListener('office-status-activate', (event) => {
 		const { id } = (event as CustomEvent<{ id: string }>).detail;
 		if (id === 'notes') handlers.showCompatibilityNotes();
-		else if (isDocumentView(id)) handlers.setViewMode(id);
+		else if (id === 'words') {
+			const button = element.shadowRoot?.querySelector<HTMLButtonElement>(
+				'button[data-item="words"]',
+			);
+			if (button) handlers.showWordCount(button);
+		} else if (isDocumentView(id)) handlers.setViewMode(id);
 	});
 	slider.addEventListener('input', () => handlers.setZoom(slider.value));
 

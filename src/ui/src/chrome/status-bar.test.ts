@@ -57,6 +57,23 @@ describe('office-ui-status-bar (controlled)', () => {
 		expect(button(bar, 'Zoom in').querySelector('path')).not.toBeNull();
 	});
 
+	it('keeps a text action at its item position and emits its status id', () => {
+		const bar = make({
+			items: [{ id: 'words', text: '3 words', title: 'Word count', action: true }],
+		});
+		const seen = vi.fn();
+		bar.addEventListener('office-status-activate', (event) => seen((event as CustomEvent).detail));
+		const words = bar.shadowRoot!.querySelector<HTMLButtonElement>('button[data-item="words"]')!;
+		expect(words.textContent).toBe('3 words');
+		expect(words.title).toBe('Word count');
+		words.click();
+		expect(seen).toHaveBeenCalledExactlyOnceWith({ id: 'words' });
+
+		bar.state = { items: [{ id: 'words', text: '4 words', action: true }] };
+		expect(bar.shadowRoot!.querySelector('button[data-item="words"]')).toBe(words);
+		expect(words.textContent).toBe('4 words');
+	});
+
 	it('hides absent parts and patches buttons in place', () => {
 		const bar = make();
 		const normal = button(bar, 'Normal');
