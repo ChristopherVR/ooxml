@@ -86,6 +86,7 @@ export function createZoomDialog(host: ZoomHost): FormatDialog {
 				: value === 'custom'
 					? parseZoomPercent(percent.value)
 					: Number(value);
+		if (value !== 'custom' && size !== null) percent.value = String(size);
 		preview.style.fontSize = `${Math.round(((size ?? 100) / 100) * 14)}px`;
 	};
 	let session: ReturnType<typeof createDialogSession<true>> | undefined;

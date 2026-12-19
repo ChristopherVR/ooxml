@@ -38,6 +38,9 @@ describe('Zoom dialog', () => {
 		dialog.open();
 		expect(radio(dialog.element, '100%').checked).toBe(true);
 		radio(dialog.element, '200%').click();
+		expect(dialog.element.querySelector<HTMLInputElement>('input[type="number"]')!.value).toBe(
+			'200',
+		);
 		button(dialog.element, 'OK').click();
 		expect(host.setPercent).toHaveBeenCalledWith(200);
 		expect(dialog.isOpen).toBe(false);
@@ -68,6 +71,9 @@ describe('Zoom dialog', () => {
 		] as const) {
 			radio(dialog.element, label).click();
 			expect(preview.style.fontSize).toBe('9px');
+			expect(dialog.element.querySelector<HTMLInputElement>('input[type="number"]')!.value).toBe(
+				'63',
+			);
 			expect(host.fitPercent).toHaveBeenLastCalledWith(mode);
 		}
 		button(dialog.element, 'Cancel').click();

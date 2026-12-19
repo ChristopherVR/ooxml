@@ -21,11 +21,14 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await expect(preview).toHaveCSS('font-size', '70px');
 		await dialog.getByLabel('Page width', { exact: true }).check();
 		await expect(preview).not.toHaveCSS('font-size', '70px');
+		const displayedFitPercent = await field.inputValue();
+		expect(displayedFitPercent).not.toBe('500');
 		const previewSize = await preview.evaluate((el) => getComputedStyle(el).fontSize);
 		await dialog.getByRole('button', { name: 'OK' }).click();
 		await expect(editor.locator('.dve-status')).not.toContainText('75%');
 		await editor.getByRole('button', { name: 'Zoom dialog' }).click();
 		const applied = Number(await field.inputValue());
+		expect(Number(displayedFitPercent)).toBe(applied);
 		expect(previewSize).toBe(`${Math.round((applied / 100) * 14)}px`);
 		await page.keyboard.press('Escape');
 		await expect(dialog).toBeHidden();
