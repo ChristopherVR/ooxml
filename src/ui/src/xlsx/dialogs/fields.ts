@@ -230,7 +230,10 @@ export function listBox(
 				}),
 			);
 			if (selected !== undefined && items.some(([v]) => v === selected)) choose(selected, false);
-			else selected = undefined;
+			else {
+				selected = undefined;
+				box.removeAttribute('aria-activedescendant');
+			}
 		},
 		value: () => selected,
 		select: (value) => choose(value),
