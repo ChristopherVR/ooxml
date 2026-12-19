@@ -5,6 +5,21 @@ import { loadTeamsMessages, teamsI18n } from '../i18n/translator';
 import { settingsSearch } from './settings-search';
 
 describe('OpenTeams settings search', () => {
+	it('puts control names ahead of description and category matches without dropping either', () => {
+		const root = document.createElement('div');
+		const titles = (query: string) => {
+			render(settingsSearch(query, vi.fn(), teamsI18n('en')), root);
+			return [...root.querySelectorAll('strong')].map((el) => el.textContent);
+		};
+		expect(titles('name')).toEqual(['Show app names', 'Profile']);
+		expect(titles('notifications')).toEqual([
+			'Activity notifications',
+			'Desktop notifications',
+			'Sound',
+			'Followed threads',
+		]);
+	});
+
 	it('matches accentless, composed and decomposed French text without changing the result label', async () => {
 		await loadTeamsMessages('fr');
 		const root = document.createElement('div');

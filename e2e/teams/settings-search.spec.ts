@@ -13,6 +13,13 @@ test('finds working settings and saves app labels per user and workspace', async
 	};
 	await open();
 	const search = page.getByRole('searchbox', { name: 'Search settings', exact: true });
+	await search.fill('name');
+	const names = page
+		.getByRole('region', { name: 'Settings search results', exact: true })
+		.getByRole('button');
+	await expect(names).toHaveCount(2);
+	await expect(names.first()).toHaveAccessibleName(/^Show app names/);
+	await expect(names.last()).toHaveAccessibleName(/^Profile/);
 	await search.fill('APPEARANCE compact');
 	await expect(page.getByText('1 setting found', { exact: true })).toBeVisible();
 	await page.getByRole('button', { name: /^Chat density Appearance/ }).click();

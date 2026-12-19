@@ -74,13 +74,23 @@ export function settingsSearch(
 		title: t(topic.title),
 		description: t(topic.description),
 	}));
-	const matches = topics.filter((topic) => {
+	// Keep every keyword match, but surface a matching control name before help text
+	// or a whole category that happens to mention the same words.
+	const titleMatches: SettingTopic[] = [];
+	const otherMatches: SettingTopic[] = [];
+	for (const topic of topics) {
+		const title = searchKey(topic.title, i18n.locale);
+		if (words.every((word) => title.includes(word))) {
+			titleMatches.push(topic);
+			continue;
+		}
 		const text = searchKey(
 			`${categoryLabel(topic.category, i18n)} ${topic.title} ${topic.description}`,
 			i18n.locale,
 		);
-		return words.every((word) => text.includes(word));
-	});
+		if (words.every((word) => text.includes(word))) otherMatches.push(topic);
+	}
+	const matches = [...titleMatches, ...otherMatches];
 	return html`<section class="settings-results" aria-label=${t('settings.resultsLabel')}>
 		<h2>${t('settings.results')}</h2>
 		<p role="status">
