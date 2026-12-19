@@ -9,10 +9,11 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-19
 
-_Releases: @christophervr/pptx-viewer@3.1.2, pptx-react-viewer@5.17.0, pptx-vue-viewer@5.17.0, pptx-angular-viewer@5.17.0, pptx-svelte-viewer@5.17.0, pptx-vanilla-viewer@4.17.0_
+_Releases: @christophervr/pptx-viewer@3.1.2, pptx-react-viewer@5.18.0, pptx-react-viewer@5.17.0, pptx-vue-viewer@5.18.0, pptx-vue-viewer@5.17.0, pptx-angular-viewer@5.18.0, pptx-angular-viewer@5.17.0, pptx-svelte-viewer@5.18.0, pptx-svelte-viewer@5.17.0, pptx-vanilla-viewer@4.18.0, pptx-vanilla-viewer@4.17.0_
 
 ### Features
 
+- **pptx:** Start slide shows with command-return shortcuts ([b023839](https://github.com/ChristopherVR/ooxml/commit/b0238390a88bcd01474e1ede0952488d3c6fe1c3))
 - **ui:** Let hosts gate live assistant edits and draft in Teams ([fb4d416](https://github.com/ChristopherVR/ooxml/commit/fb4d4167bb2a455f9c374b6dfdf6977ff6052007))
 - **automation:** Apply an approved edit as a change to the open file ([15477ee](https://github.com/ChristopherVR/ooxml/commit/15477ee644bd6e90b0c1995c650c335aabc3f105))
 - **pptx:** Load shared pictures from the backing package ([58c7e27](https://github.com/ChristopherVR/ooxml/commit/58c7e27a1f118e400bc79a621347fcd53278e7af))

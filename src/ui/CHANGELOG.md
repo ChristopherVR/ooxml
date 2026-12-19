@@ -6,6 +6,17 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.21.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.21.0) - 2026-12-19
+
+### Features
+
+- **pptx:** Start slide shows with command-return shortcuts ([b023839](https://github.com/ChristopherVR/ooxml/commit/b0238390a88bcd01474e1ede0952488d3c6fe1c3))
+
+### Bug Fixes
+
+- **visio:** Keep drawing dimensions in sync with printer paper ([b200317](https://github.com/ChristopherVR/ooxml/commit/b20031759c9bfd22e0fd44aee615ba29f80275f3))
+- **word:** Close the navigation pane with Escape from any control ([6b26691](https://github.com/ChristopherVR/ooxml/commit/6b26691faedff86f01af72be44f81aef890ffa6c))
+
 ## [2.20.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.20.0) - 2026-12-19
 
 ### Features

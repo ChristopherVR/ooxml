@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [4.18.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vanilla-viewer@4.18.0) - 2026-12-19
+
+### Features
+
+- **pptx:** Start slide shows with command-return shortcuts ([b023839](https://github.com/ChristopherVR/ooxml/commit/b0238390a88bcd01474e1ede0952488d3c6fe1c3))
+
 ## [4.17.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vanilla-viewer@4.17.0) - 2026-12-19
 
 ### Features
