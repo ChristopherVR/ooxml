@@ -30,6 +30,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Shared layer and every product
 
+- [x] **P2** Clicking Search to dismiss the Home file actions menu keeps the input focused and
+      ready to type; Escape still returns focus to the trigger. Chromium regression:
+      `e2e/a11y/keyboard.spec.ts`.
+
 - [ ] **P2** The opt-in cards look (`data-office-look="cards"`, the suite Simple view default) is
       uneven: Vanilla and Vue keep some bordered inner cards, not every field row becomes the
       two-column grid, and selects, submenus, the font picker and the canvas context menu keep

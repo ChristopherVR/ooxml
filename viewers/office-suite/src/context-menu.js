@@ -37,7 +37,9 @@ export function contextMenu(event, items) {
 	menu.addEventListener('toggle', (e) => {
 		if (e.newState === 'closed') {
 			menu.remove();
-			if (!tabbingOut && source?.isConnected) source.focus({ preventScroll: true });
+			// Light dismissal or the chosen command can already have focused another control.
+			if (!tabbingOut && document.activeElement === document.body && source?.isConnected)
+				source.focus({ preventScroll: true });
 		}
 	});
 	menuArrowKeys(menu, () => {

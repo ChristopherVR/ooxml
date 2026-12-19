@@ -40,6 +40,20 @@ test.describe('Office popup keyboard exit', () => {
 		await expect.poll(async () => (await focusStop(page, SUITE.docx)).key).toBe(next.key);
 	});
 
+	test('clicking Search outside a Home file popup keeps typing in Search', async ({ page }) => {
+		await page.locator('#tabs').getByRole('tab', { name: 'Home', exact: true }).click();
+		const trigger = page.getByRole('button', { name: 'File actions: Document 1.docx' });
+		const menu = page.locator('.workspace-context-menu');
+		const search = page.getByRole('searchbox', { name: 'Search files' });
+		await trigger.click();
+		await expect(menu.getByRole('menuitem').first()).toBeFocused();
+		await search.click();
+		await expect(menu).toHaveCount(0);
+		await expect(search).toBeFocused();
+		await page.keyboard.type('Document');
+		await expect(search).toHaveValue('Document');
+	});
+
 	test('Shift+Tab closes a Home file popup and backs up outside the menu', async ({ page }) => {
 		await page.locator('#tabs').getByRole('tab', { name: 'Home', exact: true }).click();
 		const trigger = page.getByRole('button', { name: 'File actions: Document 1.docx' });
