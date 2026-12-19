@@ -324,23 +324,24 @@ export class PageController {
 	/** Zoom to 100%, the page width or a whole page, from the section holding the selection. */
 	zoomTo(mode: ZoomFit): void {
 		if (mode === 'pages' && this.viewMode !== 'print') this.setViewMode('print');
+		const percent = this.measureFit(mode);
+		this.setZoom(percent ?? 100, percent !== undefined && mode === 'pages');
+	}
+
+	/** Fit the current section in the available viewport, without changing the document view. */
+	measureFit(mode: ZoomFit): number | undefined {
 		const canvas = this.host.paper()?.parentElement;
-		const view = this.host.view();
-		const model = this.host.model();
-		const section = view ? sectionsOf(model)[currentSectionIndex(view, model)] : undefined;
-		if (!canvas || !section) return this.setZoom(100);
+		const section = this.currentSection();
+		if (!canvas || !section) return undefined;
 		const style = getComputedStyle(canvas);
 		const pad = (a: string, b: string) => (parseFloat(a) || 0) + (parseFloat(b) || 0);
-		this.setZoom(
-			fitZoomPercent(
-				mode,
-				{
-					width: canvas.clientWidth - pad(style.paddingLeft, style.paddingRight),
-					height: canvas.clientHeight - pad(style.paddingTop, style.paddingBottom),
-				},
-				{ width: section.pageWidthTwips / 15, height: section.pageHeightTwips / 15 },
-			),
-			mode === 'pages',
+		return fitZoomPercent(
+			mode,
+			{
+				width: canvas.clientWidth - pad(style.paddingLeft, style.paddingRight),
+				height: canvas.clientHeight - pad(style.paddingTop, style.paddingBottom),
+			},
+			{ width: section.pageWidthTwips / 15, height: section.pageHeightTwips / 15 },
 		);
 	}
 

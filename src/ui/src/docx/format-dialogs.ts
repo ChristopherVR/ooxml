@@ -134,7 +134,12 @@ export class FormatDialogs {
 			zoom: lazy(() =>
 				loadSet().then((m) =>
 					m.createZoomDialog({
-						...(host.zoom ?? { percent: () => 100, setPercent: () => {}, fit: () => {} }),
+						...(host.zoom ?? {
+							percent: () => 100,
+							setPercent: () => {},
+							fitPercent: () => 100,
+							fit: () => {},
+						}),
 						restoreFocus,
 					}),
 				),
