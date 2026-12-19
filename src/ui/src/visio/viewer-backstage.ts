@@ -25,6 +25,7 @@ import type { VisioRegionContext } from 'ooxml-core/visio/ui';
 import { EMPTY_VISIO_CUSTOMIZATION, type ResolvedVisioCustomization } from './viewer-customization';
 import {
 	readPdfChoice,
+	showPdfRangeError,
 	showPdfReport,
 	syncPdfPanel,
 	type PdfRangeChoice,
@@ -536,13 +537,21 @@ export class ViewerBackstage {
 		}
 	}
 	async #exportPicture(format: 'pdf' | 'png'): Promise<void> {
-		// A PDF keeps the Export page open: its options and the per-page report are on it.
-		if (format === 'png') this.hide();
-		else showPdfReport(this.#root, undefined);
+		let choice: PdfRangeChoice | undefined;
+		if (format === 'pdf') {
+			// The Export page stays open so users can fix a range or see the per-page report.
+			showPdfReport(this.#root, undefined);
+			const count = this.#state?.document?.pages.filter((page) => !page.isBackground).length ?? 0;
+			const result = readPdfChoice(this.#root, count);
+			if ('invalid' in result) {
+				showPdfRangeError(this.#root, result.invalid);
+				return;
+			}
+			showPdfRangeError(this.#root);
+			choice = result.choice;
+		} else this.hide();
 		this.#say(format === 'pdf' ? 'Preparing the PDF...' : 'Preparing the PNG...');
 		try {
-			const count = this.#state?.document?.pages.filter((page) => !page.isBackground).length ?? 0;
-			const choice = format === 'pdf' ? readPdfChoice(this.#root, count) : undefined;
 			const { blob, pageIndex, report } = await this.host.exportPicture(format, choice);
 			const name = format === 'pdf' ? this.#base() : `${this.#base()}-page-${pageIndex + 1}`;
 			this.#save(blob, `${name}.${format}`);

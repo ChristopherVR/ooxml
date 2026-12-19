@@ -119,6 +119,8 @@ export const enBackstage: Readonly<Record<string, string>> = {
 	'PDF export requested.': 'PDF export requested.',
 	'PDF export requested. {count} page(s) lost something; see the report on the Export page.':
 		'PDF export requested. {count} page(s) lost something; see the report on the Export page.',
+	'Enter whole page numbers within the drawing, with From no greater than To.':
+		'Enter whole page numbers within the drawing, with From no greater than To.',
 	'PDF options': 'PDF options',
 	'All pages': 'All pages',
 	'Page range': 'Page range',

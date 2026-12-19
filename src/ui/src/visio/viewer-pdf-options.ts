@@ -7,6 +7,9 @@ export type PdfRangeChoice =
 	| { scope: 'current' }
 	| { scope: 'range'; from: number; to: number };
 
+type PdfRangeField = 'from' | 'to';
+type PdfChoiceResult = { choice: PdfRangeChoice } | { invalid: PdfRangeField };
+
 /** The result summary the Export page shows after a PDF is made. */
 export type PdfReportSummary = Pick<PdfExportResult, 'pages' | 'embeddedFonts' | 'refusedFonts'>;
 
@@ -60,39 +63,67 @@ export function pdfOptionsPanel(doc: Document): HTMLElement {
 	}
 	select.addEventListener('change', () => {
 		range.hidden = select.value !== 'range';
+		showPdfRangeError(panel);
 	});
+	range.addEventListener('input', () => showPdfRangeError(panel));
+	const error = el(
+		doc,
+		'p',
+		'pdf-range-error',
+		'Enter whole page numbers within the drawing, with From no greater than To.',
+	);
+	error.id = 'pdf-range-error';
+	error.setAttribute('role', 'alert');
+	error.hidden = true;
 	const report = el(doc, 'div', 'pdf-report');
 	report.dataset.pdfReport = '';
 	report.setAttribute('role', 'status');
 	report.hidden = true;
-	panel.append(title, scope, range, report);
+	panel.append(title, scope, range, error, report);
 	return panel;
 }
 
-/** The choice on the panel, clamped to `pageCount` foreground pages. */
-export function readPdfChoice(root: ParentNode, pageCount: number): PdfRangeChoice {
-	const scope = root.querySelector<HTMLSelectElement>('[data-pdf-scope]')?.value;
-	if (scope === 'current') return { scope };
-	if (scope !== 'range') return { scope: 'all' };
-	const read = (selector: string, fallback: number) => {
-		const value = Math.floor(Number(root.querySelector<HTMLInputElement>(selector)?.value));
-		return Number.isFinite(value) ? value : fallback;
-	};
-	const max = Math.max(1, pageCount);
-	const from = Math.min(max, Math.max(1, read('[data-pdf-from]', 1)));
-	const to = Math.min(max, Math.max(from, read('[data-pdf-to]', max)));
-	return { scope: 'range', from, to };
+function pdfRangeField(root: ParentNode, field: PdfRangeField): HTMLInputElement | null {
+	return root.querySelector<HTMLInputElement>(`[data-pdf-${field}]`);
 }
 
-/** Keep the range inputs inside the drawing's foreground pages. */
+/** Report an invalid range without replacing the values the user entered. */
+export function showPdfRangeError(root: ParentNode, field?: PdfRangeField): void {
+	const error = root.querySelector<HTMLElement>('.pdf-range-error');
+	if (!error) return;
+	error.hidden = field === undefined;
+	for (const name of ['from', 'to'] as const) {
+		const input = pdfRangeField(root, name);
+		if (!input) continue;
+		if (field === name) {
+			input.setAttribute('aria-invalid', 'true');
+			input.setAttribute('aria-describedby', error.id);
+			input.focus();
+		} else {
+			input.removeAttribute('aria-invalid');
+			input.removeAttribute('aria-describedby');
+		}
+	}
+}
+
+/** Read the exact foreground page range the user requested, or identify the first bad field. */
+export function readPdfChoice(root: ParentNode, pageCount: number): PdfChoiceResult {
+	const scope = root.querySelector<HTMLSelectElement>('[data-pdf-scope]')?.value;
+	if (scope === 'current') return { choice: { scope } };
+	if (scope !== 'range') return { choice: { scope: 'all' } };
+	const from = pdfRangeField(root, 'from')?.valueAsNumber ?? NaN;
+	if (!Number.isInteger(from) || from < 1 || from > pageCount) return { invalid: 'from' };
+	const to = pdfRangeField(root, 'to')?.valueAsNumber ?? NaN;
+	if (!Number.isInteger(to) || to < from || to > pageCount) return { invalid: 'to' };
+	return { choice: { scope, from, to } };
+}
+
+/** Update the range limit without replacing incomplete edits. */
 export function syncPdfPanel(root: ParentNode, model: VisioDocument | null | undefined): void {
 	const count = model ? model.pages.filter((page) => !page.isBackground).length : 0;
-	for (const selector of ['[data-pdf-from]', '[data-pdf-to]']) {
-		const input = root.querySelector<HTMLInputElement>(selector);
-		if (!input) continue;
-		input.max = String(Math.max(1, count));
-		if (input.matches('[data-pdf-to]') && (!input.value || Number(input.value) < 1))
-			input.value = String(Math.max(1, count));
+	for (const field of ['from', 'to'] as const) {
+		const input = pdfRangeField(root, field);
+		if (input) input.max = String(Math.max(1, count));
 	}
 }
 

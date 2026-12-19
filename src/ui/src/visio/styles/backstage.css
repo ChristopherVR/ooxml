@@ -150,8 +150,14 @@
 	gap: 12px;
 }
 .pdf-range[hidden],
+.pdf-range-error[hidden],
 .pdf-report[hidden] {
 	display: none;
+}
+.pdf-range-error {
+	margin: 4px 0 8px;
+	color: var(--_vv-danger);
+	font-size: 13px;
 }
 .pdf-report {
 	margin-top: 8px;

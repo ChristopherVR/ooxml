@@ -38,3 +38,65 @@ test('File > Export > PDF honours the page range and shows the per-page report',
 	await expect(report).toContainText('PDF created: 1 page(s)');
 	await expect(report.locator('li').first()).toContainText('drawn as vectors');
 });
+
+for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid']) {
+	test(`${framework}: invalid PDF page ranges explain the problem without downloading`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1600, height: 1000 });
+		await openDemo(
+			page,
+			framework === 'vanilla' ? '/demo/?sample=1' : `/demo-${framework}/?sample=1`,
+		);
+		const viewer = page.locator('visio-viewer');
+		await page.locator('#file').setInputFiles({
+			name: 'range-check.vsdx',
+			mimeType: 'application/vnd.ms-visio.drawing',
+			buffer: await createVsdxFixture('First page'),
+		});
+		await expect(page.locator('#file-name')).toHaveText('range-check.vsdx');
+		await expect(viewer.locator('svg.paper text').filter({ hasText: 'First page' })).toBeVisible();
+		await viewer.getByRole('button', { name: 'Insert Page', exact: true }).click();
+		await expect(viewer.locator('.page-tabs').getByRole('tab')).toHaveCount(2);
+		await fileBackstage(viewer, 'export');
+		await viewer.locator('[data-pdf-scope]').selectOption('range');
+
+		const from = viewer.getByRole('spinbutton', { name: 'From' });
+		const to = viewer.getByRole('spinbutton', { name: 'To' });
+		const publish = viewer.locator('[data-backstage-action="export-pdf"]').first();
+		const error = viewer.locator('.pdf-options').getByRole('alert');
+		const downloads: string[] = [];
+		page.on('download', (download) => downloads.push(download.suggestedFilename()));
+
+		await from.fill('3');
+		await publish.click();
+		await expect
+			.poll(async () => ((await error.isVisible()) ? 'range error' : downloads[0]))
+			.toBe('range error');
+		await expect(error).toContainText('Enter whole page numbers');
+		await expect(from).toHaveValue('3');
+		await expect(from).toBeFocused();
+		await expect(from).toHaveAttribute('aria-invalid', 'true');
+
+		await from.fill('2');
+		await expect(error).toBeHidden();
+		for (const badEnd of ['', '1', '1.5']) {
+			await to.fill(badEnd);
+			await publish.click();
+			await expect(error).toBeVisible();
+			await expect(to).toHaveAttribute('aria-invalid', 'true');
+			await expect(to).toHaveValue(badEnd);
+			await expect(to).toBeFocused();
+		}
+		expect(downloads).toEqual([]);
+
+		await to.fill('2');
+		await expect(error).toBeHidden();
+		const downloading = page.waitForEvent('download');
+		await publish.click();
+		expect((await downloading).suggestedFilename()).toBe('range-check.pdf');
+		await expect(viewer.locator('[data-pdf-report]')).toContainText('PDF created: 1 page(s)');
+		await expect(viewer.locator('[data-pdf-report]')).toContainText('Page-2:');
+		expect(downloads).toEqual(['range-check.pdf']);
+	});
+}

@@ -3,7 +3,12 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { mountViewer } from './binding';
 import { localizeWording } from './ribbon-localize';
-import { pdfOptionsPanel, showPdfReport, type PdfReportSummary } from './viewer-pdf-options';
+import {
+	pdfOptionsPanel,
+	showPdfRangeError,
+	showPdfReport,
+	type PdfReportSummary,
+} from './viewer-pdf-options';
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -22,6 +27,7 @@ it('translates the PDF options panel and the export report with the locale', () 
 		refusedFonts: [],
 	} as unknown as PdfReportSummary;
 	showPdfReport(panel, summary);
+	showPdfRangeError(panel, 'from');
 	const walk = (locale: 'en' | 'de') =>
 		localizeWording([panel, ...panel.querySelectorAll<HTMLElement>('*')], locale);
 	const lines = () =>
@@ -31,6 +37,7 @@ it('translates the PDF options panel and the export report with the locale', () 
 
 	walk('en');
 	expect(panel.querySelector('h2')!.textContent).toBe('PDF options');
+	expect(panel.querySelector('[role="alert"]')?.textContent).toContain('Enter whole page numbers');
 	expect(lines()).toEqual([
 		'PDF created: 2 page(s)',
 		'Page-1: drawn as vectors with selectable text.',
@@ -40,6 +47,9 @@ it('translates the PDF options panel and the export report with the locale', () 
 
 	walk('de');
 	expect(panel.querySelector('h2')!.textContent).toBe('PDF-Optionen');
+	expect(panel.querySelector('[role="alert"]')?.textContent).toContain(
+		'Geben Sie ganze Seitenzahlen',
+	);
 	expect(lines()).toEqual([
 		'PDF erstellt: 2 Seite(n)',
 		'Page-1: als Vektoren mit auswählbarem Text gezeichnet.',

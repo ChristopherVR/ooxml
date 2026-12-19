@@ -114,6 +114,8 @@ export const zhCNBackstage: Readonly<Record<string, string>> = {
 	'PDF export requested.': '已请求导出 PDF。',
 	'PDF export requested. {count} page(s) lost something; see the report on the Export page.':
 		'已请求导出 PDF。{count} 个页面丢失了部分内容；请查看“导出”页面上的报告。',
+	'Enter whole page numbers within the drawing, with From no greater than To.':
+		'请输入绘图范围内的整数页码，“从”的页码不能大于“到”的页码。',
 	'PDF options': 'PDF 选项',
 	'All pages': '所有页面',
 	'Page range': '页面范围',

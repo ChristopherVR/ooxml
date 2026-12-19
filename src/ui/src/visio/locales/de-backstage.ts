@@ -120,6 +120,8 @@ export const deBackstage: Readonly<Record<string, string>> = {
 	'PDF export requested.': 'PDF-Export angefordert.',
 	'PDF export requested. {count} page(s) lost something; see the report on the Export page.':
 		'PDF-Export angefordert. {count} Seite(n) haben etwas verloren; siehe den Bericht auf der Seite „Exportieren“.',
+	'Enter whole page numbers within the drawing, with From no greater than To.':
+		'Geben Sie ganze Seitenzahlen innerhalb der Zeichnung ein. „Von“ darf nicht größer als „Bis“ sein.',
 	'PDF options': 'PDF-Optionen',
 	'All pages': 'Alle Seiten',
 	'Page range': 'Seitenbereich',

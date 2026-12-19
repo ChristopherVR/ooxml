@@ -121,6 +121,8 @@ export const frBackstage: Readonly<Record<string, string>> = {
 	'PDF export requested.': 'Export PDF demandé.',
 	'PDF export requested. {count} page(s) lost something; see the report on the Export page.':
 		'Export PDF demandé. {count} page(s) ont perdu des éléments ; voir le rapport sur la page Exporter.',
+	'Enter whole page numbers within the drawing, with From no greater than To.':
+		'Saisissez des numéros de page entiers compris dans le dessin. La valeur « De » ne doit pas dépasser la valeur « À ».',
 	'PDF options': 'Options PDF',
 	'All pages': 'Toutes les pages',
 	'Page range': 'Plage de pages',

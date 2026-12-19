@@ -121,6 +121,8 @@ export const esBackstage: Readonly<Record<string, string>> = {
 	'PDF export requested.': 'Exportación a PDF solicitada.',
 	'PDF export requested. {count} page(s) lost something; see the report on the Export page.':
 		'Exportación a PDF solicitada. {count} página(s) perdieron algo; vea el informe en la página Exportar.',
+	'Enter whole page numbers within the drawing, with From no greater than To.':
+		'Introduce números de página enteros dentro del dibujo. «Desde» no puede ser mayor que «Hasta».',
 	'PDF options': 'Opciones de PDF',
 	'All pages': 'Todas las páginas',
 	'Page range': 'Intervalo de páginas',

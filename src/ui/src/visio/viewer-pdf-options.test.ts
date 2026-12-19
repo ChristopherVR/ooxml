@@ -4,7 +4,9 @@ import {
 	pdfOptionsPanel,
 	pdfReportLines,
 	readPdfChoice,
+	showPdfRangeError,
 	showPdfReport,
+	syncPdfPanel,
 } from './viewer-pdf-options';
 
 const panel = () => {
@@ -23,21 +25,52 @@ const choose = (host: HTMLElement, scope: string, from = '1', to = '3') => {
 describe('PDF options panel', () => {
 	it('defaults to all pages and shows the range inputs only for a range', () => {
 		const host = panel();
-		expect(readPdfChoice(host, 4)).toEqual({ scope: 'all' });
+		expect(readPdfChoice(host, 4)).toEqual({ choice: { scope: 'all' } });
 		const range = host.querySelector<HTMLElement>('[data-pdf-range]')!;
 		expect(range.hidden).toBe(true);
 		choose(host, 'range');
 		expect(range.hidden).toBe(false);
 	});
 
-	it('reads the current page and clamps a range to the foreground pages', () => {
+	it('reads the current page and preserves the requested foreground range', () => {
 		const host = panel();
 		choose(host, 'current');
-		expect(readPdfChoice(host, 4)).toEqual({ scope: 'current' });
-		choose(host, 'range', '0', '99');
-		expect(readPdfChoice(host, 4)).toEqual({ scope: 'range', from: 1, to: 4 });
-		choose(host, 'range', '3', '2');
-		expect(readPdfChoice(host, 4)).toEqual({ scope: 'range', from: 3, to: 3 });
+		expect(readPdfChoice(host, 4)).toEqual({ choice: { scope: 'current' } });
+		choose(host, 'range', '2', '4');
+		expect(readPdfChoice(host, 4)).toEqual({ choice: { scope: 'range', from: 2, to: 4 } });
+	});
+
+	it.each([
+		['', '2', 'from'],
+		['0', '2', 'from'],
+		['1.5', '2', 'from'],
+		['5', '4', 'from'],
+		['1', '99', 'to'],
+		['2', '', 'to'],
+		['2', '2.5', 'to'],
+		['3', '2', 'to'],
+	])('rejects a range from "%s" to "%s" at the %s field', (from, to, field) => {
+		const host = panel();
+		choose(host, 'range', from, to);
+		expect(readPdfChoice(host, 4)).toEqual({ invalid: field });
+	});
+
+	it('preserves an empty bound on refresh and clears feedback when the user corrects it', () => {
+		const host = panel();
+		choose(host, 'range', '1', '');
+		syncPdfPanel(host, undefined);
+		const end = host.querySelector<HTMLInputElement>('[data-pdf-to]')!;
+		const error = host.querySelector<HTMLElement>('[role="alert"]')!;
+		expect(end.value).toBe('');
+		showPdfRangeError(host, 'to');
+		expect(error.hidden).toBe(false);
+		expect(end.getAttribute('aria-describedby')).toBe(error.id);
+		expect(end.getAttribute('aria-invalid')).toBe('true');
+		end.value = '2';
+		end.dispatchEvent(new Event('input', { bubbles: true }));
+		expect(error.hidden).toBe(true);
+		expect(end.hasAttribute('aria-invalid')).toBe(false);
+		expect(end.hasAttribute('aria-describedby')).toBe(false);
 	});
 
 	it('maps a choice to export options', () => {
