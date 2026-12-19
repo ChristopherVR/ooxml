@@ -282,6 +282,9 @@ describe('formatting under formatting protection', () => {
 
 	it('shows one notice for a repeated shortcut and keeps it while it repeats', async () => {
 		const editor = mount();
+		// On a slow machine real key presses can be too far apart to count as a repeat.
+		const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+		onTestFinished(() => clock.mockRestore());
 		const press = () => {
 			select(viewOf(editor), 1, 4);
 			key(viewOf(editor), 'b', { ctrlKey: true });
