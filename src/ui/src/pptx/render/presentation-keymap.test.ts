@@ -196,6 +196,21 @@ describe('mapPresentationKey', () => {
 		});
 	});
 
+	it.each(['l', 'p', 'a', 'e', 'm', 'h', 's'])(
+		'does not consume a more-modified %s as a plain Ctrl or Cmd command',
+		(key) => {
+			for (const modifiers of [
+				{ ctrlKey: true, shiftKey: true },
+				{ metaKey: true, shiftKey: true },
+				{ ctrlKey: true, metaKey: true },
+			]) {
+				expect(mapPresentationKey(press(key.toUpperCase(), modifiers))).toStrictEqual({
+					action: 'none',
+				});
+			}
+		},
+	);
+
 	it('ignores unmapped keys', () => {
 		expect(mapPresentationKey(press('q'))).toStrictEqual({ action: 'none' });
 		expect(mapPresentationKey(press('F7'))).toStrictEqual({ action: 'none' });

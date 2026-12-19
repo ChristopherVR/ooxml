@@ -117,8 +117,13 @@ export function mapPresentationKey(
 	// -- Ctrl/Cmd chords ----------------------------------------------------
 	// Checked first: Ctrl+P is the pen, while a bare P is "previous slide".
 	if (isControlChord(input)) {
+		// None of the show commands below includes Shift or both primary modifiers.
+		// A host shortcut such as Ctrl+Shift+P must not silently select the pen.
+		if (input.shiftKey || (input.ctrlKey && input.metaKey)) {
+			return { action: 'none' };
+		}
 		// PowerPoint for macOS uses Command+Period to end, not to toggle the black screen.
-		if (key === '.' && input.metaKey && !input.ctrlKey && !input.shiftKey) {
+		if (key === '.' && input.metaKey) {
 			buffer.digits = '';
 			return { action: 'end' };
 		}

@@ -140,7 +140,8 @@ and `E` to navigation and screen commands.
 
 ::: info Coverage of the two chrome chords
 **Ctrl+H** (hide the slideshow toolbar) and **Ctrl+S** (Show All Slides) are recognised by the
-shared slideshow keymap and handled by every viewer.
+shared slideshow keymap and handled by every viewer. Adding **Shift** does not run the plain
+shortcut: **Ctrl+Shift+P** does not select the pen, for example.
 :::
 
 The highlighter has no keyboard shortcut; use the slideshow toolbar. Presenter view is a
