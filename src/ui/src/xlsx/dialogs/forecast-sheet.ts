@@ -20,7 +20,17 @@ import {
 	target,
 } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
-import { checkbox, field, fieldset, numberInput, radios, row, select, textInput } from './fields';
+import {
+	checkbox,
+	field,
+	fieldset,
+	invalid,
+	numberInput,
+	radios,
+	row,
+	select,
+	textInput,
+} from './fields';
 import { showDialog } from './frame';
 import { referenceShown, referenceTyped } from './reference-style';
 
@@ -117,9 +127,13 @@ export function openForecastSheet(ctx: EditorContext): Promise<number | undefine
 		],
 		'line',
 	);
+	for (const control of [level, season])
+		control.addEventListener('input', () => control.removeAttribute('aria-invalid'));
 	const syncEnabled = (): void => {
 		level.disabled = !interval.input.checked;
 		season.disabled = seasonMode.get() !== 'manual';
+		for (const control of [level, season])
+			if (control.disabled) control.removeAttribute('aria-invalid');
 	};
 	interval.input.addEventListener('change', syncEnabled);
 	for (const input of seasonMode.inputs) input.addEventListener('change', syncEnabled);
@@ -162,8 +176,8 @@ export function openForecastSheet(ctx: EditorContext): Promise<number | undefine
 						timeline: timelineRange,
 						values: valuesRange,
 						end: endValue,
-						confidence: interval.input.checked ? Number(level.value) / 100 : null,
-						seasonality: seasonMode.get() === 'manual' ? Number(season.value) : 'auto',
+						confidence: interval.input.checked ? level.valueAsNumber / 100 : null,
+						seasonality: seasonMode.get() === 'manual' ? season.valueAsNumber : 'auto',
 						fill: fill.value === 'zeros' ? 'zeros' : 'interpolate',
 						aggregate: Number(aggregate.value),
 						statistics: statistics.input.checked,
@@ -173,7 +187,10 @@ export function openForecastSheet(ctx: EditorContext): Promise<number | undefine
 					return result.sheet;
 				} catch (error) {
 					if (!(error instanceof ForecastError)) throw error;
-					ctx.toast(ctx.t(forecastMessage(error.problem)), 'warning');
+					const message = forecastMessage(error.problem);
+					if (error.problem === 'confidence') return invalid(ctx, level, message);
+					if (error.problem === 'seasonality') return invalid(ctx, season, message);
+					ctx.toast(ctx.t(message), 'warning');
 					return undefined;
 				}
 			};

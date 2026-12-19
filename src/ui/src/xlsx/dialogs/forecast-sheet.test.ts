@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createWorkbook, getCell } from 'ooxml-core/xlsx';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	clickButton,
 	createTestContext,
@@ -65,6 +65,35 @@ describe('Forecast Sheet dialog', () => {
 		expect(ctx.root.querySelector('[data-dialog="forecast-sheet"]')).not.toBeNull();
 		expect(ctx.workbook()!.sheets).toHaveLength(1);
 	});
+
+	it.each([
+		['Season length', 'manual', 'The seasonality must be a whole number from 0 to 8760.', '0'],
+		[
+			'Confidence level (%)',
+			'auto',
+			'The confidence level must be between 0 and 100 percent.',
+			'95',
+		],
+	])(
+		'requires a value in the enabled forecast control %s',
+		async (label, mode, message, corrected) => {
+			const ctx = seeded();
+			const done = ctx.dialogs.open('forecast-sheet');
+			const dialog = dialogEl(ctx, 'forecast-sheet');
+			if (mode === 'manual') inputByLabel(dialog, 'Set manually').click();
+			const field = inputByLabel(dialog, label);
+			setValue(field, '');
+			clickButton(dialog, 'OK');
+			await vi.waitFor(() => expect(ctx.toasts.at(-1)?.message).toBe(message), { timeout: 5000 });
+			expect(field.getAttribute('aria-invalid')).toBe('true');
+			expect(ctx.workbook()!.sheets).toHaveLength(1);
+			setValue(field, corrected);
+			expect(field.hasAttribute('aria-invalid')).toBe(false);
+			clickButton(dialog, 'OK');
+			expect(await done).toBe(1);
+			expect(ctx.workbook()!.sheets).toHaveLength(2);
+		},
+	);
 
 	it('rejects a range it cannot read and a missing end', () => {
 		const ctx = seeded();

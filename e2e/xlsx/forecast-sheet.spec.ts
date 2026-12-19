@@ -35,7 +35,21 @@ for (const framework of FRAMEWORKS)
 		await expect(dialog.getByLabel('Timeline range:')).toHaveValue('$A$1:$A$9');
 		await expect(dialog.getByLabel('Values range:')).toHaveValue('$B$1:$B$9');
 		await dialog.getByLabel('Forecast end:').fill('12');
-		await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+		await dialog.getByRole('radio', { name: 'Set manually' }).check();
+		const season = dialog.getByRole('spinbutton', { name: 'Season length', exact: true });
+		const ok = dialog.getByRole('button', { name: 'OK', exact: true });
+		await season.fill('');
+		await ok.click();
+		await expect(dialog).toBeVisible();
+		await expect(season).toBeFocused();
+		await expect(season).toHaveAttribute('aria-invalid', 'true');
+		await expect(sheetTabs(page).getByRole('tab')).toHaveCount(1);
+		await expect(
+			editor(page).getByText('The seasonality must be a whole number from 0 to 8760.'),
+		).toBeVisible();
+		await season.fill('0');
+		await expect(season).not.toHaveAttribute('aria-invalid');
+		await ok.click();
 		await expect(dialog).toBeHidden();
 
 		// The forecast lands on a new, active sheet: history, then FORECAST.ETS rows with bounds.
