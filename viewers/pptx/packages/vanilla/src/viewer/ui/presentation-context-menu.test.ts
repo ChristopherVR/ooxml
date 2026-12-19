@@ -24,6 +24,8 @@ function harness(options: { presenting?: boolean; shouldShow?: () => boolean } =
 		setPointerTool: vi.fn(),
 		eraseAnnotations: vi.fn(),
 		toggleBlank: vi.fn(),
+		getAutoAdvance: vi.fn((): 'running' | undefined => 'running'),
+		toggleAutoAdvance: vi.fn(),
 	};
 	const menu = mountPresentationContextMenu({
 		doc: document,
@@ -53,6 +55,17 @@ describe('mountPresentationContextMenu', () => {
 		expect(root.querySelector('[data-pptx-presentation-menu]')).not.toBeNull();
 		expect(menuItem('next', root)).not.toBeNull();
 		expect(menuItem('endShow', root)).not.toBeNull();
+		menu.destroy();
+	});
+
+	it('offers Pause only while the slide has a timing', () => {
+		const { root, menu, getAutoAdvance, toggleAutoAdvance } = harness();
+		rightClick(root);
+		menuItem('autoAdvance', root)?.click();
+		expect(toggleAutoAdvance).toHaveBeenCalledOnce();
+		getAutoAdvance.mockReturnValue(undefined);
+		rightClick(root);
+		expect(menuItem('autoAdvance', root)).toBeNull();
 		menu.destroy();
 	});
 

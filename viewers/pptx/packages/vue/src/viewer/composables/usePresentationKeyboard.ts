@@ -38,6 +38,8 @@ export interface UsePresentationKeyboardOptions {
 	setToolbarVisible: (visible: boolean) => void;
 	/** B / W: blank the audience display to black or white. */
 	setBlackout: (value: 'black' | 'white') => void;
+	/** Bare `S`: pause or resume the timed advance. */
+	toggleAutoAdvance: () => void;
 	/** Ctrl+S "All Slides": open the presenter view's slide picker. */
 	showAllSlides: () => void;
 }
@@ -99,6 +101,9 @@ export function usePresentationKeyboard(options: UsePresentationKeyboardOptions)
 				return;
 			case 'toggleWhiteScreen':
 				options.setBlackout('white');
+				return;
+			case 'toggleAutoAdvance':
+				options.toggleAutoAdvance();
 				return;
 			case 'showAllSlides':
 				options.showAllSlides();

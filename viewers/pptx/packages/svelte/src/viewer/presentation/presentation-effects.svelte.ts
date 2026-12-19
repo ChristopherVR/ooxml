@@ -1,11 +1,15 @@
 import type { ElementAnimationState } from 'ooxml-ui/pptx';
-import { attachPresentationVisibilityPause, resolveTransitionDurationMs } from 'ooxml-ui/pptx';
+import {
+	attachPresentationVisibilityPause,
+	resolveTransitionDurationMs,
+	ShowAutoAdvanceTimer,
+} from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { untrack } from 'svelte';
 
 import { applyAnimationStyles } from './apply-animation-styles';
 import { syncNativeAnimationKeyframes } from './keyframes';
-import { resolveSlideAutoAdvanceMs, ShowAutoAdvanceTimer } from './presentation-auto-advance';
+import { resolveSlideAutoAdvanceMs } from './presentation-auto-advance';
 import type { PresentationController } from './presentation-controller.svelte';
 import { attachPresentationTriggerListeners } from './presentation-triggers';
 
@@ -133,6 +137,7 @@ export function usePresentationEffects(deps: PresentationEffectsDeps): void {
 		// builds first, and only then step to the next slide.
 		deps.controller.advance();
 	});
+	let slideDelayMs: number | undefined;
 	$effect(() => {
 		const slide = deps.getActiveSlide();
 		const after = resolveSlideAutoAdvanceMs({
@@ -143,11 +148,12 @@ export function usePresentationEffects(deps: PresentationEffectsDeps): void {
 		});
 		// PowerPoint counts `After` from the end of the slide's own transition; arming at the
 		// start of a 0s timer cut every timed slide's entry transition short.
-		autoAdvance.schedule(
-			after === undefined ? undefined : after + resolveTransitionDurationMs(slide?.transition),
-		);
+		slideDelayMs =
+			after === undefined ? undefined : after + resolveTransitionDurationMs(slide?.transition);
+		autoAdvance.schedule(slideDelayMs);
 		return () => autoAdvance.cancel();
 	});
+	$effect(() => autoAdvance.setPaused(deps.controller.autoAdvancePaused));
 
 	// (5) A hidden tab is a paused show: the shared handler pauses the stage's
 	// playing media and the cross-slide persistent audio while `document.hidden`,
@@ -162,7 +168,7 @@ export function usePresentationEffects(deps: PresentationEffectsDeps): void {
 		return attachPresentationVisibilityPause({
 			root: deps.getStageRoot() ?? undefined,
 			onHidden: () => autoAdvance.cancel(),
-			onVisible: () => autoAdvance.arm(),
+			onVisible: () => autoAdvance.rearm(slideDelayMs),
 		});
 	});
 }

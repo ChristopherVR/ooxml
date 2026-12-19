@@ -31,6 +31,9 @@ import { fixture, loadDeckAt } from './support/deck';
 import { acrossFrameworks, splitReference } from './support/parity';
 import { startPresenting, waitForShowSettled } from './support/show';
 
+/** The show rests on a slide without a timing, which draws no Pause button. */
+const SHOWN_CONTROLS = PRESENT_TOOLBAR_ORDER.filter((id) => id !== 'auto-advance');
+
 test.use({ viewport: { width: 1440, height: 900 } });
 
 /** The committed, media-slimmed copy of the deck this bug was reported on. */
@@ -117,9 +120,9 @@ test.describe('cross-binding slide-show chrome', () => {
 					problems.push(`${framework.name}: renders no [data-pptx-present-toolbar] during a show`);
 					continue;
 				}
-				if (value.ids.join(',') !== [...PRESENT_TOOLBAR_ORDER].join(',')) {
+				if (value.ids.join(',') !== [...SHOWN_CONTROLS].join(',')) {
 					problems.push(
-						`${framework.name}: control order is [${value.ids.join(', ')}], shared spec is [${PRESENT_TOOLBAR_ORDER.join(', ')}]`,
+						`${framework.name}: control order is [${value.ids.join(', ')}], shared spec is [${SHOWN_CONTROLS.join(', ')}]`,
 					);
 				}
 				if (value.role !== 'toolbar') {
@@ -147,7 +150,7 @@ test.describe('cross-binding slide-show chrome', () => {
 			const { reference, candidates } = splitReference(results);
 			const problems: string[] = [];
 			for (const { framework, value } of candidates) {
-				for (const id of PRESENT_TOOLBAR_ORDER) {
+				for (const id of SHOWN_CONTROLS) {
 					const expected = reference.value.names[id];
 					const actual = value.names[id];
 					if (expected === undefined) {
@@ -190,7 +193,7 @@ test.describe('cross-binding slide-show chrome', () => {
 						);
 					}
 				}
-				for (const id of PRESENT_TOOLBAR_ORDER) {
+				for (const id of SHOWN_CONTROLS) {
 					const expected = reference.value.boxes[id];
 					const actual = value.boxes[id];
 					if (!expected || !actual) {

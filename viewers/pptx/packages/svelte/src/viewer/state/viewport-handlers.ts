@@ -128,6 +128,9 @@ function handleShowKey(event: KeyboardEvent, deps: ViewportHandlersDeps): void {
 		case 'toggleWhiteScreen':
 			deps.toggleBlank?.('white');
 			return;
+		case 'toggleAutoAdvance':
+			deps.presentation.toggleAutoAdvance();
+			return;
 		case 'toggleSubtitles':
 			deps.toggleSubtitles?.();
 			return;

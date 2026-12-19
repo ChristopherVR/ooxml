@@ -14,6 +14,9 @@
  * the section/item is omitted rather than rendered disabled.
  */
 
+import { showAutoAdvanceLabelKey } from './show-auto-advance';
+import type { ShowAutoAdvanceState } from './show-auto-advance';
+
 /** One selectable action in the slide-show right-click menu. */
 export type PresentationContextMenuActionId =
 	| 'next'
@@ -27,6 +30,7 @@ export type PresentationContextMenuActionId =
 	| 'eraseInk'
 	| 'blankBlack'
 	| 'blankWhite'
+	| 'autoAdvance'
 	| 'endShow';
 
 export interface PresentationContextMenuItem {
@@ -55,6 +59,8 @@ export interface PresentationContextMenuCapabilities {
 	blankBlack?: boolean;
 	/** White-screen blank toggle. */
 	blankWhite?: boolean;
+	/** The timed advance of the slide on screen; omitted when it has no timing to pause. */
+	autoAdvance?: ShowAutoAdvanceState | undefined;
 }
 
 /**
@@ -111,7 +117,17 @@ export function getPresentationContextMenuSections(
 
 	sections.push({
 		id: 'end',
-		items: [{ id: 'endShow', labelKey: 'pptx.presenter.endPresentation' }],
+		items: [
+			...(capabilities.autoAdvance
+				? [
+						{
+							id: 'autoAdvance' as const,
+							labelKey: showAutoAdvanceLabelKey(capabilities.autoAdvance),
+						},
+					]
+				: []),
+			{ id: 'endShow', labelKey: 'pptx.presenter.endPresentation' },
+		],
 	});
 
 	return sections;

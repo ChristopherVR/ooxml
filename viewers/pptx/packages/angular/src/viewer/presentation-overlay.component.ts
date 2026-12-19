@@ -270,6 +270,7 @@ export class PresentationOverlayComponent implements OnInit {
 		authoredRange: () => this.authoredRange(),
 		currentSlide: () => this.currentSlide(),
 		showWithAnimation: () => this.showWithAnimation(),
+		useTimings: () => this.useTimings(),
 		canvasSize: () => this.canvasSize(),
 		themeColorMap: () => this.loadContent?.themeColorMap(),
 		playback: this.playback,
@@ -456,7 +457,7 @@ export class PresentationOverlayComponent implements OnInit {
 					root,
 					cancelAutoAdvance: () => this.navigator.clearAutoAdvance(),
 					rearmAutoAdvance: () =>
-						this.navigator.armAutoAdvance(
+						this.navigator.rearmAutoAdvance(
 							resolveSlideAutoAdvanceMs(this.currentSlide(), this.useTimings(), this.endOfShow()),
 						),
 				}),
@@ -761,6 +762,9 @@ export class PresentationOverlayComponent implements OnInit {
 				break;
 			case 'blankWhite':
 				this.setBlankScreen('white');
+				break;
+			case 'autoAdvance':
+				this.navigator.toggleAutoAdvance();
 				break;
 			case 'endShow':
 				this.emitClosed();

@@ -124,6 +124,9 @@
 			case 'blankWhite':
 				setBlankScreen('white');
 				break;
+			case 'autoAdvance':
+				presentation.toggleAutoAdvance();
+				break;
 			case 'endShow':
 				vm.onFullscreenToggle();
 				break;
@@ -157,6 +160,8 @@
 		onpresenterview={() => (vm.presenterMode = !vm.presenterMode)}
 		onexit={vm.onFullscreenToggle}
 		popupToolbarEnabled={optionsState.options.advanced.slideShowShowPopupToolbar}
+		autoAdvance={presentation.autoAdvanceState}
+		onautoadvance={() => presentation.toggleAutoAdvance()}
 	/>
 {/if}
 <!-- Black "End of slide show" screen: the show has run past its last slide.
@@ -207,6 +212,7 @@
 			eraseInk: true,
 			blankBlack: true,
 			blankWhite: true,
+			autoAdvance: presentation.autoAdvanceState,
 		}}
 		onaction={onContextMenuAction}
 		onclose={() => (parityUi.presentationContextMenu = null)}

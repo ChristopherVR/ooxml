@@ -44,6 +44,8 @@ export interface UsePresentationKeyboardInput {
 	onShowAllSlides?: () => void;
 	/** Show or hide live captions (J). */
 	onToggleSubtitles?: () => void;
+	/** Pause or resume the timed advance (S). */
+	onToggleAutoAdvance?: () => void;
 	onToggleBlackScreen?: () => void;
 	onToggleWhiteScreen?: () => void;
 	/** End a running rehearsal (records the current slide, opens the summary). */
@@ -76,6 +78,7 @@ export function usePresentationKeyboard(input: UsePresentationKeyboardInput): vo
 		onToggleToolbar,
 		onShowAllSlides,
 		onToggleSubtitles,
+		onToggleAutoAdvance,
 		onToggleBlackScreen,
 		onToggleWhiteScreen,
 		finishRehearsal,
@@ -149,6 +152,9 @@ export function usePresentationKeyboard(input: UsePresentationKeyboardInput): vo
 				case 'showAllSlides':
 					onShowAllSlides?.();
 					return;
+				case 'toggleAutoAdvance':
+					onToggleAutoAdvance?.();
+					return;
 				case 'toggleSubtitles':
 					onToggleSubtitles?.();
 					return;
@@ -200,6 +206,7 @@ export function usePresentationKeyboard(input: UsePresentationKeyboardInput): vo
 		onToggleToolbar,
 		onShowAllSlides,
 		onToggleSubtitles,
+		onToggleAutoAdvance,
 		onToggleBlackScreen,
 		onToggleWhiteScreen,
 		finishRehearsal,

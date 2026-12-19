@@ -26,6 +26,7 @@ export type PresentToolbarAction =
 	| 'highlighter'
 	| 'highlighter-color'
 	| 'eraser'
+	| 'auto-advance'
 	| 'blackboard'
 	| 'clear'
 	| 'presenter-view'

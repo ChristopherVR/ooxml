@@ -73,7 +73,7 @@ function open(inputs: Record<string, unknown> = {}) {
 
 describe('show toolbar adapter', () => {
 	it('renders the shared inventory as the toolbar landmark with the wrapper token', () => {
-		const { fixture, host } = open();
+		const { fixture, host } = open({ autoAdvance: 'running' });
 		const ids = [...host.shadowRoot!.querySelectorAll('[data-pptx-present-control]')].map(
 			(node) => (node as HTMLElement).dataset['pptxPresentControl'],
 		);

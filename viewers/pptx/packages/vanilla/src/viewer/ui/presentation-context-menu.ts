@@ -14,7 +14,7 @@ import {
 	getPresentationContextMenuSections,
 	presentationViewItems,
 } from 'ooxml-ui/pptx';
-import type { PresentationContextMenuActionId } from 'ooxml-ui/pptx';
+import type { PresentationContextMenuActionId, ShowAutoAdvanceState } from 'ooxml-ui/pptx';
 
 import type { Translator } from '../i18n';
 import type { Store, ViewerState } from '../state';
@@ -37,6 +37,9 @@ export interface PresentationContextMenuDeps {
 	setPointerTool(tool: 'none' | 'pen' | 'highlighter' | 'laser'): void;
 	eraseAnnotations(): void;
 	toggleBlank(value: 'black' | 'white'): void;
+	/** The timed advance; `undefined` leaves Pause / Resume out of the menu. */
+	getAutoAdvance(): ShowAutoAdvanceState | undefined;
+	toggleAutoAdvance(): void;
 }
 
 export interface PresentationContextMenu {
@@ -90,6 +93,9 @@ export function mountPresentationContextMenu(
 			case 'blankWhite':
 				deps.toggleBlank('white');
 				break;
+			case 'autoAdvance':
+				deps.toggleAutoAdvance();
+				break;
 			case 'endShow':
 				deps.exitPresentation();
 				break;
@@ -105,6 +111,7 @@ export function mountPresentationContextMenu(
 			eraseInk: true,
 			blankBlack: true,
 			blankWhite: true,
+			autoAdvance: deps.getAutoAdvance(),
 		});
 		menu = mountContextMenuSurface({
 			doc,

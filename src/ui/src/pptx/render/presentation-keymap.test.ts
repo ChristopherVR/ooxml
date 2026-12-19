@@ -216,6 +216,16 @@ describe('isNavigationAction', () => {
 	});
 });
 
+describe('mapPresentationKey timed advance', () => {
+	it('pauses or resumes on a bare S and leaves Ctrl+S to All Slides', () => {
+		expect(mapPresentationKey(press('s'))).toStrictEqual({ action: 'toggleAutoAdvance' });
+		expect(mapPresentationKey(press('S'))).toStrictEqual({ action: 'toggleAutoAdvance' });
+		expect(mapPresentationKey(press('s', { ctrlKey: true }))).toStrictEqual({
+			action: 'showAllSlides',
+		});
+	});
+});
+
 describe('mapPresentationKey subtitles', () => {
 	it('toggles live captions on a bare J, the documented PowerPoint key', () => {
 		expect(mapPresentationKey(press('j'))).toStrictEqual({ action: 'toggleSubtitles' });

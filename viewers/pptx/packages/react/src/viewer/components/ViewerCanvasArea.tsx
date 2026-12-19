@@ -666,6 +666,8 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 					}
 					onPointerTool={annotations.selectPresentationTool}
 					onEraseInk={annotations.clearAnnotations}
+					autoAdvance={presentation.autoAdvanceState}
+					onToggleAutoAdvance={presentation.toggleAutoAdvance}
 				/>
 			)}
 
@@ -712,6 +714,8 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 						onClearAnnotations={annotations.clearAnnotations}
 						blackout={presentation.presenterSnapshot.blackout}
 						onToggleBlackboard={handleToggleBlackboard}
+						autoAdvance={presentation.autoAdvanceState}
+						onToggleAutoAdvance={presentation.toggleAutoAdvance}
 						currentSlideIndex={presentation.presentationSlideIndex}
 						totalSlides={slides.length}
 						onMovePresentationSlide={presentation.movePresentationSlide}

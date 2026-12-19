@@ -11,6 +11,7 @@ import type {
 	PresentationPointerTool,
 	PresentToolbarRequestEvent,
 	PptxUiPresentToolbarElement,
+	ShowAutoAdvanceState,
 } from 'ooxml-ui/pptx';
 
 import type { Translator } from '../i18n';
@@ -41,6 +42,8 @@ export interface PresentationToolbarHandlers {
 	/** One-click blackboard: arm/disarm the black screen and the pen together. */
 	toggleBlackboard(): void;
 	clearAnnotations(): void;
+	/** Pause or resume the timed advance of the slide on screen. */
+	toggleAutoAdvance(): void;
 	/** Open/close the presenter console + audience display. */
 	togglePresenterView(): void;
 	end(): void;
@@ -60,6 +63,8 @@ export interface PresentationToolbarState {
 	 */
 	inkSlides: readonly number[];
 	presenterViewActive: boolean;
+	/** The timed advance; `undefined` draws no Pause / Resume button. */
+	autoAdvance?: ShowAutoAdvanceState | undefined;
 }
 
 export interface PresentationToolbar {
@@ -152,6 +157,9 @@ export function createPresentationToolbar(
 				break;
 			case 'blackboard':
 				handlers.toggleBlackboard();
+				break;
+			case 'autoAdvance':
+				handlers.toggleAutoAdvance();
 				break;
 			case 'clear':
 				handlers.clearAnnotations();

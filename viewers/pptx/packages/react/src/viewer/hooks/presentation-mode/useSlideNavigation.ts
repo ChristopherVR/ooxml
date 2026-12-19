@@ -1,7 +1,7 @@
 import { resolveAutoAdvanceDelayMs, resolveShowBackward, resolveShowForward } from 'ooxml-ui/pptx';
-import type { ZoomExcursion } from 'ooxml-ui/pptx';
+import type { ShowAutoAdvanceTimer, ZoomExcursion } from 'ooxml-ui/pptx';
 import type { PptxAction, PptxSlide, PptxSlideTransition } from 'pptx-viewer-core';
-import { useRef, useCallback } from 'react';
+import { useCallback } from 'react';
 
 import type { ViewerMode } from '../../types';
 import { handlePresentationActionImpl } from './presentation-actions';
@@ -41,6 +41,8 @@ export interface UseSlideNavigationInput {
 	/** Start the seeded slide's playback (auto-play group + entrance timers). */
 	startSlideAnimations: (slideIndex: number) => void;
 	presentationTimersRef: { current: number[] };
+	/** The show's one timed tick (see `useShowAutoAdvance`). */
+	autoAdvanceTimer: ShowAutoAdvanceTimer;
 	rehearsing: boolean;
 	/** End a running rehearsal (records the current slide, opens the summary). */
 	finishRehearsal: () => void;
@@ -100,6 +102,7 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 		seedSlideAnimations,
 		startSlideAnimations,
 		presentationTimersRef,
+		autoAdvanceTimer,
 		rehearsing,
 		finishRehearsal,
 		onLastViewed,
@@ -112,10 +115,8 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 		zoomExcursionRef,
 	} = input;
 
-	const movePresentationSlideRef = useRef<(direction: 1 | -1) => void>(() => {});
-
 	// -----------------------------------------------------------------------
-	// Auto-advance scheduling (uses ref to break circular dependency)
+	// Auto-advance scheduling (the caller binds what a tick does)
 	// -----------------------------------------------------------------------
 
 	const scheduleAutoAdvanceForSlide = useCallback(
@@ -124,17 +125,9 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 			// resolved by the shared helper every binding shares so a deck cannot
 			// advance in one framework and stall in another. `useTimings === false`
 			// is "Advance slides: Manually", which ignores authored timings.
-			const delayMs = resolveAutoAdvanceDelayMs(slides[slideIndex], { useTimings });
-			if (delayMs === undefined) {
-				return;
-			}
-
-			const timer = window.setTimeout(() => {
-				movePresentationSlideRef.current(1);
-			}, delayMs);
-			presentationTimersRef.current.push(timer);
+			autoAdvanceTimer.schedule(resolveAutoAdvanceDelayMs(slides[slideIndex], { useTimings }));
 		},
-		[slides, presentationTimersRef, useTimings],
+		[slides, autoAdvanceTimer, useTimings],
 	);
 
 	// -----------------------------------------------------------------------
@@ -258,10 +251,6 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 			zoomExcursionRef,
 		],
 	);
-
-	// Keep the ref in sync so scheduleAutoAdvanceForSlide always calls the
-	// latest version of movePresentationSlide.
-	movePresentationSlideRef.current = movePresentationSlide;
 
 	// -----------------------------------------------------------------------
 	// Direct slide navigation (for action buttons / slide jumps)

@@ -1,6 +1,6 @@
 import type { AuthoredSlideRange } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { AnimationPlaybackService } from './animation-playback.service';
 import type { PresentationAnnotationsService } from './presentation-annotations.service';
@@ -317,5 +317,41 @@ describe('presentationShowNavigator zoom navigation', () => {
 		navigator.navigateToZoomTarget({ targetSlideIndex: 2, returnToParent: false });
 		navigator.navigate('next');
 		expect(navigator.currentIndex()).toBe(3);
+	});
+});
+
+// Issue #1146: PowerPoint's `S`, the toolbar button and the menu command.
+describe('presentationShowNavigator timed advance', () => {
+	it('pauses with the time that was left and stays paused on the next slide', () => {
+		vi.useFakeTimers();
+		try {
+			const deck = slides(false, false, false).map((slide, index) =>
+				index < 2 ? { ...slide, transition: { type: 'none', advanceAfterMs: 1000 } } : slide,
+			) as PptxSlide[];
+			const { navigator } = makeNavigator(deck);
+			expect(navigator.autoAdvanceState()).toBe('running');
+			navigator.armAutoAdvance(1000);
+			vi.advanceTimersByTime(600);
+			navigator.toggleAutoAdvance();
+			expect(navigator.autoAdvanceState()).toBe('paused');
+			navigator.clearAutoAdvance();
+			navigator.rearmAutoAdvance(1000);
+			vi.advanceTimersByTime(60_000);
+			expect(navigator.currentIndex()).toBe(0);
+
+			navigator.toggleAutoAdvance();
+			vi.advanceTimersByTime(400);
+			expect(navigator.currentIndex()).toBe(1);
+
+			navigator.toggleAutoAdvance();
+			navigator.navigate('next');
+			// Nothing to pause here, but the paused show still resumes.
+			expect(navigator.autoAdvanceState()).toBeUndefined();
+			navigator.toggleAutoAdvance();
+			navigator.navigate('prev');
+			expect(navigator.autoAdvanceState()).toBe('running');
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

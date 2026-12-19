@@ -40,6 +40,7 @@ import type { Translator } from './i18n';
 import { buildPresentationActionRunner } from './presentation-action-runner';
 import { isSwipeAdvanceBlocked, resolvePresentationStageClick } from './presentation-advance-gate';
 import { attachAutoAdvance } from './presentation-auto-advance';
+import type { AutoAdvanceHandle } from './presentation-auto-advance';
 import { attachShowVisibilityPause } from './presentation-visibility';
 import { createCustomShowRunner } from './presenter/presentation-custom-show-runner';
 import { disposePptxRenderStage } from './render';
@@ -231,6 +232,8 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 	// audience display mirrors the presenter, so it mounts no show controls, acts
 	// on none of its own stage input and offers no "click to exit" (issue #1138).
 	const showChrome = slideShowChrome(deps.isAudienceDisplay?.() ?? false);
+	// The show's keys and toolbar reach the timed advance, which needs the chrome built first.
+	const autoAdvanceRef: { current: AutoAdvanceHandle | undefined } = { current: undefined };
 	const chrome = buildViewerChrome(doc, t, {
 		regions,
 		showSlideShowControls: showChrome.toolbar,
@@ -286,6 +289,7 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 			toggleBlackboard: () => deps.togglePresentationBlackboard?.(),
 			clearAnnotations: () => deps.erasePresentationAnnotations?.(),
 			togglePresenterView: () => deps.togglePresenterView?.(),
+			toggleAutoAdvance: () => autoAdvanceRef.current?.toggle(),
 		},
 		onEnableEditing: () => deps.enableEditingFromProtectedView(),
 		onEditAnywayFromReadOnly: () => deps.editAnywayFromReadOnlyRecommendation(),
@@ -398,6 +402,7 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 		// writes the same presentation property, so the key and the button cannot
 		// disagree about whether captions are up.
 		toggleSubtitles: deps.toggleSubtitles,
+		toggleAutoAdvance: () => autoAdvanceRef.current?.toggle(),
 		// PowerPoint's Ctrl+H. Driven straight at the bar's own visibility flag,
 		// the one auto-hide writes, so the shortcut and the countdown cannot
 		// disagree; a second flag here would fight the next mouse move.
@@ -700,7 +705,9 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 		getState: () => store.get(),
 		subscribe: (listener) => store.subscribe(listener),
 		next: () => deps.next(),
+		onStateChange: (state) => chrome.presentationToolbar.update({ autoAdvance: state }),
 	});
+	autoAdvanceRef.current = autoAdvance;
 
 	// A hidden tab is a paused show (media + auto-advance), and the end of the
 	// show is the end of its cross-slide persistent audio. See
@@ -734,6 +741,8 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 		setPointerTool: (tool) => deps.setPresentationPointerTool?.(tool),
 		eraseAnnotations: () => deps.erasePresentationAnnotations?.(),
 		toggleBlank: (value) => deps.togglePresentationBlank?.(value),
+		getAutoAdvance: autoAdvance.state,
+		toggleAutoAdvance: autoAdvance.toggle,
 	});
 
 	const detachPresentationClick = (): void => {

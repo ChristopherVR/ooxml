@@ -155,6 +155,43 @@ describe('attachAutoAdvance', () => {
 		detach();
 	});
 
+	it('pauses and resumes the timed advance, and starts the next show running', () => {
+		const h = harness(makeState({ slides: [slide('s1', 10), slide('s2', 10), slide('s3')] }));
+		const onStateChange = vi.fn();
+		const handle = attachAutoAdvance({ ...h.deps, onStateChange });
+		expect(onStateChange).toHaveBeenLastCalledWith('running');
+
+		handle.toggle();
+		expect(onStateChange).toHaveBeenLastCalledWith('paused');
+		expect(h.pending()).toBe(0);
+
+		// Still paused on the next timed slide, and a returning tab leaves it paused.
+		h.set({ currentSlide: 1 });
+		handle.cancel();
+		handle.rearm();
+		expect(handle.state()).toBe('paused');
+		expect(h.pending()).toBe(0);
+
+		handle.toggle();
+		expect(handle.state()).toBe('running');
+		expect(h.pending()).toBe(1);
+
+		// A slide without a timing offers nothing to pause.
+		h.set({ currentSlide: 2 });
+		expect(onStateChange).toHaveBeenLastCalledWith(undefined);
+		handle.toggle();
+		h.set({ currentSlide: 0 });
+		expect(handle.state()).toBe('running');
+
+		handle.toggle();
+		h.set({ presenting: false });
+		expect(handle.state()).toBeUndefined();
+		h.set({ presenting: true });
+		expect(handle.state()).toBe('running');
+		expect(h.pending()).toBe(1);
+		handle.detach();
+	});
+
 	it('cancels everything on detach', () => {
 		const h = harness();
 		const { detach } = attachAutoAdvance(h.deps);

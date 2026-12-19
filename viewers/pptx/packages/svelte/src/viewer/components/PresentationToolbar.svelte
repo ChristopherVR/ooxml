@@ -21,6 +21,7 @@
 		PresentationBlackout,
 		PresentToolbarRequestEvent,
 		PresentToolbarViewState,
+		ShowAutoAdvanceState,
 	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
@@ -39,6 +40,8 @@
 		onpresenterview,
 		onexit,
 		popupToolbarEnabled = true,
+		autoAdvance,
+		onautoadvance,
 	}: {
 		annotations: PresentationAnnotations;
 		/**
@@ -61,6 +64,10 @@
 		onexit: () => void;
 		/** File > Options > Advanced > "Show popup toolbar" (default true). */
 		popupToolbarEnabled?: boolean;
+		/** The timed advance of the slide on screen; absent draws no Pause / Resume button. */
+		autoAdvance?: ShowAutoAdvanceState | undefined;
+		/** Pause or resume the timed advance. */
+		onautoadvance?: () => void;
 	} = $props();
 
 	const t = useTranslator();
@@ -88,6 +95,7 @@
 		hasAnnotations: annotations.count > 0,
 		hasSlideAnnotations: annotations.strokes(current).length > 0,
 		blackout,
+		autoAdvance,
 		presenterViewVisible: true,
 		presenterViewActive: presenterMode,
 		startTime: chrome.startedAt,
@@ -120,6 +128,9 @@
 				onblackoutchange?.(next.blackout);
 				break;
 			}
+			case 'autoAdvance':
+				onautoadvance?.();
+				break;
 			case 'clear':
 				annotations.clearSlide();
 				break;

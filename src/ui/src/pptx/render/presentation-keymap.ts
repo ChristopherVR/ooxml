@@ -16,6 +16,7 @@
  *   erase-all E                         ink markup Ctrl+M
  *   hide UI   Ctrl+H                    all slides Ctrl+S
  *   subtitles J                         menu       Shift+F10
+ *   pause     S (pause or resume a show that advances on its timings)
  *   end       Esc, `-`, or Command+Period (macOS)
  *
  * Note the deliberate collisions with editor shortcuts: during a show `Ctrl+S`
@@ -46,6 +47,8 @@ export type PresentationKeyAction =
 	| { action: 'showAllSlides' }
 	/** Live captions / subtitles on or off (PowerPoint's bare `J`). */
 	| { action: 'toggleSubtitles' }
+	/** Pause or resume the timed advance (PowerPoint's bare `S`). */
+	| { action: 'toggleAutoAdvance' }
 	| { action: 'contextMenu' }
 	/** The key was consumed to build a pending slide number (no visible effect yet). */
 	| { action: 'buffering'; buffer: string }
@@ -217,6 +220,9 @@ export function mapPresentationKey(
 			case 'j':
 			case 'J':
 				return { action: 'toggleSubtitles' };
+			case 's':
+			case 'S':
+				return { action: 'toggleAutoAdvance' };
 			case 'Escape':
 			case '-':
 				buffer.digits = '';

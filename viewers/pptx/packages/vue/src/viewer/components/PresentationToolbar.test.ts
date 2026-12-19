@@ -38,7 +38,7 @@ describe('presentationToolbar', () => {
 	// the labels, an 18px colour caret, no ticking timer). Pinning the shared
 	// inventory here is what makes a repeat show up as a unit-test failure.
 	it('renders the shared control inventory in order', () => {
-		const wrapper = mountToolbar({ showPresenterToggle: true });
+		const wrapper = mountToolbar({ showPresenterToggle: true, autoAdvance: 'running' });
 		const ids = [...shadow(wrapper).querySelectorAll('[data-pptx-present-control]')].map(
 			(node) => (node as HTMLElement).dataset.pptxPresentControl,
 		);

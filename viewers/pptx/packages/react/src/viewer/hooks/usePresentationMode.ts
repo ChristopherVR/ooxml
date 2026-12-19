@@ -6,6 +6,7 @@ import {
 	firstShowSlideIndex,
 	morphOptionToMode,
 	presentationEntrySlideIndex,
+	resolveAutoAdvanceDelayMs,
 	slideWithTemplateElements,
 } from 'ooxml-ui/pptx';
 import type { ZoomExcursion } from 'ooxml-ui/pptx';
@@ -26,6 +27,7 @@ import { usePresentationKeyboard } from './presentation-mode/usePresentationKeyb
 import { usePresenterConsole } from './presentation-mode/usePresenterConsole';
 import { usePresenterWindow } from './presentation-mode/usePresenterWindow';
 import { useRehearsalTimings } from './presentation-mode/useRehearsalTimings';
+import { useShowAutoAdvance } from './presentation-mode/useShowAutoAdvance';
 import { useSlideNavigation } from './presentation-mode/useSlideNavigation';
 import { useZoomNavigation } from './presentation-mode/useZoomNavigation';
 
@@ -103,7 +105,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		presentationKeyframesCss,
 		interactiveTriggerShapeIds,
 		hoverTriggerShapeIds,
-		clearPresentationTimers,
+		clearPresentationTimers: clearPlayback,
 		playNextAnimationGroup,
 		handleInteractiveShapeClick,
 		handleHoverStart,
@@ -144,6 +146,18 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		setPresentationStartTime,
 		setPresenterMode,
 	});
+	const autoAdvance = useShowAutoAdvance({
+		presenting: mode === 'present',
+		slide: slides[presentationSlideIndex],
+		useTimings,
+		endOfShow: endOfShowVisible,
+		rehearsing,
+	});
+	const autoAdvanceTimer = autoAdvance.timer;
+	const clearPresentationTimers = useCallback(() => {
+		clearPlayback();
+		autoAdvanceTimer.schedule(undefined);
+	}, [clearPlayback, autoAdvanceTimer]);
 	const beginPendingRehearsalRef = useRef(beginPendingRehearsal);
 	beginPendingRehearsalRef.current = beginPendingRehearsal;
 	// Every slide change of a rehearsal banks the slide being left.
@@ -210,6 +224,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		seedSlideAnimations,
 		startSlideAnimations,
 		presentationTimersRef,
+		autoAdvanceTimer,
 		rehearsing,
 		finishRehearsal,
 		onLastViewed: actionExtensions.onLastViewed,
@@ -222,6 +237,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 	});
 
 	actionExtensions.bindNavigateToSlide(navigateToSlide);
+	autoAdvance.bindAdvance(() => moveNavigationSlide(1));
 
 	// While the end-of-show screen is up, the next forward advance exits the
 	// show and a backward advance returns to the last slide.
@@ -411,6 +427,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		onToggleToolbar,
 		onShowAllSlides: openAllSlides,
 		onToggleSubtitles,
+		onToggleAutoAdvance: autoAdvance.toggle,
 		onToggleBlackScreen: () =>
 			presenterConsole.setBlackout(
 				presenterConsole.snapshot.blackout === 'black' ? 'none' : 'black',
@@ -440,10 +457,13 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 	visibleSlideIndexesRef.current = visibleSlideIndexes;
 	const onSetActiveSlideIndexRef = useRef(onSetActiveSlideIndex);
 	onSetActiveSlideIndexRef.current = onSetActiveSlideIndex;
-	const presentationSlideIndexRef = useRef(presentationSlideIndex);
-	presentationSlideIndexRef.current = presentationSlideIndex;
-	const clearPresentationTimersRef = useRef(clearPresentationTimers);
-	clearPresentationTimersRef.current = clearPresentationTimers;
+	const clearPlaybackRef = useRef(clearPlayback);
+	clearPlaybackRef.current = clearPlayback;
+	const rearmAutoAdvanceRef = useRef<() => void>(() => undefined);
+	rearmAutoAdvanceRef.current = () =>
+		autoAdvanceTimer.rearm(
+			resolveAutoAdvanceDelayMs(slides[presentationSlideIndex], { useTimings }),
+		);
 
 	// A hidden tab is a paused show: stage media and cross-slide persistent
 	// audio stop, and the pending auto-advance timer is cancelled so the deck
@@ -455,10 +475,13 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		}
 		return attachPresentationVisibilityPause({
 			root: containerRef.current ?? undefined,
-			onHidden: () => clearPresentationTimersRef.current(),
-			onVisible: () => scheduleAutoAdvanceRef.current(presentationSlideIndexRef.current),
+			onHidden: () => {
+				clearPlaybackRef.current();
+				autoAdvanceTimer.cancel();
+			},
+			onVisible: () => rearmAutoAdvanceRef.current(),
 		});
-	}, [mode, containerRef]);
+	}, [mode, containerRef, autoAdvanceTimer]);
 
 	// Layout effect on purpose: entering the show must seed the first slide's
 	// animation states BEFORE the browser paints the presentation stage, or the
@@ -645,6 +668,8 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		presentationKeyframesCss: morphedKeyframesCss,
 		clearPresentationTimers,
 		runPresentationEntranceAnimations,
+		autoAdvanceState: autoAdvance.state,
+		toggleAutoAdvance: autoAdvance.toggle,
 		endOfShowVisible,
 		allSlidesOpen,
 		openAllSlides,

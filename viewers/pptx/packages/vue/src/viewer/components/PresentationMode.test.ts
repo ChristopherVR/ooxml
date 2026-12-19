@@ -370,6 +370,26 @@ describe('presentationMode', () => {
 		wrapper.unmount();
 	});
 
+	// Issue #1146: PowerPoint's `S`, and the toolbar's Pause / Resume button.
+	it('pauses and resumes the slide timing', async () => {
+		const wrapper = mountMode([makeTimedSlide('s1'), makeSlide('s2')]);
+		const button = () =>
+			document
+				.querySelector('pptx-ui-present-toolbar')
+				?.shadowRoot?.querySelector<HTMLButtonElement>(
+					'[data-pptx-present-control="auto-advance"]',
+				);
+		pressKey('s');
+		await settle();
+		expect(wrapper.emitted('slide-change')).toBeUndefined();
+
+		button()?.click();
+		await settle();
+		expect(wrapper.emitted('slide-change')?.[0]).toStrictEqual([1]);
+		expect(button() ?? null).toBeNull();
+		wrapper.unmount();
+	});
+
 	it('ignores authored timings when the show advances manually', async () => {
 		const wrapper = mountMode([makeTimedSlide('s1'), makeSlide('s2')], 0, false, {
 			advanceMode: 'manual',

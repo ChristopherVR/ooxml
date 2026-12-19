@@ -1,4 +1,11 @@
-import { resolveAutoAdvanceDelayMs, resolveTransitionDurationMs } from 'ooxml-ui/pptx';
+import {
+	resolveAutoAdvanceDelayMs,
+	resolveTransitionDurationMs,
+	showAutoAdvanceState,
+	ShowAutoAdvanceTimer,
+	toggleShowAutoAdvance,
+} from 'ooxml-ui/pptx';
+import type { ShowAutoAdvanceContext, ShowAutoAdvanceState } from 'ooxml-ui/pptx';
 /**
  * useSlideAutoAdvance - PowerPoint's "Advance slide: After <n>" timing.
  *
@@ -13,8 +20,8 @@ import { resolveAutoAdvanceDelayMs, resolveTransitionDurationMs } from 'ooxml-ui
  * binding agrees on when a deck advances by itself.
  */
 import type { PptxSlide } from 'pptx-viewer-core';
-import { onBeforeUnmount, toValue, watch } from 'vue';
-import type { MaybeRefOrGetter } from 'vue';
+import { computed, onBeforeUnmount, ref, toValue, watch } from 'vue';
+import type { ComputedRef, MaybeRefOrGetter } from 'vue';
 
 export interface SlideAutoAdvanceInput {
 	/** The slide the show currently displays. */
@@ -45,47 +52,46 @@ export interface SlideAutoAdvanceResult {
 	 * timing starts over once it is back on screen.
 	 */
 	rearm: () => void;
+	/** The Pause / Resume command's state, `undefined` when the slide has no timing to pause. */
+	state: ComputedRef<ShowAutoAdvanceState | undefined>;
+	/** Pause a timed slide, or resume a paused show (PowerPoint's `S`). */
+	toggle: () => void;
 }
 
 export function useSlideAutoAdvance(input: SlideAutoAdvanceInput): SlideAutoAdvanceResult {
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	const paused = ref(false);
+	const context = (): ShowAutoAdvanceContext => ({
+		slide: toValue(input.slide),
+		useTimings: toValue(input.useTimings),
+		endOfShow: toValue(input.suspended),
+		paused: paused.value,
+	});
 
-	function cancel(): void {
-		if (timer !== undefined) {
-			clearTimeout(timer);
-			timer = undefined;
+	const timer = new ShowAutoAdvanceTimer(() => {
+		const before = toValue(input.position);
+		input.advance();
+		if (toValue(input.position) === before) {
+			// The tick revealed an animation build instead of changing slides.
+			// Keep the clock running, or a slide whose only exit is its timing
+			// would stall here for ever.
+			arm();
 		}
+	});
+
+	function authoredDelayMs(): number | undefined {
+		return toValue(input.suspended)
+			? undefined
+			: resolveAutoAdvanceDelayMs(toValue(input.slide), {
+					useTimings: toValue(input.useTimings),
+				});
 	}
 
 	function arm(onEntry = false): void {
-		// Always cancel first: a manual advance must never leave the outgoing
-		// slide's timer running, or it fires on the slide the presenter just
-		// moved to and skips it.
-		cancel();
-		if (toValue(input.suspended)) {
-			return;
-		}
-		const slide = toValue(input.slide);
-		const after = resolveAutoAdvanceDelayMs(slide, {
-			useTimings: toValue(input.useTimings),
-		});
-		if (after === undefined) {
-			return;
-		}
+		const after = authoredDelayMs();
 		// PowerPoint counts After from the end of the slide's own transition; arming at the
 		// start of a 0s timer cut every timed slide's entry transition short.
-		const delayMs = after + (onEntry ? resolveTransitionDurationMs(slide?.transition) : 0);
-		timer = setTimeout(() => {
-			timer = undefined;
-			const before = toValue(input.position);
-			input.advance();
-			if (toValue(input.position) === before) {
-				// The tick revealed an animation build instead of changing slides.
-				// Keep the clock running, or a slide whose only exit is its timing
-				// would stall here for ever.
-				arm();
-			}
-		}, delayMs);
+		const entryMs = onEntry ? resolveTransitionDurationMs(toValue(input.slide)?.transition) : 0;
+		timer.schedule(after === undefined ? undefined : after + entryMs);
 	}
 
 	watch(
@@ -94,7 +100,16 @@ export function useSlideAutoAdvance(input: SlideAutoAdvanceInput): SlideAutoAdva
 		{ immediate: true },
 	);
 
+	const cancel = (): void => timer.cancel();
 	onBeforeUnmount(cancel);
 
-	return { cancel, rearm: () => arm() };
+	return {
+		cancel,
+		rearm: () => timer.rearm(authoredDelayMs()),
+		state: computed(() => showAutoAdvanceState(context())),
+		toggle: () => {
+			paused.value = toggleShowAutoAdvance(context());
+			timer.setPaused(paused.value);
+		},
+	};
 }

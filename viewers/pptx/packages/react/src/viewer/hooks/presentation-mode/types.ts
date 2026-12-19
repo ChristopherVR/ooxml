@@ -5,6 +5,7 @@ import type {
 	PresentationSnapshot,
 	PresenterSessionHandoffError,
 	RunProgramNotice,
+	ShowAutoAdvanceState,
 	ZoomNavigationTarget,
 } from 'ooxml-ui/pptx';
 import type { PptxAction, PptxElement, PptxSlide, PptxSlideTransition } from 'pptx-viewer-core';
@@ -160,6 +161,10 @@ export interface UsePresentationModeResult {
 	presentationKeyframesCss: string;
 	clearPresentationTimers: () => void;
 	runPresentationEntranceAnimations: (slideIndex: number) => void;
+	/** The timed advance of the slide on screen; `undefined` when it has no timing to pause. */
+	autoAdvanceState: ShowAutoAdvanceState | undefined;
+	/** Pause or resume the timed advance. */
+	toggleAutoAdvance: () => void;
 	/** True while the black "End of slide show" screen is displayed. */
 	endOfShowVisible: boolean;
 	/** Whether the All Slides navigator (Ctrl+S) is open during the show. */

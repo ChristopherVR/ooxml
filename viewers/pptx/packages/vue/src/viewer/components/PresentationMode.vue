@@ -461,6 +461,7 @@ const contextMenuItems = computed<ContextMenuItem[]>(() => {
 		eraseInk: true,
 		blankBlack: true,
 		blankWhite: true,
+		autoAdvance: autoAdvance.state.value,
 	});
 	const items: ContextMenuItem[] = [];
 	sections.forEach((section, sectionIndex) => {
@@ -521,6 +522,9 @@ function onContextMenuSelect(id: string): void {
 			break;
 		case 'blankWhite':
 			setBlankScreen('white');
+			break;
+		case 'autoAdvance':
+			autoAdvance.toggle();
 			break;
 		case 'endShow':
 			close();
@@ -690,6 +694,7 @@ usePresentationKeyboard({
 	toolbarVisible,
 	setToolbarVisible,
 	setBlackout: setBlankScreen,
+	toggleAutoAdvance: autoAdvance.toggle,
 	// PowerPoint's Ctrl+S is "See All Slides", not "open presenter view": raising
 	// the console alone left the presenter one more click away from the grid the
 	// shortcut is named after, and nothing on screen said which click.
@@ -910,6 +915,7 @@ useTouchGestures({
 					:presenter-mode="presenterMode"
 					:show-presenter-toggle="true"
 					:blackout="presenterSession.snapshot.value.blackout"
+					:auto-advance="autoAdvance.state.value"
 					@set-tool="annotations.setPresentationTool"
 					@set-pen-color="annotations.setPenColor"
 					@set-highlighter-color="annotations.setHighlighterColor"
@@ -918,6 +924,7 @@ useTouchGestures({
 					@end-presentation="close"
 					@toggle-presenter-view="presenterMode = !presenterMode"
 					@toggle-blackboard="onToggleBlackboard"
+					@toggle-auto-advance="autoAdvance.toggle"
 				/>
 			</div>
 

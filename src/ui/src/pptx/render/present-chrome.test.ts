@@ -38,6 +38,7 @@ describe('the show-toolbar inventory', () => {
 			'next',
 			'divider-navigation',
 			'timer',
+			'auto-advance',
 			'divider-timer',
 			'laser',
 			'pen',

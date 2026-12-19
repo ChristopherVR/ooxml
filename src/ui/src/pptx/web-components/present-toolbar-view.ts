@@ -6,6 +6,7 @@ import {
 	PRESENT_TOOLBAR_COLLAPSIBLE,
 	PRESENT_TOOLBAR_CONTROLS,
 	presentToolbarBlackboardActive,
+	showAutoAdvanceLabelKey,
 } from '../render';
 import type {
 	ChromeTranslate,
@@ -159,6 +160,11 @@ export function createPresentToolbarView(
 					closePalettes();
 					emit({ id: 'tool', tool: id satisfies PresentToolbarTool });
 				});
+			} else if (id === 'auto-advance') {
+				node.addEventListener('click', () => {
+					closePalettes();
+					emit({ id: 'autoAdvance' });
+				});
 			} else if (id === 'blackboard') {
 				node.addEventListener('click', () => {
 					closePalettes();
@@ -211,6 +217,28 @@ export function createPresentToolbarView(
 	const renderElapsed = (startTime: number | null): void => {
 		elapsed.textContent = formatElapsed(startTime ? Math.max(0, Date.now() - startTime) : 0);
 	};
+	// Only a slide with a timing has anything to pause, so the button is absent on
+	// the others. Its name and icon say what it does next, so it has no pressed state.
+	const renderAutoAdvance = (
+		state: PresentToolbarViewState['autoAdvance'],
+		t: ChromeTranslate,
+	): void => {
+		const node = get('auto-advance');
+		if (!state) {
+			node.remove();
+			return;
+		}
+		const label = t(showAutoAdvanceLabelKey(state));
+		node.setAttribute('aria-label', label);
+		node.title = label;
+		if (node.dataset.state !== state) {
+			node.dataset.state = state;
+			node.replaceChildren(createLucideIcon(doc, state === 'paused' ? 'play' : 'pause'));
+		}
+		if (node.parentElement !== panel) {
+			panel.querySelector('[data-pptx-present-control="timer"]')?.after(node);
+		}
+	};
 	return {
 		bar,
 		closePalettes,
@@ -232,6 +260,7 @@ export function createPresentToolbarView(
 			}
 			press('blackboard', presentToolbarBlackboardActive(state));
 			press('presenter-view', state.presenterViewActive === true);
+			renderAutoAdvance(state.autoAdvance, t);
 			// Absent (not merely hidden) when the host cannot open a presenter view.
 			const presenterView = get('presenter-view');
 			if (state.presenterViewVisible !== true) {

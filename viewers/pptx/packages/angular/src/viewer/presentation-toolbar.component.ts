@@ -43,6 +43,7 @@ import type {
 	PresentToolbarIntent,
 	PresentToolbarRequestEvent,
 	PresentToolbarViewState,
+	ShowAutoAdvanceState,
 } from 'ooxml-ui/pptx';
 
 import { PresentationAnnotationsService } from './presentation-annotations.service';
@@ -85,12 +86,17 @@ export class PresentationToolbarComponent {
 	/** File > Options > Advanced > "Show popup toolbar" (default true). */
 	readonly popupToolbarEnabled = input<boolean>(true);
 
+	/** The timed advance of the slide on screen; `undefined` draws no Pause / Resume button. */
+	readonly autoAdvance = input<ShowAutoAdvanceState | undefined>(undefined);
+
 	/** Step the show forward (1) or back (-1). */
 	readonly move = output<1 | -1>();
 	/** Leave the show. */
 	readonly endPresentation = output<void>();
 	/** Open or close the presenter view. */
 	readonly presenterViewToggle = output<void>();
+	/** Pause or resume the timed advance. */
+	readonly autoAdvanceToggle = output<void>();
 
 	// ------------------------------------------------------------------
 	// Injected state
@@ -124,6 +130,7 @@ export class PresentationToolbarComponent {
 			hasAnnotations: this.annotations.hasAnyAnnotations(),
 			hasSlideAnnotations: this.annotations.annotationStrokes().length > 0,
 			blackout: this.presenterWindow.snapshot().blackout,
+			autoAdvance: this.autoAdvance(),
 			presenterViewVisible: true,
 			presenterViewActive: this.presenterMode(),
 			startTime: this.presentationStartTime() ?? this.mountedAt,
@@ -205,6 +212,9 @@ export class PresentationToolbarComponent {
 					setBlackout: (blackout) => this.presenterWindow.updateSnapshot({ blackout }),
 					setTool: (tool) => this.annotations.selectTool(tool),
 				});
+				return;
+			case 'autoAdvance':
+				this.autoAdvanceToggle.emit();
 				return;
 			case 'clear':
 				this.annotations.clearAnnotations();

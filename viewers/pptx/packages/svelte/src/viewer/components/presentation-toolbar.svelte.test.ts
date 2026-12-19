@@ -32,6 +32,7 @@ function mountToolbar(
 	total = 3,
 	presenterMode = false,
 	blackout: 'none' | 'black' | 'white' = 'none',
+	autoAdvance: 'running' | 'paused' = 'running',
 ) {
 	const target = document.createElement('div');
 	document.body.appendChild(target);
@@ -44,7 +45,7 @@ function mountToolbar(
 	};
 	const instance = mount(PresentationToolbar, {
 		target,
-		props: { annotations, current, total, presenterMode, blackout, ...callbacks },
+		props: { annotations, current, total, presenterMode, blackout, autoAdvance, ...callbacks },
 	});
 	flushSync();
 	cleanup = () => {

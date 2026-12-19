@@ -134,6 +134,7 @@ and `E` to navigation and screen commands.
 | Show / hide the slideshow toolbar  | **Ctrl+H**                                                                        |
 | Show all slides                    | **Ctrl+S**                                                                        |
 | Live captions / subtitles on / off | **J**                                                                             |
+| Pause / resume automatic advance   | **S**                                                                             |
 | Slideshow context menu             | **Shift+F10** or the **Menu** key                                                 |
 | End the slideshow                  | **Escape** or **-**                                                               |
 

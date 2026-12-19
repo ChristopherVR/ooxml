@@ -160,6 +160,8 @@
 			[presentationStartTime]="showStartedAt"
 			[presenterMode]="presenterMode()"
 			[popupToolbarEnabled]="showPopupToolbar()"
+			[autoAdvance]="navigator.autoAdvanceState()"
+			(autoAdvanceToggle)="navigator.toggleAutoAdvance()"
 			(move)="navigator.navigate($event === 1 ? 'next' : 'prev')"
 			(presenterViewToggle)="presenterViewToggle.emit()"
 			(endPresentation)="onToolbarEnd()"
@@ -188,6 +190,7 @@
 		<pptx-presentation-context-menu
 			[x]="pos.x"
 			[y]="pos.y"
+			[autoAdvance]="navigator.autoAdvanceState()"
 			(action)="onContextMenuAction($event)"
 			(closed)="contextMenuState.set(null)"
 		/>

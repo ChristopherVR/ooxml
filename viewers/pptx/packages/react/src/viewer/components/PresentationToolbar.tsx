@@ -15,6 +15,7 @@ import type {
 	PptxUiPresentToolbarElement,
 	PresentationBlackout,
 	PresentToolbarIntent,
+	ShowAutoAdvanceState,
 } from 'ooxml-ui/pptx';
 import React from 'react';
 
@@ -41,6 +42,10 @@ export interface PresentationToolbarProps {
 	onClearAnnotations: () => void;
 	/** Current blackout state, for the Blackboard toggle's active reading. */
 	blackout: PresentationBlackout;
+	/** The timed advance of the slide on screen; absent draws no Pause / Resume button. */
+	autoAdvance?: ShowAutoAdvanceState | undefined;
+	/** Pause or resume the timed advance. */
+	onToggleAutoAdvance?: () => void;
 	/** One click arms (or disarms) the black screen and the pen together. */
 	onToggleBlackboard: () => void;
 
@@ -77,6 +82,7 @@ export function PresentationToolbar(p: PresentationToolbarProps): React.ReactEle
 			hasAnnotations: p.hasAnnotations,
 			hasSlideAnnotations: p.hasSlideAnnotations ?? p.hasAnnotations,
 			blackout: p.blackout,
+			autoAdvance: p.autoAdvance,
 			presenterViewVisible: Boolean(p.onTogglePresenterView),
 			presenterViewActive: p.presenterMode === true,
 			startTime: p.presentationStartTime,
@@ -104,6 +110,9 @@ export function PresentationToolbar(p: PresentationToolbarProps): React.ReactEle
 						break;
 					case 'blackboard':
 						p.onToggleBlackboard();
+						break;
+					case 'autoAdvance':
+						p.onToggleAutoAdvance?.();
 						break;
 					case 'clear':
 						p.onClearAnnotations();

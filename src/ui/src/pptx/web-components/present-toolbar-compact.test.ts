@@ -25,6 +25,7 @@ const base: PresentToolbarViewState = {
 	hasAnnotations: true,
 	blackout: 'none',
 	presenterViewVisible: true,
+	autoAdvance: 'running',
 	startTime: null,
 	translate: (key: string) => key,
 };
@@ -166,7 +167,7 @@ describe('pptx-ui-present-toolbar on a phone', () => {
 		// The folded bar (with More, a 44px touch target) fits the narrowest common phone.
 		expect(barWidth(kept, 44) + 44 + m.gap).toBeLessThanOrEqual(360 - 16);
 		expect(PRESENT_TOOLBAR_COMPACT_QUERY).toBe(
-			'(max-width: 699px), (pointer: coarse) and (max-width: 799px)',
+			'(max-width: 739px), (pointer: coarse) and (max-width: 847px)',
 		);
 	});
 });

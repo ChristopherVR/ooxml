@@ -1755,6 +1755,8 @@ export { presentationVbaRevision } from './vba-save';
 export * from './deck-save-options';
 export * from './viewer-preferences';
 export * from './presentation-setup';
+// The timed advance of a running show: its clock and the Pause / Resume command.
+export * from './show-auto-advance';
 // PowerPoint's precedence for a click during a running show: an on-slide
 // Action Setting first, then live content that owns its own click, then
 // click-to-advance.

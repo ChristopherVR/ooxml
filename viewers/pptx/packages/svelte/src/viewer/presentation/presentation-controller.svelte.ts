@@ -12,6 +12,8 @@ import {
 	resolveShowBackward,
 	resolveShowForward,
 	resolveShowSlideIndexes,
+	showAutoAdvanceState,
+	toggleShowAutoAdvance,
 	stopAllPersistentAudio,
 	stopDeckSound,
 } from 'ooxml-ui/pptx';
@@ -19,6 +21,8 @@ import type {
 	AuthoredSlideRange,
 	ElementAnimationState,
 	RunProgramNotice,
+	ShowAutoAdvanceContext,
+	ShowAutoAdvanceState,
 	ZoomExcursion,
 	ZoomNavigationTarget,
 } from 'ooxml-ui/pptx';
@@ -71,6 +75,8 @@ export interface PresentationControllerDeps {
 	navigate(index: number): void;
 	/** Presentation-level switch parsed from `p:showPr`. */
 	getShowWithAnimation?(): boolean | undefined;
+	/** False when the show is set to advance manually; authored timings run otherwise. */
+	getUseTimings?(): boolean | undefined;
 	/** Host-provided action-sound player (resolves + plays embedded sounds). */
 	onPlayActionSound?: (soundPath: string) => void;
 	/** The live presentation stage root, to scope media-command lookups to. */
@@ -144,6 +150,8 @@ export class PresentationController {
 	 * kept painting its last slide looked stuck and then exited with no warning.
 	 */
 	#endOfShow = $state(false);
+	/** The presenter paused the timed advance; kept across slides until resumed. */
+	#autoAdvancePaused = $state(false);
 	/**
 	 * `ppaction://program` ("Run program") notices raised during this show:
 	 * a browser cannot launch the author's command, so each click appends a
@@ -258,12 +266,36 @@ export class PresentationController {
 		);
 	}
 
-	/** The active slide-transition overlay state, or `null` when none is playing. */
+	/** Whether the timed advance is held (see `usePresentationEffects`, which owns the clock). */
+	get autoAdvancePaused(): boolean {
+		return this.#autoAdvancePaused;
+	}
+
+	/** The Pause / Resume command's state, `undefined` when the slide has no timing to pause. */
+	get autoAdvanceState(): ShowAutoAdvanceState | undefined {
+		return showAutoAdvanceState(this.#autoAdvanceContext());
+	}
+
+	/** Pause a timed slide, or resume a paused show (PowerPoint's `S`). */
+	toggleAutoAdvance(): void {
+		this.#autoAdvancePaused = toggleShowAutoAdvance(this.#autoAdvanceContext());
+	}
+
+	#autoAdvanceContext(): ShowAutoAdvanceContext {
+		return {
+			slide: this.#currentSlide(),
+			useTimings: this.#deps.getUseTimings?.(),
+			endOfShow: this.#endOfShow,
+			paused: this.#autoAdvancePaused,
+		};
+	}
+
 	/** Whether the black "End of slide show" screen should be rendered. */
 	get endOfShowVisible(): boolean {
 		return this.#endOfShow;
 	}
 
+	/** The active slide-transition overlay state, or `null` when none is playing. */
 	get transition(): TransitionState | null {
 		return this.#transition;
 	}
@@ -537,6 +569,7 @@ export class PresentationController {
 
 	/** Leaving presentation: clear timers, reset builds, drop any overlay. */
 	stop(): void {
+		this.#autoAdvancePaused = false;
 		this.playback.clearTimers();
 		this.playback.reset({ stopped: true });
 		this.#transition = null;

@@ -10,15 +10,23 @@
  * context needed) so {@link PresentationOverlayComponent} keeps only view
  * wiring, and the rules above stay in one place.
  */
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import {
 	beginZoomExcursion,
 	buildZoomTransitionOverride,
 	resolveShowBackward,
 	resolveShowForward,
 	resolveShowSlideIndexes,
+	showAutoAdvanceState,
+	ShowAutoAdvanceTimer,
+	toggleShowAutoAdvance,
 } from 'ooxml-ui/pptx';
-import type { ShowForwardStep, ZoomExcursion, ZoomNavigationTarget } from 'ooxml-ui/pptx';
+import type {
+	ShowAutoAdvanceContext,
+	ShowForwardStep,
+	ZoomExcursion,
+	ZoomNavigationTarget,
+} from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxSlideTransition } from 'pptx-viewer-core';
 
 import type { AnimationPlaybackService } from './animation-playback.service';
@@ -57,6 +65,8 @@ export interface ShowNavigatorDeps {
 	/** The slide at the CURRENT index (a computed over `currentIndex`). */
 	currentSlide: () => PptxSlide | undefined;
 	showWithAnimation: () => boolean | undefined;
+	/** False when the show is set to advance manually; authored timings run otherwise. */
+	useTimings?: () => boolean | undefined;
 	/**
 	 * The slide canvas size (px), for a `p:anim` formula needing the animated
 	 * shape's real box (e.g. Grow And Turn's `-#ppt_w/2` fly-in). Optional so a
@@ -116,7 +126,13 @@ export class PresentationShowNavigator {
 	private pendingCompletedEntry = false;
 
 	/** Pending `p:transition/@advTm` auto-advance timer for the current slide. */
-	private autoAdvanceTimer: ReturnType<typeof setTimeout> | undefined;
+	private readonly autoAdvanceTimer = new ShowAutoAdvanceTimer(() => this.navigate('next'));
+
+	/** The presenter paused the timed advance; kept across slides until resumed. */
+	private readonly autoAdvancePaused = signal(false);
+
+	/** The Pause / Resume command's state, `undefined` when the slide has no timing to pause. */
+	readonly autoAdvanceState = computed(() => showAutoAdvanceState(this.autoAdvanceContext()));
 
 	/** Deck index before each committed change; backs {@link goToLastViewed}. */
 	private previousIndex: number | null = null;
@@ -175,22 +191,33 @@ export class PresentationShowNavigator {
 	 * timer running that skips the slide the presenter just moved to.
 	 */
 	armAutoAdvance(delayMs: number | undefined): void {
-		this.clearAutoAdvance();
-		if (delayMs === undefined) {
-			return;
-		}
-		this.autoAdvanceTimer = setTimeout(() => {
-			this.autoAdvanceTimer = undefined;
-			this.navigate('next');
-		}, delayMs);
+		this.autoAdvanceTimer.schedule(delayMs);
+	}
+
+	/** Start the current slide's delay over (the tab is visible again), unless paused. */
+	rearmAutoAdvance(delayMs: number | undefined): void {
+		this.autoAdvanceTimer.rearm(delayMs);
 	}
 
 	/** Cancel any pending timed auto-advance (also called on teardown). */
 	clearAutoAdvance(): void {
-		if (this.autoAdvanceTimer !== undefined) {
-			clearTimeout(this.autoAdvanceTimer);
-			this.autoAdvanceTimer = undefined;
-		}
+		this.autoAdvanceTimer.cancel();
+	}
+
+	/** Pause a timed slide, or resume a paused show (PowerPoint's `S`). */
+	toggleAutoAdvance(): void {
+		const paused = toggleShowAutoAdvance(this.autoAdvanceContext());
+		this.autoAdvancePaused.set(paused);
+		this.autoAdvanceTimer.setPaused(paused);
+	}
+
+	private autoAdvanceContext(): ShowAutoAdvanceContext {
+		return {
+			slide: this.deps.currentSlide(),
+			useTimings: this.deps.useTimings?.(),
+			endOfShow: this.endOfShow(),
+			paused: this.autoAdvancePaused(),
+		};
 	}
 
 	navigate(direction: ShowDirection): void {

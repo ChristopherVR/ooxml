@@ -21,6 +21,7 @@ function build(overrides: Partial<PresentationToolbarHandlers> = {}) {
 		setColor: vi.fn(),
 		toggleBlackboard: vi.fn(),
 		clearAnnotations: vi.fn(),
+		toggleAutoAdvance: vi.fn(),
 		togglePresenterView: vi.fn(),
 		end: vi.fn(),
 		...overrides,
@@ -56,6 +57,7 @@ afterEach(() => {
 describe('createPresentationToolbar', () => {
 	it('renders the shared control inventory in order', () => {
 		const { toolbar } = build();
+		toolbar.update({ autoAdvance: 'running' });
 		expect(controlIds(toolbar.el)).toStrictEqual([...PRESENT_TOOLBAR_ORDER]);
 	});
 
@@ -69,6 +71,7 @@ describe('createPresentationToolbar', () => {
 
 	it('labels every control from its shared i18n key', () => {
 		const { toolbar } = build();
+		toolbar.update({ autoAdvance: 'running' });
 		for (const spec of PRESENT_TOOLBAR_CONTROLS) {
 			if (spec.labelKey === undefined) {
 				continue;

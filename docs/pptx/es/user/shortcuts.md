@@ -133,6 +133,7 @@ y `E` para la navegación y los comandos de pantalla.
 | Mostrar / ocultar la barra de herramientas de la presentación | **Ctrl+H**                                                                                 |
 | Mostrar todas las diapositivas                                | **Ctrl+S**                                                                                 |
 | Subtítulos en vivo activados / desactivados                   | **J**                                                                                      |
+| Pausar / reanudar el avance automático                        | **S**                                                                                      |
 | Menú contextual de la presentación                            | **Mayús+F10** o la tecla **Menú**                                                          |
 | Terminar la presentación                                      | **Escape** o **-**                                                                         |
 

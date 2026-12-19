@@ -161,6 +161,9 @@ export class PresentationInputController {
 			case 'toggleSubtitles':
 				this.deps.toggleSubtitles();
 				break;
+			case 'toggleAutoAdvance':
+				navigator.toggleAutoAdvance();
+				break;
 			// Ctrl+H and Ctrl+S resolved here for as long as the shared map has had
 			// them, and were then dropped on the floor: the show swallowed the key
 			// (the `preventDefault()` above had already run) and did nothing, which

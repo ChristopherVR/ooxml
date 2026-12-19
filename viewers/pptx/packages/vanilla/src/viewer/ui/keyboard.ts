@@ -35,6 +35,8 @@ export interface KeyboardHandlers {
 	toggleBlank?(value: 'black' | 'white'): void;
 	/** Show or hide live captions (PowerPoint's bare `J`). */
 	toggleSubtitles?(): void;
+	/** Pause or resume the timed advance (PowerPoint's bare `S`). */
+	toggleAutoAdvance?(): void;
 	/** Show or hide the running show's own chrome (Ctrl+H). */
 	toggleChrome?(): void;
 	/** Raise PowerPoint's "See All Slides" navigator (Ctrl+S). */
@@ -229,6 +231,9 @@ function handlePresentationKey(
 			return;
 		case 'toggleSubtitles':
 			handlers.toggleSubtitles?.();
+			break;
+		case 'toggleAutoAdvance':
+			handlers.toggleAutoAdvance?.();
 			break;
 		// Both of these resolved in the shared map and were then dropped: the
 		// `preventDefault()` above had already run, so the show swallowed the key

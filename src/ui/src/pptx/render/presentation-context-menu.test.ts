@@ -9,6 +9,16 @@ describe('getPresentationContextMenuSections', () => {
 		expect(ids).toStrictEqual(['next', 'previous', 'endShow']);
 	});
 
+	it('offers Pause or Resume before End Presentation while the slide has a timing', () => {
+		const exit = (autoAdvance: 'running' | 'paused') =>
+			getPresentationContextMenuSections({ autoAdvance }).at(-1)?.items;
+		expect(exit('running')).toStrictEqual([
+			{ id: 'autoAdvance', labelKey: 'pptx.rehearse.pause' },
+			{ id: 'endShow', labelKey: 'pptx.presenter.endPresentation' },
+		]);
+		expect(exit('paused')?.[0]?.labelKey).toBe('pptx.rehearse.resume');
+	});
+
 	it('adds See All Slides and Presenter View to the nav section when available', () => {
 		const sections = getPresentationContextMenuSections({
 			seeAllSlides: true,

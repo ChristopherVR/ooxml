@@ -117,26 +117,27 @@ Diese entsprechen den eigenen Präsentationstasten von PowerPoint. Beachten Sie 
 sind **Strg**-Kombinationen, weil PowerPoint die bloßen Buchstaben `N`, `P`, `B`, `W`
 und `E` für Navigation und Bildschirmbefehle vergibt.
 
-| Aktion                                       | Kurzbefehl                                                                                        |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Nächste Folie / nächster Animationsschritt   | **Pfeiltaste rechts**, **Pfeiltaste ab**, **Bild ab**, **Leertaste**, **Eingabetaste** oder **N** |
-| Vorherige Folie                              | **Pfeiltaste links**, **Pfeiltaste auf**, **Bild auf**, **Rücktaste** oder **P**                  |
-| Erste Folie                                  | **Pos1**                                                                                          |
-| Letzte Folie                                 | **Ende**                                                                                          |
-| Zu einer Folie springen                      | Ihre Nummer tippen, dann **Eingabetaste**                                                         |
-| Schwarzer Bildschirm ein / aus               | **B** oder **.**                                                                                  |
-| Weißer Bildschirm ein / aus                  | **W** oder **,**                                                                                  |
-| Pfeil (normaler) Zeiger                      | **Strg+A**                                                                                        |
-| Laserpointer                                 | **Strg+L**                                                                                        |
-| Stift                                        | **Strg+P**                                                                                        |
-| Radierer                                     | **Strg+E**                                                                                        |
-| Alle Anmerkungen auf einer Folie löschen     | **E**                                                                                             |
-| Tintenmarkierungen ein- / ausblenden         | **Strg+M**                                                                                        |
-| Präsentations-Symbolleiste ein- / ausblenden | **Strg+H**                                                                                        |
-| Alle Folien anzeigen                         | **Strg+S**                                                                                        |
-| Live-Beschriftungen / Untertitel ein / aus   | **J**                                                                                             |
-| Kontextmenü der Präsentation                 | **Umschalt+F10** oder die **Menütaste**                                                           |
-| Die Präsentation beenden                     | **Esc** oder **-**                                                                                |
+| Aktion                                            | Kurzbefehl                                                                                        |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Nächste Folie / nächster Animationsschritt        | **Pfeiltaste rechts**, **Pfeiltaste ab**, **Bild ab**, **Leertaste**, **Eingabetaste** oder **N** |
+| Vorherige Folie                                   | **Pfeiltaste links**, **Pfeiltaste auf**, **Bild auf**, **Rücktaste** oder **P**                  |
+| Erste Folie                                       | **Pos1**                                                                                          |
+| Letzte Folie                                      | **Ende**                                                                                          |
+| Zu einer Folie springen                           | Ihre Nummer tippen, dann **Eingabetaste**                                                         |
+| Schwarzer Bildschirm ein / aus                    | **B** oder **.**                                                                                  |
+| Weißer Bildschirm ein / aus                       | **W** oder **,**                                                                                  |
+| Pfeil (normaler) Zeiger                           | **Strg+A**                                                                                        |
+| Laserpointer                                      | **Strg+L**                                                                                        |
+| Stift                                             | **Strg+P**                                                                                        |
+| Radierer                                          | **Strg+E**                                                                                        |
+| Alle Anmerkungen auf einer Folie löschen          | **E**                                                                                             |
+| Tintenmarkierungen ein- / ausblenden              | **Strg+M**                                                                                        |
+| Präsentations-Symbolleiste ein- / ausblenden      | **Strg+H**                                                                                        |
+| Alle Folien anzeigen                              | **Strg+S**                                                                                        |
+| Live-Beschriftungen / Untertitel ein / aus        | **J**                                                                                             |
+| Automatischen Folienwechsel anhalten / fortsetzen | **S**                                                                                             |
+| Kontextmenü der Präsentation                      | **Umschalt+F10** oder die **Menütaste**                                                           |
+| Die Präsentation beenden                          | **Esc** oder **-**                                                                                |
 
 ::: info Abdeckung der beiden Oberflächenkombinationen
 **Strg+H** (Präsentations-Symbolleiste ausblenden) und **Strg+S** (Alle Folien anzeigen) werden von der

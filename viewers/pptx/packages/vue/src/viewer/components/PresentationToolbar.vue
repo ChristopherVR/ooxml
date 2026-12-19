@@ -3,6 +3,7 @@ import type {
 	PresentationBlackout,
 	PresentToolbarRequestEvent,
 	PresentToolbarViewState,
+	ShowAutoAdvanceState,
 } from 'ooxml-ui/pptx';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -41,6 +42,8 @@ const props = withDefaults(
 		showPresenterToggle?: boolean;
 		/** Presenter-snapshot blackout state, for the Blackboard toggle. */
 		blackout?: PresentationBlackout;
+		/** The timed advance of the slide on screen; absent draws no Pause / Resume button. */
+		autoAdvance?: ShowAutoAdvanceState;
 	}>(),
 	{ presenterMode: false, showPresenterToggle: false, blackout: 'none' },
 );
@@ -49,7 +52,12 @@ const emit = defineEmits<{
 	(e: 'set-tool', tool: PresentationTool): void;
 	(e: 'set-pen-color' | 'set-highlighter-color', color: string): void;
 	(
-		e: 'clear-annotations' | 'end-presentation' | 'toggle-presenter-view' | 'toggle-blackboard',
+		e:
+			| 'clear-annotations'
+			| 'end-presentation'
+			| 'toggle-presenter-view'
+			| 'toggle-blackboard'
+			| 'toggle-auto-advance',
 	): void;
 	(e: 'move', direction: 1 | -1): void;
 }>();
@@ -65,6 +73,7 @@ const state = computed<PresentToolbarViewState>(() => ({
 	hasAnnotations: props.hasAnnotations,
 	hasSlideAnnotations: props.hasSlideAnnotations ?? props.hasAnnotations,
 	blackout: props.blackout,
+	autoAdvance: props.autoAdvance,
 	presenterViewVisible: props.showPresenterToggle,
 	presenterViewActive: props.presenterMode,
 	startTime: props.presentationStartTime,
@@ -88,6 +97,9 @@ function request(event: Event): void {
 			break;
 		case 'blackboard':
 			emit('toggle-blackboard');
+			break;
+		case 'autoAdvance':
+			emit('toggle-auto-advance');
 			break;
 		case 'clear':
 			emit('clear-annotations');

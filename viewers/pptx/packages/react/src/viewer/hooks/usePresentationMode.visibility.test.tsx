@@ -11,6 +11,7 @@ import type { Root } from 'react-dom/client';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { usePresentationMode } from './usePresentationMode';
+import type { UsePresentationModeResult } from './usePresentationMode';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -55,13 +56,15 @@ function autoAdvancingDeck(): PptxSlide[] {
 	];
 }
 
+let latest: UsePresentationModeResult | undefined;
+
 function Harness({
 	onSetActiveSlideIndex,
 }: {
 	onSetActiveSlideIndex: (index: number) => void;
 }): React.ReactElement {
 	const containerRef = useRef<HTMLDivElement | null>(null);
-	usePresentationMode({
+	latest = usePresentationMode({
 		mode: 'present',
 		slides: autoAdvancingDeck(),
 		visibleSlideIndexes: [0, 1],
@@ -114,5 +117,45 @@ describe('usePresentationMode visibility pause', () => {
 			vi.advanceTimersByTime(1);
 		});
 		expect(onSetActiveSlideIndex).toHaveBeenCalledWith(1);
+	});
+});
+
+// Issue #1146: PowerPoint's `S` holds a show that advances on its timings.
+describe('usePresentationMode pause', () => {
+	const pressS = (): void => {
+		act(() => {
+			window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true }));
+		});
+	};
+	const tick = (ms: number): void => {
+		act(() => {
+			vi.advanceTimersByTime(ms);
+		});
+	};
+
+	it('pauses on S, stays paused while the tab hides, and resumes with the time left', () => {
+		const onSetActiveSlideIndex = vi.fn();
+		act(() => {
+			root.render(<Harness onSetActiveSlideIndex={onSetActiveSlideIndex} />);
+		});
+		expect(latest?.autoAdvanceState).toBe('running');
+		tick(600);
+		pressS();
+		expect(latest?.autoAdvanceState).toBe('paused');
+
+		act(() => {
+			setDocumentVisibility('hidden');
+			setDocumentVisibility('visible');
+		});
+		tick(60_000);
+		expect(onSetActiveSlideIndex).not.toHaveBeenCalled();
+
+		pressS();
+		tick(399);
+		expect(onSetActiveSlideIndex).not.toHaveBeenCalled();
+		tick(1);
+		expect(onSetActiveSlideIndex).toHaveBeenCalledWith(1);
+		// The next slide has no timing, so there is nothing left to pause.
+		expect(latest?.autoAdvanceState).toBeUndefined();
 	});
 });

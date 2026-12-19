@@ -1,4 +1,8 @@
-import type { PresentationContextMenuActionId, PresentationPointerTool } from 'ooxml-ui/pptx';
+import type {
+	PresentationContextMenuActionId,
+	PresentationPointerTool,
+	ShowAutoAdvanceState,
+} from 'ooxml-ui/pptx';
 import {
 	CONTEXT_MENU_PRESENTATION_LAYER,
 	getPresentationContextMenuSections,
@@ -30,6 +34,10 @@ export interface PresentationContextMenuProps {
 	onPointerTool?: (tool: PresentationPointerTool) => void;
 	/** Erase this slide's ink annotations. */
 	onEraseInk?: () => void;
+	/** The timed advance of the slide on screen; absent leaves Pause / Resume out. */
+	autoAdvance?: ShowAutoAdvanceState | undefined;
+	/** Pause or resume the timed advance. */
+	onToggleAutoAdvance?: () => void;
 }
 
 /**
@@ -50,6 +58,7 @@ export function PresentationContextMenu(p: PresentationContextMenuProps): React.
 		eraseInk: Boolean(p.onEraseInk),
 		blankBlack: Boolean(p.onBlank),
 		blankWhite: Boolean(p.onBlank),
+		autoAdvance: p.autoAdvance,
 	});
 	const actions: Record<PresentationContextMenuActionId, (() => void) | undefined> = {
 		next: p.onNext,
@@ -63,6 +72,7 @@ export function PresentationContextMenu(p: PresentationContextMenuProps): React.
 		eraseInk: p.onEraseInk,
 		blankBlack: () => p.onBlank?.('black'),
 		blankWhite: () => p.onBlank?.('white'),
+		autoAdvance: p.onToggleAutoAdvance,
 		endShow: p.onEndShow,
 	};
 	return (

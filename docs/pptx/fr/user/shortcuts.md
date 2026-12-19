@@ -133,6 +133,7 @@ et `E` à la navigation et aux commandes d'écran.
 | Afficher / masquer la barre d'outils du diaporama | **Ctrl+H**                                                                            |
 | Afficher toutes les diapositives                  | **Ctrl+S**                                                                            |
 | Sous-titres en direct activés / désactivés        | **J**                                                                                 |
+| Suspendre / reprendre le défilement automatique   | **S**                                                                                 |
 | Menu contextuel du diaporama                      | **Maj+F10** ou la touche **Menu**                                                     |
 | Terminer le diaporama                             | **Échap** ou **-**                                                                    |
 

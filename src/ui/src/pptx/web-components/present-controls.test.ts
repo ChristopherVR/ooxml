@@ -45,7 +45,10 @@ describe('pptx-ui-present-toolbar', () => {
 	}
 
 	it('renders the shared inventory in order with names, counter and host hook', () => {
-		const { host, root, control } = mount({ presenterViewVisible: true });
+		const { host, root, control } = mount({
+			presenterViewVisible: true,
+			autoAdvance: 'running',
+		});
 		expect(host.hasAttribute('data-pptx-present-toolbar')).toBeTruthy();
 		const ids = Array.from(root.querySelectorAll('[data-pptx-present-control]')).map(
 			(node) => (node as HTMLElement).dataset.pptxPresentControl,
@@ -69,6 +72,28 @@ describe('pptx-ui-present-toolbar', () => {
 		expect(middle.control('previous').disabled).toBeFalsy();
 		expect(middle.control('clear').disabled).toBeFalsy();
 		expect(middle.control('presenter-view')).not.toBeNull();
+	});
+
+	it('draws Pause / Resume only while the slide has a timing', () => {
+		const { host, root, control } = mount();
+		const spy = listen(host, 'present-toolbar-request');
+		expect(control('auto-advance')).toBeNull();
+
+		host.state = { ...base, autoAdvance: 'running' };
+		const button = control('auto-advance');
+		expect(control('timer').nextElementSibling).toBe(button);
+		expect(button.getAttribute('aria-label')).toBe('pptx.rehearse.pause');
+		const pauseIcon = button.innerHTML;
+		button.click();
+		expect(spy).toHaveBeenCalledWith({ id: 'autoAdvance' });
+
+		host.state = { ...base, autoAdvance: 'paused' };
+		expect(control('auto-advance')).toBe(button);
+		expect(button.getAttribute('aria-label')).toBe('pptx.rehearse.resume');
+		expect(button.innerHTML).not.toBe(pauseIcon);
+
+		host.state = base;
+		expect(root.querySelector('[data-pptx-present-control="auto-advance"]')).toBeNull();
 	});
 
 	it('enables Erase All Ink on Slide only for ink on the slide on screen', () => {

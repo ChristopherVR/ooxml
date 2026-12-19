@@ -2,7 +2,7 @@ import type { PptxSlide } from 'pptx-viewer-core';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PresentationController } from './presentation-controller.svelte';
+import { PresentationController } from './presentation-controller.svelte';
 import { usePresentationEffects } from './presentation-effects.svelte';
 
 /** Only what `usePresentationEffects` reads; no stage root, so no DOM wiring. */
@@ -17,6 +17,7 @@ function stubController(advance: () => void): PresentationController {
 		hoverTriggerShapeIds: new Set(),
 		keyframesCss: '',
 		endOfShowVisible: false,
+		autoAdvancePaused: false,
 	} as unknown as PresentationController;
 }
 
@@ -83,5 +84,62 @@ describe('usePresentationEffects timed advance', () => {
 		expect(advance).not.toHaveBeenCalled();
 		vi.advanceTimersByTime(1);
 		expect(advance).toHaveBeenCalledOnce();
+	});
+});
+
+// Issue #1146: PowerPoint's `S`, the toolbar button and the menu command.
+describe('usePresentationEffects pause', () => {
+	it('holds the timed advance across a hidden tab and resumes with the time left', () => {
+		vi.useFakeTimers();
+		vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+		const visibility = vi.spyOn(document, 'visibilityState', 'get');
+		const slides = [
+			{ id: 's1', elements: [], transition: { type: 'none', advanceAfterMs: 1000 } },
+			{ id: 's2', elements: [] },
+		] as unknown as PptxSlide[];
+		let index = $state(0);
+		const controller = new PresentationController({
+			getSlides: () => slides,
+			getCurrentIndex: () => index,
+			navigate: (next) => {
+				index = next;
+			},
+		});
+		const destroy = $effect.root(() => {
+			usePresentationEffects({
+				controller,
+				getPresenting: () => true,
+				getCurrentIndex: () => index,
+				getActiveSlide: () => slides[index],
+				getStageRoot: () => null,
+			});
+		});
+		try {
+			flushSync();
+			expect(controller.autoAdvanceState).toBe('running');
+			vi.advanceTimersByTime(600);
+			controller.toggleAutoAdvance();
+			flushSync();
+			expect(controller.autoAdvanceState).toBe('paused');
+			for (const state of ['hidden', 'visible'] as const) {
+				visibility.mockReturnValue(state);
+				document.dispatchEvent(new Event('visibilitychange'));
+			}
+			vi.advanceTimersByTime(60_000);
+			expect(index).toBe(0);
+
+			controller.toggleAutoAdvance();
+			flushSync();
+			vi.advanceTimersByTime(399);
+			expect(index).toBe(0);
+			vi.advanceTimersByTime(1);
+			flushSync();
+			expect(index).toBe(1);
+			expect(controller.autoAdvanceState).toBeUndefined();
+		} finally {
+			destroy();
+			vi.useRealTimers();
+			vi.restoreAllMocks();
+		}
 	});
 });

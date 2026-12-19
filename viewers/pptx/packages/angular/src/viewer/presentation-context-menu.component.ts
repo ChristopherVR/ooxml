@@ -30,6 +30,7 @@ import type {
 	ContextMenuViewState,
 	PresentationContextMenuActionId,
 	PresentationContextMenuSection,
+	ShowAutoAdvanceState,
 } from 'ooxml-ui/pptx';
 import {
 	CONTEXT_MENU_PRESENTATION_LAYER,
@@ -59,6 +60,8 @@ export class PresentationContextMenuComponent {
 	readonly x = input.required<number>();
 	/** Vertical viewport coordinate (px) of the top-left corner of the menu. */
 	readonly y = input.required<number>();
+	/** The timed advance of the slide on screen; `undefined` leaves Pause / Resume out. */
+	readonly autoAdvance = input<ShowAutoAdvanceState | undefined>(undefined);
 
 	/** Emitted when the menu should close (Escape, outside click, or after an action). */
 	readonly closed = output<void>();
@@ -75,6 +78,7 @@ export class PresentationContextMenuComponent {
 			eraseInk: true,
 			blankBlack: true,
 			blankWhite: true,
+			autoAdvance: this.autoAdvance(),
 		}),
 	);
 

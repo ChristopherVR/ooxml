@@ -110,7 +110,12 @@ export interface ChromeOptions {
 	 */
 	presentationToolbarHandlers: Pick<
 		PresentationToolbarHandlers,
-		'setTool' | 'setColor' | 'toggleBlackboard' | 'clearAnnotations' | 'togglePresenterView'
+		| 'setTool'
+		| 'setColor'
+		| 'toggleBlackboard'
+		| 'clearAnnotations'
+		| 'togglePresenterView'
+		| 'toggleAutoAdvance'
 	>;
 	/** PowerPoint-style top chrome, built when the toolbar is visible. */
 	titleBar: TitleBarDeps;

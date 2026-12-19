@@ -1,4 +1,11 @@
-import { resolveAutoAdvanceDelayMs, resolveTransitionDurationMs } from 'ooxml-ui/pptx';
+import {
+	resolveAutoAdvanceDelayMs,
+	resolveTransitionDurationMs,
+	showAutoAdvanceState,
+	ShowAutoAdvanceTimer,
+	toggleShowAutoAdvance,
+} from 'ooxml-ui/pptx';
+import type { ShowAutoAdvanceContext, ShowAutoAdvanceState } from 'ooxml-ui/pptx';
 /**
  * PowerPoint's "Advance slide: After <n>" timing (`p:transition/@advTm`) for a
  * running slide show.
@@ -31,6 +38,8 @@ export interface AutoAdvanceDeps {
 	subscribe: (listener: () => void) => () => void;
 	/** Step the show on, exactly as the on-screen next button does. */
 	next: () => void;
+	/** The Pause / Resume command's state changed (`undefined`: not offered on this slide). */
+	onStateChange?: (state: ShowAutoAdvanceState | undefined) => void;
 	/** Injectable timers so tests do not need real time. */
 	setTimer?: (handler: () => void, delayMs: number) => number;
 	clearTimer?: (handle: number) => void;
@@ -61,6 +70,10 @@ export interface AutoAdvanceHandle {
 	cancel: () => void;
 	/** Re-arm the CURRENT slide's full delay from scratch (tab visible again). */
 	rearm: () => void;
+	/** The Pause / Resume command's state, `undefined` when the slide has no timing to pause. */
+	state: () => ShowAutoAdvanceState | undefined;
+	/** Pause a timed slide, or resume a paused show (PowerPoint's `S`). */
+	toggle: () => void;
 	/** Cancel any pending timer and unsubscribe from the store. */
 	detach: () => void;
 }
@@ -70,36 +83,10 @@ export interface AutoAdvanceHandle {
  * handle exposing cancel / re-arm (for the visibility pause) and detach.
  */
 export function attachAutoAdvance(deps: AutoAdvanceDeps): AutoAdvanceHandle {
-	const setTimer =
-		deps.setTimer ?? ((handler, delayMs) => setTimeout(handler, delayMs) as unknown as number);
-	const clearTimer = deps.clearTimer ?? ((handle) => clearTimeout(handle));
+	let paused = false;
 
-	let timer: number | undefined;
-
-	const cancel = (): void => {
-		if (timer !== undefined) {
-			clearTimer(timer);
-			timer = undefined;
-		}
-	};
-
-	const arm = (onEntry = false): void => {
-		// Always cancel first: a manual advance must never leave the outgoing
-		// slide's timer running, or it fires on the slide the presenter just
-		// moved to and skips straight past it.
-		cancel();
-		const state = deps.getState();
-		const after = resolveShowAutoAdvanceMs(state);
-		if (after === undefined) {
-			return;
-		}
-		// PowerPoint counts After from the end of the slide's own transition. Arming at the
-		// start of a 0s timer cut every timed slide's entry transition short.
-		const delayMs =
-			after +
-			(onEntry ? resolveTransitionDurationMs(state.slides[state.currentSlide]?.transition) : 0);
-		timer = setTimer(() => {
-			timer = undefined;
+	const timer = new ShowAutoAdvanceTimer(
+		() => {
 			const before = deps.getState().currentSlide;
 			deps.next();
 			if (deps.getState().currentSlide === before) {
@@ -108,8 +95,32 @@ export function attachAutoAdvance(deps: AutoAdvanceDeps): AutoAdvanceHandle {
 				// own timing would stall here for ever.
 				arm();
 			}
-		}, delayMs);
+		},
+		{ setTimer: deps.setTimer, clearTimer: deps.clearTimer },
+	);
+
+	const arm = (onEntry = false): void => {
+		const state = deps.getState();
+		const after = resolveShowAutoAdvanceMs(state);
+		// PowerPoint counts After from the end of the slide's own transition. Arming at the
+		// start of a 0s timer cut every timed slide's entry transition short.
+		const entryMs = onEntry
+			? resolveTransitionDurationMs(state.slides[state.currentSlide]?.transition)
+			: 0;
+		timer.schedule(after === undefined ? undefined : after + entryMs);
 	};
+
+	const context = (): ShowAutoAdvanceContext => {
+		const state = deps.getState();
+		return {
+			slide: state.slides[state.currentSlide],
+			useTimings: state.presentationProperties.advanceMode !== 'manual',
+			endOfShow: state.endOfShow,
+			paused,
+		};
+	};
+	const currentState = (): ShowAutoAdvanceState | undefined =>
+		deps.getState().presenting ? showAutoAdvanceState(context()) : undefined;
 
 	// The store notifies on every patch (hover, zoom, dirty flags). Re-arming on
 	// each of those would restart a short timing before it ever elapsed, so only
@@ -132,17 +143,29 @@ export function attachAutoAdvance(deps: AutoAdvanceDeps): AutoAdvanceHandle {
 			return;
 		}
 		lastSignature = next;
+		// A pause lasts across slides, but never into the next show.
+		if (!deps.getState().presenting) {
+			paused = false;
+			timer.setPaused(false);
+		}
 		arm(true);
+		deps.onStateChange?.(currentState());
 	};
 
 	const detachStore = deps.subscribe(sync);
 	sync();
 
 	return {
-		cancel,
-		rearm: () => arm(),
+		cancel: () => timer.cancel(),
+		rearm: () => timer.rearm(resolveShowAutoAdvanceMs(deps.getState())),
+		state: currentState,
+		toggle: () => {
+			paused = toggleShowAutoAdvance(context());
+			timer.setPaused(paused);
+			deps.onStateChange?.(currentState());
+		},
 		detach: () => {
-			cancel();
+			timer.cancel();
 			detachStore();
 		},
 	};

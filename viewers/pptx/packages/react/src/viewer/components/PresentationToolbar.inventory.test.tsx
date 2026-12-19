@@ -91,7 +91,7 @@ function nameOf(id: string): string | null {
 
 describe('the slide-show toolbar', () => {
 	it('renders the shared control inventory in order', () => {
-		renderToolbar();
+		renderToolbar({ autoAdvance: 'running' });
 		expect(controlIds()).toStrictEqual([...PRESENT_TOOLBAR_ORDER]);
 	});
 

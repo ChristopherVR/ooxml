@@ -10,6 +10,7 @@ import type { ChromeTranslate } from './chrome-controls-state';
 import type { PresentationBlackout } from './presentation-blackboard';
 import { isBlackboardActive } from './presentation-blackboard';
 import type { PresentationPointerTool, PresentationSnapshot } from './presentation-session-types';
+import type { ShowAutoAdvanceState } from './show-auto-advance';
 
 // ---------------------------------------------------------------------------
 // Show toolbar
@@ -34,6 +35,11 @@ export interface PresentToolbarViewState {
 	hasSlideAnnotations?: boolean;
 	/** With the pen, marks the Blackboard toggle active (`isBlackboardActive`). */
 	blackout: PresentationBlackout;
+	/**
+	 * The timed advance of the slide on screen (`showAutoAdvanceState`). Draws the
+	 * Pause / Resume button; omitted when the slide has no timing.
+	 */
+	autoAdvance?: ShowAutoAdvanceState | undefined;
 	/** Show the presenter-view toggle (default false). */
 	presenterViewVisible?: boolean;
 	presenterViewActive?: boolean;
@@ -48,6 +54,8 @@ export type PresentToolbarIntent =
 	| { id: 'tool'; tool: PresentToolbarTool }
 	/** A swatch pick; the host sets the colour and arms that tool. */
 	| { id: 'color'; tool: 'pen' | 'highlighter'; color: string }
+	/** Pause or resume the timed advance. */
+	| { id: 'autoAdvance' }
 	| { id: 'blackboard' }
 	| { id: 'clear' }
 	| { id: 'presenterView' }

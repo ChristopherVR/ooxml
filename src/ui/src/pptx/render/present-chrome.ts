@@ -78,6 +78,13 @@ export const PRESENT_TOOLBAR_CONTROLS: readonly PresentToolbarControl[] = [
 	{ id: 'next', kind: 'button', labelKey: 'pptx.presenter.nextSlide', icon: 'chevron-right' },
 	{ id: 'divider-navigation', kind: 'divider' },
 	{ id: 'timer', kind: 'timer', labelKey: 'pptx.presenter.elapsed', icon: 'timer' },
+	{
+		// Only drawn on a slide that advances by itself; reads Resume while paused.
+		id: 'auto-advance',
+		kind: 'button',
+		labelKey: 'pptx.rehearse.pause',
+		icon: 'pause',
+	},
 	{ id: 'divider-timer', kind: 'divider' },
 	{
 		id: 'laser',
@@ -151,6 +158,7 @@ export const PRESENT_TOOLBAR_LABEL_KEYS: readonly string[] = PRESENT_TOOLBAR_CON
  */
 export const PRESENT_TOOLBAR_COLLAPSIBLE: readonly string[] = [
 	'timer',
+	'auto-advance',
 	'divider-timer',
 	'laser',
 	'pen',
@@ -232,11 +240,11 @@ export const PRESENT_TOOLBAR_METRICS = {
 	/**
 	 * Widest viewport, with a mouse, on which the toolbar folds
 	 * {@link PRESENT_TOOLBAR_COLLAPSIBLE} into its More panel. The full bar is
-	 * about 650px wide, so anything narrower than this cannot hold it with a margin.
+	 * about 700px wide with Pause, so anything narrower than this cannot hold it with a margin.
 	 */
-	compactMaxWidth: 699,
-	/** The same with a coarse pointer, whose 44px targets make the bar about 750px wide. */
-	compactMaxWidthCoarse: 799,
+	compactMaxWidth: 739,
+	/** The same with a coarse pointer, whose 44px targets make the bar about 800px wide. */
+	compactMaxWidthCoarse: 847,
 } as const;
 
 /**

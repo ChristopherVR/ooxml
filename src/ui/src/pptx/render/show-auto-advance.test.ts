@@ -1,0 +1,118 @@
+import type { PptxSlide } from 'ooxml-core/pptx';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+	showAutoAdvanceLabelKey,
+	showAutoAdvanceState,
+	ShowAutoAdvanceTimer,
+	toggleShowAutoAdvance,
+} from './show-auto-advance';
+
+const slide = (advanceAfterMs?: number): PptxSlide =>
+	({ id: 's', elements: [], transition: { type: 'none', advanceAfterMs } }) as unknown as PptxSlide;
+
+const timed = { slide: slide(3000), useTimings: true, endOfShow: false, paused: false };
+
+describe('the Pause / Resume command of a timed show', () => {
+	it('is offered only on a slide that advances by itself', () => {
+		expect(showAutoAdvanceState(timed)).toBe('running');
+		expect(showAutoAdvanceState({ ...timed, paused: true })).toBe('paused');
+		expect(showAutoAdvanceState({ ...timed, useTimings: undefined })).toBe('running');
+		expect(showAutoAdvanceState({ ...timed, slide: slide() })).toBeUndefined();
+		expect(showAutoAdvanceState({ ...timed, slide: undefined })).toBeUndefined();
+		expect(showAutoAdvanceState({ ...timed, useTimings: false })).toBeUndefined();
+		expect(showAutoAdvanceState({ ...timed, endOfShow: true })).toBeUndefined();
+	});
+
+	it('pauses only a timed slide but always resumes', () => {
+		expect(toggleShowAutoAdvance(timed)).toBeTruthy();
+		expect(toggleShowAutoAdvance({ ...timed, slide: slide() })).toBeFalsy();
+		expect(toggleShowAutoAdvance({ ...timed, paused: true })).toBeFalsy();
+		expect(toggleShowAutoAdvance({ ...timed, slide: slide(), paused: true })).toBeFalsy();
+	});
+
+	it('is named for what it does next', () => {
+		expect(showAutoAdvanceLabelKey('running')).toBe('pptx.rehearse.pause');
+		expect(showAutoAdvanceLabelKey('paused')).toBe('pptx.rehearse.resume');
+	});
+});
+
+describe('the clock of a timed show', () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const start = (delayMs: number | undefined) => {
+		const advance = vi.fn();
+		const timer = new ShowAutoAdvanceTimer(advance);
+		timer.schedule(delayMs);
+		return { advance, timer };
+	};
+
+	it('ticks once, and a new slide replaces the pending tick', () => {
+		const { advance, timer } = start(1000);
+		timer.schedule(500);
+		vi.advanceTimersByTime(5000);
+		expect(advance).toHaveBeenCalledOnce();
+		timer.schedule(1000);
+		timer.schedule(undefined);
+		vi.advanceTimersByTime(5000);
+		expect(advance).toHaveBeenCalledOnce();
+	});
+
+	it('resumes with the time that was left', () => {
+		const { advance, timer } = start(1000);
+		vi.advanceTimersByTime(700);
+		timer.setPaused(true);
+		vi.advanceTimersByTime(60_000);
+		expect(advance).not.toHaveBeenCalled();
+		timer.setPaused(false);
+		vi.advanceTimersByTime(299);
+		expect(advance).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1);
+		expect(advance).toHaveBeenCalledOnce();
+	});
+
+	it('holds a slide entered while paused, for its whole delay', () => {
+		const { advance, timer } = start(1000);
+		timer.setPaused(true);
+		timer.schedule(2000);
+		vi.advanceTimersByTime(60_000);
+		timer.setPaused(false);
+		vi.advanceTimersByTime(1999);
+		expect(advance).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1);
+		expect(advance).toHaveBeenCalledOnce();
+	});
+
+	it('resumes to nothing on a slide that waits for input', () => {
+		const { advance, timer } = start(1000);
+		timer.setPaused(true);
+		timer.schedule(undefined);
+		timer.setPaused(false);
+		vi.advanceTimersByTime(60_000);
+		expect(advance).not.toHaveBeenCalled();
+	});
+
+	it('restarts the delay when a hidden tab returns, but leaves a paused show paused', () => {
+		const { advance, timer } = start(1000);
+		vi.advanceTimersByTime(900);
+		timer.cancel();
+		vi.advanceTimersByTime(60_000);
+		timer.rearm(1000);
+		vi.advanceTimersByTime(999);
+		expect(advance).not.toHaveBeenCalled();
+
+		timer.setPaused(true);
+		timer.cancel();
+		timer.rearm(1000);
+		vi.advanceTimersByTime(60_000);
+		expect(advance).not.toHaveBeenCalled();
+		timer.setPaused(false);
+		vi.advanceTimersByTime(1);
+		expect(advance).toHaveBeenCalledOnce();
+	});
+});
