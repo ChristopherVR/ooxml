@@ -584,7 +584,7 @@
     },
     "src/ui": {
       "name": "ooxml-ui",
-      "version": "2.21.0",
+      "version": "2.21.1",
       "dependencies": {
         "dompurify": "^3.5.1",
         "emf-converter": "^5.0.15",

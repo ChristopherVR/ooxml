@@ -6,6 +6,14 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.21.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.21.1) - 2026-12-19
+
+### Bug Fixes
+
+- **xlsx:** Activate dialog tabs consistently from the keyboard ([3886000](https://github.com/ChristopherVR/ooxml/commit/3886000257ad408ee4d045c283893cd4137a2198))
+- **ui:** Handle Escape throughout the Find bar ([0e17f60](https://github.com/ChristopherVR/ooxml/commit/0e17f6006f5c70d9ad9c78283b3023ef30b83490))
+- **xlsx:** Refresh Find All results after replacements ([c9ecc90](https://github.com/ChristopherVR/ooxml/commit/c9ecc90c4cf3af50004ac28a8a6106f08303d74c))
+
 ## [2.21.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.21.0) - 2026-12-19
 
 ### Features
