@@ -420,3 +420,28 @@ it.each([
 		}
 	},
 );
+
+it('follows later printer changes only while the drawing uses printer paper size', async () => {
+	const ui = await setup();
+	ui.run(setupAction({ op: 'dialog', tab: 'size' }));
+	const dialog = ui.root.querySelector('.page-setup-dialog')!;
+	const field = (id: string) =>
+		dialog.querySelector<HTMLElement & { value: string }>(`[data-setup-field="${id}"]`)!;
+	const change = (id: string, value: string) => {
+		field(id).value = value;
+		field(id).dispatchEvent(new Event('change', { bubbles: true }));
+	};
+	const dimensions = () => [field('width').value, field('height').value];
+	change('size-mode', 'printer');
+	change('paper', '3'); // Tabloid
+	expect(dimensions()).toEqual(['11', '17']);
+	change('print-orientation', 'landscape');
+	expect(dimensions()).toEqual(['17', '11']);
+	change('size-mode', 'custom');
+	field('width').value = '12';
+	field('height').value = '13';
+	change('paper', '1');
+	change('print-orientation', 'portrait');
+	expect(dimensions()).toEqual(['12', '13']);
+	ui.dispose();
+});

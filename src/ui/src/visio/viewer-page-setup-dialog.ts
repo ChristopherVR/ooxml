@@ -76,6 +76,11 @@ export class ViewerPageSetupDialog {
 			if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation();
 		});
 		this.#field('size-mode').addEventListener('change', () => this.#sizeMode());
+		for (const field of ['paper', 'print-orientation'] as const) {
+			this.#field(field).addEventListener('change', () => {
+				if (this.#field('size-mode').value === 'printer') this.#sizeMode();
+			});
+		}
 		this.#field('scale-mode').addEventListener('change', () => this.#scaleMode());
 		for (const [field, input] of view.fields) {
 			input.addEventListener('input', () => {

@@ -131,3 +131,34 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await expect(dialog.getByRole('tab', { name: 'Page Properties' })).not.toBeVisible();
 	});
 }
+
+test('same as printer sizes the drawing from the final printer settings and undoes together', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1600, height: 1000 });
+	await openDemo(page);
+	const viewer = page.locator('visio-viewer');
+	await viewer.locator('office-ui-ribbon .file').click();
+	await viewer.locator('[data-backstage-item="new"]').click();
+	await viewer.locator('[data-backstage-action="new-blank"]').click();
+	await expect.poll(() => pageSize(viewer)).toEqual([8.5, 11]);
+	await viewer.getByRole('tab', { name: 'Design', exact: true }).click();
+	await viewer.locator('office-ui-ribbon-group[launcher="page-setup-dialog"] .launcher').click();
+	const dialog = viewer.locator('.page-setup-dialog');
+	const choose = async (field: string, label: string) => {
+		await dialog.getByRole('combobox', { name: field, exact: true }).click();
+		await dialog.getByRole('option', { name: label, exact: true }).click();
+	};
+	await dialog.getByRole('tab', { name: 'Page Size', exact: true }).click();
+	await choose('Page size', 'Same as printer paper size');
+	await dialog.getByRole('tab', { name: 'Print Setup', exact: true }).click();
+	await choose('Printer paper', 'Tabloid');
+	await choose('Paper orientation', 'Landscape');
+	await dialog.getByRole('tab', { name: 'Page Size', exact: true }).click();
+	await expect(dialog.getByRole('spinbutton', { name: 'Width (in)' })).toHaveValue('17');
+	await expect(dialog.getByRole('spinbutton', { name: 'Height (in)' })).toHaveValue('11');
+	await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+	await expect.poll(() => pageSize(viewer)).toEqual([17, 11]);
+	await viewer.locator('.qat [data-command="undo"]').click();
+	await expect.poll(() => pageSize(viewer)).toEqual([8.5, 11]);
+});
