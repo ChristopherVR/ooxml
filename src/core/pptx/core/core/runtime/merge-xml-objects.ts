@@ -12,8 +12,32 @@ import type { XmlObject } from '../../types';
  */
 const MAX_MERGE_DEPTH = 64;
 
+const isCompleteTransform = (xfrm: XmlObject | undefined): boolean =>
+	Boolean(xfrm?.['a:off'] && xfrm['a:ext']);
+
+/**
+ * The transform an element inherits: its own when that one is complete,
+ * otherwise its own merged over the inherited one.
+ *
+ * A transform that states both `a:off` and `a:ext` replaces the inherited one
+ * whole. Its absent attributes take their schema defaults (`rot` is 0, `flipH`
+ * and `flipV` are false, ECMA-376 §20.1.7.6), so merging attribute by attribute
+ * kept a vertical master footer vertical on a layout that had laid it flat.
+ */
+export function inheritTransform(
+	base: XmlObject | undefined,
+	own: XmlObject | undefined,
+): XmlObject | undefined {
+	return isCompleteTransform(own) ? own : mergeXmlObjects(base, own);
+}
+
+/** Keys holding an element's own transform (a graphic frame's is `p:xfrm`). */
+const TRANSFORM_KEYS: ReadonlySet<string> = new Set(['a:xfrm', 'p:xfrm']);
+
 /**
  * Merge `override` onto `base`, recursing into nested element nodes.
+ *
+ * A transform is inherited as a unit, see {@link inheritTransform}.
  *
  * An empty element in the override (e.g. a self-closing `<p:spPr/>` on a
  * layout placeholder, parsed as `''`) means "no explicit value at this
@@ -70,7 +94,10 @@ export function mergeXmlObjects(
 			typeof existing === 'object' &&
 			!Array.isArray(existing)
 		) {
-			merged[key] = mergeXmlObjects(existing as XmlObject, value as XmlObject, depth + 1);
+			merged[key] =
+				TRANSFORM_KEYS.has(key) && isCompleteTransform(value as XmlObject)
+					? value
+					: mergeXmlObjects(existing as XmlObject, value as XmlObject, depth + 1);
 		} else if (
 			value === '' &&
 			existing !== undefined &&

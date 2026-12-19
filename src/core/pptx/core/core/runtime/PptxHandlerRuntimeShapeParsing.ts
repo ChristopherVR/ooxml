@@ -9,6 +9,7 @@ import { xmlAttr, xmlChild, xmlPath } from '../../utils/xml-access';
 import { createAutoNumberSequence } from './auto-number-sequence';
 import { captureResolvedBodyProperties, hasElementBodyProperties } from './element-body-properties';
 import { captureResolvedParagraphGeometry } from './element-paragraph-geometry';
+import { inheritTransform } from './merge-xml-objects';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeShapeParagraphContentParsing';
 import type { ShapeTextParsingContext } from './PptxHandlerRuntimeTypes';
 
@@ -37,7 +38,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const effectiveSpPr = spPr
 				? {
 						...spPr,
-						'a:xfrm': this.mergeXmlObjects(
+						'a:xfrm': inheritTransform(
 							inheritedSpPr?.['a:xfrm'] as XmlObject | undefined,
 							spPr['a:xfrm'] as XmlObject | undefined,
 						),
