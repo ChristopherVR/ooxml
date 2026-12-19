@@ -1,6 +1,6 @@
 /**
  * The start-a-show keys: PowerPoint's `F5` (From Beginning) and `Shift+F5`
- * (From Current Slide).
+ * (From Current Slide), plus the macOS Command+Shift+Return / Command+Return pair.
  *
  * These live apart from {@link mapEditorKey} on purpose. The editor keymap is
  * gated on "the host can edit" and on "the caret is not in a text field", and
@@ -19,6 +19,9 @@
  * @module render/slide-show-start-keymap
  */
 
+import { isEditorTextInputTarget } from './editor-key-target';
+import { editorKeyEventTarget } from './slide-keyboard-focus';
+
 /** Which slide the show opens on. */
 export type SlideShowStartAction = 'fromBeginning' | 'fromCurrent';
 
@@ -29,6 +32,10 @@ export interface SlideShowStartKeyInput {
 	metaKey?: boolean;
 	shiftKey?: boolean;
 	altKey?: boolean;
+	isComposing?: boolean;
+	defaultPrevented?: boolean;
+	target?: EventTarget | null;
+	composedPath?: () => EventTarget[];
 }
 
 /** The binding state the start keys gate on. */
@@ -38,22 +45,28 @@ export interface SlideShowStartKeyGuard {
 }
 
 /**
- * Resolve one key press to a start-show action, or `null` when the key is not
- * F5, carries a Ctrl/Cmd/Alt modifier, or arrives while a show is running.
- *
- * `Shift+F5` is "From Current Slide"; a bare `F5` is "From Beginning". Both are
- * PowerPoint's own bindings. Callers must `preventDefault()` on a non-null
- * result, or the browser reloads the page underneath the show.
+ * Resolve PowerPoint's Windows F5 pair and macOS Command+Return pair.
+ * Return belongs to a text editor while typing; Command+Return commits its edit.
+ * Unlike Return, F5 can start the show even from a text box.
  */
 export function mapSlideShowStartKey(
 	input: SlideShowStartKeyInput,
 	guard: SlideShowStartKeyGuard,
 ): SlideShowStartAction | null {
-	if (guard.isPresenting || input.key !== 'F5') {
+	if (guard.isPresenting || input.ctrlKey || input.altKey) {
 		return null;
 	}
-	if (input.ctrlKey || input.metaKey || input.altKey) {
-		return null;
+	if (input.key === 'F5' && !input.metaKey) {
+		return input.shiftKey ? 'fromCurrent' : 'fromBeginning';
 	}
-	return input.shiftKey ? 'fromCurrent' : 'fromBeginning';
+	if (
+		input.key === 'Enter' &&
+		input.metaKey &&
+		!input.isComposing &&
+		!input.defaultPrevented &&
+		!isEditorTextInputTarget(editorKeyEventTarget(input))
+	) {
+		return input.shiftKey ? 'fromBeginning' : 'fromCurrent';
+	}
+	return null;
 }

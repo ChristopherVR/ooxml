@@ -2,6 +2,7 @@ import {
 	computeVirtualRange,
 	createVirtualWindow,
 	focusCurrentRow,
+	isSlideRailInsertKey,
 	railHasFocus,
 	EDITOR_THUMBNAIL_WIDTH,
 	EDITOR_SLIDE_RAIL_WIDTH,
@@ -117,7 +118,7 @@ export function createThumbnailRail(
 		: null;
 	// PowerPoint's Enter on a focused thumbnail inserts a new slide after it.
 	el.addEventListener('keydown', (event) => {
-		if (event.key !== 'Enter' || !menuDeps) {
+		if (!isSlideRailInsertKey(event) || !menuDeps) {
 			return;
 		}
 		const target = event.target;

@@ -5,6 +5,26 @@
  * and stopped keyboard paging in the rail.
  */
 
+/**
+ * Only a bare Enter inserts a new slide after the focused thumbnail. Chords
+ * such as Command+Return must bubble to the presentation shortcuts unchanged.
+ */
+export function isSlideRailInsertKey(
+	event: Pick<
+		KeyboardEvent,
+		'key' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey' | 'defaultPrevented'
+	>,
+): boolean {
+	return (
+		event.key === 'Enter' &&
+		!event.defaultPrevented &&
+		!event.ctrlKey &&
+		!event.altKey &&
+		!event.metaKey &&
+		!event.shiftKey
+	);
+}
+
 const RAIL = '[data-pptx-chrome="slide-list"]';
 /** The rail of each document that keyboard focus last entered. */
 const lastRail = new WeakMap<Document, Element>();

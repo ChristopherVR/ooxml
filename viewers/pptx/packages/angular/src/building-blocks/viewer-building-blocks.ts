@@ -4,6 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 import {
 	createFindBarController,
 	createPptxBuildingBlockSession,
+	mapSlideShowStartKey,
 	registerBuildingBlockGroups,
 	resolveBuildingBlockMode,
 	runBuildingBlockToolbarControl,
@@ -315,8 +316,8 @@ export class ViewerBuildingBlocks {
 		const target = event.target as Node | null;
 		const inCanvas = Boolean(host && target && host.contains(target));
 		const onPage = target === document.body || target === document.documentElement;
-		// F5 would start a show the blocks do not mount; other chords outside the canvas are the host's.
-		if (event.key === 'F5' || !(inCanvas || onPage)) {
+		// The blocks do not mount a show; its start shortcuts belong to the host.
+		if (!(inCanvas || onPage) || mapSlideShowStartKey(event, { isPresenting: false })) {
 			return;
 		}
 		this.keyboard.handleKeyDown(event);

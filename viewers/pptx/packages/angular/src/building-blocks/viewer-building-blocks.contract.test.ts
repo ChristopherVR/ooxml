@@ -351,4 +351,18 @@ describe('angular building blocks', () => {
 		});
 		expect(onRequest).toHaveBeenCalledWith({ kind: 'shortcuts', open: true });
 	}, 30000);
+	it('leaves slideshow-start shortcuts to a host that only mounts building blocks', async () => {
+		await mounted();
+		for (const shiftKey of [false, true]) {
+			const event = new KeyboardEvent('keydown', {
+				key: 'Enter',
+				metaKey: true,
+				shiftKey,
+				bubbles: true,
+				cancelable: true,
+			});
+			document.body.dispatchEvent(event);
+			expect(event.defaultPrevented).toBe(false);
+		}
+	}, 30000);
 });

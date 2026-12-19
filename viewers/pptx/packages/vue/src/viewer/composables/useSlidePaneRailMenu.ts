@@ -1,4 +1,8 @@
-import { createSlideRailController, slideRailMenuEntries } from 'ooxml-ui/pptx';
+import {
+	createSlideRailController,
+	isSlideRailInsertKey,
+	slideRailMenuEntries,
+} from 'ooxml-ui/pptx';
 import type { SlidePaneContextMenuCommandId } from 'ooxml-ui/pptx';
 /**
  * useSlidePaneRailMenu: Ctrl/Shift multi-select and the thumbnail right-click
@@ -76,7 +80,7 @@ export function useSlidePaneRailMenu(
 	}
 	/** PowerPoint's Enter on a focused thumbnail inserts a new slide after it. */
 	function onPaneKeydown(e: KeyboardEvent): void {
-		if (e.key === 'Enter' && canEdit()) {
+		if (isSlideRailInsertKey(e) && canEdit()) {
 			e.preventDefault();
 			emit('add-slide-after', activeIndex());
 		}

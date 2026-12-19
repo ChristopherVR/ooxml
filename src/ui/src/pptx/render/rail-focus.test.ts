@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { focusCurrentRow, railHasFocus } from './rail-focus';
+import { focusCurrentRow, isSlideRailInsertKey, railHasFocus } from './rail-focus';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -40,5 +40,24 @@ describe('rail focus', () => {
 		rows[0]!.remove();
 		document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }));
 		expect(railHasFocus(list)).toBe(false);
+	});
+});
+
+describe('isSlideRailInsertKey', () => {
+	it('inserts only on a bare unclaimed Enter', () => {
+		for (const options of [
+			{ metaKey: true },
+			{ shiftKey: true },
+			{ ctrlKey: true },
+			{ altKey: true },
+		]) {
+			expect(isSlideRailInsertKey(new KeyboardEvent('keydown', { key: 'Enter', ...options }))).toBe(
+				false,
+			);
+		}
+		const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+		expect(isSlideRailInsertKey(event)).toBe(true);
+		event.preventDefault();
+		expect(isSlideRailInsertKey(event)).toBe(false);
 	});
 });

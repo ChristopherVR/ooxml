@@ -122,6 +122,22 @@ test.describe('start-show keyboard shortcuts', () => {
 		expect(await titleVisible(page, TITLES[2]), 'the show must open on Gamma').toBe(true);
 	});
 
+	for (const [shortcut, title] of [
+		['Meta+Enter', TITLES[2]],
+		['Meta+Shift+Enter', TITLES[0]],
+	] as const) {
+		test(`${shortcut} starts the show on ${title}`, async ({ page }) => {
+			await openOnGamma(page);
+			await expect(showToolbar(page)).toBeHidden();
+			await pressShortcut(page, shortcut);
+			await expect(showToolbar(page)).toBeVisible();
+			await expect.poll(() => titleVisible(page, title)).toBe(true);
+			await pressShortcut(page, 'Escape');
+			await expect(showToolbar(page)).toBeHidden();
+			await expect(page.getByRole('button', { name: 'Go to slide 4', exact: true })).toHaveCount(0);
+		});
+	}
+
 	test('F5 during a running show does not restart it', async ({ page }) => {
 		await openOnGamma(page);
 		await pressShortcut(page, 'Shift+F5');

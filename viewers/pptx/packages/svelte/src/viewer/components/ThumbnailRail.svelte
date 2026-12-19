@@ -10,6 +10,7 @@
 		createDeferredRows,
 		createVirtualWindow,
 		focusCurrentRow,
+		isSlideRailInsertKey,
 		railHasFocus,
 		groupSlidesBySection,
 		HIDDEN_SLIDE_DIM_OPACITY,
@@ -60,7 +61,7 @@
 
 	/** PowerPoint's Enter on a focused thumbnail inserts a new slide after it. */
 	function onRailKeydown(event: KeyboardEvent): void {
-		if (event.key === 'Enter' && editable) {
+		if (isSlideRailInsertKey(event) && editable) {
 			event.preventDefault();
 			onaddslideafter?.(current);
 		}

@@ -1,6 +1,7 @@
 import {
 	editorThumbnailWidth,
 	focusCurrentRow,
+	isSlideRailInsertKey,
 	railHasFocus,
 	SLIDE_VIRTUALIZATION_THRESHOLD,
 } from 'ooxml-ui/pptx';
@@ -176,7 +177,7 @@ function SlidesPaneSidebarContent({
 	// none of the five bindings' rails handled any key at all before this.
 	const onPaneKeyDown = useCallback(
 		(e: React.KeyboardEvent) => {
-			if (e.key === 'Enter' && canEdit) {
+			if (isSlideRailInsertKey(e) && canEdit) {
 				e.preventDefault();
 				onAddSlideAfter(activeSlideIndex);
 			}

@@ -15,6 +15,29 @@ describe('mapSlideShowStartKey', () => {
 		expect(mapSlideShowStartKey(press('F5', { shiftKey: true }), idle)).toBe('fromCurrent');
 	});
 
+	it('starts from the current slide with Command+Return, or the beginning with Shift', () => {
+		expect(mapSlideShowStartKey(press('Enter', { metaKey: true }), idle)).toBe('fromCurrent');
+		expect(mapSlideShowStartKey(press('Enter', { metaKey: true, shiftKey: true }), idle)).toBe(
+			'fromBeginning',
+		);
+	});
+
+	it('leaves Enter to text editors, composition, claimed controls and other modifiers', () => {
+		const chord = press('Enter', { metaKey: true });
+		const editable = { tagName: 'DIV', isContentEditable: true } as HTMLElement;
+		for (const props of [
+			{ target: editable },
+			{ composedPath: () => [editable] },
+			{ isComposing: true },
+			{ defaultPrevented: true },
+			{ ctrlKey: true },
+			{ altKey: true },
+		]) {
+			expect(mapSlideShowStartKey({ ...chord, ...props }, idle)).toBeNull();
+		}
+		expect(mapSlideShowStartKey(chord, { isPresenting: true })).toBeNull();
+	});
+
 	it('leaves Ctrl/Cmd/Alt+F5 to the browser (hard reload and friends)', () => {
 		expect(mapSlideShowStartKey(press('F5', { ctrlKey: true }), idle)).toBeNull();
 		expect(mapSlideShowStartKey(press('F5', { metaKey: true }), idle)).toBeNull();
