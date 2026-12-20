@@ -21,7 +21,7 @@ export function writeSectionPropertyRevision(
 		const temp = (source?.cloneNode(true) as XmlElement | undefined) ?? makeW(doc, 'sectPr');
 		const fields = { ...(base ?? section), ...prior } as Record<string, unknown>;
 		for (const key of keys) if (!(key in prior)) delete fields[key];
-		writeSectionProperties(doc, temp, fields as unknown as SectionProperties, base);
+		writeSectionProperties(doc, temp, fields as unknown as SectionProperties, unwritten(base));
 		// Word writes only the properties it changed, an unset one with its default value.
 		const keep = new Set(sectionElementsOf(keys));
 		for (const child of Array.from(temp.childNodes))
@@ -37,6 +37,20 @@ export function writeSectionPropertyRevision(
 		orderSectionProperties(temp);
 		return temp;
 	});
+}
+
+/**
+ * The section as its clone of the source XML holds it, for the writer's "only what changed" test. The page size and
+ * margins are not the source's: the document writer sets them on the final section from the model's page before
+ * sections are written, so a clone of it already holds the new geometry. Naming them unwritten makes the snapshot
+ * write its own, whole `w:pgSz` and `w:pgMar`, instead of the new width and height under the old orientation.
+ */
+function unwritten(base: SectionProperties | undefined): SectionProperties | undefined {
+	if (!base) return base;
+	const held: Record<string, unknown> = { ...base };
+	for (const element of ['pgSz', 'pgMar'])
+		for (const key of SECTION_ELEMENT_KEYS[element] ?? []) delete held[key];
+	return held as unknown as SectionProperties;
 }
 
 /** The value Word writes for a property a section did not set before the change. */
