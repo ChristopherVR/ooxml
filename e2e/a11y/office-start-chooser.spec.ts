@@ -124,7 +124,9 @@ for (const [label, triggerId, popupId] of [
 	['storage', '#storage-toggle', '#storage-menu'],
 	['workspace', '.workspace-switch', '#workspace-menu'],
 ] as const) {
-	test(`Tab into the mobile drawer's ${label} popup keeps the drawer open`, async ({ page }) => {
+	test(`Tab into the mobile drawer's ${label} popup keeps the drawer open and Escape dismisses one layer at a time`, async ({
+		page,
+	}) => {
 		await page.setViewportSize({ width: 390, height: 680 });
 		await page.goto('/?suite');
 		const launcher = page.getByRole('button', { name: 'Open app launcher' });
@@ -136,5 +138,14 @@ for (const [label, triggerId, popupId] of [
 		await page.keyboard.press('Tab');
 		await expect(popup.getByRole('button').first()).toBeFocused();
 		await expect(launcher).toHaveAttribute('aria-expanded', 'true');
+
+		// Escape dismisses the topmost popup first, not the navigation underneath it.
+		await page.keyboard.press('Escape');
+		await expect(popup).toBeHidden();
+		await expect(trigger).toBeFocused();
+		await expect(launcher).toHaveAttribute('aria-expanded', 'true');
+		await page.keyboard.press('Escape');
+		await expect(launcher).toHaveAttribute('aria-expanded', 'false');
+		await expect(launcher).toBeFocused();
 	});
 }

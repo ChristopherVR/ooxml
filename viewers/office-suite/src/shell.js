@@ -87,7 +87,11 @@ export function mountShell(state) {
 		if (drawerOpen && event.target.closest('button')) setDrawer(false, true);
 	});
 	document.addEventListener('keydown', (event) => {
-		if (event.key === 'Escape' && drawerOpen) setDrawer(false, true);
+		if (event.key !== 'Escape' || !drawerOpen || event.defaultPrevented || event.isComposing)
+			return;
+		// Let the browser dismiss the topmost popover and restore its own invoker first.
+		if (drawerPopovers.some((popup) => popup.matches(':popover-open'))) return;
+		setDrawer(false, true);
 	});
 	document.addEventListener('focusin', ({ target }) => {
 		if (!drawerOpen || sidebar.contains(target)) return;
