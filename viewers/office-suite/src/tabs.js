@@ -24,7 +24,7 @@ export function mountTabOrder({ strip, sessions }) {
 		if (!tab) return;
 		dragging = tab.dataset.tab;
 		event.dataTransfer.setData(TAB_TYPE, dragging);
-		event.dataTransfer.setData('text/plain', tab.textContent.replace(/×$/u, '').trim());
+		event.dataTransfer.setData('text/plain', sessions.sessions.get(dragging).doc.name);
 		event.dataTransfer.effectAllowed = 'copyMove';
 		tab.classList.add('dragging');
 	});
