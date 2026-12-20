@@ -4,7 +4,7 @@
 // the editor's mail merge (`project.ts`, `field-values.ts`); this module adds the template
 // features around them.
 import { rememberBlockCopies } from '../block-copies';
-import { refreshComputedFields } from '../computed-fields';
+import { refreshComputedFields } from '../field-updates';
 import type { DocumentModel, Paragraph, PendingMediaPart } from '../model';
 import { rememberMergeMedia } from '../merge-media';
 import type { MergePicture } from './merge-pictures';

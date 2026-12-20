@@ -52,7 +52,7 @@ import { applyPageBackground, pageColorChanged, savedPageColorTheme } from './pa
 import { applyComments } from './write-comments';
 import { numberCommentIds } from './comment-spans';
 import { refreshStyleRefFields } from './style-ref-fields';
-import { refreshComputedFields } from './computed-fields';
+import { refreshComputedFields } from './field-updates';
 import { diagramsIn } from './diagram-document';
 import { applyInkPartEdits } from './ink-save';
 

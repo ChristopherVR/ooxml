@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { computedFields, refreshComputedFields } from './computed-fields';
+import { computedFields } from './computed-fields';
+import { refreshComputedFields } from './field-updates';
 import { docInfoFieldResult } from './doc-property-field';
 import { compareFieldResult, ifFieldResult, quoteFieldResult } from './conditional-field';
 import { DOLLAR_TEXT_RANGE_ERROR, ZERO_DIVIDE_ERROR, formulaFieldResult } from './formula-field';

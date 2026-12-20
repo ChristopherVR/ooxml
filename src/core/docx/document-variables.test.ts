@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { refreshComputedFields } from './computed-fields';
+import { refreshComputedFields } from './field-updates';
 import { docVariableResult, readDocumentVariables } from './document-variables';
 import { fieldNotice } from './field-notice';
 import { loadDocx } from './parse';

@@ -1,5 +1,5 @@
 import { documentParagraphs } from '../cell-blocks';
-import { mapStoryFields, paragraphWithResults, type FieldEvaluator } from '../field-result-spans';
+import { mapStoryFields, paragraphWithResults, type FieldEvaluator } from '../field-updates';
 import type { Block, DocumentModel, Paragraph } from '../model';
 import { formatNoteNumber } from '../notes';
 import { sourceOffset } from '../page-field-result';

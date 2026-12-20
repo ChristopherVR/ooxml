@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { autoNumberResult } from './auto-number-fields';
 import { drawn } from './test-support/computed-fields';
-import { refreshComputedFields } from './computed-fields';
+import { refreshComputedFields } from './field-updates';
 import { loadDocx } from './parse';
 
 // Word 16 inserted and updated these fields (`__fixtures__/computed-fields/`); it saves them

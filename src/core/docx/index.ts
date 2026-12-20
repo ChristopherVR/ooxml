@@ -276,11 +276,11 @@ export { bodyStyleRefResult, refreshStyleRefFields } from './style-ref-fields';
 export {
 	COMPUTED_FIELD_NAMES,
 	computedFields,
-	refreshComputedFields,
 	type ComputedFieldResult,
 	type ComputedFields,
 	type FieldPageLookup,
 } from './computed-fields';
+export { refreshComputedFields } from './field-updates';
 export { PAGE_FIELD_NAMES, pageFieldResult } from './page-field-result';
 export type { FormulaReferences } from './formula-table';
 

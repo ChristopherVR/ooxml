@@ -36,8 +36,7 @@ import { symbolFieldResult } from './symbol-field';
 import { STATISTIC_FIELD_NAMES, statisticFieldResult } from './statistic-fields';
 import { fieldName } from './field-runs';
 import { sequenceFieldResults } from './sequence-fields';
-import { withFieldResults, type FieldResultSpan } from './field-result-spans';
-import { withStoryBlocks } from './field-stories';
+import type { FieldResultSpan } from './field-result-spans';
 import {
 	PAGE_FIELD_NAMES,
 	pageFieldResult,
@@ -84,8 +83,6 @@ export interface ComputedFields {
 	language(field: Pick<FieldResultSpan, 'from'>, paragraph: Paragraph): string | undefined;
 }
 
-const CHARFORMAT = /\*\s*charformat\b/i;
-
 /** The language the result of the field at run `from` takes: its first result run's. */
 function resultLanguage(model: DocumentModel, paragraph: Paragraph, from: number) {
 	let run = paragraph.runs[from];
@@ -107,7 +104,7 @@ function resultLanguage(model: DocumentModel, paragraph: Paragraph, from: number
 
 const DOC_INFO_NAMES = Object.keys(DOC_INFO_FIELD_MAP);
 
-const normalizedFieldName = (instr: string): string => {
+export const normalizedFieldName = (instr: string): string => {
 	const name = fieldName(instr);
 	return name.startsWith('=') ? '=' : name;
 };
@@ -348,7 +345,7 @@ export function computedFields(
 }
 
 /** The computed fields whose results do not depend on where they are in the main document. */
-const STORY_FIELD_NAMES: ReadonlySet<string> = new Set([
+export const STORY_FIELD_NAMES: ReadonlySet<string> = new Set([
 	'DOCPROPERTY',
 	'DOCVARIABLE',
 	...DOC_INFO_NAMES,
@@ -356,28 +353,3 @@ const STORY_FIELD_NAMES: ReadonlySet<string> = new Set([
 	'=',
 	'SYMBOL',
 ]);
-
-/**
- * `model` with the cached result of every unlocked computed field brought up to date, in the
- * headers and footers and, with `body`, the main document. A field saved without a result
- * (Word saves AUTONUM, LISTNUM and SYMBOL so, and draws what they show) is left without one.
- * The counted fields (AUTONUM, LISTNUM) count the main document only, so a header or footer
- * keeps theirs. Returns `model` itself when nothing changed.
- */
-export function refreshComputedFields(
-	model: DocumentModel,
-	options: { body?: boolean } = {},
-): DocumentModel {
-	const fields = computedFields(model);
-	const story = (names: ReadonlySet<string>) => (blocks: Parameters<typeof withFieldResults>[0]) =>
-		withFieldResults(blocks, (field, paragraph) => {
-			if (!names.has(normalizedFieldName(field.instr))) return undefined;
-			const result = fields.result(field, paragraph);
-			return result && { text: result.text, charFormat: CHARFORMAT.test(field.instr) };
-		});
-	return withStoryBlocks(
-		model,
-		story(STORY_FIELD_NAMES),
-		options.body ? story(COMPUTED_FIELD_NAMES) : undefined,
-	);
-}

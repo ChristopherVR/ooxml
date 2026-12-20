@@ -18,7 +18,7 @@ const body =
 	`<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid>` +
 	`<w:tr>${cell(field('MERGEFIELD TableStart:Items') + field('MERGEFIELD Item', 'x'))}</w:tr>` +
 	`<w:tr>${cell(field('MERGEFIELD Price', 'x') + field('MERGEFIELD TableEnd:Items'))}</w:tr>` +
-	`</w:tbl><w:p>${run('end')}</w:p>`;
+	`</w:tbl><w:p>${run('Total ')}${field('= 10 + 20', 'stale')}</w:p>`;
 const zip = new JSZip();
 zip.file('word/document.xml', `<w:document xmlns:w="${W}"><w:body>${body}</w:body></w:document>`);
 const template = await zip.generateAsync({ type: 'uint8array' });
@@ -59,7 +59,7 @@ for (const load of loaders) {
 					block.type === 'table' ? block.rows.flat().flatMap((item) => item.paragraphs) : [block];
 				for (const paragraph of paragraphs) texts.push(paragraph.runs.map((r) => r.text).join(''));
 			}
-			assert.deepEqual(texts, ['To Ada', 'Pen', '10', 'Ink', '20', 'end']);
+			assert.deepEqual(texts, ['To Ada', 'Pen', '10', 'Ink', '20', 'Total 30']);
 			checked++;
 		}
 	}

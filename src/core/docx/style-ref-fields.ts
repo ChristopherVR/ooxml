@@ -1,6 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Brings the cached results of STYLEREF fields up to date in a story's paragraphs.
-import { withFieldResults } from './field-result-spans';
+import { withFieldResults } from './field-updates';
 import { withStoryBlocks } from './field-stories';
 import type { Block, DocumentModel, Paragraph } from './model';
 import {
