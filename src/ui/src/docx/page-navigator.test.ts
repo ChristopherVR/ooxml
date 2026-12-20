@@ -124,6 +124,47 @@ describe('PageNavigator', () => {
 		expect(navigator.currentPage).toBe(4);
 	});
 
+	it("an edit's relayout keeps every drawn thumbnail drawn: the old picture is swapped for the new one, never blank (no blinking while typing)", () => {
+		const { navigator, state, relayout } = setup(3);
+		navigator.setOpen(true);
+		navigator.sync(state(2));
+		const before = options(navigator);
+		const watch = new MutationObserver(() => undefined);
+		for (const option of before)
+			watch.observe(option.querySelector('.dve-page-thumb-sheet')!, { childList: true });
+		relayout(3);
+		navigator.sync(state(2));
+		const changes = watch.takeRecords();
+		watch.disconnect();
+		// Each drawn sheet changed in one step: its new picture came in as the old one left.
+		expect(changes.length).toBeGreaterThan(0);
+		expect(changes.every((change) => change.addedNodes.length > 0)).toBe(true);
+		// The same options stay in the rail, each showing the new layout's page.
+		expect(options(navigator)).toEqual(before);
+		for (const option of options(navigator)) {
+			expect(option.querySelector('.dve-print-page')).not.toBeNull();
+		}
+		expect(navigator.currentPage).toBe(2);
+	});
+
+	it('a relayout that adds or drops pages keeps the pages it still has and selects the current one', () => {
+		const { navigator, state, relayout } = setup(3);
+		navigator.setOpen(true);
+		navigator.sync(state(1));
+		const [first] = options(navigator);
+		relayout(4);
+		navigator.sync(state(4, 4));
+		expect(options(navigator)[0]).toBe(first);
+		expect(options(navigator).map((o) => o.dataset.page)).toEqual(['1', '2', '3', '4']);
+		expect(navigator.currentPage).toBe(4);
+		expect(at(options(navigator), 3).getAttribute('aria-label')).toBe('Page 4 of 4');
+		relayout(2);
+		navigator.sync(state(2, 2));
+		expect(options(navigator)).toHaveLength(2);
+		expect(options(navigator)[0]).toBe(first);
+		expect(navigator.currentPage).toBe(2);
+	});
+
 	it('explains that thumbnails need Print Layout instead of listing pages', () => {
 		const { navigator, state } = setup(3);
 		navigator.setOpen(true);
