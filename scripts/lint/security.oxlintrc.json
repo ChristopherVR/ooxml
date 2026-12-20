@@ -42,6 +42,10 @@
 	],
 	"overrides": [
 		{
+			"files": ["**/pptx/editor/render/collaboration-media*.ts"],
+			"rules": { "security/no-remote-media-fetch": "error" }
+		},
+		{
 			// Tests feed hostile input on purpose and never ship: only the rules about what a test
 			// itself does (prototype writes, identity replacements, message handlers) stay on, and
 			// URL substring checks, which code scanning reports in tests and test-support helpers
@@ -56,6 +60,7 @@
 				"security/no-unanchored-trailing-match": "off",
 				"security/no-adjacent-overlapping-runs": "off",
 				"security/no-unchecked-resource-src": "off",
+				"security/no-remote-media-fetch": "off",
 				"security/no-raw-markup-attribute": "off",
 				"security/no-unchecked-pasted-json": "off"
 			}

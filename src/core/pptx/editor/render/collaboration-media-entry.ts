@@ -74,6 +74,30 @@ export function localUrlFor(bytes: Uint8Array, type: string, preferDataUrl = fal
 	return `data:${type};base64,${encodeBase64(bytes)}`;
 }
 
+const OBJECT_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu;
+
+/** Only a complete object URL can name local media. Never pass a deck's address to fetch. */
+async function readObjectUrl(url: string) {
+	const id = url.slice(-36);
+	if (!OBJECT_ID.test(id)) throw new Error('Invalid media object id');
+
+	// Node and Bun keep the blobs in this thread. Check the whole spelling first because
+	// resolveObjectURL can ignore a query or fragment appended to an otherwise valid URL.
+	if (url === `blob:nodedata:${id}` || url === `blob:${id}`) {
+		const blob = globalThis.process?.getBuiltinModule?.('node:buffer')?.resolveObjectURL?.(url);
+		if (!blob) throw new Error('Unknown media object URL');
+		return blob;
+	}
+
+	// Browsers have no direct blob lookup. Use the page's own origin, including a port or
+	// an opaque "null" origin, and only the identifier from the document.
+	const origin = globalThis.origin;
+	if (!origin || url !== `blob:${origin}/${id}`) throw new Error('Expected a local media blob URL');
+	const response = await fetch(`blob:${origin}/${id}`, { redirect: 'error', credentials: 'omit' });
+	if (!response.ok) throw new Error('Unreadable media object URL');
+	return response.blob();
+}
+
 /** The bytes behind a `blob:` or base64 `data:` URL of this page. */
 export async function readLocalUrl(url: string): Promise<{ bytes: Uint8Array; type: string }> {
 	if (isInlineDataUrl(url)) {
@@ -85,9 +109,7 @@ export async function readLocalUrl(url: string): Promise<{ bytes: Uint8Array; ty
 			type: normalizeMimeType(url.slice(5, url.indexOf(';'))) ?? 'application/octet-stream',
 		};
 	}
-	const address = new URL(url);
-	if (address.protocol !== 'blob:') throw new Error('Expected a local media blob URL');
-	const blob = await (await fetch(address, { redirect: 'error' })).blob();
+	const blob = await readObjectUrl(url);
 	return {
 		bytes: new Uint8Array(await blob.arrayBuffer()),
 		type: normalizeMimeType(blob.type.split(';', 1)[0]) ?? 'application/octet-stream',

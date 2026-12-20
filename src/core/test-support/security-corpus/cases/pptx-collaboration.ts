@@ -33,6 +33,32 @@ const box = { x: 0, y: 0, width: 10, height: 10 };
 
 export const cases: readonly SecurityCase[] = [
 	{
+		name: 'room media reads the local blob without requesting addresses supplied by the deck',
+		limits: { ms: 2_000, heapMb: 160 },
+		async run() {
+			const doc = new Y.Doc();
+			const url = URL.createObjectURL(new Blob([new Uint8Array([1, 2])], { type: 'image/png' }));
+			try {
+				const sources = ['blob:https://other.test/picture', url + '?part=1', url];
+				const elements = sources.map((imageData, index) => ({
+					...box,
+					id: 'picture-' + index,
+					type: 'image',
+					imageData,
+				}));
+				const slide = { id: 's1', slideNumber: 1, elements };
+				writeSlidesToYDoc([slide as unknown as PptxSlide], doc as unknown as YDocLike, factories);
+				await new Promise<void>((resolve) => setImmediate(resolve));
+				const entries = doc.getMap<{ t: string; b: Uint8Array }>(YDOC_MEDIA_KEY);
+				return Array.from(entries.values(), ({ t, b }) => [t, ...b]);
+			} finally {
+				URL.revokeObjectURL(url);
+				doc.destroy();
+			}
+		},
+		expected: [['image/png', 1, 2]],
+	},
+	{
 		name: 'script URLs, mismatched types and markup ids a peer shares arrive inert',
 		limits: { ms: 2_000, heapMb: 160 },
 		run() {

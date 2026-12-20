@@ -1014,6 +1014,32 @@ const noFsCheckThenUse = {
 	},
 };
 
+// Only enabled in the collaboration media bridge. Linked media stays a link for each viewer.
+const noRemoteMediaFetch = {
+	meta: {
+		type: 'problem',
+		docs: { description: 'Room media may read only local object URLs.' },
+		messages: {
+			remote:
+				'Do not fetch a document address to share media (js/file-access-to-http). Resolve the object locally or construct a blob: URL from the page origin and a validated object ID.',
+		},
+		schema: [],
+	},
+	create(context) {
+		return {
+			CallExpression(node) {
+				if (node.callee.name !== 'fetch' && methodName(node) !== 'fetch') return;
+				const address = node.arguments[0];
+				const prefix =
+					address?.type === 'TemplateLiteral'
+						? address.quasis[0].value.cooked
+						: staticString(address);
+				if (!prefix?.startsWith('blob:')) context.report({ node, messageId: 'remote' });
+			},
+		};
+	},
+};
+
 /** Document model fields that hold the URL of a picture, clip or model a surface draws. */
 const RESOURCE_FIELDS = new Set([
 	'imageData',
@@ -1292,6 +1318,7 @@ export default {
 		'no-wildcard-post-message': noWildcardPostMessage,
 		'no-exponential-regexp': noExponentialRegExp,
 		'no-fs-check-then-use': noFsCheckThenUse,
+		'no-remote-media-fetch': noRemoteMediaFetch,
 		'no-unchecked-resource-src': noUncheckedResourceSrc,
 		'no-raw-markup-attribute': noRawMarkupAttribute,
 		'no-unchecked-pasted-json': noUncheckedPastedJson,

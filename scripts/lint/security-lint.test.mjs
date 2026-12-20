@@ -151,6 +151,21 @@ describe('security lint rules', () => {
 		});
 	}
 
+	it('only permits an explicit blob scheme when fetching room media', () => {
+		const file = 'pptx/editor/render/collaboration-media-entry.ts';
+		const fetchAddress = 'export const read = (url: string) => globalThis.fetch(new URL(url));';
+		assert.deepEqual(findings(fetchAddress, file), ['no-remote-media-fetch']);
+		assert.deepEqual(findings('export const read = (url: string) => fetch(url);', file), [
+			'no-remote-media-fetch',
+		]);
+		assert.deepEqual(
+			findings('export const read = (id: string) => fetch(`blob:${origin}/${id}`);', file),
+			[],
+		);
+		assert.deepEqual(findings(fetchAddress, 'pptx/editor/render/collaboration-media.test.ts'), []);
+		assert.deepEqual(findings(fetchAddress, 'network.ts'), []);
+	});
+
 	it('no-unchecked-resource-src checks JSX sources and set attributes', () => {
 		const jsx = (src) =>
 			`export const f = (el: { posterFrameData?: string; svgData?: string }) => <img src={${src}} />;`;
