@@ -92,3 +92,49 @@ test('the app launcher switches between its desktop popup and mobile drawer on r
 	await page.keyboard.press('Escape');
 	await expect(popup).toBeHidden();
 });
+
+test('leaving the mobile navigation drawer with Tab uncovers the focused destination', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 680 });
+	await page.goto('/?suite');
+	const launcher = page.getByRole('button', { name: 'Open app launcher' });
+	const sidebar = page.locator('.workspace-sidebar');
+	const scrim = page.locator('#drawer-scrim');
+	const storage = sidebar.getByRole('button', { name: 'Storage and folders' });
+	const switcher = sidebar.locator('.workspace-switch');
+
+	for (const [last, key] of [
+		[storage, 'Tab'],
+		[switcher, 'Shift+Tab'],
+	] as const) {
+		await launcher.press('Enter');
+		await expect(scrim).toBeVisible();
+		await last.focus();
+		await page.keyboard.press(key);
+		await expect(sidebar.locator(':focus')).toHaveCount(0);
+		expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+		await expect(scrim).toBeHidden();
+		await expect(launcher).toHaveAttribute('aria-expanded', 'false');
+		await expect(launcher).not.toBeFocused();
+	}
+});
+
+for (const [label, triggerId, popupId] of [
+	['storage', '#storage-toggle', '#storage-menu'],
+	['workspace', '.workspace-switch', '#workspace-menu'],
+] as const) {
+	test(`Tab into the mobile drawer's ${label} popup keeps the drawer open`, async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 680 });
+		await page.goto('/?suite');
+		const launcher = page.getByRole('button', { name: 'Open app launcher' });
+		const trigger = page.locator(triggerId);
+		const popup = page.locator(popupId);
+		await launcher.press('Enter');
+		await trigger.press('Enter');
+		await expect(popup).toBeVisible();
+		await page.keyboard.press('Tab');
+		await expect(popup.getByRole('button').first()).toBeFocused();
+		await expect(launcher).toHaveAttribute('aria-expanded', 'true');
+	});
+}

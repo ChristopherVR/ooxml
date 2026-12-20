@@ -30,6 +30,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Shared layer and every product
 
+- [x] **P2** On phones, Tab or Shift+Tab leaving the suite navigation drawer dismisses the overlay
+      without taking focus away from the destination. The drawer stays open while using its
+      workspace and storage popups. Chromium: `e2e/a11y/office-start-chooser.spec.ts`.
+
 - [x] **P2** Dropping a document tab into a text field inserts the exact filename, not the
       app badge or an unsaved marker. Suite attachment targets still receive the document ID.
       Chromium: `e2e/a11y/office-tab-drag.spec.ts`.

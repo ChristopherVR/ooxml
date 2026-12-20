@@ -15,6 +15,7 @@ export function mountShell(state) {
 	const launcher = $('launcher-toggle');
 	const rail = $('rail');
 	const sidebar = rail.closest('.workspace-sidebar');
+	const drawerPopovers = [$('workspace-menu'), $('storage-menu')];
 	const launcherTarget = launcher.getAttribute('popovertarget');
 	const toggle = $('chrome-toggle');
 	toggle.innerHTML = icon('chevron');
@@ -87,6 +88,13 @@ export function mountShell(state) {
 	});
 	document.addEventListener('keydown', (event) => {
 		if (event.key === 'Escape' && drawerOpen) setDrawer(false, true);
+	});
+	document.addEventListener('focusin', ({ target }) => {
+		if (!drawerOpen || sidebar.contains(target)) return;
+		// Native popovers opened from sidebar controls are siblings, not descendants.
+		if (drawerPopovers.some((popup) => popup.matches(':popover-open') && popup.contains(target)))
+			return;
+		setDrawer(false, false);
 	});
 	toggle.addEventListener('click', () => {
 		expanded = !expanded;
