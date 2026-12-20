@@ -39,7 +39,13 @@ async function pagesText(body: string, options: DocxPdfOptions = {}): Promise<st
 	return texts;
 }
 
-it('exports numeric page references to a body bookmark from repeating headers and footers', async () => {
+// Word 16.0.20625, three pages numbered iv to vi with a bookmark on each, all three
+// referenced by the repeating header and footer. Even on page v Word wrote "on page v".
+it.each([
+	['PAGEREF target', 'en', 'v'],
+	['PAGEREF target \\p \\h', 'en', 'on page v'],
+	['PAGEREF target \\p', 'nl-NL', 'op pagina v'],
+])('exports %s from repeating headers and footers (%s)', async (instr, language, label) => {
 	const model = createDocument();
 	model.blocks = [
 		{ type: 'paragraph', id: 'first', runs: [{ text: 'First page' }] },
@@ -51,14 +57,17 @@ it('exports numeric page references to a body bookmark from repeating headers an
 			runs: [{ text: 'Second page' }],
 		},
 	];
-	const story = (id: string, locked: boolean) => ({
+	const story = (id: string) => ({
 		blocks: [
 			{
 				type: 'paragraph' as const,
 				id,
 				runs: [
-					{ text: locked ? 'Footer ' : 'Header ' },
-					{ text: '9', field: { instr: 'PAGEREF Target', simple: true }, fieldFlags: { locked } },
+					{ text: id + ' ' },
+					{ text: 'old', field: { instr, simple: true } },
+					{ text: ' ' },
+					{ text: 'locked', field: { instr, simple: true }, fieldFlags: { locked: true } },
+					{ text: ' missing', field: { instr: 'PAGEREF Unknown \\p', simple: true } },
 				],
 			},
 		],
@@ -66,16 +75,19 @@ it('exports numeric page references to a body bookmark from repeating headers an
 	model.sections = sectionsOf(model).map((section) => ({
 		...section,
 		pageNumbering: { start: 4, format: 'lowerRoman' },
-		headers: { default: story('header', false) },
-		footers: { default: story('footer', true) },
+		headers: { default: story('Header') },
+		footers: { default: story('Footer') },
 	}));
-	const pdf = await openPdf((await exportDocxPdf(model, { measurer })).bytes);
+	const pdf = await openPdf(
+		(await exportDocxPdf(model, { measurer, pageReferenceLanguage: language })).bytes,
+	);
 	expect(pdf.pageCount).toBe(2);
 	for (let index = 0; index < pdf.pageCount; index++) {
 		const text = (await pdf.page(index)).spans.map((span) => span.text).join('');
-		expect(text).toContain('Header v');
-		expect(text).toContain('Footer 9');
+		expect(text).toContain('Header ' + label + ' locked missing');
+		expect(text).toContain('Footer ' + label + ' locked missing');
 	}
+	expect(model.sections[0]?.headers?.default?.blocks).toEqual(story('Header').blocks);
 });
 
 describe('PAGEREF \\p', () => {

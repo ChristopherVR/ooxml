@@ -3,7 +3,7 @@ import { fieldResultSpans, withFieldResults } from '../field-result-spans';
 import type { Block, DocumentModel, Paragraph } from '../model';
 import {
 	pageReference,
-	pageReferenceBookmark,
+	onPageReferenceText,
 	relativePageReferenceKey,
 	relativePageReferenceText,
 } from '../page-reference-field';
@@ -41,28 +41,22 @@ export function pageReferenceTargets(
 ): ReadonlyMap<string, PageReferenceTarget> {
 	const names = new Set<string>();
 	const paragraphs = documentParagraphs(model.blocks);
-	if (!storyOnly) {
-		for (const paragraph of paragraphs)
-			for (const field of fieldResultSpans(paragraph.runs, { resultless: true })) {
-				if (field.locked) continue;
-				const reference = pageReference(field.instr);
-				if (reference) names.add(reference.bookmark);
-			}
+	function collect(paragraph: Paragraph, resultless: boolean) {
+		for (const field of fieldResultSpans(paragraph.runs, { resultless })) {
+			if (field.locked) continue;
+			const reference = pageReference(field.instr);
+			if (reference) names.add(reference.bookmark);
+		}
 	}
+	if (!storyOnly) for (const paragraph of paragraphs) collect(paragraph, true);
 	const stories = new Set(
 		model.sections?.flatMap((section) => [
 			...Object.values(section.headers ?? {}),
 			...Object.values(section.footers ?? {}),
 		]),
 	);
-	for (const story of stories) {
-		for (const paragraph of documentParagraphs(story.blocks)) {
-			for (const field of fieldResultSpans(paragraph.runs)) {
-				const name = !field.locked && pageReferenceBookmark(field.instr);
-				if (name) names.add(name);
-			}
-		}
-	}
+	for (const story of stories)
+		for (const paragraph of documentParagraphs(story.blocks)) collect(paragraph, false);
 	const targets = new Map<string, PageReferenceTarget>();
 	if (names.size) {
 		for (const paragraph of paragraphs) {
@@ -96,16 +90,19 @@ export function pageReferenceTargets(
 	return targets;
 }
 
-/** Show the paginated label of a body bookmark in a header or footer's numeric reference. */
+/** Word names the body bookmark's page even in a header or footer on that same page. */
 export function fillStoryPageReferences(
 	blocks: Block[],
 	labels: ReadonlyMap<string, string> | undefined,
+	language?: string,
 ): Block[] {
 	if (!labels?.size) return blocks;
 	return withFieldResults(blocks, (field) => {
-		const name = pageReferenceBookmark(field.instr);
-		const text = name ? labels.get(name) : undefined;
-		return text === undefined ? undefined : { text };
+		const reference = pageReference(field.instr);
+		if (!reference) return undefined;
+		const label = labels.get(reference.bookmark);
+		if (label === undefined) return undefined;
+		return { text: reference.relative ? onPageReferenceText(label, language) : label };
 	});
 }
 

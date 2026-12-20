@@ -1760,12 +1760,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`docx/page-reference-field.ts`, `pdf-export/relative-page-references.test.ts`).
 - [ ] **P2** `PAGEREF \p` words for German, French, Portuguese, Russian, Chinese, Japanese and
       Korean display languages are unsourced (their Microsoft articles keep the English "on page #"
-      or contradict their own examples, and no localized Word was measured), so they show English;
-      relative references in headers and footers still need pagination support.
-  - [x] **P2** Print Layout and PDF resolve ordinary numeric header and footer page references
-        to a body bookmark using its displayed page number, including section numbering.
-        Locked fields keep the saved result. Targets in headers or footers and fields inside
-        header or footer text boxes are not covered.
+      or contradict their own examples, and no localized Word was measured), so they show English.
+- [x] **P2** Print Layout and PDF resolve numeric header and footer page references to a body
+      bookmark using its displayed page number, including section numbering. Locked fields
+      keep the saved result.
+- [x] **P2** A header or footer's `PAGEREF \p` names the body bookmark's page even on that
+      page, as measured in Word 16 with decimal and Roman page numbers. Both pagination and
+      drawing use the display language (`layout/story-margins.test.ts`,
+      `pdf-export/relative-page-references.test.ts`, `print-page-reference-language.test.ts`).
+- [ ] **P2** Resolve page references to targets in headers or footers and fields inside
+      header or footer text boxes.
 - [x] **P2** Word Print Layout refreshes body page references using the editor's display language,
       including when it changes on an open document. The Spanish editor shows localized relative
       references, with English retained for languages without verified words

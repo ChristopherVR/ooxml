@@ -440,7 +440,7 @@ export function createPageStories(
 			const blocks = styleRefs.content(content, index).blocks;
 			let referenced = storyReferences.get(blocks);
 			if (!referenced) {
-				referenced = fillStoryPageReferences(blocks, labels);
+				referenced = fillStoryPageReferences(blocks, labels, options.pageReferenceLanguage);
 				storyReferences.set(blocks, referenced);
 			}
 			const source = fillFields(referenced, values, model);

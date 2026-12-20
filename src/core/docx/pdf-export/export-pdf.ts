@@ -366,9 +366,11 @@ export async function exportDocxPdf(
 	);
 	const balloonMode = options.markupBalloons ?? 'commentsAndFormatting';
 	const now = options.now ?? new Date();
-	const shortDate = {
+	const fieldOptions = {
 		...(options.shortDateFormat && { shortDateFormat: options.shortDateFormat }),
 		...(options.clockDefaults && { clockDefaults: options.clockDefaults }),
+		...(options.pageReferenceLanguage && { pageReferenceLanguage: options.pageReferenceLanguage }),
+		refreshPageReferences: true,
 	};
 	// Word supplies a required end paragraph when the body ends with a table. Keep it in
 	// the print projection only, so a PDF export never edits the authored document.
@@ -379,10 +381,8 @@ export async function exportDocxPdf(
 	const layout = layoutDocumentModel(printModel, measurer, {
 		reviewDisplayMode: mode === 'all' && balloonMode === 'all' ? 'simple' : mode,
 		includeLineEndMarks: true,
-		refreshPageReferences: true,
-		...(options.pageReferenceLanguage && { pageReferenceLanguage: options.pageReferenceLanguage }),
 		now,
-		...shortDate,
+		...fieldOptions,
 		...(englishHyphenation && { englishHyphenation }),
 		...(glyphFallback ? { fontForGrapheme: glyphFallback } : {}),
 		...(hasSymbolFont ? { hasSymbolFont } : {}),
@@ -403,9 +403,8 @@ export async function exportDocxPdf(
 		measurer,
 		{
 			reviewDisplayMode: mode,
-			refreshPageReferences: true,
 			includeLineEndMarks: true,
-			...shortDate,
+			...fieldOptions,
 			...(englishHyphenation && { englishHyphenation }),
 			...(glyphFallback ? { fontForGrapheme: glyphFallback } : {}),
 			...(hasSymbolFont ? { hasSymbolFont } : {}),

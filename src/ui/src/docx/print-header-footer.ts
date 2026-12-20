@@ -92,7 +92,7 @@ export function createPageDecorator(
 	pictureUrl: PictureUrl | undefined,
 	reviewDisplayMode: ReviewDisplayMode,
 	measurer: TextMeasurer,
-	englishHyphenation?: LayoutReviewOptions['englishHyphenation'],
+	options: Pick<LayoutReviewOptions, 'englishHyphenation' | 'pageReferenceLanguage'> = {},
 ) {
 	const numbers = pageNumberValues(model, pages);
 	const stories = createPageStories(
@@ -102,7 +102,7 @@ export function createPageDecorator(
 		{
 			reviewDisplayMode,
 			refreshPageReferences: true,
-			...(englishHyphenation && { englishHyphenation }),
+			...options,
 		},
 		undefined,
 		now,

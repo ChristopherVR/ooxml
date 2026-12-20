@@ -33,12 +33,6 @@ export function pageReference(instr: string): PageReference | undefined {
 	return { bookmark: bookmark.value.toLowerCase(), relative };
 }
 
-/** The bookmark named by a page reference that displays only its target's page label. */
-export function pageReferenceBookmark(instr: string): string | undefined {
-	const reference = pageReference(instr);
-	return reference && !reference.relative ? reference.bookmark : undefined;
-}
-
 /**
  * The key of a `\p` page reference's result in the layout's page reference results: the field's
  * paragraph and first run, which no bookmark name (lower case, without NUL) can equal.
@@ -66,6 +60,16 @@ const RELATIVE_WORDS: Readonly<Record<string, RelativeWords>> = {
 	it: ['nella pagina #', 'sopra', 'sotto'],
 };
 
+function relativeWords(language = 'en'): RelativeWords {
+	const primary = language.toLowerCase().split(/[-_]/)[0]!;
+	return Object.hasOwn(RELATIVE_WORDS, primary) ? RELATIVE_WORDS[primary]! : RELATIVE_WORDS.en!;
+}
+
+/** Word names the page for references across pages or from a header or footer into the body. */
+export function onPageReferenceText(label: string, language?: string): string {
+	return relativeWords(language)[0].replace('#', () => label);
+}
+
 /**
  * What a `\p` page reference shows, from where it and its bookmark fall, in Word's display
  * `language` (English by default and for a language without words).
@@ -75,11 +79,8 @@ export function relativePageReferenceText(
 	target: { page: number; order: number; offset: number; label: string },
 	language = 'en',
 ): string {
-	const primary = language.toLowerCase().split(/[-_]/)[0]!;
-	const [onPage, above, below] = Object.hasOwn(RELATIVE_WORDS, primary)
-		? RELATIVE_WORDS[primary]!
-		: RELATIVE_WORDS.en!;
-	if (field.page !== target.page) return onPage.replace('#', () => target.label);
+	if (field.page !== target.page) return onPageReferenceText(target.label, language);
+	const [, above, below] = relativeWords(language);
 	const before =
 		target.order < field.order || (target.order === field.order && target.offset <= field.offset);
 	return before ? above : below;

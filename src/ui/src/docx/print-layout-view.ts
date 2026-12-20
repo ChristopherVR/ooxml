@@ -166,12 +166,17 @@ export function createPrintLayoutController(
 		if (mode === 'final') model = finalReviewStructure(model, (id) => joined.add(id));
 		const projected = reviewDocumentFormatting(model, mode);
 		model = projected.model;
+		const { fieldCodes, ...fieldOptions } = getFieldOptions();
+		const storyOptions = {
+			...fieldOptions,
+			...(dictionary && { englishHyphenation: dictionary }),
+		};
 		result = session.layoutDocumentModel(model, {
 			reviewDisplayMode: mode,
 			reviewProjected: true,
 			refreshPageReferences: true,
-			...getFieldOptions(),
-			...(dictionary && { englishHyphenation: dictionary }),
+			...storyOptions,
+			...(fieldCodes && { fieldCodes }),
 		});
 		projectionWarnings = reviewFormattingWarnings(projected.diagnostics);
 		if (
@@ -225,7 +230,7 @@ export function createPrintLayoutController(
 				pictureUrl,
 				mode,
 				measurer,
-				dictionary,
+				storyOptions,
 			),
 			lineNumbers: (model.sections ?? []).map((section) =>
 				section.lineNumberSettings && section.rightToLeft

@@ -85,7 +85,10 @@ export function createStoryMargins(
 		let stories = references.get(labels);
 		if (!stories) references.set(labels, (stories = new WeakMap()));
 		let blocks = stories.get(content);
-		if (!blocks) stories.set(content, (blocks = fillStoryPageReferences(content.blocks, labels)));
+		if (!blocks) {
+			blocks = fillStoryPageReferences(content.blocks, labels, options.pageReferenceLanguage);
+			stories.set(content, blocks);
+		}
 		return blocks;
 	};
 	const heightOf = (
