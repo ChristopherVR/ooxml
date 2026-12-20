@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { loadDocx } from '../index';
+import { eighthPoints, loadDocx } from '../index';
+import { border } from './adapt-table';
 import { createFakeMeasurer, layoutDocumentModel } from './index';
 
 async function layout(name: string) {
@@ -51,26 +52,22 @@ const STYLES = [
 	'triple',
 ];
 
-// w:sz 3 is the one size Word narrows below the rule (0.24 pt, not 0.36 pt); it is left out.
 const FILES = [
 	['fit-space0', 0, [2, 4, 6, 8, 12, 18, 24]],
 	['fit-space4', 4, [2, 4, 6, 8, 12, 18, 24]],
-	['held-space0', 0, [10, 16, 20]],
-	['held-space4', 4, [10, 16, 20]],
+	['held-space0', 0, [3, 10, 16, 20]],
+	['held-space4', 4, [3, 10, 16, 20]],
 ] as const;
 
 describe('compound paragraph borders against Word (#388)', () => {
 	for (const [file, space, sizes] of FILES) {
 		it(`draws every band and gap at Word's width and order (${file})`, async () => {
 			const all = await borders(`issue-388-word-bands-${file}`);
-			const fixtureSizes = file.startsWith('fit') ? [2, 4, 6, 8, 12, 18, 24] : [3, 10, 16, 20];
-			expect(all).toHaveLength(STYLES.length * fixtureSizes.length);
-			let checked = 0;
+			expect(all).toHaveLength(STYLES.length * sizes.length);
 			STYLES.forEach((style, styleIndex) => {
-				fixtureSizes.forEach((sz, sizeIndex) => {
-					if (!(sizes as readonly number[]).includes(sz)) return;
+				sizes.forEach((sz, sizeIndex) => {
 					const word = WORD[`${style}|${sz}|${space}`];
-					const sides = all[styleIndex * fixtureSizes.length + sizeIndex];
+					const sides = all[styleIndex * sizes.length + sizeIndex];
 					expect(word, `${style} ${sz}`).toBeDefined();
 					for (const side of ['top', 'bottom'] as const) {
 						const compound = (sides?.[side]?.compound ?? []).map(pt);
@@ -83,12 +80,36 @@ describe('compound paragraph borders against Word (#388)', () => {
 						);
 						expect(pt(sides?.[side]?.spacePx ?? NaN)).toBeCloseTo(space, 6);
 					}
-					checked += 1;
 				});
 			});
-			expect(checked).toBe(STYLES.length * sizes.length);
 		});
 	}
+});
+
+// Word 16 PDF vector widths (pt) on one-cell tables. Both the wide and narrow strokes
+// of thinThickMediumGap agree on all four sides, including at half-twip boundaries.
+it.each([
+	[2, 0.24, 0.12],
+	[3, 0.24, 0.12],
+	[4, 0.48, 0.24],
+	[24, 3, 1.44],
+	[25, 3, 1.44],
+	[26, 3.24, 1.56],
+	[27, 3.24, 1.56],
+	[28, 3.48, 1.68],
+	[49, 6, 3],
+	[51, 6.24, 3.12],
+	[73, 9, 4.44],
+	[75, 9.24, 4.56],
+	[96, 12, 6],
+])('matches compound cell borders at w:sz=%i (#388)', (size, wide, thin) => {
+	const sizeEighthPoints = eighthPoints(size);
+	const side = border({ style: 'thinThickMediumGap', sizeEighthPoints }, undefined);
+	const row = border({ style: 'double', sizeEighthPoints }, undefined, false, true);
+	const points = (px: number) => Number(pt(px).toFixed(2));
+	expect(side?.compound?.map(points)).toEqual([wide, thin, thin]);
+	expect(row?.compound?.map(points)).toEqual([wide, wide, wide]);
+	expect(pt(row?.reservePx ?? row?.widthPx ?? NaN)).toBeCloseTo((3 * sizeEighthPoints) / 8, 6);
 });
 
 it('keeps single borders at their nominal width (#388 control)', async () => {

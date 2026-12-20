@@ -2662,11 +2662,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** Round center and right positional tab targets and their aligned text separately.
       All 12 native printer-column controls match pixel for pixel, and both tabbed header labels
       in `tdf164905` start at Word's PDF coordinates.
-- [ ] **P3** Compound paragraph borders at `w:sz="3"`: Word 16 draws the thick band 0.24 pt
-      wide where the measured rule (`floor(sz * 25 / 24)` units of 1/600 inch, #388) gives
-      0.36 pt. Sizes 1, 2 and 4 to 48 follow the rule; the other compound styles, band order and
-      gaps match Word within 0.03 pt (`issue-388-compound-border-thickness.test.ts`). Compound
-      table borders are not measured.
+- [x] **P3** Compound paragraph and table borders truncate the authored width to whole twips
+      before converting it to 1/600 inch steps. At `w:sz="3"` the band is 0.24 pt. Bands and
+      gaps match Word 16 PDF within 0.03 pt on all four sides for 11 styles and sizes 1 to 96
+      (`issue-388-compound-border-thickness.test.ts`).
 - [x] **P1** Hyphenation: `autoHyphenation`, `hyphenationZone`, `consecutiveHyphenLimit`,
       `doNotHyphenateCaps`, paragraph/style `suppressAutoHyphens` and explicit soft hyphens
       (`\u00AD`) are applied by `src/core/docx/layout` using the offline English/Latin hyphenator

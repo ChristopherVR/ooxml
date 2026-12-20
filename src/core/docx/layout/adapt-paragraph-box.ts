@@ -1,3 +1,4 @@
+import { PIXELS_PER_INCH, TWIPS_PER_INCH, TWIPS_PER_POINT } from '../../units/constants';
 import type { DocumentModel, ParagraphFormatting } from '../index';
 import { paragraphBorderJoins, groupedBorderSides } from '../paragraph-border-groups';
 import { percentageShadingColor } from '../percentage-shading';
@@ -15,18 +16,19 @@ import { pxToTwips } from './units';
 const pointsToPx = (points: number) => (points * 96) / 72;
 
 /** Word draws compound borders in steps of 0.12 pt (1/600 in), in px. */
-const UNIT_PX = (0.12 * 96) / 72;
+const BORDER_DPI = 600;
+const UNIT_PX = PIXELS_PER_INCH / BORDER_DPI;
 
 /**
  * Band and gap widths of the compound line styles, from the top (left) edge of the border to its
  * inner side, alternating band and gap, in px. The same order is drawn for all four sides: Word
- * does not mirror a bottom or right border. Fitted to Word's own PDF export at `w:sz` 1 to 48
- * (#388, `issue-388-word-compound-bands.json`):
+ * does not mirror a bottom or right border. Measured on paragraph and cell edges in Word's
+ * PDF export at `w:sz` 1 to 96 (#388).
  *
- * - `w` = floor(sz x 25 / 24) steps of 0.12 pt (the nominal sz / 8 pt, floored to the step).
+ * - `w` = whole printer dots after truncating the authored width to whole twips.
  * - `double` and `triple`: bands and gaps of `w`.
  * - small gap: a 0.72 pt thin band and gap, one `w` band.
- * - medium gap: the thin band and the gap are half of `w` (floor(sz x 25 / 48) steps).
+ * - medium gap: the thin band and gap use half the twip width, floored to a printer dot.
  * - large gap: a 1.44 pt band, a 0.72 pt thin band, and a gap of `w`.
  * - the thin-thick styles put the `w`-wide (or 1.44 pt) band first, the thick-thin styles last.
  */
@@ -35,13 +37,16 @@ export function compoundBorder(
 	sizeEighthPoints: number,
 ): number[] | undefined {
 	const steps = (count: number) => Math.max(1, Math.floor(count)) * UNIT_PX;
-	const w = steps((sizeEighthPoints * 25) / 24);
+	// At sz 3, for example, 7.5 twips becomes 7, which fits two dots.
+	const twips = Math.floor((sizeEighthPoints * TWIPS_PER_POINT) / 8);
+	const dots = (twips * BORDER_DPI) / TWIPS_PER_INCH;
+	const w = steps(dots);
 	if (style === 'triple') return [w, w, w, w, w];
 	if (style === 'double') return [w, w, w];
 	const match = /^(thinThickThin|thinThick|thickThin)(Small|Medium|Large)Gap$/.exec(style ?? '');
 	if (!match) return undefined;
 	const small = steps(6);
-	const half = steps((sizeEighthPoints * 25) / 48);
+	const half = steps(dots / 2);
 	const [big, thin, gap] =
 		match[2] === 'Small'
 			? [w, small, small]
