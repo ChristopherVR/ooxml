@@ -1,6 +1,7 @@
 import { documentParagraphs } from '../cell-blocks';
-import { fieldResultSpans, withFieldResults } from '../field-result-spans';
-import type { Block, DocumentModel, Paragraph } from '../model';
+import { fieldResultSpans } from '../field-result-spans';
+import type { DocumentModel, Paragraph } from '../model';
+import { formatNoteNumber } from '../notes';
 import {
 	pageReference,
 	onPageReferenceText,
@@ -16,12 +17,14 @@ import { reviewSourceLength } from './review-display';
 import { fieldName } from '../field-runs';
 import { computedFields, type FieldPageLookup } from '../computed-fields';
 import { printBlockPages } from './print-block-pages';
+import { storyPageReferences, storyParagraphs, type StorySections } from './story-page-references';
 import type { LayoutResult } from './result';
 
 /** Where a referenced bookmark starts: its paragraph and, when known, its source offset there. */
 export interface PageReferenceTarget {
 	paragraphId: string;
 	offset?: number;
+	story?: { sectionIndex: number; textBox: boolean };
 }
 
 /** The source offset in `paragraph` of anchor position `position` (text-anchors.ts). */
@@ -41,69 +44,72 @@ export function pageReferenceTargets(
 ): ReadonlyMap<string, PageReferenceTarget> {
 	const names = new Set<string>();
 	const paragraphs = documentParagraphs(model.blocks);
-	function collect(paragraph: Paragraph, resultless: boolean) {
-		for (const field of fieldResultSpans(paragraph.runs, { resultless })) {
+	function collect(paragraph: Paragraph) {
+		for (const field of fieldResultSpans(paragraph.runs, { resultless: true })) {
 			if (field.locked) continue;
 			const reference = pageReference(field.instr);
 			if (reference) names.add(reference.bookmark);
 		}
 	}
-	if (!storyOnly) for (const paragraph of paragraphs) collect(paragraph, true);
-	const stories = new Set(
-		model.sections?.flatMap((section) => [
-			...Object.values(section.headers ?? {}),
-			...Object.values(section.footers ?? {}),
-		]),
-	);
-	for (const story of stories)
-		for (const paragraph of documentParagraphs(story.blocks)) collect(paragraph, false);
+	if (!storyOnly) for (const paragraph of paragraphs) collect(paragraph);
+	const stories = storyParagraphs(model);
+	function collectStory(paragraph: Paragraph) {
+		collect(paragraph);
+		for (const run of paragraph.runs) {
+			const box = run.image?.textBoxContent;
+			if (box) for (const inner of documentParagraphs(box.blocks)) collectStory(inner);
+		}
+	}
+	for (const paragraph of stories.keys()) collectStory(paragraph);
 	const targets = new Map<string, PageReferenceTarget>();
-	if (names.size) {
-		for (const paragraph of paragraphs) {
-			// A bookmark inside a paragraph that spans pages is on the page holding its start.
-			const anchors = anchorsCurrent(paragraph.runs, paragraph.bookmarkAnchors)
-				? paragraph.bookmarkAnchors.anchors
-				: [];
-			for (const name of paragraph.bookmarks ?? []) {
-				const key = name.toLowerCase();
-				if (!names.delete(key)) continue;
-				const start = anchors.find(
-					(anchor) => anchor.edge === 'start' && !anchor.block && anchor.name.toLowerCase() === key,
-				);
+	function locate(paragraph: Paragraph, sections?: StorySections) {
+		// A bookmark inside a paragraph that spans pages is on the page holding its start.
+		const anchors = anchorsCurrent(paragraph.runs, paragraph.bookmarkAnchors)
+			? paragraph.bookmarkAnchors.anchors
+			: [];
+		for (const name of paragraph.bookmarks ?? []) {
+			const key = name.toLowerCase();
+			if (!names.delete(key)) continue;
+			const start = anchors.find(
+				(anchor) => anchor.edge === 'start' && !anchor.block && anchor.name.toLowerCase() === key,
+			);
+			targets.set(key, {
+				paragraphId: paragraph.id,
+				...(start && { offset: anchorSourceOffset(paragraph, start.offset) }),
+				...(sections && { story: { sectionIndex: sections.last, textBox: false } }),
+			});
+		}
+		if (sections)
+			for (const anchor of anchors) {
+				if (!anchor.block || anchor.edge !== 'start') continue;
+				const key = anchor.name.toLowerCase();
+				if (names.delete(key))
+					targets.set(key, {
+						paragraphId: paragraph.id,
+						offset: 0,
+						story: { sectionIndex: sections.last, textBox: false },
+					});
+			}
+		// A bookmark inside a text box takes the page of the paragraph that anchors the box.
+		for (const name of textBoxBookmarks(paragraph)) {
+			const key = name.toLowerCase();
+			if (names.delete(key))
 				targets.set(key, {
 					paragraphId: paragraph.id,
-					...(start && { offset: anchorSourceOffset(paragraph, start.offset) }),
+					...(sections && { story: { sectionIndex: sections.first, textBox: true } }),
 				});
-			}
-			// A bookmark inside a text box takes the page of the paragraph that anchors the box.
-			for (const name of textBoxBookmarks(paragraph)) {
-				const key = name.toLowerCase();
-				if (names.delete(key)) targets.set(key, { paragraphId: paragraph.id });
-			}
 		}
+	}
+	if (names.size) {
+		for (const paragraph of paragraphs) locate(paragraph);
 		// A bookmark whose start sits between blocks takes the page of the paragraph it opens.
 		for (const [name, id] of model.blockBookmarks ?? []) {
 			const key = name.toLowerCase();
 			if (names.delete(key)) targets.set(key, { paragraphId: id, offset: 0 });
 		}
+		if (names.size) for (const [paragraph, sections] of stories) locate(paragraph, sections);
 	}
 	return targets;
-}
-
-/** Word names the body bookmark's page even in a header or footer on that same page. */
-export function fillStoryPageReferences(
-	blocks: Block[],
-	labels: ReadonlyMap<string, string> | undefined,
-	language?: string,
-): Block[] {
-	if (!labels?.size) return blocks;
-	return withFieldResults(blocks, (field) => {
-		const reference = pageReference(field.instr);
-		if (!reference) return undefined;
-		const label = labels.get(reference.bookmark);
-		if (label === undefined) return undefined;
-		return { text: reference.relative ? onPageReferenceText(label, language) : label };
-	});
 }
 
 /**
@@ -117,7 +123,7 @@ export function pageReferenceLabels(
 	result: LayoutResult,
 	language?: string,
 	storyOnly = false,
-): ReadonlyMap<string, string> {
+) {
 	const labels = pageNumbers(model, result.pages);
 	const pageOf = printBlockPages(result);
 	const paragraphs = storyOnly ? [] : documentParagraphs(model.blocks);
@@ -125,6 +131,19 @@ export function pageReferenceLabels(
 	const references = new Map<string, string>();
 	const located = new Map<string, { page: number; order: number; offset: number; label: string }>();
 	for (const [name, target] of targets) {
+		if (target.story) {
+			const { sectionIndex, textBox } = target.story;
+			const label = textBox
+				? labels[
+						result.pages.findIndex(
+							(page) =>
+								page.sectionIndex === sectionIndex || page.sectionIndices?.includes(sectionIndex),
+						)
+					]
+				: formatNoteNumber(1, model.sections?.[sectionIndex]?.pageNumbering?.format);
+			if (label !== undefined) references.set(name, label);
+			continue;
+		}
 		const page =
 			(target.offset !== undefined ? pageOf(target.paragraphId, target.offset) : undefined) ??
 			pageOf(target.paragraphId);
@@ -141,8 +160,17 @@ export function pageReferenceLabels(
 		for (const field of fieldResultSpans(paragraph.runs, { resultless: true })) {
 			if (field.locked) continue;
 			const reference = pageReference(field.instr);
-			const target = reference?.relative ? located.get(reference.bookmark) : undefined;
-			if (!target) continue;
+			if (!reference?.relative) continue;
+			const target = located.get(reference.bookmark);
+			if (!target) {
+				const label = references.get(reference.bookmark);
+				if (label !== undefined)
+					references.set(
+						relativePageReferenceKey(paragraph.id, field.from),
+						onPageReferenceText(label, language),
+					);
+				continue;
+			}
 			const offset = sourceOffset(paragraph, field.from);
 			const page = pageOf(paragraph.id, offset) ?? pageOf(paragraph.id);
 			if (page === undefined) continue;
@@ -155,7 +183,10 @@ export function pageReferenceLabels(
 				),
 			);
 		}
-	return references;
+	return {
+		labels: references,
+		fillStory: storyPageReferences(model, targets, references, language),
+	};
 }
 
 /**

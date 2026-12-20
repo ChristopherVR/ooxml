@@ -11,7 +11,7 @@ import { drawingSizeKey, drawingSizePage } from './float-relative-size';
 import type { LayoutReviewOptions } from './review-display';
 import { twipsToPx } from './units';
 import { twips } from '../index';
-import { fillStoryPageReferences } from './page-references';
+import type { StoryPageReferences } from './story-page-references';
 
 const DEFAULT_STORY_DISTANCE = twips(720);
 
@@ -66,7 +66,7 @@ export function createStoryMargins(
 	options: LayoutReviewOptions,
 	note: (message: string) => void,
 	pageCount: () => number | undefined = () => undefined,
-	bookmarkPages: () => ReadonlyMap<string, string> | undefined = () => undefined,
+	pageReferences: () => StoryPageReferences | undefined = () => undefined,
 ): StoryMargins | undefined {
 	const { sections, ...base } = model;
 	if (!sections?.some((section) => section.headers || section.footers)) return undefined;
@@ -78,22 +78,6 @@ export function createStoryMargins(
 	// Only reuse recalculated results within this pagination. A later pass in the same
 	// session can have a different clock time or picture even on the same numbered page.
 	const fieldHeights = new WeakMap<Block[], Map<string, number>>();
-	const references = new WeakMap<
-		ReadonlyMap<string, string>,
-		WeakMap<HeaderFooterContent, Block[]>
-	>();
-	const referencedBlocks = (content: HeaderFooterContent): Block[] => {
-		const labels = bookmarkPages();
-		if (!labels?.size) return content.blocks;
-		let stories = references.get(labels);
-		if (!stories) references.set(labels, (stories = new WeakMap()));
-		let blocks = stories.get(content);
-		if (!blocks) {
-			blocks = fillStoryPageReferences(content.blocks, labels, options.pageReferenceLanguage);
-			stories.set(content, blocks);
-		}
-		return blocks;
-	};
 	const heightOf = (
 		content: HeaderFooterContent,
 		widthPx: number,
@@ -103,14 +87,12 @@ export function createStoryMargins(
 		kind: 'headers' | 'footers',
 		distancePx: number,
 	): number => {
-		const blocks = referencedBlocks(content);
+		const format = sections[page.sectionIndex]?.pageNumbering?.format;
+		const blocks = pageReferences()?.(content.blocks, format) ?? content.blocks;
 		const sizePage = drawingSizePage(page, number);
 		const count = pageCount();
 		const values: PageFieldContext = {
-			page: formatNoteNumber(
-				displayed,
-				sections[page.sectionIndex]?.pageNumbering?.format ?? 'decimal',
-			),
+			page: formatNoteNumber(displayed, format),
 			pageNumber: displayed,
 			numPages: String(count ?? displayed),
 			sectionPages: String(count ?? displayed),

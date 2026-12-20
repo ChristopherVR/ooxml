@@ -239,14 +239,27 @@ export type FieldEvaluator = (
 	paragraph: Paragraph,
 ) => FieldUpdate | undefined;
 
-function paragraphWithResults(paragraph: Paragraph, evaluate: FieldEvaluator): Paragraph {
+/** Layout can show a result on the closing marker of a field that has no saved result slot. */
+export function paragraphWithResults(
+	paragraph: Paragraph,
+	evaluate: FieldEvaluator,
+	displayResultless = false,
+): Paragraph {
 	let runs: readonly TextRun[] = paragraph.runs;
 	// From the last field back, so an edit never moves the runs of a field still to be done.
 	const start = (field: FieldResultSpan) => field.runs[0] ?? field.insertAt;
-	for (const field of fieldResultSpans(runs).sort((a, b) => start(b) - start(a))) {
+	for (const field of fieldResultSpans(runs, { resultless: displayResultless }).sort(
+		(a, b) => start(b) - start(a),
+	)) {
 		const update = field.locked ? undefined : evaluate(field, paragraph);
-		if (update)
+		if (!update) continue;
+		if (field.resultless) {
+			const next = [...runs];
+			next[field.to] = { ...next[field.to]!, text: update.text };
+			runs = next;
+		} else {
 			runs = replaceFieldResult(runs, field, update.text, update.charFormat === true) ?? runs;
+		}
 	}
 	return runs === paragraph.runs ? paragraph : { ...paragraph, runs: [...runs] };
 }
@@ -255,13 +268,13 @@ function paragraphWithResults(paragraph: Paragraph, evaluate: FieldEvaluator): P
  * A table with its cells' results set, in the tables nested in a cell too (they are the cell's
  * source blocks; its own paragraphs are `paragraphs`). The table itself when nothing changed.
  */
-function tableWithResults(table: Table, evaluate: FieldEvaluator): Table {
+function tableWithResults(table: Table, update: (paragraph: Paragraph) => Paragraph): Table {
 	let changed = false;
 	const rows = table.rows.map((row) =>
 		row.map((cell) => {
-			const paragraphs = cell.paragraphs.map((item) => paragraphWithResults(item, evaluate));
+			const paragraphs = cell.paragraphs.map(update);
 			const sourceBlocks = cell.sourceBlocks?.map((item) =>
-				item.type === 'table' ? tableWithResults(item, evaluate) : item,
+				item.type === 'table' ? tableWithResults(item, update) : item,
 			);
 			if (
 				paragraphs.every((item, index) => item === cell.paragraphs[index]) &&
@@ -280,12 +293,40 @@ function tableWithResults(table: Table, evaluate: FieldEvaluator): Table {
  * Unchanged paragraphs and tables are returned as they are, so the writer keeps their XML.
  */
 export function withFieldResults(blocks: readonly Block[], evaluate: FieldEvaluator): Block[] {
+	return mapFieldParagraphs(blocks, (paragraph) => paragraphWithResults(paragraph, evaluate));
+}
+
+/** In a repeating header or footer, page fields inside text boxes also take the page's values. */
+export function mapStoryFields(
+	blocks: Block[],
+	update: (paragraph: Paragraph) => Paragraph,
+): Block[] {
+	return mapFieldParagraphs(blocks, (p) => {
+		const paragraph = update(p);
+		let runs = paragraph.runs;
+		for (const [index, run] of paragraph.runs.entries()) {
+			const content = run.image?.textBoxContent;
+			if (!run.image || !content) continue;
+			const nested = mapStoryFields(content.blocks, update);
+			if (nested === content.blocks) continue;
+			if (runs === paragraph.runs) runs = [...runs];
+			runs[index] = {
+				...run,
+				image: { ...run.image, textBoxContent: { ...content, blocks: nested } },
+			};
+		}
+		return runs === paragraph.runs ? paragraph : { ...paragraph, runs };
+	});
+}
+
+/** Retain unchanged tables and block lists so their XML and layout can be reused. */
+function mapFieldParagraphs(
+	blocks: readonly Block[],
+	update: (paragraph: Paragraph) => Paragraph,
+): Block[] {
 	let changed = false;
 	const next = blocks.map((block): Block => {
-		const updated =
-			block.type === 'paragraph'
-				? paragraphWithResults(block, evaluate)
-				: tableWithResults(block, evaluate);
+		const updated = block.type === 'paragraph' ? update(block) : tableWithResults(block, update);
 		changed ||= updated !== block;
 		return updated;
 	});

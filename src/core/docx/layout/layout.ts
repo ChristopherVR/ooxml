@@ -422,14 +422,14 @@ export function layoutDocumentModel(
 	const input = adaptDocumentModel(document, note, options, textBoxes, adaptCache, measurer);
 	// NUMPAGES in a header or footer starts from the count Word saved, then from pagination's.
 	let storyPageCount = savedStoryPageCount(projected.model);
-	let labels: ReadonlyMap<string, string> | undefined;
+	let references: ReturnType<typeof pageReferenceLabels> | undefined;
 	const storyMargins = createStoryMargins(
 		projected.model,
 		measurer,
 		options,
 		note,
 		() => storyPageCount,
-		() => labels,
+		() => references?.fillStory,
 	);
 	if (storyMargins) input.storyMargins = storyMargins;
 	const storyWrap = createStoryWrap(projected.model, measurer, options, note);
@@ -444,7 +444,7 @@ export function layoutDocumentModel(
 					document,
 					document.blocks,
 					now,
-					labels,
+					references?.labels,
 					pages,
 					options.clockDefaults,
 				),
@@ -476,11 +476,14 @@ export function layoutDocumentModel(
 		// A longer page label can move its target. Repeat only when a target's displayed page changes.
 		for (let pass = 0; targets.size && pass < 3; pass++) {
 			const next = pageReferenceLabels(document, targets, result, options.pageReferenceLanguage);
-			if (next.size === previous.size && [...next].every(([name, n]) => previous.get(name) === n))
+			if (
+				next.labels.size === previous.size &&
+				[...next.labels].every(([name, n]) => previous.get(name) === n)
+			)
 				break;
-			labels = next;
+			references = next;
 			result = paginate();
-			previous = next;
+			previous = next.labels;
 		}
 	}
 	return {

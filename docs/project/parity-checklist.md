@@ -1768,8 +1768,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       page, as measured in Word 16 with decimal and Roman page numbers. Both pagination and
       drawing use the display language (`layout/story-margins.test.ts`,
       `pdf-export/relative-page-references.test.ts`, `print-page-reference-language.test.ts`).
-- [ ] **P2** Resolve page references to targets in headers or footers and fields inside
-      header or footer text boxes.
+- [x] **P2** Resolve numeric and relative page references to bookmarks in headers and footers,
+      including fields and targets inside their text boxes. Word 16 uses the section's format
+      for page one and compares the six header and footer parts in story order. A bookmark
+      in a text box keeps its anchoring section's first page when the next section inherits
+      the box. See `pdf-export/relative-page-references.test.ts`,
+      `pdf-export/text-box-bookmark-fields.test.ts` and `print-page-reference-language.test.ts`.
 - [x] **P2** Word Print Layout refreshes body page references using the editor's display language,
       including when it changes on an open document. The Spanish editor shows localized relative
       references, with English retained for languages without verified words

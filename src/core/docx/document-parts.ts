@@ -22,6 +22,8 @@ import { relationshipsPartFor, resolvePartPath, type Relationship } from '../opc
 import { parseRawSections, type RawHeaderFooterRef } from './sections';
 import { parseFootnoteSeparators, parseNotesPart } from './notes';
 import { parseBlocksFromContainer } from './block-parser';
+import { resolveBookmarkAnchors } from './bookmark-anchors';
+import { blockBookmarkTargets } from './block-bookmarks';
 import type { DrawingContext } from './drawing';
 import {
 	documentPartPath,
@@ -106,6 +108,23 @@ function parseSettings(xml: string | undefined): SettingsInfo {
 	return parseSettingsFromRoot(parseReadOnly(xml).documentElement);
 }
 
+function parseHeaderFooter(
+	xml: string,
+	path: string,
+	context: DrawingContext | undefined,
+	sink: string[],
+): Block[] {
+	const root = parseReadOnly(xml).documentElement;
+	const blocks = withParseWarnings(sink, () =>
+		parseBlocksFromContainer(root, `${path.replace(/[^a-z0-9]+/gi, '')}-`, context),
+	);
+	// A relative page reference and its target can share a header or footer paragraph.
+	const starts = root.getElementsByTagNameNS('*', 'bookmarkStart');
+	if (starts.length)
+		resolveBookmarkAnchors(blocks, Array.from(starts), blockBookmarkTargets(blocks));
+	return blocks;
+}
+
 async function resolveSlots(
 	zip: JSZip,
 	relationships: Map<string, Relationship>,
@@ -125,10 +144,7 @@ async function resolveSlots(
 			const xml = await readPart(zip, path);
 			if (xml === undefined) continue;
 			const context = await partContext(zip, path, drawings);
-			const root = parseReadOnly(xml).documentElement;
-			blocks = withParseWarnings(sink, () =>
-				parseBlocksFromContainer(root, `${path.replace(/[^a-z0-9]+/gi, '')}-`, context),
-			);
+			blocks = parseHeaderFooter(xml, path, context, sink);
 			cache.set(path, blocks);
 		}
 		slots[ref.slot] = { blocks, partName: path };
@@ -217,11 +233,7 @@ export async function parseDocumentParts(
 	]);
 	for (const { path, xml, context } of slotReads) {
 		if (xml === undefined) continue;
-		const root = parseReadOnly(xml).documentElement;
-		const parsed = withParseWarnings(warnings, () =>
-			parseBlocksFromContainer(root, `${path.replace(/[^a-z0-9]+/gi, '')}-`, context),
-		);
-		cache.set(path, parsed);
+		cache.set(path, parseHeaderFooter(xml, path, context, warnings));
 	}
 	const sections: SectionProperties[] = [];
 	for (const { headerRefs, footerRefs, ...rest } of raw) {

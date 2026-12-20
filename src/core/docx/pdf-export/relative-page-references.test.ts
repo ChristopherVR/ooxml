@@ -39,6 +39,120 @@ async function pagesText(body: string, options: DocxPdfOptions = {}): Promise<st
 	return texts;
 }
 
+// Word 16.0.20625 uses one in the section's number format for header/footer bookmarks,
+// even when the first PAGE is B or iv. From the body a linked story uses its last section.
+it.each([true, false])(
+	'resolves header and footer targets across sections (linked=%s)',
+	async (linked) => {
+		const zip = new JSZip();
+		const r = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+		const slots = (id: string) =>
+			`<w:headerReference w:type="default" r:id="h${id}"/><w:footerReference w:type="default" r:id="f${id}"/>`;
+		const refs = (name: string) =>
+			field(`PAGEREF ${name}`, '9') + run(' ') + field(`PAGEREF ${name} \\p`, 'cached');
+		const marker = (id: number, name: string) =>
+			`<w:bookmarkStart w:id="${id}" w:name="${name}"/>${run(name)}<w:bookmarkEnd w:id="${id}"/>`;
+		const body = run('Body ') + refs('Head') + run(' to ') + refs('Foot');
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${W}" xmlns:r="${r}"><w:body>` +
+				`<w:p><w:pPr><w:sectPr>${slots('1')}<w:pgNumType w:fmt="upperLetter" w:start="2"/></w:sectPr></w:pPr>${body}</w:p>` +
+				`<w:p>${body}</w:p><w:sectPr>${linked ? '' : slots('2')}<w:pgNumType w:fmt="lowerRoman" w:start="4"/></w:sectPr></w:body></w:document>`,
+		);
+		const rels: string[] = [];
+		for (const [kind, tag, runs] of [
+			['header', 'hdr', marker(10, 'Head') + run(' ') + refs('head') + run(' to ') + refs('Foot')],
+			[
+				'footer',
+				'ftr',
+				run('Footer ') + refs('HEAD') + run(' to ') + refs('foot') + run(' ') + marker(11, 'Foot'),
+			],
+		] as const) {
+			for (const id of ['1', '2']) {
+				rels.push(
+					`<Relationship Id="${kind[0]}${id}" Type="${r}/${kind}" Target="${kind}${id}.xml"/>`,
+				);
+				zip.file(
+					`word/${kind}${id}.xml`,
+					`<w:${tag} xmlns:w="${W}"><w:p>${id === '1' ? runs : run('Other')}</w:p></w:${tag}>`,
+				);
+			}
+		}
+		zip.file(
+			'word/_rels/document.xml.rels',
+			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`,
+		);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const pdf = await openPdf((await exportDocxPdf(model, { measurer })).bytes);
+		expect(pdf.pageCount).toBe(2);
+		for (const index of [0, 1]) {
+			const text = (await pdf.page(index)).spans
+				.map((s) => s.text)
+				.join(' ')
+				.replace(/\s+/g, ' ');
+			const target = linked ? 'i' : 'A';
+			expect(text).toContain(`Body ${target} on page ${target} to ${target} on page ${target}`);
+			if (index === 1 && !linked) expect(text).toContain('Other');
+			else {
+				const one = index === 0 ? 'A' : 'i';
+				expect(text).toContain(`Head ${one} above to ${one} below`);
+				expect(text).toContain(`Footer ${one} above to ${one} below Foot`);
+			}
+		}
+	},
+);
+
+// In Word 16.0.20625 each of the six stories referenced all six bookmarks. Even the
+// first-page header sees the default footer as "above", despite their printed order.
+it('uses Word story order for relative page references between headers and footers', async () => {
+	const model = createDocument();
+	model.blocks = [1, 2, 3].map((n) => ({
+		type: 'paragraph',
+		id: `p${n}`,
+		pageBreakBefore: n > 1,
+		runs: [{ text: `Page ${n}` }],
+	}));
+	model.evenAndOddHeaders = true;
+	const names = ['HE', 'HD', 'HF', 'FE', 'FD', 'FF'];
+	const story = (id: string) => ({
+		blocks: [
+			{
+				type: 'paragraph' as const,
+				id,
+				bookmarks: [id],
+				runs: [
+					{ text: id },
+					...names.flatMap((name) => [
+						{ text: ' ' },
+						{ text: 'old', field: { instr: `PAGEREF ${name} \\p`, simple: true } },
+					]),
+				],
+			},
+		],
+	});
+	model.sections = sectionsOf(model).map((section) => ({
+		...section,
+		titlePage: true,
+		pageNumbering: { start: 4, format: 'lowerRoman' },
+		headers: { even: story('HE'), default: story('HD'), first: story('HF') },
+		footers: { even: story('FE'), default: story('FD'), first: story('FF') },
+	}));
+	const pdf = await openPdf((await exportDocxPdf(model, { measurer })).bytes);
+	const expected = [
+		['HF above above above above above below', 'FF above above above above above above'],
+		['HD above above below below below below', 'FD above above below above above below'],
+		['HE above below below below below below', 'FE above above below above below below'],
+	];
+	expect(pdf.pageCount).toBe(expected.length);
+	for (const [index, stories] of expected.entries()) {
+		const text = (await pdf.page(index)).spans
+			.map((s) => s.text)
+			.join(' ')
+			.replace(/\s+/g, ' ');
+		for (const line of stories) expect(text).toContain(line);
+	}
+});
+
 // Word 16.0.20625, three pages numbered iv to vi with a bookmark on each, all three
 // referenced by the repeating header and footer. Even on page v Word wrote "on page v".
 it.each([

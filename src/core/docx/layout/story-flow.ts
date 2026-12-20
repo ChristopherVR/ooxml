@@ -29,7 +29,7 @@ import type { LayoutReviewOptions } from './review-display';
 import { createTextBoxLayouts, type TextBoxLayouts } from './text-box-layout';
 import { refreshComputedFields } from '../computed-fields';
 import { fieldName } from '../field-runs';
-import { fieldResultSpans } from '../field-result-spans';
+import { fieldResultSpans, mapStoryFields } from '../field-result-spans';
 import { fieldResultLanguage } from '../run-language';
 import { NO_TWIPS, twipsToPx } from './units';
 import { textBoxGrids } from './text-box-grid';
@@ -37,11 +37,7 @@ import { applyDocumentGrid } from './document-grid';
 import { footerWrapExclusions } from './footer-wrap';
 import { footerFloatingTables } from './footer-floating-tables';
 import { compatibilityProfile } from '../compatibility';
-import {
-	fillStoryPageReferences,
-	pageReferenceLabels,
-	pageReferenceTargets,
-} from './page-references';
+import { pageReferenceLabels, pageReferenceTargets } from './page-references';
 
 const DEFAULT_DISTANCE_PX = 48;
 
@@ -321,7 +317,7 @@ export function fillFields(
 	values: PageFieldContext,
 	model: DocumentModel,
 ): Block[] {
-	const paragraph = (p: Extract<Block, { type: 'paragraph' }>) => {
+	return mapStoryFields(blocks, (p) => {
 		const paragraphValues: PageFieldContext = {
 			...values,
 			languageOf: (run) =>
@@ -364,37 +360,8 @@ export function fillFields(
 				changed = true;
 			}
 		}
-		// A text box's paragraphs show the page's field values too.
-		for (const [index, run] of runs.entries()) {
-			const content = run.image?.textBoxContent;
-			if (!run.image || !content) continue;
-			const blocks = fillFields(content.blocks, values, model);
-			if (blocks === content.blocks) continue;
-			runs[index] = { ...run, image: { ...run.image, textBoxContent: { ...content, blocks } } };
-			changed = true;
-		}
 		return changed ? { ...p, runs } : p;
-	};
-	let changed = false;
-	const filled = blocks.map((block) => {
-		if (block.type === 'paragraph') {
-			const next = paragraph(block);
-			changed ||= next !== block;
-			return next;
-		}
-		let changedTable = false;
-		const rows = block.rows.map((row) =>
-			row.map((cell) => {
-				const paragraphs = cell.paragraphs.map(paragraph);
-				if (paragraphs.every((p, index) => p === cell.paragraphs[index])) return cell;
-				changedTable = true;
-				return { ...cell, paragraphs };
-			}),
-		);
-		changed ||= changedTable;
-		return changedTable ? { ...block, rows } : block;
 	});
-	return changed ? filled : blocks;
 }
 
 /** Resolves stories on demand. Repeat stories without changing field results reuse their layout. */
@@ -412,10 +379,15 @@ export function createPageStories(
 	const styleRefs = pageStyleRefs(model, pages);
 	const cache = new WeakMap<Block[], Map<string, ReturnType<typeof flowStory>>>();
 	const targets = options.refreshPageReferences ? pageReferenceTargets(model, true) : undefined;
-	const labels = targets?.size
-		? pageReferenceLabels(model, targets, { pages, approximations: [] }, undefined, true)
+	const fillStory = targets?.size
+		? pageReferenceLabels(
+				model,
+				targets,
+				{ pages, approximations: [] },
+				options.pageReferenceLanguage,
+				true,
+			).fillStory
 		: undefined;
-	const storyReferences = new WeakMap<Block[], Block[]>();
 	return (
 		index: number,
 		page = pages[index],
@@ -438,11 +410,7 @@ export function createPageStories(
 			const content = headerFooterForPage(model, page, pageNumber, `${kind}s`);
 			if (!content) continue;
 			const blocks = styleRefs.content(content, index).blocks;
-			let referenced = storyReferences.get(blocks);
-			if (!referenced) {
-				referenced = fillStoryPageReferences(blocks, labels, options.pageReferenceLanguage);
-				storyReferences.set(blocks, referenced);
-			}
+			const referenced = fillStory?.(blocks, section?.pageNumbering?.format) ?? blocks;
 			const source = fillFields(referenced, values, model);
 			const distance =
 				kind === 'header' ? section?.headerDistanceTwips : section?.footerDistanceTwips;
