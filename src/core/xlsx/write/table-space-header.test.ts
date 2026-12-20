@@ -5,7 +5,9 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { getCell, putCell } from '../cells';
+import { createEditSession } from '../edit/index';
 import { loadXlsx } from '../read/index';
+import { subtotalFormula } from '../table-totals';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from './index';
 
@@ -52,6 +54,32 @@ describe('a table header cell that is only spaces', () => {
 		const again = await loadXlsx(await saveXlsx(wb));
 		expect(getCell(again.sheets[0]!, 0, 0)?.value).toBe(' ');
 		expect(getCell(again.sheets[0]!, 0, 1)?.value).toBe('  ');
+	});
+
+	it('totals only its own column through a save', async () => {
+		// Rows: header, 2 | 10, 3 | 20, totals. A single-bracket `Table1[ ]` reads as the whole table.
+		const wb = book(' ');
+		const sh = wb.sheets[0]!;
+		putCell(sh, 1, 0, { value: 2 });
+		putCell(sh, 1, 1, { value: 10 });
+		putCell(sh, 2, 0, { value: 3 });
+		putCell(sh, 2, 1, { value: 20 });
+		const table = sh.tables[0]!;
+		table.range = { start: { row: 0, col: 0 }, end: { row: 3, col: 2 } };
+		table.totalsRow = true;
+		table.columns[0]!.totalsRowFunction = 'sum';
+		table.columns[1]!.totalsRowFunction = 'sum';
+		const again = await loadXlsx(await saveXlsx(wb));
+		expect(getCell(again.sheets[0]!, 3, 0)?.formula).toBe('SUBTOTAL(109,Table1[[ ]])');
+		createEditSession(again, { historyLimit: 0 }).calc.recalculateAll();
+		expect(getCell(again.sheets[0]!, 3, 0)?.value).toBe(5);
+		expect(getCell(again.sheets[0]!, 3, 1)?.value).toBe(30);
+	});
+
+	it('names such a column in double brackets wherever a total is built', () => {
+		expect(subtotalFormula('sum', 'Table1', ' ')).toBe('SUBTOTAL(109,Table1[[ ]])');
+		expect(subtotalFormula('sum', 'Table1', '  ')).toBe('SUBTOTAL(109,Table1[[  ]])');
+		expect(subtotalFormula('sum', 'Table1', 'Plan')).toBe('SUBTOTAL(109,Table1[Plan])');
 	});
 
 	it('still names an empty header cell ColumnN, as Excel does', async () => {
