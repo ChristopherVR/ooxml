@@ -170,6 +170,18 @@ describe('tabs, brackets and braces', () => {
 		expect(points(set[1]!.d).some(([x, y]) => x < 0.01 && Math.abs(y - 50) < 0.01)).toBe(true);
 	});
 
+	it.each(['leftBrace', 'rightBrace', 'leftBracket', 'rightBracket', 'bracePair', 'bracketPair'])(
+		'%s is a closed filled path (not stroked) plus an open, unfilled outline',
+		(name) => {
+			const [fill, outline] = paths(name);
+			expect(paths(name)).toHaveLength(2);
+			expect(fill!.stroke).toBe(false);
+			expect(fill!.d).toMatch(/Z\s*$/);
+			expect(outline!.fill).toBe('none');
+			expect(outline!.d).not.toMatch(/Z/i);
+		},
+	);
+
 	it('rightBrace has its tip on the right edge at mid height', () => {
 		expect(
 			points(paths('rightBrace')[1]!.d).some(([x, y]) => x > 199.99 && Math.abs(y - 50) < 0.01),
