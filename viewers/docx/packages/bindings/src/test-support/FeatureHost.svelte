@@ -24,5 +24,5 @@
   }));
 </script>
 {#if current.show}
-  <WordEditor bind:this={editor} theme={current.theme} locale={current.locale} documentModel={current.documentModel} collaboration={current.collaboration} />
+  <WordEditor bind:this={editor} theme={current.theme} locale={current.locale} clockDefaults={current.clockDefaults} documentModel={current.documentModel} collaboration={current.collaboration} />
 {/if}

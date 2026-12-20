@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
+import type { DocxEditorElement } from '../../viewers/docx/packages/web-component/src';
 import { fileInput } from './helpers';
 import { WORD_NS as w } from './field-fixtures';
 
@@ -8,7 +9,7 @@ const field = (instr: string, result: string) =>
 const text = (value: string) => `<w:r><w:t xml:space="preserve">${value}</w:t></w:r>`;
 
 /** A year field saved as 1999, a body PAGE field saved as 7, and a field hyperlink. */
-async function fieldsDocx(): Promise<Buffer> {
+async function fieldsDocx(extra = ''): Promise<Buffer> {
 	const zip = new JSZip();
 	zip.file(
 		'[Content_Types].xml',
@@ -20,19 +21,19 @@ async function fieldsDocx(): Promise<Buffer> {
 	);
 	zip.file(
 		'word/document.xml',
-		`<w:document xmlns:w="${w}"><w:body><w:p>${text('Year ')}${field('DATE \\@ "yyyy"', '1999')}${text(' page ')}${field('PAGE', '7')}${text(' see ')}${field('HYPERLINK "https://example.com/"', 'the site')}</w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:body></w:document>`,
+		`<w:document xmlns:w="${w}"><w:body><w:p>${text('Year ')}${field('DATE \\@ "yyyy"', '1999')}${text(' page ')}${field('PAGE', '7')}${text(' see ')}${field('HYPERLINK "https://example.com/"', 'the site')}${extra}</w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:body></w:document>`,
 	);
 	return zip.generateAsync({ type: 'nodebuffer' });
 }
 
-async function open(page: Page, framework: string) {
+async function open(page: Page, framework: string, extra = '') {
 	await page.goto(`/?framework=${framework}`);
 	await (
 		await fileInput(page)
 	).setInputFiles({
 		name: 'fields.docx',
 		mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-		buffer: await fieldsDocx(),
+		buffer: await fieldsDocx(extra),
 	});
 	const editor = page.locator('docx-editor');
 	await expect(editor.locator('.ProseMirror')).toContainText('Year 1999 page 7 see the site');
@@ -92,3 +93,34 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		);
 		await expect(body).toContainText(`Year ${new Date().getFullYear()} page 1`);
 	});
+
+test.describe('host clock formats', () => {
+	test.use({ timezoneId: 'UTC' });
+	for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'])
+		test(
+			framework + ': Print Layout and F9 use the same host picture for a bare TIME',
+			async ({ page }) => {
+				await page.clock.setFixedTime(new Date('2026-02-03T16:05:00Z'));
+				const editor = await open(page, framework, text(' Time ') + field('TIME', 'saved'));
+				await editor.evaluate((element) => {
+					(element as DocxEditorElement).clockDefaults = { date: 'dd/MM/yyyy', time: 'HH.mm' };
+				});
+				const body = editor.locator('.ProseMirror');
+				await expect(body).toContainText('Time saved');
+				await body.getByText('saved').click();
+				await page.keyboard.press('F9');
+				await expect(body).toContainText('Time 16.05');
+				await expect(body).toContainText('Year 1999');
+				await editor.getByRole('tab', { name: 'View', exact: true }).click();
+				await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
+				const sheet = editor.locator('.dve-print-page').first();
+				await expect(sheet).toContainText('Year 2026');
+				await expect(sheet).toContainText('Time 16.05');
+				await editor.evaluate((element) => {
+					(element as DocxEditorElement).clockDefaults = undefined;
+				});
+				await expect(sheet).toContainText('Time 4:05 PM');
+				await expect(body).toContainText('Time 16.05');
+			},
+		);
+});

@@ -118,6 +118,9 @@ export const solidHost: MountHost = (node, initial) => {
 						get locale() {
 							return props().locale;
 						},
+						get clockDefaults() {
+							return props().clockDefaults;
+						},
 						get documentModel() {
 							return props().documentModel;
 						},

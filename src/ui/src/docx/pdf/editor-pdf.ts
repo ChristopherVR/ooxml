@@ -52,6 +52,7 @@ export async function editorPdf(
 			);
 	return exportDocxPdf(model, {
 		decodePicture: decodePictureInBrowser,
+		...core.fieldOptions,
 		...rest,
 		...(range ? { pages: range } : {}),
 		fonts,

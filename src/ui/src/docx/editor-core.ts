@@ -25,7 +25,7 @@ import type { RibbonAddInTab } from '../ribbon/add-in-tabs';
 import { FormatDialogs } from './format-dialogs';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import type { DocumentModel } from 'ooxml-core/docx';
+import type { ClockFieldDefaults, DocumentModel } from 'ooxml-core/docx';
 import { inspectorActions } from './document-inspector-apply';
 import { createDocument } from 'ooxml-core/docx';
 import type { loadDocument } from 'ooxml-core/docx/load';
@@ -254,6 +254,14 @@ export class EditorCore {
 		this.reportReadOnly();
 	}
 	locale: EditorLocale = 'en';
+	clockDefaults: ClockFieldDefaults | undefined;
+	/** The same field settings for Print Layout, mail merge preview and PDF export. */
+	get fieldOptions() {
+		return {
+			pageReferenceLanguage: this.locale,
+			...(this.clockDefaults && { clockDefaults: this.clockDefaults }),
+		};
+	}
 	reviewAuthor = 'Author';
 	theme: EditorThemeMode = 'auto';
 	themeColors?: Partial<EditorTheme> | undefined;
@@ -320,6 +328,7 @@ export class EditorCore {
 			reportError: (error) => emit(element, 'document-error', error),
 			refresh: () => this.refreshControls(),
 			relayout: () => this.pages.relayout(),
+			clockDefaults: () => this.clockDefaults,
 			fileName: () => {
 				const name = this.shell.chrome?.fileName;
 				return name && name !== DEFAULT_FILE_NAME ? name : undefined;

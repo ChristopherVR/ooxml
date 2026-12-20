@@ -19,11 +19,27 @@ class LoadedFace {
 	load = () => Promise.resolve(this);
 }
 
-describe('<docx-editor> PDF export fonts', () => {
+describe('<docx-editor> PDF export defaults', () => {
 	afterEach(() => {
 		document.body.replaceChildren();
 		vi.unstubAllGlobals();
 		exportDocxPdf.mockClear();
+	});
+
+	it('uses the editor field settings unless a PDF export overrides them', async () => {
+		const editor = document.createElement('docx-editor') as DocxEditorElement;
+		editor.locale = 'es-MX';
+		editor.clockDefaults = { time: 'HH:mm' };
+		document.body.append(editor);
+		await editor.exportPdf();
+		expect(exportDocxPdf.mock.calls[0]![1]).toMatchObject({
+			pageReferenceLanguage: 'es',
+			clockDefaults: { time: 'HH:mm' },
+		});
+		const options = { pageReferenceLanguage: 'it', clockDefaults: { date: 'd/M/yyyy' } };
+		await editor.exportPdf(options);
+		expect(exportDocxPdf.mock.calls[1]![1]).toMatchObject(options);
+		expect(editor.clockDefaults).toEqual({ time: 'HH:mm' });
 	});
 
 	it('embeds the host fonts the editor measured with; an explicit list wins', async () => {

@@ -7,7 +7,11 @@ import {
 	type DocumentModel,
 	type FieldPageLookup,
 } from 'ooxml-core/docx';
-import { fieldPageLookup, layoutDocumentModel } from 'ooxml-core/docx/layout';
+import {
+	fieldPageLookup,
+	layoutDocumentModel,
+	type LayoutReviewOptions,
+} from 'ooxml-core/docx/layout';
 import { editorFields, loadWordReferences, type EditorField } from 'ooxml-core/docx/ui';
 import { createCanvasMeasurer } from './canvas-measurer';
 import { refreshFieldResults } from './field-update';
@@ -46,13 +50,13 @@ function hasReferences(doc: Node): boolean {
 }
 
 /** The pages of `model`, laid out once and only when a field asks for one. */
-function lazyPagination(model: () => DocumentModel) {
+function lazyPagination(model: () => DocumentModel, options: LayoutReviewOptions) {
 	let laid: { numbers: Map<string, string>; lookup: FieldPageLookup } | undefined;
 	const get = () => {
 		if (laid) return laid;
 		const current = model();
 		const measurer = createCanvasMeasurer();
-		const result = layoutDocumentModel(current, measurer);
+		const result = layoutDocumentModel(current, measurer, options);
 		return (laid = {
 			numbers: blockPageNumbers(current, measurer, result),
 			lookup: fieldPageLookup(current, result),
@@ -75,7 +79,7 @@ function lazyPagination(model: () => DocumentModel) {
  */
 export async function updateBodyFields(
 	view: EditorView,
-	host: Pick<InsertControllerHost, 'view' | 'model' | 'reportError' | 'fileName'>,
+	host: Pick<InsertControllerHost, 'view' | 'model' | 'reportError' | 'fileName' | 'clockDefaults'>,
 	locale: EditorLocale,
 	fields?: readonly EditorField[],
 ): Promise<void> {
@@ -109,11 +113,13 @@ export async function updateBodyFields(
 			model = docToModel(tr.doc, model, checkpoint);
 			checkpoint = tr.doc;
 		};
-		const { pageOf, pages } = lazyPagination(() => model);
+		const clockDefaults = host.clockDefaults?.();
+		const clock = { now: new Date(), ...(clockDefaults && { clockDefaults }) };
+		const { pageOf, pages } = lazyPagination(() => model, clock);
 		const fileName = host.fileName?.();
 		refreshFieldResults(tr, pageOf, false, model, {
 			pages,
-			now: new Date(),
+			...clock,
 			...(pictures && { numberPicture: pictures }),
 			...(tables && { tableReferences: tables }),
 			...(fileName && { fileName }),

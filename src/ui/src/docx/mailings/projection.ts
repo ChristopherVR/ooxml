@@ -53,7 +53,7 @@ export class MailingsProjection {
 			undefined,
 			() => core.reviewDisplayMode,
 			undefined,
-			() => ({ pageReferenceLanguage: core.locale }),
+			() => core.fieldOptions,
 		);
 		this.layout.element.dataset.mergeProjection = '';
 		this.layout.setActive(true);

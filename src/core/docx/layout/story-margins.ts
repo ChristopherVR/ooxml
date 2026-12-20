@@ -75,6 +75,9 @@ export function createStoryMargins(
 		cache = new WeakMap();
 		storyHeightCaches.set(measurer, cache);
 	}
+	// Only reuse recalculated results within this pagination. A later pass in the same
+	// session can have a different clock time or picture even on the same numbered page.
+	const fieldHeights = new WeakMap<Block[], Map<string, number>>();
 	const references = new WeakMap<
 		ReadonlyMap<string, string>,
 		WeakMap<HeaderFooterContent, Block[]>
@@ -101,8 +104,6 @@ export function createStoryMargins(
 		distancePx: number,
 	): number => {
 		const blocks = referencedBlocks(content);
-		let heights = cache!.get(blocks);
-		if (!heights) cache!.set(blocks, (heights = new Map()));
 		const sizePage = drawingSizePage(page, number);
 		const count = pageCount();
 		const values: PageFieldContext = {
@@ -114,8 +115,12 @@ export function createStoryMargins(
 			numPages: String(count ?? displayed),
 			sectionPages: String(count ?? displayed),
 			...(options.now ? { now: options.now } : {}),
+			...(options.clockDefaults && { clockDefaults: options.clockDefaults }),
 		};
 		const filled = fillFields(blocks, values, model);
+		const store = filled === blocks ? cache! : fieldHeights;
+		let heights = store.get(blocks);
+		if (!heights) store.set(blocks, (heights = new Map()));
 		const fields = filled === blocks ? '' : `:${values.page}:${values.numPages}`;
 		const key = `${drawingSizeKey(sizePage)}:${kind}:${distancePx}${fields}`;
 		const cached = heights.get(key);

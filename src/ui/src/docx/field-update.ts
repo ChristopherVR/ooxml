@@ -11,6 +11,7 @@ import {
 	parseStyleReference,
 	styleRefSource,
 	withFieldCodeFormatting,
+	type ClockFieldDefaults,
 	type DocumentModel,
 	type FieldPageLookup,
 	type FormulaReferences,
@@ -383,6 +384,7 @@ export interface FieldUpdateOptions {
 	pages?: FieldPageLookup;
 	/** DATE and TIME results: the time of the update. */
 	now?: Date;
+	clockDefaults?: ClockFieldDefaults;
 	/** Update only the fields whose results lie in these ranges (positions when called). */
 	ranges?: readonly { from: number; to: number }[];
 	/** Formats the `\#` number pictures of formulas (the mail merge's `formatMergeNumber`). */
@@ -423,6 +425,7 @@ function refreshPass(
 					explicitUpdate: true,
 					...(scope.pages && { pages: scope.pages }),
 					...(scope.now && { now: scope.now }),
+					...(scope.clockDefaults && { clockDefaults: scope.clockDefaults }),
 					...(scope.numberPicture && { numberPicture: scope.numberPicture }),
 					...(scope.tableReferences && { tableReferences: scope.tableReferences }),
 					...(scope.fileName && { fileName: scope.fileName }),

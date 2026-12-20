@@ -46,7 +46,7 @@ import type { SurfaceHostActions } from './building-blocks-actions';
 import type { GoogleFontsOption } from 'ooxml-core/text';
 import { refreshDocxWebfonts } from './docx-webfonts';
 import type { HostFontsOption } from '../fonts/host-fonts';
-import type { DocxLoadLimits } from 'ooxml-core/docx';
+import type { ClockFieldDefaults, DocxLoadLimits } from 'ooxml-core/docx';
 import type { ReadAloudOptions } from './read-aloud-session';
 import type { MailMergeDataSource } from 'ooxml-core/docx/mail-merge';
 import type { MailMergeEmailProvider } from './mailings/email-provider';
@@ -170,6 +170,21 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	set fonts(value: HostFontsOption) {
 		this.core.fontsOption = value ?? undefined;
 		void this.core.hostFonts.set(value);
+	}
+	/** Host date and time pictures for fields without an explicit picture. */
+	get clockDefaults(): ClockFieldDefaults | undefined {
+		return this.core.clockDefaults;
+	}
+	set clockDefaults(value: ClockFieldDefaults | undefined) {
+		const previous = this.core.clockDefaults;
+		if (
+			previous?.date === value?.date &&
+			previous?.time === value?.time &&
+			previous?.language === value?.language
+		)
+			return;
+		this.core.clockDefaults = value && { ...value };
+		this.core.pages.relayout();
 	}
 	get loading(): boolean {
 		return this.core.loading;

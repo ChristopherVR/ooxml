@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { loadDocx } from '../index';
 import { createFakeMeasurer } from './measure';
 import { layoutDocumentModel } from './layout';
+import { createLayoutSession } from './layout-session';
 import type { LayoutPageBox } from './result';
 import { savedStoryPageCount } from './story-margins';
 
@@ -46,6 +47,22 @@ async function load(fields: string) {
 }
 
 const paragraphsOn = (pages: LayoutPageBox[]) => pages.map((p) => p.columns[0]?.blocks.length ?? 0);
+
+it('remeasures a footer when its clock picture or result changes in one layout session', async () => {
+	const model = await load(field('TIME', '1'));
+	const session = createLayoutSession(measurer, { incremental: true });
+	const pages = (time: string, hours = 8) =>
+		session.layoutDocumentModel(model, {
+			now: new Date(2026, 11, 20, hours, 5),
+			clockDefaults: { time },
+		}).pages;
+	const short = pages('H');
+	const wide = pages('HH:mm');
+	expect(wide[0]!.marginBottomPx).toBeGreaterThan(short[0]!.marginBottomPx);
+	expect(paragraphsOn(wide)[0]).toBeLessThan(paragraphsOn(short)[0]!);
+	expect(pages('H', 14)[0]!.marginBottomPx).toBeGreaterThan(short[0]!.marginBottomPx);
+	expect(paragraphsOn(pages('H'))).toEqual(paragraphsOn(short));
+});
 
 it('reserves the footer height that each page number gives, as Word does', async () => {
 	// The saved result "1" fits beside the text; from page 10 on, the number wraps.

@@ -82,7 +82,7 @@ export function createPrintLayoutController(
 	isEditing: () => boolean = () => false,
 	getFieldOptions: () => Pick<
 		LayoutReviewOptions,
-		'fieldCodes' | 'pageReferenceLanguage'
+		'fieldCodes' | 'pageReferenceLanguage' | 'clockDefaults'
 	> = () => ({}),
 ): PrintLayoutController {
 	let measurer = createCanvasMeasurer();
@@ -167,11 +167,13 @@ export function createPrintLayoutController(
 		const projected = reviewDocumentFormatting(model, mode);
 		model = projected.model;
 		const { fieldCodes, ...fieldOptions } = getFieldOptions();
+		const now = new Date();
 		const storyOptions = {
 			...fieldOptions,
 			...(dictionary && { englishHyphenation: dictionary }),
 		};
 		result = session.layoutDocumentModel(model, {
+			now,
 			reviewDisplayMode: mode,
 			reviewProjected: true,
 			refreshPageReferences: true,
@@ -226,7 +228,7 @@ export function createPrintLayoutController(
 			onPageRender: createPageDecorator(
 				model,
 				pages,
-				new Date(),
+				now,
 				pictureUrl,
 				mode,
 				measurer,

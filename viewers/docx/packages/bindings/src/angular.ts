@@ -12,7 +12,7 @@ import {
 	type OnChanges,
 	type OnDestroy,
 } from '@angular/core';
-import type { DocumentModel, DocxLoadLimits } from 'docx-core';
+import type { ClockFieldDefaults, DocumentModel, DocxLoadLimits } from 'docx-core';
 import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
 import type { signature } from 'ooxml-core/opc';
 type PackageSigner = signature.PackageSigner;
@@ -110,6 +110,7 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Input() buildingBlocksStore?: WordBuildingBlocksStore | null;
 	@Input() documentSigner?: PackageSigner | null;
 	@Input() fonts?: HostFontsOption;
+	@Input() clockDefaults?: ClockFieldDefaults;
 	@Input() limits?: DocxLoadLimits;
 	@Input() customization?: WordCustomization | null;
 	@Output() documentChange = new EventEmitter<DocumentModel>();

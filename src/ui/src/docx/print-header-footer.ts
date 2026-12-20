@@ -92,7 +92,10 @@ export function createPageDecorator(
 	pictureUrl: PictureUrl | undefined,
 	reviewDisplayMode: ReviewDisplayMode,
 	measurer: TextMeasurer,
-	options: Pick<LayoutReviewOptions, 'englishHyphenation' | 'pageReferenceLanguage'> = {},
+	options: Pick<
+		LayoutReviewOptions,
+		'englishHyphenation' | 'pageReferenceLanguage' | 'clockDefaults'
+	> = {},
 ) {
 	const numbers = pageNumberValues(model, pages);
 	const stories = createPageStories(

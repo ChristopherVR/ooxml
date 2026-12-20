@@ -1,5 +1,5 @@
 import type { MaybeRefOrGetter, PropType, Ref } from 'vue';
-import type { DocumentModel, DocxLoadLimits } from 'docx-core';
+import type { ClockFieldDefaults, DocumentModel, DocxLoadLimits } from 'docx-core';
 import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
 import type { signature } from 'ooxml-core/opc';
 type PackageSigner = signature.PackageSigner;
@@ -73,6 +73,7 @@ export const WordEditor = withOfficeDefaults(
 			buildingBlocksStore: Object as PropType<WordBuildingBlocksStore | null>,
 			documentSigner: Object as PropType<PackageSigner | null>,
 			fonts: Array as PropType<HostFontsOption>,
+			clockDefaults: Object as PropType<ClockFieldDefaults>,
 			limits: Object as PropType<DocxLoadLimits>,
 			customization: Object as PropType<WordCustomization | null>,
 		} satisfies Record<EditorPropKey, unknown>,

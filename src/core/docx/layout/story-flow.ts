@@ -404,7 +404,7 @@ export function createPageStories(
 	measurer: TextMeasurer,
 	options: LayoutReviewOptions = {},
 	note: (message: string) => void = () => {},
-	now = new Date(),
+	now = options.now ?? new Date(),
 ) {
 	const model = refreshComputedFields(document);
 	const numbers = pageNumberValues(model, pages);

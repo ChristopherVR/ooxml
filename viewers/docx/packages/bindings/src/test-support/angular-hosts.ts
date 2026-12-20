@@ -28,6 +28,7 @@ const template = (selector: string) => `@if (props().show) {
 	<${selector}
 		[theme]="props().theme"
 		[locale]="props().locale"
+		[clockDefaults]="props().clockDefaults"
 		[documentModel]="props().documentModel"
 		[collaboration]="props().collaboration"
 	/>

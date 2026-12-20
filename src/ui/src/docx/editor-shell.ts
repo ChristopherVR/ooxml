@@ -227,7 +227,7 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 		() => core.pages.viewMode === 'print',
 		() => {
 			const fieldCodes = fieldCodeDisplay(core.view?.state);
-			return { pageReferenceLanguage: core.locale, ...(fieldCodes && { fieldCodes }) };
+			return { ...core.fieldOptions, ...(fieldCodes && { fieldCodes }) };
 		},
 	);
 

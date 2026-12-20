@@ -1,7 +1,7 @@
 // One host application per framework around the real `WordEditor`, driven the same way by every
 // feature test: it calls the collaboration and assistant hooks beside the editor, may sit below a
 // defaults provider, and unmounts and mounts the editor on demand.
-import type { DocumentModel } from 'docx-core';
+import type { ClockFieldDefaults, DocumentModel } from 'docx-core';
 import type {
 	DocxCollaborationOptions,
 	DocxEditorElement,
@@ -26,6 +26,7 @@ export interface HostProps {
 	defaults?: OfficeDefaults | undefined;
 	theme?: EditorThemeMode | undefined;
 	locale?: string | undefined;
+	clockDefaults?: ClockFieldDefaults | undefined;
 	documentModel?: DocumentModel | undefined;
 	collaboration?: DocxCollaborationOptions | null | undefined;
 	assistant?: EditorAssistantOptions | undefined;
@@ -103,6 +104,7 @@ export const webComponent: MountHost = (node, initial) => {
 			node.append(element);
 		}
 		if (element && 'collaboration' in props) element.collaboration = props.collaboration ?? null;
+		if (element && 'clockDefaults' in props) element.clockDefaults = props.clockDefaults;
 		if (element) for (const controller of [collaboration, assistant]) controller.follow(element);
 	};
 	draw();

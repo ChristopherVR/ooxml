@@ -17,7 +17,7 @@ import {
 	type AfterViewInit,
 	type OnDestroy,
 } from '@angular/core';
-import type { DocumentModel, DocxLoadLimits } from 'docx-core';
+import type { ClockFieldDefaults, DocumentModel, DocxLoadLimits } from 'docx-core';
 import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
 import type { signature } from 'ooxml-core/opc';
 import type {
@@ -109,6 +109,7 @@ export class WordEditorSignalsComponent implements AfterViewInit, OnDestroy {
 	@SignalInput() readonly buildingBlocksStore = input<WordBuildingBlocksStore | null>();
 	@SignalInput() readonly documentSigner = input<PackageSigner | null>();
 	@SignalInput() readonly fonts = input<HostFontsOption>();
+	@SignalInput() readonly clockDefaults = input<ClockFieldDefaults>();
 	@SignalInput() readonly limits = input<DocxLoadLimits>();
 	@SignalInput() readonly customization = input<WordCustomization | null>();
 

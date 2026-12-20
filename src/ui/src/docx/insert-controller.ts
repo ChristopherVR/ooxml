@@ -10,7 +10,12 @@ import { keymap } from 'prosemirror-keymap';
 import { INSERT_LINK_BINDING } from './binding-labels';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import type { DocumentModel, DrawingWrap, PendingMediaPart } from 'ooxml-core/docx';
+import type {
+	ClockFieldDefaults,
+	DocumentModel,
+	DrawingWrap,
+	PendingMediaPart,
+} from 'ooxml-core/docx';
 import { applyCharacterStyle } from './character-style-picker';
 import { createLinkDialog, type LinkDialog } from './link-dialog';
 import { createPictureDialog, type PictureDialog } from './picture-dialog';
@@ -86,6 +91,7 @@ export interface InsertControllerHost {
 	relayout?(): void;
 	/** The file's name as the host gave it, for FILENAME; undefined for an unnamed document. */
 	fileName?(): string | undefined;
+	clockDefaults?(): ClockFieldDefaults | undefined;
 	/** Shared media hosts allocate immutable room-wide names and publish bytes before insertion. */
 	newMediaPartName?(contentType: string): string;
 	stageMedia?(partName: string, part: PendingMediaPart): void;

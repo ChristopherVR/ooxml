@@ -64,6 +64,21 @@ const model = (text: string): DocumentModel => {
 const textOf = (editor: DocxEditorElement) =>
 	JSON.stringify(editor.documentModel?.blocks).match(/"text":"([^"]*)"/)?.[1];
 
+it.each(EVERYWHERE)(
+	'%s forwards and clears clock defaults on the same editor',
+	async (_, mount) => {
+		const clockDefaults = { language: 'en-GB', date: 'dd/MM/yyyy', time: 'HH:mm' };
+		const host = await start(mount, { clockDefaults });
+		const editor = editorOf();
+		expect(editor.clockDefaults).toEqual(clockDefaults);
+		await host.set({ clockDefaults: { time: 'H.mm' } });
+		expect(editor.clockDefaults).toEqual({ time: 'H.mm' });
+		await host.set({ clockDefaults: undefined });
+		expect(editorOf()).toBe(editor);
+		expect(editor.clockDefaults).toBeUndefined();
+	},
+);
+
 describe.each(EVERYWHERE)('collaboration in %s', (name, mount) => {
 	let rooms = 0;
 	const room = (): DocxCollaborationOptions => ({

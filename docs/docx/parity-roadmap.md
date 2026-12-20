@@ -50,6 +50,12 @@ centered arrays, default brackets and boxes. These structures can nest within ea
 Saving retains the field codes. Custom array spacing and alignment, nested overstrikes,
 mixed operand formatting and other switches remain limited.
 
+The editor's `clockDefaults` supplies DATE and TIME formats for Print Layout, Update Fields
+and PDF export. A field with its own picture keeps it. The editor and PDF export also
+refresh numeric and relative page references in headers and footers to body bookmarks.
+A relative reference names the target's page even when printed on that page. The display
+language controls these words, with English as the fallback.
+
 Text-only Word phonetic guides (`w:ruby`) stay together when editing the paragraph.
 The `editRubyText` API updates the reading or the base across styled runs. Print Layout
 and PDF honor the reading's raise and all five horizontal alignments, distributing

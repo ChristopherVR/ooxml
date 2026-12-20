@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { ribbonFile } from './test-support';
-import { afterEach, describe, expect, it } from 'vitest';
-import { createDocument, type TextRun } from 'ooxml-core/docx';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createDocument, sectionsOf, type TextRun } from 'ooxml-core/docx';
 import type { EditorView } from 'prosemirror-view';
 import { DocxEditorElement, registerDocxEditor } from './index';
 
 registerDocxEditor();
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+	document.body.replaceChildren();
+	vi.useRealTimers();
+});
 
 const field = (instr: string, cached: string): TextRun[] => [
 	{ text: '', fieldChar: 'begin' },
@@ -39,6 +42,45 @@ function mount(): DocxEditorElement {
 type Core = { updateFieldsBeforePrint(): Promise<void> };
 const text = (editor: DocxEditorElement) =>
 	(editor as unknown as { view: EditorView }).view.state.doc.textContent;
+
+it('keeps host clock pictures in sync across the page without changing the saved field results', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date(2026, 1, 3, 16, 5));
+	const editor = document.createElement('docx-editor') as DocxEditorElement;
+	editor.surfaceOnly = true;
+	editor.clockDefaults = { date: 'yyyy-MM-dd', time: 'HH.mm' };
+	const model = createDocument();
+	model.blocks = [
+		{
+			type: 'paragraph',
+			id: 'body',
+			runs: [...field('DATE', 'cached'), { text: ' ' }, ...field('TIME \\@ "HH:mm"', 'fixed')],
+		},
+	];
+	const story = (id: string) => ({
+		blocks: [{ type: 'paragraph' as const, id, runs: field('TIME', 'saved') }],
+	});
+	model.sections = sectionsOf(model).map((section) => ({
+		...section,
+		headers: { default: story('header') },
+		footers: { default: story('footer') },
+	}));
+	editor.documentModel = model;
+	document.body.append(editor);
+	expect(editor.getNavigationProps().onViewModeChange('print')).toBe(true);
+	const page = () => editor.shadowRoot!.querySelector('.dve-print-page')!;
+	const stories = () =>
+		['header', 'footer'].map((kind) => page().querySelector('.dve-print-' + kind)?.textContent);
+	expect(page().textContent).toContain('2026-02-03 16:05');
+	expect(stories()).toEqual(['16.05', '16.05']);
+	editor.clockDefaults = { date: 'dd/MM/yyyy', time: 'HH:mm' };
+	await expect.poll(() => page().textContent).toContain('03/02/2026 16:05');
+	expect(stories()).toEqual(['16:05', '16:05']);
+	editor.clockDefaults = undefined;
+	await expect.poll(stories).toEqual(['4:05 PM', '4:05 PM']);
+	expect(text(editor)).toBe('cached fixed');
+	expect(editor.dirty).toBe(false);
+});
 
 describe('File > Options > Display: Update fields before printing', () => {
 	it('updates the fields before printing and PDF export only when it is on', async () => {

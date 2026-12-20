@@ -34,7 +34,7 @@ import {
 } from 'docx-web-component';
 import type { signature } from 'ooxml-core/opc';
 type PackageSigner = signature.PackageSigner;
-import type { DocumentModel, DocxLoadLimits } from 'docx-core';
+import type { ClockFieldDefaults, DocumentModel, DocxLoadLimits } from 'docx-core';
 import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
 import {
 	sameHostFonts,
@@ -144,6 +144,8 @@ export interface EditorProps {
 	 * new array of the same entries is not a change. `null` or omitted registers none.
 	 */
 	fonts?: HostFontsOption | undefined;
+	/** Host DATE and TIME pictures for Print Layout, Update Fields and PDF export. */
+	clockDefaults?: ClockFieldDefaults | undefined;
 	/** Package limits for subsequent DOCX loads. */
 	limits?: DocxLoadLimits | undefined;
 	/**
@@ -287,6 +289,7 @@ export const EDITOR_PROP_KEYS = [
 	'buildingBlocksStore',
 	'documentSigner',
 	'fonts',
+	'clockDefaults',
 	'limits',
 	'customization',
 ] as const satisfies readonly (keyof EditorProps)[];
@@ -414,6 +417,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		},
 		// Before the document: faces the host supplies are in the font set when it is laid out.
 		fonts: { forward: 'changed', fallback: null, same: sameHostFonts },
+		clockDefaults: { forward: 'changed' },
 		limits: { forward: 'changed' },
 		collaboration: { forward: 'changed', fallback: null, initial: null },
 		documentModel: { forward: 'manual' },

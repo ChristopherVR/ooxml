@@ -2135,7 +2135,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Check the default DATE padding on a single-digit day and month in Word.
       Current pictures infer it from SAVEDATE. The long date shown by TIME for zh-HK
       and zh-MO also needs a single-digit sample.
-- [ ] **P2** Apply host `clockDefaults` to the editor's screen layout and Update Fields.
+- [x] **P2** The Word editor and all six bindings take `clockDefaults` for Print Layout,
+      Update Fields and PDF export. A change redraws the page and remeasures its headers and
+      footers. The saved field text stays intact until an update (`e2e/docx/field-commands.spec.ts`,
+      `src/ui/src/docx/field-print-update.test.ts`, `layout/story-margins.test.ts`).
 - [x] **P2** Display legacy EQ overstrikes with independently raised and lowered text, preserving
       instruction-run formatting. `tdf66401` matches the native PDF text with Arial Black supplied.
 - [x] **P2** Print Layout and PDF draw legacy EQ fractions, square and indexed roots,
