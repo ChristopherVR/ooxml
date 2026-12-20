@@ -30,6 +30,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Shared layer and every product
 
+- [x] **P2** The document command bar's More actions button announces its menu state, opens on
+      the first enabled action, and dismisses the menu on a second click or Escape. Chromium:
+      `e2e/a11y/keyboard.spec.ts`.
+
 - [x] **P2** On phones, Tab or Shift+Tab leaving the suite navigation drawer dismisses the overlay
       without taking focus away from the destination. The drawer stays open while using its
       workspace and storage popups. Escape closes the popup and returns focus to its button; a second

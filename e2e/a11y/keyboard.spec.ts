@@ -6,6 +6,7 @@
 import { SUITE, type SuiteProduct } from './support/contracts';
 import { dialogRun, focusStop, regionCycle, tabCycle } from './support/keyboard';
 import { gate } from './support/known';
+import { axTree, nodes } from './support/tree';
 import { expect, openHome, openSurface, test } from './support/suite';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -17,6 +18,27 @@ test.describe('Office popup keyboard exit', () => {
 		await page.locator('#create-row [data-create="docx"]').click();
 		await expect(page.getByRole('tab', { name: /Document 1\.docx/u })).toBeVisible();
 		await expect(page.locator('#status')).toHaveText(/^(?:Ready|Local|Saved)/u);
+	});
+
+	test('More actions exposes its open state and a second click dismisses it', async ({ page }) => {
+		const trigger = page.getByRole('button', { name: 'More actions', exact: true });
+		const menu = page.getByRole('menu', { name: 'More actions' });
+		const expanded = async () =>
+			nodes(await axTree(page), 'button', 'More actions')[0]?.properties.expanded;
+		await trigger.click();
+		await expect(menu).toBeVisible();
+		await expect(menu.getByRole('menuitem').first()).toBeFocused();
+		await trigger.click();
+		await expect(menu).toBeHidden();
+		await expect(trigger).toBeFocused();
+		await expect.poll(expanded).toBe(false);
+		await trigger.press('Enter');
+		await expect(menu).toBeVisible();
+		await expect.poll(expanded).toBe(true);
+		await page.keyboard.press('Escape');
+		await expect(menu).toBeHidden();
+		await expect(trigger).toBeFocused();
+		await expect.poll(expanded).toBe(false);
 	});
 
 	test('Tab closes document More actions and advances outside the popup', async ({ page }) => {

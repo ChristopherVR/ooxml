@@ -124,7 +124,8 @@ function mountMoreMenu() {
 		if (event.newState === 'closed' && menu.contains(document.activeElement))
 			more.focus({ preventScroll: true });
 	});
-	more.addEventListener('click', () => {
+	menu.addEventListener('beforetoggle', (event) => {
+		if (event.newState !== 'open') return;
 		// Commands the bar shows (Save in Simple view) stay on the bar; the rest are listed here.
 		const items = [...document.querySelectorAll('.document-commandbar [data-menu]')]
 			.filter((button) => !button.hidden && getComputedStyle(button).display === 'none')
@@ -143,7 +144,7 @@ function mountMoreMenu() {
 		menu.replaceChildren(...items);
 		const rect = more.getBoundingClientRect();
 		menu.style.inset = `${Math.round(rect.bottom + 4)}px ${Math.max(8, Math.round(window.innerWidth - rect.right))}px auto auto`;
-		menu.showPopover();
-		items[0]?.focus();
+		const first = items.find((item) => !item.disabled);
+		if (first) first.autofocus = true;
 	});
 }
