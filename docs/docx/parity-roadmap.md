@@ -60,7 +60,8 @@ Text-only Word phonetic guides (`w:ruby`) stay together when editing the paragra
 The `editRubyText` API updates the reading or the base across styled runs. Print Layout
 and PDF honor the reading's raise and all five horizontal alignments, distributing
 characters across the narrower tier when requested. Side readings (`rightVertical`)
-and guides with fields or drawings remain unsupported. Print Layout also combines
+appear to the right of the base, with upright kana and Bopomofo and clockwise Latin
+text. Guides with fields or drawings remain unsupported. Print Layout also combines
 and rotates East Asian runs, fits grouped text to a specified width and reserves
 space for emphasis marks.
 

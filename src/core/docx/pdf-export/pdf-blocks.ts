@@ -522,22 +522,30 @@ export function paintParagraph(
 				const { object } = fragment;
 				if (object.inlineText) {
 					const { hooks: _hooks, ...inlinePainter } = painter;
-					const rotated = object.inlineText.rotation === 270;
-					if (rotated) {
+					const rotation = object.inlineText.rotation;
+					if (rotation) {
 						page.save();
-						page.concat([0, -1, 1, 0, left, top + object.heightPx]);
+						page.concat(
+							cellTextFrameTransform({
+								rotation,
+								xPx: left,
+								yPx: top,
+								widthPx: object.widthPx,
+								heightPx: object.heightPx,
+							}),
+						);
 					}
 					for (const block of object.inlineText.blocks)
 						if (block.kind === 'paragraph')
 							paintParagraph(
 								inlinePainter,
 								block,
-								rotated ? 0 : left,
-								rotated ? 0 : top,
+								rotation ? 0 : left,
+								rotation ? 0 : top,
 								false,
 								true,
 							);
-					if (rotated) page.restore();
+					if (rotation) page.restore();
 					text.paragraphXPx = x;
 				} else {
 					const picture =

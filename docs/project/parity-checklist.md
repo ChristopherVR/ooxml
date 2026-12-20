@@ -2287,14 +2287,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** A text-only phonetic guide (`w:ruby`) occupies one editor position. Editing
       either tier with `editRubyText` retains the formatting of unchanged text. Adjacent
       typing, deletion, undo, save and reopen are covered in `docx/ruby.test.ts`. Print
-      Layout and PDF place the reading above the base. Tests use Word 16 PDF positions
+      Layout and PDF place horizontal readings above the base. Tests use Word 16 PDF positions
       for left, center, right, distributed letters and distributed spaces.
 - [x] **P1** Print Layout combines or rotates runs (`eastAsianLayout`), fits a group of
       runs to one width (`fitText`) and reserves room above or below the text for
       emphasis marks. See `docx/layout/east-asian.test.ts` for edit and reopen tests.
-- [ ] **P1** Lay out `rightVertical` readings beside the base, support non-text guide
-      content such as fields, and implement upright vertical text. Ordinary `tbRl` and
-      `btLr` table cells already rotate their paragraphs.
+- [x] **P1** Print Layout and PDF place text-only `rightVertical` readings to the
+      right of the base. Kana and Bopomofo stay upright, tone marks sit beside the
+      last letter and Latin text turns clockwise. See `docx/ruby.test.ts` and
+      `e2e/docx/vertical-ruby.spec.ts` for the Word 16 positions and browser tests.
+- [ ] **P1** Support guides containing fields or drawings and upright vertical
+      paragraphs. Ordinary `tbRl` and `btLr` table cells already rotate their paragraphs.
+- [ ] **P2** Refine Latin widths when a vertical reading uses a substitute for Yu
+      Mincho or SimSun. In 834 Word 16 samples the guide widths were within 0.24 pt,
+      but a Latin reading could start up to 2.89 pt away from Word's position.
 - [x] **P1** Picture bullets (`numPicBullet`): resolved (VML `imagedata` and `w:drawing`), drawn as
       the editor marker at the font size or the authored shape size, measured by the picture width
       in page layout, kept byte-identical on save, and creatable through Bullets > Picture bullet...

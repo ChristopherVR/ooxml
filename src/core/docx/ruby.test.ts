@@ -10,6 +10,7 @@ import { createFakeMeasurer } from './layout/measure';
 import type { TextRun } from './model';
 import { loadDocx } from './parse';
 import { exportDocxPdf } from './pdf-export';
+import { createEstimatedMeasurer } from './pdf-export/estimated-measurer';
 import { editRubyText, rubyRuns } from './ruby';
 import { saveDocx } from './save';
 import { expectParagraph } from './test-support/access';
@@ -22,8 +23,8 @@ import { parseXml, textContent } from './xml';
 const text = (value: string, size: number, format = '') =>
 	`<w:r><w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/><w:sz w:val="${size}"/>${format}</w:rPr><w:t>${value}</w:t></w:r>`;
 
-async function documentWithRuby(alignment: string, base: string, annotation: string) {
-	const body = `<w:p>${text('L', 24)}<w:r><w:ruby>
+async function documentWithRuby(alignment: string, base: string, annotation: string, outer = '') {
+	const body = `<w:p>${text('L', 24)}<w:r>${outer}<w:ruby>
 		<w:rubyPr><w:rubyAlign w:val="${alignment}"/><w:hps w:val="12"/><w:hpsRaise w:val="24"/>
 		<w:hpsBaseText w:val="24"/><w:lid w:val="ja-JP"/></w:rubyPr>
 		<w:rt>${annotation}</w:rt><w:rubyBase>${base}</w:rubyBase>
@@ -178,4 +179,92 @@ it('exports the distributed guide above its base in PDF', async () => {
 		expect(span.x - base.x).toBeCloseTo(3 + 9.6 * i, 1);
 		expect(base.y - span.y).toBeCloseTo(12, 1);
 	}
+});
+
+// Word 16.0.20625, compatibility mode 15. The outer run is 11 pt, base 12 pt, reading
+// 6 pt. Each offset is measured from the first base character's origin in the PDF.
+it.each([
+	['MS Mincho', '本', 'あああ', 18.96, 12.0, -8.16],
+	['Yu Mincho', '東京', 'とうきょう', 32.04, 24.24, -13.92],
+	['Microsoft JhengHei', '學', 'ㄒㄩㄝˊ', 21.48, 13.32, -7.92],
+	['MingLiU', '學', 'ㄒㄩㄝˇ', 18.96, 12.0, -7.8],
+] as const)(
+	'stacks a rightVertical reading to the right in %s',
+	async (family, base, rt, width, x, y) => {
+		const tier = (value: string, size: number) =>
+			text(value, size).replace('w:ascii=', `w:eastAsia="${family}" w:ascii=`);
+		const model = await documentWithRuby('rightVertical', tier(base, 24), tier(rt, 12));
+		const result = layoutDocumentModel(model, createEstimatedMeasurer());
+		const p = result.pages[0]!.columns[0]!.blocks[0]!;
+		if (p.kind !== 'paragraph') throw new Error('Expected a paragraph');
+		const atom = p.lines[0]!.fragments.find((f) => f.object)!;
+		expect(atom.sourceEnd! - atom.sourceStart!).toBe(1);
+		expect(Math.abs(atom.widthPx * 0.75 - width)).toBeLessThan(0.2);
+		const tiers = atom.object!.inlineText!.blocks.map((block) => {
+			if (block.kind !== 'paragraph') throw new Error('Expected a tier');
+			return {
+				text: block.lines[0]!.fragments.map((f) => f.text).join(''),
+				x: (block.xPx ?? 0) * 0.75,
+				y: (block.yPx + block.lines[0]!.baselinePx!) * 0.75,
+			};
+		});
+		const [main, ...reading] = tiers;
+		expect(main?.text).toBe(base);
+		expect(reading.map((item) => item.text)).toEqual([...rt]);
+		expect(Math.abs(reading[0]!.x - x)).toBeLessThan(0.4);
+		expect(Math.abs(reading[0]!.y - main!.y - y)).toBeLessThan(0.8);
+		for (const [index, item] of reading.entries()) {
+			if (item.text === 'ˊ' || item.text === 'ˇ') {
+				expect(item.x).toBeGreaterThan(reading[0]!.x);
+				expect(item.y).toBeLessThan(reading[index - 1]!.y);
+			} else {
+				expect(item.x).toBeCloseTo(reading[0]!.x);
+				expect(item.y - reading[0]!.y).toBeCloseTo(6 * index);
+			}
+		}
+	},
+);
+
+it('turns the neutral Bopomofo dot in its own cell and keeps the following letter upright', async () => {
+	const model = await documentWithRuby(
+		'rightVertical',
+		text('字', 24),
+		text('˙', 12) + text('ㄓ', 12),
+	);
+	const result = layoutDocumentModel(model, createEstimatedMeasurer());
+	const p = result.pages[0]!.columns[0]!.blocks[0]!;
+	if (p.kind !== 'paragraph') throw new Error('Expected a paragraph');
+	const [base, dot, letter] = p.lines[0]!.fragments.find((f) => f.object)!.object!.inlineText!
+		.blocks;
+	if (dot?.kind !== 'paragraph' || letter?.kind !== 'paragraph')
+		throw new Error('Expected two reading cells');
+	const inline = dot.lines[0]!.fragments[0]!.object?.inlineText;
+	expect(inline?.rotation).toBe(90);
+	expect(inline?.heightPx).toBeCloseTo(8);
+	expect(letter.lines[0]!.fragments[0]!.text).toBe('ㄓ');
+	expect(letter.yPx).toBeGreaterThan(dot.yPx);
+	expect(letter.xPx).toBeGreaterThan(base?.xPx ?? 0);
+});
+
+it.each([
+	[11, 31.44],
+	[16, 29.4],
+])('turns Latin readings clockwise with a %i pt outer run', async (outer, width) => {
+	const model = await documentWithRuby(
+		'rightVertical',
+		text('ABCD', 24),
+		text('abc', 12),
+		`<w:rPr><w:sz w:val="${2 * outer}"/></w:rPr>`,
+	);
+	const { bytes, report } = await exportDocxPdf(model, { measurer: createEstimatedMeasurer() });
+	expect(report.omitted).toEqual([]);
+	const { spans } = await (await openPdf(bytes)).page(0);
+	const base = spans.find((span) => span.text === 'ABCD')!;
+	const reading = spans.find((span) => span.text === 'abc')!;
+	const following = spans.find((span) => span.text === 'R')!;
+	expect(base.angle).toBeCloseTo(0);
+	expect(reading.angle).toBeCloseTo(-Math.PI / 2);
+	expect(Math.abs(following.x - base.x - width)).toBeLessThan(0.2);
+	expect(Math.abs(reading.x - base.x - (width - 5.28))).toBeLessThan(0.35);
+	expect(Math.abs(reading.y - base.y + 8.52)).toBeLessThan(0.2);
 });

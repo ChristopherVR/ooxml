@@ -116,7 +116,7 @@ export function rubyRuns(ruby: RubyGuide, defaultSizePt: number) {
 		operands: [
 			{ offsetPt: 0, runs: runs('rubyBase', baseSize) },
 			{ offsetPt: ruby.raisePt ?? baseSize, runs: runs('rt', ruby.sizePt ?? baseSize / 2) },
-		],
+		] as const,
 	};
 }
 

@@ -34,7 +34,7 @@ import { floatsOf } from './adapt-floats';
 import { blankPageBeforeSection, pageNumberValues } from './page-fields';
 import { equationObject } from './equation-object';
 import { legacyEqFields, overstrikeObject } from './legacy-eq';
-import { rubyRuns } from '../ruby';
+import { rubyObject } from './ruby-object';
 import type { TextMeasurer } from './measure';
 import { standaloneMathAlignment } from '../equation';
 import { resolveStyleListIndents } from '../paragraph-styles';
@@ -1014,8 +1014,14 @@ export function adaptDocumentModel(
 						dropHyperlinkStyle,
 					);
 					if (segment.ruby && formatting && !formatting.vanish) {
-						const rows = rubyRuns(segment.ruby, formatting.fontSize ?? DEFAULT_FONT_SIZE_PT);
-						const object = textMeasurer && overstrikeObject(rows, adaptOperand, textMeasurer);
+						const object =
+							textMeasurer &&
+							rubyObject(
+								segment.ruby,
+								formatting.fontSize ?? DEFAULT_FONT_SIZE_PT,
+								adaptOperand,
+								textMeasurer,
+							);
 						if (object) adapted.object = object;
 						else adapted.text = segment.ruby.base;
 						return [adapted];

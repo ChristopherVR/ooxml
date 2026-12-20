@@ -16,7 +16,7 @@ interface Operand<T = TextRun> {
 interface Overstrike<T = TextRun> {
 	align: 'l' | 'c' | 'r';
 	distribution?: 'distributeLetter' | 'distributeSpace';
-	operands: Operand<T>[];
+	operands: readonly Operand<T>[];
 }
 
 type EqDisplay = Overstrike | { math: TextRun };
@@ -133,7 +133,8 @@ function skipBlanks(code: string, position: number): number {
 	return position;
 }
 
-function operandLine(id: string, runs: LayoutRun[], measurer: TextMeasurer) {
+/** A single unwrapped line in an equation or a phonetic guide. */
+export function inlineTextLine(id: string, runs: LayoutRun[], measurer: TextMeasurer) {
 	const input = {
 		kind: 'paragraph' as const,
 		id,
@@ -170,7 +171,7 @@ export function overstrikeObject<T>(
 	const rows = field.operands.flatMap(({ offsetPt, runs }, index) => {
 		const id = 'eq-' + index;
 		const adapted = runs.flatMap(adapt);
-		const row = operandLine(id, adapted, fieldMeasurer);
+		const row = inlineTextLine(id, adapted, fieldMeasurer);
 		if (!row) return [];
 		const above = (row.line.baselinePx ?? row.line.heightPx) + ptToPx(offsetPt);
 		return [{ id, ...row, adapted, above }];
@@ -196,7 +197,7 @@ export function overstrikeObject<T>(
 				graphemesOf(run.text).map((text) => ({ ...run, text, sourceLength: text.length })),
 			);
 			if (glyphs.length < 2) continue;
-			const split = operandLine(row.id, glyphs, fieldMeasurer);
+			const split = inlineTextLine(row.id, glyphs, fieldMeasurer);
 			if (!split || split.widthPx > widthPx) continue;
 			const parts = split.line.fragments;
 			if (parts.length < 2) continue;

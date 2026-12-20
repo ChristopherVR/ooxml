@@ -54,8 +54,10 @@ modificadores siguen siendo limitados.
 Las guías fonéticas de Word (`w:ruby`) que solo contienen texto permanecen unidas al editar el párrafo.
 La API `editRubyText` actualiza la lectura o la base a través de fragmentos con formato. Diseño de
 impresión y PDF respetan la elevación de la lectura y las cinco alineaciones horizontales, y reparten
-los caracteres por el nivel más estrecho cuando se pide. Las lecturas laterales (`rightVertical`) y las guías
-con campos o dibujos siguen sin admitirse. Diseño de impresión también combina y gira fragmentos de
+los caracteres por el nivel más estrecho cuando se pide. Las lecturas laterales (`rightVertical`)
+aparecen a la derecha de la base. Los caracteres kana y bopomofo se mantienen derechos y el texto
+latino gira en sentido horario. Las guías con campos o dibujos siguen sin admitirse.
+Diseño de impresión también combina y gira fragmentos de
 Asia oriental, ajusta el texto agrupado a un ancho indicado y reserva espacio para las marcas de énfasis.
 
 Diseño de impresión ya pagina mediante `ooxml-core/docx/layout`, incluidas

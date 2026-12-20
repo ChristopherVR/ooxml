@@ -55,7 +55,9 @@ Reine Text-Phonetikhilfen von Word (`w:ruby`) bleiben beim Bearbeiten des Absatz
 Die API `editRubyText` aktualisiert die Lesung oder den Basistext über formatierte Runs hinweg.
 Drucklayout und PDF berücksichtigen die Anhebung der Lesung und alle fünf horizontalen Ausrichtungen
 und verteilen die Zeichen bei Bedarf auf die schmalere Ebene. Seitliche Lesungen (`rightVertical`)
-und Hilfen mit Feldern oder Zeichnungen bleiben nicht unterstützt. Das Drucklayout kombiniert und
+stehen rechts vom Basistext. Kana und Bopomofo bleiben aufrecht, lateinischer Text wird
+im Uhrzeigersinn gedreht. Hilfen mit Feldern oder Zeichnungen werden noch nicht unterstützt.
+Das Drucklayout kombiniert und
 dreht außerdem ostasiatische Runs, passt gruppierten Text an eine angegebene Breite an und
 reserviert Platz für Betonungszeichen.
 

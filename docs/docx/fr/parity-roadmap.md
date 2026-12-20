@@ -53,8 +53,10 @@ les barrés superposés imbriqués, la mise en forme mixte des opérandes et d'a
 Les guides phonétiques de Word (`w:ruby`) composés de texte seul restent groupés lors de la modification du paragraphe.
 L'API `editRubyText` met à jour la lecture ou la base à travers des séquences mises en forme. Mise en page à
 l’impression et PDF respectent l'élévation de la lecture et les cinq alignements horizontaux, et répartissent
-les caractères sur le niveau le plus étroit lorsque c'est demandé. Les lectures latérales (`rightVertical`) et les guides
-contenant des champs ou des dessins restent non pris en charge. Mise en page à l’impression combine aussi
+les caractères sur le niveau le plus étroit lorsque c'est demandé. Les lectures latérales (`rightVertical`)
+s’affichent à droite de la base. Les kana et le bopomofo restent droits et le texte latin pivote
+dans le sens des aiguilles d’une montre. Les guides contenant des champs ou des dessins restent
+non pris en charge. Mise en page à l’impression combine aussi
 et fait pivoter les séquences d'Asie orientale, ajuste le texte groupé à une largeur donnée et réserve
 de la place aux marques d'emphase.
 
