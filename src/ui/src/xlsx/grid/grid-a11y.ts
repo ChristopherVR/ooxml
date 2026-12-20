@@ -132,6 +132,14 @@ export class GridA11y {
 		}, 150);
 	}
 
+	/**
+	 * Refreshes the sink's label after a model change (the active cell's value changed under an
+	 * unchanged selection) at once, not when the layer settles; no announcement.
+	 */
+	relabel(selection: Selection, editing: boolean): void {
+		if (!editing) this.input.setAttribute('aria-label', describeSelection(this.#view, selection));
+	}
+
 	/** Rebuilds the rows that changed after a paint, then points the sink at the active cell. */
 	sync(): void {
 		const view = this.#view;

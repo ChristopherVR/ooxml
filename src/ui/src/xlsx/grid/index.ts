@@ -223,6 +223,7 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 			}
 			const top = sheet?.view.topLeft;
 			if (top) view.showTopLeft(top);
+			a11y.relabel(ctx.selection.get(), editor.editing);
 			return;
 		}
 		const kind =
@@ -236,6 +237,8 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 		if (structural || structuralKinds.has(kind) || !kind) view.rebuild();
 		else view.invalidate();
 		if (referenceStyleChanged) a11y.update(ctx.selection.get());
+		// The sink's label follows the model, not only the selection.
+		else a11y.relabel(ctx.selection.get(), editor.editing);
 	};
 	const offModel = ctx.onModelChange(onModel);
 
