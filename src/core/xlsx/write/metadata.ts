@@ -4,7 +4,7 @@ import { NS, buildXml, elements, parseXml, type XmlElement } from '../../xml/ind
 import { RELATIONSHIP_TYPES } from '../../opc/index';
 import { DYNAMIC_ARRAY_TYPE, parseDynamicArrayMetadata } from '../read/metadata';
 import { CONTENT_TYPES } from '../read/package';
-import { RICH_METADATA, RICH_METADATA_EXT, RICH_NS } from '../rich-values';
+import { RICH_METADATA, RICH_METADATA_EXT, RICH_NS, richIndex } from '../rich-values';
 import { relativeTarget } from './drawing';
 import { DYNAMIC_ARRAY_METADATA_XML } from './dynamic-array';
 import type { PackageWriter, RelationshipSet } from './package-writer';
@@ -157,6 +157,54 @@ function mergeDynamicArray(xml: string): { xml: string; cm: number } | undefined
 	return { xml: buildXml(doc), cm: kids(cells, 'bk').length };
 }
 
+/** Most elements of a source `metadata.xml` read to validate its `vm` and rich-value indices. */
+const METADATA_LIMITS = { maxNodes: 250_000, maxDepth: 64 };
+
+interface SourceBlocks {
+	/** Value-metadata blocks: the `vm` indices (one-based) the source names. */
+	readonly values: number;
+	/** One past the highest rich-value index an XLRICHVALUE block points at. */
+	readonly richEnd: number;
+}
+
+/**
+ * The value-metadata block count and the rich-value reach of a source `metadata.xml`, or
+ * `undefined` when it cannot be read within the limits (indices are then neither validated nor
+ * appended to). Every index is read through `richIndex` (digits only, at most 2^32) and nothing
+ * is allocated per index, so the work is linear in the part's element count, which is capped.
+ */
+function readSourceBlocks(xml: string): SourceBlocks | undefined {
+	try {
+		const root = parseXml(xml, { label: 'XLSX metadata', limits: METADATA_LIMITS }).documentElement;
+		if (root.localName !== 'metadata') return undefined;
+		const values = kids(root, 'valueMetadata')[0];
+		const types = kids(kids(root, 'metadataTypes')[0] ?? root, 'metadataType');
+		const future = kids(root, 'futureMetadata').find(
+			(f) => f.getAttribute('name') === RICH_METADATA,
+		);
+		// The rich value each XLRICHVALUE future block points at (undefined when it names none).
+		const reach = future
+			? kids(future, 'bk').map((bk) =>
+					richIndex(bk.getElementsByTagNameNS(RICH_NS, 'rvb')[0]?.getAttribute('i') ?? undefined),
+				)
+			: [];
+		let richEnd = 0;
+		const blocks = values ? kids(values, 'bk') : [];
+		// Only a block that a `vm` can reach through a value-metadata block counts.
+		for (const bk of blocks)
+			for (const rc of kids(bk, 'rc')) {
+				const type = richIndex(rc.getAttribute('t') ?? undefined);
+				const block = richIndex(rc.getAttribute('v') ?? undefined);
+				if (type === undefined || types[type - 1]?.getAttribute('name') !== RICH_METADATA) continue;
+				const rich = block === undefined ? undefined : reach[block];
+				if (rich !== undefined) richEnd = Math.max(richEnd, rich + 1);
+			}
+		return { values: blocks.length, richEnd };
+	} catch {
+		return undefined;
+	}
+}
+
 /**
  * What the writer does with cell metadata. With a source part, its indices stay valid: `vm`
  * and non-dynamic `cm` values are written back, and the dynamic-array block is the source's
@@ -169,7 +217,8 @@ export class MetadataPlan {
 	readonly keepsSource: boolean;
 	private readonly merged: string | undefined;
 	private readonly richIndices: number[] = [];
-	private sourceValueCount: number | undefined;
+	/** What the kept source part names; `undefined` when it is kept but cannot be read. */
+	private readonly blocks: SourceBlocks | undefined;
 
 	constructor(private readonly sourceXml: string | undefined) {
 		const existing = [...parseDynamicArrayMetadata(sourceXml)][0];
@@ -177,6 +226,24 @@ export class MetadataPlan {
 		this.keepsSource = sourceXml !== undefined && (existing !== undefined || merged !== undefined);
 		this.dynamicCm = existing ?? merged?.cm ?? 1;
 		this.merged = merged?.xml;
+		this.blocks = this.keepsSource ? readSourceBlocks(sourceXml!) : { values: 0, richEnd: 0 };
+	}
+
+	/**
+	 * Whether a source `vm` may be written back: it must still name a value-metadata block, or a
+	 * rich value appended by this save could come to sit under it. A part that cannot be read
+	 * cannot be checked and nothing is appended to it, so its indices are kept as they were.
+	 */
+	keepsVm(vm: number): boolean {
+		return this.blocks === undefined || (vm >= 1 && vm <= this.blocks.values);
+	}
+
+	/**
+	 * Whether rich values may be appended after `records` existing ones: the kept metadata is
+	 * readable and none of its blocks points at an index a new value would take.
+	 */
+	canAppendRich(records: number): boolean {
+		return this.blocks !== undefined && this.blocks.richEnd <= records;
 	}
 
 	/** The metadata part to write, or `undefined` when none is needed. */
@@ -194,13 +261,7 @@ export class MetadataPlan {
 	}
 
 	addRichValue(index: number): number {
-		if (this.sourceValueCount === undefined) {
-			const root =
-				this.keepsSource && this.sourceXml ? parseXml(this.sourceXml).documentElement : undefined;
-			const values = root && kids(root, 'valueMetadata')[0];
-			this.sourceValueCount = values ? kids(values, 'bk').length : 0;
-		}
-		return this.sourceValueCount + this.richIndices.push(index);
+		return (this.blocks?.values ?? 0) + this.richIndices.push(index);
 	}
 }
 
