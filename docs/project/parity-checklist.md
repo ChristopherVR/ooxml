@@ -30,6 +30,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Shared layer and every product
 
+- [x] **P2** Home file search ignores surrounding whitespace, preserves spaces inside a filename, and
+      returns to the full library for a whitespace-only query without rewriting the search box.
+      Chromium: `e2e/a11y/office-file-search.spec.ts`.
+
 - [x] **P2** Toggling a library favourite keeps keyboard focus on the star. Removing a file
       from Favourites focuses the next remaining star (or the previous if last); removing the
       final favourite focuses the empty-list heading. Chromium: `e2e/a11y/office-favourites-save.spec.ts`.

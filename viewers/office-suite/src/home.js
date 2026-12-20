@@ -27,7 +27,8 @@ export function setFavourite(id, selected) {
 	localStorage.setItem(key(), JSON.stringify([...items]));
 }
 export function renderLibrary(files, filter) {
-	const query = $('search').value.toLowerCase();
+	const term = $('search').value.trim();
+	const query = term.toLowerCase();
 	const saved = displayedFavourites();
 	const rows = files
 		.filter(
@@ -65,7 +66,7 @@ export function renderLibrary(files, filter) {
 		(!!filter && !app) || !!query || !$('create-row').querySelector('[data-create]:not([hidden])');
 	$('welcome').hidden = !!filter || !!query;
 	$('library-title').textContent = query
-		? `Results for “${$('search').value}”`
+		? `Results for “${term}”`
 		: filter === 'favourites'
 			? 'Saved for quick access'
 			: 'Your documents';
