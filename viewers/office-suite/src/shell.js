@@ -42,8 +42,15 @@ export function mountShell(state) {
 		if (!layout.drawer) drawerOpen = false;
 		// The grid button opens the app launcher popover, or the rail drawer when the rail is one.
 		if (layout.drawer) {
-			if (launcher.hasAttribute('popovertarget')) launcher.removeAttribute('popovertarget');
+			if (launcher.hasAttribute('popovertarget')) {
+				// A viewport change can leave the desktop popup open over the phone drawer.
+				const popup = document.getElementById(launcherTarget);
+				if (popup?.matches(':popover-open')) popup.hidePopover();
+				launcher.removeAttribute('popovertarget');
+			}
 		} else if (launcherTarget && launcher.getAttribute('popovertarget') !== launcherTarget) {
+			// The native popover invoker supplies expanded state again on desktop.
+			launcher.removeAttribute('aria-expanded');
 			launcher.setAttribute('popovertarget', launcherTarget);
 		}
 		const body = document.body;

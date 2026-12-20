@@ -62,3 +62,33 @@ test('the narrow initial chooser still requires picking a destination', async ({
 	await expect(chooser).toBeHidden();
 	await expect(page.locator('[data-create="docx"]')).toBeVisible();
 });
+
+test('the app launcher switches between its desktop popup and mobile drawer on resize', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1000, height: 800 });
+	await page.goto('/?suite');
+	const launcher = page.getByRole('button', { name: 'Open app launcher' });
+	const popup = page.locator('#app-launcher');
+	const rail = page.locator('#rail');
+	await launcher.press('Enter');
+	await expect(popup).toBeVisible();
+
+	// The same button now controls the drawer, not the still-open desktop popover.
+	await page.setViewportSize({ width: 390, height: 680 });
+	await expect(launcher).toHaveAttribute('aria-expanded', 'false');
+	await expect(popup).toBeHidden();
+	await launcher.press('Enter');
+	await expect(launcher).toHaveAttribute('aria-expanded', 'true');
+	await expect(rail.locator('[data-home]')).toBeFocused();
+
+	// Restore the native popover relationship. A stale drawer state masks its real state.
+	await page.setViewportSize({ width: 1000, height: 800 });
+	await expect(launcher).toHaveAttribute('popovertarget', 'app-launcher');
+	await expect(launcher).not.toHaveAttribute('aria-expanded', /.+/u);
+	await expect(popup).toBeHidden();
+	await launcher.press('Enter');
+	await expect(popup).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(popup).toBeHidden();
+});

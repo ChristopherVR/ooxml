@@ -30,6 +30,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Shared layer and every product
 
+- [x] **P2** Resizing from desktop to phone dismisses the open app launcher before its button
+      switches to the navigation drawer. Returning to desktop restores the native popover's
+      expanded state. Chromium: `e2e/a11y/office-start-chooser.spec.ts`.
+
 - [x] **P2** Document and Teams tabs expose their available context menu to assistive
       technology, unlike Home which has no tab menu. Shift+F10 opens the menu in Chromium
       and Escape returns to the tab: `e2e/a11y/keyboard.spec.ts`.
