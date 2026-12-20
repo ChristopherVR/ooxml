@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-20
+
+_Releases: pptx-react-viewer@5.18.1, pptx-vue-viewer@5.18.1, pptx-angular-viewer@5.18.1, pptx-svelte-viewer@5.18.1, pptx-vanilla-viewer@4.18.1_
+
+### Bug Fixes
+
+- **pptx:** Limit room media reads to local object URLs ([7b31131](https://github.com/ChristopherVR/ooxml/commit/7b3113144dd68dfff41312fc97fadaf691e76d54))
+
 ## 2026-12-19
 
 _Releases: @christophervr/pptx-viewer@3.1.2, pptx-react-viewer@5.18.0, pptx-react-viewer@5.17.0, pptx-vue-viewer@5.18.0, pptx-vue-viewer@5.17.0, pptx-angular-viewer@5.18.0, pptx-angular-viewer@5.17.0, pptx-svelte-viewer@5.18.0, pptx-svelte-viewer@5.17.0, pptx-vanilla-viewer@4.18.0, pptx-vanilla-viewer@4.17.0_

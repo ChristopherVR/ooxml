@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.10.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-solid-viewer@2.10.0) - 2026-12-20
+
+### Features
+
+- **docx:** Share host clock formats across layout and field updates ([621616e](https://github.com/ChristopherVR/ooxml/commit/621616e60b82e5199c3978819b401b1d5856a3eb))
+
 ## [2.9.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-solid-viewer@2.9.0) - 2026-12-19
 
 ### Features

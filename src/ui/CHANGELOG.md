@@ -6,6 +6,17 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.22.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.22.0) - 2026-12-20
+
+### Features
+
+- **docx:** Share host clock formats across layout and field updates ([621616e](https://github.com/ChristopherVR/ooxml/commit/621616e60b82e5199c3978819b401b1d5856a3eb))
+
+### Bug Fixes
+
+- **docx:** Resolve relative page references in headers and footers ([06ec730](https://github.com/ChristopherVR/ooxml/commit/06ec730ea612daa31573aed3c4891b0032ec0776))
+- **docx:** Resolve page references across header and footer stories ([d0286ae](https://github.com/ChristopherVR/ooxml/commit/d0286aed0f4e0dd51ad9c954682c07c170f7d9b6))
+
 ## [2.21.2](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.21.2) - 2026-12-20
 
 ### Bug Fixes

@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-20
+
+_Releases: docx-react-viewer@2.10.0, docx-vue-viewer@2.10.0, docx-angular-viewer@2.10.0, docx-svelte-viewer@2.10.0, docx-solid-viewer@2.10.0, docx-vanilla-viewer@2.10.0_
+
+### Features
+
+- **docx:** Share host clock formats across layout and field updates ([621616e](https://github.com/ChristopherVR/ooxml/commit/621616e60b82e5199c3978819b401b1d5856a3eb))
+
 ## 2026-12-19
 
 _Releases: docx-viewer-mcp@2.4.0, docx-core@2.3.0, docx-react-viewer@2.9.0, docx-vue-viewer@2.9.0, docx-angular-viewer@2.9.0, docx-svelte-viewer@2.9.0, docx-solid-viewer@2.9.0, docx-vanilla-viewer@2.9.0_

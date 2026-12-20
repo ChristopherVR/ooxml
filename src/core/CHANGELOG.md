@@ -6,6 +6,26 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.23.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.23.0) - 2026-12-20
+
+### Features
+
+- **docx:** Share host clock formats across layout and field updates ([621616e](https://github.com/ChristopherVR/ooxml/commit/621616e60b82e5199c3978819b401b1d5856a3eb))
+
+### Bug Fixes
+
+- **pptx:** Limit room media reads to local object URLs ([7b31131](https://github.com/ChristopherVR/ooxml/commit/7b3113144dd68dfff41312fc97fadaf691e76d54))
+- **docx:** Resolve relative page references in headers and footers ([06ec730](https://github.com/ChristopherVR/ooxml/commit/06ec730ea612daa31573aed3c4891b0032ec0776))
+- **docx:** Match east Asian time field defaults in Word ([db0a8ae](https://github.com/ChristopherVR/ooxml/commit/db0a8aead088ee7be754328cd76d9160a13ef7a8))
+- **docx:** Keep a reference with the opening lines of a footnote ([67c2f18](https://github.com/ChristopherVR/ooxml/commit/67c2f188c6306192016cd52efe1545c3795aa54c))
+- **docx:** Round compound border widths through whole twips ([e298654](https://github.com/ChristopherVR/ooxml/commit/e298654e0da970606d8b9f2cb85f9b908377faf7))
+- **docx:** Resolve page references across header and footer stories ([d0286ae](https://github.com/ChristopherVR/ooxml/commit/d0286aed0f4e0dd51ad9c954682c07c170f7d9b6))
+- **docx:** Lay out vertical phonetic guides beside base text ([9e03628](https://github.com/ChristopherVR/ooxml/commit/9e03628ffb67d2b6976fe2cfc3e2a139edc62ddc))
+
+### Performance
+
+- **docx:** Keep document field updates out of merge previews ([b650a47](https://github.com/ChristopherVR/ooxml/commit/b650a475a9699528595a4095c788df892f71ad6e))
+
 ## [2.22.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.22.0) - 2026-12-19
 
 ### Features

@@ -528,7 +528,7 @@
     },
     "src/core": {
       "name": "ooxml-core",
-      "version": "2.22.0",
+      "version": "2.23.0",
       "bin": {
         "pptx": "./dist/pptx/cli/index.mjs",
       },
@@ -584,7 +584,7 @@
     },
     "src/ui": {
       "name": "ooxml-ui",
-      "version": "2.21.2",
+      "version": "2.22.0",
       "dependencies": {
         "dompurify": "^3.5.1",
         "emf-converter": "^5.0.15",
@@ -689,7 +689,7 @@
     },
     "viewers/docx/packages/angular": {
       "name": "docx-angular-viewer",
-      "version": "2.9.0",
+      "version": "2.10.0",
       "dependencies": {
         "docx-core": "^2.3.0",
         "ooxml-core": "*",
@@ -740,7 +740,7 @@
     },
     "viewers/docx/packages/react": {
       "name": "docx-react-viewer",
-      "version": "2.9.0",
+      "version": "2.10.0",
       "dependencies": {
         "docx-core": "^2.3.0",
         "ooxml-core": "*",
@@ -757,7 +757,7 @@
     },
     "viewers/docx/packages/solid": {
       "name": "docx-solid-viewer",
-      "version": "2.9.0",
+      "version": "2.10.0",
       "dependencies": {
         "docx-core": "^2.3.0",
         "ooxml-core": "*",
@@ -769,7 +769,7 @@
     },
     "viewers/docx/packages/svelte": {
       "name": "docx-svelte-viewer",
-      "version": "2.9.0",
+      "version": "2.10.0",
       "dependencies": {
         "docx-core": "^2.3.0",
         "ooxml-core": "*",
@@ -781,7 +781,7 @@
     },
     "viewers/docx/packages/vanilla": {
       "name": "docx-vanilla-viewer",
-      "version": "2.9.0",
+      "version": "2.10.0",
       "dependencies": {
         "docx-core": "^2.3.0",
         "ooxml-core": "*",
@@ -790,7 +790,7 @@
     },
     "viewers/docx/packages/vue": {
       "name": "docx-vue-viewer",
-      "version": "2.9.0",
+      "version": "2.10.0",
       "dependencies": {
         "docx-core": "^2.3.0",
         "ooxml-core": "*",
@@ -878,7 +878,7 @@
     },
     "viewers/pptx/packages/angular": {
       "name": "pptx-angular-viewer",
-      "version": "5.18.0",
+      "version": "5.18.1",
       "dependencies": {
         "@lucide/angular": "^1.90.0",
         "dompurify": "^3.5.1",
@@ -1028,7 +1028,7 @@
     },
     "viewers/pptx/packages/react": {
       "name": "pptx-react-viewer",
-      "version": "5.18.0",
+      "version": "5.18.1",
       "dependencies": {
         "clsx": "^2.1.1",
         "dompurify": "^3.5.1",
@@ -1115,7 +1115,7 @@
     },
     "viewers/pptx/packages/svelte": {
       "name": "pptx-svelte-viewer",
-      "version": "5.18.0",
+      "version": "5.18.1",
       "dependencies": {
         "@lucide/svelte": "^1.90.0",
         "fast-xml-parser": "^5.12.1",
@@ -1194,7 +1194,7 @@
     },
     "viewers/pptx/packages/vanilla": {
       "name": "pptx-vanilla-viewer",
-      "version": "4.18.0",
+      "version": "4.18.1",
       "dependencies": {
         "dompurify": "^3.5.1",
         "fast-xml-parser": "^5.12.1",
@@ -1235,7 +1235,7 @@
     },
     "viewers/pptx/packages/vue": {
       "name": "pptx-vue-viewer",
-      "version": "5.18.0",
+      "version": "5.18.1",
       "dependencies": {
         "@lucide/vue": "^1.90.0",
         "clsx": "^2.1.1",

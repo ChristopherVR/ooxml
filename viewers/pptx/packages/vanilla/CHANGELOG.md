@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [4.18.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vanilla-viewer@4.18.1) - 2026-12-20
+
+### Bug Fixes
+
+- **pptx:** Limit room media reads to local object URLs ([7b31131](https://github.com/ChristopherVR/ooxml/commit/7b3113144dd68dfff41312fc97fadaf691e76d54))
+
 ## [4.18.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vanilla-viewer@4.18.0) - 2026-12-19
 
 ### Features
