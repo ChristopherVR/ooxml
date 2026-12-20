@@ -716,7 +716,14 @@ document.addEventListener('click', (event) => {
 			);
 			return;
 		}
+		// Repainting replaces the focused star. Stay on its row, or the nearest surviving
+		// favourite if removing it filtered the row away. Don't take focus from other controls.
+		const row = document.activeElement === b ? b.closest('tr')?.sectionRowIndex : undefined;
 		renderFiles();
+		if (row !== undefined) {
+			const stars = $('files').querySelectorAll('[data-favourite]');
+			(stars[Math.min(row, stars.length - 1)] ?? $('empty-title')).focus();
+		}
 	}
 	if (b.dataset.create) task(() => create(b.dataset.create));
 	// A tab keeps the focus (arrow keys move along the tab strip); a file in the list moves it in.

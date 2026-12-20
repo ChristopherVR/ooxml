@@ -130,3 +130,31 @@ test('selecting an unrefreshed star keeps the choice already made in another tab
 	await page.reload();
 	await expect(page.getByRole('button', { name: remove })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('keyboard favourite changes keep focus in the file list or announce the empty list', async ({
+	page,
+}) => {
+	await openHome(page);
+	for (let i = 0; i < 2; i++) {
+		await page.locator('[data-create="docx"]').click();
+		await expect(page.locator('.document-host:not([hidden])')).toBeVisible();
+		await page.locator('#tabs [data-home]').click();
+	}
+	for (const name of ['Document 1.docx', 'Document 2.docx']) {
+		await page.getByRole('button', { name: 'Add to favourites: ' + name }).press('Enter');
+		await expect(
+			page.getByRole('button', { name: 'Remove from favourites: ' + name }),
+		).toBeFocused();
+	}
+	await page.getByRole('button', { name: 'Favourites', exact: true }).click();
+	const stars = page.getByRole('button', { name: /^Remove from favourites:/u });
+	await expect(stars).toHaveCount(2);
+	await stars.first().press('Space');
+	await expect(stars).toHaveCount(1);
+	await expect(stars).toBeFocused();
+	await stars.press('Enter');
+	await expect(stars).toHaveCount(0);
+	await expect(
+		page.getByRole('heading', { name: 'Keep your important files close' }),
+	).toBeFocused();
+});

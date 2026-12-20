@@ -30,6 +30,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Shared layer and every product
 
+- [x] **P2** Toggling a library favourite keeps keyboard focus on the star. Removing a file
+      from Favourites focuses the next remaining star (or the previous if last); removing the
+      final favourite focuses the empty-list heading. Chromium: `e2e/a11y/office-favourites-save.spec.ts`.
+
 - [x] **P2** The document command bar's More actions button announces its menu state, opens on
       the first enabled action, and dismisses the menu on a second click or Escape. Chromium:
       `e2e/a11y/keyboard.spec.ts`.
