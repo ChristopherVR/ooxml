@@ -76,15 +76,23 @@ const DEFAULT_DATES: Readonly<Record<string, string>> = {
 	vi: 'dd/MM/yyyy',
 };
 
-/**
- * TIME without a picture, where it is not `h:mm am/pm` (the designator as it is). Chinese is not
- * listed: Word 16 showed `8时45分` (zh-CN) and `8:45 AM` (zh-TW) in the morning, which leave its
- * hour clock unknown.
- */
-const DEFAULT_TIMES: Readonly<Record<string, string>> = {
-	sv: 'h.mm am/pm',
-	ja: 'am/pmh\u6642mm\u5206',
-	ko: 'am/pm h\uc2dc mm\ubd84',
+interface ClockFormat {
+	picture: string;
+	periods?: readonly [string, string];
+}
+
+/** Exceptions to TIME's usual `h:mm am/pm` with the field language's designators. */
+const DEFAULT_TIMES: Readonly<Record<string, ClockFormat>> = {
+	sv: { picture: 'h.mm am/pm' },
+	ja: { picture: 'am/pmh\u6642m\u5206' },
+	ko: { picture: 'am/pm h\uc2dc m\ubd84' },
+	'zh-cn': { picture: 'H时m分' },
+	'zh-sg': { picture: 'H时m分' },
+	// Only the implicit picture uses English. An explicit AM/PM still shows 上午 or 下午.
+	'zh-tw': { picture: 'h:mm am/pm', periods: DAY_PERIODS.en! },
+	// Word 16 actually shows the long date for a bare TIME in these regions.
+	'zh-hk': { picture: 'yyyy年M月d日dddd' },
+	'zh-mo': { picture: 'yyyy年M月d日dddd' },
 };
 
 function byLanguage<T>(table: Readonly<Record<string, T>>, locale: string): T | undefined {
@@ -98,8 +106,8 @@ function byLanguage<T>(table: Readonly<Record<string, T>>, locale: string): T | 
 export const wordDayPeriods = (locale: string): readonly [string, string] =>
 	byLanguage(DAY_PERIODS, locale) ?? DAY_PERIODS.en!;
 
-/** The picture Word 16 uses for DATE or TIME without `\@` in a result run of `locale`. */
-export const wordDefaultClockPicture = (name: 'DATE' | 'TIME', locale: string): string =>
+/** What Word 16 uses for DATE or TIME without `\@` in a result run of `locale`. */
+export const wordDefaultClockFormat = (name: 'DATE' | 'TIME', locale: string): ClockFormat =>
 	name === 'DATE'
-		? (byLanguage(DEFAULT_DATES, locale) ?? 'M/d/yyyy')
-		: (byLanguage(DEFAULT_TIMES, locale) ?? 'h:mm am/pm');
+		? { picture: byLanguage(DEFAULT_DATES, locale) ?? 'M/d/yyyy' }
+		: (byLanguage(DEFAULT_TIMES, locale) ?? { picture: 'h:mm am/pm' });

@@ -1,6 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { formatDatePicture, type DatePictureOptions } from '../text/date-picture';
-import { wordDayPeriods, wordDefaultClockPicture } from './field-date-locale';
+import { wordDayPeriods, wordDefaultClockFormat } from './field-date-locale';
 
 // Word date/time field results: the `\@` date-time picture switch (e.g. `\@ "MMMM d, yyyy"`).
 
@@ -71,9 +71,10 @@ export function dateFieldResult(
 	locale = 'en-US',
 	defaults?: ClockFieldDefaults,
 ): string {
-	const picture =
-		datePicture(instr) ??
-		hostPicture(name, locale, defaults) ??
-		wordDefaultClockPicture(name, locale);
-	return formatDatePicture(now, picture, wordFieldDateOptions(locale));
+	const picture = datePicture(instr) ?? hostPicture(name, locale, defaults);
+	const options = wordFieldDateOptions(locale);
+	if (picture !== undefined) return formatDatePicture(now, picture, options);
+	const format = wordDefaultClockFormat(name, locale);
+	if (format.periods) options.periods = format.periods;
+	return formatDatePicture(now, format.picture, options);
 }

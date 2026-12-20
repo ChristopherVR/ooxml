@@ -2128,10 +2128,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the defaults Word 16 showed for their language (`dd.MM.yyyy` in German, `yyyy/MM/dd` in
       Japanese, measured for 34 languages; `docx/field-date-locale.ts`,
       `docx/field-date-locale.test.ts`, `docs/docx/api.md`).
-- [ ] **P2** Clock fields without a picture still miss Word's Chinese TIME defaults (Word 16
-      showed `8时45分` in zh-CN and an English `8:45 AM` in zh-TW), the digit padding of the
-      default DATE was inferred from SAVEDATE, and the editor's screen layout and Update Fields do
-      not take `clockDefaults` yet.
+- [x] **P2** Match Word 16's TIME defaults for zh-CN and zh-SG (`15时1分`), zh-TW
+      (`3:01 PM`), zh-HK and zh-MO (a long date). Japanese and Korean also omit the
+      leading zero on minutes. Explicit pictures retain the field's own designators
+      (`docx/field-date-locale.test.ts`).
+- [ ] **P2** Check the default DATE padding on a single-digit day and month in Word.
+      Current pictures infer it from SAVEDATE. The long date shown by TIME for zh-HK
+      and zh-MO also needs a single-digit sample.
+- [ ] **P2** Apply host `clockDefaults` to the editor's screen layout and Update Fields.
 - [x] **P2** Display legacy EQ overstrikes with independently raised and lowered text, preserving
       instruction-run formatting. `tdf66401` matches the native PDF text with Arial Black supplied.
 - [x] **P2** Print Layout and PDF draw legacy EQ fractions, square and indexed roots,

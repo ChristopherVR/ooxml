@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { computedFields } from './computed-fields';
 import { docInfoFieldResult } from './doc-property-field';
 import { dateFieldResult } from './field-date';
-import { wordDayPeriods, wordDefaultClockPicture } from './field-date-locale';
+import { wordDayPeriods } from './field-date-locale';
 import type { DocumentModel, Paragraph, TextRun } from './model';
 import { parseRunStyleCatalog } from './character-styles';
 import { fieldResultLanguage } from './run-language';
@@ -57,9 +57,44 @@ it('uses the default DATE and TIME pictures of the result language', () => {
 	expect(dateFieldResult('TIME', 'TIME', morning, 'sv-SE')).toBe('8.45 ');
 	expect(dateFieldResult('TIME', 'TIME', morning, 'ja-JP')).toBe('\u5348\u524d8\u664245\u5206');
 	expect(dateFieldResult('TIME', 'TIME', morning, 'ko-KR')).toBe('\uc624\uc804 8\uc2dc 45\ubd84');
-	expect(wordDefaultClockPicture('DATE', 'de-LU')).toBe('dd.MM.yyyy');
+	expect(dateFieldResult('DATE', 'DATE', evening, 'de-LU')).toBe('03.02.2026');
 	expect(wordDayPeriods('de-LU')).toEqual(['AM', 'PM']);
 	expect(wordDayPeriods('not a tag')).toEqual(['AM', 'PM']);
+});
+
+// Word 16.0.20625, TIME updated with the result language in w:lang/@w:val.
+// Afternoon results distinguish the 24-hour clock from a missing designator.
+it.each([
+	['zh-CN', '8时45分', '14时49分'],
+	['zh-SG', '8时45分', '14时49分'],
+	['zh-TW', '8:45 AM', '2:49 PM'],
+])(
+	'uses the default Chinese TIME in %s only without an explicit or host picture',
+	(locale, am, pm) => {
+		const afternoon = new Date(2026, 11, 20, 14, 49);
+		expect(dateFieldResult('TIME', 'TIME', morning, locale)).toBe(am);
+		expect(dateFieldResult('TIME', 'TIME', afternoon, locale)).toBe(pm);
+		expect(dateFieldResult('TIME', 'TIME \\@ "h:mm AM/PM"', afternoon, locale)).toBe('2:49 下午');
+		expect(dateFieldResult('TIME', 'TIME', afternoon, locale, { time: 'h:mm am/pm' })).toBe(
+			'2:49 下午',
+		);
+	},
+);
+
+it.each([
+	['zh-CN', '15时0分'],
+	['zh-SG', '15时0分'],
+	['zh-TW', '3:00 PM'],
+	['ja-JP', '午後3時0分'],
+	['ko-KR', '오후 3시 0분'],
+])('matches the minute padding Word showed at the hour in %s', (locale, expected) => {
+	expect(dateFieldResult('TIME', 'TIME', new Date(2026, 11, 20, 15, 0), locale)).toBe(expected);
+});
+
+it.each(['zh-HK', 'zh-MO'])('shows the long date Word gives TIME in %s', (locale) => {
+	const afternoon = new Date(2026, 11, 20, 14, 49);
+	expect(dateFieldResult('TIME', 'TIME', afternoon, locale)).toBe('2026年12月20日星期日');
+	expect(dateFieldResult('TIME', 'TIME \\@ "H:mm"', afternoon, locale)).toBe('14:49');
 });
 
 it('takes the host machine formats for fields in its language', () => {
