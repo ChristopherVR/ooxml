@@ -1867,10 +1867,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and vertical merges spanning a note continuation need native verification.
 - [x] **P2** Keep the space after a footnote's last paragraph in the note area above the bottom
       margin, and move the note's last line on when it does not fit with that space (#929).
-      54 of 60 Word 16 probe cases match (`docx/__fixtures__/footnote-space-after`).
-- [ ] **P2** Keep a reference line on its page with only the first line of its note when the
-      note has no widow control. Word 16 does; ooxml still asks for two note lines (#423) and
-      moves the reference (6 cases in `docx/__fixtures__/footnote-space-after`).
+      All 60 Word 16 probe cases match (`docx/__fixtures__/footnote-space-after`).
+- [x] **P2** Keep the reference line with one line of a note when widow control is off or
+      the opening paragraph has only one line. A split note ends the page's body even if
+      its last line moves with extra space after it (#423, `layout/footnote-space-after-word.test.ts`,
+      `layout/footnote-widow-control.test.ts`).
 - [x] **P2** Absorb a final manual page break carried by the section-ending paragraph when
       the boundary starts a page, or when the boundary is continuous in legacy compatibility
       mode. Preserve the separate paragraph mark when `w:splitPgBreakAndParaMark` is enabled

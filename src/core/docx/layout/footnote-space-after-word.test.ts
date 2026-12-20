@@ -27,7 +27,9 @@ interface ProbeCase {
 	notes: { line: number; page: number; bottomPt: number }[];
 }
 
-function blocks(probeCase: ProbeCase): LayoutParagraph[] {
+function blocks(
+	probeCase: Pick<ProbeCase, 'lead' | 'afterPt' | 'noteLines' | 'widowControl'>,
+): LayoutParagraph[] {
 	return Array.from({ length: 40 }, (_, index): LayoutParagraph => {
 		const id = `L${index + 1}`;
 		if (index + 1 !== probeCase.lead)
@@ -79,15 +81,6 @@ function noteLines(result: LayoutResult) {
 	});
 }
 
-/**
- * Without widow control Word keeps a reference line with only the first line of its note; ooxml
- * still asks for two note lines (#423) and moves the reference: a known gap in the parity checklist.
- */
-const twoLineRule = (probeCase: ProbeCase) =>
-	!probeCase.widowControl &&
-	probeCase.notes.length > 1 &&
-	probeCase.notes[0]!.page !== probeCase.notes.at(-1)!.page;
-
 const areas: [string, LayoutColumns | undefined][] = [
 	['the note area', undefined],
 	['a native single note column', { count: 1, gapPx: 0 }],
@@ -117,9 +110,45 @@ const label = (name: string, probeCase: ProbeCase) =>
 describe('space after the last footnote paragraph matches Word 16 (word-probe.json)', () => {
 	const cases = probe.cases as ProbeCase[];
 	for (const [name, footnoteColumns] of areas) {
-		for (const probeCase of cases.filter((probeCase) => !twoLineRule(probeCase)))
+		for (const probeCase of cases)
 			it(label(name, probeCase), () => matchesWord(probeCase, footnoteColumns));
-		for (const probeCase of cases.filter(twoLineRule))
-			it.fails(label(name, probeCase), () => matchesWord(probeCase, footnoteColumns));
 	}
 });
+
+// Word 16.0.20625, modes 14 and 15. In the same probe, use Tables.Add on the
+// footnote range with three 10 pt exact rows. Word leaves a paragraph on each side.
+it.each([
+	[17, 1],
+	[18, 0],
+])(
+	'keeps the opening note paragraph with the reference on line %i before a table',
+	(lead, rows) => {
+		const items = blocks({ lead, afterPt: 0, noteLines: 1, widowControl: true });
+		const note = items[lead - 1]!.footnotes![0]!;
+		const last: LayoutParagraph = { kind: 'paragraph', id: 'end', runs: [{ text: '' }] };
+		note.paragraphs.push(last);
+		note.blocks = [
+			note.paragraphs[0]!,
+			{
+				kind: 'table',
+				id: 'table',
+				rows: ['a', 'b', 'c'].map((id) => ({
+					heightRule: 'exact',
+					heightPx: 10 * PX,
+					cells: [{ paragraphs: [{ kind: 'paragraph', id, runs: [{ text: id }] }] }],
+				})),
+			},
+			last,
+		];
+		const { pages } = layoutSections({ sections: [{ page, blocks: items }] }, measurer);
+		expect(pages[0]!.columns[0]!.blocks).toHaveLength(lead);
+		expect(pages[0]!.footnotes?.[0]?.paragraphs[0]?.blockId).toBe('note');
+		const rowCounts = pages.map(
+			(sheet) =>
+				(sheet.footnotes ?? []).flatMap((entry) =>
+					(entry.blocks ?? []).flatMap((block) => (block.kind === 'table' ? block.rows : [])),
+				).length,
+		);
+		expect(rowCounts.slice(0, 2)).toEqual([rows, 3 - rows]);
+	},
+);

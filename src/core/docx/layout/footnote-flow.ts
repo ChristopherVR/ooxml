@@ -32,23 +32,6 @@ function openingBottom(note: LayoutFootnoteBox | undefined): number {
 	return noteBottomWithTrailing(note!, first.yPx + line.yPx + line.heightPx);
 }
 
-/**
- * Bottom of the second line of a note, or of its only line: Word keeps a reference line on the
- * page only while at least two lines of its note fit below it (#423).
- */
-function minimumBottom(note: LayoutFootnoteBox | undefined): number {
-	const bottoms = (note?.blocks ?? note?.paragraphs ?? []).flatMap((block) =>
-		block.kind === 'table'
-			? block.rows.map((row) => block.yPx + row.yPx + row.heightPx)
-			: block.lines.map((line) => block.yPx + line.yPx + line.heightPx),
-	);
-	const second = bottoms[Math.min(2, bottoms.length) - 1];
-	return Math.max(
-		openingBottom(note),
-		note && second !== undefined ? noteBottomWithTrailing(note, second) : firstLineBottom(note),
-	);
-}
-
 /** Space for the short rule above a page's footnotes. */
 export const FOOTNOTE_SEPARATOR_PX = 12;
 
@@ -75,6 +58,7 @@ export class FootnoteFlow {
 		  }
 		| undefined;
 	private remaining: LayoutFootnoteBox[] = [];
+	private readonly splitReservations = new WeakMap<LayoutPageBox, number>();
 	private sources = new WeakMap<LayoutPageBox, LayoutFootnoteBox[]>();
 
 	constructor(
@@ -152,10 +136,10 @@ export class FootnoteFlow {
 	}
 
 	reserved(page: LayoutPageBox, _columnIndex = 0): number {
-		return page.footnotes?.length
-			? this.separatorHeight(page) +
-					(page.footnoteHeightPx ?? page.footnotes.reduce((sum, note) => sum + note.heightPx, 0))
-			: 0;
+		if (!page.footnotes?.length) return 0;
+		const height =
+			page.footnoteHeightPx ?? page.footnotes.reduce((sum, note) => sum + note.heightPx, 0);
+		return Math.max(this.separatorHeight(page) + height, this.splitReservations.get(page) ?? 0);
 	}
 
 	pendingHeight(page: LayoutPageBox, capacity: number, bodyUsed: number, _columnIndex = 0): number {
@@ -181,7 +165,7 @@ export class FootnoteFlow {
 		const noteCapacity = capacity - bodyUsed - this.reserved(page);
 		const available = noteCapacity - this.pending.bodyMinimum;
 		// A note that fits stays whole with its reference line. One that does not fit is split at a
-		// line boundary: the reference line stays while two note lines fit below it (#423).
+		// line boundary. The reference stays if the opening paragraph can start here (#423).
 		if (total + separator <= available) return total + separator;
 		// A later paragraph only needs the start of its newer note when an earlier
 		// note was fully laid out on this page. Mode 14 can defer it whole (#800).
@@ -207,9 +191,9 @@ export class FootnoteFlow {
 			const earlier = total - last.heightPx + separator;
 			const line = referenceHeights.get(last.id) ?? this.pending.bodyMinimum;
 			const keepWhole = earlier + last.heightPx <= noteCapacity - line + 1e-6;
-			return Math.max(available, earlier + (keepWhole ? last.heightPx : minimumBottom(last)));
+			return Math.max(available, earlier + (keepWhole ? last.heightPx : openingBottom(last)));
 		}
-		return Math.max(minimumBottom(this.pending.notes[0]) + separator, available);
+		return Math.max(openingBottom(this.pending.notes[0]) + separator, available);
 	}
 
 	/** A later column cannot grow the page-wide note area into body content already placed. */
@@ -220,7 +204,7 @@ export class FootnoteFlow {
 				bodyBottom + this.reserved(page) + this.pendingHeight(page, capacity, bodyBottom) > capacity
 			);
 		const total = this.pending.notes.reduce((sum, note) => sum + note.heightPx, 0);
-		const needed = Math.min(total, minimumBottom(this.pending.notes[0]));
+		const needed = Math.min(total, openingBottom(this.pending.notes[0]));
 		return (
 			bodyBottom +
 				this.reserved(page) +
@@ -234,7 +218,11 @@ export class FootnoteFlow {
 		if (this.pending?.blockId !== blockId) return false;
 		const notes = this.pending.notes;
 		this.pending = undefined;
+		const reserved = this.reserved(page);
 		this.append(page, notes, available);
+		// Word ends the body at a split note's reference. Keep the unused part of the
+		// reservation out of the body without moving the printed note off the bottom margin.
+		if (this.remaining[0]?.continued) this.splitReservations.set(page, reserved + available);
 		return true;
 	}
 

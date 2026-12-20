@@ -6,5 +6,6 @@ Each case is a 400 x 300 pt page with 50 pt margins (200 pt of body), compatibil
 
 Observed:
 
+- With widow control off a single note line can stay with its reference. When the second line goes to the next page, the body ends at the reference even if another body line would fit. The note stays against the bottom margin.
 - The space after the note's last paragraph stays in the note area above the bottom margin: the note's last line sits `afterPt` above the margin and the body loses the lines it takes.
 - The note's last line fits only with that space. When it does not, Word moves the line (with widow control, the note's two lines, or the reference line with its whole note) to the next page; it never drops or shortens the space, and never runs into the margin.

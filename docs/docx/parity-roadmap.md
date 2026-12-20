@@ -64,6 +64,10 @@ and guides with fields or drawings remain unsupported. Print Layout also combine
 and rotates East Asian runs, fits grouped text to a specified width and reserves
 space for emphasis marks.
 
+When a footnote splits across pages, its opening paragraph's widow control determines
+how much text must fit beside the reference. A single line can stay when widow control
+is off. The last line travels with the paragraph's space after it.
+
 Print Layout already paginates through `ooxml-core/docx/layout`, including
 sections/columns, keep rules, table row fragmentation, repeating table headers,
 footnotes, headers/footers, page fields and supported floating pictures. The main

@@ -10,7 +10,12 @@ import { layoutDocumentModel } from './layout';
 const measure = { widthOf: (s: string) => s.length * 7, lineHeightOf: () => 20 };
 const words = Array.from({ length: 15 }, () => 'abcdefghi').join(' ');
 
-function layout(pageHeight: number, note: Partial<Paragraph> = {}, spacingAfter = 0) {
+function layout(
+	pageHeight: number,
+	note: Partial<Paragraph> = {},
+	spacingAfter = 0,
+	opening?: Paragraph,
+) {
 	const model: DocumentModel = {
 		page: {
 			width: 360,
@@ -32,7 +37,13 @@ function layout(pageHeight: number, note: Partial<Paragraph> = {}, spacingAfter 
 			},
 		],
 		footnotes: [
-			{ id: '2', blocks: [{ type: 'paragraph', id: 'n', runs: [{ text: words }], ...note }] },
+			{
+				id: '2',
+				blocks: [
+					...(opening ? [opening] : []),
+					{ type: 'paragraph', id: 'n', runs: [{ text: words }], ...note },
+				],
+			},
 		],
 	};
 	const { pages } = layoutDocumentModel(model, measure);
@@ -55,6 +66,16 @@ describe('a note paragraph under widow and orphan control', () => {
 	});
 	it('splits when widow and orphan control is off', () => {
 		expect(layout(100, { widowControl: false })).toEqual({ reference: 0, lines: [2, 1] });
+	});
+	it('keeps a reference with one unprotected note line, but never without it', () => {
+		expect(layout(80, { widowControl: false })).toEqual({ reference: 0, lines: [1, 2] });
+		expect(layout(70, { widowControl: false })).toEqual({ reference: 1, lines: [0, 1, 2] });
+	});
+	it('does not borrow a second line from the next paragraph for a one-line opener', () => {
+		// Word 16.0.20625, modes 14 and 15. A one-line paragraph followed by a separate
+		// three-line paragraph can stay even with widow control on throughout the note.
+		const first: Paragraph = { type: 'paragraph', id: 'opening', runs: [{ text: 'N1' }] };
+		expect(layout(80, {}, 0, first)).toEqual({ reference: 0, lines: [1, 3] });
 	});
 	it('counts the space after the reference paragraph above the note', () => {
 		expect(layout(112)).toEqual({ reference: 0, lines: [3] });
