@@ -5,7 +5,7 @@ import { buildNewTableProperties, newTableGridWidths, tableColumnCount } from '.
 import { buildCellProperties, buildRowProperties } from './table-cell-write';
 import { twips as twipsOf } from './units';
 import { patchTableWritten } from './write-table-extra-properties';
-import { wrapNewBlockControls } from './write-block-placement';
+import { placeControlledById } from './write-block-placement';
 import { placeTableControl } from './write-table-controls';
 import type { ParagraphWriter } from './write-table-structure';
 import { makeW, type XmlDocument, type XmlElement } from './xml';
@@ -24,7 +24,7 @@ export function createTable(
 	patchTableWritten(doc, node, table);
 	const columns = tableColumnCount(table);
 	const grid = newTableGridWidths(table, contentWidthTwips);
-	table.rows.forEach((row, rowIndex) => {
+	const rows = table.rows.map((row, rowIndex) => {
 		const tr = makeW(doc, 'tr');
 		const spanned = row.reduce((sum, cell) => sum + (cell.gridSpan ?? 1), 0);
 		const trPr = buildRowProperties(doc, table.rowProperties?.[rowIndex], columns - spanned);
@@ -50,15 +50,21 @@ export function createTable(
 					? writeParagraph(doc, block, makeW(doc, 'p'), undefined)
 					: createTable(doc, block, Math.max(1, gridWidth), writeParagraph),
 			);
-			for (const written of nodes) tc.appendChild(written);
-			// Block controls around paragraphs or tables of the cell, as the body's are wrapped.
-			wrapNewBlockControls(doc, blocks, nodes);
+			// Inside the block controls around them, as the body's are.
+			placeControlledById(doc, tc, [], blocks, nodes, null);
 			if (!cell.paragraphs.length) tc.appendChild(makeW(doc, 'p'));
 			tr.appendChild(tc);
 			placeTableControl(doc, tc, cell.contentControl, undefined);
 		}
-		node.appendChild(tr);
-		placeTableControl(doc, tr, table.rowProperties?.[rowIndex]?.contentControl, undefined);
+		return tr;
 	});
+	placeControlledById(
+		doc,
+		node,
+		[],
+		rows.map((_, index) => table.rowProperties?.[index]),
+		rows,
+		null,
+	);
 	return node;
 }
