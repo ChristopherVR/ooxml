@@ -1,6 +1,6 @@
 import { visioWalkPath } from './connector-route-walk';
 import { cells, setCell } from './edit-geometry-cells';
-import type { VisioMasterInstanceEdit } from './edit-master-instance';
+import type { VisioMasterInstanceEdit } from './edit-master-instance-commands';
 import { isDynamicConnectorMaster, registerStencilShape } from './edit-stencil-connector';
 import { writeStencilConnector } from './edit-stencil-connector-write';
 import { visioFormulaCachedValue } from './formula';

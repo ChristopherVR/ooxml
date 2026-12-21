@@ -18,7 +18,7 @@ import { measuresOwnText, refreshTextSizes, type TextSizeTarget } from './edit-t
 import { takeDeferredTextSizes } from './edit-text-size-formula';
 import { refreshLineJumpCaches } from './edit-line-jump-cache';
 import { registerConnectorSpacing } from './edit-connector-spacing';
-import { editVsdxDocumentMaster, isVisioDocumentMasterEdit } from './edit-document-master';
+import { isVisioDocumentMasterEdit } from './edit-document-master-commands';
 import {
 	applyInstanceGeometryEdit,
 	isGlueTarget,
@@ -97,8 +97,7 @@ import { isVisioDataEdit } from './edit-data-commands';
 import { editVsdxData } from './edit-data';
 import { editVsdxLayers } from './edit-layers';
 import { editVsdxLayerProperties } from './edit-layer-properties';
-import { editVsdxMasterInstance } from './edit-master-instance';
-import { editVsdxMasterDrops, isVisioMasterDrop } from './edit-master-drop';
+import { isVisioMasterDrop } from './edit-master-drop-commands';
 import { changeStencilShapeToBuiltIn } from './edit-change-shape-builtin';
 import { isVisioGuideEdit } from './edit-guide-commands';
 import { applyGuideEdit } from './edit-guides';
@@ -506,6 +505,7 @@ async function runTransaction(
 		if (allCommands.length !== 1)
 			fail('EDIT_MIXED_MASTER_TRANSACTION', 'Edit Master requires its own transaction.');
 		const opened = await openEditablePackage(original, limits, check, false, preopened);
+		const { editVsdxDocumentMaster } = await import('./edit-document-master');
 		return editVsdxDocumentMaster(
 			opened.pkg,
 			opened.parts,
@@ -527,7 +527,10 @@ async function runTransaction(
 				),
 		);
 	}
-	if (allCommands.some(isVisioMasterDrop))
+	if (allCommands.some(isVisioMasterDrop)) {
+		// Dropping masters is code of its own, loaded with the first drop.
+		const { editVsdxMasterDrops } = await import('./edit-master-drop');
+		const { editVsdxMasterInstance } = await import('./edit-master-instance');
 		return editVsdxMasterDrops(
 			original,
 			allCommands,
@@ -549,6 +552,7 @@ async function runTransaction(
 				}),
 			(bytes, rest) => editVsdx(bytes, rest, options),
 		);
+	}
 	if (allCommands.some(isVisioDataGraphicEdit)) {
 		// The graphic is written first, as a transaction of its own; the other edits follow it.
 		const graphic = await operationStep(options.limits, () =>

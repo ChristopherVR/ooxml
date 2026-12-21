@@ -2,7 +2,7 @@
 export const loadVisioStencilEditor = () => import('./stencil-editor');
 export type { VisioStencilEdit, VisioStencilEditOptions, VisioStencilSave } from './stencil-editor';
 export type { VisioMasterFormat } from './master-format';
-export type { VisioDocumentMasterEdit } from './edit-document-master';
+export type { VisioDocumentMasterEdit } from './edit-document-master-commands';
 
 export type * from './model';
 export { readVisioPageCells, visioResultEdit, type VisioSheetCell } from './sheet-lookup';

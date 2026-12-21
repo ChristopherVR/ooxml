@@ -1,6 +1,6 @@
 import type { VisioMaster, VisioPage, VisioShape } from '../index';
-import type { VisioMasterInstanceEdit } from '../edit-master-instance';
-import type { VisioStencilMasterDropEdit } from '../edit-master-drop';
+import type { VisioMasterInstanceEdit } from '../edit-master-instance-commands';
+import type { VisioStencilMasterDropEdit } from '../edit-master-drop-commands';
 import { visioBuiltInMaster } from '../stencil-masters';
 import { visioNextShapeId } from './shape-id';
 

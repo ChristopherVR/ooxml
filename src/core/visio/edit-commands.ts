@@ -3,7 +3,10 @@ import {
 	snapshotValidationEdit,
 	type VisioValidationEdit,
 } from './edit-validation-commands';
-import { snapshotDocumentMasterEdit, type VisioDocumentMasterEdit } from './edit-document-master';
+import {
+	snapshotDocumentMasterEdit,
+	type VisioDocumentMasterEdit,
+} from './edit-document-master-commands';
 import { fail } from './package-common';
 import { isVisioOutlineShape, type VisioOutlineShape } from './stencil-shapes';
 import {
@@ -123,10 +126,16 @@ import { snapshotAssignLayers, type VisioAssignLayersEdit } from './edit-layer-c
 export type { VisioAssignLayersEdit } from './edit-layer-commands';
 import { snapshotLayerProperties, type VisioLayerPropertiesEdit } from './edit-layer-properties';
 export type { VisioLayerPropertiesEdit } from './edit-layer-properties';
-import { snapshotMasterInstance, type VisioMasterInstanceEdit } from './edit-master-instance';
-export type { VisioMasterInstanceEdit } from './edit-master-instance';
-import { snapshotStencilMasterDrop, type VisioStencilMasterDropEdit } from './edit-master-drop';
-export type { VisioStencilMasterDropEdit } from './edit-master-drop';
+import {
+	snapshotMasterInstance,
+	type VisioMasterInstanceEdit,
+} from './edit-master-instance-commands';
+export type { VisioMasterInstanceEdit } from './edit-master-instance-commands';
+import {
+	snapshotStencilMasterDrop,
+	type VisioStencilMasterDropEdit,
+} from './edit-master-drop-commands';
+export type { VisioStencilMasterDropEdit } from './edit-master-drop-commands';
 import {
 	isVisioDataGraphicEdit,
 	snapshotDataGraphicEdit,
