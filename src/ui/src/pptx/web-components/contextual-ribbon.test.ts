@@ -342,3 +342,53 @@ it('opens the shape description without editing it and disables ambiguous or rea
 	}
 	expect(altText).toHaveBeenCalledTimes(1);
 });
+
+it('sizes a table from Table Layout, scaling its rows, and locks its ratio', async () => {
+	const patch = vi.fn();
+	const strip = document.createElement('pptx-ui-contextual-ribbon');
+	strip.group = 'tableLayout.tableSize';
+	strip.state = {
+		element: {
+			id: 't',
+			type: 'table',
+			x: 0,
+			y: 0,
+			width: 200,
+			height: 80,
+			tableData: {
+				columnWidths: [1],
+				rows: [
+					{ height: 20, cells: [] },
+					{ height: 60, cells: [] },
+				],
+			},
+		},
+		editable: true,
+		translate: (key) => key,
+		patch,
+	};
+	document.body.append(strip);
+	const [height, width] = await vi.waitFor(() => {
+		const fields = [...strip.querySelectorAll<HTMLInputElement>('input[type="number"]')];
+		expect(fields).toHaveLength(2);
+		return fields as [HTMLInputElement, HTMLInputElement];
+	});
+	inputDimension(height, '160');
+	expect(patch).toHaveBeenLastCalledWith('t', {
+		width: 200,
+		height: 160,
+		tableData: {
+			columnWidths: [1],
+			rows: [
+				{ height: 40, cells: [] },
+				{ height: 120, cells: [] },
+			],
+		},
+	});
+	inputDimension(width, '300');
+	expect(patch.mock.lastCall![1]).toMatchObject({ width: 300, height: 80 });
+	strip
+		.querySelector('pptx-ui-ribbon-toggle')!
+		.dispatchEvent(new CustomEvent('toggle-request', { detail: { checked: true } }));
+	expect(patch).toHaveBeenLastCalledWith('t', { locks: { noChangeAspect: true } });
+});

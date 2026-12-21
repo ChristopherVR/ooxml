@@ -72,8 +72,9 @@ export type RibbonGalleryId =
 	| 'tablePenWeight'
 	| 'tablePenColor'
 	| 'tableCellMargins'
-	| 'tableSize'
-	| 'tableArrange'
+	| 'tableDrawTable'
+	| 'tableEraser'
+	| 'tableEffects'
 	| 'chartStyles'
 	| 'chartColors'
 	| 'chartQuickLayout'
@@ -228,6 +229,11 @@ export interface RibbonGalleryCommandView {
 	hint?: string;
 	/** A toggle command (View Gridlines): drawn pressed while it is on. */
 	pressed?: boolean;
+	/**
+	 * Set while a tool that works on the slide is on (Draw Table, Eraser): the element runs it and
+	 * picks `stroke` for each finished stroke. `end` turns the tool off.
+	 */
+	canvasTool?: { tool: TableDrawTool; color: string; end: () => void };
 }
 
 /**
@@ -302,10 +308,16 @@ export type TableBorderPenDash =
 	| 'lgDashDot'
 	| 'lgDashDotDot';
 
+/** Draw Table or Eraser. */
+export type TableDrawTool = 'draw' | 'erase';
+
 /** A viewer's pen: read, replace and watch it. */
 export interface TableBorderPenStore {
 	get(): TableBorderPen;
 	set(pen: TableBorderPen): void;
+	/** The Draw Borders tool that is on, which draws with the pen or erases. */
+	tool(): TableDrawTool | null;
+	setTool(tool: TableDrawTool | null): void;
 	subscribe(listener: () => void): () => void;
 }
 

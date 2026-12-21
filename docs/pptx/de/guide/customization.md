@@ -1324,9 +1324,12 @@ Arrange-Steuerelement-IDs.
 | `tableDesign.tableStyles.gallery`                 | Katalog Tabellenformatvorlagen                                                                  |
 | `tableDesign.tableStyles.shading`                 | Schattierung                                                                                    |
 | `tableDesign.tableStyles.borders`                 | Rahmenlinien                                                                                    |
+| `tableDesign.tableStyles.effects`                 | Effekte                                                                                         |
 | `tableDesign.drawBorders.penStyle`                | Stiftart                                                                                        |
 | `tableDesign.drawBorders.penWeight`               | Stiftstärke                                                                                     |
 | `tableDesign.drawBorders.penColor`                | Stiftfarbe                                                                                      |
+| `tableDesign.drawBorders.drawTable`               | Tabelle zeichnen                                                                                |
+| `tableDesign.drawBorders.eraser`                  | Radierer                                                                                        |
 | `tableLayout.table.select`                        | Auswählen                                                                                       |
 | `tableLayout.table.viewGridlines`                 | Gitternetzlinien anzeigen                                                                       |
 | `tableLayout.rowsColumns.deleteRows`              | Zeilen löschen                                                                                  |
@@ -1348,7 +1351,11 @@ Arrange-Steuerelement-IDs.
 | `tableLayout.alignment.textDirection`             | Textrichtung                                                                                    |
 | `tableLayout.alignment.cellMargins`               | Zellenränder                                                                                    |
 | `tableLayout.tableSize.size`                      | Tabellengröße                                                                                   |
+| `tableLayout.tableSize.height`                    | Höhe                                                                                            |
+| `tableLayout.tableSize.width`                     | Breite                                                                                          |
+| `tableLayout.tableSize.lockAspectRatio`           | Seitenverhältnis sperren                                                                        |
 | `tableLayout.arrange.arrange`                     | Anordnen                                                                                        |
+| `tableLayout.arrange.selectionPane`               | Auswahlbereich                                                                                  |
 | `chartDesign.chartLayouts.addChartElement`        | Diagrammelement hinzufügen                                                                      |
 | `chartDesign.chartLayouts.quickLayout`            | Katalog Schnelllayout                                                                           |
 | `chartDesign.chartStyles.changeColors`            | Katalog Farben ändern                                                                           |

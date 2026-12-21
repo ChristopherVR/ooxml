@@ -4449,13 +4449,23 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Convert (to shapes) are enabled and wired across all five bindings
       (`ribbon-galleries/smartart-commands.ts`, `smartart-layout.ts`, `smartart-commands.test.ts`
       and per-binding ribbon gallery regressions).
-- [ ] **P2** Table Design lacks Effects, and Draw Borders has no Draw Table or Eraser (drawing and
-      erasing lines on the slide with the pen); Table Layout's Table Size and Arrange are disabled.
-      (Select, with Cell, Column, Row and Table, and View Gridlines are done: Select sets the cell
+- [x] **P2** Table Design > Effects (Cell Bevel, outer Shadow, Reflection), Draw Borders > Draw
+      Table and Eraser on the slide with the pen, and Table Layout > Table Size (Height, Width, Lock
+      Aspect Ratio) and Arrange work in all five bindings, one undo step each, and save
+      (`editor/render/table-draw.ts`, `table-size.ts`, `table-cell-3d-save.ts`,
+      `table-draw-size-effects-roundtrip.test.ts`, `ribbon-galleries/table-draw-galleries.ts`,
+      `table-effects-gallery.ts`, `dom/table-draw-tool.ts`, `e2e/pptx/table-layout-tab.spec.ts`).
+      A table frame made wider or narrower now also saves its column widths, which PowerPoint sizes
+      the table by. (Select, with Cell, Column, Row and Table, and View Gridlines are done: Select sets the cell
       selection the other Table Layout commands act on, and View Gridlines is a viewer preference,
       off by default, that draws dashed cell outlines in the editing canvas only and never reaches
       the file, an export, a print or the slide show; `ribbon-galleries/table-select-gallery.ts`,
       `table-view-options.ts`, `e2e/pptx/table-select-gridlines-align-text.spec.ts`.)
+- [ ] **P3** Table drawing and effects still missing: a new table drawn as a rectangle with Draw
+      Table (use Insert > Table), inner and perspective shadows in Table Design > Effects (one that
+      a file has is kept but not drawn), and a table's reflection in Firefox, which has no
+      `-webkit-box-reflect`. Erasing an edge whose two cells do not form a rectangle only removes
+      its line; what PowerPoint does there is not measured.
 - [x] **P2** Table Design > Shading fills the selected cells, or the whole table, with a theme
       colour (stored as the scheme reference with its lighter or darker step, so it follows a
       theme change), one of Office's ten Standard Colors, or No Fill, which writes an explicit

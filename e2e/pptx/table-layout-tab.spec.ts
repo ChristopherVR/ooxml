@@ -161,11 +161,98 @@ test('Table Design > Shading fills and clears the selected cell', async ({ page 
 	await page.keyboard.press('Escape');
 });
 
-test('Table Size stays disabled with a reason', async ({ page }) => {
+test('Table Size sets the height and width, with one undo step each', async ({ page }) => {
 	await openTableLayout(page);
-	for (const id of ['tableLayout.tableSize.size']) {
-		const button = command(page, id);
-		await expect(button).toBeDisabled();
-		await expect(button).toHaveAttribute('title', /.+/u);
-	}
+	const box = async () => (await table(page).boundingBox())!;
+	const before = await box();
+	const height = ribbon(page).locator(
+		'[data-ribbon-control="tableLayout.tableSize.height"] input:visible',
+	);
+	const value = Number(await height.inputValue());
+	await height.fill(String(Math.round(value * 1.5)));
+	await height.press('Enter');
+	await expect.poll(async () => (await box()).height / before.height).toBeGreaterThan(1.4);
+	// In the field, the shortcut would undo the typing: go back to the slide first.
+	await cellAt(page, 0, 0).click();
+	await page.keyboard.press('ControlOrMeta+Z');
+	await expect.poll(async () => (await box()).height / before.height).toBeLessThan(1.05);
+});
+
+test('Table Layout > Arrange moves the table through the stack', async ({ page }) => {
+	await openTableLayout(page);
+	const group = page.locator('[data-ribbon-group="tableLayout.arrange"]');
+	await expect(group.locator('pptx-ui-ribbon-home-arrange-order')).toHaveCount(1);
+	await expect(group.locator('pptx-ui-ribbon-home-arrange-align')).toHaveCount(1);
+});
+
+test('Draw Table splits cells and the Eraser merges them back', async ({ page }) => {
+	await loadDeck(page, fixture('table-styling.pptx'));
+	await selectTableCell(page, cellAt(page, 0, 0));
+	await page.locator('[data-ribbon-contextual-tab="tableDesign"]').first().click();
+	const firstRow = table(page).locator('tr').first().locator('td');
+	const columns = await firstRow.count();
+	const stroke = async () => {
+		const cell = (await cellAt(page, 0, 0).boundingBox())!;
+		return { x: cell.x + cell.width, top: cell.y + 3, bottom: cell.y + cell.height - 3 };
+	};
+	const drag = async (x: number, top: number, bottom: number) => {
+		await page.mouse.move(x, top);
+		await page.mouse.down();
+		await page.mouse.move(x, (top + bottom) / 2);
+		await page.mouse.move(x, bottom);
+		await page.mouse.up();
+	};
+	const draw = command(page, 'tableDesign.drawBorders.drawTable');
+	await draw.click();
+	await expect(page.locator('[data-pptx-table-tool="draw"]')).toHaveCount(1);
+	const cell = (await cellAt(page, 0, 0).boundingBox())!;
+	await drag(cell.x + cell.width / 2, cell.y + 3, cell.y + cell.height - 3);
+	await expect(firstRow).toHaveCount(columns + 1);
+	// The tool stays on, and only the first row was split.
+	await expect(page.locator('[data-pptx-table-tool="draw"]')).toHaveCount(1);
+	await expect(table(page).locator('tr').nth(1).locator('td')).toHaveCount(columns);
+
+	await command(page, 'tableDesign.drawBorders.eraser').click();
+	await expect(page.locator('[data-pptx-table-tool="erase"]')).toHaveCount(1);
+	const edge = await stroke();
+	await drag(edge.x, edge.top, edge.bottom);
+	await expect(firstRow).toHaveCount(columns);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('[data-pptx-table-tool]')).toHaveCount(0);
+	await page.keyboard.press('ControlOrMeta+Z');
+	await expect(firstRow).toHaveCount(columns + 1);
+	await page.keyboard.press('ControlOrMeta+Z');
+	await expect(firstRow).toHaveCount(columns);
+});
+
+test('Table Design > Effects gives the table a shadow and a cell a bevel', async ({ page }) => {
+	await loadDeck(page, fixture('table-styling.pptx'));
+	await selectTableCell(page, cellAt(page, 1, 1));
+	await page.locator('[data-ribbon-contextual-tab="tableDesign"]').first().click();
+	const pick = async (item: string) => {
+		await command(page, 'tableDesign.tableStyles.effects').click();
+		await page.locator(`[data-ribbon-gallery-popup] [data-gallery-item="${item}"]:visible`).click();
+	};
+	const cellShadow = () => cellAt(page, 1, 1).evaluate((cell) => getComputedStyle(cell).boxShadow);
+	const before = await cellShadow();
+	await pick('bevel-cross');
+	await expect.poll(cellShadow).toContain('inset');
+	await pick('bevel-none');
+	await expect.poll(cellShadow).toBe(before);
+	// Every shadow from the table out to its element, where a viewer may also draw a selection ring.
+	const frameShadow = () =>
+		table(page).evaluate((node) => {
+			const shadows: string[] = [];
+			for (let el: Element | null = node; el; el = el.parentElement) {
+				shadows.push(getComputedStyle(el).boxShadow);
+				if (el.hasAttribute('data-element-id')) break;
+			}
+			return shadows.join(' | ');
+		});
+	const drop = 'rgba(0, 0, 0, 0.4)';
+	expect(await frameShadow()).not.toContain(drop);
+	const items = page.locator('[data-ribbon-gallery-popup] [data-gallery-item^="shadow-"]:visible');
+	await command(page, 'tableDesign.tableStyles.effects').click();
+	await items.nth(1).click();
+	await expect.poll(frameShadow).toContain(drop);
 });

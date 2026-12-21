@@ -139,13 +139,13 @@ describe('editor chrome state attributes', () => {
 				><pptx-ui-picture-ribbon></pptx-ui-picture-ribbon></div>
 			<div data-ribbon-group="shapeFormat.arrange"><div class="row" data-pptx-chrome="arrange-controls"></div></div>
 			<div data-ribbon-group="smartArtFormat.arrange"><pptx-ui-ribbon-home-arrange-order></pptx-ui-ribbon-home-arrange-order></div>
-			<div data-ribbon-group="tableLayout.arrange"></div>`;
+			<div data-ribbon-group="tableLayout.merge"></div>`;
 		await flush();
 		for (const tab of ['pictureFormat', 'shapeFormat', 'smartArtFormat']) {
 			expect($(`[data-ribbon-group="${tab}.arrange"]`).hasAttribute('data-stack-small')).toBe(true);
 		}
-		// Table's Arrange is one drop-down gallery, not the arrange strips.
-		expect($('[data-ribbon-group="tableLayout.arrange"]').hasAttribute('data-stack-small')).toBe(
+		// A group without the arrange strips keeps its own layout.
+		expect($('[data-ribbon-group="tableLayout.merge"]').hasAttribute('data-stack-small')).toBe(
 			false,
 		);
 		for (const selector of [

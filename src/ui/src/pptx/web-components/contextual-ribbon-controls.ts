@@ -4,6 +4,7 @@ import { shouldShowAccessibilitySection } from '../render/element-non-visual-des
 import { quarterTurnPatch } from '../render/ribbon-drawing-arrange';
 import { renderChartDesignControls } from './contextual-chart-design';
 import { renderShapeSizeControls } from './contextual-shape-size';
+import { renderTableSizeControls } from './contextual-table-size';
 import { renderMediaControls } from './contextual-media-ribbon';
 import { renderSmartArtControls } from './contextual-smartart-ribbon';
 import { renderSmartArtDesignControls } from './contextual-smartart-design';
@@ -25,6 +26,16 @@ export function renderContextualControls(context: ContextualControls) {
 		return html`<div class="contextual-fields">
 			${command('rotateRight', text('pptx.pictureFormat.rotateRight', 'Rotate Right 90°'), () => patch(quarterTurnPatch(element, true)), reason, 'rotate-right')}
 			${command('rotateLeft', text('pptx.pictureFormat.rotateLeft', 'Rotate Left 90°'), () => patch(quarterTurnPatch(element, false)), reason, 'rotate-left')}
+			${selectionPane ? command('selectionPane', text('pptx.selectionPane.title', 'Selection Pane'), selectionPane, undefined, 'list') : nothing}
+		</div>`;
+	}
+	if (context.group === 'tableLayout.tableSize' && element?.type === 'table') {
+		return renderTableSizeControls(fields, element);
+	}
+	if (context.group === 'tableLayout.arrange') {
+		const { text, command } = fields;
+		const selectionPane = context.state.selectionPane;
+		return html`<div class="contextual-fields" data-ribbon-control="tableLayout.arrange.arrange">
 			${selectionPane ? command('selectionPane', text('pptx.selectionPane.title', 'Selection Pane'), selectionPane, undefined, 'list') : nothing}
 		</div>`;
 	}

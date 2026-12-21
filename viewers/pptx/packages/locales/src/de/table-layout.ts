@@ -34,8 +34,6 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableLayout.alignBottom': 'Unten ausrichten',
 	'pptx.gallery.tableLayout.textDirection': 'Textrichtung',
 	'pptx.gallery.tableLayout.cellMargins': 'Zellenränder',
-	'pptx.gallery.tableLayout.tableSize': 'Tabellengröße',
-	'pptx.gallery.tableLayout.arrange': 'Anordnen',
 	'pptx.gallery.tableLayout.direction.horizontal': 'Horizontal',
 	'pptx.gallery.tableLayout.direction.rotate90': 'Gesamten Text um 90° drehen',
 	'pptx.gallery.tableLayout.direction.rotate270': 'Gesamten Text um 270° drehen',
@@ -51,6 +49,15 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableDesign.penStyle': 'Stiftart',
 	'pptx.gallery.tableDesign.penWeight': 'Stiftstärke',
 	'pptx.gallery.tableDesign.penColor': 'Stiftfarbe',
+	'pptx.gallery.tableDesign.effects': 'Effekte',
+	'pptx.gallery.tableDesign.effects.cellBevel': 'Zellenabschrägung',
+	'pptx.gallery.tableDesign.drawTable': 'Tabelle zeichnen',
+	'pptx.gallery.tableDesign.drawTable.hint':
+		'Ziehen Sie über die Tabelle, um Zellrahmen, Zeilen und Spalten zu zeichnen',
+	'pptx.gallery.tableDesign.eraser': 'Radierer',
+	'pptx.gallery.tableDesign.eraser.hint':
+		'Klicken oder ziehen Sie entlang einer Tabellenlinie, um sie zu entfernen',
+	'pptx.gallery.tableLayout.lockAspectRatio': 'Seitenverhältnis sperren',
 	'pptx.gallery.tableDesign.penWeight.value': '{{weight}} Pt.',
 	'pptx.gallery.tableDesign.shading.moreColors': 'Weitere Füllfarben...',
 	'pptx.gallery.tableDesign.pen.moreColors': 'Weitere Farben...',
@@ -78,9 +85,6 @@ export const translations: Record<string, string> = {
 		'Wählen Sie Zellen in der Tabelle aus, um diesen Befehl zu verwenden',
 	'pptx.gallery.tableLayout.selectHint':
 		'Klicken oder ziehen Sie in der Tabelle, um Zellen auszuwählen',
-	'pptx.gallery.tableLayout.inInspector':
-		'Legen Sie dies im Inspektor fest, während die Tabelle ausgewählt ist',
-	'pptx.gallery.tableLayout.inHome': 'Verwenden Sie Start > Anordnen',
 	'pptx.review.deleteSlideComments': 'Folienkommentare löschen',
 	'pptx.review.deleteAllComments': 'Alle Kommentare löschen',
 	'pptx.review.deleteCommentTitle': 'Den ausgewählten Kommentar löschen',

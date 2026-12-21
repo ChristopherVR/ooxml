@@ -12,6 +12,13 @@
  * @module render/ribbon-galleries/table-borders-gallery
  */
 import type { PptxTableCellStyle } from 'ooxml-core/pptx';
+import {
+	NO_TABLE_EDGE,
+	TABLE_DIAGONAL_KEYS,
+	tableEdgeDrawn,
+	withTableEdge,
+} from 'ooxml-core/pptx/editor/render/table-cell-edges';
+import type { TableEdgeLine } from 'ooxml-core/pptx/editor/render/table-cell-edges';
 
 import type { RibbonGalleryModule } from './gallery-module';
 import type { RibbonGalleryContext, TableBorderPen } from './gallery-types';
@@ -20,73 +27,12 @@ import type { BorderEntry as Entry, EdgeClass, Side } from './table-border-entri
 import { penWidthPx, tablePenOf } from './table-border-pen';
 import { mapCellStyles, selectionBounds, type TableSelectionBounds } from './table-layout-ops';
 
-interface Line {
-	width: number;
-	color: string;
-	dash: string;
-}
-
-const NONE: Line = { width: 0, color: 'transparent', dash: 'solid' };
-
-function penLine(pen: TableBorderPen): Line {
+function penLine(pen: TableBorderPen): TableEdgeLine {
 	return { width: penWidthPx(pen.weight), color: pen.color, dash: pen.dash };
 }
 
-const EDGE_KEYS = {
-	Top: {
-		width: 'borderTopWidth',
-		color: 'borderTopColor',
-		dash: 'borderTopDash',
-		segments: 'borderTopDashSegments',
-	},
-	Bottom: {
-		width: 'borderBottomWidth',
-		color: 'borderBottomColor',
-		dash: 'borderBottomDash',
-		segments: 'borderBottomDashSegments',
-	},
-	Left: {
-		width: 'borderLeftWidth',
-		color: 'borderLeftColor',
-		dash: 'borderLeftDash',
-		segments: 'borderLeftDashSegments',
-	},
-	Right: {
-		width: 'borderRightWidth',
-		color: 'borderRightColor',
-		dash: 'borderRightDash',
-		segments: 'borderRightDashSegments',
-	},
-} as const satisfies Record<
-	Side,
-	Record<'width' | 'color' | 'dash' | 'segments', keyof PptxTableCellStyle>
->;
-
-const DIAGONAL_KEYS = {
-	Down: { width: 'borderDiagDownWidth', color: 'borderDiagDownColor' },
-	Up: { width: 'borderDiagUpWidth', color: 'borderDiagUpColor' },
-} as const satisfies Record<'Down' | 'Up', Record<'width' | 'color', keyof PptxTableCellStyle>>;
-
-function withEdge(style: PptxTableCellStyle, side: Side, line: Line): PptxTableCellStyle {
-	const keys = EDGE_KEYS[side];
-	const next: PptxTableCellStyle = { ...style };
-	next[keys.width] = line.width;
-	next[keys.color] = line.color;
-	next[keys.dash] = line.dash;
-	delete next[keys.segments];
-	return next;
-}
-
-/** True when the cell's own style draws that edge (a table style's lines are not counted). */
-function drawn(style: PptxTableCellStyle | undefined, side: Side): boolean {
-	const keys = EDGE_KEYS[side];
-	const width = style?.[keys.width];
-	const color = style?.[keys.color];
-	return typeof width === 'number' && width > 0 && color !== undefined && color !== 'transparent';
-}
-
 function diagonalDrawn(style: PptxTableCellStyle | undefined, diagonal: 'Down' | 'Up'): boolean {
-	const width = style?.[DIAGONAL_KEYS[diagonal].width];
+	const width = style?.[TABLE_DIAGONAL_KEYS[diagonal].width];
 	return typeof width === 'number' && width > 0;
 }
 
@@ -96,12 +42,12 @@ function edgesFor(
 	range: TableSelectionBounds,
 	row: number,
 	column: number,
-	line: Line,
-): Array<[Side, Line]> {
+	line: TableEdgeLine,
+): Array<[Side, TableEdgeLine]> {
 	const has = (edge: EdgeClass) => entry.edges.includes(edge);
 	const inRows = row >= range.minRow && row <= range.maxRow;
 	const inColumns = column >= range.minColumn && column <= range.maxColumn;
-	const out: Array<[Side, Line]> = [];
+	const out: Array<[Side, TableEdgeLine]> = [];
 	if (inRows && inColumns) {
 		const top = row === range.minRow ? has('outsideTop') : has('insideH');
 		const bottom = row === range.maxRow ? has('outsideBottom') : has('insideH');
@@ -122,13 +68,18 @@ function edgesFor(
 }
 
 /** `line` on the entry's edges, or with `remove` the edges taken away (a diagonal included). */
-function restyleFor(entry: Entry, range: TableSelectionBounds, line: Line, remove: boolean) {
+function restyleFor(
+	entry: Entry,
+	range: TableSelectionBounds,
+	line: TableEdgeLine,
+	remove: boolean,
+) {
 	const clear = remove || entry.id === 'noBorder';
-	const drawWith = clear ? NONE : line;
+	const drawWith = clear ? NO_TABLE_EDGE : line;
 	return (row: number, column: number, style: PptxTableCellStyle | undefined) => {
 		let next: PptxTableCellStyle | undefined;
 		for (const [side, edgeLine] of edgesFor(entry, range, row, column, drawWith)) {
-			next = withEdge(next ?? { ...style }, side, edgeLine);
+			next = withTableEdge(next ?? style, side, edgeLine);
 		}
 		const inRange =
 			row >= range.minRow &&
@@ -136,7 +87,7 @@ function restyleFor(entry: Entry, range: TableSelectionBounds, line: Line, remov
 			column >= range.minColumn &&
 			column <= range.maxColumn;
 		if (inRange && entry.diagonal && !clear) {
-			const keys = DIAGONAL_KEYS[entry.diagonal];
+			const keys = TABLE_DIAGONAL_KEYS[entry.diagonal];
 			next = { ...(next ?? style) };
 			next[keys.width] = line.width;
 			next[keys.color] = line.color;
@@ -146,8 +97,8 @@ function restyleFor(entry: Entry, range: TableSelectionBounds, line: Line, remov
 		if (inRange && diagonals.length > 0) {
 			next = { ...(next ?? style) };
 			for (const diagonal of diagonals) {
-				delete next[DIAGONAL_KEYS[diagonal].width];
-				delete next[DIAGONAL_KEYS[diagonal].color];
+				delete next[TABLE_DIAGONAL_KEYS[diagonal].width];
+				delete next[TABLE_DIAGONAL_KEYS[diagonal].color];
 			}
 		}
 		return next;
@@ -171,8 +122,8 @@ function carries(entry: Entry, range: TableSelectionBounds, ctx: RibbonGalleryCo
 				checked++;
 				continue;
 			}
-			for (const [side] of edgesFor(entry, range, row, column, NONE)) {
-				if (!drawn(style, side)) return false;
+			for (const [side] of edgesFor(entry, range, row, column, NO_TABLE_EDGE)) {
+				if (!tableEdgeDrawn(style, side)) return false;
 				checked++;
 			}
 		}

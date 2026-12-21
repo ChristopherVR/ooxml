@@ -1303,9 +1303,12 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `tableDesign.tableStyles.gallery`                 | Table Styles gallery                                                          |
 | `tableDesign.tableStyles.shading`                 | Shading                                                                       |
 | `tableDesign.tableStyles.borders`                 | Borders                                                                       |
+| `tableDesign.tableStyles.effects`                 | Effects                                                                       |
 | `tableDesign.drawBorders.penStyle`                | Pen Style                                                                     |
 | `tableDesign.drawBorders.penWeight`               | Pen Weight                                                                    |
 | `tableDesign.drawBorders.penColor`                | Pen Color                                                                     |
+| `tableDesign.drawBorders.drawTable`               | Draw Table                                                                    |
+| `tableDesign.drawBorders.eraser`                  | Eraser                                                                        |
 | `tableLayout.table.select`                        | Select                                                                        |
 | `tableLayout.table.viewGridlines`                 | View Gridlines                                                                |
 | `tableLayout.rowsColumns.deleteRows`              | Delete Rows                                                                   |
@@ -1327,7 +1330,11 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `tableLayout.alignment.textDirection`             | Text Direction                                                                |
 | `tableLayout.alignment.cellMargins`               | Cell Margins                                                                  |
 | `tableLayout.tableSize.size`                      | Table Size                                                                    |
+| `tableLayout.tableSize.height`                    | Height                                                                        |
+| `tableLayout.tableSize.width`                     | Width                                                                         |
+| `tableLayout.tableSize.lockAspectRatio`           | Lock Aspect Ratio                                                             |
 | `tableLayout.arrange.arrange`                     | Arrange                                                                       |
+| `tableLayout.arrange.selectionPane`               | Selection Pane                                                                |
 | `chartDesign.chartLayouts.addChartElement`        | Add Chart Element                                                             |
 | `chartDesign.chartLayouts.quickLayout`            | Quick Layout gallery                                                          |
 | `chartDesign.chartStyles.changeColors`            | Change Colors gallery                                                         |

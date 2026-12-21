@@ -34,8 +34,6 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableLayout.alignBottom': 'Aligner en bas',
 	'pptx.gallery.tableLayout.textDirection': 'Orientation du texte',
 	'pptx.gallery.tableLayout.cellMargins': 'Marges de cellule',
-	'pptx.gallery.tableLayout.tableSize': 'Taille du tableau',
-	'pptx.gallery.tableLayout.arrange': 'Organiser',
 	'pptx.gallery.tableLayout.direction.horizontal': 'Horizontal',
 	'pptx.gallery.tableLayout.direction.rotate90': 'Faire pivoter tout le texte de 90°',
 	'pptx.gallery.tableLayout.direction.rotate270': 'Faire pivoter tout le texte de 270°',
@@ -51,6 +49,15 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableDesign.penStyle': 'Style du stylet',
 	'pptx.gallery.tableDesign.penWeight': 'Épaisseur du stylet',
 	'pptx.gallery.tableDesign.penColor': 'Couleur du stylet',
+	'pptx.gallery.tableDesign.effects': 'Effets',
+	'pptx.gallery.tableDesign.effects.cellBevel': 'Biseau de cellule',
+	'pptx.gallery.tableDesign.drawTable': 'Dessiner un tableau',
+	'pptx.gallery.tableDesign.drawTable.hint':
+		'Faites glisser sur le tableau pour dessiner des bordures, des lignes et des colonnes',
+	'pptx.gallery.tableDesign.eraser': 'Gomme',
+	'pptx.gallery.tableDesign.eraser.hint':
+		'Cliquez ou faites glisser le long d’un trait du tableau pour le supprimer',
+	'pptx.gallery.tableLayout.lockAspectRatio': 'Verrouiller les proportions',
 	'pptx.gallery.tableDesign.penWeight.value': '{{weight}} pt',
 	'pptx.gallery.tableDesign.shading.moreColors': 'Autres couleurs de remplissage...',
 	'pptx.gallery.tableDesign.pen.moreColors': 'Autres couleurs...',
@@ -78,9 +85,6 @@ export const translations: Record<string, string> = {
 		'Sélectionnez des cellules du tableau pour utiliser cette commande',
 	'pptx.gallery.tableLayout.selectHint':
 		'Cliquez ou faites glisser dans le tableau pour sélectionner des cellules',
-	'pptx.gallery.tableLayout.inInspector':
-		'Définissez-le dans l’Inspecteur lorsque le tableau est sélectionné',
-	'pptx.gallery.tableLayout.inHome': 'Utilisez Accueil > Organiser',
 	'pptx.review.deleteSlideComments': 'Supprimer les commentaires de la diapositive',
 	'pptx.review.deleteAllComments': 'Supprimer tous les commentaires',
 	'pptx.review.deleteCommentTitle': 'Supprimer le commentaire sélectionné',

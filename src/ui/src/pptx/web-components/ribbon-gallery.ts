@@ -11,6 +11,7 @@ import {
 	RIBBON_CONTROL_ICONS,
 } from '../render';
 import type { RibbonGalleryDescriptor, RibbonGalleryItem } from '../render';
+import type { TableDrawToolSession } from '../dom/table-draw-tool';
 import { attachControlStyles } from './control-styles';
 import { bridgeCss } from './office-token-bridge';
 import { attachRibbonGalleryStyles } from './ribbon-gallery-styles';
@@ -115,6 +116,11 @@ export function officeGalleryState(
 	};
 }
 
+interface RunningTool {
+	name: string;
+	session?: TableDrawToolSession | undefined;
+}
+
 interface SharedGallery extends HTMLElement {
 	readonly trigger: HTMLButtonElement;
 	triggerIcon(): Element | null;
@@ -163,6 +169,7 @@ export function definePptxRibbonGallery(registry: CustomElementRegistry): void {
 		set descriptor(value: RibbonGalleryDescriptor | undefined) {
 			this.#descriptor = value;
 			this.#watch();
+			this.#runTool();
 			this.#sync();
 			// Lazily loaded content: swap in the rebuilt descriptor unless the host set another since.
 			void value?.ready?.then((next) => {
@@ -191,6 +198,8 @@ export function definePptxRibbonGallery(registry: CustomElementRegistry): void {
 			super.disconnectedCallback();
 			this.#unwatch?.();
 			this.#unwatch = undefined;
+			this.#descriptor?.command?.canvasTool?.end();
+			this.#stopTool();
 		}
 		#unwatch: (() => void) | undefined;
 		/** Follow the viewer state a live descriptor shows (the Draw Borders pen). */
@@ -205,6 +214,48 @@ export function definePptxRibbonGallery(registry: CustomElementRegistry): void {
 				if (this.#descriptor?.live === live) {
 					this.descriptor = live.rebuild();
 				}
+			});
+		}
+		#tool: RunningTool | undefined;
+		#stopTool(): void {
+			this.#tool?.session?.stop();
+			this.#tool = undefined;
+		}
+		/** Run the slide tool a pressed Draw Table or Eraser asks for, and stop it when it is off. */
+		#runTool(): void {
+			const wanted = this.#descriptor?.disabled ? undefined : this.#descriptor?.command?.canvasTool;
+			if (!wanted || !this.isConnected) {
+				if (!wanted) this.#stopTool();
+				return;
+			}
+			if (this.#tool?.name === wanted.tool) {
+				if (this.#tool.session) this.#tool.session.color = wanted.color;
+				return;
+			}
+			this.#stopTool();
+			const run: RunningTool = { name: wanted.tool };
+			this.#tool = run;
+			void import('../dom/table-draw-tool').then(({ startTableDrawTool }) => {
+				if (this.#tool !== run) return;
+				run.session = startTableDrawTool({
+					anchor: this,
+					tool: wanted.tool,
+					color: this.#descriptor?.command?.canvasTool?.color ?? wanted.color,
+					onStroke: (stroke) => {
+						this.dispatchEvent(
+							new CustomEvent('gallery-pick', {
+								detail: {
+									gallery: this.#descriptor?.id ?? '',
+									itemId: 'stroke',
+									action: JSON.stringify(stroke),
+								},
+								bubbles: true,
+								composed: true,
+							}),
+						);
+					},
+					onEnd: () => this.#descriptor?.command?.canvasTool?.end(),
+				});
 			});
 		}
 		/** The ribbon control's own artwork when it has one, else the named pptx glyph. */

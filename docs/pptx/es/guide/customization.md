@@ -1091,9 +1091,12 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `tableDesign.tableStyles.gallery`                 | Galería de Estilos de tabla                                                       |
 | `tableDesign.tableStyles.shading`                 | Sombreado                                                                         |
 | `tableDesign.tableStyles.borders`                 | Bordes                                                                            |
+| `tableDesign.tableStyles.effects`                 | Efectos                                                                           |
 | `tableDesign.drawBorders.penStyle`                | Estilo de pluma                                                                   |
 | `tableDesign.drawBorders.penWeight`               | Grosor de pluma                                                                   |
 | `tableDesign.drawBorders.penColor`                | Color de la pluma                                                                 |
+| `tableDesign.drawBorders.drawTable`               | Dibujar tabla                                                                     |
+| `tableDesign.drawBorders.eraser`                  | Borrador                                                                          |
 | `tableLayout.table.select`                        | Seleccionar                                                                       |
 | `tableLayout.table.viewGridlines`                 | Ver líneas de cuadrícula                                                          |
 | `tableLayout.rowsColumns.deleteRows`              | Eliminar filas                                                                    |
@@ -1115,7 +1118,11 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `tableLayout.alignment.textDirection`             | Dirección del texto                                                               |
 | `tableLayout.alignment.cellMargins`               | Márgenes de celda                                                                 |
 | `tableLayout.tableSize.size`                      | Tamaño de tabla                                                                   |
+| `tableLayout.tableSize.height`                    | Alto                                                                              |
+| `tableLayout.tableSize.width`                     | Ancho                                                                             |
+| `tableLayout.tableSize.lockAspectRatio`           | Bloquear relación de aspecto                                                      |
 | `tableLayout.arrange.arrange`                     | Organizar                                                                         |
+| `tableLayout.arrange.selectionPane`               | Panel de selección                                                                |
 | `chartDesign.chartLayouts.addChartElement`        | Agregar elemento de gráfico                                                       |
 | `chartDesign.chartLayouts.quickLayout`            | Galería de Diseño rápido                                                          |
 | `chartDesign.chartStyles.changeColors`            | Galería de Cambiar colores                                                        |

@@ -10,6 +10,7 @@ import type {
 	TableBorderPen,
 	TableBorderPenDash,
 	TableBorderPenStore,
+	TableDrawTool,
 } from './gallery-types';
 
 /** PowerPoint's starting pen: a solid 1 pt black line. */
@@ -54,12 +55,22 @@ export function createTableBorderPen(
 	initial: TableBorderPen = DEFAULT_TABLE_BORDER_PEN,
 ): TableBorderPenStore {
 	let pen = normalisePen(initial);
+	let tool: TableDrawTool | null = null;
 	const listeners = new Set<() => void>();
+	const notify = () => {
+		for (const listener of [...listeners]) listener();
+	};
 	return {
 		get: () => pen,
 		set(next) {
 			pen = normalisePen(next);
-			for (const listener of [...listeners]) listener();
+			notify();
+		},
+		tool: () => tool,
+		setTool(next) {
+			if (next === tool) return;
+			tool = next;
+			notify();
 		},
 		subscribe(listener) {
 			listeners.add(listener);

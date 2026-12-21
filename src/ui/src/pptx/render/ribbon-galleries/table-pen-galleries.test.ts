@@ -22,7 +22,7 @@ const applied = (descriptor: RibbonGalleryDescriptor) =>
 	);
 
 describe('Table Design > Draw Borders', () => {
-	it('sits after Table Styles with Pen Style, Pen Weight and Pen Color', () => {
+	it('sits after Table Styles with the pen and its two tools', () => {
 		const groups = CONTEXTUAL_TAB_GROUPS.tableDesign;
 		expect(groups.map((group) => group.group)).toStrictEqual([
 			'tableDesign.tableStyles',
@@ -32,6 +32,8 @@ describe('Table Design > Draw Borders', () => {
 			'tablePenStyle',
 			'tablePenWeight',
 			'tablePenColor',
+			'tableDrawTable',
+			'tableEraser',
 		]);
 	});
 

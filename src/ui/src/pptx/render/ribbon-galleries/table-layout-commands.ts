@@ -58,15 +58,6 @@ const NO_VIEW_OPTIONS = {
 	key: 'pptx.gallery.tableLayout.noViewOptions',
 	text: 'This viewer does not keep table view options',
 };
-const IN_INSPECTOR = {
-	key: 'pptx.gallery.tableLayout.inInspector',
-	text: 'Set this in the Inspector while the table is selected',
-};
-const IN_HOME = {
-	key: 'pptx.gallery.tableLayout.inHome',
-	text: 'Use Home > Arrange',
-};
-
 const hasCells = (t: Targets): boolean => t.cells.length > 0;
 
 const align = (key: 'left' | 'center' | 'right'): CommandSpec['run'] => {
@@ -203,22 +194,6 @@ const SPECS: readonly CommandSpec[] = [
 		iconPath: 'M3 17h14M6 14h8V8H6z',
 		run: valign('bottom'),
 	},
-	{
-		id: 'tableSize',
-		key: 'tableSize',
-		label: 'Table Size',
-		iconPath: 'M4 4h12v12H4zM2 10h2M16 10h2M10 2v2M10 16v2',
-		large: true,
-		unavailable: IN_INSPECTOR,
-	},
-	{
-		id: 'tableArrange',
-		key: 'arrange',
-		label: 'Arrange',
-		iconPath: 'M3 3h9v9H3zM8 8h9v9H8z',
-		large: true,
-		unavailable: IN_HOME,
-	},
 ];
 
 function targetsOf(ctx: RibbonGalleryContext): Targets | null {
@@ -308,8 +283,6 @@ export type TableLayoutCommandGalleryId = Extract<
 	| 'tableAlignTop'
 	| 'tableAlignMiddle'
 	| 'tableAlignBottom'
-	| 'tableSize'
-	| 'tableArrange'
 >;
 
 /** The Table Layout command entries, keyed by gallery id, for the registry. */

@@ -3,8 +3,7 @@
  * (`table-border-pen.ts`), which Borders draws with. A pick changes no slide, so it returns no
  * result; the descriptors are live, so an open ribbon marks the new pen at once.
  *
- * PowerPoint's Draw Table and Eraser (drawing and erasing lines on the slide with the pen) are
- * not offered.
+ * Draw Table and Eraser, which use the pen on the slide, are in `table-draw-galleries.ts`.
  *
  * @module render/ribbon-galleries/table-pen-galleries
  */

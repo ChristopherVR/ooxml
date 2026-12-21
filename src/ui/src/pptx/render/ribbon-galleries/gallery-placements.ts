@@ -168,6 +168,7 @@ export const CONTEXTUAL_TAB_GROUPS: Record<
 				{ gallery: 'tableStyles', control: 'tableDesign.tableStyles.gallery', mode: 'inline' },
 				{ gallery: 'tableShading', control: 'tableDesign.tableStyles.shading', mode: 'dropdown' },
 				{ gallery: 'tableBorders', control: 'tableDesign.tableStyles.borders', mode: 'dropdown' },
+				{ gallery: 'tableEffects', control: 'tableDesign.tableStyles.effects', mode: 'dropdown' },
 			],
 		},
 		{
@@ -182,6 +183,12 @@ export const CONTEXTUAL_TAB_GROUPS: Record<
 					mode: 'dropdown',
 				},
 				{ gallery: 'tablePenColor', control: 'tableDesign.drawBorders.penColor', mode: 'dropdown' },
+				{
+					gallery: 'tableDrawTable',
+					control: 'tableDesign.drawBorders.drawTable',
+					mode: 'dropdown',
+				},
+				{ gallery: 'tableEraser', control: 'tableDesign.drawBorders.eraser', mode: 'dropdown' },
 			],
 		},
 	],
@@ -305,17 +312,16 @@ export const CONTEXTUAL_TAB_GROUPS: Record<
 			group: 'tableLayout.tableSize',
 			labelKey: 'pptx.ribbon.groupTableSize',
 			label: 'Table Size',
-			galleries: [
-				{ gallery: 'tableSize', control: 'tableLayout.tableSize.size', mode: 'dropdown' },
-			],
+			contextualStrip: true,
+			galleries: [],
 		},
 		{
 			group: 'tableLayout.arrange',
 			labelKey: 'pptx.ribbon.groupArrange',
 			label: 'Arrange',
-			galleries: [
-				{ gallery: 'tableArrange', control: 'tableLayout.arrange.arrange', mode: 'dropdown' },
-			],
+			contextualStrip: true,
+			arrange: true,
+			galleries: [],
 		},
 	],
 	chartDesign: [

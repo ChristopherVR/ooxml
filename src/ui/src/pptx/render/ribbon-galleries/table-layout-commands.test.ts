@@ -166,7 +166,7 @@ describe('Table Layout commands', () => {
 	});
 
 	it('keeps the commands the viewer cannot back disabled with a reason', () => {
-		for (const id of ['tableViewGridlines', 'tableSize', 'tableArrange'] as const) {
+		for (const id of ['tableViewGridlines'] as const) {
 			const gallery = buildRibbonGallery(id, { element: table() });
 			expect(gallery.disabled, id).toBe(true);
 			expect(gallery.command?.hintKey, id).toBeTruthy();

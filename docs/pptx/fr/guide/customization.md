@@ -1292,9 +1292,12 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `tableDesign.tableStyles.gallery`                 | Galerie Styles de tableau                                                                  |
 | `tableDesign.tableStyles.shading`                 | Trame de fond                                                                              |
 | `tableDesign.tableStyles.borders`                 | Bordures                                                                                   |
+| `tableDesign.tableStyles.effects`                 | Effets                                                                                     |
 | `tableDesign.drawBorders.penStyle`                | Style du stylet                                                                            |
 | `tableDesign.drawBorders.penWeight`               | Épaisseur du stylet                                                                        |
 | `tableDesign.drawBorders.penColor`                | Couleur du stylet                                                                          |
+| `tableDesign.drawBorders.drawTable`               | Dessiner un tableau                                                                        |
+| `tableDesign.drawBorders.eraser`                  | Gomme                                                                                      |
 | `tableLayout.table.select`                        | Sélectionner                                                                               |
 | `tableLayout.table.viewGridlines`                 | Afficher le quadrillage                                                                    |
 | `tableLayout.rowsColumns.deleteRows`              | Supprimer les lignes                                                                       |
@@ -1316,7 +1319,11 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `tableLayout.alignment.textDirection`             | Orientation du texte                                                                       |
 | `tableLayout.alignment.cellMargins`               | Marges de cellule                                                                          |
 | `tableLayout.tableSize.size`                      | Taille du tableau                                                                          |
+| `tableLayout.tableSize.height`                    | Hauteur                                                                                    |
+| `tableLayout.tableSize.width`                     | Largeur                                                                                    |
+| `tableLayout.tableSize.lockAspectRatio`           | Verrouiller les proportions                                                                |
 | `tableLayout.arrange.arrange`                     | Organiser                                                                                  |
+| `tableLayout.arrange.selectionPane`               | Volet Sélection                                                                            |
 | `chartDesign.chartLayouts.addChartElement`        | Ajouter un élément de graphique                                                            |
 | `chartDesign.chartLayouts.quickLayout`            | Galerie Disposition rapide                                                                 |
 | `chartDesign.chartStyles.changeColors`            | Galerie Modifier les couleurs                                                              |

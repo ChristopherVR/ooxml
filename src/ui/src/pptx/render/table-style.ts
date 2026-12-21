@@ -48,7 +48,7 @@ import {
 } from './table-style-fill';
 import { cellImageFillCss } from './table-style-image';
 import { styleDeclaresFills } from './table-style-scheme';
-import { tableStyleShadowCss } from './table-style-shadow';
+import { tableEffectsCss, tableStyleShadowCss } from './table-style-shadow';
 import { resolveTableStyleThemeRefs } from './table-style-theme-refs';
 import { isKoreanLanguage } from './text-east-asian-breaks';
 import { authoredLetterSpacingPx } from './text-run-spacing';
@@ -397,7 +397,7 @@ export function tableContainerCss(tableData: PptxTableData | undefined): TableCe
 
 /**
  * The style a table's frame (the element that clips the `<table>`) takes from
- * its table style: the drop shadow "Themed Style 1/2" reference through
+ * its own effects, or its table style: the drop shadow "Themed Style 1/2" reference through
  * `a:tblBg/a:effectRef`, drawn on the table's outline. It belongs on the
  * frame, not the `<table>`, because the frame clips its content and would cut
  * the shadow off. Empty for a style without an effect, so a binding can
@@ -407,7 +407,10 @@ export function tableFrameCss(
 	tableData: PptxTableData | undefined,
 	styleCtx?: TableStyleContext,
 ): TableCellCss {
-	const boxShadow = tableData ? tableStyleShadowCss(styleEntryFor(tableData, styleCtx)) : undefined;
+	if (!tableData) return {};
+	// The table's own effects (Table Design > Effects) replace the ones of its style.
+	if (tableData.tableEffects) return tableEffectsCss(tableData.tableEffects, styleCtx?.colorScheme);
+	const boxShadow = tableStyleShadowCss(styleEntryFor(tableData, styleCtx));
 	return boxShadow ? { boxShadow } : {};
 }
 

@@ -213,11 +213,22 @@ export const RIBBON_CATALOG_TAIL_TABS = {
 	tableDesign: {
 		tableStyles: {
 			label: 'Table Styles',
-			controls: { gallery: 'Table Styles gallery', shading: 'Shading', borders: 'Borders' },
+			controls: {
+				gallery: 'Table Styles gallery',
+				shading: 'Shading',
+				borders: 'Borders',
+				effects: 'Effects',
+			},
 		},
 		drawBorders: {
 			label: 'Draw Borders',
-			controls: { penStyle: 'Pen Style', penWeight: 'Pen Weight', penColor: 'Pen Color' },
+			controls: {
+				penStyle: 'Pen Style',
+				penWeight: 'Pen Weight',
+				penColor: 'Pen Color',
+				drawTable: 'Draw Table',
+				eraser: 'Eraser',
+			},
 		},
 	},
 	tableLayout: {
@@ -251,8 +262,19 @@ export const RIBBON_CATALOG_TAIL_TABS = {
 				cellMargins: 'Cell Margins',
 			},
 		},
-		tableSize: { label: 'Table Size', controls: { size: 'Table Size' } },
-		arrange: { label: 'Arrange', controls: { arrange: 'Arrange' } },
+		tableSize: {
+			label: 'Table Size',
+			controls: {
+				size: 'Table Size',
+				height: 'Height',
+				width: 'Width',
+				lockAspectRatio: 'Lock Aspect Ratio',
+			},
+		},
+		arrange: {
+			label: 'Arrange',
+			controls: { arrange: 'Arrange', selectionPane: 'Selection Pane' },
+		},
 	},
 	chartDesign: {
 		chartLayouts: {
