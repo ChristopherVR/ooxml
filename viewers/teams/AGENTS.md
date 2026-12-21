@@ -1,15 +1,16 @@
 # AGENTS.md
 
-Guidance for coding agents (Claude Code, Codex, and others) working in this repository. This file is
+Guidance for coding agents (Claude Code, Codex, and others) working in `viewers/teams` in the `ooxml`
+repository. The root `AGENTS.md` applies as well. This file is
 canonical: `CLAUDE.md` only imports it, so edit this file and never fork the two.
 
-## READ FIRST: this repository is UI, bindings and a reference server
+## READ FIRST: this folder is bindings and a reference server
 
 All team-workspace **logic** lives in the `teams` area of `ooxml-core` (source in this
 repository, `src/core/teams`, documented in `docs/teams/dev/area.md`): the chat
 CRDT, presence, calls, signaling, server configuration and the `createTeamsClient` store. The
 **visual primitives** (avatar, app rail, channel list, chat list, composer, pre-join, call grid and
-controls) live in `ooxml-ui` (`src/ui/src/teams`). This repository holds:
+controls) live in `ooxml-ui` (`src/ui/src/teams`). The parts of this viewer are:
 
 - `packages/web-component`: a re-export of `ooxml-ui/teams`, where `<teams-app>` (the app that composes those primitives over the store) and the binding wiring (`bindTeams`, `pickTeamsProps`, `TEAMS_CONTRACT`) live (the private workspace package `teams-viewer`, never published, inlined into every binding).
 - `packages/{react,vue,solid,svelte,angular,vanilla}`: thin bindings, published as

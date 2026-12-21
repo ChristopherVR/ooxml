@@ -1,20 +1,21 @@
 # AGENTS.md
 
-Guidance for coding agents (Claude Code, Codex, and others) working in this
-repository. This file is canonical: `CLAUDE.md` only imports it, so edit this
+Guidance for coding agents (Claude Code, Codex, and others) working in the Excel
+viewer, `viewers/xlsx` in the `ooxml` repository. The root `AGENTS.md` applies
+as well. This file is canonical: `CLAUDE.md` only imports it, so edit this
 file and never fork the two (the viewer repositories drifted that way once).
 
-## READ FIRST: this repository is UI only
+## READ FIRST: this viewer is UI only
 
-All Excel logic lives in the `xlsx` area of the published `ooxml-core` package
-(source in the `ChristopherVR/ooxml` repository): the workbook model,
+All Excel logic lives in the `xlsx` area of `ooxml-core` (`src/core/xlsx` at the
+repository root): the workbook model,
 addresses, number formats, the formula parser and calculation engine, editing
 commands with undo, DOM-free grid layout and cell views, conditional formats,
 chart view models, the `.xlsx` reader and writer (`ooxml-core/xlsx`), and
 format detection, the legacy `.xls` reader and CSV (`ooxml-core/xlsx/load`).
-This repository holds the **UI**: the `<xlsx-editor>` web component, six
-framework bindings, ribbon and dialog views, styling, locales, demos, browser
-tests and the docs site.
+The `<xlsx-editor>` element, with its ribbon, dialogs, styling and locales, lives
+in `src/ui/src/xlsx`. This folder holds the six framework bindings, the published
+package shells and the build and browser-test setup.
 
 Before writing code, decide where it belongs (see
 [Where does my change go?](#where-does-my-change-go)). Never add, copy or fork
@@ -146,8 +147,10 @@ first. The release flow rewrites the ranges to the versions released with them.
 | Ribbon, dialogs, panels, painting the grid, input handling, styling, locales                        | `src/ui/src/xlsx` in the ooxml repository                                                             |
 | Chart or SmartArt edit operations, part writers, layout (shared by every product)                   | `src/core/chart`, `src/core/diagram`; Excel's chart edits over `ChartSpace` in `src/core/xlsx/edit`   |
 | Chart Design and SmartArt Design tabs, the text pane beside the grid, Insert > Chart and > SmartArt | `src/ui/src/xlsx` (`smartart-controller.ts`, `dialogs/insert-chart.ts`, `dialogs/insert-smartart.ts`) |
-| Framework wiring (props, events, lifecycle)                                                         | `packages/<framework>/src`; neutral engine ownership only in `packages/bindings`                      |
-| Demos, docs site, browser tests, packaging and release scripts                                      | here                                                                                                  |
+| Editor adapter wiring (props, events, lifecycle)                                                    | `packages/bindings/src` (all adapters at once)                                                        |
+| Native building blocks (hooks, composables, services, components)                                   | `packages/<framework>/src`                                                                            |
+| Demos, browser tests, docs site                                                                     | `demos/xlsx`, `e2e/xlsx` and `docs/xlsx` at the repository root                                       |
+| Packaging scripts                                                                                   | here (`scripts/`); release scripts are in the root `scripts/release/`                                 |
 
 ### GitHub Pages
 
@@ -177,7 +180,7 @@ bun run check:shared     # @christophervr/xlsx-core stays a logic-free re-export
 bun run fmt              # oxfmt (tabs, single quotes, width 100)
 ```
 
-The docs site is built with `bun install --cwd docs && bun run --cwd docs docs:build`. The release
+The docs site is built with `bun run docs:build` from this folder. The release
 planner runs from the repository root (`bun run release:plan`).
 
 ## Releasing

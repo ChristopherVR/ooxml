@@ -170,8 +170,9 @@ How they connect:
   re-export) and `pptx-viewer-locales`, and declare `ooxml-core` and `ooxml-ui`
   as runtime dependencies instead of inlining them: `ooxml-ui` depends on the
   core, so an inlined copy would ship the core twice. Angular imports the
-  published `pptx-viewer-core` instead. Either way a binding can only use core
-  code that has been released. A change to the core's `pptx` area (or a shared
+  `pptx-viewer-core` package instead. All of these resolve to the workspace, so a
+  binding can use a core change in the same push, and they are released together.
+  A change to the core's `pptx` area (or a shared
   area it uses) still releases the bindings (`scripts/release/viewer-packages.mjs` at
   the repository root).
 - Modern OOXML never goes into ole2; binary codecs never go into the core;
@@ -255,7 +256,7 @@ bun run typecheck            # Type-check all packages (needs built packages: CI
 bun run typecheck:fresh      # Build the packages, then type-check (clean checkouts)
 bun run fmt                  # Format with oxfmt (format only the files you changed)
 bun run lint                 # Lint with oxlint
-bun run e2e                  # Neutrality contract + Playwright (all five demos; pass --project=react etc. to narrow)
+bun run e2e                  # Neutrality contract + Playwright (React project locally; --project=vue etc. for another, e2e:all for all five)
 bun run demo                 # Start the React demo dev server (Vite, port 4173)
 bun run demo:vue             # Start the Vue demo dev server (Vite, port 4175)
 bun run demo:angular         # Start the Angular demo dev server (Vite, port 4174)
@@ -330,16 +331,14 @@ binding, at about a fifth of the cost. Run another binding with `--project=<name
   loads: `PPTX_E2E_WORKERS=12` sets the Playwright worker count (the default is half the cores),
   `PPTX_E2E_PORT_OFFSET` shifts the ports.
 
-### `@local-only` e2e tests and the pre-push hook
+### `@local-only` e2e tests
 
 A few e2e specs do real-time video capture and reliably crash the hosted CI
 runner rather than just failing (see `e2e/pptx/export-raster-tiling.spec.ts`), so
 they carry the Playwright tag `@local-only` and are excluded from CI via
 `grepInvert` in `playwright.config.ts`. Run them with `bun run
-e2e:local-only` before pushing a change to export or video code. The
-`.husky/pre-push` hook that used to run them automatically
-(`scripts/pre-push-local-e2e.mjs`) is not installed in this repository, so
-nothing runs them for you any more.
+e2e:local-only` before pushing a change to export or video code; no hook or CI
+job runs them.
 
 ## How the Demos Resolve Packages (read before debugging one)
 
@@ -351,7 +350,7 @@ difference decides whether your edit is live on reload or needs a build first.
 | ----------------------------- | ---------- | ---------- | ---------- | ---------- | ---------- |
 | the binding (`pptx-*-viewer`) | source     | source     | **`dist`** | source     | source     |
 | `pptx-viewer-core`            | source     | source     | **`dist`** | source     | source     |
-| `ooxml-ui/pptx`               | **`dist`** | source     | **`dist`** | source     | source     |
+| `ooxml-ui/pptx`               | **`dist`** | **`dist`** | **`dist`** | **`dist`** | **`dist`** |
 | `pptx-viewer-locales`         | source     | source     | **`dist`** | source     | source     |
 | `pptx-viewer-mcp`             | **`dist`** | **`dist`** | **`dist`** | **`dist`** | **`dist`** |
 
@@ -488,7 +487,7 @@ primitives come from the `geometry`, `color` and `units` areas of the core.
 - **Type narrowing**: always use the `type` discriminant for `PptxElement`, e.g.
   `if (element.type === "image")`.
 - **EMU units**: PowerPoint uses English Metric Units internally. Conversion
-  constants are in `src/core/pptx/core/constants.ts` (`EMU_PER_INCH =
+  constants are in `src/core/units/constants.ts` (`EMU_PER_INCH =
   914400`, `EMU_PER_POINT = 12700`, `EMU_PER_PIXEL = 9525`).
 - **Service interfaces**: services define `I*` interfaces for DI/testability.
 - **File naming**: kebab-case for utilities, PascalCase for classes. Tests

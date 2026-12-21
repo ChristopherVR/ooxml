@@ -165,7 +165,7 @@ or UI and this viewer lands in one push (see the root `AGENTS.md`).
 `https://christophervr.github.io/ooxml/docx/` is the docs site (VitePress in
 `docs/docx/` at the repository root), deployed by the repository's `.github/workflows/pages.yml` on pushes to
 `main` that touch `viewers/`, `docs/docx/`, `demos/`, `e2e/`, `src/ui/` or `src/core/`.
-`scripts/suite/build-pages.mjs` here also builds the demo once per framework at `/demo/`
+`scripts/build-pages.mjs` here also builds the demo once per framework at `/demo/`
 (React), `/demo-vue/`, `/demo-angular/`, `/demo-vanilla/`, `/demo-svelte/` and
 `/demo-solid/`. The Office-suite launcher at `https://christophervr.github.io/ooxml/`
 embeds those URLs, so a renamed demo route must be renamed there too. The demo
