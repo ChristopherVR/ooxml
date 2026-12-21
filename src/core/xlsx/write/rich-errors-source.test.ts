@@ -172,6 +172,44 @@ describe('rich error values in a file Excel wrote', () => {
 		expect([at(back, 0, 2), at(back, 0, 4)]).toEqual([{ error: '#DIV/0!' }, { error: '#CALC!' }]);
 	});
 
+	it('stores a recalculated rich error when the old vm names a different kind of value', async () => {
+		const structures = STRUCTURES.replace('<s t="_error">', '<s t="_other">');
+		const wb = await loadXlsx(await excelFile({ values: VALUES, structures }));
+		expect(at(wb, 0, 0)).toEqual({ error: '#VALUE!' });
+		getCell(wb.sheets[0]!, 0, 0)!.value = { error: '#CALC!' };
+		const back = await loadXlsx(await saveXlsx(wb));
+		expect(at(back, 0, 0)).toEqual({ error: '#CALC!' });
+		expect(at(back, 0, 2)).toEqual({ error: '#BLOCKED!' });
+	});
+
+	it('does not fill a missing future block that another cell already references', async () => {
+		const files = unzipSync(await excelFile({ values: VALUES, structures: STRUCTURES }));
+		files['xl/metadata.xml'] = strToU8(
+			strFromU8(files['xl/metadata.xml']!).replace('<rc t="1" v="2"/>', '<rc t="1" v="3"/>'),
+		);
+		const wb = await loadXlsx(zipSync(files));
+		expect(at(wb, 0, 2)).toEqual({ error: '#VALUE!' });
+		createEditSession(wb, { historyLimit: 0 }).setCellInput(0, 0, 4, '=FILTER(D1:D2,D1:D2>1)');
+		const saved = await saveXlsx(wb);
+		const back = await loadXlsx(saved);
+		expect(at(back, 0, 2)).toEqual({ error: '#VALUE!' });
+		expect(parts(saved)('xl/richData/rdrichvalue.xml')).toBe(VALUES);
+	});
+
+	it('does not turn an old record into an error by filling its missing structure', async () => {
+		const structures = STRUCTURES.replace('<s t="_error"><k n="errorType" t="i"/></s>', '').replace(
+			'count="3"',
+			'count="2"',
+		);
+		const wb = await loadXlsx(await excelFile({ values: VALUES, structures }));
+		expect(at(wb, 0, 2)).toEqual({ error: '#VALUE!' });
+		createEditSession(wb, { historyLimit: 0 }).setCellInput(0, 0, 4, '=FILTER(D1:D2,D1:D2>1)');
+		const saved = await saveXlsx(wb);
+		const back = await loadXlsx(saved);
+		expect(at(back, 0, 2)).toEqual({ error: '#VALUE!' });
+		expect(parts(saved)('xl/richData/rdrichvaluestructure.xml')).toBe(structures);
+	});
+
 	it('a rich-data part over the element limit is neither decoded nor appended to (it is carried as it was)', async () => {
 		// The reader parses at most 250,000 elements of a rich-data part.
 		const filler = '<rv s="2"><v>10</v></rv>'.repeat(125_001);

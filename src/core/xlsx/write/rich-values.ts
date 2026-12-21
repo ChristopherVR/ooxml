@@ -6,9 +6,11 @@ import type { SourceIndex } from '../read/package';
 import { richPartName } from '../read/rich-values';
 import {
 	LOCAL_IMAGE_KEY,
+	RICH_ERRORS,
 	RICH_PARTS,
 	SPILL_RICH_ERROR,
 	richError,
+	richIndex,
 	type EmbeddedCellPicture,
 	type RichValueStore,
 } from '../rich-values';
@@ -57,6 +59,7 @@ export class RichValueWritePlan {
 
 	private root(part: Part, name: string | undefined): XmlElement {
 		const xml = name && this.source?.text(name);
+		if (name && !xml) throw new Error('Cannot read the source rich-data part.');
 		const root = parseXml(xml || `<${part.root} xmlns="${part.ns}"/>`, {
 			label: 'XLSX rich data',
 			limits: { maxNodes: 250_000, maxDepth: 64 },
@@ -74,7 +77,7 @@ export class RichValueWritePlan {
 	keepsVm(vm: number, code: ErrorCode): boolean {
 		if (!this.metadata.keepsVm(vm)) return false;
 		const stored = richError(this.store, vm);
-		return stored === undefined || stored === code;
+		return stored === undefined ? !RICH_ERRORS.has(code) : stored === code;
 	}
 
 	/**
@@ -89,12 +92,17 @@ export class RichValueWritePlan {
 		try {
 			const data = this.root(RICH_PARTS.data, this.dataPart);
 			const structureName = this.name(RICH_PARTS.structures);
-			const records = children(data, 'rv', RICH_PARTS.data.ns).length;
-			if (this.dataPart && !structureName && records) throw new Error('No structure part.');
-			if (!this.metadata.canAppendRich(records)) throw new Error('Metadata past the records.');
+			const records = children(data, 'rv', RICH_PARTS.data.ns);
+			if (!this.metadata.canAppendRich(records.length))
+				throw new Error('Metadata past the records.');
 			this.structuresRoot = this.root(RICH_PARTS.structures, structureName);
+			const count = children(this.structuresRoot, 's', RICH_PARTS.structures.ns).length;
+			for (const record of records) {
+				const index = richIndex(record.getAttribute('s') ?? undefined);
+				if (index === undefined || index >= count) throw new Error('Missing rich-value structure.');
+			}
 			this.data = data;
-			this.recordOffset = records;
+			this.recordOffset = records.length;
 			return true;
 		} catch {
 			this.blocked = true;

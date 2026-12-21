@@ -30,16 +30,15 @@ export function richPartName(
 	);
 }
 
-function fieldsFromMetadata(root: XmlElement): Map<number, number> {
+/** Follow the same value, future and rich-data indices on load and before appending on save. */
+export function readRichMetadata(root: XmlElement, indices?: Map<number, number>) {
 	const types = first(root, 'metadataTypes', NS.x);
 	const future = children(root, 'futureMetadata', NS.x).find(
 		(node) => att(node, 'name') === RICH_METADATA,
 	);
 	const values = first(root, 'valueMetadata', NS.x);
-	const indices = new Map<number, number>();
-	if (!types || !future || !values) return indices;
-	const names = children(types, 'metadataType', NS.x).map((type) => att(type, 'name'));
-	const blocks = children(future, 'bk', NS.x).map((block) => {
+	const names = types ? children(types, 'metadataType', NS.x).map((type) => att(type, 'name')) : [];
+	const blocks = (future ? children(future, 'bk', NS.x) : []).map((block) => {
 		const extensions = first(block, 'extLst', NS.x);
 		if (!extensions) return undefined;
 		for (const extension of children(extensions, 'ext', NS.x)) {
@@ -48,17 +47,27 @@ function fieldsFromMetadata(root: XmlElement): Map<number, number> {
 		}
 		return undefined;
 	});
-	children(values, 'bk', NS.x).forEach((block, index) => {
+	let richEnd = 0;
+	let canAppend = true;
+	const entries = values ? children(values, 'bk', NS.x) : [];
+	entries.forEach((block, index) => {
 		for (const record of children(block, 'rc', NS.x)) {
 			const type = richIndex(att(record, 't'));
 			const value = richIndex(att(record, 'v'));
-			if (type === undefined || names[type - 1] !== RICH_METADATA || value === undefined) continue;
+			if (type === undefined || value === undefined) continue;
+			// Appending the missing type or future block would give this old cell a new value.
+			if (type > names.length) canAppend = false;
+			if (names[type - 1] !== RICH_METADATA) continue;
+			if (value >= blocks.length) canAppend = false;
 			const rich = blocks[value];
-			if (rich !== undefined) indices.set(index + 1, rich);
+			if (rich !== undefined) {
+				indices?.set(index + 1, rich);
+				richEnd = Math.max(richEnd, rich + 1);
+			}
 			break;
 		}
 	});
-	return indices;
+	return { values: entries.length, richEnd, canAppend };
 }
 
 function hiddenFields(root: XmlElement | undefined, flagName: string): Map<string, Set<string>> {
@@ -156,9 +165,11 @@ export function readRichValues(
 		return { type: structure.type, fields, ...(picture ? { picture } : {}) };
 	});
 	const types = read(partName(RICH_PARTS.types), 'rvTypesInfo', RICH_PARTS.types.ns);
+	const byMetadata = new Map<number, number>();
+	readRichMetadata(metadataRoot, byMetadata);
 	return {
 		records,
-		byMetadata: fieldsFromMetadata(metadataRoot),
+		byMetadata,
 		hiddenCardFields: hiddenFields(types, 'ShowInCardView'),
 		hiddenFormulaFields: hiddenFields(types, 'ShowInDotNotation'),
 	};

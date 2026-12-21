@@ -4,7 +4,8 @@ import { NS, buildXml, elements, parseXml, type XmlElement } from '../../xml/ind
 import { RELATIONSHIP_TYPES } from '../../opc/index';
 import { DYNAMIC_ARRAY_TYPE, parseDynamicArrayMetadata } from '../read/metadata';
 import { CONTENT_TYPES } from '../read/package';
-import { RICH_METADATA, RICH_METADATA_EXT, RICH_NS, richIndex } from '../rich-values';
+import { readRichMetadata } from '../read/rich-values';
+import { RICH_METADATA, RICH_METADATA_EXT, RICH_NS } from '../rich-values';
 import { relativeTarget } from './drawing';
 import { DYNAMIC_ARRAY_METADATA_XML } from './dynamic-array';
 import type { PackageWriter, RelationshipSet } from './package-writer';
@@ -160,12 +161,7 @@ function mergeDynamicArray(xml: string): { xml: string; cm: number } | undefined
 /** Most elements of a source `metadata.xml` read to validate its `vm` and rich-value indices. */
 const METADATA_LIMITS = { maxNodes: 250_000, maxDepth: 64 };
 
-interface SourceBlocks {
-	/** Value-metadata blocks: the `vm` indices (one-based) the source names. */
-	readonly values: number;
-	/** One past the highest rich-value index an XLRICHVALUE block points at. */
-	readonly richEnd: number;
-}
+type SourceBlocks = ReturnType<typeof readRichMetadata>;
 
 /**
  * The value-metadata block count and the rich-value reach of a source `metadata.xml`, or
@@ -176,30 +172,8 @@ interface SourceBlocks {
 function readSourceBlocks(xml: string): SourceBlocks | undefined {
 	try {
 		const root = parseXml(xml, { label: 'XLSX metadata', limits: METADATA_LIMITS }).documentElement;
-		if (root.localName !== 'metadata') return undefined;
-		const values = kids(root, 'valueMetadata')[0];
-		const types = kids(kids(root, 'metadataTypes')[0] ?? root, 'metadataType');
-		const future = kids(root, 'futureMetadata').find(
-			(f) => f.getAttribute('name') === RICH_METADATA,
-		);
-		// The rich value each XLRICHVALUE future block points at (undefined when it names none).
-		const reach = future
-			? kids(future, 'bk').map((bk) =>
-					richIndex(bk.getElementsByTagNameNS(RICH_NS, 'rvb')[0]?.getAttribute('i') ?? undefined),
-				)
-			: [];
-		let richEnd = 0;
-		const blocks = values ? kids(values, 'bk') : [];
-		// Only a block that a `vm` can reach through a value-metadata block counts.
-		for (const bk of blocks)
-			for (const rc of kids(bk, 'rc')) {
-				const type = richIndex(rc.getAttribute('t') ?? undefined);
-				const block = richIndex(rc.getAttribute('v') ?? undefined);
-				if (type === undefined || types[type - 1]?.getAttribute('name') !== RICH_METADATA) continue;
-				const rich = block === undefined ? undefined : reach[block];
-				if (rich !== undefined) richEnd = Math.max(richEnd, rich + 1);
-			}
-		return { values: blocks.length, richEnd };
+		if (root.localName !== 'metadata' || root.namespaceURI !== NS.x) return undefined;
+		return readRichMetadata(root);
 	} catch {
 		return undefined;
 	}
@@ -226,7 +200,9 @@ export class MetadataPlan {
 		this.keepsSource = sourceXml !== undefined && (existing !== undefined || merged !== undefined);
 		this.dynamicCm = existing ?? merged?.cm ?? 1;
 		this.merged = merged?.xml;
-		this.blocks = this.keepsSource ? readSourceBlocks(sourceXml!) : { values: 0, richEnd: 0 };
+		this.blocks = this.keepsSource
+			? readSourceBlocks(sourceXml!)
+			: { values: 0, richEnd: 0, canAppend: true };
 	}
 
 	/**
@@ -243,7 +219,7 @@ export class MetadataPlan {
 	 * readable and none of its blocks points at an index a new value would take.
 	 */
 	canAppendRich(records: number): boolean {
-		return this.blocks !== undefined && this.blocks.richEnd <= records;
+		return this.blocks?.canAppend === true && this.blocks.richEnd <= records;
 	}
 
 	/** The metadata part to write, or `undefined` when none is needed. */
