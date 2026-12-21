@@ -6,12 +6,13 @@
 // every control (its repeated rows filled with no item) is still the template's: it has the rows
 // of the template's table that hold no control and nothing else. The template's blocks get ids of
 // their own and are written from the model.
-import { documentParagraphs, mapStoryBlocks } from '../cell-blocks';
+import { documentParagraphs } from '../cell-blocks';
 import type { ContentControl } from '../content-control-model';
 import { mapBlockLists } from '../mail-merge/stories';
-import type { Block, DocumentModel, Paragraph, Table, TableCell, TextRun } from '../model';
-import { chainOf, groupAt } from './chains';
+import type { Block, DocumentModel, Paragraph, Table, TableCell } from '../model';
+import { chainOf, forEachRunControl, groupAt } from './chains';
 import { blocksText, cellBlocks, forEachControl } from './controls';
+import { rekeyed } from './environment';
 import { keptFormatting, type KeptFormatting } from './fill-value';
 
 interface Node {
@@ -83,8 +84,7 @@ function merge(
 			if (node.key === undefined) output.push(...node.blocks);
 		}
 	};
-	const copy = (node: Node) =>
-		mapStoryBlocks(node.blocks, (paragraph) => ({ ...paragraph, id: rekey(paragraph.id) }), rekey);
+	const copy = (node: Node) => rekeyed(node.blocks, rekey);
 	// A block the document lost (an optional block removed) comes back before the next block both
 	// have, after the text typed before that one; at the end, before the trailing text.
 	let pending: Node[] = [];
@@ -154,14 +154,7 @@ export function valueFormatting(
 		for (const block of blocks) {
 			for (const control of chainOf(block)) add(control, documentParagraphs([block]));
 			if (block.type === 'paragraph') {
-				const addRuns = (runs: readonly TextRun[], depth: number) => {
-					for (const { control, items } of groupAt(runs, depth, chainOf)) {
-						if (!control) continue;
-						add(control, [{ ...block, runs: items }]);
-						addRuns(items, depth + 1);
-					}
-				};
-				addRuns(block.runs, 0);
+				forEachRunControl(block.runs, (control, runs) => add(control, [{ ...block, runs }]));
 			} else
 				for (const cell of block.rows.flat())
 					if (cell.contentControl) add(cell.contentControl, cell.paragraphs);

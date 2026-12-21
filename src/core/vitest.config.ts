@@ -54,6 +54,10 @@ const common = {
 				replacement: fileURLToPath(new URL('./docx/numbering-word-formats.ts', import.meta.url)),
 			},
 			{
+				find: /^#section-binding$/,
+				replacement: fileURLToPath(new URL('./docx/section-binding.ts', import.meta.url)),
+			},
+			{
 				find: /^#inkml-runtime$/,
 				replacement: fileURLToPath(new URL('./drawingml/inkml/runtime.ts', import.meta.url)),
 			},

@@ -74,15 +74,17 @@ const OVERRIDE_KEYS = [
 ] as const satisfies readonly (keyof RunFormatting)[];
 
 /** Every modeled direct run property, including values absent from a restored snapshot. */
-export const DIRECT_RUN_PROPERTY_KEYS = [
-	...TOGGLE_KEYS,
-	...OVERRIDE_KEYS,
-	...FONT_SIZE_KEYS,
-	'eastAsiaLanguage',
-	'bidiLanguage',
-	'rtl',
-	'style',
-] as const satisfies readonly (keyof TextRun)[];
+// Marked pure, so an entry that does not read the list does not carry it.
+export const DIRECT_RUN_PROPERTY_KEYS = /* @__PURE__ */ (() =>
+	[
+		...TOGGLE_KEYS,
+		...OVERRIDE_KEYS,
+		...FONT_SIZE_KEYS,
+		'eastAsiaLanguage',
+		'bidiLanguage',
+		'rtl',
+		'style',
+	] as const satisfies readonly (keyof TextRun)[])();
 
 function mergeRunStyle(prior: RunFormatting, next: RunFormatting): RunFormatting {
 	const result = mergeDefined(prior, next);

@@ -4,9 +4,8 @@
 // kind of unit.
 import type { ContentControl } from '../content-control-model';
 import type { Block, Paragraph, Table, TableCell } from '../model';
-import { chainOf, groupAt } from './chains';
+import { chainOf, groupAt, asTable, fromTable, rowChain, type Row } from './chains';
 import { cellBlocks } from './controls';
-import { asTable, fromTable, rowChain, type Row } from './rows';
 
 /** A list of blocks or rows (as blocks) around a paragraph, and how to replace it. */
 export interface Level {

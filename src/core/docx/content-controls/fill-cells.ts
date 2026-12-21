@@ -5,7 +5,7 @@ import type { Block, Paragraph, TableCell } from '../model';
 import { withChain } from './chains';
 import { anyControlShowsValue, blocksText, cellBlocks, controlShowsValue } from './controls';
 import { isOptional, lookup, report, type FillEnvironment, type Scope } from './environment';
-import { controlContent, fillBlocks } from './fill-blocks';
+import { fillBlocks, takeValue } from './fill-blocks';
 import { textRun } from './fill-value';
 
 /** `cell` holding `blocks`, with at least one paragraph. */
@@ -29,21 +29,22 @@ export function fillCell(cell: TableCell, scope: Scope, env: FillEnvironment): T
 	const value = tag === undefined ? undefined : lookup(tag, scope, env);
 	let next: TableCell | undefined;
 	if (control && value !== undefined) {
-		const result = cell.sourceBlocks?.some((block) => block.type === 'table')
-			? 'the cell holds a nested table, which is kept'
-			: controlContent(control, value, cell.paragraphs, scope, env, true);
-		if (typeof result === 'string') report(env, tag!, 'skipped', scope, { reason: result });
-		else {
+		const nested = cell.sourceBlocks?.some((block) => block.type === 'table');
+		if (nested)
+			report(env, tag!, 'skipped', scope, {
+				reason: 'the cell holds a nested table, which is kept',
+			});
+		const result = nested
+			? undefined
+			: takeValue(control, value, cell.paragraphs, scope, env, true);
+		if (result) {
 			const { contentControl: _control, ...rest } = cell;
 			const paragraphs = result.content.blocks.map((block) => withChain(block, [])) as Paragraph[];
 			next = { ...rest, paragraphs, ...(result.control && { contentControl: result.control }) };
-			report(env, tag!, result.content.empty ? 'cleared' : 'filled', scope, {
-				...(result.note && { reason: result.note }),
-			});
 		}
 	}
 	if (!next) next = withBlocks(cell, fillBlocks(cellBlocks(cell), 0, scope, env, true), env);
-	if (tag === undefined || !control || !isOptional(tag, env)) return next;
+	if (!control || !isOptional(tag, env)) return next;
 	const shows =
 		controlShowsValue(next.contentControl ?? control, blocksText(cellBlocks(next))) ||
 		anyControlShowsValue(cellBlocks(next), control.id);

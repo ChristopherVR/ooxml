@@ -6,7 +6,7 @@ import type { ContentControl } from '../content-control-model';
 import { mapBlockLists } from '../mail-merge/stories';
 import type { Block, DocumentModel, Table, TableCell, TextRun } from '../model';
 import type { TableRowProperties } from '../table-model';
-import { chainOf, groupAt } from './chains';
+import { chainOf, forEachRunControl, groupAt } from './chains';
 import { blocksText, cellBlocks } from './controls';
 import { blocksHtml, runsHtml } from './html-out';
 import type { ReadContentControlsOptions } from './types';
@@ -49,19 +49,6 @@ function record(
 	reader.values.set(tag, state ?? (reader.options.as === 'html' ? html() : text()));
 }
 
-function readRuns(runs: readonly TextRun[], depth: number, reader: Reader): void {
-	for (const { control, items } of groupAt(runs, depth, chainOf)) {
-		if (!control) continue;
-		record(
-			reader,
-			control,
-			() => runsText(items),
-			() => runsHtml(items),
-		);
-		readRuns(items, depth + 1, reader);
-	}
-}
-
 function readBlocks(blocks: readonly Block[], depth: number, reader: Reader): void {
 	for (const group of groupAt(blocks, depth, chainOf)) {
 		if (group.control) {
@@ -77,7 +64,15 @@ function readBlocks(blocks: readonly Block[], depth: number, reader: Reader): vo
 		}
 		for (const block of group.items) {
 			if (block.type === 'table') readTable(block, reader);
-			else readRuns(block.runs, 0, reader);
+			else
+				forEachRunControl(block.runs, (control, runs) =>
+					record(
+						reader,
+						control,
+						() => runsText(runs),
+						() => runsHtml(runs),
+					),
+				);
 		}
 	}
 }

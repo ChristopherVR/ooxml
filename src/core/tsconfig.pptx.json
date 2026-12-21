@@ -9,6 +9,7 @@
 			"#xpath-runtime": ["./xml/xpath-runtime.ts"],
 			"#inkml-runtime": ["./drawingml/inkml/runtime.ts"],
 			"#list-number-formats": ["./docx/numbering-word-formats.ts"],
+			"#section-binding": ["./docx/section-binding.ts"],
 			"ooxml-core/collab": ["./collab/index.ts"],
 			"ooxml-core/digest": ["./digest/index.ts"],
 			"ooxml-core/math": ["./math/index.ts"],

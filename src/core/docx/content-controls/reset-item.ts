@@ -7,9 +7,8 @@ import { checkboxState, placeholderTextOf } from '../content-control-edit';
 import type { ContentControl } from '../content-control-model';
 import type { InlineImage } from '../inline-model';
 import type { Block, Paragraph, Table, TableCell, TextRun } from '../model';
-import { chainOf, groupAt } from './chains';
+import { chainOf, groupAt, asTable, fromTable, rowChain, type Row } from './chains';
 import { cellBlocks, forEachControl } from './controls';
-import { asTable, fromTable, rowChain, type Row } from './rows';
 
 const PLACEHOLDER_STYLE = 'PlaceholderText';
 const EMPTIED: ReadonlySet<ContentControl['kind']> = new Set([

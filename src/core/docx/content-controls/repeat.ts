@@ -7,8 +7,14 @@ import type { ContentControl } from '../content-control-model';
 import type { Block } from '../model';
 import { chainOf, groupAt, retag, shortTag } from './chains';
 import { forEachControl, mapControls } from './controls';
-import { copyUnder } from './copy-under';
-import { copyKey, lookup, report, type FillEnvironment, type Scope } from './environment';
+import {
+	copyKey,
+	lookup,
+	report,
+	type FillEnvironment,
+	type Scope,
+	copyUnder,
+} from './environment';
 import { fillBlocks, fillGroup } from './fill-blocks';
 
 /** The tags of every control of `blocks` but the ones `keep` names, for copy `item`. */

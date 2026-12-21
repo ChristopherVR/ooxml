@@ -42,7 +42,7 @@ export function refusal(control: ContentControl, env: FillEnvironment): string |
  * The content `value` gives `control`, whose content is `paragraphs`, and the control as it is
  * then (undefined when a temporary control goes); a string when it cannot be filled.
  */
-export function controlContent(
+function controlContent(
 	control: ContentControl,
 	value: string,
 	paragraphs: readonly Paragraph[],
@@ -96,9 +96,31 @@ export function controlContent(
 	};
 }
 
-/** The result a filled control reports. */
-const filledResult = (content: ValueContent, note: string | undefined, scope: Scope) =>
-	[content.empty ? 'cleared' : 'filled', scope, note ? { reason: note } : {}] as const;
+/** `controlContent`, reported: undefined when the control cannot take the value. */
+export function takeValue(
+	control: ContentControl,
+	value: string,
+	paragraphs: readonly Paragraph[],
+	scope: Scope,
+	env: FillEnvironment,
+	cell: boolean,
+) {
+	const result = controlContent(control, value, paragraphs, scope, env, cell);
+	if (typeof result === 'string') {
+		report(env, control.tag!, 'skipped', scope, { reason: result });
+		return undefined;
+	}
+	const { content, note } = result;
+	const status = content.empty ? 'cleared' : 'filled';
+	report(env, control.tag!, status, scope, note ? { reason: note } : {});
+	return result;
+}
+
+/** The controls around a value: those above `depth`, and its own when it stays. */
+const chainAround = (holder: Block | TextRun, depth: number, control?: ContentControl) => [
+	...chainOf(holder).slice(0, depth),
+	...(control ? [control] : []),
+];
 
 /**
  * Fills the inline controls `runs` hold from `depth` on: one the data names takes its value, in
@@ -121,24 +143,17 @@ function fillRuns(
 		}
 		const { tag } = control;
 		let output: readonly TextRun[] | undefined;
-		if (tag !== undefined) {
-			env.seen.add(tag);
-			const value = lookup(tag, scope, env);
-			if (value !== undefined) {
-				const host = { ...paragraph, runs: items };
-				const result = controlContent(control, value, [host], scope, env, true);
-				if (typeof result === 'string') report(env, tag, 'skipped', scope, { reason: result });
-				else {
-					const around = chainOf(items[0]!).slice(0, depth);
-					const chain = result.control ? [...around, result.control] : around;
-					output = result.content.runs.map((run) => withChain(run, chain));
-					report(env, tag, ...filledResult(result.content, result.note, scope));
-				}
-			}
+		if (tag !== undefined) env.seen.add(tag);
+		const value = tag === undefined ? undefined : lookup(tag, scope, env);
+		if (value !== undefined) {
+			const host = { ...paragraph, runs: items };
+			const result = takeValue(control, value, [host], scope, env, true);
+			const chain = chainAround(items[0]!, depth, result?.control);
+			output = result?.content.runs.map((run) => withChain(run, chain));
 		}
 		output ??= fillRuns(paragraph, items, depth + 1, scope, env);
 		changed ||= output !== items;
-		if (tag !== undefined && isOptional(tag, env)) {
+		if (isOptional(tag, env)) {
 			// The text beside the controls nested in it is a label, as in a block control: they count.
 			const nested = output.filter((run) => chainOf(run).length > depth + 1);
 			const shows = (nested.length ? nested : output).some((run) =>
@@ -173,23 +188,15 @@ export function fillGroup(
 	env: FillEnvironment,
 	cell: boolean,
 ): Block[] | undefined {
-	const tag = control.tag!;
 	if (control.kind === 'group' || control.kind.startsWith('repeatingSection')) {
-		report(env, tag, 'skipped', scope, {
+		report(env, control.tag!, 'skipped', scope, {
 			reason: `a ${control.kind} control holds other controls: name those`,
 		});
 		return undefined;
 	}
-	const paragraphs = documentParagraphs(blocks);
-	const result = controlContent(control, value, paragraphs, scope, env, cell);
-	if (typeof result === 'string') {
-		report(env, tag, 'skipped', scope, { reason: result });
-		return undefined;
-	}
-	const prefix = chainOf(blocks[0]).slice(0, depth);
-	const chain = result.control ? [...prefix, result.control] : prefix;
-	report(env, tag, ...filledResult(result.content, result.note, scope));
-	return result.content.blocks.map((block) => withChain(block, chain));
+	const result = takeValue(control, value, documentParagraphs(blocks), scope, env, cell);
+	const chain = chainAround(blocks[0]!, depth, result?.control);
+	return result?.content.blocks.map((block) => withChain(block, chain));
 }
 
 /** Fills the controls of `blocks` from `depth` (the controls around them all are the caller's). */
@@ -241,7 +248,7 @@ function fillControl(
 	const output =
 		(value !== undefined && fillGroup(control, blocks, depth, value, scope, env, cell)) ||
 		fillBlocks(blocks, depth + 1, scope, env, cell);
-	if (tag === undefined || !isOptional(tag, env)) return output;
+	if (!isOptional(tag, env)) return output;
 	const own = value !== undefined && value.replace(/ |&nbsp;/g, ' ').trim() !== '';
 	if (own || anyControlShowsValue(output, control.id)) {
 		report(env, tag, 'kept', scope);

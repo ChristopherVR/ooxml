@@ -7,10 +7,9 @@ import {
 } from '../content-control-model';
 import { mapBlockLists } from '../mail-merge/stories';
 import type { Block, DocumentModel, Table } from '../model';
-import { withChain } from './chains';
+import { withChain, asTable, fromTable } from './chains';
 import { forEachControl } from './controls';
 import { levelsAround, type Level } from './section-place';
-import { asTable, fromTable } from './rows';
 
 /** `locked`: what is around the selection may not be edited. `crossing`: it cuts a control or merge in two. */
 export type WrapRefusal = 'locked' | 'crossing';

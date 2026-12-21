@@ -66,6 +66,7 @@ const AREAS = {
 					find: /^#list-number-formats$/,
 					replacement: `${coreSource}/docx/numbering-word-formats.ts`,
 				},
+				{ find: /^#section-binding$/, replacement: `${coreSource}/docx/section-binding.ts` },
 				{
 					find: /^#inkml-runtime$/,
 					replacement: `${coreSource}/drawingml/inkml/runtime.ts`,

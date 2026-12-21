@@ -6,7 +6,7 @@ import { glossaryEntryKey, type GlossaryEntry } from '../glossary-document';
 import type { Block } from '../model';
 import { getW, WORD_NS } from '../xml';
 import { chainOf, withChain } from './chains';
-import { freshControls } from './copy-under';
+import { freshControls } from './environment';
 
 /** A gallery's name in a control's `w:docPartGallery`, by its `ST_DocPartGallery` value. */
 const GALLERIES: Readonly<Record<string, string>> = {

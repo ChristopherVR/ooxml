@@ -8,7 +8,7 @@ import { rowEditKey } from '../block-copies';
 import { documentParagraphs } from '../cell-blocks';
 import type { ContentControl } from '../content-control-model';
 import type { Table } from '../model';
-import { groupAt } from './chains';
+import { groupAt, asTable, fromTable, rowChain, type Row } from './chains';
 import { anyControlShowsValue, blocksText, forEachControl } from './controls';
 import {
 	copyKey,
@@ -18,11 +18,10 @@ import {
 	report,
 	type FillEnvironment,
 	type Scope,
+	copyUnder,
 } from './environment';
 import { fillCell } from './fill-cells';
-import { copyUnder } from './copy-under';
 import { retagControls } from './repeat';
-import { asTable, fromTable, rowChain, type Row } from './rows';
 
 interface TableFill {
 	table: Table;
@@ -162,7 +161,7 @@ function fillRows(
 					reason: 'a control around table rows holds cells: name the controls inside it',
 				});
 			const inner = fillRows(group.items, depth + 1, scope, env, fill);
-			if (tag !== undefined && isOptional(tag, env) && !fill.nested) {
+			if (isOptional(tag, env) && !fill.nested) {
 				const shows = anyControlShowsValue([asTable(inner)], control.id);
 				report(env, tag, shows ? 'kept' : 'removed', scope);
 				if (!shows) {

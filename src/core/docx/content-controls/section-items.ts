@@ -9,7 +9,7 @@ import { createDocument, type Block, type DocumentModel, type Note, type Table }
 import { acceptAllRevisions, listRevisions } from '../revision-commands';
 import { cleanCopy, copyableDrawings } from './clean-copy';
 import { forEachControl } from './controls';
-import { copyUnder, freshControls } from './copy-under';
+import { copyUnder, freshControls } from './environment';
 import { resetBlocks, resetRowUnits, type ResetOptions } from './reset-item';
 import { sectionBindingState } from './section-binding-check';
 import type { SectionDataLimits } from './section-data';

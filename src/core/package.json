@@ -62,6 +62,11 @@
 			"import": "./dist/docx/list-number-formats.mjs",
 			"require": "./dist/docx/list-number-formats.cjs"
 		},
+		"#section-binding": {
+			"types": "./dist/docx/section-binding.d.ts",
+			"import": "./dist/docx/section-binding.mjs",
+			"require": "./dist/docx/section-binding.cjs"
+		},
 		"#xpath-runtime": {
 			"types": "./dist/xml/xpath-runtime.d.ts",
 			"import": "./dist/xml/xpath-runtime.mjs",

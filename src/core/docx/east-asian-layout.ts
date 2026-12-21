@@ -11,7 +11,7 @@ export interface EastAsianLayout {
 }
 
 const flags = ['combine', 'vert', 'vertCompress'] as const;
-export const eastAsianAttributes = ['id', 'combineBrackets', ...flags];
+export const eastAsianAttributes = /* @__PURE__ */ (() => ['id', 'combineBrackets', ...flags])();
 
 export function readEastAsianLayout(node: XmlElement): EastAsianLayout | undefined {
 	const result: EastAsianLayout = {};

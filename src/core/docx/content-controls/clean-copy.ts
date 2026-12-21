@@ -5,7 +5,7 @@ import { mapStoryBlocks } from '../cell-blocks';
 import type { InlineImage } from '../inline-model';
 import { mapMergeTextBoxes } from '../mail-merge/text-boxes';
 import type { Paragraph, TextRun } from '../model';
-import { freshControls, type CopyEnvironment } from './copy-under';
+import { freshControls, type CopyEnvironment } from './environment';
 
 export interface CleanCopyEnvironment extends CopyEnvironment {
 	rekey(id: string): string;

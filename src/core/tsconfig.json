@@ -18,6 +18,7 @@
 			"#xpath-runtime": ["./xml/xpath-runtime.ts"],
 			"#inkml-runtime": ["./drawingml/inkml/runtime.ts"],
 			"#list-number-formats": ["./docx/numbering-word-formats.ts"],
+			"#section-binding": ["./docx/section-binding.ts"],
 			"ooxml-core/opc": ["./opc/index.ts"],
 			"ooxml-core/pdf/write": ["./pdf/write/index.ts"],
 			"ooxml-core/pptx": ["./pptx/index.ts"],

@@ -375,7 +375,8 @@ export async function saveDocx(
 	await applyPackageInformation(zip, model.packageInformation, binding?.base.packageInformation);
 	// The nodes of a bound repeating section follow its items before the values in them are written.
 	if (binding && /repeatingSection[\s/>]/.test(binding.sourceXml)) {
-		const { syncBoundSections } = await import('./section-binding');
+		// A file of its own: as a chunk it would split the modules it shares with the writer.
+		const { syncBoundSections } = await import('#section-binding');
 		await syncBoundSections(zip, mainPart, binding.sourceXml);
 	}
 	// Bound edits go last, so the package information writer cannot overwrite them; bindings are read

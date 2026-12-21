@@ -30,6 +30,7 @@ const common = {
 		'#xpath-runtime',
 		'#inkml-runtime',
 		'#list-number-formats',
+		'#section-binding',
 	],
 	treeshake: true,
 	platform: 'neutral' as const,

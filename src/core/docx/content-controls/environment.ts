@@ -1,11 +1,14 @@
 // What one fill shares while it walks a document: the data, the results, new ids for copies and the
 // block copies the writer reads to keep a repeated block's or row's source formatting.
 import type { BlockCopy } from '../block-copies';
+import { mapStoryBlocks } from '../cell-blocks';
 import { freshControlId, type ContentControl } from '../content-control-model';
 import type { HtmlMergeContext } from '../mail-merge/html-content';
 import type { HtmlMergeIssue } from '../mail-merge/html-format';
 import type { HeaderFooterSlot, MergeStory } from '../mail-merge/stories';
+import type { Block } from '../model';
 import { shortTag } from './chains';
+import { mapControls } from './controls';
 import type { KeptFormatting } from './fill-value';
 import type {
 	ContentControlFillData,
@@ -82,7 +85,7 @@ export const repeatsOf = (tag: string | undefined, env: FillEnvironment) =>
 		? (env.data.repeat[tag] ?? [])
 		: undefined;
 
-export const isOptional = (tag: string | undefined, env: FillEnvironment): boolean =>
+export const isOptional = (tag: string | undefined, env: FillEnvironment): tag is string =>
 	Boolean(tag && env.options.optionalSuffix && tag.endsWith(env.options.optionalSuffix));
 
 /** A new control id, unique in the document. */
@@ -103,3 +106,36 @@ export function filled(control: ContentControl): ContentControl {
 	const { showingPlaceholder: _placeholder, ...rest } = control;
 	return rest;
 }
+
+/** What a copy needs of a fill: the control ids in use. */
+export type CopyEnvironment = Pick<FillEnvironment, 'used' | 'keptFormatting'>;
+
+/** Every control of `blocks` but the ones `keep` names under a new id, the same for one control. */
+export function freshControls(
+	blocks: readonly Block[],
+	env: CopyEnvironment,
+	keep: (control: ContentControl) => boolean,
+): Block[] {
+	const ids = new Map<string, string>();
+	return mapControls(blocks, (control) => {
+		if (keep(control)) return control;
+		let id = ids.get(control.id);
+		if (!id) ids.set(control.id, (id = freshId(env)));
+		// A copy is formatted like the control it copies.
+		const kept = env.keptFormatting?.get(control.id);
+		if (kept) env.keptFormatting!.set(id, kept);
+		return { ...control, id };
+	});
+}
+
+/** A copy of `blocks` with every block id rekeyed. */
+export const rekeyed = (blocks: readonly Block[], rekey: (id: string) => string): Block[] =>
+	mapStoryBlocks([...blocks], (paragraph) => ({ ...paragraph, id: rekey(paragraph.id) }), rekey);
+
+/** A copy of `blocks` with every block id rekeyed and new control ids. */
+export const copyUnder = (
+	blocks: readonly Block[],
+	env: CopyEnvironment,
+	keep: (control: ContentControl) => boolean,
+	rekey: (id: string) => string,
+): Block[] => freshControls(rekeyed(blocks, rekey), env, keep);
