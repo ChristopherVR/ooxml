@@ -13,7 +13,7 @@ import {
 import { forEachCell, forEachCellInRange, getCell } from '../cells';
 import type { Workbook, Worksheet } from '../model';
 import { PictureBridge } from './cell-pictures';
-import { encodeCell } from './codec';
+import { encodeCell, withoutResult } from './codec';
 import { cacheAddress, cacheKey, readSharedCell, writeSettledCell } from './cached-cell';
 import { writeLines } from './lines';
 import { writeNames } from './names';
@@ -22,6 +22,7 @@ import {
 	SCHEMA_VERSION,
 	type SharedWorkbook,
 	childMap,
+	isRecord,
 	jsonEqual,
 	newSheetMap,
 	setIfChanged,
@@ -81,11 +82,17 @@ export function writeDeferredCalculation(
 /** Positions a range covers are probed one by one up to this size; larger ranges scan. */
 const PROBE_LIMIT = 4096;
 
+/**
+ * Without `results`, a formula's result alone is not written, and a new formula goes without one:
+ * a sheet view changes what SUBTOTAL and formulas on sorted rows show, and that is its user's own.
+ * Peers calculate results themselves.
+ */
 export function writeWorkbook(
 	shared: SharedWorkbook,
 	keys: SheetKeys,
 	workbook: Workbook,
 	scope: WriteScope,
+	results = true,
 ): void {
 	const { meta, sheets } = shared;
 	setIfChanged(meta, 'v', SCHEMA_VERSION);
@@ -145,7 +152,7 @@ export function writeWorkbook(
 			styles.keyOf,
 		);
 		const ranges = !full && scope.kind === 'sheet' ? scope.ranges : undefined;
-		writeCells(sheet, sheetPart(map, 'cells'), styles.keyOf, pictures.refOf, ranges);
+		writeCells(sheet, sheetPart(map, 'cells'), styles.keyOf, pictures.refOf, ranges, results);
 		// A cell-range edit (typing, paste, format) cannot change drawings: skip charts and ink.
 		writeSheetParts(sheet, partHost(shared, keys, key, pictures), {
 			charts: ranges === undefined,
@@ -185,13 +192,19 @@ function writeCells(
 	cells: Y.Map<unknown>,
 	keyOf: (styleId: number | undefined) => string | undefined,
 	refOf: PictureBridge['refOf'],
-	ranges?: CellRange[],
+	ranges: CellRange[] | undefined,
+	results: boolean,
 ): void {
 	const write = (row: number, col: number): string => {
 		const key = formatAddress({ row, col });
 		const cell = getCell(sheet, row, col);
-		const value = cell && encodeCell(cell, keyOf, refOf);
-		if (!jsonEqual(value, readSharedCell(cells, key))) {
+		let value = cell && encodeCell(cell, keyOf, refOf);
+		const known = readSharedCell(cells, key);
+		if (!results && value?.f !== undefined) {
+			value = withoutResult(value);
+			if (isRecord(known) && jsonEqual(value, withoutResult(known))) return key;
+		}
+		if (!jsonEqual(value, known)) {
 			setIfChanged(cells, key, value);
 			cells.delete(cacheKey(key));
 		}

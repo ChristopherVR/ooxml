@@ -50,6 +50,11 @@ export interface LineEntry {
 	tb?: 1;
 }
 
+/** An entry without its result, which every peer calculates on its own. */
+export function withoutResult({ v: _value, t: _type, ...rest }: CellEntry): CellEntry {
+	return rest;
+}
+
 type KeyOf = (styleId: number | undefined) => string | undefined;
 type IdOf = (key: string | undefined) => number | undefined;
 type RefOf = (cell: Cell) => PictureRef | undefined;

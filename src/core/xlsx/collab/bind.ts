@@ -102,22 +102,24 @@ export function bindWorkbookSession(
 					(peer.joined < joined || (peer.joined === joined && peer.clientId < doc.clientID)),
 			);
 
-	const write = (scope: WriteScope, origin: symbol): void => {
+	/** While a view is shown, results on screen can be that view's (see `writeWorkbook`). */
+	const inView = (): boolean => workbook.sheets.some((sheet) => sheet.activeNamedView);
+	let shownView = false;
+	const write = (scope: WriteScope, origin: symbol, results = !inView()): void => {
 		// A sorted view moves cells, so its ranges do not name the rows of the shared worksheet.
 		const moved =
 			scope.kind === 'sheet' && workbook.sheets[scope.sheet]?.activeNamedView?.orders
 				? { kind: scope.kind, sheet: scope.sheet }
 				: scope;
 		withDefaultViews(workbook, () =>
-			doc.transact(() => writeWorkbook(shared, keys, workbook, moved), origin),
+			doc.transact(() => writeWorkbook(shared, keys, workbook, moved, results), origin),
 		);
 		undoManager.stopCapturing();
 	};
 	const publishCalculation = (): void => {
-		withDefaultViews(workbook, () =>
-			doc.transact(() => writeDeferredCalculation(shared, keys, workbook), XLSX_SYNC_ORIGIN),
-		);
-		unsentCalculation = false;
+		unsentCalculation = inView();
+		if (unsentCalculation) return;
+		doc.transact(() => writeDeferredCalculation(shared, keys, workbook), XLSX_SYNC_ORIGIN);
 	};
 	const apply = (all: boolean, kind: 'remote' | 'undo' | 'redo' = 'remote'): void => {
 		const pending = all ? emptyDirty(true) : dirty;
@@ -190,7 +192,13 @@ export function bindWorkbookSession(
 			unsent = true;
 			return;
 		}
-		write(scopeOf(change), XLSX_EDIT_ORIGIN);
+		const leaving = shownView;
+		shownView = inView();
+		if (change.kind === 'view' && change.structural && (leaving || shownView)) {
+			// Showing or leaving a view changes no cell, so its results are never an edit to undo.
+			write(scopeOf(change), XLSX_EDIT_ORIGIN, false);
+			publishCalculation();
+		} else write(scopeOf(change), XLSX_EDIT_ORIGIN);
 	});
 	const stopReady = host.on('ready', settle);
 	const stopSynced = host.on('synced', (synced) => {

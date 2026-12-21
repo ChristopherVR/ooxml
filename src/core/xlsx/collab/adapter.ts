@@ -67,7 +67,13 @@ export function readSharedWorkbook(doc: Y.Doc, base?: Workbook): Workbook {
 export function writeSharedWorkbook(doc: Y.Doc, workbook: Workbook, origin?: unknown): void {
 	const sharedView = defaultViewWorkbook(workbook);
 	doc.transact(() => {
-		writeWorkbook(sharedWorkbook(doc), new SheetKeys(doc.clientID), sharedView, { kind: 'all' });
+		writeWorkbook(
+			sharedWorkbook(doc),
+			new SheetKeys(doc.clientID),
+			sharedView,
+			{ kind: 'all' },
+			sharedView === workbook,
+		);
 	}, origin);
 }
 
