@@ -34,6 +34,7 @@ export function paintShape(
 	member?: NonNullable<Parameters<typeof shapeSvg>[3]>['member'],
 	picture?: NonNullable<Parameters<typeof shapeSvg>[3]>['picture'],
 	group?: DrawingObject,
+	bevel?: NonNullable<Parameters<typeof shapeSvg>[3]>['bevel'],
 ): void {
 	node.classList.add('xg-shape');
 	node.setAttribute('aria-label', shape.description || shape.name || '');
@@ -49,6 +50,7 @@ export function paintShape(
 			...(actions.length && { actionSlots: new Map(actions.map(([shape], i) => [shape, i])) }),
 			...(member ? { member } : {}),
 			...(picture ? { picture } : {}),
+			...(bevel ? { bevel } : {}),
 		}),
 	);
 	node.setAttribute('role', equations.length ? 'group' : 'img');

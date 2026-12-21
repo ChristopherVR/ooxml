@@ -7,7 +7,7 @@
 // An approximation, like PowerPoint's DOM path: the picture is projected as one flat face, so there
 // are no extrusion sides, contour or hidden surfaces, the perspective presets' off-axis origin is
 // not applied, and a picture that is also rotated in 2-D is turned after the camera, not before.
-import type { ImageObject } from 'ooxml-core/xlsx';
+import type { ImageObject, ShapeBevelLighting } from 'ooxml-core/xlsx';
 import { getBevelLightingFilterMarkup } from '../../pptx/render/visual-3d-bevel-lighting';
 import { getCameraTransform } from '../../pptx/render/visual-3d-camera';
 
@@ -15,6 +15,10 @@ let serial = 0;
 
 const scaled = (value: number | undefined, scale: number) =>
 	value === undefined ? undefined : value * scale;
+
+/** Lights a worksheet shape's bevels with the same filter (`shapeSvg` draws the rest of its 3-D). */
+export const shapeBevelLighting: ShapeBevelLighting = (id, shape, scene) =>
+	getBevelLightingFilterMarkup(`xlsx-shape-${id}`, shape, scene);
 
 /** The CSS camera transform of `picture` at `box`, or undefined when the camera is face-on. */
 export function pictureCameraCss(

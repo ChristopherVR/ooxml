@@ -8,10 +8,12 @@ import { shapeGradientPaint } from './shape-gradient';
 import { shapePatternPaint } from './shape-pattern';
 import { shapePicturePaint } from './shape-picture-fill';
 import { pictureStyleSvg } from './picture-style';
+import { shapeSolid } from './shape-solid';
 
 export const XLSX_SHAPE_PAINT_KIT = {
 	paintShapeEffects,
 	pictureStyleSvg,
+	shapeSolid,
 	shapeGradientPaint,
 	shapePatternPaint,
 	shapePicturePaint,

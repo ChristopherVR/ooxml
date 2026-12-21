@@ -58,7 +58,16 @@ interface Context {
 	actionSlots?: ReadonlyMap<ShapeNode, number>;
 	/** Resolves the picture of a picture fill (the host owns the package parts). */
 	picture?: ShapePictureSource | undefined;
+	/** Lights a shape's bevels (the host owns the lighting filter). */
+	bevel?: ShapeBevelLighting | undefined;
 }
+
+/** The SVG filter that lights the bevels of `shape` (lengths in EMU at the drawing scale). */
+export type ShapeBevelLighting = (
+	id: string,
+	shape: NonNullable<ShapeNode['shape3d']>,
+	scene: ShapeNode['scene3d'],
+) => { filterMarkup: string; cssReference: string } | undefined;
 
 const round = (value: number) => Math.round(value * 100) / 100;
 const POINT_PX = 96 / 72;
@@ -327,6 +336,20 @@ function actionSlot(node: ShapeNode, box: Box, ctx: Context): string {
 	return `<foreignObject data-drawing-action="${slot}" x="${round(box.x + (box.w - w) / 2)}" y="${round(box.y + (box.h - h) / 2)}" width="${round(w)}" height="${round(h)}"></foreignObject>`;
 }
 
+/** The colour an extrusion's sides start from: a gradient or pattern gives its middle or front. */
+function sideColor(node: ShapeNode, face: string, theme: ThemePalette | undefined): string {
+	const own = shapeColor(node.shape3d?.extrusionColor, theme);
+	if (own || !face.startsWith('url(')) return own ?? face;
+	const { fill } = node;
+	const color =
+		fill?.kind === 'gradient'
+			? fill.stops[Math.floor(fill.stops.length / 2)]?.color
+			: fill?.kind === 'pattern'
+				? fill.foreground
+				: undefined;
+	return shapeColor(color ?? node.style?.fill?.color, theme) ?? 'none';
+}
+
 function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 	if (node.hidden) return '';
 	const transform = transformOf(node, box);
@@ -403,7 +426,7 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 		node.kind === 'connector' ? markerDef(ctx, node.line?.headEnd, stroke.stroke) : undefined;
 	const tail =
 		node.kind === 'connector' ? markerDef(ctx, node.line?.tailEnd, stroke.stroke) : undefined;
-	const body =
+	let body =
 		underlay +
 		paths
 			.map((path) => {
@@ -450,8 +473,22 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 		ctx.calcPrint && node.rotation && node.kind === 'shape' && !node.flipH && !node.flipV
 			? calcRotatedTextOrigin(box, node.rotation)
 			: undefined;
-	const drawn = body + textSvg(node, rect, ctx, rotationOrigin);
 	const kit = loadedXlsxShapePaintKit();
+	const solid =
+		kit && (node.scene3d || node.shape3d)
+			? kit.shapeSolid(node, box, {
+					id,
+					scale: ctx.scale,
+					paths: filled.map((path) => path.d),
+					side: sideColor(node, paint.fill, ctx.theme),
+					bevel: ctx.bevel,
+				})
+			: undefined;
+	if (solid) {
+		if (solid.defs) ctx.defs.push(solid.defs);
+		body = `${solid.sides}${solid.filter ? `<g filter="${escapeSvg(solid.filter)}">${body}</g>` : body}`;
+	}
+	const drawn = body + textSvg(node, rect, ctx, rotationOrigin);
 	const content = kit
 		? kit.paintShapeEffects(
 				drawn,
@@ -463,7 +500,8 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 				ctx.defs,
 			)
 		: drawn;
-	return `${open}${filter ? `<g filter="url(#${escapeSvg(filter)})">${content}</g>` : content}${action}</g>`;
+	const face = `${open}${filter ? `<g filter="url(#${escapeSvg(filter)})">${content}</g>` : content}${action}</g>`;
+	return solid?.camera ? `<g transform="${solid.camera}">${face}</g>` : face;
 }
 
 /**
@@ -495,6 +533,8 @@ export function shapeSvg(
 		actionSlots?: Context['actionSlots'];
 		/** Resolves the pictures of picture fills to URLs. */
 		picture?: ShapePictureSource;
+		/** Lights the shape's bevels. */
+		bevel?: ShapeBevelLighting;
 	} = {},
 ): string {
 	const w = Math.max(1, widthPx);
@@ -514,6 +554,7 @@ export function shapeSvg(
 		...(options.member && { member: options.member }),
 		...(options.actionSlots && { actionSlots: options.actionSlots }),
 		...(options.picture && { picture: options.picture }),
+		...(options.bevel && { bevel: options.bevel }),
 	};
 	const source = options.contentBox ?? { x: 0, y: 0, w, h };
 	const artwork = drawNode(

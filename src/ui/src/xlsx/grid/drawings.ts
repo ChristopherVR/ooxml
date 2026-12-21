@@ -63,6 +63,12 @@ export const pictureHas3d = (picture: ImageObject): boolean =>
 	bevelled(picture.shape3d?.bevelTopType) ||
 	bevelled(picture.shape3d?.bevelBottomType);
 
+/** Whether a shape, or a member of a group, has bevels the grid lights. */
+export const shapeHasBevel = (shape: ShapeNode): boolean =>
+	bevelled(shape.shape3d?.bevelTopType) ||
+	bevelled(shape.shape3d?.bevelBottomType) ||
+	(shape.children ?? []).some(shapeHasBevel);
+
 interface ObjectNode extends HTMLDivElement {
 	xgSig?: string | undefined;
 	xgActions?: NodeListOf<HTMLButtonElement> | undefined;
@@ -398,6 +404,7 @@ export class DrawingLayer {
 			paintInk(view, node, drawing, box);
 		} else if (drawing.kind === 'unsupported' && drawing.shape) {
 			const pictures: SVGSVGElement[] = [];
+			if (!picture3d && shapeHasBevel(drawing.shape)) this.#load3d();
 			paintShape(
 				view,
 				node,
@@ -407,6 +414,7 @@ export class DrawingLayer {
 				(member, at) => this.#memberSvg(member, at, pictures),
 				(partName, contentType) => this.#fillPicture(partName, contentType),
 				groupActions ? drawing : undefined,
+				picture3d?.shapeBevelLighting,
 			);
 			if (pictures.length)
 				node.querySelectorAll('[data-picture-art]').forEach((slot, i) => {
@@ -469,6 +477,10 @@ export class DrawingLayer {
 			picture3d.paintPicture3d(node, picture, box, this.#view.zoom() / 100);
 			return;
 		}
+		this.#load3d();
+	}
+
+	#load3d(): void {
 		picture3dLoad ??= import('./picture-3d');
 		void picture3dLoad.then((module) => {
 			picture3d = module;

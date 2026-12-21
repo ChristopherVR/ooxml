@@ -165,6 +165,27 @@ function updateFrameEffects(model: ShapeNode | ImageObject, format: DrawingFrame
 	else delete model.effects;
 }
 
+/** The view copies of the authored 3-D (the frame XML is what is saved). */
+function updateFrame3d(model: ShapeNode | ImageObject, format: DrawingFrameFormat): void {
+	if (format.scene3d === null) delete model.scene3d;
+	else if (format.scene3d) {
+		const { sourceXml: _xml, ...scene } = format.scene3d;
+		model.scene3d = scene;
+	}
+	if (format.shape3d === null) delete model.shape3d;
+	else if (format.shape3d) {
+		const { sourceXml: _xml, extrusionColor, contourColor, ...shape } = format.shape3d;
+		model.shape3d = shape;
+		// Pictures are drawn as one face, so only a shape's sides need the colours.
+		if (model.kind !== 'image')
+			model.shape3d = {
+				...shape,
+				...(extrusionColor && { extrusionColor }),
+				...(contourColor && { contourColor }),
+			};
+	}
+}
+
 function applyImageFormat(image: ImageObject, format: DrawingFrameFormat): void {
 	const merged = { ...image.frameFormat, ...format };
 	image.frameFormat = merged;
@@ -178,17 +199,7 @@ function applyImageFormat(image: ImageObject, format: DrawingFrameFormat): void 
 	else if (format.line === null) delete image.line;
 	if (format.effects !== undefined) delete merged.shadow;
 	updateFrameEffects(image, format);
-	// The view copies of the authored 3-D (the frame XML is what is saved).
-	if (format.scene3d === null) delete image.scene3d;
-	else if (format.scene3d) {
-		const { sourceXml: _xml, ...scene } = format.scene3d;
-		image.scene3d = scene;
-	}
-	if (format.shape3d === null) delete image.shape3d;
-	else if (format.shape3d) {
-		const { sourceXml: _xml, extrusionColor: _e, contourColor: _c, ...shape } = format.shape3d;
-		image.shape3d = shape;
-	}
+	updateFrame3d(image, format);
 }
 
 export function formatDrawing(
@@ -297,7 +308,10 @@ export function formatDrawing(
 		if (format?.fill) shape.fill = format.fill;
 		else if (format?.fill === null) delete shape.fill;
 		if (format?.style) shape.style = format.style;
-		if (format) updateFrameEffects(shape, format);
+		if (format) {
+			updateFrameEffects(shape, format);
+			updateFrame3d(shape, format);
+		}
 		return true;
 	});
 }

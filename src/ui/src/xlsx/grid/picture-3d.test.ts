@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { ImageObject } from 'ooxml-core/xlsx';
-import { pictureHas3d } from './drawings';
-import { paintPicture3d, pictureCameraCss } from './picture-3d';
+import { pictureHas3d, shapeHasBevel } from './drawings';
+import { paintPicture3d, pictureCameraCss, shapeBevelLighting } from './picture-3d';
 
 const picture = (extra: Partial<ImageObject>): ImageObject => ({
 	kind: 'image',
@@ -54,5 +54,19 @@ describe('Picture Style 3-D in the grid', () => {
 		).toBeUndefined();
 		expect(pictureHas3d(picture({ shape3d: { bevelTopType: 'none' } }))).toBe(false);
 		expect(pictureHas3d(picture({}))).toBe(false);
+	});
+
+	it('lights the bevels of shapes, also inside a group', () => {
+		const shape = { bevelTopType: 'circle', bevelTopWidth: 76200, bevelTopHeight: 76200 };
+		const frame = { x: 0, y: 0, width: 1, height: 1 };
+		const member = { kind: 'shape' as const, frame, geometry: 'rect', shape3d: shape };
+		expect(shapeHasBevel(member)).toBe(true);
+		expect(shapeHasBevel({ kind: 'group', frame, geometry: 'group', children: [member] })).toBe(
+			true,
+		);
+		expect(shapeHasBevel({ ...member, shape3d: { bevelTopType: 'none' } })).toBe(false);
+		const lit = shapeBevelLighting('g0', shape, undefined);
+		expect(lit?.filterMarkup).toContain('feSpecularLighting');
+		expect(lit?.cssReference).toBe('url(#bevel-light-xlsx-shape-g0)');
 	});
 });

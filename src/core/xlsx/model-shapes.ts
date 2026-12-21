@@ -47,6 +47,9 @@ export interface ShapeNode {
 	effects?: import('../drawingml/effect-model').DrawingEffect[];
 	effectDag?: true;
 	hasExplicitEffects?: true;
+	/** View copies of the authored `a:scene3d` and `a:sp3d`; the frame XML is what is saved. */
+	scene3d?: import('../drawingml/text-3d-model').DrawingScene3D;
+	shape3d?: Omit<import('../drawingml/text-3d-model').DrawingTextShape3D, 'sourceXml'>;
 	style?: import('../drawingml/shape-style-refs').DrawingShapeStyleRefs;
 	text?: DrawingTextBody;
 	/** Authored `a:bodyPr/@wrap="none"`. */

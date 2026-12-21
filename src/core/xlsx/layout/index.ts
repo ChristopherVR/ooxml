@@ -181,7 +181,7 @@ export * from './print-merges';
 export * from './page-view';
 export * from './page-break-view';
 export * from './header-footer-edit';
-export { shapeSvg, wrapShapeLine } from './shape-view';
+export { shapeSvg, wrapShapeLine, type ShapeBevelLighting } from './shape-view';
 export { withChartUserShapes } from './chart-user-shapes';
 export { resolveThemeTypeface, workbookFontFamily } from './font-stack';
 export {

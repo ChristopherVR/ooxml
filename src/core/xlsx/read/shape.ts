@@ -5,6 +5,8 @@ import { parseDrawingShapeStyle } from '../../drawingml/shape-style-refs';
 import { parseDrawingFill, parseDrawingLine } from '../../drawingml/drawing-fill';
 import { parseDrawingGeometry, parseTransform } from '../../drawingml/drawing-geometry';
 import { parseDrawingTextBody } from '../../drawingml/drawing-text';
+import { readScene3DValues } from '../../drawingml/read-3d-values';
+import { DOM_3D_READER, parseDrawingTextShape3D } from '../../drawingml/read-text-3d';
 import { NS, elements, first, type XmlElement } from '../../xml/index';
 import type { ShapeNode } from '../model-shapes';
 import { readWordArtShape } from '../word-art';
@@ -142,6 +144,13 @@ export function readShapeNode(
 		if (effects?.effects.length) node.effects = effects.effects;
 		if (first(spPr, 'effectDag', NS.a)) node.effectDag = true;
 		if (node.effectDag || first(spPr, 'effectLst', NS.a)) node.hasExplicitEffects = true;
+		const scene3d = first(spPr, 'scene3d', NS.a);
+		if (scene3d) node.scene3d = readScene3DValues(scene3d, DOM_3D_READER);
+		const shape3d = first(spPr, 'sp3d', NS.a);
+		if (shape3d) {
+			const { sourceXml: _xml, ...view } = parseDrawingTextShape3D(shape3d);
+			node.shape3d = view;
+		}
 		const style = parseDrawingShapeStyle(own(element, 'style'));
 		if (style) node.style = style;
 		const body = own(element, 'txBody');
