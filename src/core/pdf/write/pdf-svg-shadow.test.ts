@@ -55,7 +55,13 @@ describe('soft shadows in the SVG converter', () => {
 			`<svg ${SVG}><defs><filter id="f"><feGaussianBlur stdDeviation="2"/></filter></defs>` +
 				`<g data-shadow="" filter="url(#f)"><rect width="5" height="5" fill="#000000"/><rect width="5" height="5" fill="#ff0000"/></g></svg>`,
 		);
-		expect(mixed.notes).toContain('shadowBlurDropped');
+		expect(mixed.notes).not.toContain('shadowBlurDropped');
+		expect(mixed.page.images.size).toBe(1);
+		const unread = await draw(
+			`<svg ${SVG}><defs><filter id="f"><feGaussianBlur stdDeviation="2"/></filter></defs>` +
+				`<g data-shadow="" filter="url(#f)"><rect width="5" height="5" fill="#ff0000"/><text x="0" y="10" fill="#000000">Hi</text></g></svg>`,
+		);
+		expect(unread.notes).toContain('shadowBlurDropped');
 	});
 
 	it('reads only the filters it can paint', async () => {

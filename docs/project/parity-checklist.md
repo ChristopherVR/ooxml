@@ -1262,8 +1262,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       itself cannot be saved: the public schema gives `xdr:grpSp` (CT_GroupShape) no `macro`
       attribute (only `sp`, `cxnSp`, `pic` and `graphicFrame` have one), so the editor assigns
       and changes members only; to change an individual member's assignment, ungroup it first.
-- [ ] **P1** Shapes draw no 3-D bevel, extrusion or rotation. PDF export applies no blur or
-      soft-edge filter and leaves out reflections (it says so in its notes).
+- [x] **P1** PDF export draws shape soft edges, glow, inner shadows and reflections. What is
+      blurred is a picture or a soft mask; the shape itself, and a sharp reflection, stay vector
+      (`src/core/pdf/write/pdf-svg-effects.ts`). A `pymupdf` render of the six cases matches
+      Chromium's drawing of the same SVG by eye. A blurred copy holding a picture, a pattern or
+      text in a font that is not embedded stays sharp, and the notes say so.
+- [ ] **P1** Shapes draw no 3-D bevel, extrusion or rotation.
 - [x] **P1** Page Layout view and Page Break Preview copy, cut, paste and undo through the same
       clipboard as Normal view (selection, marching ants, Escape), and each view keeps its own zoom
       (`zoomScaleNormal`, `zoomScalePageLayoutView`, `zoomScaleSheetLayoutView`, with Excel's

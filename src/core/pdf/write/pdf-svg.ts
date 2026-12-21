@@ -15,7 +15,13 @@ import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf
 import { PDF_SVG_NOTES, type PdfSvgNoteCode } from './pdf-svg-notes';
 import { childElements, descendantElements, elementId } from './pdf-svg-dom';
 import { basicShapePath } from './pdf-svg-shapes';
-import { paintSvgShadow, readShadowFilter } from './pdf-svg-shadow';
+import {
+	paintBlurredCopy,
+	paintShapeEffectChain,
+	readFadeMask,
+	readShapeEffects,
+} from './pdf-svg-effects';
+import { paintSvgShadow, readShadowFilter, type CollectContext } from './pdf-svg-shadow';
 import { viewBoxMatrix } from './pdf-svg-viewbox';
 import {
 	hrefOf,
@@ -181,7 +187,8 @@ class Converter {
 			this.degraded.add('glowApproximated');
 			this.#glow = this.#glowWidth(element);
 		}
-		if (element.hasAttribute('data-reflection') || element.hasAttribute('mask')) {
+		const fade = this.#fadeMask(element);
+		if (element.hasAttribute('data-reflection') ? !fade : element.hasAttribute('mask') && !fade) {
 			this.degraded.add('reflectionDropped');
 			return;
 		}
@@ -195,9 +202,14 @@ class Converter {
 		else if (element.hasAttribute('data-perspective')) this.degraded.add('perspectiveParallel');
 		if (element.hasAttribute('data-embedded-chart')) throw new PdfFallback('embedded chart');
 		const filter = element.hasAttribute('filter') && !glow;
-		const soft = filter
-			? readShadowFilter(this.#byId(urlId(element.getAttribute('filter'))))
-			: undefined;
+		const filterNode = filter ? this.#byId(urlId(element.getAttribute('filter'))) : undefined;
+		const soft = readShadowFilter(filterNode);
+		const effects = soft || !this.allowPatterns ? undefined : readShapeEffects(filterNode);
+		const context: CollectContext = {
+			fonts: this.fonts,
+			familyOf: this.familyOf,
+			resolve: (id) => this.#byId(id),
+		};
 		const opacity = alpha * number(element.getAttribute('opacity'), 1) * (glow ? 0.5 : 1);
 		const transforms = parseTransform(element.getAttribute('transform'));
 		const clip = this.#clip(element);
@@ -208,16 +220,35 @@ class Converter {
 			clip?.();
 		}
 		// A blurred shadow group is drawn as its soft silhouette; a drop shadow goes beneath.
-		const painted = soft
-			? paintSvgShadow(this.page, element, soft, opacity, this.fonts, this.familyOf)
-			: 'none';
+		let painted = soft ? paintSvgShadow(this.page, element, soft, opacity, context) : 'none';
+		if (
+			painted === 'none' &&
+			soft?.kind === 'blur' &&
+			paintBlurredCopy(this.page, element, soft.sigma, opacity, context)
+		)
+			painted = 'replaced';
+		const content = () => this.#content(element, opacity);
+		if (effects && paintShapeEffectChain(this.page, element, effects, opacity, context, content))
+			painted = 'replaced';
 		if (filter && painted === 'none')
 			this.degraded.add(shadow ? 'shadowBlurDropped' : 'filterDropped');
 		if (painted === 'replaced') {
 			if (wrap) this.page.restore();
 			return;
 		}
-		switch (name) {
+		if (fade) this.page.maskedGroup(fade.box, fade.mask, content);
+		else content();
+		if (wrap) this.page.restore();
+		if (glow) this.#glow = undefined;
+	}
+	/** The opacity fade a mask puts over an element, when it is one a PDF soft mask can hold. */
+	#fadeMask(element: Element): ReturnType<typeof readFadeMask> {
+		const id = this.allowPatterns ? urlId(element.getAttribute('mask')) : undefined;
+		return id ? readFadeMask(this.#byId(id), (ref) => this.#byId(ref)) : undefined;
+	}
+	/** What an element draws, inside its transform, clip and effects. */
+	#content(element: Element, opacity: number): void {
+		switch (element.localName) {
 			case 'g':
 				for (const child of childElements(element)) this.walk(child, opacity);
 				break;
@@ -245,10 +276,8 @@ class Converter {
 				this.#image(element, opacity);
 				break;
 			default:
-				throw new PdfFallback(`<${name}> element`);
+				throw new PdfFallback(`<${element.localName}> element`);
 		}
-		if (wrap) this.page.restore();
-		if (glow) this.#glow = undefined;
 	}
 	#nestedSvg(element: Element, opacity: number): void {
 		const x = Number(element.getAttribute('x') ?? 0);

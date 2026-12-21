@@ -151,7 +151,7 @@ describe('worksheet shape fills and effects on save and in PDF', () => {
 	it('exports every shape to PDF and reports only what PDF cannot draw', async () => {
 		const { bytes, report } = await exportXlsxPdf(workbook);
 		expect(report.omitted).toEqual([]);
-		expect(report.notes.join('\n')).toMatch(/Reflections and masked shapes are not drawn/);
+		expect(report.notes.join('\n')).not.toMatch(/Reflections|Blur and soft-edge|Glow/);
 		expect(bytes.length).toBeGreaterThan(1000);
 	});
 });

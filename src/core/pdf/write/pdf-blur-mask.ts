@@ -45,28 +45,39 @@ interface SilhouetteSampling {
 	leadingPadding?: readonly [number, number];
 }
 
+/** Coverage of a set of parts, one float per pixel (0..1), row 0 at the top. */
+export interface CoverageRaster {
+	data: Float32Array;
+	width: number;
+	height: number;
+	/** Left and top edge and the size of a pixel, in silhouette units. */
+	left: number;
+	top: number;
+	pixel: number;
+}
+
+const partScale = (part: SilhouettePart): number => {
+	const m = part.matrix ?? IDENTITY;
+	return Math.sqrt(Math.abs(m[0]! * m[3]! - m[1]! * m[2]!));
+};
+
 /**
- * The parts' silhouette blurred with a Gaussian of deviation `sigma` (silhouette units), as an
- * image of `color` (0..1 channels) with the blurred coverage as its alpha; `undefined` when the
- * parts cover nothing.
+ * An empty raster over the parts with `pad` units around them, its pixels at least `detail`
+ * units; `undefined` when the parts have no extent.
  */
-export function blurredSilhouette(
+export function emptyRaster(
 	parts: readonly SilhouettePart[],
-	sigma: number,
-	color: { r: number; g: number; b: number },
-	{ minimumPixelSize = 0, leadingPadding = [0, 0] }: SilhouetteSampling = {},
-): BlurredSilhouette | undefined {
+	pad: number,
+	detail: number,
+	[leadX, leadY]: readonly [number, number] = [0, 0],
+): CoverageRaster | undefined {
 	let minX = Infinity,
 		minY = Infinity,
 		maxX = -Infinity,
 		maxY = -Infinity,
 		reach = 0;
-	const scales = parts.map((part) => {
-		const m = part.matrix ?? IDENTITY;
-		return Math.sqrt(Math.abs(m[0]! * m[3]! - m[1]! * m[2]!));
-	});
-	parts.forEach((part, index) => {
-		if (part.stroke) reach = Math.max(reach, (part.stroke * scales[index]!) / 2);
+	for (const part of parts) {
+		if (part.stroke) reach = Math.max(reach, (part.stroke * partScale(part)) / 2);
 		for (const segment of part.segments) {
 			if (segment.t === 'Z') continue;
 			const coordinates =
@@ -81,22 +92,31 @@ export function blurredSilhouette(
 				maxY = Math.max(maxY, y);
 			}
 		}
-	});
-	if (!Number.isFinite(minX + minY + maxX + maxY) || !(sigma >= 0)) return undefined;
-	const pad = 3 * sigma + reach;
-	const left = minX - pad - leadingPadding[0];
-	const top = minY - pad - leadingPadding[1];
-	const spanX = maxX - minX + 2 * pad + leadingPadding[0];
-	const spanY = maxY - minY + 2 * pad + leadingPadding[1];
-	const pixel = Math.max(sigma / 3, Math.max(spanX, spanY) / MAX_SIDE, minimumPixelSize, 1e-6);
+	}
+	const room = pad + reach;
+	if (!Number.isFinite(minX + minY + maxX + maxY + room) || room < 0) return undefined;
+	const spanX = maxX - minX + 2 * room + leadX;
+	const spanY = maxY - minY + 2 * room + leadY;
+	const pixel = Math.max(detail, Math.max(spanX, spanY) / MAX_SIDE, 1e-6);
 	const width = Math.max(1, Math.ceil(spanX / pixel));
 	const height = Math.max(1, Math.ceil(spanY / pixel));
-	// Silhouette units to raster pixels.
+	return {
+		data: new Float32Array(width * height),
+		width,
+		height,
+		left: minX - room - leadX,
+		top: minY - room - leadY,
+		pixel,
+	};
+}
+
+/** Draws the parts' coverage into `raster`. Returns false when they cover nothing. */
+export function coverParts(raster: CoverageRaster, parts: readonly SilhouettePart[]): boolean {
+	const { data: fills, width, height, left, top, pixel } = raster;
 	const toPixels = [1 / pixel, 0, 0, 1 / pixel, -left / pixel, -top / pixel];
-	const fills = new Float32Array(width * height);
 	const strokes = new Float32Array(width * height);
 	const nonzero: Point[][] = [];
-	parts.forEach((part, index) => {
+	for (const part of parts) {
 		const m = part.matrix ?? IDENTITY;
 		const matrix = [
 			m[0]! * toPixels[0]!,
@@ -118,8 +138,8 @@ export function blurredSilhouette(
 		else if (part.fill) nonzero.push(...lines.map((line) => line.points));
 		if (part.stroke)
 			for (const line of lines)
-				strokeCoverage(strokes, width, height, line, (part.stroke * scales[index]!) / 2 / pixel);
-	});
+				strokeCoverage(strokes, width, height, line, (part.stroke * partScale(part)) / 2 / pixel);
+	}
 	if (nonzero.length) fillCoverage(fills, width, height, nonzero, false);
 	let any = false;
 	for (let index = 0; index < fills.length; index++) {
@@ -127,23 +147,71 @@ export function blurredSilhouette(
 		fills[index] = 1 - (1 - fill) * (1 - strokes[index]!);
 		if (fills[index]! > 0) any = true;
 	}
-	if (!any) return undefined;
-	gaussianBlur(fills, width, height, sigma / pixel);
-	const alpha = new Uint8Array(width * height);
-	for (let index = 0; index < alpha.length; index++)
-		alpha[index] = Math.round(Math.max(0, Math.min(1, fills[index]!)) * 255);
+	return any;
+}
+
+/** A raster's values (0..1) as 8-bit samples. */
+export function rasterBytes(data: Float32Array): Uint8Array {
+	const bytes = new Uint8Array(data.length);
+	for (let index = 0; index < data.length; index++)
+		bytes[index] = Math.round(Math.max(0, Math.min(1, data[index]!)) * 255);
+	return bytes;
+}
+
+/** A picture of one colour (0..1 channels) whose opacity is the raster. */
+export function rasterPicture(
+	raster: CoverageRaster,
+	color: { r: number; g: number; b: number },
+): BlurredSilhouette {
+	const { width, height, pixel } = raster;
 	const rgb = new Uint8Array(width * height * 3);
 	const channels = [color.r, color.g, color.b].map((c) =>
 		Math.round(Math.max(0, Math.min(1, c)) * 255),
 	);
 	for (let index = 0; index < rgb.length; index++) rgb[index] = channels[index % 3]!;
 	return {
-		resource: { width, height, data: rgb, alpha: { data: alpha } },
-		x: left,
-		y: top,
+		resource: { width, height, data: rgb, alpha: { data: rasterBytes(raster.data) } },
+		x: raster.left,
+		y: raster.top,
 		width: width * pixel,
 		height: height * pixel,
 	};
+}
+
+/**
+ * The parts' silhouette blurred with a Gaussian of deviation `sigma` (silhouette units), as an
+ * image of `color` (0..1 channels) with the blurred coverage as its alpha; `undefined` when the
+ * parts cover nothing.
+ */
+export function blurredSilhouette(
+	parts: readonly SilhouettePart[],
+	sigma: number,
+	color: { r: number; g: number; b: number },
+	{ minimumPixelSize = 0, leadingPadding = [0, 0] }: SilhouetteSampling = {},
+): BlurredSilhouette | undefined {
+	if (!(sigma >= 0)) return undefined;
+	const raster = emptyRaster(
+		parts,
+		3 * sigma,
+		Math.max(sigma / 3, minimumPixelSize),
+		leadingPadding,
+	);
+	if (!raster || !coverParts(raster, parts)) return undefined;
+	gaussianBlur(raster.data, raster.width, raster.height, sigma / raster.pixel);
+	return rasterPicture(raster, color);
+}
+
+/** Paints a picture made in silhouette units (y down) at `opacity`. */
+export function drawSilhouettePicture(
+	page: PdfVectorPage,
+	picture: BlurredSilhouette,
+	opacity: number,
+): void {
+	page.save();
+	if (opacity < 1) page.alpha(Math.min(1, opacity));
+	page.concat([picture.width, 0, 0, -picture.height, picture.x, picture.y + picture.height]);
+	page.drawImage(picture.resource);
+	page.restore();
 }
 
 /**
@@ -161,10 +229,6 @@ export function drawBlurredSilhouette(
 	if (!(opacity > 0)) return false;
 	const mask = blurredSilhouette(parts, sigma, color, sampling);
 	if (!mask) return false;
-	page.save();
-	if (opacity < 1) page.alpha(Math.min(1, opacity));
-	page.concat([mask.width, 0, 0, -mask.height, mask.x, mask.y + mask.height]);
-	page.drawImage(mask.resource);
-	page.restore();
+	drawSilhouettePicture(page, mask, opacity);
 	return true;
 }

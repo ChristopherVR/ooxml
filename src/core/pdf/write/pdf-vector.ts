@@ -77,6 +77,21 @@ export interface PdfShading {
 	};
 }
 
+/** What a masked group is seen through: where the mask is black nothing shows. */
+export type PdfSoftMask =
+	/** An 8-bit `DeviceGray` picture of the opacity; `y` is its top edge (y down). */
+	| { image: PdfImageResource; x: number; y: number; width: number; height: number }
+	/** The stop opacities (`a`) of a gradient. */
+	| { shading: PdfShading; matrices: readonly AffineMatrix[] };
+
+/** Content composited as one group through a soft mask (a form XObject). */
+export interface PdfMaskedGroup {
+	content: string;
+	/** x, y, width and height in the space the group is painted in. */
+	box: readonly [number, number, number, number];
+	mask: PdfSoftMask;
+}
+
 const num = (value: number): string => {
 	if (!Number.isFinite(value)) return '0';
 	const scaled = Math.round(value * 1_000_000);
@@ -243,6 +258,9 @@ export class PdfVectorPage {
 	readonly embeddedFonts = new Map<string, PdfCidFont>();
 	readonly shadings = new Map<string, PdfShading>();
 	readonly patterns = new Map<string, PdfTilingPattern>();
+	readonly groups = new Map<string, PdfMaskedGroup>();
+	/** First operator of the masked group being drawn. */
+	#groupStart: number | undefined;
 	/** Links and notes placed on the page. */
 	readonly annotations: PdfAnnotation[] = [];
 	#mcid = 0;
@@ -324,6 +342,7 @@ export class PdfVectorPage {
 			this.embeddedFonts,
 			this.shadings,
 			this.patterns,
+			this.groups,
 		] as const;
 		const sizes = resources.map((resource) => resource.size);
 		this.#canExtendText = false;
@@ -540,9 +559,42 @@ export class PdfVectorPage {
 	/** Set a repeating vector tile as the fill paint in the current user space. */
 	fillPattern(tile: PdfVectorPage, matrices: readonly AffineMatrix[] = []): void {
 		const name = `P${this.patterns.size}`;
-		const matrix = matrices.reduce(composeAffine, this.currentTransform());
+		// A pattern inside a form is placed in the form's space, not the page's.
+		const current =
+			this.#groupStart === undefined
+				? this.currentTransform()
+				: pdfOperatorTransforms(this.#ops, this.#groupStart)(this.#ops.length);
+		const matrix = matrices.reduce(composeAffine, current);
 		this.patterns.set(name, { tile, matrix });
 		this.op(`/Pattern cs /${name} scn`);
+	}
+	/**
+	 * Draws content as one group seen through a soft mask, both in the current space. The content
+	 * must not open marked content of its own: it leaves the page's content stream.
+	 */
+	maskedGroup(box: PdfMaskedGroup['box'], mask: PdfSoftMask, draw: () => void): void {
+		const outer = this.#groupStart;
+		const start = this.#ops.length;
+		const links = this.#textLinks?.length ?? 0;
+		this.beginTextLine();
+		this.#groupStart = start;
+		try {
+			draw();
+		} finally {
+			this.#groupStart = outer;
+		}
+		const marks = this.#textLinks?.splice(links) ?? [];
+		for (const link of transformPdfTextLinks(this.#ops, start, marks))
+			this.#textLinks?.push({ url: link.url, rect: link.rect, afterOperator: start });
+		const content = this.#ops.splice(start).join('\n');
+		this.beginTextLine();
+		this.#readTransform = undefined;
+		const name = `Gr${this.groups.size}`;
+		this.groups.set(name, { content, box, mask });
+		this.save();
+		this.op(`/${name}Mask gs`);
+		this.op(`/${name} Do`);
+		this.restore();
 	}
 	image(resource: PdfImageResource): string {
 		let name = [...this.images].find(([, existing]) => existing === resource)?.[0];
@@ -732,59 +784,88 @@ export function buildVectorPdfChunks(
 	// Tiling patterns have their own resource dictionary. Reuse the page's image writer
 	// (including its soft masks) and share repeated tiles within the document.
 	const imageIds = new Map<PdfImageResource, number>();
-	const imageResources = (page: PdfVectorPage) => {
+	const imageObject = (image: PdfImageResource): number => {
+		const existing = imageIds.get(image);
+		if (existing !== undefined) return existing;
+		if (!(image.width > 0 && image.height > 0))
+			throw new Error('PDF images need a positive pixel size.');
+		let mask = '';
+		if (image.alpha) {
+			const maskId = next++;
+			const matte = image.alpha.matte ? ` /Matte [${image.alpha.matte.map(num).join(' ')}]` : '';
+			stream(
+				maskId,
+				`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceGray /BitsPerComponent 8${matte}${image.alpha.filter ? ` /Filter /${image.alpha.filter}` : ''}`,
+				image.alpha.data,
+				!!image.alpha.filter,
+			);
+			mask = ` /SMask ${maskId} 0 R`;
+		}
+		const id = next++;
+		const bpc = image.bitsPerComponent ?? 8;
+		let colorSpace: string;
+		if (image.palette) {
+			const hival = Math.floor(image.palette.length / 3) - 1;
+			let hex = '';
+			for (let i = 0; i < image.palette.length; i++)
+				hex += image.palette[i]!.toString(16).padStart(2, '0');
+			colorSpace = `[/Indexed /DeviceRGB ${hival} <${hex}>]`;
+		} else {
+			colorSpace = `/${image.colorSpace ?? 'DeviceRGB'}`;
+		}
+		const decodeParms =
+			image.filter === 'FlateDecode' && image.pngPredictor
+				? ` /DecodeParms << /Predictor 15 /Colors ${image.pngPredictor} /BitsPerComponent ${bpc} /Columns ${image.width} >>`
+				: '';
+		const decodeArray = image.decode ? ` /Decode [${image.decode.join(' ')}]` : '';
+		const interpolate = image.interpolate ? ' /Interpolate true' : '';
+		stream(
+			id,
+			`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${colorSpace} /BitsPerComponent ${bpc}${image.filter ? ` /Filter /${image.filter}` : ''}${decodeParms}${decodeArray}${interpolate}${mask}`,
+			image.data,
+			!!image.filter,
+		);
+		imageIds.set(image, id);
+		return id;
+	};
+	const imageResources = (page: PdfVectorPage) =>
+		[...page.images].map(([name, image]) => `/${name} ${imageObject(image)} 0 R`).join(' ');
+	/** The masked groups of a page as form XObjects and the states that install their masks. */
+	const groupResources = (page: PdfVectorPage, resourcesId: number) => {
 		const xobjects: string[] = [];
-		for (const [name, image] of page.images) {
-			const existing = imageIds.get(image);
-			if (existing !== undefined) {
-				xobjects.push(`/${name} ${existing} 0 R`);
-				continue;
-			}
-			if (!(image.width > 0 && image.height > 0))
-				throw new Error('PDF images need a positive pixel size.');
-			let mask = '';
-			if (image.alpha) {
-				const maskId = next++;
-				const matte = image.alpha.matte ? ` /Matte [${image.alpha.matte.map(num).join(' ')}]` : '';
-				stream(
-					maskId,
-					`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceGray /BitsPerComponent 8${matte}${image.alpha.filter ? ` /Filter /${image.alpha.filter}` : ''}`,
-					image.alpha.data,
-					!!image.alpha.filter,
-				);
-				mask = ` /SMask ${maskId} 0 R`;
-			}
+		const states: string[] = [];
+		for (const [name, { content, box, mask }] of page.groups) {
+			const [x, y, w, h] = box;
+			const bounds = `/BBox [${[x, y, x + w, y + h].map(num).join(' ')}]`;
 			const id = next++;
-			const bpc = image.bitsPerComponent ?? 8;
-			let colorSpace: string;
-			if (image.palette) {
-				const hival = Math.floor(image.palette.length / 3) - 1;
-				let hex = '';
-				for (let i = 0; i < image.palette.length; i++)
-					hex += image.palette[i]!.toString(16).padStart(2, '0');
-				colorSpace = `[/Indexed /DeviceRGB ${hival} <${hex}>]`;
-			} else {
-				colorSpace = `/${image.colorSpace ?? 'DeviceRGB'}`;
-			}
-			const decodeParms =
-				image.filter === 'FlateDecode' && image.pngPredictor
-					? ` /DecodeParms << /Predictor 15 /Colors ${image.pngPredictor} /BitsPerComponent ${bpc} /Columns ${image.width} >>`
-					: '';
-			const decodeArray = image.decode ? ` /Decode [${image.decode.join(' ')}]` : '';
-			const interpolate = image.interpolate ? ' /Interpolate true' : '';
 			stream(
 				id,
-				`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${colorSpace} /BitsPerComponent ${bpc}${image.filter ? ` /Filter /${image.filter}` : ''}${decodeParms}${decodeArray}${interpolate}${mask}`,
-				image.data,
-				!!image.filter,
+				`/Type /XObject /Subtype /Form ${bounds} /Group << /S /Transparency >> /Resources ${resourcesId} 0 R`,
+				latin1(content),
 			);
-			imageIds.set(image, id);
 			xobjects.push(`/${name} ${id} 0 R`);
+			const maskId = next++;
+			const [resources, draw] =
+				'image' in mask
+					? [
+							`/XObject << /Mask ${imageObject(mask.image)} 0 R >>`,
+							`${[mask.width, 0, 0, -mask.height, mask.x, mask.y + mask.height].map(num).join(' ')} cm\n/Mask Do`,
+						]
+					: [
+							`/Shading << /Mask ${shadingDict(mask.shading, true)} >>`,
+							[...mask.matrices.map((m) => `${m.map(num).join(' ')} cm`), '/Mask sh'].join('\n'),
+						];
+			stream(
+				maskId,
+				`/Type /XObject /Subtype /Form ${bounds} /Group << /S /Transparency /CS /DeviceGray /I true >> /Resources << ${resources} >>`,
+				latin1(draw),
+			);
+			states.push(`/${name}Mask << /SMask << /S /Luminosity /G ${maskId} 0 R >> >>`);
 		}
-		return xobjects.join(' ');
+		return { xobjects: xobjects.join(' '), states: states.join(' ') };
 	};
 	pages.forEach((page, index) => {
-		const xobjects = imageResources(page);
+		let xobjects = imageResources(page);
 		const fontEntries: string[] = [];
 		for (const [name, base] of page.fonts) {
 			let id = fontIds.get(base);
@@ -823,7 +904,7 @@ export function buildVectorPdfChunks(
 			fontEntries.push(`/${name} ${id} 0 R`);
 		}
 		const shadings = pdfShadings(page.shadings);
-		const states = graphicsStates(page, sink);
+		let states = graphicsStates(page, sink);
 		const patterns = [...page.patterns].map(([name, { matrix, tile }]) => {
 			const id = next++;
 			const w = num(tile.width);
@@ -835,6 +916,13 @@ export function buildVectorPdfChunks(
 			);
 			return `/${name} ${id} 0 R`;
 		});
+		// The groups draw with the page's own resources, so those become an object both refer to.
+		const resourcesId = page.groups.size ? next++ : undefined;
+		if (resourcesId !== undefined) {
+			const groups = groupResources(page, resourcesId);
+			xobjects = `${xobjects} ${groups.xobjects}`.trim();
+			states = `${states} ${groups.states}`.trim();
+		}
 		const patternResources = patterns.length ? ` /Pattern << ${patterns.join(' ')} >>` : '';
 		const content = latin1(page.content);
 		const contentId = next++;
@@ -860,9 +948,11 @@ export function buildVectorPdfChunks(
 		const pageId = pageIds.get(page) ?? next++;
 		pageIds.set(page, pageId);
 		kids.push(pageId);
+		const resources = `<< /ProcSet [/PDF /Text /ImageC] /Font << ${fontEntries.join(' ')} >> /XObject << ${xobjects} >> /ExtGState << ${states} >> /Shading << ${shadings} >>${patternResources} >>`;
+		if (resourcesId !== undefined) object(resourcesId, resources);
 		object(
 			pageId,
-			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(page.width)} ${num(page.height)}] /Contents ${contentId} 0 R /Resources << /ProcSet [/PDF /Text /ImageC] /Font << ${fontEntries.join(' ')} >> /XObject << ${xobjects} >> /ExtGState << ${states} >> /Shading << ${shadings} >>${patternResources} >>${extra} >>`,
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(page.width)} ${num(page.height)}] /Contents ${contentId} 0 R /Resources ${resourcesId === undefined ? resources : `${resourcesId} 0 R`}${extra} >>`,
 		);
 	});
 	let catalog = '';

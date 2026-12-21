@@ -9,10 +9,11 @@ import { drawBlurredSilhouette, type SilhouettePart } from './pdf-blur-mask';
 import type { PdfCidFont } from './pdf-cid-font';
 import { PdfEmbeddedFont, type PdfFontSet } from './pdf-embedded-font';
 import { runOutlines } from './pdf-glyph-outlines';
-import { parsePath } from './pdf-path';
+import { parsePath, type PathSegment } from './pdf-path';
 import { childElements } from './pdf-svg-dom';
+import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
 import { basicShapePath } from './pdf-svg-shapes';
-import { number, parseColor, parseTransform, PdfFallback, type Rgba } from './pdf-svg-style';
+import { number, parseColor, parseTransform, PdfFallback, urlId, type Rgba } from './pdf-svg-style';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { PdfVectorPage, type PdfTextSpacing } from './pdf-vector';
 
@@ -78,7 +79,7 @@ export function readShadowFilter(filter: Element | undefined): SvgShadowFilter |
 	return undefined;
 }
 
-const compose = (a: readonly number[], b: readonly number[]): number[] => [
+export const compose = (a: readonly number[], b: readonly number[]): number[] => [
 	a[0]! * b[0]! + a[2]! * b[1]!,
 	a[1]! * b[0]! + a[3]! * b[1]!,
 	a[0]! * b[2]! + a[2]! * b[3]!,
@@ -97,13 +98,36 @@ interface StandardTextRun {
 	matrix: readonly number[];
 }
 
-interface Collected {
+/** How a part is painted; `other` is a paint a raster cannot sample (a pattern, a picture). */
+export type PartPaint = Rgba | GradientPaint | 'other' | undefined;
+
+const isPaintGradient = (paint: PartPaint): boolean =>
+	typeof paint === 'object' && 'shading' in paint;
+
+export interface Collected {
 	parts: SilhouettePart[];
+	/** The paints of each part, in the order of `parts`. */
+	paints: { fill: PartPaint; stroke: PartPaint }[];
 	/** The flat paints the parts use (with their alpha). */
 	colors: Rgba[];
 	/** Text runs in standard PDF fonts (no outlines to blur), drawn as soft offset copies. */
 	standardText: StandardTextRun[];
 }
+
+/** What reading an element's geometry needs besides the element. */
+export interface CollectContext {
+	fonts?: PdfFontSet | undefined;
+	familyOf?: SvgFontFamilyMapper | undefined;
+	/** Finds a definition by id; gradients and picture clips are `other` or unread without it. */
+	resolve?: ((id: string | undefined) => Element | undefined) | undefined;
+}
+
+export const emptyCollected = (): Collected => ({
+	parts: [],
+	paints: [],
+	colors: [],
+	standardText: [],
+});
 
 class SvgTextRecorder extends PdfVectorPage {
 	readonly embedded: {
@@ -141,26 +165,52 @@ class SvgTextRecorder extends PdfVectorPage {
 	}
 }
 
+const holdsPicture = (element: Element): boolean =>
+	childElements(element).some((child) => child.localName === 'image' || holdsPicture(child));
+
+/** The outline of a clip path's single shape, or `undefined` for anything else. */
+function clipOutline(
+	element: Element,
+	resolve: CollectContext['resolve'],
+): PathSegment[] | undefined {
+	const [shape, extra] = childElements(
+		resolve?.(urlId(element.getAttribute('clip-path'))) ?? element,
+	);
+	if (!shape || extra || !element.hasAttribute('clip-path')) return undefined;
+	const d = shape.localName === 'path' ? shape.getAttribute('d') : basicShapePath(shape);
+	return (d && parsePath(d)) || undefined;
+}
+
 /** The shapes and text an element draws, in its own space; `false` when it draws pictures. */
-function collect(
+export function collect(
 	element: Element,
 	matrix: readonly number[],
 	into: Collected,
 	alpha: number,
-	fonts?: PdfFontSet,
-	familyOf?: SvgFontFamilyMapper,
+	context: CollectContext = {},
 	depth = 0,
 ): boolean {
+	const { fonts, familyOf, resolve } = context;
 	const name = element.localName;
 	if (NOT_DRAWN.has(name) || element.getAttribute('display') === 'none') return true;
+	// A masked copy (a reflection) fades out and casts nothing of its own.
+	if (depth && element.hasAttribute('mask')) return true;
 	if (depth > 64) return false;
 	// The root's own opacity is in the caller's `opacity` already.
 	const own = depth ? alpha * number(element.getAttribute('opacity'), 1) : alpha;
+	if (name === 'g' && resolve && holdsPicture(element)) {
+		// A picture fill covers the outline it is clipped to.
+		const segments = clipOutline(element, resolve);
+		if (!segments) return false;
+		into.parts.push({ segments, fill: 'nonzero', matrix });
+		into.paints.push({ fill: 'other', stroke: undefined });
+		return true;
+	}
 	if (name === 'g' || name === 'svg') {
 		for (const child of childElements(element)) {
 			const transforms = parseTransform(child.getAttribute('transform'));
 			const childMatrix = transforms.reduce<readonly number[]>(compose, matrix);
-			if (!collect(child, childMatrix, into, own, fonts, familyOf, depth + 1)) return false;
+			if (!collect(child, childMatrix, into, own, context, depth + 1)) return false;
 		}
 		return true;
 	}
@@ -171,7 +221,12 @@ function collect(
 		if (color) into.colors.push({ ...color, a: color.a * own });
 		for (const run of recorder.embedded) {
 			const segments = runOutlines(run.font, run.size, run.x, run.y, run.text, run.spacing);
-			if (segments.length) into.parts.push({ segments, fill: 'nonzero', matrix });
+			if (!segments.length) continue;
+			into.parts.push({ segments, fill: 'nonzero', matrix });
+			into.paints.push({
+				fill: color ? { ...color, a: color.a * own } : 'other',
+				stroke: undefined,
+			});
 		}
 		for (const run of recorder.standard) into.standardText.push({ ...run, matrix });
 		return true;
@@ -184,8 +239,15 @@ function collect(
 	const segments = d === undefined ? [] : parsePath(d);
 	if (!segments) throw new PdfFallback('path data');
 	if (!segments.length) return true;
-	const paint = (value: string | null): Rgba | 'other' | null => {
-		if (value?.trim().startsWith('url(')) return 'other';
+	const paint = (value: string | null): Rgba | GradientPaint | 'other' | null => {
+		const id = urlId(value);
+		if (id || value?.trim().startsWith('url(')) {
+			const target = resolve?.(id);
+			const gradient = isGradient(target) && gradientPaint(target, pathBounds(segments));
+			if (!gradient) return 'other';
+			const stops = gradient.shading.stops.map((stop) => ({ ...stop, a: (stop.a ?? 1) * own }));
+			return { ...gradient, shading: { ...gradient.shading, stops } };
+		}
 		const color = parseColor(value);
 		return color && { ...color, a: color.a * own };
 	};
@@ -197,8 +259,12 @@ function collect(
 	if (stroke && width > 0) part.stroke = width;
 	if (!part.fill && !part.stroke) return true;
 	into.parts.push(part);
+	into.paints.push({
+		fill: (part.fill && fill) || undefined,
+		stroke: (part.stroke && stroke) || undefined,
+	});
 	for (const used of [part.fill ? fill : null, part.stroke ? stroke : null])
-		if (used && used !== 'other') into.colors.push(used);
+		if (used && used !== 'other' && !('shading' in used)) into.colors.push(used);
 	return true;
 }
 
@@ -248,13 +314,12 @@ export function paintSvgShadow(
 	element: Element,
 	filter: SvgShadowFilter,
 	opacity: number,
-	fonts?: PdfFontSet,
-	familyOf?: SvgFontFamilyMapper,
+	context: CollectContext = {},
 ): SvgShadowResult {
-	const collected: Collected = { parts: [], colors: [], standardText: [] };
+	const collected = emptyCollected();
 	const identity = [1, 0, 0, 1, 0, 0];
 	try {
-		if (!collect(element, identity, collected, 1, fonts, familyOf)) return 'none';
+		if (!collect(element, identity, collected, 1, context)) return 'none';
 	} catch (error) {
 		// What the shadow cannot read, the caller's own drawing reports.
 		if (error instanceof PdfFallback) return 'none';
@@ -264,7 +329,12 @@ export function paintSvgShadow(
 		return filter.kind === 'blur' ? 'replaced' : 'none';
 	if (filter.kind === 'blur') {
 		const [color] = collected.colors;
-		if (!color || collected.colors.some((other) => !sameColor(other, color))) return 'none';
+		// One silhouette holds one colour; `paintBlurredCopy` draws gradients and several colours.
+		const gradient = collected.paints.some(
+			({ fill, stroke }) => isPaintGradient(fill) || isPaintGradient(stroke),
+		);
+		if (!color || gradient || collected.colors.some((other) => !sameColor(other, color)))
+			return 'none';
 		if (collected.parts.length)
 			drawBlurredSilhouette(page, collected.parts, filter.sigma, color, color.a * opacity);
 		if (collected.standardText.length)

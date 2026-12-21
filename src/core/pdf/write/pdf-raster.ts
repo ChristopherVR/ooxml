@@ -128,6 +128,39 @@ export function gaussianBlur(
 	}
 }
 
+/** Grows (`dilate`) or shrinks (`erode`) coverage by a square of `radius` pixels, as SVG does. */
+export function morphology(
+	data: Float32Array,
+	width: number,
+	height: number,
+	radius: number,
+	operator: 'dilate' | 'erode',
+): void {
+	const reach = Math.round(radius);
+	if (reach < 1) return;
+	const pick = operator === 'dilate' ? Math.max : Math.min;
+	for (const horizontal of [true, false]) {
+		const source = data.slice();
+		const lines = horizontal ? height : width;
+		const length = horizontal ? width : height;
+		const stride = horizontal ? 1 : width;
+		for (let line = 0; line < lines; line++) {
+			const base = horizontal ? line * width : line;
+			for (let index = 0; index < length; index++) {
+				// Beyond the raster the coverage is zero, which only matters when shrinking.
+				let value =
+					operator === 'erode' && (index < reach || index + reach >= length)
+						? 0
+						: source[base + index * stride]!;
+				const last = Math.min(length - 1, index + reach);
+				for (let at = Math.max(0, index - reach); at <= last; at++)
+					value = pick(value, source[base + at * stride]!);
+				data[base + index * stride] = value;
+			}
+		}
+	}
+}
+
 /** Adds the anti-aliased coverage of every filled part (pixel units) to `coverage`. */
 export function fillCoverage(
 	coverage: Float32Array,
