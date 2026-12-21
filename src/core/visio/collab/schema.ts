@@ -10,7 +10,8 @@
 //                   (one `Shape` opening tag; nested shapes are entries naming their parent)
 //   visio:cells     `${page key}/${shape key}/${piece path}` -> PieceEntry { pos, xml | open }
 //                   (a Cell, Section, Row or other child of one shape, see pieces.ts; a cell whose
-//                   formula names shapes also holds `r`, the id and key of each)
+//                   formula names shapes also holds `r`, the id and key of each; an edited position
+//                   holds `p`, the key of the group it counts from, '' for the page)
 //   visio:connects  `${page key}/${hash}` -> ConnectEntry                  (one `Connect`)
 //   visio:dead      page key | `${page key}/${shape key}` -> true           (tombstones: delete wins)
 //   visio:masters   master key -> MasterEntry { pos, id, xml, part, rels?, b? } (one master; `part` is
@@ -244,6 +245,7 @@ export function cellEntry(value: unknown): CellEntry | undefined {
 		...opt('xml', xml),
 		...opt('open', xml === undefined ? open : undefined),
 		...(r && r.length ? { r } : {}),
+		...opt('p', str(value.p)),
 	};
 }
 export function masterEntry(value: unknown): MasterEntry | undefined {

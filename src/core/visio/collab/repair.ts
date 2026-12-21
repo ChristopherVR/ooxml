@@ -8,6 +8,7 @@
 //     it draws something of its own;
 //   - a relationship id a shape names is in its page's relationships and means the part its author
 //     meant, and the pictures those relationships name are there;
+//   - a position counts from the group its shape is in now (repair-frames.ts);
 //   - the document names the list of masters while there are masters.
 // The room format is what released peers write, so they read the result too. Peers that repair at
 // once write equal values.
@@ -29,6 +30,7 @@ import {
 	withOverrides,
 } from './package';
 import { readRenum } from './read-ids';
+import { repairFrames } from './repair-frames';
 import { repairPictures } from './repair-pictures';
 import { resolveMasters } from './read-parts';
 import { attrOf, escapeAttr, openRoot } from './scan';
@@ -210,7 +212,9 @@ export function repairDrawing(shared: SharedDrawing, memory: RoomMemory): void {
 	// A pass puts back one master at most, so many removed at once need as many passes.
 	const passes = 20 + [...memory.missing('masters')].length;
 	for (let n = 0; n < passes && repairShapes(shared, memory); n++);
-	repairPictures(shared, memory, pageShapes(shared));
+	const shapes = pageShapes(shared);
+	repairFrames(shared, memory, shapes);
+	repairPictures(shared, memory, shapes);
 	repairMasterList(shared, memory);
 	// A page that was empty when its part was written has no list to put shapes in.
 	for (const page of new Set([...pageShapes(shared).keys()].map(scopeOf))) {

@@ -125,6 +125,11 @@ export interface PieceEntry {
 	 * shape that id meant to the author, flattened (`[id, key, id, key]`). Not part of the content.
 	 */
 	r?: string[];
+	/**
+	 * For a cell a peer edited: the key of the group its shape was in, '' for none. A position counts
+	 * from the origin of that group (repair-frames.ts). Not part of the content.
+	 */
+	p?: string;
 }
 
 /** Builds the element: `open`, the pieces under `parent` in position order, then `tail`. */

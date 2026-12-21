@@ -6,6 +6,7 @@ import { cellId, connectId, entryContent, hasParent, shapeId, shellContent } fro
 import type { DrawingKeys } from './keys';
 import { assignPositions } from './order';
 import type { PieceEntry } from './pieces';
+import { FRAME_CELLS } from './repair-frames';
 import {
 	type CellEntry,
 	type ShapeEntry,
@@ -32,7 +33,7 @@ export interface WriteContext {
  * room's value (a collaborator's change not applied here yet), with the local position. An entry
  * the room no longer holds stays away unless the person changed it: a collaborator removed it, and
  * writing it back would make it this peer's addition, which this peer's undo would then remove.
- * `stamp` records the batch on an entry that is written.
+ * `stamp` records the batch on an entry that is written; `force` writes one that is the same here.
  */
 export function syncEntry<T extends { pos?: number; b?: string }>(
 	ctx: WriteContext,
@@ -44,11 +45,12 @@ export function syncEntry<T extends { pos?: number; b?: string }>(
 	roomContent: () => string,
 	local: () => T,
 	stamp = false,
+	force = false,
 ): void {
 	ctx.now.set(id, content);
 	const base = ctx.keys.known.get(id);
 	if (base === content && !room) return;
-	const own = base === undefined ? !room || roomContent() !== content : base !== content;
+	const own = force || (base === undefined ? !room || roomContent() !== content : base !== content);
 	if (own || !room) {
 		const value = local();
 		ctx.write(map, mapKey, stamp ? { ...value, b: ctx.batch } : value);
@@ -123,6 +125,16 @@ export function syncShapes(
 				b: room?.b ?? ctx.batch,
 			}),
 		);
+		// The group is part of what a position says, so a shape that changed groups here says all of
+		// its position anew. All of a line goes together: where its ends are decides its other cells.
+		const last = ctx.keys.known.get(id);
+		const regrouped = last !== undefined && !hasParent(last, parent);
+		const line = shape.pieces.some((piece) => piece.path === 'c/BeginX');
+		if (regrouped && line) {
+			const kept = new Set(shape.pieces.map((piece) => `${full}/${piece.path}`));
+			for (const key of [...shared.cells.keys()])
+				if (key.startsWith(`${full}/s/Geometry`) && !kept.has(key)) shared.cells.delete(key);
+		}
 		const piecePos = groupPositions(
 			shape.pieces.map((p) => ({ key: p.path, group: p.parent })),
 			(path) => cellEntry(shared.cells.get(`${full}/${path}`))?.pos,
@@ -131,20 +143,29 @@ export function syncShapes(
 		for (const piece of shape.pieces) {
 			const cellKey = `${full}/${piece.path}`;
 			const roomCell = cellEntry(shared.cells.get(cellKey));
+			const known = ctx.keys.known.get(cellId(page.key, shape.key, piece.path));
+			const placed = FRAME_CELLS.has(piece.path) || (regrouped && line);
+			const text = entryContent(piece.kind === 'leaf' ? { xml: piece.text } : { open: piece.text });
 			const local = (): PieceEntry => ({
 				pos: piecePos.get(piece.path)!,
 				...(piece.kind === 'leaf' ? { xml: piece.text } : { open: piece.text }),
 				...(piece.refs ? { r: piece.refs } : {}),
+				...(placed && last !== undefined ? { p: parent ?? '' } : {}),
 			});
 			syncEntry<CellEntry>(
 				ctx,
 				shared.cells,
 				cellKey,
 				cellId(page.key, shape.key, piece.path),
-				entryContent(piece.kind === 'leaf' ? { xml: piece.text } : { open: piece.text }),
+				text,
 				roomCell,
 				() => entryContent(roomCell!),
 				local,
+				false,
+				// Not over a collaborator's new position that has not reached this editor.
+				regrouped &&
+					placed &&
+					(line || !roomCell || known !== text || entryContent(roomCell) === known),
 			);
 		}
 	}
