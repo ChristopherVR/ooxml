@@ -1757,6 +1757,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "jsdom@31.3.0": "patches/jsdom@31.3.0.patch",
+  },
   "overrides": {
     "argparse": "^2.0.1",
     "esbuild": "^0.28.2",
