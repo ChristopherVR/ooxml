@@ -2659,6 +2659,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** A table cell whose content is wrapped in tagged cell and row content controls is laid
       out narrower in Print Layout than in Word, so a long word breaks inside the cell and the end
       tags are clipped at the cell edge (`block-content-control-tags.docx` against Word's PDF).
+      The layout sizes these columns (no `w:tcW`, autofit) by their text without the tags, and Word's
+      column widths are not recorded in the repository: they are needed to tell whether Word counts
+      the tags or keeps the `w:tblGrid` widths (3000 twips each).
 - [x] **P3** Word breaks a line without the tags that follow an untagged content control and then
       draws the overfull line compressed; the layout breaks and compresses those lines by Word's
       rule (`docx/layout/tag-line-compress.ts`, `docx/pdf-export/pdf-word-advances.ts`, #415),
