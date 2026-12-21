@@ -226,6 +226,10 @@ function editable(state: EditorState, span: ControlSpan): boolean {
 	);
 }
 
+/** Whether a command may replace all that `span` holds: no lock on it, around it or in it forbids it. */
+export const canReplaceControl = (state: EditorState, span: ControlSpan): boolean =>
+	editable(state, span) && replaceable(state, span);
+
 /** Stores new properties on every run or paragraph of the control. */
 export function updateControlProperties(
 	state: EditorState,

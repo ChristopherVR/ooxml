@@ -9,6 +9,7 @@ import { noteReferenceAtSelection, type NoteKind } from './note-commands';
 import type { EditorLocale, LocalizationKey } from './localization';
 import { repeatingItemLabel } from './repeating-item-labels';
 import {
+	galleryControlAt,
 	repeatingItemAt,
 	selectedPictureControl,
 	type RepeatingItem,
@@ -62,6 +63,7 @@ export interface MenuState {
 	repeatingItem?: RepeatingItem | undefined;
 	/** A picture content control is selected. */
 	onPictureControl?: boolean;
+	onGalleryControl?: boolean;
 	/** The browser exposes an async clipboard read API. */
 	canReadClipboard: boolean;
 	canTable(command: TableCommand): boolean;
@@ -156,6 +158,13 @@ export function computeMenuItems(state: MenuState): MenuItem[] {
 			link('control-picture', 'Choose Picture…', {
 				kind: 'ribbon',
 				action: { type: 'controlPicture' },
+			}),
+		]);
+	if (state.onGalleryControl)
+		groups.push([
+			link('control-gallery', 'Choose Building Block…', {
+				kind: 'ribbon',
+				action: { type: 'controlGallery' },
 			}),
 		]);
 	if (state.repeatingItem) {
@@ -281,6 +290,7 @@ export function menuStateFromView(
 		...pictureWrapState(view),
 		repeatingItem: repeatingItemAt(view.state),
 		onPictureControl: Boolean(selectedPictureControl(view.state)),
+		onGalleryControl: Boolean(galleryControlAt(view.state)),
 		onNote: noteReferenceAtSelection(view) ?? activeNote,
 		canReadClipboard:
 			typeof navigator !== 'undefined' &&

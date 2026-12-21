@@ -179,7 +179,7 @@ export function controlProperties(control: ContentControl): XmlElement | undefin
 	}
 }
 
-const child = (parent: XmlElement | undefined, local: string, ns: string) =>
+export const child = (parent: XmlElement | undefined, local: string, ns: string) =>
 	parent && elements(parent).find((node) => node.localName === local && node.namespaceURI === ns);
 
 export function repeatingSectionProperties(control: ContentControl): RepeatingSectionProperties {

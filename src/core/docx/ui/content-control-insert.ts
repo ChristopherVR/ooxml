@@ -76,7 +76,7 @@ function controlsAround(state: EditorState, spans: readonly ControlSpan[]): read
 	return around;
 }
 
-interface Place {
+export interface Place {
 	from: number;
 	to: number;
 	chain: readonly ContentControl[];
@@ -89,7 +89,7 @@ interface Place {
  * one of them shows. Undefined where no control can be put: in one that holds only text or a value,
  * or whose content is locked.
  */
-function placeForControl(state: EditorState): Place | undefined {
+export function placeForControl(state: EditorState): Place | undefined {
 	const { from, to } = state.selection;
 	const around = controlsAround(state, controlSpans(state.doc));
 	const chain = around.map((span) => span.control);
@@ -111,7 +111,7 @@ function placeForControl(state: EditorState): Place | undefined {
 }
 
 /** Whether replacing `from` to `to` would delete a control that may not be deleted. */
-const deletesLocked = (state: EditorState, from: number, to: number): boolean =>
+export const deletesLocked = (state: EditorState, from: number, to: number): boolean =>
 	from < to &&
 	everyControlSpan(state.doc).some(
 		(span) => span.from >= from && span.to <= to && !canDeleteControl(span.control),

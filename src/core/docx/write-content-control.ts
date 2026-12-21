@@ -292,6 +292,13 @@ function buildProperties(doc: XmlDocument, control: ContentControl): XmlElement 
 				sdtPr.appendChild(doc.createElementNS(WORD_2012_NS, `${prefix}:${control.kind}`));
 			}
 			break;
+		case 'docPartList': {
+			// A new gallery control lists Quick Parts, the gallery the editor adds building blocks to.
+			const list = makeW(doc, 'docPartList');
+			setValued(doc, list, 'docPartGallery', 'Quick Parts');
+			sdtPr.appendChild(list);
+			break;
+		}
 		default:
 			if (NAMED_TYPES.has(control.kind)) sdtPr.appendChild(makeW(doc, control.kind));
 	}

@@ -2,7 +2,7 @@ import { groupMemberPlugin } from './group-member-plugin';
 import { pageAnchorPlugin } from './page-anchor-plugin';
 import { endCropMode, isCropping, startCropMode } from './picture-crop-mode';
 import { openShapePicker } from './shape-picker';
-import { closeRibbonPopover } from './ribbon-popover';
+import { closeRibbonPopover, openListPopover } from './ribbon-popover';
 import { applyParagraphFormat } from './paragraph-format';
 import { createRuler } from './ruler';
 import { syncRuler } from './ruler-sync';
@@ -13,6 +13,7 @@ import type { EditorView } from 'prosemirror-view';
 import type {
 	ClockFieldDefaults,
 	DocumentModel,
+	GlossaryEntry,
 	DrawingWrap,
 	PendingMediaPart,
 } from 'ooxml-core/docx';
@@ -73,7 +74,12 @@ import type { FormatDialog } from './font-dialog';
 import { updateBodyFields } from './body-fields';
 import { editTo, recordIncomingModel } from './apply-model';
 import { docToModel, modelToDoc } from './model-adapter';
-import { paragraphIdAt, repeatingItemAt, selectedPictureControl } from './repeating-item-state';
+import {
+	galleryControlAt,
+	paragraphIdAt,
+	repeatingItemAt,
+	selectedPictureControl,
+} from './repeating-item-state';
 import { fieldPlugins, selectedFields } from './field-commands';
 import {
 	insertTableOfContents,
@@ -91,6 +97,8 @@ export interface InsertControllerHost {
 	/** The body's editor; `view` can be a header's, footer's or note's. */
 	bodyView?(): EditorView | undefined;
 	recordsChanges?(): boolean;
+	/** Building blocks shared by every document, for a gallery content control. */
+	sharedGlossary?(): readonly GlossaryEntry[];
 	/** The editable content width in CSS pixels, used to fit inserted pictures. */
 	contentWidth(): number;
 	paper(): HTMLElement | undefined;
@@ -253,9 +261,29 @@ export class InsertController {
 			}
 		} else if (action.type === 'controlPicture') {
 			if (view?.editable && selectedPictureControl(view.state)) this.chooseReplacement(view);
+		} else if (action.type === 'controlGallery') {
+			if (view?.editable)
+				void import('./gallery-control')
+					.then((gallery) =>
+						gallery.chooseBuildingBlock(view, {
+							...this.sectionsHost(),
+							sharedGlossary: () => this.host.sharedGlossary?.() ?? [],
+							tools: { galleryControlAt, modelToDoc, focusView, openListPopover },
+						}),
+					)
+					.catch((error) => this.host.reportError(error));
 		} else if (action.type === 'insertContentControl') {
 			const tr = view?.editable && insertContentControl(view.state, action.value);
 			if (view && tr) view.dispatch(tr.scrollIntoView());
+			else if (view?.editable)
+				void import('./protection-notice')
+					.then(({ showProtectionNotice }) =>
+						showProtectionNotice(
+							view,
+							translate(this.locale, 'A content control cannot be inserted here.'),
+						),
+					)
+					.catch((error) => this.host.reportError(error));
 			focusView(view);
 		} else if (action.type === 'drawShape') {
 			if (editable) this.shapeTool.arm(action.preset);

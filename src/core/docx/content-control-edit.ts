@@ -88,6 +88,8 @@ export function defaultPlaceholder(control: ContentControl): string {
 		case 'dropDownList':
 		case 'comboBox':
 			return 'Choose an item.';
+		case 'docPartList':
+			return 'Choose a building block.';
 		case 'picture':
 			return '';
 		default:

@@ -15,6 +15,15 @@ export const enObjects = {
 	'Insert {item} After': 'Insert {item} After',
 	'Delete {item}': 'Delete {item}',
 	'Choose Picture…': 'Choose Picture…',
+	'Building block gallery': 'Building block gallery',
+	'Choose Building Block…': 'Choose Building Block…',
+	'A content control cannot be inserted here.': 'A content control cannot be inserted here.',
+	'This gallery has no building blocks. Add some with Insert > Quick Parts.':
+		'This gallery has no building blocks. Add some with Insert > Quick Parts.',
+	'A building block of several paragraphs needs a content control that fills its paragraph.':
+		'A building block of several paragraphs needs a content control that fills its paragraph.',
+	'Turn off Track Changes to insert this building block.':
+		'Turn off Track Changes to insert this building block.',
 	'The section does not allow items to be added or deleted.':
 		'The section does not allow items to be added or deleted.',
 	'A locked content control does not allow this.': 'A locked content control does not allow this.',
@@ -72,6 +81,16 @@ export const frObjects: ObjectStrings = {
 	'Insert {item} After': 'Insérer {item} après',
 	'Delete {item}': 'Supprimer {item}',
 	'Choose Picture…': 'Choisir une image…',
+	'Building block gallery': 'Galerie de blocs de construction',
+	'Choose Building Block…': 'Choisir un bloc de construction…',
+	'A content control cannot be inserted here.':
+		'Un contrôle de contenu ne peut pas être inséré ici.',
+	'This gallery has no building blocks. Add some with Insert > Quick Parts.':
+		'Cette galerie ne contient aucun bloc de construction. Ajoutez-en avec Insertion > QuickPart.',
+	'A building block of several paragraphs needs a content control that fills its paragraph.':
+		'Un bloc de construction de plusieurs paragraphes nécessite un contrôle de contenu qui occupe tout son paragraphe.',
+	'Turn off Track Changes to insert this building block.':
+		'Désactivez le suivi des modifications pour insérer ce bloc de construction.',
 	'The section does not allow items to be added or deleted.':
 		"La section n'autorise ni l'ajout ni la suppression d'éléments.",
 	'A locked content control does not allow this.':
@@ -131,6 +150,16 @@ export const deObjects: ObjectStrings = {
 	'Insert {item} After': '{item} danach einfügen',
 	'Delete {item}': '{item} löschen',
 	'Choose Picture…': 'Bild auswählen…',
+	'Building block gallery': 'Textbausteinkatalog',
+	'Choose Building Block…': 'Textbaustein auswählen…',
+	'A content control cannot be inserted here.':
+		'Hier kann kein Inhaltssteuerelement eingefügt werden.',
+	'This gallery has no building blocks. Add some with Insert > Quick Parts.':
+		'Dieser Katalog enthält keine Textbausteine. Fügen Sie welche über Einfügen > Schnellbausteine hinzu.',
+	'A building block of several paragraphs needs a content control that fills its paragraph.':
+		'Ein Textbaustein aus mehreren Absätzen benötigt ein Inhaltssteuerelement, das seinen Absatz ausfüllt.',
+	'Turn off Track Changes to insert this building block.':
+		'Deaktivieren Sie die Änderungsnachverfolgung, um diesen Textbaustein einzufügen.',
 	'The section does not allow items to be added or deleted.':
 		'In diesem Abschnitt dürfen keine Elemente hinzugefügt oder gelöscht werden.',
 	'A locked content control does not allow this.':
@@ -190,6 +219,16 @@ export const esObjects: ObjectStrings = {
 	'Insert {item} After': 'Insertar {item} después',
 	'Delete {item}': 'Eliminar {item}',
 	'Choose Picture…': 'Elegir imagen…',
+	'Building block gallery': 'Galería de bloques de creación',
+	'Choose Building Block…': 'Elegir bloque de creación…',
+	'A content control cannot be inserted here.':
+		'No se puede insertar un control de contenido aquí.',
+	'This gallery has no building blocks. Add some with Insert > Quick Parts.':
+		'Esta galería no tiene bloques de creación. Agréguelos con Insertar > Elementos rápidos.',
+	'A building block of several paragraphs needs a content control that fills its paragraph.':
+		'Un bloque de creación de varios párrafos necesita un control de contenido que ocupe todo su párrafo.',
+	'Turn off Track Changes to insert this building block.':
+		'Desactive el control de cambios para insertar este bloque de creación.',
 	'The section does not allow items to be added or deleted.':
 		'La sección no permite agregar ni eliminar elementos.',
 	'A locked content control does not allow this.':
@@ -248,6 +287,14 @@ export const zhObjects: ObjectStrings = {
 	'Insert {item} After': '在后面插入{item}',
 	'Delete {item}': '删除{item}',
 	'Choose Picture…': '选择图片…',
+	'Building block gallery': '构建基块库',
+	'Choose Building Block…': '选择构建基块…',
+	'A content control cannot be inserted here.': '无法在此处插入内容控件。',
+	'This gallery has no building blocks. Add some with Insert > Quick Parts.':
+		'此库中没有构建基块。请通过“插入”>“文档部件”添加。',
+	'A building block of several paragraphs needs a content control that fills its paragraph.':
+		'包含多个段落的构建基块需要一个独占段落的内容控件。',
+	'Turn off Track Changes to insert this building block.': '关闭修订以插入此构建基块。',
 	'The section does not allow items to be added or deleted.': '该节不允许添加或删除项目。',
 	'A locked content control does not allow this.': '锁定的内容控件不允许此操作。',
 	'A repeating section keeps at least one item.': '重复节至少保留一个项目。',

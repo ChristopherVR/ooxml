@@ -2634,15 +2634,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       removes that text; it is kept here), text boxes. Emptied
       comment parts are kept where Word deletes them, the glossary is not scrubbed,
       and the privacy flag cannot be turned off.
-- [ ] **P2** Content controls: the building-block gallery control (`w:docPartList`) is kept but
-      cannot be inserted: it lists the building blocks of a gallery and category, which come from
-      the user's Word templates, and the editor has no such gallery to show. Inline controls nested
-      in inline controls still keep only the innermost. Open for repeating sections: an item cannot
+- [ ] **P2** Content controls: a building-block gallery control (`w:docPartList`) lists the
+      document's and the host's shared building blocks, not those of the user's Word templates or
+      Word's built-in ones, and its gallery and category cannot be changed in the properties
+      dialog. Open for repeating sections: an item cannot
       be added or deleted while changes are tracked (Word 16 allows it and records no revision), a
       comment on an item is not copied with it (Word copies it), and a bound section inside another
       bound section, or one whose data another control shows, is refused. Done:
       items of block, table row and cell sections are added and deleted with the plus button and
-      the context menu, Repeating section and Picture are inserted from Insert > Content control,
+      the context menu, Repeating section, Picture and Building block gallery are inserted from
+      Insert > Content control, inline controls nested in inline controls are kept through every
+      edit, can be inserted in one another and are filled and read back at every level
+      (`docx/ui/nested-inline-controls.test.ts`, `ooxml-ui` `docx/gallery-control.test.ts`),
       and the custom XML of a bound section follows its items on save
       (`docs/docx/dev/content-controls.md`).
 - [x] **P2** Content controls shown as tags (`w15:appearance="tags"`) draw start and end tags for

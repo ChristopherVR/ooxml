@@ -1,4 +1,4 @@
-import { selectedPictureControl } from './repeating-item-state';
+import { galleryControlAt, selectedPictureControl } from './repeating-item-state';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorCore } from './editor-core';
 import { attachPictureDrop } from './picture-drop';
@@ -20,10 +20,22 @@ export function attachCanvasClick(core: EditorCore): void {
 		if (!view?.editable || !selectedPictureControl(view.state)?.showingPlaceholder) return false;
 		return core.inserts.handle({ type: 'controlPicture' });
 	};
+	// A click in the prompt of an empty gallery control lists its building blocks.
+	const chooseGallery = () => {
+		const view = core.targetView();
+		const span = view?.editable ? galleryControlAt(view.state) : undefined;
+		if (!view || !span?.control.showingPlaceholder) return;
+		const { from, to } = view.state.selection;
+		// Not a click beside the control, which leaves the caret at its edge.
+		if (from < to || (from > span.from && to < span.to))
+			core.inserts.handle({ type: 'controlGallery' });
+	};
 	canvas.addEventListener('click', (event) => {
 		const { target } = event;
 		if (target instanceof Element && target.closest('.dve-picture, .dve-print-picture'))
 			choosePicture();
+		else if (target instanceof Element && target.closest('.ProseMirror, .dve-print-pages'))
+			chooseGallery();
 	});
 	canvas.addEventListener(
 		'keydown',

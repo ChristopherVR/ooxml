@@ -1,6 +1,7 @@
 // The repeating section item around the caret, read from the editor's document: what the context
 // menu offers and where the plus button goes. The edit itself is `repeating-sections.ts`.
 import { repeatingSectionProperties, type ContentControl } from 'ooxml-core/docx';
+import { controlSpans, type ControlSpan } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection, type EditorState } from 'prosemirror-state';
 import { schema } from './schema';
@@ -104,3 +105,12 @@ export function selectedPictureControl(state: EditorState): ContentControl | und
 	const control = (JSON.parse(format) as Chain).contentControl;
 	return control?.kind === 'picture' ? control : undefined;
 }
+
+/** The innermost building block gallery control that the caret touches, or that holds the selection. */
+export const galleryControlAt = ({ doc, selection }: EditorState): ControlSpan | undefined =>
+	controlSpans(doc)
+		.filter(
+			({ control, from, to }) =>
+				control.kind === 'docPartList' && from <= selection.from && to >= selection.to,
+		)
+		.at(-1);

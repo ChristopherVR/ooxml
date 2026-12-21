@@ -121,7 +121,7 @@ export function openSwatchPopover(
  * Opens a scrolling list of `items` under a combo box, with `current` (an entry, or its index when
  * entries can repeat) marked and scrolled into view. Up/Down move through the entries, Enter
  * chooses, Escape closes. `preview` sets each entry in its own font face. `choose` gets the entry
- * and its index.
+ * and its index. `escaped` is `mountPopover`'s.
  */
 export function openListPopover(
 	anchor: HTMLElement,
@@ -129,6 +129,7 @@ export function openListPopover(
 	current: string | number,
 	preview: boolean,
 	choose: (value: string, index: number) => void,
+	escaped?: () => boolean,
 ): void {
 	const pop = document.createElement('div');
 	pop.className = 'ribbon-popover ribbon-list';
@@ -161,7 +162,7 @@ export function openListPopover(
 	});
 	// A plain list (font sizes) is as wide as its box, as Word's is; a font preview list stays wide.
 	if (!preview) pop.style.minWidth = `${anchor.getBoundingClientRect().width}px`;
-	if (!mountPopover(anchor, pop, anchor.querySelector('input') ?? anchor)) return;
+	if (!mountPopover(anchor, pop, anchor.querySelector('input') ?? anchor, 'start', escaped)) return;
 	const selected = buttons.find((item) => item.getAttribute('aria-selected') === 'true');
 	const target = selected ?? buttons[0];
 	if (target) {

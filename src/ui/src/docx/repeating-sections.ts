@@ -2,11 +2,13 @@
 // controls, in the body, a header or footer, or a note. Loaded on first use. The edit is made on the model
 // (`ooxml-core`) and shown as one undoable change of the blocks it touched; one that cannot be
 // made, or cannot be saved faithfully, says why instead.
-import { type Block, type DocumentModel, type PendingMediaPart } from 'ooxml-core/docx';
+import type { Block, ContentControl, DocumentModel, PendingMediaPart } from 'ooxml-core/docx';
 import {
 	CONTROL_EDIT_META,
+	deletesLocked,
 	isSharedDocument,
 	loadRepeatingSections,
+	placeForControl,
 	RESTRUCTURE_TABLE_META,
 	sharedNoteId,
 	wordYjsPluginKey,
@@ -243,13 +245,27 @@ export async function insertPictureControl(
 	if (view.isDestroyed || !view.editable) return false;
 	const { state } = view;
 	const { selection } = state;
+	const place = placeForControl(state);
+	const selected = selection instanceof NodeSelection ? selection.node : undefined;
+	const held: { contentControl?: ContentControl } | undefined =
+		selected?.type === schema.nodes.image && selected.attrs.partName
+			? JSON.parse(selected.attrs.format || '{}')
+			: undefined;
+	const around = held && held.contentControl?.kind !== 'picture';
+	if (!place || (!around && !place.overPlaceholder && deletesLocked(state, place.from, place.to))) {
+		showProtectionNotice(
+			view,
+			translate(host.locale, 'A content control cannot be inserted here.'),
+		);
+		return false;
+	}
+	const { from, to, chain } = place;
+	const nested = chain.length > 0 && { outerContentControls: chain };
 	const tr = closeHistory(state.tr);
 	let placed: string | undefined;
-	const selected = selection instanceof NodeSelection ? selection.node : undefined;
-	const held = selected?.type === schema.nodes.image && JSON.parse(selected.attrs.format || '{}');
-	if (selected && held && selected.attrs.partName && !held.contentControl) {
+	if (selected && around) {
 		const contentControl = newPictureControl(storyOf(view, host).model, false);
-		const format = JSON.stringify({ ...held, contentControl });
+		const format = JSON.stringify({ ...held, contentControl, ...nested });
 		tr.setNodeMarkup(selection.from, undefined, { ...selected.attrs, format });
 		tr.setSelection(NodeSelection.create(tr.doc, selection.from)).setMeta(CONTROL_EDIT_META, true);
 	} else {
@@ -263,8 +279,10 @@ export async function insertPictureControl(
 			contentType,
 			widthPx,
 			heightPx,
-			format: JSON.stringify({ contentControl }),
+			format: JSON.stringify({ contentControl, ...nested }),
 		});
+		if (place.overPlaceholder)
+			tr.setSelection(TextSelection.create(tr.doc, from, to)).setMeta(CONTROL_EDIT_META, true);
 		tr.replaceSelectionWith(node, false);
 		placed = partName;
 	}

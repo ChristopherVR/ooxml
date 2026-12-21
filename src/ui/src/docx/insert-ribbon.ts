@@ -218,6 +218,7 @@ export function buildInsertGroups(): HTMLElement[] {
 						['comboBox', 'Combo box'],
 						['date', 'Date picker'],
 						['picture', 'Picture'],
+						['docPartList', 'Building block gallery'],
 						['repeatingSection', 'Repeating section'],
 						['properties', 'Properties…'],
 					],

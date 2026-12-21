@@ -327,6 +327,7 @@ export class EditorCore {
 			loadedModel: () => this.loaded?.model,
 			bodyView: () => this.view,
 			recordsChanges: () => this.recordsChanges(),
+			sharedGlossary: () => this.buildingBlocks.entries(),
 			contentWidth: () => this.contentWidth(),
 			paper: () => this.shell.paper,
 			toolbar: () => this.shell.toolbar,

@@ -231,12 +231,15 @@ export type RibbonAction =
 				| 'comboBox'
 				| 'date'
 				| 'repeatingSection'
-				| 'picture';
+				| 'picture'
+				| 'docPartList';
 	  }
 	/** Adds an item beside the repeating section item at the caret, or deletes it. */
 	| { type: 'repeatingItem'; key: import('ooxml-core/docx/ui').SectionItemEdit }
 	/** Choose the picture of the selected picture content control. */
 	| { type: 'controlPicture' }
+	/** Choose the building block of the gallery content control at the caret. */
+	| { type: 'controlGallery' }
 	| { type: 'formatPicture' }
 	/** Picture Format: Wrap Text (a `DrawingWrap`) or Crop (the Format Picture crop fields). */
 	| { type: 'arrange'; key: string; value: string }

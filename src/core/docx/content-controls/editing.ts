@@ -1,4 +1,4 @@
-// What the Word editor loads the first time a repeating section or picture control is edited
+// What the Word editor loads the first time a repeating section, picture or gallery control is edited
 // (`loadRepeatingSections` on the `ooxml-core/docx/ui` entry).
 export { editSectionItem } from './section-items';
 export type {
@@ -8,6 +8,7 @@ export type {
 	SectionItemResult,
 } from './section-items';
 export { sectionDataLimits, type SectionDataLimits } from './section-data';
+export { blocksInControls, controlGallery, galleryEntries } from './gallery-control';
 export { insertRepeatingSection } from './wrap-section';
 export type { WrapRefusal } from './wrap-section';
 export {

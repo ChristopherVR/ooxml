@@ -236,6 +236,18 @@ chooser, and Choose Picture in the context menu replaces the picture of a filled
 Change Picture (`picture-change.ts`), so the new picture is fitted into the control's frame and the
 rest of the drawing stays. With a picture selected, Picture puts the control around it.
 
+Building block gallery inserts a control that lists Quick Parts (`w:docPartList`). A click in its
+prompt, or Choose Building Block in the context menu, lists the entries of the gallery and category
+the control names: those of the document's glossary part, then the host's shared ones
+(`buildingBlocksStore`). Word's own templates are not available to the editor, so their entries are
+not listed. An entry of one paragraph goes in as text. One of several paragraphs or a table goes in
+as blocks, with the control around them, when the control fills its paragraph; otherwise a message
+says why not, as it does while Track Changes is on.
+
+An inline control goes inside the inline control around the caret, unless that one holds only text
+or a value, or is locked. Filling and reading act on every level: a control filled as a whole
+replaces the controls in it.
+
 ## Reading back
 
 `readContentControls(model, { prefix, as })` returns each tagged control's content by tag: the
@@ -265,8 +277,6 @@ has).
 
 ## Not supported
 
-- Inline controls nested in inline controls: the model keeps only the innermost, so the outer one
-  is neither filled nor read (the XML is kept).
 - Controls in DrawingML text boxes are not filled.
 - Pictures in HTML values, `rowspan`, and nested HTML tables (flattened).
 - A refill without `template`.
