@@ -12,7 +12,6 @@
 import type { PptxElement, PptxElementWithText, TextSegment, TextStyle } from 'ooxml-core/pptx';
 import { hasTextProperties } from 'ooxml-core/pptx';
 
-import { isBulletMarkerSegment } from './bullet-toggle';
 import { INLINE_EDITOR_SELECTOR } from './context-menu-target';
 import { placeCaretAtTextOffset } from './inline-caret-offset';
 import { getInlineEditorSelectionResult } from './inline-editor-selection';
@@ -20,6 +19,11 @@ import { readListActivationSelection } from './inline-list-activation';
 import { getActiveInlineListSelection } from './inline-list-controller';
 import { buildInlineListStylePatch } from './inline-list-style';
 import type { InlineTextEditSnapshot } from './inline-list-types';
+import {
+	activeInlineListParagraphs,
+	editorTextLength,
+	paragraphsInTextRange,
+} from './inline-paragraph-range';
 import { restoreSegmentSelection } from './inline-selection-utils';
 import type { InlineTextSelection } from './inline-selection-utils';
 import { readEditableText } from './inline-text-extract';
@@ -27,7 +31,10 @@ import { formatChangeOf, keepFormatChange } from './inspector/format-change';
 import { formatChangeFromPatch } from './inspector/format-fan-out';
 import { drawLiveText, noteLiveTextDrawn } from './live-text-session';
 import { remapTextToSegments } from './remap-text';
+import { remapParagraphIndents } from './remap-text-indents';
 import { contentSegmentsInSelection } from './selection-format-state';
+import type { ParagraphRange } from './text-style-scope';
+import { isParagraphSeparatorSegment } from './text-segment-paragraph-break';
 import { applyTextStyleUpdate } from './text-style-update';
 
 /** What an open plain (not list) inline editor holds for the element being edited. */
@@ -40,14 +47,8 @@ interface LivePlainText {
 	selection: InlineTextSelection | null;
 	/** Where the caret or selection starts in `text`, if it is in the editor. */
 	caret: number | undefined;
-}
-
-/** How many characters of the editor's text `segment` stands for. */
-function liveLength(segment: TextSegment): number {
-	if (isBulletMarkerSegment(segment)) {
-		return 0;
-	}
-	return segment.isParagraphBreak || segment.isLineBreak ? 1 : segment.text.length;
+	/** The paragraphs the caret or selection touches. */
+	paragraphs: ParagraphRange | undefined;
 }
 
 /**
@@ -63,7 +64,7 @@ export function selectionFromTextRange(
 	let selection: InlineTextSelection | null = null;
 	segments.forEach((segment, index) => {
 		const from = position;
-		position += liveLength(segment);
+		position += editorTextLength(segment);
 		const isText = position > from && segment.text !== '\n' && !segment.isParagraphBreak;
 		if (!isText || end <= start || position <= start || from >= end) {
 			return;
@@ -108,12 +109,28 @@ function readLivePlainText(element: PptxElement): LivePlainText | undefined {
 	const text = readEditableText(surface);
 	const textSegments = remapTextToSegments(text, element.textSegments, element.textStyle);
 	const range = liveTextRange(surface);
+	const { paragraphIndents } = element;
 	return {
 		surface,
-		element: { ...element, text, textSegments },
+		element: {
+			...element,
+			text,
+			textSegments,
+			...(paragraphIndents
+				? {
+						paragraphIndents: remapParagraphIndents(
+							text,
+							element.textSegments,
+							paragraphIndents,
+							textSegments,
+						),
+					}
+				: {}),
+		},
 		text,
 		selection: range ? selectionFromTextRange(textSegments, range.start, range.end) : null,
 		caret: range?.start,
+		paragraphs: range && paragraphsInTextRange(textSegments, range.start, range.end),
 	};
 }
 
@@ -195,7 +212,13 @@ export function liveTextFormatPatch(
 	} else {
 		const live = readLivePlainText(element);
 		if (live) {
-			const update = applyTextStyleUpdate(live.element, changes, live.selection);
+			const update = applyTextStyleUpdate(
+				live.element,
+				changes,
+				live.selection,
+				undefined,
+				live.paragraphs,
+			);
 			formatted = { text: live.text, ...update.patch };
 			showFormattedText(
 				live,
@@ -239,6 +262,57 @@ export function formatLiveText(
 	}
 	const textSegments = 'textSegments' in live ? live.textSegments : undefined;
 	return textSegments && session.format({ ...snapshot, textSegments }) ? live : undefined;
+}
+
+/**
+ * The text style of the paragraph that holds the caret or the start of the selection in the open
+ * inline editor of `element`: the body's with what that paragraph declares. The body's own when
+ * nothing is being edited. For reading only.
+ */
+export function paragraphStyleAtLiveSelection(element: PptxElement): TextStyle | undefined {
+	if (!hasTextProperties(element)) {
+		return undefined;
+	}
+	const { textStyle } = element;
+	let segments: readonly TextSegment[] | undefined;
+	let first: number | undefined;
+	let indents = element.paragraphIndents;
+	const list = getActiveInlineListSelection();
+	if (list) {
+		if (list.kind === 'supported' && list.snapshot.elementId === element.id) {
+			segments = list.snapshot.textSegments;
+			first =
+				segments && activeInlineListParagraphs({ ...element, textSegments: [...segments] })?.first;
+		}
+	} else {
+		const live = readLivePlainText(element);
+		segments = live?.element.textSegments;
+		first = live?.paragraphs?.first;
+		indents = live?.element.paragraphIndents ?? indents;
+	}
+	if (!segments || first === undefined) {
+		return textStyle;
+	}
+	const indent = indents?.[segments.slice(0, first).filter(isParagraphSeparatorSegment).length];
+	const own = segments[first]?.paragraphProperties;
+	return {
+		...textStyle,
+		...(indent ? { paragraphMarginLeft: indent.marginLeft, paragraphIndent: indent.indent } : {}),
+		...own,
+	};
+}
+
+/**
+ * The change Increase or Decrease Indent makes, `delta` pixels from the indent of the paragraph
+ * being edited. `shown` is the style to step from where `element` has no text of its own (a table).
+ */
+export function steppedParagraphIndent(
+	element: PptxElement | null | undefined,
+	delta: number,
+	shown?: Partial<TextStyle>,
+): Partial<TextStyle> {
+	const current = (element && paragraphStyleAtLiveSelection(element)) ?? shown;
+	return { paragraphMarginLeft: Math.max(0, (current?.paragraphMarginLeft ?? 0) + delta) };
 }
 
 /**

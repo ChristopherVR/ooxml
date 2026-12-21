@@ -1,13 +1,14 @@
 import {
 	getInlineEditorSelectionResult,
 	remapTextToSegments,
+	steppedParagraphIndent,
 	toggleSelectionBullets,
 	wholeTextStylePatch,
 } from 'ooxml-ui/pptx';
 import type { InlineTextEditSnapshot, ListStyleUpdateOptions } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 
-import { canFormatText, readTextFormatState } from './editor-format-mutations';
+import { canFormatText } from './editor-format-mutations';
 import { currentInlineEditorText } from './inline-text-editor';
 
 /**
@@ -15,8 +16,8 @@ import { currentInlineEditorText } from './inline-text-editor';
  * (list type, indent, alignment, line spacing). Split out of
  * `editor-format-mutations.ts` (character-level formatting) to keep both
  * files within the project's file-size budget. List commands use the active
- * paragraph selection or caret; alignment follows the selected paragraphs, the
- * other controls keep whole-element scope.
+ * paragraph selection or caret, and so do indent, alignment and spacing: `createApplyToSelected`
+ * makes the change over the text being edited, on the paragraphs the selection or caret touches.
  */
 
 /** Indent step in px applied by the increase/decrease indent buttons. */
@@ -71,9 +72,7 @@ export function toggleListType(
 
 /** Step the paragraph left margin (indent) by `deltaSteps` * {@link INDENT_STEP_PX}, clamped >= 0. */
 export function adjustIndent(el: PptxElement, deltaSteps: number): Partial<PptxElement> {
-	const current = readTextFormatState(el).paragraphMarginLeft;
-	const next = Math.max(0, current + deltaSteps * INDENT_STEP_PX);
-	return patchTextStyle(el, { paragraphMarginLeft: next });
+	return patchTextStyle(el, steppedParagraphIndent(el, deltaSteps * INDENT_STEP_PX));
 }
 
 /** Set the paragraph text alignment element-wide. */

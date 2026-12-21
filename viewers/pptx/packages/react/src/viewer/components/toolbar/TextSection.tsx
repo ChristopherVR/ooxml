@@ -123,6 +123,7 @@ export function TextSection(p: TextSectionProps): React.ReactElement {
 				canMut={canMut}
 				canFormat={canFormat}
 				bulletKind={bulletKind}
+				selectedElement={p.selectedElement}
 				effectiveTs={effectiveTs}
 				onToggleBullets={toggleBullets}
 				onUpdateTextStyle={p.onUpdateTextStyle}

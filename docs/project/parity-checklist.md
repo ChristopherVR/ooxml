@@ -4327,9 +4327,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `live-text-session.test.ts`, `text-style-scope-roundtrip.test.ts`,
       `e2e/pptx/inline-edit-formatting.spec.ts`, `e2e/pptx/table-cell-rich-edit.spec.ts`). IME is
       tested with Chromium's composition events, not with a native input method.
-- [ ] **P2** With PowerPoint text selected or a caret in one paragraph, indent and spacing still
-      change every paragraph of the text box, and alignment with a bare caret does too; PowerPoint
-      changes only the selected paragraphs or the one holding the caret.
+- [x] **P2** With PowerPoint text selected or a caret in one paragraph, indent, spacing and
+      alignment change only the selected paragraphs or the one holding the caret, in all five
+      viewers and in plain and list text (`applyTextStyleUpdate` with a paragraph range,
+      `src/ui/src/pptx/render/inline-paragraph-range.ts`). Evidence:
+      `live-paragraph-format.test.ts`, "saves and reloads an indent and spacing of one paragraph"
+      in `text-style-scope-roundtrip.test.ts`, and "indent and alignment change only the paragraph
+      that holds the caret" in `e2e/pptx/inline-edit-formatting.spec.ts`.
+- [ ] **P3** While a plain PowerPoint text box is being edited, an indent, spacing or alignment given
+      to one paragraph is drawn only when the edit ends, the ribbon shows the alignment and spacing
+      of the text box instead of the paragraph's, and an indent step on several paragraphs with
+      different indents gives all of them the first one's new indent. A paragraph started with Enter
+      after one with an indent or spacing of its own does not take those over; PowerPoint does.
 - [x] **P2** A format chosen during an IME composition in a bulleted PowerPoint text box is applied
       when the composition ends, as in a plain one (`src/ui/src/pptx/render/inline-composition.ts`,
       `inline-composition.test.ts`, "a format waits for an IME composition to end" in

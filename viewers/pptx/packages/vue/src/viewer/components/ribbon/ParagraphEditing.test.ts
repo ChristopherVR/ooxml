@@ -3,7 +3,8 @@
  * strips and keep the native text-style edit and the find-panel toggle.
  */
 import { mount } from '@vue/test-utils';
-import { registerPptxWebControls } from 'ooxml-ui/pptx';
+import { registerPptxWebControls, seedPlainInlineText } from 'ooxml-ui/pptx';
+import type { PptxElement, TextSegment } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import EditingSection from './EditingSection.vue';
@@ -96,4 +97,51 @@ describe('vue editing section', () => {
 		expect(onToggleFindReplace).toHaveBeenCalledTimes(2);
 		wrapper.unmount();
 	});
+});
+
+/** A box with an indent of its own on the second paragraph, open for typing with the caret there. */
+function openSecondParagraph() {
+	const element = {
+		type: 'text',
+		id: 'indents',
+		x: 0,
+		y: 0,
+		width: 100,
+		height: 50,
+		text: 'One\nTwo',
+		textStyle: {},
+		textSegments: [
+			{ text: 'One', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text: 'Two', style: {} },
+		],
+		paragraphIndents: [{}, { marginLeft: 40 }],
+	} as unknown as PptxElement & { textSegments: TextSegment[] };
+	const surface = document.createElement('div');
+	surface.dataset.inlineEditor = '';
+	document.body.append(surface);
+	seedPlainInlineText(surface, element.textSegments, 'One\nTwo', {});
+	const range = document.createRange();
+	const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+	while (walker.nextNode() && walker.currentNode.textContent !== 'Two') {
+		// The text node of the second paragraph.
+	}
+	range.setStart(walker.currentNode, 1);
+	window.getSelection()!.removeAllRanges();
+	window.getSelection()!.addRange(range);
+	return { element, close: () => surface.remove() };
+}
+
+it('an indent step starts from the paragraph that holds the caret', () => {
+	const { element, close } = openSecondParagraph();
+	const onUpdateTextStyle = vi.fn();
+	const wrapper = mount(ParagraphGroup, {
+		props: { canEdit: true, selectedElement: element, onUpdateTextStyle },
+	});
+	wrapper.element
+		.querySelector<HTMLButtonElement>('[data-ribbon-control="home.paragraph.increaseIndent"]')!
+		.click();
+	expect(onUpdateTextStyle).toHaveBeenCalledExactlyOnceWith({ paragraphMarginLeft: 64 });
+	wrapper.unmount();
+	close();
 });

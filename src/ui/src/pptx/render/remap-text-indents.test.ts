@@ -32,6 +32,21 @@ describe('remapParagraphIndents', () => {
 		).toStrictEqual(indents);
 	});
 
+	it('counts a line after a soft break as part of its paragraph', () => {
+		const soft: TextSegment = { text: '\n', style: {}, isLineBreak: true };
+		const wrapped = [original[0]!, soft, original[2]!, breakSeg(), original[4]!];
+		const text = 'Top level\nMiddle level\nDeep level';
+		expect(remapParagraphIndents(text, wrapped, indents.slice(1), wrapped)).toStrictEqual(
+			indents.slice(1),
+		);
+		const edited = [...wrapped, breakSeg(), { text: 'New', style: {} }];
+		expect(remapParagraphIndents(`${text}\nNew`, wrapped, indents.slice(1), edited)).toStrictEqual([
+			indents[1],
+			indents[2],
+			indents[2],
+		]);
+	});
+
 	it('gives both halves of a mid-list split the split paragraph indent', () => {
 		expect(
 			remapParagraphIndents('Top level\nMiddle\n level\nDeep level', original, indents),

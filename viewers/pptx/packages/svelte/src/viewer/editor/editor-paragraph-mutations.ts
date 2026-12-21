@@ -2,6 +2,7 @@ import {
 	getInlineEditorSelectionResult,
 	readEditableText,
 	remapTextToSegments,
+	steppedParagraphIndent,
 	textStylePatch,
 	toggleSelectionBullets,
 	wholeTextStylePatch,
@@ -19,10 +20,6 @@ import { hasTextProperties } from 'pptx-viewer-core';
 
 /** Indent step (px) applied per increase/decrease-indent click. */
 const INDENT_STEP_PX = 24;
-
-function textStyleBase(el: PptxElement): TextStyle {
-	return hasTextProperties(el) ? (el.textStyle ?? {}) : {};
-}
 
 /**
  * Toggle the paragraph list type between the given kind and `'none'`.
@@ -70,9 +67,7 @@ export function toggleListTypePatch(
 
 /** Increase or decrease the paragraph left margin by one indent step. */
 export function adjustIndentPatch(el: PptxElement, delta: 1 | -1): Partial<PptxElement> {
-	const base = textStyleBase(el);
-	const next = Math.max(0, (base.paragraphMarginLeft ?? 0) + delta * INDENT_STEP_PX);
-	return textStylePatch(el, { paragraphMarginLeft: next });
+	return textStylePatch(el, steppedParagraphIndent(el, delta * INDENT_STEP_PX));
 }
 
 /** Set the paragraph alignment, on every run too: a run carries its paragraph's alignment. */

@@ -1,6 +1,8 @@
 import {
 	buildParagraphs,
 	createInlineListSeed,
+	liveTextFormatPatch,
+	seedPlainInlineText,
 	initializeInlineListDom,
 	attachInlineListController,
 } from 'ooxml-ui/pptx';
@@ -149,4 +151,46 @@ describe('editor-paragraph-mutations', () => {
 		const table = { type: 'table', id: 'x', x: 0, y: 0, width: 1, height: 1 } as PptxElement;
 		expect(toggleListType(table, 'bullet')).toStrictEqual({});
 	});
+});
+
+/** A box with an indent of its own on the second paragraph, open for typing with the caret there. */
+function openSecondParagraph() {
+	const element = {
+		type: 'text',
+		id: 'indents',
+		x: 0,
+		y: 0,
+		width: 100,
+		height: 50,
+		text: 'One\nTwo',
+		textStyle: {},
+		textSegments: [
+			{ text: 'One', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text: 'Two', style: {} },
+		],
+		paragraphIndents: [{}, { marginLeft: 40 }],
+	} as unknown as PptxElement & { textSegments: TextSegment[] };
+	const surface = document.createElement('div');
+	surface.dataset.inlineEditor = '';
+	document.body.append(surface);
+	seedPlainInlineText(surface, element.textSegments, 'One\nTwo', {});
+	const range = document.createRange();
+	const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+	while (walker.nextNode() && walker.currentNode.textContent !== 'Two') {
+		// The text node of the second paragraph.
+	}
+	range.setStart(walker.currentNode, 1);
+	window.getSelection()!.removeAllRanges();
+	window.getSelection()!.addRange(range);
+	return { element, close: () => surface.remove() };
+}
+
+it('an indent step starts from the paragraph that holds the caret, and moves only it', () => {
+	const { element, close } = openSecondParagraph();
+	expect(liveTextFormatPatch(element, adjustIndent(element, 1))).toMatchObject({
+		paragraphIndents: [{}, { marginLeft: 64 }],
+		textStyle: {},
+	});
+	close();
 });

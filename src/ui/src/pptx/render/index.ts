@@ -1985,6 +1985,8 @@ export { initializeInlineListDom } from './inline-list-dom';
 export { applyInlineRunStyle, seedPlainInlineText } from './inline-text-seed';
 export {
 	elementAtLiveSelection,
+	paragraphStyleAtLiveSelection,
+	steppedParagraphIndent,
 	formatLiveText,
 	liveTextFormatPatch,
 	readLiveTextSelection,

@@ -4,15 +4,19 @@
 export {
 	applyToSelectedParagraphs,
 	BODY_TEXT_STYLE_KEYS,
+	coversEveryParagraph,
 	isBodyTextStyleKey,
 	overrideParagraphIndents,
 	overrideParagraphProperties,
+	overrideSelectedParagraphIndents,
 	paragraphOverridePatch,
 	reconcileDecorationFlags,
+	splitParagraphUpdate,
 	splitTextStyleUpdate,
 	withExclusiveLineSpacing,
 } from 'ooxml-core/pptx/editor/render/text-style-scope';
 export type {
 	ParagraphLevelPatch,
+	ParagraphRange,
 	TextStyleUpdateSplit,
 } from 'ooxml-core/pptx/editor/render/text-style-scope';

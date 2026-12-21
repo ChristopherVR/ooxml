@@ -192,6 +192,13 @@ export function buildParagraphs(
 				bodyStyle,
 			);
 
+			// What the paragraph declares goes before its place in `paragraphIndents`, which text typed
+			// in an open editor may have moved. Without that list the body shows its own indent.
+			const ownIndent =
+				paragraphIndents?.length || !(bodyStyle?.paragraphMarginLeft || bodyStyle?.paragraphIndent)
+					? propsCarrier?.paragraphProperties
+					: undefined;
+
 			const eastAsianBreaks = resolveEastAsianBreakOptions(geometryOverrides);
 			const rtl = resolveParagraphRtl(
 				paraSegments.map((seg) => ({ segment: seg })),
@@ -237,7 +244,10 @@ export function buildParagraphs(
 				: undefined;
 
 			const indent = resolveParagraphIndent(
-				paragraphIndents?.[paraIndex],
+				{
+					marginLeft: ownIndent?.paragraphMarginLeft ?? paragraphIndents?.[paraIndex]?.marginLeft,
+					indent: ownIndent?.paragraphIndent ?? paragraphIndents?.[paraIndex]?.indent,
+				},
 				firstSeg?.paragraphLevel,
 			);
 			// A bare negative indent without marL or a bullet is not a hanging

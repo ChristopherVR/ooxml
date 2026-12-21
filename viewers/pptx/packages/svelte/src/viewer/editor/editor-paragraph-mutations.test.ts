@@ -2,11 +2,13 @@ import {
 	buildParagraphs,
 	elementBulletKind,
 	createInlineListSeed,
+	liveTextFormatPatch,
+	seedPlainInlineText,
 	initializeInlineListDom,
 	attachInlineListController,
 } from 'ooxml-ui/pptx';
 import type { ListStyleUpdateOptions } from 'ooxml-ui/pptx';
-import type { PptxElement } from 'pptx-viewer-core';
+import type { PptxElement, TextSegment } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -193,4 +195,46 @@ describe('editor-paragraph-mutations setAlignPatch / setLineSpacingPatch', () =>
 		};
 		expect(patch.textSegments?.[0]?.paragraphProperties).toStrictEqual({ lineSpacing: 2 });
 	});
+});
+
+/** A box with an indent of its own on the second paragraph, open for typing with the caret there. */
+function openSecondParagraph() {
+	const element = {
+		type: 'text',
+		id: 'indents',
+		x: 0,
+		y: 0,
+		width: 100,
+		height: 50,
+		text: 'One\nTwo',
+		textStyle: {},
+		textSegments: [
+			{ text: 'One', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text: 'Two', style: {} },
+		],
+		paragraphIndents: [{}, { marginLeft: 40 }],
+	} as unknown as PptxElement & { textSegments: TextSegment[] };
+	const surface = document.createElement('div');
+	surface.dataset.inlineEditor = '';
+	document.body.append(surface);
+	seedPlainInlineText(surface, element.textSegments, 'One\nTwo', {});
+	const range = document.createRange();
+	const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+	while (walker.nextNode() && walker.currentNode.textContent !== 'Two') {
+		// The text node of the second paragraph.
+	}
+	range.setStart(walker.currentNode, 1);
+	window.getSelection()!.removeAllRanges();
+	window.getSelection()!.addRange(range);
+	return { element, close: () => surface.remove() };
+}
+
+it('an indent step starts from the paragraph that holds the caret, and moves only it', () => {
+	const { element, close } = openSecondParagraph();
+	expect(liveTextFormatPatch(element, adjustIndentPatch(element, 1))).toMatchObject({
+		paragraphIndents: [{}, { marginLeft: 64 }],
+		textStyle: {},
+	});
+	close();
 });

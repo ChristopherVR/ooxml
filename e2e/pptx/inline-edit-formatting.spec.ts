@@ -32,7 +32,12 @@ interface ModelElement {
 	id: string;
 	text?: string;
 	textStyle?: RunStyle;
-	textSegments?: { text: string; style?: RunStyle }[];
+	textSegments?: {
+		text: string;
+		style?: RunStyle;
+		isParagraphBreak?: boolean;
+		paragraphProperties?: { align?: string; paragraphMarginLeft?: number };
+	}[];
 }
 
 /** The viewer handle every demo puts on `window`. */
@@ -134,6 +139,28 @@ function runs(page: Page, id: string, key: keyof RunStyle): Promise<[string, unk
 		},
 		[id, key] as const,
 	);
+}
+
+/** The paragraphs of element `id` with the alignment and the left margin each has of its own. */
+function paragraphs(page: Page, id: string) {
+	return page.evaluate((elementId) => {
+		const viewer = (window as unknown as ViewerWindow).__pptxViewer;
+		const element = viewer.getSlides()[0]!.elements.find((el) => el.id === elementId)!;
+		const out: { text: string; align?: string; marginLeft?: number }[] = [];
+		let opens = true;
+		for (const { text, isParagraphBreak, paragraphProperties } of element.textSegments ?? []) {
+			if (isParagraphBreak || text === '\n') {
+				opens = true;
+			} else if (opens) {
+				const { align, paragraphMarginLeft: marginLeft } = paragraphProperties ?? {};
+				out.push({ text, align, marginLeft });
+				opens = false;
+			} else {
+				out.at(-1)!.text += text;
+			}
+		}
+		return out;
+	}, id);
 }
 
 for (const list of [true, false]) {
@@ -311,6 +338,28 @@ for (const list of [true, false]) {
 			const id = await typeIntoBox(page, list);
 			await page.getByRole('button', { name: 'Align center', exact: true }).first().click();
 			await expect.poll(() => runs(page, id, 'align')).toEqual([['Item typed', 'center']]);
+		});
+
+		test('indent and alignment change only the paragraph that holds the caret', async ({
+			page,
+		}) => {
+			const paragraph = list ? { bulletInfo: { char: '•' } } : {};
+			const id = await typeIntoBox(page, list, [
+				{ text: 'One', ...paragraph },
+				{ text: '\n', isParagraphBreak: true },
+				{ text: 'Item', ...paragraph },
+			]);
+			await page.getByRole('button', { name: 'Increase Indent', exact: true }).first().click();
+			await page.getByRole('button', { name: 'Increase Indent', exact: true }).first().click();
+			await page.getByRole('button', { name: 'Align center', exact: true }).first().click();
+			await leave(page);
+			await expect(editor(page)).toBeHidden();
+			await expect
+				.poll(() => paragraphs(page, id))
+				.toEqual([
+					{ text: 'One', align: undefined, marginLeft: undefined },
+					{ text: 'Item typed', align: 'center', marginLeft: 48 },
+				]);
 		});
 
 		test('the click on another shape that ends the edit selects that shape', async ({ page }) => {

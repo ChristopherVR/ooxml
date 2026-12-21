@@ -12,6 +12,7 @@ import { PptxHandler } from '../../core/PptxHandler';
 import { mergeTextStyleUpdate } from '../../editor/render/font-family-update';
 import {
 	applyToSelectedParagraphs,
+	overrideSelectedParagraphIndents,
 	paragraphOverridePatch,
 	withExclusiveLineSpacing,
 } from '../../editor/render/text-style-scope';
@@ -303,4 +304,46 @@ describe.each(LIST_STYLES)('what an edit saves with %s', (listStyle) => {
 			expect(after[1]).toEqual({ ...before[1], ...expected });
 		},
 	);
+});
+
+it('saves and reloads an indent and spacing of one paragraph of an authored box', async () => {
+	const { handler, data } = await PptxHandler.createBlank({ initialSlideCount: 1 });
+	const reopened = new PptxHandler();
+	try {
+		const element: TextPptxElement = {
+			type: 'text',
+			id: 'one',
+			x: 40,
+			y: 40,
+			width: 400,
+			height: 200,
+			text: 'First\nSecond\nThird',
+			textStyle: { fontSize: 24, paragraphMarginLeft: 12 },
+			textSegments: [
+				{ text: 'First', style: {} },
+				{ text: '\n', style: {}, isParagraphBreak: true },
+				{ text: 'Second', style: {} },
+				{ text: '\n', style: {}, isParagraphBreak: true },
+				{ text: 'Third', style: {} },
+			],
+		};
+		const change = { paragraphMarginLeft: 48, paragraphSpacingBefore: 16 };
+		const segments = element.textSegments!;
+		Object.assign(element, overrideSelectedParagraphIndents(element, segments, 2, 2, change), {
+			textSegments: applyToSelectedParagraphs(segments, 2, 2, change, element.textStyle),
+		});
+		data.slides[0]!.elements.push(element as PptxElement);
+		const saved = await reopened.load(await handler.save(data.slides));
+		const target = saved.slides[0]!.elements.find(
+			(entry) => entry.type === 'text' && entry.text === element.text,
+		) as TextPptxElement;
+		expect(target.paragraphIndents?.map((entry) => entry.marginLeft)).toEqual([12, 48, 12]);
+		const spacing = target
+			.textSegments!.filter((segment) => segment.text !== '\n')
+			.map((segment) => segment.paragraphProperties?.paragraphSpacingBefore);
+		expect(spacing).toEqual([undefined, 16, undefined]);
+	} finally {
+		handler.dispose();
+		reopened.dispose();
+	}
 });

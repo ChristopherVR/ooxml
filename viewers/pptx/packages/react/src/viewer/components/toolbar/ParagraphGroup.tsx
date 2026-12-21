@@ -5,9 +5,10 @@ import {
 	paragraphHomeAction,
 	paragraphHomeAlign,
 	paragraphHomeControls,
+	steppedParagraphIndent,
 	withHomeGalleries,
 } from 'ooxml-ui/pptx';
-import type { TextStyle } from 'pptx-viewer-core';
+import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import React, { useCallback, useMemo } from 'react';
 
 import { useTranslation } from '../../i18n/use-translation';
@@ -19,6 +20,8 @@ export interface ParagraphGroupProps {
 	canMut: boolean;
 	canFormat: boolean;
 	bulletKind: ElementBulletKind;
+	/** The element whose open editor says which paragraph an indent starts from. */
+	selectedElement?: PptxElement | null;
 	effectiveTs?: Partial<TextStyle>;
 	onToggleBullets: (kind: 'bullet' | 'numbered') => void;
 	onUpdateTextStyle: (updates: Partial<TextStyle>) => void;
@@ -31,7 +34,7 @@ export interface ParagraphGroupProps {
  */
 export function ParagraphGroup(p: ParagraphGroupProps): React.ReactElement {
 	const { t } = useTranslation();
-	const { canMut, canFormat, effectiveTs, onUpdateTextStyle, onToggleBullets } = p;
+	const { canMut, canFormat, effectiveTs, selectedElement, onUpdateTextStyle, onToggleBullets } = p;
 	const commands = useRibbonGalleryCommands();
 	const align = paragraphHomeAlign(effectiveTs?.align);
 	const enabled = canMut && canFormat;
@@ -98,13 +101,12 @@ export function ParagraphGroup(p: ParagraphGroupProps): React.ReactElement {
 			}
 			const action = paragraphHomeAction(id);
 			if (action?.kind === 'indent') {
-				const current = effectiveTs?.paragraphMarginLeft ?? 0;
-				onUpdateTextStyle({ paragraphMarginLeft: Math.max(0, current + action.delta) });
+				onUpdateTextStyle(steppedParagraphIndent(selectedElement, action.delta, effectiveTs));
 			} else if (action) {
 				onUpdateTextStyle({ align: action.align });
 			}
 		},
-		[canFormat, effectiveTs, onUpdateTextStyle, onToggleBullets, commands],
+		[canFormat, effectiveTs, selectedElement, onUpdateTextStyle, onToggleBullets, commands],
 	);
 
 	return (

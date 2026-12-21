@@ -17,6 +17,7 @@ import {
 	paragraphHomeAlign,
 	paragraphHomeControls,
 	selectionBulletKind,
+	steppedParagraphIndent,
 	withHomeGalleries,
 } from 'ooxml-ui/pptx';
 import type { RibbonHomeRequestEvent } from 'ooxml-ui/pptx';
@@ -169,8 +170,9 @@ export class RibbonParagraphControlsComponent {
 	}
 	/** Step the paragraph left-indent by `deltaPx` (clamped at 0). */
 	protected changeIndent(deltaPx: number): void {
-		const current = this.curStyle()?.paragraphMarginLeft ?? 0;
-		this.patch({ paragraphMarginLeft: Math.max(0, current + deltaPx) });
+		this.patch(
+			steppedParagraphIndent(this.selectedElement(), deltaPx, this.curStyle() ?? undefined),
+		);
 	}
 	protected setAlign(align: 'left' | 'center' | 'right' | 'justify'): void {
 		this.patch({ align });

@@ -4,6 +4,8 @@
  * (see `vitest.config.ts`): the component is built with stubbed signals.
  */
 import { Injector, runInInjectionContext, signal } from '@angular/core';
+import { seedPlainInlineText } from 'ooxml-ui/pptx';
+import type { PptxElement, TextSegment } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { EditorStateService } from './editor-state.service';
@@ -55,4 +57,47 @@ describe('ribbonParagraphControlsComponent shared strip', () => {
 		expect(indent.mock.calls).toStrictEqual([[24], [-24]]);
 		expect(align).toHaveBeenCalledExactlyOnceWith('center');
 	});
+});
+
+/** A box with an indent of its own on the second paragraph, open for typing with the caret there. */
+function openSecondParagraph() {
+	const element = {
+		type: 'text',
+		id: 'indents',
+		x: 0,
+		y: 0,
+		width: 100,
+		height: 50,
+		text: 'One\nTwo',
+		textStyle: {},
+		textSegments: [
+			{ text: 'One', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text: 'Two', style: {} },
+		],
+		paragraphIndents: [{}, { marginLeft: 40 }],
+	} as unknown as PptxElement & { textSegments: TextSegment[] };
+	const surface = document.createElement('div');
+	surface.dataset.inlineEditor = '';
+	document.body.append(surface);
+	seedPlainInlineText(surface, element.textSegments, 'One\nTwo', {});
+	const range = document.createRange();
+	const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+	while (walker.nextNode() && walker.currentNode.textContent !== 'Two') {
+		// The text node of the second paragraph.
+	}
+	range.setStart(walker.currentNode, 1);
+	window.getSelection()!.removeAllRanges();
+	window.getSelection()!.addRange(range);
+	return { element, close: () => surface.remove() };
+}
+
+it('an indent step starts from the paragraph that holds the caret', () => {
+	const { element, close } = openSecondParagraph();
+	const component = create({}, true);
+	Object.assign(component, { selectedElement: signal(element) });
+	const patch = vi.spyOn(component as never, 'patch' as never).mockReturnValue(undefined as never);
+	component['paragraphRequest'](intent('home.paragraph.increaseIndent'));
+	expect(patch).toHaveBeenCalledExactlyOnceWith({ paragraphMarginLeft: 64 });
+	close();
 });

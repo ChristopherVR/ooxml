@@ -14,6 +14,9 @@ import {
 	isBodyTextStyleKey,
 	overrideParagraphIndents,
 	applyToSelectedParagraphs,
+	coversEveryParagraph,
+	overrideSelectedParagraphIndents,
+	splitParagraphUpdate,
 	overrideParagraphProperties,
 	paragraphOverridePatch,
 	reconcileDecorationFlags,
@@ -328,5 +331,51 @@ describe('paragraphOverridePatch', () => {
 			textSegments: [{ text: 'a', style: {}, paragraphProperties: { align: 'left' } }],
 		} as PptxElement;
 		expect(paragraphOverridePatch(el, { vAlign: 'middle' })).toStrictEqual({});
+	});
+});
+
+describe('a paragraph range', () => {
+	const br: TextSegment = { text: '\n', style: {}, isParagraphBreak: true };
+	const soft: TextSegment = { text: '\n', style: {}, isLineBreak: true };
+	const segments = [seg('One'), br, seg('Two'), soft, seg('more'), br, seg('Three')];
+
+	it('covers every paragraph only when no other one opens outside it', () => {
+		expect(coversEveryParagraph(segments, { first: 0, last: 6 })).toBe(true);
+		expect(coversEveryParagraph(segments, { first: 0, last: 5 })).toBe(false);
+		expect(coversEveryParagraph(segments, { first: 2, last: 6 })).toBe(false);
+		expect(coversEveryParagraph([seg('One'), soft, seg('more')], { first: 2, last: 2 })).toBe(true);
+		expect(coversEveryParagraph([seg('One'), br], { first: 0, last: 1 })).toBe(false);
+	});
+
+	const box = (extra: object) =>
+		({ type: 'text', id: 't', x: 0, y: 0, width: 10, height: 10, ...extra }) as PptxElement;
+
+	it('indents only the paragraphs in it, the soft-broken one as a whole', () => {
+		const paragraphIndents = [{ marginLeft: 1 }, { marginLeft: 2, indent: -2 }, { marginLeft: 3 }];
+		const change = { paragraphMarginLeft: 9 };
+		expect(
+			overrideSelectedParagraphIndents(box({ paragraphIndents }), segments, 4, 4, change),
+		).toEqual({
+			paragraphIndents: [{ marginLeft: 1 }, { marginLeft: 9, indent: -2 }, { marginLeft: 3 }],
+		});
+	});
+
+	it('writes down the indent the body gave the others, and nothing when it gave none', () => {
+		const change = { paragraphIndent: 4 };
+		const textStyle = { paragraphMarginLeft: 7 };
+		expect(overrideSelectedParagraphIndents(box({ textStyle }), segments, 0, 0, change)).toEqual({
+			paragraphIndents: [{ marginLeft: 7, indent: 4 }, { marginLeft: 7 }, { marginLeft: 7 }],
+		});
+		expect(overrideSelectedParagraphIndents(box({}), segments, 0, 0, change)).toEqual({});
+		expect(
+			overrideSelectedParagraphIndents(box({ textStyle }), segments, 0, 0, { align: 'center' }),
+		).toEqual({});
+	});
+
+	it('splits an update into its paragraph and character halves, clears included', () => {
+		expect(splitParagraphUpdate({ align: undefined, bold: true, lineSpacing: 2 })).toEqual({
+			paragraph: { align: undefined, lineSpacing: 2 },
+			rest: { bold: true },
+		});
 	});
 });

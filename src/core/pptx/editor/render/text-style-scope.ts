@@ -22,6 +22,7 @@ import { hasTextProperties } from '../../core/types';
 
 import type { TextDecorationFlag } from './text-content-style';
 import { isContentSegment } from './text-content-style';
+import { isParagraphSeparatorSegment } from './text-segment-paragraph-break';
 
 /**
  * Keys read from `element.textStyle` only: `a:bodyPr` attributes, the text
@@ -185,14 +186,20 @@ const PARAGRAPH_TEXT_STYLE_KEYS: ReadonlySet<keyof TextStyle> = new Set<keyof Te
 const isParagraphKey = (key: string): key is keyof TextStyle =>
 	PARAGRAPH_TEXT_STYLE_KEYS.has(key as keyof TextStyle);
 
+/** Partition `updates` into its paragraph properties and everything else. Clears are kept. */
+export function splitParagraphUpdate(updates: Partial<TextStyle>): {
+	paragraph: Partial<TextStyle>;
+	rest: Partial<TextStyle>;
+} {
+	const pick = (wanted: boolean): Partial<TextStyle> =>
+		Object.fromEntries(Object.entries(updates).filter(([key]) => isParagraphKey(key) === wanted));
+	return { paragraph: pick(true), rest: pick(false) };
+}
+
 /** Whether `segments[index]` opens a paragraph, so it carries that paragraph's own properties. */
 function opensParagraph(segments: readonly TextSegment[], index: number): boolean {
 	const previous = segments[index - 1];
-	return (
-		!previous ||
-		Boolean(previous.isParagraphBreak) ||
-		(previous.text === '\n' && !previous.isLineBreak)
-	);
+	return !previous || isParagraphSeparatorSegment(previous);
 }
 
 /** `own` with each of `keys` set to its value in `updates`; a key cleared there is dropped. */
@@ -269,7 +276,7 @@ export function overrideParagraphProperties(
 /**
  * Apply the paragraph members of `updates` to the paragraphs that
  * `firstIndex`..`lastIndex` touch, leaving the others alone: what PowerPoint
- * does with an alignment while some text is selected. A loaded paragraph
+ * does with a paragraph format while some text is selected. A loaded paragraph
  * gains only the keys in `updates`: what the body shows is resolved, partly
  * from other paragraphs, and the rest goes on inheriting from the file. Text
  * that never came from a file has only the body style to say how it looks, and
@@ -284,6 +291,8 @@ export function applyToSelectedParagraphs(
 	bodyStyle: TextStyle | undefined,
 ): TextSegment[] {
 	const keys = Object.keys(updates).filter(isParagraphKey);
+	// The renderer reads alignment and direction from the runs too, the rest from the paragraph.
+	const runKeys = keys.filter((key) => key === 'align' || key === 'rtl');
 	let first = firstIndex;
 	while (first > 0 && !opensParagraph(segments, first)) {
 		first -= 1;
@@ -303,7 +312,7 @@ export function applyToSelectedParagraphs(
 		if (index < first || index > last) {
 			return segment;
 		}
-		const styled = { ...segment, style: withParagraphKeys(segment.style, updates, keys) };
+		const styled = { ...segment, style: withParagraphKeys(segment.style, updates, runKeys) };
 		const opens = opensParagraph(segments, index);
 		if (!opens && !segment.paragraphProperties) {
 			return styled;
@@ -344,6 +353,73 @@ export function overrideParagraphIndents(
 			...(paragraphIndent === undefined ? {} : { indent: paragraphIndent }),
 		})),
 	};
+}
+
+/** Segment indexes of the first and last paragraph a caret or selection touches. */
+export interface ParagraphRange {
+	first: number;
+	last: number;
+}
+
+/** Whether no paragraph of `segments` lies outside `range`. */
+export function coversEveryParagraph(
+	segments: readonly TextSegment[],
+	range: ParagraphRange,
+): boolean {
+	// The index past the end opens the empty paragraph that a final break leaves.
+	for (let index = 1; index <= segments.length; index++) {
+		const outside = index <= range.first || index > range.last;
+		if (outside && opensParagraph(segments, index)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * The per-paragraph indents with an indent applied to the paragraphs that `firstIndex`..`lastIndex`
+ * of `segments` touch. None are needed where neither the element nor its body has an indent yet:
+ * the paragraph's own properties say it. The renderer stops reading the body's indent once the array
+ * is there, so it then gets an entry for every paragraph, the untouched ones as they show now.
+ */
+export function overrideSelectedParagraphIndents(
+	element: PptxElement,
+	segments: readonly TextSegment[],
+	firstIndex: number,
+	lastIndex: number,
+	updates: Partial<TextStyle>,
+): Pick<ParagraphLevelPatch, 'paragraphIndents'> {
+	const changesMargin = 'paragraphMarginLeft' in updates;
+	const changesIndent = 'paragraphIndent' in updates;
+	if (!hasTextProperties(element) || (!changesMargin && !changesIndent)) {
+		return {};
+	}
+	const { paragraphIndents: current, textStyle } = element;
+	if (!current?.length && !textStyle?.paragraphMarginLeft && !textStyle?.paragraphIndent) {
+		return {};
+	}
+	const starts = segments.flatMap((_segment, index) =>
+		opensParagraph(segments, index) ? [index] : [],
+	);
+	const paragraphIndents = starts.map((start, paragraph) => {
+		const own = segments[start]?.paragraphProperties;
+		const entry = current?.length
+			? { ...current[paragraph] }
+			: {
+					marginLeft: own?.paragraphMarginLeft ?? textStyle?.paragraphMarginLeft,
+					indent: own?.paragraphIndent ?? textStyle?.paragraphIndent,
+				};
+		const end = (starts[paragraph + 1] ?? segments.length) - 1;
+		if (end < firstIndex || start > lastIndex) {
+			return entry;
+		}
+		return {
+			...entry,
+			...(changesMargin ? { marginLeft: updates.paragraphMarginLeft } : {}),
+			...(changesIndent ? { indent: updates.paragraphIndent } : {}),
+		};
+	});
+	return { paragraphIndents: [...paragraphIndents, ...(current ?? []).slice(starts.length)] };
 }
 
 /**

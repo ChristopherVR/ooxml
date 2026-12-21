@@ -1,4 +1,5 @@
-import { registerPptxWebControls } from 'ooxml-ui/pptx';
+import { registerPptxWebControls, seedPlainInlineText } from 'ooxml-ui/pptx';
+import type { PptxElement, TextSegment } from 'pptx-viewer-core';
 // @vitest-environment happy-dom
 /**
  * Home > Paragraph and Editing: the shared strips reflect state; this binding
@@ -151,4 +152,46 @@ describe('editing section', () => {
 		act(() => root.render(<EditingSection onToggleFindReplace={vi.fn()} />));
 		expect(slot.querySelector('button')!.disabled).toBeTruthy();
 	});
+});
+
+/** A box with an indent of its own on the second paragraph, open for typing with the caret there. */
+function openSecondParagraph() {
+	const element = {
+		type: 'text',
+		id: 'indents',
+		x: 0,
+		y: 0,
+		width: 100,
+		height: 50,
+		text: 'One\nTwo',
+		textStyle: {},
+		textSegments: [
+			{ text: 'One', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text: 'Two', style: {} },
+		],
+		paragraphIndents: [{}, { marginLeft: 40 }],
+	} as unknown as PptxElement & { textSegments: TextSegment[] };
+	const surface = document.createElement('div');
+	surface.dataset.inlineEditor = '';
+	document.body.append(surface);
+	seedPlainInlineText(surface, element.textSegments, 'One\nTwo', {});
+	const range = document.createRange();
+	const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+	while (walker.nextNode() && walker.currentNode.textContent !== 'Two') {
+		// The text node of the second paragraph.
+	}
+	range.setStart(walker.currentNode, 1);
+	window.getSelection()!.removeAllRanges();
+	window.getSelection()!.addRange(range);
+	return { element, close: () => surface.remove() };
+}
+
+it('an indent step starts from the paragraph that holds the caret', () => {
+	const { element, close } = openSecondParagraph();
+	const p = props({ selectedElement: element, effectiveTs: {} });
+	act(() => root.render(<ParagraphGroup {...p} />));
+	act(() => button('home.paragraph.increaseIndent').click());
+	expect(p.onUpdateTextStyle).toHaveBeenLastCalledWith({ paragraphMarginLeft: 64 });
+	close();
 });

@@ -10,6 +10,7 @@ import {
 	paragraphHomeAlign,
 	paragraphHomeControls,
 	selectionBulletKind,
+	steppedParagraphIndent,
 	withHomeGalleries,
 } from 'ooxml-ui/pptx';
 import type { RibbonHomeRequestEvent } from 'ooxml-ui/pptx';
@@ -157,8 +158,9 @@ function request(event: RibbonHomeRequestEvent): void {
 	}
 	const action = paragraphHomeAction(id);
 	if (action?.kind === 'indent') {
-		const current = effectiveTs.value?.paragraphMarginLeft ?? 0;
-		props.onUpdateTextStyle({ paragraphMarginLeft: Math.max(0, current + action.delta) });
+		props.onUpdateTextStyle(
+			steppedParagraphIndent(props.selectedElement, action.delta, effectiveTs.value),
+		);
 	} else if (action) {
 		props.onUpdateTextStyle({ align: action.align });
 	}
