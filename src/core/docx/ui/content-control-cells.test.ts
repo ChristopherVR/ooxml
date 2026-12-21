@@ -10,12 +10,12 @@ import { markSpecs } from './schema-marks';
 import {
 	chooseListItem,
 	deleteToPlaceholder,
-	newControlId,
 	pasteInCell,
 	toggleCheckboxControl,
 	typeOverPlaceholder,
 	updateControlProperties,
 } from './content-control-commands';
+import { newControlId } from './content-control-insert';
 import { contentControlPlugin, violatesControlLock } from './content-control-guard';
 import { controlAt, controlSpans } from './content-control-spans';
 

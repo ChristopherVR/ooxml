@@ -9,12 +9,12 @@ import {
 	chooseDate,
 	chooseListItem,
 	deleteToPlaceholder,
-	insertContentControl,
 	replaceControlContent,
 	toggleCheckboxControl,
 	typeOverPlaceholder,
 	updateControlProperties,
 } from './content-control-commands';
+import { insertContentControl } from './content-control-insert';
 import { contentControlPlugin, violatesControlLock } from './content-control-guard';
 import { controlAt, controlSpans } from './content-control-spans';
 

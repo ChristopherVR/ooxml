@@ -87,6 +87,62 @@ describe('optional content controls', () => {
 	});
 });
 
+describe('inline controls nested in inline controls', () => {
+	const nested = () =>
+		template(
+			paragraph(
+				run('To ') +
+					sdt(
+						'who_optional',
+						run('Dear ') + sdt('name', run('N'), '<w:showingPlcHdr/>') + run('!'),
+					) +
+					run('.'),
+			),
+		);
+
+	it('reads and fills the inner one, inside the outer one', async () => {
+		const loaded = await nested();
+		expect(readContentControls(loaded.model)).toEqual({ who_optional: 'Dear N!', name: '' });
+		const filled = fillContentControls(loaded.model, { values: { name: 'Ada' } }, SUFFIX);
+		expect(filled.results.map(({ tag, status }) => [tag, status])).toEqual([
+			['name', 'filled'],
+			['who_optional', 'kept'],
+		]);
+		const reopened = await saveAndReload(loaded, filled.model);
+		expect(readContentControls(reopened.model)).toEqual({ who_optional: 'Dear Ada!', name: 'Ada' });
+		const [block] = reopened.model.blocks;
+		const inner = block!.type === 'paragraph' && block!.runs.find((r) => r.text === 'Ada')!;
+		expect(inner && inner.outerContentControls?.map(({ tag }) => tag)).toEqual(['who_optional']);
+	});
+
+	it('fills the outer one as a whole, and removes it when what it holds is empty', async () => {
+		const loaded = await nested();
+		const whole = fillContentControls(loaded.model, { values: { who_optional: 'All' } }, SUFFIX);
+		const reopened = await saveAndReload(loaded, whole.model);
+		expect(texts(reopened.model.blocks)).toEqual(['To All.']);
+		expect(reopened.xml.match(/<w:sdt>/g)).toHaveLength(1);
+		const none = fillContentControls(loaded.model, { values: { name: '' } }, SUFFIX);
+		expect(texts(none.model.blocks)).toEqual(['To .']);
+	});
+
+	it('keeps the formatting a value was given when the outer one is filled again', async () => {
+		const loaded = await nested();
+		const first = fillContentControls(loaded.model, { values: { name: 'Ada' } });
+		const [block] = first.model.blocks;
+		if (block?.type !== 'paragraph') throw new Error('paragraph');
+		for (const r of block.runs) if (r.contentControl) r.bold = true;
+		const again = fillContentControls(
+			first.model,
+			{ values: { who_optional: 'New' } },
+			{ template: loaded.model, keepControlFormatting: true },
+		);
+		const [filled] = again.model.blocks;
+		expect(filled?.type === 'paragraph' && filled.runs.find((r) => r.text === 'New')?.bold).toBe(
+			true,
+		);
+	});
+});
+
 describe('locks, reading back and flattening', () => {
 	it('sets locks by tag after filling, on nested and repeated controls', async () => {
 		const loaded = await template(

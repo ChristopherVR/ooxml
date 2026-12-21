@@ -4,7 +4,7 @@ import { isValidLanguageTag } from '../language';
 import { reviewMarks } from './review-schema';
 import { runPropertiesMark } from './run-extra-mark';
 import { linkMarkSpec } from './inline-content-schema';
-import { controlFromData } from './content-control-spans';
+import { controlFromData, outerControls } from './content-control-spans';
 
 const safeCssValue = (value: unknown): string => String(value ?? '').replace(/[;{}]/g, '');
 
@@ -52,7 +52,7 @@ function parseFontSize(value: string): number | null {
 export { wordHighlightColors };
 
 /** The span a content control's text sits in; its outline, title tab and placeholder are CSS. */
-function contentControlDom(data: string): DOMOutputSpec {
+function contentControlDom(data: string, outer: string): DOMOutputSpec {
 	let control: Record<string, unknown> = {};
 	try {
 		control = JSON.parse(data) as Record<string, unknown>;
@@ -64,6 +64,8 @@ function contentControlDom(data: string): DOMOutputSpec {
 		{
 			class: 'dve-sdt',
 			'data-sdt': data,
+			// The controls around it: a copy keeps them, and a paste checks them as it does its own.
+			...(outer && { 'data-sdt-outer': outer }),
 			'data-sdt-id': String(control.id ?? ''),
 			'data-sdt-kind': String(control.kind ?? 'richText'),
 			...(control.alias && control.appearance !== 'tags'
@@ -217,12 +219,18 @@ export const markSpecs = {
 				tag: 'span[data-sdt]',
 				// Only a control is taken from (pasted) HTML; the span's text stays either way.
 				getAttrs: (el) => {
-					const control = controlFromData((el as HTMLElement).dataset.sdt, 'inline');
-					return control ? { data: JSON.stringify(control) } : false;
+					const { sdt, sdtOuter } = (el as HTMLElement).dataset;
+					const control = controlFromData(sdt, 'inline');
+					if (!control) return false;
+					const outer = outerControls(sdtOuter);
+					return {
+						data: JSON.stringify(control),
+						outer: outer.length ? JSON.stringify(outer) : '',
+					};
 				},
 			},
 		],
-		toDOM: (mark) => contentControlDom(String(mark.attrs.data)),
+		toDOM: (mark) => contentControlDom(String(mark.attrs.data), String(mark.attrs.outer)),
 	},
 	/** Field result text: carries the field code so results can be recalculated and re-wrapped. */
 	field: {

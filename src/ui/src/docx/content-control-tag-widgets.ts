@@ -39,6 +39,7 @@ function tagWidget(
 	title: string,
 	side: number,
 	inline: boolean,
+	depth = 0,
 ): Decoration {
 	const { exact, rtl } = tagParagraph(doc, position);
 	return Decoration.widget(
@@ -65,12 +66,16 @@ function tagWidget(
 			edge,
 			title,
 			inline,
+			depth,
 			marks: [],
 			key: JSON.stringify([edge, title, side, inline, exact, rtl]),
 			ignoreSelection: true,
 		},
 	);
 }
+
+/** Orders the tags of nested inline controls at one position: up to 33 levels stay within a side. */
+const DEPTH_SIDE = 0.005;
 
 export function contentControlTagWidgets(doc: ProseMirrorNode): DecorationSet {
 	const spans = everyControlSpan(doc);
@@ -88,11 +93,12 @@ export function contentControlTagWidgets(doc: ProseMirrorNode): DecorationSet {
 		const title = (first.control.alias ?? '').replace(/\s+/g, ' ').trim();
 		// Structural tags bracket the paragraph's caret. At a shared edge, the outer
 		// control opens first and closes last. Inline tags default to the outside caret.
-		const openSide = isInline ? 0.5 : -2 + 1 / (start - from + 1);
-		const closeSide = isInline ? -0.5 : 2 - 1 / (to - end + 1);
+		const depth = 'outer' in first ? (first.outer?.length ?? 0) : 0;
+		const openSide = isInline ? 0.5 + depth * DEPTH_SIDE : -2 + 1 / (start - from + 1);
+		const closeSide = isInline ? -0.5 - depth * DEPTH_SIDE : 2 - 1 / (to - end + 1);
 		widgets.push(
-			tagWidget(doc, start, 'start', title, openSide, isInline),
-			tagWidget(doc, end, 'end', isInline ? '' : title, closeSide, isInline),
+			tagWidget(doc, start, 'start', title, openSide, isInline, depth),
+			tagWidget(doc, end, 'end', isInline ? '' : title, closeSide, isInline, depth),
 		);
 	}
 	return DecorationSet.create(doc, widgets);
@@ -109,11 +115,17 @@ export function widgetsWithCaretInside(
 	pos: number,
 	edge: TagEdge,
 ): DecorationSet {
-	const widget = inlineTagsAt(widgets, pos).find(({ spec }) => spec.edge === edge);
-	if (!widget) return widgets;
+	// The caret is in the innermost control, so past the tags of every control that starts or ends
+	// there with it.
+	const moved = inlineTagsAt(widgets, pos).filter(({ spec }) => spec.edge === edge);
+	if (!moved.length) return widgets;
 	// Keep an adjacent control's closing tag before the next one's opening tag.
-	const side = edge === 'start' ? -0.25 : 0.25;
-	return widgets
-		.remove([widget])
-		.add(doc, [tagWidget(doc, pos, edge, widget.spec.title, side, true)]);
+	const side = (depth: number) =>
+		edge === 'start' ? -0.25 + depth * DEPTH_SIDE : 0.25 - depth * DEPTH_SIDE;
+	return widgets.remove([...moved]).add(
+		doc,
+		moved.map(({ spec }) =>
+			tagWidget(doc, pos, edge, spec.title, side(spec.depth), true, spec.depth),
+		),
+	);
 }

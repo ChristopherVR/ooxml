@@ -10,7 +10,7 @@ import {
 	ReplaceStep,
 } from 'prosemirror-transform';
 import { nodeControlOf } from './content-control-paste';
-import { controlOfMark } from './content-control-spans';
+import { controlsOfMark } from './content-control-spans';
 
 const isTagged = (value: unknown): boolean =>
 	!!value && typeof value === 'object' && 'appearance' in value && value.appearance === 'tags';
@@ -21,7 +21,7 @@ const controlMark = (node: ProseMirrorNode | null) =>
 function holdsControl(node: ProseMirrorNode, tagsOnly: boolean): boolean {
 	const mark = controlMark(node);
 	const block = nodeControlOf(node)?.value;
-	return tagsOnly ? isTagged(block) || isTagged(controlOfMark(mark)) : !!(block || mark);
+	return tagsOnly ? isTagged(block) || controlsOfMark(mark).some(isTagged) : !!(block || mark);
 }
 
 /** A plain paragraph can separate two parts of one block control, even across a table. */
@@ -110,7 +110,8 @@ export function changesContentControlTags(tr: Transaction, hasTags: boolean): bo
 			step instanceof RemoveNodeMarkStep
 		) {
 			return (
-				step.mark.type.name === 'contentControl' && (hasTags || isTagged(controlOfMark(step.mark)))
+				step.mark.type.name === 'contentControl' &&
+				(hasTags || controlsOfMark(step.mark).some(isTagged))
 			);
 		}
 		if (step instanceof AttrStep) {

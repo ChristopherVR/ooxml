@@ -6,7 +6,7 @@ import { removedByEdit } from '../content-control-edit';
 import { isContentControlLocked, type ContentControl } from '../content-control-model';
 import { documentParagraphs } from '../cell-blocks';
 import type { Block, Paragraph, TextRun } from '../model';
-import { chainOf, groupAt, runGroups, withChain } from './chains';
+import { chainOf, groupAt, inlineChain, runUnder, withChain } from './chains';
 import { anyControlShowsValue, controlShowsValue } from './controls';
 import {
 	filled,
@@ -100,52 +100,68 @@ export function controlContent(
 const filledResult = (content: ValueContent, note: string | undefined, scope: Scope) =>
 	[content.empty ? 'cleared' : 'filled', scope, note ? { reason: note } : {}] as const;
 
-/** Fills the inline controls of a paragraph. */
-export function fillParagraph(paragraph: Paragraph, scope: Scope, env: FillEnvironment): Paragraph {
-	if (!paragraph.runs.some((run) => run.contentControl?.level === 'inline')) return paragraph;
-	const runs: TextRun[] = [];
+/**
+ * Fills the inline controls `runs` hold from `depth` on: one the data names takes its value, in
+ * place of what it holds, and any other is read through to the controls nested in it. The runs
+ * themselves when nothing changed.
+ */
+function fillRuns(
+	paragraph: Paragraph,
+	runs: readonly TextRun[],
+	depth: number,
+	scope: Scope,
+	env: FillEnvironment,
+): readonly TextRun[] {
+	const next: TextRun[] = [];
 	let changed = false;
-	for (const group of runGroups(paragraph)) {
-		const control = group.control;
-		const tag = control?.tag;
-		if (!control || tag === undefined) {
-			runs.push(...group.runs);
+	for (const { control, items } of groupAt(runs, depth, inlineChain)) {
+		if (!control) {
+			next.push(...items);
 			continue;
 		}
-		env.seen.add(tag);
-		const value = lookup(tag, scope, env);
-		let output = group.runs;
-		if (value !== undefined) {
-			const host = { ...paragraph, runs: group.runs };
-			const result = controlContent(control, value, [host], scope, env, true);
-			if (typeof result === 'string') report(env, tag, 'skipped', scope, { reason: result });
-			else {
-				const owner = result.control;
-				output = result.content.runs.map((run) => {
-					const next = { ...run };
-					if (owner) next.contentControl = owner;
-					else delete next.contentControl;
-					return next;
-				});
-				changed = true;
-				report(env, tag, ...filledResult(result.content, result.note, scope));
+		const { tag } = control;
+		let output: readonly TextRun[] | undefined;
+		if (tag !== undefined) {
+			env.seen.add(tag);
+			const value = lookup(tag, scope, env);
+			if (value !== undefined) {
+				const host = { ...paragraph, runs: items };
+				const result = controlContent(control, value, [host], scope, env, true);
+				if (typeof result === 'string') report(env, tag, 'skipped', scope, { reason: result });
+				else {
+					const around = inlineChain(items[0]!).slice(0, depth);
+					const chain = result.control ? [...around, result.control] : around;
+					output = result.content.runs.map((run) => runUnder(run, chain));
+					report(env, tag, ...filledResult(result.content, result.note, scope));
+				}
 			}
 		}
-		if (isOptional(tag, env)) {
-			const text = output.map((run) => run.text).join('');
-			const current = output[0]?.contentControl ?? control;
-			if (!controlShowsValue(current, text)) {
-				report(env, tag, 'removed', scope);
+		output ??= fillRuns(paragraph, items, depth + 1, scope, env);
+		changed ||= output !== items;
+		if (tag !== undefined && isOptional(tag, env)) {
+			// The text beside the controls nested in it is a label, as in a block control: they count.
+			const nested = output.filter((run) => inlineChain(run).length > depth + 1);
+			const shows = (nested.length ? nested : output).some((run) =>
+				controlShowsValue(run.contentControl ?? control, run.text),
+			);
+			report(env, tag, shows ? 'kept' : 'removed', scope);
+			if (!shows) {
 				env.removed++;
 				changed = true;
 				continue;
 			}
-			report(env, tag, 'kept', scope);
 		}
-		runs.push(...output);
+		next.push(...output);
 	}
-	if (!changed) return paragraph;
-	return { ...paragraph, runs: runs.length ? runs : [textRun(paragraph.runs[0], '')] };
+	return changed ? next : runs;
+}
+
+/** Fills the inline controls of a paragraph. */
+export function fillParagraph(paragraph: Paragraph, scope: Scope, env: FillEnvironment): Paragraph {
+	if (!paragraph.runs.some((run) => run.contentControl?.level === 'inline')) return paragraph;
+	const runs = fillRuns(paragraph, paragraph.runs, 0, scope, env);
+	if (runs === paragraph.runs) return paragraph;
+	return { ...paragraph, runs: runs.length ? [...runs] : [textRun(paragraph.runs[0], '')] };
 }
 
 /** The value of a block control group: its blocks replaced by the content. */

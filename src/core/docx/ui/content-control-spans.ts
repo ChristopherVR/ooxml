@@ -2,7 +2,7 @@
 // `contentControl` mark, block controls are consecutive paragraphs sharing a node attribute, and
 // cell controls are a table cell's node attribute. A block control around a table is the table's
 // node attribute; no command operates it, so it is listed apart (`tableControlSpans`).
-import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Mark, Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import type {
 	ContentControl,
@@ -19,6 +19,8 @@ export interface ControlSpan {
 	from: number;
 	/** Inline: after the last character. Block or cell: after its last node. */
 	to: number;
+	/** The inline controls around an inline one, outermost first. */
+	outer?: readonly ContentControl[];
 }
 
 /**
@@ -146,18 +148,82 @@ export function controlFromValue(
 	return control.level === level ? control : { ...control, level };
 }
 
+/** The innermost control `mark` puts text in. */
 export const controlOfMark = (mark: Mark | undefined): ContentControl | undefined =>
 	controlFromData(mark?.attrs.data, 'inline');
+
+/** The most controls read around one: a file or a peer can nest any number. */
+const MAX_OUTER = 32;
+
+/** The controls `data` (`data-sdt-outer`, or an inline control's mark) lists around one. */
+export function outerControls(data: unknown): ContentControl[] {
+	if (!data) return [];
+	let list: unknown;
+	try {
+		list = JSON.parse(String(data));
+	} catch {
+		return [];
+	}
+	if (!Array.isArray(list)) return [];
+	return list
+		.slice(0, MAX_OUTER)
+		.flatMap((value: unknown) => controlFromValue(value, 'inline') ?? []);
+}
+
+const chains = new WeakMap<Mark, readonly ContentControl[]>();
+
+/** Every inline control `mark` puts text in, outermost first. */
+export function controlsOfMark(mark: Mark | undefined): readonly ContentControl[] {
+	if (!mark) return [];
+	let chain = chains.get(mark);
+	if (!chain) {
+		const own = controlOfMark(mark);
+		chain = own ? [...outerControls(mark.attrs.outer), own] : [];
+		chains.set(mark, chain);
+	}
+	return chain;
+}
+
+/** The mark of text in the inline controls `chain`, outermost first; none for no control. */
+export function markOfControls(schema: Schema, chain: readonly ContentControl[]): Mark | undefined {
+	const own = chain.at(-1);
+	return (
+		own &&
+		schema.marks.contentControl!.create({
+			data: JSON.stringify(own),
+			outer: chain.length > 1 ? JSON.stringify(chain.slice(0, -1)) : '',
+		})
+	);
+}
+
+/** The controls that both `left` and `right` are in, outermost first. */
+export function sharedControls(
+	left: readonly ContentControl[],
+	right: readonly ContentControl[],
+): readonly ContentControl[] {
+	let depth = 0;
+	while (left[depth] && left[depth]!.id === right[depth]?.id) depth++;
+	return left.slice(0, depth);
+}
+
+/** The inline controls around `node`, outermost first. */
+export const controlsOf = (node: ProseMirrorNode | null | undefined): readonly ContentControl[] =>
+	node ? controlsOfMark(markOf(node)) : [];
 
 const markOf = (node: ProseMirrorNode): Mark | undefined =>
 	node.marks.find((mark) => mark.type.name === 'contentControl');
 
-/** Every inline, block and cell control in document order. */
+/**
+ * Every inline, block and cell control in document order. An inline control's span takes in the
+ * controls nested in it, and comes before theirs.
+ */
 export function controlSpans(doc: ProseMirrorNode): ControlSpan[] {
 	const spans: ControlSpan[] = [];
 	// The last block span: the paragraphs of one block control stay one span when an inline
 	// control in one of them comes between them in this list.
 	let block: ControlSpan | undefined;
+	/** The inline spans that end at the last inline node, outermost first. */
+	let open: ControlSpan[] = [];
 	doc.descendants((node, pos) => {
 		if (node.type.name === 'tableCell' && node.attrs.contentControl)
 			spans.push({
@@ -175,13 +241,30 @@ export function controlSpans(doc: ProseMirrorNode): ControlSpan[] {
 			}
 		}
 		if (!node.isInline) return true;
-		const control = controlOfMark(markOf(node));
-		if (!control) return false;
-		const previous = spans.at(-1);
-		if (previous?.level === 'inline' && previous.control.id === control.id && previous.to === pos) {
-			previous.to = pos + node.nodeSize;
-			previous.control = control;
-		} else spans.push({ control, level: 'inline', from: pos, to: pos + node.nodeSize });
+		const chain = controlsOf(node);
+		let depth = 0;
+		while (
+			chain[depth] &&
+			open[depth]?.to === pos &&
+			open[depth]!.control.id === chain[depth]!.id
+		) {
+			open[depth]!.to = pos + node.nodeSize;
+			open[depth]!.control = chain[depth]!;
+			depth++;
+		}
+		open = open.slice(0, depth);
+		for (const [at, control] of chain.entries()) {
+			if (at < depth) continue;
+			const span: ControlSpan = {
+				control,
+				level: 'inline',
+				from: pos,
+				to: pos + node.nodeSize,
+				...(at && { outer: chain.slice(0, at) }),
+			};
+			open.push(span);
+			spans.push(span);
+		}
 		return false;
 	});
 	return spans;
@@ -224,11 +307,16 @@ export function controlAt(
 	edges = false,
 ): ControlSpan | undefined {
 	const inside = spans.filter((span) => pos > span.from && pos < span.to);
-	const inline =
-		inside.find((span) => span.level === 'inline') ??
-		(edges
-			? spans.find((span) => span.level === 'inline' && (pos === span.from || pos === span.to))
-			: undefined);
+	// The nested spans of a control come after it.
+	const around = inside.filter((span) => span.level === 'inline').at(-1);
+	let inline = around;
+	if (edges)
+		for (const span of spans) {
+			if (span.level !== 'inline' || (pos !== span.from && pos !== span.to)) continue;
+			// The first control that ends or starts there, or the innermost of those nested in it.
+			const outer: ControlSpan | undefined = inline;
+			if (!outer || (span.from >= outer.from && span.to <= outer.to)) inline = span;
+		}
 	return (
 		inline ??
 		inside.reduce<ControlSpan | undefined>(

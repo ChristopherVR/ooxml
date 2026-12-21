@@ -37,6 +37,7 @@ const STRUCTURE = [
 	'positionalTab',
 	'revision',
 	'contentControl',
+	'outerContentControls',
 	'link',
 	'comments',
 ] as const;

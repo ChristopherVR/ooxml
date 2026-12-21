@@ -23,7 +23,12 @@ import { controlOccurrences, type Occurrence } from './content-control-occurrenc
 import { nodeControlOf, otherControlSourcesOf, pastedControlSlice } from './content-control-paste';
 import { controlSourcesOf, pastedControlSources } from './content-control-sources';
 import { rowControlOf, type RowControlSpan } from './content-control-rows';
-import { controlOfMark, everyControlSpan, type ControlSpan } from './content-control-spans';
+import {
+	controlsOf,
+	controlsOfMark,
+	everyControlSpan,
+	type ControlSpan,
+} from './content-control-spans';
 import { removeEditedTemporaryControls } from './content-control-temporary';
 import { subtreeSome } from './subtree-some';
 
@@ -94,9 +99,9 @@ function sameId(left: unknown, right: unknown): boolean {
 	return typeof id === 'string' && id === (right as { id?: unknown } | null)?.id;
 }
 
-/** Whether `mark` is the inline control `control`'s own mark (`same` tells controls apart). */
+/** Whether `mark` puts text in the inline control `control` (`same` tells controls apart). */
 const isMarkOf = (mark: Mark, control: ContentControl, same = sameControl): boolean =>
-	mark.type.name === 'contentControl' && same(controlOfMark(mark), control);
+	mark.type.name === 'contentControl' && controlsOfMark(mark).some((held) => same(held, control));
 
 /** Whether `node` holds the control of `span`: an inline one as its mark, another as its node's. */
 function holdsControl(
@@ -151,6 +156,23 @@ const hasControl = subtreeSome(
 		node.marks.some((mark) => mark.type.name === 'contentControl'),
 );
 
+/** The text of an inline group that is in no control nested in it: those follow their own locks. */
+function ownText(
+	doc: ProseMirrorNode,
+	span: ControlSpan | RowControlSpan,
+): { from: number; to: number }[] {
+	const parts: { from: number; to: number }[] = [];
+	doc.nodesBetween(span.from, span.to, (node, pos) => {
+		if (!node.isInline) return true;
+		if (controlsOf(node).at(-1)?.id !== span.control.id) return false;
+		const last = parts.at(-1);
+		if (last?.to === pos) last.to = pos + node.nodeSize;
+		else parts.push({ from: pos, to: pos + node.nodeSize });
+		return false;
+	});
+	return parts;
+}
+
 /**
  * The locked controls of `doc`, each with the range it holds. A block, row or cell control around
  * several nodes (paragraphs and a table between them, rows, cells) is one, from its first to its
@@ -161,7 +183,14 @@ function lockedControls(doc: ProseMirrorNode): Occurrence[] {
 	const locked = everyControlSpan(doc).filter((span) => span.control.lock);
 	const inline = locked.filter((span) => span.level === 'inline');
 	return [
-		...inline.map((span) => ({ key: '', spans: [span], from: span.from, to: span.to })),
+		...inline.flatMap((span) =>
+			(span.control.kind === 'group' ? ownText(doc, span) : [span]).map(({ from, to }) => ({
+				key: '',
+				spans: [span],
+				from,
+				to,
+			})),
+		),
 		...controlOccurrences(
 			doc,
 			locked.filter((span) => span.level !== 'inline'),

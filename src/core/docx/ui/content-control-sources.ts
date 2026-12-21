@@ -5,16 +5,15 @@
 // of one of its own controls), or a copy, cut or drag in this editor took them (a move). A control
 // from elsewhere is written from its modeled fields, and keeps only values of the kinds they hold.
 import { Fragment, Slice, type Mark, type Node as ProseMirrorNode } from 'prosemirror-model';
-import { controlOfMark, controlSpans } from './content-control-spans';
+import { markOfControls, controlsOfMark, controlSpans } from './content-control-spans';
 
 /** The verbatim properties of the inline controls in `slice`. */
 export function controlSourcesOf(slice: Slice): string[] {
 	const sources: string[] = [];
 	slice.content.descendants((node) => {
 		for (const mark of node.marks) {
-			const source =
-				mark.type.name === 'contentControl' ? controlOfMark(mark)?.sourceXml : undefined;
-			if (source) sources.push(source);
+			if (mark.type.name !== 'contentControl') continue;
+			for (const { sourceXml } of controlsOfMark(mark)) if (sourceXml) sources.push(sourceXml);
 		}
 	});
 	return sources;
@@ -35,22 +34,20 @@ export function pastedControlSources(
 	let held: Set<string> | undefined;
 	const mapMark = (mark: Mark): Mark | undefined => {
 		if (mark.type.name !== 'contentControl') return mark;
-		let control = controlOfMark(mark);
-		if (!control) return undefined;
-		if (control.sourceXml && !copied.has(control.sourceXml)) {
+		const chain = controlsOfMark(mark).map((control) => {
+			if (!control.sourceXml || copied.has(control.sourceXml)) return control;
 			held ??= new Set(controlSpans(doc).flatMap((span) => span.control.sourceXml ?? []));
-			if (!held.has(control.sourceXml)) {
-				const { sourceXml: _untrusted, ...modeled } = control;
-				control = modeled;
-			}
-		}
-		let data: string;
+			if (held.has(control.sourceXml)) return control;
+			const { sourceXml: _untrusted, ...modeled } = control;
+			return modeled;
+		});
+		let next: Mark | undefined;
 		try {
-			data = JSON.stringify(control);
+			next = markOfControls(mark.type.schema, chain);
 		} catch {
 			return undefined;
 		}
-		return data === mark.attrs.data ? mark : mark.type.create({ ...mark.attrs, data });
+		return next?.eq(mark) ? mark : next;
 	};
 	const mapNode = (node: ProseMirrorNode): ProseMirrorNode => {
 		const marks = node.marks.flatMap((mark) => mapMark(mark) ?? []);

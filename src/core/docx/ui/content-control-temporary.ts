@@ -6,10 +6,15 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { Mapping } from 'prosemirror-transform';
 import { removedByEdit } from '../content-control-edit';
-import { CONTROL_EDIT_META } from './content-control-commands';
+import { CONTROL_EDIT_META, mapInlineControls } from './content-control-commands';
 import { controlOccurrences, type Occurrence, type Span } from './content-control-occurrences';
 import { rowControlSpans } from './content-control-rows';
-import { controlOfMark, controlSpans, tableControlSpans } from './content-control-spans';
+import {
+	markOfControls,
+	controlsOfMark,
+	controlSpans,
+	tableControlSpans,
+} from './content-control-spans';
 import { REMOTE_TRANSACTION_META } from './track-changes-mode';
 
 /**
@@ -37,13 +42,9 @@ export function removeControl(tr: Transaction, span: Span): Transaction {
 		if (cell) tr.setNodeMarkup(span.from, undefined, { ...cell.attrs, contentControl: null });
 		return tr;
 	}
+	if (span.level === 'inline')
+		return mapInlineControls(tr, span, (control) => (control.id === id ? undefined : control));
 	tr.doc.nodesBetween(span.from, span.to, (node, pos) => {
-		if (span.level === 'inline') {
-			for (const mark of node.marks)
-				if (mark.type.name === 'contentControl' && controlOfMark(mark)?.id === id)
-					tr.removeMark(pos, pos + node.nodeSize, mark);
-			return true;
-		}
 		// Its own paragraphs or table: not a cell around them, nor a paragraph in the table, whose
 		// control may share its id.
 		if (pos < span.from) return true;
@@ -121,11 +122,18 @@ export function removeEditedTemporaryControls(
 	// that control back around the typed text.
 	const stored = after.storedMarks;
 	if (stored) {
-		const kept = stored.filter((mark) => {
-			const control = mark.type.name === 'contentControl' ? controlOfMark(mark) : undefined;
-			return !control || !dropped.has(control.id) || !removedByEdit(control);
+		const kept = stored.flatMap((mark) => {
+			if (mark.type.name !== 'contentControl') return [mark];
+			const chain = controlsOfMark(mark);
+			const left = chain.filter((control) => !dropped.has(control.id) || !removedByEdit(control));
+			return left.length === chain.length ? [mark] : (markOfControls(after.schema, left) ?? []);
 		});
-		if (tr.docChanged || kept.length !== stored.length) tr.setStoredMarks(kept);
+		if (
+			tr.docChanged ||
+			kept.some((mark, at) => mark !== stored[at]) ||
+			kept.length !== stored.length
+		)
+			tr.setStoredMarks(kept);
 	}
 	return tr.docChanged || tr.storedMarksSet ? tr.setMeta(CONTROL_EDIT_META, true) : null;
 }

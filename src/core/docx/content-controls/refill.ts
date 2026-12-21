@@ -9,8 +9,8 @@
 import { documentParagraphs, mapStoryBlocks } from '../cell-blocks';
 import type { ContentControl } from '../content-control-model';
 import { mapBlockLists } from '../mail-merge/stories';
-import type { Block, DocumentModel, Paragraph, Table, TableCell } from '../model';
-import { chainOf, groupAt, runGroups } from './chains';
+import type { Block, DocumentModel, Paragraph, Table, TableCell, TextRun } from '../model';
+import { chainOf, groupAt, inlineChain } from './chains';
 import { blocksText, cellBlocks, forEachControl } from './controls';
 import { keptFormatting, type KeptFormatting } from './fill-value';
 
@@ -154,8 +154,14 @@ export function valueFormatting(
 		for (const block of blocks) {
 			for (const control of chainOf(block)) add(control, documentParagraphs([block]));
 			if (block.type === 'paragraph') {
-				for (const group of runGroups(block))
-					if (group.control) add(group.control, [{ ...block, runs: group.runs }]);
+				const addRuns = (runs: readonly TextRun[], depth: number) => {
+					for (const { control, items } of groupAt(runs, depth, inlineChain)) {
+						if (!control) continue;
+						add(control, [{ ...block, runs: items }]);
+						addRuns(items, depth + 1);
+					}
+				};
+				addRuns(block.runs, 0);
 			} else
 				for (const cell of block.rows.flat())
 					if (cell.contentControl) add(cell.contentControl, cell.paragraphs);

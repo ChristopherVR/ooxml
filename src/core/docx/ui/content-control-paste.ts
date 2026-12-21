@@ -20,7 +20,12 @@ import {
 import type { EditorView } from 'prosemirror-view';
 import { freshControlId, type ContentControl } from '../content-control-model';
 import { rowControlOf } from './content-control-rows';
-import { controlFromValue, controlOfMark, everyControlSpan } from './content-control-spans';
+import {
+	controlFromValue,
+	markOfControls,
+	controlsOfMark,
+	everyControlSpan,
+} from './content-control-spans';
 
 type Verbatim = 'sourceXml' | 'endSourceXml';
 const VERBATIM: readonly Verbatim[] = ['sourceXml', 'endSourceXml'];
@@ -85,7 +90,7 @@ export function otherControlSourcesOf(slice: Slice): string[] {
 		if (holds) sources.push(...sourcesOf(controlFromValue(holds.value, holds.level)));
 		for (const mark of node.marks)
 			if (mark.type.name === 'contentControl')
-				sources.push(...sourcesOf(controlOfMark(mark), INLINE));
+				for (const control of controlsOfMark(mark)) sources.push(...sourcesOf(control, INLINE));
 	});
 	return sources;
 }
@@ -130,18 +135,16 @@ export function pastedControlSlice(
 			? (storedMarks ?? selection.$from.marks())
 			: (selection.$from.marksAcross(selection.$to) ?? []);
 	const joined = new Set(
-		landing.flatMap((mark) => {
-			const id = mark.type.name === 'contentControl' ? controlOfMark(mark)?.id : undefined;
-			return id ? [id] : [];
-		}),
+		landing.flatMap((mark) =>
+			mark.type.name === 'contentControl' ? controlsOfMark(mark).map(({ id }) => id) : [],
+		),
 	);
 	// A new id is new to the document and to the pasted content both.
 	const taken = new Set(inDocument);
 	slice.content.descendants((node) => {
-		for (const mark of node.marks) {
-			const id = mark.type.name === 'contentControl' ? controlOfMark(mark)?.id : undefined;
-			if (id) taken.add(id);
-		}
+		for (const mark of node.marks)
+			if (mark.type.name === 'contentControl')
+				for (const { id } of controlsOfMark(mark)) taken.add(id);
 		const id = (node.attrs.contentControl as ContentControl | null | undefined)?.id;
 		const row = rowControlOf(node)?.id;
 		for (const found of [id, row]) if (found) taken.add(found);
@@ -168,13 +171,14 @@ export function pastedControlSlice(
 		return level === 'block' ? kept : withNewId(kept);
 	};
 	const markOf = (mark: Mark): Mark => {
-		const pasted = mark.type.name === 'contentControl' ? controlOfMark(mark) : undefined;
-		if (!pasted) return mark;
-		const kept = withOwnSources(pasted, INLINE);
-		const control = joined.has(pasted.id) ? kept : withNewId(kept);
-		return control === pasted
+		const pasted = mark.type.name === 'contentControl' ? controlsOfMark(mark) : [];
+		const chain = pasted.map((control) => {
+			const kept = withOwnSources(control, INLINE);
+			return joined.has(control.id) ? kept : withNewId(kept);
+		});
+		return chain.every((control, at) => control === pasted[at])
 			? mark
-			: mark.type.create({ ...mark.attrs, data: JSON.stringify(control) });
+			: markOfControls(mark.type.schema, chain)!;
 	};
 	const nodeOf = (node: ProseMirrorNode): ProseMirrorNode => {
 		if (node.isInline) {

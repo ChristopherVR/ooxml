@@ -1,7 +1,13 @@
 import type { Mark, ResolvedPos } from 'prosemirror-model';
 import { TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
 import type { Decoration, DecorationSet } from 'prosemirror-view';
-import { controlOfMark, isWordYjsRemoteTransaction } from 'ooxml-core/docx/ui';
+import {
+	controlOfMark,
+	controlsOf,
+	isWordYjsRemoteTransaction,
+	markOfControls,
+	sharedControls,
+} from 'ooxml-core/docx/ui';
 import { inlineTagsAt, type TagEdge } from './content-control-tag-widgets';
 
 const controlMark = (mark: Mark) => mark.type.name === 'contentControl';
@@ -65,7 +71,13 @@ export function inlineCaretMarks(
 		const edgeMark = edge === 'start' || edge === 'end' ? markAt($pos, edge) : undefined;
 		return edgeMark && mark?.eq(edgeMark);
 	};
-	const desired = inside ? markAt($pos, inside) : edges.some(belongsToEdge) ? undefined : mark;
+	// Outside the control that starts or ends here, but still in those that go on past it.
+	const around = () =>
+		markOfControls(
+			state.schema,
+			sharedControls(controlsOf($pos.nodeBefore), controlsOf($pos.nodeAfter)),
+		);
+	const desired = inside ? markAt($pos, inside) : edges.some(belongsToEdge) ? around() : mark;
 	if (mark === desired || (mark && desired && mark.eq(desired))) return undefined;
 	const keep = mark ? mark.removeFromSet(current) : current;
 	return state.tr.setStoredMarks(desired ? desired.addToSet(keep) : keep);

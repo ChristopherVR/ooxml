@@ -1,8 +1,7 @@
-// The nesting of block and row content controls as the model records it: each paragraph, table or
-// row carries its own control and the ones around it (`outerContentControls`), outermost first.
+// The nesting of content controls as the model records it: each paragraph, table, row or run carries its own control and the ones around it (`outerContentControls`), outermost first.
 // Consecutive blocks that share the control at a depth are that control's content.
 import type { ContentControl } from '../content-control-model';
-import type { Block, Paragraph, TextRun } from '../model';
+import type { Block, TextRun } from '../model';
 import type { TableRowProperties } from '../table-model';
 
 type Holder = Pick<Block, 'contentControl' | 'outerContentControls'> | TableRowProperties;
@@ -54,21 +53,21 @@ export function groupAt<T>(
 	return groups;
 }
 
-/** Each run of an inline control: consecutive runs that share its id. */
-export interface RunGroup {
-	control?: ContentControl;
-	runs: TextRun[];
-}
+/** The inline controls around a run, outermost first. */
+export const inlineChain = (run: TextRun): ContentControl[] =>
+	run.contentControl?.level === 'inline'
+		? [...(run.outerContentControls ?? []), run.contentControl]
+		: [];
 
-export function runGroups(paragraph: Paragraph): RunGroup[] {
-	const groups: RunGroup[] = [];
-	for (const run of paragraph.runs) {
-		const control = run.contentControl?.level === 'inline' ? run.contentControl : undefined;
-		const last = groups.at(-1);
-		if (last && last.control?.id === control?.id) last.runs.push(run);
-		else groups.push(control ? { control, runs: [run] } : { runs: [run] });
-	}
-	return groups;
+/** `run` in the inline controls `chain` (none when it is empty). */
+export function runUnder(run: TextRun, chain: readonly ContentControl[]): TextRun {
+	const { contentControl: _control, outerContentControls: _outer, ...rest } = run;
+	const own = chain.at(-1);
+	return {
+		...rest,
+		...(own && { contentControl: own }),
+		...(chain.length > 1 && { outerContentControls: chain.slice(0, -1) }),
+	};
 }
 
 const SEGMENT = /([_.-])/;

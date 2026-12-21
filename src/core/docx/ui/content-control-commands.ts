@@ -1,11 +1,11 @@
-// Editing commands for content controls: toggling, picking, typing over a placeholder, inserting.
+// Editing commands for content controls: toggling, picking, typing over a placeholder.
+// Inserting one is `content-control-insert.ts`.
 import { Fragment, Slice, type Mark, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
 import {
 	afterEdit,
 	canDeleteControl,
 	canEditControlContent,
-	checkboxState,
 	placeholderTextOf,
 	removedByEdit,
 	selectListItem,
@@ -14,14 +14,12 @@ import {
 	withValue,
 	type ControlChange,
 } from '../content-control-edit';
-import {
-	freshControlId,
-	type ContentControl,
-	type ContentControlKind,
-} from '../content-control-model';
+import type { ContentControl } from '../content-control-model';
 import {
 	controlAt,
+	markOfControls,
 	controlOfMark,
+	controlsOf,
 	controlSpans,
 	everyControlSpan,
 	type ControlSpan,
@@ -31,7 +29,7 @@ import { markGenerated } from './generated-formatting';
 /** Transactions carrying this meta are the control's own edits and bypass the lock guard. */
 export const CONTROL_EDIT_META = 'dve-content-control';
 
-const PLACEHOLDER_STYLE = 'PlaceholderText';
+export const PLACEHOLDER_STYLE = 'PlaceholderText';
 const isPlaceholderStyle = (mark: Mark) =>
 	mark.type.name === 'characterStyle' && mark.attrs.id === PLACEHOLDER_STYLE;
 
@@ -137,12 +135,13 @@ function contentMarks(state: EditorState, span: ControlSpan, change: ControlChan
 	}
 	if (placeholder && schema.marks.characterStyle)
 		marks.push(schema.marks.characterStyle.create({ id: PLACEHOLDER_STYLE }));
-	if (span.level === 'inline' && !change.removed)
-		marks.push(schema.marks.contentControl!.create({ data: JSON.stringify(change.control) }));
-	return marks;
+	if (span.level !== 'inline') return marks;
+	const chain = [...(span.outer ?? []), ...(change.removed ? [] : [change.control])];
+	const mark = markOfControls(schema, chain);
+	return mark ? [...marks, mark] : marks;
 }
 
-const placeholderChange = (control: ContentControl): ControlChange => ({
+export const placeholderChange = (control: ContentControl): ControlChange => ({
 	control: { ...control, showingPlaceholder: true },
 	text: placeholderTextOf(control),
 });
@@ -185,6 +184,10 @@ export function replaceControlContent(
 	return tr.setMeta(CONTROL_EDIT_META, true);
 }
 
+/** Whether `span` is an inline control nested in `around`. */
+const encloses = (around: { control: ContentControl }, span: ControlSpan): boolean =>
+	span.outer?.some((control) => control.id === around.control.id) === true;
+
 /**
  * Whether the content of `span` may be replaced as a whole: not when it holds a control that may
  * not be deleted (`sdtLocked`), one around a table or a row of a table in it included, since the
@@ -195,7 +198,8 @@ function replaceable(state: EditorState, span: ControlSpan): boolean {
 		(inner) =>
 			inner.from >= span.from &&
 			inner.to <= span.to &&
-			(inner.level !== span.level || inner.from !== span.from) &&
+			(inner.level !== span.level || inner.control.id !== span.control.id) &&
+			!encloses(inner, span) &&
 			!canDeleteControl(inner.control),
 	);
 }
@@ -214,7 +218,11 @@ function editable(state: EditorState, span: ControlSpan): boolean {
 			!canEditControlContent(around.control) &&
 			around.from <= span.from &&
 			around.to >= span.to &&
-			!(around.level === span.level && around.from === span.from && around.to === span.to),
+			!(
+				around.level === span.level &&
+				around.control.id === span.control.id &&
+				around.from === span.from
+			),
 	);
 }
 
@@ -237,9 +245,30 @@ export function updateControlProperties(
 		});
 		return tr;
 	}
-	const type = state.schema.marks.contentControl!;
-	tr.removeMark(span.from, span.to, type);
-	return tr.addMark(span.from, span.to, type.create({ data: JSON.stringify(control) }));
+	return mapInlineControls(tr, span, (own) => (own.id === span.control.id ? control : own));
+}
+
+/** Gives the text of `span` the controls `change` makes of each it is in; undefined takes one off. */
+export function mapInlineControls(
+	tr: Transaction,
+	span: { from: number; to: number },
+	change: (control: ContentControl) => ContentControl | undefined,
+): Transaction {
+	const { schema } = tr.doc.type;
+	const type = schema.marks.contentControl!;
+	tr.doc.nodesBetween(span.from, span.to, (node, pos) => {
+		const chain = node.isInline ? controlsOf(node) : [];
+		if (!chain.length) return true;
+		const next = chain.flatMap((control) => change(control) ?? []);
+		if (next.length === chain.length && next.every((control, at) => control === chain[at]))
+			return false;
+		const [from, to] = [Math.max(pos, span.from), Math.min(pos + node.nodeSize, span.to)];
+		const mark = markOfControls(schema, next);
+		if (mark) tr.addMark(from, to, mark);
+		else tr.removeMark(from, to, type);
+		return false;
+	});
+	return tr;
 }
 
 /**
@@ -352,7 +381,10 @@ export function typeOverPlaceholder(
 		if (inside || (from === span.from && to > from)) return 'blocked';
 		// Beside the control: the new text must not become part of it.
 		const type = state.schema.marks.contentControl!;
-		return state.tr.insertText(text, from).removeMark(from, from + text.length, type);
+		const tr = state.tr.insertText(text, from).removeMark(from, from + text.length, type);
+		// It stays in the controls around that one.
+		const mark = markOfControls(state.schema, span.outer ?? []);
+		return mark ? tr.addMark(from, from + text.length, mark) : tr;
 	}
 	if (!control.showingPlaceholder) return undefined;
 	if (!editable(state, span)) return 'blocked';
@@ -476,86 +508,4 @@ export function deleteToPlaceholder(
 	if (!holdsNothing(state.doc, inner.from, from) || !holdsNothing(state.doc, to, inner.to))
 		return undefined;
 	return replaceControlContent(state, span, placeholderChange(span.control));
-}
-
-/**
- * A new control id that no control in `doc` has, rows and tables included: Word uses signed 32-bit
- * integers.
- */
-export const newControlId = (doc: ProseMirrorNode): string =>
-	freshControlId(new Set(everyControlSpan(doc).map((span) => span.control.id)));
-
-export interface NewControlOptions {
-	alias?: string;
-	tag?: string;
-	items?: { display: string; value: string }[];
-	dateFormat?: string;
-}
-
-/** Insert > Content Control: wraps the selected text, or inserts a placeholder (or a checkbox). */
-export function insertContentControl(
-	state: EditorState,
-	kind: ContentControlKind,
-	options: NewControlOptions = {},
-): Transaction | undefined {
-	const type = state.schema.marks.contentControl;
-	if (!type) return undefined;
-	const { selection } = state;
-	const base: ContentControl = {
-		id: newControlId(state.doc),
-		level: 'inline',
-		kind,
-		...(options.alias ? { alias: options.alias } : {}),
-		...(options.tag ? { tag: options.tag } : {}),
-		...(options.items ? { items: options.items } : {}),
-		...(kind === 'date'
-			? { dateFormat: options.dateFormat ?? 'M/d/yyyy', dateLocale: 'en-US' }
-			: {}),
-	};
-	const wrapsText = !selection.empty && (kind === 'richText' || kind === 'text');
-	if (wrapsText) {
-		return state.tr
-			.addMark(selection.from, selection.to, type.create({ data: JSON.stringify(base) }))
-			.setMeta(CONTROL_EDIT_META, true);
-	}
-	const change =
-		kind === 'checkbox'
-			? checkboxState({ ...base, checked: false }, false)
-			: placeholderChange(base);
-	const marks = [type.create({ data: JSON.stringify(change.control) })];
-	if (kind !== 'checkbox' && state.schema.marks.characterStyle)
-		marks.push(state.schema.marks.characterStyle.create({ id: PLACEHOLDER_STYLE }));
-	if (change.font && state.schema.marks.font)
-		marks.push(state.schema.marks.font.create({ family: change.font, size: null, color: null }));
-	const start = state.selection.from;
-	const text = state.schema.text(change.text, marks);
-	const tr = markGenerated(state.tr, text).replaceSelectionWith(text, false);
-	// Word selects a new control's placeholder, so the first typed character replaces it.
-	if (kind !== 'checkbox')
-		tr.setSelection(TextSelection.create(tr.doc, start, start + change.text.length));
-	return tr.setMeta(CONTROL_EDIT_META, true);
-}
-
-/**
- * Inserts a ready-made inline control (a Quick Parts document property): its value as text, or its
- * placeholder while `value` is empty. The selection is replaced, as for any inserted control.
- */
-export function insertBoundControl(
-	state: EditorState,
-	control: ContentControl,
-	value: string,
-	placeholder: string,
-): Transaction | undefined {
-	const type = state.schema.marks.contentControl;
-	if (!type) return undefined;
-	const filled = value
-		? { control: { ...control, showingPlaceholder: false }, text: value }
-		: placeholderChange({ ...control, placeholderText: placeholder });
-	const marks = [type.create({ data: JSON.stringify(filled.control) })];
-	if (!value && state.schema.marks.characterStyle)
-		marks.push(state.schema.marks.characterStyle.create({ id: PLACEHOLDER_STYLE }));
-	const text = state.schema.text(filled.text, marks);
-	return markGenerated(state.tr, text)
-		.replaceSelectionWith(text, false)
-		.setMeta(CONTROL_EDIT_META, true);
 }
