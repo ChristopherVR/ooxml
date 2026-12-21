@@ -1,5 +1,5 @@
 import { createDeckStyleHost } from 'ooxml-ui/pptx';
-import type { DeckStyleHandler, DeckStyleHost, DeckStyleState } from 'ooxml-ui/pptx';
+import type { DeckStyleHandler, DeckStyleHost, DeckStyleState, HeldDeck } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxHandler, PptxSlide, PptxTheme } from 'pptx-viewer-core';
 /**
  * useDeckStyleHost: the Design galleries' hover preview and commit over the Vue refs. Shared
@@ -25,9 +25,7 @@ export interface UseDeckStyleHostInput {
 	 */
 	held: Ref<boolean>;
 	/** Receives the real deck while a preview shows (for save and recovery), cleared after. */
-	heldDeck?: Ref<
-		{ slides: PptxSlide[]; templateElementsBySlideId: Record<string, PptxElement[]> } | undefined
-	>;
+	heldDeck?: Ref<HeldDeck | undefined>;
 }
 
 export function useDeckStyleHost(input: UseDeckStyleHostInput): DeckStyleHost {
@@ -45,14 +43,9 @@ export function useDeckStyleHost(input: UseDeckStyleHostInput): DeckStyleHost {
 			themeColorMap: input.themeColorMap.value,
 		}),
 		show: write,
-		hold: (on) => {
+		hold: (on, deck) => {
 			if (input.heldDeck) {
-				input.heldDeck.value = on
-					? {
-							slides: input.slides.value,
-							templateElementsBySlideId: input.templateElementsBySlideId.value,
-						}
-					: undefined;
+				input.heldDeck.value = deck;
 			}
 			input.held.value = on;
 		},

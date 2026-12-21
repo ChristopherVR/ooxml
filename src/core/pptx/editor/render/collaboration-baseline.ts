@@ -2,8 +2,11 @@
  * collaboration-baseline.ts: the slides an editor last shared with its room, which decide what it
  * still has to publish and what it keeps when the room changes. Every binding holds one per session.
  *
- * The baseline is kept as text per slide, since the models may change under it. A room change reads
- * again only the slides this person edited.
+ * The baseline is kept as text per slide, so that it outlives the models it was taken from. A slide
+ * that came from the room and is still shown counts as unedited without being read again: an edit
+ * must put a new slide in its place, as every edit in the viewers does. What is written into such a
+ * slide itself is published, but not kept when the room changes first. React does that with the
+ * duration and size of a playing video or sound, which it reads again from the media.
  */
 import type { PptxSlide, TextSegment } from '../../index';
 import type { LiveText } from './collaboration-live-text';

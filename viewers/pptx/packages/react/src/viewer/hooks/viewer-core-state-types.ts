@@ -1,4 +1,9 @@
-import type { CollaborationLivePatcher, DeckWebfontProgress, SlideSizeEmu } from 'ooxml-ui/pptx';
+import type {
+	CollaborationLivePatcher,
+	DeckWebfontProgress,
+	HeldDeck,
+	SlideSizeEmu,
+} from 'ooxml-ui/pptx';
 import type { InlineTextDraftSink } from 'ooxml-ui/pptx';
 import type {
 	PptxAppProperties,
@@ -203,9 +208,7 @@ export interface ViewerCoreState
 	 * The real slides and template elements while a Design gallery hover preview shows over them.
 	 * Save, autosave and recovery snapshots serialize these, never the previewed look.
 	 */
-	deckStyleHeldRef: React.MutableRefObject<
-		{ slides: PptxSlide[]; templateElementsBySlideId: Record<string, PptxElement[]> } | undefined
-	>;
+	deckStyleHeldRef: React.MutableRefObject<HeldDeck | undefined>;
 	setTheme: React.Dispatch<React.SetStateAction<PptxTheme | undefined>>;
 	/** Parsed table style definitions from `ppt/tableStyles.xml`. */
 	tableStyleMap: ParsedTableStyleMap | undefined;

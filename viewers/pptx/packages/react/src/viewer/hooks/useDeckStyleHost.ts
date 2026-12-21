@@ -1,5 +1,5 @@
 import { createDeckStyleHost } from 'ooxml-ui/pptx';
-import type { DeckStyleHandler, DeckStyleHost, DeckStyleState } from 'ooxml-ui/pptx';
+import type { DeckStyleHandler, DeckStyleHost, DeckStyleState, HeldDeck } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxHandler, PptxSlide, PptxTheme } from 'pptx-viewer-core';
 /**
  * useDeckStyleHost: the Design galleries' hover preview and their commit, over this binding's
@@ -24,11 +24,7 @@ export interface UseDeckStyleHostInput {
 	/** Pause and resume the undo tracker around a preview. */
 	holdTracking: (held: boolean) => void;
 	/** Receives the real deck while a preview shows (for save and recovery), cleared after. */
-	heldDeckRef?: {
-		current:
-			| { slides: PptxSlide[]; templateElementsBySlideId: Record<string, PptxElement[]> }
-			| undefined;
-	};
+	heldDeckRef?: { current: HeldDeck | undefined };
 	/** Open the undo tracker's gate so the committed change is recorded as one step. */
 	bumpHistory: () => void;
 	markDirty: () => void;
@@ -54,14 +50,9 @@ export function useDeckStyleHost(input: UseDeckStyleHostInput): DeckStyleHost {
 						themeColorMap: current.themeColorMap,
 					}),
 					show: write,
-					hold: (on) => {
+					hold: (on, deck) => {
 						if (current.heldDeckRef) {
-							current.heldDeckRef.current = on
-								? {
-										slides: current.slides,
-										templateElementsBySlideId: current.templateElementsBySlideId,
-									}
-								: undefined;
+							current.heldDeckRef.current = deck;
 						}
 						current.holdTracking(on);
 					},

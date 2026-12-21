@@ -1,4 +1,5 @@
 import { initialInspectorOpen } from 'ooxml-ui/pptx';
+import type { HeldDeck } from 'ooxml-ui/pptx';
 import type {
 	DeckWebfontProgress,
 	CanvasSize,
@@ -183,6 +184,8 @@ export interface ViewerState {
 	 * then keep to the real document, and nothing here is an edit.
 	 */
 	deckStyleHeld: boolean;
+	/** The real deck for that time: the room changes that one, never the previewed slides. */
+	heldDeck?: HeldDeck | undefined;
 	/**
 	 * Families the user registered from a local font file this session
 	 * (File > Options > Fonts, off by default).

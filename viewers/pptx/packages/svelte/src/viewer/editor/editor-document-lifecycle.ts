@@ -143,8 +143,15 @@ export function resetEditorSession(state: EditorState): void {
  */
 export function applyRemoteEditorSlides(state: EditorState, slides: PptxSlide[]): void {
 	const partition = partitionTemplateElements(slides);
-	state.slides = partition.slides;
-	state.templateElementsBySlideId = partition.templateElementsBySlideId;
+	if (state.heldDeck) {
+		state.heldDeck.adopt({
+			slides: partition.slides,
+			templateElementsBySlideId: partition.templateElementsBySlideId,
+		});
+	} else {
+		state.slides = partition.slides;
+		state.templateElementsBySlideId = partition.templateElementsBySlideId;
+	}
 	state.selection.prune((id) => state.activeElements.some((element) => element.id === id));
 }
 

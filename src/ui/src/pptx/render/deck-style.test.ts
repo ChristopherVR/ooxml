@@ -8,7 +8,7 @@ import {
 	createGalleryPreviewController,
 	previewGalleryResult,
 } from './deck-style';
-import type { DeckStyleHandler, DeckStyleState } from './deck-style';
+import type { DeckStyleHandler, DeckStyleState, HeldDeck } from './deck-style';
 import { settleThemeWrites } from './theme-history';
 
 const OLD: PptxThemeColorScheme = {
@@ -287,12 +287,12 @@ describe('createGalleryPreviewController', () => {
 		controller.preview({ ...original, theme: { name: 'Preview' } });
 		controller.preview({ ...original, theme: { name: 'Next' } });
 		expect(live().theme?.name).toBe('Next');
-		expect(hold.mock.calls).toEqual([[true]]);
+		expect(hold.mock.calls.map(([on]) => on)).toEqual([true]);
 		expect(controller.active).toBe(true);
 		expect(controller.base()).toBe(original);
 		controller.end();
 		expect(live()).toBe(original);
-		expect(hold.mock.calls).toEqual([[true], [false]]);
+		expect(hold.mock.calls.map(([on]) => on)).toEqual([true, false]);
 		expect(controller.active).toBe(false);
 	});
 
@@ -315,7 +315,11 @@ describe('a collaborator editing while a Design gallery preview shows', () => {
 
 	function deckHost() {
 		let live = state();
+		let deck: HeldDeck | undefined;
 		const host = createDeckStyleHost(() => ({
+			hold: (_on, real) => {
+				deck = real;
+			},
 			read: () => live,
 			show: (next) => {
 				live = next;
@@ -329,7 +333,7 @@ describe('a collaborator editing while a Design gallery preview shows', () => {
 		const peerWrites = (notes: string): void => {
 			live = { ...live, slides: withNotes(live.slides, notes) };
 		};
-		return { host, peerWrites, live: () => live };
+		return { host, peerWrites, live: () => live, held: () => deck };
 	}
 
 	it('keeps their change when the preview ends, and takes the preview back', () => {
@@ -358,6 +362,28 @@ describe('a collaborator editing while a Design gallery preview shows', () => {
 		expect(controller.held()?.slides).toBe(original.slides);
 		controller.end();
 		expect(live.slides).toBe(original.slides);
+	});
+
+	it('keeps a change to the very field the preview changes, and draws the preview again', () => {
+		const { host, live, held } = deckHost();
+		const coloured = (fill: string, notes: string): PptxSlide[] =>
+			live().slides.map((item) => ({
+				...item,
+				notes,
+				elements: item.elements.map(
+					(element) => ({ ...element, shapeStyle: { fillColor: fill } }) as PptxElement,
+				),
+			}));
+		host.preview({ kind: 'themeColorScheme', colorScheme: NEW } as never);
+		const theirs = coloured('#00FF00', 'theirs');
+		held()!.adopt({ slides: theirs });
+		expect(held()!.slides).toBe(theirs);
+		expect(live().slides).not.toBe(theirs);
+		expect(live().slides[0]).toMatchObject({ notes: 'theirs' });
+		expect(live().theme?.colorScheme).toEqual(NEW);
+		host.endPreview();
+		expect(live().slides).toBe(theirs);
+		expect(held()).toBeUndefined();
 	});
 
 	it('keeps a change that arrives before and during the commit', async () => {

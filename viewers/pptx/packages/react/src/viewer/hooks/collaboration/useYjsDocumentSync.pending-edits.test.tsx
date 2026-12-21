@@ -1,14 +1,22 @@
 // @vitest-environment happy-dom
 /** Edits that had not reached the room, or a screen that had not shown it, when it changed. */
-import type { CollaborationConfig, YDocLike, YjsFactories } from 'ooxml-ui/pptx';
+import type {
+	CollaborationConfig,
+	DeckStyleHost,
+	HeldDeck,
+	YDocLike,
+	YjsFactories,
+} from 'ooxml-ui/pptx';
 import { readSlidesFromYDoc, reconcileSlidesInYDoc } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
-import React, { act, useMemo, useState } from 'react';
+import React, { act, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
+import { useDeckStyleHost } from '../useDeckStyleHost';
+import { useRoomSlidesSetter } from './show-room-slides';
 import { useYjsDocumentSync } from './useYjsDocumentSync';
 
 const slide = (id: string, notes?: string): PptxSlide =>
@@ -19,6 +27,19 @@ const factories: YjsFactories = {
 	createText: () => new Y.Text(),
 };
 
+const handler = {
+	resolveStyleMatrixReferences: () => ({ shapeStyle: {} }),
+	applyBackgroundStyleToSlides: (slides: PptxSlide[]) => ({
+		slides: slides.map((item) => ({ ...item, backgroundColor: 'blue' })),
+		templateElementsBySlideId: {},
+	}),
+};
+const hover = { kind: 'backgroundStyle', styleIndex: 4, scope: 'all' } as const;
+const filled = (backgroundColor: string, notes?: string): PptxSlide[] => [
+	{ ...slide('s1', notes), backgroundColor },
+];
+
+let design: DeckStyleHost;
 let root: Root;
 let doc: Y.Doc;
 let slides: PptxSlide[];
@@ -45,15 +66,32 @@ function Probe({ connected, hosted }: { connected: boolean; hosted: boolean }): 
 				: undefined,
 		[hosted],
 	);
-	useYjsDocumentSync({
-		doc,
+	const heldDeckRef = useRef<HeldDeck | undefined>(undefined);
+	const handlerRef = useRef(handler as never);
+	design = useDeckStyleHost({
 		slides,
 		setSlides,
+		templateElementsBySlideId: {},
+		setTemplateElementsBySlideId: () => {},
+		theme: undefined,
+		setTheme: () => {},
+		themeColorMap: undefined,
+		handlerRef,
+		heldDeckRef,
+		selectedSlideIds: [],
+		holdTracking: () => {},
+		bumpHistory: () => {},
+		markDirty: () => {},
+	});
+	useYjsDocumentSync({
+		doc,
+		slides: design.held()?.slides ?? slides,
+		setSlides: useRoomSlidesSetter(setSlides, heldDeckRef),
 		isConnected: connected,
 		isSynced: connected,
 		config,
 		templateElementsBySlideId: {},
-		isPaused: () => paused,
+		isPaused: () => paused || heldDeckRef.current !== undefined,
 		loadVersion,
 	});
 	return null;
@@ -121,6 +159,41 @@ describe.each([
 		await act(async () => peerWrites(slide('new1', 'theirs'), slide('new2')));
 		await render(true, hosted);
 		expect(slides).toStrictEqual([slide('new1', 'theirs'), slide('new2')]);
+	});
+
+	it('keeps a collaborator from being reverted by a preview of the same field', async () => {
+		await render(true, hosted);
+		await act(async () => setSlides(filled('red')));
+		await render(true, hosted);
+		await act(async () => design.preview(hover));
+		expect(slides[0]!.backgroundColor).toBe('blue');
+		await act(async () => peerWrites(...filled('green', 'theirs')));
+		await render(true, hosted);
+		expect(slides[0]).toMatchObject({ backgroundColor: 'blue', notes: 'theirs' });
+		expect(room()).toMatchObject(filled('green', 'theirs'));
+		await act(async () => design.endPreview());
+		await render(true, hosted);
+		expect(slides).toMatchObject(filled('green', 'theirs'));
+		expect(room()).toMatchObject(filled('green', 'theirs'));
+	});
+
+	it('publishes an edit kept behind a preview once the preview ends', async () => {
+		await render(true, hosted);
+		await act(async () => setSlides(filled('red')));
+		await render(true, hosted);
+		paused = true; // so that the edit is not sent yet
+		await act(async () => {
+			setSlides((current) => current.map((item) => ({ ...item, name: 'mine' }) as PptxSlide));
+		});
+		await act(async () => design.preview(hover));
+		paused = false;
+		await act(async () => peerWrites(...filled('green')));
+		await render(true, hosted);
+		await act(async () => design.endPreview());
+		await render(true, hosted);
+		const expected = [{ ...filled('green')[0]!, name: 'mine' }];
+		expect(slides).toMatchObject(expected);
+		expect(room()).toMatchObject(expected);
 	});
 
 	it('never sends a Design gallery preview', async () => {

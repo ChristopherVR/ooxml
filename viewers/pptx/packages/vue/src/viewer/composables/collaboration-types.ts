@@ -34,6 +34,8 @@ export interface UseCollaborationOptions {
 	serialize?: (isCurrent: () => boolean) => Promise<Uint8Array | null> | Uint8Array | null;
 	/** True while a gallery hover preview shows over the slides: nothing is sent to peers. */
 	slidesPaused?: () => boolean;
+	/** The real deck while a preview shows: the room changes that one, never the previewed slides. */
+	getHeldDeck?: () => import('ooxml-ui/pptx').HeldDeck | undefined;
 	/** The URLs this viewer plays its audio and video from, so the room can carry their bytes. */
 	getMediaDataUrls?: () => ReadonlyMap<string, string>;
 	/** The editor's reactive slides ref (broadcast on local change). */

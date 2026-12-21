@@ -149,6 +149,7 @@ import { ViewerToolbarSection } from './components/ViewerToolbarSection';
 import { useAiBridge } from './hooks/ai/useAiBridge';
 import { useAiPanelController } from './hooks/ai/useAiPanelController';
 import { useBroadcastFollower, useFollowMode } from './hooks/collaboration';
+import { useRoomSlidesSetter } from './hooks/collaboration/show-room-slides';
 import { useActiveSlidePresence } from './hooks/collaboration/useActiveSlidePresence';
 import { useCollaborationDocumentSync } from './hooks/collaboration/useCollaborationDocumentSync';
 import { useCollaborationStateReport } from './hooks/collaboration/useCollaborationStateReport';
@@ -1326,6 +1327,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			() => state.deckStyleHeldRef.current !== undefined,
 			[state.deckStyleHeldRef],
 		);
+		const setRoomSlides = useRoomSlidesSetter(state.setSlides, state.deckStyleHeldRef);
 		const galleryDeckStyle = useDeckStyleHost({
 			slides,
 			templateElementsBySlideId,
@@ -2132,7 +2134,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 																galleryDeckStyle.held()?.templateElementsBySlideId ??
 																templateElementsBySlideId
 															}
-															setSlides={state.setSlides}
+															setSlides={setRoomSlides}
 															content={content}
 															loadVersion={loadVersion}
 															loadOrigin={loadOrigin}

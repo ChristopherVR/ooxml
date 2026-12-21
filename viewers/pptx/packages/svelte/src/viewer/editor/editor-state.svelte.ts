@@ -3,6 +3,7 @@ import type {
 	ElementBoxPatch,
 	ElementClipboardPayload,
 	FontEmbeddingDescriptor,
+	HeldDeck,
 	TableStyleSaveOptions,
 	TemplateElementMap,
 	InlineTextEditSnapshot,
@@ -193,8 +194,8 @@ export class EditorState {
 	 * read {@link committedRenderedSlides} instead of the live slides for that time.
 	 */
 	deckStyleHeld = $state(false);
-	/** `renderedSlides` as they were when the preview began (see {@link deckStyleHeld}). */
-	heldRenderedSlides: PptxSlide[] | null = null;
+	/** The real deck for that time: the room changes that one, never the previewed slides. */
+	heldDeck: HeldDeck | undefined = undefined;
 	/**
 	 * `ppt/viewProps.xml`, seeded from the load and kept in sync with the View >
 	 * Grid/Guides/Snap toggles (wave 4 #5: `viewPropertiesPatchFromPreferences`
@@ -406,8 +407,8 @@ export class EditorState {
 
 	/** The slides the document really holds: not what a Design gallery hover preview shows. */
 	get committedRenderedSlides(): PptxSlide[] {
-		return this.deckStyleHeld && this.heldRenderedSlides
-			? this.heldRenderedSlides
+		return this.deckStyleHeld && this.heldDeck
+			? this.templateOps.renderedSlides(this.heldDeck)
 			: this.renderedSlides;
 	}
 

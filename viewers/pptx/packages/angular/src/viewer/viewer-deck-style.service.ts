@@ -50,7 +50,10 @@ export class ViewerDeckStyleService {
 			themeColorMap: this.loader?.themeColorMap(),
 		}),
 		show: (state) => this.write(state),
-		hold: (on) => this.editor.deckStyleHeld.set(on),
+		hold: (on, deck) => {
+			this.editor.heldDeck = deck;
+			this.editor.deckStyleHeld.set(on);
+		},
 		handler: () => (this.loader?.getHandler() ?? null) as unknown as DeckStyleHandler | null,
 		selectedSlideIds: () => {
 			const slide = this.editor.slides()[this.activeSlideIndex()];

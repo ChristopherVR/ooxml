@@ -1,10 +1,11 @@
 /** Edits this person made that had not reached the room when a collaborator's change arrived. */
 import { observeYDocSlides, readSlidesFromYDoc, reconcileSlidesInYDoc } from 'ooxml-ui/pptx';
 import type { CollaborationConfig, YjsFactories } from 'ooxml-ui/pptx';
-import type { PptxSlide } from 'pptx-viewer-core';
+import type { PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
+import { createGalleryActions } from '../editor/editor-gallery-actions';
 import { createInitialViewerState, createStore } from '../state';
 import { createCollaborationController } from './collaboration-controller';
 import { createSlidesSync } from './collaboration-slides-sync';
@@ -16,6 +17,18 @@ const factories = {
 } as unknown as YjsFactories;
 const slide = (id: string, notes?: string): PptxSlide =>
 	({ id, elements: [], ...(notes ? { notes } : {}) }) as unknown as PptxSlide;
+
+const handler = {
+	resolveStyleMatrixReferences: () => ({ shapeStyle: {} }),
+	applyBackgroundStyleToSlides: (slides: PptxSlide[]) => ({
+		slides: slides.map((item) => ({ ...item, backgroundColor: 'blue' })),
+		templateElementsBySlideId: {},
+	}),
+};
+const hover = { kind: 'backgroundStyle', styleIndex: 4, scope: 'all' } as const;
+const filled = (backgroundColor: string, notes?: string): PptxSlide[] => [
+	{ ...slide('s1', notes), backgroundColor },
+];
 
 it('keeps an edit made while disconnected when the room changed meanwhile', () => {
 	const doc = new Y.Doc();
@@ -69,6 +82,12 @@ describe('a document the host shares', () => {
 			setEditable: (editable: boolean) => store.set({ editable }),
 		} as unknown as Parameters<typeof createCollaborationController>[0]);
 		let state: Record<string, unknown> = {};
+		let snapshot = { status: 'connected', synced: true };
+		let changed = (): void => {};
+		const setSynced = (synced: boolean): void => {
+			snapshot = { status: synced ? 'connected' : 'connecting', synced };
+			changed();
+		};
 		await controller.start({
 			roomId: 'r',
 			serverUrl: '',
@@ -85,8 +104,11 @@ describe('a document the host shares', () => {
 					on: () => {},
 					off: () => {},
 				},
-				getSnapshot: () => ({ status: 'connected', synced: true }),
-				subscribe: () => () => {},
+				getSnapshot: () => snapshot,
+				subscribe: (listener: () => void) => {
+					changed = listener;
+					return () => {};
+				},
 			},
 		} as unknown as CollaborationConfig);
 		await settle();
@@ -97,8 +119,33 @@ describe('a document the host shares', () => {
 			controller.destroy();
 			doc.destroy();
 		};
-		return { doc, store, controller, room, peerWrites, end };
+		return { doc, store, controller, room, peerWrites, setSynced, end };
 	}
+
+	it('keeps a collaborator from being reverted by a Design gallery preview of the same field', async () => {
+		const { store, room, peerWrites, setSynced, end } = await share();
+		store.set({ slides: filled('red') });
+		const design = createGalleryActions({
+			store,
+			ops: { pushHistory: () => {}, commitChange: () => {} },
+			getHandler: () => handler as unknown as PptxHandler,
+		} as unknown as Parameters<typeof createGalleryActions>[0]);
+		design.previewRibbonGalleryResult(hover);
+		expect(store.get().slides[0]!.backgroundColor).toBe('blue');
+		peerWrites(...filled('green', 'theirs'));
+		await settle();
+		// The connection comes back while the preview still shows.
+		setSynced(false);
+		setSynced(true);
+		await settle();
+		expect(store.get().slides[0]).toMatchObject({ backgroundColor: 'blue', notes: 'theirs' });
+		expect(room()).toMatchObject(filled('green', 'theirs'));
+		design.endRibbonGalleryPreview();
+		await settle();
+		expect(store.get().slides).toMatchObject(filled('green', 'theirs'));
+		expect(room()).toMatchObject(filled('green', 'theirs'));
+		end();
+	});
 
 	it('keeps edits whose publishing failed when the room changes next', async () => {
 		const { doc, store, room, peerWrites, end } = await share();

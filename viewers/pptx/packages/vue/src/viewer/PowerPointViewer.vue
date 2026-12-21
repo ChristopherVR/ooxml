@@ -406,9 +406,7 @@ const { panelVisible, dialogAvailable, effectiveHiddenActions, aiEnabled, aiConf
 const ribbonScope = useRibbonCustomizationStyle(customization.resolved);
 
 // The real deck while a Design gallery hover preview shows over the slides (see `deckStyle`).
-const deckStyleHeldDeck = shallowRef<
-	{ slides: PptxSlide[]; templateElementsBySlideId: Record<string, PptxElement[]> } | undefined
->(undefined);
+const deckStyleHeldDeck = shallowRef<import('ooxml-ui/pptx').HeldDeck | undefined>(undefined);
 // Host `fonts`: registered before the first load starts, which waits for them (bounded).
 const hostFonts = useHostFonts(() => props.fonts);
 const deck = useLoadContent(() => activeContent.value, {
@@ -1374,6 +1372,7 @@ const collaboration = useCollaborationWiring({
 	history,
 	onNotice: (toast) => compatToasts.notify(toast),
 	slidesPaused: () => deckStyleHeld.value,
+	getHeldDeck: () => deckStyleHeldDeck.value,
 	getMediaDataUrls: () => mediaDataUrls.value,
 	loadVersion,
 	// A room may replace the host's own deck (a late joiner's bootstrap load),

@@ -99,11 +99,13 @@ export function createSlidesSync(
 		collaborating = false,
 	): void {
 		const merge = baseline.adopt(remote);
-		const shown = collaborating ? merge(store.get().slides) : remote;
+		const held = store.get().heldDeck;
+		const shown = collaborating ? merge(held?.slides ?? store.get().slides) : remote;
 		applyingRemote = true;
 		try {
+			held?.adopt({ slides: shown });
 			store.set({
-				slides: shown,
+				...(held ? {} : { slides: shown }),
 				currentSlide: clampSlideIndex(store.get().currentSlide, shown.length),
 			});
 		} finally {

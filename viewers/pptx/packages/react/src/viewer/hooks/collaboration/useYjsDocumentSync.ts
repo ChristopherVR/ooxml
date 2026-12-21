@@ -69,6 +69,8 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 		loadOrigin = 'user',
 	} = input;
 	const external = Boolean(config?.externalSession);
+	// A dependency below: the same slides are published once the preview over them ends.
+	const paused = input.isPaused?.() ?? false;
 	const latestMedia = useRef(input);
 	latestMedia.current = input;
 	// Once per room, before any effect below reads or writes its slides.
@@ -177,7 +179,7 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 			!slides.length ||
 			slides === superseded.current ||
 			!join.mayWrite() ||
-			latestInput.current.isPaused?.()
+			paused
 		) {
 			return;
 		}
@@ -215,5 +217,6 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 		scheduleWriteBack,
 		join,
 		baseline,
+		paused,
 	]);
 }

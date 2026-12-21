@@ -92,7 +92,8 @@ export function useCollaborationDocumentSync(
 	function adopt(slides: PptxSlide[], collaborating = false): void {
 		// Edits not published yet stay; the slides watch then publishes them.
 		const merge = baseline.adopt(slides);
-		const shown = collaborating ? merge(options.slides.value) : slides;
+		const local = options.getHeldDeck?.()?.slides ?? options.slides.value;
+		const shown = collaborating ? merge(local) : slides;
 		applyingRemote = true;
 		try {
 			options.onRemoteSlides(shown);

@@ -65,8 +65,10 @@ export class EditorTemplateController {
 		);
 	}
 
-	renderedSlides(): PptxSlide[] {
-		return buildSaveSlides(this.#editor.slides, this.#editor.templateElementsBySlideId);
+	renderedSlides(
+		deck: Pick<EditorState, 'slides' | 'templateElementsBySlideId'> = this.#editor,
+	): PptxSlide[] {
+		return buildSaveSlides(deck.slides, deck.templateElementsBySlideId);
 	}
 
 	replace(elements: PptxElement[]): void {

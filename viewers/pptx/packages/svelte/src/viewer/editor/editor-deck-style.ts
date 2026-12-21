@@ -28,14 +28,9 @@ export function createEditorDeckStyleHost(
 			themeColorMap: editor.themeColorMap,
 		}),
 		show: write,
-		hold: (on) => {
-			if (on) {
-				editor.heldRenderedSlides = editor.renderedSlides;
-			}
+		hold: (on, deck) => {
+			editor.heldDeck = deck;
 			editor.deckStyleHeld = on;
-			if (!on) {
-				editor.heldRenderedSlides = null;
-			}
 		},
 		handler: () => editor.getHandler() as unknown as DeckStyleHandler | null,
 		selectedSlideIds: () => {

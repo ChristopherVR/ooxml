@@ -41,6 +41,11 @@ export interface SlideSyncBinding {
 	sessionIntent?: CollaborationSessionIntent;
 	/** The slides the editor shows now, including an edit not broadcast yet. */
 	getSlides?: () => readonly PptxSlide[];
+	/**
+	 * A Design gallery preview shows: nothing is published. The editor broadcasts the real slides
+	 * when it ends, which also covers a write that was due meanwhile (the gate opening).
+	 */
+	isPaused?: () => boolean;
 	/** Apply remotely-authored slides to viewer state. */
 	onRemoteSlides: ((slides: PptxSlide[]) => void) | null;
 	/**
@@ -161,6 +166,9 @@ export class SlideSyncEngine {
 	 * skipped, and while the gate is shut the deck is held as pending.
 	 */
 	broadcast(slides: readonly PptxSlide[]): void {
+		if (this.#binding?.isPaused?.()) {
+			return;
+		}
 		if (!this.#applyingRemote) {
 			this.#current = slides;
 		}

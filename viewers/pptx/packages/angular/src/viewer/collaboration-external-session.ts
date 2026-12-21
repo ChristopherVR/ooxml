@@ -28,6 +28,7 @@ export function activateExternalSession(
 		ydoc: external.doc,
 		factories,
 		getSlides: deps.getSlides,
+		isPaused: deps.isPaused,
 		onRemoteSlides: deps.onRemoteSlides,
 		scheduleWriteBack: deps.scheduleWriteBack,
 		readOnly: config.role === 'viewer',

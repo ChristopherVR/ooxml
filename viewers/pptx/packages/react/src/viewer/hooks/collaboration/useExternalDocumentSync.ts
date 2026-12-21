@@ -127,6 +127,8 @@ export function useExternalDocumentSync(
 		}
 	}, [input.isSynced]);
 
+	// A dependency: the same slides are published once the preview over them ends.
+	const paused = input.isPaused?.() ?? false;
 	useEffect(() => {
 		const version = input.loadVersion ?? 0;
 		if (version !== lastLoad.current) {
@@ -134,5 +136,5 @@ export function useExternalDocumentSync(
 			controller.current?.handleLoad(input.loadOrigin ?? 'user');
 		}
 		publish.current(input.slides);
-	}, [input.slides, input.loadVersion, input.loadOrigin]);
+	}, [input.slides, input.loadVersion, input.loadOrigin, paused]);
 }

@@ -65,6 +65,8 @@ interface CollaborationSessionHost {
 	readonly mediaDataUrls: () => ReadonlyMap<string, string>;
 	/** The current editable deck (seeds the sync baseline after connecting). */
 	readonly currentSlides: () => readonly PptxSlide[];
+	/** A Design gallery preview shows over that deck, which is never sent to collaborators. */
+	readonly isPreviewHeld?: () => boolean;
 	readonly emitStart: (config: CollaborationConfig) => void;
 	readonly emitStop: () => void;
 }
@@ -157,6 +159,7 @@ export class ViewerCollaborationSessionService {
 		return {
 			history: host.history,
 			getSlides: () => host.currentSlides(),
+			isPaused: () => host.isPreviewHeld?.() ?? false,
 			onRemoteSlides: (slides) => host.applyRemoteSlides(slides),
 			onRoomReplacedDeck: () => host.onRoomReplacedDeck(),
 			onNotice: (toast) => host.notify(toast),

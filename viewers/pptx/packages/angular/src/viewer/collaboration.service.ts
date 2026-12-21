@@ -220,6 +220,7 @@ export class CollaborationService {
 			slideSync: this.slideSync,
 			livePatcher: this.livePatcher,
 			getSlides: options.getSlides,
+			isPaused: options.isPaused,
 			onRemoteSlides: this.onRemoteSlides,
 			onRoomReplacedDeck: this.onRoomReplacedDeck,
 			refreshPresence: this.refreshPresence,

@@ -1,5 +1,7 @@
+import type { HeldDeck } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
-import type { Dispatch, SetStateAction } from 'react';
+import { useCallback } from 'react';
+import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { flushSync } from 'react-dom';
 
 /**
@@ -15,4 +17,25 @@ export function showRoomSlides(
 	merge: (shown: readonly PptxSlide[]) => PptxSlide[],
 ): void {
 	flushSync(() => setSlides(merge));
+}
+
+/**
+ * `setSlides` for what comes from the room: while a Design gallery preview shows, the room changes
+ * the real deck behind it, never the previewed slides.
+ */
+export function useRoomSlidesSetter(
+	setSlides: Dispatch<SetStateAction<PptxSlide[]>>,
+	heldDeckRef: RefObject<HeldDeck | undefined>,
+): Dispatch<SetStateAction<PptxSlide[]>> {
+	return useCallback(
+		(action) => {
+			const held = heldDeckRef.current;
+			if (held) {
+				held.adopt({ slides: typeof action === 'function' ? action(held.slides) : action });
+			} else {
+				setSlides(action);
+			}
+		},
+		[setSlides, heldDeckRef],
+	);
 }

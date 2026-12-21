@@ -87,7 +87,8 @@ export class ViewerCollaborationShellService {
 			},
 			getSaveOptions: () => this.loader.getSaveOptions(),
 			mediaDataUrls: () => this.loader.mediaDataUrls(),
-			currentSlides: () => this.editor.slides(),
+			currentSlides: () => this.editor.committedSlides(),
+			isPreviewHeld: () => this.editor.deckStyleHeld(),
 			emitStart: () => {},
 			emitStop: () => {},
 		});

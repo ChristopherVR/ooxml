@@ -138,14 +138,15 @@ export function createCollaborationController(
 		// gate or a Design preview publishes them when it opens or ends.
 		() =>
 			queueMicrotask(() => {
-				if (syncGate.isOpen() && !store.get().deckStyleHeld) {
+				if (syncGate.isOpen()) {
 					flushLocal();
 				}
 			}),
 	);
 
 	function flushLocal(): void {
-		if (!lastConfig?.externalSession && !join.mayWrite()) {
+		// A Design preview is never published; the store tells when it ends.
+		if (store.get().deckStyleHeld || (!lastConfig?.externalSession && !join.mayWrite())) {
 			return;
 		}
 		// Writing an empty deck does not make the room this editor's: a later room deck still joins.

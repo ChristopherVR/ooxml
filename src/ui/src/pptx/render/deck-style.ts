@@ -235,13 +235,34 @@ export interface GalleryPreviewAdapter {
 	 * autosaving or sending it to collaborators.
 	 */
 	show(state: DeckStyleState): void;
-	/** `true` before the first `show` of a preview, `false` after the original is back. */
-	hold?(on: boolean): void;
+	/**
+	 * `true` before the first `show` of a preview, `false` after the original is back. `deck` is the
+	 * real deck for as long as the preview shows: a binding saves and publishes that one, and gives
+	 * it what the room sends.
+	 */
+	hold?(on: boolean, deck?: HeldDeck): void;
+}
+
+/** The real deck behind a hover preview. */
+export interface HeldDeck {
+	readonly slides: PptxSlide[];
+	readonly templateElementsBySlideId: Record<string, PptxElement[]>;
+	/**
+	 * The room changed the deck to `next`. The preview is computed again from it and shown: its own
+	 * fields never mix with what a collaborator set, which would come back when it ends.
+	 */
+	adopt(next: Partial<Pick<DeckStyleState, 'slides' | 'templateElementsBySlideId'>>): void;
 }
 
 export interface GalleryPreviewController {
-	/** Show `state` (computed from {@link GalleryPreviewController.base}); `undefined` ends the preview. */
-	preview(state: DeckStyleState | undefined): void;
+	/**
+	 * Show `state` (computed from {@link GalleryPreviewController.base}); `undefined` ends the preview.
+	 * `redraw` computes it again when the room changes the deck; without it the preview then goes.
+	 */
+	preview(
+		state: DeckStyleState | undefined,
+		redraw?: (base: DeckStyleState) => DeckStyleState | undefined,
+	): void;
 	/** Put the original back. */
 	end(): void;
 	/**
@@ -264,7 +285,15 @@ export function createGalleryPreviewController(
 	let shown: readonly PptxSlide[] = [];
 	/** Every deck this preview put on screen (a binding may still read an earlier one). */
 	let own = new Set<readonly PptxSlide[]>();
-	/** The original with what collaborators changed since the preview began: their edits stay. */
+	let redraw: (base: DeckStyleState) => DeckStyleState | undefined = () => undefined;
+	const show = (state: DeckStyleState): void => {
+		shown = state.slides;
+		own.add(shown);
+		adapter.show(state);
+		// Vue hands back a proxy of what it was given.
+		own.add(adapter.read().slides);
+	};
+	/** The original with what else changed on screen since the preview began: those edits stay. */
 	const current = (): DeckStyleState | undefined => {
 		const live = original && adapter.read().slides;
 		if (original && live && !own.has(live)) {
@@ -274,22 +303,33 @@ export function createGalleryPreviewController(
 		}
 		return original;
 	};
+	const held: HeldDeck = {
+		get slides() {
+			return (current() ?? adapter.read()).slides;
+		},
+		get templateElementsBySlideId() {
+			return (current() ?? adapter.read()).templateElementsBySlideId;
+		},
+		adopt(next) {
+			if (original) {
+				original = { ...original, ...next };
+				show(redraw(original) ?? original);
+			}
+		},
+	};
 	return {
-		preview(state) {
+		preview(state, compute = () => undefined) {
 			if (!state) {
 				this.end();
 				return;
 			}
+			redraw = compute;
 			if (!original) {
 				original = adapter.read();
 				own = new Set([original.slides]);
-				adapter.hold?.(true);
+				adapter.hold?.(true, held);
 			}
-			shown = state.slides;
-			own.add(shown);
-			adapter.show(state);
-			// Vue hands back a proxy of what it was given.
-			own.add(adapter.read().slides);
+			show(state);
 		},
 		end() {
 			const restore = current();
@@ -412,16 +452,14 @@ export function createDeckStyleHost(options: () => DeckStyleHostOptions): DeckSt
 	const controller = createGalleryPreviewController({
 		read: () => options().read(),
 		show: (state) => options().show(state),
-		hold: (on) => options().hold?.(on),
+		hold: (on, deck) => options().hold?.(on, deck),
 	});
 	const target = (): DeckStyleTarget => ({ selectedSlideIds: options().selectedSlideIds() });
 	return {
 		preview(result) {
-			controller.preview(
-				result
-					? previewGalleryResult(result, controller.base(), options().handler(), target())
-					: undefined,
-			);
+			const compute = (base: DeckStyleState): DeckStyleState | undefined =>
+				result ? previewGalleryResult(result, base, options().handler(), target()) : undefined;
+			controller.preview(compute(controller.base()), compute);
 		},
 		endPreview: () => controller.end(),
 		settle: () => controller.settle(),

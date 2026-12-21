@@ -69,7 +69,7 @@ function createStoreDeckStyleHost(
 			};
 		},
 		show: write,
-		hold: (on) => store.set({ deckStyleHeld: on }),
+		hold: (on, deck) => store.set({ deckStyleHeld: on, heldDeck: deck }),
 		handler: () => getHandler() as unknown as DeckStyleHandler | null,
 		selectedSlideIds: () => {
 			const state = store.get();

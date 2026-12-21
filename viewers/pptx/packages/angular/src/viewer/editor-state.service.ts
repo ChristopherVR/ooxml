@@ -181,6 +181,8 @@ export class EditorStateService {
 	readonly dirty = signal(false);
 	/** True while a Design gallery hover preview shows over the slides; collaboration waits. */
 	readonly deckStyleHeld = signal(false);
+	/** The real deck for that time: the room changes that one, never the previewed slides. */
+	heldDeck: import('ooxml-ui/pptx').HeldDeck | undefined;
 	/**
 	 * When true, inherited master/layout (template) elements become interactive:
 	 * selectable, draggable, deletable, and editable. When false (default) they
@@ -280,8 +282,18 @@ export class EditorStateService {
 	 * steps.
 	 */
 	applyRemoteSlides(slides: readonly PptxSlide[]): void {
-		this.slides.set(slides.map(cloneSlide));
+		const next = slides.map(cloneSlide);
+		if (this.heldDeck) {
+			this.heldDeck.adopt({ slides: next });
+		} else {
+			this.slides.set(next);
+		}
 		this.dirty.set(true);
+	}
+
+	/** The slides the document really holds: not what a Design gallery hover preview shows. */
+	committedSlides(): readonly PptxSlide[] {
+		return this.heldDeck?.slides ?? this.slides();
 	}
 
 	// ── Snapshot (deck + template store) ─────────────────────────────────────

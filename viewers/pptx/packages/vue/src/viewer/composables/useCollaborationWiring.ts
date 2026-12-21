@@ -5,6 +5,7 @@ import type {
 	BroadcastConfig,
 	CollaborationInput,
 	CompatibilityWarningToast,
+	HeldDeck,
 } from 'ooxml-ui/pptx';
 import { buildBroadcastViewerUrl, createRemoteValueNotifier } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxHandlerSaveOptions, PptxSlide } from 'pptx-viewer-core';
@@ -32,6 +33,8 @@ export interface UseCollaborationWiringInput {
 	getTemplateElements: () => Record<string, PptxElement[]>;
 	/** True while a gallery hover preview shows over the slides. */
 	slidesPaused?: () => boolean;
+	/** See `UseCollaborationOptions.getHeldDeck`. */
+	getHeldDeck?: () => HeldDeck | undefined;
 	/** See `UseCollaborationOptions.getMediaDataUrls`. */
 	getMediaDataUrls?: () => ReadonlyMap<string, string>;
 	/** Show a toast, such as the notice that values a peer sent were left out. */
@@ -117,8 +120,13 @@ export function useCollaborationWiring(
 		getLoadOrigin,
 		onRoomReplacedDeck: input.onRoomReplacedDeck,
 		onRemoteSlides: (remote) => {
-			// oxlint-disable-next-line react/immutability -- Vue ref write, not a React prop mutation
-			slides.value = remote;
+			const held = input.getHeldDeck?.();
+			if (held) {
+				held.adopt({ slides: remote });
+			} else {
+				// oxlint-disable-next-line react/immutability -- Vue ref write, not a React prop mutation
+				slides.value = remote;
+			}
 			const toast = remoteValueNotice(remote);
 			if (toast) {
 				input.onNotice?.(toast);
@@ -127,6 +135,7 @@ export function useCollaborationWiring(
 		...(input.onNotice ? { onNotice: input.onNotice } : {}),
 		getTemplateElements,
 		...(input.slidesPaused ? { slidesPaused: input.slidesPaused } : {}),
+		...(input.getHeldDeck ? { getHeldDeck: input.getHeldDeck } : {}),
 		...(input.getMediaDataUrls ? { getMediaDataUrls: input.getMediaDataUrls } : {}),
 		getSourceBytes,
 		getSaveOptions,

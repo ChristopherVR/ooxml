@@ -11,7 +11,7 @@
  */
 import { createCollaborationLivePatcher, reportInlineTextDraft } from 'ooxml-ui/pptx';
 import type { InlineTextDraftSink } from 'ooxml-ui/pptx';
-import type { DeckWebfontProgress, SlideSizeEmu } from 'ooxml-ui/pptx';
+import type { DeckWebfontProgress, HeldDeck, SlideSizeEmu } from 'ooxml-ui/pptx';
 import type {
 	PptxAppProperties,
 	PptxCoreProperties,
@@ -154,9 +154,7 @@ export function useViewerCoreState(_input: UseViewerCoreStateInput): ViewerCoreS
 	const [modernCommentAuthors, setModernCommentAuthors] = useState<PptxModernCommentAuthor[]>([]);
 	const [recentColors, setRecentColors] = useState<string[]>([]);
 	const [theme, setTheme] = useState<PptxTheme | undefined>();
-	const deckStyleHeldRef = useRef<
-		{ slides: PptxSlide[]; templateElementsBySlideId: Record<string, PptxElement[]> } | undefined
-	>(undefined);
+	const deckStyleHeldRef = useRef<HeldDeck | undefined>(undefined);
 	const [tableStyleMap, setTableStyleMap] = useState<ParsedTableStyleMap | undefined>();
 	const [tableStylesDefaultId, setTableStylesDefaultId] = useState<string | undefined>();
 	const [tableStylesToDelete, setTableStylesToDelete] = useState<string[]>([]);

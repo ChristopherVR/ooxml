@@ -34,6 +34,8 @@ export interface ConnectOptions {
 	onRemoteSlides?: (slides: PptxSlide[]) => void;
 	/** The slides the editor shows now, so an edit not shared yet survives a room change. */
 	getSlides?: () => readonly PptxSlide[];
+	/** A Design gallery preview shows over those slides: nothing is published until it ends. */
+	isPaused?: () => boolean;
 	/** The room's slides replaced the open deck: report it as a presentation load. */
 	onRoomReplacedDeck?: () => void;
 	/** Show a notice in the viewer's stack: why sharing stopped, when an update was refused. */
@@ -74,6 +76,8 @@ export interface ActivateSessionDeps {
 	slideSync: SlideSyncEngine;
 	livePatcher: CollaborationLivePatcher;
 	getSlides?: () => readonly PptxSlide[];
+	/** A Design gallery preview shows over those slides: nothing is published until it ends. */
+	isPaused?: () => boolean;
 	onRemoteSlides: ((slides: PptxSlide[]) => void) | null;
 	onRoomReplacedDeck: (() => void) | null;
 	/** Recompute the presence signal from awareness (bound in the service). */
@@ -106,6 +110,7 @@ export function activateSession(
 		readOnly: viewer,
 		...(config.sessionIntent ? { sessionIntent: config.sessionIntent } : {}),
 		getSlides: deps.getSlides,
+		isPaused: deps.isPaused,
 		onRemoteSlides: deps.onRemoteSlides,
 		onRoomReplacedDeck: deps.onRoomReplacedDeck,
 		scheduleWriteBack: deps.scheduleWriteBack,
