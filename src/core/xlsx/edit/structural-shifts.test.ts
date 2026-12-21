@@ -118,14 +118,12 @@ describe('sort states follow row and column inserts and deletes (Excel)', () => 
 		} else if (/^insert-col-before/.test(op)) s.insertColumns(0, 0, 1);
 		else throw new Error(op);
 	};
-	// Known gaps: Excel keeps one blank data row in a table (the model's table loses it),
-	// and refuses to delete a table's header row or a table column in a two-area delete (the model
-	// does not refuse). Cases that Excel refused (`error`) are in the same list.
-	const skipped = new Set(['table delete-rows-2-to-9']);
+	// Known gap: Excel refuses to delete a table's header row or a table column in a two-area
+	// delete (the model does not refuse); such cases carry an `error`.
 	// Excel keeps the header with the data range inside the session that made the sort; a loaded
 	// file moves as a plain range (see `shift-sort-states.ts`).
 	const inSessionQuirk = new Set(['sheet delete-row-1-header']);
-	for (const c of fixture.sort.filter((x) => !x.error && !skipped.has(`${x.host} ${x.op}`)))
+	for (const c of fixture.sort.filter((x) => !x.error))
 		it(`${c.host}: ${c.op}`, () => {
 			const wb = createWorkbook({ sheets: ['S'] });
 			const sheet = sheetOf(wb);

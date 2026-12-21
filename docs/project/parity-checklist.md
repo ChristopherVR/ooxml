@@ -924,11 +924,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `pivot/read.ts`): sources outside the workbook (external connections, OLAP and the Data
       Model); calculated items with non-sum value fields, groups, calculated fields, report
       filters or label and value filters, on several fields at once, or with cell-specific
-      formulas; a date field as a report filter; a timeline together with a Date Filter on one
-      table; label filters on date group fields (Excel refuses them through `PivotFilters.Add2`,
-      so they are unmeasured); a calculated field over a number-grouped field; a change to
+      formulas; a timeline and a Date Filter on the same field; label filters on date group fields
+      (Excel refuses them through `PivotFilters.Add2`, so they are unmeasured); and a change to
       calculated fields or groups that would split a cache whose reports on both sides have
-      slicers; and timelines connected to several PivotTables. Copying a sheet keeps a slicer
+      slicers. Already editable, with a save and reload in this library but no workbook of Excel's
+      to compare: a date field as the report filter, a timeline beside a Date Filter on another
+      field, one timeline on several PivotTables (`pivot/date-report-filter.test.ts`) and a
+      calculated field over a number-grouped field (`pivot/group-calc.test.ts`). Copying a sheet keeps a slicer
       connected to several PivotTables on the original reports. Reports whose ranges overlap stay
       refused because Excel 16 never saves one (it refuses to create or grow a report over
       another).
@@ -1009,7 +1011,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       includes all table rows, including with active filters. A column inserted
       into a table by Insert cells continues the header to its left as Excel does (the recorded
       `hB3` case passes, `xlsx/edit/structural-shifts.test.ts`); deleting every data row of a
-      table keeps a one-row table in Excel, not here (no recording of it is held yet);
+      table keeps a one-row table, as in Excel (the recorded `delete-rows-2-to-9` table case
+      passes);
       a rule whose bounding-box anchor lies in none of its ranges (Excel splits off the deleted
       cell with `#REF!` and wraps the other formula to `B1048575`) is not reproduced; a multi-range rule is
       not extended into cells inserted inside its bounding box, and Excel's

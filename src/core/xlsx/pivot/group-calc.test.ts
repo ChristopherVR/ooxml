@@ -66,6 +66,10 @@ describe('calculated fields beside groups', () => {
 				.values.slice(1)
 				.map((row) => row[2]),
 		).toEqual([doubled(0, 9), doubled(10, 19), doubled(20, 29), doubled(30, 39), doubled(0, 39)]);
+		const reloaded = await loadXlsx(await saveXlsx(wb));
+		expect(reloaded.warnings).toEqual([]);
+		expect(only(reloaded).formulaFields).toEqual([{ name: 'Double', formula: 'Amount*2' }]);
+		expect(pivotGrid(only(reloaded)).values).toEqual(pivotGrid(pivot).values);
 	});
 
 	it('reads a calculated field after date group fields and saves it in place', async () => {
