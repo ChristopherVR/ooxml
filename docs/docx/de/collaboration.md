@@ -32,11 +32,11 @@ Es gibt außerdem eine [Einzelseiten-Demo](/demo/collaboration.html){target="_se
 
 ## Was unterstützt wird und was nicht
 
-| Unterstützt                                                                                              | Nicht unterstützt                                                                                             |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Geordnete, validierte ProseMirror-Schrittstapel über eine Autorität                                      | Ein gehosteter Server, Netzwerk, Authentifizierung oder Persistenz (dafür ist der Host zuständig)             |
-| Yjs-Zusammenführung von Text und Formatierung, relative Cursor, Kommentarfäden, lokales Rückgängigmachen | Gleichzeitige Bearbeitung von Formatvorlagen, Nummerierungsdefinitionen und Notizen außerhalb des Textkörpers |
-| Eine Referenzautorität im Arbeitsspeicher für Tests und die lokale Demo                                  | Strukturelle Tabellenbefehle während der Zusammenarbeit                                                       |
+| Unterstützt                                                                                              | Nicht unterstützt                                                                                        |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Geordnete, validierte ProseMirror-Schrittstapel über eine Autorität                                      | Ein gehosteter Server, Netzwerk, Authentifizierung oder Persistenz (dafür ist der Host zuständig)        |
+| Yjs-Zusammenführung von Text und Formatierung, relative Cursor, Kommentarfäden, lokales Rückgängigmachen | Gleichzeitige Bearbeitung von Formatvorlagen, Nummerierungsdefinitionen und des Textes derselben Fußnote |
+| Eine Referenzautorität im Arbeitsspeicher für Tests und die lokale Demo                                  | Strukturelle Tabellenbefehle während der Zusammenarbeit                                                  |
 
 ## Yjs-Modus
 

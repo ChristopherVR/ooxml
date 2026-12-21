@@ -32,11 +32,11 @@ Il existe aussi une [démo sur une seule page](/demo/collaboration.html){target=
 
 ## Ce qui est pris en charge, et ce qui ne l'est pas
 
-| Pris en charge                                                                                           | Non pris en charge                                                                         |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Lots d'étapes ProseMirror ordonnés et validés par une autorité                                           | Un serveur hébergé, le réseau, l'authentification ou la persistance (l'hôte en est chargé) |
-| Fusion Yjs du texte et de la mise en forme, curseurs relatifs, fils de commentaires et annulation locale | Édition concurrente des styles, des définitions de numérotation et des notes hors du corps |
-| Une autorité de référence en mémoire pour les tests et la démo locale                                    | Commandes structurelles de tableau pendant la collaboration                                |
+| Pris en charge                                                                                           | Non pris en charge                                                                          |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Lots d'étapes ProseMirror ordonnés et validés par une autorité                                           | Un serveur hébergé, le réseau, l'authentification ou la persistance (l'hôte en est chargé)  |
+| Fusion Yjs du texte et de la mise en forme, curseurs relatifs, fils de commentaires et annulation locale | Édition concurrente des styles, des définitions de numérotation et du texte d’une même note |
+| Une autorité de référence en mémoire pour les tests et la démo locale                                    | Commandes structurelles de tableau pendant la collaboration                                 |
 
 ## Mode Yjs
 

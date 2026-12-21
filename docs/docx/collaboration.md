@@ -35,7 +35,7 @@ There is also a [single-page demo](/demo/collaboration.html){target="_self"} wit
 | Supported                                                                     | Not supported                                                                    |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Ordered, validated ProseMirror step batches through an authority              | A hosted server, networking, authentication or persistence (the host owns these) |
-| Yjs text/formatting merging, relative cursors, comment threads and local undo | Concurrent editing of styles, numbering definitions and notes outside the body   |
+| Yjs text/formatting merging, relative cursors, comment threads and local undo | Concurrent editing of styles, numbering definitions and the text of one note     |
 | A reference in-memory authority for tests and the local demo                  | Structural table commands while collaborating                                    |
 
 ## Yjs mode

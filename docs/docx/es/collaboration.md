@@ -32,11 +32,11 @@ También hay una [demo de una sola página](/demo/collaboration.html){target="_s
 
 ## Qué se admite y qué no
 
-| Admitido                                                                                     | No admitido                                                                            |
-| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Lotes de pasos de ProseMirror ordenados y validados a través de una autoridad                | Un servidor alojado, la red, la autenticación o la persistencia (corresponden al host) |
-| Fusión de texto y formato con Yjs, cursores relativos, hilos de comentarios y deshacer local | Edición concurrente de estilos, definiciones de numeración y notas fuera del cuerpo    |
-| Una autoridad de referencia en memoria para pruebas y la demo local                          | Comandos estructurales de tablas durante la colaboración                               |
+| Admitido                                                                                     | No admitido                                                                             |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Lotes de pasos de ProseMirror ordenados y validados a través de una autoridad                | Un servidor alojado, la red, la autenticación o la persistencia (corresponden al host)  |
+| Fusión de texto y formato con Yjs, cursores relativos, hilos de comentarios y deshacer local | Edición concurrente de estilos, definiciones de numeración y el texto de una misma nota |
+| Una autoridad de referencia en memoria para pruebas y la demo local                          | Comandos estructurales de tablas durante la colaboración                                |
 
 ## Modo Yjs
 

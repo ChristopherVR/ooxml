@@ -3524,7 +3524,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       dialog says which); no custom colours, widths, angles or several sets at once
       (`src/core/docx/text-effects.test.ts`, `src/ui/src/docx/text-effects.test.ts`, `e2e/docx/text-effects.spec.ts`).
 - [ ] **P2** View: Window group; Review: Thesaurus, Translate, Block Authors, Hide Ink;
-      Home: Enclosed Characters; Backstage: Share, Close.
+      Home: Enclosed Characters (a file's `EQ \o\ac(○,1)` is drawn, but the sizes and raises Word gives
+      the symbol and the text for Shrink text and Enlarge symbol are not documented and need measuring);
+      Backstage: Share, Close.
 
 ## PowerPoint
 
