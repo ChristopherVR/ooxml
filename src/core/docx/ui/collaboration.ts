@@ -8,7 +8,8 @@ import {
 	type CollaborationConfig,
 	type StepBatch,
 } from './collaboration-protocol';
-import { mergeReceivedLists, RECEIVED_STEPS_META } from './collaboration-merge';
+import { mergeReceivedLists } from './collaboration-merge';
+import { RECEIVED_STEPS_META } from './shared-anchors';
 import { SHARED_DOCUMENT } from './shared-document';
 export type { CollaborationConfig, StepBatch } from './collaboration-protocol';
 export { CollaborationAuthority } from './collaboration-authority';

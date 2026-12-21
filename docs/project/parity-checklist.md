@@ -2479,11 +2479,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the selection (Word's name rules; a used name moves), deletes and goes to one, sorts by name
       or location and shows hidden bookmarks; Go To selects a bookmark's range; REF shows its exact
       text; File > Options > Advanced > Show bookmarks draws Word's grey brackets and I-beam.
+      Undoing the deletion of a whole paragraph brings its bookmarks back. In a shared document (a
+      step session or a Yjs room) bookmarks stay on their text when people edit one paragraph
+      while apart and when either undoes typing beside another's bookmark, and a co-author's
+      bookmark is saved (`docx/ui/shared-anchors.ts`, `src/ui/src/docx/bookmark-anchors.test.ts`).
 - [ ] **P2** Bookmarks outside the body move by a text diff only: headers, footers, notes and text
       boxes keep their markers by comparing the text before and after an edit (a load notice says
       so). Also open: a cut bookmark comes back only when the same text is pasted in this editor
       (not from another window or application), and a table-column bookmark (`w:colFirst`/`w:colLast`) keeps its markers but is not modelled as a
-      column range (Go To selects from its first cell).
+      column range (Go To selects from its first cell). In a shared document, undoing an edit that
+      itself moved a paragraph's bookmarks restores the list they had, without a bookmark that a
+      co-author has since added to that paragraph.
 - [ ] **P2** Find and Replace search the main document, headers and footers (with their text
       boxes), footnotes and endnotes (with theirs), comments and body text boxes in turn; a match in
       a header, footer or note opens its editor (Print Layout switches to Draft), a comment match
@@ -2648,8 +2654,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Undo back to the raw typed characters (`src/core/docx/autocorrect.ts`,
       `src/ui/src/docx/autocorrect-plugin.ts`; evidence: `autocorrect.test.ts`,
       `autocorrect-plugin.test.ts`). User-editable AutoCorrect dictionary UI remains open.
-- [ ] **P1** Collaboration covers the body and comments; headers, footers and notes are
-      incomplete, table commands are off during collaboration, and there are no mentions.
+- [x] **P1** Footnotes and endnotes are shared note by note: two people who each add, edit or remove
+      one at once both keep theirs, and a note comes back with its reference on undo, paste or a
+      move. New notes in a shared document take a random id Word accepts, so two made while apart
+      do not collide (about once in 32,766 pairs they do, and one is lost). Editors of an earlier
+      version still read the notes (`docx/ui/yjs-note-parts.ts`, `docx/ui/collaboration-merge.ts`,
+      `src/ui/src/docx/collaboration-notes.test.ts`, `collaboration-note-seeds.test.ts`).
+- [ ] **P1** Collaboration covers the body, comments and notes; headers and footers are
+      incomplete, two people editing one note at once keep the later version of it, table commands
+      are off during collaboration, and there are no mentions.
 - [x] **P2** Customize Ribbon shows and hides commands, moves groups up and down within a tab and
       commands within a group, keeps the layout on this device across sessions
       (`ooxml.docx.ribbonLayout`), restores Word's layout on Reset all customizations and puts the

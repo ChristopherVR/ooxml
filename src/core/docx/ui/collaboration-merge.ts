@@ -3,10 +3,8 @@
 // both sides' entries are put together again.
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
+import { receivedSteps } from './shared-anchors';
 import { DERIVED_TRANSACTION_META } from './track-changes-mode';
-
-/** On a received transaction: how many of its steps came from the other authors. */
-export const RECEIVED_STEPS_META = 'docx-received-steps';
 
 type Entry = { id: string };
 type Lists = Record<string, Entry[]>;
@@ -56,9 +54,9 @@ export function mergeReceivedLists(
 ): Transaction | null {
 	const tr = state.tr;
 	for (const received of transactions) {
-		const count: unknown = received.getMeta(RECEIVED_STEPS_META);
+		const count = receivedSteps(received);
 		const rebased: unknown = received.getMeta('rebased');
-		if (typeof count !== 'number' || typeof rebased !== 'number' || !rebased) continue;
+		if (count === undefined || typeof rebased !== 'number' || !rebased) continue;
 		const at = (index: number): Node => received.docs[index] ?? received.doc;
 		for (const name of ['noteParts', 'commentThreads']) {
 			const mine: unknown = state.doc.attrs[name];

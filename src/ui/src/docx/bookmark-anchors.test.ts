@@ -1,16 +1,24 @@
 // @vitest-environment jsdom
 // Bookmarks edited in the body editor follow Word's rules (measured with Word's COM automation:
 // Selection.TypeText, Delete and TypeParagraph at bookmark edges) and are saved where they are.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { loadDocx } from 'ooxml-core/docx';
-import { trackChangesPlugin } from 'ooxml-core/docx/ui';
-import { history, undo } from 'prosemirror-history';
+import { createDocument, loadDocx } from 'ooxml-core/docx';
+import {
+	createCollabSession,
+	createMemoryHub,
+	transportProvider,
+	type CollabSession,
+} from 'ooxml-core/collab';
+import { CollaborationClient, trackChangesPlugin } from 'ooxml-core/docx/ui';
+import { closeHistory, history, redo, undo } from 'prosemirror-history';
 import { Slice } from 'prosemirror-model';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { splitBlock, joinBackward } from 'prosemirror-commands';
+import { CollaborationAuthority, DocxEditorElement } from './index';
+import { editorBindings } from './editor-commands';
 import { bookmarkAnchorsPlugin } from './bookmark-anchors';
-import { addBookmark, bookmarkRanges, deleteBookmark } from './bookmark-commands';
+import { addBookmark, bookmarkRanges, deleteBookmark, setBookmark } from './bookmark-commands';
 import { assignMissingParagraphIds, docToModel, modelToDoc } from './model-adapter';
 import { EditorView } from 'prosemirror-view';
 
@@ -120,6 +128,20 @@ describe('bookmarks follow their text in the editor', () => {
 		editor.command(undo);
 		expect(editor.texts()).toEqual({ bm: 'world' });
 		expect(await editor.saved()).toEqual(['Hello [bmworldbm] here']);
+	});
+
+	it('comes back on undo when its whole paragraph was deleted, and goes again on redo', async () => {
+		const editor = await open(
+			`<w:p>${start(2, 'Other')}${run('One')}${end(2)}</w:p><w:p>${start(1, 'Mark')}${run('Two')}${end(1)}</w:p><w:p>${run('Three')}</w:p>`,
+		);
+		const from = editor.state.doc.child(0).nodeSize;
+		editor.apply((tr) => void tr.delete(from, from + editor.state.doc.child(1).nodeSize));
+		expect(editor.texts()).toEqual({ Other: 'One' });
+		editor.command(undo);
+		expect(editor.texts()).toEqual({ Other: 'One', Mark: 'Two' });
+		expect((await editor.saved()).join()).toContain('[Mark');
+		editor.command(redo);
+		expect(editor.texts()).toEqual({ Other: 'One' });
 	});
 
 	it('is deleted when typing replaces all of its text', async () => {
@@ -328,5 +350,242 @@ describe('the Bookmark commands on a selection', () => {
 		editor.state = view.state;
 		expect(await editor.saved()).toEqual(['Hello world here']);
 		view.destroy();
+	});
+});
+
+// Two people in a step session and in a room: after each has undone what they did, both see the
+// same bookmarks around the same text.
+describe('bookmarks of two people', () => {
+	const people: DocxEditorElement[] = [];
+	const sessions: CollabSession[] = [];
+	afterEach(() => {
+		for (const editor of people.splice(0)) {
+			editor.stopCollaboration(true);
+			editor.remove();
+		}
+		for (const session of sessions.splice(0)) session.destroy();
+	});
+	const viewOf = (editor: DocxEditorElement) => (editor as unknown as { view: EditorView }).view;
+	const mount = () => {
+		const editor = document.createElement('docx-editor') as DocxEditorElement;
+		document.body.append(editor);
+		people.push(editor);
+		editor.documentModel = {
+			...createDocument(),
+			blocks: ['Hello world here', 'Second one', 'Third'].map((text, index) => ({
+				type: 'paragraph' as const,
+				id: `p${index}`,
+				runs: [{ text }],
+			})),
+		};
+		return editor;
+	};
+	const inSteps = () => {
+		const pair = [mount(), mount()] as const;
+		const authority = new CollaborationAuthority({
+			sessionId: 'marks',
+			doc: modelToDoc(pair[0].documentModel!),
+		});
+		pair.forEach((editor, index) =>
+			editor.startCollaboration({ sessionId: 'marks', clientId: `${index}` }),
+		);
+		const meet = () => {
+			for (let round = 0; round < 4; round++)
+				for (const sender of pair) {
+					const pending = sender.getPendingCollaboration();
+					if (!pending) continue;
+					const result = authority.submit(pending);
+					if (result.status === 'rejected') throw new Error(result.reason);
+					for (const editor of pair)
+						expect(editor.receiveCollaboration(result.batch)).toBe('applied');
+				}
+		};
+		return { pair, meet };
+	};
+	const inRoom = () => {
+		let online = true;
+		const hub = createMemoryHub({ filter: () => online });
+		for (const name of ['Ada', 'Bob'])
+			sessions.push(
+				createCollabSession({
+					roomId: 'marks',
+					provider: transportProvider({ transport: hub.createTransport('marks') }),
+					user: { name },
+					heartbeatMs: 0,
+					teardown: false,
+				}),
+			);
+		const pair = [mount(), mount()] as const;
+		pair.forEach((editor, index) =>
+			editor.startYjsCollaboration(sessions[index]!, {
+				documentId: 'source',
+				initializeIfEmpty: index === 0,
+			}),
+		);
+		online = false;
+		const meet = () => {
+			online = true;
+			for (const editor of pair) editor.resyncCollaboration();
+			online = false;
+		};
+		return { pair, meet };
+	};
+	const marks = (editor: DocxEditorElement) => {
+		const { doc } = viewOf(editor).state;
+		return Object.fromEntries(
+			bookmarkRanges(doc).map(({ name, from, to }) => [name, doc.textBetween(from, to, '|')]),
+		);
+	};
+	const at = (view: EditorView, text: string) => {
+		let found = -1;
+		view.state.doc.descendants((node, pos) => {
+			if (found < 0 && node.isTextblock && node.textContent.includes(text))
+				found = pos + 1 + node.textContent.indexOf(text);
+		});
+		expect(found, text).toBeGreaterThan(0);
+		return found;
+	};
+	const mark = (view: EditorView, text: string, name: string) => {
+		const from = at(view, text);
+		const { doc, tr } = view.state;
+		view.dispatch(tr.setSelection(TextSelection.create(doc, from, from + text.length)));
+		expect(addBookmark(view, name)).toBeTruthy();
+	};
+	const press = (view: EditorView, key: 'Mod-z' | 'Mod-y') =>
+		editorBindings[key]!(view.state, view.dispatch, view);
+
+	for (const [how, start] of [
+		['a step session', inSteps],
+		['a Yjs room', inRoom],
+	] as const) {
+		it(`stay around their text in ${how} when the other undoes typing beside them`, () => {
+			const { pair, meet } = start();
+			const [a, b] = pair.map(viewOf) as [EditorView, EditorView];
+			a.dispatch(a.state.tr.insertText('XXXX ', 1));
+			meet();
+			mark(b, 'world', 'World');
+			meet();
+			press(a, 'Mod-z');
+			meet();
+			for (const editor of pair) expect(marks(editor)).toEqual({ World: 'world' });
+			press(a, 'Mod-y');
+			meet();
+			for (const editor of pair) expect(marks(editor)).toEqual({ World: 'world' });
+		});
+		it(`come back for both in ${how} when a deleted paragraph does`, () => {
+			const { pair, meet } = start();
+			const [a, b] = pair.map(viewOf) as [EditorView, EditorView];
+			mark(a, 'Second', 'Second');
+			meet();
+			const before = a.state.doc.child(0).nodeSize;
+			a.dispatch(closeHistory(a.state.tr).delete(before, before + a.state.doc.child(1).nodeSize));
+			meet();
+			mark(b, 'world', 'World');
+			meet();
+			expect(marks(pair[0])).toEqual({ World: 'world' });
+			press(a, 'Mod-z');
+			meet();
+			for (const editor of pair)
+				expect(marks(editor)).toEqual({ World: 'world', Second: 'Second' });
+		});
+	}
+
+	it('keep their text when both edited one paragraph before the edits met in a step session', () => {
+		const { pair, meet } = inSteps();
+		const [a, b] = pair.map(viewOf) as [EditorView, EditorView];
+		mark(a, 'world', 'World');
+		meet();
+		// Both type before the bookmark, one deletes nothing of it and the other marks more text.
+		a.dispatch(a.state.tr.insertText('AAA ', 1));
+		b.dispatch(b.state.tr.insertText('B ', 1));
+		mark(b, 'here', 'Here');
+		meet();
+		for (const editor of pair) expect(marks(editor)).toEqual({ World: 'world', Here: 'here' });
+	});
+
+	it('are saved by the one who did not make them in a room', async () => {
+		const { pair, meet } = inRoom();
+		mark(viewOf(pair[1]), 'world', 'World');
+		meet();
+		const zip = await JSZip.loadAsync(await pair[0].saveBytes());
+		const xml = await zip.file('word/document.xml')!.async('string');
+		expect(xml).toMatch(/Hello <\/w:t><\/w:r><w:bookmarkStart [^>]*w:name="World"\/>/);
+	});
+
+	it('undoes a bookmark apart from what was typed around it in a room', () => {
+		const { pair } = inRoom();
+		const view = viewOf(pair[0]);
+		mark(view, 'world', 'World');
+		view.dispatch(view.state.tr.insertText('XX ', 1));
+		press(view, 'Mod-z');
+		expect(view.state.doc.child(0).textContent).toBe('Hello world here');
+		expect(marks(pair[0])).toEqual({ World: 'world' });
+		press(view, 'Mod-z');
+		expect(marks(pair[0])).toEqual({});
+	});
+});
+
+describe('bookmarks in a step session', () => {
+	it('end at the same text for both after any edits and undos', () => {
+		const model = {
+			...createDocument(),
+			blocks: ['Hello world here', 'Second one', 'Third'].map((text, index) => ({
+				type: 'paragraph' as const,
+				id: `p${index}`,
+				runs: [{ text }],
+			})),
+		};
+		for (let seed = 0; seed < 150; seed++) {
+			let random = seed * 7919 + 1;
+			const next = (below: number) =>
+				(random = (Math.imul(random, 48271) >>> 0) % 2147483647) % below;
+			const doc = modelToDoc(model);
+			const authority = new CollaborationAuthority({ sessionId: 'marks', doc });
+			const people = ['a', 'b'].map((clientId) => {
+				const client = new CollaborationClient({ sessionId: 'marks', clientId });
+				const plugins = [client.plugin, history(), bookmarkAnchorsPlugin()];
+				return { client, state: EditorState.create({ doc, plugins }) };
+			});
+			const meet = () => {
+				for (let round = 0; round < 6; round++)
+					for (const sender of people) {
+						const batch = sender.client.createPendingBatch(sender.state);
+						if (!batch) continue;
+						const result = authority.submit(batch);
+						if (result.status === 'rejected') throw new Error(result.reason);
+						for (const person of people) {
+							const got = person.client.receive(person.state, result.batch);
+							if (got.status !== 'applied') throw new Error(`${got.status} ${got.reason}`);
+							person.state = person.state.apply(got.transaction);
+						}
+					}
+			};
+			for (let step = 0; step < 14; step++) {
+				const person = people[next(2)]!;
+				const dispatch = (tr: Transaction) => void (person.state = person.state.apply(tr));
+				const { tr, doc } = person.state;
+				const index = next(doc.childCount);
+				let from = 0;
+				for (let child = 0; child < index; child++) from += doc.child(child).nodeSize;
+				const size = doc.child(index).content.size;
+				const place = from + 1 + next(size + 1);
+				const choice = next(6);
+				if (choice === 0) dispatch(closeHistory(tr).insertText('xy', place));
+				else if (choice === 1 && size > 4) {
+					const start = from + 1 + next(size - 3);
+					dispatch(closeHistory(setBookmark(tr, `M${step}`, start, start + 3)));
+				} else if (choice === 2 && doc.childCount > 1)
+					dispatch(closeHistory(tr).delete(from, from + doc.child(index).nodeSize));
+				else if (choice === 3 || choice === 4) undo(person.state, dispatch);
+				else if (choice === 5) redo(person.state, dispatch);
+				if (next(3) === 0) meet();
+			}
+			meet();
+			const [a, b] = people.map(({ state }) => state.doc);
+			expect(bookmarkRanges(a!), `seed ${seed}`).toEqual(bookmarkRanges(b!));
+			expect(a!.eq(b!), `seed ${seed}`).toBe(true);
+			for (const { name, from, to } of bookmarkRanges(a!))
+				expect(to, `seed ${seed} ${name}`).toBeGreaterThan(from);
+		}
 	});
 });

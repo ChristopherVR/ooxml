@@ -1,4 +1,3 @@
-import { closeHistory } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -6,6 +5,7 @@ import {
 	anchorStartNames,
 	anchorsByTextblock,
 	collectAnchors,
+	dispatchIsolatedCommand,
 	mapAnchors,
 	setsAnchors,
 	storeAnchors,
@@ -138,7 +138,11 @@ export function addBookmark(
 	if (!$from.parent.isTextblock && !view.state.doc.resolve(to).parent.isTextblock)
 		return 'unavailable';
 	const existing = bookmarkRanges(view.state.doc).some((range) => sameName(range.name, name));
-	view.dispatch(closeHistory(setBookmark(view.state.tr, name, from, to)));
+	dispatchIsolatedCommand(
+		view.state,
+		(tr) => view.dispatch(tr),
+		setBookmark(view.state.tr, name, from, to),
+	);
 	return existing ? 'moved' : 'added';
 }
 
@@ -148,7 +152,7 @@ export function deleteBookmark(view: EditorView, name: string): boolean {
 	const anchors = allAnchors(view.state.doc);
 	if (!anchors.some((anchor) => anchor.name === name)) return false;
 	const kept = anchors.filter((anchor) => anchor.name !== name);
-	view.dispatch(closeHistory(store(view.state.tr, kept)));
+	dispatchIsolatedCommand(view.state, (tr) => view.dispatch(tr), store(view.state.tr, kept));
 	return true;
 }
 

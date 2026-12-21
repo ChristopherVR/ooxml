@@ -10,12 +10,14 @@
 // Because the anchors are node attributes, undo and redo restore them with the text.
 import { Plugin, type EditorState, type PluginKey, type Transaction } from 'prosemirror-state';
 import { AttrStep, type StepMap } from 'prosemirror-transform';
+import { isHistoryTransaction } from 'prosemirror-history';
 import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { edgeAssoc, RANGE_RULES, type RangeRules } from '../range-rules';
 import { sameAnchorList, sortAnchors, type TextAnchor } from '../text-anchors';
 import { changedRanges } from './changed-ranges';
 import { cutRanges, pastedCut, type CutRanges } from './cut-anchors';
 import { fromRoom } from './pasted-ranges';
+import { anchorsAfterRoomUndo, rebasedAnchors, receivedSteps } from './shared-anchors';
 
 /** An anchor at an absolute document position. */
 export interface PlacedAnchor extends TextAnchor {
@@ -237,6 +239,19 @@ function staleNames(doc: ProseMirrorNode, attr: string): Set<string> {
 	return names;
 }
 
+/** The textblocks of `doc` that hold an anchor of `names`. */
+function holding(doc: ProseMirrorNode, attr: string, names: ReadonlySet<string>): Set<number> {
+	const found = new Set<number>();
+	if (names.size)
+		doc.descendants((node, pos) => {
+			if (!node.isTextblock) return true;
+			const anchors = (node.attrs[attr] as TextAnchor[] | null) ?? [];
+			if (anchors.some((anchor) => names.has(anchor.name))) found.add(pos);
+			return false;
+		});
+	return found;
+}
+
 /** Whether a transaction set the anchors itself (an anchor command, or undo and redo). */
 export const setsAnchors = (tr: Transaction, attr: string): boolean =>
 	tr.steps.some((step) => step instanceof AttrStep && step.attr === attr);
@@ -289,29 +304,52 @@ export function anchorMappingPlugin(options: {
 				return tr.getMeta('uiEvent') === 'cut' ? null : value;
 			},
 		},
+		/** Undo in a room changes the text alone, and the room calls this after it. */
+		afterRoomUndo: (before: ProseMirrorNode, state: EditorState) =>
+			anchorsAfterRoomUndo(before, state, attr, rules, derive),
 		props: {
 			transformPasted: (slice) =>
 				new Slice(withoutAnchors(slice.content, cleared), slice.openStart, slice.openEnd),
 		},
 		appendTransaction(trs, oldState: EditorState, newState: EditorState) {
 			if (!trs.some((tr) => tr.docChanged)) return null;
+			const received = trs.find((tr) => receivedSteps(tr) !== undefined);
+			const rebased = received && rebasedAnchors(received, attr, rules);
 			// A collaborator's change carries the anchors that collaborator's editor moved.
-			if (trs.some(fromRoom)) return null;
+			if (trs.some(fromRoom) || (received && !rebased)) {
+				const uncertain = holding(newState.doc, attr, staleNames(oldState.doc, attr));
+				markDocument(newState.doc, attr, oldState.doc, uncertain);
+				return null;
+			}
 			// Undo, redo and anchor commands set the anchors themselves.
-			if (trs.some((tr) => setsAnchors(tr, attr))) {
+			if (!rebased && trs.some((tr) => setsAnchors(tr, attr))) {
 				markDocument(newState.doc, attr, oldState.doc);
 				return null;
 			}
 			const anchors = collectAnchors(oldState.doc, attr);
 			const cut = rules.paste === 'cut' ? (key.getState(newState) as CutRanges | null) : null;
 			const pasting = cut !== null && event(trs, 'paste');
-			if (!anchors.length && !pasting) return null;
+			// Undoing or redoing the deletion of a whole paragraph brings the paragraph back with its
+			// anchors. Those the document had meanwhile follow the text as in any edit: the rest of the
+			// undone edit can be beside a range that someone else made since.
+			const had = new Set(anchors.map((anchor) => anchor.name));
+			const restored = trs.some(isHistoryTransaction)
+				? collectAnchors(newState.doc, attr).filter((anchor) => !had.has(anchor.name))
+				: [];
+			if (!rebased && !anchors.length && !pasting) {
+				if (restored.length) markDocument(newState.doc, attr, oldState.doc);
+				return null;
+			}
 			const maps = stepMaps?.(trs) ?? trs.flatMap((tr) => tr.mapping.maps);
-			const mapped = mapAnchors(anchors, maps, rules);
-			const placed = pasting ? [...mapped, ...pastedCut(cut, trs, newState.doc, mapped)] : mapped;
+			const mapped = rebased?.placed ?? mapAnchors(anchors, maps, rules);
+			const placed = [
+				...mapped,
+				...restored,
+				...(pasting ? pastedCut(cut, trs, newState.doc, mapped) : []),
+			];
 			// The textblocks the steps changed take the anchors mapped into them; the others only take
 			// anchors they do not hold yet (105, 128, 140).
-			const changed = changedRanges(maps);
+			const changed = rebased?.changed ?? changedRanges(maps);
 			const touched = (from: number, to: number) =>
 				pasting || changed.some((range) => from <= range.to && to >= range.from);
 			const tr = storeAnchors(
@@ -324,13 +362,8 @@ export function anchorMappingPlugin(options: {
 			// A textblock that receives anchors which were not current stays not current: the
 			// model keeps its earlier anchors and the writer moves the markers by a text diff.
 			const names = staleNames(oldState.doc, attr);
-			const stale = new Set<number>();
-			for (const anchor of placed)
-				if (names.has(anchor.name)) {
-					const place = home(tr.doc, anchor);
-					if (place) stale.add(place.at);
-				}
-			markDocument(tr.doc, attr, oldState.doc, stale);
+			markDocument(tr.doc, attr, oldState.doc, holding(tr.doc, attr, names));
+			if (rebased) tr.setMeta('addToHistory', false);
 			const taken =
 				rules.paste === 'cut' && event(trs, 'cut') ? cutRanges(oldState, anchors, mapped) : null;
 			if (taken) tr.setMeta(key, { cut: taken });

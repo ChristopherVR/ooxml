@@ -1,5 +1,5 @@
 import type { Node, Schema } from 'prosemirror-model';
-import { Plugin } from 'prosemirror-state';
+import { Plugin, type Transaction } from 'prosemirror-state';
 import { SHARED_DOCUMENT } from './shared-document';
 import { isWordYjsRemoteTransaction, rememberYjsSyncKey, wordYjsPluginKey } from './yjs-commands';
 import type { CollabSession } from '../../collab/index';
@@ -69,6 +69,7 @@ export class WordYjsCollaboration {
 	private readonly roomFormat: ReturnType<typeof wordInlinePropertyCodec>;
 	private readonly undoManager: Y.UndoManager;
 	private destroyed = false;
+	private view: EditorView | undefined;
 	private readonly selectionKey = Symbol('word-undo-selection');
 	private previousSelection: ReturnType<typeof getRelativeSelection> | null = null;
 	private readonly ensureTextContainers = (transaction: Y.Transaction): void => {
@@ -225,6 +226,7 @@ export class WordYjsCollaboration {
 						isWordYjsRemoteTransaction(tr) ||
 						(!this.destroyed && this.session.canWrite()),
 					view: (view) => {
+						this.view = view;
 						const binding = ySyncPluginKey.getState(view.state)?.binding;
 						const unguard = binding
 							? guardDeletedNodeSelection(this.session.doc, view, binding)
@@ -250,6 +252,7 @@ export class WordYjsCollaboration {
 						);
 						return {
 							destroy: () => {
+								if (this.view === view) this.view = undefined;
 								unguard();
 								if (binding && originalVisibility)
 									binding._isDomSelectionInView = originalVisibility;
@@ -272,10 +275,23 @@ export class WordYjsCollaboration {
 		return this.session.resync();
 	}
 	undo(): boolean {
-		return !this.destroyed && this.session.canWrite() && this.undoManager.undo() !== null;
+		return this.stepHistory(() => this.undoManager.undo());
 	}
 	redo(): boolean {
-		return !this.destroyed && this.session.canWrite() && this.undoManager.redo() !== null;
+		return this.stepHistory(() => this.undoManager.redo());
+	}
+	/** Undoes or redoes, then lets the editor's plugins put right what others keep beside the text. */
+	private stepHistory(step: () => unknown): boolean {
+		if (this.destroyed || !this.session.canWrite()) return false;
+		const { view } = this;
+		const before = view?.state.doc;
+		if (step() === null) return false;
+		if (view && before && !view.isDestroyed)
+			for (const { spec } of view.state.plugins) {
+				const tr: Transaction | null | undefined = spec.afterRoomUndo?.(before, view.state);
+				if (tr) view.dispatch(tr);
+			}
+		return true;
 	}
 	stopCapturing(): void {
 		this.undoManager.stopCapturing();
