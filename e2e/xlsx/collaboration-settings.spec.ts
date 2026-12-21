@@ -93,3 +93,68 @@ for (const [host, guest] of [
 		}
 		expect(errors.flat()).toEqual([]);
 	});
+
+test('a sheet view is shown to its user only and its edits reach the others', async ({
+	context,
+}) => {
+	const room = `e2e-views-${Date.now().toString(36)}`;
+	const ada = await context.newPage();
+	const bob = await context.newPage();
+	const errors = [pageErrors(ada), pageErrors(bob)];
+	await openSample(ada, 'vanilla');
+	await startSharing(ada, 'Ada', room);
+	await newWorkbook(bob, 'react');
+	await startSharing(bob, 'Bob', room);
+	await expect.poll(() => people(bob)).toBe(2);
+	await expect(part(bob, 'sheet-tabs')).toContainText('Sales');
+
+	const views = (page: Page) =>
+		editor(page).evaluate((node) => {
+			const sheet = (
+				node as unknown as {
+					workbook: {
+						sheets: {
+							namedSheetViews?: { id: string; name: string }[];
+							activeNamedView?: { id: string };
+						}[];
+					};
+				}
+			).workbook.sheets[0]!;
+			const list = sheet.namedSheetViews ?? [];
+			return {
+				names: list.map((view) => view.name),
+				shown: list.find((view) => view.id === sheet.activeNamedView?.id)?.name,
+			};
+		});
+
+	await command(ada, 'View', 'view.sheet-view');
+	const dialog = editor(ada).locator('[data-dialog="sheet-view"]');
+	await dialog.getByRole('button', { name: 'Add...', exact: true }).click();
+	const naming = editor(ada).locator('[data-dialog="sheet-view-name"]');
+	await naming.getByRole('textbox').fill('Mine');
+	await naming.getByRole('button', { name: 'OK', exact: true }).click();
+	await dialog.getByRole('button', { name: 'Show', exact: true }).click();
+	await expect.poll(() => views(ada)).toEqual({ names: ['Mine'], shown: 'Mine' });
+	await expect.poll(async () => (await views(bob)).names).toEqual(['Mine']);
+	expect((await views(bob)).shown).toBeUndefined();
+
+	await goToCell(ada, 'K30');
+	await ada.keyboard.type('from the view');
+	await ada.keyboard.press('Enter');
+	const value = (page: Page) =>
+		editor(page).evaluate(
+			(node) =>
+				(
+					node as unknown as {
+						workbook: { sheets: { rows: Map<number, Map<number, { value: unknown }>> }[] };
+					}
+				).workbook.sheets[0]!.rows.get(29)?.get(10)?.value,
+		);
+	await expect.poll(() => value(bob)).toBe('from the view');
+	await goToCell(bob, 'K30');
+	await bob.keyboard.type('from Default');
+	await bob.keyboard.press('Enter');
+	await expect.poll(() => value(ada)).toBe('from Default');
+	expect((await views(ada)).shown).toBe('Mine');
+	expect(errors.flat()).toEqual([]);
+});

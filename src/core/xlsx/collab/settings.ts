@@ -17,7 +17,6 @@
 import type * as Y from 'yjs';
 import type {
 	AutoFilter,
-	NamedSheetView,
 	PageSetup,
 	PrintOptions,
 	SheetProtection,
@@ -27,16 +26,17 @@ import type {
 import type { SortState } from '../model-sort';
 import { isRange, isText } from './part-specs';
 import { isRecord, jsonEqual, setIfChanged } from './schema';
-
-const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
-const isNum = (v: unknown, min = 0, max = 1e9): v is number =>
-	typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
-const isInt = (v: unknown, max: number): v is number => isNum(v, 0, max) && Number.isInteger(v);
-const optional = (v: unknown, check: (v: unknown) => boolean): boolean =>
-	v === undefined || check(v);
-/** Plain JSON no larger than `max` characters. */
-const small = (v: unknown, max: number): boolean => JSON.stringify(v).length <= max;
+import {
+	clone,
+	isBool,
+	isColumns,
+	isInt,
+	isNum,
+	optional,
+	small,
+	type Setting,
+} from './setting-checks';
+import { SHEET_VIEWS } from './view-settings';
 
 /** A copy of the sheet's view with `name` set (absent when undefined); views are replaced. */
 function setView<K extends keyof SheetView>(sheet: Worksheet, name: K, value: unknown): void {
@@ -110,12 +110,6 @@ function encodeFilter(filter: AutoFilter): AutoFilter {
 	for (const column of out.columns ?? []) delete column.sourceXml;
 	return out;
 }
-
-const isColumns = (columns: unknown): boolean =>
-	Array.isArray(columns) &&
-	columns.length <= 16_384 &&
-	columns.every((c) => isRecord(c) && isInt(c.offset, 16_383) && c.sourceXml === undefined) &&
-	small(columns, 4_194_304);
 
 function decodeFilter(raw: unknown, local: AutoFilter | undefined): AutoFilter | undefined {
 	if (!isRecord(raw) || !isRange(raw.range) || !optional(raw.sortState, isSort)) return undefined;
@@ -207,16 +201,6 @@ const isProtection = (raw: unknown): raw is SheetProtection =>
 			Array.isArray(v) && v.length <= 32 && v.every((a) => isText(a, 64) && /^[A-Za-z]+$/.test(a)),
 	);
 
-interface Setting {
-	key: string;
-	read: (sheet: Worksheet) => unknown;
-	/** The local value of a shared entry; undefined refuses it. */
-	decode: (raw: unknown, sheet: Worksheet) => unknown;
-	put: (sheet: Worksheet, value: unknown) => void;
-	/** An absent value says nothing (an older room, a sheet that never had one): keep both sides. */
-	additive?: true;
-}
-
 /** An optional sheet field shared as a plain copy. */
 const field = <K extends 'sortState' | 'pageSetup' | 'printOptions' | 'protection'>(
 	key: string,
@@ -231,80 +215,6 @@ const field = <K extends 'sortState' | 'pageSetup' | 'printOptions' | 'protectio
 		else sheet[name] = value as Worksheet[K];
 	},
 });
-
-const isViewSort = (raw: unknown): boolean =>
-	isRecord(raw) &&
-	optional(raw.caseSensitive, isBool) &&
-	Array.isArray(raw.levels) &&
-	raw.levels.length > 0 &&
-	raw.levels.length <= 64 &&
-	raw.levels.every(
-		(level) =>
-			isRecord(level) &&
-			isInt(level.offset, 16_383) &&
-			optional(level.descending, isBool) &&
-			optional(level.customList, (v) => isText(v, 8192)),
-	);
-
-const isViews = (raw: unknown): raw is NamedSheetView[] =>
-	Array.isArray(raw) &&
-	raw.length <= 256 &&
-	new Set(raw.map((view) => isRecord(view) && view.id)).size === raw.length &&
-	small(raw, 8_388_608) &&
-	raw.every(
-		(view) =>
-			isRecord(view) &&
-			isText(view.id, 64) &&
-			!!view.id &&
-			isText(view.name, 255) &&
-			!!view.name &&
-			Array.isArray(view.filters) &&
-			view.filters.length <= 4096 &&
-			view.filters.every(
-				(filter) =>
-					isRecord(filter) &&
-					isText(filter.id, 64) &&
-					(filter.tableId === undefined ? isRange(filter.range) : isInt(filter.tableId, 2 ** 31)) &&
-					isColumns(filter.columns) &&
-					optional(filter.sort, isViewSort),
-			),
-	);
-
-/** The view as shared: its criteria, without the XML of the file it came from. */
-const sharedView = ({ id, name, filters }: NamedSheetView) =>
-	clone({
-		id,
-		name,
-		filters: filters?.map((filter) => ({
-			...filter,
-			columns: filter.columns.map(({ sourceXml: _xml, ...column }) => column),
-		})),
-	});
-
-const viewsLocked = (sheet: Worksheet) => sheet.preserved.has('source:lockedSheetViews');
-
-const SHEET_VIEWS: Setting = {
-	key: 'views',
-	additive: true,
-	read: (sheet) =>
-		viewsLocked(sheet)
-			? undefined
-			: sheet.namedSheetViews?.filter((view) => view.filters).map(sharedView),
-	decode: (raw) => (isViews(raw) ? raw.map(sharedView) : undefined),
-	put: (sheet, value) => {
-		if (viewsLocked(sheet)) return;
-		const local = sheet.namedSheetViews ?? [];
-		const views = value as NamedSheetView[];
-		sheet.namedSheetViews = [
-			...views.map((view) => {
-				const own = local.find(({ id }) => id === view.id);
-				return own && jsonEqual(sharedView(own), view) ? own : view;
-			}),
-			...local.filter((own) => !own.filters && !views.some(({ id }) => id === own.id)),
-		];
-		sheet.namedViewsChanged = true;
-	},
-};
 
 const SETTINGS: readonly Setting[] = [
 	{

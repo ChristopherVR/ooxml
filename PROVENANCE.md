@@ -108,6 +108,9 @@ Source repository: ChristopherVR/ooxml, commit `823fdfb30`.
 `src/core/pptx/core/utils/glb-import.ts` and its tests moved to `src/core/drawingml`.
 The default scene writer and relationship constants from the adjacent `model3d-writing.ts`
 moved to `src/core/drawingml/model3d.ts`; the PowerPoint exports remain available.
+The measured extrusion directions of `src/ui/src/pptx/render/visual-3d-panel-depth-skew-map.ts`
+(commit `4db618526a`) moved unchanged to `src/core/drawingml/panel-depth-skew.ts`; that module
+re-exports them.
 Office file admission and metadata from `src/ui/src/pptx/web-components/ribbon-local-object.ts`
 moved to `src/core/opc/embeddable-office-package.ts`.
 The file picker and PNG fallback moved to `src/ui/src/form/local-model-object.ts`.
