@@ -1,6 +1,6 @@
-// The readers `run-properties-data.ts` checks pasted JSON with: each returns the value when it is
+// The readers `ui/run-properties-data.ts` checks pasted JSON with: each returns the value when it is
 // what the field may hold, and undefined otherwise.
-import { parseXml } from '../xml';
+import { parseXml } from './xml';
 
 /** A field's value as it may be kept, or undefined when it is not one. */
 export type Reader = (value: unknown) => unknown;

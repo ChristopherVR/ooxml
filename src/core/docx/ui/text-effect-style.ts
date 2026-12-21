@@ -1,5 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type { TextRun } from '../model';
+import { checkedTextEffects } from '../text-effect-data';
 import { isEffectOff, resolveTextEffectColor } from '../text-effect-color';
 import type { TextEffectColor } from '../text-effects';
 import type { ThemeCatalog } from '../theme-model';
@@ -61,15 +62,14 @@ const FIGURES: Record<string, string> = {
 export function typographyStyle(
 	run: Pick<TextRun, 'numSpacing' | 'numForm' | 'stylisticSets' | 'contextualAlternates'>,
 ): string[] {
+	const { numSpacing, numForm, stylisticSets, contextualAlternates } = checkedTextEffects(run);
 	const css: string[] = [];
-	const figures = [run.numSpacing, run.numForm]
-		.map((value) => FIGURES[value ?? ''])
-		.filter(Boolean);
+	const figures = [numSpacing, numForm].map((value) => FIGURES[value ?? '']).filter(Boolean);
 	if (figures.length) css.push(`font-variant-numeric:${figures.join(' ')}`);
-	const features = (run.stylisticSets ?? [])
+	const features = (stylisticSets ?? [])
 		.filter((set) => Number.isInteger(set.id))
 		.map((set) => `"ss${String(set.id).padStart(2, '0')}" ${+set.on}`);
-	if (run.contextualAlternates !== undefined) features.push(`"calt" ${+run.contextualAlternates}`);
+	if (contextualAlternates !== undefined) features.push(`"calt" ${+contextualAlternates}`);
 	if (features.length) css.push(`font-feature-settings:${features.join(',')}`);
 	return css;
 }
@@ -105,8 +105,9 @@ export function textEffectStyle(
 	if (run.emboss) shadows.push('-1.28px -1.28px 0 #000000', '1.28px 1.28px 0 #999999');
 	else if (run.imprint) shadows.push('1.28px 1.28px 0 #000000', '-1.28px -1.28px 0 #999999');
 	else if (run.shadow) shadows.push('0.0417em 0.0417em 0 #c0c0c0');
-	shadows.push(...w14Shadows(run, theme));
+	const effects = checkedTextEffects(run);
+	shadows.push(...w14Shadows(effects, theme));
 	if (shadows.length) css.push(`text-shadow:${shadows.join(',')}`);
-	css.push(...w14Paint(run, theme));
+	css.push(...w14Paint(effects, theme));
 	return css.join(';');
 }

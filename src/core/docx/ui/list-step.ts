@@ -46,9 +46,10 @@ function changeEntries(
 	current: unknown,
 	value: unknown,
 	own: ReadonlySet<string>,
-): string {
+): unknown {
 	const [before, now] = [textsOf(base), textsOf(current)];
 	const [lists, target] = [entryLists(current) ?? {}, entryLists(value) ?? {}];
+	if ('' in lists !== '' in target) return value;
 	const changed: Lists = {};
 	for (const name of new Set([...Object.keys(lists), ...Object.keys(target)])) {
 		const wanted = new Map((target[name] ?? []).map((entry) => [entry.id, entry]));

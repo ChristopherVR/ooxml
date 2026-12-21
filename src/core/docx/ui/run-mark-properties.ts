@@ -1,4 +1,5 @@
 import type { TextRun } from '../model';
+import { checkedTextEffects } from '../text-effect-data';
 import type { Node as ProseMirrorNode, Mark } from 'prosemirror-model';
 import { explicitOffFields } from './run-extra-mark';
 import { commentIdsFromMarks } from './comment-anchors';
@@ -72,7 +73,9 @@ export function applyMarkFormatting(run: TextRun, child: ProseMirrorNode): void 
 	if (characterStyle?.attrs.id) run.style = String(characterStyle.attrs.id);
 	const extra = propertyOfMark(child, 'runProperties');
 	if (extra?.attrs.props)
-		for (const [key, value] of Object.entries(structuredClone(extra.attrs.props) as TextRun)) {
+		for (const [key, value] of Object.entries(
+			structuredClone(checkedTextEffects(extra.attrs.props as TextRun)),
+		)) {
 			// An explicit off never overrides a mark the user applied (bold on text that was unbolded).
 			const field = key as keyof TextRun;
 			if (key === 'revision' && run.revision) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultWordTheme } from '../default-theme';
 import { layoutTextEffects } from '../layout/text-effects';
-import { textEffectColorCss, textEffectStyle } from './text-effect-style';
+import { textEffectColorCss, textEffectStyle, typographyStyle } from './text-effect-style';
 
 const theme = {
 	...defaultWordTheme(),
@@ -57,4 +57,18 @@ describe('text effect colours', () => {
 		).toEqual({ textGlow: { rad: 5, color: { srgb: '12AB34', alpha: 60000 } } });
 		expect(layoutTextEffects({ textFill: { custom: true } }, theme)).toBeUndefined();
 	});
+});
+
+it('draws nothing for effects a collaborator shared that are none', () => {
+	for (const effects of [
+		{ stylisticSets: 5 },
+		{ stylisticSets: [null] },
+		{ textFill: 5 },
+		{ textFill: { color: { srgb: 'red' } } },
+		{ textShadow: null, textGlow: 5, textOutline: 'x' },
+		{ textGlow: { rad: 'big' } },
+	]) {
+		expect(typographyStyle(effects as never)).toEqual([]);
+		expect(textEffectStyle(effects as never)).toBe('');
+	}
 });

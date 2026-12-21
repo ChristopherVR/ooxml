@@ -257,3 +257,54 @@ describe('text effects written to a file', () => {
 		expect(await xmlOf(await save(model))).toContain('w14:sx="100000"');
 	});
 });
+
+describe('text effects a collaborator shared', () => {
+	const save = async (effects: Record<string, unknown>) => {
+		const model = createDocument();
+		model.blocks = [
+			{ type: 'paragraph', id: 'p', runs: [{ text: 'a', ...effects } as unknown as TextRun] },
+		];
+		return xmlOf(await saveDocx(model));
+	};
+
+	it.each([
+		{ stylisticSets: 5 },
+		{ stylisticSets: [null] },
+		{ stylisticSets: [{ id: 'x', on: 1 }] },
+		{ textFill: 5 },
+		{ textFill: null },
+		{ textFill: { color: { srgb: 'red' } } },
+		{ textFill: { color: { srgb: 5 } } },
+		{ textGlow: { rad: 'big' } },
+		{ textShadow: [] },
+		{ textOutline: { widthEmu: {} } },
+		{ contextualAlternates: 'yes' },
+	])('are left out where they are none: %j', async (effects) => {
+		expect(await save(effects)).not.toContain('w14:');
+	});
+
+	it('keep what is valid beside what is not', async () => {
+		const xml = await save({
+			stylisticSets: [null, { id: 3, on: true }],
+			textGlow: { rad: 12700, color: { srgb: '00FF00', tint: 'x' }, sides: 5 },
+		});
+		expect(xml).toContain('<w14:glow w14:rad="12700"><w14:srgbClr w14:val="00FF00"/></w14:glow>');
+		expect(xml).toContain('<w14:stylisticSets><w14:styleSet w14:id="3" w14:val="1"/>');
+	});
+});
+
+it('writes the effects before the record of a tracked formatting change, which is last', async () => {
+	const { model } = await open(
+		`<w:b/><w14:numForm w14:val="lining"/><w:rPrChange w:id="1" w:author="A"><w:rPr/></w:rPrChange>`,
+	);
+	const run = firstRun(model);
+	run.textGlow = { rad: 12700, color: { srgb: '00ff00' } };
+	run.ligatures = 'standard';
+	const xml = await xmlOf(await saveDocx(model));
+	const at = (name: string) => xml.indexOf(`<${name}`);
+	expect(at('w:b/')).toBeGreaterThan(-1);
+	expect(at('w14:glow')).toBeGreaterThan(at('w:b/'));
+	expect(at('w14:ligatures')).toBeGreaterThan(at('w14:glow'));
+	expect(at('w14:numForm')).toBeGreaterThan(at('w14:ligatures'));
+	expect(at('w:rPrChange')).toBeGreaterThan(at('w14:numForm'));
+});

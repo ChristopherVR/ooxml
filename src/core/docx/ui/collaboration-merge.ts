@@ -32,7 +32,8 @@ export function mergeEntries(base: Entry[], theirs: Entry[], mine: Entry[]): Ent
 function mergeAttribute(base: unknown, theirs: unknown, mine: unknown): unknown {
 	if (theirs === base || mine === theirs) return mine;
 	const [from, other, own] = [lists(base), lists(theirs), lists(mine)];
-	if (!other || !own) return mine;
+	// A bare list and named ones are never two versions of the same.
+	if (!other || !own || '' in other !== '' in own) return mine;
 	const merged: Record<string, Entry[]> = {};
 	for (const key of new Set([...Object.keys(other), ...Object.keys(own)]))
 		merged[key] = mergeEntries(from?.[key] ?? [], other[key] ?? [], own[key] ?? []);

@@ -2,6 +2,7 @@
 import { keptAlternates } from './alternate-text';
 import { writeRuby } from './ruby';
 import { orderChildren, RPR_ORDER } from './element-order';
+import { checkedTextEffects } from './text-effect-data';
 import { writeTextEffects } from './text-effects';
 import type { ParagraphStyleCatalog, TextRun } from './model';
 import { first, importElement, makeW, type XmlDocument, type XmlElement, WORD_NS } from './xml';
@@ -134,8 +135,8 @@ export function setRunProperties(
 	}
 	setExtendedRunProperties(doc, props, run, changed);
 	orderChildren(props, RPR_ORDER);
-	// w14:* run properties (MS-DOCX CT_RPr) come after the ECMA-376 w:* sequence.
-	writeTextEffects(doc, props, run, changed);
+	// w14:* run properties (MS-DOCX 2.2.1) come after those of ECMA-376, but before `w:rPrChange`.
+	writeTextEffects(doc, props, checkedTextEffects(run), changed);
 	if (!props.childNodes.length && !props.attributes.length) runNode.removeChild(props);
 }
 

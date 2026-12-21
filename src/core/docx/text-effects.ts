@@ -5,13 +5,16 @@ import { declareIgnorableExtension, WORD_2010_NS } from './ligatures';
 import type { TextRun } from './model';
 import { parseInteger, parseOnOff } from './simple-types';
 import { first } from '../xml/index';
-import { elements, type XmlDocument, type XmlElement } from './xml';
+import { elements, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 export const MAX_STYLISTIC_SET = 20;
 
 type Modifier = 'alpha' | 'tint' | 'shade' | `${'hue' | 'sat' | 'lum'}${'' | 'Mod' | 'Off'}`;
 /** The colour modifiers `w14` allows, as DrawingML names them. */
 export const EFFECT_COLOR_MODIFIER = /^(alpha|tint|shade|(hue|sat|lum)(Mod|Off)?)$/;
+
+/** The theme colours an effect can name (`ST_SchemeColorVal`). */
+export const SCHEME_COLOR = /^(?:(?:bg|tx|lt|dk)[12]|accent[1-6]|hlink|folHlink|phClr)$/;
 
 /**
  * The colour of an effect: an RGB value or a theme colour. Its modifiers are in 1000ths of a
@@ -44,12 +47,12 @@ function colored(parent: XmlElement): Effect {
 	const node = child(parent, 'srgbClr') ?? child(parent, 'schemeClr');
 	const value = attribute(node);
 	const srgb = node?.localName === 'srgbClr';
-	if (!node || !(srgb ? /^[0-9a-f]{6}$/i : /^\w+$/).test(value)) return {};
+	if (!node || !(srgb ? /^[0-9a-f]{6}$/i : SCHEME_COLOR).test(value)) return {};
 	const color: Values = { [srgb ? 'srgb' : 'scheme']: value };
 	for (const modifier of elements(node)) {
 		const name = modifier.localName;
 		if (EFFECT_COLOR_MODIFIER.test(name) && attribute(modifier))
-			color[name] = measure(modifier, 'val', 0, name === 'alpha' ? 1e5 : 1e6, -1e6);
+			color[name] = measure(modifier, 'val', 0, ...(name === 'alpha' ? [1e5, 0] : [1e6, -1e6]));
 	}
 	return { color };
 }
@@ -208,10 +211,13 @@ export function writeTextEffects(
 		}
 	}
 	if (!prefix) return;
+	// The record of a tracked formatting change ends the properties (ECMA-376 `EG_RPrContent`).
+	const change = first(props, 'rPrChange', WORD_NS);
 	const rank = (node: XmlElement) =>
 		(FIELDS.findIndex(([name]) => name === node.localName) + 99) % 99;
 	for (const node of elements(props)
 		.filter((item) => item.namespaceURI === WORD_2010_NS)
 		.sort((a, b) => rank(a) - rank(b)))
-		props.appendChild(node);
+		if (change) props.insertBefore(node, change);
+		else props.appendChild(node);
 }

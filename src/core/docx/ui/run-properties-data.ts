@@ -16,9 +16,7 @@ import {
 	isStTheme,
 	isStThemeColor,
 } from '../generated/wml-simple-types';
-import { isLigatures } from '../ligatures';
 import type { TextRun } from '../model';
-import { isNumberForm, isNumberSpacing } from '../number-typography';
 import { isWordUnderlineStyle } from '../underline';
 import { controlFromValue } from './content-control-spans';
 import {
@@ -35,8 +33,8 @@ import {
 	within,
 	xml,
 	type Reader,
-} from './data-readers';
-import { TEXT_EFFECT_FIELDS } from './text-effect-data';
+} from '../data-readers';
+import { TEXT_EFFECT_FIELDS } from '../text-effect-data';
 
 const MAX_DATA = 4 * 1024 * 1024;
 
@@ -117,9 +115,6 @@ const FIELDS: { readonly [K in keyof TextRun]?: Reader } = {
 		combineBrackets: when(isStCombineBrackets),
 		...each(['combine', 'vert', 'vertCompress'], flag),
 	}),
-	ligatures: when(isLigatures),
-	numSpacing: when(isNumberSpacing),
-	numForm: when(isNumberForm),
 	...TEXT_EFFECT_FIELDS,
 	textScene3d: object(
 		{
