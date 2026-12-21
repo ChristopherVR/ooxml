@@ -41,11 +41,7 @@ function record(
 	const tag = control.tag;
 	if (tag === undefined || reader.values.has(tag)) return;
 	if (reader.options.prefix !== undefined && !tag.startsWith(reader.options.prefix)) return;
-	if (control.showingPlaceholder) {
-		reader.values.set(tag, '');
-		return;
-	}
-	const state = stateValue(control, text());
+	const state = control.showingPlaceholder ? '' : stateValue(control, text());
 	reader.values.set(tag, state ?? (reader.options.as === 'html' ? html() : text()));
 }
 

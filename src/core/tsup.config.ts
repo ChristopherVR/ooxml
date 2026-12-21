@@ -386,6 +386,7 @@ const {
 	'automation/add-ins/index': addIns,
 	'drawingml/index': drawingml,
 	'docx/mail-merge/index': mailMerge,
+	'docx/content-controls/index': contentControls,
 	'docx/ui/index': wordUi,
 	'collab/index': collab,
 	'collab/light/index': collabLight,
@@ -530,6 +531,15 @@ const configs: Options[] = [
 		splitting: true,
 		esbuildOptions(options) {
 			options.chunkNames = 'chunks/root/[name]-[hash]';
+		},
+	},
+	{
+		...shared,
+		entry: { 'docx/content-controls/index': contentControls },
+		format: ['esm'],
+		splitting: false,
+		esbuildOptions(options) {
+			options.minifySyntax = true;
 		},
 	},
 	{

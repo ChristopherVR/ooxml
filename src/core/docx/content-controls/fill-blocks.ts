@@ -12,7 +12,7 @@ import {
 	filled,
 	isOptional,
 	lookup,
-	repeatsOf,
+	recordsOf,
 	report,
 	type FillEnvironment,
 	type Scope,
@@ -36,6 +36,13 @@ export function refusal(control: ContentControl, env: FillEnvironment): string |
 	if (!TEXT_KINDS.has(control.kind) && !STATE_KINDS.has(control.kind))
 		return `a ${control.kind} control is not filled with a value`;
 	return undefined;
+}
+
+/** Changes every run of a value, as runs and as paragraphs. */
+function mapRuns(content: ValueContent, fn: (run: TextRun) => TextRun): void {
+	content.runs = content.runs.map(fn);
+	for (const block of content.blocks)
+		if (block.type === 'paragraph') block.runs = block.runs.map(fn);
 }
 
 /**
@@ -64,10 +71,8 @@ function controlContent(
 		if (typeof change === 'string') return change;
 		next = filled(change.control);
 		content = valueContent(change.text, false, paragraphs, valueEnv);
-		if (change.font) for (const run of content.runs) run.fontFamily = change.font;
-		for (const block of content.blocks)
-			if (block.type === 'paragraph' && change.font)
-				block.runs = block.runs.map((run) => ({ ...run, fontFamily: change.font! }));
+		const { font } = change;
+		if (font) mapRuns(content, (run) => ({ ...run, fontFamily: font }));
 	} else {
 		const html = env.htmlTags.has(tag);
 		content = valueContent(value, html, paragraphs, {
@@ -77,10 +82,7 @@ function controlContent(
 		if (html && control.kind === 'text') {
 			// A plain text control holds text only: the HTML gives it its text.
 			const base = content.runs[0];
-			content.runs = content.runs.map((run) => textRun(base, run.text));
-			for (const block of content.blocks)
-				if (block.type === 'paragraph')
-					block.runs = block.runs.map((run) => textRun(base, run.text));
+			mapRuns(content, (run) => textRun(base, run.text));
 			note = 'a plain text control takes text: the HTML was read as its text';
 		}
 		// An empty value clears a date's day too.
@@ -213,10 +215,7 @@ export function fillBlocks(
 		const control = group.control;
 		// The copies an earlier fill made of a repeated control follow it: the new records replace them.
 		if (control && repeated !== undefined && control.tag === repeated) continue;
-		repeated =
-			control?.kind !== 'repeatingSectionItem' && repeatsOf(control?.tag, env)
-				? control?.tag
-				: undefined;
+		repeated = control && recordsOf(control, env) ? control.tag : undefined;
 		if (!control) {
 			for (const block of group.items) {
 				if (block.type === 'paragraph') output.push(fillParagraph(block, scope, env));
@@ -242,7 +241,7 @@ function fillControl(
 ): Block[] {
 	const tag = control.tag;
 	if (tag !== undefined) env.seen.add(tag);
-	const records = control.kind === 'repeatingSectionItem' ? undefined : repeatsOf(tag, env);
+	const records = recordsOf(control, env);
 	if (records) return repeatBlocks(control, blocks, depth, records, scope, env, cell);
 	const value = tag === undefined ? undefined : lookup(tag, scope, env);
 	const output =
@@ -250,11 +249,9 @@ function fillControl(
 		fillBlocks(blocks, depth + 1, scope, env, cell);
 	if (!isOptional(tag, env)) return output;
 	const own = value !== undefined && value.replace(/ |&nbsp;/g, ' ').trim() !== '';
-	if (own || anyControlShowsValue(output, control.id)) {
-		report(env, tag, 'kept', scope);
-		return output;
-	}
-	report(env, tag, 'removed', scope);
+	const shows = own || anyControlShowsValue(output, control.id);
+	report(env, tag, shows ? 'kept' : 'removed', scope);
+	if (shows) return output;
 	env.removed++;
 	return [];
 }

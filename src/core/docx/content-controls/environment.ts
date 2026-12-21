@@ -85,6 +85,10 @@ export const repeatsOf = (tag: string | undefined, env: FillEnvironment) =>
 		? (env.data.repeat[tag] ?? [])
 		: undefined;
 
+/** The records that repeat what `control` holds; an item is repeated by its section only. */
+export const recordsOf = (control: ContentControl, env: FillEnvironment) =>
+	control.kind === 'repeatingSectionItem' ? undefined : repeatsOf(control.tag, env);
+
 export const isOptional = (tag: string | undefined, env: FillEnvironment): tag is string =>
 	Boolean(tag && env.options.optionalSuffix && tag.endsWith(env.options.optionalSuffix));
 

@@ -14,6 +14,7 @@ import {
 	copyKey,
 	isOptional,
 	lookup,
+	recordsOf,
 	repeatsOf,
 	report,
 	type FillEnvironment,
@@ -131,7 +132,7 @@ function fillRows(
 		if (control) {
 			const tag = control.tag;
 			if (tag !== undefined) env.seen.add(tag);
-			const records = control.kind === 'repeatingSectionItem' ? undefined : repeatsOf(tag, env);
+			const records = recordsOf(control, env);
 			if (records && fill.nested)
 				report(env, tag!, 'skipped', scope, {
 					reason: 'the rows of a table nested in a cell are not repeated',
