@@ -34,6 +34,7 @@ import { pageLayoutCommands } from 'ooxml-core/xlsx/ui';
 import { pageBreakCommands } from 'ooxml-core/xlsx/ui';
 import { reviewCommands } from './review';
 import { styleCommands } from './styles';
+import { connectionsPaneCommand } from './connections';
 import { viewCommands } from './view';
 import { chartAreaCommand, chartSeriesCommand } from './chart-format';
 import { chartFormatTabCommands } from './chart-format-tab';
@@ -69,6 +70,7 @@ export function allCommands(): Command[] {
 		...formulaCommands(),
 		...dataCommands(),
 		...connectionCommands(),
+		connectionsPaneCommand(),
 		...whatIfCommands(),
 		...reviewCommands(),
 		...viewCommands(),

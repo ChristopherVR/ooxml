@@ -1,6 +1,7 @@
-// Data > Get Data > From Text/CSV and From Workbook: a file the user picks becomes a new sheet
+// Data > Get Data. From Text/CSV and From Workbook: a file the user picks becomes a new sheet
 // holding a table. Reuses the CSV and workbook loaders; formulas, macros and links in the file are
-// not imported.
+// not imported. The other sources come from the host's `dataSources.getData` provider.
+import type { GetDataSourceKind } from 'ooxml-core/embedding';
 import type { GetDataResult } from 'ooxml-core/xlsx/load';
 import { target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
@@ -8,6 +9,13 @@ import { pickFile } from '../file-commands';
 import { csvImportOptions } from '../csv-preferences';
 import { field, select } from './fields';
 import { showDialog } from './frame';
+import { callProvider } from './provider-call';
+
+export interface GetDataProps {
+	kind?: 'text' | 'workbook' | GetDataSourceKind;
+}
+
+type Target = NonNullable<ReturnType<typeof target>>;
 
 const ACCEPT = { text: '.csv,.tsv,.txt', workbook: '.xlsx,.xlsm,.xlsb,.xls' } as const;
 
@@ -38,13 +46,55 @@ function showConversionWarnings(ctx: EditorContext, warnings: readonly string[])
 	});
 }
 
-export async function openGetData(
-	ctx: EditorContext,
-	props: { kind?: 'text' | 'workbook' },
-): Promise<undefined> {
+/** The host shows its own picker here, so it gets longer than a refresh. */
+const HOST_PICKER_TIMEOUT_MS = 15 * 60_000;
+
+function showLoaded(ctx: EditorContext, t: Target, result: GetDataResult, name: string): void {
+	t.session.workbook.activeSheet = result.sheet;
+	ctx.setActiveSheet(result.sheet);
+	ctx.toast(
+		ctx.t(
+			result.truncated ? 'Loaded {name}; some data was cut to fit the limits.' : 'Loaded {name}.',
+			{ name },
+		),
+		result.truncated ? 'warning' : 'info',
+	);
+}
+
+/** From Web, From Database and From Other Sources: the host reads the source. */
+async function openHostSource(ctx: EditorContext, kind: GetDataSourceKind): Promise<undefined> {
+	const t = target(ctx);
+	const provider = ctx.dataSources?.()?.getData;
+	if (!t || !provider?.kinds.includes(kind)) return undefined;
+	try {
+		const { importHostTable } = await import('ooxml-core/xlsx/load');
+		const { REFRESH_MAX_COLUMNS, REFRESH_MAX_ROWS } = await import('ooxml-core/xlsx/links');
+		const data = await callProvider(
+			(signal) =>
+				provider.load({
+					kind,
+					maxRows: REFRESH_MAX_ROWS,
+					maxColumns: REFRESH_MAX_COLUMNS,
+					signal,
+				}),
+			HOST_PICKER_TIMEOUT_MS,
+		);
+		// The user cancelled, or another workbook was opened while the host was reading.
+		if (!data || ctx.session() !== t.session) return undefined;
+		if (ctx.readOnly()) throw new Error('This workbook is read only.');
+		const result = importHostTable(t.session, data);
+		showLoaded(ctx, t, result, t.workbook.sheets[result.sheet]?.name ?? '');
+	} catch (error) {
+		ctx.toast(ctx.t(error instanceof Error ? error.message : String(error)), 'warning');
+	}
+	return undefined;
+}
+
+export async function openGetData(ctx: EditorContext, props: GetDataProps): Promise<undefined> {
 	const t = target(ctx);
 	if (!t) return undefined;
 	const kind = props.kind ?? 'text';
+	if (kind !== 'text' && kind !== 'workbook') return openHostSource(ctx, kind);
 	const file = await pickFile(ctx.root, ACCEPT[kind]);
 	if (!file) return undefined;
 	try {
@@ -78,17 +128,7 @@ export async function openGetData(
 			source,
 			sheet === undefined ? {} : { sheet },
 		);
-		t.session.workbook.activeSheet = result.sheet;
-		ctx.setActiveSheet(result.sheet);
-		ctx.toast(
-			ctx.t(
-				result.truncated ? 'Loaded {name}; some data was cut to fit the limits.' : 'Loaded {name}.',
-				{
-					name: file.name,
-				},
-			),
-			result.truncated ? 'warning' : 'info',
-		);
+		showLoaded(ctx, t, result, file.name);
 		if (source.format === 'csv' && source.warnings.length)
 			showConversionWarnings(ctx, source.warnings);
 	} catch (error) {

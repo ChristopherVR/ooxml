@@ -30,6 +30,7 @@ import {
 import { createRibbon, type Ribbon } from './ribbon/ribbon';
 import { createCommentsPaneSlot } from './comments-pane-slot';
 import { createAccessibilityPaneSlot } from './accessibility-pane-slot';
+import { createConnectionsPaneSlot } from './connections-pane-slot';
 import { createPivotFieldsPaneSlot } from './pivot-fields-pane-slot';
 import { createRibbonActions } from './ribbon-actions';
 import { el } from './ribbon/controls';
@@ -259,6 +260,7 @@ export function buildShell(core: EditorCore): Shell {
 	const selectionPane = createSelectionPane(ctx);
 	const commentsPane = createCommentsPaneSlot(ctx);
 	const accessibilityPane = createAccessibilityPaneSlot(ctx);
+	const connectionsPane = createConnectionsPaneSlot(ctx);
 	const pivotPane = createPivotFieldsPaneSlot(ctx);
 	const smartArt = createSmartArtController(ctx);
 	const canvasRow = el(doc, 'div', 'xve-canvas-row');
@@ -276,6 +278,7 @@ export function buildShell(core: EditorCore): Shell {
 		selectionPane.element,
 		commentsPane.element,
 		accessibilityPane.element,
+		connectionsPane.element,
 		pivotPane.element,
 	);
 	const chartPanes = registerChartPanes(ctx, workspace, smartArt.element);
@@ -320,6 +323,7 @@ export function buildShell(core: EditorCore): Shell {
 			selectionPane.element,
 			commentsPane.element,
 			accessibilityPane.element,
+			connectionsPane.element,
 			pivotPane.element,
 			statusBar.element,
 		].filter((region) => region.getClientRects().length);
@@ -395,6 +399,7 @@ export function buildShell(core: EditorCore): Shell {
 			selectionPane.refresh();
 			commentsPane.refresh();
 			accessibilityPane.refresh();
+			connectionsPane.refresh();
 			pivotPane.refresh();
 			titleBar.setFileName(core.fileName);
 			if (core.dirty.dirty && saveState !== 'dirty' && saveState !== 'saving')

@@ -3,7 +3,7 @@ import { csvToWorkbook } from '../load/csv';
 import { createEditSession } from '../edit/session';
 import { createWorkbook } from '../workbook';
 import { getCell } from '../cells';
-import { GetDataError, importAsTable } from './get-data';
+import { GetDataError, importAsTable, importHostTable } from './get-data';
 
 describe('Get Data into a new sheet', () => {
 	it('imports a CSV as a table on a new sheet and undoes in one step', () => {
@@ -42,6 +42,47 @@ describe('Get Data into a new sheet', () => {
 	it('refuses an empty file', () => {
 		const s = createEditSession(createWorkbook());
 		expect(() => importAsTable(s, createWorkbook())).toThrow(GetDataError);
+	});
+});
+
+describe('Get Data from a host', () => {
+	it('adds the returned rows as a table of plain values and undoes in one step', () => {
+		const wb = createWorkbook({ sheets: ['Main'] });
+		const s = createEditSession(wb);
+		const result = importHostTable(s, {
+			name: 'Orders: 2026',
+			columns: ['Item', 'Item', ''],
+			rows: [
+				['Nut', 20, true],
+				['=1+1', Number.NaN, null],
+			],
+		});
+		expect(wb.sheets.map((x) => x.name)).toEqual(['Main', 'Orders  2026']);
+		expect(result.table.columns.map((c) => c.name)).toEqual(['Item', 'Item2', 'Column3']);
+		expect(result.truncated).toBe(true);
+		const sheet = wb.sheets[1]!;
+		expect(getCell(sheet, 1, 1)?.value).toBe(20);
+		expect(getCell(sheet, 2, 0)?.value).toBe('=1+1');
+		expect(getCell(sheet, 2, 0)?.formula).toBeUndefined();
+		expect(getCell(sheet, 2, 1)?.value ?? null).toBeNull();
+		s.undo();
+		expect(wb.sheets.map((x) => x.name)).toEqual(['Main']);
+	});
+
+	it('names missing headers, keeps one data row and refuses an empty answer', () => {
+		const wb = createWorkbook({ sheets: ['Main'] });
+		const s = createEditSession(wb);
+		expect(importHostTable(s, { rows: [[1, 2]] }).table.columns.map((c) => c.name)).toEqual([
+			'Column1',
+			'Column2',
+		]);
+		expect(importHostTable(s, { columns: ['Only'], rows: [] }).range.end).toEqual({
+			row: 1,
+			col: 0,
+		});
+		expect(() => importHostTable(s, { rows: [] })).toThrow(GetDataError);
+		expect(() => importHostTable(s, { rows: 'x' as never })).toThrow(GetDataError);
+		expect(wb.sheets).toHaveLength(3);
 	});
 });
 

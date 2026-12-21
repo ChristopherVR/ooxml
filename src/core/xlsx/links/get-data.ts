@@ -1,10 +1,13 @@
 // Data > Get Data > From Text/CSV and From Workbook: the rows of a file the user picked become a
 // new sheet holding a table. Only values come across (no formulas, macros or links from the file),
-// bounded in rows, columns and cells; number formats of each column are kept.
+// bounded in rows, columns and cells; number formats of each column are kept. The other Get Data
+// sources come from the host as a plain table (`importHostTable`).
 import type { CellRange } from '../address';
 import { usedRange } from '../cells';
 import type { CellValue, Table, Workbook } from '../model';
+import { bounded, headerNames } from '../edit/query-plan';
 import type { EditSession } from '../edit/types';
+import type { GetDataTable } from '../../embedding/data-sources';
 import { nextSheetName, sheetByName, validateSheetName } from '../workbook';
 
 export const GET_DATA_MAX_ROWS = 1_048_575;
@@ -83,23 +86,54 @@ export function importAsTable(
 			}),
 		);
 	}
+	const formats = Array.from({ length: columns }, (_, c) => {
+		const style = from.rows.get(used.start.row + 1)?.get(used.start.col + c)?.styleId;
+		return style ? source.styles[style]?.numFmt : undefined;
+	});
+	return addTableSheet(session, options.name ?? from.name, grid, truncated, formats);
+}
+
+/**
+ * Adds a sheet holding a table a host's `getData` provider returned. The provider's rows are
+ * untrusted: they are bounded like a refresh and only ever become values. One undo step.
+ */
+export function importHostTable(session: EditSession, data: GetDataTable): GetDataResult {
+	if (!Array.isArray(data.rows) || (data.columns && !Array.isArray(data.columns)))
+		throw new GetDataError('The source returned no data.');
+	const { headers, rows, truncated } = bounded(data);
+	const width = headers?.length ?? rows[0]?.length ?? 0;
+	if (!width) throw new GetDataError('The source returned no data.');
+	const names = headerNames(headers ?? Array.from({ length: width }, () => ''));
+	const name = typeof data.name === 'string' ? data.name.slice(0, 255) : '';
+	// A table keeps at least one data row, as Excel's does.
+	const body = rows.length ? rows : [names.map(() => null)];
+	return addTableSheet(session, name, [names, ...body], truncated);
+}
+
+/** The new sheet with `grid` as a table (its first row is the header row), as one undo step. */
+function addTableSheet(
+	session: EditSession,
+	wanted: string,
+	grid: CellValue[][],
+	truncated: boolean,
+	formats: readonly (string | undefined)[] = [],
+): GetDataResult {
+	const last = grid.length - 1;
 	const range: CellRange = {
 		start: { row: 0, col: 0 },
-		end: { row: kept - 1, col: columns - 1 },
+		end: { row: last, col: (grid[0]?.length ?? 1) - 1 },
 	};
 	let result: GetDataResult | undefined;
 	session.batch('Get data', () => {
-		const name = sheetNameFor(session.workbook, options.name ?? from.name);
+		const name = sheetNameFor(session.workbook, wanted);
 		const sheet = session.addSheet(name);
 		session.setRangeValues(sheet, { row: 0, col: 0 }, grid);
-		for (let c = 0; c < columns; c++) {
-			const style = from.rows.get(used.start.row + 1)?.get(used.start.col + c)?.styleId;
-			const numFmt = style ? source.styles[style]?.numFmt : undefined;
-			if (numFmt && numFmt !== 'General' && kept > 1)
-				session.applyStyle(sheet, [{ start: { row: 1, col: c }, end: { row: kept - 1, col: c } }], {
+		formats.forEach((numFmt, c) => {
+			if (numFmt && numFmt !== 'General' && last > 0)
+				session.applyStyle(sheet, [{ start: { row: 1, col: c }, end: { row: last, col: c } }], {
 					numFmt,
 				});
-		}
+		});
 		const table = session.createTable(sheet, range, true);
 		result = { sheet, table, range, truncated };
 	});

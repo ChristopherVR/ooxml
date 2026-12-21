@@ -1,41 +1,29 @@
-// Data > Queries & Connections: the connections of the workbook with their query tables, Connection
-// Properties (name, description, refresh on open, every N minutes, background), Refresh through the
-// host's data provider, and Delete. Power Query (M) queries are listed by name and kept untouched:
-// they run only in Microsoft Excel.
+// What the Queries & Connections pane does with a connection: Connection Properties (name,
+// description, refresh on open, every N minutes, background), Refresh through the host's data
+// provider, and Delete. The pane itself is `connections-pane.ts`.
 import {
 	ConnectionError,
 	REFRESH_MAX_COLUMNS,
 	REFRESH_MAX_ROWS,
 	RefreshError,
 	applyConnectionData,
-	connectionMessage,
 	connectionsOf,
 	deleteConnection,
 	queryTargets,
 	setConnectionProperties,
 } from 'ooxml-core/xlsx/links';
 import type { DataConnection } from 'ooxml-core/xlsx';
-import { dataEditBlock, displayAddress, target } from 'ooxml-core/xlsx/ui';
+import { dataEditBlock, target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import type { ConnectionDescriptor } from 'ooxml-core/embedding';
-import {
-	checkbox,
-	el,
-	field,
-	invalid,
-	listBox,
-	numberInput,
-	text,
-	textArea,
-	textInput,
-} from './fields';
-import { button, showDialog } from './frame';
+import { checkbox, el, field, invalid, numberInput, textArea, textInput } from './fields';
+import { showDialog } from './frame';
 import { confirmDialog } from './prompts';
 import { callProvider } from './provider-call';
 
-type Target = NonNullable<ReturnType<typeof target>>;
+export type ConnectionTarget = NonNullable<ReturnType<typeof target>>;
 
-const NO_PROVIDER =
+export const NO_PROVIDER =
 	'Refreshing a connection needs the host to provide its data (customization.dataSources.connections).';
 
 const messageOf = (error: unknown): string =>
@@ -50,7 +38,7 @@ const describeConnection = (c: DataConnection): ConnectionDescriptor => ({
 	...(c.queryName ? { queryName: c.queryName } : {}),
 });
 
-function requireCurrent(ctx: EditorContext, t: Target, connection: DataConnection) {
+function requireCurrent(ctx: EditorContext, t: ConnectionTarget, connection: DataConnection) {
 	const blocked = dataEditBlock(ctx);
 	if (blocked) throw new Error(blocked);
 	if (ctx.session() !== t.session || !connectionsOf(t.workbook).includes(connection))
@@ -60,7 +48,7 @@ function requireCurrent(ctx: EditorContext, t: Target, connection: DataConnectio
 /** Refreshes one connection through the host provider; returns a summary line key and vars. */
 export async function refreshConnection(
 	ctx: EditorContext,
-	t: Target,
+	t: ConnectionTarget,
 	connection: DataConnection,
 ): Promise<{ ok: boolean; message: string }> {
 	const provider = ctx.dataSources?.()?.connections;
@@ -111,7 +99,11 @@ export async function refreshConnection(
 }
 
 /** Connection Properties. */
-async function properties(ctx: EditorContext, t: Target, c: DataConnection): Promise<boolean> {
+export async function openConnectionProperties(
+	ctx: EditorContext,
+	t: ConnectionTarget,
+	c: DataConnection,
+): Promise<boolean> {
 	const name = textInput(ctx, c.name);
 	const description = textArea(ctx, c.description ?? '', 3);
 	const background = checkbox(ctx, 'Enable background refresh', c.background);
@@ -156,117 +148,24 @@ async function properties(ctx: EditorContext, t: Target, c: DataConnection): Pro
 	return done === true;
 }
 
-export function openConnections(ctx: EditorContext): Promise<undefined> {
-	const found = target(ctx);
-	if (!found) return Promise.resolve(undefined);
-	const t: Target = found;
-	const list = listBox(ctx, 'Connections', () => sync());
-	const details = el(ctx, 'div', 'xve-note');
-	details.setAttribute('role', 'status');
-	const power = text(
-		ctx,
-		'Power Query (M) queries are kept in the file but run only in Microsoft Excel. Refreshing needs data from the host.',
-	);
-	const props = button(ctx, 'Properties...');
-	const refresh = button(ctx, 'Refresh');
-	const del = button(ctx, 'Delete');
-	const provider = ctx.dataSources?.()?.connections;
-	const all = (): readonly DataConnection[] => connectionsOf(t.workbook);
-	const chosen = (): DataConnection | undefined => {
-		const id = Number(list.value());
-		return all().find((c) => c.id === id);
-	};
-	let last = '';
-	function sync(): void {
-		const c = chosen();
-		const blocked = dataEditBlock(ctx);
-		const reason = blocked ? ctx.t(blocked) : '';
-		props.disabled = !c || !!blocked;
-		del.disabled = !c || !!blocked || !!c.usedElsewhere;
-		props.title = reason;
-		del.title = reason || (c?.usedElsewhere ? ctx.t(connectionMessage('in-use')) : '');
-		const targets = c ? queryTargets(t.workbook, c.id) : [];
-		const disabled = targets.some((target) => target.disabled);
-		const usable = !!c && !!provider && !blocked && targets.length > 0 && !disabled;
-		refresh.disabled = !usable;
-		refresh.title = reason
-			? reason
-			: !provider
-				? ctx.t(NO_PROVIDER)
-				: disabled
-					? ctx.t('This query table cannot be refreshed.')
-					: c && !usable
-						? ctx.t('No query table uses this connection.')
-						: '';
-		if (!c) {
-			details.textContent = ctx.t('This workbook has no data connections.');
-			return;
-		}
-		const parts = [
-			`${ctx.t('Type')}: ${ctx.t(c.powerQuery ? 'Power Query' : c.kind)}`,
-			c.queryName ? `${ctx.t('Query')}: ${c.queryName}` : '',
-			c.source ? `${ctx.t('Source')}: ${displayAddress(c.source)}` : '',
-			c.queryTables.length ? `${ctx.t('Loaded to')}: ${c.queryTables.join(', ')}` : '',
-			c.description ?? '',
-			last,
-		].filter(Boolean);
-		details.textContent = parts.join('. ');
+/** Asks, then deletes the connection as one undoable step. */
+export async function removeConnection(
+	ctx: EditorContext,
+	t: ConnectionTarget,
+	c: DataConnection,
+): Promise<void> {
+	const ok = await confirmDialog(ctx, {
+		heading: 'Delete Connection',
+		message: c.queryTables.length
+			? 'Deleting this connection stops its query tables from refreshing. The data stays in the sheet. You can undo this.'
+			: 'Delete this connection? You can undo this.',
+		okLabel: 'Delete',
+	});
+	if (!ok) return;
+	try {
+		requireCurrent(ctx, t, c);
+		deleteConnection(t.session, c.id);
+	} catch (error) {
+		ctx.toast(ctx.t(messageOf(error)), 'warning');
 	}
-	const rebuild = (): void => {
-		const keep = list.value();
-		list.setItems(all().map((c) => [String(c.id), c.name] as const));
-		if (all().length)
-			list.select(
-				keep !== undefined && all().some((c) => String(c.id) === keep)
-					? keep
-					: String(all()[0]?.id),
-			);
-		sync();
-	};
-	props.addEventListener('click', () => {
-		const c = chosen();
-		if (c) void properties(ctx, t, c).then(rebuild);
-	});
-	refresh.addEventListener('click', () => {
-		const c = chosen();
-		if (!c) return;
-		refresh.disabled = true;
-		void refreshConnection(ctx, t, c).then((result) => {
-			last = result.message;
-			ctx.toast(result.message, result.ok ? 'info' : 'warning');
-			rebuild();
-		});
-	});
-	del.addEventListener('click', () => {
-		const c = chosen();
-		if (!c) return;
-		void confirmDialog(ctx, {
-			heading: 'Delete Connection',
-			message: c.queryTables.length
-				? 'Deleting this connection stops its query tables from refreshing. The data stays in the sheet. You can undo this.'
-				: 'Delete this connection? You can undo this.',
-			okLabel: 'Delete',
-		}).then((ok) => {
-			if (!ok) return;
-			try {
-				requireCurrent(ctx, t, c);
-				deleteConnection(t.session, c.id);
-			} catch (error) {
-				ctx.toast(ctx.t(messageOf(error)), 'warning');
-			}
-			last = '';
-			rebuild();
-		});
-	});
-	rebuild();
-	return showDialog<boolean>(ctx, {
-		name: 'queries-connections',
-		heading: 'Queries & Connections',
-		okLabel: null,
-		cancelLabel: 'Close',
-		wide: true,
-		buttons: [props, refresh, del],
-		body: [list.element, details, power],
-		opened: () => list.element.focus(),
-	}).then(() => undefined);
 }

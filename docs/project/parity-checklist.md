@@ -1393,10 +1393,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       disabled; group items cannot yet be hidden one by one or picked on the grid; the Selection
       Pane's group items are a labelled nested list, not an arrow-key tree; Regroup numbers the
       group by the highest name in use, where Excel keeps counting its object ids.
-- [ ] **P1** Data: Get Data from databases, the web and other Power Query sources (Get Data
-      offers From Text/CSV and From Workbook, and lists the others as off with the reason);
-      Queries & Connections is a dialog rather than a task pane. Refresh All, Queries &
-      Connections and Edit Links are present (see the connections item above).
+- [x] **P1** Data: Queries & Connections is a docked pane with a Queries and a Connections page; it
+      follows edits and undo (`connections-pane.test.ts`, `e2e/xlsx/data-connections.spec.ts`).
+- [ ] **P1** Data: Get Data reads text, CSV and workbooks itself. From Web, From Database and From
+      Other Sources need a host provider (`customization.dataSources.getData`, which returns a
+      table for a new sheet; `xlsx/links/get-data.test.ts`) and are off with the reason without
+      one. The editor has no connectors, query editor or saved query for that data.
 - [x] **P1** File > Options > Data sets CSV automatic conversion and warning preferences for
       File > Open and Data > Get Data > From Text/CSV (`e2e/xlsx/data-connections.spec.ts`).
 - [x] **P2** Review > Notes (New, Edit, Delete, Previous, Next, Show/Hide, Show All, Convert to

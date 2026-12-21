@@ -106,6 +106,7 @@
 .xve-comments-pane,
 .xve-pivot-pane,
 .xve-selection-pane,
+.xve-connections-pane,
 .xve-a11y-pane {
 	flex: none;
 	width: 230px;
@@ -117,14 +118,17 @@
 	background: var(--surface);
 }
 .xve-comments-pane,
+.xve-connections-pane,
 .xve-a11y-pane {
 	width: 300px;
 }
+.xve-connections-pane header,
 .xve-a11y-pane header {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 }
+.xve-connections-pane h2,
 .xve-a11y-pane h2 {
 	margin: 0;
 	font-size: 14px;
@@ -159,6 +163,15 @@
 .xve-a11y-list li > button:not(:first-child) {
 	align-self: flex-start;
 	margin-inline-start: 4px;
+}
+.xve-connections-pane .xve-listbox {
+	max-height: 40vh;
+}
+.xve-connections-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-block: 8px;
 }
 .xve-pivot-pane {
 	width: 280px;

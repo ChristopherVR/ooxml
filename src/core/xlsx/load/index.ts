@@ -57,5 +57,6 @@ export {
 	GET_DATA_MAX_ROWS,
 	GetDataError,
 	importAsTable,
+	importHostTable,
 	type GetDataResult,
 } from '../links/get-data';

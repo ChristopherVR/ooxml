@@ -151,7 +151,7 @@ export function dataTab(): RibbonTab {
 					{
 						kind: 'stack',
 						controls: [
-							{ kind: 'button', command: 'data.queries-connections', showLabel: true },
+							{ kind: 'toggle', command: 'data.queries-connections', showLabel: true },
 							{ kind: 'button', command: 'data.edit-links', showLabel: true },
 						],
 					},

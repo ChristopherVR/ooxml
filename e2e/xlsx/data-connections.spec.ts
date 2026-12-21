@@ -119,27 +119,27 @@ for (const framework of FRAMEWORKS) {
 		const errors = pageErrors(page);
 		await openFixture(page, framework, 'excel-connection-text-query.xlsx');
 		await openFromData(page, 'data.queries-connections');
-		const pane = dialog(page, 'queries-connections');
+		const pane = editor(page).locator('[data-pane="queries-connections"]');
 		await expect(pane.getByRole('option')).toHaveText(['people']);
-		await expect(button(page, 'queries-connections', 'Refresh')).toBeDisabled();
-		await expect(button(page, 'queries-connections', 'Refresh')).toHaveAttribute(
-			'title',
-			/provide its data/,
-		);
+		const refresh = pane.getByRole('button', { name: 'Refresh', exact: true });
+		await expect(refresh).toBeDisabled();
+		await expect(refresh).toHaveAttribute('title', /provide its data/);
 
-		await button(page, 'queries-connections', 'Properties...').click();
+		await pane.getByRole('button', { name: 'Properties...', exact: true }).click();
 		const props = dialog(page, 'connection-properties');
 		await props.getByLabel('Connection name:').fill('People list');
 		await props.getByRole('button', { name: 'OK', exact: true }).click();
 		await expect(pane.getByRole('option')).toHaveText(['People list']);
-		await button(page, 'queries-connections', 'Close').click();
 
+		// The pane stays open beside the sheet while the host's data comes in.
 		await provideData(page, []);
-		await openFromData(page, 'data.queries-connections');
-		await button(page, 'queries-connections', 'Refresh').click();
-		await button(page, 'queries-connections', 'Close').click();
+		await expect(refresh).toBeEnabled();
+		await refresh.click();
+		await expect(pane.getByRole('status')).toContainText('3 row(s) loaded.');
 		await goToCell(page, 'A4');
 		await expect.poll(() => formulaBarValue(page)).toBe('Cy');
+		await pane.getByRole('button', { name: 'Close', exact: true }).click();
+		await expect(pane).toBeHidden();
 		expect(errors).toEqual([]);
 	});
 

@@ -65,10 +65,39 @@ export interface ConnectionRefreshProvider {
 	refresh(request: ConnectionRefreshRequest): Promise<ConnectionRefreshResult>;
 }
 
+/** The Get Data entries a host can take over: From Web, From Database and From Other Sources. */
+export type GetDataSourceKind = 'web' | 'database' | 'other';
+
+export interface GetDataRequest {
+	kind: GetDataSourceKind;
+	/** The most rows and columns the editor will take; more are cut and reported. */
+	maxRows: number;
+	maxColumns: number;
+	signal?: AbortSignal;
+}
+
+/** The table a source produced; it becomes a table on a new sheet. */
+export interface GetDataTable extends ConnectionRefreshResult {
+	/** Name for the new sheet. */
+	name?: string;
+}
+
+/**
+ * Get Data from sources the editor cannot read itself. The host shows its own picker or sign-in,
+ * reads the source and returns the rows; `undefined` means the user cancelled.
+ */
+export interface GetDataProvider {
+	/** The entries this host serves; the others stay off with the reason. */
+	kinds: readonly GetDataSourceKind[];
+	load(request: GetDataRequest): Promise<GetDataTable | undefined>;
+}
+
 /** The `dataSources` section of a customization. */
 export interface DataSourceCustomization {
 	/** Update Values and Change Source read linked workbooks through this. */
 	linkedWorkbooks?: LinkedWorkbookProvider;
 	/** Refresh and Refresh All run connections through this. */
 	connections?: ConnectionRefreshProvider;
+	/** Get Data > From Web, From Database and From Other Sources read through this. */
+	getData?: GetDataProvider;
 }

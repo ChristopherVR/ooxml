@@ -76,7 +76,8 @@ Edit Links, Queries & Connections, Refresh and Get Data make no request of their
 and Refresh call the host's optional `customization.dataSources` providers: `linkedWorkbooks.resolve`
 receives the link target stored in the workbook (a path or address) and returns file bytes, and
 `connections.refresh` receives the connection's name, kind, source and query name (never a
-connection password) and returns a table. What a provider fetches, and where from, is the host's
+connection password) and returns a table. `getData.load` receives only which Get Data entry the user
+chose (web, database or other) and returns a table for a new sheet. What a provider fetches, and where from, is the host's
 business; returned data is bounded (rows, columns, cells, text length) and only ever becomes cell
 values. A file the user picks with Change Source > Browse or Get Data is read in the browser and not
 sent anywhere. Power Query (M) scripts are carried in the file and never run. Nothing new is kept on

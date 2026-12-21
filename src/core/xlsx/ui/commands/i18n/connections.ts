@@ -276,6 +276,13 @@ export const CONNECTION_STRINGS: Translations = {
 		'Al romper el vínculo, las fórmulas que lo usan se sustituyen por sus valores actuales. Puede deshacerlo.',
 		'断开链接会将使用该链接的公式替换为其当前值。可以撤销。',
 	],
+	Queries: ['Requêtes', 'Abfragen', 'Consultas', '查询'],
+	'This workbook has no queries.': [
+		'Ce classeur ne contient aucune requête.',
+		'Diese Arbeitsmappe enthält keine Abfragen.',
+		'Este libro no tiene consultas.',
+		'此工作簿没有查询。',
+	],
 	Connections: ['Connexions', 'Verbindungen', 'Conexiones', '连接'],
 	'Connection Properties': [
 		'Propriétés de la connexion',
@@ -459,6 +466,12 @@ export const CONNECTION_STRINGS: Translations = {
 		'Die Datei enthält keine zu importierenden Daten.',
 		'El archivo no tiene datos que importar.',
 		'该文件没有可导入的数据。',
+	],
+	'The source returned no data.': [
+		'La source n’a renvoyé aucune donnée.',
+		'Die Quelle hat keine Daten zurückgegeben.',
+		'El origen no devolvió datos.',
+		'该数据源未返回数据。',
 	],
 	'This workbook is read only.': [
 		'Ce classeur est en lecture seule.',

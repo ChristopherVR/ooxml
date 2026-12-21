@@ -21,6 +21,7 @@ import { openZoom } from './zoom';
 import { openDataTable, openGoalSeek } from './what-if';
 import { openForecastSheet } from './forecast-sheet';
 import { loadChartUiKit } from '../chart-loader';
+import { connectionsPaneOpen, toggleConnectionsPane } from '../connections-pane-slot';
 import { openScenarioManager } from './scenario-manager';
 import { openCustomViews } from './custom-views';
 import { openSheetViews } from './sheet-views';
@@ -38,6 +39,7 @@ import {
 import { openPrintPreview } from './print-preview';
 import type { SparklineType } from 'ooxml-core/xlsx';
 import type { PivotChartFieldProps } from './pivot-field-filter';
+import type { GetDataProps } from './get-data';
 import type { PivotDialogMode } from './pivots';
 
 const props = <T>(value: unknown): T =>
@@ -102,12 +104,13 @@ export function registerToolDialogs(ctx: EditorContext): void {
 	d.register('custom-views', (c) => openCustomViews(c));
 	d.register('sheet-view', (c) => openSheetViews(c));
 	d.register('edit-links', async (c) => (await import('./edit-links')).openEditLinks(c));
-	d.register('queries-connections', async (c) =>
-		(await import('./connections')).openConnections(c),
-	);
+	d.register('queries-connections', async (c) => {
+		if (!connectionsPaneOpen(c)) await toggleConnectionsPane(c);
+		return undefined;
+	});
 	d.register('refresh-all', async (c) => (await import('./refresh-all')).refreshAll(c));
 	d.register('get-data', async (c, p) =>
-		(await import('./get-data')).openGetData(c, props<{ kind?: 'text' | 'workbook' }>(p)),
+		(await import('./get-data')).openGetData(c, props<GetDataProps>(p)),
 	);
 	d.register('symbol', (c) => openSymbol(c));
 	d.register('fill-series', (c) => openFillSeries(c));
