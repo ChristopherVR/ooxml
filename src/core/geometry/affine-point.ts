@@ -1,4 +1,5 @@
-// Apart from composeAffine, whose chunk every document entry loads.
+// Not in the geometry entry: every document format loads that chunk, and only the PDF effects and the
+// 3-D shapes of a sheet need these.
 import type { AffineMatrix } from './affine';
 
 /** A point (x, y) through `[a, b, c, d, e, f]`. */
