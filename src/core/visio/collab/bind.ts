@@ -81,7 +81,8 @@ export interface DrawingBindingOptions {
 export interface DrawingBinding {
 	/**
 	 * Undoes the last local edit (never a collaborator's). Resolves false when nothing changed:
-	 * there is none, or collaborators' later work stands on everything it touched.
+	 * there is none, collaborators' later work stands on everything it touched, or the room takes
+	 * no writes from here now (the step is then kept).
 	 */
 	undo: () => Promise<boolean>;
 	redo: () => Promise<boolean>;
@@ -283,7 +284,8 @@ export function bindDrawingSession(
 	};
 	const replay = async (kind: 'undo' | 'redo'): Promise<boolean> => {
 		await idle();
-		if (disposed) return false;
+		// An undo writes to the room: only where any other edit could.
+		if (disposed || incompatible || !host.canWrite()) return false;
 		const changed = history.replay(kind);
 		historyChanged();
 		await idle();
