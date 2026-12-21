@@ -324,6 +324,7 @@ function readWorksheet(
 			ctx.warn('Unreadable or conflicting named sheet views are preserved without editing.');
 		},
 		sheet,
+		ctx.palette,
 	);
 	if (named.length) sheet.namedSheetViews = named;
 	return sheet;

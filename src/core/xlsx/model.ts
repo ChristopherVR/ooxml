@@ -287,6 +287,11 @@ export interface RowInfo {
 	hidden?: boolean;
 	/** Hidden by the active auto-filter, even if a later value edit would match its criteria. */
 	filteredOut?: boolean;
+	/**
+	 * While a named sheet view is shown: whether Default filters the row out (absent: no filter
+	 * there looked at it). It moves with the row and is never saved or shared.
+	 */
+	defaultFilteredOut?: boolean;
 	/** Manual hiding to restore when a row hidden for both reasons passes the filter again. */
 	manuallyHidden?: boolean;
 	styleId?: number;

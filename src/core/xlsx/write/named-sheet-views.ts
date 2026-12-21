@@ -6,12 +6,13 @@ import { relativeTarget } from './drawing';
 import { filterColumnXml } from './filter-columns';
 import type { RelationshipSet } from './package-writer';
 import type { SaveContext } from './sheet-parts';
+import type { StyleWriter } from './styles';
 import { tableFilterBounds } from '../slicer/table-filter';
 import { attrs, XML_HEADER, xstring } from './xml-out';
 
 const TYPE = 'application/vnd.ms-excel.namedsheetviews+xml';
 
-function filterXml(filter: SheetViewFilter, sheet: Worksheet) {
+function filterXml(filter: SheetViewFilter, sheet: Worksheet, styles: StyleWriter) {
 	const table =
 		filter.tableId === undefined
 			? undefined
@@ -24,7 +25,7 @@ function filterXml(filter: SheetViewFilter, sheet: Worksheet) {
 	});
 	const columns = filter.columns
 		.map(({ sourceXml: _source, ...column }) => {
-			const xml = filterColumnXml(column);
+			const xml = filterColumnXml(column, styles);
 			if (!xml) throw new Error('Cannot save a sheet view with an unrecognized filter.');
 			// CT_FilterColumn's container is in the view namespace. Its children
 			// are in SpreadsheetML, exactly as for a normal AutoFilter.
@@ -32,7 +33,14 @@ function filterXml(filter: SheetViewFilter, sheet: Worksheet) {
 				.replace(/^<filterColumn\b/, '<nsv:filter')
 				.replace(/<\/filterColumn>$/, '</nsv:filter>');
 			const identity = attrs({ colId: column.offset, id: table?.columns[column.offset]?.uid });
-			return `<nsv:columnFilter${identity}>${criteria}</nsv:columnFilter>`;
+			// A colour filter carries its format, which is read in place of the dxfId's.
+			const format = column.color?.style
+				? styles
+						.dxfMarkup(column.color.style)
+						.replace(/^<dxf\b/, '<nsv:dxf')
+						.replace(/<\/dxf>$/, '</nsv:dxf>')
+				: '';
+			return `<nsv:columnFilter${identity}>${format}${criteria}</nsv:columnFilter>`;
 		})
 		.join('');
 	let sort = '';
@@ -61,7 +69,7 @@ function filterXml(filter: SheetViewFilter, sheet: Worksheet) {
 	return `<nsv:nsvFilter${attributes}>${columns}${sort}</nsv:nsvFilter>`;
 }
 
-function viewNode(view: NamedSheetView, sheet: Worksheet) {
+function viewNode(view: NamedSheetView, sheet: Worksheet, styles: StyleWriter) {
 	if (view.sourceXml) {
 		const root = parseXml(view.sourceXml).documentElement;
 		if (
@@ -73,7 +81,7 @@ function viewNode(view: NamedSheetView, sheet: Worksheet) {
 		root.setAttribute('name', view.name);
 		return root;
 	}
-	const body = (view.filters ?? []).map((filter) => filterXml(filter, sheet)).join('');
+	const body = (view.filters ?? []).map((filter) => filterXml(filter, sheet, styles)).join('');
 	const attributes = attrs({ id: view.id, name: view.name });
 	return parseXml(
 		`<nsv:namedSheetView xmlns:nsv="${VIEWS}" xmlns="${NS.x}"${attributes}>${body}</nsv:namedSheetView>`,
@@ -98,7 +106,8 @@ export function writeNamedSheetViews(
 		throw new Error('Invalid named sheet view part.');
 	for (const node of children(root, 'namedSheetView', VIEWS)) root.removeChild(node);
 	const before = first(root, 'extLst', VIEWS) ?? null;
-	for (const view of views) root.insertBefore(doc.importNode(viewNode(view, sheet), true), before);
+	for (const view of views)
+		root.insertBefore(doc.importNode(viewNode(view, sheet, ctx.styles), true), before);
 	const part =
 		old && !ctx.writer.has(old)
 			? old

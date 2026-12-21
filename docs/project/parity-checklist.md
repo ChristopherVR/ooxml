@@ -947,7 +947,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       with their binary persistence, and the load notice and File > Info say they do not run and
       that the Default view is shown (`excel-sheet-views.xlsx`, `generate-excel-sheet-views.ps1`).
 - [ ] **P2** The Sheet Views dialog can switch, create, rename, update and delete supported
-      views. Unsupported filter types and shared editing still restrict view changes.
+      views, also while the workbook is shared: the list of views is shared, the view shown is each
+      user's own, and collaborators only receive the Default state
+      (`xlsx/edit/default-views.ts`, `collab/share-views.test.ts`). Colour filters (with the format
+      MS-XLSX 2.6.209 stores in the view) and icon filters on the sheet's AutoFilter are applied and
+      saved (`edit/named-view-filters.test.ts`). Still preserved without being applied: date,
+      custom, top 10, dynamic, colour and icon filters on tables, x14 icon sets, and sorts by
+      colour, icon or stroke. In a sorted view, selections shown to and from collaborators are not
+      mapped to the sorted rows.
       ActiveX controls never run and their properties and events are not read.
 - [x] **P2** Collaboration does not share filters, panes and views, page setup, protection,
       floating images and drawings or document properties (PivotTables and in-cell pictures are

@@ -95,11 +95,7 @@ function workbookViewCommands(): Command[] {
 			id: 'view.sheet-view',
 			label: 'Sheet View',
 			icon: icon('customViews'),
-			enabled: (ctx) =>
-				!!ctx.session() &&
-				!ctx.readOnly() &&
-				!ctx.collaborationActive?.() &&
-				!target(ctx)?.ws.protection,
+			enabled: (ctx) => !!ctx.session() && !ctx.readOnly() && !target(ctx)?.ws.protection,
 			run: (ctx) => void ctx.dialogs.open('sheet-view'),
 		},
 		{

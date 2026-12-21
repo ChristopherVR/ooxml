@@ -50,7 +50,7 @@ export function viewSortRegions(sheet: Worksheet, filters: SheetViewFilter[]): R
 }
 
 /** Avoid moving address-dependent formulas, spill followers or their cached results. */
-function plainCells(sheet: Worksheet, range: CellRange) {
+export function requirePlainCells(sheet: Worksheet, range: CellRange) {
 	forEachCellInRange(sheet, range, (cell) => {
 		if (cell.formula !== undefined || cell.arrayRange || cell.cellMetadata || isSpilledCell(cell))
 			throw new Error(UNSUPPORTED_VIEW);
@@ -58,7 +58,7 @@ function plainCells(sheet: Worksheet, range: CellRange) {
 }
 
 function sortedOrder(sheet: Worksheet, { range, sort }: Region): SheetViewOrder {
-	plainCells(sheet, range);
+	requirePlainCells(sheet, range);
 	const options: SortOptions = { caseSensitive: !!sort.caseSensitive };
 	const keys = sort.levels.map((level): SortKey => ({
 		col: range.start.col + level.offset,
@@ -151,7 +151,7 @@ export function guardViewOrder(sheet: Worksheet, scope: EditScope, after: boolea
 		if (after)
 			for (const order of orders) {
 				if (scope.ranges.some((range) => rangesIntersect(range, order.range)))
-					plainCells(sheet, order.range);
+					requirePlainCells(sheet, order.range);
 			}
 		return;
 	}

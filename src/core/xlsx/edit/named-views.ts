@@ -1,11 +1,12 @@
 import { createOfficeGuid } from '../../crypto/uuid';
-import { sharingWorkbook } from '../shared-view';
-import type { NamedSheetView, Workbook, Worksheet } from '../model';
+import { filterOptions } from './filter-options';
+import type { NamedSheetView, Worksheet } from '../model';
 import {
 	applySheetFilters,
 	captureSheetFilters,
+	leaveNamedView,
 	refreshViewRows,
-	restoreDefaultOrder,
+	stashDefaultRows,
 	UNSUPPORTED_VIEW,
 } from '../named-views';
 import type { CellRange } from '../address';
@@ -108,12 +109,13 @@ function transition(
 		'view',
 		scopes,
 		() => {
-			restoreDefaultOrder(ws);
+			leaveNamedView(ws);
 			if (next) {
+				stashDefaultRows(ws);
 				ws.activeNamedView = { id: next.id, defaults };
 				applyViewOrder(ws, regions);
-			} else delete ws.activeNamedView;
-			applySheetFilters(ctx.workbook, ws, filters);
+				applySheetFilters(ctx.workbook, ws, filters, (filter) => filterOptions(ctx, ws, filter));
+			}
 			after?.();
 		},
 		info,
@@ -121,7 +123,6 @@ function transition(
 }
 
 export function showNamedSheetView(ctx: EditContext, index: number, id?: string): void {
-	if (id !== undefined && sharingWorkbook(ctx.workbook)) throw new Error(UNSUPPORTED_VIEW);
 	const ws = sheetAt(ctx.workbook, index);
 	if (id === ws.activeNamedView?.id) return;
 	transition(ctx, index, 'Show sheet view', id === undefined ? undefined : viewById(ws, id));
@@ -169,11 +170,11 @@ export function deleteNamedSheetView(ctx: EditContext, index: number, id: string
 		);
 }
 
-export function updateActiveView(book: Workbook, ws: Worksheet): boolean {
+export function updateActiveView(ctx: EditContext, ws: Worksheet): boolean {
 	if (!ws.activeNamedView) return false;
 	const view = viewById(ws, ws.activeNamedView.id);
 	view.filters = captureSheetFilters(ws, view.filters);
-	refreshViewRows(book, ws);
+	refreshViewRows(ctx.workbook, ws, (filter) => filterOptions(ctx, ws, filter));
 	delete view.sourceXml;
 	ws.namedViewsChanged = true;
 	return true;

@@ -4,15 +4,10 @@ import { button, showDialog } from './frame';
 
 export function openSheetViews(ctx: EditorContext): Promise<undefined> {
 	const t = target(ctx);
-	if (!t || ctx.readOnly() || ctx.collaborationActive?.() || t.ws.protection)
-		return Promise.resolve(undefined);
+	if (!t || ctx.readOnly() || t.ws.protection) return Promise.resolve(undefined);
 	const { ws, sheet, session } = t;
 	const current = () =>
-		ctx.session() === session &&
-		target(ctx)?.ws === ws &&
-		!ctx.readOnly() &&
-		!ctx.collaborationActive?.() &&
-		!ws.protection;
+		ctx.session() === session && target(ctx)?.ws === ws && !ctx.readOnly() && !ws.protection;
 	const report = (error: unknown) =>
 		ctx.toast(ctx.t(error instanceof Error ? error.message : String(error)), 'warning');
 	const list = listBox(ctx, 'Views:', () => sync());

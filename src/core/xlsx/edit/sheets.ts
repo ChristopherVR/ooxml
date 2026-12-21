@@ -1,6 +1,6 @@
 import { forEachChart } from '../drawing-charts';
 import { createOfficeGuid } from '../../crypto/uuid';
-import { applySheetFilters, restoreDefaultOrder, UNSUPPORTED_VIEW } from '../named-views';
+import { leaveNamedView, UNSUPPORTED_VIEW } from '../named-views';
 import type { Color, DefinedName, SheetState, Table, Workbook } from '../model';
 import {
 	createWorksheet,
@@ -272,9 +272,7 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 			delete copy.sourceShifts;
 			if (sheet.partName) copy.preserved.set('source:copiedSheet', [sheet.partName]);
 			delete copy.partName;
-			restoreDefaultOrder(copy);
-			if (copy.activeNamedView) applySheetFilters(workbook, copy, copy.activeNamedView.defaults);
-			delete copy.activeNamedView;
+			leaveNamedView(copy);
 			delete copy.namedViewsChanged;
 			if (copy.autoFilter) delete copy.autoFilter.uid;
 			copy.preserved.delete('source:lockedSheetViews');

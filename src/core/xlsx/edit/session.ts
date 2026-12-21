@@ -1,7 +1,8 @@
 import { EDIT_CONTEXT } from './context-key';
+import { changeDefaultViews } from './default-views';
 import { ArrayAreas } from './array-areas';
 import { guardViewOrder } from './view-sort';
-import { requireDefaultView, sharingWorkbook } from '../shared-view';
+import { sharingWorkbook } from '../shared-view';
 import { UNSUPPORTED_VIEW } from '../named-views';
 import { prepareButtonMacroRename } from './button-macros';
 import { bindNewProject, rememberProjectSheets } from '../document-modules';
@@ -659,9 +660,8 @@ export function createEditSession(
 		},
 		applyExternal: (apply) =>
 			applyExternal({ calculator, emit, busy: () => !!open }, () => {
-				requireDefaultView(workbook);
 				try {
-					const change = apply();
+					const change = changeDefaultViews(ctx, apply);
 					if (change) history.afterExternal(change.structural ? undefined : change.cells);
 					return change;
 				} catch (error) {

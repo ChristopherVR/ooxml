@@ -4,8 +4,8 @@ import { getCell } from '../cells';
 import type { AutoFilter, AutoFilterColumn, FilterCriteria, Worksheet } from '../model';
 import { type EditContext, sheetAt } from './context';
 import type { EditScope, SheetPart } from './history';
-import { compileAutoFilter, setRowFiltered, type FilterEvalOptions } from '../filter-rows';
-import { createConditionalFormatEvaluator } from '../layout/cf-evaluator';
+import { compileAutoFilter, setRowFiltered } from '../filter-rows';
+import { filterOptions } from './filter-options';
 import { applyTableFilter, tableFilterBounds } from '../slicer/table-filter';
 import { sortRows } from './sort';
 import { reapplySavedSort, savedSortAt } from './sort-reapply';
@@ -61,21 +61,6 @@ export function applyFilter(ctx: EditContext, sheet: Worksheet, filter: AutoFilt
 	const matches = compileAutoFilter(ctx.workbook, sheet, filter, filterOptions(ctx, sheet, filter));
 	for (let row = range.start.row + 1; row <= range.end.row; row++)
 		setRowFiltered(sheet, row, !matches(row), !!filter.columns?.length);
-}
-
-/** Conditional-format output for colour and icon filters, built only when a column needs it. */
-function filterOptions(ctx: EditContext, sheet: Worksheet, filter: AutoFilter): FilterEvalOptions {
-	const needs = filter.columns?.some((c) => c.color || c.icon);
-	const index = ctx.workbook.sheets.indexOf(sheet);
-	if (!needs || index < 0 || !sheet.conditionalFormats.length) return {};
-	try {
-		const cf = createConditionalFormatEvaluator(ctx.workbook, index, (formula, at) =>
-			ctx.calc.evaluate(formula, at),
-		);
-		return { formatAt: (row, col) => cf.at(row, col) };
-	} catch {
-		return {};
-	}
 }
 
 /** Turns the auto-filter on for `range` (a single cell expands to its region) or off. */
@@ -178,7 +163,7 @@ export function setColumnCriteria(
 					}
 					tableCol.filter = { values: [...kept], ...(blank ? { blank: true as const } : {}) };
 				}
-				if (!updateActiveView(ctx.workbook, sheet)) applyTableFilter(ctx.workbook, sheet, table);
+				if (!updateActiveView(ctx, sheet)) applyTableFilter(ctx.workbook, sheet, table);
 			},
 			{ sheet: s, structural: 'layout', calc: { kind: 'filter', sheet: s } },
 		);
@@ -205,7 +190,7 @@ export function setColumnCriteria(
 			if (columns.length) next.columns = columns;
 			else delete next.columns;
 			sheet.autoFilter = next;
-			if (!updateActiveView(ctx.workbook, sheet)) applyFilter(ctx, sheet, next);
+			if (!updateActiveView(ctx, sheet)) applyFilter(ctx, sheet, next);
 		},
 		{ sheet: s, structural: 'layout', calc: { kind: 'filter', sheet: s } },
 	);

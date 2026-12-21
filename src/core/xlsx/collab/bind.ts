@@ -6,6 +6,7 @@ import * as Y from 'yjs';
 import type { LeftOutValue } from '../../collab/refusal';
 import type { CollabSession } from '../../collab/session';
 import type { CellRange } from '../address';
+import { withDefaultViews } from '../edit/default-views';
 import type { EditSession, WorkbookChange } from '../edit/types';
 import { bindSharedView, requireDefaultView } from '../shared-view';
 import { applyShared } from './apply';
@@ -102,12 +103,20 @@ export function bindWorkbookSession(
 			);
 
 	const write = (scope: WriteScope, origin: symbol): void => {
-		requireDefaultView(workbook);
-		doc.transact(() => writeWorkbook(shared, keys, workbook, scope), origin);
+		// A sorted view moves cells, so its ranges do not name the rows of the shared worksheet.
+		const moved =
+			scope.kind === 'sheet' && workbook.sheets[scope.sheet]?.activeNamedView?.orders
+				? { kind: scope.kind, sheet: scope.sheet }
+				: scope;
+		withDefaultViews(workbook, () =>
+			doc.transact(() => writeWorkbook(shared, keys, workbook, moved), origin),
+		);
 		undoManager.stopCapturing();
 	};
 	const publishCalculation = (): void => {
-		doc.transact(() => writeDeferredCalculation(shared, keys, workbook), XLSX_SYNC_ORIGIN);
+		withDefaultViews(workbook, () =>
+			doc.transact(() => writeDeferredCalculation(shared, keys, workbook), XLSX_SYNC_ORIGIN),
+		);
 		unsentCalculation = false;
 	};
 	const apply = (all: boolean, kind: 'remote' | 'undo' | 'redo' = 'remote'): void => {

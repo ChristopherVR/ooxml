@@ -4,6 +4,7 @@ import { elements, NS, type XmlElement } from '../../xml/index';
 import { parseRange } from '../address';
 import { hasFilterCriteria } from '../filter-menu';
 import { readFilterColumn } from './filter-columns';
+import { parseDxf } from './styles';
 import { att, boolAttr, numAttr, selfContainedXml, xAtt } from './xml-util';
 import { isWorkbookTooLargeError, parseReadOnlyDataXml } from './limits';
 import type { NamedSheetView, SheetViewFilter, Table, Worksheet } from '../model';
@@ -58,6 +59,14 @@ function modeledCriteria(filter: XmlElement) {
 			);
 		case 'dynamicFilter':
 			return !items.length && modeled(criteria, 'type', 'val', 'maxVal') && !!att(criteria, 'type');
+		case 'colorFilter':
+			return !items.length && modeled(criteria, 'dxfId', 'cellColor');
+		case 'iconFilter':
+			return (
+				!items.length &&
+				modeled(criteria, 'iconSet', 'iconId') &&
+				att(criteria, 'iconSet') !== undefined
+			);
 		case 'top10':
 			return (
 				!items.length &&
@@ -115,6 +124,7 @@ function identities(sheet: Worksheet) {
 function filtersOf(
 	view: XmlElement,
 	resolve?: ReturnType<typeof identities>,
+	palette?: readonly string[],
 ): SheetViewFilter[] | undefined {
 	if (!modeled(view, 'id', 'name')) return;
 	const filters: SheetViewFilter[] = [];
@@ -187,7 +197,13 @@ function filtersOf(
 			if (column.namespaceURI !== NAMED_SHEET_VIEWS_NS || column.localName !== 'columnFilter')
 				return;
 			if (!modeled(column, 'id', 'colId')) return;
-			const [filter, extra] = elements(column);
+			// MS-XLSX 2.6.209: the format of a colour filter is written here, not in the style part.
+			const nodes = elements(column);
+			const dxf =
+				nodes[0]?.namespaceURI === NAMED_SHEET_VIEWS_NS && nodes[0].localName === 'dxf'
+					? nodes.shift()
+					: undefined;
+			const [filter, extra] = nodes;
 			if (
 				!filter ||
 				extra ||
@@ -202,6 +218,8 @@ function filtersOf(
 			seen.add(offset);
 			if (!modeledCriteria(filter)) return;
 			const criterion = readFilterColumn(filter);
+			if (!!dxf !== !!criterion.color) return;
+			if (dxf && criterion.color) criterion.color.style = parseDxf(dxf, new Map(), palette);
 			const [criteria] = elements(filter);
 			if (
 				criteria?.localName === 'filters' &&
@@ -238,6 +256,7 @@ export function readNamedSheetViews(
 	maxElements?: number,
 	blockChanges?: () => void,
 	sheet?: Worksheet,
+	palette?: readonly string[],
 ): NamedSheetView[] {
 	const views: NamedSheetView[] = [];
 	const ids = new Set<string>();
@@ -272,7 +291,7 @@ export function readNamedSheetViews(
 				const id = node.getAttribute('id') ?? '';
 				if (node.parentNode !== root || !id || ids.has(id.toLowerCase()) || !name) blockChanges?.();
 				ids.add(id.toLowerCase());
-				const filters = filtersOf(node, resolve);
+				const filters = filtersOf(node, resolve, palette);
 				if (name)
 					views.push({
 						id,

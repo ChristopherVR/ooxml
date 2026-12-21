@@ -10,11 +10,14 @@
 //   page   page setup (orientation, paper, scaling, margins, print area, headers and footers)
 //   print  print options (gridlines, headings, centring)
 //   prot   sheet protection (flags, allowed actions, password hashes)
+//   views  the named sheet views the editor can apply (which one is shown is each user's own); a
+//          view it only preserves stays with the peer that read it
 // They are read only from a room stamped `meta.settings = 1` (see write.ts), so a room written by
 // an older build leaves each peer's own settings alone. Entries are validated on read.
 import type * as Y from 'yjs';
 import type {
 	AutoFilter,
+	NamedSheetView,
 	PageSetup,
 	PrintOptions,
 	SheetProtection,
@@ -108,19 +111,16 @@ function encodeFilter(filter: AutoFilter): AutoFilter {
 	return out;
 }
 
+const isColumns = (columns: unknown): boolean =>
+	Array.isArray(columns) &&
+	columns.length <= 16_384 &&
+	columns.every((c) => isRecord(c) && isInt(c.offset, 16_383) && c.sourceXml === undefined) &&
+	small(columns, 4_194_304);
+
 function decodeFilter(raw: unknown, local: AutoFilter | undefined): AutoFilter | undefined {
 	if (!isRecord(raw) || !isRange(raw.range) || !optional(raw.sortState, isSort)) return undefined;
 	const columns = raw.columns;
-	if (
-		columns !== undefined &&
-		!(
-			Array.isArray(columns) &&
-			columns.length <= 16_384 &&
-			columns.every((c) => isRecord(c) && isInt(c.offset, 16_383) && c.sourceXml === undefined) &&
-			small(columns, 4_194_304)
-		)
-	)
-		return undefined;
+	if (!optional(columns, isColumns)) return undefined;
 	const filter = clone(raw) as unknown as AutoFilter;
 	// The writer keeps a column's XML as read only while its criteria still match it.
 	for (const column of filter.columns ?? []) {
@@ -213,6 +213,8 @@ interface Setting {
 	/** The local value of a shared entry; undefined refuses it. */
 	decode: (raw: unknown, sheet: Worksheet) => unknown;
 	put: (sheet: Worksheet, value: unknown) => void;
+	/** An absent value says nothing (an older room, a sheet that never had one): keep both sides. */
+	additive?: true;
 }
 
 /** An optional sheet field shared as a plain copy. */
@@ -230,6 +232,80 @@ const field = <K extends 'sortState' | 'pageSetup' | 'printOptions' | 'protectio
 	},
 });
 
+const isViewSort = (raw: unknown): boolean =>
+	isRecord(raw) &&
+	optional(raw.caseSensitive, isBool) &&
+	Array.isArray(raw.levels) &&
+	raw.levels.length > 0 &&
+	raw.levels.length <= 64 &&
+	raw.levels.every(
+		(level) =>
+			isRecord(level) &&
+			isInt(level.offset, 16_383) &&
+			optional(level.descending, isBool) &&
+			optional(level.customList, (v) => isText(v, 8192)),
+	);
+
+const isViews = (raw: unknown): raw is NamedSheetView[] =>
+	Array.isArray(raw) &&
+	raw.length <= 256 &&
+	new Set(raw.map((view) => isRecord(view) && view.id)).size === raw.length &&
+	small(raw, 8_388_608) &&
+	raw.every(
+		(view) =>
+			isRecord(view) &&
+			isText(view.id, 64) &&
+			!!view.id &&
+			isText(view.name, 255) &&
+			!!view.name &&
+			Array.isArray(view.filters) &&
+			view.filters.length <= 4096 &&
+			view.filters.every(
+				(filter) =>
+					isRecord(filter) &&
+					isText(filter.id, 64) &&
+					(filter.tableId === undefined ? isRange(filter.range) : isInt(filter.tableId, 2 ** 31)) &&
+					isColumns(filter.columns) &&
+					optional(filter.sort, isViewSort),
+			),
+	);
+
+/** The view as shared: its criteria, without the XML of the file it came from. */
+const sharedView = ({ id, name, filters }: NamedSheetView) =>
+	clone({
+		id,
+		name,
+		filters: filters?.map((filter) => ({
+			...filter,
+			columns: filter.columns.map(({ sourceXml: _xml, ...column }) => column),
+		})),
+	});
+
+const viewsLocked = (sheet: Worksheet) => sheet.preserved.has('source:lockedSheetViews');
+
+const SHEET_VIEWS: Setting = {
+	key: 'views',
+	additive: true,
+	read: (sheet) =>
+		viewsLocked(sheet)
+			? undefined
+			: sheet.namedSheetViews?.filter((view) => view.filters).map(sharedView),
+	decode: (raw) => (isViews(raw) ? raw.map(sharedView) : undefined),
+	put: (sheet, value) => {
+		if (viewsLocked(sheet)) return;
+		const local = sheet.namedSheetViews ?? [];
+		const views = value as NamedSheetView[];
+		sheet.namedSheetViews = [
+			...views.map((view) => {
+				const own = local.find(({ id }) => id === view.id);
+				return own && jsonEqual(sharedView(own), view) ? own : view;
+			}),
+			...local.filter((own) => !own.filters && !views.some(({ id }) => id === own.id)),
+		];
+		sheet.namedViewsChanged = true;
+	},
+};
+
 const SETTINGS: readonly Setting[] = [
 	{
 		key: 'af',
@@ -245,6 +321,7 @@ const SETTINGS: readonly Setting[] = [
 	field('page', 'pageSetup', (raw) => isPage(raw) && small(raw, 65_536)),
 	field('print', 'printOptions', isPrint),
 	field('prot', 'protection', isProtection),
+	SHEET_VIEWS,
 ];
 
 /** The `props` keys that hold settings (a change to them is not a change to the sheet list). */
@@ -252,7 +329,10 @@ export const SETTING_KEYS: ReadonlySet<string> = new Set(SETTINGS.map((s) => s.k
 
 /** Writes the sheet's settings into its `props` map where they differ. */
 export function writeSettings(props: Y.Map<unknown>, sheet: Worksheet): void {
-	for (const setting of SETTINGS) setIfChanged(props, setting.key, setting.read(sheet));
+	for (const setting of SETTINGS) {
+		const value = setting.read(sheet);
+		if (value !== undefined || !setting.additive) setIfChanged(props, setting.key, value);
+	}
 }
 
 /**
@@ -267,6 +347,7 @@ export function applySettings(
 	let changed = false;
 	for (const setting of SETTINGS) {
 		const raw = props.get(setting.key);
+		if (raw === undefined && setting.additive) continue;
 		const before = setting.read(sheet);
 		if (jsonEqual(raw, before)) continue;
 		const value = raw === undefined ? undefined : setting.decode(raw, sheet);

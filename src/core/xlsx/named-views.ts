@@ -1,7 +1,7 @@
 import { createOfficeGuid } from '../crypto/uuid';
 import { formatRange } from './address';
 import { hasFilterCriteria } from './filter-menu';
-import { compileAutoFilter, setRowFiltered } from './filter-rows';
+import { compileAutoFilter, setRowFiltered, type FilterEvalOptions } from './filter-rows';
 import type { AutoFilter, SheetViewFilter, SheetViewOrder, Workbook, Worksheet } from './model';
 import { tableAutoFilter, tableFilterBounds } from './slicer/table-filter';
 
@@ -16,7 +16,9 @@ export function captureSheetFilters(
 	const capture = (filter: AutoFilter, tableId?: number) => {
 		const old = previous.find((entry) => entry.tableId === tableId);
 		const columns = structuredClone(filter.columns ?? []);
-		if (columns.some((c) => c.color || c.icon || (!hasFilterCriteria(c) && !c.hiddenButton)))
+		if (
+			columns.some((c) => (c.color && !c.color.style) || (!hasFilterCriteria(c) && !c.hiddenButton))
+		)
 			throw new Error(UNSUPPORTED_VIEW);
 		result.push({
 			id: filter.uid ?? old?.id ?? createOfficeGuid(),
@@ -37,12 +39,21 @@ export function captureSheetFilters(
 	return result;
 }
 
+/** Conditional-format output for the colour and icon filters of a region. */
+type FilterOptions = (filter: AutoFilter) => FilterEvalOptions;
+
 /** Resolve each filter against its own region and combine overlapping row masks. */
 export function applySheetFilters(
 	book: Workbook,
 	sheet: Worksheet,
 	filters: SheetViewFilter[],
+	options?: FilterOptions,
 ): void {
+	applyViewRows(book, sheet, setSheetFilters(sheet, filters), options);
+}
+
+/** Puts the criteria on the sheet and its tables without filtering a row; returns the regions. */
+export function setSheetFilters(sheet: Worksheet, filters: SheetViewFilter[]): AutoFilter[] {
 	const entries = new Map(filters.map((entry) => [entry.tableId, entry]));
 	if (entries.size !== filters.length) throw new Error(UNSUPPORTED_VIEW);
 	const regions: AutoFilter[] = [];
@@ -71,20 +82,25 @@ export function applySheetFilters(
 		regions.push(tableAutoFilter(table) ?? { range: tableFilterBounds(table) });
 	}
 	if (entries.size) throw new Error(UNSUPPORTED_VIEW);
-	applyViewRows(book, sheet, regions);
+	return regions;
 }
 
 /** A column edit in one region must not reveal rows hidden by another. */
-export function refreshViewRows(book: Workbook, sheet: Worksheet): void {
+export function refreshViewRows(book: Workbook, sheet: Worksheet, options?: FilterOptions): void {
 	const regions = sheet.autoFilter ? [sheet.autoFilter] : [];
 	for (const table of sheet.tables) {
 		if (table.headerRow)
 			regions.push(tableAutoFilter(table) ?? { range: tableFilterBounds(table) });
 	}
-	applyViewRows(book, sheet, regions);
+	applyViewRows(book, sheet, regions, options);
 }
 
-function applyViewRows(book: Workbook, sheet: Worksheet, regions: AutoFilter[]): void {
+function applyViewRows(
+	book: Workbook,
+	sheet: Worksheet,
+	regions: AutoFilter[],
+	options?: FilterOptions,
+): void {
 	const visible = new Map<number, boolean>();
 	let budget = 2_000_000;
 	for (const filter of regions) {
@@ -92,7 +108,7 @@ function applyViewRows(book: Workbook, sheet: Worksheet, regions: AutoFilter[]):
 		budget -= (end.row - start.row) * Math.max(1, filter.columns?.length ?? 0);
 		if (budget < 0 || filter.columns?.some((c) => c.offset < 0 || c.offset > end.col - start.col))
 			throw new Error(UNSUPPORTED_VIEW);
-		const matches = compileAutoFilter(book, sheet, filter);
+		const matches = compileAutoFilter(book, sheet, filter, options?.(filter));
 		for (let row = start.row + 1; row <= end.row; row++)
 			visible.set(row, visible.get(row) !== false && matches(row));
 	}
@@ -136,6 +152,30 @@ export function restoreDefaultOrder(sheet: Worksheet): void {
 	delete active.orders;
 }
 
+/** Notes on each row what Default's filters do with it, before a view filters it its own way. */
+export function stashDefaultRows(sheet: Worksheet): void {
+	for (const [row, info] of [...sheet.rowInfo])
+		if (info.filteredOut !== undefined)
+			sheet.rowInfo.set(row, { ...info, defaultFilteredOut: info.filteredOut });
+}
+
+/**
+ * Puts a sheet back in Default: its row order, its criteria and the rows those had hidden. They
+ * are not evaluated again, since a filter does not follow a changed value until it is reapplied.
+ */
+export function leaveNamedView(sheet: Worksheet): void {
+	const active = sheet.activeNamedView;
+	if (!active) return;
+	restoreDefaultOrder(sheet);
+	setSheetFilters(sheet, active.defaults);
+	for (const [row, { defaultFilteredOut, ...info }] of [...sheet.rowInfo]) {
+		if (defaultFilteredOut === undefined && info.filteredOut === undefined) continue;
+		sheet.rowInfo.set(row, info);
+		setRowFiltered(sheet, row, defaultFilteredOut === true, defaultFilteredOut !== undefined);
+	}
+	delete sheet.activeNamedView;
+}
+
 /** A save can overlap an edit. Never switch the live grid back to Default while serializing. */
 export function defaultViewWorkbook(book: Workbook): Workbook {
 	if (!book.sheets.some((sheet) => sheet.activeNamedView)) return book;
@@ -152,9 +192,7 @@ export function defaultViewWorkbook(book: Workbook): Workbook {
 			activeNamedView: { ...sheet.activeNamedView },
 		};
 		result.sheets[index] = copy;
-		restoreDefaultOrder(copy);
-		applySheetFilters(result, copy, sheet.activeNamedView.defaults);
-		Reflect.deleteProperty(copy, 'activeNamedView');
+		leaveNamedView(copy);
 	});
 	return result;
 }

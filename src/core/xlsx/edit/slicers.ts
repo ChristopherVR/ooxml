@@ -52,7 +52,7 @@ export function setSlicerSelection(
 						values: keys.filter((key) => key !== ''),
 						...(keys.includes('') ? { blank: true } : {}),
 					};
-				if (!updateActiveView(ctx.workbook, sheet)) applyTableFilter(ctx.workbook, sheet, table);
+				if (!updateActiveView(ctx, sheet)) applyTableFilter(ctx.workbook, sheet, table);
 			},
 			{ sheet: target.sheetIndex, structural: true },
 		);

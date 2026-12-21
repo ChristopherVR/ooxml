@@ -142,6 +142,11 @@ export class StyleWriter {
 		return this.dxfs.length - 1;
 	}
 
+	/** The `<dxf>` element of a differential format, for parts that carry their own copy. */
+	dxfMarkup(style: DifferentialStyle): string {
+		return this.dxfs[this.dxfId(style)]!;
+	}
+
 	private xf(style: CellStyle, xfId: number | undefined): string {
 		const numFmtId = this.numFmtId(style.numFmt, style.declaredNumFmt === style.numFmt);
 		const fontId = this.fonts.id(fontXml(style.font));
