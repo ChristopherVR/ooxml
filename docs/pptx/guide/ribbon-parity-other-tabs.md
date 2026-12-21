@@ -112,7 +112,7 @@ Evidence: `view/`.
 | Gap                                                                                                   | Severity | Status                                                                                                |
 | ----------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
 | Show group was a six-row column of controls, the tab was about 50 percent taller than every other tab | High     | Fixed: three columns of three rows                                                                    |
-| Color/Grayscale group (Color, Grayscale, Black and White)                                             | Medium   | Not fixed: the renderer has no grayscale mode; adding buttons would claim a view it cannot show       |
+| Color/Grayscale group (Color, Grayscale, Black and White)                                             | Medium   | Fixed in all five bindings (`render/view-color-mode.ts`): the print filter on the slide and thumbnails; an object's own `bwMode` is not applied |
 | Window group (New Window, Arrange All, Cascade, Move Split, Switch Windows)                           | Low      | Not applicable to an embeddable web component                                                         |
 | Macros shares the Window group, PowerPoint gives it its own group                                     | Low      | Not fixed: would change a public group id                                                             |
 | Ruler/Gridlines/Guides labels differ ("Rulers", "Grid")                                               | Low      | Not fixed: these strings are shared with other UI and localized                                       |
@@ -200,7 +200,7 @@ overflow is the viewer's own mobile sheet and is out of scope here.
    both), hover preview.
 5. Slide Show and Record (Medium): Monitors group, Screen Recording, Audio, Export, Preview
    once the viewer has a model for them.
-6. View (Medium): Color/Grayscale needs a grayscale render mode.
+6. View (Low): Color/Grayscale works; an object's own `bwMode` setting is not applied.
 7. Low polish: Gallery strip tile count (`INLINE_GALLERY_TILE_COUNT`), accent on the
    contextual tab header, merging the Slide Show options into the Set Up group.
 
