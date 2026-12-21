@@ -46,11 +46,11 @@ import {
 	EMPTY_RESOLVED_CUSTOMIZATION,
 	isOverflowMenuEntryAvailable,
 	listenForPopupMenuDismiss,
+	presentMenuVisibility,
 	resolveReadOnlyBadge,
 } from 'ooxml-ui/pptx';
 import type { OverflowMenuEntryId, ResolvedCustomization, ToolbarActionId } from 'ooxml-ui/pptx';
 
-import { toolbarVisibility } from './toolbar-visibility';
 import { ViewerCustomizationService } from './viewer-customization.service';
 
 /** One overflow row; `---*` keys are separators, `id` names the row for the shared gate. */
@@ -191,16 +191,17 @@ export function visibleOverflowItems(
 							>
 								{{ 'pptx.ribbon.fromBeginning' | translate }}
 							</button>
-							<button
-								type="button"
-								class="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
-								[disabled]="slideCount() === 0"
-								(click)="presenter.emit(); presentMenuOpen.set(false)"
-							>
-								<!-- Same key as the Slide Show tab and the other four bindings. -->
-								{{ 'pptx.slideShow.presenterView' | translate }}
-							</button>
-							@if (!toolbar.isHidden('broadcast')) {
+							@if (presentMenu().presenterView) {
+								<button
+									type="button"
+									class="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
+									[disabled]="slideCount() === 0"
+									(click)="presenter.emit(); presentMenuOpen.set(false)"
+								>
+									{{ 'pptx.slideShow.presenterView' | translate }}
+								</button>
+							}
+							@if (presentMenu().broadcast) {
 								<button
 									type="button"
 									class="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
@@ -360,9 +361,14 @@ export class RibbonPrimaryRowComponent {
 	);
 	protected readonly presentMenuOpen = signal(false);
 	protected readonly overflowOpen = signal(false);
-	protected readonly toolbar = toolbarVisibility(this.hiddenActions);
 	/** Host UI customisation (optional: absent outside a viewer). */
 	protected readonly customization = inject(ViewerCustomizationService, { optional: true });
+	protected readonly presentMenu = computed(() =>
+		presentMenuVisibility(
+			this.customization?.resolved() ?? EMPTY_RESOLVED_CUSTOMIZATION,
+			this.hiddenActions(),
+		),
+	);
 	protected readonly overflowItems = computed(() =>
 		visibleOverflowItems(
 			this.hiddenActions(),

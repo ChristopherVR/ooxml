@@ -7,6 +7,7 @@
  * own every effect (navigation, tools, blackout, zoom, the audience window).
  */
 import type { ChromeTranslate } from './chrome-controls-state';
+import { PRESENTER_CONSOLE_ORDER } from './presenter-chrome';
 import type { PresentationBlackout } from './presentation-blackboard';
 import { isBlackboardActive } from './presentation-blackboard';
 import type { PresentationPointerTool, PresentationSnapshot } from './presentation-session-types';
@@ -92,6 +93,7 @@ export interface PresenterConsoleIntent {
 }
 
 const POINTER_TOOL_IDS = ['laser', 'pen', 'highlighter', 'eraser'] as const;
+const CONTROLS_WITHOUT_CAPTIONS = PRESENTER_CONSOLE_ORDER.filter((id) => id !== 'captions');
 
 /**
  * Which console slots are on or disabled for a snapshot. One rule for all five
@@ -101,7 +103,8 @@ const POINTER_TOOL_IDS = ['laser', 'pen', 'highlighter', 'eraser'] as const;
 export function presenterConsoleViewState(
 	snapshot: PresentationSnapshot,
 	audienceOpen: boolean,
-): Pick<PresenterConsoleViewState, 'active' | 'disabled'> {
+	showCaptions = true,
+): Pick<PresenterConsoleViewState, 'active' | 'disabled' | 'controls'> {
 	const active: string[] = [];
 	const tool = snapshot.pointer?.tool ?? 'none';
 	if ((POINTER_TOOL_IDS as readonly string[]).includes(tool)) {
@@ -119,13 +122,17 @@ export function presenterConsoleViewState(
 	if (snapshot.blackout === 'white') {
 		active.push('blackout-white');
 	}
-	if (snapshot.subtitlesVisible) {
+	if (showCaptions && snapshot.subtitlesVisible) {
 		active.push('captions');
 	}
 	if (audienceOpen) {
 		active.push('audience');
 	}
-	return { active, disabled: audienceOpen ? [] : ['swap-displays'] };
+	return {
+		active,
+		disabled: audienceOpen ? [] : ['swap-displays'],
+		...(!showCaptions && { controls: CONTROLS_WITHOUT_CAPTIONS }),
+	};
 }
 
 /** What activating a console slot asks the host to do. */

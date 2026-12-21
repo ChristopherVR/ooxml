@@ -9,7 +9,7 @@
 	 * `presenterConsoleViewState`; `onselect` receives the shared control id and the
 	 * console owns what each one does.
 	 */
-	import { presenterConsoleViewState } from 'ooxml-ui/pptx';
+	import { isSubtitlesControlVisible, presenterConsoleViewState } from 'ooxml-ui/pptx';
 	import type {
 		PresentationSnapshot,
 		PresenterConsoleRequestEvent,
@@ -17,6 +17,7 @@
 	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
+	import { useViewerCustomization } from '../state/viewer-customization.svelte';
 
 	const {
 		snapshot,
@@ -30,8 +31,9 @@
 	} = $props();
 
 	const t = useTranslator();
+	const customization = useViewerCustomization();
 	const view = $derived<PresenterConsoleViewState>({
-		...presenterConsoleViewState(snapshot, audienceOpen),
+		...presenterConsoleViewState(snapshot, audienceOpen, isSubtitlesControlVisible(customization.resolved)),
 		translate: t,
 	});
 </script>

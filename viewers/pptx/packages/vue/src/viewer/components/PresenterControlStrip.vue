@@ -9,7 +9,11 @@
  * (`presenterConsoleAction`) are shared too; this maps the resulting action to the
  * emits the console host already handles.
  */
-import { presenterConsoleAction, presenterConsoleViewState } from 'ooxml-ui/pptx';
+import {
+	isSubtitlesControlVisible,
+	presenterConsoleAction,
+	presenterConsoleViewState,
+} from 'ooxml-ui/pptx';
 import type {
 	PresentationPointerTool,
 	PresentationSnapshot,
@@ -17,6 +21,8 @@ import type {
 } from 'ooxml-ui/pptx';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import { useResolvedCustomization } from '../composables/useViewerCustomization';
 
 const props = defineProps<{ snapshot: PresentationSnapshot; audienceOpen: boolean }>();
 const emit = defineEmits<{
@@ -37,8 +43,13 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const customization = useResolvedCustomization();
 const state = computed(() => ({
-	...presenterConsoleViewState(props.snapshot, props.audienceOpen),
+	...presenterConsoleViewState(
+		props.snapshot,
+		props.audienceOpen,
+		isSubtitlesControlVisible(customization.value),
+	),
 	translate: t,
 }));
 

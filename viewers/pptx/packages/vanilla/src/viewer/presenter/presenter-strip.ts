@@ -1,4 +1,5 @@
 import {
+	isSubtitlesControlVisible,
 	presenterConsoleAction,
 	presenterConsoleViewState,
 	registerPptxWebControls,
@@ -8,6 +9,7 @@ import type {
 	PresentationPointerTool,
 	PresentationSnapshot,
 	PresenterConsoleRequestEvent,
+	ResolvedCustomization,
 } from 'ooxml-ui/pptx';
 
 import type { Translator } from '../i18n';
@@ -32,6 +34,7 @@ export interface PresenterStripOptions {
 	doc: Document;
 	t: Translator;
 	getSnapshot: () => PresentationSnapshot;
+	getCustomization?: () => ResolvedCustomization;
 	/** Whether the audience display window is currently open. */
 	isAudienceOpen: () => boolean;
 	toggleTimer: () => void;
@@ -98,7 +101,11 @@ export function buildPresenterStrip(options: PresenterStripOptions): PresenterSt
 	});
 	const sync = (): void => {
 		root.state = {
-			...presenterConsoleViewState(options.getSnapshot(), options.isAudienceOpen()),
+			...presenterConsoleViewState(
+				options.getSnapshot(),
+				options.isAudienceOpen(),
+				isSubtitlesControlVisible(options.getCustomization?.()),
+			),
 			translate: t,
 		};
 	};

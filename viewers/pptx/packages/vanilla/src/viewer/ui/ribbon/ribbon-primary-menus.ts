@@ -3,8 +3,8 @@ import {
 	EMPTY_RESOLVED_CUSTOMIZATION,
 	filterMenuEntries,
 	hiddenOverflowMenuEntries,
-	isActionHidden,
 	listenForPopupMenuDismiss,
+	presentMenuVisibility,
 } from 'ooxml-ui/pptx';
 
 import type { Translator } from '../../i18n';
@@ -102,16 +102,38 @@ export function buildPresentMenuItems(
 	hiddenActions?: readonly ToolbarActionId[],
 ): PrimaryMenuItem[] {
 	const { slideShow } = handlers;
+	const visible = presentMenuVisibility(
+		handlers.nav.getCustomization?.() ?? EMPTY_RESOLVED_CUSTOMIZATION,
+		hiddenActions,
+	);
 	const items: PrimaryMenuItem[] = [
 		{ label: t('pptx.toolbar.present'), run: () => slideShow.startFromCurrent() },
-		{ label: t('pptx.slideShow.presenterView'), run: () => slideShow.openPresenterView() },
-		{ label: t('pptx.slideShow.rehearseTimings'), run: () => slideShow.startRehearsal() },
-		{ label: t('pptx.slideShow.setUp'), run: () => slideShow.openSetUp(), separatorBefore: true },
 	];
-	if (!isActionHidden('broadcast', hiddenActions)) {
+	if (visible.presenterView) {
+		items.push({
+			label: t('pptx.slideShow.presenterView'),
+			run: () => slideShow.openPresenterView(),
+		});
+	}
+	if (visible.rehearseTimings) {
+		items.push({
+			label: t('pptx.slideShow.rehearseTimings'),
+			run: () => slideShow.startRehearsal(),
+		});
+	}
+	const settingsStart = items.length;
+	if (visible.setUpSlideShow) {
+		items.push({ label: t('pptx.slideShow.setUp'), run: () => slideShow.openSetUp() });
+	}
+	if (visible.broadcast) {
 		items.push({ label: t('pptx.present.presentOnline'), run: () => slideShow.openBroadcast() });
 	}
-	items.push({ label: t('pptx.slideShow.subtitles'), run: () => slideShow.toggleSubtitles() });
+	if (visible.subtitles) {
+		items.push({ label: t('pptx.slideShow.subtitles'), run: () => slideShow.toggleSubtitles() });
+	}
+	if (items[settingsStart]) {
+		items[settingsStart].separatorBefore = true;
+	}
 	return items;
 }
 

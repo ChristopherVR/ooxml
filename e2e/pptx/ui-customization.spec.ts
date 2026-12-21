@@ -85,6 +85,48 @@ test.describe('UI customization', () => {
 		await expect(menu).toHaveCount(0);
 	});
 
+	test('hidden Slide Show groups also apply to Present and Presenter View (#1166)', async ({
+		page,
+	}) => {
+		await loadDeck(
+			page,
+			SAMPLE_DECK,
+			withCustomization({
+				capabilities: { edit: false },
+				ribbon: { hiddenGroups: ['slideShow.setUp', 'slideShow.captions'] },
+			}),
+		);
+		const options = page.getByRole('button', { name: 'Presentation options', exact: true });
+		await options.click();
+		const presenter = page.getByText('Presenter View', { exact: true }).filter({ visible: true });
+		await expect(presenter).toBeVisible();
+		for (const label of [
+			'Rehearse Timings',
+			'Set Up Slide Show',
+			'Subtitles',
+			'Show subtitles / captions',
+		]) {
+			await expect(page.getByText(label, { exact: true }).filter({ visible: true })).toHaveCount(0);
+		}
+		await presenter.click();
+		const end = page.locator('[data-pptx-presenter-control="end"]');
+		const captions = page.locator('[data-pptx-presenter-control="captions"]');
+		await expect(end).toBeVisible();
+		await expect(captions).toHaveCount(0);
+
+		await callCustomization(page, 'showRibbonGroup', 'slideShow.captions');
+		await expect(captions).toBeVisible();
+		await callCustomization(page, 'hideRibbonControl', 'slideShow.captions.subtitles');
+		await expect(captions).toHaveCount(0);
+		await end.click();
+		await expect(end).toHaveCount(0);
+		await options.click();
+		await expect(presenter).toBeVisible();
+		await expect(
+			page.getByText('Subtitles', { exact: true }).filter({ visible: true }),
+		).toHaveCount(0);
+	});
+
 	test('the inspector can start closed and be opened on demand (#61)', async ({ page }) => {
 		await loadDeck(page, SAMPLE_DECK, '/?inspectorInitiallyOpen=0');
 		const deck = page.locator('[data-pptx-chrome="deck-properties"]');

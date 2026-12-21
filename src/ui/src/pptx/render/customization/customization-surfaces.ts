@@ -19,7 +19,10 @@ import type {
 	ViewerOptionsSection,
 	ViewerOptionsTabDefinition,
 } from '../options/viewer-options-controls';
-import { isEditingAllowed } from './customization-resolve';
+import { isActionHidden } from '../toolbar-actions';
+import type { ToolbarActionId } from '../toolbar-actions';
+import { EMPTY_RESOLVED_CUSTOMIZATION, isEditingAllowed } from './customization-resolve';
+import { isRibbonControlVisible } from './ribbon-control-visibility';
 import type { ResolvedCustomization } from './customization-resolve';
 import type { OptionsPageId, OptionsSectionId, OptionsSettingId } from './customization-types';
 import { withHostMenuCommands } from './host-menu-commands';
@@ -30,6 +33,30 @@ import type {
 	CustomizedContextMenuEntry,
 	CustomizedCanvasContextMenuEntry,
 } from './host-menu-commands';
+
+/** The Present menu and presenter console share the Slide Show tab's subtitles switch. */
+export function isSubtitlesControlVisible(
+	resolved: ResolvedCustomization = EMPTY_RESOLVED_CUSTOMIZATION,
+): boolean {
+	return isRibbonControlVisible(resolved, 'slideShow.captions.subtitles');
+}
+
+/** Visibility of the Slide Show commands repeated in the Present split button. */
+export function presentMenuVisibility(
+	resolved: ResolvedCustomization,
+	hiddenActions?: readonly ToolbarActionId[],
+) {
+	return {
+		presenterView: isRibbonControlVisible(resolved, 'slideShow.present.presenterView'),
+		rehearseTimings: isRibbonControlVisible(resolved, 'slideShow.setUp.rehearseTimings'),
+		setUpSlideShow: isRibbonControlVisible(resolved, 'slideShow.setUp.setUpSlideShow'),
+		broadcast:
+			isRibbonControlVisible(resolved, 'slideShow.present.broadcast') &&
+			!resolved.hiddenActions.has('broadcast') &&
+			!isActionHidden('broadcast', hiddenActions),
+		subtitles: isSubtitlesControlVisible(resolved),
+	};
+}
 
 /** The `<group>.<key>` id of a schema control. */
 export function optionsSettingIdOf(control: ViewerOptionsControl): OptionsSettingId {

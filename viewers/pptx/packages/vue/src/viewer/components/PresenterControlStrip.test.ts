@@ -3,11 +3,14 @@ import {
 	createInitialPresentationSnapshot,
 	PRESENTER_CONSOLE_CONTROLS,
 	PRESENTER_CONSOLE_LABEL_KEYS,
+	resolveCustomization,
 } from 'ooxml-ui/pptx';
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
 import { describe, expect, it } from 'vitest';
+import { nextTick, shallowRef } from 'vue';
 
 import { translationsEn } from '../../i18n';
+import { ViewerCustomizationKey } from '../composables/useViewerCustomization';
 import PresenterControlStrip from './PresenterControlStrip.vue';
 
 /** Control ids in shared order, minus the dividers/spacer that render no button. */
@@ -35,6 +38,28 @@ const buttons = (wrapper: Wrapper): HTMLButtonElement[] => [
 ];
 
 describe('presenterControlStrip', () => {
+	it('follows the host subtitles control while presenting', async () => {
+		const resolved = shallowRef(
+			resolveCustomization({
+				ribbon: { hiddenButtons: ['slideShow.captions.subtitles'] },
+			}),
+		);
+		const wrapper = mount(PresenterControlStrip, {
+			props: { snapshot: createInitialPresentationSnapshot(), audienceOpen: false },
+			global: { provide: { [ViewerCustomizationKey as symbol]: resolved } },
+		});
+
+		expect(control(wrapper, 'captions')).toBeNull();
+		expect(control(wrapper, 'end')).not.toBeNull();
+
+		resolved.value = resolveCustomization(undefined);
+		await nextTick();
+
+		expect(control(wrapper, 'captions')).not.toBeNull();
+
+		wrapper.unmount();
+	});
+
 	it('renders every shared control, in order', () => {
 		const ids = buttons(mountStrip()).map((button) => button.dataset.pptxPresenterControl);
 		expect(ids).toStrictEqual(CONTROL_IDS);

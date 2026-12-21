@@ -11,7 +11,11 @@
  * spec, the way `PresentationToolbar.inventory.test.tsx` does for the show bar.
  */
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
-import { PRESENTER_CONSOLE_CONTROLS, PRESENTER_CONSOLE_ORDER } from 'ooxml-ui/pptx';
+import {
+	PRESENTER_CONSOLE_CONTROLS,
+	PRESENTER_CONSOLE_ORDER,
+	resolveCustomization,
+} from 'ooxml-ui/pptx';
 import { translationsEn } from 'ooxml-ui/pptx/i18n';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -30,6 +34,7 @@ vi.mock(import('../i18n/use-translation'), () => ({
 }));
 
 const { PresenterConsoleToolbar } = await import('./PresenterConsoleToolbar');
+const { ViewerCustomizationContext } = await import('./viewer-customization-context');
 
 let container: HTMLDivElement;
 let root: Root;
@@ -60,9 +65,12 @@ const BASE_SNAPSHOT: PresentationSnapshot = {
 const strip = (): ParentNode =>
 	container.querySelector('pptx-ui-presenter-console')?.shadowRoot ?? container;
 
-function renderConsole(overrides: Record<string, unknown> = {}): void {
+function renderConsole(
+	overrides: Record<string, unknown> = {},
+	customization = resolveCustomization(undefined),
+): void {
 	act(() => {
-		root.render(
+		const toolbar = (
 			<PresenterConsoleToolbar
 				snapshot={BASE_SNAPSHOT}
 				audienceOpen={false}
@@ -78,7 +86,12 @@ function renderConsole(overrides: Record<string, unknown> = {}): void {
 				onToggleSubtitles={() => undefined}
 				onExit={() => undefined}
 				{...overrides}
-			/>,
+			/>
+		);
+		root.render(
+			<ViewerCustomizationContext.Provider value={customization}>
+				{toolbar}
+			</ViewerCustomizationContext.Provider>,
 		);
 	});
 }
@@ -98,6 +111,17 @@ function nameOf(id: string): string | null {
 }
 
 describe('the presenter console strip', () => {
+	it('removes and restores the subtitles control with its ribbon group', () => {
+		renderConsole({}, resolveCustomization({ ribbon: { hiddenGroups: ['slideShow.captions'] } }));
+
+		expect(slot('captions')).toBeNull();
+		expect(slot('end')).not.toBeNull();
+
+		renderConsole();
+
+		expect(slot('captions')).not.toBeNull();
+	});
+
 	it('renders every shared inventory slot in order', () => {
 		renderConsole();
 		expect(controlIds()).toStrictEqual([...PRESENTER_CONSOLE_ORDER]);

@@ -8,11 +8,13 @@ import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
+import { resolveCustomization } from 'ooxml-ui/pptx';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { translationsEn } from '../../../../../../src/ui/src/pptx/i18n';
 import { registerPptxWebControls } from '../../../../../../src/ui/src/pptx/web-components';
 import { PresenterConsoleStripComponent } from './presenter-console-strip.component';
+import { ViewerCustomizationService } from './viewer-customization.service';
 
 beforeAll(() => {
 	TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -31,9 +33,13 @@ const BASE: PresentationSnapshot = {
 
 function open(snapshot: Partial<PresentationSnapshot> = {}, audienceOpen = false) {
 	TestBed.resetTestingModule();
+	const resolved = signal(resolveCustomization(undefined));
 	TestBed.configureTestingModule({
 		imports: [PresenterConsoleStripComponent],
-		providers: [provideTranslateService({ fallbackLang: 'en' })],
+		providers: [
+			provideTranslateService({ fallbackLang: 'en' }),
+			{ provide: ViewerCustomizationService, useValue: { resolved } },
+		],
 	});
 	const values = {
 		snapshot: { ...BASE, ...snapshot },
@@ -55,10 +61,22 @@ function open(snapshot: Partial<PresentationSnapshot> = {}, audienceOpen = false
 		host.shadowRoot!.querySelector<HTMLButtonElement>(`[data-pptx-presenter-control="${id}"]`)!;
 	const patches: Partial<PresentationSnapshot>[] = [];
 	fixture.componentInstance.patch.subscribe((patch) => patches.push(patch));
-	return { fixture, host, control, patches };
+	return { fixture, host, control, patches, resolved };
 }
 
 describe('presenterConsoleStripComponent adapter', () => {
+	it('drops the captions control when its ribbon group is hidden', () => {
+		const { fixture, control, resolved } = open();
+
+		expect(control('captions')).not.toBeNull();
+
+		resolved.set(resolveCustomization({ ribbon: { hiddenGroups: ['slideShow.captions'] } }));
+		fixture.detectChanges();
+
+		expect(control('captions')).toBeNull();
+		expect(control('end')).not.toBeNull();
+	});
+
 	it('names the strip from the dictionary and reflects the snapshot as pressed state', () => {
 		const { host, control } = open({
 			blackout: 'black',

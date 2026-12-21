@@ -1,6 +1,7 @@
 import {
 	isDialogAvailable,
 	isPanelVisible,
+	presentMenuVisibility,
 	READ_ONLY_BADGE_ATTR,
 	resolveReadOnlyBadge,
 } from 'ooxml-ui/pptx';
@@ -32,6 +33,7 @@ export function ToolbarPrimaryRow(p: ToolbarProps): React.ReactElement {
 	// Host customisation: hidden panes lose their toggles, a removed Options
 	// dialog loses its gear, disabled sharing loses its avatars.
 	const customization = useViewerCustomizationContext();
+	const present = presentMenuVisibility(customization, p.hiddenActions);
 	const showSlidesToggle = isPanelVisible(customization, 'slidesPane');
 	const showInspectorToggle = isPanelVisible(customization, 'inspector');
 	const showShare = isDialogAvailable(customization, 'share');
@@ -90,11 +92,11 @@ export function ToolbarPrimaryRow(p: ToolbarProps): React.ReactElement {
 				onSetMode={p.onSetMode}
 				onCloseMasterView={p.onCloseMasterView}
 				onToggleSlideSorter={p.onToggleSlideSorter}
-				onEnterPresenterView={p.onEnterPresenterView}
-				onEnterRehearsalMode={p.onEnterRehearsalMode}
-				onOpenSetUpSlideShow={p.onOpenSetUpSlideShow}
-				onOpenBroadcastDialog={p.onOpenBroadcastDialog}
-				onToggleSubtitles={p.onToggleSubtitles}
+				onEnterPresenterView={present.presenterView ? p.onEnterPresenterView : undefined}
+				onEnterRehearsalMode={present.rehearseTimings ? p.onEnterRehearsalMode : undefined}
+				onOpenSetUpSlideShow={present.setUpSlideShow ? p.onOpenSetUpSlideShow : undefined}
+				onOpenBroadcastDialog={present.broadcast ? p.onOpenBroadcastDialog : undefined}
+				onToggleSubtitles={present.subtitles ? p.onToggleSubtitles : undefined}
 				showSubtitles={p.showSubtitles}
 			/>
 

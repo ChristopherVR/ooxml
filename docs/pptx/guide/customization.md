@@ -222,6 +222,12 @@ Size); naming `pictureFormat.size` or `pictureFormat.size.crop` hides only that
 one.
 The full lists are in the [reference](#ribbon-groups-ribbon-hiddengroups) below.
 
+The Present menu follows the same group and button settings as the Slide Show
+tab. Hiding `slideShow.setUp` removes Rehearse Timings and Set Up Slide Show
+from that menu. Hiding `slideShow.captions` or just
+`slideShow.captions.subtitles` also removes the subtitles toggle from Presenter
+View. You can change these settings during a show.
+
 Every binding tags its ribbon markup with `data-ribbon-group` and
 `data-ribbon-control` and renders one stylesheet the shared model generates
 from the resolved customisation, scoped to that viewer

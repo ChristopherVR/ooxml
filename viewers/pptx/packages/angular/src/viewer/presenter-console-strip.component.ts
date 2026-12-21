@@ -22,6 +22,7 @@ import {
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
+	isSubtitlesControlVisible,
 	presenterConsoleAction,
 	presenterConsoleViewState,
 	stepPresenterZoom,
@@ -33,6 +34,7 @@ import type {
 } from 'ooxml-ui/pptx';
 
 import { translationsSignal } from './translations-signal';
+import { injectResolvedCustomization } from './viewer-customization.service';
 
 @Component({
 	selector: 'pptx-presenter-console-strip',
@@ -57,12 +59,17 @@ export class PresenterConsoleStripComponent {
 	readonly end = output<void>();
 
 	private readonly translate = inject(TranslateService);
+	private readonly customization = injectResolvedCustomization();
 	private readonly translations = translationsSignal(this.translate);
 
 	protected readonly view = computed<PresenterConsoleViewState>(() => {
 		this.translations();
 		return {
-			...presenterConsoleViewState(this.snapshot(), this.audienceOpen()),
+			...presenterConsoleViewState(
+				this.snapshot(),
+				this.audienceOpen(),
+				isSubtitlesControlVisible(this.customization()),
+			),
 			translate: (key, params) => this.translate.instant(key, params),
 		};
 	});

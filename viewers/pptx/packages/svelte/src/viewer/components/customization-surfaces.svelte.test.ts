@@ -1,4 +1,4 @@
-import { VIEWER_OPTIONS_TABS } from 'ooxml-ui/pptx';
+import { createInitialPresentationSnapshot, VIEWER_OPTIONS_TABS } from 'ooxml-ui/pptx';
 import type { ViewerCustomization } from 'ooxml-ui/pptx';
 import { flushSync, mount, unmount } from 'svelte';
 import type { Component } from 'svelte';
@@ -13,6 +13,7 @@ import {
 import { ViewerOptionsState } from '../state/viewer-options.svelte';
 import CanvasContextMenu from './CanvasContextMenu.svelte';
 import ElementContextMenu from './ElementContextMenu.svelte';
+import PresenterConsoleStrip from './PresenterConsoleStrip.svelte';
 import SettingsDialog from './SettingsDialog.svelte';
 
 /**
@@ -44,6 +45,20 @@ function mountWith<P extends Record<string, unknown>>(
 	};
 	return { target, state };
 }
+
+describe('presenter console customization', () => {
+	it('leaves out a hidden subtitles command', () => {
+		const { target } = mountWith(
+			PresenterConsoleStrip,
+			{ snapshot: createInitialPresentationSnapshot(), audienceOpen: false, onselect: vi.fn() },
+			{ ribbon: { hiddenButtons: ['slideShow.captions.subtitles'] } },
+		);
+		const strip = target.querySelector('pptx-ui-presenter-console')!.shadowRoot!;
+
+		expect(strip.querySelector('[data-pptx-presenter-control="captions"]')).toBeNull();
+		expect(strip.querySelector('[data-pptx-presenter-control="end"]')).not.toBeNull();
+	});
+});
 
 function settingsProps(): Record<string, unknown> {
 	return {

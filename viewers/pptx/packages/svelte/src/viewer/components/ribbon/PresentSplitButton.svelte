@@ -81,7 +81,9 @@
 			<button type="button" role="menuitem" onclick={() => choose(onpresent)}>{t('pptx.toolbar.present')}</button>
 			{#if onpresenter}<button type="button" role="menuitem" onclick={() => choose(onpresenter)}>{t('pptx.slideShow.presenterView')}</button>{/if}
 			{#if onrehearse}<button type="button" role="menuitem" onclick={() => choose(onrehearse)}>{t('pptx.slideShow.rehearseTimings')}</button>{/if}
-			<div class="pptx-svelte-present-divider" role="separator"></div>
+			{#if onsetup || onbroadcast || onsubtitles}
+				<div class="pptx-svelte-present-divider" role="separator"></div>
+			{/if}
 			{#if onsetup}<button type="button" role="menuitem" onclick={() => choose(onsetup)}>{t('pptx.slideShow.setUp')}</button>{/if}
 			{#if onbroadcast}<button type="button" role="menuitem" onclick={() => choose(onbroadcast)}>{t('pptx.present.presentOnline')}</button>{/if}
 			{#if onsubtitles}

@@ -17,6 +17,7 @@ import { PanelLeft, PanelRight, Settings, Sparkles } from '@lucide/vue';
 import {
 	isDialogAvailable,
 	isPanelVisible,
+	presentMenuVisibility,
 	READ_ONLY_BADGE_ATTR,
 	resolveReadOnlyBadge,
 } from 'ooxml-ui/pptx';
@@ -39,6 +40,7 @@ const { t } = useI18n();
 // Host UI customisation: hidden panels drop their toggles, a hidden Options
 // dialog drops the gear.
 const customization = useResolvedCustomization();
+const present = computed(() => presentMenuVisibility(customization.value, props.hiddenActions));
 const slidesPaneVisible = computed(() => isPanelVisible(customization.value, 'slidesPane'));
 const inspectorVisible = computed(() => isPanelVisible(customization.value, 'inspector'));
 const optionsAvailable = computed(() => isDialogAvailable(customization.value, 'options'));
@@ -72,11 +74,11 @@ const qab =
 			:mode="props.mode"
 			:on-set-mode="props.onSetMode"
 			:on-close-master-view="props.onCloseMasterView"
-			:on-enter-presenter-view="props.onEnterPresenterView"
-			:on-enter-rehearsal-mode="props.onEnterRehearsalMode"
-			:on-open-set-up-slide-show="props.onOpenSetUpSlideShow"
-			:on-open-broadcast-dialog="props.onOpenBroadcastDialog"
-			:on-toggle-subtitles="props.onToggleSubtitles"
+			:on-enter-presenter-view="present.presenterView ? props.onEnterPresenterView : undefined"
+			:on-enter-rehearsal-mode="present.rehearseTimings ? props.onEnterRehearsalMode : undefined"
+			:on-open-set-up-slide-show="present.setUpSlideShow ? props.onOpenSetUpSlideShow : undefined"
+			:on-open-broadcast-dialog="present.broadcast ? props.onOpenBroadcastDialog : undefined"
+			:on-toggle-subtitles="present.subtitles ? props.onToggleSubtitles : undefined"
 			:show-subtitles="props.showSubtitles"
 		/>
 

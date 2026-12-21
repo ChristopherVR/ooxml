@@ -109,7 +109,10 @@ const dd = useDropdown();
 					{{ t('pptx.slideShow.rehearseTimings') }}
 				</button>
 				<!-- Slide Show settings divider -->
-				<div class="my-1 border-t border-border/60" />
+				<div
+					v-if="props.onSetUpSlideShow || props.onBroadcast || props.onToggleSubtitles"
+					class="my-1 border-t border-border/60"
+				/>
 				<button
 					v-if="props.onSetUpSlideShow"
 					type="button"

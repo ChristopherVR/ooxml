@@ -10,7 +10,7 @@
 		collectUsedFonts,
 		createBackstagePresentation,
 		findRibbonAddIn,
-		isActionHidden,
+		presentMenuVisibility,
 		RIBBON_CONTEXTUAL_TABS,
 		resolveActiveRibbonAddIn,
 		resolveActiveRibbonTab,
@@ -48,6 +48,7 @@
 	// A host's add-in tab (`ribbonAddIns`) is any other id.
 	let activeTab = $state<RibbonTabId | RibbonContextualTabId | string>(DEFAULT_RIBBON_TAB);
 	const custom = useViewerCustomization();
+	const present = $derived(presentMenuVisibility(custom.resolved, props.hiddenActions));
 	// Contextual tabs follow the selection; a vanished one falls back to Home
 	// (shared `resolveActiveRibbonTab`). Selecting never auto-switches to one.
 	const contextualTabs = $derived(
@@ -152,11 +153,11 @@
 			chromeUi={props.chromeUi}
 			readOnly={props.readOnly}
 			onpresent={props.onfromcurrent}
-			onpresenter={props.onpresenter}
-			onrehearse={props.onrehearse}
-			onsetup={props.onsetupslideshow}
-			onbroadcast={props.onbroadcast && !isActionHidden('broadcast', props.hiddenActions) ? props.onbroadcast : undefined}
-			onsubtitles={props.onsubtitles}
+			onpresenter={present.presenterView ? props.onpresenter : undefined}
+			onrehearse={present.rehearseTimings ? props.onrehearse : undefined}
+			onsetup={present.setUpSlideShow ? props.onsetupslideshow : undefined}
+			onbroadcast={present.broadcast ? props.onbroadcast : undefined}
+			onsubtitles={present.subtitles ? props.onsubtitles : undefined}
 			subtitlesEnabled={props.subtitlesEnabled}
 			oncustomshows={props.oncustomshows}
 			onsettings={props.onsettings}

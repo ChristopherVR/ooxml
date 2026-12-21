@@ -4,11 +4,16 @@ import type {
 	PptxUiPresenterConsoleElement,
 	PresenterConsoleIntent,
 } from 'ooxml-ui/pptx';
-import { presenterConsoleAction, presenterConsoleViewState } from 'ooxml-ui/pptx';
+import {
+	isSubtitlesControlVisible,
+	presenterConsoleAction,
+	presenterConsoleViewState,
+} from 'ooxml-ui/pptx';
 import type { ReactElement } from 'react';
 
 import { useWebControl } from '../hooks/useWebControl';
 import { useTranslation } from '../i18n/use-translation';
+import { useViewerCustomizationContext } from './viewer-customization-context';
 
 export interface PresenterConsoleToolbarProps {
 	snapshot: PresentationSnapshot;
@@ -37,8 +42,16 @@ export interface PresenterConsoleToolbarProps {
  */
 export function PresenterConsoleToolbar(p: PresenterConsoleToolbarProps): ReactElement {
 	const { t } = useTranslation();
+	const customization = useViewerCustomizationContext();
 	const ref = useWebControl<PptxUiPresenterConsoleElement>(
-		{ ...presenterConsoleViewState(p.snapshot, p.audienceOpen), translate: t },
+		{
+			...presenterConsoleViewState(
+				p.snapshot,
+				p.audienceOpen,
+				isSubtitlesControlVisible(customization),
+			),
+			translate: t,
+		},
 		{
 			'presenter-console-request': (event) => {
 				const action = presenterConsoleAction(

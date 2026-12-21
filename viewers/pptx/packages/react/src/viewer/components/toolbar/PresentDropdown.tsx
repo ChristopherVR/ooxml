@@ -126,7 +126,9 @@ export function PresentDropdown({
 							</button>
 						)}
 						{/* Slide Show settings divider */}
-						<div className='my-1 border-t border-border/60' />
+						{(onSetUpSlideShow || onBroadcast || onToggleSubtitles) && (
+							<div className='my-1 border-t border-border/60' />
+						)}
 						{onSetUpSlideShow && (
 							<button
 								type='button'
@@ -163,7 +165,7 @@ export function PresentDropdown({
 								className='flex items-center gap-2 w-full px-3 py-1.5 text-xs text-foreground hover:bg-muted transition-colors'
 							>
 								<LuCaptions className='w-3.5 h-3.5 text-muted-foreground' />
-								<span className='flex-1 text-left'>Subtitles</span>
+								<span className='flex-1 text-left'>{t('pptx.slideShow.subtitles')}</span>
 								{showSubtitles && <LuCheck className='w-3 h-3 text-primary' />}
 							</button>
 						)}

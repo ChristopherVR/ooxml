@@ -1,4 +1,8 @@
-import { createInitialPresentationSnapshot, PRESENTER_CONSOLE_ORDER } from 'ooxml-ui/pptx';
+import {
+	createInitialPresentationSnapshot,
+	PRESENTER_CONSOLE_ORDER,
+	resolveCustomization,
+} from 'ooxml-ui/pptx';
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -96,6 +100,16 @@ describe('vanilla presenter view', () => {
 	beforeEach(() => {
 		harness?.dispose();
 		harness = undefined;
+	});
+
+	it('omits the subtitles control when its ribbon button is hidden', () => {
+		const resolved = resolveCustomization({
+			ribbon: { hiddenButtons: ['slideShow.captions.subtitles'] },
+		});
+		harness = mount([slide('s1')], { getCustomization: () => resolved });
+
+		expect(control(harness.container, 'captions')).toBeNull();
+		expect(control(harness.container, 'end')).not.toBeNull();
 	});
 
 	it('mounts a named console region', () => {

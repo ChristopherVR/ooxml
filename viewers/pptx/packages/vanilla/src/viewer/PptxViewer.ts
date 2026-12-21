@@ -276,6 +276,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		return this.presenterSession.getSnapshot().snapshot;
 	}
 	private presenterView: PresenterViewHandle | null = null;
+	private pendingChromeRebuild = false;
 	private presenterCaptions: PresenterCaptions | null = null;
 	/**
 	 * Latch telling the fullscreen handler that the next exit is the audience
@@ -838,6 +839,9 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			if (previous.presenting && !state.presenting) {
 				void this.annotations.finish();
 				this.closePresenterView();
+				if (this.pendingChromeRebuild) {
+					this.rebuildChrome();
+				}
 			}
 			// The console paints its own copy of the current slide, the next-slide
 			// preview and the notes, none of which the stage renderer touches.
@@ -1813,6 +1817,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			// is in the DOM, reports its own layout, and is simply never drawn.
 			container: this.lifecycle.chrome.root,
 			getSnapshot: () => this.presenterSnapshot,
+			getCustomization: () => this.getResolvedCustomization(),
 			getSlides: () => this.store.get().slides,
 			getCurrent: () => this.getCurrentSlide(),
 			getElapsedMs: () => this.presenterSnapshot.elapsedMs ?? 0,
@@ -2697,6 +2702,14 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	/** Rebuild the whole chrome (locale switch, customisation change) and re-wire it. */
 	private rebuildChrome(): void {
+		// The chrome root owns fullscreen and the presenter console. Keep it mounted
+		// through the show, but apply changes to the visible controls immediately.
+		if (this.store.get().presenting || this.presenterView) {
+			this.pendingChromeRebuild = true;
+			this.presenterView?.syncSnapshot();
+			return;
+		}
+		this.pendingChromeRebuild = false;
 		this.remountChrome();
 		this.editor.attachChrome();
 		this.setupContextMenu();
