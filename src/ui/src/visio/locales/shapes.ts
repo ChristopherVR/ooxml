@@ -49,10 +49,8 @@ const en = {
 	'This stencil file is not available here. Its shapes already used in the drawing are in the Document Stencil.':
 		'This stencil file is not available here. Its shapes already used in the drawing are in the Document Stencil.',
 	'The master has no shapes to drop.': 'The master has no shapes to drop.',
-	'A picture or connector master cannot be dropped.':
-		'A picture or connector master cannot be dropped.',
-	'A master whose shapes are turned cannot be dropped yet.':
-		'A master whose shapes are turned cannot be dropped yet.',
+	'A master that holds an embedded object cannot be dropped.':
+		'A master that holds an embedded object cannot be dropped.',
 	'{name}: drag onto the page, or press Enter to add it at the centre.':
 		'{name}: drag onto the page, or press Enter to add it at the centre.',
 };
@@ -111,10 +109,8 @@ export const VISIO_SHAPES_STRINGS = {
 		'This stencil file is not available here. Its shapes already used in the drawing are in the Document Stencil.':
 			'Diese Schablonendatei ist hier nicht verfügbar. Die in der Zeichnung verwendeten Shapes befinden sich in der Dokumentschablone.',
 		'The master has no shapes to drop.': 'Das Master-Shape enthält keine Shapes zum Ablegen.',
-		'A picture or connector master cannot be dropped.':
-			'Ein Bild- oder Verbinder-Master-Shape kann nicht abgelegt werden.',
-		'A master whose shapes are turned cannot be dropped yet.':
-			'Ein Master-Shape mit gedrehten Shapes kann noch nicht abgelegt werden.',
+		'A master that holds an embedded object cannot be dropped.':
+			'Ein Master-Shape mit einem eingebetteten Objekt kann nicht abgelegt werden.',
 		'{name}: drag onto the page, or press Enter to add it at the centre.':
 			'{name}: Ziehen Sie das Shape auf das Zeichenblatt, oder drücken Sie die EINGABETASTE, um es mittig hinzuzufügen.',
 	},
@@ -169,10 +165,8 @@ export const VISIO_SHAPES_STRINGS = {
 		'This stencil file is not available here. Its shapes already used in the drawing are in the Document Stencil.':
 			'Este archivo de galería de símbolos no está disponible aquí. Las formas que ya se utilizan en el dibujo están en la galería de símbolos del documento.',
 		'The master has no shapes to drop.': 'La forma maestra no contiene formas para colocar.',
-		'A picture or connector master cannot be dropped.':
-			'No se puede colocar una forma maestra de imagen o conector.',
-		'A master whose shapes are turned cannot be dropped yet.':
-			'Aún no se puede colocar una forma maestra con formas giradas.',
+		'A master that holds an embedded object cannot be dropped.':
+			'No se puede colocar una forma maestra que contiene un objeto incrustado.',
 		'{name}: drag onto the page, or press Enter to add it at the centre.':
 			'{name}: arrastre la forma a la página o presione Entrar para agregarla en el centro.',
 	},
@@ -228,10 +222,8 @@ export const VISIO_SHAPES_STRINGS = {
 		'This stencil file is not available here. Its shapes already used in the drawing are in the Document Stencil.':
 			'Ce fichier de gabarit n’est pas disponible ici. Les formes déjà utilisées dans le dessin se trouvent dans le gabarit du document.',
 		'The master has no shapes to drop.': 'La forme maître ne contient aucune forme à déposer.',
-		'A picture or connector master cannot be dropped.':
-			'Une forme maître d’image ou de lien ne peut pas être déposée.',
-		'A master whose shapes are turned cannot be dropped yet.':
-			'Une forme maître contenant des formes pivotées ne peut pas encore être déposée.',
+		'A master that holds an embedded object cannot be dropped.':
+			'Une forme maître qui contient un objet incorporé ne peut pas être déposée.',
 		'{name}: drag onto the page, or press Enter to add it at the centre.':
 			'{name} : faites glisser la forme sur la page ou appuyez sur Entrée pour l’ajouter au centre.',
 	},
@@ -282,9 +274,7 @@ export const VISIO_SHAPES_STRINGS = {
 		'This stencil file is not available here. Its shapes already used in the drawing are in the Document Stencil.':
 			'此处无法打开该模具文件。绘图中已使用的形状位于文档模具中。',
 		'The master has no shapes to drop.': '主控形状没有可放置的形状。',
-		'A picture or connector master cannot be dropped.': '无法放置图片或连接线主控形状。',
-		'A master whose shapes are turned cannot be dropped yet.':
-			'暂时无法放置包含旋转形状的主控形状。',
+		'A master that holds an embedded object cannot be dropped.': '无法放置包含嵌入对象的主控形状。',
 		'{name}: drag onto the page, or press Enter to add it at the centre.':
 			'{name}：拖动到页面上，或按 Enter 键将其添加到页面中央。',
 	},

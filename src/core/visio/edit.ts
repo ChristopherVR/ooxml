@@ -22,7 +22,7 @@ import { editVsdxDocumentMaster, isVisioDocumentMasterEdit } from './edit-docume
 import {
 	applyInstanceGeometryEdit,
 	isGlueTarget,
-	isGroupInstanceEdit,
+	isCompositeInstanceEdit,
 	isInstanceGeometryEdit,
 } from './edit-instance-geometry';
 import { admitInstanceDeletes } from './edit-instance-delete';
@@ -859,7 +859,7 @@ async function runTransaction(
 				if (
 					command.type !== 'move-shape' ||
 					isGlueTarget(roots, command) ||
-					isGroupInstanceEdit(roots, command)
+					isCompositeInstanceEdit(roots, command)
 				)
 					instanceCommands.add(command);
 				else instanceMoves.add(command);

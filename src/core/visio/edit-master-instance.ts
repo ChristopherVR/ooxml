@@ -7,7 +7,12 @@ import { indexedPart, related, visioXml } from './parts';
 import { referencedShapeIds } from './edit-shape-references';
 import { attribute, children } from './sheet';
 import { setCell } from './edit-geometry-cells';
-import { groupFraction, masterGroupLayout } from './edit-master-instance-group';
+import {
+	gluedMasterLines,
+	instanceConnections,
+	isOneDimensional,
+	masterGroupLayout,
+} from './edit-master-instance-group';
 import { createShape } from './edit-shape-create';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
 import { serializeEditedXml } from './edit-text';
@@ -127,33 +132,32 @@ export async function editVsdxMasterInstance(
 	if (!mastersPart || master.length !== 1)
 		fail('EDIT_TARGET_NOT_FOUND', 'The master does not belong to this drawing.');
 	const masterPart = await indexedPart(pkg, mastersPart!, master[0]!, 'master');
-	const roots = shapesOf(await visioXml(pkg, masterPart, 'MasterContents')).filter(
-		(shape) => attribute(shape, 'Del') !== '1',
-	);
+	const contents = await visioXml(pkg, masterPart, 'MasterContents');
+	const roots = shapesOf(contents).filter((shape) => attribute(shape, 'Del') !== '1');
 	if (!roots.length) fail('UNSUPPORTED_MASTER_INSTANCE', 'The master has no shapes to drop.');
 	const base = roots[0]!;
-	const oneDimensional = (top: Element): boolean => {
-		const cellNames = new Set(children(top, 'Cell').map((cell) => attribute(cell, 'N')));
-		return cellNames.has('BeginX') || cellNames.has('EndX');
-	};
-	// A connector master drops as a connector; among several shapes a line is not grouped.
-	const oneD = roots.length === 1 && oneDimensional(base);
+	// A connector master drops as a connector; among several shapes a line is a part of the group.
+	const oneD = roots.length === 1 && isOneDimensional(base);
 	if (!oneD && (edit.begin || edit.end))
 		fail('INVALID_EDIT', 'Only a connector master takes ends.');
 	for (const top of roots) {
-		if (!oneD && oneDimensional(top))
-			fail(
-				'UNSUPPORTED_MASTER_INSTANCE',
-				'A 1-D master (a connector or a line) cannot be dropped as a shape.',
-			);
 		if (top.hasAttribute('Master') || top.hasAttribute('MasterShape'))
 			fail('UNSUPPORTED_MASTER_INSTANCE', 'The master inherits another master.');
 		const kind = attribute(top, 'Type') ?? 'Shape';
-		if (kind !== 'Shape' && kind !== 'Group')
+		if (kind !== 'Shape' && kind !== 'Group' && kind !== 'Foreign')
 			fail('UNSUPPORTED_MASTER_INSTANCE', `A ${kind} master cannot be dropped.`);
+		// The instance shows its master's picture; an embedded object belongs to one shape.
+		if (children(top, 'ForeignData').some((data) => attribute(data, 'ForeignType') === 'Object'))
+			fail(
+				'UNSUPPORTED_MASTER_INSTANCE',
+				'A master that holds an embedded object cannot be dropped.',
+			);
 	}
 	// Several top-level shapes: Visio groups them, and the group names the master.
-	const layout = roots.length > 1 ? masterGroupLayout(roots) : undefined;
+	const layout =
+		roots.length > 1
+			? masterGroupLayout(roots, edit.shapeId, gluedMasterLines(contents))
+			: undefined;
 	const type = layout ? 'Group' : (attribute(base, 'Type') ?? 'Shape');
 
 	// A dangling Sheet.N! reference must not start resolving to a new shape.
@@ -183,8 +187,8 @@ export async function editVsdxMasterInstance(
 		setCell(shape, 'PinY', edit.y);
 	}
 	nameMasterInstance(root, shape, master[0]!);
-	// One plain 2-D shape: its size is cached beside the pin (a group's follows its parts).
-	if (!oneD && !layout && type === 'Shape') cacheMasterInstanceSize(shape, base);
+	// One 2-D shape: its size is cached beside the pin (a group's follows its parts).
+	if (!oneD && !layout && type !== 'Group') cacheMasterInstanceSize(shape, base);
 	// A master without text gives its instance an empty text of its own, so the first character
 	// or paragraph format has somewhere to go, as a drawn shape's has.
 	if (!oneD && type === 'Shape' && !children(base, 'Text').length)
@@ -195,6 +199,7 @@ export async function editVsdxMasterInstance(
 	}
 	const node = (name: string) => root.ownerDocument!.createElementNS(root.namespaceURI, name);
 	let count = 0;
+	const sheets = new Map<string, string>();
 	const inherit = (members: readonly Element[], to: Element): Element[] => {
 		if (!members.length) return [];
 		const container = node('Shapes');
@@ -207,7 +212,8 @@ export async function editVsdxMasterInstance(
 			if (!id || member.hasAttribute('Master'))
 				fail('UNSUPPORTED_MASTER_INSTANCE', 'The master nests another master.');
 			const child = node('Shape');
-			child.setAttribute('ID', fresh());
+			sheets.set(id!, fresh());
+			child.setAttribute('ID', sheets.get(id!)!);
 			child.setAttribute('Type', attribute(member, 'Type') ?? 'Shape');
 			child.setAttribute('MasterShape', id!);
 			container.appendChild(child);
@@ -222,15 +228,11 @@ export async function editVsdxMasterInstance(
 		setCell(shape, 'LocPinY', layout.height / 2, 'Height*0.5');
 		for (const name of ['Angle', 'FlipX', 'FlipY', 'ResizeMode']) setCell(shape, name, 0);
 		inherit(roots, shape).forEach((child, index) => {
-			const part = layout.parts[index]!;
-			const of = (cell: 'Width' | 'Height', value: number) =>
-				groupFraction(edit.shapeId, cell, value / layout[cell === 'Width' ? 'width' : 'height']);
-			setCell(child, 'PinX', part.pinX, of('Width', part.pinX));
-			setCell(child, 'PinY', part.pinY, of('Height', part.pinY));
-			setCell(child, 'Width', part.width, of('Width', part.width));
-			setCell(child, 'Height', part.height, of('Height', part.height));
+			for (const { name, value, formula } of layout.parts[index]!.cells)
+				setCell(child, name, value, formula);
 		});
 	} else inherit(live(base), shape);
+	instanceConnections(contents, root, sheets);
 
 	const relsPart = relationshipsPartFor(path!);
 	const rels = await editRelationships(pkg, parts, relsPart);

@@ -47,8 +47,8 @@ export function isInstanceGeometryEdit(
 	return target.length === 1 && target[0]!.hasAttribute('Master');
 }
 
-/** Whether the target is an instance of a group master. */
-export function isGroupInstanceEdit(
+/** Whether the target is an instance of a group or picture master, never of one plain shape. */
+export function isCompositeInstanceEdit(
 	roots: ReadonlyMap<string, Element>,
 	edit: VisioGeometryEdit,
 ): boolean {
@@ -58,7 +58,7 @@ export function isGroupInstanceEdit(
 		(shape) =>
 			attribute(shape, 'ID') === edit.shapeId &&
 			shape.hasAttribute('Master') &&
-			isGroupInstance(shape),
+			(isGroupInstance(shape) || attribute(shape, 'Type') === 'Foreign'),
 	);
 }
 

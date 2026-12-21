@@ -4884,8 +4884,15 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [x] **P2** Page tabs drag to reorder, background pages only among themselves
       (`chrome/tab-drag.ts`, shared with Excel's sheet tabs; `e2e/visio/page-tab-drag.spec.ts`).
 - [ ] **P2** No ShapeSheet window or Developer tab; on-shape text editing is a plain text area.
-- [ ] **P2** Stencil drops refuse picture masters and multi-root masters with rotated shapes or
-      top-level connectors (`src/core/visio/ui/master-drop.ts`).
+- [x] **P2** Stencil drops take picture masters (the instance inherits the picture, and moves,
+      resizes, turns, restacks and deletes) and masters with several top-level shapes of which some
+      are turned, flipped, lines or connectors. A turned part is sized by both sides of the group,
+      with the formulas of the native `group-nested-rotated.vsdx`; a connector between two parts
+      keeps its glue as in the native `group-internal-connector.xml`. A free line's ends are saved
+      as fractions of the group, which was not measured against Visio. Masters that hold an
+      embedded object, and lines placed by other formulas, are still refused
+      (`edit-master-instance-group.ts`, `edit-instance-group.test.ts`,
+      `edit-master-instance-picture.test.ts`).
 
 ### Ribbon
 

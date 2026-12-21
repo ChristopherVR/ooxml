@@ -56,10 +56,9 @@ export function instanceSheet(
 ): InstanceSheet {
 	for (const node of [instance, template]) {
 		const type = attribute(node, 'Type');
-		// A picture a group master owns (an org chart position's photo) stays with the master:
-		// the instance inherits it, and only the cells of the sheet are merged here.
+		// The picture of a picture master, or one a group master owns (an org chart position's
+		// photo), stays with the master: the instance inherits it, and only the cells merge here.
 		const inheritedPicture =
-			options.group &&
 			type === 'Foreign' &&
 			template.getAttribute('Type') === 'Foreign' &&
 			instance.getAttribute('Type') === 'Foreign' &&

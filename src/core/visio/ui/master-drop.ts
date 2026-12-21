@@ -7,15 +7,10 @@ import { visioNextShapeId } from './shape-id';
 /** Why a document-stencil master cannot be dropped as a shape, or nothing when it can. */
 export function visioMasterDropRefusal(master: VisioMaster): string | undefined {
 	if (master.rootCount < 1) return 'The master has no shapes to drop.';
-	if (master.shapes.some((shape) => shape.kind === 'foreign'))
-		return 'A picture or connector master cannot be dropped.';
-	// Single-root connector masters keep their stencil geometry when dropped.
-	if (master.oneDimensional && master.rootCount === 1) return undefined;
-	if (master.shapes.some((shape) => shape.kind !== 'shape' && shape.kind !== 'group'))
-		return 'A picture or connector master cannot be dropped.';
-	// Several top-level shapes are dropped as one group; turned ones were not recorded from Visio.
-	if (master.rootCount > 1 && master.shapes.some((shape) => shape.rotation?.angle))
-		return 'A master whose shapes are turned cannot be dropped yet.';
+	// An embedded object has parts of its own, which one instance cannot share with another.
+	const embedded = (shapes: readonly VisioShape[] = []): boolean =>
+		shapes.some((shape) => shape.embeddedObject || shape.oleObject || embedded(shape.children));
+	if (embedded(master.shapes)) return 'A master that holds an embedded object cannot be dropped.';
 	return undefined;
 }
 
