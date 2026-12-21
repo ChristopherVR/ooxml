@@ -215,8 +215,8 @@ export interface PptxTableCellStyle {
 /**
  * Cell 3D bevel + lighting parsed from `a:tcPr/a:cell3D` (CT_Cell3D).
  *
- * Only the fields needed to render a plausible bevel treatment are captured;
- * verbatim round-trip of the full node is handled separately by the save path.
+ * Only the fields needed to render a plausible bevel treatment are captured; the save
+ * path keeps the rest of an authored node.
  *
  * @example
  * ```ts
@@ -485,9 +485,8 @@ export interface PptxTableData {
 	 * `a:tblPr`'s own `a:effectLst` (or `a:effectDag`) effect chain,
 	 * independent of the referenced table style, decomposed into a typed
 	 * sequence of {@link ParsedTableStyleEffect} nodes (issue G6). Each node
-	 * keeps its own XML verbatim for lossless round-trip; empty array is
-	 * normalised to `undefined` by the parser so `tableEffects` is only ever
-	 * present when there is at least one effect.
+	 * keeps its own XML verbatim for lossless round-trip. An empty array is an
+	 * authored empty `a:effectLst`: no effect, whatever the table style has.
 	 */
 	tableEffects?: ParsedTableStyleEffect[] | undefined;
 	/**

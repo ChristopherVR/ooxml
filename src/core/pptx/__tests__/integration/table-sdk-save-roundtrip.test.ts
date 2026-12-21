@@ -95,10 +95,10 @@ describe('sDK-created table survives save round-trip', () => {
 			expect(table.tableData!.columnWidths).toStrictEqual([0.5, 0.5]);
 			expect(originalGridTotal).toBeGreaterThan(0);
 			if (resizeFrame) {
-				// Resizing the frame must not change the authored grid's total extent.
+				// The grid is the table's true size on load, so it follows a resized frame.
 				table.width *= 2;
-				expect(originalGridTotal).not.toBe(Math.round(table.width * 9525));
 			}
+			const gridTotal = originalGridTotal * (resizeFrame ? 2 : 1);
 			const richRuns = structuredClone(table.tableData!.rows[1].cells[0].textRuns);
 			expect(richRuns).toStrictEqual([
 				{ text: 'Rich', bold: true, language: 'en-US' },
@@ -112,7 +112,7 @@ describe('sDK-created table survives save round-trip', () => {
 			const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
 			expect
 				.soft([...xml.matchAll(/<a:gridCol\b[^>]*\bw="(\d+)"/g)].map((match) => Number(match[1])))
-				.toStrictEqual([0.25, 0.75].map((ratio) => Math.round(originalGridTotal * ratio)));
+				.toStrictEqual([0.25, 0.75].map((ratio) => Math.round(gridTotal * ratio)));
 			expect(xml).toContain('<a:fld id="{AAAA0000-0000-4000-A000-000000000001}" type="slidenum">');
 
 			const reloader = new PptxHandler();
@@ -130,7 +130,7 @@ describe('sDK-created table survives save round-trip', () => {
 			const secondXml = await secondZip.file('ppt/slides/slide1.xml')!.async('string');
 			expect(
 				[...secondXml.matchAll(/<a:gridCol\b[^>]*\bw="(\d+)"/g)].map((match) => Number(match[1])),
-			).toStrictEqual([0.25, 0.75].map((ratio) => Math.round(originalGridTotal * ratio)));
+			).toStrictEqual([0.25, 0.75].map((ratio) => Math.round(gridTotal * ratio)));
 			const secondReload = await new PptxHandler().load(savedAgain.buffer as ArrayBuffer);
 			const secondTable = secondReload.slides[0].elements.find(
 				(element) => element.type === 'table',

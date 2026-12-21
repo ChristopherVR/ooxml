@@ -4,6 +4,7 @@ import { parseAlignmentAttr } from '../../utils/paragraph-properties-parser';
 import { ensureXmlChildOrCreate, ensureXmlChildren } from '../../utils/xml-access';
 import { TC_PR_BORDERS_ORDER, reorderObjectKeys } from '../../utils/xml-reorder';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeLayoutSwitching';
+import { writeCell3D } from './table-cell-3d-save';
 import { writeCellEdgeBorders } from './table-cell-border-save';
 import {
 	writeCellFill,
@@ -237,6 +238,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		// Diagonal borders
 		writeDiagonalBorders(tcPr, style, emuPerPx, resolveColorXml);
+
+		// Cell bevel (Table Design > Effects)
+		writeCell3D(tcPr, style, emuPerPx);
 
 		// Font properties — update all runs across all paragraphs.
 		// #68: `writeCellTextFormatting` stamps the single cell-level

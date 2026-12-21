@@ -19,6 +19,7 @@
  * @module table-tblpr-save
  */
 import type { PptxTableData, XmlObject } from '../../types';
+import { reorderObjectKeys } from '../../utils/xml-reorder';
 import { writeTableEffectChain } from './table-style-effect-parse';
 import { writeFillChoiceInto } from './table-style-fill-write';
 
@@ -30,6 +31,17 @@ const FILL_CHOICE_KEYS = [
 	'a:blipFill',
 	'a:pattFill',
 ] as const;
+
+/** Child order of `a:tblPr` (CT_TableProperties, ECMA-376 21.1.3.15). */
+const TBL_PR_ORDER: readonly string[] = [
+	...FILL_CHOICE_KEYS,
+	'a:grpFill',
+	'a:effectLst',
+	'a:effectDag',
+	'a:tableStyle',
+	'a:tableStyleId',
+	'a:extLst',
+];
 
 /**
  * Write `PptxTableData.tableFill` / `.tableEffects` back onto an `a:tblPr`
@@ -62,11 +74,16 @@ export function writeTablePropertiesOwnFillAndEffects(
 		writeFillChoiceInto(tblPr, tableData.tableFill);
 	}
 
-	if (tableData.tableEffects && tableData.tableEffects.length > 0) {
+	// An empty chain is an explicit "no effect" (Table Design > Effects > No Shadow), saved as an
+	// empty `a:effectLst`, which also overrides the table style's own.
+	if (tableData.tableEffects) {
 		const hasOpaqueDag = tableData.tableEffects.some((effect) => effect.kind === 'effectDag');
 		if (!hasOpaqueDag) {
 			delete tblPr['a:effectDag'];
 			tblPr['a:effectLst'] = writeTableEffectChain(tableData.tableEffects);
 		}
 	}
+	const ordered = reorderObjectKeys(tblPr, TBL_PR_ORDER);
+	for (const key of Object.keys(tblPr)) delete tblPr[key];
+	Object.assign(tblPr, ordered);
 }

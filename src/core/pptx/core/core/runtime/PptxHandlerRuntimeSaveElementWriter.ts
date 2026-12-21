@@ -36,6 +36,7 @@ import { writeBackgroundFillFlag } from './save-background-fill-flag';
 import { isSwitchedToPictureFill, writeNewShapePictureFill } from './save-picture-fill';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { CHART_CONTENT_TYPE, CHART_RELATIONSHIP_TYPE } from './PptxHandlerRuntimeSaveShapeXml';
+import { frameExtentWidth, scaleTableGridToFrame } from './table-column-width-save';
 import { collapseOrderedXmlChildren, replaceXmlNodeContents } from './template-group-node';
 
 export type { SaveSlideContext };
@@ -828,12 +829,16 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		// Transform
+		const savedFrameWidth = el.type === 'table' ? frameExtentWidth(shape) : 0;
 		this.elementTransformUpdater.applyTransform(
 			shape,
 			el,
 			PptxHandlerRuntime.EMU_PER_PX,
 			ctx.preserveGroupChildSpace,
 		);
+		if (el.type === 'table') {
+			scaleTableGridToFrame(shape, savedFrameWidth);
+		}
 
 		// Image crop / effects / alt text
 		this.applyImageProperties(shape, el, ctx);

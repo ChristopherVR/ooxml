@@ -105,7 +105,10 @@ export default defineConfig({
 		'pptx/editor/render/table-data-grid-ops': 'pptx/editor/render/table-data-grid-ops.ts',
 		'pptx/editor/render/table-grid-fill': 'pptx/editor/render/table-grid-fill.ts',
 		'pptx/editor/render/table-layout': 'pptx/editor/render/table-layout.ts',
+		'pptx/editor/render/table-cell-edges': 'pptx/editor/render/table-cell-edges.ts',
+		'pptx/editor/render/table-draw': 'pptx/editor/render/table-draw.ts',
 		'pptx/editor/render/table-merge': 'pptx/editor/render/table-merge.ts',
+		'pptx/editor/render/table-size': 'pptx/editor/render/table-size.ts',
 		'pptx/editor/render/table-style-editor-descriptor':
 			'pptx/editor/render/table-style-editor-descriptor.ts',
 		'pptx/editor/render/table-style-editor-edit': 'pptx/editor/render/table-style-editor-edit.ts',

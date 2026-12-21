@@ -147,7 +147,11 @@ export class PptxTableDataParser implements IPptxTableDataParser {
 			const effectDag = tableProperties['a:effectDag'] as XmlObject | undefined;
 			const tableEffects =
 				parseTableEffectChain(tableProperties['a:effectLst'] as XmlObject | undefined) ??
-				(effectDag ? [{ kind: 'effectDag', xml: effectDag }] : undefined);
+				(effectDag
+					? [{ kind: 'effectDag', xml: effectDag }]
+					: tableProperties['a:effectLst'] !== undefined
+						? []
+						: undefined);
 
 			return {
 				rows,

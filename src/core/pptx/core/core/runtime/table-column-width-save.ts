@@ -49,3 +49,29 @@ export function writeTableColumnWidths(tbl: XmlObject, columnWidths: readonly nu
 		previousBoundary = boundary;
 	}
 }
+
+/** The width of a graphic frame's `p:xfrm/a:ext`, in EMU. */
+export function frameExtentWidth(frame: XmlObject): number {
+	return Number(xmlChild(xmlChild(frame, 'p:xfrm'), 'a:ext')?.['@_cx']);
+}
+
+/**
+ * PowerPoint sizes a table by its `a:gridCol` widths, not by the frame's `a:ext`, so a frame that
+ * was made wider or narrower takes its columns along. `before` is the width the frame was saved
+ * with; an unresized frame keeps its grid even where the two never agreed.
+ */
+export function scaleTableGridToFrame(frame: XmlObject, before: number): void {
+	const after = frameExtentWidth(frame);
+	if (!(before > 0) || !(after > 0) || Math.abs(after - before) <= 1) {
+		return;
+	}
+	const tbl = xmlChild(xmlChild(xmlChild(frame, 'a:graphic'), 'a:graphicData'), 'a:tbl');
+	const columns = xmlChildren(xmlChild(tbl, 'a:tblGrid'), 'a:gridCol');
+	const widths = columns.map((column) => Number(column['@_w']));
+	if (widths.some((width) => !Number.isFinite(width) || width < 0)) {
+		return;
+	}
+	for (const [index, column] of columns.entries()) {
+		column['@_w'] = String(Math.round((widths[index]! * after) / before));
+	}
+}
