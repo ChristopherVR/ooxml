@@ -17,6 +17,7 @@
 	"detectDelimiter",
 	"detectWorkbookFormat",
 	"importAsTable",
+	"importHostTable",
 	"isEncryptedOoxmlPackage",
 	"isOoxmlCryptoError",
 	"isWorkbookTooLargeError",
