@@ -165,6 +165,21 @@ describe('PageNavigator', () => {
 		expect(navigator.currentPage).toBe(2);
 	});
 
+	it('keeps keyboard focus on a surviving thumbnail when the page count changes', () => {
+		const { navigator, state, relayout } = setup(3);
+		navigator.setOpen(true);
+		navigator.sync(state(2));
+		const focused = at(options(navigator), 1);
+		focused.focus();
+		for (const count of [4, 2]) {
+			relayout(count);
+			navigator.sync(state(1, count));
+			expect(document.activeElement).toBe(focused);
+			expect(focused.tabIndex).toBe(0);
+			expect(options(navigator).filter((item) => item.tabIndex === 0)).toEqual([focused]);
+		}
+	});
+
 	it('explains that thumbnails need Print Layout instead of listing pages', () => {
 		const { navigator, state } = setup(3);
 		navigator.setOpen(true);

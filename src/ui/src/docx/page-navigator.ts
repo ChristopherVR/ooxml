@@ -164,9 +164,14 @@ export class PageNavigator {
 			this.retarget(kept, source);
 			return kept;
 		});
-		for (const gone of previous.slice(pages.length)) this.observer?.unobserve(gone.option);
+		// Detaching a surviving option would take keyboard focus out of the rail.
+		for (const gone of previous.slice(pages.length)) {
+			this.observer?.unobserve(gone.option);
+			gone.option.remove();
+		}
+		const added = this.thumbs.slice(previous.length);
 		if (previous.length !== this.thumbs.length) {
-			this.list.replaceChildren(...this.thumbs.map((thumb) => thumb.option));
+			for (const thumb of added) this.list.append(thumb.option);
 			// Options that are new to the rail have no selection or tab stop yet.
 			this.marked = 0;
 		}
@@ -186,7 +191,7 @@ export class PageNavigator {
 			},
 			{ root: this.list, rootMargin: '300px 0px' },
 		);
-		for (const thumb of this.thumbs.slice(previous.length)) this.observer.observe(thumb.option);
+		for (const thumb of added) this.observer.observe(thumb.option);
 	}
 
 	/** The thumbnail now shows `source` (a sheet of the new layout), sized to it. */
