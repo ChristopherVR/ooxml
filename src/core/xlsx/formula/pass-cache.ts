@@ -8,6 +8,14 @@ import type { Matrix, Scalar, Value } from './values';
 type ExactKey = number | string | boolean | null;
 
 /**
+ * Cells the exact searches of one pass may have read and kept together; past it, further lookups
+ * scan, as they did before the searches were kept. Indexing 20,000-row ranges measured about
+ * 190-260 bytes of peak RSS per indexed cell, so this keeps the searches of one pass to roughly
+ * 200-250 MB of peak RSS, whatever ranges a crafted file searches.
+ */
+export const MAX_INDEXED_CELLS = 1_000_000;
+
+/**
  * The value `exactMatcher` treats as equal to `value` under `rule`, for hashing: text by the rule's
  * key, numbers exactly (an exact lookup tells 0.1+0.2 from 0.3, as Excel's does). Errors and NaN
  * equal nothing, so they have no key.
@@ -26,6 +34,10 @@ function exactKey(value: Scalar, rule: TextRule): ExactKey | undefined {
 export class ExactSearch {
 	private readonly first = new Map<ExactKey, number>();
 	private visited = 0;
+	/** The cells read so far. */
+	get cells(): number {
+		return this.visited;
+	}
 	/** Set while `find` reads cells: a formula it computes may search the same cells again. */
 	busy = false;
 
@@ -82,12 +94,18 @@ export class PassCache {
 	private sheetsIndex: Map<string, number> | undefined;
 	/** Changes on every `clear`, so a read that spans one is not stored afterwards. */
 	private generation = 0;
+	/** The cells the kept searches have read, against `budget`. */
+	private searched = 0;
 
-	constructor(private readonly state: PassState) {}
+	constructor(
+		private readonly state: PassState,
+		private readonly budget = MAX_INDEXED_CELLS,
+	) {}
 
 	/** Forgets everything: the pass is over or a value already read has changed. */
 	clear(): void {
 		this.generation++;
+		this.searched = 0;
 		this.blocks.clear();
 		this.searches.clear();
 		this.results.clear();
@@ -196,11 +214,18 @@ export class PassCache {
 		if (!search) this.searches.set(key, (search = new ExactSearch(length, reverse, rule)));
 		// A lookup computed while this index reads its cells scans on its own, as it would alone.
 		else if (search.busy) return undefined;
+		// A pass that has read the budget's cells keeps no more.
+		if (this.searched >= this.budget) return undefined;
 		const cycleReads = this.state.cycleReads();
+		const before = search.cells;
 		try {
 			return search.find(lookup, read);
 		} finally {
-			if (this.state.cycleReads() !== cycleReads) this.searches.delete(key);
+			this.searched += search.cells - before;
+			if (this.state.cycleReads() !== cycleReads) {
+				this.searches.delete(key);
+				this.searched -= search.cells;
+			}
 		}
 	}
 }

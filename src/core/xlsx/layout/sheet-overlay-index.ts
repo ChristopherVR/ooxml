@@ -15,8 +15,13 @@ export class SheetOverlayIndex {
 	private readonly largeMerges: readonly CellRange[];
 	private readonly linkCells: Map<number, Hyperlink> | undefined;
 	private readonly largeLinks: readonly Hyperlink[];
+	/** List position of each link, kept only while small and large links can overlap. */
+	private readonly linkOrder: Map<Hyperlink, number> | undefined;
 	private readonly listValidations: readonly DataValidation[];
 	private readonly styledColumns: readonly { min: number; max: number; styleId: number }[];
+	private readonly columns: Worksheet['columns'];
+	/** The style of each column asked about: the first definition that covers it, as a scan finds it. */
+	private readonly columnStyles = new Map<number, number>();
 	readonly sparklineGroups = new Map<SparklineGroup, SparklineData[]>();
 
 	constructor(sheet: Worksheet) {
@@ -59,10 +64,14 @@ export class SheetOverlayIndex {
 		}
 		this.linkCells = linkCells;
 		this.largeLinks = largeLinks;
+		// The first link of the list that holds a cell wins, whatever its size.
+		if (linkCells && largeLinks.length)
+			this.linkOrder = new Map(sheet.hyperlinks.map((link, at) => [link, at]));
 
 		this.listValidations = sheet.dataValidations.filter(
 			(dv) => dv.type === 'list' && dv.showDropDown !== false,
 		);
+		this.columns = sheet.columns;
 		this.styledColumns = sheet.columns
 			.filter((c) => c.styleId !== undefined && c.styleId !== 0)
 			.map((c) => ({ min: c.min, max: c.max, styleId: c.styleId! }));
@@ -81,12 +90,13 @@ export class SheetOverlayIndex {
 
 	hyperlinkAt(row: number, col: number): Hyperlink | undefined {
 		const direct = this.linkCells?.get(cellKey(row, col));
-		if (direct) return direct;
 		for (let i = 0; i < this.largeLinks.length; i++) {
 			const link = this.largeLinks[i]!;
-			if (contains(link.range, row, col)) return link;
+			if (!contains(link.range, row, col)) continue;
+			if (!direct || this.linkOrder!.get(link)! < this.linkOrder!.get(direct)!) return link;
+			break;
 		}
-		return undefined;
+		return direct;
 	}
 
 	hasListValidation(row: number, col: number): boolean {
@@ -98,10 +108,21 @@ export class SheetOverlayIndex {
 	}
 
 	columnStyleId(col: number): number {
-		for (let i = 0; i < this.styledColumns.length; i++) {
-			const info = this.styledColumns[i]!;
-			if (col >= info.min && col <= info.max) return info.styleId;
+		if (!this.styledColumns.length) return 0;
+		// The first definition that covers the column decides, styled or not (a file can define a
+		// column twice); each column is looked up once.
+		let known = this.columnStyles.get(col);
+		if (known === undefined) {
+			known = 0;
+			for (let i = 0; i < this.columns.length; i++) {
+				const info = this.columns[i]!;
+				if (col >= info.min && col <= info.max) {
+					known = info.styleId ?? 0;
+					break;
+				}
+			}
+			this.columnStyles.set(col, known);
 		}
-		return 0;
+		return known;
 	}
 }
