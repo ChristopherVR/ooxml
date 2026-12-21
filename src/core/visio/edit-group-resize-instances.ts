@@ -2,13 +2,19 @@ import type { VisioEdit } from './edit-commands';
 import { assertInstanceLayersUnlocked } from './edit-instance-format';
 import type { VisioPackage } from './package';
 import { markPlannedMemberCell, markStencilMember } from './edit-group-rotation';
-import { prepareGroupConnector } from './edit-group-connector';
+import { isDrawnConnector, prepareGroupConnector } from './edit-group-connector';
 import { analyzeVisioFormula } from './formula';
 import { executableCellFormula } from './cell-formula';
-import { assertNoPageDependents } from './edit-instance-checks';
+import { assertNoPageDependents, assertPartsFollow } from './edit-instance-checks';
 import { writeInstanceResult } from './edit-instance-geometry';
 import { assertOverridable, recalculateInstanceCaches } from './edit-instance-recalculate';
-import { isGroupInstance, singleScope, type InstanceScope } from './edit-instance-scope';
+import {
+	groupScope,
+	isGroupInstance,
+	singleScope,
+	type InstanceScope,
+} from './edit-instance-scope';
+import { registerStencilShape } from './edit-stencil-connector';
 import {
 	effectiveFormula,
 	effectiveNode,
@@ -33,8 +39,9 @@ export const groupMemberInstance = (shape: Element): GroupMemberInstance | undef
 
 /**
  * Resolve the masters of the stencil members inside the groups that `commands` resize, before the
- * synchronous edit runs (the master part is read asynchronously). Single-shape masters only: a
- * member that is itself a group instance keeps its own scaling, which is not reproduced here.
+ * synchronous edit runs (the master part is read asynchronously). A member that is an instance of a
+ * group master takes its new size like any member; its sub-shapes follow through their own
+ * formulas, as when that instance is resized on the page.
  */
 export async function prepareGroupResizeInstances(
 	roots: ReadonlyMap<string, Element>,
@@ -58,15 +65,15 @@ export async function prepareGroupResizeInstances(
 			for (const container of children(parent, 'Shapes'))
 				for (const shape of children(container, 'Shape')) {
 					if (!shape.hasAttribute('Master')) {
+						if (isDrawnConnector(shape) && prepareGroupConnector(shape, undefined)) continue;
 						pending.push(shape);
 						continue;
 					}
 					if (prepared.has(shape)) continue;
-					if (isGroupInstance(shape))
-						fail('UNSUPPORTED_GROUP_EDIT', 'A member is an instance of a group master.');
 					let base: Element;
 					try {
-						base = await template(attribute(shape, 'Master')!);
+						// The master of several top-level shapes has none of its own to stand for the group.
+						base = isGroupInstance(shape) ? shape : await template(attribute(shape, 'Master')!);
 					} catch (error) {
 						if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_'))
 							throw error;
@@ -75,8 +82,14 @@ export async function prepareGroupResizeInstances(
 							'The master of a stencil member cannot be resolved.',
 						);
 					}
-					if (prepareGroupConnector(shape, base)) continue;
-					const sheet = instanceSheet(shape, base);
+					if (base !== shape && prepareGroupConnector(shape, base)) continue;
+					const scope =
+						base === shape
+							? await groupScope(shape, template, 'UNSUPPORTED_GROUP_EDIT')
+							: singleScope(instanceSheet(shape, base));
+					for (const part of scope.sheets.slice(1))
+						registerStencilShape(part.instance, part.template);
+					const sheet = scope.root;
 					const parentId = attribute(parent, 'ID');
 					for (const name of ['pinx', 'piny', 'width', 'height', 'locpinx', 'locpiny']) {
 						const local = sheet.byName.get(name)?.local;
@@ -96,7 +109,7 @@ export async function prepareGroupResizeInstances(
 							);
 						if (local) markPlannedMemberCell(local);
 					}
-					prepared.set(shape, { sheet, scope: singleScope(sheet) });
+					prepared.set(shape, { sheet, scope });
 					markStencilMember(shape);
 				}
 		}
@@ -180,6 +193,8 @@ export function planInstanceMember(
 	crossPage: (changed: ReadonlyMap<string, ReadonlySet<string>>) => void = () => {},
 ): () => void {
 	const cell = (name: string) => inst.sheet.byName.get(name.toLowerCase());
+	if (pose.cells.some(({ name }) => name === 'Width' || name === 'Height'))
+		assertPartsFollow(inst.scope);
 	const overrides = new Map<InstanceCell, number>();
 	const local = new Map<string, number>();
 	const formulas = new Map<string, string>();

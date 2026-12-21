@@ -17,15 +17,13 @@ function layeredShape(page: VisioPage, id: string): VisioShape | undefined {
 	const shape = uniqueTopShape(page, id);
 	if (!shape?.layerIds?.length) return undefined;
 	const unlayered = { ...page, shapes: [{ ...shape, layerIds: [] }] };
-	const plain = visioStyleFormattingShape(unlayered, id) ?? visioMovableGroup(unlayered, id, true);
+	const plain = visioStyleFormattingShape(unlayered, id) ?? visioMovableGroup(unlayered, id);
 	return plain && !hasLockedLayer(page, shape) ? shape : undefined;
 }
 /** Source admission remains authoritative for locks, formulas, geometry and dependencies. */
 export function visioMovementShape(page: VisioPage, id: string): VisioShape | undefined {
 	const shape =
-		visioStyleFormattingShape(page, id) ??
-		visioMovableGroup(page, id, true) ??
-		layeredShape(page, id);
+		visioStyleFormattingShape(page, id) ?? visioMovableGroup(page, id) ?? layeredShape(page, id);
 	if (
 		!shape ||
 		(shape.kind !== 'shape' && !(shape.kind === 'group' && shape.children.length)) ||

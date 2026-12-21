@@ -780,9 +780,13 @@ test saves and reopens the settings.
   to 7 by 4 inches. All three kept both connections. Endpoints, bend and text pin matched native
   results within 0.000001 inch. `edit-group-connector.test.ts` uses the captured page and cell
   readings. Other angles, obstacle layouts and connector styles have no such measurement.
-- **Remaining limits.** Group and Ungroup cannot reparent connectors. Groups that hold other
-  lines, free ends, external glue sources or group master instances can still block edits, as
-  can stencil members with pose formulas other than the group's size. A connector in a
+- **Group and Ungroup with connectors.** A connector is grouped with both of the shapes it is
+  glued to. Its ends and pin move into the group's coordinates; its size, path, text, glue formulas
+  and Connect records stay. Ungrouping the recorded drawing and grouping it again gives back the
+  cells Visio wrote. A connector outside keeps its glue to a member.
+- **Remaining limits.** Groups that hold other lines, free ends or external glue sources can still
+  block edits, as can stencil members with pose formulas other than the group's size and, on
+  resize, a part of a stencil member with a fixed size. A connector in a
   selection still needs both ends glued
   inside the selection.
 
@@ -1478,11 +1482,11 @@ the shape concerned is itself a container.
 
 Still refused, with a plain reason:
 
-- Lines and connectors from a stencil are not duplicated, copied or grouped.
+- Grouping a line of a stencil, or a connector without both of the shapes it is glued to.
 - Pasting a stencil shape into another drawing, or onto another page: the
   clipboard needs the same master and the same page settings.
-- Grouping or ungrouping shapes that have a connector glued to them, and
-  ungrouping a rotated or flipped group that holds stencil shapes.
+- Ungrouping a rotated or flipped group that holds stencil shapes or connectors, or a
+  group that a connector is glued to.
 - Change Shape when a connector is glued to a connection point of the shape,
   when a glued connector would have to follow another size, or when the shape
   changed its master's outline by hand. A drawn shape still changes to a Basic
@@ -2655,7 +2659,7 @@ edits. A top-level group can be moved (pointer drag or the Size & Position pane)
 one sheet; the first click on a member selects its outermost group and a second
 click subselects one level deeper, as in Visio. Both edits are single undoable
 transactions and the new group, or the former members, become the selection.
-Masters, lines and other 1D sheets, foreign objects, glued shapes, layered
+Free lines and other 1D sheets, foreign objects, a connector glued to the group itself, layered
 members, LockGroup or other active protection, formulas that read a member's pin
 (or, on ungroup, its rotation and flips), dynamic or page-referencing member
 formulas, references to the removed group and groups with their own geometry or

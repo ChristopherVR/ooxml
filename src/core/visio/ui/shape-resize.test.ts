@@ -120,13 +120,13 @@ it('offers group handles with rotated parents and members, and refuses unsupport
 	expect(visioResizeShape(scene, '1')).toBe(group);
 	member.kind = 'shape';
 	member.children = [];
-	// A stencil member is one plain shape of its master; a group instance is not admitted.
+	// A stencil member scales with the group, and so does an instance of a group master.
 	member.masterId = '0';
 	expect(visioResizeShape(scene, '1')).toBe(group);
 	member.kind = 'group';
 	member.children = [structuredClone(page().shapes[0]!)];
 	member.children[0]!.id = '5';
-	expect(visioResizeShape(scene, '1')).toBeUndefined();
+	expect(visioResizeShape(scene, '1')).toBe(group);
 	member.kind = 'shape';
 	member.children = [];
 	delete member.masterId;

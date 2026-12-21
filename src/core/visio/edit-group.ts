@@ -4,7 +4,15 @@ import { fail } from './package-common';
 import { cells, numeric, setCell, editableCell, protectedShape } from './edit-geometry-admission';
 import { assertShapeLocks, assertUnlayeredShape } from './edit-style-admission';
 import { applyShapeCreationStyles } from './edit-shape-create';
-import { proveLocalShapeTree, assertUngluedTree } from './edit-group-rotation';
+import {
+	assertFollowedGlueTree,
+	assertUngluedTree,
+	groupConnector,
+	proveLocalShapeTree,
+} from './edit-group-rotation';
+import { shiftGroupConnector } from './edit-group-connector';
+import { isNativeGlueCell } from './edit-connector-glue';
+import { effectiveCells } from './edit-stencil-connector';
 import {
 	assertParentIndependent,
 	eachGroupFormula as eachFormula,
@@ -35,7 +43,9 @@ function assertGroupable(shape: Element, document: Element): void {
 }
 const transformOf = (shape: Element, instances: Instances = NONE) => {
 	// A stencil instance keeps most transform cells in its master; its view has them in effect.
-	const local = cells(instances.get(shape)?.view ?? shape);
+	const local = groupConnector(shape)
+		? effectiveCells(shape)
+		: cells(instances.get(shape)?.view ?? shape);
 	const width = numeric(local.get('Width')),
 		height = numeric(local.get('Height'));
 	return {
@@ -57,6 +67,23 @@ const transformOf = (shape: Element, instances: Instances = NONE) => {
 		),
 	};
 };
+
+/**
+ * A cell of a proven connector that only reads the connector itself, or glues it: a shift of its
+ * ends keeps the first and Visio's glue functions name no parent.
+ */
+const isOwnConnectorCell = (
+	node: Element,
+	owner: Element | undefined,
+	references: readonly { shapeId?: string; cell: string }[],
+): boolean =>
+	!!owner &&
+	!!groupConnector(owner) &&
+	(isNativeGlueCell(attribute(node, 'N') ?? '', attribute(node, 'F') ?? '') ||
+		references.every(
+			(ref) =>
+				(ref.shapeId === undefined || ref.shapeId === ownerId(owner)) && !ref.cell.includes('!'),
+		));
 
 /** The page-space bounds of top-level sheets' alignment boxes (through pin, rotation and flips). */
 export function visioShapeBounds(
@@ -119,16 +146,27 @@ export function groupVisioShapes(
 		for (const id of proveLocalShapeTree(member, check)) subtree.add(id);
 		memberIds.add(attribute(member, 'ID')!);
 		if (instances.has(member)) continue;
+		if (groupConnector(member)) {
+			assertShapeLocks(member, document, ['LockGroup']);
+			continue;
+		}
 		assertGroupable(member, document);
 		for (const name of ['PinX', 'PinY']) editableCell(cells(member).get(name));
 	}
-	assertUngluedTree(root, subtree, 'Glued shapes cannot be grouped without connection updates.');
-	eachFormula(root, check, (_node, owner, facts) => {
+	// A connector glued to a member from outside keeps naming that member and stays where it is.
+	assertFollowedGlueTree(
+		root,
+		subtree,
+		undefined,
+		'A connector can be grouped only with both of the shapes it is glued to.',
+	);
+	eachFormula(root, check, (node, owner, facts) => {
 		const from = ownerId(owner);
+		if (isOwnConnectorCell(node, owner, facts.references)) return;
 		assertParentIndependent(facts, from, subtree);
 		for (const ref of facts.references) {
 			const target = ref.shapeId ?? from;
-			if (target && memberIds.has(target) && /^pin[xy]$/i.test(ref.cell))
+			if (target && memberIds.has(target) && /^(pin|begin|end)[xy]$/i.test(ref.cell))
 				fail('UNSUPPORTED_GROUP_EDIT', 'Formulas depend on a member position.');
 			if (!ref.shapeId && ref.cell.includes('!') && from && subtree.has(from))
 				fail('UNSUPPORTED_GROUP_EDIT', 'Member formulas reference page or document sheets.');
@@ -172,7 +210,8 @@ export function groupVisioShapes(
 		const x = clean(plan.pinX - minX),
 			y = clean(plan.pinY - minY);
 		const instance = instances.get(plan.member);
-		if (instance) placeInstance(instance, x, y, check);
+		if (groupConnector(plan.member)) shiftGroupConnector(plan.member, -minX, -minY);
+		else if (instance) placeInstance(instance, x, y, check);
 		else {
 			setCell(plan.member, 'PinX', x);
 			setCell(plan.member, 'PinY', y);
@@ -208,14 +247,22 @@ export function ungroupVisioShape(
 		children(group, 'Text').some((text) => (text.textContent ?? '').trim())
 	)
 		fail('UNSUPPORTED_GROUP_EDIT', 'Groups with their own geometry or text cannot be ungrouped.');
-	assertUngluedTree(root, subtree, 'Glued shapes cannot be ungrouped without connection updates.');
+	const glue = 'A connector is glued to the group itself, which ungrouping removes.';
+	assertUngluedTree(root, new Set([edit.shapeId]), glue);
+	assertFollowedGlueTree(
+		root,
+		subtree,
+		undefined,
+		'A connector in the group is not glued to two of its shapes.',
+	);
 	const memberIds = new Set(members.map((member) => attribute(member, 'ID')!));
-	const changing = /^(pinx|piny|angle|flipx|flipy)$/i;
+	const changing = /^(pinx|piny|beginx|beginy|endx|endy|angle|flipx|flipy)$/i;
 	// Native members keep group-scaling formulas such as Width = Sheet.5!Width*0.5. Ungrouping
 	// converts those (and only those) to their cached values, as Visio does.
 	const scaling = new Set<Element>();
 	eachFormula(root, check, (node, owner, facts) => {
 		const from = ownerId(owner);
+		if (isOwnConnectorCell(node, owner, facts.references)) return;
 		const analysis = facts.analysis;
 		const direct =
 			owner && memberIds.has(from ?? '') && node.parentNode === owner && node.localName === 'Cell';
@@ -245,7 +292,7 @@ export function ungroupVisioShape(
 		}
 	});
 	for (const member of members) {
-		if (instances.has(member)) continue;
+		if (instances.has(member) || groupConnector(member)) continue;
 		const local = cells(member);
 		for (const name of ['PinX', 'PinY', 'Angle', 'FlipX', 'FlipY']) {
 			const cell = local.get(name);
@@ -257,12 +304,12 @@ export function ungroupVisioShape(
 	const [a, b, c, d, e, f] = parent.matrix;
 	const oneFlip = parent.flipX !== parent.flipY;
 	if (
-		members.some((member) => instances.has(member)) &&
+		members.some((member) => instances.has(member) || groupConnector(member)) &&
 		(parent.angle !== 0 || parent.flipX || parent.flipY)
 	)
 		fail(
 			'UNSUPPORTED_GROUP_EDIT',
-			'A rotated or flipped group that holds stencil shapes cannot be ungrouped yet.',
+			'A rotated or flipped group that holds stencil shapes or connectors cannot be ungrouped yet.',
 		);
 	const plans = members.map((member) => {
 		const box = transformOf(member, instances);
@@ -287,6 +334,11 @@ export function ungroupVisioShape(
 	const container = group.parentNode!;
 	for (const plan of plans) {
 		const instance = instances.get(plan.member);
+		if (groupConnector(plan.member)) {
+			shiftGroupConnector(plan.member, clean(e), clean(f));
+			container.insertBefore(plan.member, group);
+			continue;
+		}
 		if (instance) {
 			placeInstance(instance, plan.pinX, plan.pinY, check);
 			container.insertBefore(plan.member, group);

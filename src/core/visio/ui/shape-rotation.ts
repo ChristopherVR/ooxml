@@ -51,13 +51,7 @@ export function visioLocalRotationShape(
 		ids.add(node.id);
 		let siblings: Set<string> | undefined;
 		for (const child of node.children) {
-			if (
-				followGlue &&
-				child.kind === 'connector' &&
-				child.masterId &&
-				!child.children.length &&
-				child.lineEnds
-			) {
+			if (followGlue && child.kind === 'connector' && !child.children.length && child.lineEnds) {
 				const rows = connectorsFromShape(page, child.id);
 				siblings ??= new Set(
 					node.children.filter((item) => item.kind === 'shape').map((item) => item.id),

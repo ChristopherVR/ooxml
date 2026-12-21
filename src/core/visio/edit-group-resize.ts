@@ -56,6 +56,8 @@ export function localGroupResize(
 		for (const shape of direct) {
 			members.push(shape);
 			const type = attribute(shape, 'Type');
+			// The sub-shapes of a stencil member are its master's and follow it by formula.
+			if (groupMemberInstance(shape)) continue;
 			if (type === 'Group') {
 				nested.add(shape);
 				pending.push(shape);
@@ -259,7 +261,8 @@ export function planGroupResize(
 			for (const name of ['Angle', 'FlipX', 'FlipY'])
 				if (!inst)
 					expected.set(key({ pageId: edit.pageId, shapeId: id, cell: name }), read(shape, name, 0));
-			if (isGroup) plan(shape, childW * sizeX, childH * sizeY, scaling ? mode(shape, 2) : 1);
+			if (isGroup && !inst)
+				plan(shape, childW * sizeX, childH * sizeY, scaling ? mode(shape, 2) : 1);
 		}
 	};
 	plan(scope.group, edit.width, edit.height, mode(scope.group, 2));

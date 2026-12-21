@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { editVsdx, type VisioEdit } from './edit';
 import { parseVsdx } from './parser';
 import { fixture, shape, xml } from './test-fixtures';
+import { visioMovementShape } from './ui/shape-move';
+import { visioResizeShape } from './ui/shape-resize';
 
 const PAGE = 'visio/pages/page1.xml';
 const c = (name: string, value: string | number, formula = '') =>
@@ -105,6 +107,60 @@ const resize = (shapeId = '1'): VisioEdit => ({
 });
 
 describe('instances of group masters', () => {
+	it('groups an instance with a shape, scales it with the group and lets it go again', async () => {
+		const saved = await editVsdx(await source(), [
+			{ type: 'create-rectangle', pageId: '0', shapeId: '8', x: 7, y: 5, width: 1, height: 1 },
+			{ type: 'group-shapes', pageId: '0', shapeId: '9', memberIds: ['1', '8'] },
+		]);
+		const grouped = (await parseVsdx(saved.bytes)).pages[0]!;
+		expect(visioMovementShape(grouped, '9')?.id).toBe('9');
+		expect(visioResizeShape(grouped, '9')?.id).toBe('9');
+		expect((await cells(saved.bytes)).get('9.Width')![0]).toBe(5.5);
+		const sized = await editVsdx(saved.bytes, [
+			{
+				type: 'resize-shape',
+				pageId: '0',
+				shapeId: '9',
+				width: 11,
+				height: 2,
+				anchor: { x: 0.5, y: 0.5 },
+			},
+		]);
+		const page = await cells(sized.bytes);
+		expect(page.get('1.PinX')).toEqual([2, null, expect.stringMatching(/^Sheet\.9!Width\*/)]);
+		expect(page.get('1.Width')).toEqual([4, 'IN', expect.stringMatching(/^Sheet\.9!Width\*/)]);
+		expect(page.get('1.Height')![0]).toBe(2);
+		// The sub-shapes come out as when the instance itself is resized to that size.
+		const alone = await cells((await editVsdx(await source(), [resize()])).bytes);
+		for (const [name, value] of alone)
+			if (/^[234]\./.test(name)) expect(page.get(name), name).toEqual(value);
+		const back = await editVsdx(sized.bytes, [
+			{ type: 'ungroup-shape', pageId: '0', shapeId: '9' },
+		]);
+		const free = await cells(back.bytes);
+		expect(free.get('1.Width')).toEqual([4, 'IN', null]);
+		for (const [name, value] of alone)
+			if (/^[234]\./.test(name)) expect(free.get(name), name).toEqual(value);
+	});
+	it('does not scale a group whose stencil member has a part with a size of its own', async () => {
+		const own = follow('5', 0.5, 1, 1).replace(/ F="Sheet.5!Width\*1"/, '');
+		const saved = await editVsdx(await source({ definition: master({ part: own }) }), [
+			{ type: 'create-rectangle', pageId: '0', shapeId: '8', x: 7, y: 5, width: 1, height: 1 },
+			{ type: 'group-shapes', pageId: '0', shapeId: '9', memberIds: ['1', '8'] },
+		]);
+		expect(
+			await refused(saved.bytes, [
+				{
+					type: 'resize-shape',
+					pageId: '0',
+					shapeId: '9',
+					width: 11,
+					height: 2,
+					anchor: { x: 0.5, y: 0.5 },
+				},
+			]),
+		).toBe('UNSUPPORTED_INSTANCE_EDIT');
+	});
 	it('resizes the group and refreshes what its sub-shapes inherit, across sheets', async () => {
 		const saved = await editVsdx(await source(), [resize()]);
 		const page = await cells(saved.bytes);

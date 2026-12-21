@@ -2,16 +2,17 @@ import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import reference from './__fixtures__/group-internal-connector.json';
+import { createVsdx } from './create-document';
 import { editVsdx, type VisioEdit } from './edit';
 import { cells, numeric } from './edit-geometry-cells';
-import { shapeChain } from './edit-connector-world';
+import { shapeChain, worldFrame } from './edit-connector-world';
 import { VisioPackage } from './package';
 import { parseVsdx } from './parser';
 import { attribute, children } from './sheet';
 import { visioMovementShape } from './ui/shape-move';
 import { visioResizeShape } from './ui/shape-resize';
 import { visioRotationShape } from './ui/shape-rotation';
-import { visioUngroupCommand } from './ui/shape-group';
+import { visioGroupCommand, visioUngroupCommand } from './ui/shape-group';
 
 // Captured by scripts/office/visio/record-visio-group-connector.ps1. The native page uses
 // the same stencil and layer as the existing fixture, with the connector inside the group.
@@ -37,7 +38,6 @@ async function check(bytes: Uint8Array, expected: number[]) {
 	expect(visioMovementShape(page, '4')?.id).toBe('4');
 	expect(visioResizeShape(page, '4')?.id).toBe('4');
 	expect(visioRotationShape(page, '4')?.id).toBe('4');
-	expect(visioUngroupCommand(page, ['4'])).toBeUndefined();
 	const root = await (await VisioPackage.open(bytes)).readXml(pagePath);
 	const line = shapeChain(root, '3')!;
 	expect(line.map((shape) => attribute(shape, 'ID'))).toEqual(['4', '3']);
@@ -93,7 +93,159 @@ it('keeps a connector inside its group and honours the endpoint and group locks'
 	await expect(editVsdx(await source(locked), [turn])).rejects.toMatchObject({
 		code: 'EDIT_PROTECTED_CELL',
 	});
-	await expect(
-		editVsdx(await source(), [{ type: 'ungroup-shape', ...group }]),
-	).rejects.toMatchObject({ code: 'UNSUPPORTED_GROUP_EDIT' });
+});
+
+const text = async (bytes: Uint8Array) =>
+	(await JSZip.loadAsync(bytes)).file(pagePath)!.async('string');
+/** Page corners of every shape and the connector's page ends, whatever the shapes sit in. */
+async function placed(bytes: Uint8Array) {
+	const root = await (await VisioPackage.open(bytes)).readXml(pagePath);
+	const at = (id: string, points: [string, string][]) => {
+		const chain = shapeChain(root, id)!;
+		const local = cells(chain.at(-1)!);
+		const frames = id === '3' ? chain.slice(0, -1) : chain;
+		const frame = frames.length ? worldFrame(frames).transform : [1, 0, 0, 1, 0, 0];
+		return points.map(([x, y]) => {
+			const px = Number.isNaN(Number(x)) ? numeric(local.get(x)) : Number(x),
+				py = Number.isNaN(Number(y)) ? numeric(local.get(y)) : Number(y);
+			return [
+				frame[0]! * px + frame[2]! * py + frame[4]!,
+				frame[1]! * px + frame[3]! * py + frame[5]!,
+			].map((value) => Math.round(value * 1e6) / 1e6);
+		});
+	};
+	return [
+		...['1', '2'].map((id) =>
+			at(id, [
+				['0', '0'],
+				['Width', 'Height'],
+			]),
+		),
+		at('3', [
+			['BeginX', 'BeginY'],
+			['EndX', 'EndY'],
+		]),
+	];
+}
+
+it('ungroups a connector with its shapes and groups them again as Visio saved them', async () => {
+	const saved = await source();
+	const page = (await parseVsdx(saved)).pages[0]!;
+	const before = await placed(saved);
+	const ungrouped = (await editVsdx(saved, [visioUngroupCommand(page, ['4'])!])).bytes;
+	expect(await placed(ungrouped)).toEqual(before);
+	const loose = (await parseVsdx(ungrouped)).pages[0]!;
+	expect(loose.shapes.map((shape) => shape.id)).toEqual(['1', '2', '3']);
+	expect(loose.connectors).toHaveLength(2);
+	const regroup = visioGroupCommand(loose, ['1', '2', '3'])!;
+	const again = (await editVsdx(ungrouped, [regroup])).bytes;
+	expect(await placed(again)).toEqual(before);
+	// Every cell of the connector is what Visio wrote for it inside a group.
+	const connector = (xml: string) =>
+		/<Shape ID=["']3["'][^]*?<\/Shape>/.exec(xml)![0].replaceAll("'", '"');
+	expect(connector(await text(again))).toBe(connector(original));
+	// The new group is an ordinary one: its connector follows a move.
+	const moved = (
+		await editVsdx(again, [
+			{ type: 'move-shape', pageId: '0', shapeId: regroup.shapeId, x: 5, y: 5 },
+		])
+	).bytes;
+	expect((await placed(moved)).flat()).toEqual(before.flat().map(([x, y]) => [x! + 1, y! + 1.5]));
+});
+
+it('groups connectors drawn here and refuses one that would leave a shape behind', async () => {
+	const blank = await createVsdx();
+	const pageId = (await parseVsdx(blank)).pages[0]!.id;
+	for (const route of ['straight', 'right-angle', 'curved'] as const) {
+		const drawn = (
+			await editVsdx(blank, [
+				{ type: 'create-rectangle', pageId, shapeId: '1', x: 2, y: 2, width: 1, height: 1 },
+				{ type: 'create-rectangle', pageId, shapeId: '2', x: 6, y: 5, width: 1, height: 1 },
+				{
+					type: 'create-line',
+					pageId,
+					shapeId: '3',
+					beginX: 2,
+					beginY: 2,
+					endX: 6,
+					endY: 5,
+					route,
+					connect: { begin: '1', end: '2' },
+				},
+				{ type: 'create-rectangle', pageId, shapeId: '4', x: 8, y: 2, width: 1, height: 1 },
+			])
+		).bytes;
+		const before = await placed(drawn);
+		const page = (await parseVsdx(drawn)).pages[0]!;
+		expect(visioGroupCommand(page, ['1', '3', '4'])).toBeUndefined();
+		await expect(
+			editVsdx(drawn, [{ type: 'group-shapes', pageId, shapeId: '9', memberIds: ['1', '3', '4'] }]),
+		).rejects.toMatchObject({ code: 'UNSUPPORTED_GROUP_EDIT' });
+		const grouped = (await editVsdx(drawn, [visioGroupCommand(page, ['1', '2', '3'])!])).bytes;
+		expect(await placed(grouped)).toEqual(before);
+		const inside = (await parseVsdx(grouped)).pages[0]!;
+		const id = inside.shapes.find((shape) => shape.kind === 'group')!.id;
+		expect(visioMovementShape(inside, id)?.id).toBe(id);
+		expect(visioResizeShape(inside, id)?.id).toBe(id);
+		// Turning and resizing the group keep the connector on its shapes.
+		const edited = (
+			await editVsdx(grouped, [
+				{ type: 'rotate-shape', pageId, shapeId: id, angle: Math.PI / 2 },
+				{
+					type: 'resize-shape',
+					pageId,
+					shapeId: id,
+					width: 10,
+					height: 8,
+					anchor: { x: 0.5, y: 0.5 },
+				},
+			])
+		).bytes;
+		const [first, second, ends] = await placed(edited);
+		for (const [box, end] of [
+			[first!, ends![0]!],
+			[second!, ends![1]!],
+		] as const)
+			for (const axis of [0, 1]) {
+				const range: number[] = [box[0]![axis]!, box[1]![axis]!].sort((a, b) => a - b);
+				expect(end[axis]).toBeGreaterThanOrEqual(range[0]! - 1e-6);
+				expect(end[axis]).toBeLessThanOrEqual(range[1]! + 1e-6);
+			}
+		const back = (await editVsdx(grouped, [visioUngroupCommand(inside, [id])!])).bytes;
+		expect(await placed(back)).toEqual(before);
+	}
+});
+
+it('groups and ungroups shapes while a connector outside stays glued to one', async () => {
+	const saved = await source();
+	const page = (await parseVsdx(saved)).pages[0]!;
+	const loose = (await editVsdx(saved, [visioUngroupCommand(page, ['4'])!])).bytes;
+	const before = await placed(loose);
+	const added = (
+		await editVsdx(loose, [
+			{ type: 'create-rectangle', pageId: '0', shapeId: '7', x: 1, y: 6, width: 1, height: 1 },
+		])
+	).bytes;
+	const command = visioGroupCommand((await parseVsdx(added)).pages[0]!, ['1', '7'])!;
+	const grouped = (await editVsdx(added, [command])).bytes;
+	expect(await placed(grouped)).toEqual(before);
+	expect((await parseVsdx(grouped)).pages[0]!.connectors).toHaveLength(2);
+	// Moving the group takes the glued end along.
+	const moved = (
+		await editVsdx(grouped, [
+			{ type: 'move-shape', pageId: '0', shapeId: command.shapeId, x: 2, y: 7 },
+		])
+	).bytes;
+	expect((await placed(moved))[2]![0]).not.toEqual(before[2]![0]);
+	const inside = (await parseVsdx(grouped)).pages[0]!;
+	const back = (await editVsdx(grouped, [visioUngroupCommand(inside, [command.shapeId])!])).bytes;
+	expect(await placed(back)).toEqual(before);
+});
+
+it('will not ungroup a turned group that holds a connector', async () => {
+	const turned = (await editVsdx(await source(), [turn])).bytes;
+	expect(visioUngroupCommand((await parseVsdx(turned)).pages[0]!, ['4'])).toBeUndefined();
+	await expect(editVsdx(turned, [{ type: 'ungroup-shape', ...group }])).rejects.toMatchObject({
+		code: 'UNSUPPORTED_GROUP_EDIT',
+	});
 });

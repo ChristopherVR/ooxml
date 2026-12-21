@@ -3,6 +3,7 @@ import { fail } from './package-common';
 import { cells, numeric, setCell } from './edit-geometry-cells';
 import { sameLineCoordinate } from './edit-line-move';
 import type { VisioSlidingEnds } from './connector-spacing';
+import { groupConnector } from './edit-group-rotation';
 import { recalculateVisioCells, type VisioCellKey } from './edit-recalculate';
 import type { VisioConnectorRoute } from './edit-connector-commands';
 import {
@@ -297,6 +298,8 @@ export function layoutConnectorShape(
 		check,
 		lineEditShapes: new Set([shape]),
 		glueShapes: new Set([shape]),
+		// A connector in a group: its ends are the ones just laid out, in its parent's frame.
+		...(groupConnector(shape) ? { groupResizeShapes: new Set([shape]) } : {}),
 	});
 	return [...new Set([pageId, ...pages])];
 }

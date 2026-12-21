@@ -38,7 +38,7 @@ it('plans Group for two or more admissible top-level shapes in page order', asyn
 	expect(visioResizeShape(after, '4')).toBeDefined();
 });
 
-it('moves a group that holds stencil shapes and keeps glued groups out of the pointer scope', async () => {
+it('moves and ungroups a group that holds stencil shapes, unless a connector is glued to the group', async () => {
 	const group = `<Shape ID="1" Type="Group"><Cell N="PinX" V="2"/><Cell N="PinY" V="2"/><Cell N="Width" V="2"/><Cell N="Height" V="2"/><Shapes><Shape ID="2" Type="Shape" Master="7"><Cell N="Width" V="1"/><Cell N="Height" V="1"/></Shape></Shapes></Shape>`;
 	const page = (
 		await parseVsdx(await fixture({ pages: [{ id: '0', contents: `<Shapes>${group}</Shapes>` }] }))
@@ -51,7 +51,10 @@ it('moves a group that holds stencil shapes and keeps glued groups out of the po
 		shapeId: '1',
 	});
 	page.connectors = [{ fromShapeId: '9', toShapeId: '2', fromCell: 'BeginX', toCell: 'PinX' }];
-	expect(visioMovableGroup(page, '1')).toBeUndefined();
+	// A connector from outside keeps its glue to the member, in or out of the group.
+	expect(visioMovableGroup(page, '1')).toBeDefined();
+	expect(visioUngroupCommand(page, ['1'])).toBeDefined();
+	page.connectors = [{ fromShapeId: '9', toShapeId: '1', fromCell: 'BeginX', toCell: 'PinX' }];
 	expect(visioUngroupCommand(page, ['1'])).toBeUndefined();
 });
 
@@ -72,7 +75,9 @@ it('groups unglued stencil shapes and leaves a stencil group an instance', async
 	// A group dropped from a stencil is an instance: it is not moved or ungrouped as a group.
 	expect(visioMovableGroup(page, '5')).toBeUndefined();
 	expect(visioUngroupCommand(page, ['5'])).toBeUndefined();
-	// A connector glued to a member keeps it out, as for drawn shapes.
+	// A connector glued to a member stays outside; a shape that is itself glued stays out.
 	page.connectors = [{ fromShapeId: '9', toShapeId: '1', fromCell: 'BeginX', toCell: 'PinX' }];
+	expect(visioGroupCommand(page, ['1', '2'])).toBeDefined();
+	page.connectors = [{ fromShapeId: '1', toShapeId: '9', fromCell: 'BeginX', toCell: 'PinX' }];
 	expect(visioGroupCommand(page, ['1', '2'])).toBeUndefined();
 });

@@ -4779,9 +4779,18 @@ installed Visio 16 build is used to check that saved files open without repair.
       routes in page coordinates and saves the bends in the group's coordinates. The endpoints,
       bend and text pin match Visio 16 through a half-radian turn and an anchored resize
       (`edit-group-connector.test.ts`, `e2e/visio/group-glued-connector.spec.ts`).
-- [ ] **P1** Still refused: grouping or ungrouping connectors, a group holding a free,
-      non-Dynamic or externally glued connector or another source of glue,
-      a group holding an instance of a group master,
+- [x] **P1** Group and Ungroup take connectors: Visio's Dynamic connector and the straight,
+      right-angle and curved ones drawn here, with both shapes they are glued to. Regrouping the
+      drawing Visio 16 saved gives back its connector cells exactly. A connector outside stays
+      glued to a shape that is grouped or ungrouped (`edit-group-connector.test.ts`).
+- [x] **P1** A group holding an instance of a group master moves, turns and resizes: the
+      instance is scaled as any member and its sub-shapes follow by their master's formulas, with
+      the cells they get when that instance is resized on the page (`edit-instance-group.test.ts`).
+      The combination itself was not recorded in Visio.
+- [ ] **P1** Still refused: grouping a connector with a free end or an end glued outside the
+      group, or a line of a stencil that is not the Dynamic connector, and a group holding one;
+      ungrouping a turned or flipped group that holds a connector or stencil shape; resizing a group whose
+      stencil member has a part with a fixed size of its own;
       stencil members whose pose cells carry formulas other than the group's own size, a selected
       connector with a free end or an end glued outside the selection, and a locked layer on any
       member. Not modelled: Visio also slides a dynamic end along a turned shape's side to line up

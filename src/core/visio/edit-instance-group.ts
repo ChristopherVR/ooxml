@@ -1,7 +1,7 @@
 import { executableCellFormula } from './cell-formula';
 import type { VisioEdit } from './edit-commands';
-import { markStencilMember } from './edit-group-rotation';
-import { prepareGroupConnector } from './edit-group-connector';
+import { groupConnector, markStencilMember } from './edit-group-rotation';
+import { isDrawnConnector, prepareGroupConnector } from './edit-group-connector';
 import { assertInstanceLayersUnlocked } from './edit-instance-format';
 import {
 	instanceCell,
@@ -51,6 +51,8 @@ async function prove(
 	template: MasterTemplate,
 	/** Grouping or ungrouping changes the member's parent; moving its group does not. */
 	regroup: boolean,
+	/** The other members of a group that is being made. */
+	members: readonly Element[] | undefined,
 ): Promise<GroupInstance> {
 	const refuse = (message: string): never => fail('UNSUPPORTED_GROUP_EDIT', message);
 	if (['1', 'true'].includes(attribute(instance, 'Del') ?? ''))
@@ -65,15 +67,16 @@ async function prove(
 	const target = { instance, template: master };
 	if (
 		['BeginX', 'EndX'].some((name) => instanceCell(target, name)) &&
-		(regroup || !prepareGroupConnector(instance, master))
+		!prepareGroupConnector(instance, master, members)
 	)
-		refuse('Lines and connectors that come from a stencil cannot be part of a group yet.');
+		refuse("Only Visio's Dynamic connector can be part of a group, not another line of a stencil.");
 	const layers = children(instance, 'Cell').find((cell) => attribute(cell, 'N') === 'LayerMember');
 	await assertInstanceLayersUnlocked(pkg, pageId, attribute(layers, 'V'));
 	if (regroup) {
 		if (instanceFlag(target, 'LockGroup') !== 0)
 			fail('EDIT_PROTECTED_CELL', 'The stencil shape is protected against grouping.');
 		// A master formula that reads its parent sheet would change value with the new parent.
+		if (groupConnector(instance)) return target as GroupInstance;
 		for (const node of [master, ...Array.from(master.getElementsByTagName('*'))]) {
 			const source = executableCellFormula(attribute(node, 'F'));
 			if (source && visioFormulaFunctions(source).some((name) => VISIO_PARENT_FUNCTIONS.has(name)))
@@ -97,7 +100,7 @@ function instancesIn(top: Element): Element[] {
 	const pending = [top];
 	while (pending.length) {
 		const shape = pending.pop()!;
-		if (shape.hasAttribute('Master')) {
+		if (shape.hasAttribute('Master') || (shape !== top && isDrawnConnector(shape))) {
 			found.push(shape);
 			continue;
 		}
@@ -136,16 +139,29 @@ export async function groupInstances(
 		const ids = new Set(grouping ? command.memberIds : [command.shapeId]);
 		for (const shape of pageShapes(root)) {
 			if (!ids.has(attribute(shape, 'ID') ?? '')) continue;
+			const members = grouping
+				? pageShapes(root).filter((item) => ids.has(attribute(item, 'ID') ?? ''))
+				: undefined;
 			// A top-level instance that is moved or rotated takes the instance path, not this one.
-			const instances = shape.hasAttribute('Master')
-				? grouping
-					? [shape]
-					: []
-				: instancesIn(shape);
+			const instances =
+				shape.hasAttribute('Master') || (grouping && isDrawnConnector(shape))
+					? grouping
+						? [shape]
+						: []
+					: instancesIn(shape);
 			const regroup = grouping || command.type === 'ungroup-shape';
 			for (const instance of instances)
-				if (!result.has(instance))
-					result.set(instance, await prove(pkg, command.pageId, instance, template, regroup));
+				if (instance.hasAttribute('Master')) {
+					if (result.has(instance)) continue;
+					const proven = await prove(pkg, command.pageId, instance, template, regroup, members);
+					if (!groupConnector(instance)) result.set(instance, proven);
+				} else {
+					prepareGroupConnector(instance, undefined, members);
+					const layers = children(instance, 'Cell').find(
+						(cell) => attribute(cell, 'N') === 'LayerMember',
+					);
+					await assertInstanceLayersUnlocked(pkg, command.pageId, attribute(layers, 'V'));
+				}
 		}
 	}
 	return result;

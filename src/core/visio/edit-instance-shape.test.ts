@@ -498,8 +498,15 @@ describe('grouping stencil instances', () => {
 		expect(page).not.toContain('Sheet.9!');
 	});
 
-	it('refuses glued members, stencil connectors, a grouping lock and a rotated group', async () => {
-		expect(await refused(await source(WIRED), [group])).toBe('UNSUPPORTED_GEOMETRY_EDIT');
+	it('groups glued shapes and leaves the connectors outside glued where they are', async () => {
+		const wired = await source(WIRED);
+		const xml = await part((await editVsdx(wired, [group])).bytes, PAGE);
+		const outside = (page: string) =>
+			page.slice(page.indexOf('<Shape ID="4"'), page.indexOf('</PageContents>'));
+		expect(outside(xml)).toBe(outside(await part(wired, PAGE)));
+	});
+
+	it('refuses free stencil connectors, a grouping lock and a rotated group', async () => {
 		const free = await source({
 			page: THREE + connector('4', '1', '2').replaceAll(/ F="[^"]*"/g, ''),
 		});

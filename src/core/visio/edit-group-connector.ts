@@ -2,43 +2,70 @@ import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import { isNativeGlueCell } from './edit-connector-glue';
 import { markPlannedMemberCell, markGroupConnector, groupConnector } from './edit-group-rotation';
-import { isDynamicConnectorMaster, registerStencilShape } from './edit-stencil-connector';
+import {
+	effectiveCells,
+	isDynamicConnectorMaster,
+	registerStencilShape,
+	stencilTemplate,
+} from './edit-stencil-connector';
 import { proveConnector, connectRows } from './edit-connector';
+import { proveConnectorShape } from './edit-connector-reroute';
+import { cells, numeric, setCell } from './edit-geometry-cells';
+
+/** A connector drawn here (no master) that is part of a group. */
+export const isDrawnConnector = (shape: Element): boolean =>
+	!shape.hasAttribute('Master') &&
+	!shape.hasAttribute('MasterShape') &&
+	children(shape, 'Cell').some((cell) => attribute(cell, 'N') === 'BeginX');
+
+/** The page a shape is in. A cloned page's nodes still name the document it was cloned from. */
+function pageOf(shape: Element): Element {
+	let node = shape;
+	while (node.parentNode?.nodeType === 1) node = node.parentNode as Element;
+	return node;
+}
 
 /** A connector moving with its parent. Register only exact native glue to siblings.
  * Moving one end outside this group would need a separate routing pass for that other parent.
  */
-export function prepareGroupConnector(shape: Element, master: Element): boolean {
+export function prepareGroupConnector(
+	shape: Element,
+	/** The connector's master; none for a connector drawn here. */
+	master: Element | undefined,
+	/** The shapes it is about to be grouped with, when it is not in a group yet. */
+	members?: readonly Element[],
+): boolean {
 	if (groupConnector(shape)) return true;
-	if (!isDynamicConnectorMaster(master)) return false;
+	if (master && !isDynamicConnectorMaster(master)) return false;
 	const refuse = (): never =>
 		fail(
 			'UNSUPPORTED_GROUP_EDIT',
 			'A grouped connector needs two ends glued to shapes in its own group.',
 		);
 	const siblings = shape.parentNode as Element;
-	const root = shape.ownerDocument!.documentElement;
+	const root = pageOf(shape);
 	const id = attribute(shape, 'ID')!;
 	if (
-		!root ||
-		attribute(siblings.parentNode as Element, 'Type') !== 'Group' ||
-		attribute(shape, 'Type') !== 'Shape' ||
+		(!members && attribute(siblings.parentNode as Element, 'Type') !== 'Group') ||
+		(attribute(shape, 'Type') ?? 'Shape') !== 'Shape' ||
 		children(shape, 'Shapes').length ||
-		children(master, 'Shapes').length ||
+		(master && children(master, 'Shapes').length) ||
 		shape.hasAttribute('MasterShape') ||
 		['1', 'true'].includes(attribute(shape, 'Del') ?? '')
 	)
 		return refuse();
-	registerStencilShape(shape, master);
+	if (master) registerStencilShape(shape, master);
 	const glue = proveConnector(root, id, shape);
+	if (!master) proveConnectorShape(shape);
 	for (const end of [glue.ends.begin, glue.ends.end]) {
 		if (
 			!end ||
-			!children(siblings, 'Shape').some(
+			!(members ?? children(siblings, 'Shape')).some(
 				(item) =>
 					item !== shape &&
 					attribute(item, 'ID') === end.target &&
-					attribute(item, 'Type') === 'Shape',
+					!groupConnector(item) &&
+					['Shape', 'Group', undefined].includes(attribute(item, 'Type')),
 			)
 		)
 			return refuse();
@@ -54,4 +81,19 @@ export function prepareGroupConnector(shape: Element, master: Element): boolean 
 	}
 	markGroupConnector(glue, rows);
 	return true;
+}
+
+/**
+ * Carries a proven connector into or out of a group that is neither turned nor flipped: its ends
+ * and pin move with the frame, and its size, path, text and glue stay, as Visio saves it
+ * (`__fixtures__/group-internal-connector.xml`).
+ */
+export function shiftGroupConnector(shape: Element, dx: number, dy: number): void {
+	const effective = stencilTemplate(shape) ? effectiveCells(shape) : cells(shape);
+	const local = cells(shape);
+	for (const name of ['PinX', 'PinY', 'BeginX', 'BeginY', 'EndX', 'EndY']) {
+		const value = numeric(effective.get(name)) + (name.endsWith('X') ? dx : dy);
+		const formula = local.has(name) ? attribute(local.get(name), 'F') : 'Inh';
+		setCell(shape, name, Math.abs(value) < 1e-12 ? 0 : value, formula);
+	}
 }

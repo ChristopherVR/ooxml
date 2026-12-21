@@ -130,10 +130,11 @@ export function assertUngluedTree(root: Element, ids: ReadonlySet<string>, messa
 export function assertFollowedGlueTree(
 	root: Element,
 	ids: ReadonlySet<string>,
-	top: Element,
+	/** The tree's top shape; none while the shapes are being grouped or ungrouped. */
+	top: Element | undefined,
 	message: string,
 ): void {
-	const topId = attribute(top, 'ID');
+	const topId = top && attribute(top, 'ID');
 	for (const container of children(root, 'Connects'))
 		for (const connection of children(container, 'Connect')) {
 			const from = attribute(connection, 'FromSheet') ?? '',

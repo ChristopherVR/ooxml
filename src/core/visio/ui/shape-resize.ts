@@ -13,7 +13,7 @@ function unlockedLayers(page: VisioPage, shape: VisioShape): boolean {
 
 /** A local group tree whose members scale with it: nested groups and rotated or flipped members
  * are admitted (core scales a rotated member by the squared cosines of its axes), as are stencil
- * members (single-shape masters) and members on unlocked layers. Group instances, image and foreign
+ * members, group masters included, and members on unlocked layers. Image and foreign
  * members stay out; source admission also proves resize modes, locks, formulas
  * and geometry. */
 function resizableLocalGroup(page: VisioPage, shape: VisioShape): boolean {
@@ -28,11 +28,9 @@ function resizableLocalGroup(page: VisioPage, shape: VisioShape): boolean {
 		for (const member of group.children) {
 			// visioMovementShape already proved both ends follow siblings. The core routes
 			// the connector after resizing those shapes, so it needs no rectangle frame.
-			if (member.kind === 'connector' && member.masterId) continue;
+			if (member.kind === 'connector') continue;
 			if (
 				ids.has(member.id) ||
-				// A stencil member is one plain shape of its master; a group instance keeps its own scaling.
-				(member.masterId && (member.kind !== 'shape' || member.children.length)) ||
 				!unlockedLayers(page, member) ||
 				member.image ||
 				member.foreignVector ||
@@ -43,7 +41,8 @@ function resizableLocalGroup(page: VisioPage, shape: VisioShape): boolean {
 				!visioResizeFrame(member, member, { x: 0, y: 0 })
 			)
 				return false;
-			if (member.kind === 'group') pending.push(member);
+			// The parts of a stencil group follow it by the formulas of its master.
+			if (member.kind === 'group' && !member.masterId) pending.push(member);
 			else ids.add(member.id);
 		}
 	}
