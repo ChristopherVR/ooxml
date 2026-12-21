@@ -16,6 +16,20 @@ export interface RepeatingItemButtonHost {
 	add(): void;
 }
 
+/**
+ * The left edge of the last line of `text`: `coordsAtPos` gives the right edge of a right-to-left
+ * run it is asked about at its end.
+ */
+function leftOf(text: Element, line: { left: number; top: number; bottom: number }): number {
+	const range = text.ownerDocument.createRange();
+	range.selectNodeContents(text.closest('p') ?? text);
+	const middle = (line.top + line.bottom) / 2;
+	const lefts = Array.from(range.getClientRects())
+		.filter((rect) => rect.top <= middle && rect.bottom >= middle)
+		.map((rect) => rect.left);
+	return Math.min(line.left, ...lefts);
+}
+
 class RepeatingItemButton {
 	private button: HTMLButtonElement | undefined;
 	private shown: RepeatingItem | undefined;
@@ -73,7 +87,7 @@ class RepeatingItemButton {
 			const text = node instanceof Element ? node : node.parentElement;
 			// Text that runs from the right ends at its left.
 			const left =
-				text && getComputedStyle(text).direction === 'rtl' ? end.left - 24 : end.right + 6;
+				text && getComputedStyle(text).direction === 'rtl' ? leftOf(text, end) - 24 : end.right + 6;
 			const frame = this.view.dom.parentElement?.closest('.dve-canvas')?.getBoundingClientRect();
 			// Scrolled out of the document area, it must not float over the ribbon or status bar.
 			button.hidden = Boolean(

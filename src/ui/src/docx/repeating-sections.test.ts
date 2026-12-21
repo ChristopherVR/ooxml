@@ -616,11 +616,20 @@ it('draws the plus button only where editing buttons show, and takes it away', a
 	expect(button()!.getAttribute('aria-label')).toBe('Insert Person After');
 	expect(button()!.style.left).toBe('7px');
 	// Text that runs from the right ends at its left, where the button then goes.
-	vi.spyOn(view, 'coordsAtPos').mockReturnValue({ left: 90, right: 90, top: 1, bottom: 9 });
+	// The browser gives the right edge of such a run for the position at its end; jsdom measures none.
+	vi.spyOn(view, 'coordsAtPos').mockReturnValue({ left: 120, right: 120, top: 1, bottom: 9 });
+	const measured = document.createRange();
+	measured.getClientRects = () =>
+		[
+			{ left: 40, top: -20, bottom: -10 },
+			{ left: 90, top: 1, bottom: 9 },
+		] as unknown as DOMRectList;
+	const ranges = vi.spyOn(document, 'createRange').mockReturnValue(measured);
 	// Not an inline style: the editor sees that as a change of its paragraph and draws it again.
 	vi.spyOn(window, 'getComputedStyle').mockReturnValue({ direction: 'rtl' } as CSSStyleDeclaration);
 	caretIn(view, 'Ada');
 	await vi.waitFor(() => expect(button()!.style.left).toBe('66px'));
+	ranges.mockRestore();
 	button()!.click();
 	expect(add).toHaveBeenCalledOnce();
 	visible = false;

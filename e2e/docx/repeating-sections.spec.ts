@@ -127,7 +127,7 @@ test('the plus button stands at the end of right-to-left text in a right-to-left
 	const editor = await start(page);
 	await page.evaluate(() => (document.documentElement.dir = 'rtl'));
 	await page.keyboard.type('\u05e9\u05dc\u05d5\u05dd');
-	await editor.getByRole('tab', { name: 'Home', exact: true }).click();
+	await editor.getByRole('tab', { name: 'Review', exact: true }).click();
 	const direction = editor.getByLabel('Paragraph direction', { exact: true });
 	await reveal(editor, direction);
 	await direction.selectOption('rtl');
