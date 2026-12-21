@@ -74,8 +74,6 @@ export * from './read-text-3d';
 export * from './write-text-3d';
 export * from './camera-presets';
 export * from './camera-homography';
-export * from './panel-depth-skew';
-export * from './shape-camera';
 export * from './picture-layout';
 export * from './picture-standard-effects';
 export * from './picture-transfer';

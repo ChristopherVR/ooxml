@@ -25,6 +25,9 @@ export * from '../drawingml/drawing-geometry';
 export * from './drawing';
 export * from './scene-3d';
 export * from './scene-camera';
+// Extrusion directions for the hosts that draw 3-D; outside the drawingml entry, which every
+// product loads.
+export * from '../drawingml/panel-depth-skew';
 export * from './drawing-bounds';
 export * from './drawing-view';
 export * from './drawing-label-color';
