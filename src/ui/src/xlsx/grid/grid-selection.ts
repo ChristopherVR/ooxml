@@ -66,14 +66,34 @@ export class GridSelection {
 		this.cellAt(to);
 	}
 
+	/**
+	 * The Tab run in progress, Excel's data-entry pattern: the column the first Tab left from and the
+	 * selection the last Tab made. Enter while that selection still stands returns to the run's
+	 * column on the next row; any other selection change (a click, an arrow, a collaborator's shift)
+	 * replaces the selection object and ends the run.
+	 */
+	#tabRun: { col: number; selection: Selection } | undefined;
+
 	/** Enter / Tab: walk the selection when it has several cells, else move one cell. */
 	advance(direction: 'down' | 'up' | 'right' | 'left'): void {
-		const next = moveWithinSelection(this.get(), direction);
+		const before = this.get();
+		const run = this.#tabRun?.selection === before ? this.#tabRun : undefined;
+		this.#tabRun = undefined;
+		const next = moveWithinSelection(before, direction);
 		if (next) {
 			this.set(next, next.active);
 			return;
 		}
+		const sheet = this.#view.sheet();
+		if (direction === 'down' && run && sheet) {
+			const from = { row: this.#view.activeRange().end.row, col: run.col };
+			this.cellAt(navigate(sheet, from, 'down', this.pageRows()));
+			return;
+		}
 		this.move(direction, false);
+		const after = this.get();
+		if ((direction === 'left' || direction === 'right') && after !== before)
+			this.#tabRun = { col: run ? run.col : before.active.col, selection: after };
 	}
 
 	rows(r1: number, r2: number, add = false): void {

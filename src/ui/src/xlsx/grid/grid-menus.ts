@@ -87,12 +87,22 @@ export function wireMenus(view: GridView, refocus: () => void): () => void {
 		const hit = view.hitClient(event.clientX, event.clientY);
 		const kind: MenuKind =
 			hit.area === 'row-header' ? 'row' : hit.area === 'col-header' ? 'col' : 'cell';
-		if (kind !== 'cell' && menuKindFor(view) !== kind) {
+		// A header menu acts on the clicked row or column, or on the selection when the click is
+		// inside a WHOLE-row (whole-column) range of it. The kind of the selection is not the test:
+		// with whole rows 2:4 selected, a click on row 5 is still a row menu, and with column B
+		// selected a click on row 3 is not inside "the rows" (Delete removed every row).
+		if (kind !== 'cell') {
 			const sel = view.ctx.selection.get();
 			const within = sel.ranges.some((r) =>
 				kind === 'row'
-					? hit.row >= r.start.row && hit.row <= r.end.row
-					: hit.col >= r.start.col && hit.col <= r.end.col,
+					? r.start.col === 0 &&
+						r.end.col === MAX_COL &&
+						hit.row >= r.start.row &&
+						hit.row <= r.end.row
+					: r.start.row === 0 &&
+						r.end.row === MAX_ROW &&
+						hit.col >= r.start.col &&
+						hit.col <= r.end.col,
 			);
 			if (!within) {
 				const range =

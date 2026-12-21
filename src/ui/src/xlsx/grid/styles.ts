@@ -21,7 +21,8 @@ export const GRID_CSS = `
 .xg-t.xg-wrap{white-space:pre-wrap;overflow-wrap:anywhere}
 .xg-t.xg-wrap>.xg-tx{display:block;width:100%}
 .xg-t.xg-vert{writing-mode:vertical-rl;text-orientation:upright}
-.xg-t.xg-over{background:var(--xve-sheet-bg, var(--office-paper, #fff))}
+/* One pixel short of the right and bottom edges, where the row's bottom gridline and the overflow's right-edge gridline sit */
+.xg-t.xg-over{background:linear-gradient(var(--xve-sheet-bg, var(--office-paper, #fff)),var(--xve-sheet-bg, var(--office-paper, #fff))) 0 0/calc(100% - 1px) calc(100% - 1px) no-repeat}
 .xg-view[data-sheet-background] .xg-t.xg-over{background:transparent}
 .xg-c[style*="background-color"]>.xg-t.xg-over,.xg-c-fill>.xg-t.xg-over{background:transparent}
 .xg-tx{display:inline-block;white-space:inherit}
