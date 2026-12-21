@@ -1,5 +1,6 @@
 export * from './adjustment-aware-shapes';
 export * from './affine';
+export * from './affine-point';
 export * from './callout-geometry';
 export * from './cloud-bezier-paths';
 export * from './com-avlst-ground-truth';

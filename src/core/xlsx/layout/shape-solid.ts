@@ -5,7 +5,8 @@
 // An approximation: a perspective camera is one affine map, the sides are one flat colour with no
 // light rig or hidden surfaces, and contours and bottom bevels of the back face are not drawn.
 import { resolveShapeCamera } from '../../drawingml/shape-camera';
-import { composeAffine, invertAffine, type AffineMatrix } from '../../geometry/affine';
+import { composeAffine, type AffineMatrix } from '../../geometry/affine';
+import { invertAffine } from '../../geometry/affine-point';
 import { flattenSvgPath } from '../../geometry/svg-path-flatten';
 import { hexToRgbUnit, toHex } from '../../color/index';
 import { EMU_PER_PIXEL } from '../../units/constants';

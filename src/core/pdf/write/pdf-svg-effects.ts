@@ -13,7 +13,7 @@ import {
 	type CoverageRaster,
 	type SilhouettePart,
 } from './pdf-blur-mask';
-import { invertAffine, transformAffinePoint } from '../../geometry/affine';
+import { invertAffine, transformAffinePoint } from '../../geometry/affine-point';
 import { gaussianBlur, morphology } from './pdf-raster';
 import { childElements } from './pdf-svg-dom';
 import { gradientPaint, isGradient, type GradientPaint } from './pdf-svg-gradient';
