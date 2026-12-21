@@ -1,9 +1,8 @@
 // Home > Phonetic Guide, loaded when it is first opened. Each row is a stretch of the selection with
 // the reading to give it; a blank reading leaves plain text, or takes an existing guide off.
 import type { EditorView } from 'prosemirror-view';
-import { closeHistory } from 'prosemirror-history';
-import { isStRubyAlign, type RubyOptions, type StRubyAlign } from 'ooxml-core/docx';
-import { refusesFormatting } from 'ooxml-core/docx/ui';
+import { isStRubyAlign, RUBY_MAX_TEXT, type RubyOptions, type StRubyAlign } from 'ooxml-core/docx';
+import { refusesFormatting, runIsolatedEdit } from 'ooxml-core/docx/ui';
 import {
 	dialogButton,
 	labelled,
@@ -55,6 +54,7 @@ const ERRORS = {
 	empty: 'Select text within one paragraph, or an existing guide.',
 	reading: 'A reading is one line of up to 100 characters.',
 	moved: 'This text has changed. Close this dialog, select the text again and repeat.',
+	failed: 'The phonetic guides could not be changed.',
 	numbers: 'Offset 0 to 1638 points, size 1 to 1638 points.',
 } as const;
 
@@ -99,6 +99,8 @@ export function createPhoneticGuideDialog(
 	let locale: EditorLocale = 'en';
 	let session: GuideSession | undefined;
 	let inputs: HTMLInputElement[] = [];
+	/** The reading that had the focus last: a click on a button takes it away. */
+	let last: HTMLInputElement | undefined;
 	const dirty = new Set<Field>();
 	const mark = (field: Field) => {
 		dirty.add(field);
@@ -149,10 +151,15 @@ export function createPhoneticGuideDialog(
 		const view = getView();
 		if (!view?.editable || !session) return close();
 		if (recordsChanges()) return show('tracked');
-		const history = getHistoryView() ?? view;
-		history.dispatch(closeHistory(history.state.tr));
-		const problem = applyGuides(view, session, readings, changes());
-		history.dispatch(closeHistory(history.state.tr));
+		const current = session;
+		let problem: keyof typeof ERRORS | undefined;
+		try {
+			problem = runIsolatedEdit(getHistoryView() ?? view, () =>
+				applyGuides(view, current, readings, changes()),
+			);
+		} catch {
+			problem = 'failed';
+		}
 		if (problem) return show(problem);
 		close();
 	};
@@ -160,10 +167,7 @@ export function createPhoneticGuideDialog(
 	confirm.addEventListener('click', () => submit());
 	remove.addEventListener('click', () => submit(inputs.map(() => '')));
 	clear.addEventListener('click', () => {
-		const target = inputs.find(
-			(input) => input === document.activeElement || input.matches(':focus-within'),
-		);
-		const input = target ?? inputs[0];
+		const input = last ?? inputs[0];
 		if (input) {
 			input.value = '';
 			input.focus();
@@ -202,6 +206,7 @@ export function createPhoneticGuideDialog(
 			dirty.clear();
 			rows.replaceChildren();
 			inputs = [];
+			last = undefined;
 			session = 'session' in read ? read.session : undefined;
 			status.textContent = 'error' in read ? message(locale, ERRORS[read.error]) : '';
 			confirm.disabled = clear.disabled = !session;
@@ -216,13 +221,15 @@ export function createPhoneticGuideDialog(
 				for (const unit of session.rows) {
 					const input = textInput();
 					input.value = unit.reading;
-					input.maxLength = 100;
+					// The limit is in characters, and one can be two code units.
+					input.maxLength = RUBY_MAX_TEXT * 2;
 					input.lang = '';
 					input.setAttribute(
 						'aria-label',
 						translateTemplate(locale, 'Reading for {text}' as LocalizationKey, { text: unit.base }),
 					);
 					input.addEventListener('input', refresh);
+					input.addEventListener('focus', () => (last = input));
 					const base = document.createElement('span');
 					base.textContent = unit.base;
 					base.className = 'dve-phonetic-base';

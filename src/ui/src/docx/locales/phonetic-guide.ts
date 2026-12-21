@@ -80,6 +80,13 @@ export const phoneticGuideStrings: readonly StringRow[] = [
 		'偏移量 0 至 1638 磅,字号 1 至 1638 磅。',
 	],
 	[
+		'The phonetic guides could not be changed.',
+		'Impossible de modifier les guides phonétiques.',
+		'Die phonetischen Hilfen konnten nicht geändert werden.',
+		'No se han podido cambiar las guías fonéticas.',
+		'无法更改拼音指南。',
+	],
+	[
 		'This text has changed. Close this dialog, select the text again and repeat.',
 		'Ce texte a changé. Fermez cette boîte de dialogue, resélectionnez le texte et recommencez.',
 		'Dieser Text wurde geändert. Schließen Sie dieses Dialogfeld, markieren Sie den Text erneut und wiederholen Sie den Vorgang.',

@@ -3,9 +3,12 @@
 import JSZip from 'jszip';
 import { loadDocx, type DocumentModel, type Paragraph } from 'ooxml-core/docx';
 import { createRubyGuide } from 'ooxml-core/docx';
-import { undo } from 'prosemirror-history';
+import { permissionRanges } from 'ooxml-core/docx/ui';
+import { redo, undo } from 'prosemirror-history';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
+import { addBookmark, bookmarkRanges } from './bookmark-commands';
+import { addComment } from './comment-commands';
 import type { DocxEditorElement } from './index';
 import {
 	coreOf,
@@ -296,5 +299,146 @@ describe('Home > Phonetic Guide', () => {
 		const xml = rubies(editor)[0]!.ruby!.sourceXml;
 		expect(xml).toMatch(/<w:rubyBase>.*gradFill.*props3d.*<\/w:rubyBase>/s);
 		expect(xml).toMatch(/<w:rt><w:r><w:rPr><w:sz w:val="14"\/>/);
+	});
+
+	it.each(['x-none', 'es-ES_tradnl', ''])(
+		'adds a guide to text whose language is %j, which a guide cannot state',
+		async (language) => {
+			const editor = mount([p('a', [{ text: '東京', eastAsiaLanguage: language }])] as never);
+			select(viewOf(editor), 1, 2);
+			await open(editor);
+			type(readings(editor)[0]!, 'とう');
+			click(editor, 'OK');
+			expect(dialog(editor).open).toBe(false);
+			expect(rubies(editor).map((run) => run.ruby!.annotation)).toEqual(['とう']);
+		},
+	);
+
+	it('says so when the change fails, and stays open', async () => {
+		const editor = mount([p('a', [{ text: '東京' }])] as never);
+		select(viewOf(editor), 1, 2);
+		await open(editor);
+		type(readings(editor)[0]!, 'とう');
+		vi.spyOn(viewOf(editor), 'dispatch').mockImplementation(() => {
+			throw new Error('no');
+		});
+		click(editor, 'OK');
+		expect(dialog(editor).open).toBe(true);
+		expect(status(editor).textContent).toBe('The phonetic guides could not be changed.');
+	});
+
+	it('clears the reading that was edited last, also when the button takes the focus', async () => {
+		const editor = mount([p('a', [{ text: '東京都' }])] as never);
+		select(viewOf(editor), 1, 4);
+		await open(editor);
+		readings(editor).forEach((input, index) => type(input, `r${index}`));
+		readings(editor)[1]!.focus();
+		const clear = [...dialog(editor).querySelectorAll('button')].find(
+			(item) => item.textContent === 'Clear Reading',
+		)!;
+		clear.focus();
+		clear.click();
+		expect(readings(editor).map((input) => input.value)).toEqual(['r0', '', 'r2']);
+	});
+
+	it('takes words and readings of 100 characters outside the basic plane', async () => {
+		const editor = mount([p('a', [{ text: '😀'.repeat(101) }])] as never);
+		select(viewOf(editor), 1, 203);
+		await open(editor);
+		expect(readings(editor)).toHaveLength(2);
+		const [first] = readings(editor);
+		expect(first!.maxLength).toBeGreaterThanOrEqual(200);
+		type(first!, '😀'.repeat(101));
+		click(editor, 'OK');
+		expect(status(editor).textContent).toContain('up to 100 characters');
+		type(first!, '😀'.repeat(100));
+		click(editor, 'OK');
+		expect(rubies(editor).map((run) => [...run.ruby!.base].length)).toEqual([100]);
+		expect(rubies(editor)[0]!.ruby!.annotation).toBe('😀'.repeat(100));
+	});
+
+	it('keeps the bookmark, the comment and the editable range of exactly its text', async () => {
+		const editor = mount([
+			{
+				...p('a', [{ text: 'ab 東京 cd' }]),
+				permissions: [{ id: '7', group: 'everyone', from: 3, to: 5 }],
+			},
+			p('b', [{ text: 'Other' }]),
+		] as never);
+		const view = viewOf(editor);
+		select(view, 10 + 1, 10 + 1);
+		select(view, 4, 6);
+		addBookmark(view, 'Tokyo');
+		select(view, 5, 6);
+		addBookmark(view, 'Kyo');
+		select(view, 4, 6);
+		addComment(view, 'Ada', 'note', () => 'c1');
+		const { doc } = view.state;
+		const other = doc.content.size - 6;
+		select(view, other, other + 3);
+		addBookmark(view, 'Other');
+		const ranges = () => ({
+			marks: Object.fromEntries(
+				bookmarkRanges(view.state.doc).map(({ name, from, to }) => [name, [from, to]]),
+			),
+			permissions: permissionRanges(view.state.doc).map(({ from, to }) => [from, to]),
+		});
+		const commented = () => {
+			let from = Infinity;
+			let to = 0;
+			view.state.doc.descendants((node, pos) => {
+				if (!node.marks.some((mark) => mark.type.name === 'comment')) return;
+				from = Math.min(from, pos);
+				to = Math.max(to, pos + node.nodeSize);
+			});
+			return [from, to];
+		};
+		const markers = async () => {
+			const zip = await JSZip.loadAsync(await editor.saveBytes());
+			const xml = await zip.file('word/document.xml')!.async('string');
+			return ['bookmarkStart', 'bookmarkEnd', 'commentRangeStart', 'commentRangeEnd'].map(
+				(name) => xml.split(`<w:${name} `).length - 1,
+			);
+		};
+		const check = async (kyo: [number, number]) => {
+			const { marks, permissions } = ranges();
+			expect(marks).toMatchObject({ Tokyo: [4, 6], Kyo: kyo });
+			expect(view.state.doc.textBetween(...(marks.Other as [number, number]))).toBe('Oth');
+			expect(permissions).toEqual([[4, 6]]);
+			expect(commented()).toEqual([4, 6]);
+			expect(await markers()).toEqual([3, 3, 1, 1]);
+		};
+		await check([5, 6]);
+		const edit = async (change: () => void) => {
+			select(view, 4, 6);
+			await open(editor);
+			change();
+		};
+		await edit(() => {
+			type(readings(editor)[0]!, 'とう');
+			type(readings(editor)[1]!, 'きょう');
+			click(editor, 'OK');
+		});
+		expect(rubies(editor)).toHaveLength(2);
+		await check([5, 6]);
+		await edit(() => {
+			const align = field(editor, 'Alignment') as HTMLSelectElement;
+			align.value = 'left';
+			align.dispatchEvent(new Event('change'));
+			click(editor, 'OK');
+		});
+		expect(rubies(editor)[0]!.ruby!.alignment).toBe('left');
+		await check([5, 6]);
+		await edit(() => click(editor, 'Remove Guide'));
+		expect(rubies(editor)).toHaveLength(0);
+		await check([5, 6]);
+		for (let step = 0; step < 3; step++) {
+			undo(view.state, view.dispatch);
+			await check([5, 6]);
+		}
+		for (let step = 0; step < 3; step++) {
+			redo(view.state, view.dispatch);
+			await check([5, 6]);
+		}
 	});
 });

@@ -38,6 +38,7 @@ export interface RubyOptions {
 
 /** The longest base or reading, in characters. */
 export const RUBY_MAX_TEXT = 100;
+const LANGUAGE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 const PR_ORDER = ['rubyAlign', 'hps', 'hpsRaise', 'hpsBaseText', 'lid', 'dirty'];
 const HALF_POINT_FIELDS = [
 	['hps', 'sizePt', 1],
@@ -46,7 +47,7 @@ const HALF_POINT_FIELDS = [
 ] as const;
 
 function lineOf(value: string, what: string): string {
-	if (!value || value.length > RUBY_MAX_TEXT || /[\p{Cc}\u2028\u2029]/u.test(value))
+	if (!value || [...value].length > RUBY_MAX_TEXT || /[\p{Cc}\u2028\u2029]/u.test(value))
 		throw new Error(`A phonetic guide ${what} is one line of 1 to ${RUBY_MAX_TEXT} characters.`);
 	return value;
 }
@@ -85,8 +86,7 @@ function applyOptions(doc: XmlDocument, node: XmlElement, options: RubyOptions):
 		if (value !== undefined) setVal(doc, props, element, halfPointsOf(value, min, key));
 	}
 	if (options.language !== undefined) {
-		if (!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/.test(options.language))
-			throw new Error('Unknown phonetic guide language.');
+		if (!LANGUAGE.test(options.language)) throw new Error('Unknown phonetic guide language.');
 		setVal(doc, props, 'lid', options.language);
 	}
 	orderPr(props);
@@ -177,7 +177,10 @@ export function createRubyGuide(
 	const node = doc.documentElement;
 	const props = makeW(doc, 'rubyPr');
 	node.appendChild(props);
-	const language = format?.eastAsiaLanguage ?? format?.language ?? 'en-US';
+	// The text can have a language that is no such tag (`x-none`, `es-ES_tradnl`).
+	const language =
+		[format?.eastAsiaLanguage, format?.language].find((tag) => tag && LANGUAGE.test(tag)) ??
+		'en-US';
 	const rt = makeW(doc, 'rt');
 	rt.appendChild(tierRun(doc, annotation, undefined));
 	const rubyBase = makeW(doc, 'rubyBase');

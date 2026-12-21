@@ -18,6 +18,7 @@ import {
 	type TextRun,
 } from 'ooxml-core/docx';
 import { inlineNodeRun, runToInlineNodes } from 'ooxml-core/docx/ui';
+import { keepBookmarks } from './bookmark-commands';
 import { effectiveFont } from './font-sync';
 
 /** Most rows one dialog edits. */
@@ -208,7 +209,7 @@ const blank = (reading: string) => reading.trim() === '';
 /** The error of a reading the file cannot hold, or undefined. */
 export function readingProblem(reading: string): 'reading' | undefined {
 	return blank(reading) ||
-		(reading.length <= RUBY_MAX_TEXT && !/[\p{Cc}\u2028\u2029]/u.test(reading))
+		([...reading].length <= RUBY_MAX_TEXT && !/[\p{Cc}\u2028\u2029]/u.test(reading))
 		? undefined
 		: 'reading';
 }
@@ -362,6 +363,7 @@ export function applyGuides(
 	if (!edits.length) return undefined;
 	for (const edit of edits.reverse())
 		tr.replaceWith(edit.from + shift, edit.to + shift, edit.nodes);
+	keepBookmarks(tr, session.from + shift);
 	tr.setSelection(
 		TextSelection.create(tr.doc, session.from + shift, tr.mapping.map(session.to + shift)),
 	);

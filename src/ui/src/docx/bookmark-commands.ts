@@ -109,6 +109,34 @@ export function setBookmark(tr: Transaction, name: string, from: number, to = fr
 	]);
 }
 
+/**
+ * Keeps the bookmarks of the textblock at `pos` around their text in `tr`, whose steps replaced
+ * text by the same text in another form (a phonetic guide over it), which is no deletion.
+ */
+export function keepBookmarks(tr: Transaction, pos: number): Transaction {
+	const at = tr.before.resolve(pos).before();
+	const node = tr.doc.nodeAt(at);
+	const before = allAnchors(tr.before);
+	const inside = (place: number) => place > at && place < at + tr.before.nodeAt(at)!.nodeSize;
+	if (!node || !before.some((anchor) => inside(anchor.pos))) return tr;
+	const starts = new Map(
+		before.flatMap(({ name, edge, pos: place }) => (edge === 'start' ? [[name, place]] : [])),
+	);
+	const anchors = before.map((anchor) => ({
+		...anchor,
+		// An empty bookmark inside replaced text stays empty.
+		pos: tr.mapping.map(
+			anchor.pos,
+			anchor.edge === 'start' || starts.get(anchor.name) === anchor.pos ? -1 : 1,
+		),
+	}));
+	const list = anchorsByTextblock(tr.doc, anchors).get(at) ?? [];
+	// Set even where the offsets are the same: the bookmark plugin then leaves them alone.
+	return tr
+		.setNodeAttribute(at, BOOKMARK_ANCHORS, list.length ? list : null)
+		.setNodeAttribute(at, 'bookmarks', anchorStartNames(list));
+}
+
 export type BookmarkOrder = 'name' | 'location';
 
 /** Bookmark names, by name or in document order; Word's hidden `_` ones only with `hidden`. */

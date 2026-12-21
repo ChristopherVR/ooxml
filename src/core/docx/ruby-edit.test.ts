@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument, loadDocx, saveDocx, type TextRun } from './index';
-import { createRubyGuide, restyleRubyGuide, rubyBaseRuns, rubyDefaults } from './ruby-edit';
+import {
+	createRubyGuide,
+	restyleRubyGuide,
+	RUBY_MAX_TEXT,
+	rubyBaseRuns,
+	rubyDefaults,
+} from './ruby-edit';
 import { editRubyText, parseRuby, writeRuby } from './ruby';
 import { expectParagraph } from './test-support/access';
 import { elements, parseXml } from './xml';
@@ -69,6 +75,25 @@ describe('creating a phonetic guide', () => {
 });
 
 describe('restyling a phonetic guide', () => {
+	it('counts characters, not code units, and falls back from a language it cannot state', () => {
+		const text = '😀'.repeat(RUBY_MAX_TEXT);
+		const guide = createRubyGuide(text, text, { baseSizePt: 12 }, { language: 'x-none' });
+		expect(guide).toMatchObject({ base: text, annotation: text });
+		expect(guide.sourceXml).toContain('<w:lid w:val="en-US"/>');
+		expect(() => createRubyGuide(`${text}a`, 'a', { baseSizePt: 12 })).toThrow('100 characters');
+		expect(
+			createRubyGuide(
+				'a',
+				'b',
+				{ baseSizePt: 12 },
+				{ eastAsiaLanguage: 'x-none', language: 'ja-JP' },
+			).sourceXml,
+		).toContain('<w:lid w:val="ja-JP"/>');
+		expect(() => createRubyGuide('a', 'b', { baseSizePt: 12, language: 'x-none' })).toThrow(
+			'language',
+		);
+	});
+
 	it('changes the properties and keeps text, run formatting and other properties', () => {
 		const edited = editRubyText(guide(), { annotation: 'とうけい' });
 		const restyled = restyleRubyGuide(edited, {

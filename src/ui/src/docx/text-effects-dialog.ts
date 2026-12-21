@@ -2,9 +2,8 @@
 // `w14` properties through the same command as the Font dialog; a selection whose pieces differ
 // shows that field blank, and only the fields the user touches are changed.
 import type { EditorView } from 'prosemirror-view';
-import { closeHistory } from 'prosemirror-history';
 import { MAX_STYLISTIC_SET } from 'ooxml-core/docx';
-import { refusesFormatting } from 'ooxml-core/docx/ui';
+import { refusesFormatting, runIsolatedEdit } from 'ooxml-core/docx/ui';
 import { dialogButton, labelled, row, selectOf } from './dialog-fields';
 import {
 	createDialogShell,
@@ -152,12 +151,10 @@ export function createTextEffectsDialog(
 			if (value !== undefined && value !== '') changes[field] = value;
 		}
 		if (preset) changes.preset = preset;
-		if (Object.keys(changes).length) {
-			const history = getHistoryView() ?? view;
-			history.dispatch(closeHistory(history.state.tr));
-			applyEffects(view, changes as EffectsChanges);
-			history.dispatch(closeHistory(history.state.tr));
-		}
+		if (Object.keys(changes).length)
+			runIsolatedEdit(getHistoryView() ?? view, () =>
+				applyEffects(view, changes as EffectsChanges),
+			);
 		close();
 	};
 	for (const [field, select] of controls) select.addEventListener('change', () => dirty.add(field));
