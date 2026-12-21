@@ -84,6 +84,22 @@ describe('Get Data from a host', () => {
 		expect(() => importHostTable(s, { rows: 'x' as never })).toThrow(GetDataError);
 		expect(wb.sheets).toHaveLength(3);
 	});
+
+	it('keeps repeated long headers within the length of a column name', () => {
+		const s = createEditSession(createWorkbook({ sheets: ['Main'] }));
+		const long = 'x'.repeat(255);
+		const result = importHostTable(s, { columns: [long, long, long], rows: [[1, 2, 3]] });
+		const names = result.table.columns.map((c) => c.name);
+		expect(names.map((name) => name.length)).toEqual([255, 255, 255]);
+		expect(new Set(names).size).toBe(3);
+	});
+
+	it('takes a header a host left empty or numeric', () => {
+		const s = createEditSession(createWorkbook({ sheets: ['Main'] }));
+		const columns = [null, 2024, {}] as unknown as string[];
+		const result = importHostTable(s, { columns, rows: [[1, 2, 3]] });
+		expect(result.table.columns.map((c) => c.name)).toEqual(['Column1', '2024', 'Column3']);
+	});
 });
 
 describe('Get Data sheet names', () => {

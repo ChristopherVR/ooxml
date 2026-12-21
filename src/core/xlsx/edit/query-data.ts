@@ -43,11 +43,12 @@ export function bounded(result: ConnectionRefreshResult): {
 		width = Math.max(width, row.length);
 	}
 	const columns = Math.min(width, REFRESH_MAX_COLUMNS);
-	if (width > columns || result.columns?.slice(0, columns).some((name) => name.length > 255))
-		truncated = true;
-	const headers = result.columns
-		? Array.from({ length: columns }, (_, i) => String(result.columns?.[i] ?? '').slice(0, 255))
-		: undefined;
+	// A provider is host code: a header can be a number or nothing at all.
+	const names =
+		result.columns &&
+		Array.from({ length: columns }, (_, i) => String(clean(result.columns?.[i]) ?? ''));
+	if (width > columns || names?.some((name) => name.length > 255)) truncated = true;
+	const headers = names?.map((name) => name.slice(0, 255));
 	const rows: CellValue[][] = [];
 	let cells = 0;
 	for (const row of result.rows) {
