@@ -34,6 +34,21 @@ describe('MetadataPlan', () => {
 		expect(xml).toContain('<xlrd:rvb i="0"/>');
 	});
 
+	it('keeps vendor elements outside the type and cell metadata indices', () => {
+		const source = RICH_METADATA.replace(
+			'</metadataTypes>',
+			'<v:metadataType xmlns:v="urn:vendor"/></metadataTypes>',
+		).replace(
+			'<valueMetadata',
+			'<cellMetadata><v:bk xmlns:v="urn:vendor"/></cellMetadata><valueMetadata',
+		);
+		const plan = new MetadataPlan(source);
+		expect(plan.dynamicCm).toBe(1);
+		const merged = plan.xml(true);
+		expect(parseDynamicArrayMetadata(merged)).toEqual(new Set([1]));
+		expect(new MetadataPlan(merged).xml(true)).toBe(merged);
+	});
+
 	it('appends after existing cell metadata blocks and reuses an existing XLDAPR block', () => {
 		const withCells = RICH_METADATA.replace(
 			'<valueMetadata',

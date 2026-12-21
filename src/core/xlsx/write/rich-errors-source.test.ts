@@ -182,6 +182,22 @@ describe('rich error values in a file Excel wrote', () => {
 		expect(at(back, 0, 2)).toEqual({ error: '#BLOCKED!' });
 	});
 
+	it('ignores a vendor block when assigning the next rich error index', async () => {
+		const files = unzipSync(await excelFile({ values: VALUES, structures: STRUCTURES }));
+		files['xl/metadata.xml'] = strToU8(
+			strFromU8(files['xl/metadata.xml']!).replace(
+				'</futureMetadata>',
+				'<vendor:bk xmlns:vendor="urn:vendor"/></futureMetadata>',
+			),
+		);
+		const wb = await loadXlsx(zipSync(files));
+		getCell(wb.sheets[0]!, 0, 0)!.value = { error: '#CALC!' };
+		const saved = await saveXlsx(wb);
+		const back = await loadXlsx(saved);
+		expect(at(back, 0, 0)).toEqual({ error: '#CALC!' });
+		expect(parts(saved)('xl/metadata.xml')).toContain('vendor:bk');
+	});
+
 	it('does not fill a missing future block that another cell already references', async () => {
 		const files = unzipSync(await excelFile({ values: VALUES, structures: STRUCTURES }));
 		files['xl/metadata.xml'] = strToU8(

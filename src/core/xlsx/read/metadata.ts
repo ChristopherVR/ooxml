@@ -1,12 +1,9 @@
 // Cell metadata (`xl/metadata.xml`): which `cm` indices mark dynamic-array formulas.
-import { elements, parseXml, type XmlElement } from '../../xml/index';
-import { att } from './xml-util';
+import { parseXml, type XmlElement } from '../../xml/index';
+import { att, xChildren, xFirst } from './xml-util';
 
 /** The `metadataType` name Excel uses for dynamic-array properties. */
 export const DYNAMIC_ARRAY_TYPE = 'XLDAPR';
-
-const childrenNamed = (parent: XmlElement | undefined, local: string): XmlElement[] =>
-	parent ? elements(parent).filter((e) => e.localName === local) : [];
 
 /**
  * The one-based `cm` values (cell metadata block indices) that mark a dynamic-array formula:
@@ -22,25 +19,20 @@ export function parseDynamicArrayMetadata(xml: string | undefined): Set<number> 
 		return out;
 	}
 	if (!root) return out;
-	const top = new Map<string, XmlElement[]>();
-	for (const child of elements(root)) {
-		const group = top.get(child.localName);
-		if (group) group.push(child);
-		else top.set(child.localName, [child]);
-	}
-	const types = childrenNamed(top.get('metadataTypes')?.[0], 'metadataType').map(
-		(t) => att(t, 'name') ?? '',
-	);
-	const future = (top.get('futureMetadata') ?? []).find(
+	const typeList = xFirst(root, 'metadataTypes');
+	const cells = xFirst(root, 'cellMetadata');
+	const future = xChildren(root, 'futureMetadata').find(
 		(f) => att(f, 'name') === DYNAMIC_ARRAY_TYPE,
 	);
-	const dynamic = childrenNamed(future, 'bk').map((bk) => {
+	if (!typeList || !cells || !future) return out;
+	const types = xChildren(typeList, 'metadataType').map((t) => att(t, 'name') ?? '');
+	const dynamic = xChildren(future, 'bk').map((bk) => {
 		const props = bk.getElementsByTagNameNS('*', 'dynamicArrayProperties')[0];
 		const flag = props?.getAttribute('fDynamic');
 		return flag === '1' || flag === 'true';
 	});
-	childrenNamed(top.get('cellMetadata')?.[0], 'bk').forEach((bk, index) => {
-		for (const rc of childrenNamed(bk, 'rc')) {
+	xChildren(cells, 'bk').forEach((bk, index) => {
+		for (const rc of xChildren(bk, 'rc')) {
 			const type = types[Number(att(rc, 't')) - 1];
 			if (type === DYNAMIC_ARRAY_TYPE && dynamic[Number(att(rc, 'v'))]) out.add(index + 1);
 		}

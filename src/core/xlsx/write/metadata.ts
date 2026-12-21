@@ -5,6 +5,7 @@ import { RELATIONSHIP_TYPES } from '../../opc/index';
 import { DYNAMIC_ARRAY_TYPE, parseDynamicArrayMetadata } from '../read/metadata';
 import { CONTENT_TYPES } from '../read/package';
 import { readRichMetadata } from '../read/rich-values';
+import { xChildren, xFirst } from '../read/xml-util';
 import { RICH_METADATA, RICH_METADATA_EXT, RICH_NS } from '../rich-values';
 import { relativeTarget } from './drawing';
 import { DYNAMIC_ARRAY_METADATA_XML } from './dynamic-array';
@@ -23,11 +24,8 @@ const ORDER = [
 	'extLst',
 ];
 
-const kids = (parent: XmlElement, local: string) =>
-	elements(parent).filter((e) => e.localName === local);
-
 function child(doc: Document, root: XmlElement, local: string): XmlElement {
-	const existing = kids(root, local)[0];
+	const existing = xFirst(root, local);
 	if (existing) return existing;
 	const node = doc.createElementNS(NS.x, local);
 	const rank = ORDER.indexOf(local);
@@ -37,13 +35,13 @@ function child(doc: Document, root: XmlElement, local: string): XmlElement {
 }
 
 const setCount = (node: XmlElement, local: string) =>
-	node.setAttribute('count', String(kids(node, local).length));
+	node.setAttribute('count', String(xChildren(node, local).length));
 
 function appendRichMetadata(xml: string, indices: readonly number[]): string {
 	const doc = parseXml(xml, { label: 'XLSX metadata' });
 	const root = doc.documentElement;
 	const types = child(doc, root, 'metadataTypes');
-	const typeList = kids(types, 'metadataType');
+	const typeList = xChildren(types, 'metadataType');
 	let typeIndex = typeList.findIndex((node) => node.getAttribute('name') === RICH_METADATA);
 	if (typeIndex < 0) {
 		typeIndex = typeList.length;
@@ -57,7 +55,7 @@ function appendRichMetadata(xml: string, indices: readonly number[]): string {
 		types.appendChild(type);
 	}
 	setCount(types, 'metadataType');
-	let future = kids(root, 'futureMetadata').find(
+	let future = xChildren(root, 'futureMetadata').find(
 		(node) => node.getAttribute('name') === RICH_METADATA,
 	);
 	if (!future) {
@@ -69,7 +67,7 @@ function appendRichMetadata(xml: string, indices: readonly number[]): string {
 		root.insertBefore(future, next ?? null);
 	}
 	const values = child(doc, root, 'valueMetadata');
-	const offset = kids(future, 'bk').length;
+	const offset = xChildren(future, 'bk').length;
 	indices.forEach((richIndex, index) => {
 		const bk = doc.createElementNS(NS.x, 'bk');
 		const extList = doc.createElementNS(NS.x, 'extLst');
@@ -108,7 +106,7 @@ function mergeDynamicArray(xml: string): { xml: string; cm: number } | undefined
 	const root = doc.documentElement;
 	if (root.localName !== 'metadata') return undefined;
 	const types = child(doc, root, 'metadataTypes');
-	let typeIndex = kids(types, 'metadataType').findIndex(
+	let typeIndex = xChildren(types, 'metadataType').findIndex(
 		(t) => t.getAttribute('name') === DYNAMIC_ARRAY_TYPE,
 	);
 	if (typeIndex < 0) {
@@ -119,10 +117,10 @@ function mergeDynamicArray(xml: string): { xml: string; cm: number } | undefined
 		type.setAttribute('minSupportedVersion', '120000');
 		for (const flag of flags.split(' ')) type.setAttribute(flag, '1');
 		types.appendChild(type);
-		typeIndex = kids(types, 'metadataType').length - 1;
+		typeIndex = xChildren(types, 'metadataType').length - 1;
 	}
 	setCount(types, 'metadataType');
-	let future = kids(root, 'futureMetadata').find(
+	let future = xChildren(root, 'futureMetadata').find(
 		(f) => f.getAttribute('name') === DYNAMIC_ARRAY_TYPE,
 	);
 	if (!future) {
@@ -151,11 +149,11 @@ function mergeDynamicArray(xml: string): { xml: string; cm: number } | undefined
 	const cellBk = doc.createElementNS(NS.x, 'bk');
 	const rc = doc.createElementNS(NS.x, 'rc');
 	rc.setAttribute('t', String(typeIndex + 1));
-	rc.setAttribute('v', String(kids(future, 'bk').length - 1));
+	rc.setAttribute('v', String(xChildren(future, 'bk').length - 1));
 	cellBk.appendChild(rc);
 	cells.appendChild(cellBk);
 	setCount(cells, 'bk');
-	return { xml: buildXml(doc), cm: kids(cells, 'bk').length };
+	return { xml: buildXml(doc), cm: xChildren(cells, 'bk').length };
 }
 
 /** Most elements of a source `metadata.xml` read to validate its `vm` and rich-value indices. */
