@@ -6,9 +6,19 @@ import type { ThumbnailRailMenu } from './thumbnail-rail-menu';
 interface RowEvents {
 	selection: ThumbnailRailMenu;
 	menu: ThumbnailContextMenu | null;
+	isMenuEnabled(): boolean;
 	getSlides(): PptxSlide[];
 	getActive(): number;
 	onSelect(index: number): void;
+}
+
+/** Let a long-press on the row open its menu, or leave the press to the browser. */
+export function setRowMenuPress(button: HTMLButtonElement, enabled: boolean): void {
+	if (enabled) {
+		button.dataset.pptxTouchPress = 'menu';
+	} else {
+		delete button.dataset.pptxTouchPress;
+	}
 }
 
 /** Event callbacks read the current deck when invoked, including after edits. */
@@ -18,7 +28,7 @@ export function wireThumbnailRowEvents(
 	index: number,
 	events: RowEvents,
 ): void {
-	const { selection, menu, getSlides, getActive, onSelect } = events;
+	const { selection, menu, isMenuEnabled, getSlides, getActive, onSelect } = events;
 	if (selection.isSelected(slide.id) && index !== getActive()) {
 		button.classList.add('is-selected');
 	}
@@ -32,8 +42,11 @@ export function wireThumbnailRowEvents(
 		onSelect(index);
 	});
 	if (menu) {
-		button.dataset.pptxTouchPress = 'menu';
+		setRowMenuPress(button, isMenuEnabled());
 		button.addEventListener('contextmenu', (event) => {
+			if (!isMenuEnabled()) {
+				return;
+			}
 			event.preventDefault();
 			const slides = getSlides();
 			const state = selection.openContextMenu(

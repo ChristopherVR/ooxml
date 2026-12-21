@@ -18,7 +18,7 @@ import { disposePptxRenderStage } from '../render';
 import { collectThreeViews, createEl, withReusableThreeViews } from '../render';
 import type { Store, ViewerState } from '../state';
 import { createThumbnailContextMenu } from './thumbnail-context-menu';
-import { wireThumbnailRowEvents } from './thumbnail-events';
+import { setRowMenuPress, wireThumbnailRowEvents } from './thumbnail-events';
 import { createThumbnailRailMenu } from './thumbnail-rail-menu';
 import type { ThumbnailSectionActions } from './thumbnail-sections';
 import { renderThumbnailSections } from './thumbnail-sections';
@@ -70,6 +70,8 @@ export interface ThumbnailRail {
 	setVisible(visible: boolean): void;
 	/** Show or hide the pinned Add Slide footer (editing enabled only). */
 	setAddSlideVisible(visible: boolean): void;
+	/** Turn the thumbnail menu and Enter-to-insert on or off (on by default). */
+	setMenuEnabled(enabled: boolean): void;
 	renderMasters(
 		masters: readonly PptxSlideMaster[],
 		canvasSize: CanvasSize,
@@ -116,9 +118,10 @@ export function createThumbnailRail(
 				host: el,
 			})
 		: null;
+	let menuEnabled = true;
 	// PowerPoint's Enter on a focused thumbnail inserts a new slide after it.
 	el.addEventListener('keydown', (event) => {
-		if (!isSlideRailInsertKey(event) || !menuDeps) {
+		if (!isSlideRailInsertKey(event) || !menuDeps || !menuEnabled) {
 			return;
 		}
 		const target = event.target;
@@ -193,6 +196,7 @@ export function createThumbnailRail(
 		wireThumbnailRowEvents(btn, slide, index, {
 			selection: railMenu,
 			menu: contextMenu,
+			isMenuEnabled: () => menuEnabled,
 			getSlides: () => sourceSlides,
 			getActive: () => activeIndex,
 			onSelect,
@@ -431,6 +435,16 @@ export function createThumbnailRail(
 		setAddSlideVisible(visible) {
 			addSlideVisible = visible;
 			applyFooterVisibility();
+		},
+		setMenuEnabled(enabled) {
+			if (!contextMenu || enabled === menuEnabled) {
+				return;
+			}
+			menuEnabled = enabled;
+			buttons.forEach((button) => setRowMenuPress(button, enabled));
+			if (!enabled) {
+				contextMenu.close();
+			}
 		},
 		destroy() {
 			contextMenu?.destroy();

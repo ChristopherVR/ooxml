@@ -152,8 +152,9 @@ export function createEditingChromeSync(deps: EditingChromeSyncDeps): () => void
 			bindTableViewOptions(tableView, chrome.root);
 		}
 		const editingVisible = state.editable && !state.presenting;
-		// The thumbnail rail's pinned Add Slide footer is an editing affordance.
+		// The thumbnail rail's pinned Add Slide footer and slide menu are editing affordances.
 		chrome.thumbnails?.setAddSlideVisible(editingVisible);
+		chrome.thumbnails?.setMenuEnabled(editingVisible);
 		if (!ribbon && !inspector) {
 			return;
 		}
