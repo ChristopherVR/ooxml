@@ -4,9 +4,9 @@ import type { ContentControl } from '../content-control-model';
 import type { Block, TextRun } from '../model';
 import type { TableRowProperties } from '../table-model';
 
-type Holder = Pick<Block, 'contentControl' | 'outerContentControls'> | TableRowProperties;
+type Holder = Pick<Block | TextRun, 'contentControl' | 'outerContentControls'> | TableRowProperties;
 
-/** The controls around a block or row, outermost first, ending with its own. */
+/** The controls around a block, row or run, outermost first, ending with its own. */
 export const chainOf = (holder: Holder | undefined): ContentControl[] =>
 	holder?.contentControl ? [...(holder.outerContentControls ?? []), holder.contentControl] : [];
 
@@ -51,23 +51,6 @@ export function groupAt<T>(
 		else groups.push(control ? { control, items: [item] } : { items: [item] });
 	}
 	return groups;
-}
-
-/** The inline controls around a run, outermost first. */
-export const inlineChain = (run: TextRun): ContentControl[] =>
-	run.contentControl?.level === 'inline'
-		? [...(run.outerContentControls ?? []), run.contentControl]
-		: [];
-
-/** `run` in the inline controls `chain` (none when it is empty). */
-export function runUnder(run: TextRun, chain: readonly ContentControl[]): TextRun {
-	const { contentControl: _control, outerContentControls: _outer, ...rest } = run;
-	const own = chain.at(-1);
-	return {
-		...rest,
-		...(own && { contentControl: own }),
-		...(chain.length > 1 && { outerContentControls: chain.slice(0, -1) }),
-	};
 }
 
 const SEGMENT = /([_.-])/;

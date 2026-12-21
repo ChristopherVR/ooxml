@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { decodePng } from '../drawingml/raster-decode';
 import { encodePng } from '../drawingml/raster-encode';
-import { pagePatternPng, pagePatternSvg, readPagePattern } from './page-pattern';
+import { pagePatternSvg, readPagePattern } from './page-pattern';
+import { pagePatternPng } from './page-pattern-png';
 
 // Word's pattern page backgrounds: a small two-tone bitmap painted in the fill's two colours.
 const BLACK = [0, 0, 0];

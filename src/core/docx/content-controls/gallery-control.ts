@@ -5,7 +5,7 @@ import type { ContentControl } from '../content-control-model';
 import { glossaryEntryKey, type GlossaryEntry } from '../glossary-document';
 import type { Block } from '../model';
 import { getW, WORD_NS } from '../xml';
-import { chainOf, inlineChain, runUnder, withChain } from './chains';
+import { chainOf, withChain } from './chains';
 import { freshControls } from './copy-under';
 
 /** A gallery's name in a control's `w:docPartGallery`, by its `ST_DocPartGallery` value. */
@@ -99,7 +99,7 @@ export function blocksInControls(
 		if (block.type === 'table') return block;
 		// The paragraph's own control has no place in a line of text: its content is inserted.
 		return withChain(
-			{ ...block, runs: block.runs.map((run) => runUnder(run, [...around, ...inlineChain(run)])) },
+			{ ...block, runs: block.runs.map((run) => withChain(run, [...around, ...chainOf(run)])) },
 			[],
 		);
 	});

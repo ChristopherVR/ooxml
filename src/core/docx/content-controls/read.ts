@@ -6,7 +6,7 @@ import type { ContentControl } from '../content-control-model';
 import { mapBlockLists } from '../mail-merge/stories';
 import type { Block, DocumentModel, Table, TableCell, TextRun } from '../model';
 import type { TableRowProperties } from '../table-model';
-import { chainOf, groupAt, inlineChain } from './chains';
+import { chainOf, groupAt } from './chains';
 import { blocksText, cellBlocks } from './controls';
 import { blocksHtml, runsHtml } from './html-out';
 import type { ReadContentControlsOptions } from './types';
@@ -50,7 +50,7 @@ function record(
 }
 
 function readRuns(runs: readonly TextRun[], depth: number, reader: Reader): void {
-	for (const { control, items } of groupAt(runs, depth, inlineChain)) {
+	for (const { control, items } of groupAt(runs, depth, chainOf)) {
 		if (!control) continue;
 		record(
 			reader,

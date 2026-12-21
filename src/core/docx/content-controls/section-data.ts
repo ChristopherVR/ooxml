@@ -2,7 +2,7 @@
 // cannot give a node (`section-binding.ts`); asked before the edit, the user is told at once
 // instead of at the next save.
 import { openZip } from '../../opc/index';
-import { sectionPath } from '../binding-path';
+import { sectionPath } from '../section-path';
 import { findItemPart } from '../data-binding';
 import type { DocumentModel } from '../model';
 import type { PackageContext } from '../parse';

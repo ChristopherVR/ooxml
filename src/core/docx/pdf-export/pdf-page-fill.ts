@@ -3,7 +3,7 @@
  * on every page. A fill the PDF cannot draw leaves the page colour, with a note in the report.
  */
 import { pageGradientSvg, type PageFill } from '../page-fill';
-import { pagePatternPng } from '../page-pattern';
+import { pagePatternPng } from '../page-pattern-png';
 import { pdfPictureResource } from '../../pdf/write/pdf-picture-resource';
 import { paintPdfImage } from '../../pdf/write/pdf-drawing';
 import { drawSvgSubtree } from '../../pdf/write/pdf-svg';

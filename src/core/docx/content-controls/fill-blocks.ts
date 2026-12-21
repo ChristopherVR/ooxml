@@ -6,7 +6,7 @@ import { removedByEdit } from '../content-control-edit';
 import { isContentControlLocked, type ContentControl } from '../content-control-model';
 import { documentParagraphs } from '../cell-blocks';
 import type { Block, Paragraph, TextRun } from '../model';
-import { chainOf, groupAt, inlineChain, runUnder, withChain } from './chains';
+import { chainOf, groupAt, withChain } from './chains';
 import { anyControlShowsValue, controlShowsValue } from './controls';
 import {
 	filled,
@@ -114,7 +114,7 @@ function fillRuns(
 ): readonly TextRun[] {
 	const next: TextRun[] = [];
 	let changed = false;
-	for (const { control, items } of groupAt(runs, depth, inlineChain)) {
+	for (const { control, items } of groupAt(runs, depth, chainOf)) {
 		if (!control) {
 			next.push(...items);
 			continue;
@@ -129,9 +129,9 @@ function fillRuns(
 				const result = controlContent(control, value, [host], scope, env, true);
 				if (typeof result === 'string') report(env, tag, 'skipped', scope, { reason: result });
 				else {
-					const around = inlineChain(items[0]!).slice(0, depth);
+					const around = chainOf(items[0]!).slice(0, depth);
 					const chain = result.control ? [...around, result.control] : around;
-					output = result.content.runs.map((run) => runUnder(run, chain));
+					output = result.content.runs.map((run) => withChain(run, chain));
 					report(env, tag, ...filledResult(result.content, result.note, scope));
 				}
 			}
@@ -140,7 +140,7 @@ function fillRuns(
 		changed ||= output !== items;
 		if (tag !== undefined && isOptional(tag, env)) {
 			// The text beside the controls nested in it is a label, as in a block control: they count.
-			const nested = output.filter((run) => inlineChain(run).length > depth + 1);
+			const nested = output.filter((run) => chainOf(run).length > depth + 1);
 			const shows = (nested.length ? nested : output).some((run) =>
 				controlShowsValue(run.contentControl ?? control, run.text),
 			);
@@ -158,7 +158,6 @@ function fillRuns(
 
 /** Fills the inline controls of a paragraph. */
 export function fillParagraph(paragraph: Paragraph, scope: Scope, env: FillEnvironment): Paragraph {
-	if (!paragraph.runs.some((run) => run.contentControl?.level === 'inline')) return paragraph;
 	const runs = fillRuns(paragraph, paragraph.runs, 0, scope, env);
 	if (runs === paragraph.runs) return paragraph;
 	return { ...paragraph, runs: runs.length ? [...runs] : [textRun(paragraph.runs[0], '')] };

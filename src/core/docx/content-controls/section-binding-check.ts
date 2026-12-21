@@ -1,7 +1,8 @@
 // Whether the items of a repeating section bound to custom XML can be added and deleted: saving
 // then adds and removes the nodes they show (`section-binding.ts`), which needs a path it can
 // follow, control ids to tell the items by, and nothing else showing the same nodes.
-import { bindingOf, nodeWithin, sectionPath } from '../binding-path';
+import { bindingOf } from '../binding-path';
+import { nodeWithin, sectionPath } from '../section-path';
 import type { ContentControl } from '../content-control-model';
 import { mapBlockLists } from '../mail-merge/stories';
 import type { DocumentModel } from '../model';

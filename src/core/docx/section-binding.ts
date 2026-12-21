@@ -4,15 +4,7 @@
 // XPaths in the items after it are renumbered. A section whose nodes cannot be told by its items
 // is refused, so the data and the content never disagree in a saved document.
 import type JSZip from 'jszip';
-import {
-	bindingElement,
-	bindingOf,
-	nodeWithin,
-	sectionPath,
-	xpathInNode,
-	type Binding,
-	type BindingPath,
-} from './binding-path';
+import { bindingElement, bindingOf, type Binding, type BindingPath } from './binding-path';
 import { isSdt, parseKind, sdtContent } from './content-control';
 import { findItemPart, stepInto } from './data-binding';
 import {
@@ -26,6 +18,7 @@ import {
 	WORD_NS,
 } from './xml';
 import type { XmlDocument, XmlElement } from './xml';
+import { nodeWithin, sectionPath, xpathInNode } from './section-path';
 
 export interface BoundSection {
 	element: XmlElement;
