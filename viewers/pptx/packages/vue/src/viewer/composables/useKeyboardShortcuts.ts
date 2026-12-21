@@ -175,6 +175,25 @@ export function useKeyboardShortcuts(
 
 	/** Snapshot the reactive guard flags for a single event. */
 	function readGuard(event: KeyboardEvent): ShortcutGuardState {
+		const guard = readFlags(event);
+		if (!guard.tableEditorIsEditing) {
+			return guard;
+		}
+		// The host reports a table cell that is only selected as well. Undo and redo still act on the
+		// deck then, as in the other bindings; typing in a cell is caught by `isTextInput`.
+		const open = { ...guard, tableEditorIsEditing: false };
+		const { action } = resolveShortcutAction(
+			event.key,
+			event.metaKey || event.ctrlKey,
+			event.shiftKey,
+			open,
+			event.altKey,
+			options.keyboard?.(),
+		);
+		return action === 'undo' || action === 'redo' ? open : guard;
+	}
+
+	function readFlags(event: KeyboardEvent): ShortcutGuardState {
 		return {
 			canEdit: resolveFlag(options.canEdit, true),
 			canPaste: resolveFlag(options.canPaste, true),

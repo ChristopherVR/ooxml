@@ -303,6 +303,23 @@ describe('useKeyboardShortcuts', () => {
 		stop();
 	});
 
+	it('undoes with a table cell selected, but leaves Delete and typing in a cell alone', () => {
+		const undo = vi.fn();
+		const deleteSelected = vi.fn();
+		const { api, stop } = setup({ undo, deleteSelected }, { tableEditorIsEditing: ref(true) });
+		api.handleKeyDown(makeKeyEvent({ key: 'Delete' }));
+		expect(deleteSelected).not.toHaveBeenCalled();
+		api.handleKeyDown(makeKeyEvent({ key: 'z', ctrlKey: true }));
+		expect(undo).toHaveBeenCalledOnce();
+		const cell = document.createElement('input');
+		document.body.append(cell);
+		cell.addEventListener('keydown', api.handleKeyDown);
+		cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+		cell.remove();
+		expect(undo).toHaveBeenCalledOnce();
+		stop();
+	});
+
 	it('handleKeyDown dispatches the callback and prevents default', () => {
 		const undo = vi.fn();
 		const { api, stop } = setup({ undo }, { hasSelection: ref(true) });
