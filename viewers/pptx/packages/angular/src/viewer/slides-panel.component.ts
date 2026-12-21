@@ -340,6 +340,12 @@ export class SlidesPanelComponent {
 		const zone = inject(NgZone);
 		const injector = inject(Injector);
 		effect(() => {
+			if (!this.canEdit()) {
+				this.rail.closeContextMenu();
+				this.sectionMenu.set(null);
+			}
+		});
+		effect(() => {
 			this.virtualWindow.setShape({
 				totalItems: this.deck().length,
 				itemHeight: this.itemHeight(),
@@ -431,8 +437,9 @@ export class SlidesPanelComponent {
 	}
 
 	onThumbContextMenu(event: MouseEvent, index: number): void {
-		event.preventDefault();
-		this.rail.openContextMenu(event.clientX, event.clientY, index, this.orderedIds());
+		if (this.rail.openContextMenu(event.clientX, event.clientY, index, this.orderedIds())) {
+			event.preventDefault();
+		}
 	}
 
 	/** The thumbnail menu's Layout entry (see {@link openLayoutGallery}). */

@@ -325,14 +325,28 @@ describe('slides panel building block', () => {
 
 	it('shows no footer and opens no menu when read-only', () => {
 		const fixture = mountHost(blankDeck(3));
+		const root = fixture.nativeElement as HTMLElement;
+		const card = root.querySelector('[data-pptx-chrome="slide-wrapper"]')!;
+		const rightClick = () =>
+			card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+		expect(card.getAttribute('data-pptx-touch-press')).toBe('menu');
+		expect(rightClick()).toBeFalsy();
+
+		fixture.detectChanges();
+
+		expect(root.querySelector('pptx-ui-context-menu')).not.toBeNull();
+
 		fixture.componentInstance.canEdit.set(false);
 		fixture.detectChanges();
-		const root = fixture.nativeElement as HTMLElement;
+
+		expect(root.querySelector('pptx-ui-context-menu')).toBeNull();
+		expect(card.hasAttribute('data-pptx-touch-press')).toBeFalsy();
 		expect(root.querySelector('[data-pptx-chrome="slide-footer"]')).toBeNull();
-		root
-			.querySelector('[data-pptx-chrome="slide-wrapper"]')!
-			.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+		expect(rightClick()).toBeTruthy();
+
 		fixture.detectChanges();
+
 		expect(root.querySelector('pptx-ui-context-menu')).toBeNull();
 		expect(
 			root.querySelector('[data-pptx-chrome="slide-wrapper"]')!.getAttribute('draggable'),

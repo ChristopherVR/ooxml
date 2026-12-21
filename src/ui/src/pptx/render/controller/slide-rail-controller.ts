@@ -140,7 +140,7 @@ export function createSlideRailController(deps: SlideRailControllerDeps): SlideR
 		run(id, commands) {
 			const menu = store.getSnapshot().menu;
 			closeMenu();
-			if (!menu) {
+			if (!menu || !deps.canEdit()) {
 				return;
 			}
 			const indexes = [...menu.selectedIndexes];

@@ -27,6 +27,7 @@ import {
 	ribbonTab,
 	SAMPLE_DECK,
 	selectElement,
+	thumbnail,
 } from './support/deck';
 import { openOptionsDialog, optionsCategory } from './support/settings-dialog';
 
@@ -57,6 +58,33 @@ async function callCustomization(page: Page, ...call: CustomizationCall): Promis
 }
 
 test.describe('UI customization', () => {
+	test('slide thumbnails offer edit commands only while editing is allowed (#1165)', async ({
+		page,
+	}) => {
+		await loadDeck(page, SAMPLE_DECK, withCustomization({ capabilities: { edit: false } }));
+		const slide = thumbnail(page, 2);
+		const menu = page.locator('[data-pptx-slide-pane-context-menu]');
+		const footer = page.locator('[data-pptx-chrome="slide-footer"]');
+		await expect(footer).toBeHidden();
+		await slide.click();
+		const thumbnails = page.getByRole('button', { name: /^Go to slide \d+$/iu });
+		const count = await thumbnails.count();
+		await slide.press('Enter');
+		await expect(thumbnails).toHaveCount(count);
+		await slide.click({ button: 'right' });
+		await expect(menu).toHaveCount(0);
+		await slide.press('Shift+F10');
+		await expect(menu).toHaveCount(0);
+
+		await callCustomization(page, 'setCapability', 'edit', true);
+		await expect(footer).toBeVisible();
+		await slide.click({ button: 'right' });
+		await expect(menu.getByRole('menuitem', { name: /^Duplicate/u })).toBeVisible();
+		await callCustomization(page, 'setCapability', 'edit', false);
+		await expect(footer).toBeHidden();
+		await expect(menu).toHaveCount(0);
+	});
+
 	test('the inspector can start closed and be opened on demand (#61)', async ({ page }) => {
 		await loadDeck(page, SAMPLE_DECK, '/?inspectorInitiallyOpen=0');
 		const deck = page.locator('[data-pptx-chrome="deck-properties"]');

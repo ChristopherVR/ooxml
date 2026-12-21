@@ -31,6 +31,42 @@ function manySlides(count: number): PptxSlide[] {
 }
 
 describe('thumbnailRail', () => {
+	it('dismisses the thumbnail menu when the host revokes editing', () => {
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const props = $state({
+			slides: slides(),
+			canvasSize: { width: 960, height: 540 },
+			mediaDataUrls: new Map<string, string>(),
+			current: 0,
+			editable: true,
+			onselect: vi.fn(),
+		});
+		const instance = mount(ThumbnailRail, { target, props });
+		cleanup = () => {
+			void unmount(instance);
+			target.remove();
+		};
+		flushSync();
+		const row = target.querySelector('[data-pptx-chrome="slide-row"]')!;
+		const menu = () => document.querySelector('[data-pptx-slide-pane-context-menu]');
+		row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+		flushSync();
+
+		expect(menu()).not.toBeNull();
+
+		props.editable = false;
+		flushSync();
+
+		expect(row.hasAttribute('data-pptx-touch-press')).toBeFalsy();
+		expect(menu()).toBeNull();
+
+		props.editable = true;
+		flushSync();
+
+		expect(menu()).toBeNull();
+	});
+
 	it('draws static thumbnails: element ids stay unique to the canvas', async () => {
 		const shape = (id: string): PptxElement =>
 			({ id, type: 'shape', shapeType: 'rect', x: 0, y: 0, width: 100, height: 50 }) as PptxElement;

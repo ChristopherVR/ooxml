@@ -126,7 +126,7 @@ function SlideItemInner({
 			draggable={canEdit}
 			onClick={(e) => onSelectSlide(slideIndex, e)}
 			onContextMenu={handleContextMenu}
-			data-pptx-touch-press='menu'
+			data-pptx-touch-press={canEdit ? 'menu' : undefined}
 			onDragStart={(e) => onDragStart(e, slideIndex)}
 			onDragOver={onDragOver}
 			onDrop={(e) => onDrop(e, slideIndex)}

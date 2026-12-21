@@ -1,5 +1,5 @@
 import { createSlideRailController } from 'ooxml-ui/pptx';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useController } from '../../hooks/useController';
 import type { SectionContextMenuState, SlideContextMenuState } from './types';
@@ -66,6 +66,7 @@ export interface SlidePaneCallbacks {
 
 export function useSlidePaneCallbacks(
 	onMoveSlide: (fromIndex: number, toIndex: number) => void,
+	canEdit: boolean,
 	onRenameSection?: (sectionId: string, newName: string) => void,
 	onToggleSectionCollapse?: (sectionId: string) => void,
 ): SlidePaneCallbacks {
@@ -75,9 +76,10 @@ export function useSlidePaneCallbacks(
 	const [sectionContextMenu, setSectionContextMenu] = useState<SectionContextMenuState | null>(
 		null,
 	);
-	// The thumbnail multi-selection and its menu: the shared slide rail controller. The pane only
-	// opens the menu on an editable deck (`SlideItem`), so it is not gated again here.
-	const [rail] = useState(() => createSlideRailController({ canEdit: () => true }));
+	// Keep the same rail and its selection when editing changes.
+	const editable = useRef(canEdit);
+	editable.current = canEdit;
+	const [rail] = useState(() => createSlideRailController({ canEdit: () => editable.current }));
 	const railState = useController(rail);
 	const selectedSlideIds = railState.selectedIds as string[];
 	const slideCtxMenu = useMemo<SlideContextMenuState | null>(
@@ -102,7 +104,7 @@ export function useSlidePaneCallbacks(
 		[rail],
 	);
 
-	// Close context menus on outside click
+	// Dismiss editing commands on an outside click or when the host revokes editing.
 	useEffect(() => {
 		if (!sectionContextMenu && !slideCtxMenu) {
 			return;
@@ -111,9 +113,13 @@ export function useSlidePaneCallbacks(
 			setSectionContextMenu(null);
 			rail.closeMenu();
 		};
+		if (!canEdit) {
+			handler();
+			return;
+		}
 		document.addEventListener('click', handler);
 		return () => document.removeEventListener('click', handler);
-	}, [sectionContextMenu, slideCtxMenu, rail]);
+	}, [sectionContextMenu, slideCtxMenu, rail, canEdit]);
 
 	// ── Drag handlers ──
 	const handleDragStart = useCallback((e: React.DragEvent, slideIndex: number) => {

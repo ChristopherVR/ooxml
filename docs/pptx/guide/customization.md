@@ -682,8 +682,10 @@ Capabilities are UI policy, not document protection. A user with the browser's
 developer tools still has the bytes you handed the viewer; if a deck must not
 be copied or exported, do not send it to the browser.
 
-`setCapability(id, allowed)` changes one at runtime; `undefined` returns it to
-the default.
+`setCapability(id, allowed)` changes one at runtime. Pass `undefined` to return
+to the default. For example, `setCapability('edit', false)` closes an open slide
+thumbnail menu and hides the Add Slide footer. You can still use the thumbnails
+to navigate the deck.
 
 ## Recipes
 

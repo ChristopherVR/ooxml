@@ -149,6 +149,13 @@
 	let renameValue = $state('');
 	let renameInput = $state<HTMLInputElement>();
 
+	$effect(() => {
+		if (!editable) {
+			railMenu.closeContextMenu();
+			sectionMenu = null;
+		}
+	});
+
 	function onSectionContextMenu(event: MouseEvent, sectionId: string): void {
 		if (!editable) {return;}
 		event.preventDefault();
@@ -224,7 +231,7 @@
 		class:pptx-svelte-thumb-drop-target={draggedIndex !== null && draggedIndex !== index}
 		onclick={(event) => onThumbClick(event, index)}
 		oncontextmenu={(event) => onThumbContextMenu(event, index)}
-		data-pptx-touch-press="menu"
+		data-pptx-touch-press={editable ? 'menu' : undefined}
 		ondragstart={(event) => onDragStart(index, event)}
 		ondragend={() => { draggedIndex = null; }}
 		ondragover={editable ? (event) => event.preventDefault() : undefined}

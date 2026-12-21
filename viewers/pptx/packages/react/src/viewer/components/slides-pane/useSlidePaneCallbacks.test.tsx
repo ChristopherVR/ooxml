@@ -19,8 +19,8 @@ let container: HTMLDivElement;
 let root: Root;
 let latest: SlidePaneCallbacks;
 
-function Harness(): React.ReactElement {
-	latest = useSlidePaneCallbacks(vi.fn());
+function Harness({ canEdit = true }: { canEdit?: boolean }): React.ReactElement {
+	latest = useSlidePaneCallbacks(vi.fn(), canEdit);
 	return React.createElement('div');
 }
 
@@ -82,6 +82,21 @@ describe('useSlidePaneCallbacks multi-select', () => {
 });
 
 describe('useSlidePaneCallbacks slide menu', () => {
+	it('closes the menu when editing ends without losing the selection', () => {
+		act(() => latest.handleOpenSlideCtxMenu(5, 6, 1, IDS));
+
+		expect(latest.slideCtxMenu?.slideIndex).toBe(1);
+
+		act(() => root.render(React.createElement(Harness, { canEdit: false })));
+
+		expect(latest.slideCtxMenu).toBeNull();
+
+		act(() => latest.handleOpenSlideCtxMenu(5, 6, 2, IDS));
+
+		expect(latest.slideCtxMenu).toBeNull();
+		expect(latest.selectedSlideIds).toStrictEqual(['s2']);
+	});
+
 	it('acts on the whole selection when right-clicked inside it, else on that slide', () => {
 		click('s2');
 		click('s3', { ctrlKey: true });

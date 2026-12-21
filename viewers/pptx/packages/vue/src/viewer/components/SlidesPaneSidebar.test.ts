@@ -76,6 +76,28 @@ describe('slidesPaneSidebar', () => {
 		expect(wrapper.emitted('reorder')?.[0]).toStrictEqual([{ from: 0, to: 2 }]);
 	});
 
+	it('dismisses the thumbnail menu when the host revokes editing', async () => {
+		const wrapper = mount(SlidesPaneSidebar, { props: base, attachTo: document.body });
+		try {
+			const row = wrapper.get('[data-pptx-chrome="slide-row"]');
+			const menu = () => document.querySelector('[data-pptx-slide-pane-context-menu]');
+			await row.trigger('contextmenu');
+
+			expect(menu()).not.toBeNull();
+
+			await wrapper.setProps({ canEdit: false });
+
+			expect(row.attributes('data-pptx-touch-press')).toBeUndefined();
+			expect(menu()).toBeNull();
+
+			await wrapper.setProps({ canEdit: true });
+
+			expect(menu()).toBeNull();
+		} finally {
+			wrapper.unmount();
+		}
+	});
+
 	it('hides the Add Slide button when not editable', () => {
 		const wrapper = mount(SlidesPaneSidebar, { props: { ...base, canEdit: false } });
 		expect(wrapper.findAll('button')).toHaveLength(3);

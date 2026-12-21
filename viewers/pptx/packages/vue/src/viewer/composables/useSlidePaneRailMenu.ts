@@ -14,7 +14,7 @@ import type { SlidePaneContextMenuCommandId } from 'ooxml-ui/pptx';
  * this module only reads it through `useController`.
  */
 import type { PptxSlide } from 'pptx-viewer-core';
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import type { ComputedRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -66,6 +66,11 @@ export function useSlidePaneRailMenu(
 	// command routing are the shared slide rail controller.
 	const rail = createSlideRailController({ canEdit });
 	const state = useController(rail);
+	watch(canEdit, (editable) => {
+		if (!editable) {
+			rail.closeMenu();
+		}
+	});
 	const selectedIds = computed(() => state.value.selectedIds);
 	function isSelected(slideId: string): boolean {
 		return state.value.selectedIds.includes(slideId);

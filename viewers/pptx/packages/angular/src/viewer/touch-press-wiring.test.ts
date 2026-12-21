@@ -2,8 +2,8 @@
  * Touch long-press and double-tap wiring (issue #290). iOS Safari fires no
  * `contextmenu` on a long-press and no reliable `dblclick`, so the viewer root
  * installs the shared `installTouchPress` and each control that relies on those
- * events opts in with `data-pptx-touch-press`. The Angular suite does not mount
- * templates, so this pins the opt-in on the same tag as the handler it serves.
+ * events opts in with `data-pptx-touch-press`. This pins the opt-in on the same
+ * tag as the handler it serves.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -23,13 +23,18 @@ function tagAround(source: string, marker: string): string {
 
 describe('touch press opt-in', () => {
 	it.each([
-		['slides-panel.component.html', '(contextmenu)="onThumbContextMenu', 'menu'],
 		['slides-panel.component.html', 'onSectionContextMenu($event', 'menu dblclick'],
 		['slide-sorter-overlay.component.html', '(dblclick)="select.emit(i)"', 'menu dblclick'],
 		['slide-canvas.component.html', '(contextmenu)="onContextMenu($event)"', 'menu'],
 		['presentation-overlay.component.html', '(contextmenu)="onStageContextMenu', 'menu'],
 	])('%s opts %s into %s', (file, marker, actions) => {
 		expect(tagAround(read(file), marker)).toContain(`data-pptx-touch-press="${actions}"`);
+	});
+
+	it('opts only editable thumbnails into the long-press menu', () => {
+		expect(
+			tagAround(read('slides-panel.component.html'), '(contextmenu)="onThumbContextMenu'),
+		).toContain(`[attr.data-pptx-touch-press]="canEdit() ? 'menu' : null"`);
 	});
 
 	it('opts an editable chart into double-tap for its part Format pane', () => {

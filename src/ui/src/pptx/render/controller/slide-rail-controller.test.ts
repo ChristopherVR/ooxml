@@ -43,6 +43,18 @@ describe('slide rail controller', () => {
 		expect(rail.getSnapshot().menu).toBeNull();
 	});
 
+	it('drops a pending command if the deck became read-only after the menu opened', () => {
+		let editable = true;
+		const rail = createSlideRailController({ canEdit: () => editable });
+		const duplicateSlides = vi.fn();
+		rail.openMenu(5, 6, 1, ids);
+		editable = false;
+		rail.run('duplicate', { duplicateSlides });
+		expect(duplicateSlides).not.toHaveBeenCalled();
+		expect(rail.getSnapshot().menu).toBeNull();
+		expect(rail.getSnapshot().selectedIds).toStrictEqual(['b']);
+	});
+
 	it('runs a command on the menu slides and closes the menu', () => {
 		const rail = createSlideRailController({ canEdit: () => true });
 		rail.setSelection(['b', 'c']);

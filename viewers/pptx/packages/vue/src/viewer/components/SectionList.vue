@@ -293,7 +293,7 @@ function slideLabel(slide: PptxSlide, index: number): string {
 						:aria-label="t('pptx.slidesPanel.goToSlide', { n: group.slideIndexes[si] + 1 })"
 						@click="onSlideClick($event, group.slideIndexes[si])"
 						@contextmenu="onSlideContextMenu($event, group.slideIndexes[si])"
-						data-pptx-touch-press="menu"
+						:data-pptx-touch-press="canEdit !== false ? 'menu' : undefined"
 					>
 						<span
 							class="pptx-vue-section-thumb-num w-[18px] flex-shrink-0 text-right text-[10px] text-muted-foreground"

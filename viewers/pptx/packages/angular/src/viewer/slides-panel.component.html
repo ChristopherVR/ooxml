@@ -80,7 +80,7 @@
 							[attr.aria-posinset]="shouldVirtualize() ? i + 1 : null"
 							[attr.draggable]="canEdit()"
 							(contextmenu)="onThumbContextMenu($event, i)"
-							data-pptx-touch-press="menu"
+							[attr.data-pptx-touch-press]="canEdit() ? 'menu' : null"
 							(dragstart)="onDragStart($event, i)"
 							(dragover)="$event.preventDefault()"
 							(drop)="onDrop($event, i)"

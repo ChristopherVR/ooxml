@@ -143,7 +143,7 @@ function SlidesPaneSidebarContent({
 		closeSlideCtxMenu,
 		selectedSlideIds,
 		handleSlideClick,
-	} = useSlidePaneCallbacks(onMoveSlide, onRenameSection, onToggleSectionCollapse);
+	} = useSlidePaneCallbacks(onMoveSlide, canEdit, onRenameSection, onToggleSectionCollapse);
 
 	const orderedIds = useMemo(() => slides.map((s) => s.id), [slides]);
 

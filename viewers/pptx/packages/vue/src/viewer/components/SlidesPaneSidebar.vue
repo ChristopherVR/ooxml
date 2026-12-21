@@ -245,7 +245,7 @@ const {
 							:data-pptx-slide-hidden="hiddenCue(slide.hidden, 'rail', index).marker"
 							@click="onSlideClick($event, index)"
 							@contextmenu="onContextMenu($event, index)"
-							data-pptx-touch-press="menu"
+							:data-pptx-touch-press="canEdit ? 'menu' : undefined"
 							@dragstart="onDragStart($event, index)"
 							@dragover.prevent
 							@drop="onDrop(index)"
