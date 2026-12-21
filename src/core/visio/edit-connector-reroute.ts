@@ -43,6 +43,7 @@ import {
 	stencilConnectorRoute,
 	stencilTemplate,
 } from './edit-stencil-connector';
+import { isRoutedStencilLine, layoutRoutedStencilLine } from './edit-stencil-routed-line';
 import { isStencilLine, layoutStencilLine, proveAnyStencilConnector } from './edit-stencil-line';
 import {
 	layoutStencilConnector,
@@ -55,7 +56,7 @@ const connectorCells = (shape: Element) =>
 	isStencilConnector(shape) ? effectiveCells(shape) : cells(shape);
 /** A connector's route, read from its own cells or, for a stencil connector, the ones in effect. */
 export const routeOf = (shape: Element): VisioConnectorRoute =>
-	isStencilLine(shape)
+	isStencilLine(shape) && !isRoutedStencilLine(shape)
 		? 'straight'
 		: isStencilConnector(shape)
 			? stencilConnectorRoute(shape)
@@ -138,7 +139,8 @@ export function rerouteConnector(
 	// An org chart reporting line leaves the bottom of the manager and enters the subordinate's top.
 	const org = stencil ? orgChartSites(root, shape, glue, sites) : undefined;
 	const chosen = org ?? chooseSites(sites('begin'), sites('end'));
-	if (isStencilLine(shape)) {
+	const routed = isRoutedStencilLine(shape);
+	if (isStencilLine(shape) && !routed) {
 		// A line master draws one straight run; its style is the master's, not a routing choice.
 		if (options.route && options.route !== 'straight')
 			fail(
@@ -205,7 +207,7 @@ export function rerouteConnector(
 		);
 	};
 	const pages = stencil
-		? layoutStencilConnector(
+		? (routed ? layoutRoutedStencilLine : layoutStencilConnector)(
 				root,
 				pageId,
 				shape,

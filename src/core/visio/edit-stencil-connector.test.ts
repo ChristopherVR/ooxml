@@ -491,16 +491,88 @@ describe("Visio's Dynamic connector (a stencil instance)", () => {
 		}
 	});
 
+	/** The connector's drawn points on the page, by the transform and path a reader sees. */
+	const drawn = async (bytes: Uint8Array) => {
+		const { VisioPackage } = await import('./package');
+		const { registerStencilShapes, effectiveCells } = await import('./edit-stencil-connector');
+		const { stencilPath } = await import('./edit-stencil-path');
+		const { masterTemplate } = await import('./edit-text-scope');
+		const { transform } = await import('./geometry');
+		const pkg = await VisioPackage.open(bytes);
+		const root = await pkg.readXml(PAGE);
+		await registerStencilShapes(new Map([['0', root]]), masterTemplate(pkg), () => {});
+		const shape = Array.from(root.getElementsByTagName('Shape')).find(
+			(node) => node.getAttribute('ID') === '3',
+		)!;
+		const own = effectiveCells(shape);
+		const n = (name: string) => Number(own.get(name)?.getAttribute('V') ?? 0);
+		const [a, b, x, d, e, f] = transform(
+			n('PinX'),
+			n('PinY'),
+			n('LocPinX'),
+			n('LocPinY'),
+			n('Angle'),
+			n('FlipX') !== 0,
+			n('FlipY') !== 0,
+		);
+		const near = (value: number) => Math.round(value * 1e6) / 1e6 || 0;
+		return stencilPath(shape)!.map((point) => [
+			near(a * point.x + x * point.y + e),
+			near(b * point.x + d * point.y + f),
+		]);
+	};
+
+	it('reroutes a connector whose master places, turns or flips its own box', async () => {
+		const turned = DYNAMIC()
+			.replace('GUARD(EndX-BeginX)', 'SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)')
+			.replace('GUARD(EndY-BeginY)', 'GUARD(0)')
+			.replace('GUARD(0DA)', 'ATAN2(EndY-BeginY,EndX-BeginX)');
+		const flipped = DYNAMIC()
+			.replace('GUARD(EndY-BeginY)', 'GUARD(ABS(EndY-BeginY))')
+			.replace(c('FlipY', 0, 'GUARD(FALSE)'), c('FlipY', 1, 'GUARD(BeginY>EndY)'));
+		for (const master of [DYNAMIC('GUARD(BeginX+Width/2)'), turned, flipped]) {
+			// The instance as it is saved between 1 at (2,6) and 2 at (6,6): only its ends are local.
+			const connector = LEVEL.replace(c('Height', 0.25, 'GUARD(0.25DL)'), c('Height', 0, 'Inh'))
+				.replace(c('Width', 3, 'GUARD(EndX-BeginX)'), c('Width', 3, 'Inh'))
+				.replace(
+					c('LocPinY', 0.125, 'Inh'),
+					c('LocPinY', 0, 'Inh') + c('Angle', 0, 'Inh') + c('FlipY', 0, 'Inh'),
+				)
+				.replaceAll(c('Y', 0.125), c('Y', 0));
+			const bytes = await source({ master, connector });
+			expect(await drawn(bytes)).toEqual([
+				[2.5, 6],
+				[5.5, 6],
+			]);
+			// What the stock connector does with the same moves is the reference for the route.
+			let stock = await source();
+			let custom = bytes;
+			for (const edit of [move('2', 6, 3), move('2', 2, 3), move('2', 7, 8), move('1', 2, 8)]) {
+				stock = await edited(stock, edit);
+				custom = await edited(custom, edit);
+				expect(await drawn(custom)).toEqual(await drawn(stock));
+			}
+			// The transform still belongs to the master.
+			const saved = await page(custom);
+			expect(saved).not.toMatch(/N="PinX"[^>]*F="GUARD/);
+			expect((await parseVsdx(custom)).pages[0]!.connectors).toHaveLength(2);
+		}
+	});
+
 	it('refuses a stencil connector that is not built like the Dynamic connector', async () => {
 		const bytes = await source({ master: DYNAMIC('GUARD(BeginX+Width/2)') });
 		const before = bytes.slice();
-		for (const edit of [
-			move('2', 7, 6),
+		const curved = await refused(bytes, [
 			{ type: 'set-connector-route', pageId: '0', shapeId: '3', route: 'curved' },
-		] as VisioEdit[]) {
-			// Not the Dynamic connector, so it is judged as a straight line master: its pin follows
-			// the ends but its path is made of constants, which would stay where they were drawn.
-			const error = await refused(bytes, [edit]);
+		]);
+		expect(curved?.code).toBe('UNSUPPORTED_GEOMETRY_EDIT');
+		expect(curved?.message).toMatch(/from a stencil/);
+		// A second path is not a run this editor can place.
+		for (const master of [
+			DYNAMIC('GUARD(BeginX+Width/2)') +
+				`<Section N="Geometry" IX="1">${row(1, 'MoveTo', c('X', 0) + c('Y', 0.1))}${row(2, 'LineTo', c('X', 1) + c('Y', 0.1))}</Section>`,
+		]) {
+			const error = await refused(await source({ master }), [move('2', 7, 6)]);
 			expect(error?.code).toMatch(/^UNSUPPORTED_(GEOMETRY|INSTANCE)_EDIT$/);
 			expect(error?.message).toMatch(/from a stencil|cannot follow it/);
 		}

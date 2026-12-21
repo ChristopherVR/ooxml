@@ -181,20 +181,7 @@ export function writeStencilConnector(
 		route === 'curved' && (vertices.length === 5 || (!flatX && !flatY && vertices.length === 4));
 	const local = (curved || route !== 'curved' ? vertices : [begin, end]).map(at);
 	const [internalKnot, lastKnot] = local.length === 5 ? cornerCurveKnots(local) : [0, 1];
-	const masterGeometry = children(template, 'Section').find(
-		(item) => attribute(item, 'N') === 'Geometry',
-	)!;
-	const masterRows = children(masterGeometry, 'Row');
-	const geometry = section(shape, 'Geometry', '0');
-	for (const row of children(geometry, 'Row')) geometry.removeChild(row);
-	const addRow = (index: number, type: string): Element => {
-		const row = create(geometry, 'Row');
-		row.setAttribute('T', type);
-		row.setAttribute('IX', String(index));
-		geometry.appendChild(row);
-		return row;
-	};
-	const rows: { type: string; cells: [string, number | string, (string | undefined)?][] }[] = curved
+	const rows: StencilPathRow[] = curved
 		? [
 				{
 					type: 'MoveTo',
@@ -222,13 +209,66 @@ export function writeStencilConnector(
 					],
 				},
 			]
-		: local.map((point, index) => ({
-				type: index ? 'LineTo' : 'MoveTo',
-				cells: [
-					['X', point.x],
-					['Y', point.y],
-				],
-			}));
+		: polylineRows(local);
+	writeStencilRows(shape, template, rows);
+	const middle = label
+		? at(label)
+		: curved
+			? connectorCurveMiddle(local)
+			: connectorPolylineMiddle(local);
+	if (!hasTextPositionControl(template)) {
+		// A master formula can evaluate differently at the new size even if its stored value
+		// happens to match the label's coordinate. Keep an explicitly positioned label local.
+		placeStencilLabel(shape, label ? undefined : template, middle);
+		return;
+	}
+	writeTextPosition(shape, template, middle);
+}
+
+/** One geometry row: its type and its cells (a value, or formula text, and a formula). */
+export interface StencilPathRow {
+	type: string;
+	cells: [string, number | string, (string | undefined)?][];
+}
+
+export const polylineRows = (points: readonly VisioRoutePoint[]): StencilPathRow[] =>
+	points.map((point, index) => ({
+		type: index ? 'LineTo' : 'MoveTo',
+		cells: [
+			['X', point.x],
+			['Y', point.y],
+		],
+	}));
+
+export function placeStencilLabel(
+	shape: Element,
+	/** The master whose equal values need no local cell; none keeps the label local. */
+	template: Element | undefined,
+	point: VisioRoutePoint,
+): void {
+	put(shape, template, 'TxtPinX', point.x);
+	put(shape, template, 'TxtPinY', point.y);
+}
+
+/** Override the path of a stencil connector with one of its own, in its local coordinates. */
+export function writeStencilRows(
+	shape: Element,
+	template: Element,
+	rows: readonly StencilPathRow[],
+): void {
+	const masterGeometry = children(template, 'Section').find(
+		(item) => attribute(item, 'N') === 'Geometry',
+	)!;
+	const masterRows = children(masterGeometry, 'Row');
+	const geometry = section(shape, 'Geometry', '0');
+	for (const row of children(geometry, 'Row')) geometry.removeChild(row);
+	const addRow = (index: number, type: string): Element => {
+		const row = create(geometry, 'Row');
+		row.setAttribute('T', type);
+		row.setAttribute('IX', String(index));
+		geometry.appendChild(row);
+		return row;
+	};
 	const count = Math.max(rows.length, masterRows.length);
 	for (let index = 0; index < count; index++) {
 		const wanted = rows[index];
@@ -257,18 +297,14 @@ export function writeStencilConnector(
 		}
 	}
 	drop(shape, geometry);
-	const middle = label
-		? at(label)
-		: curved
-			? connectorCurveMiddle(local)
-			: connectorPolylineMiddle(local);
-	if (!hasTextPositionControl(template)) {
-		// A master formula can evaluate differently at the new size even if its stored value
-		// happens to match the label's coordinate. Keep an explicitly positioned label local.
-		put(shape, label ? undefined : template, 'TxtPinX', middle.x);
-		put(shape, label ? undefined : template, 'TxtPinY', middle.y);
-		return;
-	}
+}
+
+/** Put the text control of the Dynamic connector, and the text pin that follows it, at a point. */
+export function writeTextPosition(
+	shape: Element,
+	template: Element,
+	middle: VisioRoutePoint,
+): void {
 	const masterControl = children(template, 'Section')
 		.filter((item) => attribute(item, 'N') === 'Control')
 		.flatMap((item) => children(item, 'Row'))

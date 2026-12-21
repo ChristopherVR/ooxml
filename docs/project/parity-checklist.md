@@ -4828,10 +4828,15 @@ installed Visio 16 build is used to check that saved files open without repair.
       Local midpoint formulas and neutral orientation overrides survive rerouting. A save and
       reopen test checks a bend, a vertical run and an unchanged master
       (`visio/edit-stencil-connector.test.ts`).
-- [ ] **P1** Custom connectors with other transforms or paths can still block moves. A pin
-      computed as BeginX+Width/2 differs from the endpoint midpoint on a vertical run. Arbitrary
-      rotation formulas and multi-path masters cannot use the Dynamic connector writer
-      (`edit-stencil-connector.ts` `proveStencilConnector`).
+- [x] **P1** Shapes glued to a routable connector master with a transform of its own (a pin at
+      BeginX+Width/2, a box turned along the run, a flipped box) can move. The transform is
+      recalculated from the master's formulas and the routed bends are carried back through it, so
+      the drawn path equals the stock connector's for the same moves
+      (`edit-stencil-routed-line.ts`, `edit-stencil-connector.test.ts`). Whether Visio itself gives
+      such a master its quarter-inch box on a level run was not recorded.
+- [ ] **P1** Custom connector masters still block moves when they have more than one path with
+      bends or curved rows, when their formulas cannot be evaluated here, or when their box is not
+      computed from their ends. They cannot be switched to the curved route.
 - [x] **P1** Corner handles keep the proportions and Shift keeps them on every handle
       (`src/core/visio/ui/shape-resize.ts`; ledger entry of 2026-10-30).
 - [x] **P1** Resize snaps the moving edge to other shapes' edges and centres and to shown guides,

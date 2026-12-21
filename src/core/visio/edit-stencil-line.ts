@@ -2,7 +2,7 @@ import { executableCellFormula } from './cell-formula';
 import type { VisioRoutePoint } from './connector-route';
 import type { End } from './edit-connector-layout';
 import { inchTagged } from './edit-instance-checks';
-import { recalculateInstanceCaches } from './edit-instance-recalculate';
+import { recalculateInstanceCaches, type InstanceCacheWrite } from './edit-instance-recalculate';
 import {
 	instanceSheet,
 	writeInstanceCell,
@@ -20,6 +20,7 @@ import {
 } from './edit-stencil-connector';
 import { assertNoStencilDependents } from './edit-stencil-connector-layout';
 import { transform } from './geometry';
+import type { VisioMatrix } from './model';
 import { fail, VisioPackageError } from './package-common';
 import { attribute } from './sheet';
 import { visioFormulaCachedValue } from './formula';
@@ -43,7 +44,8 @@ import { visioFormulaCachedValue } from './formula';
 export const STENCIL_LINE_FORM =
 	"This connector comes from a stencil and its ends do not move its drawing by the master's own formulas, so it cannot be rerouted here; it and the shapes glued to it cannot be moved or resized.";
 
-const refuse = (): never => fail('UNSUPPORTED_GEOMETRY_EDIT', STENCIL_LINE_FORM);
+export const refuseStencilLine = (): never => fail('UNSUPPORTED_GEOMETRY_EDIT', STENCIL_LINE_FORM);
+const refuse = refuseStencilLine;
 const format = (value: number) => String(Object.is(value, -0) ? 0 : value);
 const near = (a: number, b: number) =>
 	Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
@@ -112,14 +114,24 @@ function pathVertices(
 		);
 }
 
-/** Lay a stencil line out between two points, the way Visio saves it after a glued shape moves. */
-export function layoutStencilLine(
+/** A stencil line recalculated for two ends by its master's formulas, before anything is written. */
+export interface RecalculatedStencilLine {
+	sheet: InstanceSheet;
+	width: number;
+	height: number;
+	/** Local to parent coordinates at the new ends. */
+	matrix: VisioMatrix;
+	writes: readonly InstanceCacheWrite[];
+	/** Save the new ends and the recalculated cells `keep` admits. */
+	apply(keep?: (write: InstanceCacheWrite) => boolean): void;
+}
+
+export function recalculateStencilLine(
 	root: Element,
-	pageId: string,
 	shape: Element,
 	ends: Readonly<Record<End, VisioRoutePoint>>,
 	check: () => void,
-): readonly string[] {
+): RecalculatedStencilLine {
 	const sheet = proveStencilLine(shape);
 	const effective = effectiveCells(shape);
 	const cell = (name: string) => sheet.byName.get(name.toLowerCase());
@@ -152,7 +164,6 @@ export function layoutStencilLine(
 		const written = writes.find((write) => write.cell === cell(name));
 		return written ? written.value : number(name, fallback);
 	};
-	// The drawing's two ends have to land on the connector's ends, in either orientation of its box.
 	const width = after('Width', 0),
 		height = after('Height', 0);
 	const matrix = transform(
@@ -164,6 +175,31 @@ export function layoutStencilLine(
 		after('FlipX', 0) !== 0,
 		after('FlipY', 0) !== 0,
 	);
+	return {
+		sheet,
+		width,
+		height,
+		matrix,
+		writes,
+		apply: (keep = () => true) => applyLineWrites(sheet, overrides, writes.filter(keep), check),
+	};
+}
+
+/** Lay a stencil line out between two points, the way Visio saves it after a glued shape moves. */
+export function layoutStencilLine(
+	root: Element,
+	pageId: string,
+	shape: Element,
+	ends: Readonly<Record<End, VisioRoutePoint>>,
+	check: () => void,
+): readonly string[] {
+	const { sheet, width, height, matrix, writes, apply } = recalculateStencilLine(
+		root,
+		shape,
+		ends,
+		check,
+	);
+	// The drawing's two ends have to land on the connector's ends, in either orientation of its box.
 	const at = (x: number, y: number) => ({
 		x: matrix[0] * x + matrix[2] * y + matrix[4],
 		y: matrix[1] * x + matrix[3] * y + matrix[5],
@@ -186,7 +222,17 @@ export function layoutStencilLine(
 	const reaches = (end: VisioRoutePoint) =>
 		vertices.some((point) => near(point.x, end.x) && near(point.y, end.y));
 	if (vertices.length < 2 || !reaches(ends.begin) || !reaches(ends.end)) refuse();
-	// Apply: the ends keep their glue formulas and take the new values.
+	apply();
+	return [pageId];
+}
+
+/** The ends keep their glue formulas and take the new values; what follows them is refreshed. */
+function applyLineWrites(
+	sheet: InstanceSheet,
+	overrides: ReadonlyMap<InstanceCell, number>,
+	writes: readonly InstanceCacheWrite[],
+	check: () => void,
+): void {
 	for (const [item, value] of overrides) {
 		const node = item.local;
 		if (node) {
@@ -216,7 +262,6 @@ export function layoutStencilLine(
 			...(inchTagged(write) ? { unit: 'IN' } : {}),
 		});
 	}
-	return [pageId];
 }
 
 /** Prove a stencil connector of either kind: Visio's Dynamic connector, or a straight line master. */
