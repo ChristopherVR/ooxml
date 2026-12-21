@@ -39,7 +39,7 @@
 		"yjs": "^13.6.33"
 	},
 	"devDependencies": {
-		"@angular/core": "^22.3.3",
+		"@angular/core": "^22.3.4",
 		"@playwright/test": "^1.66.0",
 		"@types/node": "^26.6.12",
 		"@typescript/typescript6": "^6.0.2",
