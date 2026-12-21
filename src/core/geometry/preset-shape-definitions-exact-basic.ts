@@ -47,7 +47,7 @@ const bracketGuides = [
 ];
 
 const leftBracket = exactDef('leftBracket', { adj: 8333 }, bracketGuides, 'il it r ib', [
-	p(`M r b A w y1 ${CD4} ${CD4} L l y1 A w y1 ${CD2} ${CD4}`, { stroke: false }),
+	p(`M r b A w y1 ${CD4} ${CD4} L l y1 A w y1 ${CD2} ${CD4} Z`, { stroke: false }),
 	p(`M r b A w y1 ${CD4} ${CD4} L l y1 A w y1 ${CD2} ${CD4}`, { fill: 'none' }),
 ]);
 
@@ -67,7 +67,7 @@ const rightBracket = exactDef(
 	],
 	'l it ir ib',
 	[
-		p(`M l t A w y1 3cd4 ${CD4} L r y2 A w y1 0 ${CD4}`, { stroke: false }),
+		p(`M l t A w y1 3cd4 ${CD4} L r y2 A w y1 0 ${CD4} Z`, { stroke: false }),
 		p(`M l t A w y1 3cd4 ${CD4} L r y2 A w y1 0 ${CD4}`, { fill: 'none' }),
 	],
 );
@@ -96,12 +96,12 @@ const LEFT_BRACE = `M r b A wd2 y1 ${CD4} ${CD4} L hc y4 A wd2 y1 0 -5400000 A w
 const RIGHT_BRACE = `M l t A wd2 y1 3cd4 ${CD4} L hc y2 A wd2 y1 ${CD2} -5400000 A wd2 y1 3cd4 -5400000 L hc y5 A wd2 y1 0 ${CD4}`;
 
 const leftBrace = exactDef('leftBrace', { adj1: 8333, adj2: 50000 }, braceGuides, 'il it r ib', [
-	p(LEFT_BRACE, { stroke: false }),
+	p(`${LEFT_BRACE} Z`, { stroke: false }),
 	p(LEFT_BRACE, { fill: 'none' }),
 ]);
 
 const rightBrace = exactDef('rightBrace', { adj1: 8333, adj2: 50000 }, braceGuides, 'l it ir ib', [
-	p(RIGHT_BRACE, { stroke: false }),
+	p(`${RIGHT_BRACE} Z`, { stroke: false }),
 	p(RIGHT_BRACE, { fill: 'none' }),
 ]);
 
