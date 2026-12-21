@@ -6,6 +6,40 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.23.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.23.1) - 2026-12-21
+
+### Bug Fixes
+
+- **xlsx:** Bound the cells a pass's exact searches keep ([f46984e](https://github.com/ChristopherVR/ooxml/commit/f46984ee7816786d3b2038ecdc48cb53d076c015))
+- **xlsx:** Answer overlay lookups as the sheet list scans do ([49097f8](https://github.com/ChristopherVR/ooxml/commit/49097f82bfd3661a56e53087b9267267ab79e89b))
+- **xlsx:** Restore a workbook undo scope into the live worksheets ([47a7f38](https://github.com/ChristopherVR/ooxml/commit/47a7f385134753769e7cf1efd1a482fd21656c38))
+- **xlsx:** A table header of only spaces keeps its text through a save ([9056a8a](https://github.com/ChristopherVR/ooxml/commit/9056a8a435cd447083c7f444dcf131b62b7d788c))
+- **xlsx:** Name a totals-row column of only spaces in double brackets ([fb15226](https://github.com/ChristopherVR/ooxml/commit/fb1522633e1a16d684bd62f1c4220fdfae61e17e))
+- **geometry:** Close the filled path of the single brackets and braces ([668eeb4](https://github.com/ChristopherVR/ooxml/commit/668eeb45a0437acee51925bd5cd589ae273dc1f8))
+- **docx:** Keep the whole previous page in a tracked page setup change ([4c312a0](https://github.com/ChristopherVR/ooxml/commit/4c312a0dfd8a2a6901c3da8bdaf87961045affbc))
+- **xlsx:** Keep the prefix declarations of a kept pageSetUpPr ([26a2ce9](https://github.com/ChristopherVR/ooxml/commit/26a2ce97ee78f15fbb6613e8ac3aa2d49c6a9014))
+- **xlsx:** Keep a rich error's vm only while it names that error ([8612581](https://github.com/ChristopherVR/ooxml/commit/8612581a112ee10d5502c75aaeb65177305ecf36))
+- **xlsx:** Cap exact search indexes during nested reads ([0484cfa](https://github.com/ChristopherVR/ooxml/commit/0484cfa37ced5594555dad975c8b1384137bad48))
+- **xlsx:** Share in-place worksheet restoration across undo scopes ([d956592](https://github.com/ChristopherVR/ooxml/commit/d95659210398f78ac84906310ce3e14aa9156755))
+- **xlsx:** Guard rich metadata links before appending values ([53e247a](https://github.com/ChristopherVR/ooxml/commit/53e247adeba60002f9a22babef7ec6baf53b47a0))
+- **xlsx:** Count only spreadsheet metadata blocks on save ([99accbe](https://github.com/ChristopherVR/ooxml/commit/99accbe361ff607e1b2fa03cf9b9fbb2e0bbbf8d))
+
+### Testing
+
+- **docx:** Guard layout passes against measuring text again ([f05e3bb](https://github.com/ChristopherVR/ooxml/commit/f05e3bbecee23fa6bc5a0583c310a976b72089fa))
+- **docx:** Guard header float anchoring on the per-page story layout ([f2f8b97](https://github.com/ChristopherVR/ooxml/commit/f2f8b97091f6261d82476a3e86cf1b3e7c35c07a))
+- **docx:** Guard Word drawing groups through the group shape ([d156fc4](https://github.com/ChristopherVR/ooxml/commit/d156fc48fa7b97c82663639511564e0804219622))
+
+### Dependencies
+
+- **deps:** Bump lib0 from 0.2.120 to 0.2.121 in the yjs group ([aeb1f77](https://github.com/ChristopherVR/ooxml/commit/aeb1f774e70099ce7b64de21a4c2f0b654a8313f))
+- **deps:** Bump the production-minor-and-patch group with 27 updates ([15b64a7](https://github.com/ChristopherVR/ooxml/commit/15b64a797e8926d8f6631ecc86aa2f3ec5aae743))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 10 updates ([87e7ee2](https://github.com/ChristopherVR/ooxml/commit/87e7ee217f58ada3a68bafe8341b79c73275902d))
+- **deps-dev:** Bump fast-check from 4.11.0 to 5.0.1 ([cd02437](https://github.com/ChristopherVR/ooxml/commit/cd024378586684ba54f5a358b9d83e25ba746a5c))
+
 ## [2.23.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.23.0) - 2026-12-20
 
 ### Features

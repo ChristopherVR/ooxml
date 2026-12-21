@@ -6,6 +6,36 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.22.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.22.1) - 2026-12-21
+
+### Bug Fixes
+
+- **docx:** Use native ProseMirror click counts ([b56486e](https://github.com/ChristopherVR/ooxml/commit/b56486e2a66dae8f13ad9a9dc22cdf3fed3ee12e))
+- **xlsx:** Scope a header context menu to whole rows or columns ([209c9a2](https://github.com/ChristopherVR/ooxml/commit/209c9a2fda117dbe23bbdf6ee8cd1c8848f622b3))
+- **xlsx:** Keep the edge gridlines under overflowing cell text ([9ee54ec](https://github.com/ChristopherVR/ooxml/commit/9ee54ec4a2cc4f26b1b8b1227ec6d9029abd1560))
+- **xlsx:** Refresh the grid sink label when the model changes ([ab179ca](https://github.com/ChristopherVR/ooxml/commit/ab179caab738b7872f1022d5a4bb180b377f13f7))
+- **xlsx:** Return Enter to the column where a Tab run started ([fd1d5a7](https://github.com/ChristopherVR/ooxml/commit/fd1d5a72fae7ff68f3de9ab32c7b824088786dc1))
+- **ui:** Page thumbnails no longer blink while someone types ([54b80cb](https://github.com/ChristopherVR/ooxml/commit/54b80cb3b94b5da1e25242174ec0bc45b6f31dd2))
+- **docx:** Keep the whole previous page in a tracked page setup change ([4c312a0](https://github.com/ChristopherVR/ooxml/commit/4c312a0dfd8a2a6901c3da8bdaf87961045affbc))
+- **xlsx:** Target the clicked group in header commands ([e40fb9d](https://github.com/ChristopherVR/ooxml/commit/e40fb9d536aeef19bd149ec234ce11c73766bf55))
+- **docx:** Keep thumbnail focus as the page count changes ([0a06e92](https://github.com/ChristopherVR/ooxml/commit/0a06e9278dd3e861affed9a9c9e5c5ed41b12cd9))
+- **pptx:** Close slide menus when editing is disabled ([eced583](https://github.com/ChristopherVR/ooxml/commit/eced583b16e7e143789d550242a3ec17d3104574))
+- **pptx:** Honor hidden slide show commands in presenter controls ([c443df5](https://github.com/ChristopherVR/ooxml/commit/c443df5637eba01c2856176d10c32309794c2753))
+
+### Testing
+
+- **docx:** Guard where a wrapping header or footer float is drawn ([cca362e](https://github.com/ChristopherVR/ooxml/commit/cca362e86978f711a4f079aa19619a7c486c4c76))
+- **docx:** Guard Word drawing groups through the group shape ([d156fc4](https://github.com/ChristopherVR/ooxml/commit/d156fc48fa7b97c82663639511564e0804219622))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group with 27 updates ([15b64a7](https://github.com/ChristopherVR/ooxml/commit/15b64a797e8926d8f6631ecc86aa2f3ec5aae743))
+
+### Chores
+
+- **deps-dev:** Bump @types/react ([eb855e3](https://github.com/ChristopherVR/ooxml/commit/eb855e30bbdede7e9c66c4b2be2a1c9b8ba3a3e8))
+- **deps-dev:** Bump the development-minor-and-patch group with 10 updates ([87e7ee2](https://github.com/ChristopherVR/ooxml/commit/87e7ee217f58ada3a68bafe8341b79c73275902d))
+
 ## [2.22.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.22.0) - 2026-12-20
 
 ### Features

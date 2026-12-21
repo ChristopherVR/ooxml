@@ -7,6 +7,19 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-21
+
+_Releases: openteams-server@2.1.4_
+
+### Testing
+
+- **teams:** Start the server on a port that is free ([b92bc35](https://github.com/ChristopherVR/ooxml/commit/b92bc35f1fc025ff0de21447b374d2f8f2a87089))
+
+### Dependencies
+
+- **deps:** Bump lib0 from 0.2.120 to 0.2.121 in the yjs group ([aeb1f77](https://github.com/ChristopherVR/ooxml/commit/aeb1f774e70099ce7b64de21a4c2f0b654a8313f))
+- **deps:** Bump the production-minor-and-patch group with 27 updates ([15b64a7](https://github.com/ChristopherVR/ooxml/commit/15b64a797e8926d8f6631ecc86aa2f3ec5aae743))
+
 ## 2026-12-19
 
 _Releases: openteams-react-viewer@3.0.0, openteams-vue-viewer@3.0.0, openteams-angular-viewer@3.0.0, openteams-svelte-viewer@3.0.0, openteams-solid-viewer@3.0.0_

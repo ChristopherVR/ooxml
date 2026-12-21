@@ -6,6 +6,23 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.18.2](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.18.2) - 2026-12-21
+
+### Bug Fixes
+
+- **geometry:** Close the filled path of the single brackets and braces ([668eeb4](https://github.com/ChristopherVR/ooxml/commit/668eeb45a0437acee51925bd5cd589ae273dc1f8))
+- **pptx:** Close slide menus when editing is disabled ([eced583](https://github.com/ChristopherVR/ooxml/commit/eced583b16e7e143789d550242a3ec17d3104574))
+- **pptx:** Honor hidden slide show commands in presenter controls ([c443df5](https://github.com/ChristopherVR/ooxml/commit/c443df5637eba01c2856176d10c32309794c2753))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group with 27 updates ([15b64a7](https://github.com/ChristopherVR/ooxml/commit/15b64a797e8926d8f6631ecc86aa2f3ec5aae743))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 10 updates ([87e7ee2](https://github.com/ChristopherVR/ooxml/commit/87e7ee217f58ada3a68bafe8341b79c73275902d))
+- **deps-dev:** Bump rollup from 4.70.2 to 5.0.2 ([82e4ef9](https://github.com/ChristopherVR/ooxml/commit/82e4ef9c1ff5913e728ea257cc27f18d6aa817a5))
+
 ## [5.18.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.18.1) - 2026-12-20
 
 ### Bug Fixes

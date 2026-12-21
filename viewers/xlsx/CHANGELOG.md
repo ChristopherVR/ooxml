@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-21
+
+_Releases: xlsx-viewer-mcp@2.2.1_
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group with 27 updates ([15b64a7](https://github.com/ChristopherVR/ooxml/commit/15b64a797e8926d8f6631ecc86aa2f3ec5aae743))
+
 ## 2026-12-19
 
 _Releases: xlsx-viewer-mcp@2.2.0, @christophervr/xlsx-core@2.2.0, @christophervr/xlsx-react-viewer@2.4.0, xlsx-vue-viewer@2.4.0, xlsx-angular-viewer@2.4.0, xlsx-svelte-viewer@2.4.0, xlsx-solid-viewer@2.4.0, xlsx-vanilla-viewer@2.4.0_

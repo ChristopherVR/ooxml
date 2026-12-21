@@ -1,6 +1,6 @@
 {
 	"name": "visio-solid-viewer",
-	"version": "2.4.0",
+	"version": "2.4.1",
 	"description": "Local-first Visio viewer for solid",
 	"homepage": "https://christophervr.github.io/ooxml/visio/",
 	"bugs": {

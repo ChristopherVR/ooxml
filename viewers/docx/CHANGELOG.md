@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-21
+
+_Releases: docx-viewer-mcp@2.4.1_
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group with 27 updates ([15b64a7](https://github.com/ChristopherVR/ooxml/commit/15b64a797e8926d8f6631ecc86aa2f3ec5aae743))
+
 ## 2026-12-20
 
 _Releases: docx-react-viewer@2.10.0, docx-vue-viewer@2.10.0, docx-angular-viewer@2.10.0, docx-svelte-viewer@2.10.0, docx-solid-viewer@2.10.0, docx-vanilla-viewer@2.10.0_

@@ -7,6 +7,39 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-21
+
+_Releases: pptx-viewer-mcp@3.1.1, pptx-react-viewer@5.18.2, pptx-vue-viewer@5.18.2, pptx-angular-viewer@5.18.2, pptx-svelte-viewer@5.18.2, pptx-vanilla-viewer@4.18.2_
+
+### Bug Fixes
+
+- **geometry:** Close the filled path of the single brackets and braces ([668eeb4](https://github.com/ChristopherVR/ooxml/commit/668eeb45a0437acee51925bd5cd589ae273dc1f8))
+- **pptx:** Close slide menus when editing is disabled ([eced583](https://github.com/ChristopherVR/ooxml/commit/eced583b16e7e143789d550242a3ec17d3104574))
+- **pptx:** Honor hidden slide show commands in presenter controls ([c443df5](https://github.com/ChristopherVR/ooxml/commit/c443df5637eba01c2856176d10c32309794c2753))
+- **pptx:** Hide the thumbnail edit menu on a read-only deck ([0ebfd58](https://github.com/ChristopherVR/ooxml/commit/0ebfd58847a6722b74da9eb114965e1f8bddd17b))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+
+### Testing
+
+- **pptx:** Follow the core tool tests in the viewer tools package ([9988ca8](https://github.com/ChristopherVR/ooxml/commit/9988ca83b08010a2f79d8a9941f405831401b1c4))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group with 27 updates ([15b64a7](https://github.com/ChristopherVR/ooxml/commit/15b64a797e8926d8f6631ecc86aa2f3ec5aae743))
+- **deps:** Bump the angular group with 7 updates ([7a647e5](https://github.com/ChristopherVR/ooxml/commit/7a647e530b773ddab8e0805c275f19b9d1e79ac7))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 6 updates ([623b2ff](https://github.com/ChristopherVR/ooxml/commit/623b2ff0dd6c82014b074c0786cc6d65a51a94af))
+- **deps-dev:** Bump the development-minor-and-patch group with 6 updates ([129a94c](https://github.com/ChristopherVR/ooxml/commit/129a94cc493484b0e3de25768f53a3b765cb1a02))
+- **deps-dev:** Bump @types/node ([ff60ade](https://github.com/ChristopherVR/ooxml/commit/ff60adeedf93e81347beed867b40b3a00ba1bd24))
+- **deps-dev:** Bump @types/react ([eb855e3](https://github.com/ChristopherVR/ooxml/commit/eb855e30bbdede7e9c66c4b2be2a1c9b8ba3a3e8))
+- **deps-dev:** Bump the development-minor-and-patch group with 10 updates ([87e7ee2](https://github.com/ChristopherVR/ooxml/commit/87e7ee217f58ada3a68bafe8341b79c73275902d))
+- **deps-dev:** Bump rollup from 4.70.2 to 5.0.2 ([82e4ef9](https://github.com/ChristopherVR/ooxml/commit/82e4ef9c1ff5913e728ea257cc27f18d6aa817a5))
+
 ## 2026-12-20
 
 _Releases: pptx-react-viewer@5.18.1, pptx-vue-viewer@5.18.1, pptx-angular-viewer@5.18.1, pptx-svelte-viewer@5.18.1, pptx-vanilla-viewer@4.18.1_
