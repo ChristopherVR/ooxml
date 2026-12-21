@@ -8,6 +8,7 @@ import type { RelationshipSet } from './package-writer';
 import type { SaveContext } from './sheet-parts';
 import type { StyleWriter } from './styles';
 import { tableFilterBounds } from '../slicer/table-filter';
+import { liveViewFilters } from '../view-regions';
 import { attrs, XML_HEADER, xstring } from './xml-out';
 
 const TYPE = 'application/vnd.ms-excel.namedsheetviews+xml';
@@ -17,7 +18,7 @@ function filterXml(filter: SheetViewFilter, sheet: Worksheet, styles: StyleWrite
 		filter.tableId === undefined
 			? undefined
 			: sheet.tables.find((table) => table.id === filter.tableId);
-	if (filter.tableId !== undefined && !table) throw new Error('Sheet view table is missing.');
+	if (filter.tableId !== undefined && !table) return '';
 	const attributes = attrs({
 		filterId: (table ? table.filterUid : sheet.autoFilter?.uid) ?? filter.id,
 		tableId: filter.tableId ?? 0,
@@ -26,7 +27,7 @@ function filterXml(filter: SheetViewFilter, sheet: Worksheet, styles: StyleWrite
 	const columns = filter.columns
 		.map(({ sourceXml: _source, ...column }) => {
 			const xml = filterColumnXml(column, styles);
-			if (!xml) throw new Error('Cannot save a sheet view with an unrecognized filter.');
+			if (!xml) return '';
 			// CT_FilterColumn's container is in the view namespace. Its children
 			// are in SpreadsheetML, exactly as for a normal AutoFilter.
 			const criteria = xml
@@ -44,9 +45,8 @@ function filterXml(filter: SheetViewFilter, sheet: Worksheet, styles: StyleWrite
 		})
 		.join('');
 	let sort = '';
-	if (filter.sort) {
-		const range = table ? tableFilterBounds(table) : filter.range;
-		if (!range || range.start.row >= range.end.row) throw new Error('Invalid sheet view sort.');
+	const range = table ? tableFilterBounds(table) : filter.range;
+	if (filter.sort?.levels.length && range && range.start.row < range.end.row) {
 		const rules = filter.sort.levels
 			.map((level) => {
 				const col = range.start.col + level.offset;
@@ -70,7 +70,9 @@ function filterXml(filter: SheetViewFilter, sheet: Worksheet, styles: StyleWrite
 }
 
 function viewNode(view: NamedSheetView, sheet: Worksheet, styles: StyleWriter) {
-	if (view.sourceXml) {
+	const filters = view.filters && liveViewFilters(sheet, view.filters);
+	// The XML as read still names a table or AutoFilter that is gone.
+	if (view.sourceXml && filters === view.filters) {
 		const root = parseXml(view.sourceXml).documentElement;
 		if (
 			root.namespaceURI !== VIEWS ||
@@ -81,7 +83,7 @@ function viewNode(view: NamedSheetView, sheet: Worksheet, styles: StyleWriter) {
 		root.setAttribute('name', view.name);
 		return root;
 	}
-	const body = (view.filters ?? []).map((filter) => filterXml(filter, sheet, styles)).join('');
+	const body = (filters ?? []).map((filter) => filterXml(filter, sheet, styles)).join('');
 	const attributes = attrs({ id: view.id, name: view.name });
 	return parseXml(
 		`<nsv:namedSheetView xmlns:nsv="${VIEWS}" xmlns="${NS.x}"${attributes}>${body}</nsv:namedSheetView>`,

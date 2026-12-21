@@ -104,6 +104,8 @@ export function writeWorkbook(
 	setIfChanged(meta, 'pivots', 1);
 	// Sheet and workbook settings and floating pictures, which a build before them kept local.
 	setIfChanged(meta, 'settings', 1);
+	// And named sheet views, so a room without them leaves each peer's own list alone.
+	setIfChanged(meta, 'views', 1);
 	writeBook(shared.book, workbook);
 	let defaultKey = meta.get('defaultStyle');
 	if (typeof defaultKey !== 'string') {

@@ -18,6 +18,7 @@ import { pivotShareable } from '../pivot/share-limit';
 import { pivotSpec } from './pivot-spec';
 import { type PictureMedia, pictureShareable, pictureSpec } from './picture-spec';
 import type { ListPart } from './schema';
+import { writeViews } from './view-spec';
 
 /** What the sheet's keyed parts need from the binding: item identity and key minting. */
 export interface PartHost {
@@ -66,6 +67,7 @@ export function writeSheetParts(
 	put('dv', sheet.dataValidations, validationSpec);
 	put('links', sheet.hyperlinks, linkSpec);
 	put('tables', sheet.tables, tableSpec);
+	writeViews(sheet, host.store('views'), host.mint);
 	if (options.charts)
 		put(
 			'charts',

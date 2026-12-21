@@ -1,0 +1,48 @@
+// Bound peers for the shared-workbook tests: each one has its own Y.Doc and edit session.
+import * as Y from 'yjs';
+import { createEditSession } from '../../edit/session';
+import type { EditSession, WorkbookChange } from '../../edit/types';
+import type { Workbook } from '../../model';
+import { type WorkbookBinding, type WorkbookCollabHost, bindWorkbookSession } from '../bind';
+
+export interface Peer {
+	doc: Y.Doc;
+	edit: EditSession;
+	room: WorkbookBinding;
+	errors: unknown[];
+	leftOut: string[];
+	changes: WorkbookChange[];
+}
+
+export function peer(workbook: Workbook, from?: Peer, clientID?: number): Peer {
+	const doc = new Y.Doc();
+	// Which of two concurrent writes wins depends on the ids, so tests that care fix them.
+	if (clientID !== undefined) doc.clientID = clientID;
+	if (from) Y.applyUpdate(doc, Y.encodeStateAsUpdate(from.doc));
+	const host = {
+		doc,
+		synced: true,
+		canWrite: () => true,
+		on: () => () => undefined,
+		updatePresence: () => undefined,
+		peers: () => [],
+	} as unknown as WorkbookCollabHost;
+	const edit = createEditSession(workbook, { autoRowHeight: false });
+	const errors: unknown[] = [];
+	const leftOut: string[] = [];
+	const changes: WorkbookChange[] = [];
+	const room = bindWorkbookSession(host, edit, {
+		onError: (error) => errors.push(error),
+		onLeftOut: (values) => leftOut.push(...values.map((v) => `${v.part}.${v.field}`)),
+	});
+	edit.onChange((change) => changes.push(change));
+	return { doc, edit, room, errors, leftOut, changes };
+}
+
+export function sync(...peers: Peer[]): void {
+	// Applying an update writes nothing back, but three peers need a second pass to relay.
+	for (let pass = 1; pass < peers.length; pass++)
+		for (const a of peers)
+			for (const b of peers)
+				if (a !== b) Y.applyUpdate(b.doc, Y.encodeStateAsUpdate(a.doc, Y.encodeStateVector(b.doc)));
+}

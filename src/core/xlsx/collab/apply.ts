@@ -12,12 +12,14 @@ import { PictureBridge } from './cell-pictures';
 import { decodeCell, encodeCell } from './codec';
 import { readSharedCell } from './cached-cell';
 import type { Dirty } from './dirty';
+import { PrefixStore } from './keyed';
 import { applyColumns, applyMerges, applyRows } from './lines';
 import { readNames } from './names';
 import { LIST_PARTS, type SharedWorkbook, childMap, isRecord, jsonEqual } from './schema';
 import { applySheetParts } from './sheet-parts';
 import { applySettings } from './settings';
 import { applyBook } from './book';
+import { applyViews } from './view-spec';
 import { partHost } from './write';
 import type { LeftOutValue } from '../../collab/refusal';
 
@@ -123,6 +125,16 @@ export function applyShared(
 				partHost(shared, keys, key, pictures, refuse),
 				listedParts(shared, full ? undefined : part.parts),
 				{ ink: sharesInk(shared) },
+			)
+		)
+			sheetsTouched.add(index);
+		// A view names tables and the AutoFilter, so it is matched to them again when they change.
+		if (
+			(full || part.settings || part.parts.has('views') || part.parts.has('tables')) &&
+			applyViews(
+				sheet,
+				shared.meta.get('views') === 1 ? new PrefixStore(shared.parts.views, key) : undefined,
+				(field) => refuse?.({ part: 'views', field }),
 			)
 		)
 			sheetsTouched.add(index);

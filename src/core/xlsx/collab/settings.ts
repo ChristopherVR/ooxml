@@ -10,8 +10,6 @@
 //   page   page setup (orientation, paper, scaling, margins, print area, headers and footers)
 //   print  print options (gridlines, headings, centring)
 //   prot   sheet protection (flags, allowed actions, password hashes)
-//   views  the named sheet views the editor can apply (which one is shown is each user's own); a
-//          view it only preserves stays with the peer that read it
 // They are read only from a room stamped `meta.settings = 1` (see write.ts), so a room written by
 // an older build leaves each peer's own settings alone. Entries are validated on read.
 import type * as Y from 'yjs';
@@ -23,20 +21,10 @@ import type {
 	SheetView,
 	Worksheet,
 } from '../model';
-import type { SortState } from '../model-sort';
+import { isColumns, isSort } from './filter-checks';
 import { isRange, isText } from './part-specs';
 import { isRecord, jsonEqual, setIfChanged } from './schema';
-import {
-	clone,
-	isBool,
-	isColumns,
-	isInt,
-	isNum,
-	optional,
-	small,
-	type Setting,
-} from './setting-checks';
-import { SHEET_VIEWS } from './view-settings';
+import { clone, isBool, isInt, isNum, optional, small, type Setting } from './setting-checks';
 
 /** A copy of the sheet's view with `name` set (absent when undefined); views are replaced. */
 function setView<K extends keyof SheetView>(sheet: Worksheet, name: K, value: unknown): void {
@@ -95,14 +83,6 @@ const VIEW: readonly Setting[] = [
 	flag('rtl', 'rightToLeft'),
 	flag('fx', 'showFormulas'),
 ];
-
-const isSort = (raw: unknown): raw is SortState =>
-	isRecord(raw) &&
-	isRange(raw.range) &&
-	Array.isArray(raw.conditions) &&
-	raw.conditions.length <= 64 &&
-	raw.conditions.every((c) => isRecord(c) && isRange(c.ref)) &&
-	small(raw, 262_144);
 
 /** A filter without the `filterColumn` XML as read, which belongs to the peer that read it. */
 function encodeFilter(filter: AutoFilter): AutoFilter {
@@ -231,7 +211,6 @@ const SETTINGS: readonly Setting[] = [
 	field('page', 'pageSetup', (raw) => isPage(raw) && small(raw, 65_536)),
 	field('print', 'printOptions', isPrint),
 	field('prot', 'protection', isProtection),
-	SHEET_VIEWS,
 ];
 
 /** The `props` keys that hold settings (a change to them is not a change to the sheet list). */
@@ -239,10 +218,7 @@ export const SETTING_KEYS: ReadonlySet<string> = new Set(SETTINGS.map((s) => s.k
 
 /** Writes the sheet's settings into its `props` map where they differ. */
 export function writeSettings(props: Y.Map<unknown>, sheet: Worksheet): void {
-	for (const setting of SETTINGS) {
-		const value = setting.read(sheet);
-		if (value !== undefined || !setting.additive) setIfChanged(props, setting.key, value);
-	}
+	for (const setting of SETTINGS) setIfChanged(props, setting.key, setting.read(sheet));
 }
 
 /**
@@ -257,7 +233,6 @@ export function applySettings(
 	let changed = false;
 	for (const setting of SETTINGS) {
 		const raw = props.get(setting.key);
-		if (raw === undefined && setting.additive) continue;
 		const before = setting.read(sheet);
 		if (jsonEqual(raw, before)) continue;
 		const value = raw === undefined ? undefined : setting.decode(raw, sheet);
