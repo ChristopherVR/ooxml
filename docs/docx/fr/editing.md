@@ -10,7 +10,8 @@ Chaque framework monte le même éditeur en composant web. Les commandes, les ra
 Utilisez **Ctrl+]** ou **Ctrl+[** pour augmenter ou diminuer la taille de police d'un point. Chaque séquence de texte sélectionnée conserve sa propre taille relative et, avec une sélection vide, seul le prochain texte saisi change.
 
 Sous Windows, appuyez sur **Ctrl+Maj+Espace** dans l'éditeur pour insérer une espace insécable et garder les mots voisins sur une même ligne.
-Appuyez sur **Ctrl+Maj+Entrée** dans l'éditeur Windows pour insérer un saut de colonne.
+Appuyez sur **Ctrl+Maj+Entrée** sous Windows ou **Commande+Maj+Retour** sur Mac pour insérer un saut de colonne.
+Appuyez sur **Ctrl+Maj+K** sous Windows ou **Commande+Maj+K** sur Mac pour appliquer les petites majuscules sans modifier le texte. Si votre navigateur capture le raccourci (par exemple, Edge sous Windows duplique l'onglet courant), utilisez l'option **Petites majuscules** de la boîte de dialogue Police.
 
 ## Rechercher et remplacer
 
@@ -20,7 +21,9 @@ Les caractères génériques suivent la syntaxe de Word (`?`, `*`, `@`, `<`, `>`
 
 La recherche couvre les séquences de texte mises en forme adjacentes. Une recherche simple ne trouve pas de correspondance à cheval sur plusieurs paragraphes, cellules de tableau ou sauts de ligne forcés ; `^p` permet de rechercher à travers une marque de paragraphe. Elle évite les correspondances qui scinderaient un graphème Unicode, par exemple une partie d'une séquence combinante ou d'un emoji composé. Les critères de mise en forme (Format > Police, Paragraphe et Style) sont disponibles dans Rechercher et remplacer, seuls ou avec du texte.
 
-**Remplacer** modifie la correspondance courante ; **Tout remplacer** modifie toutes les correspondances du document en une seule opération annulable. Le texte de remplacement reprend la mise en forme du premier caractère trouvé. Le texte situé hors de la correspondance conserve sa mise en forme. La recherche fonctionne en lecture seule ; le remplacement y est désactivé. Les contrôles de préservation DOCX existants s'appliquent toujours à l'export de modifications effectuées autour d'un contenu source non pris en charge.
+La recherche parcourt le corps du document, puis les en-têtes et pieds de page (et les zones de texte qu'ils contiennent), les notes de bas de page et de fin (et leurs zones de texte), les commentaires et les zones de texte du corps. Une correspondance dans un en-tête, un pied de page ou une note ouvre son éditeur ; une correspondance dans un commentaire ouvre le volet Commentaires sur son fil. **Rechercher dans** limite la recherche à l'une de ces parties : Document principal, En-têtes et pieds de page, Commentaires, Notes de bas de page, Notes de fin ou Zones de texte, et ne liste que celles que le document contient. La zone de recherche du volet de navigation liste chaque correspondance dans **Résultats**, avec sa partie et les mots qui l'entourent ; choisissez-en une pour y aller. Appuyez sur **Échap** dans le volet pour le fermer et rendre le focus clavier au document.
+
+**Remplacer** modifie la correspondance courante ; **Tout remplacer** modifie toutes les correspondances du document en une seule opération annulable, dans toutes les parties du document. Un commentaire n'est modifié que si vous pouvez le modifier vous-même (votre propre commentaire en texte brut). Le texte de remplacement reprend la mise en forme du premier caractère trouvé. Le texte situé hors de la correspondance conserve sa mise en forme. La recherche fonctionne en lecture seule ; le remplacement y est désactivé. Les contrôles de préservation DOCX existants s'appliquent toujours à l'export de modifications effectuées autour d'un contenu source non pris en charge.
 
 ## Documents multilingues
 

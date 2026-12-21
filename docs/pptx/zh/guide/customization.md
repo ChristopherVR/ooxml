@@ -144,6 +144,8 @@ const customization: ViewerCustomization = {
 
 `ribbon.hiddenButtons` 同时接受两种 id：较早的顶层工具栏按钮（`share`、`zoom` 等）和目录中的功能区控件。`mergeShapes` / `home.arrange.mergeShapes` 以及 `crop` / `home.arrange.crop` 指向同一个控件，因此两种写法都能将其隐藏。两种裁剪写法也会隐藏第二个裁剪入口 `pictureFormat.size.crop`（图片格式 > 大小）；指定 `pictureFormat.size` 或 `pictureFormat.size.crop` 则只隐藏那一个。完整列表见下方的[参考](#ribbon-groups-ribbon-hiddengroups)。
 
+“演示”菜单与“幻灯片放映”标签页使用相同的组和按钮设置。隐藏 `slideShow.setUp` 会同时从该菜单中移除“排练时间”和“设置放映”。隐藏 `slideShow.captions`，或仅隐藏 `slideShow.captions.subtitles`，还会从演示者视图中移除字幕开关。放映期间也可以更改这些设置。
+
 每个绑定都会为其功能区标记添加 `data-ribbon-group` 和 `data-ribbon-control`，并渲染一份由共享模型根据解析后的自定义生成、限定在该查看器范围内（`data-pptx-ribbon-scope`）的样式表，因此隐藏的组或控件在全部五个绑定中都以相同方式从布局和无障碍树中移除。这些属性同样是你自己的样式或测试的稳定挂钩。
 
 ### 宿主功能区标签页（`ribbonAddIns`） {#host-ribbon-tabs-ribbonaddins}
@@ -532,7 +534,7 @@ const portal: ViewerCustomization = {
 
 能力是界面策略，而不是文档保护。使用浏览器开发者工具的用户仍然拥有你交给查看器的字节；如果某个演示文稿不得被复制或导出，就不要把它发送到浏览器。
 
-`setCapability(id, allowed)` 可在运行时更改其中一项；`undefined` 恢复默认值。
+`setCapability(id, allowed)` 可在运行时更改其中一项。传入 `undefined` 可恢复默认值。例如，`setCapability('edit', false)` 会关闭已打开的幻灯片缩略图菜单，并隐藏“添加幻灯片”页脚。你仍可使用缩略图导航演示文稿。
 
 ## 示例 {#recipes}
 
@@ -791,6 +793,7 @@ const portal: ViewerCustomization = {
 | `view.presentationViews`            | Presentation Views           |
 | `view.masterViews`                  | Master Views                 |
 | `view.show`                         | Show                         |
+| `view.colorGrayscale`               | Color/Grayscale              |
 | `view.zoom`                         | Zoom                         |
 | `view.window`                       | Window                       |
 | `help.help`                         | Help                         |
@@ -803,6 +806,7 @@ const portal: ViewerCustomization = {
 | `pictureFormat.accessibility`       | Alt Text                     |
 | `pictureFormat.arrange`             | Arrange                      |
 | `tableDesign.tableStyles`           | Table Styles                 |
+| `tableDesign.drawBorders`           | Draw Borders                 |
 | `tableLayout.table`                 | Table                        |
 | `tableLayout.rowsColumns`           | Rows & Columns               |
 | `tableLayout.merge`                 | Merge                        |
@@ -1049,6 +1053,9 @@ const portal: ViewerCustomization = {
 | `view.show.selectionPane`                         | Selection Pane                                                                |
 | `view.show.eyedropper`                            | Eyedropper                                                                    |
 | `view.show.notes`                                 | Notes                                                                         |
+| `view.colorGrayscale.color`                       | Color                                                                         |
+| `view.colorGrayscale.grayscale`                   | Grayscale                                                                     |
+| `view.colorGrayscale.blackAndWhite`               | Black and White                                                               |
 | `view.zoom.zoom`                                  | Zoom                                                                          |
 | `view.zoom.fitToWindow`                           | Fit to Window                                                                 |
 | `view.window.templateEditing`                     | Edit template elements                                                        |
@@ -1084,6 +1091,9 @@ const portal: ViewerCustomization = {
 | `tableDesign.tableStyles.gallery`                 | Table Styles gallery                                                          |
 | `tableDesign.tableStyles.shading`                 | Shading                                                                       |
 | `tableDesign.tableStyles.borders`                 | Borders                                                                       |
+| `tableDesign.drawBorders.penStyle`                | Pen Style                                                                     |
+| `tableDesign.drawBorders.penWeight`               | Pen Weight                                                                    |
+| `tableDesign.drawBorders.penColor`                | Pen Color                                                                     |
 | `tableLayout.table.select`                        | Select                                                                        |
 | `tableLayout.table.viewGridlines`                 | View Gridlines                                                                |
 | `tableLayout.rowsColumns.deleteRows`              | Delete Rows                                                                   |

@@ -126,6 +126,39 @@ Compruebe los límites de mensajes y de persistencia del host con presentaciones
 
 No añade integración con un backend de comentarios, una implementación nueva de deshacer solo local, ni sincronización de cada campo de nivel de presentación. Valide esos flujos por separado antes de exponerlos en un producto colaborativo. Reabrir la presentación en PowerPoint nativo también es una comprobación de fidelidad distinta de la convergencia entre dos pares en el navegador.
 
+### Medios en el almacenamiento del host {#host-stored-media}
+
+Un host que ya almacena archivos puede mantener fuera de la sala las imágenes y los medios nuevos. Configure el documento de la sala antes de que el visualizador escriba en él:
+
+```ts
+import { configureCollaborationMedia } from 'ooxml-core/pptx/editor/render/collaboration-sync';
+
+configureCollaborationMedia(doc, {
+	// Se llama una vez por cada archivo nuevo que comparte esta página. Devuelva la referencia que
+	// se debe conservar, o undefined para poner los bytes en la sala como antes.
+	storeMedia: async ({ bytes, type }) => (await uploadFile(bytes, type)).id,
+	// Se llama en cada participante que muestra el archivo. Cualquier participante puede escribir
+	// cualquier referencia en la sala: compruebe que el archivo se almacenó para esta sala o
+	// presentación, y que este usuario puede leerlo.
+	loadMedia: async (reference) =>
+		new Uint8Array(await (await downloadFile(reference)).arrayBuffer()),
+	// Opcional: mostrar los medios leídos mediante URL data:, para una política de seguridad de
+	// contenido que no permita a la página leer de nuevo sus propias URL blob: (guardar la
+	// presentación las lee).
+	preferDataUrls: true,
+});
+```
+
+La sala guarda entonces `{ t: <tipo MIME>, r: <referencia>, n: <tamaño> }` por cada archivo nuevo en lugar de sus bytes, y la referencia no cuenta para el presupuesto de medios de la sala. Con `storeMedia` configurado, una imagen insertada desde una URL `data:` también se comparte como token de medio, en lugar de como su texto base64 en la diapositiva. Una URL `data:` que la sala ya tiene como texto se mantiene como está.
+
+Un participante dibuja el archivo cuando su `loadMedia` devuelve los bytes; hasta entonces la diapositiva conserva el token y no dibuja nada. Se leen algunos archivos a la vez, así que `loadMedia` siempre debe resolverse. Cuando una lectura falla, o un participante no tiene `loadMedia`, la diapositiva lleva un aviso `COLLABORATION_MEDIA_UNREADABLE` y el visualizador indica que no se pudo leer el archivo. Configure una nueva función `loadMedia` para volver a intentar esos archivos. Un participante con una versión anterior informa del archivo como retenido (`COLLABORATION_MEDIA_WITHHELD`). Dé a todos los participantes el mismo `loadMedia`.
+
+::: warning Compruebe a qué pertenece una referencia
+"Este usuario puede leer el archivo" no basta. Un participante puede escribir en la sala la referencia del archivo privado de otro usuario, y el visualizador de un usuario que sí puede leerlo lo mostraría allí. El visualizador nunca devuelve a la sala ni a `storeMedia` los bytes que obtuvo de `loadMedia`, pero solo su comprobación mantiene fuera de esta sala los archivos de otras presentaciones.
+:::
+
+Si `storeMedia` rechaza o no devuelve nada, los bytes van a la sala como antes. Mientras se ejecuta, la diapositiva ya tiene el token del archivo: si la página se cierra antes de que `storeMedia` termine, ningún participante puede mostrar ese archivo. Espere a que terminen las subidas en curso antes de cerrar el visualizador.
+
 ## Probar las demostraciones {#trying-the-demos}
 
 Inicie el relé de demostración (`bun run collab`) y una demostración de framework, y luego abra:

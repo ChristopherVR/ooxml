@@ -236,6 +236,8 @@ Crop-Einstiegspunkt aus, `pictureFormat.size.crop` (Bildformat > Größe); wer
 einen aus.
 Die vollständigen Listen stehen in der [Referenz](#ribbon-groups-ribbon-hiddengroups) unten.
 
+Das Menü Präsentieren folgt denselben Gruppen- und Schaltflächeneinstellungen wie die Registerkarte Bildschirmpräsentation. Das Ausblenden von `slideShow.setUp` entfernt Neue Einblendzeiten testen und Bildschirmpräsentation einrichten aus diesem Menü. Das Ausblenden von `slideShow.captions` oder nur von `slideShow.captions.subtitles` entfernt außerdem den Untertitel-Schalter aus der Referentenansicht. Sie können diese Einstellungen während einer Präsentation ändern.
+
 Jede Bindung versieht ihr Menüband-Markup mit `data-ribbon-group` und
 `data-ribbon-control` und rendert ein Stylesheet, das das gemeinsame Modell aus der
 aufgelösten Anpassung erzeugt und auf diesen Viewer beschränkt
@@ -708,8 +710,8 @@ den Entwicklerwerkzeugen des Browsers hat weiterhin die Bytes, die Sie dem Viewe
 übergeben haben; wenn eine Präsentation nicht kopiert oder exportiert werden darf,
 senden Sie sie nicht an den Browser.
 
-`setCapability(id, allowed)` ändert eine zur Laufzeit; `undefined` setzt sie auf den
-Standard zurück.
+`setCapability(id, allowed)` ändert eine zur Laufzeit. Übergeben Sie `undefined`, um sie auf den
+Standard zurückzusetzen. Zum Beispiel schließt `setCapability('edit', false)` ein geöffnetes Menü der Folienminiaturen und blendet den Footer Folie hinzufügen aus. Mit den Miniaturen können Sie weiterhin durch die Präsentation navigieren.
 
 ## Rezepte {#recipes}
 
@@ -1023,6 +1025,7 @@ Arrange-Steuerelement-IDs.
 | `view.presentationViews`            | Präsentationsansichten             |
 | `view.masterViews`                  | Masteransichten                    |
 | `view.show`                         | Anzeigen                           |
+| `view.colorGrayscale`               | Farbe/Graustufen                   |
 | `view.zoom`                         | Zoom                               |
 | `view.window`                       | Fenster                            |
 | `help.help`                         | Hilfe                              |
@@ -1035,6 +1038,7 @@ Arrange-Steuerelement-IDs.
 | `pictureFormat.accessibility`       | Alternativtext                     |
 | `pictureFormat.arrange`             | Anordnen                           |
 | `tableDesign.tableStyles`           | Tabellenformatvorlagen             |
+| `tableDesign.drawBorders`           | Rahmenlinien zeichnen              |
 | `tableLayout.table`                 | Tabelle                            |
 | `tableLayout.rowsColumns`           | Zeilen und Spalten                 |
 | `tableLayout.merge`                 | Zusammenführen                     |
@@ -1236,7 +1240,7 @@ Arrange-Steuerelement-IDs.
 | `slideShow.present.broadcast`                     | Online präsentieren                                                                             |
 | `slideShow.setUp.setUpSlideShow`                  | Bildschirmpräsentation einrichten                                                               |
 | `slideShow.setUp.hideSlide`                       | Folie ausblenden                                                                                |
-| `slideShow.setUp.rehearseTimings`                 | Neue Einstellungen testen                                                                       |
+| `slideShow.setUp.rehearseTimings`                 | Neue Einblendzeiten testen                                                                      |
 | `slideShow.setUp.record`                          | Aufzeichnen                                                                                     |
 | `slideShow.setUp.rehearseWithCoach`               | Mit Coach üben                                                                                  |
 | `slideShow.captions.subtitles`                    | Immer Untertitel verwenden                                                                      |
@@ -1281,6 +1285,9 @@ Arrange-Steuerelement-IDs.
 | `view.show.selectionPane`                         | Auswahlbereich                                                                                  |
 | `view.show.eyedropper`                            | Pipette                                                                                         |
 | `view.show.notes`                                 | Notizen                                                                                         |
+| `view.colorGrayscale.color`                       | Farbe                                                                                           |
+| `view.colorGrayscale.grayscale`                   | Graustufen                                                                                      |
+| `view.colorGrayscale.blackAndWhite`               | Schwarzweiß                                                                                     |
 | `view.zoom.zoom`                                  | Zoom                                                                                            |
 | `view.zoom.fitToWindow`                           | An Fenster anpassen                                                                             |
 | `view.window.templateEditing`                     | Vorlagenelemente bearbeiten                                                                     |
@@ -1316,6 +1323,9 @@ Arrange-Steuerelement-IDs.
 | `tableDesign.tableStyles.gallery`                 | Katalog Tabellenformatvorlagen                                                                  |
 | `tableDesign.tableStyles.shading`                 | Schattierung                                                                                    |
 | `tableDesign.tableStyles.borders`                 | Rahmenlinien                                                                                    |
+| `tableDesign.drawBorders.penStyle`                | Stiftart                                                                                        |
+| `tableDesign.drawBorders.penWeight`               | Stiftstärke                                                                                     |
+| `tableDesign.drawBorders.penColor`                | Stiftfarbe                                                                                      |
 | `tableLayout.table.select`                        | Auswählen                                                                                       |
 | `tableLayout.table.viewGridlines`                 | Gitternetzlinien anzeigen                                                                       |
 | `tableLayout.rowsColumns.deleteRows`              | Zeilen löschen                                                                                  |

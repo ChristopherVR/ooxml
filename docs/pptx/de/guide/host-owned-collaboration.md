@@ -126,6 +126,38 @@ Prüfen Sie die Nachrichten- und Speicherlimits des Hosts anhand repräsentative
 
 Sie ergänzt keine Anbindung an ein Kommentar-Backend, keine neue lokale Rückgängig-Implementierung und keine Synchronisation für jedes Feld auf Präsentationsebene. Prüfen Sie diese Abläufe separat, bevor Sie sie in einem kollaborativen Produkt anbieten. Ein erneutes Öffnen in nativem PowerPoint ist ebenfalls eine eigene Treueprüfung, getrennt davon, ob zwei Browser-Teilnehmer konvergieren.
 
+### Medien im Speicher des Hosts {#host-stored-media}
+
+Ein Host, der Dateien bereits speichert, kann neue Bilder und Medien aus dem Raum heraushalten. Konfigurieren Sie das Dokument des Raums, bevor der Viewer hineinschreibt:
+
+```ts
+import { configureCollaborationMedia } from 'ooxml-core/pptx/editor/render/collaboration-sync';
+
+configureCollaborationMedia(doc, {
+	// Called once per new file this page shares. Return the reference to keep, or
+	// undefined to put the bytes in the room as before.
+	storeMedia: async ({ bytes, type }) => (await uploadFile(bytes, type)).id,
+	// Called on every participant that shows the file. Any participant can write any reference
+	// into the room: check that the file was stored for this room or deck, and that this user
+	// may read it.
+	loadMedia: async (reference) =>
+		new Uint8Array(await (await downloadFile(reference)).arrayBuffer()),
+	// Optional: show read media through data: URLs, for a content security policy that does not
+	// let the page read its own blob: URLs back (saving the deck reads them).
+	preferDataUrls: true,
+});
+```
+
+Der Raum hält dann für jede neue Datei `{ t: <MIME-Typ>, r: <Referenz>, n: <Größe> }` statt ihrer Bytes, und die Referenz zählt nicht zum Medienbudget des Raums. Ist `storeMedia` gesetzt, wird auch ein Bild, das aus einer `data:`-URL eingefügt wurde, als Medien-Token geteilt statt als Base64-Text auf der Folie. Eine `data:`-URL, die der Raum bereits als Text hält, bleibt unverändert.
+
+Ein Teilnehmer zeichnet die Datei, sobald ihr `loadMedia` die Bytes liefert; bis dahin behält die Folie das Token und zeichnet nichts. Es werden einige Dateien gleichzeitig gelesen, daher muss `loadMedia` immer abgeschlossen werden (erfüllt oder abgelehnt). Schlägt ein Lesevorgang fehl oder hat ein Teilnehmer kein `loadMedia`, trägt die Folie eine Warnung `COLLABORATION_MEDIA_UNREADABLE`, und der Viewer meldet, dass die Datei nicht gelesen werden konnte. Konfigurieren Sie eine neue `loadMedia`-Funktion, um diese Dateien erneut zu versuchen. Ein Teilnehmer mit einer älteren Version meldet die Datei als zurückgehalten (`COLLABORATION_MEDIA_WITHHELD`). Geben Sie allen Teilnehmern dieselbe `loadMedia`.
+
+::: warning Prüfen Sie, wozu eine Referenz gehört
+„Dieser Benutzer darf die Datei lesen“ reicht nicht aus. Ein Teilnehmer kann die Referenz der privaten Datei eines anderen Benutzers in den Raum schreiben, und der Viewer eines Benutzers, der sie lesen darf, würde sie dort anzeigen. Der Viewer schreibt nie Bytes, die er von `loadMedia` erhalten hat, zurück in den Raum oder in `storeMedia`; nur Ihre Prüfung hält aber Dateien anderer Dokumente aus diesem heraus.
+:::
+
+Gibt `storeMedia` einen Fehler zurück oder nichts, gehen die Bytes wie bisher in den Raum. Während es läuft, hält die Folie bereits das Token der Datei: Schließt sich die Seite, bevor `storeMedia` fertig ist, kann kein Teilnehmer diese Datei anzeigen. Warten Sie auf laufende Uploads, bevor Sie den Viewer schließen.
+
 ## Die Demos ausprobieren {#trying-the-demos}
 
 Starten Sie das Demo-Relais (`bun run collab`) und eine Framework-Demo. Öffnen Sie dann:

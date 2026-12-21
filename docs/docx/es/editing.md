@@ -12,7 +12,10 @@ tienen una única implementación.
 Use **Ctrl+]** o **Ctrl+[** para aumentar o reducir el tamaño de fuente en un punto. Cada fragmento de texto seleccionado conserva su propio tamaño relativo y, con una selección vacía, solo cambia el siguiente texto que se escriba.
 
 En Windows, pulse **Ctrl+Mayús+Espacio** en el editor para insertar un espacio de no separación y mantener juntas en una línea las palabras contiguas.
-Pulse **Ctrl+Mayús+Intro** en el editor de Windows para insertar un salto de columna.
+Pulse **Ctrl+Mayús+Intro** en Windows o **Comando+Mayús+Retorno** en Mac para insertar un salto de columna.
+Pulse **Ctrl+Mayús+K** en Windows o **Comando+Mayús+K** en Mac para aplicar versalitas sin cambiar el
+texto. Si el navegador captura el atajo (por ejemplo, Edge en Windows duplica la pestaña actual),
+use la opción **Versalitas** del cuadro de diálogo Fuente.
 
 ## Buscar y reemplazar
 
@@ -36,8 +39,20 @@ normal no coincide entre párrafos, celdas de tabla ni saltos de línea forzados
 busca a través de una marca de párrafo. Evita las coincidencias que dividirían un
 grafema Unicode, como parte de una secuencia combinada o de un emoji compuesto. Los criterios de Formato > Fuente, Párrafo y Estilo están disponibles en Buscar y reemplazar, solos o con texto.
 
+Buscar recorre primero el cuerpo, luego los encabezados y pies de página (y los cuadros de texto que
+contienen), las notas al pie y las notas finales (y las suyas), los comentarios y los cuadros de texto
+del cuerpo. Una coincidencia en un encabezado, pie o nota abre su editor; una coincidencia en un
+comentario abre el panel Comentarios en su hilo. **Buscar en** limita la búsqueda a una de ellas:
+Documento principal, Encabezados y pies de página, Comentarios, Notas al pie, Notas finales o Cuadros
+de texto, y solo lista las que tiene el documento. El cuadro de búsqueda del panel de navegación
+enumera todas las coincidencias en **Resultados**, con su parte del documento y las palabras de
+alrededor; elija una para ir a ella. Dentro del panel, Escape lo cierra y devuelve el foco del teclado
+al documento.
+
 **Reemplazar** cambia la coincidencia actual; **Reemplazar todo** cambia todas las
-coincidencias del documento en una única operación que se puede deshacer. El texto de
+coincidencias del documento, en todas sus partes, en una única operación que se puede deshacer. Un
+comentario solo cambia si usted podría editarlo usted mismo (su propio comentario de texto sin
+formato). El texto de
 reemplazo toma el formato del primer carácter coincidente. El texto fuera de la
 coincidencia conserva su formato. La búsqueda funciona en modo de solo lectura; el
 reemplazo está desactivado. Las comprobaciones de preservación de DOCX existentes

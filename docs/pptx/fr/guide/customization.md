@@ -223,6 +223,8 @@ Taille) ; nommer `pictureFormat.size` ou `pictureFormat.size.crop` ne masque que
 celui-là.
 Les listes complètes figurent dans la [référence](#ribbon-groups-ribbon-hiddengroups) ci-dessous.
 
+Le menu Présenter suit les mêmes réglages de groupe et de bouton que l'onglet Diaporama. Masquer `slideShow.setUp` retire Vérifier le minutage et Configurer le diaporama de ce menu. Masquer `slideShow.captions` ou seulement `slideShow.captions.subtitles` retire aussi la bascule des sous-titres du Mode Présentateur. Vous pouvez modifier ces réglages pendant un diaporama.
+
 Chaque liaison balise son balisage de ruban avec `data-ribbon-group` et
 `data-ribbon-control` et affiche une feuille de style que le modèle partagé génère
 à partir de la personnalisation résolue, limitée à cette visionneuse
@@ -683,8 +685,7 @@ Les capacités sont une politique d'interface, pas une protection du document. U
 outils de développement du navigateur a toujours les octets que vous avez remis à la visionneuse ; si une présentation ne doit pas
 être copiée ou exportée, ne l'envoyez pas au navigateur.
 
-`setCapability(id, allowed)` en modifie une à l'exécution ; `undefined` la ramène à
-la valeur par défaut.
+`setCapability(id, allowed)` en modifie une à l'exécution. Passez `undefined` pour la ramener à la valeur par défaut. Par exemple, `setCapability('edit', false)` ferme le menu ouvert d'une miniature de diapositive et masque le pied de page Ajouter une diapositive. Vous pouvez toujours utiliser les miniatures pour naviguer dans le document.
 
 ## Recettes {#recipes}
 
@@ -992,6 +993,7 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `view.presentationViews`            | Modes de présentation              |
 | `view.masterViews`                  | Modes Masque                       |
 | `view.show`                         | Afficher                           |
+| `view.colorGrayscale`               | Couleur/Niveaux de gris            |
 | `view.zoom`                         | Zoom                               |
 | `view.window`                       | Fenêtre                            |
 | `help.help`                         | Aide                               |
@@ -1004,6 +1006,7 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `pictureFormat.accessibility`       | Texte de remplacement              |
 | `pictureFormat.arrange`             | Organiser                          |
 | `tableDesign.tableStyles`           | Styles de tableau                  |
+| `tableDesign.drawBorders`           | Traçage des bordures               |
 | `tableLayout.table`                 | Tableau                            |
 | `tableLayout.rowsColumns`           | Lignes et colonnes                 |
 | `tableLayout.merge`                 | Fusionner                          |
@@ -1250,6 +1253,9 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `view.show.selectionPane`                         | Volet Sélection                                                                            |
 | `view.show.eyedropper`                            | Pipette                                                                                    |
 | `view.show.notes`                                 | Notes                                                                                      |
+| `view.colorGrayscale.color`                       | Couleur                                                                                    |
+| `view.colorGrayscale.grayscale`                   | Niveaux de gris                                                                            |
+| `view.colorGrayscale.blackAndWhite`               | Noir et blanc                                                                              |
 | `view.zoom.zoom`                                  | Zoom                                                                                       |
 | `view.zoom.fitToWindow`                           | Ajuster à la fenêtre                                                                       |
 | `view.window.templateEditing`                     | Modifier les éléments du modèle                                                            |
@@ -1285,6 +1291,9 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `tableDesign.tableStyles.gallery`                 | Galerie Styles de tableau                                                                  |
 | `tableDesign.tableStyles.shading`                 | Trame de fond                                                                              |
 | `tableDesign.tableStyles.borders`                 | Bordures                                                                                   |
+| `tableDesign.drawBorders.penStyle`                | Style du stylet                                                                            |
+| `tableDesign.drawBorders.penWeight`               | Épaisseur du stylet                                                                        |
+| `tableDesign.drawBorders.penColor`                | Couleur du stylet                                                                          |
 | `tableLayout.table.select`                        | Sélectionner                                                                               |
 | `tableLayout.table.viewGridlines`                 | Afficher le quadrillage                                                                    |
 | `tableLayout.rowsColumns.deleteRows`              | Supprimer les lignes                                                                       |

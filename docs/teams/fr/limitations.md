@@ -75,6 +75,7 @@ copies dans le canal lorsque le stockage est configuré ; Visio utilise sa visio
 Il n’y a ni co-édition, ni écrasement, ni réenregistrement versionné. PowerPoint s’ouvre dans un
 aperçu natif ; un hôte peut aussi fournir une page de visionneuse intégrée. Les intégrations manquantes sont signalées dans le
 volet. L’ouverture d’un fichier dans l’aperçu de l’espace de travail principal place le focus sur son nom de fichier. Le chargement du contenu ne déplace plus le focus.
+Fermer un aperçu ouvert depuis Partagés ou Fichiers rend le focus à la ligne de son fichier, ou à la Recherche si la ligne n’existe plus.
 Dans l’aperçu d’une présentation, atteindre la première ou la dernière diapositive garde le focus sur le contrôle de navigation.
 La lecture de texte est limitée à 2 Mio et celle des fichiers Office natifs à 32 Mio. L’interface existe en anglais, allemand, espagnol, français et chinois simplifié (propriété `locale`) ; le texte écrit par les personnes n’est jamais traduit.
 

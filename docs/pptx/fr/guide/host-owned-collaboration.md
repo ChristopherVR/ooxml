@@ -126,6 +126,34 @@ Vérifiez les limites de messages et de persistance de l'hôte sur des présenta
 
 Elle n'ajoute pas d'intégration au backend de commentaires, de nouvelle implémentation d'annulation locale seule, ni de synchronisation de chaque champ au niveau de la présentation. Validez séparément ces flux de travail avant de les exposer dans un produit collaboratif. Une réouverture native dans PowerPoint est aussi une vérification de fidélité distincte de la convergence entre deux pairs de navigateur.
 
+### Médias dans le stockage de l'hôte {#host-stored-media}
+
+Un hôte qui stocke déjà des fichiers peut garder les nouvelles images et médias hors de la salle. Configurez le document de la salle avant que la visionneuse n'y écrive :
+
+```ts
+import { configureCollaborationMedia } from 'ooxml-core/pptx/editor/render/collaboration-sync';
+
+configureCollaborationMedia(doc, {
+	// Appelée une fois pour chaque nouveau fichier que cette page partage. Renvoyez la référence à conserver, ou undefined pour mettre les octets dans la salle comme auparavant.
+	storeMedia: async ({ bytes, type }) => (await uploadFile(bytes, type)).id,
+	// Appelée sur chaque participant qui affiche le fichier. Tout participant peut écrire n'importe quelle référence dans la salle : vérifiez que le fichier a été stocké pour cette salle ou ce document, et que cet utilisateur peut le lire.
+	loadMedia: async (reference) =>
+		new Uint8Array(await (await downloadFile(reference)).arrayBuffer()),
+	// Facultatif : afficher les médias lus via des URL data:, pour une politique de sécurité du contenu qui ne laisse pas la page relire ses propres URL blob: (l'enregistrement de la présentation les relit).
+	preferDataUrls: true,
+});
+```
+
+La salle contient alors `{ t: <type MIME>, r: <référence>, n: <taille> }` pour chaque nouveau fichier au lieu de ses octets, et la référence ne compte pas dans le budget média de la salle. Avec `storeMedia` défini, une image insérée depuis une URL `data:` est aussi partagée comme jeton média, au lieu de son texte base64 sur la diapositive. Une URL `data:` que la salle contient déjà sous forme de texte reste telle quelle.
+
+Un participant dessine le fichier une fois que son `loadMedia` renvoie les octets ; jusque-là, la diapositive conserve le jeton et ne dessine rien. Quelques fichiers sont lus à la fois, donc `loadMedia` doit toujours aboutir. Lorsqu'une lecture échoue, ou qu'un participant n'a pas de `loadMedia`, la diapositive porte un avertissement `COLLABORATION_MEDIA_UNREADABLE` et la visionneuse indique que le fichier n'a pas pu être lu. Configurez une nouvelle fonction `loadMedia` pour réessayer ces fichiers. Un participant avec une version plus ancienne signale le fichier comme retenu (`COLLABORATION_MEDIA_WITHHELD`). Donnez le même `loadMedia` à tous les participants.
+
+::: warning Vérifiez à quoi appartient une référence
+« Cet utilisateur peut lire le fichier » ne suffit pas. Un participant peut écrire dans la salle la référence du fichier privé d'un autre utilisateur, et la visionneuse d'un utilisateur qui peut le lire l'afficherait là. La visionneuse ne remet jamais dans la salle ni dans `storeMedia` les octets obtenus de `loadMedia`, mais seule votre vérification empêche les fichiers d'autres présentations d'entrer dans celle-ci.
+:::
+
+Si `storeMedia` rejette ou ne renvoie rien, les octets entrent dans la salle comme auparavant. Pendant son exécution, la diapositive contient déjà le jeton du fichier : si la page se ferme avant la fin de `storeMedia`, aucun participant ne peut afficher ce fichier. Attendez la fin des envois en cours avant de fermer la visionneuse.
+
 ## Essayer les démonstrations {#trying-the-demos}
 
 Démarrez le relais de démonstration (`bun run collab`) et une démonstration de framework, puis ouvrez :

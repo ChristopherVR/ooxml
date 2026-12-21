@@ -46,7 +46,7 @@ Activez **Règles**, **Grille**, **Repères** et **Aligner sur la grille** depui
 ## Modifier le texte
 
 1. **Double-cliquez** sur une zone de texte, une forme ou une cellule de tableau. Un curseur apparaît et vous pouvez saisir du texte.
-2. Appuyez sur **Ctrl+Entrée** pour valider la modification, ou sur **Échap** pour l'annuler.
+2. Appuyez sur **Ctrl+Entrée** ou sur **Échap** pour terminer la modification. Les deux conservent le texte.
 
 ![Édition de texte en ligne avec le curseur actif](/user-guide/editing-inline-text.jpg)
 

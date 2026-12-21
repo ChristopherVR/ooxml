@@ -144,6 +144,8 @@ const customization: ViewerCustomization = {
 
 `ribbon.hiddenButtons` acepta ambos tipos de id: los botones de barra de herramientas de nivel superior más antiguos (`share`, `zoom`, ...) y los controles de cinta catalogados. `mergeShapes` / `home.arrange.mergeShapes` y `crop` / `home.arrange.crop` nombran el mismo control, así que cualquiera de las dos grafías lo oculta. Cualquiera de las dos grafías de recortar oculta también el segundo punto de entrada de recorte, `pictureFormat.size.crop` (Formato de imagen > Tamaño); nombrar `pictureFormat.size` o `pictureFormat.size.crop` oculta solo ese. Las listas completas están en la [referencia](#ribbon-groups-ribbon-hiddengroups) más abajo.
 
+El menú Presentar sigue la misma configuración de grupos y botones que la pestaña Presentación con diapositivas. Ocultar `slideShow.setUp` quita de ese menú Ensayar intervalos y Configurar presentación con diapositivas. Ocultar `slideShow.captions`, o solo `slideShow.captions.subtitles`, quita también el conmutador de subtítulos de la Vista del presentador. Puede cambiar estos ajustes durante una presentación.
+
 Cada enlace etiqueta el marcado de su cinta con `data-ribbon-group` y `data-ribbon-control` y renderiza una hoja de estilos que genera el modelo compartido a partir de la personalización resuelta, limitada a ese visualizador (`data-pptx-ribbon-scope`), de modo que un grupo o control oculto se elimina del diseño y del árbol de accesibilidad de la misma manera en los cinco enlaces. Los atributos son además un gancho estable para su propio estilo o sus pruebas.
 
 ### Pestañas de cinta del host (`ribbonAddIns`) {#host-ribbon-tabs-ribbonaddins}
@@ -532,7 +534,7 @@ const portal: ViewerCustomization = {
 
 Las capacidades son política de interfaz, no protección del documento. Un usuario con las herramientas de desarrollo del navegador sigue teniendo los bytes que usted entregó al visualizador; si una presentación no debe copiarse ni exportarse, no la envíe al navegador.
 
-`setCapability(id, allowed)` cambia una en tiempo de ejecución; `undefined` la devuelve al valor predeterminado.
+`setCapability(id, allowed)` cambia una en tiempo de ejecución. Pase `undefined` para devolverla al valor predeterminado. Por ejemplo, `setCapability('edit', false)` cierra un menú abierto de miniaturas de diapositiva y oculta el pie Agregar diapositiva. Aún puede usar las miniaturas para desplazarse por la presentación.
 
 ## Recetas {#recipes}
 
@@ -790,6 +792,7 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `view.presentationViews`            | Vistas de presentación                |
 | `view.masterViews`                  | Vistas patrón                         |
 | `view.show`                         | Mostrar                               |
+| `view.colorGrayscale`               | Color/Escala de grises                |
 | `view.zoom`                         | Zoom                                  |
 | `view.window`                       | Ventana                               |
 | `help.help`                         | Ayuda                                 |
@@ -802,6 +805,7 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `pictureFormat.accessibility`       | Texto alternativo                     |
 | `pictureFormat.arrange`             | Organizar                             |
 | `tableDesign.tableStyles`           | Estilos de tabla                      |
+| `tableDesign.drawBorders`           | Dibujar bordes                        |
 | `tableLayout.table`                 | Tabla                                 |
 | `tableLayout.rowsColumns`           | Filas y columnas                      |
 | `tableLayout.merge`                 | Combinar                              |
@@ -1048,6 +1052,9 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `view.show.selectionPane`                         | Panel de selección                                                                |
 | `view.show.eyedropper`                            | Cuentagotas                                                                       |
 | `view.show.notes`                                 | Notas                                                                             |
+| `view.colorGrayscale.color`                       | Color                                                                             |
+| `view.colorGrayscale.grayscale`                   | Escala de grises                                                                  |
+| `view.colorGrayscale.blackAndWhite`               | Blanco y negro                                                                    |
 | `view.zoom.zoom`                                  | Zoom                                                                              |
 | `view.zoom.fitToWindow`                           | Ajustar a la ventana                                                              |
 | `view.window.templateEditing`                     | Editar elementos de plantilla                                                     |
@@ -1083,6 +1090,9 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `tableDesign.tableStyles.gallery`                 | Galería de Estilos de tabla                                                       |
 | `tableDesign.tableStyles.shading`                 | Sombreado                                                                         |
 | `tableDesign.tableStyles.borders`                 | Bordes                                                                            |
+| `tableDesign.drawBorders.penStyle`                | Estilo de pluma                                                                   |
+| `tableDesign.drawBorders.penWeight`               | Grosor de pluma                                                                   |
+| `tableDesign.drawBorders.penColor`                | Color de la pluma                                                                 |
 | `tableLayout.table.select`                        | Seleccionar                                                                       |
 | `tableLayout.table.viewGridlines`                 | Ver líneas de cuadrícula                                                          |
 | `tableLayout.rowsColumns.deleteRows`              | Eliminar filas                                                                    |

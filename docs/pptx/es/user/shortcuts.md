@@ -8,7 +8,7 @@ description: La referencia completa de atajos de teclado para editar, navegar, e
 En macOS, use **Cmd** donde se indica **Ctrl**.
 
 ::: info Los atajos dependen del contexto
-Los atajos de edición solo funcionan en modo de edición y se suprimen mientras escribe en un cuadro de texto, edita una celda de tabla o usa una herramienta de la pestaña Dibujar, de modo que las teclas van al texto. Los atajos de la presentación solo funcionan mientras presenta, salvo **F5** / **Mayús+F5**, que la inician. **Escape** siempre funciona.
+Los atajos de edición solo funcionan en modo de edición y se suprimen mientras escribe en un cuadro de texto, edita una celda de tabla o usa una herramienta de la pestaña Dibujar, de modo que las teclas van al texto. Los atajos de la presentación solo funcionan mientras presenta, salvo los atajos de inicio de presentación que aparecen más abajo. **Escape** siempre funciona.
 :::
 
 ::: tip Referencia en la aplicación
@@ -19,25 +19,25 @@ Dentro de la aplicación hay disponible una lista abreviada de atajos: **pestañ
 
 Activos en modo de edición cuando no está escribiendo en un elemento.
 
-| Acción                                            | Atajo                         |
-| ------------------------------------------------- | ----------------------------- |
-| Deshacer                                          | **Ctrl+Z**                    |
-| Rehacer                                           | **Ctrl+Mayús+Z** o **Ctrl+Y** |
-| Copiar el elemento seleccionado                   | **Ctrl+C**                    |
-| Cortar el elemento seleccionado                   | **Ctrl+X**                    |
-| Pegar elemento                                    | **Ctrl+V**                    |
-| Duplicar el elemento seleccionado                 | **Ctrl+D**                    |
-| Eliminar el elemento seleccionado                 | **Supr** o **Retroceso**      |
-| Seleccionar todos los elementos de la diapositiva | **Ctrl+A**                    |
-| Desplazar el elemento seleccionado                | **Teclas de flecha**          |
-| Desplazar el elemento seleccionado (paso mayor)   | **Mayús+Teclas de flecha**    |
-| Agrupar los elementos seleccionados               | **Ctrl+G**                    |
-| Desagrupar los elementos seleccionados            | **Ctrl+Mayús+G**              |
-| Abrir o cerrar Buscar y reemplazar                | **Ctrl+F** o **Ctrl+H**       |
-| Nueva diapositiva                                 | **Ctrl+M**                    |
-| Pegado especial                                   | **Ctrl+Alt+V**                |
-| Abrir o cerrar este panel de atajos               | **?** o **Ctrl+/**            |
-| Anular selección / cerrar menús / dejar de editar | **Escape**                    |
+| Acción | Atajo |
+| ------------------------------------------------- | ----------------------------- | -------------------------
+| Deshacer | **Ctrl+Z** |
+| Rehacer | **Ctrl+Mayús+Z** o **Ctrl+Y** |
+| Copiar el elemento seleccionado | **Ctrl+C** |
+| Cortar el elemento seleccionado | **Ctrl+X** |
+| Pegar elemento | **Ctrl+V** |
+| Duplicar el elemento seleccionado | **Ctrl+D** |
+| Eliminar el elemento seleccionado | **Supr** o **Retroceso** |
+| Seleccionar todos los elementos de la diapositiva | **Ctrl+A** |
+| Desplazar el elemento seleccionado | **Teclas de flecha** |
+| Desplazar el elemento seleccionado (paso mayor) | **Mayús+Teclas de flecha** |
+| Agrupar los elementos seleccionados | **Ctrl+G** |
+| Desagrupar los elementos seleccionados | **Ctrl+Mayús+G** |
+| Abrir o cerrar Buscar y reemplazar | **Ctrl+F** o **Ctrl+H** |
+| Nueva diapositiva | **Ctrl+M** |
+| Pegado especial | **Ctrl+Alt+V** |
+| Abrir o cerrar este panel de atajos | **?** o **Ctrl+/** |
+| Anular selección / cerrar menús / dejar de editar | **Escape** |
 
 **Ctrl+F** y **Ctrl+H** siguen funcionando mientras escribe dentro de un elemento, igual que en PowerPoint: son los atajos a los que se recurre con el cursor ya dentro de un cuadro de texto.
 
@@ -45,28 +45,28 @@ Activos en modo de edición cuando no está escribiendo en un elemento.
 
 Mientras escribe dentro de un elemento.
 
-| Acción                                                       | Atajo                                                         |
-| ------------------------------------------------------------ | ------------------------------------------------------------- |
-| Confirmar la edición del texto                               | **Ctrl+Intro**                                                |
-| Terminar la edición y conservar el texto                     | **Escape**                                                    |
-| Negrita / cursiva / subrayado                                | **Ctrl+B**, **Ctrl+I**, **Ctrl+U**                            |
-| Alinear a la izquierda / centrar / a la derecha / justificar | **Ctrl+L**, **Ctrl+E**, **Ctrl+R**, **Ctrl+J**                |
-| Aumentar / reducir el tamaño de fuente                       | **Ctrl+Mayús+.** / **Ctrl+Mayús+,** o **Ctrl+]** / **Ctrl+[** |
-| Insertar o editar hipervínculo                               | **Ctrl+K**                                                    |
-| Copiar / pegar formato (copiar formato)                      | **Ctrl+Mayús+C** / **Ctrl+Mayús+V**                           |
-| Borrar el formato de carácter                                | **Ctrl+Espacio**                                              |
+| Acción | Atajo |
+| ------------------------------------------------------------ | ------------------------------------------------------------- | -------------------------
+| Confirmar la edición del texto | **Ctrl+Intro** |
+| Terminar la edición y conservar el texto | **Escape** |
+| Negrita / cursiva / subrayado | **Ctrl+B**, **Ctrl+I**, **Ctrl+U** |
+| Alinear a la izquierda / centrar / a la derecha / justificar | **Ctrl+L**, **Ctrl+E**, **Ctrl+R**, **Ctrl+J** |
+| Aumentar / reducir el tamaño de fuente | **Ctrl+Mayús+.** / **Ctrl+Mayús+,** o **Ctrl+]** / **Ctrl+[** |
+| Insertar o editar hipervínculo | **Ctrl+K** |
+| Copiar / pegar formato (copiar formato) | **Ctrl+Mayús+C** / **Ctrl+Mayús+V** |
+| Borrar el formato de carácter | **Ctrl+Espacio** |
 
 ## Navegación y vista
 
-| Acción                                                | Atajo                    |
-| ----------------------------------------------------- | ------------------------ |
-| Diapositiva anterior (nada seleccionado)              | **Flecha izquierda**     |
-| Diapositiva siguiente (nada seleccionado)             | **Flecha derecha**       |
-| Entrar en la diapositiva seleccionada (primer objeto) | **Intro**                |
-| Recorrer los objetos de la diapositiva                | **Tab** / **Mayús+Tab**  |
-| Editar el texto del objeto seleccionado               | **Intro**                |
-| Moverse entre la diapositiva, los paneles y la cinta  | **F6** / **Mayús+F6**    |
-| Acercar / alejar el lienzo                            | **Ctrl+Rueda del ratón** |
+| Acción | Atajo |
+| ----------------------------------------------------- | ------------------------ | -------------------------
+| Diapositiva anterior (nada seleccionado) | **Flecha izquierda** |
+| Diapositiva siguiente (nada seleccionado) | **Flecha derecha** |
+| Entrar en la diapositiva seleccionada (primer objeto) | **Intro** |
+| Recorrer los objetos de la diapositiva | **Tab** / **Mayús+Tab** |
+| Editar el texto del objeto seleccionado | **Intro** |
+| Moverse entre la diapositiva, los paneles y la cinta | **F6** / **Mayús+F6** |
+| Acercar / alejar el lienzo | **Ctrl+Rueda del ratón** |
 
 Acercar, alejar y ajustar a la ventana también son botones de la barra de estado.
 
@@ -78,15 +78,15 @@ Las teclas de flecha tienen doble función en modo de edición: con un elemento 
 
 Activos mientras la superposición del clasificador de diapositivas está abierta.
 
-| Acción                                               | Atajo                    |
-| ---------------------------------------------------- | ------------------------ |
-| Copiar las diapositivas seleccionadas                | **Ctrl+C**               |
-| Pegar diapositivas                                   | **Ctrl+V**               |
-| Duplicar las diapositivas seleccionadas              | **Ctrl+D**               |
-| Seleccionar todas las diapositivas                   | **Ctrl+A**               |
-| Eliminar las diapositivas seleccionadas              | **Supr** o **Retroceso** |
-| Acercar / alejar las miniaturas                      | **Ctrl +** / **Ctrl -**  |
-| Contraer la selección y luego cerrar el clasificador | **Escape**               |
+| Acción | Atajo |
+| ---------------------------------------------------- | ------------------------ | -------------------------
+| Copiar las diapositivas seleccionadas | **Ctrl+C** |
+| Pegar diapositivas | **Ctrl+V** |
+| Duplicar las diapositivas seleccionadas | **Ctrl+D** |
+| Seleccionar todas las diapositivas | **Ctrl+A** |
+| Eliminar las diapositivas seleccionadas | **Supr** o **Retroceso** |
+| Acercar / alejar las miniaturas | **Ctrl +** / **Ctrl -** |
+| Contraer la selección y luego cerrar el clasificador | **Escape** |
 
 ::: info No todos los clasificadores tienen todos los comandos
 Los cinco visualizadores responden a **Escape**, **Supr** y **Ctrl+D** en el clasificador. El portapapeles de diapositivas
@@ -98,12 +98,12 @@ navegador en lugar de no hacer nada en silencio.
 ## Presentación con diapositivas
 
 Iniciar la presentación funciona desde cualquier punto del visualizador, incluso mientras escribe y
-también en un visualizador de solo lectura; el resto solo están activos mientras presenta.
+también en un visualizador de solo lectura. En Mac, los [atajos de Comando+Retorno de PowerPoint](https://support.microsoft.com/en-us/accessibility/powerpoint/use-keyboard-shortcuts-to-deliver-powerpoint-presentations) inician la presentación fuera de los campos de texto; mientras escribe, los atajos con Retorno siguen en el editor. El resto de atajos solo están activos mientras presenta.
 
-| Acción                                         | Atajo        |
-| ---------------------------------------------- | ------------ |
-| Iniciar la presentación desde el principio     | **F5**       |
-| Iniciar la presentación desde esta diapositiva | **Mayús+F5** |
+| Acción                                         | Atajo        | Mac                       |
+| ---------------------------------------------- | ------------ | ------------------------- |
+| Iniciar la presentación desde el principio     | **F5**       | **Comando+Mayús+Retorno** |
+| Iniciar la presentación desde esta diapositiva | **Mayús+F5** | **Comando+Retorno**       |
 
 ::: warning F5 ya no recarga la página mientras el visualizador tiene el foco
 Son las teclas de PowerPoint, y también la tecla de recarga del navegador. El visualizador reclama un **F5** simple
@@ -115,31 +115,31 @@ Coinciden con las teclas de presentación del propio PowerPoint. Tenga en cuenta
 herramientas de anotación son combinaciones con **Ctrl**, porque PowerPoint reserva las letras sueltas `N`, `P`, `B`, `W`
 y `E` para la navegación y los comandos de pantalla.
 
-| Acción                                                        | Atajo                                                                                      |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Diapositiva siguiente / siguiente paso de animación           | **Flecha derecha**, **Flecha abajo**, **Av Pág**, **Barra espaciadora**, **Intro** o **N** |
-| Diapositiva anterior                                          | **Flecha izquierda**, **Flecha arriba**, **Re Pág**, **Retroceso** o **P**                 |
-| Primera diapositiva                                           | **Inicio**                                                                                 |
-| Última diapositiva                                            | **Fin**                                                                                    |
-| Saltar a una diapositiva                                      | Escriba su número y luego **Intro**                                                        |
-| Pantalla en negro activada / desactivada                      | **B** o **.**                                                                              |
-| Pantalla en blanco activada / desactivada                     | **W** o **,**                                                                              |
-| Puntero de flecha (normal)                                    | **Ctrl+A**                                                                                 |
-| Puntero láser                                                 | **Ctrl+L**                                                                                 |
-| Lápiz                                                         | **Ctrl+P**                                                                                 |
-| Borrador                                                      | **Ctrl+E**                                                                                 |
-| Borrar todas las anotaciones de una diapositiva               | **E**                                                                                      |
-| Mostrar / ocultar las marcas de tinta                         | **Ctrl+M**                                                                                 |
-| Mostrar / ocultar la barra de herramientas de la presentación | **Ctrl+H**                                                                                 |
-| Mostrar todas las diapositivas                                | **Ctrl+S**                                                                                 |
-| Subtítulos en vivo activados / desactivados                   | **J**                                                                                      |
-| Pausar / reanudar el avance automático                        | **S**                                                                                      |
-| Menú contextual de la presentación                            | **Mayús+F10** o la tecla **Menú**                                                          |
-| Terminar la presentación                                      | **Escape** o **-**                                                                         |
+| Acción | Atajo |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------
+| Diapositiva siguiente / siguiente paso de animación | **Flecha derecha**, **Flecha abajo**, **Av Pág**, **Barra espaciadora**, **Intro** o **N** |
+| Diapositiva anterior | **Flecha izquierda**, **Flecha arriba**, **Re Pág**, **Retroceso** o **P** |
+| Primera diapositiva | **Inicio** |
+| Última diapositiva | **Fin** |
+| Saltar a una diapositiva | Escriba su número y luego **Intro** |
+| Pantalla en negro activada / desactivada | **B** o **.** |
+| Pantalla en blanco activada / desactivada | **W** o **,** |
+| Puntero de flecha (normal) | **Ctrl+A** |
+| Puntero láser | **Ctrl+L** |
+| Lápiz | **Ctrl+P** |
+| Borrador | **Ctrl+E** |
+| Borrar todas las anotaciones de una diapositiva | **E** |
+| Mostrar / ocultar las marcas de tinta | **Ctrl+M** |
+| Mostrar / ocultar la barra de herramientas de la presentación | **Ctrl+H** |
+| Mostrar todas las diapositivas | **Ctrl+S** |
+| Subtítulos en vivo activados / desactivados | **J** |
+| Pausar / reanudar el avance automático | **S** |
+| Menú contextual de la presentación | **Mayús+F10** o la tecla **Menú** |
+| Terminar la presentación | **Escape** o **-** |
 
 ::: info Cobertura de las dos combinaciones de la interfaz
 **Ctrl+H** (ocultar la barra de herramientas de la presentación) y **Ctrl+S** (Mostrar todas las diapositivas) las reconoce el
-mapa de teclas de presentación compartido y las gestiona cada visualizador.
+mapa de teclas de presentación compartido y las gestiona cada visualizador. Añadir **Mayús** no ejecuta el atajo simple: **Ctrl+Mayús+P**, por ejemplo, no selecciona el lápiz.
 :::
 
 El resaltador no tiene atajo de teclado; use la barra de herramientas de la presentación. La vista del presentador también es un

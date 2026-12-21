@@ -8,7 +8,7 @@ description: La référence complète des raccourcis clavier pour l'édition, la
 Sur macOS, utilisez **Cmd** partout où **Ctrl** est indiqué.
 
 ::: info Les raccourcis dépendent du contexte
-Les raccourcis d'édition ne fonctionnent qu'en mode édition et sont supprimés pendant que vous saisissez dans une zone de texte, modifiez une cellule de tableau ou utilisez un outil de l'onglet Dessin ; les touches vont alors au texte. Les raccourcis du diaporama ne fonctionnent que pendant la présentation, sauf **F5** / **Maj+F5**, qui en lancent un. **Échap** fonctionne toujours.
+Les raccourcis d'édition ne fonctionnent qu'en mode édition et sont supprimés pendant que vous saisissez dans une zone de texte, modifiez une cellule de tableau ou utilisez un outil de l'onglet Dessin ; les touches vont alors au texte. Les raccourcis du diaporama ne fonctionnent que pendant la présentation, sauf les raccourcis de lancement décrits plus bas, qui en lancent un. **Échap** fonctionne toujours.
 :::
 
 ::: tip Référence intégrée à l'application
@@ -98,12 +98,12 @@ navigateur au lieu de ne rien faire en silence.
 ## Diaporama
 
 Le lancement d'un diaporama fonctionne depuis n'importe où dans la visionneuse, y compris pendant la saisie, et dans une
-visionneuse en lecture seule également ; les autres raccourcis ne sont actifs que pendant la présentation.
+visionneuse en lecture seule également. Sur Mac, les [raccourcis Commande+Retour](https://support.microsoft.com/en-us/accessibility/powerpoint/use-keyboard-shortcuts-to-deliver-powerpoint-presentations) de PowerPoint lancent le diaporama hors des champs de texte ; pendant la saisie, les raccourcis Retour restent à l'éditeur. Les autres raccourcis ne sont actifs que pendant la présentation.
 
-| Action                                       | Raccourci  |
-| -------------------------------------------- | ---------- |
-| Lancer le diaporama depuis le début          | **F5**     |
-| Lancer le diaporama depuis cette diapositive | **Maj+F5** |
+| Action                                       | Raccourci  | Mac                     |
+| -------------------------------------------- | ---------- | ----------------------- |
+| Lancer le diaporama depuis le début          | **F5**     | **Commande+Maj+Retour** |
+| Lancer le diaporama depuis cette diapositive | **Maj+F5** | **Commande+Retour**     |
 
 ::: warning F5 ne recharge plus la page lorsque la visionneuse a le focus
 Ce sont les touches de PowerPoint, et la touche de rechargement du navigateur. La visionneuse ne s'approprie un simple **F5**
@@ -139,7 +139,7 @@ et `E` à la navigation et aux commandes d'écran.
 
 ::: info Prise en charge des deux combinaisons d'interface
 **Ctrl+H** (masquer la barre d'outils du diaporama) et **Ctrl+S** (Afficher toutes les diapositives) sont reconnues par la
-table de raccourcis de diaporama partagée et gérées par chaque visionneuse.
+table de raccourcis de diaporama partagée et gérées par chaque visionneuse. L'ajout de **Maj** n'exécute pas le raccourci simple : **Ctrl+Maj+P** ne sélectionne pas le stylo, par exemple.
 :::
 
 Le surligneur n'a pas de raccourci clavier ; utilisez la barre d'outils du diaporama. La vue du présentateur

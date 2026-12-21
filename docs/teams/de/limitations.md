@@ -73,6 +73,7 @@ wenn Speicher konfiguriert ist; Visio nutzt den vorhandenen Viewer.
 Es gibt kein gemeinsames Bearbeiten, kein Überschreiben und kein versioniertes Zurückspeichern. PowerPoint öffnet sich in einer
 nativen Vorschau; ein Host kann stattdessen eine eingebettete Viewer-Seite bereitstellen. Fehlende Integrationen werden im Bereich gemeldet.
 Das Öffnen einer Datei in der Vorschau des Hauptarbeitsbereichs setzt den Fokus auf ihren Dateinamen. Das Laden des Inhalts verschiebt den Fokus nicht erneut.
+Das Schließen einer aus Geteilt oder Dateien geöffneten Vorschau setzt den Fokus auf die Zeile dieser Datei zurück oder auf die Suche, wenn die Zeile nicht mehr vorhanden ist.
 In einer Präsentationsvorschau bleibt der Fokus auf dem Navigationselement, wenn die erste oder letzte Folie erreicht ist.
 Textlesevorgänge sind auf 2 MiB und native Office-Lesevorgänge auf 32 MiB begrenzt. Die Oberfläche gibt es auf Englisch, Deutsch, Spanisch, Französisch und in vereinfachtem Chinesisch (Eigenschaft `locale`); von Personen geschriebener Text wird nie übersetzt.
 

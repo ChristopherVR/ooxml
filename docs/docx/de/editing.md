@@ -10,7 +10,8 @@ Jedes Framework bindet denselben Web-Component-Editor ein. Befehle, Tastenkürze
 Mit **Strg+]** oder **Strg+[** vergrößern oder verkleinern Sie die Schriftgröße um einen Punkt. Jeder markierte Textlauf behält seine eigene relative Größe, und bei leerer Markierung ändert sich nur der als Nächstes getippte Text.
 
 Unter Windows fügen Sie im Editor mit **Strg+Umschalt+Leertaste** ein geschütztes Leerzeichen ein, das die umgebenden Wörter in einer Zeile zusammenhält.
-Mit **Strg+Umschalt+Eingabe** fügen Sie im Windows-Editor einen Spaltenumbruch ein.
+Mit **Strg+Umschalt+Eingabe** fügen Sie unter Windows und mit **Befehl+Umschalt+Return** auf dem Mac einen Spaltenumbruch ein.
+Mit **Strg+Umschalt+K** unter Windows oder **Befehl+Umschalt+K** auf dem Mac wenden Sie Kapitälchen an, ohne den Text zu ändern. Wenn der Browser das Tastenkürzel abfängt (Edge unter Windows dupliziert zum Beispiel den aktuellen Tab), verwenden Sie die Option **Kapitälchen** im Schriftart-Dialog.
 
 ## Suchen und Ersetzen
 
@@ -20,7 +21,9 @@ Platzhalter folgen der Word-Syntax (`?`, `*`, `@`, `<`, `>`, `[abc]`, `[a-z]`, `
 
 Die Suche erstreckt sich über benachbarte formatierte Runs. Eine einfache Suche findet keine Treffer über Absätze, Tabellenzellen oder harte Zeilenumbrüche hinweg; `^p` sucht über eine Absatzmarke hinweg. Treffer, die ein Unicode-Graphem trennen würden, etwa einen Teil einer kombinierenden Zeichenfolge oder eines zusammengesetzten Emojis, werden vermieden. Die Kriterien Format > Schriftart, Absatz und Formatvorlage sind im Suchen-und-Ersetzen-Dialog verfügbar, allein oder zusammen mit Text.
 
-**Ersetzen** ändert den aktuellen Treffer; **Alle ersetzen** ändert alle Treffer des Dokuments in einem einzigen rückgängig machbaren Vorgang. Der Ersetzungstext übernimmt die Formatierung des ersten Zeichens des Treffers. Text außerhalb des Treffers behält seine Formatierung. Im schreibgeschützten Modus funktioniert die Suche; das Ersetzen ist deaktiviert. Die bestehenden Prüfungen zur DOCX-Erhaltung gelten weiterhin, wenn Änderungen rund um nicht unterstützte Quellinhalte exportiert werden.
+Die Suche durchsucht zuerst den Textkörper, dann Kopf- und Fußzeilen (und die Textfelder darin), Fußnoten und Endnoten (und deren Textfelder), die Kommentare und die Textfelder des Textkörpers. Ein Treffer in einer Kopf-, Fußzeile oder Fußnote öffnet deren Editor; ein Treffer in einem Kommentar öffnet den Kommentarbereich bei seinem Thread. **Suchen in** beschränkt die Suche auf einen dieser Bereiche: Hauptdokument, Kopf- und Fußzeilen, Kommentare, Fußnoten, Endnoten oder Textfelder; aufgelistet werden nur die Bereiche, die das Dokument enthält. Das Suchfeld des Navigationsbereichs listet jeden Treffer unter **Ergebnisse** mit seinem Abschnitt und den umgebenden Wörtern auf; wählen Sie einen Treffer aus, um dorthin zu gelangen. Drücken Sie **Escape** im Bereich, um ihn zu schließen und den Tastaturfokus zurück zum Dokument zu geben.
+
+**Ersetzen** ändert den aktuellen Treffer; **Alle ersetzen** ändert die Treffer des Dokuments in einem einzigen rückgängig machbaren Vorgang über alle Abschnitte hinweg. Ein Kommentar ändert sich nur, wenn Sie ihn selbst bearbeiten könnten (Ihr eigener Kommentar in reinem Text). Der Ersetzungstext übernimmt die Formatierung des ersten Zeichens des Treffers. Text außerhalb des Treffers behält seine Formatierung. Im schreibgeschützten Modus funktioniert die Suche; das Ersetzen ist deaktiviert. Die bestehenden Prüfungen zur DOCX-Erhaltung gelten weiterhin, wenn Änderungen rund um nicht unterstützte Quellinhalte exportiert werden.
 
 ## Mehrsprachige Dokumente
 

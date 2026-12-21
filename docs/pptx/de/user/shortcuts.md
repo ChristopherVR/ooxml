@@ -8,7 +8,7 @@ description: Die vollständige Referenz der Tastaturkurzbefehle zum Bearbeiten, 
 Verwenden Sie auf macOS **Cmd** überall, wo **Strg** angegeben ist.
 
 ::: info Kurzbefehle sind kontextabhängig
-Bearbeitungskurzbefehle funktionieren nur im Bearbeitungsmodus und werden unterdrückt, während Sie in ein Textfeld tippen, eine Tabellenzelle bearbeiten oder ein Werkzeug der Registerkarte Zeichnen verwenden; die Tasten gehen dann an den Text. Kurzbefehle für die Bildschirmpräsentation funktionieren nur während des Präsentierens, außer **F5** / **Umschalt+F5**, die eine starten. **Esc** funktioniert immer.
+Bearbeitungskurzbefehle funktionieren nur im Bearbeitungsmodus und werden unterdrückt, während Sie in ein Textfeld tippen, eine Tabellenzelle bearbeiten oder ein Werkzeug der Registerkarte Zeichnen verwenden; die Tasten gehen dann an den Text. Kurzbefehle für die Bildschirmpräsentation funktionieren nur während des Präsentierens, außer den unten genannten Kurzbefehlen zum Starten einer Präsentation. **Esc** funktioniert immer.
 :::
 
 ::: tip Referenz in der App
@@ -100,12 +100,12 @@ Browser durch, statt stillschweigend nichts zu tun.
 ## Bildschirmpräsentation
 
 Das Starten einer Präsentation funktioniert von überall im Viewer, auch während Sie tippen, und
-auch in einem schreibgeschützten Viewer; die übrigen sind nur während des Präsentierens aktiv.
+auch in einem schreibgeschützten Viewer. Auf dem Mac starten die [Command+Return-Kurzbefehle von PowerPoint](https://support.microsoft.com/en-us/accessibility/powerpoint/use-keyboard-shortcuts-to-deliver-powerpoint-presentations) die Präsentation außerhalb von Textfeldern; beim Tippen bleiben Return-Kurzbefehle beim Editor. Die übrigen Kurzbefehle sind nur während des Präsentierens aktiv.
 
-| Aktion                                   | Kurzbefehl      |
-| ---------------------------------------- | --------------- |
-| Die Präsentation von Anfang an starten   | **F5**          |
-| Die Präsentation ab dieser Folie starten | **Umschalt+F5** |
+| Aktion                                   | Kurzbefehl      | Mac                     |
+| ---------------------------------------- | --------------- | ----------------------- |
+| Die Präsentation von Anfang an starten   | **F5**          | **Cmd+Umschalt+Return** |
+| Die Präsentation ab dieser Folie starten | **Umschalt+F5** | **Cmd+Return**          |
 
 ::: warning F5 lädt die Seite nicht mehr neu, solange der Viewer den Fokus hat
 Das sind die Tasten von PowerPoint und zugleich die Neuladen-Taste des Browsers. Der Viewer beansprucht ein einfaches **F5**
@@ -141,7 +141,7 @@ und `E` für Navigation und Bildschirmbefehle vergibt.
 
 ::: info Abdeckung der beiden Oberflächenkombinationen
 **Strg+H** (Präsentations-Symbolleiste ausblenden) und **Strg+S** (Alle Folien anzeigen) werden von der
-gemeinsamen Tastenbelegung der Präsentation erkannt und von jedem Viewer verarbeitet.
+gemeinsamen Tastenbelegung der Präsentation erkannt und von jedem Viewer verarbeitet. Mit **Umschalt** führt der einfache Kurzbefehl nicht aus: **Strg+Umschalt+P** wählt zum Beispiel nicht den Stift aus.
 :::
 
 Der Textmarker hat keinen Tastaturkurzbefehl; verwenden Sie die Präsentations-Symbolleiste. Auch die Referentenansicht ist ein

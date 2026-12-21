@@ -409,7 +409,7 @@ Numeric collection indexes start at one.
   `MMult` returns a VBA array even of one element, and so does `Transpose` of a one-element array;
   `Transpose` of one cell or one value returns that value.
   The results are compared with `__fixtures__/excel-worksheet-functions.json`, recorded from
-  desktop Excel by `scripts/vba-worksheet-functions-fixture.ps1`: Excel evaluates the same
+  desktop Excel by `src/core/scripts/vba-worksheet-functions-fixture.ps1`: Excel evaluates the same
   function as a formula over the same data sheet (not as a `WorksheetFunction` call from VBA), so
   a formula error value stands for a raised 1004, and a function that Excel's `WorksheetFunction`
   object lacks stands for 438. The fixture holds 392 cases for all 95 functions, with `Empty` in the first and last position of each and the five

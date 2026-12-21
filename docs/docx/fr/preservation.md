@@ -38,7 +38,7 @@ La couverture de non-régression utilise un fichier de test Word natif et mis en
 
 ## Modélisé et modifiable {#modeled-and-editable}
 
-Texte et mise en forme de caractères, mise en forme de paragraphes et styles (utilisation et modifications de la mise en forme par style), listes et définitions de numérotation, sections et mise en page, en-têtes, pieds de page et notes de bas de page, champs (résultats modifiables, Mettre à jour les champs), commentaires et suivi des modifications, contrôles de contenu et champs de formulaire, tableaux (ci-dessous), liens hypertextes et signets, images, formes simples et zones de texte, SmartArt, graphiques classiques et ChartEx admis, propriétés du document, et les restrictions de modification que lit Word (la protection des formulaires est appliquée ; les autres restrictions sont conservées mais non appliquées).
+Texte et mise en forme de caractères, mise en forme de paragraphes et styles (utilisation et modifications de la mise en forme par style), listes et définitions de numérotation, sections et mise en page, en-têtes, pieds de page et notes de bas de page, champs (résultats modifiables, Mettre à jour les champs), commentaires et suivi des modifications, contrôles de contenu et champs de formulaire, tableaux (ci-dessous), liens hypertextes et signets, images, formes simples et zones de texte, SmartArt, graphiques classiques et ChartEx admis, propriétés du document, et les restrictions de modification que lit Word (la protection des formulaires, la lecture seule, les commentaires, le suivi des modifications et les restrictions de mise en forme sont appliqués).
 
 ### Tableaux {#tables}
 
@@ -84,7 +84,7 @@ Le chargement est limité à 50 Mo par paquet, 5 000 entrées et 200 Mo décompr
 
 ## Signalé au chargement, non modifié par un enregistrement {#reported-at-load-not-changed-by-a-save}
 
-`model.warnings` liste les fonctionnalités qui se chargent sans se rendre ni se modifier comme dans Word, par exemple les modèles 3D (conservés avec leur image) et les objets Office incorporés (avec leur icône si elle est disponible), les champs `HYPERLINK` complexes (conservés comme codes de champ), les modifications suivies de structure de tableau (conservées dans le XML, non dans le modèle), les puces images et une partie de la numérotation liée au style, ainsi que les restrictions de modification conservées mais non appliquées.
+`model.warnings` liste les fonctionnalités qui se chargent sans se rendre ni se modifier comme dans Word, par exemple les modèles 3D (conservés avec leur image) et les objets Office incorporés (avec leur icône si elle est disponible), les champs `HYPERLINK` complexes (conservés comme codes de champ), les modifications suivies de structure de tableau (conservées dans le XML, non dans le modèle), les puces images et une partie de la numérotation liée au style.
 
 Utilisez **Insertion > Modèles 3D** pour ajouter un GLB local autonome avec un aperçu statique et **Insertion > Objet** pour incorporer un DOCX, XLSX ou PPTX local sous forme d’icône. Le DOCX conserve les données d’origine. Word pour ordinateur permet de faire pivoter le modèle et d’activer l’objet. Le navigateur affiche l’aperçu ou un emplacement réservé, y compris pour les anciens objets OLE sans aperçu compatible.
 
