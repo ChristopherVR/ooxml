@@ -314,6 +314,23 @@ for (const list of [true, false]) {
 			await page.getByRole('button', { name: 'Align center', exact: true }).first().click();
 			await expect.poll(() => runs(page, id, 'align')).toEqual([['Item typed', 'center']]);
 		});
+
+		test('the click on another shape that ends the edit selects that shape', async ({ page }) => {
+			const id = await typeIntoBox(page, list);
+			await elementWithText(page, 'TARGET').click();
+			await expect(editor(page)).toBeHidden();
+			await expect
+				.poll(() =>
+					page.evaluate(() => {
+						const viewer = (window as unknown as ViewerWindow).__pptxViewer;
+						const [selected, ...others] = viewer.getSelectedElementIds();
+						const elements = viewer.getSlides()[0]!.elements;
+						return [elements.find((el) => el.id === selected)?.text, others.length];
+					}),
+				)
+				.toEqual(['TARGET', 0]);
+			expect(await runs(page, id, 'bold')).toEqual([['Item typed', false]]);
+		});
 	});
 }
 
@@ -424,10 +441,6 @@ test('a format held during a composition never reaches the shape selected next',
 	await expect(editor(page)).toBeHidden();
 	const selected = () =>
 		page.evaluate(() => (window as unknown as ViewerWindow).__pptxViewer.getSelectedElementIds());
-	// In the vanilla viewer the click that ends an edit does not select what it lands on.
-	if (!(await selected()).includes(other.id)) {
-		await elementWithText(page, 'TARGET').click();
-	}
 	await expect.poll(selected).toEqual([other.id]);
 	await compose('compositionend');
 	// Any call still held runs in a later task; let those go by.

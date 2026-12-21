@@ -113,6 +113,23 @@ function setup(patcher?: ReturnType<typeof createCollaborationLivePatcher>) {
 }
 
 describe('stage interactions: touch inline editing', () => {
+	it('selects what a press hit when the focus move had already ended the edit', () => {
+		const { store, interactions, el1, el2, doubleTap, editorSurface, cleanup } = setup();
+		doubleTap(el1);
+		const surface = editorSurface()!;
+		surface.append(' typed');
+		const press = pointerDown({ target: el2, pointerType: 'mouse', timeStamp: 1000 });
+		interactions.notePress(press);
+		// The capture listener that takes the focus commits the text, and the stage is drawn again.
+		surface.dispatchEvent(new FocusEvent('blur'));
+		el2.remove();
+		expect(editorSurface()).toBeNull();
+		interactions.onStagePointerDown(press);
+		expect(store.get().slides[0].elements[0]).toMatchObject({ text: 'TARGET typed' });
+		expect(store.get().selectedElementIds).toEqual(['el-2']);
+		cleanup();
+	});
+
 	it('retains accepted connected text before host veto without committing pending IME', () => {
 		const doc = new Y.Doc();
 		const factories: YjsFactories = {

@@ -706,6 +706,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		attachedWrap?.removeEventListener('pointermove', interactions.onStagePointerMove);
 		attachedWrap?.removeEventListener('dblclick', drawMode.onStageDblClick);
 		attachedRoot?.removeEventListener('keydown', onKeyDown);
+		attachedRoot?.removeEventListener('pointerdown', interactions.notePress, true);
 		attachedWrap = null;
 		attachedRoot = null;
 		overlay?.destroy();
@@ -844,6 +845,8 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 			attachedRoot = chrome.root;
 			cropMode.attach(attachedRoot);
 			chartFormatPane.attach(attachedRoot);
+			// Before image paste, whose own listener moves the focus and so ends an edit.
+			attachedRoot.addEventListener('pointerdown', interactions.notePress, true);
 			detachImagePaste = attachCanvasImagePaste(attachedRoot, attachedWrap, {
 				store,
 				getHandler: deps.getHandler,

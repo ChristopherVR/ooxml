@@ -4332,8 +4332,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       changes only the selected paragraphs or the one holding the caret.
 - [ ] **P2** A format chosen during an IME composition in a bulleted PowerPoint text box is ignored;
       in a plain text box it is applied when the composition ends.
-- [ ] **P2** In the vanilla PowerPoint viewer, the click on another shape that ends an edit with
-      newly typed text leaves nothing selected; a second click selects the shape.
+- [x] **P2** In the vanilla PowerPoint viewer, the click on another shape that ends an edit with
+      newly typed text selects that shape ("the click on another shape that ends the edit selects
+      that shape" in `e2e/pptx/inline-edit-formatting.spec.ts`).
 - [x] **P1** Insert > Text Box opens a focused, empty inline editor in all five bindings
       (`e2e/pptx/ribbon-insert-migration.spec.ts`).
 - [x] **P1** Insert > Text Box > Draw Text Box lets users drag on a slide or click to place a

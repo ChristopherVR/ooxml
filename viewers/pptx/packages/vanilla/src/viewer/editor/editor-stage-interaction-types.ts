@@ -40,6 +40,8 @@ export interface StageInteractions {
 	beginHandleGesture(kind: 'resize' | 'rotate', event: PointerEvent, handle?: ResizeHandleId): void;
 	/** Begin dragging the amber shape-adjustment (`a:avLst`) diamond. */
 	beginAdjustGesture(event: PointerEvent, descriptor: ShapeAdjustmentHandleDescriptor): void;
+	/** Note what a press hits; call it in the capture phase, before the focus moves. */
+	notePress(event: PointerEvent): void;
 	closeInline(commit: boolean): void;
 	inlineActive(): boolean;
 	/** The element whose inline text editor is open, or null. */

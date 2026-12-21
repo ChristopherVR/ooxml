@@ -263,15 +263,26 @@ export function createStageInteractions(deps: StageInteractionsDeps): StageInter
 		}
 	};
 
+	/** What a press landed on, noted before anything it does can redraw the stage. */
+	let pressed: { event: PointerEvent; id: string | null } | undefined;
+
 	return {
+		notePress(event) {
+			pressed = { event, id: resolveTopLevelElementId(event.target, deps.getStageRoot()) };
+		},
 		onStagePointerDown(event) {
 			const state = store.get();
 			if (!state.editable || state.presenting || event.button !== 0) {
 				return;
 			}
 			// Resolve the hit BEFORE committing a pending inline edit: the commit
-			// re-renders the stage synchronously, which detaches event.target.
-			const id = resolveTopLevelElementId(event.target, deps.getStageRoot());
+			// re-renders the stage synchronously, which detaches event.target. The
+			// press may have moved the focus already, and the edit ended with that.
+			const id =
+				pressed?.event === event
+					? pressed.id
+					: resolveTopLevelElementId(event.target, deps.getStageRoot());
+			pressed = undefined;
 			if (inline || tableInline) {
 				// A press outside the editing surface (the surface stops its own
 				// pointerdown) commits the pending edit so typed text is never
