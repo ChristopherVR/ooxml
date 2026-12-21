@@ -5,7 +5,7 @@
 	"description": "Files the pptx framework demos share (demos/pptx/shared, the build stamp, the collaboration relay). Each demo under demo-* is its own package; these are the packages the shared files import.",
 	"type": "module",
 	"dependencies": {
-		"lib0": "^0.2.120",
+		"lib0": "^0.2.121",
 		"ooxml-core": "workspace:*",
 		"ooxml-demo-onedrive": "workspace:*",
 		"ooxml-ui": "workspace:*",
