@@ -281,15 +281,12 @@ it('uses notes page placeholder frames from the loaded package ahead of the mast
 	const notes = await zip.file(path)!.async('string');
 	const frame = (x: number, y: number, cx: number, cy: number) =>
 		`<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm></p:spPr>`;
-	const withFrames = notes
-		.replace(/<p:spPr(?:\s*\/>|><\/p:spPr>)/u, frame(1828800, 4572000, 3657600, 1524000))
-		.replace(
-			'</p:spTree>',
-			'<p:sp><p:nvSpPr><p:cNvPr id="42" name="Slide Image"/><p:cNvSpPr/>' +
-				'<p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr>' +
-				frame(914400, 914400, 4572000, 2571750) +
-				'</p:sp></p:spTree>',
-		);
+	const frames = [
+		frame(914400, 914400, 4572000, 2571750),
+		frame(1828800, 4572000, 3657600, 1524000),
+	];
+	const withFrames = notes.replace(/<p:spPr(?:\s*\/>|><\/p:spPr>)/gu, () => frames.shift()!);
+	expect(frames).toHaveLength(0);
 	zip.file(path, withFrames);
 	const loaded = await new PptxHandler().load(await zip.generateAsync({ type: 'arraybuffer' }));
 	expect(loaded.slides[0]?.notesShapes).toEqual(

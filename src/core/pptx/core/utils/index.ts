@@ -771,3 +771,16 @@ export {
 	type SignatureState,
 	type SignatureSummary,
 } from '../../../opc/signature/state';
+export {
+	createDefaultHandoutMaster,
+	createDefaultNotesMaster,
+	type AuxiliaryMasterPage,
+} from './auxiliary-master-defaults';
+export {
+	fitSlideInFrame,
+	handoutSlideFrames,
+	notesPlaceholderFrame,
+	type HandoutSlideCount,
+	type PageFrame,
+} from './print-page-frames';
+export { printPageElements } from './print-page-elements';

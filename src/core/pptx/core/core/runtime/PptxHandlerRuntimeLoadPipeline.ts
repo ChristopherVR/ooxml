@@ -35,6 +35,26 @@ import { stampPackageFingerprint } from '../../utils/package-fingerprint';
 import { isFiniteNumber } from '../../../../units/finite';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
+	/**
+	 * Point colour and font resolution at a notes or handout master's own theme and colour map.
+	 * They are independent of every slide master: a dark deck normally still has white notes pages.
+	 * The caller puts the deck-wide state back once the part's shapes are read.
+	 */
+	protected override async applyAuxiliaryMasterThemeState(
+		path: string,
+		clrMap: Record<string, string> | undefined,
+	): Promise<void> {
+		this.applyMasterThemeState(undefined);
+		this.currentMasterClrMap = clrMap ?? null;
+		const themePath = await this.resolveThemePathForMaster(path);
+		const theme = themePath ? await this.parseThemePart(themePath) : null;
+		if (theme) {
+			this.themeColorMap = { ...theme.colorMap };
+			this.themeFontMap = { ...theme.fontMap };
+			this.themeFormatScheme = theme.formatScheme ?? this.themeFormatScheme;
+		}
+	}
+
 	protected async buildLoadData(
 		presentationState: {
 			width: number;
@@ -67,14 +87,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Preserve for automatic re-embedding during save
 		this.loadedEmbeddedFonts = embeddedFonts;
 		this.loadedEmbeddedFontList = embeddedFontList;
+		// Each parse leaves that master's own theme active for the shapes read right after it.
 		const notesMaster = await this.parseNotesMaster();
+		await this.enrichAuxiliaryMasterElements(notesMaster, 'p:notesMaster');
 		const handoutMaster = await this.parseHandoutMaster();
 		const handoutMatch =
 			presentationProperties?.printProperties?.printWhat?.match(/^handouts([123469])$/u);
 		if (handoutMaster && handoutMatch) {
 			handoutMaster.slidesPerPage = Number.parseInt(handoutMatch[1] ?? '', 10);
 		}
-		await this.enrichAuxiliaryMasterElements(notesMaster, 'p:notesMaster');
 		await this.enrichAuxiliaryMasterElements(handoutMaster, 'p:handoutMaster');
 		// Slide masters and their layouts get the same treatment: View >
 		// Slide Master renders `PptxSlideMaster.elements` /

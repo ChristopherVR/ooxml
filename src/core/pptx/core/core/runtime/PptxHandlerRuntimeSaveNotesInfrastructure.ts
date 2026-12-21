@@ -1,5 +1,11 @@
-import type { PptxSlide, XmlObject } from '../../types';
+import type { PptxNotesMaster, PptxSlide, XmlObject } from '../../types';
+import {
+	defaultAuxiliaryMasterShapes,
+	defaultNotesStyleXml,
+	type AuxiliaryMasterPage,
+} from '../../utils/auxiliary-master-defaults';
 import type { PptxSaveConstants } from '../factories';
+import { saveEnvironmentOf } from '../../../../opc/reproducible';
 import { parseRelationships, resolvePartPath } from '../../../../opc/relationships';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveViewProperties';
 
@@ -29,15 +35,18 @@ function drawingNamespace(strict: boolean): string {
 }
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
-	/** Ensure authored notes have the global notes-master OPC infrastructure. */
-	protected async ensureNotesMasterForAuthoredNotes(
+	/** Ensure authored notes, or an authored notes master, have the notes-master OPC infrastructure. */
+	protected async ensureNotesMasterInfrastructure(
 		slides: readonly PptxSlide[],
+		notesMaster: PptxNotesMaster | undefined,
 		constants: PptxSaveConstants,
 	): Promise<void> {
-		const needsNotes = slides.some(
-			(slide) =>
-				Boolean(slide.notes) || Boolean(slide.notesSegments?.some((segment) => segment.text)),
-		);
+		const needsNotes =
+			notesMaster !== undefined ||
+			slides.some(
+				(slide) =>
+					Boolean(slide.notes) || Boolean(slide.notesSegments?.some((segment) => segment.text)),
+			);
 		if (
 			!needsNotes ||
 			Object.keys(this.zip.files).some((path) =>
@@ -61,26 +70,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		const strict = constants.conformance === 'strict';
 		const masterPath = 'ppt/notesMasters/notesMaster1.xml';
-		const sourceThemePath =
-			Object.keys(this.zip.files).find((path) => /^ppt\/theme\/theme\d+\.xml$/u.test(path)) ??
-			'ppt/theme/theme1.xml';
-		// PowerPoint requires the notes master to own an independent theme part.
-		let themeIndex = 1;
-		while (this.zip.file(`ppt/theme/theme${themeIndex}.xml`)) themeIndex += 1;
-		const themePath = `ppt/theme/theme${themeIndex}.xml`;
-		const themeBytes = await this.zip.file(sourceThemePath)?.async('uint8array');
-		const theme = themeBytes ?? this.buildThemeXml(themePath, undefined);
-		if (!theme) throw new Error('Cannot create a notes theme from the presentation state');
-		this.zip.file(themePath, theme);
-		const themeRelationships = await this.zip
-			.file(`ppt/theme/_rels/${sourceThemePath.slice(sourceThemePath.lastIndexOf('/') + 1)}.rels`)
-			?.async('uint8array');
-		if (themeRelationships)
-			this.zip.file(`ppt/theme/_rels/theme${themeIndex}.xml.rels`, themeRelationships);
-		await this.addContentTypeOverride(
-			`/${themePath}`,
-			'application/vnd.openxmlformats-officedocument.theme+xml',
-		);
+		const themePath = await this.copyThemeForAuxiliaryMaster();
 		this.zip.file(masterPath, this.builder.build(this.buildDefaultNotesMaster(strict)));
 		this.zip.file(
 			'ppt/notesMasters/_rels/notesMaster1.xml.rels',
@@ -137,6 +127,44 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		await this.addContentTypeOverride(`/${masterPath}`, NOTES_MASTER_CONTENT_TYPE);
 	}
 
+	/**
+	 * Copy the deck's theme for a notes or handout master and return the new part's path.
+	 * PowerPoint requires each of these masters to own an independent theme part.
+	 */
+	protected async copyThemeForAuxiliaryMaster(): Promise<string> {
+		const sourceThemePath =
+			Object.keys(this.zip.files).find((path) => /^ppt\/theme\/theme\d+\.xml$/u.test(path)) ??
+			'ppt/theme/theme1.xml';
+		let themeIndex = 1;
+		while (this.zip.file(`ppt/theme/theme${themeIndex}.xml`)) themeIndex += 1;
+		const themePath = `ppt/theme/theme${themeIndex}.xml`;
+		const themeBytes = await this.zip.file(sourceThemePath)?.async('uint8array');
+		const theme = themeBytes ?? this.buildThemeXml(themePath, undefined);
+		if (!theme) throw new Error('Cannot create a master theme from the presentation state');
+		this.zip.file(themePath, theme);
+		const themeRelationships = await this.zip
+			.file(`ppt/theme/_rels/${sourceThemePath.slice(sourceThemePath.lastIndexOf('/') + 1)}.rels`)
+			?.async('uint8array');
+		if (themeRelationships)
+			this.zip.file(`ppt/theme/_rels/theme${themeIndex}.xml.rels`, themeRelationships);
+		await this.addContentTypeOverride(
+			`/${themePath}`,
+			'application/vnd.openxmlformats-officedocument.theme+xml',
+		);
+		return themePath;
+	}
+
+	/** The page a notes or handout master written from scratch is laid out on. */
+	protected auxiliaryMasterPage(): AuxiliaryMasterPage {
+		const presentation = this.presentationData?.['p:presentation'] as XmlObject | undefined;
+		const size = presentation?.['p:notesSz'] as XmlObject | undefined;
+		return {
+			notesWidthEmu: Number(size?.['@_cx']),
+			notesHeightEmu: Number(size?.['@_cy']),
+			now: saveEnvironmentOf(this.zip).now,
+		};
+	}
+
 	private buildDefaultNotesMaster(strict: boolean): XmlObject {
 		return {
 			'p:notesMaster': {
@@ -144,6 +172,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				'@_xmlns:r': `${relationshipBase(strict).slice(0, -1)}`,
 				'@_xmlns:p': presentationNamespace(strict),
 				'p:cSld': {
+					'p:bg': { 'p:bgRef': { '@_idx': '1001', 'a:schemeClr': { '@_val': 'bg1' } } },
 					'p:spTree': {
 						'p:nvGrpSpPr': {
 							'p:cNvPr': { '@_id': '1', '@_name': '' },
@@ -158,6 +187,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 								'a:chExt': { '@_cx': '0', '@_cy': '0' },
 							},
 						},
+						'p:sp': defaultAuxiliaryMasterShapes('notes', this.auxiliaryMasterPage()),
 					},
 				},
 				'p:clrMap': {
@@ -174,11 +204,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					'@_tx1': 'dk1',
 					'@_tx2': 'dk2',
 				},
+				'p:notesStyle': defaultNotesStyleXml(),
 			},
 		};
 	}
 
-	private async addContentTypeOverride(partName: string, contentType: string): Promise<void> {
+	protected async addContentTypeOverride(partName: string, contentType: string): Promise<void> {
 		const xml = await this.zip.file('[Content_Types].xml')?.async('string');
 		if (!xml) {
 			return;

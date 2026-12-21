@@ -271,6 +271,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		return results;
 	}
 
+	/** Resolves the part's colours and fonts through its own theme; the load pipeline implements it. */
+	protected async applyAuxiliaryMasterThemeState(
+		_path: string,
+		_clrMap: Record<string, string> | undefined,
+	): Promise<void> {}
+
 	/**
 	 * Parse the handout master from `ppt/handoutMasters/handoutMaster1.xml`.
 	 */
@@ -288,6 +294,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (!master) {
 				return undefined;
 			}
+			const clrMap = parseMasterColorMap(master['p:clrMap'] as XmlObject | undefined);
+			await this.applyAuxiliaryMasterThemeState(path, clrMap);
 
 			const bg = xmlPath(master, 'p:cSld', 'p:bg');
 			const bgColor = this.parseBackgroundColor(bg);
@@ -296,7 +304,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const placeholders = this.extractPlaceholderList(spTree);
 
 			const result: PptxHandoutMaster = { path, backgroundColor: bgColor, placeholders };
-			result.clrMap = parseMasterColorMap(master['p:clrMap'] as XmlObject | undefined);
+			result.clrMap = clrMap;
 			const hf = parseHeaderFooterFlags(master['p:hf'] as XmlObject | undefined);
 			if (hf) {
 				result.headerFooter = hf;
@@ -325,6 +333,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (!master) {
 				return undefined;
 			}
+			const clrMap = parseMasterColorMap(master['p:clrMap'] as XmlObject | undefined);
+			await this.applyAuxiliaryMasterThemeState(path, clrMap);
 
 			const bg = xmlPath(master, 'p:cSld', 'p:bg');
 			const bgColor = this.parseBackgroundColor(bg);
@@ -333,7 +343,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const placeholders = this.extractPlaceholderList(spTree);
 
 			const result: PptxNotesMaster = { path, backgroundColor: bgColor, placeholders };
-			result.clrMap = parseMasterColorMap(master['p:clrMap'] as XmlObject | undefined);
+			result.clrMap = clrMap;
 			const hf = parseHeaderFooterFlags(master['p:hf'] as XmlObject | undefined);
 			if (hf) {
 				result.headerFooter = hf;

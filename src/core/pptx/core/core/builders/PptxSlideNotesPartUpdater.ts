@@ -170,22 +170,35 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 								'a:chExt': { '@_cx': '0', '@_cy': '0' },
 							},
 						},
-						'p:sp': {
-							'p:nvSpPr': {
-								'p:cNvPr': { '@_id': '2', '@_name': 'Notes Placeholder' },
-								'p:cNvSpPr': {},
-								'p:nvPr': { 'p:ph': { '@_type': 'body', '@_idx': '1' } },
+						// The slide picture first, as PowerPoint writes it: without it the page has no slide.
+						'p:sp': [
+							{
+								'p:nvSpPr': {
+									'p:cNvPr': { '@_id': '2', '@_name': 'Slide Image Placeholder 1' },
+									'p:cNvSpPr': {
+										'a:spLocks': { '@_noGrp': '1', '@_noRot': '1', '@_noChangeAspect': '1' },
+									},
+									'p:nvPr': { 'p:ph': { '@_type': 'sldImg' } },
+								},
+								'p:spPr': {},
 							},
-							'p:spPr': {},
-							'p:txBody': {
-								'a:bodyPr': {},
-								'a:lstStyle': {},
-								'a:p': {
-									'a:r': { 'a:rPr': { '@_lang': 'en-US' }, 'a:t': notesText },
-									'a:endParaRPr': { '@_lang': 'en-US' },
+							{
+								'p:nvSpPr': {
+									'p:cNvPr': { '@_id': '3', '@_name': 'Notes Placeholder 2' },
+									'p:cNvSpPr': {},
+									'p:nvPr': { 'p:ph': { '@_type': 'body', '@_idx': '1' } },
+								},
+								'p:spPr': {},
+								'p:txBody': {
+									'a:bodyPr': {},
+									'a:lstStyle': {},
+									'a:p': {
+										'a:r': { 'a:rPr': { '@_lang': 'en-US' }, 'a:t': notesText },
+										'a:endParaRPr': { '@_lang': 'en-US' },
+									},
 								},
 							},
-						},
+						],
 					},
 				},
 				'p:clrMapOvr': { 'a:masterClrMapping': {} },

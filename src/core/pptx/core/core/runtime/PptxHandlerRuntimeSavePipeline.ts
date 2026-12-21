@@ -219,7 +219,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Reconciliation and binding can copy media, ink, chart and comment parts.
 		// Reserve their names before new elements allocate parts during this save.
 		saveSession.refreshPackageState(this.zip);
-		await this.ensureNotesMasterForAuthoredNotes(slides, saveConstants);
+		await this.ensureNotesMasterInfrastructure(slides, options?.notesMaster, saveConstants);
 		await this.ensureHandoutMasterInfrastructure(options?.handoutMaster, saveConstants);
 
 		// Process each slide (this may embed new media files that register

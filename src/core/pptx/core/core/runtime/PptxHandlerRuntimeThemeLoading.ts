@@ -1,3 +1,4 @@
+import { partRelsPath } from '../../utils/part-rels-path';
 import { copyParsedXmlWithOrder, deriveForLoad } from './load-part-reader';
 import { XmlObject } from '../../types';
 import type { PptxTheme, PptxThemeFormatScheme, PptxThemeOption } from '../../types';
@@ -44,10 +45,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return undefined;
 		}
 		const masterPath = at(masterFiles, 0).name;
-		const relsPath = masterPath.replace(
-			/ppt\/slideMasters\/(slideMaster\d+)\.xml/,
-			'ppt/slideMasters/_rels/$1.xml.rels',
-		);
+		const relsPath = partRelsPath(masterPath);
 		const relsXml = this.zip.file(relsPath);
 		if (!relsXml) {
 			return undefined;
@@ -237,10 +235,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * Returns `undefined` when the master has no theme relationship.
 	 */
 	protected async resolveThemePathForMaster(masterPath: string): Promise<string | undefined> {
-		const relsPath = masterPath.replace(
-			/ppt\/slideMasters\/(slideMaster\d+)\.xml/,
-			'ppt/slideMasters/_rels/$1.xml.rels',
-		);
+		const relsPath = partRelsPath(masterPath);
 		const relsXml = this.zip.file(relsPath);
 		if (!relsXml) {
 			return undefined;

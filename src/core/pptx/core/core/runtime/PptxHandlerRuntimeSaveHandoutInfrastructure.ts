@@ -1,4 +1,5 @@
 import type { PptxHandoutMaster, XmlObject } from '../../types';
+import { defaultAuxiliaryMasterShapes } from '../../utils/auxiliary-master-defaults';
 import type { PptxSaveConstants } from '../factories';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveNotesInfrastructure';
 
@@ -87,9 +88,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const fileName = masterPath.slice(masterPath.lastIndexOf('/') + 1);
 		const directory = masterPath.slice(0, masterPath.lastIndexOf('/'));
 		const relsPath = `${directory}/_rels/${fileName}.rels`;
-		const themePath =
-			Object.keys(this.zip.files).find((path) => /^ppt\/theme\/theme\d+\.xml$/u.test(path)) ??
-			'ppt/theme/theme1.xml';
 		const existingXml = await this.zip.file(relsPath)?.async('string');
 		if (existingXml) {
 			const data = this.parser.parse(existingXml) as XmlObject;
@@ -103,6 +101,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			while (usedIds.has(`rId${index}`)) {
 				index += 1;
 			}
+			const themePath = await this.copyThemeForAuxiliaryMaster();
 			relationships.push({
 				'@_Id': `rId${index}`,
 				'@_Type': `${relationshipBase(strict)}theme`,
@@ -113,6 +112,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			this.zip.file(relsPath, this.builder.build(data));
 			return;
 		}
+		const themePath = await this.copyThemeForAuxiliaryMaster();
 		this.zip.file(
 			relsPath,
 			this.builder.build({
@@ -167,6 +167,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				'@_xmlns:r': relationshipBase(strict).slice(0, -1),
 				'@_xmlns:p': presentationNamespace(strict),
 				'p:cSld': {
+					'p:bg': { 'p:bgRef': { '@_idx': '1001', 'a:schemeClr': { '@_val': 'bg1' } } },
 					'p:spTree': {
 						'p:nvGrpSpPr': {
 							'p:cNvPr': { '@_id': '1', '@_name': '' },
@@ -181,6 +182,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 								'a:chExt': { '@_cx': '0', '@_cy': '0' },
 							},
 						},
+						'p:sp': defaultAuxiliaryMasterShapes('handout', this.auxiliaryMasterPage()),
 					},
 				},
 				'p:clrMap': {

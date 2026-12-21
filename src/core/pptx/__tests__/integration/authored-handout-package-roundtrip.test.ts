@@ -89,7 +89,7 @@ describe('authored handout master package round-trip', () => {
 		expect(masterXml).toContain('<a:srgbClr val="DDEEFF"');
 		expect(masterXml).toContain('<p:hf hdr="0" ftr="1" dt="0" sldNum="1"');
 		expect(masterRels).toContain('/relationships/theme');
-		expect(masterRels).toContain('Target="../theme/theme1.xml"');
+		expect(masterRels).toMatch(/Target="..\/theme\/theme\d+\.xml"/u);
 		expect(presentationXml).toMatch(
 			/<p:handoutMasterIdLst><p:handoutMasterId r:id="rId\d+"><\/p:handoutMasterId><\/p:handoutMasterIdLst>/u,
 		);
