@@ -3,6 +3,7 @@
 // its real plugin set: one undo step, locks, tracked changes, protection, headers, two co-authors.
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CONTROL_EDIT_META } from 'ooxml-core/docx/ui';
 import { undo, redo } from 'prosemirror-history';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -141,6 +142,16 @@ describe('repeating section items in the editor', () => {
 		expect(unique((await xmlOf(editor)).xml)).toBe(4);
 	});
 
+	it('edits the item that was at the caret when the command was given', async () => {
+		const editor = await open(await file(section(item(p('Ada')) + item(p('Bob')))));
+		const view = viewOf(editor);
+		caretIn(view, 'Bob');
+		const done = choose(editor, 'repeating-delete');
+		// The edit reads the document's data first: the caret moves meanwhile.
+		caretIn(view, 'Ada');
+		await done;
+		expect(texts(view)).toEqual(['Ada', 'After']);
+	});
 	it('deletes an item, and gives no command for the last one', async () => {
 		const editor = await open(await file(section(item(p('Ada')) + item(p('Bob')))));
 		const view = viewOf(editor);
@@ -244,6 +255,43 @@ describe('repeating section items in the editor', () => {
 		expect(new Set(references).size).toBe(2);
 		undo(view.state, view.dispatch);
 		expect(await notes()).toHaveLength(1);
+	});
+
+	it('refuses an item whose data could not follow before it is made, also after other edits', async () => {
+		const store = '{11111111-2222-3333-4444-555555555555}';
+		const bind = `<w15:dataBinding w:xpath="/people[1]/person" w:storeItemID="${store}"/>`;
+		const editor = await open(
+			await file(sdt(`${bind}<w15:repeatingSection/>`, item(p('Ada')) + item(p('Bob'))), {
+				'customXml/item1.xml':
+					'<people xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><person xsi:type="T"/><person/></people>',
+				'customXml/itemProps1.xml': `<ds:datastoreItem ds:itemID="${store}" xmlns:ds="http://schemas.openxmlformats.org/officeDocument/2006/customXml"/>`,
+			}),
+		);
+		const view = viewOf(editor);
+		caretIn(view, 'Ada');
+		view.dispatch(view.state.tr.insertText('x'));
+		await choose(editor, 'repeating-after');
+		expect(notice(editor)).toBe('The data bound to this section cannot be kept in step.');
+		expect(texts(view)).toEqual(['xAda', 'Bob', 'After']);
+	});
+
+	it('says that an empty picture control is locked instead of asking for a file', async () => {
+		const editor = await open(await file(p('Photo: ')));
+		const view = viewOf(editor);
+		coreOf(editor).inserts.handle({ type: 'insertContentControl', value: 'picture' });
+		await vi.waitFor(() => expect(selectedPictureControl(view.state)).toBeDefined());
+		const { from, node } = view.state.selection as NodeSelection;
+		const format = JSON.parse(node.attrs.format);
+		format.contentControl.lock = 'contentLocked';
+		const locked = view.state.tr.setNodeAttribute(from, 'format', JSON.stringify(format));
+		locked.setMeta(CONTROL_EDIT_META, true);
+		view.dispatch(locked.setSelection(NodeSelection.create(locked.doc, from)));
+		expect(selectedPictureControl(view.state)?.lock).toBe('contentLocked');
+		const { inserts } = coreOf(editor);
+		const asked = vi.spyOn(inserts.changeInput, 'click').mockImplementation(() => undefined);
+		inserts.handle({ type: 'controlPicture' });
+		await vi.waitFor(() => expect(notice(editor)).toBe('Contents cannot be edited'));
+		expect(asked).not.toHaveBeenCalled();
 	});
 
 	it('fills an empty picture control without a revision, and records the next picture', async () => {
@@ -374,8 +422,8 @@ describe('repeating section items in the editor', () => {
 });
 
 describe('repeating sections with two co-authors', () => {
-	async function pair(bytes: Uint8Array) {
-		const hub = createMemoryHub();
+	async function pair(bytes: Uint8Array, online: () => boolean = () => true) {
+		const hub = createMemoryHub({ filter: online });
 		for (const name of ['Ada', 'Bob'])
 			sessions.push(
 				createCollabSession({
@@ -420,6 +468,35 @@ describe('repeating sections with two co-authors', () => {
 		caretIn(viewOf(a), 'Bob');
 		await choose(a, 'repeating-delete');
 		await vi.waitFor(() => expect(texts(viewOf(b))).not.toContain('Bob'));
+	});
+	it('gives each of two items added while apart a footnote of its own', async () => {
+		let online = true;
+		const [a, b] = await pair(
+			await file(
+				section(item(`<w:p>${run('Ada')}<w:r><w:footnoteReference w:id="1"/></w:r></w:p>`)),
+				{
+					'word/footnotes.xml': `<w:footnotes xmlns:w="${W}"><w:footnote w:id="1">${p('Foot')}</w:footnote></w:footnotes>`,
+					'word/_rels/document.xml.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/footnotes" Target="footnotes.xml"/></Relationships>`,
+				},
+			),
+			() => online,
+		);
+		online = false;
+		for (const editor of [a, b]) {
+			caretIn(viewOf(editor), 'Ada');
+			await choose(editor, 'repeating-after');
+		}
+		online = true;
+		a.resyncCollaboration();
+		b.resyncCollaboration();
+		await vi.waitFor(() => expect(viewOf(a).state.doc.eq(viewOf(b).state.doc)).toBe(true));
+		for (const editor of [a, b]) {
+			const { zip, xml } = await xmlOf(editor);
+			const references = [...xml.matchAll(/footnoteReference[^>]* w:id="(\d+)"/g)].map((m) => m[1]);
+			expect(new Set(references).size).toBe(3);
+			const notes = await zip.file('word/footnotes.xml')!.async('string');
+			expect(notes.match(/Foot</g)).toHaveLength(3);
+		}
 	});
 	it('keeps the controls around a table that an older editor wrote without them', async () => {
 		const [a, b] = await pair(await file(section(item(table(row('Cell')) + p('end')))));
@@ -537,6 +614,13 @@ it('draws the plus button only where editing buttons show, and takes it away', a
 	const button = () => container.querySelector<HTMLButtonElement>('button');
 	await vi.waitFor(() => expect(button()?.hidden).toBe(false));
 	expect(button()!.getAttribute('aria-label')).toBe('Insert Person After');
+	expect(button()!.style.left).toBe('7px');
+	// Text that runs from the right ends at its left, where the button then goes.
+	vi.spyOn(view, 'coordsAtPos').mockReturnValue({ left: 90, right: 90, top: 1, bottom: 9 });
+	// Not an inline style: the editor sees that as a change of its paragraph and draws it again.
+	vi.spyOn(window, 'getComputedStyle').mockReturnValue({ direction: 'rtl' } as CSSStyleDeclaration);
+	caretIn(view, 'Ada');
+	await vi.waitFor(() => expect(button()!.style.left).toBe('66px'));
 	button()!.click();
 	expect(add).toHaveBeenCalledOnce();
 	visible = false;

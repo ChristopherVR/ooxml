@@ -324,6 +324,7 @@ export class EditorCore {
 			view: () => this.targetView(),
 			model: () => this.model,
 			currentModel: () => currentModel(this),
+			loadedModel: () => this.loaded?.model,
 			bodyView: () => this.view,
 			recordsChanges: () => this.recordsChanges(),
 			contentWidth: () => this.contentWidth(),

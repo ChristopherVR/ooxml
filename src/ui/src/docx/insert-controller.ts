@@ -40,6 +40,7 @@ import {
 } from './picture-commands';
 import { applyPictureBulletList } from './list-commands';
 import {
+	canReplaceSelected,
 	cropPictureToAspectAt,
 	pictureOf,
 	selectedPicturePos,
@@ -72,7 +73,7 @@ import type { FormatDialog } from './font-dialog';
 import { updateBodyFields } from './body-fields';
 import { editTo, recordIncomingModel } from './apply-model';
 import { docToModel, modelToDoc } from './model-adapter';
-import { repeatingItemAt, selectedPictureControl } from './repeating-item-state';
+import { paragraphIdAt, repeatingItemAt, selectedPictureControl } from './repeating-item-state';
 import { fieldPlugins, selectedFields } from './field-commands';
 import {
 	insertTableOfContents,
@@ -85,6 +86,8 @@ export interface InsertControllerHost {
 	model(): DocumentModel;
 	/** The model with what a collaboration room changed, for a command that replaces blocks. */
 	currentModel?(): DocumentModel;
+	/** The model as the file was loaded, which knows the package it came from. */
+	loadedModel?(): DocumentModel | undefined;
 	/** The body's editor; `view` can be a header's, footer's or note's. */
 	bodyView?(): EditorView | undefined;
 	recordsChanges?(): boolean;
@@ -236,20 +239,20 @@ export class InsertController {
 			(action.type === 'insertContentControl' &&
 				(action.value === 'repeatingSection' || action.value === 'picture'))
 		) {
-			if (view?.editable)
+			if (view?.editable) {
+				const target = paragraphIdAt(view.state, view.state.selection.from);
 				void import('./repeating-sections')
 					.then((sections) =>
 						action.type === 'repeatingItem'
-							? sections.editRepeatingItem(view, this.sectionsHost(), action.key)
+							? sections.editRepeatingItem(view, this.sectionsHost(), action.key, target)
 							: action.value === 'picture'
 								? sections.insertPictureControl(view, this.sectionsHost())
 								: sections.wrapInRepeatingSection(view, this.sectionsHost()),
 					)
 					.catch((error) => this.host.reportError(error));
-		} else if (action.type === 'controlPicture') {
-			if (view?.editable && selectedPictureControl(view.state)) {
-				this.changeInput.click();
 			}
+		} else if (action.type === 'controlPicture') {
+			if (view?.editable && selectedPictureControl(view.state)) this.chooseReplacement(view);
 		} else if (action.type === 'insertContentControl') {
 			const tr = view?.editable && insertContentControl(view.state, action.value);
 			if (view && tr) view.dispatch(tr.scrollIntoView());
@@ -279,7 +282,7 @@ export class InsertController {
 			)
 				this.pictureDialog.open(selection.from);
 		} else if (action.type === 'picture' && action.key === 'changePicture') {
-			if (action.value === 'file') this.changeInput.click();
+			if (action.value === 'file') this.chooseReplacement(view);
 			else void this.changePicture();
 		} else if (action.type === 'picture' && action.key === 'compress') {
 			if (editable && view && selectedPicturePos(view.state) !== undefined)
@@ -640,6 +643,14 @@ export class InsertController {
 		}
 	}
 
+	/** Asks for the file that replaces the selected picture, unless the picture may not change. */
+	private chooseReplacement(view: EditorView | undefined): void {
+		if (!view || canReplaceSelected(view.state)) return this.changeInput.click();
+		void import('./picture-image-edit')
+			.then((edit) => edit.showRefusal(view, this.host.model().protection, this.locale))
+			.catch((error) => this.host.reportError(error));
+	}
+
 	/** Change Picture to `file`, or to the picture on the clipboard. */
 	private async changePicture(file?: File): Promise<void> {
 		// The picture selected now: the selection can move while the command loads.
@@ -673,6 +684,7 @@ export class InsertController {
 		const { host } = this;
 		return {
 			model: () => host.currentModel?.() ?? host.model(),
+			loadedModel: () => host.loadedModel?.(),
 			bodyView: () => host.bodyView?.(),
 			recordsChanges: () => host.recordsChanges?.() ?? false,
 			newMediaPartName: (contentType: string) =>
@@ -689,6 +701,7 @@ export class InsertController {
 				modelToDoc,
 				focusView,
 				repeatingItemAt,
+				paragraphIdAt,
 			},
 		};
 	}

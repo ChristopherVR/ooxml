@@ -2,7 +2,7 @@
 // the core (`setDrawingWrap`, `setPictureCrop`); this module maps them onto the image node's
 // attributes in one undoable step.
 import { closeHistory } from 'prosemirror-history';
-import { NodeSelection, type EditorState } from 'prosemirror-state';
+import { NodeSelection, type EditorState, type Transaction } from 'prosemirror-state';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import {
@@ -19,7 +19,7 @@ import {
 	type PicturePlacement,
 } from 'ooxml-core/docx';
 import type { CropInsets } from 'ooxml-core/geometry';
-import { wordYjsPluginKey } from 'ooxml-core/docx/ui';
+import { violatesControlLock, wordYjsPluginKey } from 'ooxml-core/docx/ui';
 import { schema } from './schema';
 import { patchPictureEffects, type PictureEffectPatch } from 'ooxml-core/drawingml';
 
@@ -226,4 +226,18 @@ export function selectPictureAt(view: EditorView, target: EventTarget | null): b
 	if (!(selection instanceof NodeSelection && selection.from === at))
 		view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
 	return true;
+}
+
+/** Whether the guards of the editor (protection, editable ranges, locked controls) let `tr` in. */
+export const letsThrough = (state: EditorState, tr: Transaction): boolean =>
+	!violatesControlLock(tr, state) &&
+	state.plugins.every((plugin) => plugin.spec.filterTransaction?.call(plugin, tr, state) ?? true);
+
+/** Whether the image of the selected picture may be replaced, before the user is asked for one. */
+export function canReplaceSelected(state: EditorState): boolean {
+	const pos = selectedPicturePos(state);
+	if (pos === undefined) return true;
+	const { attrs } = state.doc.nodeAt(pos)!;
+	const partName = `${attrs.partName}?`;
+	return letsThrough(state, state.tr.setNodeMarkup(pos, undefined, { ...attrs, partName }));
 }

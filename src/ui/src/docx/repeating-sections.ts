@@ -5,15 +5,17 @@
 import { type Block, type DocumentModel, type PendingMediaPart } from 'ooxml-core/docx';
 import {
 	CONTROL_EDIT_META,
+	isSharedDocument,
 	loadRepeatingSections,
 	RESTRUCTURE_TABLE_META,
+	sharedNoteId,
 	wordYjsPluginKey,
 	type SectionItemEdit,
 	type SectionItemRefusal,
 } from 'ooxml-core/docx/ui';
 import { closeHistory } from 'prosemirror-history';
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
-import { NodeSelection, Selection, TextSelection, type EditorState } from 'prosemirror-state';
+import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';
 import { showProtectionNotice } from './protection-notice';
@@ -30,10 +32,13 @@ export interface RepeatingSectionTools {
 	modelToDoc: typeof import('./model-adapter').modelToDoc;
 	focusView: typeof import('./focus-view').focusView;
 	repeatingItemAt: typeof import('./repeating-item-state').repeatingItemAt;
+	paragraphIdAt: typeof import('./repeating-item-state').paragraphIdAt;
 }
 
 export interface RepeatingSectionsHost {
 	model(): DocumentModel;
+	/** The model as the file was loaded. */
+	loadedModel?(): DocumentModel | undefined;
 	/** The body's editor, when the host has one: other views edit a story of their own. */
 	bodyView?(): EditorView | undefined;
 	/** Whether edits are recorded as tracked changes. */
@@ -63,12 +68,16 @@ function storyOf(view: EditorView, host: RepeatingSectionsHost) {
 	return { model, blocks: host.tools.docToModel(doc, { ...model, blocks: [] }).blocks, body };
 }
 
-const paragraphIdAt = (state: EditorState, pos: number): string => {
-	const at = state.doc.resolve(pos);
-	for (let depth = at.depth; depth > 0; depth--)
-		if (at.node(depth).type === schema.nodes.paragraph) return String(at.node(depth).attrs.id);
-	return '';
-};
+/** A selection in paragraph `id`, or undefined when the document no longer has it. */
+function selectionIn(doc: ProseMirrorNode, id: string): Selection | undefined {
+	let found: Selection | undefined;
+	doc.descendants((node, pos) => {
+		if (!found && node.type === schema.nodes.paragraph && node.attrs.id === id)
+			found = TextSelection.create(doc, pos + 1);
+		return !found && !node.isTextblock;
+	});
+	return found;
+}
 
 /** `node` with each copied table marked with the one its structure comes from. */
 function withSources(node: ProseMirrorNode, tables: ReadonlyMap<string, string>): ProseMirrorNode {
@@ -141,20 +150,27 @@ function show(
 	return false;
 }
 
-/** Adds an item before or after the one at the caret, or deletes it. */
+/**
+ * Adds an item before or after the one around paragraph `target`, or deletes it. The paragraph is
+ * the one at the caret when the command was given: the caret can move, and a co-author can change
+ * the document, while this module and the section's data are read.
+ */
 export async function editRepeatingItem(
 	view: EditorView,
 	host: RepeatingSectionsHost,
 	edit: SectionItemEdit,
+	target: string,
 ): Promise<boolean> {
 	const refuse = (reason: LocalizationKey) => {
 		showProtectionNotice(view, translate(host.locale, reason));
 		return false;
 	};
-	const { editSectionItem, placeholderPicture, placeholderPicturePng } =
+	const { editSectionItem, placeholderPicture, placeholderPicturePng, sectionDataLimits } =
 		await loadRepeatingSections();
+	const dataLimits = await sectionDataLimits(host.loadedModel?.() ?? host.model());
 	if (view.isDestroyed || !view.editable) return false;
-	const item = host.tools.repeatingItemAt(view.state);
+	const selection = selectionIn(view.state.doc, target);
+	const item = selection && host.tools.repeatingItemAt({ selection });
 	if (!item) return false;
 	// Word records no revision of an added or deleted item, so nobody could review or reject it.
 	if (host.recordsChanges?.()) return refuse('Turn off Track Changes to add or delete items.');
@@ -162,19 +178,15 @@ export async function editRepeatingItem(
 	const story = storyOf(view, host);
 	const partName = host.newMediaPartName('image/png');
 	const special = Object.values(story.model.footnoteSeparators ?? {});
-	const result = editSectionItem(
-		story.model,
-		story.blocks,
-		paragraphIdAt(view.state, view.state.selection.from),
-		edit,
-		{
-			body: story.body,
-			placeholderPicture: placeholderPicture(partName),
-			reservedNoteIds: special.flatMap((note) => (note ? [note.id] : [])),
-			// Two people adding an item at once must not give their paragraphs the same ids.
-			copySuffix: `-item${Math.random().toString(36).slice(2, 10)}`,
-		},
-	);
+	const result = editSectionItem(story.model, story.blocks, target, edit, {
+		body: story.body,
+		dataLimits,
+		...(isSharedDocument(view.state) && { newNoteId: sharedNoteId }),
+		placeholderPicture: placeholderPicture(partName),
+		reservedNoteIds: special.flatMap((note) => (note ? [note.id] : [])),
+		// Two people adding an item at once must not give their paragraphs the same ids.
+		copySuffix: `-item${Math.random().toString(36).slice(2, 10)}`,
+	});
 	if (!result) return false;
 	if (typeof result === 'string') return refuse(REASONS[result]);
 	const { blocks, footnotes, endnotes, focus, copiedTables } = result;
@@ -205,7 +217,7 @@ export async function wrapInRepeatingSection(
 	if (host.recordsChanges?.()) return refuse('Turn off Track Changes to insert this control.');
 	const story = storyOf(view, host);
 	const { from, to } = view.state.selection;
-	const focus = paragraphIdAt(view.state, from);
+	const focus = host.tools.paragraphIdAt(view.state, from);
 	// A cell selection starts before its first paragraph and ends after its last.
 	const ids: string[] = [];
 	view.state.doc.nodesBetween(from, Math.max(to, from + 1), (node) => {

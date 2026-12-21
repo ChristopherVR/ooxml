@@ -17,6 +17,14 @@ function chainOf(node: ProseMirrorNode): readonly ContentControl[] {
 	return own ? [...(held?.outerContentControls ?? []), own] : [];
 }
 
+/** The id of the paragraph around `pos`; empty outside one. */
+export const paragraphIdAt = (state: EditorState, pos: number): string => {
+	const at = state.doc.resolve(pos);
+	for (let depth = at.depth; depth > 0; depth--)
+		if (at.node(depth).type === schema.nodes.paragraph) return String(at.node(depth).attrs.id);
+	return '';
+};
+
 export interface RepeatingItem {
 	/** The item control's id. */
 	id: string;
@@ -33,7 +41,9 @@ export interface RepeatingItem {
 }
 
 /** The innermost repeating section item around the selection. */
-export function repeatingItemAt({ selection }: EditorState): RepeatingItem | undefined {
+export function repeatingItemAt({
+	selection,
+}: Pick<EditorState, 'selection'>): RepeatingItem | undefined {
 	const { $from } = selection;
 	for (let depth = $from.depth; depth > 0; depth--) {
 		const chain = chainOf($from.node(depth));

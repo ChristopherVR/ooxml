@@ -67,13 +67,19 @@ class RepeatingItemButton {
 		button.hidden = !this.host.visible() || !this.view.editable;
 		if (button.hidden) return;
 		try {
-			const end = this.view.coordsAtPos(Math.min(shown.end, this.view.state.doc.content.size));
+			const at = Math.min(shown.end, this.view.state.doc.content.size);
+			const end = this.view.coordsAtPos(at);
+			const { node } = this.view.domAtPos(at);
+			const text = node instanceof Element ? node : node.parentElement;
+			// Text that runs from the right ends at its left.
+			const left =
+				text && getComputedStyle(text).direction === 'rtl' ? end.left - 24 : end.right + 6;
 			const frame = this.view.dom.parentElement?.closest('.dve-canvas')?.getBoundingClientRect();
 			// Scrolled out of the document area, it must not float over the ribbon or status bar.
 			button.hidden = Boolean(
 				frame?.height && (end.bottom < frame.top || end.bottom > frame.bottom - 8),
 			);
-			button.style.left = `${Math.round(end.right + 6)}px`;
+			button.style.left = `${Math.round(Math.max(0, Math.min(left, window.innerWidth - 24)))}px`;
 			button.style.top = `${Math.round((end.top + end.bottom) / 2 - 9)}px`;
 		} catch {
 			button.hidden = true;

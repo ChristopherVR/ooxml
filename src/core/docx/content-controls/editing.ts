@@ -7,6 +7,7 @@ export type {
 	SectionItemRefusal,
 	SectionItemResult,
 } from './section-items';
+export { sectionDataLimits, type SectionDataLimits } from './section-data';
 export { insertRepeatingSection } from './wrap-section';
 export type { WrapRefusal } from './wrap-section';
 export {

@@ -1,13 +1,13 @@
 // What Change Picture and Compress Pictures share: which pictures they may give another image, and
 // where a picture is after the document moved on. Loaded with either command, not with the editor.
 import { canReplacePictureImage, pictureSourceMark } from 'ooxml-core/docx';
-import { editRestrictionOf, inlineNodeRun, violatesControlLock } from 'ooxml-core/docx/ui';
+import { editRestrictionOf, inlineNodeRun } from 'ooxml-core/docx/ui';
 import type { DocumentModel } from 'ooxml-core/docx';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import type { EditorState, Transaction } from 'prosemirror-state';
+import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { translate, type EditorLocale } from './localization';
-import { isPictureNode } from './picture-format-commands';
+import { isPictureNode, letsThrough } from './picture-format-commands';
 
 /** A picture in a document, by node and position: one node object can stand in several places. */
 export interface PictureTarget {
@@ -45,11 +45,6 @@ export const sourceAttrs = (node: ProseMirrorNode) =>
 		partName: String(node.attrs.partName),
 		...(node.attrs.sourcePartName ? { sourcePartName: String(node.attrs.sourcePartName) } : {}),
 	});
-
-/** Whether the guards of the editor (protection, editable ranges, locked controls) let `tr` in. */
-export const letsThrough = (state: EditorState, tr: Transaction): boolean =>
-	!violatesControlLock(tr, state) &&
-	state.plugins.every((plugin) => plugin.spec.filterTransaction?.call(plugin, tr, state) ?? true);
 
 /** Those of `targets` whose image the editor lets the user change, of the present document. */
 export function editableTargets(

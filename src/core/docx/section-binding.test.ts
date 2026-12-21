@@ -3,6 +3,7 @@
 // renumbers the bindings of the items after it; a deleted item takes its node with it.
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
+import { sectionDataLimits } from './content-controls/section-data';
 import { editSectionItem, type SectionItemEdit } from './content-controls/section-items';
 import { loadDocx, type DocumentModel, type Paragraph } from './index';
 import { documentParagraphs } from './cell-blocks';
@@ -122,6 +123,71 @@ describe('bound repeating sections', () => {
 		const { data, paths } = await parts(await loaded.save(loaded.model));
 		expect(data).toBe(names.map((name, i) => person(i + 1, name)).join(''));
 		expect(paths).toHaveLength(3);
+	});
+
+	it('refuses an item of nodes with an xsi:type or xsi:nil, as Word 16 does', async () => {
+		const xsi = 'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"';
+		for (const data of [
+			`<person ${xsi} xsi:type="T"><name>Ada</name></person><person><name>Bob</name></person>`,
+			`<person><name>Ada</name><note ${xsi} xsi:nil="true"/></person><person><name>Bob</name></person>`,
+		]) {
+			const loaded = await load(section(blockItems), data);
+			const dataLimits = await sectionDataLimits(loaded.model);
+			const how = (edit: SectionItemEdit) =>
+				editSectionItem(
+					loaded.model,
+					loaded.model.blocks,
+					paragraphWith(loaded.model, 'Ada').id,
+					edit,
+					{ body: true, dataLimits },
+				);
+			expect(how('after')).toBe('data');
+			expect(how('before')).toBe('data');
+			expect(how('delete')).toBeTypeOf('object');
+			await expect(loaded.save(edit(loaded.model, 'Ada', 'after'))).rejects.toThrow('xsi:type');
+			const { data: left } = await parts(await loaded.save(edit(loaded.model, 'Ada', 'delete')));
+			expect(left).toBe('<person><name>Bob</name></person>');
+		}
+	});
+
+	it('refuses any edit of items that are not one to a node', async () => {
+		const loaded = await load(section(blockItems), person(1, 'Ada'));
+		const dataLimits = await sectionDataLimits(loaded.model);
+		for (const how of ['before', 'after', 'delete'] as const)
+			expect(
+				editSectionItem(
+					loaded.model,
+					loaded.model.blocks,
+					paragraphWith(loaded.model, 'Ada').id,
+					how,
+					{ body: true, dataLimits },
+				),
+			).toBe('data');
+	});
+
+	it('keeps an edit of data every item shows when an item was added beside it', async () => {
+		const shared = (id: number) =>
+			sdt(id, `${bind('w', '/ns0:people[1]/ns0:co[1]')}<w:text/>`, r('Acme'));
+		const items = names
+			.map((name, i) => item(10 + i, p(nameControl(20 + i, i + 1, name) + shared(30 + i))))
+			.join('');
+		const people = names.map((name, i) => person(i + 1, name)).join('');
+		for (const [at, text] of [
+			[0, 'AcmeX'],
+			[1, 'AcmeX'],
+			[2, 'AcmeX'],
+			[0, ''],
+		] as const) {
+			const loaded = await load(section(items), `<co>Acme</co>${people}`);
+			const added = edit(loaded.model, 'Ada', 'after');
+			const runs = documentParagraphs(added.blocks).flatMap((block) =>
+				block.runs.filter((run) => run.text === 'Acme'),
+			);
+			expect(runs).toHaveLength(3);
+			runs[at]!.text = text;
+			const { data } = await parts(await loaded.save(added));
+			expect(data).toContain(text ? `<co>${text}</co>` : '<co/>');
+		}
 	});
 
 	it('refuses an edit it could not save, and a save the data cannot follow', async () => {

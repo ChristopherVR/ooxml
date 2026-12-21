@@ -174,10 +174,19 @@ export async function applyDataBindings(
 	const documentXml = await readDocument();
 	const before = boundTexts(base);
 	const bindings = sourceBindings(documentXml);
+	// A control that a new item copied still shows what its node held when the document was opened:
+	// that is no edit, and must not undo one made in another control that shows the same node.
+	const nodeKey = ({ storeItemId, xpath }: Binding) => `${storeItemId.toLowerCase()} ${xpath}`;
+	const shown = new Set<string>();
+	for (const [id, text] of before) {
+		const binding = bindings.get(id);
+		if (binding) shown.add(`${nodeKey(binding)} ${text}`);
+	}
 	const parsed = new Map<string, ReturnType<typeof parseXml>>();
 	for (const [id, text] of now) {
 		const binding = bindings.get(id);
-		if (!binding || before.get(id) === text || (!before.has(id) && cleared.has(id))) continue;
+		if (!binding || before.get(id) === text) continue;
+		if (!before.has(id) && (cleared.has(id) || shown.has(`${nodeKey(binding)} ${text}`))) continue;
 		const part = await findItemPart(zip, binding.storeItemId);
 		if (!part) continue;
 		const file = zip.file(part);

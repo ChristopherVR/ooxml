@@ -27,7 +27,7 @@ import {
 } from './xml';
 import type { XmlDocument, XmlElement } from './xml';
 
-interface BoundSection {
+export interface BoundSection {
 	element: XmlElement;
 	binding: Binding;
 	/** The section's item elements and the id of each (undefined without `w:id`). */
@@ -61,7 +61,7 @@ async function storyControls(zip: JSZip): Promise<XmlElement[]> {
 }
 
 /** The bound repeating sections of a part, by control id. */
-function boundSections(document: XmlDocument): Map<string, BoundSection> {
+export function boundSections(document: XmlDocument): Map<string, BoundSection> {
 	const found = new Map<string, BoundSection>();
 	for (const element of controlsOf(document)) {
 		if (kindOf(element) !== 'repeatingSection') continue;
@@ -78,13 +78,24 @@ function boundSections(document: XmlDocument): Map<string, BoundSection> {
 }
 
 /** The nodes a section repeats, and the element that holds them. */
-function sectionNodes(root: XmlElement, binding: Binding, path: BindingPath) {
+export function sectionNodes(root: XmlElement, binding: Binding, path: BindingPath) {
 	let parent: XmlElement | undefined;
 	for (const [depth, step] of path.steps.slice(0, -1).entries())
 		parent = stepInto(depth ? parent : undefined, root, step, binding)[step.index - 1];
 	const last = path.steps.at(-1)!;
 	return parent && { parent, nodes: stepInto(parent, root, last, binding) };
 }
+
+const XSI_NS = 'http://www.w3.org/2001/XMLSchema-instance';
+
+/**
+ * Whether a node or one in it has an `xsi:type` or `xsi:nil`: neither has an empty value, and Word
+ * adds no item to such a section ("Another person cannot be added to the document.").
+ */
+export const hasSchemaValues = (node: XmlElement): boolean =>
+	[node, ...Array.from(node.getElementsByTagName('*'))].some(
+		(element) => element.hasAttributeNS(XSI_NS, 'type') || element.hasAttributeNS(XSI_NS, 'nil'),
+	);
 
 /** An empty copy of a node: its elements and attributes without their values. */
 function emptyCopy(node: XmlElement): XmlElement {
@@ -172,15 +183,17 @@ export async function syncBoundSections(
 		let previous: XmlElement | undefined;
 		const anchor = template.ownerDocument.createComment('');
 		parent.insertBefore(anchor, template);
-		section.items.forEach((item, index) => {
+		for (const [index, item] of section.items.entries()) {
 			let node = nodeOf.get(item.id!);
 			if (!node) {
-				node = emptyCopy(previous ?? template);
+				const beside = previous ?? template;
+				if (hasSchemaValues(beside)) return refuse(id, 'its nodes have an xsi:type or xsi:nil');
+				node = emptyCopy(beside);
 				parent.insertBefore(node, previous ? previous.nextSibling : anchor);
 			}
 			previous = node;
 			renumber(item.element, section, path, index + 1);
-		});
+		}
 		parent.removeChild(anchor);
 		const present = new Set(now);
 		for (const [item, node] of nodeOf) if (!present.has(item)) parent.removeChild(node);

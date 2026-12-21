@@ -9,9 +9,10 @@ import { createDocument, type Block, type DocumentModel, type Note, type Table }
 import { acceptAllRevisions, listRevisions } from '../revision-commands';
 import { cleanCopy, copyableDrawings } from './clean-copy';
 import { forEachControl } from './controls';
-import { copyUnder } from './copy-under';
+import { copyUnder, freshControls } from './copy-under';
 import { resetBlocks, resetRowUnits, type ResetOptions } from './reset-item';
 import { sectionBindingState } from './section-binding-check';
+import type { SectionDataLimits } from './section-data';
 import { itemAround, type ItemPlace } from './section-place';
 import { repeatingSectionProperties } from '../content-control';
 
@@ -48,6 +49,10 @@ export interface SectionItemOptions extends ResetOptions {
 	body?: boolean;
 	/** Note ids in use beside the model's notes (separators). */
 	reservedNoteIds?: Iterable<string>;
+	/** What the sections' custom XML allows (`sectionDataLimits`). */
+	dataLimits?: SectionDataLimits;
+	/** Draws the id of a copied note, given the ones in use; the lowest free one without it. */
+	newNoteId?: (used: ReadonlySet<string>) => string;
 	/** Ends the block ids of the copy; without it one that no block of the document ends with. */
 	copySuffix?: string;
 }
@@ -117,33 +122,45 @@ function copySuffix(model: DocumentModel, blocks: readonly Block[]): string {
 	return `-item${serial}`;
 }
 
+const lowestFree = (used: ReadonlySet<string>) => {
+	let next = 1;
+	while (used.has(String(next))) next++;
+	return String(next);
+};
+
 /** Copies of notes for a new item, under ids no note has. */
-function noteCopies(model: DocumentModel, suffix: string, reserved: Iterable<string>) {
+function noteCopies(
+	model: DocumentModel,
+	suffix: string,
+	used: Set<string>,
+	{ reservedNoteIds = [], newNoteId = lowestFree }: SectionItemOptions,
+) {
 	const lists = { footnote: model.footnotes, endnote: model.endnotes };
 	const taken = new Set([
 		...[...(model.footnotes ?? []), ...(model.endnotes ?? [])].map((note) => note.id),
-		...reserved,
+		...reservedNoteIds,
 	]);
 	const changed: { footnotes?: Note[]; endnotes?: Note[] } = {};
-	const copyNote = ({ kind, id }: { kind: 'footnote' | 'endnote'; id: string }) => {
-		const source = lists[kind]?.find((note) => note.id === id);
+	const copyNote = (reference: { kind: 'footnote' | 'endnote'; id: string }) => {
+		const { kind } = reference;
+		const source = lists[kind]?.find((note) => note.id === reference.id);
 		if (!source) return undefined;
-		let next = 1;
-		while (taken.has(String(next))) next++;
-		taken.add(String(next));
+		const id = newNoteId(taken);
+		taken.add(id);
 		const rekey = (block: string) => `${block}${suffix}`;
 		const blocks = mapStoryBlocks(
 			source.blocks,
 			(paragraph) => {
-				const env = { used: new Set<string>(), rekey, copyNote: () => undefined };
+				const env = { used, rekey, copyNote: () => undefined };
 				return { ...cleanCopy(paragraph, env), id: rekey(paragraph.id) };
 			},
 			rekey,
 		);
-		const list = [...lists[kind]!, { ...source, id: String(next), blocks }];
+		const copy = { ...source, id, blocks: freshControls(blocks, { used }, () => false) };
+		const list = [...lists[kind]!, copy];
 		lists[kind] = list;
 		changed[kind === 'footnote' ? 'footnotes' : 'endnotes'] = list;
-		return String(next);
+		return id;
 	};
 	return { changed, copyNote };
 }
@@ -186,7 +203,9 @@ export function editSectionItem(
 	const { level, from, to, depth } = place;
 	const { units } = level;
 	const data = sectionBindingState(place, model, options.body === true);
-	const refused = refusalFor(place, edit, data.supported);
+	const limit = options.dataLimits?.get(place.section.id);
+	const held = limit === 'all' || (limit === 'add' && edit !== 'delete');
+	const refused = refusalFor(place, edit, data.supported && !held);
 	if (refused) return refused;
 	const copiedTables = new Map<string, string>();
 	const firstId = (list: readonly Block[]) => paragraphsIn(list)[0]?.id ?? id;
@@ -204,9 +223,10 @@ export function editSectionItem(
 	const source = accepted.length ? accepted : item;
 	const suffix = options.copySuffix ?? copySuffix(model, blocks);
 	const rekey = (key: string) => (key ? `${key}${suffix}` : key);
-	const notes = noteCopies(model, suffix, options.reservedNoteIds ?? []);
+	const used = usedControlIds(model, blocks);
+	const notes = noteCopies(model, suffix, used, options);
 	const env = {
-		used: usedControlIds(model, blocks),
+		used,
 		rekey,
 		copyNote: options.body ? notes.copyNote : () => undefined,
 	};

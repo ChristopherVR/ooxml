@@ -225,13 +225,20 @@ describe('items of a repeating section', () => {
 			) + after,
 			{
 				'word/comments.xml': `<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:comment w:id="5" w:author="A"><w:p><w:r><w:t>note</w:t></w:r></w:p></w:comment></w:comments>`,
-				'word/footnotes.xml': `<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="1"><w:p><w:r><w:t>Foot</w:t></w:r></w:p></w:footnote></w:footnotes>`,
+				'word/footnotes.xml': `<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="1"><w:p><w:r><w:t>Foot</w:t></w:r><w:sdt><w:sdtPr><w:id w:val="77"/><w:text/></w:sdtPr><w:sdtContent><w:r><w:t>in</w:t></w:r></w:sdtContent></w:sdt></w:p></w:footnote></w:footnotes>`,
 				'word/_rels/document.xml.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rels}/comments" Target="comments.xml"/><Relationship Id="rId2" Type="${rels}/footnotes" Target="footnotes.xml"/></Relationships>`,
 			},
 		);
 		expect(loaded.model.footnotes).toHaveLength(1);
 		const model = edit(loaded.model, 'Ada', 'after');
 		expect(model.footnotes?.map((note) => note.id)).toEqual(['1', '2']);
+		const controls = model.footnotes!.flatMap(({ blocks }) =>
+			blocks.flatMap((block) =>
+				block.type === 'paragraph' ? block.runs.flatMap((run) => run.contentControl?.id ?? []) : [],
+			),
+		);
+		expect(controls[0]).toBe('77');
+		expect(new Set(controls).size).toBe(2);
 		const { xml } = await saveAndReload(loaded, model);
 		expect(xml.match(/<w:bookmarkStart\b/g)).toHaveLength(1);
 		expect(xml.match(/<w:commentRangeStart\b/g)).toHaveLength(1);

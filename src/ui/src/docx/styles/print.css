@@ -223,6 +223,8 @@
 	[data-quick-access-row],
 	.dve-ribbon,
 	.dve-status,
+	.dve-paste-options,
+	.dve-repeating-add,
 	.multilingual-controls {
 		display: none !important;
 	}
