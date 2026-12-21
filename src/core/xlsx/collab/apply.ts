@@ -191,7 +191,12 @@ export function applyShared(
 		sharesSettings(shared) &&
 		applyBook(shared.book, workbook, (field) => refuse?.({ part: 'book', field }));
 	if (!structural && !sheetsTouched.size && !namesChanged && !bookChanged) return undefined;
-	const change: ExternalChange = { label, structural, cells: touched };
+	const change: ExternalChange = {
+		label,
+		structural,
+		cells: touched,
+		sheets: [...sheetsTouched],
+	};
 	const [only] = sheetsTouched;
 	if (sheetsTouched.size === 1 && only !== undefined) change.sheet = only;
 	if (!structural && ranges.length && ranges.length <= 1024) change.ranges = ranges;

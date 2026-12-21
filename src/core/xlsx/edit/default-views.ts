@@ -69,14 +69,45 @@ function rowsAsShown(sheet: Worksheet, filteredRows: ReadonlyMap<number, boolean
 		setRowFiltered(sheet, row, filteredRows.get(row) === true, filteredRows.has(row));
 }
 
-/** Shows a view again; returns false when the change made it unusable and Default stays. */
-function resume(ctx: EditContext, before: Personal, structural: boolean): boolean {
+/** Whether the view shows its rows in another order, or other rows, than it did. */
+function rowsMoved({ sheet, filteredRows, orders }: Personal): boolean {
+	const next = sheet.activeNamedView?.orders ?? [];
+	const known = orders ?? [];
+	if (
+		next.length !== known.length ||
+		next.some(({ range, sourceRows }, i) => {
+			const old = known[i]!;
+			return (
+				range.start.row !== old.range.start.row ||
+				range.start.col !== old.range.start.col ||
+				range.end.col !== old.range.end.col ||
+				sourceRows.length !== old.sourceRows.length ||
+				sourceRows.some((row, at) => row !== old.sourceRows[at])
+			);
+		})
+	)
+		return true;
+	let left = filteredRows.size;
+	for (const [row, info] of sheet.rowInfo) {
+		if (info.filteredOut === undefined) continue;
+		left--;
+		if (filteredRows.get(row) !== info.filteredOut) return true;
+	}
+	return left !== 0;
+}
+
+/**
+ * Shows a view again: `kept` as it was, `moved` with other rows or another order, `gone` when the
+ * change made it unusable and Default stays. It is evaluated again only when `reapply` is set (rows
+ * can have moved) or its own criteria changed.
+ */
+function resume(ctx: EditContext, before: Personal, reapply: boolean): 'kept' | 'moved' | 'gone' {
 	const { sheet } = before;
 	const filters = sheet.namedSheetViews?.find((view) => view.id === before.id)?.filters;
-	if (!filters) return false;
+	if (!filters) return 'gone';
 	try {
 		const defaults = captureSheetFilters(sheet);
-		if (!structural && JSON.stringify(filters) === before.shown) {
+		if (!reapply && JSON.stringify(filters) === before.shown) {
 			// As in Default, a changed value does not filter or sort the view again.
 			for (const { range } of before.orders ?? []) requirePlainCells(sheet, range);
 			stashDefaultRows(sheet);
@@ -85,7 +116,7 @@ function resume(ctx: EditContext, before: Personal, structural: boolean): boolea
 			if (before.orders) sheet.activeNamedView.orders = before.orders;
 			setSheetFilters(sheet, filters);
 			rowsAsShown(sheet, before.filteredRows);
-			return true;
+			return 'kept';
 		}
 		const index = ctx.workbook.sheets.indexOf(sheet);
 		const regions = viewSortRegions(sheet, filters);
@@ -95,17 +126,21 @@ function resume(ctx: EditContext, before: Personal, structural: boolean): boolea
 		sheet.activeNamedView = { id: before.id, defaults };
 		applyViewOrder(sheet, regions);
 		applySheetFilters(ctx.workbook, sheet, filters, (filter) => filterOptions(ctx, sheet, filter));
-		return true;
+		return rowsMoved(before) ? 'moved' : 'kept';
 	} catch {
 		leaveNamedView(sheet);
-		return false;
+		return 'gone';
 	}
 }
 
-/** Applies an external change to the Default state of every sheet, then shows the views again. */
+/**
+ * Applies an external change to the Default state of every sheet, then shows the views again. A
+ * change that failed part way reports nothing, so `moved` tells when it left other rows on screen.
+ */
 export function changeDefaultViews(
 	ctx: EditContext,
 	apply: () => ExternalChange | undefined,
+	moved?: () => void,
 ): ExternalChange | undefined {
 	const personal = inView(ctx.workbook).map((sheet): Personal => {
 		const { id, orders } = sheet.activeNamedView!;
@@ -117,17 +152,29 @@ export function changeDefaultViews(
 		return { sheet, id, shown: JSON.stringify(filters), filteredRows, orders };
 	});
 	let change: ExternalChange | undefined;
+	let failed = true;
 	try {
 		change = apply();
+		failed = false;
 	} finally {
+		// Without a change the sheets are as they were, and so are the views.
+		const reapply = failed || !!change?.structural;
+		const touched = change?.sheets && new Set(change.sheets);
+		let other = false;
 		for (const before of personal) {
-			if (!ctx.workbook.sheets.includes(before.sheet)) continue;
-			const shown = resume(ctx, before, !change || !!change.structural);
+			const index = ctx.workbook.sheets.indexOf(before.sheet);
+			if (index < 0) continue;
+			const shown = resume(ctx, before, reapply);
 			// A sorted view shows the changed cells in other rows than the change names.
-			if (change && (!shown || before.sheet.activeNamedView?.orders)) {
-				change.structural = true;
-				delete change.ranges;
-			}
+			const sorted =
+				!!change && !!before.sheet.activeNamedView?.orders && (touched?.has(index) ?? true);
+			if (shown !== 'kept' || sorted) other = true;
+		}
+		if (other && failed) moved?.();
+		else if (other) {
+			change ??= { label: 'Remote change' };
+			change.structural = true;
+			delete change.ranges;
 		}
 	}
 	return change;

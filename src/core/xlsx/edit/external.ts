@@ -13,6 +13,8 @@ export interface ExternalChange {
 	/** Rows, columns or sheets changed: views rebuild metrics and formulas recalculate fully. */
 	structural?: boolean;
 	sheet?: number;
+	/** Every sheet the change touched, when known; the views of other sheets stay as they are. */
+	sheets?: readonly number[];
 	ranges?: CellRange[];
 	/** Cells whose content changed, for incremental recalculation. */
 	cells?: { sheet: number; row: number; col: number }[];

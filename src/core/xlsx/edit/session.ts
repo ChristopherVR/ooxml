@@ -660,13 +660,21 @@ export function createEditSession(
 		},
 		applyExternal: (apply) =>
 			applyExternal({ calculator, emit, busy: () => !!open }, () => {
+				let moved = false;
 				try {
-					const change = changeDefaultViews(ctx, apply);
+					const change = changeDefaultViews(ctx, apply, () => {
+						moved = true;
+					});
 					if (change) history.afterExternal(change.structural ? undefined : change.cells);
 					return change;
 				} catch (error) {
 					// A host can report failure after it already applied part of a patch.
 					history.afterExternal();
+					arrays.clear();
+					if (moved) {
+						calculator.afterExternal(true, []);
+						emit({ kind: 'remote', label: 'Remote change', structural: true, external: true });
+					}
 					throw error;
 				} finally {
 					arrays.clear();
