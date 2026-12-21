@@ -36,6 +36,9 @@ interface Gone {
 	orphan?: boolean;
 }
 
+/** Page body versions kept: each may name its relationships in full, and a peer can send many. */
+const MAX_VERSIONS = 200;
+
 const ownerOf = (cell: string): string => cell.split('/', 2).join('/');
 
 export class RoomMemory {
@@ -78,6 +81,7 @@ export class RoomMemory {
 			if (body?.rels !== undefined) {
 				const versions = this.bodies.get(key) ?? [];
 				if (!versions.some((v) => v.rels === body.rels && v.b === body.b)) versions.push(body);
+				if (versions.length > MAX_VERSIONS) versions.shift();
 				this.bodies.set(key, versions);
 			}
 			const shape = kind === 'shapes' ? shapeEntry(value) : undefined;

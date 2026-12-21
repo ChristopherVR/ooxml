@@ -4,7 +4,8 @@
 //   - a shape keeps the page and group it is in (a removal by an edit leaves a tombstone, which
 //     still wins) and the master it is an instance of;
 //   - a shape that lost both position and size with an undo of its creation goes whole;
-//   - a group whose members are all in other groups (two people grouped the same shapes) goes;
+//   - a group whose members are all elsewhere (two people grouped the same shapes) goes, unless
+//     it draws something of its own;
 //   - a relationship id a shape names is in its page's relationships and means the part its author
 //     meant, and the pictures those relationships name are there;
 //   - the document names the list of masters while there are masters.
@@ -72,6 +73,15 @@ function pageShapes(shared: SharedDrawing): Map<string, ShapeEntry> {
 	return out;
 }
 
+const OWN_CONTENT = /^(?:s\/Geometry\b|x\/(?:Text|ForeignData)#)/;
+/** Whether a shape has text, geometry or a picture of its own; an instance may inherit them. */
+function drawsItself(shared: SharedDrawing, full: string, entry: ShapeEntry): boolean {
+	if (/\sMaster(?:Shape)?\s*=/.test(entry.open)) return true;
+	for (const key of shared.cells.keys())
+		if (key.startsWith(`${full}/`) && OWN_CONTENT.test(key.slice(full.length + 1))) return true;
+	return false;
+}
+
 function repairShapes(shared: SharedDrawing, memory: RoomMemory): boolean {
 	let changed = false;
 	const shapes = pageShapes(shared);
@@ -79,6 +89,8 @@ function repairShapes(shared: SharedDrawing, memory: RoomMemory): boolean {
 	for (const [full, { parent }] of shapes)
 		if (parent !== undefined) parents.add(`${scopeOf(full)}/${parent}`);
 	for (const [full, { open }] of shapes) {
+		// A member of an instance inherits every cell it lacks.
+		if (attrOf(open, 'MasterShape') !== undefined) continue;
 		const [pin, width] = ['PinX', 'Width'].map((n) => memory.at('cells', `${full}/c/${n}`));
 		// An instance may well have no size of its own.
 		const lost = pin ?? (attrOf(open, 'Master') === undefined ? width : undefined);
@@ -88,8 +100,10 @@ function repairShapes(shared: SharedDrawing, memory: RoomMemory): boolean {
 		changed = true;
 	}
 	for (const [group, members] of memory.members) {
-		if (parents.has(group) || !shapes.has(group)) continue;
+		const entry = shapes.get(group);
+		if (parents.has(group) || !entry) continue;
 		if (![...members].some((full) => shapes.has(full))) continue;
+		if (drawsItself(shared, group, entry)) continue;
 		dropShape(shared, group);
 		changed = true;
 	}
@@ -193,7 +207,9 @@ function repairMasterList(shared: SharedDrawing, memory: RoomMemory): void {
 /** Applies every rule to `shared`. Run it inside one transaction. */
 export function repairDrawing(shared: SharedDrawing, memory: RoomMemory): void {
 	// What comes back can rely on something else in turn (a shape in a group on a page).
-	for (let n = 0; n < 20 && repairShapes(shared, memory); n++);
+	// A pass puts back one master at most, so many removed at once need as many passes.
+	const passes = 20 + [...memory.missing('masters')].length;
+	for (let n = 0; n < passes && repairShapes(shared, memory); n++);
 	repairPictures(shared, memory, pageShapes(shared));
 	repairMasterList(shared, memory);
 	// A page that was empty when its part was written has no list to put shapes in.

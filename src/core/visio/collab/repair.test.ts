@@ -210,3 +210,97 @@ it('does not undo an earlier edit when the last one has nothing left to undo', a
 	expect(await undo(a)).toBe(true);
 	expect((await everyone()).shapes.get('1')!.pin).not.toBe(before.shapes.get('1')!.pin);
 });
+
+/** Rewrites the text of the first page that has shapes. */
+const rewrite =
+	(change: (xml: string) => string): Extract<Change, (zip: never) => unknown> =>
+	async (zip) => {
+		for (const file of zip.file(/^visio\/pages\/page\d+\.xml$/)) {
+			const xml = await file.async('string');
+			if (!xml.includes('<Shape ')) continue;
+			const next = change(xml);
+			if (next === xml) throw new Error('Nothing changed.');
+			zip.file(file.name, next);
+			return;
+		}
+	};
+const pageText = async (peer: LinkedPeer): Promise<string> => {
+	let text = '';
+	await peer.side.patch((zip) =>
+		rewrite((xml) => {
+			text = xml;
+			return `${xml} `;
+		})(zip),
+	);
+	return text;
+};
+
+it('keeps a group with text of its own when its last member moves out', async () => {
+	const [a, b] = (await open()) as [LinkedPeer, LinkedPeer];
+	const member =
+		'<Shape ID="21" Type="Shape"><Cell N="PinX" V="1"/><Cell N="Width" V="1"/></Shape>';
+	await edit(
+		a,
+		put(
+			`<Shape ID="20" Type="Group"><Cell N="PinX" V="4"/><Cell N="Width" V="2"/><Text>Mine</Text><Shapes>${member}</Shapes></Shape>`,
+		),
+	);
+	await edit(
+		b,
+		rewrite((xml) => xml.replace(`<Shapes>${member}</Shapes></Shape>`, `</Shape>${member}`)),
+	);
+	for (const peer of room!.peers)
+		expect((await facts(peer.side.bytes)).shapes.has('20')).toBe(true);
+	expect(await pageText(a)).toContain('Mine');
+});
+
+it('keeps a member of an instance that goes back to its master position and size', async () => {
+	const [a, b] = (await open()) as [LinkedPeer, LinkedPeer];
+	await edit(a, master('2'));
+	const own = '<Cell N="PinX" V="1"/><Cell N="Width" V="1"/>';
+	await edit(
+		a,
+		put(
+			`<Shape ID="20" Type="Group" Master="2"><Cell N="PinX" V="4"/><Shapes><Shape ID="21" Type="Shape" MasterShape="5">${own}<Text>Kept</Text></Shape></Shapes></Shape>`,
+		),
+	);
+	await edit(
+		b,
+		rewrite((xml) => xml.replace(own, '')),
+	);
+	await edit(a, put('<Shape ID="30"><Cell N="PinX" V="2"/></Shape>'));
+	for (const peer of room!.peers)
+		expect((await facts(peer.side.bytes)).shapes.has('21')).toBe(true);
+});
+
+it('puts back every master still used, however many one step removed', async () => {
+	const [a, b] = (await open()) as [LinkedPeer, LinkedPeer];
+	const ids = Array.from({ length: 30 }, (_, i) => String(i + 2));
+	await edit(a, async (zip) => {
+		for (const id of ids)
+			await addMaster(zip, { id, unique: `{${id}}`, shapes: masterShape('5', 1) });
+	});
+	await room!.apart('offline', async () => {
+		await room!.replay(a, 'undo');
+		await room!.edit(
+			b,
+			put(
+				ids
+					.map((id) => `<Shape ID="${+id + 50}" Master="${id}"><Cell N="PinX" V="2"/></Shape>`)
+					.join(''),
+			),
+		);
+	});
+	expect((await everyone()).masters.size).toBe(30);
+});
+
+it('keeps what a collaborator wrote over an edit when that edit is undone', async () => {
+	const [a, b] = (await open()) as [LinkedPeer, LinkedPeer];
+	await edit(a, [move('1', 7)]);
+	await edit(b, [move('1', 9)]);
+	await undo(a);
+	expect((await everyone()).shapes.get('1')!.pin).toContain('9');
+	await undo(b);
+	const pin = (await everyone()).shapes.get('1')!.pin;
+	expect(pin).not.toContain('9');
+});
