@@ -285,6 +285,157 @@ describe('rebaseSlides in tables and charts', () => {
 	});
 });
 
+describe('rebaseSlides when columns came or went', () => {
+	type Cells = string[][];
+	interface Data {
+		columnWidths?: number[];
+		rows?: { cells: { text: string }[] }[];
+		categories?: string[];
+		series?: { values: number[]; dataPoints?: { idx: number; fill: string }[] }[];
+	}
+	const table = (rows: Cells, widths = rows[0]!.map(() => 1 / rows[0]!.length)) => ({
+		tableData: {
+			columnWidths: widths,
+			rows: rows.map((row) => ({ height: 20, cells: row.map((text) => ({ text })) })),
+		},
+	});
+	const mergeData = (key: 'tableData' | 'chartData', ...versions: object[]): Data => {
+		const [base, local, room] = versions.map((data) => [slide('p', [shape('t', { ...data })])]);
+		const [element] = rebaseSlides(base!, local!, room!)[0]!.elements;
+		return (element as unknown as Record<string, Data>)[key]!;
+	};
+	const both = (base: Cells, changed: Cells, typedIn: Cells): Cells[] =>
+		[
+			[changed, typedIn],
+			[typedIn, changed],
+		].map(([local, room]) => {
+			const merged = mergeData('tableData', table(base), table(local!), table(room!));
+			expect(merged.columnWidths).toHaveLength(merged.rows![0]!.cells.length);
+			return merged.rows!.map((row) => row.cells.map((cell) => cell.text));
+		});
+	const heads = ['A', 'B', 'C'];
+	const blank = ['', '', ''];
+
+	it.each<[string, Cells, Cells, Cells, Cells]>([
+		[
+			'a column in the middle',
+			[heads, blank],
+			[
+				['A', 'N', 'B', 'C'],
+				['', '', '', ''],
+			],
+			[heads, ['', 'x', '']],
+			[
+				['A', 'N', 'B', 'C'],
+				['', '', 'x', ''],
+			],
+		],
+		[
+			'two columns apart',
+			[heads, blank],
+			[
+				['A', 'N', 'B', 'M', 'C'],
+				['', '', '', '', ''],
+			],
+			[heads, ['', 'x', 'y']],
+			[
+				['A', 'N', 'B', 'M', 'C'],
+				['', '', 'x', '', 'y'],
+			],
+		],
+		[
+			'a column taken out',
+			[heads, blank, blank],
+			[
+				['B', 'C'],
+				['', ''],
+				['', ''],
+			],
+			[heads, ['', 'x', ''], ['', '', 'y']],
+			[
+				['B', 'C'],
+				['x', ''],
+				['', 'y'],
+			],
+		],
+		[
+			'a column and a row at once',
+			[heads, ['1', '', ''], ['2', '', '']],
+			[
+				['A', 'N', 'B', 'C'],
+				['0', '', '', ''],
+				['1', '', '', ''],
+				['2', '', '', ''],
+			],
+			[heads, ['1', '', ''], ['2', 'x', '']],
+			[
+				['A', 'N', 'B', 'C'],
+				['0', '', '', ''],
+				['1', '', '', ''],
+				['2', '', 'x', ''],
+			],
+		],
+	])('keeps a cell under its heading: %s', (_name, base, changed, typedIn, expected) => {
+		expect(both(base, changed, typedIn)).toStrictEqual([expected, expected]);
+	});
+
+	it('keeps what someone typed in a blank table when a blank column comes or goes', () => {
+		const rows = both([blank], [['', '', '', '']], [['', 'x', '']]);
+		expect(rows.map((row) => row[0]!.join(''))).toStrictEqual(['x', 'x']);
+		const fewer = both([blank], [['', '']], [['', 'x', '']]);
+		expect(fewer.map((row) => row[0]!.join(''))).toStrictEqual(['x', 'x']);
+	});
+
+	it('keeps the local table when a changed cell could belong to either of two columns', () => {
+		const changed = [['A', 'P', 'Q', 'C']];
+		const typedIn = [['A', 'B by them', 'C']];
+		expect(both([heads], changed, typedIn)).toStrictEqual([changed, typedIn]);
+	});
+
+	it('keeps widths that two people changed adding up to the table', () => {
+		const merged = mergeData(
+			'tableData',
+			table([heads]),
+			table([['A', 'N', 'B', 'C']], [1 / 3, 1 / 6, 1 / 6, 1 / 3]),
+			table([heads], [0.2, 0.2, 0.6]),
+		);
+		expect(merged.columnWidths!.reduce((sum, width) => sum + width, 0)).toBeCloseTo(1);
+	});
+
+	const chart = (categories: string[], values: number[], points?: number[]) => ({
+		chartData: {
+			categories,
+			series: [
+				{
+					name: 'S',
+					values,
+					...(points ? { dataPoints: points.map((idx) => ({ idx, fill: 'red' })) } : {}),
+				},
+			],
+		},
+	});
+
+	it('keeps chart values and point formats with their category', () => {
+		const base = chart(['a', 'b', 'c'], [0, 0, 0]);
+		const typedIn = chart(['a', 'b', 'c'], [0, 7, 0], [1]);
+		const added = chart(['a', 'n', 'b', 'c'], [0, 0, 0, 0]);
+		const removed = chart(['b', 'c'], [0, 0]);
+		for (const [changed, values, idx] of [
+			[added, [0, 0, 7, 0], 2],
+			[removed, [7, 0], 0],
+		] as const) {
+			for (const [local, room] of [
+				[changed, typedIn],
+				[typedIn, changed],
+			]) {
+				const merged = mergeData('chartData', base, local!, room!);
+				expect(merged.categories).toStrictEqual(changed.chartData.categories);
+				expect(merged.series).toMatchObject([{ values, dataPoints: [{ idx, fill: 'red' }] }]);
+			}
+		}
+	});
+});
+
 describe('rebaseSlides in numbered lists', () => {
 	const list = (...items: string[]) => {
 		const textSegments = items.flatMap((text, index) => [

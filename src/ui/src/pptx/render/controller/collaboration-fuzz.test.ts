@@ -17,6 +17,7 @@ describe('three people edit one deck', () => {
 		['edits', { serial: true }],
 		['edits and moves', { serial: true, moves: true }],
 		['edits, moves and grouping', { serial: true, moves: true, group: true }],
+		['edits, columns and categories', { serial: true, columns: true }],
 	])('nobody loses anything when the latest room state is known: %s', (_name, mix) => {
 		expect(failures(mix, 'all')).toStrictEqual([]);
 	});
@@ -24,6 +25,7 @@ describe('three people edit one deck', () => {
 	it.each<[string, Mix]>([
 		['edits', {}],
 		['edits with undo', { undo: true }],
+		['edits, columns and categories with undo', { columns: true, undo: true }],
 		['edits and moves with undo', { moves: true, undo: true }],
 	])('everyone ends up with one deck, with nothing twice: %s', (_name, mix) => {
 		expect(failures(mix, 'bad')).toStrictEqual([]);

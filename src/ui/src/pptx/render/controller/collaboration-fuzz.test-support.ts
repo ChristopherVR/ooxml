@@ -44,6 +44,8 @@ export interface Mix {
 	ordered?: boolean;
 	moves?: boolean;
 	group?: boolean;
+	/** Columns and categories come and go. */
+	columns?: boolean;
 	undo?: boolean;
 	steps?: number;
 }
@@ -97,8 +99,12 @@ const page = (id: string): Page => ({
 			type: 'table',
 			x: 0,
 			tableData: {
-				columnWidths: [0.3, 0.3, 0.4],
-				rows: [0, 1, 2].map(() => ({ cells: [0, 1, 2].map(() => ({ text: '' })) })),
+				columnWidths: [0.25, 0.25, 0.5],
+				// The headings and names say which column a cell belongs to, whatever comes beside it.
+				rows: [
+					{ cells: ['0', '1', '2'].map((text) => ({ text })) },
+					...[1, 2, 3].map(() => ({ cells: [0, 1, 2].map(() => ({ text: '' })) })),
+				],
 			},
 		},
 		{
@@ -107,12 +113,27 @@ const page = (id: string): Page => ({
 			x: 0,
 			chartData: {
 				title: '',
-				categories: ['q', 'r', 's'],
+				categories: ['0', '1', '2'],
 				series: [{ name: 'S', values: [0, 0, 0] }],
 			},
 		},
 	],
 });
+
+/** Puts a new item in a random place, or takes out one that was put in before. */
+function changeItems(
+	names: readonly string[],
+	value: number,
+	below: (count: number) => number,
+	splice: (at: number, remove: number, added: string[]) => void,
+): void {
+	const extra = names.findIndex((name) => name.startsWith('new'));
+	if (extra >= 0 && below(2) === 0) {
+		splice(extra, 1, []);
+	} else {
+		splice(below(names.length + 1), 0, [`new${value}`]);
+	}
+}
 
 /** Every shape of a slide by id, in and out of groups. */
 const shapesOf = (items: readonly Shape[]): Shape[] =>
@@ -228,31 +249,59 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 		if (pick < 0.3) {
 			const { tableData, chartData } = shape;
 			if (tableData) {
-				if (random() < 0.3) {
+				const heads = tableData.rows[0]!.cells.map((cell) => cell.text);
+				const kind = random();
+				if (kind < 0.3 && !mix.columns) {
 					const text = `row${person.index}.${value}`;
-					tableData.rows.push({ cells: [{ text }, { text: '' }, { text: '' }] });
+					tableData.rows.push({
+						cells: heads.map((_head, column) => ({ text: column === 0 ? text : '' })),
+					});
 					want(`${key} ${text}`, slide.id, shape.id, (now) =>
-						now.tableData!.rows.some((row) => row.cells[0]!.text === text),
+						now.tableData!.rows.some((row) => row.cells.some((cell) => cell.text === text)),
 					);
+				} else if (kind < 0.3) {
+					// Only one person changes the columns: two who do keep one of the tables.
+					if (person.index === 0) {
+						changeItems(heads, value, below, (at, remove, added) => {
+							tableData.columnWidths.splice(at, remove, ...added.map(() => 0.25));
+							tableData.rows.forEach((row, index) =>
+								row.cells.splice(
+									at,
+									remove,
+									...added.map((text) => ({ text: index === 0 ? text : '' })),
+								),
+							);
+						});
+					}
 				} else {
-					const row = below(3);
+					const row = 1 + below(3);
 					// Three columns, one for each person.
-					tableData.rows[row]!.cells[person.index]!.text = `c${value}`;
-					want(
-						`${key} cell ${row}.${person.index}`,
-						slide.id,
-						shape.id,
-						(now) => now.tableData!.rows[row]!.cells[person.index]!.text === `c${value}`,
-					);
+					const column = heads.indexOf(String(person.index));
+					tableData.rows[row]!.cells[column]!.text = `c${value}`;
+					want(`${key} cell ${row}.${person.index}`, slide.id, shape.id, ({ tableData: now }) => {
+						const place = now!.rows[0]!.cells.findIndex(
+							(cell) => cell.text === String(person.index),
+						);
+						return now!.rows[row]!.cells[place]!.text === `c${value}`;
+					});
 				}
 			} else if (chartData) {
-				chartData.series[0]!.values[person.index] = value;
-				want(
-					`${key} value ${person.index}`,
-					slide.id,
-					shape.id,
-					(now) => now.chartData!.series[0]!.values[person.index] === value,
-				);
+				const { categories, series } = chartData;
+				if (mix.columns && person.index === 0 && random() < 0.4) {
+					changeItems(categories, value, below, (at, remove, added) => {
+						categories.splice(at, remove, ...added);
+						series[0]!.values.splice(at, remove, ...added.map(() => 0));
+					});
+				} else {
+					series[0]!.values[categories.indexOf(String(person.index))] = value;
+					want(
+						`${key} value ${person.index}`,
+						slide.id,
+						shape.id,
+						({ chartData: now }) =>
+							now!.series[0]!.values[now!.categories.indexOf(String(person.index))] === value,
+					);
+				}
 			} else if (shape.text !== undefined) {
 				const token = `<${person.index}:${value}>`;
 				const at = [0, /^[^<]*/u.exec(shape.text)![0].length, shape.text.length][person.index]!;

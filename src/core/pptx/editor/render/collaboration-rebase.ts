@@ -24,7 +24,8 @@ import { deepEqual } from '../../../opc/model-equality';
 import type { PptxSlide, TextSegment } from '../../index';
 import type { Carry, Item } from './collaboration-rebase-groups';
 import { rebaseGroups } from './collaboration-rebase-groups';
-import { gridConflict, rebaseSequence } from './collaboration-rebase-sequence';
+import { rebaseGrid } from './collaboration-rebase-grid';
+import { rebaseSequence } from './collaboration-rebase-sequence';
 import { rebaseTextSegments } from './collaboration-rebase-text';
 import { inlineListBodyText } from './inline-list-body';
 
@@ -130,13 +131,15 @@ function rebaseValue(
 			? rebaseElements(base, local, room)
 			: rebaseList(base, local, room, key === 'children' ? carry : undefined);
 	}
-	// Rows and columns, or series and categories, changed by both: they only fit as a whole.
-	if ((key === 'tableData' || key === 'chartData') && gridConflict(key, base, local, room)) {
-		return local;
+	const merge = (old: unknown, own: unknown, item: unknown): unknown =>
+		rebaseValue('', old, own, item);
+	const grid = rebaseGrid(key, [base, local, room], merge, (old, own, item, lists) =>
+		rebaseRecord(old, own, item, undefined, lists),
+	);
+	if (grid) {
+		return grid === 'conflict' ? local : grid;
 	}
 	if (Array.isArray(base) && Array.isArray(local) && Array.isArray(room)) {
-		const merge = (old: unknown, own: unknown, item: unknown): unknown =>
-			rebaseValue('', old, own, item);
 		return rebaseSequence(base, local, room, merge);
 	}
 	return isRecord(base) && isRecord(local) && isRecord(room)
@@ -144,14 +147,16 @@ function rebaseValue(
 		: local;
 }
 
-function rebaseRecord(base: Rec, local: Rec, room: Rec, carry?: Carry): Rec {
-	if (local === base) {
+/** With `merged`, the fields it holds are merged already. */
+function rebaseRecord(base: Rec, local: Rec, room: Rec, carry?: Carry, merged: Rec = {}): Rec {
+	if (local === base && Object.keys(merged).length === 0) {
 		return room;
 	}
 	const result: Rec = { ...room };
 	let changed = false;
-	for (const key of new Set([...Object.keys(base), ...Object.keys(local)])) {
-		const value = rebaseValue(key, base[key], local[key], room[key], carry);
+	for (const key of new Set([base, local, merged].flatMap((item) => Object.keys(item)))) {
+		const value =
+			key in merged ? merged[key] : rebaseValue(key, base[key], local[key], room[key], carry);
 		if (value === room[key]) {
 			continue;
 		}

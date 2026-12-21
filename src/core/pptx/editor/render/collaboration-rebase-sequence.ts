@@ -1,6 +1,7 @@
 /**
  * collaboration-rebase-sequence.ts: merge two versions of a list whose items have no id, such as
- * table rows and cells or chart values (see collaboration-rebase.ts).
+ * table rows or chart series (see collaboration-rebase.ts). Rows and columns that change together are
+ * in collaboration-rebase-grid.ts.
  */
 import { deepEqual } from '../../../opc/model-equality';
 
@@ -64,21 +65,4 @@ export function rebaseSequence(
 		}
 	}
 	return result;
-}
-
-const sizeOf = (list: unknown): number => (Array.isArray(list) ? list.length : 0);
-
-/**
- * Whether a table's rows and columns (a chart's series and categories) were changed in ways that
- * cannot be put together: every row must keep as many cells as there are columns.
- */
-export function gridConflict(key: string, base: unknown, local: unknown, room: unknown): boolean {
-	const [columns, rows] = key === 'tableData' ? ['columnWidths', 'rows'] : ['categories', 'series'];
-	const changed = (value: unknown, field: string): boolean =>
-		sizeOf((value as Record<string, unknown> | undefined)?.[field]) !==
-		sizeOf((base as Record<string, unknown> | undefined)?.[field]);
-	return (
-		(changed(local, columns) && (changed(room, columns) || changed(room, rows))) ||
-		(changed(room, columns) && changed(local, rows))
-	);
 }
