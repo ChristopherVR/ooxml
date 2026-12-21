@@ -64,6 +64,31 @@ it('loads on demand, shows formulas and values, and types over a cell', async ()
 	expect(view.pane()).toBeNull();
 });
 
+it('keeps what is being typed when the drawing changes meanwhile', async () => {
+	const view = await setup();
+	view.controller.selectShape({ id: '1', name: 'Shape 1' });
+	await view.show('shape');
+	const field = view.input('LocPinX')!;
+	field.focus();
+	field.value = 'Width*0.2';
+	field.setSelectionRange(2, 5);
+	// Another edit, such as a collaborator's, reaches the drawing.
+	await view.controller.applyEdits([{ type: 'move-shape', pageId: '0', shapeId: '1', x: 5, y: 5 }]);
+	view.commands.render(view.controller.state);
+	await vi.waitFor(() => expect(view.input('PinX')!.value).toMatch(/^5/));
+	const again = view.input('LocPinX')!;
+	expect(again).not.toBe(field);
+	expect(view.root.activeElement).toBe(again);
+	expect(again.value).toBe('Width*0.2');
+	expect([again.selectionStart, again.selectionEnd]).toEqual([2, 5]);
+	again.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+	await vi.waitFor(() => expect(view.feedback.at(-1)).toBe('Changed LocPinX.'));
+	view.commands.render(view.controller.state);
+	await vi.waitFor(() => expect(view.input('LocPinX')!.value).toBe('Width*0.2'));
+	expect(view.input('LocPinX')!.dataset.local).toBe('');
+	view.dispose();
+});
+
 it('says why a formula is refused and puts the cell back', async () => {
 	const view = await setup();
 	view.controller.selectShape({ id: '1', name: 'Shape 1' });

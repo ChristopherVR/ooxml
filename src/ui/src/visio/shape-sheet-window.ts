@@ -39,6 +39,7 @@ export class ShapeSheetWindow {
 	#editable = false;
 	#locale: VisioLocale = 'en';
 	#request = 0;
+	#drawing = false;
 	/** Sections the reader opened or closed, by key. */
 	readonly #toggled = new Map<string, boolean>();
 
@@ -174,6 +175,16 @@ export class ShapeSheetWindow {
 		const t = this.#t;
 		const active = this.root.activeElement as HTMLElement | null;
 		const focused = this.host.contains(active) ? active?.dataset.cell : undefined;
+		// Text being typed outlives a change of the drawing: `defaultValue` is what the cell showed.
+		const typed =
+			focused !== undefined &&
+			active instanceof HTMLInputElement &&
+			!active.readOnly &&
+			active.value !== active.defaultValue
+				? { value: active.value, selection: [active.selectionStart, active.selectionEnd] as const }
+				: undefined;
+		const section = typed && active?.closest('details')?.dataset.section;
+		if (section !== undefined) this.#toggled.set(section, true);
 		const scroll = this.host.scrollTop;
 		this.host.setAttribute('aria-label', t('ShapeSheet'));
 		this.#title.textContent = `${t('ShapeSheet')}: ${this.#name()}`;
@@ -189,6 +200,7 @@ export class ShapeSheetWindow {
 					? t('Read only: shapes inside a group cannot be changed here.')
 					: t('Read only.');
 		let budget = OPEN_CELLS;
+		this.#drawing = true;
 		this.#body.replaceChildren(
 			...(this.#sheet?.sections ?? []).map((section, index) => {
 				const count = cellCount(section);
@@ -197,8 +209,13 @@ export class ShapeSheetWindow {
 				return this.#section(section, sectionKey(section, index), open);
 			}),
 		);
+		this.#drawing = false;
 		this.host.scrollTop = scroll;
-		if (focused !== undefined) this.#input(focused)?.focus();
+		const input = focused === undefined ? undefined : this.#input(focused);
+		input?.focus();
+		if (!input || !typed || input.readOnly) return;
+		input.value = typed.value;
+		input.setSelectionRange(...typed.selection);
 	}
 	#input(reference: string): HTMLInputElement | undefined {
 		return [...this.#body.querySelectorAll('input')].find(
@@ -216,6 +233,7 @@ export class ShapeSheetWindow {
 		const fill = () => {
 			if (details.childElementCount === 1) details.append(this.#table(section, summary));
 		};
+		details.dataset.section = key;
 		details.open = open;
 		if (open) fill();
 		summary.addEventListener('click', () => {
@@ -259,7 +277,7 @@ export class ShapeSheetWindow {
 		input.autocomplete = 'off';
 		input.maxLength = 4096;
 		input.dataset.cell = cell.reference;
-		input.value = shown;
+		input.defaultValue = shown;
 		input.title = shown;
 		input.readOnly = !formulas || !this.#editable;
 		input.setAttribute('aria-label', cell.reference);
@@ -270,7 +288,8 @@ export class ShapeSheetWindow {
 		}
 		if (cell.error !== undefined) input.dataset.error = '';
 		const commit = () => {
-			if (input.readOnly || input.value === shown) return;
+			// A field that a redraw removes was not left by its reader.
+			if (this.#drawing || input.readOnly || input.value === shown) return;
 			this.#commit(cell.reference, input, shown);
 		};
 		input.addEventListener('change', commit);
@@ -310,6 +329,7 @@ export class ShapeSheetWindow {
 							formula,
 						},
 					]);
+					input.defaultValue = formula;
 				} catch (error) {
 					input.value = shown;
 					this.#message.textContent = `${reference}: ${editErrorMessage(error)}`;
