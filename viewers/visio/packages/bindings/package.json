@@ -30,7 +30,7 @@
 		"@angular/core": "^22.3.4",
 		"@angular/platform-browser": "^22.3.4",
 		"@sveltejs/vite-plugin-svelte": "^7.3.3",
-		"@types/react": "^19.3.3",
+		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
 		"@vue/server-renderer": "^3.5.47",
 		"react": "^19.3.1",
