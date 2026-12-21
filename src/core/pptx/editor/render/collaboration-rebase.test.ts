@@ -285,6 +285,43 @@ describe('rebaseSlides in tables and charts', () => {
 	});
 });
 
+describe('rebaseSlides in numbered lists', () => {
+	const list = (...items: string[]) => {
+		const textSegments = items.flatMap((text, index) => [
+			...(index > 0 ? [{ text: '\n', style: {}, isParagraphBreak: true }] : []),
+			{
+				text: `${index + 1}. `,
+				style: {},
+				bulletInfo: { autoNumType: 'arabicPeriod', autoNumStartAt: 1, paragraphIndex: index },
+			},
+			{ text, style: {} },
+		]);
+		return [slide('s', [shape('a', { text: items.join('\n'), textSegments })])];
+	};
+	const shown = (slides: PptxSlide[]): string =>
+		(slides[0]!.elements[0] as unknown as { textSegments: { text: string }[] }).textSegments
+			.map((segment) => segment.text)
+			.join('');
+
+	it.each([
+		['both add at the end', ['a', 'b'], ['a', 'b', 'mine'], ['a', 'b', 'theirs']],
+		['both add at the start', ['a', 'b'], ['mine', 'a', 'b'], ['theirs', 'a', 'b']],
+		['one adds, one removes', ['a', 'b', 'c'], ['a', 'x', 'b', 'c'], ['a', 'b']],
+		['past the tenth', [...'abcdefghi'], [...'abcdefghiX'], [...'Yabcdefghi']],
+	])('counts again: %s', (_name, base, local, room) => {
+		const merged = rebaseSlides(list(...base), list(...local), list(...room));
+		const lines = shown(merged).split('\n');
+		expect(lines.map((line) => line.split(' ')[0])).toStrictEqual(
+			lines.map((_line, index) => `${index + 1}.`),
+		);
+		const added = [...local, ...room].filter((item) => !base.includes(item));
+		const kept = base.filter((item) => local.includes(item) && room.includes(item));
+		expect(lines.map((line) => line.split(' ')[1]).sort()).toStrictEqual(
+			[...kept, ...added].sort(),
+		);
+	});
+});
+
 it('never leaves half an emoji when two people type emoji beside each other', () => {
 	// U+1F600 and U+1FA00 end with the same UTF-16 code unit.
 	const [first, second, third] = ['\u{1F600}', '\u{1FA00}', '\u{1F601}'];

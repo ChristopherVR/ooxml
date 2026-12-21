@@ -256,6 +256,33 @@ export function elementBulletKind(element: PptxElement): ElementBulletKind {
 }
 
 /**
+ * A paragraph with the number that follows those before it. List membership changes also renumber
+ * the following items: only this derived ordinal changes outside the paragraphs someone edited.
+ */
+function continueNumbering(
+	sequence: ReturnType<typeof createAutoNumberSequence>,
+	{ segments, terminator }: BulletParagraph,
+): TextSegment[] {
+	const first = segments[0] ?? terminator;
+	const info = first?.bulletInfo;
+	const level = first?.paragraphLevel ?? 0;
+	if (!info?.autoNumType || paragraphBulletKind(segments) !== 'numbered') {
+		breakAutoNumberRun(sequence, level);
+		return segments;
+	}
+	const startAt = info.autoNumStartAt ?? 1;
+	const ordinal = nextAutoNumber(sequence, level, info.autoNumType, startAt) - startAt;
+	if (info.paragraphIndex === ordinal) {
+		return segments;
+	}
+	const [marker, ...rest] = toggleParagraphBullet(segments, 'numbered', ordinal);
+	const spaced = isBulletMarkerSegment(first!) && first!.text.endsWith(' ');
+	return marker && spaced && !marker.text.endsWith(' ')
+		? [{ ...marker, text: `${marker.text} ` }, ...rest]
+		: [marker!, ...rest];
+}
+
+/**
  * Explicitly set the touched paragraphs. Existing same-kind definitions survive;
  * defaults are only for new lists. Retained buNone metadata supports live off/on,
  * not restoration of a deleted definition after a save/reload.
@@ -296,21 +323,7 @@ export function setElementBullets(
 			delete empty.isLineBreak;
 			segments = toggleParagraphBullet(segments.length ? segments : [empty], kind);
 		}
-		const first = segments[0] ?? paragraph.terminator;
-		const info = first?.bulletInfo;
-		const level = first?.paragraphLevel ?? 0;
-		if (info?.autoNumType && paragraphBulletKind(segments) === 'numbered') {
-			const startAt = info.autoNumStartAt ?? 1;
-			const ordinal = nextAutoNumber(sequence, level, info.autoNumType, startAt) - startAt;
-			// List membership changes also renumber following items. Only this
-			// derived ordinal changes outside the selected paragraphs.
-			if (info.paragraphIndex !== ordinal) {
-				segments = toggleParagraphBullet(segments, 'numbered', ordinal);
-			}
-		} else {
-			breakAutoNumberRun(sequence, level);
-		}
-		next.push(...segments);
+		next.push(...continueNumbering(sequence, { ...paragraph, segments }));
 		if (paragraph.terminator) {
 			next.push(paragraph.terminator);
 		}
@@ -319,6 +332,18 @@ export function setElementBullets(
 		textSegments: next,
 		textStyle: withoutListType(element.textStyle),
 	};
+}
+
+/** `segments` with the numbers of their automatic lists counted again, after paragraphs came or went. */
+export function renumberAutoLists(segments: TextSegment[]): TextSegment[] {
+	if (!segments.some((segment) => segment.bulletInfo?.autoNumType)) {
+		return segments;
+	}
+	const sequence = createAutoNumberSequence();
+	return splitBulletParagraphs(segments).flatMap((paragraph) => [
+		...continueNumbering(sequence, paragraph),
+		...(paragraph.terminator ? [paragraph.terminator] : []),
+	]);
 }
 
 /** Button intent, unlike the explicit style setter above. */

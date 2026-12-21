@@ -2,8 +2,9 @@
 
 import { diffText } from '../../../text/text-diff';
 import type { TextSegment } from '../../index';
+import { isBulletMarkerSegment, renumberAutoLists } from './bullet-toggle';
 
-/** One character with the run it belongs to; breaks and empty runs take one character too. */
+/** One character with the run it belongs to; breaks, list markers and empty runs take one too. */
 interface Char {
 	char: string;
 	run: TextSegment;
@@ -22,6 +23,8 @@ function formatKey(run: Omit<TextSegment, 'text'>): string {
 }
 
 const EMPTY_RUN = '\u200B';
+/** A list marker is one item, and its number follows from its place (`renumberAutoLists`). */
+const MARKER = '\uE000';
 
 const isBreak = (run: TextSegment): boolean =>
 	run.isParagraphBreak === true || run.isLineBreak === true;
@@ -35,8 +38,10 @@ function charsOf(segments: readonly TextSegment[]): Char[] {
 	const chars: Char[] = [];
 	for (const run of segments) {
 		const { text: _text, ...rest } = run;
-		const format = formatKey(rest);
-		const text = isBreak(run) ? '\n' : run.text || EMPTY_RUN;
+		const marker = isBulletMarkerSegment(run);
+		const bulletInfo = { ...run.bulletInfo, paragraphIndex: undefined };
+		const format = formatKey(marker ? { ...rest, bulletInfo } : rest);
+		const text = isBreak(run) ? '\n' : marker ? MARKER : run.text || EMPTY_RUN;
 		for (let i = 0; i < text.length; i++) {
 			chars.push({ char: text.charAt(i), run, format });
 		}
@@ -106,7 +111,9 @@ function toSegments(chars: readonly Char[]): TextSegment[] {
 	const segments: TextSegment[] = [];
 	let last: Char | undefined;
 	for (const item of chars) {
-		const holder = item.char === EMPTY_RUN && !item.run.text;
+		const holder =
+			(item.char === EMPTY_RUN && !item.run.text) ||
+			(item.char === MARKER && isBulletMarkerSegment(item.run));
 		const open = segments.at(-1);
 		if (open && last && last.format === item.format && !holder && !isBreak(item.run) && open.text) {
 			open.text += item.char;
@@ -146,5 +153,5 @@ export function rebaseTextSegments(
 			result.push(own.format === old[index]?.format ? other : own);
 		}
 	}
-	return toSegments(result);
+	return renumberAutoLists(toSegments(result));
 }
