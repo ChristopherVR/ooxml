@@ -1,7 +1,7 @@
 // Opens the cell / row header / column header context menus from right click, Shift+F10 or the
 // ContextMenu key, with the state the item builders need.
-import { MAX_COL, MAX_ROW } from 'ooxml-core/xlsx';
-import type { MenuEntry } from 'ooxml-core/xlsx/ui';
+import { MAX_COL, MAX_ROW, type CellRange } from 'ooxml-core/xlsx';
+import { colsRange, rowsRange, type MenuEntry } from 'ooxml-core/xlsx/ui';
 import { openContextMenu } from '../context-menu/index';
 import { menuEntries } from '../context-menu/host-api';
 import type { GridView } from './grid-view';
@@ -9,26 +9,33 @@ import { hostMenu } from '../customization';
 
 export type MenuKind = 'cell' | 'row' | 'col';
 
+function rangeKind(r: CellRange): MenuKind {
+	const allCols = r.start.col === 0 && r.end.col === MAX_COL;
+	const allRows = r.start.row === 0 && r.end.row === MAX_ROW;
+	if (allCols === allRows) return 'cell';
+	return allCols ? 'row' : 'col';
+}
+
 /** Which menu the current selection calls for (whole rows / columns get the header menus). */
 export function menuKindFor(view: GridView): MenuKind {
 	const ranges = view.ctx.selection.get().ranges;
-	if (
-		ranges.length &&
-		ranges.every(
-			(r) =>
-				r.start.col === 0 && r.end.col === MAX_COL && !(r.start.row === 0 && r.end.row === MAX_ROW),
-		)
-	)
-		return 'row';
-	if (
-		ranges.length &&
-		ranges.every(
-			(r) =>
-				r.start.row === 0 && r.end.row === MAX_ROW && !(r.start.col === 0 && r.end.col === MAX_COL),
-		)
-	)
-		return 'col';
-	return 'cell';
+	const kind = ranges[0] && rangeKind(ranges[0]);
+	return kind && ranges.every((r) => rangeKind(r) === kind) ? kind : 'cell';
+}
+
+/** Insert and Delete use the first range. A selected column must never supply a row count. */
+function selectHeader(view: GridView, kind: 'row' | 'col', at: number): void {
+	const { ranges } = view.ctx.selection.get();
+	const groups = ranges.filter((r) => rangeKind(r) === kind);
+	const hit = groups.find((r) => at >= r.start[kind] && at <= r.end[kind]);
+	if (hit && hit === ranges[0] && groups.length === ranges.length) return;
+	const range = hit ?? (kind === 'row' ? rowsRange(at, at) : colsRange(at, at));
+	view.ctx.selection.set({
+		sheet: view.sheetIndex(),
+		active: range.start,
+		anchor: range.start,
+		ranges: hit ? [hit, ...groups.filter((r) => r !== hit)] : [range],
+	});
 }
 
 function hiddenInSelection(view: GridView, axis: 'row' | 'col'): boolean {
@@ -87,36 +94,7 @@ export function wireMenus(view: GridView, refocus: () => void): () => void {
 		const hit = view.hitClient(event.clientX, event.clientY);
 		const kind: MenuKind =
 			hit.area === 'row-header' ? 'row' : hit.area === 'col-header' ? 'col' : 'cell';
-		// A header menu acts on the clicked row or column, or on the selection when the click is
-		// inside a WHOLE-row (whole-column) range of it. The kind of the selection is not the test:
-		// with whole rows 2:4 selected, a click on row 5 is still a row menu, and with column B
-		// selected a click on row 3 is not inside "the rows" (Delete removed every row).
-		if (kind !== 'cell') {
-			const sel = view.ctx.selection.get();
-			const within = sel.ranges.some((r) =>
-				kind === 'row'
-					? r.start.col === 0 &&
-						r.end.col === MAX_COL &&
-						hit.row >= r.start.row &&
-						hit.row <= r.end.row
-					: r.start.row === 0 &&
-						r.end.row === MAX_ROW &&
-						hit.col >= r.start.col &&
-						hit.col <= r.end.col,
-			);
-			if (!within) {
-				const range =
-					kind === 'row'
-						? { start: { row: hit.row, col: 0 }, end: { row: hit.row, col: MAX_COL } }
-						: { start: { row: 0, col: hit.col }, end: { row: MAX_ROW, col: hit.col } };
-				view.ctx.selection.set({
-					sheet: view.sheetIndex(),
-					active: range.start,
-					anchor: range.start,
-					ranges: [range],
-				});
-			}
-		}
+		if (kind !== 'cell') selectHeader(view, kind, hit[kind]);
 		openGridMenu(view, kind, event.clientX, event.clientY, refocus);
 	};
 	view.view.addEventListener('contextmenu', onMenu);

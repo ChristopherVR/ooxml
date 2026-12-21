@@ -117,6 +117,28 @@ describe('a header context menu acts on the rows or columns the click is inside'
 		expect(ctx.selection.get().ranges).toEqual([cols(1, 3)]);
 	});
 
+	it('never leaves a whole column first for a row command in a mixed selection', () => {
+		const { ctx, view } = setup();
+		select(ctx, cols(1, 1), rows(2, 3));
+		rightClick(view, { row: 2 });
+		expect(ctx.selection.get().ranges).toEqual([rows(2, 3)]);
+	});
+
+	it('never leaves every column selected for a column command after Select All', () => {
+		const { ctx, view } = setup();
+		select(ctx, rows(0, MAX_ROW));
+		rightClick(view, { col: 3 });
+		expect(ctx.selection.get().ranges).toEqual([cols(3, 3)]);
+	});
+
+	it('puts the clicked group first for commands that use the first range', () => {
+		const { ctx, view } = setup();
+		select(ctx, cols(1, 1), cols(4, 5));
+		rightClick(view, { col: 5 });
+		expect(ctx.selection.get().ranges).toEqual([cols(4, 5), cols(1, 1)]);
+		expect(ctx.selection.get().active).toEqual({ row: 0, col: 4 });
+	});
+
 	it('a click on a cell leaves the selection alone', () => {
 		const { ctx, view } = setup();
 		select(ctx, cols(1, 1));

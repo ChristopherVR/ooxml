@@ -223,7 +223,6 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 			}
 			const top = sheet?.view.topLeft;
 			if (top) view.showTopLeft(top);
-			a11y.relabel(ctx.selection.get(), editor.editing);
 			return;
 		}
 		const kind =
