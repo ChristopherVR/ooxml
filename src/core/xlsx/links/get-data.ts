@@ -5,7 +5,7 @@
 import type { CellRange } from '../address';
 import { usedRange } from '../cells';
 import type { CellValue, Table, Workbook } from '../model';
-import { bounded, headerNames } from '../edit/query-plan';
+import { bounded, headerNames } from '../edit/query-data';
 import type { EditSession } from '../edit/types';
 import type { GetDataTable } from '../../embedding/data-sources';
 import { nextSheetName, sheetByName, validateSheetName } from '../workbook';
