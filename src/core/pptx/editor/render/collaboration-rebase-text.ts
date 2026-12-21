@@ -69,6 +69,7 @@ function versionOf(base: readonly Char[], next: readonly Char[]): Version {
 	const budget = Math.floor(MAX_COMPARISONS / (base.length + next.length + 1));
 	for (const found of diffText(textOf(base), textOf(next), Math.min(500, budget))) {
 		const change = { ...found };
+		let shifted = false;
 		// " big" after "Hello" and "big " before "world" are one insertion: always the first.
 		while (
 			change.fromStart === change.fromEnd &&
@@ -78,6 +79,13 @@ function versionOf(base: readonly Char[], next: readonly Char[]): Version {
 			change.fromStart = --change.fromEnd;
 			change.toStart--;
 			change.toEnd--;
+			shifted = true;
+		}
+		// Two emoji can share the half they end with: never start between the halves of one.
+		if (shifted && /^[\uDC00-\uDFFF]$/u.test(next[change.toStart]?.char ?? '')) {
+			change.fromStart = ++change.fromEnd;
+			change.toStart++;
+			change.toEnd++;
 		}
 		keepUntil(change.fromStart);
 		for (let index = change.fromStart; index < change.fromEnd; index++) {

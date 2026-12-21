@@ -285,6 +285,14 @@ describe('rebaseSlides in tables and charts', () => {
 	});
 });
 
+it('never leaves half an emoji when two people type emoji beside each other', () => {
+	// U+1F600 and U+1FA00 end with the same UTF-16 code unit.
+	const [first, second, third] = ['\u{1F600}', '\u{1FA00}', '\u{1F601}'];
+	const deck = (text: string) => [slide('a', [shape('s', typed(text))])];
+	const merged = rebaseSlides(deck(first), deck(first + second), deck(third + first));
+	expect(merged).toMatchObject([{ elements: [{ text: third + first + second }] }]);
+});
+
 it('keeps every letter two people type, however alike the letters are', () => {
 	let state = 7;
 	const below = (count: number): number => {

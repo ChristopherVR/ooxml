@@ -106,7 +106,14 @@ export function createMoveRepair(
 			stackItem.meta.set(key, moved);
 		}
 	};
-	const refresh = (transaction: { changed: Map<unknown, unknown> }): void => {
+	const refresh = (transaction: { changed: Map<unknown, unknown>; origin: unknown }): void => {
+		// What a collaborator changes next to a move must not count as part of it: the next own edit
+		// starts a step of its own instead of joining the move's, whose state would then include it.
+		const own = manager.trackedOrigins.has(transaction.origin) || transaction.origin === manager;
+		const last = manager.undoStack.at(-1);
+		if (!own && transaction.changed.size > 0 && last && movedIn(last)) {
+			manager.stopCapturing();
+		}
 		if ([...transaction.changed.keys()].some((type) => 'toArray' in (type as object))) {
 			known = indexMaps(slides);
 		}
@@ -163,27 +170,33 @@ export function createMoveRepair(
 				}
 			}
 			let popped: MovedSlides | undefined;
+			let opposite: StackItem | undefined;
+			const onAdded = ({ stackItem }: { stackItem: StackItem }): void => {
+				opposite = stackItem;
+			};
 			const onPopped = ({ stackItem }: { stackItem: StackItem }): void => {
 				popped = movedIn(stackItem);
 			};
 			manager.on('stack-item-popped', onPopped);
+			manager.on('stack-item-added', onAdded);
 			try {
 				run();
 			} finally {
 				manager.off('stack-item-popped', onPopped);
+				manager.off('stack-item-added', onAdded);
 			}
 			const moved = popped;
 			if (!moved) {
 				return;
 			}
 			doc.transact(() => repair(moved, before, maps), MOVE_REPAIR_ORIGIN);
-			// The opposite step starts from the repaired slides.
-			for (const item of [manager.undoStack.at(-1), manager.redoStack.at(-1)]) {
-				for (const id of (item && movedIn(item)?.keys()) ?? []) {
-					const map = moved.has(id) ? known.get(id)?.get('') : undefined;
-					if (item && map) {
-						movedIn(item)?.set(id, readSlideFromYMap(map, assets));
-					}
+			// The opposite step starts from the repaired slides. Older steps keep the state they left:
+			// what others changed since then is still to be kept when they are undone.
+			const states = opposite && movedIn(opposite);
+			for (const id of [...(states?.keys() ?? [])]) {
+				const map = moved.has(id) ? known.get(id)?.get('') : undefined;
+				if (map) {
+					states?.set(id, readSlideFromYMap(map, assets));
 				}
 			}
 		},

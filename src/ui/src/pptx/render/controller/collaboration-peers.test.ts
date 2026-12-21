@@ -200,6 +200,110 @@ describe('undo and redo of a move', () => {
 	});
 });
 
+describe('undo of a move that others edited before the next edit', () => {
+	const joined = (person: Peer, change: (slides: PptxSlide[]) => void): void => {
+		// Within half a second of the last edit, so both are one undo step.
+		const slides = person.read();
+		change(slides);
+		reconcileSlidesInYDoc(slides, person.doc, factories);
+	};
+
+	it('keeps an edit that arrived between two edits of one undo step', () => {
+		const [ann, bob] = room();
+		ann!.edit(toEnd('s1'));
+		sync(ann!, bob!);
+		bob!.edit(setText('s1a', 'Bob'));
+		sync(ann!, bob!);
+		joined(ann!, (slides) => {
+			slides.at(-1)!.notes = 'Ann';
+		});
+		while (ann!.history.getSnapshot().canUndo) {
+			ann!.history.undo();
+		}
+		sync(ann!, bob!);
+		same(ann!, bob!);
+		expect(ids(ann!)).toStrictEqual(['s1', 's2', 's3']);
+		expect(ann!.read()[0]!.notes).toBeUndefined();
+		expect(element(ann!, 's1a')?.text).toBe('Bob');
+	});
+
+	it('keeps an edit that arrived between two moves when both are undone and redone', () => {
+		const [ann, bob] = room();
+		ann!.edit(toEnd('s1'));
+		sync(ann!, bob!);
+		bob!.edit(setText('s1a', 'Bob'));
+		sync(ann!, bob!);
+		ann!.edit((slides) => [slides[0]!, slides[2]!, slides[1]!]);
+		for (const expected of [
+			['s2', 's3', 's1'],
+			['s1', 's2', 's3'],
+		]) {
+			ann!.history.undo();
+			expect(ids(ann!)).toStrictEqual(expected);
+			expect(element(ann!, 's1a')?.text).toBe('Bob');
+		}
+		sync(ann!, bob!);
+		bob!.edit(setText('s1b', 'Bob too'));
+		sync(ann!, bob!);
+		for (let step = 0; step < 2; step++) {
+			ann!.history.redo();
+			expect(element(ann!, 's1a')?.text).toBe('Bob');
+			expect(element(ann!, 's1b')?.text).toBe('Bob too');
+		}
+		sync(ann!, bob!);
+		same(ann!, bob!);
+		expect(ids(ann!)).toStrictEqual(['s2', 's1', 's3']);
+	});
+});
+
+describe('undo and redo in a long session', () => {
+	it('never takes back what someone else did, however the steps fall together', () => {
+		for (let seed = 1; seed <= 40; seed++) {
+			let state = seed;
+			const below = (count: number): number => {
+				state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff;
+				return (state >> 8) % count;
+			};
+			const [ann, bob] = room();
+			const theirs = new Map<string, string>();
+			for (let step = 0; step < 40; step++) {
+				const pick = below(10);
+				if (pick < 3) {
+					const id = `s${1 + below(3)}${'abc'[below(3)]}`;
+					theirs.set(id, `Bob ${step}`);
+					bob!.edit(setText(id, `Bob ${step}`));
+				} else if (pick < 5) {
+					ann!.history.undo();
+				} else if (pick < 6) {
+					ann!.history.redo();
+				} else {
+					if (below(2)) {
+						ann!.history.stopCapturing();
+					}
+					const slides = ann!.read();
+					const list: { id: string }[] = pick < 8 ? slides : slides[below(3)]!.elements;
+					if (pick < 9) {
+						list.splice(below(3), 0, ...list.splice(below(3), 1));
+					} else {
+						slides[below(3)]!.notes = `Ann ${step}`;
+					}
+					reconcileSlidesInYDoc(slides, ann!.doc, factories);
+				}
+				sync(ann!, bob!);
+				same(ann!, bob!);
+				expect(ids(ann!).toSorted(), `seed ${seed}, step ${step}`).toStrictEqual([
+					's1',
+					's2',
+					's3',
+				]);
+				for (const [id, text] of theirs) {
+					expect(element(ann!, id)?.text, `seed ${seed}, step ${step}, ${id}`).toBe(text);
+				}
+			}
+		}
+	});
+});
+
 describe('undo of deletions and edits in either order', () => {
 	const remove = (id: string) => (slides: PptxSlide[]) => {
 		for (const item of slides) {

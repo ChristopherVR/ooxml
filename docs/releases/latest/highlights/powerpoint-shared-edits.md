@@ -6,7 +6,8 @@ date: 2026-12-19
 
 Edits you make while the connection is down are now merged with what collaborators changed in the
 meantime, instead of being replaced by it. Reordering slides no longer disturbs edits to the slides
-that stayed in place, grouping shapes keeps what others typed in them, undoing a move keeps what others typed on the moved slide, and previewing a
-design from the Design tab no longer takes back changes that arrive during the preview.
+that stayed in place, grouping shapes keeps what others typed in them, undoing a move keeps what
+others typed on the moved slide, and previewing a design from the Design tab no longer takes back
+changes that arrive during the preview.
 
 Learn more: [Collaboration](../../../shared/collab.md)
