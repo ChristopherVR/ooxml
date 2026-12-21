@@ -15,6 +15,7 @@ import { isVisioPageSetupEdit, snapshotPageSetupEdit } from '../edit-page-setup-
 import { isVisioDiagramPartEdit, snapshotDiagramPartEdit } from '../edit-diagram-parts-commands';
 import { snapshotShapeDataEdit } from '../edit-shape-data-commands';
 import { isVisioControlEdit, snapshotControlEdit } from '../edit-control';
+import { isVisioSheetCellEdit, snapshotSheetCellEdit } from '../edit-sheet-cell';
 import { isVisioActionEdit, snapshotActionEdit } from '../edit-action';
 import { isVisioDataEdit, snapshotDataEdit } from '../edit-data-commands';
 import { snapshotAssignLayers } from '../edit-layer-commands';
@@ -79,6 +80,7 @@ export function snapshotEdits(edits: readonly VisioEdit[]): VisioEdit[] {
 		if (isVisioDiagramPartEdit(command)) return snapshotDiagramPartEdit(command);
 		if (command.type === 'set-shape-data') return snapshotShapeDataEdit(command);
 		if (isVisioControlEdit(command)) return snapshotControlEdit(command);
+		if (isVisioSheetCellEdit(command)) return snapshotSheetCellEdit(command);
 		if (isVisioActionEdit(command)) return snapshotActionEdit(command);
 		if (isVisioDataEdit(command)) return snapshotDataEdit(command);
 		if (isVisioConnectorEdit(command)) return snapshotConnectorEdit(command);

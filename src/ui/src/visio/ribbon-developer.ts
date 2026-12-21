@@ -1,0 +1,30 @@
+import type { VisioShapeSheetKind } from './ribbon-action';
+import { commandRow, group, menu } from './ribbon-parts';
+
+const sheet = (target: VisioShapeSheetKind) => ({ type: 'shape-sheet' as const, target });
+
+/** Visio's Developer tab, off until Options > Customize Ribbon shows it: the ShapeSheet window. */
+export function buildDeveloperPanel(doc: Document, panel: HTMLElement): void {
+	panel.append(
+		commandRow(doc, 'Developer commands', [
+			group(doc, 'Shape Design', [
+				menu(doc, {
+					id: 'shape-sheet',
+					label: 'Show ShapeSheet',
+					icon: 'visioShapeData',
+					split: true,
+					action: sheet('shape'),
+					items: [
+						{ id: 'shape-sheet-shape', label: 'ShapeSheet of Shape', action: sheet('shape') },
+						{ id: 'shape-sheet-page', label: 'ShapeSheet of Page', action: sheet('page') },
+						{
+							id: 'shape-sheet-document',
+							label: 'ShapeSheet of Document',
+							action: sheet('document'),
+						},
+					],
+				}),
+			]),
+		]),
+	);
+}

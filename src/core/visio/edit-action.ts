@@ -3,6 +3,7 @@ import { executableCellFormula } from './cell-formula';
 import {
 	cachedCellNumber,
 	commitSheetCells,
+	readScopeCell,
 	sheetScope,
 	type SheetCellWrite,
 } from './edit-sheet-cells';
@@ -13,12 +14,7 @@ import {
 	type InstanceCell,
 } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
-import {
-	evaluateVisioFormula,
-	parseVisioFormula,
-	visioFormulaCachedValue,
-	type VisioFormulaValue,
-} from './formula';
+import { evaluateVisioFormula, parseVisioFormula, type VisioFormulaValue } from './formula';
 import { evaluateMenuText } from './action-menu';
 import { fail } from './package-common';
 import { attribute } from './sheet';
@@ -49,9 +45,6 @@ export function snapshotActionEdit(edit: VisioActionEdit): VisioActionEdit {
 const rowKey = (cell: InstanceCell): string | undefined =>
 	cell.row && (attribute(cell.row, 'IX') ?? attribute(cell.row, 'N'));
 
-const LENGTH =
-	/^(width|height|(loc)?pin[xy]|geometry\d+\.[a-f]?[xy]?\d+|controls\..+|connections\..+)$/;
-
 /**
  * Run an action the way Visio does: `SETF(GetRef(cell), value)` stores the evaluated value in the
  * cell as a plain value, then everything that follows is recalculated and the shape's menu texts
@@ -80,18 +73,9 @@ export async function applyActionEdit(
 		fail('EDIT_PROTECTED_CELL', 'This action is disabled.');
 	const parsed = parseActionSteps(effectiveFormula(action!));
 	if ('reason' in parsed) return fail('UNSUPPORTED_ACTION', parsed.reason);
-	const read = (reference: { cell: string; shapeId?: string }): VisioFormulaValue => {
-		if (reference.shapeId === undefined && /^(true|false)$/i.test(reference.cell))
-			return { value: Number(reference.cell.toLowerCase() === 'true'), unit: 'scalar' };
-		const cell = scope.resolve(action!, reference.cell, reference.shapeId, false);
-		const node = cell && effectiveNode(cell);
-		if (!cell || !node || node.hasAttribute('E'))
-			return fail('UNSUPPORTED_ACTION', `${reference.cell} cannot be read.`);
-		const value = visioFormulaCachedValue(attribute(node, 'V') ?? '', attribute(node, 'U'));
-		return value.unit === 'scalar' && LENGTH.test(reference.cell.toLowerCase())
-			? { ...value, unit: 'length' as const }
-			: value;
-	};
+	const read = (reference: { cell: string; shapeId?: string }): VisioFormulaValue =>
+		readScopeCell(scope, action!, reference) ??
+		fail('UNSUPPORTED_ACTION', `${reference.cell} cannot be read.`);
 	const writes: SheetCellWrite[] = [];
 	for (const step of parsed.steps) {
 		const target = sheet.byName.get(step.target.toLowerCase());

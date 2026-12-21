@@ -90,6 +90,8 @@ export type VisioReviewCommand =
 	| 'subprocess-new'
 	| 'subprocess-existing'
 	| 'subprocess-selection';
+/** Developer > Show ShapeSheet: whose sheet the window opens on. */
+export type VisioShapeSheetKind = 'shape' | 'page' | 'document';
 /** Insert > Diagram Parts: a container or callout in one of its styles. */
 export type VisioDiagramPartAction =
 	| { type: 'diagram-part'; part: 'container'; style: VisioContainerStyle }
@@ -178,6 +180,7 @@ export type VisioLayoutAction =
 /** Every command the Visio ribbon, status bar or a shortcut can raise, as a `ribbon-action` event. */
 export type VisioRibbonAction =
 	| { type: 'macros' }
+	| { type: 'shape-sheet'; target: VisioShapeSheetKind }
 	| VisioFormattingAction
 	| VisioSwimlaneAction
 	| VisioOrgChartAction

@@ -7,6 +7,7 @@ import {
 	buildProcessPanel,
 	buildReviewPanel,
 } from './ribbon-other-tabs';
+import { buildDeveloperPanel } from './ribbon-developer';
 import { buildShapeFormatPanel } from './ribbon-shape-format';
 import {
 	buildChartDesignPanel,
@@ -31,6 +32,8 @@ export const RIBBON_TABS = [
 	['process', 'Process', buildProcessPanel],
 	['review', 'Review', buildReviewPanel],
 	['view', 'View', buildViewPanel],
+	// Off until Options > Customize Ribbon shows it, as in Visio.
+	['developer', 'Developer', buildDeveloperPanel],
 	['help', 'Help', buildHelpPanel],
 	// Contextual: shown only for a matching selection (viewer-contextual-tabs.ts).
 	['shape-format', 'Shape Format', buildShapeFormatPanel],
@@ -156,6 +159,10 @@ export function createRibbon(doc: Document): HTMLElement {
 		if (CONTEXTUAL.has(key)) {
 			panel.dataset.contextual = '';
 			panel.dataset.tabHiddenBy = 'contextual';
+			panel.setAttribute('data-tab-hidden', '');
+		}
+		if (key === 'developer') {
+			panel.dataset.tabHiddenBy = 'options';
 			panel.setAttribute('data-tab-hidden', '');
 		}
 		pending.set(panel, builder);

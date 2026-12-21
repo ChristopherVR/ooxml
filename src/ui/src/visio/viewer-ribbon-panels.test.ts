@@ -88,7 +88,7 @@ describe('ribbon tabs built on first show', () => {
 		// KeyTips come from the English labels, as when the whole ribbon was built at once.
 		expect(root.querySelector<HTMLElement>('[command="presentation"]')!.dataset.keytip).toBe('PM');
 		buildAll(root);
-		expect(builtTabs(root)).toHaveLength(14);
+		expect(builtTabs(root)).toHaveLength(15);
 		viewer.destroy();
 	});
 

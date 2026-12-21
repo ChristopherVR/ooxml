@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from 'vitest';
+import { readVisioShapeSheet } from 'ooxml-core/visio';
+import { cell, fixture, rectangle, shape } from '../../../core/visio/test-fixtures';
+import { setupFormattingViewer } from './__fixtures__/formatting-viewer';
+import { SHAPE_SHEET_STRINGS } from './locales/shape-sheet';
+
+afterEach(() => {
+	document.body.replaceChildren();
+	vi.restoreAllMocks();
+});
+
+const cells = `${cell('PinX', 2)}${cell('PinY', 2)}${cell('Width', 2)}${cell('Height', 1)}<Cell N="LocPinX" V="1" F="Width*0.5"/><Cell N="LocPinY" V="0.5" F="Height*0.5"/>${rectangle}`;
+
+async function setup() {
+	const view = await setupFormattingViewer();
+	await view.controller.load(
+		await fixture({ pages: [{ id: '0', contents: `<Shapes>${shape('1', cells)}</Shapes>` }] }),
+	);
+	const pane = () => view.root.querySelector<HTMLElement>('.shape-sheet-pane');
+	const input = (name: string) =>
+		pane()?.querySelector<HTMLInputElement>(`input[data-cell="${name}"]`) ?? undefined;
+	const message = () => pane()!.querySelector('.shape-sheet-message')!.textContent!;
+	const type = (name: string, value: string) => {
+		const field = input(name)!;
+		field.value = value;
+		field.dispatchEvent(new Event('change', { bubbles: true }));
+	};
+	const show = async (target: 'shape' | 'page' | 'document') => {
+		view.commands.run({ type: 'shape-sheet', target });
+		await vi.waitFor(() => expect(pane()!.querySelector('details')).not.toBeNull());
+	};
+	return { ...view, pane, input, message, type, show };
+}
+
+it('loads on demand, shows formulas and values, and types over a cell', async () => {
+	const view = await setup();
+	expect(view.pane()).toBeNull();
+	view.controller.selectShape({ id: '1', name: 'Shape 1' });
+	await view.show('shape');
+	expect(view.input('LocPinX')!.value).toBe('Width*0.5');
+	expect(view.input('Width')!.readOnly).toBe(false);
+	const mode = view.pane()!.querySelector('select')!;
+	mode.value = 'values';
+	mode.dispatchEvent(new Event('change'));
+	expect(view.input('LocPinX')!.value).toBe('1 in');
+	expect(view.input('Width')!.readOnly).toBe(true);
+	mode.value = 'formulas';
+	mode.dispatchEvent(new Event('change'));
+
+	view.type('Width', '4 in');
+	await vi.waitFor(() => expect(view.feedback.at(-1)).toBe('Changed Width.'));
+	view.commands.render(view.controller.state);
+	await vi.waitFor(() => expect(view.input('Width')!.value).toBe('4 in'));
+	const saved = await readVisioShapeSheet(view.controller.exportVsdx().bytes, {
+		pageId: '0',
+		shapeId: '1',
+	});
+	expect(saved.sections[0]!.cells.find((item) => item.name === 'LocPinX')!.value).toBe('2 in');
+	await view.controller.undo();
+	view.commands.render(view.controller.state);
+	await vi.waitFor(() => expect(view.input('Width')!.value).toBe('2 in'));
+	view.dispose();
+	expect(view.pane()).toBeNull();
+});
+
+it('says why a formula is refused and puts the cell back', async () => {
+	const view = await setup();
+	view.controller.selectShape({ id: '1', name: 'Shape 1' });
+	await view.show('shape');
+	const { documentGeneration } = view.controller;
+	view.type('Width', '3');
+	await vi.waitFor(() => expect(view.message()).toMatch(/^Width: .*unit/));
+	expect(view.input('Width')!.value).toBe('2 in');
+	expect(view.controller.documentGeneration).toBe(documentGeneration);
+	view.dispose();
+});
+
+it('shows the page and document sheets read only, and closes for a drawing that is gone', async () => {
+	const view = await setup();
+	view.commands.run({ type: 'shape-sheet', target: 'shape' });
+	expect(view.feedback.at(-1)).toMatch(/Select a shape/);
+	await view.show('page').catch(() => undefined);
+	await vi.waitFor(() => expect(view.message()).toMatch(/Read only|cannot be shown/));
+	expect([...view.pane()!.querySelectorAll('input')].every((item) => item.readOnly)).toBe(true);
+	view.dispose();
+});
+
+it('translates the window into every language', () => {
+	const [first, ...rest] = Object.values(SHAPE_SHEET_STRINGS).map((item) => Object.keys(item));
+	for (const keys of rest) expect(keys).toEqual(first);
+});

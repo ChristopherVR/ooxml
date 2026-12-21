@@ -137,6 +137,7 @@
 	"projectionMatrix",
 	"readVisioEmbeddedObject",
 	"readVisioPageCells",
+	"readVisioShapeSheet",
 	"readVisioStencil",
 	"readVisioValidation",
 	"readVisioVbaProject",

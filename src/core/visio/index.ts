@@ -491,6 +491,18 @@ export type {
 	VisioUserCell,
 } from './shape-sections-types';
 export type { VisioControlEdit } from './edit-control';
+export type { VisioSheetCellEdit } from './edit-sheet-cell';
+export type {
+	VisioShapeSheet,
+	VisioShapeSheetCell,
+	VisioShapeSheetRow,
+	VisioShapeSheetSection,
+	VisioShapeSheetTarget,
+} from './shape-sheet';
+/** Every section of one ShapeSheet, inherited cells included. The reader loads when first used. */
+export const readVisioShapeSheet: typeof import('./shape-sheet').readVisioShapeSheet = async (
+	...args
+) => (await import('./shape-sheet')).readVisioShapeSheet(...args);
 export type { VisioActionEdit } from './edit-action';
 export { rewriteControlFormula } from './control-formula';
 export { visioTabStarts, VISIO_DEFAULT_TAB_SPACING, type VisioTabSegment } from './tab-stops';

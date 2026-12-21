@@ -89,6 +89,10 @@ Unsupported: theme effects and transforms beyond the resolved set, radial and no
 
 The types are in `edit-*-commands.ts` and `edit.ts`. The rest of this section keeps the admission rules that are not written down anywhere else; the ledger lists the admitted set per family.
 
+#### ShapeSheet cells
+
+`readVisioShapeSheet(bytes, target)` lists every section of the sheet of a shape, a page or the document: names as formulas spell them, formulas (a cached `F="Inh"` value shows its master's formula), values in the cell's unit and whether the cell is local. `set-sheet-cell` types a constant with its unit or a formula into an existing numeric cell of a top-level shape or stencil instance, through the writer of `set-control`, so dependents are recalculated or the edit is refused. Refused: guarded and bounded cells, text, colour strings, Shape Data, events and actions, a bare number where a length or angle is expected, formulas that read another sheet or their own cell or that cannot be evaluated, and placement or geometry of connectors, containers and lists.
+
 #### Blank drawings
 
 `createVsdx({ width?, height?, stencils? })` writes a source-backed, editable one-page VSDX in physical inches (default Letter, 1:1 scale) with explicit Calibri 12 pt text and black-line, white-fill defaults, independent of installed templates. `stencils` writes Stencil windows for Visio's `BASIC`, `BASFLO` and `ARROWS` files. Invalid dimensions fail before package creation.

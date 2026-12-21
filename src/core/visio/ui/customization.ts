@@ -78,6 +78,7 @@ export const VISIO_RIBBON_TAB_IDS = [
 	'process',
 	'review',
 	'view',
+	'developer',
 	'help',
 	'shape-format',
 	'picture-format',

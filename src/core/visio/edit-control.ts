@@ -2,12 +2,13 @@ import { rewriteControlFormula } from './control-formula';
 import {
 	cachedCellNumber,
 	commitSheetCells,
+	readScopeCell,
 	sheetScope,
 	type SheetCellWrite,
 } from './edit-sheet-cells';
-import { effectiveFormula, effectiveNode, type InstanceCell } from './edit-instance-sheet';
+import { effectiveFormula, type InstanceCell } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
-import { evaluateVisioFormula, visioFormulaCachedValue, type VisioFormulaValue } from './formula';
+import { evaluateVisioFormula, type VisioFormulaValue } from './formula';
 import { fail } from './package-common';
 import { attribute } from './sheet';
 
@@ -89,23 +90,9 @@ export async function applyControlEdit(
 	if (!(dimensions.x > 0) || !(dimensions.y > 0))
 		fail('UNSUPPORTED_INSTANCE_EDIT', 'The shape has no positive size.');
 	// The limits of BOUND read the cached sheet: the size and cells the move does not touch.
-	const LENGTH =
-		/^(width|height|(loc)?pin[xy]|geometry\d+\.[a-f]?[xy]?\d+|controls\..+|connections\..+)$/;
-	const read = (reference: { cell: string; shapeId?: string }): VisioFormulaValue => {
-		if (reference.shapeId === undefined && /^(true|false)$/i.test(reference.cell))
-			return { value: Number(reference.cell.toLowerCase() === 'true'), unit: 'scalar' };
-		const cell = scope.resolve(cellOf('X')!, reference.cell, reference.shapeId, false);
-		const node = cell && effectiveNode(cell);
-		if (!cell || !node || node.hasAttribute('E'))
-			return fail(
-				'EDIT_UNSUPPORTED_DEPENDENCY',
-				'A control limit reads a cell this editor cannot read.',
-			);
-		const value = visioFormulaCachedValue(attribute(node, 'V') ?? '', attribute(node, 'U'));
-		return value.unit === 'scalar' && LENGTH.test(reference.cell.toLowerCase())
-			? { ...value, unit: 'length' }
-			: value;
-	};
+	const read = (reference: { cell: string; shapeId?: string }): VisioFormulaValue =>
+		readScopeCell(scope, cellOf('X')!, reference) ??
+		fail('EDIT_UNSUPPORTED_DEPENDENCY', 'A control limit reads a cell this editor cannot read.');
 	const writes: SheetCellWrite[] = [];
 	for (const axis of ['x', 'y'] as const) {
 		const requested = edit[axis];

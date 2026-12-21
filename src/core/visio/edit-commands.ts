@@ -58,7 +58,12 @@ export type {
 import { snapshotShapeDataEdit, type VisioShapeDataEdit } from './edit-shape-data-commands';
 import { isVisioControlEdit, snapshotControlEdit, type VisioControlEdit } from './edit-control';
 import { isVisioActionEdit, snapshotActionEdit, type VisioActionEdit } from './edit-action';
-export type { VisioControlEdit, VisioActionEdit };
+import {
+	isVisioSheetCellEdit,
+	snapshotSheetCellEdit,
+	type VisioSheetCellEdit,
+} from './edit-sheet-cell';
+export type { VisioControlEdit, VisioActionEdit, VisioSheetCellEdit };
 export type {
 	VisioShapeDataEdit,
 	VisioShapeDataFields,
@@ -309,6 +314,7 @@ export type VisioEdit =
 	| VisioDiagramPartEdit
 	| VisioShapeDataEdit
 	| VisioControlEdit
+	| VisioSheetCellEdit
 	| VisioActionEdit
 	| VisioDataEdit
 	| VisioAssignLayersEdit
@@ -446,6 +452,7 @@ export function snapshotVisioEdits(
 		if (isVisioDiagramPartEdit(edit)) return snapshotDiagramPartEdit(edit);
 		if (edit.type === 'set-shape-data') return snapshotShapeDataEdit(edit);
 		if (isVisioControlEdit(edit)) return snapshotControlEdit(edit);
+		if (isVisioSheetCellEdit(edit)) return snapshotSheetCellEdit(edit);
 		if (isVisioActionEdit(edit)) return snapshotActionEdit(edit);
 		if (isVisioDataEdit(edit)) return snapshotDataEdit(edit);
 		if (isVisioConnectorEdit(edit)) return snapshotConnectorEdit(edit);

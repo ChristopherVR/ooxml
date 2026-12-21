@@ -16,6 +16,7 @@ export const CUSTOMIZABLE_TABS = [
 	['process', 'Process'],
 	['review', 'Review'],
 	['view', 'View'],
+	['developer', 'Developer'],
 	['help', 'Help'],
 ] as const;
 export type CustomizableTab = (typeof CUSTOMIZABLE_TABS)[number][0];
@@ -91,6 +92,8 @@ export const DEFAULT_BEHAVIOUR: Readonly<VisioBehaviour> = {
 	...DEFAULT_RECOVERY_OPTIONS,
 	allowFontDownloads: FONT_DOWNLOADS_DEFAULT,
 	...tabDefaults,
+	// As in Visio, the Developer tab waits for Options > Customize Ribbon.
+	'tab-developer': false,
 	...qatDefaults,
 };
 

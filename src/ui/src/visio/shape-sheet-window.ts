@@ -1,0 +1,325 @@
+import type {
+	VisioShapeSheet,
+	VisioShapeSheetCell,
+	VisioShapeSheetSection,
+	VisioShapeSheetTarget,
+} from 'ooxml-core/visio';
+import { editErrorMessage } from 'ooxml-core/visio/ui';
+import { canEditDiagram, type ViewerController, type ViewerState } from './controller';
+import { shapeSheetText, type ShapeSheetTranslate } from './locales/shape-sheet';
+import type { VisioLocale } from './ribbon-locale';
+import { ribbonLocale } from './ribbon-localize';
+import css from './styles/shape-sheet.css?raw';
+
+type Run = (action: () => Promise<void>, success: string) => void;
+/** Sections open by themselves until this many cells are drawn; the rest open on demand. */
+const OPEN_CELLS = 400;
+
+const sectionKey = (section: VisioShapeSheetSection, index: number) =>
+	`${section.title}:${section.number ?? index}`;
+const cellCount = (section: VisioShapeSheetSection) =>
+	section.rows.reduce((sum, row) => sum + row.cells.length, section.cells.length);
+
+/**
+ * The ShapeSheet window: every section of a shape's, the page's or the document's sheet with its
+ * formulas or values. The cells of a shape on the page itself can be typed over; the core writer
+ * refuses what it cannot store and the reason shows here.
+ */
+export class ShapeSheetWindow {
+	readonly host: HTMLElement;
+	readonly #style: HTMLStyleElement;
+	readonly #title: HTMLSpanElement;
+	readonly #close: HTMLButtonElement;
+	readonly #view: HTMLSelectElement;
+	readonly #message: HTMLParagraphElement;
+	readonly #body: HTMLDivElement;
+	#target: VisioShapeSheetTarget | undefined;
+	#sheet: VisioShapeSheet | undefined;
+	#document: unknown;
+	#editable = false;
+	#locale: VisioLocale = 'en';
+	#request = 0;
+	/** Sections the reader opened or closed, by key. */
+	readonly #toggled = new Map<string, boolean>();
+
+	constructor(
+		private readonly root: ShadowRoot,
+		private readonly controller: ViewerController,
+		private readonly run: Run,
+	) {
+		const doc = root.ownerDocument;
+		this.#style = doc.createElement('style');
+		this.#style.textContent = css;
+		this.host = doc.createElement('aside');
+		this.host.className = 'review-pane shape-sheet-pane';
+		this.host.hidden = true;
+		const heading = doc.createElement('div');
+		heading.className = 'pane-heading';
+		this.#title = doc.createElement('span');
+		this.#close = doc.createElement('button');
+		this.#close.type = 'button';
+		this.#close.className = 'pane-close';
+		this.#close.textContent = '×';
+		heading.append(this.#title, this.#close);
+		this.#view = doc.createElement('select');
+		this.#view.className = 'shape-sheet-view';
+		for (const value of ['formulas', 'values']) {
+			const option = doc.createElement('option');
+			option.value = value;
+			this.#view.append(option);
+		}
+		this.#message = doc.createElement('p');
+		this.#message.className = 'shape-sheet-message';
+		this.#message.setAttribute('role', 'status');
+		this.#body = doc.createElement('div');
+		this.#body.className = 'shape-sheet-sections';
+		this.host.append(heading, this.#view, this.#message, this.#body);
+		root.append(this.#style);
+		(root.querySelector('.workspace') ?? root).append(this.host);
+		this.#close.addEventListener('click', () => this.close());
+		this.#view.addEventListener('change', () => this.#draw());
+		this.host.addEventListener('keydown', (event) => {
+			// Typing in a cell never reaches the drawing's shortcuts.
+			event.stopPropagation();
+			if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement)) this.close();
+		});
+	}
+	get #t(): ShapeSheetTranslate {
+		return shapeSheetText(this.#locale);
+	}
+	async open(target: VisioShapeSheetTarget): Promise<void> {
+		this.#target = target;
+		this.#toggled.clear();
+		this.host.hidden = false;
+		this.#sheet = undefined;
+		await this.#load();
+		if (!this.host.hidden) this.#view.focus();
+	}
+	close(): void {
+		const focused = this.host.contains(this.root.activeElement);
+		this.host.hidden = true;
+		this.#target = undefined;
+		this.#sheet = undefined;
+		this.#request++;
+		this.#body.replaceChildren();
+		if (focused) this.root.querySelector<HTMLElement>('.viewport')?.focus({ preventScroll: true });
+	}
+	dispose(): void {
+		this.close();
+		this.host.remove();
+		this.#style.remove();
+	}
+	/** Follows the drawing: another drawing closes the window, an edit reads the sheet again. */
+	render(state: ViewerState): void {
+		if (this.host.hidden || state.loading || state.edit.busy) return;
+		const locale = this.#ribbonLocale();
+		const editable = this.#canEdit(state);
+		if (!state.document || !state.edit.sourceAvailable) return this.close();
+		if (state.document !== this.#document) void this.#load();
+		else if (editable !== this.#editable || locale !== this.#locale) {
+			this.#editable = editable;
+			this.#locale = locale;
+			this.#draw();
+		}
+	}
+	#ribbonLocale(): VisioLocale {
+		const ribbon = this.root.querySelector('office-ui-ribbon');
+		return ribbon ? ribbonLocale(ribbon) : 'en';
+	}
+	#canEdit(state: ViewerState): boolean {
+		const target = this.#target;
+		if (!target || !('shapeId' in target) || !canEditDiagram(state)) return false;
+		const page = state.document?.pages.find((item) => item.id === target.pageId);
+		return !!page?.shapes.some((shape) => shape.id === target.shapeId);
+	}
+	async #load(): Promise<void> {
+		const target = this.#target;
+		if (!target) return;
+		const request = ++this.#request;
+		const { state } = this.controller;
+		this.#document = state.document;
+		this.#editable = this.#canEdit(state);
+		this.#locale = this.#ribbonLocale();
+		this.#message.textContent = this.#sheet ? '' : this.#t('Reading the ShapeSheet…');
+		let sheet: VisioShapeSheet | undefined;
+		let problem = '';
+		try {
+			const { readVisioShapeSheet } = await import('ooxml-core/visio');
+			if (request !== this.#request) return;
+			sheet = await readVisioShapeSheet(this.controller.exportVsdx().bytes, target);
+		} catch (error) {
+			problem = this.#t('The ShapeSheet cannot be shown: {reason}', {
+				reason: editErrorMessage(error),
+			});
+		}
+		if (request !== this.#request) return;
+		this.#sheet = sheet;
+		this.#draw();
+		if (problem) this.#message.textContent = problem;
+	}
+	#name(): string {
+		const target = this.#target;
+		const pages = this.controller.state.document?.pages ?? [];
+		if (!target || 'document' in target) return this.#t('Document');
+		const page = pages.find((item) => item.id === target.pageId);
+		if (!('shapeId' in target)) return page?.name ?? target.pageId;
+		const pending = [...(page?.shapes ?? [])];
+		for (const shape of pending) {
+			if (shape.id === target.shapeId) return `${shape.name || 'Sheet'} (${shape.id})`;
+			pending.push(...shape.children);
+		}
+		return `Sheet.${target.shapeId}`;
+	}
+	#draw(): void {
+		const t = this.#t;
+		const active = this.root.activeElement as HTMLElement | null;
+		const focused = this.host.contains(active) ? active?.dataset.cell : undefined;
+		const scroll = this.host.scrollTop;
+		this.host.setAttribute('aria-label', t('ShapeSheet'));
+		this.#title.textContent = `${t('ShapeSheet')}: ${this.#name()}`;
+		this.#close.setAttribute('aria-label', t('Close the ShapeSheet window'));
+		this.#view.setAttribute('aria-label', t('Show in cells'));
+		this.#view.options[0]!.textContent = t('Formulas');
+		this.#view.options[1]!.textContent = t('Values');
+		this.#message.textContent = !this.#sheet
+			? ''
+			: this.#editable
+				? t('Type a formula or a value with its unit, then press Enter.')
+				: this.#target && 'shapeId' in this.#target && this.controller.state.canEdit
+					? t('Read only: shapes inside a group cannot be changed here.')
+					: t('Read only.');
+		let budget = OPEN_CELLS;
+		this.#body.replaceChildren(
+			...(this.#sheet?.sections ?? []).map((section, index) => {
+				const count = cellCount(section);
+				const open = this.#toggled.get(sectionKey(section, index)) ?? count <= budget;
+				if (open) budget -= Math.min(count, budget);
+				return this.#section(section, sectionKey(section, index), open);
+			}),
+		);
+		this.host.scrollTop = scroll;
+		if (focused !== undefined) this.#input(focused)?.focus();
+	}
+	#input(reference: string): HTMLInputElement | undefined {
+		return [...this.#body.querySelectorAll('input')].find(
+			(input) => input.dataset.cell === reference,
+		);
+	}
+	#section(section: VisioShapeSheetSection, key: string, open: boolean): HTMLDetailsElement {
+		const doc = this.host.ownerDocument;
+		const details = doc.createElement('details');
+		const summary = doc.createElement('summary');
+		const title = this.#t(section.title);
+		summary.textContent = section.number === undefined ? title : `${title} ${section.number}`;
+		details.append(summary);
+		// The cells of a closed section are built when it opens.
+		const fill = () => {
+			if (details.childElementCount === 1) details.append(this.#table(section, summary));
+		};
+		details.open = open;
+		if (open) fill();
+		summary.addEventListener('click', () => {
+			this.#toggled.set(key, !details.open);
+			if (!details.open) fill();
+		});
+		return details;
+	}
+	#table(section: VisioShapeSheetSection, summary: HTMLElement): HTMLTableElement {
+		const doc = this.host.ownerDocument;
+		const table = doc.createElement('table');
+		table.setAttribute('aria-label', summary.textContent ?? '');
+		const body = doc.createElement('tbody');
+		body.append(...section.cells.map((cell) => this.#cell(cell)));
+		table.append(body);
+		for (const row of section.rows) {
+			const group = doc.createElement('tbody');
+			const line = doc.createElement('tr');
+			const heading = doc.createElement('th');
+			heading.colSpan = 2;
+			heading.scope = 'rowgroup';
+			heading.textContent = [row.label, row.type].filter(Boolean).join(' · ');
+			line.append(heading);
+			group.append(line, ...row.cells.map((cell) => this.#cell(cell)));
+			table.append(group);
+		}
+		return table;
+	}
+	#cell(cell: VisioShapeSheetCell): HTMLTableRowElement {
+		const doc = this.host.ownerDocument;
+		const line = doc.createElement('tr');
+		const name = doc.createElement('th');
+		name.scope = 'row';
+		name.textContent = cell.reference;
+		const data = doc.createElement('td');
+		const input = doc.createElement('input');
+		const formulas = this.#view.value !== 'values';
+		const shown = formulas ? cell.formula : cell.value;
+		input.type = 'text';
+		input.spellcheck = false;
+		input.autocomplete = 'off';
+		input.maxLength = 4096;
+		input.dataset.cell = cell.reference;
+		input.value = shown;
+		input.title = shown;
+		input.readOnly = !formulas || !this.#editable;
+		input.setAttribute('aria-label', cell.reference);
+		// Local cells are blue in Visio, inherited ones black; the title says it in words too.
+		if (!cell.inherited) {
+			input.dataset.local = '';
+			input.title = `${shown} (${this.#t('local')})`;
+		}
+		if (cell.error !== undefined) input.dataset.error = '';
+		const commit = () => {
+			if (input.readOnly || input.value === shown) return;
+			this.#commit(cell.reference, input, shown);
+		};
+		input.addEventListener('change', commit);
+		input.addEventListener('keydown', (event) => {
+			if (event.key === 'Enter') commit();
+			else if (event.key === 'Escape') {
+				event.preventDefault();
+				if (input.value === shown) this.close();
+				else input.value = shown;
+			}
+		});
+		data.append(input);
+		line.append(name, data);
+		return line;
+	}
+	#commit(reference: string, input: HTMLInputElement, shown: string): void {
+		const target = this.#target;
+		if (!target || !('shapeId' in target)) return;
+		const formula = input.value;
+		if (!formula.trim()) {
+			input.value = shown;
+			this.#message.textContent = this.#t('Type a value or a formula.');
+			return;
+		}
+		// Nothing typed while the edit runs could be kept, so the cell waits for its answer.
+		input.readOnly = true;
+		input.setAttribute('aria-busy', 'true');
+		this.run(
+			async () => {
+				try {
+					await this.controller.applyEdits([
+						{
+							type: 'set-sheet-cell',
+							pageId: target.pageId,
+							shapeId: target.shapeId,
+							cell: reference,
+							formula,
+						},
+					]);
+				} catch (error) {
+					input.value = shown;
+					this.#message.textContent = `${reference}: ${editErrorMessage(error)}`;
+					throw error;
+				} finally {
+					input.readOnly = false;
+					input.removeAttribute('aria-busy');
+				}
+			},
+			this.#t('Changed {cell}.', { cell: reference }),
+		);
+	}
+}

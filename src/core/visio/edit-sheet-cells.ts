@@ -14,7 +14,7 @@ import {
 	type InstanceCell,
 } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
-import { visioFormulaCachedValue } from './formula';
+import { visioFormulaCachedValue, type VisioFormulaValue } from './formula';
 import { fail } from './package-common';
 import { attribute, children } from './sheet';
 
@@ -66,6 +66,33 @@ export interface SheetCellWrite {
 	value: number;
 	/** The formula to store with the value; absent stores a plain value (no F attribute). */
 	formula?: string;
+	/** The unit the value was given in, which the cell keeps to show it. */
+	unit?: string;
+}
+
+const LENGTH =
+	/^(width|height|(loc)?pin[xy]|geometry\d+\.[a-f]?[xy]?\d+|controls\..+|connections\..+)$/;
+/** Whether an untagged number in the cell named `reference` is a length. */
+export const isLengthReference = (reference: string): boolean =>
+	LENGTH.test(reference.toLowerCase());
+
+/** The cached value a formula in `from` reads, or nothing when this editor cannot read it. */
+export function readScopeCell(
+	scope: InstanceScope,
+	from: InstanceCell,
+	reference: { cell: string; shapeId?: string },
+	/** The formula was written on the page, so it names page shape IDs. */
+	local = false,
+): VisioFormulaValue | undefined {
+	if (reference.shapeId === undefined && /^(true|false)$/i.test(reference.cell))
+		return { value: Number(reference.cell.toLowerCase() === 'true'), unit: 'scalar' };
+	const cell = scope.resolve(from, reference.cell, reference.shapeId, local);
+	const node = cell && effectiveNode(cell);
+	if (!cell || !node || node.hasAttribute('E')) return undefined;
+	const value = visioFormulaCachedValue(attribute(node, 'V') ?? '', attribute(node, 'U'));
+	return value.unit === 'scalar' && isLengthReference(reference.cell)
+		? { ...value, unit: 'length' }
+		: value;
 }
 
 /**
@@ -104,6 +131,7 @@ export function commitSheetCells(
 		const node = writeInstanceCell(scope.owner(write.cell), write.cell, format(write.value));
 		// Visio leaves the unit off a cell it creates on the instance.
 		if (created) node.removeAttribute('U');
+		if (write.unit) node.setAttribute('U', write.unit);
 		if (write.formula) node.setAttribute('F', write.formula);
 	}
 	for (const cache of caches) {

@@ -8,6 +8,7 @@ import type {
 	VisioDataCommand,
 	VisioLayoutAction,
 	VisioTextFeature,
+	VisioShapeSheetKind,
 } from './ribbon-action';
 
 /** The controllers a ribbon action can reach. The element supplies each one. */
@@ -54,6 +55,7 @@ export interface RibbonTargets {
 	focusSearch(): void;
 	focusReplace(): void;
 	pageSetup(command: Extract<VisioRibbonAction, { type: 'page-setup' }>['command']): void;
+	shapeSheet(target: VisioShapeSheetKind): void;
 	review(action: Extract<VisioRibbonAction, { type: 'review' }>): void;
 	/** Layout, layers, selection, guides, explorer, export and help (ViewerLayoutCommands). */
 	layout(action: VisioLayoutAction): void;
@@ -184,6 +186,8 @@ export function routeRibbonAction(targets: RibbonTargets, action: VisioRibbonAct
 			return targets.focusReplace();
 		case 'page-setup':
 			return targets.pageSetup(action.command);
+		case 'shape-sheet':
+			return targets.shapeSheet(action.target);
 		case 'review':
 			return targets.review(action);
 		case 'page':

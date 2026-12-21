@@ -39,6 +39,7 @@ import { ViewerThemes } from './viewer-themes';
 import { ViewerColorMenus } from './viewer-color-menus';
 import { ViewerFormatPane } from './viewer-format-pane';
 import { ViewerReview } from './viewer-review';
+import { ViewerShapeSheet } from './viewer-shape-sheet';
 import { ViewerDiagramParts } from './viewer-diagram-parts';
 import { ViewerOrgChart } from './viewer-org-chart';
 import { ViewerPictureFormat } from './viewer-picture-format';
@@ -113,6 +114,7 @@ export class ViewerCommands {
 	#colors: ViewerColorMenus;
 	#formatPane: ViewerFormatPane;
 	#review: ViewerReview;
+	#shapeSheet: ViewerShapeSheet;
 	#parts: ViewerDiagramParts;
 	#picture: ViewerPictureFormat;
 	#swimlanes: ViewerSwimlanes;
@@ -174,6 +176,12 @@ export class ViewerCommands {
 			host.announce,
 			(run, message) => void this.#edit(run, message),
 			(id) => host.commandHidden?.(id) ?? false,
+		);
+		this.#shapeSheet = new ViewerShapeSheet(
+			host.root,
+			host.controller,
+			host.announce,
+			(run, message) => void this.#edit(run, message),
 		);
 		this.#parts = new ViewerDiagramParts(
 			host.root,
@@ -344,6 +352,7 @@ export class ViewerCommands {
 			focusReplace: () => host.focusReplace?.(),
 			pageSetup: (command) => this.#pageSetup.run(command),
 			review: (action) => this.#review.run(action),
+			shapeSheet: (target) => void this.#shapeSheet.show(target),
 		};
 	}
 	/** Page grid spacing; Snap & Glue controls snapping independently of View > Grid. */
@@ -483,6 +492,7 @@ export class ViewerCommands {
 			disposeColors();
 			disposeFormatPane();
 			disposeReview();
+			this.#shapeSheet.dispose();
 			disposeData();
 			disposeLayout();
 			this.layoutCommands.close();
@@ -734,6 +744,7 @@ export class ViewerCommands {
 		this.#colors.render(state);
 		this.#formatPane.render(state);
 		this.#review.render(state);
+		this.#shapeSheet.render(state);
 		this.#data.render(state);
 		this.#textFeatures.render(state, this.#tool === 'pointer');
 		this.#pageOrder.render(state);

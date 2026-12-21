@@ -1,0 +1,67 @@
+/* Developer > Show ShapeSheet: loaded with the window. */
+.shape-sheet-pane {
+	flex-basis: 400px;
+	width: 400px;
+	max-width: 100%;
+}
+.shape-sheet-pane .pane-close {
+	display: block;
+	min-height: 24px;
+	padding: 0 6px;
+	background: transparent;
+	border: 0;
+}
+.shape-sheet-view {
+	margin: 8px 10px 0;
+}
+.shape-sheet-message {
+	margin: 8px 10px;
+	color: var(--_vv-muted);
+	font-size: 12px;
+}
+.shape-sheet-sections {
+	padding: 0 10px 10px;
+}
+.shape-sheet-sections summary {
+	padding: 4px 0;
+	font-weight: 600;
+	cursor: pointer;
+}
+.shape-sheet-sections table {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+	font-size: 12px;
+}
+.shape-sheet-sections th {
+	overflow: hidden;
+	padding: 2px 6px;
+	border: 1px solid var(--_vv-border);
+	font-weight: 400;
+	text-align: start;
+	text-overflow: ellipsis;
+}
+.shape-sheet-sections th[scope='rowgroup'] {
+	color: var(--_vv-muted);
+}
+.shape-sheet-sections td {
+	padding: 0;
+	border: 1px solid var(--_vv-border);
+}
+.shape-sheet-sections input {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 24px;
+	padding: 2px 6px;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+}
+.shape-sheet-sections input[data-local] {
+	color: var(--_vv-accent-text);
+}
+.shape-sheet-sections input[data-error] {
+	text-decoration: underline wavy;
+}

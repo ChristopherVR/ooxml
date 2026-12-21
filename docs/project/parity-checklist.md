@@ -4897,7 +4897,18 @@ installed Visio 16 build is used to check that saved files open without repair.
       Glow blur, soft edges, reflections, PDF/A and XPS remain open.
 - [x] **P2** Page tabs drag to reorder, background pages only among themselves
       (`chrome/tab-drag.ts`, shared with Excel's sheet tabs; `e2e/visio/page-tab-drag.spec.ts`).
-- [ ] **P2** No ShapeSheet window or Developer tab; on-shape text editing is a plain text area.
+- [x] **P2** Developer > Show ShapeSheet (the tab is off until Options > Customize Ribbon shows it, as
+      in Visio) lists every section of the sheet of a shape, the page or the document with formulas or
+      values, and types a value or a formula into a cell of a top-level shape through the guarded
+      cell writer (`core/visio/shape-sheet.ts`, `edit-sheet-cell-write.ts`,
+      `ui/src/visio/shape-sheet-window.ts`; `shape-sheet.test.ts`, `shape-sheet-native.test.ts`,
+      `viewer-shape-sheet.test.ts`, `e2e/visio/shape-sheet.spec.ts`).
+- [ ] **P2** The ShapeSheet window does not change text, colour strings, Shape Data, events and actions,
+      cells of shapes inside a group, of the page or of the document, guarded cells, placement and
+      geometry of connectors and containers, or a formula that reads another sheet; it adds no sections
+      or rows, and formula tracing, the style sheets and master sheets are missing. The Developer tab
+      has no Code, Controls, Shape Name, Protection, Behavior or Operations commands.
+- [ ] **P2** On-shape text editing is a plain text area.
 - [x] **P2** Stencil drops take picture masters (the instance inherits the picture, and moves,
       resizes, turns, restacks and deletes) and masters with several top-level shapes of which some
       are turned, flipped, lines or connectors. A turned part is sized by both sides of the group,

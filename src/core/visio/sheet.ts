@@ -31,6 +31,8 @@ export const yes = (value: string | undefined) => value === '1' || value === 'tr
 export interface Cell {
 	value?: string;
 	formula?: string;
+	/** For a cached value marked `Inh`: the formula of the master or style it was computed with. */
+	inheritedFormula?: string;
 	unit?: string;
 	error?: string;
 }
@@ -190,8 +192,14 @@ export function mergeCells(base: Cells, local: Cells): Cells {
 	const result = new Map(base);
 	for (const [key, value] of local) {
 		if (value.formula === 'Inh' && value.value === undefined && value.error === undefined) continue;
-		const unit = value.unit ?? base.get(key)?.unit;
-		result.set(key, { ...value, ...(unit === undefined ? {} : { unit }) });
+		const from = base.get(key);
+		const unit = value.unit ?? from?.unit;
+		const formula = value.formula === 'Inh' ? (from?.inheritedFormula ?? from?.formula) : undefined;
+		result.set(key, {
+			...value,
+			...(unit === undefined ? {} : { unit }),
+			...(formula === undefined || formula === 'Inh' ? {} : { inheritedFormula: formula }),
+		});
 	}
 	return result;
 }

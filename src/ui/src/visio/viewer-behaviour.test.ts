@@ -10,7 +10,7 @@ import {
 
 afterEach(() => localStorage.clear());
 
-const TABS = ['home', 'insert', 'design', 'data', 'process', 'review', 'view', 'help'];
+const TABS = ['home', 'insert', 'design', 'data', 'process', 'review', 'view', 'developer', 'help'];
 
 describe('behaviour settings', () => {
 	it('starts with Office defaults: helpers on, every tab and toolbar command shown', () => {
@@ -24,6 +24,8 @@ describe('behaviour settings', () => {
 			undoLevels: MAX_UNDO_LEVELS,
 			'tab-home': true,
 			'tab-help': true,
+			// Visio's Developer tab waits to be chosen.
+			'tab-developer': false,
 			'qat-save': true,
 		});
 	});

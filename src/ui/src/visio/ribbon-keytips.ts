@@ -11,6 +11,7 @@ const TABS: Readonly<Record<string, string>> = {
 	process: 'S',
 	review: 'R',
 	view: 'W',
+	developer: 'L',
 	help: 'Y',
 	'shape-format': 'JD',
 	'picture-format': 'JP',

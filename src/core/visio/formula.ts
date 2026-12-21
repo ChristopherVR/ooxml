@@ -107,6 +107,16 @@ const units: Record<string, [VisioFormulaUnit, number]> = {
 	MIN: ['time', 60],
 	HR: ['time', 3600],
 };
+/** How many internal units (inches, radians, seconds) one `unit` is, and its name in a formula. */
+export function visioUnitSize(
+	unit: string,
+): { unit: VisioFormulaUnit; size: number; name: string } | undefined {
+	const key = unit.toUpperCase();
+	// Drawing, page and type units follow the page or the application: inches and points here.
+	const name = { DL: 'IN', DP: 'IN', DT: 'PT', DA: 'DEG' }[key] ?? key;
+	const definition = Object.hasOwn(units, name) ? units[name] : undefined;
+	return definition && { unit: definition[0], size: definition[1], name: name.toLowerCase() };
+}
 /** Cached V attributes already contain internal values, so U is a dimension tag only. */
 export function visioFormulaCachedValue(value: string, unit?: string): VisioFormulaValue {
 	if (unit?.toUpperCase() === 'DATE') {

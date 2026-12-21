@@ -41,6 +41,7 @@ export const GROUP_ICONS: Readonly<Record<string, string>> = {
 	'Visual Aids': 'grid',
 	Window: 'copy',
 	Macros: 'visioMacros',
+	'Shape Design': 'visioShapeData',
 	Help: 'help',
 };
 
