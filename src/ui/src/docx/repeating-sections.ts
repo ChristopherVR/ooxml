@@ -11,13 +11,14 @@ import {
 	placeForControl,
 	RESTRUCTURE_TABLE_META,
 	sharedNoteId,
+	swapInline,
 	wordYjsPluginKey,
 	type SectionItemEdit,
 	type SectionItemRefusal,
 } from 'ooxml-core/docx/ui';
 import { closeHistory } from 'prosemirror-history';
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
-import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
+import { NodeSelection, Selection, TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';
 import { showProtectionNotice } from './protection-notice';
@@ -94,6 +95,29 @@ function withSources(node: ProseMirrorNode, tables: ReadonlyMap<string, string>)
 	);
 }
 
+/** Gives the nodes in `before`, from `start` on, the attributes they have in `after`; false when more differs. */
+function setAttributes(
+	tr: Transaction,
+	before: ProseMirrorNode,
+	after: ProseMirrorNode,
+	start: number,
+): boolean {
+	if (before === after) return true;
+	if (before.isTextblock) return before.content.eq(after.content);
+	if (before.childCount !== after.childCount) return false;
+	let same = true;
+	before.forEach((node, offset, index) => {
+		const next = after.child(index);
+		same &&= node.type === next.type;
+		if (!same || node === next) return;
+		for (const [name, value] of Object.entries(next.attrs))
+			if (JSON.stringify(node.attrs[name]) !== JSON.stringify(value))
+				tr.setNodeAttribute(start + offset, name, value);
+		same = setAttributes(tr, node, next, start + offset + 1);
+	});
+	return same;
+}
+
 /** Shows `next` in place of `before` as one undo step, with the caret at paragraph `focus`. */
 function show(
 	view: EditorView,
@@ -123,8 +147,12 @@ function show(
 			? { noteParts: converted.attrs.noteParts }
 			: {}),
 	};
+	const after = state.doc.type.create(attrs, Fragment.from(nodes));
+	// Controls put around blocks change attributes only. Replacing the blocks would delete the
+	// bookmarks in them, and undoing that would take back what a co-author typed there meanwhile.
+	const wrapped = state.tr;
 	const tr = closeHistory(
-		host.tools.editTo(state, state.doc.type.create(attrs, Fragment.from(nodes))),
+		setAttributes(wrapped, state.doc, after, 0) ? wrapped : host.tools.editTo(state, after),
 	);
 	if (!tr.docChanged) return false;
 	if (story.body) host.tools.recordIncomingModel(tr, next);
@@ -266,7 +294,8 @@ export async function insertPictureControl(
 	if (selected && around) {
 		const contentControl = newPictureControl(storyOf(view, host).model, false);
 		const format = JSON.stringify({ ...held, contentControl, ...nested });
-		tr.setNodeMarkup(selection.from, undefined, { ...selected.attrs, format });
+		// Not the picture again: a bookmark or a comment around it would go with the old one.
+		tr.setNodeAttribute(selection.from, 'format', format);
 		tr.setSelection(NodeSelection.create(tr.doc, selection.from)).setMeta(CONTROL_EDIT_META, true);
 	} else {
 		const partName = host.newMediaPartName('image/png');
@@ -281,9 +310,8 @@ export async function insertPictureControl(
 			heightPx,
 			format: JSON.stringify({ contentControl, ...nested }),
 		});
-		if (place.overPlaceholder)
-			tr.setSelection(TextSelection.create(tr.doc, from, to)).setMeta(CONTROL_EDIT_META, true);
-		tr.replaceSelectionWith(node, false);
+		if (place.overPlaceholder) swapInline(tr, from, to, node).setMeta(CONTROL_EDIT_META, true);
+		else tr.replaceSelectionWith(node, false);
 		placed = partName;
 	}
 	view.dispatch(tr.scrollIntoView());

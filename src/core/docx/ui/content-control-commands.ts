@@ -147,6 +147,38 @@ export const placeholderChange = (control: ContentControl): ControlChange => ({
 });
 
 /**
+ * Puts `content` in place of the inline content `from` to `to`. It goes in before the old content is
+ * taken out, so that a bookmark or an editable range around exactly that content (or a comment on
+ * all of it) is then around the new one: replaced in one step, it would go with the old content.
+ */
+export function swapInline(
+	tr: Transaction,
+	from: number,
+	to: number,
+	content: ProseMirrorNode | Fragment,
+): Transaction {
+	const { size } = Fragment.from(content);
+	if (!size || from >= to) return tr.replaceWith(from, to, content);
+	const comments = commentsOnAll(tr.doc, from, to);
+	tr.insert(from, content).delete(from + size, to + size);
+	for (const mark of comments) tr.addMark(from, from + size, mark);
+	return tr;
+}
+
+/** The comment marks that all the inline content between `from` and `to` has. */
+export function commentsOnAll(doc: ProseMirrorNode, from: number, to: number): readonly Mark[] {
+	let common: readonly Mark[] | undefined;
+	doc.nodesBetween(from, to, (node) => {
+		if (!node.isInline) return true;
+		common = (common ?? node.marks).filter(
+			(mark) => mark.type.name === 'comment' && mark.isInSet(node.marks),
+		);
+		return false;
+	});
+	return common ?? [];
+}
+
+/**
  * Replaces a control's content (and its state) as one edit. An inline control's text is replaced;
  * a cell control's cell holds the new text in its first paragraph (`cellContent`).
  */
@@ -166,7 +198,10 @@ export function replaceControlContent(
 	// The control itself chooses the font of a check box's glyph and the style of a placeholder.
 	if (text && (change.font || change.control.showingPlaceholder)) markGenerated(tr, text);
 	if (span.level !== 'cell')
-		return tr.replaceWith(span.from, span.to, text ?? []).setMeta(CONTROL_EDIT_META, true);
+		return swapInline(tr, span.from, span.to, text ?? Fragment.empty).setMeta(
+			CONTROL_EDIT_META,
+			true,
+		);
 	const cell = state.doc.nodeAt(span.from)!;
 	tr.replaceWith(span.from + 1, span.to - 1, cellContent(state, cell, text));
 	tr.setNodeMarkup(span.from, undefined, {

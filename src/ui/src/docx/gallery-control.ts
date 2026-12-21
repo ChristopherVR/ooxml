@@ -8,19 +8,24 @@ import {
 	type GlossaryEntry,
 } from 'ooxml-core/docx';
 import {
+	anchorStartNames,
 	canReplaceControl,
+	commentsOnAll,
 	CONTROL_EDIT_META,
+	editRestrictionKey,
 	everyControlSpan,
 	limitedSlice,
 	loadRepeatingSections,
 	RESTRUCTURE_TABLE_META,
+	swapInline,
 	wordYjsPluginKey,
 	type ControlSpan,
 	type RepeatingSections,
+	type TextAnchor,
 } from 'ooxml-core/docx/ui';
 import { closeHistory } from 'prosemirror-history';
 import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
-import { Selection } from 'prosemirror-state';
+import { Selection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';
 import { showProtectionNotice } from './protection-notice';
@@ -96,6 +101,80 @@ export async function chooseBuildingBlock(
 	);
 }
 
+interface Range {
+	id: string;
+	from: number;
+	to: number;
+	fromPrevious?: true;
+	toNext?: true;
+}
+
+/**
+ * Puts the bookmarks and editable ranges of the blocks `from` to `to` of `before` around the blocks
+ * `tr` put in their place: one around all of them is around all of the new ones, an edge of one that
+ * reaches outside goes to the nearest end, and one inside them goes with its text. The entry's own
+ * are left out, as those of pasted text are.
+ */
+function carryRanges(tr: Transaction, before: ProseMirrorNode, from: number, to: number): void {
+	const inside = (doc: ProseMirrorNode, start: number, end: number) => {
+		const found: { node: ProseMirrorNode; pos: number }[] = [];
+		doc.nodesBetween(start, end, (node, pos) => {
+			if (node.isTextblock) found.push({ node, pos });
+			return !node.isTextblock;
+		});
+		return found;
+	};
+	const old = inside(before, from, to);
+	const now = inside(tr.doc, from, to + tr.doc.content.size - before.content.size);
+	const [first, last] = [old[0]!.node, old.at(-1)!.node];
+
+	const edges = old.flatMap(({ node }) =>
+		((node.attrs.bookmarkAnchors ?? []) as TextAnchor[]).map((anchor) => ({
+			anchor,
+			atStart: node === first && anchor.offset === 0,
+			atEnd: node === last && anchor.offset >= node.content.size,
+		})),
+	);
+	const [starts, ends]: TextAnchor[][] = [[], []];
+	for (const { anchor, atStart, atEnd } of edges) {
+		const other = edges.find(
+			(edge) => edge.anchor.name === anchor.name && edge.anchor.edge !== anchor.edge,
+		);
+		const start = anchor.edge === 'start';
+		if (other && !(start ? atStart && other.atEnd : atEnd && other.atStart)) continue;
+		if (start ? atStart : !atEnd) starts!.push({ ...anchor, offset: 0 });
+		else ends!.push({ ...anchor, offset: now.at(-1)!.node.content.size });
+	}
+
+	const everywhere = ((first.attrs.permissions ?? []) as Range[]).flatMap((range) => {
+		const end = ((last.attrs.permissions ?? []) as Range[]).find(({ id }) => id === range.id);
+		return (range.from === 0 || range.fromPrevious) &&
+			end &&
+			(end.to >= last.content.size || end.toNext)
+			? [{ range, end }]
+			: [];
+	});
+	for (const [index, { node, pos }] of now.entries()) {
+		const anchors = [...(index === 0 ? starts! : []), ...(index === now.length - 1 ? ends! : [])];
+		const { size } = node.content;
+		const permissions = everywhere.map(({ range, end }): Range => {
+			const { fromPrevious, toNext: _next, ...rest } = range;
+			return {
+				...rest,
+				from: 0,
+				to: size,
+				...((index > 0 || fromPrevious) && { fromPrevious: true }),
+				...((index < now.length - 1 || end.toNext) && { toNext: true }),
+			};
+		});
+		tr.setNodeAttribute(pos, 'bookmarkAnchors', anchors.length ? anchors : null);
+		tr.setNodeAttribute(pos, 'bookmarks', anchorStartNames(anchors));
+		tr.setNodeAttribute(pos, 'permissions', permissions.length ? permissions : null);
+	}
+	// The editable ranges are read again: those of the replaced blocks went with them.
+	if (everywhere.length) tr.setMeta(editRestrictionKey, 'reset');
+}
+
 /** Replaces what the control `span` holds by a copy of `entry`; returns why it cannot. */
 function insertInControl(
 	view: EditorView,
@@ -168,7 +247,7 @@ function insertInControl(
 	let end: number;
 	if (inline) {
 		const nodes = content.firstChild!.content;
-		tr.replaceWith(span.from, span.to, nodes);
+		swapInline(tr, span.from, span.to, nodes);
 		end = span.from + nodes.size;
 	} else {
 		const nodes: ProseMirrorNode[] = [];
@@ -196,9 +275,12 @@ function insertInControl(
 				: span.level === 'cell'
 					? [span.from + 1, span.to - 1]
 					: [span.from, span.to];
+		const comments = commentsOnAll(doc, from, to);
 		tr.replaceWith(from, to, nodes);
+		carryRanges(tr, doc, from, to);
 		if (span.level === 'cell') tr.setNodeAttribute(span.from, 'contentControl', control);
 		end = from + nodes.reduce((size, node) => size + node.nodeSize, 0) - 1;
+		for (const mark of comments) tr.addMark(from, end, mark);
 	}
 	tr.setSelection(Selection.near(tr.doc.resolve(end), -1));
 	const history = wordYjsPluginKey.getState(state);

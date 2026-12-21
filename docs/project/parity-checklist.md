@@ -2640,7 +2640,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       dialog. Open for repeating sections: an item cannot
       be added or deleted while changes are tracked (Word 16 allows it and records no revision), a
       comment on an item is not copied with it (Word copies it), and a bound section inside another
-      bound section, or one whose data another control shows, is refused. Done:
+      bound section, or one whose data another control shows, is refused. An editable range
+      (`w:permStart`) around a gallery control is saved around the last paragraph only when the
+      chosen building block has several. Done:
       items of block, table row and cell sections are added and deleted with the plus button and
       the context menu, Repeating section, Picture and Building block gallery are inserted from
       Insert > Content control, inline controls nested in inline controls are kept through every

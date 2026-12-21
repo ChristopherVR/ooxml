@@ -17,6 +17,7 @@ import {
 	CONTROL_EDIT_META,
 	PLACEHOLDER_STYLE,
 	placeholderChange,
+	swapInline,
 } from './content-control-commands';
 import {
 	markOfControls,
@@ -193,8 +194,8 @@ export function insertContentControl(
 		marks.push(state.schema.marks.font.create({ family: change.font, size: null, color: null }));
 	const text = state.schema.text(change.text, marks);
 	const tr = markGenerated(state.tr, text);
-	if (place.overPlaceholder) tr.setSelection(TextSelection.create(tr.doc, from, to));
-	tr.replaceSelectionWith(text, false);
+	if (place.overPlaceholder) swapInline(tr, from, to, text);
+	else tr.replaceSelectionWith(text, false);
 	// Word selects a new control's placeholder, so the first typed character replaces it.
 	if (kind !== 'checkbox')
 		tr.setSelection(TextSelection.create(tr.doc, from, from + change.text.length));
@@ -224,6 +225,9 @@ export function insertBoundControl(
 		marks.push(state.schema.marks.characterStyle.create({ id: PLACEHOLDER_STYLE }));
 	const text = state.schema.text(filled.text, marks);
 	const tr = markGenerated(state.tr, text);
-	if (overPlaceholder) tr.setSelection(TextSelection.create(tr.doc, from, to));
-	return tr.replaceSelectionWith(text, false).setMeta(CONTROL_EDIT_META, true);
+	if (overPlaceholder) {
+		swapInline(tr, from, to, text);
+		tr.setSelection(TextSelection.create(tr.doc, from + text.nodeSize));
+	} else tr.replaceSelectionWith(text, false);
+	return tr.setMeta(CONTROL_EDIT_META, true);
 }
