@@ -106,7 +106,7 @@
 		"jszip": "^3.10.2",
 		"lib0": "^0.2.120",
 		"lint-staged": "^17.7.0",
-		"oxfmt": "^0.82.0",
+		"oxfmt": "^0.83.0",
 		"oxlint": "^1.97.0",
 		"pptx-react-viewer": "workspace:*",
 		"pptx-viewer-core": "workspace:*",
