@@ -2657,12 +2657,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Footnotes and endnotes are shared note by note: two people who each add, edit or remove
       one at once both keep theirs, and a note comes back with its reference on undo, paste or a
       move. New notes in a shared document take a random id Word accepts, so two made while apart
-      do not collide (about once in 32,766 pairs they do, and one is lost). Editors of an earlier
-      version still read the notes (`docx/ui/yjs-note-parts.ts`, `docx/ui/collaboration-merge.ts`,
+      do not collide (about once in 32,766 pairs they do, and one is lost). Undo and redo take back
+      and redo this person's notes (and, in a step session, comment changes) only; a note a
+      co-author changed since stays as it is. Editors of an earlier version still read the notes
+      (`docx/ui/yjs-note-parts.ts`, `docx/ui/list-step.ts`, `docx/ui/collaboration-merge.ts`,
       `src/ui/src/docx/collaboration-notes.test.ts`, `collaboration-note-seeds.test.ts`).
 - [ ] **P1** Collaboration covers the body, comments and notes; headers and footers are
       incomplete, two people editing one note at once keep the later version of it, table commands
-      are off during collaboration, and there are no mentions.
+      are off during collaboration, and there are no mentions. In a step session, undoing a header or
+      footer edit still sets all of them again and so drops a co-author's later edit to another one.
+      In a room, typing within half a second of a command that ends only the local history group (the
+      Font dialog, for one) can join its undo step.
 - [x] **P2** Customize Ribbon shows and hides commands, moves groups up and down within a tab and
       commands within a group, keeps the layout on this device across sessions
       (`ooxml.docx.ribbonLayout`), restores Word's layout on Reset all customizations and puts the
@@ -3502,6 +3507,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       A new guide has the size and offset Word 16 gives it (measured from 8 to 72 pt), a resized one the size
       on its reading's runs too, and a gradient or 3-D base text keeps its effect. When another author types
       meanwhile, the guide follows its text, or is refused with a message where the text itself changed.
+      Bookmarks, comments and editable ranges on the text stay when a guide is added, changed or removed.
       The editor has no reading dictionary, so every reading is typed (the dialog says so).
       Not done: it is refused while Track Changes records (no tracked guide is written), a selection across
       paragraphs, and grouping several characters under one reading

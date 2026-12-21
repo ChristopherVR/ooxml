@@ -78,5 +78,22 @@ for (const framework of ['vanilla', 'react']) {
 		await open.click();
 		await page.keyboard.press('Escape');
 		await expect(dialog).toBeHidden();
+
+		// A mouse click on Clear Reading takes the focus from the reading it is meant for.
+		await page.keyboard.press('Control+z');
+		expect(await guides()).toHaveLength(2);
+		await body.click();
+		await page.keyboard.press('Control+Home');
+		await page.keyboard.press('Shift+ArrowRight');
+		await page.keyboard.press('Shift+ArrowRight');
+		await open.click();
+		const second = dialog.getByRole('textbox', { name: 'Reading for 京', exact: true });
+		await second.click();
+		await dialog.getByRole('button', { name: 'Clear Reading', exact: true }).click();
+		await expect(first).toHaveValue('とう');
+		await expect(second).toHaveValue('');
+		await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+		await expect(dialog).toBeHidden();
+		expect(await guides()).toEqual([['東', 'とう', 'left']]);
 	});
 }
