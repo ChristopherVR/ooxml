@@ -10,6 +10,6 @@
 	"dependencies": {
 		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"openteams-svelte-viewer": "workspace:*",
-		"svelte": "^5.60.2"
+		"svelte": "^5.61.1"
 	}
 }

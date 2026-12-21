@@ -9,7 +9,7 @@
 	},
 	"devDependencies": {
 		"@types/node": "^26.6.12",
-		"emf-converter": "5.0.15",
-		"vite": "^8.4.2"
+		"emf-converter": "5.0.18",
+		"vite": "^8.4.4"
 	}
 }
