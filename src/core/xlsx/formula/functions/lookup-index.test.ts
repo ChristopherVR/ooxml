@@ -154,7 +154,10 @@ describe('the searches of a pass are bounded in the cells they keep', () => {
 		return { at, read };
 	};
 
-	it('holds at most a million cells', () => {
+	const retained = (pass: PassCache) =>
+		[...pass.searches.values()].reduce((total, entry) => total + (entry?.cells ?? 0), 0);
+
+	it('defaults to a million cells', () => {
 		expect(MAX_INDEXED_CELLS).toBe(1_000_000);
 	});
 
@@ -165,14 +168,54 @@ describe('the searches of a pass are bounded in the cells they keep', () => {
 		// The first search of a vector is a scan (undefined); the second keeps what it reads.
 		expect(search(pass, 'a', a, 'a9').at).toBeUndefined();
 		expect(search(pass, 'a', a, 'a9')).toEqual({ at: 9, read: 10 });
-		// 10 of 15 cells kept: the next vector's second search reads 10 more and then the budget is spent.
+		// The second vector still finds its last key, but can keep only five more cells.
 		expect(search(pass, 'b', b, 'b9').at).toBeUndefined();
 		expect(search(pass, 'b', b, 'b9')).toEqual({ at: 9, read: 10 });
+		expect(retained(pass)).toBe(15);
 		// Past it every further lookup is left to the caller's scan, kept searches included.
 		expect(search(pass, 'b', b, 'b3').at).toBeUndefined();
 		expect(search(pass, 'a', a, 'a3').at).toBeUndefined();
 		expect(search(pass, 'c', keys(10, 'c'), 'c1').at).toBeUndefined();
 		expect(search(pass, 'c', keys(10, 'c'), 'c1').at).toBeUndefined();
+		expect(pass.searches.size).toBe(2);
+	});
+
+	it('shares the last cells between a reverse lookup and a nested read', () => {
+		const pass = cache(4);
+		const a = keys(6, 'a');
+		const b = keys(6, 'b');
+		const read = (i: number) => {
+			if (i === 4) expect(search(pass, 'b', b, 'b5').at).toBe(5);
+			return a[i]!;
+		};
+		search(pass, 'b', b, 'b5');
+		const reverse = () => pass.findExact('a', a.length, read, 'a0', true, 'chars');
+		expect(reverse()).toBeUndefined();
+		expect(reverse()).toBe(0);
+		expect(retained(pass)).toBe(4);
+	});
+
+	it('does not charge a new pass for reads unwinding after a clear', () => {
+		const pass = cache(2);
+		const a = keys(3, 'a');
+		search(pass, 'a', a, 'a2');
+		expect(
+			pass.findExact(
+				'a',
+				3,
+				(i) => {
+					if (i === 1) pass.clear();
+					return a[i]!;
+				},
+				'a2',
+				false,
+				'linguistic',
+			),
+		).toBe(2);
+		expect(retained(pass)).toBe(0);
+		search(pass, 'a', a, 'a1');
+		expect(search(pass, 'a', a, 'a1').at).toBe(1);
+		expect(retained(pass)).toBe(2);
 	});
 
 	it('gives the budget back when the pass is cleared', () => {
@@ -186,21 +229,23 @@ describe('the searches of a pass are bounded in the cells they keep', () => {
 		expect(search(pass, 'a', a, 'a9').at).toBe(9);
 	});
 
-	it('gives the same engine values with a budget that keeps one of two ranges as with none', () => {
+	it('gives the same engine values when a pass runs out of space as when it always scans', () => {
 		const run = (kept: boolean) => {
 			const wb = createWorkbook({ sheets: ['S'] });
 			const S = wb.sheets[0] as Sheet;
-			for (let r = 0; r < 10; r++) {
+			for (let r = 0; r < 64; r++) {
 				putCell(S, r, 0, { value: `a${r}` });
 				putCell(S, r, 1, { value: `b${r}` });
 			}
 			for (let r = 0; r < 12; r++) {
-				putCell(S, r, 3, { value: null, formula: `MATCH("a${r % 10}",$A$1:$A$10,0)` });
-				putCell(S, r, 4, { value: null, formula: `MATCH("b${9 - (r % 10)}",$B$1:$B$10,0)` });
+				putCell(S, r, 3, { value: null, formula: `MATCH("a${r}",$A$1:$A$64,0)` });
+				putCell(S, r, 4, { value: null, formula: `MATCH("b${63 - r}",$B$1:$B$64,0)` });
 			}
 			const s = createEditSession(wb, { historyLimit: 0, autoRowHeight: false });
-			if (!kept) Object.defineProperty(s.calc, 'findExact', { value: () => undefined });
+			const pass = cache(kept ? 32 : 0);
+			Object.defineProperty(s.calc, 'findExact', { value: pass.findExact.bind(pass) });
 			(s.calc as unknown as Host).recalculateAll();
+			expect(retained(pass)).toBe(kept ? 32 : 0);
 			return JSON.stringify(
 				[...S.rows.values()].map((row) => [...row.values()].map((c) => c.value)),
 			);

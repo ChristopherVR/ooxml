@@ -18,7 +18,6 @@ export class SheetOverlayIndex {
 	/** List position of each link, kept only while small and large links can overlap. */
 	private readonly linkOrder: Map<Hyperlink, number> | undefined;
 	private readonly listValidations: readonly DataValidation[];
-	private readonly styledColumns: readonly { min: number; max: number; styleId: number }[];
 	private readonly columns: Worksheet['columns'];
 	/** The style of each column asked about: the first definition that covers it, as a scan finds it. */
 	private readonly columnStyles = new Map<number, number>();
@@ -71,10 +70,7 @@ export class SheetOverlayIndex {
 		this.listValidations = sheet.dataValidations.filter(
 			(dv) => dv.type === 'list' && dv.showDropDown !== false,
 		);
-		this.columns = sheet.columns;
-		this.styledColumns = sheet.columns
-			.filter((c) => c.styleId !== undefined && c.styleId !== 0)
-			.map((c) => ({ min: c.min, max: c.max, styleId: c.styleId! }));
+		this.columns = sheet.columns.some((c) => c.styleId) ? sheet.columns : [];
 	}
 
 	hasComment(row: number, col: number): boolean {
@@ -108,7 +104,7 @@ export class SheetOverlayIndex {
 	}
 
 	columnStyleId(col: number): number {
-		if (!this.styledColumns.length) return 0;
+		if (!this.columns.length) return 0;
 		// The first definition that covers the column decides, styled or not (a file can define a
 		// column twice); each column is looked up once.
 		let known = this.columnStyles.get(col);

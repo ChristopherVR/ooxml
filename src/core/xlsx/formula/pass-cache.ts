@@ -47,29 +47,27 @@ export class ExactSearch {
 		private readonly rule: TextRule,
 	) {}
 
-	find(lookup: Scalar, read: (index: number) => Scalar): number {
+	find(lookup: Scalar, read: (index: number) => Scalar, retain?: () => boolean): number {
 		const target = exactKey(lookup, this.rule);
 		const known = target === undefined ? undefined : this.first.get(target);
 		if (known !== undefined) return known;
 		this.busy = true;
 		try {
-			return this.extend(target, read);
+			// A read can evaluate another lookup or clear the pass. Claim each cell only after
+			// the read succeeds. Once full, finish this scan without extending the cached prefix.
+			for (let i = this.visited; i < this.length; i++) {
+				const at = this.reverse ? this.length - 1 - i : i;
+				const key = exactKey(read(at), this.rule);
+				if (i === this.visited && (!retain || retain())) {
+					this.visited++;
+					if (key !== undefined && !this.first.has(key)) this.first.set(key, at);
+				}
+				if (key !== undefined && key === target) return at;
+			}
+			return -1;
 		} finally {
 			this.busy = false;
 		}
-	}
-
-	private extend(target: ExactKey | undefined, read: (index: number) => Scalar): number {
-		while (this.visited < this.length) {
-			const at = this.reverse ? this.length - 1 - this.visited : this.visited;
-			// Counted after the read: one that unwinds to compute a formula first is repeated.
-			const key = exactKey(read(at), this.rule);
-			this.visited++;
-			if (key === undefined) continue;
-			if (!this.first.has(key)) this.first.set(key, at);
-			if (key === target) return at;
-		}
-		return -1;
 	}
 }
 
@@ -204,25 +202,26 @@ export class PassCache {
 		reverse: boolean,
 		rule: TextRule,
 	): number | undefined {
-		if (!this.state.active()) return undefined;
+		if (!this.state.active() || this.searched >= this.budget) return undefined;
 		const key = `${reverse ? 'r' : 'f'}${rule}${vector}`;
 		let search = this.searches.get(key);
 		if (search === undefined) {
-			this.searches.set(key, null);
+			if (this.searches.size < this.budget) this.searches.set(key, null);
 			return undefined;
 		}
 		if (!search) this.searches.set(key, (search = new ExactSearch(length, reverse, rule)));
 		// A lookup computed while this index reads its cells scans on its own, as it would alone.
 		else if (search.busy) return undefined;
-		// A pass that has read the budget's cells keeps no more.
-		if (this.searched >= this.budget) return undefined;
 		const cycleReads = this.state.cycleReads();
-		const before = search.cells;
+		const { generation } = this;
 		try {
-			return search.find(lookup, read);
+			return search.find(lookup, read, () => {
+				if (generation !== this.generation || this.searched >= this.budget) return false;
+				this.searched++;
+				return true;
+			});
 		} finally {
-			this.searched += search.cells - before;
-			if (this.state.cycleReads() !== cycleReads) {
+			if (generation === this.generation && this.state.cycleReads() !== cycleReads) {
 				this.searches.delete(key);
 				this.searched -= search.cells;
 			}
