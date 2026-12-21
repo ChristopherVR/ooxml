@@ -89,6 +89,61 @@ describe('reading a ShapeSheet', () => {
 	});
 });
 
+describe('reading a member of a group', () => {
+	const box = (id: string, attributes: string, x: number, inner = '') =>
+		`<Shape ID="${id}" ${attributes}>${c('PinX', x)}${inner}</Shape>`;
+	const members = (inner: string) => `<Shapes>${inner}</Shapes>`;
+	const grouped = () =>
+		fixture({
+			masters: [
+				{
+					id: '2',
+					shapes: shape(
+						'6',
+						body() +
+							members(shape('7', body(), 'Type="Shape"') + shape('8', body(c('Rounding', 0.1)))),
+						'Type="Group"',
+					),
+				},
+			],
+			pages: [
+				{
+					id: '0',
+					contents: members(
+						box('9', 'Type="Shape"', 1) +
+							box(
+								'10',
+								'Type="Group"',
+								2,
+								members(
+									box('11', 'Type="Shape"', 3) +
+										box(
+											'12',
+											'Type="Group" Master="2"',
+											4,
+											members(box('13', 'MasterShape="8"', 6)),
+										),
+								),
+							),
+					),
+				},
+			],
+		});
+
+	it('inherits from the master of the group it is in', async () => {
+		const bytes = await grouped();
+		const read = (shapeId: string) => readVisioShapeSheet(bytes, { pageId: '0', shapeId });
+		const local = await read('13');
+		expect(cellOf(local, 'PinX')).toMatchObject({ value: '6 in', inherited: false });
+		expect(cellOf(local, 'Rounding')).toMatchObject({ value: '0.1 in', inherited: true });
+		expect(cellOf(await read('11'), 'PinX')).toMatchObject({ value: '3 in', inherited: false });
+		expect(cellOf(await read('12'), 'Width')).toMatchObject({ value: '2 in', inherited: true });
+		// A member the instance does not override is named after it and is wholly inherited.
+		const inherited = await read('12:master:7');
+		expect(cellOf(inherited, 'PinX')).toMatchObject({ value: '2 in', inherited: true });
+	});
+});
+
 describe('editing a ShapeSheet cell', () => {
 	it('stores a constant in its unit and recalculates what follows it', async () => {
 		const saved = await editVsdx(await source(), [set('Width', '101.6 mm')]);

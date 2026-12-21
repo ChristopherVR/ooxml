@@ -159,9 +159,14 @@ export async function readVisioShapeSheet(
 	}
 	let found: VisioShapeSheetSection[] | undefined;
 	const shapeId = 'shapeId' in target ? target.shapeId : undefined;
-	await parseVsdxWithSheets(input, { pages: [target.pageId] }, (id, effective, own) => {
-		if (id === shapeId) found ??= sheetSections(effective, own);
-	});
+	await parseVsdxWithSheets(
+		input,
+		{ pages: [target.pageId] },
+		(id, effective, own) => {
+			if (id === shapeId) found ??= sheetSections(effective, own);
+		},
+		{ shapeId },
+	);
 	if (!found) throw new VisioPackageError('EDIT_TARGET_NOT_FOUND', 'The shape has no ShapeSheet.');
 	return { sections: found };
 }

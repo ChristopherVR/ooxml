@@ -48,6 +48,7 @@ import {
 	reportCachedErrors,
 	yes,
 	type Report,
+	type RawShape,
 } from './sheet';
 import { listVisioMasters } from './master-list';
 import { adoptSwimlaneContents } from './swimlane-membership';
@@ -105,11 +106,30 @@ export async function parseVsdx(
 	return parseVsdxWithSheets(input, options);
 }
 
-/** Optional source inspection during the same bounded read, before page scaling. */
+/**
+ * The shapes that decide one shape's sheet: the shape itself and the groups around it, whose
+ * masters it may inherit from. An inherited member (`5:master:7`) needs its instance whole.
+ */
+function shapesAround(shapes: readonly RawShape[], id: string): RawShape[] {
+	for (const shape of shapes) {
+		if (shape.id === id) return [{ ...shape, children: [] }];
+		if (id.startsWith(`${shape.id}:master:`)) return [shape];
+		const children = shapesAround(shape.children, id);
+		if (children.length) return [{ ...shape, children }];
+	}
+	return [];
+}
+
+/**
+ * Optional source inspection during the same bounded read, before page scaling. With `sheetOf`
+ * only the sheets of that shape's path (or of the page alone) are resolved: the master previews,
+ * the pictures and every other shape are left out, and the returned document is not complete.
+ */
 export async function parseVsdxWithSheets(
 	input: Uint8Array | ArrayBuffer,
 	options: ParseVsdxOptions,
 	visitSheet?: ShapeContext['visitSheet'],
+	sheetOf?: { shapeId: string | undefined },
 ): Promise<VisioDocument> {
 	const deadline = Date.now() + (options.limits?.maxRuntimeMs ?? 10_000);
 	const checkTime = () => {
@@ -266,7 +286,8 @@ export async function parseVsdxWithSheets(
 		context.metadataBudget.restore(counters.metadata);
 		context.layerBudget.restore(counters.layers);
 		documentMasters = cached.listed.documentMasters;
-	} else {
+	} else if (sheetOf) documentMasters = [];
+	else {
 		documentMasters = listVisioMasters(masterRecords, context, {
 			metadataBudget: createMetadataBudget(options.metadata),
 			layerBudget: createLayerBudget(),
@@ -357,18 +378,32 @@ export async function parseVsdxWithSheets(
 		context.pageSize = { width: pageWidth, height: pageHeight };
 		const backgroundPageId = attribute(page, 'BackPage');
 		if (backgroundPageId !== undefined) metadata(backgroundPageId, 256, 'Background page ID');
-		const rawShapes = readShapes(root);
-		await prepareImages(
-			rawShapes,
-			pkg,
-			part,
-			localReport,
-			options.images,
-			options.metafileConverter,
-		);
+		const allShapes = readShapes(root);
+		const rawShapes = !sheetOf
+			? allShapes
+			: sheetOf.shapeId === undefined
+				? []
+				: shapesAround(allShapes, sheetOf.shapeId);
+		if (!sheetOf)
+			await prepareImages(
+				rawShapes,
+				pkg,
+				part,
+				localReport,
+				options.images,
+				options.metafileConverter,
+			);
 		if (visitSheet) {
 			visitSheet(undefined, sheet, sheet);
-			context.visitSheet = visitSheet;
+			context.visitSheet = !sheetOf
+				? visitSheet
+				: (id, effective, _own, source) => {
+						// A member of a master instance arrives merged with its master's shape; its own
+						// cells are those written on the page, at the end of the path read above.
+						let own = rawShapes[0];
+						while (own && own.id !== id) own = own.children[0];
+						visitSheet(id, effective, own, source);
+					};
 		}
 		const shapes = normalizeShapes(rawShapes, context);
 		delete context.visitSheet;
@@ -489,12 +524,13 @@ export async function parseVsdxWithSheets(
 	);
 	const snapGlue = readVisioSnapGlue(documentRoot);
 	const signatures =
-		signatureRelationship ||
-		hasSignatureMetadata(
-			pkg.paths(),
-			elements(types).map((node) => node.getAttribute('ContentType') ?? ''),
-			[],
-		)
+		!sheetOf &&
+		(signatureRelationship ||
+			hasSignatureMetadata(
+				pkg.paths(),
+				elements(types).map((node) => node.getAttribute('ContentType') ?? ''),
+				[],
+			))
 			? await verifyVisioSignatures(pkg)
 			: undefined;
 	// The caller keeps the model, not the XML, unless a document cache holds on to its parts.
