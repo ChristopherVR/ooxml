@@ -4899,12 +4899,13 @@ installed Visio 16 build is used to check that saved files open without repair.
       (`chrome/tab-drag.ts`, shared with Excel's sheet tabs; `e2e/visio/page-tab-drag.spec.ts`).
 - [x] **P2** Developer > Show ShapeSheet (the tab is off until Options > Customize Ribbon shows it, as
       in Visio) lists every section of the sheet of a shape, the page or the document with formulas or
-      values, and types a value or a formula into a cell of a top-level shape through the guarded
+      values, and types a value or a formula into a cell of a top-level shape, group or picture through the guarded
       cell writer (`core/visio/shape-sheet.ts`, `edit-sheet-cell-write.ts`,
       `ui/src/visio/shape-sheet-window.ts`; `shape-sheet.test.ts`, `shape-sheet-native.test.ts`,
       `viewer-shape-sheet.test.ts`, `e2e/visio/shape-sheet.spec.ts`).
 - [ ] **P2** The ShapeSheet window does not change text, colour strings, Shape Data, events and actions,
-      cells of shapes inside a group, of the page or of the document, guarded cells, placement and
+      cells of shapes inside a group, of the page or of the document, the size of a group whose shapes
+      keep their own, guarded cells, placement and
       geometry of connectors and containers, or a formula that reads another sheet; it adds no sections
       or rows, and formula tracing, the style sheets and master sheets are missing. The Developer tab
       has no Code, Controls, Shape Name, Protection, Behavior or Operations commands.
@@ -4915,9 +4916,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       with the formulas of the native `group-nested-rotated.vsdx`; a connector between two parts
       keeps its glue as in the native `group-internal-connector.xml`. A free line's ends are saved
       as fractions of the group, which was not measured against Visio. Masters that hold an
-      embedded object, and lines placed by other formulas, are still refused
-      (`edit-master-instance-group.ts`, `edit-instance-group.test.ts`,
-      `edit-master-instance-picture.test.ts`).
+      embedded object, and lines placed by other formulas, are still refused, and so is resizing a
+      dropped group whose line is glued to a connection point, a turned part or a nested one
+      (`edit-master-instance-group.ts`, `edit-instance-connectors.ts`, `edit-instance-group.test.ts`,
+      `edit-master-instance-picture.test.ts`, `edit-master-instance-multiroot.test.ts`,
+      `edit-connector-random.test.ts`).
 
 ### Ribbon
 

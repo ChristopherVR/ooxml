@@ -1,4 +1,5 @@
 import { executableCellFormula } from './cell-formula';
+import { internalConnectors } from './edit-instance-connectors';
 import { followConnectors } from './edit-instance-geometry';
 import {
 	assertNoCrossPageReaders,
@@ -22,12 +23,13 @@ const format = (value: number) => String(Object.is(value, -0) ? 0 : value);
 
 /**
  * The sheet an edit of one cell reaches: a stencil instance over its master, or a plain local
- * shape over an empty master. Grouped local shapes are refused.
+ * shape over an empty master. A local group or picture is refused unless `own` gives its scope.
  */
 export async function sheetScope(
 	root: Element,
 	shapeId: string,
 	template: MasterTemplate,
+	own?: (shape: Element) => InstanceScope,
 ): Promise<InstanceScope> {
 	const containers = children(root, 'Shapes');
 	const candidates =
@@ -44,6 +46,7 @@ export async function sheetScope(
 	}
 	if (shape.hasAttribute('MasterShape'))
 		fail('UNSUPPORTED_INSTANCE_EDIT', 'Shapes inside a stencil instance cannot be changed here.');
+	if (own && ['Group', 'Foreign'].includes(attribute(shape, 'Type') ?? '')) return own(shape);
 	return singleScope(
 		instanceSheet(shape, shape.ownerDocument!.createElementNS(shape.namespaceURI, 'Shape')),
 	);
@@ -144,5 +147,9 @@ export function commitSheetCells(
 			// Unlike a resize, a moved handle leaves the unit tag of a refreshed cache as the master has it.
 			writeInstanceCell(cache.sheet, cache.cell, format(cache.value), { formula: 'Inh' });
 	}
-	return [...new Set([pageId, ...followConnectors(roots, pageId, shapeId, check)])];
+	// Lines glued inside a group stay with it unless its size, or a cell of theirs, has changed.
+	const internal = internalConnectors(root, scope).ids;
+	const sized = ['width', 'height'].some((name) => changed.get(shapeId)?.has(name));
+	const kept = sized || [...internal].some((id) => changed.has(id)) ? undefined : internal;
+	return [...new Set([pageId, ...followConnectors(roots, pageId, shapeId, check, kept)])];
 }

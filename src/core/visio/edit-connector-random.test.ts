@@ -145,7 +145,19 @@ async function run(seed: number): Promise<number> {
 				};
 			}
 			case 4:
-				return target && { ...on, type: 'move-shape', shapeId: target.id, ...at() };
+				if (next(3)) return target && { ...on, type: 'move-shape', shapeId: target.id, ...at() };
+				return (
+					target && {
+						...on,
+						type: 'set-sheet-cell',
+						shapeId: target.id,
+						...pick([
+							{ cell: 'PinX', formula: `${next(10)} in` },
+							{ cell: 'PinY', formula: `${next(10)} in` },
+							{ cell: 'Angle', formula: `${next(3)} rad` },
+						])!,
+					}
+				);
 			case 5:
 				return target && { ...on, type: 'rotate-shape', shapeId: target.id, angle: next(6) / 2 };
 			case 6:

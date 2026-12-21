@@ -1,7 +1,10 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { editVsdx, type VisioEdit } from './edit';
+import { picture } from './collab/test-support/random-edits';
+import { createVsdx } from './create-document';
 import { snapshotSheetCellEdit } from './edit-sheet-cell';
+import { parseVsdx } from './parser';
 import { fixture, shape } from './test-fixtures';
 import { readVisioShapeSheet, type VisioShapeSheet } from './shape-sheet';
 
@@ -192,6 +195,38 @@ describe('editing a ShapeSheet cell', () => {
 			c('PinX', 1) + c('PinY', 1) + c('Width', 2, 'Sheet.1!Width') + c('Height', 1),
 		);
 		expect(await refusal(set('Width', '3 in'), '', reader)).toBeDefined();
+	});
+
+	it('changes a group and a picture drawn on the page', async () => {
+		let bytes = await createVsdx();
+		const at = { pageId: '0', y: 2, width: 1, height: 1 } as const;
+		for (const edit of [
+			{ ...at, type: 'create-rectangle', shapeId: '1', x: 2 },
+			{ ...at, type: 'create-rectangle', shapeId: '2', x: 4 },
+			{ ...at, type: 'insert-picture', shapeId: '3', x: 7, image: picture('a') },
+			{ type: 'group-shapes', pageId: '0', shapeId: '4', memberIds: ['1', '2'] },
+		] satisfies VisioEdit[])
+			bytes = (await editVsdx(bytes, [edit])).bytes;
+		bytes = (
+			await editVsdx(bytes, [
+				set('PinX', '5 in', '4'),
+				set('Angle', '30 deg', '4'),
+				set('Width', '2 in', '3'),
+				set('PinY', 'Height*4', '3'),
+			])
+		).bytes;
+		const [picked, group] = (await parseVsdx(bytes)).pages[0]!.shapes.sort(
+			(a, b) => Number(a.id) - Number(b.id),
+		);
+		expect(group!.rotation).toMatchObject({ pinX: 5, pinY: 2 });
+		expect(group!.rotation!.angle).toBeCloseTo(Math.PI / 6);
+		expect(group!.children.map((item) => item.rotation!.pinX)).toEqual([0.5, 2.5]);
+		expect(picked).toMatchObject({ width: 2, rotation: { pinX: 7, pinY: 4 } });
+		expect(picked!.image).toBeDefined();
+		// The shapes in it would not follow: the reason says what to do instead.
+		await expect(editVsdx(bytes, [set('Width', '9 in', '4')])).rejects.toThrow(
+			/resize the group on the drawing/,
+		);
 	});
 
 	it('bounds the command', () => {

@@ -41,10 +41,15 @@ legacy text fields or unresolved control characters.
 **Developer > Show ShapeSheet** lists the sections of a shape's, the page's or
 the document's sheet, inherited cells included, as formulas or values. The
 Developer tab is off until **File > Options > Customize Ribbon** shows it. Cells
-of a shape directly on the page can be typed over with a value and its unit, or
+of a shape, group or picture directly on the page can be typed over with a value and its unit, or
 with a formula over the same shape's cells. Text, colour strings, Shape Data,
 events, actions, guarded cells and the placement and geometry of connectors and
 containers are read only, as are shapes in a group, the page and the document.
+The width and height of a group are refused when its shapes keep a size of their
+own: resize the group on the drawing. The `Lock` cells of the Protection section
+do not stop a typed change, because in Visio locking
+["does not protect against changes made in the ShapeSheet window"](https://learn.microsoft.com/en-us/office/client-developer/visio/protection-section);
+a guarded cell is refused.
 Adding sections or rows, formula tracing and style or master sheets remain open.
 
 ## Edit Master in grouped shapes

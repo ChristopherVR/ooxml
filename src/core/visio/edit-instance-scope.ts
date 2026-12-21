@@ -4,6 +4,7 @@ import {
 	type InstanceCell,
 	type InstanceSheet,
 } from './edit-instance-sheet';
+import { isNativeGlueCell } from './edit-connector-glue';
 import type { MasterTemplate } from './edit-text-instance';
 import { fail, VisioPackageError } from './package-common';
 import { attribute, children } from './sheet';
@@ -85,6 +86,44 @@ export function masterScope(shape: Element, check: () => void): InstanceScope {
 		for (const part of members(node)) pending.push(part);
 	}
 	return scopeOf(sheets, byId);
+}
+
+/**
+ * A group or picture drawn on the page, over an empty master. Members that are stencil shapes
+ * keep to themselves: they are left out, and one that reads another shape refuses the edit.
+ */
+export function localScope(shape: Element, check: () => void): InstanceScope & { whole: boolean } {
+	const sheets: InstanceSheet[] = [];
+	let whole = true;
+	const pending = [shape];
+	for (const node of pending) {
+		check();
+		if (sheets.length >= MAX_MEMBERS)
+			fail('UNSUPPORTED_INSTANCE_EDIT', 'The group has too many shapes to change.');
+		if (node.hasAttribute('Master') || node.hasAttribute('MasterShape')) {
+			whole = false;
+			const own = new Set(
+				[node, ...Array.from(node.getElementsByTagName('Shape'))].map((item) =>
+					attribute(item, 'ID'),
+				),
+			);
+			for (const cell of Array.from(node.getElementsByTagName('*')))
+				for (const match of (attribute(cell, 'F') ?? '').matchAll(/\bSheet\.(\d+)!/gi))
+					if (
+						!own.has(match[1]!) &&
+						!isNativeGlueCell(attribute(cell, 'N') ?? '', attribute(cell, 'F')!)
+					)
+						fail(
+							'EDIT_UNSUPPORTED_DEPENDENCY',
+							'A stencil shape in the group computes its cells from another shape.',
+						);
+			continue;
+		}
+		const empty = node.ownerDocument!.createElementNS(node.namespaceURI, 'Shape');
+		sheets.push(instanceSheet(node, empty, { group: true, picture: true }));
+		pending.push(...members(node));
+	}
+	return { ...scopeOf(sheets, new Map()), whole };
 }
 
 const members = (shape: Element): Element[] =>

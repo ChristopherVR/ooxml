@@ -52,17 +52,22 @@ export function instanceSheet(
 	instance: Element,
 	template: Element,
 	/** A member of a group instance: the group itself or one of its sub-shapes. */
-	options: { group?: boolean } = {},
+	options: {
+		group?: boolean;
+		/** The caller changes cells only, so a picture of the shape's own stays as it is. */
+		picture?: boolean;
+	} = {},
 ): InstanceSheet {
 	for (const node of [instance, template]) {
 		const type = attribute(node, 'Type');
 		// The picture of a picture master, or one a group master owns (an org chart position's
 		// photo), stays with the master: the instance inherits it, and only the cells merge here.
 		const inheritedPicture =
-			type === 'Foreign' &&
-			template.getAttribute('Type') === 'Foreign' &&
-			instance.getAttribute('Type') === 'Foreign' &&
-			!children(instance, 'ForeignData').length;
+			(options.picture && type === 'Foreign' && node === instance) ||
+			(type === 'Foreign' &&
+				template.getAttribute('Type') === 'Foreign' &&
+				instance.getAttribute('Type') === 'Foreign' &&
+				!children(instance, 'ForeignData').length);
 		if (
 			(!inheritedPicture &&
 				(!(options.group ? ['Shape', 'Group', undefined] : ['Shape', undefined]).includes(type) ||

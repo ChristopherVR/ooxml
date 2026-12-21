@@ -1,5 +1,5 @@
 import { assertPartsFollow } from './edit-instance-checks';
-import type { InstanceScope } from './edit-instance-scope';
+import { localScope, type InstanceScope } from './edit-instance-scope';
 import { effectiveFormula, effectiveNode, type InstanceCell } from './edit-instance-sheet';
 import { cellUnit } from './edit-recalculate-types';
 import type { VisioSheetCellEdit } from './edit-sheet-cell';
@@ -15,7 +15,7 @@ import {
 	type VisioFormulaUnit,
 	type VisioFormulaValue,
 } from './formula';
-import { fail } from './package-common';
+import { fail, VisioPackageError } from './package-common';
 import { attribute, children } from './sheet';
 
 /** Cells that hold text, links or commands: the numeric cell writer cannot store them. */
@@ -75,7 +75,12 @@ const isConstant = (ast: VisioFormulaAst): boolean =>
 		ast.reference.shapeId === undefined &&
 		/^(true|false)$/i.test(ast.reference.cell));
 
-function assertEditable(scope: InstanceScope, root: Element, cell: InstanceCell): void {
+function assertEditable(
+	scope: InstanceScope,
+	root: Element,
+	cell: InstanceCell,
+	whole: boolean,
+): void {
 	const name = cell.names[0]!;
 	const saved = attribute(effectiveNode(cell), 'V') ?? '';
 	if (
@@ -104,7 +109,18 @@ function assertEditable(scope: InstanceScope, root: Element, cell: InstanceCell)
 			'EDIT_UNSUPPORTED_DEPENDENCY',
 			'Containers, lists and callouts are moved and sized on the drawing.',
 		);
-	if (name === 'width' || name === 'height') assertPartsFollow(scope);
+	if (name !== 'width' && name !== 'height') return;
+	const local = !sheet.instance.hasAttribute('Master');
+	try {
+		if (!whole) fail('UNSUPPORTED_INSTANCE_EDIT', 'The group holds stencil shapes.');
+		assertPartsFollow(scope);
+	} catch (error) {
+		if (!local || !(error instanceof VisioPackageError)) throw error;
+		fail(
+			'UNSUPPORTED_INSTANCE_EDIT',
+			'The shapes in this group keep their own size: resize the group on the drawing.',
+		);
+	}
 }
 
 /**
@@ -121,12 +137,17 @@ export async function applySheetCellEdit(
 ): Promise<readonly string[]> {
 	const root = roots.get(edit.pageId);
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
-	const scope = await sheetScope(root, edit.shapeId, template);
+	let whole = true;
+	const scope = await sheetScope(root, edit.shapeId, template, (shape) => {
+		const local = localScope(shape, check);
+		whole = local.whole;
+		return local;
+	});
 	check();
 	const cell =
 		scope.root.byName.get(edit.cell.toLowerCase()) ??
 		fail('EDIT_TARGET_NOT_FOUND', 'The shape has no such ShapeSheet cell.');
-	assertEditable(scope, root, cell);
+	assertEditable(scope, root, cell, whole);
 	const unit = expected(cell);
 
 	let ast: VisioFormulaAst;
