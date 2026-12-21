@@ -113,7 +113,7 @@ export function changedBlocks(
 		if (tableControls(block, before)) return undefined;
 		if (block.contentControl || before.contentControl || block.outerContentControls) {
 			// An edit inside a block control that stays as it was gives the writer the whole control,
-			// which places its blocks by id (`placeBlocksById`) as in the full body.
+			// which places its blocks by id (`placeControlledById`) as in the full body.
 			if (
 				!block.contentControl ||
 				!deepEqual(block.contentControl, before.contentControl) ||

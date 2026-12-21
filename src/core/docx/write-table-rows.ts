@@ -8,7 +8,6 @@ import { writeNestedTables, type TableWriter } from './write-nested-tables';
 import type { Paragraph, Table } from './model';
 import { flatCellParagraphs, flatCells, flatRows, type FlatBlock } from './parse-content-control';
 import { placeCellParagraphs, placeControlledById } from './write-block-placement';
-import { replaceSlots } from './write-slots';
 import { placeTableControl } from './write-table-controls';
 import { makeW, type XmlDocument, type XmlElement } from './xml';
 
@@ -96,8 +95,7 @@ export function writeMergedRows(
 	// Each row keeps or joins the row controls the model gives it: a repeating section's new item
 	// goes inside the section, after the item before it.
 	const holders = table.rows.map((_, index) => table.rowProperties?.[index]);
-	if (!placeControlledById(doc, node, flat, holders, nextRows, null))
-		replaceSlots(node, oldRows, nextRows);
+	placeControlledById(doc, node, flat, holders, nextRows, null);
 	return node;
 }
 
@@ -114,8 +112,7 @@ export function placeNestedRowControls(
 	rows: XmlElement[],
 ): boolean {
 	const holders = table.rows.map((_, index) => table.rowProperties?.[index]);
-	return (
-		holders.some((holder) => holder?.outerContentControls?.length) &&
-		placeControlledById(doc, node, flat, holders, rows, null)
-	);
+	if (!holders.some((holder) => holder?.outerContentControls?.length)) return false;
+	placeControlledById(doc, node, flat, holders, rows, null);
+	return true;
 }

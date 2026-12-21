@@ -1,9 +1,13 @@
 // A repeating section bound to custom XML shows one item per node its XPath selects, so an item
 // added or deleted in the document adds or removes a node. Word 16 was measured for the form: the
 // new node is an empty copy of the one beside it (same elements and attributes, no values), and the
-// XPaths in the items after it are renumbered. A section whose nodes cannot be told by its items
+// XPaths in the items after it are renumbered. The node of an item that was moved goes with it (what
+// Word does then was not measured). A section whose nodes cannot be told by its items
 // is refused, so the data and the content never disagree in a saved document.
 import type JSZip from 'jszip';
+import type { ContentControl } from './content-control-model';
+import type { Block } from './model';
+import { chainOf } from './content-controls/chains';
 import { bindingElement, bindingOf, type Binding, type BindingPath } from './binding-path';
 import { isSdt, parseKind, sdtContent } from './content-control';
 import { findItemPart, stepInto } from './data-binding';
@@ -70,6 +74,67 @@ export function boundSections(document: XmlDocument): Map<string, BoundSection> 
 	return found;
 }
 
+/** The ids of the items in `blocks`, in order, once for each run of blocks, rows or text they hold. */
+function itemOrder(blocks: readonly Block[]): { ids: string[]; of: Map<string, Set<string>> } {
+	const ids: string[] = [];
+	const of = new Map<string, Set<string>>();
+	/** Items open at each depth, so that a nested section's items do not end the one around them. */
+	let open: string[] = [];
+	const visit = (holder: Parameters<typeof chainOf>[0], around: readonly ContentControl[]) => {
+		const chain = [...around, ...chainOf(holder)];
+		const items: string[] = [];
+		chain.forEach(({ id, kind }, index) => {
+			if (kind !== 'repeatingSectionItem') return;
+			if (open[items.length] !== id) {
+				ids.push(id);
+				open = open.slice(0, items.length);
+			}
+			items.push(id);
+			const section = chain[index - 1];
+			if (section?.kind !== 'repeatingSection') return;
+			of.set(section.id, (of.get(section.id) ?? new Set()).add(id));
+		});
+		open = items;
+		return chain;
+	};
+	const walk = (list: readonly Block[], around: readonly ContentControl[]) => {
+		for (const block of list) {
+			const chain = visit(block, around);
+			if (block.type === 'table')
+				block.rows.forEach((row, index) => {
+					const inRow = visit(block.rowProperties?.[index], chain);
+					for (const cell of row) walk(cell.sourceBlocks ?? cell.paragraphs, inRow);
+				});
+		}
+	};
+	walk(blocks, []);
+	return { ids, of };
+}
+
+/**
+ * Whether the items of `section` are the ones the model has, in its order, and none is inside
+ * another or there twice.
+ */
+function agrees({ element, items }: BoundSection, model: ReturnType<typeof itemOrder>): boolean {
+	const now = items.map((item) => item.id);
+	const direct = new Set(items.map((item) => item.element));
+	for (const control of controlsOf(element)) {
+		if (kindOf(control) !== 'repeatingSectionItem' || direct.has(control)) continue;
+		let parent = control.parentNode as XmlElement;
+		while (parent !== element && !(isSdt(parent) && kindOf(parent) === 'repeatingSection'))
+			parent = parent.parentNode as XmlElement;
+		if (parent === element) return false;
+	}
+	const written = new Set(now);
+	const expected = model.ids.filter((id) => written.has(id));
+	const known = new Set(expected);
+	return (
+		written.size === now.length &&
+		[...(model.of.get(idOf(element)!) ?? [])].every((id) => written.has(id)) &&
+		expected.join() === now.filter((id) => known.has(id!)).join()
+	);
+}
+
 /** The nodes a section repeats, and the element that holds them. */
 export function sectionNodes(root: XmlElement, binding: Binding, path: BindingPath) {
 	let parent: XmlElement | undefined;
@@ -124,17 +189,21 @@ function renumber(item: XmlElement, section: BoundSection, path: BindingPath, in
 /**
  * Brings the custom XML of the bound repeating sections in step with the items the written main
  * part holds, compared with those of the source document, and numbers the bindings in the items
- * anew. A section whose items are the ones it had is not touched.
+ * anew. A section whose items are the ones it had is not touched. Refused, before any node changes,
+ * when the written items are not those of `blocks`, the model's.
  */
 export async function syncBoundSections(
 	zip: JSZip,
 	mainPart: string,
 	sourceXml: string,
+	blocks: readonly Block[],
+	sourceBlocks: readonly Block[],
 ): Promise<void> {
 	const source = boundSections(parseXml(sourceXml));
 	if (!source.size) return;
 	const document = parseXml(await zip.file(mainPart)!.async('string'));
 	const parts = new Map<string, XmlDocument>();
+	const [model, sourceModel] = [itemOrder(blocks), itemOrder(sourceBlocks)];
 	let otherStories: XmlElement[] | undefined;
 	let changed = false;
 	for (const [id, section] of boundSections(document)) {
@@ -142,7 +211,9 @@ export async function syncBoundSections(
 		if (!before) continue;
 		const was = before.items.map((item) => item.id);
 		const now = section.items.map((item) => item.id);
-		if (was.length === now.length && was.every((item, index) => item === now[index])) continue;
+		const sound = agrees(section, model);
+		// A document that came with items inside one another keeps them until they are edited.
+		if (was.join() === now.join() && (sound || !agrees(before, sourceModel))) continue;
 		const part = await findItemPart(zip, section.binding.storeItemId);
 		const file = part ? zip.file(part) : undefined;
 		// Without the data there is nothing to disagree with.
@@ -157,6 +228,7 @@ export async function syncBoundSections(
 				id,
 				`it has ${was.length} items for ${selected?.nodes.length ?? 0} nodes of ${part}`,
 			);
+		if (!sound) return refuse(id, 'an item is split, or its content was moved into another item');
 		if ([...was, ...now].some((item) => !item) || new Set(was).size !== was.length)
 			return refuse(id, 'its items have no ids of their own');
 		const inside = new Set(controlsOf(section.element));
@@ -168,14 +240,21 @@ export async function syncBoundSections(
 		}
 		const nodeOf = new Map(was.map((item, index) => [item!, selected.nodes[index]!]));
 		const kept = now.filter((item) => nodeOf.has(item!));
-		if (kept.some((item, index) => index > 0 && was.indexOf(item) < was.indexOf(kept[index - 1])))
-			return refuse(id, 'its items changed their order');
 		const [template] = selected.nodes;
 		if (!template) return refuse(id, 'it has no node to copy');
 		const { parent } = selected;
 		let previous: XmlElement | undefined;
 		const anchor = template.ownerDocument.createComment('');
 		parent.insertBefore(anchor, template);
+		// The nodes of the items that stay take one another's places in the new order.
+		const places = selected.nodes
+			.filter((_, index) => kept.includes(was[index]))
+			.map((node) => {
+				const place = node.ownerDocument.createComment('');
+				parent.replaceChild(place, node);
+				return place;
+			});
+		places.forEach((place, index) => parent.replaceChild(nodeOf.get(kept[index]!)!, place));
 		for (const [index, item] of section.items.entries()) {
 			let node = nodeOf.get(item.id!);
 			if (!node) {

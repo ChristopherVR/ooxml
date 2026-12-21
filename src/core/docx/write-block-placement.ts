@@ -98,9 +98,62 @@ function sharedLevels(
 }
 
 /**
+ * Puts the kept elements of `flat` in the order of `nodes`, moving the wrappers around them whole:
+ * an item of a repeating section dragged above another takes its `w:sdt` with it. Returns the
+ * elements that cannot follow their wrapper: the model puts them in another control the container
+ * keeps, or its elements are no longer side by side. These are placed as new elements are.
+ */
+function orderKept(
+	container: XmlElement,
+	flat: readonly FlatBlock[],
+	holders: readonly ControlHolder[],
+	nodes: readonly XmlElement[],
+): Set<XmlElement> {
+	const position = new Map<Node, number>(nodes.map((node, index) => [node, index]));
+	const kept = new Set(
+		holders.flatMap((holder) => blockChain(holder).map((control) => control.id)),
+	);
+	const moved = new Set<XmlElement>();
+	const closed = new Set<Node>();
+	let open: Node[] = [];
+	/** The children of each wrapper (and of the container) that hold kept elements, in new order. */
+	const units = new Map<Node, Set<XmlElement>>();
+	const sorted = flat
+		.filter((entry) => position.has(entry.element))
+		.sort((a, b) => position.get(a.element)! - position.get(b.element)!);
+	for (const { element, control, outer } of sorted) {
+		const holder = holders[position.get(element)!];
+		const ids = new Set(blockChain(holder).map(({ id }) => id));
+		const leaves =
+			tracksOuter(holder) &&
+			control &&
+			[...(outer ?? []).map((level) => level.control), control].some(
+				({ id }) => !ids.has(id) && kept.has(id),
+			);
+		const path: XmlElement[] = [element];
+		while (path[0]!.parentNode !== container) path.unshift(path[0]!.parentNode as XmlElement);
+		if (leaves || path.some((node) => closed.has(node))) {
+			moved.add(element);
+			continue;
+		}
+		for (const node of open) if (!path.includes(node as XmlElement)) closed.add(node);
+		open = path;
+		for (const node of path) {
+			const siblings = units.get(node.parentNode!) ?? new Set();
+			units.set(node.parentNode!, siblings.add(node));
+		}
+	}
+	for (const [parent, order] of units) {
+		const places = Array.from(parent.childNodes).filter((node) => order.has(node as XmlElement));
+		replaceSlots(parent as XmlElement, places as XmlElement[], [...order]);
+	}
+	return moved;
+}
+
+/**
  * Places elements already written to `nodes` in `container`, each inside the controls of
- * `holders` (parallel to `nodes`). Returns false, changing nothing, when the kept elements
- * changed their relative order (the caller then replaces slot by slot).
+ * `holders` (parallel to `nodes`). Kept elements that changed their order move with their controls;
+ * those that left theirs for others are taken off `flat` and placed as new ones are.
  */
 export function placeControlledById(
 	doc: XmlDocument,
@@ -109,7 +162,7 @@ export function placeControlledById(
 	holders: readonly ControlHolder[],
 	nodes: XmlElement[],
 	anchor: XmlElement | null,
-): boolean {
+): void {
 	const chains = holders.map(blockChain);
 	const modelIds = sourceIds(flat);
 	const idOf = (sdt: XmlElement) =>
@@ -136,14 +189,13 @@ export function placeControlledById(
 			content.appendChild(node);
 		}
 	};
-	const oldSet = new Set(flat.map((entry) => entry.element));
+	const moved = orderKept(container, flat, holders, nodes);
 	const outputSet = new Set(nodes);
-	const keptInOrder = nodes.filter((node) => oldSet.has(node));
-	const documentOrder = flat.map((entry) => entry.element).filter((node) => outputSet.has(node));
-	if (keptInOrder.some((node, index) => node !== documentOrder[index])) return false;
-	for (const entry of flat)
-		if (!outputSet.has(entry.element)) entry.element.parentNode?.removeChild(entry.element);
+	for (const { element } of flat)
+		if (!outputSet.has(element) || moved.has(element)) element.parentNode?.removeChild(element);
 	pruneEmptyControls(flat);
+	flat.splice(0, flat.length, ...flat.filter((entry) => !moved.has(entry.element)));
+	const oldSet = new Set(flat.map((entry) => entry.element));
 	// The kept elements first get the controls the model adds around them, so that a new element
 	// beside them goes in those too rather than in a second `w:sdt` of the same control.
 	wrapAddedBlockControls(doc, container, flat, holders, nodes);
@@ -181,18 +233,7 @@ export function placeControlledById(
 		previous = node;
 	});
 	syncControls(doc, flat, holders, nodes);
-	return true;
 }
-
-/** `placeControlledById` for the paragraphs and tables of a story or cell. */
-export const placeBlocksById = (
-	doc: XmlDocument,
-	container: XmlElement,
-	flat: FlatBlock[],
-	blocks: readonly Block[],
-	nodes: XmlElement[],
-	anchor: XmlElement | null,
-): boolean => placeControlledById(doc, container, flat, blocks, nodes, anchor);
 
 /**
  * Brings the `w:sdt` wrappers of `flat` (the source elements, before the edit) in step with the
@@ -200,7 +241,7 @@ export const placeBlocksById = (
  * the model took off every element it held is unwrapped (a temporary control after an edit, a
  * flattened one). `nodes` are the written elements, parallel to `chains`.
  */
-export function syncControls(
+function syncControls(
 	doc: XmlDocument,
 	flat: FlatBlock[],
 	holders: readonly ControlHolder[],
@@ -240,17 +281,9 @@ export function syncControls(
 	for (const [sdt, gone] of dropped) if (gone) unwrapContentControl(sdt);
 }
 
-/** `syncControls` for the paragraphs and tables of a story or cell. */
-export const syncBlockControls = (
-	doc: XmlDocument,
-	flat: FlatBlock[],
-	blocks: readonly Block[],
-	nodes: readonly XmlElement[],
-): void => syncControls(doc, flat, blocks, nodes);
-
 /**
- * Puts the written paragraphs of a cell in place: through `placeBlocksById` when a block control
- * is involved (so that a control's new paragraphs stay inside it), else slot by slot.
+ * Puts the written paragraphs of a cell in place: through `placeControlledById` when a block
+ * control is involved (so that a control's new paragraphs stay inside it), else slot by slot.
  */
 export function placeCellParagraphs(
 	doc: XmlDocument,
@@ -259,39 +292,14 @@ export function placeCellParagraphs(
 	paragraphs: readonly Block[],
 	nodes: XmlElement[],
 ): void {
-	const controlled = flat.some((entry) => entry.sdt) || paragraphs.some((p) => p.contentControl);
-	if (!controlled || !placeBlocksById(doc, tc, flat, paragraphs, nodes, null)) {
+	if (flat.some((entry) => entry.sdt) || paragraphs.some((p) => p.contentControl))
+		placeControlledById(doc, tc, flat, paragraphs, nodes, null);
+	else
 		replaceSlots(
 			tc,
 			flat.map((entry) => entry.element),
 			nodes,
 		);
-		syncBlockControls(doc, flat, paragraphs, nodes);
-	}
-	if (controlled) wrapAddedBlockControls(doc, tc, flat, paragraphs, nodes);
-}
-
-/** Wrap consecutive authored blocks, retaining the source wrappers that already hold blocks. */
-export function wrapNewBlockControls(
-	doc: XmlDocument,
-	blocks: readonly Block[],
-	nodes: readonly XmlElement[],
-): void {
-	let active: (ReturnType<typeof createContentControl> & { id: string }) | undefined;
-	for (const [index, node] of nodes.entries()) {
-		const control = blocks[index]?.contentControl;
-		const parent = node.parentNode;
-		const enclosing = parent?.parentNode;
-		if (!control || !parent || (enclosing && isElement(enclosing) && isSdt(enclosing))) {
-			active = undefined;
-			continue;
-		}
-		if (active?.id !== control.id || active.sdt.nextSibling !== node) {
-			active = { ...createContentControl(doc, control), id: control.id };
-			parent.insertBefore(active.sdt, node);
-		}
-		active.content.appendChild(node);
-	}
 }
 
 /** The element sibling of `node` on `side`, past text between elements. */
@@ -308,7 +316,7 @@ function elementSibling(node: XmlElement, side: 'previousSibling' | 'nextSibling
  * Consecutive elements share one new `w:sdt`. An element already in a `w:sdt` is wrapped only when
  * its model says which controls are around it (`outerContentControls` set).
  */
-export function wrapAddedBlockControls(
+function wrapAddedBlockControls(
 	doc: XmlDocument,
 	container: XmlElement,
 	flat: readonly FlatBlock[],

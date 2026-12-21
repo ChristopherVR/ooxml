@@ -5,9 +5,9 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { sectionDataLimits } from './content-controls/section-data';
 import { editSectionItem, type SectionItemEdit } from './content-controls/section-items';
-import { loadDocx, type DocumentModel, type Paragraph } from './index';
+import { loadDocx, type Block, type DocumentModel, type Paragraph } from './index';
 import { documentParagraphs } from './cell-blocks';
-import { WORD_NS } from './xml';
+import { elements, first, parseXml, WORD_NS } from './xml';
 
 const W15 = 'http://schemas.microsoft.com/office/word/2012/wordml';
 const STORE = '{11111111-2222-3333-4444-555555555555}';
@@ -204,4 +204,140 @@ describe('bound repeating sections', () => {
 			'2 items for 1 nodes',
 		);
 	});
+});
+
+describe('reordered items', () => {
+	const people = ['Ada', 'Bob', 'Cyd'];
+	const orders = [
+		[0, 1, 2],
+		[0, 2, 1],
+		[1, 0, 2],
+		[1, 2, 0],
+		[2, 0, 1],
+		[2, 1, 0],
+	];
+	const data = people.map((name, i) => person(i + 1, name)).join('');
+	const cell = (inner: string) => `<w:tc>${inner}</w:tc>`;
+	const row = (inner: string) => `<w:tr>${cell(inner)}</w:tr>`;
+	const table = (rows: string) =>
+		`<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid>${rows}</w:tbl>`;
+	const unbound = (items: string) => sdt(1, '<w15:repeatingSection/>', items);
+	/** Each item of two paragraphs or rows, the first with its person's name. */
+	const items = (wrap: (inner: string) => string, bound: boolean) =>
+		people
+			.map((name, i) =>
+				item(
+					10 + i,
+					wrap(p(bound ? nameControl(20 + i, i + 1, name) : r(name))) + wrap(p(r(`${name}'s`))),
+				),
+			)
+			.join('');
+	/** The model with the item that starts at `from` of `order` in each place. */
+	function reorder(model: DocumentModel, order: readonly number[]): DocumentModel {
+		const [first] = model.blocks;
+		if (first?.type !== 'table') {
+			const { blocks } = model;
+			return {
+				...model,
+				blocks: [...order.flatMap((i) => blocks.slice(i * 2, i * 2 + 2)), ...blocks.slice(6)],
+			};
+		}
+		const pick = <T>(list: readonly T[]) => order.flatMap((i) => list.slice(i * 2, i * 2 + 2));
+		const moved = { ...first, rows: pick(first.rows), rowProperties: pick(first.rowProperties!) };
+		return { ...model, blocks: [moved, ...model.blocks.slice(1)] };
+	}
+	/** The text of each direct item of the section, after checking that none is nested or repeated. */
+	async function saved(bytes: Uint8Array) {
+		const zip = await JSZip.loadAsync(bytes);
+		const doc = parseXml(await zip.file('word/document.xml')!.async('string'));
+		const controls = Array.from(doc.getElementsByTagNameNS(WORD_NS, 'sdt'));
+		const ids = controls.map((sdt) =>
+			first(first(sdt, 'sdtPr'), 'id')?.getAttributeNS(WORD_NS, 'val'),
+		);
+		expect(new Set(ids).size).toBe(ids.length);
+		const isItem = (node: Element) =>
+			Boolean(first(node, 'sdtPr')?.getElementsByTagNameNS(W15, 'repeatingSectionItem').length);
+		const all = controls.filter(isItem);
+		const direct = elements(first(controls[0]!, 'sdtContent')!).filter(isItem);
+		expect(direct).toHaveLength(all.length);
+		return direct.map((node) => (node.textContent ?? '').replace(/Click or tap.*/, '+'));
+	}
+	const texts = (order: readonly number[]) => order.map((i) => `${people[i]}${people[i]}'s`);
+
+	for (const bound of [true, false])
+		for (const rows of [false, true]) {
+			const kind = `${bound ? 'bound' : 'unbound'} ${rows ? 'rows' : 'paragraphs'}`;
+			const body = () => {
+				const content = (bound ? section : unbound)(items(rows ? row : (inner) => inner, bound));
+				return rows ? table(content) : content;
+			};
+			it.each(orders)(`are saved in their order: ${kind} %i %i %i`, async (...order) => {
+				const loaded = await load(body(), data);
+				const moved = reorder(loaded.model, order);
+				const bytes = await loaded.save(moved);
+				expect(await saved(bytes)).toEqual(texts(order));
+				if (bound) {
+					const result = await parts(bytes);
+					expect(result.data).toBe(order.map((i) => person(i + 1, people[i]!)).join(''));
+					expect(result.paths.slice(1)).toEqual(
+						[1, 2, 3].map((index) => `${PATH}[${index}]/ns0:name[1]`),
+					);
+				}
+
+				// With one deleted, and with one added after another.
+				for (const gone of [0, 1, 2]) {
+					const left = order.filter((i) => i !== gone);
+					const fewer = await loaded.save(edit(moved, people[gone]!, 'delete'));
+					expect(await saved(fewer)).toEqual(texts(left));
+					if (bound)
+						expect((await parts(fewer)).data).toBe(
+							left.map((i) => person(i + 1, people[i]!)).join(''),
+						);
+					const more = await saved(
+						await loaded.save(
+							edit(edit(moved, people[left[0]!]!, 'after'), people[gone]!, 'delete'),
+						),
+					);
+					expect(more).toHaveLength(3);
+					expect([more[0], more[2]]).toEqual(texts(left));
+				}
+			});
+		}
+
+	it('keep an edited value with the node of its item', async () => {
+		const loaded = await load(section(items((inner) => inner, true)), data);
+		const moved = reorder(loaded.model, [2, 0, 1]);
+		paragraphWith(moved, 'Cyd').runs[0]!.text = 'Dee';
+		expect((await parts(await loaded.save(moved))).data).toBe(
+			person(3, 'Dee') + person(1, 'Ada') + person(2, 'Bob'),
+		);
+	});
+
+	it('are refused with the data untouched when an item is split by another', async () => {
+		const loaded = await load(section(items((inner) => inner, true)), data);
+		const [a, b, c, ...rest] = loaded.model.blocks;
+		const split = { ...loaded.model, blocks: [a!, c!, b!, ...rest] };
+		await expect(loaded.save(split)).rejects.toThrow(/repeating section 1: .*Undo/);
+	});
+
+	it('takes a paragraph moved to another item out of the one it was in', async () => {
+		const loaded = await load(unbound(items((inner) => inner, false)));
+		const [a, a2, b, b2, ...rest] = loaded.model.blocks;
+		for (const blocks of [
+			[a!, b!, { ...a2!, ...controls(b!) }, b2!, ...rest],
+			[a!, { ...a2!, ...controls(b!) }, b!, b2!, ...rest],
+		])
+			expect(await saved(await loaded.save({ ...loaded.model, blocks }))).toEqual([
+				'Ada',
+				blocks
+					.slice(1, 4)
+					.map((block) => (block as Paragraph).runs[0]!.text)
+					.join(''),
+				"CydCyd's",
+			]);
+	});
+});
+const controls = ({ contentControl, outerContentControls }: Block) => ({
+	contentControl: contentControl!,
+	outerContentControls: outerContentControls!,
 });

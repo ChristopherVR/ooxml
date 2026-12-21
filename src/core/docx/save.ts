@@ -377,7 +377,7 @@ export async function saveDocx(
 	if (binding && /repeatingSection[\s/>]/.test(binding.sourceXml)) {
 		// A file of its own: as a chunk it would split the modules it shares with the writer.
 		const { syncBoundSections } = await import('#section-binding');
-		await syncBoundSections(zip, mainPart, binding.sourceXml);
+		await syncBoundSections(zip, mainPart, binding.sourceXml, model.blocks, binding.base.blocks);
 	}
 	// Bound edits go last, so the package information writer cannot overwrite them; bindings are read
 	// from the document as written, so a control inserted in this session counts.

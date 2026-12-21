@@ -9,11 +9,7 @@ import type {
 } from './model';
 import { cloneSourceElement, copySourceBlock, type BlockCopies } from './block-copies';
 import { flatBlocks } from './parse-content-control';
-import {
-	placeBlocksById,
-	wrapAddedBlockControls,
-	wrapNewBlockControls,
-} from './write-block-placement';
+import { placeControlledById } from './write-block-placement';
 import { replaceSlots } from './write-slots';
 import { children, first, makeW, type XmlDocument, type XmlElement, WORD_NS } from './xml';
 import { commentContinuations } from './comment-spans';
@@ -163,12 +159,8 @@ export function applyBlocks(
 			);
 	}
 	const nested = flat.some((entry) => entry.sdt) || blocks.some((block) => block.contentControl);
-	if (!nested || !placeBlocksById(doc, container, flat, blocks, output, anchor))
-		replaceSlots(container, oldNodes, output, anchor);
-	if (nested) {
-		wrapNewBlockControls(doc, blocks, output);
-		wrapAddedBlockControls(doc, container, flat, blocks, output);
-	}
+	if (nested) placeControlledById(doc, container, flat, blocks, output, anchor);
+	else replaceSlots(container, oldNodes, output, anchor);
 }
 
 export interface ApplyModelResult {
