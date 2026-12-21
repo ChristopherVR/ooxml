@@ -44,7 +44,7 @@
 		"test:browser:building-blocks": "playwright test --config native-blocks.playwright.config.ts"
 	},
 	"dependencies": {
-		"emf-converter": "5.0.15",
+		"emf-converter": "5.0.18",
 		"ooxml-core": "*",
 		"ooxml-ui": "*"
 	},
@@ -57,7 +57,7 @@
 		"oxlint": "^1.97.0",
 		"postcss": "^8.5.34",
 		"typescript": "^7.0.2",
-		"vite": "^8.4.2",
+		"vite": "^8.4.4",
 		"vitest": "^5.1.2"
 	},
 	"engines": {

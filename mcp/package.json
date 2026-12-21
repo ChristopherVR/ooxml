@@ -32,7 +32,7 @@
 		"test": "node --test test/*.test.js"
 	},
 	"dependencies": {
-		"@modelcontextprotocol/sdk": "^1.32.2",
+		"@modelcontextprotocol/sdk": "^1.32.3",
 		"ooxml-core": "workspace:*"
 	},
 	"devDependencies": {

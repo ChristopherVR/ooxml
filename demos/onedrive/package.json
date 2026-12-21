@@ -8,11 +8,11 @@
 		".": "./index.ts"
 	},
 	"dependencies": {
-		"@azure/msal-browser": "5.31.1",
+		"@azure/msal-browser": "5.31.2",
 		"ooxml-core": "workspace:*",
 		"ooxml-ui": "workspace:*"
 	},
 	"devDependencies": {
-		"vite": "^8.4.2"
+		"vite": "^8.4.4"
 	}
 }
