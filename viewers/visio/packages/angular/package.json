@@ -36,9 +36,9 @@
 		"visio-core": "^2.2.0"
 	},
 	"devDependencies": {
-		"@angular/compiler": "^22.3.3",
-		"@angular/core": "^22.3.3",
-		"@angular/platform-browser": "^22.3.3"
+		"@angular/compiler": "^22.3.4",
+		"@angular/core": "^22.3.4",
+		"@angular/platform-browser": "^22.3.4"
 	},
 	"peerDependencies": {
 		"@angular/core": "^21.0.0 || ^22.0.0"
