@@ -61,6 +61,12 @@ type Snapshot =
 	| {
 			kind: 'workbook';
 			sheets: Worksheet[];
+			/**
+			 * The live worksheet objects `sheets` are copies of, in order. A restore puts each copy back
+			 * into its own object, so a `sheetList` snapshot taken before this one (which keeps live
+			 * objects) does not come back with a stale one.
+			 */
+			objects: Worksheet[];
 			definedNames: DefinedName[];
 			activeSheet: number;
 			settings?: BookSettings;
@@ -207,6 +213,7 @@ export function captureScope(workbook: Workbook, scope: EditScope, before?: Snap
 		return {
 			kind: 'workbook',
 			sheets: structuredClone(workbook.sheets),
+			objects: [...workbook.sheets],
 			definedNames: structuredClone(workbook.definedNames),
 			activeSheet: workbook.activeSheet,
 			settings: captureSettings(workbook),
@@ -271,7 +278,14 @@ export function restoreSnapshot(workbook: Workbook, snapshot: Snapshot): void {
 		return;
 	}
 	if (snapshot.kind === 'workbook') {
-		const sheets = structuredClone(snapshot.sheets);
+		// Each copy goes back into the object it was taken from.
+		const sheets = structuredClone(snapshot.sheets).map((copy, i) => {
+			const target = snapshot.objects[i];
+			if (!target) return copy;
+			const into = target as unknown as Record<string, unknown>;
+			for (const key of Object.keys(into)) delete into[key];
+			return Object.assign(target, copy);
+		});
 		workbook.sheets.length = 0;
 		workbook.sheets.push(...sheets);
 		workbook.definedNames = structuredClone(snapshot.definedNames);

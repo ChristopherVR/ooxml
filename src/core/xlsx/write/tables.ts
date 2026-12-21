@@ -37,9 +37,10 @@ export function resolveTableColumns(
 		const fromCell = table.headerRow
 			? headerTextOf(sheet.rows.get(row)?.get(col)?.value)
 			: undefined;
-		let name =
-			(fromCell?.trim() ? fromCell : undefined) ?? table.columns[i]?.name ?? `Column${i + 1}`;
-		if (!name.trim()) name = `Column${i + 1}`;
+		// A header of only spaces is a name Excel keeps (it writes `name=" "`); only an empty one
+		// becomes `ColumnN`.
+		let name = (fromCell ? fromCell : undefined) ?? table.columns[i]?.name ?? `Column${i + 1}`;
+		if (!name) name = `Column${i + 1}`;
 		let unique = name;
 		for (let n = 2; used.has(unique.toLowerCase()); n++) unique = `${name}${n}`;
 		used.add(unique.toLowerCase());
