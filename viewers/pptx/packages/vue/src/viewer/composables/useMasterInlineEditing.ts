@@ -1,4 +1,8 @@
-import { buildInlineListStylePatch, getInlineEditorSelectionResult } from 'ooxml-ui/pptx';
+import {
+	buildInlineListStylePatch,
+	deferWhileComposing,
+	getInlineEditorSelectionResult,
+} from 'ooxml-ui/pptx';
 import type { InlineTextEditSnapshot, ListConversionScope } from 'ooxml-ui/pptx';
 import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
@@ -23,6 +27,15 @@ export function useMasterInlineEditing(
 	const editingText = ref('');
 	const editingSnapshot = shallowRef<InlineTextEditSnapshot>();
 	function formatText(updates: Partial<TextStyle>): void {
+		// The draft is not whole until an IME has finished its characters.
+		if (
+			deferWhileComposing(
+				() => editingId.value,
+				() => formatText(updates),
+			)
+		) {
+			return;
+		}
 		const element = editingElement.value;
 		const snapshot = editingSnapshot.value;
 		if (

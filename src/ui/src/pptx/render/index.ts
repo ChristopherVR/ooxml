@@ -1992,12 +1992,8 @@ export {
 	textChangeOf,
 } from './live-text-format';
 export type { LiveListSession } from './live-text-format';
-export {
-	deferWhileComposing,
-	liveTextNeedsCommit,
-	syncLiveText,
-	trackLiveText,
-} from './live-text-session';
+export { deferWhileComposing } from './inline-composition';
+export { liveTextNeedsCommit, syncLiveText, trackLiveText } from './live-text-session';
 export { markInsertedParagraph } from './inline-text-paragraph-marker';
 export { spaceBeforeCaretRange } from './inline-trailing-space';
 export type { InlineListController, InlineListControllerOptions } from './inline-list-controller';

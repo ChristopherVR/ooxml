@@ -86,6 +86,7 @@ export function useTextElementOperations(input: TextOperationsInput) {
 	}, [selectedElement, inlineEditingElementId, inlineEditingText, inlineEditingSnapshotRef]);
 
 	const latestStyleUpdate = useRef<((updates: Partial<TextStyle>) => void) | undefined>(undefined);
+	const latestBulletToggle = useRef<((kind: 'bullet' | 'numbered') => void) | undefined>(undefined);
 	const latestSelectedId = useRef<string | undefined>(undefined);
 	const updateSelectedTextStyle = useCallback(
 		(updates: Partial<TextStyle>) => {
@@ -196,6 +197,10 @@ export function useTextElementOperations(input: TextOperationsInput) {
 
 	const toggleSelectedBullets = useCallback(
 		(kind: 'bullet' | 'numbered') => {
+			const held = () => flushSync(() => latestBulletToggle.current?.(kind));
+			if (deferWhileComposing(() => latestSelectedId.current, held)) {
+				return;
+			}
 			if (!selectedElement || !hasTextProperties(selectedElement)) {
 				return;
 			}
@@ -252,6 +257,8 @@ export function useTextElementOperations(input: TextOperationsInput) {
 			listConversionScope,
 		],
 	);
+
+	latestBulletToggle.current = toggleSelectedBullets;
 
 	const updateSelectedTextCase = useCallback(
 		(mode: ChangeCaseMode) => {

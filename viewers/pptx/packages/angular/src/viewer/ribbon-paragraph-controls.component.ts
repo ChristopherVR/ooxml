@@ -9,6 +9,7 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import {
 	elementBulletKind,
+	deferWhileComposing,
 	getInlineEditorSelectionResult,
 	homeGalleryApply,
 	homeGalleryControls,
@@ -82,6 +83,11 @@ export class RibbonParagraphControlsComponent {
 		}
 		const element = this.selectedElement();
 		if (!element || !hasTextProperties(element)) {
+			return;
+		}
+		// The list kind is unknown until an IME has finished its characters.
+		const target = () => this.selectedElement()?.id;
+		if (deferWhileComposing(target, () => this.toggleList(kind))) {
 			return;
 		}
 		const result = getInlineEditorSelectionResult(element.textSegments, { preserveCaret: true });
@@ -175,7 +181,7 @@ export class RibbonParagraphControlsComponent {
 			this.slideIndex(),
 			this.selectedElement(),
 			patch,
-			this.inlineEditing?.readInlineSnapshot(),
+			() => this.inlineEditing?.readInlineSnapshot(),
 			(next) => this.inlineEditing?.formatInlineSnapshot(next) ?? false,
 			this.listScope?.options(),
 		);

@@ -4,15 +4,15 @@
  * Such an editor draws the runs itself, so nothing redraws it when the model changes under it, and
  * a format during the edit puts the typed text in the model before the edit ends. This module keeps
  * the two apart: {@link syncLiveText} shows a change somebody else made (undo, a collaborator,
- * Replace), {@link liveTextNeedsCommit} compares what is typed with the model as it is now, and
- * {@link deferWhileComposing} holds a format back until an IME has finished its characters.
+ * Replace), and {@link liveTextNeedsCommit} compares what is typed with the model as it is now.
  *
  * @module render/live-text-session
  */
 import type { PptxElement } from 'ooxml-core/pptx';
 import { hasTextProperties } from 'ooxml-core/pptx';
 
-import { INLINE_EDITOR_SELECTOR } from './context-menu-target';
+import { followComposition } from './inline-composition';
+import type { InlineComposition } from './inline-composition';
 import { inlineListBodyText } from './inline-list-body';
 import { readListActivationSelection } from './inline-list-activation';
 import { placeCaretAtTextOffset } from './inline-caret-offset';
@@ -33,8 +33,7 @@ interface LiveTextSession {
 	/** The model seen last, while a format is drawn but not written yet; it is no change. */
 	stale: string | undefined;
 	seen: string;
-	composing: boolean;
-	afterComposition: (() => void)[];
+	composition: InlineComposition;
 }
 
 const sessions = new WeakMap<HTMLElement, LiveTextSession>();
@@ -61,22 +60,9 @@ export function trackLiveText(surface: HTMLElement, element: PptxElement): void 
 		body: bodyOf(element),
 		stale: undefined,
 		seen: key,
-		composing: false,
-		afterComposition: [],
+		composition: followComposition(surface),
 	};
 	sessions.set(surface, session);
-	surface.addEventListener('compositionstart', () => {
-		session.composing = true;
-	});
-	surface.addEventListener('compositionend', () => {
-		session.composing = false;
-		// After the `input` event that follows, so the final characters are in the text.
-		setTimeout(() => {
-			for (const run of session.composing ? [] : session.afterComposition.splice(0)) {
-				run();
-			}
-		});
-	});
 }
 
 /** Record that `surface` now shows `element`, which the caller is about to write to the model. */
@@ -91,34 +77,6 @@ export function noteLiveTextDrawn(surface: HTMLElement, element: PptxElement): v
 			session.stale = undefined;
 		});
 	}
-}
-
-/**
- * Hold `run`, a format for the element `target` names, back while the open editor has an IME
- * composition: redrawing the runs under it would cut the word short. True when it was held. It runs
- * once the composition has ended, and is dropped when that editor has closed or `target` names
- * another element by then: callers read the selection again, and their patch may carry the runs of
- * the text it was made for.
- */
-export function deferWhileComposing(
-	target: () => string | null | undefined,
-	run: () => void,
-): boolean {
-	const surface =
-		typeof document === 'undefined'
-			? null
-			: document.querySelector<HTMLElement>(INLINE_EDITOR_SELECTOR);
-	const session = surface ? sessions.get(surface) : undefined;
-	if (!surface || !session?.composing) {
-		return false;
-	}
-	const id = target();
-	session.afterComposition.push(() => {
-		if (id && surface.isConnected && target() === id) {
-			run();
-		}
-	});
-	return true;
 }
 
 /** Block-level text properties a format can change on the open editor itself. */
@@ -171,9 +129,9 @@ export function syncLiveText(surface: HTMLElement | null | undefined, element: P
 	if (key === session.drawn) {
 		return;
 	}
-	if (session.composing) {
+	if (session.composition.active) {
 		// An editor that closed meanwhile would report this text to whoever mirrors the typing.
-		session.afterComposition.push(() => {
+		session.composition.after(() => {
 			if (surface.isConnected) {
 				syncLiveText(surface, element);
 			}

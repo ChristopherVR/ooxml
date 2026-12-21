@@ -4330,8 +4330,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** With PowerPoint text selected or a caret in one paragraph, indent and spacing still
       change every paragraph of the text box, and alignment with a bare caret does too; PowerPoint
       changes only the selected paragraphs or the one holding the caret.
-- [ ] **P2** A format chosen during an IME composition in a bulleted PowerPoint text box is ignored;
-      in a plain text box it is applied when the composition ends.
+- [x] **P2** A format chosen during an IME composition in a bulleted PowerPoint text box is applied
+      when the composition ends, as in a plain one (`src/ui/src/pptx/render/inline-composition.ts`,
+      `inline-composition.test.ts`, "a format waits for an IME composition to end" in
+      `e2e/pptx/inline-edit-formatting.spec.ts`).
 - [x] **P2** In the vanilla PowerPoint viewer, the click on another shape that ends an edit with
       newly typed text selects that shape ("the click on another shape that ends the edit selects
       that shape" in `e2e/pptx/inline-edit-formatting.spec.ts`).

@@ -12,6 +12,7 @@ import {
 	COMMON_FONT_SIZES,
 	fontHomeControls,
 	fontPickerHomeControls,
+	deferWhileComposing,
 	liveTextFormatPatch,
 	mergeHostFontFamilies,
 	stepFontSizePt,
@@ -310,6 +311,10 @@ export class RibbonFontControlsComponent {
 		if (!element || !isTextElement(element)) {
 			return;
 		}
+		const target = () => this.selectedElement()?.id;
+		if (deferWhileComposing(target, () => this.patchWholeBox(stylePatch, wholeBox))) {
+			return;
+		}
 		const snapshot = this.inlineEditing?.readInlineSnapshot();
 		if (snapshot?.elementId === element.id && snapshot.textSegments) {
 			this.patch(stylePatch);
@@ -329,7 +334,7 @@ export class RibbonFontControlsComponent {
 			this.slideIndex(),
 			this.selectedElement(),
 			patch,
-			this.inlineEditing?.readInlineSnapshot(),
+			() => this.inlineEditing?.readInlineSnapshot(),
 			(next) => this.inlineEditing?.formatInlineSnapshot(next) ?? false,
 		);
 	}

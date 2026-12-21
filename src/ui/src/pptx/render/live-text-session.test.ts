@@ -4,12 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { wholeTextStylePatch } from './inspector-helpers';
 import { liveTextFormatPatch } from './live-text-format';
-import {
-	deferWhileComposing,
-	liveTextNeedsCommit,
-	syncLiveText,
-	trackLiveText,
-} from './live-text-session';
+import { deferWhileComposing } from './inline-composition';
+import { liveTextNeedsCommit, syncLiveText, trackLiveText } from './live-text-session';
 import { seedPlainInlineText } from './inline-text-seed';
 import { readEditableText } from './inline-text-extract';
 

@@ -105,12 +105,26 @@ export function formatInlineListStyle(
 	return { text: draft.text, ...changes };
 }
 
+/** `el` as the model holds it now: a held format runs later, and another may have run before it. */
+export function elementInModel(
+	editor: EditorStateService,
+	slideIndex: number,
+	el: PptxElement,
+): PptxElement {
+	const slide = editor.slides()[slideIndex];
+	const current =
+		slide &&
+		(slideSpaceElement(slide.elements, el.id) ??
+			editor.templateElementsBySlideId()[slide.id]?.find((other) => other.id === el.id));
+	return current ?? el;
+}
+
 export function patchTextStyle(
 	editor: EditorStateService,
 	slideIndex: number,
 	el: PptxElement | null,
 	patch: Partial<TextStyle>,
-	snapshot?: InlineTextEditSnapshot,
+	readSnapshot?: InlineTextEditSnapshot | (() => InlineTextEditSnapshot | undefined),
 	formatSnapshot?: (snapshot: InlineTextEditSnapshot) => boolean,
 	options?: ListStyleUpdateOptions,
 ): void {
@@ -118,17 +132,14 @@ export function patchTextStyle(
 		return;
 	}
 	const again = () => {
-		// As the model holds it by then: another held format may have run first.
-		const slide = editor.slides()[slideIndex];
-		const current =
-			slide &&
-			(slideSpaceElement(slide.elements, el.id) ??
-				editor.templateElementsBySlideId()[slide.id]?.find((other) => other.id === el.id));
-		patchTextStyle(editor, slideIndex, current ?? el, patch, snapshot, formatSnapshot, options);
+		const current = elementInModel(editor, slideIndex, el);
+		patchTextStyle(editor, slideIndex, current, patch, readSnapshot, formatSnapshot, options);
 	};
 	if (deferWhileComposing(() => editor.selectedIds()[0], again)) {
 		return;
 	}
+	// A held format reads the draft again: the one from the composition is not whole.
+	const snapshot = typeof readSnapshot === 'function' ? readSnapshot() : readSnapshot;
 	const { listType, ...stylePatch } = patch;
 	const draft = snapshot?.elementId === el.id && snapshot.textSegments ? snapshot : undefined;
 	if (snapshot && formatSnapshot && !draft) {

@@ -17,6 +17,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import {
 	buildInlineTextCommitPatch,
+	deferWhileComposing,
 	getCellText,
 	type TextBoxBounds,
 	insertTextBoxForEditing,
@@ -225,6 +226,14 @@ export class ViewerCanvasEditingService {
 		updates: Partial<TextStyle>;
 		toggle?: InlineTextFormatProperty;
 	}): void {
+		if (
+			deferWhileComposing(
+				() => this.editingId(),
+				() => this.onTextFormat(event),
+			)
+		) {
+			return;
+		}
 		if (this.listSession.isPending()) {
 			return;
 		}
@@ -241,7 +250,7 @@ export class ViewerCanvasEditingService {
 			host.activeSlideIndex(),
 			element,
 			event.toggle ? toggledTextFlag(element, event.toggle) : event.updates,
-			this.readInlineSnapshot(),
+			() => this.readInlineSnapshot(),
 			(next) => this.formatInlineSnapshot(next),
 			this.listScope?.options(),
 		);

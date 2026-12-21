@@ -296,11 +296,9 @@ for (const list of [true, false]) {
 			await expect(editor(page)).toContainText('に');
 			await input.send('Input.insertText', { text: '日本' });
 			await expect(editor(page)).toContainText('日本');
-			// A list editor refuses a format during a composition; a plain one runs them afterwards.
-			if (!list) {
-				await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item typed日本', true]]);
-				expect(await runs(page, id, 'underline')).toEqual([['Item typed日本', true]]);
-			}
+			// Held during the composition, and run once its characters are in the text.
+			await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item typed日本', true]]);
+			expect(await runs(page, id, 'underline')).toEqual([['Item typed日本', true]]);
 			await page.keyboard.press('ControlOrMeta+End');
 			await page.keyboard.type('!');
 			await page.keyboard.press('ControlOrMeta+i');

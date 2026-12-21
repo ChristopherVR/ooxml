@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+	deferWhileComposing,
 	elementBulletKind,
 	getInlineEditorSelectionResult,
 	homeGalleryApply,
@@ -81,6 +82,15 @@ function toggleList(kind: 'bullet' | 'numbered'): void {
 	}
 	if (!isTextEl.value) {
 		props.onUpdateTextStyle({ listType: effectiveTs.value?.listType === kind ? 'none' : kind });
+		return;
+	}
+	// The list kind is unknown until an IME has finished its characters.
+	if (
+		deferWhileComposing(
+			() => props.selectedElement?.id,
+			() => toggleList(kind),
+		)
+	) {
 		return;
 	}
 	const current = currentListKind();

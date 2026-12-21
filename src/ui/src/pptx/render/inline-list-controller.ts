@@ -1,4 +1,5 @@
 import { INLINE_EDITOR_SELECTOR } from './context-menu-target';
+import { followComposition } from './inline-composition';
 import { reconcileInlineListFormatting } from './inline-list-format';
 import { inlineListPresentationCss } from './inline-list-presentation';
 import { inlineListSession } from './inline-list-seed';
@@ -148,6 +149,8 @@ export function attachInlineListController(
 		root.ownerDocument.head.append(sheet);
 	}
 	let disposed = false;
+	// The browser sends composition events to the editable element, which can be around `root`.
+	const host = root.closest<HTMLElement>(INLINE_EDITOR_SELECTOR) ?? root;
 	let composing = false;
 	const fallback = (reason: string): InlineListReadResult => ({
 		kind: 'unsupported',
@@ -251,8 +254,8 @@ export function attachInlineListController(
 		}
 		disposed = true;
 		root.removeEventListener('input', refresh);
-		root.removeEventListener('compositionstart', startComposition);
-		root.removeEventListener('compositionend', endComposition);
+		host.removeEventListener('compositionstart', startComposition);
+		host.removeEventListener('compositionend', endComposition);
 		sheet.remove();
 		if (active.get(root) === controller) {
 			active.delete(root);
@@ -268,8 +271,9 @@ export function attachInlineListController(
 	active.set(root, controller);
 	tabHandlers.set(root, handleTab);
 	root.addEventListener('input', refresh);
-	root.addEventListener('compositionstart', startComposition);
-	root.addEventListener('compositionend', endComposition);
+	host.addEventListener('compositionstart', startComposition);
+	host.addEventListener('compositionend', endComposition);
+	followComposition(host);
 	refresh();
 	return controller;
 }

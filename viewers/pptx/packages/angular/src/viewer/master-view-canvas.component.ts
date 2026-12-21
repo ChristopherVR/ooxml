@@ -18,6 +18,7 @@ import type {
 import {
 	buildInlineTextCommitPatch,
 	DEFAULT_MASTER_PAGE_SIZE,
+	deferWhileComposing,
 	deleteMasterViewElements,
 	masterViewPseudoSlide,
 	updateMasterViewElement,
@@ -131,6 +132,15 @@ export class MasterViewCanvasComponent {
 		this.listSession.register(event);
 	}
 	protected formatText(event: { id: string; updates: Partial<TextStyle> }): void {
+		// The draft is not whole until an IME has finished its characters.
+		if (
+			deferWhileComposing(
+				() => this.editingId(),
+				() => this.formatText(event),
+			)
+		) {
+			return;
+		}
 		const element = this.pseudoSlide()?.elements.find((candidate) => candidate.id === event.id);
 		const snapshot = this.readInlineSnapshot();
 		if (!this.editable() || !element || !snapshot) {
