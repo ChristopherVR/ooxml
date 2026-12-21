@@ -286,7 +286,11 @@ describe('text effects a collaborator shared', () => {
 	it('keep what is valid beside what is not', async () => {
 		const xml = await save({
 			stylisticSets: [null, { id: 3, on: true }],
-			textGlow: { rad: 12700, color: { srgb: '00FF00', tint: 'x' }, sides: 5 },
+			textGlow: {
+				rad: 12700,
+				color: { srgb: '00FF00', tint: 'x', constructor: 5, toString: 5 },
+				sides: 5,
+			},
 		});
 		expect(xml).toContain('<w14:glow w14:rad="12700"><w14:srgbClr w14:val="00FF00"/></w14:glow>');
 		expect(xml).toContain('<w14:stylisticSets><w14:styleSet w14:id="3" w14:val="1"/>');

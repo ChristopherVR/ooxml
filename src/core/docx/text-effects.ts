@@ -13,9 +13,6 @@ type Modifier = 'alpha' | 'tint' | 'shade' | `${'hue' | 'sat' | 'lum'}${'' | 'Mo
 /** The colour modifiers `w14` allows, as DrawingML names them. */
 export const EFFECT_COLOR_MODIFIER = /^(alpha|tint|shade|(hue|sat|lum)(Mod|Off)?)$/;
 
-/** The theme colours an effect can name (`ST_SchemeColorVal`). */
-export const SCHEME_COLOR = /^(?:(?:bg|tx|lt|dk)[12]|accent[1-6]|hlink|folHlink|phClr)$/;
-
 /**
  * The colour of an effect: an RGB value or a theme colour. Its modifiers are in 1000ths of a
  * percent and apply in the order of the object's keys, as in the file. `alpha` is the TRANSPARENCY
@@ -47,12 +44,12 @@ function colored(parent: XmlElement): Effect {
 	const node = child(parent, 'srgbClr') ?? child(parent, 'schemeClr');
 	const value = attribute(node);
 	const srgb = node?.localName === 'srgbClr';
-	if (!node || !(srgb ? /^[0-9a-f]{6}$/i : SCHEME_COLOR).test(value)) return {};
+	if (!node || !(srgb ? /^[0-9a-f]{6}$/i : /^\w+$/).test(value)) return {};
 	const color: Values = { [srgb ? 'srgb' : 'scheme']: value };
 	for (const modifier of elements(node)) {
 		const name = modifier.localName;
 		if (EFFECT_COLOR_MODIFIER.test(name) && attribute(modifier))
-			color[name] = measure(modifier, 'val', 0, ...(name === 'alpha' ? [1e5, 0] : [1e6, -1e6]));
+			color[name] = measure(modifier, 'val', 0, name === 'alpha' ? 1e5 : 1e6, -1e6);
 	}
 	return { color };
 }
@@ -128,7 +125,10 @@ const NEW: Record<string, Values> = {
 	textOutline: { w: 9525, cap: 'rnd', cmpd: 'sng', algn: 'ctr' },
 };
 
-/** Writes the `w14` properties that changed, in Word's order; its other ones stay. */
+/**
+ * Writes the `w14` properties that changed, in Word's order; its other ones stay. The effects of
+ * `run` are ones `checkedTextEffects` let through.
+ */
 export function writeTextEffects(
 	doc: XmlDocument,
 	props: XmlElement,
@@ -143,7 +143,7 @@ export function writeTextEffects(
 			node.setAttributeNS(
 				WORD_2010_NS,
 				`${node.prefix}:${name}`,
-				String(typeof value === 'number' ? Math.round(clamp(value, -1e6, 21_600_000)) : value),
+				String(typeof value === 'number' ? Math.round(value) : value),
 			);
 	};
 	const make = (name: string, attributes: Values, ...children: (XmlElement | undefined)[]) => {
@@ -159,10 +159,7 @@ export function writeTextEffects(
 			? make(
 					srgb ? 'srgbClr' : 'schemeClr',
 					{ val },
-					// A collaborator's document can hold any key: one that is no modifier must not fail the save.
-					...Object.entries(modifiers)
-						.filter(([name, value]) => EFFECT_COLOR_MODIFIER.test(name) && Number.isFinite(value))
-						.map(([name, value]) => make(name, { val: value })),
+					...Object.entries(modifiers).map(([name, value]) => make(name, { val: value })),
 				)
 			: undefined;
 	};
@@ -170,9 +167,7 @@ export function writeTextEffects(
 		if (!key || !changed(key)) continue;
 		const value = run[key];
 		const old = child(props, name);
-		const { color, none, custom, widthEmu, ...sizes } = (
-			typeof value === 'object' ? value : {}
-		) as Effect & Values;
+		const { color, none, custom, widthEmu, ...sizes } = (value ?? {}) as Effect & Values;
 		if (widthEmu !== undefined) sizes.w = widthEmu;
 		// Declared only when something is written: a run without effects stays as it was.
 		if (value !== undefined) prefix ||= declareIgnorableExtension(doc, WORD_2010_NS, 'w14');
@@ -189,15 +184,15 @@ export function writeTextEffects(
 		const effect = value as Effect;
 		if (typeof value !== 'object')
 			props.appendChild(make(name, { val: typeof value === 'string' ? value : +value }));
-		else if (key === 'stylisticSets') {
-			const sets = run
-				.stylisticSets!.slice(0, MAX_STYLISTIC_SET)
-				.filter(({ id }) => id >= 1 && id <= MAX_STYLISTIC_SET);
-			if (sets.length)
-				props.appendChild(
-					make(name, {}, ...sets.map(({ id, on }) => make('styleSet', { id, val: +on }))),
-				);
-		} else if (/^text/.test(name)) {
+		else if (key === 'stylisticSets')
+			props.appendChild(
+				make(
+					name,
+					{},
+					...run.stylisticSets!.map(({ id, on }) => make('styleSet', { id, val: +on })),
+				),
+			);
+		else if (/^text/.test(name)) {
 			const paint = none ? make('noFill', {}) : make('solidFill', {}, colour(effect));
 			const line =
 				name === 'textOutline' ? [make('prstDash', { val: 'solid' }), make('round', {})] : [];
@@ -218,6 +213,5 @@ export function writeTextEffects(
 	for (const node of elements(props)
 		.filter((item) => item.namespaceURI === WORD_2010_NS)
 		.sort((a, b) => rank(a) - rank(b)))
-		if (change) props.insertBefore(node, change);
-		else props.appendChild(node);
+		props.insertBefore(node, change ?? null);
 }

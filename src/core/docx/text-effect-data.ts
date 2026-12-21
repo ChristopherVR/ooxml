@@ -1,84 +1,66 @@
 // What the `w14` text effects and typography of a run may hold. Pasted text and a document that
 // others edit can put anything there (see ui/run-properties-data.ts).
-import { each, flag, list, matching, object, on, when, within, type Reader } from './data-readers';
+import { flag, list, matching, object, when, within, type Reader } from './data-readers';
 import { isLigatures } from './ligatures';
 import type { TextRun } from './model';
 import { isNumberForm, isNumberSpacing } from './number-typography';
-import { EFFECT_COLOR_MODIFIER, MAX_STYLISTIC_SET, SCHEME_COLOR } from './text-effects';
+import { EFFECT_COLOR_MODIFIER, MAX_STYLISTIC_SET } from './text-effects';
 
 const emu = within(0, 21_600_000);
 const percent = within(0, 100_000);
 const scale = within(-1_000_000, 1_000_000);
 
 const srgb = matching(/^[0-9a-f]{6}$/i);
-const scheme = matching(SCHEME_COLOR);
+const scheme = matching(/^(?:(?:bg|tx|lt|dk)[12]|accent[1-6]|hlink|folHlink|phClr)$/);
+/** Without a prototype: a name like `constructor` is no part of a colour. */
+const parts: Record<string, Reader> = {
+	__proto__: null as never,
+	srgb,
+	scheme,
+	alpha: percent,
+};
 /** A colour, its modifiers in the order they were copied in: they apply in it. */
 const color: Reader = (value) => {
 	const clean: Record<string, unknown> = {};
 	for (const [name, item] of Object.entries(value ?? {})) {
-		const read = { srgb, scheme, alpha: percent }[name] ?? scale;
-		const kept =
-			/^s(?:rgb|cheme)$/.test(name) || EFFECT_COLOR_MODIFIER.test(name) ? read(item) : undefined;
+		const read = parts[name] ?? (EFFECT_COLOR_MODIFIER.test(name) ? scale : undefined);
+		const kept = read?.(item);
 		if (kept !== undefined) clean[name] = kept;
 	}
 	return (clean.srgb === undefined) === (clean.scheme === undefined) ? undefined : clean;
 };
-const paint = { color, none: on, custom: on };
+const paint = { color, none: flag, custom: flag };
 
-/** `read`, where what is left says anything: an empty object or list is no value. */
-const some =
-	(read: Reader): Reader =>
-	(value) => {
-		const kept = read(value);
-		return Object.keys(kept ?? {}).length ? kept : undefined;
-	};
+/** An effect: it has every one of `sizes`, and may have the others. */
+const effect = (sizes: Record<string, Reader>, others?: Record<string, Reader>) =>
+	object({ ...sizes, ...others }, Object.keys(sizes));
 
 export const TEXT_EFFECT_FIELDS = {
 	ligatures: when(isLigatures),
 	numSpacing: when(isNumberSpacing),
 	numForm: when(isNumberForm),
-	textShadow: object({ ...each(['blurRad', 'dist', 'dir'], emu), ...paint }, [
-		...['blurRad', 'dist', 'dir'],
-	]),
-	textGlow: object({ rad: emu, color }, ['rad']),
-	textReflection: object(
-		{ ...each(['blurRad', 'dist'], emu), endPos: percent, sy: scale, none: on },
-		['blurRad', 'dist', 'endPos', 'sy'],
-	),
-	textOutline: object({ widthEmu: emu, ...paint }, ['widthEmu']),
-	textFill: some(object(paint)),
-	stylisticSets: some(
-		list(MAX_STYLISTIC_SET, object({ id: within(1, MAX_STYLISTIC_SET), on: flag }, ['id', 'on'])),
-	),
+	textShadow: effect({ blurRad: emu, dist: emu, dir: emu }, paint),
+	textGlow: effect({ rad: emu }, { color }),
+	textReflection: effect({ blurRad: emu, dist: emu, endPos: percent, sy: scale }, { none: flag }),
+	textOutline: effect({ widthEmu: emu }, paint),
+	textFill: object(paint),
+	stylisticSets: list(MAX_STYLISTIC_SET, effect({ id: within(1, MAX_STYLISTIC_SET), on: flag })),
 	contextualAlternates: flag,
 };
 
-type EffectKey = keyof typeof TEXT_EFFECT_FIELDS;
-const KEYS = Object.keys(TEXT_EFFECT_FIELDS) as EffectKey[];
-/** What each effect seen came out as: a document reads the same ones again and again. */
-const checked = new WeakMap<object, unknown>();
+const lengthOf = (value: unknown) => (JSON.stringify(value) ?? '').length;
 
-function check(key: EffectKey, value: unknown): unknown {
-	if (typeof value !== 'object' || value === null) return TEXT_EFFECT_FIELDS[key](value);
-	if (!checked.has(value)) {
-		const clean = TEXT_EFFECT_FIELDS[key](value);
-		// Leaving something out makes the text shorter; the same text in another order is the same.
-		const whole = JSON.stringify(clean)?.length === JSON.stringify(value).length;
-		checked.set(value, whole ? value : clean);
-	}
-	return checked.get(value);
-}
-
-/** `run` without what its text effects cannot hold; the same object when there is nothing such. */
+/** A copy of `run` without what its text effects cannot hold. */
 export function checkedTextEffects<T extends Partial<TextRun>>(run: T): T {
-	let result: T | undefined;
-	for (const key of KEYS) {
-		if (run[key] === undefined) continue;
-		const value = check(key, run[key]);
-		if (value === run[key]) continue;
-		result ??= { ...run };
-		if (value === undefined) delete result[key];
-		else Object.assign(result, { [key]: value });
+	const kept = { ...run } as Record<string, unknown>;
+	for (const [key, read] of Object.entries(TEXT_EFFECT_FIELDS)) {
+		const value = read(kept[key]);
+		const left = lengthOf(value);
+		// Leaving something out makes the text shorter; the same text in another order is the same.
+		if (left === lengthOf(kept[key])) continue;
+		// Nothing is left of `{}` and `[]` either.
+		if (left < 3) delete kept[key];
+		else kept[key] = value;
 	}
-	return result ?? run;
+	return kept as T;
 }
