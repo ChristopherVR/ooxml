@@ -23,3 +23,10 @@ export {
 	type PictureLayoutOptions,
 	type PictureLayoutRefusal,
 } from '../core/utils/smartart-builtin-layouts/picture-layout';
+// Home > Convert to SmartArt: the paragraphs of a text box into a built-in layout.
+export {
+	MAX_TEXT_SMARTART_NODES,
+	textSmartArtData,
+	textSmartArtNodes,
+	type TextSmartArtParagraph,
+} from '../core/utils/smartart-builtin-layouts/text-layout';

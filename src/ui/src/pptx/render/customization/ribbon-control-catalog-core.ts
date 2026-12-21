@@ -72,6 +72,7 @@ export const RIBBON_CATALOG_CORE_TABS = {
 				columns: 'Columns',
 				textDirection: 'Text Direction',
 				alignText: 'Align Text',
+				convertToSmartArt: 'Convert to SmartArt',
 			},
 		},
 		drawing: {

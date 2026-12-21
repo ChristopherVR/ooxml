@@ -42,7 +42,9 @@ export type RibbonHomeKind =
 	/** Layout thumbnail gallery popover (New Slide caret and Layout). */
 	| 'layout'
 	/** Embedded `pptx-ui-ribbon-gallery` fed by `state.gallery`. */
-	| 'gallery';
+	| 'gallery'
+	/** Button whose picker dialog the element opens itself; the pick is requested as `value`. */
+	| 'dialog';
 
 /** One row of a menu or select; labels are translated by the view unless `label` is set. */
 export interface RibbonHomeItem {

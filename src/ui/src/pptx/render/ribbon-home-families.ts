@@ -139,6 +139,17 @@ export const RIBBON_HOME_FAMILIES: Readonly<Record<RibbonHomeFamily, RibbonHomeF
 						gallery: { id: 'alignText', icon: 'align-vertical-justify-center' },
 					},
 				),
+				control(
+					'home.paragraph.convertToSmartArt',
+					'pptx.gallery.convertToSmartArt.title',
+					'Convert to SmartArt',
+					undefined,
+					{
+						kind: 'dialog',
+						gallery: { id: 'convertToSmartArt' },
+						hintKey: 'pptx.gallery.convertToSmartArt.needsText',
+					},
+				),
 			),
 		],
 	},

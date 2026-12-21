@@ -43,6 +43,10 @@ export const translations = {
 	'pptx.gallery.wordArtStyles.title': 'WordArt 스타일',
 	'pptx.gallery.pictureStyles.title': '그림 스타일',
 	'pptx.gallery.bullets.title': '글머리 기호',
+	'pptx.gallery.convertToSmartArt.title': 'SmartArt로 변환',
+	'pptx.gallery.convertToSmartArt.needsText':
+		'SmartArt로 변환(텍스트가 있는 텍스트 상자를 선택하세요)',
+	'pptx.gallery.convertToSmartArt.failed': '이 텍스트를 SmartArt로 변환할 수 없습니다.',
 	'pptx.gallery.alignText.title': '텍스트 맞춤',
 	'pptx.gallery.alignText.top': '위쪽',
 	'pptx.gallery.alignText.middle': '중간',

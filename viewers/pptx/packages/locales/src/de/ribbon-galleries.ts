@@ -44,6 +44,11 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.wordArtStyles.title': 'WordArt-Formate',
 	'pptx.gallery.pictureStyles.title': 'Bildformatvorlagen',
 	'pptx.gallery.bullets.title': 'Aufzählungszeichen',
+	'pptx.gallery.convertToSmartArt.title': 'In SmartArt konvertieren',
+	'pptx.gallery.convertToSmartArt.needsText':
+		'In SmartArt konvertieren (Textfeld mit Text auswählen)',
+	'pptx.gallery.convertToSmartArt.failed':
+		'Dieser Text konnte nicht in SmartArt konvertiert werden.',
 	'pptx.gallery.alignText.title': 'Text ausrichten',
 	'pptx.gallery.alignText.top': 'Oben',
 	'pptx.gallery.alignText.middle': 'Mitte',

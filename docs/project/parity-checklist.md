@@ -4505,7 +4505,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the peeked ribbon after executing a command as well as on outside press or Escape, in all
       five bindings (`src/ui/src/pptx/render/ribbon-display.ts`, `ribbon-display.test.ts` and
       per-binding regressions).
-- [ ] **P2** Home: Convert to SmartArt; Review: Thesaurus, Translate, Mark All as
+- [x] **P2** Home > Convert to SmartArt turns the selected text box's paragraphs, with their levels,
+      into any of the built-in SmartArt layouts through the shared picker, in the text box's place
+      and as one undo step, in all five bindings; the diagram saves with its built-in layout
+      definition and reopens (`ribbon-galleries/convert-to-smartart-gallery.ts`,
+      `smartart-builtin-layouts/text-layout.test.ts`, `e2e/pptx/convert-to-smartart.spec.ts`,
+      2026-12-22).
+- [ ] **P3** Convert to SmartArt keeps the text only: run formatting (bold, colour, links) and
+      equations of the text box are not carried into the diagram, and PowerPoint's short gallery
+      in front of the full picker is not offered.
+- [ ] **P2** Review: Thesaurus, Translate, Mark All as
       Read, Restrict Permission, Hide Ink. (Home > Align Text is done: Top, Middle and Bottom,
       each plain or centred, written as `a:bodyPr` `anchor` and `anchorCtr` on shapes and as
       `a:tcPr` `anchor` and `anchorCtr` on the selected table cells, in all five bindings;

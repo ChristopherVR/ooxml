@@ -86,6 +86,8 @@ export const EDITOR_HOME_LAYOUT_CSS = `
   ${R} [data-ribbon-control="home.paragraph.decreaseIndent"] { order: 3; }
   ${R} [data-ribbon-control="home.paragraph.increaseIndent"] { order: 4; }
   ${R} [data-ribbon-control="home.paragraph.lineSpacing"] { order: 5; }
+  /* What is left of the 196px row beside the two list galleries. */
+  ${R} [data-ribbon-control="home.paragraph.convertToSmartArt"] { order: 6; width: 24px; min-width: 24px; padding: 0; }
   ${R} [data-ribbon-control="home.paragraph.alignLeft"] { order: 10; }
   ${R} [data-ribbon-control="home.paragraph.alignCenter"] { order: 11; }
   ${R} [data-ribbon-control="home.paragraph.alignRight"] { order: 12; }

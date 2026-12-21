@@ -89,6 +89,7 @@ describe('galleries in a Home family', () => {
 			'home.paragraph.bullets',
 			'home.paragraph.numbering',
 			'home.paragraph.alignText',
+			'home.paragraph.convertToSmartArt',
 		]);
 		expect(galleries['home.paragraph.bullets']?.gallery?.descriptor?.id).toBe('bullets');
 		const merged = withHomeGalleries(paragraphHomeControls({ enabled: false }), galleries, true);

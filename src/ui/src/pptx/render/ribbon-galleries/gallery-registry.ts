@@ -22,6 +22,7 @@ import { PICTURE_ARTISTIC_EFFECTS_GALLERY } from './picture-artistic-gallery';
 import { GRAPHICS_FILL_GALLERY } from './graphics-fill-gallery';
 import { PICTURE_COLOR_GALLERY } from './picture-color-gallery';
 import { PICTURE_CORRECTIONS_GALLERY } from './picture-corrections-gallery';
+import { CONVERT_TO_SMARTART_GALLERY } from './convert-to-smartart-gallery';
 import { CROP_TO_SHAPE_GALLERY } from './crop-to-shape-gallery';
 import { PICTURE_STYLES_GALLERY } from './picture-styles-gallery';
 import { QUICK_STYLES_GALLERY } from './quick-styles-gallery';
@@ -65,6 +66,7 @@ const MODULES: Record<RibbonGalleryId, RibbonGalleryModule> = {
 	pictureArtisticEffects: PICTURE_ARTISTIC_EFFECTS_GALLERY,
 	bullets: BULLETS_GALLERY,
 	alignText: ALIGN_TEXT_GALLERY,
+	convertToSmartArt: CONVERT_TO_SMARTART_GALLERY,
 	numbering: NUMBERING_GALLERY,
 	tableStyles: TABLE_STYLES_GALLERY,
 	...TABLE_LAYOUT_COMMAND_MODULES,

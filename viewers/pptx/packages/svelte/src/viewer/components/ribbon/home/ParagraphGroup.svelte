@@ -87,7 +87,8 @@
 				);
 				return;
 			}
-			case 'home.paragraph.alignText': {
+			case 'home.paragraph.alignText':
+			case 'home.paragraph.convertToSmartArt': {
 				const gallery = homeGalleryId('paragraph', id);
 				if (value !== undefined && gallery) {
 					refocusViewerRoot(event.currentTarget as HTMLElement);

@@ -45,6 +45,7 @@ export type RibbonGalleryId =
 	| 'bullets'
 	| 'numbering'
 	| 'alignText'
+	| 'convertToSmartArt'
 	| 'tableStyles'
 	| 'tableSelect'
 	| 'tableViewGridlines'

@@ -151,6 +151,25 @@ export const PARAGRAPH_ICONS: Record<string, RibbonIconArtwork> = {
 			{ tag: 'path', attrs: { d: 'M18 10 L19.5 8.5 M18 10 L16.5 8.5' } },
 		],
 	},
+	// Lines of text beside the boxes they become.
+	'home.paragraph.convertToSmartArt': {
+		attrs: {
+			stroke: 'currentColor',
+			fill: 'none',
+			'stroke-width': '2',
+			viewBox: '0 0 24 24',
+			'stroke-linecap': 'round',
+			'stroke-linejoin': 'round',
+		},
+		children: [
+			{ tag: 'path', attrs: { d: 'M2 5h6' } },
+			{ tag: 'path', attrs: { d: 'M2 9h6' } },
+			{ tag: 'path', attrs: { d: 'M2 13h6' } },
+			{ tag: 'rect', attrs: { width: '9', height: '6', x: '13', y: '4', rx: '1' } },
+			{ tag: 'rect', attrs: { width: '9', height: '6', x: '13', y: '15', rx: '1' } },
+			{ tag: 'path', attrs: { d: 'M4 17v1h9' } },
+		],
+	},
 	'home.paragraph.columns': {
 		attrs: {
 			stroke: 'currentColor',

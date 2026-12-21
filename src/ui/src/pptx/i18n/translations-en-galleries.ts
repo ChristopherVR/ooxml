@@ -28,6 +28,10 @@ export const galleryTranslationsEn: Record<string, string> = {
 	'pptx.gallery.wordArtStyles.title': 'WordArt Styles',
 	'pptx.gallery.pictureStyles.title': 'Picture Styles',
 	'pptx.gallery.bullets.title': 'Bullets',
+	'pptx.gallery.convertToSmartArt.title': 'Convert to SmartArt',
+	'pptx.gallery.convertToSmartArt.needsText':
+		'Convert to SmartArt (select a text box that has text)',
+	'pptx.gallery.convertToSmartArt.failed': 'This text could not be converted to SmartArt.',
 	'pptx.gallery.alignText.title': 'Align Text',
 	'pptx.gallery.alignText.top': 'Top',
 	'pptx.gallery.alignText.middle': 'Middle',

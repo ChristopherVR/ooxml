@@ -82,6 +82,7 @@ export function ParagraphGroup(p: ParagraphGroupProps): React.ReactElement {
 					}
 					return;
 				case 'home.paragraph.alignText':
+				case 'home.paragraph.convertToSmartArt':
 					if (value !== undefined && commands?.editable) {
 						const result = homeGalleryApply('paragraph', id, String(value), commands.context);
 						if (result) {

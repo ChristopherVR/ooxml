@@ -43,6 +43,10 @@ export const translations = {
 	'pptx.gallery.wordArtStyles.title': 'ワードアートのスタイル',
 	'pptx.gallery.pictureStyles.title': '図のスタイル',
 	'pptx.gallery.bullets.title': '箇条書き',
+	'pptx.gallery.convertToSmartArt.title': 'SmartArt に変換',
+	'pptx.gallery.convertToSmartArt.needsText':
+		'SmartArt に変換 (文字が入力されたテキスト ボックスを選択してください)',
+	'pptx.gallery.convertToSmartArt.failed': 'このテキストを SmartArt に変換できませんでした。',
 	'pptx.gallery.alignText.title': '文字の配置',
 	'pptx.gallery.alignText.top': '上揃え',
 	'pptx.gallery.alignText.middle': '上下中央揃え',

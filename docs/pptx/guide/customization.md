@@ -1090,6 +1090,7 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `home.paragraph.columns`                          | Columns                                                                       |
 | `home.paragraph.textDirection`                    | Text Direction                                                                |
 | `home.paragraph.alignText`                        | Align Text                                                                    |
+| `home.paragraph.convertToSmartArt`                | Convert to SmartArt                                                           |
 | `home.drawing.shapes`                             | Shapes                                                                        |
 | `home.drawing.arrange`                            | Arrange                                                                       |
 | `home.drawing.positionSize`                       | Position & Size                                                               |

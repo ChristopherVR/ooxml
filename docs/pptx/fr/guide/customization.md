@@ -1082,6 +1082,7 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `home.paragraph.columns`                          | Colonnes                                                                                   |
 | `home.paragraph.textDirection`                    | Orientation du texte                                                                       |
 | `home.paragraph.alignText`                        | Aligner le texte                                                                           |
+| `home.paragraph.convertToSmartArt`                | Convertir en SmartArt                                                                      |
 | `home.drawing.shapes`                             | Formes                                                                                     |
 | `home.drawing.arrange`                            | Organiser                                                                                  |
 | `home.drawing.positionSize`                       | Position et taille                                                                         |

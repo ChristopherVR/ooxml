@@ -1114,6 +1114,7 @@ Arrange-Steuerelement-IDs.
 | `home.paragraph.columns`                          | Spalten                                                                                         |
 | `home.paragraph.textDirection`                    | Textrichtung                                                                                    |
 | `home.paragraph.alignText`                        | Text ausrichten                                                                                 |
+| `home.paragraph.convertToSmartArt`                | In SmartArt konvertieren                                                                        |
 | `home.drawing.shapes`                             | Formen                                                                                          |
 | `home.drawing.arrange`                            | Anordnen                                                                                        |
 | `home.drawing.positionSize`                       | Position und Größe                                                                              |

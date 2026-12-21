@@ -881,6 +881,7 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `home.paragraph.columns`                          | Columnas                                                                          |
 | `home.paragraph.textDirection`                    | Dirección del texto                                                               |
 | `home.paragraph.alignText`                        | Alinear texto                                                                     |
+| `home.paragraph.convertToSmartArt`                | Convertir a SmartArt                                                              |
 | `home.drawing.shapes`                             | Formas                                                                            |
 | `home.drawing.arrange`                            | Organizar                                                                         |
 | `home.drawing.positionSize`                       | Posición y tamaño                                                                 |

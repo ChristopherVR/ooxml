@@ -8,6 +8,7 @@ import type {
 import { addButtonContent, makeHomeButton, syncHomeButton } from './ribbon-home-button';
 import { buildNumberControl, buildPopupControl, buildSelectControl } from './ribbon-home-controls';
 import type { HomeControl, HomeControlContext } from './ribbon-home-controls';
+import { buildDialogControl } from './ribbon-home-dialog';
 import { buildGalleryControl, buildListToggleControl } from './ribbon-home-gallery';
 import type { HomeLayoutArtwork } from './ribbon-home-layout';
 
@@ -35,6 +36,8 @@ function buildControl(ctx: HomeControlContext, control: RibbonHomeControlSpec): 
 			return buildSelectControl(ctx, control);
 		case 'number':
 			return buildNumberControl(ctx, control);
+		case 'dialog':
+			return buildDialogControl(ctx, control);
 		case 'gallery':
 			return buildGalleryControl(ctx, control);
 		case 'menu':

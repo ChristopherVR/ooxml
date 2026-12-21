@@ -140,7 +140,7 @@ export class RibbonParagraphControlsComponent {
 			}
 			return;
 		}
-		if (id === 'home.paragraph.alignText') {
+		if (id === 'home.paragraph.alignText' || id === 'home.paragraph.convertToSmartArt') {
 			dispatchGalleryResult(
 				value === undefined
 					? null

@@ -136,7 +136,8 @@ function request(event: RibbonHomeRequestEvent): void {
 				}
 			}
 			return;
-		case 'home.paragraph.alignText': {
+		case 'home.paragraph.alignText':
+		case 'home.paragraph.convertToSmartArt': {
 			const result =
 				value === undefined
 					? null
