@@ -85,6 +85,25 @@ export function masterCells(
 	}
 	return result;
 }
+const groupTemplates = new WeakMap<Element, Element>();
+/**
+ * The shape an instance of the master inherits from: its only top-level shape. A master with
+ * several has none; Visio drops it as a group whose cells are all written on the page, so an
+ * empty group stands in for the shape. The group has no ID, since no shape of the master is it.
+ */
+export function masterRoot(contents: Element): Element | undefined {
+	const tops = children(children(contents, 'Shapes')[0], 'Shape').filter(
+		(shape) => !['1', 'true'].includes(attribute(shape, 'Del') ?? ''),
+	);
+	if (tops.length < 2) return tops[0];
+	let group = groupTemplates.get(contents);
+	if (!group) {
+		group = contents.ownerDocument!.createElementNS(contents.namespaceURI, 'Shape');
+		group.setAttribute('Type', 'Group');
+		groupTemplates.set(contents, group);
+	}
+	return group;
+}
 export function masterShapes(root: Element): Element[] {
 	const result: Element[] = [],
 		pending = [root];

@@ -55,6 +55,11 @@ export function releaseStencilGlue(
 				to = attribute(row, 'ToSheet') ?? '';
 			if (!ids.has(from) && !ids.has(to)) continue;
 			const connector = topShape(root, from);
+			// A line inside the deleted instance, glued to another part of it: all of it goes.
+			if (!connector && ids.has(from) && ids.has(to)) {
+				row.parentNode!.removeChild(row);
+				continue;
+			}
 			if (!connector?.hasAttribute('Master')) continue;
 			const names = END_CELLS[attribute(row, 'FromCell') as keyof typeof END_CELLS];
 			if (ids.has(from)) {

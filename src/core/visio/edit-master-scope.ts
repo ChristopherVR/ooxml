@@ -17,6 +17,7 @@ import {
 } from './edit-master-move';
 import {
 	masterCells,
+	masterRoot,
 	masterShapes,
 	overlay,
 	type MasterCellSource as Source,
@@ -127,14 +128,19 @@ export async function assertVisioMasterIndependence(
 			);
 			loaded.set(masterId, root);
 		}
-		const tops = children(children(root, 'Shapes')[0], 'Shape');
-		if (tops.length !== 1) problem('Only a uniquely rooted master can prove independence.');
-		const templates = layers.templates(root),
+		const base = masterRoot(root);
+		if (!base) problem('The active master has no shape.');
+		const rootId = attribute(base, 'ID') ?? '';
+		// A master with several top-level shapes: the instance is a group with cells of its own,
+		// and each shape of the master is bound to the member that names it.
+		const grouped = base.parentNode === null;
+		if (!grouped && !rootId) problem('Master root shape ID is missing.');
+		if (grouped && attribute(instance, 'Type') !== 'Group')
+			problem('The master has several shapes, but its instance is not a group.');
+		const templates = grouped ? [base, ...layers.templates(root)] : layers.templates(root),
 			context = new Map<string, Binding>();
 		const locals = [instance, ...masterShapes(instance)];
 		const byTemplate = new Map<string, Element>();
-		const rootId = attribute(tops[0], 'ID');
-		if (!rootId) problem('Master root shape ID is missing.');
 		const explicitRoot = attribute(instance, 'MasterShape');
 		if (explicitRoot !== undefined && explicitRoot !== rootId)
 			problem('Master root mapping is ambiguous.');
@@ -164,8 +170,12 @@ export async function assertVisioMasterIndependence(
 			check();
 			if (template.hasAttribute('Master') || template.hasAttribute('MasterShape'))
 				problem('Chained master definitions are unsupported.');
-			const templateId = attribute(template, 'ID');
-			if (!templateId || templateIds.has(templateId))
+			const templateId = template === base ? rootId : attribute(template, 'ID');
+			if (
+				templateId === undefined ||
+				(!templateId && template !== base) ||
+				templateIds.has(templateId)
+			)
 				problem('Master-local sheet IDs are ambiguous.');
 			templateIds.add(templateId);
 			if (alone) continue;

@@ -121,11 +121,15 @@ export function assertNoPageDependents(
 
 /**
  * A sub-shape that keeps a size or a place of its own, with no formula tying it to the group, is
- * scaled by Visio when the group is resized. That scaling is not reproduced here.
+ * scaled by Visio when the group is resized. That scaling is not reproduced here. A line is placed
+ * by its two ends; the height it keeps (its thickness, usually 0) does not scale.
  */
 export function assertPartsFollow(scope: InstanceScope): void {
-	for (const sheet of scope.sheets.slice(1))
-		for (const name of ['pinx', 'piny', 'width', 'height']) {
+	for (const sheet of scope.sheets.slice(1)) {
+		const line = sheet.byName.has('beginx') && sheet.byName.has('endx');
+		for (const name of line
+			? ['pinx', 'piny', 'width', 'beginx', 'beginy', 'endx', 'endy']
+			: ['pinx', 'piny', 'width', 'height']) {
 			const cell = sheet.byName.get(name);
 			if (!cell || !effectiveFormula(cell))
 				fail(
@@ -133,6 +137,7 @@ export function assertPartsFollow(scope: InstanceScope): void {
 					'A part of this stencil shape keeps its own size; it cannot be resized with the shape yet.',
 				);
 		}
+	}
 }
 
 /**

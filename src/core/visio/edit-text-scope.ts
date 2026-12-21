@@ -3,7 +3,7 @@ import type { VisioTextEdit } from './edit-commands';
 import { replacePlainText } from './edit-text';
 import type { MasterTemplate } from './edit-text-instance';
 import { assertFormattingDependencies } from './edit-formatting-scope';
-import { masterShapes } from './edit-master-index';
+import { masterRoot, masterShapes } from './edit-master-index';
 import { recalculateVisioCells } from './edit-recalculate';
 import { fail } from './package-common';
 import { indexedPart, related, visioXml } from './parts';
@@ -26,10 +26,7 @@ export function masterTemplate(pkg: VisioPackage): MasterTemplate {
 			await indexedPart(pkg, mastersPart, definitions[0]!, 'master'),
 			'MasterContents',
 		);
-		if (masterShapeId === undefined) {
-			const tops = children(children(root, 'Shapes')[0], 'Shape');
-			return tops.length === 1 ? tops[0]! : missing();
-		}
+		if (masterShapeId === undefined) return masterRoot(root) ?? missing();
 		const matches = masterShapes(root).filter((shape) => attribute(shape, 'ID') === masterShapeId);
 		return matches.length === 1 ? matches[0]! : missing();
 	};

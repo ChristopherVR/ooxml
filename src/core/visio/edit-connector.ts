@@ -284,6 +284,8 @@ export function glueParticipants(
 	shapeId: string,
 	/** A group that is moved, resized or turned: connectors glued to its members follow too. */
 	withMembers = false,
+	/** Connectors wholly inside the group that its own edit keeps in place. */
+	kept: ReadonlySet<string> = new Set(),
 ): { connectors: ConnectorGlue[]; connector?: ConnectorGlue } {
 	const connectorIds = new Set<string>();
 	const internal: ConnectorGlue[] = [];
@@ -306,7 +308,8 @@ export function glueParticipants(
 	for (const row of connectRows(root)) {
 		const to = attribute(row, 'ToSheet') ?? '',
 			from = attribute(row, 'FromSheet') ?? '';
-		if (members.has(from) && members.has(to) && groupConnectorRow(row)) continue;
+		if (members.has(from) && members.has(to) && (kept.has(from) || groupConnectorRow(row)))
+			continue;
 		if (to === shapeId || members.has(to)) connectorIds.add(from);
 		if (from === shapeId) own = true;
 		// A connector inside the group would need its own ends moved with the members.

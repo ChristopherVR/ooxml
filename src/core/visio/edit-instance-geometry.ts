@@ -15,6 +15,7 @@ import {
 	storedSheetsOf,
 	assertNoCrossPageReaders,
 } from './edit-instance-checks';
+import { internalConnectors, scaleInternalEnds } from './edit-instance-connectors';
 import { instanceScope, isGroupInstance } from './edit-instance-scope';
 import {
 	effectiveNode,
@@ -108,11 +109,12 @@ export function followConnectors(
 	pageId: string,
 	shapeId: string,
 	check: () => void,
+	kept?: ReadonlySet<string>,
 ): string[] {
 	const root = roots.get(pageId)!;
 	const pages = new Set<string>();
 	try {
-		for (const connector of glueParticipants(root, shapeId, true).connectors)
+		for (const connector of glueParticipants(root, shapeId, true, kept).connectors)
 			for (const page of rerouteConnector(roots, pageId, connector, check)) pages.add(page);
 	} catch (error) {
 		if (!(error instanceof VisioPackageError) || error.code !== 'UNSUPPORTED_GEOMETRY_EDIT')
@@ -282,6 +284,12 @@ export async function applyInstanceGeometryEdit(
 			if (angle !== 0) set('Angle', -angle, 'The angle');
 		}
 	}
+	const inner = internalConnectors(root, scope);
+	const ends =
+		edit.type === 'resize-shape'
+			? scaleInternalEnds(scope, inner.ends, edit.width / width, edit.height / height)
+			: new Map<InstanceCell, number>();
+	for (const [item, value] of ends) overrides.set(item, value);
 	const { writes, pinned } = recalculateInstanceCaches(
 		scope,
 		overrides,
@@ -317,8 +325,16 @@ export async function applyInstanceGeometryEdit(
 	};
 	touch(sheet, [...local.keys()]);
 	for (const write of writes) touch(write.sheet, write.cell.names);
+	for (const item of ends.keys()) touch(scope.owner(item), item.names);
 	assertNoPageDependents(root, target.instance, changed, check, storedSheetsOf(roots, edit.pageId));
 	assertNoCrossPageReaders(roots, edit.pageId, changed, check);
 	writeInstanceResult(sheet, cell, local, writes, check);
-	return [...new Set([edit.pageId, ...followConnectors(roots, edit.pageId, edit.shapeId, check)])];
+	for (const [item, value] of ends)
+		writeInstanceCell(scope.owner(item), item, format(value), { formula: 'Inh' });
+	return [
+		...new Set([
+			edit.pageId,
+			...followConnectors(roots, edit.pageId, edit.shapeId, check, inner.ids),
+		]),
+	];
 }
