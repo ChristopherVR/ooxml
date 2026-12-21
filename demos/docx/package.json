@@ -20,7 +20,7 @@
 		"vue": "^3.5.47"
 	},
 	"devDependencies": {
-		"@analogjs/vite-plugin-angular": "^3.1.0",
+		"@analogjs/vite-plugin-angular": "^3.2.0",
 		"@angular/build": "^22.3.2",
 		"@angular/compiler": "^22.3.4",
 		"@angular/compiler-cli": "^22.3.4",
