@@ -111,6 +111,7 @@ export function createRibbonPropsFixture(overrides: Partial<RibbonProps> = {}): 
 		onGoToNormalView: noop,
 		onOpenReadingView: noop,
 		onOpenOutlineView: noop,
+		onOpenNotesPage: noop,
 		onUpdateTextStyle: noop,
 		onTransformTextCase: noop,
 		onSetOverflowMenuOpen: noop,

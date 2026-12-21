@@ -28,7 +28,7 @@ import type {
 	RibbonDisplayState,
 	ToolbarActionId,
 } from 'ooxml-ui/pptx';
-import type { PptxElement } from 'pptx-viewer-core';
+import type { MasterViewTab, PptxElement } from 'pptx-viewer-core';
 
 import { RibbonAddInsService } from './ribbon-add-ins.service';
 import { RibbonContentSecondaryComponent } from './ribbon-content-secondary.component';
@@ -237,7 +237,8 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 						(openSorter)="openSorter.emit()"
 						(openReadingView)="openReadingView.emit()"
 						(openOutlineView)="openOutlineView.emit()"
-						(openMasterView)="openMasterView.emit()"
+						(openNotesPage)="openNotesPage.emit()"
+						(openMasterView)="openMasterView.emit($event)"
 						(toggleNotes)="toggleNotes.emit()"
 						(toggleInspector)="toggleInspector.emit()"
 						(openAnimationPanel)="openAnimationPanel.emit()"
@@ -370,7 +371,8 @@ export class RibbonComponent {
 	/** View tab > Reading View: the deck full-window, not the slide show. */
 	readonly openReadingView = output<void>();
 	readonly openOutlineView = output<void>();
-	readonly openMasterView = output<void>();
+	readonly openNotesPage = output<void>();
+	readonly openMasterView = output<MasterViewTab>();
 	readonly toggleNotes = output<void>();
 	readonly toggleFormatPainter = output<void>();
 	readonly exportPng = output<void>();

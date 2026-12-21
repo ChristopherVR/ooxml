@@ -1,5 +1,6 @@
 import type { DistributeAxis } from 'ooxml-ui/pptx';
 import { resetSlideLayoutPath } from 'ooxml-ui/pptx';
+import type { MasterViewTab } from 'pptx-viewer-core';
 
 import type { UseRibbonPropsInput } from './ribbon-props-types';
 import { RIBBON_ALIGN, toShapePreset } from './useRibbonActions';
@@ -162,10 +163,14 @@ export function buildRibbonPropsActions(input: UseRibbonPropsInput) {
 			input.showSorter.value = false;
 			input.showReadingView.value = false;
 			input.showOutlineView.value = false;
+			input.showNotesPage.value = false;
 			input.showMasterView.value = false;
 		},
 		onOpenReadingView: () => {
 			input.showReadingView.value = true;
+		},
+		onOpenNotesPage: () => {
+			input.showNotesPage.value = true;
 		},
 		onOpenOutlineView: () => {
 			input.showOutlineView.value = true;
@@ -212,7 +217,8 @@ export function buildRibbonPropsActions(input: UseRibbonPropsInput) {
 		onOpenDigitalSignatures: () => {
 			input.showSignatures.value = true;
 		},
-		onEnterMasterView: () => {
+		onEnterMasterView: (tab: MasterViewTab = 'slides') => {
+			input.masterViewTab.value = tab;
 			input.showMasterView.value = true;
 		},
 		onCloseMasterView: () => {

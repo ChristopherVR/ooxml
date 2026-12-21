@@ -11,6 +11,7 @@ import type {
 	ViewerOptionsStore,
 } from 'ooxml-ui/pptx';
 import type {
+	MasterViewTab,
 	ParsedTableStyleMap,
 	PptxPresentationProperties,
 	PptxSaveFormat,
@@ -78,6 +79,8 @@ export interface ChromeCallbackDeps {
 	openReadingView(): void;
 	/** Open Outline view (the deck as editable indented text). */
 	openOutlineView(): void;
+	/** Open View > Notes Page. */
+	openNotesPage(): void;
 	openComments(toggle?: boolean): void;
 	/** The deck's slides and active slide, read straight from the store (the editor is built after the chrome). */
 	getSlides?(): readonly PptxSlide[];
@@ -91,7 +94,7 @@ export interface ChromeCallbackDeps {
 	openPasswordProtection(): void;
 	openVersionHistory(): void;
 	toggleTemplateEditing(): void;
-	toggleMasterNavigation(): void;
+	toggleMasterNavigation(tab?: MasterViewTab): void;
 	/** Show/hide the right-hand property inspector panel. */
 	toggleInspector(): void;
 	/** The viewer's Format pane controller (one per viewer). */
@@ -203,6 +206,7 @@ export function buildChromeCallbacks(
 			openSlideSorter: () => deps.openSlideSorter(),
 			openReadingView: () => deps.openReadingView(),
 			openOutlineView: () => deps.openOutlineView(),
+			openNotesPage: () => deps.openNotesPage(),
 			openComments: (toggle) => deps.openComments(toggle),
 			reviewComments: {
 				slides: () => deps.getSlides?.() ?? [],
@@ -218,7 +222,7 @@ export function buildChromeCallbacks(
 			},
 			openHyperlink: () => deps.openHyperlink(),
 			toggleTemplateEditing: () => deps.toggleTemplateEditing(),
-			toggleMasterView: () => deps.toggleMasterNavigation(),
+			toggleMasterView: (tab) => deps.toggleMasterNavigation(tab),
 			toggleInspector: () => deps.toggleInspector(),
 			...(deps.formatPane
 				? {

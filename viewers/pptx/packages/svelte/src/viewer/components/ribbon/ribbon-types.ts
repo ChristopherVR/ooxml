@@ -8,7 +8,7 @@ import type {
 	ToolbarActionId,
 	ViewerPreferences,
 } from 'ooxml-ui/pptx';
-import type { PptxSlide, PptxTheme } from 'pptx-viewer-core';
+import type { MasterViewTab, PptxSlide, PptxTheme } from 'pptx-viewer-core';
 
 import type { FindReplaceState } from '../../editor/editor-find-replace.svelte';
 import type { EditorState } from '../../editor/editor-state.svelte';
@@ -109,6 +109,8 @@ export interface RibbonProps {
 	onslidesorter: () => void;
 	/** View tab > Outline View: the deck as one editable indented text document. */
 	onoutlineview?: () => void;
+	/** View tab > Notes Page: one slide above its notes at a time. */
+	onnotespage?: () => void;
 	/** View tab > Reading View: the deck at full window size, chrome reduced to a nav bar. */
 	onreadingview?: () => void;
 	/** View tab > Normal: leave slide sorter / slide show for the editing view. */
@@ -137,7 +139,7 @@ export interface RibbonProps {
 	notesExpanded?: boolean;
 	onnotestoggle?: () => void;
 	/** Opens the dedicated slide-master and layout navigation workspace. */
-	onentermasterview?: () => void;
+	onentermasterview?: (tab: MasterViewTab) => void;
 
 	/** File tab: export menu (PNG / PDF / GIF / video / print). */
 	exportUi?: ExportUiState;

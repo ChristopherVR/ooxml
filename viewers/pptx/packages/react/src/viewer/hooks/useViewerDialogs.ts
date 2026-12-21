@@ -1,9 +1,10 @@
+import { describeFontEmbedding, isMobileViewport, signatureStatusView } from 'ooxml-ui/pptx';
 /**
  * useViewerDialogs: Dialog open/close state, mode switching with annotation
  * check, master view, custom shows, guide, slide-show settings, password,
  * accessibility check, font embedding, and misc UI flags.
  */
-import { describeFontEmbedding, isMobileViewport, signatureStatusView } from 'ooxml-ui/pptx';
+import type { MasterViewTab } from 'pptx-viewer-core';
 import type { PptxPresentationProperties } from 'pptx-viewer-core';
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 
@@ -37,6 +38,7 @@ export function useViewerDialogs(input: UseViewerDialogsInput): ViewerDialogsRes
 		setIsAccessibilityPanelOpen,
 		setMode,
 		setPreMasterMode,
+		setMasterViewTab,
 		setActiveMasterIndex,
 		setActiveLayoutIndex,
 		setSelectedElementId,
@@ -128,22 +130,27 @@ export function useViewerDialogs(input: UseViewerDialogsInput): ViewerDialogsRes
 	}, [isDirty, signaturesPresent]);
 
 	// ── Master view ───────────────────────────────────────────────────
-	const handleEnterMasterView = useCallback(() => {
-		setPreMasterMode(mode === 'master' ? 'edit' : mode);
-		setMode('master');
-		setActiveMasterIndex(0);
-		setActiveLayoutIndex(null);
-		setSelectedElementId(null);
-		setSelectedElementIds([]);
-	}, [
-		mode,
-		setPreMasterMode,
-		setMode,
-		setActiveMasterIndex,
-		setActiveLayoutIndex,
-		setSelectedElementId,
-		setSelectedElementIds,
-	]);
+	const handleEnterMasterView = useCallback(
+		(tab: MasterViewTab = 'slides') => {
+			setPreMasterMode(mode === 'master' ? 'edit' : mode);
+			setMode('master');
+			setMasterViewTab(tab);
+			setActiveMasterIndex(0);
+			setActiveLayoutIndex(null);
+			setSelectedElementId(null);
+			setSelectedElementIds([]);
+		},
+		[
+			setMasterViewTab,
+			mode,
+			setPreMasterMode,
+			setMode,
+			setActiveMasterIndex,
+			setActiveLayoutIndex,
+			setSelectedElementId,
+			setSelectedElementIds,
+		],
+	);
 
 	const handleCloseMasterView = useCallback(() => {
 		setMode(preMasterMode);

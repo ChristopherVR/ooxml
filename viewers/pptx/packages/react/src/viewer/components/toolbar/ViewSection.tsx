@@ -1,5 +1,6 @@
 import type { RibbonViewZoom } from 'ooxml-ui/pptx';
 import type { PptxUiRibbonViewElement, RibbonViewRequestEvent } from 'ooxml-ui/pptx';
+import type { MasterViewTab } from 'pptx-viewer-core';
 import React, { useEffect, useRef } from 'react';
 
 import { useTranslation } from '../../i18n/use-translation';
@@ -21,7 +22,7 @@ export interface ViewSectionProps {
 	onSetSnapToGrid: (enabled: boolean) => void;
 	onSetSnapToShape: (enabled: boolean) => void;
 	onAddGuide: (axis: 'h' | 'v') => void;
-	onEnterMasterView: () => void;
+	onEnterMasterView: (tab?: MasterViewTab) => void;
 	isSelectionPaneOpen?: boolean;
 	onToggleSelectionPane?: () => void;
 	eyedropperActive?: boolean;
@@ -36,6 +37,8 @@ export interface ViewSectionProps {
 	onOpenReadingView?: () => void;
 	/** Enter PowerPoint's Outline view: the deck as editable indented text. */
 	onOpenOutlineView?: () => void;
+	/** Enter Notes Page view: one slide above its notes at a time. */
+	onOpenNotesPage?: () => void;
 	viewZoom?: RibbonViewZoom | undefined;
 	onZoomToFit?: () => void;
 }
@@ -87,7 +90,10 @@ export function ViewSection(p: ViewSectionProps): React.ReactElement {
 					slideSorter: p.onToggleSlideSorter,
 					outline: p.onOpenOutlineView,
 					readingView: p.onOpenReadingView,
-					slideMaster: p.onEnterMasterView,
+					notesPage: p.onOpenNotesPage,
+					slideMaster: () => p.onEnterMasterView('slides'),
+					notesMaster: () => p.onEnterMasterView('notes'),
+					handoutMaster: () => p.onEnterMasterView('handout'),
 					selectionPane: p.onToggleSelectionPane,
 					eyedropper: p.onToggleEyedropper,
 					zoomToFit: p.onZoomToFit,

@@ -76,6 +76,18 @@ describe('viewSection', () => {
 		expect(onZoomToFit).toHaveBeenCalledOnce();
 	});
 
+	it('opens Notes Page and each master view on its own tab', () => {
+		const onOpenNotesPage = vi.fn();
+		const onEnterMasterView = vi.fn();
+		render({ onOpenNotesPage, onEnterMasterView });
+		act(() => button('view.presentationViews.notesPage').click());
+		act(() => button('view.masterViews.slideMaster').click());
+		act(() => button('view.masterViews.notesMaster').click());
+		act(() => button('view.masterViews.handoutMaster').click());
+		expect(onOpenNotesPage).toHaveBeenCalledOnce();
+		expect(onEnterMasterView.mock.calls).toStrictEqual([['slides'], ['notes'], ['handout']]);
+	});
+
 	it('routes option toggles and guides with the requested value', () => {
 		const onSetShowRulers = vi.fn();
 		const onSetSnapToShape = vi.fn();

@@ -1,17 +1,12 @@
-import type { AuthoredSlideRange } from 'ooxml-ui/pptx';
+import type { AuthoredSlideRange, MasterViewDocument } from 'ooxml-ui/pptx';
 import {
 	computeGridSpacingPx as sharedComputeGridSpacingPx,
 	groupSlidesBySection,
-	masterViewPseudoSlide,
+	masterViewPageSlide,
 	resolveAuthoredSlideRange,
 	resolveShowSlideIndexes,
 } from 'ooxml-ui/pptx';
-import type {
-	PptxPresentationProperties,
-	PptxSlide,
-	PptxSlideMaster,
-	PptxSlideLayout,
-} from 'pptx-viewer-core';
+import type { MasterViewTab, PptxPresentationProperties, PptxSlide } from 'pptx-viewer-core';
 /**
  * useDerivedSlideState: Memoised computed values derived from slide and
  * presentation state.  Keeps the orchestrator component slim by hosting
@@ -21,7 +16,7 @@ import { useMemo } from 'react';
 
 import { DEFAULT_SECTION_GROUP_ID, GRID_SIZE, UNGROUPED_SECTION_ID } from '../constants';
 import { useTranslation } from '../i18n/use-translation';
-import type { SlideSectionGroup } from '../types';
+import type { CanvasSize, SlideSectionGroup } from '../types';
 import type { ViewerMode } from '../types-core';
 
 // ---------------------------------------------------------------------------
@@ -48,8 +43,8 @@ export interface UseDerivedSlideStateInput {
 		'showSlidesMode' | 'showSlidesFrom' | 'showSlidesTo'
 	>;
 	mode: ViewerMode;
-	activeLayout: PptxSlideLayout | undefined;
-	activeMaster: PptxSlideMaster | undefined;
+	/** Which part View > Slide, Notes or Handout Master shows, and the models it reads. */
+	masterView: MasterViewSelection;
 	/**
 	 * `PptxData.viewProperties.gridSpacing` (from `ppt/viewProps.xml`), NOT
 	 * `presentationProperties.gridSpacing`: `p:gridSpacing` lives under
@@ -139,32 +134,37 @@ export function computeSlideSectionGroups(
 	}));
 }
 
+/** The master view's selection and document, as the core state holds them. */
+export interface MasterViewSelection extends MasterViewDocument {
+	masterViewTab: MasterViewTab;
+	activeMasterIndex: number;
+	activeLayoutIndex: number | null;
+	canvasSize: CanvasSize;
+	notesCanvasSize?: CanvasSize | undefined;
+	handoutSlidesPerPage?: number | undefined;
+}
+
 /**
- * Compute a pseudo-slide for master / layout canvas rendering.
- *
- * The composition rule (a layout is painted on top of its own master, and the
- * pseudo-slide is keyed on the selected part's archive path) lives in
- * `pptx-viewer-shared` so all five bindings agree; this wrapper only adapts
- * React's already-resolved master/layout objects to it.
+ * The slide the canvas paints in master view. The composition rules (a layout is painted on top of
+ * its own master, the id is the part's archive path, notes and handout pages show where their
+ * slides go) live in the shared layer so all five bindings agree.
  */
 export function computeMasterPseudoSlide(
 	mode: ViewerMode,
-	activeLayout: PptxSlideLayout | undefined,
-	activeMaster: PptxSlideMaster | undefined,
+	view: MasterViewSelection,
 ): PptxSlide | undefined {
-	if (mode !== 'master' || !activeMaster) {
-		return undefined;
-	}
-	// React resolves the layout object itself rather than an index, so pin it
-	// as the master's only layout to address it positionally.
-	const document = activeLayout
-		? { slideMasters: [{ ...activeMaster, layouts: [activeLayout] }] }
-		: { slideMasters: [activeMaster] };
-	return masterViewPseudoSlide(document, {
-		tab: 'slides',
-		masterIndex: 0,
-		layoutIndex: activeLayout ? 0 : null,
-	});
+	return mode === 'master'
+		? masterViewPageSlide(
+				view,
+				{
+					tab: view.masterViewTab,
+					masterIndex: view.activeMasterIndex,
+					layoutIndex: view.activeLayoutIndex,
+				},
+				{ slide: view.canvasSize, notes: view.notesCanvasSize },
+				view.handoutSlidesPerPage,
+			)
+		: undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -180,10 +180,20 @@ export function useDerivedSlideState(input: UseDerivedSlideStateInput): DerivedS
 		activeCustomShowId,
 		presentationProperties,
 		mode,
-		activeLayout,
-		activeMaster,
+		masterView,
 		documentGridSpacing,
 	} = input;
+	const {
+		slideMasters,
+		notesMaster,
+		handoutMaster,
+		masterViewTab,
+		activeMasterIndex,
+		activeLayoutIndex,
+		canvasSize,
+		notesCanvasSize,
+		handoutSlidesPerPage,
+	} = masterView;
 
 	// Grid spacing in pixels
 	const gridSpacingPx = useMemo(
@@ -226,8 +236,30 @@ export function useDerivedSlideState(input: UseDerivedSlideStateInput): DerivedS
 
 	// Pseudo-slide for master / layout canvas rendering
 	const masterPseudoSlide = useMemo(
-		() => computeMasterPseudoSlide(mode, activeLayout, activeMaster),
-		[mode, activeLayout, activeMaster],
+		() =>
+			computeMasterPseudoSlide(mode, {
+				slideMasters,
+				notesMaster,
+				handoutMaster,
+				masterViewTab,
+				activeMasterIndex,
+				activeLayoutIndex,
+				canvasSize,
+				notesCanvasSize,
+				handoutSlidesPerPage,
+			}),
+		[
+			mode,
+			slideMasters,
+			notesMaster,
+			handoutMaster,
+			masterViewTab,
+			activeMasterIndex,
+			activeLayoutIndex,
+			canvasSize,
+			notesCanvasSize,
+			handoutSlidesPerPage,
+		],
 	);
 
 	return {

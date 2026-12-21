@@ -1,5 +1,5 @@
-import { masterViewElements, replaceMasterViewElements } from 'ooxml-ui/pptx';
-import type { MasterViewDocument } from 'ooxml-ui/pptx';
+import { ensureMasterViewPart, masterViewElements, replaceMasterViewElements } from 'ooxml-ui/pptx';
+import type { CanvasSize, MasterViewDocument, MasterViewWrite } from 'ooxml-ui/pptx';
 import type {
 	MasterViewTab,
 	PptxElement,
@@ -37,6 +37,15 @@ export class EditorMasterController {
 		this.editor.selection.clear();
 	}
 
+	/** Give a deck without the open tab's master the default one; opening the view is no edit. */
+	ensurePart(notesSize: CanvasSize | undefined): void {
+		const target = this.editor.masterViewTarget;
+		const write = target && ensureMasterViewPart(this.document(), target.tab, notesSize);
+		if (write) {
+			this.apply(write);
+		}
+	}
+
 	exit(): void {
 		this.editor.masterViewTarget = null;
 		this.editor.editTemplateMode = false;
@@ -69,6 +78,11 @@ export class EditorMasterController {
 		if (!write) {
 			return false;
 		}
+		this.apply(write);
+		return true;
+	}
+
+	private apply(write: MasterViewWrite): void {
 		if (write.slideMasters) {
 			this.editor.slideMasters = write.slideMasters;
 		}
@@ -78,7 +92,6 @@ export class EditorMasterController {
 		if (write.handoutMaster) {
 			this.editor.handoutMaster = write.handoutMaster;
 		}
-		return true;
 	}
 
 	cloneMasters(): PptxSlideMaster[] {

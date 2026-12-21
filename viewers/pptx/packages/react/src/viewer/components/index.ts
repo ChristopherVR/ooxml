@@ -18,8 +18,6 @@ export { ElementRenderer } from './ElementRenderer';
 export { FindReplacePanel } from './FindReplacePanel';
 export { SlidesPaneSidebar } from './SlidesPaneSidebar';
 export { MasterViewSidebar } from './MasterViewSidebar';
-export { NotesMasterCanvas } from './NotesMasterCanvas';
-export { HandoutMasterCanvas } from './HandoutMasterCanvas';
 export { SlideSorterOverlay } from './SlideSorterOverlay';
 export { OutlineViewOverlay } from './OutlineViewOverlay';
 export { ReadingViewOverlay } from './ReadingViewOverlay';

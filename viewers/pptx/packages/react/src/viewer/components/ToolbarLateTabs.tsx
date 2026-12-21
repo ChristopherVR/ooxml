@@ -118,6 +118,7 @@ export function ToolbarLateTabs({
 					onGoToNormalView={p.onGoToNormalView}
 					onOpenReadingView={p.onOpenReadingView}
 					onOpenOutlineView={p.onOpenOutlineView}
+					onOpenNotesPage={p.onOpenNotesPage}
 					onZoomToFit={p.onZoomToFit}
 					viewZoom={p.viewZoom}
 				/>

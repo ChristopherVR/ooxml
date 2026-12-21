@@ -167,6 +167,8 @@ export const translations = {
 	'pptx.view.masterViews': 'Vistas maestras',
 	'pptx.view.normal': 'Normal',
 	'pptx.view.presentationViews': 'Vistas de presentación',
+	'pptx.view.notesPage': 'Página de notas',
+	'pptx.view.notesPageTooltip': 'Vista Página de notas: cada diapositiva sobre sus notas',
 	'pptx.view.outlineView': 'Vista de esquema',
 	'pptx.view.outlineViewTooltip': 'Vista de esquema: edita la presentación como texto con sangría',
 	'pptx.outline.titleLine': 'Título de la diapositiva',

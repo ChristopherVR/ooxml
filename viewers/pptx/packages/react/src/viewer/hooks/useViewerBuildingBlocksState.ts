@@ -207,6 +207,7 @@ export function useViewerBuildingBlocksState(
 		setIsAccessibilityPanelOpen: state.setIsAccessibilityPanelOpen,
 		setMode: state.setMode,
 		setPreMasterMode: state.setPreMasterMode,
+		setMasterViewTab: state.setMasterViewTab,
 		setActiveMasterIndex: state.setActiveMasterIndex,
 		setActiveLayoutIndex: state.setActiveLayoutIndex,
 		setSelectedElementId: state.setSelectedElementId,

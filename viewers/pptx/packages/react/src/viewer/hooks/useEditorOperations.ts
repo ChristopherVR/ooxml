@@ -225,7 +225,7 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 	const canvasHandlers = useCanvasInteractions({
 		mode,
 		canEdit,
-		canvasSize,
+		canvasSize: state.stageSize,
 		activeSlideIndex,
 		selectedElementId,
 		selectedElementIds,
@@ -266,7 +266,7 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 	const insertHandlers = useInsertElements({
 		activeSlide,
 		activeSlideIndex,
-		canvasSize,
+		canvasSize: state.stageSize,
 		newShapeType: state.newShapeType,
 		selectedElements: state.selectedElements,
 		ops,
@@ -343,7 +343,7 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		selectedElementIdSet: state.selectedElementIdSet,
 		elementLookup: state.elementLookup,
 		editTemplateMode: state.editTemplateMode,
-		canvasSize,
+		canvasSize: state.stageSize,
 		clipboardPayload: state.clipboardPayload,
 		setClipboardPayload: state.setClipboardPayload,
 		setSelectedElementIds: state.setSelectedElementIds,

@@ -109,15 +109,15 @@ Evidence: `review/`.
 
 Evidence: `view/`.
 
-| Gap                                                                                                   | Severity | Status                                                                                               |
-| ----------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| Show group was a six-row column of controls, the tab was about 50 percent taller than every other tab | High     | Fixed: three columns of three rows                                                                   |
-| Color/Grayscale group (Color, Grayscale, Black and White)                                             | Medium   | Not fixed: the renderer has no grayscale mode; adding buttons would claim a view it cannot show      |
-| Window group (New Window, Arrange All, Cascade, Move Split, Switch Windows)                           | Low      | Not applicable to an embeddable web component                                                        |
-| Macros shares the Window group, PowerPoint gives it its own group                                     | Low      | Not fixed: would change a public group id                                                            |
-| Ruler/Gridlines/Guides labels differ ("Rulers", "Grid")                                               | Low      | Not fixed: these strings are shared with other UI and localized                                      |
-| Notes toggle and Notes Page view are missing                                                          | Medium   | Not fixed: the ribbon has neither control, and there is no Notes Page view                           |
-| Zoom, Handout Master, Notes Master and Macros do nothing                                              | Medium   | Not fixed: disabled placeholders (`ribbon-view-view.ts`); only Slide Master is a working master view |
+| Gap                                                                                                   | Severity | Status                                                                                                |
+| ----------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| Show group was a six-row column of controls, the tab was about 50 percent taller than every other tab | High     | Fixed: three columns of three rows                                                                    |
+| Color/Grayscale group (Color, Grayscale, Black and White)                                             | Medium   | Not fixed: the renderer has no grayscale mode; adding buttons would claim a view it cannot show       |
+| Window group (New Window, Arrange All, Cascade, Move Split, Switch Windows)                           | Low      | Not applicable to an embeddable web component                                                         |
+| Macros shares the Window group, PowerPoint gives it its own group                                     | Low      | Not fixed: would change a public group id                                                             |
+| Ruler/Gridlines/Guides labels differ ("Rulers", "Grid")                                               | Low      | Not fixed: these strings are shared with other UI and localized                                       |
+| Notes toggle and Notes Page view are missing                                                          | Medium   | Notes Page: fixed in all five bindings (`pptx-ui-notes-page`). The Notes toggle is not fixed          |
+| Zoom, Handout Master, Notes Master and Macros do nothing                                              | Medium   | Handout Master and Notes Master: fixed, editable master views. Zoom and Macros: disabled placeholders |
 
 ## Contextual tabs
 

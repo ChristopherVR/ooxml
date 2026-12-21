@@ -50,6 +50,11 @@ describe('isHollowShapeElement', () => {
 		expect(isHollowShapeElement(withText)).toBeFalsy();
 	});
 
+	it('leaves an empty text placeholder clickable, but not an empty picture one', () => {
+		expect(isHollowShapeElement(shape({ placeholderType: 'hdr' }))).toBeFalsy();
+		expect(isHollowShapeElement(shape({ placeholderType: 'sldImg' }))).toBeTruthy();
+	});
+
 	it('ignores non-shape elements', () => {
 		expect(isHollowShapeElement(shape({ type: 'image' }))).toBeFalsy();
 	});

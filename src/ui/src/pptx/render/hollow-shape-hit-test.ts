@@ -62,6 +62,8 @@ export interface HollowHitOutline {
 	readonly textCss?: string;
 }
 
+const TEXT_PLACEHOLDERS: ReadonlySet<string> = new Set(['hdr', 'ftr', 'dt', 'sldNum', 'body']);
+
 /**
  * Whether PowerPoint would let a click fall THROUGH this shape's interior.
  *
@@ -73,6 +75,10 @@ export interface HollowHitOutline {
  */
 export function isHollowShapeElement(element: PptxElement): boolean {
 	if (element.type !== 'shape' || !hasShapeProperties(element)) {
+		return false;
+	}
+	// An empty text placeholder (a master's header) takes a click anywhere, to be typed in.
+	if (TEXT_PLACEHOLDERS.has(element.placeholderType ?? '')) {
 		return false;
 	}
 	const style = element.shapeStyle;

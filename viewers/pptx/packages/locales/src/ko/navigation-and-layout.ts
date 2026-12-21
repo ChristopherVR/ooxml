@@ -170,6 +170,8 @@ export const translations = {
 	'pptx.view.masterViews': '마스터 보기',
 	'pptx.view.normal': '기본',
 	'pptx.view.presentationViews': '프레젠테이션 보기',
+	'pptx.view.notesPage': '슬라이드 노트',
+	'pptx.view.notesPageTooltip': '슬라이드 노트 보기: 각 슬라이드 아래에 노트를 표시합니다',
 	'pptx.view.outlineView': '개요 보기',
 	'pptx.view.outlineViewTooltip': '개요 보기: 프레젠테이션을 들여쓴 텍스트로 편집합니다',
 	'pptx.outline.titleLine': '슬라이드 제목',

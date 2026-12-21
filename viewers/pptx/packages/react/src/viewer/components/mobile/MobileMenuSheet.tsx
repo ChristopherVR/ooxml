@@ -352,6 +352,8 @@ function MobileSectionBody({
 						onToggleSlideSorter={p.onToggleSlideSorter}
 						onGoToNormalView={p.onGoToNormalView}
 						onOpenReadingView={p.onOpenReadingView}
+						onOpenOutlineView={p.onOpenOutlineView}
+						onOpenNotesPage={p.onOpenNotesPage}
 					/>
 				</div>
 			);

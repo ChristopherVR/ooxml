@@ -170,6 +170,8 @@ export const translations = {
 	'pptx.view.masterViews': 'マスター表示',
 	'pptx.view.normal': '標準',
 	'pptx.view.presentationViews': 'プレゼンテーションの表示',
+	'pptx.view.notesPage': 'ノート',
+	'pptx.view.notesPageTooltip': 'ノート表示: 各スライドとそのノートを表示します',
 	'pptx.view.outlineView': 'アウトライン表示',
 	'pptx.view.outlineViewTooltip':
 		'アウトライン表示: プレゼンテーションをインデント付きのテキストとして編集します',

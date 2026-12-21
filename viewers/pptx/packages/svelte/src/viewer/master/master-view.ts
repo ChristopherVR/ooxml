@@ -31,18 +31,3 @@ function partToSlide(master: PptxSlideMaster, layoutIndex: number | null): PptxS
 		{ tab: 'slides', masterIndex: 0, layoutIndex },
 	);
 }
-
-export function selectedMasterSlide(
-	masters: readonly PptxSlideMaster[],
-	masterIndex: number,
-	layoutIndex: number | null,
-): PptxSlide | undefined {
-	return masterViewPseudoSlide(
-		{ slideMasters: masters },
-		{
-			tab: 'slides',
-			masterIndex,
-			layoutIndex,
-		},
-	);
-}

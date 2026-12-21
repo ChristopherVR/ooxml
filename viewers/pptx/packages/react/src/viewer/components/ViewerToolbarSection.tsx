@@ -141,6 +141,7 @@ export interface ViewerToolbarSectionProps {
 		setShowSlideSorter: React.Dispatch<React.SetStateAction<boolean>>;
 		setShowReadingView: React.Dispatch<React.SetStateAction<boolean>>;
 		setShowOutlineView: React.Dispatch<React.SetStateAction<boolean>>;
+		setShowNotesPage: React.Dispatch<React.SetStateAction<boolean>>;
 		presentationProperties: PptxPresentationProperties;
 		setPresentationProperties: React.Dispatch<React.SetStateAction<PptxPresentationProperties>>;
 		signatures: SignatureSummary | undefined;
@@ -776,10 +777,12 @@ export function ViewerToolbarSection(props: ViewerToolbarSectionProps) {
 					s.setShowSlideSorter(false);
 					s.setShowReadingView(false);
 					s.setShowOutlineView(false);
+					s.setShowNotesPage(false);
 					dialogs.handleCloseMasterView();
 				}}
 				onOpenReadingView={() => s.setShowReadingView(true)}
 				onOpenOutlineView={() => s.setShowOutlineView(true)}
+				onOpenNotesPage={() => s.setShowNotesPage(true)}
 				onUpdateTextStyle={ops.updateSelectedTextStyle}
 				onToggleBullets={ops.toggleSelectedBullets}
 				onTransformTextCase={ops.updateSelectedTextCase}

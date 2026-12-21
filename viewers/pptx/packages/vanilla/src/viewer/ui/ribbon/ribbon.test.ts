@@ -61,6 +61,7 @@ function buildHandlers(): RibbonHandlers {
 			openSlideSorter: vi.fn(),
 			openReadingView: vi.fn(),
 			openOutlineView: vi.fn(),
+			openNotesPage: vi.fn(),
 			openComments: vi.fn(),
 			openHyperlink: vi.fn(),
 			toggleInspector: vi.fn(),

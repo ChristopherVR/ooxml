@@ -4189,7 +4189,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       on seven cases) and when two ends share a rotation. Freeform open paths and arcs do not
       overshoot in PowerPoint (measured linear). Elbow and curved connectors that turn or flip
       differently stay linear (not measured).
-- [ ] **P2** Notes Master and Handout Master are placeholders; no Notes Page view. View >
+- [x] **P2** View > Notes Page shows each slide's picture above its editable notes on the notes
+      page, laid out from the slide's own notes page or the notes master as in the notes PDF, in all
+      five bindings (`src/ui/src/pptx/web-components/notes-page.ts`). View > Notes Master and
+      Handout Master open the master view on their own page: placeholders, text, objects and
+      background are edited with the ordinary canvas tools and saved, and a deck without the part
+      gets PowerPoint's default placeholders, which the next save keeps
+      (`render/master-view-pages.ts`, `auxiliary-master-defaults.ts`,
+      `e2e/pptx/notes-page.spec.ts`, `e2e/pptx/master-views.spec.ts`, 2026-12-22).
+- [ ] **P3** Notes Page view edits the notes text only: objects on one slide's notes page cannot be
+      moved, resized or added there, and the view has no zoom of its own. Edits in Notes Master and
+      Handout Master are not on the undo list, and the tabs have no Page Setup, Placeholders,
+      Theme or Fonts groups.
+- [ ] **P2** View >
       Color/Grayscale (Color, Grayscale, Black and White) is a viewer preference that applies the
       print filter to the slide and thumbnails of the editing view; PowerPoint's per-object
       Grayscale and Black and White settings (`bwMode`) are not applied to the view (not on the

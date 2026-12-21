@@ -163,6 +163,7 @@
 					onselectionpane={props.onselectionpane}
 					onslidesorter={props.onslidesorter}
 					onoutlineview={props.onoutlineview}
+					onnotespage={props.onnotespage}
 					onreadingview={props.onreadingview}
 				/>
 			{:else if active === 'help'}

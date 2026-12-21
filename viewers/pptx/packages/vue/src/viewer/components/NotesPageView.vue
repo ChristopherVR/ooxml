@@ -1,0 +1,37 @@
+<script setup lang="ts">
+/**
+ * View > Notes Page: a thin adapter around the shared `pptx-ui-notes-page`, which owns the page,
+ * its pictures and the notes editor.
+ */
+import type { NotesPageChangeEvent, NotesPageSelectEvent, NotesPageViewState } from 'ooxml-ui/pptx';
+import type { TextSegment } from 'pptx-viewer-core';
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
+
+import { useLinkedContentAllowed } from '../composables/linked-content';
+
+const props = defineProps<{ deck: Omit<NotesPageViewState, 'translate' | 'linkedContent'> }>();
+const emit = defineEmits<{
+	notes: [notes: string, segments: TextSegment[]];
+	select: [index: number];
+	close: [];
+}>();
+const { t } = useI18n();
+const linkedContent = useLinkedContentAllowed();
+const state = computed<NotesPageViewState>(() => ({
+	...props.deck,
+	linkedContent: linkedContent.value,
+	translate: (key: string) => t(key),
+}));
+</script>
+
+<template>
+	<pptx-ui-notes-page
+		:state.prop="state"
+		@notes-page-change="
+			(event: NotesPageChangeEvent) => emit('notes', event.detail.notes, event.detail.segments)
+		"
+		@notes-page-select="(event: NotesPageSelectEvent) => emit('select', event.detail.slideIndex)"
+		@notes-page-close="emit('close')"
+	/>
+</template>

@@ -6,7 +6,6 @@
  *
  * Guides stays bound to `showGuides` (guide-overlay visibility) and Snap to
  * Shape to its own `snapToShape` signal, the semantics all five bindings share.
- * Handout Master, Notes Master and Macros render disabled in the shared view.
  */
 import {
 	ChangeDetectionStrategy,
@@ -16,8 +15,10 @@ import {
 	input,
 	output,
 } from '@angular/core';
+import type { OutputEmitterRef } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import type { RibbonViewRequestEvent } from 'ooxml-ui/pptx';
+import type { MasterViewTab } from 'pptx-viewer-core';
 
 import { EditorStateService } from './editor-state.service';
 import { ViewerZoomService } from './viewer-zoom.service';
@@ -54,7 +55,9 @@ export class RibbonViewSectionComponent {
 	readonly openReadingView = output<void>();
 	/** Enter Outline view: the deck as editable indented text. */
 	readonly openOutlineView = output<void>();
-	readonly openMasterView = output<void>();
+	/** View > Notes Page: one slide above its notes at a time. */
+	readonly openNotesPage = output<void>();
+	readonly openMasterView = output<MasterViewTab>();
 	readonly toggleGrid = output<void>();
 	readonly toggleRulers = output<void>();
 	readonly toggleGuides = output<void>();
@@ -105,17 +108,27 @@ export class RibbonViewSectionComponent {
 				outputs[intent.value].emit();
 			}
 		} else {
-			const commands = {
+			const masters: Partial<Record<typeof intent.value, MasterViewTab>> = {
+				slideMaster: 'slides',
+				notesMaster: 'notes',
+				handoutMaster: 'handout',
+			};
+			const tab = masters[intent.value];
+			if (tab) {
+				this.openMasterView.emit(tab);
+				return;
+			}
+			const commands: Partial<Record<typeof intent.value, OutputEmitterRef<void>>> = {
 				normal: this.goToNormalView,
 				slideSorter: this.openSorter,
 				outline: this.openOutlineView,
 				readingView: this.openReadingView,
-				slideMaster: this.openMasterView,
+				notesPage: this.openNotesPage,
 				selectionPane: this.toggleSelectionPane,
 				eyedropper: this.toggleEyedropper,
 				zoomToFit: this.zoomToFit,
 			};
-			commands[intent.value].emit();
+			commands[intent.value]?.emit();
 		}
 	}
 }

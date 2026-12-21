@@ -12,6 +12,7 @@ import type {
 	ViewerOptionsStore,
 } from 'ooxml-ui/pptx';
 import type {
+	MasterViewTab,
 	PptxAnimationTimelineAnchor,
 	PptxElementAnimation,
 	PptxLayoutPreview,
@@ -65,12 +66,15 @@ export interface RibbonNavHandlers {
 	openReadingView(): void;
 	/** Open PowerPoint's Outline view (the deck as editable indented text). */
 	openOutlineView(): void;
+	/** Open View > Notes Page: one slide above its notes at a time. */
+	openNotesPage(): void;
 	openComments(toggle?: boolean): void;
 	/** Review > Comments Previous / Next / Delete over the whole deck (omitted: those stay disabled). */
 	reviewComments?: ReviewCommentsHost;
 	openHyperlink(): void;
 	toggleTemplateEditing?(): void;
-	toggleMasterView?(): void;
+	/** Enter the master view on `tab` (slides by default), or leave it when that tab is open. */
+	toggleMasterView?(tab?: MasterViewTab): void;
 	/** Show/hide the right-hand property inspector (React's panel toggle). */
 	toggleInspector?(): void;
 	/** Open the inspector's Properties tab on a Format pane section (dialog launchers). */

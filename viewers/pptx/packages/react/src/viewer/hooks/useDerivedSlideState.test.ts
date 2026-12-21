@@ -8,6 +8,7 @@ import {
 	computeSlideSectionGroups,
 	computeMasterPseudoSlide,
 } from './useDerivedSlideState';
+import type { MasterViewSelection } from './useDerivedSlideState';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -237,15 +238,25 @@ describe('computeSlideSectionGroups', () => {
 // computeMasterPseudoSlide
 // ---------------------------------------------------------------------------
 
+function view(master?: PptxSlideMaster, layout?: PptxSlideLayout): MasterViewSelection {
+	return {
+		slideMasters: master ? [layout ? { ...master, layouts: [layout] } : master] : [],
+		masterViewTab: 'slides',
+		activeMasterIndex: 0,
+		activeLayoutIndex: layout ? 0 : null,
+		canvasSize: { width: 960, height: 540 },
+	};
+}
+
 describe('computeMasterPseudoSlide', () => {
 	it('returns undefined when mode is not master', () => {
-		expect(computeMasterPseudoSlide('edit', undefined, undefined)).toBeUndefined();
-		expect(computeMasterPseudoSlide('preview', undefined, undefined)).toBeUndefined();
-		expect(computeMasterPseudoSlide('present', undefined, undefined)).toBeUndefined();
+		expect(computeMasterPseudoSlide('edit', view())).toBeUndefined();
+		expect(computeMasterPseudoSlide('preview', view())).toBeUndefined();
+		expect(computeMasterPseudoSlide('present', view())).toBeUndefined();
 	});
 
 	it('returns undefined when mode is master but no layout or master', () => {
-		expect(computeMasterPseudoSlide('master', undefined, undefined)).toBeUndefined();
+		expect(computeMasterPseudoSlide('master', view())).toBeUndefined();
 	});
 
 	it('builds pseudo-slide from active layout', () => {
@@ -263,7 +274,7 @@ describe('computeMasterPseudoSlide', () => {
 			backgroundImage: 'data:image/png;base64,master',
 		} as PptxSlideMaster;
 
-		const result = computeMasterPseudoSlide('master', layout, master);
+		const result = computeMasterPseudoSlide('master', view(master, layout));
 		expect(result).toBeDefined();
 		expect(result!.id).toBe(layout.path);
 		// A layout is painted on top of its master, so the pseudo-slide holds a
@@ -286,7 +297,7 @@ describe('computeMasterPseudoSlide', () => {
 			backgroundImage: 'data:image/png;base64,master',
 		} as PptxSlideMaster;
 
-		const result = computeMasterPseudoSlide('master', layout, master);
+		const result = computeMasterPseudoSlide('master', view(master, layout));
 		expect(result!.backgroundColor).toBe('#AAAAAA');
 		expect(result!.backgroundImage).toBe('data:image/png;base64,layout');
 	});
@@ -300,7 +311,7 @@ describe('computeMasterPseudoSlide', () => {
 			] as unknown as PptxElement[],
 		} as PptxSlideMaster;
 
-		const result = computeMasterPseudoSlide('master', undefined, master);
+		const result = computeMasterPseudoSlide('master', view(master));
 		expect(result).toBeDefined();
 		expect(result!.id).toBe(master.path);
 		expect(result!.elements).toStrictEqual(master.elements);
@@ -324,7 +335,7 @@ describe('computeMasterPseudoSlide', () => {
 			] as unknown as PptxElement[],
 		};
 
-		const result = computeMasterPseudoSlide('master', layout, master);
+		const result = computeMasterPseudoSlide('master', view(master, layout));
 		expect(result!.elements.map((el) => el.id)).toStrictEqual([
 			'slide-master-slideMaster1-shape-0',
 			'slide-layout-slideLayout1-shape-0',
@@ -335,7 +346,7 @@ describe('computeMasterPseudoSlide', () => {
 		const master: PptxSlideMaster = {
 			path: 'master.xml',
 		} as PptxSlideMaster;
-		const result = computeMasterPseudoSlide('master', undefined, master);
+		const result = computeMasterPseudoSlide('master', view(master));
 		expect(result!.slideNumber).toBe(0);
 		expect(result!.rId).toBe('');
 	});

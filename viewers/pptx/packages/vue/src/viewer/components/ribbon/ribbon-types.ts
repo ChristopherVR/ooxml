@@ -22,6 +22,7 @@ import type {
  * them, so the ribbon degrades gracefully during the incremental wire-up.
  */
 import type {
+	MasterViewTab,
 	PptxCustomShow,
 	PptxElement,
 	PptxLayoutPreview,
@@ -306,6 +307,8 @@ export interface RibbonProps {
 	onOpenReadingView: () => void;
 	/** Enter PowerPoint's Outline view: the deck as editable indented text. */
 	onOpenOutlineView: () => void;
+	/** Open View > Notes Page. */
+	onOpenNotesPage: () => void;
 	onUpdateTextStyle: (updates: Partial<TextStyle>) => void;
 	/** Rewrite the selected text's characters (PowerPoint's Aa "Change Case" dropdown). */
 	onTransformTextCase: (mode: ChangeCaseMode) => void;
@@ -330,7 +333,7 @@ export interface RibbonProps {
 	onOpenSlideSize?: () => void;
 	onOpenFontEmbedding?: () => void;
 	onOpenDigitalSignatures?: () => void;
-	onEnterMasterView: () => void;
+	onEnterMasterView: (tab?: MasterViewTab) => void;
 	onCloseMasterView: () => void;
 	onEnterPresenterView?: () => void;
 	onEnterRehearsalMode?: () => void;

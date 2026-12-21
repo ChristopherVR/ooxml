@@ -52,6 +52,8 @@ export class ViewerParityUiState {
 	readingViewOpen = $state(false);
 	/** View tab > Outline View: the deck as one editable indented text document. */
 	outlineViewOpen = $state(false);
+	/** View > Notes Page. */
+	notesPageOpen = $state(false);
 	/** View > H/V Guides. Also seeded from the deck's `slideViewPr/@showGuides`. */
 	showGuides = $state(false);
 	/**

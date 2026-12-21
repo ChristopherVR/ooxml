@@ -152,6 +152,8 @@ export interface ViewerCoreState
 	/** Width and height of the slide canvas in CSS pixels. */
 	canvasSize: CanvasSize;
 	setCanvasSize: React.Dispatch<React.SetStateAction<CanvasSize>>;
+	/** The page the canvas edits: the slide, or the notes page in Notes and Handout Master. */
+	stageSize: CanvasSize;
 	/**
 	 * `p:sldSz` in EMU, seeded from the loaded deck and updated by Design >
 	 * Slide Size. It is what a save persists: the pixel `canvasSize` above

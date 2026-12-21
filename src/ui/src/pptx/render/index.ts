@@ -1735,6 +1735,7 @@ export * from './backstage-cards';
 export * from './master-page-layout';
 export * from './master-view';
 export * from './master-view-editing';
+export * from './master-view-pages';
 export * from './master-view-crud';
 // The undo and redo steps a Delete Layout or Delete Slide Master leaves behind.
 export * from './master-view-crud-history';

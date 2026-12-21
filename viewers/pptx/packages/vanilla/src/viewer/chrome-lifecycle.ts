@@ -29,7 +29,13 @@ import type {
 	ViewerOptionsStore,
 	ViewerTheme,
 } from 'ooxml-ui/pptx';
-import type { ParsedTableStyleMap, PptxSaveFormat, PptxSlide, TextSegment } from 'pptx-viewer-core';
+import type {
+	MasterViewTab,
+	ParsedTableStyleMap,
+	PptxSaveFormat,
+	PptxSlide,
+	TextSegment,
+} from 'pptx-viewer-core';
 
 import { buildChromeCallbacks } from './chrome-callbacks';
 import type { ChromeCallbackDeps } from './chrome-callbacks';
@@ -992,6 +998,7 @@ export interface ChromeHost {
 	openSlideSorter(): void;
 	openReadingView(): void;
 	openOutlineView(): void;
+	openNotesPage(): void;
 	openComments(toggle?: boolean): void;
 	openHyperlink(): void;
 	openCustomShows(): void;
@@ -1020,7 +1027,7 @@ export interface ChromeHost {
 	/** The current theme colour map (scheme key -> hex), for resolving scheme-based table style colours. */
 	getThemeColorMap(): Record<string, string> | undefined;
 	toggleTemplateEditing(): void;
-	toggleMasterNavigation(): void;
+	toggleMasterNavigation(tab?: MasterViewTab): void;
 	/** Ribbon Display Options state; it survives a chrome rebuild. */
 	readonly ribbonDisplay: import('ooxml-ui/pptx').RibbonDisplayController;
 	selectElements(ids: string[]): void;
@@ -1106,6 +1113,7 @@ export function buildMountChromeDeps(host: ChromeHost): MountChromeDeps {
 		openSlideSorter: () => host.openSlideSorter(),
 		openReadingView: () => host.openReadingView(),
 		openOutlineView: () => host.openOutlineView(),
+		openNotesPage: () => host.openNotesPage(),
 		openComments: (toggle) => host.openComments(toggle),
 		openHyperlink: () => host.openHyperlink(),
 		openCustomShows: () => host.openCustomShows(),
@@ -1122,7 +1130,7 @@ export function buildMountChromeDeps(host: ChromeHost): MountChromeDeps {
 		getSlides: () => host.store.get().slides,
 		getCurrentSlide: () => host.store.get().currentSlide,
 		toggleTemplateEditing: () => host.toggleTemplateEditing(),
-		toggleMasterNavigation: () => host.toggleMasterNavigation(),
+		toggleMasterNavigation: (tab) => host.toggleMasterNavigation(tab),
 		toggleInspector: () => host.store.set({ inspectorOpen: !host.store.get().inspectorOpen }),
 		getRibbonDisplay: () => host.ribbonDisplay,
 		selectElement: (id) => host.selectElements([id]),

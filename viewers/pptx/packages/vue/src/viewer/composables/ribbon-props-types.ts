@@ -8,6 +8,7 @@ import type {
 import type { ReviewCommentsHost } from 'ooxml-ui/pptx';
 import type {
 	PptxComment,
+	MasterViewTab,
 	PptxCustomShow,
 	PptxElement,
 	PptxLayoutOption,
@@ -104,6 +105,7 @@ export interface UseRibbonPropsStateInput {
 	showSorter: Ref<boolean>;
 	showReadingView: Ref<boolean>;
 	showOutlineView: Ref<boolean>;
+	showNotesPage: Ref<boolean>;
 	showCustomShows: Ref<boolean>;
 	showVersionHistory: Ref<boolean>;
 	showPasswordDialog: Ref<boolean>;
@@ -111,6 +113,7 @@ export interface UseRibbonPropsStateInput {
 	showFontEmbedding: Ref<boolean>;
 	showSignatures: Ref<boolean>;
 	showMasterView: Ref<boolean>;
+	masterViewTab: Ref<MasterViewTab>;
 	showSetUpSlideShow: Ref<boolean>;
 	broadcastOpen: Ref<boolean>;
 	showInsertSmartArt: Ref<boolean>;

@@ -18,8 +18,6 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import {
 	FindReplacePanel,
-	NotesMasterCanvas,
-	HandoutMasterCanvas,
 	SlideCanvas,
 	PresentationAnnotationOverlay,
 	PresentationSubtitleBar,
@@ -497,18 +495,6 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 						</>
 					)}
 				</PresentationStage>
-			) : mode === 'master' && s.masterViewTab === 'notes' ? (
-				<NotesMasterCanvas
-					notesMaster={s.notesMaster}
-					canvasSize={canvasSize}
-					notesCanvasSize={s.notesCanvasSize}
-				/>
-			) : mode === 'master' && s.masterViewTab === 'handout' ? (
-				<HandoutMasterCanvas
-					handoutMaster={s.handoutMaster}
-					canvasSize={canvasSize}
-					slidesPerPage={s.handoutMaster?.slidesPerPage ?? s.handoutSlidesPerPage}
-				/>
 			) : (
 				<SlideCanvas
 					livePatcher={s.livePatcher}

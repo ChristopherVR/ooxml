@@ -170,6 +170,8 @@ export const translations = {
 	'pptx.view.masterViews': '母版视图',
 	'pptx.view.normal': '普通',
 	'pptx.view.presentationViews': '演示文稿视图',
+	'pptx.view.notesPage': '备注页',
+	'pptx.view.notesPageTooltip': '备注页视图：每张幻灯片及其下方的备注',
 	'pptx.view.outlineView': '大纲视图',
 	'pptx.view.outlineViewTooltip': '大纲视图：将演示文稿编辑为缩进文本',
 	'pptx.outline.titleLine': '幻灯片标题',

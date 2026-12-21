@@ -1,0 +1,74 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { EditorController } from './editor';
+import { createTranslator } from './i18n';
+import { createNotesPageWorkflow } from './notes-page-workflow';
+import { createInitialViewerState, createStore } from './state';
+import type { ViewerState } from './state';
+import { openMasterTab, toggleMasterView } from './template-view-control';
+
+afterEach(() => document.body.replaceChildren());
+
+function state(): ViewerState {
+	return {
+		...createInitialViewerState(),
+		editable: true,
+		notesCanvasSize: { width: 720, height: 960 },
+		slides: [1, 2].map((n) => ({
+			id: `slide-${n}`,
+			rId: `rId${n}`,
+			slideNumber: n,
+			elements: [],
+			notes: `Notes ${n}`,
+		})),
+	};
+}
+
+describe('notes page workflow', () => {
+	it('follows the store while open and routes its events to the editor', () => {
+		const store = createStore(state());
+		const commitNotes = vi.fn();
+		const goToSlide = vi.fn();
+		const workflow = createNotesPageWorkflow({
+			doc: document,
+			t: createTranslator(),
+			store,
+			editor: { commitNotes } as unknown as EditorController,
+			root: () => document.body,
+			goToSlide,
+		});
+		workflow.open();
+		const view = document.querySelector('pptx-ui-notes-page')!;
+		expect(view.state?.slideIndex).toBe(0);
+		store.set({ currentSlide: 1 });
+		expect(view.state?.slideIndex).toBe(1);
+
+		const segments = [{ text: 'New', style: {} }];
+		const send = (type: string, detail?: object) =>
+			view.dispatchEvent(new CustomEvent(type, { detail }));
+		send('notes-page-change', { slideIndex: 1, notes: 'New', segments });
+		expect(commitNotes).toHaveBeenCalledExactlyOnceWith('New', segments);
+		send('notes-page-select', { slideIndex: 0 });
+		expect(goToSlide).toHaveBeenCalledExactlyOnceWith(0);
+
+		send('notes-page-close');
+		expect(document.querySelector('pptx-ui-notes-page')).toBeNull();
+		store.set({ currentSlide: 0 });
+		expect(view.state?.slideIndex).toBe(1);
+	});
+});
+
+describe('notes and handout master tabs', () => {
+	it('open on a default master without marking the deck as changed', () => {
+		const patch = toggleMasterView(state(), 'notes')!;
+		expect(patch).toMatchObject({ masterViewTab: 'notes', editTemplateMode: true });
+		expect(patch.notesMaster?.elements?.length).toBeGreaterThan(0);
+		expect(patch).not.toHaveProperty('dirty');
+	});
+
+	it('move between tabs, and leave the view from the open one', () => {
+		const open = { ...state(), ...openMasterTab(state(), 'notes') };
+		expect(toggleMasterView(open, 'handout')).toMatchObject({ masterViewTab: 'handout' });
+		expect(toggleMasterView(open, 'notes')).toMatchObject({ masterViewTarget: null });
+	});
+});

@@ -6,6 +6,7 @@
  * handlers. Guides toggles guide visibility only; Snap to shape is its own flag.
  */
 import type { RibbonViewRequestEvent, RibbonViewZoom } from 'ooxml-ui/pptx';
+import type { MasterViewTab } from 'pptx-viewer-core';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -27,7 +28,7 @@ interface Props {
 	onSetSnapToGrid: (enabled: boolean) => void;
 	onSetSnapToShape: (enabled: boolean) => void;
 	onAddGuide: (axis: 'h' | 'v') => void;
-	onEnterMasterView: () => void;
+	onEnterMasterView: (tab?: MasterViewTab) => void;
 	isSelectionPaneOpen?: boolean;
 	onToggleSelectionPane?: () => void;
 	eyedropperActive?: boolean;
@@ -37,6 +38,8 @@ interface Props {
 	onOpenReadingView?: () => void;
 	/** Enter PowerPoint's Outline view: the deck as editable indented text. */
 	onOpenOutlineView?: () => void;
+	/** Enter Notes Page view: one slide above its notes at a time. */
+	onOpenNotesPage?: () => void;
 	viewZoom?: RibbonViewZoom;
 	onZoomToFit?: () => void;
 }
@@ -79,7 +82,10 @@ function request(event: RibbonViewRequestEvent): void {
 			slideSorter: props.onToggleSlideSorter,
 			outline: props.onOpenOutlineView,
 			readingView: props.onOpenReadingView,
-			slideMaster: props.onEnterMasterView,
+			notesPage: props.onOpenNotesPage,
+			slideMaster: () => props.onEnterMasterView('slides'),
+			notesMaster: () => props.onEnterMasterView('notes'),
+			handoutMaster: () => props.onEnterMasterView('handout'),
 			selectionPane: props.onToggleSelectionPane,
 			eyedropper: props.onToggleEyedropper,
 			zoomToFit: props.onZoomToFit,

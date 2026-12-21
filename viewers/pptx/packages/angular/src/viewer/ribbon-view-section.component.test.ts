@@ -32,6 +32,17 @@ describe('ribbonViewSectionComponent', () => {
 		expect([normal, sorter, fit].map((spy) => spy.mock.calls.length)).toStrictEqual([1, 1, 1]);
 	});
 
+	it('opens Notes Page and each master view on its own tab', () => {
+		const section = create();
+		const notesPage = vi.spyOn(section.openNotesPage, 'emit');
+		const master = vi.spyOn(section.openMasterView, 'emit');
+		for (const value of ['notesPage', 'slideMaster', 'notesMaster', 'handoutMaster']) {
+			section['request'](intent({ kind: 'command', value }));
+		}
+		expect(notesPage).toHaveBeenCalledOnce();
+		expect(master.mock.calls).toStrictEqual([['slides'], ['notes'], ['handout']]);
+	});
+
 	it('maps option intents to toggles and the editor template mode, and guides to axes', () => {
 		const setEditTemplateMode = vi.fn();
 		const section = create({ setEditTemplateMode, editTemplateMode: signal(false) });

@@ -45,6 +45,8 @@ function mountOverlay(canEdit = true, shape = textShape(SHAPE_ID)) {
 		slideMasters,
 		notesMaster,
 		handoutMaster,
+		canvasSize: ref({ width: 960, height: 540 }),
+		notesCanvasSize: ref(undefined),
 		markDirty: vi.fn(),
 	});
 	const wrapper = mount(MasterViewOverlay, {
@@ -55,7 +57,6 @@ function mountOverlay(canEdit = true, shape = textShape(SHAPE_ID)) {
 			canvasSize: { width: 960, height: 540 },
 			mediaDataUrls: new Map<string, string>(),
 			notesMaster: undefined,
-			notesCanvasSize: undefined,
 			handoutMaster: undefined,
 			canEdit,
 		},

@@ -134,6 +134,12 @@ render code. Other ribbon tabs continue using their current views until migrated
 
 ## Notes toolbar (non-ribbon, #395)
 
+`pptx-ui-notes-page` is View > Notes Page: a full-window view of one slide's notes page. Its
+`state` (`NotesPageViewState`) carries the slides, the open slide, the notes master, the page
+sizes and the theme. It emits `notes-page-change` (`slideIndex`, `notes`, `segments`),
+`notes-page-select` (`slideIndex`) and `notes-page-close`; the host applies them. The pictures
+are drawn by the DOM slide renderer, which loads when the view first opens.
+
 `pptx-ui-notes-toolbar` is the formatting row above the speaker-notes editor. It
 differs from a ribbon command because it owns one `role="toolbar"` with roving
 focus, an editor-dependent enabled state and an in-element hyperlink form.

@@ -81,19 +81,27 @@ describe('viewTab', () => {
 			'Normal',
 			'Slide Sorter',
 			'Outline View',
+			'Notes Page',
 			'Reading View',
 		]);
 		for (const id of ['view.masterViews.slideMaster', 'view.zoom.fitToWindow']) {
 			expect(button(target, id).disabled).toBeFalsy();
 		}
-		for (const id of [
-			'view.masterViews.handoutMaster',
-			'view.masterViews.notesMaster',
-			'view.zoom.zoom',
-			'view.window.macros',
-		]) {
+		for (const id of ['view.zoom.zoom', 'view.window.macros']) {
 			expect(button(target, id).disabled).toBeTruthy();
 		}
+	});
+
+	it('opens Notes Page and each master view on its own tab', () => {
+		const onnotespage = vi.fn();
+		const onentermasterview = vi.fn();
+		const target = mountTab({ onnotespage, onentermasterview });
+		button(target, 'view.presentationViews.notesPage').click();
+		button(target, 'view.masterViews.slideMaster').click();
+		button(target, 'view.masterViews.notesMaster').click();
+		button(target, 'view.masterViews.handoutMaster').click();
+		expect(onnotespage).toHaveBeenCalledOnce();
+		expect(onentermasterview.mock.calls).toStrictEqual([['slides'], ['notes'], ['handout']]);
 	});
 
 	it('routes every presentation view to its view switch', () => {

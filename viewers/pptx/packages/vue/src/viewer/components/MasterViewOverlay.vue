@@ -11,17 +11,15 @@ import { masterViewOwnerElementId } from 'ooxml-ui/pptx';
  */
 import type { ListConversionScope } from 'ooxml-ui/pptx';
 import type { PptxHandoutMaster, PptxNotesMaster, PptxSlideMaster } from 'pptx-viewer-core';
-import { ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useMasterInlineEditing } from '../composables/useMasterInlineEditing';
 import type { UseMasterViewCrudResult } from '../composables/useMasterViewCrud';
 import type { UseMasterViewWiringResult } from '../composables/useMasterViewWiring';
 import type { CanvasSize } from '../types';
-import HandoutMasterCanvas from './HandoutMasterCanvas.vue';
 import InlineTextEditor from './InlineTextEditor.vue';
 import MasterViewSidebar from './MasterViewSidebar.vue';
-import NotesMasterCanvas from './NotesMasterCanvas.vue';
 import type { TransformPayload } from './selection-overlay-geometry';
 import SelectionOverlay from './SelectionOverlay.vue';
 import SlideStage from './SlideStage.vue';
@@ -34,12 +32,6 @@ const props = defineProps<{
 	canvasSize: CanvasSize;
 	mediaDataUrls: Map<string, string>;
 	notesMaster: PptxNotesMaster | undefined;
-	/**
-	 * The deck's `p:notesSz` in pixels. Without it the notes preview falls back
-	 * to a 720x960 US-Letter page, so a deck authored on any other notes page
-	 * size was drawn at the wrong proportions (React and Angular both pass it).
-	 */
-	notesCanvasSize: CanvasSize | undefined;
 	handoutMaster: PptxHandoutMaster | undefined;
 	/** Editing affordances are offered only on an editable deck. */
 	canEdit?: boolean;
@@ -49,8 +41,23 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
-/** The master stage is rendered at a fixed scale; the overlay must match it. */
-const MASTER_STAGE_SCALE = 0.75;
+const canvas = ref<HTMLElement | null>(null);
+const canvasHeight = ref(0);
+let observer: ResizeObserver | undefined;
+onMounted(() => {
+	if (canvas.value && typeof ResizeObserver !== 'undefined') {
+		observer = new ResizeObserver(([entry]) => (canvasHeight.value = entry.contentRect.height));
+		observer.observe(canvas.value);
+	}
+});
+onBeforeUnmount(() => observer?.disconnect());
+const pageSize = computed(() => props.state.activeMasterViewSize.value);
+/** Three quarters, or less where a tall notes page would not fit. The overlay must match it. */
+const stageScale = computed(() =>
+	canvasHeight.value
+		? Math.min(0.75, Math.max(0.1, (canvasHeight.value - 24) / pageSize.value.height))
+		: 0.75,
+);
 
 /**
  * Selection is local to the overlay: the master parts are not in `slides`, so
@@ -178,25 +185,18 @@ function canvasLabel(): string {
 			@collapse="state.showMasterView.value = false"
 			@crud-run="crud.run($event)"
 		/>
-		<main class="pptx-vue-master-canvas" role="application" :aria-label="canvasLabel()">
-			<NotesMasterCanvas
-				v-if="state.masterViewTab.value === 'notes'"
-				:notes-master="notesMaster"
-				:canvas-size="canvasSize"
-				:notes-canvas-size="notesCanvasSize"
-			/>
-			<HandoutMasterCanvas
-				v-else-if="state.masterViewTab.value === 'handout'"
-				:handout-master="handoutMaster"
-				:canvas-size="canvasSize"
-				:slides-per-page="handoutMaster?.slidesPerPage ?? state.handoutSlidesPerPage.value"
-			/>
+		<main
+			ref="canvas"
+			class="pptx-vue-master-canvas"
+			role="application"
+			:aria-label="canvasLabel()"
+		>
 			<div
-				v-else-if="state.activeMasterViewSlide.value"
+				v-if="state.activeMasterViewSlide.value"
 				class="pptx-vue-master-stage"
 				:style="{
-					width: `${canvasSize.width * MASTER_STAGE_SCALE}px`,
-					height: `${canvasSize.height * MASTER_STAGE_SCALE}px`,
+					width: `${pageSize.width * stageScale}px`,
+					height: `${pageSize.height * stageScale}px`,
 				}"
 				@pointerdown="onStagePointerDown"
 				@dblclick="onStageDoubleClick"
@@ -210,16 +210,16 @@ function canvasLabel(): string {
 				-->
 				<SlideStage
 					:slide="state.activeMasterViewSlide.value"
-					:canvas-size="canvasSize"
+					:canvas-size="pageSize"
 					:media-data-urls="mediaDataUrls"
-					:scale="MASTER_STAGE_SCALE"
+					:scale="stageScale"
 					:interactive="canEdit"
 				>
 					<SelectionOverlay
 						v-if="canEdit && !editingId"
 						:elements="state.activeMasterViewElements.value"
 						:selected-ids="selectedIds"
-						:zoom="MASTER_STAGE_SCALE"
+						:zoom="stageScale"
 						@transform="onTransform"
 						@transform-end="onTransform"
 						@request-edit="(payload) => beginInlineEdit(payload.id)"

@@ -313,10 +313,12 @@ export function buildToolbarProps(input: BuildToolbarPropsInput): ToolbarProps {
 			s.setShowSlideSorter(false);
 			s.setShowReadingView(false);
 			s.setShowOutlineView(false);
+			s.setShowNotesPage(false);
 			dialogs.handleCloseMasterView();
 		},
 		onOpenReadingView: () => s.setShowReadingView(true),
 		onOpenOutlineView: () => s.setShowOutlineView(true),
+		onOpenNotesPage: () => s.setShowNotesPage(true),
 		onUpdateTextStyle: ops.updateSelectedTextStyle,
 		onToggleBullets: ops.toggleSelectedBullets,
 		onTransformTextCase: ops.updateSelectedTextCase,

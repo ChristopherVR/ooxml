@@ -77,8 +77,17 @@ export function createViewTab(
 				case 'readingView':
 					handlers.openReadingView();
 					break;
+				case 'notesPage':
+					handlers.openNotesPage();
+					break;
 				case 'slideMaster':
-					handlers.toggleMasterView?.();
+					handlers.toggleMasterView?.('slides');
+					break;
+				case 'notesMaster':
+					handlers.toggleMasterView?.('notes');
+					break;
+				case 'handoutMaster':
+					handlers.toggleMasterView?.('handout');
 					break;
 				case 'selectionPane':
 					handlers.openSelectionPane();

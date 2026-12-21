@@ -63,6 +63,14 @@ describe('editorMasterController', () => {
 		expect(editor.slideMasters[0].elements).toHaveLength(1);
 	});
 
+	it('gives a deck without a notes master the default one, without an edit', () => {
+		const editor = make();
+		editor.masterOps.enterTab('notes');
+		editor.masterOps.ensurePart({ width: 720, height: 960 });
+		expect(editor.notesMaster?.elements?.length).toBeGreaterThan(0);
+		expect(editor.dirty).toBeFalsy();
+	});
+
 	it('refuses to write without a target', () => {
 		const editor = make();
 		expect(editor.masterOps.activeElements()).toBeNull();

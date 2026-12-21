@@ -228,6 +228,7 @@
 		onslidesorter={() => (parityUi.slideSorterOpen = true)}
 		onreadingview={() => (parityUi.readingViewOpen = true)}
 		onoutlineview={() => (parityUi.outlineViewOpen = true)}
+		onnotespage={() => (parityUi.notesPageOpen = true)}
 		onnormal={() => {
 			if (viewer.isFullscreen) {
 				vm.onFullscreenToggle();
@@ -235,6 +236,7 @@
 			parityUi.slideSorterOpen = false;
 			parityUi.readingViewOpen = false;
 			parityUi.outlineViewOpen = false;
+			parityUi.notesPageOpen = false;
 		}}
 		preferences={parityUi.preferences}
 		onpreferenceschange={(next) => {
@@ -261,7 +263,7 @@
 		}}
 		onthemechange={(next) => { loader.presentationTheme = next; loader.colorScheme = next.colorScheme; }}
 		{accountAuth}
-		onentermasterview={() => editor.masterOps.enter()}
+		onentermasterview={(tab) => editor.masterOps.enterTab(tab)}
 		hiddenActions={effectiveHiddenActions}
 	/>
 	{#if vm.activeMobileSheet === 'menu'}
@@ -355,6 +357,7 @@
 			onslidesorter={() => (parityUi.slideSorterOpen = true)}
 			onreadingview={() => (parityUi.readingViewOpen = true)}
 			onoutlineview={() => (parityUi.outlineViewOpen = true)}
+		onnotespage={() => (parityUi.notesPageOpen = true)}
 			onnormal={() => {
 				if (viewer.isFullscreen) {
 					vm.onFullscreenToggle();
@@ -362,6 +365,7 @@
 				parityUi.slideSorterOpen = false;
 				parityUi.readingViewOpen = false;
 				parityUi.outlineViewOpen = false;
+			parityUi.notesPageOpen = false;
 			}}
 			preferences={parityUi.preferences}
 			onpreferenceschange={(next) => {
@@ -388,7 +392,7 @@
 			}}
 			onthemechange={(next) => { loader.presentationTheme = next; loader.colorScheme = next.colorScheme; }}
 			{accountAuth}
-			onentermasterview={() => editor.masterOps.enter()}
+			onentermasterview={(tab) => editor.masterOps.enterTab(tab)}
 			hiddenActions={effectiveHiddenActions}
 			onclose={() => vm.setActiveMobileSheet(null)}
 		/>

@@ -10,6 +10,7 @@ import type {
 	SlideTemplateId,
 	ToolbarActionId,
 } from 'ooxml-ui/pptx';
+import type { MasterViewTab } from 'pptx-viewer-core';
 import type {
 	PptxElement,
 	PptxLayoutOption,
@@ -193,6 +194,8 @@ export interface ToolbarProps {
 	onOpenReadingView: () => void;
 	/** Enter PowerPoint's Outline view: the deck as editable indented text. */
 	onOpenOutlineView: () => void;
+	/** Open View > Notes Page. */
+	onOpenNotesPage: () => void;
 	onUpdateTextStyle: (updates: Partial<TextStyle>) => void;
 	/** Bullets / Numbering for the selected text element (shared paragraph bullet toggle). */
 	onToggleBullets: (kind: 'bullet' | 'numbered') => void;
@@ -233,7 +236,7 @@ export interface ToolbarProps {
 	onOpenSlideSize?: () => void;
 	onOpenFontEmbedding?: () => void;
 	onOpenDigitalSignatures?: () => void;
-	onEnterMasterView: () => void;
+	onEnterMasterView: (tab?: MasterViewTab) => void;
 	onCloseMasterView: () => void;
 	onEnterPresenterView?: () => void;
 	onEnterRehearsalMode?: () => void;

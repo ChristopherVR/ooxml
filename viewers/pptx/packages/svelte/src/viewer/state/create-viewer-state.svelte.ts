@@ -14,8 +14,9 @@ import {
 	SAVE_FAILED_TOAST,
 	saveFailureMessage,
 	tableStyleSaveOptions,
+	masterViewPageSize,
 } from 'ooxml-ui/pptx';
-import type { CloudOpenedFile, FieldSubstitutionContext } from 'ooxml-ui/pptx';
+import type { CanvasSize, CloudOpenedFile, FieldSubstitutionContext } from 'ooxml-ui/pptx';
 import type { PptxSaveFormat } from 'pptx-viewer-core';
 import { untrack } from 'svelte';
 
@@ -141,7 +142,12 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			resolveSlideSizeSelection({ current: loader.slideSize, canvas: loader.canvasSize }).size,
 		// Home > Arrange: a lone element aligns to the slide, so the arrange
 		// controller needs the pixel canvas.
-		getCanvasSize: () => loader.canvasSize,
+		// Arrange aligns to the page being edited: the notes page in Notes and Handout Master.
+		getCanvasSize: (): CanvasSize =>
+			masterViewPageSize(editor.masterViewTarget?.tab ?? 'slides', {
+				slide: loader.canvasSize,
+				notes: loader.notesCanvasSize,
+			}),
 		// Design > Slide Size > Number slides from.
 		getFirstSlideNumber: () => loader.firstSlideNumber,
 		// Table style DEFINITION editor edits, folded back into

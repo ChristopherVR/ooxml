@@ -168,6 +168,8 @@ export const translations = {
 	'pptx.view.masterViews': 'Masteransichten',
 	'pptx.view.normal': 'Normal',
 	'pptx.view.presentationViews': 'Präsentationsansichten',
+	'pptx.view.notesPage': 'Notizenseite',
+	'pptx.view.notesPageTooltip': 'Notizenseitenansicht: jede Folie über ihren Notizen',
 	'pptx.view.outlineView': 'Gliederungsansicht',
 	'pptx.view.outlineViewTooltip':
 		'Gliederungsansicht: Präsentation als eingerückten Text bearbeiten',

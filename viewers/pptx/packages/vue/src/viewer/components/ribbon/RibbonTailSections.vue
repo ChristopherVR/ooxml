@@ -96,6 +96,7 @@ const s = computed(() => props.toolbarSection);
 		:on-toggle-eyedropper="props.onToggleEyedropper"
 		:on-open-reading-view="props.onOpenReadingView"
 		:on-open-outline-view="props.onOpenOutlineView"
+		:on-open-notes-page="props.onOpenNotesPage"
 	/>
 
 	<HelpSection

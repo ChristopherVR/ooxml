@@ -53,6 +53,8 @@ export interface ViewerUIState {
 	showReadingView: boolean;
 	setShowReadingView: React.Dispatch<React.SetStateAction<boolean>>;
 	/** PowerPoint's Outline view: the deck as editable indented text. */
+	showNotesPage: boolean;
+	setShowNotesPage: React.Dispatch<React.SetStateAction<boolean>>;
 	showOutlineView: boolean;
 	setShowOutlineView: React.Dispatch<React.SetStateAction<boolean>>;
 	isShortcutHelpOpen: boolean;
@@ -154,6 +156,7 @@ export function useViewerUIState(inspectorInitiallyOpen?: boolean): ViewerUIStat
 	);
 	const [showSlideSorter, setShowSlideSorter] = useState(false);
 	const [showReadingView, setShowReadingView] = useState(false);
+	const [showNotesPage, setShowNotesPage] = useState(false);
 	const [showOutlineView, setShowOutlineView] = useState(false);
 	const [isShortcutHelpOpen, setIsShortcutHelpOpen] = useState(false);
 	const [isAccessibilityPanelOpen, setIsAccessibilityPanelOpen] = useState(false);
@@ -213,6 +216,8 @@ export function useViewerUIState(inspectorInitiallyOpen?: boolean): ViewerUIStat
 		setShowSlideSorter,
 		showReadingView,
 		setShowReadingView,
+		showNotesPage,
+		setShowNotesPage,
 		showOutlineView,
 		setShowOutlineView,
 		isShortcutHelpOpen,

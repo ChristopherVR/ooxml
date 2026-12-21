@@ -12,6 +12,7 @@ import { HOST_STYLES } from './host-styles';
 import { definePptxMobileBar } from './mobile-bar';
 import { definePptxMobileInsert } from './mobile-insert';
 import { definePptxMobileToolbar } from './mobile-toolbar';
+import { definePptxNotesPage } from './notes-page';
 import { definePptxNotesToolbar } from './notes-toolbar';
 import {
 	definePptxCheckbox,
@@ -189,6 +190,7 @@ export type {
 
 export type { PptxUiStatusBarElement, StatusBarRequestEvent } from './status-bar';
 export { zoomFitName } from '../../controls';
+export type { NotesPageChangeEvent, NotesPageSelectEvent, PptxUiNotesPage } from './notes-page';
 export type { NotesToolbarRequestEvent, PptxUiNotesToolbarElement } from './notes-toolbar';
 export type { PptxUiTitleBarElement, TitleBarCommandSearchEvent, TitleBarEvent } from './title-bar';
 export type {
@@ -273,6 +275,7 @@ const controls = [
 	['pptx-ui-status-bar', definePptxStatusBar],
 	['pptx-ui-ribbon-actions', definePptxRibbonActions],
 	['pptx-ui-ribbon-tabs', definePptxRibbonTabs],
+	['pptx-ui-notes-page', definePptxNotesPage],
 	['pptx-ui-notes-toolbar', definePptxNotesToolbar],
 	['pptx-ui-context-menu', definePptxContextMenu],
 	['pptx-ui-subtitle-settings', definePptxSubtitleSettings],

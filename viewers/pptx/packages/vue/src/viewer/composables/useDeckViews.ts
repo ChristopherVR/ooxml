@@ -1,6 +1,6 @@
 /**
- * useDeckViews: the three full-deck overlays that temporarily replace the
- * editing canvas (Slide Sorter, Outline View, Reading View).
+ * useDeckViews: the full-deck overlays that temporarily replace the
+ * editing canvas (Slide Sorter, Outline View, Notes Page, Reading View).
  *
  * They are grouped because they share one rule: leaving any of them returns the
  * editor to the slide that was on screen, exactly as leaving PowerPoint's
@@ -20,6 +20,8 @@ export interface UseDeckViewsOptions {
 export interface UseDeckViewsResult {
 	showSorter: Ref<boolean>;
 	showOutlineView: Ref<boolean>;
+	/** View > Notes Page: one slide above its notes at a time. */
+	showNotesPage: Ref<boolean>;
 	showReadingView: Ref<boolean>;
 	onSorterSelect: (index: number) => void;
 	onSorterReorder: (from: number, to: number) => void;
@@ -30,6 +32,7 @@ export interface UseDeckViewsResult {
 export function useDeckViews(options: UseDeckViewsOptions): UseDeckViewsResult {
 	const showSorter = ref(false);
 	const showOutlineView = ref(false);
+	const showNotesPage = ref(false);
 	const showReadingView = ref(false);
 
 	function onSorterSelect(index: number): void {
@@ -56,6 +59,7 @@ export function useDeckViews(options: UseDeckViewsOptions): UseDeckViewsResult {
 	return {
 		showSorter,
 		showOutlineView,
+		showNotesPage,
 		showReadingView,
 		onSorterSelect,
 		onSorterReorder: (from, to) => options.moveSlide(from, to),

@@ -17,10 +17,10 @@ import type {
 } from 'ooxml-ui/pptx';
 import {
 	buildInlineTextCommitPatch,
-	DEFAULT_MASTER_PAGE_SIZE,
 	deferWhileComposing,
 	deleteMasterViewElements,
-	masterViewPseudoSlide,
+	masterViewPageSize,
+	masterViewPageSlide,
 	updateMasterViewElement,
 } from 'ooxml-ui/pptx';
 import type {
@@ -201,12 +201,12 @@ export class MasterViewCanvasComponent {
 
 	protected readonly selectedIds = signal<readonly string[]>([]);
 	protected readonly editingId = signal<string | null>(null);
+	private readonly sizes = computed(() => ({
+		slide: this.canvasSize(),
+		notes: this.notesCanvasSize(),
+	}));
 	protected readonly activeCanvasSize = computed(() =>
-		this.tab() === 'slides'
-			? this.canvasSize()
-			: this.tab() === 'notes'
-				? (this.notesCanvasSize() ?? DEFAULT_MASTER_PAGE_SIZE)
-				: DEFAULT_MASTER_PAGE_SIZE,
+		masterViewPageSize(this.tab(), this.sizes()),
 	);
 	protected readonly canvasLabel = computed(() =>
 		this.tab() === 'notes'
@@ -229,7 +229,7 @@ export class MasterViewCanvasComponent {
 	}));
 
 	protected readonly pseudoSlide = computed<PptxSlide | undefined>(() =>
-		masterViewPseudoSlide(this.masterViewDocument(), this.masterViewTarget()),
+		masterViewPageSlide(this.masterViewDocument(), this.masterViewTarget(), this.sizes()),
 	);
 
 	protected selectElement(event: { id: string; additive: boolean }): void {

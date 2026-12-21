@@ -290,6 +290,8 @@ const WRAP = 'flex flex-wrap items-center gap-2';
 						:eyedropper-active="props.eyedropperActive"
 						:on-toggle-eyedropper="props.onToggleEyedropper"
 						:on-open-reading-view="props.onOpenReadingView"
+						:on-open-outline-view="props.onOpenOutlineView"
+						:on-open-notes-page="props.onOpenNotesPage"
 					/>
 				</div>
 

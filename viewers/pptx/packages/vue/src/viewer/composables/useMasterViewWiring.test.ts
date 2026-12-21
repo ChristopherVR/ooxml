@@ -5,7 +5,7 @@ import type {
 	PptxSlideMaster,
 } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
-import { shallowRef } from 'vue';
+import { nextTick, ref, shallowRef } from 'vue';
 
 import { useMasterViewWiring } from './useMasterViewWiring';
 
@@ -37,8 +37,15 @@ function useWiring() {
 	});
 	const handoutMaster = shallowRef<PptxHandoutMaster | undefined>(undefined);
 	const markDirty = vi.fn();
-	const state = useMasterViewWiring({ slideMasters, notesMaster, handoutMaster, markDirty });
-	return { slideMasters, notesMaster, markDirty, state };
+	const state = useMasterViewWiring({
+		slideMasters,
+		notesMaster,
+		handoutMaster,
+		canvasSize: ref({ width: 960, height: 540 }),
+		notesCanvasSize: ref({ width: 720, height: 960 }),
+		markDirty,
+	});
+	return { slideMasters, notesMaster, handoutMaster, markDirty, state };
 }
 
 describe('useMasterViewWiring master-part editing', () => {
@@ -80,6 +87,16 @@ describe('useMasterViewWiring master-part editing', () => {
 		state.masterViewTab.value = 'notes';
 		state.onMasterViewElementUpdate('notes-master-shape-0', { x: 5 });
 		expect(notesMaster.value?.elements?.[0].x).toBe(5);
+	});
+
+	it('gives a deck without a handout master the default one, without an edit', async () => {
+		const { handoutMaster, markDirty, state } = useWiring();
+		state.showMasterView.value = true;
+		state.masterViewTab.value = 'handout';
+		await nextTick();
+		expect(handoutMaster.value?.elements?.length).toBeGreaterThan(0);
+		expect(state.activeMasterViewSize.value).toStrictEqual({ width: 720, height: 960 });
+		expect(markDirty).not.toHaveBeenCalled();
 	});
 
 	it('ignores an id no part owns', () => {

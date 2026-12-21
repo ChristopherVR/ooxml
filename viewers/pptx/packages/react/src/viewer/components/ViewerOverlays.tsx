@@ -10,6 +10,8 @@ import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
 import type { AccessibilityIssue, CanvasSize, SlideSectionGroup } from '../types';
 import { AccessibilityPanel } from './AccessibilityPanel';
+import { NotesPageView } from './NotesPageView';
+import type { NotesPageViewProps } from './NotesPageView';
 import { OutlineViewOverlay } from './OutlineViewOverlay';
 import { ReadingViewOverlay } from './ReadingViewOverlay';
 import { ShortcutPanel } from './ShortcutPanel';
@@ -28,6 +30,10 @@ export interface ViewerOverlaysProps {
 	showReadingView: boolean;
 	/** PowerPoint's Outline view: the deck as editable indented text. */
 	showOutlineView: boolean;
+	/** View > Notes Page: what it shows beyond the deck's slides, or `false` while it is closed. */
+	notesPage:
+		| false
+		| Omit<NotesPageViewProps['state'], 'slides' | 'slideIndex' | 'canvasSize' | 'canEdit'>;
 	/** Master/layout elements drawn beneath the slide's own, in Reading View. */
 	templateElements: PptxElement[];
 	templateElementsBySlideId?: Record<string, PptxElement[]>;
@@ -53,6 +59,8 @@ export interface ViewerOverlaysProps {
 	/** Receives the slide the reader ended Reading View on. */
 	onCloseReadingView: (slideIndex: number) => void;
 	onCloseOutlineView: () => void;
+	onCloseNotesPage: () => void;
+	onUpdateNotes: NotesPageViewProps['onUpdateNotes'];
 	/** Applies an outline edit to the deck, through the viewer's own history. */
 	setSlides: (slides: PptxSlide[]) => void;
 	setActiveSlideIndex: (index: number) => void;
@@ -73,6 +81,7 @@ export function ViewerOverlays({
 	showSlideSorter,
 	showReadingView,
 	showOutlineView,
+	notesPage,
 	templateElements,
 	templateElementsBySlideId,
 	accessibilityIssues,
@@ -95,6 +104,8 @@ export function ViewerOverlays({
 	onCloseSorter,
 	onCloseReadingView,
 	onCloseOutlineView,
+	onCloseNotesPage,
+	onUpdateNotes,
 	setSlides,
 	setActiveSlideIndex,
 	bumpHistory,
@@ -107,7 +118,8 @@ export function ViewerOverlays({
 		isAccessibilityPanelOpen ||
 		showSlideSorter ||
 		showReadingView ||
-		showOutlineView;
+		showOutlineView ||
+		notesPage;
 	if (!hasOverlay) {
 		return null;
 	}
@@ -164,6 +176,21 @@ export function ViewerOverlays({
 					setActiveSlideIndex={setActiveSlideIndex}
 					bumpHistory={bumpHistory}
 					onClose={onCloseOutlineView}
+				/>
+			)}
+			{notesPage && (
+				<NotesPageView
+					state={{
+						...notesPage,
+						slides,
+						slideIndex: activeSlideIndex,
+						canvasSize,
+						templateElementsBySlideId,
+						canEdit,
+					}}
+					onUpdateNotes={onUpdateNotes}
+					onSelectSlide={setActiveSlideIndex}
+					onClose={onCloseNotesPage}
 				/>
 			)}
 		</>

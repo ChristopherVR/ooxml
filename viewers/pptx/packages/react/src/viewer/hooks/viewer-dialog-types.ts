@@ -1,4 +1,5 @@
 import type { FontEmbeddingDescriptor } from 'ooxml-ui/pptx';
+import type { MasterViewTab } from 'pptx-viewer-core';
 /**
  * Types for the {@link useViewerDialogs} hook.
  *
@@ -69,6 +70,8 @@ export interface UseViewerDialogsInput {
 	setMode: React.Dispatch<React.SetStateAction<ViewerMode>>;
 	/** Setter for the pre-master-view mode (used to restore on close). */
 	setPreMasterMode: React.Dispatch<React.SetStateAction<ViewerMode>>;
+	/** Setter for the master view's Slides, Notes or Handout tab. */
+	setMasterViewTab: React.Dispatch<React.SetStateAction<MasterViewTab>>;
 	/** Setter for the active master index. */
 	setActiveMasterIndex: React.Dispatch<React.SetStateAction<number>>;
 	/** Setter for the active layout index within a master. */
@@ -158,7 +161,7 @@ export interface ViewerDialogsResult {
 	// ── Master view handlers ──────────────────────────────────────────
 
 	/** Switches the viewer to master view mode, preserving the previous mode for restoration. */
-	handleEnterMasterView: () => void;
+	handleEnterMasterView: (tab?: MasterViewTab) => void;
 	/** Exits master view and restores the previous mode. */
 	handleCloseMasterView: () => void;
 	/**

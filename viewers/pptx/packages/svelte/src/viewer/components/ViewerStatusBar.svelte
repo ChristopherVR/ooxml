@@ -73,6 +73,7 @@
 		parityUi.slideSorterOpen = false;
 		parityUi.readingViewOpen = false;
 		parityUi.outlineViewOpen = false;
+		parityUi.notesPageOpen = false;
 	}}
 	onslidesorter={() => (parityUi.slideSorterOpen = true)}
 	collaborationSlot={(collab.active || collab.failure) && customization.isDialogAvailable('share') ? collabStatus : undefined}

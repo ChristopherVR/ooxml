@@ -33,6 +33,7 @@ import type { EditorController } from './editor';
 import type { PrintOptions } from './export/export-print';
 import type { Translator } from './i18n';
 import { loadPresentation, revokeBlobUrls } from './load/load-presentation';
+import { createNotesPageWorkflow } from './notes-page-workflow';
 import { createOutlineWorkflow } from './outline-workflow';
 import { createSelectionPaneWorkflow } from './selection-pane-workflow';
 import type { Store, ViewerState } from './state';
@@ -78,6 +79,8 @@ export interface ParityWorkflowHost {
 	setAutosaveEnabled(enabled: boolean): void;
 	print(options: PrintOptions): Promise<boolean>;
 	goToSlide(index: number): void;
+	/** Whether this viewer draws linked web content now. */
+	getLinkedContentAllowed?(): boolean;
 	/** Static single-slide render (`RenderController.renderSlideNode`) for Reading View. */
 	renderSlideNode(slide: PptxSlide, scale: number): HTMLElement;
 	enterPresentation(): Promise<void>;
@@ -127,6 +130,10 @@ export interface ParityWorkflows {
 	openOutlineView(): void;
 	/** Tear Outline view down (viewer teardown; it owns a store subscription). */
 	closeOutlineView(): void;
+	/** Open View > Notes Page (one slide above its notes at a time). */
+	openNotesPage(): void;
+	/** Tear the Notes Page view down (viewer teardown; it owns a store subscription). */
+	closeNotesPage(): void;
 	openComments(toggle?: boolean): void;
 	openHyperlink(): void;
 	openCustomShows(): void;
@@ -138,6 +145,7 @@ export function createParityWorkflows(host: ParityWorkflowHost): ParityWorkflows
 	// down on destroy, and so a second open never leaves an orphan behind.
 	let readingView: ReadingViewHandle | null = null;
 	const outline = createOutlineWorkflow(host);
+	const notesPage = createNotesPageWorkflow(host);
 	const isAvailable = (dialog: ViewerDialogId): boolean =>
 		!host.getCustomization || isDialogAvailable(host.getCustomization(), dialog);
 	// Like Outline view, the Selection Pane owns a live store subscription, so it
@@ -264,6 +272,12 @@ export function createParityWorkflows(host: ParityWorkflowHost): ParityWorkflows
 		},
 		closeOutlineView() {
 			outline.close();
+		},
+		openNotesPage() {
+			notesPage.open();
+		},
+		closeNotesPage() {
+			notesPage.close();
 		},
 		openComments(toggle) {
 			if (host.getCustomization && !isFeatureEnabled(host.getCustomization(), 'comments')) {

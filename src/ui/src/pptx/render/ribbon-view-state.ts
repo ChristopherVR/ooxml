@@ -11,7 +11,10 @@ export type RibbonViewCommand =
 	| 'slideSorter'
 	| 'outline'
 	| 'readingView'
+	| 'notesPage'
 	| 'slideMaster'
+	| 'notesMaster'
+	| 'handoutMaster'
 	| 'selectionPane'
 	| 'eyedropper'
 	| 'zoomToFit';
@@ -46,13 +49,21 @@ export type RibbonViewIntent =
 	| { kind: 'option'; value: RibbonViewOption; enabled: boolean }
 	| { kind: 'guide'; axis: 'h' | 'v' };
 
-export const VIEW_EDITABLE_COMMANDS: readonly RibbonViewCommand[] = ['slideMaster', 'eyedropper'];
+export const VIEW_EDITABLE_COMMANDS: readonly RibbonViewCommand[] = [
+	'slideMaster',
+	'notesMaster',
+	'handoutMaster',
+	'eyedropper',
+];
 const COMMANDS: readonly RibbonViewCommand[] = [
 	'normal',
 	'slideSorter',
 	'outline',
 	'readingView',
+	'notesPage',
 	'slideMaster',
+	'notesMaster',
+	'handoutMaster',
 	'selectionPane',
 	'eyedropper',
 	'zoomToFit',

@@ -287,7 +287,7 @@ export function useViewerBuildingBlocks(
 		activeSlide,
 		masterPseudoSlide,
 		templateElements: state.templateElements,
-		canvasSize: state.canvasSize,
+		canvasSize: state.stageSize,
 		activeSlideIndex,
 		gridSpacingPx,
 		zoom,

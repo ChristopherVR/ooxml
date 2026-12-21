@@ -19,7 +19,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { ToolbarActionId } from 'ooxml-ui/pptx';
-import type { PptxElement } from 'pptx-viewer-core';
+import type { MasterViewTab, PptxElement } from 'pptx-viewer-core';
 
 import { RibbonAnimationsSectionComponent } from './ribbon-animations-section.component';
 import { RibbonContextualSectionComponent } from './ribbon-contextual-section.component';
@@ -100,7 +100,8 @@ import { RibbonViewSectionComponent } from './ribbon-view-section.component';
 					(openSorter)="openSorter.emit()"
 					(openReadingView)="openReadingView.emit()"
 					(openOutlineView)="openOutlineView.emit()"
-					(openMasterView)="openMasterView.emit()"
+					(openNotesPage)="openNotesPage.emit()"
+					(openMasterView)="openMasterView.emit($event)"
 					(toggleGrid)="toggleGrid.emit()"
 					(toggleRulers)="toggleRulers.emit()"
 					(toggleGuides)="toggleGuides.emit()"
@@ -227,7 +228,8 @@ export class RibbonContentSecondaryComponent {
 	/** View tab > Reading View: the deck full-window, not the slide show. */
 	readonly openReadingView = output<void>();
 	readonly openOutlineView = output<void>();
-	readonly openMasterView = output<void>();
+	readonly openNotesPage = output<void>();
+	readonly openMasterView = output<MasterViewTab>();
 	readonly toggleNotes = output<void>();
 	readonly toggleInspector = output<void>();
 	/** Animations tab "Animation Panel": open the inspector on its Animation section. */

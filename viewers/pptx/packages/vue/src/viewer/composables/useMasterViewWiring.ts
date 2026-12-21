@@ -1,15 +1,18 @@
 import {
 	buildInlineTextCommitPatch,
 	deleteMasterViewElements,
+	ensureMasterViewPart,
 	masterViewBackgroundColor,
 	masterViewElements,
-	masterViewPseudoSlide,
+	masterViewPageSize,
+	masterViewPageSlide,
 	setMasterViewBackgroundColor,
 	updateMasterViewElement,
 } from 'ooxml-ui/pptx';
 import type {
 	InlineTextEditSnapshot,
 	MasterViewDocument,
+	MasterViewSizes,
 	MasterViewTarget,
 	MasterViewWrite,
 } from 'ooxml-ui/pptx';
@@ -29,9 +32,10 @@ import type {
 	PptxSlide,
 	PptxSlideMaster,
 } from 'pptx-viewer-core';
-import type { ComputedRef, ShallowRef } from 'vue';
-import { computed } from 'vue';
+import type { ComputedRef, Ref, ShallowRef } from 'vue';
+import { computed, watchEffect } from 'vue';
 
+import type { CanvasSize } from '../types';
 import { remapTextToSegments } from './remap-text';
 import type { UseMasterViewStateResult } from './useMasterViewState';
 import { useMasterViewState } from './useMasterViewState';
@@ -40,6 +44,9 @@ export interface UseMasterViewWiringOptions {
 	slideMasters: ShallowRef<PptxSlideMaster[]>;
 	notesMaster: ShallowRef<PptxNotesMaster | undefined>;
 	handoutMaster: ShallowRef<PptxHandoutMaster | undefined>;
+	canvasSize: Ref<CanvasSize>;
+	/** The deck's `p:notesSz` in pixels. */
+	notesCanvasSize: Ref<CanvasSize | undefined>;
 	/** Flag the deck as edited; these parts sit outside the watched `slides` array. */
 	markDirty: () => void;
 }
@@ -50,6 +57,8 @@ export interface UseMasterViewWiringResult extends UseMasterViewStateResult {
 	 * pseudo-slide, so the ordinary `SlideStage` can paint it.
 	 */
 	activeMasterViewSlide: ComputedRef<PptxSlide | undefined>;
+	/** The page the open tab edits: the slide, or the notes page for the other two masters. */
+	activeMasterViewSize: ComputedRef<CanvasSize>;
 	/** Every element the master canvas is painting, for the selection overlay. */
 	activeMasterViewElements: ComputedRef<PptxElement[]>;
 	onNotesMasterBackgroundChange: (backgroundColor: string) => void;
@@ -123,9 +132,40 @@ export function useMasterViewWiring(
 		};
 	}
 
+	function sizes(): MasterViewSizes {
+		return { slide: options.canvasSize.value, notes: options.notesCanvasSize.value };
+	}
+
 	const activeMasterViewSlide = computed<PptxSlide | undefined>(() =>
-		masterViewPseudoSlide(masterViewDocument(), masterViewTarget()),
+		masterViewPageSlide(
+			masterViewDocument(),
+			masterViewTarget(),
+			sizes(),
+			state.handoutSlidesPerPage.value,
+		),
 	);
+
+	const activeMasterViewSize = computed(() =>
+		masterViewPageSize(state.masterViewTab.value, sizes()),
+	);
+
+	// A deck without the open tab's master gets the default one. Opening the view is no edit, so
+	// this does not mark the deck as changed.
+	watchEffect(() => {
+		const write =
+			state.showMasterView.value &&
+			ensureMasterViewPart(
+				masterViewDocument(),
+				state.masterViewTab.value,
+				options.notesCanvasSize.value,
+			);
+		if (write && write.notesMaster) {
+			options.notesMaster.value = write.notesMaster;
+		}
+		if (write && write.handoutMaster) {
+			options.handoutMaster.value = write.handoutMaster;
+		}
+	});
 
 	const activeMasterViewElements = computed<PptxElement[]>(() =>
 		masterViewElements(masterViewDocument(), masterViewTarget()),
@@ -203,6 +243,7 @@ export function useMasterViewWiring(
 	return {
 		...state,
 		activeMasterViewSlide,
+		activeMasterViewSize,
 		activeMasterViewElements,
 		onNotesMasterBackgroundChange,
 		onHandoutMasterBackgroundChange,

@@ -782,8 +782,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			activeCustomShowId: state.activeCustomShowId,
 			presentationProperties: state.presentationProperties,
 			mode,
-			activeLayout: state.activeLayout,
-			activeMaster: state.activeMaster,
+			masterView: state,
 			documentGridSpacing: state.viewProperties?.gridSpacing,
 		});
 
@@ -817,7 +816,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		);
 
 		const zoom = useZoomViewport({
-			canvasSize,
+			canvasSize: state.stageSize,
 			selectedElements: state.selectedElements,
 			fitPadding: props.fitPadding,
 			maxFitScale: props.maxFitScale,
@@ -1087,6 +1086,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			setIsAccessibilityPanelOpen: state.setIsAccessibilityPanelOpen,
 			setMode: state.setMode,
 			setPreMasterMode: state.setPreMasterMode,
+			setMasterViewTab: state.setMasterViewTab,
 			setActiveMasterIndex: state.setActiveMasterIndex,
 			setActiveLayoutIndex: state.setActiveLayoutIndex,
 			setSelectedElementId: state.setSelectedElementId,
@@ -2030,6 +2030,22 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					showSlideSorter={state.showSlideSorter}
 					showReadingView={state.showReadingView}
 					showOutlineView={state.showOutlineView}
+					notesPage={
+						state.showNotesPage && {
+							notesSize: state.notesCanvasSize,
+							notesMaster: state.notesMaster,
+							mediaDataUrls: state.mediaDataUrls,
+							theme: state.theme,
+							tableStyleMap: state.tableStyleMap,
+							fieldSources: {
+								headerFooter: state.headerFooter,
+								customProperties: state.customProperties,
+								firstSlideNumber: state.firstSlideNumber,
+							},
+						}
+					}
+					onUpdateNotes={propertyHandlers.handleUpdateNotes}
+					onCloseNotesPage={() => state.setShowNotesPage(false)}
 					templateElements={state.templateElements}
 					templateElementsBySlideId={state.templateElementsBySlideId}
 					accessibilityIssues={state.accessibilityIssues}

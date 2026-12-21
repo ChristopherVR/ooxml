@@ -60,16 +60,24 @@ describe('view section', () => {
 		wrapper.unmount();
 	});
 
-	it('keeps the placeholder master, zoom and window commands disabled', () => {
+	it('keeps the placeholder zoom and window commands disabled', () => {
 		const wrapper = mountViewSection();
-		for (const id of [
-			'view.masterViews.handoutMaster',
-			'view.masterViews.notesMaster',
-			'view.zoom.zoom',
-			'view.window.macros',
-		]) {
+		for (const id of ['view.zoom.zoom', 'view.window.macros']) {
 			expect(button(wrapper, id).disabled).toBeTruthy();
 		}
+		wrapper.unmount();
+	});
+
+	it('opens Notes Page and each master view on its own tab', () => {
+		const onOpenNotesPage = vi.fn();
+		const onEnterMasterView = vi.fn();
+		const wrapper = mountViewSection({ onOpenNotesPage, onEnterMasterView });
+		button(wrapper, 'view.presentationViews.notesPage').click();
+		button(wrapper, 'view.masterViews.slideMaster').click();
+		button(wrapper, 'view.masterViews.notesMaster').click();
+		button(wrapper, 'view.masterViews.handoutMaster').click();
+		expect(onOpenNotesPage).toHaveBeenCalledOnce();
+		expect(onEnterMasterView.mock.calls).toStrictEqual([['slides'], ['notes'], ['handout']]);
 		wrapper.unmount();
 	});
 

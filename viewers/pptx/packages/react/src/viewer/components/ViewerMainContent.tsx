@@ -226,7 +226,7 @@ export function ViewerMainContent(props: ViewerMainContentProps) {
 					activeSlide={activeSlide}
 					masterPseudoSlide={masterPseudoSlide}
 					templateElements={state.templateElements}
-					canvasSize={canvasSize}
+					canvasSize={state.stageSize}
 					activeSlideIndex={activeSlideIndex}
 					gridSpacingPx={gridSpacingPx}
 					zoom={zoom}

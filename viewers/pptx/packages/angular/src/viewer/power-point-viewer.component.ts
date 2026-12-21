@@ -38,6 +38,7 @@ import {
 	elementPictureFilename,
 	endAudienceDisplay,
 	INSPECTOR_PANEL_DEFAULT_WIDTH,
+	ensureMasterViewPart,
 	masterViewCrudActions,
 	masterViewCrudFailureKey,
 	observeElementHeight,
@@ -197,6 +198,8 @@ import { MobilePresenterViewComponent } from './mobile-presenter-view.component'
 import { MobileSlidesSheetComponent } from './mobile-slides-sheet.component';
 import { MobileToolbarComponent } from './mobile-toolbar.component';
 import { MotionPathOverlayComponent } from './motion-path-overlay.component';
+import { NotesPageViewComponent } from './notes-page-view.component';
+import type { NotesPageDeck } from './notes-page-view.component';
 import { NotesPanelComponent } from './notes-panel.component';
 import { OutlineAuthoringLayerComponent } from './outline-authoring-layer.component';
 import { OutlineAuthoringService } from './outline-authoring.service';
@@ -314,6 +317,7 @@ const noopClose = (): void => undefined;
 		PresenterViewComponent,
 		MobilePresenterViewComponent,
 		SlideSorterOverlayComponent,
+		NotesPageViewComponent,
 		OutlineViewOverlayComponent,
 		ReadingViewOverlayComponent,
 		SlideDefaultInspectorComponent,
@@ -581,7 +585,8 @@ const noopClose = (): void => undefined;
 						(openChartDialog)="showChartInsert.set(true)"
 						(openTemplateGallery)="showTemplateGallery.set(true)"
 						(openEquationDialog)="dialogs.openEquationInsert()"
-						(openMasterView)="openMasterView()"
+						(openNotesPage)="showNotesPage.set(true)"
+						(openMasterView)="openMasterView($event)"
 						(openSetUpSlideShow)="dialogs.showSetUpSlideShow.set(true)"
 						[activeSlideHidden]="!!displaySlides()[activeSlideIndex()]?.hidden"
 						(toggleHideSlide)="toggleHideSlides([activeSlideIndex()])"
@@ -1043,6 +1048,7 @@ const noopClose = (): void => undefined;
 						[notesMaster]="loader.notesMaster()"
 						[handoutMaster]="loader.handoutMaster()"
 						[canvasSize]="loader.canvasSize()"
+						[notesCanvasSize]="loader.notesCanvasSize()"
 						[mediaDataUrls]="loader.mediaDataUrls()"
 						[editable]="canEdit()"
 						(notesMasterChange)="updateNotesMaster($event)"
@@ -1086,6 +1092,15 @@ const noopClose = (): void => undefined;
 					[canEdit]="canEdit()"
 					(commit)="onOutlineCommit($event)"
 					(closed)="showOutlineView.set(false)"
+				/>
+			}
+
+			@if (showNotesPage()) {
+				<pptx-notes-page-view
+					[deck]="notesPageDeck()"
+					(notesChange)="canvasEditing.onNotesUpdate($event.notes, $event.segments)"
+					(selectSlide)="goTo($event)"
+					(closed)="showNotesPage.set(false)"
 				/>
 			}
 
@@ -2365,6 +2380,25 @@ export class PowerPointViewerComponent
 	 */
 	protected readonly showReadingView = signal(false);
 	protected readonly showOutlineView = signal(false);
+	/** View > Notes Page, and what it shows. */
+	protected readonly showNotesPage = signal(false);
+	protected readonly notesPageDeck = computed<NotesPageDeck>(() => ({
+		slides: this.editor.slides(),
+		slideIndex: this.activeSlideIndex(),
+		canvasSize: this.loader.canvasSize(),
+		notesSize: this.loader.notesCanvasSize(),
+		notesMaster: this.loader.notesMaster(),
+		templateElementsBySlideId: this.editor.templateElementsBySlideId(),
+		mediaDataUrls: this.loader.mediaDataUrls(),
+		theme: this.loader.theme(),
+		tableStyleMap: this.loader.tableStyleMap(),
+		fieldSources: {
+			headerFooter: this.editor.headerFooter(),
+			customProperties: this.loader.customProperties(),
+			firstSlideNumber: this.loader.firstSlideNumber(),
+		},
+		canEdit: this.canEdit(),
+	}));
 	/** Full-canvas master editor visibility and active target. */
 	protected readonly showMasterView = signal(false);
 	protected readonly masterViewTab = signal<MasterViewTab>('slides');
@@ -3594,6 +3628,7 @@ export class PowerPointViewerComponent
 					this.showSorter() ||
 					this.showReadingView() ||
 					this.showOutlineView() ||
+					this.showNotesPage() ||
 					this.activeDrawTool() !== 'select' ||
 					this.canvasEditing.editingId() !== null ||
 					tableSelection.selection()?.isEditing === true,
@@ -3752,9 +3787,10 @@ export class PowerPointViewerComponent
 		this.inspectorPanel.openFormatPanel();
 	}
 
-	protected openMasterView(): void {
+	protected openMasterView(tab: MasterViewTab = 'slides'): void {
 		this.showMasterView.set(true);
-		this.masterViewTab.set('slides');
+		this.masterViewTab.set(tab);
+		this.ensureMasterPart(tab);
 		this.activeMasterIndex.set(0);
 		this.activeLayoutIndex.set(null);
 		this.modeChange.emit('master');
@@ -3776,6 +3812,7 @@ export class PowerPointViewerComponent
 		this.showSorter.set(false);
 		this.showReadingView.set(false);
 		this.showOutlineView.set(false);
+		this.showNotesPage.set(false);
 		if (this.showMasterView()) {
 			this.closeMasterView();
 		}
@@ -3783,7 +3820,27 @@ export class PowerPointViewerComponent
 
 	protected selectMasterTab(tab: MasterViewTab): void {
 		this.masterViewTab.set(tab);
+		this.ensureMasterPart(tab);
 		this.editor.clearSelection();
+	}
+
+	/** Give a deck without the tab's master the default one; opening the view is no edit. */
+	private ensureMasterPart(tab: MasterViewTab): void {
+		const write = ensureMasterViewPart(
+			{
+				slideMasters: this.loader.slideMasters(),
+				notesMaster: this.loader.notesMaster(),
+				handoutMaster: this.loader.handoutMaster(),
+			},
+			tab,
+			this.loader.notesCanvasSize(),
+		);
+		if (write?.notesMaster) {
+			this.loader.notesMaster.set(write.notesMaster);
+		}
+		if (write?.handoutMaster) {
+			this.loader.handoutMaster.set(write.handoutMaster);
+		}
 	}
 
 	/** The Custom Shows dialog's Show button: restrict playback to the show, then start it. */

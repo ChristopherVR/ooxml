@@ -1521,6 +1521,8 @@ const masterView = useMasterViewWiring({
 	slideMasters,
 	notesMaster,
 	handoutMaster,
+	canvasSize,
+	notesCanvasSize: deck.notesCanvasSize,
 	markDirty: () => {
 		autosave.isDirty.value = true;
 	},
@@ -3029,7 +3031,6 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 				:canvas-size="canvasSize"
 				:media-data-urls="mediaDataUrls"
 				:notes-master="notesMaster"
-				:notes-canvas-size="deck.notesCanvasSize.value"
 				:handout-master="handoutMaster"
 				:can-edit="canEditEffective"
 				:list-conversion-scope="props.listConversionScope"
@@ -3122,6 +3123,19 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 
 		<ViewerPresentationLayer
 			:deck-views="deckViews"
+			:notes-page="{
+				notesSize: deck.notesCanvasSize.value,
+				notesMaster,
+				theme: pptxTheme,
+				tableStyleMap,
+				fieldSources: {
+					headerFooter,
+					customProperties,
+					firstSlideNumber: deck.firstSlideNumber.value,
+				},
+			}"
+			:update-notes="onNotesUpdate"
+			:go-to="goTo"
 			:on-hyperlink-click="props.onHyperlinkClick"
 			:presentation="presentation"
 			:merged-slides="mergedSlides"

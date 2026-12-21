@@ -117,7 +117,7 @@ are unchanged, including the single `view.show.addGuide` id that wraps both
 guide buttons. Hosts without Selection Pane or Eyedropper wiring hide those
 commands; hosts that hide the `zoom` action drop the Zoom group from the DOM.
 Slide Master, Eyedropper and template editing are disabled when read-only.
-Handout Master, Notes Master, Zoom and Macros remain disabled placeholders.
+Zoom and Macros remain disabled placeholders.
 
 Boundary: the full-window Outline, Reading and Slide Sorter views are native
 overlays and are not part of this change. Eyedropper active state is only

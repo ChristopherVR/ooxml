@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import type { AuthoredSlideRange, HyperlinkClickHandler, SlidePasteRequest } from 'ooxml-ui/pptx';
+import type {
+	AuthoredSlideRange,
+	HyperlinkClickHandler,
+	NotesPageViewState,
+	SlidePasteRequest,
+} from 'ooxml-ui/pptx';
 /**
  * ViewerPresentationLayer: the full-viewport surfaces that temporarily replace
  * the editing canvas (Slide Sorter, Outline View, Reading View, the slide show
@@ -15,11 +20,13 @@ import type {
 	PptxPresentationProperties,
 	PptxSlide,
 	PptxElement,
+	TextSegment,
 } from 'pptx-viewer-core';
 
 import type { UseDeckViewsResult } from '../composables/useDeckViews';
 import type { UsePresentationControlsResult } from '../composables/usePresentationControls';
 import type { CanvasSize } from '../types';
+import NotesPageView from './NotesPageView.vue';
 import OutlineViewOverlay from './OutlineViewOverlay.vue';
 import PresentationMode from './PresentationMode.vue';
 import ReadingViewOverlay from './ReadingViewOverlay.vue';
@@ -30,6 +37,13 @@ import SlideSorter from './SlideSorter.vue';
 withDefaults(
 	defineProps<{
 		deckViews: UseDeckViewsResult;
+		/** What View > Notes Page needs beyond the deck's slides. */
+		notesPage: Pick<
+			NotesPageViewState,
+			'notesSize' | 'notesMaster' | 'theme' | 'tableStyleMap' | 'fieldSources'
+		>;
+		updateNotes: (notes: string, segments: TextSegment[]) => void;
+		goTo: (index: number) => void;
 		presentation: UsePresentationControlsResult;
 		/** Slides with their template layer merged in: what every VISUAL surface paints. */
 		mergedSlides: PptxSlide[];
@@ -108,6 +122,22 @@ withDefaults(
 		:can-edit="canEdit"
 		@commit="deckViews.onOutlineCommit"
 		@close="deckViews.showOutlineView.value = false"
+	/>
+
+	<NotesPageView
+		v-if="deckViews.showNotesPage.value"
+		:deck="{
+			...notesPage,
+			slides,
+			slideIndex: activeSlideIndex,
+			canvasSize,
+			templateElementsBySlideId: clipboardTemplates,
+			mediaDataUrls,
+			canEdit,
+		}"
+		@notes="updateNotes"
+		@select="goTo"
+		@close="deckViews.showNotesPage.value = false"
 	/>
 
 	<!-- Reading view overlay (windowed; never the Fullscreen API) -->

@@ -10,10 +10,10 @@ import type {
 import {
 	computeGridSpacingPx,
 	createElementRenderFailures,
-	DEFAULT_MASTER_PAGE_SIZE,
 	findTextHighlightsByElement,
 	masterViewCrudActions,
-	masterViewPseudoSlide,
+	masterViewPageSize,
+	masterViewPageSlide,
 	stageKeepsElementIds,
 	slideWithTemplateElements,
 	SLIDE_FRAME_ATTRIBUTE,
@@ -39,8 +39,8 @@ import {
 import { buildRenderFieldContext } from './render-field-context';
 import { appendCommentMarkers } from './render/comment-markers';
 import type { Store, ViewerState } from './state';
+import { openMasterTab } from './template-view-control';
 import type { ViewerChrome } from './ui';
-import { renderHandoutMasterCanvas, renderNotesMasterCanvas } from './ui/master-canvases';
 import { fitViewerViewport } from './viewport-fit';
 import type { ViewportMeasureCache } from './viewport-fit';
 
@@ -344,23 +344,17 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 		const chrome = deps.getChrome();
 		const state = store.get();
 		const target = state.masterViewTarget;
+		const sizes = { slide: state.canvasSize, notes: state.notesCanvasSize };
 		const slide: PptxSlide | undefined = target
-			? masterViewPseudoSlide(
-					{ slideMasters: state.slideMasters },
-					{
-						tab: 'slides',
-						masterIndex: target.masterIndex,
-						layoutIndex: target.layoutIndex,
-					},
+			? masterViewPageSlide(
+					state,
+					{ ...target, tab: state.masterViewTab },
+					sizes,
+					state.handoutSlidesPerPage,
 				)
 			: state.slides[state.currentSlide];
-		const specialMaster = target && state.masterViewTab !== 'slides';
-		const pageSize = specialMaster
-			? state.masterViewTab === 'notes'
-				? (state.notesCanvasSize ?? DEFAULT_MASTER_PAGE_SIZE)
-				: DEFAULT_MASTER_PAGE_SIZE
-			: state.canvasSize;
-		const hasContent = specialMaster || Boolean(slide);
+		const pageSize = target ? masterViewPageSize(state.masterViewTab, sizes) : state.canvasSize;
+		const hasContent = Boolean(slide);
 		chrome.setEmpty(!hasContent);
 		const scale = effectiveScaleFor(pageSize);
 		if (!state.presenting) {
@@ -386,46 +380,7 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 		// good canvas on screen instead of an empty one (a failing element alone is omitted by
 		// the stage itself).
 		let stageNode: HTMLElement | null = null;
-		if (specialMaster) {
-			const selectedMaster =
-				state.masterViewTab === 'notes' ? state.notesMaster : state.handoutMaster;
-			if (selectedMaster?.elements?.length) {
-				stageNode = renderStageFor(
-					{
-						id: selectedMaster.path,
-						rId: '',
-						slideNumber: 0,
-						elements: selectedMaster.elements,
-						backgroundColor: selectedMaster.backgroundColor,
-						backgroundImage: selectedMaster.backgroundImage,
-					},
-					scale,
-					false,
-					true,
-					pageSize,
-				);
-				stageNode.dataset.testid =
-					state.masterViewTab === 'notes' ? 'notes-master-page' : 'handout-master-page';
-			} else {
-				const scaledSize = { width: pageSize.width * scale, height: pageSize.height * scale };
-				stageNode =
-					state.masterViewTab === 'notes'
-						? renderNotesMasterCanvas(
-								doc,
-								deps.getTranslator(),
-								state.notesMaster,
-								scaledSize,
-								scale,
-							)
-						: renderHandoutMasterCanvas(
-								doc,
-								deps.getTranslator(),
-								state.handoutMaster,
-								scaledSize,
-								state.handoutSlidesPerPage,
-							);
-			}
-		} else if (slide) {
+		if (slide) {
 			stageNode = withReusableThreeViews(liveThreeViews, () =>
 				renderStageFor(slide, scale, state.presenting, true, pageSize),
 			);
@@ -479,7 +434,7 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 		);
 		chrome.mobileActionSheets?.update(state.currentSlide, state.slides, slide?.comments ?? []);
 		chrome.notes.update({
-			slide: specialMaster ? undefined : slide,
+			slide: target && state.masterViewTab !== 'slides' ? undefined : slide,
 			editable: state.editable,
 			notesStyle: state.notesMaster?.notesStyle,
 		});
@@ -546,9 +501,7 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 						selectedElementIds: [],
 					});
 				},
-				onTabChange: (masterViewTab) => {
-					store.set({ masterViewTab, selectedElementId: null, selectedElementIds: [] });
-				},
+				onTabChange: (tab) => store.set(openMasterTab(store.get(), tab)),
 				onCollapse: () => {
 					store.set({
 						masterViewTarget: null,

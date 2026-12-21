@@ -10,6 +10,7 @@
 	 */
 	import type { RibbonViewIntent, RibbonViewRequestEvent, RibbonViewZoom, ViewerPreferences } from 'ooxml-ui/pptx';
 	import { updateViewerPreference } from 'ooxml-ui/pptx';
+	import type { MasterViewTab } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../../i18n/context';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
@@ -24,6 +25,7 @@
 		onselectionpane,
 		onslidesorter,
 		onoutlineview,
+		onnotespage,
 		onreadingview,
 		onnormal,
 		editor,
@@ -39,11 +41,13 @@
 	onzoomfit: () => void;
 		editTemplateMode?: boolean;
 		onsettemplateediting?: (enabled: boolean) => void;
-		onentermasterview?: () => void;
+		onentermasterview?: (tab: MasterViewTab) => void;
 		onselectionpane: () => void;
 		onslidesorter: () => void;
 		/** Opens Outline View: the deck as one editable indented text document. */
 		onoutlineview?: () => void;
+		/** Opens Notes Page view: one slide above its notes at a time. */
+		onnotespage?: () => void;
 		/** Opens Reading View: the deck at full window size, no Fullscreen API. */
 		onreadingview?: () => void;
 		/** Returns the viewer to the normal editing view (React's "Normal"). */
@@ -87,8 +91,11 @@
 				case 'normal': onnormal?.(); break;
 				case 'slideSorter': onslidesorter(); break;
 				case 'outline': onoutlineview?.(); break;
+				case 'notesPage': onnotespage?.(); break;
 				case 'readingView': onreadingview?.(); break;
-				case 'slideMaster': onentermasterview?.(); break;
+				case 'slideMaster': onentermasterview?.('slides'); break;
+				case 'notesMaster': onentermasterview?.('notes'); break;
+				case 'handoutMaster': onentermasterview?.('handout'); break;
 				case 'selectionPane': onselectionpane(); break;
 				case 'eyedropper': void pickEyedropperFill(editor); break;
 				case 'zoomToFit': onzoomfit(); break;

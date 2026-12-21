@@ -9,7 +9,12 @@
  * UI panel state lives in {@link useViewerUIState}.
  *
  */
-import { createCollaborationLivePatcher, reportInlineTextDraft } from 'ooxml-ui/pptx';
+import {
+	createCollaborationLivePatcher,
+	ensureMasterViewPart,
+	masterViewPageSize,
+	reportInlineTextDraft,
+} from 'ooxml-ui/pptx';
 import type { InlineTextDraftSink } from 'ooxml-ui/pptx';
 import type { DeckWebfontProgress, HeldDeck, SlideSizeEmu } from 'ooxml-ui/pptx';
 import type {
@@ -198,6 +203,25 @@ export function useViewerCoreState(_input: UseViewerCoreStateInput): ViewerCoreS
 		handoutMaster,
 	});
 
+	// The page the canvas edits: the slide, or the notes page in the Notes and Handout Master tabs.
+	const stageSize =
+		mode === 'master'
+			? masterViewPageSize(masterViewTab, { slide: canvasSize, notes: notesCanvasSize })
+			: canvasSize;
+	// A deck without a notes or handout master edits a default one. Opening the view is not an
+	// edit, so this neither records an undo step nor marks the deck as changed.
+	useEffect(() => {
+		const write =
+			mode === 'master' &&
+			ensureMasterViewPart(
+				{ slideMasters, notesMaster, handoutMaster },
+				masterViewTab,
+				notesCanvasSize,
+			);
+		if (write && write.notesMaster) setNotesMaster(write.notesMaster);
+		if (write && write.handoutMaster) setHandoutMaster(write.handoutMaster);
+	}, [mode, masterViewTab, slideMasters, notesMaster, handoutMaster, notesCanvasSize]);
+
 	// ── Return ────────────────────────────────────────────────────────
 	return {
 		containerRef,
@@ -230,6 +254,7 @@ export function useViewerCoreState(_input: UseViewerCoreStateInput): ViewerCoreS
 		setTemplateElementsBySlideId,
 		canvasSize,
 		setCanvasSize,
+		stageSize,
 		slideSizeEmu,
 		setSlideSizeEmu,
 		activeSlideIndex,

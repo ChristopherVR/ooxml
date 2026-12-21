@@ -22,6 +22,7 @@ function makeHandlers(over: Partial<RibbonNavHandlers> = {}): RibbonNavHandlers 
 		openSlideSorter: vi.fn(),
 		openReadingView: vi.fn(),
 		openOutlineView: vi.fn(),
+		openNotesPage: vi.fn(),
 		openComments: vi.fn(),
 		openHyperlink: vi.fn(),
 		toggleViewOption: vi.fn(),
@@ -133,12 +134,7 @@ describe('createViewTab', () => {
 	it('renders the unimplemented commands disabled rather than omitting them', () => {
 		const tab = createViewTab(document, createTranslator(), makeHandlers());
 		tab.setEditable(true);
-		for (const id of [
-			'view.masterViews.handoutMaster',
-			'view.masterViews.notesMaster',
-			'view.zoom.zoom',
-			'view.window.macros',
-		]) {
+		for (const id of ['view.zoom.zoom', 'view.window.macros']) {
 			expect(button(tab, id).disabled).toBeTruthy();
 		}
 	});
@@ -193,10 +189,28 @@ describe('createViewTab', () => {
 			'view.presentationViews.normal',
 			'view.presentationViews.slideSorter',
 			'view.presentationViews.outline',
+			'view.presentationViews.notesPage',
 			'view.presentationViews.readingView',
 		]);
 		outline.click();
 		expect(openOutlineView).toHaveBeenCalledOnce();
+	});
+
+	it('opens Notes Page and each master view on its own tab', () => {
+		const openNotesPage = vi.fn();
+		const toggleMasterView = vi.fn();
+		const tab = createViewTab(
+			document,
+			createTranslator(),
+			makeHandlers({ openNotesPage, toggleMasterView }),
+		);
+		tab.setEditable(true);
+		button(tab, 'view.presentationViews.notesPage').click();
+		button(tab, 'view.masterViews.slideMaster').click();
+		button(tab, 'view.masterViews.notesMaster').click();
+		button(tab, 'view.masterViews.handoutMaster').click();
+		expect(openNotesPage).toHaveBeenCalledOnce();
+		expect(toggleMasterView.mock.calls).toStrictEqual([['slides'], ['notes'], ['handout']]);
 	});
 
 	it('hides the zoom group when the zoom action is hidden', () => {

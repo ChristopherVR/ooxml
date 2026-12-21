@@ -1,5 +1,11 @@
 import { requestVbaCommand } from '../../vba/commands';
-import { findViewColorRoot, getViewColorMode, setViewColorMode, viewLabel } from '../render';
+import {
+	VIEW_EDITABLE_COMMANDS,
+	findViewColorRoot,
+	getViewColorMode,
+	setViewColorMode,
+	viewLabel,
+} from '../render';
 import type { ViewColorMode } from '../render';
 import type {
 	RibbonControlId,
@@ -18,7 +24,6 @@ interface CommandSpec {
 	command?: RibbonViewCommand;
 	option?: RibbonViewOption;
 	compact?: boolean;
-	placeholder?: boolean;
 	colorMode?: ViewColorMode;
 }
 
@@ -46,6 +51,13 @@ const VIEWS = [
 		title: ['pptx.view.outlineViewTooltip', 'Outline view: edit the deck as indented text'],
 	}),
 	spec({
+		id: 'view.presentationViews.notesPage',
+		icon: 'stickyNote',
+		command: 'notesPage',
+		label: ['pptx.view.notesPage', 'Notes Page'],
+		title: ['pptx.view.notesPageTooltip', 'Notes Page view: each slide above its notes'],
+	}),
+	spec({
 		id: 'view.presentationViews.readingView',
 		icon: 'book',
 		command: 'readingView',
@@ -63,13 +75,13 @@ const MASTERS = [
 	spec({
 		id: 'view.masterViews.handoutMaster',
 		icon: 'grid',
-		placeholder: true,
+		command: 'handoutMaster',
 		label: ['pptx.master.handoutMasterTitle', 'Handout Master'],
 	}),
 	spec({
 		id: 'view.masterViews.notesMaster',
 		icon: 'stickyNote',
-		placeholder: true,
+		command: 'notesMaster',
 		label: ['pptx.master.notesMasterTitle', 'Notes Master'],
 	}),
 ];
@@ -316,12 +328,12 @@ export function createRibbonViewView(
 				el.setAttribute('pressed', String(Boolean(active[key])));
 				el.toggleAttribute('active', Boolean(active[key]));
 			}
-			const editOnly = ['slideMaster', 'eyedropper', 'templateEditing'].includes(key);
+			const editOnly =
+				key === 'templateEditing' || VIEW_EDITABLE_COMMANDS.some((value) => value === key);
 			el.toggleAttribute(
 				'disabled',
-				Boolean(item.placeholder) ||
-					(item.id === 'view.window.macros' &&
-						!el.closest('[data-office-vba]:not([disable-macros])')) ||
+				(item.id === 'view.window.macros' &&
+					!el.closest('[data-office-vba]:not([disable-macros])')) ||
 					(item.id === 'view.zoom.zoom' && !state.zoom) ||
 					(editOnly && !state.editable),
 			);

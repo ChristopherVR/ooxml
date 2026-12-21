@@ -115,6 +115,7 @@
 			onselectionpane={ribbon.onselectionpane}
 			onslidesorter={ribbon.onslidesorter}
 			onoutlineview={ribbon.onoutlineview}
+			onnotespage={ribbon.onnotespage}
 			onreadingview={ribbon.onreadingview}
 		/>
 	{:else if tab === 'help'}

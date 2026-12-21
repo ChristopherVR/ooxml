@@ -3071,6 +3071,8 @@ export const translationsEn: Record<string, string> = {
 	'pptx.view.masterViews': 'Master Views',
 	'pptx.view.normal': 'Normal',
 	'pptx.view.presentationViews': 'Presentation Views',
+	'pptx.view.notesPage': 'Notes Page',
+	'pptx.view.notesPageTooltip': 'Notes Page view: each slide above its notes',
 	'pptx.view.outlineView': 'Outline View',
 	'pptx.view.outlineViewTooltip': 'Outline view: edit the deck as indented text',
 	'pptx.outline.titleLine': 'Slide title',

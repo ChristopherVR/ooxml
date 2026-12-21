@@ -82,8 +82,8 @@ export function buildCanvasProps(input: BuildCanvasPropsInput): SlideCanvasProps
 	} = input;
 
 	const effectiveSlide = mode === 'master' ? masterPseudoSlide : activeSlide;
-	const effectiveTemplateElements =
-		mode === 'master' ? (s.activeLayout ? (s.activeMaster?.elements ?? []) : []) : templateElements;
+	// The pseudo-slide already carries the master's artwork behind a layout's.
+	const effectiveTemplateElements = mode === 'master' ? [] : templateElements;
 
 	// ── Field substitution context (slide title, header/footer, etc.) ────
 	// Assembled by `pptx-viewer-shared` so all five bindings resolve fields

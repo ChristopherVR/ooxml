@@ -136,7 +136,7 @@ export function useViewerBuildingBlocksCore(
 	);
 
 	const zoom = useZoomViewport({
-		canvasSize,
+		canvasSize: state.stageSize,
 		selectedElements: state.selectedElements,
 		fitPadding: input.fitPadding,
 		maxFitScale: input.maxFitScale,
@@ -193,8 +193,7 @@ export function useViewerBuildingBlocksCore(
 			activeCustomShowId: state.activeCustomShowId,
 			presentationProperties: state.presentationProperties,
 			mode,
-			activeLayout: state.activeLayout,
-			activeMaster: state.activeMaster,
+			masterView: state,
 			documentGridSpacing: state.viewProperties?.gridSpacing,
 		});
 

@@ -168,6 +168,9 @@ export const translations = {
 	'pptx.view.masterViews': 'Vues principales',
 	'pptx.view.normal': 'Normale',
 	'pptx.view.presentationViews': 'Vues de présentation',
+	'pptx.view.notesPage': 'Page de commentaires',
+	'pptx.view.notesPageTooltip':
+		'Mode Page de commentaires : chaque diapositive au-dessus de ses commentaires',
 	'pptx.view.outlineView': 'Mode Plan',
 	'pptx.view.outlineViewTooltip':
 		'Mode Plan : modifier la présentation sous forme de texte indenté',

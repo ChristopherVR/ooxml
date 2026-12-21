@@ -104,6 +104,7 @@ import {
 	updateSmartArtNodeText,
 } from 'pptx-viewer-core';
 import type {
+	MasterViewTab,
 	ParsedTableStyleMap,
 	PptxElement,
 	PptxEmbeddedFont,
@@ -752,6 +753,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			setAutosaveEnabled: (enabled) => this.setAutosaveEnabled(enabled),
 			print: (printOptions) => this.print(printOptions),
 			goToSlide: (index) => this.goToSlide(index),
+			getLinkedContentAllowed: () => this.linkedContentAllowed(),
 			renderSlideNode: (slide, scale) => this.renderer.renderSlideNode(slide, scale),
 			enterPresentation: () => this.enterPresentation(),
 			setTheme: (theme) => this.setTheme(theme),
@@ -1323,7 +1325,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			this.toggleMasterNavigation();
 		}
 		if (mode !== 'master' && this.store.get().masterViewTarget) {
-			this.toggleMasterNavigation();
+			this.toggleMasterNavigation(this.store.get().masterViewTab);
 		}
 	};
 	getActiveSlideIndex = (): number => this.getCurrentSlide();
@@ -1608,6 +1610,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	 */
 	openOutlineView(): void {
 		this.parityWorkflows.openOutlineView();
+	}
+
+	/** View > Notes Page: one slide above its editable notes at a time. */
+	openNotesPage(): void {
+		this.parityWorkflows.openNotesPage();
 	}
 
 	openComments(toggle = false): void {
@@ -2296,8 +2303,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.setEditTemplateMode(!this.store.get().editTemplateMode);
 	}
 
-	toggleMasterNavigation(): void {
-		const patch = toggleMasterView(this.store.get());
+	toggleMasterNavigation(tab?: MasterViewTab): void {
+		const patch = toggleMasterView(this.store.get(), tab);
 		if (patch) {
 			this.store.set(patch);
 		}
@@ -2596,6 +2603,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.rulers = null;
 		this.parityWorkflows.closeReadingView();
 		this.parityWorkflows.closeOutlineView();
+		this.parityWorkflows.closeNotesPage();
 		this.presenterSession.dispose();
 		this.sessions.destroy();
 		this.optionsController.dispose();
