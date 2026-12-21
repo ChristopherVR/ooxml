@@ -103,11 +103,12 @@ const layoutSharedAreas: NonNullable<Options['esbuildPlugins']>[number] = {
  */
 const DOCX_LAZY_LOADERS =
 	/[\\/]docx[\\/](?:(?:chart-engine|parse|save|part-relationships)\.ts|compare[\\/]index\.ts)$/;
-const docxLazyEnginesInline: NonNullable<Options['esbuildPlugins']>[number] = {
+const inlineDocxEngines = (except?: RegExp): NonNullable<Options['esbuildPlugins']>[number] => ({
 	name: 'docx-lazy-engines-inline',
 	setup(build) {
 		if (build.initialOptions.splitting) return;
 		build.onLoad({ filter: DOCX_LAZY_LOADERS }, async ({ path }) => {
+			if (except?.test(path)) return undefined;
 			const source = await readFile(path, 'utf8');
 			const modules: string[] = [];
 			const contents = source.replace(
@@ -123,7 +124,26 @@ const docxLazyEnginesInline: NonNullable<Options['esbuildPlugins']>[number] = {
 			return { contents: imports.join('') + contents, loader: 'ts' };
 		});
 	},
-};
+});
+const docxLazyEnginesInline = inlineDocxEngines();
+
+/**
+ * The ESM builds of the Word UI and layout entries leave the chart painter in a file of its own,
+ * which `chart-engine.ts` loads for a document with a chart. Its state is shared by every copy of
+ * that module, so one painter serves both entries, and it takes the chart renderer from
+ * `ooxml-core/chart`. Their other engines stay static, as above.
+ */
+const docxChartPainterApart: NonNullable<Options['esbuildPlugins']> = [
+	inlineDocxEngines(/[\\/]chart-engine\.ts$/),
+	{
+		name: 'docx-chart-painter-apart',
+		setup(build) {
+			build.onResolve({ filter: /^\.\/chart-paint$/ }, (args) =>
+				args.kind === 'dynamic-import' ? { path: '../chart-paint.mjs', external: true } : undefined,
+			);
+		},
+	},
+];
 
 /**
  * `loadDocx` (`parse.ts`) imports Word's writer on the first save, so the loader entry
@@ -433,10 +453,10 @@ const configs: Options[] = [
 	},
 	{
 		...shared,
-		entry: { 'docx/layout/index': docxLayout },
+		entry: { 'docx/layout/index': docxLayout, 'docx/chart-paint': 'docx/chart-paint.ts' },
 		format: ['esm'],
 		splitting: false,
-		esbuildPlugins: [layoutSharedAreas, docxLazyEnginesInline],
+		esbuildPlugins: [layoutSharedAreas, ...docxChartPainterApart],
 	},
 	// The automation entry splits its ESM build, so what its operations import on first use (the
 	// chart, SmartArt and geometry kits, the package writers, the image decoders) are chunks of
@@ -575,7 +595,7 @@ const configs: Options[] = [
 		// Keep optional tools independently downloadable. Shared code can stay together in
 		// the initial bundle instead of being split across several separately gzipped files.
 		esbuildPlugins: [
-			docxLazyEnginesInline,
+			...docxChartPainterApart,
 			{
 				name: 'word-ui-lazy-tools',
 				setup(build) {
