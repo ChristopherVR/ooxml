@@ -3,6 +3,7 @@ import type { Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
 import type { Comment } from '../model';
+import { ListAttrStep } from './list-step';
 
 /** Local history only. Yjs rooms keep independent thread records in their dedicated maps. */
 export const commentHistoryAttributes = { commentThreads: { default: null } };
@@ -30,7 +31,7 @@ export function commentThreadsFromDoc(doc: Node): Comment[] | undefined {
 export function setCommentThreads(tr: Transaction, comments: readonly Comment[]): boolean {
 	if (!commentThreadsFromDoc(tr.doc)) return false;
 	const value = JSON.stringify(comments);
-	if (value !== tr.doc.attrs.commentThreads) tr.setDocAttribute('commentThreads', value);
+	if (value !== tr.doc.attrs.commentThreads) tr.step(new ListAttrStep('commentThreads', value));
 	return true;
 }
 

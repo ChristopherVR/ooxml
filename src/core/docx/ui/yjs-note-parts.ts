@@ -5,25 +5,12 @@
 // Only a note that was edited, added or removed has a record: giving one to the others too would let
 // the copy made by one person's first edit win over the other person's edit of that note.
 import * as Y from 'yjs';
-import type { Note } from '../model';
+import { isNote, NOTE_KINDS as KINDS, parseJson as parse } from './note-data';
 
-const KINDS = ['footnotes', 'endnotes'] as const;
 type Kind = (typeof KINDS)[number];
 
 const ATTRIBUTE = 'noteParts';
 const CHECK = 'noteParts#';
-
-const isNote = (value: unknown): value is Note =>
-	typeof (value as Note | null)?.id === 'string' && Array.isArray((value as Note).blocks);
-
-function parse(text: unknown): unknown {
-	if (typeof text !== 'string') return undefined;
-	try {
-		return JSON.parse(text);
-	} catch {
-		return undefined;
-	}
-}
 
 /** The text of `noteParts` taken apart, with whatever is no note left out. */
 interface NoteTexts {

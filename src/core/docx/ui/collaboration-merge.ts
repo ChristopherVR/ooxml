@@ -3,17 +3,9 @@
 // both sides' entries are put together again.
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
+import { entryLists as lists, listsText, type Entry } from './list-step';
 import { receivedSteps } from './shared-anchors';
 import { DERIVED_TRANSACTION_META } from './track-changes-mode';
-
-type Entry = { id: string };
-type Lists = Record<string, Entry[]>;
-
-function lists(value: unknown): Lists | undefined {
-	if (typeof value !== 'string') return undefined;
-	const parsed: unknown = JSON.parse(value);
-	return Array.isArray(parsed) ? { '': parsed } : (parsed as Lists);
-}
 
 /** `mine` and `theirs`, two changes of `base`: an entry both changed is as mine has it. */
 export function mergeEntries(base: Entry[], theirs: Entry[], mine: Entry[]): Entry[] {
@@ -41,10 +33,10 @@ function mergeAttribute(base: unknown, theirs: unknown, mine: unknown): unknown 
 	if (theirs === base || mine === theirs) return mine;
 	const [from, other, own] = [lists(base), lists(theirs), lists(mine)];
 	if (!other || !own) return mine;
-	const merged: Lists = {};
+	const merged: Record<string, Entry[]> = {};
 	for (const key of new Set([...Object.keys(other), ...Object.keys(own)]))
 		merged[key] = mergeEntries(from?.[key] ?? [], other[key] ?? [], own[key] ?? []);
-	return JSON.stringify('' in merged ? merged[''] : merged);
+	return listsText(merged);
 }
 
 /** The transaction that restores received entries which the rebased local steps replaced. */

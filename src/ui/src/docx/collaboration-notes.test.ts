@@ -11,7 +11,13 @@ import {
 	transportProvider,
 	type CollabSession,
 } from 'ooxml-core/collab';
-import { insertContentControl, toggleTrackChanges, wordYjsPluginKey } from 'ooxml-core/docx/ui';
+import {
+	commentThreadsFromDoc,
+	insertContentControl,
+	toggleTrackChanges,
+	updateCommentThreads,
+	wordYjsPluginKey,
+} from 'ooxml-core/docx/ui';
 import type { EditorView } from 'prosemirror-view';
 import { TextSelection } from 'prosemirror-state';
 import { CollaborationAuthority, DocxEditorElement } from './index';
@@ -213,6 +219,81 @@ for (const [name, pair] of [
 				expect((await savedNotes(editor, 'footnote')).sort()).toEqual(['Changed', 'from Ada']);
 		});
 
+		const undoing = (editor: DocxEditorElement, key: 'Mod-z' | 'Mod-y') => {
+			const view = viewOf(editor);
+			return editorBindings[key]!(view.state, view.dispatch, view);
+		};
+		const change = (editor: DocxEditorElement, id: string, text: string) =>
+			viewOf(editor).dispatch(
+				notesTransaction(
+					viewOf(editor).state,
+					editor.documentModel!,
+					'footnote',
+					new Map([[id, note(id, text).blocks]]),
+				),
+			);
+		const both = async ({ a, b, meet }: Pair, texts: string[]) => {
+			meet();
+			await Promise.resolve();
+			for (const editor of [a, b])
+				expect((await savedNotes(editor, 'footnote')).sort()).toEqual([...texts].sort());
+			expect(viewOf(a).state.doc.attrs.noteParts).toBe(viewOf(b).state.doc.attrs.noteParts);
+		};
+
+		it.each([false, true])(
+			"undo and redo their own notes beside the other's (at once: %s)",
+			async (atOnce) => {
+				const people = pair();
+				const { a, b } = people;
+				people.meet();
+				addNote(a, 'footnote', 2, 'from Ada');
+				if (!atOnce) await both(people, ['Shared', 'from Ada']);
+				addNote(b, 'footnote', viewOf(b).state.doc.content.size - 20, 'from Bob');
+				await both(people, ['Shared', 'from Ada', 'from Bob']);
+				while (undoing(a, 'Mod-z'));
+				await both(people, ['Shared', 'from Bob']);
+				while (undoing(a, 'Mod-y'));
+				await both(people, ['Shared', 'from Ada', 'from Bob']);
+				while (undoing(b, 'Mod-z'));
+				await both(people, ['Shared', 'from Ada']);
+				while (undoing(a, 'Mod-z'));
+				await both(people, ['Shared']);
+				expect(JSON.parse(viewOf(a).state.doc.attrs.noteParts).footnotes).toHaveLength(1);
+			},
+		);
+
+		it.each([false, true])(
+			"undo and redo a note edit beside the other's (at once: %s)",
+			async (atOnce) => {
+				const people = pair();
+				const { a, b } = people;
+				people.meet();
+				const id = addNote(b, 'footnote', viewOf(b).state.doc.content.size - 20, 'from Bob');
+				await both(people, ['Shared', 'from Bob']);
+				change(a, '1', 'Ada was here');
+				if (!atOnce) await both(people, ['Ada was here', 'from Bob']);
+				change(b, id, 'Bob again');
+				await both(people, ['Ada was here', 'Bob again']);
+				undoing(a, 'Mod-z');
+				await both(people, ['Shared', 'Bob again']);
+				change(b, id, 'Bob once more');
+				await both(people, ['Shared', 'Bob once more']);
+				undoing(a, 'Mod-y');
+				await both(people, ['Ada was here', 'Bob once more']);
+			},
+		);
+
+		it('leave a note the other changed since as it is when undoing', async () => {
+			const people = pair();
+			people.meet();
+			change(people.a, '1', 'by Ada');
+			await both(people, ['by Ada']);
+			change(people.b, '1', 'by Bob');
+			await both(people, ['by Bob']);
+			undoing(people.a, 'Mod-z');
+			await both(people, ['by Bob']);
+		});
+
 		it('keep their own comments, bookmarks and content controls', async () => {
 			const { a, b, meet } = pair();
 			for (const [editor, author, at] of [
@@ -256,6 +337,64 @@ for (const [name, pair] of [
 			}
 		});
 	});
+
+describe('a step session', () => {
+	it("undoes a resolved comment and keeps the other's comment", () => {
+		const { a, b, meet } = stepPair();
+		const comments = (editor: DocxEditorElement) =>
+			(commentThreadsFromDoc(viewOf(editor).state.doc) ?? []).map(
+				({ id, resolved }) => `${id}${resolved ? ' resolved' : ''}`,
+			);
+		const add = (editor: DocxEditorElement, id: string, at: number) => {
+			const view = viewOf(editor);
+			view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at, at + 2)));
+			addComment(view, id, 'text', () => id);
+		};
+		add(a, 'ada', 2);
+		meet();
+		const view = viewOf(a);
+		updateCommentThreads(
+			view,
+			commentThreadsFromDoc(view.state.doc)!.map((item) => ({ ...item, resolved: true })),
+		);
+		meet();
+		add(b, 'bob', 10);
+		meet();
+		editorBindings['Mod-z']!(view.state, view.dispatch, view);
+		meet();
+		for (const editor of [a, b]) expect(comments(editor)).toEqual(['ada', 'bob']);
+	});
+
+	it.each([
+		'{"footnotes":[null]}',
+		'{"footnotes":5}',
+		'[5]',
+		'null',
+		'{',
+		'{"footnotes":[{"id":"1","blocks":[5]}]}',
+	])('takes malformed notes of a peer without failing: %s', async (value) => {
+		for (const unsent of [false, true]) {
+			const { a } = stepPair();
+			if (unsent) addNote(a, 'footnote', 2, 'from Ada');
+			expect(
+				a.receiveCollaboration({
+					protocol: 1,
+					sessionId: 'notes',
+					batchId: '1',
+					version: 0,
+					clientId: 'mallory',
+					steps: [{ stepType: 'docAttr', attr: 'noteParts', value }],
+				}),
+			).toBe('applied');
+			expect(a.documentModel).toBeTruthy();
+			await a.saveBytes();
+			const view = viewOf(a);
+			while (editorBindings['Mod-z']!(view.state, view.dispatch, view));
+			addNote(a, 'footnote', 2, 'after');
+			expect(a.documentModel!.footnotes!.length).toBeGreaterThan(0);
+		}
+	});
+});
 
 describe('notes in a Yjs room', () => {
 	it('undoes only the note this person added', async () => {

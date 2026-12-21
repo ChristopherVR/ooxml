@@ -117,7 +117,7 @@ export function insertNote(
 	view.dispatch(
 		view.state.tr
 			.replaceSelectionWith(reference, false)
-			.setDocAttribute('noteParts', notePartsJson(next))
+			.step(new NotePartsStep(notePartsJson(next)))
 			.scrollIntoView(),
 	);
 	return { model: next, id };

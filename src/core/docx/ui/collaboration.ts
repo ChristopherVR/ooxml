@@ -9,6 +9,7 @@ import {
 	type StepBatch,
 } from './collaboration-protocol';
 import { mergeReceivedLists } from './collaboration-merge';
+import { stepsForOthers } from './list-step';
 import { RECEIVED_STEPS_META } from './shared-anchors';
 import { SHARED_DOCUMENT } from './shared-document';
 export type { CollaborationConfig, StepBatch } from './collaboration-protocol';
@@ -57,8 +58,14 @@ export class CollaborationClient {
 		this.config = { ...config, version };
 		this.sessionId = config.sessionId;
 		this.clientId = config.clientId;
+		const { spec } = collab({ clientID: config.clientId, version });
 		this.plugin = new Plugin({
-			...collab({ clientID: config.clientId, version }).spec,
+			...spec,
+			state: {
+				...spec.state!,
+				apply: (tr, value, old, state) =>
+					spec.state!.apply.call(this.plugin, stepsForOthers(tr), value, old, state),
+			},
 			...SHARED_DOCUMENT,
 			appendTransaction: (transactions, _old, state) => mergeReceivedLists(transactions, state),
 		});

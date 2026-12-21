@@ -15,7 +15,7 @@ import {
 } from 'ooxml-core/docx';
 import { Slice, type Node } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
-import { isSharedDocument } from 'ooxml-core/docx/ui';
+import { isSharedDocument, NotePartsStep } from 'ooxml-core/docx/ui';
 import { PastedWordNotes } from './word-paste-notes';
 
 /** Word's HTML in the editor's terms, registering its lists in `model`; `null` when not Word's. */
@@ -87,7 +87,7 @@ export function wordPastePlugin(
 			const parts = staged.notes.insertedParts(references, used);
 			const catalogs = staged.styles.insertedCatalogs(used);
 			const tr = next.tr;
-			if (parts) tr.setDocAttribute('noteParts', parts);
+			if (parts) tr.step(new NotePartsStep(parts));
 			if (catalogs) tr.setDocAttribute('styleCatalogs', catalogs);
 			return tr.docChanged ? tr : null;
 		},

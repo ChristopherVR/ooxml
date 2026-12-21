@@ -7,10 +7,10 @@ import {
 	type RevisionFilter,
 } from '../revision-commands';
 import type { Node } from 'prosemirror-model';
-import { DocAttrStep, StepMap } from 'prosemirror-transform';
+import { StepMap } from 'prosemirror-transform';
+import { ListAttrStep } from './list-step';
+import { parseNoteParts, type NoteParts } from './note-data';
 import { inlineNodeRun } from './run-adapter';
-
-type NoteParts = Pick<DocumentModel, 'footnotes' | 'endnotes'>;
 
 /** Note content is document state, separate from the body and its reference nodes. */
 export function notePartsJson(model: NoteParts): string {
@@ -21,19 +21,23 @@ export function notePartsJson(model: NoteParts): string {
 }
 
 export function restoreNoteParts(value: unknown, prior: NoteParts): NoteParts {
-	return typeof value === 'string' ? (JSON.parse(value) as NoteParts) : prior;
+	return typeof value === 'string' ? parseNoteParts(value) : prior;
 }
 
 /** An identity boundary allows consecutive note edits to share one body-history event. */
-export class NotePartsStep extends DocAttrStep {
-	constructor(value: string) {
-		super('noteParts', value);
+export class NotePartsStep extends ListAttrStep {
+	constructor(value: unknown, base?: unknown, own?: ReadonlySet<string>) {
+		super('noteParts', value, base, own);
+	}
+	protected override create(
+		value: unknown,
+		base?: unknown,
+		own?: ReadonlySet<string>,
+	): NotePartsStep {
+		return new NotePartsStep(value, base, own);
 	}
 	override getMap(): StepMap {
 		return new StepMap([0, 0, 0]);
-	}
-	override invert(doc: Node): NotePartsStep {
-		return new NotePartsStep(doc.attrs.noteParts);
 	}
 }
 

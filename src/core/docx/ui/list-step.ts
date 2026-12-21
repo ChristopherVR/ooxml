@@ -1,0 +1,121 @@
+// Notes and comment threads are whole lists in one document attribute. In a step session a step
+// sets the whole list, for others too, but undoing it takes back only the entries it changed: what
+// co-authors did to the others meanwhile stays.
+import type { Node } from 'prosemirror-model';
+import { DocAttrStep, type Step, type StepResult, type Transform } from 'prosemirror-transform';
+import { parseJson } from './note-data';
+
+export type Entry = { id: string };
+type Lists = Record<string, Entry[]>;
+
+const isEntry = (value: unknown): value is Entry => typeof (value as Entry | null)?.id === 'string';
+
+/** The lists a text holds by name (a bare list has none), without whatever is no entry. */
+export function entryLists(text: unknown): Lists | undefined {
+	const value = parseJson(text);
+	if (!value || typeof value !== 'object') return undefined;
+	const lists: Lists = {};
+	for (const [name, list] of Object.entries(Array.isArray(value) ? { '': value } : value))
+		if (Array.isArray(list)) lists[name] = list.filter(isEntry);
+	return lists;
+}
+
+export const listsText = (lists: Lists): string => JSON.stringify(lists[''] ?? lists);
+
+/** Each entry's text, by the name of its list and its id. */
+function textsOf(value: unknown): Map<string, string> {
+	const texts = new Map<string, string>();
+	for (const [name, list] of Object.entries(entryLists(value) ?? {}))
+		for (const entry of list) texts.set(`${name}:${entry.id}`, JSON.stringify(entry));
+	return texts;
+}
+
+function changedEntries(from: unknown, to: unknown): ReadonlySet<string> {
+	const [before, after] = [textsOf(from), textsOf(to)];
+	return new Set(
+		[...before.keys(), ...after.keys()].filter((key) => before.get(key) !== after.get(key)),
+	);
+}
+
+/**
+ * `current` with the change from `base` to `value` made to the entries of `own`. One that somebody
+ * changed or deleted since `base` stays as it is, unless the change takes it out.
+ */
+function changeEntries(
+	base: unknown,
+	current: unknown,
+	value: unknown,
+	own: ReadonlySet<string>,
+): string {
+	const [before, now] = [textsOf(base), textsOf(current)];
+	const [lists, target] = [entryLists(current) ?? {}, entryLists(value) ?? {}];
+	const changed: Lists = {};
+	for (const name of new Set([...Object.keys(lists), ...Object.keys(target)])) {
+		const wanted = new Map((target[name] ?? []).map((entry) => [entry.id, entry]));
+		const added = [...wanted.values()].filter(({ id }) => {
+			const key = `${name}:${id}`;
+			return own.has(key) && !before.has(key) && !now.has(key);
+		});
+		const kept = (lists[name] ?? []).flatMap((entry) => {
+			const key = `${name}:${entry.id}`;
+			if (!own.has(key) || !before.has(key)) return [entry];
+			const next = wanted.get(entry.id);
+			if (!next) return [];
+			return [now.get(key) === before.get(key) ? next : entry];
+		});
+		if (lists[name] || added.length) changed[name] = [...kept, ...added];
+	}
+	return listsText(changed);
+}
+
+/** Sets a list attribute; its inverse undoes the change entry by entry. */
+export class ListAttrStep extends DocAttrStep {
+	constructor(
+		attr: string,
+		value: unknown,
+		/** For an inverse: what the undone step left, which `value` is a change of. */
+		private readonly base?: unknown,
+		/** The entries the step is about, where that is not all that differ. */
+		private readonly own?: ReadonlySet<string>,
+	) {
+		super(attr, value);
+	}
+
+	protected create(value: unknown, base?: unknown, own?: ReadonlySet<string>): ListAttrStep {
+		return new ListAttrStep(this.attr, value, base, own);
+	}
+
+	private result(current: unknown): unknown {
+		if (this.base === undefined || this.base === current) return this.value;
+		const own = this.own ?? changedEntries(this.base, this.value);
+		return changeEntries(this.base, current, this.value, own);
+	}
+
+	override apply(doc: Node): StepResult {
+		return new DocAttrStep(this.attr, this.result(doc.attrs[this.attr])).apply(doc);
+	}
+
+	override invert(doc: Node): ListAttrStep {
+		const current: unknown = doc.attrs[this.attr];
+		return this.create(current, this.result(current), this.own);
+	}
+
+	/**
+	 * The same step for others, who apply it to the same document: it sets the whole list, and
+	 * remembers which entries it is about for when it is put on top of other authors' steps.
+	 */
+	forOthers(doc: Node): ListAttrStep {
+		const current: unknown = doc.attrs[this.attr];
+		const value = this.result(current);
+		return this.create(value, undefined, this.own ?? changedEntries(current, value));
+	}
+}
+
+/** `transform` as others get it: a step that sets a list says the whole list. */
+export function stepsForOthers<T extends Transform>(transform: T): T {
+	if (!transform.steps.some((step) => step instanceof ListAttrStep)) return transform;
+	const steps = transform.steps.map((step, index): Step =>
+		step instanceof ListAttrStep ? step.forOthers(transform.docs[index]!) : step,
+	);
+	return Object.create(transform, { steps: { value: steps } }) as T;
+}

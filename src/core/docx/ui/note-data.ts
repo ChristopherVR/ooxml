@@ -1,0 +1,49 @@
+// The notes a `noteParts` attribute holds. A co-author's editor can put any text there, so whatever
+// is no note is left out before anything reads its blocks.
+import type { Block, DocumentModel, Note } from '../model';
+
+export const NOTE_KINDS = ['footnotes', 'endnotes'] as const;
+export type NoteParts = Pick<DocumentModel, (typeof NOTE_KINDS)[number]>;
+
+const each = (value: unknown, test: (item: unknown) => boolean): boolean =>
+	Array.isArray(value) && value.every(test);
+
+function isBlock(value: unknown): value is Block {
+	const block = value as Partial<Record<'type' | 'runs' | 'rows', unknown>> | null;
+	if (block?.type === 'paragraph')
+		return each(block.runs, (run) => typeof (run as { text?: unknown } | null)?.text === 'string');
+	return (
+		block?.type === 'table' &&
+		each(block.rows, (row) =>
+			each(row, (cell) => {
+				const { paragraphs, sourceBlocks } = (cell ?? {}) as Record<string, unknown>;
+				return (
+					each(paragraphs, isBlock) && (sourceBlocks === undefined || each(sourceBlocks, isBlock))
+				);
+			}),
+		)
+	);
+}
+
+export const isNote = (value: unknown): value is Note =>
+	typeof (value as Note | null)?.id === 'string' && each((value as Note).blocks, isBlock);
+
+/** The value of a JSON text, undefined for anything else. */
+export function parseJson(text: unknown): unknown {
+	if (typeof text !== 'string') return undefined;
+	try {
+		return JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+}
+
+export function parseNoteParts(text: unknown): NoteParts {
+	const lists = parseJson(text) as Record<string, unknown> | null | undefined;
+	const parts: NoteParts = {};
+	for (const kind of NOTE_KINDS) {
+		const notes = lists?.[kind];
+		if (Array.isArray(notes)) parts[kind] = notes.filter(isNote);
+	}
+	return parts;
+}
