@@ -24,7 +24,7 @@ import { modernHashValues } from './password-hash';
 import { sameModel, snapshotElement, snapshotXml } from './snapshot';
 import type { StyleWriter } from './styles';
 import { colorXml } from './style-xml';
-import { attrs, el, escapeAttr } from './xml-out';
+import { attrs, el } from './xml-out';
 
 const sqref = (ranges: readonly { start: CellAddress; end: CellAddress }[]) =>
 	ranges.map((range) => formatRange(range)).join(' ');
@@ -46,12 +46,9 @@ export function sheetPrXml(sheet: Worksheet): string {
 	const setUp = children.find((node) => node.localName === 'pageSetUpPr');
 	let setUpXml = '';
 	if (setUp || fit) {
-		const keep = setUp
-			? Array.from(setUp.attributes)
-					.filter((a) => a.name !== 'fitToPage' && !a.name.startsWith('xmlns'))
-					.map((a) => ` ${a.name}="${escapeAttr(a.value)}"`)
-					.join('')
-			: '';
+		// `mergedAttrs` keeps the element's own prefix declarations with its prefixed attributes;
+		// dropping them wrote an unbound prefix, and the saved sheet could not be read again.
+		const keep = mergedAttrs(setUp, { fitToPage: undefined });
 		setUpXml = `<pageSetUpPr${keep}${fit ? ' fitToPage="1"' : ''}/>`;
 		if (setUpXml === '<pageSetUpPr/>') setUpXml = '';
 	}

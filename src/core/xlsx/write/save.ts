@@ -195,6 +195,7 @@ async function writePackage(workbook: Workbook, options: SaveXlsxOptions): Promi
 		metadataSource,
 		metadata,
 		reserved,
+		workbook.richValues,
 	);
 	const ctx: SaveContext = {
 		writer,

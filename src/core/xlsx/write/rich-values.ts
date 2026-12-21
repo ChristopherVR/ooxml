@@ -8,8 +8,11 @@ import {
 	LOCAL_IMAGE_KEY,
 	RICH_PARTS,
 	SPILL_RICH_ERROR,
+	richError,
 	type EmbeddedCellPicture,
+	type RichValueStore,
 } from '../rich-values';
+import type { ErrorCode } from '../model';
 import type { MetadataPlan } from './metadata';
 import { type PackageWriter, RelationshipSet } from './package-writer';
 import { encodeEscapes } from './xml-out';
@@ -31,7 +34,10 @@ export class RichValueWritePlan {
 	private readonly pending = new Map<string, { value: NewValue; vm: number }>();
 	private readonly dataPart: string | undefined;
 	private data: XmlElement | undefined;
+	private structuresRoot: XmlElement | undefined;
 	private recordOffset = 0;
+	/** Set when new values cannot be appended safely; every `add` then answers `undefined`. */
+	private blocked = false;
 
 	constructor(
 		private readonly writer: PackageWriter,
@@ -40,6 +46,7 @@ export class RichValueWritePlan {
 		private readonly metadataPart: string | undefined,
 		private readonly metadata: MetadataPlan,
 		private readonly reserved: ReadonlySet<string>,
+		private readonly store?: RichValueStore,
 	) {
 		this.dataPart = this.name(RICH_PARTS.data);
 	}
@@ -59,14 +66,47 @@ export class RichValueWritePlan {
 		return root;
 	}
 
-	add(value: NewValue): number {
+	/**
+	 * Whether a source `vm` on a cell holding `code` may be written back: the source
+	 * metadata must still have that block, and a block that names a rich error must name this one (a
+	 * cell whose result changed would otherwise reload as the old error).
+	 */
+	keepsVm(vm: number, code: ErrorCode): boolean {
+		if (!this.metadata.keepsVm(vm)) return false;
+		const stored = richError(this.store, vm);
+		return stored === undefined || stored === code;
+	}
+
+	/**
+	 * Opens the source rich-data parts the first time a value is added. A part that cannot be
+	 * parsed within the limits, a data part without its structure part (its records name structures
+	 * by index), or kept metadata that points past the records (a new record would take the index)
+	 * block appending: the cell then keeps its plain error and the parts are carried as they were.
+	 */
+	private open(): boolean {
+		if (this.data) return true;
+		if (this.blocked) return false;
+		try {
+			const data = this.root(RICH_PARTS.data, this.dataPart);
+			const structureName = this.name(RICH_PARTS.structures);
+			const records = children(data, 'rv', RICH_PARTS.data.ns).length;
+			if (this.dataPart && !structureName && records) throw new Error('No structure part.');
+			if (!this.metadata.canAppendRich(records)) throw new Error('Metadata past the records.');
+			this.structuresRoot = this.root(RICH_PARTS.structures, structureName);
+			this.data = data;
+			this.recordOffset = records;
+			return true;
+		} catch {
+			this.blocked = true;
+			return false;
+		}
+	}
+
+	add(value: NewValue): number | undefined {
 		const key = JSON.stringify(value);
 		const existing = this.pending.get(key);
 		if (existing) return existing.vm;
-		if (!this.data) {
-			this.data = this.root(RICH_PARTS.data, this.dataPart);
-			this.recordOffset = children(this.data, 'rv', RICH_PARTS.data.ns).length;
-		}
+		if (!this.open()) return undefined;
 		const vm = this.metadata.addRichValue(this.recordOffset + this.pending.size);
 		this.pending.set(key, { value, vm });
 		return vm;
@@ -87,7 +127,7 @@ export class RichValueWritePlan {
 			return name;
 		};
 		const structureName = this.name(RICH_PARTS.structures);
-		const structures = this.root(RICH_PARTS.structures, structureName);
+		const structures = this.structuresRoot ?? this.root(RICH_PARTS.structures, structureName);
 		const entries = children(structures, 's', RICH_PARTS.structures.ns);
 		const oldStructureCount = entries.length;
 		const values = [...this.pending.values()].map(({ value }) => value);

@@ -170,7 +170,13 @@ function cellXml(
 	if (cm === undefined && keeps) cm = cell.cellMetadata;
 	// Rich values are stored on error cells (`#VALUE!`); a typed value no longer refers to one.
 	const errorId = isCellError(value) ? RICH_ERRORS.get(value.error) : undefined;
-	const sourceVm = keeps && isCellError(value) ? cell.valueMetadata : undefined;
+	const sourceVm =
+		keeps &&
+		isCellError(value) &&
+		cell.valueMetadata !== undefined &&
+		(ctx.richValues?.keepsVm(cell.valueMetadata, value.error) ?? true)
+			? cell.valueMetadata
+			: undefined;
 	const vm =
 		cell.inCellPicture && ctx.richValues
 			? ctx.richValues.add({ kind: 'picture', picture: cell.inCellPicture })
