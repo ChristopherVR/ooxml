@@ -35,7 +35,6 @@ import { PasteController, pasteOptionsPlugin } from './paste-options';
 import { pasteOptionsButtonPlugin, type PasteOptionsButtonHost } from './paste-options-button';
 import { tableCellSelectionPlugin } from './table-cell-selection';
 import { inkPastePlugin } from './ink-paste';
-import { browserClickCountPlugin } from './click-count';
 import { keyboardCaretPlugin } from './keyboard-caret';
 import { bookmarkAnchorsPlugin } from './bookmark-anchors';
 import { bookmarkMarksPlugin } from './bookmark-marks-view';
@@ -101,7 +100,6 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 		...(host.yjs ? [] : [history()]),
 		// Comments are deleted with their text and copied with it, in the room's threads in Yjs.
 		commentLifecyclePlugin(host.commentThreads),
-		browserClickCountPlugin(),
 		keyboardCaretPlugin(),
 		...host.extraPlugins,
 		...pastePlugins(host),

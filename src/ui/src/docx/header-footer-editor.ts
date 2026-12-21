@@ -13,7 +13,6 @@ import { positionalTabInputPlugin } from 'ooxml-core/docx/ui';
 import { assignMissingParagraphIds, docToModel, modelToDoc } from './model-adapter';
 import { editorKeymap } from './editor-commands';
 import { focusView } from './focus-view';
-import { browserClickCountPlugin } from './click-count';
 import { keyboardCaretPlugin } from './keyboard-caret';
 import { renderStoryPreview } from './story-render';
 import type { PictureSource } from './picture-paint';
@@ -96,7 +95,6 @@ export function openBlocksEditor(
 			doc: modelToDoc(model),
 			plugins: [
 				history(),
-				browserClickCountPlugin(),
 				keyboardCaretPlugin(),
 				wordPastePlugin(
 					() => options.contextModel?.() ?? model,
