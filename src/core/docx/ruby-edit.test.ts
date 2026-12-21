@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument, loadDocx, saveDocx, type TextRun } from './index';
 import { createRubyGuide, restyleRubyGuide, rubyBaseRuns, rubyDefaults } from './ruby-edit';
-import { editRubyText, parseRuby } from './ruby';
+import { editRubyText, parseRuby, writeRuby } from './ruby';
 import { expectParagraph } from './test-support/access';
 import { elements, parseXml } from './xml';
 
@@ -89,6 +89,30 @@ describe('restyling a phonetic guide', () => {
 		const cleared = restyleRubyGuide(restyled, { fontFamily: '' });
 		expect(cleared.fontFamily).toBeUndefined();
 		expect(cleared.sourceXml).not.toContain('rFonts');
+	});
+
+	it('takes the theme font off a reading that is given a font by name', () => {
+		const themed = '<w:rFonts w:asciiTheme="minorHAnsi" w:eastAsiaTheme="minorEastAsia"/>';
+		const xml = guide().sourceXml.replace(
+			/<w:rt><w:r>(<w:rPr>)?/,
+			(_, props) => `<w:rt><w:r><w:rPr>${themed}${props ? '' : '</w:rPr>'}`,
+		);
+		const read = parseRuby(parseXml(xml).documentElement)!;
+		const restyled = restyleRubyGuide(read, { fontFamily: 'Arial' });
+		expect(restyled.fontFamily).toBe('Arial');
+		expect(restyled.sourceXml).not.toMatch(/asciiTheme|eastAsiaTheme/);
+	});
+
+	it('saves a guide shared by an earlier version, which does not state the reading font', () => {
+		const { fontFamily, ...earlier } = restyleRubyGuide(guide(), { fontFamily: 'Arial' });
+		expect(fontFamily).toBe('Arial');
+		const doc = parseXml(
+			'<w:r xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>',
+		);
+		expect(writeRuby(doc, earlier).localName).toBe('ruby');
+		expect(() => writeRuby(doc, { ...earlier, fontFamily: 'Courier' })).toThrow(
+			/no longer matches/,
+		);
 	});
 
 	it('keeps properties it does not know, such as dirty, after the known ones', () => {

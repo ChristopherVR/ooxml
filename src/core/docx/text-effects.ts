@@ -156,7 +156,10 @@ export function writeTextEffects(
 			? make(
 					srgb ? 'srgbClr' : 'schemeClr',
 					{ val },
-					...Object.entries(modifiers).map(([name, value]) => make(name, { val: value })),
+					// A collaborator's document can hold any key: one that is no modifier must not fail the save.
+					...Object.entries(modifiers)
+						.filter(([name, value]) => EFFECT_COLOR_MODIFIER.test(name) && Number.isFinite(value))
+						.map(([name, value]) => make(name, { val: value })),
 				)
 			: undefined;
 	};

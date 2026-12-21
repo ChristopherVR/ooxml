@@ -34,6 +34,7 @@ export const phoneticGuideStrings: readonly StringRow[] = [
 		'Distribuido (1-2-1)',
 		'分散对齐 (1-2-1)',
 	],
+	['Right Vertical', 'Vertical à droite', 'Rechts vertikal', 'Vertical a la derecha', '垂直靠右'],
 	['Clear Reading', 'Effacer la lecture', 'Lesung löschen', 'Borrar lectura', '清除读音'],
 	['Remove Guide', 'Supprimer le guide', 'Hilfe entfernen', 'Quitar guía', '删除指南'],
 	[

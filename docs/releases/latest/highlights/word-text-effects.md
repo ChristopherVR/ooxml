@@ -1,7 +1,7 @@
 ---
 title: Text Effects and Typography in Word
 product: word
-date: 2026-12-19
+date: 2026-12-22
 ---
 
 Home > Text Effects and Typography opens a gallery of presets (fill, outline, shadow, glow, reflection) with

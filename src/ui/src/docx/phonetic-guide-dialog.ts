@@ -42,6 +42,7 @@ const ALIGNMENTS: ReadonlyArray<readonly [StRubyAlign, string]> = [
 	['right', 'Right'],
 	['distributeLetter', 'Distributed (0-1-0)'],
 	['distributeSpace', 'Distributed (1-2-1)'],
+	['rightVertical', 'Right Vertical'],
 ];
 type Field = 'alignment' | 'offset' | 'size' | 'font';
 
@@ -119,6 +120,8 @@ export function createPhoneticGuideDialog(
 			guide.append(reading);
 			guide.style.rubyAlign =
 				alignment.value === 'left' || alignment.value === 'right' ? 'start' : 'center';
+			if (alignment.value === 'rightVertical')
+				guide.style.setProperty('ruby-position', 'inter-character');
 			preview.append(guide, ' ');
 		});
 		remove.disabled = !session?.rows.some((unit) => unit.kind === 'ruby');

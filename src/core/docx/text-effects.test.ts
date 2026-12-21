@@ -86,6 +86,14 @@ describe('text effects read from a file', () => {
 });
 
 describe('text effects written to a file', () => {
+	it('leaves out what is no colour modifier in a document a collaborator shared', async () => {
+		const model = createDocument();
+		const color = { scheme: 'accent1', lumMod: 75000, 'not a name<': 1, tint: 'x' } as never;
+		model.blocks = [{ type: 'paragraph', id: 'p', runs: [{ text: 'x', textFill: { color } }] }];
+		const { model: saved } = await loadDocx(await saveDocx(model));
+		expect(firstRun(saved).textFill).toEqual({ color: { scheme: 'accent1', lumMod: 75000 } });
+	});
+
 	it('writes a new run in the order Word writes, declares w14 as ignorable and reloads', async () => {
 		const model = createDocument();
 		model.blocks = [

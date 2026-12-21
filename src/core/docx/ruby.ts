@@ -95,9 +95,12 @@ export function writeRuby(doc: XmlDocument, ruby: RubyGuide): XmlElement {
 		'baseSizePt',
 		'raisePt',
 		'fontFamily',
-	] as const)
+	] as const) {
+		// A collaborator on an earlier version shares guides without the font of the reading.
+		if (key === 'fontFamily' && ruby[key] === undefined) continue;
 		if (guide[key] !== ruby[key])
 			throw new Error('The phonetic guide no longer matches its source. Use editRubyText.');
+	}
 	return importElement(doc, node);
 }
 

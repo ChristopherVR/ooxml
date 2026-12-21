@@ -81,6 +81,22 @@ describe('Home > Phonetic Guide', () => {
 		expect(runs(editor)).toMatchObject([{ text: '東京は', bold: true }]);
 	});
 
+	it('shows and sets a reading to the right of its base', async () => {
+		const guide = createRubyGuide('學', 'ㄒㄩㄝˊ', { baseSizePt: 12, alignment: 'rightVertical' });
+		const editor = mount([p('a', [{ text: '', ruby: guide }, { text: '好' }])] as never);
+		select(viewOf(editor), 1, 3);
+		await open(editor);
+		const align = field(editor, 'Alignment') as HTMLSelectElement;
+		expect(align.value).toBe('rightVertical');
+		type(readings(editor)[1]!, 'ㄏㄠˇ');
+		align.dispatchEvent(new Event('change'));
+		click(editor, 'OK');
+		expect(rubies(editor).map((run) => run.ruby!.alignment)).toEqual([
+			'rightVertical',
+			'rightVertical',
+		]);
+	});
+
 	it('edits an existing guide: the reading, alignment, offset and size, keeping its other parts', async () => {
 		const guide = createRubyGuide('東', 'とう', { baseSizePt: 12 }, { italic: true });
 		const xml = guide.sourceXml.replace('</w:rubyPr>', '<w:dirty w:val="1"/></w:rubyPr>');

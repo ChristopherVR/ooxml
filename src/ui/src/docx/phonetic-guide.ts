@@ -239,7 +239,8 @@ function guideNode(unit: GuideUnit, reading: string, options: RubyOptions, state
 	const guide = createRubyGuide(
 		unit.base,
 		reading,
-		{ ...options, baseSizePt: unit.baseSizePt },
+		// A document can hold text smaller than the least size a guide may state.
+		{ ...options, baseSizePt: Math.min(Math.max(unit.baseSizePt, 1), RUBY_MAX_POINTS) },
 		format,
 	);
 	const marks: Mark[] = unit.node.marks.filter((mark) => CARRIED_MARKS.has(mark.type.name));

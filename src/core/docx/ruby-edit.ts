@@ -123,8 +123,11 @@ function setReadingFont(doc: XmlDocument, node: XmlElement, family: string): voi
 		}
 		if (!fonts) continue;
 		for (const name of ['ascii', 'hAnsi', 'eastAsia'])
-			if (family) fonts.setAttributeNS(WORD_NS, `w:${name}`, family);
-			else fonts.removeAttributeNS(WORD_NS, name);
+			if (family) {
+				fonts.setAttributeNS(WORD_NS, `w:${name}`, family);
+				// A theme font wins over the name beside it (ECMA-376 17.3.2.26).
+				fonts.removeAttributeNS(WORD_NS, `${name}Theme`);
+			} else fonts.removeAttributeNS(WORD_NS, name);
 		if (!family && !fonts.attributes.length) props.removeChild(fonts);
 	}
 }

@@ -3481,7 +3481,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`src/ui/src/docx/character-border.test.ts`, `docx/ui/character-border.test.ts`); not yet
       compared with a file Word saves.
 - [x] **P2** Home > Phonetic Guide adds, edits and removes `w:ruby` guides on a selection of up to
-      50 characters or words in one paragraph (the body, a table cell, or the story being edited): a reading per Han, kana or Hangul character and per other word, alignment,
+      50 characters or words in one paragraph (the body, a table cell, or the story being edited): a reading per Han, kana or Hangul character and per other word, alignment
+      (with Right Vertical, drawn beside the base),
       offset, font and size, a preview, Clear Reading and Remove Guide, in one undo step. An existing guide keeps
       its source XML (its `w:dirty`, run properties and base formatting); only the reading and the changed
       properties are rewritten. The button is disabled, and the command refused, under formatting protection.
