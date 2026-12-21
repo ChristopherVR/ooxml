@@ -35,6 +35,15 @@ describe('overstrike fields', () => {
 		]);
 	});
 
+	it('reads an enclosed character as the symbol and the text over it', () => {
+		const result = parse('eq \\o\\ac(○,1)');
+		expect(result?.align).toBe('c');
+		expect(texts(result)).toEqual([
+			[0, '○'],
+			[0, '1'],
+		]);
+	});
+
 	it('defaults the shift to 2 pt and accepts blanks before the parenthesis', () => {
 		expect(texts(parse('EQ \\o(\t\\s\\up \t(A),\\s\\do\n(B))'))).toEqual([
 			[2, 'A'],
