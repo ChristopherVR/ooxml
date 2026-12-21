@@ -255,6 +255,13 @@ function restoreShift(workbook: Workbook, snapshot: Extract<Snapshot, { kind: 's
 	workbook.activeSheet = snapshot.activeSheet;
 }
 
+/** Preserve the live object held by views and sheet-list snapshots. */
+function restoreSheet(target: Worksheet, copy: Worksheet): Worksheet {
+	const fields = target as unknown as Record<string, unknown>;
+	for (const key of Object.keys(fields)) if (!Object.hasOwn(copy, key)) delete fields[key];
+	return Object.assign(target, copy);
+}
+
 /** Puts a snapshot back. Sheets are restored in place so references held by views stay valid. */
 export function restoreSnapshot(workbook: Workbook, snapshot: Snapshot): void {
 	if (snapshot.kind === 'shift') return restoreShift(workbook, snapshot);
@@ -281,10 +288,7 @@ export function restoreSnapshot(workbook: Workbook, snapshot: Snapshot): void {
 		// Each copy goes back into the object it was taken from.
 		const sheets = structuredClone(snapshot.sheets).map((copy, i) => {
 			const target = snapshot.objects[i];
-			if (!target) return copy;
-			const into = target as unknown as Record<string, unknown>;
-			for (const key of Object.keys(into)) delete into[key];
-			return Object.assign(target, copy);
+			return target ? restoreSheet(target, copy) : copy;
 		});
 		workbook.sheets.length = 0;
 		workbook.sheets.push(...sheets);
@@ -305,10 +309,7 @@ export function restoreSnapshot(workbook: Workbook, snapshot: Snapshot): void {
 		return;
 	}
 	if (snapshot.kind === 'sheet') {
-		const data = structuredClone(snapshot.data) as unknown as Record<string, unknown>;
-		const target = sheet as unknown as Record<string, unknown>;
-		for (const key of Object.keys(target)) if (!(key in data)) delete target[key];
-		Object.assign(target, data);
+		restoreSheet(sheet, structuredClone(snapshot.data));
 		return;
 	}
 	for (const range of snapshot.ranges) {
