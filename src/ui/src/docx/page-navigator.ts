@@ -149,16 +149,33 @@ export class PageNavigator {
 		this.list.replaceChildren();
 	}
 
+	/**
+	 * A new layout (every edit makes one): the thumbnails already in the rail are kept and pointed at the new sheets, and each
+	 * one already drawn swaps its old picture for the new one in one step. Emptying the rail and drawing it again from the
+	 * observer, a frame later, made every thumbnail blink while someone typed.
+	 */
 	private rebuild(version: number): void {
-		this.clear();
 		this.built = version;
-		this.thumbs = this.host.pages().map((source, index) => this.createThumb(source, index));
-		this.list.replaceChildren(...this.thumbs.map((thumb) => thumb.option));
+		const pages = this.host.pages();
+		const previous = this.thumbs;
+		this.thumbs = pages.map((source, index) => {
+			const kept = previous[index];
+			if (!kept) return this.createThumb(source, index);
+			this.retarget(kept, source);
+			return kept;
+		});
+		for (const gone of previous.slice(pages.length)) this.observer?.unobserve(gone.option);
+		if (previous.length !== this.thumbs.length) {
+			this.list.replaceChildren(...this.thumbs.map((thumb) => thumb.option));
+			// Options that are new to the rail have no selection or tab stop yet.
+			this.marked = 0;
+		}
+		for (const thumb of this.thumbs) if (thumb.sheet.firstChild) this.draw(thumb, true);
 		if (typeof IntersectionObserver === 'undefined') {
 			this.thumbs.slice(0, EAGER_LIMIT).forEach((thumb) => this.draw(thumb));
 			return;
 		}
-		this.observer = new IntersectionObserver(
+		this.observer ??= new IntersectionObserver(
 			(entries) => {
 				for (const entry of entries) {
 					const thumb = this.thumbs.find((item) => item.option === entry.target);
@@ -169,7 +186,16 @@ export class PageNavigator {
 			},
 			{ root: this.list, rootMargin: '300px 0px' },
 		);
-		for (const thumb of this.thumbs) this.observer.observe(thumb.option);
+		for (const thumb of this.thumbs.slice(previous.length)) this.observer.observe(thumb.option);
+	}
+
+	/** The thumbnail now shows `source` (a sheet of the new layout), sized to it. */
+	private retarget(thumb: Thumb, source: HTMLElement): void {
+		const width = parseFloat(source.style.width) || DEFAULT_PAGE.width;
+		const height = parseFloat(source.style.height) || DEFAULT_PAGE.height;
+		thumb.source = source;
+		thumb.scale = THUMBNAIL_WIDTH / width;
+		thumb.sheet.style.height = `${Math.round(height * thumb.scale)}px`;
 	}
 
 	private createThumb(source: HTMLElement, index: number): Thumb {
@@ -194,8 +220,9 @@ export class PageNavigator {
 		return { option, sheet, source, scale };
 	}
 
-	private draw({ sheet, source, scale }: Thumb): void {
-		if (sheet.firstChild) return;
+	/** Draw the thumbnail's page; `replace`: swap a picture already drawn for the current one (never blank in between). */
+	private draw({ sheet, source, scale }: Thumb, replace = false): void {
+		if (sheet.firstChild && !replace) return;
 		const clone =
 			this.host.pageSnapshot?.(Number(source.dataset.pageIndex)) ??
 			(source.cloneNode(true) as HTMLElement);
