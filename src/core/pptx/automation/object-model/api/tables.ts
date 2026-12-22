@@ -1,5 +1,6 @@
 /** Tables and their cells. */
-import type { PptxTableCell, TextStyle } from '../../../index';
+import type { CellBorderEdge, PptxTableCell, TextStyle } from '../../../index';
+import { CELL_LINE_KEYS } from '../../../index';
 import {
 	applyTableCellsTextStyle,
 	type TableCellTextStyleUpdate,
@@ -7,12 +8,10 @@ import {
 import { setCellText } from '../../../editor/render/table-cell-edit';
 import { pixelsToPoints, pointsToPixels } from '../../tools/point-units';
 import {
-	CELL_LINE_KEYS,
 	CELL_MARGIN_KEYS,
 	setCellBorder,
 	setCellMargin,
 	tableCellAt,
-	type CellBorderEdge,
 	type CellBorderInput,
 	type CellMarginSide,
 } from '../../tools/table-cell-format';
@@ -71,10 +70,7 @@ export class TableCellBorder extends ClientObject {
 					const { color } = lineOf(model);
 					return color === undefined ? null : shownColor(color);
 				},
-				set: (model, value) => {
-					const color = colorValue(value);
-					border(model, { color, ...(lineOf(model).width ? {} : { weight: 1 }) });
-				},
+				set: (model, value) => border(model, { color: colorValue(value) }),
 			},
 			dashStyle: {
 				get: (model) => {
@@ -266,8 +262,11 @@ export class Table extends ClientObject {
 			rowCount: { get: ({ element }) => element.tableData.rows.length },
 			columnCount: { get: ({ element }) => element.tableData.columnWidths.length },
 			values: {
-				get: ({ element }) =>
-					element.tableData.rows.map((row) => row.cells.map((cell) => cell.text)),
+				get: ({ element }, transaction) => {
+					const { rows } = element.tableData;
+					transaction.countValue(rows.reduce((cells, row) => cells + row.cells.length, 0));
+					return rows.map((row) => row.cells.map((cell) => cell.text));
+				},
 			},
 		},
 	};

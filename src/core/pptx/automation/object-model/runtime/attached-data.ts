@@ -4,6 +4,7 @@ import type JSZip from 'jszip';
 import {
 	parseCustomXml,
 	readCustomXmlParts,
+	replaceCustomXmlPart,
 	type OwnedCustomXmlPart,
 } from '../../../../opc/custom-xml-parts';
 import { createOfficeGuid } from '../../../../crypto/uuid';
@@ -164,7 +165,9 @@ export class AttachedData {
 		for (const entry of list.removed) await removeOwnerCustomXml(zip, part, saved(entry));
 		for (const entry of list.entries) {
 			if (!entry.item) await addOwnerCustomXml(zip, part, entry.xml, entry.id);
-			else if (list.changed.has(entry)) zip.file(saved(entry).part, entry.xml);
+			// One another owner uses too becomes a copy, under the id the script knows it by.
+			else if (list.changed.has(entry))
+				await replaceCustomXmlPart(zip, part, saved(entry), entry.xml, entry.item.storeId);
 		}
 	}
 }

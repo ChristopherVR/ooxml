@@ -69,7 +69,7 @@ export async function insertSlides(
 
 	const mastersBefore = mastersOf(await transaction.deck());
 	const imported = await importSlidePackage(bytes, source, { slideIndices, insertAt: target + 1 });
-	transaction.replaceBytes(imported.bytes);
+	transaction.insertedSlides(imported.bytes, target + 1, slideIndices.length);
 	transaction.markChanged();
 	if (options.formatting === 'UseDestinationTheme')
 		await useDestinationTheme(transaction, target, slideIndices.length, mastersBefore);

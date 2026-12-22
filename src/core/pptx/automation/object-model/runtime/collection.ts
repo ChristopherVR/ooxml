@@ -56,7 +56,7 @@ function itemById<T extends ClientObject>(
 	return queueItem<unknown, unknown, T>(object, itemType<T>(object), name, [id], {
 		pick: async (model, [value], transaction) => {
 			const wanted = textValue(value);
-			const key = collection.keyOf ? collection.keyOf(wanted) : wanted;
+			const key = collection.keyOf ? await collection.keyOf(wanted, transaction) : wanted;
 			return (await collection.keys(model, transaction)).includes(key) ? key : null;
 		},
 		find: (model, key, transaction) => collection.find(model, key, transaction),

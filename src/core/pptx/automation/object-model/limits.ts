@@ -4,11 +4,17 @@ export interface ObjectModelLimits {
 	operations: number;
 	/** Characters of one string argument. */
 	textLength: number;
-	/** Characters of all string arguments of one batch. */
+	/** Characters of all string arguments of one batch, apart from Base64 presentations. */
 	batchTextLength: number;
 	/** Characters of a Base64 presentation passed to `insertSlidesFromBase64`. */
 	packageLength: number;
-	/** Property values read by one batch. */
+	/** Characters of all Base64 presentations of one batch. */
+	batchPackageLength: number;
+	/** Table cells one batch creates. */
+	createdCells: number;
+	/** Times one batch saves the working file, as reading the id of a new slide does. */
+	saves: number;
+	/** Property values read by one batch; each cell of a table's `values` is one. */
 	loadedValues: number;
 	/** `context.sync()` calls of one `run`. */
 	syncs: number;
@@ -21,6 +27,9 @@ export const DEFAULT_OBJECT_MODEL_LIMITS: Readonly<ObjectModelLimits> = {
 	textLength: 1_000_000,
 	batchTextLength: 10_000_000,
 	packageLength: 70_000_000,
+	batchPackageLength: 140_000_000,
+	createdCells: 100_000,
+	saves: 500,
 	loadedValues: 500_000,
 	syncs: 1_000,
 	undoSteps: 20,

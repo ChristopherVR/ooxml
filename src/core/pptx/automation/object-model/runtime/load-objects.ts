@@ -38,9 +38,8 @@ export async function loadInto(
 	const members = state.members as unknown as ObjectMembers<unknown>;
 	const named = Object.keys(tree).filter((name) => name !== '$all');
 	const all = named.length === 0 || '$all' in tree;
-	const properties = all
-		? Object.keys(members.properties)
-		: named.filter((name) => Object.hasOwn(members.properties, name));
+	// In the order the object lists them, not the script's: reading an id may save the deck.
+	const properties = Object.keys(members.properties).filter((name) => all || name in tree);
 	for (const name of properties) {
 		transaction.countValue();
 		const value = await members.properties[name]?.get(model, transaction);

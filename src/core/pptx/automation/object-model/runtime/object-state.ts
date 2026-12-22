@@ -2,6 +2,7 @@
 import { PowerPointApiError, invalid, notFound } from '../errors';
 import type { ClientObject } from './client-object';
 import type { DeckTransaction } from './deck-transaction';
+import type { TextKind } from './request-queue';
 import type {
 	ClientContext,
 	ClientObjectClass,
@@ -81,9 +82,9 @@ export function snapshot(
 	state: ObjectState,
 	label: string,
 	value: unknown,
-	limit?: number,
+	kind?: TextKind,
 ): unknown {
-	if (typeof value === 'string') state.context.queue.countText(label, value, limit);
+	if (typeof value === 'string') state.context.queue.countText(label, value, kind);
 	if (!value || typeof value !== 'object') {
 		if (typeof value === 'function' || typeof value === 'symbol')
 			throw PowerPointApiError.at(label, invalid('Expected a plain value'));

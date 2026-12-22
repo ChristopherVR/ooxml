@@ -124,7 +124,7 @@ export abstract class ClientObject {
 		const label = shorten(`${state.label}.load(${argumentText(properties)})`);
 		let tree: LoadTree;
 		try {
-			tree = loadTree(properties);
+			tree = loadTree(snapshot(state, label, properties));
 			checkTree(state.members, tree, state.label);
 		} catch (error) {
 			throw PowerPointApiError.at(label, error);

@@ -28,6 +28,7 @@ import {
 import { plainText, replaceSpan } from '../model/text-ranges';
 import type { DataOwner } from '../runtime/attached-data';
 import { ClientObject } from '../runtime/client-object';
+import type { DeckTransaction } from '../runtime/deck-transaction';
 import { queueCall, queueItem, queueResult } from '../runtime/calls';
 import type { ObjectMembers, PropertyMember } from '../runtime/object-types';
 import type { ClientResult } from '../runtime/client-result';
@@ -284,12 +285,13 @@ export class ShapeCollection extends ClientCollection<Shape> {
 	}
 
 	addTable(rowCount: number, columnCount: number, options?: TableAddOptions): Shape {
-		return addShape(this, 'addTable', [rowCount, columnCount, options], (args) => {
+		return addShape(this, 'addTable', [rowCount, columnCount, options], (args, transaction) => {
 			const [rows, columns] = [args[0], args[1]].map(
 				(count) => indexValue(typeof count === 'number' ? count - 1 : count, MAX_TABLE_SIDE) + 1,
 			) as [number, number];
 			if (rows * columns > MAX_TABLE_CELLS)
 				throw invalid(`A table may have ${MAX_TABLE_CELLS} cells`);
+			transaction.countCreatedCells(rows * columns);
 			const options = optionsOf(args[2], [...PLACE, 'values']);
 			const cells = tableValues(options['values'], rows, columns);
 			const element = createTableElement(
@@ -305,12 +307,12 @@ const addShape = (
 	shapes: ShapeCollection,
 	call: string,
 	args: readonly unknown[],
-	create: (args: unknown[]) => { element: PptxElement; name: string },
+	create: (args: unknown[], transaction: DeckTransaction) => { element: PptxElement; name: string },
 ) =>
 	queueItem<ShapeOwner, string, Shape>(shapes, Shape, call, args, {
 		pick: async (owner, values, transaction) => {
 			await transaction.edit();
-			const { element, name } = create(values);
+			const { element, name } = create(values, transaction);
 			return insertShape(
 				owner,
 				element,

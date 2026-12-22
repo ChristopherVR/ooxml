@@ -4,10 +4,11 @@ import { ClientResult } from './client-result';
 import type { ClientObject } from './client-object';
 import type { DeckTransaction } from './deck-transaction';
 import { callText, createItem, hasState, modelOf, snapshot, stateOf } from './object-state';
+import type { TextKind } from './request-queue';
 import type { Awaitable, ClientObjectClass, CollectionMembers } from './object-types';
 
 /** An argument of a method: plain data copied, objects of this context kept. */
-function takeArguments(object: object, label: string, args: readonly unknown[], limit?: number) {
+function takeArguments(object: object, label: string, args: readonly unknown[], kind?: TextKind) {
 	const state = stateOf(object);
 	return args.map((value) => {
 		if (value && typeof value === 'object' && hasState(value)) {
@@ -15,7 +16,7 @@ function takeArguments(object: object, label: string, args: readonly unknown[], 
 				throw PowerPointApiError.at(label, invalid('The object belongs to another context'));
 			return value;
 		}
-		return snapshot(state, label, value, limit);
+		return snapshot(state, label, value, kind);
 	});
 }
 
@@ -38,8 +39,7 @@ export function queueCall<M>(
 ): void {
 	const state = stateOf(object);
 	const label = callText(object, name, args);
-	const limit = options.takesFile ? state.context.queue.limits.packageLength : undefined;
-	const values = takeArguments(object, label, args, limit);
+	const values = takeArguments(object, label, args, options.takesFile ? 'package' : 'text');
 	state.context.queue.add({
 		label,
 		run: async (transaction) => {

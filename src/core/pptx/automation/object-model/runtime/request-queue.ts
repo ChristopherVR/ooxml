@@ -8,10 +8,13 @@ export interface QueuedCall {
 	run(transaction: DeckTransaction): Promise<void>;
 }
 
+/** A string argument is text, or a presentation as Base64, which has limits of its own. */
+export type TextKind = 'text' | 'package';
+
 /** The calls a script has queued since the last sync, within the limits. */
 export class RequestQueue {
 	#calls: QueuedCall[] = [];
-	#text = 0;
+	#characters = { text: 0, package: 0 };
 	#refused: PowerPointApiError | undefined;
 
 	constructor(readonly limits: ObjectModelLimits) {}
@@ -24,13 +27,16 @@ export class RequestQueue {
 	}
 
 	/** Counts a string argument of `call`. */
-	countText(call: string, value: string, limit = this.limits.textLength): void {
-		if (value.length > limit)
-			throw this.#refuse(call, `The text is longer than ${limit} characters`);
-		if (limit !== this.limits.textLength) return;
-		this.#text += value.length;
-		if (this.#text > this.limits.batchTextLength)
-			throw this.#refuse(call, `One batch may pass ${this.limits.batchTextLength} characters`);
+	countText(call: string, value: string, kind: TextKind = 'text'): void {
+		const [one, all] =
+			kind === 'text'
+				? [this.limits.textLength, this.limits.batchTextLength]
+				: [this.limits.packageLength, this.limits.batchPackageLength];
+		if (value.length > one)
+			throw this.#refuse(call, `The ${kind} is longer than ${one} characters`);
+		this.#characters[kind] += value.length;
+		if (this.#characters[kind] > all)
+			throw this.#refuse(call, `One batch may pass ${all} characters of ${kind}`);
 	}
 
 	/** Takes the queued calls. A batch that went over a limit is dropped whole, never cut short. */
@@ -38,7 +44,7 @@ export class RequestQueue {
 		const calls = this.#calls;
 		const refused = this.#refused;
 		this.#calls = [];
-		this.#text = 0;
+		this.#characters = { text: 0, package: 0 };
 		this.#refused = undefined;
 		if (refused) throw refused;
 		return calls;

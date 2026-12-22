@@ -24,8 +24,8 @@ export interface CollectionMembers<M> {
 	/** The key of every item, in order. */
 	keys(model: M, transaction: DeckTransaction): Awaitable<readonly unknown[]>;
 	find(model: M, key: unknown, transaction: DeckTransaction): unknown;
-	/** The key an id from the script stands for, when they differ. */
-	keyOf?(id: string): unknown;
+	/** The key an id from the script stands for, when they differ; undefined when there is none. */
+	keyOf?(id: string, transaction: DeckTransaction): Awaitable<unknown>;
 	missing?(id: string): PowerPointApiError;
 }
 

@@ -7,48 +7,85 @@ import { preservedOfficeExtension } from '../../../../opc/vba-edit-apply';
 import { PptxHandler } from '../../../index';
 import type { PptxData, PptxElement, PptxSlide } from '../../../index';
 import { arrayBufferOf, saveDeckBytes } from '../../execution';
-import { PRESENTATION_PART, readSlideParts, type PartOwner } from '../../package/part-owner';
+import { PRESENTATION_PART, readSlideParts, type SlidePart } from '../../package/part-owner';
 import { PowerPointApiError } from '../errors';
 import type { ObjectModelLimits } from '../limits';
 import { AttachedData, type DataOwner, type OwnerLookup } from './attached-data';
+import type { SessionIds } from './session-ids';
 import { nextShapeId, repairShapeIds, shapeIdsIn } from './shape-ids';
 
 interface LoadedDeck {
 	data: PptxData;
 	attached: AttachedData;
-	/** Slides by their key: `p:sldId/@id`, or a provisional one until the slide is saved. */
+	/** Slides by the key the session gave them. One the batch added gets its key when it is named. */
 	keys: Map<PptxSlide, string>;
-	/** The next free shape id of each slide, layout or master a call has looked into. */
-	nextShapeIds: Map<string, number>;
+	/** `p:sldId/@id` of the slides the file has, by their key. */
+	ids: ReadonlyMap<string, string>;
+	/** The slides, layouts and masters whose shapes a call has looked into. */
+	prepared: Set<string>;
 	/** Shapes got ids the file does not have yet. */
 	repaired: boolean;
 }
 
-const isProvisional = (key: string) => key.startsWith('new-');
+/** Slides without an id of their own cannot be told apart by a script, nor be saved safely. */
+function checkSlideIds(parts: readonly SlidePart[], slides: number): void {
+	const ids = new Set(parts.map(({ id }) => id));
+	if (parts.length !== slides || ids.size !== slides || ids.has(''))
+		throw new PowerPointApiError(
+			'InvalidOperation',
+			'The presentation lists slides twice, without an id or that it does not have',
+		);
+}
+
+const limitExceeded = (message: string) => new PowerPointApiError('LimitExceeded', message);
+
+/** Finds the part of an owner among the slides of a file and their keys. */
+function ownerLookup(slideKeys: readonly string[], parts: readonly SlidePart[]): OwnerLookup {
+	const partByKey = new Map(slideKeys.map((key, index) => [key, parts[index]?.part]));
+	return ({ kind, key, shapeId }) => {
+		const part =
+			kind === 'presentation' ? PRESENTATION_PART : kind === 'part' ? key : partByKey.get(key);
+		return part === undefined ? undefined : { part, shapeId };
+	};
+}
 
 export class DeckTransaction {
 	readonly #original: Uint8Array;
 	#bytes: Uint8Array;
 	#deck: LoadedDeck | undefined;
+	#slideKeys: readonly string[] | undefined;
+	#firstKeys: readonly string[] | undefined;
 	#edited = false;
 	#changed = false;
 	#loadedValues = 0;
-	#provisional = 0;
+	#createdCells = 0;
+	#saves = 0;
 	/** Where ids were repaired; once each, as a kind of shape may not keep its id. */
 	readonly #repairedParts = new Set<string>();
-	/** Provisional slide keys and the ids their slides were saved with. */
-	readonly aliases: Map<string, string>;
 	readonly #deliveries: (() => void)[] = [];
 	readonly #rollbacks: (() => void)[] = [];
 
+	/** `slideKeys` are those of the slides of `bytes`, in order, when a batch has read it before. */
 	constructor(
 		bytes: Uint8Array,
-		aliases: ReadonlyMap<string, string>,
+		slideKeys: readonly string[] | undefined,
+		private readonly ids: SessionIds,
 		private readonly limits: ObjectModelLimits,
 	) {
 		this.#original = bytes;
 		this.#bytes = bytes;
-		this.aliases = new Map(aliases);
+		this.#slideKeys = slideKeys;
+		this.#firstKeys = slideKeys;
+	}
+
+	/** The keys of the slides the batch started from; undefined when it did not look. */
+	get firstKeys(): readonly string[] | undefined {
+		return this.#firstKeys;
+	}
+
+	/** The keys of the slides in the file as it is now. */
+	get slideKeys(): readonly string[] | undefined {
+		return this.#slideKeys;
 	}
 
 	/** Runs once the whole batch has succeeded: hands results to the script's objects. */
@@ -69,12 +106,16 @@ export class DeckTransaction {
 		for (const run of this.#rollbacks.reverse()) run();
 	}
 
-	countValue(): void {
-		if (++this.#loadedValues > this.limits.loadedValues)
-			throw new PowerPointApiError(
-				'LimitExceeded',
-				`One batch may read ${this.limits.loadedValues} values`,
-			);
+	countValue(count = 1): void {
+		this.#loadedValues += count;
+		if (this.#loadedValues > this.limits.loadedValues)
+			throw limitExceeded(`One batch may read ${this.limits.loadedValues} values`);
+	}
+
+	countCreatedCells(count: number): void {
+		this.#createdCells += count;
+		if (this.#createdCells > this.limits.createdCells)
+			throw limitExceeded(`One batch may create ${this.limits.createdCells} table cells`);
 	}
 
 	async deck(): Promise<PptxData> {
@@ -100,31 +141,20 @@ export class DeckTransaction {
 			handler.dispose();
 		}
 		const parts = await readSlideParts(zip);
-		const idByPart = new Map(parts.map(({ id, part }) => [part, id]));
-		const keys = new Map(
-			data.slides.map((slide, index) => [
-				slide,
-				idByPart.get(slide.id) ?? parts[index]?.id ?? slide.id,
-			]),
-		);
-		const partByKey = new Map(parts.map(({ id, part }) => [id, part]));
-		const attached = new AttachedData(zip, (owner) => this.#locate(owner, partByKey));
-		this.#deck = { data, attached, keys, nextShapeIds: new Map(), repaired: false };
+		checkSlideIds(parts, data.slides.length);
+		const slideKeys = this.#slideKeys ?? parts.map(() => this.ids.nextSlideKey());
+		if (slideKeys.length !== parts.length) throw new Error('The save did not keep every slide');
+		this.#slideKeys = slideKeys;
+		this.#firstKeys ??= slideKeys;
+		this.#deck = {
+			data,
+			attached: new AttachedData(zip, ownerLookup(slideKeys, parts)),
+			keys: new Map(data.slides.map((slide, index) => [slide, slideKeys[index]!])),
+			ids: new Map(parts.map(({ id }, index) => [slideKeys[index]!, id])),
+			prepared: new Set(),
+			repaired: false,
+		};
 		return this.#deck;
-	}
-
-	#resolve(key: string): string {
-		return this.aliases.get(key) ?? key;
-	}
-
-	#locate(owner: DataOwner, partByKey: ReadonlyMap<string, string>): PartOwner | undefined {
-		const part =
-			owner.kind === 'presentation'
-				? PRESENTATION_PART
-				: owner.kind === 'part'
-					? owner.key
-					: partByKey.get(this.#resolve(owner.key));
-		return part === undefined ? undefined : { part, shapeId: owner.shapeId };
 	}
 
 	/** Tags and custom XML. Shapes that share an id are told apart in the file first. */
@@ -146,13 +176,15 @@ export class DeckTransaction {
 	/** Readies the shapes of a slide, layout or master for being named by id. */
 	async prepareShapes({ kind, key }: DataOwner, elements: readonly PptxElement[]): Promise<void> {
 		const deck = await this.#load();
-		const id = kind === 'slide' ? this.#resolve(key) : key;
-		if (deck.nextShapeIds.has(id)) return;
-		if (repairShapeIds(elements) && !isProvisional(id) && !this.#repairedParts.has(id)) {
-			this.#repairedParts.add(id);
+		if (deck.prepared.has(key)) return;
+		deck.prepared.add(key);
+		const repaired = repairShapeIds(elements, this.ids.firstRepairedId(key, nextShapeId(elements)));
+		const saved = kind !== 'slide' || deck.ids.has(key);
+		if (repaired && saved && !this.#repairedParts.has(key)) {
+			this.#repairedParts.add(key);
 			deck.repaired = true;
 		}
-		deck.nextShapeIds.set(id, nextShapeId(elements));
+		this.ids.reserveShapeIds(key, nextShapeId(elements));
 	}
 
 	/** Lets go of the data attached to shapes that are being deleted. */
@@ -161,21 +193,21 @@ export class DeckTransaction {
 		for (const shapeId of shapeIdsIn(elements)) attached.forgetTags({ ...owner, shapeId });
 	}
 
-	/** An id for a new shape. One a deleted shape had is not given again within a batch. */
+	/** An id for a new shape, which no shape of the owner had before in this session. */
 	async newShapeId(owner: DataOwner, elements: readonly PptxElement[]): Promise<number> {
 		await this.prepareShapes(owner, elements);
-		const { nextShapeIds } = await this.#load();
-		const key = owner.kind === 'slide' ? this.#resolve(owner.key) : owner.key;
-		const id = Math.max(nextShapeIds.get(key) ?? 0, nextShapeId(elements));
-		nextShapeIds.set(key, id + 1);
-		return id;
+		return this.ids.takeShapeId(owner.key, nextShapeId(elements));
 	}
 
+	/** The name a slide keeps for the whole session, whatever happens to its id, part or place. */
 	async slideKey(slide: PptxSlide): Promise<string> {
-		const { keys } = await this.#load();
+		return this.#keyOf(await this.#load(), slide);
+	}
+
+	#keyOf({ keys }: LoadedDeck, slide: PptxSlide): string {
 		let key = keys.get(slide);
 		if (key === undefined) {
-			key = `new-${this.aliases.size}-${++this.#provisional}`;
+			key = this.ids.nextSlideKey();
 			keys.set(slide, key);
 		}
 		return key;
@@ -183,21 +215,30 @@ export class DeckTransaction {
 
 	async slideByKey(key: string): Promise<PptxSlide | undefined> {
 		const { data, keys } = await this.#load();
-		const id = this.#resolve(key);
-		return data.slides.find((slide) => keys.get(slide) === id);
+		return data.slides.find((slide) => keys.get(slide) === key);
 	}
 
 	/** The id a script sees. A slide the batch added gets its id by being saved. */
 	async slideId(slide: PptxSlide): Promise<string> {
 		const key = await this.slideKey(slide);
-		if (isProvisional(key) && !this.aliases.has(key)) await this.flush();
-		return this.#resolve(key);
+		if (!(await this.#load()).ids.has(key)) await this.flush();
+		const id = (await this.#load()).ids.get(key);
+		if (id === undefined) throw new Error('The save did not keep every slide');
+		return id;
+	}
+
+	/** The key of the slide with that id in the presentation as it is now. */
+	async slideKeyOfId(id: string): Promise<string | undefined> {
+		const { data, keys, ids } = await this.#load();
+		return data.slides.map((slide) => keys.get(slide)).find((key) => key && ids.get(key) === id);
 	}
 
 	/** The working file with every change so far, as the start of the rest of the batch. */
 	async flush(): Promise<Uint8Array> {
 		const deck = this.#deck;
 		if (!deck || !(this.#edited || deck.attached.dirty)) return this.#bytes;
+		if (++this.#saves > this.limits.saves)
+			throw limitExceeded(`One batch may save its changes ${this.limits.saves} times`);
 		let bytes = this.#edited
 			? await saveDeckBytes({ pptxData: deck.data }, this.#bytes)
 			: this.#bytes;
@@ -205,22 +246,25 @@ export class DeckTransaction {
 		const parts = await readSlideParts(zip);
 		if (parts.length !== deck.data.slides.length)
 			throw new Error('The save did not keep every slide');
-		deck.data.slides.forEach((slide, index) => {
-			const key = deck.keys.get(slide);
-			const id = parts[index]?.id;
-			if (key !== undefined && isProvisional(key) && id !== undefined) this.aliases.set(key, id);
-		});
+		const slideKeys = deck.data.slides.map((slide) => this.#keyOf(deck, slide));
 		if (deck.attached.dirty) {
-			const partByKey = new Map(parts.map(({ id, part }) => [id, part]));
-			const lookup: OwnerLookup = (owner) => this.#locate(owner, partByKey);
-			await deck.attached.writeTo(zip, lookup);
+			await deck.attached.writeTo(zip, ownerLookup(slideKeys, parts));
 			bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 		}
 		this.replaceBytes(bytes);
+		this.#slideKeys = slideKeys;
 		return bytes;
 	}
 
-	/** Goes on with another file, such as one that slides were copied into. */
+	/** Goes on with a file that slides were copied into: `count` of them, from position `at`. */
+	insertedSlides(bytes: Uint8Array, at: number, count: number): void {
+		const added = Array.from({ length: count }, () => this.ids.nextSlideKey());
+		const keys = this.#slideKeys;
+		this.#slideKeys = keys && [...keys.slice(0, at), ...added, ...keys.slice(at)];
+		this.replaceBytes(bytes);
+	}
+
+	/** Goes on with another file that has the same slides. */
 	replaceBytes(bytes: Uint8Array): void {
 		this.#bytes = bytes;
 		this.#deck = undefined;

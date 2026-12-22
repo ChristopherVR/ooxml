@@ -231,7 +231,8 @@ export class SlideCollection extends ClientCollection<Slide> {
 			keys: async (transaction) =>
 				Promise.all((await transaction.deck()).slides.map((slide) => transaction.slideKey(slide))),
 			find: (transaction, key) => transaction.slideByKey(String(key)),
-			keyOf: (id) => (/^\d{1,10}(?:#\d*)?$/u.test(id) ? slideNumberOf(id) : id),
+			keyOf: (id, transaction) =>
+				/^\d{1,10}(?:#\d*)?$/u.test(id) ? transaction.slideKeyOfId(slideNumberOf(id)) : undefined,
 			missing: (id) =>
 				new PowerPointApiError('SlideNotFound', `There is no slide "${id.slice(0, 100)}"`),
 		},

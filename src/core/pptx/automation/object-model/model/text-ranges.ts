@@ -77,12 +77,16 @@ function withoutParagraph(segment: TextSegment): TextSegment {
 	return next;
 }
 
+/** A run that stands for something else than its text, which may be empty. */
+const isObject = ({ fieldType, fieldGuid, equationXml }: TextSegment) =>
+	Boolean(fieldType || fieldGuid || equationXml);
+
 /** The segments with a boundary at `offset`. */
 function splitAt(segments: readonly TextSegment[], offset: number): TextSegment[] {
 	return piecesOf(segments).flatMap(({ segment, kind, start, end }) => {
 		if (kind !== 'text' || offset <= start || offset >= end) return [segment];
-		if (segment.fieldType || segment.fieldGuid || segment.equationXml)
-			throw invalid('The range splits a field or an equation');
+		if (isObject(segment) || segment.rubyText)
+			throw invalid('The range splits a field, an equation or text with a phonetic guide');
 		return [
 			{ ...segment, text: segment.text.slice(0, offset - start) },
 			{ ...withoutParagraph(segment), text: segment.text.slice(offset - start) },
@@ -111,11 +115,19 @@ function typedParagraphs(text: string, donor: TextSegment | undefined): TextSegm
 export function replaceSpan(element: PptxElementWithText, span: Span, text: string): void {
 	const segments = splitAt(splitAt(segmentsOf(element), span.start), span.end);
 	const pieces = piecesOf(segments);
+	const everything = span.start === 0 && span.end >= (pieces.at(-1)?.end ?? 0);
 	const before: Piece[] = [];
 	const replaced: Piece[] = [];
 	const after: Piece[] = [];
 	for (const piece of pieces) {
-		const goes = piece.kind === 'text' || (piece.kind !== 'marker' && piece.end > piece.start);
+		// An empty field at an end of the span is beside it, not in it.
+		const beside =
+			!everything &&
+			piece.end === piece.start &&
+			isObject(piece.segment) &&
+			(piece.start === span.start || piece.end === span.end);
+		const goes =
+			piece.kind === 'text' ? !beside : piece.kind !== 'marker' && piece.end > piece.start;
 		if (goes && within(piece, span)) replaced.push(piece);
 		else if (piece.end <= span.start) before.push(piece);
 		// The marker of a paragraph that is joined to the one before goes with its break.

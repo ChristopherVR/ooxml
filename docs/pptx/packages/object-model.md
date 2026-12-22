@@ -67,7 +67,7 @@ Selection, events, images and exports, hyperlinks, groups, bindings, backgrounds
 
 ## Untrusted scripts
 
-The object model never evaluates code and makes no network requests. Running a script is up to the host: use a sandbox for code you do not trust. The object model bounds what a script can ask for, by default 10,000 calls and 10 million characters per sync, 1,000 syncs per run and 20 undo steps. Pass `limits` to `PresentationSession` to change them. A batch over a limit is dropped as a whole.
+The object model never evaluates code and makes no network requests. Running a script is up to the host: use a sandbox for code you do not trust. The object model bounds what a script can ask for, by default 10,000 calls, 10 million characters of text, 140 million characters of Base64 presentations, 100,000 created table cells and 500,000 values read per sync, 1,000 syncs per run and 20 undo steps. A presentation that lists two slides with the same id is refused. Pass `limits` to `PresentationSession` to change them. A batch over a limit is dropped as a whole.
 
 An edit that would change macros, custom ribbons or a signed file is refused.
 

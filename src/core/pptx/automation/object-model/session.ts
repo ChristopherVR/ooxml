@@ -4,10 +4,12 @@ import { DEFAULT_OBJECT_MODEL_LIMITS, type ObjectModelLimits } from './limits';
 import { createRequestContext, type RequestContext } from './request-context';
 import { DeckTransaction } from './runtime/deck-transaction';
 import type { QueuedCall } from './runtime/request-queue';
+import { SessionIds } from './runtime/session-ids';
 
 interface Snapshot {
 	bytes: Uint8Array;
-	aliases: ReadonlyMap<string, string>;
+	/** What the session calls the slides, in order, once a batch has read the file. */
+	slideKeys?: readonly string[] | undefined;
 }
 
 export interface PresentationSessionOptions {
@@ -17,6 +19,7 @@ export interface PresentationSessionOptions {
 
 export class PresentationSession {
 	readonly limits: ObjectModelLimits;
+	readonly #ids = new SessionIds();
 	#current: Snapshot;
 	#undo: Snapshot[] = [];
 	#redo: Snapshot[] = [];
@@ -24,7 +27,7 @@ export class PresentationSession {
 
 	constructor(bytes: Uint8Array, options: PresentationSessionOptions = {}) {
 		this.limits = { ...DEFAULT_OBJECT_MODEL_LIMITS, ...options.limits };
-		this.#current = { bytes: new Uint8Array(bytes), aliases: new Map() };
+		this.#current = { bytes: new Uint8Array(bytes) };
 	}
 
 	/** The presentation as it is now. */
@@ -74,7 +77,7 @@ export class PresentationSession {
 
 	async #runBatch(calls: readonly QueuedCall[]): Promise<void> {
 		const start = this.#current;
-		const transaction = new DeckTransaction(start.bytes, start.aliases, this.limits);
+		const transaction = new DeckTransaction(start.bytes, start.slideKeys, this.#ids, this.limits);
 		let bytes: Uint8Array | undefined;
 		let label = 'context.sync()';
 		try {
@@ -98,8 +101,8 @@ export class PresentationSession {
 			if (this.#undo.length > this.limits.undoSteps) this.#undo.shift();
 			this.#redo = [];
 		}
-		// Reading can give a new slide its lasting id too, so the aliases are kept either way.
-		this.#current = { bytes: bytes ?? start.bytes, aliases: transaction.aliases };
+		start.slideKeys ??= transaction.firstKeys;
+		if (bytes) this.#current = { bytes, slideKeys: transaction.slideKeys };
 		transaction.succeed();
 	}
 }

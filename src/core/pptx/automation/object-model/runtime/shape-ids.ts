@@ -28,14 +28,16 @@ export function nextShapeId(elements: readonly PptxElement[]): number {
 
 /**
  * Gives every element an id of its own, since ids are how a script names shapes: a missing one, or
- * one another shape already has, becomes the next free one. True when something changed.
+ * one another shape already has, becomes a free one from `first` on. True when something changed.
  */
-export function repairShapeIds(elements: readonly PptxElement[]): boolean {
+export function repairShapeIds(elements: readonly PptxElement[], first: number): boolean {
+	const used = new Set(shapeIdsIn(elements));
 	const seen = new Set<string>();
-	let next = nextShapeId(elements);
+	let next = first;
 	let changed = false;
 	for (const element of deep(elements)) {
 		if (element.shapeId === undefined || seen.has(element.shapeId)) {
+			while (used.has(String(next))) next++;
 			element.shapeId = String(next++);
 			changed = true;
 		}

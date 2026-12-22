@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { CELL_LINE_KEYS } from '../../../index';
 import type { PptxTableData, ShapePptxElement, TablePptxElement } from '../../../index';
 import { setShapeAdjustments, shapeAdjustments } from '../../tools/adjustment-tools';
 import { pixelsToPoints, pointsToPixels } from '../../tools/point-units';
@@ -65,6 +66,21 @@ describe('table cell borders and margins', () => {
 		expect(cell?.style?.borderTopDashSegments).toBeUndefined();
 		expect(cell?.style?.borderDiagUpWidth).toBeUndefined();
 		expect(() => setCellBorder(data, 0, 0, 'diagonalUp', { dash: 'dash' })).toThrow('no dash');
+	});
+
+	it('draws a removed line again from a weight or a colour alone', () => {
+		const data = grid(1, 1);
+		for (const edge of ['top', 'diagonalDown'] as const) {
+			for (const line of [{ weight: 3 }, { color: '#FF0000' }]) {
+				setCellBorder(data, 0, 0, edge, { none: true });
+				setCellBorder(data, 0, 0, edge, line);
+				const keys = CELL_LINE_KEYS[edge];
+				expect(data.rows[0]?.cells[0]?.style).toMatchObject({
+					[keys.width]: pointsToPixels(line.weight ?? 1),
+					[keys.color]: line.color ?? '#000000',
+				});
+			}
+		}
 	});
 
 	it('sets margins in points and returns one to the default', () => {
