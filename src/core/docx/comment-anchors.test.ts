@@ -361,7 +361,7 @@ describe('comment anchors at character precision', () => {
 		const loaded = await loadDocx(
 			await docx(
 				`<w:p>${run('before')}</w:p>${start(0)}<w:tbl><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>` +
-					`<w:tr>${cell('a')}${end(0)}<w:tc><w:p>${run('b')}${reference}</w:p></w:tc></w:tr>` +
+					`<w:tr>${cell('a')}<w:commentRangeEnd w:id="0"/><w:tc><w:p>${run('b')}${reference}</w:p></w:tc></w:tr>` +
 					`<w:tr>${cell('c')}${cell('d')}</w:tr></w:tbl><w:p>${run('after')}</w:p>`,
 			),
 		);

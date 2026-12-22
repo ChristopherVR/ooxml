@@ -197,6 +197,37 @@ function addedOrRemoved(
 	return [region];
 }
 
+/** The ids of a table's cells: those of the first paragraph of each. */
+const cellIds = (table: Block): string[] =>
+	table.type === 'table'
+		? table.rows.flatMap((row) => row.map((cell) => cell.paragraphs[0]?.id ?? ''))
+		: [];
+
+/**
+ * Whether the edit takes a row or cell out of a table with an edge of a comment or bookmark. The
+ * edge moves beside what is left, which can depend on where the other edge is and end in another
+ * block: the writer needs the whole body for that.
+ */
+function movesRangeEdges(
+	source: string,
+	index: BodyIndex,
+	blocks: readonly Block[],
+	base: readonly Block[],
+	regions: readonly BlockRegion[],
+): boolean {
+	return regions.some(({ model, base: [from, to] }) => {
+		const written = new Map(blocks.slice(...model).map((block) => [block.id, block]));
+		return base.slice(from, to).some((before, at) => {
+			const table = written.get(before.id);
+			if (before.type !== 'table' || !table) return false;
+			const kept = new Set(cellIds(table));
+			if (cellIds(before).every((id) => kept.has(id))) return false;
+			const { start, end } = index.spans[from + at]!;
+			return /comment(?:Range|Reference)|bookmark(?:Start|End)/.test(source.slice(start, end));
+		});
+	});
+}
+
 export type SpliceWrite = (
 	document: XmlDocument,
 	model: DocumentModel,
@@ -284,6 +315,7 @@ export function spliceBody(
 	const source = binding.sourceXml;
 	if (source.includes(SENTINEL)) return undefined;
 	const base = binding.base.blocks;
+	if (movesRangeEdges(source, index, model.blocks, base, regions)) return undefined;
 	const childOf = (block: number) => index.children[index.blocks[block]!]!;
 	const section = index.children[index.section]!;
 	// Each region of changed blocks, with the markup between it and its unchanged neighbours.
