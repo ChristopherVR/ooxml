@@ -32,6 +32,17 @@ export interface CameraPresetConfig {
  */
 export const DEFAULT_CUSTOM_REF_PX = 800;
 
+/**
+ * The camera of each preset. (Comments stay out of the table: the build ships those inside it.)
+ *
+ * No `isometric*` preset has a `perspectiveRefPx`: COM-measured real PowerPoint output shows a true
+ * parallelogram (parallel projection, not perspective) for these, see `visual-3d-camera`'s module
+ * doc comment.
+ *
+ * The `legacy*` names are pre-2007 WordArt/AutoShape 3-D cameras. Schema-legal but not exposed in
+ * the modern "3-D Rotation" gallery; they only surface via files round-tripped from legacy Office
+ * or hand-authored XML.
+ */
 export const CAMERA_PRESET_MAP: Record<string, CameraPresetConfig> = {
 	orthographicFront: { rotateX: 0, rotateY: 0, rotateZ: 0 },
 	perspectiveFront: { perspectiveRefPx: 1000, rotateX: 0, rotateY: 0, rotateZ: 0 },
@@ -77,9 +88,6 @@ export const CAMERA_PRESET_MAP: Record<string, CameraPresetConfig> = {
 	},
 	perspectiveRelaxed: { perspectiveRefPx: 1200, rotateX: 10, rotateY: 0, rotateZ: 0 },
 	perspectiveRelaxedModerately: { perspectiveRefPx: 1400, rotateX: 5, rotateY: 0, rotateZ: 0 },
-	// No `perspectiveRefPx` on any isometric* preset: COM-measured real
-	// PowerPoint output shows a true parallelogram (parallel projection, not
-	// perspective) for these, see `visual-3d-camera`'s module doc comment.
 	isometricLeftDown: { rotateX: -35, rotateY: 45, rotateZ: 0 },
 	isometricRightUp: { rotateX: -35, rotateY: -45, rotateZ: 0 },
 	isometricLeftUp: { rotateX: 35, rotateY: 45, rotateZ: 0 },
@@ -108,9 +116,6 @@ export const CAMERA_PRESET_MAP: Record<string, CameraPresetConfig> = {
 	obliqueBottomLeft: { perspectiveRefPx: 900, rotateX: 20, rotateY: 20, rotateZ: 0 },
 	obliqueBottom: { perspectiveRefPx: 900, rotateX: 25, rotateY: 0, rotateZ: 0 },
 	obliqueBottomRight: { perspectiveRefPx: 900, rotateX: 20, rotateY: -20, rotateZ: 0 },
-	// Pre-2007 (legacy) WordArt/AutoShape 3-D camera names. Schema-legal but not
-	// exposed in the modern "3-D Rotation" gallery; they only surface via files
-	// round-tripped from legacy Office or hand-authored XML.
 	legacyObliqueTopLeft: { perspectiveRefPx: 900, rotateX: -20, rotateY: 20, rotateZ: 0 },
 	legacyObliqueTop: { perspectiveRefPx: 900, rotateX: -25, rotateY: 0, rotateZ: 0 },
 	legacyObliqueTopRight: { perspectiveRefPx: 900, rotateX: -20, rotateY: -20, rotateZ: 0 },

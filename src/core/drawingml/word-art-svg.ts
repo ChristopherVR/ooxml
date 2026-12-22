@@ -54,6 +54,7 @@ export function renderWordArtSvg(options: WordArtSvgOptions): string {
 	const { gradient, fill, outline, size } = layout;
 	const gradientId = `${id}-gradient`;
 	const svg = createSvg();
+	// `data-word-art-envelope` is what `word-art-envelope.ts` in ooxml-ui needs to bend the letters.
 	setSvgAttributes(svg, {
 		x,
 		y,
@@ -61,7 +62,6 @@ export function renderWordArtSvg(options: WordArtSvgOptions): string {
 		height,
 		viewBox: `0 0 ${width} ${height}`,
 		'data-word-art-transform': layout.preset ?? 'textNoShape',
-		// What the glyph envelope (`word-art-envelope.ts` in ooxml-ui) needs to bend this text itself.
 		...(layout.preset && {
 			'data-word-art-envelope': JSON.stringify({ warp: options.style.warp, insets, fontPx, wrap }),
 		}),

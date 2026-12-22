@@ -57,7 +57,6 @@ export function getPatternTile(
 	};
 
 	switch (preset) {
-		// ── Percentage fills ──────────────────────────────────────────────
 		case 'pct5':
 			return svg(s, s, bgRect(s, s) + rect(0, 0, 1, 1, fg));
 		case 'pct10':
@@ -119,7 +118,6 @@ export function getPatternTile(
 		case 'pct90':
 			return svg(s, s, rect(0, 0, s, s, fg) + rect(0, 0, 1, 1, bg));
 
-		// ── Horizontal lines ─────────────────────────────────────────────
 		case 'horz':
 			return svg(s, s, bgRect(s, s) + rect(0, 3, s, 2, fg));
 		case 'ltHorz':
@@ -131,7 +129,6 @@ export function getPatternTile(
 		case 'wdHorz':
 			return svg(s, 12, bgRect(s, 12) + rect(0, 0, s, 2, fg));
 
-		// ── Vertical lines ───────────────────────────────────────────────
 		case 'vert':
 			return svg(s, s, bgRect(s, s) + rect(3, 0, 2, s, fg));
 		case 'ltVert':
@@ -143,17 +140,14 @@ export function getPatternTile(
 		case 'wdVert':
 			return svg(12, s, bgRect(12, s) + rect(0, 0, 2, s, fg));
 
-		// ── Dash lines ───────────────────────────────────────────────────
 		case 'dashHorz':
 			return svg(s, 4, bgRect(s, 4) + rect(0, 0, 4, 1, fg));
 		case 'dashVert':
 			return svg(4, s, bgRect(4, s) + rect(0, 0, 1, 4, fg));
 
-		// ── Cross / grid ─────────────────────────────────────────────────
 		case 'cross':
 			return svg(s, s, bgRect(s, s) + rect(3, 0, 2, s, fg) + rect(0, 3, s, 2, fg));
 
-		// ── Diagonal lines (down) ────────────────────────────────────────
 		case 'dnDiag':
 			return svg(
 				s,
@@ -179,7 +173,6 @@ export function getPatternTile(
 		case 'dashDnDiag':
 			return svg(s, s, bgRect(s, s) + line(0, 0, s, s, fg, 1, ' stroke-dasharray="4,4"'));
 
-		// ── Diagonal lines (up) ──────────────────────────────────────────
 		case 'upDiag':
 			return svg(
 				s,
@@ -219,7 +212,6 @@ export function getPatternTile(
 		case 'dashUpDiag':
 			return svg(s, s, bgRect(s, s) + line(0, s, s, 0, fg, 1, ' stroke-dasharray="4,4"'));
 
-		// ── Diagonal cross ───────────────────────────────────────────────
 		case 'diagCross':
 			return svg(
 				s,
@@ -233,13 +225,11 @@ export function getPatternTile(
 					line(s, s, s * 2, 0, fg, 1),
 			);
 
-		// ── Checkerboard ─────────────────────────────────────────────────
 		case 'smCheck':
 			return svg(4, 4, bgRect(4, 4) + rect(0, 0, 2, 2, fg) + rect(2, 2, 2, 2, fg));
 		case 'lgCheck':
 			return svg(s, s, bgRect(s, s) + rect(0, 0, 4, 4, fg) + rect(4, 4, 4, 4, fg));
 
-		// ── Grids ────────────────────────────────────────────────────────
 		case 'smGrid':
 			return svg(s, s, bgRect(s, s) + rect(0, 0, s, 1, fg) + rect(0, 0, 1, s, fg));
 		case 'lgGrid':
@@ -257,7 +247,6 @@ export function getPatternTile(
 					rect(0, 0, 0.5, s, fg),
 			);
 
-		// ── Confetti ─────────────────────────────────────────────────────
 		case 'smConfetti':
 			return svg(
 				s,
@@ -283,7 +272,6 @@ export function getPatternTile(
 					rect(6, 5, 2, 2, fg),
 			);
 
-		// ── Brick ────────────────────────────────────────────────────────
 		case 'horzBrick':
 			return svg(
 				s,
@@ -301,7 +289,6 @@ export function getPatternTile(
 				bgRect(s, s) + line(0, 4, 4, 0, fg, 1) + line(4, s, s, 4, fg, 1) + line(0, s, s, 0, fg, 1),
 			);
 
-		// ── Diamond ──────────────────────────────────────────────────────
 		case 'solidDmnd':
 			return svg(s, s, `${bgRect(s, s)}<polygon points="4,0 8,4 4,8 0,4" fill="${fg}"/>`);
 		case 'openDmnd':
@@ -326,7 +313,6 @@ export function getPatternTile(
 					circle(4, 4, 0.75, fg),
 			);
 
-		// ── Plaid ────────────────────────────────────────────────────────
 		case 'plaid':
 			return svg(
 				s,
@@ -339,13 +325,11 @@ export function getPatternTile(
 					rect(2, 0, 1, s, fg),
 			);
 
-		// ── Sphere ───────────────────────────────────────────────────────
 		case 'sphere': {
 			const defs = `<defs><radialGradient id="sph" cx="35%" cy="35%" r="60%"><stop offset="0%" stop-color="${bg}" stop-opacity="0.8"/><stop offset="100%" stop-color="${fg}" stop-opacity="1"/></radialGradient></defs>`;
 			return svg(s, s, `${bgRect(s, s)}${defs}<circle cx="4" cy="4" r="3.5" fill="url(#sph)"/>`);
 		}
 
-		// ── Weave ────────────────────────────────────────────────────────
 		case 'weave':
 			return svg(
 				s,
@@ -359,7 +343,6 @@ export function getPatternTile(
 					line(0, 4, 4, s, fg, 1.5),
 			);
 
-		// ── Divot ────────────────────────────────────────────────────────
 		case 'divot':
 			return svg(
 				s,
@@ -371,7 +354,6 @@ export function getPatternTile(
 					line(5, 6, 7, 6, fg, 1),
 			);
 
-		// ── Shingle ──────────────────────────────────────────────────────
 		case 'shingle':
 			return svg(
 				s,
@@ -379,7 +361,6 @@ export function getPatternTile(
 				bgRect(s, s) + line(0, 0, s, s, fg, 1) + line(0, s, 4, 4, fg, 1) + rect(0, 7, s, 1, fg),
 			);
 
-		// ── Wave ─────────────────────────────────────────────────────────
 		case 'wave':
 			return svg(
 				s,
@@ -387,7 +368,6 @@ export function getPatternTile(
 				`${bgRect(s, s)}<path d="M0,2 Q2,0 4,2 Q6,4 8,2" stroke="${fg}" stroke-width="1" fill="none"/><path d="M0,6 Q2,4 4,6 Q6,8 8,6" stroke="${fg}" stroke-width="1" fill="none"/>`,
 			);
 
-		// ── Trellis ──────────────────────────────────────────────────────
 		case 'trellis':
 			return svg(
 				4,
@@ -399,7 +379,6 @@ export function getPatternTile(
 					rect(2, 0, 1, 4, fg),
 			);
 
-		// ── ZigZag ───────────────────────────────────────────────────────
 		case 'zigZag':
 			return svg(
 				s,
