@@ -17,6 +17,7 @@ import {
 } from 'ooxml-core/docx/ui';
 import { imageNodeSpec } from 'ooxml-core/docx/ui';
 import { controlFromData, markSpecs } from 'ooxml-core/docx/ui';
+import { nestedPreviewDom } from './nested-preview-dom';
 import { equationNodeSpec } from './equation-schema';
 import type { ContentControl } from 'ooxml-core/docx';
 
@@ -430,22 +431,7 @@ export const schema = new Schema({
 			atom: true,
 			selectable: false,
 			attrs: { rowsJson: { default: '[]' } },
-			toDOM: (node): DOMOutputSpec => {
-				let rows: { text: string }[][] = [];
-				try {
-					rows = JSON.parse(String(node.attrs.rowsJson));
-				} catch {
-					rows = [];
-				}
-				const body: DOMOutputSpec = [
-					'tbody',
-					...rows.map((row): DOMOutputSpec => [
-						'tr',
-						...row.map((cell): DOMOutputSpec => ['td', cell.text]),
-					]),
-				];
-				return ['table', { class: 'dve-nested-preview', contenteditable: 'false' }, body];
-			},
+			toDOM: (node) => nestedPreviewDom(String(node.attrs.rowsJson)),
 		},
 	},
 	marks: markSpecs,
