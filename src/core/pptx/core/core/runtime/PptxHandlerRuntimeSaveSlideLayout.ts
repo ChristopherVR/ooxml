@@ -21,9 +21,8 @@
 
 import { XmlObject } from '../../types';
 import type { PptxSlideLayout, PptxSlideMaster } from '../../types';
-import { masterPartLoadedBackground } from './master-part-background-cache';
+import { writeMasterPartBackground } from './master-part-background-cache';
 import {
-	applyBackgroundColorToCSld,
 	applyClrMapOverrideToLayoutRoot,
 	applyHeaderFooterFlagsToNode,
 } from './master-save-helpers';
@@ -103,11 +102,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// background carries no `p:bg` at all, which is what the loaded record
 		// says, so an untouched layout is left without one.
 		const cSld = (root['p:cSld'] || {}) as XmlObject;
-		applyBackgroundColorToCSld(
-			cSld,
-			layout.backgroundColor,
-			masterPartLoadedBackground(this, layout.path),
-		);
+		writeMasterPartBackground(this, layout, cSld);
 		if (layout.name !== undefined) {
 			if (layout.name.length > 0) {
 				cSld['@_name'] = layout.name;

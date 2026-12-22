@@ -16,8 +16,13 @@
  * {@link module:master-part-element-signature}, which protects the shape tree
  * the same way and for the same reason.
  */
+import type { XmlObject } from '../../types';
+import { applyBackgroundColorToCSld } from './master-save-helpers';
 
 const backgroundsByRuntime = new WeakMap<object, Map<string, string>>();
+
+/** The authored `p:bg` of each part an edit replaced (`undefined`: it had none). */
+const authoredByRuntime = new WeakMap<object, Map<string, unknown>>();
 
 /** Case- and `#`-insensitive comparison key for a background colour. */
 function backgroundKey(color: string | undefined): string {
@@ -61,6 +66,48 @@ export function masterPartBackgroundEdited(
 	if (part.backgroundColor === undefined) {
 		return false;
 	}
+	if (authoredByRuntime.get(runtime)?.has(part.path)) {
+		return true;
+	}
 	const loaded = masterPartLoadedBackground(runtime, part.path);
 	return loaded === undefined || loaded !== backgroundKey(part.backgroundColor);
+}
+
+/** Keep the authored `p:bg` of a part whose colour is about to be replaced. */
+function keepAuthoredBackground(runtime: object, partPath: string, cSld: XmlObject): void {
+	let byPart = authoredByRuntime.get(runtime);
+	if (!byPart) {
+		byPart = new Map();
+		authoredByRuntime.set(runtime, byPart);
+	}
+	if (!byPart.has(partPath)) byPart.set(partPath, cSld['p:bg']);
+}
+
+/**
+ * Write a part's background colour. The loaded colour puts the authored `p:bg` back if an earlier
+ * save replaced it: an undone edit must not stay in the file, nor cost the part its theme link.
+ */
+export function writeMasterPartBackground(
+	runtime: object,
+	part: { path: string; backgroundColor?: string | undefined },
+	cSld: XmlObject,
+): void {
+	const loaded = masterPartLoadedBackground(runtime, part.path);
+	const authored = authoredByRuntime.get(runtime);
+	if (loaded !== undefined && loaded === backgroundKey(part.backgroundColor)) {
+		if (!authored?.has(part.path)) return;
+		const background = authored.get(part.path);
+		authored.delete(part.path);
+		delete cSld['p:bg'];
+		if (background !== undefined) {
+			// `p:bg` comes first in `p:cSld`.
+			const rest = { ...cSld };
+			for (const key of Object.keys(cSld)) delete cSld[key];
+			Object.assign(cSld, { 'p:bg': background }, rest);
+		}
+		return;
+	}
+	if (part.backgroundColor === undefined) return;
+	keepAuthoredBackground(runtime, part.path, cSld);
+	applyBackgroundColorToCSld(cSld, part.backgroundColor, loaded);
 }

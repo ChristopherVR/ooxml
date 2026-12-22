@@ -40,9 +40,8 @@ import { writeTagCollections } from '../../utils/tag-package';
 import type { PptxHandlerSaveOptions, PptxSaveFormat } from '../types';
 import {
 	masterPartBackgroundEdited,
-	masterPartLoadedBackground,
+	writeMasterPartBackground,
 } from './master-part-background-cache';
-import { applyBackgroundColorToCSld } from './master-save-helpers';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveDataSerialization';
 import { applySmartArtColorTransform } from './smartart-colors-builder';
 import { buildFabricatedDrawingXml } from './smartart-fabrication-drawing';
@@ -499,7 +498,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * {@link applyHandoutMasterChanges}, each unconditionally flattening
 	 * whatever `<p:bg>` the part carried into a literal solid fill whenever the
 	 * model held a colour, which it always does after a load. Both now go
-	 * through {@link applyBackgroundColorToCSld} with the loaded colour, so an
+	 * through {@link writeMasterPartBackground} with the loaded colour, so an
 	 * untouched part is not rewritten at all.
 	 */
 	protected async applyNotesMasterChanges(notesMaster: PptxNotesMaster | undefined): Promise<void> {
@@ -523,11 +522,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 
 			const cSld = (root['p:cSld'] || {}) as XmlObject;
-			applyBackgroundColorToCSld(
-				cSld,
-				notesMaster.backgroundColor,
-				masterPartLoadedBackground(this, notesMaster.path),
-			);
+			writeMasterPartBackground(this, notesMaster, cSld);
 
 			root['p:cSld'] = cSld;
 			data['p:notesMaster'] = root;
@@ -564,11 +559,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 
 			const cSld = (root['p:cSld'] || {}) as XmlObject;
-			applyBackgroundColorToCSld(
-				cSld,
-				handoutMaster.backgroundColor,
-				masterPartLoadedBackground(this, handoutMaster.path),
-			);
+			writeMasterPartBackground(this, handoutMaster, cSld);
 
 			root['p:cSld'] = cSld;
 			data['p:handoutMaster'] = root;

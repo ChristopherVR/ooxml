@@ -107,3 +107,11 @@ export function masterPartElementsChanged(
 	}
 	return loaded !== masterPartElementSignature(elements);
 }
+
+/**
+ * `partPath` no longer holds the shapes it was loaded with: every later save writes the shapes it
+ * is given, also when an undo brought back the loaded ones.
+ */
+export function forgetMasterPartElementSignature(runtime: object, partPath: string): void {
+	signaturesByRuntime.get(runtime)?.delete(partPath);
+}

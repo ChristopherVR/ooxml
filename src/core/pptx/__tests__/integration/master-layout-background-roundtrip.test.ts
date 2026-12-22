@@ -109,6 +109,31 @@ describe('slide master and layout background round-trip', () => {
 		);
 	});
 
+	it('writes the loaded master and layout again when a saved edit is undone', async () => {
+		const { handler, data } = await loadGeneratedDeck();
+		const loaded = structuredClone(data.slideMasters!);
+		const [master] = structuredClone(loaded);
+		master!.backgroundColor = '#ff0000';
+		master!.layouts![0]!.backgroundColor = '#123456';
+		const title = master!.elements!.find((element) => element.type !== 'group')!;
+		const x = title.x;
+		title.x = x + 40;
+		const edited = await handler.save(data.slides, { slideMasters: [master!] });
+
+		const undone = await handler.save(data.slides, { slideMasters: loaded });
+		const bg = backgroundOf(await partXml(undone, master!.path));
+		expect(bg).toContain('<p:bgRef');
+		expect(backgroundOf(await partXml(undone, master!.layouts![0]!.path))).toBe('');
+		const positionIn = async (bytes: Uint8Array) => {
+			const reopened = await new PptxHandler().load(
+				bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+			);
+			return reopened.slideMasters![0]!.elements!.find(({ id }) => id === title.id)!.x;
+		};
+		expect(await positionIn(edited)).toBeCloseTo(x + 40, 0);
+		expect(await positionIn(undone)).toBeCloseTo(x, 0);
+	});
+
 	it('leaves an unedited layout with no `p:bg` at all, as PowerPoint does', async () => {
 		const { handler, data } = await loadGeneratedDeck();
 		const master = data.slideMasters![0];

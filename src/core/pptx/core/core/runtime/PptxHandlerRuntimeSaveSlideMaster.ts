@@ -32,12 +32,8 @@ import { XmlObject } from '../../types';
 import type { PptxSlideMaster } from '../../types';
 import { applyMasterTextStyles } from '../../utils/master-text-style-writer';
 import { COLOR_MAP_ALIAS_KEYS, DEFAULT_COLOR_MAP } from '../../utils/theme-override-utils';
-import { masterPartLoadedBackground } from './master-part-background-cache';
-import {
-	applyHeaderFooterFlagsToNode,
-	applyBackgroundColorToCSld,
-	withLeadingBackground,
-} from './master-save-helpers';
+import { writeMasterPartBackground } from './master-part-background-cache';
+import { applyHeaderFooterFlagsToNode, withLeadingBackground } from './master-save-helpers';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveTheme';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -73,11 +69,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// colour goes with it so a `p:bgRef` the loader merely flattened for
 		// painting is not overwritten with a literal fill on every save.
 		const cSld = (root['p:cSld'] || {}) as XmlObject;
-		applyBackgroundColorToCSld(
-			cSld,
-			master.backgroundColor,
-			masterPartLoadedBackground(this, master.path),
-		);
+		writeMasterPartBackground(this, master, cSld);
 		if (master.name !== undefined) {
 			const trimmed = master.name.trim();
 			if (trimmed.length > 0) {

@@ -12,7 +12,10 @@ import { PptxSlideRelationshipRegistry, PptxShapeIdValidator } from '../builders
 import type { IPptxSlideRelationshipRegistry, PptxSaveState } from '../builders';
 import type { PptxSaveConstants } from '../factories';
 import { getAuxiliaryMasterUnparsedNodes } from './auxiliary-master-node-cache';
-import { masterPartElementsChanged } from './master-part-element-signature';
+import {
+	forgetMasterPartElementSignature,
+	masterPartElementsChanged,
+} from './master-part-element-signature';
 import type { MasterPartRootTag } from './master-part-tags';
 import type { SaveSlideContext, SlideShapeCollectors } from './PptxHandlerRuntimeSaveElementWriter';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveSlideLayout';
@@ -101,6 +104,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			constants,
 			slidePaths,
 		);
+		forgetMasterPartElementSignature(this, partPath);
 	}
 
 	/** Rewrite a master/layout shape tree from its typed element collection. */
