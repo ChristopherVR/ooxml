@@ -131,15 +131,58 @@ const paragraphsOf = (blocks: readonly CommentBlock[]): CommentItem[][] =>
 	);
 const textOf = (item: CommentItem): string => ('text' in item ? item.text : '');
 
+const MAX_SHOWN = 20_000;
+const MAX_DEPTH = 8;
+
+/** Whether `value`, which another editor may have written, is content the pane can draw. */
+function isCommentContent(value: unknown): value is readonly CommentBlock[] {
+	let left = MAX_SHOWN;
+	const list = (items: unknown, accepts: (item: Record<string, unknown>) => boolean): boolean =>
+		Array.isArray(items) &&
+		(left -= items.length) >= 0 &&
+		items.every((item) => item !== null && typeof item === 'object' && accepts(item));
+	const optional = (own: unknown, type: 'string') => own === undefined || typeof own === type;
+	const isItem = (item: Record<string, unknown>): boolean => {
+		if (!('picture' in item)) return typeof item.text === 'string';
+		const picture = item.picture as Record<string, unknown> | null;
+		return (
+			picture !== null &&
+			typeof picture === 'object' &&
+			Number.isFinite(picture.widthPx) &&
+			Number.isFinite(picture.heightPx) &&
+			[picture.partName, picture.contentType, picture.altText].every((own) =>
+				optional(own, 'string'),
+			)
+		);
+	};
+	const isList = (blocks: unknown, depth: number): boolean =>
+		list(blocks, (block) => {
+			if (block.kind === 'paragraph') return list(block.items, isItem);
+			return (
+				block.kind === 'table' &&
+				depth < MAX_DEPTH &&
+				list(
+					block.rows,
+					(row) =>
+						Array.isArray(row) &&
+						(left -= row.length) >= 0 &&
+						row.every((cell) => isList(cell, depth + 1)),
+				)
+			);
+		});
+	return isList(value, 0);
+}
+
 /**
  * The content read with a comment, with the comment's text as it is now. Undefined when the two
- * cannot be matched: the plain text is shown then.
+ * cannot be matched, or when a co-author's editor wrote it in another shape: the plain text is
+ * shown then.
  */
 export function shownCommentContent(
 	comment: Comment,
 	blocks: readonly CommentBlock[] | undefined,
 ): readonly CommentBlock[] | undefined {
-	if (!blocks) return undefined;
+	if (!isCommentContent(blocks)) return undefined;
 	const items = paragraphsOf(blocks);
 	const texts = items.map((own) => own.map(textOf).join(''));
 	if (texts.join('\n') === comment.text) return blocks;

@@ -4,10 +4,10 @@ import type { OfficeUiCommentsPane } from '../comments/comments-pane';
 import { createCommentsPanel } from './comments-panel';
 
 const line = (text: string) => ({ kind: 'paragraph' as const, items: [{ text }] });
-const panelOf = (comments: Comment[]) => {
+const panelOf = (comments: Comment[], content?: unknown) => {
 	const model = {
 		comments,
-		commentContent: {
+		commentContent: content ?? {
 			'0': [
 				{
 					kind: 'paragraph',
@@ -48,6 +48,21 @@ it('shows the pictures and tables of a comment, also in a pasted copy', () => {
 		{ kind: 'table', rows: [[[line('b')]]] },
 	];
 	expect(pane.threads.map((thread) => thread.comments[0]!.content)).toEqual([shown, shown]);
+});
+
+it.each([
+	{},
+	[null],
+	[{ kind: 'paragraph', items: {} }],
+	[{ kind: 'paragraph', items: [{ picture: null }] }],
+	[{ kind: 'paragraph', items: [{ picture: { widthPx: '1', heightPx: 1 } }] }],
+	[{ kind: 'table', rows: [{}] }],
+	[{ kind: 'table', rows: [[{}]] }],
+])('shows the text of a comment whose content another editor wrote wrongly: %j', (content) => {
+	const pane = panelOf([rich], { '0': content });
+	const [comment] = pane.threads[0]!.comments;
+	expect(comment!.text).toBe('a\nb');
+	expect(comment!.content).toBeUndefined();
 });
 
 it('says why paragraphs cannot be joined', () => {
