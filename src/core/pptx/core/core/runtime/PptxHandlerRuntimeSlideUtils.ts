@@ -2,6 +2,7 @@ import { XmlObject, TextSegment, PptxElement } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
 import { stripParentDirSegments } from '../../utils/strip-parent-dir-segments';
 import { xmlAttr, xmlAttrBool, xmlChild } from '../../utils/xml-access';
+import { notesContentKey } from '../builders/PptxSlideNotesPartUpdater';
 import { selectNotesBodyShapes } from './notes-body-shapes';
 import { paragraphContentEntries } from './paragraph-sibling-order';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeBackgroundParsing';
@@ -466,9 +467,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				: undefined;
 
 		const merged = notesChunks.join('\n').trim();
+		const notes = merged.length > 0 ? merged : undefined;
+		const notesSegments = allSegments.length > 0 ? allSegments : undefined;
+		this.readNotesParts.set(notesXml, notesContentKey({ notes, notesSegments }));
 		return {
-			notes: merged.length > 0 ? merged : undefined,
-			notesSegments: allSegments.length > 0 ? allSegments : undefined,
+			notes,
+			notesSegments,
 			notesShapes: parsedShapes.length > 0 ? parsedShapes : undefined,
 			notesShowMasterShapes,
 			notesClrMapOverride,

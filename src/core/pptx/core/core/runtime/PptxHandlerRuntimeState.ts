@@ -150,6 +150,8 @@ export class PptxHandlerRuntime {
 	protected savedSlideFingerprints: Map<string, string> = new Map();
 	/** Per slide part, every shape id a save found there: what is missing now was removed. */
 	protected slideShapeIds: Map<string, Set<string>> = new Map();
+	/** What each notes part reads as (`notesContentKey`), by the part's XML. */
+	protected readNotesParts: Map<string, string> = new Map();
 
 	/**
 	 * `chartData` as parsed or last serialized into the current ZIP,

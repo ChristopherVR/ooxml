@@ -39,7 +39,8 @@ export function facetEquals(a: unknown, b: unknown): boolean {
 	return canonicalJson(a) === canonicalJson(b);
 }
 
-function canonicalJson(value: unknown): string {
+/** JSON that does not depend on key order; `undefined` members are left out. */
+export function canonicalJson(value: unknown): string {
 	if (Array.isArray(value)) {
 		return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
 	}

@@ -482,6 +482,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			slide,
 			relationshipRegistry: slideRelationshipRegistry,
 			slideNotesRelationshipType: constants.slideNotesRelationshipType,
+			readNotesParts: this.readNotesParts,
 			zip: this.zip,
 			parser: this.parser,
 			xmlBuilder: this.builder,

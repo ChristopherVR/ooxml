@@ -4,8 +4,17 @@ import type JSZip from 'jszip';
 import type { CompatibilityWarningInput } from '../../services';
 import type { PptxSlide, XmlObject } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
+import { canonicalJson } from '../runtime/table-style-xml-helpers';
 import { PptxSlideRelationshipRegistry } from './PptxSlideRelationshipRegistry';
 import type { IPptxSlideRelationshipRegistry } from './PptxSlideRelationshipRegistry';
+
+/** The speaker notes of a slide as text to compare: what the notes part is written from. */
+export function notesContentKey({
+	notes,
+	notesSegments,
+}: Pick<PptxSlide, 'notes' | 'notesSegments'>): string {
+	return canonicalJson([notes ?? '', notesSegments ?? []]);
+}
 
 export interface PptxSlideNotesPartUpdaterInput {
 	slide: PptxSlide;
@@ -14,6 +23,8 @@ export interface PptxSlideNotesPartUpdaterInput {
 	zip: JSZip;
 	parser: XMLParser;
 	xmlBuilder: XMLBuilder;
+	/** What each notes part reads as ({@link notesContentKey}), by the part's XML. */
+	readNotesParts: Map<string, string>;
 	resolvePartPath: (slidePath: string, relationshipTarget: string) => string;
 	updateNotesXmlText: (
 		notesXmlObject: XmlObject,
@@ -60,6 +71,13 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 			return;
 		}
 
+		// Notes nobody edited stay as they are: rewriting them drops what the editor does not
+		// model (an equation, for one) because something else on the slide changed.
+		const key = notesContentKey(init.slide);
+		if (init.readNotesParts.get(notesXml) === key) {
+			return;
+		}
+
 		const notesXmlObject = init.parser.parse(notesXml) as XmlObject;
 		const relsPath = partRelsPath(notesPath);
 		const relsXml = await init.zip.file(relsPath)?.async('string');
@@ -80,7 +98,9 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 			return;
 		}
 
-		init.zip.file(notesPath, init.xmlBuilder.build(notesXmlObject));
+		const written = String(init.xmlBuilder.build(notesXmlObject));
+		init.zip.file(notesPath, written);
+		init.readNotesParts.set(written, key);
 		if (relationships.length > known) {
 			init.zip.file(relsPath, this.buildRelationships(init, relationships));
 		}

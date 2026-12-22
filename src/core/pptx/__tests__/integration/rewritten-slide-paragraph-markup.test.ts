@@ -100,13 +100,47 @@ describe('rewritten slide paragraph markup', () => {
 	});
 });
 
+const NOTES_DECK = 'Slide_Animations_Speaker_comments_8_Slides_2_7_MB_c8f64d1a03.pptx';
+
 describe('rewritten notes paragraph markup', () => {
+	it('leaves notes nobody edited alone when their slide is written, an equation included', async () => {
+		const notes = 'ppt/notesSlides/notesSlide1.xml';
+		const equation =
+			'<a:p><a14:m xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main"><m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>x=1</m:t></m:r></m:oMath></a14:m></a:p>';
+		const { source, saved } = await roundTrip(NOTES_DECK, {
+			patchParts: {
+				[notes]: (xml) => {
+					const body = xml.indexOf('type="body"');
+					const end = xml.indexOf('</p:txBody>', body);
+					return `${xml.slice(0, end)}${equation}${xml.slice(end)}`;
+				},
+			},
+			mutate: (data) => {
+				markAllDirty(data);
+				for (const element of data.slides.flatMap((slide) => slide.elements)) element.x += 1;
+			},
+		});
+		const before = await source.file(notes)!.async('string');
+		expect(before).toContain('<m:oMath');
+		expect(await saved.file(notes)!.async('string')).toBe(before);
+	});
+
 	it('keeps an empty <a:endParaRPr/> and writes <a:pPr> before the runs', async () => {
 		const notes = 'ppt/notesSlides/notesSlide1.xml';
-		const { source, saved } = await roundTrip(
-			'Slide_Animations_Speaker_comments_8_Slides_2_7_MB_c8f64d1a03.pptx',
-			{ mutate: (data) => markAllDirty(data) },
-		);
+		const { source, saved } = await roundTrip(NOTES_DECK, {
+			mutate: (data) => {
+				markAllDirty(data);
+				for (const slide of data.slides) {
+					// Only edited notes are written again.
+					const segments = structuredClone(slide.notesSegments ?? []);
+					const run = segments.find(({ isParagraphBreak, text }) => !isParagraphBreak && text);
+					if (!run) continue;
+					run.text = `Edited ${run.text}`;
+					slide.notesSegments = segments;
+					slide.notes = `Edited ${slide.notes}`;
+				}
+			},
+		});
 		const before = await source.file(notes)!.async('string');
 		const after = await saved.file(notes)!.async('string');
 		expect(before).toContain('<a:endParaRPr/>');
