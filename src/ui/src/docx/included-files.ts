@@ -42,7 +42,7 @@ export type WordFieldFileSource = (
 /** The most different files one update asks for, and their size together. */
 const MAX_FILES = 64;
 const MAX_TOTAL_BYTES = 64 * 1024 * 1024;
-/** The most paragraphs and runs one update reads from its files and puts in, together. */
+/** The most content one update reads from its files and puts in, together (`contentSize`). */
 const MAX_TOTAL_RUNS = 400_000;
 
 /** Why a field keeps its result: no file, a limit of the update, or a place that cannot hold it. */
@@ -282,7 +282,9 @@ export async function loadIncludedFiles(
 	const loaded: Loaded[] = [];
 	let bytesLeft = MAX_TOTAL_BYTES;
 	let runsLeft = maxRuns;
+	let spent = false;
 	const spend = (size: number) => {
+		spent ||= size > runsLeft;
 		if (size > runsLeft) throw new LimitError();
 		runsLeft -= size;
 	};
@@ -304,7 +306,8 @@ export async function loadIncludedFiles(
 		const key = `${include.kind}:${include.file}`;
 		let opened = files.get(key);
 		if (!opened) {
-			if (files.size >= MAX_FILES) throw new LimitError();
+			// Reading a file costs more than its size tells, so none is opened past the budget.
+			if (spent || files.size >= MAX_FILES) throw new LimitError();
 			files.set(key, (opened = read(include)));
 		}
 		return opened;
@@ -402,12 +405,9 @@ function putText(
 	if (container !== $to.node(-1) || holdsSectionEnd(tr.doc, from, to, $to.parent, model))
 		return false;
 	// The markers' paragraphs take the first and the last paragraph of the content.
-	const paragraph = () =>
-		schema.nodes.paragraph!.create({
-			id: `inc${Date.now().toString(36)}-edge${serial++}`,
-		});
-	if (!nodes[0]!.isTextblock) nodes.unshift(paragraph());
-	if (!nodes.at(-1)!.isTextblock) nodes.push(paragraph());
+	if (!nodes[0]!.isTextblock)
+		nodes.unshift(startParagraph($from.parent, $from.parent === $to.parent));
+	if (!nodes.at(-1)!.isTextblock) nodes.push(schema.nodes.paragraph!.create());
 	const at = $from.index(-1);
 	if (nodes.some((node) => !container.canReplaceWith(at, at, node.type))) return false;
 	// A block control around the start of the field stays around everything it shows.
@@ -428,6 +428,23 @@ function putText(
 	if (placed.length > 1 || $from.parent !== $to.parent)
 		tr.setNodeMarkup($from.before(), first.type, first.attrs, first.marks);
 	return true;
+}
+
+/**
+ * The paragraph of the text before a field whose content starts with a table: the host's own
+ * (`parent`). When the field also ends in it, that end keeps the identity and what is there once.
+ */
+function startParagraph(parent: ProseMirrorNode, ends: boolean): ProseMirrorNode {
+	if (!ends) return parent.type.create(parent.attrs);
+	return parent.type.create({
+		...parent.attrs,
+		id: `inc${Date.now().toString(36)}-edge${serial++}`,
+		bookmarks: [],
+		bookmarkAnchors: null,
+		permissions: null,
+		markRevision: null,
+		markInsertion: null,
+	});
 }
 
 /** Whether a section ends in a block of `from`..`to` other than the one the field ends in. */

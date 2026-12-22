@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { includedBlocks, includeField, MAX_INCLUDED_RUNS } from './include-fields';
+import { contentSize, includedBlocks, includeField, MAX_INCLUDED_RUNS } from './include-fields';
 import { createDocument, type DocumentModel, type Paragraph, type TextRun } from './index';
 
 describe('includeField', () => {
@@ -194,6 +194,30 @@ describe('includedBlocks', () => {
 		expect(includedBlocks(model, {}, 'x-').blocks).toEqual([
 			{ type: 'paragraph', id: 'x-0', runs: [{ text: 'new' }] },
 		]);
+	});
+
+	it('keeps an equation without its bookmark', () => {
+		const omml =
+			'<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:bookmarkStart w:id="1" w:name="x"/><m:r><m:t>x</m:t></m:r><w:bookmarkEnd w:id="1"/></m:oMath>';
+		const model = source(paragraph('p', [{ text: '', equation: { omml, display: false } }]));
+		const { blocks, lost } = includedBlocks(model, {}, 'x-');
+		expect(lost).toEqual([]);
+		expect(JSON.stringify(blocks)).toContain('<m:t>x</m:t>');
+		expect(JSON.stringify(blocks)).not.toContain('bookmark');
+	});
+
+	it('counts what a run, a paragraph and a cell hold, not only how many there are', () => {
+		const long = 'x'.repeat(256_000);
+		const size = (run: TextRun, more: Partial<Paragraph> = {}) =>
+			contentSize([paragraph('p', [run], more)]);
+		expect(size({ text: 'x' })).toBe(2);
+		expect(size({ text: long })).toBeGreaterThan(1000);
+		expect(size({ text: '', equation: { omml: long, display: false } })).toBeGreaterThan(1000);
+		expect(size({ text: '', ruby: { text: long } as never })).toBeGreaterThan(1000);
+		expect(size({ text: 'x' }, { bookmarks: [long] })).toBeGreaterThan(1000);
+		const cell = paragraph('c', [{ text: long }]);
+		const table = { type: 'table', id: 't', rows: [[{ paragraphs: [cell] }]] } as const;
+		expect(contentSize([table as never])).toBeGreaterThan(1000);
 	});
 
 	it('refuses a document with too much content', () => {

@@ -40,8 +40,9 @@ result.
 
 A field is left alone when it is locked, when its file name comes from a nested field, or when it
 was saved without a result. One update asks for at most 64 files and 64 MB in total, reads each
-file once, and reads and inserts at most 400,000 paragraphs and runs together (200,000 for one
-field). Included documents open under the editor's `limits`. A message names the files of the
+file once, and reads and inserts at most 400,000 units of content together (200,000 for one
+field): a paragraph, run, table, row or cell is one, and so are each 256 characters or values it
+holds. No further file is opened once that is used up. Included documents open under the editor's `limits`. A message names the files of the
 fields that met a limit.
 
 LINK, DDE, DDEAUTO and DATABASE keep their saved result. DDE starts another program and stays

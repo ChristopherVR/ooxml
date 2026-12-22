@@ -19,6 +19,29 @@ const included = (runs: TextRun[]) => {
 
 export const cases: readonly SecurityCase[] = [
 	{
+		// Only paragraphs and runs were counted, so a file with one run of any length passed every
+		// limit, and was copied for each of the thousands of fields that named it.
+		name: 'an included run counts by its length',
+		limits: { ms: 2000, heapMb: 64 },
+		run() {
+			const refused = (run: TextRun) => {
+				try {
+					included([run]);
+					return false;
+				} catch (error) {
+					return error instanceof RangeError;
+				}
+			};
+			const long = 'x'.repeat(60_000_000);
+			return [
+				refused({ text: long }),
+				refused({ text: '', equation: { omml: long, display: false } }),
+				refused({ text: 'x' }),
+			];
+		},
+		expected: [true, true, false],
+	},
+	{
 		// INCLUDETEXT copied an equation of the other file as it was, so a field instruction or an
 		// object in its markup came to act in the host document.
 		name: 'an included equation brings no field',

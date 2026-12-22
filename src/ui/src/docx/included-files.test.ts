@@ -153,6 +153,34 @@ describe('Update Field for INCLUDETEXT', () => {
 		]);
 	});
 
+	it('keeps the look of the text before a field that shows a table', async () => {
+		const bytes = await saveDocx({
+			...createDocument(),
+			blocks: [
+				{
+					type: 'table',
+					id: 't',
+					rows: [[{ paragraphs: [{ type: 'paragraph', id: 'c', runs: [{ text: 'cell' }] }] }]],
+				},
+				{ type: 'paragraph', id: 'e', runs: [{ text: 'end' }] },
+			],
+		});
+		const base = documentOf([
+			{ text: 'Prices ' },
+			...field('INCLUDETEXT table.docx', [{ text: 'saved' }]),
+		]);
+		const heading = { ...base.blocks[0]!, align: 'center', bookmarks: ['here'] } as never;
+		const { view, text } = await update({ ...base, blocks: [heading] }, () => bytes);
+		expect(text).toMatch(/^Prices .*cell.*end$/);
+		const after = docToModel(view.state.doc, { ...base, blocks: [heading] }).blocks;
+		expect(after[0]).toMatchObject({ type: 'paragraph', align: 'center' });
+		expect(after.at(-1)).toMatchObject({ id: 'p0', align: 'center' });
+		expect(after[0]!.id).not.toBe('p0');
+		expect(after.filter((block) => 'bookmarks' in block && block.bookmarks?.length)).toHaveLength(
+			1,
+		);
+	});
+
 	it('leaves a result alone that holds the end of another section', async () => {
 		const bytes = await saveDocx(documentOf([{ text: 'new' }]));
 		const runs = field('INCLUDETEXT a.docx', [{ text: 'one' }, { text: 'two' }]);
@@ -190,6 +218,20 @@ describe('Update Field for INCLUDETEXT', () => {
 		expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toBe('new|new|3');
 		expect(source).toHaveBeenCalledOnce();
 		expect(files!.message()).toMatch(/limit.* a\.docx/);
+	});
+
+	it('charges long text for each field, and opens no file once the budget is used up', async () => {
+		// One run of 2,560 characters: a paragraph, a run and ten more.
+		const file = await saveDocx(documentOf([{ text: 'x'.repeat(2560) }]));
+		const source = vi.fn(async () => file);
+		const model = documentOf(
+			...['a', 'a', 'a', 'b'].map((name) => field(`INCLUDETEXT ${name}.docx`, [{ text: 'old' }])),
+		);
+		const { doc } = EditorState.create({ doc: modelToDoc(model) });
+		const files = await loadIncludedFiles(doc, undefined, source, model, 'en', undefined, 30);
+		// Read once and shown once; the second field finds too little left, and b is not asked for.
+		expect(source).toHaveBeenCalledOnce();
+		expect(files!.message()).toMatch(/limit.* a\.docx, b\.docx/);
 	});
 
 	it('asks for no more than 64 files', async () => {

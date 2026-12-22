@@ -3,8 +3,8 @@
 // and turns a document that is already loaded into content for another one. It opens nothing: an
 // application that wants these fields updated supplies the files (`WordFieldFileSource`).
 import { fieldTokens } from './field-instruction';
-import { cellSourceBlocks, documentParagraphs } from './cell-blocks';
-import { onlyFormula } from './equation-content';
+import { cellSourceBlocks } from './cell-blocks';
+import { includedFormula } from './equation-content';
 import type { Block, DocumentModel, Paragraph, SectionProperties, Table, TextRun } from './model';
 
 /** What an INCLUDETEXT or INCLUDEPICTURE instruction asks for. */
@@ -71,13 +71,47 @@ export type IncludeLoss = 'objects' | 'notes' | 'lists' | 'styles' | 'links' | '
 /** Whether any header (or footer) of a section holds something. */
 const shown = (slots: SectionProperties['headers']) => Object.values(slots ?? {}).some(Boolean);
 
-/** The most paragraphs and runs one INCLUDETEXT brings in. */
+/** The most content one INCLUDETEXT brings in, as `contentSize` counts it. */
 export const MAX_INCLUDED_RUNS = 200_000;
 
-/** The paragraphs and runs of `blocks`, tables included: what the limits here count. */
+/** How many characters or values count as much as one more run. */
+const UNIT = 256;
+
+/** The characters and values `value` carries, however deep. */
+function weight(value: unknown): number {
+	if (typeof value === 'string') return value.length;
+	if (typeof value !== 'object' || value === null) return 1;
+	if (ArrayBuffer.isView(value)) return value.byteLength;
+	let sum = 1;
+	if (Array.isArray(value)) for (const item of value) sum += weight(item);
+	else for (const key in value) sum += weight(value[key as keyof typeof value]);
+	return sum;
+}
+
+const units = (value: unknown) => 1 + Math.floor(weight(value) / UNIT);
+
+/**
+ * What `blocks` cost to copy, which the limits here count: one for each paragraph, run, table, row
+ * and cell, and one more for every 256 characters or values it carries, whatever they are (text, an
+ * equation's markup, stored properties).
+ */
 export function contentSize(blocks: readonly Block[]): number {
 	let size = 0;
-	for (const paragraph of documentParagraphs(blocks)) size += 1 + paragraph.runs.length;
+	for (const block of blocks) {
+		if (block.type === 'paragraph') {
+			const { runs, ...own } = block;
+			size += units(own);
+			for (const run of runs) size += units(run);
+			continue;
+		}
+		const { rows, ...own } = block;
+		size += units(own) + rows.length;
+		for (const row of rows)
+			for (const cell of row) {
+				const { paragraphs: _paragraphs, sourceBlocks: _blocks, ...rest } = cell;
+				size += units(rest) + contentSize(cellSourceBlocks(cell));
+			}
+	}
 	return size;
 }
 
@@ -172,13 +206,15 @@ export function includedBlocks(
 		if (deleted(revision)) return undefined;
 		if (fieldChar || fieldCode !== undefined) return undefined;
 		if (noteReference || commentIds?.length) lost.add('notes');
-		const foreign = image || (rest.equation && !onlyFormula(rest.equation.omml));
+		const omml = rest.equation && includedFormula(rest.equation.omml);
+		const foreign = image || (rest.equation && omml === undefined);
 		if (foreign) lost.add('objects');
 		if (noteReference || noteMark || noteSeparator || foreign) return undefined;
 		const web = link?.href !== undefined && /^(?:https?|mailto):/i.test(link.href);
 		if (link && !web) lost.add('links');
 		return {
 			...rest,
+			...(rest.equation && omml !== undefined && { equation: { ...rest.equation, omml } }),
 			...(has(target.characterStyles?.styles, style) && { style: style! }),
 			...(web && {
 				link: { href: link.href!, ...(link.tooltip !== undefined && { tooltip: link.tooltip }) },
