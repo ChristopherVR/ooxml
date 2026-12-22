@@ -637,7 +637,7 @@ The dialog is the element `office-ui-vba-user-form`, in a chunk of its own that 
 a project with a form it can run. If the chunk cannot be loaded, macros run with their forms
 unavailable and the editor shows a notice. To use the element yourself, await `loadVbaUserForm()`
 from `ooxml-ui/vba`. `registerVbaElements()` defines the other elements at once and starts that load
-without waiting for it.
+(and the one of the Basic module picker, `office-ui-vba-basic-picker`) without waiting for it.
 
 Hosts can use `form.initialize(runner, loaded, { defer: true })` to defer
 initialization on a Worker advertising `loaded.lazyUserForms`. Earlier Workers

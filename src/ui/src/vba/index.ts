@@ -9,7 +9,6 @@ import { defineVbaInputBox } from './inputbox';
 import { defineVbaMacrosDialog } from './macros-dialog';
 import { defineVbaMsgBox } from './msgbox';
 import { defineVbaTrustBar } from './trust-bar';
-import { defineVbaBasicPicker } from './basic-picker';
 import { loadVbaUserForm } from './user-form-loader';
 
 export type * from './types';
@@ -70,19 +69,22 @@ export { loadVbaUserForm };
 /**
  * Define every VBA element (idempotent; a no-op without a DOM). The element of a running form,
  * `office-ui-vba-user-form`, is defined a little later, once its chunk has loaded: await
- * `loadVbaUserForm` to use it at once or to handle a failed load.
+ * `loadVbaUserForm` to use it at once or to handle a failed load. The Basic module picker of a
+ * document session follows in the same way.
  */
 export function registerVbaElements(registry?: CustomElementRegistry): void {
 	defineVbaSessionElements(registry);
 	// An element already in the page stays inert until a later call succeeds.
-	if (registry || typeof window !== 'undefined') loadVbaUserForm(registry).catch(() => {});
+	if (registry || typeof window !== 'undefined') {
+		loadVbaUserForm(registry).catch(() => {});
+		import('./basic-picker').then((m) => m.defineVbaBasicPicker(registry)).catch(() => {});
+	}
 }
 
-/** All but the form element, which a document session loads for a project that needs it. */
+/** All but the form element and the Basic module picker, which a session loads when it needs them. */
 export function defineVbaSessionElements(registry?: CustomElementRegistry): void {
 	defineVbaMacrosDialog(registry);
 	defineVbaTrustBar(registry);
-	defineVbaBasicPicker(registry);
 	defineVbaMsgBox(registry);
 	defineVbaInputBox(registry);
 	defineVbaProjectTree(registry);

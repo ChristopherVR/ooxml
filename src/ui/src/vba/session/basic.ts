@@ -45,6 +45,15 @@ export class BasicSelection {
 				notice(strings.basicEmpty);
 				return;
 			}
+			try {
+				const { defineVbaBasicPicker } = await import('../basic-picker');
+				defineVbaBasicPicker(host.ownerDocument.defaultView?.customElements);
+			} catch {
+				// Offline: as if the choice was cancelled, so a copy is not saved without its macros.
+				if (!this.#disposed) notice(strings.basicUnavailable);
+				return false;
+			}
+			if (this.#disposed) return;
 			const dialog = host.ownerDocument.createElement(
 				'office-ui-vba-basic-picker',
 			) as OfficeUiVbaBasicPicker;
