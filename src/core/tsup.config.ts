@@ -112,10 +112,10 @@ const layoutSharedAreas: NonNullable<Options['esbuildPlugins']>[number] = {
  * lazy evaluation and keep whole barrels it reaches, so there the imports stay static, as before:
  * the engines are in that bundle anyway. The `altChunk` and rich comment readers follow. Compare follows the same rule: its already-async public
  * entry loads the comparison engine on first use, without lifting shared dependency wrappers into
- * the non-splitting layout and UI packages.
+ * the non-splitting layout and UI packages. The accessibility checker does too.
  */
 const DOCX_LAZY_LOADERS =
-	/[\\/]docx[\\/](?:(?:chart-engine|parse|save|part-relationships)\.ts|compare[\\/]index\.ts)$/;
+	/[\\/]docx[\\/](?:(?:accessibility|chart-engine|parse|save|part-relationships)\.ts|compare[\\/]index\.ts)$/;
 const inlineDocxEngines = (except?: RegExp): NonNullable<Options['esbuildPlugins']>[number] => ({
 	name: 'docx-lazy-engines-inline',
 	setup(build) {
@@ -125,7 +125,7 @@ const inlineDocxEngines = (except?: RegExp): NonNullable<Options['esbuildPlugins
 			const source = await readFile(path, 'utf8');
 			const modules: string[] = [];
 			const contents = source.replace(
-				/(?<!typeof )import\('(\.\/(?:chart(?:-paint|-save)?|diagram-(?:resolve|save|cache|data-xml)|compare|save|alt-chunks|comment-content|object-labels))'\)/g,
+				/(?<!typeof )import\('(\.\/(?:accessibility-check|chart(?:-paint|-save)?|diagram-(?:resolve|save|cache|data-xml)|compare|save|alt-chunks|comment-content|object-labels))'\)/g,
 				(_, specifier: string) => {
 					modules.push(specifier);
 					return `Promise.resolve(__docxChartEngine${modules.length - 1})`;
