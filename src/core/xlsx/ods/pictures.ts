@@ -9,12 +9,21 @@ import type { CellAddress } from '../address';
 import { IMAGE_EXTENSIONS } from '../edit/images';
 import { pixelBoxToAnchor } from '../layout/anchors';
 import { createGridMetrics, type GridMetrics } from '../layout/metrics';
-import type { ChartObject, DrawingAnchor, ImageObject, Workbook, Worksheet } from '../model';
+import type {
+	ChartObject,
+	DrawingAnchor,
+	ImageObject,
+	UnsupportedDrawingObject,
+	Workbook,
+	Worksheet,
+} from '../model';
 import { isWorkbookTooLargeError, parseReadOnlyDataXml } from '../read/limits';
 import { readChart } from './read-chart';
 import { cellPictureInfo } from '../rich-values';
 import { NS, attr, child, is, kids, lengthToPoints } from './odf';
 import { readTableRange } from './ranges';
+import { type OdsShape, readShape } from './shapes';
+import type { OdsStyleBook } from './styles-read';
 
 const maxBytes = RASTER_IMAGE_LIMITS.maxImageBytes;
 const missing = 'Some drawings, charts or pictures could not be imported.';
@@ -23,6 +32,7 @@ interface Frame {
 	frame: Element;
 	image?: Element;
 	object?: Element;
+	shape?: OdsShape;
 	at?: CellAddress;
 	path?: string;
 }
@@ -34,14 +44,18 @@ export class PictureReader {
 	private readonly frames: Frame[] = [];
 	private readonly media = new Map<Uint8Array, string>();
 	private readonly metrics = new Map<Worksheet, GridMetrics>();
-	constructor(private readonly warn: (message: string) => void) {}
+	constructor(
+		private readonly warn: (message: string) => void,
+		private readonly styles: OdsStyleBook,
+	) {}
 
 	collect(parent: Element, sheet: Worksheet, at?: CellAddress, repeated = false) {
 		for (const frame of kids(parent)) {
 			if (frame.namespaceURI !== NS.draw) continue;
 			const image = child(frame, NS.draw, 'image');
 			const object = child(frame, NS.draw, 'object');
-			if (!is(frame, NS.draw, 'frame') || (!image && !object)) {
+			const shape = image || object ? undefined : readShape(frame, this.styles, this.warn);
+			if (!shape && (!is(frame, NS.draw, 'frame') || (!image && !object))) {
 				this.warn(missing);
 				continue;
 			}
@@ -49,6 +63,7 @@ export class PictureReader {
 			const item: Frame = { sheet, frame };
 			if (image) item.image = image;
 			if (object) item.object = object;
+			if (shape) item.shape = shape;
 			if (at) item.at = at;
 			const path = attr(image, NS.xlink, 'href')?.replace(/^\.\//, '');
 			// Desktop Excel stores its embedded ODS images under media/.
@@ -104,7 +119,18 @@ export class PictureReader {
 	}
 
 	private place(workbook: Workbook, item: Frame, bytes?: Uint8Array) {
-		const { image, object } = item;
+		const { image, object, shape } = item;
+		if (shape)
+			return this.anchor(
+				item,
+				{
+					kind: 'unsupported',
+					description: shape.node.textBox ? 'text box' : 'shape',
+					shape: shape.node,
+				},
+				0,
+				0,
+			);
 		if (object) {
 			const inline = child(object, NS.office, 'document');
 			if (inline && this.chart(workbook, item, inline)) return;
@@ -133,8 +159,11 @@ export class PictureReader {
 	}
 
 	private anchor(
-		{ frame, at, sheet }: Frame,
-		content: Omit<ChartObject, 'anchor'> | Omit<ImageObject, 'anchor'>,
+		{ frame, at, sheet, shape }: Frame,
+		content:
+			| Omit<ChartObject, 'anchor'>
+			| Omit<ImageObject, 'anchor'>
+			| Omit<UnsupportedDrawingObject, 'anchor'>,
 		width: number,
 		height: number,
 	) {
@@ -144,10 +173,12 @@ export class PictureReader {
 				? (pt * EMU_PER_POINT) / EMU_PER_PIXEL
 				: fallback;
 		};
-		const x = length(NS.svg, 'x');
-		const y = length(NS.svg, 'y');
-		const w = Math.max(1, length(NS.svg, 'width', width));
-		const h = Math.max(1, length(NS.svg, 'height', height));
+		const pixels = (pt: number) => (pt * EMU_PER_POINT) / EMU_PER_PIXEL;
+		const x = shape ? pixels(shape.box.x) : length(NS.svg, 'x');
+		const y = shape ? pixels(shape.box.y) : length(NS.svg, 'y');
+		// A straight line may have no width or height.
+		const w = shape ? pixels(shape.box.w) : Math.max(1, length(NS.svg, 'width', width));
+		const h = shape ? pixels(shape.box.h) : Math.max(1, length(NS.svg, 'height', height));
 		let anchor: DrawingAnchor;
 		if (at) {
 			const from = {
@@ -173,6 +204,10 @@ export class PictureReader {
 			anchor = pixelBoxToAnchor(sheet, { x, y, w, h }, grid);
 		}
 		const drawing = { ...content, anchor };
+		if (drawing.kind === 'unsupported') {
+			sheet.drawings.push(drawing);
+			return;
+		}
 		const name = attr(frame, NS.draw, 'name');
 		const description = child(frame, NS.svg, 'desc')?.textContent;
 		if (name) drawing.name = name;

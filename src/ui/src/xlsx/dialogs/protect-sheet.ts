@@ -108,7 +108,8 @@ export async function unprotectSheet(ctx: EditorContext): Promise<boolean> {
 	const t = target(ctx);
 	if (!t?.ws.protection?.sheet) return false;
 	// Excel's newer SHA-512 hash can be the only one a file carries; it needs the password too.
-	if (!t.ws.protection.passwordHash && !t.ws.protection.modernHash) {
+	const { passwordHash, modernHash, odfKey } = t.ws.protection;
+	if (!passwordHash && !modernHash && !odfKey) {
 		t.session.setSheetProtection(t.sheet, undefined);
 		return true;
 	}

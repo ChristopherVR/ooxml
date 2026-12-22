@@ -109,11 +109,12 @@ function build(
 			warn('Workbook structure protection was imported without its OpenDocument password.');
 	}
 	const readPrint = printReader(roots);
-	const pictures = new PictureReader(warn);
+	const styleBook = createStyleBook(workbook, roots);
+	const pictures = new PictureReader(warn, styleBook);
 	const ctx: SheetContext = {
 		workbook,
 		pictures,
-		styles: createStyleBook(workbook, roots),
+		styles: styleBook,
 		warn,
 		validations: readValidations(spreadsheet, warn),
 		budget: {

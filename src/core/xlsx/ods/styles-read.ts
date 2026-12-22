@@ -27,6 +27,7 @@ const GROUPS: Record<string, string> = {
 	'table-column-properties': 'column',
 	'table-row-properties': 'row',
 	'table-properties': 'table',
+	'graphic-properties': 'graphic',
 };
 
 function collect(style: Element, into: Props): void {
@@ -168,6 +169,8 @@ export interface OdsStyleBook {
 	columnWidth(name: string | undefined): { width?: number; hidden?: boolean };
 	rowHeight(name: string | undefined): { height?: number; custom?: boolean };
 	table(name: string | undefined): { visible: boolean; tabColor?: string; rtl: boolean };
+	/** The `style:graphic-properties` of a drawing style, by local name after `graphic:`. */
+	graphic(name: string | undefined): ReadonlyMap<string, string>;
 }
 
 /** Reads the styles of `roots` (the styles part, then the content part) into `workbook`. */
@@ -245,7 +248,7 @@ export function createStyleBook(workbook: Workbook, roots: readonly Element[]): 
 		if (protect !== undefined)
 			style.protection = {
 				locked: /protected/.test(protect),
-				hidden: /formula-hidden/.test(protect),
+				hidden: /hidden/.test(protect),
 			};
 		return internStyle(workbook, style);
 	};
@@ -323,6 +326,7 @@ export function createStyleBook(workbook: Workbook, roots: readonly Element[]): 
 				...(custom ? { custom } : {}),
 			};
 		},
+		graphic: (name) => flatten('graphic', name).props,
 		table(name) {
 			const { props } = flatten('table', name);
 			const tab = rgb(props.get('table:tab-color'));

@@ -863,8 +863,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Converted copies can omit records or use cached values for undecoded formulas.
 - [ ] **P1** OpenDocument reads and writes packaged `.ods` and flat `.fods`. Both include supported
       validations, conditional formats, charts, pictures, pivot reports, filters, groups and
-      print settings. Unsupported drawing types, custom ribbon data, VBA, sheet passwords
-      and named views do not transfer. Broader conversion and native comparisons for both
+      print settings. Rectangles (with rounded corners), ellipses, straight lines and text boxes
+      transfer with solid fills, outlines and plain text; a sheet password transfers between
+      OpenDocument files (`table:protection-key`, SHA-1 or SHA-256; `xlsx/ods/shapes.test.ts`).
+      Custom shapes, paths, connectors, groups, rotated shapes, text formatting in shapes, custom
+      ribbon data and VBA do not transfer. ODF 1.3 has no named sheet views and no per-action
+      sheet permissions, and its unsalted digest cannot be made from Excel's password hash, so
+      those are reported as lost. Broader conversion and native comparisons for both
       formats are open ([format coverage](../xlsx/dev/parity-status.md)).
 - [x] **P1** x14 data validation uses the shared validation model and editor. Cross-sheet lists,
       both formula operands, messages, flags, reference updates, clearing and undo survive save;

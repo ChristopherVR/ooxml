@@ -11,6 +11,7 @@ import { readCell, readNote, storableHref } from './read-cell';
 import { MAX_EMPTY_STYLED_RUN, NS, attr, intAttr, is, kids } from './odf';
 import type { OdsStyleBook } from './styles-read';
 import type { PictureReader } from './pictures';
+import { readProtectionKey } from './protection-key';
 import { StyleRanges } from './style-ranges';
 
 export interface SheetContext {
@@ -93,8 +94,16 @@ export function readTable(table: Element, sheetId: number, ctx: SheetContext): W
 	if (props.tabColor) sheet.tabColor = { rgb: props.tabColor };
 	if (['true', '1'].includes(attr(table, NS.table, 'protected') ?? '')) {
 		sheet.protection = { sheet: true };
-		if (attr(table, NS.table, 'protection-key'))
-			ctx.warn('Sheet protection was imported without its OpenDocument password.');
+		const key = attr(table, NS.table, 'protection-key');
+		const odfKey =
+			key && readProtectionKey(key, attr(table, NS.table, 'protection-key-digest-algorithm'));
+		if (odfKey) sheet.protection.odfKey = odfKey;
+		if (key)
+			ctx.warn(
+				odfKey
+					? 'The sheet protection password is kept only when saving as OpenDocument.'
+					: 'Sheet protection was imported without its OpenDocument password.',
+			);
 	}
 	const mapped = new StyleRanges(ctx);
 	const defaults = readColumns(table, sheet, ctx, mapped);

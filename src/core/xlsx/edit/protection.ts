@@ -1,6 +1,19 @@
-import type { ModernPasswordHash, SheetProtection, Workbook, Worksheet } from '../model';
+import type {
+	ModernPasswordHash,
+	OdfProtectionKey,
+	SheetProtection,
+	Workbook,
+	Worksheet,
+} from '../model';
 import { type EditContext, sheetAt } from './context';
-import { hashPassword, verifyPasswordHash } from '../../digest/index';
+import {
+	decodeBase64,
+	digestSync,
+	encodeBase64,
+	hashPassword,
+	timingSafeEqual,
+	verifyPasswordHash,
+} from '../../digest/index';
 
 /**
  * Excel's legacy 16-bit password verifier (ECMA-376 Part 4, 14.7.1), upper-case hex as the
@@ -36,6 +49,25 @@ function matchesHashes(
 	return !modern;
 }
 
+/**
+ * Whether `password` has the digest of an OpenDocument sheet. ODF 1.3 digests its UTF-8 bytes;
+ * a digest of the UTF-16 bytes, which some producers write, is accepted too.
+ */
+function matchesOdfKey({ algorithm, key }: OdfProtectionKey, password: string): boolean {
+	const expected = decodeBase64(key);
+	if (!expected) return false;
+	const wide = new Uint8Array(password.length * 2);
+	for (let i = 0; i < password.length; i++) {
+		const unit = password.charCodeAt(i);
+		wide[i * 2] = unit & 0xff;
+		wide[i * 2 + 1] = unit >> 8;
+	}
+	return [new TextEncoder().encode(password), wide].some((bytes) => {
+		const actual = digestSync(algorithm, bytes);
+		return !!actual && timingSafeEqual(actual, expected);
+	});
+}
+
 const protectionOf = (sheet: Worksheet | SheetProtection | undefined) =>
 	sheet && 'rows' in sheet ? sheet.protection : sheet;
 
@@ -51,7 +83,9 @@ export function verifySheetPassword(
 ): boolean {
 	const protection = protectionOf(sheet);
 	if (!protection?.sheet) return true;
-	return matchesHashes(protection.modernHash, protection.passwordHash, password);
+	const { modernHash, passwordHash, odfKey } = protection;
+	if (odfKey && !modernHash && passwordHash === undefined) return matchesOdfKey(odfKey, password);
+	return matchesHashes(modernHash, passwordHash, password);
 }
 
 /** {@link verifySheetPassword} as a promise, kept for callers written against the async API. */
@@ -87,7 +121,7 @@ const WRONG_PASSWORD = 'The password you supplied is not correct.';
 
 /**
  * Protects (or with `undefined`, unprotects) a sheet. A non-empty `password` sets the legacy
- * hash and drops the modern one (it would no longer match); `''` removes both hashes, and
+ * hash and drops the modern one (it would no longer match); `''` removes every hash, and
  * `undefined` keeps whatever `protection` carries. Unprotecting with a password checks it first
  * (against the modern or legacy hash) and throws when it is wrong.
  */
@@ -114,9 +148,16 @@ export function setSheetProtection(
 			if (password) {
 				next.passwordHash = legacyPasswordHash(password);
 				delete next.modernHash;
+				delete next.odfKey;
+				// Only a document that is saved as OpenDocument gets its unsalted digest.
+				const digest =
+					ctx.workbook.format === 'ods' &&
+					digestSync('SHA-256', new TextEncoder().encode(password));
+				if (digest) next.odfKey = { algorithm: 'SHA-256', key: encodeBase64(digest) };
 			} else if (password === '') {
 				delete next.passwordHash;
 				delete next.modernHash;
+				delete next.odfKey;
 			}
 			sheet.protection = next;
 		},

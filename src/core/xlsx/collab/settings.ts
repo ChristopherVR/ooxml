@@ -187,6 +187,11 @@ const isProtection = (raw: unknown): raw is SheetProtection =>
 	optional(raw.passwordHash, (v) => isText(v, 16)) &&
 	optional(raw.modernHash, isModernHash) &&
 	optional(
+		raw.odfKey,
+		(v) =>
+			isRecord(v) && (v.algorithm === 'SHA-1' || v.algorithm === 'SHA-256') && isText(v.key, 64),
+	) &&
+	optional(
 		raw.allow,
 		(v) =>
 			Array.isArray(v) && v.length <= 32 && v.every((a) => isText(a, 64) && /^[A-Za-z]+$/.test(a)),

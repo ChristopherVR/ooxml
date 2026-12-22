@@ -1100,8 +1100,17 @@ export interface SheetProtection {
 	 * synchronously for SHA-1, SHA-256, SHA-384 and SHA-512; the writer emits it only from here.
 	 */
 	modernHash?: ModernPasswordHash;
+	/** OpenDocument password digest; `.xlsx` has no place for it. */
+	odfKey?: OdfProtectionKey;
 	/** Actions still allowed (`formatCells`, `insertRows`, `sort`, `autoFilter`, ...). */
 	allow?: string[];
+}
+
+/** `table:protection-key` (ODF 1.3 Part 3, 19.701 and 19.702): an unsalted digest of the password. */
+export interface OdfProtectionKey {
+	algorithm: 'SHA-1' | 'SHA-256';
+	/** Base64 digest. */
+	key: string;
 }
 
 export type SheetState = 'visible' | 'hidden' | 'veryHidden';

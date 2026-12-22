@@ -1,0 +1,169 @@
+// The basic drawing shapes of ODF 1.3 Part 3, 10.3.2 (rect), 10.3.3 (line), 10.3.8 (circle),
+// 10.3.9 (ellipse) and 10.4.3 (text box) as worksheet shapes. Custom shapes, paths, connectors and
+// groups are not read: `draw:type` "shall not influence the geometry" of a custom shape, so its
+// name cannot stand in for the path.
+import { EMU_PER_POINT } from '../../units/constants';
+import type { DrawingColor, DrawingFill, DrawingLine } from '../../drawingml/types';
+import type { ShapeNode } from '../model-shapes';
+import { NS, attr, child, is, kids, lengthToPoints } from './odf';
+import { cellText } from './read-cell';
+import type { OdsStyleBook } from './styles-read';
+
+const APPROXIMATE = 'Some shape formatting could not be imported.';
+/** Largest coordinate read from a drawing, as for pictures. */
+const MAX_POINTS = 1e7;
+
+export interface OdsShape {
+	node: ShapeNode;
+	/** The box in points, relative to the anchor cell or the sheet. */
+	box: { x: number; y: number; w: number; h: number };
+}
+
+const points = (raw: string | undefined): number | undefined => {
+	const value = lengthToPoints(raw);
+	return value !== undefined && Math.abs(value) < MAX_POINTS ? value : undefined;
+};
+
+/** A percentage or fraction as 0..1 (`draw:opacity` is a percentage, `svg:stroke-opacity` either). */
+function opacity(raw: string | undefined): number {
+	const m = /^\s*(\d*\.?\d+)\s*(%?)\s*$/.exec(raw ?? '');
+	if (!m) return 1;
+	return Math.min(1, Number(m[1]) / (m[2] ? 100 : 1));
+}
+
+function color(raw: string | undefined, alpha: number): DrawingColor | undefined {
+	if (!raw || !/^#[0-9a-fA-F]{6}$/.test(raw)) return undefined;
+	return {
+		kind: 'srgb',
+		value: raw.slice(1).toUpperCase(),
+		transforms: alpha < 1 ? [{ name: 'alpha', value: String(Math.round(alpha * 100_000)) }] : [],
+	};
+}
+
+/**
+ * The shape `el` describes, or undefined for an element this reader has no shape for. A style
+ * that names no fill or stroke leaves the choice to the application; it is read as none.
+ */
+export function readShape(
+	el: Element,
+	styles: OdsStyleBook,
+	warn: (message: string) => void,
+): OdsShape | undefined {
+	if (el.namespaceURI !== NS.draw || attr(el, NS.draw, 'transform')) return undefined;
+	const textBox = is(el, NS.draw, 'frame') ? child(el, NS.draw, 'text-box') : undefined;
+	const line = is(el, NS.draw, 'line');
+	const round = is(el, NS.draw, 'ellipse') || is(el, NS.draw, 'circle');
+	if (!textBox && !line && !round && !is(el, NS.draw, 'rect')) return undefined;
+	if (round && (attr(el, NS.draw, 'kind') ?? 'full') !== 'full') return undefined;
+
+	const node: ShapeNode = {
+		kind: 'shape',
+		geometry: line ? 'line' : round ? 'ellipse' : 'rect',
+		frame: { x: 0, y: 0, width: 0, height: 0 },
+	};
+	const box = { x: 0, y: 0, w: 0, h: 0 };
+	if (line) {
+		const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((key) => points(attr(el, NS.svg, key)));
+		if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined)
+			return undefined;
+		Object.assign(box, {
+			x: Math.min(x1, x2),
+			y: Math.min(y1, y2),
+			w: Math.abs(x2 - x1),
+			h: Math.abs(y2 - y1),
+		});
+		if (x2 < x1) node.flipH = true;
+		if (y2 < y1) node.flipV = true;
+	} else {
+		// Circles may give a centre and radii instead of a box (`svg:cx`, `svg:r`, `svg:rx`).
+		const r = round ? points(attr(el, NS.svg, 'r')) : undefined;
+		const rx = round ? (points(attr(el, NS.svg, 'rx')) ?? r) : undefined;
+		const ry = round ? (points(attr(el, NS.svg, 'ry')) ?? r) : undefined;
+		const w = points(attr(el, NS.svg, 'width')) ?? (rx && rx * 2);
+		const h =
+			points(attr(el, NS.svg, 'height')) ??
+			(ry && ry * 2) ??
+			points(attr(textBox, NS.fo, 'min-height'));
+		if (!w || !h || w < 0 || h < 0) return undefined;
+		const cx = points(attr(el, NS.svg, 'cx'));
+		const cy = points(attr(el, NS.svg, 'cy'));
+		box.x = points(attr(el, NS.svg, 'x')) ?? (cx === undefined ? 0 : cx - w / 2);
+		box.y = points(attr(el, NS.svg, 'y')) ?? (cy === undefined ? 0 : cy - h / 2);
+		box.w = w;
+		box.h = h;
+		const radius = points(attr(textBox ?? el, NS.draw, 'corner-radius'));
+		if (!round && radius && radius > 0) {
+			node.geometry = 'roundRect';
+			node.adjustments = {
+				adj: Math.min(50_000, Math.round((radius / Math.min(w, h)) * 100_000)),
+			};
+		}
+	}
+	node.frame.width = Math.round(box.w * EMU_PER_POINT);
+	node.frame.height = Math.round(box.h * EMU_PER_POINT);
+
+	const props = styles.graphic(attr(el, NS.draw, 'style-name'));
+	if (!line) node.fill = readFill(props, warn);
+	node.line = readLine(props, line, warn);
+	// A text box holds block content: lists and tables have no counterpart in a sheet shape.
+	const holder = textBox ?? el;
+	const { text } = cellText(holder);
+	if (textBox || text) {
+		if (line) warn(APPROXIMATE);
+		else {
+			node.textBox = true;
+			node.text = {
+				text,
+				paragraphs: text.split('\n').map((run) => ({ runs: [{ text: run }] })),
+			};
+		}
+	}
+	if (
+		kids(holder).some(
+			(kid) =>
+				kid.namespaceURI === NS.text &&
+				(!['p', 'h'].includes(kid.localName) ||
+					attr(kid, NS.text, 'style-name') ||
+					child(kid, NS.text, 'span')),
+		)
+	)
+		warn('Text in shapes was imported without its formatting.');
+	const name = attr(el, NS.draw, 'name');
+	const description = child(el, NS.svg, 'desc')?.textContent;
+	if (name) node.name = name;
+	if (description) node.description = description;
+	return { node, box };
+}
+
+function readFill(
+	props: ReadonlyMap<string, string>,
+	warn: (message: string) => void,
+): DrawingFill {
+	const kind = props.get('graphic:fill');
+	const solid = color(props.get('graphic:fill-color'), opacity(props.get('graphic:opacity')));
+	if (kind === 'none' || (!kind && !solid)) return { kind: 'none' };
+	if (kind && kind !== 'solid') warn(APPROXIMATE);
+	return solid ? { kind: 'solid', color: solid } : { kind: 'none' };
+}
+
+function readLine(
+	props: ReadonlyMap<string, string>,
+	always: boolean,
+	warn: (message: string) => void,
+): DrawingLine {
+	const kind = props.get('graphic:stroke');
+	const stroke = color(
+		props.get('graphic:stroke-color'),
+		opacity(props.get('graphic:stroke-opacity')),
+	);
+	if (kind === 'none' || (!kind && !stroke && !always)) return { fill: { kind: 'none' } };
+	if (kind === 'dash' || props.get('graphic:marker-start') || props.get('graphic:marker-end'))
+		warn(APPROXIMATE);
+	const width = points(props.get('graphic:stroke-width'));
+	return {
+		fill: { kind: 'solid', color: stroke ?? { kind: 'srgb', value: '000000', transforms: [] } },
+		...(width !== undefined && width >= 0
+			? { widthEmu: Math.min(20_116_800, Math.round(width * EMU_PER_POINT)) }
+			: {}),
+	};
+}

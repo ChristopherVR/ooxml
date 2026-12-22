@@ -9,6 +9,7 @@ import { outline } from './write-groups';
 import { cellXml, noteXml } from './write-cell';
 import { validationRows, rowCells } from './write-validations';
 import { printRanges } from './print';
+import { protectionKeyAttrs } from './protection-key';
 import { conditionalXml } from './write-conditional';
 
 export interface SheetWriteContext {
@@ -127,7 +128,9 @@ export function sheetXml(
 	for (const row of sheet.rows.values()) for (const c of row.keys()) lastCol = Math.max(lastCol, c);
 	for (const c of sheet.columns) lastCol = Math.max(lastCol, Math.min(c.max, MAX_COL));
 	const defaultPx = columnWidthToPixels(sheet.defaultColWidth ?? 9.140625);
-	const protection = sheet.protection?.sheet ? ' table:protected="true"' : '';
+	const protection = sheet.protection?.sheet
+		? ` table:protected="true"${protectionKeyAttrs(sheet.protection.odfKey)}`
+		: '';
 	let out = `<table:table table:name="${esc(sheet.name)}" table:style-name="${tableStyle}"${protection}${printRanges(sheet)}>`;
 	const columnGroup = outline('column');
 	const rowGroup = outline('row');

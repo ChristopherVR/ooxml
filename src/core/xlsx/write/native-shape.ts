@@ -86,7 +86,11 @@ export function nativeShapeXml(
 	const connector = shape.kind === 'connector';
 	const tag = connector ? 'cxnSp' : 'sp';
 	const nonVisual = connector ? 'CxnSpPr' : 'SpPr';
-	const geometry = `<a:prstGeom${attrs({ prst: shape.geometry })}><a:avLst/></a:prstGeom>`;
+	const guides = Object.entries(shape.adjustments ?? {})
+		.filter(([, value]) => Number.isFinite(value))
+		.map(([name, value]) => `<a:gd${attrs({ name, fmla: `val ${Math.round(value)}` })}/>`)
+		.join('');
+	const geometry = `<a:prstGeom${attrs({ prst: shape.geometry })}><a:avLst>${guides}</a:avLst></a:prstGeom>`;
 	const fill = shape.fill ? (drawingFillXml(shape.fill) ?? '') : '';
 	const line = shape.line ? drawingLineXml(shape.line) : '';
 	const text = shape.textBox ? textBody(shape.text?.text ?? '') : '';

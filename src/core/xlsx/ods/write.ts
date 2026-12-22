@@ -157,7 +157,7 @@ export async function saveOds(
 	const protection = workbook.structureLocked ? ' table:structure-protected="true"' : '';
 	const faces = `<office:font-face-decls>${fontFaces}</office:font-face-decls>`;
 	const named = `<office:styles>${defaultStyle}${styles.named.join('')}</office:styles>`;
-	const automatic = styles.xml.join('') + ctx.auto.join('');
+	const automatic = styles.xml.join('') + ctx.auto.join('') + ctx.pictures.styles;
 	const layouts = print.layouts.join('');
 	const masters = `<office:master-styles>${print.masters.join('')}</office:master-styles>`;
 	const body = `<office:body><office:spreadsheet${protection}>${calc}${validations}${tables}${global}${filters}${reports}</office:spreadsheet></office:body>`;

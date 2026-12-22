@@ -10,12 +10,14 @@ import { cellPictureInfo } from '../rich-values';
 import { sheetRef } from './formula-write';
 import { esc } from './odf';
 import { ChartWriter } from './write-chart';
+import { ShapeWriter, isWritableShape } from './write-shapes';
 
 const points = (emu: number) => `${Number((emu / EMU_PER_POINT).toFixed(6))}pt`;
 
 /** Collect each picture once, even when several sheets reference the same media part. */
 export class PictureWriter {
 	private readonly charts: ChartWriter;
+	private readonly shapes = new ShapeWriter();
 	private embeddedBytes = 0;
 	private readonly images = new Map<string, { path: string; mime: string; bytes: Uint8Array }>();
 
@@ -70,11 +72,32 @@ export class PictureWriter {
 		const frames = new Map<number, string>();
 		let metrics: GridMetrics | undefined;
 		for (const drawing of sheet.drawings) {
-			if (drawing.kind !== 'image' && drawing.kind !== 'chart') continue;
+			const shape = isWritableShape(drawing) ? drawing : undefined;
+			if (!shape && drawing.kind !== 'image' && drawing.kind !== 'chart') continue;
 			const { from, to } = drawing.anchor;
 			metrics ??= createGridMetrics(sheet, { zoom: 100 });
 			const box = anchorToPixelBox(sheet, drawing.anchor, metrics);
 			const fixed = drawing.kind === 'image' && (drawing.resized ?? drawing.fixedExtent);
+			const end =
+				to && !fixed
+					? ` table:end-cell-address="${esc(sheetRef(sheet.name) + formatAddress(to))}" table:end-x="${points(to.colOffset)}" table:end-y="${points(to.rowOffset)}"`
+					: '';
+			const key = cellKey(from.row, from.col);
+			if (shape) {
+				if (shape.shape.hidden) loss.add('Hidden shapes may become visible in .ods.');
+				const place = {
+					x: from.colOffset,
+					y: from.rowOffset,
+					w: Math.max(0, box.w) * EMU_PER_PIXEL,
+					h: Math.max(0, box.h) * EMU_PER_PIXEL,
+				};
+				frames.set(
+					key,
+					(frames.get(key) ?? '') + this.shapes.xml(shape, place, end, book.theme, loss),
+				);
+				continue;
+			}
+			if (drawing.kind !== 'image' && drawing.kind !== 'chart') continue;
 			const width = points(fixed ? fixed.cx : Math.max(1, box.w) * EMU_PER_PIXEL);
 			const height = points(fixed ? fixed.cy : Math.max(1, box.h) * EMU_PER_PIXEL);
 			const body =
@@ -84,16 +107,16 @@ export class PictureWriter {
 			if (!body) continue;
 			const name = drawing.name ? ` draw:name="${esc(drawing.name)}"` : '';
 			const desc = drawing.description ? `<svg:desc>${esc(drawing.description)}</svg:desc>` : '';
-			const end =
-				to && !fixed
-					? ` table:end-cell-address="${esc(sheetRef(sheet.name) + formatAddress(to))}" table:end-x="${points(to.colOffset)}" table:end-y="${points(to.rowOffset)}"`
-					: '';
 			if (drawing.hidden) loss.add('Hidden pictures and charts may become visible in .ods.');
 			const frame = `<draw:frame${name}${end} svg:x="${points(from.colOffset)}" svg:y="${points(from.rowOffset)}" svg:width="${width}" svg:height="${height}">${body}${desc}</draw:frame>`;
-			const key = cellKey(from.row, from.col);
 			frames.set(key, (frames.get(key) ?? '') + frame);
 		}
 		return frames;
+	}
+
+	/** Automatic styles of the shapes, once every sheet is written. */
+	get styles(): string {
+		return this.shapes.automatic;
 	}
 
 	write(zip: JSZip, date: Date): string {
