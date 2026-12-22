@@ -15,6 +15,7 @@ import { Fragment, Slice } from 'prosemirror-model';
 import { Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { PARTIAL_ENTRY, showProtectionNotice } from './protection-notice';
+import { focusView } from './focus-view';
 import { docToModel, modelToDoc } from './model-adapter';
 import { copyListedEntry, entryCopyOptions, withoutOutsideFields } from './glossary-copy';
 import type { GlossaryPartsHost } from './glossary-entry-parts';
@@ -159,5 +160,5 @@ export async function runQuickPart(
 		const entry = source.filter((item) => glossaryEntryKey(item) === command.key)[command.nth ?? 0];
 		if (entry) await insertWholeEntry(view, host, entry, locale);
 	}
-	view.focus();
+	focusView(view);
 }
