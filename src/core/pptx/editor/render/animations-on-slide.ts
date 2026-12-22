@@ -89,7 +89,11 @@ export function animationsOnSlide(
 			kept.push(animation);
 			continue;
 		}
-		const { triggerShapeId, interactiveSequence, interactiveRestart, ...rest } = animation;
+		const { triggerShapeId } = animation;
+		const rest = { ...animation };
+		delete rest.triggerShapeId;
+		delete rest.interactiveSequence;
+		delete rest.interactiveRestart;
 		const key = `${triggerShapeId}:${loaded.triggerBookmark ?? ''}`;
 		if (!started.has(key) || isClick(rest)) rest.trigger = 'onClick';
 		started.add(key);
