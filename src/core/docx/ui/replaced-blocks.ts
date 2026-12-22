@@ -10,15 +10,14 @@ import type { PlacedAnchor } from './anchor-mapping';
 interface Textblock {
 	id: unknown;
 	pos: number;
-	/** The size of its content. */
-	size: number;
+	node: Node;
 }
 
 function textblocks(doc: Node): Textblock[] {
 	const found: Textblock[] = [];
 	doc.descendants((node, pos) => {
 		if (!node.isTextblock) return true;
-		found.push({ id: node.attrs.id, pos, size: node.content.size });
+		found.push({ id: node.attrs.id, pos, node });
 		return false;
 	});
 	return found;
@@ -56,10 +55,13 @@ export function rangesInReplacedBlocks(
 	const now = new Map<unknown, Textblock | null>();
 	for (const block of textblocks(after)) now.set(block.id, now.has(block.id) ? null : block);
 	const took = old.map(({ pos }) => mapping.mapResult(pos, 1).deletedAfter);
-	const places = old.map(({ id, pos, size }, index) => {
+	const places = old.map(({ id, pos, node }, index) => {
 		if (!took[index]) return mapping.map(pos, 1);
 		const back = id ? now.get(id) : undefined;
-		return back?.size === size ? back.pos : undefined;
+		return back?.node.content.size === node.content.size &&
+			back.node.textContent === node.textContent
+			? back.pos
+			: undefined;
 	});
 	if (!places.some((place, index) => took[index] && place !== undefined)) return found;
 	const inTaken = ({ pos }: PlacedAnchor) => deleted(pos) && took[holder(old, pos)] === true;
@@ -72,7 +74,7 @@ export function rangesInReplacedBlocks(
 		for (index += step; old[index]; index += step) {
 			const beside = places[index];
 			if (beside !== undefined)
-				return { index, pos: beside + 1 + (step > 0 ? 0 : old[index]!.size) };
+				return { index, pos: beside + 1 + (step > 0 ? 0 : old[index]!.node.content.size) };
 		}
 		return undefined;
 	};

@@ -274,6 +274,16 @@ describe('bookmarks in paragraphs an edit takes out and puts in again', () => {
 		expect(await editor.saved()).toEqual(['Thi[spanrd', '[oneFirstone]', 'Sespan]cond']);
 	});
 
+	it('do not go to other text of the same length that has the id', async () => {
+		const editor = await open(THREE);
+		editor.apply((tr) => {
+			const first = tr.doc.child(0);
+			const other = first.type.create(first.attrs, tr.doc.type.schema.text('Other'));
+			return tr.replaceWith(0, tr.doc.content.size, [other, tr.doc.child(1), tr.doc.child(2)]);
+		});
+		expect(await editor.saved()).toEqual(['Other', 'Se[spancond', 'Thispan]rd']);
+	});
+
 	it('keep what is left when the paragraph of an edge does not come back', async () => {
 		const editor = await open(THREE);
 		const before = await editor.saved();
