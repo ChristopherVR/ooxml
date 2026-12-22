@@ -379,6 +379,8 @@ export function parseWorkerMessage(data: unknown): VbaWorkerMessage {
 						}),
 				...(m.args === undefined ? {} : { args: checkWireValues(m.args, meter) }),
 			};
+		case 'form-failed':
+			return { type: 'form-failed', module: identifier(m.module, 'A form module', meter) };
 		case 'host': {
 			const op = m.op;
 			if (op !== 'get' && op !== 'let' && op !== 'set' && op !== 'call' && op !== 'enumerate')

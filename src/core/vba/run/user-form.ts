@@ -188,7 +188,7 @@ export function bindVbaUserForms(
 			focus = { name: c.name, request: ++focusRequests };
 			notify();
 		};
-		const controls = attachControls(objects, items, notify, () => form, setFocus);
+		const controls = attachControls(objects, items, notify, () => form, setFocus, drags);
 		const form = objects.add('UserForm', {
 			get(member, [index]) {
 				switch (member) {
@@ -211,7 +211,10 @@ export function bindVbaUserForms(
 			let(member, _args, value) {
 				if (member === 'Caption')
 					caption = formString(value.t === 'string' ? value.v : undefined, 255);
-				else enabled = formFlag(value);
+				else {
+					enabled = formFlag(value);
+					if (!enabled) drags.clear();
+				}
 				notify();
 			},
 			call(member, [modal], signal) {
@@ -232,6 +235,7 @@ export function bindVbaUserForms(
 							notify,
 							() => {
 								const shown = dialog?.shown;
+								drags.clear();
 								dialog = undefined;
 								if (!visible) return;
 								visible = false;
@@ -288,7 +292,8 @@ export function bindVbaUserForms(
 			pending = true;
 			try {
 				const events = applyAction(items, item, action, drags);
-				if (events.length && item.kind !== 'CommandButton') notify();
+				// A list can move to another row without an event.
+				if (action.kind === 'select' || (events.length && item.kind !== 'CommandButton')) notify();
 				if (!current() || disposed || !visible) throw new VbaHostError(424);
 				let result: VbaRunResult = { ok: true, status: 'completed', steps: 0 };
 				for (const [source, type] of events) {

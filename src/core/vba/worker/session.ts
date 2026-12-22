@@ -27,6 +27,7 @@ import { ProxyTable } from './proxies';
 import { toValue, toWire } from './values';
 import { prepareBasic } from './basic';
 import { FrameEvaluator } from './evaluate';
+import { FormInitialize } from './form-initialize';
 import { PausePolicy } from './pause-policy';
 import { UnoStructs } from './uno-structs';
 
@@ -70,10 +71,13 @@ class WorkerSession {
 	#policy: PausePolicy | undefined;
 	#debugChars = 0;
 	#debugCut = false;
-	/** Forms the loaded program has used, so initialized, since its last reset. */
-	readonly #forms = new Set<string>();
+	/** Forms the loaded program has used since its last reset; true once they are initialized. */
+	readonly #forms = new Map<string, boolean>();
 	/** Where the program in progress records the forms it uses. */
 	#using = this.#forms;
+	/** Forms whose controls may hold what an unfinished Initialize gave them. */
+	readonly #touched = new Set<string>();
+	#initialize: FormInitialize | undefined;
 
 	constructor(readonly endpoint: VbaWorkerEndpoint) {}
 
@@ -188,9 +192,15 @@ class WorkerSession {
 		this.#forms.clear();
 		const objects = new ProxyTable(request.classes, (call) => this.#host(call));
 		const modules = prepareBasic(request.modules);
+		const owners = formOwners(request);
+		const initialize = (this.#initialize = new FormInitialize(
+			modules,
+			request.lazyUserForms ? owners : new Map(),
+			(module, finished) => this.#initializing(module, finished),
+		));
 		this.#loaded = {
-			...this.#loadProgram({ ...request, modules }, objects),
-			forms: new Map(Array.from(formOwners(request), ([module, id]) => [id, module])),
+			...this.#loadProgram({ ...request, modules: initialize.modules }, objects),
+			forms: new Map(Array.from(owners, ([module, id]) => [id, module])),
 			...(request.debugger && {
 				evaluator: new FrameEvaluator(request, modules, () => this.#cancelled),
 			}),
@@ -202,17 +212,16 @@ class WorkerSession {
 			...(request.debugger && program.supportsDebugger ? { debugger: true as const } : {}),
 			...(request.debugger && { evaluate: true as const }),
 			modal: program.supportsHostEventContinuation,
-			...(request.lazyUserForms && formOwners(request).size
-				? { lazyUserForms: true as const }
-				: {}),
-			diagnostics: program.diagnostics.map((d) => ({
-				module: d.module,
-				message: d.message.slice(0, MAX_TEXT),
-				code: d.code,
-				severity: d.severity,
-				line: d.span.start.line,
-				column: d.span.start.column,
-			})),
+			...(request.lazyUserForms && owners.size ? { lazyUserForms: true as const } : {}),
+			diagnostics: program.diagnostics.map((d) => {
+				const { line, column } = d.span.start;
+				return {
+					...initialize.original({ module: d.module, line, column }),
+					message: d.message.slice(0, MAX_TEXT),
+					code: d.code,
+					severity: d.severity,
+				};
+			}),
 			procedures: program
 				.procedures()
 				.filter((p) => p.module !== state?.module.name)
@@ -261,6 +270,7 @@ class WorkerSession {
 		// Only an explicitly selected plain Basic module enables the local helper.
 		if (basic && !request.globals.some((g) => g.name.toLowerCase() === 'createunostruct'))
 			globals.CreateUnoStruct = this.#records.createUnoStruct;
+		Object.assign(globals, this.#initialize?.globals);
 		const forms = formOwners(request);
 		return createInterpreter({
 			...(request.debugger && {
@@ -272,11 +282,21 @@ class WorkerSession {
 						this.#debugRun.pause = false;
 						return true;
 					},
-					onPause: async (reported) => {
+					onPause: async (found) => {
 						const policy = this.#policy;
+						const initialize = this.#initialize!;
+						const reported = {
+							...found,
+							stack: found.stack.map((frame) => initialize.original(frame)),
+							...(found.deferredFrom && {
+								deferredFrom: initialize.original(found.deferredFrom),
+							}),
+						};
 						const pause = policy ? await policy.decide(reported) : reported;
 						if (this.#cancelled) return 'stop';
 						if (typeof pause === 'string') return pause;
+						// The statement after an added call is the one to show.
+						if (initialize.isAdded(found.stack[0]!)) return 'stepInto';
 						// A cancellation must be observed by the interpreter's guard,
 						// not converted into a failed debugger callback.
 						this.#paused = pause;
@@ -297,7 +317,7 @@ class WorkerSession {
 				? {
 						// A copy for the Immediate window shares the application's forms: it must not
 						// initialize again what the loaded program already did.
-						lazyUserForms: [...forms.keys()].filter((name) => !this.#forms.has(name)),
+						lazyUserForms: [...forms.keys()].filter((name) => !this.#forms.get(name)),
 						unloadUserForm: async (module: string, form: VbaObject) => {
 							const wire = objects.idOf(form);
 							if (!wire?.id || wire.class !== 'UserForm' || forms.get(module) !== wire.id)
@@ -431,7 +451,7 @@ class WorkerSession {
 		let result: VbaRunResult;
 		let args: VbaWireValue[] | undefined;
 		let released: string[] = [];
-		this.#using = program ? new Set() : this.#forms;
+		this.#using = program ? new Map() : this.#forms;
 		try {
 			const active = program ?? loaded.program;
 			const ended = await start(active, loaded.objects);
@@ -455,20 +475,25 @@ class WorkerSession {
 	}
 
 	/** Forms the program will initialize again, whose controls must not keep what they held. */
-	#released({ status, error }: InterpResult, copy: boolean): string[] {
-		const used = copy
-			? [...this.#using].filter((form) => !this.#forms.has(form))
-			: [...this.#using];
-		// `End` drops every instance, and a copy is about to be dropped itself.
-		const gone =
-			copy || status === 'end'
-				? used
-				: (error?.stack ?? [])
-						.filter((f) => f.procedure.toLowerCase() === 'userform_initialize')
-						.map((f) => f.module)
-						.filter((module) => used.includes(module));
-		for (const module of gone) this.#using.delete(module);
-		return [...new Set(gone)];
+	#released({ status }: InterpResult, copy: boolean): string[] {
+		const gone: string[] = [];
+		for (const [module, ready] of this.#using) {
+			// The loaded program's own forms outlive the copy that used them.
+			if (copy && this.#forms.get(module)) continue;
+			// `End` drops every instance, and a copy is about to be dropped itself.
+			if (ready && !copy && status !== 'end') continue;
+			gone.push(module);
+			this.#using.delete(module);
+			this.#touched.delete(module);
+		}
+		return gone;
+	}
+
+	/** An unfinished Initialize runs again on the next use, which must find the design. */
+	#initializing(module: string, finished: boolean): void {
+		if (!finished && this.#touched.has(module)) this.#post({ type: 'form-failed', module });
+		this.#touched.delete(module);
+		this.#using.set(module, finished);
 	}
 
 	async #immediate(id: number, code: string): Promise<void> {
@@ -531,6 +556,13 @@ class WorkerSession {
 			};
 		}
 		const error = result.error;
+		const at = error?.module &&
+			error.line !== undefined &&
+			error.column !== undefined && {
+				module: error.module,
+				line: error.line,
+				column: error.column,
+			};
 		return {
 			status: result.status,
 			ok: result.ok,
@@ -547,6 +579,7 @@ class WorkerSession {
 							...(error.procedure ? { procedure: error.procedure } : {}),
 							...(error.line === undefined ? {} : { line: error.line }),
 							...(error.column === undefined ? {} : { column: error.column }),
+							...(at && this.#initialize?.original(at)),
 						},
 					}
 				: {}),
@@ -567,7 +600,9 @@ class WorkerSession {
 
 	#host(request: VbaHostRequest): Promise<VbaWireValue | undefined> {
 		const form = this.#loaded?.forms.get(request.object);
-		if (form) this.#using.add(form);
+		// A form without an Initialize handler is ready at its first use.
+		if (form && !this.#using.has(form)) this.#using.set(form, true);
+		for (const [module, ready] of this.#using) if (!ready) this.#touched.add(module);
 		return this.#request(request, 'host');
 	}
 

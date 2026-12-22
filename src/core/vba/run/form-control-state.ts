@@ -68,18 +68,18 @@ const list = [
 	{ name: 'RemoveItem', call: true, params: ['Index'], required: 1, as: 'long' },
 	{ name: 'Clear', call: true, params: [] },
 ] satisfies VbaHostMember[];
-const range = [long('Value'), long('Min'), long('Max'), long('SmallChange'), read('Orientation')];
+const range = [long('Value'), long('Min'), long('Max'), long('SmallChange'), long('Orientation')];
 
 /** The members of each kind beside those every control has. */
 export const CONTROL_MEMBERS: Readonly<Record<VbaUserFormControlKind, readonly VbaHostMember[]>> = {
 	Label: [text('Caption')],
 	CommandButton: button,
-	TextBox: [text('Text'), text('Value'), read('MaxLength')],
+	TextBox: [text('Text'), text('Value'), long('MaxLength')],
 	CheckBox: button,
 	ToggleButton: button,
-	OptionButton: [...button, read('GroupName')],
-	ListBox: [...list, read('MultiSelect'), { ...flag('Selected'), params: ['Index'], required: 1 }],
-	ComboBox: [...list, read('Style'), read('MatchRequired'), read('MatchFound')],
+	OptionButton: [...button, text('GroupName')],
+	ListBox: [...list, long('MultiSelect'), { ...flag('Selected'), params: ['Index'], required: 1 }],
+	ComboBox: [...list, long('Style'), flag('MatchRequired'), read('MatchFound')],
 	SpinButton: range,
 	ScrollBar: [...range, long('LargeChange')],
 };

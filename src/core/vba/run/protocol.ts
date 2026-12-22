@@ -264,5 +264,7 @@ export type VbaWorkerMessage =
 	  }
 	| ({ readonly type: 'host'; readonly call: number } & VbaHostRequest)
 	| ({ readonly type: 'ui'; readonly call: number } & VbaUiRequest)
+	/** A form's Initialize did not finish and is about to run again, from the design. */
+	| { readonly type: 'form-failed'; readonly module: string }
 	| { readonly type: 'debug'; readonly text: string }
 	| { readonly type: 'fault'; readonly message: string };

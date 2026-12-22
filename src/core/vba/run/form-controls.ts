@@ -8,11 +8,14 @@ import {
 } from './form-control-state';
 import {
 	assignBound,
+	assignGroup,
+	assignSetting,
 	assignValue,
 	replaceRows,
 	selectOne,
 	selectRow,
 	type CodeEvent,
+	type Drags,
 } from './form-values';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
 import { officeCollectionClass, officeIndex, officeLong, officeText } from './office';
@@ -130,6 +133,7 @@ function assignMember(
 		case 'Enabled':
 		case 'Visible':
 		case 'TabStop':
+		case 'MatchRequired':
 			Object.assign(c, { [plain(c, member)]: formFlag(value) });
 			return [];
 		case 'Tag':
@@ -142,6 +146,21 @@ function assignMember(
 		case 'SmallChange':
 		case 'LargeChange':
 			Object.assign(c, { [plain(c, member)]: officeIndex(value) });
+			return [];
+		case 'GroupName':
+			assignGroup(form, c, formString(string(value), 255));
+			return [];
+		case 'MultiSelect':
+			assignSetting(c, 'multiSelect', officeIndex(value));
+			return [];
+		case 'Style':
+			assignSetting(c, 'style', officeIndex(value));
+			return [];
+		case 'Orientation':
+			assignSetting(c, 'orientation', officeIndex(value));
+			return [];
+		case 'MaxLength':
+			assignSetting(c, 'maxLength', officeIndex(value));
 			return [];
 		case 'Text':
 			return assignValue(form, c, string(value));
@@ -213,6 +232,7 @@ export function attachControls(
 	notify: () => void,
 	owner: () => VbaWireObject,
 	focus: (control: Control) => void,
+	drags: Drags,
 ) {
 	const data = new Map(controls.map((c) => [c.name.toLowerCase(), c]));
 	const control = (name: string) => {
@@ -231,7 +251,13 @@ export function attachControls(
 			objects.add(c.kind satisfies VbaUserFormControlKind, {
 				get: (member, args) =>
 					member === 'Name' ? officeText(c.name) : readMember(c, member, args),
-				let: (member, args, value) => raise(assignMember(controls, c, member, args, value)),
+				let: (member, args, value) => {
+					const before = c.value;
+					const events = assignMember(controls, c, member, args, value);
+					// Code that moves, hides or disables a scroll bar ends the user's drag.
+					if (c.value !== before || !c.enabled || !c.visible) drags.delete(c);
+					raise(events);
+				},
 				call(member, args) {
 					if (member === 'SetFocus') focus(c);
 					else raise(callMember(controls, c, member, args));

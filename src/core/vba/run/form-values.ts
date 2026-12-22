@@ -16,8 +16,13 @@ export type VbaUserFormAction =
 	| { readonly kind: 'text'; readonly value: string }
 	/** Presses a command, check, option or toggle button. */
 	| { readonly kind: 'press' }
-	/** Selects these rows, in order: at most one unless the list allows several. */
-	| { readonly kind: 'select'; readonly rows: readonly number[] }
+	/** Selects exactly these rows, in order: at most one unless the list allows several. */
+	| {
+			readonly kind: 'select';
+			readonly rows: readonly number[];
+			/** The row a multi-select list moved to, which `ListIndex` reports. */
+			readonly active?: number;
+	  }
 	| { readonly kind: 'spin'; readonly up: boolean }
 	/** Moves a scroll bar; `done` is false while the user still holds the scroll box. */
 	| { readonly kind: 'scroll'; readonly value: number; readonly done: boolean };
@@ -125,6 +130,31 @@ export function replaceRows(
 	return c.style === 2 && c.listIndex < 0 ? changed(c, '') : [];
 }
 
+/** Assigns a setting that decides how a control works. None of them raises an event. */
+export function assignSetting(
+	c: Control,
+	setting: 'multiSelect' | 'style' | 'orientation' | 'maxLength',
+	value: number,
+): void {
+	const allowed = {
+		multiSelect: [0, 1, 2],
+		style: [0, 2],
+		orientation: [-1, 0, 1],
+		maxLength: undefined,
+	}[setting];
+	if (allowed ? !allowed.includes(value) : value < 0) badValue();
+	if (setting === 'multiSelect' && !value !== !c.multiSelect)
+		// One selection cannot stand for the other kind.
+		Object.assign(c, { selected: [], listIndex: -1, value: null });
+	Object.assign(c, { [setting]: value });
+}
+
+/** Moves an option button to a group. One that is on gives way to the group's own. */
+export function assignGroup(form: readonly Control[], c: Control, name: string): void {
+	c.groupName = name;
+	if (c.value && groupOf(form, c).some((other) => other !== c && other.value)) c.value = false;
+}
+
 /** Assigns a bound of a range and keeps its value inside. */
 export function assignBound(c: Control, bound: 'min' | 'max', value: number): CodeEvent[] {
 	c[bound] = value;
@@ -145,7 +175,9 @@ export function applyAction(
 	switch (action.kind) {
 		case 'text': {
 			if (c.kind !== 'TextBox' && (c.kind !== 'ComboBox' || c.style === 2)) break;
-			const text = formString(action.value, c.maxLength || undefined);
+			// Text a macro made too long can be edited, but not made longer.
+			const limit = c.maxLength && Math.max(c.maxLength, String(c.value).length);
+			const text = formString(action.value, limit || undefined);
 			return c.kind === 'TextBox' ? changed(c, text) : assignText(c, text);
 		}
 		case 'press':
@@ -159,25 +191,31 @@ export function applyAction(
 			}
 			break;
 		case 'select': {
-			const { rows } = action;
+			const { rows, active } = action;
 			if (c.kind !== 'ListBox' && c.kind !== 'ComboBox') break;
 			if (!rows.every(Number.isInteger)) return badValue();
 			if (!c.multiSelect) return rows.length > 1 ? badValue() : selectRow(c, rows[0] ?? -1);
 			if (rows.some((row, i) => !(row > (rows[i - 1] ?? -1) && row < c.list.length)))
 				return badValue();
+			if (
+				active !== undefined &&
+				!(Number.isInteger(active) && active >= 0 && active < c.list.length)
+			)
+				return badValue();
 			const before = new Set(c.selected);
 			const after = new Set(rows);
 			const differ = [...before, ...after].filter((row) => before.has(row) !== after.has(row));
+			c.listIndex = active ?? differ.at(-1) ?? c.listIndex;
 			if (!differ.length) return [];
 			c.selected = [...rows];
-			c.listIndex = differ.at(-1)!;
 			return [[c, 'Change']];
 		}
 		case 'spin': {
 			if (c.kind !== 'SpinButton') break;
 			const step = action.up ? c.smallChange : -c.smallChange;
 			const events = changed(c, clamp(c, Number(c.value) + step));
-			return events.length ? [...events, [c, action.up ? 'SpinUp' : 'SpinDown']] : [];
+			// The arrow is still pressed when the value can go no further.
+			return [...events, [c, action.up ? 'SpinUp' : 'SpinDown']];
 		}
 		case 'scroll': {
 			if (c.kind !== 'ScrollBar') break;

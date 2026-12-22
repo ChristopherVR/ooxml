@@ -560,6 +560,9 @@ export class VbaRunner {
 				}
 				return;
 			}
+			case 'form-failed':
+				if (this.#running) this.#releaseForms([message.module]);
+				return;
 			case 'debug':
 				if (this.#running && !this.#runEnded.signal.aborted) this.#options.debug?.(message.text);
 				return;
