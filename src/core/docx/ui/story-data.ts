@@ -33,8 +33,15 @@ const propertiesXml = remembered(xml('rPr'));
 const [math, displayMath] = [remembered(xml('oMath')), remembered(xml('oMathPara'))];
 
 const isPicture = (value: unknown) => {
-	const { relId, partName, contentType } = (value ?? {}) as Record<string, unknown>;
-	return [relId, partName, contentType].every((item) => typeof item === 'string');
+	const { relId, partName, contentType, widthPx, heightPx } = (value ?? {}) as Record<
+		string,
+		unknown
+	>;
+	return (
+		[relId, partName, contentType].every((item) => typeof item === 'string') &&
+		// A picture without its size would be written with one that is no number.
+		[widthPx, heightPx].every((size) => Number.isFinite(size) && Number(size) >= 0)
+	);
 };
 
 const FIELDS: Readonly<Record<string, Reader>> = {

@@ -77,6 +77,21 @@ describe('the blocks of notes, headers and footers', () => {
 		expect(JSON.stringify(model.footnotes)).toContain('"note"');
 	});
 
+	it('leaves out a picture whose size is no length, and keeps one of no size', () => {
+		const image = { relId: 'r', partName: 'p', contentType: 'c', widthPx: 0, heightPx: 2 };
+		const pictures = [
+			image,
+			{ ...image, widthPx: null },
+			{ ...image, heightPx: '2' },
+			{ ...image, heightPx: -1 },
+			{ relId: 'r', partName: 'p', contentType: 'c' },
+		];
+		const [checked] = checkedBlocks([
+			paragraph({ runs: pictures.map((picture) => ({ text: '', image: picture })) }),
+		]) as Paragraph[];
+		expect(checked!.runs.map((run) => run.image)).toEqual([image, ...Array(4).fill(undefined)]);
+	});
+
 	it('leaves out a cell span no file has, which saving would walk column by column', () => {
 		const [checked] = checkedBlocks([
 			table({ rowProperties: [{ gridBefore: 1e9, header: true }] }, { gridSpan: 1e9 }),
