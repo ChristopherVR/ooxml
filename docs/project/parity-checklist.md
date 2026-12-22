@@ -4981,9 +4981,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       drawing Visio 16 saved gives back its connector cells exactly. A connector outside stays
       glued to a shape that is grouped or ungrouped (`edit-group-connector.test.ts`).
 - [ ] **P1** A group drawn here is deleted with its members and the glue between them unless a member
-      or its layer is locked, and a turned or flipped group lets go of straight connectors (written
-      2026-12-22, tests not run yet). Open: ungrouping a turned group that holds stencil shapes or
-      connectors with bends, whose result in Visio was not recorded.
+      or its layer is locked (by its master too), or a comment or data row names a member. A turned
+      or flipped group lets go of straight connectors (written 2026-12-22, tests not run yet).
+      Open: deleting a group in one transaction with other kinds of edits is refused, and so is
+      ungrouping a turned group that holds stencil shapes or connectors with bends, whose result
+      in Visio was not recorded.
 - [x] **P1** A group holding an instance of a group master moves, turns and resizes: the
       instance is scaled as any member and its sub-shapes follow by their master's formulas, with
       the cells they get when that instance is resized on the page (`edit-instance-group.test.ts`).
