@@ -8,10 +8,11 @@
 // work loop: publish the local edit first (a rebuild would drop it), then rebuild from the room.
 import type * as Y from 'yjs';
 import type { CollabSession } from '../../collab/session';
+import { loadModule } from '../load-module';
 import { composeDrawing } from './compose';
 import { applyFixups } from './fixups';
 import { DrawingKeys } from './keys';
-import { readSharedDrawing } from './read';
+import { type ResolvedPage, readSharedDrawing } from './read';
 import {
 	SchemaVersionError,
 	assertSchemaVersion,
@@ -88,6 +89,11 @@ export interface DrawingBinding {
 	redo: () => Promise<boolean>;
 	canUndo: () => boolean;
 	canRedo: () => boolean;
+	/**
+	 * What tells a shape from another one that takes over its id: the drawing the editor shows can
+	 * lose the one and get the other in a single change. Undefined for a shape not shared yet.
+	 */
+	shapeKey: (pageId: string, shapeId: string) => string | undefined;
 	/** Called whenever the undo or redo stack changes. */
 	onHistoryChange: (listener: () => void) => () => void;
 	/** Resolves when all queued publishing and applying has finished or is waiting on the editor. */
@@ -126,6 +132,8 @@ export function bindDrawingSession(
 			setTimeout(run, 0);
 		});
 	let running: Promise<void> | undefined;
+	/** The pages the editor is being given: it asks about them before `keys` has them. */
+	let arriving: readonly ResolvedPage[] | undefined;
 	const report = (error: unknown): void => options.onError?.(error);
 
 	const publish = async (): Promise<void> => {
@@ -144,10 +152,22 @@ export function bindDrawingSession(
 		undoManager.stopCapturing();
 	};
 
+	const hasLines = (): boolean => {
+		for (const key of shared.cells.keys()) if (key.endsWith('/c/BeginX')) return true;
+		return false;
+	};
 	const rebuild = async (): Promise<void> => {
+		// Connectors nobody could mend now (the code did not load) are mended with a later rebuild.
+		const connectors = hasLines()
+			? await loadModule(() => import('./on-demand'), 'repairConnectors').catch(() => undefined)
+			: undefined;
+		if (disposed) return;
 		if (host.canWrite() && !isSharedDrawingEmpty(shared)) {
 			assertSchemaVersion(shared);
-			doc.transact(() => repairDrawing(shared, memory), VISIO_FIXUP_ORIGIN);
+			doc.transact(() => {
+				repairDrawing(shared, memory);
+				connectors?.repairConnectors(shared, memory);
+			}, VISIO_FIXUP_ORIGIN);
 		}
 		const resolved = readSharedDrawing(shared);
 		if (!resolved) return;
@@ -174,13 +194,16 @@ export function bindDrawingSession(
 			return;
 		}
 		try {
+			arriving = resolved.pages;
 			await editor.applyRemote(composed.bytes, change);
 		} catch (error) {
+			arriving = undefined;
 			if (editor.busy()) remoteDirty = true;
 			else report(error);
 			return;
 		}
 		composed.commit();
+		arriving = undefined;
 		keys.applied = {
 			signature: composed.signature,
 			version: editor.version(),
@@ -297,6 +320,15 @@ export function bindDrawingSession(
 		redo: () => replay('redo'),
 		canUndo: () => undoManager.undoStack.length > 0,
 		canRedo: () => undoManager.redoStack.length > 0,
+		shapeKey: (pageId, shapeId) => {
+			const next = arriving?.find((item) => item.id === pageId);
+			const page = arriving ? next?.key : keys.findPage(pageId);
+			if (page === undefined) return undefined;
+			const key = next
+				? next.shapes.find((shape) => shape.id === shapeId)?.key
+				: keys.findShape(page, shapeId);
+			return key === undefined ? undefined : `${page}/${key}`;
+		},
 		onHistoryChange: (listener) => {
 			historyListeners.add(listener);
 			return () => historyListeners.delete(listener);

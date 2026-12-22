@@ -4,11 +4,15 @@
 //   - a shape keeps the page and group it is in (a removal by an edit leaves a tombstone, which
 //     still wins) and the master it is an instance of;
 //   - a shape that lost both position and size with an undo of its creation goes whole;
-//   - a group whose members are all elsewhere (two people grouped the same shapes) goes, unless
-//     it draws something of its own;
+//   - a group whose members are all elsewhere (two people grouped the same shapes) or gone goes,
+//     unless it draws something of its own: no command takes an empty group;
 //   - a relationship id a shape names is in its page's relationships and means the part its author
 //     meant, and the pictures those relationships name are there;
+//   - a shape that someone put in a group, or left there, while another took that group apart is
+//     in the group around it, or on the page; a deleted group still takes its members with it;
 //   - a position counts from the group its shape is in now (repair-frames.ts);
+//   - a connector is glued as one person left it, and follows from its ends (repair-lines.ts, which
+//     loads for a drawing that has connectors, so it runs with a rebuild only);
 //   - the document names the list of masters while there are masters.
 // The room format is what released peers write, so they read the result too. Peers that repair at
 // once write equal values.
@@ -30,7 +34,7 @@ import {
 	withOverrides,
 } from './package';
 import { readRenum } from './read-ids';
-import { repairFrames } from './repair-frames';
+import { repairFrames, setParent } from './repair-frames';
 import { repairPictures } from './repair-pictures';
 import { resolveMasters } from './read-parts';
 import { attrOf, escapeAttr, openRoot } from './scan';
@@ -38,6 +42,7 @@ import {
 	type ShapeEntry,
 	type SharedDrawing,
 	bodyEntry,
+	isRecord,
 	masterEntry,
 	renumEntry,
 	shapeEntry,
@@ -55,7 +60,7 @@ export function dropShape(shared: SharedDrawing, full: string): void {
 }
 
 /** The shapes on pages that are not deleted, by `page/key`. */
-function pageShapes(shared: SharedDrawing): Map<string, ShapeEntry> {
+export function pageShapes(shared: SharedDrawing): Map<string, ShapeEntry> {
 	const out = new Map<string, ShapeEntry>();
 	for (const [full, value] of shared.shapes) {
 		const entry = shapeEntry(value);
@@ -84,8 +89,25 @@ function drawsItself(shared: SharedDrawing, full: string, entry: ShapeEntry): bo
 	return false;
 }
 
+/** Puts what is in a group that was taken apart where the rest of its members went. */
+function leaveUngrouped(shared: SharedDrawing): void {
+	for (const [full, value] of [...shared.shapes]) {
+		const parent = shapeEntry(value)?.parent;
+		if (parent === undefined || shared.dead.has(full)) continue;
+		let up: string | undefined = parent;
+		for (let n = 0; up !== undefined; n++) {
+			const tombstone: unknown = shared.dead.get(`${scopeOf(full)}/${up}`);
+			if (!isRecord(tombstone)) break;
+			// Groups that name each other as the one around them: a peer can have written anything.
+			up = n < 100 ? str(tombstone.up) : undefined;
+		}
+		if (up !== parent) setParent(shared, full, up);
+	}
+}
+
 function repairShapes(shared: SharedDrawing, memory: RoomMemory): boolean {
 	let changed = false;
+	leaveUngrouped(shared);
 	const shapes = pageShapes(shared);
 	const parents = new Set<string>();
 	for (const [full, { parent }] of shapes)
@@ -101,10 +123,9 @@ function repairShapes(shared: SharedDrawing, memory: RoomMemory): boolean {
 		else memory.bring('shapes', full, full, lost.at);
 		changed = true;
 	}
-	for (const [group, members] of memory.members) {
+	for (const group of memory.members.keys()) {
 		const entry = shapes.get(group);
 		if (parents.has(group) || !entry) continue;
-		if (![...members].some((full) => shapes.has(full))) continue;
 		if (drawsItself(shared, group, entry)) continue;
 		dropShape(shared, group);
 		changed = true;

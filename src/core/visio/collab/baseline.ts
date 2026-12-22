@@ -45,6 +45,9 @@ export const shellContent = (e: { parent?: string | undefined; open: string }): 
 /** Whether a shape with the baseline text `content` was nested in `parent`. */
 export const hasParent = (content: string, parent: string | undefined): boolean =>
 	content.startsWith(`[${JSON.stringify(parent ?? null)},`);
+/** The group a shape with the baseline text `content` was nested in. */
+export const parentIn = (content: string): string | undefined =>
+	(JSON.parse(content) as [string | null])[0] ?? undefined;
 export const entryContent = (e: { xml?: string | undefined; open?: string | undefined }): string =>
 	e.xml !== undefined ? pieceContent('leaf', e.xml) : pieceContent('open', e.open ?? '');
 /** A master: id, list element, relationships and a print of its part. */

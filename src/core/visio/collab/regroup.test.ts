@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { type VisioEdit, createVsdx, editVsdx, parseVsdx } from '../index';
 import type { VisioShape } from '../model';
 import { type Change, type LinkedPeer, linkedPeers, shown } from './test-support/linked-peers';
+import { refusals, staleLines } from './test-support/workable';
 
 type Room = Awaited<ReturnType<typeof linkedPeers>>;
 const rooms: Room[] = [];
@@ -32,13 +33,16 @@ const line: VisioEdit = {
 	endY: 6,
 	connect: { begin: '1', end: '2' },
 };
-const group = (...memberIds: string[]): VisioEdit => ({
+const groupAs = (shapeId: string, ...memberIds: string[]): VisioEdit => ({
 	...on,
 	type: 'group-shapes',
-	shapeId: '9',
+	shapeId,
 	memberIds,
 });
-const ungroup: VisioEdit = { ...on, type: 'ungroup-shape', shapeId: '9' };
+const group = (...memberIds: string[]): VisioEdit => groupAs('9', ...memberIds);
+const ungroupOf = (shapeId: string): VisioEdit => ({ ...on, type: 'ungroup-shape', shapeId });
+const ungroup = ungroupOf('9');
+const turn: VisioEdit = { ...on, type: 'rotate-shape', shapeId: '9', angle: Math.PI / 6 };
 const move = (shapeId: string, x: number, y: number): VisioEdit => ({
 	...on,
 	type: 'move-shape',
@@ -63,10 +67,11 @@ const inside =
 		zip.file(file!.name, xml);
 	};
 
-async function start(...steps: VisioEdit[][]): Promise<Room> {
+const start = (...steps: VisioEdit[][]): Promise<Room> => startWith(2, ...steps);
+async function startWith(people: number, ...steps: VisioEdit[][]): Promise<Room> {
 	let bytes = await createVsdx();
 	for (const step of steps) bytes = (await editVsdx(bytes, step)).bytes;
-	const room = await linkedPeers(2, bytes);
+	const room = await linkedPeers(people, bytes);
 	rooms.push(room);
 	return room;
 }
@@ -198,5 +203,190 @@ describe.each(['offline', 'late'] as const)('at the same time, %s', (mode) => {
 		const angle = page.shapes.find((item) => item.id === '1')!.rotation!.angle;
 		const kept = JSON.stringify(at['1']) === JSON.stringify(before['1']);
 		expect(angle).toBeCloseTo(Math.PI / 6 + (kept ? 0 : 0.25));
+	});
+});
+
+/** Every way to give the roles to the people of a room of `count`. */
+const orders = (count: number): number[][] =>
+	count === 1
+		? [[0]]
+		: orders(count - 1).flatMap((order) =>
+				Array.from({ length: count }, (_, at) => [
+					...order.slice(0, at),
+					count - 1,
+					...order.slice(at),
+				]),
+			);
+
+describe('shapes stay on the page', () => {
+	it.each(orders(3))(
+		'when an ungrouping inside an ungrouped group is undone (%i %i %i)',
+		async (...who) => {
+			const room = await startWith(
+				3,
+				[box('2', 2, 2), box('4', 4, 4), box('5', 7, 6)],
+				[groupAs('7', '2', '4')],
+			);
+			const [a, b, c] = who.map((i) => room.peers[i]!) as [LinkedPeer, LinkedPeer, LinkedPeer];
+			const before = (await views(room)).at;
+			await room.apart('offline', async () => {
+				await room.edit(a, [groupAs('8', '7', '5')]);
+				await room.edit(c, [ungroupOf('7')]);
+			});
+			if ((await views(room)).parents['8'] !== undefined) {
+				await room.edit(b, [ungroupOf('8')]);
+				await room.settle();
+			}
+			await room.replay(c, 'undo');
+			await room.settle();
+			const { at } = await views(room);
+			for (const id of ['2', '4', '5']) expect(at[id], id).toEqual(before[id]);
+			expect(await refusals(a.side.bytes)).toEqual([]);
+		},
+	);
+
+	it.each(orders(2))(
+		'when one ungroups what the other puts in a new group (%i %i)',
+		async (...who) => {
+			const room = await start(
+				[box('1', 4, 4), box('2', 7, 6), box('5', 2, 9)],
+				[group('1', '2'), turn],
+			);
+			const [a, b] = who.map((i) => room.peers[i]!) as [LinkedPeer, LinkedPeer];
+			const before = (await views(room)).at;
+			await room.apart('offline', async () => {
+				// Shape 5 joins the group that the other person takes apart.
+				await room.edit(a, async (zip) => {
+					const [file] = zip.file(/^visio\/pages\/page\d+\.xml$/);
+					const xml = await file!.async('string');
+					const own = /<Shape ID=["']5["'][^]*?<\/Shape>/.exec(xml)![0];
+					const end = xml.lastIndexOf('</Shapes>', xml.lastIndexOf('</Shapes>') - 1);
+					expect(end).toBeGreaterThan(0);
+					zip.file(
+						file!.name,
+						xml.slice(0, end).replace(own, '') + own + xml.slice(end).replace(own, ''),
+					);
+				});
+				await room.edit(b, [ungroup]);
+			});
+			const { at, parents } = await views(room);
+			expect(parents).toMatchObject({ 1: '', 2: '', 5: '' });
+			expect(at['1']).toEqual(before['1']);
+		},
+	);
+
+	it('but a deleted group takes its members with it', async () => {
+		const room = await start([box('1', 4, 4), box('2', 7, 6)], [group('1', '2')]);
+		const [a, b] = room.peers as [LinkedPeer, LinkedPeer];
+		await room.apart('offline', async () => {
+			await room.edit(a, async (zip) => {
+				const [file] = zip.file(/^visio\/pages\/page\d+\.xml$/);
+				const xml = await file!.async('string');
+				zip.file(file!.name, xml.replace(/<Shapes>[^]*<\/Shapes>/, '<Shapes></Shapes>'));
+			});
+			await room.edit(b, inside('1', { PinX: 1, PinY: 2 }));
+		});
+		expect((await views(room)).at).toEqual({});
+	});
+});
+
+describe('shapes can still be moved', () => {
+	const drawing = [[box('1', 4, 4), box('2', 7, 6)], [line]];
+	const workable = async (room: Room) => {
+		await views(room);
+		for (const peer of room.peers) {
+			expect(await staleLines(peer.side.bytes)).toEqual([]);
+			expect(await refusals(peer.side.bytes)).toEqual([]);
+		}
+	};
+	it.each(orders(2))('after two people moved the ends of a connector (%i %i)', async (...who) => {
+		const room = await start(...drawing);
+		await room.apart('offline', async () => {
+			await room.edit(room.peers[who[0]!]!, [move('1', 2, 9)]);
+			await room.edit(room.peers[who[1]!]!, [move('2', 9, 3)]);
+		});
+		await workable(room);
+	});
+	it.each(orders(3))('after a grouping and two moves at once (%i %i %i)', async (...who) => {
+		const room = await startWith(3, ...drawing);
+		await room.apart('offline', async () => {
+			await room.edit(room.peers[who[0]!]!, [group('1', '2', '3')]);
+			await room.edit(room.peers[who[1]!]!, [move('2', 9, 3)]);
+			await room.edit(room.peers[who[2]!]!, [move('2', 3, 8)]);
+		});
+		await workable(room);
+	});
+	it.each(orders(2))('after a turned grouping and a move at once (%i %i)', async (...who) => {
+		const room = await start(...drawing);
+		await room.apart('offline', async () => {
+			await room.edit(room.peers[who[0]!]!, [group('1', '2', '3'), turn]);
+			await room.edit(room.peers[who[1]!]!, [move('1', 2, 9)]);
+		});
+		await workable(room);
+	});
+	it.each(orders(2))(
+		'after one person takes a glued shape into another group (%i %i)',
+		async (...who) => {
+			const room = await start([box('1', 4, 4), box('2', 7, 6), box('5', 2, 9)], [line]);
+			await room.apart('offline', async () => {
+				await room.edit(room.peers[who[0]!]!, [groupAs('9', '1', '2', '3')]);
+				await room.edit(room.peers[who[1]!]!, [groupAs('8', '2', '5')]);
+			});
+			await workable(room);
+		},
+	);
+	it.each(orders(2))(
+		'after one person deletes a shape the other groups (%i %i)',
+		async (...who) => {
+			const room = await start(...drawing);
+			await room.apart('offline', async () => {
+				await room.edit(room.peers[who[0]!]!, [group('1', '2', '3')]);
+				await room.edit(room.peers[who[1]!]!, [{ ...on, type: 'delete-shape', shapeId: '2' }]);
+			});
+			await workable(room);
+		},
+	);
+	it.each(orders(2))('after a new route and a move at once (%i %i)', async (...who) => {
+		for (const route of ['right-angle', 'curved'] as const) {
+			const room = await start(...drawing);
+			await room.apart('offline', async () => {
+				await room.edit(room.peers[who[0]!]!, [
+					{ ...on, type: 'set-connector-route', shapeId: '3', route },
+				]);
+				await room.edit(room.peers[who[1]!]!, [move('1', 2, 9)]);
+			});
+			await workable(room);
+		}
+	});
+	it.each(orders(2))('after both moved a shape of a routed connector (%i %i)', async (...who) => {
+		for (const route of ['right-angle', 'curved'] as const) {
+			const room = await start([box('1', 4, 4), box('2', 7, 6)], [{ ...line, route } as VisioEdit]);
+			await room.apart('offline', async () => {
+				await room.edit(room.peers[who[0]!]!, [move('1', 2, 9)]);
+				await room.edit(room.peers[who[1]!]!, [move('2', 9, 3)]);
+			});
+			await workable(room);
+		}
+	});
+});
+
+describe('undoing a move after someone changed the group', () => {
+	it('takes the shape back to where it was', async () => {
+		const room = await start([box('1', 4, 4), box('2', 7, 6)], [group('1', '2'), turn]);
+		const [a, b] = room.peers as [LinkedPeer, LinkedPeer];
+		await room.edit(a, [ungroup]);
+		await room.settle();
+		const before = (await views(room)).at['1'];
+		await room.edit(b, [move('1', 8, 8)]);
+		await room.settle();
+		await room.replay(a, 'undo');
+		await room.settle();
+		expect((await views(room)).at['1']).toEqual({ x: 8, y: 8 });
+		expect(await room.replay(b, 'undo')).toBe(true);
+		await room.settle();
+		expect((await views(room)).at['1']).toEqual(before);
+		expect(await room.replay(b, 'redo')).toBe(true);
+		await room.settle();
+		expect((await views(room)).at['1']).toEqual({ x: 8, y: 8 });
 	});
 });

@@ -2,7 +2,7 @@
 // package states about its shapes. Items are told apart by name (ids can be renumbered).
 import { crc32 } from 'node:zlib';
 import JSZip from 'jszip';
-import { editVsdx } from '../../index';
+import { type VisioEdit, editVsdx } from '../../index';
 import { DrawingKeys } from '../keys';
 import { parseRelationships, resolveTarget } from '../package';
 import { attrOf } from '../scan';
@@ -36,6 +36,9 @@ export interface Shape {
 	/** Hash of the picture it shows. */
 	picture: string;
 	rel: string;
+	/** Names of the shapes it is glued to; none for a shape that is no connector. */
+	glued: string[];
+	line: boolean;
 }
 const read = (bytes: Uint8Array): Promise<DrawingSnapshot> =>
 	snapshotDrawing(bytes, new DrawingKeys('reader'));
@@ -103,6 +106,10 @@ export async function facts(bytes: Uint8Array) {
 				master: master === undefined ? '' : (masters.get(master) ?? ''),
 				picture: (path && media.get(path)) ?? '',
 				rel,
+				line: !!value('c/BeginX'),
+				glued: page.connects
+					.filter((c) => c.entry.fk === shape.key && byKey.has(c.entry.tk))
+					.map((c) => attrOf(byKey.get(c.entry.tk)!.open, 'NameU') ?? ''),
 			});
 		}
 	}
@@ -130,6 +137,9 @@ export interface Edit {
 	what: string;
 	/** Names of what it changes: shapes, `page:<name>`, `master:<name>`. */
 	writes: string[];
+	/** What goes for good with it, and what goes when it is undone. */
+	removes?: string[];
+	adds?: string;
 	change: (bytes: Uint8Array) => Promise<Uint8Array>;
 }
 
@@ -172,12 +182,148 @@ const insertShape =
 					? xml.replace('</PageContents>', () => `<Shapes>${shape}</Shapes></PageContents>`)
 					: xml.replace(/\/>\s*$/, () => `><Shapes>${shape}</Shapes></PageContents>`);
 
-/** One random edit of a package that says `f`, or undefined when the kind drawn does not apply. */
+/**
+ * One random edit that concerns connectors, through the edit commands: what a connector needs
+ * follows from the shapes it is glued to, so they change together.
+ */
+function connectorEdit(f: Facts, name: string, next: (below: number) => number): Edit | undefined {
+	const pick = <T>(list: readonly T[]): T | undefined => list[next(list.length || 1)];
+	const pageName = pick([...f.pages.keys()])!;
+	const pageId = f.pages.get(pageName)!.id;
+	const own = [...f.shapes.values()].filter((s) => s.page === pageName);
+	const top = own.filter((s) => !s.groups.length && !s.master && !s.picture);
+	const boxes = top.filter((s) => !s.line);
+	const id = String(Math.max(0, ...own.map((s) => Number(s.id))) + 1);
+	const inside = (s: Shape) => own.filter((o) => o.groups.includes(s.name)).map((o) => o.name);
+	/** A shape, what is in it and the connectors that follow it. */
+	const reach = (s: Shape) => {
+		const names = [s.name, ...inside(s)];
+		return [
+			...names,
+			...own.filter((o) => o.glued.some((g) => names.includes(g))).map((o) => o.name),
+		];
+	};
+	const edit = (
+		what: string,
+		writes: string[],
+		edits: VisioEdit[],
+		more: Partial<Edit> = {},
+	): Edit => ({
+		what,
+		writes,
+		...more,
+		change: async (bytes) => (await editVsdx(bytes, edits)).bytes,
+	});
+	const at = () => ({ x: 1 + next(80) / 8, y: 1 + next(60) / 8 });
+	const target = pick(top);
+	const box = pick(boxes);
+	const connector = pick(top.filter((s) => s.line));
+	const route = (['straight', 'straight', 'right-angle', 'curved'] as const)[next(4)]!;
+	switch (next(9)) {
+		case 0:
+		case 1: {
+			const other = pick(boxes.filter((s) => s !== box));
+			if (!box || !other) return undefined;
+			const created = edit(
+				`connect ${box.name} to ${other.name} as ${name} (${route})`,
+				[name],
+				[
+					{
+						type: 'create-line',
+						pageId,
+						shapeId: id,
+						beginX: 1,
+						beginY: 1,
+						endX: 3,
+						endY: 2,
+						route,
+						connect: { begin: box.id, end: other.id },
+					},
+				],
+			);
+			return {
+				...created,
+				adds: name,
+				change: async (bytes) =>
+					patchPage(await created.change(bytes), f.pages.get(pageName)!, named(id, name)),
+			};
+		}
+		case 2:
+		case 3:
+		case 4:
+			if (!target) return undefined;
+			return edit(`move ${target.name}`, reach(target), [
+				{ type: 'move-shape', pageId, shapeId: target.id, ...at() },
+			]);
+		case 5: {
+			const members = [box, pick(boxes.filter((s) => s !== box))].filter((s) => s !== undefined);
+			if (members.length < 2) return undefined;
+			const names = members.map((s) => s.name);
+			const between = top.filter(
+				(s) => s.line && s.glued.length === 2 && s.glued.every((g) => names.includes(g)),
+			);
+			members.push(...between);
+			const created = edit(
+				`group ${members.map((s) => s.name).join()} as ${name}`,
+				[name, ...members.map((s) => s.name)],
+				[{ type: 'group-shapes', pageId, shapeId: id, memberIds: members.map((s) => s.id) }],
+			);
+			return {
+				...created,
+				change: async (bytes) =>
+					patchPage(await created.change(bytes), f.pages.get(pageName)!, named(id, name)),
+			};
+		}
+		case 6: {
+			const group = pick(top.filter((s) => s.group && inside(s).length));
+			if (!group) return undefined;
+			if (next(2))
+				return edit(`ungroup ${group.name}`, reach(group), [
+					{ type: 'ungroup-shape', pageId, shapeId: group.id },
+				]);
+			return edit(`turn ${group.name}`, reach(group), [
+				{ type: 'rotate-shape', pageId, shapeId: group.id, angle: next(12) / 4 },
+			]);
+		}
+		case 7: {
+			const to = pick(boxes.filter((s) => !connector?.glued.includes(s.name)));
+			if (!connector) return undefined;
+			if (next(2) || !to)
+				return edit(
+					`make ${connector.name} ${route}`,
+					[connector.name],
+					[{ type: 'set-connector-route', pageId, shapeId: connector.id, route }],
+				);
+			const endpoint = next(2) ? 'begin' : 'end';
+			return edit(
+				`glue the ${endpoint} of ${connector.name} to ${to.name}`,
+				[connector.name],
+				[{ type: 'glue-connector', pageId, shapeId: connector.id, endpoint, target: to.id }],
+			);
+		}
+		default:
+			if (!target || target.group) return undefined;
+			return edit(
+				`delete ${target.name}`,
+				reach(target),
+				[{ type: 'delete-shape', pageId, shapeId: target.id }],
+				{ removes: [target.name] },
+			);
+	}
+}
+
+/**
+ * One random edit of a package that says `f`, or undefined when the kind drawn does not apply.
+ * `connectors` draws half of them from {@link connectorEdit}, and leaves out what changes the
+ * package behind a connector's back.
+ */
 export function randomEdit(
 	f: Facts,
 	name: string,
 	next: (below: number) => number,
+	connectors = false,
 ): Edit | undefined {
+	if (connectors && next(4)) return connectorEdit(f, name, next);
 	const pick = <T>(list: readonly T[]): T | undefined => list[next(list.length || 1)];
 	const pageName = pick([...f.pages.keys()])!;
 	const page = f.pages.get(pageName)!;
@@ -195,12 +341,15 @@ export function randomEdit(
 	) => patchPage((await editVsdx(bytes, edits)).bytes, page, named(shapeId, name));
 	const inside = (s: Shape) => all.filter((o) => o.groups.includes(s.name)).map((o) => o.name);
 	const of = (s: Shape) => f.pages.get(s.page)!;
-	switch (next(16)) {
+	const kind = next(16);
+	if (connectors && (kind === 2 || kind === 3 || kind === 9)) return undefined;
+	switch (kind) {
 		case 0:
 		case 1:
 			return {
 				what: `add ${name} on ${pageName}`,
 				writes: [name],
+				adds: name,
 				change: (bytes) =>
 					create(bytes, id, [
 						{ type: 'create-rectangle', pageId, shapeId: id, x, y: 2, width: 1, height: 1 },
@@ -212,6 +361,7 @@ export function randomEdit(
 			return {
 				what: `delete ${shape.name}`,
 				writes: [shape.name, ...inside(shape)],
+				removes: [shape.name, ...inside(shape)],
 				change: (bytes) =>
 					patchPage(bytes, of(shape), (xml) => {
 						const [from, to] = span(xml, shape.id);
@@ -221,7 +371,7 @@ export function randomEdit(
 		}
 		case 4:
 		case 5:
-			if (!shape) return undefined;
+			if (!shape || (connectors && (shape.line || !shape.groups.length))) return undefined;
 			return {
 				what: `move ${shape.name} to ${x}`,
 				writes: [shape.name],
@@ -324,6 +474,7 @@ export function randomEdit(
 			return {
 				what: `use master ${master[1]} in ${name} on ${pageName}`,
 				writes: [name],
+				adds: name,
 				change: (bytes) =>
 					patchPage(
 						bytes,
@@ -338,6 +489,7 @@ export function randomEdit(
 			return {
 				what: `insert picture ${name} on ${pageName}`,
 				writes: [name],
+				adds: name,
 				change: (bytes) =>
 					create(bytes, id, [
 						{
@@ -360,11 +512,13 @@ export function randomEdit(
 				return {
 					what: `remove picture ${source.name}`,
 					writes: [source.name],
+					removes: [source.name],
 					change: (bytes) => dropPicture(bytes, source.id, page.path),
 				};
 			return {
 				what: `copy picture ${source.name} as ${name}`,
 				writes: [name],
+				adds: name,
 				change: (bytes) =>
 					patchPage(bytes, page, (xml) => {
 						const [from, to] = span(xml, source.id);
@@ -383,6 +537,7 @@ export function randomEdit(
 				return {
 					what: `delete page ${gone}`,
 					writes: [`page:${gone}`, ...all.filter((s) => s.page === gone).map((s) => s.name)],
+					removes: [`page:${gone}`, ...all.filter((s) => s.page === gone).map((s) => s.name)],
 					change: async (bytes) =>
 						(await editVsdx(bytes, [{ type: 'delete-page', pageId: f.pages.get(gone)!.id }])).bytes,
 				};
@@ -390,6 +545,7 @@ export function randomEdit(
 			return {
 				what: `add page ${name}`,
 				writes: [`page:${name}`],
+				adds: `page:${name}`,
 				change: async (bytes) =>
 					(
 						await editVsdx(bytes, [

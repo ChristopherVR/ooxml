@@ -15,6 +15,7 @@ import {
 	metaId,
 	pageContent,
 	pageId,
+	parentIn,
 } from './baseline';
 import type { DrawingKeys } from './keys';
 import { assignPositions } from './order';
@@ -114,6 +115,20 @@ export function writeSharedDrawing(
 	syncMasters(ctx, snapshot);
 	syncMedia(ctx, snapshot);
 
+	// A group that went while a shape that was in it stays was taken apart, not deleted.
+	const ungrouped = new Map<string, { up?: string }>();
+	const gone = [...keys.known.keys()].some((id) => id.startsWith('s:') && !now.has(id));
+	for (const [id, content] of gone ? keys.known : []) {
+		if (!id.startsWith('s:') || !now.has(id)) continue;
+		const scope = id.slice(2, id.indexOf('/') + 1);
+		for (let group = parentIn(content); group !== undefined;) {
+			const known = keys.known.get(`s:${scope}${group}`);
+			if (known === undefined || now.has(`s:${scope}${group}`)) break;
+			const up = parentIn(known);
+			ungrouped.set(scope + group, up === undefined ? {} : { up });
+			group = up;
+		}
+	}
 	for (const id of keys.known.keys()) {
 		if (now.has(id)) continue;
 		const name = id.slice(2);
@@ -129,7 +144,7 @@ export function writeSharedDrawing(
 				if (!now.has(page.startsWith(masterScope('')) ? masterId(page.slice(2)) : pageId(page)))
 					break;
 				// Deleted by a collaborator too: their tombstone stands, and is theirs to undo.
-				setIfChanged(shared.dead, name, true);
+				if (!shared.dead.has(name)) shared.dead.set(name, ungrouped.get(name) ?? true);
 				shared.shapes.delete(name);
 				keys.forgetShape(page, name.slice(slash + 1));
 				writes++;

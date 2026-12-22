@@ -11,9 +11,12 @@
 //   visio:cells     `${page key}/${shape key}/${piece path}` -> PieceEntry { pos, xml | open }
 //                   (a Cell, Section, Row or other child of one shape, see pieces.ts; a cell whose
 //                   formula names shapes also holds `r`, the id and key of each; an edited position
-//                   holds `p`, the key of the group it counts from, '' for the page)
+//                   holds `p`, the key of the group it counts from, '' for the page, and one that
+//                   a repair expressed in another group `w`, the group and value its author wrote)
 //   visio:connects  `${page key}/${hash}` -> ConnectEntry                  (one `Connect`)
 //   visio:dead      page key | `${page key}/${shape key}` -> true           (tombstones: delete wins)
+//                   (a group that was taken apart: { up?: key of the group it was in }, so that
+//                   repair.ts moves what is still in it there; earlier releases see any value as true)
 //   visio:masters   master key -> MasterEntry { pos, id, xml, part, rels?, b? } (one master; `part` is
 //                   the master part with its shapes and connects removed, base64). The shapes of a
 //                   master's content are ordinary shape, cell and connect entries whose page key is
@@ -240,12 +243,16 @@ export function cellEntry(value: unknown): CellEntry | undefined {
 		value.r.every((v) => typeof v === 'string')
 			? (value.r as string[])
 			: undefined;
+	const w: unknown[] | undefined = Array.isArray(value.w) ? value.w : undefined;
 	return {
 		pos,
 		...opt('xml', xml),
 		...opt('open', xml === undefined ? open : undefined),
 		...(r && r.length ? { r } : {}),
 		...opt('p', str(value.p)),
+		...(w && typeof w[0] === 'string' && num(w[1]) !== undefined
+			? { w: [w[0], w[1] as number] as [string, number] }
+			: {}),
 	};
 }
 export function masterEntry(value: unknown): MasterEntry | undefined {

@@ -46,4 +46,4 @@ export { snapshotDrawing, type DrawingSnapshot } from './snapshot';
 export { writeSharedDrawing } from './write';
 /** Combines independent saved edits of one drawing; its code loads with the first call. */
 export const mergeDrawingSnapshots: typeof MergeDrawingSnapshots = async (...args) =>
-	(await import('./merge-snapshots')).mergeDrawingSnapshots(...args);
+	(await import('./on-demand')).mergeDrawingSnapshots(...args);

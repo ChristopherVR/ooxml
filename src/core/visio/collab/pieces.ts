@@ -130,6 +130,11 @@ export interface PieceEntry {
 	 * from the origin of that group (repair-frames.ts). Not part of the content.
 	 */
 	p?: string;
+	/**
+	 * For a position that repair-frames.ts expressed in another group: the group and the value its
+	 * author wrote (`[p, value]`), so that their undo still knows it as theirs.
+	 */
+	w?: [string, number];
 }
 
 /** Builds the element: `open`, the pieces under `parent` in position order, then `tail`. */

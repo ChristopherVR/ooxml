@@ -50,8 +50,26 @@ const turned = (angle: number): number => {
 	return Math.abs(Math.abs(turn) - Math.PI) < 1e-12 ? Math.PI : turn;
 };
 
+/** The number a cell entry holds, within what a drawing can. */
+export function numberIn(entry: CellEntry | undefined): number | undefined {
+	const text = entry?.xml && attrOf(entry.xml.slice(0, entry.xml.indexOf('>') + 1), 'V');
+	const value = text ? Number(text) : Number.NaN;
+	return Number.isFinite(value) && Math.abs(value) <= LIMIT ? value : undefined;
+}
+
+/** Puts a shape in another group (none: on the page); `repairFrames` then expresses its position. */
+export function setParent(shared: SharedDrawing, full: string, parent: string | undefined): void {
+	const { parent: from, ...entry } = shapeEntry(shared.shapes.get(full))!;
+	shared.shapes.set(full, parent === undefined ? entry : { ...entry, parent });
+	for (const path of FRAME_CELLS) {
+		const key = `${full}/${path}`;
+		const cell = cellEntry(shared.cells.get(key));
+		if (cell && cell.p === undefined) shared.cells.set(key, { ...cell, p: from ?? '' });
+	}
+}
+
 /** Writes `value` in a Cell element. A shape's own formula cannot give the new value; a line's does. */
-function withValue(xml: string, value: number, keepFormula: boolean): string {
+export function withValue(xml: string, value: number, keepFormula: boolean): string {
 	const end = xml.indexOf('>') + 1;
 	let tag = xml.slice(0, end);
 	if (!keepFormula) tag = tag.replace(/\sF\s*=\s*(?:"[^"]*"|'[^']*')/, '');
@@ -66,11 +84,6 @@ export function repairFrames(
 ): void {
 	const cell = (full: string, name: string): CellEntry | undefined =>
 		cellEntry(shared.cells.get(`${full}/c/${name}`));
-	const numberOf = (entry: CellEntry | undefined): number | undefined => {
-		const text = entry?.xml && attrOf(entry.xml.slice(0, entry.xml.indexOf('>') + 1), 'V');
-		const value = text ? Number(text) : Number.NaN;
-		return Number.isFinite(value) && Math.abs(value) <= LIMIT ? value : undefined;
-	};
 	/** The frame of a group, also one that is gone: its members were placed in it. */
 	const frameOf = (scope: string, key: string, depth = 0): Frame | undefined => {
 		if (key === '') return PAGE;
@@ -80,7 +93,7 @@ export function repairFrames(
 		const entry = here ?? shapeEntry(memory.at('shapes', full)?.value);
 		if (!entry) return undefined;
 		const read = (name: string): number | undefined =>
-			numberOf(
+			numberIn(
 				cell(full, name) ??
 					(here ? undefined : cellEntry(memory.at('cells', `${full}/c/${name}`)?.value)),
 			);
@@ -130,16 +143,18 @@ export function repairFrames(
 		const line = shared.cells.has(`${full}/c/BeginX`);
 		const put = (name: string, value: number): void => {
 			const entry = cell(full, name)!;
-			if (Math.abs(value) <= LIMIT)
+			const own = numberIn(entry);
+			if (Math.abs(value) <= LIMIT && own !== undefined)
 				shared.cells.set(`${full}/c/${name}`, {
 					...entry,
 					xml: withValue(entry.xml!, tidy(value), line),
 					p: now,
+					w: entry.w ?? [entry.p ?? now, own],
 				});
 		};
 		for (const names of POINTS) {
 			const entries = names.map((name) => cell(full, name));
-			const values = entries.map(numberOf);
+			const values = entries.map(numberIn);
 			if (values.includes(undefined) || entries.every((e) => (e!.p ?? now) === now)) continue;
 			// Each coordinate is one equation for the point in the group the shape is in now: the two
 			// can come from different people, who saw the shape in different groups.
@@ -158,7 +173,7 @@ export function repairFrames(
 		}
 		for (const name of ['Angle', 'FlipX', 'FlipY'] as const) {
 			const entry = cell(full, name);
-			const value = numberOf(entry);
+			const value = numberIn(entry);
 			if (value === undefined || (entry!.p ?? now) === now) continue;
 			const from = frameOf(scope, entry!.p!);
 			if (!from) continue;

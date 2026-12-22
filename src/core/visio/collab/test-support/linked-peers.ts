@@ -68,7 +68,9 @@ export async function linkedPeers(
 		doc.on('update', (update: Uint8Array, origin: unknown) => {
 			if (origin !== 'network' && link !== 'offline') deliver(update, doc);
 		});
-		const bind = released.has(i) ? bindReleasedSession : bindDrawingSession;
+		const bind = (
+			released.has(i) ? bindReleasedSession : bindDrawingSession
+		) as typeof bindDrawingSession;
 		const binding = bind(
 			{ doc, synced: true, canWrite: () => true, on: () => () => undefined },
 			side.editor,
