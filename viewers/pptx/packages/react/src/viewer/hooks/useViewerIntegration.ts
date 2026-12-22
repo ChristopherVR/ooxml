@@ -132,6 +132,8 @@ export interface UseViewerIntegrationInput {
 	 * Options > Save > "keep the last AutoRecover version"). Default: keep it.
 	 */
 	discardRecoveryOnHostSave?: () => void;
+	/** File > New started the open document and it has no file yet. */
+	isNewDocument?: boolean;
 	/** Additional insertion gate for a headless host's loaded read-only recommendation. */
 	canInsertElement?: boolean;
 	/**
@@ -206,6 +208,8 @@ export interface ViewerIntegrationResult {
 	handleEnterPresenterView: AnnotationHandlersResult['handleEnterPresenterView'];
 	handleEnterRehearsalMode: AnnotationHandlersResult['handleEnterRehearsalMode'];
 	autosaveStatus: AutosaveStatus;
+	/** Call before File > New swaps the slides (see `AutosaveController.releaseDocument`). */
+	releaseDocument: () => void;
 	/** The values a save is built from, read fresh (File > Save compares them before and after). */
 	getChangeSources: () => readonly unknown[];
 	/** What a save waits for first (see `ContentLifecycleResult`). */
@@ -334,8 +338,14 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 	const [isEncryptedDialogOpen, setIsEncryptedDialogOpen] = useState(false);
 	const [loadVersion, setLoadVersion] = useState(0);
 	const [shownVersion, setShownVersion] = useState(0);
-	const { handlerRef, serializeSlides, autosaveStatus, getChangeSources, whenDeckLoaded } =
-		useContentLifecycle({
+	const {
+		handlerRef,
+		serializeSlides,
+		autosaveStatus,
+		releaseDocument,
+		getChangeSources,
+		whenDeckLoaded,
+	} = useContentLifecycle({
 			earlyOpen: input.earlyOpen,
 			content,
 			filePath,
@@ -477,6 +487,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 			state.setIsDirty(false);
 		},
 		discardRecovery: input.discardRecoveryOnHostSave ?? (() => undefined),
+		isNewDocument: () => input.isNewDocument ?? false,
 	});
 
 	// The public handle, also handed to host region renderers as `context.viewer`
@@ -760,6 +771,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,
+		releaseDocument,
 		getChangeSources,
 		whenDeckLoaded,
 		recovery,

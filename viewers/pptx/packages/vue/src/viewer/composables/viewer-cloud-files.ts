@@ -1,7 +1,7 @@
 /**
- * The cloud places of File > Open (the `fileProviders` prop) and the two things
- * the chrome tells the viewer about them: a file was opened from a place, and
- * another document replaced it. `PowerPointViewer.vue` provides it, so the
+ * The cloud places of File > Open (the `fileProviders` prop), and how the
+ * chrome tells the viewer that a file was opened from one.
+ * `PowerPointViewer.vue` provides it, so the
  * backstage needs no prop threading; a component rendered standalone sees no
  * providers.
  */
@@ -13,13 +13,11 @@ export interface ViewerCloudFiles {
 	/** A getter, so the backstage follows the host's prop. */
 	providers: () => readonly CloudFileProvider[];
 	open: (file: CloudOpenedFile) => void;
-	clear: () => void;
 }
 
 const NONE: ViewerCloudFiles = {
 	providers: () => [],
 	open: () => undefined,
-	clear: () => undefined,
 };
 
 export const ViewerCloudFilesKey: InjectionKey<ViewerCloudFiles> =

@@ -37,7 +37,10 @@ let embeddedFixtureBytes: Uint8Array;
 let textEditingFixtureBytes: Uint8Array;
 let readOnlyFixtureBytes: Uint8Array;
 
-const { autosaveInputs } = vi.hoisted(() => ({ autosaveInputs: [] as UseAutosaveInput[] }));
+const { autosaveInputs, releaseDocument } = vi.hoisted(() => ({
+	autosaveInputs: [] as UseAutosaveInput[],
+	releaseDocument: vi.fn<() => void>(),
+}));
 
 // Expose the dirty gate that the real building-block composition hands to
 // autosave; every other hook in the chain remains production code.
@@ -45,7 +48,11 @@ const { autosaveInputs } = vi.hoisted(() => ({ autosaveInputs: [] as UseAutosave
 vi.mock(import('./useAutosave'), () => ({
 	useAutosave: (input: UseAutosaveInput) => {
 		autosaveInputs.push(input);
-		return { autosaveStatus: { state: 'idle' as const }, triggerAutosave: async () => {} };
+		return {
+			autosaveStatus: { state: 'idle' as const },
+			triggerAutosave: async () => {},
+			releaseDocument,
+		};
 	},
 }));
 
@@ -97,11 +104,15 @@ function Harness({
 	handle,
 	onDirtyChange,
 	canEdit = true,
+	filePath,
+	fileName,
 	fitPadding,
 	maxFitScale,
 	measuredViewport,
 	mountedCanvas,
 }: {
+	filePath?: string;
+	fileName?: string;
 	collaboration?: CollaborationConfig;
 	content: Uint8Array | null;
 	handle?: React.RefObject<PowerPointViewerHandle | null>;
@@ -117,6 +128,8 @@ function Harness({
 		content,
 		canEdit,
 		handle,
+		filePath,
+		fileName,
 		onDirtyChange,
 		fitPadding,
 		maxFitScale,
@@ -1211,6 +1224,36 @@ describe('useViewerBuildingBlocks', () => {
 		expect(handle.current?.isDirty()).toBeTruthy();
 		expect(latestAutosaveDirty()).toBeTruthy();
 		expect(dirtyChanges).toContain(true);
+	}, 15_000);
+
+	it('lets go of the host file name and recovery key on File > New', async () => {
+		releaseDocument.mockReset();
+		const mount = (content: Uint8Array) =>
+			act(async () => {
+				root.render(
+					React.createElement(Harness, {
+						content,
+						filePath: 'host/Host.pptx',
+						fileName: 'Host.pptx',
+					}),
+				);
+			});
+		await mount(fixtureBytes);
+		await flushUntil(() => latest?.loading === false);
+		expect(latest!.toolbarProps.fileName).toBe('Host.pptx');
+		// The old document is released while its own key still applies.
+		releaseDocument.mockImplementation(() => {
+			expect(autosaveInputs.at(-1)?.filePath).toBe('host/Host.pptx');
+		});
+		await act(async () => latest!.toolbarProps.onCreatePresentation('blank'));
+		expect(releaseDocument).toHaveBeenCalledOnce();
+		expect(latest!.toolbarProps.fileName).toBeUndefined();
+		expect(autosaveInputs.at(-1)?.filePath).toMatch(/^new:/u);
+
+		await mount(twoSlideFixtureBytes);
+		await flushUntil(() => latest?.loading === false);
+		expect(latest!.toolbarProps.fileName).toBe('Host.pptx');
+		expect(autosaveInputs.at(-1)?.filePath).toBe('host/Host.pptx');
 	}, 15_000);
 
 	it('does not report slide navigation as a document edit', async () => {

@@ -59,6 +59,8 @@ export interface UseViewerBuildingBlocksStateInput {
 	/** The deck is open in a shared session. */
 	sharedSession: boolean;
 	filePath?: string;
+	/** File > New started the open document and it has no file yet. */
+	isNewDocument?: boolean;
 	/** Host `initialSlide`: the slide shown after each load; forwarded to `useViewerIntegration`. */
 	initialSlide?: number;
 	/** Host `googleFonts`: the Google Fonts fallback policy; forwarded to `useViewerIntegration`. */
@@ -107,6 +109,8 @@ export interface ViewerBuildingBlocksState {
 	handleEnterPresenterView: () => void;
 	handleEnterRehearsalMode: () => void;
 	autosaveStatus: AutosaveStatus;
+	/** Call before File > New swaps the slides. */
+	releaseDocument: () => void;
 	/** Families the host `fonts` registered and loaded, for the toolbar's font pickers. */
 	hostFontFamilies: readonly string[];
 	/**
@@ -268,6 +272,7 @@ export function useViewerBuildingBlocksState(
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,
+		releaseDocument,
 		loadVersion,
 		shownVersion,
 		handlerRef: integrationHandlerRef,
@@ -284,6 +289,7 @@ export function useViewerBuildingBlocksState(
 		gridSpacingPx,
 		content,
 		filePath,
+		isNewDocument: input.isNewDocument ?? false,
 		autosaveEnabled,
 		sharedSession: input.sharedSession,
 		initialSlide,
@@ -358,6 +364,7 @@ export function useViewerBuildingBlocksState(
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,
+		releaseDocument,
 		hostFontFamilies,
 		viewPreferencesSync,
 	};

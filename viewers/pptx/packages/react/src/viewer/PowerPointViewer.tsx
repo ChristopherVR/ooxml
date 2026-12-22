@@ -315,19 +315,24 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		// A file opened from a File > Open cloud place brings its own storage, name and edit right
 		// until another document is loaded (shared `render/cloud-open`).
 		const cloudDocument = useMemo(() => createCloudDocumentController(), []);
-		const cloudFile = useController(cloudDocument).file;
+		const { file: cloudFile, created: createdDocument } = useController(cloudDocument);
 		const {
 			storage: viewerStorage,
 			fileName,
 			filePath,
+			newDocument,
 			// `readOnly` takes editing away from a host that also allows it.
 			canEdit: hostCanEdit,
-		} = resolveCloudDocumentView(cloudFile, {
-			storage: hostStorage,
-			canEdit: canEditProp && !readOnly,
-			fileName: hostFileName,
-			filePath: hostFilePath,
-		});
+		} = resolveCloudDocumentView(
+			cloudFile,
+			{
+				storage: hostStorage,
+				canEdit: canEditProp && !readOnly,
+				fileName: hostFileName,
+				filePath: hostFilePath,
+			},
+			createdDocument,
+		);
 		// Saves to the host's storage report their steps (upload, merge) to the status bar.
 		const saveProgress = useMemo(() => createSaveProgressController(), []);
 		const saveProgressState = useController(saveProgress);
@@ -492,9 +497,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			() => ({
 				providers: fileProviders ?? NO_FILE_PROVIDERS,
 				open: handleOpenCloudFile,
-				clear: cloudDocument.clear,
 			}),
-			[fileProviders, handleOpenCloudFile, cloudDocument],
+			[fileProviders, handleOpenCloudFile],
 		);
 		const handleOpenRecentFile = useCallback(
 			(key: string) => {
@@ -513,6 +517,10 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		// File > New while a deck loads, or after its load failed: there is no package whose slides
 		// could be swapped, so the new presentation opens like a file.
 		const createdContentRef = useRef<Uint8Array | null>(null);
+		const startNewDocument = useCallback(
+			() => cloudDocument.startNew({ fileName: hostFileName, filePath: hostFilePath }),
+			[cloudDocument, hostFileName, hostFilePath],
+		);
 		const handleNewPresentation = useCallback(
 			(templateId: string, swap: () => void) => {
 				void deckReplacement.create({
@@ -521,14 +529,14 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					undoable: true,
 					swap,
 					load: (bytes) => {
-						cloudDocument.clear();
+						startNewDocument();
 						setLoadOrigin('user');
 						createdContentRef.current = bytes;
 						setContent(bytes);
 					},
 				});
 			},
-			[cloudDocument, deckReplacement],
+			[startNewDocument, deckReplacement],
 		);
 
 		// ── File > Options store ─────────────────────────────────────
@@ -1259,6 +1267,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			handleEnterPresenterView,
 			handleEnterRehearsalMode,
 			autosaveStatus,
+			releaseDocument,
 			getChangeSources,
 			whenDeckLoaded,
 			recovery,
@@ -1285,6 +1294,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			filePath,
 			fileName,
 			storage,
+			isNewDocument: newDocument !== undefined,
 			// The host persisted the current revision: its work is in the file, so the recovery
 			// copy goes unless Options > Save asks to keep the last AutoRecover version.
 			discardRecoveryOnHostSave: () => {
@@ -1620,6 +1630,13 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		// belong to the same deck.
 		const [deckReplacements, countDeckReplacement] = useReducer((count: number) => count + 1, 0);
 		const deckLoad = shownVersion + deckReplacements;
+		// File > New swaps the slides: the last edits go to the old document's recovery copy, then
+		// its file, name and key are let go, so no later Save or autosave reaches them.
+		const beginNewPresentation = (): void => {
+			releaseDocument();
+			startNewDocument();
+			countDeckReplacement();
+		};
 		const aiBridge = useAiBridge({
 			slides,
 			activeSlideIndex,
@@ -1766,7 +1783,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 												handlerRef.current?.getImageData(path) ?? Promise.resolve(undefined)
 											}
 											mode={mode}
-											onNewPresentation={countDeckReplacement}
+											onNewPresentation={beginNewPresentation}
 											onOpenNewPresentation={handleNewPresentation}
 											onImportSlides={(source, indexes) =>
 												slidePackageClipboardRef.current!.importSlides(

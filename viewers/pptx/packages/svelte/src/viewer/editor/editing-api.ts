@@ -66,6 +66,8 @@ export function createEditingApi(
 	getSourceName: () => string | undefined = () => undefined,
 	afterSave?: (format: PptxSaveFormat) => void,
 	notify?: (toast: CompatibilityWarningToast) => void,
+	/** Whether File > New started the open document and it has no file yet. */
+	isNewDocument: () => boolean = () => false,
 ): EditingApi {
 	const saveRevision = createSaveRevisionController({
 		getSources: () => saveChangeSources(editor),
@@ -76,6 +78,7 @@ export function createEditingApi(
 			onSavedClean();
 		},
 		discardRecovery,
+		isNewDocument,
 	});
 	// Serialise without clearing the dirty flag, deliver, and only then decide: a rejected upload
 	// keeps the document unsaved, and so does an edit made while it was in flight.

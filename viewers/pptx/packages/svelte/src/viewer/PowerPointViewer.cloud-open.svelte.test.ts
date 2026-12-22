@@ -62,6 +62,8 @@ async function mountViewer(
 			source: new Uint8Array(readFileSync(FIXTURE)),
 			editable: true,
 			storage,
+			fileName: 'Host.pptx',
+			filePath: 'host/Host.pptx',
 			fileProviders: [provider],
 			onload,
 		},
@@ -256,5 +258,25 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		await vi.waitFor(() => expect(instance.getSlideCount()).toBe(4), { timeout: 15000 });
 		flushSync();
 		expect(instance.isDirty()).toBe(false);
+	});
+
+	it.each(['host', 'cloud'])('never saves a new presentation over the %s file', async (from) => {
+		const hostSave = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => undefined);
+		const cloudSave = vi.fn(async () => undefined);
+		const { target, instance } = await mountViewer({ save: hostSave });
+		if (from === 'cloud') {
+			await openFromCloud(target, instance, await cloudFile({ save: cloudSave }, true, 4), 4);
+		}
+		click([...ribbonTabButtons(target)].find((tab) => tab.textContent?.trim() === 'File'));
+		click(target.querySelector('.templates button'));
+		await vi.waitFor(() => expect(instance.getSlideCount()).toBe(1), { timeout: 15000 });
+		flushSync();
+		saveButton(target).click();
+		await vi.waitFor(() => expect(hostSave).toHaveBeenCalledOnce(), { timeout: 15000 });
+		expect(cloudSave).not.toHaveBeenCalled();
+		expect(hostSave).toHaveBeenCalledWith(
+			expect.any(Uint8Array),
+			expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
+		);
 	});
 });

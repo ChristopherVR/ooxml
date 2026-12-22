@@ -17,6 +17,7 @@ export function useSaveRevision(deps: SaveRevisionControllerDeps): SaveRevisionC
 		serialize: () => depsRef.current.serialize(),
 		markClean: () => depsRef.current.markClean(),
 		discardRecovery: () => depsRef.current.discardRecovery(),
+		isNewDocument: () => depsRef.current.isNewDocument?.() ?? false,
 	});
 	return controllerRef.current;
 }

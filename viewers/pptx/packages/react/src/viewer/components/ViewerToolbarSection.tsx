@@ -60,7 +60,7 @@ import { useViewerCustomizationContext } from './viewer-customization-context';
 
 export interface ViewerToolbarSectionProps {
 	mode: ViewerMode;
-	/** File > New replaced the presentation. */
+	/** File > New is about to replace the presentation; its slides are still the old ones. */
 	onNewPresentation?: () => void;
 	/** Opens File > New as a file of its own, while the open deck has no package to reuse. */
 	onOpenNewPresentation?: ((templateId: string, swap: () => void) => void) | undefined;
@@ -756,13 +756,14 @@ export function ViewerToolbarSection(props: ViewerToolbarSectionProps) {
 				onOpenRecentFile={onOpenRecentFile}
 				onCreatePresentation={(templateId) => {
 					const swap = (): void => {
+						// First: the old document's autosave still has to see the old slides.
+						onNewPresentation?.();
 						s.setSlides(createBackstagePresentation(templateId));
 						s.setActiveSlideIndex(0);
 						s.setSelectedElementId(null);
 						s.setSelectedElementIds([]);
 						s.setTemplateElementsBySlideId({});
 						s.setIsDirty(true);
-						onNewPresentation?.();
 					};
 					if (onOpenNewPresentation) {
 						onOpenNewPresentation(templateId, swap);

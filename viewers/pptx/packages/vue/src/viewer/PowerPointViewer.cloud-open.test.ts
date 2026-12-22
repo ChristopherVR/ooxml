@@ -5,8 +5,9 @@ import type { VueWrapper } from '@vue/test-utils';
  * loads like any open, File > Save goes to the file's own storage instead of the host's, and a file
  * the service leaves read-only stays read-only.
  */
-import { ribbonTabButtons } from 'ooxml-ui/pptx';
+import { BACKSTAGE_TEMPLATES, ribbonTabButtons } from 'ooxml-ui/pptx';
 import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-ui/pptx';
+import { translationsEn } from 'ooxml-ui/pptx/i18n';
 import { PptxHandler } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -59,6 +60,8 @@ async function mountViewer(storage: DocumentStorage): Promise<PowerPointViewerEx
 			content: await sampleDeck(2),
 			canEdit: true,
 			storage,
+			fileName: 'Host.pptx',
+			filePath: 'host/Host.pptx',
 			fileProviders: [provider],
 		},
 		attachTo: document.body,
@@ -247,5 +250,31 @@ describe('powerPointViewer opening from a cloud place', () => {
 		await settle(() => viewer.getSlideCount() === 4, 100);
 		expect(document.querySelector('office-ui-message-dialog')).toBeNull();
 		expect(viewer.getSlideCount()).toBe(4);
+	});
+
+	it.each(['host', 'cloud'])('never saves a new presentation over the %s file', async (from) => {
+		const hostSave = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => undefined);
+		const cloudSave = vi.fn(async () => undefined);
+		const viewer = await mountViewer({ save: hostSave });
+		if (from === 'cloud') {
+			await openFromCloud(await cloudFile({ save: cloudSave }, true, 4));
+			await settle(() => viewer.getSlideCount() === 4, 100);
+		}
+		const root = mounted!.element.parentElement ?? document.body;
+		await click([...ribbonTabButtons(root)].find((tab) => tab.textContent?.trim() === 'File'));
+		await click(
+			[...document.querySelectorAll('button')].find((button) =>
+				button.textContent?.includes(translationsEn[BACKSTAGE_TEMPLATES[0]!.nameKey]),
+			),
+		);
+		await settle(() => viewer.getSlideCount() === 1);
+		expect(viewer.getSlideCount()).toBe(1);
+		saveButton().click();
+		await settle(() => hostSave.mock.calls.length + cloudSave.mock.calls.length > 0, 100);
+		expect(cloudSave).not.toHaveBeenCalled();
+		expect(hostSave).toHaveBeenCalledWith(
+			expect.any(Uint8Array),
+			expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
+		);
 	});
 });

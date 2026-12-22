@@ -10,7 +10,7 @@
  *
  * @module render/cloud-open
  */
-import type { CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
+import type { CloudOpenedFile, DocumentSaveMeta, DocumentStorage } from 'ooxml-core/embedding';
 
 import { DEFAULT_CLOUD_FILES_LABELS } from '../../files/cloud-files-labels';
 import type { OfficeCloudFilesLabels } from '../../files/cloud-files-labels';
@@ -76,13 +76,38 @@ export function connectedServicesLabels(translate: Translate): OfficeConnectedSe
 export interface CloudDocumentState {
 	/** The cloud file now open, or null when the open document did not come from a cloud place. */
 	readonly file: CloudOpenedFile | null;
+	/** Set while the open document was started with File > New and has no file of its own yet. */
+	readonly created?: CreatedDocument;
+}
+
+/** A document started with File > New: it belongs to no file until the user saves it as one. */
+export interface CreatedDocument {
+	/** Its own recovery and version-history key, never the replaced document's. */
+	readonly key: string;
+	/** The replaced document was kept for recovery under a key, so this one is too. */
+	readonly keyed: boolean;
+	/** The host's name and path when it was created: different ones mean the host has named it. */
+	readonly hostFileName: string | undefined;
+	readonly hostFilePath: string | undefined;
 }
 
 export interface CloudDocumentController extends PptxController<CloudDocumentState> {
 	/** A cloud file was opened and loaded: its storage and edit right now apply. */
 	open(file: CloudOpenedFile): void;
-	/** Another document was loaded (new, device, recent or a host content change). */
+	/**
+	 * File > New replaced the document: the cloud file, and the host's file name and path, belong
+	 * to the old one and no longer apply. Pass the host's own values.
+	 */
+	startNew(host: Pick<CloudDocumentHostValues, 'fileName' | 'filePath'>): void;
+	/** Another document was loaded (device, recent or a host content change). */
 	clear(): void;
+}
+
+let createdDocuments = 0;
+
+/** Unique across sessions; its last part is the name a recovery list shows. */
+function createdDocumentKey(): string {
+	return `new:${Date.now().toString(36)}-${++createdDocuments}/presentation.pptx`;
 }
 
 export function createCloudDocumentController(): CloudDocumentController {
@@ -91,8 +116,21 @@ export function createCloudDocumentController(): CloudDocumentController {
 		getSnapshot: store.getSnapshot,
 		subscribe: store.subscribe,
 		open: (file) => store.set({ file }),
+		startNew: (host) => {
+			const { file, created } = store.getSnapshot();
+			store.set({
+				file: null,
+				created: {
+					key: createdDocumentKey(),
+					keyed: Boolean(file || created?.keyed || host.filePath),
+					hostFileName: host.fileName,
+					hostFilePath: host.filePath,
+				},
+			});
+		},
 		clear: () => {
-			if (store.getSnapshot().file) {
+			const { file, created } = store.getSnapshot();
+			if (file || created) {
 				store.set({ file: null });
 			}
 		},
@@ -106,14 +144,56 @@ export interface CloudDocumentHostValues {
 	filePath: string | undefined;
 }
 
+export interface CloudDocumentView extends CloudDocumentHostValues {
+	/** The recovery key of a document started with File > New, while it has no file of its own. */
+	readonly newDocument?: string;
+}
+
+const newDocumentStorages = new WeakMap<DocumentStorage, DocumentStorage>();
+
+/** `storage` for a document without a file: every save is a Save As, so no old file is written. */
+function newDocumentStorage(storage: DocumentStorage): DocumentStorage {
+	let wrapper = newDocumentStorages.get(storage);
+	if (!wrapper) {
+		wrapper = Object.create(storage, {
+			save: {
+				value: (bytes: Uint8Array, meta: DocumentSaveMeta) =>
+					storage.save(bytes, { ...meta, reason: 'saveAs' }),
+				enumerable: true,
+			},
+		}) as DocumentStorage;
+		newDocumentStorages.set(storage, wrapper);
+	}
+	return wrapper;
+}
+
 /**
  * What the viewer uses for storage, edit right, name and recovery key: the host's own, or the
  * open cloud file's. The stricter edit right wins, so a read-only host stays read-only.
+ *
+ * A document started with File > New (`created`) keeps the host's storage and edit right only: it
+ * has no name, its saves reach the storage as `saveAs`, and its recovery copy has its own key.
+ * That ends when another document loads or the host passes another name or path.
  */
 export function resolveCloudDocumentView(
 	file: CloudOpenedFile | null,
 	host: CloudDocumentHostValues,
-): CloudDocumentHostValues {
+	created?: CreatedDocument,
+): CloudDocumentView {
+	if (
+		!file &&
+		created &&
+		created.hostFileName === host.fileName &&
+		created.hostFilePath === host.filePath
+	) {
+		return {
+			storage: host.storage && newDocumentStorage(host.storage),
+			canEdit: host.canEdit,
+			fileName: undefined,
+			filePath: created.keyed ? created.key : undefined,
+			newDocument: created.key,
+		};
+	}
 	if (!file) {
 		return host;
 	}

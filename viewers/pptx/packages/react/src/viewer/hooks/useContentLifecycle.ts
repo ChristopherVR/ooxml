@@ -16,7 +16,7 @@ import type React from 'react';
 
 import { buildSaveSlides } from '../utils/template-editing';
 import { useAutosave } from './useAutosave';
-import type { AutosaveStatus } from './useAutosave';
+import type { AutosaveStatus, UseAutosaveResult } from './useAutosave';
 import type { EditorHistoryResult } from './useEditorHistory';
 import type { ElementOperations } from './useElementOperations';
 import { useFontInjection } from './useFontInjection';
@@ -114,6 +114,8 @@ export interface ContentLifecycleResult {
 	 */
 	serializeForRecovery: () => Promise<Uint8Array | null>;
 	autosaveStatus: AutosaveStatus;
+	/** Call before File > New replaces the document (see `AutosaveController.releaseDocument`). */
+	releaseDocument: UseAutosaveResult['releaseDocument'];
 }
 
 // ---------------------------------------------------------------------------
@@ -340,7 +342,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		state.inlineEditingSnapshotRef.current,
 	];
 
-	const { autosaveStatus } = useAutosave({
+	const { autosaveStatus, releaseDocument } = useAutosave({
 		isDirty: state.isDirty,
 		filePath,
 		storage,
@@ -358,6 +360,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		serializeSlides,
 		serializeForRecovery,
 		autosaveStatus,
+		releaseDocument,
 		getChangeSources,
 		whenDeckLoaded,
 	};

@@ -449,7 +449,6 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 	provideViewerCloudFiles(() => ({
 		providers: options.getFileProviders?.() ?? [],
 		open: openCloudFile,
-		clear: cloudDocument.clear,
 	}));
 	// A host content change replaces the cloud document (the first read is a no-op clear).
 	$effect(() => {
@@ -471,6 +470,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		() => options.getFileName?.() ?? options.getFilePath() ?? undefined,
 		(format) => afterSuccessfulSave(format),
 		(toast) => editorUi.compatToasts.notify(toast),
+		() => options.isNewDocument?.() ?? cloudDocument.getSnapshot().created !== undefined,
 	);
 	// Options > Accessibility > "feedback with sound", and Options > Save >
 	// "keep the last AutoRecover version": once a `.pptx` Save/Save-As download
@@ -686,9 +686,21 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		closeSignatureWarning: collabCluster.closeSignatureWarning,
 		openFile: createOpenFile(loader, replacement, () => options.onopenfile, cloudDocument.clear),
 		openRecentFile: createOpenRecentFile(loader, replacement, getHostStorage, cloudDocument.clear),
-		createPresentation: createNewPresentation(loader, replacement, editor, (bytes) => {
-			cloudDocument.clear();
-			createdSource = bytes;
+		createPresentation: createNewPresentation({
+			loader,
+			replacement,
+			editor,
+			autosave: collabCluster.autosaveCtl,
+			startNew: () =>
+				cloudDocument.startNew(
+					options.getHostDocumentName?.() ?? {
+						fileName: options.getFileName?.(),
+						filePath: options.getFilePath(),
+					},
+				),
+			onOpened: (bytes) => {
+				createdSource = bytes;
+			},
 		}),
 		cloudDocument,
 		saveProgress,

@@ -4,7 +4,7 @@
  * loads like any open, File > Save goes to the file's own storage instead of the host's, and a file
  * the service leaves read-only stays read-only.
  */
-import { ribbonTabButtons } from 'ooxml-ui/pptx';
+import { BACKSTAGE_TEMPLATES, ribbonTabButtons } from 'ooxml-ui/pptx';
 import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-ui/pptx';
 import { translationsEn } from 'ooxml-ui/pptx/i18n';
 import React, { act, createRef } from 'react';
@@ -110,6 +110,8 @@ async function mount(storage: DocumentStorage): Promise<LiveHandle> {
 				content={bytes}
 				canEdit
 				storage={storage}
+				fileName='Host.pptx'
+				filePath='host/Host.pptx'
 				fileProviders={[provider]}
 			/>,
 		);
@@ -314,5 +316,40 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		await until('the cloud file', () => viewer().getSlideCount() === 5);
 		await settle();
 		expect(viewer().isDirty()).toBe(false);
+	});
+
+	it.each(['host', 'cloud'])('never saves a new presentation over the %s file', async (from) => {
+		const hostSave = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => undefined);
+		const cloudSave = vi.fn(async () => undefined);
+		const viewer = await mount({ save: hostSave });
+		if (from === 'cloud') {
+			await openFromCloud(viewer, await cloudFile({ save: cloudSave }, true, 4));
+		}
+		const save = async (times: number) => {
+			act(() => saveButton().click());
+			await until(
+				'the save',
+				() => hostSave.mock.calls.length + cloudSave.mock.calls.length >= times,
+			);
+			expect(cloudSave).not.toHaveBeenCalled();
+			expect(hostSave).toHaveBeenLastCalledWith(
+				expect.any(Uint8Array),
+				expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
+			);
+		};
+		click([...ribbonTabButtons(container)].find((tab) => tab.textContent === 'File'));
+		click(
+			[...container.querySelectorAll('button')].find((button) =>
+				button.textContent?.includes(translationsEn[BACKSTAGE_TEMPLATES[0]!.nameKey]),
+			),
+		);
+		await settle();
+		expect(viewer().getSlideCount()).toBe(1);
+		await save(1);
+
+		// Undo brings the old slides back, still without the file they came from.
+		act(() => viewer().undo());
+		await settle();
+		await save(2);
 	});
 });

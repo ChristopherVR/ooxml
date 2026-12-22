@@ -172,11 +172,39 @@ describe('ViewerFileIOService opening from a cloud place', () => {
 	}, 60_000);
 
 	it('knows the presentation the user created from a file the user opened', async () => {
-		const { fileIO } = harness({ save: vi.fn() });
+		const { fileIO, view } = harness({ save: vi.fn() });
 		expect(fileIO.isCreatedContent()).toBe(false);
-		fileIO.openCreated(await deck(1));
+		fileIO.openCreated(await deck(1), { fileName: 'Host.pptx' });
+		expect(view().newDocument).toBeDefined();
 		expect(fileIO.isCreatedContent()).toBe(true);
 		fileIO.openCloudFile(await cloudFile({ save: vi.fn() }));
 		expect(fileIO.isCreatedContent()).toBe(false);
 	}, 60_000);
+
+	it.each(['host', 'cloud'])(
+		'never saves a new presentation over the %s file',
+		async (from) => {
+			const hostSave = vi.fn(async () => undefined);
+			const cloudSave = vi.fn(async () => undefined);
+			const { fileIO, view, load } = harness({ save: hostSave });
+			if (from === 'cloud') {
+				fileIO.openCloudFile(await cloudFile({ save: cloudSave }));
+			} else {
+				fileIO.contentOverride.set(await deck(2));
+			}
+			await load();
+			fileIO.startNewDocument({ fileName: 'Host.pptx', filePath: 'host/Host.pptx' });
+			expect(view().fileName).toBeUndefined();
+			expect(view().filePath).toMatch(/^new:/);
+			await fileIO.save();
+			expect(cloudSave).not.toHaveBeenCalled();
+			expect(hostSave).toHaveBeenCalledWith(
+				expect.any(Uint8Array),
+				expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
+			);
+			fileIO.clearCloudFile();
+			expect(view().fileName).toBe('Host.pptx');
+		},
+		60_000,
+	);
 });

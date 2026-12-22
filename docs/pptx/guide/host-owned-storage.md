@@ -38,6 +38,12 @@ Without `storage` the viewer downloads the saved file. With it, Save and every S
   Save item, the mobile toolbar and Vanilla/Svelte `downloadPptx()`), `'saveAs'` for every Save As
   entry, including Save As > PowerPoint Presentation (.pptx).
 
+A presentation started with File > New belongs to no file. Its saves arrive as `'saveAs'` with the
+name `presentation.pptx`, whatever command ran, also after Undo brought the old slides back (React
+and vanilla), so do not write them over the file you opened. Its recovery copy has a key of its
+own. This ends when another document loads or you pass another `fileName` or `filePath`. A
+snapshot of it (`getSaveSnapshot()`) carries `keepOriginal: true` for the same reason.
+
 A failed save (the host's `save()` rejected, or serialising failed) is reported the same way in
 all five bindings: the binding's `error` event (`onError`, `@error`, `(error)`, `onerror`) receives
 `Save failed: <reason>`, the user sees the "Save failed" notice in the viewer's notice stack, and

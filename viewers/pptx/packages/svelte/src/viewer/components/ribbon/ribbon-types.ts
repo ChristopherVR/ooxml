@@ -143,10 +143,10 @@ export interface RibbonProps {
 
 	/** File tab: export menu (PNG / PDF / GIF / video / print). */
 	exportUi?: ExportUiState;
+	/** File > New and its templates. */
+	oncreatepresentation?: (templateId: string) => void;
 	onopenfile?: () => void;
 	onopenrecent?: (key: string) => void;
-	/** File > New for a backstage template; without it the slides of the open deck are swapped. */
-	oncreatepresentation?: (templateId: string) => void;
 
 	/**
 	 * Publish a new PRESENTATION theme (Design > Browse Themes / Edit Theme and

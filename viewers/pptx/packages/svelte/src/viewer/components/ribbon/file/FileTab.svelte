@@ -80,7 +80,7 @@
 		{#if bodyRenderer}
 			<div class="region"><ViewerRegion region={(hostEntry ? `backstage.host.${hostEntry.id}` : `backstage.${page}`) as ViewerRegionContext['region']} renderer={bodyRenderer} close={onclose} /></div>
 		{:else}
-		{#if page === 'home' || page === 'new'}<h2>{t('pptx.backstage.newHeading')}</h2><div class="templates">{#each BACKSTAGE_TEMPLATES as template}<button type="button" onclick={() => run(() => { cloud().clear(); oncreatepresentation(template.id); })}><b style:background={template.preview}></b><strong>{t(template.nameKey)}</strong><small>{t(template.descriptionKey)}</small></button>{/each}</div>{/if}
+		{#if page === 'home' || page === 'new'}<h2>{t('pptx.backstage.newHeading')}</h2><div class="templates">{#each BACKSTAGE_TEMPLATES as template}<button type="button" onclick={() => run(() => oncreatepresentation(template.id))}><b style:background={template.preview}></b><strong>{t(template.nameKey)}</strong><small>{t(template.descriptionKey)}</small></button>{/each}</div>{/if}
 		{#if page === 'home' || page === 'open'}
 		<pptx-ui-open-places
 			class="open-places"

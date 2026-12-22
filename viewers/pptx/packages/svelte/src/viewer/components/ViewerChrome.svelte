@@ -371,8 +371,8 @@
 				parityUi.showGuides = true;
 			}}
 			{exportUi}
-			onopenfile={vm.openFile}
 			oncreatepresentation={vm.createPresentation}
+			onopenfile={vm.openFile}
 			onopenrecent={vm.openRecentFile}
 			onthemechange={(next) => { loader.presentationTheme = next; loader.colorScheme = next.colorScheme; }}
 			{accountAuth}

@@ -41,7 +41,6 @@ describe('AccountPage connected services', () => {
 		const cloud: ViewerCloudFiles = {
 			providers: () => [provider],
 			open: vi.fn(),
-			clear: vi.fn(),
 		};
 		wrapper = mount(AccountPage, {
 			attachTo: document.body,

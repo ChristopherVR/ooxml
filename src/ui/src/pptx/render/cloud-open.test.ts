@@ -127,4 +127,54 @@ describe('cloud document', () => {
 		controller.clear();
 		expect(listener).toHaveBeenCalledTimes(2);
 	});
+
+	it('lets go of the cloud file and of the host file for a new document', async () => {
+		const save = vi.fn(async () => undefined);
+		const keyedHost = { ...host, storage: { save } };
+		const controller = createCloudDocumentController();
+		controller.open(file(true));
+		controller.startNew(keyedHost);
+		const { file: open, created } = controller.getSnapshot();
+		expect(open).toBeNull();
+		const view = resolveCloudDocumentView(open, keyedHost, created);
+		expect(view.canEdit).toBe(true);
+		expect(view.fileName).toBeUndefined();
+		expect(view.filePath).toMatch(/^new:.+\/presentation\.pptx$/);
+		expect(view.filePath).toBe(view.newDocument);
+		// File > Save must not reach the host as a save of the file it knows.
+		await view.storage!.save(new Uint8Array([1]), {
+			fileName: 'presentation.pptx',
+			mimeType: 'x',
+			reason: 'save',
+		});
+		expect(save).toHaveBeenCalledWith(
+			new Uint8Array([1]),
+			expect.objectContaining({ reason: 'saveAs' }),
+		);
+		expect(resolveCloudDocumentView(open, keyedHost, created).storage).toBe(view.storage);
+	});
+
+	it('gives every new document its own key, and none where the old one was not kept', () => {
+		const controller = createCloudDocumentController();
+		controller.startNew(host);
+		const first = controller.getSnapshot().created;
+		controller.startNew(host);
+		expect(controller.getSnapshot().created?.key).not.toBe(first?.key);
+		controller.clear();
+		const unkept = { ...host, filePath: undefined };
+		controller.startNew(unkept);
+		const view = resolveCloudDocumentView(null, unkept, controller.getSnapshot().created);
+		expect(view.filePath).toBeUndefined();
+		expect(view.newDocument).toBeDefined();
+	});
+
+	it('ends when another document loads or the host names it', () => {
+		const controller = createCloudDocumentController();
+		controller.startNew(host);
+		const named = { ...host, fileName: 'Saved as.pptx' };
+		const { created } = controller.getSnapshot();
+		expect(resolveCloudDocumentView(null, named, created)).toBe(named);
+		controller.clear();
+		expect(controller.getSnapshot().created).toBeUndefined();
+	});
 });

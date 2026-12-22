@@ -267,7 +267,7 @@ import { ViewerDialogsService } from './viewer-dialogs.service';
 import { ViewerDocumentPropertiesService } from './viewer-document-properties.service';
 import { ViewerExportService } from './viewer-export.service';
 import { ViewerExtraDialogsComponent } from './viewer-extra-dialogs.component';
-import { ViewerFileIOService } from './viewer-file-io.service';
+import { type HostDocumentName, ViewerFileIOService } from './viewer-file-io.service';
 import { ViewerFindReplaceService } from './viewer-find-replace.service';
 import { ViewerFormatPainterService } from './viewer-format-painter.service';
 import { setupViewerImagePaste } from './viewer-image-paste';
@@ -1703,6 +1703,9 @@ export class PowerPointViewerComponent
 			filePath: this.hostFilePath(),
 		}),
 	);
+	private hostDocumentName(): HostDocumentName {
+		return { fileName: this.hostFileName(), filePath: this.hostFilePath() };
+	}
 	/** The open document's storage: the host `storage` input, or a cloud file's own. */
 	readonly storage = computed(() => {
 		const storage = this.documentView().storage;
@@ -3629,6 +3632,7 @@ export class PowerPointViewerComponent
 				host: this.viewerRoot()?.nativeElement,
 			}),
 			onOpenError: (message) => this.error.emit(message),
+			isNewDocument: () => this.documentView().newDocument !== undefined,
 			discardRecovery: () => {
 				const filePath = this.filePath();
 				if (filePath && this.viewerOpts.shouldDiscardAutosaveOnSave()) {
@@ -4171,13 +4175,15 @@ export class PowerPointViewerComponent
 			// `setSlides` starts a new undo history.
 			undoable: false,
 			swap: () => {
-				// A new presentation is not the cloud file: it saves to the host storage again.
-				this.fileIO.clearCloudFile();
+				// The last edits go to the old document's recovery copy, then its file, name and key
+				// are let go: a new presentation is neither the cloud file nor the host's.
+				this.autosave.releaseDocument();
+				this.fileIO.startNewDocument(this.hostDocumentName());
 				this.loader.markDeckLoad();
 				this.editor.setSlides(createBackstagePresentation(templateId));
 				this.activeSlideIndex.set(0);
 			},
-			load: (bytes) => this.fileIO.openCreated(bytes),
+			load: (bytes) => this.fileIO.openCreated(bytes, this.hostDocumentName()),
 		});
 	}
 

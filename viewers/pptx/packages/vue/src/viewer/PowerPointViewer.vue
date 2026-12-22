@@ -320,17 +320,24 @@ const cloudState = useController(cloudDocument);
 const saveProgress = createSaveProgressController();
 const saveProgressState = useController(saveProgress);
 const cloudView = computed(() => {
-	const view = resolveCloudDocumentView(cloudState.value.file, {
-		storage: props.storage,
-		// `readOnly` takes editing away from a host that also allows it.
-		canEdit: props.canEdit && !props.readOnly,
-		fileName: props.fileName,
-		filePath: props.filePath,
-	});
+	const view = resolveCloudDocumentView(
+		cloudState.value.file,
+		{
+			storage: props.storage,
+			// `readOnly` takes editing away from a host that also allows it.
+			canEdit: props.canEdit && !props.readOnly,
+			fileName: props.fileName,
+			filePath: props.filePath,
+		},
+		cloudState.value.created,
+	);
 	return view.storage ? { ...view, storage: saveProgress.wrap(view.storage) } : view;
 });
 const documentPath = () =>
-	cloudView.value.filePath ?? cloudView.value.fileName ?? 'Untitled Presentation';
+	cloudView.value.filePath ??
+	cloudView.value.newDocument ??
+	cloudView.value.fileName ??
+	'Untitled Presentation';
 
 // -- Load + parse content ----------------------------------------------
 // File > New, Open, Recent and the cloud places: whether to ask, and what still applies.
@@ -384,7 +391,6 @@ provide(ViewerCloudFilesKey, {
 			},
 		});
 	},
-	clear: cloudDocument.clear,
 });
 const activeContent = source.activeContent;
 
@@ -606,6 +612,8 @@ const compatToasts = useCompatibilityToasts({
 let createdContent: Uint8Array | null = null;
 
 function createPresentation(templateId: string): void {
+	const startNew = () =>
+		cloudDocument.startNew({ fileName: props.fileName, filePath: props.filePath });
 	void replacement.create({
 		templateId,
 		// While a deck loads, or after its load failed, there is no package whose slides could be
@@ -614,6 +622,10 @@ function createPresentation(templateId: string): void {
 		// The swap is no undo step here.
 		undoable: false,
 		swap: () => {
+			// The last edits go to the old document's recovery copy, then its file, name and key are
+			// let go, so no later Save or autosave reaches them.
+			autosave.engine.releaseDocument();
+			startNew();
 			slides.value = createBackstagePresentation(templateId);
 			deckReplacements.value += 1;
 			templateElementsBySlideId.value = {};
@@ -621,7 +633,7 @@ function createPresentation(templateId: string): void {
 			selection.selectedElementIds.value = [];
 		},
 		load: (bytes) => {
-			cloudDocument.clear();
+			startNew();
 			createdContent = bytes;
 			source.openBytes(bytes);
 		},
@@ -2430,6 +2442,7 @@ const saveRevision = useSaveRevision({
 	markDirty: () => {
 		autosave.isDirty.value = true;
 	},
+	isNewDocument: () => cloudView.value.newDocument !== undefined,
 	filePath: documentPath,
 	storage: () => cloudView.value.storage,
 	getOptions: () => viewerOptions.value,

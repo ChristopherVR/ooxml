@@ -64,6 +64,8 @@ export interface UseAutosaveResult {
 	autosaveStatus: AutosaveStatus;
 	/** Manually trigger an autosave right now. */
 	triggerAutosave: () => Promise<void>;
+	/** File > New is about to replace the document: keep its last edits under its own key. */
+	releaseDocument: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -118,5 +120,6 @@ export function useAutosave(input: UseAutosaveInput): UseAutosaveResult {
 	return {
 		autosaveStatus: status,
 		triggerAutosave: () => controller.saveNow(),
+		releaseDocument: controller.releaseDocument,
 	};
 }

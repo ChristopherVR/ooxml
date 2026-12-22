@@ -134,6 +134,12 @@ export interface AutosaveController extends PptxController<AutosaveControllerSta
 	observe(dirty: boolean, sources: readonly unknown[]): void;
 	/** Write a snapshot now, dirty or not (still needs a file key). */
 	saveNow(): Promise<void>;
+	/**
+	 * The document is about to be replaced by a new one (File > New). Call it BEFORE the slides or
+	 * the file key change: edits no snapshot holds yet are serialised at once and written under the
+	 * current key, whatever the key is by then. The engine starts clean for the next document.
+	 */
+	releaseDocument(): void;
 	/** Re-read the activation, the file key and the cadence. */
 	refresh(): void;
 	destroy(): void;
@@ -352,6 +358,28 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 		);
 	};
 
+	const releaseDocument = (): void => {
+		const filePath = deps.getFilePath();
+		if (!destroyed && isActive() && filePath && store.getSnapshot().dirty) {
+			const storage = deps.getStorage?.();
+			// Serialising starts here, while the old slides are still the document. A write already
+			// in flight for them lands first, so this newer copy is the one that stays.
+			const bytes = deps.serialize(liveDraft());
+			// Handled below; this only keeps a failure from being reported while the write waits.
+			bytes.catch(() => undefined);
+			void scheduler
+				.run(async () => {
+					const data = await bytes;
+					if (data) await write(filePath, data, storage);
+				})
+				.catch(() => {
+					// The document is gone from the screen; its recovery copy is best effort.
+				});
+		}
+		inlineDraft = null;
+		markClean();
+	};
+
 	const refresh = (): void => {
 		if (destroyed) {
 			return;
@@ -414,6 +442,7 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 			}
 		},
 		saveNow,
+		releaseDocument,
 		refresh,
 		destroy() {
 			destroyed = true;

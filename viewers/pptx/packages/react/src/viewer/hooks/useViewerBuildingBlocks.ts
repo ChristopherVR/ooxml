@@ -1,8 +1,10 @@
 import {
 	createDeckReplacement,
 	createSaveProgressController,
+	createCloudDocumentController,
 	openPptxFile,
 	readBackstageRecentFile,
+	resolveCloudDocumentView,
 	resolveCollaborationConfig,
 	resolveCollaborationShellEditability,
 	resolveBuildingBlockMode,
@@ -48,6 +50,7 @@ import type { CollabLoadOrigin } from 'ooxml-ui/pptx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useTranslation } from '../i18n/use-translation';
+import { useController } from './useController';
 import { buildCanvasProps } from './useViewerBuildingBlocks-canvas-props';
 import { useSlidesPaneProps } from './useViewerBuildingBlocks-slides-pane-props';
 import { buildToolbarProps } from './useViewerBuildingBlocks-toolbar-props';
@@ -77,8 +80,8 @@ export function useViewerBuildingBlocks(
 	const {
 		content: incomingContent,
 		canEdit: requestedCanEdit = false,
-		filePath,
-		fileName,
+		filePath: hostFilePath,
+		fileName: hostFileName,
 		initialSlide,
 		googleFonts,
 		fonts,
@@ -110,10 +113,24 @@ export function useViewerBuildingBlocks(
 	// (mirrors PowerPointViewer's own content state).
 	const [content, setContent] = useState<ArrayBuffer | Uint8Array | null>(incomingContent ?? null);
 	const [loadOrigin, setLoadOrigin] = useState<CollabLoadOrigin>('bootstrap');
+	// After File > New the host's file name and path belong to the replaced document.
+	const documentOrigin = useMemo(() => createCloudDocumentController(), []);
+	const { file, created } = useController(documentOrigin);
+	const { fileName, filePath, newDocument } = resolveCloudDocumentView(
+		file,
+		{
+			storage: undefined,
+			canEdit: requestedCanEdit,
+			fileName: hostFileName,
+			filePath: hostFilePath,
+		},
+		created,
+	);
 	useEffect(() => {
 		setContent(incomingContent ?? null);
 		setLoadOrigin('bootstrap');
-	}, [incomingContent]);
+		documentOrigin.clear();
+	}, [incomingContent, documentOrigin]);
 
 	// File > Open and Recent ask before unsaved changes go. These blocks save through the host.
 	const openDeckRef = useRef({ isDirty: false, root: (): HTMLElement | null => null });
@@ -134,22 +151,24 @@ export function useViewerBuildingBlocks(
 		void deckReplacement.open({
 			read: openPptxFile,
 			load: (picked) => {
+				documentOrigin.clear();
 				setLoadOrigin('user');
 				setContent(picked.buffer);
 			},
 		});
-	}, [deckReplacement]);
+	}, [deckReplacement, documentOrigin]);
 	const onOpenRecentFile = useCallback(
 		(key: string) => {
 			void deckReplacement.open({
 				read: () => readBackstageRecentFile(key),
 				load: (bytes) => {
+					documentOrigin.clear();
 					setLoadOrigin('user');
 					setContent(bytes);
 				},
 			});
 		},
-		[deckReplacement],
+		[deckReplacement, documentOrigin],
 	);
 
 	const core = useViewerBuildingBlocksCore({
@@ -202,6 +221,7 @@ export function useViewerBuildingBlocks(
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,
+		releaseDocument,
 		hostFontFamilies,
 		viewPreferencesSync,
 	} = useViewerBuildingBlocksState({
@@ -210,6 +230,7 @@ export function useViewerBuildingBlocks(
 		canEdit,
 		sharedSession: Boolean(collaborationConfig),
 		filePath,
+		isNewDocument: newDocument !== undefined,
 		initialSlide,
 		googleFonts,
 		fonts,
@@ -284,6 +305,10 @@ export function useViewerBuildingBlocks(
 		onOpenSettings,
 		onOpenHeaderFooter,
 		onOpenShareDialog,
+		onNewPresentation: () => {
+			releaseDocument();
+			documentOrigin.startNew({ fileName: hostFileName, filePath: hostFilePath });
+		},
 		onOpenFile,
 		onOpenRecentFile,
 		fileName,

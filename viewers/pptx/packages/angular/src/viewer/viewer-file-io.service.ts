@@ -22,9 +22,11 @@ import type {
 	PptxSaveAcknowledgement,
 	PptxSaveSnapshot,
 	CloudDocumentHostValues,
+	CloudDocumentView,
 	CloudFileProvider,
 	CloudOpenedFile,
 	DeckReplacementOptions,
+	CreatedDocument,
 	DeckSaveIntent,
 	DocumentSaveReason,
 	DocumentStorage,
@@ -51,6 +53,9 @@ import { buildSaveSlides } from './template-mode';
 import type { TemplateElementsBySlideId } from './template-mode';
 
 /** Live host accessors the file-IO controller needs. */
+/** The name and path the host gave the document it loaded. */
+export type HostDocumentName = Pick<CloudDocumentHostValues, 'fileName' | 'filePath'>;
+
 interface FileIOHost {
 	readonly canEdit: () => boolean;
 	readonly content: () => Uint8Array | ArrayBuffer | null;
@@ -106,6 +111,8 @@ interface FileIOHost {
 	readonly dialog?: DeckReplacementOptions['dialog'];
 	/** File > New or Open could not read or create the presentation. */
 	readonly onOpenError?: (message: string) => void;
+	/** Whether File > New started the open document and it has no file yet. */
+	readonly isNewDocument?: () => boolean;
 }
 
 @Injectable()
@@ -142,8 +149,8 @@ export class ViewerFileIOService {
 	}
 
 	/** Open the bytes of a new presentation like a file. */
-	openCreated(bytes: Uint8Array): void {
-		this.clearCloudFile();
+	openCreated(bytes: Uint8Array, host: HostDocumentName): void {
+		this.startNewDocument(host);
 		this.createdContent = bytes;
 		this.contentOverride.set(bytes);
 	}
@@ -165,9 +172,15 @@ export class ViewerFileIOService {
 	 */
 	private readonly cloudDocument = createCloudDocumentController();
 	readonly cloudFile = signal<CloudOpenedFile | null>(null);
+	/** Set while the open document was started with File > New and has no file of its own. */
+	private readonly createdDocument = signal<CreatedDocument | undefined>(undefined);
 
 	constructor() {
-		this.cloudDocument.subscribe(() => this.cloudFile.set(this.cloudDocument.getSnapshot().file));
+		this.cloudDocument.subscribe(() => {
+			const { file, created } = this.cloudDocument.getSnapshot();
+			this.cloudFile.set(file);
+			this.createdDocument.set(created);
+		});
 	}
 
 	/** Wire the host accessors (called once from the component constructor). */
@@ -215,6 +228,8 @@ export class ViewerFileIOService {
 		ready: () => this.loader.whenDeckLoaded?.(),
 		markClean: () => this.host?.markSaved?.(),
 		discardRecovery: () => this.host?.discardRecovery?.(),
+		// The host's own save (`storage` or a snapshot) must keep the file it opened.
+		isNewDocument: () => this.host?.isNewDocument?.() ?? this.createdDocument() !== undefined,
 	});
 
 	/** The revision of the document as it is now; changes after every edit. */
@@ -275,8 +290,8 @@ export class ViewerFileIOService {
 	 * What the viewer uses for storage, edit right, name and recovery key: the host's own, or the
 	 * open cloud file's (shared {@link resolveCloudDocumentView}).
 	 */
-	documentView(host: CloudDocumentHostValues): CloudDocumentHostValues {
-		return resolveCloudDocumentView(this.cloudFile(), host);
+	documentView(host: CloudDocumentHostValues): CloudDocumentView {
+		return resolveCloudDocumentView(this.cloudFile(), host, this.createdDocument());
 	}
 
 	/**
@@ -293,7 +308,15 @@ export class ViewerFileIOService {
 		});
 	}
 
-	/** Another document was loaded (new, device, recent or a host content change). */
+	/**
+	 * File > New: the cloud file, and the host's file name and path, belong to the replaced
+	 * document, so no later save or autosave reaches them.
+	 */
+	startNewDocument(host: HostDocumentName): void {
+		this.cloudDocument.startNew(host);
+	}
+
+	/** Another document was loaded (device, recent or a host content change). */
 	clearCloudFile(): void {
 		this.cloudDocument.clear();
 	}

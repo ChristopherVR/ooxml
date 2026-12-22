@@ -8,6 +8,8 @@ function setup(deckLoading: boolean, dirty = false) {
 	const load = vi.fn(async () => undefined);
 	const setSlides = vi.fn();
 	const onReplaced = vi.fn();
+	const releaseDocument = vi.fn();
+	const startNew = vi.fn();
 	const loader = { deckLoading, load } as unknown as PresentationLoader;
 	const replacement = createDeckReplacement({
 		isDirty: () => dirty,
@@ -19,14 +21,28 @@ function setup(deckLoading: boolean, dirty = false) {
 		load,
 		setSlides,
 		onReplaced,
-		create: createNewPresentation(loader, replacement, { setSlides }, onReplaced),
+		releaseDocument,
+		startNew,
+		create: createNewPresentation({
+			loader,
+			replacement,
+			editor: { setSlides },
+			autosave: { releaseDocument },
+			startNew,
+			onOpened: onReplaced,
+		}),
 	};
 }
 
 it('swaps the slides of a deck that has loaded', () => {
-	const { create, load, setSlides } = setup(false);
+	const { create, load, setSlides, releaseDocument, startNew } = setup(false);
 	create('blank');
 	expect(setSlides).toHaveBeenCalledOnce();
+	// The old slides reach their recovery copy before the document's name and key go.
+	expect(releaseDocument.mock.invocationCallOrder[0]).toBeLessThan(
+		startNew.mock.invocationCallOrder[0]!,
+	);
+	expect(startNew.mock.invocationCallOrder[0]).toBeLessThan(setSlides.mock.invocationCallOrder[0]!);
 	expect(load).not.toHaveBeenCalled();
 });
 
@@ -35,6 +51,7 @@ it('opens the new presentation like a file while the open deck is not whole', as
 	create('blank');
 	await vi.waitFor(() => expect(load).toHaveBeenCalledExactlyOnceWith(expect.any(Uint8Array)));
 	expect(onReplaced).toHaveBeenCalledOnce();
+	expect(startNew).toHaveBeenCalledOnce();
 	expect(setSlides).not.toHaveBeenCalled();
 });
 

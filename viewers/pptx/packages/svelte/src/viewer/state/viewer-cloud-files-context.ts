@@ -2,19 +2,18 @@ import type { CloudFileProvider, CloudOpenedFile } from 'ooxml-ui/pptx';
 import { getContext, setContext } from 'svelte';
 
 /**
- * The cloud places of File > Open (the `fileProviders` prop) and the two things the chrome tells
- * the viewer about them: a file was opened from a place, and another document replaced it.
+ * The cloud places of File > Open (the `fileProviders` prop), and how the chrome tells the viewer
+ * that a file was opened from one.
  * `createViewerState` provides a getter; a component mounted stand-alone sees no providers.
  */
 export interface ViewerCloudFiles {
 	readonly providers: readonly CloudFileProvider[];
 	open(file: CloudOpenedFile): void;
-	clear(): void;
 }
 
 const VIEWER_CLOUD_FILES_CONTEXT_KEY = Symbol('pptx-svelte-viewer-cloud-files');
 
-const NONE: ViewerCloudFiles = { providers: [], open: () => undefined, clear: () => undefined };
+const NONE: ViewerCloudFiles = { providers: [], open: () => undefined };
 
 /** Provide the cloud files getter to the component subtree (root component only). */
 export function provideViewerCloudFiles(getCloudFiles: () => ViewerCloudFiles): void {

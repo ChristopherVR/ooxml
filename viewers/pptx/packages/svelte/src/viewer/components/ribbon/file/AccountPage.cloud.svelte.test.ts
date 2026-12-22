@@ -54,7 +54,7 @@ describe('AccountPage connected services', () => {
 	});
 
 	it('hands the fileProviders and translated labels to the shared list', () => {
-		const target = render({ providers: [provider], open: vi.fn(), clear: vi.fn() });
+		const target = render({ providers: [provider], open: vi.fn() });
 		const list = target.querySelector<ServicesElement>('pptx-ui-connected-services')!;
 		expect(list.providers).toEqual([provider]);
 		expect(list.labels['heading']).toBe('Connected services');

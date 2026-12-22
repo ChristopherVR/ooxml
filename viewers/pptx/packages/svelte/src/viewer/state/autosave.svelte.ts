@@ -231,6 +231,11 @@ export class AutosaveController {
 		this.#engine.noteInlineDraft(draft);
 	}
 
+	/** File > New is about to replace the document: keep its last edits under its own key. */
+	releaseDocument(): void {
+		this.#engine.releaseDocument();
+	}
+
 	markVbaEdited(): void {
 		this.#engine.markEdited();
 	}

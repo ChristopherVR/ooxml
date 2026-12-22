@@ -52,7 +52,7 @@ const placeLabels = computed(() =>
 const placeProviders = computed(() => (page.value === 'open' ? cloud.providers() : []));
 const placeId = ref<string>();
 function createPresentation(templateId: string): void {
-	cloud.clear();
+	// The viewer lets go of the open file itself (cloud place or host).
 	props.onCreatePresentation(templateId);
 }
 function openCloudFile(file: CloudOpenedFile): void {

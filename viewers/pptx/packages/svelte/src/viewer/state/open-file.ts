@@ -57,25 +57,37 @@ export function createOpenRecentFile(
 	};
 }
 
+export interface NewPresentationDeps {
+	loader: PresentationLoader;
+	replacement: DeckReplacement;
+	editor: { setSlides(slides: PptxSlide[]): void };
+	autosave: { releaseDocument(): void };
+	/** Let go of the old document's file, name and key, so no later save reaches them. */
+	startNew: () => void;
+	/** Gets the bytes of a presentation that opens like a file, before they load. */
+	onOpened: (bytes: Uint8Array) => void;
+}
+
 /**
  * File > New. It swaps the slides of the open deck, but while a deck loads, or after its load
- * failed, there is no package to keep: then the new presentation opens like a file (`onOpened`
- * gets its bytes before they load).
+ * failed, there is no package to keep: then the new presentation opens like a file.
  */
-export function createNewPresentation(
-	loader: PresentationLoader,
-	replacement: DeckReplacement,
-	editor: { setSlides(slides: PptxSlide[]): void },
-	onOpened: (bytes: Uint8Array) => void,
-): (templateId: string) => void {
+export function createNewPresentation(deps: NewPresentationDeps): (templateId: string) => void {
+	const { loader, replacement, editor, autosave, startNew, onOpened } = deps;
 	return (templateId) => {
 		void replacement.create({
 			templateId,
 			opensAsFile: () => loader.deckLoading,
 			// `setSlides` starts a new undo history.
 			undoable: false,
-			swap: () => editor.setSlides(createBackstagePresentation(templateId)),
+			swap: () => {
+				// The last edits go to the old document's recovery copy before its key goes.
+				autosave.releaseDocument();
+				startNew();
+				editor.setSlides(createBackstagePresentation(templateId));
+			},
 			load: (bytes) => {
+				startNew();
 				onOpened(bytes);
 				return loader.load(bytes);
 			},

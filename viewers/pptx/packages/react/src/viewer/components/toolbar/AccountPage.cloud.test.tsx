@@ -59,9 +59,7 @@ describe('AccountPage connected services', () => {
 	it('hands the fileProviders and translated labels to the shared list', () => {
 		act(() =>
 			root.render(
-				<ViewerCloudFilesContext.Provider
-					value={{ providers: [provider], open: vi.fn(), clear: vi.fn() }}
-				>
+				<ViewerCloudFilesContext.Provider value={{ providers: [provider], open: vi.fn() }}>
 					<AccountPage />
 				</ViewerCloudFilesContext.Provider>,
 			),
