@@ -697,6 +697,11 @@ export class EditorStateService {
 		return this.history.attachCollaboration(history);
 	}
 
+	/** Say whether a master view is open: a room's history is off there. */
+	setMasterView(open: boolean): void {
+		this.history.setMasterView(open);
+	}
+
 	// ── Align / distribute (multi-selection) ─────────────────────────────────
 
 	/**

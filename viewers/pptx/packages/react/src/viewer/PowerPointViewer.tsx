@@ -857,6 +857,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			// File > Options > Advanced > "Maximum number of undos", re-read every
 			// render so a mid-session change reaches the undo stack.
 			maxHistoryEntries: resolveHistoryDepth(viewerOptions),
+			masterViewOpen: mode === 'master',
 			hasActivePointerInteraction,
 			pointerCommitNonce: state.pointerCommitNonce,
 			onDirty: markDocumentDirty,

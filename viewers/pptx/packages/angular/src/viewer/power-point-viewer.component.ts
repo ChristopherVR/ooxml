@@ -2747,6 +2747,11 @@ export class PowerPointViewerComponent
 			}
 		});
 
+		effect(() => {
+			const open = this.showMasterView();
+			untracked(() => this.editor.setMasterView(open));
+		});
+
 		// Mirror the table view options (View Gridlines) onto the viewer root; never the deck.
 		effect((onCleanup) => {
 			const root = this.viewerRoot()?.nativeElement;

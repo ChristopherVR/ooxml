@@ -58,6 +58,8 @@ export const translations = {
 	'pptx.toolbar.undoAction': 'Annuler : {{action}}',
 	'pptx.toolbar.redo': 'Rétablir',
 	'pptx.toolbar.redoAction': 'Rétablir : {{action}}',
+	'pptx.toolbar.undoMasterInRoom':
+		'Annuler et Rétablir sont indisponibles dans les modes Masque pendant une session partagée : les modifications des masques ne sont pas partagées.',
 	'pptx.toolbar.comments': 'Commentaires',
 	'pptx.toolbar.share': 'Partager',
 	'pptx.toolbar.sharingUsers': 'Partage en cours : {{count}} utilisateur(s) connecté(s)',

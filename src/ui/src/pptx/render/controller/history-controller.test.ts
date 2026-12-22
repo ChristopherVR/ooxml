@@ -7,7 +7,7 @@ import { resolveHistoryDepth } from '../options/viewer-options-apply';
 import { LOCAL_SYNC_ORIGIN } from '../collaboration-reconcile';
 import { YDOC_SLIDES_KEY } from '../collaboration-sync';
 import { createCollaborationHistory } from './collaboration-history';
-import { createEditorHistoryController } from './history-controller';
+import { createEditorHistoryController, MASTER_UNDO_IN_ROOM } from './history-controller';
 
 describe('createEditorHistoryController', () => {
 	it('defaults to the one shared depth, which is the File > Options default', () => {
@@ -129,6 +129,31 @@ describe('createEditorHistoryController with a room history', () => {
 			room.destroy();
 			doc.destroy();
 		}
+	});
+
+	it('is off in a master view, whose edits the room does not have', () => {
+		const { doc, shape } = seededRoom();
+		const room = createCollaborationHistory(doc, Y.UndoManager, LOCAL_SYNC_ORIGIN);
+		const history = createEditorHistoryController<string>();
+		history.record('a', 'Move');
+		history.setMasterView(true);
+		expect(history.getSnapshot()).toMatchObject({ canUndo: true, undoLabel: 'Move' });
+		const detach = history.attachCollaboration(room);
+		doc.transact(() => shape.set('mine', '1'), LOCAL_SYNC_ORIGIN);
+		expect(history.getSnapshot()).toMatchObject({
+			canUndo: false,
+			undoLabel: MASTER_UNDO_IN_ROOM,
+			redoLabel: MASTER_UNDO_IN_ROOM,
+		});
+		history.undo('now');
+		expect(shape.get('mine')).toBe('1');
+		history.setMasterView(false);
+		expect(history.getSnapshot()).toMatchObject({ canUndo: true, undoLabel: undefined });
+		history.undo('now');
+		expect(shape.get('mine')).toBeUndefined();
+		detach();
+		room.destroy();
+		doc.destroy();
 	});
 
 	it('goes back to the local stack when detached', () => {

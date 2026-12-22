@@ -724,6 +724,9 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 	// -- Store subscription: keep selection/overlay/toolbar consistent -------------
 
 	const unsubscribe = store.subscribe((state, previous) => {
+		if (state.masterViewTarget !== previous.masterViewTarget) {
+			ops.history.setMasterView(state.masterViewTarget !== null);
+		}
 		if (previous.editable && !state.editable) {
 			interactions.retainAcceptedInlineText?.();
 		}

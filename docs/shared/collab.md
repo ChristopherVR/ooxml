@@ -219,7 +219,7 @@ These are shared as whole values, so when two people change one of them at the s
 - A table whose lines one person draws or erases (Draw Table, Eraser) while another types in one of its cells.
 - A text box one person converts to SmartArt while another types in it: the diagram has the text as it was at the conversion.
 
-Edits to the Slide, Notes and Handout Masters are not shared at all; they stay with the person who made them.
+Edits to the Slide, Notes and Handout Masters are not shared at all; they stay with the person who made them. Undo and Redo in a room only know the shared slides, so they are off while a master view is open (`setMasterView` on the history controller), and the title bar says why.
 
 ## PowerPoint pictures and media in a room
 

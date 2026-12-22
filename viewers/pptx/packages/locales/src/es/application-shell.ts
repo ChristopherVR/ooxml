@@ -59,6 +59,8 @@ export const translations = {
 	'pptx.toolbar.undoAction': 'Deshacer: {{action}}',
 	'pptx.toolbar.redo': 'Rehacer',
 	'pptx.toolbar.redoAction': 'Rehacer: {{action}}',
+	'pptx.toolbar.undoMasterInRoom':
+		'Deshacer y Rehacer no están disponibles en las vistas de patrón durante una sesión compartida: los cambios del patrón no se comparten.',
 	'pptx.toolbar.comments': 'Comentarios',
 	'pptx.toolbar.share': 'Compartir',
 	'pptx.toolbar.sharingUsers': 'Compartiendo: {{count}} usuario(s) conectado(s)',

@@ -25,6 +25,12 @@ import type { CollaborationHistory } from './collaboration-history';
 import type { PptxController } from './controller';
 import { createControllerStore } from './controller';
 
+/**
+ * The labels' value while a room's history is held back in a master view: a translation key the
+ * title bar shows as it is, as the reason Undo and Redo are off.
+ */
+export const MASTER_UNDO_IN_ROOM = 'pptx.toolbar.undoMasterInRoom';
+
 /** What the chrome reads from the history (Undo/Redo buttons, tooltips). */
 export interface EditorHistoryState {
 	readonly canUndo: boolean;
@@ -73,6 +79,12 @@ export interface EditorHistoryController<T> extends PptxController<EditorHistory
 	 * Returns the detach function.
 	 */
 	attachCollaboration(history: CollaborationHistory | null): () => void;
+	/**
+	 * Say whether a master view is open. The masters are not shared, so a room's history cannot
+	 * undo their edits; while both are the case Undo and Redo are off, rather than taking back an
+	 * edit on a slide that is not in view.
+	 */
+	setMasterView(open: boolean): void;
 }
 
 function clampDepth(depth: number | undefined): number {
@@ -90,12 +102,22 @@ export function createEditorHistoryController<T>(
 
 	let room: CollaborationHistory | null = null;
 	let unsubscribeRoom: (() => void) | null = null;
+	let masterView = false;
 
 	const read = (): EditorHistoryState => ({
-		canUndo: room ? room.getSnapshot().canUndo : stack.canUndo,
-		canRedo: room ? room.getSnapshot().canRedo : stack.canRedo,
-		undoLabel: room ? undefined : stack.undoLabel || undefined,
-		redoLabel: room ? undefined : stack.redoLabel || undefined,
+		...(room
+			? {
+					canUndo: !masterView && room.getSnapshot().canUndo,
+					canRedo: !masterView && room.getSnapshot().canRedo,
+					undoLabel: masterView ? MASTER_UNDO_IN_ROOM : undefined,
+					redoLabel: masterView ? MASTER_UNDO_IN_ROOM : undefined,
+				}
+			: {
+					canUndo: stack.canUndo,
+					canRedo: stack.canRedo,
+					undoLabel: stack.undoLabel || undefined,
+					redoLabel: stack.redoLabel || undefined,
+				}),
 		depth: stack.depth,
 		maxDepth,
 		revision,
@@ -142,13 +164,13 @@ export function createEditorHistoryController<T>(
 		},
 		undo(current) {
 			if (room) {
-				return stepRoom(room.getSnapshot().canUndo, () => room?.undo());
+				return stepRoom(read().canUndo, () => room?.undo());
 			}
 			return step(stack.undo(current));
 		},
 		redo(current) {
 			if (room) {
-				return stepRoom(room.getSnapshot().canRedo, () => room?.redo());
+				return stepRoom(read().canRedo, () => room?.redo());
 			}
 			return step(stack.redo(current));
 		},
@@ -174,6 +196,10 @@ export function createEditorHistoryController<T>(
 					sync();
 				}
 			};
+		},
+		setMasterView(open) {
+			masterView = open;
+			sync();
 		},
 		forget(reaches) {
 			stack.forget(reaches);

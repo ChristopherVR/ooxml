@@ -58,6 +58,8 @@ export const translations = {
 	'pptx.toolbar.undoAction': 'Rückgängig: {{action}}',
 	'pptx.toolbar.redo': 'Wiederholen',
 	'pptx.toolbar.redoAction': 'Wiederholen: {{action}}',
+	'pptx.toolbar.undoMasterInRoom':
+		'In den Masteransichten sind Rückgängig und Wiederholen während einer gemeinsamen Sitzung nicht verfügbar: Änderungen am Master werden nicht geteilt.',
 	'pptx.toolbar.comments': 'Kommentare',
 	'pptx.toolbar.share': 'Teilen',
 	'pptx.toolbar.sharingUsers': 'Teilen: {{count}} verbundener Nutzer',

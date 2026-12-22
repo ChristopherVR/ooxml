@@ -1,5 +1,5 @@
 import type { PptxElement, PptxHandler, PptxSlideMaster } from 'pptx-viewer-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { EditorState } from './editor-state.svelte';
 
@@ -17,6 +17,19 @@ const LAYOUT_PATH = 'ppt/slideLayouts/slideLayout1.xml';
 
 function shape(id: string, x = 0): PptxElement {
 	return { id, type: 'shape', x, y: 0, width: 10, height: 10 } as PptxElement;
+}
+
+/** A room whose last slide edit could be undone. */
+function fakeRoom() {
+	return {
+		getSnapshot: () => ({ canUndo: true, canRedo: false }),
+		subscribe: () => () => {},
+		undo: vi.fn(),
+		redo: vi.fn(),
+		stopCapturing: vi.fn(),
+		clear: vi.fn(),
+		destroy: vi.fn(),
+	};
 }
 
 function make(): EditorState {
@@ -90,5 +103,18 @@ describe('editorMasterController', () => {
 		expect(editor.handoutMaster?.slidesPerPage).toBe(before);
 		editor.undo();
 		expect(editor.handoutMaster).toBeDefined();
+	});
+
+	it('leaves the room alone while a master view is open', () => {
+		const editor = make();
+		const room = fakeRoom();
+		editor.history.controller.attachCollaboration(room);
+		expect(editor.canUndo).toBeTruthy();
+		editor.masterOps.enterTab('notes');
+		expect(editor.canUndo).toBeFalsy();
+		editor.undo();
+		expect(room.undo).not.toHaveBeenCalled();
+		editor.masterOps.exit();
+		expect(editor.canUndo).toBeTruthy();
 	});
 });

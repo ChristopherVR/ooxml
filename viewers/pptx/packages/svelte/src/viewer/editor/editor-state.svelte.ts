@@ -248,7 +248,14 @@ export class EditorState {
 	get pickerFontFamilies(): string[] {
 		return mergeHostFontFamilies(this.getHostFontFamilies(), this.customFontFamilies);
 	}
-	masterViewTarget = $state.raw<MasterViewTarget | null>(null);
+	#masterViewTarget = $state.raw<MasterViewTarget | null>(null);
+	get masterViewTarget(): MasterViewTarget | null {
+		return this.#masterViewTarget;
+	}
+	set masterViewTarget(target: MasterViewTarget | null) {
+		this.#masterViewTarget = target;
+		this.history.controller.setMasterView(target !== null);
+	}
 	readonly selection = new EditorSelection();
 	/** The block of table cells marquee'd inside the selected table, if any. */
 	readonly tableCells = new TableCellSelection();

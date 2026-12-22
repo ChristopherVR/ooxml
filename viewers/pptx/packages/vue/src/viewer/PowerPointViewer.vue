@@ -1530,6 +1530,7 @@ const masterView = useMasterViewWiring({
 		autosave.isDirty.value = true;
 	},
 });
+watch(masterView.showMasterView, history.setMasterView);
 
 // Slide Master view sidebar CRUD (Insert/Duplicate/Delete/Rename Layout and
 // Slide Master). Real ZIP surgery (`pptx-viewer-core`) that hands back a new

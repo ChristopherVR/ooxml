@@ -57,6 +57,8 @@ export const translations = {
 	'pptx.toolbar.undoAction': '실행 취소: {{action}}',
 	'pptx.toolbar.redo': '다시 실행',
 	'pptx.toolbar.redoAction': '다시 실행: {{action}}',
+	'pptx.toolbar.undoMasterInRoom':
+		'공유 세션 중에는 마스터 보기에서 실행 취소와 다시 실행을 사용할 수 없습니다. 마스터 편집 내용은 공유되지 않습니다.',
 	'pptx.toolbar.comments': '메모',
 	'pptx.toolbar.share': '공유',
 	'pptx.toolbar.sharingUsers': '공유 중: 사용자 {{count}}명 연결됨',

@@ -16,7 +16,7 @@ export type {
 	RibbonDisplayKey,
 	RibbonDisplayState,
 } from './ribbon-display-controller';
-export { createEditorHistoryController } from './history-controller';
+export { createEditorHistoryController, MASTER_UNDO_IN_ROOM } from './history-controller';
 export type {
 	EditorHistoryController,
 	EditorHistoryControllerOptions,

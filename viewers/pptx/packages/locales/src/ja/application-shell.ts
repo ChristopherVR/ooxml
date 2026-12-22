@@ -57,6 +57,8 @@ export const translations = {
 	'pptx.toolbar.undoAction': '元に戻す: {{action}}',
 	'pptx.toolbar.redo': 'やり直し',
 	'pptx.toolbar.redoAction': 'やり直し: {{action}}',
+	'pptx.toolbar.undoMasterInRoom':
+		'共有セッション中は、マスター表示で元に戻す操作とやり直しを使用できません。マスターの編集は共有されません。',
 	'pptx.toolbar.comments': 'コメント',
 	'pptx.toolbar.share': '共有',
 	'pptx.toolbar.sharingUsers': '共有中: {{count}} 人のユーザーが接続しています',

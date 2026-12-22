@@ -48,6 +48,8 @@ export interface EditorHistoryInput {
 	 * `DEFAULT_EDITOR_HISTORY_DEPTH`.
 	 */
 	maxHistoryEntries?: number;
+	/** Whether a master view is open: a room's history is off there (`setMasterView`). */
+	masterViewOpen?: boolean;
 	hasActivePointerInteraction: () => boolean;
 	pointerCommitNonce: number;
 	/**
@@ -171,6 +173,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		loading,
 		error,
 		maxHistoryEntries,
+		masterViewOpen = false,
 		hasActivePointerInteraction,
 		pointerCommitNonce,
 		onDirty,
@@ -229,6 +232,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 			history.setMaxDepth(maxHistoryEntries);
 		}
 	}, [history, maxHistoryEntries]);
+	useEffect(() => history.setMasterView(masterViewOpen), [history, masterViewOpen]);
 
 	const buildHistorySnapshot = useCallback(
 		(actionLabel?: string): EditorHistorySnapshot => {

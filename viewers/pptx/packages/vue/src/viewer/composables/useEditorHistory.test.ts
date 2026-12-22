@@ -1,6 +1,6 @@
 import { DEFAULT_EDITOR_HISTORY_DEPTH } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ref, shallowRef } from 'vue';
 
 import { useEditorHistory } from './useEditorHistory';
@@ -14,6 +14,19 @@ function el(id: string, x = 0): PptxElement {
 		width: 100,
 		height: 50,
 	} as PptxElement;
+}
+
+/** A room whose last slide edit could be undone. */
+function fakeRoom() {
+	return {
+		getSnapshot: () => ({ canUndo: true, canRedo: false }),
+		subscribe: () => () => {},
+		undo: vi.fn(),
+		redo: vi.fn(),
+		stopCapturing: vi.fn(),
+		clear: vi.fn(),
+		destroy: vi.fn(),
+	};
 }
 
 function slide(id: string, elements: PptxElement[] = []): PptxSlide {
@@ -175,5 +188,18 @@ describe('useEditorHistory (shared controller)', () => {
 		history.undo();
 		history.undo();
 		expect(history.canUndo.value).toBe(false);
+	});
+
+	it('leaves the room alone while a master view is open', () => {
+		const history = useEditorHistory(shallowRef<PptxSlide[]>([slide('s1')]));
+		const room = fakeRoom();
+		history.attachCollaboration(room);
+		history.setMasterView(true);
+		expect(history.canUndo.value).toBe(false);
+		history.undo();
+		expect(room.undo).not.toHaveBeenCalled();
+		history.setMasterView(false);
+		history.undo();
+		expect(room.undo).toHaveBeenCalledOnce();
 	});
 });

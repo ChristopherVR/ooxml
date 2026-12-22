@@ -32,6 +32,19 @@ function slide(id: string, elements: PptxElement[]): PptxSlide {
 	return { id, rId: id, slideNumber: 1, elements } as PptxSlide;
 }
 
+/** A room whose last slide edit could be undone. */
+function fakeRoom() {
+	return {
+		getSnapshot: () => ({ canUndo: true, canRedo: false }),
+		subscribe: () => () => {},
+		undo: vi.fn(),
+		redo: vi.fn(),
+		stopCapturing: vi.fn(),
+		clear: vi.fn(),
+		destroy: vi.fn(),
+	};
+}
+
 function service(): EditorStateService {
 	const svc = new EditorStateService();
 	svc.setSlides([slide('s1', [element('a'), element('b'), element('c')])]);
@@ -1028,5 +1041,17 @@ describe('undo in the Notes and Handout Master views', () => {
 		svc.undo();
 		expect(svc.slides()[0].elements[0].x).toBe(0);
 		expect(notesMaster()).toStrictEqual({ path: 'notes' });
+	});
+
+	it('leaves the room alone while a master view is open', () => {
+		const svc = service();
+		const room = fakeRoom();
+		svc.attachCollaboration(room);
+		svc.setMasterView(true);
+		expect(svc.canUndo()).toBeFalsy();
+		svc.undo();
+		expect(room.undo).not.toHaveBeenCalled();
+		svc.setMasterView(false);
+		expect(svc.canUndo()).toBeTruthy();
 	});
 });

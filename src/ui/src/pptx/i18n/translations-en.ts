@@ -107,6 +107,8 @@ export const translationsEn: Record<string, string> = {
 	'pptx.toolbar.undoAction': 'Undo: {{action}}',
 	'pptx.toolbar.redo': 'Redo',
 	'pptx.toolbar.redoAction': 'Redo: {{action}}',
+	'pptx.toolbar.undoMasterInRoom':
+		'Undo and Redo are off in the master views during a shared session: master edits are not shared.',
 	'pptx.toolbar.comments': 'Comments',
 	'pptx.toolbar.share': 'Share',
 	'pptx.toolbar.sharingUsers': 'Sharing — {{count}} user(s) connected',

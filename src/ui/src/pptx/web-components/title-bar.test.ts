@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { resolveTitleBarStrip } from '../render';
+import { MASTER_UNDO_IN_ROOM, resolveTitleBarStrip } from '../render';
 import type { TitleBarViewState } from '../render';
 import { registerPptxWebControls } from './index';
 
@@ -141,6 +141,22 @@ describe('pptx-ui-title-bar', () => {
 		expect(undo!.disabled).toBeFalsy();
 		expect(redo!.disabled).toBeTruthy();
 		expect(redo!.hasAttribute('title')).toBeFalsy();
+	});
+
+	it('says why Undo and Redo are off in a master view of a shared session', () => {
+		const host = mount({
+			history: {
+				canUndo: false,
+				canRedo: false,
+				undoLabel: MASTER_UNDO_IN_ROOM,
+				redoLabel: MASTER_UNDO_IN_ROOM,
+			},
+		});
+		const [, undo, redo] = [...root(host).querySelectorAll<HTMLButtonElement>('.qat button')];
+		for (const button of [undo!, redo!]) {
+			expect(button.disabled).toBeTruthy();
+			expect(button.title).toBe('pptx.toolbar.undoMasterInRoom');
+		}
 	});
 
 	it('emits one typed event per activation and none for programmatic updates', () => {

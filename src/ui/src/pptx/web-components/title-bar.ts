@@ -6,6 +6,7 @@ import { registerIcon } from '../../icons';
 import {
 	commandSearchLabel,
 	filterCommands,
+	MASTER_UNDO_IN_ROOM,
 	resolveTitleBarStrip,
 	TITLE_BAR_DEFAULT_FILE_KEY,
 } from '../render';
@@ -63,9 +64,11 @@ export function officeTitleBarState(
 					? state.history.redoLabel
 					: null;
 		const tooltip = pending
-			? t(item.id === 'undo' ? 'pptx.toolbar.undoAction' : 'pptx.toolbar.redoAction', {
-					action: pending,
-				})
+			? pending === MASTER_UNDO_IN_ROOM
+				? t(pending)
+				: t(item.id === 'undo' ? 'pptx.toolbar.undoAction' : 'pptx.toolbar.redoAction', {
+						action: pending,
+					})
 			: label;
 		return {
 			id: item.id,

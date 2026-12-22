@@ -57,6 +57,8 @@ export const translations = {
 	'pptx.toolbar.undoAction': '撤消：{{action}}',
 	'pptx.toolbar.redo': '重做',
 	'pptx.toolbar.redoAction': '重做：{{action}}',
+	'pptx.toolbar.undoMasterInRoom':
+		'共享会话期间，母版视图中无法使用撤消和重做：母版的修改不会共享。',
 	'pptx.toolbar.comments': '批注',
 	'pptx.toolbar.share': '共享',
 	'pptx.toolbar.sharingUsers': '共享，已连接 {{count}} 位用户',

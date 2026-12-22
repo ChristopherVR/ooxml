@@ -10,7 +10,7 @@ import type { PptxSlide } from 'pptx-viewer-core';
 import React, { act, useCallback, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { CanvasSize } from '../types';
 import type { EditorHistoryResult } from './useEditorHistory';
@@ -32,7 +32,12 @@ function noop<T>(): React.Dispatch<React.SetStateAction<T>> {
 
 let history: React.RefObject<EditorHistoryResult | null> | null = null;
 
-function Harness({ maxHistoryEntries }: { maxHistoryEntries?: number }): React.ReactElement {
+interface HarnessProps {
+	maxHistoryEntries?: number;
+	masterViewOpen?: boolean;
+}
+
+function Harness({ maxHistoryEntries, masterViewOpen }: HarnessProps): React.ReactElement {
 	const [slides, setSlides] = useState<PptxSlide[]>(() => [slide('#000000')]);
 	const [canvasSize, setCanvasSize] = useState<CanvasSize>({ width: 960, height: 540 });
 	const [activeSlideIndex, setActiveSlideIndex] = useState(0);
@@ -51,6 +56,7 @@ function Harness({ maxHistoryEntries }: { maxHistoryEntries?: number }): React.R
 		hasActivePointerInteraction: useCallback(() => false, []),
 		pointerCommitNonce: 0,
 		...(maxHistoryEntries === undefined ? {} : { maxHistoryEntries }),
+		...(masterViewOpen === undefined ? {} : { masterViewOpen }),
 		setSlides,
 		setCanvasSize,
 		setActiveSlideIndex,
@@ -68,7 +74,20 @@ function Harness({ maxHistoryEntries }: { maxHistoryEntries?: number }): React.R
 
 let root: Root | null = null;
 
-function mount(props: { maxHistoryEntries?: number } = {}): () => EditorHistoryResult {
+/** A room whose last slide edit could be undone. */
+function fakeRoom() {
+	return {
+		getSnapshot: () => ({ canUndo: true, canRedo: false }),
+		subscribe: () => () => {},
+		undo: vi.fn(),
+		redo: vi.fn(),
+		stopCapturing: vi.fn(),
+		clear: vi.fn(),
+		destroy: vi.fn(),
+	};
+}
+
+function mount(props: HarnessProps = {}): () => EditorHistoryResult {
 	const container = document.createElement('div');
 	document.body.append(container);
 	root = createRoot(container);
@@ -115,5 +134,16 @@ describe('useEditorHistory on the shared history controller', () => {
 		const get = mount({ maxHistoryEntries: 3 });
 		commit(get, 6);
 		expect(undoAll(get)).toBe(3);
+	});
+
+	it('leaves the room alone while a master view is open', () => {
+		const result = mount({ masterViewOpen: true });
+		const room = fakeRoom();
+		act(() => void result().attachCollaboration(room));
+		expect(result().canUndo).toBe(false);
+		act(() => result().handleUndo());
+		expect(room.undo).not.toHaveBeenCalled();
+		act(() => root!.render(<Harness masterViewOpen={false} />));
+		expect(result().canUndo).toBe(true);
 	});
 });
