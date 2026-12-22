@@ -178,4 +178,10 @@ export type ExcelCustomization = EditorCustomization<
 	 * from the host's own profile. The browser's storage is then neither read nor written for them.
 	 */
 	customLists?: CustomListsProvider;
+	/**
+	 * `true` lets the browser load pictures a workbook links to on the web (`http:` or `https:`),
+	 * which tells those servers that the workbook was opened. Off by default: the frame then says
+	 * that the picture was not downloaded.
+	 */
+	allowExternalContent?: boolean;
 };

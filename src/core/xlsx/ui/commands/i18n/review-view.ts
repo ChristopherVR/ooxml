@@ -369,6 +369,24 @@ export const REVIEW_VIEW_STRINGS: Translations = {
 			'La asignación de macro {name} es una expresión. No se ejecuta en este editor y se conserva al guardar.',
 			'宏指定 {name} 是一个表达式。它不会在此编辑器中运行，保存时会保留。',
 		],
+	'Linked picture (not downloaded)': [
+		'Image liée (non téléchargée)',
+		'Verknüpftes Bild (nicht heruntergeladen)',
+		'Imagen vinculada (no descargada)',
+		'链接的图片（未下载）',
+	],
+	'This picture is linked to {address}.': [
+		'Cette image est liée à {address}.',
+		'Dieses Bild ist mit {address} verknüpft.',
+		'Esta imagen está vinculada a {address}.',
+		'此图片链接到 {address}。',
+	],
+	'The linked picture could not be loaded.': [
+		'Impossible de charger l’image liée.',
+		'Das verknüpfte Bild konnte nicht geladen werden.',
+		'No se pudo cargar la imagen vinculada.',
+		'无法加载链接的图片。',
+	],
 	'Linked workbook: {file}': [
 		'Classeur lié : {file}',
 		'Verknüpfte Arbeitsmappe: {file}',

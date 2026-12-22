@@ -8,6 +8,7 @@ import { SMART_ART_GRAPHIC_URI, smartArtFrame } from './smart-art';
 import { readFormControlFrame } from './form-control';
 import { readModel3D, type EmbeddedObjectDeclarations } from './local-object';
 import { nonVisual, readChartFrame, readPictureFrame, type FrameContext } from './drawing-frames';
+import { readLinkedPicture } from './linked-picture';
 import { readShapeNode } from './shape';
 import { readInkFrame } from './ink';
 import { att, boolAttr, selfContainedXml } from './xml-util';
@@ -127,7 +128,14 @@ export function parseDrawing(
 				selfContainedXml(anchorEl),
 				att(anchorEl, 'editAs'),
 			);
-			out.push(image ?? unsupported('linked picture'));
+			if (image) out.push(image);
+			else {
+				const linkedPicture = readLinkedPicture(content, rels, nonVisual(content));
+				out.push({
+					...unsupported('linked picture'),
+					...(linkedPicture ? { linkedPicture } : {}),
+				} as DrawingObject);
+			}
 			continue;
 		}
 		if (content.localName === 'graphicFrame') {

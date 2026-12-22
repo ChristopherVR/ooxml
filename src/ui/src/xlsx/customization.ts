@@ -56,6 +56,8 @@ export interface ResolvedExcelCustomization {
 	readonly people: PeopleDirectoryProvider | undefined;
 	/** The host's store of the user's custom lists; absent: the browser's localStorage. */
 	readonly customLists: CustomListsProvider | undefined;
+	/** The host lets linked pictures be requested. */
+	readonly allowExternalContent: boolean;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -87,6 +89,7 @@ export function resolveExcelCustomization(
 		help: customization?.help ?? {},
 		people: customization?.people,
 		customLists: customization?.customLists,
+		allowExternalContent: customization?.allowExternalContent === true,
 	};
 }
 

@@ -833,8 +833,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       reads every value back (`xlsx/write/xstring-round-trip.test.ts`, 2026-12-05).
 - [x] **P2** Explicitly formatted blank cells survive a save when their format maps to the default
       style. Calc retains the four-page print layout of `pivottable_tabular_mode.xlsx`.
-- [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are not drawn: Excel downloads
-      them on open, the Excel packages never do
+- [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are drawn only when the host sets
+      `customization.allowExternalContent: true`, with their crop, rotation and flips
+      (`src/core/xlsx/read/linked-picture.test.ts`); their frame effects, those inside a group and
+      PDF export are left out. Excel downloads them on open, the Excel packages do not by default
       ([powerpoint-external-content.md](../shared/external-content.md), observed 2026-11-19).
 - [x] **P1** Excel add-ins retain their `.xlam` package type and unchanged VBA project on save.
       Excel 16 reopened an edited add-in as format 55 with the edited cell and original project
@@ -976,7 +978,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** PivotTables that stay read-only and preserved (`pivot/admission.ts`,
       `pivot/read.ts`): sources outside the workbook (external connections, OLAP and the Data
       Model); a calculated item on a grouped field (Microsoft documents that the field has to be
-      ungrouped first), a date field or the report filter field itself; a timeline and a Date Filter on the same field; label filters on date group fields
+      ungrouped first), a date field or the report filter field itself; giving one field both a
+      timeline and a Date Filter (a file that has both loads as editable when its saved cells are
+      the dates that pass both, `pivot/date-report-filter.test.ts`); label filters on date group fields
       (Excel refuses them through `PivotFilters.Add2`, so they are unmeasured); and a change to
       calculated fields or groups that would split a cache whose reports on both sides have
       slicers. Already editable, with a save and reload in this library but no workbook of Excel's

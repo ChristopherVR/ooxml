@@ -40,6 +40,7 @@ import { paintTimeline, periodAt, timelineOf } from './timeline';
 import { paintSlicer, slicerClickResult, slicerOf, type SlicerUiState } from './slicer';
 import { loadSmartArtKit, loadedSmartArtKit } from '../smartart-loader';
 import { paintFormControl, paintShape, pressFormControl } from './shapes';
+import { linkedPicturesAllowed, paintLinkedPicture } from './linked-picture';
 import { keptMacroReason, paintDrawingMacro } from './macro-button';
 import { loadChartPainter, loadedChartPainter, type ChartPainter } from './chart-painter';
 import { selectionOfPeriods } from 'ooxml-core/xlsx';
@@ -280,7 +281,7 @@ export class DrawingLayer {
 				const multi = drawing.kind === 'slicer' && this.#slicerState(drawing.name).multi;
 				const groupActions =
 					!!actions && drawing.kind === 'unsupported' && drawing.shape?.kind === 'group';
-				const sig = `${drawing.kind}:${Math.round(box.w)}x${Math.round(box.h)}:${this.#generation}:${multi}:${open}:${macro ?? ''}:${groupActions}`;
+				const sig = `${drawing.kind}:${Math.round(box.w)}x${Math.round(box.h)}:${this.#generation}:${multi}:${open}:${macro ?? ''}:${groupActions}:${linkedPicturesAllowed(view.ctx)}`;
 				if (node.xgSig !== sig) {
 					node.xgSig = sig;
 					this.#paint(node, drawing, box, groupActions);
@@ -432,6 +433,8 @@ export class DrawingLayer {
 		} else if (drawing.chartEx) {
 			// An extended chart (waterfall, histogram) the core painter draws; the frame is read-only.
 			this.#paintChart(node, drawing.chartEx, box);
+		} else if (drawing.linkedPicture) {
+			paintLinkedPicture(view.ctx, node, drawing.linkedPicture, box);
 		} else {
 			node.classList.add('xg-obj-unsupported');
 			node.textContent = view.ctx.t('{name} (not shown)', { name: drawing.description });

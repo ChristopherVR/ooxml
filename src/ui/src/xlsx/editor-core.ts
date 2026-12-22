@@ -688,7 +688,9 @@ export class EditorCore {
 	setCustomization(value: ExcelCustomization | null): boolean {
 		if (value === this.customizationInput) return false;
 		this.customizationInput = value;
+		const external = this.customization.allowExternalContent;
 		this.customization = resolveExcelCustomization(value);
+		if (external !== this.customization.allowExternalContent) this.gridController?.invalidate();
 		// `capabilities.edit` is a lock of its own: the host's switch is left as it was.
 		this.#applyReadOnly();
 		this.requestRender();

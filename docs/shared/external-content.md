@@ -192,7 +192,8 @@ These products already fetch nothing a file links to, so no change was needed:
 - **Word**: linked pictures are not downloaded. Word downloads them on open (observed above), and
   files from the Internet open in Protected View. OOXML is stricter; showing linked pictures is a
   parity gap in [parity-checklist.md](../project/parity-checklist.md).
-- **Excel**: linked pictures are not downloaded, external workbook links and data connections are
+- **Excel**: linked pictures are not downloaded unless the host sets
+  `customization.allowExternalContent: true`; their frame says so. External workbook links and data connections are
   kept but never refreshed, and web functions are not evaluated. Excel downloads linked pictures on
   open (observed above) and prompts before data connections and workbook links (source 1). OOXML
   is stricter.

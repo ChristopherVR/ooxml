@@ -843,6 +843,17 @@ export interface InkObject {
 	truncated?: true;
 }
 
+/** A picture whose image is a web address (`a:blip r:link`). The file's own XML keeps the link;
+ * nothing requests it unless the host allows external content. */
+export interface LinkedPicture {
+	url: string;
+	crop?: import('../drawingml/picture-crop').DrawingPictureCrop;
+	rotation?: number;
+	flipH?: boolean;
+	flipV?: boolean;
+	description?: string;
+}
+
 /** A shape or object the model does not draw; reported so the UI can say so honestly. */
 export interface UnsupportedDrawingObject {
 	kind: 'unsupported';
@@ -853,6 +864,7 @@ export interface UnsupportedDrawingObject {
 	description: string;
 	/** The anchor element's XML as read, written back verbatim when the drawing is regenerated. */
 	sourceXml?: string;
+	linkedPicture?: LinkedPicture;
 	/** A DrawingML shape, connector or group the painter draws (saved from `sourceXml`). */
 	shape?: ShapeNode;
 	shapeEdit?: { transform?: true; text?: true; visibility?: true; extent?: true };

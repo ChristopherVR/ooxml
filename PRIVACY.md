@@ -70,6 +70,18 @@ redirects. It bounds response bytes and raster dimensions before display. Missin
 data cards and package-local pictures require no network access. `LinkedDataTypeProvider` is a
 reserved host interface. No refresh operation calls it or contacts a data service.
 
+## Excel linked pictures
+
+A workbook can link a picture at a web address instead of embedding it.
+
+- **Trigger:** showing a sheet with such a picture, only when the host sets
+  `customization.allowExternalContent: true` on the Excel editor.
+- **Sent:** a request to the linked `http:` or `https:` address, without a referrer, which tells that
+  server that the workbook was opened. Cookies follow the browser's own rules for images.
+- **Default:** off. The frame then says that the picture was not downloaded. There is no bar and no
+  user setting that turns it on. PDF export never requests one.
+- **Shared rooms:** the address travels with the workbook; each participant's host decides.
+
 ## Excel data connections and external links
 
 Edit Links, Queries & Connections, Refresh and Get Data make no request of their own. Update Values
@@ -358,7 +370,7 @@ list and citation style, including author names, titles and any other fields in 
 peers over the configured room connection. A hosted room may retain the list with its document
 state. Omit the collaboration configuration or leave the room to keep future edits local.
 
-- linked (external) pictures are not fetched (Word and Excel download them on open, so this is
+- linked (external) pictures are not fetched, except in Excel when the host allows it (above; Word and Excel download them on open, so this is
   stricter than those applications; see
   [docs/shared/external-content.md](docs/shared/external-content.md));
 - mail bodies (`ooxml-core/email`) load nothing: `exportEmailPdf` prints only pictures the
