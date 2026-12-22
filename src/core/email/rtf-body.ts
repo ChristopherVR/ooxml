@@ -5,6 +5,7 @@
 
 import { parseRtf, type RtfGroup, type RtfToken } from '../docx/load/rtf-syntax';
 import { codePageLabel } from './charsets';
+import { RtfPictures } from './rtf-picture';
 import {
 	rtfParagraphCss,
 	rtfRunCss,
@@ -39,9 +40,8 @@ const SKIPPED = new Set([
 	'colortbl',
 	'stylesheet',
 	'info',
-	'pict',
-	'object',
 	'objdata',
+	'nonesttables',
 	'header',
 	'headerl',
 	'headerr',
@@ -103,6 +103,12 @@ const decoderFor = (page: number) => {
 
 class Writer {
 	readonly #parts: string[] = [];
+	readonly pictures = new RtfPictures();
+	/** The next `\objattph`: where an attached file sits in the text. */
+	placeholder = 0;
+	attached: readonly RtfPlacedFile[] = [];
+	/** Drawings and embedded objects without a picture, which are left out. */
+	drawings = 0;
 	#bytes: number[] = [];
 	#page = 1252;
 	/** The run style of the pending bytes, for `html`. */
@@ -129,6 +135,11 @@ class Writer {
 		this.flush();
 		this.#parts.push(text);
 		this.html?.run(text, css);
+	}
+	/** Markup of the reader's own, which the plain text leaves out. */
+	markup(html: string): void {
+		this.flush();
+		this.html?.markup(html);
 	}
 	paragraph(css: string): void {
 		this.flush();
@@ -182,14 +193,36 @@ function readFonts(group: RtfGroup, defaultPage: number, fonts: Map<number, numb
 	visit(group.items);
 }
 
+/** How many times a control word stands in the document's text. */
+const countWord = (group: RtfGroup, word: string): number =>
+	group.items.reduce(
+		(sum, item) =>
+			sum +
+			(item.kind === 'group'
+				? countWord(item, word)
+				: +(item.kind === 'control' && item.word === word)),
+		0,
+	);
+
+/** Makes the markup for a file attached within the text, when its place is reached. */
+export type RtfPlacedFile = (pictures: RtfPictures) => string;
+
 export interface RtfBody {
 	/** The encapsulated HTML, or ordinary RTF's formatting as simple HTML. */
 	html?: string;
 	text?: string;
+	/** What ordinary RTF holds that `html` leaves out. */
+	omitted?: string[];
 }
 
 /** The HTML or plain text an RTF body carries. Throws when the bytes are not RTF. */
-export function rtfBody(bytes: Uint8Array): RtfBody {
+export const rtfBody = (bytes: Uint8Array): RtfBody => readRtfBody(bytes, []);
+
+/**
+ * `rtfBody` of a message with attached files. `attached` makes the markup for each file attached within ordinary RTF, in the order the text places them
+ * ([MS-OXRTFEX], Attachment and RTF Integration); another count than the text's is ignored.
+ */
+export function readRtfBody(bytes: Uint8Array, attached: readonly RtfPlacedFile[]): RtfBody {
 	const root = parseRtf(bytes);
 	let mode: 'html' | 'text' | 'rtf' = 'rtf';
 	let page = 1252;
@@ -210,12 +243,24 @@ export function rtfBody(bytes: Uint8Array): RtfBody {
 	}
 	const html = formatting && new RtfHtmlOut();
 	const writer = new Writer(fonts, html);
+	if (attached.length && html && attached.length === countWord(root, 'objattph'))
+		writer.attached = attached;
 	const run = { ...formatting?.defaultRun };
 	walk(root, { suppress: false, page, uc: 1, run, para: {} }, writer, mode, page, formatting);
 	const output = writer.result();
 	if (mode === 'html') return { html: output };
 	const text = output.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
-	return html ? { text, html: html.result('margin:0') } : { text };
+	if (!html) return { text };
+	const omitted: string[] = [];
+	if (writer.pictures.omitted)
+		omitted.push(
+			'Pictures in the RTF body that are not PNG or JPEG, or are too large, are not shown.',
+		);
+	if (writer.drawings)
+		omitted.push(
+			'Drawings and embedded objects in the RTF body are not shown, or only by their picture.',
+		);
+	return { text, html: html.result('margin:0'), ...(omitted.length && { omitted }) };
 }
 
 function walk(
@@ -231,8 +276,24 @@ function walk(
 	const { word, starred } = destinationOf(group);
 	if (word === 'fonttbl') return readFonts(group, defaultPage, writer.fonts);
 	const htmlTag = mode === 'html' && word === 'htmltag';
+	const shown = !state.suppress && !state.run.hidden;
 	if (htmlTag) state.suppress = false;
-	else if (word && (SKIPPED.has(word) || starred)) return;
+	else if (word === 'pict') {
+		if (mode === 'rtf' && shown) writer.markup(writer.pictures.read(group));
+		return;
+	} else if (word === 'object') {
+		if (mode !== 'rtf') return;
+		// Only the picture that stands for the object is read, never its data.
+		const result = group.items.filter(
+			(item): item is RtfGroup => item.kind === 'group' && destinationOf(item).word === 'result',
+		);
+		if (!result.length && shown) writer.drawings++;
+		for (const item of result) walk(item, state, writer, mode, defaultPage, formatting);
+		return;
+	} else if (word && (SKIPPED.has(word) || (starred && !(mode === 'rtf' && word === 'shppict')))) {
+		if (shown && (word === 'shpinst' || word === 'do')) writer.drawings++;
+		return;
+	}
 	for (const item of group.items) {
 		if (item.kind === 'group') {
 			walk(item, state, writer, mode, defaultPage, formatting);
@@ -276,6 +337,18 @@ function walk(
 			case 'row':
 				if (!state.suppress && mode === 'rtf') writer.table(item.word, rtfParagraphCss(state.para));
 				break;
+			// The cells of a table within a cell are not laid out: their text follows on.
+			case 'nestcell':
+				if (!state.suppress) writer.text('\t', css());
+				break;
+			case 'nestrow':
+				if (!state.suppress && mode === 'rtf') writer.paragraph(rtfParagraphCss(state.para));
+				break;
+			case 'objattph': {
+				const attached = writer.attached[writer.placeholder++];
+				if (attached && !state.suppress) writer.markup(attached(writer.pictures));
+				break;
+			}
 			case 'cellx':
 				if (value !== undefined && !state.suppress) writer.html?.cellx(value);
 				break;
@@ -291,7 +364,8 @@ function walk(
 			default: {
 				const symbol = Object.hasOwn(SYMBOLS, item.word) ? SYMBOLS[item.word] : undefined;
 				if (symbol && !state.suppress) writer.text(symbol, css());
-				else formatting?.apply(item.word, value, state.run, state.para);
+				else if (!writer.html?.define(item.word, value, formatting?.colors[value ?? 0]))
+					formatting?.apply(item.word, value, state.run, state.para);
 			}
 		}
 	}

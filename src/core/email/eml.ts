@@ -17,6 +17,7 @@ import {
 import type { EmailAttachment, EmailMessage } from './model';
 import { attachmentName, markInlineAttachments } from './attachments';
 import { parseCalendar } from './calendar';
+import { addNotice, readSmime } from './smime';
 import { decodeTransfer } from './transfer';
 
 interface Context {
@@ -47,6 +48,66 @@ export function parseEml(input: Uint8Array | ArrayBuffer, options: EmailReadOpti
 	if (/^From [^\s:]\S* /.test(source))
 		source = source.slice(source.indexOf('\n') + 1 || source.length);
 	return parseMessage(source, budget, 0);
+}
+
+/**
+ * Read the S/MIME content an Outlook message keeps in its one attachment ([MS-OXOSMIME]): a whole
+ * `multipart/signed` entity, or opaque signed or encrypted data. Its body and attachments join
+ * `message`; a body found there replaces the one Outlook copied out of it.
+ */
+export function readSmimeEntity(
+	bytes: Uint8Array,
+	message: EmailMessage,
+	budget: EmailBudget,
+	depth: number,
+): void {
+	const context: Context = { source: '', budget, message, segments: [] };
+	const entity = bytes[0] === 0x30 ? undefined : latin1(bytes);
+	if (entity === undefined) walkSmime(context, bytes, depth, undefined);
+	else if (/^content-type\s*:\s*multipart\/signed\b/im.test(entity.slice(0, 4096)))
+		walkEntity(context, entity, depth, undefined);
+	else return addNotice(message, 'unreadable');
+	if (!context.segments.length) return;
+	message.body = {};
+	composeBody(message, context.segments);
+}
+
+/** Walk the MIME entity `source`, content that came decoded out of another part. */
+function walkEntity(
+	context: Context,
+	source: string,
+	depth: number,
+	group: Segment | undefined,
+): void {
+	const { budget } = context;
+	budget.depth(depth);
+	budget.part();
+	const split = splitWindow(source, 0, source.length, budget);
+	const headers = parseHeaderFields(source.slice(0, split.headerEnd));
+	// Content signed without a MIME header is plain text.
+	const typed = headerValue(headers, 'content-type') !== undefined || !split.headerEnd;
+	walkPart(
+		{ ...context, source },
+		typed ? headers : [],
+		typed ? split.bodyStart : 0,
+		source.length,
+		depth,
+		group,
+	);
+}
+
+/** Walk what opaque S/MIME data holds, or note why it is not shown. */
+function walkSmime(
+	context: Context,
+	bytes: Uint8Array,
+	depth: number,
+	group: Segment | undefined,
+): void {
+	const smime = readSmime(bytes);
+	addNotice(context.message, smime.kind);
+	if (smime.kind !== 'signed') return;
+	context.budget.decoded(smime.content.length);
+	walkEntity(context, latin1(smime.content), depth + 1, group);
 }
 
 /** A header field line: a name of printable ASCII other than the colon, then a colon. */
@@ -142,6 +203,8 @@ function walkPart(
 	budget.depth(depth);
 	const type = parseParameterized(headerValue(headers, 'content-type') ?? 'text/plain');
 	const mime = type.value || 'text/plain';
+	if (mime === 'multipart/signed') addNotice(message, 'signed');
+	else if (mime === 'multipart/encrypted') addNotice(message, 'encrypted');
 	if (mime.startsWith('multipart/')) {
 		const boundary = type.params.get('boundary');
 		if (!boundary) {
@@ -201,6 +264,7 @@ function walkPart(
 		}
 	}
 	message.attachments.push(attachment);
+	if (/^application\/(?:x-)?pkcs7-mime$/.test(mime)) walkSmime(context, bytes, depth, group);
 }
 
 /** The byte ranges of a multipart body's parts, between its boundary delimiter lines. */

@@ -4,7 +4,7 @@
 // sanitiser, so the document never loads anything when a browser opens or prints it.
 
 import { encodeBase64 } from '../digest/base64';
-import { headerFields } from './header-fields';
+import { headerFields, describeNotices } from './header-fields';
 import type { EmailHtmlExportOptions, EmailHtmlExportResult } from './html-export';
 import { BODY_CLASS, escapeHtml, isRasterPictureDataUrl, sanitizeEmailHtml } from './html-sanitize';
 import type { EmailAttachment, EmailMessage } from './model';
@@ -54,6 +54,8 @@ export function emailHtmlDocument(
 	for (const attachment of message.attachments)
 		if (attachment.contentId) byId.set(attachment.contentId.toLowerCase(), attachment);
 	const omitted = new Map<string, string>();
+	const notInterpreted = describeNotices(message);
+	if (notInterpreted) omitted.set('not-interpreted', notInterpreted);
 	const requested = options.maxInlinePictureBytes;
 	let pictureBytesLeft =
 		requested !== undefined && Number.isSafeInteger(requested) && requested >= 0

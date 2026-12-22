@@ -9,13 +9,24 @@ export type MsgProp =
 	| { id: number; string8: Uint8Array }
 	| { id: number; binary: Uint8Array }
 	| { id: number; int: number }
+	| { id: number; bool: boolean }
 	| { id: number; time: Date };
 
 export interface MsgSpec {
 	props: MsgProp[];
 	recipients?: MsgProp[][];
-	attachments?: { props: MsgProp[]; embedded?: MsgSpec }[];
+	/** `ole` gives the attachment's OLE object storage one stream. */
+	attachments?: { props: MsgProp[]; embedded?: MsgSpec; ole?: Uint8Array }[];
+	/** Named properties (top level only): the set's GUID as stored, the id in it, the property id. */
+	names?: readonly (readonly [set: string, lid: number, id: number])[];
 }
+
+/** PSETID_Appointment and PSETID_Meeting as a file stores them. */
+export const APPOINTMENT_SET = '0220060000000000c000000000000046';
+export const MEETING_SET = '90dad86e0b451b1098da00aa003f1305';
+
+export const fromHex = (text: string): Uint8Array =>
+	Uint8Array.from(text.match(/../g) ?? [], (pair) => parseInt(pair, 16));
 
 const hex4 = (value: number) => value.toString(16).toUpperCase().padStart(4, '0');
 
@@ -24,6 +35,7 @@ function typeOf(prop: MsgProp): number {
 	if ('string8' in prop) return 0x001e;
 	if ('binary' in prop) return 0x0102;
 	if ('int' in prop) return 0x0003;
+	if ('bool' in prop) return 0x000b;
 	return 0x0040;
 }
 
@@ -56,6 +68,7 @@ function storage(
 		else if ('string8' in prop) data = prop.string8;
 		else if ('binary' in prop) data = prop.binary;
 		else if ('int' in prop) view.setInt32(at + 8, prop.int, true);
+		else if ('bool' in prop) view.setUint16(at + 8, prop.bool ? 1 : 0, true);
 		else {
 			const ticks = BigInt(prop.time.getTime() + 11_644_473_600_000) * 10_000n;
 			view.setBigUint64(at + 8, ticks, true);
@@ -92,6 +105,11 @@ function message(path: string[], spec: MsgSpec, headerSize: number, nodes: Compo
 			`__attach_version1.0_#${index.toString(16).toUpperCase().padStart(8, '0')}`,
 		];
 		storage(attachPath, attachment.props, new Uint8Array(8), nodes);
+		if (attachment.ole)
+			nodes.push({
+				path: [...attachPath, '__substg1.0_3701000D', 'CONTENTS'],
+				data: attachment.ole,
+			});
 		if (attachment.embedded)
 			message([...attachPath, '__substg1.0_3701000D'], attachment.embedded, 24, nodes);
 	});
@@ -101,6 +119,20 @@ function message(path: string[], spec: MsgSpec, headerSize: number, nodes: Compo
 export function buildMsg(spec: MsgSpec): Uint8Array {
 	const nodes: CompoundFileNode[] = [];
 	message([], spec, 32, nodes);
+	if (spec.names) {
+		const sets = [...new Set(spec.names.map(([set]) => set))];
+		const entries = new Uint8Array(spec.names.length * 8);
+		const view = new DataView(entries.buffer);
+		spec.names.forEach(([set, lid, id], index) => {
+			view.setUint32(index * 8, lid, true);
+			view.setUint16(index * 8 + 4, (sets.indexOf(set) + 3) << 1, true);
+			view.setUint16(index * 8 + 6, id - 0x8000, true);
+		});
+		const path = '__nameid_version1.0';
+		nodes.push({ path: [path, '__substg1.0_00020102'], data: fromHex(sets.join('')) });
+		nodes.push({ path: [path, '__substg1.0_00030102'], data: entries });
+		nodes.push({ path: [path, '__substg1.0_00040102'], data: new Uint8Array() });
+	}
 	return buildCompoundFile(nodes);
 }
 

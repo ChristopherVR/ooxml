@@ -10,6 +10,7 @@ export type {
 	EmailCalendarAttendee,
 	EmailCalendarTime,
 	EmailMessage,
+	EmailNotice,
 } from './model';
 export { parseCalendar } from './calendar';
 export {

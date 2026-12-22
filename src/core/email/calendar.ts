@@ -1,7 +1,7 @@
 // The meeting a message carries, as a summary for its header block: the first event of an
-// iCalendar part (RFC 5545 `text/calendar`, as invitations send it) or an Outlook appointment or
-// meeting request's subject and times, with an invitation's recurrence rule (put into words by
-// `calendar-text`) and attendees. Alarms, and an Outlook item's recurrence and attendees, are not read.
+// iCalendar part (RFC 5545 `text/calendar`, as invitations send it) or an Outlook item
+// (`msg-calendar`), with its recurrence rule (put into words by `calendar-text`) and attendees.
+// Alarms, and the single dates a series adds, changes or cancels, are not read, only counted.
 
 import type { EmailAddress } from './model';
 
@@ -29,16 +29,27 @@ export interface EmailCalendarEvent {
 	summary?: string;
 	location?: string;
 	organizer?: EmailAddress;
+	/** The first 200 attendees. */
 	attendees?: EmailCalendarAttendee[];
-	/** The value of the first `RRULE`, as written. */
+	/** How many attendees are past the ones kept. */
+	moreAttendees?: number;
+	/** The value of the first `RRULE`, as written, or an Outlook item's pattern as such a rule. */
 	recurrence?: string;
+	/**
+	 * How an Outlook item that repeats describes its pattern itself, for a pattern `recurrence` cannot
+	 * give; empty when it holds no description.
+	 */
+	recurrenceText?: string;
+	/** How many dates the series adds, changes or cancels. */
+	exceptions?: number;
 	start?: EmailCalendarTime;
 	end?: EmailCalendarTime;
 }
 
 /** The most of a calendar part read, and the longest value kept. */
 const MAX_CALENDAR_CHARS = 1 << 20;
-const MAX_VALUE = 2000;
+export const MAX_VALUE = 2000;
+export const MAX_ATTENDEES = 200;
 
 const unescape = (value: string) =>
 	value.replace(/\\([nN,;\\])/g, (_, char: string) => (char === 'n' || char === 'N' ? '\n' : char));
@@ -159,12 +170,16 @@ export function parseCalendar(text: string): EmailCalendarEvent | undefined {
 			const time = calendarTime(value, params.get('TZID'));
 			if (time) event[name === 'DTSTART' ? 'start' : 'end'] = time;
 		} else if (name === 'RRULE') event.recurrence ??= value.trim();
+		else if (name === 'EXDATE' || name === 'RDATE')
+			event.exceptions = (event.exceptions ?? 0) + value.split(',').length;
 		else if (name === 'ORGANIZER' || name === 'ATTENDEE') {
 			const address = value.replace(/^mailto:/i, '').trim();
 			const cn = params.get('CN');
 			const person = { ...(cn && { name: cn }), ...(address && { address }) };
 			if (name === 'ORGANIZER') event.organizer = person;
-			else if ((event.attendees ??= []).length < 200)
+			else if ((event.attendees ??= []).length >= MAX_ATTENDEES)
+				event.moreAttendees = (event.moreAttendees ?? 0) + 1;
+			else
 				event.attendees.push({
 					...person,
 					role: params.get('ROLE'),

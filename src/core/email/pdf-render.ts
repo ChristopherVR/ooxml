@@ -2,7 +2,7 @@
 // Sent, To, Cc, Subject and Attachments fields, then the HTML (or plain text) body laid out with
 // its tables, boxes and backgrounds, scaled to the page width when it is wider.
 
-import { DEFAULT_LABELS, formatAddress, headerFields } from './header-fields';
+import { DEFAULT_LABELS, describeNotices, formatAddress, headerFields } from './header-fields';
 import { emailTextBlocks, readEmailHtml, type EmailBlock } from './html-flow';
 import type { EmailStyleSheet } from './html-style';
 import { layoutBlocks, MAX_FRAMED_BOXES, type LayoutContext } from './layout-blocks';
@@ -95,6 +95,9 @@ export async function renderEmailPdf(
 		const note = `Boxes nested more than ${MAX_FRAMED_BOXES} deep are printed without backgrounds or borders.`;
 		omitted.set('layout', layout ? `${layout} ${note}` : note);
 	}
+
+	const notInterpreted = describeNotices(message);
+	if (notInterpreted) omitted.set('not-interpreted', notInterpreted);
 
 	if (drawings?.simplified || flow.simplifiedDrawing)
 		omitted.set(

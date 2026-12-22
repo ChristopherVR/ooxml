@@ -38,6 +38,17 @@ export interface EmailBody {
 	textSource?: 'text' | 'rtf';
 }
 
+/** Something a reader of the printed message has to know about it. */
+export interface EmailNotice {
+	/**
+	 * `signed`: a digital signature that was not checked. `encrypted`: content that was not decrypted.
+	 * `unreadable`: signed or protected content that could not be read. `ole-object`: an embedded
+	 * object, listed by `name` only.
+	 */
+	kind: 'signed' | 'encrypted' | 'unreadable' | 'ole-object';
+	name?: string;
+}
+
 export interface EmailMessage {
 	format: 'eml' | 'msg';
 	subject: string;
@@ -56,6 +67,8 @@ export interface EmailMessage {
 	/** The meeting of an invitation (`text/calendar`) or an Outlook appointment or meeting request. */
 	calendar?: EmailCalendarEvent;
 	attachments: EmailAttachment[];
+	/** Content that is signed or that this package does not interpret, stated in the header block. */
+	notices?: EmailNotice[];
 	/** What could not be read exactly (an unknown charset, a malformed part, a corrupt RTF body). */
 	warnings: string[];
 }

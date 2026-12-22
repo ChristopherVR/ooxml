@@ -1,10 +1,10 @@
 // An invitation's recurrence rule and attendees in words, for the summary printed above a meeting.
 // A rule is described only when every part of it is one of the common forms (RFC 5545 `RRULE`:
-// FREQ, INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY and, for a yearly rule, BYMONTH). Any other rule
-// is shown as written, never guessed at. The text comes from a stranger: values are matched
+// FREQ, INTERVAL, COUNT, UNTIL, BYDAY, BYSETPOS, BYMONTHDAY and, for a yearly rule, BYMONTH). Any
+// other rule is shown as written, never guessed at. The text comes from a stranger: values are matched
 // with anchored patterns, counts are bounded and nothing is evaluated.
 
-import type { EmailCalendarAttendee } from './calendar';
+import type { EmailCalendarAttendee, EmailCalendarEvent } from './calendar';
 
 const DAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 const UNITS: Readonly<Record<string, string>> = {
@@ -29,6 +29,7 @@ const KEYS = new Set([
 	'BYDAY',
 	'BYMONTHDAY',
 	'BYMONTH',
+	'BYSETPOS',
 	'WKST',
 ]);
 const MAX_RULE = 500;
@@ -53,6 +54,21 @@ function numbers(value: string, max: number): number[] | undefined {
 const list = (items: readonly string[]) =>
 	items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : (items[0] ?? '');
 
+const DAY_SETS: Readonly<Record<string, string>> = {
+	'MO,TU,WE,TH,FR': 'weekday',
+	'SA,SU': 'weekend day',
+	'MO,TU,WE,TH,FR,SA,SU': 'day',
+};
+
+/** `the first weekday` or `the last Monday or Friday`: BYDAY with one BYSETPOS. */
+function setPosition(days: readonly string[], place: string, locale?: string): string | undefined {
+	const ordinal = ORDINALS[place];
+	const sorted = DAYS.filter((day) => days.includes(day));
+	if (!ordinal || !sorted.length || sorted.length !== days.length) return undefined;
+	const names = sorted.map((day) => weekday(day, locale));
+	return `the ${ordinal} ${DAY_SETS[sorted.join()] ?? names.join(' or ')}`;
+}
+
 /** The rule in words, or `undefined` when it is not one of the forms described. */
 function describeRule(rule: string, locale?: string): string | undefined {
 	const parts = new Map<string, string>();
@@ -69,7 +85,10 @@ function describeRule(rule: string, locale?: string): string | undefined {
 	const days = (parts.get('BYDAY')?.toUpperCase().split(',') ?? []).map((day) =>
 		/^(-1|[1-5])?(MO|TU|WE|TH|FR|SA|SU)$/.exec(day),
 	);
-	const monthDays = parts.has('BYMONTHDAY') ? numbers(parts.get('BYMONTHDAY')!, 31) : [];
+	// Day -1 is the month's last.
+	const lastDay = parts.get('BYMONTHDAY') === '-1';
+	const monthDays =
+		parts.has('BYMONTHDAY') && !lastDay ? numbers(parts.get('BYMONTHDAY')!, 31) : [];
 	const months = parts.has('BYMONTH') ? numbers(parts.get('BYMONTH')!, 12) : [];
 	if (days.includes(null) || !monthDays || !months) return undefined;
 	const named = days.map((day) => {
@@ -77,7 +96,25 @@ function describeRule(rule: string, locale?: string): string | undefined {
 		return day![1] ? `the ${ORDINALS[day![1]]} ${name}` : name;
 	});
 	const ordinals = days.filter((day) => day![1]).length;
-	if (unit === 'week' && !ordinals && !monthDays.length && !months.length) {
+	const place = parts.get('BYSETPOS');
+	const inMonth =
+		unit === 'month' ? '' : months.length === 1 ? ` of ${month(months[0]!, locale)}` : undefined;
+	if (lastDay || place !== undefined || (unit === 'year' && days.length)) {
+		// One day found within a month, or within the one month of a yearly rule.
+		if (!(unit === 'month' ? !months.length : unit === 'year' && inMonth)) return undefined;
+		let day: string | undefined;
+		if (lastDay) day = days.length || place !== undefined ? undefined : 'the last day';
+		else if (monthDays.length) return undefined;
+		else if (place === undefined) day = ordinals === days.length ? list(named) : undefined;
+		else if (!ordinals)
+			day = setPosition(
+				days.map((item) => item![2]!),
+				place,
+				locale,
+			);
+		if (!day) return undefined;
+		text += ` on ${day}${inMonth}`;
+	} else if (unit === 'week' && !ordinals && !monthDays.length && !months.length) {
 		if (named.length) text += ` on ${list(named)}`;
 	} else if (unit === 'month' && !months.length && !monthDays.length && days.length === ordinals) {
 		if (named.length) text += ` on ${list(named)}`;
@@ -112,11 +149,23 @@ export function describeRecurrence(rule: string, locale?: string): string {
 	return text ?? `A repeating rule not described here (${rule.slice(0, 120)})`;
 }
 
+/** How often a meeting repeats, with a note of the single dates that are not listed. */
+export function describeRepeats(event: EmailCalendarEvent, locale?: string): string {
+	const { recurrence, recurrenceText, exceptions } = event;
+	let text = '';
+	if (recurrence) text = describeRecurrence(recurrence, locale);
+	else if (recurrenceText !== undefined)
+		text = recurrenceText || 'A repeating meeting whose pattern could not be read';
+	if (!text || !exceptions) return text;
+	return `${text} (${exceptions} date${exceptions === 1 ? ' is' : 's are'} added, changed or cancelled, not listed here)`;
+}
+
 const ROLES: Readonly<Record<string, string>> = {
 	CHAIR: 'chair',
 	'REQ-PARTICIPANT': 'required',
 	'OPT-PARTICIPANT': 'optional',
 	'NON-PARTICIPANT': 'for information',
+	RESOURCE: 'room or resource',
 };
 const STATUSES: Readonly<Record<string, string>> = {
 	ACCEPTED: 'accepted',
@@ -130,8 +179,9 @@ const STATUSES: Readonly<Record<string, string>> = {
 export function describeAttendees(
 	attendees: readonly EmailCalendarAttendee[],
 	format: (attendee: EmailCalendarAttendee) => string,
+	more = 0,
 ): string {
-	return attendees
+	const listed = attendees
 		.map((attendee) => {
 			const notes = [
 				ROLES[attendee.role?.toUpperCase() ?? ''],
@@ -139,6 +189,7 @@ export function describeAttendees(
 			].filter(Boolean);
 			return format(attendee) + (notes.length ? ` (${notes.join(', ')})` : '');
 		})
-		.filter((text) => text.trim())
-		.join('; ');
+		.filter((text) => text.trim());
+	if (more) listed.push(`and ${more} more`);
+	return listed.join('; ');
 }

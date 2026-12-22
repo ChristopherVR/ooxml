@@ -68,6 +68,9 @@ describe('parseCalendar', () => {
 	});
 });
 
+const message = (calendar: ReturnType<typeof parseCalendar>) =>
+	({ subject: '', to: [], cc: [], bcc: [], attachments: [], calendar }) as never;
+
 describe('recurrence and attendees', () => {
 	const event = (lines: string[]) =>
 		parseCalendar(['BEGIN:VEVENT', ...lines, 'END:VEVENT'].join('\r\n'))!;
@@ -108,7 +111,23 @@ describe('recurrence and attendees', () => {
 
 	it('bounds the attendees it keeps', () => {
 		const lines = Array.from({ length: 500 }, (_, i) => `ATTENDEE:mailto:a${i}@example.test`);
-		expect(event(lines).attendees).toHaveLength(200);
+		const calendar = event(lines);
+		expect(calendar.attendees).toHaveLength(200);
+		expect(calendar.moreAttendees).toBe(300);
+		expect(new Map(headerFields(message(calendar), {})).get('Attendees:')).toMatch(
+			/; and 300 more$/,
+		);
+	});
+
+	it('says that dates were cancelled or added without listing them', () => {
+		const calendar = event([
+			'RRULE:FREQ=DAILY',
+			'EXDATE:20260311T100000Z,20260312T100000Z',
+			'RDATE:20260401T100000Z',
+		]);
+		expect(new Map(headerFields(message(calendar), {})).get('Repeats:')).toBe(
+			'Every day (3 dates are added, changed or cancelled, not listed here)',
+		);
 	});
 
 	it('puts the common recurrence rules into words', () => {
@@ -126,6 +145,19 @@ describe('recurrence and attendees', () => {
 		expect(words('FREQ=MONTHLY;BYDAY=-1FR;COUNT=1')).toBe('Every month on the last Friday, 1 time');
 		expect(words('FREQ=YEARLY;BYMONTH=6;BYMONTHDAY=4')).toBe('Every year on June 4');
 		expect(words('freq=yearly')).toBe('Every year');
+		expect(words('FREQ=MONTHLY;BYMONTHDAY=-1')).toBe('Every month on the last day');
+		expect(words('FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1')).toBe(
+			'Every year on the last day of February',
+		);
+		expect(words('FREQ=YEARLY;BYMONTH=3;BYDAY=2TU')).toBe(
+			'Every year on the second Tuesday of March',
+		);
+		expect(words('FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1')).toBe(
+			'Every month on the last weekday',
+		);
+		expect(words('FREQ=MONTHLY;BYDAY=SU,SA;BYSETPOS=1')).toBe(
+			'Every month on the first weekend day',
+		);
 	});
 
 	it('shows a rule it cannot put into words as written, and says so', () => {
@@ -140,7 +172,12 @@ describe('recurrence and attendees', () => {
 			'FREQ=DAILY;COUNT=3;UNTIL=20260101',
 			'FREQ=YEARLY;BYMONTH=13;BYMONTHDAY=1',
 			'FREQ=MONTHLY;BYMONTHDAY=32',
-			'FREQ=MONTHLY;BYMONTHDAY=-1',
+			'FREQ=MONTHLY;BYMONTHDAY=-2',
+			'FREQ=MONTHLY;BYMONTHDAY=-1;BYDAY=MO',
+			'FREQ=YEARLY;BYDAY=2MO',
+			'FREQ=YEARLY;BYMONTH=1,3;BYMONTHDAY=-1',
+			'FREQ=MONTHLY;BYDAY=MO;BYSETPOS=9',
+			'FREQ=MONTHLY;BYSETPOS=1',
 			'FREQ=MONTHLY;BYDAY=-2MO',
 			// Every part counts, however long the list is.
 			'FREQ=MONTHLY;BYDAY=1MO,1TU,1WE,1TH,1FR,2MO,2TU,2WE,XX',
@@ -232,6 +269,7 @@ describe('calendar items in messages', () => {
 			}),
 		);
 		expect(message.calendar).toEqual({
+			method: 'REQUEST',
 			summary: 'Planning',
 			start: { date: start },
 			end: { date: end },

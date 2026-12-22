@@ -4,6 +4,7 @@
 // stays out of the mail entry, which every `.eml` reader downloads.
 
 import type { RtfGroup } from '../docx/load/rtf-syntax';
+import { RtfRowFormat, rtfTableHtml, type RtfCell } from './rtf-table';
 
 /** A run's formatting, as CSS needs it. */
 export interface RtfRun {
@@ -160,10 +161,10 @@ export class RtfHtmlOut {
 	#inner: string[] = [];
 	/** The style of the open `<span>`, or `undefined` outside one. */
 	#css: string | undefined;
-	// The cells' right edges (`\cellx`) in the row being read.
-	#edges: number[] | undefined;
-	#cells: string[] = [];
-	#rows: string[] = [];
+	// The cells defined (`\cellx`) for the row being read.
+	#format: RtfRowFormat | undefined;
+	#cells: RtfCell[] = [];
+	#rows: RtfCell[][] = [];
 	#cell: string[] = [];
 	run(text: string, css: string): void {
 		if (!text) return;
@@ -174,6 +175,11 @@ export class RtfHtmlOut {
 		}
 		this.#inner.push(escape(text).replace(/\t/g, '&emsp;&emsp;').replace(/\n/g, '<br>'));
 	}
+	/** Markup made by the reader itself, such as a picture. */
+	markup(html: string): void {
+		this.#closeSpan();
+		this.#inner.push(html);
+	}
 	#closeSpan(): void {
 		if (this.#css) this.#inner.push('</span>');
 		this.#css = undefined;
@@ -183,44 +189,46 @@ export class RtfHtmlOut {
 		this.#closeSpan();
 		const html = `<p style="${css}">${this.#inner.join('') || '&nbsp;'}</p>`;
 		this.#inner = [];
-		if (this.#edges) this.#cell.push(html);
+		if (this.#format) this.#cell.push(html);
 		else this.#out.push(this.#table() + html);
 	}
 	trowd(css: string): void {
 		if (this.#inner.length) this.paragraph(css);
-		this.#edges = [];
+		this.#format = new RtfRowFormat();
+	}
+	/** A control word of the row's cell definitions; false when it is not one. */
+	define(word: string, value: number | undefined, color: string | undefined): boolean {
+		return this.#format?.apply(word, value, color) ?? false;
 	}
 	cellx(edge: number): void {
-		if (this.#edges && this.#edges.length < MAX_CELLS) this.#edges.push(edge);
+		if (this.#format && this.#format.cells.length < MAX_CELLS) this.#format.cellx(edge);
 	}
 	cell(css: string): void {
-		if (!this.#edges) return this.paragraph(css);
+		if (!this.#format) return this.paragraph(css);
 		if (this.#inner.length || !this.#cell.length) this.paragraph(css);
 		// The last cell allowed also takes the text of the ones after it.
 		if (this.#cells.length < MAX_CELLS - 1) this.#close();
 	}
 	#close(): void {
-		const at = this.#cells.length;
-		const width = (this.#edges?.[at] ?? 0) - (this.#edges?.[at - 1] ?? 0);
-		const style = width > 0 ? ` style="width:${points(width)}"` : '';
-		this.#cells.push(`<td${style}>${this.#cell.join('')}</td>`);
+		const format = this.#format?.cells[this.#cells.length];
+		this.#cells.push({ html: this.#cell.join(''), format });
 		this.#cell = [];
 	}
 	row(css: string): void {
-		if (!this.#edges) return;
+		if (!this.#format) return;
 		if (this.#inner.length) this.paragraph(css);
 		if (this.#cell.length) this.#close();
-		this.#rows.push(`<tr>${this.#cells.join('')}</tr>`);
+		this.#rows.push(this.#cells);
 		if (this.#rows.length >= MAX_CELLS * 32) this.#out.push(this.#table());
-		[this.#cells, this.#cell, this.#edges] = [[], [], undefined];
+		[this.#cells, this.#cell, this.#format] = [[], [], undefined];
 	}
 	#table(): string {
-		const rows = this.#rows.join('');
+		const rows = this.#rows;
 		this.#rows = [];
-		return rows && `<table>${rows}</table>\n`;
+		return rtfTableHtml(rows);
 	}
 	result(css: string): string {
-		if (this.#edges) this.row(css);
+		if (this.#format) this.row(css);
 		else if (this.#inner.length) this.paragraph(css);
 		return this.#out.join('\n') + this.#table();
 	}

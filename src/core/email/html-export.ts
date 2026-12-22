@@ -25,7 +25,7 @@ export interface EmailHtmlExportResult {
 	report: {
 		/** Which body was written. */
 		body: 'html' | 'text' | 'none';
-		/** What was left out, one entry per kind (`remote-picture`, `picture`, `picture-budget`). */
+		/** What was left out, one entry per kind (`remote-picture`, `picture`, `picture-budget`, `not-interpreted`). */
 		omitted: { kind: string; reason: string }[];
 	};
 	/** The listed attachments (not the inline pictures), for the caller to save or convert. */

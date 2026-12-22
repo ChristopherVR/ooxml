@@ -1,7 +1,7 @@
 // The fields of Outlook's memo-style header block, shared by the PDF and HTML exports.
 
 import type { EmailCalendarEvent, EmailCalendarTime } from './calendar';
-import { describeAttendees, describeRecurrence } from './calendar-text';
+import { describeAttendees, describeRepeats } from './calendar-text';
 import type { EmailAddress, EmailMessage } from './model';
 import type { EmailPdfLabels } from './pdf-export';
 
@@ -18,6 +18,7 @@ export const DEFAULT_LABELS: EmailPdfLabels = {
 	organizer: 'Organizer:',
 	attendees: 'Attendees:',
 	attachments: 'Attachments:',
+	note: 'Note:',
 };
 
 export const formatAddress = ({ name, address }: EmailAddress): string =>
@@ -71,6 +72,23 @@ export function formatWhen(
 	}
 }
 
+const NOTICES = {
+	signed: 'Digitally signed; the signature was not checked.',
+	encrypted: 'Holds encrypted content, which was not decrypted and is not shown.',
+	unreadable: 'Holds signed or protected content that could not be read and is not shown.',
+};
+
+/** What the page has to say about content that is not shown, or shown unchecked. */
+export function describeNotices({ notices = [] }: EmailMessage): string {
+	const objects = notices.filter((notice) => notice.kind === 'ole-object');
+	const text = notices.flatMap(({ kind }) => (kind === 'ole-object' ? [] : [NOTICES[kind]]));
+	if (objects.length)
+		text.push(
+			`Embedded objects are not shown: ${objects.map(({ name }) => name ?? 'unnamed').join('; ')}.`,
+		);
+	return text.join(' ');
+}
+
 export interface HeaderOptions {
 	labels?: Partial<EmailPdfLabels>;
 	locale?: string;
@@ -92,12 +110,7 @@ export function headerFields(message: EmailMessage, options: HeaderOptions): [st
 		[labels.subject, message.subject],
 		[labels.when, message.calendar ? formatWhen(message.calendar, options) : ''],
 		[labels.location, message.calendar?.location ?? ''],
-		[
-			labels.repeats,
-			message.calendar?.recurrence
-				? describeRecurrence(message.calendar.recurrence, options.locale)
-				: '',
-		],
+		[labels.repeats, message.calendar ? describeRepeats(message.calendar, options.locale) : ''],
 		[
 			labels.organizer,
 			message.calendar?.organizer ? formatAddress(message.calendar.organizer) : '',
@@ -105,7 +118,11 @@ export function headerFields(message: EmailMessage, options: HeaderOptions): [st
 		[
 			labels.attendees,
 			message.calendar?.attendees
-				? describeAttendees(message.calendar.attendees, formatAddress)
+				? describeAttendees(
+						message.calendar.attendees,
+						formatAddress,
+						message.calendar.moreAttendees,
+					)
 				: '',
 		],
 		[
@@ -115,6 +132,7 @@ export function headerFields(message: EmailMessage, options: HeaderOptions): [st
 				.map((attachment) => attachment.name)
 				.join('; '),
 		],
+		[labels.note, describeNotices(message)],
 	];
 	return fields.filter(([, value]) => value);
 }

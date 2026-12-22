@@ -15,9 +15,18 @@ import {
 	splitHeaders,
 } from './mime-headers';
 import type { EmailAddress, EmailAttachment, EmailMessage } from './model';
+import {
+	msgAttendee,
+	msgCalendar,
+	msgNames,
+	type MsgNames,
+	type MsgRecipient,
+} from './msg-calendar';
 import { indexStorages, MsgProperties, type StorageIndex } from './msg-properties';
 import { decompressRtf } from './rtf-compressed';
-import { rtfBody } from './rtf-body';
+import { readRtfBody, type RtfPlacedFile } from './rtf-body';
+import { readSmimeEntity } from './eml';
+import { addNotice } from './smime';
 
 const TOP_LEVEL_HEADER = 32;
 const EMBEDDED_HEADER = 24;
@@ -28,6 +37,8 @@ interface Reader {
 	file: Ole2File;
 	index: StorageIndex;
 	budget: EmailBudget;
+	/** The file's named properties, which attached messages share. */
+	names: MsgNames;
 }
 
 /** Parse an Outlook `.msg` file. Throws `EmailLimitError` past a limit. */
@@ -45,7 +56,9 @@ export function parseMsg(input: Uint8Array | ArrayBuffer, options: EmailReadOpti
 	}
 	// Storages (recipients, attachments, embedded messages) are the parts; streams are their fields.
 	budget.parts(file.entries.filter((entry) => entry.type !== 2).length);
-	const reader: Reader = { file, index: indexStorages(file), budget };
+	const index = indexStorages(file);
+	const names = msgNames(new MsgProperties(file, ['__nameid_version1.0'], 0, index));
+	const reader: Reader = { file, index, budget, names };
 	const root = new MsgProperties(file, [], TOP_LEVEL_HEADER, reader.index);
 	if (!root.has('__properties_version1.0'))
 		throw new EmailFormatError('The compound file is not an Outlook message.');
@@ -73,26 +86,20 @@ function readMessage(reader: Reader, props: MsgProperties, depth: number): Email
 	};
 	const from = sender(props, headerValue(headers, 'from'));
 	if (from) message.from = from;
-	readRecipients(reader, props, message);
+	const recipients = readRecipients(reader, props, message);
 	const date =
 		props.time(0x0039) ??
 		props.time(0x0e06) ??
 		parseMailDate(headerValue(headers, 'date')) ??
 		props.time(0x3007);
 	if (date) message.date = date;
-	// An appointment or meeting request ([MS-OXOCAL]): PidTagStartDate and PidTagEndDate.
-	const kind = props.string(0x001a) ?? '';
-	const start = props.time(0x0060);
-	if (/^IPM\.(Appointment|Schedule\.Meeting)/i.test(kind) && start) {
-		const end = props.time(0x0061);
-		message.calendar = {
-			...(message.subject && { summary: message.subject }),
-			start: { date: start },
-			...(end && { end: { date: end } }),
-		};
-	}
-	readBody(reader, props, message);
-	readAttachments(reader, props, message, depth);
+	const calendar = msgCalendar(props, reader.names, message, recipients);
+	if (calendar) message.calendar = calendar;
+	const placed = readAttachments(reader, props, message, depth);
+	readBody(reader, props, message, placed);
+	const [signed, another] = message.attachments;
+	if (signed && !another && /^IPM\..*\bSMIME\b/i.test(props.string(0x001a) ?? ''))
+		readSmimeEntity(signed.bytes, message, budget, depth + 1);
 	markInlineAttachments(message);
 	return message;
 }
@@ -108,7 +115,12 @@ function sender(props: MsgProperties, header: string | undefined): EmailAddress 
 	return { ...(name && { name }), ...(address && { address }) };
 }
 
-function readRecipients(reader: Reader, props: MsgProperties, message: EmailMessage): void {
+function readRecipients(
+	reader: Reader,
+	props: MsgProperties,
+	message: EmailMessage,
+): MsgRecipient[] {
+	const recipients: MsgRecipient[] = [];
 	const storages = props.storages('__RECIP_VERSION1.0_#');
 	reader.budget.recipients(storages.length);
 	for (const storage of storages) {
@@ -124,8 +136,9 @@ function readRecipients(reader: Reader, props: MsgProperties, message: EmailMess
 		const entry = { ...(name && { name }), ...(address && { address }) };
 		const kind = (recipient.int(0x0c15) ?? 1) & 0x0f;
 		(kind === 3 ? message.bcc : kind === 2 ? message.cc : message.to).push(entry);
+		recipients.push({ ...entry, ...msgAttendee(recipient, kind) });
 	}
-	if (storages.length) return;
+	if (storages.length) return recipients;
 	// No recipient table: the display lists are all there is.
 	const names = (id: number) =>
 		(props.string(id) ?? '')
@@ -137,9 +150,15 @@ function readRecipients(reader: Reader, props: MsgProperties, message: EmailMess
 	message.cc = names(0x0e03);
 	message.bcc = names(0x0e02);
 	reader.budget.recipients(message.to.length + message.cc.length + message.bcc.length);
+	return recipients;
 }
 
-function readBody(reader: Reader, props: MsgProperties, message: EmailMessage): void {
+function readBody(
+	reader: Reader,
+	props: MsgProperties,
+	message: EmailMessage,
+	placed: readonly EmailAttachment[],
+): void {
 	const { budget } = reader;
 	const text = props.string(0x1000);
 	if (text !== undefined) {
@@ -162,7 +181,8 @@ function readBody(reader: Reader, props: MsgProperties, message: EmailMessage): 
 	try {
 		const rtf = decompressRtf(compressed, budget);
 		if (rtf.warning) message.warnings.push(rtf.warning);
-		const body = rtfBody(rtf.bytes);
+		const body = readRtfBody(rtf.bytes, placed.map(placedFile));
+		if (body.omitted) message.warnings.push(...body.omitted);
 		if (body.html !== undefined) {
 			message.body.html = body.html;
 			message.body.htmlSource = 'rtf';
@@ -177,13 +197,25 @@ function readBody(reader: Reader, props: MsgProperties, message: EmailMessage): 
 	}
 }
 
+/** What stands in RTF text where each file is attached: a picture itself, any other file's name. */
+const placedFile =
+	(attachment: EmailAttachment): RtfPlacedFile =>
+	(pictures) => {
+		const name = attachment.name.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
+		const image = pictures.image(attachment.bytes, name);
+		if (image) attachment.inline = true;
+		return image ?? `<i>[${name}]</i>`;
+	};
+
+/** Read the attached files; returns those placed within an RTF body, in the order of its text. */
 function readAttachments(
 	reader: Reader,
 	props: MsgProperties,
 	message: EmailMessage,
 	depth: number,
-): void {
+): EmailAttachment[] {
 	const { budget, file, index } = reader;
+	const placed: { position: number; attachment: EmailAttachment }[] = [];
 	for (const storage of props.storages('__ATTACH_VERSION1.0_#')) {
 		budget.attachment();
 		const path = [...props.path, storage.name];
@@ -212,7 +244,13 @@ function readAttachments(
 			if (!/\.msg$/i.test(attachment.name)) attachment.name = `${attachment.name}.msg`;
 		} else if (method === 6) {
 			message.warnings.push(`The OLE object attachment "${name}" is listed but not extracted.`);
+			addNotice(message, 'ole-object', name);
 		}
 		message.attachments.push(attachment);
+		// PidTagRenderingPosition; hidden files (PidTagAttachmentHidden) have no place in the text.
+		const position = attach.int(0x370b) ?? -1;
+		if (position !== -1 && !((attach.int(0x7ffe) ?? 0) & 0xffff))
+			placed.push({ position: position >>> 0, attachment });
 	}
+	return placed.sort((a, b) => a.position - b.position).map(({ attachment }) => attachment);
 }

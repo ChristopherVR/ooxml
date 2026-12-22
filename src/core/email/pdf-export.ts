@@ -12,6 +12,8 @@ export interface EmailPdfLabels {
 	bcc: string;
 	subject: string;
 	attachments: string;
+	/** What is signed, encrypted or not shown. */
+	note: string;
 	/** A meeting's time and place, repetition, organizer and attendees. */
 	when: string;
 	location: string;
