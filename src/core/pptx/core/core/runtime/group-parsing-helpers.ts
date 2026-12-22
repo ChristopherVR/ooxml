@@ -167,6 +167,7 @@ export function applyGroupFillInheritance(children: PptxElement[], fill: GroupFi
 				fillPatternBackgroundColor: fill.fillPatternBackgroundColor,
 				fillImageUrl: fill.fillImageUrl,
 				fillImageMode: fill.fillImageMode,
+				inheritsGroupFill: true,
 			};
 		}
 	}

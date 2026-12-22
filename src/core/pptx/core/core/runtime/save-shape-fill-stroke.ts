@@ -5,7 +5,7 @@ import { LN_CHILD_ORDER, reorderObjectKeysByLocalName } from '../../utils/xml-re
 import { mergeDrawingFillXml } from '../builders/drawing-fill-xml';
 import type { ShapeStyleGate } from './authored-shape-style';
 import { createLineStyleGate, fillIsPurelyStyleMatrix } from './authored-shape-style';
-import { clearFillChoiceGroup, setFillChoice } from './fill-choice-group';
+import { clearWrittenFillChoice, setFillChoice } from './fill-choice-group';
 import { fillMatchesInheritedGroupFill } from './save-group-fill';
 import { writeLineFill } from './save-line-fill';
 import { resetSpPrFormattingForStyleMatrix } from './save-shape-style-reset';
@@ -138,7 +138,7 @@ export function writeShapeFill(
 		// stop Recolor / Reset / a theme change from moving it ever again.
 		// `applyShapeStyleRefs` re-emits the reference itself.
 		// An own fill still here is one an earlier save wrote and undo took back.
-		clearFillChoiceGroup(spPr);
+		clearWrittenFillChoice(spPr);
 		return;
 	}
 

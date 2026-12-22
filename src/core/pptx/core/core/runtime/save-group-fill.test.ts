@@ -152,6 +152,25 @@ describe('save re-emits authored a:grpFill instead of the resolved fill', () => 
 		// The untouched sibling still inherits.
 		expect(fillMarkupOf(xml, 'NestedChild')).toBe('grpFill');
 	});
+
+	it('gives grpFill back when a saved recolour is undone, and not to a child with its own fill', async () => {
+		const { handler, slides } = await loadDeck();
+		const element = findByName(at(slides, 0).elements, 'DirectChild') as {
+			shapeStyle?: ShapeStyle;
+		};
+		const own = findByName(at(slides, 0).elements, 'OwnFill') as { shapeStyle?: ShapeStyle };
+		const loaded = element.shapeStyle!;
+		element.shapeStyle = { ...loaded, fillColor: '#00FF00' };
+		expect(fillMarkupOf(await savedSlideXml(handler, slides), 'DirectChild')).toBe(
+			'solidFill:00FF00',
+		);
+		element.shapeStyle = loaded;
+		const { fillColorXml: _xml, ...rest } = own.shapeStyle!;
+		own.shapeStyle = { ...rest, fillColor: loaded.fillColor };
+		const undone = await savedSlideXml(handler, slides);
+		expect(fillMarkupOf(undone, 'DirectChild')).toBe('grpFill');
+		expect(fillMarkupOf(undone, 'OwnFill')).toBe('solidFill:FF0000');
+	});
 });
 
 describe('groupChildInheritedFill', () => {

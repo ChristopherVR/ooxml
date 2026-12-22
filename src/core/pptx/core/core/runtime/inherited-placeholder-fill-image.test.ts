@@ -12,7 +12,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
 import { PptxHandler } from '../../PptxHandler';
-import type { PptxElement } from '../../types';
+import type { PptxElement, PptxSlide, ShapeStyle } from '../../types';
 
 const NS =
 	'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
@@ -39,7 +39,7 @@ const fixture = fileURLToPath(
 	new URL('../../../__tests__/fixtures/e2e/linked-textbox.pptx', import.meta.url),
 );
 
-async function loadSlide(): Promise<PptxElement[]> {
+async function loadDeck(): Promise<{ handler: PptxHandler; slide: PptxSlide }> {
 	const zip = await JSZip.loadAsync(readFileSync(fixture));
 	const layoutRelsPath = 'ppt/slideLayouts/_rels/slideLayout1.xml.rels';
 	const layoutRels = await zip.file(layoutRelsPath)!.async('string');
@@ -55,11 +55,14 @@ async function loadSlide(): Promise<PptxElement[]> {
 	zip.file('ppt/slides/slide1.xml', SLIDE_XML);
 	zip.file('ppt/slides/_rels/slide1.xml.rels', SLIDE_RELS_XML);
 	const bytes = await zip.generateAsync({ type: 'uint8array' });
-	const data = await new PptxHandler().load(
+	const handler = new PptxHandler();
+	const data = await handler.load(
 		bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
 	);
-	return data.slides[0]!.elements;
+	return { handler, slide: data.slides[0]! };
 }
+
+const loadSlide = async (): Promise<PptxElement[]> => (await loadDeck()).slide.elements;
 
 describe('a placeholder inheriting a picture fill from its layout', () => {
 	it('resolves a displayable fillImageUrl and paints as a shape', async () => {
@@ -69,5 +72,24 @@ describe('a placeholder inheriting a picture fill from its layout', () => {
 		expect(style?.fillMode).toBe('image');
 		expect(String(style?.fillImageUrl)).toMatch(/^(?:data:image|blob:)/u);
 		expect(title?.type).toBe('shape');
+	});
+
+	it('leaves the slide without a fill again when a saved solid fill is undone', async () => {
+		const { handler, slide } = await loadDeck();
+		const savedWith = async (change: ShapeStyle) => {
+			const elements = slide.elements.map((el) =>
+				'name' in el && el.name === 'Title 1'
+					? { ...el, shapeStyle: { ...(el as { shapeStyle?: ShapeStyle }).shapeStyle, ...change } }
+					: el,
+			);
+			const zip = await JSZip.loadAsync(await handler.save([{ ...slide, elements } as PptxSlide]));
+			return zip.file('ppt/slides/slide1.xml')!.async('string');
+		};
+		expect(await savedWith({ fillMode: 'solid', fillColor: '#ff0000' })).toContain('a:solidFill');
+		const undone = await savedWith({});
+		expect(undone).not.toContain('a:solidFill');
+		expect(undone).not.toContain('a:blipFill');
+		// A tile of the same picture is the slide's own fill.
+		expect(await savedWith({ fillImageMode: 'tile' })).toContain('a:blipFill');
 	});
 });

@@ -276,6 +276,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				const decoded = isUrl ? undefined : await this.getImageData(fill.fillImageUrl);
 				style.fillImageUrl = decoded ?? fill.fillImageUrl;
 				style.fillImageMode = fill.fillImageMode;
+				style.inheritedFillImage = {
+					fillImageUrl: style.fillImageUrl,
+					fillImageMode: fill.fillImageMode,
+				};
 				// Painted fill makes it a styled shape, as a solid inherited fill does.
 				if (element.type === 'text') {
 					(element as { type: PptxElement['type'] }).type = 'shape';

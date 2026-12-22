@@ -44,6 +44,19 @@ export function clearFillChoiceGroup(node: XmlObject): void {
 }
 
 /**
+ * Remove the fill an earlier save of this session wrote on `node`, for a shape that has none of its
+ * own. An empty element the file came with (`<a:gradFill/>`, parsed as `''`) stays as authored; the
+ * writers only ever put objects there.
+ */
+export function clearWrittenFillChoice(node: XmlObject): void {
+	for (const name of FILL_CHOICE_ELEMENTS) {
+		if (node[name] !== '') {
+			delete node[name];
+		}
+	}
+}
+
+/**
  * Write exactly one `EG_FillProperties` child onto `node`, removing any other
  * member of the choice group first. This is the only supported way to set a
  * fill on a preserved (round-tripped) XML node.

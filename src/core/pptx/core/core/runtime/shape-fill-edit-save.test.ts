@@ -14,6 +14,7 @@ import type { PptxElement, PptxImageLayout, PptxSlide, ShapeStyle } from '../../
 import {
 	applyExistingPictureLayout,
 	isSwitchedToPictureFill,
+	restoreInheritedFill,
 	shapePictureFillLayout,
 } from './save-picture-fill';
 
@@ -355,6 +356,14 @@ describe('a theme-styled shape given a picture and saved again', () => {
 		expect(undone.spPr).not.toMatch(/<a:(?:blip|solid|no|grad)Fill/u);
 	});
 
+	it('keeps an empty fill element the file came with', async () => {
+		const { handler, slide } = await themedDeck();
+		const [element] = slide.elements as Loaded[];
+		const spPr = (element!.rawXml as Record<string, Record<string, unknown>>)['p:spPr']!;
+		spPr['a:gradFill'] = '';
+		expect((await savedWith(handler, slide, element!.shapeStyle!)).spPr).toContain('a:gradFill');
+	});
+
 	it('saves a tile and another picture chosen after the first save', async () => {
 		const { handler, slide } = await themedDeck();
 		const style = (slide.elements[0] as Loaded).shapeStyle!;
@@ -376,6 +385,38 @@ describe('a theme-styled shape given a picture and saved again', () => {
 	});
 });
 
+describe('restoreInheritedFill', () => {
+	const solid: ShapeStyle = { fillMode: 'solid', fillColor: '#ff0000' };
+
+	it('gives a:grpFill back only to a child authored with it', () => {
+		const written = () => ({ 'a:solidFill': { 'a:srgbClr': { '@_val': '00FF00' } } });
+		const child = written();
+		restoreInheritedFill(child, { ...solid, inheritsGroupFill: true }, solid);
+		expect(child).toEqual({ 'a:grpFill': {} });
+		const own = written();
+		restoreInheritedFill(own, solid, solid);
+		expect(own).toEqual(written());
+		const edited = written();
+		restoreInheritedFill(
+			edited,
+			{ ...solid, fillColor: '#00ff00', inheritsGroupFill: true },
+			solid,
+		);
+		expect(edited).toEqual(written());
+	});
+
+	it('takes the written fill off a placeholder painted by its layout, not an authored empty one', () => {
+		const style: ShapeStyle = {
+			fillMode: 'image',
+			fillImageUrl: PNG,
+			inheritedFillImage: { fillImageUrl: PNG },
+		};
+		const spPr = { 'a:solidFill': {}, 'a:gradFill': '', 'a:ln': {} };
+		restoreInheritedFill(spPr, style);
+		expect(spPr).toEqual({ 'a:gradFill': '', 'a:ln': {} });
+	});
+});
+
 describe('isSwitchedToPictureFill', () => {
 	const picture: ShapeStyle = { fillMode: 'image', fillImageUrl: PNG };
 	const placeholder = { 'p:nvSpPr': { 'p:nvPr': { 'p:ph': '' } }, 'p:spPr': {} };
@@ -386,9 +427,17 @@ describe('isSwitchedToPictureFill', () => {
 		expect(isSwitchedToPictureFill(placeholder, styled)).toBe(true);
 	});
 
-	it('saves a picture on a shape with no fill at all, unless a layout may have given it', () => {
+	it('saves a picture on a shape with no fill at all, unless its layout gave it', () => {
 		expect(isSwitchedToPictureFill({ 'p:spPr': {} }, picture)).toBe(true);
-		expect(isSwitchedToPictureFill(placeholder, picture)).toBe(false);
+		expect(isSwitchedToPictureFill(placeholder, picture)).toBe(true);
+		const inherited = { ...picture, inheritedFillImage: { fillImageUrl: PNG } };
+		expect(isSwitchedToPictureFill(placeholder, inherited)).toBe(false);
+		expect(isSwitchedToPictureFill(placeholder, { ...inherited, fillImageMode: 'tile' })).toBe(
+			true,
+		);
+		expect(isSwitchedToPictureFill(placeholder, { ...inherited, fillImageUrl: OTHER_PNG })).toBe(
+			true,
+		);
 	});
 
 	it('keeps a:grpFill on a child its group still paints, and not on one given another picture', () => {

@@ -17,7 +17,7 @@ import type { DrawingPictureLayout } from '../../../../drawingml/picture-layout'
 import { drawingFillXml } from '../../../../drawingml/write-fill';
 import type { PptxImageLayout, ShapeStyle, XmlObject } from '../../types';
 import { ensureXmlChild, xmlChild, xmlHasChild } from '../../utils/xml-access';
-import { setFillChoice } from './fill-choice-group';
+import { clearWrittenFillChoice, setFillChoice } from './fill-choice-group';
 import { fillMatchesInheritedGroupFill } from './save-group-fill';
 
 /** What the writers need from the save runtime. */
@@ -153,13 +153,43 @@ export function writeNewShapePictureFill(
 	setFillChoice(spPr, 'a:blipFill', checkedBlipFill(relId, layout, ctx));
 }
 
-const OWN_FILL_CHOICES = ['a:noFill', 'a:solidFill', 'a:gradFill', 'a:pattFill', 'a:grpFill'];
+/** Whether `style` still paints the picture the shape's layout or master placeholder gave it. */
+function paintsInheritedPicture(style: ShapeStyle): boolean {
+	const inherited = style.inheritedFillImage;
+	return (
+		inherited !== undefined &&
+		style.fillMode === 'image' &&
+		style.fillImageUrl === inherited.fillImageUrl &&
+		style.fillImageMode === inherited.fillImageMode &&
+		style.fillImageLayout === undefined
+	);
+}
+
+/**
+ * Take back the fill an earlier save wrote on a shape that undo returned to the one it inherits: a
+ * group child authored `<a:grpFill/>` gets it back, and a placeholder painted by its layout's
+ * picture has no fill again. A child that came with a fill of its own keeps it, even one equal to
+ * its group's.
+ */
+export function restoreInheritedFill(
+	spPr: XmlObject,
+	style: ShapeStyle,
+	inheritedGroupFill?: ShapeStyle,
+): void {
+	if (style.useBackgroundFill) {
+		return;
+	}
+	if (style.inheritsGroupFill && fillMatchesInheritedGroupFill(style, inheritedGroupFill)) {
+		setFillChoice(spPr, 'a:grpFill', {});
+	} else if (paintsInheritedPicture(style)) {
+		clearWrittenFillChoice(spPr);
+	}
+}
 
 /**
  * Whether a loaded shape's picture fill is an edit to save: the model paints a
- * picture in place of a fill the shape itself wrote or that its theme style
- * (`a:fillRef`) gave it. A placeholder with neither keeps its `spPr`
- * fill-less, because its picture may be inherited from its layout, and a
+ * picture the shape did not load with. A placeholder still painted by its
+ * layout's picture (`inheritedFillImage`) keeps its `spPr` as it is, and a
  * group child still painted by its group's picture keeps `a:grpFill`.
  *
  * A shape with a picture fill of its own loads as a picture element, so an
@@ -178,14 +208,8 @@ export function isSwitchedToPictureFill(
 	if (xmlHasChild(spPr, 'a:grpFill') && fillMatchesInheritedGroupFill(style, inheritedGroupFill)) {
 		return false;
 	}
-	return (
-		xmlHasChild(spPr, 'a:blipFill') ||
-		OWN_FILL_CHOICES.some((key) => xmlHasChild(spPr, key)) ||
-		// Recorded only when the style reference painted the shape, and the
-		// loader never resolves a theme picture to a URL.
-		style.inheritedFillStyle !== undefined ||
-		!xmlHasChild(xmlChild(xmlChild(shape, 'p:nvSpPr'), 'p:nvPr'), 'p:ph')
-	);
+	// The loader never resolves a theme picture to a URL, so any other one was given in the editor.
+	return !paintsInheritedPicture(style);
 }
 
 /**

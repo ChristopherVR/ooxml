@@ -488,6 +488,17 @@ export interface ShapeStyle {
 	 */
 	inheritedFillStyle?: ShapeStyle;
 	/**
+	 * The picture a placeholder's layout or master gave it, recorded when it
+	 * loads. A fill still equal to it is not the shape's own and stays out of
+	 * its `spPr`.
+	 */
+	inheritedFillImage?: Pick<ShapeStyle, 'fillImageUrl' | 'fillImageMode'>;
+	/**
+	 * The shape was authored `<a:grpFill/>` and its fill fields hold what its
+	 * group handed down when it loaded.
+	 */
+	inheritsGroupFill?: boolean;
+	/**
 	 * The outline `<a:lnRef>` resolved to, recorded before `spPr/a:ln` was
 	 * layered on top. A property that still equals this baseline was never
 	 * authored on the shape and must not be written back as if it were.

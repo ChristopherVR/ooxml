@@ -36,6 +36,7 @@ import { writeBackgroundFillFlag } from './save-background-fill-flag';
 import {
 	dropRemovedPictureFill,
 	isSwitchedToPictureFill,
+	restoreInheritedFill,
 	writeNewShapePictureFill,
 } from './save-picture-fill';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
@@ -696,6 +697,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// A loaded shape switched to a picture fill in the editor, or back.
 			const spPr = ensureXmlChild(shape, 'p:spPr');
 			if (spPr && el.shapeStyle) {
+				restoreInheritedFill(spPr, el.shapeStyle, ctx.inheritedGroupFill);
 				if (isSwitchedToPictureFill(shape, el.shapeStyle, ctx.inheritedGroupFill)) {
 					writeNewShapePictureFill(spPr, el.shapeStyle, this.pictureFillSaveContext(el, ctx));
 				} else {
