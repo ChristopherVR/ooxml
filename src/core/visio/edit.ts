@@ -840,6 +840,15 @@ async function runTransaction(
 		const inLanes = commands.flatMap(
 			(command) => swimlanes?.swimlaneDeleteTargets(roots, command) ?? [],
 		);
+		// Every way to delete goes through one check of what outside the page names the shapes.
+		const lanes = commands.filter((command) => command.type === 'delete-swimlane');
+		const deleted = [
+			...removals,
+			...inLanes,
+			...lanes.map(({ pageId, laneId }) => ({ pageId, shapeId: laneId })),
+		];
+		if (deleted.length)
+			await (await loadOnDemand()).assertDeletedUnreferenced(pkg, pagePaths, roots, deleted, check);
 		instanceDeletes = await admitInstanceDeletes(
 			pkg,
 			roots,
