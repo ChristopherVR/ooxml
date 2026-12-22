@@ -5070,11 +5070,32 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       five bindings (`src/ui/src/pptx/render/ribbon-display.ts`, `ribbon-display.test.ts` and
       per-binding regressions).
 - [x] **P2** Home > Convert to SmartArt turns the selected text box's paragraphs, with their levels,
-      into any of the built-in SmartArt layouts through the shared picker, in the text box's place
+      into one of the 105 built-in SmartArt layouts that draw such text well, in the text box's place
       and as one undo step, in all five bindings; the diagram saves with its built-in layout
       definition and reopens (`ribbon-galleries/convert-to-smartart-gallery.ts`,
       `smartart-builtin-layouts/text-layout.test.ts`, `e2e/pptx/convert-to-smartart.spec.ts`,
       2026-12-22).
+- [ ] **P2** Convert to SmartArt leaves out 71 of the 176 built-in layouts, because the layout
+      engine loses, covers, cuts off or shrinks an item of a plain or a two-level list in them
+      (`text-layout-offer.ts`; `text-layout-drawing.test.ts` measures every layout and fails when
+      the list is out of date). They can still be picked in SmartArt Design > Layouts, where they
+      draw with those faults: Accent Process, Accented Picture, Alternating Picture Circles, Arrow
+      Ribbon, Ascending Picture Accent Process, Balance, Basic Radial, Captioned Pictures, Chevron
+      List, Circle Accent Timeline, Circle Process, Circle Relationship, Circular Picture Callout,
+      Continuous Arrow Process, Converging Arrows, Converging Radial, Counterbalance Arrows, Cycle
+      Matrix, Descending Block List, Descending Process, Detailed Process, Diverging Arrows,
+      Diverging Radial, Funnel, Gear, Grouped List, Hexagon Radial, Horizontal Action List,
+      Horizontal Labeled Hierarchy, Horizontal Multi-Level Hierarchy, Icon Circle Label List,
+      Increasing Arrows Process, Lined List, Meet The Team, Meet The Team Oval, Name and Title
+      Organization Chart, Nested Target, Numbered Linear Arrow Process, Opposing Arrows, Opposing
+      Ideas, Phased Process, Picture Accent Blocks, Picture Accent List, Picture Frame, Picture
+      Grid, Picture Lineup, Picture Organization Chart, Pie Process, Plus and Minus, Radial Cluster,
+      Radial Cycle, Radial List, Radial Picture List, Radial Venn, Reverse List, Segmented Process,
+      Snapshot Picture List, Spiral Picture, Stacked List, Stacked Venn, Tabbed Arc, Table List,
+      Target List, Theme Picture Alternating Accent, Theme Picture Grid, Titled Matrix, Vertical
+      Action List, Vertical Box List, Vertical Bracket List, Vertical Chevron List, Vertical Circle
+      List. The picker's tiles show a drawing of the category, not of the layout. A text box much
+      smaller than 640 by 360 pixels, or a longer list, can still give very small words.
 - [ ] **P3** Convert to SmartArt keeps the words' own bold, italic, underline, strikethrough,
       superscript and subscript, and colour (`smartart-builtin-layouts/text-runs.ts`), but not
       their links (the picker says when links go), fonts and sizes, nor the text box's own fill and

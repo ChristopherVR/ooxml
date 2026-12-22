@@ -1,6 +1,6 @@
 /**
- * Home > Convert to SmartArt: the shared SmartArt picker over every built-in layout, by category,
- * without its items editor (the selected text box supplies the items).
+ * Home > Convert to SmartArt: the shared SmartArt picker over the built-in layouts that draw a list of
+ * texts well, by category, without its items editor (the selected text box supplies the items).
  *
  * Loaded on demand from the Home strip (`on-demand.ts`); the strip loads the built-in layout
  * library, a separate chunk, before it opens the picker.
@@ -58,7 +58,7 @@ export function pickSmartArtLayout(
 		frame.dialog.addEventListener('keydown', (event) => event.stopPropagation());
 		picker.addEventListener('office-smartart-change', sync);
 		picker.addEventListener('office-smartart-activate', choose);
-		const entries = library.listBuiltinSmartArtLayouts();
+		const entries = library.listTextSmartArtLayouts();
 		picker.categories = DIAGRAM_NAMED_LAYOUT_CATEGORIES.filter(([id]) =>
 			entries.some((entry) => entry.category === id),
 		).map(([id, label]) => ({

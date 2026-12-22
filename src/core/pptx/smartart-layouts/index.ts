@@ -30,3 +30,4 @@ export {
 	textSmartArtNodes,
 	type TextSmartArtParagraph,
 } from '../core/utils/smartart-builtin-layouts/text-layout';
+export { listTextSmartArtLayouts } from '../core/utils/smartart-builtin-layouts/text-layout-offer';

@@ -4324,6 +4324,9 @@ export const translationsEn: Record<string, string> = {
 	'pptx.smartart.category.gear': 'Gear',
 	'pptx.smartart.category.venn': 'Venn',
 	'pptx.smartart.category.timeline': 'Timeline',
+	'pptx.smartart.category.picture': 'Picture',
+	'pptx.smartart.category.textcard': 'Text Card',
+	'pptx.smartart.category.meettheteam': 'Meet the Team',
 	'pptx.smartart.category.chevron': 'Chevron',
 	'pptx.smartart.category.bending': 'Bending',
 

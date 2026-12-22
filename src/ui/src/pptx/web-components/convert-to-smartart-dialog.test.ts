@@ -55,6 +55,11 @@ describe('Convert to SmartArt button', () => {
 		await vi.waitFor(() => expect(picker(host).layouts.length).toBeGreaterThan(100), 20_000);
 		expect(picker(host).itemsEditor).toBe(false);
 		expect(picker(host).categories.map(({ id }) => id)).toContain('hierarchy');
+		expect(picker(host).categories.map(({ label }) => label)).toEqual(
+			expect.arrayContaining(['Picture', 'Text Card', 'Meet the Team']),
+		);
+		// Its items would be drawn as slivers, so it is not offered.
+		expect(picker(host).layouts.map(({ label }) => label)).not.toContain('Vertical Chevron List');
 		picker(host).category = 'hierarchy';
 		const { layout } = picker(host).value;
 		answer(host, 'insert');
