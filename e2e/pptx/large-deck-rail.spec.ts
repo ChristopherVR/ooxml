@@ -17,6 +17,10 @@ import { LARGE_DECK_SLIDES, largeDeck } from './support/large-deck';
 
 const PAGES = 25;
 
+/** The deck opens before all of it has loaded. */
+const wholeDeckLoaded = (page: Page): Promise<void> =>
+	expect(page.locator('[data-pptx-loading-slides]')).toHaveCount(0, { timeout: 30_000 });
+
 async function openLargeDeck(page: Page): Promise<void> {
 	await resetTabSession(page);
 	await page.goto('/');
@@ -52,6 +56,8 @@ test.describe('large deck thumbnail rail', () => {
 
 	test('an undone New Slide leaves focus on a thumbnail, so redo still works', async ({ page }) => {
 		await openLargeDeck(page);
+		// New Slide waits for it.
+		await wholeDeckLoaded(page);
 		await thumbnail(page, 1).click();
 		for (let step = 1; step < 30; step += 1) {
 			await page.keyboard.press('PageDown');
@@ -75,6 +81,7 @@ test.describe('large deck thumbnail rail', () => {
 
 	test('rows scrolled into view show their slides once scrolling stops', async ({ page }) => {
 		await openLargeDeck(page);
+		await wholeDeckLoaded(page);
 		const list = page.locator('[data-pptx-chrome="slide-list"]').first();
 		// Ten scroll steps in a row, then a pause: the last position is what shows.
 		const step = await thumbnail(page, 2).evaluate(

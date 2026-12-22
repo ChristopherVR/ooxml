@@ -171,7 +171,7 @@ async function saved(page: Page): Promise<{ theme: boolean; title: boolean; text
 	};
 }
 
-/** Open `path` through File > Open, the way a user replaces the deck. */
+/** Open `path` through File > Open and drop the unsaved changes, the way a user replaces the deck. */
 async function openThroughFileTab(page: Page, path: string, slides: number): Promise<void> {
 	await page
 		.getByRole('toolbar', { name: 'Presentation toolbar' })
@@ -182,12 +182,14 @@ async function openThroughFileTab(page: Page, path: string, slides: number): Pro
 		.getByRole('button', { name: /^open$/iu })
 		.first()
 		.click();
+	await backstage
+		.getByRole('button', { name: /browse this device/iu })
+		.first()
+		.click();
+	const question = page.getByRole('alertdialog', { name: 'Unsaved changes' });
 	const [chooser] = await Promise.all([
 		page.waitForEvent('filechooser', { timeout: 15_000 }),
-		backstage
-			.getByRole('button', { name: /browse this device/iu })
-			.first()
-			.click(),
+		question.getByRole('button', { name: 'Discard' }).click(),
 	]);
 	await chooser.setFiles(path);
 	await page.waitForFunction(

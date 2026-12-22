@@ -25,6 +25,8 @@ test.beforeAll(async ({ browser }) => {
 
 async function openDiagram(page: Page): Promise<Locator> {
 	await loadDeckAt(page, '/?smartArt3D=1', fixture('three-d-parity/three-d-smartart.pptx'));
+	// The deck is long enough to open before all of it has loaded, which draws the slide again.
+	await expect(page.locator('[data-pptx-loading-slides]')).toHaveCount(0, { timeout: 30_000 });
 	const view = slideStage(page).locator('pptx-three-view').first();
 	await view.waitFor({ state: 'attached', timeout: 30_000 });
 	await expect.poll(async () => view.getAttribute('data-state'), { timeout: 30_000 }).toBe('ready');

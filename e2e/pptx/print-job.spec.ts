@@ -164,7 +164,8 @@ test.describe('print job', () => {
 		const arrow = tspans.find((tspan) => tspan.text.startsWith('\u2192'));
 		const text = tspans.find((tspan) => tspan.text.includes('Bulleted'));
 		expect(arrow?.fill, 'buClr').toBe('#FF0000');
-		expect(arrow?.family, 'buFont').toBe('Arial');
+		// The similar fonts behind it are for a device without Arial.
+		expect(arrow?.family, 'buFont').toMatch(/^Arial(?:,|$)/u);
 		expect(arrow?.size, 'buSzPct is half the 32 pt text').toBeCloseTo((32 * (96 / 72)) / 2, 1);
 		expect(text?.fill, 'the text keeps its own colour').toBe('#0000FF');
 	});

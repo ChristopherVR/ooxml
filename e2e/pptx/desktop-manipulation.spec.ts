@@ -107,9 +107,23 @@ async function rotationOf(target: Locator): Promise<number | null> {
 }
 
 test.describe('desktop manipulation (mouse)', () => {
-	for (const [operation, body] of [
-		['middle insertion', 'First\nInserted\nLast'],
-		['first paragraph deletion', 'Last'],
+	for (const [operation, edit] of [
+		[
+			'middle insertion',
+			async (page: Page) => {
+				await page.keyboard.press('End');
+				await page.keyboard.press('Enter');
+				await page.keyboard.type('Inserted');
+			},
+		],
+		[
+			'first paragraph deletion',
+			async (page: Page) => {
+				await page.keyboard.press('Shift+ArrowDown');
+				await page.keyboard.press('Shift+Home');
+				await page.keyboard.press('Delete');
+			},
+		],
 	] as const) {
 		test(`inline ${operation} preserves the unchanged last paragraph's spacing`, async ({
 			page,
@@ -159,7 +173,10 @@ test.describe('desktop manipulation (mouse)', () => {
 			await target.dblclick();
 			const editor = page.locator('[data-inline-editor]');
 			await expect(editor).toBeVisible();
-			await editor.fill(body);
+			// Paragraph by paragraph, as a user edits: a text that replaces the whole box is one new
+			// text, and takes the format of the first paragraph as in PowerPoint.
+			await page.keyboard.press('ControlOrMeta+Home');
+			await edit(page);
 			await source.click();
 			await expect(editor).toBeHidden();
 			await expect.poll(spacing).toBe(10);
