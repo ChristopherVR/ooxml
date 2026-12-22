@@ -7,6 +7,7 @@
 // every module of it (`docx-lazy-engines-inline` in `tsup.config.ts`).
 import type JSZip from 'jszip';
 import { declaredEntrySize, openZip } from '../../opc/zip-limits';
+import { decodeXmlPartText, xmlEncodingOf } from '../../xml/decode';
 import { withImportedContent, type ImportedContent } from '../imported-content';
 import { readRtf } from '../load/rtf';
 import { rtfStart } from '../load/rtf-header';
@@ -18,6 +19,7 @@ import type { DrawingContext } from '../drawing';
 import { onOffElement } from '../simple-types';
 import { first, getR, type XmlElement } from '../xml';
 import { adoptContent } from './adopt';
+import { chunkCopySize } from './copy-size';
 import { findChunks } from './find';
 import {
 	blockLimit,
@@ -42,6 +44,8 @@ const MAX_DEPTH = 3;
 /** The largest single part, and the most bytes read from all of them, inflated. */
 const MAX_PART_BYTES = 8 * MIB;
 const MAX_TOTAL_BYTES = 64 * MIB;
+/** The most model objects (runs, their formats, styles) all the copies shown may add together. */
+const MAX_COPIED_ITEMS = 1_000_000;
 /** List ids no document uses: Word numbers its own from 1. */
 const FIRST_NUM_ID = 1_000_000_000;
 
@@ -51,7 +55,16 @@ export interface ChunkBudget {
 	chunks: number;
 	bytes: number;
 	blocks: number;
+	items: number;
 	numId: number;
+}
+
+/** A part as it was read, with what reading it took, the chunks nested in it included. */
+interface KnownChunk {
+	chunk: ReadChunk;
+	bytes: number;
+	chunks: number;
+	items: number;
 }
 
 const REASONS: Record<Reason, string> = {
@@ -78,8 +91,9 @@ function countBlocks(blocks: readonly Block[]): number {
 	return count;
 }
 
-/** The first byte that is no space is the `<` of XML, after a byte order mark if there is one. */
+/** UTF-16, or the first byte that is no space is the `<` of XML, after a UTF-8 byte order mark. */
 function isXml(bytes: Uint8Array): boolean {
+	if (xmlEncodingOf(bytes) !== 'utf-8') return true;
 	const start = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
 	return bytes.subarray(start, start + 64).find((byte) => byte > 0x20) === 0x3c;
 }
@@ -92,8 +106,9 @@ async function checkPackageBlocks(archive: JSZip, most: number): Promise<void> {
 		if (entry.dir || /(?:^|\/)glossary\//i.test(entry.name)) continue;
 		const bytes = await entry.async('uint8array');
 		if (!isXml(bytes)) continue;
-		const xml = new TextDecoder().decode(bytes);
-		if (!xml.includes('wordprocessingml')) continue;
+		const xml = decodeXmlPartText(bytes);
+		// A namespace written with character references is still the namespace.
+		if (!xml.includes('wordprocessingml') && !xml.includes('&#')) continue;
 		for (const _ of xml.matchAll(/<(?:[^\s<>/:]{1,64}:)?(?:p|tbl)(?=[\s/>])/g)) block();
 	}
 }
@@ -169,6 +184,7 @@ export async function readAltChunks(
 		chunks: MAX_CHUNKS,
 		bytes: Math.min(MAX_TOTAL_BYTES, limits.zip.maxTotalBytes),
 		blocks: MAX_CHUNK_BLOCKS,
+		items: MAX_COPIED_ITEMS,
 		numId: FIRST_NUM_ID,
 	},
 ): Promise<void> {
@@ -176,8 +192,9 @@ export async function readAltChunks(
 	const refused = new Set<Reason>();
 	const notices = new Set<string>();
 	/** Each part as it was read, or why it was not: several elements can name the same one. */
-	const parts = new Map<string, ReadChunk | ChunkRefused>();
-	const read = async (partName: string): Promise<ReadChunk> => {
+	const parts = new Map<string, KnownChunk | ChunkRefused>();
+	const read = async (partName: string): Promise<KnownChunk> => {
+		const { bytes, chunks } = budget;
 		const file = zip.file(partName);
 		if (!file) throw new ChunkRefused('damaged');
 		const size = declaredEntrySize(file);
@@ -185,7 +202,17 @@ export async function readAltChunks(
 			throw new ChunkRefused('limit');
 		budget.bytes -= size;
 		const type = contentTypeForPart(contentTypes, partName) ?? '';
-		return readChunk(await file.async('uint8array'), type, budget, readPackage);
+		const chunk = await readChunk(await file.async('uint8array'), type, budget, readPackage);
+		const items = chunkCopySize(chunk, budget.items);
+		// What cannot be shown once is not kept in memory for the elements that follow.
+		if (items > budget.items) throw new ChunkRefused('limit');
+		return { chunk, bytes: bytes - budget.bytes, chunks: chunks - budget.chunks, items };
+	};
+	/** Charges showing a part again as if it were read again: a copy costs what the first one did. */
+	const chargeAgain = ({ bytes, chunks }: KnownChunk): void => {
+		if (bytes > budget.bytes || chunks > budget.chunks) throw new ChunkRefused('limit');
+		budget.bytes -= bytes;
+		budget.chunks -= chunks;
 	};
 	for (const [order, found] of (await findChunks(body, model, zip, rels)).entries()) {
 		// The work a refused chunk took stays counted, not the blocks it does not show.
@@ -197,14 +224,16 @@ export async function readAltChunks(
 			if (rel?.mode === 'External') throw new ChunkRefused('external');
 			const partName = rel && resolveInternalTarget(rel.target);
 			if (partName === undefined) throw new ChunkRefused('damaged');
-			let chunk = parts.get(partName);
-			if (!chunk) {
-				chunk = await read(partName).catch((error: unknown) =>
+			let known = parts.get(partName);
+			if (known && !(known instanceof ChunkRefused)) chargeAgain(known);
+			else if (!known) {
+				known = await read(partName).catch((error: unknown) =>
 					error instanceof ChunkRefused ? error : new ChunkRefused('damaged'),
 				);
-				parts.set(partName, chunk);
+				parts.set(partName, known);
 			}
-			if (chunk instanceof ChunkRefused) throw chunk;
+			if (known instanceof ChunkRefused) throw known;
+			const { chunk, items } = known;
 			// The blocks of the chunks inside it are counted here with its own.
 			budget.blocks = before;
 			// Word has no notes in headers, footers, notes and text boxes.
@@ -218,7 +247,8 @@ export async function readAltChunks(
 					: []),
 			])
 				budget.blocks -= countBlocks(blocks);
-			if (budget.blocks < 0) throw new ChunkRefused('limit');
+			if (budget.blocks < 0 || items > budget.items) throw new ChunkRefused('limit');
+			budget.items -= items;
 			const prefix = `altChunk${order + 1}-`;
 			const matchSource = first(first(found.element, 'altChunkPr'), 'matchSrc');
 			const adopted = adoptContent(chunk.model, chunk.media, model, {

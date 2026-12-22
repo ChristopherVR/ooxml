@@ -38,10 +38,10 @@ export interface ImportedContent {
 	numbering?: Pick<NumberingCatalog, 'abstractNums' | 'nums' | 'pictureBullets'>;
 }
 
-/** Where a chunk is shown: before or after `block`, or at the end of the body without one. */
 /** Whether `name` (of a block, style, note or picture part) is one a chunk got for display only. */
 export const isImportedName = (name: string): boolean => /^altChunk\d+-/.test(name);
 
+/** Where a chunk is shown: before or after `block`, or at the end of the body without one. */
 export interface ImportedContentPlace {
 	content: ImportedContent;
 	block?: string;
@@ -56,8 +56,8 @@ const sourceIndex = (id: string): number => {
 
 /**
  * Where each chunk goes among the blocks a document has now: beside the block it stood next to,
- * else before the first body block that followed it. Outside the body it is left out when its
- * neighbours are gone. `ids` holds every block, `body` the body's.
+ * else before the first body block that followed it. Outside the body it has no place here when
+ * its neighbours are gone. `ids` holds every block, `body` the body's.
  */
 export function importedContentPlaces(
 	contents: readonly ImportedContent[],
@@ -253,8 +253,11 @@ export function withImportedContent(model: DocumentModel): DocumentModel {
 	}
 	const insertions: Insertions = { before: new Map(), after: new Map() };
 	const end: Block[] = [];
-	/** What a header, footer or note shows that holds nothing else. */
-	const whole = new Map<string, Block[]>();
+	/**
+	 * What a header, footer or note shows before its own blocks: the chunks that stood beside none of
+	 * them. A story that held only a chunk is saved with it before the text typed since.
+	 */
+	const leading = new Map<string, Block[]>();
 	const body = model.blocks.map((block) => block.id);
 	for (const place of importedContentPlaces(contents, ids, body)) {
 		if (place.block === undefined) {
@@ -265,15 +268,21 @@ export function withImportedContent(model: DocumentModel): DocumentModel {
 		side.set(place.block, [...(side.get(place.block) ?? []), ...place.content.blocks]);
 	}
 	for (const { story, before, after, inCell, inBox, blocks } of contents)
-		if (story !== undefined && before === undefined && after === undefined && !inCell && !inBox)
-			whole.set(story, [...(whole.get(story) ?? []), ...blocks]);
+		if (
+			story !== undefined &&
+			!inCell &&
+			!inBox &&
+			![before, after].some((id) => id && ids.has(id))
+		)
+			leading.set(story, [...(leading.get(story) ?? []), ...blocks]);
 	/** One result for each list, since sections share their headers and footers. */
 	const done = new Map<Block[], Block[]>();
 	const inStory = (blocks: Block[], story: string | undefined): Block[] => {
 		let next = done.get(blocks);
 		if (!next) {
-			const alone = blocks.length || story === undefined ? undefined : whole.get(story);
-			next = alone ?? insertInto(blocks, insertions, depth);
+			const lead = story === undefined ? undefined : leading.get(story);
+			const own = insertInto(blocks, insertions, depth);
+			next = lead ? [...lead, ...own] : own;
 			done.set(blocks, next);
 		}
 		return next;

@@ -18,7 +18,9 @@ formatting would exceed the length limit, the input cannot be interpreted or the
 result contains multiple differently formatted runs. It skips locked fields and
 tracked revisions. In a form protected for filling in, the macros
 a field names for entry and exit run as the user moves between fields, once macros are enabled for
-the document. Until then nothing runs and nothing is queued.
+the document. Until then nothing runs and nothing is queued. They never run in a shared document.
+A macro name that a co-author writes into a field is saved with the file, so it can run later, when
+the file is opened outside the room and its macros are enabled.
 
 With [Calculate on exit](https://learn.microsoft.com/en-us/office/vba/api/word.formfield.calculateonexit)
 enabled on an input, the editor and `fillFormFields` refresh supported calculated text

@@ -9,6 +9,13 @@ export function serializeDeclarations(declarations: ReadonlyMap<string, string>)
 	return [...declarations].map(([name, value]) => `${name}:${value}`).join(';');
 }
 
+/** A CSS escape's character: U+FFFD for what is none (CSS Syntax 3, 4.3.7). */
+function escapedCharacter(hex: string): string {
+	const code = parseInt(hex, 16);
+	const valid = code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
+	return valid ? String.fromCodePoint(code) : '\ufffd';
+}
+
 /** A CSS string or identifier value without its quotes and escapes (`"%1\)"` is `%1)`). */
 export function cssStringValue(value: string): string {
 	const trimmed = value.trim();
@@ -16,7 +23,7 @@ export function cssStringValue(value: string): string {
 	const body = quoted ? quoted[2]! : trimmed;
 	return body.replace(/\\([0-9a-f]{1,6}\s?|.)/gi, (_whole, escaped: string) =>
 		/^[0-9a-f]+\s?$/i.test(escaped) && escaped.trim().length > 1
-			? String.fromCodePoint(parseInt(escaped, 16))
+			? escapedCharacter(escaped)
 			: escaped,
 	);
 }

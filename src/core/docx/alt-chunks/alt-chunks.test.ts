@@ -231,6 +231,67 @@ describe('altChunk content', () => {
 		expect(texts(model.sections![0]!.headers!.default!.blocks as Paragraph[])).toEqual(['top', '']);
 	});
 
+	it.each(['', '<w:sdt><w:sdtContent>'])(
+		'keeps the chunk of a header and a note that held nothing else when text is typed there (%s)',
+		async (open) => {
+			const chunk = `${open}${chunkElement(1)}${open && '</w:sdtContent></w:sdt>'}`;
+			const { model, save } = await loadDocx(
+				await altChunkDocx(reference(2) + p('end'), [htmlPart('<p>in</p>')], undefined, [
+					{ kind: 'header', content: chunk },
+					{ kind: 'footnotes', content: note('footnote', 2, chunk) },
+				]),
+			);
+			const typed = (text: string): Paragraph[] => [
+				{ type: 'paragraph', id: `new-${text}`, runs: [{ text }] },
+			];
+			const header = model.sections![0]!.headers!.default!;
+			expect(header.blocks).toEqual([]);
+			header.blocks = typed('head');
+			model.footnotes!.find(({ id }) => id === '2')!.blocks = typed('foot');
+			const stories = (own: DocumentModel) => {
+				const display = withImportedContent(own);
+				return [
+					texts(display.sections![0]!.headers!.default!.blocks as Paragraph[]),
+					texts(display.footnotes!.find(({ id }) => id === '2')!.blocks as Paragraph[]),
+				];
+			};
+			const expected = [
+				['in', 'head'],
+				['in', 'foot'],
+			];
+			expect(stories(model)).toEqual(expected);
+			const saved = await save(model);
+			const zip = await JSZip.loadAsync(saved);
+			for (const part of ['word/header1.xml', 'word/footnotes2.xml']) {
+				expect(await zip.file(part)!.async('string')).toMatch(
+					/<w:altChunk r:id="chunk1"\/>.*<w:p[ >]/s,
+				);
+				expect(
+					await zip.file(part.replace('word/', 'word/_rels/') + '.rels')!.async('string'),
+				).toContain('Id="chunk1"');
+			}
+			expect(await zip.file('word/chunk.html')!.async('string')).toBe('<p>in</p>');
+			expect(stories((await loadDocx(saved)).model)).toEqual(expected);
+		},
+	);
+
+	it('shows a package whose parts are UTF-16', async () => {
+		const zip = await JSZip.loadAsync(await altChunkDocx(p('wide'), []));
+		const xml = await zip.file('word/document.xml')!.async('string');
+		const wide = `\ufeff${xml}`;
+		zip.file(
+			'word/document.xml',
+			Uint8Array.from({ length: wide.length * 2 }, (_, index) => {
+				const code = wide.charCodeAt(index >> 1);
+				return index % 2 ? code >> 8 : code & 0xff;
+			}),
+		);
+		const { model } = await load(chunkElement(1) + p('end'), [
+			docxPart(await zip.generateAsync({ type: 'uint8array' })),
+		]);
+		expect(shown(model)).toEqual(['wide', 'end']);
+	});
+
 	it('shows content in a text box', async () => {
 		const { model } = await load(box(p('a') + chunkElement(1) + p('b')) + p('end'), [
 			htmlPart('<p>in</p>'),

@@ -43,7 +43,8 @@ const BLOCK_MARKS = new Set([
 const RUN_MARKS = new Set(['commentIds', 'contentControl', 'outerContentControls']);
 
 type Plain = Record<string, unknown>;
-const isPlain = (value: object): value is Plain => {
+/** Model data that is copied; maps, dates and engine objects are shared. */
+export const isPlain = (value: object): value is Plain => {
 	const prototype: unknown = Object.getPrototypeOf(value);
 	return prototype === Object.prototype || prototype === null;
 };

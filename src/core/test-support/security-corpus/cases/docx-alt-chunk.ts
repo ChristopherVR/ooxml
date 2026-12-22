@@ -10,6 +10,15 @@ import {
 import { bodyText, p } from '../../../docx/test-support/compare-docs';
 import type { SecurityCase } from '../case';
 
+/** The runs shown of a document whose chunks are paragraphs of many runs. */
+const shownRuns = async (bytes: Uint8Array): Promise<number> => {
+	const { model } = await loadDocx(bytes);
+	return withImportedContent(model).blocks.reduce(
+		(total, block) => total + (block.type === 'paragraph' ? block.runs.length : 0),
+		0,
+	);
+};
+
 const summary = async (bytes: Uint8Array) => {
 	const { model } = await loadDocx(bytes);
 	return {
@@ -42,7 +51,7 @@ export const cases: readonly SecurityCase[] = [
 	},
 	{
 		// Each level names the level below it eight times: 8^6 copies without the limits on depth
-		// (three levels, 8^3 copies) and on blocks.
+		// (three levels, 8^3 copies) and on chunks: showing a part again costs what reading it did.
 		name: 'imported documents nested in each other share one budget',
 		limits: { ms: 10_000, heapMb: 384 },
 		async run() {
@@ -50,9 +59,49 @@ export const cases: readonly SecurityCase[] = [
 			for (let level = 0; level < 6; level++)
 				inner = await altChunkDocx(chunkElement(1).repeat(8) + p('x'), [docxPart(inner)]);
 			const { shown, own } = await summary(inner);
-			return { own, bounded: shown.length <= 1_000 };
+			return { own, bounded: shown.length <= 65 };
 		},
 		expected: { own: ['x'], bounded: true },
+	},
+	{
+		// 63 elements and one paragraph: 21^3 copies of its 60,000 runs if a copy cost nothing.
+		name: 'imported documents that name each other many times copy a bounded number of runs',
+		limits: { ms: 10_000, heapMb: 512 },
+		async run() {
+			let part = htmlPart(`<p>${'<b>a</b>'.repeat(60_000)}</p>`);
+			for (let level = 0; level < 2; level++)
+				part = docxPart(await altChunkDocx(chunkElement(1).repeat(21) + p('x'), [part]));
+			const runs = await shownRuns(await altChunkDocx(chunkElement(1).repeat(21) + p('x'), [part]));
+			return runs <= 1_000_000;
+		},
+		expected: true,
+	},
+	{
+		name: 'one imported part of 8 MiB named 64 times is copied within the budget',
+		limits: { ms: 10_000, heapMb: 512 },
+		async run() {
+			const part = htmlPart('<b>a</b>'.repeat(1024 * 1024));
+			return (
+				(await shownRuns(await altChunkDocx(chunkElement(1).repeat(64) + p('x'), [part]))) <=
+				1_000_000
+			);
+		},
+		expected: true,
+	},
+	{
+		name: 'an imported package of many UTF-16 paragraphs is refused before it is read',
+		limits: { ms: 10_000, heapMb: 384 },
+		async run() {
+			const zip = await JSZip.loadAsync(await altChunkDocx('<w:p/>'.repeat(600_000), []));
+			const xml = `\ufeff${await zip.file('word/document.xml')!.async('string')}`;
+			const wide = new Uint8Array(xml.length * 2);
+			for (let index = 0; index < xml.length; index++) wide[index * 2] = xml.charCodeAt(index);
+			wide.set([0xff, 0xfe]);
+			zip.file('word/document.xml', wide);
+			const inner = await zip.generateAsync({ type: 'uint8array' });
+			return summary(await altChunkDocx(chunkElement(1) + p('end'), [docxPart(inner)]));
+		},
+		expected: { own: ['end'], shown: ['end'], notices: 1 },
 	},
 	{
 		name: 'an imported package that inflates past the budget is refused before it is read',
