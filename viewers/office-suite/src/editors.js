@@ -433,14 +433,16 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 		}
 	});
 	return {
-		save: async () => {
+		save: async (options) => {
 			if (element.requiresSavePassword)
 				throw new Error(
 					'Set a password under File > Info before saving this encrypted workbook. Use Save As to download an unencrypted copy.',
 				);
 			if (element.commitEdit && !element.commitEdit())
 				throw new Error('Finish the current cell edit before saving.');
-			return doc.kind === 'vsdx' ? (await element.saveDrawing()).bytes : element.saveBytes();
+			if (doc.kind === 'vsdx') return (await element.saveDrawing()).bytes;
+			// Word says again what an exported copy does not have when it saves the file itself.
+			return doc.kind === 'docx' ? element.saveBytes(options) : element.saveBytes();
 		},
 		requiresMacroCopy: () => element.requiresMacroCopy,
 		requiresConversionCopy: () => element.requiresConversionCopy,

@@ -80,6 +80,8 @@ export class SharedDrawings {
 		| undefined;
 	/** What the user was told of when a copy was saved, and when their file was. */
 	private readonly told = { copy: new Set<string>(), file: new Set<string>() };
+	/** What the last save told of for the first time. */
+	private news: string[] = [];
 	/** When the minute began, and what tries took in it, all and the last one. */
 	private time = { since: 0, spent: 0, last: 0 };
 
@@ -107,6 +109,19 @@ export class SharedDrawings {
 		trim(this.own, MAX_OWN);
 	}
 
+	/** Notes the drawings that the user took away: they may bring them back, or others a copy. */
+	edited(before: DocumentModel, after: DocumentModel): void {
+		for (const drawing of changedDrawings(before, after).gone)
+			if (!this.foreign.has(drawing)) this.own.add(drawing);
+		trim(this.own, MAX_OWN);
+	}
+
+	/** The bytes of the last save did not become a file: the next save tells the same again. */
+	notSaved(): void {
+		for (const told of Object.values(this.told)) for (const item of this.news) told.delete(item);
+		this.news = [];
+	}
+
 	/** The pictures of the document changed: a drawing that needed one may be written now. */
 	mediaChanged(): void {
 		this.failed = undefined;
@@ -127,6 +142,7 @@ export class SharedDrawings {
 	async save(save: SharedSave): Promise<Uint8Array> {
 		const { own, raw, checked, model, write } = save;
 		const omitted = leftOutOf(raw, checked);
+		this.news = [];
 		if (!save.search) {
 			const bytes = await write(model);
 			this.report(omitted, save);
@@ -248,6 +264,7 @@ export class SharedDrawings {
 			...(news(drawings) ? [DRAWINGS_AS_TEXT_MESSAGE] : []),
 			...(news(other) ? [LEFT_OUT_MESSAGE] : []),
 		];
+		this.news = [...drawings, ...other].filter((item) => !told.has(item));
 		for (const known of copy ? [told] : [told, this.told.copy]) {
 			for (const item of [...drawings, ...other]) known.add(item);
 			trim(known, MAX_TOLD);

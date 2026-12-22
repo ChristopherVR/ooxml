@@ -269,6 +269,29 @@ describe('a save of a shared document', () => {
 		await expect(save(drawings, both, writer())).rejects.toThrow('refused');
 	});
 
+	it('tells again when the bytes did not become a file', async () => {
+		const model = having('a', 'bad');
+		const drawings = shared(having(), model);
+		const tell = vi.fn();
+		await save(drawings, model, writer(), tell);
+		drawings.notSaved();
+		await save(drawings, model, writer(), tell);
+		expect(tell).toHaveBeenCalledTimes(2);
+		// A later save that told of nothing new takes nothing back.
+		await save(drawings, model, writer(), tell);
+		drawings.notSaved();
+		await save(drawings, model, writer(), tell);
+		expect(tell).toHaveBeenCalledTimes(2);
+	});
+
+	it('counts a drawing that the user made and took away as theirs', async () => {
+		const drawings = new SharedDrawings([having()]);
+		const mine = having('my bad');
+		drawings.edited(mine, having());
+		drawings.received(having(), mine);
+		await expect(save(drawings, mine, writer())).rejects.toThrow('refused');
+	});
+
 	it('writes a drawing again once its picture has arrived', async () => {
 		const model = having('a', 'late');
 		const drawings = shared(having(), model);

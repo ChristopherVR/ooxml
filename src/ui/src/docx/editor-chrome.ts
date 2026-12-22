@@ -70,6 +70,8 @@ export interface ChromeHost {
 	storage?(): DocumentStorage | undefined;
 	/** Cloud places File > Open offers next to this device. */
 	fileProviders?(): readonly CloudFileProvider[];
+	/** A save failed after its bytes were made: what was said of them has to be said again. */
+	saveFailed?(): void;
 	recovery?: BackstageHandlers['recovery'];
 	print(): void;
 	history(key: 'undo' | 'redo'): void;
@@ -462,7 +464,10 @@ export class EditorChrome {
 			if (!edited) acknowledge?.(this.fileName);
 		} catch (error) {
 			// A failed copy leaves the document's state as it was; a failed Save never reads as saved.
-			if (current()) this.setSaveState(edited || !copyOnly ? 'dirty' : previous);
+			if (current()) {
+				this.setSaveState(edited || !copyOnly ? 'dirty' : previous);
+				this.host.saveFailed?.();
+			}
 			throw error;
 		} finally {
 			element.removeEventListener('document-change', changed);

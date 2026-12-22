@@ -95,6 +95,7 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 		load: (bytes, name, cloud) => api.load(bytes, name, cloud),
 		...(core.recovery ? { recovery: core.recovery } : {}),
 		save: (kind) => api.saveBytes(kind),
+		saveFailed: () => core.collab.drawings?.notSaved(),
 		exportPdf: (options) => api.exportPdf(options),
 		pdfContext: () => editorPdfContext(core),
 		storage: () => core.cloudFile?.storage ?? core.storage,
