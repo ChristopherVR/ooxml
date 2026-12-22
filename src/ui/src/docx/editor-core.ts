@@ -39,6 +39,7 @@ import { roomFor, type DocxRoom } from './collaboration-room';
 import {
 	forcesTrackChanges,
 	repairCollaborativeDocumentIds,
+	separateDuplicateIds,
 	isWordYjsRemoteTransaction,
 } from 'ooxml-core/docx/ui';
 import type { EditorTheme, EditorThemeMode } from 'ooxml-core/docx/ui';
@@ -613,6 +614,21 @@ export class EditorCore {
 		return state && this.collab.client ? this.collab.client.createPendingBatch(state) : null;
 	}
 
+	private separatingIds = false;
+
+	/** Two people's copies of one moved paragraph get different ids, once their change is in. */
+	private separateIdsLater(): void {
+		if (this.separatingIds || !this.collab.yjs || this.readOnly) return;
+		this.separatingIds = true;
+		queueMicrotask(() => {
+			this.separatingIds = false;
+			const view = this.view;
+			if (!view || view.isDestroyed || !this.collab.yjs || this.readOnly) return;
+			const separated = separateDuplicateIds(view.state);
+			if (separated) view.dispatch(separated);
+		});
+	}
+
 	applyTransaction(transaction: Transaction, remote = false): void {
 		const view = this.view;
 		if (!view || view.isDestroyed) return;
@@ -663,6 +679,7 @@ export class EditorCore {
 		}
 		view.updateState(next);
 		if (themeChanged) view.setProps({ nodeViews: bodyImageNodeViews(this) });
+		if (docChanged && remote) this.separateIdsLater();
 		if (docChanged) {
 			this.readAloud.documentEdited();
 			this.model = docToModel(view.state.doc, this.model, previousDoc);

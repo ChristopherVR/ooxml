@@ -40,3 +40,28 @@ export function repairCollaborativeDocumentIds(
 
 /** @deprecated Use repairCollaborativeDocumentIds to include table IDs as well. */
 export const repairCollaborativeParagraphIds = repairCollaborativeDocumentIds;
+
+/**
+ * New ids for blocks that others' changes left with the id of an earlier block: two people who
+ * moved the same text while apart each brought a copy. The id depends on the document alone, so
+ * every editor that sees the two gives the second one the same id.
+ */
+export function separateDuplicateIds(state: EditorState): Transaction | null {
+	const reserved = new Set<string>();
+	const duplicates: { pos: number; id: string }[] = [];
+	state.doc.descendants((node, pos) => {
+		if (node.type.name !== 'paragraph' && node.type.name !== 'table') return;
+		const id = String(node.attrs.id || '');
+		if (id && reserved.has(id)) duplicates.push({ pos, id });
+		else if (id) reserved.add(id);
+	});
+	if (!duplicates.length) return null;
+	const transaction = state.tr.setMeta('addToHistory', false);
+	for (const { pos, id } of duplicates) {
+		let copy = 2;
+		while (reserved.has(`${id}-${copy}`)) copy++;
+		reserved.add(`${id}-${copy}`);
+		transaction.setNodeAttribute(pos, 'id', `${id}-${copy}`);
+	}
+	return transaction;
+}

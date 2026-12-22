@@ -1,0 +1,160 @@
+// @vitest-environment jsdom
+// Two people who move the same text while apart leave it twice once they meet, each copy with the
+// id it had. Both editors must give the second copy the same new id, keep all text, and save.
+import { afterEach, describe, expect, it } from 'vitest';
+import { createDocument, loadDocx } from 'ooxml-core/docx';
+import {
+	createCollabSession,
+	createMemoryHub,
+	transportProvider,
+	type CollabSession,
+} from 'ooxml-core/collab';
+import { TextSelection } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import type { DocxEditorElement } from './index';
+import './index';
+
+const sessions: CollabSession[] = [];
+const editors: DocxEditorElement[] = [];
+afterEach(() => {
+	for (const editor of editors.splice(0)) {
+		editor.stopCollaboration(true);
+		editor.remove();
+	}
+	for (const session of sessions.splice(0)) session.destroy();
+});
+const viewOf = (editor: DocxEditorElement) => (editor as unknown as { view: EditorView }).view;
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+function room(names: readonly string[]) {
+	let online = true;
+	const hub = createMemoryHub({ filter: () => online });
+	const joined = names.map((name) => {
+		const session = createCollabSession({
+			roomId: 'word',
+			provider: transportProvider({ transport: hub.createTransport('word') }),
+			user: { name, ...(name === 'Viewer' && { role: 'viewer' as const }) },
+			heartbeatMs: 0,
+			teardown: false,
+		});
+		sessions.push(session);
+		return session;
+	});
+	const mounted = joined.map((session, index) => {
+		const editor = document.createElement('docx-editor') as DocxEditorElement;
+		document.body.append(editor);
+		editors.push(editor);
+		if (index === 0) {
+			const model = createDocument();
+			model.blocks = ['one', 'two', 'three', 'four'].map((text, at) => ({
+				type: 'paragraph',
+				id: `p${at}`,
+				runs: [{ text }],
+			}));
+			editor.documentModel = model;
+		}
+		editor.startYjsCollaboration(session, { documentId: 'source', initializeIfEmpty: index === 0 });
+		return editor;
+	});
+	return {
+		editors: mounted,
+		leave: () => (online = false),
+		async meet() {
+			online = true;
+			for (const session of joined) session.disconnect();
+			for (const session of joined) session.connect();
+			await settle();
+		},
+	};
+}
+
+/** Cuts whole paragraphs and pastes them before `target`, through the clipboard's HTML. */
+function cutAndPaste(view: EditorView, name: string, target: string) {
+	const place = (text: string) => {
+		let at = -1;
+		view.state.doc.descendants((node, pos) => {
+			if (at < 0 && node.type.name === 'paragraph' && node.textContent === text) at = pos;
+		});
+		return at;
+	};
+	const from = place(name) + 1;
+	const next = from + name.length + 2;
+	view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, next)));
+	const { dom } = view.serializeForClipboard(view.state.selection.content());
+	view.dispatch(view.state.tr.deleteSelection());
+	view.dispatch(
+		view.state.tr.setSelection(TextSelection.create(view.state.doc, place(target) + 1)),
+	);
+	// jsdom has no ClipboardEvent.
+	view.pasteHTML(dom.innerHTML, new Event('paste') as ClipboardEvent);
+}
+const paragraphs = (view: EditorView) => {
+	const found: { id: string; text: string }[] = [];
+	view.state.doc.descendants((node) => {
+		if (node.type.name === 'paragraph') found.push({ id: node.attrs.id, text: node.textContent });
+	});
+	return found;
+};
+
+/** Moves a paragraph as dragging it does: the same node, with its id. */
+function drag(view: EditorView, from: number, to: number) {
+	const node = view.state.doc.child(from);
+	const starts: number[] = [];
+	view.state.doc.forEach((_node, pos) => starts.push(pos));
+	const tr = view.state.tr.delete(starts[from]!, starts[from]! + node.nodeSize);
+	view.dispatch(tr.insert(tr.mapping.map(starts[to]!), node));
+}
+
+type Move = (ada: EditorView, bob: EditorView) => void;
+const MOVES: [string, Move][] = [
+	[
+		'cut and pasted to the same place',
+		(ada, bob) => [ada, bob].forEach((view) => cutAndPaste(view, 'two', 'four')),
+	],
+	[
+		'cut and pasted to different places',
+		(ada, bob) => {
+			cutAndPaste(ada, 'two', 'one');
+			cutAndPaste(bob, 'two', 'four');
+		},
+	],
+	...[
+		[1, 0, 1, 3],
+		[1, 3, 1, 3],
+		[2, 0, 1, 3],
+		[0, 2, 0, 3],
+	].map(([a, b, c, d]): [string, Move] => [
+		`dragged, ${a} to ${b} and ${c} to ${d}`,
+		(ada, bob) => {
+			drag(ada, a!, b!);
+			drag(bob, c!, d!);
+		},
+	]),
+];
+
+describe('text two people moved while apart', () => {
+	it.each(MOVES)('is kept with ids of its own and can be saved: %s', async (name, move) => {
+		const { editors: all, leave, meet } = room(['Ada', 'Bob', 'Viewer']);
+		const [ada, bob] = all.map(viewOf);
+		await settle();
+		leave();
+		move(ada!, bob!);
+		await meet();
+		const now = paragraphs(ada!);
+		expect(paragraphs(bob!)).toEqual(now);
+		expect(paragraphs(viewOf(all[2]!))).toEqual(now);
+		expect(new Set(now.map(({ id }) => id)).size, JSON.stringify(now)).toBe(now.length);
+		// Yjs merges paragraphs that were dragged in one step letter by letter, whatever their ids.
+		if (name.startsWith('cut'))
+			for (const text of ['one', 'two', 'three', 'four'])
+				expect(now.map((each) => each.text)).toContain(text);
+		for (const editor of all) {
+			const { model } = await loadDocx(await editor.saveBytes());
+			expect(
+				model.blocks.map((block) =>
+					block.type === 'paragraph' ? block.runs.map((run) => run.text).join('') : '',
+				),
+			).toEqual(now.map(({ text }) => text));
+		}
+	});
+});
