@@ -530,6 +530,27 @@ function heldBy(ydoc: YDocLike, ymap: YMapLike, key: string): Kept {
 	hold(ymap, key, text, ymap.get(noteKey(key)));
 	return ymap;
 }
+/**
+ * Before a change is over: hold the values that came with it and were taken out in it, by a later
+ * change that had arrived first and still waits. No page ever had those to read.
+ */
+export function holdAwaited(ydoc: YDocLike, slides: YArrayLike): void {
+	if (!isWaiting(ydoc)) {
+		return;
+	}
+	forEachItem(slides, (ymap) => {
+		// Yjs keeps what was deleted until its observers have run.
+		const items = (ymap as { _map?: Map<string, { content?: { getContent?: () => unknown[] } }> })
+			._map;
+		const last = (key: string): unknown => items?.get(key)?.content?.getContent?.().at(-1);
+		for (const key of Object.keys(FIELDS)) {
+			const text = last(key);
+			if (typeof text === 'string') {
+				hold(ymap, key, text, last(noteKey(key)));
+			}
+		}
+	});
+}
 /** What `ymap` lacks only because a change has yet to arrive in full, by key. */
 export function awaitedValues(ydoc: YDocLike, ymap: YMapLike): Map<string, unknown> {
 	const all = isWaiting(ydoc) ? [...(lastHeld.get(ymap) ?? [])] : [];

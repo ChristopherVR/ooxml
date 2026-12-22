@@ -208,6 +208,27 @@ describe('a change that arrives before the one it follows', () => {
 		expect(read!.elements[1].tableData.rows).toHaveLength(3);
 	});
 
+	it('shows a table that came after the change which replaces it (seed 20348)', () => {
+		const { author, other, settle } = room([10, 11]);
+		author.editDeck((pages) => pages.push({ ...structuredClone(pages[0]!), id: 'new' } as Page));
+		author.publish();
+		author.edit(({ elements }) => (elements[0].altText = 'first'));
+		author.publish();
+		author.editDeck((pages) => setCell(pages[1]!));
+		author.publish();
+		Y.applyUpdate(other.doc, author.sent[2]!, 'remote');
+		Y.applyUpdate(other.doc, author.sent[0]!, 'remote');
+		// Also when the page reads the room later than that.
+		const [, page] = readSlidesFromYDoc(other.doc) as unknown as Page[];
+		expect(page!.elements[1].tableData.rows).toHaveLength(3);
+		other.editDeck((pages) => pages.push({ ...structuredClone(pages[1]!), id: 'copy' } as Page));
+		other.publish();
+		settle();
+		const [, first, copy] = readSlidesFromYDoc(author.doc) as unknown as Page[];
+		expect(first!.elements[1].tableData.rows[1]!.cells[1]!.text).toBe('typed');
+		expect(copy!.elements[1].tableData.rows).toHaveLength(3);
+	});
+
 	it('brings the table back with a shape deleted at that moment (seed 70)', () => {
 		for (const ids of ORDERS) {
 			const { author, other, settle } = room(ids);

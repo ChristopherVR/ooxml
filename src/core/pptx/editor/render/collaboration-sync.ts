@@ -41,6 +41,7 @@ import {
 } from './collaboration-assets';
 import {
 	isEditNoteKey,
+	holdAwaited,
 	isLoggedKey,
 	observeEdits,
 	type RoomEdits,
@@ -813,10 +814,13 @@ export function readSlidesFromYDoc(ydoc: YDocLike): PptxSlide[] {
  */
 export function observeYDocSlides(ydoc: YDocLike, onChange: YDeepObserver): () => void {
 	const arr = ydoc.getArray(YDOC_SLIDES_KEY);
+	const onAwaited = (): void => holdAwaited(ydoc, arr);
+	arr.observeDeep(onAwaited);
 	arr.observeDeep(onChange);
 	const unobserveMedia = collaborationMedia(ydoc).observe(onChange);
 	const unobserveEdits = observeEdits(ydoc, arr, onChange);
 	return () => {
+		arr.unobserveDeep(onAwaited);
 		arr.unobserveDeep(onChange);
 		unobserveMedia();
 		unobserveEdits();

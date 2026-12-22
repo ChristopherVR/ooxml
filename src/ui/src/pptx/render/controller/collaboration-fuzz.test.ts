@@ -47,6 +47,7 @@ describe('three people edit one deck', () => {
 	it.each<[number, string, Mix]>([
 		[74, 'a slide copied before a table arrived whole', {}],
 		[198, 'the same, later', {}],
+		[20348, 'a slide copied, with a table that this page never had', {}],
 		[362, 'a paragraph broken where another types', {}],
 		[395, 'the same', { undo: true }],
 		[70, 'a table deleted before it arrived whole', { undo: true }],
