@@ -10,6 +10,14 @@ export function dispatchTableEdit(view: EditorView, transaction: Transaction): v
 	view.dispatch(closeHistory(view.state.tr));
 }
 
+/** Word keeps a paragraph after every table: adds one where `table` ends its story or meets another. */
+export function keepParagraphAfter(tr: Transaction, pos: number, table: Node, id: string): void {
+	const after = pos + table.nodeSize;
+	const next = tr.doc.resolve(after).nodeAfter;
+	if (!next || next.type === table.type)
+		tr.insert(after, table.type.schema.nodes.paragraph!.create({ id }));
+}
+
 /** Insertion keeps the same textblock and offset when the table is replaced. */
 export function tableCaret(
 	tr: Transaction,

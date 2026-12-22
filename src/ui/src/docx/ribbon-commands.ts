@@ -1,5 +1,6 @@
 import type { DocumentModel, ThemeColorReference } from 'ooxml-core/docx';
-import { dispatchTableEdit } from './table-edit-transaction';
+import { dispatchTableEdit, keepParagraphAfter } from './table-edit-transaction';
+import { Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
 import { DEFAULT_TABLE_BORDERS } from 'ooxml-core/docx';
@@ -88,7 +89,28 @@ export function insertTable(
 			),
 		),
 	);
-	dispatchTableEdit(view, view.state.tr.replaceSelectionWith(table).scrollIntoView());
+	const { tr, selection } = view.state;
+	const { $from, empty } = selection;
+	const index = $from.index(-1);
+	// As in Word, an empty paragraph stays, below the table.
+	if (
+		empty &&
+		$from.parent.isTextblock &&
+		!$from.parent.content.size &&
+		$from.node(-1).canReplaceWith(index, index, table.type)
+	)
+		tr.insert($from.before(), table);
+	else tr.replaceSelectionWith(table);
+	let tablePos: number | undefined;
+	tr.doc.descendants((node, pos) => {
+		if (node.type === table.type && node.attrs.id === table.attrs.id) tablePos = pos;
+		return tablePos === undefined;
+	});
+	if (tablePos !== undefined) {
+		keepParagraphAfter(tr, tablePos, table, nextId('cell'));
+		tr.setSelection(Selection.near(tr.doc.resolve(tablePos + 1), 1));
+	}
+	dispatchTableEdit(view, tr.scrollIntoView());
 }
 
 export function updateParagraphs(

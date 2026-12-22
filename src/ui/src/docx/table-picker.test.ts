@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { EditorState } from 'prosemirror-state';
+import { history, undo, undoDepth } from 'prosemirror-history';
+import { EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { insertTable } from './ribbon-commands';
@@ -112,5 +113,76 @@ describe('insertTable size', () => {
 		const view = editor();
 		insertTable(view, undefined, { rows: 100000, columns: 100000 });
 		expect(dims(view)).toEqual([100, 20]);
+	});
+});
+
+describe('insertTable placement', () => {
+	const p = (id: string, text = '') =>
+		schema.nodes.paragraph!.create({ id }, text ? schema.text(text) : undefined);
+	const editor = (blocks: ReturnType<typeof p>[], caret: number) => {
+		const doc = schema.node('doc', null, blocks);
+		return new EditorView(document.createElement('div'), {
+			state: EditorState.create({
+				doc,
+				plugins: [history()],
+				selection: TextSelection.create(doc, caret),
+			}),
+		});
+	};
+	const shape = (view: EditorView) => {
+		const found: string[] = [];
+		view.state.doc.forEach((node) =>
+			found.push(node.type.name === 'table' ? 'table' : node.textContent),
+		);
+		return found;
+	};
+	const typedInto = (view: EditorView) => {
+		view.dispatch(view.state.tr.insertText('X'));
+		const cells: string[] = [];
+		view.state.doc.descendants((node) => {
+			if (node.type.name === 'tableCell') cells.push(node.textContent);
+		});
+		return cells;
+	};
+
+	it('types into the first cell and keeps the empty paragraph below the table', () => {
+		const view = editor([p('p')], 1);
+		insertTable(view, undefined, { rows: 3, columns: 3 });
+		expect(shape(view)).toEqual(['table', '']);
+		expect(view.state.doc.lastChild!.attrs.id).toBe('p');
+		expect(typedInto(view)).toEqual(['X', ...Array(8).fill('')]);
+		view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+		expect(view.state.selection.$from.parent.attrs.id).toBe('p');
+	});
+
+	it('adds the paragraph after a table inserted at the end of the text, in one undo step', () => {
+		const view = editor([p('p', 'abc')], 4);
+		insertTable(view);
+		expect(shape(view)).toEqual(['abc', 'table', '']);
+		expect(undoDepth(view.state)).toBe(1);
+		undo(view.state, view.dispatch);
+		expect(shape(view)).toEqual(['abc']);
+	});
+
+	it.each([
+		['before text', 1, ['table', 'abc', 'def']],
+		['inside text', 2, ['a', 'table', 'bc', 'def']],
+		['between paragraphs', 4, ['abc', 'table', 'def']],
+	] as const)('puts the caret in the first cell %s', (_where, caret, expected) => {
+		const view = editor([p('p', 'abc'), p('q', 'def')], caret);
+		insertTable(view);
+		expect(shape(view)).toEqual(expected);
+		expect(typedInto(view)).toEqual(['X', '', '', '']);
+	});
+
+	it('keeps a paragraph at the end of a cell and between two tables', () => {
+		const view = editor([p('p')], 1);
+		insertTable(view);
+		insertTable(view);
+		const cell = view.state.doc.firstChild!.firstChild!.firstChild!;
+		expect([cell.childCount, cell.lastChild!.type.name]).toEqual([2, 'paragraph']);
+		const above = editor([p('a', 'abc'), view.state.doc.firstChild!], 4);
+		insertTable(above);
+		expect(shape(above)).toEqual(['abc', 'table', '', 'table']);
 	});
 });

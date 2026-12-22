@@ -99,6 +99,8 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await editor.getByRole('button', { name: 'Delete row', exact: true }).click();
 		await expect(table.locator('tr')).toHaveCount(2);
 
+		// Deleting the last row leaves the caret in the paragraph below the table.
+		await table.locator('td').first().click();
 		await setReadOnly(page, true);
 		await expect(editor.getByRole('button', { name: 'Delete table', exact: true })).toBeDisabled();
 		await setReadOnly(page, false);

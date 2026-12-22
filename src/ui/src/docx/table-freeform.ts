@@ -22,7 +22,7 @@ import { translate, type LocalizationKey } from './localization';
 import { schema } from './schema';
 import { applyEdits, type CellSide } from './table-border-commands';
 import { paragraphIdFactory } from './table-commands';
-import { dispatchTableEdit } from './table-edit-transaction';
+import { dispatchTableEdit, keepParagraphAfter } from './table-edit-transaction';
 import {
 	boxesCrossed,
 	lineOfDrag,
@@ -181,10 +181,7 @@ export function insertDrawnTable(
 	const table = drawnTable(view, widthTwips, heightTwips, indentTwips);
 	if (!table) return false;
 	const tr = view.state.tr.insert(pos, table);
-	// Word keeps a paragraph after every table; one drawn at the end of the body gets one.
-	const after = pos + table.nodeSize;
-	if (after >= tr.doc.content.size)
-		tr.insert(after, schema.nodes.paragraph.create({ id: paragraphIdFactory(view)() }));
+	keepParagraphAfter(tr, pos, table, paragraphIdFactory(view)());
 	tr.setSelection(Selection.near(tr.doc.resolve(pos + 1), 1));
 	dispatchTableEdit(view, tr.scrollIntoView());
 	return true;
