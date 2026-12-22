@@ -12,6 +12,8 @@ import { splitMovedRanges } from './split-moved-ranges';
 import { copyMovedNote, movedNoteSources } from './write-moved-notes';
 import { buildXml, children, getW, parseXml } from './xml';
 import { applyBlocks } from './write';
+import { bookmarkIds } from './write-bookmark-anchors';
+import { annotationIdAllocator } from './annotation-ids';
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
 
 const PARTS = {
@@ -110,6 +112,16 @@ export async function applyNoteEdits(
 				model.paragraphStyles,
 			);
 		}
+		const readBookmarks = () =>
+			bookmarkIds(
+				doc,
+				annotationIdAllocator(
+					doc,
+					edited.flatMap((note) => note.blocks),
+				),
+			);
+		// Read once: a part can hold thousands of new notes.
+		let bookmarks = readBookmarks();
 		for (const note of edited) {
 			let element = elements.get(note.id);
 			const original = baseNotes.get(note.id);
@@ -130,6 +142,8 @@ export async function applyNoteEdits(
 				moved = copyMovedNote(sources, kind, note, element, allocator, model);
 			}
 			const blocks = moved?.blocks ?? note.blocks;
+			// The copied markup brings bookmarks of its own.
+			if (moved) bookmarks = readBookmarks();
 			const before = moved?.base ?? original?.blocks;
 			if (before) splitMovedRanges(element, before, blocks);
 			applyBlocks(
@@ -142,6 +156,12 @@ export async function applyNoteEdits(
 				null,
 				copies,
 				model.paragraphStyles,
+				{
+					blocks,
+					original: before ?? [],
+					documentMaxId: -1,
+					bookmarkIds: bookmarks,
+				},
 			);
 		}
 		zip.file(part, keepUntouchedMarkup(source, buildXml(doc)));

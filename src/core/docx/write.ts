@@ -31,7 +31,7 @@ import {
 	type NewRelationship,
 	type RelationshipTarget,
 } from './relationship-allocator';
-import { bookmarkIds, type SourceBookmarks } from './write-bookmark-anchors';
+import { bookmarkIds, type BookmarkIds, type SourceBookmarks } from './write-bookmark-anchors';
 
 const twips = (pixels: number): string => String(Math.round(pixels * 15));
 /** A new table with the property change recorded in the editor that it may carry. */
@@ -59,6 +59,8 @@ export interface WriteScope {
 	anchor?: XmlElement;
 	/** The bookmark ids of the whole part, read from its source. */
 	bookmarks?: SourceBookmarks;
+	/** The ids shared by the stories of one part, which is then read once instead of for each. */
+	bookmarkIds?: BookmarkIds;
 }
 
 /**
@@ -87,7 +89,7 @@ export function applyBlocks(
 		rangeIds: newMoveRangeIds(scope?.blocks ?? blocks, nextId),
 		nextId,
 		outside: scope?.outside ?? outsideCommentAnchors(container),
-		bookmarks: bookmarkIds(doc, nextId, scope?.bookmarks),
+		bookmarks: scope?.bookmarkIds ?? bookmarkIds(doc, nextId, scope?.bookmarks),
 	};
 	const boundWriteParagraph = (
 		writeDoc: XmlDocument,

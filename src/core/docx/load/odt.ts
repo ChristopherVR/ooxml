@@ -351,10 +351,13 @@ class OdtReader {
 						break;
 					case 'a': {
 						const href = attr(el, ODF.xlink, 'href');
-						const usable = isWordNavigableHref(href) && href.length <= MAX_ADDRESS;
-						if (href && href.length > MAX_ADDRESS)
-							this.warnings.add('A link address that is too long was left out.');
-						await walk(el, usable ? { ...format, link: { href } } : format);
+						const long = !!href && href.length > MAX_ADDRESS;
+						if (long) this.warnings.add('A link address that is too long was left out.');
+						// The length first: reading a long address again in each repeated cell takes minutes.
+						await walk(
+							el,
+							!long && isWordNavigableHref(href) ? { ...format, link: { href } } : format,
+						);
 						break;
 					}
 					case 's': {
