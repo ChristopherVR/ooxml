@@ -54,7 +54,7 @@ export function attachShareDialog(setup: ShareDialogSetup): ShareDialogControlle
 	element.roomPrefix = setup.roomPrefix;
 	const relocalize = (): void => {
 		const locale = setup.locale?.();
-		const labels: OfficeShareDialogLabels = shareDialogLabels(locale);
+		const labels: OfficeShareDialogLabels = shareDialogLabels(locale, relocalize);
 		element.labels = labels;
 		element.note = setup.note?.(locale) ?? '';
 	};

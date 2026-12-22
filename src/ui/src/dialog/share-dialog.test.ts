@@ -1,6 +1,6 @@
 import type { CollaborationState } from 'ooxml-core/collab';
 import { OfficeUiShareDialog, registerControls, shareDialogLabels } from '../controls';
-import { SHARE_DIALOG_LABELS } from './share-dialog-locales';
+import { SHARE_DIALOG_LABELS, SHARE_DIALOG_LOCALES } from './share-dialog-locales';
 
 registerControls();
 
@@ -95,7 +95,7 @@ describe('office-ui-share-dialog', () => {
 			defaults: { userName: 'Bo' },
 		});
 		expect(root(dialog).querySelector('.error')?.textContent).toBe(
-			SHARE_DIALOG_LABELS.fr.missingKey,
+			SHARE_DIALOG_LABELS.fr!.missingKey,
 		);
 		expect(submit(dialog).disabled).toBe(true);
 	});
@@ -135,11 +135,14 @@ describe('office-ui-share-dialog', () => {
 	it('translates through the shipped locales', () => {
 		const dialog = create({ open: true, labels: shareDialogLabels('de-AT') });
 		expect(submit(dialog).textContent).toBe('Freigabe starten');
-		expect(shareDialogLabels('zh-Hans').title).toBe(SHARE_DIALOG_LABELS['zh-CN'].title);
+		expect(shareDialogLabels('zh-Hans').title).toBe(SHARE_DIALOG_LABELS['zh-CN']!.title);
+		expect(shareDialogLabels('ja-JP')).toBe(SHARE_DIALOG_LABELS.ja);
+		expect(shareDialogLabels('ko')).toBe(SHARE_DIALOG_LABELS.ko);
 		expect(shareDialogLabels('pt')).toBe(SHARE_DIALOG_LABELS.en);
 	});
 
 	it('ships every caption in every locale', () => {
+		expect(Object.keys(SHARE_DIALOG_LABELS).sort()).toEqual([...SHARE_DIALOG_LOCALES].sort());
 		const keys = Object.keys(SHARE_DIALOG_LABELS.en).sort();
 		for (const labels of Object.values(SHARE_DIALOG_LABELS))
 			expect(Object.keys(labels).sort()).toEqual(keys);

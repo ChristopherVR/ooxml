@@ -15,6 +15,9 @@ describe('CJK UI font fallbacks', () => {
 			const rule = THEME_CSS.split('\n').find((line) => line.includes(`:root:lang(${lang})`));
 			expect(rule, lang).toContain(`--office-font: system-ui, -apple-system, "Segoe UI", `);
 			expect(rule, lang).toContain(faces);
+			// An editor's own display language counts too, not only the page's `lang`.
+			expect(rule, lang).toContain(`[locale|="${lang}"]`);
+			expect(rule, lang).toContain(`[data-office-language|="${lang}"]`);
 			expect(rule, lang).toMatch(/, sans-serif; \}$/u);
 		}
 	});

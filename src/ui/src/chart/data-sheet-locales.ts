@@ -62,10 +62,44 @@ const localized = {
 		'{series} 个系列 · {categories} 个类别',
 		'请输入数字',
 	],
+	ja: [
+		'データ',
+		'分類の追加',
+		'系列の追加',
+		'分類',
+		'系列',
+		'分類の削除',
+		'系列の削除',
+		'分類',
+		'系列 {number}',
+		'分類 {number}',
+		'{name} の値 {number}',
+		'{series} 系列 · {categories} 分類',
+		'数値を入力してください',
+	],
+	ko: [
+		'데이터',
+		'항목 추가',
+		'계열 추가',
+		'항목',
+		'계열',
+		'항목 제거',
+		'계열 제거',
+		'항목',
+		'계열 {number}',
+		'항목 {number}',
+		'{name} 값 {number}',
+		'계열 {series}개 · 항목 {categories}개',
+		'숫자를 입력하세요',
+	],
 } as const;
 /** Captions for the shared chart data sheet, independent of product dictionaries. */
 export function chartDataSheetLabels(locale: string): OfficeChartDataSheetLabels {
-	const normalized = normalizeLocale(locale, ['en', 'de', 'fr', 'es', 'zh-CN'] as const, 'en');
+	const normalized = normalizeLocale(
+		locale,
+		['en', 'de', 'fr', 'es', 'zh-CN', 'ja', 'ko'] as const,
+		'en',
+	);
 	if (normalized === 'en') return CHART_DATA_SHEET_ENGLISH;
 	return Object.fromEntries(
 		keys.map((key, index) => [key, localized[normalized][index] ?? CHART_DATA_SHEET_ENGLISH[key]]),

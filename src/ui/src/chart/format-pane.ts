@@ -183,7 +183,7 @@ export class OfficeUiChartFormatPane extends OfficeElement {
 		this.requestUpdate('translateLabel');
 	}
 	/**
-	 * The display locale of the pane's own captions (`en`, `fr`, `de`, `es`, `zh-CN`; any BCP 47
+	 * The display locale of the pane's own captions (`en`, `fr`, `de`, `es`, `zh-CN`, `ja`, `ko`; any BCP 47
 	 * tag maps onto them). `translateLabel` still wins where it knows a key.
 	 */
 	get locale(): string {

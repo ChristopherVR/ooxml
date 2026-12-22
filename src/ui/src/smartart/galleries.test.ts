@@ -1,5 +1,6 @@
 import { smartArtColorsGalleryState, smartArtStylesGalleryState } from './galleries';
 import { DIAGRAM_UI_STRINGS } from 'ooxml-core/diagram';
+import { DIAGRAM_UI_STRINGS_JA, DIAGRAM_UI_STRINGS_KO } from 'ooxml-core/i18n/japanese-korean';
 import { smartArtLayoutTileSvg } from './tiles';
 
 describe('SmartArt Design gallery state', () => {
@@ -71,8 +72,11 @@ describe('SmartArt Design gallery state', () => {
 	});
 
 	it('names every gallery title, section and entry in each translated locale', () => {
-		for (const locale of ['fr', 'de', 'es', 'zh-CN'] as const) {
-			const strings: Record<string, string> = DIAGRAM_UI_STRINGS[locale];
+		for (const strings of [
+			...(['fr', 'de', 'es', 'zh-CN'] as const).map((locale) => DIAGRAM_UI_STRINGS[locale]),
+			DIAGRAM_UI_STRINGS_JA,
+			DIAGRAM_UI_STRINGS_KO,
+		] as Record<string, string>[]) {
 			const t = (english: string) => strings[english] ?? `MISSING:${english}`;
 			for (const state of [
 				smartArtColorsGalleryState({}, undefined, t),

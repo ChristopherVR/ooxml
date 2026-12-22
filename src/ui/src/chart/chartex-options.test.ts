@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createChartExSpace, parseChartExSpace } from 'ooxml-core/chart';
+import { SUPPORTED_OFFICE_LOCALES } from 'ooxml-core/i18n';
 import { defineChartExOptions, type OfficeUiChartExOptions } from './chartex-options';
 import { chartDataSheetLabels } from './data-sheet-locales';
 import { CHART_EX_OPTIONS_STRINGS, chartExOptionsText } from './chartex-options-locales';
@@ -133,6 +134,9 @@ describe('shared ChartEx controls', () => {
 		expect(listener).not.toHaveBeenCalled();
 	});
 	it('defines every caption in each supported locale', () => {
+		expect(Object.keys(CHART_EX_OPTIONS_STRINGS).sort()).toEqual(
+			[...SUPPORTED_OFFICE_LOCALES].sort(),
+		);
 		for (const [locale, strings] of Object.entries(CHART_EX_OPTIONS_STRINGS)) {
 			expect(strings).toHaveLength(CHART_EX_OPTIONS_STRINGS.en.length);
 			expect(strings.every((s) => !!s.trim())).toBe(true);
@@ -146,7 +150,7 @@ it('keeps every data-sheet translation and interpolation placeholder', () => {
 	const english = chartDataSheetLabels('en');
 	const placeholders = (text: string) =>
 		[...text.matchAll(/\{\w+\}/g)].map((match) => match[0]).sort();
-	for (const locale of ['de', 'fr', 'es', 'zh-CN']) {
+	for (const locale of ['de', 'fr', 'es', 'zh-CN', 'ja', 'ko']) {
 		const labels = chartDataSheetLabels(locale);
 		expect(Object.keys(labels)).toEqual(Object.keys(english));
 		for (const key of Object.keys(english) as (keyof typeof english)[])

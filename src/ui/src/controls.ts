@@ -159,6 +159,7 @@ export { OfficeUiShareDialog, type OfficeShareStartEvent } from './dialog/share-
 export {
 	SHARE_DIALOG_LABELS,
 	SHARE_DIALOG_LOCALES,
+	loadShareDialogLabels,
 	shareDialogLabels,
 	type OfficeShareDialogLabels,
 	type ShareDialogLocale,
