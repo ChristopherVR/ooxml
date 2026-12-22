@@ -1,3 +1,4 @@
+export { setXfrmLength } from './xfrm-emu-resolution';
 export {
 	cloneTextStyle,
 	cloneShapeStyle,

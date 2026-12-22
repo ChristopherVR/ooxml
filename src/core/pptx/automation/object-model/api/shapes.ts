@@ -5,7 +5,7 @@ import {
 	createTableElement,
 	createTextElement,
 } from '../../../core/builders/sdk/ElementFactory';
-import { resolveXfrmEmu } from '../../../core/utils/xfrm-emu-resolution';
+import { resolveXfrmEmu, setXfrmLength } from '../../../core/utils/xfrm-emu-resolution';
 import type { PptxElement } from '../../../index';
 import { EMU_PER_PIXEL } from '../../../../units';
 import { pixelsToPoints, pointsToPixels } from '../../tools/point-units';
@@ -75,9 +75,7 @@ const length = (key: 'x' | 'y' | 'width' | 'height', min?: number): PropertyMemb
 			resolveXfrmEmu(element[key], element[`${key}Emu`], EMU_PER_PIXEL) / EMU_PER_PIXEL,
 		),
 	set: ({ element }, value) => {
-		element[key] = pointsToPixels(numberValue(value, min));
-		// A move within the same pixel would otherwise be saved as no move at all.
-		delete element[`${key}Emu`];
+		setXfrmLength(element, key, pointsToPixels(numberValue(value, min)));
 	},
 });
 

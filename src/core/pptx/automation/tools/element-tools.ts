@@ -19,6 +19,7 @@ import type {
 	TextSegment,
 } from '../../index';
 
+import { setXfrmLength } from '../../core/utils/xfrm-emu-resolution';
 import type { ToolContext, ToolResult } from '../types';
 import { validateSlideIndex, generateElementId } from './helpers';
 import { applyElementAltText, applyElementTitle } from './style-tools';
@@ -287,16 +288,16 @@ export function updateElement(
 	}
 
 	if (params.x !== undefined) {
-		el.x = params.x;
+		setXfrmLength(el, 'x', params.x);
 	}
 	if (params.y !== undefined) {
-		el.y = params.y;
+		setXfrmLength(el, 'y', params.y);
 	}
 	if (params.width !== undefined) {
-		el.width = params.width;
+		setXfrmLength(el, 'width', params.width);
 	}
 	if (params.height !== undefined) {
-		el.height = params.height;
+		setXfrmLength(el, 'height', params.height);
 	}
 	if (params.rotation !== undefined) {
 		el.rotation = params.rotation;
@@ -505,42 +506,42 @@ export function arrangeElements(
 			case 'left': {
 				const minX = Math.min(...targets.map((e) => e.x));
 				for (const t of targets) {
-					t.x = minX;
+					setXfrmLength(t, 'x', minX);
 				}
 				break;
 			}
 			case 'right': {
 				const maxRight = Math.max(...targets.map((e) => e.x + e.width));
 				for (const t of targets) {
-					t.x = maxRight - t.width;
+					setXfrmLength(t, 'x', maxRight - t.width);
 				}
 				break;
 			}
 			case 'top': {
 				const minY = Math.min(...targets.map((e) => e.y));
 				for (const t of targets) {
-					t.y = minY;
+					setXfrmLength(t, 'y', minY);
 				}
 				break;
 			}
 			case 'bottom': {
 				const maxBottom = Math.max(...targets.map((e) => e.y + e.height));
 				for (const t of targets) {
-					t.y = maxBottom - t.height;
+					setXfrmLength(t, 'y', maxBottom - t.height);
 				}
 				break;
 			}
 			case 'centerH': {
 				const avgCX = targets.reduce((s, e) => s + e.x + e.width / 2, 0) / targets.length;
 				for (const t of targets) {
-					t.x = avgCX - t.width / 2;
+					setXfrmLength(t, 'x', avgCX - t.width / 2);
 				}
 				break;
 			}
 			case 'centerV': {
 				const avgCY = targets.reduce((s, e) => s + e.y + e.height / 2, 0) / targets.length;
 				for (const t of targets) {
-					t.y = avgCY - t.height / 2;
+					setXfrmLength(t, 'y', avgCY - t.height / 2);
 				}
 				break;
 			}
@@ -854,16 +855,16 @@ export function batchUpdateElements(
 			continue;
 		}
 		if (params.x !== undefined) {
-			el.x = params.x;
+			setXfrmLength(el, 'x', params.x);
 		}
 		if (params.y !== undefined) {
-			el.y = params.y;
+			setXfrmLength(el, 'y', params.y);
 		}
 		if (params.width !== undefined) {
-			el.width = params.width;
+			setXfrmLength(el, 'width', params.width);
 		}
 		if (params.height !== undefined) {
-			el.height = params.height;
+			setXfrmLength(el, 'height', params.height);
 		}
 		if (params.rotation !== undefined) {
 			el.rotation = params.rotation;

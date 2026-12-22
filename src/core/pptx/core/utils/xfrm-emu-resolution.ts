@@ -42,6 +42,8 @@
  * @module xfrm-emu-resolution
  */
 
+import type { PptxElement } from '../types';
+
 /**
  * Resolve the EMU integer to write for one axis of a transform.
  *
@@ -79,11 +81,33 @@ export function resolveXfrmEmu(
  * `group-xfrm-preservation.ts` deciding whether a whole group's child space
  * can be preserved - have an unambiguous boolean instead of re-deriving it
  * from a value that could coincidentally match by other means.
+ *
+ * The pixel value a file is read with is whole. Any other one is a change, however small, unless it
+ * is the stored length itself.
  */
 export function isXfrmEmuUnchanged(
 	px: number,
 	storedEmu: number | undefined,
 	emuPerPx: number,
 ): boolean {
-	return storedEmu !== undefined && Math.round(storedEmu / emuPerPx) === Math.round(px);
+	return (
+		storedEmu !== undefined &&
+		(px === Math.round(storedEmu / emuPerPx) || Math.abs(px * emuPerPx - storedEmu) < 0.5)
+	);
+}
+
+/**
+ * Set a length that somebody asked for: written as it is, also when it is the whole pixel that the
+ * exact length of the file rounds to. A group keeps the lengths of the file, which its children are
+ * measured in (`group-xfrm-preservation.ts`).
+ */
+export function setXfrmLength(
+	element: PptxElement,
+	key: 'x' | 'y' | 'width' | 'height',
+	px: number,
+): void {
+	element[key] = px;
+	if (element.type !== 'group') {
+		delete element[`${key}Emu`];
+	}
 }

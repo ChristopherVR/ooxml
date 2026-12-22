@@ -149,6 +149,35 @@ describe('updateElement', () => {
 		expect(el?.y).toBe(75);
 	});
 
+	it('drops the exact length of the file for one that is asked for, in every tool that sets one', () => {
+		const exact = { xEmu: 953_000, yEmu: 953_000, widthEmu: 2_858_000, heightEmu: 572_000 };
+		const place = { x: 100, y: 100, width: 300, height: 60 };
+		const run = (tool: (c: ToolContext) => unknown) => {
+			const c = ctx();
+			const el = c.pptxData.slides[0].elements[0]!;
+			Object.assign(el, exact);
+			tool(c);
+			return el;
+		};
+		for (const el of [
+			run((c) => updateElement(c, { slideIndex: 0, elementId: 'el-0', ...place })),
+			run((c) => batchUpdateElements(c, { slideIndex: 0, elementIds: ['el-0'], ...place })),
+		]) {
+			expect(el).toMatchObject(place);
+			Object.keys(exact).forEach((key) => expect(el).not.toHaveProperty(key));
+		}
+		const aligned = run((c) =>
+			arrangeElements(c, {
+				slideIndex: 0,
+				action: 'align',
+				elementIds: ['el-0', 'el-1'],
+				alignment: 'left',
+			}),
+		);
+		expect(aligned).not.toHaveProperty('xEmu');
+		expect(aligned).toHaveProperty('yEmu');
+	});
+
 	it('updates text content', () => {
 		const c = ctx();
 		updateElement(c, {

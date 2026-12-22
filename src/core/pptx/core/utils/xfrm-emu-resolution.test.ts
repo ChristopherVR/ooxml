@@ -37,6 +37,12 @@ describe('resolveXfrmEmu', () => {
 		expect(resolveXfrmEmu(px, storedEmu, EMU_PER_PX)).toBe(storedEmu);
 	});
 
+	it('writes a move within one whole pixel', () => {
+		const storedEmu = 1524123; // 160.01px, shown as 160
+		expect(resolveXfrmEmu(160.3, storedEmu, EMU_PER_PX)).toBe(Math.round(160.3 * EMU_PER_PX));
+		expect(resolveXfrmEmu(storedEmu / EMU_PER_PX, storedEmu, EMU_PER_PX)).toBe(storedEmu);
+	});
+
 	it('handles zero pixel values', () => {
 		expect(resolveXfrmEmu(0, 0, EMU_PER_PX)).toBe(0);
 		expect(resolveXfrmEmu(0, undefined, EMU_PER_PX)).toBe(0);

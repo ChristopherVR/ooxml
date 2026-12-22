@@ -7,7 +7,7 @@
  * is consistent between the MCP server and the in-viewer assistant.
  */
 
-import { hasShapeProperties, hasTextProperties } from 'ooxml-core/pptx';
+import { hasShapeProperties, hasTextProperties, setXfrmLength } from 'ooxml-core/pptx';
 import type { PptxElement, PptxElementWithText, TextStyle } from 'ooxml-core/pptx';
 
 import { updateTextSegmentStyle } from '../../render/update-text-segment-style';
@@ -22,16 +22,16 @@ interface MutableShapeStyle {
 /** Apply geometry + style updates to one element in place. */
 export function applyElementUpdate(el: PptxElement, u: PptxAiElementUpdate): void {
 	if (u.x !== undefined) {
-		el.x = u.x;
+		setXfrmLength(el, 'x', u.x);
 	}
 	if (u.y !== undefined) {
-		el.y = u.y;
+		setXfrmLength(el, 'y', u.y);
 	}
 	if (u.width !== undefined) {
-		el.width = u.width;
+		setXfrmLength(el, 'width', u.width);
 	}
 	if (u.height !== undefined) {
-		el.height = u.height;
+		setXfrmLength(el, 'height', u.height);
 	}
 	if (u.rotation !== undefined) {
 		el.rotation = u.rotation;
