@@ -87,7 +87,7 @@ export interface MoveRepair {
 export function createMoveRepair(
 	doc: Doc,
 	manager: UndoManager,
-	factories: YjsFactories,
+	factories: YjsFactories | undefined,
 ): MoveRepair {
 	const ydoc = doc as unknown as YDocLike;
 	const slides = ydoc.getArray(YDOC_SLIDES_KEY);
@@ -148,8 +148,13 @@ export function createMoveRepair(
 		moved: MovedSlides,
 		before: Map<string, PptxSlide>,
 		maps: Map<string, Map<string, YMapLike>>,
-	): void => {
+		yjs: YjsFactories,
+		steps: ReadonlySet<string>,
+	): Set<string> => {
+		const repaired = new Set<string>();
 		const edits = roomEdits(ydoc, slides);
+		const counting = edits.steps();
+		const undone = new Set([...steps].filter((id) => !counting.has(id)));
 		dropRestoredCopies(slides, (id) => (moved.has(id) ? maps.get(id)?.get('') : undefined));
 		const entries = entriesOf(slides);
 		for (let i = entries.length - 1; i >= 0; i--) {
@@ -168,19 +173,25 @@ export function createMoveRepair(
 			if (JSON.stringify(room) === JSON.stringify(base)) {
 				continue;
 			}
-			const [kept] = rebaseSlides([base], [read(map, edits)], [room]);
+			// As the undo left it: with others' noted changes, without the ones it took back.
+			const [kept] = rebaseSlides([base], [read(map, roomEdits(ydoc, undefined, undone))], [room]);
 			if (kept) {
-				reconcileSlideYMap(map, kept, factories, assets, undefined, edits);
+				reconcileSlideYMap(map, kept, yjs, assets, undefined, edits);
+				repaired.add(id);
 			}
 		}
+		return repaired;
 	};
 
 	return {
 		step(run) {
+			const edits = roomEdits(ydoc, slides);
+			const steps = edits.steps();
 			const items = [...manager.undoStack, ...manager.redoStack];
 			const ids = new Set(items.flatMap((item) => [...(movedIn(item)?.keys() ?? [])]));
-			if (ids.size === 0) {
+			if (!factories || ids.size === 0) {
 				run();
+				doc.transact(() => edits.undone(slides, steps), MOVE_REPAIR_ORIGIN);
 				return;
 			}
 			const maps = indexMaps(slides);
@@ -208,10 +219,13 @@ export function createMoveRepair(
 				manager.off('stack-item-added', onAdded);
 			}
 			const moved = popped;
+			doc.transact(
+				() => edits.undone(slides, steps, moved && repair(moved, before, maps, factories, steps)),
+				MOVE_REPAIR_ORIGIN,
+			);
 			if (!moved) {
 				return;
 			}
-			doc.transact(() => repair(moved, before, maps), MOVE_REPAIR_ORIGIN);
 			// The opposite step starts from the repaired slides. Older steps keep the state they left:
 			// what others changed since then is still to be kept when they are undone.
 			const states = opposite && movedIn(opposite);

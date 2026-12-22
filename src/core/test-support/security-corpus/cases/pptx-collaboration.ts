@@ -1,12 +1,14 @@
 import * as Y from 'yjs';
 
 import type { PptxSlide } from '../../../pptx/core/types';
+import { reconcileSlidesInYDoc } from '../../../pptx/editor/render/collaboration-reconcile';
 import {
 	configureCollaborationMedia,
 	readSlidesFromYDoc,
 	writeSlidesToYDoc,
 	type YDocLike,
 	type YjsFactories,
+	YDOC_EDITS_KEY,
 	YDOC_MEDIA_KEY,
 } from '../../../pptx/editor/render/collaboration-sync';
 import type { SecurityCase } from '../case';
@@ -101,6 +103,38 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { data: null, path: null },
+	},
+	{
+		name: 'a flood of edit notes from a peer is read in bounded time and does not block later edits',
+		limits: { ms: 4_000, heapMb: 256 },
+		run() {
+			const doc = new Y.Doc();
+			const room = doc as unknown as YDocLike;
+			const text = 'x'.repeat(100_000);
+			const slide = (comment: string) => [
+				{ id: 's1', slideNumber: 1, elements: [], comments: [{ id: 'c', text: comment }] },
+			];
+			writeSlidesToYDoc(slide(text) as unknown as PptxSlide[], room, factories);
+			const notes = doc.getMap(YDOC_EDITS_KEY);
+			doc.transact(() => {
+				for (let index = 0; index < 5_000; index++) {
+					notes.set(`n${index}`, {
+						k: '["s1","","_cm"]',
+						n: index === 0 ? 999_999_999 : index,
+						p: [index % 7 === 0 ? 'gone' : `n${index - 1}`],
+						d: [20, 'x', 'yy'],
+						h: '',
+					});
+				}
+			});
+			for (let round = 0; round < 5; round++) {
+				readSlidesFromYDoc(room);
+			}
+			reconcileSlidesInYDoc(slide('later') as unknown as PptxSlide[], room, factories);
+			const [first] = readSlidesFromYDoc(room);
+			return { comment: first?.comments?.[0]?.text, isShort: notes.size <= 32 };
+		},
+		expected: { comment: 'later', isShort: true },
 	},
 	{
 		name: 'a file only this participant may read is not copied into the room for a peer',

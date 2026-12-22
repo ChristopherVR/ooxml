@@ -357,7 +357,7 @@ export const translations = {
 	'pptx.compatibility.embeddedFontNotEmbeddable':
 		'Una fuente no se incrustó porque su licencia no permite incrustarla en una presentación editable.',
 	'pptx.compatibility.collaborationEditDropped':
-		'Otra persona cambió la misma tabla o el mismo gráfico. No se pudo conservar el cambio que usted hizo.',
+		'Otra persona cambió el mismo elemento. No se pudo conservar el cambio que usted hizo.',
 	'pptx.compatibility.collaborationMediaUnreadable':
 		'No se pudo leer desde su ubicación de almacenamiento una imagen o un vídeo que compartió un colaborador, por lo que no se muestra.',
 	'pptx.compatibility.collaborationMediaWithheld':

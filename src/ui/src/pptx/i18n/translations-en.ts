@@ -4474,7 +4474,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.compatibility.embeddedFontNotEmbeddable':
 		'A font was not embedded because its licence does not allow embedding it in an editable presentation.',
 	'pptx.compatibility.collaborationEditDropped':
-		'A collaborator changed the same table or chart. Your change to it could not be kept.',
+		'A collaborator changed the same item. Your change to it could not be kept.',
 	'pptx.compatibility.collaborationMediaUnreadable':
 		'A picture or video a collaborator shared could not be read from where it is stored, so it is not shown.',
 	'pptx.compatibility.collaborationMediaWithheld':

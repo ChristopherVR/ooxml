@@ -36,21 +36,24 @@ export const REMOTE_MEDIA_WITHHELD = 'COLLABORATION_MEDIA_WITHHELD';
 /** Warning code for a file kept in the host's storage that this participant could not read. */
 export const REMOTE_MEDIA_UNREADABLE = 'COLLABORATION_MEDIA_UNREADABLE';
 
-/** Warning code for a change to a table or chart that a collaborator's change left no place for. */
+/** Warning code for a change that a collaborator's change to the same item left no place for. */
 export const REMOTE_EDIT_DROPPED = 'COLLABORATION_EDIT_DROPPED';
 
-/** The notice for it. `notice` tells it from the next one for the same table. */
+/**
+ * The notice for it, without an element for the slide's own notes and comments. `notice` tells it
+ * from the next one for the same item.
+ */
 export const droppedEditWarning = (
 	slideId: string,
-	elementId: string,
+	elementId: string | undefined,
 	notice: string,
 ): PptxCompatibilityWarning => ({
 	code: REMOTE_EDIT_DROPPED,
-	message: `A change to a table or chart was not kept (${notice}).`,
+	message: `A change was not kept (${notice}).`,
 	severity: 'warning',
-	scope: 'element',
+	scope: elementId === undefined ? 'slide' : 'element',
 	slideId,
-	elementId,
+	...(elementId !== undefined && { elementId }),
 });
 
 /** One value a peer sent that was left out of this client's deck. */

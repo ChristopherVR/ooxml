@@ -355,7 +355,7 @@ export const translations = {
 	'pptx.compatibility.embeddedFontNotEmbeddable':
 		'Eine Schriftart wurde nicht eingebettet, weil ihre Lizenz das Einbetten in eine bearbeitbare Präsentation nicht erlaubt.',
 	'pptx.compatibility.collaborationEditDropped':
-		'Dieselbe Tabelle oder dasselbe Diagramm wurde von einer anderen Person geändert. Ihre Änderung daran konnte nicht beibehalten werden.',
+		'Dasselbe Element wurde von einer anderen Person geändert. Ihre Änderung daran konnte nicht beibehalten werden.',
 	'pptx.compatibility.collaborationMediaUnreadable':
 		'Ein Bild oder Video, das ein Mitbearbeiter freigegeben hat, konnte nicht aus seinem Speicherort gelesen werden und wird daher nicht angezeigt.',
 	'pptx.compatibility.collaborationMediaWithheld':

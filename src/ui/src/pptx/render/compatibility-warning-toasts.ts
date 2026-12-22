@@ -216,7 +216,7 @@ interface SlideWarningsSource {
  * picture or media file a peer could not share because it is too large
  * (`COLLABORATION_MEDIA_WITHHELD`) or this participant could not read from the
  * host's storage (`COLLABORATION_MEDIA_UNREADABLE`), or for this person's own unshared change to a
- * table or chart that could not be kept (`COLLABORATION_EDIT_DROPPED`).
+ * table, chart, group, notes or comments that could not be kept (`COLLABORATION_EDIT_DROPPED`).
  * Returns a function to call with each newly adopted slide list: it gives the
  * toast to show when the list carries a rejection not reported before, and
  * `undefined` otherwise, so a dismissed toast only returns for new content.

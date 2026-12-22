@@ -4,7 +4,7 @@ import type { Doc, UndoManager } from 'yjs';
 import { YDOC_ASSETS_KEY } from '../collaboration-assets';
 import { LOCAL_SYNC_ORIGIN } from '../collaboration-reconcile';
 import type { YjsFactories } from '../collaboration-sync';
-import { YDOC_EDITS_KEY, YDOC_SLIDES_KEY } from '../collaboration-sync';
+import { YDOC_EDIT_STEPS_KEY, YDOC_SLIDES_KEY } from '../collaboration-sync';
 import { createMoveRepair } from './collaboration-history-moves';
 import type { PptxController } from './controller';
 import { createControllerStore } from './controller';
@@ -104,8 +104,10 @@ export function createCollaborationHistory(
 ): CollaborationHistory {
 	const slides = doc.getArray(YDOC_SLIDES_KEY);
 	let established = slides.length > 0;
+	// Not the notes of `pptx:edits`: others build on them, so an undo adds one of its own
+	// (`collaboration-history-moves.ts`).
 	const manager = new UndoManagerClass(
-		[slides, doc.getMap(YDOC_ASSETS_KEY), doc.getMap(YDOC_EDITS_KEY)],
+		[slides, doc.getMap(YDOC_ASSETS_KEY), doc.getMap(YDOC_EDIT_STEPS_KEY)],
 		{
 			trackedOrigins: new Set([localOrigin]),
 			captureTransaction: () => established,
@@ -115,8 +117,7 @@ export function createCollaborationHistory(
 		if (slides.length > 0) established = true;
 	};
 	doc.on('afterTransaction', establish);
-	const moves = factories && createMoveRepair(doc, manager, factories);
-	const step = (run: () => void): void => (moves ? moves.step(run) : run());
+	const { step, destroy } = createMoveRepair(doc, manager, factories);
 	const store = createControllerStore<CollaborationHistoryState>({
 		canUndo: false,
 		canRedo: false,
@@ -138,7 +139,7 @@ export function createCollaborationHistory(
 		clear: () => manager.clear(),
 		destroy: () => {
 			doc.off('afterTransaction', establish);
-			moves?.destroy();
+			destroy();
 			manager.destroy();
 		},
 	};

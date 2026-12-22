@@ -73,7 +73,7 @@ import { safeIdToken } from '../../../opc/part-name';
 import { shareModel } from '../../core/utils/shared-model';
 
 export * from './collaboration-assets';
-export { YDOC_EDITS_KEY } from './collaboration-edits';
+export { YDOC_EDIT_STEPS_KEY, YDOC_EDITS_KEY } from './collaboration-edits';
 export * from './collaboration-media';
 export * from './collaboration-package';
 export * from './collaboration-remote-values';
@@ -619,7 +619,7 @@ export function readSlideFromYMap(
 	const slideIssues: MediaValueIssue[] = [];
 	const lost: string[] = [];
 	const slideId = ymap.get('id') as string | undefined;
-	const lostOn: [elementId: string, note: string][] = [];
+	const lostOn: [elementId: string | undefined, note: string][] = [];
 	for (const key of SCALAR_SLIDE_KEYS) {
 		const v = ymap.get(key);
 		if (v !== undefined) {
@@ -640,6 +640,7 @@ export function readSlideFromYMap(
 			}
 		}
 	}
+	lostOn.push(...lost.map((note): [undefined, string] => [undefined, note]));
 	if (media) {
 		inboundFields(slide, SCALAR_SLIDE_KEYS, media, slideIssues);
 	}
@@ -668,7 +669,11 @@ export function readSlideFromYMap(
 		slide.warnings = [
 			...warnings,
 			...lostOn.map(([elementId, note]) =>
-				droppedEditWarning(String(slide.id), safeIdToken(elementId), note),
+				droppedEditWarning(
+					String(slide.id),
+					elementId === undefined ? undefined : safeIdToken(elementId),
+					note,
+				),
 			),
 		];
 	}

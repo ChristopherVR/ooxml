@@ -224,6 +224,192 @@ describe('two people change one value at the same moment', () => {
 	});
 });
 
+/** Applies the updates each person made and has not sent yet, one to another. */
+const send = (from: Y.Doc, to: Y.Doc): void =>
+	Y.applyUpdate(to, Y.encodeStateAsUpdate(from, Y.encodeStateVector(to)), 'remote');
+
+describe('a change made to a state that the kept value already holds', () => {
+	/**
+	 * A edits, B edits at the same moment and again once A's first edit arrived, and A, who has seen
+	 * nothing, builds on the first edit. Whoever has the higher client id has the kept text.
+	 */
+	const chained = (first: Edit, theirs: Edit, again: Edit, second: Edit): Page[] =>
+		[
+			[10, 11],
+			[11, 10],
+		].map(([mine, other]) => {
+			const [a, b] = room() as [Y.Doc, Y.Doc];
+			a.clientID = mine!;
+			b.clientID = other!;
+			edit(a, first);
+			edit(b, theirs);
+			send(a, b);
+			edit(b, again);
+			edit(a, second);
+			sync(a, b);
+			const seen = read(a);
+			expect(read(b)).toStrictEqual(seen);
+			// What the next write puts in the room is the same.
+			edit(b, (slides) => (slides[1]!.elements = [{ id: 'later', type: 'shape' }]));
+			sync(a, b);
+			expect(read(a)[0]).toStrictEqual(seen[0]);
+			return seen[0]!;
+		});
+
+	it('keeps notes letter by letter, each once', () => {
+		const pages = chained(
+			notes('Hello A'),
+			notes('B Hello'),
+			notes('B! Hello A'),
+			notes('Hello A2'),
+		);
+		expect(pages.map((slide) => slide.notes)).toStrictEqual(['B! Hello A2', 'B! Hello A2']);
+	});
+
+	it('keeps one row that was added and then filled', () => {
+		const pages = chained(
+			(slides) =>
+				slides[0]!.elements[0]!.tableData!.rows.push({ cells: [{ text: 'n' }, { text: '' }] }),
+			setCell(1, 1, 'theirs'),
+			setCell(2, 1, 'again'),
+			setCell(4, 1, 'filled'),
+		);
+		for (const slide of pages) {
+			expect(slide.elements[0]!.tableData!.rows).toHaveLength(5);
+			expect([1, 2, 4].map((row) => cell(slide, row, 1))).toStrictEqual([
+				'theirs',
+				'again',
+				'filled',
+			]);
+		}
+	});
+
+	it('keeps one category that was added and then given a value', () => {
+		const chartOf = ([slide]: Page[]) => slide!.elements[1]!.chartData!;
+		const pages = chained(
+			(slides) => {
+				chartOf(slides).categories.push('z');
+				chartOf(slides).series[0]!.values.push(0);
+			},
+			(slides) => (chartOf(slides).series[0]!.values[0] = 10),
+			(slides) => (chartOf(slides).series[0]!.values[1] = 20),
+			(slides) => (chartOf(slides).series[0]!.values[2] = 30),
+		);
+		for (const slide of pages) {
+			expect(chartOf([slide])).toMatchObject({
+				categories: ['x', 'y', 'z'],
+				series: [{ values: [10, 20, 30] }],
+			});
+		}
+	});
+
+	it('keeps one shape that was put into a group and then changed', () => {
+		const groupOf = ([slide]: Page[]): Shape[] => slide!.elements[2]!.children!;
+		const pages = chained(
+			(slides) => groupOf(slides).push({ id: 'k3', type: 'shape' }),
+			(slides) => (groupOf(slides)[0]!.altText = 'theirs'),
+			(slides) => (groupOf(slides)[1]!.altText = 'again'),
+			(slides) => (groupOf(slides)[2]!.altText = 'mine'),
+		);
+		for (const slide of pages) {
+			expect(groupOf([slide]).map((item) => [item.id, item.altText])).toStrictEqual([
+				['k1', 'theirs'],
+				['k2', 'again'],
+				['k3', 'mine'],
+			]);
+		}
+	});
+
+	it('takes in three open changes at once, and then a late one to two of them', () => {
+		const docs = room(5) as [Y.Doc, Y.Doc, Y.Doc, Y.Doc, Y.Doc];
+		const [a, b, c, d, e] = docs;
+		edit(a, setCell(1, 1, 'a'));
+		edit(b, setCell(2, 1, 'b'));
+		edit(c, setCell(3, 1, 'c'));
+		for (const from of [a, b, c]) {
+			send(from, d);
+		}
+		edit(d, setCell(0, 1, 'd'));
+		// E merged A and then C, one after the other.
+		send(a, e);
+		edit(e, setCell(1, 0, 'e'));
+		send(c, e);
+		edit(e, setCell(3, 0, 'e too'));
+		sync(...docs);
+		for (const doc of docs) {
+			const [slide] = read(doc);
+			expect([0, 1, 2, 3].map((row) => cell(slide!, row, 1))).toStrictEqual(['d', 'a', 'b', 'c']);
+			expect([1, 3].map((row) => cell(slide!, row, 0))).toStrictEqual(['e', 'e too']);
+			expect(slide!.warnings).toBeUndefined();
+		}
+	});
+
+	it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+		'keeps every word once in any order of delivery (%i)',
+		(seed) => {
+			let state = seed * 7919;
+			const random = (below: number): number => {
+				state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
+				return (state >>> 16) % below;
+			};
+			const docs = room(3);
+			const words: string[] = [];
+			for (let turn = 0; turn < 24; turn++) {
+				const at = random(3);
+				if (random(2) === 0) {
+					send(docs[(at + 1 + random(2)) % 3]!, docs[at]!);
+					continue;
+				}
+				const word = `w${words.length}x`;
+				words.push(word);
+				edit(docs[at]!, (slides) => {
+					const text = slides[0]!.notes ?? '';
+					notes(at === 0 ? `${word} ${text}` : `${text} ${word}`)(slides);
+					slides[0]!.elements[0]!.tableData!.rows.push({ cells: [{ text: word }, { text: word }] });
+					comment(word)(slides);
+				});
+			}
+			sync(...docs);
+			for (const doc of docs) {
+				const [slide] = read(doc);
+				expect(slide).toStrictEqual(read(docs[0]!)[0]);
+				for (const word of words) {
+					expect(slide!.notes!.split(word)).toHaveLength(2);
+					expect(
+						slide!.elements[0]!.tableData!.rows.filter((row) => row.cells[0]!.text === word),
+					).toHaveLength(1);
+					expect(slide!.comments!.filter(({ id }) => id === word)).toHaveLength(1);
+				}
+			}
+		},
+	);
+
+	it('merges more edits made offline than notes are kept with one of somebody else', () => {
+		for (const [mine, other] of [
+			[10, 11],
+			[11, 10],
+		] as const) {
+			const [a, b] = room() as [Y.Doc, Y.Doc];
+			a.clientID = mine;
+			b.clientID = other;
+			for (let index = 0; index < 40; index++) {
+				edit(a, setCell(1 + (index % 2), 1, `v${index}`));
+			}
+			edit(b, setCell(3, 1, 'theirs'));
+			sync(a, b);
+			for (const doc of [a, b]) {
+				const [slide] = read(doc);
+				expect([1, 2, 3].map((row) => cell(slide!, row, 1))).toStrictEqual([
+					'v38',
+					'v39',
+					'theirs',
+				]);
+				expect(slide!.warnings).toBeUndefined();
+			}
+		}
+	});
+});
+
 describe('changes that cannot be put together', () => {
 	const addColumn =
 		(name: string): Edit =>
@@ -251,6 +437,23 @@ describe('changes that cannot be put together', () => {
 		expect(read(a)[0]!.warnings).toBeUndefined();
 		expect(cell(read(b)[0]!, 0, 2)).toBe(winner);
 	});
+});
+
+it('tells about notes that could not be kept, on the slide', () => {
+	const [a] = room() as [Y.Doc];
+	edit(a, notes('Hello mine'));
+	// The state this page's note starts from is gone, so there is no telling what it changed.
+	const map = a.getMap<{ p: string[] }>(YDOC_EDITS_KEY);
+	const [id, note] = [...map.entries()][0]!;
+	map.set(id, { ...note, p: ['gone'] });
+	const slide = (a.getArray('pptx:slides') as Y.Array<Y.Map<string>>).get(0);
+	slide.set('_ns', JSON.stringify([{ text: 'Theirs', style: {} }]));
+	slide.set('notes', 'Theirs');
+	slide.delete('_ns~');
+	const [seen] = read(a);
+	expect(seen!.notes).toBe('Theirs');
+	expect(seen!.warnings).toMatchObject([{ code: REMOTE_EDIT_DROPPED, scope: 'slide' }]);
+	expect(seen!.warnings![0]!.elementId).toBeUndefined();
 });
 
 describe('editors that keep no notes', () => {
@@ -332,6 +535,19 @@ describe('the notes of a peer', () => {
 		expect(read(a)).toStrictEqual(deck());
 		edit(a, setCell(1, 1, 'mine'));
 		expect(cell(read(a)[0]!, 1, 1)).toBe('mine');
+	});
+
+	it('takes unusable ones out with the next edit, and still notes it', () => {
+		const [a, b] = room() as [Y.Doc, Y.Doc];
+		const map = a.getMap(YDOC_EDITS_KEY);
+		map.set('bad', { k: 7 });
+		map.set('last', { k: '["s1","t","_td"]', n: 1_000_000_000, p: ['x'], d: [0, '', ''], h: '' });
+		sync(a, b);
+		edit(a, setCell(1, 1, 'mine'));
+		edit(b, setCell(2, 1, 'theirs'));
+		sync(a, b);
+		expect(map.has('bad')).toBe(false);
+		expect([1, 2].map((row) => cell(read(a)[0]!, row, 1))).toStrictEqual(['mine', 'theirs']);
 	});
 
 	it('keeps the number of notes small', () => {

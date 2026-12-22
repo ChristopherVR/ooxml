@@ -244,6 +244,77 @@ describe('collaboration history', () => {
 			history.destroy();
 		});
 
+		type Commented = { id: string; text: string }[];
+		const say =
+			(id: string, text = id) =>
+			([slide]: Slides): void => {
+				const list = ((slide!.comments ?? []) as unknown as Commented).filter(
+					(item) => item.id !== id,
+				);
+				slide!.comments = [...list, { id, text }] as unknown as typeof slide.comments;
+			};
+		const said = (doc: Y.Doc): string[] =>
+			((readSlidesFromYDoc(doc)[0]!.comments ?? []) as unknown as Commented)
+				.map(({ id, text }) => `${id}:${text}`)
+				.sort();
+
+		it('undoes an edit that somebody else built on since, without a false notice', () => {
+			const { alice, bob, history, edit, sync } = pair();
+			edit(alice, say('first'));
+			history.stopCapturing();
+			edit(alice, say('second'));
+			sync();
+			edit(bob, say('theirs'));
+			sync();
+			history.undo();
+			sync();
+			for (const doc of [alice, bob]) {
+				expect(said(doc)).toStrictEqual(['first:first', 'theirs:theirs']);
+				expect(readSlidesFromYDoc(doc)[0]!.warnings).toBeUndefined();
+			}
+			history.redo();
+			sync();
+			for (const doc of [alice, bob]) {
+				expect(said(doc)).toStrictEqual(['first:first', 'second:second', 'theirs:theirs']);
+			}
+			history.destroy();
+		});
+
+		it('undoes and redoes an edit while theirs is still on its way', () => {
+			const { alice, bob, history, edit, sync } = pair();
+			edit(alice, say('mine'));
+			sync();
+			edit(bob, say('theirs'));
+			history.undo();
+			sync();
+			for (const doc of [alice, bob]) {
+				expect(said(doc)).toStrictEqual(['theirs:theirs']);
+			}
+			history.redo();
+			sync();
+			for (const doc of [alice, bob]) {
+				expect(said(doc)).toStrictEqual(['mine:mine', 'theirs:theirs']);
+			}
+			history.destroy();
+		});
+
+		it('undoes an edit made together with a move, and keeps their comment', () => {
+			const { alice, bob, history, edit, sync } = pair();
+			edit(alice, (slides) => {
+				say('mine')(slides);
+				slides[0]!.elements.reverse();
+			});
+			edit(bob, say('theirs'));
+			sync();
+			history.undo();
+			sync();
+			for (const doc of [alice, bob]) {
+				expect(said(doc)).toStrictEqual(['theirs:theirs']);
+				expect(readSlidesFromYDoc(doc)[0]!.elements.map(({ id }) => id)).toStrictEqual(['a', 'b']);
+			}
+			history.destroy();
+		});
+
 		it('undoes a comment written at the same moment as theirs, and only that', () => {
 			const { alice, bob, history, edit, sync } = pair();
 			const add =

@@ -358,7 +358,7 @@ export const translations = {
 	'pptx.compatibility.embeddedFontNotEmbeddable':
 		"Une police n'a pas été incorporée, car sa licence n'autorise pas son incorporation dans une présentation modifiable.",
 	'pptx.compatibility.collaborationEditDropped':
-		'Une autre personne a modifié le même tableau ou graphique. Votre modification n’a pas pu être conservée.',
+		'Une autre personne a modifié le même élément. Votre modification n’a pas pu être conservée.',
 	'pptx.compatibility.collaborationMediaUnreadable':
 		"Une image ou une vidéo partagée par un collaborateur n'a pas pu être lue depuis son emplacement de stockage ; elle n'est donc pas affichée.",
 	'pptx.compatibility.collaborationMediaWithheld':

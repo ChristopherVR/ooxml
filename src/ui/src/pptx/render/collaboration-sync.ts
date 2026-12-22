@@ -27,6 +27,7 @@ export {
 	readSlideFromYMap,
 	writeSlidesToYDoc,
 	readSlidesFromYDoc,
+	YDOC_EDIT_STEPS_KEY,
 	YDOC_EDITS_KEY,
 	observeYDocSlides,
 	collaborationMedia,
