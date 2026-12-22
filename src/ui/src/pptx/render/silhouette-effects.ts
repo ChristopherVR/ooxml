@@ -25,8 +25,10 @@
  * grow diagonal edges by 1.41x) and blurred with deviation `rad / 6`.
  *
  * Only shapes whose other paint stays out of the way qualify: the container's
- * `box-shadow` must carry nothing else (no inner shadow, no line shadow, no 3-D
- * bevel) and the fill must be one the overlay can paint (a solid colour or none).
+ * `box-shadow` and background must carry no 3-D paint (a bevel, extrusion, material
+ * or light), and the fill must be one that can move to the overlay or the fill layer.
+ * The shadow and glow of the line itself are not drawn on a clipped shape: its
+ * clip-path always cut them off, and drawn on the box they would follow the box.
  *
  * @module render/silhouette-effects
  */
@@ -44,6 +46,7 @@ import { resolveBaseShapeGeometry } from './shape-geometry-base';
 import { silhouetteMorphFor } from './silhouette-morph-registry';
 import { getSubpathGeometry } from './subpath-geometry';
 import { svgIdToken } from './svg-id';
+import { getComputed3dStyle } from './visual-3d';
 
 export {
 	buildSilhouetteFilterMarkup,
@@ -95,6 +98,27 @@ function isLayerFillMode(style: ShapeStyle | undefined): boolean {
 	return mode === 'gradient' || mode === 'pattern' || mode === 'image';
 }
 
+/**
+ * Whether the 3-D settings of a shape draw anything. Many shapes carry a front camera, which
+ * draws nothing.
+ */
+function paints3d(element: PptxElement): boolean {
+	const style = getComputed3dStyle(element);
+	return (
+		style !== undefined &&
+		[
+			style.transform,
+			style.perspective,
+			style.extrusionBoxShadow,
+			style.boxShadow,
+			style.background,
+			style.backgroundImage,
+			style.filter,
+			style.opacity,
+		].some((paint) => paint !== undefined)
+	);
+}
+
 /** The effect parameters of a shape that paints them as a silhouette, or `undefined`. */
 export function getSilhouetteEffectParams(
 	element: PptxElement,
@@ -114,7 +138,7 @@ export function getSilhouetteEffectParams(
 	}
 	// Anything else that rides on the container's box-shadow would draw across
 	// the whole box once the clip is gone.
-	if (style.lineShadowColor || style.lineGlowColor || style.shape3d || style.scene3d) {
+	if (paints3d(element)) {
 		return undefined;
 	}
 	const layerFill = isLayerFillMode(style);
@@ -122,6 +146,9 @@ export function getSilhouetteEffectParams(
 		return undefined;
 	}
 	const geometry = resolveBaseShapeGeometry(element);
+	if ((style.lineShadowColor || style.lineGlowColor) && geometry.kind !== 'clipPath') {
+		return undefined;
+	}
 	// A gradient, pattern or picture fill moves to a clipped child layer, which
 	// only a clipped shape needs; the others keep their box-shadow.
 	if (layerFill && geometry.kind !== 'clipPath') {

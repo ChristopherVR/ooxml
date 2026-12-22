@@ -89,8 +89,30 @@ describe('silhouette effects', () => {
 		expect(buildSubpathFillOverlay(el)).toBeUndefined();
 	});
 
-	it('keeps the old paint when other effects share the box-shadow', () => {
-		expect(usesSilhouetteEffects(shape('triangle', { lineShadowColor: '#000000' }))).toBe(false);
+	it('keeps the shadow of a clipped shape whose line has effects of its own', () => {
+		const line = {
+			lineShadowColor: '#000000',
+			lineShadowBlur: 4,
+			lineGlowColor: '#FF0000',
+			lineGlowRadius: 6,
+		};
+		const triangle = shape('triangle', line);
+		expect(usesSilhouetteEffects(triangle)).toBe(true);
+		const fx = getComputedEffectStyle(triangle);
+		expect(fx.boxShadow).toBeUndefined();
+		expect(fx.filter).toBe('url(#shape-fx-sp1)');
+		// A hollow rectangle has no clip: its line effects stay on the box as before.
+		expect(usesSilhouetteEffects(shape('rect', { fillMode: 'none', ...line }))).toBe(false);
+	});
+
+	it('looks past 3-D settings that draw nothing, and keeps the old paint for a bevel', () => {
+		const camera = { scene3d: { cameraPreset: 'orthographicFront' } };
+		expect(usesSilhouetteEffects(shape('triangle', camera))).toBe(true);
+		const bevel = { shape3d: { bevelTopType: 'circle', bevelTopWidth: 63500 } };
+		expect(usesSilhouetteEffects(shape('triangle', { ...camera, ...bevel }))).toBe(false);
+	});
+
+	it('moves a gradient fill to its own layer', () => {
 		expect(usesSilhouetteEffects(shape('triangle', { fillMode: 'gradient' }))).toBe(true);
 	});
 

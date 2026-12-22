@@ -820,7 +820,7 @@ export function getSoftEdgeFilterId(elementId: string): string {
  * Build the soft-edge `<filter>` markup that feathers only the shape's alpha
  * edge, leaving the interior fill/text sharp. It erodes `SourceAlpha` inward
  * (matching PowerPoint's own soft-edge distance, see
- * {@link SOFT_EDGE_ERODE_FACTOR}), blurs that eroded alpha, and composites
+ * `SOFT_EDGE_ERODE_FACTOR`), blurs that eroded alpha, and composites
  * the original `SourceGraphic` back *into* the result (`operator="in"`), so
  * the boundary fades from transparent (at the authored edge) to opaque
  * (further inward) while interior pixels keep full opacity and no blur.
@@ -1050,7 +1050,11 @@ export function getComputedEffectStyle(
 	// The line-level shadow (`a:ln/a:effectLst/a:outerShdw`) is part of the same
 	// box-shadow channel. Only React applied it to a shape container; folding it
 	// in here is what carries it to the other four bindings.
-	const lineShadow = paintsLineEffectsItself ? undefined : getLineShadowCss(style);
+	// A silhouette shape has lost the clip that used to cut both line effects off its box.
+	const paintsNoLineEffects =
+		paintsLineEffectsItself ||
+		(silhouette !== undefined && Boolean(style.lineShadowColor || style.lineGlowColor));
+	const lineShadow = paintsNoLineEffects ? undefined : getLineShadowCss(style);
 	const shadowParts = [boxShadow, lineShadow].filter(
 		(part): part is string => part !== undefined && part !== '',
 	);
@@ -1063,7 +1067,7 @@ export function getComputedEffectStyle(
 		!shadowsCompositePixels && (options.includeGlowBoxShadow !== false || silhouette !== undefined);
 	const filter = getEffectFilterCss(style, element.id, { glow: !glowInBoxShadow });
 	// As above for `a:ln/a:effectLst/a:glow`, which is a `drop-shadow` filter.
-	const lineGlow = paintsLineEffectsItself ? undefined : getLineGlowFilterCss(style);
+	const lineGlow = paintsNoLineEffects ? undefined : getLineGlowFilterCss(style);
 	const filterParts = [silhouette?.cssReference, compositeShadow, filter, lineGlow].filter(
 		(part): part is string => part !== undefined && part !== '',
 	);
