@@ -394,6 +394,8 @@
    editing surface (see print-layout.ts / print-layout-view.ts). */
 
 /* Review > Hide Ink: a view setting, so the drawings stay in the document and on paper. */
-.dve-canvas[data-hide-ink] :is([data-docx-ink], .dve-print-page [data-ink]) {
-	visibility: hidden;
+@media screen {
+	.dve-canvas[data-hide-ink] :is([data-docx-ink], .dve-print-page [data-ink]) {
+		visibility: hidden;
+	}
 }
