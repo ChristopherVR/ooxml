@@ -146,11 +146,14 @@ export async function importSlidePackage(
 	const ownNotesMaster = [...destinationRels.values()].find(
 		({ type, mode }) => type.endsWith('/notesMaster') && mode !== 'External',
 	);
-	if (ownNotesMaster) {
-		const target = resolvePartPath(presentationPath, ownNotesMaster.target);
-		for (const [part, type] of masterParts)
-			if (type === 'notesMaster' && zip.file(target)) copies.set(part, target);
-	}
+	const ownTarget = ownNotesMaster && resolvePartPath(presentationPath, ownNotesMaster.target);
+	const listedNotesMaster = ownTarget && zip.file(ownTarget) ? ownTarget : undefined;
+	// Also for one that the source's presentation part does not list.
+	const notesMasterHere = (part: string): string | undefined =>
+		[...masterParts]
+			.filter(([other, type]) => type === 'notesMaster' && other !== part)
+			.map(([other]) => copies.get(other))
+			.find((copy) => copy !== undefined) ?? listedNotesMaster;
 	for (const path of selected) {
 		await clonePartGraph({
 			zip,
@@ -166,7 +169,7 @@ export async function importSlidePackage(
 				if (/comment/iu.test(type)) throw new Error('Cross-deck comments are not supported');
 				if (type === 'slide' && !selectedSet.has(part))
 					throw new Error('An imported slide links to a slide outside the selected set');
-				return true;
+				return (type === 'notesMaster' && notesMasterHere(part)) || true;
 			},
 		});
 	}

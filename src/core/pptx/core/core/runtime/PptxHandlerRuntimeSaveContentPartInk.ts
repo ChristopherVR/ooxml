@@ -76,7 +76,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		} else {
 			ctx.saveSession.activateInkPath(inkPath);
 		}
-		relationshipId ??= ctx.slideRelationshipRegistry.nextRelationshipId();
+		relationshipId = ctx.slideRelationshipRegistry.ownRelationshipId(
+			relationshipId,
+			CUSTOM_XML_RELATIONSHIP_TYPE,
+		);
 		ctx.slideRelationshipRegistry.upsertRelationship(
 			relationshipId,
 			CUSTOM_XML_RELATIONSHIP_TYPE,

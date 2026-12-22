@@ -85,4 +85,12 @@ describe('the media part a model value may write', () => {
 		expect(media.use(path, SLIDE, data('first'))).toBe('keep');
 		expect(media.use(path, SLIDE, data('second'))).toBeUndefined();
 	});
+
+	it('writes a part of the slide once, so an equal third object gets its own bytes', async () => {
+		const path = 'ppt/media/own.png';
+		const { media } = await parts(picture(path, 'first'), picture(path, 'second'));
+		expect(media.use(path, SLIDE, data('first'))).toBe('write');
+		expect(media.use(path, SLIDE, data('second'))).toBeUndefined();
+		expect(media.use(path, SLIDE, data('first'))).toBe('keep');
+	});
 });

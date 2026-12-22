@@ -68,4 +68,19 @@ describe('pptxSlideRelationshipRegistry', () => {
 		registry.resolveHyperlinkRelationshipId('../slides/slide2.xml');
 		expect(at(relationships, 0)['@_TargetMode']).toBeUndefined();
 	});
+
+	it('keeps an id for its own kind of relationship and gives another kind a new one', () => {
+		const base = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+		const relationships: XmlObject[] = [
+			{ '@_Id': 'rId1', '@_Type': `${base}/slideLayout`, '@_Target': '../slideLayouts/a.xml' },
+			{ '@_Id': 'rId2', '@_Type': `${base}/video`, '@_Target': '../media/a.mp4' },
+		];
+		const registry = new PptxSlideRelationshipRegistry({ relationships });
+		expect(registry.ownRelationshipId('rId1', `${base}/image`)).toBe('rId3');
+		const media = 'http://schemas.microsoft.com/office/2007/relationships/media';
+		expect(registry.ownRelationshipId('rId2', media)).toBe('rId2');
+		expect(registry.ownRelationshipId('rId5', `${base}/image`)).toBe('rId5');
+		registry.upsertRelationship('rId4', `${base}/image`, '../media/a.png');
+		expect(registry.ownRelationshipId(undefined, `${base}/image`)).toBe('rId5');
+	});
 });

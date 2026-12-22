@@ -193,4 +193,38 @@ describe('a part name in the model', () => {
 			expect(names.filter((name) => /^ppt\/media\/[^/]+$/u.test(name))).toHaveLength(1);
 		},
 	);
+
+	it.each([
+		[
+			'ink',
+			{ type: 'contentPart', inkStrokes: [{ path: 'M 0 0 L 9 9', color: '#000000', width: 1 }] },
+			{ '@_r:id': 'rId1' },
+		],
+		[
+			'a video',
+			{ type: 'media', mediaType: 'video', mediaData: VIDEO },
+			{ 'p:nvPicPr': { 'p:nvPr': { 'a:videoFile': { '@_r:link': 'rId1' } } }, 'p:blipFill': {} },
+		],
+		[
+			'a model',
+			{ type: 'model3d', modelData: 'data:model/gltf-binary;base64,Z2xURg==', posterImage: PNG },
+			{ 'p16:model3Drel': { '@_r:id': 'rId1' }, 'p16:posterImage': { '@_r:embed': 'rId1' } },
+		],
+		[
+			'a zoom',
+			{ type: 'zoom', zoomType: 'slide', targetSlideIndex: 1, imageData: PNG },
+			{
+				'pslz:sldZmObj': {
+					'pslz:zmPr': { 'p166:blipFill': { 'a:blip': { '@_r:embed': 'rId1' } } },
+				},
+			},
+		],
+	])('leaves the layout of the slide alone when %s names its relationship', async (_n, el, raw) => {
+		const { handler, slides } = await deck();
+		const layouts = /Type="[^"]*\/slideLayout"/gu;
+		slides[0]!.elements.push({ id: 'new', ...box, ...el, rawXml: raw } as unknown as PptxElement);
+		const rels = await text(await handler.save(slides), 'ppt/slides/_rels/slide1.xml.rels');
+		expect(rels!.match(layouts)).toHaveLength(1);
+		expect(rels).toMatch(/Id="rId1"[^>]*slideLayout|slideLayout[^>]*Id="rId1"/u);
+	});
 });

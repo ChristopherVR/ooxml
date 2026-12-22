@@ -52,8 +52,11 @@ export interface ClonePartGraphOptions {
 	copies?: Map<string, string>;
 	sourcePart: string;
 	targetPart: string;
-	/** Return false for shared infrastructure or references to other document parts. */
-	shouldClone: (relationship: Relationship, targetPart: string) => boolean;
+	/**
+	 * Return false for shared infrastructure or references to other document parts, or the part of
+	 * `zip` that stands in for the target.
+	 */
+	shouldClone: (relationship: Relationship, targetPart: string) => boolean | string;
 }
 
 /**
@@ -84,7 +87,11 @@ export async function clonePartGraph(options: ClonePartGraphOptions): Promise<Ma
 			if (relationship.mode === 'External') continue;
 			const originalTarget = resolvePartPath(source, relationship.target);
 			let newTarget = copies.get(originalTarget);
-			if (!newTarget && shouldClone(relationship, originalTarget)) {
+			const clone = !newTarget && shouldClone(relationship, originalTarget);
+			if (typeof clone === 'string') {
+				newTarget = clone;
+				copies.set(originalTarget, clone);
+			} else if (clone) {
 				const file = sourceZip.file(originalTarget);
 				if (!file) throw new Error(`Cannot clone missing package part: ${originalTarget}`);
 				newTarget = allocate(originalTarget);

@@ -2,7 +2,8 @@ import { XmlObject, PptxSlide, PptxElement } from '../../types';
 import { buildGuideListExtension, P14_GUIDE_URI, P15_GUIDE_URI } from '../../utils/guide-utils';
 import { safeResolveZipPath } from '../../utils/safe-path';
 import { xmlPath } from '../../utils/xml-access';
-import { noteRemovedTemplateShape } from './template-sp-tree-order';
+import { shapeTreeTagOf } from './added-template-shapes';
+import { noteRemovedTemplateShape, replaceTemplateShapePosition } from './template-sp-tree-order';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveMediaTimingWrite';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -225,7 +226,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const part = hostSlideId && slide.id;
 		const added = this.addedTemplateShapes;
 		if (!part || !(this.templateElementBaselines.isAdded(el) || added.has(part, el.id)))
-			return this.ensureTemplateShapeAttached(tree, el.type, shape);
+			return this.ensureTemplateShapeAttached(tree, el, shape, part);
 		const tag = this.getTreeBucketKeyForElementType(el.type);
 		added.attach(shape, { part, id: el.id, slide: hostSlideId, tree, tag });
 		return shape;
@@ -275,21 +276,31 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		return leftName === rightName;
 	}
 
+	/**
+	 * Put `shape` where the layout or master has the shape of `el`. A picture that was given another
+	 * image is written as a new node, which takes the old one's place.
+	 */
 	protected ensureTemplateShapeAttached(
 		spTree: XmlObject,
-		elementType: PptxElement['type'],
+		el: PptxElement,
 		shape: XmlObject,
+		part?: string,
 	): XmlObject {
-		const key = this.getTreeBucketKeyForElementType(elementType);
-		const existingBucket = this.ensureArray(spTree[key]) as XmlObject[];
-		for (const candidate of existingBucket) {
-			if (candidate === shape || this.isSameShapeIdentity(key, candidate, shape)) {
-				return candidate;
-			}
+		const key = shapeTreeTagOf(shape) ?? this.getTreeBucketKeyForElementType(el.type);
+		const siblings = this.ensureArray(spTree[key]) as XmlObject[];
+		if (siblings.includes(shape)) return shape;
+		let at = siblings.indexOf(el.rawXml as XmlObject);
+		if (at < 0) at = siblings.findIndex((node) => this.isSameShapeIdentity(key, node, shape));
+		const replaced = siblings[at];
+		if (replaced) {
+			const block = this.alternateContentBlockByRawXml.get(replaced);
+			if (block) this.alternateContentBlockByRawXml.set(shape, block);
+			if (part) replaceTemplateShapePosition(this, part, replaced, shape);
+			siblings[at] = shape;
+		} else {
+			siblings.push(shape);
 		}
-
-		existingBucket.push(shape);
-		spTree[key] = existingBucket;
+		spTree[key] = siblings;
 		return shape;
 	}
 }

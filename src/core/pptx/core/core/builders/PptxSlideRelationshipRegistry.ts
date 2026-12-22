@@ -46,6 +46,15 @@ export function isInternalSlideTarget(target: string): boolean {
 	return /^(?:\.\/|\.\.\/slides\/)?slide\d+\.xml$/iu.test(target.trim());
 }
 
+/** What a relationship is for. A sound or video can have any of three types, ink one of two. */
+function kindOf(type: unknown): string {
+	const name = String(type ?? '')
+		.replace(/^.*\//u, '')
+		.toLowerCase();
+	if (/^(?:audio|video|media)$/u.test(name)) return 'media';
+	return /^(?:customxml|ink(?:xml)?)$/u.test(name) ? 'ink' : name;
+}
+
 export interface PptxSlideCommentRelationshipInfo {
 	relationshipId: string;
 	target: string;
@@ -58,6 +67,7 @@ export interface PptxSlideRelationshipRegistryOptions {
 
 export interface IPptxSlideRelationshipRegistry {
 	nextRelationshipId(): string;
+	ownRelationshipId(relationshipId: string | undefined, relationshipType: string): string;
 	upsertRelationship(
 		relationshipId: string,
 		relationshipType: string,
@@ -106,6 +116,18 @@ export class PptxSlideRelationshipRegistry implements IPptxSlideRelationshipRegi
 		return relationshipId;
 	}
 
+	/**
+	 * `relationshipId` for a relationship of this type, or a new id when there is none or when that
+	 * id belongs to a relationship of another kind, such as the slide's layout.
+	 */
+	public ownRelationshipId(relationshipId: string | undefined, relationshipType: string): string {
+		if (!relationshipId) return this.nextRelationshipId();
+		const existing = this.relationships.find((entry) => entry?.['@_Id'] === relationshipId);
+		return !existing || kindOf(existing['@_Type']) === kindOf(relationshipType)
+			? relationshipId
+			: this.nextRelationshipId();
+	}
+
 	public upsertRelationship(
 		relationshipId: string,
 		relationshipType: string,
@@ -135,6 +157,7 @@ export class PptxSlideRelationshipRegistry implements IPptxSlideRelationshipRegi
 			relationship['@_TargetMode'] = targetMode;
 		}
 		this.relationships.push(relationship);
+		this.usedRelationshipIds.add(relationshipId);
 	}
 
 	/**

@@ -142,7 +142,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!imagePath) {
 			return relationshipId;
 		}
-		relationshipId ??= ctx.slideRelationshipRegistry.nextRelationshipId();
+		relationshipId = ctx.slideRelationshipRegistry.ownRelationshipId(
+			relationshipId,
+			ctx.slideImageRelationshipType,
+		);
 		ctx.slideRelationshipRegistry.upsertRelationship(
 			relationshipId,
 			ctx.slideImageRelationshipType,

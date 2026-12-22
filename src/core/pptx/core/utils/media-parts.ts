@@ -110,6 +110,8 @@ export class MediaParts {
 	use(path: string | undefined, source: string, data: string): 'write' | 'keep' | undefined {
 		if (path === undefined) return undefined;
 		if (this.same.get(path)?.has(data)) return 'keep';
+		// Another object of this save has the part, with other bytes.
+		if (this.same.has(path)) return undefined;
 		if (!this.mayWrite(path, source)) return undefined;
 		// The next object with this part and these bytes shares it.
 		this.remember(path, data);

@@ -93,6 +93,18 @@ export function rememberTemplateSpTreePositions(
 	byPart.set(partPath, positions);
 }
 
+/** `next` takes the place that `previous` had in a rebuilt part. */
+export function replaceTemplateShapePosition(
+	runtime: object,
+	partPath: string,
+	previous: XmlObject,
+	next: XmlObject,
+): void {
+	const positions = positionsByRuntime.get(runtime)?.get(partPath);
+	const position = positions?.get(previous);
+	if (position !== undefined) positions!.set(next, position);
+}
+
 /** Shapes taken out of a part since its XML was last written, in the order they went. */
 const removedByRuntime = new WeakMap<object, Map<string, Array<{ tag: string; index: number }>>>();
 

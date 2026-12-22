@@ -37,6 +37,10 @@ const TAG_BY_NON_VISUAL = [
 	['p:nvGraphicFramePr', 'p:graphicFrame'],
 ] as const;
 
+/** The tag of a written shape: a picture can be a `p:sp` with a picture fill. */
+export const shapeTreeTagOf = (shape: XmlObject): string | undefined =>
+	TAG_BY_NON_VISUAL.find(([key]) => key in shape)?.[1];
+
 const nodesOf = (tree: XmlObject, tag: string): XmlObject[] => {
 	const value = tree[tag];
 	return (Array.isArray(value) ? [...value] : value ? [value] : []) as XmlObject[];
@@ -83,7 +87,7 @@ export class AddedTemplateShapes {
 
 	/** Put the written `shape` in the part, in the place of the node the shape had there. */
 	attach(shape: XmlObject, { part, id, slide, tree, tag: fallback }: AddedShapeTarget): void {
-		const tag = TAG_BY_NON_VISUAL.find(([key]) => key in shape)?.[1] ?? fallback;
+		const tag = shapeTreeTagOf(shape) ?? fallback;
 		let added = this.find(part, id);
 		if (!added) {
 			added = {

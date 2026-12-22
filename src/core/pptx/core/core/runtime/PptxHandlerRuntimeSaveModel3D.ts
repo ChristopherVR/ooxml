@@ -45,7 +45,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!modelPath) {
 			return shape;
 		}
-		modelRelationshipId ??= ctx.slideRelationshipRegistry.nextRelationshipId();
+		modelRelationshipId = ctx.slideRelationshipRegistry.ownRelationshipId(
+			modelRelationshipId,
+			MODEL3D_REL,
+		);
 		ctx.slideRelationshipRegistry.upsertRelationship(
 			modelRelationshipId,
 			MODEL3D_REL,
@@ -145,7 +148,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			imagePath = el.posterImage;
 		}
 		if (imagePath) {
-			relationshipId ??= ctx.slideRelationshipRegistry.nextRelationshipId();
+			relationshipId = ctx.slideRelationshipRegistry.ownRelationshipId(
+				relationshipId,
+				ctx.slideImageRelationshipType,
+			);
 			ctx.slideRelationshipRegistry.upsertRelationship(
 				relationshipId,
 				ctx.slideImageRelationshipType,

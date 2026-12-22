@@ -571,9 +571,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				}
 				if (use !== 'keep') this.zip.file(targetMediaPath, parsedMedia.bytes);
 				const relationshipTarget = targetMediaPath.replace(/^ppt\//u, '../');
-				if (!mediaRelationshipId) {
-					mediaRelationshipId = ctx.slideRelationshipRegistry.nextRelationshipId();
-				}
+				mediaRelationshipId = ctx.slideRelationshipRegistry.ownRelationshipId(
+					mediaRelationshipId,
+					relTypes.media,
+				);
 				// The new picture also gets a separate DrawingML video/audio
 				// relationship for its legacy r:link, created below.
 				ctx.slideRelationshipRegistry.upsertRelationship(
