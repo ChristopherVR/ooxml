@@ -4,7 +4,7 @@
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadDocx, type Block, type GlossaryEntry } from 'ooxml-core/docx';
-import { chooseListItem } from 'ooxml-core/docx/ui';
+import { chooseListItem, commentIdsFromNode } from 'ooxml-core/docx/ui';
 import { undo } from 'prosemirror-history';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -241,6 +241,139 @@ describe('ranges around what a control command replaces', () => {
 	});
 });
 
+describe('comments and editable ranges around what a control command replaces', () => {
+	/** The text with a comment, and the text people may edit, by paragraph. */
+	function around(editor: DocxEditorElement) {
+		const commented: string[] = [];
+		const open: string[] = [];
+		viewOf(editor).state.doc.descendants((node) => {
+			if (!node.isTextblock) return true;
+			let text = '';
+			node.forEach((child) => {
+				if (commentIdsFromNode(child).includes('3')) text += child.text ?? '*';
+			});
+			if (text) commented.push(text);
+			for (const { from, to } of (node.attrs.permissions ?? []) as { from: number; to: number }[])
+				if (to > from) open.push(node.textBetween(from, to, '', '*'));
+			return false;
+		});
+		return { commented, open };
+	}
+	const insertHere = (value: 'checkbox' | 'picture' | 'repeatingSection') => ({
+		type: 'insertContentControl' as const,
+		value,
+	});
+	const prompt = p(editable(sdt(9, '<w:showingPlcHdr/>', run('Prompt'))));
+	const row = (cell: string) =>
+		`<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr>${cell}</w:tr></w:tbl>`;
+	const galleryAround = (content: string) =>
+		sdt(7, '<w:docPartList><w:docPartGallery w:val="Quick Parts"/></w:docPartList>', content);
+	const items = sdt(
+		1,
+		'<w15:repeatingSection/>',
+		sdt(2, '<w15:repeatingSectionItem/>', p(editable(run('Pick')))) + item(3, 'Two'),
+	);
+	const cases: [
+		name: string,
+		body: string,
+		run: (editor: DocxEditorElement) => unknown,
+		expected: string[],
+		start?: string,
+	][] = [
+		[
+			'a list entry',
+			p(
+				editable(
+					sdt(
+						9,
+						'<w:dropDownList><w:listItem w:displayText="Two" w:value="2"/></w:dropDownList>',
+						run('Pick'),
+					),
+				),
+			),
+			(editor) => {
+				const view = viewOf(editor);
+				view.dispatch(chooseListItem(view.state, '9', 0)!);
+			},
+			['Two'],
+		],
+		[
+			'a check box over a prompt',
+			prompt,
+			(e) => act(e, insertHere('checkbox')),
+			['\u2610'],
+			'Prompt',
+		],
+		['a picture over a prompt', prompt, (e) => act(e, insertHere('picture')), ['*'], 'Prompt'],
+		['an item added', items, (e) => act(e, { type: 'repeatingItem', key: 'after' }), ['Pick']],
+		[
+			'an item deleted beside it',
+			items,
+			(e) => {
+				select(viewOf(e), 'Two');
+				return act(e, { type: 'repeatingItem', key: 'delete' });
+			},
+			['Pick'],
+		],
+		[
+			'a section',
+			p(editable(run('Pick'))),
+			(e) => act(e, insertHere('repeatingSection')),
+			['Pick'],
+		],
+		['a table entry', p(editable(gallery)), (e) => pick(e, 'Table'), ['cell']],
+		...(['Short', 'Long'] as const).flatMap((entry): typeof cases => {
+			const expected = entry === 'Short' ? ['short'] : ['first', 'second'];
+			const choose = (e: DocxEditorElement) => pick(e, entry);
+			return [
+				[`${entry} in a block control`, galleryAround(p(editable(run('Pick')))), choose, expected],
+				[
+					`${entry} in a cell control`,
+					row(galleryAround(`<w:tc><w:tcPr/>${p(editable(run('Pick')))}</w:tc>`)),
+					choose,
+					expected,
+				],
+			];
+		}),
+	];
+	it.each(cases)(
+		'stay with %s, and undo',
+		async (_name, body, command, expected, start = 'Pick') => {
+			const editor = await open(body + p(run('After')));
+			const view = viewOf(editor);
+			select(view, start, true);
+			const { from, to } = view.state.selection;
+			view.dispatch(
+				view.state.tr.addMark(from, to, view.state.schema.marks.comment!.create({ ids: ['3'] })),
+			);
+			select(view, start);
+			expect(around(editor)).toEqual({ commented: [start], open: [start] });
+			const before = view.state.doc;
+			await command(editor);
+			await vi.waitFor(() => expect(view.state.doc).not.toBe(before));
+			expect(around(editor)).toEqual({ commented: expected, open: expected });
+			const xml = await savedXml(editor);
+			expect(xml.match(/<w:permStart /g)).toHaveLength(1);
+			expect(xml.match(/<w:permEnd /g)).toHaveLength(1);
+			undo(view.state, view.dispatch);
+			expect(around(editor)).toEqual({ commented: [start], open: [start] });
+		},
+	);
+
+	it('stay with a picture that gets a control', async () => {
+		const editor = await open(p(editable(run('xy'))));
+		const view = viewOf(editor);
+		const { schema } = view.state;
+		const image = schema.nodes.image!.create({ partName: 'word/media/a.png', relId: '' });
+		view.dispatch(view.state.tr.insert(2, image));
+		view.dispatch(view.state.tr.addMark(1, 4, schema.marks.comment!.create({ ids: ['3'] })));
+		view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 2)));
+		expect(around(editor)).toEqual({ commented: ['x*y'], open: ['x*y'] });
+		await act(editor, insertHere('picture'));
+		expect(around(editor)).toEqual({ commented: ['x*y'], open: ['x*y'] });
+	});
+});
+
 describe('undo in a step session', () => {
 	async function session(body: string) {
 		const pair = [await open(body), await open(body)] as const;
@@ -317,5 +450,29 @@ describe('undo in a step session', () => {
 		meet();
 		undo(view.state, view.dispatch);
 		expect(texts()).toBe('Oxyne|Szzay Pick|Eqqnd');
+	});
+
+	it('brings a deleted item back beside what a co-author typed meanwhile', async () => {
+		const body =
+			sdt(1, '<w15:repeatingSection/>', item(2, 'One') + item(3, 'Two') + item(4, 'Three')) +
+			p(run('End'));
+		const { pair, meet, type, texts } = await session(body);
+		const [a, b] = pair;
+		const view = viewOf(a);
+		select(view, 'Two');
+		await act(a, { type: 'repeatingItem', key: 'delete' });
+		meet();
+		type(b, 'One', 'xy');
+		type(b, 'Three', 'zz');
+		expect(texts()).toBe('Oxyne|Tzzhree|End');
+		undo(view.state, view.dispatch);
+		expect(texts()).toBe('Oxyne|Two|Tzzhree|End');
+		const ids = (editor: DocxEditorElement) => {
+			const found: unknown[] = [];
+			viewOf(editor).state.doc.forEach((node) => found.push(node.attrs.contentControl?.id));
+			return found;
+		};
+		expect(ids(a)).toEqual(['2', '3', '4', undefined]);
+		expect(ids(b)).toEqual(ids(a));
 	});
 });
