@@ -3,6 +3,7 @@
 // 18.3.1.87 and 18.3.1.66: `xSplit` and `ySplit` count the frozen columns and rows).
 import { describe, expect, it } from 'vitest';
 import { createEditSession } from './edit/session';
+import { freezeFrom } from './freeze';
 import { createGridMetrics, createWorksheet, visibleCells } from './index';
 import { navigate } from './layout/navigate';
 import { GridGeometry, scrollToReveal } from './ui/grid/geometry';
@@ -88,6 +89,19 @@ describe('panes frozen in a scrolled window', () => {
 		expect(cells.rows[0]).toBe(54);
 		expect(cells.cols[0]).toBe(5);
 		expect(scrollToReveal(g, 54, 5)).toEqual({ left: 0, top: 0 });
+	});
+
+	it('moves a start back so that the frozen cells stay on the sheet', () => {
+		expect(freezeFrom(5, 2, { row: 1_048_575, col: 16_383 })).toEqual({
+			rows: 5,
+			cols: 2,
+			start: { row: 1_048_571, col: 16_382 },
+		});
+		expect(freezeFrom(5, 0, { row: 1_048_571, col: 9 })).toEqual({
+			rows: 5,
+			cols: 0,
+			start: { row: 1_048_571, col: 0 },
+		});
 	});
 
 	it('sends Ctrl+Home to the first scrolling cell', () => {

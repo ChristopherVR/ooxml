@@ -1,4 +1,4 @@
-import type { CellAddress } from './address';
+import { MAX_COL, MAX_ROW, type CellAddress } from './address';
 import type { FreezePane, SheetView } from './model';
 
 /** The absolute edges of a frozen pane: the first frozen row and column, and the first scrolling ones. */
@@ -15,9 +15,14 @@ export function freezeEdges(freeze: FreezePane | undefined): {
 	return { top, left, bottom: top + rows, right: left + cols };
 }
 
-/** A frozen pane of `rows` and `cols` whose window starts at `first`; `start` only where it is not A1. */
+/**
+ * A frozen pane of `rows` and `cols` whose window starts at `first`; `start` only where it is not A1.
+ * A start that would put frozen cells past the sheet's edge moves back to where they fit.
+ */
 export function freezeFrom(rows: number, cols: number, first?: CellAddress): FreezePane {
-	const start = { row: rows ? (first?.row ?? 0) : 0, col: cols ? (first?.col ?? 0) : 0 };
+	const at = (count: number, index: number | undefined, last: number) =>
+		count ? Math.max(0, Math.min(index ?? 0, last + 1 - count)) : 0;
+	const start = { row: at(rows, first?.row, MAX_ROW), col: at(cols, first?.col, MAX_COL) };
 	return { rows, cols, ...(start.row || start.col ? { start } : {}) };
 }
 
