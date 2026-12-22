@@ -184,6 +184,9 @@ describe('NotesFieldSession', () => {
 			show('Otherk');
 			field.dispatchEvent(new InputEvent('input', { isComposing: true }));
 			expect(session.read(field)).toBe(false);
+			// Some browsers tell of the finished word before they end the composition.
+			field.dispatchEvent(new InputEvent('input', { inputType: 'insertFromComposition' }));
+			expect(session.read(field)).toBe(false);
 			field.dispatchEvent(new Event('compositionend'));
 			expect(session.take()).toBeUndefined();
 			expect(tag === 'textarea' ? (field as HTMLTextAreaElement).value : field.textContent).toBe(

@@ -406,7 +406,7 @@ export function reconcileSlidesInYDoc(
 					},
 					update: (map, slide) => reconcileSlideYMap(map, slide, factories, assets, media, edits),
 				});
-				edits.finish(arr);
+				edits.finish(arr, origin);
 			}, origin),
 		media.dataUrlIds(),
 	);

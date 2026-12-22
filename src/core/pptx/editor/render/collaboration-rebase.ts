@@ -38,6 +38,8 @@ type Rec = Record<string, unknown>;
 /** Elements of the slide being merged whose table or chart stayed the room's. */
 let dropped: string[] = [];
 let isConflict = false;
+/** Rows and columns that cannot be told apart are taken by place (`matchByPlace`). */
+let isPlaced = false;
 /** Tells one notice from the next for the same table (`createRemoteValueNotifier`). */
 let notices = 0;
 
@@ -147,8 +149,12 @@ function rebaseValue(
 	}
 	const merge = (old: unknown, own: unknown, item: unknown): unknown =>
 		rebaseValue('', old, own, item);
-	const grid = rebaseGrid(key, [base, local, room], merge, (old, own, item, lists) =>
-		rebaseRecord(old, own, item, undefined, lists),
+	const grid = rebaseGrid(
+		key,
+		[base, local, room],
+		merge,
+		(old, own, item, lists) => rebaseRecord(old, own, item, undefined, lists),
+		isPlaced,
 	);
 	if (grid === 'conflict') {
 		isConflict = true;
@@ -223,21 +229,28 @@ function rebaseRecord(base: Rec, local: Rec, room: Rec, carry?: Carry, merged: R
 
 /**
  * One field that two people changed at the same moment (collaboration-edits.ts), merged like the
- * unpublished edits above; undefined when it cannot be.
+ * unpublished edits above: where both changed the same, `local` stays. Undefined when it cannot be.
+ * `isByPlace`: for an undo in a table or chart that has the rows and columns it had, `room` being
+ * the state the undo goes back to. Its cell is then the one in that place.
  */
 export function rebaseField(
 	key: string,
 	base: unknown,
 	local: unknown,
 	room: unknown,
+	isByPlace = false,
 ): { value: unknown } | undefined {
 	dropped = [];
 	isConflict = false;
-	const value = rebaseValue(key, base, local, room);
-	const isMerged = !isConflict && dropped.length === 0;
-	dropped = [];
-	isConflict = false;
-	return isMerged ? { value } : undefined;
+	isPlaced = isByPlace;
+	try {
+		const value = rebaseValue(key, base, local, room);
+		return !isConflict && dropped.length === 0 ? { value } : undefined;
+	} finally {
+		dropped = [];
+		isConflict = false;
+		isPlaced = false;
+	}
 }
 
 /**

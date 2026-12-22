@@ -204,11 +204,14 @@ export class NotesFieldSession {
 			this.#left = undefined;
 			this.#asked = false;
 		});
-		// Ordinary typing: the composition is over, whether or not its end was told.
+		// Ordinary typing: the composition is over, whether or not its end was told. A browser may put
+		// the composed word in with an event that is not composing any more, just before that end.
 		field.addEventListener(
 			'input',
 			(event) => {
-				if (this.#left === field && !(event as InputEvent).isComposing) this.#left = undefined;
+				const { isComposing, inputType } = event as InputEvent;
+				const isWord = isComposing || /composition/iu.test(inputType ?? '');
+				if (this.#left === field && !isWord) this.#left = undefined;
 			},
 			true,
 		);

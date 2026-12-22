@@ -410,6 +410,24 @@ describe('a change made to a state that the kept value already holds', () => {
 		}
 	});
 
+	it('tells somebody with one edit when the many of two others push it out', () => {
+		const docs = room(3);
+		const [a, b, c] = docs as [Y.Doc, Y.Doc, Y.Doc];
+		edit(a, setCell(1, 1, 'mine'));
+		for (let index = 0; index < 70; index++) {
+			edit(b, setCell(2, 1, `b${index}`));
+			edit(c, setCell(3, 1, `c${index}`));
+		}
+		sync(...docs);
+		sync(...docs);
+		const seen = docs.map((doc) => read(doc)[0]!);
+		seen.forEach((slide) =>
+			expect(slide.elements[0]!.tableData).toStrictEqual(seen[0]!.elements[0]!.tableData),
+		);
+		expect(cell(seen[0]!, 1, 1)).toBe('a1');
+		expect(seen[0]!.warnings).toMatchObject([{ code: REMOTE_EDIT_DROPPED, elementId: 't' }]);
+	});
+
 	it('keeps one side whole and tells the other after seventy edits made offline', () => {
 		for (const ids of ORDERS) {
 			const [a, b] = roomOf(ids);

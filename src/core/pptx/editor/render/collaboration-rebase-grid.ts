@@ -8,7 +8,14 @@
  * no value may end up under another heading.
  */
 import type { Grid, Kind, Rec } from './collaboration-grid-match';
-import { close, gridOf, isMoved, listOf, matchBoth } from './collaboration-grid-match';
+import {
+	close,
+	gridOf,
+	isMoved,
+	listOf,
+	matchBoth,
+	matchByPlace,
+} from './collaboration-grid-match';
 import type { Place } from './collaboration-rebase-sequence';
 import { placesOf } from './collaboration-rebase-sequence';
 import { hiddenTexts, spansFit } from './collaboration-table-spans';
@@ -59,13 +66,15 @@ function wholeWidth(widths: readonly unknown[]): readonly unknown[] {
 /**
  * The merged table or chart data. 'conflict' when the changes cannot be put together: both changed
  * which columns there are, or one the columns and the other the rows, or it cannot be told where a
- * changed cell belongs now, or merged cells would no longer fit. Undefined for other data.
+ * changed cell belongs now, or merged cells would no longer fit. Undefined for other data. With
+ * `isPlaced`, every row and column is the one in its place.
  */
 export function rebaseGrid(
 	key: string,
 	values: readonly [unknown, unknown, unknown],
 	merge: Merge,
 	mergeRecord: (base: Rec, local: Rec, room: Rec, lists: Rec) => Rec,
+	isPlaced = false,
 ): Rec | 'conflict' | undefined {
 	const kind = KINDS[key];
 	if (!kind || values.some((value) => typeof value !== 'object' || value === null)) {
@@ -73,7 +82,7 @@ export function rebaseGrid(
 	}
 	const grids = (values as readonly Rec[]).map((value) => gridOf(value, kind));
 	const [base, local, room] = grids as [Grid, Grid, Grid];
-	const found = matchBoth(kind, base, local, room);
+	const found = isPlaced ? matchByPlace(base, local, room) : matchBoth(kind, base, local, room);
 	if (!found) {
 		return 'conflict';
 	}

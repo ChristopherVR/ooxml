@@ -65,6 +65,14 @@ export function gridOf(value: Rec, kind: Kind): Grid {
 	};
 }
 
+/** Every item is where it was. */
+const inPlace = (count: number): Alignment => ({
+	to: Array.from({ length: count }, (_, index) => index),
+	options: (index) => [index],
+	gaps: [],
+	guessed: true,
+});
+
 /** `align`, with equal ends left out when both lists are as long, and at all when they are huge. */
 function alignLists(
 	base: number,
@@ -88,14 +96,7 @@ function alignLists(
 	const place = (index: number): number => (index < start ? index : index + next - base);
 	const inside = (index: number): boolean => index >= start && index < base - end;
 	if (old * now * cost > MAX_COMPARISONS) {
-		return base === next
-			? {
-					to: Array.from({ length: base }, (_, i) => i),
-					options: (i) => [i],
-					gaps: [],
-					guessed: true,
-				}
-			: undefined;
+		return base === next ? inPlace(base) : undefined;
 	}
 	const found = align(
 		old,
@@ -374,6 +375,39 @@ function changesIn(base: Grid, next: Version, kind: Kind): { rows: boolean[]; co
 			(columns[column]! || !deepEqual(base.header[column], next.grid.header[place]));
 	});
 	return { rows, columns };
+}
+
+/**
+ * Both versions with every row and column where it was, to undo in `local` the change from `room` to
+ * `base`: undefined when the count of either differs anywhere, and when the change is in several rows
+ * and columns, since it may have moved them.
+ */
+export function matchByPlace(base: Grid, local: Grid, room: Grid): [Version, Version] | undefined {
+	if (
+		[local, room].some(
+			(grid) => grid.rows.length !== base.rows.length || grid.columns !== base.columns,
+		)
+	) {
+		return undefined;
+	}
+	const linesOf = ({ texts, heads }: Grid): string[][] => [...texts, ...(heads ? [heads] : [])];
+	const before = linesOf(room);
+	const columns = new Set<number>();
+	let lines = 0;
+	linesOf(base).forEach((line, index) => {
+		const changed = line.flatMap((text, column) =>
+			text === before[index]![column] ? [] : [column],
+		);
+		lines += changed.length > 0 ? 1 : 0;
+		changed.forEach((column) => columns.add(column));
+	});
+	const inBase = { rows: inPlace(base.rows.length), columns: inPlace(base.columns) };
+	return Math.min(lines, columns.size) > 1
+		? undefined
+		: [
+				{ grid: local, ...inBase },
+				{ grid: room, ...inBase },
+			];
 }
 
 /** The matches of both versions, or undefined when they cannot be put together. */
