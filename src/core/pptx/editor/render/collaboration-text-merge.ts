@@ -22,7 +22,7 @@
 
 import type { DeltaOp, YTextLike } from './collaboration-text-codec';
 import { isYTextLike } from './collaboration-text-codec';
-import { matchParagraphs } from './collaboration-paragraphs';
+import { matchParagraphs, MAX_MERGED_LENGTH } from './collaboration-paragraphs';
 import { at } from '../../../geometry/indexed';
 
 /** Y.Text surface needed for in-place edits (delete/format on top of insert). */
@@ -121,7 +121,10 @@ function changedSpans(from: string[], to: string[]): Span[] {
 	const [starts, toStarts] = [startsOf(from), startsOf(to)];
 	const inside = (offsets: readonly number[], start: number, end: number): boolean =>
 		!offsets.some((offset) => offset > start && offset <= end);
-	if (inside(starts, whole.at, whole.end) && inside(toStarts, whole.toAt, whole.toEnd)) {
+	if (
+		starts.at(-1)! + toStarts.at(-1)! > MAX_MERGED_LENGTH ||
+		(inside(starts, whole.at, whole.end) && inside(toStarts, whole.toAt, whole.toEnd))
+	) {
 		return [whole];
 	}
 	const spans: Span[] = [];

@@ -6,7 +6,7 @@
 import { diffText } from '../../../text/text-diff';
 import type { TextSegment } from '../../index';
 import { isBulletMarkerSegment, renumberAutoLists } from './bullet-toggle';
-import { matchParagraphs } from './collaboration-paragraphs';
+import { matchParagraphs, MAX_MERGED_LENGTH } from './collaboration-paragraphs';
 
 /** One character with the run it belongs to; breaks, list markers and empty runs take one too. */
 interface Char {
@@ -35,8 +35,6 @@ const PARAGRAPH_END = '\u2029';
 const isBreak = (run: TextSegment): boolean =>
 	run.isParagraphBreak === true || run.isLineBreak === true;
 
-/** Runs longer than this in all are not merged: a collaborator decides how long they are. */
-const MAX_MERGED_LENGTH = 500_000;
 /** Characters times edits the comparison may look at. */
 const MAX_COMPARISONS = 20_000_000;
 

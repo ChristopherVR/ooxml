@@ -20,6 +20,10 @@ export interface ParagraphMatch {
 /** Letters times edits all the comparisons together may look at. */
 const MAX_COMPARISONS = 10_000_000;
 const MAX_PAIRS = 250_000;
+/** Texts longer than this in all are not compared: a collaborator decides how long they are. */
+export const MAX_MERGED_LENGTH = 500_000;
+/** More than all similar paragraphs together: as many equal ones as possible stay a pair. */
+const KEPT = 2 * MAX_MERGED_LENGTH;
 const MAX_EDITS = 200;
 
 /** Letters both texts have in the same order. */
@@ -117,16 +121,26 @@ function matchChanged(base: readonly string[], next: readonly string[]): Paragra
 	const cheap = base.length * next.length <= MAX_PAIRS;
 	const [oldLetters, newLetters] = cheap ? [base.map(lettersOf), next.map(lettersOf)] : [[], []];
 	let budget = MAX_COMPARISONS;
+	/** Without a number somebody typed in front, which changes with the place in the list. */
+	const unnumbered = (text: string): string => text.replace(/^\d{1,9}[.)] /u, '');
 	// More than half of the letters in common, and nearly all in a short one, or it is another
 	// paragraph: any two short words share some. One that has all letters of the other grew from it.
 	const alike = (from: number, to: number): number => {
 		const [a, b] = [base[from]!, next[to]!];
 		if (a === b) {
-			return a.length + 1;
+			return a === '' ? 1 : KEPT;
+		}
+		const item = unnumbered(a);
+		if (item !== a && item !== '' && item === unnumbered(b)) {
+			return a.length;
 		}
 		const short = Math.min(a.length, b.length);
 		const least = Math.min((a.length + b.length) / 4 + 1.25, short - 0.5);
-		if (!cheap || short === 0 || sharedLetters(oldLetters[from]!, newLetters[to]!) <= least) {
+		if (!cheap || short === 0 || budget <= 0) {
+			return -1;
+		}
+		budget -= oldLetters[from]!.size;
+		if (sharedLetters(oldLetters[from]!, newLetters[to]!) <= least) {
 			return -1;
 		}
 		budget -= (a.length + b.length) * Math.min(MAX_EDITS, a.length + b.length);

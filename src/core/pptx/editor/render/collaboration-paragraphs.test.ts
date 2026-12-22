@@ -76,6 +76,13 @@ it.each<[string, string[], string[], string[], string[]]>([
 		['one', 'three'],
 		['on', 'e', 'three'],
 	],
+	[
+		'one taken out, one much like it added',
+		['Revenue grew 5% in Q1', 'Revenue grew 7% in Q2'],
+		['Revenue grew 7% in Q2', 'Revenue grew 9% in Q3'],
+		['Revenue grew 5% in Q1', 'Revenue grew 8% in Q2'],
+		['Revenue grew 8% in Q2', 'Revenue grew 9% in Q3'],
+	],
 ])('keeps paragraphs whole: %s', (_name, base, local, room, expected) => {
 	for (const merge of [rebased, atOnce]) {
 		expect(merge(base, local, room)).toStrictEqual(expected);
@@ -132,6 +139,13 @@ it.each<[string, string[], string[], string[], string[]]>([
 		['abc one more'],
 		['start of abc', 'new one'],
 		['start of abc', 'new one more'],
+	],
+	[
+		'one with a typed number, of which the one before was taken out',
+		['1. a', '2. b'],
+		['1. b'],
+		['1. a', '2. b!'],
+		['1. b!'],
 	],
 	['each takes out another', ['one', 'two'], ['one'], ['two'], ['']],
 ])('merges paragraphs: %s', (_name, base, local, room, expected) => {
@@ -228,4 +242,43 @@ it.each([
 	}
 	expect(wrong.slice(0, 5)).toStrictEqual([]);
 	expect(wrong).toHaveLength(0);
+});
+
+it('keeps an edit in its paragraph among others much like it', { timeout: 60_000 }, () => {
+	let state = 7;
+	const below = (count: number): number => {
+		state = (state * 1103515245 + 12345) & 0x7fffffff;
+		return (state >> 8) % count;
+	};
+	const all = Array.from({ length: 81 }, (_, index) => {
+		const [grew, quarter] = [1 + (index % 9), 1 + Math.floor(index / 9)];
+		return `Revenue grew ${grew}% in Q${quarter}`;
+	});
+	const wrong: unknown[] = [];
+	for (let round = 0; round < 20_000; round++) {
+		const left = [...all];
+		const take = (): string => left.splice(below(left.length), 1)[0]!;
+		const base = Array.from({ length: 2 + below(4) }, take);
+		// One takes paragraphs out and puts some in, the other types in one.
+		const changed = base.flatMap((text) => {
+			const kept = below(3) === 0 ? [] : [text];
+			return below(4) === 0 ? [...kept, take()] : kept;
+		});
+		const at = below(base.length);
+		const typed = base.map((text, index) => (index === at ? `${text}, typed` : text));
+		if (!changed.includes(base[at]!)) {
+			continue;
+		}
+		const expected = changed.map((text) => (text === base[at] ? typed[at]! : text));
+		for (const [local, room] of [
+			[changed, typed],
+			[typed, changed],
+		] as const) {
+			const result = rebased(base, local, room);
+			if (result.join('\n') !== expected.join('\n')) {
+				wrong.push({ base, local, room, result });
+			}
+		}
+	}
+	expect(wrong.slice(0, 3)).toStrictEqual([]);
 });
