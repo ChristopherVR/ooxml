@@ -211,10 +211,11 @@ export const formCheckboxChecked = (field: FormField): boolean =>
 
 /** The entry a drop-down form field shows: the selected one, else the default, else the first. */
 export function formDropDownIndex(field: FormField): number | undefined {
-	const entries = field.dropDown?.entries ?? [];
-	for (const index of [field.dropDown?.result, field.dropDown?.default, 0])
-		if (index !== undefined && index >= 0 && index < entries.length) return index;
-	return undefined;
+	const { entries, result, default: initial } = field.dropDown ?? {};
+	// A document that others edit can hold anything here: only an entry that is text is shown.
+	return Array.isArray(entries)
+		? [result, initial, 0].find((index) => typeof entries[index!] === 'string')
+		: undefined;
 }
 
 /**

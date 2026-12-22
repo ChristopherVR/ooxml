@@ -145,7 +145,7 @@ export const fieldMarkerNodeSpec: NodeSpec = {
 				...(node.attrs.code != null ? { 'data-field-code': node.attrs.code } : {}),
 				contenteditable: 'false',
 			},
-			...(display === undefined ? [] : [display]),
+			...(display === undefined ? [] : [String(display)]),
 		];
 	},
 };

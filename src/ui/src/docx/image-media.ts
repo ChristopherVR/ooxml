@@ -1,9 +1,10 @@
 import { imageContentType } from 'ooxml-core/drawingml';
 import { normalizeMimeType, pictureUrl } from 'ooxml-core/opc';
-import { DOMSerializer, type Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Decoration, EditorView, NodeView } from 'prosemirror-view';
 import { NodeSelection } from 'prosemirror-state';
 import { closeHistory } from 'prosemirror-history';
+import { renderDomSpec } from './render-dom-spec';
 import { createResizeHandle } from './resize-handle';
 import { schema } from './schema';
 import { chartNodeSpec } from 'ooxml-core/docx/ui';
@@ -133,8 +134,7 @@ function chartNodeView(
 	getPos: () => number | undefined,
 	options: ImageNodeViewOptions,
 ): NodeView {
-	const chart = DOMSerializer.renderSpec(document, chartNodeSpec(node, options.theme?.()))
-		.dom as HTMLElement;
+	const chart = renderDomSpec(node, chartNodeSpec(node, options.theme?.())).dom;
 	const dom = document.createElement('span');
 	dom.className = 'dve-chart-frame';
 	dom.append(chart);
@@ -172,8 +172,7 @@ function chartNodeView(
 
 function renderSpec(node: ProseMirrorNode): HTMLElement {
 	// The placeholder spec carries child spans (a text box's lines), so render the whole spec.
-	return DOMSerializer.renderSpec(document, schema.nodes.image.spec.toDOM!(node))
-		.dom as HTMLElement;
+	return renderDomSpec(node, schema.nodes.image.spec.toDOM!(node)).dom;
 }
 
 /**

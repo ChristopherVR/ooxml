@@ -18,9 +18,17 @@ interface Borders {
 	insideV?: BorderSide;
 }
 
+// The attributes are JSON that a co-author can write, so only a checked colour, number or style
+// name goes into style text.
+const cssHex = (value: unknown): string | undefined =>
+	typeof value === 'string' && /^#?[0-9a-f]{6}$/i.test(value)
+		? `#${value.replace(/^#/, '')}`
+		: undefined;
+const finite = (value: unknown): number => (Number.isFinite(value) ? (value as number) : 0);
+
 const NONE_STYLES = new Set(['none', 'nil']);
-function cssBorderStyle(style: string | undefined): string {
-	if (!style || NONE_STYLES.has(style)) return 'none';
+function cssBorderStyle(style: unknown): string {
+	if (typeof style !== 'string' || !style || NONE_STYLES.has(style)) return 'none';
 	if (style === 'double') return 'double';
 	if (style.toLowerCase().includes('dot')) return 'dotted';
 	if (style.toLowerCase().includes('dash')) return 'dashed';
@@ -28,11 +36,8 @@ function cssBorderStyle(style: string | undefined): string {
 }
 export function cssBorderSide(side: BorderSide | undefined): string | null {
 	if (!side || NONE_STYLES.has(side.style ?? '')) return null;
-	const widthPx = side.sizeEighthPoints
-		? Math.max(1, Math.round((side.sizeEighthPoints / 8) * (4 / 3)))
-		: 1;
-	const color = side.color ?? '#000000';
-	return `${widthPx}px ${cssBorderStyle(side.style)} ${color}`;
+	const widthPx = Math.max(1, Math.round((finite(side.sizeEighthPoints) / 8) * (4 / 3)));
+	return `${widthPx}px ${cssBorderStyle(side.style)} ${cssHex(side.color) ?? '#000000'}`;
 }
 
 export function parseBordersJson(value: unknown): Borders | undefined {
@@ -113,15 +118,10 @@ export function tableGridColumns(
 const DEFAULT_CELL_MARGINS = { top: 0, bottom: 0, left: 108, right: 108 };
 
 function marginValues(value: unknown): Partial<typeof DEFAULT_CELL_MARGINS> {
-	let margins: Partial<typeof DEFAULT_CELL_MARGINS> = {};
-	if (typeof value === 'string')
-		try {
-			margins = JSON.parse(value) as Partial<typeof DEFAULT_CELL_MARGINS>;
-		} catch {
-			margins = {};
-		}
 	return Object.fromEntries(
-		Object.entries(margins).map(([key, twips]) => [key, Number(twips) / 15]),
+		Object.entries(marginTwips(value))
+			.filter(([, twips]) => Number.isFinite(twips))
+			.map(([key, twips]) => [key, Number(twips) / 15]),
 	);
 }
 
@@ -148,6 +148,7 @@ function cellPadding(value: unknown): string {
 }
 
 export function tableCellStyle(attrs: Record<string, unknown>): string {
+	const shading = cssHex(attrs.shadingFill);
 	const borders = parseBordersJson(attrs.borders);
 	const shadow = borders && borderShadowCss(borders);
 	// Word aligns cell content to the top unless `w:vAlign` says otherwise.
@@ -165,7 +166,7 @@ export function tableCellStyle(attrs: Record<string, unknown>): string {
 		// Draft's stylesheet keeps cells at least 44px wide (#322); a narrower preferred width wins,
 		// or an auto-fit grid of narrow columns runs past the paper (#713).
 		twipsPx(attrs.widthTwips) && `min-width:min(44px, ${twipsPx(attrs.widthTwips)})`,
-		typeof attrs.shadingFill === 'string' && `background-color:${attrs.shadingFill}`,
+		shading && `background-color:${shading}`,
 		...(['top', 'bottom', 'left', 'right'] as const).map(
 			(side) =>
 				borders &&
@@ -185,7 +186,7 @@ export interface ParagraphBoxGroup extends ParagraphBorderJoin {
 
 type ParagraphBorderLine = BorderSide & { spacePoints?: number };
 
-const pointsPx = (points: number | undefined) => ((points ?? 0) * 4) / 3;
+const pointsPx = (points: unknown) => (finite(points) * 4) / 3;
 const linePx = (line: string) => Number.parseFloat(line);
 
 /**
@@ -229,17 +230,18 @@ export function paragraphBoxCss(
 	}
 	// Word leaves the between line's `w:space` under the paragraph above it as well.
 	if (join.joinNext && between) padding.bottom = pointsPx(between.spacePoints);
-	padding.bottom += group?.insideBelowPx ?? 0;
+	padding.bottom += finite(group?.insideBelowPx);
 	for (const side of ['top', 'bottom', 'left', 'right'] as const)
 		if (padding[side] || group) css.push(`padding-${side}:${padding[side]}px`);
 	const shadow = borderShadowCss(sides, join);
 	if (shadow || group) css.push(`box-shadow:${shadow ?? 'none'}`);
-	const shadingFill = percentageShadingColor(
-		typeof fill === 'string' ? fill : undefined,
-		isPercentageShading(pattern) ? pattern : undefined,
+	const shading = cssHex(
+		percentageShadingColor(
+			typeof fill === 'string' ? fill : undefined,
+			isPercentageShading(pattern) ? pattern : undefined,
+		),
 	);
-	if (typeof shadingFill === 'string' && /^#?[0-9a-f]{6}$/i.test(shadingFill))
-		css.push(`background-color:#${shadingFill.replace(/^#/, '')}`);
+	if (shading) css.push(`background-color:${shading}`);
 	return css;
 }
 

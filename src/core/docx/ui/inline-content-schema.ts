@@ -147,7 +147,7 @@ export const imageNodeSpec: NodeSpec = {
 							class: 'dve-image-placeholder',
 							style: `width:${cssPixels(node.attrs.widthPx)}px;height:${cssPixels(node.attrs.heightPx)}px`,
 						},
-						node.attrs.unsupported,
+						String(node.attrs.unsupported),
 						...textBoxLines(node.attrs.textBoxText),
 					]
 				: [

@@ -53,7 +53,9 @@ export function displayedPageColor(model: PageColorModel): string | undefined {
 		model.pageColorTheme &&
 		model.theme &&
 		resolveThemeColorReference(model.pageColorTheme, model.theme);
-	return resolved ? resolved.replace(/^#/, '').toUpperCase() : model.pageColor;
+	const color = resolved ? resolved.replace(/^#/, '').toUpperCase() : model.pageColor;
+	// The colour goes into a style, and a document that others edit can hold anything here.
+	return HEX.test(color) ? color : undefined;
 }
 
 /**
