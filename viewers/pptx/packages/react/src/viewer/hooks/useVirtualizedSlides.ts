@@ -33,6 +33,8 @@ export interface VirtualizedSlidesOptions {
 export interface VirtualizedSlidesResult extends VirtualizedRange {
 	/** Callback ref for the scroll container; re-wires scroll tracking whenever it mounts. */
 	scrollContainerRef: (el: HTMLDivElement | null) => void;
+	/** The scroll container while it is mounted. */
+	scrollContainer: HTMLDivElement | null;
 	/** Call this to scroll a specific index into view. */
 	scrollToIndex: (index: number, behavior?: ScrollBehavior) => void;
 	/**
@@ -101,6 +103,7 @@ export function useVirtualizedSlides({
 	return {
 		...(range ?? view.range),
 		scrollContainerRef,
+		scrollContainer: container,
 		scrollToIndex,
 		syncRows,
 		readyRows,

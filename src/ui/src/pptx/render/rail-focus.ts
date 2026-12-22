@@ -71,6 +71,21 @@ export function railHasFocus(list: Element | null | undefined): boolean {
 	return (!active || active === doc.body) && lastRail.get(doc) === list;
 }
 
+/**
+ * Whether the rail has to scroll to the current slide: true once for each new `key` (the current
+ * slide's index and what decides where its row is). A change of the deck alone, such as an edit or
+ * the rest of a long deck arriving, leaves a rail the user has scrolled where it is.
+ */
+export function createRailFollow(): (...key: readonly unknown[]) => boolean {
+	let followed: readonly unknown[] | undefined;
+	return (...key) => {
+		const isDue =
+			followed?.length !== key.length || key.some((part, index) => part !== followed?.[index]);
+		followed = key;
+		return isDue;
+	};
+}
+
 /** Move focus to the current slide's row, without scrolling the rail. */
 export function focusCurrentRow(list: Element | null | undefined): void {
 	const row = list?.querySelector<HTMLElement>(

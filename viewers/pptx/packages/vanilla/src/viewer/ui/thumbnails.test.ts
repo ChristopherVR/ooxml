@@ -169,6 +169,43 @@ describe('thumbnail rail windowing', () => {
 		rail.el.remove();
 	});
 
+	it('stays where the user scrolled it when only the slides change', () => {
+		const { rail, list, renderStage } = mount();
+		const slides = makeSlides(200);
+		list.scrollTop = 40 * STEP;
+		for (const forceRepaint of [false, true]) {
+			// As the render controller does before each render.
+			rail.setVisible(true);
+			rail.render(slides, CANVAS, renderStage, undefined, undefined, { forceRepaint });
+			expect(list.scrollTop).toBe(40 * STEP);
+		}
+		rail.setActive(1);
+		expect(list.scrollTop).toBe(STEP);
+		// Slide Master view replaces the rows, so the way back shows the current slide again.
+		list.scrollTop = 40 * STEP;
+		rail.renderMasters([], CANVAS, renderStage, vi.fn(), { masterIndex: 0, layoutIndex: null });
+		rail.render(slides, CANVAS, renderStage);
+		expect(list.scrollTop).toBe(STEP);
+		rail.destroy();
+		rail.el.remove();
+	});
+
+	it('stays where the user scrolled it when the rest of a long deck arrives', () => {
+		const { rail, list, renderStage } = mount();
+		rail.render(makeSlides(20), CANVAS, renderStage);
+		rail.setActive(0);
+		list.scrollTop = 10 * STEP;
+		rail.render(makeSlides(200), CANVAS, renderStage, undefined, undefined, {
+			forceRepaint: false,
+		});
+		expect(list.scrollTop).toBe(10 * STEP);
+		// Another deck opens at the same slide.
+		rail.render(makeSlides(200), CANVAS, renderStage, undefined, undefined, { deckLoad: 1 });
+		expect(list.scrollTop).toBe(0);
+		rail.destroy();
+		rail.el.remove();
+	});
+
 	it('keeps keyboard focus on the current slide as paging moves the window', () => {
 		const { rail } = mount();
 		rowsOf(rail)[0]!.focus();

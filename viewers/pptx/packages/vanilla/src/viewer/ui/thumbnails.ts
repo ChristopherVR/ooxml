@@ -1,5 +1,6 @@
 import {
 	computeVirtualRange,
+	createRailFollow,
 	createVirtualWindow,
 	focusCurrentRow,
 	isSlideRailInsertKey,
@@ -62,9 +63,9 @@ export interface ThumbnailRail {
 		renderStage: (slide: PptxSlide, scale: number) => HTMLElement,
 		sections?: readonly PptxSection[],
 		sectionActions?: ThumbnailSectionActions,
-		options?: { forceRepaint?: boolean },
+		options?: { forceRepaint?: boolean; deckLoad?: number },
 	): void;
-	/** Highlight the active slide and scroll it into view. */
+	/** Highlight the active slide, and scroll to it when it, its place or the deck is another one. */
 	setActive(index: number): void;
 	/** Show or hide the rail. */
 	setVisible(visible: boolean): void;
@@ -154,6 +155,8 @@ export function createThumbnailRail(
 		{ slide: PptxSlide; index: number; el: HTMLElement; button: HTMLButtonElement }
 	>();
 	let activeIndex = 0;
+	let isFollowDue = createRailFollow();
+	let deckLoad: number | undefined;
 	let sourceSlides: PptxSlide[] = [];
 	let sourceCanvasSize: CanvasSize = { width: 1, height: 1 };
 	let sourceRenderStage: ((slide: PptxSlide, scale: number) => HTMLElement) | null = null;
@@ -333,6 +336,7 @@ export function createThumbnailRail(
 			sourceCanvasSize = canvasSize;
 			sourceRenderStage = renderStage;
 			sourceSections = sections ?? [];
+			deckLoad = options?.deckLoad ?? deckLoad;
 			itemHeight = editorThumbnailStep(canvasSize.width, canvasSize.height);
 			virtualized = !sections?.length && slides.length >= SLIDE_VIRTUALIZATION_THRESHOLD;
 			if (virtualized) {
@@ -414,7 +418,8 @@ export function createThumbnailRail(
 			activeIndex = index;
 			// Checked first: the reveal can remove the row that holds focus.
 			const keepFocus = changed && railHasFocus(list);
-			if (virtualized) {
+			const isDue = (virtualized || buttons.has(index)) && isFollowDue(index, itemHeight, deckLoad);
+			if (virtualized && isDue) {
 				// Builds rows only when the reveal moved the window.
 				virtualWindow.reveal(index);
 			}
@@ -425,11 +430,15 @@ export function createThumbnailRail(
 				focusCurrentRow(list);
 			}
 			const active = buttons.get(index);
-			if (!virtualized && active && typeof active.scrollIntoView === 'function') {
+			if (!virtualized && isDue && active && typeof active.scrollIntoView === 'function') {
 				active.scrollIntoView({ block: 'nearest' });
 			}
 		},
 		setVisible(visible) {
+			if (el.hidden === visible) {
+				// A hidden rail does not scroll: show the current slide again.
+				isFollowDue = createRailFollow();
+			}
 			el.hidden = !visible;
 		},
 		setAddSlideVisible(visible) {
@@ -455,6 +464,7 @@ export function createThumbnailRail(
 		},
 		renderMasters(masters, canvasSize, renderStage, select, active) {
 			masterMode = true;
+			isFollowDue = createRailFollow();
 			applyFooterVisibility();
 			clearRows();
 			list.replaceChildren();

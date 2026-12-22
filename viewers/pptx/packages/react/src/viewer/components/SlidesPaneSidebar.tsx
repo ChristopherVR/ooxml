@@ -1,11 +1,12 @@
 import {
+	createRailFollow,
 	editorThumbnailWidth,
 	focusCurrentRow,
 	isSlideRailInsertKey,
 	railHasFocus,
 	SLIDE_VIRTUALIZATION_THRESHOLD,
 } from 'ooxml-ui/pptx';
-import React, { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { DEFAULT_SECTION_GROUP_ID } from '../constants';
@@ -212,6 +213,7 @@ function SlidesPaneSidebarContent({
 		totalHeight,
 		offsetY,
 		scrollContainerRef,
+		scrollContainer,
 		scrollToIndex,
 		syncRows,
 		readyRows,
@@ -246,7 +248,10 @@ function SlidesPaneSidebarContent({
 	);
 
 	// ── Auto-scroll active slide into view ──
+	const [isFollowDue] = useState(createRailFollow);
 	useEffect(() => {
+		// The same key in both modes: a long deck that turns virtual as it arrives does not scroll.
+		const follow = () => isFollowDue(activeSlideIndex, estimatedItemHeight, scrollContainer);
 		// Focus stays on the current row, as in PowerPoint's thumbnail pane; the
 		// row may render only after the window moves, so the move is pending.
 		if (railHasFocus(listRef.current)) {
@@ -257,17 +262,25 @@ function SlidesPaneSidebarContent({
 			const flatIdx = flatItems.findIndex(
 				(item) => item.type === 'slide' && item.slideIndex === activeSlideIndex,
 			);
-			if (flatIdx >= 0) {
+			if (flatIdx >= 0 && follow()) {
 				scrollToIndex(flatIdx, 'auto');
 			}
 		} else {
 			// Non-virtualized: use DOM scrollIntoView
 			const el = slideRefs.current.get(activeSlideIndex);
-			if (el) {
+			if (el && follow()) {
 				el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 			}
 		}
-	}, [activeSlideIndex, shouldVirtualize, scrollToIndex, flatItems]);
+	}, [
+		activeSlideIndex,
+		shouldVirtualize,
+		scrollToIndex,
+		flatItems,
+		isFollowDue,
+		estimatedItemHeight,
+		scrollContainer,
+	]);
 	// After every commit: move a pending focus once the current row exists.
 	useEffect(() => {
 		const list = listRef.current;

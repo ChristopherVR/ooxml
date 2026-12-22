@@ -21,6 +21,7 @@ import { LucidePlus } from '@lucide/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
 	createDeferredRows,
+	createRailFollow,
 	createVirtualWindow,
 	focusCurrentRow,
 	railHasFocus,
@@ -356,14 +357,17 @@ export class SlidesPanelComponent {
 			const viewport = this.scrollViewport();
 			zone.runOutsideAngular(() => this.virtualWindow.attach(viewport));
 		});
+		// A long deck turns virtual as the rest of it arrives, which is no reason to scroll.
+		const isFollowDue = createRailFollow();
 		afterRenderEffect(() => {
 			const index = this.activeIndex();
-			this.itemHeight();
+			const itemHeight = this.itemHeight();
 			// Focus stays on the current row, as in PowerPoint's thumbnail pane: read
 			// before the reveal can drop the focused row, moved once the row renders.
 			const viewport = this.scrollViewport();
 			const keepFocus = railHasFocus(viewport);
-			if (viewport && this.shouldVirtualize()) {
+			const isDue = isFollowDue(index, itemHeight, viewport);
+			if (viewport && isDue && this.shouldVirtualize()) {
 				this.virtualWindow.reveal(index);
 			}
 			if (keepFocus) {

@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { focusCurrentRow, isSlideRailInsertKey, railHasFocus } from './rail-focus';
+import {
+	createRailFollow,
+	focusCurrentRow,
+	isSlideRailInsertKey,
+	railHasFocus,
+} from './rail-focus';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -40,6 +45,18 @@ describe('rail focus', () => {
 		rows[0]!.remove();
 		document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }));
 		expect(railHasFocus(list)).toBe(false);
+	});
+});
+
+describe('createRailFollow', () => {
+	it('is due once for each current slide, and again when a part of its key changes', () => {
+		const isDue = createRailFollow();
+		expect(isDue(0, 100)).toBe(true);
+		expect(isDue(0, 100)).toBe(false);
+		expect(isDue(4, 100)).toBe(true);
+		expect(isDue(4, 120)).toBe(true);
+		expect(isDue(4)).toBe(true);
+		expect(isDue(4)).toBe(false);
 	});
 });
 

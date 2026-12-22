@@ -534,7 +534,7 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 							addAfter: deps.onSectionAddAfter,
 						}
 					: undefined,
-				{ forceRepaint },
+				{ forceRepaint, deckLoad: state.deckLoad },
 			);
 		}
 	};

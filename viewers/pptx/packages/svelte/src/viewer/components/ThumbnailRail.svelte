@@ -8,6 +8,7 @@
 	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import {
 		createDeferredRows,
+		createRailFollow,
 		createVirtualWindow,
 		focusCurrentRow,
 		isSlideRailInsertKey,
@@ -36,7 +37,7 @@
 	import './thumbnail-rail.css';
 
 	const {
-		slides, canvasSize, mediaDataUrls, current, onselect, editable = false, fullWidth = false, onmove, onaddslide,
+		slides, canvasSize, mediaDataUrls, current, deckLoad, onselect, editable = false, fullWidth = false, onmove, onaddslide,
 		sections = [], onsectiontoggle, onsectionrename, onsectiondelete, onsectionmove,
 		onaddslideafter, onduplicateslides, ondeleteslides, ontogglehideslides, onopenlayoutforslide, onaddsectionat,
 	}: ThumbnailRailProps = $props();
@@ -108,12 +109,15 @@
 		deferredRows.destroy();
 		virtualWindow.destroy();
 	});
+	// A long deck turns virtual as the rest of it arrives, which is no reason to scroll.
+	const isFollowDue = createRailFollow();
 	$effect(() => {
 		const index = current;
+		const isDue = isFollowDue(index, itemHeight, railEl, deckLoad);
 		// Focus stays on the current row, as in PowerPoint's thumbnail pane: read
 		// before the reveal can drop the focused row, moved once the row renders.
 		const keepFocus = railHasFocus(railEl);
-		if (shouldVirtualize && railEl) {
+		if (shouldVirtualize && isDue) {
 			virtualWindow.reveal(index);
 		}
 		if (keepFocus) {

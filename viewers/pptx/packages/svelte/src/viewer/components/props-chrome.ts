@@ -72,6 +72,8 @@ export interface ThumbnailRailProps {
 	canvasSize: CanvasSize;
 	mediaDataUrls: Map<string, string>;
 	current: number;
+	/** Changes with every deck that opens; the rail then shows the current slide. */
+	deckLoad?: number;
 	onselect: (index: number) => void;
 	/** Enables native thumbnail drag-and-drop slide reordering. */
 	editable?: boolean;

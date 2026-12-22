@@ -163,6 +163,7 @@
 			{canvasSize}
 			{mediaDataUrls}
 			{current}
+			{deckLoad}
 			{onselect}
 			editable={editingActive}
 			onmove={onmoveSlide}
