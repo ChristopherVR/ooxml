@@ -8,6 +8,7 @@ import { parseDiagramDataModel } from './data-model';
 import { parseDiagramColors, parseDiagramQuickStyle } from './definitions';
 import { runEngineLayout } from './engine';
 import { applyCustomLayoutOverrides } from './layout/smartart-layout-interpreter-custom';
+import { diagramConnectorShapes } from './connector-shapes';
 import { diagramDrawingFromViews } from './drawing-from-views';
 import { diagramPreviewText } from './layout-text';
 import { approximateDiagramDrawingFromNodes, type ApproximateDiagramInput } from './approximate';
@@ -36,6 +37,11 @@ export interface DiagramPreviewInput extends ApproximateDiagramInput {
 	source?: DiagramLayoutSource | undefined;
 	scheme?: Readonly<Record<string, string>> | undefined;
 	minorFont?: string | undefined;
+	/**
+	 * Draw the bent lines of a hierarchy, for a view that only paints. Without it they are reported
+	 * as missing, so a drawing that is saved never holds a line Office did not place.
+	 */
+	connectorLines?: boolean | undefined;
 }
 
 export interface DiagramPreview {
@@ -190,8 +196,14 @@ export function previewDiagramLayout(input: DiagramPreviewInput): DiagramPreview
 				descendants(parseXml(input.source.layoutXml).documentElement, 'alg').some(
 					(algorithm) => algorithm.getAttribute('type') === 'conn',
 				);
+			// A dragged or resized shape has left the place its line was routed to.
+			const routed =
+				input.connectorLines && !data.nodes.some((node) => node.customLayout)
+					? result.connectorLines
+					: undefined;
 			if (
 				declaresConnectors &&
+				!(routed?.lines.length && !routed.missing) &&
 				data.nodes.some((node) => node.parentId) &&
 				!result.nodes.some((node) => /connector|^line(?:Inv)?$/i.test(node.presetOverride ?? ''))
 			)
@@ -324,6 +336,11 @@ export function previewDiagramLayout(input: DiagramPreviewInput): DiagramPreview
 				issues,
 				new Set(input.nodes.map((node) => node.id)),
 			);
+			// Behind the nodes, as the definitions order them (`zOrderOff`).
+			if (routed)
+				drawing.shapes.unshift(
+					...diagramConnectorShapes(routed.lines, input, colors?.labels, quickStyle?.labels),
+				);
 			return { drawing, mode: 'interpreted', issues };
 		}
 	} catch (error) {

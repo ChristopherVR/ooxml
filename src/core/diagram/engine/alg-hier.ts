@@ -68,6 +68,7 @@ function placeScaled(node: EngineNode, shape: HierShape): void {
 	const oy = box.y + (box.h - bounds.h * scale) / 2 - bounds.y * scale;
 	for (const r of shape.rects) {
 		r.node.box = { x: ox + r.x * scale, y: oy + r.y * scale, w: r.w * scale, h: r.h * scale };
+		r.node.hierScale = scale;
 	}
 	fitContainers(node);
 }

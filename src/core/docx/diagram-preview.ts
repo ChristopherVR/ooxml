@@ -19,5 +19,6 @@ export function previewDocxDiagram(diagram: DocxDiagram, theme?: ThemeCatalog) {
 		scheme: diagramSchemeColors(theme),
 		minorFont: theme?.fonts.minor.latin,
 		formatScheme: theme?.formatScheme,
+		connectorLines: true,
 	});
 }

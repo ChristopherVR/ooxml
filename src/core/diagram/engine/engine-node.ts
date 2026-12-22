@@ -45,6 +45,8 @@ export interface EngineNode extends PresNode {
 	groups: EqualityGroup[];
 	/** Final box, absolute within the diagram, in points. */
 	box?: Box;
+	/** The scale a hierarchy placed this node with, from the definition's space to its box. */
+	hierScale?: number;
 	/** Rotation in degrees (shape `rot` plus algorithm rotation). */
 	rotation: number;
 	/** Final primary font size in points once fitted. */

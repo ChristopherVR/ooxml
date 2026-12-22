@@ -17,6 +17,8 @@
  * interpreter now lives in core and shared re-exports it.
  */
 
+import type { ConnectorLines } from '../engine/connector-lines';
+
 /** Axis-aligned rectangle. */
 export interface LayoutRect {
 	x: number;
@@ -277,6 +279,11 @@ export interface SmartArtLayoutResult {
 	nodes: RenderedNode[];
 	/** Connector lines (may be empty). */
 	connectors: RenderedConnector[];
+	/**
+	 * The bent hierarchy lines the per-point engine routed, in points. Only the diagram preview
+	 * draws them; a saved cache leaves connectors to PowerPoint.
+	 */
+	connectorLines?: ConnectorLines;
 	/** SVG filter string for drop shadows, e.g. `"drop-shadow(…)"`. */
 	shadowFilter: string | undefined;
 	/**

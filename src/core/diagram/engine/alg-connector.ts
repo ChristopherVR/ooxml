@@ -76,15 +76,25 @@ function findShape(
 	return named ?? fallback;
 }
 
+/** The laid-out shapes a connector joins. */
+export function connectorEnds(node: EngineNode): {
+	src: EngineNode | undefined;
+	dst: EngineNode | undefined;
+} {
+	const [srcPoint, dstPoint] = endpoints(node.point);
+	const root = rootOf(node);
+	return {
+		src: findShape(root, srcPoint, node.alg.params.srcNode, node),
+		dst: findShape(root, dstPoint, node.alg.params.dstNode, node),
+	};
+}
+
 export function arrangeConnector(node: EngineNode): void {
 	const box = node.box;
 	if (!box) {
 		return;
 	}
-	const [srcPoint, dstPoint] = endpoints(node.point);
-	const root = rootOf(node);
-	const src = findShape(root, srcPoint, node.alg.params.srcNode, node);
-	const dst = findShape(root, dstPoint, node.alg.params.dstNode, node);
+	const { src, dst } = connectorEnds(node);
 	if (src?.box && dst?.box) {
 		const sx = src.box.x + src.box.w / 2;
 		const sy = src.box.y + src.box.h / 2;

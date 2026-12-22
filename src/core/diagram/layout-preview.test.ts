@@ -81,6 +81,38 @@ describe('uncached diagram previews', () => {
 		}
 	});
 
+	it('draws the bent lines of a hierarchy behind its nodes, only for a view that paints', () => {
+		const hierarchy = {
+			...input,
+			nodes: [
+				{ id: 'a', text: 'Lead' },
+				{ id: 'b', text: 'Design', parentId: 'a' },
+				{ id: 'c', text: 'Build', parentId: 'a' },
+			],
+			source: {
+				layoutXml: loadBuiltinSmartArtLayoutXml(
+					'urn:microsoft.com/office/officeart/2005/8/layout/hierarchy1',
+				),
+			},
+		};
+		const partial = (preview: ReturnType<typeof previewDiagramLayout>) =>
+			preview.issues.some(({ code }) => code === 'DIAGRAM_CONNECTORS_PARTIAL');
+		const saved = previewDiagramLayout(hierarchy);
+		expect(saved.drawing!.shapes.some(({ paths }) => paths)).toBe(false);
+		expect(partial(saved)).toBe(true);
+		const painted = previewDiagramLayout({ ...hierarchy, connectorLines: true });
+		expect(partial(painted)).toBe(false);
+		const lines = painted.drawing!.shapes.filter(({ paths }) => paths);
+		expect(lines).toHaveLength(2);
+		expect(painted.drawing!.shapes.slice(0, 2)).toEqual(lines);
+		for (const line of lines) {
+			expect(line.fill).toEqual({ kind: 'none' });
+			expect(line.paths![0]!.commands).toHaveLength(4);
+			expect(line.frame.height).toBeGreaterThan(0);
+		}
+		expect(painted.drawing!.shapes.slice(2)).toEqual(saved.drawing!.shapes);
+	});
+
 	it('runs the complete built-in corpus without silent empty or non-finite drawings', () => {
 		let interpreted = 0;
 		for (const entry of listBuiltinSmartArtLayouts()) {

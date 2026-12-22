@@ -54,6 +54,7 @@ export function paintSmartArt(
 				scheme: smartArtSchemeColors(theme),
 				minorFont: theme?.minorFont,
 				formatScheme: theme?.formatScheme,
+				connectorLines: true,
 			})
 		: undefined;
 	const rawDrawing = cached ?? preview?.drawing;

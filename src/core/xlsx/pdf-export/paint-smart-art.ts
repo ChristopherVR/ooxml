@@ -99,6 +99,7 @@ export function smartArtSvg(
 				scheme: drawingSchemeColors(theme),
 				minorFont: theme?.minorFont,
 				formatScheme: theme?.formatScheme,
+				connectorLines: true,
 			})
 		: undefined;
 	const drawing = cached ?? preview?.drawing;

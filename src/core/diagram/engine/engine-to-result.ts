@@ -39,6 +39,7 @@ import {
 } from '../layout/smartart-layout-style-helpers';
 import type { RenderedRectNode, SmartArtLayoutResult } from '../layout/smartart-layout-types';
 import { isAssistantItem } from './alg-hier';
+import { connectorLines } from './connector-lines';
 import { buildConnectorNode } from './connector-shape';
 import { runSmartArtEngine } from './engine';
 import type { EngineLayoutContext } from './engine-context';
@@ -269,9 +270,11 @@ export function runEngineLayout(
 	if (rendered.length === 0 || !rendered.every(isFiniteGeometry)) {
 		return undefined;
 	}
+	const routed = connectorLines(run.root);
 	return {
 		nodes: rendered,
 		connectors: [],
+		...(routed.lines.length > 0 || routed.missing ? { connectorLines: routed } : {}),
 		shadowFilter: styleShadow(style),
 		viewBox: `0 0 ${containerBounds.width} ${containerBounds.height}`,
 		family: 'list',
