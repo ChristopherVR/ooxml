@@ -18,6 +18,8 @@ export interface EmailSeriesDate {
 	end?: EmailCalendarTime;
 	summary?: string;
 	location?: string;
+	/** What is changed too, but could not be read. */
+	unread?: ('summary' | 'location')[];
 }
 
 /** One further event of an invitation. */
@@ -38,14 +40,39 @@ const place = (event: EmailOtherEvent) =>
 		.filter(Boolean)
 		.join(', ');
 
-/** The cancelled, added and changed dates of a series, one sentence for each kind. */
-export function describeDates(dates: readonly EmailSeriesDate[], when: FormatWhen): string {
+const UNREAD = {
+	summary: 'its subject is changed, not shown here',
+	location: 'its place is changed, not shown here',
+};
+
+/** The one time zone all times of `dates` name, if they do. */
+function commonZone(dates: readonly EmailSeriesDate[]): string | undefined {
+	const zones = new Set(
+		dates.flatMap(({ date, start, end }) =>
+			[date, start, end].flatMap((time) => (time && !time.allDay ? [time.zone] : [])),
+		),
+	);
+	return zones.size === 1 ? [...zones][0] : undefined;
+}
+
+/**
+ * The cancelled, added and changed dates of a series, one sentence for each kind, and one for the
+ * time zone they share.
+ */
+export function describeDates(dates: readonly EmailSeriesDate[], format: FormatWhen): string {
+	const zone = commonZone(dates);
+	const bare = ({ zone: _zone, ...time }: EmailCalendarTime): EmailCalendarTime => time;
+	const when: FormatWhen = zone
+		? ({ start, end }) =>
+				format({ ...(start && { start: bare(start) }), ...(end && { end: bare(end) }) })
+		: format;
 	const of = (kind: EmailSeriesDate['kind']) => dates.filter((date) => date.kind === kind);
 	const days = (kind: EmailSeriesDate['kind']) => of(kind).map(({ date }) => when({ start: date }));
 	const changed = of('changed').map((item) => {
 		const { start, end } = item;
 		const now = start ? when({ start, ...(end && { end }) }) : '';
-		const text = [now, place(item)].filter(Boolean).join(', ');
+		const unread = item.unread?.map((part) => UNREAD[part]) ?? [];
+		const text = [now, place(item), ...unread].filter(Boolean).join(', ');
 		return `${when({ start: item.date })}${text ? ` is now ${text}` : ' (not said how)'}`;
 	});
 	return [
@@ -54,6 +81,7 @@ export function describeDates(dates: readonly EmailSeriesDate[], when: FormatWhe
 		['Changed', changed] as const,
 	]
 		.flatMap(([label, texts]) => (texts.length ? [`${label}: ${texts.join('; ')}.`] : []))
+		.concat(zone ? [`Times are in ${oneLine(zone, 64)}.`] : [])
 		.join(' ');
 }
 

@@ -58,8 +58,11 @@ block puts common recurrence rules into English words and prints any other rule 
 as not described. A series is never expanded into dates. The single dates it adds, changes or cancels
 are counted (`exceptions`); the first 30 that can be read are listed with what a changed one is now
 (`dates`), and the page says how many are not. An Outlook item's dates are printed at the wall-clock
-time of the series, and a changed subject or place only when it is plain ASCII, since the item does
-not name its encoding. When an Outlook item's changed dates cannot be read, none is listed: its
+time of the series, followed by its time zone as the item describes it, or by "the meeting's own time
+zone"; When is in the zone of the export. An all-day series shows days only. A changed subject or
+place is shown only when it is plain ASCII, since the item does not name its encoding; otherwise the
+page says that it changed. These sentences are in English, like the rest of the header text except
+the labels and dates. When an Outlook item's changed dates cannot be read, none is listed: its
 cancelled and changed days are stored together. The other events of a part are counted (`moreEvents`)
 and the first 20 listed (`otherEvents`). Attendees past the first 200 are counted (`moreAttendees`). The time an Outlook answer proposes instead is printed beside the meeting's (`proposed`).
 

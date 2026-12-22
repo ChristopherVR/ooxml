@@ -191,6 +191,16 @@ describe('recurrence and attendees', () => {
 		);
 	});
 
+	it('marks the other events of a cancellation as cancelled', () => {
+		const text = ['SUMMARY:One', 'SUMMARY:Two'].map(
+			(line) => `BEGIN:VEVENT\r\n${line}\r\nEND:VEVENT`,
+		);
+		const calendar = parseCalendar(
+			['BEGIN:VCALENDAR', 'METHOD:CANCEL', ...text, 'END:VCALENDAR'].join('\r\n'),
+		)!;
+		expect(calendar.otherEvents).toEqual([{ summary: 'Two', cancelled: true }]);
+	});
+
 	it('only counts a change that also holds for all later dates', () => {
 		const calendar = parseCalendar(
 			'BEGIN:VEVENT\r\nRRULE:FREQ=DAILY\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nRECURRENCE-ID;RANGE=THISANDFUTURE:20260311T100000Z\r\nEND:VEVENT',

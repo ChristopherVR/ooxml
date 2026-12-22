@@ -17,15 +17,18 @@ export interface MsgRecurrence {
 }
 
 /** The rule, or `undefined` when the bytes are damaged or the pattern is not one converted here. */
-export function msgRecurrence(bytes: Uint8Array): MsgRecurrence | undefined {
+export function msgRecurrence(
+	bytes: Uint8Array,
+	series: MsgSeries = {},
+): MsgRecurrence | undefined {
 	try {
-		return readPattern(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+		return readPattern(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), series);
 	} catch {
 		return undefined; // Truncated.
 	}
 }
 
-function readPattern(view: DataView): MsgRecurrence | undefined {
+function readPattern(view: DataView, series: MsgSeries): MsgRecurrence | undefined {
 	const word = (at: number) => view.getUint16(at, true);
 	const pattern = word(6);
 	const calendar = word(8);
@@ -84,14 +87,21 @@ function readPattern(view: DataView): MsgRecurrence | undefined {
 	if (endType === 0x2021) parts.push(`UNTIL=${end.toISOString().slice(0, 10).replace(/-/g, '')}`);
 	else if (endType === 0x2022) parts.push(`COUNT=${count}`);
 	else if (endType !== 0x2023 && endType !== 0xffffffff) return undefined;
-	const dates = readDates(view, removed, exceptions, modified, at);
+	const dates = readDates(view, removed, exceptions, modified, at, series);
 	return { rule: parts.join(';'), exceptions, ...(dates.length && { dates }) };
 }
 
-const wallClock = (minutes: number, allDay = false) => ({
+/** What the item says of its series besides the pattern. */
+export interface MsgSeries {
+	/** The time zone of the series, in words: its dates are stored in the clock of that zone. */
+	zone?: string;
+	allDay?: boolean;
+}
+
+const wallClock = (minutes: number, { zone, allDay }: MsgSeries) => ({
 	date: new Date(EPOCH_MS + minutes * 60_000),
 	floating: true,
-	...(allDay && { allDay }),
+	...(allDay ? { allDay } : zone && { zone }),
 });
 
 /**
@@ -105,6 +115,7 @@ function readDates(
 	count: number,
 	modified: number,
 	at: number,
+	series: MsgSeries,
 ): EmailSeriesDate[] {
 	const dates: EmailSeriesDate[] = [];
 	const changed = new Set<number>();
@@ -119,10 +130,14 @@ function readDates(
 				const flags = view.getUint16(info + 12, true);
 				info += 14;
 				const texts: string[] = [];
+				const unread: ('summary' | 'location')[] = [];
+				let allDay = series.allDay ?? false;
 				// The fields a changed date overrides, in the order of their flags.
 				for (let bit = 0; bit < 9; bit++) {
 					const has = flags & (1 << bit);
 					if (bit !== 0 && bit !== 4) {
+						// One date may last the whole day, or not, unlike the others (SubType).
+						if (has && bit === 7) allDay = long(info) !== 0;
 						if (has) info += 4;
 						continue;
 					}
@@ -133,25 +148,28 @@ function readDates(
 					const text = String.fromCharCode(
 						...new Uint8Array(view.buffer, view.byteOffset + info - size, Math.min(size, 200)),
 					);
-					texts.push(/^[\x20-\x7e]*$/.test(text) ? text.trim() : '');
+					const plain = /^[\x20-\x7e]*$/.test(text) ? text.trim() : '';
+					texts.push(plain);
+					if (has && !plain) unread.push(bit ? 'location' : 'summary');
 				}
 				changed.add(Math.floor(original / MINUTES_PER_DAY));
 				if (dates.length >= MAX_DATES) continue;
 				const [summary, location] = texts;
 				dates.push({
 					kind: 'changed',
-					date: wallClock(original),
-					start: wallClock(start),
-					end: wallClock(end),
+					date: wallClock(original, series),
+					start: wallClock(start, { ...series, allDay }),
+					end: wallClock(end, { ...series, allDay }),
 					...(summary && { summary }),
 					...(location && { location }),
+					...(unread.length && { unread }),
 				});
 			}
 		}
 		for (let index = 0; index < count && dates.length < MAX_DATES; index++) {
 			const day = long(removed + index * 4);
 			if (!changed.has(Math.floor(day / MINUTES_PER_DAY)))
-				dates.push({ kind: 'cancelled', date: wallClock(day, true) });
+				dates.push({ kind: 'cancelled', date: wallClock(day, { allDay: true }) });
 		}
 		return dates;
 	} catch {

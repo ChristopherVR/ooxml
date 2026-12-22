@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { headerFields } from './header-fields';
+import { describeDates } from './calendar-dates';
+import { formatWhen, headerFields } from './header-fields';
 import { msgRecurrence } from './msg-recurrence';
 import { msgAllDay } from './msg-time-zone';
 import { parseMsg } from './msg';
@@ -84,6 +85,30 @@ describe('an Outlook recurrence pattern', () => {
 		const cut = msgRecurrence(fromHex(YEARLY).slice(0, 70));
 		expect(cut).toMatchObject({ exceptions: 1 });
 		expect(cut).not.toHaveProperty('dates');
+	});
+
+	it('names the zone of the dates, and shows days for an all-day series', () => {
+		const bytes = fromHex(YEARLY);
+		const shown = (options: Parameters<typeof msgRecurrence>[1]) =>
+			describeDates(msgRecurrence(bytes, options)!.dates!, (when) => formatWhen(when, {}));
+		expect(shown({ zone: '(UTC+01:00) Bern' })).toMatch(
+			/8:00 AM is now .* 8:30 AM\. Times are in \(UTC\+01:00\) Bern\.$/,
+		);
+		const days = shown({ zone: 'Bern', allDay: true });
+		expect(days).not.toMatch(/AM|Bern/);
+		expect(days).toContain('April 19, 2012');
+	});
+
+	it('says that a changed subject or place cannot be read', () => {
+		// The example with OverrideFlags for both, each two letters outside ASCII.
+		const text = [3, 0, 2, 0, 0xe4, 0xf6];
+		const bytes = Uint8Array.from([...fromHex(YEARLY).slice(0, 92), 0x11, 0, ...text, ...text]);
+		const { dates } = msgRecurrence(bytes)!;
+		expect(dates).toMatchObject([{ kind: 'changed', unread: ['summary', 'location'] }]);
+		expect(dates![0]).not.toHaveProperty('summary');
+		expect(describeDates(dates!, () => 'then')).toBe(
+			'Changed: then is now then, its subject is changed, not shown here, its place is changed, not shown here.',
+		);
 	});
 
 	it('gives each kind of pattern as a rule', () => {
@@ -244,7 +269,7 @@ describe('an Outlook calendar item', () => {
 			'Where:': 'Room 4',
 			'Repeats:': 'Every year on April 19',
 			'Single dates:': expect.stringMatching(
-				/^Changed: .*April 19, 2012.* 8:00 AM is now .*April 21, 2012, 8:00 \S 8:30 AM\.$/,
+				/^Changed: .*April 19, 2012.* 8:00 AM is now .*April 21, 2012, 8:00 \S 8:30 AM\. Times are in the meeting's own time zone\.$/,
 			),
 			'Organizer:': 'Ann <ann@example.test>',
 			'Attendees:':

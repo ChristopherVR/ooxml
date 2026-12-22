@@ -262,7 +262,7 @@ export function parseCalendar(text: string): EmailCalendarEvent | undefined {
 		main.moreEvents = others.length;
 		main.otherEvents = others.slice(0, MAX_EVENTS).map((other) => ({
 			...outline(other.event),
-			...(other.cancelled && { cancelled: true as const }),
+			...((other.cancelled || method === 'CANCEL') && { cancelled: true as const }),
 		}));
 	}
 	return method ? { method, ...main } : main;

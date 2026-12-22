@@ -105,7 +105,13 @@ export function msgCalendar(
 	}
 
 	const pattern = props.binary(id(0x8216));
-	const recurrence = pattern && msgRecurrence(pattern);
+	// PidLidTimeZoneDescription; PidLidAppointmentSubType without a zone still is a whole day.
+	const recurrence =
+		pattern &&
+		msgRecurrence(pattern, {
+			zone: props.string(id(0x8234))?.trim().slice(0, 64) || "the meeting's own time zone",
+			allDay: flag(0x8215),
+		});
 	if (recurrence) {
 		event.recurrence = recurrence.rule;
 		if (recurrence.exceptions) event.exceptions = recurrence.exceptions;
