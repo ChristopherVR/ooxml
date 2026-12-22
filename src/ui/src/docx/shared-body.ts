@@ -194,31 +194,6 @@ export const soundNode = (node: ProseMirrorNode): ProseMirrorNode =>
 		return sound;
 	});
 
-/**
- * `to` with every part that says the same as in `from` taken from there, its fields in the order
- * they had: saving compares a paragraph with the file's own to leave an unchanged one alone.
- */
-function settled(from: unknown, to: unknown): unknown {
-	if (Array.isArray(from) && Array.isArray(to)) {
-		const next = to.map((item, index) => settled(from[index], item));
-		return next.length === from.length && next.every((item, index) => item === from[index])
-			? from
-			: next;
-	}
-	if (!isObject(from) || !isObject(to)) return to;
-	const keys = Object.keys(from).filter((key) => Object.hasOwn(to, key));
-	const added = Object.keys(to).filter((key) => !Object.hasOwn(from, key));
-	const next = Object.fromEntries(
-		[...keys, ...added].map((key) => [key, settled(from[key], to[key])]),
-	);
-	const unchanged =
-		!added.length &&
-		Object.keys(from).every((key) =>
-			Object.hasOwn(next, key) ? next[key] === from[key] : from[key] === undefined,
-		);
-	return unchanged ? from : next;
-}
-
 /** The body's `blocks` without the values a save would refuse; each block is checked once. */
 export const savableBody = (blocks: Block[]): Block[] =>
-	same(blocks, (block) => once(block, () => settled(block, checkedBlocks([block])[0]) as Block));
+	same(blocks, (block) => checkedBlocks([block])[0]!);

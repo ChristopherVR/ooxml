@@ -7,7 +7,7 @@ import { each, object, oneOf, text, when, within, xml, type Reader } from '../da
 import type { ContentControl } from '../content-control-model';
 import { parseRuby } from '../ruby';
 import { MAX_GRID_SPAN } from '../table-grid';
-import { checkedTextEffects } from '../text-effect-data';
+import { checkedTextEffects, lengthOf } from '../text-effect-data';
 import { Checker, isUnsignedInteger, type ValidationIssue } from '../validate-issues';
 import { validateParagraph, validateRun } from '../validate-paragraph';
 import { validateCell, validateTable } from '../validate-structure';
@@ -208,13 +208,25 @@ function savable<T extends object>(value: T, validate: (at: Checker, value: T) =
 }
 
 function checkedRun(run: TextRun): TextRun {
-	const checked = savable(checkedTextEffects(run, FIELDS), validateRun);
+	const read = checkedTextEffects(run, FIELDS);
+	const shorter = (key: string) => {
+		const [now, was] = [read, run].map((of) => (of as unknown as Record<string, unknown>)[key]);
+		return now !== was && was !== null && lengthOf(now) < lengthOf(was);
+	};
+	if (Object.keys(run).some(shorter)) leftOut.count++;
+	const checked = savable(read, validateRun);
 	if ('ruby' in checked) {
 		const ruby = guideOf(checked.ruby);
 		if (ruby) checked.ruby = ruby;
-		else delete checked.ruby;
+		else {
+			if (checked.ruby) leftOut.count++;
+			delete checked.ruby;
+		}
 	}
-	if (checked.formatRevision && !revision(checked.formatRevision)) delete checked.formatRevision;
+	if (checked.formatRevision && !revision(checked.formatRevision)) {
+		leftOut.count++;
+		delete checked.formatRevision;
+	}
 	if (checked.ruby || checked.equation) checked.text = '';
 	return checked;
 }
@@ -233,11 +245,50 @@ function checkedPrevious(value: Record<string, unknown>): Record<string, unknown
 	);
 }
 
+/**
+ * `to` with every part that says the same as in `from` taken from there, its fields in the order
+ * they had: saving compares a paragraph with the file's own to leave an unchanged one alone.
+ */
+function settled(from: unknown, to: unknown): unknown {
+	if (from === to) return from;
+	if (Array.isArray(from) && Array.isArray(to)) {
+		const next = to.map((item, index) => settled(from[index], item));
+		return next.length === from.length && next.every((item, index) => item === from[index])
+			? from
+			: next;
+	}
+	if (!isObject(from) || !isObject(to)) return to;
+	const keys = Object.keys(from).filter((key) => Object.hasOwn(to, key));
+	const added = Object.keys(to).filter((key) => !Object.hasOwn(from, key));
+	const next = Object.fromEntries(
+		[...keys, ...added].map((key) => [key, settled(from[key], to[key])]),
+	);
+	const unchanged =
+		!added.length &&
+		Object.keys(from).every((key) =>
+			Object.hasOwn(next, key) ? next[key] === from[key] : from[key] === undefined,
+		);
+	return unchanged ? from : next;
+}
+
+const known = new WeakMap<object, object>();
+
+/** What `read` leaves of `value`, itself when that is all: read once, as one edit changes few. */
+function once<T extends object>(value: T, read: (value: T) => T): T {
+	const before = known.get(value) as T | undefined;
+	if (before) return before;
+	const result = settled(value, read(value)) as T;
+	known.set(value, result);
+	known.set(result, result);
+	return result;
+}
+
 // The parts inside are checked on their own; each stays where it is among the fields.
-const checkedParagraph = (paragraph: Paragraph): Paragraph => ({
-	...savable({ ...readable(paragraph, PARAGRAPH), runs: [] }, validateParagraph),
-	runs: paragraph.runs.map(checkedRun),
-});
+const checkedParagraph = (paragraph: Paragraph): Paragraph =>
+	once(paragraph, () => ({
+		...savable({ ...readable(paragraph, PARAGRAPH), runs: [] }, validateParagraph),
+		runs: paragraph.runs.map(checkedRun),
+	}));
 
 const checkedCell = (cell: TableCell): TableCell => ({
 	...savable({ ...readable(cell, CELL), paragraphs: [] }, validateCell),
@@ -252,9 +303,12 @@ function checkedTable(table: Table): Table {
 	return { ...savable(read, validateTable), rows: table.rows.map((row) => row.map(checkedCell)) };
 }
 
-/** `blocks`, which hold paragraphs and tables, with only what each part of them may hold. */
+/**
+ * `blocks`, which hold paragraphs and tables, with only what each part of them may hold. A part
+ * that holds nothing else stays the same object.
+ */
 export function checkedBlocks(blocks: readonly Block[]): Block[] {
 	return blocks.map((block) =>
-		block.type === 'paragraph' ? checkedParagraph(block) : checkedTable(block),
+		block.type === 'paragraph' ? checkedParagraph(block) : once(block, checkedTable),
 	);
 }

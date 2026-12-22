@@ -8,7 +8,7 @@ import { sectionPartsJson } from './header-footer-history';
 import { parseNoteParts } from './note-data';
 import { notePartsJson } from './note-parts';
 import { parseSectionParts } from './section-part-data';
-import { checkedBlocks } from './story-data';
+import { checkedBlocks, leftOut } from './story-data';
 
 const paragraph = (fields: object = {}): Paragraph => ({
 	type: 'paragraph',
@@ -90,6 +90,35 @@ describe('the blocks of notes, headers and footers', () => {
 			paragraph({ runs: pictures.map((picture) => ({ text: '', image: picture })) }),
 		]) as Paragraph[];
 		expect(checked!.runs.map((run) => run.image)).toEqual([image, ...Array(4).fill(undefined)]);
+	});
+
+	it('keeps long texts and deep controls of a file, and the very block', () => {
+		const long = 'a'.repeat(40_000);
+		const control = (id: number) => ({ id: String(id), kind: 'richText', level: 'inline' });
+		const block = paragraph({
+			runs: [
+				{ text: 'link', link: { href: `https://example.test/${long}`, tooltip: long } },
+				{ text: 'field', field: { instr: ` IF ${long}`, simple: true } },
+				{
+					text: 'deep',
+					contentControl: control(0),
+					outerContentControls: Array.from({ length: 40 }, (_, index) => control(index + 1)),
+				},
+			],
+		});
+		const count = leftOut.count;
+		const inCell = table({}, { paragraphs: [block] });
+		expect(checkedBlocks([block])[0]).toBe(block);
+		expect(checkedBlocks([inCell])[0]).toBe(inCell);
+		expect(leftOut.count).toBe(count);
+	});
+
+	it('counts what it leaves out of a run', () => {
+		for (const field of [{ link: { href: 5 } }, { field: { instr: 5 } }, { ruby: 5 }]) {
+			const count = leftOut.count;
+			checkedBlocks([paragraph({ runs: [{ text: 'x', ...field }] })]);
+			expect(leftOut.count).toBeGreaterThan(count);
+		}
 	});
 
 	it('leaves out only the bad bookmarks and permissions of a paragraph', () => {

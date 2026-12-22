@@ -37,9 +37,14 @@ import {
 import { TEXT_EFFECT_FIELDS } from '../text-effect-data';
 
 const MAX_DATA = 4 * 1024 * 1024;
+/** Items of a list: the data as a whole is bounded, so no list of a file is too long. */
+const MAX_ITEMS = 1_000_000;
+/** What stands around a run is written and read again one inside the other. */
+const MAX_NESTED = 1000;
 
 const color = matching(/^(?:auto|#?[0-9a-f]{6})$/i);
-const name = text(255);
+// Texts are as long as a file has them: one that is left out is lost for whoever shares the file.
+const name = text(MAX_DATA);
 const session = matching(/^[0-9a-f]{1,8}$/i);
 const points = within(0, 32_767);
 const twips = within(-1_000_000, 1_000_000);
@@ -52,8 +57,7 @@ const themeFont = when((value) => value === 'major' || value === 'minor' || isSt
 const revision = object(
 	{
 		kind: oneOf('insert', 'delete', 'moveFrom', 'moveTo', 'formatChange'),
-		// As long as a file has it: without its author the whole tracked change would go.
-		author: text(MAX_DATA),
+		author: name,
 		date: text(64),
 		dateUtc: text(64),
 		id: name,
@@ -63,7 +67,7 @@ const revision = object(
 	['kind', 'author', 'id'],
 );
 const symbolFields = { font: name, char: matching(/^[0-9a-f]{1,8}$/i) };
-const info = object({ type: when(isStInfoTextType), value: text(1024) }, ['type', 'value']);
+const info = object({ type: when(isStInfoTextType), value: name }, ['type', 'value']);
 const control: Reader = (value) => controlFromValue(value, 'inline');
 const token = matching(/^[A-Za-z0-9]{1,64}$/);
 
@@ -90,9 +94,15 @@ export const RUN_FIELDS: { readonly [K in keyof TextRun]?: Reader } = {
 		],
 		flag,
 	),
-	...each(['language', 'eastAsiaLanguage', 'bidiLanguage'], text(100)),
 	...each(
-		['fontFamily', 'fontFamilyHAnsi', 'fontFamilyEastAsia', 'fontFamilyComplexScript', 'style'],
+		[
+			...['language', 'eastAsiaLanguage', 'bidiLanguage'],
+			'fontFamily',
+			'fontFamilyHAnsi',
+			'fontFamilyEastAsia',
+			'fontFamilyComplexScript',
+			'style',
+		],
 		name,
 	),
 	...each(['color', 'underlineColor', 'shadingFill'], color),
@@ -145,7 +155,7 @@ export const RUN_FIELDS: { readonly [K in keyof TextRun]?: Reader } = {
 	}),
 	symbol: object(symbolFields, ['font', 'char']),
 	symbols: list(
-		10_000,
+		MAX_ITEMS,
 		object({ offset: integer, length: integer, ...symbolFields }, [
 			...['offset', 'length', 'font', 'char'],
 		]),
@@ -158,12 +168,12 @@ export const RUN_FIELDS: { readonly [K in keyof TextRun]?: Reader } = {
 		},
 		['alignment', 'relativeTo'],
 	),
-	literalSoftHyphens: (value) => (value === true ? true : list(10_000, integer)(value)),
+	literalSoftHyphens: (value) => (value === true ? true : list(MAX_ITEMS, integer)(value)),
 	breakClear: when(isStBrClear),
 	noteMark: oneOf('footnote', 'endnote'),
 	noteSeparator: oneOf('separator', 'continuationSeparator'),
-	field: object({ instr: text(32_767), simple: flag }, ['instr']),
-	fieldInstanceId: text(1024),
+	field: object({ instr: name, simple: flag }, ['instr']),
+	fieldInstanceId: name,
 	fieldFlags: object(each(['locked', 'dirty'], flag)),
 	formField: object(
 		{
@@ -174,7 +184,7 @@ export const RUN_FIELDS: { readonly [K in keyof TextRun]?: Reader } = {
 			...each(['helpText', 'statusText'], info),
 			textInput: object({
 				type: when(isStFFTextType),
-				default: text(32_767),
+				default: name,
 				maxLength: integer,
 				format: name,
 			}),
@@ -182,22 +192,19 @@ export const RUN_FIELDS: { readonly [K in keyof TextRun]?: Reader } = {
 				...each(['default', 'checked', 'sizeAuto'], flag),
 				size: points,
 			}),
-			dropDown: object({ entries: list(1000, text(1024)), result: integer, default: integer }, [
+			dropDown: object({ entries: list(MAX_ITEMS, name), result: integer, default: integer }, [
 				'entries',
 			]),
 			sourceXml: xml('ffData'),
 		},
 		['kind'],
 	),
-	commentIds: list(1000, name),
+	commentIds: list(MAX_ITEMS, name),
 	contentControl: control,
-	outerContentControls: list(32, control),
-	link: object({
-		href: text(8192),
-		...each(['anchor', 'tooltip', 'relationshipId'], text(1024)),
-	}),
+	outerContentControls: list(MAX_NESTED, control),
+	link: object(each(['href', 'anchor', 'tooltip', 'relationshipId'], name)),
 	bidiControls: list(
-		64,
+		MAX_NESTED,
 		object({ kind: oneOf('dir', 'bdo'), direction: oneOf('ltr', 'rtl') }, ['kind', 'direction']),
 	),
 };

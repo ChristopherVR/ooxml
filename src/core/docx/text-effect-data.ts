@@ -48,7 +48,8 @@ export const TEXT_EFFECT_FIELDS = {
 	contextualAlternates: flag,
 };
 
-const lengthOf = (value: unknown) => (JSON.stringify(value) ?? '').length;
+/** How much `value` says, to tell whether a reader left something of it out. */
+export const lengthOf = (value: unknown) => (JSON.stringify(value) ?? '').length;
 
 /**
  * A copy of `run` without what its text effects cannot hold. All that is read from a file passes,
