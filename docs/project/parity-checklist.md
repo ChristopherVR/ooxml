@@ -1332,7 +1332,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and locks, and carries unmodelled drawing siblings through edits. Local module-qualified
       assignments follow a VBA editor rename on buttons and supported DrawingML frames,
       including grouped members and worksheet history.
-- [ ] **P1** External assignments and ActiveX events remain unavailable. A macro on the group
+- [ ] **P1** External assignments and ActiveX events do not run. A button, picture, shape, connector
+      or chart whose macro is in another workbook, or is an expression, says so on hover and in
+      View > Assign Macro (with the linked file), and the assignment is kept on save
+      (`src/core/xlsx/edit/kept-macro.test.ts`); it cannot be replaced or cleared here, and one
+      inside a group or in an Excel Binary Workbook is not described. ActiveX controls show their
+      saved picture and the reason. A macro on the group
       itself cannot be saved: the public schema gives `xdr:grpSp` (CT_GroupShape) no `macro`
       attribute (only `sp`, `cxnSp`, `pic` and `graphicFrame` have one), so the editor assigns
       and changes members only; to change an individual member's assignment, ungroup it first.

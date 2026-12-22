@@ -16,6 +16,7 @@ import {
 	createRefEvaluator,
 	currentXlsxGeometryKit,
 	drawingMacro,
+	keptMacro,
 	drawingNeedsGeometry,
 	loadXlsxGeometryEngine,
 	loadXlsxShapePaintEngine,
@@ -38,7 +39,7 @@ import { paintTimeline, periodAt, timelineOf } from './timeline';
 import { paintSlicer, slicerClickResult, slicerOf, type SlicerUiState } from './slicer';
 import { loadSmartArtKit, loadedSmartArtKit } from '../smartart-loader';
 import { paintFormControl, paintShape, pressFormControl } from './shapes';
-import { paintDrawingMacro } from './macro-button';
+import { keptMacroReason, paintDrawingMacro } from './macro-button';
 import { loadChartPainter, loadedChartPainter, type ChartPainter } from './chart-painter';
 import { selectionOfPeriods } from 'ooxml-core/xlsx';
 import { applyDragDelta, applyResize, type ResizeHandleId } from 'ooxml-core/geometry';
@@ -284,6 +285,9 @@ export class DrawingLayer {
 					this.#paint(node, drawing, box, groupActions);
 					if (macro && drawing.kind !== 'formControl')
 						paintDrawingMacro(view, node, drawing, macro);
+					// An action kept from another workbook explains itself on hover.
+					const kept = keptMacro(drawing);
+					if (kept) node.title = keptMacroReason(view.ctx, kept);
 					node.xgActions =
 						groupActions || macro
 							? node.querySelectorAll<HTMLButtonElement>('.xg-drawing-action')
@@ -315,6 +319,7 @@ export class DrawingLayer {
 		node.style.overflow = '';
 		// Its description target went with the children; a kind that has none must not keep it.
 		node.removeAttribute('aria-describedby');
+		node.removeAttribute('title');
 		node.removeAttribute('role');
 		node.removeAttribute('aria-label');
 		// A picture is one image, named by its alt text, else its name.

@@ -1,11 +1,24 @@
 import {
 	drawingMacro,
 	groupDrawingMacros,
+	keptMacro,
+	type KeptMacro,
 	type DrawingObject,
 	type ShapeNode,
 } from 'ooxml-core/xlsx';
+import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { h } from './dom';
 import type { GridView } from './grid-view';
+
+/** Why a saved assignment does nothing here. */
+export function keptMacroReason(ctx: EditorContext, macro: KeptMacro): string {
+	return ctx.t(
+		macro.kind === 'workbook'
+			? 'The macro {name} is in another workbook. It does not run in this editor and is kept when you save.'
+			: 'The macro assignment {name} is an expression. It does not run in this editor and is kept when you save.',
+		{ name: macro.name },
+	);
+}
 
 /** A real button gives mouse, touch and keyboard the same activation path.
  * Never dispatch from a pointerdown, a selection change or a synthetic click. */
@@ -19,6 +32,7 @@ export function macroButton(
 ) {
 	const workbook = view.workbook();
 	const sheet = view.sheet();
+	const kept = name === null ? keptMacro(drawing) : undefined;
 	const button = h(view.doc, 'button', 'xg-macro-button', { type: 'button', 'aria-label': label });
 	button.addEventListener('click', (event) => {
 		event.stopPropagation();
@@ -44,11 +58,13 @@ export function macroButton(
 			return;
 		if (!name || !view.ctx.runAssignedMacro?.(name))
 			view.ctx.toast(
-				view.ctx.t(
-					drawing.kind === 'formControl'
-						? 'The macro assigned to this button is unavailable.'
-						: 'The macro assigned to this drawing is unavailable.',
-				),
+				kept
+					? keptMacroReason(view.ctx, kept)
+					: view.ctx.t(
+							drawing.kind === 'formControl'
+								? 'The macro assigned to this button is unavailable.'
+								: 'The macro assigned to this drawing is unavailable.',
+						),
 				'warning',
 			);
 	});

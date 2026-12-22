@@ -120,7 +120,8 @@ Excel options, interactions or visual details in that area are implemented.
    connector or chart including PivotCharts. The assignment follows VBA editor module
    renames, including worksheet history. After consent, supported grouped members can run
    their individual actions and PivotChart field buttons still open filters. Ungroup to
-   change a member's assignment. Group-level actions and ActiveX events are unavailable.
+   change a member's assignment. An assignment to another workbook's macro is shown with the
+   reason it does not run and is kept on save. Group-level actions and ActiveX events are unavailable.
    Excel 16 reopened and saved edited assignments on a PivotChart, nested shape and
    connector with macros disabled. Standard module renames update supported local callbacks
    in custom ribbons on package save. Broader native checks remain open.

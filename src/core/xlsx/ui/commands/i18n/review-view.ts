@@ -355,6 +355,26 @@ export const REVIEW_VIEW_STRINGS: Translations = {
 		'La macro asignada a este objeto de dibujo no está disponible.',
 		'分配给此绘图对象的宏不可用。',
 	],
+	'The macro {name} is in another workbook. It does not run in this editor and is kept when you save.':
+		[
+			'La macro {name} se trouve dans un autre classeur. Elle ne s’exécute pas dans cet éditeur et est conservée à l’enregistrement.',
+			'Das Makro {name} befindet sich in einer anderen Arbeitsmappe. Es wird in diesem Editor nicht ausgeführt und bleibt beim Speichern erhalten.',
+			'La macro {name} está en otro libro. No se ejecuta en este editor y se conserva al guardar.',
+			'宏 {name} 位于另一个工作簿中。它不会在此编辑器中运行，保存时会保留。',
+		],
+	'The macro assignment {name} is an expression. It does not run in this editor and is kept when you save.':
+		[
+			'L’affectation de macro {name} est une expression. Elle ne s’exécute pas dans cet éditeur et est conservée à l’enregistrement.',
+			'Die Makrozuweisung {name} ist ein Ausdruck. Sie wird in diesem Editor nicht ausgeführt und bleibt beim Speichern erhalten.',
+			'La asignación de macro {name} es una expresión. No se ejecuta en este editor y se conserva al guardar.',
+			'宏指定 {name} 是一个表达式。它不会在此编辑器中运行，保存时会保留。',
+		],
+	'Linked workbook: {file}': [
+		'Classeur lié : {file}',
+		'Verknüpfte Arbeitsmappe: {file}',
+		'Libro vinculado: {file}',
+		'链接的工作簿：{file}',
+	],
 	'The macro assigned to this button is unavailable.': [
 		'La macro affectée à ce bouton est indisponible.',
 		'Das dieser Schaltfläche zugewiesene Makro ist nicht verfügbar.',
