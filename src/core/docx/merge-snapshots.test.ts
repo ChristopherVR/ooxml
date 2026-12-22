@@ -219,6 +219,32 @@ describe('mergeDocxSnapshots', () => {
 		expect(result.status).toBe('unresolved');
 	});
 
+	it('asks when both moved a paragraph and one of them also edited it', async () => {
+		const cell = (text: string) =>
+			`<w:tc>${text ? `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>` : '<w:p/>'}</w:tc>`;
+		const body = (above: string, one: string, two: string) =>
+			docx(`${above}<w:tbl><w:tr>${cell(one)}${cell(two)}</w:tr></w:tbl><w:p/>`);
+		const moved = '<w:p><w:r><w:t>move me now</w:t></w:r></w:p>';
+		const versions = [await body(moved, '', ''), await body('', '', 'move me right now')] as const;
+		const base = await body('', 'move me now', '');
+		for (const [local, remote] of [versions, [...versions].reverse() as [Uint8Array, Uint8Array]]) {
+			expect((await mergeDocxSnapshots(base, local, remote)).status).toBe('unresolved');
+		}
+	});
+
+	it('asks when both changed one number that is split over runs', async () => {
+		const body = (...runs: string[]) =>
+			docx(
+				`<w:p w14:paraId="A">${runs.map((text) => `<w:r><w:t>${text}</w:t></w:r>`).join('')}</w:p>`,
+			);
+		const result = await mergeDocxSnapshots(
+			await body('Total 1', '50'),
+			await body('Total 2', '50'),
+			await body('Total 1', '25'),
+		);
+		expect(result.status).toBe('unresolved');
+	});
+
 	it('retains unknown XML extensions inside a paragraph being merged', async () => {
 		const decorate = (text: string) =>
 			paragraph(text).replace(

@@ -1,4 +1,5 @@
 import { mergeTextThreeWay } from '../text/merge-three-way';
+import { wordsOf } from '../text/words';
 import {
 	CONFLICT,
 	alignSequence,
@@ -117,6 +118,32 @@ function traces(child: Element, options: XmlMergeOptions): string[] {
 	return text ? [...names, `text ${tag(child)} ${text}`] : names;
 }
 
+const isProperties = (node: Element): boolean => /Pr$/u.test(node.localName ?? node.tagName);
+
+/** Whether there is something in `node` but formatting: text, or an element such as a picture. */
+function hasContent(node: Element, options: XmlMergeOptions): boolean {
+	if (node.textContent?.trim()) return true;
+	return elements(node).some((child) => {
+		if (isProperties(child)) return false;
+		if (elements(child).length) return hasContent(child, options);
+		return child.attributes.length > 0 && !options.uniqueNames?.(child).length;
+	});
+}
+
+/** The words of an item, whatever runs they are split over. */
+function itemWords(item: Element): string[] {
+	const read = (node: Element): string =>
+		elements(node)
+			.map((child) => {
+				if (isProperties(child)) return '';
+				// A tab or a line break, for example.
+				const text = elements(child).length ? read(child) : child.textContent || '\n';
+				return child.localName === 'p' ? `${text}\n` : text;
+			})
+			.join('');
+	return wordsOf(read(item));
+}
+
 /** What a document holds: how often each trace, and how many items each list has. */
 function inventory(root: Element, options: XmlMergeOptions) {
 	const counts = new Map<string, number>();
@@ -163,14 +190,21 @@ export function mergeXmlThreeWay(
 					.map((trace) => trace.split(' ')[1]!),
 			),
 		);
-		/** How many items without a key and of those kinds `node` has, not inside one another. */
+		/**
+		 * How many items without a key and of those kinds `node` has, not inside one another. One
+		 * without content does not count: Word keeps an empty paragraph where the last one of a cell went.
+		 */
 		const loose = (node: Element | undefined): number =>
 			(node ? elements(node) : []).reduce(
 				(sum, child) =>
 					sum +
 					(!options.allowResize?.(node!, child)
 						? loose(child)
-						: Number(rewritten.has(tag(child)) && !options.keyElement?.(child, node!))),
+						: Number(
+								rewritten.has(tag(child)) &&
+									!options.keyElement?.(child, node!) &&
+									hasContent(child, options),
+							)),
 				0,
 			);
 		const copy = (node: Element) => remote.importNode(node, true) as Element;
@@ -189,6 +223,19 @@ export function mergeXmlThreeWay(
 			// An item itself taken out by both is checked with its list.
 			const inList = !l && b && options.allowResize?.(b.parentNode as Element, b);
 			if (lx === rx && lx !== bx && rewritten.size && !inList && loose(l) < loose(b))
+				fail(path, 'an item may have moved');
+			const isItem =
+				b?.parentNode?.nodeType === 1 && options.allowResize?.(b.parentNode as Element, b);
+			if (
+				b &&
+				isItem &&
+				l &&
+				r &&
+				rewritten.has(tag(b)) &&
+				hasContent(b, options) &&
+				!hasContent(l, options) &&
+				!hasContent(r, options)
+			)
 				fail(path, 'an item may have moved');
 			if (lx === rx || bx === rx) return l ? copy(l) : undefined;
 			if (bx === lx) return r ? copy(r) : undefined;
@@ -303,6 +350,12 @@ export function mergeXmlThreeWay(
 			);
 			if (!order) return fail(path, 'incompatible element order');
 			for (const key of order) out.appendChild(merged.get(key)!);
+			// A word can be split over runs, of which each changed another.
+			if (isItem) {
+				const known = new Set(parents.flatMap(itemWords));
+				if (itemWords(out).some((word) => !known.has(word)))
+					return fail(path, 'overlapping text changes');
+			}
 			return out;
 		}
 		const root = merge(base.documentElement, local.documentElement, remote.documentElement, 'root');
