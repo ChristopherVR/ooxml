@@ -7,6 +7,13 @@
 PowerPoint connectors and Excel picture frames now share the measured bands.
 The lookup also treats unknown tokens matching inherited object keys as single lines.
 
+## PowerPoint effect filters
+
+`src/core/pptx/editor/render/effect-profile.ts` and `silhouette-filter.ts` come from
+`src/ui/src/pptx/render/effect-profile.ts`, `silhouette-effects.ts` and `visual-effects.ts` in
+`ChristopherVR/ooxml` at `18b6da07b0`. The shadow, glow and soft edge profiles are unchanged; the
+UI modules import them, and the deck SVG export draws with the same filters.
+
 ## PowerPoint WordArt in SVG
 
 `src/core/drawingml/text-warp/glyph-slicing.ts` and its tests come from

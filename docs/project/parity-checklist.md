@@ -3948,11 +3948,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `src/core/diagram/write/direction.ts`, shared). Evidence:
       `src/core/pptx/__tests__/integration/smartart-parts-edit.test.ts`,
       `src/core/diagram/write/direction.test.ts`.
-- [ ] **P3** The behaviour attributes `accumulate` and `xfrmType`, a whole-diagram `p:bldDgm`,
-      a theme's `a:extraClrSchemeLst` and a layout's `a:themeOverride` are kept but cannot be
-      edited; `additive`, `override` and `calcmode` take only the values a preset writes,
-      `coherent3DOff` can only be cleared, and a video's reference cannot be retargeted or
-      linked to an external clip.
+- [ ] **P3** The common behaviour attributes (`additive`, `accumulate`, `xfrmType`, `override`) and
+      `calcmode` of an imported effect can be set from code (`editNativeBehaviorAttributes`; tests
+      written, not run yet), but have no control in the Animations pane, and the slide show plays
+      neither `accumulate` nor `xfrmType` nor `override`. A whole-diagram `p:bldDgm`, a theme's
+      `a:extraClrSchemeLst` and a layout's `a:themeOverride` are kept but cannot be edited;
+      `coherent3DOff` can only be cleared, and a video's reference cannot be retargeted or linked to
+      an external clip.
 - [ ] **P3** Existing picture tiles save edited placement through the model, and so do a loaded
       picture's stretch insets and a switch between tile and stretch
       (`applyExistingPictureLayout` in `save-picture-fill.ts`; tests written, not yet run). The
@@ -4070,7 +4072,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       The three.js regression checks the order with non-uniform scale and rotation.
 - [ ] **P2** 3-D model rotation handedness and orthographic scale remain unverified against
       native PowerPoint.
-- [ ] **P2** `p:smartTags` is parsed and its recognizer part is kept, but has no editable model.
+- [ ] **P2** `p:smartTags` is parsed and its recognizer part is kept, but has no editable model: no
+      deck in the repository holds a real recognizer part to check one against.
 - [x] **P2** A presentation's existing [Revision Information part](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-pptx/ca43e072-32cf-47db-99e2-f751fa624118)
       survives a slide rename and reorder, including its original bytes, content type and internal
       relationship. The package test reopens and saves the result again; it does not establish
@@ -4174,8 +4177,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Signed source insets with an unchanged destination leave the outsets unpainted,
       as in PowerPoint 16 on open and after save. Cropping a source and stretching it into a
       destination that contains the slide also matches PowerPoint on open and after save.
-      Combined source outsets, destination insets, tiling (`a:tile`),
-      and combinations with other alpha effects or amplification above 100% remain open.
+      Source insets or outsets together with destination insets, and tiles (`a:tile` scale, offset,
+      alignment and mirroring), now share one CSS path in all five bindings
+      (`slide-background-combined.ts`, `slide-background-tile.ts`); their tests have not run and no
+      PowerPoint comparison exists for them. Still open: `a:alphaModFix` above 100% (it needs a
+      filter per pixel; an opaque picture looks the same), a source crop of a tile, mirrored tiles
+      of a picture whose size is not known yet (they are right from the next drawing on, and never
+      for a `blob:` picture whose size cannot be read), and the grid origin of tiles in shapes
+      filled with the slide background until that size is known.
       The picture's colour effects (duotone, grey scale, colour change, brightness and contrast,
       ...) are baked
       into the picture when the deck loads, for a picture the slide, layout or master sets itself
@@ -4267,18 +4276,25 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       tests for right-to-left tables, overlapping spans and one-line row growth are written but not
       run yet.
 - [ ] **P1** Headless SVG export still leaves open: exact WordArt outlines (envelope glyphs are
-      transformed text slices) and shaping across glyphs in them, glow, soft edges, reflections,
-      inner and text shadows, 3-D, compound lines, text columns, stacked and East Asian vertical
-      text, picture bullets, phonetic guides, pattern text fills, scaled and skewed shadows, shadows
-      of connectors, table rows that grow for sideways text or by one line in a font without
-      measured widths, and EMF, WMF and TIFF pictures. An export has size limits but no time limit.
-      The editors' own SVG file export and vector print call `SvgExporter.exportSlide` without the
-      deck's context, so they miss the line above, and a file they save still names the `blob:`
-      addresses of its pictures, which only work in that browser session. Equations are drawn in SVG
-      only: the headless PDF writes their stand-in text. The editor keeps its own copies of the
-      table style borders and line end sizes. In a right-to-left table all three (editor, SVG and
-      PDF) put `a:lnL` on the physical left of a cell and mirror the `left` and `right` lines of the
-      table style, which was not compared with PowerPoint. Stretched slide picture backgrounds honour `a:srcRect` and
+      transformed text slices) and shaping across glyphs in them, 3-D, effect overlays, stacked and
+      East Asian vertical text, phonetic guides, picture text fills, scaled and skewed shadows,
+      turned, stretched or skewed reflections, the effects of objects other than shapes, text,
+      pictures and lines, table rows that grow for sideways text or by one line in a font without
+      measured widths, and EMF, WMF and TIFF pictures. Glow, soft edges, blur, inner shadows,
+      upright reflections, shadows of lines and text, compound lines, text columns, picture bullets
+      and pattern text fills are drawn (`svg-effects.ts`), and an export stops at a time limit
+      (`timeLimitMs`, five minutes by default) that is looked at between objects and inside long
+      texts, so one slow object can pass it. The editors' vector print draws with the deck's context
+      and pictures in all five bindings and captures the slides instead when the export left
+      something out; `exportDeckSvgBlobs` does the same for files. The older per-slide file
+      functions (`exportSlideToSvg` and the like) still know only the slide, and a file from them
+      names the `blob:` addresses of its pictures. All of this is written with tests that have not
+      run yet, and was not compared with PowerPoint. Equations are drawn in SVG only: the headless
+      PDF writes their stand-in text. The editor keeps its own copies of the table style borders and
+      line end sizes. In a right-to-left table all three (editor, SVG and PDF) put `a:lnL` on the
+      physical left of a cell and mirror the `left` and `right` lines of the table style, which was
+      not compared with PowerPoint.
+      Stretched slide picture backgrounds honour `a:srcRect` and
       signed destination `a:fillRect` bounds in SVG, including an explicit full-slide stretch with
       no insets or crop. Transparency is preserved. The CLI embeds package-local background bytes.
       Tiled PNG, JPEG, GIF and supported Windows BMP slide backgrounds repeat with authored scale,
@@ -4441,18 +4457,23 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Controls are disabled in the ribbon. The file API reads and writes PowerPoint's Show Media
       Controls setting and preserves sibling show extensions; live transport is still open.
 - [ ] **P2** Effect DAGs (`a:effectDag`) are painted as one effect list plus colour operations
-      (`interpretDrawingEffectDag`, `src/core/drawingml/effect-dag.ts`): effects and colour
-      operations inside `a:cont` and `a:blend` containers are found, `alphaModFix` and `alphaRepl`
-      alpha multiplies, and the first of each list effect and colour operation is painted. Still
-      approximated, and listed per shape in `effectDagApproximations`: sibling outputs are not
-      composited separately, `a:alphaMod` masks are reduced to their alpha, non-`over` blends paint
-      as `over`, `a:xfrm`/`a:relOff` are reported but not applied, and `a:effect` references,
-      `a:fill`, `clrChange`, `clrRepl` and the alpha threshold operations are not painted. The
-      committed decks hold no effect DAG, so this is unit-tested against the schema, not checked
-      against PowerPoint output.
-- [ ] **P2** A non-rectangular shape with a line effect or a 3-D bevel still loses its outer shadow
-      and glow (a clip-path cuts them off); solid, unfilled, gradient, pattern and picture shapes
-      (and their inner shadow) paint them as a shape-following filter
+      (`interpretDrawingEffectDag`, `src/core/drawingml/effect-dag.ts`): effects and colour operations
+      inside `a:cont` and `a:blend` containers are found, `alphaModFix` and `alphaRepl` alpha
+      multiplies, `clrRepl` paints the shape in its one colour, and the first of each list effect
+      and colour operation is painted. Still approximated, and listed per shape in
+      `effectDagApproximations`: sibling outputs are not composited separately, `a:alphaMod` masks
+      are reduced to their alpha, non-`over` blends paint as `over`, `a:xfrm`/`a:relOff` are
+      reported but not applied, and `a:effect` references, `a:fill`, `clrChange` and the alpha
+      threshold operations are not painted. Compositing siblings, blends and offsets needs a filter
+      graph per shape in place of the one effect list the model holds. The committed decks hold no
+      effect DAG, so this is unit-tested against the schema (`clrRepl` and the reports of unpainted
+      operations: tests written, not run yet), not checked against PowerPoint output.
+- [ ] **P2** A non-rectangular shape with a 3-D bevel, extrusion, material, light or turned camera
+      still loses its outer shadow and glow (a clip-path cuts them off). One whose line has a shadow
+      or glow of its own now keeps the shape's shadow and glow, and a front camera alone no longer
+      counts as 3-D (tests written, not run yet); the shadow and glow of such a line are still not
+      drawn on a clipped shape. Solid, unfilled, gradient, pattern and picture shapes (and their
+      inner shadow) paint them as a shape-following filter
       (`src/ui/src/pptx/render/silhouette-effects.ts`; the fill of a gradient, pattern or picture
       is a clipped child layer, `silhouette-fill-layer.ts`). A morphing shape of that kind keeps
       its shadow and glow (its fill path morphs, `morph-shape-carry`) and now dissolves them the
