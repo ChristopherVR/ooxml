@@ -2553,7 +2553,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       definitions are not shared), so their editors do not show it as the list it is.
 - [ ] **P3** A comment anchor written directly inside a table, row or cell (outside its paragraphs,
       which Word does not write) covers the text up to its other end, stays where it was on save,
-      and moves to the neighbouring row or cell when its own is deleted
+      and moves to the neighbouring row or cell, or the text beside the table, when its own is deleted
       (`docx/comment-anchors.test.ts`, not run yet). Open: a comment anchored only to a picture or
       other object is not copied by a paste.
 - [x] **P2** Comment text includes significant spaces, tabs, soft breaks and special hyphens.

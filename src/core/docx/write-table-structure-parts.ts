@@ -166,10 +166,43 @@ const insideParagraph = (node: XmlElement): boolean => {
 	return Boolean(parent);
 };
 
+/** The first element `accepts` takes in `node` (itself included), from either end. */
+function firstIn(
+	node: Node,
+	forward: boolean,
+	accepts: (element: XmlElement) => boolean,
+): XmlElement | undefined {
+	if (node.nodeType !== 1) return undefined;
+	if (accepts(node as XmlElement)) return node as XmlElement;
+	const children = Array.from(node.childNodes);
+	for (const child of forward ? children : children.reverse()) {
+		const found = firstIn(child, forward, accepts);
+		if (found) return found;
+	}
+	return undefined;
+}
+
+/** The nearest element `accepts` takes after `node`, or before it, in document order. */
+function firstBeside(
+	node: XmlElement,
+	forward: boolean,
+	accepts: (element: XmlElement) => boolean,
+): XmlElement | undefined {
+	for (let current: Node | null = node; current; current = current.parentNode) {
+		let sibling = forward ? current.nextSibling : current.previousSibling;
+		for (; sibling; sibling = forward ? sibling.nextSibling : sibling.previousSibling) {
+			const found = firstIn(sibling, forward, accepts);
+			if (found) return found;
+		}
+	}
+	return undefined;
+}
+
 /**
  * Does the same for the comment ranges whose edges stand between paragraphs, which the paragraph
  * writer leaves alone: an edge moves beside the paragraph next to the removed content, and the
- * reference run that anchors the comment goes with its end.
+ * reference run that anchors the comment goes with its end. Where no row or cell is left on that
+ * side, that is the next paragraph after the row or table, or the last one before it.
  */
 export function moveCommentEdges(
 	doc: XmlDocument,
@@ -183,12 +216,22 @@ export function moveCommentEdges(
 		edges(root, local).some((candidate) => markerId(candidate) === id);
 	for (const { element, before, after } of removed) {
 		for (const marker of edges(element, 'commentRangeStart')) {
-			const target = after && edgeParagraph(after, false);
-			if (insideParagraph(marker) || !target) continue;
-			if (survives('commentRangeEnd', markerId(marker)))
-				target.parentNode!.insertBefore(marker, target);
+			const id = markerId(marker);
+			if (insideParagraph(marker) || !survives('commentRangeEnd', id)) continue;
+			// Past the last row the range may end before the next paragraph: it stays in order.
+			const target =
+				(after && edgeParagraph(after, false)) ??
+				(before &&
+					firstBeside(
+						before,
+						true,
+						(node) => named(node, 'p') || (named(node, 'commentRangeEnd') && markerId(node) === id),
+					));
+			target?.parentNode!.insertBefore(marker, target);
 		}
-		const last = before && edgeParagraph(before, true);
+		const last =
+			(before && edgeParagraph(before, true)) ??
+			(after && firstBeside(after, false, (node) => named(node, 'p')));
 		if (!last) continue;
 		for (const marker of edges(element, 'commentRangeEnd'))
 			if (!insideParagraph(marker) && survives('commentRangeStart', markerId(marker)))

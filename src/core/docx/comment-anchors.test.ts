@@ -335,4 +335,23 @@ describe('comment anchors at character precision', () => {
 			'after[1]',
 		]);
 	});
+
+	it('moves a comment edge past the table when its last or first row is deleted', async () => {
+		const row = (text: string, before = '') =>
+			`<w:tr>${before}<w:tc><w:p>${run(text)}</w:p></w:tc></w:tr>`;
+		const grid = '<w:tbl><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid>';
+		const without = async (body: string, block: number, index: number) => {
+			const loaded = await loadDocx(await docx(body));
+			const blocks = [...loaded.model.blocks];
+			blocks[block] = deleteRow(blocks[block] as Table, index)!;
+			return shape((await loadDocx(await loaded.save({ ...loaded.model, blocks }))).model.blocks);
+		};
+		const last = `${grid}${row('a')}${row('b', start(0))}</w:tbl><w:p>${run('after')}${end(0)}</w:p>`;
+		expect(await without(last, 0, 1)).toEqual(['a', 'after[0]']);
+		const first =
+			`<w:p>${start(0)}${run('before')}</w:p>${grid}` +
+			`${row('a', '<w:commentRangeEnd w:id="0"/>').replace('</w:p>', '<w:r><w:commentReference w:id="0"/></w:r></w:p>')}` +
+			`${row('b')}</w:tbl>`;
+		expect(await without(first, 1, 0)).toEqual(['before[0]', 'b']);
+	});
 });
