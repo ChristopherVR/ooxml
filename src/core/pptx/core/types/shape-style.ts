@@ -490,9 +490,11 @@ export interface ShapeStyle {
 	/**
 	 * The picture a placeholder's layout or master gave it, recorded when it
 	 * loads. A fill still equal to it is not the shape's own and stays out of
-	 * its `spPr`.
+	 * its `spPr`. It holds a fingerprint (`pictureFingerprint`), not the
+	 * picture, since every synced copy of the shape carries it; without one the
+	 * picture could not be read, and any picture is the shape's own.
 	 */
-	inheritedFillImage?: Pick<ShapeStyle, 'fillImageUrl' | 'fillImageMode'>;
+	inheritedFillImage?: { fingerprint?: string; fillImageMode?: ShapeStyle['fillImageMode'] };
 	/**
 	 * The shape was authored `<a:grpFill/>` and its fill fields hold what its
 	 * group handed down when it loaded.

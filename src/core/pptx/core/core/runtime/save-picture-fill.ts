@@ -17,7 +17,7 @@ import type { DrawingPictureLayout } from '../../../../drawingml/picture-layout'
 import { drawingFillXml } from '../../../../drawingml/write-fill';
 import type { PptxImageLayout, ShapeStyle, XmlObject } from '../../types';
 import { ensureXmlChild, xmlChild, xmlHasChild } from '../../utils/xml-access';
-import { clearWrittenFillChoice, setFillChoice } from './fill-choice-group';
+import { clearWrittenFillChoice, fillChoiceChildren, setFillChoice } from './fill-choice-group';
 import { fillMatchesInheritedGroupFill } from './save-group-fill';
 
 /** What the writers need from the save runtime. */
@@ -153,15 +153,23 @@ export function writeNewShapePictureFill(
 	setFillChoice(spPr, 'a:blipFill', checkedBlipFill(relId, layout, ctx));
 }
 
+/** A short stand-in for a picture URL: a change detector, not a security measure. */
+export function pictureFingerprint(url: string): string {
+	let hash = 0x811c9dc5;
+	for (let i = 0; i < url.length; i++) hash = Math.imul(hash ^ url.charCodeAt(i), 0x01000193);
+	return `${url.length.toString(36)}-${(hash >>> 0).toString(36)}`;
+}
+
 /** Whether `style` still paints the picture the shape's layout or master placeholder gave it. */
 function paintsInheritedPicture(style: ShapeStyle): boolean {
 	const inherited = style.inheritedFillImage;
 	return (
-		inherited !== undefined &&
+		inherited?.fingerprint !== undefined &&
 		style.fillMode === 'image' &&
-		style.fillImageUrl === inherited.fillImageUrl &&
+		style.fillImageUrl !== undefined &&
 		style.fillImageMode === inherited.fillImageMode &&
-		style.fillImageLayout === undefined
+		style.fillImageLayout === undefined &&
+		pictureFingerprint(style.fillImageUrl) === inherited.fingerprint
 	);
 }
 
@@ -195,17 +203,29 @@ export function restoreInheritedFill(
  * A shape with a picture fill of its own loads as a picture element, so an
  * `a:blipFill` here is one an earlier save of this session wrote: it is
  * written again from the model, which holds all of it.
+ *
+ * A slide a released client put in a shared room has no `inheritedFillImage`.
+ * There a placeholder without a fill of its own, whose layout or master
+ * placeholder has a picture (`layoutHasPicture`), is left alone.
  */
 export function isSwitchedToPictureFill(
 	shape: XmlObject,
 	style: ShapeStyle,
 	inheritedGroupFill?: ShapeStyle,
+	layoutHasPicture?: () => boolean,
 ): boolean {
 	const spPr = xmlChild(shape, 'p:spPr');
 	if (style.fillMode !== 'image' || !style.fillImageUrl || style.useBackgroundFill) {
 		return false;
 	}
 	if (xmlHasChild(spPr, 'a:grpFill') && fillMatchesInheritedGroupFill(style, inheritedGroupFill)) {
+		return false;
+	}
+	if (
+		!style.inheritedFillImage &&
+		fillChoiceChildren(spPr ?? {}).length === 0 &&
+		layoutHasPicture?.()
+	) {
 		return false;
 	}
 	// The loader never resolves a theme picture to a URL, so any other one was given in the editor.

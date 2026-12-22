@@ -14,6 +14,7 @@ import type { PptxElement, PptxImageLayout, PptxSlide, ShapeStyle } from '../../
 import {
 	applyExistingPictureLayout,
 	isSwitchedToPictureFill,
+	pictureFingerprint,
 	restoreInheritedFill,
 	shapePictureFillLayout,
 } from './save-picture-fill';
@@ -409,7 +410,7 @@ describe('restoreInheritedFill', () => {
 		const style: ShapeStyle = {
 			fillMode: 'image',
 			fillImageUrl: PNG,
-			inheritedFillImage: { fillImageUrl: PNG },
+			inheritedFillImage: { fingerprint: pictureFingerprint(PNG) },
 		};
 		const spPr = { 'a:solidFill': {}, 'a:gradFill': '', 'a:ln': {} };
 		restoreInheritedFill(spPr, style);
@@ -430,7 +431,7 @@ describe('isSwitchedToPictureFill', () => {
 	it('saves a picture on a shape with no fill at all, unless its layout gave it', () => {
 		expect(isSwitchedToPictureFill({ 'p:spPr': {} }, picture)).toBe(true);
 		expect(isSwitchedToPictureFill(placeholder, picture)).toBe(true);
-		const inherited = { ...picture, inheritedFillImage: { fillImageUrl: PNG } };
+		const inherited = { ...picture, inheritedFillImage: { fingerprint: pictureFingerprint(PNG) } };
 		expect(isSwitchedToPictureFill(placeholder, inherited)).toBe(false);
 		expect(isSwitchedToPictureFill(placeholder, { ...inherited, fillImageMode: 'tile' })).toBe(
 			true,
@@ -438,6 +439,16 @@ describe('isSwitchedToPictureFill', () => {
 		expect(isSwitchedToPictureFill(placeholder, { ...inherited, fillImageUrl: OTHER_PNG })).toBe(
 			true,
 		);
+	});
+
+	it('leaves a placeholder without the record alone when its layout has a picture', () => {
+		const layout = () => true;
+		expect(isSwitchedToPictureFill(placeholder, picture, undefined, layout)).toBe(false);
+		// A fill of its own, or a record of a picture that could not be read, says otherwise.
+		const filled = { 'p:spPr': { 'a:blipFill': {} } };
+		expect(isSwitchedToPictureFill(filled, picture, undefined, layout)).toBe(true);
+		const unread = { ...picture, inheritedFillImage: {} };
+		expect(isSwitchedToPictureFill(placeholder, unread, undefined, layout)).toBe(true);
 	});
 
 	it('keeps a:grpFill on a child its group still paints, and not on one given another picture', () => {

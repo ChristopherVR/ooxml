@@ -59,6 +59,11 @@ export interface SlideShapeCollectors {
 }
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
+	/** Forward declaration: implemented in PptxHandlerRuntimeShapeImageFill. */
+	protected placeholderInheritsPicture(_shape: XmlObject, _slidePath: string): boolean {
+		throw new Error('placeholderInheritsPicture not yet initialised');
+	}
+
 	private static readonly CHART_COLOR_CONTENT_TYPE =
 		'application/vnd.ms-office.chartcolorstyle+xml';
 	private static readonly CHART_COLOR_REL_TYPE =
@@ -698,7 +703,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const spPr = ensureXmlChild(shape, 'p:spPr');
 			if (spPr && el.shapeStyle) {
 				restoreInheritedFill(spPr, el.shapeStyle, ctx.inheritedGroupFill);
-				if (isSwitchedToPictureFill(shape, el.shapeStyle, ctx.inheritedGroupFill)) {
+				const loaded = shape;
+				if (
+					isSwitchedToPictureFill(shape, el.shapeStyle, ctx.inheritedGroupFill, () =>
+						this.placeholderInheritsPicture(loaded, ctx.slide.id),
+					)
+				) {
 					writeNewShapePictureFill(spPr, el.shapeStyle, this.pictureFillSaveContext(el, ctx));
 				} else {
 					dropRemovedPictureFill(spPr, el.shapeStyle);

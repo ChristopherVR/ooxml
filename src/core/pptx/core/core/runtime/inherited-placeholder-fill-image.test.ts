@@ -92,4 +92,19 @@ describe('a placeholder inheriting a picture fill from its layout', () => {
 		// A tile of the same picture is the slide's own fill.
 		expect(await savedWith({ fillImageMode: 'tile' })).toContain('a:blipFill');
 	});
+
+	it('leaves the slide alone when a released client dropped the record', async () => {
+		const { handler, slide } = await loadDeck();
+		const elements = slide.elements.map((el) => {
+			const style = (el as { shapeStyle?: ShapeStyle }).shapeStyle;
+			if (!style?.inheritedFillImage) return el;
+			// The record stays short: every synced copy of the shape carries it.
+			expect(JSON.stringify(style.inheritedFillImage).length).toBeLessThan(80);
+			const { inheritedFillImage: _record, ...released } = style;
+			return { ...el, shapeStyle: released };
+		});
+		const zip = await JSZip.loadAsync(await handler.save([{ ...slide, elements } as PptxSlide]));
+		const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+		expect(xml).not.toContain('a:blipFill');
+	});
 });

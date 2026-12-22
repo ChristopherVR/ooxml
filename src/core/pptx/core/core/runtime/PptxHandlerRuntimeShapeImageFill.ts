@@ -1,7 +1,8 @@
 import { PptxElement, ShapeStyle, XmlObject, TextStyle } from '../../types';
 import { resolveGroupFillImagePure, type GroupFillImageHost } from './group-parsing-helpers';
-import { xmlAttr, xmlChild, xmlPath } from '../../utils/xml-access';
+import { xmlAttr, xmlChild, xmlHasChild, xmlPath } from '../../utils/xml-access';
 import { parseEmuInt } from './group-shape-geometry';
+import { pictureFingerprint } from './save-picture-fill';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeGeometryParsing';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -257,6 +258,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!relId) {
 			return;
 		}
+		// Recorded even when the picture cannot be read: one given later is then the shape's own.
+		style.inheritedFillImage = {};
 		const layoutPath = this.resolveLayoutPathForSlide(slidePath);
 		const masterPath = layoutPath ? this.resolveMasterPathForLayout(layoutPath) : undefined;
 		for (const partPath of [layoutPath, masterPath]) {
@@ -277,7 +280,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				style.fillImageUrl = decoded ?? fill.fillImageUrl;
 				style.fillImageMode = fill.fillImageMode;
 				style.inheritedFillImage = {
-					fillImageUrl: style.fillImageUrl,
+					fingerprint: pictureFingerprint(style.fillImageUrl),
 					fillImageMode: fill.fillImageMode,
 				};
 				// Painted fill makes it a styled shape, as a solid inherited fill does.
@@ -287,6 +290,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 			return;
 		}
+	}
+
+	/** Whether the layout or master placeholder `shape` stands for is filled with a picture. */
+	protected placeholderInheritsPicture(shape: XmlObject, slidePath: string): boolean {
+		const info = this.extractPlaceholderInfo(xmlPath(shape, 'p:nvSpPr', 'p:nvPr'));
+		const inherited = info ? this.findPlaceholderContext(slidePath, info) : undefined;
+		return xmlHasChild(xmlChild(inherited?.shape, 'p:spPr'), 'a:blipFill');
 	}
 
 	protected textVerticalAlignFromDrawingValue(value: unknown): TextStyle['vAlign'] | undefined {
