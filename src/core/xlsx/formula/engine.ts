@@ -318,7 +318,7 @@ class Engine extends EngineStructure implements CalcEngine {
 	protected trustsStoredValues(changes: CellPosition[], missing: Set<FormulaNode>): boolean {
 		const prepared = this.prepared;
 		this.prepared = undefined;
-		if (!prepared || this.workbook.fullCalcOnLoad) return false;
+		if (!prepared || this.workbook.fullCalcOnLoad || this.workbook.valuesStale) return false;
 		const current = (node: FormulaNode): boolean =>
 			this.nodes.get(node.sheet)?.get(cellKey(node.row, node.col)) === node;
 		const dynamic = prepared.dynamic.filter(current);

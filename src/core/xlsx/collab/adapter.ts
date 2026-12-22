@@ -4,7 +4,7 @@
 import type * as Y from 'yjs';
 import type { DocumentAdapter } from '../../collab/binding';
 import { LEFT_OUT_MESSAGE } from '../../collab/refusal';
-import type { Workbook } from '../model';
+import type { Workbook, Worksheet } from '../model';
 import { copyProjectBindings } from '../document-modules';
 import { copyProjectSource } from '../vba-source';
 import { defaultViewWorkbook } from '../named-views';
@@ -27,6 +27,11 @@ export interface XlsxAdapterOptions {
 
 /** Whether the shared document holds no workbook yet. */
 export const isSharedWorkbookEmpty = (doc: Y.Doc): boolean => sharedWorkbook(doc).sheets.size === 0;
+
+const holdsFormula = (sheet: Worksheet): boolean =>
+	[...sheet.rows.values()].some((row) =>
+		[...row.values()].some((cell) => cell.formula !== undefined),
+	);
 
 function copyBase(base: Workbook): Workbook {
 	const { source, ...model } = defaultViewWorkbook(base);
@@ -58,6 +63,9 @@ export function readSharedWorkbook(doc: Y.Doc, base?: Workbook): Workbook {
 	applyShared(shared, new SheetKeys(doc.clientID), workbook, emptyDirty(true), undefined, () => {
 		leftOut = true;
 	});
+	// Peers calculate for themselves, so the room can hold a formula without its result, or with one
+	// from before the last edit of a cell it reads: whoever opens a save of this calculates it.
+	if (workbook.sheets.some(holdsFormula)) workbook.valuesStale = true;
 	if (leftOut && !workbook.warnings.includes(LEFT_OUT_MESSAGE))
 		workbook.warnings.push(LEFT_OUT_MESSAGE);
 	return workbook;
