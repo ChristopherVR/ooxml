@@ -19,11 +19,24 @@ export const chunkElement = (index: number, keepSource = false): string =>
 		? `<w:altChunk r:id="chunk${index}"><w:altChunkPr><w:matchSrc/></w:altChunkPr></w:altChunk>`
 		: `<w:altChunk r:id="chunk${index}"/>`;
 
-/** A document with this body and optional styles; chunk `n` (from 1) is `parts[n - 1]`. */
+/** A header, footer or notes part of the document. */
+export interface StoryPart {
+	kind: 'header' | 'footer' | 'footnotes' | 'endnotes';
+	/** What the part's root element holds. */
+	content: string;
+}
+
+const ROOTS = { header: 'hdr', footer: 'ftr', footnotes: 'footnotes', endnotes: 'endnotes' };
+
+/**
+ * A document with this body and optional styles; chunk `n` (from 1) is `parts[n - 1]`, in the main
+ * part and in every story. Story `n` is related as `story` and its number.
+ */
 export async function altChunkDocx(
 	body: string,
 	parts: readonly ChunkPart[],
 	styles?: string,
+	stories: readonly StoryPart[] = [],
 ): Promise<Uint8Array> {
 	const zip = new JSZip();
 	const defaults = new Map(parts.map((part) => [part.name.split('.').pop()!, part.contentType]));
@@ -35,27 +48,56 @@ export async function altChunkDocx(
 			.map(([extension, type]) => `<Default Extension="${extension}" ContentType="${type}"/>`)
 			.join('')}<Override PartName="/word/document.xml" ContentType="${WML}.document.main+xml"/>${
 			styles ? `<Override PartName="/word/styles.xml" ContentType="${WML}.styles+xml"/>` : ''
-		}</Types>`,
+		}${stories
+			.map(
+				({ kind }, index) =>
+					`<Override PartName="/word/${kind}${index + 1}.xml" ContentType="${WML}.${kind}+xml"/>`,
+			)
+			.join('')}</Types>`,
 	);
 	zip.file(
 		'_rels/.rels',
 		`<?xml version="1.0"?><Relationships xmlns="${PKG}/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/></Relationships>`,
 	);
+	const chunks = parts
+		.map(
+			(part, index) =>
+				`<Relationship Id="chunk${index + 1}" Type="${R}/aFChunk" Target="${part.external ?? part.name}"${part.external ? ' TargetMode="External"' : ''}/>`,
+		)
+		.join('');
+	const relationships = (content: string) =>
+		`<?xml version="1.0"?><Relationships xmlns="${PKG}/relationships">${content}</Relationships>`;
 	zip.file(
 		'word/_rels/document.xml.rels',
-		`<?xml version="1.0"?><Relationships xmlns="${PKG}/relationships">${
-			styles ? `<Relationship Id="styles" Type="${R}/styles" Target="styles.xml"/>` : ''
-		}${parts
-			.map(
-				(part, index) =>
-					`<Relationship Id="chunk${index + 1}" Type="${R}/aFChunk" Target="${part.external ?? part.name}"${part.external ? ' TargetMode="External"' : ''}/>`,
-			)
-			.join('')}</Relationships>`,
+		relationships(
+			`${styles ? `<Relationship Id="styles" Type="${R}/styles" Target="styles.xml"/>` : ''}${stories
+				.map(
+					({ kind }, index) =>
+						`<Relationship Id="story${index + 1}" Type="${R}/${kind}" Target="${kind}${index + 1}.xml"/>`,
+				)
+				.join('')}${chunks}`,
+		),
 	);
 	const ns = `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"`;
+	const sectionStories = stories
+		.map(({ kind }, index) =>
+			kind === 'header' || kind === 'footer'
+				? `<w:${kind}Reference w:type="default" r:id="story${index + 1}"/>`
+				: '',
+		)
+		.join('');
+	for (const [index, { kind, content }] of stories.entries()) {
+		const name = `${kind}${index + 1}.xml`;
+		const root = `w:${ROOTS[kind]}`;
+		zip.file(
+			`word/${name}`,
+			`<?xml version="1.0"?><${root} ${ns} xmlns:r="${R}">${content}</${root}>`,
+		);
+		zip.file(`word/_rels/${name}.rels`, relationships(chunks));
+	}
 	zip.file(
 		'word/document.xml',
-		`<?xml version="1.0"?><w:document ${ns} xmlns:r="${R}"><w:body>${body}<w:sectPr/></w:body></w:document>`,
+		`<?xml version="1.0"?><w:document ${ns} xmlns:r="${R}"><w:body>${body}<w:sectPr>${sectionStories}</w:sectPr></w:body></w:document>`,
 	);
 	if (styles)
 		zip.file('word/styles.xml', `<?xml version="1.0"?><w:styles ${ns}>${styles}</w:styles>`);

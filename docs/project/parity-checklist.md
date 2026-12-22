@@ -2514,14 +2514,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Comments pane. Source formatting survives save and desktop Word reopen.
 - [ ] **P2** Other rich comment content such as pictures and tables is retained in source parts
       but is not rendered or authored. The comment editor does not author run formatting.
-- [ ] **P2** `altChunk` content in the body and its table cells (Word documents, RTF, HTML, web
-      archives and plain text) is shown in place, read only, in the editor, Print Layout and PDF,
-      and saved byte for byte (`docx/alt-chunks/`, `docx/imported-content.ts`). Chunks nest three
+- [ ] **P2** `altChunk` content (Word documents, RTF, HTML, web archives and plain text) is shown in
+      place, read only: in the body and its table cells in the editor, Print Layout and PDF; in
+      headers, footers, notes and text boxes in Print Layout and PDF only. It is saved byte for byte (`docx/alt-chunks/`, `docx/imported-content.ts`). Chunks nest three
       levels deep under one budget (64 chunks, 8 MiB a part, 64 MiB and 20,000 blocks in all);
       what is refused gets a load notice, and nothing is fetched. `w:matchSrc` keeps the source's
-      styles. Still open: chunks in headers, footers, notes and text boxes, the notes, headers and
-      sections of a chunk, HTML style sheets and pictures a web archive names by location, and a
-      comparison with Word's own placement. Art page borders are drawn as plain lines
+      styles. A chunk in the body brings its footnotes and endnotes, numbered with the document's in
+      Print Layout (the editor numbers those of each chunk on their own). `<style>` rules with simple
+      selectors apply to the HTML for colour, font, size, weight, italic, underline and alignment;
+      linked and imported sheets are never fetched. Still open: these chunks on the editing surface
+      outside the body, the headers, sections and comments of a chunk, other CSS, pictures a web
+      archive names by location, and a comparison with Word's own placement. Art page borders are drawn as plain lines
       (the PDF export says so in its report), not with their art. Embedded fonts are used: the
       editor registers them as the document's faces, Print Layout measures with them
       (`layout/glyph-fallback.ts`) and the PDF export embeds them (`embedded-fonts.ts`).

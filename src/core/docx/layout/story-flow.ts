@@ -16,6 +16,7 @@ import {
 	sectionPageCounts,
 	type PageFieldContext,
 } from './page-fields';
+import { withImportedContent } from '../imported-content';
 import { formatNoteNumber } from '../notes';
 import { pageStyleRefs } from './page-style-refs';
 import { layoutSections } from './page-flow';
@@ -381,7 +382,7 @@ export function createPageStories(
 	note: (message: string) => void = () => {},
 	now = options.now ?? new Date(),
 ) {
-	const model = refreshComputedFields(document);
+	const model = refreshComputedFields(withImportedContent(document));
 	const numbers = pageNumberValues(model, pages);
 	const counts = sectionPageCounts(pages);
 	const styleRefs = pageStyleRefs(model, pages);

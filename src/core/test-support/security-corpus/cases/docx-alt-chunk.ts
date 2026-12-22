@@ -73,4 +73,41 @@ export const cases: readonly SecurityCase[] = [
 		},
 		expected: { own: ['end'], shown: ['end'], notices: 1 },
 	},
+	{
+		// Every header, footer and note names the same part: the budget is the document's, not a story's.
+		name: 'imported content in many notes shares the budget of the document',
+		limits: { ms: 10_000, heapMb: 384 },
+		async run() {
+			const notes = Array.from(
+				{ length: 500 },
+				(_, id) => `<w:footnote w:id="${id + 1}">${p('n')}${chunkElement(1)}</w:footnote>`,
+			).join('');
+			const { model } = await loadDocx(
+				await altChunkDocx(p('end'), [htmlPart('<p>x</p>')], undefined, [
+					{ kind: 'footnotes', content: notes },
+				]),
+			);
+			const shown = withImportedContent(model).footnotes ?? [];
+			return {
+				body: bodyText(withImportedContent(model)),
+				filled: shown.filter((note) => note.blocks.length > 1).length <= 64,
+			};
+		},
+		expected: { body: ['end'], filled: true },
+	},
+	{
+		name: 'a style sheet of many rules in imported HTML is matched within a budget',
+		limits: { ms: 5_000, heapMb: 256 },
+		async run() {
+			const rules = Array.from({ length: 5_000 }, (_, n) => `.c${n % 9}{color:#00${n % 9}000}`);
+			const body = Array.from({ length: 5_000 }, (_, n) => `<p class="c${n % 9} x${n}">x</p>`);
+			const { shown } = await summary(
+				await altChunkDocx(chunkElement(1) + p('end'), [
+					htmlPart(`<style>${rules.join('')}</style>${body.join('')}`),
+				]),
+			);
+			return shown.at(-1);
+		},
+		expected: 'end',
+	},
 ];

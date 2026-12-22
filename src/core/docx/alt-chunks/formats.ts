@@ -4,8 +4,15 @@
 import { decodeText } from '../../email/charsets';
 import { parseEml } from '../../email/eml';
 import type { EmailAttachment } from '../../email/model';
+import { readEmailStyleSheet, sheetDeclarations } from '../../email/html-style';
+import {
+	cssPoints,
+	firstFontFamily,
+	parseDeclarations,
+	serializeDeclarations,
+} from '../clipboard/css';
 import { htmlMergeContext } from '../mail-merge/html-values';
-import { readHtmlMergeValue } from '../mail-merge/html-content';
+import { readHtmlMergeValue, type HtmlMergeContext } from '../mail-merge/html-content';
 import {
 	createDocument,
 	type DocumentModel,
@@ -43,6 +50,54 @@ export function decodeHtml(bytes: Uint8Array): string {
 	);
 }
 
+/**
+ * The style of each element from the `<style>` blocks of `html` itself: simple selectors (`p`,
+ * `.note`, `p.note`, `#id`) in cascade order, then its own `style`. A linked or imported sheet is
+ * never fetched. The matching is bounded by the sheet reader.
+ */
+function htmlStyles(html: string): NonNullable<HtmlMergeContext['styled']> {
+	const sheet = readEmailStyleSheet(html);
+	// Only what is used stays, so a rule with many properties costs nothing for each element.
+	for (const rules of [sheet.universal, ...sheet.byKey.values()])
+		for (const rule of rules)
+			rule.declarations = rule.declarations.filter(([property]) => STYLE_PROPERTIES.has(property));
+	return (name, attrs) => {
+		const css = new Map(sheetDeclarations(sheet, { name, attrs, children: [] }));
+		for (const [property, value] of parseDeclarations(attrs.get('style')))
+			if (STYLE_PROPERTIES.has(property))
+				css.set(property, value.replace(/!important/gi, '').trim());
+		if (!css.size) return { attrs, format: {} };
+		const points = cssPoints(css.get('font-size'));
+		const family = firstFontFamily(css.get('font-family'));
+		const named = family && !GENERIC_FAMILIES.test(family) && family.length <= 64;
+		return {
+			attrs: new Map(attrs).set('style', serializeDeclarations(css)),
+			format: {
+				// Word's sizes: half points from 1 to 1638.
+				...(points !== undefined &&
+					points >= 1 &&
+					points <= 1638 && { fontSize: Math.round(points * 2) / 2 }),
+				...(named && { fontFamily: family }),
+			},
+		};
+	};
+}
+
+const STYLE_PROPERTIES = new Set([
+	'color',
+	'font-family',
+	'font-size',
+	'font-style',
+	'font-weight',
+	'text-align',
+	'text-decoration',
+	'text-decoration-line',
+]);
+
+/** Names that stand for whatever font the reader has, which a document cannot name. */
+const GENERIC_FAMILIES =
+	/^(?:serif|sans-serif|monospace|cursive|fantasy|system-ui|inherit|initial|unset|ui-[a-z-]+|-.*)$/i;
+
 export function readHtmlChunk(
 	html: string,
 	attachments: readonly EmailAttachment[] = [],
@@ -66,7 +121,11 @@ export function readHtmlChunk(
 		}
 	};
 	const host = { type: 'paragraph' as const, id: '', runs: [] };
-	const content = readHtmlMergeValue(html, { text: '' }, host, { ...context, picture });
+	const content = readHtmlMergeValue(html, { text: '' }, host, {
+		...context,
+		picture,
+		styled: htmlStyles(html),
+	});
 	model.blocks = content.inline
 		? content.runs.length
 			? [{ type: 'paragraph', id: context.id(), runs: content.runs }]

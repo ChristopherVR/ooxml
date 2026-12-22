@@ -22,7 +22,7 @@ const importedContentKey = new PluginKey<DecorationSet>('docx-imported-content')
 
 /** A document of just this content, drawn with the styles, lists and theme of the whole one. */
 function contentModel(model: DocumentModel, content: ImportedContent): DocumentModel {
-	const { inCell: _cell, ...shown } = content;
+	const { inCell: _cell, inBox: _box, story: _story, ...shown } = content;
 	const { sections: _sections, comments: _comments, ...host } = model;
 	return withImportedContent({ ...host, blocks: [], importedContent: [shown] });
 }
@@ -111,7 +111,10 @@ function decorations(core: EditorCore, doc: ProseMirrorNode): DecorationSet {
 	);
 }
 
-/** Draws the document's `w:altChunk` content in place. Nothing for a document without any. */
+/**
+ * Draws the `w:altChunk` content of the body in place; that of headers, footers, notes and text boxes
+ * shows in Print Layout. Nothing for a document without any.
+ */
 export function importedContentPlugin(core: EditorCore): Plugin<DecorationSet> {
 	return new Plugin<DecorationSet>({
 		key: importedContentKey,

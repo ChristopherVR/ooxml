@@ -202,4 +202,90 @@ describe('altChunk content', () => {
 		);
 		expect(ids).toEqual(['p0', model.importedContent![0]!.blocks[0]!.id, 'p1']);
 	});
+
+	const box = (content: string) =>
+		`<w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" Requires="wps"><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="1828800" cy="914400"/><wp:docPr id="7" name="Text Box 7"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent>${content}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice></mc:AlternateContent></w:r></w:p>`;
+	const note = (kind: string, id: number, content: string) =>
+		`<w:${kind} w:id="${id}">${content}</w:${kind}>`;
+	const reference = (id: number) =>
+		`<w:p><w:r><w:t>text</w:t></w:r><w:r><w:footnoteReference w:id="${id}"/></w:r></w:p>`;
+
+	it('shows content in headers, footers and notes', async () => {
+		const bytes = await altChunkDocx(reference(2) + p('end'), [htmlPart('<p>in</p>')], undefined, [
+			{ kind: 'header', content: p('top') + chunkElement(1) + p('') },
+			{ kind: 'footer', content: chunkElement(1) },
+			{ kind: 'footnotes', content: note('footnote', 2, p('note') + chunkElement(1)) },
+		]);
+		const { model, save } = await loadDocx(bytes);
+		expect(await save(model)).toEqual(bytes);
+		const display = withImportedContent(model);
+		const [section] = display.sections!;
+		expect(texts(section!.headers!.default!.blocks as Paragraph[])).toEqual(['top', 'in', '']);
+		expect(texts(section!.footers!.default!.blocks as Paragraph[])).toContain('in');
+		expect(texts(display.footnotes!.find(({ id }) => id === '2')!.blocks as Paragraph[])).toEqual([
+			'note',
+			'in',
+		]);
+		// None of it is put into the body, and the model itself is as it was.
+		expect(shown(model)).toEqual(bodyText(model));
+		expect(texts(model.sections![0]!.headers!.default!.blocks as Paragraph[])).toEqual(['top', '']);
+	});
+
+	it('shows content in a text box', async () => {
+		const { model } = await load(box(p('a') + chunkElement(1) + p('b')) + p('end'), [
+			htmlPart('<p>in</p>'),
+		]);
+		const inBox = (shownModel: DocumentModel) =>
+			texts(
+				(shownModel.blocks[0] as Paragraph).runs.find((run) => run.image)!.image!.textBoxContent!
+					.blocks as Paragraph[],
+			);
+		expect(inBox(model)).toEqual(['a', 'b']);
+		expect(inBox(withImportedContent(model))).toEqual(['a', 'in', 'b']);
+	});
+
+	it('brings the notes of a chunk in the body, and none into a header', async () => {
+		const inner = await altChunkDocx(reference(2), [], undefined, [
+			{ kind: 'footnotes', content: note('footnote', 2, p('inner note')) },
+		]);
+		const { model } = await loadDocx(
+			await altChunkDocx(reference(2) + chunkElement(1) + p('end'), [docxPart(inner)], undefined, [
+				{ kind: 'footnotes', content: note('footnote', 2, p('own note')) },
+				{ kind: 'header', content: chunkElement(1) + p('') },
+			]),
+		);
+		const display = withImportedContent(model);
+		const references = display.blocks.flatMap((block) =>
+			block.type === 'paragraph' ? block.runs.flatMap((run) => run.noteReference?.id ?? []) : [],
+		);
+		expect(new Set(references).size).toBe(2);
+		expect(
+			references.map((id) =>
+				texts(display.footnotes!.find((own) => own.id === id)!.blocks as Paragraph[]).join(),
+			),
+		).toEqual(['own note', 'inner note']);
+		const [first] = display.sections![0]!.headers!.default!.blocks as Paragraph[];
+		expect(first!.runs.some((run) => run.noteReference)).toBe(false);
+	});
+
+	it('applies the style sheet that is in the HTML and fetches no other', async () => {
+		const fetched = vi.fn(() => Promise.reject(new Error('network')));
+		vi.stubGlobal('fetch', fetched);
+		const { model } = await load(chunkElement(1) + p('end'), [
+			htmlPart(
+				'<html><head><link rel="stylesheet" href="https://tracker.test/a.css"><style>@import url(https://tracker.test/b.css); p.note { text-align: center; color: #ff0000 } .big { font-size: 20pt; font-family: Georgia, serif }</style></head><body><p class="note">a <span class="big" style="color:#00ff00">b</span></p></body></html>',
+			),
+		]);
+		const [paragraph] = model.importedContent![0]!.blocks as Paragraph[];
+		expect(paragraph!.align).toBe('center');
+		const [first] = paragraph!.runs;
+		expect(first!.color?.toLowerCase()).toContain('ff0000');
+		expect(paragraph!.runs.at(-1)).toMatchObject({
+			text: 'b',
+			fontSize: 20,
+			fontFamily: 'Georgia',
+		});
+		expect(paragraph!.runs.at(-1)!.color?.toLowerCase()).toContain('00ff00');
+		expect(fetched).not.toHaveBeenCalled();
+	});
 });

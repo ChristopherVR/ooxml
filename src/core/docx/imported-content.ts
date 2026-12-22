@@ -3,10 +3,13 @@
 // in place only in the copy of the model a layout, an export or a preview draws.
 import { cellSourceBlocks } from './cell-blocks';
 import { implicitNormalParagraphStyles, implicitNormalRunStyles } from './default-styles';
-import type { Block, DocumentModel, Table, TableCell } from './model';
+import type { TextBoxContent } from './inline-model';
+import type { Block, DocumentModel, Note, Paragraph, Table, TableCell } from './model';
 import type { ParagraphStyleDefinition } from './model-paragraph';
 import type { NumberingCatalog } from './numbering-model';
 import type { CharacterStyleDefinition } from './run-style-model';
+import type { HeaderFooterSlots } from './section-model';
+import type { ShapeSpec } from './shape-model';
 import type { TableStyleDefinition } from './table-model';
 
 /** One `w:altChunk` read for display. Read only: the element and its part are saved as they are. */
@@ -18,9 +21,15 @@ export interface ImportedContent {
 	after?: string;
 	/** How many blocks of the body come before it, for a chunk whose neighbours were deleted. */
 	index: number;
-	/** It stands in a table cell, so it goes when its neighbours do. */
+	/** It stands in a table cell or a text box, so it goes when its neighbours do. */
 	inCell?: true;
+	inBox?: true;
+	/** The header or footer part (`word/header1.xml`) or the note (`footnote:3`) it stands in. */
+	story?: string;
 	blocks: Block[];
+	/** The notes its text refers to, under ids of their own. */
+	footnotes?: Note[];
+	endnotes?: Note[];
 	/** The styles the content uses that the document does not define, under ids of their own. */
 	paragraphStyles: Record<string, ParagraphStyleDefinition>;
 	characterStyles: Record<string, CharacterStyleDefinition>;
@@ -44,7 +53,8 @@ const sourceIndex = (id: string): number => {
 
 /**
  * Where each chunk goes among the blocks a document has now: beside the block it stood next to,
- * else before the first body block that followed it. `ids` holds every block, `body` the body's.
+ * else before the first body block that followed it. Outside the body it is left out when its
+ * neighbours are gone. `ids` holds every block, `body` the body's.
  */
 export function importedContentPlaces(
 	contents: readonly ImportedContent[],
@@ -56,7 +66,7 @@ export function importedContentPlaces(
 			return [{ content, block: content.before }];
 		if (content.after !== undefined && ids.has(content.after))
 			return [{ content, block: content.after, after: true }];
-		if (content.inCell) return [];
+		if (content.inCell || content.inBox || content.story) return [];
 		const next = body.find((id) => sourceIndex(id) >= content.index);
 		return [next === undefined ? { content } : { content, block: next }];
 	});
@@ -126,41 +136,42 @@ function catalogsWith(model: DocumentModel, contents: readonly ImportedContent[]
 	return catalogs;
 }
 
-function collectIds(blocks: readonly Block[], cells: boolean, ids: Set<string>): Set<string> {
+/** Which nested stories a walk goes into: only those that can hold a chunk. */
+interface Depth {
+	cells: boolean;
+	boxes: boolean;
+}
+
+type BoxHolder = { textBoxContent?: TextBoxContent; shape?: ShapeSpec };
+
+function collectIds(blocks: readonly Block[], depth: Depth, ids: Set<string>): Set<string> {
+	const visitBox = ({ textBoxContent, shape }: BoxHolder): void => {
+		if (textBoxContent) collectIds(textBoxContent.blocks, depth, ids);
+		for (const child of shape?.groupChildren ?? []) if (child.shape) visitBox(child);
+	};
 	for (const block of blocks) {
 		ids.add(block.id);
-		if (cells && block.type === 'table')
-			for (const row of block.rows)
-				for (const cell of row) collectIds(cellSourceBlocks(cell), true, ids);
+		if (block.type === 'table') {
+			if (depth.cells)
+				for (const row of block.rows)
+					for (const cell of row) collectIds(cellSourceBlocks(cell), depth, ids);
+		} else if (depth.boxes) for (const run of block.runs) if (run.image) visitBox(run.image);
 	}
 	return ids;
 }
 
-/**
- * `model` with the content of its `w:altChunk` parts in place, for drawing only: never save it.
- * The model itself when it has none.
- */
-export function withImportedContent(model: DocumentModel): DocumentModel {
-	const { importedContent: contents, ...host } = model;
-	if (!contents) return model;
-	if (!contents.length) return host;
-	const before = new Map<string, Block[]>();
-	const after = new Map<string, Block[]>();
-	const end: Block[] = [];
-	const cells = contents.some((content) => content.inCell);
-	const ids = collectIds(model.blocks, cells, new Set());
-	const body = model.blocks.map((block) => block.id);
-	for (const place of importedContentPlaces(contents, ids, body)) {
-		if (place.block === undefined) {
-			for (const block of place.content.blocks) end.push(block);
-			continue;
-		}
-		const side = place.after ? after : before;
-		side.set(place.block, [...(side.get(place.block) ?? []), ...place.content.blocks]);
-	}
+/** The blocks to put before and after each block, by its id. */
+interface Insertions {
+	before: Map<string, Block[]>;
+	after: Map<string, Block[]>;
+}
+
+/** `list` with the insertions made, in its cells and text boxes too. The same list without any. */
+function insertInto(list: Block[], insertions: Insertions, depth: Depth): Block[] {
+	const inner = (blocks: Block[]) => insertInto(blocks, insertions, depth);
 	const inCell = (cell: TableCell): TableCell => {
 		const source = cellSourceBlocks(cell);
-		const next = insert(source);
+		const next = inner(source);
 		if (next === source) return cell;
 		return {
 			...cell,
@@ -171,34 +182,132 @@ export function withImportedContent(model: DocumentModel): DocumentModel {
 		};
 	};
 	const inTable = (table: Table): Table => {
-		let changed = false;
-		const rows = table.rows.map((row) =>
-			row.map((cell) => {
-				const next = inCell(cell);
-				changed ||= next !== cell;
-				return next;
-			}),
-		);
-		return changed ? { ...table, rows } : table;
+		const rows = table.rows.map((row) => mapSame(row, inCell));
+		return rows.some((row, index) => row !== table.rows[index]) ? { ...table, rows } : table;
 	};
-	function insert(list: Block[]): Block[] {
-		let changed = false;
-		const result: Block[] = [];
-		for (const block of list) {
-			const first = before.get(block.id);
-			const last = after.get(block.id);
-			const own = cells && block.type === 'table' ? inTable(block) : block;
-			changed ||= Boolean(first ?? last) || own !== block;
-			for (const item of first ?? []) result.push(item);
-			result.push(own);
-			for (const item of last ?? []) result.push(item);
-		}
-		return changed ? result : list;
+	const inBox = <T extends BoxHolder>(holder: T): T => {
+		const { textBoxContent: content, shape } = holder;
+		const blocks = content && inner(content.blocks);
+		const children = shape?.groupChildren;
+		const members = children && mapSame(children, (child) => (child.shape ? inBox(child) : child));
+		if (blocks === content?.blocks && members === children) return holder;
+		return {
+			...holder,
+			...(content && blocks && { textBoxContent: { ...content, blocks } }),
+			...(shape && members && { shape: { ...shape, groupChildren: members } }),
+		};
+	};
+	const inParagraph = (paragraph: Paragraph): Paragraph => {
+		const runs = mapSame(paragraph.runs, (run) => {
+			const image = run.image && inBox(run.image);
+			return image === run.image || !image ? run : { ...run, image };
+		});
+		return runs === paragraph.runs ? paragraph : { ...paragraph, runs };
+	};
+	let changed = false;
+	const result: Block[] = [];
+	for (const block of list) {
+		const first = insertions.before.get(block.id);
+		const last = insertions.after.get(block.id);
+		let own: Block = block;
+		if (block.type === 'table') own = depth.cells ? inTable(block) : block;
+		else if (depth.boxes) own = inParagraph(block);
+		changed ||= Boolean(first ?? last) || own !== block;
+		for (const item of first ?? []) result.push(item);
+		result.push(own);
+		for (const item of last ?? []) result.push(item);
 	}
-	const blocks = insert(model.blocks);
+	return changed ? result : list;
+}
+
+/** `items` mapped, or `items` itself when nothing changed. */
+function mapSame<T>(items: T[], map: (item: T) => T): T[] {
+	const next = items.map(map);
+	return next.some((item, index) => item !== items[index]) ? next : items;
+}
+
+/**
+ * `model` with the content of its `w:altChunk` parts in place, for drawing only: never save it.
+ * The model itself when it has none.
+ */
+export function withImportedContent(model: DocumentModel): DocumentModel {
+	const { importedContent: contents, ...host } = model;
+	if (!contents) return model;
+	if (!contents.length) return host;
+	const depth: Depth = {
+		cells: contents.some((content) => content.inCell),
+		boxes: contents.some((content) => content.inBox),
+	};
+	const stories = contents.some((content) => content.story !== undefined);
+	const { sections, footnotes = [], endnotes = [] } = model;
+	const ids = collectIds(model.blocks, depth, new Set());
+	if (stories) {
+		for (const { headers, footers } of sections ?? [])
+			for (const slots of [headers, footers])
+				for (const slot of [slots?.default, slots?.first, slots?.even])
+					if (slot) collectIds(slot.blocks, depth, ids);
+		for (const note of [...footnotes, ...endnotes]) collectIds(note.blocks, depth, ids);
+	}
+	const insertions: Insertions = { before: new Map(), after: new Map() };
+	const end: Block[] = [];
+	/** What a header, footer or note shows that holds nothing else. */
+	const whole = new Map<string, Block[]>();
+	const body = model.blocks.map((block) => block.id);
+	for (const place of importedContentPlaces(contents, ids, body)) {
+		if (place.block === undefined) {
+			for (const block of place.content.blocks) end.push(block);
+			continue;
+		}
+		const side = place.after ? insertions.after : insertions.before;
+		side.set(place.block, [...(side.get(place.block) ?? []), ...place.content.blocks]);
+	}
+	for (const { story, before, after, inCell, inBox, blocks } of contents)
+		if (story !== undefined && before === undefined && after === undefined && !inCell && !inBox)
+			whole.set(story, [...(whole.get(story) ?? []), ...blocks]);
+	/** One result for each list, since sections share their headers and footers. */
+	const done = new Map<Block[], Block[]>();
+	const inStory = (blocks: Block[], story: string | undefined): Block[] => {
+		let next = done.get(blocks);
+		if (!next) {
+			const alone = blocks.length || story === undefined ? undefined : whole.get(story);
+			next = alone ?? insertInto(blocks, insertions, depth);
+			done.set(blocks, next);
+		}
+		return next;
+	};
+	const inSlots = (slots: HeaderFooterSlots): HeaderFooterSlots =>
+		Object.fromEntries(
+			Object.entries(slots).map(([slot, content]) => [
+				slot,
+				{ ...content, blocks: inStory(content.blocks, content.partName) },
+			]),
+		);
+	const inNotes = (kind: string, own: Note[]): Note[] =>
+		stories
+			? own.map((note) => ({ ...note, blocks: inStory(note.blocks, `${kind}:${note.id}`) }))
+			: own;
+	const allFootnotes = [
+		...inNotes('footnote', footnotes),
+		...contents.flatMap((content) => content.footnotes ?? []),
+	];
+	const allEndnotes = [
+		...inNotes('endnote', endnotes),
+		...contents.flatMap((content) => content.endnotes ?? []),
+	];
+	const blocks = insertInto(model.blocks, insertions, depth);
 	return {
 		...host,
 		...catalogsWith(model, contents),
+		...(stories &&
+			sections && {
+				sections: sections.map((section) => ({
+					...section,
+					...(section.headers && { headers: inSlots(section.headers) }),
+					...(section.footers && { footers: inSlots(section.footers) }),
+				})),
+			}),
+		...(allFootnotes.length && { footnotes: allFootnotes }),
+		...(allEndnotes.length && { endnotes: allEndnotes }),
 		blocks: end.length ? [...blocks, ...end] : blocks,
 	};
 }

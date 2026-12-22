@@ -224,7 +224,7 @@ export interface DocumentModel {
 	 */
 	blockBookmarks?: [string, string][];
 	/**
-	 * The content of the body's `w:altChunk` parts, read for display. Read only: it is not among
+	 * The content of the document's `w:altChunk` parts, read for display. Read only: it is not among
 	 * `blocks`, and saving keeps each element and its part as they are (`withImportedContent`).
 	 */
 	importedContent?: readonly import('./imported-content').ImportedContent[];

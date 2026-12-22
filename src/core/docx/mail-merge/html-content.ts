@@ -8,14 +8,7 @@ import type { Block, InlineImage, Paragraph, TextRun } from '../model';
 import { htmlSpan } from '../../text/html-table-grid';
 import { finishTable, startRow, type TableBuilder } from './html-table';
 import { DEFAULT_TABLE_BORDERS } from '../table-defaults';
-import {
-	BLOCKS,
-	MAX_HTML_TOKENS,
-	tagFormat,
-	VOID,
-	type HtmlMergeIssue,
-	type RunFormat,
-} from './html-format';
+import { BLOCKS, MAX_HTML_TOKENS, tagFormat, VOID, type HtmlMergeIssue } from './html-format';
 
 /** Deeper element nesting is read as text. */
 const MAX_DEPTH = 64;
@@ -30,6 +23,12 @@ export interface HtmlMergeContext {
 	/** The paragraph style id of heading `level` (1 to 6), when the document has one. */
 	headingStyle(level: number): string | undefined;
 	picture?(attrs: ReadonlyMap<string, string>): InlineImage | undefined;
+	/** What a style sheet gives an element: its attributes with that style in `style`, and more run
+	 * formatting. A merge value has no sheet. */
+	styled?(
+		name: string,
+		attrs: Map<string, string>,
+	): { attrs: Map<string, string>; format: Partial<TextRun> };
 }
 
 export interface HtmlMergeContent {
@@ -61,7 +60,7 @@ export function readHtmlMergeValue(
 	const issues = new Set<HtmlMergeIssue>();
 	const inline = !tokens.some((token) => token.kind === 'open' && BLOCKS.has(token.name));
 	const blocks: Block[] = [];
-	const formats: { name: string; format: RunFormat }[] = [];
+	const formats: { name: string; format: Partial<TextRun> }[] = [];
 	const lists: ListLevel[] = [];
 	const tables: TableBuilder[] = [];
 	let runs: TextRun[] = [];
@@ -75,7 +74,8 @@ export function readHtmlMergeValue(
 		fieldFlags: _flags,
 		...baseRun
 	} = base;
-	const current = (): RunFormat => Object.assign({}, ...formats.map((entry) => entry.format));
+	const current = (): Partial<TextRun> =>
+		Object.assign({}, ...formats.map((entry) => entry.format));
 	const addText = (text: string) => {
 		const value = pre ? text.replace(/\r\n?/g, '\n') : text.replace(/[\t\r\n ]+/g, ' ');
 		if (!value) return;
@@ -157,15 +157,18 @@ export function readHtmlMergeValue(
 				}
 			}
 			if (formats.length >= MAX_DEPTH) continue;
+			const styled = context.styled?.(name, token.attrs);
+			const attrs = styled?.attrs ?? token.attrs;
 			if (name === 'p' || name === 'div' || name === 'blockquote' || name === 'section') {
 				flush();
-				paragraphProps = alignment(token.attrs, paragraphProps);
+				paragraphProps = alignment(attrs, paragraphProps);
 			} else if (/^h[1-6]$/.test(name)) {
 				flush();
 				const style = context.headingStyle(Number(name[1]));
 				paragraphProps = style ? { style } : {};
 				if (!style) {
-					formats.push({ name, format: { bold: true } });
+					const own = styled && { ...tagFormat(name, attrs, issues), ...styled.format };
+					formats.push({ name, format: { bold: true, ...own } });
 					continue;
 				}
 			} else if (name === 'pre') {
@@ -221,7 +224,7 @@ export function readHtmlMergeValue(
 					row.push(builder.cell);
 				} else if (builder) addText(' ');
 			}
-			formats.push({ name, format: tagFormat(name, token.attrs, issues) });
+			formats.push({ name, format: { ...tagFormat(name, attrs, issues), ...styled?.format } });
 			continue;
 		}
 		// A closing tag.

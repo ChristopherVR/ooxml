@@ -491,7 +491,7 @@ export async function readPackage(
 		}
 	}
 	resolvePictureBulletIntrinsicHeights(pictureBullets, media);
-	if (scanned.has('altChunk'))
+	if (scanned.has('altChunk') || parts.altChunks)
 		await (
 			await import('./alt-chunks')
 		).readAltChunks(body, model, media, zip, drawings, limits, readPackage, options.chunkBudget);

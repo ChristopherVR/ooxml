@@ -10,15 +10,15 @@ import { declaredEntrySize, openZip } from '../../opc/zip-limits';
 import { withImportedContent, type ImportedContent } from '../imported-content';
 import { readRtf } from '../load/rtf';
 import { rtfStart } from '../load/rtf-header';
-import type { Block, DocumentModel, Table } from '../model';
+import type { Block, DocumentModel } from '../model';
 import { prepareListNumberFormats } from '../numbering-list-format';
 import type { DocxLoadLimits, ResolvedDocxLimits } from '../package-limits';
 import { contentTypeForPart, resolveInternalTarget } from '../package-parts';
 import type { DrawingContext } from '../drawing';
 import { onOffElement } from '../simple-types';
-import { flatCells, flatChildren, flatRows } from '../parse-content-control';
-import { first, getR, named, type XmlElement } from '../xml';
+import { first, getR, type XmlElement } from '../xml';
 import { adoptContent } from './adopt';
+import { findChunks } from './find';
 import {
 	decodeHtml,
 	decodePlain,
@@ -51,7 +51,7 @@ export interface ChunkBudget {
 	numId: number;
 }
 
-type Reason = 'limit' | 'external' | 'format' | 'damaged';
+type Reason = 'limit' | 'external' | 'format' | 'damaged' | 'place';
 
 class ChunkRefused extends Error {
 	constructor(readonly reason: Reason) {
@@ -64,48 +64,8 @@ const REASONS: Record<Reason, string> = {
 	external: 'is outside the file and is never fetched',
 	format: 'is in a format this reader does not show',
 	damaged: 'is missing or damaged',
+	place: 'is in a text box this reader does not show as text',
 };
-
-interface Found {
-	element: XmlElement;
-	before?: Block;
-	after?: Block;
-	index: number;
-	inCell?: true;
-}
-
-/** Every `w:altChunk` of the body and its table cells, with the blocks around it. */
-function findChunks(body: XmlElement, blocks: readonly Block[]): Found[] {
-	const found: Found[] = [];
-	const visit = (container: XmlElement, own: readonly Block[], inCell: boolean): void => {
-		let index = 0;
-		for (const { element } of flatChildren(container, ['p', 'tbl', 'altChunk'])) {
-			const block = own[index];
-			if (named(element, 'altChunk')) {
-				const previous = own[index - 1];
-				found.push({
-					element,
-					...(block && { before: block }),
-					...(previous && { after: previous }),
-					index,
-					...(inCell && { inCell }),
-				});
-				continue;
-			}
-			index++;
-			if (named(element, 'tbl') && block?.type === 'table') visitTable(element, block);
-		}
-	};
-	const visitTable = (element: XmlElement, table: Table): void => {
-		for (const [row, { element: tr }] of flatRows(element).entries())
-			for (const [column, { element: tc }] of flatCells(tr).entries()) {
-				const cell = table.rows[row]?.[column];
-				if (cell) visit(tc, cell.sourceBlocks ?? cell.paragraphs, true);
-			}
-	};
-	visit(body, blocks, false);
-	return found;
-}
 
 function countBlocks(blocks: readonly Block[]): number {
 	let count = 0;
@@ -172,8 +132,8 @@ async function readChunk(
 }
 
 /**
- * Reads the `w:altChunk` parts of `body` into `model.importedContent` and their pictures into
- * `media`, and adds a load notice for what is shown and for what is not.
+ * Reads the `w:altChunk` parts of the document (`find.ts`) into `model.importedContent` and their
+ * pictures into `media`, and adds a load notice for what is shown and for what is not.
  */
 export async function readAltChunks(
 	body: XmlElement,
@@ -193,10 +153,11 @@ export async function readAltChunks(
 ): Promise<void> {
 	const contents: ImportedContent[] = [];
 	const refused = new Set<Reason>();
-	for (const [order, found] of findChunks(body, model.blocks).entries()) {
+	for (const [order, found] of (await findChunks(body, model, zip, rels)).entries()) {
 		try {
+			if (found.unplaced) throw new ChunkRefused('place');
 			if (budget.depth >= MAX_DEPTH || --budget.chunks < 0) throw new ChunkRefused('limit');
-			const rel = rels.get(getR(found.element, 'id') ?? '');
+			const rel = found.rels.get(getR(found.element, 'id') ?? '');
 			if (rel?.mode === 'External') throw new ChunkRefused('external');
 			const partName = rel && resolveInternalTarget(rel.target);
 			const file = partName === undefined ? undefined : zip.file(partName);
@@ -206,7 +167,17 @@ export async function readAltChunks(
 			budget.bytes -= size;
 			const type = contentTypeForPart(contentTypes, partName) ?? '';
 			const chunk = await readChunk(await file.async('uint8array'), type, budget, readPackage);
-			budget.blocks -= countBlocks(chunk.model.blocks);
+			// Word has no notes in headers, footers, notes and text boxes.
+			const withNotes = !found.story && !found.inBox;
+			for (const blocks of [
+				chunk.model.blocks,
+				...(withNotes
+					? [...(chunk.model.footnotes ?? []), ...(chunk.model.endnotes ?? [])].map(
+							(note) => note.blocks,
+						)
+					: []),
+			])
+				budget.blocks -= countBlocks(blocks);
 			if (budget.blocks < 0) throw new ChunkRefused('limit');
 			const prefix = `altChunk${order + 1}-`;
 			const matchSource = first(first(found.element, 'altChunkPr'), 'matchSrc');
@@ -214,6 +185,7 @@ export async function readAltChunks(
 				prefix,
 				numId: () => budget.numId++,
 				keepSource: onOffElement(matchSource) ?? false,
+				notes: withNotes,
 			});
 			await prepareListNumberFormats(adopted.numbering && { ...adopted.numbering, warnings: [] });
 			for (const [name, part] of chunk.media)
@@ -224,6 +196,8 @@ export async function readAltChunks(
 				...(found.after && { after: found.after.id }),
 				index: found.index,
 				...(found.inCell && { inCell: true as const }),
+				...(found.inBox && { inBox: true as const }),
+				...(found.story !== undefined && { story: found.story }),
 				...adopted,
 			});
 		} catch (error) {
@@ -233,7 +207,7 @@ export async function readAltChunks(
 	if (contents.length) {
 		model.importedContent = contents;
 		model.warnings.push(
-			'Imported content (altChunk) is shown in place, read only, and saved as it was. Its headers, footers, notes and comments are not shown, and its layout can differ from Word.',
+			'Imported content (altChunk) is shown in place, read only, and saved as it was. Its headers, footers and comments are not shown, and its layout can differ from Word.',
 		);
 	}
 	for (const reason of refused)

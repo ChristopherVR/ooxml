@@ -59,6 +59,17 @@ const shown = (view: EditorView) =>
 	);
 
 describe('imported content on the editing surface', () => {
+	it('leaves the content of a header or a text box out of the body', () => {
+		const view = editor(
+			model([
+				{ ...content('p1', 'top'), story: 'word/header1.xml' },
+				{ ...content('box-p0', 'boxed'), inBox: true },
+			]),
+		);
+		expect(shown(view)).toEqual(['one', 'two']);
+		view.destroy();
+	});
+
 	it('is drawn in place, named and read only, and is not part of the document', () => {
 		const source = model([content('p1', 'imported')]);
 		const view = editor(source);

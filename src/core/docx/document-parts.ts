@@ -173,6 +173,8 @@ export interface DocumentPartsResult extends CompatibilitySettings {
 	hyphenationZoneTwips?: Twips;
 	consecutiveHyphenLimit?: number;
 	doNotHyphenateCaps?: boolean;
+	/** A header, footer or note may hold a `w:altChunk`. */
+	altChunks: boolean;
 	warnings: string[];
 }
 
@@ -272,6 +274,9 @@ export async function parseDocumentParts(
 		warnings.push(
 			'Columns render in Print Layout and, for single-section documents, on the editing surface; column breaks balance approximately.',
 		);
+	const altChunks = [footnotesXml, endnotesXml, ...slotReads.map(({ xml }) => xml)].some((xml) =>
+		xml?.includes('altChunk'),
+	);
 	const fields = fieldNotice([
 		blocks,
 		...cache.values(),
@@ -280,6 +285,7 @@ export async function parseDocumentParts(
 	if (fields) warnings.push(fields);
 	return {
 		sections,
+		altChunks,
 		...(settings.compatibilityMode !== undefined
 			? { compatibilityMode: settings.compatibilityMode }
 			: {}),

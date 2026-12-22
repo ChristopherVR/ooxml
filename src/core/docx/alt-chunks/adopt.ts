@@ -1,7 +1,7 @@
 // Gives the content of a `w:altChunk` names of its own, so it can be drawn inside another
 // document: its block, field, style and list ids and its picture parts cannot meet the document's.
 import type { ImportedContent } from '../imported-content';
-import type { Block, DocumentModel, Paragraph, ParagraphFormatting, TextRun } from '../model';
+import type { Block, DocumentModel, Note, Paragraph, ParagraphFormatting, TextRun } from '../model';
 import type { NumberingCatalog, NumberingLevelDefinition } from '../numbering-model';
 import type { RunFormatting } from '../run-style-model';
 import { defaultStyleId } from '../style-inheritance';
@@ -9,7 +9,7 @@ import { twips } from '../units';
 
 export type AdoptedContent = Omit<
 	ImportedContent,
-	'partName' | 'before' | 'after' | 'index' | 'inCell'
+	'partName' | 'before' | 'after' | 'index' | 'inCell' | 'inBox' | 'story'
 >;
 
 export interface AdoptOptions {
@@ -19,6 +19,8 @@ export interface AdoptOptions {
 	numId(): number;
 	/** `w:altChunkPr/w:matchSrc`: the source's own styles, also where the document has the same. */
 	keepSource: boolean;
+	/** Its footnotes and endnotes come with it. Without, neither do the marks that refer to them. */
+	notes: boolean;
 }
 
 /** What Word gives a paragraph or a run when a package sets no document defaults (ISO 29500-1). */
@@ -79,7 +81,7 @@ export function adoptContent(
 	source: DocumentModel,
 	media: ReadonlyMap<string, unknown>,
 	host: DocumentModel,
-	{ prefix, numId, keepSource }: AdoptOptions,
+	{ prefix, numId, keepSource, notes }: AdoptOptions,
 ): AdoptedContent {
 	const catalogs = (model: DocumentModel) => [
 		model.paragraphStyles?.styles,
@@ -112,6 +114,11 @@ export function adoptContent(
 			? styleId(id)
 			: rootStyle;
 
+	const idsOf = (own: readonly Note[] | undefined) =>
+		new Set(notes ? own?.map((note) => note.id) : []);
+	const noteIds = { footnote: idsOf(source.footnotes), endnote: idsOf(source.endnotes) };
+	/** Set while the text of a note is copied: only there does its own mark mean anything. */
+	let inNote = false;
 	/** A copy of model data with the names of the chunk replaced. Shared objects stay shared. */
 	const copies = new Map<object, unknown>();
 	const copy = (value: unknown, inParts = false): unknown => {
@@ -154,9 +161,11 @@ export function adoptContent(
 		return result;
 	};
 	const run = (value: TextRun): TextRun[] => {
-		// Notes are not carried over, so neither are the marks that refer to them.
-		if (value.noteReference || value.noteMark) return [];
+		const reference = value.noteReference;
+		if (reference ? !noteIds[reference.kind].has(reference.id) : value.noteMark && !inNote)
+			return [];
 		const next = copy(value) as TextRun;
+		if (reference) next.noteReference = { ...reference, id: prefix + reference.id };
 		for (const key of RUN_MARKS) delete (next as unknown as Plain)[key];
 		if (value.style !== undefined) {
 			if (has(source, value.style)) next.style = styleId(value.style);
@@ -191,8 +200,22 @@ export function adoptContent(
 		paragraphStyles[rootStyle] = { id: rootStyle, formatting: paragraphDefaults };
 		characterStyles[rootStyle] = { id: rootStyle, type: 'paragraph', formatting: runDefaults };
 	}
+	const blocks = copy(source.blocks) as Block[];
+	// A note cannot refer to another.
+	noteIds.footnote.clear();
+	noteIds.endnote.clear();
+	inNote = true;
+	const adoptNotes = (own: readonly Note[] | undefined): Note[] =>
+		(notes ? (own ?? []) : []).map((note) => ({
+			id: prefix + note.id,
+			blocks: copy(note.blocks) as Block[],
+		}));
+	const footnotes = adoptNotes(source.footnotes);
+	const endnotes = adoptNotes(source.endnotes);
 	return {
-		blocks: copy(source.blocks) as Block[],
+		blocks,
+		...(footnotes.length && { footnotes }),
+		...(endnotes.length && { endnotes }),
 		paragraphStyles,
 		characterStyles,
 		tableStyles: adoptStyles(source.tableStyles?.styles, styleId, (style) => style),
