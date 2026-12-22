@@ -12,6 +12,7 @@
  *
  * @module render/inspector/inspector-field-model
  */
+import { otherTargetsOf } from './mixed-target';
 
 /**
  * What a field edits, which decides its control and how input is coerced:
@@ -146,7 +147,10 @@ export interface InspectorFieldView {
 	kind: InspectorFieldKind;
 	control: InspectorFieldControl;
 	labelKey: string;
+	/** Empty for a number box or drop-down whose targets disagree; leaving it so changes nothing. */
 	value: InspectorFieldValue;
+	/** The targets of the control disagree on this value (`withOtherTargets`). */
+	mixed: boolean;
 	min?: number;
 	max?: number;
 	step?: number;
@@ -197,12 +201,18 @@ function displayNumber(value: InspectorFieldValue, decimals = 2): InspectorField
 }
 
 function fieldView<T, P>(field: InspectorFieldDescriptor<T, P>, target: T): InspectorFieldView {
+	const control = field.kind === 'text' && field.multiline ? 'textarea' : CONTROL_OF[field.kind];
+	const value = displayNumber(field.read(target), field.decimals);
+	const mixed = otherTargetsOf(target).some(
+		(other) => displayNumber(field.read(other), field.decimals) !== value,
+	);
 	const view: InspectorFieldView = {
 		id: field.id,
 		kind: field.kind,
-		control: field.kind === 'text' && field.multiline ? 'textarea' : CONTROL_OF[field.kind],
+		control,
 		labelKey: field.labelKey,
-		value: displayNumber(field.read(target), field.decimals),
+		value: mixed && (control === 'number' || control === 'select') ? '' : value,
+		mixed,
 		wide: field.wide === true,
 	};
 	if (field.kind === 'percent') {

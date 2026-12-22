@@ -1,7 +1,8 @@
 /**
  * The fields a multi-selection disagrees on, one by one, and giving the
- * primary element's value to the others. A Format pane control shows the
- * primary's value, and choosing a value it already shows is no change, so each
+ * primary element's value to the others. A number box or drop-down is empty where
+ * the selection disagrees (`mixed-target.ts`); the other controls show the
+ * primary's value, and choosing a value one already shows is no change, so each
  * section lists its mixed fields with an action that applies the shown value to
  * the whole selection as one edit (`<pptx-ui-format-section>`'s `mixedFields`).
  *
@@ -96,6 +97,23 @@ function textField<K extends keyof TextStyle>(
 	};
 }
 
+/** A paragraph length; the cells of a table keep their own. */
+function paragraphField(
+	key:
+		| 'paragraphMarginLeft'
+		| 'paragraphIndent'
+		| 'paragraphSpacingBefore'
+		| 'paragraphSpacingAfter',
+	labelKey: string,
+): MixedField {
+	const field = textField(key, labelKey, 0);
+	return {
+		...field,
+		change: (primary, selection) =>
+			selection.every(hasTextProperties) ? field.change(primary, selection) : undefined,
+	};
+}
+
 function geometryField(
 	key: 'rotation' | 'flipHorizontal' | 'flipVertical',
 	labelKey: string,
@@ -173,13 +191,32 @@ const FILL: MixedField = {
 	},
 };
 
+/** What a gradient or pattern line is made of, its colour included. */
+const isLineFillKey = (key: string): boolean =>
+	/^stroke(?:FillMode|Color|Gradient|Pattern)/.test(key);
+
 const LINE_COLOR: MixedField = {
 	id: 'strokeColor',
 	labelKey: 'pptx.inspector.color',
-	read: (element) => [shapeOf(element)?.strokeFillMode ?? 'solid', shapeOf(element)?.strokeColor],
-	change: (primary) => {
+	read: (element) => {
+		const style = shapeOf(element);
+		return [
+			style?.strokeFillMode ?? 'solid',
+			style?.strokeColor,
+			style?.strokeGradientStops,
+			style?.strokeGradientAngle,
+			style?.strokeGradientType,
+			style?.strokePatternPreset,
+			style?.strokePatternBackgroundColor,
+		];
+	},
+	change: (primary, selection) => {
 		const style = shapeOf(primary);
-		const solid = (style?.strokeFillMode ?? 'solid') === 'solid';
+		const mode = style?.strokeFillMode ?? 'solid';
+		if (mode === 'gradient' || mode === 'pattern') {
+			return styleGroup(primary, selection, isLineFillKey);
+		}
+		const solid = mode === 'solid';
 		return solid && style?.strokeColor && style.strokeColor !== 'transparent'
 			? { stroke: { color: style.strokeColor, ref: style.strokeColorRef } }
 			: undefined;
@@ -237,6 +274,22 @@ const PICTURE: readonly MixedField[] = [
 		change: (primary) => imageEffectChange(primary, section.id),
 	})),
 	{
+		id: 'artisticEffect',
+		labelKey: 'pptx.image.artisticEffects',
+		read: (element) =>
+			(isImageLikeElement(element) ? element.imageEffects?.artisticEffect : undefined) ?? 'none',
+		change: (primary) => {
+			const effects = isImageLikeElement(primary) ? primary.imageEffects : undefined;
+			return {
+				imageEffects: {
+					artisticEffect: effects?.artisticEffect,
+					artisticRadius: effects?.artisticRadius,
+					artisticParams: effects?.artisticParams,
+				},
+			};
+		},
+	},
+	{
 		id: 'crop',
 		labelKey: 'pptx.image.crop',
 		read: (element) => PICTURE_CROP_SECTION.fields.map((field) => field.read(element)),
@@ -272,6 +325,9 @@ const FIELDS: Partial<Record<FormatSectionId, readonly MixedField[]>> = {
 		shapeField('strokeWidth', 'pptx.strokeEffects.strokeWidth'),
 		shapeField('strokeDash', 'pptx.stroke.dash', 'solid'),
 		shapeField('strokeOpacity', 'pptx.strokeEffects.strokeOpacity', 1),
+		shapeField('compoundLine', 'pptx.strokeEffects.compoundLine', 'sng'),
+		shapeField('lineJoin', 'pptx.strokeEffects.lineJoin', 'round'),
+		shapeField('lineCap', 'pptx.strokeEffects.lineCap', 'flat'),
 	],
 	effects: EFFECTS,
 	picture: PICTURE,
@@ -282,10 +338,15 @@ const FIELDS: Partial<Record<FormatSectionId, readonly MixedField[]>> = {
 		textField('bold', 'pptx.textPanel.bold', false),
 		textField('italic', 'pptx.textPanel.italic', false),
 		textField('underline', 'pptx.textPanel.underline', false),
+		textField('characterSpacing', 'pptx.textAdvanced.characterSpacing', 0),
 	],
 	paragraph: [
 		textField('align', 'pptx.textPanel.horizontalAlign', 'left'),
 		textField('lineSpacing', 'pptx.paragraph.lineSpacing', undefined, ['lineSpacingExactPt']),
+		paragraphField('paragraphMarginLeft', 'pptx.textAdvanced.marginLeft'),
+		paragraphField('paragraphIndent', 'pptx.textAdvanced.indent'),
+		paragraphField('paragraphSpacingBefore', 'pptx.textAdvanced.spaceBefore'),
+		paragraphField('paragraphSpacingAfter', 'pptx.textAdvanced.spaceAfter'),
 	],
 	arrange: [
 		SHAPE_TYPE,

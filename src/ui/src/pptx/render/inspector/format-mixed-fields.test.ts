@@ -173,3 +173,70 @@ describe('the whole-table Font section', () => {
 		expect(tableTextStyleOf(unlinked!)).toMatchObject({ color: '#ff0000', colorRef: undefined });
 	});
 });
+
+describe('fields added to Apply to all', () => {
+	const segments = (text: string, paragraphProperties: object) => [
+		{ text, style: {}, paragraphProperties },
+	];
+
+	it('evens out a gradient line, its caps and joins', () => {
+		const stops = [
+			{ color: '#111111', position: 0 },
+			{ color: '#222222', position: 100 },
+		];
+		const a = shape('a', {
+			shapeStyle: {
+				strokeFillMode: 'gradient',
+				strokeGradientStops: stops,
+				strokeGradientXml: { 'a:gsLst': {} },
+				strokeWidth: 2,
+				lineCap: 'rnd',
+			},
+		});
+		const b = shape('b', {
+			shapeStyle: { strokeColor: '#ff0000', strokeWidth: 2, lineJoin: 'miter' },
+		});
+		expect(ids([a, b], 'outline')).toEqual(['strokeColor', 'lineJoin', 'lineCap']);
+		let selection = [a, b];
+		for (const field of ['strokeColor', 'lineJoin', 'lineCap']) {
+			selection = applied(selection, 'outline', field);
+		}
+		expect(ids(selection, 'outline')).toEqual([]);
+		expect(selection[1]).toMatchObject({
+			shapeStyle: { strokeFillMode: 'gradient', strokeGradientXml: { 'a:gsLst': {} } },
+		});
+	});
+
+	it('gives indents and spacing to text boxes, and has no action beside a table', () => {
+		const a = shape('a', {
+			text: 'A',
+			textStyle: { paragraphMarginLeft: 24, paragraphSpacingAfter: 6 },
+			textSegments: segments('A', {}),
+		});
+		const b = shape('b', {
+			text: 'B',
+			textStyle: {},
+			textSegments: segments('B', { paragraphMarginLeft: 48 }),
+		});
+		expect(ids([a, b], 'paragraph')).toEqual(
+			expect.arrayContaining(['paragraphMarginLeft', 'paragraphSpacingAfter']),
+		);
+		const [, next] = applied([a, b], 'paragraph', 'paragraphMarginLeft');
+		expect(next).toMatchObject({ textStyle: { paragraphMarginLeft: 24 } });
+		expect(
+			formatMixedFieldPatch([a, table('t', 12)], 'paragraph', 'paragraphMarginLeft'),
+		).toBeUndefined();
+	});
+
+	it('gives an artistic effect to the other pictures', () => {
+		const picture = (id: string, imageEffects: object) =>
+			({ id, type: 'picture', ...box, imageEffects }) as unknown as PptxElement;
+		const a = picture('a', { artisticEffect: 'blur', artisticRadius: 20 });
+		const b = picture('b', { brightness: 10 });
+		expect(ids([a, b], 'picture')).toContain('artisticEffect');
+		const [, next] = applied([a, b], 'picture', 'artisticEffect');
+		expect(next).toMatchObject({
+			imageEffects: { artisticEffect: 'blur', artisticRadius: 20, brightness: 10 },
+		});
+	});
+});
