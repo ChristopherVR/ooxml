@@ -26,6 +26,21 @@ function mount(split: { x: number; y: number } | undefined) {
 const box = (root: ParentNode, name: string) =>
 	root.querySelector<HTMLElement>(`.xg-q-${name}`) as HTMLElement;
 
+describe('the first cell of the window', () => {
+	it('is the sheet edge when only hidden rows or columns come before it', () => {
+		const wb = createWorkbook();
+		const ws = wb.sheets[0]!;
+		putCell(ws, 10, 0, { value: 'x' });
+		for (const row of [0, 1, 2]) ws.rowInfo.set(row, { hidden: true });
+		ws.columns.push({ min: 0, max: 1, hidden: true });
+		const ctx = createTestContext(wb);
+		const container = document.createElement('div');
+		ctx.root.append(container);
+		dispose = mountGrid(ctx, container);
+		expect(ctx.grid()?.firstVisible?.()).toEqual({ row: 0, col: 0 });
+	});
+});
+
 describe('split window in the grid', () => {
 	it('paints four panes and a draggable bar on each axis', () => {
 		const { root } = mount({ x: 1500, y: 600 });

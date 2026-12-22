@@ -268,7 +268,15 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 		clipboard,
 		zoom: () => view.zoom(),
 		setZoom: (percent) => view.setZoom(percent),
-		firstVisible: () => ({ row: selection.firstVisibleRow(), col: selection.firstVisibleCol() }),
+		firstVisible: () => {
+			const row = selection.firstVisibleRow();
+			const col = selection.firstVisibleCol();
+			// Only hidden rows or columns before it: the window still starts at the sheet's edge.
+			return {
+				row: view.metrics.rowTop(row) > 0 ? row : 0,
+				col: view.metrics.colLeft(col) > 0 ? col : 0,
+			};
+		},
 		splitAt: (active) => view.splitAt(active),
 		mode: () => editor.bridge.state().mode,
 		closePopups: () => {
