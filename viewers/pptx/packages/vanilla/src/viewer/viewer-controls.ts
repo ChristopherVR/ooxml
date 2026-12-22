@@ -169,6 +169,7 @@ export function createViewerControls(
 			const step = resolveShowForward({
 				currentIndex: state.currentSlide,
 				currentSlide: state.slides[state.currentSlide],
+				slides: state.slides,
 				showOrder: showOrder(),
 				endOfShow: state.endOfShow,
 				// "Loop Continuously" (`p:showPr/@loop`). Rehearsal (a distinct "record

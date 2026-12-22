@@ -218,6 +218,8 @@ export interface ViewerState {
 	zoom: ZoomLevel;
 	/** True while a load is in flight. */
 	loading: boolean;
+	/** The editor is open, but the rest of a long deck still parses (`loading` is false by then). */
+	deckLoading: boolean;
 	/**
 	 * Names the presentation load the deck comes from: each load and each collaboration join whose
 	 * room replaced the slides bumps it, and nothing else does (edits, master and layout changes and
@@ -462,6 +464,7 @@ export function createInitialViewerState(inspectorInitiallyOpen?: boolean): View
 		currentSlide: 0,
 		zoom: 'fit',
 		loading: false,
+		deckLoading: false,
 		deckLoad: 0,
 		error: null,
 		presenting: false,

@@ -46,6 +46,7 @@ function fakeOps(): EditorOps {
 		select: vi.fn(),
 		pushHistory: vi.fn(),
 		commitChange: vi.fn(),
+		absorbArrival: vi.fn(),
 		patchGeometry: vi.fn(),
 		previewElement: vi.fn(),
 		deleteSelected: vi.fn(),

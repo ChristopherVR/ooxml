@@ -27,7 +27,11 @@ export interface Store<T extends object> {
  */
 const MAX_NOTIFY_PASSES = 100;
 
-export function createStore<T extends object>(initial: T): Store<T> {
+/** `guard` may change a patch before it is applied (an empty one refuses it). */
+export function createStore<T extends object>(
+	initial: T,
+	guard?: (state: T, patch: Partial<T>) => Partial<T>,
+): Store<T> {
 	let state = initial;
 	/** Each listener, with the state it was last told about. */
 	const listeners = new Map<StoreListener<T>, T>();
@@ -70,7 +74,8 @@ export function createStore<T extends object>(initial: T): Store<T> {
 
 	return {
 		get: () => state,
-		set: (patch) => {
+		set: (asked) => {
+			const patch = guard ? guard(state, asked) : asked;
 			// Skip notification when the patch changes nothing (identity compare
 			// per key keeps this O(patch) and predictable).
 			let changed = false;

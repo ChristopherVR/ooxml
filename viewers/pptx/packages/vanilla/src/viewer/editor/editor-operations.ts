@@ -2,6 +2,8 @@ import type {
 	EditorHistoryController,
 	ElementBoxPatch,
 	HistoryTheme,
+	ProgressiveAssets,
+	ProgressiveRewrite,
 	TableCellEditEnd,
 	TableCellEditOutcome,
 } from 'ooxml-ui/pptx';
@@ -17,6 +19,7 @@ import {
 	overlayMasterViewInlineSnapshot,
 	createEditorHistoryController,
 	notesSlideIndex,
+	historyTheme,
 	resolveSlideSizeSelection,
 	saveDeckWithPassword,
 	updateSlideNotes,
@@ -53,7 +56,7 @@ import {
 import { setHandoutSlidesPerPage } from './editor-master-actions';
 import { selectionState } from './editor-selection-state';
 import { createStructuredEditorOperations } from './editor-structured-operations';
-import { restoreStoreTheme, storeHistoryTheme } from './editor-theme-history';
+import { restoreStoreTheme, storeHistoryTheme, storeTheme } from './editor-theme-history';
 import {
 	remapInlineText,
 	resolveInlineTextAutoFitHeight,
@@ -72,6 +75,8 @@ export interface EditorOpsDeps {
 	getHandler(): PptxHandler | null;
 	/** Whether the deck is open in a shared session (`PptxHandlerSaveOptions.sharedSession`). */
 	isSharedSession?: (() => boolean) | undefined;
+	/** The rest of a deck that opened early, or `undefined` (`LoadingController`). */
+	whenDeckLoaded?: () => Promise<void> | undefined;
 	/** Host `onChange` callback: fired after every committed mutation. */
 	onChange?: () => void;
 	/** Host `onNotesUpdate` callback: the new text after a speaker-notes edit lands. */
@@ -154,6 +159,16 @@ export interface EditorOps {
 	clearHistory(): void;
 	/** File > Options > Advanced > "Maximum number of undos". */
 	setHistoryDepth(depth: number): void;
+	/**
+	 * Slides of a deck that opened early arrived: bring the edited slides and every undo state up
+	 * to date, with no undo step and the dirty flag as it is. `parts` are the deck-wide parts of
+	 * the finished load.
+	 */
+	absorbArrival(
+		rewrite: ProgressiveRewrite,
+		assets: ProgressiveAssets,
+		parts?: DeckParts & Partial<ViewerState>,
+	): void;
 	/** Serialise and mark the document clean (`getContent`). */
 	save(format?: PptxSaveFormat): Promise<Uint8Array>;
 	/** Serialise without touching the dirty flag: File > Save decides once the bytes are stored. */
@@ -176,6 +191,32 @@ export interface EditorSnapshot {
 	customShows: PptxCustomShow[];
 	/** The theme's colour scheme, font scheme and name, so Undo takes a theme pick back too. */
 	theme?: HistoryTheme;
+}
+
+/** The deck-wide store fields that an undo step records. */
+type DeckParts = Pick<
+	ViewerState,
+	Exclude<keyof EditorSnapshot, 'slides' | 'templateElementsBySlideId' | 'theme'>
+> &
+	Pick<ViewerState, 'colorScheme' | 'fontScheme' | 'formatScheme' | 'themeName'>;
+
+function snapshotParts(
+	parts: DeckParts,
+): Omit<EditorSnapshot, 'slides' | 'templateElementsBySlideId'> {
+	return {
+		sections: structuredClone(parts.sections),
+		coreProperties: structuredClone(parts.coreProperties),
+		appProperties: structuredClone(parts.appProperties),
+		customProperties: structuredClone(parts.customProperties),
+		slideMasters: structuredClone(parts.slideMasters),
+		notesMaster: structuredClone(parts.notesMaster),
+		handoutMaster: structuredClone(parts.handoutMaster),
+		handoutSlidesPerPage: parts.handoutSlidesPerPage,
+		presentationProperties: structuredClone(parts.presentationProperties),
+		headerFooter: structuredClone(parts.headerFooter),
+		customShows: structuredClone(parts.customShows),
+		theme: historyTheme(storeTheme(parts), parts.slideMasters),
+	};
 }
 
 /** Consecutive arrow-key nudges within this window share one history entry. */
@@ -600,7 +641,32 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 			return bytes;
 		},
 
+		absorbArrival(rewrite, assets, parts) {
+			const loaded = parts && snapshotParts(parts);
+			const copies = cloneTemplateElementsBySlideId(assets.templates);
+			history.rewrite((step) => ({
+				...step,
+				...loaded,
+				slides: rewrite(step.slides, true),
+				templateElementsBySlideId: { ...step.templateElementsBySlideId, ...copies },
+			}));
+			// The next snapshot must not reuse one taken before the slides arrived.
+			lastSnapshotSource = undefined;
+			lastSnapshot = undefined;
+			const state = store.get();
+			store.set({
+				...parts,
+				slides: rewrite(state.slides),
+				templateElementsBySlideId: { ...state.templateElementsBySlideId, ...assets.templates },
+			});
+		},
+
 		async serialize(format?: PptxSaveFormat) {
+			// Never part of a deck: wait for the rest of one that opened early.
+			const waiting = deps.whenDeckLoaded?.();
+			if (waiting) {
+				await waiting;
+			}
 			const handler = deps.getHandler();
 			if (!handler) {
 				throw new Error('No presentation is loaded.');

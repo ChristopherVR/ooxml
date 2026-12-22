@@ -14,7 +14,9 @@ import type { Store, ViewerState } from '../state';
  */
 
 /** The store's theme, as the assistant and an undo step see it. */
-export function storeTheme(state: ViewerState) {
+export function storeTheme(
+	state: Pick<ViewerState, 'colorScheme' | 'fontScheme' | 'formatScheme' | 'themeName'>,
+) {
 	return {
 		colorScheme: state.colorScheme,
 		fontScheme: state.fontScheme,

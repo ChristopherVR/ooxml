@@ -58,6 +58,8 @@ export interface SessionControllersDeps {
 		filePath: string;
 		fileName: string | undefined;
 	};
+	/** The rest of a deck that opened early, or `undefined`: a room never sees part of a deck. */
+	whenDeckLoaded?: () => Promise<void> | undefined;
 	/** Options > General > "Initials" override for the Share dialog's local-user avatar. */
 	getUserInitials?: () => string | undefined;
 	/** Effective hidden actions (host list + customisation); defaults to `options.hiddenActions`. */
@@ -217,6 +219,9 @@ export function createSessionControllers(deps: SessionControllersDeps): SessionC
 		onStateChange: (state) => options.onCollaborationChange?.(state),
 	});
 
+	const startCollaboration = (config: CollaborationInput): Promise<void> =>
+		deps.whenDeckLoaded?.()?.then(() => collaboration.start(config)) ?? collaboration.start(config);
+
 	// URL-driven / host-configured join: auto-start when a config is supplied.
 	if (options.collaboration) {
 		void collaboration.start(options.collaboration);
@@ -233,7 +238,7 @@ export function createSessionControllers(deps: SessionControllersDeps): SessionC
 			getChrome: deps.getChrome,
 			getTranslator: deps.getTranslator,
 			getScale: deps.getScale,
-			startCollaboration: (config) => collaboration.start(config),
+			startCollaboration,
 			stopCollaboration: () => collaboration.stop(),
 			getStatus: () => collaboration.getStatus(),
 			getFailure: () => collaboration.getFailure(),
@@ -252,7 +257,7 @@ export function createSessionControllers(deps: SessionControllersDeps): SessionC
 	notifyCollabUi = (status) => collabUi.onStatusChange(status);
 
 	return {
-		startCollaboration: (config) => collaboration.start(config),
+		startCollaboration,
 		stopCollaboration: () => collaboration.stop(),
 		isCollaborationReadOnly: () => collaboration.isReadOnly(),
 		getCollaborationStatus: () => collaboration.getStatus(),

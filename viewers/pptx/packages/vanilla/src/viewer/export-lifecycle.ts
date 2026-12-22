@@ -31,6 +31,8 @@ export interface ExportLifecycleDeps {
 	store: Store<ViewerState>;
 	registry: ElementRendererRegistry;
 	getTranslator(): Translator;
+	/** The rest of a deck that opened early, or `undefined`: an export never shows part of one. */
+	whenDeckLoaded?(): Promise<void> | undefined;
 	/**
 	 * The six 3D opt-in flags as getters (not plain booleans), each already
 	 * ANDed with Options > Advanced > "Disable 3D rendering" by the caller
@@ -198,10 +200,13 @@ export function createExportLifecycle(deps: ExportLifecycleDeps): ExportLifecycl
 		getTranslator: deps.getTranslator,
 	});
 
+	const whole = <T>(run: () => Promise<T>): Promise<T> =>
+		deps.whenDeckLoaded?.()?.then(run) ?? run();
+
 	return {
 		exportSlidePng: (index) => controller.exportSlidePng(index),
 		copySlideAsImage: (index) => controller.copySlideAsImage(index),
-		exportPdf: (options) => progressUi.runPdf(options),
+		exportPdf: (options) => whole(() => progressUi.runPdf(options)),
 		exportPdfFromUi: async () => {
 			const state = deps.store.get();
 			if (state.slides.length === 0) return;
@@ -219,9 +224,9 @@ export function createExportLifecycle(deps: ExportLifecycleDeps): ExportLifecycl
 			await progressUi.runPdf(selection);
 		},
 		exportJson: () => controller.exportJson(),
-		exportGif: (options) => progressUi.runGif(options),
-		exportVideo: (options) => progressUi.runVideo(options),
-		print: (options) => controller.print(options),
+		exportGif: (options) => whole(() => progressUi.runGif(options)),
+		exportVideo: (options) => whole(() => progressUi.runVideo(options)),
+		print: (options) => whole(() => controller.print(options)),
 		preparePrint: () => {
 			controller.preparePrint().catch(() => undefined);
 		},

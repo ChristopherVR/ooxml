@@ -73,6 +73,7 @@ import { attachCanvasInlineRichPaste } from './editor-inline-rich-paste';
 import { createEditorKeydownHandler } from './editor-keyboard';
 import { selectionInteractivity } from './editor-lock-gates';
 import { createEditorOps } from './editor-operations';
+import type { EditorOps } from './editor-operations';
 import { recordRecentColor } from './editor-recent-colors';
 import { createStageInteractions } from './editor-stage-interactions';
 import { createMotionPathController } from './motion-path-controller';
@@ -93,6 +94,8 @@ export interface EditorControllerDeps {
 	getHandler(): PptxHandler | null;
 	/** Whether the deck is open in a shared session: its saves say so. */
 	isSharedSession?: (() => boolean) | undefined;
+	/** The rest of a deck that opened early, or `undefined` (`LoadingController`). */
+	whenDeckLoaded?: () => Promise<void> | undefined;
 	/** Host `storage` option: Save / Save As go to `storage.save()` instead of a download. */
 	getStorage?(): import('ooxml-ui/pptx').DocumentStorage | undefined;
 	getSourceName?(): string | undefined;
@@ -144,6 +147,8 @@ export type HostDialogRequest =
 
 export interface EditorController {
 	hasActivePointerInteraction(): boolean;
+	/** See {@link EditorOps.absorbArrival}. */
+	absorbArrival: EditorOps['absorbArrival'];
 	/** (Re)wire listeners + overlay into the current chrome (after mount). */
 	attachChrome(): void;
 	detachChrome(): void;
@@ -232,6 +237,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		store,
 		getHandler: deps.getHandler,
 		isSharedSession: deps.isSharedSession,
+		whenDeckLoaded: deps.whenDeckLoaded,
 		onChange: deps.onChange,
 		onNotesUpdate: deps.onNotesUpdate,
 		onHistoryChange: () => updateToolbar(),
@@ -788,6 +794,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 	const saveRevision = createSaveRevisionController({
 		getSources: saveChangeSources,
 		serialize: () => ops.serialize(),
+		ready: () => deps.whenDeckLoaded?.(),
 		markClean: () => store.set({ dirty: false }),
 		discardRecovery: () => deps.discardRecoveryOnHostSave?.(),
 	});
@@ -796,6 +803,11 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		fileName: string,
 		reason: 'save' | 'saveAs',
 	): Promise<void> => {
+		// Slides that arrive while the save waits are no later edit.
+		const waiting = deps.whenDeckLoaded?.();
+		if (waiting) {
+			await waiting;
+		}
 		const revision = savedPresentationRevision(saveChangeSources());
 		const storage = deps.getStorage?.();
 		const sourceName = deps.getSourceName?.();
@@ -891,6 +903,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 				syncOverlay();
 			}
 		},
+		absorbArrival: (rewrite, assets, parts) => ops.absorbArrival(rewrite, assets, parts),
 		hasActivePointerInteraction: () =>
 			interactions.hasActivePointerInteraction() ||
 			drawMode.isActive() ||

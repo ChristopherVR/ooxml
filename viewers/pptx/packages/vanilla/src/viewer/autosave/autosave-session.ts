@@ -105,7 +105,8 @@ export function createAutosaveSession(deps: AutosaveSessionDeps): AutosaveSessio
 		resolveAutosaveActivation({
 			hostAutosave: deps.hostAutosave,
 			userEnabled,
-			canEdit: deps.store.get().editable,
+			// Part of a deck is no recovery copy: a deck that opened early waits for its rest.
+			canEdit: deps.store.get().editable && !deps.store.get().deckLoading,
 			filePath: deps.getDocument?.().filePath ?? deps.filePath,
 		});
 

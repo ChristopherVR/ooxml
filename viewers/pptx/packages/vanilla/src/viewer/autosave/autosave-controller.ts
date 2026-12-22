@@ -175,7 +175,7 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 			dirty: state.dirty || inlineDraft,
 			filePath: currentDocument().filePath,
 			fileName: currentDocument().fileName,
-			loading: state.loading,
+			loading: state.loading || state.deckLoading,
 			error: state.error,
 			slideCount: state.slides.length,
 			autosaveAllowed: deps.isRecoveryAllowed?.() ?? true,

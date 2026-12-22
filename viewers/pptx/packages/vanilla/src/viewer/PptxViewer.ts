@@ -20,6 +20,7 @@ import {
 	endAudienceDisplay,
 	insertSlidePaste,
 	isEditingAllowed,
+	isPendingSlide,
 	isPanelVisible,
 	loadDeckWebfontOutlines,
 	loadPresenterSessionDeck,
@@ -393,7 +394,16 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.unsubscribeChartEngine = onPptxChartEngine(() => {
 			if (!this.destroyed) this.renderer.renderAll();
 		});
-		this.store = createStore(createInitialViewerState(options.inspectorInitiallyOpen));
+		this.store = createStore<ViewerState>(
+			createInitialViewerState(options.inspectorInitiallyOpen),
+			// Every write to the slides obeys the rules of a deck that opened before it had parsed.
+			(state, patch) => {
+				if (!patch.slides || !this.loading) return patch;
+				const slides = this.loading.acceptSlides(state.slides, patch.slides);
+				if (slides === patch.slides) return patch;
+				return slides === state.slides ? {} : { ...patch, slides };
+			},
+		);
 		this.vba = mountPowerPointVba(container, {
 			name: () => this.getFileName(),
 			locale: () => this.getLocale(),
@@ -408,7 +418,9 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		});
 		this.store.subscribe((state) => {
 			if (!this.destroyed)
-				this.vba.document(state.loading || state.error ? null : this.loading?.getHandler());
+				this.vba.document(
+					state.loading || state.deckLoading || state.error ? null : this.loading?.getHandler(),
+				);
 		});
 		this.readOnlyActions = readOnlySessionActions(readOnlySessionStore(this.store), {
 			recommendation: () => this.store.get().readOnlyRecommendation,
@@ -422,6 +434,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getTranslator: () => this.t,
 			getLocale: () => this.currentLocale,
 			getEditor: () => this.editor,
+			isCollaborating: () =>
+				Boolean(options.collaboration) || this.getCollaborationStatus() !== 'disconnected',
 			// Late-joiner bootstrap protection: bracket the load commit so an
 			// active collaboration session can suppress publishing the parsed
 			// deck and instead re-adopt the room's slides when the shared doc
@@ -588,6 +602,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			discardRecoveryOnHostSave: () => this.discardRecoveryAfterHostSave(),
 			getHandler: () => this.loading.getHandler(),
 			isSharedSession: () => this.sessions.getCollaborationState().active,
+			whenDeckLoaded: () => this.loading.whenDeckLoaded(),
 			setHandler: (handler, keepPrevious) => this.loading.setHandler(handler, keepPrevious),
 			getUserName: () =>
 				options.authorName || this.optionsController?.getOptions().general.userName,
@@ -634,6 +649,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			doc: this.doc,
 			container: this.container,
 			getModalHost: () => this.lifecycle.chrome.root,
+			whenDeckLoaded: () => this.loading.whenDeckLoaded(),
 			store: this.store,
 			registry: this.registry,
 			getTranslator: () => this.t,
@@ -903,6 +919,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			store: this.store,
 			options,
 			getHandler: () => this.loading.getHandler(),
+			whenDeckLoaded: () => this.loading.whenDeckLoaded(),
 			getHistory: () => this.editor?.history,
 			// Session-level save options (view properties, table styles, tags, deck
 			// properties, ...), built the same way as `editor.save`, so an owner's
@@ -968,6 +985,12 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			// `capabilities.edit` can flip the effective edit state live.
 			this.applyEditable(this.effectiveEditable());
 			this.rebuildChrome();
+		});
+		// Leave out the commands that need a whole deck while one still parses.
+		this.store.subscribe((state, previous) => {
+			if (state.deckLoading !== previous.deckLoading) {
+				this.customization.controller.setDeckLoading(state.deckLoading);
+			}
 		});
 		// Every subsystem the options controller drives now exists: apply the
 		// persisted File > Options values (undo depth, ribbon visibility, root
@@ -1392,7 +1415,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		const prepared = prepareElementForInsertion(element, {
 			canEdit: this.canMutate(),
 			mode: this.getMode(),
-			hasActiveSlide: !state.loading && !state.error && Boolean(state.slides[state.currentSlide]),
+			hasActiveSlide:
+				!state.loading &&
+				!state.error &&
+				Boolean(state.slides[state.currentSlide]) &&
+				!isPendingSlide(state.slides[state.currentSlide]),
 			editTemplateMode: state.editTemplateMode,
 		});
 		if (!prepared) {
@@ -2491,12 +2518,25 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	 * Host `onContentChange`: serialise the deck after each committed edit. Calls the editor's
 	 * `save` directly so no save side effects (recovery cleanup, success cue) run.
 	 */
+	private contentChangeWaits = false;
 	private emitContentChange(): void {
 		const onContentChange = this.options.onContentChange;
-		if (!onContentChange) {
+		if (!onContentChange || this.contentChangeWaits) {
 			return;
 		}
-		void this.editor.save().then(onContentChange, (error: unknown) => {
+		const waiting = this.loading.whenDeckLoaded();
+		// While the rest of the deck parses, any number of edits make one serialisation.
+		this.contentChangeWaits = Boolean(waiting);
+		const save = () => {
+			this.contentChangeWaits = false;
+			return this.editor.save();
+		};
+		void (
+			waiting?.then(save, (error: unknown) => {
+				this.contentChangeWaits = false;
+				throw error;
+			}) ?? save()
+		).then(onContentChange, (error: unknown) => {
 			this.options.onError?.(error instanceof Error ? error.message : String(error), error);
 		});
 	}
