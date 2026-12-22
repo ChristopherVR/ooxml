@@ -17,10 +17,12 @@ import type {
 	PptxElementAnimation,
 	PptxThemeColorRef,
 	TextSegment,
+	TextStyle,
 } from '../../index';
 
 import { setXfrmLength } from '../../core/utils/xfrm-emu-resolution';
 import type { ToolContext, ToolResult } from '../types';
+import { textRunsStylePatch } from '../../editor/render/text-runs-style-patch';
 import { validateSlideIndex, generateElementId } from './helpers';
 import { applyElementAltText, applyElementTitle } from './style-tools';
 import { setElementText } from './text-editing';
@@ -329,38 +331,28 @@ export function updateElement(
 		} else if (params.text !== undefined) {
 			setElementText(textEl, params.text);
 		}
-		if (!textEl.textStyle) {
-			textEl.textStyle = {};
-		}
-		if (params.fontSize !== undefined) {
-			textEl.textStyle.fontSize = params.fontSize;
-		}
-		if (params.fontFamily !== undefined) {
-			textEl.textStyle.fontFamily = params.fontFamily;
+		const updates: Partial<TextStyle> = {};
+		for (const key of ['fontSize', 'fontFamily', 'bold', 'italic', 'underline'] as const) {
+			if (params[key] !== undefined) Object.assign(updates, { [key]: params[key] });
 		}
 		if (params.fontThemeColor !== undefined) {
-			textEl.textStyle.colorRef = params.fontThemeColor;
-			const resolved = resolveThemeColorRef(params.fontThemeColor, ctx.pptxData.themeColorMap);
-			if (params.fontColor !== undefined) {
-				textEl.textStyle.color = params.fontColor;
-			} else if (resolved) {
-				textEl.textStyle.color = resolved;
-			}
+			updates.colorRef = params.fontThemeColor;
+			const color =
+				params.fontColor ?? resolveThemeColorRef(params.fontThemeColor, ctx.pptxData.themeColorMap);
+			if (color) updates.color = color;
 		} else if (params.fontColor !== undefined) {
-			textEl.textStyle.color = params.fontColor;
-			textEl.textStyle.colorRef = undefined;
-		}
-		if (params.bold !== undefined) {
-			textEl.textStyle.bold = params.bold;
-		}
-		if (params.italic !== undefined) {
-			textEl.textStyle.italic = params.italic;
-		}
-		if (params.underline !== undefined) {
-			textEl.textStyle.underline = params.underline;
+			updates.color = params.fontColor;
+			updates.colorRef = undefined;
 		}
 		if (params.alignment !== undefined) {
-			textEl.textStyle.align = params.alignment;
+			updates.align = params.alignment;
+		}
+		// Runs are painted and saved with their own style, so the format goes to them too. Runs that
+		// came with this call say themselves how they look.
+		const patch = textRunsStylePatch(textEl, updates);
+		textEl.textStyle = patch.textStyle ?? {};
+		if (params.textSegments === undefined && patch.textSegments) {
+			textEl.textSegments = patch.textSegments;
 		}
 	}
 

@@ -720,6 +720,23 @@ describe('assembleParagraphXml', () => {
 // computeUniformSegmentOverrides
 // ---------------------------------------------------------------------------
 describe('computeUniformSegmentOverrides', () => {
+	/** A run as the file said it: only such a run follows a format its box is given. */
+	const loaded = (style: TextStyle): TextStyle => ({
+		...style,
+		authoredRunStyle: style,
+		inheritedRunStyle: {},
+	});
+
+	it('leaves runs alone that were formatted themselves', () => {
+		const box = { bold: false, color: '#000000', fontSize: 16 };
+		const typed: TextSegment[] = [{ text: 'a', style: { bold: true, color: '#C00000' } }];
+		expect(computeUniformSegmentOverrides(box, typed)).toStrictEqual({ fontSize: 16 });
+		const edited: TextSegment[] = [
+			{ text: 'a', style: { ...loaded({ color: '#000000' }), color: '#C00000' } },
+		];
+		expect(computeUniformSegmentOverrides({ color: '#00FF00' }, edited)).toStrictEqual({});
+	});
+
 	it.each([
 		['fontFamily', 'Calibri', 'Arial', 'Courier New'],
 		['fontSize', 24, 22, 32],
@@ -741,7 +758,9 @@ describe('computeUniformSegmentOverrides', () => {
 		(key, inherited, run, edited) => {
 			const baseline = { [key]: inherited } as TextStyle;
 			const style = { ...baseline, inheritedRunStyle: baseline, authoredRunStyle: {} } as TextStyle;
-			const segments: TextSegment[] = [{ text: 'Edited body', style: { [key]: run } as TextStyle }];
+			const segments: TextSegment[] = [
+				{ text: 'Edited body', style: loaded({ [key]: run } as TextStyle) },
+			];
 			expect(computeUniformSegmentOverrides(style, segments)[key]).toBeUndefined();
 			expect(computeUniformSegmentOverrides({ ...style, [key]: edited }, segments)[key]).toBe(
 				edited,
@@ -755,7 +774,7 @@ describe('computeUniformSegmentOverrides', () => {
 			inheritedRunStyle: { fontSize: 24 },
 			authoredRunStyle: { fontSize: 20 },
 		};
-		const segments: TextSegment[] = [{ text: 'Body', style: { fontSize: 18 } }];
+		const segments: TextSegment[] = [{ text: 'Body', style: loaded({ fontSize: 18 }) }];
 		expect(computeUniformSegmentOverrides(style, segments)).toStrictEqual({});
 		expect(computeUniformSegmentOverrides({ ...style, fontSize: 32 }, segments)).toStrictEqual({
 			fontSize: 32,
@@ -777,8 +796,8 @@ describe('computeUniformSegmentOverrides', () => {
 
 	it('should return empty object when textStyle is undefined', () => {
 		const segments: TextSegment[] = [
-			{ text: 'a', style: { bold: true } },
-			{ text: 'b', style: { bold: true } },
+			{ text: 'a', style: loaded({ bold: true }) },
+			{ text: 'b', style: loaded({ bold: true }) },
 		];
 		const result = computeUniformSegmentOverrides(undefined, segments);
 		expect(result).toStrictEqual({});
@@ -786,8 +805,8 @@ describe('computeUniformSegmentOverrides', () => {
 
 	it('should return override when all segments share the same value', () => {
 		const segments: TextSegment[] = [
-			{ text: 'a', style: { fontFamily: 'Arial' } },
-			{ text: 'b', style: { fontFamily: 'Arial' } },
+			{ text: 'a', style: loaded({ fontFamily: 'Arial' }) },
+			{ text: 'b', style: loaded({ fontFamily: 'Arial' }) },
 		];
 		const result = computeUniformSegmentOverrides({ fontFamily: 'Helvetica' }, segments);
 		expect(result.fontFamily).toBe('Helvetica');
@@ -795,8 +814,8 @@ describe('computeUniformSegmentOverrides', () => {
 
 	it('should not return override when segments differ', () => {
 		const segments: TextSegment[] = [
-			{ text: 'a', style: { bold: true } },
-			{ text: 'b', style: { bold: false } },
+			{ text: 'a', style: loaded({ bold: true }) },
+			{ text: 'b', style: loaded({ bold: false }) },
 		];
 		const result = computeUniformSegmentOverrides({ bold: true }, segments);
 		expect(result.bold).toBeUndefined();
@@ -804,8 +823,8 @@ describe('computeUniformSegmentOverrides', () => {
 
 	it('should handle fontSize override', () => {
 		const segments: TextSegment[] = [
-			{ text: 'a', style: { fontSize: 12 } },
-			{ text: 'b', style: { fontSize: 12 } },
+			{ text: 'a', style: loaded({ fontSize: 12 }) },
+			{ text: 'b', style: loaded({ fontSize: 12 }) },
 		];
 		const result = computeUniformSegmentOverrides({ fontSize: 16 }, segments);
 		expect(result.fontSize).toBe(16);
@@ -813,8 +832,8 @@ describe('computeUniformSegmentOverrides', () => {
 
 	it('should handle color override', () => {
 		const segments: TextSegment[] = [
-			{ text: 'a', style: { color: '#000' } },
-			{ text: 'b', style: { color: '#000' } },
+			{ text: 'a', style: loaded({ color: '#000' }) },
+			{ text: 'b', style: loaded({ color: '#000' }) },
 		];
 		const result = computeUniformSegmentOverrides({ color: '#FF0000' }, segments);
 		expect(result.color).toBe('#FF0000');
@@ -822,8 +841,8 @@ describe('computeUniformSegmentOverrides', () => {
 
 	it('should handle align override', () => {
 		const segments: TextSegment[] = [
-			{ text: 'a', style: { align: 'left' } },
-			{ text: 'b', style: { align: 'left' } },
+			{ text: 'a', style: loaded({ align: 'left' }) },
+			{ text: 'b', style: loaded({ align: 'left' }) },
 		];
 		const result = computeUniformSegmentOverrides({ align: 'center' }, segments);
 		expect(result.align).toBe('center');
@@ -831,8 +850,8 @@ describe('computeUniformSegmentOverrides', () => {
 
 	it('should handle multiple uniform keys', () => {
 		const segments: TextSegment[] = [
-			{ text: 'a', style: { bold: true, italic: false } },
-			{ text: 'b', style: { bold: true, italic: false } },
+			{ text: 'a', style: loaded({ bold: true, italic: false }) },
+			{ text: 'b', style: loaded({ bold: true, italic: false }) },
 		];
 		const result = computeUniformSegmentOverrides({ bold: false, italic: true }, segments);
 		expect(result.bold).toBeFalsy();

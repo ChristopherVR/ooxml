@@ -5,47 +5,64 @@ const characterKeys = [
 	'italic',
 	'underline',
 	'underlineStyle',
+	'underlineColor',
 	'underlineExplicitNone',
+	'strikethrough',
+	'strikeType',
+	'baseline',
 	'fontFamily',
 	'latinFontThemeToken',
 	'fontSize',
-] as const;
+	'color',
+	'highlightColor',
+	'language',
+	'altLanguage',
+	'characterSpacing',
+	'kerning',
+	'textCaps',
+	'hyperlink',
+	'hyperlinkAction',
+	'hyperlinkMouseOver',
+	'textGlowColor',
+	'textShadowColor',
+] as const satisfies readonly (keyof TextStyle)[];
 
-/** A uniform result can itself be a deliberate run edit, for example removing
- * bold from the only bold word. Never remap the old file's mixed styles over
- * those edits. Keep the plain-text path when the segment text is stale. */
-export function hasEditedCharacterFormatting(
-	text: string,
-	segments: readonly TextSegment[] | undefined,
-): boolean {
-	if (
-		!segments?.some(({ style }) => {
-			// A segment made by the editor (a drawn text box, a typed run) can carry no style.
-			if (!style) return false;
-			const baseline = style.inheritedRunStyle;
-			if (!baseline || !style.authoredRunStyle) return false;
-			return characterKeys.some(
-				(key) => style[key] !== (style.authoredRunStyle?.[key] ?? baseline[key]),
-			);
-		})
-	)
-		return false;
-	return segments.map((segment) => segment.text).join('') === text;
+/** An unset flag and `false` are the same fact. */
+const differs = (left: unknown, right: unknown): boolean =>
+	typeof left === 'boolean' || typeof right === 'boolean'
+		? Boolean(left) !== Boolean(right)
+		: left !== right;
+
+/**
+ * Whether an editor gave the run this property: it is not what the file said, or, for a run that
+ * came from no file, it is there at all.
+ */
+export function isOwnRunProperty(style: TextStyle | undefined, key: keyof TextStyle): boolean {
+	const baseline = style?.inheritedRunStyle;
+	if (!style || (baseline && !style.authoredRunStyle)) return false;
+	return baseline
+		? differs(style[key], style.authoredRunStyle?.[key] ?? baseline[key])
+		: style[key] !== undefined;
 }
 
 /**
- * Whether runs that all look alike hold a link the element's own style does not know, as when the
- * whole text was made one in the text editor. The flat text would lose it.
+ * Whether runs that all look alike say something that the element's own style does not: every word
+ * was made bold, red or a link in the text editor, or bold was taken from the only bold word. The
+ * slide shows the runs, so the flat text must not replace them, unless their text is stale.
  */
-export function hasLinkOfItsOwn(
+export function hasFormattingOfItsOwn(
 	text: string,
 	segments: readonly TextSegment[] | undefined,
 	textStyle: TextStyle | undefined,
 ): boolean {
 	return (
-		!textStyle?.hyperlink &&
-		!!segments?.some(({ style }) => style?.hyperlink) &&
-		segments.map((segment) => segment.text).join('') === text
+		!!segments?.some(({ style }) =>
+			characterKeys.some(
+				(key) =>
+					isOwnRunProperty(style, key) &&
+					(style?.inheritedRunStyle !== undefined || differs(style?.[key], textStyle?.[key])),
+			),
+		) && segments.map((segment) => segment.text).join('') === text
 	);
 }
 

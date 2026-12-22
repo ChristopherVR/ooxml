@@ -1,4 +1,5 @@
 import type { TextStyle, TextSegment } from '../../types';
+import { isOwnRunProperty } from './authored-run-style';
 
 /**
  * Determine which style keys are uniform across all segments and apply parent
@@ -41,6 +42,14 @@ export function computeUniformSegmentOverrides(
 		// SDK-built styles without a baseline retain the legacy override behavior.
 		const baseline = textStyle?.inheritedRunStyle;
 		if (baseline && nextValue === (textStyle?.authoredRunStyle?.[styleKey] ?? baseline[styleKey])) {
+			return;
+		}
+		// Whatever the box was given, a run that was formatted itself is shown, and saved, that way.
+		if (
+			styleKey !== 'align' &&
+			styleKey !== 'rtl' &&
+			textSegments.some(({ style }) => isOwnRunProperty(style, styleKey))
+		) {
 			return;
 		}
 		const firstValue = textSegments[0]?.style?.[styleKey];
