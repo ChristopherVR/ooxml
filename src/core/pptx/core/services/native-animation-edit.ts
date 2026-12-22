@@ -23,7 +23,8 @@ export type NativeEffectTimingEdit =
 	| { field: 'direction'; value: PptxAnimationDirection }
 	| { field: 'start'; value: NativeAnimationStart };
 
-function nativeTimingTarget(
+/** The one effect of a timing tree and its record; `undefined` when either is ambiguous. */
+export function nativeTimingTarget(
 	rawTiming: XmlObject,
 	animations: readonly PptxNativeAnimation[],
 	nodeId: number,

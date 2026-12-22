@@ -68,6 +68,10 @@ export {
 	nativeAnimationStartOptions,
 	type NativeAnimationStartAvailability,
 } from './native-animation-edit';
+export {
+	editNativeBehaviorAttributes,
+	type NativeBehaviorAttributesEdit,
+} from './native-behavior-attributes-edit';
 export type { NativeAnimationStartRefusal } from './native-animation-edit-start';
 export { nativeAnimationClickOrders } from './animation-timeline-anchors';
 export {

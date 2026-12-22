@@ -3,8 +3,8 @@
  * (`p:cBhvr/@additive`, `@accumulate`, `@xfrmType`, `@override`) and
  * `p:anim/@calcmode`.
  *
- * None of them is a free-standing control in the editor model
- * (`PptxElementAnimation` has no field for them). What the editor does:
+ * None of them is a control of the editor. `editNativeBehaviorAttributes` sets them on an
+ * imported effect from code. What the editor itself does:
  *
  * - Authoring an entrance or exit preset (or changing an effect's preset)
  *   writes PowerPoint's own behaviour tree for that preset
@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
-import { editNativeEffectTiming, PptxHandler } from '../../index';
+import { editNativeBehaviorAttributes, editNativeEffectTiming, PptxHandler } from '../../index';
 import type { PptxAnimationPreset, PptxData, PptxElement, PptxNativeAnimation } from '../../index';
 
 const fixture = fileURLToPath(
@@ -111,6 +111,53 @@ describe('behaviour attributes when an existing effect is edited', () => {
 				cBhvrOverride: 'childStyle',
 			}),
 		);
+	});
+});
+
+describe('behaviour attributes set from code', () => {
+	it('sets, removes and saves them on the value behaviours of one effect', async () => {
+		const { handler, data } = await load(TIMING);
+		const slideData = data.slides[0]!;
+		const before = slideData.rawTiming!;
+		const patch = editNativeBehaviorAttributes(before, slideData.nativeAnimations!, 5, {
+			accumulate: 'none',
+			xfrmType: 'point',
+			override: null,
+			calcMode: 'lin',
+		});
+		expect(patch).toBeDefined();
+		expect(JSON.stringify(before)).toContain('childStyle');
+		slideData.rawTiming = patch!.rawTiming;
+		slideData.nativeAnimations = patch!.nativeAnimations;
+		slideData.isDirty = true;
+		const saved = await handler.save(data.slides);
+		const xml = await slideXml(saved);
+		expect(xml).toMatch(
+			/<p:cBhvr\b(?=[^>]*additive="sum")(?=[^>]*accumulate="none")(?=[^>]*xfrmType="point")/,
+		);
+		expect(xml).not.toContain('override=');
+		// The visibility switch before it carries none of them.
+		expect(xml).toMatch(/<p:set>\s*<p:cBhvr>/);
+
+		const [effect] = nativeFor(await new PptxHandler().load(buffer(saved)), 'Faded');
+		expect(effect).toMatchObject({
+			calcMode: 'lin',
+			cBhvrAdditive: 'sum',
+			cBhvrAccumulate: 'none',
+			cBhvrXfrmType: 'point',
+		});
+		expect(effect?.cBhvrOverride).toBeUndefined();
+	});
+
+	it('refuses an unknown effect, a value outside the schema and an edit that changes nothing', async () => {
+		const { data } = await load(TIMING);
+		const { rawTiming, nativeAnimations } = data.slides[0]!;
+		const edit = (nodeId: number, value: Parameters<typeof editNativeBehaviorAttributes>[3]) =>
+			editNativeBehaviorAttributes(rawTiming!, nativeAnimations!, nodeId, value);
+		expect(edit(99, { accumulate: 'none' })).toBeUndefined();
+		expect(edit(5, { accumulate: 'sometimes' as 'none' })).toBeUndefined();
+		expect(edit(5, { accumulate: 'always' })).toBeUndefined();
+		expect(edit(5, {})).toBeUndefined();
 	});
 });
 

@@ -87,6 +87,12 @@ const BEHAVIOUR_ATTRIBUTES_TIMING_EDIT_EVIDENCE = testEvidence(
 	['edit'],
 );
 
+const BEHAVIOUR_ATTRIBUTES_CODE_EDIT_EVIDENCE = testEvidence(
+	'src/__tests__/integration/animation-behavior-attributes-edit.test.ts',
+	['sets, removes and saves them on the value behaviours of one effect'],
+	['edit'],
+);
+
 /** Presets whose authored behaviour tree carries the attributes PowerPoint writes. */
 const BEHAVIOUR_ATTRIBUTES_PRESET_EVIDENCE = testEvidence(
 	'src/__tests__/integration/animation-behavior-attributes-edit.test.ts',
@@ -99,11 +105,12 @@ assign(['presentation:attribute:additive', 'presentation:attribute:override'], {
 	preserve: 'native',
 	edit: 'partial',
 	serialize: 'unassessed',
-	note: "p:cBhvr's additive and override attributes (CT_TLCommonBehaviorData, issue P2-G4) are extracted onto the typed PptxNativeAnimation (cBhvrAdditive, cBhvrOverride). Nothing consumes them at playback. The editor model has no field for them, so they cannot be set independently; edit is partial because authoring an entrance or exit preset (or changing an effect's preset) writes PowerPoint's own captured behaviour tree for it, with the values PowerPoint writes (Fly In's additive=\"base\", Color Typewriter's override=\"childStyle\"), and a timing edit of an imported effect (editNativeEffectTiming, a duration change) keeps the authored values. No preset writes mult, repl or none. A dirty save of a native deck writes them back as authored. Serialize stays unassessed: no test checks the emitted markup against the schema.",
+	note: "p:cBhvr's additive and override attributes (CT_TLCommonBehaviorData, issue P2-G4) are extracted onto the typed PptxNativeAnimation (cBhvrAdditive, cBhvrOverride). Nothing consumes them at playback. editNativeBehaviorAttributes sets them from code on the value behaviours of an imported effect; the editor has no control for them, so edit is partial: authoring an entrance or exit preset (or changing an effect's preset) writes PowerPoint's own captured behaviour tree for it, with the values PowerPoint writes (Fly In's additive=\"base\", Color Typewriter's override=\"childStyle\"), and a timing edit of an imported effect (editNativeEffectTiming, a duration change) keeps the authored values. No preset writes mult, repl or none. A dirty save of a native deck writes them back as authored. Serialize stays unassessed: no test checks the emitted markup against the schema.",
 	evidence: [
 		ANIMATION_TIMING_DIRTY_SAVE_EVIDENCE,
 		BEHAVIOUR_ATTRIBUTES_PARSE_EVIDENCE,
 		BEHAVIOUR_ATTRIBUTES_TIMING_EDIT_EVIDENCE,
+		BEHAVIOUR_ATTRIBUTES_CODE_EDIT_EVIDENCE,
 		BEHAVIOUR_ATTRIBUTES_PRESET_EVIDENCE,
 	],
 });
@@ -111,13 +118,14 @@ assign(['presentation:attribute:additive', 'presentation:attribute:override'], {
 assign(['presentation:attribute:accumulate', 'presentation:attribute:xfrmType'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'passthrough',
+	edit: 'partial',
 	serialize: 'unassessed',
-	note: "p:cBhvr's accumulate and xfrmType attributes (CT_TLCommonBehaviorData, issue P2-G4) are extracted onto the typed PptxNativeAnimation (cBhvrAccumulate, cBhvrXfrmType). Nothing consumes them at playback (accumulate=\"always\" iteration scaling is not implemented). They are not editable: the editor model has no field for them and no authored preset writes either. Edit is passthrough because a timing edit of the effect that carries them (editNativeEffectTiming, a duration change) keeps them as authored; changing the effect's preset replaces its behaviour tree with the new preset's, which carries neither. A dirty save of a native deck writes them back as authored. Serialize stays unassessed: no test checks the emitted markup against the schema.",
+	note: "p:cBhvr's accumulate and xfrmType attributes (CT_TLCommonBehaviorData, issue P2-G4) are extracted onto the typed PptxNativeAnimation (cBhvrAccumulate, cBhvrXfrmType). Nothing consumes them at playback (accumulate=\"always\" iteration scaling is not implemented). editNativeBehaviorAttributes sets them from code on the value behaviours of an imported effect; the editor has no control for them and no authored preset writes either, so edit is partial. A timing edit of the effect that carries them (editNativeEffectTiming, a duration change) keeps them as authored; changing the effect's preset replaces its behaviour tree with the new preset's, which carries neither. A dirty save of a native deck writes them back as authored. Serialize stays unassessed: no test checks the emitted markup against the schema.",
 	evidence: [
 		ANIMATION_TIMING_DIRTY_SAVE_EVIDENCE,
 		BEHAVIOUR_ATTRIBUTES_PARSE_EVIDENCE,
 		BEHAVIOUR_ATTRIBUTES_TIMING_EDIT_EVIDENCE,
+		BEHAVIOUR_ATTRIBUTES_CODE_EDIT_EVIDENCE,
 	],
 });
 
@@ -126,7 +134,7 @@ assign(['presentation:attribute:calcmode'], {
 	preserve: 'native',
 	edit: 'partial',
 	serialize: 'unassessed',
-	note: 'p:anim/@calcmode (ST_TLAnimateBehaviorCalcMode: discrete/lin/fmla, issue P2-G5) is parsed and normalised, and consumed at playback: a "discrete" calc mode steps its opacity or colour keyframes instead of interpolating between them (animation-timeline-absolute.ts). The editor model has no field for it; edit is partial because authoring a preset writes the calc mode PowerPoint writes for it (lin on most captured trees, discrete on Color Typewriter and Blink), and a timing edit of an imported effect (editNativeEffectTiming, a duration change) keeps the authored value. No preset writes fmla. A dirty save of a native deck writes it back as authored. Serialize stays unassessed: no test checks the emitted markup against the schema.',
+	note: 'p:anim/@calcmode (ST_TLAnimateBehaviorCalcMode: discrete/lin/fmla, issue P2-G5) is parsed and normalised, and consumed at playback: a "discrete" calc mode steps its opacity or colour keyframes instead of interpolating between them (animation-timeline-absolute.ts). editNativeBehaviorAttributes sets it from code on an imported effect; the editor has no control for it, so edit is partial: authoring a preset writes the calc mode PowerPoint writes for it (lin on most captured trees, discrete on Color Typewriter and Blink), and a timing edit of an imported effect (editNativeEffectTiming, a duration change) keeps the authored value. No preset writes fmla. A dirty save of a native deck writes it back as authored. Serialize stays unassessed: no test checks the emitted markup against the schema.',
 	evidence: [
 		ANIMATION_TIMING_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
@@ -139,6 +147,7 @@ assign(['presentation:attribute:calcmode'], {
 			['parse'],
 		),
 		BEHAVIOUR_ATTRIBUTES_TIMING_EDIT_EVIDENCE,
+		BEHAVIOUR_ATTRIBUTES_CODE_EDIT_EVIDENCE,
 		BEHAVIOUR_ATTRIBUTES_PRESET_EVIDENCE,
 	],
 });
