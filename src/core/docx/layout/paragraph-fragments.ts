@@ -1,4 +1,3 @@
-import { bidiVisualOrder, hasRtlCharacters, resolveBidiFragments } from '../../text/bidi';
 import { normaliseFamily } from '../../text/symbol-font-names';
 import { visibleHyphenText, type PlacedToken } from './paragraph-tokens';
 import type { LayoutFragment } from './result';
@@ -228,70 +227,4 @@ export function alignSplitFragments(
 		const offset = Math.max(0, edge - last.xPx - last.widthPx) / (align === 'center' ? 2 : 1);
 		for (let index = start; index < end; index++) fragments[index]!.xPx += offset;
 	}
-}
-
-/**
- * Applies UAX #9 visual ordering to a line's fragments when the paragraph is RTL or any fragment
- * uses `w:dir`, `w:bdo`, run-level RTL, or strong RTL characters. Recomputes fragment `xPx` in
- * visual left-to-right order while preserving each fragment's width.
- */
-export function reorderBidiFragments(
-	fragments: LayoutFragment[],
-	paragraph: LayoutParagraph,
-): LayoutFragment[] {
-	const count = fragments.length;
-	if (count === 0) return fragments;
-	const baseDirection = paragraph.direction === 'rtl' ? 'rtl' : 'ltr';
-	let needsBidi = baseDirection === 'rtl';
-	if (!needsBidi) {
-		for (let i = 0; i < count; i++) {
-			const frag = fragments[i]!;
-			const run = paragraph.runs[frag.runIndex];
-			if (run?.bidiControls?.length || run?.rtl || hasRtlCharacters(frag.text)) {
-				needsBidi = true;
-				break;
-			}
-		}
-	}
-	if (!needsBidi) return fragments;
-
-	const resolved = resolveBidiFragments(
-		fragments.map((frag) => {
-			const run = paragraph.runs[frag.runIndex];
-			return {
-				text: frag.text,
-				...(run?.bidiControls ? { bidiControls: run.bidiControls } : {}),
-				...(run?.rtl ? { rtl: true } : {}),
-			};
-		}),
-		baseDirection,
-	);
-
-	// Annotate each fragment with its resolved visual direction and override flag.
-	for (let i = 0; i < count; i++) {
-		const frag = fragments[i]!;
-		const info = resolved[i]!;
-		frag.bidiDirection = info.direction;
-		if (info.override) frag.bidiOverride = true;
-	}
-
-	const order = bidiVisualOrder(resolved.map((r) => r.level));
-	let changed = false;
-	for (let i = 0; i < count; i++) {
-		if (order[i] !== i) {
-			changed = true;
-			break;
-		}
-	}
-	if (!changed) return fragments;
-
-	const reordered: LayoutFragment[] = new Array(count);
-	let x = fragments[0]!.xPx;
-	for (let i = 0; i < count; i++) {
-		const frag = fragments[order[i]!]!;
-		frag.xPx = x;
-		x += frag.widthPx;
-		reordered[i] = frag;
-	}
-	return reordered;
 }

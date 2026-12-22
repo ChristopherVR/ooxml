@@ -18,11 +18,16 @@ async function open(body: string) {
 	return (await loadDocx(await zip.generateAsync({ type: 'uint8array' }))).model;
 }
 
-/** The words of the first line of a laid-out document, left to right as they are drawn. */
-function drawnWords(model: Awaited<ReturnType<typeof open>>) {
+function firstLine(model: Awaited<ReturnType<typeof open>>) {
 	const block = layoutDocumentModel(model, measurer).pages[0]!.columns[0]!.blocks[0]!;
 	if (block.kind !== 'paragraph') throw new Error('paragraph expected');
-	return block.lines[0]!.fragments.filter((fragment) => fragment.text.trim())
+	return block.lines[0]!;
+}
+
+/** The words of the first line of a laid-out document, left to right as they are drawn. */
+function drawnWords(model: Awaited<ReturnType<typeof open>>) {
+	return firstLine(model)
+		.fragments.filter((fragment) => fragment.text.trim())
 		.sort((a, b) => a.xPx - b.xPx)
 		.map((fragment) => ({ text: fragment.text.trim(), direction: fragment.bidiDirection }));
 }
@@ -54,6 +59,89 @@ describe('bidirectional run order', () => {
 			`<w:p>${run('go ')}<w:dir w:val="rtl">${run(`${hebrew[0]} ${hebrew[1]}`)}</w:dir>${run(' end')}</w:p>`,
 		);
 		expect(drawnWords(model).map((word) => word.text)).toEqual(['go', hebrew[1], hebrew[0], 'end']);
+	});
+
+	it('puts the numbers of a w:dir right-to-left run in its order after Latin text', async () => {
+		const model = await open(`<w:p>${run('abc ')}<w:dir w:val="rtl">${run('12 34')}</w:dir></w:p>`);
+		expect(drawnWords(model).map((word) => word.text)).toEqual(['abc', '34', '12']);
+	});
+
+	it('splits a word where its direction changes, with the source of each part', async () => {
+		const model = await open(`<w:p>${run(`(${hebrew[0]}) ab${hebrew[1]}, x`)}</w:p>`);
+		const parts = [...firstLine(model).fragments].sort((a, b) => a.xPx - b.xPx);
+		expect(parts.map(({ text }) => text).join('|')).toBe(
+			`(|${hebrew[0]}|)| |ab|${hebrew[1]}|,| |x`,
+		);
+		expect(parts.map(({ sourceStart, sourceEnd }) => [sourceStart, sourceEnd])).toEqual([
+			[0, 1],
+			[1, 4],
+			[4, 5],
+			[5, 6],
+			[6, 8],
+			[8, 11],
+			[11, 12],
+			[12, 13],
+			[13, 14],
+		]);
+		for (const [index, part] of parts.slice(1).entries())
+			expect(part.xPx).toBeCloseTo(parts[index]!.xPx + parts[index]!.widthPx);
+	});
+
+	it('puts the full stop of a right-to-left sentence at its left, also after Latin text', async () => {
+		const model = await open(`<w:p><w:pPr><w:bidi/></w:pPr>${run(`${hebrew[0]} abc.`)}</w:p>`);
+		expect(drawnWords(model)).toEqual([
+			{ text: '.', direction: 'rtl' },
+			{ text: 'abc', direction: 'ltr' },
+			{ text: hebrew[0], direction: 'rtl' },
+		]);
+	});
+
+	it('orders the text between tabs on its own', async () => {
+		const model = await open(
+			`<w:p>${run(`${hebrew[0]} ${hebrew[1]}`)}<w:r><w:tab/></w:r>${run(`${hebrew[1]} ${hebrew[0]}`)}</w:p>`,
+		);
+		expect(drawnWords(model).map((word) => word.text)).toEqual([
+			hebrew[1],
+			hebrew[0],
+			hebrew[0],
+			hebrew[1],
+		]);
+	});
+
+	it('keeps an Arabic word with a tatweel whole', async () => {
+		const word = '\u0633\u0640\u0644\u0627\u0645\u061f';
+		const model = await open(`<w:p>${run(`one ${word} two`)}</w:p>`);
+		expect(drawnWords(model)).toEqual([
+			{ text: 'one', direction: 'ltr' },
+			{ text: word, direction: 'rtl' },
+			{ text: 'two', direction: 'ltr' },
+		]);
+	});
+
+	it('gives a direction only to the lines that hold right-to-left text', async () => {
+		const model = await open(
+			`<w:p>${run('plain line')}<w:r><w:br/></w:r>${run(`with ${hebrew[0]}`)}</w:p>`,
+		);
+		const block = layoutDocumentModel(model, measurer).pages[0]!.columns[0]!.blocks[0]!;
+		if (block.kind !== 'paragraph') throw new Error('paragraph expected');
+		const directed = block.lines.map((line) =>
+			line.fragments.some((fragment) => fragment.bidiDirection !== undefined),
+		);
+		expect(directed).toEqual([false, true]);
+	});
+
+	it('leaves plain left-to-right text without a direction', async () => {
+		const model = await open(`<w:p>${run('plain (text), 12.')}</w:p>`);
+		expect(firstLine(model).fragments.every((part) => part.bidiDirection === undefined)).toBe(true);
+	});
+
+	it('mirrors a bracket that stands alone in the PDF export', async () => {
+		const model = await open(`<w:p><w:pPr><w:bidi/></w:pPr>${run(`${hebrew[0]} (abc)`)}</w:p>`);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const page = await (await openPdf(bytes)).page(0);
+		const drawn = page.spans.map((span) => span.text).join('');
+		expect(drawn.indexOf('(')).toBeLessThan(drawn.indexOf('abc'));
+		expect(drawn.indexOf(')')).toBeGreaterThan(drawn.indexOf('abc'));
 	});
 
 	it('draws a w:bdo override in the PDF export', async () => {

@@ -18,7 +18,11 @@ export function glyphRect(element: HTMLElement, from: number, to = from): DOMRec
 	const ratio = end > start ? Math.max(0, Math.min(1, (from - start) / (end - start))) : 0;
 	const width =
 		end > start ? box.width * Math.max(0, Math.min(1, (to - from) / (end - start))) : box.width;
-	return new DOMRect(box.left + box.width * ratio, box.top, from === to ? 0 : width, box.height);
+	const shown = from === to ? 0 : width;
+	// Right-to-left text starts at the right edge of its box.
+	const left =
+		element.dir === 'rtl' ? box.right - box.width * ratio - shown : box.left + box.width * ratio;
+	return new DOMRect(left, box.top, shown, box.height);
 }
 
 export function caretRect(line: HTMLElement, offset: number): DOMRect {

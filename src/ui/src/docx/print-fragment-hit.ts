@@ -60,7 +60,8 @@ export function resolveFragmentClick(
 		if (measured !== undefined) return Math.min(end, start + measured);
 	}
 	const rect = element.getBoundingClientRect();
-	const ratio = rect.width ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0;
+	const across = rect.width ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0;
+	const ratio = fragment.bidiDirection === 'rtl' ? 1 - across : across;
 	if (fragment.text.length === end - start && !fragment.leader && !fragment.object) {
 		const desired = (end - start) * ratio;
 		const boundaries = [

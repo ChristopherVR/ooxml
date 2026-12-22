@@ -43,6 +43,34 @@ describe('bidiLevels', () => {
 		expect(shown('ABC \u2066a, B\u2069 C', 'rtl')).toBe('C a, B CBA');
 	});
 
+	it('resolves the text beside an embedding by its direction, not as beside a neutral', () => {
+		expect(shown('abc \u202b12 34\u202c')).toBe('abc 34 12');
+		expect(shown('ABC \u202bx\u202c d')).toBe('x CBA d');
+		expect(shown('ABC \u2067x\u2069 d')).toBe('CBA x d');
+		// An end without a start is no character of the text.
+		expect(shown('ABC\u202c 1,2')).toBe('1,2 CBA');
+	});
+
+	it('takes the classes that scripts share from the Unicode data', () => {
+		// Tatweel, the Arabic question mark and semicolon are Arabic letters to the algorithm.
+		expect([...bidiLevels('a \u0645\u0640\u0645\u061f\u061b b', 'ltr')]).toEqual([
+			0, 0, 1, 1, 1, 1, 1, 0, 0,
+		]);
+		const level = (char: string, base: 'ltr' | 'rtl' = 'rtl') =>
+			bidiLevels(`\u05d0${char}\u05d0`, base)[1];
+		for (const right of ['\u05be', '\u07fe', '\u{10800}', '\u{1e800}', '\u060b'])
+			expect(level(right)).toBe(1);
+		// Numbers: superscript, full-width, Arabic with its marks and signs, Hanifi Rohingya.
+		for (const number of ['\u00b2', '\uff11', '\u0661', '\u066b', '\u0600', '\u06dd', '\u{10d30}'])
+			expect(level(number)).toBe(2);
+		// Letters and signs that read from the left, against neutral ones.
+		for (const left of ['\u0964', '\u24d0', '\u3358']) expect(level(left)).toBe(2);
+		for (const neutral of ['\u2460', '\u00bd', '\u060e', '\u2e80']) expect(level(neutral)).toBe(1);
+		// Signs of a number, full width too.
+		expect(shown('ABC 5\uff05 DEF', 'rtl')).toBe('FED 5\uff05 CBA');
+		expect(shown('ABC 1\uff0c2 DEF', 'rtl')).toBe('FED 1\uff0c2 CBA');
+	});
+
 	it('finds the first strong direction past digits and isolates', () => {
 		expect(firstStrongDirection('12 \u05d0 a')).toBe('rtl');
 		expect(firstStrongDirection('\u2067\u05d0\u2069 a')).toBe('ltr');
@@ -60,4 +88,12 @@ describe('bidiLevels', () => {
 		])
 			expect(bidiLevels(text, 'ltr')).toHaveLength(text.length);
 	}, 5000);
+});
+
+describe('needsBidi', () => {
+	it('finds right-to-left letters outside the first plane', () => {
+		expect(needsBidi('a \u{10d00}')).toBe(true);
+		expect(needsBidi('a \u{1e900}')).toBe(true);
+		expect(needsBidi('a \u{1f600}')).toBe(false);
+	});
 });

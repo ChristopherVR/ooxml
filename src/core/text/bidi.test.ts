@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bidiVisualOrder, resolveBidiFragments, visualBidiText } from './bidi';
+import { segmentWithoutIntl } from './graphemes';
 import { loadDocx } from '../docx/parse';
 import { adaptDocumentModel, createFakeMeasurer, layoutDocument } from '../docx/layout';
 import { exportDocxPdf } from '../docx/pdf-export';
@@ -51,6 +52,31 @@ describe('bidi visual ordering (#528)', () => {
 		expect(resolved.map((r) => r.level)).toEqual([1, 1, 2, 2, 2]);
 		// Visually: "One", " ", "Two" on the left, then " ", then "مرحبا" on the right
 		expect(bidiVisualOrder(resolved.map((r) => r.level))).toEqual([2, 3, 4, 1, 0]);
+	});
+
+	it('keeps flags, skin tones and joined emoji whole in reversed text', () => {
+		const [flag, hand, family] = [
+			'\u{1f1ff}\u{1f1e6}',
+			'\u{1f44d}\u{1f3fd}',
+			'\u{1f468}\u200d\u{1f469}\u200d\u{1f467}',
+		];
+		expect(visualBidiText(flag, 'rtl')).toBe(flag);
+		expect(visualBidiText(`${flag}${hand} ${family}`, 'rtl')).toBe(`${family} ${hand}${flag}`);
+		expect(visualBidiText(`e\u0301a`, 'rtl', true)).toBe(`ae\u0301`);
+		// The mark of a Hebrew letter stays before it, where it was drawn.
+		expect(visualBidiText('\u05d0\u05b8\u05d1', 'rtl')).toBe('\u05d1\u05b8\u05d0');
+	});
+
+	it('finds the same text elements without Intl.Segmenter', () => {
+		const parts = [
+			'\u{1f1ff}\u{1f1e6}',
+			'\u{1f44d}\u{1f3fd}',
+			'\u{1f468}\u200d\u{1f469}',
+			'e\u0301',
+			'\n',
+			'x',
+		];
+		expect(segmentWithoutIntl(parts.join('')).map(({ segment }) => segment)).toEqual(parts);
 	});
 
 	it('applies w:dir and w:bdo to docx layout fragments and PDF output', async () => {

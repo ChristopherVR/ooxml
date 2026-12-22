@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
+import { glyphRect } from './print-editing-geometry';
 import { resolveFragmentClick, type PrintFragmentHit } from './print-fragment-hit';
 
 afterEach(() => vi.restoreAllMocks());
@@ -73,4 +74,20 @@ it('leaves older fragment results to the line fallback', () => {
 	delete hit.fragment.sourceStart;
 	delete hit.fragment.sourceEnd;
 	expect(resolveFragmentClick([hit], 10)).toBeUndefined();
+});
+
+it('counts right-to-left text from its right edge, as the caret and the selection do', () => {
+	const hit = fragment('\u05d0\u05d1\u05d2\u05d3', 3, 100, 40);
+	hit.fragment.bidiDirection = 'rtl';
+	hit.element.dir = 'rtl';
+	Object.assign(hit.element.dataset, { sourceStart: '3', sourceEnd: '7' });
+	vi.spyOn(document, 'createRange').mockReturnValue({} as Range);
+	expect(resolveFragmentClick([hit], 139)).toBe(3);
+	expect(resolveFragmentClick([hit], 111)).toBe(6);
+	const element = document.createElement('span');
+	element.dir = 'rtl';
+	Object.assign(element.dataset, { sourceStart: '3', sourceEnd: '7' });
+	vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 40, 10));
+	expect(glyphRect(element, 3).left).toBe(140);
+	expect(glyphRect(element, 4, 6)).toMatchObject({ left: 110, width: 20 });
 });

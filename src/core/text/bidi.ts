@@ -4,6 +4,7 @@
  * basic strong/weak/neutral character classification, UAX #9 Rule L2 visual reordering,
  * and visual character reversal with bracket mirroring for PDF glyph emission.
  */
+import { graphemesOf } from './graphemes';
 
 export interface BidiControl {
 	readonly kind: 'dir' | 'bdo';
@@ -115,7 +116,11 @@ export interface ResolvedBidiFragment {
 }
 
 /**
- * Resolves UAX #9 embedding levels for a sequence of fragments on a single line.
+ * Resolves embedding levels for a sequence of fragments on a single line, by simplified weak and
+ * neutral rules.
+ *
+ * @deprecated The layouts resolve every character of a paragraph (`bidi-levels.ts`) instead; this
+ * stays for callers outside this repository.
  */
 export function resolveBidiFragments(
 	fragments: readonly BidiFragmentInput[],
@@ -270,12 +275,14 @@ export function bidiVisualOrder(levels: readonly number[]): number[] {
  */
 export function visualBidiText(text: string, direction: BidiDirection, override = false): string {
 	if (direction !== 'rtl' || text.length === 0) return text;
-	if (!override && !hasRtlCharacters(text)) return text;
-	const chars = Array.from(text);
-	chars.reverse();
-	for (let i = 0; i < chars.length; i++) {
-		const mirrored = MIRROR_PAIRS[chars[i]!];
-		if (mirrored) chars[i] = mirrored;
-	}
-	return chars.join('');
+	// Letters and digits of the other direction keep their order; a bracket alone is mirrored.
+	if (!override && /[\p{L}\p{N}]/u.test(text) && !hasRtlCharacters(text)) return text;
+	return graphemesOf(text)
+		.reverse()
+		.map((cluster) => {
+			// A mark of a right-to-left letter is drawn from the letter's left edge, so before it.
+			if (cluster.length > 1 && hasRtlCharacters(cluster)) return [...cluster].reverse().join('');
+			return MIRROR_PAIRS[cluster] ?? cluster;
+		})
+		.join('');
 }

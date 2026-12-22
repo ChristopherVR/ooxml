@@ -1,4 +1,5 @@
 import type { LayoutFontSpec, TextMeasurer } from './measure';
+import { bidiLineOrder, mirrorTabbedLine, orderTabbedLine } from './bidi-order';
 import { gluedCarry, tokenPosition, type BreakToken, type TokenPosition } from './text-breaks';
 import { findHyphenSplit, lineUsedWidthPx } from './hyphenate-line';
 import { fittingWordPrefix } from './word-overflow';
@@ -29,7 +30,6 @@ import {
 	alignFragments,
 	alignSplitFragments,
 	buildFragments,
-	reorderBidiFragments,
 } from './paragraph-fragments';
 import { expectDefined } from '../expect-defined';
 import { effectiveTextScalePercent } from '../simple-types';
@@ -1366,6 +1366,9 @@ function measureParagraph(
 	if (!hiddenCellMark) flushLine(lines.length === 0 || endsWithLineBreak, undefined);
 
 	const lastIndex = lines.length - 1;
+	const order = bidiLineOrder(paragraph, runOffsets, (text, runIndex) =>
+		runTextWidth(text, paragraph.runs[runIndex]!, measurer, fonts[runIndex]),
+	);
 	for (let index = 0; index < lines.length; index++) {
 		const line = lines[index]!;
 		const hole = boxes[index]?.hole;
@@ -1385,7 +1388,7 @@ function measureParagraph(
 		const ordered =
 			afterTabs.has(index) || splitAt !== undefined
 				? compressed
-				: reorderBidiFragments(compressed, paragraph);
+				: (order?.(compressed) ?? compressed);
 		const alignmentWidth = width + (hangingPx.get(index) ?? 0);
 		if (
 			(effectiveAlign === 'center' || effectiveAlign === 'right') &&
@@ -1412,7 +1415,7 @@ function measureParagraph(
 			splitAt !== undefined || compressed !== line.fragments || line.pastMargin === true;
 		const alignment = keepsNaturalSpacing ? 'left' : effectiveAlign;
 		const forgottenTabWidth = forgottenTabWidths?.get(index);
-		const aligned = alignFragments(
+		let aligned = alignFragments(
 			ordered,
 			alignmentWidth,
 			// Measured in Word 16: a line ending in a page or column break keeps its natural
@@ -1447,7 +1450,9 @@ function measureParagraph(
 			!compress &&
 			alignment !== 'justify' &&
 			Math.abs(startX - lineEnd(index)) < 0.5;
-		if (mirrored) mirrorTabbedLine(aligned, width, paragraph);
+		if (mirrored && order) aligned = mirrorTabbedLine(aligned, width, order);
+		else if (order && !rtl && afterTabs.has(index) && !hole && splitAt === undefined && !compress)
+			aligned = orderTabbedLine(aligned, order);
 		const end = aligned.at(-1);
 		// The legacy setting has already shifted this line using the forgotten tab width.
 		if (
@@ -1565,31 +1570,4 @@ function measureParagraph(
 		pageBreakAfterLine,
 		columnBreakAfterLine,
 	};
-}
-
-/** Mirrors a tabbed line across its width; the text between two tabs keeps its visual order. */
-function mirrorTabbedLine(
-	fragments: LayoutFragment[],
-	widthPx: number,
-	paragraph: LayoutParagraph,
-): void {
-	const segments: LayoutFragment[][] = [[]];
-	for (const fragment of fragments) {
-		if (fragment.tab) {
-			fragment.xPx = widthPx - fragment.xPx - fragment.widthPx;
-			segments.push([]);
-		} else segments.at(-1)!.push(fragment);
-	}
-	for (const segment of segments) {
-		if (!segment.length) continue;
-		let endPx = -Infinity;
-		for (const fragment of segment) endPx = Math.max(endPx, fragment.xPx + fragment.widthPx);
-		let x = widthPx - endPx;
-		for (const fragment of segment) {
-			fragment.xPx = x;
-			x += fragment.widthPx;
-		}
-		reorderBidiFragments(segment, paragraph);
-	}
-	fragments.sort((a, b) => a.xPx - b.xPx);
 }

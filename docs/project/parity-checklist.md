@@ -3090,10 +3090,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Print Layout line spacing without changing glyph size or width (`docx/layout/line-height-effects.test.ts`).
 - [ ] **P1** Right-to-left text: paragraph direction is applied and runs are reordered by the
       bidirectional algorithm in Print Layout and the PDF export, `w:dir` and `w:bdo` embeddings
-      and overrides included (`layout/paragraph-fragments.ts`, `text/bidi.ts`,
-      `docx/layout/bidi-run-order.test.ts`). Still open: the weak-type and neutral rules are
-      simplified (a number in a `w:dir` rtl run after Latin text is not reversed as Unicode
-      does), and the Word UI has no right-to-left locale or mirrored chrome.
+      and overrides included (`text/bidi-runs.ts`, `text/bidi.ts`,
+      `docx/layout/bidi-run-order.test.ts`). The weak-type and neutral rules are those of
+      Unicode, resolved over the whole paragraph; a word with text of both directions is split
+      where its direction changes, for Print Layout, PDF, caret, selection and hit test alike, and
+      the text between two tabs is ordered on its own (`docx/layout/bidi-order.ts`,
+      `text/bidi-levels.ts`, not run yet). Still open: a line that a picture splits, and a
+      right-to-left tabbed line whose indents differ or that is justified, keep reading order; the
+      result is not compared with Word; the PDF holds right-to-left text in the order it is drawn,
+      without `ActualText`, so copying it in reading order depends on the PDF reader and is unproven; and the Word UI has no right-to-left locale or mirrored
+      chrome.
 - [x] **P1** Tight and Through follow the saved polygon on each line. Square, Tight and Through
       honour left-only and right-only text even on the narrower side. When the chosen side is
       blocked, layout retries below the picture or farther down its contour. See
