@@ -69,8 +69,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** The opt-in cards look (`data-office-look="cards"`, the suite Simple view default) is
       uneven: Vanilla and Vue keep some bordered inner cards, not every field row becomes the
-      two-column grid, and selects, submenus, the font picker and the canvas context menu keep
-      their own radius and shadow. In Simple view Word, Excel and Visio also pick up the pill
+      two-column grid. (The lists of selects, the font picker and submenus take the look's menu
+      radius and shadow since 2026-12-22.) In Simple view Word, Excel and Visio also pick up the pill
       status groups and 12px menus.
 - [ ] **P2** Japanese and Korean exist only for PowerPoint: the suite's shared language list
       (`viewers/office-suite/src/settings.js`) and `SUPPORTED_OFFICE_LOCALES` do not offer them, and
@@ -291,9 +291,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       localized names.
 - [x] **P1** File > Options > Proofing exposes AutoCorrect and browser spelling across Word,
       Excel, PowerPoint and Visio. Excel and Visio offer opt-in English typo and symbol replacements.
-- [ ] **P1** Inline spelling uses the browser. Review commands in Word and Excel can use a
-      host's proofing providers. A built-in grammar engine, thesaurus, custom dictionaries and
-      document-wide proofing settings remain open.
+- [ ] **P1** Inline spelling uses the browser. Review > Spelling, Thesaurus and Translate in Word,
+      Excel and PowerPoint use a host's proofing providers (`customization.proofing`), with Custom
+      Dictionary where the provider keeps one; without a provider Thesaurus and Translate are disabled
+      with the reason. Word's Options > Proofing reads and writes the document's Hide spelling errors
+      and Hide grammar errors (`w:hideSpellingErrors`, `w:hideGrammaticalErrors`), and its Spelling
+      leaves out runs marked Do not check (`w:noProof`). The new dialogs have not been run yet. Open: a
+      built-in grammar engine, dictionaries of our own (none ship, by choice), marking a provider's
+      findings in the text, and Visio's Thesaurus.
 - [x] **P1** Excel Picture Format and Shape Format contextual tabs: styles from the shared
       DrawingML catalogues (42 theme styles, 35 presets, 28 picture styles), fill, outline,
       effects, size, Alt Text, Reset and Compress for one or several drawings; Excel 16 reopens
@@ -2954,9 +2959,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`ooxml.docx.ribbonLayout`), restores Word's layout on Reset all customizations and puts the
       ribbon back on Cancel (`src/ui/src/docx/ribbon-layout.ts`; evidence: `ribbon-layout.test.ts`,
       `backstage.test.ts`, `e2e/docx/ribbon-customize.spec.ts`).
-- [ ] **P3** Customize Ribbon cannot reorder tabs, move a group to another tab, create or rename
-      tabs and groups, add commands from Word's full command list, or import and export a layout
-      file.
+- [ ] **P3** Customize Ribbon is one shared page for Word, Excel, PowerPoint and Visio
+      (`src/ui/src/ribbon/customize/`): it orders, renames and hides tabs, and exports and imports a
+      layout file. In Word and Excel it also moves groups to another tab and makes tabs and groups
+      that hold the ribbon's plain buttons. Not run yet: tick this part after the final test pass.
+      Still open: commands that are not plain ribbon buttons (menus, galleries, and commands the
+      ribbon does not have) cannot be added to a group, custom tabs have no KeyTip in Word, and the
+      groups of PowerPoint (drawn by each binding) and Visio (drawn when their tab first opens) stay
+      on their tab. The file is our own format, not Office's `.exportedUI`.
 - [x] **P2** File > Options > Quick Access Toolbar saves command selection and order, visibility,
       labels and placement above or below the ribbon on this device.
 
@@ -3849,10 +3859,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `w14` effect; Print Layout and PDF export do not apply stylistic sets or contextual alternates (the
       dialog says which); no custom colours, widths, angles or several sets at once
       (`src/core/docx/text-effects.test.ts`, `src/ui/src/docx/text-effects.test.ts`, `e2e/docx/text-effects.spec.ts`).
-- [ ] **P2** View: Window group; Review: Thesaurus, Translate, Block Authors, Hide Ink;
+- [ ] **P2** View: Window group; Review: Block Authors (Hide Ink is a button of Review > Ink that hides
+      the drawings on screen for this document, not in the file or in print; Thesaurus and
+      Translate need a host's proofing provider, see the shared Proofing line);
       Home: Enclosed Characters (a file's `EQ \o\ac(○,1)` is drawn, but the sizes and raises Word gives
       the symbol and the text for Shrink text and Enlarge symbol are not documented and need measuring);
-      Backstage: Share, Close.
+      Backstage: Share and Close are there; Close leaves a blank document behind File > Home, since
+      the element always holds one, and in the suite it closes the document's tab.
 
 ## PowerPoint
 
@@ -4866,8 +4879,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the text box's name, alternative text, click action, content placeholder and animations (a
       build by paragraph becomes one effect). Text inside a group is not converted, and a threaded
       comment anchored to the text box stays on the slide with its anchor still naming a shape.
-- [ ] **P2** Review: Thesaurus, Translate, Mark All as
-      Read, Restrict Permission, Hide Ink. (Home > Align Text is done: Top, Middle and Bottom,
+- [ ] **P2** Review: Restrict Permission, and Mark All as Read: a file has no read state, and which
+      comments PowerPoint shows as new, and where it remembers that, is not documented and needs
+      measuring. (Hide Ink hides ink on the editing canvas only; a slide show, an export and the
+      thumbnails keep it, and its Delete All Ink menu is not there. Thesaurus and Translate need
+      a host's proofing provider, see the shared Proofing line.) (Home > Align Text is done: Top, Middle and Bottom,
       each plain or centred, written as `a:bodyPr` `anchor` and `anchorCtr` on shapes and as
       `a:tcPr` `anchor` and `anchorCtr` on the selected table cells, in all five bindings;
       `ribbon-galleries/align-text-gallery.ts`.)
@@ -5415,7 +5431,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       does not name our scheme IDs.
 - [x] **P1** Insert > Get Add-ins opens the shared Office Add-ins dialog; the Marketplace handoff
       is available when the host enables it (2026-11-27).
-- [ ] **P1** Local add-in manifests cannot be installed in Visio; the controls say why.
+- [ ] **P1** Local add-in manifests cannot be installed in Visio; the controls say why. The manifest
+      format has no host name for Visio (`Host` allows Word, Excel, PowerPoint, Outlook, OneNote, Project
+      and Access), so no manifest can ask for it, and we do not invent a name (checked 2026-12-22).
 - [ ] **P2** Disabled: CAD Drawing (Visio embeds an AutoCAD object whose content is not a public
       format), Thesaurus (no dictionary is bundled and Microsoft's is a service), Ink (how Visio
       saves the strokes was not recorded), SharePoint Workflow (needs a SharePoint server), the
