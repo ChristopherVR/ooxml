@@ -167,7 +167,10 @@ describe('PptxViewer opening from a cloud place', () => {
 		const shape = { type: 'shape', id: 'probe', x: 0, y: 0, width: 50, height: 50 } as never;
 		expect(viewer.addElement(shape)).toBeDefined();
 		const file = await cloudFile({ save: vi.fn() }, false, 3);
-		await openFromCloud(viewer, root, file, 3);
+		// The added shape is unsaved, so the viewer asks first.
+		await openFromCloud(viewer, root, file, 2);
+		answer('confirm');
+		await until(() => viewer.getSlideCount() === 3);
 		expect(viewer.getSlideCount()).toBe(3);
 		expect(viewer.addElement(shape)).toBeUndefined();
 		// The host loads its own deck: its storage, name and edit right return.
@@ -351,6 +354,7 @@ describe('PptxViewer opening from a cloud place', () => {
 	it('takes an acknowledged save of a new presentation as its file', async () => {
 		const { viewer } = await mount({ save: vi.fn(async () => undefined) });
 		viewer.createPresentation('blank');
+		await until(() => viewer.getSlideCount() === 1);
 		const { revision, keepOriginal } = await viewer.getSaveSnapshot();
 		expect(keepOriginal).toBe(true);
 		viewer.acknowledgeSave(revision);

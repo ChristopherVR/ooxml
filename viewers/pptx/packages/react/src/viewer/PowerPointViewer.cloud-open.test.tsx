@@ -380,6 +380,7 @@ describe('PowerPointViewer opening from a cloud place', () => {
 	it('takes an acknowledged save of a new presentation as its file', async () => {
 		const viewer = await mount({ save: vi.fn(async () => undefined) });
 		newPresentation();
+		await until('the new presentation', () => viewer().getSlideCount() === 1);
 		await settle();
 		const { revision, keepOriginal } = await viewer().getSaveSnapshot();
 		expect(keepOriginal).toBe(true);
