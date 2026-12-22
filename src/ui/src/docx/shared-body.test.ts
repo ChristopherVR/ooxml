@@ -5,6 +5,7 @@ import { leftOut } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { checkSharedBodies, docToModel, modelToDoc } from './model-adapter';
+import { WRONG_VALUES } from './__fixtures__/wrong-values';
 import { schema } from './schema';
 import * as sharedBody from './shared-body';
 
@@ -56,24 +57,7 @@ describe('a shared body', () => {
 		expect(leftOut.count).toBe(count);
 	});
 
-	it.each<[string, string, Record<string, unknown>]>([
-		['text for a list of tab stops', 'paragraph', { tabStops: 'x' }],
-		['an object for the bookmarks', 'paragraph', { bookmarks: { length: 2 } }],
-		['anchors that are nothing', 'paragraph', { bookmarkAnchors: [null] }],
-		['an alignment that does not exist', 'paragraph', { align: 'sideways' }],
-		['a style that is no text', 'paragraph', { style: { toString: 1, valueOf: 1 } }],
-		['a spacing that is no number', 'paragraph', { spacingBeforeTwips: 'wide' }],
-		['a change without its author', 'paragraph', { markRevision: { kind: 'insert' } }],
-		['source markup that does not parse', 'paragraph', { sourceParagraphPropertiesXml: '<w:pPr' }],
-		['margins that are no JSON', 'table', { cellMargins: '{' }],
-		['a grid of words', 'table', { grid: '["a"]' }],
-		['a change from nowhere', 'table', { propertyRevision: { prior: { cells: 3 } } }],
-		['borders that are no JSON', 'tableCell', { directBorders: '{', margins: 'null' }],
-		['a cell over more rows than there are', 'tableCell', { rowspan: 1e9 }],
-		['row properties that are a list', 'tableRow', { properties: [1] }],
-		['a page colour that is no colour', 'doc', { pageColor: 'red;' }],
-		['a number format that does not exist', 'doc', { footnoteNumFmt: 'runes' }],
-	])('can be saved with %s, and keeps its text', (_name, type, attrs) => {
+	it.each(WRONG_VALUES)('can be saved with %s, and keeps its text', (_name, type, attrs) => {
 		const read = shared(having(modelToDoc(model()), type, attrs));
 		expect(read.blocks.map(textOf)).toEqual(['one', 'cell', 'two']);
 		expect(validateDocumentModel(read)).toEqual([]);
@@ -98,7 +82,12 @@ describe('a shared body', () => {
 		]);
 		const read = shared(schema.node('doc', null, [paragraph]));
 		expect(textOf(read.blocks[0]!)).toBe('one');
-		expect(read.blocks[0]).toMatchObject({ runs: [{ revision: { kind: 'insert' } }] });
+		// What cannot be read leaves an empty run, with no picture or phonetic guide.
+		expect(read.blocks[0]).toMatchObject({
+			runs: [{ text: 'one', revision: { kind: 'insert' } }, { text: '' }, { text: '' }],
+		});
+		expect(read.blocks[0]).not.toHaveProperty('runs.1.image');
+		expect(read.blocks[0]).not.toHaveProperty('runs.2.ruby');
 		expect(validateDocumentModel(read)).toEqual([]);
 	});
 

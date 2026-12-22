@@ -140,7 +140,10 @@ export function appliedStyleId<T extends { readonly id: string; readonly isDefau
 	styleId: string | undefined,
 	styles: Readonly<Record<string, T>>,
 ): string | undefined {
-	return styleId && Object.hasOwn(styles, styleId) ? styleId : defaultStyleId(styles);
+	// A co-author's editor can have put something else in the attribute that this comes from.
+	return typeof styleId === 'string' && styleId && Object.hasOwn(styles, styleId)
+		? styleId
+		: defaultStyleId(styles);
 }
 
 /** Copies the properties `contribution` defines over `resolved` (an explicit `undefined` is skipped). */

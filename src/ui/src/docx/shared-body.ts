@@ -120,7 +120,7 @@ function formOf(type: string, name: string): Form {
 }
 
 /** `attrs` without those that do not have their form: these take their default again. */
-const soundAttributes = (type: string, attrs: Fields): Fields =>
+export const soundAttributes = (type: string, attrs: Fields): Fields =>
 	once(attrs, () => {
 		const wrong = Object.keys(attrs).filter((name) => {
 			const value = attrs[name] ?? '';

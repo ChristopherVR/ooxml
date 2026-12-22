@@ -1,10 +1,12 @@
 import { reviewParagraphFormatting, type ReviewDisplayMode } from 'ooxml-core/docx';
 import { paragraphFromAttrs } from 'ooxml-core/docx/ui';
 import type { Node } from 'prosemirror-model';
+import { readableParagraph } from './model-adapter';
 
 /** Shared model conversion keeps display and exported paragraph properties consistent. */
 export function displayParagraph(node: Node, mode: ReviewDisplayMode) {
-	return reviewParagraphFormatting(paragraphFromAttrs(node.attrs, String(node.attrs.id), []), mode);
+	const attrs = readableParagraph(node.attrs);
+	return reviewParagraphFormatting(paragraphFromAttrs(attrs, String(attrs.id), []), mode);
 }
 
 /** Clear current direct declarations before applying a successfully projected prior paragraph. */

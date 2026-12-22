@@ -118,3 +118,15 @@ export function withWholeParagraphRanges(
 	}
 	return result;
 }
+
+const NO_ANCHORS: readonly TextAnchor[] = [];
+
+/** The anchors in an editor attribute, where a co-author's editor can have put anything. */
+export function storedAnchors(value: unknown): readonly TextAnchor[] {
+	if (!Array.isArray(value)) return NO_ANCHORS;
+	const isAnchor = (item: Partial<TextAnchor> | null | undefined) =>
+		typeof item?.name === 'string' &&
+		Number.isInteger(item.offset) &&
+		(item.edge === 'start' || item.edge === 'end');
+	return value.every(isAnchor) ? value : value.filter(isAnchor);
+}

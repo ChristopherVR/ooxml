@@ -12,6 +12,7 @@ import {
 	type PlacedAnchor,
 } from 'ooxml-core/docx/ui';
 import { BOOKMARK_ANCHORS } from './bookmark-anchors';
+import { readableParagraph } from './model-adapter';
 
 export const MAX_BOOKMARK_LENGTH = 40;
 
@@ -49,7 +50,7 @@ function allAnchors(doc: ProseMirrorNode): PlacedAnchor[] {
 	const named = new Set(anchors.map((anchor) => anchor.name));
 	doc.descendants((node, pos) => {
 		if (!node.isTextblock) return true;
-		for (const name of (node.attrs.bookmarks as string[] | undefined) ?? [])
+		for (const name of (readableParagraph(node.attrs).bookmarks as string[] | undefined) ?? [])
 			if (!named.has(name)) {
 				named.add(name);
 				anchors.push(

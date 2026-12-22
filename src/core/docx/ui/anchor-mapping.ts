@@ -13,7 +13,7 @@ import { AttrStep, type StepMap } from 'prosemirror-transform';
 import { isHistoryTransaction } from 'prosemirror-history';
 import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { edgeAssoc, RANGE_RULES, type RangeRules } from '../range-rules';
-import { sameAnchorList, sortAnchors, type TextAnchor } from '../text-anchors';
+import { sameAnchorList, sortAnchors, storedAnchors, type TextAnchor } from '../text-anchors';
 import { changedRanges } from './changed-ranges';
 import { cutRanges, pastedCut, type CutRanges } from './cut-anchors';
 import { fromRoom } from './pasted-ranges';
@@ -36,8 +36,7 @@ export function collectAnchors(doc: ProseMirrorNode, attr: string): PlacedAnchor
 	const placed: PlacedAnchor[] = [];
 	doc.descendants((node, pos) => {
 		if (!node.isTextblock) return true;
-		const anchors = node.attrs[attr] as TextAnchor[] | null | undefined;
-		for (const anchor of anchors ?? [])
+		for (const anchor of storedAnchors(node.attrs[attr]))
 			placed.push({ ...anchor, pos: pos + 1 + Math.min(anchor.offset, node.content.size) });
 		return false;
 	});
@@ -245,7 +244,7 @@ function staleNames(doc: ProseMirrorNode, attr: string): Set<string> {
 	doc.descendants((node) => {
 		if (!node.isTextblock) return true;
 		if (!anchorsCurrentIn(node, attr))
-			for (const anchor of (node.attrs[attr] as TextAnchor[] | null) ?? []) names.add(anchor.name);
+			for (const anchor of storedAnchors(node.attrs[attr])) names.add(anchor.name);
 		return false;
 	});
 	return names;
@@ -269,7 +268,7 @@ function holding(doc: ProseMirrorNode, attr: string, names: ReadonlySet<string>)
 	if (names.size)
 		doc.descendants((node, pos) => {
 			if (!node.isTextblock) return true;
-			const anchors = (node.attrs[attr] as TextAnchor[] | null) ?? [];
+			const anchors = storedAnchors(node.attrs[attr]);
 			if (anchors.some((anchor) => names.has(anchor.name))) found.add(pos);
 			return false;
 		});

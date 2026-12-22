@@ -3,7 +3,13 @@ import { createIdGenerator } from '../../collab/identity';
 import { mapStoryBlocks } from '../cell-blocks';
 import { isCommentPoint } from '../comment-points';
 import type { DocumentModel, Paragraph, TextRun } from '../model';
-import { anchorBasis, anchorsCurrent, anchorStartNames, type TextAnchor } from '../text-anchors';
+import {
+	anchorBasis,
+	anchorsCurrent,
+	anchorStartNames,
+	storedAnchors,
+	type TextAnchor,
+} from '../text-anchors';
 import { commentIdsFromNode } from './comment-anchors';
 import { withoutCommentAnchors } from './comment-commands';
 import { CONTROL_EDIT_META } from './content-control-commands';
@@ -113,7 +119,7 @@ export function separateDuplicateIds(state: EditorState): Transaction | null {
 		if (node.type.name !== 'paragraph') continue;
 		const comments = new Set<string>();
 		node.descendants((child) => commentIdsFromNode(child).forEach((each) => comments.add(each)));
-		const anchors = (node.attrs.bookmarkAnchors as TextAnchor[] | null) ?? [];
+		const anchors = storedAnchors(node.attrs.bookmarkAnchors);
 		const { shared, own: kept } = once.taken(ids[index]!, [...comments], anchors);
 		if (id === undefined) continue;
 		if (kept.length < anchors.length) {

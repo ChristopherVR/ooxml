@@ -2,6 +2,7 @@ import type { DocumentModel } from 'ooxml-core/docx';
 import { placeTab, type LayoutTabStop } from 'ooxml-core/docx/layout';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
+import { readableParagraph } from './model-adapter';
 import { resolvedNodeTabStops } from './resolved-tab-stops';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 
@@ -17,7 +18,7 @@ interface TabBox {
 
 /** The paragraph's own stops and those of its style, as the layout takes them. */
 const stopsOf = (paragraph: ProseMirrorNode, model?: DocumentModel): LayoutTabStop[] =>
-	resolvedNodeTabStops(paragraph.attrs, model).map((stop) => ({
+	resolvedNodeTabStops(readableParagraph(paragraph.attrs), model).map((stop) => ({
 		posPx: stop.posTwips / 15,
 		align: stop.align,
 		...(stop.leader ? { leader: stop.leader } : {}),

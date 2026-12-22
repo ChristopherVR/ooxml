@@ -17,6 +17,7 @@ import {
 import type { EditorView } from 'prosemirror-view';
 import { characterStyleAtSelection } from './character-style-picker';
 import { emit } from './events';
+import { readableParagraph } from './model-adapter';
 import { translate, translateTemplate, type EditorLocale } from './localization';
 import { ribbonIcon, type RibbonIcon } from './ribbon-icons';
 import { launcher, row } from './ribbon-parts';
@@ -186,7 +187,9 @@ function currentData(
 		character: galleryCharacterStyles(characterDefinitions, definitions, locale),
 		allParagraph: all,
 		allCharacter: characters,
-		selectedParagraph: String(view.state.selection.$from.parent.attrs.style ?? ''),
+		selectedParagraph: String(
+			readableParagraph(view.state.selection.$from.parent.attrs).style ?? '',
+		),
 		selectedCharacter: characterStyleAtSelection(view),
 		model: withLatentStyles(model, latent),
 		disabled: controls.select.disabled,
@@ -226,7 +229,7 @@ export function syncStylePicker(
 	const { select, gallery, render } = controls;
 	select.setAttribute('aria-label', translate(locale, 'styles.label'));
 	const definitions = allowedParagraphStyles(model);
-	const selected = String(view.state.selection.$from.parent.attrs.style ?? '');
+	const selected = String(readableParagraph(view.state.selection.$from.parent.attrs).style ?? '');
 	const latent = latentStyleChoices(model, model.latentStyles).filter(
 		(style) => style.kind === 'paragraph',
 	);

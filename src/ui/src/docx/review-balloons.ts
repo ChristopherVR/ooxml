@@ -17,6 +17,7 @@ import {
 	paragraphFromAttrs,
 	tablePropertyRevisionOf,
 } from 'ooxml-core/docx/ui';
+import { readableParagraph } from './model-adapter';
 
 /** Word's Show Markup choices: formatting changes, and the reviewers whose changes are shown. */
 export interface ReviewMarkup {
@@ -37,7 +38,7 @@ export function paragraphBalloons(
 	const own = paragraphFormattingRevision(paragraph);
 	if (own && shown(own.author)) {
 		const items = describeParagraphFormatChange(
-			paragraphFromAttrs(paragraph.attrs, String(paragraph.attrs.id ?? ''), []),
+			paragraphFromAttrs(readableParagraph(paragraph.attrs), String(paragraph.attrs.id ?? ''), []),
 			model ?? {},
 		);
 		if (items?.length) lines.push(formatChangeText(items));

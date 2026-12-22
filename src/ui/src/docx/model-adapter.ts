@@ -292,6 +292,12 @@ let bodyChecks: typeof import('./shared-body') | undefined;
 export const checkSharedBodies = (checks: typeof import('./shared-body')): void => {
 	bodyChecks = checks;
 };
+/**
+ * The attributes of a paragraph as the page and the ribbon may read them: a co-author's editor can
+ * put values in them that are not what they should be.
+ */
+export const readableParagraph = (attrs: Record<string, unknown>): Record<string, unknown> =>
+	bodyChecks?.soundAttributes('paragraph', attrs) ?? attrs;
 
 /**
  * The model of `doc`. For a document that others edit too (`shared`), without the values they put

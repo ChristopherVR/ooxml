@@ -6,7 +6,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { AttrStep, StepMap } from 'prosemirror-transform';
 import { edgeAssoc, type RangeRules } from '../range-rules';
-import { sameAnchorList, sortAnchors, type TextAnchor } from '../text-anchors';
+import { sameAnchorList, sortAnchors, storedAnchors, type TextAnchor } from '../text-anchors';
 import { collectAnchors, mapAnchors, type PlacedAnchor } from './anchor-mapping';
 import { changedRanges, type ChangedRange } from './changed-ranges';
 
@@ -119,7 +119,7 @@ export function anchorsAfterRoomUndo(
 	derive?: (anchors: readonly TextAnchor[]) => Record<string, unknown>,
 ): Transaction | null {
 	const held = new Map<string, ProseMirrorNode | null>();
-	const anchorsOf = (node: ProseMirrorNode) => (node.attrs[attr] as TextAnchor[] | null) ?? [];
+	const anchorsOf = (node: ProseMirrorNode) => storedAnchors(node.attrs[attr]);
 	const each = (doc: ProseMirrorNode, visit: (node: ProseMirrorNode, pos: number) => void) =>
 		doc.descendants((node, pos) => {
 			if (!node.isTextblock) return true;

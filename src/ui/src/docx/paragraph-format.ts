@@ -5,6 +5,7 @@ import {
 	type ParagraphFormatting,
 } from 'ooxml-core/docx';
 import { paragraphFromAttrs } from 'ooxml-core/docx/ui';
+import { readableParagraph } from './model-adapter';
 import { tableStyleAt } from './styled-paragraphs';
 import { closeHistory } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
@@ -69,7 +70,7 @@ export function resolvedAttrs(
 	tableParagraph?: ParagraphFormatting,
 ): Attrs {
 	const direct = Object.fromEntries(
-		Object.entries(attrs).filter(
+		Object.entries(readableParagraph(attrs)).filter(
 			([key, value]) => value != null && (key !== 'style' || value !== ''),
 		),
 	);
