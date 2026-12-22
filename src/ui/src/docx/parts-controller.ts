@@ -573,7 +573,7 @@ export class PartsController {
 		canvas?: HTMLElement,
 		paper?: HTMLElement,
 	): void {
-		const active = this.openStory(story, canvas, paper);
+		const active = this.openFoundStory(story, canvas, paper);
 		if (!active) return;
 		const size = active.state.doc.content.size;
 		const selection = TextSelection.create(
@@ -585,7 +585,11 @@ export class PartsController {
 	}
 
 	/** Shows a header, footer or note and opens its editor, which is returned when editing is allowed. */
-	openStory(story: FindStory, canvas?: HTMLElement, paper?: HTMLElement): EditorView | undefined {
+	openFoundStory(
+		story: FindStory,
+		canvas?: HTMLElement,
+		paper?: HTMLElement,
+	): EditorView | undefined {
 		const view = this.host.view();
 		if (!view) return undefined;
 		this.closeActive?.();

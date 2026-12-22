@@ -86,7 +86,7 @@ function storyView(core: EditorCore, { location }: AccessibilityIssue): EditorVi
 	const story = findStories(core.model).find((item) => findStoryKey(item) === key);
 	if (!story) return undefined;
 	if (core.pages.viewMode === 'print') core.pages.setViewMode('draft');
-	return parts.openStory(story, shell.canvas, shell.paper);
+	return parts.openFoundStory(story, shell.canvas, shell.paper);
 }
 
 /** Shows the finding's place and selects it; undefined when it is gone or cannot be selected. */
