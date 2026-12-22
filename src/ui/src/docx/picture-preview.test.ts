@@ -131,6 +131,16 @@ describe('live preview of a picture', () => {
 		expect(core.inserts.pendingMedia.size).toBe(0);
 	});
 
+	it('is taken away before the document is printed', async () => {
+		const { preview, drawings } = await setUp();
+		const before = drawings();
+		preview.show({ edits: [{ key: 'color', value: 'grayscale' }] });
+		await rest();
+		expect(drawings()).toBe(before + 1);
+		window.dispatchEvent(new Event('beforeprint'));
+		expect(drawings()).toBe(before);
+	});
+
 	it('draws only the last of the entries passed over', async () => {
 		const { preview } = await setUp();
 		for (const sharpen of [0.1, 0.2, 0.3]) preview.show({ settings: { sharpen } });

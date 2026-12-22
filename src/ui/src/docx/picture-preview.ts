@@ -1,7 +1,7 @@
 // Live preview of a picture's look: what a gallery entry or a menu of the Picture Look dialog would
-// do, drawn over the picture on the page while the pointer is on it. Only the picture's own view is
-// painted. No transaction is made, so nothing reaches undo, tracked changes, a co-author or the
-// media that is saved. Loaded with the first preview.
+// do, drawn over the picture on screen while the pointer is on it. Only the picture is painted,
+// without a new layout, and never on paper. No transaction is made, so nothing reaches undo,
+// tracked changes, a co-author or the media that is saved. Loaded with the first preview.
 import {
 	bakePictureLook,
 	formatPictureLook,
@@ -17,7 +17,8 @@ import {
 	type ChosenPicture,
 	type PictureLookHost,
 } from './picture-look';
-import { pictureRepainters, type PictureRepaint } from './picture-paint';
+import { pictureRepainters, type PreviewedPicture } from './picture-paint';
+import { paintOnPages } from './print-picture-preview';
 
 export interface PictureLookChange {
 	settings?: PictureLayerSettings;
@@ -38,6 +39,14 @@ const REST_MS = 80;
 /** The part name of a drawn preview; no package has it. */
 const PREVIEW_PART = 'dve-preview';
 
+/** Paints the picture's own view, in the views that show it. */
+function paintInView({ view, pos }: ChosenPicture, preview: PreviewedPicture) {
+	const dom = view.nodeDOM(pos);
+	const repaint = dom && pictureRepainters.get(dom);
+	repaint?.(preview);
+	return repaint && (() => repaint());
+}
+
 const canHover = () => Boolean(globalThis.matchMedia?.('(any-hover: hover)').matches);
 
 export function createPicturePreview(host: PictureLookHost): PicturePreview {
@@ -47,10 +56,12 @@ export function createPicturePreview(host: PictureLookHost): PicturePreview {
 	let running = false;
 	let waiting: (() => Promise<void>) | undefined;
 	let copy: { key: string; opened: Promise<PicturePreviewCopy> } | undefined;
-	let painted: PictureRepaint | undefined;
+	/** Takes the preview on screen away. */
+	let painted: (() => void) | undefined;
 	let url: string | undefined;
 
 	const restore = () => {
+		window.removeEventListener('beforeprint', restore);
 		painted?.();
 		painted = undefined;
 		if (url) URL.revokeObjectURL(url);
@@ -112,17 +123,23 @@ export function createPicturePreview(host: PictureLookHost): PicturePreview {
 			image = (change.edits ?? []).reduce(formatPictureLook, image);
 			// The document may have moved on while the look was drawn.
 			const now = target(picture);
-			const dom = now && view.nodeDOM(now.pos);
-			const repaint = dom && pictureRepainters.get(dom);
-			if (!repaint) return restore();
-			const shown = node.type.create(pictureAttrs(node, image), null, node.marks);
+			if (!now) return restore();
 			const source = drawn;
-			repaint({ node: shown, source: (part) => (part === PREVIEW_PART ? source : undefined) });
-			if (painted !== repaint) painted?.();
-			painted = repaint;
-			if (url) URL.revokeObjectURL(url);
+			const preview: PreviewedPicture = {
+				node: node.type.create(pictureAttrs(node, image), null, node.marks),
+				source: (part) => (part === PREVIEW_PART ? source : undefined),
+			};
+			// The last preview goes and this one comes in one step, so the picture does not blink.
+			restore();
+			// Print Layout hides the view of the body, but shows that of an open header or note.
+			const steps = [paintInView, paintOnPages].map((paint) =>
+				paint(now, preview, host.printedPages?.()),
+			);
+			if (steps.some(Boolean)) painted = () => steps.forEach((step) => step?.());
+			if (!painted) return;
 			url = drawn;
 			drawn = undefined;
+			window.addEventListener('beforeprint', restore);
 		} catch {
 			// Choosing the entry says why it cannot be drawn.
 			if (at === turn) restore();

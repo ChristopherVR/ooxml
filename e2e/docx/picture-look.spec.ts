@@ -107,6 +107,13 @@ test('galleries and Picture Look show an entry on the picture without changing t
 	await editor.getByRole('combobox', { name: 'Color', exact: true }).press('Enter');
 	await editor.getByRole('menuitemradio', { name: 'Grayscale' }).hover();
 	await expect(view.locator('svg')).toHaveCount(1);
+	// The page on screen in Print Layout, which the view of the text is hidden behind.
+	const onPage = editor.locator('.dve-print-picture-preview');
+	await expect(onPage).toBeVisible();
+	// Nothing of it is printed.
+	await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+	await expect(onPage).toHaveCount(0);
+	await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
 	await page.keyboard.press('Escape');
 	await expect(view.locator('svg')).toHaveCount(0);
 	await editor.getByRole('button', { name: 'Picture Look' }).click();

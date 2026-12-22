@@ -21,6 +21,7 @@ import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { bakePicture, openPicture, type BakedPicture } from '../picture-look-bake';
 import type { PictureChangeHost } from './picture-change';
+import type { PrintedPages } from './print-picture-preview';
 import { pictureSize, rasterizeSvg, readBytes } from './picture-commands';
 import { applyPicture, pictureOf, selectedPicturePos } from './picture-format-commands';
 import {
@@ -33,6 +34,8 @@ import {
 
 export interface PictureLookHost extends PictureChangeHost {
 	media(partName: string): Uint8Array | undefined;
+	/** The Print Layout pages, while they are what is on screen. */
+	printedPages?(): PrintedPages | undefined;
 	/** File > Options > Enable Live Preview; on when unset. */
 	livePreview?(): boolean;
 }

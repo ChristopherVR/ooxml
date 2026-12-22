@@ -104,6 +104,10 @@
 	outline-style: dashed;
 	opacity: 0.5;
 }
+/* Over a picture of the page, which keeps taking the presses. */
+.dve-print-picture-preview {
+	pointer-events: none;
+}
 .dve-print-picture-missing {
 	box-sizing: border-box;
 	border: 1px dashed #8a8886;

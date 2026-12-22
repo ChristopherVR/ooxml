@@ -358,6 +358,16 @@ export class EditorCore {
 			newMediaPartName: (contentType) =>
 				this.collab.yjs?.media.partName(contentType) ?? newPicturePartName(contentType),
 			stageMedia: (name, part) => this.collab.yjs?.media.publish(name, part),
+			printedPages: () => {
+				const element = this.shell.printLayout?.element;
+				return element && this.pages.viewMode === 'print'
+					? {
+							element,
+							pictureUrl: (part, type) => this.imageMedia.urlFor(part, type),
+							theme: this.model.theme,
+						}
+					: undefined;
+			},
 			stories: {
 				view: () => this.view,
 				model: () => this.model,

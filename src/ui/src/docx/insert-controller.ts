@@ -74,6 +74,7 @@ import type { PictureChangeHost } from './picture-change';
 import type { PictureCompressHost } from './picture-compress';
 import type { PictureLookHost } from './picture-look';
 import type { PicturePreview } from './picture-preview';
+import type { PrintedPages } from './print-picture-preview';
 import type { PictureLookDialogHost } from './picture-look-dialog';
 import { pictureCopyPlugin } from './picture-copy';
 import { lazyDialog } from './lazy-dialog';
@@ -127,6 +128,8 @@ export interface InsertControllerHost {
 	/** Shared media hosts allocate immutable room-wide names and publish bytes before insertion. */
 	newMediaPartName?(contentType: string): string;
 	stageMedia?(partName: string, part: PendingMediaPart): void;
+	/** The Print Layout pages, while they are what is on screen, for a picture's preview. */
+	printedPages?(): PrintedPages | undefined;
 	/** The bytes of a media part of the document, in this session or loaded (Compress Pictures). */
 	mediaBytes?(partName: string): Uint8Array | undefined;
 	/** The whole document, for a command that also reaches headers, footers, notes and text boxes. */
@@ -793,6 +796,7 @@ export class InsertController {
 			...this.pictureChangeHost(),
 			media: (partName) => this.host.mediaBytes?.(partName),
 			livePreview: () => this.livePreview,
+			printedPages: () => this.host.printedPages?.(),
 		};
 	}
 
