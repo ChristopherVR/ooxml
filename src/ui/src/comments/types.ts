@@ -22,16 +22,29 @@ export interface OfficeComment {
 	/** The product cannot safely apply a plain-text edit to this comment. */
 	textReadOnly?: boolean;
 	/** Inline formatting of the displayed text, including paragraph breaks. */
-	displayRuns?: readonly {
-		text: string;
-		bold?: boolean;
-		italic?: boolean;
-		underline?: boolean;
-		underlineStyle?: 'double' | 'dotted' | 'dashed' | 'wavy';
-		strike?: boolean;
-		verticalAlign?: 'subscript' | 'superscript';
-	}[];
+	displayRuns?: readonly OfficeCommentRun[];
+	/** Paragraphs, pictures and tables drawn in place of the text. */
+	content?: readonly OfficeCommentBlock[];
 }
+
+export interface OfficeCommentRun {
+	text: string;
+	bold?: boolean;
+	italic?: boolean;
+	underline?: boolean;
+	underlineStyle?: 'double' | 'dotted' | 'dashed' | 'wavy';
+	strike?: boolean;
+	verticalAlign?: 'subscript' | 'superscript';
+}
+
+/** A picture; without a `url` its text stands for it. */
+export interface OfficeCommentPicture {
+	picture: { url?: string; alt: string; widthPx: number; heightPx: number };
+}
+
+export type OfficeCommentBlock =
+	| { kind: 'paragraph'; items: readonly (OfficeCommentRun | OfficeCommentPicture)[] }
+	| { kind: 'table'; rows: readonly (readonly (readonly OfficeCommentBlock[])[])[] };
 
 /** A conversation anchored to one place in the document: its first comment and the replies. */
 export interface OfficeCommentThread {

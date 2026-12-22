@@ -462,6 +462,8 @@ export const deRibbon: RibbonStrings = {
 	'Close comments': 'Kommentare schließen',
 	'New comment': 'Neuer Kommentar',
 	'Edit comment': 'Kommentar bearbeiten',
+	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
+		'Dieser Kommentar enthält Bilder oder eine Tabelle: Seine Absätze können nicht entfernt oder verbunden werden.',
 	'This comment changed. Copy your draft before cancelling.':
 		'Dieser Kommentar wurde geändert. Kopieren Sie Ihren Entwurf vor dem Abbrechen.',
 	Comment: 'Kommentar',

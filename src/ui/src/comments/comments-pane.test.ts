@@ -95,6 +95,55 @@ describe('office-ui-comments-pane rendering', () => {
 		expect(comment?.querySelector('u.underline-double')?.textContent).toBe('Double');
 	});
 
+	it('draws pictures and tables, and keeps a draft that cannot be saved open', () => {
+		const el = pane((p) => {
+			p.currentAuthor = 'Ada';
+			p.checkEdit = (_comment, text) => (text.includes('bad') ? 'Not like that' : undefined);
+			p.threads = [
+				{
+					id: 't',
+					resolved: false,
+					comments: [
+						{
+							id: 'c',
+							author: 'Ada',
+							text: 'one',
+							content: [
+								{
+									kind: 'table',
+									rows: [[[{ kind: 'paragraph', items: [{ text: 'one', bold: true }] }]]],
+								},
+								{
+									kind: 'paragraph',
+									items: [
+										{ picture: { url: 'blob:x', alt: 'Map', widthPx: 20, heightPx: 10 } },
+										{ picture: { alt: 'Chart', widthPx: 20, heightPx: 10 } },
+									],
+								},
+							],
+						},
+					],
+				},
+			];
+		});
+		const edits: string[] = [];
+		el.addEventListener('comment-edit', (event) =>
+			edits.push((event as CustomEvent<{ text: string }>).detail.text),
+		);
+		expect(root(el).querySelector('td strong')!.textContent).toBe('one');
+		expect(root(el).querySelector('img')!.getAttribute('alt')).toBe('Map');
+		expect(root(el).querySelector('.object')!.textContent).toBe('Chart');
+		root(el).querySelector<HTMLElement>('[data-action="edit"]')!.click();
+		const box = root(el).querySelector<HTMLTextAreaElement>('.edit-box')!;
+		box.value = 'bad';
+		root(el).querySelector<HTMLElement>('[data-action="save"]')!.click();
+		expect(root(el).querySelector('[role="alert"]')!.textContent).toBe('Not like that');
+		expect(box.value).toBe('bad');
+		box.value = 'good';
+		root(el).querySelector<HTMLElement>('[data-action="save"]')!.click();
+		expect(edits).toEqual(['good']);
+	});
+
 	it('takes every visible string from labels and shows the empty text', () => {
 		const el = pane((p) => {
 			p.threads = [];

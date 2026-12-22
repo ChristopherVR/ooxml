@@ -10,6 +10,8 @@ import {
 	commentInitials,
 	formatCommentTime,
 	type OfficeComment,
+	type OfficeCommentBlock,
+	type OfficeCommentRun,
 	type OfficeCommentThread,
 	type OfficeCommentsClassNames,
 	type OfficeCommentsLabels,
@@ -28,6 +30,7 @@ const INTERACTIVE = new Set(['BUTTON', 'TEXTAREA', 'INPUT', 'A', 'SELECT']);
  * Properties: `threads`, `activeThreadId`, `readOnly` (controls shown but disabled),
  * `listOnly` (no composer, replies or actions: a navigation list), `closable`, `addDisabled`,
  * `currentAuthor`, `canResolve` and `canDelete` (host hooks; a control they refuse is left out),
+ * `checkEdit` (host hook: why an edit cannot be saved; the draft stays open),
  * `labels` (partial, English defaults), `classNames` (product hook classes),
  * `locale` (time formatting). Events (bubbling, composed): `comment-add` `{ text }`,
  * `comment-reply` `{ threadId, text }`, `comment-edit` `{ threadId, commentId, text }`,
@@ -46,6 +49,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		currentAuthor: { attribute: 'current-author', type: String },
 		canResolve: { attribute: false },
 		canDelete: { attribute: false },
+		checkEdit: { attribute: false },
 		labels: { attribute: false },
 		classNames: { attribute: false },
 		locale: { type: String },
@@ -61,11 +65,14 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	declare canResolve: ((thread: OfficeCommentThread) => boolean) | null;
 	/** Whether a comment offers Delete; omitted, every comment does. */
 	declare canDelete: ((thread: OfficeCommentThread, comment: OfficeComment) => boolean) | null;
+	/** Why `text` cannot replace that of a comment, shown under the draft; omitted, it always can. */
+	declare checkEdit: ((comment: OfficeComment, text: string) => string | undefined) | null;
 	declare labels: Partial<OfficeCommentsLabels>;
 	declare classNames: OfficeCommentsClassNames;
 	declare locale: string | null;
 	private focusedId: string | undefined;
 	private editing: Pick<OfficeComment, 'id' | 'author' | 'text'> | undefined;
+	private editProblem: string | undefined;
 
 	constructor() {
 		super();
@@ -78,6 +85,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		this.currentAuthor = null;
 		this.canResolve = null;
 		this.canDelete = null;
+		this.checkEdit = null;
 		this.labels = {};
 		this.classNames = {};
 		this.locale = null;
@@ -139,12 +147,14 @@ export class OfficeUiCommentsPane extends OfficeElement {
 
 	private startEdit({ id, author, text }: OfficeComment): void {
 		this.editing = { id, author, text };
+		this.editProblem = undefined;
 		this.requestUpdate();
 		this.renderRoot.querySelector<HTMLTextAreaElement>('textarea.edit-box')?.focus();
 	}
 
 	private stopEdit(): void {
 		this.editing = undefined;
+		this.editProblem = undefined;
 		this.requestUpdate();
 	}
 
@@ -165,6 +175,8 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		const box = this.renderRoot.querySelector<HTMLTextAreaElement>('textarea.edit-box');
 		const text = box?.value;
 		if (!text?.trim()) return;
+		this.editProblem = text === comment.text ? undefined : this.checkEdit?.(comment, text);
+		if (this.editProblem) return this.requestUpdate();
 		this.stopEdit();
 		if (text === comment.text || this.locked) return;
 		this.fire('comment-edit', { threadId: thread.id, commentId: comment.id, text });
@@ -248,26 +260,47 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		>`;
 	}
 
+	private renderRun(run: OfficeCommentRun): string | TemplateResult {
+		let value: string | TemplateResult = run.text;
+		if (run.bold) value = html`<strong>${value}</strong>`;
+		if (run.italic) value = html`<em>${value}</em>`;
+		if (run.underline)
+			value = html`<u class=${ifDefined(run.underlineStyle && `underline-${run.underlineStyle}`)}
+				>${value}</u
+			>`;
+		if (run.strike) value = html`<s>${value}</s>`;
+		if (run.verticalAlign === 'subscript') value = html`<sub>${value}</sub>`;
+		if (run.verticalAlign === 'superscript') value = html`<sup>${value}</sup>`;
+		return value;
+	}
+
+	private renderBlocks(blocks: readonly OfficeCommentBlock[]): TemplateResult[] {
+		return blocks.map((block) =>
+			block.kind === 'table'
+				? html`<table
+						><tbody
+							>${block.rows.map((row) => html`<tr>${row.map((cell) => html`<td>${this.renderBlocks(cell)}</td>`)}</tr>`)}</tbody
+						></table
+					>`
+				: html`<p class="text"
+						>${block.items.map((item) => {
+							if (!('picture' in item)) return this.renderRun(item);
+							const { url, alt, widthPx, heightPx } = item.picture;
+							return url
+								? html`<img src=${url} alt=${alt} width=${widthPx} height=${heightPx} />`
+								: html`<span class="object" role="img" aria-label=${alt}>${alt}</span>`;
+						})}</p
+					>`,
+		);
+	}
+
 	/** Use the plain text if the displayed runs are stale. */
 	private commentBody(comment: OfficeComment): unknown {
 		if (
 			!comment.mentions?.length &&
 			comment.displayRuns?.map((run) => run.text).join('') === comment.text
 		)
-			return comment.displayRuns.map((run) => {
-				let value: string | TemplateResult = run.text;
-				if (run.bold) value = html`<strong>${value}</strong>`;
-				if (run.italic) value = html`<em>${value}</em>`;
-				if (run.underline)
-					value = html`<u
-						class=${ifDefined(run.underlineStyle && `underline-${run.underlineStyle}`)}
-						>${value}</u
-					>`;
-				if (run.strike) value = html`<s>${value}</s>`;
-				if (run.verticalAlign === 'subscript') value = html`<sub>${value}</sub>`;
-				if (run.verticalAlign === 'superscript') value = html`<sup>${value}</sup>`;
-				return value;
-			});
+			return comment.displayRuns.map((run) => this.renderRun(run));
 		if (!comment.mentions?.length) return comment.text;
 		return commentSegments(comment.text, comment.mentions).map((segment) =>
 			segment.kind === 'mention'
@@ -292,7 +325,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 							.value=${l.editConflict ? this.editing.text : comment.text}
 							@keydown=${(event: KeyboardEvent) => this.onEditKey(event, thread, comment)}
 						></textarea
-						>${this.editConflict(comment) ? html`<div role="alert">${l.editConflict}</div>` : nothing}<div
+						>${this.editConflict(comment) ? html`<div role="alert">${l.editConflict}</div>` : this.editProblem ? html`<div role="alert">${this.editProblem}</div>` : nothing}<div
 							class="actions"
 							><button
 								type="button"
@@ -305,7 +338,9 @@ export class OfficeUiCommentsPane extends OfficeElement {
 							></div
 						></div
 					>`
-				: html`<p class="text">${this.commentBody(comment)}</p>`;
+				: comment.content
+					? html`<div class="content">${this.renderBlocks(comment.content)}</div>`
+					: html`<p class="text">${this.commentBody(comment)}</p>`;
 		return html`<div
 			class="comment ${first ? 'root' : 'reply'} ${this.classNames.comment ?? ''}"
 			data-comment-id=${comment.id}

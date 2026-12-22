@@ -459,6 +459,8 @@ export const zhCNRibbon: RibbonStrings = {
 	'Close comments': '关闭批注',
 	'New comment': '新建批注',
 	'Edit comment': '编辑批注',
+	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
+		'此批注包含图片或表格：不能删除或合并其段落。',
 	'This comment changed. Copy your draft before cancelling.':
 		'此批注已更改。请在取消之前复制草稿。',
 	Comment: '批注',

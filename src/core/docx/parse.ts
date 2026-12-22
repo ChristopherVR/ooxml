@@ -492,6 +492,10 @@ export async function readPackage(
 		}
 	}
 	resolvePictureBulletIntrinsicHeights(pictureBullets, media);
+	if (model.comments?.some((comment) => comment.textReadOnly))
+		await (
+			await import('./comment-content')
+		).readCommentContent(model, commentParts.comments, zip, drawings, media);
 	if (scanned.has('altChunk') || parts.altChunks)
 		await (
 			await import('./alt-chunks')

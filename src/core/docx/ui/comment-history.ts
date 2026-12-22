@@ -19,6 +19,17 @@ export function checkedComments(value: unknown): Comment[] {
 	const checked = { ...comment };
 	for (const key of OPTIONAL)
 		if (key in checked && typeof checked[key] !== 'string') delete checked[key];
+	const lengths = checked.fixedParagraphs;
+	if (
+		lengths !== undefined &&
+		!(
+			Array.isArray(lengths) &&
+			lengths.every((length) => Number.isSafeInteger(length) && length >= 0)
+		)
+	) {
+		delete checked.fixedParagraphs;
+		checked.textReadOnly = true;
+	}
 	const runs = checked.displayRuns;
 	if (
 		runs !== undefined &&

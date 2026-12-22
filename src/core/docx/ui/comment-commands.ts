@@ -1,4 +1,5 @@
 import type { Comment } from '../model';
+import { withCommentParagraphs } from '../comment-paragraphs';
 import { editedTextRuns } from '../edit-text-runs';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
@@ -195,7 +196,8 @@ export function editCommentText(
 		previous === text
 	)
 		return;
-	const next = { ...comment, text };
+	const next = withCommentParagraphs(comment, text);
+	if (!next) return;
 	if (comment.displayRuns) {
 		const values = editedTextRuns(
 			comment.displayRuns.map((run) => run.text),

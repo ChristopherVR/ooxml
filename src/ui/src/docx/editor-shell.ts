@@ -304,6 +304,7 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 		getReviewMarkup: () => core.reviewMarkup,
 		getCollaborationIds: () => core.collab.ids,
 		getYjs: () => core.collab.yjs,
+		pictureUrl: (partName, contentType) => core.imageMedia.urlFor(partName, contentType),
 		canEditComments: () =>
 			core.canEditBody() && (!core.collab.active || Boolean(core.collab.yjs?.sharedComments)),
 		getCommentPolicy: () => core.viewOptions.customization.comments,

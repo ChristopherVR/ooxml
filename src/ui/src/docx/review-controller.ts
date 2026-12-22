@@ -53,6 +53,8 @@ export interface ReviewHost {
 	getCollaborationIds(): ((kind: string) => string) | undefined;
 	getYjs(): WordYjsCollaboration | undefined;
 	canEditComments(): boolean;
+	/** The URL of a picture part, for the pictures in comments. */
+	pictureUrl?(partName: string, contentType: string): string | undefined;
 	/** `customization.comments`, resolved; omitted, everyone may resolve and delete. */
 	getCommentPolicy?(): ResolvedWordCustomization['comments'];
 	/** `customization.revisions`, resolved; omitted, everyone may accept and reject. */
@@ -68,6 +70,7 @@ export class ReviewController {
 		this.commentsPanel = createCommentsPanel({
 			getModel: () => host.getModel(),
 			canEdit: () => host.canEditComments(),
+			pictureUrl: (partName, contentType) => host.pictureUrl?.(partName, contentType),
 			currentAuthor: () => host.getReviewAuthor(),
 			onEdit: (id, previous, text) => {
 				if (!host.canEditComments()) return;

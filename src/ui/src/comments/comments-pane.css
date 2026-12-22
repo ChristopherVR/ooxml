@@ -150,6 +150,26 @@ time {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
+.content {
+	overflow-x: auto;
+}
+.content img {
+	max-width: 100%;
+	height: auto;
+}
+.content table {
+	border-collapse: collapse;
+}
+.content td {
+	padding: var(--office-space-1);
+	border: var(--office-border-width) solid var(--office-border);
+	vertical-align: top;
+}
+.object {
+	padding: 0 var(--office-space-1);
+	border: var(--office-border-width) dashed var(--office-border);
+	color: var(--office-muted-foreground);
+}
 u.underline-double {
 	text-decoration-style: double;
 }

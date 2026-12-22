@@ -6,6 +6,8 @@ export * from './collaboration-identity';
 export * from './collaboration-protocol';
 export * from './collaboration';
 export * from './comment-commands';
+export { shownCommentContent, withCommentParagraphs } from '../comment-paragraphs';
+export type { CommentBlock, CommentItem, CommentPicture } from '../comment-content-model';
 export { commentPointNodeSpec } from './comment-point';
 export * from './comment-anchors';
 export * from './comment-history';

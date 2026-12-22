@@ -2241,18 +2241,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       instruction, Remove Link unlinks it, and PDF export links it (`docx/hyperlink.ts`
       `fieldHyperlink`, `docx/ui/field-links.ts`).
 - [ ] **P2** Legacy form fields (FORMTEXT, FORMCHECKBOX, FORMDROPDOWN) are filled, toggled and
-      picked. Qualified local entry and exit names follow standard module renames on save.
-      Leaving an edited plain text result applies supported number and date pictures and
-      text case. Calculate on exit updates plain numeric calculations with unambiguous
-      form references in the editor and `fillFormFields`. Times and dates with times follow their
-      pictures. In the editor, calculations also read a bookmark inside one paragraph and a value
-      in several formats. Entry and exit macros run as the user moves between the fields of a form
-      protected for filling in, in the document's macro session: only after macros are enabled, and
-      only procedures of the document's project (`ui/src/docx/form-field-macros.ts`). They do not
-      run in a shared session, where a co-author can still write a macro name that runs later,
-      outside the room, once macros are enabled. Bookmark references in `fillFormFields`, nested fields, rewriting a result in several formats, number
-      pictures with `x`, `+` or `-`, `ActiveDocument.FormFields` for macros and native checks
-      (whether Word runs these macros outside a protected form) remain open
+      picked. Qualified local entry and exit names follow standard module renames on save. Leaving
+      an edited plain text result applies supported number and date pictures and text case.
+      Calculate on exit updates plain numeric calculations with unambiguous form references in the
+      editor and `fillFormFields`. Times and dates with times follow their pictures. In the editor,
+      calculations also read a bookmark inside one paragraph and a value in several formats. Entry
+      and exit macros run as the user moves between the fields of a form protected for filling in,
+      in the document's macro session: only after macros are enabled, and only procedures of the
+      document's project (`ui/src/docx/form-field-macros.ts`). They do not run in a shared session,
+      where a co-author can still write a macro name that runs later, outside the room, once macros
+      are enabled. Bookmark references in `fillFormFields`, nested fields, rewriting a result in
+      several formats, number pictures with `x`, `+` or `-`, `ActiveDocument.FormFields` for macros
+      and native checks (whether Word runs these macros outside a protected form) remain open
       (`docx/parse-warnings.ts`).
 - [x] **P2** Refresh unlocked legacy form date and time results from their nested fields when
       paginating. The PDF for `tdf79435_legacyInputFields` matches Word line by line when
@@ -2525,8 +2525,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`docx/ui/comment-commands.test.ts`, `src/ui/src/docx/comment-edit.test.ts`).
 - [x] **P2** Direct single, double, dotted, dashed and wavy underlines stay distinct in the Word
       Comments pane. Source formatting survives save and desktop Word reopen.
-- [ ] **P2** Other rich comment content such as pictures and tables is retained in source parts
-      but is not rendered or authored. The comment editor does not author run formatting.
+- [ ] **P2** Pictures, embedded objects with a picture and tables in comments show in the Comments
+      pane, and the text around them can be edited; their paragraphs cannot be removed or joined
+      (`docx/comment-content.ts`, `docx/comment-paragraphs.ts`). A comment with fields, tracked
+      changes, links or content controls shows the same way but stays read only, and one with a
+      text box shows its plain text. Still open: charts, SmartArt and shapes (named, not drawn),
+      pictures and tables in the PDF balloons, authoring them, and run formatting in the comment
+      editor.
 - [ ] **P2** `altChunk` content (Word documents, RTF, HTML, web archives and plain text) is shown in
       place, read only: in the body and its table cells in the editor, Print Layout and PDF; in
       headers, footers, notes and text boxes in Print Layout and PDF only. It is saved byte for byte

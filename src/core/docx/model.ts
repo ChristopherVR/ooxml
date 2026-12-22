@@ -57,6 +57,11 @@ export interface Comment {
 	text: string;
 	/** The source contains objects or structures a plain text replacement could discard. */
 	textReadOnly?: true;
+	/**
+	 * The text length of each paragraph of a comment that holds pictures or tables: an edit changes
+	 * their text and keeps their number.
+	 */
+	fixedParagraphs?: number[];
 	/** Direct formatting for display. The source paragraphs own the complete run properties. */
 	displayRuns?: CommentDisplayRun[];
 	/** Same-document paste. Copy the loaded comment body with fresh identities. */
@@ -228,6 +233,10 @@ export interface DocumentModel {
 	 * `blocks`, and saving keeps each element and its part as they are (`withImportedContent`).
 	 */
 	importedContent?: readonly import('./imported-content').ImportedContent[];
+	/** The pictures and tables of the comments, by comment id. For display only: never saved. */
+	commentContent?: Readonly<
+		Record<string, readonly import('./comment-content-model').CommentBlock[]>
+	>;
 	/** Mail merge template settings and source relationship targets. */
 	mailMerge?: import('./mail-merge/settings').MailMergeSettings;
 	/** Whether `settings.xml` requests separate even-page headers/footers (`w:evenAndOddHeaders`). */

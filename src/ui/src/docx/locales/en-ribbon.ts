@@ -453,6 +453,8 @@ export const enRibbon = {
 	'Close comments': 'Close comments',
 	'New comment': 'New comment',
 	'Edit comment': 'Edit comment',
+	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
+		'This comment holds pictures or a table: its paragraphs cannot be removed or joined.',
 	'This comment changed. Copy your draft before cancelling.':
 		'This comment changed. Copy your draft before cancelling.',
 	Comment: 'Comment',

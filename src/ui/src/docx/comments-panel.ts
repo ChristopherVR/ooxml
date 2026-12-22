@@ -1,7 +1,12 @@
 // Word's comments pane: the shared `office-ui-comments-pane` fed from the document's comments.
 import type { Comment, DocumentModel } from 'ooxml-core/docx';
+import { shownCommentContent, withCommentParagraphs, type CommentBlock } from 'ooxml-core/docx/ui';
 import { defineCommentsPane, type OfficeUiCommentsPane } from '../comments/comments-pane';
-import type { OfficeCommentThread, OfficeCommentsLabels } from '../comments/types';
+import type {
+	OfficeCommentBlock,
+	OfficeCommentThread,
+	OfficeCommentsLabels,
+} from '../comments/types';
 import { normalizeEditorLocale, translate, type EditorLocale } from './localization';
 
 export interface CommentsPanelOptions {
@@ -13,6 +18,8 @@ export interface CommentsPanelOptions {
 	/** Whether a thread may be resolved or reopened, and a comment deleted (comment ids). */
 	canResolve?: (id: string) => boolean;
 	canDelete?: (id: string) => boolean;
+	/** The URL of a picture part of the document, for the pictures in comments. */
+	pictureUrl?: (partName: string, contentType: string) => string | undefined;
 	/** The thread anchored at the caret, highlighted in the pane. */
 	activeId?: () => string | undefined;
 	onAdd: (text: string) => void;
@@ -36,8 +43,16 @@ export interface CommentsPanelHandle {
  * Word comments as neutral threads: each top-level comment with its direct replies. A reply to a
  * comment that is gone, or to another reply, is a thread of its own: no text goes unseen.
  */
-export function wordCommentThreads(comments: readonly Comment[]): OfficeCommentThread[] {
+export function wordCommentThreads(
+	comments: readonly Comment[],
+	contentOf: (comment: Comment) => readonly OfficeCommentBlock[] | undefined = () => undefined,
+): OfficeCommentThread[] {
+	const contentEntry = (comment: Comment) => {
+		const content = contentOf(comment);
+		return content && { content };
+	};
 	const entry = (comment: Comment) => ({
+		...contentEntry(comment),
 		id: comment.id,
 		author: comment.author,
 		text: comment.text,
@@ -61,6 +76,31 @@ export function wordCommentThreads(comments: readonly Comment[]): OfficeCommentT
 				...comments.filter((reply) => isReply(reply) && reply.parentId === comment.id).map(entry),
 			],
 		}));
+}
+
+/** The pictures and tables of a Word comment as the pane draws them. */
+function paneContent(
+	blocks: readonly CommentBlock[],
+	locale: EditorLocale,
+	pictureUrl: CommentsPanelOptions['pictureUrl'],
+): OfficeCommentBlock[] {
+	return blocks.map((block) =>
+		block.kind === 'table'
+			? {
+					kind: 'table',
+					rows: block.rows.map((row) => row.map((cell) => paneContent(cell, locale, pictureUrl))),
+				}
+			: {
+					kind: 'paragraph',
+					items: block.items.map((item) => {
+						if (!('picture' in item)) return item;
+						const { partName, contentType, widthPx, heightPx, altText } = item.picture;
+						const url = partName && contentType ? pictureUrl?.(partName, contentType) : undefined;
+						const alt = altText || translate(locale, 'Picture');
+						return { picture: { alt, widthPx, heightPx, ...(url && { url }) } };
+					}),
+				},
+	);
 }
 
 function labels(locale: EditorLocale): Partial<OfficeCommentsLabels> {
@@ -137,8 +177,22 @@ export function createCommentsPanel(options: CommentsPanelOptions): CommentsPane
 		panel.canDelete = options.canDelete
 			? (_thread, comment) => options.canDelete!(comment.id)
 			: null;
+		const { comments = [], commentContent } = options.getModel();
+		const byId = new Map(comments.map((comment) => [comment.id, comment]));
+		panel.checkEdit = ({ id }, text) => {
+			const comment = byId.get(id);
+			return comment && !withCommentParagraphs(comment, text)
+				? translate(
+						locale,
+						'This comment holds pictures or a table: its paragraphs cannot be removed or joined.',
+					)
+				: undefined;
+		};
 		panel.activeThreadId = options.activeId?.() ?? null;
-		panel.threads = wordCommentThreads(options.getModel().comments ?? []);
+		panel.threads = wordCommentThreads(comments, (comment) => {
+			const blocks = shownCommentContent(comment, commentContent?.[comment.id]);
+			return blocks && paneContent(blocks, locale, options.pictureUrl);
+		});
 	}
 	refresh();
 	return {

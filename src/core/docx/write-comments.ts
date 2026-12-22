@@ -126,10 +126,11 @@ export async function applyComments(
 				}
 			}
 			if (byId.get(comment.copiedFromId!)?.text !== comment.text)
-				patchCommentText(element, comment.text);
+				patchCommentText(element, comment.text, comment.fixedParagraphs);
 		} else if (!sourceElements.has(comment.id) && comment.contentXml)
 			copyCommentContent(doc, element, comment.contentXml, comment.contentRelationships, allocator);
-		else if (!old || old.text !== comment.text) patchCommentText(element, comment.text);
+		else if (!old || old.text !== comment.text)
+			patchCommentText(element, comment.text, comment.fixedParagraphs);
 		const paragraphs = Array.from(element.getElementsByTagNameNS(WORD_NS, 'p'));
 		if (!paragraphs.length) {
 			const paragraph = makeW(doc, 'p');

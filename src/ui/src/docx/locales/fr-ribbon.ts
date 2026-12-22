@@ -455,6 +455,8 @@ export const frRibbon: RibbonStrings = {
 	'Close comments': 'Fermer les commentaires',
 	'New comment': 'Nouveau commentaire',
 	'Edit comment': 'Modifier le commentaire',
+	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
+		'Ce commentaire contient des images ou un tableau : ses paragraphes ne peuvent être ni supprimés ni fusionnés.',
 	'This comment changed. Copy your draft before cancelling.':
 		'Ce commentaire a changé. Copiez votre brouillon avant d’annuler.',
 	Comment: 'Commentaire',

@@ -1,6 +1,7 @@
 import { diffText } from '../text/text-diff';
 import { editedTextRuns } from './edit-text-runs';
 import { elements, first, makeW, named, WORD_NS, type XmlElement } from './xml';
+import { splitCommentParagraphs } from './comment-paragraphs';
 import { commentTextEditable } from './comments';
 import { paragraphText, paragraphTextNodes } from './paragraph-text';
 import { runContentText } from './special-characters';
@@ -174,9 +175,20 @@ function reflowComment(element: XmlElement, paragraphs: XmlElement[], lines: str
 	for (const paragraph of output) element.appendChild(paragraph);
 }
 
-export function patchCommentText(element: XmlElement, text: string): void {
+/** `fixed` are the paragraph lengths of a comment with pictures or tables, whose paragraphs stay. */
+export function patchCommentText(
+	element: XmlElement,
+	text: string,
+	fixed?: readonly number[],
+): void {
 	const doc = element.ownerDocument!;
 	const paragraphs = Array.from(element.getElementsByTagNameNS(WORD_NS, 'p')) as XmlElement[];
+	const kept = fixed && splitCommentParagraphs(text, fixed);
+	if (kept?.length === paragraphs.length) {
+		for (const [index, paragraph] of paragraphs.entries())
+			if (paragraphText(paragraph) !== kept[index]) patchParagraphText(paragraph, kept[index]!);
+		return;
+	}
 	const lines = commentParagraphs(paragraphs, text);
 	if (paragraphs.length && lines.length !== paragraphs.length && commentTextEditable(element))
 		return reflowComment(element, paragraphs, lines);
