@@ -15,22 +15,8 @@ import type {
 	PptxSlide,
 	PptxTheme,
 } from 'ooxml-core/pptx';
-import { PptxHandler } from 'ooxml-core/pptx';
 
-import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from '../constants';
-import {
-	resolveTableCellImageUrls,
-	resolveTableStyleImageUrls,
-	resolveTextFillBlipUrls,
-} from '../loader/lazy-image-resolution';
-import { createPresentationLoadResources } from '../loader/presentation-load-resources';
-import { resolveImageUrls } from '../loader/resolve-image-urls';
-import { resolveMediaUrls } from '../loader/resolve-media-urls';
 import type { CanvasSize } from '../types';
-import { createEmbeddedFontsSheet } from './embedded-fonts-sheet';
-import { resampleSlidePictures } from './resample-slide-pictures';
-import { buildSlidesPaneFieldContext, buildSlidesPaneTableStyleContext } from './slides-pane-model';
-import { partitionTemplateElements } from './template-editing';
 import type { FieldSubstitutionContext } from './text-field-substitution';
 
 /** Options of {@link loadSlideThumbnail}. */
@@ -91,8 +77,6 @@ export interface LoadedSlideThumbnail {
 	dispose(): void;
 }
 
-let fontSheetCount = 0;
-
 /**
  * Load slide `slideIndex` of a `.pptx` (or `.ppt`) file for a `SlideThumbnail`, parsing only that
  * slide and the layout, master and theme it is drawn from. Pictures, table and text picture
@@ -103,88 +87,18 @@ let fontSheetCount = 0;
  *
  * Rejects with a `RangeError` when the deck has no slide at `slideIndex` or `ppi` is not a
  * positive number, and with the load's error (`limits`, a corrupt or encrypted file) otherwise;
- * nothing is left to dispose then.
+ * nothing is left to dispose then. The code loads with the first call, and a failed download (offline)
+ * rejects too; the next call tries again.
  */
 export async function loadSlideThumbnail(
 	bytes: ArrayBuffer | Uint8Array,
 	options: LoadSlideThumbnailOptions = {},
 ): Promise<LoadedSlideThumbnail> {
-	const { slideIndex = 0, ppi, document: doc = globalThis.document } = options;
-	if (ppi !== undefined && !(ppi > 0 && Number.isFinite(ppi))) {
-		throw new RangeError(`ppi must be a positive number, not ${ppi}.`);
-	}
-	const handler = new PptxHandler();
-	const resources = createPresentationLoadResources(handler);
-	const fonts = doc
-		? createEmbeddedFontsSheet(doc, `pptx-slide-thumbnail-fonts-${++fontSheetCount}`)
-		: undefined;
-	const dispose = (): void => {
-		fonts?.dispose();
-		resources.releaseIfUncommitted();
-	};
-	try {
-		const buffer =
-			bytes instanceof Uint8Array
-				? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
-				: bytes;
-		const data = await handler.load(buffer as ArrayBuffer, {
-			limits: options.limits,
-			allowExternalImages: options.allowExternalImages,
-			slideIndices: [slideIndex],
-		});
-		// A `pptx-viewer-json` document is imported whole, without `totalSlideCount`.
-		const slideCount = data.totalSlideCount ?? data.slides.length;
-		const loaded = data.slides[data.totalSlideCount === undefined ? slideIndex : 0];
-		if (!loaded) {
-			throw new RangeError(`The deck has no slide ${slideIndex}: it has ${slideCount} slides.`);
-		}
-		const getImageData = (path: string) => handler.getImageData(path);
-		const mediaDataUrls = await resolveMediaUrls(handler, [loaded], resources.blobUrls);
-		const withImages = await resolveImageUrls(handler, [loaded]);
-		const withCellImages = await resolveTableCellImageUrls(withImages, getImageData);
-		const resolved = await resolveTextFillBlipUrls(withCellImages, getImageData);
-		const tableStyleMap = await resolveTableStyleImageUrls(data.tableStyleMap, getImageData);
-		const canvasSize = {
-			width: data.width ?? DEFAULT_CANVAS_WIDTH,
-			height: data.height ?? DEFAULT_CANVAS_HEIGHT,
-		};
-		const drawn =
-			ppi === undefined
-				? resolved
-				: [await resampleSlidePictures(resolved[0]!, canvasSize, ppi, resources.blobUrls)];
-		const partition = partitionTemplateElements(drawn);
-		const slide = partition.slides[0]!;
-		const embeddedFonts = data.embeddedFonts ?? [];
-		fonts?.set(embeddedFonts);
-		// Text is broken into lines as it is drawn, so its faces must have loaded first, as they
-		// have by the time the viewer shows a deck.
-		await Promise.allSettled(
-			(fonts?.fontFamilies ?? []).map((family) => doc?.fonts?.load(`16px ${family}`)),
-		);
-		const headerFooter = data.headerFooter ?? {};
-		const customProperties = data.customProperties ?? [];
-		return {
-			slide,
-			templateElements: partition.templateElementsBySlideId[slide.id] ?? [],
-			canvasSize,
-			mediaDataUrls,
-			fieldContext: buildSlidesPaneFieldContext({
-				headerFooter,
-				customProperties,
-				firstSlideNumber: data.firstSlideNumber,
-			}),
-			tableStyleContext: buildSlidesPaneTableStyleContext(data.theme, tableStyleMap),
-			headerFooter,
-			customProperties,
-			firstSlideNumber: data.firstSlideNumber,
-			theme: data.theme,
-			tableStyleMap,
-			embeddedFonts,
-			slideCount,
-			dispose,
-		};
-	} catch (error) {
-		dispose();
-		throw error;
-	}
+	// Copied before the wait, so a caller may reuse its array at once.
+	const buffer =
+		bytes instanceof Uint8Array
+			? (bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)
+			: bytes;
+	const { runLoadSlideThumbnail } = await import('./load-slide-thumbnail-run');
+	return runLoadSlideThumbnail(buffer, options);
 }
