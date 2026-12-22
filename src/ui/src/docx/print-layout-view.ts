@@ -361,9 +361,15 @@ export function createPrintLayoutController(
 		holdLayout(value, page) {
 			held = value;
 			editorPage = value ? page : undefined;
-			const latest = heldModel ?? lastModel;
+			// An edit still waiting for its turn is the newest: the next story may hold the pages again
+			// before that comes.
+			const latest = pendingModel ?? heldModel ?? lastModel;
 			heldModel = null;
-			if (!value && latest && !element.hidden) relayout(latest);
+			if (value || !latest || element.hidden) return;
+			if (timer) clearTimeout(timer);
+			timer = undefined;
+			pendingModel = null;
+			relayout(latest);
 		},
 		refreshCurrentPage,
 		pageStatus() {

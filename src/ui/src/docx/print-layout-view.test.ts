@@ -38,6 +38,31 @@ describe('createPrintLayoutController', () => {
 		}
 	});
 
+	it('draws an edit that is still waiting when one story closes and the next one opens', () => {
+		vi.useFakeTimers();
+		const controller = createPrintLayoutController(document.createElement('div'), () => {});
+		try {
+			controller.setActive(true);
+			controller.relayoutNow(model());
+			controller.holdLayout(true, 0);
+			const typed = model();
+			typed.blocks = [{ type: 'paragraph', id: 'p1', runs: [{ text: 'Typed last' }] }];
+			controller.scheduleRelayout(typed);
+			controller.holdLayout(false);
+			controller.holdLayout(true, 0);
+			expect(controller.element.textContent).toContain('Typed last');
+			// The edit does not come a second time.
+			const version = controller.layoutVersion();
+			vi.runAllTimers();
+			controller.holdLayout(false);
+			expect(controller.element.textContent).toContain('Typed last');
+			expect(controller.layoutVersion()).toBeLessThanOrEqual(version + 1);
+		} finally {
+			controller.disconnect();
+			vi.useRealTimers();
+		}
+	});
+
 	it('starts inactive with no page status until a relayout runs', () => {
 		const scrollContainer = document.createElement('div');
 		const controller = createPrintLayoutController(scrollContainer, () => {});
