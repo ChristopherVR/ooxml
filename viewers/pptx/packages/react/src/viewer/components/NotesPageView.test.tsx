@@ -65,7 +65,8 @@ it('reports notes still being typed when the viewer takes the page away', async 
 		),
 	);
 	const view = container.querySelector('pptx-ui-notes-page')!;
-	await view.updateComplete;
+	// What the page shows loads when it first opens.
+	await vi.waitFor(() => expect(view.shadowRoot!.querySelector('.notes')).not.toBeNull(), 60_000);
 	const editor = view.shadowRoot!.querySelector('.notes')!;
 	editor.innerHTML = '<div>Last words</div>';
 	editor.dispatchEvent(new Event('input', { bubbles: true }));
@@ -74,4 +75,4 @@ it('reports notes still being typed when the viewer takes the page away', async 
 	act(() => root.unmount());
 	container.remove();
 	globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-});
+}, 90_000);

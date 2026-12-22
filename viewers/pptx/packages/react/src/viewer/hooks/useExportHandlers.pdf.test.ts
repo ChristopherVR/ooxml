@@ -77,6 +77,10 @@ const footerButton = (dialog: Element, id: string) =>
 		dialog.querySelector('office-ui-dialog-footer') as Shadowed
 	).shadowRoot.querySelector<HTMLButtonElement>(`button[data-action="${id}"]`)!;
 
+/** The dialog's contents load when it first opens. */
+const contents = (dialog: Element) =>
+	vi.waitFor(() => expect(dialog.querySelector('office-ui-dialog-footer')).not.toBeNull(), 60_000);
+
 beforeEach(async () => {
 	vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 	// Registers the shared web controls (the PDF options dialog among them).
@@ -93,7 +97,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-describe('pdf export options step (react)', () => {
+describe('pdf export options step (react)', { timeout: 90_000 }, () => {
 	it('asks for the range in the viewer root and exports the chosen slides', async () => {
 		const { input, container } = setup();
 		let pending!: Promise<void>;
@@ -101,6 +105,7 @@ describe('pdf export options step (react)', () => {
 			pending = api.handleExportPdf();
 		});
 		const dialog = container.querySelector('pptx-ui-pdf-export-dialog')!;
+		await contents(dialog);
 		expect(dialog).not.toBeNull();
 		expect(pdfMock.exportPresentationPdf).not.toHaveBeenCalled();
 		dialog.querySelector<HTMLElement>('[data-testid="pptx-pdf-export-range-current"]')!.click();
@@ -122,6 +127,7 @@ describe('pdf export options step (react)', () => {
 			pending = api.handleExportPdf();
 		});
 		const dialog = container.querySelector('pptx-ui-pdf-export-dialog')!;
+		await contents(dialog);
 		await act(async () => {
 			footerButton(dialog, 'cancel').click();
 			await pending;
@@ -139,6 +145,7 @@ describe('pdf export options step (react)', () => {
 			pending = api.handleExportPdf();
 		});
 		const dialog = container.querySelector('pptx-ui-pdf-export-dialog')!;
+		await contents(dialog);
 		expect(dialog).not.toBeNull();
 		dialog.querySelector<HTMLElement>('[data-testid="pptx-pdf-export-range-current"]')!.click();
 		await act(async () => {

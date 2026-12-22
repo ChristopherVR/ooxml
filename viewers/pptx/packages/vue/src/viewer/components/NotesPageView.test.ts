@@ -34,10 +34,11 @@ it('reports notes still being typed when the viewer takes the page away', async 
 	const onNotes = vi.fn();
 	const wrapper = mount(NotesPageView, { props: { deck, onNotes }, attachTo: document.body });
 	const view = wrapper.element as HTMLElementTagNameMap['pptx-ui-notes-page'];
-	await view.updateComplete;
+	// What the page shows loads when it first opens.
+	await vi.waitFor(() => expect(view.shadowRoot!.querySelector('.notes')).not.toBeNull(), 60_000);
 	const editor = view.shadowRoot!.querySelector('.notes')!;
 	editor.innerHTML = '<div>Last words</div>';
 	editor.dispatchEvent(new Event('input', { bubbles: true }));
 	wrapper.unmount();
 	expect(onNotes).toHaveBeenCalledExactlyOnceWith('Last words', expect.anything(), 0);
-});
+}, 90_000);

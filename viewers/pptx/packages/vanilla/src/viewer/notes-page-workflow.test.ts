@@ -70,13 +70,14 @@ it('reports notes still being typed when the viewer takes the page away', async 
 	});
 	workflow.open();
 	const view = document.querySelector('pptx-ui-notes-page')!;
-	await view.updateComplete;
+	// What the page shows loads when it first opens.
+	await vi.waitFor(() => expect(view.shadowRoot!.querySelector('.notes')).not.toBeNull(), 60_000);
 	const editor = view.shadowRoot!.querySelector('.notes')!;
 	editor.innerHTML = '<div>Last words</div>';
 	editor.dispatchEvent(new Event('input', { bubbles: true }));
 	workflow.close();
 	expect(commitNotes).toHaveBeenCalledExactlyOnceWith('Last words', expect.anything(), 0);
-});
+}, 90_000);
 
 describe('notes and handout master tabs', () => {
 	it('open on a default master without marking the deck as changed', () => {

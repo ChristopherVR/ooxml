@@ -2,7 +2,9 @@ import { createEditorHistoryController, crossedHistoryTheme, historyTheme } from
 import type { EditorHistoryController, HistoryTheme } from 'ooxml-ui/pptx';
 import type {
 	PptxElement,
+	PptxHandoutMaster,
 	PptxHeaderFooter,
+	PptxNotesMaster,
 	PptxSection,
 	PptxSlide,
 	PptxSlideMaster,
