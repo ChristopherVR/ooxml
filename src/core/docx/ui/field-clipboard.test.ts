@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Fragment, Schema, Slice, type Mark, type Node } from 'prosemirror-model';
-import { fieldClipboardSlice, pastedFieldSlice } from './field-clipboard';
+import { CopiedFields, fieldClipboardSlice, pastedFieldSlice } from './field-clipboard';
 import { markSpecs } from './schema-marks';
 import {
 	fieldMarkerNodeSpec,
@@ -165,9 +165,10 @@ describe('pasted fields that reach outside the document', () => {
 		shown(instr),
 		marker('end'),
 	];
+	const sliceOf = (...content: Node[]) =>
+		new Slice(Fragment.from(schema.node('paragraph', null, content)), 1, 1);
 	const paste = (...content: Node[]) => {
-		const paragraph = schema.node('paragraph', null, content);
-		const pasted = pastedFieldSlice(new Slice(Fragment.from(paragraph), 1, 1));
+		const pasted = pastedFieldSlice(sliceOf(...content));
 		expect([pasted.openStart, pasted.openEnd]).toEqual([1, 1]);
 		return pasted.content.firstChild!;
 	};
@@ -191,6 +192,47 @@ describe('pasted fields that reach outside the document', () => {
 		const paragraph = paste(schema.text('x'), ...field(instr), schema.text('y'));
 		expect(paragraph.textContent).toBe('xABy');
 		expect(kinds(paragraph)).toEqual(['xABy']);
+	});
+
+	it('keeps a refused field that was copied in the same editor, exactly as it was', () => {
+		const own = new CopiedFields();
+		const again = (...content: Node[]) =>
+			pastedFieldSlice(sliceOf(...content), own).content.firstChild!;
+		const picture = field('INCLUDEPICTURE "a.png"');
+		expect(kinds(again(...picture))).toEqual(['AB']);
+		own.remember(sliceOf(...picture, shown('USERNAME', true)));
+		expect(again(...picture).eq(schema.node('paragraph', null, picture))).toBe(true);
+		expect(fieldMarks(again(shown('USERNAME', true)))).toHaveLength(1);
+		// Another instruction, and one that only begins alike, come from elsewhere.
+		expect(kinds(again(...field('INCLUDEPICTURE "b.png"')))).toEqual(['AB']);
+		expect(kinds(again(...field('INCLUDEPICTURE "a.png" \\d')))).toEqual(['AB']);
+		// The markers and the text's own field must both be known.
+		const mixed = [marker('begin'), code('PAGE'), separate(), shown('LINK "x"'), marker('end')];
+		expect(fieldMarks(again(...mixed))).toEqual([]);
+	});
+
+	it('compares the fields nested in a copied instruction, and what they show', () => {
+		const nested = (instr: string, text: string) => [
+			marker('begin'),
+			code('INCLUDEPICTURE '),
+			marker('begin'),
+			code(instr),
+			separate(),
+			schema.text(text),
+			marker('end'),
+			separate(),
+			schema.text('P'),
+			marker('end'),
+		];
+		const own = new CopiedFields();
+		own.remember(sliceOf(...nested('MERGEFIELD Photo', 'a.png')));
+		const begins = (...content: Node[]) =>
+			kinds(pastedFieldSlice(sliceOf(...content), own).content.firstChild!).filter(
+				(kind) => kind === 'begin',
+			).length;
+		expect(begins(...nested('MERGEFIELD Photo', 'a.png'))).toBe(2);
+		expect(begins(...nested('QUOTE "elsewhere"', 'a.png'))).toBe(1);
+		expect(begins(...nested('MERGEFIELD Photo', 'elsewhere'))).toBe(1);
 	});
 
 	it('keeps only the text of a simple field', () => {

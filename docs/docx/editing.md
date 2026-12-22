@@ -76,9 +76,15 @@ links, content controls or text boxes stays read-only.
 
 A field that reads a file, names the user or runs a macro (such as INCLUDETEXT, INCLUDEPICTURE, LINK,
 USERNAME or MACROBUTTON) and an embedded object's EMBED field become plain text with their last
-result when they are pasted. Any web page can put such a field on the clipboard, so this also
-applies to text you copy or drag inside your own document. Undo brings a dragged field back; other
+result when they are pasted, because any web page can put such a field on the clipboard. Other
 fields, such as PAGE or REF, stay fields.
+
+The fields you copy, cut or drag in the open document stay fields when you put them back in it. The
+editor remembers their exact instructions until the document is closed or loaded again; text from
+another document or program never brings one that is not among them. The body, a header, a footer and
+a note are separate here: a field moved from one to another leaves its result as text. So does one
+whose instruction is longer than 65,536 characters or nests fields more than eight deep, and the
+oldest ones after 10,000 fields or a million characters.
 
 ## Check accessibility
 

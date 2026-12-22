@@ -30,6 +30,95 @@ interface OpenField {
 	code: string;
 	/** Whether the text of the instruction so far is a tracked insertion or deletion. */
 	tracked: string | undefined;
+	/**
+	 * All the instruction holds, nested fields and their results included, and all the result holds;
+	 * undefined when that is too much to compare.
+	 */
+	content: string | undefined;
+	shown: string | undefined;
+	/** How deep fields nest in it. */
+	depth: number;
+}
+
+/** How long an instruction may be, and how deep fields may nest in it, to be known again when pasted. */
+const MAX_KNOWN = 65_536;
+const MAX_KNOWN_DEPTH = 8;
+
+/**
+ * Adds to what an instruction, or the result after it, holds. Each part has its length, so that
+ * parts cannot be confused; undefined is a part that is too much to compare.
+ */
+function addContent(field: OpenField, part: string | undefined): void {
+	const side = field.result ? 'shown' : 'content';
+	const known = field[side];
+	if (known === undefined) return;
+	const next = part === undefined ? undefined : `${known}${part.length}:${part}`;
+	field[side] = next !== undefined && next.length <= MAX_KNOWN ? next : undefined;
+}
+
+/** Adds a nested field, with the result it shows, to the field around it. */
+function addNested(field: OpenField, { content, shown, depth }: OpenField): void {
+	field.depth = Math.max(field.depth, depth + 1);
+	addContent(
+		field,
+		content === undefined || shown === undefined || field.depth > MAX_KNOWN_DEPTH
+			? undefined
+			: `field ${content.length} ${content}${shown}`,
+	);
+}
+
+/**
+ * The instructions a paste refuses (`fieldRefusedInPaste`) of the fields that were copied, cut or
+ * dragged in one editor, exactly as they were. Pasted there again they may stay, since the document
+ * holds them already; markup that anyone else puts on the clipboard can at most repeat one of them.
+ */
+export class CopiedFields {
+	static readonly #MAX = 10_000;
+	static readonly #MAX_LENGTH = 1_048_576;
+	readonly #known = new Set<string>();
+	#length = 0;
+
+	/** Remembers the fields of a copied slice, the oldest making room, and gives the slice back. */
+	remember(slice: Slice): Slice {
+		wholeFields(slice, (content) => {
+			if (content !== undefined) this.#add(`c${content}`);
+			return true;
+		});
+		slice.content.descendants((node) => {
+			for (const { instr } of fieldsOf(node))
+				if (fieldRefusedInPaste(instr) && instr.length <= MAX_KNOWN) this.#add(`f${instr}`);
+		});
+		return slice;
+	}
+
+	#add(key: string): void {
+		if (this.#known.delete(key)) this.#length -= key.length;
+		this.#known.add(key);
+		this.#length += key.length;
+		for (const oldest of this.#known) {
+			if (this.#known.size <= CopiedFields.#MAX && this.#length <= CopiedFields.#MAX_LENGTH) break;
+			this.#known.delete(oldest);
+			this.#length -= oldest.length;
+		}
+	}
+
+	/** Whether the markers of a field hold an instruction that was copied here. */
+	hasMarkers = (content: string | undefined): boolean =>
+		content !== undefined && this.#known.size > 0 && this.#known.has(`c${content}`);
+
+	/** Whether the text of a field names an instruction that was copied here. */
+	hasInstruction = (instr: string): boolean => this.#known.has(`f${instr}`);
+}
+
+/** The field metadata a node carries: its mark's, and an inline object's own. */
+function fieldsOf(node: Node): { instr: string; simple?: boolean }[] {
+	const mark = node.marks.find(({ type }) => type.name === 'field');
+	const own =
+		!node.isText && node.type.spec.attrs?.format ? inlineRunProperties(node).field : undefined;
+	return [...(mark ? [mark.attrs] : []), ...(own ? [own] : [])] as {
+		instr: string;
+		simple?: boolean;
+	}[];
 }
 
 /** How long an instruction may go on without its name being settled, in a pasted field. */
@@ -70,10 +159,11 @@ function addCode(field: OpenField, node: Node, code: string): void {
 
 /**
  * The positions of the whole complex fields of `slice`: their markers and the objects in them.
- * With `refuseOutside`, a field that a paste must not bring is not one of them, nor one
- * whose name another field supplies.
+ * With `allows`, which is asked about each field that a paste must not bring, one it refuses is not
+ * one of them, nor one whose name another field supplies.
  */
-function wholeFields(slice: Slice, refuseOutside: boolean): Set<number> {
+function wholeFields(slice: Slice, allows?: (content: string | undefined) => boolean): Set<number> {
+	const refuseOutside = allows !== undefined;
 	const complete = new Set<number>();
 	const stack: OpenField[] = [];
 	slice.content.descendants((node, pos) => {
@@ -81,23 +171,40 @@ function wholeFields(slice: Slice, refuseOutside: boolean): Set<number> {
 			if (node.attrs.kind === 'begin') {
 				const outer = stack.at(-1);
 				if (refuseOutside && outer && !outer.result && !isNamed(outer.code)) outer.valid = false;
-				stack.push({ positions: [pos], result: false, valid: true, code: '', tracked: undefined });
+				stack.push({
+					positions: [pos],
+					result: false,
+					valid: true,
+					code: '',
+					tracked: undefined,
+					content: '',
+					shown: '',
+					depth: 0,
+				});
 			} else if (node.attrs.kind === 'end') {
 				const open = stack.pop();
-				if (refuseOutside && open && fieldRefusedInPaste(open.code)) open.valid = false;
+				if (allows && open?.valid && fieldRefusedInPaste(open.code) && !allows(open.content))
+					open.valid = false;
 				if (open?.valid) {
 					complete.add(pos);
 					for (const child of open.positions) complete.add(child);
 				}
 				const outer = stack.at(-1);
-				if (refuseOutside && !open?.valid && outer && !outer.result) outer.valid = false;
+				if (refuseOutside && outer) {
+					if (!open?.valid && !outer.result) outer.valid = false;
+					if (open) addNested(outer, open);
+				}
 			} else {
 				const open = stack.at(-1);
 				if (open) {
 					open.positions.push(pos);
 					if (node.attrs.kind === 'code') {
 						open.valid &&= !open.result;
-						if (refuseOutside) addCode(open, node, String(node.attrs.code ?? ''));
+						if (refuseOutside) {
+							const code = String(node.attrs.code ?? '');
+							addCode(open, node, code);
+							addContent(open, `code ${trackedChange(node)} ${code}`);
+						}
 					} else if (node.attrs.kind === 'separate') {
 						open.valid &&= !open.result;
 						open.result = true;
@@ -107,7 +214,10 @@ function wholeFields(slice: Slice, refuseOutside: boolean): Set<number> {
 		} else if (node.isInline && node.isLeaf && stack.length) {
 			const open = stack.at(-1)!;
 			open.positions.push(pos);
-			if (refuseOutside) addCode(open, node, node.text ?? ' ');
+			if (refuseOutside) {
+				addCode(open, node, node.text ?? ' ');
+				addContent(open, `${node.type.name} ${trackedChange(node)} ${node.text ?? ''}`);
+			}
 		}
 	});
 	return complete;
@@ -118,7 +228,7 @@ function wholeFields(slice: Slice, refuseOutside: boolean): Set<number> {
  * result, without their identity.
  */
 export function fieldClipboardSlice(slice: Slice): Slice {
-	const complete = wholeFields(slice, false);
+	const complete = wholeFields(slice);
 	return projectFields(
 		slice,
 		complete,
@@ -129,16 +239,17 @@ export function fieldClipboardSlice(slice: Slice): Slice {
 
 /**
  * A pasted or dropped slice without the fields a paste must not bring (`fieldRefusedInPaste`):
- * they leave their result as text, and so does a complex field that is not whole. It applies to any
- * slice, the editor's own copies included, because any page can write the same markup.
+ * they leave their result as text, and so does a complex field that is not whole. Any page can write
+ * the markup of the editor's own copies, so only an instruction that `copied` holds, exactly, stays.
  */
-export function pastedFieldSlice(slice: Slice): Slice {
-	const complete = wholeFields(slice, true);
+export function pastedFieldSlice(slice: Slice, copied?: CopiedFields): Slice {
+	const complete = wholeFields(slice, (content) => Boolean(copied?.hasMarkers(content)));
 	return projectFields(
 		slice,
 		complete,
 		({ instr, simple }, pos) =>
-			!fieldRefusedInPaste(instr) && (Boolean(simple) || complete.has(pos)),
+			(!fieldRefusedInPaste(instr) || Boolean(copied?.hasInstruction(instr))) &&
+			(Boolean(simple) || complete.has(pos)),
 		(node) => node,
 	);
 }
@@ -179,10 +290,9 @@ function projectFields(
 			!node.isText && node.type.spec.attrs?.format ? inlineRunProperties(node) : undefined;
 		const field = node.marks.find((mark) => mark.type.name === 'field');
 		const cached = properties?.field;
-		if (!field && !cached) return complete.has(pos) ? kept(node) : node;
-		const sources = [...(field ? [field.attrs] : []), ...(cached ? [cached] : [])];
-		if (sources.every((source) => keep(source as { instr: string; simple?: boolean }, pos)))
-			return kept(node);
+		const sources = fieldsOf(node);
+		if (!sources.length) return complete.has(pos) ? kept(node) : node;
+		if (sources.every((source) => keep(source, pos))) return kept(node);
 		const marks = node.marks.flatMap((mark) => {
 			if (mark.type === field?.type) return [];
 			if (mark.type.name !== 'runProperties') return [mark];

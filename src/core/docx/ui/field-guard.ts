@@ -8,7 +8,7 @@ import {
 } from './field-atomic';
 import { AttrStep } from 'prosemirror-transform';
 import { changedRanges, type ChangedRange } from './changed-ranges';
-import { fieldClipboardSlice, pastedFieldSlice } from './field-clipboard';
+import { CopiedFields, fieldClipboardSlice, pastedFieldSlice } from './field-clipboard';
 import { inlineNodeRun } from './run-adapter';
 import type { ExtraRunProperties } from './run-extra-mark';
 import {
@@ -55,10 +55,18 @@ export function fieldsBalanced(doc: ProseMirrorNode): boolean {
 
 /**
  * Refuses pasted and dropped fields that reach outside the document (`pastedFieldSlice`), for the
- * editors without `fieldGuardPlugin`: headers, footers and notes.
+ * editors without `fieldGuardPlugin`: headers, footers and notes. Those copied, cut or dragged in the
+ * same editor stay.
  */
-export const pastedFieldsPlugin = (): Plugin =>
-	new Plugin({ props: { transformPasted: pastedFieldSlice } });
+export function pastedFieldsPlugin(): Plugin {
+	const copied = new CopiedFields();
+	return new Plugin({
+		props: {
+			transformCopied: (slice) => copied.remember(slice),
+			transformPasted: (slice) => pastedFieldSlice(slice, copied),
+		},
+	});
+}
 
 /**
  * Keeps complex fields structurally intact: an edit that would delete only part of a field (its
@@ -67,6 +75,8 @@ export const pastedFieldsPlugin = (): Plugin =>
  * every field is one unit instead (`field-atomic.ts`): its result cannot be edited.
  */
 export function fieldGuardPlugin(atomic: () => boolean = () => false): Plugin {
+	// Kept with the plugin, which a document gets when it is opened: another one starts without.
+	const own = new CopiedFields();
 	return new Plugin({
 		props: {
 			handleDOMEvents: {
@@ -84,9 +94,9 @@ export function fieldGuardPlugin(atomic: () => boolean = () => false): Plugin {
 					return true;
 				},
 			},
-			transformCopied: fieldClipboardSlice,
+			transformCopied: (slice) => own.remember(fieldClipboardSlice(slice)),
 			transformPasted: (slice, view) => {
-				const copied = fieldClipboardSlice(pastedFieldSlice(slice));
+				const copied = fieldClipboardSlice(pastedFieldSlice(slice, own));
 				return atomic() ? copied : simpleFieldPasteSlice(copied, view?.state);
 			},
 			handleTextInput: (view, from, to, text) => {
