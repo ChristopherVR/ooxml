@@ -151,4 +151,31 @@ describe('useChartEditing', () => {
 		editing.setAxisLogScale('valAx', { enabled: true });
 		expect(emitFn).not.toHaveBeenCalled();
 	});
+
+	it('edits the series the panel shows when a save moved it in the model', () => {
+		const data = makeChartData({
+			chartType: 'line',
+			series: ['A', 'B', 'C'].map((name, idx) => ({ name, values: [1, 2, 3], idx })),
+		});
+		const shown = data.series;
+		const emitted: PptxChartData[] = [];
+		const editing = useChartEditing(
+			computed(() => makeChartElement(data)),
+			computed(() => data),
+			(next) => emitted.push(next),
+			computed(() => shown),
+		);
+		data.series = [shown[0], shown[2], shown[1]];
+		editing.setPointFill(1, 0, '#ff0000');
+		editing.setSeriesMarker(1, { symbol: 'star' });
+		editing.setSeriesColor(1, '#00ff00');
+		for (const next of emitted) {
+			expect(next.series.slice(0, 2)).toStrictEqual(data.series.slice(0, 2));
+			expect(next.series[2]).not.toStrictEqual(data.series[2]);
+		}
+		expect(emitted).toHaveLength(3);
+		data.series = [shown[0], shown[2]];
+		editing.setPointFill(1, 0, '#ff0000');
+		expect(emitted).toHaveLength(3);
+	});
 });

@@ -13,7 +13,7 @@
  */
 import type { PptxChartData } from 'ooxml-core/pptx';
 
-import { pickChartPart } from '../render/chart-format/chart-series-selection';
+import { currentChartPart, pickChartPart } from '../render/chart-format/chart-series-selection';
 import { withChartPointValue } from '../render/chart-interaction';
 import type { ChartPartRef } from '../render/chart-view-model';
 import type { ThreeViewDragDetail, ThreeViewState } from './types';
@@ -61,10 +61,13 @@ export function applyChart3DSelect(
 		return;
 	}
 	if (part) {
-		bridge.setSelection({
-			elementId: bridge.elementId,
-			part: pickChartPart(bridge.chartData, part),
-		});
+		const current = currentChartPart(bridge.chartData, part);
+		if (current) {
+			bridge.setSelection({
+				elementId: bridge.elementId,
+				part: pickChartPart(bridge.chartData, current),
+			});
+		}
 	} else if (bridge.selectedElementId === bridge.elementId) {
 		bridge.setSelection(null);
 	}
@@ -83,8 +86,9 @@ export function applyChart3DDrag(
 		return;
 	}
 	bridge.setDragValue?.(null);
-	const { part, value } = detail;
-	if (!bridge.commitChartData || !bridge.chartData || part.pointIndex === undefined) {
+	const { value } = detail;
+	const part = currentChartPart(bridge.chartData, detail.part);
+	if (!bridge.commitChartData || !bridge.chartData || part?.pointIndex === undefined) {
 		return;
 	}
 	bridge.commitChartData(

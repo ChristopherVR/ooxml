@@ -79,11 +79,13 @@ export interface ChartOpEditing {
  * @param element         reactive accessor for the selected chart element (or null).
  * @param chartData       reactive accessor for that element's chart data (or null).
  * @param replaceChartData emits a full new `PptxChartData` up to the host.
+ * @param livePosition    where the model has the series the panel shows at a position now.
  */
 export function useChartOpEditing(
 	element: ComputedRef<ChartPptxElement | null>,
 	chartData: ComputedRef<PptxChartData | null>,
 	replaceChartData: (next: PptxChartData) => void,
+	livePosition: (index: number) => number | undefined = (index) => index,
 ): ChartOpEditing {
 	/** Deep-clone the chart data, run an in-place core op against it, emit. */
 	const applyChartOp = (mutate: (el: ChartPptxElement) => void): void => {
@@ -101,6 +103,17 @@ export function useChartOpEditing(
 		}
 	};
 
+	/** {@link applyChartOp} on the series shown at `index`; dropped when the model has it no more. */
+	const applySeriesOp = (
+		index: number,
+		mutate: (el: ChartPptxElement, at: number) => void,
+	): void => {
+		const at = livePosition(index);
+		if (at !== undefined) {
+			applyChartOp((el) => mutate(el, at));
+		}
+	};
+
 	return {
 		setAxisLogScale: (axisType, opts) =>
 			applyChartOp((el) => setChartAxisLogScale(el, axisType, opts)),
@@ -109,18 +122,20 @@ export function useChartOpEditing(
 		setGridlineStyle: (axisType, which, edit) =>
 			applyChartOp((el) => setChartAxisGridlineStyle(el, axisType, which, edit)),
 		setSeriesMarker: (index, marker) =>
-			applyChartOp((el) => setChartSeriesMarker(el, index, marker)),
+			applySeriesOp(index, (el, at) => setChartSeriesMarker(el, at, marker)),
 		setSeriesType: (index, seriesType) =>
-			applyChartOp((el) => setChartSeriesChartType(el, index, seriesType)),
+			applySeriesOp(index, (el, at) => setChartSeriesChartType(el, at, seriesType)),
 		setPointFill: (seriesIndex, pointIndex, color) =>
-			applyChartOp((el) => setChartDataPointFill(el, seriesIndex, pointIndex, color)),
+			applySeriesOp(seriesIndex, (el, at) => setChartDataPointFill(el, at, pointIndex, color)),
 		setPointExplosion: (seriesIndex, pointIndex, explosion) =>
-			applyChartOp((el) => setChartDataPointExplosion(el, seriesIndex, pointIndex, explosion)),
+			applySeriesOp(seriesIndex, (el, at) =>
+				setChartDataPointExplosion(el, at, pointIndex, explosion),
+			),
 		setPointMarker: (seriesIndex, pointIndex, marker) =>
-			applyChartOp((el) => setChartDataPointMarker(el, seriesIndex, pointIndex, marker)),
+			applySeriesOp(seriesIndex, (el, at) => setChartDataPointMarker(el, at, pointIndex, marker)),
 		setPointLabel: (seriesIndex, pointIndex, text) =>
-			applyChartOp((el) =>
-				setChartDataPointLabel(el, seriesIndex, pointIndex, text !== null ? { text } : null),
+			applySeriesOp(seriesIndex, (el, at) =>
+				setChartDataPointLabel(el, at, pointIndex, text !== null ? { text } : null),
 			),
 	};
 }

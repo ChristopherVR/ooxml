@@ -175,4 +175,18 @@ describe('chartPointMarkerSection', () => {
 		expect(controls.length).toBeGreaterThan(0);
 		expect(Array.from(controls).every((control) => control.disabled)).toBeTruthy();
 	});
+
+	it('edits the picked series where a save moved it in the model', () => {
+		const element = chartElement({
+			series: ['A', 'B', 'C'].map((name, idx) => ({ name, values: [1, 2], idx })),
+		});
+		const { target, onsetpointmarker } = mountSection(element);
+		setValue(target.querySelector<HTMLSelectElement>('.picker pptx-ui-select')!, '1');
+		const [a, b, c] = element.chartData!.series;
+		element.chartData!.series = [a, c, b];
+
+		check(target.querySelectorAll<HTMLInputElement>('pptx-ui-checkbox')[0], true);
+
+		expect(onsetpointmarker).toHaveBeenCalledWith(2, 0, { symbol: 'circle' });
+	});
 });

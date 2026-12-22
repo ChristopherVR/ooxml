@@ -4,11 +4,11 @@ import {
 	beginChartMarkDrag,
 	beginChartValueDrag,
 	buildChartMarkDragGeometry,
-	findChartPartTarget,
+	findCurrentChartPart,
 	resolveChartKind,
 	pickChartPart,
 } from 'ooxml-ui/pptx';
-import type { ChartMarkDragState, ChartValueDragState, ChartViewModel } from 'ooxml-ui/pptx';
+import type { ChartMarkDragState, ChartValueDragState } from 'ooxml-ui/pptx';
 /**
  * The 2D SVG chart mark click/drag state machine used by `ChartElementView`:
  * click a bar/dot/slice to select it (synced with the chart inspector via
@@ -27,13 +27,13 @@ import type { ChartPptxElement, PptxChartData, PptxElement } from 'pptx-viewer-c
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import React, { useEffect, useRef, useState } from 'react';
 
+import { buildReactChartViewModel } from '../../utils/chart-view-model-render';
 import type { ChartPartSelection } from '../chart-part-selection';
 
 export interface ChartMarkInteractionParams {
 	element: ChartPptxElement;
 	canEdit: boolean;
 	onUpdateElement?: (updates: Partial<PptxElement>) => void;
-	viewModel: ChartViewModel | null;
 	wrapperRef: RefObject<HTMLDivElement | null>;
 	setSelection: (selection: ChartPartSelection | null) => void;
 }
@@ -53,7 +53,6 @@ export function useChartMarkInteraction({
 	element,
 	canEdit,
 	onUpdateElement,
-	viewModel,
 	wrapperRef,
 	setSelection,
 }: ChartMarkInteractionParams): ChartMarkInteractionResult {
@@ -100,15 +99,18 @@ export function useChartMarkInteraction({
 		if (!canEdit) {
 			return;
 		}
-		const part = findChartPartTarget(e.target);
+		const part = findCurrentChartPart(e.target, element.chartData);
 		if (!part) {
 			return;
 		}
 		e.stopPropagation();
 		setSelection({ elementId: element.id, part: pickChartPart(element.chartData, part) });
-		if (!viewModel || !element.chartData) {
+		if (!element.chartData) {
 			return;
 		}
+		// The drag context comes from the committed data as it is now (a save may have reordered its
+		// series since the render), and stays: axis ranges must not rescale under the pointer.
+		const viewModel = buildReactChartViewModel(element);
 		let captured = false;
 		// Pie/doughnut/radar/stacked marks: try the angle/radial/segment drag first.
 		const chartKind = resolveChartKind(element.chartData.chartType ?? 'bar');

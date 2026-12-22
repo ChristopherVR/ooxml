@@ -3,6 +3,7 @@ import {
 	chartFormatTargetFromEvent,
 	currentChartPart,
 	findChartPartTarget,
+	findCurrentChartPart,
 	formatAxisValue,
 	pickChartPart,
 	resolveChartKind,
@@ -179,12 +180,12 @@ export function useChartCanvasInteraction(
 		}
 		// Clicking a chart element makes it Chart Format's current selection.
 		chartFormat?.setTarget(formatTarget(event));
-		const part = findChartPartTarget(event.target);
+		const element = input.element() as ChartPptxElement;
+		const part = findCurrentChartPart(event.target, element.chartData);
 		if (!part) {
 			return;
 		}
 		event.stopPropagation();
-		const element = input.element() as ChartPptxElement;
 		ctx?.setSelection({ elementId: element.id, part: pickChartPart(element.chartData, part) });
 		if (!element.chartData) {
 			return;

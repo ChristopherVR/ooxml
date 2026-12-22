@@ -107,6 +107,29 @@ describe('vanilla chart on-canvas value drag', () => {
 		expect(chartData.series[0].values.slice(1)).toStrictEqual([20, 30]);
 	});
 
+	it('drags the series a mark was drawn for after a save reordered the model in place', () => {
+		const onChartPointChange = vi.fn();
+		const saved = structuredClone(element);
+		saved.chartData!.series = [
+			{ name: 'S1', values: [10, 20, 30], idx: 0 },
+			{ name: 'S2', values: [1, 2, 3], idx: 1 },
+		];
+		const container = renderChartElement(saved, 1, makeContext({ onChartPointChange }));
+		document.body.appendChild(container as HTMLElement);
+		const bar = container?.querySelector('[data-chart-part="dataPoint"]') as SVGElement;
+		const svg = container?.querySelector('svg') as SVGSVGElement;
+		vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({ height: 300 } as DOMRect);
+		saved.chartData!.series = [...saved.chartData!.series].reverse();
+
+		pointer(bar, 'pointerdown', 100);
+		drag(180, 'pointermove');
+		drag(180, 'pointerup');
+
+		const [, chartData] = onChartPointChange.mock.calls[0];
+		expect(chartData.series[0].values).toStrictEqual([1, 2, 3]);
+		expect(chartData.series[1].values[0]).toBeLessThan(10);
+	});
+
 	it('treats a press with no travel as a selection, not an edit', () => {
 		const onChartPointChange = vi.fn();
 		const container = renderChartElement(element, 1, makeContext({ onChartPointChange }));

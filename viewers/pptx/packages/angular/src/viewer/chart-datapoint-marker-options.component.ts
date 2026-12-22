@@ -28,7 +28,14 @@ import {
 	CUSTOM_ELEMENTS_SCHEMA,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { MARKER_SUPPORTED_TYPES, MARKER_SYMBOL_OPTIONS } from 'ooxml-ui/pptx';
+import {
+	MARKER_SUPPORTED_TYPES,
+	MARKER_SYMBOL_OPTIONS,
+	movedChartSeries,
+	pickChartSeries,
+	shownChartSeries,
+} from 'ooxml-ui/pptx';
+import type { ChartSeriesPick } from 'ooxml-ui/pptx';
 import type {
 	ChartPptxElement,
 	PptxChartMarker,
@@ -141,7 +148,7 @@ export class ChartDatapointMarkerOptionsComponent {
 	/** Optional: absent in a standalone unit test with no viewer-level DI tree. */
 	private readonly recentColors = inject(RecentColorsService, { optional: true });
 
-	private readonly seriesIndex = signal(0);
+	private readonly picked = signal<ChartSeriesPick | null>(null);
 
 	/**
 	 * Record the committed (native `change`, not the live-preview `input`)
@@ -161,10 +168,13 @@ export class ChartDatapointMarkerOptionsComponent {
 		() => this.element().chartData?.categories ?? [],
 	);
 
-	/** Clamp the picker: removing a series must not strand the index past the end. */
-	protected readonly activeIndex = computed(() =>
-		Math.min(this.seriesIndex(), Math.max(0, this.series().length - 1)),
-	);
+	/** The series picked, wherever a save or an undo has it now. */
+	protected readonly activeIndex = computed(() => shownChartSeries(this.series(), this.picked()));
+
+	/** Where the model has that series: a save may reorder it before this panel renders again. */
+	private livePosition(): number | undefined {
+		return movedChartSeries(this.series(), this.activeIndex(), this.element().chartData?.series);
+	}
 
 	protected readonly supported = computed(() => {
 		const type = this.element().chartData?.chartType as PptxChartType | undefined;
@@ -187,7 +197,7 @@ export class ChartDatapointMarkerOptionsComponent {
 		}
 		const num = Number.parseInt(value, 10);
 		if (Number.isFinite(num)) {
-			this.seriesIndex.set(num);
+			this.picked.set(pickChartSeries(this.series(), num));
 		}
 	}
 
@@ -220,8 +230,9 @@ export class ChartDatapointMarkerOptionsComponent {
 		pointIndex: number,
 		marker: { symbol?: PptxChartMarkerSymbol; size?: number; fillColor?: string } | null,
 	): void {
-		this.elementChange.emit(
-			setDataPointMarker(this.element(), this.activeIndex(), pointIndex, marker),
-		);
+		const at = this.livePosition();
+		if (at !== undefined) {
+			this.elementChange.emit(setDataPointMarker(this.element(), at, pointIndex, marker));
+		}
 	}
 }

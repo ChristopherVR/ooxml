@@ -146,6 +146,11 @@ export function definePptxChartFormatPane(registry: CustomElementRegistry): void
 			const lost = target === 'chartArea' && edit.target !== target;
 			const next = lost ? null : applyChartFormatEdit(this.#data, { ...edit, target });
 			if (!next) {
+				// Lists the series the model has, and reads the fields of the element again.
+				if (lost) {
+					super.target = target;
+					this.chartData = this.#data;
+				}
 				return;
 			}
 			if (target !== this.target) {

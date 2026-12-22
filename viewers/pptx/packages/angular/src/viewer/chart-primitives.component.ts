@@ -17,6 +17,7 @@ import {
 	CHART_PART_ATTR,
 	CHART_PART_POINT_ATTR,
 	CHART_PART_SERIES_ATTR,
+	CHART_PART_SERIES_IDX_ATTR,
 	chartPartToAttrs,
 } from 'ooxml-ui/pptx';
 import type {
@@ -49,6 +50,7 @@ import type {
 						[attr.opacity]="asRect(prim).opacity ?? 1"
 						[attr.data-chart-part]="partRole(prim)"
 						[attr.data-chart-series]="partSeries(prim)"
+						[attr.data-chart-series-idx]="partSeriesIdx(prim)"
 						[attr.data-chart-point]="partPoint(prim)"
 					>
 						@if (asRect(prim).title !== undefined) {
@@ -66,6 +68,7 @@ import type {
 						[attr.fill-opacity]="asPath(prim).opacity ?? 1"
 						[attr.data-chart-part]="partRole(prim)"
 						[attr.data-chart-series]="partSeries(prim)"
+						[attr.data-chart-series-idx]="partSeriesIdx(prim)"
 						[attr.data-chart-point]="partPoint(prim)"
 					>
 						<!--
@@ -89,6 +92,7 @@ import type {
 						[attr.opacity]="asPolyline(prim).opacity ?? 1"
 						[attr.data-chart-part]="partRole(prim)"
 						[attr.data-chart-series]="partSeries(prim)"
+						[attr.data-chart-series-idx]="partSeriesIdx(prim)"
 						[attr.data-chart-point]="partPoint(prim)"
 					>
 						@if (asPolyline(prim).title !== undefined) {
@@ -107,6 +111,7 @@ import type {
 						[attr.opacity]="asCircle(prim).opacity ?? 1"
 						[attr.data-chart-part]="partRole(prim)"
 						[attr.data-chart-series]="partSeries(prim)"
+						[attr.data-chart-series-idx]="partSeriesIdx(prim)"
 						[attr.data-chart-point]="partPoint(prim)"
 					>
 						@if (asCircle(prim).title !== undefined) {
@@ -140,6 +145,7 @@ import type {
 						[attr.transform]="asPolygon(prim).transform ?? null"
 						[attr.data-chart-part]="partRole(prim)"
 						[attr.data-chart-series]="partSeries(prim)"
+						[attr.data-chart-series-idx]="partSeriesIdx(prim)"
 						[attr.data-chart-point]="partPoint(prim)"
 					>
 						@if (asPolygon(prim).title !== undefined) {
@@ -182,6 +188,9 @@ export class ChartPrimitivesComponent {
 	}
 	partSeries(p: SvgPrimitive): string | null {
 		return this.partAttrs(p)?.[CHART_PART_SERIES_ATTR] ?? null;
+	}
+	partSeriesIdx(p: SvgPrimitive): string | null {
+		return this.partAttrs(p)?.[CHART_PART_SERIES_IDX_ATTR] ?? null;
 	}
 	partPoint(p: SvgPrimitive): string | null {
 		return this.partAttrs(p)?.[CHART_PART_POINT_ATTR] ?? null;

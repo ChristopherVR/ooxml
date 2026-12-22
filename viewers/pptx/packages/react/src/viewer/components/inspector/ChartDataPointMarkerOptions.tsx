@@ -1,3 +1,5 @@
+import { pickChartSeries, shownChartSeries } from 'ooxml-ui/pptx';
+import type { ChartSeriesPick } from 'ooxml-ui/pptx';
 import type { PptxChartMarkerSymbol, PptxChartSeries, PptxChartType } from 'pptx-viewer-core';
 import { useState } from 'react';
 
@@ -42,13 +44,15 @@ export function ChartDataPointMarkerOptions({
 }: ChartDataPointMarkerOptionsProps) {
 	const { t } = useTranslation();
 	const commitRecentColor = useRecentColorCommit();
-	const [seriesIndex, setSeriesIndex] = useState(0);
+	const [picked, setPicked] = useState<ChartSeriesPick | null>(null);
 
 	if (!MARKER_SUPPORTED_TYPES.has(chartType) || series.length === 0 || categories.length === 0) {
 		return null;
 	}
 
-	const activeSeries = series[Math.min(seriesIndex, series.length - 1)];
+	// The series picked, wherever a save or an undo has it now.
+	const seriesIndex = shownChartSeries(series, picked);
+	const activeSeries = series[seriesIndex];
 	const pointFor = (idx: number) => activeSeries.dataPoints?.find((p) => p.idx === idx);
 
 	return (
@@ -62,8 +66,10 @@ export function ChartDataPointMarkerOptions({
 						aria-label={t('pptx.chart.series')}
 						disabled={!canEdit}
 						className='flex-1 bg-muted border border-border rounded px-1.5 py-0.5 w-full'
-						value={Math.min(seriesIndex, series.length - 1)}
-						onChange={(e) => setSeriesIndex(Number.parseInt(e.target.value, 10))}
+						value={seriesIndex}
+						onChange={(e) =>
+							setPicked(pickChartSeries(series, Number.parseInt(e.target.value, 10)))
+						}
 					>
 						{series.map((s, i) => (
 							<option key={`${s.name}-${i}`} value={i}>

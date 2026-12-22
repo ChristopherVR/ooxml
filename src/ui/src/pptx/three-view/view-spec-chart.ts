@@ -19,7 +19,11 @@ const lastByIdChart = new Map<string, { element: PptxElement; view: ThreeViewSpe
 export function chartThreeViewSpec(element: PptxElement): ThreeViewSpec | null {
 	return memoised(element, chartSpecs, lastByIdChart, () => {
 		const spec = buildChart3DSpecForElement(element);
-		return spec ? { kind: 'chart', spec } : null;
+		if (!spec || element.type !== 'chart') {
+			return null;
+		}
+		const seriesIndexes = element.chartData?.series.map(({ idx }) => idx) ?? [];
+		return { kind: 'chart', spec, seriesIndexes };
 	});
 }
 

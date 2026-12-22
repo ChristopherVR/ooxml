@@ -8,6 +8,7 @@ import {
 	CHART_PART_SELECTED_CLASS,
 	chartPartToAttrs,
 	findChartPartTarget,
+	findCurrentChartPart,
 	isSameChartPart,
 	resolveRevealedChartData,
 	withChartTitle,
@@ -110,6 +111,18 @@ describe('data-mark hit-testing attributes', () => {
 		expect(
 			isSameChartPart(part, { role: 'dataPoint', seriesIndex: 0, pointIndex: 1 }),
 		).toBeTruthy();
+	});
+
+	it('finds a mark drawn before a save reordered the series', () => {
+		const element = makeChartElement();
+		element.chartData!.series.forEach((series, idx) => (series.idx = idx));
+		const root = renderMarks(element);
+		const bar = root.querySelector("[data-chart-series='0'][data-chart-point='1']");
+		element.chartData!.series.reverse();
+		expect(findCurrentChartPart(bar, element.chartData)).toMatchObject({
+			seriesIndex: 1,
+			pointIndex: 1,
+		});
 	});
 
 	it('resolves null for untagged targets (chart background)', () => {

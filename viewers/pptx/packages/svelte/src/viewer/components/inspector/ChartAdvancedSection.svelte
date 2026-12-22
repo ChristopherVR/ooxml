@@ -8,8 +8,16 @@
 	 * types where PowerPoint would discard the setting) instead of the
 	 * hard-coded English option lists this file used to carry.
 	 */
-	import type { PptxChartData, PptxChartMarkerSymbol, PptxChartSeries, PptxChartType } from 'pptx-viewer-core';
-	import { CHART_MARKER_SYMBOL_LABEL_KEYS, CHART_TYPE_LABEL_KEYS, schemaLabel } from 'ooxml-ui/pptx';
+	import type { PptxChartData, PptxChartDataPoint, PptxChartMarkerSymbol, PptxChartSeries, PptxChartType } from 'pptx-viewer-core';
+	import {
+		CHART_MARKER_SYMBOL_LABEL_KEYS,
+		CHART_TYPE_LABEL_KEYS,
+		movedChartSeries,
+		pickChartSeries,
+		schemaLabel,
+		shownChartSeries,
+	} from 'ooxml-ui/pptx';
+	import type { ChartSeriesPick } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -40,52 +48,86 @@
 		'dot',
 	];
 	// eslint-disable-next-line prefer-const
-	let pointSeries = $state(0);
-	const activeSeries = $derived(data.series[Math.min(pointSeries, data.series.length - 1)]);
+	let picked = $state.raw<ChartSeriesPick | null>(null);
+	/** The series this panel lists; a save may reorder the model's before it renders again. */
+	const shown = $derived(data.series);
+	/** The series picked, wherever a save or an undo has it now. */
+	const pointSeries = $derived(shownChartSeries(shown, picked));
+	const activeSeries = $derived(shown[pointSeries]);
 
-	function seriesPatch(index: number, next: Partial<PptxChartSeries>): void {
-		onpatch({ series: data.series.map((series, i) => i === index ? { ...series, ...next } : series) });
+	/** Edits the series shown at `index` where the model has it now; dropped once it is gone. */
+	function editSeries(
+		index: number,
+		edit: (series: PptxChartSeries) => Partial<PptxChartSeries>,
+	): void {
+		const at = movedChartSeries(shown, index, data.series);
+		if (at !== undefined) {
+			onpatch({
+				series: data.series.map((series, i) => (i === at ? { ...series, ...edit(series) } : series)),
+			});
+		}
 	}
 
-	function pointPatch(index: number, pointIndex: number, next: Record<string, unknown>): void {
-		const series = data.series[index];
-		const points = [...(series.dataPoints ?? [])];
-		const existing = points.find((point) => point.idx === pointIndex);
-		const patched = { idx: pointIndex, ...existing, ...next };
-		seriesPatch(index, { dataPoints: existing ? points.map((point) => point.idx === pointIndex ? patched : point) : [...points, patched] });
+	function seriesPatch(index: number, next: Partial<PptxChartSeries>): void {
+		editSeries(index, () => next);
+	}
+
+	function pointPatch(
+		index: number,
+		pointIndex: number,
+		next: (point: PptxChartDataPoint | undefined) => Partial<PptxChartDataPoint>,
+	): void {
+		editSeries(index, (series) => {
+			const points = series.dataPoints ?? [];
+			const existing = points.find((point) => point.idx === pointIndex);
+			const patched = { idx: pointIndex, ...existing, ...next(existing) };
+			return {
+				dataPoints: existing
+					? points.map((point) => (point.idx === pointIndex ? patched : point))
+					: [...points, patched],
+			};
+		});
 	}
 
 	function markerFillPatch(index: number, color: string): void {
-		const series = data.series[index];
-		seriesPatch(index, { marker: { ...series.marker!, spPr: { ...series.marker!.spPr, fillColor: color } } });
+		editSeries(index, (series) => ({
+			marker: { ...series.marker!, spPr: { ...series.marker!.spPr, fillColor: color } },
+		}));
 		editor.recordRecentColor(color);
 	}
 
 	function pointFillPatch(index: number, pointIndex: number, color: string): void {
-		const point = data.series[index].dataPoints?.find((p) => p.idx === pointIndex);
-		pointPatch(index, pointIndex, { spPr: { ...point?.spPr, fillColor: color } });
+		pointPatch(index, pointIndex, (point) => ({ spPr: { ...point?.spPr, fillColor: color } }));
 		editor.recordRecentColor(color);
 	}
 
 	function labelPatch(index: number, pointIndex: number, text: string): void {
-		const series = data.series[index];
-		const labels = [...(series.dataLabels ?? [])];
-		const existing = labels.find((label) => label.idx === pointIndex);
-		const next = text ? { idx: pointIndex, ...existing, text } : null;
-		seriesPatch(index, { dataLabels: next ? (existing ? labels.map((label) => label.idx === pointIndex ? next : label) : [...labels, next]) : labels.filter((label) => label.idx !== pointIndex) });
+		editSeries(index, (series) => {
+			const labels = series.dataLabels ?? [];
+			const existing = labels.find((label) => label.idx === pointIndex);
+			if (!text) {
+				return { dataLabels: labels.filter((label) => label.idx !== pointIndex) };
+			}
+			const next = { idx: pointIndex, ...existing, text };
+			return {
+				dataLabels: existing
+					? labels.map((label) => (label.idx === pointIndex ? next : label))
+					: [...labels, next],
+			};
+		});
 	}
 </script>
 
 <details><summary>{t('pptx.chart.seriesOptions')}</summary>
-	{#each data.series as series, index}<fieldset><legend>{series.name}</legend>
+	{#each shown as series, index}<fieldset><legend>{series.name}</legend>
 		<label>{t('pptx.chart.seriesType')}<pptx-ui-select aria-label={t('pptx.chart.seriesType')} value={series.seriesChartType ?? ''} onchange={(event) => seriesPatch(index, { seriesChartType: (event.currentTarget.value || undefined) as PptxChartType | undefined })}><option value="">{t('pptx.chart.comboDefault')}</option>{#each seriesChartTypes as type}<option value={type}>{schemaLabel(CHART_TYPE_LABEL_KEYS, type, t)}</option>{/each}</pptx-ui-select></label>
 		<div class="grid"><label>{t('pptx.chart.marker')}<pptx-ui-select aria-label={t('pptx.chart.marker')} value={series.marker?.symbol ?? ''} onchange={(event) => seriesPatch(index, { marker: event.currentTarget.value ? { ...series.marker, symbol: event.currentTarget.value as NonNullable<PptxChartSeries['marker']>['symbol'] } : undefined })}><option value="">{t('pptx.chart.markerNone')}</option>{#each markerSymbols as marker}<option value={marker}>{schemaLabel(CHART_MARKER_SYMBOL_LABEL_KEYS, marker, t)}</option>{/each}</pptx-ui-select></label>{#if series.marker}<label>{t('pptx.chart.markerSize')}<input type="number" min="2" max="72" value={series.marker.size ?? 6} onchange={(event) => seriesPatch(index, { marker: { ...series.marker!, size: Number(event.currentTarget.value) } })} /></label><label>{t('pptx.chart.markerFill')}<input type="color" value={series.marker.spPr?.fillColor ?? series.color ?? '#4472c4'} onchange={(event) => markerFillPatch(index, event.currentTarget.value)} /></label>{/if}</div>
 	</fieldset>{/each}
 </details>
 
 {#if data.categories.length && data.series.length}<details><summary>{t('pptx.chart.dataPoints')}</summary>
-	{#if data.series.length > 1}<label>{t('pptx.chart.series')}<pptx-ui-select aria-label={t('pptx.chart.series')} value={pointSeries} onchange={(event) => pointSeries = Number(event.currentTarget.value)}>{#each data.series as series, index}<option value={index}>{series.name}</option>{/each}</pptx-ui-select></label>{/if}
-	{#each data.categories as category, index}{#if activeSeries}<div class="point"><span title={category}>{category}</span><input aria-label={t('pptx.chart.pointLabelOverride')} placeholder={t('pptx.chart.pointLabelOverride')} value={activeSeries.dataLabels?.find((label)=>label.idx===index)?.text ?? ''} onchange={(event) => labelPatch(pointSeries,index,event.currentTarget.value)} /><input type="color" aria-label={t('pptx.chart.pointFill')} value={activeSeries.dataPoints?.find((point)=>point.idx===index)?.spPr?.fillColor ?? activeSeries.color ?? '#4472c4'} onchange={(event) => pointFillPatch(pointSeries, index, event.currentTarget.value)} />{#if ['pie','doughnut'].includes(data.chartType)}<input type="number" min="0" max="100" aria-label={t('pptx.chart.pointExplosion')} value={activeSeries.dataPoints?.find((point)=>point.idx===index)?.explosion ?? 0} onchange={(event) => pointPatch(pointSeries,index,{explosion:Number(event.currentTarget.value)})} />{/if}</div>{/if}{/each}
+	{#if data.series.length > 1}<label>{t('pptx.chart.series')}<pptx-ui-select aria-label={t('pptx.chart.series')} value={pointSeries} onchange={(event) => picked = pickChartSeries(shown, Number(event.currentTarget.value))}>{#each shown as series, index}<option value={index}>{series.name}</option>{/each}</pptx-ui-select></label>{/if}
+	{#each data.categories as category, index}{#if activeSeries}<div class="point"><span title={category}>{category}</span><input aria-label={t('pptx.chart.pointLabelOverride')} placeholder={t('pptx.chart.pointLabelOverride')} value={activeSeries.dataLabels?.find((label)=>label.idx===index)?.text ?? ''} onchange={(event) => labelPatch(pointSeries,index,event.currentTarget.value)} /><input type="color" aria-label={t('pptx.chart.pointFill')} value={activeSeries.dataPoints?.find((point)=>point.idx===index)?.spPr?.fillColor ?? activeSeries.color ?? '#4472c4'} onchange={(event) => pointFillPatch(pointSeries, index, event.currentTarget.value)} />{#if ['pie','doughnut'].includes(data.chartType)}<input type="number" min="0" max="100" aria-label={t('pptx.chart.pointExplosion')} value={activeSeries.dataPoints?.find((point)=>point.idx===index)?.explosion ?? 0} onchange={(event) => pointPatch(pointSeries, index, () => ({ explosion: Number(event.currentTarget.value) }))} />{/if}</div>{/if}{/each}
 </details>{/if}
 
 <style>details{margin-top:8px;border-top:1px solid var(--pptx-border, var(--office-border, #d1d5db));padding-top:7px}summary{cursor:pointer;font-weight:600}fieldset{display:grid;gap:6px;margin:6px 0;padding:6px;border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:6px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}label{display:grid;gap:3px;color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));font-size:10px}input,select{min-width:0;height:25px;border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:5px;background:var(--pptx-background, var(--office-background, #ffffff));color:inherit}.point{display:grid;grid-template-columns:1fr 70px 32px 48px;gap:4px;align-items:center;margin-top:5px}.point span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style>

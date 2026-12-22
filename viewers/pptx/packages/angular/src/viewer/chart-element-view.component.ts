@@ -35,7 +35,7 @@ import {
 	buildChartMarkDragGeometry,
 	chartFormatTargetFromEvent,
 	currentChartPart,
-	findChartPartTarget,
+	findCurrentChartPart,
 	pickChartPart,
 	resolveChartThreeViewSpec,
 	resolveRevealedChartData,
@@ -156,11 +156,6 @@ export class ChartElementViewComponent {
 		chartCanEditParts(this.editable(), this.isSelected(), this.editor !== null, this.element()),
 	);
 
-	/** VM of the COMMITTED data: drag geometry must not rescale mid-drag. */
-	private readonly viewModel = computed(() =>
-		this.canEdit() ? buildChartViewModel(this.element()) : null,
-	);
-
 	/**
 	 * The element to render: committed data, or the local drag preview, with its
 	 * data trimmed to the stages revealed at the current staged-build progress (the
@@ -275,7 +270,7 @@ export class ChartElementViewComponent {
 			return;
 		}
 		this.formatPane?.setTarget(this.element(), this.formatTargetOf(event));
-		const part = findChartPartTarget(event.target);
+		const part = findCurrentChartPart(event.target, this.chartData());
 		if (!part) {
 			return;
 		}
@@ -285,10 +280,12 @@ export class ChartElementViewComponent {
 			part: pickChartPart(this.chartData(), part),
 		});
 		const chartData = this.chartData();
-		const vm = this.viewModel();
-		if (!chartData || !vm) {
+		if (!chartData) {
 			return;
 		}
+		// Built at the press from the committed data: a save may have reordered its series since the
+		// last render, and drag geometry must not rescale mid-drag.
+		const vm = buildChartViewModel(this.element());
 		let captured = false;
 		// Pie/doughnut/radar/stacked marks: try the angle/radial/segment drag first.
 		const chartKind = resolveChartKind(chartData.chartType ?? 'bar');

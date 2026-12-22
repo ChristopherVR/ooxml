@@ -14,7 +14,7 @@ import {
 	chartFormatTargetFromEvent,
 	currentChartPart,
 	ensureChartInteractionStyles,
-	findChartPartTarget,
+	findCurrentChartPart,
 	formatAxisValue,
 	pickChartPart,
 	resolveChartKind,
@@ -237,7 +237,7 @@ export function attachChartEditing(
 	container.addEventListener('pointerdown', (event: PointerEvent) => {
 		// Every press on the selected chart retargets Current Selection and the pane.
 		requestFormat(event, false);
-		const part = findChartPartTarget(event.target);
+		const part = findCurrentChartPart(event.target, chart.chartData);
 		if (!part || !chart.chartData) {
 			return;
 		}

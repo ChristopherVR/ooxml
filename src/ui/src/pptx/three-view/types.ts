@@ -117,7 +117,12 @@ export type ThreeViewSceneFactory<Spec> = (
 
 /** Everything `<pptx-three-view>` can show; `kind` picks the lazily-loaded scene module. */
 export type ThreeViewSpec =
-	| { kind: 'chart'; spec: import('../render/chart-3d-spec').Chart3DSpec }
+	| {
+			kind: 'chart';
+			spec: import('../render/chart-3d-spec').Chart3DSpec;
+			/** `c:idx` of each series when the spec was built: a save may move them under the scene. */
+			seriesIndexes?: readonly (number | undefined)[];
+	  }
 	| { kind: 'smartart'; spec: import('../render/smartart-3d-types').SmartArt3DModel };
 
 /** Lifecycle state the element reflects on its `data-state` attribute. */

@@ -15,10 +15,11 @@ import type { PptxChartData, PptxChartFormatTargetKey, PptxElement } from 'ooxml
 
 import { findChartPartElementInEvent } from '../chart-event-target';
 import type { ChartPathEvent } from '../chart-event-target';
-import { CHART_PART_ATTR, CHART_PART_SERIES_ATTR } from '../chart-interaction';
+import { CHART_PART_ATTR, chartPartFromElement } from '../chart-interaction';
 import { computeChartLegendLayout } from '../chart-legend-layout';
 import { buildChartViewModel } from '../chart-view-model-build';
 import type { ChartViewModel, SvgLine, SvgText } from '../chart-view-model';
+import { currentChartPart } from './chart-series-selection';
 import { chartAxisIndex, chartPlotBounds, chartTextBox } from './chart-format-geometry';
 
 export { chartAxisIndex, chartPlotBounds, chartTextBox } from './chart-format-geometry';
@@ -187,9 +188,10 @@ export function chartFormatTargetFromEvent(
 		return 'title';
 	}
 	if (role === 'dataPoint' || role === 'series') {
-		const series = Number(part?.getAttribute(CHART_PART_SERIES_ATTR));
-		if (Number.isInteger(series) && element.chartData.series[series]) {
-			return `series:${series}`;
+		// The picture may show the series where they were before a save moved them.
+		const mark = currentChartPart(element.chartData, chartPartFromElement(part));
+		if (mark && element.chartData.series[mark.seriesIndex]) {
+			return `series:${mark.seriesIndex}`;
 		}
 	}
 	const svg = findChartSvg(host);

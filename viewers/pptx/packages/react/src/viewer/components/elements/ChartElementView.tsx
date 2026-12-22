@@ -12,19 +12,11 @@ import {
 } from 'ooxml-ui/pptx';
 import type { ElementAnimationState } from 'ooxml-ui/pptx';
 import type { ChartPptxElement, PptxElement } from 'pptx-viewer-core';
-import React, {
-	useContext,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-	useSyncExternalStore,
-} from 'react';
+import React, { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { useTranslation } from '../../i18n/use-translation';
 import { renderChartElement } from '../../utils';
 import { formatAxisValue } from '../../utils/chart-helpers';
-import { buildReactChartViewModel } from '../../utils/chart-view-model-render';
 import { useChartFormatContext } from '../chart-format-context';
 import { useChartPartSelection } from '../chart-part-selection';
 import { Rendering3DFlagsContext } from './rendering-3d-flags-context';
@@ -87,23 +79,11 @@ export function ChartElementView({
 	// rebuild once one lands, the same "state flips once the async decode
 	// resolves" shape `ColorChangedImage`/`use-color-change-image.ts` already
 	// use for `applyColorChange`.
-	const barFacePictureSampleVersion = useSyncExternalStore(
+	useSyncExternalStore(
 		subscribeBarFacePicturePixelSamples,
 		getBarFacePicturePixelSampleVersion,
 		getBarFacePicturePixelSampleVersion,
 	);
-
-	// The drag context comes from the committed data, captured at drag start, so
-	// axis ranges do not rescale under the pointer mid-drag.
-	const viewModel = useMemo(() => {
-		// Referenced (not used) purely so this memo invalidates once a bar3D
-		// face-picture colour sample resolves: `buildReactChartViewModel`
-		// consults the shared sample cache internally, which this hook has no
-		// other way to depend on.
-		void barFacePictureSampleVersion;
-		return canEdit ? buildReactChartViewModel(element) : null;
-		// oxlint-disable-next-line react/memo-dependencies -- see comment above
-	}, [canEdit, element, barFacePictureSampleVersion]);
 
 	useEffect(ensureChartInteractionStyles, []);
 
@@ -145,7 +125,6 @@ export function ChartElementView({
 		element,
 		canEdit,
 		onUpdateElement,
-		viewModel,
 		wrapperRef,
 		setSelection,
 	});

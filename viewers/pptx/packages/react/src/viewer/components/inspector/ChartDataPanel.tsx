@@ -4,6 +4,7 @@ import {
 	collapseChartTitleRunsForEdit,
 	currentChartPart,
 	hideChartSeries,
+	movedChartSeries,
 	patchChartData,
 	restoreFilteredSeries,
 	seriesSecondaryAxisPatch,
@@ -145,14 +146,22 @@ export function ChartDataPanel({ selectedElement, canEdit, onUpdateElement }: Ch
 		[chartData, updateChartData],
 	);
 
+	// A save may reorder the series in place before this panel renders again, so every series edit
+	// finds the series shown at `index` in the model as it is now, or is dropped with it.
+	const livePosition = useCallback(
+		(index: number) => (series ? movedChartSeries(series, index, chartData?.series) : undefined),
+		[chartData, series],
+	);
+
 	const toggleSecondaryAxis = useCallback(
 		(seriesIndex: number, useSecondary: boolean) => {
-			if (!chartData) {
+			const at = livePosition(seriesIndex);
+			if (!chartData || at === undefined) {
 				return;
 			}
-			updateChartData(seriesSecondaryAxisPatch(chartData, seriesIndex, useSecondary));
+			updateChartData(seriesSecondaryAxisPatch(chartData, at, useSecondary));
 		},
-		[chartData, updateChartData],
+		[chartData, livePosition, updateChartData],
 	);
 
 	const updateAxis = useCallback(
@@ -172,41 +181,33 @@ export function ChartDataPanel({ selectedElement, canEdit, onUpdateElement }: Ch
 		[chartData, updateChartData],
 	);
 
-	const updateSeries = useCallback(
-		(index: number, patch: Partial<PptxChartSeries>) => {
-			if (!series) {
+	const editSeries = useCallback(
+		(index: number, edit: (shown: PptxChartSeries) => PptxChartSeries) => {
+			const at = livePosition(index);
+			if (!chartData || at === undefined) {
 				return;
 			}
-			const updated = series.map((s, i) => (i === index ? { ...s, ...patch } : s));
-			updateChartData({ series: updated });
+			updateChartData({ series: chartData.series.map((s, i) => (i === at ? edit(s) : s)) });
 		},
-		[series, updateChartData],
+		[chartData, livePosition, updateChartData],
+	);
+
+	const updateSeries = useCallback(
+		(index: number, patch: Partial<PptxChartSeries>) =>
+			editSeries(index, (s) => ({ ...s, ...patch })),
+		[editSeries],
 	);
 
 	const setSeriesTrendline = useCallback(
-		(index: number, trendline: PptxChartTrendline | null) => {
-			if (!series) {
-				return;
-			}
-			const updated = series.map((s, i) =>
-				i === index ? { ...s, trendlines: trendline ? [trendline] : [] } : s,
-			);
-			updateChartData({ series: updated });
-		},
-		[series, updateChartData],
+		(index: number, trendline: PptxChartTrendline | null) =>
+			updateSeries(index, { trendlines: trendline ? [trendline] : [] }),
+		[updateSeries],
 	);
 
 	const setSeriesErrorBars = useCallback(
-		(index: number, errBars: PptxChartErrBars | null) => {
-			if (!series) {
-				return;
-			}
-			const updated = series.map((s, i) =>
-				i === index ? { ...s, errBars: errBars ? [errBars] : [] } : s,
-			);
-			updateChartData({ series: updated });
-		},
-		[series, updateChartData],
+		(index: number, errBars: PptxChartErrBars | null) =>
+			updateSeries(index, { errBars: errBars ? [errBars] : [] }),
+		[updateSeries],
 	);
 
 	// ── Chart series colour (delimited block; keep merge-friendly) ──
@@ -220,12 +221,13 @@ export function ChartDataPanel({ selectedElement, canEdit, onUpdateElement }: Ch
 	// ── PowerPoint "Chart Filters" show/hide + "Value From Cells" cache edit ──
 	const hideSeries = useCallback(
 		(seriesIndex: number) => {
-			const next = chartData && hideChartSeries(chartData, seriesIndex);
+			const at = livePosition(seriesIndex);
+			const next = chartData && at !== undefined && hideChartSeries(chartData, at);
 			if (next) {
 				replaceChartData(next);
 			}
 		},
-		[chartData, replaceChartData],
+		[chartData, livePosition, replaceChartData],
 	);
 
 	const restoreSeries = useCallback(
@@ -239,16 +241,9 @@ export function ChartDataPanel({ selectedElement, canEdit, onUpdateElement }: Ch
 	);
 
 	const setLabelsRangeCache = useCallback(
-		(seriesIndex: number, pointIndex: number, text: string) => {
-			if (!series) {
-				return;
-			}
-			const updated = series.map((s, i) =>
-				i === seriesIndex ? setDataLabelsRangeCache(s, pointIndex, text) : s,
-			);
-			updateChartData({ series: updated });
-		},
-		[series, updateChartData],
+		(seriesIndex: number, pointIndex: number, text: string) =>
+			editSeries(seriesIndex, (s) => setDataLabelsRangeCache(s, pointIndex, text)),
+		[editSeries],
 	);
 
 	// ── SDK-op helpers (clone, mutate via core op, emit) ────────
@@ -267,6 +262,17 @@ export function ChartDataPanel({ selectedElement, canEdit, onUpdateElement }: Ch
 			replaceChartData(clone.chartData!);
 		},
 		[chartData, selectedElement, replaceChartData],
+	);
+
+	/** {@link applyChartOp} on the series shown at `index`, where the model has it now. */
+	const applySeriesOp = useCallback(
+		(index: number, mutate: (el: ChartPptxElement, at: number) => void) => {
+			const at = livePosition(index);
+			if (at !== undefined) {
+				applyChartOp((el) => mutate(el, at));
+			}
+		},
+		[applyChartOp, livePosition],
 	);
 
 	const setAxisLogScale = useCallback(
@@ -301,26 +307,28 @@ export function ChartDataPanel({ selectedElement, canEdit, onUpdateElement }: Ch
 		(
 			index: number,
 			marker: { symbol?: PptxChartMarkerSymbol; size?: number; fillColor?: string } | null,
-		) => applyChartOp((el) => setChartSeriesMarker(el, index, marker)),
-		[applyChartOp],
+		) => applySeriesOp(index, (el, at) => setChartSeriesMarker(el, at, marker)),
+		[applySeriesOp],
 	);
 
 	const setSeriesType = useCallback(
 		(index: number, seriesType: PptxChartType | null) =>
-			applyChartOp((el) => setChartSeriesChartType(el, index, seriesType)),
-		[applyChartOp],
+			applySeriesOp(index, (el, at) => setChartSeriesChartType(el, at, seriesType)),
+		[applySeriesOp],
 	);
 
 	const setPointFill = useCallback(
 		(seriesIndex: number, pointIndex: number, color: string | null) =>
-			applyChartOp((el) => setChartDataPointFill(el, seriesIndex, pointIndex, color)),
-		[applyChartOp],
+			applySeriesOp(seriesIndex, (el, at) => setChartDataPointFill(el, at, pointIndex, color)),
+		[applySeriesOp],
 	);
 
 	const setPointExplosion = useCallback(
 		(seriesIndex: number, pointIndex: number, explosion: number | null) =>
-			applyChartOp((el) => setChartDataPointExplosion(el, seriesIndex, pointIndex, explosion)),
-		[applyChartOp],
+			applySeriesOp(seriesIndex, (el, at) =>
+				setChartDataPointExplosion(el, at, pointIndex, explosion),
+			),
+		[applySeriesOp],
 	);
 
 	const setPointMarker = useCallback(
@@ -328,16 +336,17 @@ export function ChartDataPanel({ selectedElement, canEdit, onUpdateElement }: Ch
 			seriesIndex: number,
 			pointIndex: number,
 			marker: { symbol?: PptxChartMarkerSymbol; size?: number; fillColor?: string } | null,
-		) => applyChartOp((el) => setChartDataPointMarker(el, seriesIndex, pointIndex, marker)),
-		[applyChartOp],
+		) =>
+			applySeriesOp(seriesIndex, (el, at) => setChartDataPointMarker(el, at, pointIndex, marker)),
+		[applySeriesOp],
 	);
 
 	const setPointLabel = useCallback(
 		(seriesIndex: number, pointIndex: number, text: string | null) =>
-			applyChartOp((el) =>
-				setChartDataPointLabel(el, seriesIndex, pointIndex, text !== null ? { text } : null),
+			applySeriesOp(seriesIndex, (el, at) =>
+				setChartDataPointLabel(el, at, pointIndex, text !== null ? { text } : null),
 			),
-		[applyChartOp],
+		[applySeriesOp],
 	);
 
 	// ── Render ──────────────────────────────────────────────────

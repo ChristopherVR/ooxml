@@ -70,6 +70,14 @@ describe('chartFormatTargetFromEvent', () => {
 			const title = host.querySelector('text')!;
 			const at = (target: Element) => ({ target, clientX: 0, clientY: 0 });
 			expect(chartFormatTargetFromEvent(at(mark), host, chartElement())).toBe('series:1');
+			// Drawn before a save swapped the series.
+			const moved = chartElement();
+			moved.chartData!.series.forEach((series, at) => (series.idx = at));
+			moved.chartData!.series.reverse();
+			mark.setAttribute('data-chart-series-idx', '1');
+			expect(chartFormatTargetFromEvent(at(mark), host, moved)).toBe(
+				`series:${moved.chartData!.series.findIndex(({ idx }) => idx === 1)}`,
+			);
 			expect(chartFormatTargetFromEvent(at(title), host, chartElement())).toBe('title');
 			expect(chartFormatTargetFromEvent(at(host), host, null)).toBe('chartArea');
 		} finally {

@@ -2,9 +2,13 @@ import {
 	CHART_AXIS_TYPE_LABEL_KEYS,
 	isSeriesUsingSecondaryAxis,
 	resolveSecondaryAxisId,
+	movedChartSeries,
+	pickChartSeries,
 	schemaLabel,
+	shownChartSeries,
 	upsertDataPoint,
 } from 'ooxml-ui/pptx';
+import type { ChartSeriesPick } from 'ooxml-ui/pptx';
 import type {
 	PptxChartAxisFormatting,
 	PptxChartData,
@@ -12,6 +16,7 @@ import type {
 	PptxChartErrBarDir,
 	PptxChartErrBarType,
 	PptxChartMarkerSymbol,
+	PptxChartSeries,
 	PptxChartType,
 } from 'pptx-viewer-core';
 
@@ -92,9 +97,14 @@ export function createChartExhaustiveSection(
 	);
 	let current: PptxChartData | undefined;
 	const seriesIndex = () => Math.max(0, series.control.selectedIndex);
+	let picked: ChartSeriesPick | undefined;
+	/** The series the picker lists: a save may reorder the model's before the next `sync`. */
+	let shown: readonly PptxChartSeries[] = [];
+	const livePosition = (): number => movedChartSeries(shown, seriesIndex(), current?.series) ?? -1;
 	const axisIndex = () => Math.max(0, axis.control.selectedIndex);
 	const commitSeries = (): void => {
-		const item = current?.series[seriesIndex()];
+		const at = livePosition();
+		const item = current?.series[at];
 		if (!current || !item) {
 			return;
 		}
@@ -106,7 +116,7 @@ export function createChartExhaustiveSection(
 		// per-point edit to whichever override happened to be first.
 		const pointIdx = pointPicker.selected();
 		const point = item.dataPoints?.find(({ idx }) => idx === pointIdx);
-		next[seriesIndex()] = {
+		next[at] = {
 			...item,
 			seriesChartType: comboType.control.value as PptxChartType,
 			axisId: resolveSecondaryAxisId(current, secondaryAxis.control.checked),
@@ -207,7 +217,10 @@ export function createChartExhaustiveSection(
 	for (const field of axisFields) {
 		field.control.addEventListener('change', commitAxis);
 	}
-	series.control.addEventListener('change', () => current && sync(current));
+	series.control.addEventListener('change', () => {
+		picked = pickChartSeries(shown, seriesIndex());
+		if (current) sync(current);
+	});
 	axis.control.addEventListener('change', () => current && sync(current));
 	// Picking a different point re-reads its override rather than committing, so
 	// the values still on screen for the previous point are not copied across.
@@ -219,6 +232,8 @@ export function createChartExhaustiveSection(
 			series.control,
 			data.series.map((item, index) => [String(index), item.name]),
 		);
+		shown = data.series;
+		series.control.value = String(shownChartSeries(shown, picked));
 		setOptions(
 			doc,
 			axis.control,

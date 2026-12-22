@@ -13,7 +13,14 @@
 	 * dropping an emptied one) cannot drift between bindings.
 	 */
 	import type { ChartPptxElement, PptxChartMarkerSymbol } from 'pptx-viewer-core';
-	import { MARKER_SUPPORTED_TYPES, MARKER_SYMBOL_OPTIONS } from 'ooxml-ui/pptx';
+	import {
+		MARKER_SUPPORTED_TYPES,
+		MARKER_SYMBOL_OPTIONS,
+		movedChartSeries,
+		pickChartSeries,
+		shownChartSeries,
+	} from 'ooxml-ui/pptx';
+	import type { ChartSeriesPick } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -43,7 +50,7 @@
 	const t = useTranslator();
 
 	// eslint-disable-next-line prefer-const
-	let chosen = $state(0);
+	let chosen = $state.raw<ChartSeriesPick | null>(null);
 
 	const series = $derived(element.chartData?.series ?? []);
 	const categories = $derived(element.chartData?.categories ?? []);
@@ -53,11 +60,19 @@
 			series.length > 0 &&
 			categories.length > 0,
 	);
-	/** Clamp the picker: removing a series must not strand the index past the end. */
-	const active = $derived(Math.min(chosen, Math.max(0, series.length - 1)));
+	/** The series picked, wherever a save or an undo has it now. */
+	const active = $derived(shownChartSeries(series, chosen));
 	// Concrete symbols only; the '' sentinel means "series default", which is
 	// what clearing the override already expresses.
 	const symbols = MARKER_SYMBOL_OPTIONS.filter((option) => option.value !== '');
+
+	/** Edits the shown series where the model has it now: a save may have moved it. */
+	function setMarker(pointIndex: number, marker: PointMarkerEdit | null): void {
+		const at = movedChartSeries(series, active, element.chartData?.series);
+		if (at !== undefined) {
+			onsetpointmarker(at, pointIndex, marker);
+		}
+	}
 
 	function markerAt(pointIndex: number) {
 		return series[active]?.dataPoints?.find((point) => point.idx === pointIndex)?.marker;
@@ -71,7 +86,7 @@
 		{#if series.length > 1}
 			<label class="picker">
 				{t('pptx.chart.series')}
-				<pptx-ui-select aria-label={t('pptx.chart.series')} disabled={!canEdit} value={chosen} onchange={(event) => chosen = Number(event.currentTarget.value)}>
+				<pptx-ui-select aria-label={t('pptx.chart.series')} disabled={!canEdit} value={active} onchange={(event) => chosen = pickChartSeries(series, Number(event.currentTarget.value))}>
 					{#each series as item, index (index)}
 						<option value={index}>{item.name}</option>
 					{/each}
@@ -88,8 +103,7 @@
 						disabled={!canEdit}
 						checked={marker !== undefined}
 						onchange={(event) =>
-							onsetpointmarker(
-								active,
+							setMarker(
 								index,
 								event.currentTarget.checked ? { symbol: 'circle' } : null,
 							)}
@@ -103,7 +117,7 @@
 						disabled={!canEdit}
 						value={marker.symbol}
 						onchange={(event) =>
-							onsetpointmarker(active, index, {
+							setMarker(index, {
 								symbol: event.currentTarget.value as PptxChartMarkerSymbol,
 							})}
 					>
@@ -121,7 +135,7 @@
 						value={marker.size ?? ''}
 						onchange={(event) => {
 							const num = Number.parseInt(event.currentTarget.value, 10);
-							onsetpointmarker(active, index, {
+							setMarker(index, {
 								size: Number.isFinite(num) ? num : undefined,
 							});
 						}}
@@ -132,7 +146,7 @@
 						title={t('pptx.chart.markerFill')}
 						value={marker.spPr?.fillColor ?? '#4472c4'}
 						onchange={(event) => {
-							onsetpointmarker(active, index, { fillColor: event.currentTarget.value });
+							setMarker(index, { fillColor: event.currentTarget.value });
 							editor.recordRecentColor(event.currentTarget.value);
 						}}
 					/>

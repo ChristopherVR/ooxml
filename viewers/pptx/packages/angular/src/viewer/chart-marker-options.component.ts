@@ -21,7 +21,7 @@ import {
 	CUSTOM_ELEMENTS_SCHEMA,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { MARKER_SUPPORTED_TYPES, MARKER_SYMBOL_OPTIONS } from 'ooxml-ui/pptx';
+import { MARKER_SUPPORTED_TYPES, MARKER_SYMBOL_OPTIONS, movedChartSeries } from 'ooxml-ui/pptx';
 import type {
 	ChartPptxElement,
 	PptxChartMarkerSymbol,
@@ -132,20 +132,12 @@ export class ChartMarkerOptionsComponent {
 		if (value === null) {
 			return;
 		}
-		this.elementChange.emit(
-			setSeriesMarker(
-				this.element(),
-				index,
-				value === '' ? null : { symbol: value as PptxChartMarkerSymbol },
-			),
-		);
+		this.emit(index, value === '' ? null : { symbol: value as PptxChartMarkerSymbol });
 	}
 
 	protected onSize(index: number, event: Event): void {
 		const num = numFromEvent(event);
-		this.elementChange.emit(
-			setSeriesMarker(this.element(), index, { size: typeof num === 'number' ? num : undefined }),
-		);
+		this.emit(index, { size: typeof num === 'number' ? num : undefined });
 	}
 
 	protected onFill(index: number, event: Event): void {
@@ -153,6 +145,14 @@ export class ChartMarkerOptionsComponent {
 		if (value === null) {
 			return;
 		}
-		this.elementChange.emit(setSeriesMarker(this.element(), index, { fillColor: value }));
+		this.emit(index, { fillColor: value });
+	}
+
+	/** Edits the series shown at `index` where the model has it now: a save may have moved it. */
+	private emit(index: number, marker: Parameters<typeof setSeriesMarker>[2]): void {
+		const at = movedChartSeries(this.series(), index, this.element().chartData?.series);
+		if (at !== undefined) {
+			this.elementChange.emit(setSeriesMarker(this.element(), at, marker));
+		}
 	}
 }

@@ -259,4 +259,31 @@ describe('chart exhaustive section option wording', () => {
 		expect(axis.options[0].value).toBe('0');
 		expect(axis.options[0].textContent).toBe('pptx.chart.dateAxis');
 	});
+
+	it('edits the picked series where a save moved it, and keeps the picker on it', () => {
+		const { section, onChange } = mount();
+		const data = { ...chart() };
+		data.series = ['A', 'B', 'C'].map((name, idx) => ({ name, values: [1, 2, 3, 4], idx }));
+		section.update(data);
+		const field = (key: string) =>
+			Array.from(section.el.querySelectorAll('label'))
+				.find((label) => label.firstChild?.textContent === key)!
+				.querySelector('input,pptx-ui-select') as HTMLInputElement;
+		const picker = field('pptx.chart.series');
+		picker.value = '1';
+		picker.dispatchEvent(new Event('change'));
+		const [a, b, c] = data.series;
+		data.series = [a, c, b];
+		const fill = field('pptx.chart.markerFill');
+		fill.value = '#ff0000';
+		fill.dispatchEvent(new Event('change'));
+		const next = onChange.mock.calls.at(-1)![0] as PptxChartData;
+		expect(next.series.map(({ name, marker }) => [name, marker !== undefined])).toEqual([
+			['A', false],
+			['C', false],
+			['B', true],
+		]);
+		section.update(data);
+		expect(picker.value).toBe('2');
+	});
 });

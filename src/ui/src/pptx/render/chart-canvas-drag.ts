@@ -21,7 +21,13 @@
  */
 import type { PptxChartData } from 'ooxml-core/pptx';
 
-import { dragAnchorViewY, dragValueForPart, withChartPointValue } from './chart-interaction';
+import {
+	CHART_PART_SERIES_ATTR,
+	CHART_PART_SERIES_IDX_ATTR,
+	dragAnchorViewY,
+	dragValueForPart,
+	withChartPointValue,
+} from './chart-interaction';
 import type { ChartPartRef, ChartValueDrag, ChartViewModel } from './chart-view-model';
 
 /**
@@ -120,8 +126,17 @@ export function applyChartPartHighlight(root: Element | null, part: ChartPartRef
 		part.pointIndex !== undefined
 			? `[data-chart-point='${part.pointIndex}']`
 			: ':not([data-chart-point])';
-	const selector = `[data-chart-part='${part.role}'][data-chart-series='${part.seriesIndex}']${pointSelector}`;
-	for (const node of root.querySelectorAll(selector)) {
+	const marks = [...root.querySelectorAll(`[data-chart-part='${part.role}']${pointSelector}`)];
+	const at = marks.filter(
+		(node) => node.getAttribute(CHART_PART_SERIES_ATTR) === String(part.seriesIndex),
+	);
+	// The picture may show the series where they were before a save moved them.
+	const idx = part.seriesIdx === undefined ? undefined : String(part.seriesIdx);
+	const drawnAs = (node: Element) => node.getAttribute(CHART_PART_SERIES_IDX_ATTR);
+	const known = idx !== undefined && marks.some((node) => drawnAs(node) !== null);
+	const exact = known ? at.filter((node) => drawnAs(node) === idx) : at;
+	const shown = known && exact.length === 0 ? marks.filter((node) => drawnAs(node) === idx) : exact;
+	for (const node of shown) {
 		node.classList.add(CHART_PART_SELECTED_CLASS);
 	}
 }

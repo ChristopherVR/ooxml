@@ -95,6 +95,35 @@ describe('svelte chart on-canvas value drag', () => {
 		expect(controller.preview).toBeNull();
 	});
 
+	it('drags the series a mark was drawn for after a save reordered the model in place', () => {
+		const commit = vi.fn();
+		const { root, mark } = makeRoot();
+		mark.setAttribute('data-chart-series-idx', '4');
+		const moved = {
+			...element,
+			chartData: {
+				...element.chartData!,
+				series: [
+					{ name: 'S2', values: [1, 2, 3], idx: 5 },
+					{ name: 'S1', values: [10, 20, 30], idx: 4 },
+				],
+			},
+		} as ChartPptxElement;
+		const controller = new ChartDragController({
+			element: () => moved,
+			root: () => root,
+			commit,
+		});
+
+		press(controller, mark, 100);
+		move(180);
+		release();
+
+		const [, chartData] = commit.mock.calls[0];
+		expect(chartData.series[0].values).toStrictEqual([1, 2, 3]);
+		expect(chartData.series[1].values[0]).toBeLessThan(10);
+	});
+
 	it('treats a press with no travel as a selection, not an edit', () => {
 		const commit = vi.fn();
 		const { controller, mark } = makeController(commit);

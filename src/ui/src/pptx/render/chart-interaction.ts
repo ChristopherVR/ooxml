@@ -17,6 +17,8 @@
  */
 import type { PptxChartData } from 'ooxml-core/pptx';
 
+import { currentChartPart } from './chart-format/chart-series-selection';
+import type { ChartSeriesIndexes } from './chart-format/chart-series-selection';
 import { buildPieDragGeometry, resolvePieDragValue } from './chart-interaction-pie';
 import type { PieDragGeometry } from './chart-interaction-pie';
 import { buildRadarDragGeometry, resolveRadarDragValue } from './chart-interaction-radar';
@@ -43,6 +45,9 @@ export const CHART_PART_SERIES_ATTR = 'data-chart-series';
 /** Attribute carrying the point/category index of a tagged mark. */
 export const CHART_PART_POINT_ATTR = 'data-chart-point';
 
+/** Attribute carrying the `c:idx` of the series of a tagged mark. */
+export const CHART_PART_SERIES_IDX_ATTR = 'data-chart-series-idx';
+
 /** Attribute record for a tagged mark, spreadable onto an SVG node. */
 export function chartPartToAttrs(part: ChartPartRef): Record<string, string> {
 	const attrs: Record<string, string> = {
@@ -51,6 +56,9 @@ export function chartPartToAttrs(part: ChartPartRef): Record<string, string> {
 	};
 	if (part.pointIndex !== undefined) {
 		attrs[CHART_PART_POINT_ATTR] = String(part.pointIndex);
+	}
+	if (part.seriesIdx !== undefined) {
+		attrs[CHART_PART_SERIES_IDX_ATTR] = String(part.seriesIdx);
 	}
 	return attrs;
 }
@@ -74,15 +82,14 @@ export function chartPartFromElement(el: ChartPartElement | null): ChartPartRef 
 	if (!Number.isInteger(seriesIndex) || seriesIndex < 0) {
 		return null;
 	}
-	const pointRaw = el.getAttribute(CHART_PART_POINT_ATTR);
-	if (pointRaw === null) {
-		return { role, seriesIndex };
-	}
-	const pointIndex = Number.parseInt(pointRaw, 10);
-	if (!Number.isInteger(pointIndex) || pointIndex < 0) {
-		return { role, seriesIndex };
-	}
-	return { role, seriesIndex, pointIndex };
+	const seriesIdx = Number.parseInt(el.getAttribute(CHART_PART_SERIES_IDX_ATTR) ?? '', 10);
+	const series: ChartPartRef = {
+		role,
+		seriesIndex,
+		...(Number.isInteger(seriesIdx) ? { seriesIdx } : {}),
+	};
+	const pointIndex = Number.parseInt(el.getAttribute(CHART_PART_POINT_ATTR) ?? '', 10);
+	return Number.isInteger(pointIndex) && pointIndex >= 0 ? { ...series, pointIndex } : series;
 }
 
 /**
@@ -99,6 +106,14 @@ export function findChartPartTarget(target: unknown): ChartPartRef | null {
 		return null;
 	}
 	return chartPartFromElement((el as ChartPartElement).closest(`[${CHART_PART_ATTR}]`));
+}
+
+/** The mark under an event `target`, at the position its series has in `data` now. */
+export function findCurrentChartPart(
+	target: unknown,
+	data: ChartSeriesIndexes | undefined,
+): ChartPartRef | null {
+	return currentChartPart(data, findChartPartTarget(target));
 }
 
 /** Structural equality for (possibly null) part refs. */

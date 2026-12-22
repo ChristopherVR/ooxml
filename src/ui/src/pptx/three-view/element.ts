@@ -23,6 +23,7 @@
  */
 import { defineOnce } from '../../registry';
 import type { TextStyleAnimationDescriptor } from '../render/animation-text-style-resolve';
+import { currentChartPart, pickChartPart } from '../render/chart-format/chart-series-selection';
 import type { ChartPartRef } from '../render/chart-view-model';
 import type {
 	ThreeViewOverflow,
@@ -101,6 +102,7 @@ function createElementClass(): CustomElementConstructor {
 			// A live controller (connected, or detached for a moment within a
 			// re-render, see disconnectedCallback) takes the new spec at once.
 			void this.#controller?.setSpec(value);
+			this.#controller?.setSelectedPart(this.#scenePart());
 		}
 
 		get interactive(): boolean {
@@ -115,7 +117,7 @@ function createElementClass(): CustomElementConstructor {
 		}
 		set selectedPart(part: ChartPartRef | null) {
 			this.#selectedPart = part ?? null;
-			this.#controller?.setSelectedPart(this.#selectedPart);
+			this.#controller?.setSelectedPart(this.#scenePart());
 		}
 
 		get textStyle(): TextStyleAnimationDescriptor | undefined {
@@ -179,7 +181,7 @@ function createElementClass(): CustomElementConstructor {
 				onOverflow: (overflow) => this.#setOverflow(overflow),
 			});
 			this.#controller.setInteractive(this.interactive);
-			this.#controller.setSelectedPart(this.#selectedPart);
+			this.#controller.setSelectedPart(this.#scenePart());
 			this.#controller.setTextStyle(this.#textStyle);
 			this.#observe();
 			void this.#controller.setSpec(this.#spec);
@@ -250,11 +252,27 @@ function createElementClass(): CustomElementConstructor {
 			);
 		}
 
+		/** The series of the shown scene, as a selection reads them. */
+		#sceneSeries() {
+			const spec = this.#spec;
+			if (spec?.kind !== 'chart' || !spec.seriesIndexes) {
+				return undefined;
+			}
+			return { series: spec.seriesIndexes.map((idx) => ({ idx })) };
+		}
+
+		/** The selected part where the shown scene has it. */
+		#scenePart(): ChartPartRef | null {
+			return currentChartPart(this.#sceneSeries(), this.#selectedPart);
+		}
+
 		#dispatchSceneEvent(event: ThreeViewSceneEvent): void {
+			// A scene names a mark by the position it was built with; its index finds it later.
+			const series = this.#sceneSeries();
 			if (event.type === 'select') {
 				this.dispatchEvent(
 					new CustomEvent('pptx-three-select', {
-						detail: { part: event.part },
+						detail: { part: event.part && pickChartPart(series, event.part) },
 						bubbles: true,
 						composed: true,
 					}),
@@ -262,7 +280,11 @@ function createElementClass(): CustomElementConstructor {
 				return;
 			}
 			this.dispatchEvent(
-				new CustomEvent('pptx-three-drag', { detail: event.detail, bubbles: true, composed: true }),
+				new CustomEvent('pptx-three-drag', {
+					detail: { ...event.detail, part: pickChartPart(series, event.detail.part) },
+					bubbles: true,
+					composed: true,
+				}),
 			);
 		}
 	}

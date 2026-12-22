@@ -17,6 +17,7 @@ import {
 	dragAnchorViewY,
 	dragValueForPart,
 	findChartPartTarget,
+	findCurrentChartPart,
 	isSameChartPart,
 	resolveChartDragValue,
 	roundDragValue,
@@ -55,6 +56,16 @@ describe('chartPartToAttrs / chartPartFromElement', () => {
 		const attrs = chartPartToAttrs(part);
 		expect(attrs[CHART_PART_POINT_ATTR]).toBeUndefined();
 		expect(chartPartFromElement(fakeElement(attrs))).toStrictEqual(part);
+	});
+
+	it("round-trips the series' own index", () => {
+		const part = { role: 'dataPoint' as const, seriesIndex: 1, seriesIdx: 7, pointIndex: 0 };
+		const mark = fakeElement(chartPartToAttrs(part));
+		expect(chartPartFromElement(mark)).toStrictEqual(part);
+		// A mark drawn before a save moved its series is found where the series is now.
+		const after = { series: [{ idx: 7 }, { idx: 3 }] };
+		expect(findCurrentChartPart(mark, after)).toMatchObject({ seriesIndex: 0, pointIndex: 0 });
+		expect(findCurrentChartPart(mark, { series: [{ idx: 3 }] })).toBeNull();
 	});
 
 	it('rejects unknown roles and malformed indexes', () => {

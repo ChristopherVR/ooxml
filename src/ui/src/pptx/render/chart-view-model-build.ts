@@ -15,6 +15,7 @@ import {
 	applyChartElementFormats,
 	withElementFormatLabelBoxes,
 } from './chart-format/chart-format-render';
+import { withChartPartIndexes } from './chart-format/chart-series-selection';
 import type { ChartPptxElement, PptxChartData, PptxElement } from 'ooxml-core/pptx';
 
 import { applyChart3DDepth } from './chart-3d-depth';
@@ -52,7 +53,11 @@ import { buildRegionMapViewModel, buildWaterfallViewModel } from './chart-waterf
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function buildChartViewModel(element: PptxElement): ChartViewModel {
-	const inner = buildChartViewModelInner(element);
+	const built = buildChartViewModelInner(element);
+	const inner =
+		element.type === 'chart' && element.chartData
+			? withChartPartIndexes(built, element.chartData)
+			: built;
 	// Transparency, effects and element boxes from the Format panes / each element's c:spPr.
 	// Also strips the build-time axis-line tags, so it runs for every chart.
 	const vm =

@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { MARKER_SUPPORTED_TYPES, MARKER_SYMBOL_OPTIONS } from 'ooxml-ui/pptx';
+import {
+	MARKER_SUPPORTED_TYPES,
+	MARKER_SYMBOL_OPTIONS,
+	pickChartSeries,
+	shownChartSeries,
+} from 'ooxml-ui/pptx';
+import type { ChartSeriesPick } from 'ooxml-ui/pptx';
 import type {
 	PptxChartDataPoint,
 	PptxChartMarkerSymbol,
 	PptxChartSeries,
 	PptxChartType,
 } from 'pptx-viewer-core';
-import { computed, ref } from 'vue';
+import { computed, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { injectRecentColors } from '../../composables/recent-colors-context';
@@ -34,7 +40,7 @@ const SYMBOL_OPTIONS = MARKER_SYMBOL_OPTIONS.filter((o) => o.value !== '');
 const { t } = useI18n();
 const recentColors = injectRecentColors();
 
-const seriesIndex = ref(0);
+const picked = shallowRef<ChartSeriesPick | null>(null);
 
 const visible = computed(
 	() =>
@@ -43,7 +49,8 @@ const visible = computed(
 		props.categories.length > 0,
 );
 
-const activeIndex = computed(() => Math.min(seriesIndex.value, props.series.length - 1));
+/** The series picked, wherever a save or an undo has it now. */
+const activeIndex = computed(() => shownChartSeries(props.series, picked.value));
 const activeSeries = computed<PptxChartSeries | undefined>(() => props.series[activeIndex.value]);
 
 function pointFor(idx: number): PptxChartDataPoint | undefined {
@@ -51,7 +58,8 @@ function pointFor(idx: number): PptxChartDataPoint | undefined {
 }
 
 function onSeriesPick(event: Event): void {
-	seriesIndex.value = Number.parseInt((event.target as HTMLSelectElement).value, 10);
+	const position = Number.parseInt((event.target as HTMLSelectElement).value, 10);
+	picked.value = pickChartSeries(props.series, position);
 }
 
 function onToggle(event: Event, idx: number): void {

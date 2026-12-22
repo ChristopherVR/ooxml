@@ -109,7 +109,7 @@ const followDataPoint = computed(
 	() => viewerOptions?.value.advanced.chartPropertiesFollowDataPoint ?? true,
 );
 
-const editing = useChartEditing(chartElement, chartData, emitChartData);
+const editing = useChartEditing(chartElement, chartData, emitChartData, series);
 
 function onTypeChange(event: Event): void {
 	editing.patchChartData({ chartType: (event.target as HTMLSelectElement).value as PptxChartType });

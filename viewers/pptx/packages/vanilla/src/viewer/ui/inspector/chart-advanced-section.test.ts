@@ -246,4 +246,33 @@ describe('chart advanced section option wording', () => {
 			}),
 		);
 	});
+
+	it('edits the picked series where a save moved it, and keeps the picker on it', () => {
+		const onChange = vi.fn();
+		const section = createChartAdvancedSection(document, (key) => key, onChange);
+		const data = chart({
+			series: ['A', 'B', 'C'].map((name, idx) => ({ name, values: [1, 2], idx })),
+		});
+		section.update(data);
+		const picker = Array.from(section.el.querySelectorAll('label'))
+			.find((label) => label.firstChild?.textContent === 'pptx.chart.series')!
+			.querySelector('pptx-ui-select') as unknown as HTMLSelectElement;
+		picker.value = '1';
+		picker.dispatchEvent(new Event('change'));
+		const [a, b, c] = data.series;
+		data.series = [a, c, b];
+		const size = Array.from(section.el.querySelectorAll('label'))
+			.find((label) => label.textContent?.startsWith('pptx.chart.markerSize'))!
+			.querySelector('input')!;
+		size.value = '9';
+		size.dispatchEvent(new Event('change'));
+		const next = onChange.mock.calls.at(-1)![0] as PptxChartData;
+		expect(next.series.map(({ name, marker }) => [name, marker?.size])).toEqual([
+			['A', undefined],
+			['C', undefined],
+			['B', 9],
+		]);
+		section.update(data);
+		expect(picker.value).toBe('2');
+	});
 });

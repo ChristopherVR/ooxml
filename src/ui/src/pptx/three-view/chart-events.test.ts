@@ -51,6 +51,31 @@ describe('applyChart3DSelect', () => {
 		expect(bridge.setSelection).toHaveBeenCalledWith({ elementId: 'chart-1', part });
 	});
 
+	it('finds the series of a mark drawn before a save moved it', () => {
+		const moved = {
+			...chartData,
+			series: [
+				{ name: 'B', values: [1, 2], idx: 5 },
+				{ name: 'A', values: [3, 4], idx: 4 },
+			],
+		};
+		const drawn: ChartPartRef = { ...part, seriesIdx: 4 };
+		const bridge = makeBridge({ chartData: moved });
+		applyChart3DSelect(bridge, drawn);
+		expect(bridge.setSelection).toHaveBeenCalledWith({
+			elementId: 'chart-1',
+			part: { ...drawn, seriesIndex: 1 },
+		});
+		applyChart3DDrag(bridge, { part: drawn, value: 9, phase: 'commit' });
+		const next = bridge.commitChartData.mock.calls[0]![0] as PptxChartData;
+		expect(next.series.map(({ values }) => values)).toEqual([
+			[1, 2],
+			[3, 9],
+		]);
+		applyChart3DDrag(bridge, { part: { ...part, seriesIdx: 8 }, value: 9, phase: 'commit' });
+		expect(bridge.commitChartData).toHaveBeenCalledOnce();
+	});
+
 	it('clears the selection on empty-space click when this element was selected', () => {
 		const bridge = makeBridge({ selectedElementId: 'chart-1' });
 		applyChart3DSelect(bridge, null);

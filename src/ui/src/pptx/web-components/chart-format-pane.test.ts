@@ -143,6 +143,11 @@ describe('pptx-ui-chart-format-pane', () => {
 		solid.checked = true;
 		solid.dispatchEvent(new Event('change'));
 		expect(change).not.toHaveBeenCalled();
+		// The pane lists what is left and shows the chart area, not the edit that was dropped.
+		expect(node.target).toBe('chartArea');
+		const options = q(node, '[data-chart-format-target]').querySelectorAll('option');
+		const series = [...options].filter((option) => /^series:\d+$/u.test(option.value));
+		expect(series).toHaveLength(data.series.length);
 	});
 
 	it('switches to Text Options and back, only for elements with text', () => {

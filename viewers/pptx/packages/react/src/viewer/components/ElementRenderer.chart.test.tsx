@@ -147,6 +147,25 @@ describe('elementRenderer - on-canvas chart editing wiring', () => {
 		expect(data.series[1].values).toStrictEqual([80, 90, 100]);
 	});
 
+	it('drags the series a mark was drawn for after a save reordered the model in place', () => {
+		const onUpdateSmartArtElement = vi.fn<(id: string, updates: Partial<PptxElement>) => void>();
+		const element = makeChartElement();
+		element.chartData!.series.forEach((series, idx) => (series.idx = idx));
+		mount(makeProps({ element, onUpdateSmartArtElement }));
+		stubSvgRect();
+		element.chartData!.series = [...element.chartData!.series].reverse();
+
+		const bar = queryBar(0, 1);
+		pointer('pointerdown', bar, 200);
+		pointer('pointermove', bar, 100);
+		pointer('pointerup', bar, 100);
+
+		const [, updates] = onUpdateSmartArtElement.mock.calls.at(-1)!;
+		const [cost, revenue] = (updates as { chartData: PptxChartData }).chartData.series;
+		expect(cost!.values).toStrictEqual([80, 90, 100]);
+		expect(revenue!.values[1]).toBeGreaterThan(150);
+	});
+
 	it('treats a press without movement as a click, not a value change', () => {
 		const onUpdateSmartArtElement = vi.fn<(id: string, updates: Partial<PptxElement>) => void>();
 		mount(makeProps({ onUpdateSmartArtElement }));

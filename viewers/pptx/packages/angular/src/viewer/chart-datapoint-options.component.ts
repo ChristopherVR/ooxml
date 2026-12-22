@@ -22,7 +22,13 @@ import {
 	CUSTOM_ELEMENTS_SCHEMA,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { EXPLOSION_SUPPORTED_TYPES } from 'ooxml-ui/pptx';
+import {
+	EXPLOSION_SUPPORTED_TYPES,
+	movedChartSeries,
+	pickChartSeries,
+	shownChartSeries,
+} from 'ooxml-ui/pptx';
+import type { ChartSeriesPick } from 'ooxml-ui/pptx';
 import type {
 	ChartPptxElement,
 	PptxChartDataPoint,
@@ -111,7 +117,7 @@ export class ChartDatapointOptionsComponent {
 	readonly canEdit = input<boolean>(true);
 	readonly elementChange = output<ChartPptxElement>();
 
-	private readonly seriesIndex = signal(0);
+	private readonly picked = signal<ChartSeriesPick | null>(null);
 
 	protected readonly series = computed<PptxChartSeries[]>(
 		() => this.element().chartData?.series ?? [],
@@ -120,10 +126,13 @@ export class ChartDatapointOptionsComponent {
 		() => this.element().chartData?.categories ?? [],
 	);
 
-	/** Clamp the chosen series index to the current series count. */
-	protected readonly activeIndex = computed(() =>
-		Math.min(this.seriesIndex(), Math.max(0, this.series().length - 1)),
-	);
+	/** The series picked, wherever a save or an undo has it now. */
+	protected readonly activeIndex = computed(() => shownChartSeries(this.series(), this.picked()));
+
+	/** Where the model has that series: a save may reorder it before this panel renders again. */
+	private livePosition(): number | undefined {
+		return movedChartSeries(this.series(), this.activeIndex(), this.element().chartData?.series);
+	}
 
 	protected readonly showExplosion = computed(() => {
 		const type = this.element().chartData?.chartType as PptxChartType | undefined;
@@ -146,7 +155,7 @@ export class ChartDatapointOptionsComponent {
 		}
 		const num = Number.parseInt(value, 10);
 		if (Number.isFinite(num)) {
-			this.seriesIndex.set(num);
+			this.picked.set(pickChartSeries(this.series(), num));
 		}
 	}
 
@@ -155,13 +164,11 @@ export class ChartDatapointOptionsComponent {
 		if (value === null) {
 			return;
 		}
-		this.elementChange.emit(
-			setDataPointFill(this.element(), this.activeIndex(), pointIndex, value),
-		);
+		this.emitAt((at) => setDataPointFill(this.element(), at, pointIndex, value));
 	}
 
 	protected onClearFill(pointIndex: number): void {
-		this.elementChange.emit(setDataPointFill(this.element(), this.activeIndex(), pointIndex, null));
+		this.emitAt((at) => setDataPointFill(this.element(), at, pointIndex, null));
 	}
 
 	protected onExplosion(pointIndex: number, event: Event): void {
@@ -169,8 +176,13 @@ export class ChartDatapointOptionsComponent {
 		if (num === undefined) {
 			return;
 		}
-		this.elementChange.emit(
-			setDataPointExplosion(this.element(), this.activeIndex(), pointIndex, num),
-		);
+		this.emitAt((at) => setDataPointExplosion(this.element(), at, pointIndex, num));
+	}
+
+	private emitAt(edit: (at: number) => ChartPptxElement): void {
+		const at = this.livePosition();
+		if (at !== undefined) {
+			this.elementChange.emit(edit(at));
+		}
 	}
 }

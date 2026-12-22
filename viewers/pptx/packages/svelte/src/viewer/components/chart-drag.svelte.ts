@@ -9,6 +9,7 @@ import {
 	currentChartPart,
 	ensureChartInteractionStyles,
 	findChartPartTarget,
+	findCurrentChartPart,
 	formatAxisValue,
 	pickChartPart,
 	resolveChartKind,
@@ -84,14 +85,14 @@ export class ChartDragController {
 	}
 
 	onpointerdown = (event: PointerEvent): void => {
-		const part = findChartPartTarget(event.target);
+		const element = this.#element();
+		const part = findCurrentChartPart(event.target, element.chartData);
 		if (!part) {
 			return;
 		}
 		// Stop the press reaching the element-level drag handler, or moving a bar
 		// would also move the whole chart frame.
 		event.stopPropagation();
-		const element = this.#element();
 		this.selectedPart = pickChartPart(element.chartData, part);
 		if (!element.chartData) {
 			return;

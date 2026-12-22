@@ -75,6 +75,16 @@ describe('chartThreeViewSpec', () => {
 		expect(spec?.kind).toBe('chart');
 	});
 
+	it('keeps the index of each series the scene was built from', () => {
+		const el = chartElement('bar3D');
+		if (el.type !== 'chart') throw new Error('not a chart');
+		el.chartData!.series.forEach((series, at) => (series.idx = at + 4));
+		const spec = chartThreeViewSpec(el);
+		const built = el.chartData!.series.map(({ idx }) => idx);
+		el.chartData!.series.reverse();
+		expect(spec).toMatchObject({ kind: 'chart', seriesIndexes: built });
+	});
+
 	it('is null for a non-3D chart type', () => {
 		expect(chartThreeViewSpec(chartElement('bar'))).toBeNull();
 	});

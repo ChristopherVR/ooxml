@@ -1,5 +1,6 @@
 import {
 	hideChartSeries,
+	movedChartSeries,
 	patchChartData as sharedPatchChartData,
 	restoreFilteredSeries,
 	setDataLabelsRangeCache,
@@ -68,12 +69,18 @@ export interface ChartEditing extends ChartOpEditing {
  * @param element    reactive accessor for the selected chart element (or null).
  * @param chartData  reactive accessor for that element's chart data (or null).
  * @param emitUpdate emits the shallow `{ chartData }` patch up to the host.
+ * @param shownSeries the series the panel lists: a save may reorder the model's before it renders.
  */
 export function useChartEditing(
 	element: ComputedRef<ChartPptxElement | null>,
 	chartData: ComputedRef<PptxChartData | null>,
 	emitUpdate: (next: PptxChartData) => void,
+	shownSeries?: ComputedRef<readonly PptxChartSeries[]>,
 ): ChartEditing {
+	/** Where the model has the series shown at `index` now; `undefined` when it is gone. */
+	const livePosition = (index: number): number | undefined =>
+		shownSeries ? movedChartSeries(shownSeries.value, index, chartData.value?.series) : index;
+
 	const replaceChartData = (next: PptxChartData): void => emitUpdate(next);
 
 	const patchChartData = (patch: Partial<PptxChartData>): void => {
@@ -115,7 +122,11 @@ export function useChartEditing(
 		if (!data) {
 			return;
 		}
-		const series = data.series.map((s, i) => (i === index ? { ...s, ...patch } : s));
+		const at = livePosition(index);
+		if (at === undefined) {
+			return;
+		}
+		const series = data.series.map((s, i) => (i === at ? { ...s, ...patch } : s));
 		patchChartData({ series });
 	};
 
@@ -156,7 +167,7 @@ export function useChartEditing(
 	const setSeriesErrorBars = (index: number, errBars: PptxChartErrBars | null): void =>
 		updateSeries(index, { errBars: errBars ? [errBars] : [] });
 
-	const opEditing = useChartOpEditing(element, chartData, replaceChartData);
+	const opEditing = useChartOpEditing(element, chartData, replaceChartData, livePosition);
 
 	return {
 		patchChartData,

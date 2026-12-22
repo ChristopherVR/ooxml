@@ -314,10 +314,12 @@ export {
 export {
 	CHART_PART_ATTR,
 	CHART_PART_SERIES_ATTR,
+	CHART_PART_SERIES_IDX_ATTR,
 	CHART_PART_POINT_ATTR,
 	chartPartToAttrs,
 	chartPartFromElement,
 	findChartPartTarget,
+	findCurrentChartPart,
 	isSameChartPart,
 	valueFromY,
 	roundDragValue,

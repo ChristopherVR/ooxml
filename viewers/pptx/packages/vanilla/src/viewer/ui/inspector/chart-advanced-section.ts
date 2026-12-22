@@ -3,11 +3,15 @@ import {
 	CHART_MARKER_SYMBOL_LABEL_KEYS,
 	DISPLAY_UNITS_OPTIONS,
 	ERROR_BAR_VALTYPE_OPTIONS,
+	movedChartSeries,
+	pickChartSeries,
 	schemaLabel,
 	seriesColorClearState,
 	TRENDLINE_TYPE_OPTIONS,
+	shownChartSeries,
 	upsertDataPoint,
 } from 'ooxml-ui/pptx';
+import type { ChartSeriesPick } from 'ooxml-ui/pptx';
 /**
  * chart-advanced-section.ts: the axis-scale and per-series formatting block of
  * the vanilla chart inspector.
@@ -21,6 +25,7 @@ import type {
 	PptxChartData,
 	PptxChartErrBars,
 	PptxChartMarkerSymbol,
+	PptxChartSeries,
 	PptxChartTrendlineType,
 } from 'pptx-viewer-core';
 
@@ -129,6 +134,10 @@ export function createChartAdvancedSection(
 	let editable = true;
 	const axisIndex = (): number => Math.max(0, axisSelect.control.selectedIndex);
 	const seriesIndex = (): number => Math.max(0, seriesSelect.control.selectedIndex);
+	let picked: ChartSeriesPick | undefined;
+	/** The series the picker lists: a save may reorder the model's before the next `sync`. */
+	let shown: readonly PptxChartSeries[] = [];
+	const livePosition = (): number => movedChartSeries(shown, seriesIndex(), current?.series) ?? -1;
 	const commitAxis = (): void => {
 		if (!current) {
 			return;
@@ -151,11 +160,12 @@ export function createChartAdvancedSection(
 		onChange({ ...current, axes });
 	};
 	const commitSeries = (): void => {
-		if (!current?.series[seriesIndex()]) {
+		const at = livePosition();
+		if (!current?.series[at]) {
 			return;
 		}
 		const series = [...current.series];
-		const previous = series[seriesIndex()];
+		const previous = series[at];
 		const trendlineType = trendline.control.value as PptxChartTrendlineType | '';
 		const valType = errorType.control.value as PptxChartErrBars['valType'] | '';
 		const point = pointIndex.selected();
@@ -165,7 +175,7 @@ export function createChartAdvancedSection(
 			spPr: { ...existing?.spPr, fillColor: pointColor.control.value },
 			explosion: optionalNumber(pointExplosion.control),
 		});
-		series[seriesIndex()] = {
+		series[at] = {
 			...previous,
 			trendlines: trendlineType
 				? [
@@ -214,23 +224,28 @@ export function createChartAdvancedSection(
 	// Only the colour control writes `color`: any other series edit must leave an
 	// unset (cleared) series colour unset instead of stamping the swatch value.
 	seriesColor.control.addEventListener('change', () => {
-		const target = current?.series[seriesIndex()];
+		const at = livePosition();
+		const target = current?.series[at];
 		if (current && target) {
 			const series = [...current.series];
-			series[seriesIndex()] = { ...target, color: seriesColor.control.value };
+			series[at] = { ...target, color: seriesColor.control.value };
 			onChange({ ...current, series });
 		}
 	});
 	clearSeriesColor.addEventListener('click', () => {
-		const target = current?.series[seriesIndex()];
+		const at = livePosition();
+		const target = current?.series[at];
 		if (current && target && seriesColorClearState(target, editable).visible) {
 			const series = [...current.series];
-			series[seriesIndex()] = { ...target, color: undefined };
+			series[at] = { ...target, color: undefined };
 			onChange({ ...current, series });
 		}
 	});
 	axisSelect.control.addEventListener('change', () => current && sync(current));
-	seriesSelect.control.addEventListener('change', () => current && sync(current));
+	seriesSelect.control.addEventListener('change', () => {
+		picked = pickChartSeries(shown, seriesIndex());
+		if (current) sync(current);
+	});
 	// Picking a different point RE-READS it; it must not commit, or the colour
 	// still showing for the previous point would be stamped onto the new one.
 	pointIndex.subscribe(() => current && sync(current));
@@ -252,6 +267,8 @@ export function createChartAdvancedSection(
 			seriesSelect.control,
 			data.series.map((item, index) => [String(index), item.name]),
 		);
+		shown = data.series;
+		seriesSelect.control.value = String(shownChartSeries(shown, picked));
 		const axis = data.axes?.[axisIndex()];
 		set(min.control, axis?.min);
 		set(max.control, axis?.max);

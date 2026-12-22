@@ -115,6 +115,24 @@ describe('elementRenderer - on-canvas chart editing wiring', () => {
 		);
 	});
 
+	it('drags the series a mark was drawn for after a save reordered the model in place', () => {
+		const element = makeChartElement();
+		element.chartData!.series.forEach((series, idx) => (series.idx = idx));
+		const { wrapper, updateElement } = mountChart({ element });
+		stubSvgRect(wrapper);
+		element.chartData!.series = [...element.chartData!.series].reverse();
+
+		const bar = queryBar(wrapper, 0, 1);
+		pointer('pointerdown', bar, 200);
+		pointer('pointermove', bar, 100);
+		pointer('pointerup', bar, 100);
+
+		const [, patch] = updateElement.mock.calls.at(-1)!;
+		const [cost, revenue] = (patch as { chartData: PptxChartData }).chartData.series;
+		expect(cost.values).toStrictEqual([80, 90, 100]);
+		expect(revenue.values[1]).toBeGreaterThan(150);
+	});
+
 	it('selects the pressed part and highlights its mark', async () => {
 		const { wrapper, selection } = mountChart();
 		stubSvgRect(wrapper);
