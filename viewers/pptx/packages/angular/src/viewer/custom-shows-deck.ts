@@ -6,7 +6,7 @@ import type { CustomShow, ShowOrderCustomShow } from 'ooxml-ui/pptx';
  * `p:custShow/p:sldLst/p:sld/@r:id` names a slide by its RELATIONSHIP id, which
  * is what core parses into {@link PptxCustomShow.slideRIds} and what the save
  * writer writes straight back out. The custom-shows dialog, on the other hand,
- * checkboxes slides by `PptxSlide.id` (the archive path), because that is the
+ * checkboxes slides by `PptxSlide.id` (the editor's own id), because that is the
  * key the slide list is tracked by everywhere else in the viewer.
  *
  * Angular used to map one straight onto the other: the dialog's ids went into
@@ -20,7 +20,7 @@ import type { PptxCustomShow } from 'pptx-viewer-core';
 
 /** The two slide keys a custom show can be expressed in. */
 export interface CustomShowSlideKeys {
-	/** Archive path (`PptxSlide.id`), the dialog's key. */
+	/** The editor's id (`PptxSlide.id`), the dialog's key. */
 	readonly id?: string;
 	/** Relationship id (`PptxSlide.rId`), the package's key. */
 	readonly rId?: string;

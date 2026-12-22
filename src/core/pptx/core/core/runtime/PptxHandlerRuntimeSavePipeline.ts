@@ -190,6 +190,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			.withCommentAuthorsRootXml(this.commentAuthorsRootXml)
 			.withEmuPerPx(PptxHandlerRuntime.EMU_PER_PX)
 			.build();
+		// A deleted slide's comment part leaves the package; an undo brings back its relationship.
+		for (const target of this.slideParts.removedTargets()) saveSession.reserveCommentTarget(target);
 		// Include only edited shape trees. Untouched templates retain their original ZIP
 		// entries. An explicit layout takes precedence over its copy nested in a master.
 		const editedTemplates = new Map<string, ElementPart>();
@@ -210,7 +212,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const elementSources = await readElementSourceRelationships(
 			this.zip,
 			parts,
-			shared?.sourceRelationships ?? this.slideParts.removedRelationships(),
+			// A slide can be deleted before the session starts, and come back in it.
+			new Map([...this.slideParts.removedRelationships(), ...(shared?.sourceRelationships ?? [])]),
 		);
 		const slideReferenceRemap = await this.reconcilePresentationSlidesForSave({
 			slides,

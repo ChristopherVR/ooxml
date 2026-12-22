@@ -90,26 +90,8 @@ export function slidesWithReappliedLayout(
 	};
 }
 
-/**
- * Re-merge the separated template store back into the deck for serialization.
- *
- * Each slide's `elements` become `[...template, ...own]` so template elements sit
- * BEHIND the slide's own elements, exactly as core delivered them. Routing every
- * save through this is what makes template edits persist; a save that bypasses it
- * would silently drop them.
- */
-export function buildSaveSlides(
-	slides: readonly PptxSlide[],
-	templateElementsBySlideId: TemplateElementsBySlideId,
-): PptxSlide[] {
-	return slides.map((slide) => {
-		const template = templateElementsBySlideId[slide.id];
-		if (!template || template.length === 0) {
-			return slide;
-		}
-		return { ...slide, elements: [...template, ...slide.elements] };
-	});
-}
+// A save that bypasses this would silently drop template edits.
+export { buildSaveSlides } from 'ooxml-ui/pptx';
 
 /**
  * Resolve whether a single element should participate in selection / drag /

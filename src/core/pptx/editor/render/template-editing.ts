@@ -1,4 +1,5 @@
-import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
+import { markSlideOrigin } from '../../index';
+import type { PptxElement, PptxSlide } from '../../index';
 
 import { isTemplateElement, isTemplateElementId } from './element';
 
@@ -85,6 +86,8 @@ export function buildSaveSlides(
 ): PptxSlide[] {
 	return slides.map((slide) => {
 		const template = templateElementsBySlideId[slide.id];
-		return template?.length ? { ...slide, elements: [...template, ...slide.elements] } : slide;
+		return template?.length
+			? markSlideOrigin({ ...slide, elements: [...template, ...slide.elements] }, slide)
+			: slide;
 	});
 }

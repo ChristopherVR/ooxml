@@ -141,6 +141,12 @@ export class PptxSaveState {
 		return this.usedInkPaths;
 	}
 
+	/** Do not give a new comment part the name of the part that this relationship points at. */
+	public reserveCommentTarget(target: string): void {
+		const index = /\/comment(\d{1,9})\.xml$/u.exec(target)?.[1];
+		if (index) this.maxCommentPartIndex = Math.max(this.maxCommentPartIndex, Number(index));
+	}
+
 	public nextCommentPath(): string {
 		this.maxCommentPartIndex += 1;
 		return `ppt/comments/comment${this.maxCommentPartIndex}.xml`;

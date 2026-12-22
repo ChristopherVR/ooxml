@@ -14,7 +14,8 @@
 import type JSZip from 'jszip';
 import { relationshipsPartFor } from '../../../../opc/relationships';
 import type { PptxSlide, XmlObject } from '../../types';
-import { markSlidePart, slidePartMark } from '../../utils/slide-part-mark';
+import { isTemplateElementId } from '../../utils/group-ops';
+import { markSlidePart, slideOrigin, slidePartMark } from '../../utils/slide-part-mark';
 
 /** The parts of the package this keeps in step: the caches of the runtime that owns it. */
 export interface SlidePartStore {
@@ -124,6 +125,7 @@ export class SlidePartRegistry {
 				live.id = viewId;
 				this.#ids.set(live, id);
 				views.push(live);
+				if (!room && slideOrigin(live)) pairs.push({ live, view: live, before: { ...live } });
 				continue;
 			}
 			const rId = part ? this.#removed.get(part)?.rId : undefined;
@@ -135,7 +137,11 @@ export class SlidePartRegistry {
 		return {
 			slides: views,
 			finish: () => {
-				for (const { live, view, before } of pairs) this.#adopt(live, view, before);
+				for (const { live, view, before } of pairs) {
+					if (view !== live) this.#adopt(live, view, before);
+					const origin = slideOrigin(live);
+					if (origin) this.#adoptOrigin(origin, view, before);
+				}
 			},
 		};
 	}
@@ -151,26 +157,29 @@ export class SlidePartRegistry {
 
 	/** Whether a new part for `slide` must not have this name. */
 	isReserved(part: string, slide: PptxSlide): boolean {
+		// Elements of a slide that comes back in a shared session find their relationships by this
+		// name, in the package as it was opened. So not even that slide gets it again.
+		if (!this.#keepsRemoved && this.#removed.has(part)) return true;
 		if (this.#ids.get(slide) === part) return false;
-		return (
-			(this.#keepsRemoved && this.#removed.has(part)) ||
-			this.#parts.has(part) ||
-			this.#deckIds.has(part)
-		);
+		return this.#removed.has(part) || this.#parts.has(part) || this.#deckIds.has(part);
 	}
 
 	/** Relationship ids of deleted slides, which custom shows can name when a slide comes back. */
 	reservedRelationshipIds(): string[] {
-		if (!this.#keepsRemoved) return [];
 		return [...this.#removed.values()].flatMap(({ rId }) => rId ?? []);
 	}
 
 	/** The `p:sldId/@id` that a slide had before it was deleted. */
 	removedSldIds(): ReadonlyMap<string, string> {
 		const ids = new Map<string, string>();
-		if (this.#keepsRemoved)
-			for (const [part, { sldId }] of this.#removed) if (sldId) ids.set(part, sldId);
+		for (const [part, { sldId }] of this.#removed) if (sldId) ids.set(part, sldId);
 		return ids;
+	}
+
+	/** What the relationships of deleted slides point at: the names of those parts stay taken. */
+	*removedTargets(): Iterable<string> {
+		for (const { relationships } of this.#removed.values())
+			if (relationships) yield* relationships.values();
 	}
 
 	/** Relationship tables of deleted slides: an element cut from one can be pasted after a save. */
@@ -189,6 +198,14 @@ export class SlidePartRegistry {
 			const rest = id === undefined ? [] : this.#parts.get(id)!.filter((known) => known !== part);
 			if (id !== undefined && rest.length) this.#parts.set(id, rest);
 			else if (id !== undefined) this.#parts.delete(id);
+			// Its names stay taken, but the session itself decides what comes back.
+			this.#removed.set(part, {
+				...ids,
+				xml: undefined,
+				entry: null,
+				relationships: undefined,
+				relationshipsEntry: null,
+			});
 			return;
 		}
 		const before = this.#removed.get(part);
@@ -221,6 +238,20 @@ export class SlidePartRegistry {
 		if (relationships !== undefined)
 			store.zip.file(relationshipsPartFor(part), relationships, { createFolders: false });
 		return true;
+	}
+
+	#adoptOrigin(origin: PptxSlide, view: PptxSlide, before: PptxSlide): void {
+		// The saved copy has the template shapes too, which the editor keeps elsewhere.
+		const own = (slide: PptxSlide) => slide.elements.filter(({ id }) => !isTemplateElementId(id));
+		const elements = own(before);
+		const unedited =
+			elements.length === origin.elements.length &&
+			elements.every((element, index) => element === origin.elements[index]);
+		this.#adopt(
+			origin,
+			{ ...view, elements: view.elements === before.elements ? origin.elements : own(view) },
+			{ ...before, elements: unedited ? origin.elements : elements },
+		);
 	}
 
 	/**
