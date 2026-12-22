@@ -78,6 +78,26 @@ describe('Convert to SmartArt', () => {
 		expect(diagram.smartArtData!.drawingShapes?.length).toBeGreaterThan(0);
 	});
 
+	it('keeps the bold and coloured words, but not the colour of the whole box', () => {
+		const element = box({
+			textStyle: { color: '#000000' },
+			textSegments: [
+				{ text: 'Plan ', style: { color: '#000000' } },
+				{ text: 'now', style: { color: '#c00000', bold: true } },
+			],
+		});
+		const result = applyRibbonGalleryItem('convertToSmartArt', BLOCKS, { element });
+		if (result?.kind !== 'replaceElement') throw new Error('expected a replacement');
+		const [diagram] = result.elements;
+		if (diagram?.type !== 'smartArt') throw new Error('expected SmartArt');
+		const [node] = diagram.smartArtData!.nodes;
+		expect(
+			node!.paragraphs![0]!.items.map((item) => (item.kind === 'run' ? item.run.style : item)),
+		).toEqual([{}, { bold: true, color: '#c00000' }]);
+		const drawn = diagram.smartArtData!.drawingShapes!.find((shape) => shape.text === 'Plan now');
+		expect(drawn?.textSegments?.at(-1)?.style).toMatchObject({ bold: true, color: '#c00000' });
+	});
+
 	it('does nothing for an unknown layout or a locked text box', () => {
 		expect(applyRibbonGalleryItem('convertToSmartArt', 'urn:nope', { element: box() })).toBeNull();
 		expect(

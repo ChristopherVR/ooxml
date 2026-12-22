@@ -8,7 +8,7 @@
  */
 import { createOfficeGuid } from '../../../../crypto/uuid';
 import { saveEnvironmentOf } from '../../../../opc/reproducible';
-import type { XmlObject, SmartArtPptxElement } from '../../types';
+import type { PptxSmartArtNode, XmlObject, SmartArtPptxElement } from '../../types';
 import { SMART_ART_DEFINITION_PARTS, regenerateSmartArtDrawingShapes } from '../../utils';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveElementEmbedding';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
@@ -16,6 +16,7 @@ import {
 	buildFabricatedDiagramDataXml,
 	buildNodeGuidMap,
 	buildPresentationGuidMap,
+	fabricatedNodeTextBody,
 } from './smartart-fabrication-data';
 import {
 	DIAGRAM_DRAWING_CONTENT_TYPE,
@@ -169,6 +170,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					presentationGuidByNodeId,
 					createModelId: guid,
 					transitionPresentationGuids,
+					textBodyXml: (node) =>
+						fabricatedNodeTextBody(node as PptxSmartArtNode, (body) =>
+							String(this.builder.build(body)),
+						),
 					...(drawingRelId !== undefined && { drawingRelId }),
 				},
 			),

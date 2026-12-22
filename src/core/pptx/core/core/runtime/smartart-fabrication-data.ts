@@ -11,8 +11,12 @@ import {
 	type DiagramDefinitionIds,
 	type FabricatedDiagramDataOptions,
 } from '../../../../diagram/write/data';
-import type { PptxSmartArtData } from '../../types';
-import { newSmartArtGuid } from './smartart-xml-builders';
+import type { PptxSmartArtData, PptxSmartArtNode, XmlObject } from '../../types';
+import {
+	buildPointFromParagraphs,
+	newSmartArtGuid,
+	shouldRebuildFromParagraphs,
+} from './smartart-xml-builders';
 
 export {
 	DIAGRAM_DATA_XMLNS as DGM_XMLNS,
@@ -48,4 +52,29 @@ export function buildFabricatedDiagramDataXml(
 	options: FabricatedDiagramDataOptions = {},
 ): string {
 	return writeFabricatedDiagramData(data, ids, { createModelId: newSmartArtGuid, ...options });
+}
+
+/** Whether `value` holds only `a` and `dgm` elements, and no attribute with a prefix. */
+function isSelfContained(value: unknown): boolean {
+	if (Array.isArray(value)) return value.every(isSelfContained);
+	if (!value || typeof value !== 'object') return true;
+	return Object.entries(value).every(([key, child]) =>
+		key.startsWith('@_') || key === '#text'
+			? !key.includes(':')
+			: (key.startsWith('a:') || key.startsWith('dgm:')) && isSelfContained(child),
+	);
+}
+
+/**
+ * The `dgm:t` of a node whose runs have a look of their own. The new data part declares two
+ * prefixes and has no relationships of its own, so text that needs more (a link of a pasted
+ * diagram) is written plain.
+ */
+export function fabricatedNodeTextBody(
+	node: PptxSmartArtNode,
+	build: (body: XmlObject) => string,
+): string | undefined {
+	if (!node.text || !shouldRebuildFromParagraphs(node)) return undefined;
+	const body = buildPointFromParagraphs(node.paragraphs, node.text);
+	return isSelfContained(body) ? build({ 'dgm:t': body }) : undefined;
 }

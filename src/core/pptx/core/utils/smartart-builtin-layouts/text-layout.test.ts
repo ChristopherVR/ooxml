@@ -52,11 +52,61 @@ describe('Convert to SmartArt', () => {
 		expect(textSmartArtData(lines(['A', 0]), 'urn:nope', 'x')).toBeUndefined();
 	});
 
+	it('keeps what a run sets itself and drops what it inherits', () => {
+		const inherited = { bold: false, color: '#111111', fontSize: 40 };
+		const [plan, plain] = textSmartArtNodes(
+			[
+				{
+					text: ' Plan  B now',
+					level: 0,
+					runs: [
+						{ text: ' Plan ', style: { ...inherited, inheritedRunStyle: inherited } },
+						{
+							text: ' B',
+							style: {
+								...inherited,
+								bold: true,
+								color: '#ff0000',
+								fontSize: 60,
+								inheritedRunStyle: inherited,
+								authoredRunStyle: { bold: true, color: '#ff0000', fontSize: 60 },
+							},
+						},
+						{ text: ' now', style: { ...inherited, inheritedRunStyle: inherited } },
+					],
+				},
+				{ text: 'Plain', level: 0, runs: [{ text: 'Plain', style: {} }] },
+			],
+			'x',
+		);
+		expect(plan!.text).toBe('Plan B now');
+		const runs = plan!.paragraphs![0]!.items.flatMap((item) =>
+			item.kind === 'run' ? [[item.run.text, item.run.rPr]] : [],
+		);
+		expect(runs).toEqual([
+			['Plan ', { '@_lang': 'en-US' }],
+			[
+				'B',
+				{ '@_lang': 'en-US', '@_b': '1', 'a:solidFill': { 'a:srgbClr': { '@_val': 'ff0000' } } },
+			],
+			[' now', { '@_lang': 'en-US' }],
+		]);
+		expect(plain!.paragraphs).toBeUndefined();
+	});
+
 	it('saves the layout and node tree and reads both back', async () => {
 		const { handler, createSlide } = await PptxHandler.create({ title: 'Convert' });
 		const slide = createSlide('Blank').build();
 		const smartArtData = textSmartArtData(
-			lines(['Plan', 0], ['Scope & cost', 1], ['Build', 0]),
+			[
+				...lines(['Plan', 0]),
+				{
+					text: 'Scope & cost',
+					level: 1,
+					runs: [{ text: 'Scope & ' }, { text: 'cost', style: { bold: true, italic: true } }],
+				},
+				...lines(['Build', 0]),
+			],
 			layoutId('Vertical Bullet List'),
 			'sa',
 		)!;
@@ -82,6 +132,15 @@ describe('Convert to SmartArt', () => {
 			['Plan', null],
 			['Scope & cost', 'Plan'],
 			['Build', null],
+		]);
+		const scope = reopened.smartArtData!.nodes.find(({ text }) => text === 'Scope & cost')!;
+		expect(
+			scope.paragraphs![0]!.items.map((item) =>
+				item.kind === 'run' ? [item.run.text, item.run.rPr?.['@_b'], item.run.rPr?.['@_i']] : item,
+			),
+		).toEqual([
+			['Scope & ', undefined, undefined],
+			['cost', '1', '1'],
 		]);
 	});
 });

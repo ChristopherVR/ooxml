@@ -49,7 +49,7 @@ export function canConvertToSmartArt(
 	);
 }
 
-/** Diagram text is plain, so links would go: the picker says so before the pick. */
+/** A diagram's text has no links here, so they would go: the picker says so before the pick. */
 const hasLinks = (element: PptxElement | null): boolean =>
 	Boolean(
 		element &&

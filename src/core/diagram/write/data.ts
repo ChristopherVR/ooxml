@@ -71,14 +71,14 @@ function contentTextBody(text: string): string {
 	return `<dgm:t><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>${escapeDiagramXml(text)}</a:t></a:r></a:p></dgm:t>`;
 }
 
-function contentPointXml(guid: string, node: DiagramNode): string {
+function contentPointXml(guid: string, node: DiagramNode, body: string | undefined): string {
 	const prSet = node.text ? '<dgm:prSet/>' : '<dgm:prSet phldrT="[Text]" phldr="1"/>';
 	// Only `type="asst"` (ECMA-376 ST_DataPointType) is a valid content-point
 	// override beyond the schema default ("node", expressed by omitting the
 	// attribute); dropping it here reloaded an SDK-authored assistant node as
 	// an ordinary child, losing its org-chart placement on every round-trip.
 	const typeAttr = node.nodeType === 'asst' ? ' type="asst"' : '';
-	return `<dgm:pt modelId="${guid}"${typeAttr}>${prSet}<dgm:spPr/>${contentTextBody(node.text ?? '')}</dgm:pt>`;
+	return `<dgm:pt modelId="${guid}"${typeAttr}>${prSet}<dgm:spPr/>${body ?? contentTextBody(node.text ?? '')}</dgm:pt>`;
 }
 
 function transPointXml(guid: string, type: 'parTrans' | 'sibTrans', cxnGuid: string): string {
@@ -152,6 +152,11 @@ export interface FabricatedDiagramDataOptions {
 	 * point when there are more such shapes than nodes.
 	 */
 	transitionPresentationGuids?: readonly string[];
+	/**
+	 * The whole `dgm:t` of a node whose text has a look of its own, with the `a` and `dgm`
+	 * prefixes only; `undefined` writes the node's plain text.
+	 */
+	textBodyXml?: (node: DiagramNode) => string | undefined;
 	/** Mints point and connection model ids; a braced upper-case GUID by default. */
 	createModelId?: () => string;
 }
@@ -195,7 +200,7 @@ export function writeFabricatedDiagramData(
 		const parTransGuid = createModelId();
 		const sibTransGuid = createModelId();
 
-		points.push(contentPointXml(guid, node));
+		points.push(contentPointXml(guid, node, options.textBodyXml?.(node)));
 		points.push(transPointXml(parTransGuid, 'parTrans', cxnGuid));
 		points.push(transPointXml(sibTransGuid, 'sibTrans', cxnGuid));
 		sibTransGuids.push(sibTransGuid);

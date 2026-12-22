@@ -4922,9 +4922,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       definition and reopens (`ribbon-galleries/convert-to-smartart-gallery.ts`,
       `smartart-builtin-layouts/text-layout.test.ts`, `e2e/pptx/convert-to-smartart.spec.ts`,
       2026-12-22).
-- [ ] **P3** Convert to SmartArt keeps the text only: run formatting (bold, colour) and links of the
-      text box are not carried into the diagram (the picker says when links go), nor are its own
-      fill and outline. A text box with an equation or more than 300 paragraphs is refused.
+- [ ] **P3** Convert to SmartArt keeps the words' own bold, italic, underline, strikethrough,
+      superscript and subscript, and colour (`smartart-builtin-layouts/text-runs.ts`), but not
+      their links (the picker says when links go), fonts and sizes, nor the text box's own fill and
+      outline. A text box with an equation or more than 300 paragraphs is refused.
       PowerPoint's short gallery in front of the full picker is not offered. The diagram keeps
       the text box's name, alternative text, click action, content placeholder and animations (a
       build by paragraph becomes one effect). Text inside a group is not converted, and a threaded

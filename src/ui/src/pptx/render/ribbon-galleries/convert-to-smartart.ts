@@ -4,10 +4,11 @@
  *
  * @module render/ribbon-galleries/convert-to-smartart
  */
-import type { PptxElement, SmartArtPptxElement, XmlObject } from 'ooxml-core/pptx';
+import { hasTextProperties } from 'ooxml-core/pptx';
+import type { PptxElement, SmartArtPptxElement, TextStyle, XmlObject } from 'ooxml-core/pptx';
 
 import { generateElementId } from '../element-clipboard';
-import { readElementParagraphs } from '../outline-view';
+import { groupElementParagraphs, readElementParagraphs } from '../outline-view';
 import { smartArtBuiltinLayouts } from '../smartart-builtin-layouts';
 import type { RibbonGalleryApplyResult } from './gallery-types';
 import { applySmartArtDataPatch } from './smartart-gallery-patch';
@@ -46,6 +47,24 @@ function identityOf(element: PptxElement): Omit<SmartArtPptxElement, 'type' | 's
 	};
 }
 
+/** The paragraphs of the text box, with the look of each piece of text. */
+function formattedParagraphs(element: PptxElement) {
+	const groups = groupElementParagraphs(element);
+	const boxColour = hasTextProperties(element) ? element.textStyle?.color : undefined;
+	// A new text box writes its own colour on every run; that one is not a choice for these words.
+	const own = (style: TextStyle | undefined) =>
+		style && !style.inheritedRunStyle && !style.colorRef && style.color === boxColour
+			? { ...style, color: undefined }
+			: style;
+	return readElementParagraphs(element).map((paragraph, index) => ({
+		...paragraph,
+		runs: groups[index]?.content.map(({ text, style, isLineBreak }) => ({
+			text: isLineBreak ? ' ' : text,
+			style: own(style),
+		})),
+	}));
+}
+
 /** Replace `element` with its paragraphs in the built-in layout `layoutId`. */
 export function convertTextToSmartArt(
 	element: PptxElement,
@@ -53,7 +72,7 @@ export function convertTextToSmartArt(
 ): RibbonGalleryApplyResult | null {
 	const id = generateElementId();
 	const data = smartArtBuiltinLayouts()?.textSmartArtData(
-		readElementParagraphs(element),
+		formattedParagraphs(element),
 		layoutId,
 		id,
 	);
