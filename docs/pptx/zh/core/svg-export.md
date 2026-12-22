@@ -11,6 +11,10 @@ description: 使用无需浏览器 DOM 的 SvgExporter 将幻灯片导出为独�
 这是无需界面和额外依赖的逐页矢量导出方式。各框架组件的 PNG、PDF、GIF 和视频导出通过 html2canvas 栅格化当前 DOM，需要浏览器；`SvgExporter` 无需浏览器。参见 [React 组件](/zh/react/)。
 :::
 
+## 导出整份演示文稿：`exportDeckSvg`
+
+`exportDeckSvg(data, options)` 是异步函数，CLI 和 MCP 工具都使用它。它会带上演示文稿的表格样式、主题字体、字段值和图表绘制器，并返回 `{ svgs, slideIndices, warnings }`。`warnings` 列出已知被省略或简化的内容及其幻灯片编号（从 1 开始）。加载时请传入 `eagerDecodeImages: true`，否则图片显示为占位框。选项与限制见[英文文档](/core/svg-export)。
+
 ## API {#api}
 
 `SvgExporter` 包含两个静态方法，对应 `src/core/pptx/converter/SvgExporter.ts`：
@@ -141,5 +145,5 @@ SVG 是字符串，可以插入 DOM（`el.innerHTML = svg`）、包装为 `image
 
 ## 相关内容 {#see-also}
 
-- [CLI](/zh/core/cli) 的 `export-svg` 封装 `SvgExporter.exportAll`，可用 `pptx export-svg deck.pptx ./out` 一次导出文件。
+- [CLI](/zh/core/cli) 的 `export-svg` 封装 `exportDeckSvg`，可用 `pptx export-svg deck.pptx ./out` 一次导出文件。
 - [几何引擎](/zh/core/geometry)提供形状轮廓所需的预设路径计算。

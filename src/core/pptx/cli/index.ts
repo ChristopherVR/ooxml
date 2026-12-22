@@ -167,6 +167,8 @@ async function cmdExportSvg(args: string[]): Promise<void> {
 		console.log(`Written: ${outPath}`);
 	}
 
+	for (const { message, slides } of result.warnings)
+		console.error(`Warning: ${message} (slide ${slides.join(', ')})`);
 	console.log(`Exported ${result.slideCount} slides as SVG.`);
 }
 

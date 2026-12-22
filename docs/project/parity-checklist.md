@@ -4041,9 +4041,22 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       upper and lower curves, including wrapped rows and ring halves. Covered by
       `src/core/pptx/converter/svg-text-warp.test.ts` and Chromium renders of all presets and the
       CLI export of `text-warp-fidelity.pptx`.
-- [ ] **P1** Headless SVG export (`pptx/converter/SvgExporter.ts`, the CLI `export-svg` and the
-      `export_slide_svg` tool) approximates envelope glyphs with transformed text slices. Exact
-      outlines, complex-script shaping across glyphs and some editor effects remain open.
+- [x] **P1** Headless SVG export of a deck (`pptx/converter/deck-svg.ts`: the CLI `export-svg` and
+      the `export_to_svg` and `export_slide_svg` tools) uses the deck's table styles, theme font
+      and fields, and shares the PDF export's chart painter, text layout and table style resolver.
+      It draws equations, picture fills and borders, line ends, custom dashes, cell gradients,
+      patterns, pictures and diagonals, highlights, superscripts and right-to-left lines, and wraps
+      East Asian text. What it knows it leaves out is returned as warnings. Covered by
+      `deck-svg.test.ts`, the security corpus (`pptx-svg-deck.ts`) and Chromium renders of the
+      repository's decks before and after; not compared with PowerPoint's own SVG export.
+- [ ] **P1** Headless SVG export still leaves open: exact WordArt outlines (envelope glyphs are
+      transformed text slices) and shaping across glyphs in them, glow, soft edges, reflections,
+      inner and text shadows, 3-D, compound lines, text columns, stacked and East Asian vertical
+      text, picture bullets, phonetic guides, pattern text fills, table rows that grow with
+      their text, and EMF, WMF and TIFF pictures. The editors' own SVG file export and vector
+      print call `SvgExporter.exportSlide` without the deck's context, so they miss the line above.
+      Equations are drawn in SVG only: the headless PDF writes their stand-in text. The editor
+      keeps its own copies of the table style borders and line end sizes.
       Stretched slide picture
       backgrounds honour `a:srcRect` and signed destination `a:fillRect` bounds in SVG, including an
       explicit full-slide stretch with no insets or crop. Transparency is preserved. The CLI embeds

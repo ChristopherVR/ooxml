@@ -9,16 +9,14 @@
  */
 
 import { PptxMarkdownConverter } from '../converter/PptxMarkdownConverter';
-import { SvgExporter } from '../converter/SvgExporter';
+import { exportDeckSvg, type DeckSvgWarning } from '../converter/export-deck-svg';
 import { mergePresentation } from '../core/builders/sdk/merge-operations';
 import type { MergeOptions } from '../core/builders/sdk/merge-operations';
 import { findText, replaceText } from '../core/builders/sdk/text-operations';
 import type { FindResult } from '../core/builders/sdk/text-operations';
-import { blobUrlToDataUrl } from '../core/core/runtime/blob-url-to-data-url';
 import { PptxHandler } from '../core/PptxHandler';
 import type { PptxElement } from '../core/types/elements';
 import type { PptxData, PptxSlide } from '../core/types/presentation';
-import { isImageLikeElement } from '../core/types/type-guards';
 
 // ---------------------------------------------------------------------------
 // Result types
@@ -56,6 +54,8 @@ export interface InfoResult {
 export interface ExportSvgResult {
 	slideCount: number;
 	svgs: string[];
+	/** What the files leave out or draw differently, with the slide numbers. */
+	warnings: DeckSvgWarning[];
 }
 
 /** Result from the `export-md` command. */
@@ -125,35 +125,6 @@ async function loadPptx(
 	const handler = new PptxHandler();
 	const data = await handler.load(bytes.buffer as ArrayBuffer, options);
 	return { handler, data };
-}
-
-/**
- * Re-fetch and re-encode any `blob:` image/SVG data as a portable `data:`
- * URI, recursing into group children.
- *
- * In Node, `eagerDecodeImages` mints `blob:nodedata:...` object URLs (via
- * the platform's `Blob`/`URL.createObjectURL`) that only resolve within this
- * process. `SvgExporter` embeds `imageData` synchronously as an `<image
- * href>`, so a still-live-but-process-local blob URL would land in the
- * exported SVG file and never resolve once written to disk or opened
- * elsewhere. Real browser callers of `SvgExporter` mint genuine `blob:` URLs
- * scoped to that page and are unaffected, since this only runs in the CLI's
- * Node context.
- */
-async function resolveBlobImageUrls(elements: PptxElement[]): Promise<void> {
-	for (const el of elements) {
-		if (isImageLikeElement(el)) {
-			if (el.imageData?.startsWith('blob:')) {
-				el.imageData = await blobUrlToDataUrl(el.imageData, 'image/png');
-			}
-			if (el.svgData?.startsWith('blob:')) {
-				el.svgData = await blobUrlToDataUrl(el.svgData, 'image/svg+xml');
-			}
-		}
-		if (el.type === 'group' && 'children' in el) {
-			await resolveBlobImageUrls((el as PptxElement & { children: PptxElement[] }).children);
-		}
-	}
 }
 
 /**
@@ -253,22 +224,8 @@ export async function handleExportSvg(
 	options?: { slideIndices?: number[] | undefined; includeHidden?: boolean | undefined },
 ): Promise<ExportSvgResult> {
 	const { data } = await loadPptx(bytes, { eagerDecodeImages: true });
-	for (const slide of data.slides) {
-		if (slide.backgroundImage?.startsWith('blob:')) {
-			slide.backgroundImage = await blobUrlToDataUrl(slide.backgroundImage, 'image/png');
-		}
-		await resolveBlobImageUrls(slide.elements);
-	}
-
-	const svgs = SvgExporter.exportAll(data, {
-		slideIndices: options?.slideIndices,
-		includeHidden: options?.includeHidden,
-	});
-
-	return {
-		slideCount: svgs.length,
-		svgs,
-	};
+	const { svgs, warnings } = await exportDeckSvg(data, options);
+	return { slideCount: svgs.length, svgs, warnings };
 }
 
 /**

@@ -11,9 +11,45 @@ description: Export PPTX slides to standalone SVG strings with the headless SvgE
 This is the headless, dependency-free way to get a vector rendering of each slide. The framework bindings' raster export (PNG/PDF/GIF/video) rasterizes the live DOM with html2canvas and needs a browser; `SvgExporter` does not. See [/react/](/react/).
 :::
 
+## Export a deck: `exportDeckSvg`
+
+`exportDeckSvg` draws slides with the context of their deck, and is what the CLI and the MCP tools use. Prefer it for files people will open in a browser.
+
+```ts
+import { exportDeckSvg, PptxHandler } from 'pptx-viewer-core';
+
+const handler = new PptxHandler();
+// Pictures are only decoded during the load when you ask for them.
+const data = await handler.load(buffer, { eagerDecodeImages: true });
+
+const { svgs, slideIndices, warnings } = await exportDeckSvg(data, { slideIndices: [0, 2] });
+for (const { message, slides } of warnings) console.warn(message, slides);
+```
+
+| Option              | Default               | Purpose                                                                         |
+| ------------------- | --------------------- | ------------------------------------------------------------------------------- |
+| `includeHidden`     | `false`               | Include hidden slides. A hidden slide named in `slideIndices` needs it as well. |
+| `slideIndices`      | all                   | 0-based slides to export.                                                       |
+| `defaultFontFamily` | the theme's body font | Font of text that names none.                                                   |
+| `defaultFontSize`   | 24                    | Size in CSS pixels of text that names none.                                     |
+| `now`               | the current time      | The date that date and time fields show.                                        |
+| `limits`            | see below             | Lower `elements` and `characters` limits for the markup.                        |
+
+Compared with `SvgExporter.exportAll` it adds:
+
+- table style fills, borders and text, table backgrounds, cell gradients, patterns, pictures and diagonal lines;
+- charts drawn by the chart painter the PDF export uses, with axes, gridlines, legends and data labels;
+- text placed inside the shape's text rectangle and insets, with vertical anchoring, autofit, paragraph spacing, indents and field values;
+- equations, superscripts and subscripts, highlights, text outlines and gradients, underline styles, and right-to-left lines;
+- fallback fonts, so that a missing Office font becomes a similar one.
+
+`warnings` lists what is known to be left out or simplified, with 1-based slide numbers: glow, soft edges, reflections, inner and text shadows, 3-D formatting, compound lines, text columns, stacked and East Asian vertical text, picture bullets, phonetic guides, linked pictures, EMF, WMF and TIFF pictures, and objects shown as a placeholder. A slide without a warning can still differ from PowerPoint, most often in line breaks when a font has no measured widths.
+
+The files hold no script, event attribute, `foreignObject` or address outside the file. Linked pictures and link targets are left out. One slide is limited to 250,000 SVG elements and 128 Mi characters, and one export to 2 million elements and 512 Mi characters; objects past a limit are left out with a warning.
+
 ## API
 
-`SvgExporter` is a class with two static methods (verified against `src/core/pptx/converter/SvgExporter.ts`):
+`SvgExporter` draws single slides without the deck's context. It is a class with two static methods (verified against `src/core/pptx/converter/SvgExporter.ts`):
 
 ```ts
 class SvgExporter {
@@ -59,7 +95,7 @@ Every element type in the model has a renderer; nothing throws on exotic content
 | Element type                                     | Rendering                                                                                     |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
 | `text`, `shape`                                  | Shape body (fill/border via the preset geometry) plus laid-out text runs.                     |
-| `connector`                                      | Routed path with arrow `<marker>` heads. Markers are deduplicated per colour in `<defs>`.     |
+| `connector`                                      | Routed path with `<marker>` line ends in their authored shape and size, shared in `<defs>`.   |
 | `image`, `picture`                               | `<image>` element; PowerPoint picture effects become SVG `<filter>` defs.                     |
 | `table`                                          | Grid of rects and text runs.                                                                  |
 | `group`                                          | Recursively rendered children inside a transformed `<g>`.                                     |
@@ -70,7 +106,7 @@ Every element type in the model has a renderer; nothing throws on exotic content
 | `unknown`                                        | Labelled placeholder box.                                                                     |
 | slide background                                 | Solid colour rect, or the background image with `preserveAspectRatio="xMidYMid slice"`.       |
 
-Hidden elements (`el.hidden`) are skipped, element `opacity` and flip/rotation transforms are applied on the wrapping `<g>`, and gradient fills currently degrade to the first gradient stop colour (best effort).
+Hidden elements (`el.hidden`) are skipped, element `opacity` and flip/rotation transforms are applied on the wrapping `<g>`, and gradient and pattern fills become `<linearGradient>`, `<radialGradient>` and `<pattern>` definitions.
 
 ## Export all slides
 
@@ -127,7 +163,7 @@ await Promise.all(svgs.map((svg, i) => Bun.write(`slide_${i + 1}.svg`, svg)));
 // The CLI command handler wraps load + export in one call:
 import { handleExportSvg } from 'pptx-viewer-core/cli';
 
-const { slideCount, svgs } = await handleExportSvg(bytes, {
+const { slideCount, svgs, warnings } = await handleExportSvg(bytes, {
 	includeHidden: true,
 	slideIndices: [0, 2],
 });
@@ -141,5 +177,5 @@ Since each SVG is just a string, you can drop it into the DOM (`el.innerHTML = s
 
 ## See also
 
-- The [CLI](/core/cli) `export-svg` command wraps `SvgExporter.exportAll` for one-shot file export (`pptx export-svg deck.pptx ./out`).
+- The [CLI](/core/cli) `export-svg` command wraps `exportDeckSvg` for one-shot file export (`pptx export-svg deck.pptx ./out`).
 - The [Geometry Engine](/core/geometry) provides the preset-shape path evaluation the exporter uses for shape outlines.

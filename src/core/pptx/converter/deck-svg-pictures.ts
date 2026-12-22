@@ -1,0 +1,101 @@
+import { blobUrlToDataUrl } from '../core/core/runtime/blob-url-to-data-url';
+import type { PptxElement } from '../core/types/elements';
+import type { PptxSlide } from '../core/types/presentation';
+
+/** Turns a picture address of the model into one a file can carry; `undefined` leaves it out. */
+export type PictureInliner = (url: string) => Promise<string | undefined>;
+
+const PICTURE_FIELDS = [
+	'imageData',
+	'svgData',
+	'posterFrameData',
+	'previewImageData',
+	'posterImage',
+] as const;
+
+/** Picture formats a browser does not draw in an SVG `<image>`. */
+const UNDRAWABLE = /^data:image\/(?:x-)?(?:emf|wmf|tiff?|vnd\.ms-photo|jxr|wdp)\b/iu;
+
+/**
+ * Keeps the pictures the file carries itself. A `blob:` address only resolves in this process, so
+ * it is rewritten as data; any other address (a linked picture) is dropped, never written out.
+ */
+export function deckPictureInliner(onDropped: (reason: string) => void): PictureInliner {
+	const seen = new Map<string, Promise<string | undefined>>();
+	const inline = async (url: string) => {
+		const data = url.startsWith('blob:') ? await blobUrlToDataUrl(url, 'image/png') : url;
+		if (!/^data:image\//iu.test(data)) {
+			onDropped('A picture outside the presentation file was left out.');
+			return undefined;
+		}
+		if (UNDRAWABLE.test(data)) {
+			onDropped('A picture in a format browsers do not draw (EMF, WMF or TIFF) was left out.');
+			return undefined;
+		}
+		return data;
+	};
+	return (url) => {
+		// A data address is its own content: only an address that has to be read is remembered.
+		if (!url.startsWith('blob:')) return inline(url);
+		const known = seen.get(url) ?? inline(url);
+		seen.set(url, known);
+		return known;
+	};
+}
+
+/** A copy of the slide whose picture addresses all went through `inline`. The deck is unchanged. */
+export async function inlineSlidePictures(
+	slide: PptxSlide,
+	inline: PictureInliner,
+): Promise<PptxSlide> {
+	const field = async <T extends object>(owner: T, key: keyof T): Promise<T> => {
+		const url: unknown = owner[key];
+		if (typeof url !== 'string' || !url) return owner;
+		const data = await inline(url);
+		return data === url ? owner : { ...owner, [key]: data };
+	};
+	const visit = async (source: PptxElement): Promise<PptxElement> => {
+		if (source.hidden) return source;
+		let element = source;
+		for (const key of PICTURE_FIELDS)
+			if (key in element) element = await field(element, key as keyof PptxElement);
+		// A vector picture without a readable bitmap copy. An SVG shown as an image runs no script
+		// and loads nothing.
+		if (
+			(element.type === 'image' || element.type === 'picture') &&
+			!element.imageData &&
+			element.svgData
+		)
+			element = { ...element, imageData: element.svgData };
+		if ('shapeStyle' in element && element.shapeStyle?.fillImageUrl)
+			element = { ...element, shapeStyle: await field(element.shapeStyle, 'fillImageUrl') };
+		if (element.type === 'group')
+			return { ...element, children: await Promise.all(element.children.map(visit)) };
+		if (element.type === 'smartArt' && element.smartArtData?.drawingShapes) {
+			const drawingShapes = await Promise.all(
+				element.smartArtData.drawingShapes.map((shape) => field(shape, 'fillImageUrl')),
+			);
+			return { ...element, smartArtData: { ...element.smartArtData, drawingShapes } };
+		}
+		if (element.type === 'table' && element.tableData) {
+			const rows = await Promise.all(
+				element.tableData.rows.map(async (row) => ({
+					...row,
+					cells: await Promise.all(
+						row.cells.map(async (cell) =>
+							cell.style?.backgroundImageFillData
+								? { ...cell, style: await field(cell.style, 'backgroundImageFillData') }
+								: cell,
+						),
+					),
+				})),
+			);
+			return { ...element, tableData: { ...element.tableData, rows } };
+		}
+		return element;
+	};
+	return {
+		...(await field(slide, 'backgroundImage')),
+		elements: await Promise.all(slide.elements.map(visit)),
+	};
+}

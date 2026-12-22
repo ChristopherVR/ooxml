@@ -1,0 +1,158 @@
+import { at } from '../../geometry/indexed';
+import { designTextWidthEm } from '../../text/font-metrics/advance-width';
+import { assertWholePresentation } from '../core/core/runtime/slide-selection';
+import type { ChartPptxElement } from '../core/types/elements';
+import type { TextSegment } from '../core/types/text';
+import type { PptxData } from '../core/types/presentation';
+import { buildFieldSubstitutionContext } from '../core/utils/field-context';
+import { flattenElementsDeep } from '../core/utils/flatten-elements';
+import { substituteFieldText } from '../core/utils/text-field-substitution';
+import { deckPictureInliner, inlineSlidePictures } from './deck-svg-pictures';
+import { usesStaticChart } from './static-chart-types';
+import { withoutIllegalXml } from './svg-xml';
+import { SvgExporter, type SvgMarkupLimits } from './SvgExporter';
+
+/** What one exported slide, and all of them together, may hold. */
+const SLIDE_ELEMENTS = 250_000;
+const SLIDE_CHARACTERS = 128 * 1024 * 1024;
+const DECK_ELEMENTS = 2_000_000;
+const DECK_CHARACTERS = 512 * 1024 * 1024;
+
+const isEquation = ({ equationXml }: TextSegment) => equationXml !== undefined;
+
+export interface DeckSvgOptions {
+	/** Include hidden slides. Default `false`; a slide named in `slideIndices` still needs it. */
+	includeHidden?: boolean | undefined;
+	/** Deck positions to export (0-based). If omitted, all slides are exported. */
+	slideIndices?: readonly number[] | undefined;
+	/** Font of text that names none. Default: the theme's body font. */
+	defaultFontFamily?: string | undefined;
+	/** Size, in CSS pixels, of text that names none. */
+	defaultFontSize?: number | undefined;
+	/** The date that date and time fields show. Default: now. */
+	now?: Date | undefined;
+	/** Lower limits for the markup, for tests and hosts with less memory. */
+	limits?: Partial<SvgMarkupLimits> | undefined;
+}
+
+/** Something on the slides that the SVG leaves out or draws differently. */
+export interface DeckSvgWarning {
+	message: string;
+	/** Slide numbers, counted from 1. */
+	slides: number[];
+}
+
+export interface DeckSvgResult {
+	/** One SVG document per exported slide. */
+	svgs: string[];
+	/** The deck position (0-based) of each document in `svgs`. */
+	slideIndices: number[];
+	warnings: DeckSvgWarning[];
+}
+
+/** The drawing behind the `exportDeckSvg` of `export-deck-svg.ts`, which loads it on demand. */
+export async function exportDeckSvg(
+	data: PptxData,
+	options: DeckSvgOptions = {},
+): Promise<DeckSvgResult> {
+	assertWholePresentation(data, 'export');
+	const wanted = options.slideIndices && new Set(options.slideIndices);
+	const slideIndices = data.slides.flatMap((slide, index) =>
+		(wanted && !wanted.has(index)) || (slide.hidden && !options.includeHidden) ? [] : [index],
+	);
+	const drawn = slideIndices.flatMap((index) =>
+		flattenElementsDeep(at(data.slides, index).elements).filter((element) => !element.hidden),
+	);
+	const [charts, tables, equations] = await Promise.all([
+		drawn.some(usesStaticChart) ? import('./static-chart') : undefined,
+		drawn.some((element) => element.type === 'table' && element.tableData?.tableStyleId)
+			? import('./static-table-style')
+			: undefined,
+		drawn.some((element) => 'textSegments' in element && element.textSegments?.some(isEquation))
+			? import('./static-equation')
+			: undefined,
+	]);
+
+	const warnings = new Map<string, DeckSvgWarning>();
+	const now = options.now ?? new Date();
+	const theme = data.theme;
+	const left = {
+		elements: options.limits?.elements ?? DECK_ELEMENTS,
+		characters: options.limits?.characters ?? DECK_CHARACTERS,
+	};
+	const svgs: string[] = [];
+	let slideNumber = 0;
+	const warn = (message: string): undefined => {
+		const entry = warnings.get(message) ?? { message, slides: [] };
+		if (!entry.slides.includes(slideNumber)) entry.slides.push(slideNumber);
+		warnings.set(message, entry);
+	};
+	const inline = deckPictureInliner(warn);
+
+	for (const index of slideIndices) {
+		slideNumber = index + 1;
+		let charted = 0;
+		const source = at(data.slides, index);
+		const pictured = await inlineSlidePictures(source, inline);
+		let slide = pictured;
+		try {
+			slide = tables?.withStaticTableStyles(pictured, data, warn) ?? pictured;
+		} catch {
+			warn('Table styles could not be read and were left out.');
+		}
+		const fields = buildFieldSubstitutionContext({
+			slide: source,
+			headerFooter: data.headerFooter,
+			customProperties: data.customProperties,
+			firstSlideNumber: data.firstSlideNumber,
+			now,
+		});
+		const svg = SvgExporter.exportSlide(slide, data.width, data.height, {
+			defaultFontFamily: options.defaultFontFamily ?? theme?.fontScheme?.minorFont?.latin,
+			defaultFontSize: options.defaultFontSize,
+			hyperlinkColor: theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,
+			physicalTextSize: true,
+			forBrowser: true,
+			...(equations && {
+				equation: (source, size, scale) =>
+					equations.drawPptxEquation(source, size, scale) ??
+					warn('An equation could not be drawn.'),
+			}),
+			idNamespace: index,
+			wrapSmartArtLabels: true,
+			// NaN (a font or character without measured advances) keeps the exporter's own tables.
+			measureText: (text, { family, size, bold }) =>
+				(designTextWidthEm(text, family.split(',')[0] ?? '', bold) ?? Number.NaN) * size,
+			fieldText: (segment) =>
+				substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
+			chartSvg: (element: ChartPptxElement) => {
+				if (!charts || !usesStaticChart(element))
+					return warn('A chart is drawn in a simplified form.');
+				// The painter numbers its paints across the process; the same slide should always
+				// give the same file, so its charts are numbered within the slide.
+				const prefix = `$1chart-${index}-${++charted}-`;
+				let svg: string | undefined;
+				try {
+					svg = charts.renderStaticChart(element, theme);
+				} catch {
+					// The exporter's own plain drawing follows.
+				}
+				if (svg === undefined) return warn('A chart is drawn in a simplified form.');
+				return svg.replace(/(\bid="|url\(#)xlsx-chart-\d+-/gu, prefix);
+			},
+			limits: {
+				elements: Math.min(SLIDE_ELEMENTS, left.elements),
+				characters: Math.min(SLIDE_CHARACTERS, left.characters),
+			},
+			onUsed: ({ elements, characters }) => {
+				left.elements -= elements;
+				left.characters -= characters;
+			},
+			onPlaceholder: (kind) => warn(`A placeholder stands in for an object (${kind}).`),
+			onUnpainted: warn,
+		});
+		// Charts and equations write their own text.
+		svgs.push(withoutIllegalXml(svg));
+	}
+	return { svgs, slideIndices, warnings: [...warnings.values()] };
+}

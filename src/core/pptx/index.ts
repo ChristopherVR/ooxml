@@ -56,8 +56,14 @@ export type {
 } from './converter';
 
 // ── Headless SVG exporter ──
-export { SvgExporter } from './converter';
-export type { SvgExportOptions } from './converter';
+export { SvgExporter, exportDeckSvg } from './converter';
+export type {
+	DeckSvgOptions,
+	DeckSvgResult,
+	DeckSvgWarning,
+	SvgExportOptions,
+	SvgMarkupLimits,
+} from './converter';
 
 // ── Portable deck-as-JSON converter (pptx-viewer-json) ──
 export {

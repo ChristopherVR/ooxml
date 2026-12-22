@@ -57,7 +57,7 @@ pptx export-svg deck.pptx ./svg-output
 pptx export-svg deck.pptx ./svg-output --include-hidden
 ```
 
-Writes `slide_1.svg`, `slide_2.svg`, ... to the output directory (default `.`, created if missing) and prints one `Written:` line per file. Wraps [`SvgExporter.exportAll`](/core/svg-export).
+Writes `slide_1.svg`, `slide_2.svg`, ... to the output directory (default `.`, created if missing) and prints one `Written:` line per file. What the SVG leaves out or simplifies is printed as `Warning:` lines on standard error. Wraps [`exportDeckSvg`](/core/svg-export).
 
 | Flag               | Effect                 |
 | ------------------ | ---------------------- |
