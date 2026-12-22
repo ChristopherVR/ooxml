@@ -107,7 +107,8 @@ describe('formatting part of a text', () => {
 	});
 
 	it('takes a text field whole', async () => {
-		const field = section('Field', `<Row IX="0">${cell('Value', 4)}</Row>`);
+		const field = section('Field', `<Row IX="0">${cell('Value', 1234)}</Row>`);
+		// Shown as `W 1234 in`; the offsets saved are those of the text in the file.
 		const bytes = await drawing(`${field}<Text>W <fld IX="0">4.00</fld> in</Text>`);
 		expect(visioFormatRange(await read(bytes), 3, 4)).toMatchObject({ start: 2, end: 6 });
 	});

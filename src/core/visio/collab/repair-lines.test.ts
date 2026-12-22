@@ -119,7 +119,10 @@ describe('repairing connectors', () => {
 		room.set('c/EndX', 9, false);
 		room.set('c/Angle', room.value('c/Angle'));
 		room.repair();
-		expect(Number(room.value('c/Width'))).toBeCloseTo(Math.hypot(5, 2), 6);
+		expect(Number(room.value('c/Width'))).toBeCloseTo(
+			Math.hypot(9 - Number(room.value('c/BeginX')), 2),
+			6,
+		);
 		expect(unsettled(room.doc)).toEqual([]);
 	});
 

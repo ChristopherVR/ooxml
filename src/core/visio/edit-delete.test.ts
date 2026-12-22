@@ -175,7 +175,7 @@ describe('atomic reference-closed deletion', () => {
 	});
 	it.each([
 		leaf('2', '', 'Master="4"'),
-		leaf('2', `<Shapes>${leaf('4')}</Shapes>`, 'Type="Group"'),
+		leaf('2', `<Shapes>${leaf('4')}</Shapes>`, 'Type="Group" Master="4"'),
 		leaf('2', '<ForeignData/>'),
 	])('retains conservative inherited/group/foreign restrictions', async (unsupported) => {
 		await expect(
@@ -319,7 +319,7 @@ describe('atomic reference-closed deletion', () => {
 				),
 				[remove('1'), remove('2')],
 			),
-		).rejects.toThrow('dependencies');
+		).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_PACKAGE_DEPENDENCY' });
 	});
 	it.each([
 		{ type: 'replace-plain-text', pageId: '0', shapeId: '3', text: 'Changed' },

@@ -204,7 +204,9 @@ describe('a plain edit of a cell that holds a formula', () => {
 			expect(bytes).toEqual(before);
 		},
 	);
-	const unreadable = 'BOUND(3,0,FALSE,0,6)';
+	/** Limits that cannot be applied, around the value the cell was saved with. */
+	const unreadable = (value: number) => `BOUND(${value},0,FALSE,0,6)`;
+	const saved: Record<string, number> = { PinX: 3, PinY: 3, Width: 2, Height: 1 };
 	it.each([
 		['PinY', { ...move, y: 3 }, 'PinX', 5],
 		['PinX', { ...move, x: 3 }, 'PinY', 4],
@@ -214,11 +216,10 @@ describe('a plain edit of a cell that holds a formula', () => {
 	] as [string, VisioEdit, string, number][])(
 		'never asks the limits of %s when the edit leaves it alone',
 		async (name, edit, changed, expected) => {
-			const { bytes } = await editVsdx(await page(shape('1', sheet({ [name]: unreadable }))), [
-				edit,
-			]);
+			const formula = unreadable(saved[name]!);
+			const { bytes } = await editVsdx(await page(shape('1', sheet({ [name]: formula }))), [edit]);
 			expect((await read(bytes, '1', changed)).value).toBe(expected);
-			expect((await read(bytes, '1', name)).formula).toBe(unreadable);
+			expect((await read(bytes, '1', name)).formula).toBe(formula);
 		},
 	);
 	it('keeps a handle resize whose size meets its limit at the anchor', async () => {
