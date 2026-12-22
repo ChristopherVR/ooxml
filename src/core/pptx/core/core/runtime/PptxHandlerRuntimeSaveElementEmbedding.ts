@@ -471,12 +471,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				) {
 					return current;
 				}
+				// In browsers a loaded picture is shown through a blob: URL; its part is still here.
 				const parsed = this.parseDataUrlToBytes(dataUrl);
-				if (!parsed) {
+				const loadedPath = parsed ? undefined : this.backgroundImagePartPath(dataUrl);
+				if (!parsed && !loadedPath) {
 					return undefined;
 				}
-				const mediaPath = ctx.saveSession.nextMediaPath(parsed.extension);
-				this.zip.file(mediaPath, parsed.bytes);
+				const mediaPath = loadedPath ?? ctx.saveSession.nextMediaPath(parsed!.extension);
+				if (parsed) this.zip.file(mediaPath, parsed.bytes);
 				const relationshipId = this.addSlideImageRelationship(mediaPath, ctx);
 				pictures.set(`${ctx.slide.id}|${relationshipId}`, {
 					dataUrl,

@@ -547,15 +547,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		});
 	}
 
-	/** The package part a resolved background URL was loaded from, if it has one. */
-	protected backgroundImagePartPath(url: string): string | undefined {
-		for (const [path, image] of this.imageDataCache) {
-			// Recoloured previews also live in this cache but have no package part.
-			if (url === image && this.zip.file(path)) return path;
-		}
-		return undefined;
-	}
-
 	protected async loadSlidesForPresentation(
 		sectionBySlideId: Map<string, { sectionId: string; sectionName: string }>,
 		onSlideLoaded?: Parameters<typeof this.slideLoaderService.loadSlides>[0]['onSlideLoaded'],
