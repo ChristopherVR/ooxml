@@ -48,16 +48,18 @@ export const documentTools: readonly AutomationTool[] = [
 	deckTool(
 		'read',
 		'export_to_svg',
-		'Export all or specific slides to SVG strings',
+		'Export all or specific slides to SVG strings, with warnings for what the SVG leaves out',
 		schemas.ExportToSvgSchema,
-		(ctx, params) => exportTools.exportToSvg(ctx, params),
+		(ctx, params) => exportTools.exportToSvgInDeck(ctx, params),
+		{ withPictures: ({ includePictures }) => includePictures === true },
 	),
 	deckTool(
 		'read',
 		'export_slide_svg',
-		'Export a single slide to SVG',
+		'Export a single slide to SVG, with warnings for what the SVG leaves out',
 		schemas.ExportSlideSvgSchema,
-		(ctx, params) => exportTools.exportSlideSvg(ctx, params),
+		(ctx, params) => exportTools.exportSlideSvgInDeck(ctx, params),
+		{ withPictures: ({ includePictures }) => includePictures === true },
 	),
 	deckTool(
 		'read',

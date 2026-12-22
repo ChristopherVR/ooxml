@@ -1291,6 +1291,10 @@
 				"defaultFontSize": {
 					"description": "Default font size",
 					"type": "number"
+				},
+				"includePictures": {
+					"description": "Embed the pictures as base64 data, which can make the result very long. Without it a placeholder box is drawn and listed under warnings.",
+					"type": "boolean"
 				}
 			},
 			"required": [
@@ -1363,6 +1367,10 @@
 				"defaultFontSize": {
 					"description": "Default font size",
 					"type": "number"
+				},
+				"includePictures": {
+					"description": "Embed the pictures as base64 data, which can make the result very long. Without it a placeholder box is drawn and listed under warnings.",
+					"type": "boolean"
 				}
 			},
 			"additionalProperties": false

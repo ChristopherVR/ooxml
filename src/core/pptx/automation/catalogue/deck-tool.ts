@@ -33,12 +33,18 @@ export function deckTool<S extends FileShape>(
 	description: string,
 	schema: z.ZodObject<S>,
 	fn: (ctx: ToolContext, params: DeckParams<S>) => ToolResult | Promise<ToolResult>,
-	options: { returnsText?: boolean | undefined } = {},
+	options: {
+		returnsText?: boolean | undefined;
+		/** Whether a call needs the slides' pictures decoded, which loading leaves out. */
+		withPictures?: ((params: DeckParams<S>) => boolean) | undefined;
+	} = {},
 ): AutomationTool {
 	const { filePath: _filePath, ...input } = schema.shape;
 	const definition = { name, description, format: 'pptx' as const, input };
 	const run = async (bytes: Uint8Array, params: DeckParams<S>) => {
-		const pptxData = await new PptxHandler().load(arrayBufferOf(bytes));
+		const pptxData = await new PptxHandler().load(arrayBufferOf(bytes), {
+			eagerDecodeImages: options.withPictures?.(params) ?? false,
+		});
 		return fn({ pptxData }, params);
 	};
 	if (kind === 'read')

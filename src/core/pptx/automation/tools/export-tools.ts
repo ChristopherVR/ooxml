@@ -1,5 +1,6 @@
 import { SvgExporter } from '../../index';
 import type { SvgExportOptions } from '../../index';
+import { exportDeckSvg, type DeckSvgWarning } from '../../converter/export-deck-svg';
 
 import type { ToolContext, ToolResult } from '../types';
 import { validateSlideIndex } from './helpers';
@@ -94,5 +95,56 @@ export function exportSlideSvg(
 		pptxData: ctx.pptxData,
 		dirty: false,
 		result: { svg, slideIndex: params.slideIndex },
+	};
+}
+
+// ── Whole-deck context ───────────────────────────────────────────────────────
+
+export interface ExportDeckSvgResult extends ExportToSvgResult {
+	/** The zero-based slide each string shows. */
+	slideIndices: number[];
+	/** What the SVG leaves out or draws differently, with 1-based slide numbers. */
+	warnings: DeckSvgWarning[];
+}
+
+/**
+ * {@link exportToSvg} with the deck's own table styles, chart painter, theme font and field values,
+ * and a list of what is not drawn.
+ */
+export async function exportToSvgInDeck(
+	ctx: ToolContext,
+	params: ExportToSvgParams,
+): Promise<ToolResult<ExportDeckSvgResult>> {
+	for (const index of params.slideIndices ?? []) {
+		const err = validateSlideIndex(index, ctx.pptxData.slides.length);
+		if (err) throw new Error(err);
+	}
+	const { svgs, slideIndices, warnings } = await exportDeckSvg(ctx.pptxData, {
+		slideIndices: params.slideIndices,
+		includeHidden: params.includeHidden,
+		defaultFontFamily: params.defaultFontFamily || undefined,
+		defaultFontSize: params.defaultFontSize || undefined,
+	});
+	return {
+		pptxData: ctx.pptxData,
+		dirty: false,
+		result: { svgStrings: svgs, slideCount: svgs.length, slideIndices, warnings },
+	};
+}
+
+/** {@link exportSlideSvg} with the deck's context; a hidden slide is exported as well. */
+export async function exportSlideSvgInDeck(
+	ctx: ToolContext,
+	{ slideIndex, ...params }: ExportSlideSvgParams,
+): Promise<ToolResult<ExportSlideSvgResult & Pick<ExportDeckSvgResult, 'warnings'>>> {
+	const { result } = await exportToSvgInDeck(ctx, {
+		...params,
+		slideIndices: [slideIndex],
+		includeHidden: true,
+	});
+	return {
+		pptxData: ctx.pptxData,
+		dirty: false,
+		result: { svg: at(result?.svgStrings ?? [], 0), slideIndex, warnings: result?.warnings ?? [] },
 	};
 }
