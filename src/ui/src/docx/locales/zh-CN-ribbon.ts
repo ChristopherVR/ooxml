@@ -97,6 +97,8 @@ export const zhCNRibbon: RibbonStrings = {
 	Sort: '排序',
 	'Sort A to Z': '从 A 到 Z 排序',
 	'Sort Z to A': '从 Z 到 A 排序',
+	'To sort, select paragraphs in one piece, outside a table.':
+		'若要排序，请选择表格之外的连续段落。',
 	Select: '选择',
 	'Go to': '定位',
 	'Go to what': '定位目标',

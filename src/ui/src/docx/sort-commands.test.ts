@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { contentControlPlugin } from 'ooxml-core/docx/ui';
 import { createRibbon } from './ribbon';
 import { schema } from './schema';
-import { sortParagraphs } from './sort-commands';
+import { matchSelection } from './match-selection';
+import { sortParagraphs, sortRefused } from './sort-commands';
 
 function editor(...texts: string[]) {
 	const doc = schema.node(
@@ -39,6 +40,19 @@ describe('sortParagraphs', () => {
 		expect(texts(view)).toEqual(['Apple', 'banana', 'Item 2', 'Item 10']);
 		expect(sortParagraphs(view, 'descending', 'en')).toBe(true);
 		expect(texts(view)).toEqual(['Item 10', 'Item 2', 'banana', 'Apple']);
+	});
+
+	it('refuses a selection of several parts, and says so', () => {
+		const view = editor('b', 'a');
+		expect(sortRefused(view.state)).toBe(false);
+		const parts = [
+			{ from: 1, to: 2 },
+			{ from: 4, to: 5 },
+		];
+		view.dispatch(view.state.tr.setSelection(matchSelection(view.state.doc, parts)));
+		expect(sortRefused(view.state)).toBe(true);
+		expect(sortParagraphs(view, 'ascending')).toBe(false);
+		expect(texts(view)).toEqual(['b', 'a']);
 	});
 
 	it("keeps each paragraph's attributes and only touches the selected ones", () => {

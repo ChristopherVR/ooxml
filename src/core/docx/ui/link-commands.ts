@@ -56,7 +56,15 @@ function setRangeLink(tr: Transaction, from: number, to: number, target?: LinkTa
 	});
 }
 
-/** Retargets a selection or existing link, or inserts linked text at an empty cursor. */
+/** What a link command changes: each selected range, or the link at the caret. */
+function linkRanges(state: EditorState): { from: number; to: number }[] {
+	const { empty, from, ranges } = state.selection;
+	if (!empty) return ranges.map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos }));
+	const link = wordLinkRangeAt(state, from);
+	return link ? [link] : [];
+}
+
+/** Retargets every selected range or the existing link, or inserts linked text at an empty cursor. */
 export function applyWordLink(target: LinkTarget, displayText?: string): Command {
 	return (state, dispatch, view) => {
 		if (view?.editable === false || !state.schema.marks.link || (!target.href && !target.anchor))
@@ -64,11 +72,11 @@ export function applyWordLink(target: LinkTarget, displayText?: string): Command
 		if (target.href && !isNavigableHref(target.href))
 			throw new Error('Links must start with http://, https://, mailto:, tel: or ftp://.');
 		if (!dispatch) return true;
-		const { from, to, empty } = state.selection;
+		const { from } = state.selection;
 		const tr = state.tr;
-		const existing = empty ? wordLinkRangeAt(state, from) : { from, to };
-		if (existing) setRangeLink(tr, existing.from, existing.to, target);
-		else {
+		const existing = linkRanges(state);
+		for (const range of existing) setRangeLink(tr, range.from, range.to, target);
+		if (!existing.length) {
 			const type = state.schema.marks.link;
 			const marks = (state.storedMarks ?? state.selection.$from.marks()).filter(
 				(mark) => mark.type !== type,
@@ -88,12 +96,11 @@ export function applyWordLink(target: LinkTarget, displayText?: string): Command
 
 export const removeWordLink: Command = (state, dispatch, view) => {
 	if (view?.editable === false || !state.schema.marks.link) return false;
-	const { from, to, empty } = state.selection;
-	const range = empty ? wordLinkRangeAt(state, from) : { from, to };
-	if (!range) return false;
+	const ranges = linkRanges(state);
+	if (!ranges.length) return false;
 	if (dispatch) {
 		const tr = state.tr;
-		setRangeLink(tr, range.from, range.to);
+		for (const { from, to } of ranges) setRangeLink(tr, from, to);
 		dispatch(tr);
 	}
 	return true;

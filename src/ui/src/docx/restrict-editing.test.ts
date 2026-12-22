@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createDocument, enforceProtection, type DocumentModel } from 'ooxml-core/docx';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { matchSelection } from './match-selection';
 import type { PartsController } from './parts-controller';
 import { DocxEditorElement, registerDocxEditor } from './index';
 
@@ -175,6 +176,31 @@ describe('Restrict Editing', () => {
 			expect.objectContaining({ user: 'Ann', from: 0, to: 5 }),
 			expect.objectContaining({ user: 'bob@example.com', from: 6, to: 11 }),
 		]);
+	});
+
+	it('sets and clears an exception on every selected range', () => {
+		const { core, editor, view } = mount(undefined);
+		core.formatDialogs.open('restrictEditing');
+		const pane = editor.shadowRoot!.querySelector<HTMLElement>('.dve-restrict-pane')!;
+		const everyone = () => pane.querySelector<HTMLInputElement>('input[aria-label="Everyone"]')!;
+		const second = view.state.doc.firstChild!.nodeSize;
+		const ranges = [
+			{ from: 7, to: 12 },
+			{ from: second + 1, to: second + 7 },
+		];
+		view.dispatch(view.state.tr.setSelection(matchSelection(view.state.doc, ranges)));
+		const regions = () =>
+			view.state.doc.children.map((node) =>
+				((node.attrs.permissions ?? []) as { from: number; to: number }[]).map((region) => [
+					region.from,
+					region.to,
+				]),
+			);
+		if (!everyone().checked) everyone().click();
+		expect(regions()).toEqual([[[6, 11]], [[0, 6]]]);
+		everyone().checked = false;
+		everyone().dispatchEvent(new Event('change'));
+		expect(regions()).toEqual([[], []]);
 	});
 
 	it('edits only the exceptions of a protected header', () => {

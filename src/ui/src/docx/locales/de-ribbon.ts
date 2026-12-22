@@ -99,6 +99,8 @@ export const deRibbon: RibbonStrings = {
 	Sort: 'Sortieren',
 	'Sort A to Z': 'Von A bis Z sortieren',
 	'Sort Z to A': 'Von Z bis A sortieren',
+	'To sort, select paragraphs in one piece, outside a table.':
+		'Wählen Sie zum Sortieren zusammenhängende Absätze außerhalb einer Tabelle aus.',
 	Select: 'Markieren',
 	'Go to': 'Gehe zu',
 	'Go to what': 'Gehe zu welchem Element',

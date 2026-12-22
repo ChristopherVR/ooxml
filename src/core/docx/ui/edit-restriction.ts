@@ -474,7 +474,18 @@ export function setEditableRegion(
 	to: number = state.selection.to,
 	who: ExceptionFor = EVERYONE,
 ): ExceptionResult {
-	if (from === to) return { error: 'empty' };
+	return setEditableRegions(state, on, [{ from, to }], who);
+}
+
+/** {@link setEditableRegion} for several ranges, such as the cells of a column, as one change. */
+export function setEditableRegions(
+	state: EditorState,
+	on: boolean,
+	ranges: readonly { from: number; to: number }[],
+	who: ExceptionFor = EVERYONE,
+): ExceptionResult {
+	if (ranges.every(({ from, to }) => from === to)) return { error: 'empty' };
+	const ordered = [...ranges].sort((a, b) => a.from - b.from);
 	const all = editRestrictionKey.getState(state) ?? permissionRanges(state.doc);
 	const used = specOf(state)?.ids ?? new Set<number>();
 	for (const { id } of all) used.add(Number(id));
@@ -487,37 +498,43 @@ export function setEditableRegion(
 	const byParagraph = rangesByParagraph(state.doc, all);
 	// The ranges that go on outside a paragraph where the selection changes them.
 	const divided = new Set<string>();
-	state.doc.nodesBetween(from, to, (node, pos) => {
-		if (node.type.name !== 'paragraph') return true;
-		const [start, end] = [Math.max(from - pos - 1, 0), Math.min(to - pos - 1, node.content.size)];
-		for (const range of byParagraph.get(pos) ?? [])
-			if (
-				(range.fromPrevious || range.toNext || range.startsOutside) &&
-				sameTerms(range, who) &&
-				touches(range, start, end)
-			)
-				divided.add(range.id);
-		return false;
-	});
+	for (const { from, to } of ordered)
+		state.doc.nodesBetween(from, to, (node, pos) => {
+			if (node.type.name !== 'paragraph') return true;
+			const [start, end] = [Math.max(from - pos - 1, 0), Math.min(to - pos - 1, node.content.size)];
+			for (const range of byParagraph.get(pos) ?? [])
+				if (
+					(range.fromPrevious || range.toNext || range.startsOutside) &&
+					sameTerms(range, who) &&
+					touches(range, start, end)
+				)
+					divided.add(range.id);
+			return false;
+		});
 	const tr = state.tr;
+	let next = 0;
 	state.doc.descendants((node, pos) => {
 		if (node.type.name !== 'paragraph') return true;
 		const base = pos + 1;
 		const end = pos + node.nodeSize - 1;
-		const selected = pos + node.nodeSize > from && pos < to;
+		while (next < ordered.length && ordered[next]!.to <= pos) next++;
+		const selected: { from: number; to: number }[] = [];
+		for (let at = next; at < ordered.length && ordered[at]!.from < pos + node.nodeSize; at++)
+			selected.push(ordered[at]!);
 		const own = byParagraph.get(pos) ?? [];
-		if (!selected && !own.some(({ id }) => divided.has(id))) return false;
+		if (!selected.length && !own.some(({ id }) => divided.has(id))) return false;
 		const pieces = own.map((range): PermissionRange => {
 			if (!divided.has(range.id)) return range;
 			const { fromPrevious: _from, toNext: _to, startsOutside: _starts, ...terms } = range;
 			return { ...terms, id: newId() };
 		});
-		const a = Math.max(from, base) - base;
-		const b = Math.min(to, end) - base;
 		let kept = pieces;
-		if (selected && (b > a || (node.content.size === 0 && on))) {
-			const mine = pieces.filter((range) => sameTerms(range, who));
-			const others = pieces.filter((range) => !sameTerms(range, who));
+		for (const { from, to } of selected) {
+			const a = Math.max(from, base) - base;
+			const b = Math.min(to, end) - base;
+			if (b <= a && (node.content.size > 0 || !on)) continue;
+			const mine = kept.filter((range) => sameTerms(range, who));
+			const others = kept.filter((range) => !sameTerms(range, who));
 			if (on) {
 				const merged = mine.filter((range) => touches(range, a, b));
 				kept = [

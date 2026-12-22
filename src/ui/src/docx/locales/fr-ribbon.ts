@@ -92,6 +92,8 @@ export const frRibbon: RibbonStrings = {
 	Sort: 'Trier',
 	'Sort A to Z': 'Trier de A à Z',
 	'Sort Z to A': 'Trier de Z à A',
+	'To sort, select paragraphs in one piece, outside a table.':
+		'Pour trier, sélectionnez des paragraphes contigus, hors d’un tableau.',
 	Select: 'Sélectionner',
 	'Go to': 'Atteindre',
 	'Go to what': 'Atteindre quel élément',

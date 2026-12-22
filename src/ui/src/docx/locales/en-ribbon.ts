@@ -90,6 +90,8 @@ export const enRibbon = {
 	Sort: 'Sort',
 	'Sort A to Z': 'Sort A to Z',
 	'Sort Z to A': 'Sort Z to A',
+	'To sort, select paragraphs in one piece, outside a table.':
+		'To sort, select paragraphs in one piece, outside a table.',
 	Select: 'Select',
 	'Go to': 'Go to',
 	'Go to what': 'Go to what',

@@ -28,16 +28,17 @@ function sourceMarks(view: EditorView): Mark[] {
 	return marks.filter((mark) => COPIED.has(mark.type));
 }
 
-/** Replaces the character formatting of `[from, to]` with `marks`. */
+/** Replaces the character formatting of `ranges` with `marks`. */
 export function paintMarks(
 	view: EditorView,
 	marks: readonly Mark[],
-	from: number,
-	to: number,
+	ranges: readonly { from: number; to: number }[],
 ): void {
 	let tr = view.state.tr;
-	for (const type of COPIED) tr = tr.removeMark(from, to, type);
-	for (const mark of marks) tr = tr.addMark(from, to, mark);
+	for (const { from, to } of ranges) {
+		for (const type of COPIED) tr = tr.removeMark(from, to, type);
+		for (const mark of marks) tr = tr.addMark(from, to, mark);
+	}
 	view.dispatch(tr);
 }
 
@@ -59,9 +60,13 @@ export function toggleFormatPainter(view: EditorView, onChange: (armed: boolean)
 	const later = () => void setTimeout(apply, 0);
 	const apply = () => {
 		if (!armed.has(view)) return;
-		const { from, to, empty } = view.state.selection;
+		const { ranges, empty } = view.state.selection;
 		if (empty) return;
-		paintMarks(view, marks, from, to);
+		paintMarks(
+			view,
+			marks,
+			ranges.map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos })),
+		);
 		stop();
 	};
 	const cancel = (event: KeyboardEvent) => {

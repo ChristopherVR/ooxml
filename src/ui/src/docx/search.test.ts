@@ -12,6 +12,9 @@ import { autoCorrectPlugin } from './autocorrect-plugin';
 import { changeCase } from './change-case';
 import { applyCharacterStyle } from './character-style-picker';
 import { setIndent } from './indent-commands';
+import { paintMarks } from './format-painter';
+import { applyLink, removeLink } from './link-commands';
+import { trackChangesPlugin } from './track-changes-mode';
 import { applyMultilingualAction } from './multilingual-commands';
 import { documentCounts } from './word-count-panel';
 import { MatchSelection, matchSelectionPlugin } from './match-selection';
@@ -91,6 +94,69 @@ describe('selecting every match', () => {
 		const indents = view.state.doc.children.map((node) => node.attrs.indentLeftTwips);
 		expect(indents).toEqual([1440, 1440]);
 		expect(documentCounts(view)).toMatchObject({ words: 3, paragraphs: 2 });
+		view.destroy();
+	});
+
+	it('keeps them selected on the new text when a change of case is tracked', () => {
+		const { view, search } = open();
+		const plugins = [
+			history(),
+			trackChangesPlugin(
+				() => 'Ada',
+				() => true,
+			),
+		];
+		view.updateState(view.state.reconfigure({ plugins }));
+		search.selectAll();
+		changeCase(view, 'upper');
+		const { selection, doc } = view.state;
+		expect(doc.textContent).toBe('oneONE two oneONEthree oneONE');
+		expect(selection).toBeInstanceOf(MatchSelection);
+		expect(selection.ranges.map(({ $from, $to }) => doc.textBetween($from.pos, $to.pos))).toEqual([
+			'ONE',
+			'ONE',
+			'ONE',
+		]);
+		applyFontFormat(view, { bold: true });
+		expect(boldText(view)).toEqual(['ONE', 'ONE', 'ONE']);
+		view.destroy();
+	});
+
+	it('keeps adjacent matches apart when a change of case makes the text longer', () => {
+		const view = makeView(schema.node('doc', null, [paragraph('s', schema.text('\u00df\u00dfx'))]));
+		const search = new SearchController(() => view);
+		search.search('\u00df', { matchCase: true });
+		search.selectAll();
+		changeCase(view, 'upper');
+		const { selection, doc } = view.state;
+		expect(doc.textContent).toBe('SSSSx');
+		expect(selection.ranges.map(({ $from, $to }) => [$from.pos, $to.pos])).toEqual([
+			[1, 3],
+			[3, 5],
+		]);
+		view.destroy();
+	});
+
+	it('links and unlinks them all, and takes painted formatting', async () => {
+		const { view, search } = open();
+		const linked = () => {
+			const found: string[] = [];
+			view.state.doc.descendants((node) => {
+				if (node.marks.some((mark) => mark.type.name === 'link')) found.push(node.text!);
+			});
+			return found;
+		};
+		search.selectAll();
+		applyLink(view, { href: 'https://example.com/' });
+		expect(linked()).toEqual(['one', 'one', 'one']);
+		removeLink(view);
+		expect(linked()).toEqual([]);
+		paintMarks(
+			view,
+			[bold],
+			view.state.selection.ranges.map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos })),
+		);
+		expect(boldText(view)).toEqual(['one', 'one', 'one']);
 		view.destroy();
 	});
 

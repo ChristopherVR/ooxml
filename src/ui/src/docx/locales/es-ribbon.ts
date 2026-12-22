@@ -99,6 +99,8 @@ export const esRibbon: RibbonStrings = {
 	Sort: 'Ordenar',
 	'Sort A to Z': 'Ordenar de A a Z',
 	'Sort Z to A': 'Ordenar de Z a A',
+	'To sort, select paragraphs in one piece, outside a table.':
+		'Para ordenar, seleccione párrafos contiguos fuera de una tabla.',
 	Select: 'Seleccionar',
 	'Go to': 'Ir a',
 	'Go to what': 'Ir a qué',

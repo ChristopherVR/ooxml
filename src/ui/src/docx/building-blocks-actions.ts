@@ -57,10 +57,12 @@ export interface SurfaceHostActions {
 function hyperlinkRequest(core: EditorCore): HyperlinkRequest | undefined {
 	const view = core.targetView();
 	if (!view) return undefined;
-	const { from, to } = view.state.selection;
+	const { ranges } = view.state.selection;
 	return {
 		href: linkAtSelection(view)?.href ?? null,
-		text: view.state.doc.textBetween(from, to, ' '),
+		text: ranges
+			.map(({ $from, $to }) => view.state.doc.textBetween($from.pos, $to.pos, ' '))
+			.join(' '),
 		apply: (href, text) => core.canEditBody() && applyLink(view, { href }, text),
 		remove: () => core.canEditBody() && removeLink(view),
 	};

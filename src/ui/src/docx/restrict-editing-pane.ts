@@ -11,7 +11,7 @@ import {
 import {
 	editRestrictionKey,
 	nextEditableRegion,
-	setEditableRegion,
+	setEditableRegions,
 	type EditingUser,
 	type ExceptionFor,
 } from 'ooxml-core/docx/ui';
@@ -151,23 +151,39 @@ export function createRestrictEditingPane(host: RestrictEditingHost): FormatDial
 		const protection = host.protection();
 		return Boolean(protection?.enforced && protection.edit !== 'none');
 	};
-	/** Whether the whole selection lies in one region `who` may edit. */
+	/** The selected ranges that hold something: the cells of a column, every match, or the one. */
+	const selectedRanges = (view: EditorView) =>
+		view.state.selection.ranges
+			.map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos }))
+			.filter(({ from, to }) => from < to)
+			.sort((a, b) => a.from - b.from);
+	/** Whether each selected range lies in one region `who` may edit. */
 	const selectionIsEditable = (who: ExceptionFor): boolean => {
 		const view = host.view();
 		if (!view) return false;
-		const { from, to } = view.state.selection;
+		const ranges = selectedRanges(view);
+		const regions = (editRestrictionKey.getState(view.state) ?? [])
+			.filter((region) => keyOf(region) === keyOf(who))
+			.sort((a, b) => a.from - b.from);
+		let next = 0;
+		let reach = -1;
 		return (
-			from < to &&
-			(editRestrictionKey.getState(view.state) ?? []).some(
-				(range) => keyOf(range) === keyOf(who) && range.from <= from && range.to >= to,
-			)
+			ranges.length > 0 &&
+			ranges.every(({ from, to }) => {
+				for (; next < regions.length && regions[next]!.from <= from; next++)
+					reach = Math.max(reach, regions[next]!.to);
+				return reach >= to;
+			})
 		);
 	};
 	const change = (who: ExceptionFor, input: HTMLInputElement) => {
 		const view = host.view();
 		if (!view) return;
-		const { from, to } = view.state.selection;
-		const result = setEditableRegion(view.state, input.checked, from, to, who);
+		const ranges = view.state.selection.ranges.map(({ $from, $to }) => ({
+			from: $from.pos,
+			to: $to.pos,
+		}));
+		const result = setEditableRegions(view.state, input.checked, ranges, who);
 		if ('tr' in result) view.dispatch(result.tr);
 		else input.checked = false;
 		say('tr' in result ? '' : 'Select text first');

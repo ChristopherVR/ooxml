@@ -2,6 +2,7 @@ import { openDesignMenu } from './design-ribbon-controls';
 import type { EditorCore } from './editor-core';
 import type { RibbonAction } from './ribbon';
 import { runRibbonCommand } from './editor-commands';
+import { sortRefused } from './sort-commands';
 import { runListAction } from './list-commands';
 import { focusView } from './focus-view';
 import { copyOrCut, pasteClipboard } from './context-menu-actions';
@@ -332,6 +333,12 @@ export function routeRibbonAction(
 	} else if (action.type === 'review') shell.review?.handleReview(action.key);
 	else if (action.type === 'comments') shell.review?.handleComments(action.key);
 	else if (target) {
+		if (action.type === 'sort' && target.editable && sortRefused(target.state))
+			core.host.reportError(
+				new Error(
+					translate(core.locale, 'To sort, select paragraphs in one piece, outside a table.'),
+				),
+			);
 		runRibbonCommand(target, action, core.collab.ids);
 		focusView(target);
 	}
