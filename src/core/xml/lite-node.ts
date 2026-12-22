@@ -71,26 +71,30 @@ export class LiteDeclinedError extends Error {
 	}
 }
 
+/**
+ * An element of the light parser. The fields are described here and not beside them, where the
+ * comments would be shipped. `attrs` holds attribute names and values, alternating (elements carry
+ * few attributes). Set with `recordSpans`, as offsets in the source string: `sourceStart` and
+ * `sourceEnd` (exclusive) of the whole element, `innerStart` and `innerEnd` of its content.
+ * `removeChild` is the DOM's; serialization reads `childNodes`, so the child leaves the output.
+ * `asElement` gives the element typed as a DOM element, for readers written against the read-only
+ * DOM subset. Internal: `_ns` is the active namespace scope map (a shared immutable reference with
+ * the parent when unchanged), `_source` the normalized source string with `recordSpans`, and
+ * `_siblingIndex` the index inside `parentNode.childNodes` for O(1) `nextSibling` lookups (-1 when
+ * unset).
+ */
 export class LiteElement {
 	readonly nodeType = 1;
 	readonly prefix: string | null;
 	parentNode: LiteElement | null = null;
 	readonly childNodes: LiteNode[] = [];
-	/** Attribute names and values, alternating (elements carry few attributes). */
 	readonly attrs: string[];
-	/** Inclusive start offset of this element in its source string, when `recordSpans` was set. */
 	sourceStart?: number;
-	/** Exclusive end offset of this element in its source string, when `recordSpans` was set. */
 	sourceEnd?: number;
-	/** Start offset of this element's inner content, when `recordSpans` was set. */
 	innerStart?: number;
-	/** End offset of this element's inner content, when `recordSpans` was set. */
 	innerEnd?: number;
-	/** @internal Active namespace scope map (shared immutable reference with parent when unchanged). */
 	_ns?: ReadonlyMap<string, string>;
-	/** @internal Normalized source string when `recordSpans` was enabled. */
 	_source?: string;
-	/** @internal Index inside `parentNode.childNodes` for O(1) `nextSibling` lookups (-1 when unset). */
 	_siblingIndex = -1;
 	private _attrsCache?: LiteAttrList;
 
@@ -129,7 +133,6 @@ export class LiteElement {
 		return nodes.length > 0 ? (nodes[nodes.length - 1] ?? null) : null;
 	}
 
-	/** DOM `removeChild`; serialization reads `childNodes`, so the child leaves the output. */
 	removeChild<T extends LiteNode>(child: T): T {
 		const index = this.childNodes.indexOf(child);
 		if (index < 0) throw new Error('The node to be removed is not a child of this node.');
@@ -296,7 +299,6 @@ export class LiteElement {
 		return out;
 	}
 
-	/** This element typed as a DOM element for readers written against the read-only DOM subset. */
 	asElement(): XmlElement {
 		return this as unknown as XmlElement;
 	}

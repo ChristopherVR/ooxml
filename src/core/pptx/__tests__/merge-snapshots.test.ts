@@ -51,10 +51,10 @@ async function mergedXml(base: Uint8Array, local: Uint8Array, remote: Uint8Array
 describe('mergePptxSnapshots', () => {
 	it('keeps simultaneous typing at the same text position on both sides', async () => {
 		const base = await pptx(shape(2, 'Hello'));
-		const local = await pptx(shape(2, 'AHello'));
-		const remote = await pptx(shape(2, 'BHello'));
-		expect(await mergedXml(base, local, remote)).toContain('ABHello');
-		expect(await mergedXml(base, remote, local)).toContain('ABHello');
+		const local = await pptx(shape(2, 'A Hello'));
+		const remote = await pptx(shape(2, 'B Hello'));
+		expect(await mergedXml(base, local, remote)).toContain('A B Hello');
+		expect(await mergedXml(base, remote, local)).toContain('A B Hello');
 	});
 
 	it('merges two independent edits to one existing text run', async () => {

@@ -44,17 +44,7 @@ export class DrawingKeys {
 	batch(): string {
 		return this.mint();
 	}
-	pageKey(id: string): string {
-		let key = this.#pages.get(id);
-		if (key === undefined) {
-			key = this.seeding ? `s${id}` : this.mint();
-			this.#pages.set(id, key);
-		}
-		return key;
-	}
-	shapeKey(pageKey: string, id: string): string {
-		let map = this.#shapes.get(pageKey);
-		if (!map) this.#shapes.set(pageKey, (map = new Map()));
+	#keyIn(map: Map<string, string>, id: string): string {
 		let key = map.get(id);
 		if (key === undefined) {
 			key = this.seeding ? `s${id}` : this.mint();
@@ -62,13 +52,16 @@ export class DrawingKeys {
 		}
 		return key;
 	}
+	pageKey(id: string): string {
+		return this.#keyIn(this.#pages, id);
+	}
+	shapeKey(pageKey: string, id: string): string {
+		let map = this.#shapes.get(pageKey);
+		if (!map) this.#shapes.set(pageKey, (map = new Map()));
+		return this.#keyIn(map, id);
+	}
 	masterKey(id: string): string {
-		let key = this.#masters.get(id);
-		if (key === undefined) {
-			key = this.seeding ? `s${id}` : this.mint();
-			this.#masters.set(id, key);
-		}
-		return key;
+		return this.#keyIn(this.#masters, id);
 	}
 	findPage(id: string): string | undefined {
 		return this.#pages.get(id);

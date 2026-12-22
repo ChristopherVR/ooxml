@@ -20,49 +20,27 @@ export type FontScriptCategory = 'latin' | 'eastAsia' | 'complexScript' | 'symbo
  * - Symbol (Dingbats, Mathematical, etc.)
  */
 export function detectFontScript(codePoint: number): FontScriptCategory {
-	// East Asian ranges
+	// CJK radicals and ideographs, the kana and CJK punctuation between them, Hangul syllables,
+	// compatibility ideographs and forms, half and full width forms, and extensions B to F.
 	if (
-		(codePoint >= 0x2e80 && codePoint <= 0x9fff) || // CJK radicals, unified ideographs
-		(codePoint >= 0xac00 && codePoint <= 0xd7af) || // Hangul syllables
-		(codePoint >= 0xf900 && codePoint <= 0xfaff) || // CJK compatibility ideographs
-		(codePoint >= 0xfe30 && codePoint <= 0xfe4f) || // CJK compatibility forms
-		(codePoint >= 0x20000 && codePoint <= 0x2fa1f) || // CJK extension B-F
-		(codePoint >= 0x3000 && codePoint <= 0x303f) || // CJK symbols & punctuation
-		(codePoint >= 0x3040 && codePoint <= 0x309f) || // Hiragana
-		(codePoint >= 0x30a0 && codePoint <= 0x30ff) || // Katakana
-		(codePoint >= 0x31f0 && codePoint <= 0x31ff) || // Katakana extensions
-		(codePoint >= 0xff00 && codePoint <= 0xffef) // Halfwidth/fullwidth forms
+		(codePoint >= 0x2e80 && codePoint <= 0x9fff) ||
+		(codePoint >= 0xac00 && codePoint <= 0xd7af) ||
+		(codePoint >= 0xf900 && codePoint <= 0xfaff) ||
+		(codePoint >= 0xfe30 && codePoint <= 0xfe4f) ||
+		(codePoint >= 0xff00 && codePoint <= 0xffef) ||
+		(codePoint >= 0x20000 && codePoint <= 0x2fa1f)
 	) {
 		return 'eastAsia';
 	}
 
-	// Complex Script ranges (RTL and Indic)
+	// Hebrew, Arabic, Syriac, Thaana, NKo and Samaritan; the Indic scripts, Thai, Lao, Tibetan,
+	// Myanmar and Georgian; Khmer; Arabic presentation forms A and B.
 	if (
-		(codePoint >= 0x0590 && codePoint <= 0x05ff) || // Hebrew
-		(codePoint >= 0x0600 && codePoint <= 0x06ff) || // Arabic
-		(codePoint >= 0x0700 && codePoint <= 0x074f) || // Syriac
-		(codePoint >= 0x0750 && codePoint <= 0x077f) || // Arabic Supplement
-		(codePoint >= 0x0780 && codePoint <= 0x07bf) || // Thaana
-		(codePoint >= 0x07c0 && codePoint <= 0x07ff) || // NKo
-		(codePoint >= 0x0800 && codePoint <= 0x083f) || // Samaritan
-		(codePoint >= 0x0900 && codePoint <= 0x097f) || // Devanagari
-		(codePoint >= 0x0980 && codePoint <= 0x09ff) || // Bengali
-		(codePoint >= 0x0a00 && codePoint <= 0x0a7f) || // Gurmukhi
-		(codePoint >= 0x0a80 && codePoint <= 0x0aff) || // Gujarati
-		(codePoint >= 0x0b00 && codePoint <= 0x0b7f) || // Oriya
-		(codePoint >= 0x0b80 && codePoint <= 0x0bff) || // Tamil
-		(codePoint >= 0x0c00 && codePoint <= 0x0c7f) || // Telugu
-		(codePoint >= 0x0c80 && codePoint <= 0x0cff) || // Kannada
-		(codePoint >= 0x0d00 && codePoint <= 0x0d7f) || // Malayalam
-		(codePoint >= 0x0d80 && codePoint <= 0x0dff) || // Sinhala
-		(codePoint >= 0x0e00 && codePoint <= 0x0e7f) || // Thai
-		(codePoint >= 0x0e80 && codePoint <= 0x0eff) || // Lao
-		(codePoint >= 0x0f00 && codePoint <= 0x0fff) || // Tibetan
-		(codePoint >= 0x1000 && codePoint <= 0x109f) || // Myanmar
-		(codePoint >= 0x10a0 && codePoint <= 0x10ff) || // Georgian
-		(codePoint >= 0x1780 && codePoint <= 0x17ff) || // Khmer
-		(codePoint >= 0xfb50 && codePoint <= 0xfdff) || // Arabic Presentation Forms-A
-		(codePoint >= 0xfe70 && codePoint <= 0xfeff) // Arabic Presentation Forms-B
+		(codePoint >= 0x0590 && codePoint <= 0x083f) ||
+		(codePoint >= 0x0900 && codePoint <= 0x10ff) ||
+		(codePoint >= 0x1780 && codePoint <= 0x17ff) ||
+		(codePoint >= 0xfb50 && codePoint <= 0xfdff) ||
+		(codePoint >= 0xfe70 && codePoint <= 0xfeff)
 	) {
 		return 'complexScript';
 	}

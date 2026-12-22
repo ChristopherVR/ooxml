@@ -50,12 +50,13 @@ export const DEFAULT_XML_LIMITS: Readonly<{
 	maxAttributeBytes: 64 * 1024 * 1024,
 };
 
-/** Thrown when an XML part breaks one of its {@link XmlParseLimits}. */
+/**
+ * Thrown when an XML part breaks one of its {@link XmlParseLimits}: `limit` is the one that was
+ * exceeded, and `maximum` its value, the largest depth or element count allowed.
+ */
 export class XmlLimitError extends Error {
 	readonly code = 'xml-limit';
-	/** The limit that was exceeded. */
 	readonly limit: keyof XmlParseLimits;
-	/** Its value: the largest depth or element count allowed. */
 	readonly maximum: number;
 	constructor(message: string, limit: keyof XmlParseLimits, maximum: number) {
 		super(message);
