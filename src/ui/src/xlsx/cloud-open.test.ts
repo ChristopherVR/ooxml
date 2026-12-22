@@ -8,7 +8,7 @@ import type {
 	DocumentSaveMeta,
 	DocumentStorage,
 } from 'ooxml-core/embedding';
-import { newInto, openCloudFile, runFileCommand } from './editor-files';
+import { isSaving, newInto, openCloudFile, runFileCommand } from './editor-files';
 import { createBackstage, type BackstageHost, type EditorOptions } from './backstage';
 import { shellFixture } from './test-support/shell';
 
@@ -116,6 +116,40 @@ describe('File > Open from a cloud place', () => {
 		await opened;
 		expect(closed).toHaveBeenCalledOnce();
 		expect(core.fileName).toBe('Cloud.xlsx');
+	});
+
+	it('saves the next workbook while the save of a closed one never ends', async () => {
+		const { core } = shellFixture();
+		const ends: (() => void)[] = [];
+		const save = vi.fn(
+			() => new Promise<undefined>((done) => void ends.push(() => done(undefined))),
+		);
+		core.storage = { save };
+		core.dirty.set(true);
+		const ui = chrome();
+		const first = runFileCommand(core, 'save', undefined, { chrome: ui });
+		await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+		const closing = runFileCommand(core, 'close', undefined, { chrome: ui });
+		const find = () => core.host.shadowRoot!.querySelector('office-ui-message-dialog');
+		await vi.waitFor(() => expect(find()).not.toBeNull());
+		find()!.shadowRoot!.querySelector<HTMLButtonElement>('button.confirm')!.click();
+		await closing;
+		expect(core.workbook).toBeUndefined();
+		newInto(core, ui);
+		core.dirty.set(true);
+		const second = runFileCommand(core, 'save', undefined, { chrome: ui });
+		await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+		// The old save ends late: it neither ends the new one nor marks the new workbook saved.
+		ends[0]!();
+		await first;
+		expect(isSaving(core)).toBe(true);
+		expect(core.dirty.dirty).toBe(true);
+		await runFileCommand(core, 'save', undefined, { chrome: ui });
+		expect(save).toHaveBeenCalledTimes(2);
+		ends[1]!();
+		await second;
+		expect(isSaving(core)).toBe(false);
+		expect(core.dirty.dirty).toBe(false);
 	});
 
 	it.each(['new', 'close', 'open'] as const)(

@@ -264,6 +264,33 @@ describe('<docx-editor> New and Open with unsaved changes', () => {
 		expect(editor.fileName).toBe('Host.docx');
 	});
 
+	it('saves the next document while the save of a closed one never ends', async () => {
+		const editor = mount();
+		const ends: (() => void)[] = [];
+		const save = vi.fn(() => new Promise<void>((done) => ends.push(done)));
+		editor.storage = { save };
+		const first = chrome(editor).run('save');
+		await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+		const closing = chrome(editor).run('close');
+		dialogIn(editor)!.shadowRoot!.querySelector<HTMLButtonElement>('button.confirm')!.click();
+		await closing;
+		chrome(editor).setSaveState('dirty');
+		const second = chrome(editor).run('save');
+		await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+		// The old save ends late: it neither ends the new one nor marks the new document saved.
+		ends[0]!();
+		await first;
+		expect(chrome(editor).saving).toBe(true);
+		expect(editor.dirty).toBe(true);
+		expect(editor.fileName).not.toBe('Report.docx');
+		await chrome(editor).run('save');
+		expect(save).toHaveBeenCalledTimes(2);
+		ends[1]!();
+		await second;
+		expect(chrome(editor).saving).toBe(false);
+		expect(editor.dirty).toBe(false);
+	});
+
 	it.each(['new', 'open', 'close'] as const)(
 		'asks before %s while a save is pending',
 		async (command) => {

@@ -312,7 +312,7 @@ export class EditorChrome {
 	async run(command: FileCommand, fileName?: string): Promise<void> {
 		// A command a host capability removed never runs, whichever entry point reached it.
 		if (this.host.customization().fileCommands.has(command)) return;
-		// One save at a time: Save or Save As while a save is pending is ignored, not queued.
+		// One save of a document at a time: Save or Save As meanwhile is ignored, not queued.
 		if ((command === 'save' || command === 'saveAs') && this.saving) return;
 		const binary = command === 'saveAs' && /\.doc$/i.test(fileName?.trim() ?? '');
 		if (command === 'saveAs' && fileName?.trim() && !binary) {
@@ -345,13 +345,13 @@ export class EditorChrome {
 					// acknowledge an edit to the converted WordprocessingML session.
 					const generation = this.host.fileGeneration?.();
 					const source = this.sourceName;
-					this.saving = true;
+					const endSave = this.beginSave();
 					try {
 						const bytes = await this.host.save('doc');
 						if (generation === this.host.fileGeneration?.() && this.host.binaryCopyAvailable())
 							downloadBytes(bytes, wordCopyName(target, source));
 					} finally {
-						this.saving = false;
+						endSave();
 					}
 					return;
 				}
@@ -397,8 +397,22 @@ export class EditorChrome {
 		return this.pdfOptions;
 	}
 
-	/** True while a save is pending. */
-	saving = false;
+	/** The file (`fileGeneration`) of the latest save that has not ended. */
+	private pendingSave: { readonly file: number | undefined } | undefined;
+
+	/** True while the document shown is being saved; the save of one that was replaced is not it. */
+	get saving(): boolean {
+		return !!this.pendingSave && this.pendingSave.file === this.host.fileGeneration?.();
+	}
+
+	/** Marks the document shown as being saved until the returned function runs. */
+	private beginSave(): () => void {
+		const save = { file: this.host.fileGeneration?.() };
+		this.pendingSave = save;
+		return () => {
+			if (this.pendingSave === save) this.pendingSave = undefined;
+		};
+	}
 
 	/**
 	 * Saves to the host's storage when there is one, else downloads a copy. An edit made while the
@@ -422,7 +436,7 @@ export class EditorChrome {
 		const acknowledge = this.host.recovery?.saveAcknowledgement();
 		let edited = false;
 		const changed = () => (edited = true);
-		this.saving = true;
+		const endSave = this.beginSave();
 		this.setSaveState('saving');
 		element.addEventListener('document-change', changed);
 		try {
@@ -467,7 +481,7 @@ export class EditorChrome {
 			throw error;
 		} finally {
 			element.removeEventListener('document-change', changed);
-			this.saving = false;
+			endSave();
 		}
 	}
 

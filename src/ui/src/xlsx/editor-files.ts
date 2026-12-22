@@ -533,11 +533,24 @@ function saveAsPackageKind(fileName: string): SaveXlsxOptions['packageKind'] {
 	return undefined;
 }
 
-/** Editors with a save pending; a Save or Save As meanwhile is ignored, not queued. */
-const saving = new WeakSet<EditorCore>();
+/** The file (`fileGeneration`) of each editor's latest save that has not ended. */
+const saving = new WeakMap<EditorCore, { readonly file: number }>();
 
-/** True while `core` has a save pending. */
-export const isSaving = (core: EditorCore): boolean => saving.has(core);
+/**
+ * True while the file `core` shows is being saved: a Save or Save As meanwhile is ignored, not
+ * queued. The save of a file that was replaced since does not count.
+ */
+export const isSaving = (core: EditorCore): boolean =>
+	saving.get(core)?.file === core.fileGeneration;
+
+/** Marks the file `core` shows as being saved until the returned function runs. */
+function beginSave(core: EditorCore): () => void {
+	const save = { file: core.fileGeneration };
+	saving.set(core, save);
+	return () => {
+		if (saving.get(core) === save) saving.delete(core);
+	};
+}
 
 function confirmCopy(core: EditorCore, message: string) {
 	const t = core.ctx.t;
@@ -610,7 +623,7 @@ async function exportFile(core: EditorCore, requested: string | undefined, forma
 	if (isSaving(core)) return;
 	const workbook = core.workbook;
 	const warnings = copyWarnings(core, format);
-	saving.add(core);
+	const endSave = beginSave(core);
 	try {
 		if (warnings.length && !(await confirmCopy(core, copyPrompt(core, warnings, format)))) return;
 		if (core.workbook !== workbook) return;
@@ -629,7 +642,7 @@ async function exportFile(core: EditorCore, requested: string | undefined, forma
 		if (format === 'csv' && (workbook?.sheets.length ?? 0) > 1)
 			core.shell?.toast(core.ctx.t('Only the current sheet was saved as CSV.'), 'info');
 	} finally {
-		saving.delete(core);
+		endSave();
 	}
 }
 
@@ -667,7 +680,7 @@ async function downloadBinaryCopy(core: EditorCore, requested: string): Promise<
 			),
 		);
 	if (!available()) throw refused();
-	saving.add(core);
+	const endSave = beginSave(core);
 	try {
 		const question =
 			format === 'xls'
@@ -703,7 +716,7 @@ async function downloadBinaryCopy(core: EditorCore, requested: string): Promise<
 		downloadBytes(core.host.ownerDocument, bytes, name);
 	} finally {
 		core.host.removeEventListener('workbook-change', onChange);
-		saving.delete(core);
+		endSave();
 	}
 }
 
@@ -754,7 +767,7 @@ async function saveDownload(
 	const changed = () => (edited = true);
 	let finishSave: ((success: boolean) => Promise<void>) | undefined;
 	let persisted = false;
-	saving.add(core);
+	const endSave = beginSave(core);
 	try {
 		if (copyOnly) {
 			const confirmed = await confirmCopy(core, copyMessage(copyPrompt(core, warnings, format)));
@@ -892,7 +905,7 @@ async function saveDownload(
 			if (finishSave && core.workbook === workbook) await finishSave(persisted);
 		} finally {
 			core.host.removeEventListener('workbook-change', changed);
-			saving.delete(core);
+			endSave();
 		}
 	}
 	if (!sameFile()) return;
@@ -936,7 +949,7 @@ export async function runFileCommand(
 	// A command a host capability removed (`save: false` and so on) never runs from any entry
 	// point: no `file-command`, no `storage` call.
 	if (core.customization.commands.has(FILE_COMMAND_IDS[command])) return;
-	if ((command === 'save' || command === 'saveAs') && saving.has(core)) return;
+	if ((command === 'save' || command === 'saveAs') && isSaving(core)) return;
 	if (!announceFileCommand(core.host, command, fileName)) return;
 	const { chrome } = options;
 	try {
