@@ -243,6 +243,33 @@ describe('writeCellFill', () => {
 			expect(tcPr['a:gradFill']).toBeDefined();
 		});
 
+		it('leaves a gradient nobody changed as the file has it', () => {
+			const authored = {
+				'@_flip': 'x',
+				'@_rotWithShape': '1',
+				'a:gsLst': { 'a:gs': [] },
+				'a:lin': { '@_ang': '5400000', '@_scaled': '0' },
+				'a:tileRect': {},
+			};
+			const stops = [{ color: '#FF0000', position: 0 }];
+			const style: PptxTableCellStyle = {
+				fillMode: 'gradient',
+				gradientFillType: 'linear',
+				gradientFillAngle: 90,
+				gradientFillStops: [{ color: '#ff0000', position: 0 }],
+			};
+			const read = () => ({
+				gradientFillStops: stops,
+				gradientFillType: 'linear' as const,
+				gradientFillAngle: 90,
+			});
+			const kept: XmlObject = { 'a:gradFill': authored };
+			writeCellFill(kept, style, undefined, read);
+			expect(kept['a:gradFill']).toBe(authored);
+			writeCellFill(kept, { ...style, gradientFillAngle: 0 }, undefined, read);
+			expect(kept['a:gradFill']).not.toBe(authored);
+		});
+
 		it('writes a gradient stop with a theme reference as that theme colour', () => {
 			const tcPr: XmlObject = {};
 			writeCellFill(tcPr, {

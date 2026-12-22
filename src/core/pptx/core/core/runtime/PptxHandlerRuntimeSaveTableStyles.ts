@@ -163,7 +163,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Background fill — pass a resolver so preserved colour-choice XML
 		// can be re-emitted verbatim when the resolved hex still matches.
 		const resolveColorXml = (colorXml: XmlObject) => this.parseColor(colorXml);
-		writeCellFill(tcPr, style, resolveColorXml);
+		writeCellFill(tcPr, style, resolveColorXml, (gradFill) => ({
+			gradientFillStops: this.colorStyleCodec.extractGradientStops(gradFill),
+			gradientFillType: this.colorStyleCodec.extractGradientType(gradFill),
+			gradientFillAngle: this.colorStyleCodec.extractGradientAngle(gradFill),
+			gradientFillPathType: this.colorStyleCodec.extractGradientPathType(gradFill),
+			gradientFillFocalPoint: this.colorStyleCodec.extractGradientFocalPoint(gradFill),
+			gradientFillFillToRect: this.colorStyleCodec.extractGradientFillToRect(gradFill),
+		}));
 
 		// Vertical alignment
 		if (style.vAlign) {

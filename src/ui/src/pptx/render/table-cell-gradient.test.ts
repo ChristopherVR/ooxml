@@ -33,6 +33,16 @@ describe('tableCellGradientPatch', () => {
 		]);
 	});
 
+	it('takes a colour in other letters for the same one', () => {
+		const patch = tableCellGradientPatch(style, {
+			gradientFillStops: style.gradientFillStops!.map((stop) => ({
+				...stop,
+				color: stop.color.toUpperCase(),
+			})),
+		});
+		expect(patch.gradientFillStops?.[0]?.colorRef).toEqual({ scheme: 'accent1' });
+	});
+
 	it('drops the gradient when the cell gets another fill, and leaves other edits alone', () => {
 		const pattern = tableCellGradientPatch(style, { fillMode: 'pattern' });
 		expect(pattern).toEqual({ fillMode: 'pattern' });

@@ -36,7 +36,7 @@ function targetPart(source: string, relationship: Relationship): string | undefi
 }
 
 /**
- * Remove detached raster parts from the export. Keep the editor's archive and source relationships
+ * Remove detached picture parts from the export. Keep the editor's archive and source relationships
  * intact because its undo history can still refer to the original blips.
  */
 export async function archiveWithEditedPictures(
@@ -57,7 +57,8 @@ export async function archiveWithEditedPictures(
 		for (const [id, rel] of rels) {
 			if (!rel.type.endsWith('/image') || values.has(id)) continue;
 			const part = targetPart(slide.id, rel);
-			if (!part || !/^ppt\/media\/[^/]+\.(?:png|jpe?g)$/iu.test(part)) continue;
+			if (!part || !/^ppt\/media\/[^/]+\.(?:png|jpe?g|gif|webp|bmp|tiff?|emf|wmf)$/iu.test(part))
+				continue;
 			if (zip.file(relationshipsPartFor(part))) continue;
 			candidates.set(partNameKey(part), part);
 			rels.delete(id);

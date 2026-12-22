@@ -101,6 +101,19 @@ describe('speaker notes formatting', () => {
 		expect(body).toBe(paragraph(' stop'));
 	});
 
+	it('keeps an equation when a host sets the notes as plain text only', async () => {
+		const math =
+			'<a14:m xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main"><m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>x=1</m:t></m:r></m:oMath></a14:m>';
+		const handler = new PptxHandler();
+		const deck = await handler.load(await notesDeck(`<a:p>${math}</a:p>`));
+		const slide = deck.slides[0]!;
+		slide.notes = 'Now [Equation]\nand more';
+		const { body } = await savedNotes(await handler.save(deck.slides));
+		expect(body).toContain('<m:t>x=1</m:t>');
+		expect(body).not.toContain('[Equation]');
+		expect(body.match(/<a:p>/gu)).toHaveLength(2);
+	});
+
 	it('gives a link typed in the notes its own relationship', async () => {
 		const { body, rels } = await edit(() => [
 			{ text: 'New', style: { hyperlink: 'https://example.org/new' } },

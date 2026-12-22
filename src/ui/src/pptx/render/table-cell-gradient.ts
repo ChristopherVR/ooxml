@@ -41,7 +41,9 @@ export function tableCellGradientPatch(
 				...patch,
 				gradientFillStops: stops.map((stop, index) => {
 					const before = style.gradientFillStops?.[index];
-					const edited = before?.colorRef === stop.colorRef && before?.color !== stop.color;
+					const edited =
+						before?.colorRef === stop.colorRef &&
+						before?.color.toLowerCase() !== stop.color.toLowerCase();
 					return stop.colorRef && edited ? { ...stop, colorRef: undefined } : stop;
 				}),
 			};

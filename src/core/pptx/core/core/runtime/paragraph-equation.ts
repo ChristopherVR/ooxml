@@ -11,6 +11,54 @@ export const EQUATION_TEXT = '[Equation]';
 
 export const EQUATION_TAGS = ['a14:m', 'm:oMathPara', 'm:oMath', 'mc:AlternateContent'] as const;
 
+/**
+ * `text` with its equations, for notes a host set as plain text only: each `[Equation]` is still
+ * the equation it was read as. `undefined` when it spells more or fewer than there were.
+ */
+export function equationTextSegments(
+	text: string,
+	segments: readonly TextSegment[],
+): TextSegment[] | undefined {
+	const equations = segments.filter(({ equationXml }) => equationXml);
+	const pieces = text.split(EQUATION_TEXT);
+	if (equations.length === 0 || pieces.length !== equations.length + 1) return undefined;
+	return pieces.flatMap((piece, index) => {
+		const lines = piece
+			.split('\n')
+			.flatMap((line, at): TextSegment[] => [
+				...(at > 0 ? [{ text: '\n', style: {}, isParagraphBreak: true }] : []),
+				...(line ? [{ text: line, style: {} }] : []),
+			]);
+		const equation = equations[index];
+		if (!equation) return lines;
+		const { equationXml, equationSourceXml } = equation;
+		return [
+			...lines,
+			{
+				text: EQUATION_TEXT,
+				style: {},
+				equationXml,
+				...(equationSourceXml && { equationSourceXml }),
+			} as TextSegment,
+		];
+	});
+}
+
+const MATH_NAMESPACES = {
+	'@_xmlns:mc': 'http://schemas.openxmlformats.org/markup-compatibility/2006',
+	'@_xmlns:a14': 'http://schemas.microsoft.com/office/drawing/2010/main',
+	'@_xmlns:m': 'http://schemas.openxmlformats.org/officeDocument/2006/math',
+};
+
+/** An equation read from another part can rely on the prefixes that part's root declared. */
+export function declareMathNamespaces(
+	root: XmlObject | undefined,
+	segments: readonly TextSegment[] | undefined,
+): void {
+	if (!root || !segments?.some(({ equationXml }) => equationXml)) return;
+	for (const [name, uri] of Object.entries(MATH_NAMESPACES)) root[name] ??= uri;
+}
+
 /** The math of a paragraph child, or `undefined` for one without any. */
 function mathOf(tag: string, item: unknown): XmlObject | undefined {
 	const holder =

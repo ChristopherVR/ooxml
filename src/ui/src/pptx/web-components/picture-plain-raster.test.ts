@@ -48,6 +48,14 @@ describe('usablePicture', () => {
 		expect(close).toHaveBeenCalledOnce();
 	});
 
+	it('takes a WebP that its metadata turns on its side', async () => {
+		const bytes = new Uint8Array(40);
+		bytes.set([82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80, 86, 80, 56, 88]);
+		bytes.set([19, 0, 0, 9, 0, 0], 24);
+		decoder(10, 20);
+		expect(await usablePicture(new Blob([bytes]), false, signal)).toHaveProperty('png');
+	});
+
 	it('leaves other files to the picture worker', async () => {
 		const file = new Blob([new Uint8Array(40)]);
 		expect(await usablePicture(file, false, signal)).toEqual({ png: file });

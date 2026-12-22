@@ -6,6 +6,7 @@ import {
 	serializeColorChoiceWithRef,
 } from '../../utils/color-xml-preservation';
 import { refWithStopOpacity } from '../builders/gradient-stop-opacity-xml';
+import { canonicalJson } from './table-style-xml-helpers';
 import { ensureXmlChildOrCreate, ensureXmlChildren } from '../../utils/xml-access';
 
 /**
@@ -15,11 +16,41 @@ import { ensureXmlChildOrCreate, ensureXmlChildren } from '../../utils/xml-acces
  */
 export type ColorXmlResolver = (colorXml: XmlObject) => string | undefined;
 
+type CellGradient = Pick<
+	PptxTableCellStyle,
+	| 'gradientFillStops'
+	| 'gradientFillType'
+	| 'gradientFillAngle'
+	| 'gradientFillPathType'
+	| 'gradientFillFocalPoint'
+	| 'gradientFillFillToRect'
+>;
+
+/** A cell's gradient as it is compared: a theme colour is its reference, in any theme. */
+const gradientKey = (gradient: CellGradient): string => {
+	const type = gradient.gradientFillType ?? 'linear';
+	return canonicalJson([
+		gradient.gradientFillStops?.map(({ color, position, opacity, colorRef }) => [
+			colorRef ?? color?.toLowerCase(),
+			position,
+			opacity,
+		]),
+		type,
+		type === 'linear'
+			? (gradient.gradientFillAngle ?? 90)
+			: [
+					gradient.gradientFillPathType ?? 'circle',
+					gradient.gradientFillFillToRect ?? gradient.gradientFillFocalPoint,
+				],
+	]);
+};
+
 /** Write fill mode (solid, gradient, pattern, none) into tcPr. */
 export function writeCellFill(
 	tcPr: XmlObject,
 	style: PptxTableCellStyle,
 	resolveColorXml?: ColorXmlResolver,
+	readGradient?: (gradFill: XmlObject) => CellGradient,
 ): void {
 	if (
 		style.fillMode === 'gradient' &&
@@ -30,6 +61,11 @@ export function writeCellFill(
 		delete tcPr['a:pattFill'];
 		delete tcPr['a:blipFill'];
 		delete tcPr['a:noFill'];
+		// The model has no room for all of it (`a:tileRect`, `@flip`, `a:lin/@scaled`).
+		const authored = tcPr['a:gradFill'];
+		if (authored && typeof authored === 'object' && !Array.isArray(authored) && readGradient) {
+			if (gradientKey(readGradient(authored)) === gradientKey(style)) return;
+		}
 		const stops = style.gradientFillStops.map((stop) => {
 			const posRaw = typeof stop.position === 'number' ? stop.position : 0;
 			const position = Math.round(Math.max(0, Math.min(1, posRaw / 100)) * 100000);

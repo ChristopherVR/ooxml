@@ -8,6 +8,7 @@ import type {
 import { selectNotesBodyShapes } from './notes-body-shapes';
 import { applyNotesParagraphEdits, notesParagraphSources } from './notes-paragraph-edits';
 import { preserveNotesParagraphXml } from './notes-paragraph-scoped-xml';
+import { declareMathNamespaces, equationTextSegments } from './paragraph-equation';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveParagraphs';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -58,9 +59,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				.map((s) => (s.isParagraphBreak || s.isLineBreak ? '\n' : String(s.text ?? '')))
 				.join('');
 			if (segmentsText.trim() !== notesText.trim()) {
-				effectiveSegments = undefined;
+				effectiveSegments = equationTextSegments(notesText, notesSegments);
 			}
 		}
+
+		declareMathNamespaces(notesRoot, effectiveSegments);
 
 		// Notes paragraphs carry their own `a:pPr` and `a:endParaRPr` (`tableParagraph`), so text
 		// typed between two of them cannot shift one paragraph's layout to the next. Notes set as

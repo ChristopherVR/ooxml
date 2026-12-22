@@ -27,8 +27,13 @@ export async function usablePicture(
 	const bitmap = await createImageBitmap(source);
 	try {
 		signal.throwIfAborted();
-		if (bitmap.width !== header.width || bitmap.height !== header.height)
-			throw new Error('Picture size does not match its header');
+		const fits =
+			(bitmap.width === header.width && bitmap.height === header.height) ||
+			// A WebP can say in its metadata that it is shown on its side.
+			(header.type === 'image/webp' &&
+				bitmap.width === header.height &&
+				bitmap.height === header.width);
+		if (!fits) throw new Error('Picture size does not match its header');
 		if (header.type === 'image/gif' && !needsPixels) return { data: await pictureDataUrl(source) };
 		const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
 		const context = canvas.getContext('2d');
