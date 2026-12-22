@@ -17,7 +17,7 @@ type CBhvrAttrs = Pick<
 
 const ADDITIVE_VALUES: ReadonlySet<string> = new Set(['base', 'sum', 'repl', 'mult', 'none']);
 const ACCUMULATE_VALUES: ReadonlySet<string> = new Set(['none', 'always']);
-const XFRM_TYPE_VALUES: ReadonlySet<string> = new Set(['point', 'img']);
+const XFRM_TYPE_VALUES: ReadonlySet<string> = new Set(['pt', 'img']);
 const OVERRIDE_VALUES: ReadonlySet<string> = new Set(['normal', 'childStyle']);
 
 /** Extract the four `p:cBhvr` timing attributes from a behaviour's `p:cBhvr` node. */

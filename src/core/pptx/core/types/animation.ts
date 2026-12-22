@@ -606,10 +606,10 @@ export interface PptxNativeAnimation {
 	 */
 	cBhvrAccumulate?: 'none' | 'always' | undefined;
 	/**
-	 * `p:cBhvr/@_xfrmType` (only meaningful on `p:animMotion`): `point`
+	 * `p:cBhvr/@_xfrmType` (ST_TLBehaviorTransformType, only meaningful on `p:animMotion`): `pt`
 	 * (default) or `img`, a legacy compatibility hint. Round-tripped only.
 	 */
-	cBhvrXfrmType?: 'point' | 'img' | undefined;
+	cBhvrXfrmType?: 'pt' | 'img' | undefined;
 	/**
 	 * `p:cBhvr/@_override` (ST_TLBehaviorOverrideType): `normal` (default) or
 	 * `childStyle`, a legacy compatibility hint. Round-tripped only.

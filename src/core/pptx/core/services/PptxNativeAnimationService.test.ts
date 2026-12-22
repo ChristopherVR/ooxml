@@ -1760,7 +1760,7 @@ describe('pptxNativeAnimationService', () => {
 												'p:cBhvr': {
 													'@_additive': 'sum',
 													'@_accumulate': 'always',
-													'@_xfrmType': 'point',
+													'@_xfrmType': 'pt',
 													'@_override': 'normal',
 													'p:tgtEl': { 'p:spTgt': { '@_spid': 'spin1' } },
 												},
@@ -1777,7 +1777,7 @@ describe('pptxNativeAnimationService', () => {
 			expect(anim?.nodeId).toBe(7);
 			expect(anim?.cBhvrAdditive).toBe('sum');
 			expect(anim?.cBhvrAccumulate).toBe('always');
-			expect(anim?.cBhvrXfrmType).toBe('point');
+			expect(anim?.cBhvrXfrmType).toBe('pt');
 			expect(anim?.cBhvrOverride).toBe('normal');
 		});
 
