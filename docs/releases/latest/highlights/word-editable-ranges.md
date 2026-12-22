@@ -9,5 +9,5 @@ between table rows and cells, inside content controls and for single table colum
 exception could leave everything after it open for editing. An exception that cannot be read for
 certain opens nothing.
 
-Exceptions also stay with their text when paragraphs are moved, deleted or split, so a saved
-document never lets people edit more than the editor showed.
+Exceptions also stay with their text when paragraphs are moved, deleted or split, and when table
+columns are added or deleted.

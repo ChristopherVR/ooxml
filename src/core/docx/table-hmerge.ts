@@ -97,6 +97,12 @@ export function normalizeHorizontalMerges(table: XmlElement): boolean {
 /** The normalised copy each table with a legacy horizontal merge was read from. */
 const copies = new WeakMap<XmlElement, XmlElement>();
 
+/** The element of the source that each element of such a copy was made from. */
+const sources = new WeakMap<XmlElement, XmlElement>();
+
+/** What `element` of a table read through `withoutHorizontalMerges` is in the table itself. */
+export const sourceElement = (element: XmlElement): XmlElement => sources.get(element) ?? element;
+
 /** The tree a table was read from: `table`, or its copy from `withoutHorizontalMerges`. */
 export const tableAsRead = (table: XmlElement): XmlElement => copies.get(table) ?? table;
 
@@ -104,10 +110,14 @@ export const tableAsRead = (table: XmlElement): XmlElement => copies.get(table) 
 export function withoutHorizontalMerges(table: XmlElement): XmlElement {
 	if (!table.getElementsByTagNameNS(WORD_NS, 'hMerge').length) return table;
 	// The read-only tree of a loaded part cannot be changed or cloned: parse the table again.
-	const copy =
-		table instanceof LiteElement
-			? parseXml(serializeLiteElement(table)).documentElement
-			: (table.cloneNode(true) as XmlElement);
+	let copy: XmlElement;
+	if (table instanceof LiteElement) copy = parseXml(serializeLiteElement(table)).documentElement;
+	else {
+		copy = table.cloneNode(true) as XmlElement;
+		const originals = Array.from(table.getElementsByTagName('*'));
+		for (const [index, element] of Array.from(copy.getElementsByTagName('*')).entries())
+			sources.set(element, originals[index]!);
+	}
 	normalizeHorizontalMerges(copy);
 	copies.set(table, copy);
 	return copy;

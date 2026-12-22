@@ -3,14 +3,17 @@
 // a deleted paragraph goes with it, so the range would open other text for editing than the editor
 // showed. Each paragraph of such a range gets markers of its own instead: an unchanged one from the
 // source, and a new or edited one from its `permissions`, which follow the text through edits.
-import { documentParagraphs } from './cell-blocks';
+// So do those of a range over table columns when a table's cells change: `w:colFirst` and
+// `w:colLast` count cells, which are other cells then.
+import { cellSourceBlocks, documentParagraphs } from './cell-blocks';
 import { deepEqual } from './deep-equal';
 import type { PermissionRange } from './form-field-model';
 import { runPositions } from './inline-marker-positions';
 import type { Block, Paragraph } from './model';
 import { extentCovers, readPermissionStory, type PermissionExtent } from './permission-extents';
-import { permissionMarker, writeOwnRanges } from './permission-markers';
-import { first, getW, WORD_NS, type XmlElement } from './xml';
+import { permissionId, permissionMarker, writeOwnRanges } from './permission-markers';
+import { sourceElement, withoutHorizontalMerges } from './table-hmerge';
+import { first, WORD_NS, type XmlElement } from './xml';
 
 const idsOf = (paragraph: Paragraph | undefined) =>
 	new Set((paragraph?.permissions ?? []).map(({ id }) => id));
@@ -76,6 +79,32 @@ function brokenRanges(before: readonly Paragraph[], after: readonly Paragraph[])
 	return broken;
 }
 
+/** The rows of every table in `blocks`, with what the columns of a range count: their cells. */
+const tableRows = (blocks: readonly Block[]): unknown[] =>
+	blocks.flatMap((block) =>
+		block.type === 'paragraph'
+			? []
+			: block.rows.flatMap((row, index) => [
+					[
+						block.id,
+						block.rowProperties?.[index]?.gridBefore ?? 0,
+						...row.map((cell) => [cell.gridSpan ?? 1, cell.paragraphs[0]?.id]),
+					],
+					...row.flatMap((cell) => tableRows(cellSourceBlocks(cell))),
+				]),
+	);
+const cellsChanged = (before: readonly Block[], after: readonly Block[]) =>
+	!deepEqual(tableRows(before), tableRows(after));
+
+/** Whether a table is written again, with the cells of its legacy horizontal merges joined. */
+function tablesWritten(before: readonly Block[], after: readonly Block[]): boolean {
+	const base = new Map(before.map((block) => [block.id, block]));
+	return after.some(
+		(block) =>
+			block.type === 'table' && base.has(block.id) && !deepEqual(block, base.get(block.id)),
+	);
+}
+
 /** The ranges `paragraph` was given since it was read as `base`. */
 const addedRanges = (paragraph: Paragraph, base: Paragraph | undefined): PermissionRange[] => {
 	const known = idsOf(base);
@@ -84,20 +113,27 @@ const addedRanges = (paragraph: Paragraph, base: Paragraph | undefined): Permiss
 
 /**
  * Whether a save must see the whole story to write its ranges: a range no longer covers what it
- * did, or there is a new one, whose id no marker elsewhere may have.
+ * did (or may not, going by `sourceXml`), or there is a new one, whose id no marker elsewhere may
+ * have.
  */
-export function rangesNeedStory(before: readonly Block[], after: readonly Block[]): boolean {
+export function rangesNeedStory(
+	before: readonly Block[],
+	after: readonly Block[],
+	sourceXml: string,
+): boolean {
 	const [base, next] = [documentParagraphs(before), documentParagraphs(after)];
 	const byId = new Map(base.map((paragraph) => [paragraph.id, paragraph]));
 	return (
 		next.some((paragraph) => addedRanges(paragraph, byId.get(paragraph.id)).length > 0) ||
-		brokenRanges(base, next).size > 0
+		brokenRanges(base, next).size > 0 ||
+		(sourceXml.includes('colFirst') && cellsChanged(before, after)) ||
+		(sourceXml.includes('hMerge') && tablesWritten(before, after))
 	);
 }
 
 /** Ids that no marker of the story and no range of the model has. */
 function freeIds(markers: readonly XmlElement[], paragraphs: readonly Paragraph[]): () => string {
-	const used = new Set(markers.map((marker) => Number(getW(marker, 'id'))));
+	const used = new Set(markers.map((marker) => Number(permissionId(marker))));
 	for (const paragraph of paragraphs) for (const id of idsOf(paragraph)) used.add(Number(id));
 	let next = 0;
 	return () => {
@@ -124,9 +160,14 @@ export function splitMovedRanges(
 	const [base, next] = [documentParagraphs(before), documentParagraphs(after)];
 	const baseById = new Map(base.map((paragraph) => [paragraph.id, paragraph]));
 	const nextById = new Map(next.map((paragraph) => [paragraph.id, paragraph]));
+	// The tables are read as the reader reads them, so that both find the same paragraphs.
+	const { items, extents, displaced } = readPermissionStory(story, withoutHorizontalMerges);
 	const broken = brokenRanges(base, next);
+	const columns = [...extents.values()].filter((extent) => extent.columns);
+	if (columns.length && cellsChanged(before, after)) for (const { id } of columns) broken.add(id);
+	if (displaced.size && tablesWritten(before, after)) for (const id of displaced) broken.add(id);
 	const freeId = freeIds(markers, next);
-	const taken = new Set(markers.map((marker) => getW(marker, 'id') ?? ''));
+	const taken = new Set(markers.map((marker) => permissionId(marker) ?? ''));
 	const ownRange = ({ group, user, from, to }: PermissionRange): PermissionRange => ({
 		id: freeId(),
 		...(group !== undefined && { group }),
@@ -162,7 +203,6 @@ export function splitMovedRanges(
 	}
 	if (!broken.size) return;
 	const document = story.ownerDocument!;
-	const { items, extents } = readPermissionStory(story);
 	const modeled = items.filter((item) => item.paragraph && !item.unmodeled);
 	// Without the paragraph each `w:p` was read as, its ranges are closed rather than guessed.
 	const paragraphs = new Map(
@@ -176,35 +216,37 @@ export function splitMovedRanges(
 	for (const item of items) {
 		const own = item.paragraph ? item.markers : [item.marker];
 		const target = item.paragraph && paragraphs.get(item.paragraph);
+		const node = item.paragraph && sourceElement(item.paragraph);
 		const keeps = !!target && unchanged.has(target.id);
 		const ids = new Map<PermissionExtent, string>();
-		if (item.paragraph && keeps) {
-			const properties = first(item.paragraph, 'pPr');
-			const content = properties ? properties.nextSibling : item.paragraph.firstChild;
+		if (node && keeps) {
+			const properties = first(node, 'pPr');
+			const content = properties ? properties.nextSibling : node.firstChild;
 			for (const extent of open) {
 				if (!extentCovers(extent, item.cell)) continue;
 				ids.set(extent, freeId());
-				item.paragraph.insertBefore(mark(extent, ids.get(extent)!, 'permStart'), content);
+				node.insertBefore(mark(extent, ids.get(extent)!, 'permStart'), content);
 			}
 		}
 		for (const marker of own) {
-			if (!broken.has(getW(marker, 'id') ?? '')) continue;
+			if (!broken.has(permissionId(marker) ?? '')) continue;
+			const written = sourceElement(marker);
 			const extent = extents.get(marker);
 			if (extent && marker === extent.start) {
 				open.add(extent);
 				if (item.paragraph && keeps && extentCovers(extent, item.cell)) {
 					ids.set(extent, freeId());
-					marker.parentNode?.insertBefore(mark(extent, ids.get(extent)!, 'permStart'), marker);
+					written.parentNode?.insertBefore(mark(extent, ids.get(extent)!, 'permStart'), written);
 				}
 			} else if (extent) {
 				open.delete(extent);
 				const id = ids.get(extent);
-				if (id !== undefined) marker.parentNode?.insertBefore(mark(extent, id, 'permEnd'), marker);
+				if (id !== undefined)
+					written.parentNode?.insertBefore(mark(extent, id, 'permEnd'), written);
 				ids.delete(extent);
 			}
-			remove(marker);
+			remove(written);
 		}
-		if (item.paragraph)
-			for (const [extent, id] of ids) item.paragraph.appendChild(mark(extent, id, 'permEnd'));
+		if (node) for (const [extent, id] of ids) node.appendChild(mark(extent, id, 'permEnd'));
 	}
 }

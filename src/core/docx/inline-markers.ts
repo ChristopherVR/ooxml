@@ -4,6 +4,7 @@
 import type { TextRun } from './model';
 import type { AnnotationEdge } from './inline-annotations';
 import { runPositions } from './inline-marker-positions';
+import { permissionId } from './permission-markers';
 import { symbolCharacter } from './special-characters';
 import { getW, isElement, named, type XmlElement, type XmlNode } from './xml';
 
@@ -111,7 +112,8 @@ function rangeKey(element: XmlElement): string | undefined {
 	const id = getW(element, 'id');
 	if (id === undefined) return undefined;
 	if (named(element, 'bookmarkStart') || named(element, 'bookmarkEnd')) return `bookmark:${id}`;
-	if (named(element, 'permStart') || named(element, 'permEnd')) return `perm:${id}`;
+	if (named(element, 'permStart') || named(element, 'permEnd'))
+		return `perm:${permissionId(element) ?? id}`;
 	return undefined;
 }
 

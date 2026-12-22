@@ -19,6 +19,10 @@ async function open(body: string): Promise<string[]> {
 	);
 }
 
+/** Markers that each ask for the tag beside their run, which text stands in place of. */
+const displaced = (name: string, count: number) =>
+	`<w:${name} w:id="1" w:displacedByCustomXml="next"/>`.repeat(count);
+
 export const cases: readonly SecurityCase[] = [
 	{
 		name: 'an editable range opens no text past its end marker or outside its columns',
@@ -29,5 +33,12 @@ export const cases: readonly SecurityCase[] = [
 			withoutEnd: await open(start() + table(row('a'))),
 		}),
 		expected: { betweenRows: ['a0', 'a1'], columns: ['a1', 'b1'], withoutEnd: [] },
+	},
+	{
+		// Finding that tag again for every marker took time quadratic in the length of the run.
+		name: 'a long run of displaced editable range markers is read in linear time',
+		limits: { ms: 10_000, heapMb: 512 },
+		run: () => open(displaced('permStart', 60_000) + p('in') + displaced('permEnd', 60_000)),
+		expected: [],
 	},
 ];

@@ -9,6 +9,17 @@ import { getW, makeW, named, WORD_NS, type XmlDocument, type XmlElement } from '
 const isPermission = (element: XmlElement) =>
 	named(element, 'permStart') || named(element, 'permEnd');
 
+/**
+ * The `w:id` that pairs a range's markers, a whole number (`01` is `1`), or undefined for a marker
+ * whose id is none or does not fit in the 32 bits it has.
+ */
+export function permissionId(marker: XmlElement): string | undefined {
+	const written = getW(marker, 'id')?.trim();
+	if (!written || !/^[+-]?\d+$/.test(written)) return undefined;
+	const id = Number(written);
+	return id === (id | 0) ? String(id) : undefined;
+}
+
 export function permissionMarker(
 	doc: XmlDocument,
 	name: 'permStart' | 'permEnd',
@@ -65,7 +76,7 @@ export function changedPermissionMarkers(
 	// stay.
 	const known = new Set(rewritten ? was.map(({ id }) => id) : []);
 	const drop = new Set(
-		source.filter((element) => isPermission(element) && known.has(getW(element, 'id') ?? '')),
+		source.filter((element) => isPermission(element) && known.has(permissionId(element) ?? '')),
 	);
 	const added = [...(own?.ranges ?? []), ...(rewritten ? now : [])].flatMap(
 		(range): PositionedMarker[] => [

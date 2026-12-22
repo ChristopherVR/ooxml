@@ -170,7 +170,8 @@ export async function saveDocx(
 		previousTextBody;
 	let originalBlocks = previousTextBody?.blocks ?? binding?.base.blocks ?? [];
 	const index =
-		binding?.sourceXml.includes('permStart') && rangesNeedStory(binding.base.blocks, model.blocks)
+		binding?.sourceXml.includes('permStart') &&
+		rangesNeedStory(binding.base.blocks, model.blocks, binding.sourceXml)
 			? null
 			: spliceIndex(binding, Boolean(copies?.size), Boolean(previousTextBody));
 	const zip = binding ? await openZip(binding.original, binding.zipLimits) : new JSZip();

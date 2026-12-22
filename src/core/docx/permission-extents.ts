@@ -4,6 +4,7 @@
 // without such an end is not a valid range. A range that can be read in two ways opens only what
 // both open, and one that cannot be read opens nothing, so nobody edits more than the file allows.
 import { isSdt } from './content-control';
+import { permissionId } from './permission-markers';
 import { tableAsRead } from './table-hmerge';
 import { first, getW, isElement, named, type XmlElement } from './xml';
 
@@ -41,6 +42,11 @@ export interface PermissionStory {
 	items: PermissionItem[];
 	/** The range each start and end marker belongs to; a marker of none is not in it. */
 	extents: Map<XmlElement, PermissionExtent>;
+	/**
+	 * The ids of markers that lost their place where a table's cells were joined for reading. They
+	 * would have one again once the table is written with its cells joined.
+	 */
+	displaced: Set<string>;
 }
 
 const isMarker = (element: XmlElement) => named(element, 'permStart') || named(element, 'permEnd');
@@ -51,19 +57,36 @@ const NO_CONTENT =
 /** Content with a story of its own (text boxes), and properties. */
 const APART = /^(?:drawing|pict|object|AlternateContent|sectPr|(?:p|r|tbl|tr|tc|sdt)Pr)$/;
 
+/** The nearest of `siblings` before (`step` -1) or after (1) each one that is not zero-width. */
+function neighbours(siblings: readonly XmlElement[], step: 1 | -1): (XmlElement | undefined)[] {
+	const found: (XmlElement | undefined)[] = Array.from({ length: siblings.length });
+	let nearest: XmlElement | undefined;
+	for (let at = step > 0 ? siblings.length - 1 : 0; siblings[at]; at -= step) {
+		found[at] = nearest;
+		if (!NO_CONTENT.test(siblings[at]!.localName)) nearest = siblings[at];
+	}
+	return found;
+}
+
 /**
- * Whether a marker's `w:displacedByCustomXml` says no more than its place does: custom XML or a
- * content control's tag beside it displaced it, so no content lies between the two places.
+ * Tells of each of `siblings` whether its `w:displacedByCustomXml` says no more than its place
+ * does: custom XML or a content control's tag beside it displaced it, so no content lies between
+ * the two places. The tags are worked out once for all markers, however long their run is.
  */
-function displacementRead(marker: XmlElement, siblings: XmlElement[], parent: XmlElement): boolean {
-	const direction = getW(marker, 'displacedByCustomXml');
-	if (direction === undefined) return true;
-	const step = { next: 1, prev: -1 }[direction];
-	if (!step) return false;
-	let at = siblings.indexOf(marker) + step;
-	while (siblings[at] && NO_CONTENT.test(siblings[at]!.localName)) at += step;
-	const tag = siblings[at] ?? parent;
-	return isSdt(tag) || named(tag, 'customXml') || (tag === parent && named(tag, 'sdtContent'));
+function displacementReader(siblings: readonly XmlElement[], parent: XmlElement) {
+	let next: ReturnType<typeof neighbours> | undefined;
+	let prev: ReturnType<typeof neighbours> | undefined;
+	return (marker: XmlElement, at: number): boolean => {
+		const direction = getW(marker, 'displacedByCustomXml');
+		if (direction === undefined) return true;
+		if (direction !== 'next' && direction !== 'prev') return false;
+		const tags =
+			direction === 'next'
+				? (next ??= neighbours(siblings, 1))
+				: (prev ??= neighbours(siblings, -1));
+		const tag = tags[at] ?? parent;
+		return isSdt(tag) || named(tag, 'customXml') || (tag === parent && named(tag, 'sdtContent'));
+	};
 }
 
 const wholeNumber = (value: string | undefined) =>
@@ -114,14 +137,18 @@ export function extentCovers(extent: PermissionExtent, cell: CellPlace | undefin
 	);
 }
 
-/** Reads the editable ranges of a story: the body, a header, a footer or a note. */
-export function readPermissionStory(story: XmlElement): PermissionStory {
+/**
+ * Reads the editable ranges of a story: the body, a header, a footer or a note. `readTable` gives
+ * the tree each table is read from.
+ */
+export function readPermissionStory(story: XmlElement, readTable = tableAsRead): PermissionStory {
 	const items: PermissionItem[] = [];
 	const extents: PermissionStory['extents'] = new Map();
+	const displaced: PermissionStory['displaced'] = new Set();
 	/** The ranges open so far by id, or undefined for one that cannot be read. */
 	const open = new Map<string, PermissionExtent | undefined>();
 	const pair = (marker: XmlElement, table: XmlElement | undefined, readable: boolean) => {
-		const id = getW(marker, 'id');
+		const id = permissionId(marker);
 		if (id === undefined) return;
 		if (named(marker, 'permStart')) {
 			let extent = readable ? extentOf(marker, id, table) : undefined;
@@ -152,17 +179,21 @@ export function readPermissionStory(story: XmlElement): PermissionStory {
 		},
 	): void => {
 		const nodes = Array.from(parent.childNodes).filter(isElement);
-		for (const node of nodes) {
+		const placed = displacementReader(nodes, parent);
+		for (const [index, node] of nodes.entries()) {
 			if (isMarker(node)) {
 				if (at.paragraph) at.paragraph.markers.push(node);
 				else items.push({ marker: node });
-				pair(node, at.table, !(at.joined && at.row) && displacementRead(node, nodes, parent));
+				const lost = Boolean(at.joined && at.row);
+				const id = permissionId(node);
+				if (lost && id !== undefined) displaced.add(id);
+				pair(node, at.table, !lost && placed(node, index));
 			} else if (APART.test(node.localName)) {
 				// A marker in there does not say where the range ends in this story.
 				for (const name of ['permStart', 'permEnd'])
 					for (const marker of Array.from(node.getElementsByTagNameNS('*', name))) {
-						const id = getW(marker, 'id') ?? '';
-						if (open.has(id)) open.set(id, undefined);
+						const id = permissionId(marker);
+						if (id !== undefined && open.has(id)) open.set(id, undefined);
 					}
 			} else if (named(node, 'p') && !at.paragraph) {
 				const paragraph = {
@@ -174,7 +205,7 @@ export function readPermissionStory(story: XmlElement): PermissionStory {
 				items.push(paragraph);
 				visit(node, { ...at, row: undefined, paragraph });
 			} else if (named(node, 'tbl')) {
-				const read = tableAsRead(node);
+				const read = readTable(node);
 				visit(read, {
 					...at,
 					row: undefined,
@@ -207,5 +238,5 @@ export function readPermissionStory(story: XmlElement): PermissionStory {
 		}
 	};
 	visit(story, {});
-	return { items, extents };
+	return { items, extents, displaced };
 }
