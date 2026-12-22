@@ -1,7 +1,7 @@
 import { NS, first, type XmlElement } from '../xml/index';
 import { parseDrawingTextWarp } from './read-text-body';
 import type { DrawingTextWarp } from './text-model';
-import { wordArtRgb, type WordArtGradient } from './word-art-gradient';
+import { wordArtAttribute, wordArtRgb, type WordArtGradient } from './word-art-gradient';
 
 export * from './word-art-gradient';
 
@@ -70,20 +70,23 @@ export function readWordArtGlow(
 	node: XmlElement | undefined,
 	namespace: string,
 ): WordArtGlow | undefined {
-	if (!node) return undefined;
-	const attr = (el: XmlElement | undefined, name: string) =>
-		namespace === NS.a ? el?.getAttribute(name) : el?.getAttributeNS(namespace, name);
+	const attr = wordArtAttribute(namespace);
 	const rad = Number(attr(node, 'rad'));
-	const rgbNode = first(node, 'srgbClr', namespace);
-	const color = wordArtRgb(attr(rgbNode, 'val'));
+	const rgb = first(node, 'srgbClr', namespace);
+	const color = wordArtRgb(attr(rgb, 'val'));
 	if (!color || !Number.isFinite(rad) || rad <= 0) return undefined;
-	const alphaVal = Number(attr(first(rgbNode, 'alpha', namespace), 'val'));
-	return {
-		color,
-		radiusEmu: rad,
-		...(Number.isFinite(alphaVal) && alphaVal >= 0 ? { opacity: alphaVal } : {}),
-	};
+	const opacity = Number(attr(first(rgb, 'alpha', namespace), 'val'));
+	return { color, radiusEmu: rad, ...(opacity >= 0 && opacity < Infinity && { opacity }) };
 }
+
+/** The attribute each part of a reflection is kept in. */
+export const WORD_ART_REFLECTION_ATTRIBUTES = [
+	['blurRadiusEmu', 'blurRad'],
+	['startOpacity', 'stA'],
+	['endOpacity', 'endA'],
+	['distanceEmu', 'dist'],
+	['scaleY', 'sy'],
+] as const satisfies readonly (readonly [keyof WordArtReflection, string])[];
 
 /** Reads a `w14:reflection` or `a:reflection` element. */
 export function readWordArtReflection(
@@ -91,22 +94,10 @@ export function readWordArtReflection(
 	namespace: string,
 ): WordArtReflection | undefined {
 	if (!node) return undefined;
-	const num = (name: string) => {
-		const raw = namespace === NS.a ? node.getAttribute(name) : node.getAttributeNS(namespace, name);
-		if (raw === null || raw === '') return undefined;
-		const parsed = Number(raw);
-		return Number.isFinite(parsed) ? parsed : undefined;
-	};
-	const blurRadiusEmu = num('blurRad');
-	const startOpacity = num('stA');
-	const endOpacity = num('endA');
-	const distanceEmu = num('dist');
-	const scaleY = num('sy');
-	return {
-		...(blurRadiusEmu !== undefined ? { blurRadiusEmu } : {}),
-		...(startOpacity !== undefined ? { startOpacity } : {}),
-		...(endOpacity !== undefined ? { endOpacity } : {}),
-		...(distanceEmu !== undefined ? { distanceEmu } : {}),
-		...(scaleY !== undefined ? { scaleY } : {}),
-	};
+	const result: WordArtReflection = {};
+	for (const [key, name] of WORD_ART_REFLECTION_ATTRIBUTES) {
+		const value = Number(wordArtAttribute(namespace)(node, name));
+		if (Number.isFinite(value)) result[key] = value;
+	}
+	return result;
 }

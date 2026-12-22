@@ -7,14 +7,13 @@ import {
 	removeGradientStop,
 	wordArtColorRgb,
 	wordArtGradientFrom,
-	wordArtGradientStops,
 	wordArtSrgb,
 	type DrawingColor,
 	type DrawingColorTheme,
 	type WordArtGradientStop,
 	type WordArtStyle,
 } from 'ooxml-core/drawingml';
-import { mixHex } from 'ooxml-core/drawingml/picture-look';
+import { mixHex, wordArtGradientStops } from 'ooxml-core/drawingml/word-art-edit';
 import { defineColorGrid, type OfficeColorPickEvent, type OfficeUiColorGrid } from './color-grid';
 import { createGradientStopTrack } from './gradient-stop-track';
 import { wordArtEditText, type WordArtEditString } from './word-art-edit-strings';

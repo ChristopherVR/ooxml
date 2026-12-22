@@ -10,7 +10,6 @@
 // cleared unless the new image has the old one's proportions.
 import { pictureCropOf, uncroppedPictureSize } from './picture-crop-edit';
 import type { InlineImage } from './inline-model';
-import type { PictureLayerSettings } from '../drawingml/picture-layer';
 import { withoutPictureLayer } from '../drawingml/picture-layer-write';
 
 /** The image Change Picture brings in: its new part and its natural size in CSS pixels. */
@@ -62,32 +61,6 @@ export function withoutLayer(
 ): NonNullable<InlineImage['pictureFill']> {
 	const { layer: _layer, ...rest } = fill;
 	return rest.effects ? { ...rest, effects: withoutPictureLayer(rest.effects) } : rest;
-}
-
-/**
- * A copy of `image` showing `next`, an image that `settings` were drawn into: the same picture in
- * every other way. `original` is the untouched image, kept with the settings so they can change.
- */
-export function bakePictureLook(
-	image: InlineImage,
-	next: { partName: string; contentType: string },
-	original: { partName: string; contentType: string },
-	settings: PictureLayerSettings,
-): InlineImage {
-	if (!image.pictureFill || image.svgPartName || !canReplacePictureImage(image))
-		throw new Error('Only a picture can be changed.');
-	return {
-		...image,
-		...pictureSourceMark(image),
-		partName: next.partName,
-		contentType: next.contentType,
-		pictureFill: {
-			...withoutLayer(image.pictureFill),
-			...(next.partName !== original.partName && {
-				layer: { ...settings, partName: original.partName, contentType: original.contentType },
-			}),
-		},
-	};
 }
 
 /**

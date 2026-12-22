@@ -103,12 +103,6 @@ export type { DashSegmentInput } from './dash-pattern';
 export * from './html-text-paste';
 export * from './word-art';
 export * from './word-art-write';
-export {
-	resolveWordArtTheme,
-	wordArtGradientPaint,
-	wordArtGradientStops,
-	type WordArtGradientPaint,
-} from './word-art-gradient-paint';
 export * from './word-art-styles';
 export * from './word-art-svg';
 export * from './word-art-layout';

@@ -3,13 +3,13 @@
 // the first of them. The untouched image stays in the package beside the drawn one, so each change
 // starts from it again and Reset Picture brings it back. A look Word drew in a form that is not read
 // here (its original is often HD Photo) is left alone: drawing over it would lose that original.
+import type { InlineImage } from 'ooxml-core/docx';
 import {
 	bakePictureLook,
-	formatPicture,
+	formatPictureLook,
 	rasterPhysicalHeightPt,
-	type InlineImage,
-	type PictureFormatEdit,
-} from 'ooxml-core/docx';
+	type PictureLookEdit,
+} from 'ooxml-core/docx/picture-look-edit';
 import { inspectRasterImage } from 'ooxml-core/drawingml';
 import {
 	hasPictureLook,
@@ -103,7 +103,7 @@ export type LookOutcome = 'applied' | 'refused' | 'changed';
 export async function applyPictureLook(
 	host: PictureLookHost,
 	chosen: ChosenPicture,
-	change: { settings?: PictureLayerSettings; edits?: readonly PictureFormatEdit[] },
+	change: { settings?: PictureLayerSettings; edits?: readonly PictureLookEdit[] },
 	baked?: BakedPicture,
 ): Promise<LookOutcome> {
 	const { view, state, node, pos } = chosen;
@@ -135,7 +135,7 @@ export async function applyPictureLook(
 			);
 		} else if (image.pictureFill?.layer) image = bakePictureLook(image, original, original, {});
 	}
-	image = (change.edits ?? []).reduce(formatPicture, image);
+	image = (change.edits ?? []).reduce(formatPictureLook, image);
 	// Another document, or the picture gone, while the image was drawn.
 	if (host.view() !== view || view.isDestroyed || !view.editable) return 'changed';
 	const at = locatePicture({ node, pos }, state.doc, view.state.doc);

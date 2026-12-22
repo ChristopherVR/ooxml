@@ -6,6 +6,7 @@
  * `../word-art-envelope`.
  */
 import { WORD_ART_FONT } from 'ooxml-core/drawingml';
+import { readWarpAdjustments } from 'ooxml-core/drawingml/word-art-edit';
 import { hasGlyphEnvelope } from 'ooxml-core/drawingml/text-warp';
 import { buildGlyphEnvelopeBlock } from './envelope-layout';
 import type { GlyphOutlineLookup } from './envelope-types';
@@ -35,9 +36,9 @@ export function bendWordArtSvg(svg: SVGSVGElement): boolean {
 	if (!(width > 0 && height > 0 && fontSizePx > 0)) return false;
 	const lines = Array.from(group.querySelectorAll('textPath'), (line) => line.textContent ?? '');
 	if (lines.reduce((sum, line) => sum + line.length, 0) > MAX_LETTERS) return false;
-	const [adjust, adjust2] = (svg.getAttribute('data-word-art-adjust') ?? '')
-		.split(' ')
-		.map((value) => (value ? Number(value) : undefined));
+	const [adjust, adjust2] = readWarpAdjustments(
+		JSON.parse(svg.getAttribute('data-word-art-adjust') ?? '{}'),
+	);
 	const font = { fontFamily: `${WORD_ART_FONT}, sans-serif`, fontSizePx, bold: true };
 	const glyphs = buildGlyphEnvelopeBlock(
 		preset,

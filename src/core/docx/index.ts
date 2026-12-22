@@ -126,13 +126,8 @@ export {
 } from './validate-model';
 export * from './numbering-model';
 export { parseNumberingCatalog, resolveNumberingLevel } from './numbering-parse';
-export { pictureBulletSizePt, rasterPhysicalHeightPt } from './numbering-picture';
+export { pictureBulletSizePt } from './numbering-picture';
 export { formatPicture, type PictureFormatEdit } from './picture-format';
-export {
-	PICTURE_EFFECT_PRESETS,
-	pictureEffectPresetOf,
-	type PictureEffectSlot,
-} from './picture-effect-presets';
 export {
 	DRAWING_WRAPS,
 	drawingWrapOf,
@@ -181,14 +176,12 @@ export {
 	uncroppedPictureSize,
 } from './picture-crop-edit';
 export {
-	bakePictureLook,
 	canReplacePictureImage,
 	pictureSourceMark,
 	replacePictureImage,
 	withoutLayer as withoutPictureImageLayer,
 	type ReplacementPicture,
 } from './picture-change';
-export { mapStoryPictures, storyPictures, writableTextBox } from './story-pictures';
 export {
 	computeListLabels,
 	displayListLabel,

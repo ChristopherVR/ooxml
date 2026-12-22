@@ -1,10 +1,10 @@
 // WordArt's fill, transform and effects as DrawingML (`a:`) or Word 2010 (`w14:`) elements.
 import { NS, first, type XmlDocument, type XmlElement } from '../xml/index';
 import type { DrawingTextWarp } from './text-model';
-import type { DrawingColor } from './types';
 import {
 	normalizeWordArtGradient,
 	readWordArtWarp,
+	WORD_ART_REFLECTION_ATTRIBUTES,
 	WORD_ART_SHADOW,
 	wordArtRgb,
 	type WordArtGlow,
@@ -12,6 +12,23 @@ import {
 } from './word-art';
 import { wordArtGradientStops, type GradientPaintSource } from './word-art-gradient-paint';
 import { writeDrawingTextWarp } from './write-text-body';
+
+type Attributes = Record<string, string | number | undefined>;
+
+/** Makes elements with their attributes: DrawingML's are unqualified, Word 2010's are not. */
+const maker =
+	(doc: XmlDocument, namespace: string, prefix: 'a' | 'w14') =>
+	(name: string, attributes: Attributes, ...children: XmlElement[]): XmlElement => {
+		const node = doc.createElementNS(namespace, `${prefix}:${name}`);
+		for (const [key, value] of Object.entries(attributes)) {
+			if (value === undefined) continue;
+			const text = String(typeof value === 'number' ? Math.round(value) : value);
+			if (prefix === 'a') node.setAttribute(key, text);
+			else node.setAttributeNS(namespace, `w14:${key}`, text);
+		}
+		for (const child of children) node.appendChild(child);
+		return node;
+	};
 
 /** Changes only the preset and its guides, leaving body layout and other effects in place. */
 export function applyWordArtWarp(body: XmlElement, warp: DrawingTextWarp | undefined): void {
@@ -28,45 +45,22 @@ export function wordArtShadowElement(
 	namespace: string,
 	prefix: 'a' | 'w14',
 ): XmlElement {
-	const shadow = doc.createElementNS(namespace, prefix === 'a' ? 'a:outerShdw' : 'w14:shadow');
-	const rgb = doc.createElementNS(namespace, `${prefix}:srgbClr`);
-	const alpha = doc.createElementNS(namespace, `${prefix}:alpha`);
-	const attr = (node: XmlElement, name: string, value: string | number) => {
-		if (prefix === 'a') node.setAttribute(name, String(value));
-		else node.setAttributeNS(namespace, `w14:${name}`, String(value));
-	};
-	const { blurRad, dist, dir, opacity } = WORD_ART_SHADOW;
-	attr(shadow, 'blurRad', blurRad);
-	attr(shadow, 'dist', dist);
-	attr(shadow, 'dir', dir);
-	attr(rgb, 'val', color);
-	attr(alpha, 'val', opacity);
-	rgb.appendChild(alpha);
-	shadow.appendChild(rgb);
-	return shadow;
+	const make = maker(doc, namespace, prefix);
+	const { opacity, ...place } = WORD_ART_SHADOW;
+	const rgb = make('srgbClr', { val: color }, make('alpha', { val: opacity }));
+	return make(prefix === 'a' ? 'outerShdw' : 'shadow', place, rgb);
 }
 
 export function wordArtGlowElement(
 	doc: XmlDocument,
-	glow: WordArtGlow,
+	{ color, opacity, radiusEmu }: WordArtGlow,
 	namespace: string,
 	prefix: 'a' | 'w14',
 ): XmlElement {
-	const node = doc.createElementNS(namespace, `${prefix}:glow`);
-	const rgb = doc.createElementNS(namespace, `${prefix}:srgbClr`);
-	const attr = (el: XmlElement, name: string, value: string | number) => {
-		if (prefix === 'a') el.setAttribute(name, String(value));
-		else el.setAttributeNS(namespace, `w14:${name}`, String(value));
-	};
-	attr(node, 'rad', Math.round(glow.radiusEmu));
-	attr(rgb, 'val', wordArtRgb(glow.color) ?? '000000');
-	if (glow.opacity !== undefined) {
-		const alpha = doc.createElementNS(namespace, `${prefix}:alpha`);
-		attr(alpha, 'val', Math.round(glow.opacity));
-		rgb.appendChild(alpha);
-	}
-	node.appendChild(rgb);
-	return node;
+	const make = maker(doc, namespace, prefix);
+	const alpha = opacity === undefined ? [] : [make('alpha', { val: opacity })];
+	const rgb = make('srgbClr', { val: wordArtRgb(color) ?? '000000' }, ...alpha);
+	return make('glow', { rad: radiusEmu }, rgb);
 }
 
 export function wordArtReflectionElement(
@@ -75,18 +69,8 @@ export function wordArtReflectionElement(
 	namespace: string,
 	prefix: 'a' | 'w14',
 ): XmlElement {
-	const node = doc.createElementNS(namespace, `${prefix}:reflection`);
-	const attr = (name: string, value: number | undefined) => {
-		if (value === undefined) return;
-		if (prefix === 'a') node.setAttribute(name, String(Math.round(value)));
-		else node.setAttributeNS(namespace, `w14:${name}`, String(Math.round(value)));
-	};
-	attr('blurRad', reflection.blurRadiusEmu);
-	attr('stA', reflection.startOpacity);
-	attr('endA', reflection.endOpacity);
-	attr('dist', reflection.distanceEmu);
-	attr('sy', reflection.scaleY);
-	return node;
+	const attributes = WORD_ART_REFLECTION_ATTRIBUTES.map(([key, name]) => [name, reflection[key]]);
+	return maker(doc, namespace, prefix)('reflection', Object.fromEntries(attributes) as Attributes);
 }
 
 export function wordArtFillElement(
@@ -95,34 +79,15 @@ export function wordArtFillElement(
 	namespace: string,
 	prefix: 'a' | 'w14',
 ): XmlElement {
-	const make = (name: string, attrs: Record<string, string> = {}) => {
-		const node = doc.createElementNS(namespace, `${prefix}:${name}`);
-		for (const [key, value] of Object.entries(attrs)) {
-			if (prefix === 'a') node.setAttribute(key, value);
-			else node.setAttributeNS(namespace, `${prefix}:${key}`, value);
-		}
-		return node;
-	};
-	const paint = (color: DrawingColor) => {
-		const node = make(color.kind === 'scheme' ? 'schemeClr' : 'srgbClr', { val: color.value });
-		for (const { name, value } of color.transforms) node.appendChild(make(name, { val: value }));
-		return node;
-	};
+	const make = maker(doc, namespace, prefix);
 	const gradient = normalizeWordArtGradient(style.gradient);
-	const stops = wordArtGradientStops(style);
-	if (!gradient) {
-		const solid = make('solidFill');
-		solid.appendChild(paint(stops[0]!.color));
-		return solid;
-	}
-	const result = make('gradFill');
-	const list = make('gsLst');
-	for (const { position, color } of stops) {
-		const stop = make('gs', { pos: String(position) });
-		stop.appendChild(paint(color));
-		list.appendChild(stop);
-	}
-	result.appendChild(list);
-	result.appendChild(make('lin', { ang: String(gradient.angle), scaled: '0' }));
-	return result;
+	const stops = wordArtGradientStops(style).map(({ position, color }) => {
+		const changes = color.transforms.map(({ name, value }) => make(name, { val: value }));
+		const name = color.kind === 'scheme' ? 'schemeClr' : 'srgbClr';
+		const node = make(name, { val: color.value }, ...changes);
+		return gradient ? make('gs', { pos: position }, node) : make('solidFill', {}, node);
+	});
+	if (!gradient) return stops[0]!;
+	const line = make('lin', { ang: gradient.angle, scaled: '0' });
+	return make('gradFill', {}, make('gsLst', {}, ...stops), line);
 }

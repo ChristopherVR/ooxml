@@ -5,8 +5,8 @@ import {
 	PICTURE_EFFECT_PRESETS,
 	pictureEffectPresetOf,
 	type PictureEffectSlot,
-	type PictureFormatEdit,
-} from 'ooxml-core/docx';
+	type PictureLookEdit,
+} from 'ooxml-core/docx/picture-look-edit';
 import {
 	NEUTRAL_SATURATION_PERCENT,
 	NEUTRAL_TEMPERATURE_K,
@@ -193,9 +193,9 @@ export function createPictureLookDialog(host: PictureLookDialogHost): FormatDial
 			const value = selects.get(key)?.value ?? '';
 			return value && value !== opened.get(key) ? value : undefined;
 		};
-		const edits: PictureFormatEdit[] = [];
+		const edits: PictureLookEdit[] = [];
 		const recolor = picked('recolor');
-		if (recolor) edits.push({ key: 'color', value: recolor as (typeof RECOLOR_KEYS)[number] });
+		if (recolor) edits.push({ key: 'recolor', value: recolor as (typeof RECOLOR_KEYS)[number] });
 		for (const slot of SLOTS) {
 			const value = picked(slot);
 			if (value) edits.push({ key: 'effectPreset', slot, value });

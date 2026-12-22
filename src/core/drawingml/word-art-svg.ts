@@ -1,7 +1,6 @@
 import { buildXml } from '../xml/index';
 import { appendSvg, createSvg, setSvgAttributes } from './svg-elements';
 import { WARP_PATH_GENERATORS } from './text-warp-path';
-import { readWarpAdjustments } from './warp-adjustments';
 import { WORD_ART_FONT, type WordArtStyle } from './word-art';
 import { wordArtGlowGeometry, wordArtLayout, wordArtShadowGeometry } from './word-art-layout';
 
@@ -65,10 +64,9 @@ export function renderWordArtSvg(options: WordArtSvgOptions): string {
 	});
 	// What the glyph envelope (`word-art-envelope.ts` in ooxml-ui) needs to bend this text itself.
 	if (layout.preset) {
-		const [adjust1, adjust2] = readWarpAdjustments(options.style.warp);
 		const { left, top, right, bottom } = options.insets ?? { left: 0, top: 0, right: 0, bottom: 0 };
 		setSvgAttributes(svg, {
-			'data-word-art-adjust': `${adjust1 ?? ''} ${adjust2 ?? ''}`,
+			'data-word-art-adjust': JSON.stringify(options.style.warp),
 			'data-word-art-insets': [left, top, right, bottom].join(' '),
 			'data-word-art-font': options.fontPx,
 			'data-word-art-wrap': options.wrap === false ? 'none' : 'square',

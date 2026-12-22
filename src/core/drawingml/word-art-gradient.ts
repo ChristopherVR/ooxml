@@ -6,7 +6,9 @@
  * and `fill` and `end` are then its first and last colours, for callers that show one colour.
  */
 import { NS, elements, first, type XmlElement } from '../xml/index';
-import { resolveDrawingColor, type DrawingColorTheme } from './drawing-color';
+import { hexToRgbChannels, toHex } from '../color/color-primitives';
+import { applyDrawingColorTransformList } from './color-transforms';
+import type { DrawingColorTheme } from './drawing-color';
 import { sortGradientStops } from './gradient-stop-edit';
 import { OFFICE_COLORS } from './office-theme-colors';
 import type { DrawingColor } from './types';
@@ -50,13 +52,16 @@ export const wordArtSrgb = (value: string): DrawingColor => ({
 
 /** A stop's colour as `RRGGBB`: in `theme`, or in the Office theme for a name it lacks. */
 export function wordArtColorRgb(color: DrawingColor, theme?: DrawingColorTheme): string {
-	const resolved = resolveDrawingColor(color, {
-		scheme: (name) => {
-			const place = Object.hasOwn(SCHEME, name) ? SCHEME[name] : undefined;
-			return theme?.scheme(name) ?? (place === undefined ? undefined : `#${OFFICE_COLORS[place]}`);
-		},
-	});
-	return wordArtRgb(resolved?.hex.replace(/^#/, '')) ?? '000000';
+	const { kind, value, transforms } = color;
+	let base: string | undefined = value;
+	if (kind === 'scheme') {
+		const place = Object.hasOwn(SCHEME, value) ? SCHEME[value] : undefined;
+		base = place === undefined ? undefined : (theme?.scheme(value) ?? OFFICE_COLORS[place]);
+	}
+	const rgb = hexToRgbChannels(base ?? '');
+	if (!rgb) return '000000';
+	const { r, g, b } = applyDrawingColorTransformList(rgb, transforms);
+	return [r, g, b].map(toHex).join('').toUpperCase();
 }
 
 function normalizeColor(color: DrawingColor | undefined): DrawingColor | undefined {
@@ -135,13 +140,15 @@ export function wordArtGradientFrom(
 	return gradient && { fill: wordArtColorRgb(from.color, theme), gradient };
 }
 
-const reader =
+/** Reads attributes of `namespace`: DrawingML's are unqualified, Word 2010's are not. */
+export const wordArtAttribute =
 	(namespace: string) =>
-	(node: XmlElement | undefined, name: string): string | null | undefined =>
-		namespace === NS.a ? node?.getAttribute(name) : node?.getAttributeNS(namespace, name);
+	(node: XmlElement | undefined, name: string): string | undefined =>
+		(namespace === NS.a ? node?.getAttribute(name) : node?.getAttributeNS(namespace, name)) ||
+		undefined;
 
 function readColor(parent: XmlElement | undefined, namespace: string): DrawingColor | undefined {
-	const attr = reader(namespace);
+	const attr = wordArtAttribute(namespace);
 	const nodes = parent ? elements(parent) : [];
 	const node = nodes[0];
 	if (nodes.length !== 1 || !node || node.namespaceURI !== namespace) return undefined;
@@ -169,7 +176,7 @@ export function readWordArtFill(
 	parent: XmlElement | undefined,
 	namespace: string,
 ): { fill: string; gradient?: WordArtGradient } | undefined {
-	const attr = reader(namespace);
+	const attr = wordArtAttribute(namespace);
 	const node = first(parent, 'gradFill', namespace);
 	if (!node) {
 		const color = readColor(first(parent, 'solidFill', namespace), namespace);

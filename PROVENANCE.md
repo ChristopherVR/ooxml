@@ -3436,8 +3436,6 @@ Word probes (`src/core/docx/__fixtures__/word-symbol-fallback/`) are recorded on
 of rich speaker notes unchanged from `ChristopherVR/ooxml`,
 `src/ui/src/pptx/render/notes/notes-utils.ts` at `dd929535fe`, with their tests. The UI module
 re-exports them and keeps the cursor lookup, which reads the DOM.
-||||||| parent of 9419de105c (refactor(drawingml): share picture looks and background removal)
-
 
 ### Picture looks and Remove Background (2026-12-22)
 
@@ -3455,7 +3453,7 @@ re-exports the new one:
 
 ### WordArt glyph envelope and gradients (2026-12-22)
 
-From `ChristopherVR/ooxml` at `4a7cb110ee`, so that Word and Excel bend letters as PowerPoint does;
+From `ChristopherVR/ooxml` at `4049f99fd5`, so that Word and Excel bend letters as PowerPoint does;
 each old module re-exports the new one:
 
 - `src/ui/src/text-warp/` (`envelope-block.ts`, `envelope-layout.ts`, `envelope-measure.ts`,
@@ -3464,5 +3462,5 @@ each old module re-exports the new one:
   `src/ui/src/pptx/render/`, made strict without a change of behaviour; `defaults.ts` holds three
   constants of `src/ui/src/pptx/constants.ts`.
 - `src/core/drawingml/word-art-gradient.ts` and `word-art-write.ts`, the fill reader and writer of
-  `word-art.ts` there, extended to several stops and theme colours; `warp-adjustments.ts`, from `warpAdjustments` in
-  `src/core/docx/pdf-export/pdf-text-warp.ts`.
+  `word-art.ts` there, extended to several stops and theme colours;
+  `warp-adjustments.ts`, from `warpAdjustments` in `src/core/docx/pdf-export/pdf-text-warp.ts`.

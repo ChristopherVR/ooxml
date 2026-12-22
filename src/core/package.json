@@ -169,10 +169,10 @@
 			"import": "./dist/drawingml/picture-look/index.mjs",
 			"require": "./dist/drawingml/picture-look/index.cjs"
 		},
-		"./drawingml/word-art-handles": {
-			"types": "./dist/drawingml/word-art-handles/index.d.ts",
-			"import": "./dist/drawingml/word-art-handles/index.mjs",
-			"require": "./dist/drawingml/word-art-handles/index.cjs"
+		"./drawingml/word-art-edit": {
+			"types": "./dist/drawingml/word-art-edit/index.d.ts",
+			"import": "./dist/drawingml/word-art-edit/index.mjs",
+			"require": "./dist/drawingml/word-art-edit/index.cjs"
 		},
 		"./drawingml/text-warp": {
 			"types": "./dist/drawingml/text-warp/index.d.ts",
@@ -418,6 +418,11 @@
 			"types": "./dist/pptx/ui/index.d.ts",
 			"import": "./dist/pptx/ui/index.mjs",
 			"require": "./dist/pptx/ui/index.cjs"
+		},
+		"./docx/picture-look-edit": {
+			"types": "./dist/docx/picture-look-edit/index.d.ts",
+			"import": "./dist/docx/picture-look-edit/index.mjs",
+			"require": "./dist/docx/picture-look-edit/index.cjs"
 		},
 		"./docx/ui": {
 			"types": "./dist/docx/ui/index.d.ts",

@@ -1,6 +1,7 @@
 import { PICTURE_STYLES } from '../drawingml/picture-styles-catalog';
 import { galleryDrawingColor, pictureStyleFormat } from '../drawingml/picture-style-format';
-import { patchPictureEffects } from '../drawingml/picture-effects';
+import { patchPictureEffects, type PictureEffectPatch } from '../drawingml/picture-effects';
+import type { DrawingEffect } from '../drawingml/effect-model';
 import {
 	defaultOuterShadow,
 	glowEffect,
@@ -10,25 +11,18 @@ import {
 	SHADOW_INNER_PRESETS,
 } from '../drawingml/shape-effects-catalog';
 import { withoutPictureLayer } from '../drawingml/picture-layer-write';
-import { recolorPictureEffects, type PictureRecolor } from '../drawingml/picture-recolor';
+import { replaceRecolor, SEPIA_DUOTONE } from '../drawingml/picture-recolor-patch';
 import type { InlineImage } from './inline-model';
 import { canReplacePictureImage, pictureSourceMark } from './picture-change';
 import { uncroppedPictureSize } from './picture-crop-edit';
-import {
-	applyPictureEffectPreset,
-	setPictureEffects,
-	type PictureEffectSlot,
-} from './picture-effect-presets';
 import { EMU_PER_PIXEL } from './units';
 
 export type PictureFormatEdit =
 	| { key: 'width' | 'height' | 'weight' | 'transparency'; value: number }
 	| { key: 'style' | 'border'; value: string }
 	| { key: 'corrections'; brightness: number; contrast: number }
-	| { key: 'color'; value: PictureRecolor }
+	| { key: 'color'; value: 'original' | 'grayscale' | 'blackWhite' | 'sepia' }
 	| { key: 'effect'; value: 'none' | 'shadow' | 'inner' | 'glow' | 'softEdge' | 'reflection' }
-	/** One preset of the Picture Effects menus, or `none` for that effect alone. */
-	| { key: 'effectPreset'; slot: PictureEffectSlot; value: string }
 	/** `size` (CSS px, the whole image) is Reset Picture & Size; without it the size stays. */
 	| { key: 'reset'; size?: { widthPx: number; heightPx: number } };
 
@@ -56,6 +50,45 @@ function applyStyle(image: InlineImage, key: string): void {
 }
 
 /** Replace a single effect slot, preserving the other effects and their source XML. */
+const EFFECT_ORDER = [
+	'blur',
+	'fillOverlay',
+	'glow',
+	'innerShadow',
+	'outerShadow',
+	'presetShadow',
+	'reflection',
+	'softEdge',
+];
+
+/** The picture's effects become `kept`, with `added` in its schema place. */
+export function setPictureEffects(
+	image: InlineImage,
+	kept: DrawingEffect[],
+	added?: DrawingEffect,
+): void {
+	const rank = (effect: DrawingEffect) => EFFECT_ORDER.indexOf(effect.kind);
+	const next = [...kept];
+	if (added) {
+		const at = next.findIndex((effect) => rank(effect) > rank(added));
+		next.splice(at === -1 ? next.length : at, 0, added);
+	}
+	image.effects = { ...image.effects, effects: next };
+}
+
+/** Color > Recolor as the ribbon's short menu offers it; `picture-look.ts` has the whole gallery. */
+const RECOLORS = {
+	original: {},
+	grayscale: { grayscale: true },
+	blackWhite: { standard: { name: 'biLevel', values: { threshold: 0.5 } } },
+	sepia: {
+		standard: {
+			name: 'duotone',
+			colors: [SEPIA_DUOTONE.color1, SEPIA_DUOTONE.color2].map(galleryDrawingColor),
+		},
+	},
+} as const satisfies Record<string, PictureEffectPatch>;
+
 function applyEffect(
 	image: InlineImage,
 	pick: Extract<PictureFormatEdit, { key: 'effect' }>['value'],
@@ -83,7 +116,7 @@ function applyEffect(
 }
 
 /** Picture borders lie outside the picture. Keep the existing room for rotation and other effects. */
-function reserveBorder(image: InlineImage, before: InlineImage): void {
+export function reserveBorder(image: InlineImage, before: InlineImage): void {
 	const width = (picture: InlineImage) =>
 		picture.outline ? (picture.outline.widthEmu ?? EMU_PER_PIXEL) / EMU_PER_PIXEL : 0;
 	const delta = width(image) - width(before);
@@ -156,9 +189,6 @@ export function formatPicture(before: InlineImage, edit: PictureFormatEdit): Inl
 		case 'effect':
 			applyEffect(image, edit.value);
 			break;
-		case 'effectPreset':
-			applyPictureEffectPreset(image, edit.slot, edit.value);
-			break;
 		case 'border':
 			if (!edit.value) delete image.outline;
 			else {
@@ -189,7 +219,7 @@ export function formatPicture(before: InlineImage, edit: PictureFormatEdit): Inl
 			};
 			break;
 		case 'color':
-			image.pictureFill = { ...fill, effects: recolorPictureEffects(effects, edit.value) };
+			image.pictureFill = { ...fill, effects: replaceRecolor(effects, RECOLORS[edit.value]) };
 			break;
 		case 'transparency':
 			if (edit.value < 0 || edit.value > 1) throw new RangeError('Invalid picture transparency.');

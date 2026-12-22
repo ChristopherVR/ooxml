@@ -24,12 +24,6 @@ export const NEUTRAL_TEMPERATURE_K = 6500;
 /** Black and White thresholds in percent (`a:biLevel/@thresh`). */
 export const BI_LEVEL_THRESHOLDS = [25, 50, 75] as const;
 
-/** `a:lum` values of PowerPoint's Washout recolor. */
-export const WASHOUT_LUM = { bright: 70, contrast: -70 } as const;
-
-/** Sepia as PowerPoint writes it: a black to warm-tan duotone. */
-export const SEPIA_DUOTONE = { color1: '#000000', color2: '#D9C3A5' } as const;
-
 /** Theme accent slots offered as duotone recolors, with fallbacks (Office theme). */
 export const RECOLOR_ACCENTS: ReadonlyArray<{ key: string; fallback: string }> = [
 	{ key: 'accent1', fallback: '#156082' },
@@ -98,3 +92,5 @@ export const RECOLOR_KEYS = [
 	'blackWhite75',
 	...RECOLOR_ACCENTS.flatMap(({ key }) => [`${key}Dark`, `${key}Light`] as const),
 ] as const;
+
+export { SEPIA_DUOTONE, WASHOUT_LUM } from './picture-recolor-patch';

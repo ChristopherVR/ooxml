@@ -5,7 +5,7 @@ import {
 	pictureEffectPresetOf,
 	type PictureEffectSlot,
 } from './picture-effect-presets';
-import { formatPicture } from './picture-format';
+import { formatPictureLook as formatPicture } from './picture-look-edit/index';
 
 const picture = {
 	relId: 'rId1',

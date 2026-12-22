@@ -1,12 +1,8 @@
 // Picture Format > Color > Recolor as `a:blip` effects. A pick replaces the previous recolour and
 // leaves the other effects (corrections, transparency, a transparent colour) in place.
-import {
-	RECOLOR_ACCENTS,
-	RECOLOR_KEYS,
-	SEPIA_DUOTONE,
-	WASHOUT_LUM,
-} from './picture-adjust-catalog';
-import { patchPictureEffects, type DrawingPictureEffect } from './picture-effects';
+import { RECOLOR_ACCENTS, RECOLOR_KEYS } from './picture-adjust-catalog';
+import type { DrawingPictureEffect } from './picture-effects';
+import { isWashout, replaceRecolor, SEPIA_DUOTONE, WASHOUT_LUM } from './picture-recolor-patch';
 import { galleryDrawingColor } from './picture-style-format';
 
 export type PictureRecolor = (typeof RECOLOR_KEYS)[number];
@@ -16,11 +12,6 @@ const THRESHOLDS: Readonly<Record<string, number>> = {
 	blackWhite: 0.5,
 	blackWhite75: 0.75,
 };
-const isWashout = (effect: DrawingPictureEffect): boolean =>
-	effect.kind === 'luminance' &&
-	effect.brightness === WASHOUT_LUM.bright / 100 &&
-	effect.contrast === WASHOUT_LUM.contrast / 100;
-
 /** The two colours of a duotone choice. An accent follows the theme, so it is written as one. */
 function duotone(key: string): [string, string] | undefined {
 	if (key === 'sepia') return [SEPIA_DUOTONE.color1, SEPIA_DUOTONE.color2];
@@ -35,25 +26,17 @@ export function recolorPictureEffects(
 	key: PictureRecolor,
 ): DrawingPictureEffect[] {
 	if (!(RECOLOR_KEYS as readonly string[]).includes(key)) throw new RangeError('Unknown recolor.');
-	const effects = source.filter(
-		(effect) =>
-			effect.kind !== 'grayscale' &&
-			!isWashout(effect) &&
-			!(effect.kind === 'standard' && (effect.name === 'duotone' || effect.name === 'biLevel')),
-	);
-	if (key === 'original') return effects;
-	if (key === 'grayscale') return patchPictureEffects(effects, { grayscale: true });
 	if (key === 'washout')
-		return patchPictureEffects(effects, {
+		return replaceRecolor(source, {
 			brightness: WASHOUT_LUM.bright / 100,
 			contrast: WASHOUT_LUM.contrast / 100,
 		});
 	const threshold = THRESHOLDS[key];
 	if (threshold !== undefined)
-		return patchPictureEffects(effects, { standard: { name: 'biLevel', values: { threshold } } });
-	return patchPictureEffects(effects, {
-		standard: { name: 'duotone', colors: duotone(key)!.map(galleryDrawingColor) },
-	});
+		return replaceRecolor(source, { standard: { name: 'biLevel', values: { threshold } } });
+	const colors = duotone(key)?.map(galleryDrawingColor);
+	if (colors) return replaceRecolor(source, { standard: { name: 'duotone', colors } });
+	return replaceRecolor(source, key === 'grayscale' ? { grayscale: true } : {});
 }
 
 /** The recolour choice that `effects` amount to, or undefined for one that is not in the gallery. */

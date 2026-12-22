@@ -2,14 +2,12 @@
 // document: headers, footers, notes and text boxes. All of them are stored in the body document
 // (its attributes, and the nodes of the boxes), so they change in the body's transaction and one
 // Undo brings everything back. Comments keep their pictures: their source is not rewritten.
+import type { Block, DocumentModel, InlineImage } from 'ooxml-core/docx';
 import {
 	mapStoryPictures,
 	storyPictures,
 	writableTextBox,
-	type Block,
-	type DocumentModel,
-	type InlineImage,
-} from 'ooxml-core/docx';
+} from 'ooxml-core/docx/picture-look-edit';
 import { findStories } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';

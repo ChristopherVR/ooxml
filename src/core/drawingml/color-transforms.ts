@@ -8,7 +8,7 @@ import {
 	parseDrawingHueDegrees,
 	parseDrawingPercent,
 	rgbToHsl,
-} from '../color/index';
+} from '../color/color-primitives';
 import { linearToSrgb255, srgb255ToLinear } from '../color/color-linear';
 import type { DrawingColor } from './types';
 

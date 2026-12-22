@@ -658,6 +658,7 @@
 	"withTocBookmarks",
 	"withValue",
 	"withWordDesignDefaults",
+	"withoutPictureImageLayer",
 	"wordClipboardPicture",
 	"wordClipboardPictures",
 	"wordColorName",

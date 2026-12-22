@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { PICTURE_STYLES } from '../drawingml/picture-styles-catalog';
 import { pictureRecolorOf } from '../drawingml/picture-recolor';
 import { loadDocx, type Paragraph } from './index';
-import { formatPicture, type PictureFormatEdit } from './picture-format';
+import {
+	formatPictureLook as formatPicture,
+	type PictureLookEdit as PictureFormatEdit,
+} from './picture-look-edit/index';
 import { setDrawingWrap } from './drawing-wrap';
 import { inlinePicture, picturePackage } from './test-support/picture-package';
 
@@ -163,8 +166,8 @@ describe('Word Picture Format presets', () => {
 
 	it('recolours with theme accents and one recolour replaces another', async () => {
 		const { xml, image } = await roundTrip([
-			{ key: 'color', value: 'washout' },
-			{ key: 'color', value: 'accent2Light' },
+			{ key: 'recolor', value: 'washout' },
+			{ key: 'recolor', value: 'accent2Light' },
 		]);
 		expect(xml).not.toContain('<a:lum ');
 		expect(xml).toContain('<a:schemeClr val="accent2"><a:lumMod val="55000"/>');

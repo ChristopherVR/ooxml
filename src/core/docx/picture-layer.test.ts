@@ -1,8 +1,9 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { bakePictureLook, loadDocx, type InlineImage, type Paragraph } from './index';
+import { loadDocx, type InlineImage, type Paragraph } from './index';
 import { formatPicture } from './picture-format';
 import { replacePictureImage } from './picture-change';
+import { bakePictureLook } from './picture-look-edit/index';
 import { inlinePicture, picturePackage, testPng } from './test-support/picture-package';
 
 const ORIGINAL = 'word/media/image1.png';

@@ -19,6 +19,7 @@ import {
 	softEdgeEffect,
 } from '../drawingml/shape-effects-catalog';
 import type { InlineImage } from './inline-model';
+import { setPictureEffects } from './picture-format';
 
 export type PictureEffectSlot =
 	| 'shadow'
@@ -39,32 +40,6 @@ export const PICTURE_EFFECT_PRESETS: Readonly<Record<PictureEffectSlot, readonly
 	bevel: BEVEL_PRESETS.map(({ preset }) => preset),
 	rotation: ROTATION_GROUPS.flatMap(({ cameras }) => cameras.map(({ preset }) => preset)),
 };
-
-const EFFECT_ORDER = [
-	'blur',
-	'fillOverlay',
-	'glow',
-	'innerShadow',
-	'outerShadow',
-	'presetShadow',
-	'reflection',
-	'softEdge',
-];
-
-/** The picture's effects become `kept`, with `added` in its schema place. */
-export function setPictureEffects(
-	image: InlineImage,
-	kept: DrawingEffect[],
-	added?: DrawingEffect,
-): void {
-	const rank = (effect: DrawingEffect) => EFFECT_ORDER.indexOf(effect.kind);
-	const next = [...kept];
-	if (added) {
-		const at = next.findIndex((effect) => rank(effect) > rank(added));
-		next.splice(at === -1 ? next.length : at, 0, added);
-	}
-	image.effects = { ...image.effects, effects: next };
-}
 
 const SLOT_KINDS: Readonly<Record<string, readonly DrawingEffect['kind'][]>> = {
 	shadow: ['innerShadow', 'outerShadow', 'presetShadow'],
