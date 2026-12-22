@@ -22,7 +22,6 @@ import {
 	LIST_PARTS,
 	SCHEMA_VERSION,
 	type SharedWorkbook,
-	changedKeys,
 	childMap,
 	isRecord,
 	jsonEqual,
@@ -205,9 +204,15 @@ export function writeWorkbook(
 			styles.keyOf,
 		);
 		const ranges = !full && scope.kind === 'sheet' ? scope.ranges : undefined;
-		writeCells(sheet, sheetPart(map, 'cells'), styles.keyOf, pictures.refOf, ranges, results);
+		const written = writeCells(
+			sheet,
+			sheetPart(map, 'cells'),
+			styles.keyOf,
+			pictures.refOf,
+			ranges,
+			results,
+		);
 		// A cell-range edit (typing, paste, format) cannot change drawings: skip charts and ink.
-		const written = changedKeys(map.doc?._transaction, sheetPart(map, 'cells'));
 		writeSheetParts(
 			sheet,
 			{
@@ -246,6 +251,14 @@ function writeOrder(sheets: Y.Map<unknown>, keyList: string[], entries: SheetEnt
 	}
 }
 
+const contentOf = (entry: unknown): unknown[] =>
+	isRecord(entry) ? [entry['v'], entry['t'], entry['f']] : [undefined, undefined, undefined];
+const sameContent = (a: unknown, b: unknown): boolean => {
+	const other = contentOf(b);
+	return contentOf(a).every((part, n) => part === other[n]);
+};
+
+/** Returns the cells whose value or formula changed, not those that only got another format. */
 function writeCells(
 	sheet: Worksheet,
 	cells: Y.Map<unknown>,
@@ -253,7 +266,12 @@ function writeCells(
 	refOf: PictureBridge['refOf'],
 	ranges: CellRange[] | undefined,
 	results: boolean,
-): void {
+): ReadonlySet<string> {
+	const written = new Set<string>();
+	const remove = (key: string): void => {
+		if (hasContent(cells.get(key))) written.add(key);
+		cells.delete(key);
+	};
 	const write = (row: number, col: number): string => {
 		const key = formatAddress({ row, col });
 		const cell = getCell(sheet, row, col);
@@ -266,6 +284,7 @@ function writeCells(
 			if (isRecord(known) && jsonEqual(value, withoutResult(known))) return key;
 		}
 		if (!jsonEqual(value, known)) {
+			if (!sameContent(value, known)) written.add(key);
 			setIfChanged(cells, key, value);
 			cells.delete(cacheKey(key));
 		}
@@ -274,8 +293,8 @@ function writeCells(
 	if (!ranges) {
 		const live = new Set<string>();
 		forEachCell(sheet, (_cell, row, col) => live.add(write(row, col)));
-		for (const key of [...cells.keys()]) if (!live.has(cacheAddress(key) ?? key)) cells.delete(key);
-		return;
+		for (const key of [...cells.keys()]) if (!live.has(cacheAddress(key) ?? key)) remove(key);
+		return written;
 	}
 	for (const raw of ranges) {
 		const range = normalizeRange(raw);
@@ -290,9 +309,10 @@ function writeCells(
 		for (const key of [...cells.keys()]) {
 			const at = parseAddress(key);
 			if (!live.has(key) && at && rangeContains(range, at)) {
-				cells.delete(key);
+				remove(key);
 				cells.delete(cacheKey(key));
 			}
 		}
 	}
+	return written;
 }

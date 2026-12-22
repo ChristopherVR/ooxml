@@ -1480,11 +1480,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       shared. Remaining: a PivotTable over 4 Mi characters of JSON stays local (its commands say
       why while shared), and concurrent edits to one PivotTable keep only the last. Cells the losing
       change is proven to have drawn are removed and each peer draws the report from the definition
-      that won (`xlsx/edit/pivot-redraw.ts`). Cells that cannot be proven stay (somebody typed there,
-      the report now lies over something else, or an undo brought them back): a notice and the
-      Fields pane say it needs a refresh before saving, and an .xlsx saved before that asks Excel to
-      refresh it on opening (this editor keeps such a report but cannot edit it). A report with a
-      volatile calculated field is not compared, and a PivotChart of the report is not redrawn.
+      that won (`xlsx/edit/pivot-redraw.ts`). Cells inside the report that cannot be proven stay
+      (somebody typed or formatted there, the report now lies over something else, or an undo brought
+      them back): a notice and the Fields pane say it needs a refresh before saving, and an .xlsx
+      saved before that asks Excel to refresh it on opening (this editor keeps such a report but
+      cannot edit it). Such cells beside the report stay without a mark. Formatting set by hand on
+      cells that are drawn again is lost and kept on the others, so the report can look patchy.
+      Releases before this one, and readers of the room, see the cells drawn again as empty until
+      somebody changes or refreshes the report. A report with a volatile calculated field is not
+      compared, and a PivotChart of the report is not redrawn.
 - [x] **P1** PivotTable Analyze > Field List toggles a docked PivotTable Fields pane:
       it opens when the active cell enters a report and closes when it leaves, until closed with
       its X, and offers a searchable field checklist (text to Rows, numbers to Values), the

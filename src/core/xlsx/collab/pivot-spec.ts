@@ -110,9 +110,10 @@ export const pivotSpec: PartSpec<PivotTable> = {
 		const { drawn: _own, ...form } = encoded as Record<string, unknown>;
 		const { drawn: noted, ...shared } = isRecord(known) ? known : {};
 		let drawn = areDrawings(noted) ? (noted as Drawings) : undefined;
-		// A refresh that gives the same definition still draws its cells.
+		// A refresh that gives the same definition still draws its cells. Formatting does not: writing
+		// the definition for that could win over a layout change somebody makes at the same moment.
 		const drew = [...(written ?? [])].some((key) => {
-			const at = parseAddress(key ?? '');
+			const at = parseAddress(key);
 			return !!at && rangeContains(pivot.location, at);
 		});
 		if (drew || !jsonEqual(form, shared))

@@ -17,8 +17,8 @@ export interface WriteClocks {
 
 /** What the running transaction did to the cells of the sheet the items are on. */
 export interface WrittenCells {
-	/** By address. */
-	written: ReadonlySet<string | null>;
+	/** The cells whose value changed, by address. */
+	written: ReadonlySet<string>;
 	/** How many cells of a range have a value. */
 	filled: (range: CellRange) => number;
 }
