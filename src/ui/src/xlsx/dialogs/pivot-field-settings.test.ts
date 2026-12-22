@@ -5,13 +5,7 @@ import {
 	type PivotTable,
 	type PivotTableOptions,
 } from 'ooxml-core/xlsx';
-import {
-	clickButton,
-	createTestContext,
-	dialogEl,
-	inputByLabel,
-	setValue,
-} from '../commands/test-support';
+import { clickButton, createTestContext, inputByLabel, setValue } from '../commands/test-support';
 import { pivotCommands } from '../commands/pivots';
 import { waitForDialog } from '../commands/test-support';
 import { registerToolDialogs } from './register-tools';
@@ -113,7 +107,7 @@ describe('Values on rows with many fields', () => {
 		const { ctx, pivot } = many();
 		expect(command('pivot.field-settings').enabled?.(ctx)).toBe(true);
 		const done = ctx.dialogs.open('pivot-field-settings');
-		const dialog = dialogEl(ctx, 'pivot-field-settings');
+		const dialog = await waitForDialog(ctx, 'pivot-field-settings');
 		toggle(dialog.querySelector<HTMLInputElement>('input[type=radio][value=custom]')!, true);
 		toggle(box(dialog, 'Sum'), true);
 		clickButton(dialog, 'OK');
@@ -133,7 +127,7 @@ describe('Field Settings for column fields', () => {
 	it('offers the column fields, sets custom subtotals and lays out their columns', async () => {
 		const { ctx, edit, pivot } = setup();
 		const done = ctx.dialogs.open('pivot-field-settings');
-		const dialog = dialogEl(ctx, 'pivot-field-settings');
+		const dialog = await waitForDialog(ctx, 'pivot-field-settings');
 		const chosen = inputByLabel<HTMLSelectElement>(dialog, 'Field:');
 		expect([...chosen.options].map((option) => option.value)).toEqual(['Category', 'Year']);
 		toggle(dialog.querySelector<HTMLInputElement>('input[type=radio][value=custom]')!, true);
@@ -163,7 +157,7 @@ describe('Field Settings for column fields', () => {
 			fieldSubtotals: [{ field: 'Category', functions: ['max'] }],
 		});
 		const done = ctx.dialogs.open('pivot-field-settings');
-		const dialog = dialogEl(ctx, 'pivot-field-settings');
+		const dialog = await waitForDialog(ctx, 'pivot-field-settings');
 		expect(box(dialog, 'Max').checked).toBe(true);
 		toggle(dialog.querySelector<HTMLInputElement>('input[type=radio][value=none]')!, true);
 		clickButton(dialog, 'OK');
@@ -177,7 +171,7 @@ describe('Field Settings for column fields', () => {
 			fieldSubtotals: [{ field: 'Category', functions: ['max'] }],
 		});
 		const done = ctx.dialogs.open('pivot-field-settings');
-		const dialog = dialogEl(ctx, 'pivot-field-settings');
+		const dialog = await waitForDialog(ctx, 'pivot-field-settings');
 		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Field:'), 'Year');
 		toggle(dialog.querySelector<HTMLInputElement>('input[type=radio][value=none]')!, true);
 		clickButton(dialog, 'OK');

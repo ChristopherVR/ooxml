@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	clickButton,
 	createTestContext,
-	dialogEl,
 	inputByLabel,
 	setValue,
+	waitForDialog,
 } from '../commands/test-support';
 import { registerToolDialogs } from './register-tools';
 
@@ -27,10 +27,10 @@ function seeded() {
 }
 
 describe('Forecast Sheet dialog', () => {
-	it('proposes the ranges of the selection and a forecast end', () => {
+	it('proposes the ranges of the selection and a forecast end', async () => {
 		const ctx = seeded();
 		void ctx.dialogs.open('forecast-sheet');
-		const dialog = dialogEl(ctx, 'forecast-sheet');
+		const dialog = await waitForDialog(ctx, 'forecast-sheet');
 		expect((inputByLabel(dialog, 'Timeline range:') as HTMLInputElement).value).toBe('$A$1:$A$9');
 		expect((inputByLabel(dialog, 'Values range:') as HTMLInputElement).value).toBe('$B$1:$B$9');
 		expect((inputByLabel(dialog, 'Forecast end:') as HTMLInputElement).value).toBe('10');
@@ -39,7 +39,7 @@ describe('Forecast Sheet dialog', () => {
 	it('creates the forecast sheet with a chart on OK', async () => {
 		const ctx = seeded();
 		const done = ctx.dialogs.open('forecast-sheet');
-		const dialog = dialogEl(ctx, 'forecast-sheet');
+		const dialog = await waitForDialog(ctx, 'forecast-sheet');
 		setValue(inputByLabel(dialog, 'Forecast end:'), '11');
 		clickButton(dialog, 'OK');
 		expect(await done).toBe(1);
@@ -53,10 +53,10 @@ describe('Forecast Sheet dialog', () => {
 		expect(sheet.drawings).toHaveLength(1);
 	});
 
-	it('explains a forecast end before the data and stays open', () => {
+	it('explains a forecast end before the data and stays open', async () => {
 		const ctx = seeded();
 		void ctx.dialogs.open('forecast-sheet');
-		const dialog = dialogEl(ctx, 'forecast-sheet');
+		const dialog = await waitForDialog(ctx, 'forecast-sheet');
 		setValue(inputByLabel(dialog, 'Forecast end:'), '4');
 		clickButton(dialog, 'OK');
 		expect(ctx.toasts.at(-1)?.message).toBe(
@@ -79,7 +79,7 @@ describe('Forecast Sheet dialog', () => {
 		async (label, mode, message, corrected) => {
 			const ctx = seeded();
 			const done = ctx.dialogs.open('forecast-sheet');
-			const dialog = dialogEl(ctx, 'forecast-sheet');
+			const dialog = await waitForDialog(ctx, 'forecast-sheet');
 			if (mode === 'manual') inputByLabel(dialog, 'Set manually').click();
 			const field = inputByLabel(dialog, label);
 			setValue(field, '');
@@ -95,10 +95,10 @@ describe('Forecast Sheet dialog', () => {
 		},
 	);
 
-	it('rejects a range it cannot read and a missing end', () => {
+	it('rejects a range it cannot read and a missing end', async () => {
 		const ctx = seeded();
 		void ctx.dialogs.open('forecast-sheet');
-		const dialog = dialogEl(ctx, 'forecast-sheet');
+		const dialog = await waitForDialog(ctx, 'forecast-sheet');
 		setValue(inputByLabel(dialog, 'Values range:'), 'nope');
 		clickButton(dialog, 'OK');
 		expect(ctx.toasts.at(-1)?.message).toBe('Reference is not valid.');

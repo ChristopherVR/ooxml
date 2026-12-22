@@ -7,6 +7,7 @@ import {
 	dialogEl,
 	inputByLabel,
 	setValue,
+	waitForDialog,
 } from '../commands/test-support';
 import { registerToolDialogs } from './register-tools';
 
@@ -34,7 +35,7 @@ describe('Goal Seek', () => {
 	it('solves and keeps the result on OK of the status dialog', async () => {
 		const ctx = seeded();
 		const done = ctx.dialogs.open('goal-seek');
-		const dialog = dialogEl(ctx, 'goal-seek');
+		const dialog = await waitForDialog(ctx, 'goal-seek');
 		expect((inputByLabel(dialog, 'Set cell:') as HTMLInputElement).value).toBe('A2');
 		setValue(inputByLabel(dialog, 'To value:'), '25');
 		setValue(inputByLabel(dialog, 'By changing cell:'), '$A$1');
@@ -51,7 +52,7 @@ describe('Goal Seek', () => {
 	it('restores the original value when the status dialog is cancelled', async () => {
 		const ctx = seeded();
 		const done = ctx.dialogs.open('goal-seek');
-		const dialog = dialogEl(ctx, 'goal-seek');
+		const dialog = await waitForDialog(ctx, 'goal-seek');
 		setValue(inputByLabel(dialog, 'To value:'), '25');
 		setValue(inputByLabel(dialog, 'By changing cell:'), 'A1');
 		clickButton(dialog, 'OK');
@@ -63,10 +64,10 @@ describe('Goal Seek', () => {
 		expect(v(ctx, 1, 0)).toBe(10);
 	});
 
-	it('explains an invalid request and stays open', () => {
+	it('explains an invalid request and stays open', async () => {
 		const ctx = seeded();
 		void ctx.dialogs.open('goal-seek');
-		const dialog = dialogEl(ctx, 'goal-seek');
+		const dialog = await waitForDialog(ctx, 'goal-seek');
 		setValue(inputByLabel(dialog, 'By changing cell:'), 'A1');
 		clickButton(dialog, 'OK');
 		expect(ctx.toasts.at(-1)?.message).toBe('The To value must be a number.');
@@ -83,7 +84,7 @@ describe('Data Table', () => {
 		[1, 2].forEach((n, i) => s.setCellValue(0, 1 + i, 1, n));
 		ctx.select('B1:C3');
 		const done = ctx.dialogs.open('data-table');
-		const dialog = dialogEl(ctx, 'data-table');
+		const dialog = await waitForDialog(ctx, 'data-table');
 		setValue(inputByLabel(dialog, 'Column input cell:'), 'A1');
 		clickButton(dialog, 'OK');
 		expect(await done).toBe(true);
@@ -91,11 +92,11 @@ describe('Data Table', () => {
 		expect(v(ctx, 2, 2)).toBe(20);
 	});
 
-	it('reports a missing input cell', () => {
+	it('reports a missing input cell', async () => {
 		const ctx = setup();
 		ctx.select('B1:C3');
 		void ctx.dialogs.open('data-table');
-		clickButton(dialogEl(ctx, 'data-table'), 'OK');
+		clickButton(await waitForDialog(ctx, 'data-table'), 'OK');
 		expect(ctx.toasts.at(-1)?.message).toBe(
 			'Enter a row input cell, a column input cell, or both.',
 		);
@@ -109,7 +110,7 @@ describe('Scenario Manager', () => {
 		s.setCellValue(0, 0, 0, 5);
 		ctx.select('A1');
 		void ctx.dialogs.open('scenario-manager');
-		const manager = dialogEl(ctx, 'scenario-manager');
+		const manager = await waitForDialog(ctx, 'scenario-manager');
 		clickButton(manager, 'Add...');
 		const edit = await vi.waitFor(() => dialogEl(ctx, 'scenario-edit'));
 		setValue(inputByLabel(edit, 'Scenario name:'), 'Big');
@@ -139,7 +140,7 @@ describe('Scenario Manager', () => {
 		s.addScenario(1, { name: 'Huge', cells: 'A1', values: { A1: '500' } });
 		ctx.select('A1');
 		void ctx.dialogs.open('scenario-manager');
-		const manager = dialogEl(ctx, 'scenario-manager');
+		const manager = await waitForDialog(ctx, 'scenario-manager');
 		clickButton(manager, 'Merge...');
 		const merge = await vi.waitFor(() => dialogEl(ctx, 'scenario-merge'));
 		clickButton(merge, 'OK');
@@ -166,7 +167,7 @@ describe('Custom Views', () => {
 		s.setCellValue(0, 0, 0, 1);
 		s.setHidden(0, 'row', [3], true);
 		void ctx.dialogs.open('custom-views');
-		const dialog = dialogEl(ctx, 'custom-views');
+		const dialog = await waitForDialog(ctx, 'custom-views');
 		expect(dialog.textContent).toContain('No custom views are saved.');
 		clickButton(dialog, 'Add...');
 		const add = await vi.waitFor(() => dialogEl(ctx, 'custom-view-add'));

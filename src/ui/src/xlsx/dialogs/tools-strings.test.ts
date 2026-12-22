@@ -56,6 +56,8 @@ describe('tool dialog strings', () => {
 			'advanced-filter',
 		];
 		for (const name of names) void ctx.dialogs.open(name);
+		// The last of the dialogs that load on demand.
+		await waitForDialog(ctx, 'advanced-filter');
 		ctx.select('E2');
 		const changeChart = ctx.dialogs.open('insert-chart', { change: true });
 		clickButton(await waitForDialog(ctx, 'insert-chart'), 'Cancel');

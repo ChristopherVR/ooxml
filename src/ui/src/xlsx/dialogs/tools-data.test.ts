@@ -8,6 +8,7 @@ import {
 	inputByLabel,
 	pressKey,
 	setValue,
+	waitForDialog,
 } from '../commands/test-support';
 import { seriesValues } from './fill-series';
 import { registerToolDialogs } from './register-tools';
@@ -112,7 +113,7 @@ describe('Text to Columns', () => {
 		ctx.session()!.setRangeValues(0, { row: 0, col: 0 }, [['ABCDEFGHIJ']]);
 		ctx.select('A1');
 		const result = ctx.dialogs.open('text-to-columns');
-		const dialog = dialogEl(ctx, 'text-to-columns');
+		const dialog = await waitForDialog(ctx, 'text-to-columns');
 		inputByLabel(dialog, 'Fixed width').click();
 		setValue(inputByLabel(dialog, 'Break positions:'), '5');
 		expect(dialog.querySelectorAll('.xve-results td').length).toBe(2);
@@ -129,7 +130,7 @@ describe('Text to Columns', () => {
 		ctx.session()!.setRangeValues(0, { row: 0, col: 0 }, [['x,1'], ['y,2']]);
 		ctx.select('A1:A2');
 		const result = ctx.dialogs.open('text-to-columns');
-		const dialog = dialogEl(ctx, 'text-to-columns');
+		const dialog = await waitForDialog(ctx, 'text-to-columns');
 		inputByLabel(dialog, 'Comma').click();
 		expect(dialog.querySelectorAll('.xve-results td').length).toBe(4);
 		clickButton(dialog, 'OK');
@@ -258,7 +259,7 @@ describe('Subtotal', () => {
 		]);
 		ctx.select('A1');
 		const applied = ctx.dialogs.open('subtotal');
-		const dialog = dialogEl(ctx, 'subtotal');
+		const dialog = await waitForDialog(ctx, 'subtotal');
 		expect(inputByLabel<HTMLSelectElement>(dialog, 'At each change in:').value).toBe('0');
 		expect(inputByLabel<HTMLSelectElement>(dialog, 'Use function:').value).toBe('sum');
 		expect(inputByLabel(dialog, 'Sales').checked).toBe(true);
@@ -271,7 +272,7 @@ describe('Subtotal', () => {
 
 		ctx.select('A1:B7');
 		const removed = ctx.dialogs.open('subtotal');
-		clickButton(dialogEl(ctx, 'subtotal'), 'Remove All');
+		clickButton(await waitForDialog(ctx, 'subtotal'), 'Remove All');
 		const rm = (await removed) as { removed: number };
 		expect(rm.removed).toBe(3);
 		expect(v(ctx, 3, 0)).toBe('West');
@@ -293,7 +294,7 @@ describe('Consolidate', () => {
 		]);
 		ctx.select('A6');
 		const done = ctx.dialogs.open('consolidate');
-		const dialog = dialogEl(ctx, 'consolidate');
+		const dialog = await waitForDialog(ctx, 'consolidate');
 		setValue(inputByLabel(dialog, 'Reference:'), 'A1:B3');
 		clickButton(dialog, 'Add');
 		setValue(inputByLabel(dialog, 'Reference:'), 'D1:E3');
@@ -324,7 +325,7 @@ describe('Advanced Filter', () => {
 		ctx.session()!.setRangeValues(0, { row: 0, col: 3 }, [['Sales'], ['>20']]);
 		ctx.select('A1');
 		const inPlace = ctx.dialogs.open('advanced-filter');
-		const dialog = dialogEl(ctx, 'advanced-filter');
+		const dialog = await waitForDialog(ctx, 'advanced-filter');
 		expect(inputByLabel(dialog, 'List range:').value).toBe('A1:B4');
 		setValue(inputByLabel(dialog, 'Criteria range:'), 'D1:D2');
 		clickButton(dialog, 'OK');
@@ -333,7 +334,7 @@ describe('Advanced Filter', () => {
 		expect(ws(ctx).rowInfo.get(2)?.hidden).toBeUndefined();
 
 		const copied = ctx.dialogs.open('advanced-filter');
-		const dialog2 = dialogEl(ctx, 'advanced-filter');
+		const dialog2 = await waitForDialog(ctx, 'advanced-filter');
 		inputByLabel(dialog2, 'Copy to another location').click();
 		setValue(inputByLabel(dialog2, 'Criteria range:'), 'D1:D2');
 		setValue(inputByLabel(dialog2, 'Copy to:'), 'F1');

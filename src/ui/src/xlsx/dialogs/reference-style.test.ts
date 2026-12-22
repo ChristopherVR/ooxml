@@ -165,7 +165,7 @@ describe('range fields in R1C1', () => {
 		]);
 		ctx.session()!.setRangeValues(0, { row: 0, col: 3 }, [['Sales'], ['>20']]);
 		const done = ctx.dialogs.open('advanced-filter');
-		const dialog = dialogEl(ctx, 'advanced-filter');
+		const dialog = await waitForDialog(ctx, 'advanced-filter');
 		expect(inputByLabel(dialog, 'List range:').value).toBe('R1C1:R3C2');
 		inputByLabel(dialog, 'Copy to another location').click();
 		// Relative references are read from the active cell, A1.
@@ -178,10 +178,10 @@ describe('range fields in R1C1', () => {
 		expect(value(ctx, 2, 5)).toBeUndefined();
 	});
 
-	it('lists and reads Consolidate references in R1C1', () => {
+	it('lists and reads Consolidate references in R1C1', async () => {
 		const ctx = setup('A6');
 		void ctx.dialogs.open('consolidate');
-		const dialog = dialogEl(ctx, 'consolidate');
+		const dialog = await waitForDialog(ctx, 'consolidate');
 		setValue(inputByLabel(dialog, 'Reference:'), 'R1C1:R3C2');
 		clickButton(dialog, 'Add');
 		setValue(inputByLabel(dialog, 'Reference:'), 'R[-5]C[3]:R[-3]C[4]');
@@ -256,7 +256,7 @@ describe('more range fields in R1C1', () => {
 	it('reads sparkline data and location ranges in R1C1', async () => {
 		const ctx = setup('F1');
 		const done = ctx.dialogs.open('create-sparklines');
-		const box = dialogEl(ctx, 'create-sparklines');
+		const box = await waitForDialog(ctx, 'create-sparklines');
 		expect(inputByLabel(box, 'Location Range:').value).toBe('R1C6');
 		setValue(inputByLabel(box, 'Data Range:'), 'RC[-5]:RC[-3]');
 		clickButton(box, 'OK');
@@ -272,7 +272,7 @@ describe('more range fields in R1C1', () => {
 		const ctx = setup('A1');
 		const s = ctx.session()!;
 		void ctx.dialogs.open('scenario-manager');
-		clickButton(dialogEl(ctx, 'scenario-manager'), 'Add...');
+		clickButton(await waitForDialog(ctx, 'scenario-manager'), 'Add...');
 		const edit = await vi.waitFor(() => dialogEl(ctx, 'scenario-edit'));
 		expect(inputByLabel(edit, 'Changing cells:').value).toBe('R1C1');
 		setValue(inputByLabel(edit, 'Scenario name:'), 'Two');
@@ -329,7 +329,7 @@ describe('more range fields in R1C1', () => {
 		s.setCellValue(0, 0, 0, 2);
 		s.setCellInput(0, 1, 0, '=A1*3+4');
 		const done = ctx.dialogs.open('goal-seek');
-		const dialog = dialogEl(ctx, 'goal-seek');
+		const dialog = await waitForDialog(ctx, 'goal-seek');
 		expect(inputByLabel(dialog, 'Set cell:').value).toBe('R2C1');
 		setValue(inputByLabel(dialog, 'To value:'), '25');
 		setValue(inputByLabel(dialog, 'By changing cell:'), 'R[-1]C');
@@ -347,7 +347,7 @@ describe('more range fields in R1C1', () => {
 		s.setCellInput(0, 0, 2, '=A1*10');
 		[1, 2].forEach((n, i) => s.setCellValue(0, 1 + i, 1, n));
 		const done = ctx.dialogs.open('data-table');
-		const dialog = dialogEl(ctx, 'data-table');
+		const dialog = await waitForDialog(ctx, 'data-table');
 		setValue(inputByLabel(dialog, 'Column input cell:'), 'R1C1');
 		clickButton(dialog, 'OK');
 		expect(await done).toBe(true);
@@ -359,7 +359,7 @@ describe('more range fields in R1C1', () => {
 		const ctx = setup('A1:A2');
 		ctx.session()!.setRangeValues(0, { row: 0, col: 0 }, [['x,1'], ['y,2']]);
 		const done = ctx.dialogs.open('text-to-columns');
-		const dialog = dialogEl(ctx, 'text-to-columns');
+		const dialog = await waitForDialog(ctx, 'text-to-columns');
 		expect(inputByLabel(dialog, 'Destination:').value).toBe('R1C1');
 		inputByLabel(dialog, 'Comma').click();
 		setValue(inputByLabel(dialog, 'Destination:'), 'RC[3]');
@@ -378,7 +378,7 @@ describe('more range fields in R1C1', () => {
 			s.setCellValue(0, i, 1, 10 + 4 * i);
 		}
 		const done = ctx.dialogs.open('forecast-sheet');
-		const dialog = dialogEl(ctx, 'forecast-sheet');
+		const dialog = await waitForDialog(ctx, 'forecast-sheet');
 		expect(inputByLabel(dialog, 'Timeline range:').value).toBe('R1C1:R9C1');
 		expect(inputByLabel(dialog, 'Values range:').value).toBe('R1C2:R9C2');
 		setValue(inputByLabel(dialog, 'Values range:'), 'R1C[1]:R9C[1]');

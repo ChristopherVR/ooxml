@@ -1,13 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createWorkbook, pivotGrid, type PivotTable } from 'ooxml-core/xlsx';
 import { EDITOR_LOCALES, loadEditorStrings } from 'ooxml-core/xlsx/ui';
-import {
-	clickButton,
-	createTestContext,
-	dialogEl,
-	inputByLabel,
-	setValue,
-} from '../commands/test-support';
+import { clickButton, createTestContext, inputByLabel, setValue } from '../commands/test-support';
 import { pivotCommands } from '../commands/pivots';
 import { waitForDialog } from '../commands/test-support';
 import { registerToolDialogs } from './register-tools';
@@ -62,7 +56,7 @@ describe('Group Selection on a date field', () => {
 		edit.setCellInput(0, 1, 3, '100');
 		expect(command('pivot.group-selection').enabled?.(ctx)).toBe(true);
 		const done = ctx.dialogs.open('pivot-group-dates');
-		const dialog = dialogEl(ctx, 'pivot-group-dates');
+		const dialog = await waitForDialog(ctx, 'pivot-group-dates');
 		expect(inputByLabel<HTMLSelectElement>(dialog, 'Field:').value).toBe('Date');
 		expect(box(dialog, 'Months').checked).toBe(true);
 		expect(inputByLabel(dialog, 'Starting at:').value).toBe('2024-01-01');
@@ -91,7 +85,7 @@ describe('Group Selection on a date field', () => {
 	it('groups the dates of a report that has a report filter', async () => {
 		const { ctx, pivot } = setup({ pageFilter: { field: 'Product', item: 'Pear' } });
 		const done = ctx.dialogs.open('pivot-group-dates');
-		const dialog = dialogEl(ctx, 'pivot-group-dates');
+		const dialog = await waitForDialog(ctx, 'pivot-group-dates');
 		toggle(box(dialog, 'Years'), true);
 		clickButton(dialog, 'OK');
 		await done;
@@ -112,7 +106,7 @@ describe('Group Selection on a date field', () => {
 	it('takes a chosen range and a number of days when grouping by days alone', async () => {
 		const { ctx, pivot } = setup();
 		const done = ctx.dialogs.open('pivot-group-dates');
-		const dialog = dialogEl(ctx, 'pivot-group-dates');
+		const dialog = await waitForDialog(ctx, 'pivot-group-dates');
 		toggle(box(dialog, 'Months'), false);
 		toggle(box(dialog, 'Days'), true);
 		expect(inputByLabel(dialog, 'Number of days:').disabled).toBe(false);
@@ -139,7 +133,7 @@ describe('Group Selection on a date field', () => {
 			dateGroups: [{ field: 'Date', by: ['quarters', 'years'] }],
 		});
 		const done = ctx.dialogs.open('pivot-group-dates');
-		const group = dialogEl(ctx, 'pivot-group-dates');
+		const group = await waitForDialog(ctx, 'pivot-group-dates');
 		expect(box(group, 'Quarters').checked).toBe(true);
 		expect(box(group, 'Months').checked).toBe(false);
 		clickButton(group, 'Cancel');
@@ -167,7 +161,7 @@ describe('Group Selection on a date field', () => {
 	it('rejects a date that cannot be read and an empty selection of units', async () => {
 		const { ctx, pivot } = setup();
 		const done = ctx.dialogs.open('pivot-group-dates');
-		const dialog = dialogEl(ctx, 'pivot-group-dates');
+		const dialog = await waitForDialog(ctx, 'pivot-group-dates');
 		toggle(box(dialog, 'Auto', 0), false);
 		setValue(inputByLabel(dialog, 'Starting at:'), 'last week');
 		clickButton(dialog, 'OK');
@@ -236,7 +230,7 @@ describe('many row fields and field settings', () => {
 		const { ctx, edit, pivot } = rows();
 		expect(command('pivot.field-settings').enabled?.(ctx)).toBe(true);
 		let done = ctx.dialogs.open('pivot-field-settings');
-		let dialog = dialogEl(ctx, 'pivot-field-settings');
+		let dialog = await waitForDialog(ctx, 'pivot-field-settings');
 		expect(box(dialog, 'Sum').disabled).toBe(true);
 		toggle(dialog.querySelector<HTMLInputElement>('input[type=radio][value=custom]')!, true);
 		expect(box(dialog, 'Sum').disabled).toBe(false);
@@ -256,7 +250,7 @@ describe('many row fields and field settings', () => {
 				.filter((label) => String(label).startsWith('East ')),
 		).toEqual(['East Average', 'East Max', 'East StdDev']);
 		done = ctx.dialogs.open('pivot-field-settings');
-		dialog = dialogEl(ctx, 'pivot-field-settings');
+		dialog = await waitForDialog(ctx, 'pivot-field-settings');
 		expect(box(dialog, 'Average').checked).toBe(true);
 		toggle(dialog.querySelector<HTMLInputElement>('input[type=radio][value=none]')!, true);
 		clickButton(dialog, 'OK');
@@ -268,7 +262,7 @@ describe('many row fields and field settings', () => {
 			),
 		).toBe(false);
 		done = ctx.dialogs.open('pivot-field-settings');
-		dialog = dialogEl(ctx, 'pivot-field-settings');
+		dialog = await waitForDialog(ctx, 'pivot-field-settings');
 		toggle(dialog.querySelector<HTMLInputElement>('input[type=radio][value=auto]')!, true);
 		clickButton(dialog, 'OK');
 		await done;

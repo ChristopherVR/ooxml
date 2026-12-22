@@ -3,9 +3,9 @@ import { createWorkbook, parseRange, sheetSparklineGroups } from 'ooxml-core/xls
 import {
 	clickButton,
 	createTestContext,
-	dialogEl,
 	inputByLabel,
 	setValue,
+	waitForDialog,
 } from '../commands/test-support';
 import { registerToolDialogs } from './register-tools';
 import { sparklineCommands } from '../commands/sparklines';
@@ -20,7 +20,7 @@ describe('sparkline dialogs', () => {
 		registerToolDialogs(ctx);
 		ctx.select('F1');
 		let done = ctx.dialogs.open('create-sparklines');
-		let box = dialogEl(ctx, 'create-sparklines');
+		let box = await waitForDialog(ctx, 'create-sparklines');
 		setValue(inputByLabel(box, 'Data Range:'), 'A1:C1');
 		setValue(inputByLabel(box, 'Date Range (optional):'), 'A2:C2');
 		clickButton(box, 'OK');
@@ -33,13 +33,13 @@ describe('sparkline dialogs', () => {
 		ctx.session()!.createSparklineGroup(0, 'A3:C3', parseRange('F2')!);
 		ctx.select('F1:F2');
 		done = ctx.dialogs.open('sparkline-settings');
-		box = dialogEl(ctx, 'sparkline-settings');
+		box = await waitForDialog(ctx, 'sparkline-settings');
 		expect(inputByLabel(box, 'Date Range (optional):').placeholder).toBe('Mixed');
 		clickButton(box, 'OK');
 		await done;
 		expect(groups().map((group) => group.dateAxis)).toEqual([true, false]);
 		done = ctx.dialogs.open('sparkline-settings');
-		box = dialogEl(ctx, 'sparkline-settings');
+		box = await waitForDialog(ctx, 'sparkline-settings');
 		setValue(inputByLabel(box, 'Date Range (optional):'), '');
 		clickButton(box, 'OK');
 		await done;
@@ -52,7 +52,7 @@ describe('sparkline dialogs', () => {
 		registerToolDialogs(ctx);
 		ctx.select('D1:D2');
 		const done = ctx.dialogs.open('create-sparklines', { type: 'column' });
-		const box = dialogEl(ctx, 'create-sparklines');
+		const box = await waitForDialog(ctx, 'create-sparklines');
 		expect(inputByLabel(box, 'Location Range:').value).toBe('D1:D2');
 		setValue(inputByLabel(box, 'Data Range:'), 'A1:C2');
 		clickButton(box, 'OK');
@@ -69,7 +69,7 @@ describe('sparkline dialogs', () => {
 		ctx.select('D1');
 		registerToolDialogs(ctx);
 		const done = ctx.dialogs.open('sparkline-settings');
-		const box = dialogEl(ctx, 'sparkline-settings');
+		const box = await waitForDialog(ctx, 'sparkline-settings');
 		setValue(inputByLabel<HTMLSelectElement>(box, 'Sparkline Type:'), 'column');
 		inputByLabel<HTMLInputElement>(box, 'High Point').click();
 		setValue(inputByLabel<HTMLSelectElement>(box, 'Minimum Axis:'), 'custom');
@@ -113,7 +113,7 @@ describe('sparkline dialogs', () => {
 		const before = structuredClone(sheetSparklineGroups(sheet));
 		const undo = session.undoLabel();
 		const unchanged = ctx.dialogs.open('sparkline-settings');
-		let box = dialogEl(ctx, 'sparkline-settings');
+		let box = await waitForDialog(ctx, 'sparkline-settings');
 		expect(inputByLabel<HTMLSelectElement>(box, 'Sparkline Type:').value).toBe('');
 		expect(inputByLabel<HTMLInputElement>(box, 'High Point').indeterminate).toBe(true);
 		setValue(inputByLabel<HTMLSelectElement>(box, 'Sparkline Type:'), 'line');
@@ -123,7 +123,7 @@ describe('sparkline dialogs', () => {
 		expect(sheetSparklineGroups(sheet)).toEqual(before);
 		expect(session.undoLabel()).toBe(undo);
 		const changed = ctx.dialogs.open('sparkline-settings');
-		box = dialogEl(ctx, 'sparkline-settings');
+		box = await waitForDialog(ctx, 'sparkline-settings');
 		setValue(inputByLabel(box, 'Sparkline Color:'), '#123456');
 		clickButton(box, 'OK');
 		expect(await changed).toBe(true);
