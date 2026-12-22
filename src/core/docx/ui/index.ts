@@ -40,7 +40,7 @@ export * from './hard-break-command';
 export * from './link-commands';
 export * from './run-format-command';
 export * from './note-parts';
-export { ownMarkup, withOwnMarkup, type OwnMarkup } from './shared-markup';
+export { equationEdited, ownMarkup, withOwnMarkup, type OwnMarkup } from './shared-markup';
 export { isSharedDocument, sharedNoteId } from './shared-document';
 export * from './inline-content-schema';
 export * from './picture-float-style';

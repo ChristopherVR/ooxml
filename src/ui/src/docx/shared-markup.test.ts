@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 // Markup that saving copies as it is, in a document that two people of a step session share.
-import { createCollabSession, createMemoryHub, transportProvider } from 'ooxml-core/collab';
+import {
+	createCollabSession,
+	createMemoryHub,
+	LEFT_OUT_MESSAGE,
+	transportProvider,
+} from 'ooxml-core/collab';
 import { createDocument, loadDocx, type Comment, type DocumentModel } from 'ooxml-core/docx';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EditorCore } from './editor-core';
@@ -105,6 +110,15 @@ describe('markup of a comment in a shared document', () => {
 		await openLabels(core, core.model, () => true);
 		const { model } = await loadDocx(files[0]!);
 		expect(model.comments!.map(({ text }) => text)).toEqual(['own markup', 'new']);
+	});
+
+	it('tells the user once that the text was saved instead', async () => {
+		const editor = shared();
+		const warnings: string[] = [];
+		editor.addEventListener('document-warning', (event) => warnings.push(event.detail));
+		await editor.saveBytes();
+		await editor.saveBytes();
+		expect(warnings).toEqual([LEFT_OUT_MESSAGE]);
 	});
 
 	it('is not checked in a document that was never shared', () => {
