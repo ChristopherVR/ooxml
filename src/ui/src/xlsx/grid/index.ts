@@ -268,6 +268,7 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 		clipboard,
 		zoom: () => view.zoom(),
 		setZoom: (percent) => view.setZoom(percent),
+		firstVisible: () => ({ row: selection.firstVisibleRow(), col: selection.firstVisibleCol() }),
 		splitAt: (active) => view.splitAt(active),
 		mode: () => editor.bridge.state().mode,
 		closePopups: () => {

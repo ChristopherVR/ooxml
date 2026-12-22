@@ -1,4 +1,5 @@
 // meta.xml and settings.xml of a written .ods.
+import { freezeEdges } from '../freeze';
 import type { Workbook } from '../model';
 import { NS, esc } from './odf';
 
@@ -27,17 +28,16 @@ export function settingsXml(workbook: Workbook, flat = false): string {
 	const tables = workbook.sheets
 		.map((sheet) => {
 			const freeze = sheet.view.freeze;
-			const cols = freeze?.cols ?? 0;
-			const rows = freeze?.rows ?? 0;
+			const { top, left, bottom: rows, right: cols } = freezeEdges(freeze);
 			return `<config:config-item-map-entry config:name="${esc(sheet.name)}">${[
 				item('HorizontalSplitMode', 'short', cols ? 2 : 0),
 				item('VerticalSplitMode', 'short', rows ? 2 : 0),
 				item('HorizontalSplitPosition', 'int', cols),
 				item('VerticalSplitPosition', 'int', rows),
 				item('ActiveSplitRange', 'short', rows && cols ? 3 : rows ? 2 : cols ? 1 : 2),
-				item('PositionLeft', 'int', 0),
+				item('PositionLeft', 'int', left),
 				item('PositionRight', 'int', cols),
-				item('PositionTop', 'int', 0),
+				item('PositionTop', 'int', top),
 				item('PositionBottom', 'int', rows),
 				item('ZoomType', 'short', 0),
 				item('ZoomValue', 'int', Math.round(sheet.view.zoom)),

@@ -1,3 +1,4 @@
+import { freezeEdges, freezeOrigin } from '../freeze';
 import { deepEqual } from '../../opc/model-equality';
 import { MAX_COL, MAX_ROW, normalizeRange, rangeContains, type CellAddress } from '../address';
 import { splitActivePane } from '../layout/split';
@@ -69,7 +70,7 @@ function paneRecords(
 ): Uint8Array[] {
 	const chunks: Uint8Array[] = [];
 	const { freeze, split, topLeft } = after;
-	const first = split ? split.topLeft : freeze ? undefined : topLeft;
+	const first = split ? split.topLeft : freeze ? freezeOrigin(after) : topLeft;
 	const old = previous[0]?.type === RT.pane ? previous[0].data : undefined;
 	const keep =
 		!!old &&
@@ -90,12 +91,13 @@ function paneRecords(
 		const y = bounded(freeze?.rows ?? split!.y, freeze ? MAX_ROW : 0x7fffffff);
 		if (!x && !y) refuseSettings();
 		active = PANE_NAMES.indexOf(splitActivePane(split ?? { x, y }));
+		const edges = freezeEdges(freeze);
 		const { data, bytes } = binaryRecord(RT.pane, 29);
 		data.setFloat64(0, x, true);
 		data.setFloat64(8, y, true);
 		address(data, 16, {
-			row: Math.max(topLeft?.row ?? 0, freeze?.rows ?? 0),
-			col: Math.max(topLeft?.col ?? 0, freeze?.cols ?? 0),
+			row: Math.max(topLeft?.row ?? 0, edges.bottom),
+			col: Math.max(topLeft?.col ?? 0, edges.right),
 		});
 		data.setUint32(24, active, true);
 		// fFrozen | fFrozenNoSplit, as Excel saves a freeze.

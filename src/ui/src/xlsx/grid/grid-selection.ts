@@ -139,11 +139,15 @@ export class GridSelection {
 
 	firstVisibleRow(): number {
 		const g = this.#view.geometry;
-		return g.fRows > 0 ? 0 : this.#view.metrics.rowAt(g.scrollTop);
+		return g.fRows > 0
+			? this.#view.metrics.rowAt(g.fixedOy)
+			: this.#view.metrics.rowAt(g.scrollTop);
 	}
 
 	firstVisibleCol(): number {
 		const g = this.#view.geometry;
-		return g.fCols > 0 ? 0 : this.#view.metrics.colAt(g.scrollLeft);
+		return g.fCols > 0
+			? this.#view.metrics.colAt(g.fixedOx)
+			: this.#view.metrics.colAt(g.scrollLeft);
 	}
 }

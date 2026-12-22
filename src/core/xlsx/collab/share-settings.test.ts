@@ -115,6 +115,9 @@ describe('sharing sheet settings', () => {
 		expect(sheet(a).view.zoom).toBe(100);
 		expect(sheet(b).view.zoom).toBe(150);
 		// The same setting edited at once settles on one value everywhere.
+		a.edit.setFreeze(0, { rows: 5, cols: 0, start: { row: 49, col: 0 } });
+		sync(a, b);
+		expect(sheet(b).view.freeze).toEqual({ rows: 5, cols: 0, start: { row: 49, col: 0 } });
 		a.edit.setFreeze(0, { rows: 2, cols: 1 });
 		b.edit.setFreeze(0, { rows: 3, cols: 0 });
 		sync(a, b);

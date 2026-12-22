@@ -1,14 +1,15 @@
 import { parseAddress, type CellAddress } from '../address';
 import type { DefinedName, FreezePane, IgnoredError, SheetView, SplitPane } from '../model';
+import { freezeFrom } from '../freeze';
 import { applyViewState, type ViewStatePatch } from '../view-zoom';
 import { type EditContext, sheetAt } from './context';
 
-/** Freezes the top `rows` and left `cols` (both zero, or undefined, unfreezes). */
+/** Freezes `rows` and `cols` from `start`, A1 by default (both zero, or undefined, unfreezes). */
 export function setFreeze(ctx: EditContext, s: number, freeze: FreezePane | undefined): void {
 	const sheet = sheetAt(ctx.workbook, s);
 	const next =
 		freeze && (freeze.rows > 0 || freeze.cols > 0)
-			? { rows: Math.max(0, freeze.rows), cols: Math.max(0, freeze.cols) }
+			? freezeFrom(Math.max(0, freeze.rows), Math.max(0, freeze.cols), freeze.start)
 			: undefined;
 	ctx.run(
 		next ? 'Freeze panes' : 'Unfreeze panes',

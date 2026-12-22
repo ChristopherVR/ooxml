@@ -1,6 +1,6 @@
 // View tab: Normal view, Show (formula bar, gridlines, headings), Zoom, Split and Freeze Panes. Also the
 // Help tab commands (keyboard shortcuts, feature status).
-import { createGridMetrics, type SheetViewMode } from 'ooxml-core/xlsx';
+import { createGridMetrics, type CellAddress, type SheetViewMode } from 'ooxml-core/xlsx';
 import type { Command } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { icon } from 'ooxml-core/xlsx/ui';
@@ -40,11 +40,18 @@ export function zoomToFit(ctx: EditorContext): number | undefined {
 
 const frozen = (ctx: EditorContext): boolean => !!target(ctx)?.ws.view.freeze;
 
-function freeze(ctx: EditorContext, rows: number, cols: number): void {
+function freeze(ctx: EditorContext, rows: number, cols: number, start?: CellAddress): void {
 	const t = target(ctx);
 	if (!t) return;
-	t.session.setFreeze(t.sheet, rows || cols ? { rows, cols } : undefined);
+	t.session.setFreeze(
+		t.sheet,
+		rows || cols ? { rows, cols, ...(start ? { start } : {}) } : undefined,
+	);
 }
+
+/** The first cell in the window: what Freeze Top Row and Freeze First Column keep in view. */
+const firstVisible = (ctx: EditorContext): CellAddress =>
+	ctx.grid()?.firstVisible?.() ?? { row: 0, col: 0 };
 
 const split = (ctx: EditorContext): boolean => !!target(ctx)?.ws.view.split;
 
@@ -163,22 +170,25 @@ export function viewCommands(): Command[] {
 				const t = target(ctx);
 				if (!t) return;
 				if (frozen(ctx)) return freeze(ctx, 0, 0);
-				// Everything above and left of the active cell (Excel measures from the top-left visible
-				// cell; the model's freeze counts from row and column 0).
-				freeze(ctx, t.active.row, t.active.col);
+				// The visible rows above and columns left of the active cell. A cell scrolled out of the
+				// window freezes everything before it.
+				const first = firstVisible(ctx);
+				const row = first.row <= t.active.row ? first.row : 0;
+				const col = first.col <= t.active.col ? first.col : 0;
+				freeze(ctx, t.active.row - row, t.active.col - col, { row, col });
 			},
 		}),
 		viewing({
 			id: 'view.freeze-top-row',
 			label: 'Freeze Top Row',
 			icon: icon('freeze'),
-			run: (ctx) => freeze(ctx, 1, 0),
+			run: (ctx) => freeze(ctx, 1, 0, firstVisible(ctx)),
 		}),
 		viewing({
 			id: 'view.freeze-first-column',
 			label: 'Freeze First Column',
 			icon: icon('freeze'),
-			run: (ctx) => freeze(ctx, 0, 1),
+			run: (ctx) => freeze(ctx, 0, 1, firstVisible(ctx)),
 		}),
 		viewing({
 			id: 'view.unfreeze',

@@ -53,6 +53,8 @@ export interface GridController {
 	measureText(text: string, font: string): number;
 	zoom(): number;
 	setZoom(percent: number): void;
+	/** The first cell shown at the top left of the window, frozen panes included. */
+	firstVisible?(): CellAddress;
 	/** The split View > Split makes with `active` selected, and the first cell of its scrolling pane. */
 	splitAt?(active: CellAddress): { split: SplitPane; topLeft: CellAddress } | undefined;
 	/**

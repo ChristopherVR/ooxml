@@ -1,5 +1,6 @@
 // Maps one BIFF8 worksheet from the ole2 reader onto the workbook model: cells with cached values
 // and formula text, styles, merges, column/row sizes, view and frozen panes, hyperlinks and comments.
+import { freezeFrom } from '../freeze';
 import type { XlsCellValue, XlsRange, XlsSheet } from '@christophervr/ole2/legacy-excel-workbook';
 import type { CellRange } from '../address';
 import {
@@ -120,7 +121,10 @@ export function mapSheet(source: XlsSheet, sheetId: number, style: StyleResolver
 	sheet.view.rightToLeft = view.rightToLeft;
 	sheet.view.zoom = view.zoom ?? 100;
 	if (view.freeze) {
-		sheet.view.freeze = { rows: view.freeze.rows, cols: view.freeze.cols };
+		sheet.view.freeze = freezeFrom(view.freeze.rows, view.freeze.cols, {
+			row: view.topRow,
+			col: view.leftCol,
+		});
 		sheet.view.topLeft = { row: view.freeze.topRow, col: view.freeze.leftCol };
 	} else if (view.topRow || view.leftCol)
 		sheet.view.topLeft = { row: view.topRow, col: view.leftCol };

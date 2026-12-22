@@ -1,4 +1,5 @@
 import { MAX_COL, MAX_ROW } from '../address';
+import { freezeEdges } from '../freeze';
 import type { FreezePane } from '../model';
 import type { GridMetrics } from './metrics';
 
@@ -22,10 +23,6 @@ export interface VisibleCells {
 	frozenCols: number[];
 }
 
-/** Frozen extent in pixels along one axis. */
-const frozenExtent = (count: number, start: (i: number) => number): number =>
-	count > 0 ? start(count) : 0;
-
 /** The visible (non-hidden) indices whose extent starts before `to`, scanning from the one at `from`. */
 export function collectVisible(
 	from: number,
@@ -46,28 +43,34 @@ export function collectVisible(
 	return out;
 }
 
-function frozenList(count: number, size: (i: number) => number, limit: number): number[] {
+function frozenList(
+	from: number,
+	to: number,
+	size: (i: number) => number,
+	limit: number,
+): number[] {
 	const out: number[] = [];
-	for (let i = 0; i < Math.min(count, limit + 1); i++) if (size(i) > 0) out.push(i);
+	for (let i = from; i < Math.min(to, limit + 1); i++) if (size(i) > 0) out.push(i);
 	return out;
 }
 
 /**
  * The rows and columns to paint. With frozen panes, `scrollTop`/`scrollLeft` scroll only the area
  * below and right of the frozen rows and columns, exactly like Excel; the first scrolling row is
- * the one at `rowTop(freeze.rows) + scrollTop`.
+ * the one at `rowTop(first row below the frozen ones) + scrollTop`.
  */
 export function visibleCells(
 	metrics: GridMetrics,
 	viewport: Viewport,
 	freeze?: FreezePane,
 ): VisibleCells {
-	const fRows = Math.max(0, freeze?.rows ?? 0);
-	const fCols = Math.max(0, freeze?.cols ?? 0);
-	const frozenH = frozenExtent(fRows, metrics.rowTop);
-	const frozenW = frozenExtent(fCols, metrics.colLeft);
-	const top = frozenH + Math.max(0, viewport.scrollTop);
-	const left = frozenW + Math.max(0, viewport.scrollLeft);
+	const edges = freezeEdges(freeze);
+	const edgeY = metrics.rowTop(edges.bottom);
+	const edgeX = metrics.colLeft(edges.right);
+	const frozenH = edgeY - metrics.rowTop(edges.top);
+	const frozenW = edgeX - metrics.colLeft(edges.left);
+	const top = edgeY + Math.max(0, viewport.scrollTop);
+	const left = edgeX + Math.max(0, viewport.scrollLeft);
 	const rows = collectVisible(
 		top,
 		top + Math.max(0, viewport.height - frozenH),
@@ -75,7 +78,7 @@ export function visibleCells(
 		metrics.rowAt,
 		metrics.rowTop,
 		metrics.rowHeight,
-		fRows,
+		edges.bottom,
 	);
 	const cols = collectVisible(
 		left,
@@ -84,12 +87,12 @@ export function visibleCells(
 		metrics.colAt,
 		metrics.colLeft,
 		metrics.colWidth,
-		fCols,
+		edges.right,
 	);
 	return {
 		rows,
 		cols,
-		frozenRows: frozenList(fRows, metrics.rowHeight, MAX_ROW),
-		frozenCols: frozenList(fCols, metrics.colWidth, MAX_COL),
+		frozenRows: frozenList(edges.top, edges.bottom, metrics.rowHeight, MAX_ROW),
+		frozenCols: frozenList(edges.left, edges.right, metrics.colWidth, MAX_COL),
 	};
 }

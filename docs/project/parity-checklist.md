@@ -1464,7 +1464,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Help, Training and Feedback as host links (`e2e/xlsx/review-notes-accessibility.spec.ts`,
       six bindings; Convert to Comments reopened by Excel 16 with threaded comments).
 - [ ] **P2** View > Window (New Window, Arrange All, Hide, Unhide, View Side by Side, Switch
-      Windows: present but disabled, the editor has one window per workbook). Accessibility rules
+      Windows: present but disabled, the editor has one window per workbook). A second window does
+      not fit the current design: the scroll position, zoom, selection, panes and active tab are
+      fields of the one shared model (`Worksheet.view`, `Workbook.activeSheet`), and undo steps and
+      collaboration restore and share them there, so two live grids would move each other, and
+      swapping the saved views of two windows would let undo put one window's panes into the other.
+      It needs a view state per window outside the model first. Files with several windows keep
+      them (`Worksheet.windowViews`). Synchronous Scrolling and Reset Window Position depend on
+      Side by Side and are not in the ribbon. Freeze Panes, Freeze Top Row and Freeze First Column
+      freeze the visible cells of a scrolled window, and files frozen that way keep their first
+      frozen cell (`FreezePane.start`, `sheetView/@topLeftCell`; `xlsx/freeze.test.ts`); what Excel
+      freezes when the active cell is outside the window or is its first cell, and how it moves such
+      a pane when rows above it are inserted, is unmeasured. Accessibility rules
       are not compared with Excel's, and the Convert to Comments
       output was not compared with Excel's own command (not reachable through COM).
 

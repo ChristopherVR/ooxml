@@ -1,5 +1,6 @@
 // meta.xml and settings.xml of an OpenDocument Spreadsheet: document properties, the active sheet
 // and each sheet's frozen panes and grid lines.
+import { freezeFrom } from '../freeze';
 import type { Workbook, WorkbookProperties } from '../model';
 import { NS, attr, is, kids } from './odf';
 
@@ -82,8 +83,16 @@ export function readSettings(root: Element, workbook: Workbook): void {
 			rows >= 0 &&
 			cols < 16384 &&
 			rows < 1048576
-		)
-			sheet.view.freeze = { rows, cols };
+		) {
+			// The split position is absolute: the frozen pane runs to it from PositionTop and
+			// PositionLeft.
+			const from = (name: string, end: number) => {
+				const at = Number(items.get(name));
+				return Number.isInteger(at) && at > 0 && at < end ? at : 0;
+			};
+			const start = { row: from('PositionTop', rows), col: from('PositionLeft', cols) };
+			sheet.view.freeze = freezeFrom(rows - start.row, cols - start.col, start);
+		}
 		const zoom = Number(items.get('ZoomValue'));
 		if (Number.isFinite(zoom) && zoom >= 10 && zoom <= 400) sheet.view.zoom = zoom;
 	}

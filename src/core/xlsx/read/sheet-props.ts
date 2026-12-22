@@ -1,3 +1,4 @@
+import { freezeFrom } from '../freeze';
 import { parseAddress, parseRange, type CellRange } from '../address';
 import type {
 	AutoFilter,
@@ -107,7 +108,8 @@ export function readSheetViewElement(node: XmlElement | undefined): SheetView {
 	if (frozen) {
 		const rows = Math.max(0, Math.round(numAttr(pane, 'ySplit') ?? 0));
 		const cols = Math.max(0, Math.round(numAttr(pane, 'xSplit') ?? 0));
-		if (rows || cols) view.freeze = { rows, cols };
+		if (rows || cols)
+			view.freeze = freezeFrom(rows, cols, parseAddress(att(node, 'topLeftCell') ?? ''));
 	}
 	const split = pane && (state === undefined || state === 'split');
 	if (split) {

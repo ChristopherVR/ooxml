@@ -43,6 +43,23 @@ describe('View > Split', () => {
 		expect(ws.view.split).toBeUndefined();
 	});
 
+	it('freezes the visible rows and columns of a scrolled window', async () => {
+		const ctx = createTestContext(createWorkbook(), {
+			grid: { splitAt, firstVisible: () => ({ row: 49, col: 3 }) },
+		});
+		ctx.commands.registerAll(allCommands());
+		const ws = ctx.workbook()!.sheets[0]!;
+		ctx.select('F55');
+		await ctx.commands.run('view.freeze-panes');
+		expect(ws.view.freeze).toEqual({ rows: 5, cols: 2, start: { row: 49, col: 3 } });
+		await ctx.commands.run('view.freeze-panes');
+		expect(ws.view.freeze).toBeUndefined();
+		await ctx.commands.run('view.freeze-top-row');
+		expect(ws.view.freeze).toEqual({ rows: 1, cols: 0, start: { row: 49, col: 0 } });
+		await ctx.commands.run('view.freeze-first-column');
+		expect(ws.view.freeze).toEqual({ rows: 0, cols: 1, start: { row: 0, col: 3 } });
+	});
+
 	it('excludes Freeze Panes in both directions', async () => {
 		const ctx = setup();
 		const ws = ctx.workbook()!.sheets[0]!;

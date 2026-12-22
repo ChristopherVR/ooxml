@@ -1,3 +1,4 @@
+import { freezeEdges, freezeOrigin } from '../freeze';
 import { elements, parseXml, type XmlElement } from '../../xml/index';
 import { formatAddress, formatRange, rangeContains, type CellAddress } from '../address';
 import { usedRange } from '../cells';
@@ -118,14 +119,15 @@ function sheetViewXml(view: SheetView, tabSelected: boolean, workbookViewId: num
 	let pane: string | undefined;
 	if (view.freeze && (view.freeze.rows > 0 || view.freeze.cols > 0)) {
 		const { rows, cols } = view.freeze;
+		const { bottom, right } = freezeEdges(view.freeze);
 		pane = rows && cols ? 'bottomRight' : rows ? 'bottomLeft' : 'topRight';
 		inner += el('pane', {
 			xSplit: cols || undefined,
 			ySplit: rows || undefined,
 			// Excel rejects a scrolled pane whose top-left cell lies inside the frozen area.
 			topLeftCell: formatAddress({
-				row: Math.max(view.topLeft?.row ?? rows, rows),
-				col: Math.max(view.topLeft?.col ?? cols, cols),
+				row: Math.max(view.topLeft?.row ?? 0, bottom),
+				col: Math.max(view.topLeft?.col ?? 0, right),
 			}),
 			activePane: pane,
 			state: 'frozen',
@@ -150,6 +152,7 @@ function sheetViewXml(view: SheetView, tabSelected: boolean, workbookViewId: num
 			if (own) inner += selectionXml(own, name);
 		}
 	} else if (view.selection) inner += selectionXml(view.selection, pane);
+	const origin = freezeOrigin(view);
 	const attributes = attrs({
 		tabSelected: tabSelected || undefined,
 		showGridLines: view.showGridLines ? undefined : false,
@@ -160,9 +163,11 @@ function sheetViewXml(view: SheetView, tabSelected: boolean, workbookViewId: num
 			? split.topLeft
 				? formatAddress(split.topLeft)
 				: undefined
-			: !view.freeze && view.topLeft
-				? formatAddress(view.topLeft)
-				: undefined,
+			: origin
+				? formatAddress(origin)
+				: !view.freeze && view.topLeft
+					? formatAddress(view.topLeft)
+					: undefined,
 		showFormulas: view.showFormulas || undefined,
 		view: view.mode,
 		zoomScale: view.zoom !== 100 ? view.zoom : undefined,

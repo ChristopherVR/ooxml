@@ -1,3 +1,4 @@
+import { freezeEdges } from '../freeze';
 import { MAX_COL, MAX_ROW, type CellAddress } from '../address';
 import { usedRange } from '../cells';
 import type { Worksheet } from '../model';
@@ -161,8 +162,7 @@ export function navigate(
 			return { row, col: jump(col, 1, MAX_COL, isColHidden, filledInRow(sheet, row)) };
 		case 'ctrlHome': {
 			// The first cell of the scrolling pane (below and right of frozen panes).
-			const r0 = sheet.view.freeze?.rows ?? 0;
-			const c0 = sheet.view.freeze?.cols ?? 0;
+			const { bottom: r0, right: c0 } = freezeEdges(sheet.view.freeze);
 			return {
 				row: isRowHidden(r0) ? step(r0, 1, MAX_ROW, isRowHidden) : r0,
 				col: isColHidden(c0) ? step(c0, 1, MAX_COL, isColHidden) : c0,

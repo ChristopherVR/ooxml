@@ -103,7 +103,9 @@ export class GridView {
 	readonly barV: HTMLDivElement;
 	/** Bar positions (pixels) while a split bar is being dragged. */
 	splitDrag: { x?: number; y?: number } | undefined;
-	#paintedMode: { sheet: Worksheet | undefined; kind: string; ox: number; oy: number } | undefined;
+	#paintedMode:
+		| { sheet: Worksheet | undefined; kind: string; ox: number; oy: number; w: number; h: number }
+		| undefined;
 	#splitScroll = new WeakMap<Worksheet, { left: number; top: number }>();
 	#sheetRef: Worksheet | undefined;
 	#errorCells: Set<string> | undefined;
@@ -455,13 +457,17 @@ export class GridView {
 		// Frozen scroll is relative to the frozen edge, split scroll is absolute: keep the window
 		// where it was when one replaces the other.
 		const before = this.#paintedMode;
-		if (before && before.sheet === sheet && before.kind !== g.mode && g.mode !== 'none') {
+		if (before && before.sheet === sheet && before.kind !== g.mode) {
 			if (before.kind === 'freeze' && g.mode === 'split') {
 				this.scroller.scrollLeft = before.ox;
 				this.scroller.scrollTop = before.oy;
-			} else if (before.kind === 'split' && g.mode === 'freeze') {
-				this.scroller.scrollLeft = Math.max(0, before.ox - g.frozenW);
-				this.scroller.scrollTop = Math.max(0, before.oy - g.frozenH);
+			} else if (g.mode === 'freeze') {
+				this.scroller.scrollLeft = Math.max(0, before.ox - g.fixedOx - g.frozenW);
+				this.scroller.scrollTop = Math.max(0, before.oy - g.fixedOy - g.frozenH);
+			} else if (before.kind === 'freeze') {
+				// The frozen cells scroll again, from where they were.
+				this.scroller.scrollLeft = before.ox - before.w;
+				this.scroller.scrollTop = before.oy - before.h;
 			}
 			g = this.#geometry();
 		}
@@ -475,7 +481,14 @@ export class GridView {
 				this.view.removeEventListener('wheel', this.#wheelHandler);
 			}
 		}
-		this.#paintedMode = { sheet, kind: g.mode, ox: g.mainOx, oy: g.mainOy };
+		this.#paintedMode = {
+			sheet,
+			kind: g.mode,
+			ox: g.mainOx,
+			oy: g.mainOy,
+			w: g.frozenW,
+			h: g.frozenH,
+		};
 		if (g.scrollTop + g.height > this.metrics.totalHeight(this.extentRow) - 400)
 			this.ensureExtent(this.extentRow + 200, 0);
 		if (g.scrollLeft + g.width > this.metrics.totalWidth(this.extentCol) - 300)
@@ -517,6 +530,8 @@ export class GridView {
 			previousGeometry.frozenH !== g.frozenH ||
 			previousGeometry.fRows !== g.fRows ||
 			previousGeometry.fCols !== g.fCols ||
+			previousGeometry.fixedOx !== g.fixedOx ||
+			previousGeometry.fixedOy !== g.fixedOy ||
 			previousGeometry.mode !== g.mode;
 		if (layoutChanged) {
 			this.view.style.width = `${g.width}px`;

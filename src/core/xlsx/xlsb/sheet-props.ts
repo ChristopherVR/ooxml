@@ -1,6 +1,7 @@
 // Worksheet properties outside the cell table ([MS-XLSB] 2.4): tab colour, default sizes, column
 // widths, the sheet view (gridlines, zoom, frozen panes, selection), merged cells, hyperlinks,
 // margins, page setup and headers and footers.
+import { freezeFrom } from '../freeze';
 import type { CellRange } from '../address';
 import { NS } from '../../xml/index';
 import { snapshotKey } from '../read/worksheet';
@@ -147,7 +148,7 @@ export function readPane(cursor: Cursor, view: SheetView): number | undefined {
 	)
 		return;
 	if (!cols && !rows) return active;
-	if (frozen) view.freeze = { rows: Math.trunc(rows), cols: Math.trunc(cols) };
+	if (frozen) view.freeze = freezeFrom(Math.trunc(rows), Math.trunc(cols), view.topLeft);
 	else
 		view.split = {
 			x: Math.round(cols),

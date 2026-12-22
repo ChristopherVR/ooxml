@@ -562,6 +562,11 @@ export interface FreezePane {
 	rows: number;
 	/** Number of frozen columns on the left. */
 	cols: number;
+	/**
+	 * The first frozen cell when the window was scrolled as it froze (`sheetView/@topLeftCell`):
+	 * the rows above and columns left of it stay out of view until the panes are unfrozen.
+	 */
+	start?: CellAddress;
 }
 
 /**

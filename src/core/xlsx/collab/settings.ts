@@ -12,6 +12,7 @@
 //   prot   sheet protection (flags, allowed actions, password hashes)
 // They are read only from a room stamped `meta.settings = 1` (see write.ts), so a room written by
 // an older build leaves each peer's own settings alone. Entries are validated on read.
+import { freezeFrom } from '../freeze';
 import type * as Y from 'yjs';
 import type {
 	AutoFilter,
@@ -49,14 +50,24 @@ const flag = (
 	},
 });
 
+/** The first frozen cell; a room written before it was shared starts at A1. */
+const decodeStart = (raw: unknown) =>
+	isRecord(raw) && isInt(raw.row, 1_048_575) && isInt(raw.col, 16_383)
+		? { row: raw.row, col: raw.col }
+		: undefined;
+
 const VIEW: readonly Setting[] = [
 	{
 		key: 'freeze',
 		read: (sheet) =>
-			sheet.view.freeze && { rows: sheet.view.freeze.rows, cols: sheet.view.freeze.cols },
+			sheet.view.freeze && {
+				rows: sheet.view.freeze.rows,
+				cols: sheet.view.freeze.cols,
+				...(sheet.view.freeze.start ? { start: { ...sheet.view.freeze.start } } : {}),
+			},
 		decode: (raw) =>
 			isRecord(raw) && isInt(raw.rows, 1_048_576) && isInt(raw.cols, 16_384)
-				? { rows: raw.rows, cols: raw.cols }
+				? freezeFrom(raw.rows, raw.cols, decodeStart(raw.start))
 				: undefined,
 		put: (sheet, value) => {
 			setView(sheet, 'freeze', value);

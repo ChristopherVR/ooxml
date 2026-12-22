@@ -2,6 +2,7 @@
 // pixels and back (hit testing), and header sizes. View coordinates have (0,0) at the top-left of
 // the grid element, headers included. Cell coordinates come from the core's GridMetrics.
 import { revealInSplit, type CellRange, type FreezePane, type GridMetrics } from '../../index';
+import { freezeEdges } from '../../freeze';
 import type { SplitPaneName } from '../../model';
 
 export type Quadrant = 'corner' | 'top' | 'left' | 'main';
@@ -41,8 +42,12 @@ export interface Hit {
 
 export class GridGeometry {
 	readonly metrics: GridMetrics;
+	/** The first row and column after the frozen ones; 0 when none are frozen. */
 	readonly fRows: number;
 	readonly fCols: number;
+	/** Plane offset of the left and top edge of the frozen or split panes. */
+	readonly fixedOx: number;
+	readonly fixedOy: number;
 	readonly frozenW: number;
 	readonly frozenH: number;
 	readonly headerW: number;
@@ -57,17 +62,20 @@ export class GridGeometry {
 	constructor(input: GeometryInput) {
 		this.metrics = input.metrics;
 		this.split = input.split && (input.split.x > 0 || input.split.y > 0) ? input.split : undefined;
-		this.fRows = this.split ? 0 : Math.max(0, input.freeze?.rows ?? 0);
-		this.fCols = this.split ? 0 : Math.max(0, input.freeze?.cols ?? 0);
+		const edges = freezeEdges(this.split ? undefined : input.freeze);
+		this.fRows = edges.bottom;
+		this.fCols = edges.right;
+		this.fixedOx = this.split?.left ?? input.metrics.colLeft(edges.left);
+		this.fixedOy = this.split?.top ?? input.metrics.rowTop(edges.top);
 		this.frozenW = this.split
 			? this.split.x
 			: this.fCols > 0
-				? input.metrics.colLeft(this.fCols)
+				? input.metrics.colLeft(this.fCols) - this.fixedOx
 				: 0;
 		this.frozenH = this.split
 			? this.split.y
 			: this.fRows > 0
-				? input.metrics.rowTop(this.fRows)
+				? input.metrics.rowTop(this.fRows) - this.fixedOy
 				: 0;
 		this.headerW = input.headerW;
 		this.headerH = input.headerH;
@@ -111,8 +119,8 @@ export class GridGeometry {
 			};
 		}
 		return {
-			ox: scrollX ? this.frozenW + this.scrollLeft : 0,
-			oy: scrollY ? this.frozenH + this.scrollTop : 0,
+			ox: scrollX ? this.mainOx : this.fixedOx,
+			oy: scrollY ? this.mainOy : this.fixedOy,
 		};
 	}
 
@@ -123,17 +131,10 @@ export class GridGeometry {
 
 	/** Plane offset of the left edge of the right panes (the scrolling ones). */
 	get mainOx(): number {
-		return this.split ? this.scrollLeft : this.frozenW + this.scrollLeft;
+		return this.split ? this.scrollLeft : this.fixedOx + this.frozenW + this.scrollLeft;
 	}
 	get mainOy(): number {
-		return this.split ? this.scrollTop : this.frozenH + this.scrollTop;
-	}
-	/** Plane offset of the left edge of the left (frozen or split) panes. */
-	get fixedOx(): number {
-		return this.split?.left ?? 0;
-	}
-	get fixedOy(): number {
-		return this.split?.top ?? 0;
+		return this.split ? this.scrollTop : this.fixedOy + this.frozenH + this.scrollTop;
 	}
 
 	/** The quadrant a cell is painted in. */
@@ -157,7 +158,7 @@ export class GridGeometry {
 					this.metrics.colWidth(col),
 				)
 			);
-		return this.headerW + (col < this.fCols ? left : left - this.scrollLeft);
+		return this.headerW + left - this.fixedOx - (col < this.fCols ? 0 : this.scrollLeft);
 	}
 
 	rowY(row: number): number {
@@ -173,7 +174,7 @@ export class GridGeometry {
 					this.metrics.rowHeight(row),
 				)
 			);
-		return this.headerH + (row < this.fRows ? top : top - this.scrollTop);
+		return this.headerH + top - this.fixedOy - (row < this.fRows ? 0 : this.scrollTop);
 	}
 
 	/** Offset in a cell area of a plane position: in the main pane when it shows it, else in the fixed one. */
@@ -201,16 +202,12 @@ export class GridGeometry {
 			? cx < this.frozenW
 				? cx + this.split.left
 				: cx - this.frozenW + this.scrollLeft
-			: cx < this.frozenW
-				? cx
-				: cx + this.scrollLeft;
+			: this.fixedOx + cx + (cx < this.frozenW ? 0 : this.scrollLeft);
 		const py = this.split
 			? cy < this.frozenH
 				? cy + this.split.top
 				: cy - this.frozenH + this.scrollTop
-			: cy < this.frozenH
-				? cy
-				: cy + this.scrollTop;
+			: this.fixedOy + cy + (cy < this.frozenH ? 0 : this.scrollTop);
 		return { x: px, y: py };
 	}
 
@@ -219,16 +216,14 @@ export class GridGeometry {
 		const cx = Math.max(0, x - this.headerW);
 		if (this.split && cx < this.frozenW) return this.metrics.colAt(cx + this.split.left);
 		if (this.split) return this.metrics.colAt(cx - this.frozenW + this.scrollLeft);
-		if (cx < this.frozenW) return this.metrics.colAt(cx);
-		return this.metrics.colAt(cx + this.scrollLeft);
+		return this.metrics.colAt(this.fixedOx + cx + (cx < this.frozenW ? 0 : this.scrollLeft));
 	}
 
 	rowAtY(y: number): number {
 		const cy = Math.max(0, y - this.headerH);
 		if (this.split && cy < this.frozenH) return this.metrics.rowAt(cy + this.split.top);
 		if (this.split) return this.metrics.rowAt(cy - this.frozenH + this.scrollTop);
-		if (cy < this.frozenH) return this.metrics.rowAt(cy);
-		return this.metrics.rowAt(cy + this.scrollTop);
+		return this.metrics.rowAt(this.fixedOy + cy + (cy < this.frozenH ? 0 : this.scrollTop));
 	}
 
 	hit(x: number, y: number): Hit {
@@ -330,21 +325,23 @@ export function scrollToReveal(
 		);
 		return { left: Math.max(0, next.left), top: Math.max(0, next.top) };
 	}
+	const edgeX = g.fixedOx + g.frozenW;
+	const edgeY = g.fixedOy + g.frozenH;
 	if (col >= g.fCols) {
-		const x = m.colLeft(col) - g.frozenW;
+		const x = m.colLeft(col) - edgeX;
 		const w = m.colWidth(col);
 		const viewW = Math.max(0, g.cellsW - g.frozenW);
 		if (x < left) left = x;
 		else if (x + w > left + viewW)
-			left = Math.min(x, firstEdgeFrom(m.colAt, m.colLeft, x + w - viewW, g.frozenW));
+			left = Math.min(x, firstEdgeFrom(m.colAt, m.colLeft, x + w - viewW, edgeX));
 	}
 	if (row >= g.fRows) {
-		const y = m.rowTop(row) - g.frozenH;
+		const y = m.rowTop(row) - edgeY;
 		const h = m.rowHeight(row);
 		const viewH = Math.max(0, g.cellsH - g.frozenH);
 		if (y < top) top = y;
 		else if (y + h > top + viewH)
-			top = Math.min(y, firstEdgeFrom(m.rowAt, m.rowTop, y + h - viewH, g.frozenH));
+			top = Math.min(y, firstEdgeFrom(m.rowAt, m.rowTop, y + h - viewH, edgeY));
 	}
 	return { left: Math.max(0, left), top: Math.max(0, top) };
 }
