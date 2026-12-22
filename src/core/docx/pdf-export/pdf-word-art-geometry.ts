@@ -101,18 +101,24 @@ export function paintGradient(
 	bounds: [number, number, number, number],
 ): void {
 	const gradient = layout.gradient!;
+	const start = gradient.stops[0]!;
+	const end = gradient.stops.at(-1)!;
+	// A PDF function runs from 0 to 1, so the end colours are held beyond the outer stops.
+	const stops = [
+		...(start.offset > 0 ? [{ ...start, offset: 0 }] : []),
+		...gradient.stops,
+		...(end.offset < 1 ? [{ ...end, offset: 1 }] : []),
+	];
 	const angle = (gradient.angle / 10800000) * Math.PI;
 	const dx = Math.cos(angle) / 2;
 	const dy = Math.sin(angle) / 2;
-	const from = rgb(layout.fill);
-	const to = rgb(gradient.end);
 	page.concat([bounds[2] || 1, 0, 0, bounds[3] || 1, bounds[0], bounds[1]]);
 	page.paintShading({
 		kind: 'axial',
 		coords: [0.5 - dx, 0.5 - dy, 0.5 + dx, 0.5 + dy],
-		stops: [
-			{ offset: 0, r: from.r, g: from.g, b: from.b },
-			{ offset: 1, r: to.r, g: to.g, b: to.b },
-		],
+		stops: stops.map(({ offset, color }) => {
+			const { r, g, b } = rgb(color);
+			return { offset, r, g, b };
+		}),
 	});
 }

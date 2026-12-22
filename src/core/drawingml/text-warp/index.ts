@@ -14,3 +14,4 @@ export * from './preset-definitions-extra';
 export * from './preset-sampler';
 export * from './glyph-slicing';
 export * from './envelope-rows';
+export * from './adjustment-handles';

@@ -3,6 +3,7 @@
 // fill, outline and text body. The Excel UI only paints this string (docs/xlsx/dev/parity-status.md).
 import { drawingPathData } from '../../drawingml/path-data';
 import { resolveDrawingOuterShadow, svgDropShadowElement } from '../../drawingml/drawing-shadow';
+import { resolveWordArtTheme } from '../../drawingml/word-art-gradient';
 import { renderWordArtSvg } from '../../drawingml/word-art-svg';
 import {
 	CALC_DRAWING_UNIT,
@@ -145,13 +146,22 @@ function textSvg(
 	if (node.wordArt) {
 		return renderWordArtSvg({
 			id: `${ctx.prefix}word-art-${ctx.counter.n++}`,
-			style: node.wordArt,
+			style: resolveWordArtTheme(node.wordArt, {
+				scheme: (name) => drawingSchemeColors(ctx.theme)[name],
+			}),
 			lines: body.paragraphs.map((paragraph) => paragraph.runs.map((run) => run.text).join('')),
 			width: rect.w,
 			height: rect.h,
 			x: rect.x,
 			y: rect.y,
 			fontPx: (body.paragraphs[0]?.runs[0]?.sizePt ?? 30) * POINT_PX * ctx.scale,
+			insets: {
+				left: ((body.insetsEmu?.left ?? 91_440) / EMU_PER_PX) * ctx.scale,
+				top: ((body.insetsEmu?.top ?? 45_720) / EMU_PER_PX) * ctx.scale,
+				right: ((body.insetsEmu?.right ?? 91_440) / EMU_PER_PX) * ctx.scale,
+				bottom: ((body.insetsEmu?.bottom ?? 45_720) / EMU_PER_PX) * ctx.scale,
+			},
+			wrap: node.wrapText !== false,
 			scale: ctx.scale,
 		});
 	}

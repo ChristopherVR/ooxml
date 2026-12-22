@@ -10,6 +10,8 @@ import type { ThemeCatalog } from '../theme-model';
 import type { LayoutObject } from './input';
 import type { TextBoxLayout, TextBoxLayouts } from './text-box-layout';
 import type { TextMeasurer } from './measure';
+import { resolveWordArtTheme } from '../../drawingml/word-art-gradient';
+import { diagramColorTheme } from '../diagram-theme';
 import { rotateDelta } from '../../geometry/element-transform';
 
 /** One child text box inside a `wpg:wgp` group, positioned in the group's output pixel space. */
@@ -84,7 +86,7 @@ function collectGroupTextBoxes(
 			yPx: childY,
 			widthPx: childW,
 			heightPx: childH,
-			textBox: child.textBoxContent,
+			textBox: themedWordArt(child.textBoxContent, theme),
 			layout,
 			textColor: shapeDefaultTextColor(child.shape, theme),
 			...(rotation ? { rotation } : {}),
@@ -105,6 +107,13 @@ function stripLaidOutGroupText(spec: ShapeSpec): ShapeSpec {
 			return { ...child, shape: geometry };
 		}),
 	};
+}
+
+/** The text box with its WordArt gradient in the document theme's colours, ready to paint. */
+function themedWordArt(content: TextBoxContent, theme: ThemeCatalog | undefined): TextBoxContent {
+	if (!content.wordArt) return content;
+	const wordArt = resolveWordArtTheme(content.wordArt, diagramColorTheme(theme));
+	return wordArt === content.wordArt ? content : { ...content, wordArt };
 }
 
 /**
@@ -199,7 +208,7 @@ export function shapePaint(
 			rotation: spec.rotation,
 			...(pageShape ? { pageShape } : {}),
 		},
-		textBox: image.textBoxContent,
+		textBox: themedWordArt(image.textBoxContent, theme),
 		...(layout && { textBoxLayout: layout, ...size }),
 		...(groupTextBoxes.length ? { groupTextBoxes } : {}),
 	};

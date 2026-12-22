@@ -4,14 +4,24 @@ import {
 	renderWordArtSvg,
 	wordArtCssShadow,
 	wordArtPaintEquals,
+	resolveWordArtTheme,
+	wordArtGradientPaint,
+	type DrawingColorTheme,
+	type DrawingTextWarp,
+	type WordArtStyle,
 	type WordArtText,
 } from 'ooxml-core/drawingml';
 import { defineDialog, type OfficeUiDialog } from '../dialog/dialog';
 import { defineDialogFooter, type OfficeDialogFooterState } from '../dialog/dialog-footer';
+import { bendWordArt } from '../word-art-envelope';
+import { createWordArtGradientEditor } from './word-art-gradient-editor';
+import { createWordArtHandles } from './word-art-handles';
 import css from './word-art-picker.css?raw';
 import { wordArtTransformLabel } from './word-art-translations';
 
 let previewId = 0;
+const PREVIEW_WIDTH = 344;
+const PREVIEW_HEIGHT = 80;
 
 export interface WordArtLabels {
 	heading: string;
@@ -30,6 +40,8 @@ export function pickWordArt(
 	host: HTMLElement | ShadowRoot,
 	labels: WordArtLabels,
 	initial?: WordArtText,
+	/** The document's theme, for theme colours in gradients. */
+	theme?: DrawingColorTheme,
 ): Promise<WordArtText | undefined> {
 	const doc = host.ownerDocument;
 	const registry = doc.defaultView?.customElements;
@@ -63,19 +75,46 @@ export function pickWordArt(
 	transformLabel.append(transform);
 	const preview = doc.createElement('div');
 	preview.className = 'office-word-art-preview';
-	preview.setAttribute('role', 'img');
-	preview.setAttribute('aria-label', labels.preview);
 	const id = `office-word-art-preview-${++previewId}`;
 	const footer = doc.createElement('office-ui-dialog-footer') as HTMLElement & {
 		state: OfficeDialogFooterState;
 	};
 	footer.slot = 'footer';
-	body.append(input, choices, transformLabel, preview);
+	// The drawing is replaced on every change; the handles over it stay, and keep the focus.
+	const drawing = doc.createElement('div');
+	drawing.className = 'office-word-art-preview-box';
+	const art = doc.createElement('div');
+	art.setAttribute('role', 'img');
+	art.setAttribute('aria-label', labels.preview);
+	drawing.append(art);
+	preview.append(drawing);
 	dialog.append(style, body, footer);
 
 	return new Promise((resolve) => {
 		const variants = [...WORD_ART_STYLES];
-		const initialStyle = initial?.style;
+		let warp: DrawingTextWarp | undefined = initial?.style.warp;
+		let edited: Pick<WordArtStyle, 'fill' | 'gradient'> | undefined;
+		const gradient = createWordArtGradientEditor(doc, {
+			locale: labels.locale,
+			theme,
+			onChange: (paint) => {
+				edited = paint;
+				sync();
+			},
+		});
+		const handles = createWordArtHandles(doc, {
+			locale: labels.locale,
+			onPreview: (next) => {
+				const current = value();
+				if (current) paint({ ...current, style: { ...current.style, warp: next } });
+			},
+			onCommit: (next) => {
+				warp = next;
+				sync();
+			},
+		});
+		drawing.append(handles.element);
+		body.append(input, choices, gradient.element, transformLabel, preview);
 		let selected = initial
 			? variants.findIndex((item) => wordArtPaintEquals(item, initial.style))
 			: 0;
@@ -84,15 +123,15 @@ export function pickWordArt(
 			const text = input.value.trim();
 			const chosen = variants[selected];
 			if (!chosen || !text) return undefined;
-			const { warp: _previousWarp, ...paint } = chosen;
+			const { warp: _previousWarp, ...rest } = chosen;
+			const { fill: _fill, gradient: _gradient, ...effects } = rest;
+			const paint = edited ? { ...effects, ...edited } : rest;
 			const preset = transform.value;
-			const warp =
-				preset === 'textNoShape'
-					? undefined
-					: initialStyle?.warp?.preset === preset
-						? initialStyle.warp
-						: { preset, guides: [] };
-			return { text, style: { ...paint, ...(warp ? { warp } : {}) } };
+			if (preset === 'textNoShape') return { text, style: paint };
+			// Going back to the first transform brings back the adjustments it came with.
+			if (warp?.preset !== preset)
+				warp = initial?.style.warp?.preset === preset ? initial.style.warp : { preset, guides: [] };
+			return { text, style: { ...paint, warp } };
 		};
 		const submit = () => {
 			const current = value();
@@ -100,18 +139,24 @@ export function pickWordArt(
 			resolve(current);
 			dialog.close();
 		};
-		const sync = () => {
-			const current = value();
-			preview.innerHTML = current
+		const paint = (current: WordArtText | undefined) => {
+			art.innerHTML = current
 				? renderWordArtSvg({
 						id,
-						style: current.style,
+						style: resolveWordArtTheme(current.style, theme),
 						lines: [current.text],
-						width: 344,
-						height: 80,
+						width: PREVIEW_WIDTH,
+						height: PREVIEW_HEIGHT,
 						fontPx: 32,
+						wrap: false,
 					})
 				: '';
+			void bendWordArt(art);
+		};
+		const sync = () => {
+			const current = value();
+			paint(current);
+			handles.update(current?.style.warp);
 			for (const [index, choice] of Array.from(choices.querySelectorAll('button')).entries()) {
 				choice.setAttribute('aria-pressed', String(index === selected));
 				choice.tabIndex = index === selected ? 0 : -1;
@@ -128,14 +173,22 @@ export function pickWordArt(
 				],
 			};
 		};
+		/** A gallery style replaces the edited fill. */
+		const restyle = () => {
+			edited = undefined;
+			const chosen = variants[selected];
+			if (chosen) gradient.update(chosen);
+			sync();
+		};
 		variants.forEach((variant, index) => {
 			const button = doc.createElement('button');
 			button.type = 'button';
 			button.setAttribute('aria-label', labels.style(index + 1));
 			button.textContent = 'Aa';
 			button.style.color = `#${variant.fill}`;
-			if (variant.gradient) {
-				button.style.backgroundImage = `linear-gradient(${variant.gradient.angle / 60000 + 90}deg, #${variant.fill}, #${variant.gradient.end})`;
+			const shown = wordArtGradientPaint(resolveWordArtTheme(variant, theme));
+			if (shown) {
+				button.style.backgroundImage = `linear-gradient(${shown.angle / 60000 + 90}deg, ${shown.stops.map((stop) => `#${stop.color} ${stop.offset * 100}%`).join(', ')})`;
 				button.style.backgroundClip = 'text';
 				button.style.webkitTextFillColor = 'transparent';
 			}
@@ -143,7 +196,7 @@ export function pickWordArt(
 			button.style.textShadow = wordArtCssShadow(variant, 0.7) ?? '';
 			button.addEventListener('click', () => {
 				selected = index;
-				sync();
+				restyle();
 			});
 			choices.append(button);
 		});
@@ -162,7 +215,7 @@ export function pickWordArt(
 					: event.key === 'End'
 						? variants.length - 1
 						: Math.max(0, Math.min(variants.length - 1, selected + (offset ?? 0)));
-			sync();
+			restyle();
 			choices.querySelectorAll('button')[selected]?.focus();
 		});
 		input.addEventListener('keydown', (event) => {
@@ -179,7 +232,7 @@ export function pickWordArt(
 			resolve(undefined);
 			queueMicrotask(() => dialog.remove());
 		});
-		sync();
+		restyle();
 		host.append(dialog);
 		dialog.show();
 	});

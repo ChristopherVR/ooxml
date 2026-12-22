@@ -88,6 +88,15 @@
 .dve-shape-selected .dve-shape-handle {
 	display: block;
 }
+.dve-word-art-adjust {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.dve-print-page > .dve-word-art-adjust {
+	inset: auto;
+	z-index: 5;
+}
 .dve-drawing-shape,
 .dve-drawing-shape * {
 	cursor: crosshair !important;

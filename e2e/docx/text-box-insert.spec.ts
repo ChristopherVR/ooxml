@@ -110,9 +110,42 @@ test('WordArt stays styled and editable after reopening a DOCX', async ({ page }
 	await textBox.getByRole('textbox', { name: 'Text', exact: true }).fill('Annual results');
 	await textBox.getByRole('button', { name: 'OK', exact: true }).click();
 	await expect(box).toContainText('Annual results');
-	await expect(box.locator('[data-word-art-transform="textWave1"] textPath')).toHaveText(
-		'Annual results',
-	);
+	// A wave bends the letters themselves, so they are one path that keeps its words.
+	const wave = box.locator('[data-word-art-transform="textWave1"][data-word-art-bent]');
+	await expect(wave).toHaveAttribute('aria-label', 'Annual results');
+	await expect(wave.locator('g > path')).toHaveCount(1);
+});
+
+test('WordArt takes a third, themed gradient stop and a dragged adjustment', async ({
+	page,
+}, testInfo) => {
+	await page.setViewportSize({ width: 1700, height: 1000 });
+	await page.goto('/?framework=vanilla');
+	await newDocument(page);
+	const editor = page.locator('docx-editor');
+	await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
+	const insertWordArt = editor.getByRole('button', { name: 'WordArt', exact: true });
+	await reveal(editor, insertWordArt);
+	await insertWordArt.click();
+	const picker = editor.locator('office-ui-dialog[open]');
+	await picker.getByRole('textbox', { name: 'WordArt text' }).fill('Review');
+	await picker.getByRole('checkbox', { name: 'Gradient fill' }).check();
+	await picker.getByRole('button', { name: 'Add stop' }).click();
+	await picker.locator('office-ui-color-grid').getByLabel('Accent 2', { exact: true }).click();
+	await picker.getByRole('combobox', { name: 'Transform' }).selectOption('textInflate');
+	const handle = picker.getByRole('slider', { name: 'Adjustment 1' });
+	await handle.press('ArrowUp');
+	await expect(handle).toHaveAttribute('aria-valuenow', '18550');
+	await picker.getByRole('button', { name: 'Insert', exact: true }).click();
+	const pending = page.waitForEvent('download');
+	await saveButton(page).click();
+	const path = testInfo.outputPath('word-art-gradient.docx');
+	await (await pending).saveAs(path);
+	const zip = await JSZip.loadAsync(await readFile(path));
+	const xml = await zip.file('word/document.xml')?.async('string');
+	expect(xml?.match(/<w14:gs /g)).toHaveLength(3);
+	expect(xml).toContain('<w14:schemeClr w14:val="accent2"');
+	expect(xml).toContain('fmla="val 18550"');
 });
 
 test.describe('phone Insert ribbon', () => {

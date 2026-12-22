@@ -52,6 +52,8 @@ export function selectedTextBox(
 							...(gradient ? { gradient } : {}),
 							...(outline ? { outline } : {}),
 							...(shadow ? { shadow } : {}),
+							...(style?.glow ? { glow: style.glow } : {}),
+							...(style?.reflection ? { reflection: style.reflection } : {}),
 							...(style?.warp ? { warp: style.warp } : {}),
 						},
 					}

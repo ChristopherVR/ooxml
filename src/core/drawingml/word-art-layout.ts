@@ -1,7 +1,7 @@
 /**
  * Where WordArt's lines go and how they are painted, as `renderWordArtSvg` draws them: one font
  * size fitted to the box, each line centred on its warp path (or on a straight baseline), the
- * fill or two-stop gradient, the outline and the outer shadow. Shared by the SVG preview and
+ * fill or gradient, the outline and the outer shadow. Shared by the SVG preview and
  * the PDF export, so both place the text the same way. DOM-free.
  */
 import { EMU_PER_PIXEL } from '../units/constants';
@@ -9,9 +9,9 @@ import { buildWarpPath, WARP_PATH_GENERATORS } from './text-warp-path';
 import {
 	WORD_ART_OUTLINE_EMU,
 	WORD_ART_SHADOW,
-	normalizeWordArtGradient,
+	wordArtGradientPaint,
 	wordArtRgb,
-	type WordArtGradient,
+	type WordArtGradientPaint,
 	type WordArtStyle,
 } from './word-art';
 
@@ -99,7 +99,7 @@ export interface WordArtLayout {
 	lines: WordArtLayoutLine[];
 	/** `RRGGBB`. */
 	fill: string;
-	gradient: WordArtGradient | undefined;
+	gradient: WordArtGradientPaint | undefined;
 	outline: { color: string; width: number } | undefined;
 	shadow: WordArtShadowGeometry | undefined;
 	glow: WordArtGlowGeometry | undefined;
@@ -138,7 +138,7 @@ export function wordArtLayout(options: WordArtLayoutOptions): WordArtLayout | un
 		size,
 		preset: usePath ? preset : undefined,
 		fill: wordArtRgb(style.fill) ?? '26374A',
-		gradient: normalizeWordArtGradient(style.gradient),
+		gradient: wordArtGradientPaint(style),
 		outline: outline
 			? { color: outline, width: (WORD_ART_OUTLINE_EMU / EMU_PER_PIXEL) * scale }
 			: undefined,

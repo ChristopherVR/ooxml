@@ -1,6 +1,7 @@
 import { buildXml } from '../xml/index';
 import { appendSvg, createSvg, setSvgAttributes } from './svg-elements';
 import { WARP_PATH_GENERATORS } from './text-warp-path';
+import { readWarpAdjustments } from './warp-adjustments';
 import { WORD_ART_FONT, type WordArtStyle } from './word-art';
 import { wordArtGlowGeometry, wordArtLayout, wordArtShadowGeometry } from './word-art-layout';
 
@@ -38,6 +39,10 @@ export interface WordArtSvgOptions {
 	x?: number;
 	y?: number;
 	scale?: number;
+	/** The text rectangle's distance from the box edges in px, for the glyph envelope. */
+	insets?: { left: number; top: number; right: number; bottom: number };
+	/** `false` for text that does not wrap at the text rectangle's width (`wrap="none"`). */
+	wrap?: boolean;
 }
 
 /** Renders a shared SVG preview. Native saves carry the preset and adjustment guides. */
@@ -58,6 +63,17 @@ export function renderWordArtSvg(options: WordArtSvgOptions): string {
 		viewBox: `0 0 ${width} ${height}`,
 		'data-word-art-transform': layout.preset ?? 'textNoShape',
 	});
+	// What the glyph envelope (`word-art-envelope.ts` in ooxml-ui) needs to bend this text itself.
+	if (layout.preset) {
+		const [adjust1, adjust2] = readWarpAdjustments(options.style.warp);
+		const { left, top, right, bottom } = options.insets ?? { left: 0, top: 0, right: 0, bottom: 0 };
+		setSvgAttributes(svg, {
+			'data-word-art-adjust': `${adjust1 ?? ''} ${adjust2 ?? ''}`,
+			'data-word-art-insets': [left, top, right, bottom].join(' '),
+			'data-word-art-font': options.fontPx,
+			'data-word-art-wrap': options.wrap === false ? 'none' : 'square',
+		});
+	}
 	if (gradient) {
 		const angle = (gradient.angle / 10800000) * Math.PI;
 		const dx = Math.cos(angle) / 2;
@@ -69,8 +85,8 @@ export function renderWordArtSvg(options: WordArtSvgOptions): string {
 			x2: 0.5 + dx,
 			y2: 0.5 + dy,
 		});
-		appendSvg(paint, 'stop', { 'stop-color': `#${fill}` });
-		appendSvg(paint, 'stop', { offset: 1, 'stop-color': `#${gradient.end}` });
+		for (const stop of gradient.stops)
+			appendSvg(paint, 'stop', { offset: stop.offset, 'stop-color': `#${stop.color}` });
 	}
 	const group = appendSvg(svg, 'g', {
 		'text-anchor': 'middle',

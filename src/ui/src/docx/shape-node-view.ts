@@ -7,6 +7,7 @@ import type { DocumentModel, ShapeSpec, ThemeCatalog } from 'ooxml-core/docx';
 import { createGroupMemberOverlay } from './group-member-overlay';
 import { createResizeHandle } from './resize-handle';
 import { paintShape } from './story-render';
+import { mountWordArtHandles } from './word-art-handles';
 import type { PictureMedia } from './picture-paint';
 
 const MIN_SIZE = 4;
@@ -63,11 +64,22 @@ export function shapeNodeView(
 		const { selection } = view.state;
 		return selection instanceof NodeSelection && selection.from === getPos();
 	});
-	dom.append(holder, handle, member.element);
+	const adjust = document.createElement('span');
+	adjust.className = 'dve-word-art-adjust';
+	dom.append(holder, handle, member.element, adjust);
 	dom.contentEditable = 'false';
 
 	const pictureUrl = media && ((part: string, type: string) => media.urlFor(part, type));
 	let decorations = initialDecorations;
+	/** After the transaction, when the view's state holds this selection. */
+	const showAdjust = () =>
+		queueMicrotask(() => {
+			adjust.replaceChildren();
+			const { selection } = view.state;
+			if (!selected || view.isDestroyed || parseSpec(node.attrs.shape)?.rotation) return;
+			if (selection instanceof NodeSelection && selection.node === node)
+				mountWordArtHandles(view, adjust);
+		});
 	const render = () => {
 		paintShape(dom, holder, node, theme(), model(), selected, pictureUrl);
 		member.update(node, decorations);
@@ -83,19 +95,23 @@ export function shapeNodeView(
 			node = next;
 			decorations = nextDecorations;
 			render();
+			if (selected) showAdjust();
 			return true;
 		},
 		selectNode: () => {
 			selected = true;
 			dom.classList.add('dve-shape-selected');
+			showAdjust();
 		},
 		deselectNode: () => {
 			selected = false;
 			dom.classList.remove('dve-shape-selected');
+			adjust.replaceChildren();
 		},
 		// The events of a text box edited in place (`text-box-story.ts`) are its own editor's.
 		stopEvent: (event) =>
 			event.target === handle ||
+			(event.target instanceof Node && adjust.contains(event.target)) ||
 			member.owns(event) ||
 			(event.target instanceof Element && Boolean(event.target.closest('.dve-text-box-editor'))),
 		ignoreMutation: () => true,

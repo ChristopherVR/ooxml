@@ -9,6 +9,7 @@ import { syncRuler } from './ruler-sync';
 import { keymap } from 'prosemirror-keymap';
 import { INSERT_LINK_BINDING } from './binding-labels';
 import type { Plugin } from 'prosemirror-state';
+import { diagramColorTheme } from 'ooxml-core/docx';
 import type { EditorView } from 'prosemirror-view';
 import type {
 	ClockFieldDefaults,
@@ -691,6 +692,7 @@ export class InsertController {
 			current?.settings.wordArt
 				? { text: current.settings.lines.join(' '), style: current.settings.wordArt }
 				: undefined,
+			diagramColorTheme(this.host.model().theme),
 		);
 		if (!selected || this.host.view() !== view || !view.editable) return;
 		if (current) {

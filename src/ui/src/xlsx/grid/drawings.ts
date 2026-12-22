@@ -2,6 +2,7 @@ import { needsPicturePixels } from '../../picture-pixels';
 import { parseSvgPreview } from '../../ribbon/safe-svg';
 import { drawingHidden } from 'ooxml-core/xlsx/ui';
 import { selectedDrawings, selectDrawing } from '../drawing-selection';
+import { syncWordArtHandles } from './word-art-handles';
 import { imageContentType, inspectRasterImage } from 'ooxml-core/drawingml';
 import { pictureUrl } from 'ooxml-core/opc';
 import { pictureEffectFilter } from '../../picture-effects';
@@ -629,6 +630,7 @@ export class DrawingLayer {
 		const indices = selectedDrawings(this.#view.ctx);
 		const selected = indices.includes(index);
 		node.classList.toggle('xg-obj-sel', selected);
+		syncWordArtHandles(this.#view, node, index, selected && indices.length === 1);
 		for (const action of node.xgActions ?? [])
 			if (action.disabled !== selected) action.disabled = selected;
 		if (!selected || indices.length > 1) {

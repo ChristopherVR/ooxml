@@ -26,6 +26,7 @@ import { stylePreviewRuns } from './preview-run-styles';
 import { paintPicture, type PictureSource } from './picture-paint';
 import { placePicture, resolvePictureParts } from './picture-frame';
 import { inkNodeView } from './ink-view';
+import { bendWordArt } from '../word-art-envelope';
 
 /** How story blocks are rendered. */
 export interface StoryRenderOptions {
@@ -158,6 +159,9 @@ export function paintWordArtEffects(element: HTMLElement, content: TextBoxConten
 
 let warpSequence = 0;
 
+const insetPx = (content: TextBoxContent, side: keyof typeof DEFAULT_INSETS_EMU) =>
+	(content[side] ?? DEFAULT_INSETS_EMU[side]) / EMU_PER_PIXEL;
+
 export function wordArtWarpElement(
 	content: TextBoxContent,
 	width: number,
@@ -182,7 +186,15 @@ export function wordArtWarpElement(
 		width,
 		height,
 		fontPx: (paragraphs[0]?.runs[0]?.fontSize ?? WORD_ART_SIZE_PT) * (96 / 72),
+		insets: {
+			left: insetPx(content, 'insetLeftEmu'),
+			top: insetPx(content, 'insetTopEmu'),
+			right: insetPx(content, 'insetRightEmu'),
+			bottom: insetPx(content, 'insetBottomEmu'),
+		},
+		wrap: content.wrap !== 'none',
 	});
+	void bendWordArt(element);
 	return element;
 }
 

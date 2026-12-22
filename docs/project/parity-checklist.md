@@ -3771,8 +3771,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** Word and Excel share 36 WordArt styles, including six two-stop gradient presets,
       and a text transform picker. Gradient stops, the angle, preset names and adjustment guides
       survive native DOCX and XLSX saves. The editors preview the gradient and text path.
-- [ ] **P2** Word and Excel WordArt still need multi-stop and themed gradient editing, 3-D effects,
-      direct adjustment handles and glyph-envelope rendering for deformation presets.
+- [ ] **P2** Word and Excel WordArt: the WordArt dialog edits a linear gradient of up to ten stops
+      (position, angle, plain and theme colours with their lighter and darker variants, saved as
+      `schemeClr`), and a transform has draggable adjustment handles in the dialog, on the selected
+      object in Word's Draft and Print Layout and on the sheet, also worked with the arrow keys.
+      The transforms with two curves bend the letters themselves on screen, with the glyph envelope
+      PowerPoint uses (`src/ui/src/text-warp`, loaded with the first such WordArt; gradients then
+      run across the whole text). Written and type-checked on 2026-12-22, not yet run (tick after
+      the final test pass). Still open: 3-D effects; gradients along a path or with transparency,
+      and a solid theme-coloured fill (such text keeps its markup and is not
+      offered for editing as WordArt); handle places are ours, not measured in Office, and the
+      arch-pour start angle and turned objects have none; the object itself redraws on release, not
+      during the drag; the wrapping and insets of the envelope are measured in Word and PowerPoint
+      but not in Excel; and PDF export of gradient WordArt in Word, and of WordArt in Excel, still
+      sets the letters along a path.
 - [x] **P1** Insert: Quick Parts (Document Property controls bound to the core and extended
       property parts, Field, Save Selection to Quick Part Gallery and the Building Blocks
       Organizer over the glossary part), Signature Line (VML signature line) and Online Video

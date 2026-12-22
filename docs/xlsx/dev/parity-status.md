@@ -405,8 +405,10 @@ Both Office Math branches and their edited fallback text survived those saves.
 
 Insert > WordArt creates an editable worksheet drawing. The picker offers 30
 fill, outline and shadow styles and 40 text transforms. Excel retains the
-editable text, shadow and transform on re-save. The browser uses a path preview
-for the transformed text.
+editable text, shadow and transform on re-save. The dialog also edits gradients of up to ten
+plain or theme-coloured stops, and a transform's adjustments have handles in the dialog and on the
+sheet. The grid bends the letters of the transforms with two curves; the arch family, and every
+transform in PDF export, sets them along a path.
 
 Excel 16.0 build 20625 opened a workbook created with these Picture Format and Shape Format
 edits through `Workbooks.Open` in read-only mode. Excel reported two shapes, read the shape's

@@ -20,6 +20,7 @@ import {
 	selectDrawing,
 } from './arrange-selection';
 import { editShapeText } from './print-float-text';
+import { mountWordArtHandles } from './word-art-handles';
 import {
 	FLOAT_HANDLES,
 	NUDGE_PX,
@@ -131,6 +132,15 @@ export function attachPrintFloatSelection(host: PrintFloatHost): PrintFloats {
 		if (rotation) frame.style.rotate = `${rotation}deg`;
 		frameFor = element;
 		sheet.append(frame);
+		if (!rotation) {
+			// Beside the frame, which is hidden from assistive technology.
+			const adjust = document.createElement('div');
+			adjust.className = 'dve-word-art-adjust';
+			place(adjust, boxOf(element));
+			sheet.append(adjust);
+			extraFrames.push(adjust);
+			mountWordArtHandles(view, adjust);
+		}
 		for (const pos of drawingPositions(view.state)) {
 			if (pos === selected?.pos) continue;
 			const other = selectedFloat({
@@ -263,7 +273,7 @@ export function attachPrintFloatSelection(host: PrintFloatHost): PrintFloats {
 		(event) => {
 			if (!host.printActive() || event.button !== 0 || !(event.target instanceof Element)) return;
 			if (host.pages.classList.contains('dve-print-story-editing')) return;
-			if (event.target.closest('.dve-text-box-editor')) return;
+			if (event.target.closest('.dve-text-box-editor, .office-warp-handle')) return;
 			const grip = event.target.closest<HTMLElement>('[data-float-handle]');
 			const element = grip ? frameFor : floatAt(event.clientX, event.clientY);
 			if (!element) return;
@@ -306,6 +316,8 @@ export function attachPrintFloatSelection(host: PrintFloatHost): PrintFloats {
 		(event) => {
 			const view = host.view();
 			if (!host.printActive() || !view || event.isComposing) return;
+			// An adjustment handle has its own arrow keys and Escape.
+			if (event.target instanceof Element && event.target.closest('.office-warp-handle')) return;
 			const located = selectedFloat(view.state);
 			if (!located) return;
 			if (event.key === 'Escape') {

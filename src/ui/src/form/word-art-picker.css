@@ -47,6 +47,44 @@
 	max-width: 100%;
 }
 
+.office-word-art-preview-box {
+	position: relative;
+	width: 344px;
+	max-width: 100%;
+	height: 80px;
+}
+
+.office-word-art .office-word-art-check {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.office-word-art-gradient-panel[hidden] {
+	display: none;
+}
+
+.office-word-art-gradient-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 8px;
+	margin-bottom: 8px;
+}
+
+.office-word-art-gradient-row input {
+	width: 72px;
+}
+
+.office-word-art-gradient-row button {
+	padding: 6px 8px;
+	font: inherit;
+	color: inherit;
+	background: var(--office-surface);
+	border: 1px solid var(--office-border);
+	border-radius: 4px;
+}
+
 .office-word-art-choices button[aria-pressed='true'] {
 	border-color: var(--office-accent);
 	background: var(--office-accent-soft);

@@ -18,6 +18,7 @@ import {
 	type DrawingObject,
 	type ShapeNode,
 } from 'ooxml-core/xlsx';
+import { bendWordArt } from '../../word-art-envelope';
 import { h, svgNode, viewOf } from './dom';
 import type { GridView } from './grid-view';
 import { trackPointerGesture } from '../../pointer-gesture';
@@ -87,6 +88,7 @@ export function paintShape(
 		}
 	}
 	node.append(svg);
+	void bendWordArt(node);
 }
 
 /** Paints a form control into `node` from its linked cell, with the drop-down list when open. */

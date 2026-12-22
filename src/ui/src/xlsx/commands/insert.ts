@@ -1,7 +1,13 @@
 // Insert tab: Table, Pictures, Charts, Link, Comment and Symbol.
 import { canCaptureDisplay } from '../../form/display-capture';
 import { captureScreenshotFile } from '../../form/display-clipping';
-import { getCell, IMAGE_EXTENSIONS, pictureAnchorAt, type ChartType } from 'ooxml-core/xlsx';
+import {
+	drawingSchemeColors,
+	getCell,
+	IMAGE_EXTENSIONS,
+	pictureAnchorAt,
+	type ChartType,
+} from 'ooxml-core/xlsx';
 import { pickMicrosoftForm } from '../../form/microsoft-forms';
 import { pickOfficeIcon } from '../../form/icon-picker';
 import { iconPngFile } from '../../form/local-svg';
@@ -115,6 +121,7 @@ async function wordArtDialog(ctx: EditorContext, edit: boolean): Promise<void> {
 		shape?.wordArt && shape.text ? { text: shape.text.text, style: shape.wordArt } : undefined;
 	if (edit && !initial) return;
 	const t = (label: string) => ctx.t(label);
+	const scheme = drawingSchemeColors(current.session.workbook.theme);
 	const { pickWordArt } = await import('../../form/word-art-picker');
 	if (ctx.session() !== current.session || ctx.activeSheet() !== current.sheet || ctx.readOnly())
 		return;
@@ -133,6 +140,7 @@ async function wordArtDialog(ctx: EditorContext, edit: boolean): Promise<void> {
 			close: t('Close'),
 		},
 		initial,
+		{ scheme: (name) => scheme[name] },
 	);
 	const live = target(ctx);
 	if (!value || ctx.readOnly() || current.session !== live?.session || current.ws !== live.ws)

@@ -11,7 +11,12 @@
  * caller writes the laid-out text invisibly over them, as Word does, so it still selects. DOM-free.
  */
 import type { LayoutBlockBox } from '../layout/index';
-import { wordArtRgb, type DrawingTextWarp, type WordArtStyle } from '../../drawingml/index';
+import {
+	readWarpAdjustments,
+	wordArtRgb,
+	type DrawingTextWarp,
+	type WordArtStyle,
+} from '../../drawingml/index';
 import { createEnvelopeWarp, type EnvelopeWarp } from '../../drawingml/text-warp';
 import { PdfEmbeddedFont } from '../../pdf/write/pdf-embedded-font';
 import { pdfTextWidth } from '../../pdf/write/pdf-fonts';
@@ -31,16 +36,6 @@ const STANDARD_ASCENT = 0.718;
 const STANDARD_DESCENT = 0.207;
 
 type Bounds = [number, number, number, number];
-
-/** The adjustments of a warp's `a:avLst` (`adj` or `adj1`, and `adj2`), as `val` numbers. */
-export function warpAdjustments(warp: DrawingTextWarp): [number | undefined, number | undefined] {
-	const value = (...names: string[]) => {
-		const formula = warp.guides?.find((guide) => names.includes(guide.name))?.formula;
-		const match = /^val\s+(-?\d+(?:\.\d+)?)$/u.exec(formula?.trim() ?? '');
-		return match ? Number(match[1]) : undefined;
-	};
-	return [value('adj', 'adj1'), value('adj2')];
-}
 
 /** One run's straight outlines (embedded font) or letter cells (standard font). */
 interface Prepared {
@@ -145,7 +140,7 @@ function placedLetters(
 export function canPaintStyledEnvelope(textWarp: DrawingTextWarp, style: WordArtStyle): boolean {
 	if (style.gradient || style.reflection || !(style.outline || style.shadow || style.glow))
 		return false;
-	const [adj, adj2] = warpAdjustments(textWarp);
+	const [adj, adj2] = readWarpAdjustments(textWarp);
 	const warp = createEnvelopeWarp(textWarp.preset, 1, 1, adj, adj2, {
 		left: 0,
 		top: 0,
@@ -178,7 +173,7 @@ export function paintWarpedText(
 	const ink = union(prepared.map((item) => item.bounds));
 	// Only spaces: nothing to bend, and the invisible text is all there is.
 	if (!ink) return true;
-	const [adj, adj2] = warpAdjustments(textWarp);
+	const [adj, adj2] = readWarpAdjustments(textWarp);
 	const warp = createEnvelopeWarp(textWarp.preset, width, height, adj, adj2, {
 		left: ink[0],
 		top: ink[1],
