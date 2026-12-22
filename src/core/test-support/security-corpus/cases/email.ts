@@ -550,4 +550,45 @@ export const cases: readonly SecurityCase[] = [
 		},
 		expected: [1],
 	},
+	{
+		// The PowerPoint parser skips what stands in front of the root element, and the count did
+		// not look at a part that does not start with a tag.
+		name: 'the shapes of a slide part that starts with a letter or a signature count',
+		limits: { ms: 10_000, heapMb: 256 },
+		async run() {
+			const files = ['x', '\u0089PNG\r\n'].map((start) => ({
+				name: 'a.pptx',
+				bytes: zipSync({ 'ppt/a.png': binary(start + '<p:sp></p:sp>'.repeat(1_000_000)) }),
+			}));
+			return (await appended(files)).files;
+		},
+		expected: ['the file holds too much to print', 'the file holds too much to print'],
+	},
+	{
+		name: 'the text of a field or comment in a repeated OpenDocument cell counts each time',
+		limits: { ms: 10_000, heapMb: 512 },
+		async run() {
+			const urn = 'urn:oasis:names:tc:opendocument:xmlns:';
+			const long = 'x'.repeat(1_000_000);
+			const cells = [
+				`<t:title>${long}</t:title>`,
+				`<o:annotation><t:p>${long}</t:p></o:annotation>`,
+				`<t:title>${'<t:span/>'.repeat(100_000)}</t:title>`,
+			];
+			return (
+				await appended(
+					cells.map((cell) => ({
+						name: 'a.odt',
+						bytes: zipSync({
+							mimetype: [binary('application/vnd.oasis.opendocument.text'), { level: 0 }],
+							'content.xml': binary(
+								`<o:document-content xmlns:o="${urn}office:1.0" xmlns:t="${urn}text:1.0" xmlns:b="${urn}table:1.0"><o:body><o:text><b:table><b:table-row><b:table-cell b:number-columns-repeated="5000"><t:p>${cell}</t:p></b:table-cell></b:table-row></b:table></o:text></o:body></o:document-content>`,
+							),
+						}),
+					})),
+				)
+			).files;
+		},
+		expected: [TOO_LARGE, TOO_LARGE, TOO_LARGE],
+	},
 ];

@@ -63,7 +63,7 @@ class Counter {
 	 * Count the start tags in a piece of XML: the bytes of UTF-8, or the 16-bit units of UTF-16,
 	 * whose bytes on their own would look like the ends of tags.
 	 */
-	xml(units: Uint8Array | Uint16Array): void {
+	xml(units: Uint8Array | Uint16Array, countText = true): void {
 		const { names } = this.limits;
 		const wide = units instanceof Uint16Array;
 		let text = 0;
@@ -85,7 +85,7 @@ class Counter {
 				if (byte === MORE) this.#tag = false;
 			}
 		}
-		this.characters(text);
+		if (countText) this.characters(text);
 	}
 	end(): void {
 		this.#name = undefined;
@@ -118,7 +118,11 @@ class XmlPart {
 	#encoding: number | undefined;
 	/** Bytes that wait for the next piece: the first two of the part, or half a unit. */
 	#rest = new Uint8Array();
-	constructor(readonly counter: Counter) {}
+	/** `countText` is off for a part that starts like something else, such as a picture. */
+	constructor(
+		readonly counter: Counter,
+		readonly countText = true,
+	) {}
 	add(piece: Uint8Array): void {
 		let bytes = piece;
 		if (this.#rest.length) {
@@ -133,7 +137,7 @@ class XmlPart {
 		}
 		this.#encoding ??= xmlEncodingCode(bytes);
 		if (this.#encoding === XML_UTF8) {
-			this.counter.xml(bytes);
+			this.counter.xml(bytes, this.countText);
 			return;
 		}
 		const high = this.#encoding === XML_UTF16_BE ? 0 : 1;
@@ -141,7 +145,7 @@ class XmlPart {
 		for (let at = 0; at < units.length; at++)
 			units[at] = (bytes[at * 2 + high]! << 8) | bytes[at * 2 + 1 - high]!;
 		this.#rest = bytes.slice(units.length * 2);
-		this.counter.xml(units);
+		this.counter.xml(units, this.countText);
 	}
 }
 
@@ -164,10 +168,10 @@ export async function checkOfficeSize(bytes: Uint8Array, limits: OfficeSizeLimit
 		if (entry.dir) continue;
 		let part: XmlPart | undefined;
 		for await (const chunk of streamEntryGuarded(entry, read, limits.zip)) {
-			// Only XML starts with a `<`, after white space or a byte order mark at most.
-			if (!part && !startsLikeXml(chunk)) break;
 			read += chunk.length;
-			(part ??= new XmlPart(counter)).add(chunk);
+			// A tolerant reader finds the tags behind whatever a part starts with, so all are
+			// scanned. In 25 MB of random bytes about 75,000 pairs look like the start of a tag.
+			(part ??= new XmlPart(counter, startsLikeXml(chunk))).add(chunk);
 		}
 		counter.end();
 	}

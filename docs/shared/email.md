@@ -197,8 +197,9 @@ to 10 MiB. A Word file also stops while it is laid out once it passes the pages 
 What the reader made of a Word or PowerPoint file is counted too, as it can be drawn more often than
 it is stored. The paragraphs, cells and characters of a Word header and footer count on every page,
 within the limits above. The shapes, table cells and text of a master and layout count on every
-slide: a deck may draw 60,000 shapes and pieces of text and 500,000 characters in all, without its
-notes.
+slide: a deck may draw 60,000 shapes and table cells (ten formatted runs of text count as one more)
+and 2 million characters in all, and one slide 500,000 characters, without its notes. A header or
+footer for the first page only counts once for each section.
 
 Names, addresses and other values of the message are printed as one line each: white space is
 collapsed, control characters and those that turn the direction of text are dropped, and a long value

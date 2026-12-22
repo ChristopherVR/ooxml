@@ -4,6 +4,7 @@
 
 import type { PptxPdfElement } from 'ooxml-core/pptx/pdf-export';
 import type { Block, DocumentModel } from '../docx/model';
+import type { HeaderFooterContent, SectionProperties } from '../docx/section-model';
 import { type OfficeSizeLimits, tooMuch } from './office-size';
 
 type DrawLimits = Pick<OfficeSizeLimits, 'items' | 'characters'>;
@@ -18,9 +19,13 @@ class Weight {
 		this.items += items;
 		this.characters += characters;
 	}
-	/** Throws when this, drawn `times` times, passes the limits. */
-	check(limits: DrawLimits, times = 1): void {
-		if (this.items * times > limits.items || this.characters * times > limits.characters) tooMuch();
+	/** Keep the larger of each. */
+	grow(items: number, characters: number): void {
+		this.items = Math.max(this.items, items);
+		this.characters = Math.max(this.characters, characters);
+	}
+	check(limits: DrawLimits): void {
+		if (this.items > limits.items || this.characters > limits.characters) tooMuch();
 	}
 }
 
@@ -44,9 +49,18 @@ function addBlocks(weight: Weight, blocks: readonly Block[]): void {
 	}
 }
 
-/** A Word document: its body once, and the largest header and footer of a section on every page. */
+type Slots = SectionProperties['headers'];
+
+/**
+ * A Word document: its body once, the header and footer of a section's first page once for each
+ * section, and the largest of the others on every page.
+ */
 export class StoryWeight {
-	#story = new Weight();
+	#each = new Weight();
+	#first = new Weight();
+	#largestFirst = new Weight();
+	/** Sections share their parts, so each is walked once. */
+	#seen = new Map<readonly Block[], Weight>();
 	constructor(
 		model: DocumentModel,
 		readonly limits: DrawLimits,
@@ -56,35 +70,51 @@ export class StoryWeight {
 		for (const note of [...(model.footnotes ?? []), ...(model.endnotes ?? [])])
 			addBlocks(body, note.blocks);
 		body.check(limits);
-		// Sections share their parts, so each is counted once.
-		const seen = new Map<readonly Block[], Weight>();
-		const largest = (slots: object | undefined): Weight => {
-			const most = new Weight();
-			for (const content of Object.values(slots ?? {}) as ({ blocks: Block[] } | undefined)[]) {
-				if (!content) continue;
-				let weight = seen.get(content.blocks);
-				if (!weight) {
-					seen.set(content.blocks, (weight = new Weight()));
-					addBlocks(weight, content.blocks);
-				}
-				most.items = Math.max(most.items, weight.items);
-				most.characters = Math.max(most.characters, weight.characters);
-			}
-			return most;
-		};
-		for (const { headers, footers } of model.sections ?? []) {
-			const header = largest(headers);
-			const footer = largest(footers);
-			this.#story.items = Math.max(this.#story.items, header.items + footer.items);
-			this.#story.characters = Math.max(
-				this.#story.characters,
-				header.characters + footer.characters,
-			);
+		// A section without a first-page header or footer takes that of the section before.
+		let header = new Weight();
+		let footer = new Weight();
+		for (const { headers, footers, titlePage } of model.sections ?? []) {
+			const top = this.#largest(headers);
+			const bottom = this.#largest(footers);
+			this.#each.grow(top.items + bottom.items, top.characters + bottom.characters);
+			if (headers?.first) header = this.#of(headers.first);
+			if (footers?.first) footer = this.#of(footers.first);
+			if (!titlePage) continue;
+			const items = header.items + footer.items;
+			const characters = header.characters + footer.characters;
+			this.#first.add(items, characters);
+			this.#largestFirst.grow(items, characters);
 		}
+	}
+	#of({ blocks }: HeaderFooterContent): Weight {
+		let weight = this.#seen.get(blocks);
+		if (!weight) {
+			this.#seen.set(blocks, (weight = new Weight()));
+			addBlocks(weight, blocks);
+		}
+		return weight;
+	}
+	#largest(slots: Slots): Weight {
+		const most = new Weight();
+		for (const content of [slots?.default, slots?.even]) {
+			if (!content) continue;
+			const { items, characters } = this.#of(content);
+			most.grow(items, characters);
+		}
+		return most;
 	}
 	/** Throws an `OfficeSizeError` when the headers and footers of `pages` pages are too much. */
 	check(pages: number): void {
-		this.#story.check(this.limits, pages);
+		const drawn = new Weight();
+		const each = this.#each;
+		const first = this.#first;
+		const largest = this.#largestFirst;
+		// No more first pages than pages: many sections can share one.
+		drawn.add(
+			each.items * pages + Math.min(first.items, largest.items * pages),
+			each.characters * pages + Math.min(first.characters, largest.characters * pages),
+		);
+		drawn.check(this.limits);
 	}
 }
 
@@ -95,7 +125,7 @@ function addText(weight: Weight, { text, textSegments }: PptxText): void {
 		weight.add(1, text?.length);
 		return;
 	}
-	weight.add(1 + textSegments.length);
+	weight.add(1 + textSegments.length / RUNS);
 	for (const segment of textSegments) weight.add(0, segment.text?.length);
 }
 
@@ -115,9 +145,16 @@ function addShapes(weight: Weight, elements: readonly PptxPdfElement[]): void {
 export class DeckWeight {
 	#weight = new Weight();
 	#loaded = false;
-	constructor(readonly limits: DrawLimits) {}
+	/** The limits of the whole deck, and those of one slide. */
+	constructor(
+		readonly limits: DrawLimits,
+		readonly slideLimits: DrawLimits = limits,
+	) {}
 	#add(elements: readonly PptxPdfElement[]): void {
-		addShapes(this.#weight, elements);
+		const slide = new Weight();
+		addShapes(slide, elements);
+		slide.check(this.slideLimits);
+		this.#weight.add(slide.items, slide.characters);
 		this.#weight.check(this.limits);
 	}
 	/** Count a slide as soon as it is read. */

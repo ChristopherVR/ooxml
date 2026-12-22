@@ -45,7 +45,9 @@ const EXCEL_SIZE: OfficeSizeLimits = {
 };
 
 /** What a deck may draw, the shapes and text of its masters counted on each slide. */
-const MAX_DRAWN = { items: 60_000, characters: 500_000 };
+const MAX_DRAWN = { items: 60_000, characters: 2_000_000 };
+/** One slide is drawn as a whole, without a look at the clock. */
+const MAX_SLIDE = { items: 60_000, characters: 500_000 };
 
 /** The longest one Word or PowerPoint file may be printed for, in milliseconds. */
 const MAX_OFFICE_TIME = 30_000;
@@ -123,7 +125,7 @@ const powerPoint: Export = async (bytes, context) => {
 		'The PowerPoint printer',
 	);
 	const checkTime = clock(context);
-	const weight = new DeckWeight(MAX_DRAWN);
+	const weight = new DeckWeight(MAX_DRAWN, MAX_SLIDE);
 	return exportPptxFilePdf(bytes, {
 		...(options.fonts && { fonts: options.fonts }),
 		...(options.pdfA && { pdfA: true }),

@@ -11,22 +11,46 @@ const paragraph = (text = '', runs = 1): Block => ({
 	runs: Array.from({ length: runs }, () => ({ text })),
 });
 const paragraphs = (count: number) => Array.from({ length: count }, () => paragraph('', 0));
-const model = (blocks: Block[], header: Block[] = [], first: Block[] = []) =>
+const model = (blocks: Block[], header: Block[] = []) =>
 	({
 		blocks,
 		warnings: [],
-		sections: [{ headers: { default: { blocks: header }, first: { blocks: first } } }],
+		sections: [{ headers: { default: { blocks: header } } }],
 	}) as unknown as DocumentModel;
 
-it('counts the body once and the larger header on every page', () => {
+it('counts the body once and the header on every page', () => {
 	expect(() => new StoryWeight(model(paragraphs(10)), LIMITS)).not.toThrow();
 	expect(() => new StoryWeight(model(paragraphs(11)), LIMITS)).toThrow(OfficeSizeError);
-	const weight = new StoryWeight(model(paragraphs(9), paragraphs(2), paragraphs(1)), LIMITS);
+	const weight = new StoryWeight(model(paragraphs(9), paragraphs(2)), LIMITS);
 	expect(() => weight.check(5)).not.toThrow();
 	expect(() => weight.check(6)).toThrow(OfficeSizeError);
 	const long = new StoryWeight(model([], [paragraph('x'.repeat(40))]), LIMITS);
 	expect(() => long.check(2)).not.toThrow();
 	expect(() => long.check(3)).toThrow(OfficeSizeError);
+});
+
+it('counts a first-page header once for each section', () => {
+	const slot = (count: number) => ({ blocks: paragraphs(count) });
+	const sections = (count: number, more: object = {}) =>
+		({
+			blocks: [],
+			warnings: [],
+			sections: Array.from({ length: count }, (_, index) => ({
+				titlePage: true,
+				...(!index && { headers: { first: slot(3), default: slot(1) } }),
+				...more,
+			})),
+		}) as unknown as DocumentModel;
+	const one = new StoryWeight(sections(1), LIMITS);
+	expect(() => one.check(7)).not.toThrow();
+	expect(() => one.check(8)).toThrow(OfficeSizeError);
+	// The later sections take over the header of the first, on no more pages than there are.
+	const four = new StoryWeight(sections(4), LIMITS);
+	expect(() => four.check(2)).not.toThrow();
+	expect(() => four.check(3)).toThrow(OfficeSizeError);
+	// Without a different first page it is never drawn.
+	const plain = new StoryWeight(sections(4, { titlePage: false }), LIMITS);
+	expect(() => plain.check(10)).not.toThrow();
 });
 
 it('counts cells, nested tables and text boxes', () => {
@@ -53,6 +77,9 @@ it('counts the shapes of every slide, read or drawn, once', () => {
 	// The same slides are not counted again when they are drawn.
 	expect(() => read.drawn(shapes(5))).not.toThrow();
 	expect(() => read.loaded(shapes(1))).toThrow(OfficeSizeError);
+	const large = new DeckWeight(LIMITS, { items: 4, characters: 100 });
+	expect(() => large.loaded(shapes(4))).not.toThrow();
+	expect(() => large.loaded(shapes(5))).toThrow(OfficeSizeError);
 	const drawn = new DeckWeight(LIMITS);
 	drawn.drawn(shapes(10));
 	expect(() => drawn.drawn(shapes(1))).toThrow(OfficeSizeError);
@@ -69,4 +96,8 @@ it('counts groups, tables and text of a slide', () => {
 	expect(weigh({ text: 'x'.repeat(100) })).not.toThrow();
 	expect(weigh({ text: 'x'.repeat(101) })).toThrow();
 	expect(weigh({ textSegments: [{ text: 'x'.repeat(101) }] })).toThrow();
+	// Ten formatted runs weigh as much as a shape.
+	const segments = (length: number) => Array.from({ length }, () => ({ text: '' }));
+	expect(weigh({ textSegments: segments(90) })).not.toThrow();
+	expect(weigh({ textSegments: segments(91) })).toThrow();
 });

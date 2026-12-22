@@ -33,10 +33,13 @@ describe('checkOfficeSize', () => {
 		expect(await fits(zip('<w:pPr/><w:pStyle/><w:pict/><w:pos/>'))).toBe(true);
 	});
 
-	it('counts text, and leaves pictures alone', async () => {
+	it('counts text, but not the bytes of a picture, and finds tags behind any start', async () => {
 		expect(await fits(zip(`<a>${'x'.repeat(20)}</a>`))).toBe(true);
 		expect(await fits(zip(`<a>${'x'.repeat(21)}</a>`))).toBe(false);
-		expect(await fits(zip(`\u0089PNG${'<p/>'.repeat(50)}`))).toBe(true);
+		expect(await fits(zip(`\u0089PNG${'x'.repeat(50)}`))).toBe(true);
+		// A tolerant reader skips what stands in front of the root element.
+		for (const start of ['x', '\u0089PNG\r\n', '\u00a0'])
+			expect(await fits(zip(`${start}${'<p/>'.repeat(4)}`))).toBe(false);
 	});
 
 	it('reads UTF-16 and markup without a package', async () => {
