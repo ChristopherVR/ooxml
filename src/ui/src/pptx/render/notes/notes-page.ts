@@ -50,7 +50,7 @@ export interface NotesPageViewState {
 	translate?: ((key: string) => string) | undefined;
 }
 
-/** `notes-page-change`: the notes of `slideIndex` as plain text and as runs. */
+/** `notes-page-change`: the notes of one slide, as plain text and as runs. It can be another than the shown one. */
 export interface NotesPageChange {
 	slideIndex: number;
 	notes: string;

@@ -12,7 +12,7 @@ import { useLinkedContentAllowed } from '../composables/linked-content';
 
 const props = defineProps<{ deck: Omit<NotesPageViewState, 'translate' | 'linkedContent'> }>();
 const emit = defineEmits<{
-	notes: [notes: string, segments: TextSegment[]];
+	notes: [notes: string, segments: TextSegment[], slideIndex: number];
 	select: [index: number];
 	close: [];
 }>();
@@ -29,7 +29,8 @@ const state = computed<NotesPageViewState>(() => ({
 	<pptx-ui-notes-page
 		:state.prop="state"
 		@notes-page-change="
-			(event: NotesPageChangeEvent) => emit('notes', event.detail.notes, event.detail.segments)
+			(event: NotesPageChangeEvent) =>
+				emit('notes', event.detail.notes, event.detail.segments, event.detail.slideIndex)
 		"
 		@notes-page-select="(event: NotesPageSelectEvent) => emit('select', event.detail.slideIndex)"
 		@notes-page-close="emit('close')"

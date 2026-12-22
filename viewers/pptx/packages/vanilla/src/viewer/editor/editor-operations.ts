@@ -114,7 +114,7 @@ export interface EditorOps {
 		snapshot?: import('ooxml-ui/pptx').InlineTextEditSnapshot,
 	): void;
 	/** Commit speaker notes and optional rich segments onto the current slide. */
-	commitNotes(notes: string, notesSegments?: TextSegment[]): void;
+	commitNotes(notes: string, notesSegments?: TextSegment[], slideIndex?: number): void;
 	/** Change the handout master layout with full undo/save integration. */
 	setHandoutSlidesPerPage(count: number): void;
 	applyFormatPainter(sourceId: string, targetId: string): boolean;
@@ -480,15 +480,16 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 			commitChange();
 		},
 
-		commitNotes(notes, notesSegments) {
+		commitNotes(notes, notesSegments, slideIndex) {
 			const state = store.get();
-			const slide = state.slides[state.currentSlide];
+			const index = slideIndex ?? state.currentSlide;
+			const slide = state.slides[index];
 			if (!state.editable || !slide || (slide.notes === notes && notesSegments === undefined)) {
 				return;
 			}
 			pushHistory();
 			store.set({
-				slides: updateSlideNotes(state.slides, state.currentSlide, notes, notesSegments),
+				slides: updateSlideNotes(state.slides, index, notes, notesSegments),
 			});
 			commitChange();
 			deps.onNotesUpdate?.(notes);

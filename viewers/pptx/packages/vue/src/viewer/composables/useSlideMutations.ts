@@ -31,8 +31,11 @@ export interface UseSlideMutationsInput {
 export function useSlideMutations(input: UseSlideMutationsInput) {
 	const { slides, activeSlideIndex, activeSlide, pushHistory, selectedElements } = input;
 
-	function onNotesUpdate(notes: string, segments?: TextSegment[]): void {
-		const index = activeSlideIndex.value;
+	function onNotesUpdate(
+		notes: string,
+		segments?: TextSegment[],
+		index = activeSlideIndex.value,
+	): void {
 		const slide = slides.value[index];
 		if (!slide) {
 			return;

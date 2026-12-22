@@ -35,7 +35,7 @@ it('hands the deck to the shared notes page and routes its three events', () => 
 	);
 	view.dispatchEvent(new CustomEvent('notes-page-select', { detail: { slideIndex: 1 } }));
 	view.dispatchEvent(new CustomEvent('notes-page-close'));
-	expect(onUpdateNotes).toHaveBeenCalledExactlyOnceWith('New', segments);
+	expect(onUpdateNotes).toHaveBeenCalledExactlyOnceWith('New', segments, 2);
 	expect(onSelectSlide).toHaveBeenCalledExactlyOnceWith(1);
 	expect(onClose).toHaveBeenCalledOnce();
 	act(() => root.unmount());

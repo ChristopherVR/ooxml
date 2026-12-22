@@ -72,7 +72,7 @@ export interface ExportNotesCluster {
 	readonly activeMobileSheet: MobileSheetKey;
 	onNotesToggle(): void;
 	setActiveMobileSheet(next: MobileSheetKey): void;
-	onNotesCommit(notes: string, segments?: TextSegment[]): void;
+	onNotesCommit(notes: string, segments?: TextSegment[], slideIndex?: number): void;
 }
 
 /**
@@ -143,9 +143,9 @@ export function buildExportNotesCluster(deps: ExportNotesClusterDeps): ExportNot
 		}
 		activeMobileSheet = next;
 	}
-	function onNotesCommit(notes: string, segments?: TextSegment[]): void {
+	function onNotesCommit(notes: string, segments?: TextSegment[], slideIndex?: number): void {
 		if (deps.getEditable()) {
-			editor.commitNotes(notes, segments);
+			editor.commitNotes(notes, segments, slideIndex);
 		}
 		deps.onnotesupdate?.(notes);
 	}

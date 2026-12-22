@@ -42,7 +42,7 @@ withDefaults(
 			NotesPageViewState,
 			'notesSize' | 'notesMaster' | 'theme' | 'tableStyleMap' | 'fieldSources'
 		>;
-		updateNotes: (notes: string, segments: TextSegment[]) => void;
+		updateNotes: (notes: string, segments: TextSegment[], slideIndex: number) => void;
 		goTo: (index: number) => void;
 		presentation: UsePresentationControlsResult;
 		/** Slides with their template layer merged in: what every VISUAL surface paints. */

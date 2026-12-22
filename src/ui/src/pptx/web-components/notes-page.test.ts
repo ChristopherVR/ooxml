@@ -57,6 +57,27 @@ afterEach(() => {
 });
 
 describe('pptx-ui-notes-page', () => {
+	it('keeps notes being typed on their own slide when a collaborator adds one before it', async () => {
+		const { view, $, type, changes } = mount();
+		await view.updateComplete;
+		type('Typed here');
+		const [own] = view.state!.slides;
+		view.state = {
+			...view.state!,
+			slides: [
+				{ ...own!, id: 'new', notes: 'Theirs', notesSegments: undefined },
+				...view.state!.slides,
+			],
+		};
+		await view.updateComplete;
+		expect(changes).toEqual([{ slideIndex: 1, notes: 'Typed here' }]);
+		await view.updateComplete;
+		expect($('.notes').textContent).toBe('Theirs');
+		type('Last words');
+		view.remove();
+		expect(changes.at(-1)).toEqual({ slideIndex: 0, notes: 'Last words' });
+	});
+
 	it('shows the slide picture above its notes and disables what has no slide', () => {
 		const { $ } = mount();
 		expect($('.notes').textContent).toBe('First notes');

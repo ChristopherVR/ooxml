@@ -18,7 +18,7 @@ it('hands the deck to the shared notes page and routes its three events', async 
 	);
 	view.dispatchEvent(new CustomEvent('notes-page-select', { detail: { slideIndex: 1 } }));
 	view.dispatchEvent(new CustomEvent('notes-page-close'));
-	expect(wrapper.emitted('notes')).toStrictEqual([['New', segments]]);
+	expect(wrapper.emitted('notes')).toStrictEqual([['New', segments, 2]]);
 	expect(wrapper.emitted('select')).toStrictEqual([[1]]);
 	expect(wrapper.emitted('close')).toHaveLength(1);
 	wrapper.unmount();

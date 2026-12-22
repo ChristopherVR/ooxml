@@ -61,8 +61,7 @@ export class PptxUiNotesPage extends OfficeElement {
 	}
 
 	override disconnectedCallback(): void {
-		clearTimeout(this.#timer);
-		this.#timer = undefined;
+		this.#commit();
 		this.#unlisten?.();
 		this.#observer?.disconnect();
 		this.#artwork?.dispose();
@@ -182,8 +181,8 @@ export class PptxUiNotesPage extends OfficeElement {
 			this.#seeded = { index: state.slideIndex, id: slide.id, notes: this.#seeded!.notes };
 			return;
 		}
-		clearTimeout(this.#timer);
-		this.#timer = undefined;
+		// Another slide came up under the reader (one was added or moved): keep what was typed.
+		this.#commit();
 		this.#seeded = { index: state.slideIndex, id: slide.id, notes };
 		const editor = this.#part('.notes');
 		editor.innerHTML = segmentsToEditorHtml(segments);
@@ -256,12 +255,17 @@ export class PptxUiNotesPage extends OfficeElement {
 		clearTimeout(this.#timer);
 		this.#timer = undefined;
 		const seeded = this.#seeded;
-		if (!seeded || !this.state?.canEdit) return;
+		const slideIndex = this.state?.slides.findIndex(({ id }) => id === seeded?.id) ?? -1;
+		if (!seeded || slideIndex < 0 || !this.state?.canEdit) return;
 		const { segments, text } = readEditorSegments(this.#part('.notes'));
 		// Hosts keep the old runs when they get none, so cleared notes are one empty run.
 		const runs: TextSegment[] = segments.length ? segments : [{ text: '', style: {} }];
 		this.#seeded = { ...seeded, notes: JSON.stringify(runs) };
-		emit(this, 'notes-page-change', { slideIndex: seeded.index, notes: text, segments: runs });
+		emit(this, 'notes-page-change', {
+			slideIndex,
+			notes: text,
+			segments: runs,
+		});
 	};
 
 	#go(step: number): void {

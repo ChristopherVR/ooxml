@@ -47,7 +47,7 @@ describe('notes page workflow', () => {
 		const send = (type: string, detail?: object) =>
 			view.dispatchEvent(new CustomEvent(type, { detail }));
 		send('notes-page-change', { slideIndex: 1, notes: 'New', segments });
-		expect(commitNotes).toHaveBeenCalledExactlyOnceWith('New', segments);
+		expect(commitNotes).toHaveBeenCalledExactlyOnceWith('New', segments, 1);
 		send('notes-page-select', { slideIndex: 0 });
 		expect(goToSlide).toHaveBeenCalledExactlyOnceWith(0);
 

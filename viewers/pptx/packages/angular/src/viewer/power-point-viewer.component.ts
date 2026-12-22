@@ -1098,7 +1098,9 @@ const noopClose = (): void => undefined;
 			@if (showNotesPage()) {
 				<pptx-notes-page-view
 					[deck]="notesPageDeck()"
-					(notesChange)="canvasEditing.onNotesUpdate($event.notes, $event.segments)"
+					(notesChange)="
+						canvasEditing.onNotesUpdate($event.notes, $event.segments, $event.slideIndex)
+					"
 					(selectSlide)="goTo($event)"
 					(closed)="showNotesPage.set(false)"
 				/>

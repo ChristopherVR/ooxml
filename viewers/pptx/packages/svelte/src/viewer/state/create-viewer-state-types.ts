@@ -299,7 +299,7 @@ export interface ViewerStateBag {
 	 */
 	fieldContext(): FieldSubstitutionContext;
 	onNotesToggle(): void;
-	onNotesCommit(notes: string, segments?: TextSegment[]): void;
+	onNotesCommit(notes: string, segments?: TextSegment[], slideIndex?: number): void;
 	onFullscreenToggle(): void;
 	onFullscreenChange(): void;
 	onKeydown(event: KeyboardEvent): void;

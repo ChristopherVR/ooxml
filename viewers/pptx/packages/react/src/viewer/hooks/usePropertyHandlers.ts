@@ -48,7 +48,7 @@ export interface UsePropertyHandlersInput {
 }
 
 export interface PropertyHandlersResult {
-	handleUpdateNotes: (text: string, segments?: TextSegment[]) => void;
+	handleUpdateNotes: (text: string, segments?: TextSegment[], slideIndex?: number) => void;
 	handleUpdateSlide: (updates: Partial<PptxSlide>) => void;
 	handleUpdateTransition: (updates: Partial<PptxSlideTransition>) => void;
 	handleUpdatePresentationProperties: (updates: Partial<PptxPresentationProperties>) => void;
@@ -91,10 +91,10 @@ export function usePropertyHandlers(input: UsePropertyHandlersInput): PropertyHa
 	const [isComparePanelOpen, setIsComparePanelOpen] = useState(false);
 	const [compareResult, setCompareResult] = useState<CompareResult | null>(null);
 
-	const handleUpdateNotes = (text: string, segments?: TextSegment[]) => {
+	const handleUpdateNotes = (text: string, segments?: TextSegment[], slideIndex?: number) => {
 		ops.updateSlides((prev) =>
 			prev.map((s, i) =>
-				i === activeSlideIndex
+				i === (slideIndex ?? activeSlideIndex)
 					? {
 							...s,
 							notes: text,

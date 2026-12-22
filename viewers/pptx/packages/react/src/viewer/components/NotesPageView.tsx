@@ -12,7 +12,7 @@ import { LinkedContentContext } from './linked-content-context';
 
 export interface NotesPageViewProps {
 	state: Omit<NotesPageViewState, 'translate' | 'linkedContent'>;
-	onUpdateNotes: (notes: string, segments: TextSegment[]) => void;
+	onUpdateNotes: (notes: string, segments: TextSegment[], slideIndex: number) => void;
 	onSelectSlide: (index: number) => void;
 	onClose: () => void;
 }
@@ -34,8 +34,8 @@ export function NotesPageView(props: NotesPageViewProps): React.ReactElement {
 			return;
 		}
 		const change = (event: Event) => {
-			const { notes, segments } = (event as NotesPageChangeEvent).detail;
-			latest.current.onUpdateNotes(notes, segments);
+			const { notes, segments, slideIndex } = (event as NotesPageChangeEvent).detail;
+			latest.current.onUpdateNotes(notes, segments, slideIndex);
 		};
 		const select = (event: Event) =>
 			latest.current.onSelectSlide((event as NotesPageSelectEvent).detail.slideIndex);

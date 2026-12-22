@@ -49,8 +49,8 @@ export function createNotesPageWorkflow(host: NotesPageWorkflowHost): {
 				};
 			};
 			view.addEventListener('notes-page-change', (event) => {
-				const { notes, segments } = (event as NotesPageChangeEvent).detail;
-				host.editor.commitNotes(notes, segments);
+				const { notes, segments, slideIndex } = (event as NotesPageChangeEvent).detail;
+				host.editor.commitNotes(notes, segments, slideIndex);
 			});
 			view.addEventListener('notes-page-select', (event) =>
 				host.goToSlide((event as NotesPageSelectEvent).detail.slideIndex),

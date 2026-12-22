@@ -426,9 +426,13 @@ export class ViewerCanvasEditingService {
 	}
 
 	/** Update the active slide's speaker notes from the editable NotesPanel. */
-	onNotesUpdate(notes: string, segments?: TextSegment[]): void {
+	onNotesUpdate(
+		notes: string,
+		segments?: TextSegment[],
+		slideIndex = this.requireHost().activeSlideIndex(),
+	): void {
 		// Segments carry the formatting; an empty list means plain or cleared notes.
-		this.editor.updateSlide(this.requireHost().activeSlideIndex(), {
+		this.editor.updateSlide(slideIndex, {
 			notes,
 			...(segments === undefined
 				? {}

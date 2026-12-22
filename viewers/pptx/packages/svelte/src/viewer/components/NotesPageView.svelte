@@ -15,7 +15,7 @@
 		onclose,
 	}: {
 		deck: Omit<NotesPageViewState, 'translate'>;
-		onnotes: (notes: string, segments: TextSegment[]) => void;
+		onnotes: (notes: string, segments: TextSegment[], slideIndex: number) => void;
 		onselectslide: (index: number) => void;
 		onclose: () => void;
 	} = $props();
@@ -25,7 +25,7 @@
 
 <pptx-ui-notes-page
 	{state}
-	onnotes-page-change={(event: NotesPageChangeEvent) => onnotes(event.detail.notes, event.detail.segments)}
+	onnotes-page-change={(event: NotesPageChangeEvent) => onnotes(event.detail.notes, event.detail.segments, event.detail.slideIndex)}
 	onnotes-page-select={(event: NotesPageSelectEvent) => onselectslide(event.detail.slideIndex)}
 	onnotes-page-close={onclose}
 ></pptx-ui-notes-page>

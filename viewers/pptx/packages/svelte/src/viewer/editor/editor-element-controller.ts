@@ -303,8 +303,11 @@ export class EditorElementController {
 		this.#editor.commitChange();
 	}
 
-	commitNotes(notes: string, notesSegments?: TextSegment[]): void {
-		const current = this.#editor.currentSlideIndex;
+	commitNotes(
+		notes: string,
+		notesSegments?: TextSegment[],
+		current = this.#editor.currentSlideIndex,
+	): void {
 		const slide = this.#editor.slides[current];
 		if (
 			!this.#editor.editable ||

@@ -667,8 +667,8 @@ export class EditorState {
 	nudgeSelected = (dx: number, dy: number): void => this.elementOps.nudgeSelected(dx, dy);
 	commitInlineText = (id: string, text: string, snapshot?: InlineTextEditSnapshot): void =>
 		this.elementOps.commitInlineText(id, text, snapshot);
-	commitNotes = (notes: string, notesSegments?: TextSegment[]): void =>
-		this.elementOps.commitNotes(notes, notesSegments);
+	commitNotes = (notes: string, notesSegments?: TextSegment[], slideIndex?: number): void =>
+		this.elementOps.commitNotes(notes, notesSegments, slideIndex);
 
 	/**
 	 * Replace the document properties as one undoable edit. `reported` is what the host's
