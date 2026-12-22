@@ -177,6 +177,40 @@ describe('a straight line master from a stencil (not the Dynamic connector)', ()
 		expect(moved.get('Angle')!.f).toBe('Inh');
 	});
 
+	/** Two rails 0.1 inch apart along the run, neither of which meets the ends. */
+	const railed = (offset = 'Height*0.5+0.05', objType = 0) =>
+		ROTATED_LINE.replace(c('ObjType', 2), c('ObjType', objType)).replace(
+			/<Section N="Geometry".*<\/Section>/,
+			[offset, 'Height*0.5-0.05']
+				.map(
+					(y, index) =>
+						`<Section N="Geometry" IX="${index}">${c('NoFill', 1)}${row(1, 'MoveTo', c('X', 0, 'Width*0') + c('Y', 0.05 - index * 0.1, y))}${row(2, 'LineTo', c('X', 1.414213562373095, 'Width*1') + c('Y', 0.05 - index * 0.1, y))}</Section>`,
+				)
+				.join(''),
+		);
+	const rails = `${c('PinX', 4, 'Inh', 'IN')}${c('PinY', 5, 'Inh', 'IN')}${c('Width', Math.hypot(3, 2), 'Inh', 'IN')}${c('LocPinX', Math.hypot(3, 2) / 2, 'Inh', 'IN')}${c('Angle', Math.atan2(-2, 3), 'Inh')}${GLUED.slice(GLUED.indexOf('<Cell N="BeginX"'), GLUED.indexOf('<Section'))}`;
+	it('lays out a master of two paths beside its run', async () => {
+		const bytes = await source({ master: railed(), connector: rails });
+		const saved = await edited(bytes, move('2', 6, 7));
+		const moved = await cells(saved);
+		expect([number(moved, 'EndX'), number(moved, 'EndY')]).toEqual([5.5, 7]);
+		expect(number(moved, 'Width')).toBeCloseTo(Math.hypot(3, 1), 12);
+		expect(number(moved, 'Angle')).toBeCloseTo(Math.atan2(1, 3), 12);
+		// Both paths reach the new length on the instance.
+		const text = (await page(saved)).replace(/'/g, '"');
+		const body = /<Shape ID="3".*?<\/Shape>/s.exec(text)![0];
+		expect(body.match(/<Section N="Geometry"/g)).toHaveLength(2);
+		expect((await parseVsdx(saved)).pages[0]!.connectors).toHaveLength(2);
+	});
+	it.each([
+		['a path of constants', railed('')],
+		['a routable connector', railed(undefined, 2)],
+		['paths that stop short of the ends', railed().replaceAll('Width*1', 'Width*0.5')],
+	])('refuses a master of two paths with %s', async (_, master) => {
+		const error = await refused(await source({ master, connector: rails }), [move('2', 6, 7)]);
+		expect(error?.code).toMatch(/^UNSUPPORTED_(GEOMETRY|INSTANCE)_EDIT$/);
+	});
+
 	it('moves its own end and unglues it, keeping the other end glued', async () => {
 		const bytes = await source();
 		const dragged = await edited(bytes, {

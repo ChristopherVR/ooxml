@@ -4664,10 +4664,16 @@ installed Visio 16 build is used to check that saved files open without repair.
       the formula of its pin or size as Visio does, stencil drawings with many instances no longer
       exhaust the master proof, and fill and line edits pass container and list lookups that name
       their cells (`edit-replaced-formulas.test.ts`, `edit-formatting-lookups.test.ts`,
-      `edit-master-review.test.ts`). Open: a `SETATREF` pin or size is refused (Visio writes the
-      value to the cell it names); a pin, size, angle or local pin with `BOUND` limits is refused
-      (Visio writes the value into the first argument and applies the limits, or drops a nested
-      `BOUND`); a resize is refused when a size, pin or local pin that keeps its formula
+      `edit-master-review.test.ts`). A move, resize or rotation of an
+      ordinary page shape also writes into the formulas that take the value: the first argument of a
+      `BOUND` that is the whole formula, with its limits applied, and the cell a `SETATREF` names,
+      through its `SETATREFEVAL` expression when it has one (`edit-formula-writer.ts`, the recorded
+      Visio 16 results in `edit-replaced-formulas.test.ts`; written 2026-12-22, tests not run yet).
+      Open: a `SETATREF` to another shape, to a guarded, limited or redirected cell, with an
+      expression that is not evaluated first, or used twice in one formula is refused, as are both
+      functions on a stencil shape, a line or a group, on a local pin, on a flip, and in a container
+      or list that the editor moves itself; limits that hold the pin of a handle resize away from
+      its anchor are refused (not recorded from Visio); a resize is refused when a size, pin or local pin that keeps its formula
       cannot be proven to still hold (`edit-resize-paths.test.ts`); format, style and page-size edits still refuse a cell whose own formula reads
       other cells or is dynamic (`edit-formatting-cell-admission.ts`, `edit-style-admission.ts`,
       `edit-page-size.ts`); a line weight or other cell that a `CONTAINERSHEETREF(...)!` formula
@@ -4677,7 +4683,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       read its master pin (`edit-master-move.ts`); resizing refuses stencil geometry it cannot
       evaluate; an axis that a move leaves in place keeps its formula, where `SetCenter` drops it;
       and a cache kept with `FORMULA_STALE` stays out of date until Visio recalculates.
-      Master-defined cells are not read through master inheritance.
+      A cell that only the master defines is read as an input (`edit-recalculate-inherited.ts`), but
+      one the edit changes, or whose master formula names another sheet, still refuses the edit.
 - [x] **P1** `.vsdm`, `.vstx` and `.vstm` open as drawings and `.vssm` for its masters; an edit
       keeps the VBA project byte for byte, saves a template as a drawing and removes a
       standard signature with a notice (`package-kind.ts`, `package-kinds.test.ts`).

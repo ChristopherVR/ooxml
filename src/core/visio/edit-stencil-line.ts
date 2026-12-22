@@ -6,6 +6,7 @@ import { recalculateInstanceCaches, type InstanceCacheWrite } from './edit-insta
 import {
 	instanceSheet,
 	writeInstanceCell,
+	effectiveFormula,
 	effectiveNode,
 	type InstanceCell,
 	type InstanceSheet,
@@ -112,6 +113,42 @@ function pathVertices(
 		.map((entry) =>
 			entry.relative ? { x: entry.x! * width, y: entry.y! * height } : { x: entry.x!, y: entry.y! },
 		);
+}
+
+/**
+ * A drawing of several paths beside the run (a double line, a pipe) that no path joins to the
+ * ends themselves. Visio draws it by the master's formulas alone, so it follows its ends when each
+ * point is a fraction, a zero or a formula, and the drawing spans the run from one end to the
+ * other. A shape Visio routes (ObjType 2) is left out: what its routing does to further paths is
+ * not known.
+ */
+function drawnBesideRun(
+	sheet: InstanceSheet,
+	vertices: readonly VisioRoutePoint[],
+	{ begin, end }: Readonly<Record<End, VisioRoutePoint>>,
+): boolean {
+	const points = sheet.cells.filter(
+		(item) => item.section?.name === 'Geometry' && item.row && ['X', 'Y'].includes(item.name),
+	);
+	const type = sheet.byName.get('objtype');
+	if (
+		(type && Number(attribute(effectiveNode(type), 'V')) === 2) ||
+		new Set(points.map((item) => item.section!.index ?? '0')).size < 2 ||
+		points.some(
+			(item) =>
+				!item.relative &&
+				!effectiveFormula(item) &&
+				Number(attribute(effectiveNode(item), 'V')) !== 0,
+		)
+	)
+		return false;
+	const run = { x: end.x - begin.x, y: end.y - begin.y };
+	const length = run.x * run.x + run.y * run.y;
+	if (!length) return false;
+	const along = vertices.map(
+		(point) => ((point.x - begin.x) * run.x + (point.y - begin.y) * run.y) / length,
+	);
+	return along.some((place) => near(place, 0)) && along.some((place) => near(place, 1));
 }
 
 /** A stencil line recalculated for two ends by its master's formulas, before anything is written. */
@@ -221,7 +258,11 @@ export function layoutStencilLine(
 	const vertices = pathVertices(sheet, width, height, writes).map((point) => at(point.x, point.y));
 	const reaches = (end: VisioRoutePoint) =>
 		vertices.some((point) => near(point.x, end.x) && near(point.y, end.y));
-	if (vertices.length < 2 || !reaches(ends.begin) || !reaches(ends.end)) refuse();
+	if (
+		vertices.length < 2 ||
+		((!reaches(ends.begin) || !reaches(ends.end)) && !drawnBesideRun(sheet, vertices, ends))
+	)
+		refuse();
 	apply();
 	return [pageId];
 }
