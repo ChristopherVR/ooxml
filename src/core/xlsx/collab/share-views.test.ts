@@ -63,6 +63,10 @@ function tablePair(): [Peer, Peer] {
 	return [a, peer(createWorkbook(), a, 2)];
 }
 
+/** A view id (they are GUIDs), different for each `n`. */
+const guid = (n: number) =>
+	`{00000000-0000-4000-8000-${n.toString(16).toUpperCase().padStart(12, '0')}}`;
+
 describe('sheet views in a shared workbook', () => {
 	it('shares the list of views but not which one is shown', () => {
 		const [a, b] = pair();
@@ -348,5 +352,134 @@ describe('sheet views in a shared workbook', () => {
 		expect(JSON.stringify([...cellsOf(a).entries()])).not.toMatch(/"v":(4[01]|8[02])\b/);
 		expect(undoSteps(a, () => a.edit.showNamedSheetView(0))).toBe(0);
 		expect(results(a)).toEqual([61, 122, 61]);
+	});
+
+	it('publishes the views of a peer whose older room begins to share them', () => {
+		const [old] = pair();
+		const file = createEditSession(createWorkbook({ sheets: ['Sheet1'] }));
+		file.saveNamedSheetView(0, 'FromFile');
+		sharedWorkbook(old.doc).meta.delete('views');
+		const a = peer(file.workbook, old);
+		const c = peer(createWorkbook(), old);
+		expect(viewNames(a)).toEqual(['FromFile']);
+		c.edit.setCellValue(0, 5, 0, 'typed');
+		sync(a, c);
+		sync(a, c);
+		expect(viewNames(a)).toEqual(['FromFile']);
+		expect(viewNames(c)).toEqual(['FromFile']);
+		expect(a.room.canUndo()).toBe(false);
+		c.edit.deleteNamedSheetView(0, sheet(c).namedSheetViews![0]!.id);
+		sync(a, c);
+		expect(viewNames(a)).toEqual([]);
+	});
+
+	it('leaves entries it does not read alone', () => {
+		const [a, b] = pair();
+		keepView(a);
+		sync(a, b);
+		const { views } = sharedWorkbook(b.doc).parts;
+		const [key, entry] = [...views.entries()][0] as [string, { i: number; d: object }];
+		const prefix = key.slice(0, key.indexOf('/') + 1);
+		const later = guid(1);
+		const known = { ...entry.d, id: later, name: 'Later' };
+		const unknown = [
+			{ id: guid(2), range: parseRange('A1:B4'), columns: [{ offset: 0, later: 1 }] },
+		];
+		b.doc.transact(() => {
+			views.set(prefix + later, { i: 1, d: { ...known, filters: unknown } });
+			for (let i = 0; i < 300; i++) {
+				const id = guid(100 + i);
+				views.set(prefix + id, { i: 2 + i, d: { id, name: `View ${i}`, filters: [] } });
+			}
+		}, 'remote');
+		sync(a, b);
+		expect(sheet(a).namedSheetViews).toHaveLength(256);
+		a.edit.saveNamedSheetView(0, 'Mine');
+		sync(a, b);
+		expect(sharedWorkbook(a.doc).parts.views.size).toBe(303);
+		expect(views.get(prefix + later)).toEqual({ i: 1, d: { ...known, filters: unknown } });
+	});
+
+	it('takes one view of ids that differ only in case', async () => {
+		const [a, b] = pair();
+		const { views } = sharedWorkbook(b.doc).parts;
+		const prefix = `${[...sharedWorkbook(b.doc).sheets.keys()][0]}/`;
+		const id = guid(0xabcdef);
+		b.doc.transact(() => {
+			views.set(prefix + id, { i: 0, d: { id, name: 'One', filters: [] } });
+			const lower = id.toLowerCase();
+			views.set(prefix + lower, { i: 1, d: { id: lower, name: 'Two', filters: [] } });
+			views.set(`${prefix}plain`, { i: 2, d: { id: 'plain', name: 'Three', filters: [] } });
+		}, 'remote');
+		sync(a, b);
+		expect(viewNames(a)).toEqual(['One']);
+		const saved = await loadXlsx(await saveXlsx(a.edit.workbook));
+		expect(viewNames({ ...a, edit: createEditSession(saved) })).toEqual(['One']);
+		expect(saved.sheets[0]?.preserved.has('source:lockedSheetViews')).toBe(false);
+	});
+
+	it('keeps a table or AutoFilter removed while its first view is saved', async () => {
+		const [a, b] = tablePair();
+		b.edit.saveNamedSheetView(0, 'First');
+		a.edit.convertTableToRange(0, 'Table1');
+		sync(a, b);
+		for (const p of [a, b]) expect(sheet(p).tables).toEqual([]);
+		const [c, d] = pair();
+		d.edit.saveNamedSheetView(0, 'First');
+		c.edit.setAutoFilter(0, undefined);
+		sync(c, d);
+		for (const p of [c, d]) expect(sheet(p).autoFilter).toBeUndefined();
+	});
+
+	it('matches views to tables added at once', () => {
+		const [a, b] = pair();
+		a.edit.setAutoFilter(0, undefined);
+		sync(a, b);
+		a.edit.setRangeValues(0, { row: 0, col: 4 }, [['Left'], ['x'], ['y']]);
+		a.edit.createTable(0, parseRange('E1:E3')!, true);
+		b.edit.setRangeValues(0, { row: 0, col: 6 }, [['Right'], ['x'], ['y']]);
+		b.edit.createTable(0, parseRange('G1:G3')!, true);
+		a.edit.saveNamedSheetView(0, 'A');
+		b.edit.saveNamedSheetView(0, 'B');
+		sync(a, b);
+		for (const p of [a, b]) {
+			const columns = Object.fromEntries(
+				sheet(p).namedSheetViews!.map((view) => [
+					view.name,
+					sheet(p).tables.find(({ id }) => id === view.filters?.[0]?.tableId)?.range.start.col,
+				]),
+			);
+			expect(columns).toEqual({ A: 4, B: 6 });
+		}
+	});
+
+	it('names regions by the same id in the view and in the saved table and filter', async () => {
+		const [a] = tablePair();
+		a.edit.setRangeValues(0, { row: 0, col: 4 }, [['F'], [1], [2]]);
+		a.edit.setAutoFilter(0, parseRange('E1:E3')!);
+		a.edit.saveNamedSheetView(0, 'One');
+		a.edit.saveNamedSheetView(0, 'Two');
+		const saved = (await loadXlsx(await saveXlsx(a.edit.workbook))).sheets[0]!;
+		const ids = [saved.autoFilter?.uid, saved.tables[0]?.filterUid];
+		expect(ids.every(Boolean)).toBe(true);
+		for (const view of saved.namedSheetViews!)
+			expect(view.filters?.map((filter) => filter.id)).toEqual(ids);
+	});
+
+	it('marks results of a room a host saves without calculating as stale', async () => {
+		const [a, b] = pair();
+		expect(readSharedWorkbook(a.doc).valuesStale).toBeUndefined();
+		a.edit.setCellInput(0, 9, 3, '=SUM(B2:B4)');
+		sync(a, b);
+		b.edit.setCellValue(0, 1, 1, 100);
+		sync(a, b);
+		const read = readSharedWorkbook(a.doc);
+		expect(read.valuesStale).toBe(true);
+		expect((await loadXlsx(await saveXlsx(read))).fullCalcOnLoad).toBe(true);
+		// A session on it calculates everything before it calls the results current.
+		const edit = createEditSession(read);
+		edit.setCellValue(0, 20, 0, 1);
+		expect(read.sheets[0]?.rows.get(9)?.get(3)?.value).toBe(130);
+		expect(read.valuesStale).toBeUndefined();
 	});
 });

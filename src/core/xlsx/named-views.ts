@@ -3,6 +3,7 @@ import { formatRange } from './address';
 import { hasFilterCriteria } from './filter-menu';
 import { compileAutoFilter, setRowFiltered, type FilterEvalOptions } from './filter-rows';
 import type { AutoFilter, SheetViewFilter, SheetViewOrder, Workbook, Worksheet } from './model';
+import { viewRegionId } from './view-regions';
 import { tableAutoFilter, tableFilterBounds } from './slicer/table-filter';
 
 export const UNSUPPORTED_VIEW = 'This sheet view has filters or sorts that cannot be applied here.';
@@ -21,7 +22,7 @@ export function captureSheetFilters(
 		)
 			throw new Error(UNSUPPORTED_VIEW);
 		result.push({
-			id: filter.uid ?? old?.id ?? createOfficeGuid(),
+			id: filter.uid ?? old?.id ?? viewRegionId(sheet, tableId) ?? createOfficeGuid(),
 			columns,
 			...(old?.sort && { sort: structuredClone(old.sort) }),
 			...(tableId !== undefined ? { tableId } : { range: structuredClone(filter.range) }),

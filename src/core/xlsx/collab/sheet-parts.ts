@@ -67,7 +67,7 @@ export function writeSheetParts(
 	put('dv', sheet.dataValidations, validationSpec);
 	put('links', sheet.hyperlinks, linkSpec);
 	put('tables', sheet.tables, tableSpec);
-	writeViews(sheet, host.store('views'), host.mint);
+	writeViews(sheet, host.store('views'), host.ids('tables'), host.mint);
 	if (options.charts)
 		put(
 			'charts',

@@ -11,6 +11,7 @@ import { mapStrictPackageParts } from '../../opc/strict-markup';
 import { partNameKey } from '../../opc/part-names';
 import type { Workbook } from '../model';
 import { defaultViewWorkbook } from '../named-views';
+import { identifyViewRegions } from '../view-regions';
 import { addedWorksheetModules, withWorkbookBindings } from '../document-modules';
 import {
 	attachProjectSource,
@@ -164,7 +165,7 @@ async function writePackage(workbook: Workbook, options: SaveXlsxOptions): Promi
 	let memo = compressedParts.get(workbook);
 	if (!memo) compressedParts.set(workbook, (memo = new CompressedPartMemo(MAX_MEMO_BYTES)));
 	const loaded = workbook;
-	workbook = defaultViewWorkbook(workbook);
+	workbook = identifyViewRegions(defaultViewWorkbook(workbook));
 	let copies: ReturnType<typeof import('./copied-drawings').projectCopiedDrawings> | undefined;
 	if (source && workbook.sheets.some((s) => !s.partName && s.preserved.has('source:copiedSheet'))) {
 		const { projectCopiedDrawings } = await import('./copied-drawings');

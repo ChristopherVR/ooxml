@@ -15,7 +15,12 @@ import { type XlsxPresence, type RemoteSelection, resolveSelections } from './pr
 import { formatRange } from '../address';
 import { SHARED_TOPS, sharedTypes, sharedWorkbook } from './schema';
 import { SheetKeys, sheetEntries } from './sheets';
-import { type WriteScope, writeDeferredCalculation, writeWorkbook } from './write';
+import {
+	type WriteScope,
+	writeDeferredCalculation,
+	writeSharedViews,
+	writeWorkbook,
+} from './write';
 
 /** Origin of the binding's per-edit transactions (the ones its undo manager tracks). */
 export const XLSX_EDIT_ORIGIN: unique symbol = Symbol('ooxml-core:xlsx:edit');
@@ -105,6 +110,10 @@ export function bindWorkbookSession(
 	/** While a view is shown, results on screen can be that view's (see `writeWorkbook`). */
 	const inView = (): boolean => workbook.sheets.some((sheet) => sheet.activeNamedView);
 	let shownView = false;
+	/** Whether the room shared named sheet views when it was last read or written. */
+	let sharesViews = false;
+	/** Views this peer had when an older room began to share them, until they are published. */
+	const unsentViews = new Set<string>();
 	const write = (scope: WriteScope, origin: symbol, results = !inView()): void => {
 		// A sorted view moves cells, so its ranges do not name the rows of the shared worksheet.
 		const moved =
@@ -115,6 +124,8 @@ export function bindWorkbookSession(
 			doc.transact(() => writeWorkbook(shared, keys, workbook, moved, results), origin),
 		);
 		undoManager.stopCapturing();
+		sharesViews = true;
+		unsentViews.clear();
 	};
 	const publishCalculation = (): void => {
 		unsentCalculation = inView();
@@ -125,10 +136,21 @@ export function bindWorkbookSession(
 		const pending = all ? emptyDirty(true) : dirty;
 		dirty = emptyDirty();
 		const leftOut: LeftOutValue[] = [];
+		const shares = shared.meta.get('views') === 1;
+		if (settled && shares && !sharesViews)
+			for (const sheet of workbook.sheets)
+				for (const view of sheet.namedSheetViews ?? []) unsentViews.add(view.id);
+		sharesViews = shares;
 		try {
 			edit.applyExternal(() => {
-				const change = applyShared(shared, keys, workbook, pending, undefined, (value) =>
-					leftOut.push(value),
+				const change = applyShared(
+					shared,
+					keys,
+					workbook,
+					pending,
+					undefined,
+					(value) => leftOut.push(value),
+					unsentViews,
 				);
 				if (change) change.kind = kind;
 				return change;
@@ -137,6 +159,13 @@ export function bindWorkbookSession(
 			options.onError?.(error);
 		}
 		if (leftOut.length) options.onLeftOut?.(leftOut);
+		if (!unsentViews.size) return;
+		if (!host.canWrite()) {
+			unsent = true;
+			return;
+		}
+		unsentViews.clear();
+		doc.transact(() => writeSharedViews(shared, keys, workbook), XLSX_SYNC_ORIGIN);
 	};
 
 	const settle = (): void => {

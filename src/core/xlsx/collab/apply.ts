@@ -59,6 +59,8 @@ export function applyShared(
 	dirty: Dirty,
 	label = 'Remote change',
 	refuse?: (value: LeftOutValue) => void,
+	/** Ids of local views the room has not been told of (see `bind.ts`). */
+	keepViews?: ReadonlySet<string>,
 ): ExternalChange | undefined {
 	const defaultKey = shared.meta.get('defaultStyle');
 	const styles = new StyleBridge(workbook, shared.styles, String(defaultKey ?? ''), false);
@@ -134,6 +136,8 @@ export function applyShared(
 			applyViews(
 				sheet,
 				shared.meta.get('views') === 1 ? new PrefixStore(shared.parts.views, key) : undefined,
+				keys.ids(key, 'tables'),
+				keepViews,
 				(field) => refuse?.({ part: 'views', field }),
 			)
 		)

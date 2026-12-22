@@ -122,13 +122,14 @@ function positions(keys: readonly (string | undefined)[], known: Map<string, num
 /** Told about each value a peer wrote that reading left out: a field, or `entry` for a whole item. */
 export type RefuseValue = (field: string) => void;
 
-/** Writes `items` into `map` where they differ; keys of vanished items are deleted. */
+/** Writes `items` into `map` where they differ; keys of vanished items not in `keep` are deleted. */
 export function writeKeyed<T extends object>(
 	map: PrefixStore,
 	items: readonly T[],
 	ids: PartIds,
 	spec: PartSpec<T>,
 	mint: () => string,
+	keep?: ReadonlySet<string>,
 ): void {
 	const existing = new Map<string, unknown>();
 	const position = new Map<string, number>();
@@ -215,7 +216,7 @@ export function writeKeyed<T extends object>(
 		ids.set(item, key);
 		map.setIfChanged(key, { i: order[n] ?? n, d: encoded });
 	});
-	for (const key of map.keys()) if (!used.has(key)) map.delete(key);
+	for (const key of map.keys()) if (!used.has(key) && !keep?.has(key)) map.delete(key);
 }
 
 /** The items of `map` in order, reusing the objects of `local` that still match; undefined when unchanged. */

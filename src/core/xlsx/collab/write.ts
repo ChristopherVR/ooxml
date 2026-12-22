@@ -33,6 +33,7 @@ import { PrefixStore } from './keyed';
 import { type PartHost, writeSheetParts } from './sheet-parts';
 import type { PictureMedia } from './picture-spec';
 import { writeSettings } from './settings';
+import { writeViews } from './view-spec';
 import { writeBook } from './book';
 import { StyleBridge, sharedStyleKey } from './styles';
 
@@ -76,6 +77,21 @@ export function writeDeferredCalculation(
 			const entry = encodeCell(cell, styles.keyOf, pictures.refOf);
 			if (entry) writeSettledCell(cells, formatAddress({ row, col }), entry);
 		});
+	}
+}
+
+/** Writes only the named sheet views, for a room that began to share them. */
+export function writeSharedViews(
+	shared: SharedWorkbook,
+	keys: SheetKeys,
+	workbook: Workbook,
+): void {
+	const entries = sheetEntries(shared.sheets);
+	for (const sheet of workbook.sheets) {
+		const key = keys.find(sheet, entries);
+		if (key === undefined || !shared.sheets.has(key)) continue;
+		const store = new PrefixStore(shared.parts.views, key);
+		writeViews(sheet, store, keys.ids(key, 'tables'), () => keys.mint());
 	}
 }
 

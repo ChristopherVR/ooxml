@@ -7,6 +7,10 @@ import { createWorkbook } from '../../../xlsx/workbook';
 import { saveXlsx } from '../../../xlsx/write/index';
 import type { SecurityCase } from '../case';
 
+const ID = '{00000000-0000-4000-8000-000000000001}';
+const OTHER = '{00000000-0000-4000-8000-000000000002}';
+const LAST = '{00000000-0000-4000-8000-000000000003}';
+
 const hostOf = (doc: Y.Doc) =>
 	({
 		doc,
@@ -30,14 +34,14 @@ export const cases: readonly SecurityCase[] = [
 			});
 			const { sheets, parts } = sharedWorkbook(doc);
 			const [sheet] = [...sheets.keys()];
-			const view = (id: string, filter: object) => {
-				const filters = [{ id: 'f', columns: [{ offset: 0 }], ...filter }];
-				parts.views.set(`${sheet}/${id}`, { i: 0, d: { id, name: id, filters } });
+			const view = (name: string, id: string, filter: object) => {
+				const filters = [{ id: ID, columns: [{ offset: 0 }], ...filter }];
+				parts.views.set(`${sheet}/${id}`, { i: 0, d: { id, name, filters } });
 			};
 			doc.transact(() => {
-				view('criteria', { tableId: 9 });
-				view('values', { tableId: 9, columns: [{ offset: 0, values: 5 }] });
-				view('table', { tableId: 9, columns: [{ offset: 0, values: ['x'] }] });
+				view('criteria', ID, { tableId: 9 });
+				view('values', OTHER, { tableId: 9, columns: [{ offset: 0, values: 5 }] });
+				view('table', LAST, { tableId: 9, columns: [{ offset: 0, values: ['x'] }] });
 			});
 			const bytes = await saveXlsx(edit.workbook);
 			return {
@@ -48,7 +52,7 @@ export const cases: readonly SecurityCase[] = [
 		},
 		expected: {
 			leftOut: ['views', 'views'],
-			views: [{ id: 'table', name: 'table', filters: [] }],
+			views: [{ id: LAST, name: 'table', filters: [] }],
 			saved: true,
 		},
 	},

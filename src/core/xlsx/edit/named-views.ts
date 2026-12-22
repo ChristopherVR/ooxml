@@ -59,22 +59,11 @@ export function saveNamedSheetView(
 					name,
 					filters: captureSheetFilters(sheet, selected?.filters),
 				};
-	const parts: SheetPart[] = [...viewParts, 'autoFilter', 'tables'];
 	return ctx.run(
 		'Save sheet view',
 		'view',
-		[{ kind: 'parts', sheet: index, parts }],
+		[{ kind: 'parts', sheet: index, parts: viewParts }],
 		() => {
-			if (!previous || replaceFilters) {
-				for (const filter of view.filters ?? []) {
-					if (filter.tableId === undefined) {
-						if (sheet.autoFilter) sheet.autoFilter.uid ??= filter.id;
-					} else {
-						const table = sheet.tables.find((t) => t.id === filter.tableId);
-						if (table) table.filterUid ??= filter.id;
-					}
-				}
-			}
 			if (previous) sheet.namedSheetViews![sheet.namedSheetViews!.indexOf(previous)] = view;
 			else (sheet.namedSheetViews ??= []).push(view);
 			sheet.namedViewsChanged = true;
