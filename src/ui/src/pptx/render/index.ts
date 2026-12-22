@@ -1742,7 +1742,10 @@ export * from './master-view-pages';
 export * from './master-view-crud';
 // The undo and redo steps a Delete Layout or Delete Slide Master leaves behind.
 export * from './master-view-crud-history';
-export * from 'ooxml-core/pptx/editor/render/master-history';
+export {
+	restoreSlideMasters,
+	slideMastersEdited,
+} from 'ooxml-core/pptx/editor/render/master-history';
 export * from './deferred-rows';
 export * from './rail-focus';
 export * from './virtualized-list';
