@@ -47,6 +47,22 @@ export function reportLosses(workbook: Workbook, loss: Set<string>, selectedBasi
 		)
 	)
 		loss.add('Sheet passwords and custom protection permissions are not saved in .ods.');
+	const kept = (name: string, text: string) =>
+		sheets.some((s) => s.preserved.get(name)?.some((xml) => xml.includes(text)));
+	if (kept('extLst', 'sparklineGroup')) loss.add('Sparklines are not saved in .ods.');
+	if (kept('protectedRanges', 'protectedRange'))
+		loss.add('Ranges that can be edited on a protected sheet are not saved in .ods.');
+	const notes = sheets.flatMap((s) => s.comments);
+	if (notes.some((note) => note.replies?.length || note.resolved !== undefined))
+		loss.add('Replies and the state of comments are not saved in .ods.');
+	if (notes.some((note) => note.richText?.length || note.phonetic))
+		loss.add('Notes are saved in .ods without their formatting.');
+	if (sheets.some((s) => s.scenarios)) loss.add('Scenarios are not saved in .ods.');
+	if (sheets.some((s) => s.customViews?.length)) loss.add('Custom views are not saved in .ods.');
+	if (sheets.some((s) => s.backgroundPicture))
+		loss.add('Sheet background pictures are not saved in .ods.');
+	if (workbook.dataConnections?.connections.length)
+		loss.add('Data connections are not saved in .ods. Their tables keep the loaded values.');
 	if (sheets.some((s) => s.headerFooterImages))
 		loss.add('Header and footer pictures are not saved in .ods.');
 }

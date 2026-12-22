@@ -34,6 +34,8 @@ export function cellText(
 	styles?: OdsStyleBook,
 	base?: Font,
 	fields?: ReadonlyMap<string, string>,
+	/** Only this paragraph of the cell. */
+	only?: Element,
 ): CellText {
 	let href: string | undefined;
 	let font = base;
@@ -117,7 +119,7 @@ export function cellText(
 		}
 	};
 	let first = true;
-	for (const p of kids(cell)) {
+	for (const p of only ? [only] : kids(cell)) {
 		if (p.namespaceURI !== NS.text || (p.localName !== 'p' && p.localName !== 'h')) continue;
 		if (!first) take('\n');
 		first = false;

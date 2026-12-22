@@ -3,10 +3,17 @@
 // groups are not read: `draw:type` "shall not influence the geometry" of a custom shape, so its
 // name cannot stand in for the path.
 import { EMU_PER_POINT } from '../../units/constants';
-import type { DrawingColor, DrawingFill, DrawingLine } from '../../drawingml/types';
+import type {
+	DrawingColor,
+	DrawingFill,
+	DrawingLine,
+	DrawingTextBody,
+	DrawingTextRun,
+} from '../../drawingml/types';
 import type { ShapeNode } from '../model-shapes';
 import { NS, attr, child, is, kids, lengthToPoints } from './odf';
-import { cellText } from './read-cell';
+import type { Font } from '../model';
+import { cellText, MAX_CELL_TEXT } from './read-cell';
 import type { OdsStyleBook } from './styles-read';
 
 const APPROXIMATE = 'Some shape formatting could not be imported.';
@@ -112,27 +119,84 @@ export function readShape(
 		if (line) warn(APPROXIMATE);
 		else {
 			node.textBox = true;
-			node.text = {
-				text,
-				paragraphs: text.split('\n').map((run) => ({ runs: [{ text: run }] })),
-			};
+			node.text = readShapeText(holder, styles, props, warn);
 		}
 	}
-	if (
-		kids(holder).some(
-			(kid) =>
-				kid.namespaceURI === NS.text &&
-				(!['p', 'h'].includes(kid.localName) ||
-					attr(kid, NS.text, 'style-name') ||
-					child(kid, NS.text, 'span')),
-		)
-	)
-		warn('Text in shapes was imported without its formatting.');
 	const name = attr(el, NS.draw, 'name');
 	const description = child(el, NS.svg, 'desc')?.textContent;
 	if (name) node.name = name;
 	if (description) node.description = description;
 	return { node, box };
+}
+
+const ALIGN: Readonly<Record<string, string>> = {
+	start: 'l',
+	left: 'l',
+	center: 'ctr',
+	end: 'r',
+	right: 'r',
+	justify: 'just',
+};
+const ANCHOR: Readonly<Record<string, string>> = { top: 't', middle: 'ctr', bottom: 'b' };
+
+function textRun(text: string, font: Font, partial: () => void): DrawingTextRun {
+	if (font.strike || font.vertAlign) partial();
+	const value = color(font.color?.rgb && `#${font.color.rgb.slice(-6)}`, 1);
+	return {
+		text,
+		...(font.size ? { sizePt: font.size } : {}),
+		...(font.bold ? { bold: true } : {}),
+		...(font.italic ? { italic: true } : {}),
+		...(font.underline ? { underline: true } : {}),
+		...(font.name ? { typeface: font.name } : {}),
+		...(value ? { color: value } : {}),
+	};
+}
+
+/** Paragraphs with their alignment and the character formatting a sheet shape can hold. */
+function readShapeText(
+	holder: Element,
+	styles: OdsStyleBook,
+	props: ReadonlyMap<string, string>,
+	warn: (message: string) => void,
+): DrawingTextBody {
+	const partial = () => warn('Some text formatting in shapes could not be imported.');
+	const paragraphs: DrawingTextBody['paragraphs'] = [];
+	const lines: string[] = [];
+	let room = MAX_CELL_TEXT;
+	for (const kid of kids(holder)) {
+		if (kid.namespaceURI !== NS.text) continue;
+		if (kid.localName !== 'p' && kid.localName !== 'h') {
+			partial();
+			continue;
+		}
+		if (room <= 0) break;
+		const name = attr(kid, NS.text, 'style-name');
+		const style = name ? styles.paragraph(name) : undefined;
+		const base = style?.font ?? {};
+		const read = cellText(kid, styles, base, undefined, kid);
+		const align = Object.hasOwn(ALIGN, style?.align ?? '') ? ALIGN[style!.align!] : undefined;
+		const begin = () => {
+			paragraphs.push({ ...(align ? { align } : {}), runs: [] });
+			lines.push('');
+		};
+		begin();
+		for (const run of read.runs ?? [{ text: read.text }])
+			for (const [i, part] of run.text.slice(0, room).split('\n').entries()) {
+				if (i) begin();
+				room -= part.length + 1;
+				if (!part) continue;
+				paragraphs.at(-1)!.runs.push(textRun(part, run.font ?? base, partial));
+				lines.push(lines.pop() + part);
+			}
+	}
+	if (!paragraphs.length) paragraphs.push({ runs: [] });
+	const vertical = props.get('graphic:textarea-vertical-align') ?? '';
+	return {
+		text: lines.join('\n'),
+		paragraphs,
+		...(Object.hasOwn(ANCHOR, vertical) ? { anchor: ANCHOR[vertical]! } : {}),
+	};
 }
 
 function readFill(

@@ -865,7 +865,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `src/core/xlsx/xlsb/write-calc-chain.test.ts`.
 - [ ] **P1** Excel Binary Workbook import converts supported records into the Excel model.
       Save As can preserve the original `.xlsb` package for supported scalar cell, formatting,
-      dimension, pane, view, calculation and existing unsigned VBA edits. The writer checks
+      dimension, merged cell (`xlsx/xlsb/write-merges.test.ts`), pane, view, calculation and existing unsigned VBA edits. The writer checks
       ownership of the parts it patches, including the shared strings and row indexes.
       Native copies can also keep local legacy button assignments and assignment edits on
       DrawingML frames. Separate control property parts and ActiveX edits remain unsupported.
@@ -882,15 +882,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** OpenDocument reads and writes packaged `.ods` and flat `.fods`. Both include supported
       validations, conditional formats, charts, pictures, pivot reports, filters, groups and
       print settings. Rectangles (with rounded corners), ellipses, straight lines and text boxes
-      transfer with solid fills, outlines and plain text; a sheet password transfers between
+      transfer with solid fills, outlines and text (font, size, bold, italic, underline, colour,
+      paragraph and vertical alignment); a sheet password transfers between
       OpenDocument files (`table:protection-key`, SHA-1 or SHA-256; `xlsx/ods/shapes.test.ts`).
       In a shared workbook, an editor released before this password was read does not know it and
       unprotects such a sheet without asking. One that unfreezes panes and freezes as many rows
       and columns from A1 leaves the start of the earlier pane, which then applies again.
-      Custom shapes, paths, connectors, groups, rotated shapes, text formatting in shapes, custom
+      Custom shapes, paths, connectors, groups, rotated shapes, spacing, lists and effects of text in shapes, custom
       ribbon data and VBA do not transfer. ODF 1.3 has no named sheet views and no per-action
       sheet permissions, and its unsalted digest cannot be made from Excel's password hash, so
-      those are reported as lost. Broader conversion and native comparisons for both
+      those are reported as lost, as are sparklines, comment replies, note formatting, scenarios,
+      custom views, sheet backgrounds, editable ranges and data connections. Broader conversion and native comparisons for both
       formats are open ([format coverage](../xlsx/dev/parity-status.md)).
 - [x] **P1** x14 data validation uses the shared validation model and editor. Cross-sheet lists,
       both formula operands, messages, flags, reference updates, clearing and undo survive save;

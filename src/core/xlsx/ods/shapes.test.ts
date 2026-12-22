@@ -62,6 +62,66 @@ describe('OpenDocument drawing shapes', () => {
 		check(shapes(await loadOds(bytes)));
 	});
 
+	it('keeps the font, colour and alignment of text in shapes', async () => {
+		const styles =
+			'<style:style style:name="g2" style:family="graphic"><style:graphic-properties draw:fill="none" draw:textarea-vertical-align="middle"/></style:style>' +
+			'<style:style style:name="P1" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties fo:font-size="14pt"/></style:style>' +
+			'<style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="bold" fo:color="#ff0000" fo:font-family="Arial"/></style:style>';
+		const book = await load(
+			`<draw:rect draw:style-name="g2" ${box}><text:p text:style-name="P1">Big <text:span text:style-name="T1">red</text:span></text:p><text:p>plain</text:p></draw:rect>`,
+			styles,
+		);
+		const check = (shape: ReturnType<typeof shapes>[number]) =>
+			expect(shape.text).toEqual({
+				text: 'Big red\nplain',
+				anchor: 'ctr',
+				paragraphs: [
+					{
+						align: 'ctr',
+						runs: [
+							{ text: 'Big ', sizePt: 14 },
+							{
+								text: 'red',
+								sizePt: 14,
+								bold: true,
+								typeface: 'Arial',
+								color: { kind: 'srgb', value: 'FF0000', transforms: [] },
+							},
+						],
+					},
+					{ runs: [{ text: 'plain' }] },
+				],
+			});
+		expect(book.warnings).toEqual([]);
+		check(shapes(book)[0]!);
+		let lost: string[] = [];
+		const bytes = await saveOds(book, { onLoss: (m) => (lost = m) });
+		expect(lost).toEqual([]);
+		check(shapes(await loadOds(bytes))[0]!);
+	});
+
+	it('reports what else a save to .ods leaves out', async () => {
+		const book = createWorkbook();
+		const sheet = book.sheets[0]!;
+		sheet.preserved.set('extLst', ['<extLst><ext><x14:sparklineGroups><x14:sparklineGroup/>']);
+		sheet.preserved.set('protectedRanges', ['<protectedRanges><protectedRange name="a"/>']);
+		sheet.comments.push({
+			address: { row: 0, col: 0 },
+			author: 'A',
+			text: 'Q',
+			replies: [{ author: 'B', text: 'R' }],
+		});
+		let lost: string[] = [];
+		await saveOds(book, { onLoss: (m) => (lost = m) });
+		expect(lost).toEqual(
+			expect.arrayContaining([
+				'Sparklines are not saved in .ods.',
+				'Ranges that can be edited on a protected sheet are not saved in .ods.',
+				'Replies and the state of comments are not saved in .ods.',
+			]),
+		);
+	});
+
 	it('reads the centre and radius of a circle', async () => {
 		const book = await load(
 			'<draw:circle draw:style-name="g1" svg:cx="50pt" svg:cy="40pt" svg:r="30pt"/>',

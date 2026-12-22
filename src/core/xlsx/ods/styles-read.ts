@@ -166,6 +166,8 @@ export interface OdsStyleBook {
 	differential(name: string): DifferentialStyle | undefined;
 	conditionalMaps(name: string): readonly Element[];
 	textFont(name: string, base: Font): Font;
+	/** The text alignment and explicit font of a paragraph style. */
+	paragraph(name: string): { align?: string; font: Font };
 	columnWidth(name: string | undefined): { width?: number; hidden?: boolean };
 	rowHeight(name: string | undefined): { height?: number; custom?: boolean };
 	table(name: string | undefined): { visible: boolean; tabColor?: string; rtl: boolean };
@@ -299,6 +301,11 @@ export function createStyleBook(workbook: Workbook, roots: readonly Element[]): 
 			let props = textProps.get(name);
 			if (!props) textProps.set(name, (props = flatten('text', name).props));
 			return applyFont(font, props, faces);
+		},
+		paragraph(name) {
+			const { props } = flatten('paragraph', name);
+			const align = props.get('para:text-align');
+			return { ...(align ? { align } : {}), font: applyFont({}, props, faces) };
 		},
 		cellStyle(name) {
 			if (!name) return 0;
