@@ -616,7 +616,7 @@ export class InsertController {
 	private async insertSymbol(view: EditorView): Promise<void> {
 		const host = this.host.toolbar();
 		if (!host) return;
-		const { pickOfficeSymbol } = await import('../form/symbol-picker');
+		const { pickOfficeSymbol } = await import('./insert-pickers');
 		if (!host.isConnected) return;
 		const symbol = await pickOfficeSymbol(host, {
 			heading: translate(this.locale, 'Symbol'),
@@ -633,7 +633,7 @@ export class InsertController {
 		const host = this.host.toolbar();
 		if (!host) return;
 		const t = (label: import('./localization').LocalizationKey) => translate(this.locale, label);
-		const { pickOfficeIcon } = await import('../form/icon-picker');
+		const { pickOfficeIcon } = await import('./insert-pickers');
 		if (!host.isConnected) return;
 		const icons = await pickOfficeIcon(host, {
 			heading: t('Icons'),

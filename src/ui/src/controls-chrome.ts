@@ -110,6 +110,7 @@ export {
 	defineConnectedServices,
 };
 export { commentInitials } from './comments/types';
+export { pickOfficeSymbol } from './form/symbol-picker';
 export {
 	readOfficeProfile,
 	sanitizeOfficeProfile,
