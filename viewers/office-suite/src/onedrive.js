@@ -2,8 +2,7 @@ import { SuiteOneDrive } from './cloud-files.js';
 import { mountCloudBrowser } from './cloud-browser.js';
 import { resolveCloudOptions } from './cloud-options.js';
 import { takeLaunchLink } from './launch-link.js';
-import { conflictArchive, conflictDetailsHtml } from './onedrive-conflict.js';
-import { reportSuiteError } from './errors.js';
+import { reportSuiteError, suiteErrorMessage } from './errors.js';
 
 let labels;
 /**
@@ -134,6 +133,7 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 							button.disabled = true;
 							void task(async () => {
 								try {
+									const { conflictArchive } = await import('./onedrive-conflict.js');
 									const archive = await conflictArchive(doc, conflict);
 									if (!done) download(archive);
 								} catch (cause) {
@@ -318,6 +318,13 @@ function showConflictDetails(details, conflict) {
 		'toggle',
 		() => {
 			void (async () => {
+				let conflictDetailsHtml;
+				try {
+					({ conflictDetailsHtml } = await import('./onedrive-conflict.js'));
+				} catch (error) {
+					body.textContent = suiteErrorMessage(error);
+					return;
+				}
 				try {
 					const { diffOpcPackages } = await import('ooxml-core/opc');
 					const [remote, local] = await Promise.all([
