@@ -416,7 +416,7 @@ export const cases: readonly SecurityCase[] = [
 			const svg = svgs.join('');
 			return {
 				active: active(svg),
-				address: svg.includes('pptx.test'),
+				address: /bullet\.png/u.test(svg),
 				numbers: /="[^"]*(?:NaN|Infinity)/u.test(svg),
 			};
 		},
