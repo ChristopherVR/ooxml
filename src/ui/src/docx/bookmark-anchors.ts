@@ -15,6 +15,7 @@ import {
 	RANGE_RULES,
 	sameAnchorList,
 	sortAnchors,
+	storedAnchors,
 	trackChangesPluginKey,
 	withWholeParagraphRanges,
 	type ParagraphAnchors,
@@ -72,7 +73,7 @@ export function paragraphNodeWithBookmarks(
 /** Whether the paragraph holds an edge of a bookmark, or the name of one without its place. */
 const holdsBookmarks = (node: ProseMirrorNode): boolean =>
 	Boolean(
-		(node.attrs[BOOKMARK_ANCHORS] as TextAnchor[] | null)?.length ||
+		storedAnchors(node.attrs[BOOKMARK_ANCHORS]).length ||
 		(node.attrs.bookmarks as string[] | null)?.length,
 	);
 
@@ -89,10 +90,8 @@ export function modelBookmarkAnchors(
 ): ParagraphAnchors | undefined {
 	if (!holdsBookmarks(node)) return previous?.bookmarkAnchors && paragraphAnchors(runs, []);
 	if (!anchorsCurrentIn(node, BOOKMARK_ANCHORS)) return previous?.bookmarkAnchors;
-	const anchors = node.attrs[BOOKMARK_ANCHORS] as TextAnchor[] | null;
-	return anchors?.length
-		? paragraphAnchors(runs, anchorsToModel(node.content, anchors))
-		: undefined;
+	const anchors = storedAnchors(node.attrs[BOOKMARK_ANCHORS]);
+	return anchors.length ? paragraphAnchors(runs, anchorsToModel(node.content, anchors)) : undefined;
 }
 
 /** Whether a node's anchors are those of `previous` (their offsets compared in model units). */

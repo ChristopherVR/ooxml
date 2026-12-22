@@ -8,9 +8,11 @@ import {
 	type CollabSession,
 } from 'ooxml-core/collab';
 import { createDocument } from 'ooxml-core/docx';
+import { Fragment } from 'prosemirror-model';
 import type { DocxEditorElement } from './index';
 import './index';
 import type { EditorCore } from './editor-core';
+import { entryCopyOptions, withoutOutsideFields } from './glossary-copy';
 import { WRONG_VALUES } from './__fixtures__/wrong-values';
 
 const editors: DocxEditorElement[] = [];
@@ -77,5 +79,34 @@ describe('a page two people have open', () => {
 		}
 		viewOf(bob).dispatch(viewOf(bob).state.tr.insertText('Y', 1));
 		expect(viewOf(ada).state.doc.textContent).toBe('YXonecelltwo');
+	});
+
+	it.each([
+		['is no list', { bookmarkAnchors: { length: 1 }, bookmarks: { length: 1 } }],
+		['holds nothing', { bookmarkAnchors: [null, { name: 'b', edge: 'start', offset: 'x' }] }],
+		['is before the text', { bookmarkAnchors: [{ name: 'b', edge: 'start', offset: -1 }] }],
+	])('takes a building block where a bookmark list %s', async (_name, attrs) => {
+		const [ada, bob] = room();
+		const view = viewOf(ada);
+		const { tr } = view.state;
+		for (const [name, value] of Object.entries(attrs)) tr.setNodeAttribute(0, name, value);
+		view.dispatch(tr);
+		const { schema } = view.state;
+		const before = view.state.doc.child(0);
+		const inserted = withoutOutsideFields(
+			Fragment.from(
+				before.type.create({ ...before.attrs, id: 'new' }, [
+					// Half a field is not taken over: the anchors are then moved.
+					schema.nodes.fieldMarker!.create({ kind: 'begin' }),
+					schema.text('a'),
+				]),
+			),
+			() => {},
+		);
+		expect(inserted.firstChild!.childCount).toBe(1);
+		expect(inserted.firstChild!.textContent).toBe('a');
+		const { usedBookmarks } = entryCopyOptions(view, ada.documentModel!, false, () => {});
+		expect(usedBookmarks).toEqual(new Set());
+		expect(bob.documentModel!.blocks[0]).not.toHaveProperty('bookmarkAnchors.anchors.0');
 	});
 });

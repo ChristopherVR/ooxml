@@ -13,12 +13,12 @@ import {
 	anchorsCurrentIn,
 	markAnchorsCurrent,
 	pastedFieldSlice,
-	type TextAnchor,
+	storedAnchors,
 } from 'ooxml-core/docx/ui';
 import { Fragment, Slice, type Node } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { BOOKMARK_ANCHORS } from './bookmark-anchors';
-import { docToModel, modelToDoc } from './model-adapter';
+import { docToModel, modelToDoc, readableParagraph } from './model-adapter';
 
 /** How many of the first `at` positions of `was` hold field markers that `now` lacks, for each `at`. */
 function removedMarkers(was: Node, now: Node): Uint32Array {
@@ -44,13 +44,13 @@ function withBookmarksOf(was: Node, now: Node): Node {
 		now.forEach((child, _offset, index) => children.push(withBookmarksOf(was.child(index), child)));
 		return now.copy(Fragment.fromArray(children));
 	}
-	const anchors = was.attrs[BOOKMARK_ANCHORS] as TextAnchor[] | null | undefined;
+	const anchors = storedAnchors(was.attrs[BOOKMARK_ANCHORS]);
 	let node = now;
-	if (anchors?.length) {
+	if (anchors.length) {
 		const removed = removedMarkers(was, now);
 		const moved = anchors.map((anchor) => ({
 			...anchor,
-			offset: anchor.offset - removed[anchor.offset]!,
+			offset: anchor.offset - (removed[Math.min(anchor.offset, was.content.size)] ?? 0),
 		}));
 		node = now.type.create({ ...now.attrs, [BOOKMARK_ANCHORS]: moved }, now.content, now.marks);
 	}
@@ -94,8 +94,8 @@ export function entryCopyOptions(
 	// The view can be ahead of the model.
 	view.state.doc.descendants((node) => {
 		if (node.type.name !== 'paragraph') return true;
-		(node.attrs.bookmarks as string[] | null)?.forEach(add);
-		(node.attrs[BOOKMARK_ANCHORS] as { name: string }[] | null)?.forEach(({ name }) => add(name));
+		(readableParagraph(node.attrs).bookmarks as string[] | null)?.forEach(add);
+		for (const { name } of storedAnchors(node.attrs[BOOKMARK_ANCHORS])) add(name);
 		return false;
 	});
 	return { usedBookmarks, asText, checkStory: (blocks) => checkStory(blocks, onReduced) };

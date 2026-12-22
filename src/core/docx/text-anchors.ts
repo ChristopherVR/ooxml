@@ -127,6 +127,7 @@ export function storedAnchors(value: unknown): readonly TextAnchor[] {
 	const isAnchor = (item: Partial<TextAnchor> | null | undefined) =>
 		typeof item?.name === 'string' &&
 		Number.isInteger(item.offset) &&
+		item.offset! >= 0 &&
 		(item.edge === 'start' || item.edge === 'end');
 	return value.every(isAnchor) ? value : value.filter(isAnchor);
 }

@@ -18,6 +18,7 @@ import {
 	limitedSlice,
 	loadRepeatingSections,
 	RESTRUCTURE_TABLE_META,
+	storedAnchors,
 	swapInline,
 	wordYjsPluginKey,
 	type ControlSpan,
@@ -30,6 +31,7 @@ import { Selection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { copyListedEntry, entryCopyOptions, withoutOutsideFields } from './glossary-copy';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';
+import { readableParagraph } from './model-adapter';
 import { PARTIAL_ENTRY, showProtectionNotice } from './protection-notice';
 import { schema } from './schema';
 
@@ -161,7 +163,7 @@ function carryRanges(tr: Transaction, before: ProseMirrorNode, from: number, to:
 	const [first, last] = [old[0]!.node, old.at(-1)!.node];
 
 	const edges = old.flatMap(({ node }) =>
-		((node.attrs.bookmarkAnchors ?? []) as TextAnchor[]).map((anchor) => ({
+		storedAnchors(node.attrs.bookmarkAnchors).map((anchor) => ({
 			anchor,
 			atStart: node === first && anchor.offset === 0,
 			atEnd: node === last && anchor.offset >= node.content.size,
@@ -178,14 +180,18 @@ function carryRanges(tr: Transaction, before: ProseMirrorNode, from: number, to:
 		else ends!.push({ ...anchor, offset: now.at(-1)!.node.content.size });
 	}
 
-	const everywhere = ((first.attrs.permissions ?? []) as Range[]).flatMap((range) => {
-		const end = ((last.attrs.permissions ?? []) as Range[]).find(({ id }) => id === range.id);
-		return (range.from === 0 || range.fromPrevious) &&
-			end &&
-			(end.to >= last.content.size || end.toNext)
-			? [{ range, end }]
-			: [];
-	});
+	const everywhere = ((readableParagraph(first.attrs).permissions ?? []) as Range[]).flatMap(
+		(range) => {
+			const end = ((readableParagraph(last.attrs).permissions ?? []) as Range[]).find(
+				({ id }) => id === range.id,
+			);
+			return (range.from === 0 || range.fromPrevious) &&
+				end &&
+				(end.to >= last.content.size || end.toNext)
+				? [{ range, end }]
+				: [];
+		},
+	);
 	for (const [index, { node, pos }] of now.entries()) {
 		const anchors = [...(index === 0 ? starts! : []), ...(index === now.length - 1 ? ends! : [])];
 		const { size } = node.content;

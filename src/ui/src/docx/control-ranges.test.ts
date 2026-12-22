@@ -182,6 +182,18 @@ describe('ranges around what a control command replaces', () => {
 			expect(savedOpen(xml)).toEqual(comments);
 		});
 
+	it('takes a building block where a paragraph has bookmark edges that are none', async () => {
+		const editor = await open(p(marked(gallery)) + p(run('After')));
+		const view = viewOf(editor);
+		view.dispatch(
+			view.state.tr.setNodeAttribute(0, 'bookmarkAnchors', [null, { name: 'x' }, 'mark']),
+		);
+		select(view, 'Pick');
+		await pick(editor, 'Long');
+		expect(view.state.doc.child(0).textContent).toBe('first');
+		expect(view.state.doc.child(0).attrs.bookmarkAnchors).toBeNull();
+	});
+
 	it('keeps a bookmark around a list control whose entry is chosen', async () => {
 		const items =
 			'<w:dropDownList><w:listItem w:displayText="One" w:value="1"/><w:listItem w:displayText="Two" w:value="2"/></w:dropDownList>';
