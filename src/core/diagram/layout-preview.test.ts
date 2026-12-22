@@ -113,6 +113,30 @@ describe('uncached diagram previews', () => {
 		expect(painted.drawing!.shapes.slice(2)).toEqual(saved.drawing!.shapes);
 	});
 
+	it('draws the straight connectors of a horizontal hierarchy', () => {
+		const preview = previewDiagramLayout({
+			...input,
+			connectorLines: true,
+			nodes: [
+				{ id: 'a', text: 'Lead' },
+				{ id: 'b', text: 'Design', parentId: 'a' },
+				{ id: 'c', text: 'Build', parentId: 'a' },
+			],
+			source: {
+				layoutXml: loadBuiltinSmartArtLayoutXml(
+					'urn:microsoft.com/office/officeart/2005/8/layout/hierarchy2',
+				),
+			},
+		});
+		expect(preview.issues.map(({ code }) => code)).not.toContain('DIAGRAM_CONNECTORS_PARTIAL');
+		const lines = preview.drawing!.shapes.filter(({ paths }) => paths);
+		expect(lines).toHaveLength(2);
+		for (const line of lines) {
+			expect(line.paths![0]!.commands).toHaveLength(2);
+			expect(line.frame.width).toBeGreaterThan(0);
+		}
+	});
+
 	it('runs the complete built-in corpus without silent empty or non-finite drawings', () => {
 		let interpreted = 0;
 		for (const entry of listBuiltinSmartArtLayouts()) {

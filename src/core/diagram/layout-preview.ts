@@ -209,8 +209,7 @@ export function previewDiagramLayout(input: DiagramPreviewInput): DiagramPreview
 			)
 				issues.push({
 					code: 'DIAGRAM_CONNECTORS_PARTIAL',
-					message:
-						"This interpreted preview does not reconstruct the layout's bent or unsupported hierarchy connectors.",
+					message: 'This interpreted preview does not reconstruct every connector of the layout.',
 				});
 			const vars = data.presLayoutVars;
 			if (

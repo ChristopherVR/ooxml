@@ -1,11 +1,12 @@
 /**
- * The bent 1-D connectors of a hierarchy (`conn` with `connRout="bend"`, `dim="1D"`): the lines
- * from a parent to its children, routed from the public layout definition alone (ECMA-376 Part 1,
- * 21.4.2 and 21.4.7): `begPts` / `endPts` name the points joined, `bendPt` the end the bend is
- * measured from and the `bendDist` constraint how far away it is.
+ * The 1-D connectors of a layout (`conn` with `dim="1D"`): the straight and bent lines between two
+ * shapes, routed from the public layout definition alone (ECMA-376 Part 1, 21.4.2 and 21.4.7):
+ * `begPts` / `endPts` name the points joined, `connRout` the route (`stra` when absent), `bendPt`
+ * the end the bend is measured from and the `bendDist` constraint how far away it is.
  *
- * What the definition leaves to the application is not guessed: a line with an arrowhead, a
- * padding, a corner, `auto` or `radial` connection point, or another route is reported as missing.
+ * What the definition leaves to the application is not guessed: a line with an arrowhead or a
+ * padding, an `auto` or `radial` connection point, a bend that meets a corner (the definition does
+ * not say from which side) or a curve is reported as missing.
  */
 
 import { connectorEnds } from './alg-connector';
@@ -31,7 +32,7 @@ export interface ConnectorLines {
 	missing: boolean;
 }
 
-/** A connection point, and whether a line meets that edge vertically. */
+/** A point on an edge's middle, and whether a line meets that edge vertically. */
 interface Site extends Point {
 	vertical: boolean;
 }
@@ -53,16 +54,40 @@ function site(box: Box, name: string): Site | undefined {
 	}
 }
 
-/** The sites a `begPts` / `endPts` list names; `undefined` when one of them is not routed here. */
-function sites(box: Box, list: string | undefined): Site[] | undefined {
+/** The place of any connection point the definition fixes, corners and the centre included. */
+export function connectionPoint(box: Box, name: string): Point | undefined {
+	switch (name) {
+		case 'ctr':
+			return { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+		case 'tL':
+			return { x: box.x, y: box.y };
+		case 'tR':
+			return { x: box.x + box.w, y: box.y };
+		case 'bL':
+			return { x: box.x, y: box.y + box.h };
+		case 'bR':
+			return { x: box.x + box.w, y: box.y + box.h };
+		default: {
+			const middle = site(box, name);
+			return middle && { x: middle.x, y: middle.y };
+		}
+	}
+}
+
+/** The points a `begPts` / `endPts` list names; `undefined` when `find` does not know one. */
+function named<T extends Point>(
+	box: Box,
+	list: string | undefined,
+	find: (box: Box, name: string) => T | undefined,
+): T[] | undefined {
 	const names = (list ?? '').split(/[\s,]+/u).filter(Boolean);
-	const found = names.flatMap((name) => site(box, name) ?? []);
+	const found = names.flatMap((name) => find(box, name) ?? []);
 	return found.length > 0 && found.length === names.length ? found : undefined;
 }
 
-/** The pair of sites closest to each other. */
-function nearest(begins: readonly Site[], ends: readonly Site[]): [Site, Site] {
-	let best: [Site, Site] = [begins[0]!, ends[0]!];
+/** The pair of points closest to each other. */
+function nearest<T extends Point>(begins: readonly T[], ends: readonly T[]): [T, T] {
+	let best: [T, T] = [begins[0]!, ends[0]!];
 	let distance = Infinity;
 	for (const begin of begins) {
 		for (const end of ends) {
@@ -125,10 +150,35 @@ function placedScale(shape: EngineNode): number {
 	return node?.hierScale ?? 1;
 }
 
+function route(node: EngineNode): Point[] | undefined {
+	const { params } = node.alg;
+	const { src, dst } = connectorEnds(node);
+	if (!src?.box || !dst?.box) {
+		return undefined;
+	}
+	if (params.connRout !== 'bend') {
+		const begins = named(src.box, params.begPts, connectionPoint);
+		const ends = named(dst.box, params.endPts, connectionPoint);
+		return begins && ends && nearest(begins, ends);
+	}
+	const begins = named(src.box, params.begPts, site);
+	const ends = named(dst.box, params.endPts, site);
+	if (!begins || !ends) {
+		return undefined;
+	}
+	const bendDist = node.values.get('bendDist');
+	return bentRoute(
+		...nearest(begins, ends),
+		// The constraint is in the definition's own space, which the hierarchy scaled to fit.
+		bendDist === undefined ? undefined : bendDist * placedScale(dst),
+		params.bendPt,
+	);
+}
+
 function connectorLine(node: EngineNode): ConnectorLine | undefined {
 	const { params } = node.alg;
 	if (
-		params.connRout !== 'bend' ||
+		!['stra', 'bend'].includes(params.connRout ?? 'stra') ||
 		params.dim !== '1D' ||
 		(params.begSty ?? 'noArr') !== 'noArr' ||
 		(params.endSty ?? 'arr') !== 'noArr' ||
@@ -137,24 +187,15 @@ function connectorLine(node: EngineNode): ConnectorLine | undefined {
 	) {
 		return undefined;
 	}
-	const { src, dst } = connectorEnds(node);
-	const begins = src?.box && sites(src.box, params.begPts);
-	const ends = dst?.box && sites(dst.box, params.endPts);
-	if (!begins || !ends) {
+	const points = route(node);
+	if (!points) {
 		return undefined;
 	}
-	const bendDist = node.values.get('bendDist');
-	const points = bentRoute(
-		...nearest(begins, ends),
-		// The constraint is in the definition's own space, which the hierarchy scaled to fit.
-		bendDist === undefined ? undefined : bendDist * placedScale(dst),
-		params.bendPt,
-	);
 	if (!points.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))) {
 		return undefined;
 	}
 	const styleLabel = engineStyleLabel(node);
-	const nodeId = dst.point.source?.id;
+	const nodeId = connectorEnds(node).dst?.point.source?.id;
 	return { points, ...(styleLabel ? { styleLabel } : {}), ...(nodeId ? { nodeId } : {}) };
 }
 

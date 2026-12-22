@@ -1,4 +1,4 @@
-// The bent hierarchy lines of an interpreted preview as drawing shapes: an unfilled polyline each,
+// The connector lines of an interpreted preview as drawing shapes: an unfilled polyline each,
 // coloured by its own style label (`parChTrans1D2` and the like), as cached drawings hold them.
 import { applyDiagramRoleColors } from './layout-role-style';
 import type { ConnectorLine } from './engine/connector-lines';
