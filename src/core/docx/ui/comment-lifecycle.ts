@@ -221,10 +221,12 @@ export function commentLifecyclePlugin(store?: CommentThreadStore): Plugin {
 			)
 				return null;
 			const threads = threadsOf(newState);
-			if (!threads?.length) return null;
+			if (!threads) return null;
 			const tr = newState.tr;
 			const inline = new Map<string, number[]>();
 			const pasted = pasteComments(tr, transactions, threads, store?.newId ?? pasteId, inline);
+			// Text can name a comment the document does not have: the copy then names none.
+			if (!threads.length) return tr.docChanged ? tr : null;
 			let current = pasted ?? threads;
 			const candidates = transactions.some((item) => item.getMeta('uiEvent') === 'cut')
 				? new Set<string>()
