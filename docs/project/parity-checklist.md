@@ -870,6 +870,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       print settings. Rectangles (with rounded corners), ellipses, straight lines and text boxes
       transfer with solid fills, outlines and plain text; a sheet password transfers between
       OpenDocument files (`table:protection-key`, SHA-1 or SHA-256; `xlsx/ods/shapes.test.ts`).
+      In a shared workbook, an editor released before this password was read does not know it and
+      unprotects such a sheet without asking.
       Custom shapes, paths, connectors, groups, rotated shapes, text formatting in shapes, custom
       ribbon data and VBA do not transfer. ODF 1.3 has no named sheet views and no per-action
       sheet permissions, and its unsalted digest cannot be made from Excel's password hash, so
@@ -970,7 +972,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       calculated field over a number-grouped field (`pivot/group-calc.test.ts`). The same holds for
       calculated items beside groups, calculated fields, a report filter or label and value filters
       of other fields, on several fields at once (where they cross, the last formula in solve order
-      decides) and with formulas for single cells: such a report loads as editable only when every
+      decides; the expected numbers of that test were worked out by hand, not by Excel) and with
+      formulas for single cells: such a report loads as editable only when every
       computed cell equals the one Excel saved (`pivot/calculated-items.test.ts`). As Microsoft
       documents, the summary function cannot be changed while there are calculated items, so only
       Sum value fields can be added; which formula wins when two single-cell formulas overlap is

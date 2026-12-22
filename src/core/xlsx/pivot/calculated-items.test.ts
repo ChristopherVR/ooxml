@@ -171,6 +171,8 @@ describe('calculated items saved by Excel', () => {
 		]);
 	});
 
+	// The numbers of this test and the next were worked out by hand from the documented solve order;
+	// they are not cells Excel computed.
 	it('lets the last formula in solve order decide where items of two fields cross', async () => {
 		const wb = await loadXlsx(fixture('calc-item'));
 		const session = createEditSession(wb);
