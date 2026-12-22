@@ -117,6 +117,8 @@ export function useSlideNotes({
 		(e: React.ChangeEvent<HTMLTextAreaElement>) => {
 			session.edit(e.target.value);
 			showDraft();
+			// As typed: the notes drop a line break at the end, and the box would swallow the Enter.
+			setDraft(e.target.value);
 			scheduleSave();
 		},
 		[scheduleSave, session, showDraft],

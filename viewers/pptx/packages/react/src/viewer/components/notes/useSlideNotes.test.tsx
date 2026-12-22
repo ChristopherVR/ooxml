@@ -108,6 +108,16 @@ describe('useSlideNotes commits', () => {
 		expect(latest.current!.draft).toBe('Other');
 	});
 
+	it('keeps a line break typed at the end in the box', () => {
+		const { latest } = mountHook(slide('a', 'Alpha'));
+		act(() => {
+			latest.current!.handlePlainChange({
+				target: { value: 'Alpha\n' },
+			} as React.ChangeEvent<HTMLTextAreaElement>);
+		});
+		expect(latest.current!.draft).toBe('Alpha\n');
+	});
+
 	it('a blur before the next render commits the edit, not the rendered draft', () => {
 		const { latest, onUpdateNotes } = mountHook(slide('a', 'Alpha'));
 		// Read the handlers once: a blur that lands before React re-renders still holds these.
