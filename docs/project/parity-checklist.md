@@ -2592,6 +2592,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       another drags or cuts that same paragraph is lost: Yjs has no move, so the paragraph is taken
       out and put in again as the mover had it. A paragraph dragged within a table cell can still
       get letters of another when two people do this at once.
+- [ ] **P3** A paragraph dragged together with its paragraph mark may give the paragraph it is dropped
+      at the formatting of the one after its old place. This is read from the code of the editor's
+      drop, not confirmed in a browser or compared with Word.
 - [ ] **P2** In a shared document (a Yjs room), a list made by a paste, the list buttons or a building
       block sends the others its number but not its definition (`docs/docx/collaboration.md`: numbering
       definitions are not shared), so their editors do not show it as the list it is.
