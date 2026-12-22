@@ -2638,14 +2638,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       document's and the host's shared building blocks, not those of the user's Word templates or
       Word's built-in ones, and its gallery and category cannot be changed in the properties
       dialog; a document's building block goes in without its pictures, link targets, notes and
-      comments. Open for repeating sections: an item cannot
+      comments, which a notice says. Open for repeating sections: an item cannot
       be added or deleted while changes are tracked (Word 16 allows it and records no revision), a
       comment on an item is not copied with it (Word copies it), and a bound section inside another
       bound section, or one whose data another control shows, is refused, as is a section in a table
       cell that also holds a nested table. A bound section cannot be saved while an item is split
       by another (one of its paragraphs dragged into the other item). An editable range
       (`w:permStart`) around a gallery control is saved around the last paragraph only when the
-      chosen building block has several. Done:
+      chosen building block has several. A bookmark marker between two blocks stays in its place
+      when they change order, so a bookmark over two swapped items ends before it starts (an
+      editable range follows its paragraphs, `docx/split-moved-ranges.test.ts`; in headers,
+      footers and notes it does not). An end marker of an editable range between two table rows
+      is not read, so the editor takes the range as going on after the table. Done:
       items of block, table row and cell sections are added and deleted with the plus button and
       the context menu, Repeating section, Picture and Building block gallery are inserted from
       Insert > Content control, inline controls nested in inline controls are kept through every

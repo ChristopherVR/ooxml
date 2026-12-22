@@ -250,7 +250,10 @@ not listed. An entry of one paragraph goes in as text. One of several paragraphs
 as blocks, with the control around them, when the control fills its paragraph; otherwise a message
 says why not, as it does while Track Changes is on. An entry of the document's glossary part is
 inserted without its pictures, notes, comments and link targets: these name parts and relationships
-of the glossary, which the document does not have.
+of the glossary, which the document does not have. A notice says so when the entry has any
+(`partial` on the entry), from the control and from Quick Parts. Around a cell, the entry's tables
+are saved among its paragraphs; in a cell of a merged or nested table, a control takes one paragraph
+only, and a message says that the rows cannot change.
 
 A picture or other object in a line keeps its controls in its run properties, where text has a mark
 (`controlsOf` in `content-control-spans.ts` reads both). Locks, ids, wrapping, replacing and pasting
