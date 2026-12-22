@@ -500,9 +500,10 @@ export class EditorChrome {
 		}
 	}
 
-	/** Whether another document may take this one's place; asks when it has unsaved changes. */
+	/** Whether another document may take this one's place; asks when that would lose something. */
 	private async confirmDiscard(question: DiscardQuestion): Promise<boolean> {
-		if (!this.isDirty) return true;
+		// A save in progress may still fail.
+		if (!this.isDirty && !this.saving) return true;
 		const locale = this.host.locale();
 		return confirmDialog({
 			title: translate(locale, 'Unsaved changes'),

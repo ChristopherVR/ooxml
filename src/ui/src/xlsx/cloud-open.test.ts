@@ -117,6 +117,28 @@ describe('File > Open from a cloud place', () => {
 		expect(closed).toHaveBeenCalledOnce();
 		expect(core.fileName).toBe('Cloud.xlsx');
 	});
+
+	it.each(['new', 'close', 'open'] as const)(
+		'asks before %s while a copy of an unchanged workbook is being saved',
+		async (command) => {
+			const { core } = shellFixture();
+			let settle!: () => void;
+			const save = vi.fn(() => new Promise<undefined>((done) => (settle = () => done(undefined))));
+			core.storage = { save };
+			const saving = runFileCommand(core, 'saveAs', 'Copy', { chrome: chrome() });
+			await vi.waitFor(() => expect(save).toHaveBeenCalled());
+			expect(core.dirty.dirty).toBe(false);
+			const book = core.workbook;
+			const running = runFileCommand(core, command, undefined, { chrome: chrome() });
+			const find = () => core.host.shadowRoot!.querySelector('office-ui-message-dialog');
+			await vi.waitFor(() => expect(find()).not.toBeNull());
+			find()!.shadowRoot!.querySelector<HTMLButtonElement>('button.cancel')!.click();
+			await running;
+			expect(core.workbook).toBe(book);
+			settle();
+			await saving;
+		},
+	);
 });
 
 describe('File > Open page places', () => {

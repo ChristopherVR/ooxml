@@ -263,4 +263,23 @@ describe('<docx-editor> New and Open with unsaved changes', () => {
 		expect(dialogIn(editor)).toBeNull();
 		expect(editor.fileName).toBe('Host.docx');
 	});
+
+	it.each(['new', 'open', 'close'] as const)(
+		'asks before %s while a save is pending',
+		async (command) => {
+			const editor = mount();
+			let settle!: () => void;
+			const save = vi.fn(() => new Promise<void>((done) => (settle = done)));
+			editor.storage = { save };
+			const saving = chrome(editor).run('save');
+			await vi.waitFor(() => expect(save).toHaveBeenCalled());
+			const running = chrome(editor).run(command);
+			const dialog = dialogIn(editor) as HTMLElement;
+			(dialog.shadowRoot!.querySelector('button.cancel') as HTMLButtonElement).click();
+			await running;
+			expect(editor.fileName).toBe('Report.docx');
+			settle();
+			await saving;
+		},
+	);
 });

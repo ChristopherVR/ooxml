@@ -309,6 +309,12 @@ function showReplacement(
 	return stopped;
 }
 
+/**
+ * Whether another workbook in this one's place would lose something: unsaved changes, or a save or
+ * copy in progress, which stops when the workbook goes.
+ */
+const mayLose = (core: EditorCore): boolean => core.dirty.dirty || isSaving(core);
+
 /** Ask, in an in-app dialog, whether unsaved changes may be discarded. */
 function confirmDiscard(core: EditorCore, message: string): Promise<boolean> {
 	const t = core.ctx.t;
@@ -334,7 +340,7 @@ export async function openCloudFile(
 	confirmed?: () => void,
 ): Promise<boolean> {
 	if (
-		core.dirty.dirty &&
+		mayLose(core) &&
 		!(await confirmDiscard(core, 'Discard unsaved changes and open another workbook?'))
 	)
 		return false;
@@ -937,14 +943,14 @@ export async function runFileCommand(
 		switch (command) {
 			case 'new':
 				if (
-					core.dirty.dirty &&
+					mayLose(core) &&
 					!(await confirmDiscard(core, 'Discard unsaved changes and start a new workbook?'))
 				)
 					return;
 				return newInto(core, chrome);
 			case 'open': {
 				if (
-					core.dirty.dirty &&
+					mayLose(core) &&
 					!(await confirmDiscard(core, 'Discard unsaved changes and open another workbook?'))
 				)
 					return;
@@ -974,7 +980,7 @@ export async function runFileCommand(
 				const closing = core.workbook;
 				if (!(await core.vba.beforeWorkbookClose()) || core.workbook !== closing) return;
 				if (
-					core.dirty.dirty &&
+					mayLose(core) &&
 					!(await confirmDiscard(core, 'Discard unsaved changes and close this workbook?'))
 				)
 					return;
