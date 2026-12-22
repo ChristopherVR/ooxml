@@ -140,6 +140,12 @@ sizes and the theme. It emits `notes-page-change` (`slideIndex`, `notes`, `segme
 `notes-page-select` (`slideIndex`) and `notes-page-close`; the host applies them. The pictures
 are drawn by the DOM slide renderer, which loads when the view first opens.
 
+Commands few people use load on first use from one module, `../on-demand.ts`: the contents of the
+Notes Page and of `pptx-ui-pdf-export-dialog`, Convert to SmartArt, Draw Table and Eraser, Table
+Effects, and Insert > Zoom, Photo Album and Reuse Slides. Import it only through
+`../on-demand-loader.ts`; `loadForCommand` there tells the reader when a download fails and offers
+Retry. The elements themselves stay registered from the start.
+
 `pptx-ui-notes-toolbar` is the formatting row above the speaker-notes editor. It
 differs from a ribbon command because it owns one `role="toolbar"` with roving
 focus, an editor-dependent enabled state and an in-element hyperlink form.

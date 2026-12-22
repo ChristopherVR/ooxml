@@ -49,7 +49,7 @@ export function seedNotesEditor(
 	const originals = normalizeSegments(segments);
 	const shown = applyNotesLevelDefaults(originals, resolveNotesLevelStyle(notesStyle, 0));
 	// Random, so a run pasted from another slide's notes is not taken for one of these.
-	const token = Math.random().toString(36).slice(2);
+	const token = crypto.getRandomValues(new Uint32Array(2)).join('-');
 	seeds.set(editor, { token, segments: originals, shown });
 	// Built by the serialiser below: text is escaped, links and CSS values are allow-listed.
 	editor.innerHTML = segmentsToEditorHtml(shown, token);
