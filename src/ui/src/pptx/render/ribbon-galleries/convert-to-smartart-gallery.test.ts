@@ -1,8 +1,8 @@
 import type { PptxElement } from 'ooxml-core/pptx';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { preloadSmartArtBuiltinLayouts } from '../smartart-builtin-layouts';
-import { canConvertToSmartArt } from './convert-to-smartart-gallery';
+import { preloadSmartArtBuiltinLayouts, smartArtBuiltinLayouts } from '../smartart-builtin-layouts';
+import { canConvertToSmartArt, MAX_SMARTART_PARAGRAPHS } from './convert-to-smartart-gallery';
 import { applyRibbonGalleryItem, buildRibbonGallery } from './gallery-registry';
 
 const BLOCKS = 'urn:microsoft.com/office/officeart/2005/8/layout/default';
@@ -37,6 +37,29 @@ describe('Convert to SmartArt', () => {
 		expect(canConvertToSmartArt(box({ locks: { noChangeShapeType: true } }))).toBe(false);
 		expect(canConvertToSmartArt({ ...box(), type: 'table' } as PptxElement)).toBe(false);
 		expect(buildRibbonGallery('convertToSmartArt', { element: null }).disabled).toBe(true);
+	});
+
+	it('refuses equations and too many paragraphs, and says that links go', () => {
+		const lines = (count: number) =>
+			box({
+				textSegments: Array.from({ length: count * 2 - 1 }, (_, index) =>
+					index % 2 ? { text: '\n', style: {}, isParagraphBreak: true } : { text: 'x', style: {} },
+				),
+			});
+		expect(MAX_SMARTART_PARAGRAPHS).toBe(smartArtBuiltinLayouts()!.MAX_TEXT_SMARTART_NODES);
+		expect(canConvertToSmartArt(lines(300))).toBe(true);
+		expect(canConvertToSmartArt(lines(301))).toBe(false);
+		const equation = { text: '[Equation]', style: {}, equationXml: { 'm:oMathPara': {} } };
+		const withEquation = box({ textSegments: [{ text: 'Plan', style: {} }, equation] });
+		expect(canConvertToSmartArt(withEquation)).toBe(false);
+		expect(
+			applyRibbonGalleryItem('convertToSmartArt', BLOCKS, { element: withEquation }),
+		).toBeNull();
+		const notice = (element: PptxElement) =>
+			buildRibbonGallery('convertToSmartArt', { element }).noticeKey;
+		expect(notice(box())).toBeUndefined();
+		const linked = [{ text: 'Plan', style: { hyperlink: 'https://example.com/' } }];
+		expect(notice(box({ textSegments: linked }))).toBe('pptx.gallery.convertToSmartArt.linksLost');
 	});
 
 	it('replaces the text box with a drawn diagram of its paragraphs, in place', () => {

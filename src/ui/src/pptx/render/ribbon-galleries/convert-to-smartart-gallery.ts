@@ -63,20 +63,37 @@ const isGrouped = (id: string, slide: Pick<PptxSlide, 'elements'> | null | undef
 	return Boolean(slide?.elements.some((entry) => entry.type === 'group' && holds(entry.children)));
 };
 
-/** True when `element` is an unlocked text box or shape that holds some text. */
+/** `MAX_TEXT_SMARTART_NODES` of the lazy layout library, which this module must not load. */
+export const MAX_SMARTART_PARAGRAPHS = 300;
+
+/**
+ * True when `element` is an unlocked text box or shape that holds some text. An equation has no
+ * place in a diagram's text, so a box with one is refused rather than losing it.
+ */
 export function canConvertToSmartArt(
 	element: PptxElement | null | undefined,
 	slide?: Pick<PptxSlide, 'elements'> | null,
 ): boolean {
+	if (!element || !hasTextProperties(element)) return false;
+	const filled = readElementParagraphs(element).filter(({ text }) => text.trim() !== '').length;
 	return (
-		element !== null &&
-		element !== undefined &&
-		hasTextProperties(element) &&
+		filled > 0 &&
+		filled <= MAX_SMARTART_PARAGRAPHS &&
+		!element.textSegments?.some((segment) => segment.equationXml) &&
 		canInteractWithElement(element, 'changeShapeType') &&
-		!isGrouped(element.id, slide) &&
-		readElementParagraphs(element).some((paragraph) => paragraph.text.trim() !== '')
+		!isGrouped(element.id, slide)
 	);
 }
+
+/** Diagram text is plain, so links would go: the picker says so before the pick. */
+const hasLinks = (element: PptxElement | null): boolean =>
+	Boolean(
+		element &&
+		hasTextProperties(element) &&
+		element.textSegments?.some(
+			({ style }) => style?.hyperlink ?? style?.hyperlinkAction ?? style?.hyperlinkMouseOver,
+		),
+	);
 
 export const CONVERT_TO_SMARTART_GALLERY: RibbonGalleryModule = {
 	build(ctx) {
@@ -87,6 +104,9 @@ export const CONVERT_TO_SMARTART_GALLERY: RibbonGalleryModule = {
 			disabled: !canConvertToSmartArt(ctx.element, ctx.activeSlide),
 			// The layouts are offered by the picker dialog, not as tiles in the ribbon.
 			sections: [],
+			...(hasLinks(ctx.element) && {
+				noticeKey: 'pptx.gallery.convertToSmartArt.linksLost',
+			}),
 		};
 	},
 	apply(itemId, ctx) {

@@ -46,7 +46,8 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.bullets.title': 'Aufzählungszeichen',
 	'pptx.gallery.convertToSmartArt.title': 'In SmartArt konvertieren',
 	'pptx.gallery.convertToSmartArt.needsText':
-		'In SmartArt konvertieren (Textfeld mit Text auswählen)',
+		'In SmartArt konvertieren (Textfeld mit Text auswählen, höchstens 300 Absätze und keine Formeln)',
+	'pptx.gallery.convertToSmartArt.linksLost': 'Die Links in diesem Text werden entfernt.',
 	'pptx.gallery.convertToSmartArt.failed':
 		'Dieser Text konnte nicht in SmartArt konvertiert werden.',
 	'pptx.gallery.alignText.title': 'Text ausrichten',

@@ -19,6 +19,7 @@ import { preloadSmartArtBuiltinLayouts } from '../render/smartart-builtin-layout
 export function pickSmartArtLayout(
 	host: HTMLElement,
 	text: (key: string, fallback: string) => string,
+	notice = '',
 ): Promise<string | undefined> {
 	const doc = host.ownerDocument;
 	defineSmartArtPicker(doc.defaultView?.customElements);
@@ -26,6 +27,7 @@ export function pickSmartArtLayout(
 	picker.itemsEditor = false;
 	const status = doc.createElement('div');
 	status.setAttribute('role', 'status');
+	status.textContent = notice;
 	const body = doc.createElement('div');
 	body.append(picker, status);
 	const title = text('pptx.gallery.convertToSmartArt.title', 'Convert to SmartArt');

@@ -15,6 +15,10 @@ export function buildDialogControl(
 	const key = homeControlKey(control);
 	let state: RibbonHomeViewState = { controls: {} };
 	let open = false;
+	const notice = () => {
+		const labelKey = state.controls[key]?.gallery?.descriptor?.noticeKey;
+		return labelKey ? homeLabel(state, labelKey, labelKey) : '';
+	};
 	const button = makeHomeButton(ctx.doc, control, () => {
 		if (open) return;
 		open = true;
@@ -25,8 +29,10 @@ export function buildDialogControl(
 		};
 		void import('./convert-to-smartart-dialog').then(
 			({ pickSmartArtLayout }) =>
-				pickSmartArtLayout(button.parentElement ?? ctx.doc.body, (label, fallback) =>
-					homeLabel(state, label, fallback),
+				pickSmartArtLayout(
+					button.parentElement ?? ctx.doc.body,
+					(label, fallback) => homeLabel(state, label, fallback),
+					notice(),
 				).then((layoutId) => {
 					closed();
 					if (layoutId && !button.disabled) {

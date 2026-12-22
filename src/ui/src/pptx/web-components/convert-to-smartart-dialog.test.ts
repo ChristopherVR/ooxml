@@ -11,7 +11,7 @@ const ID = 'home.paragraph.convertToSmartArt';
 beforeAll(registerPptxWebControls);
 afterEach(() => document.body.replaceChildren());
 
-function mount(text: string) {
+function mount(text: string, style: object = {}) {
 	const element = {
 		id: 't',
 		type: 'text',
@@ -19,7 +19,7 @@ function mount(text: string) {
 		y: 0,
 		width: 10,
 		height: 10,
-		textSegments: [{ text, style: {} }],
+		textSegments: [{ text, style }],
 	} as PptxElement;
 	const host = document.createElement('pptx-ui-ribbon-home-paragraph');
 	host.state = {
@@ -70,6 +70,14 @@ describe('Convert to SmartArt button', () => {
 		answer(host, 'cancel');
 		await vi.waitFor(() => expect(picker(host)).toBeNull());
 		expect(request).not.toHaveBeenCalled();
+	});
+
+	it('says before the pick that the links of the text go', async () => {
+		const { host, button } = mount('One', { hyperlink: 'https://example.com/' });
+		button.click();
+		await vi.waitFor(() => expect(picker(host).layouts.length).toBeGreaterThan(100), 20_000);
+		expect(host.querySelector('[role="status"]')!.textContent).toContain('links');
+		answer(host, 'cancel');
 	});
 
 	it('is disabled, with the reason, when the text box is empty', () => {

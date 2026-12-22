@@ -191,6 +191,8 @@ export interface RibbonGalleryDescriptor {
 	/** True when the selection cannot take this gallery (trigger disabled). */
 	disabled: boolean;
 	disabledReason?: string | undefined;
+	/** i18n key of what a pick would lose, shown in the gallery's own dialog. */
+	noticeKey?: string;
 	/**
 	 * Set when the entry is a one-button command (PowerPoint's Add Shape, Reset
 	 * Graphic, ...) rather than a gallery: the element draws a plain command, a

@@ -45,7 +45,8 @@ export const translations = {
 	'pptx.gallery.bullets.title': '箇条書き',
 	'pptx.gallery.convertToSmartArt.title': 'SmartArt に変換',
 	'pptx.gallery.convertToSmartArt.needsText':
-		'SmartArt に変換 (文字が入力されたテキスト ボックスを選択してください)',
+		'SmartArt に変換 (文字が入力されたテキスト ボックスを選択してください。300 段落まで、数式は使用できません)',
+	'pptx.gallery.convertToSmartArt.linksLost': 'このテキストのリンクは削除されます。',
 	'pptx.gallery.convertToSmartArt.failed': 'このテキストを SmartArt に変換できませんでした。',
 	'pptx.gallery.alignText.title': '文字の配置',
 	'pptx.gallery.alignText.top': '上揃え',

@@ -30,7 +30,8 @@ export const galleryTranslationsEn: Record<string, string> = {
 	'pptx.gallery.bullets.title': 'Bullets',
 	'pptx.gallery.convertToSmartArt.title': 'Convert to SmartArt',
 	'pptx.gallery.convertToSmartArt.needsText':
-		'Convert to SmartArt (select a text box that has text)',
+		'Convert to SmartArt (select a text box with text, at most 300 paragraphs and no equations)',
+	'pptx.gallery.convertToSmartArt.linksLost': 'The links in this text will be removed.',
 	'pptx.gallery.convertToSmartArt.failed': 'This text could not be converted to SmartArt.',
 	'pptx.gallery.alignText.title': 'Align Text',
 	'pptx.gallery.alignText.top': 'Top',

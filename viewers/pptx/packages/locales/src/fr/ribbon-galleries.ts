@@ -46,7 +46,8 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.bullets.title': 'Puces',
 	'pptx.gallery.convertToSmartArt.title': 'Convertir en SmartArt',
 	'pptx.gallery.convertToSmartArt.needsText':
-		'Convertir en SmartArt (sélectionnez une zone de texte contenant du texte)',
+		'Convertir en SmartArt (sélectionnez une zone de texte contenant du texte, 300 paragraphes au maximum et sans équation)',
+	'pptx.gallery.convertToSmartArt.linksLost': 'Les liens de ce texte seront supprimés.',
 	'pptx.gallery.convertToSmartArt.failed': 'Impossible de convertir ce texte en SmartArt.',
 	'pptx.gallery.alignText.title': 'Aligner le texte',
 	'pptx.gallery.alignText.top': 'En haut',
