@@ -1,6 +1,7 @@
 import { blobUrlToDataUrl } from '../core/core/runtime/blob-url-to-data-url';
 import type { PptxElement } from '../core/types/elements';
 import type { PptxSlide } from '../core/types/presentation';
+import type { PptxTableCell } from '../core/types/table';
 import type { TextSegment } from '../core/types/text';
 
 /** Turns a picture address of the model into one a file can carry; `undefined` leaves it out. */
@@ -44,6 +45,10 @@ export function deckPictureInliner(onDropped: (reason: string) => void): Picture
 		return inline(known, quiet);
 	};
 }
+
+const hasPicture = ({ style, textSegments }: PptxTableCell): boolean =>
+	!!style?.backgroundImageFillData ||
+	!!textSegments?.some(({ bulletInfo }) => bulletInfo?.imageDataUrl);
 
 /** A copy of the slide whose picture addresses all went through `inline`. The deck is unchanged. */
 export async function inlineSlidePictures(
@@ -100,18 +105,21 @@ export async function inlineSlidePictures(
 			return { ...element, smartArtData: { ...element.smartArtData, drawingShapes } };
 		}
 		if (element.type === 'table' && element.tableData) {
+			// Most of a large table has no picture: only the cells with one are waited for and copied.
 			const rows = await Promise.all(
-				element.tableData.rows.map(async (row) => ({
-					...row,
-					cells: await Promise.all(
-						row.cells.map(async (source) => {
-							const cell = await bullets(source);
-							return cell.style?.backgroundImageFillData
-								? { ...cell, style: await field(cell.style, 'backgroundImageFillData') }
-								: cell;
-						}),
-					),
-				})),
+				element.tableData.rows.map((row) =>
+					row.cells.some(hasPicture)
+						? Promise.all(
+								row.cells.map(async (source) => {
+									if (!hasPicture(source)) return source;
+									const cell = await bullets(source);
+									return cell.style?.backgroundImageFillData
+										? { ...cell, style: await field(cell.style, 'backgroundImageFillData') }
+										: cell;
+								}),
+							).then((cells) => ({ ...row, cells }))
+						: row,
+				),
 			);
 			return { ...element, tableData: { ...element.tableData, rows } };
 		}
