@@ -9,6 +9,7 @@ import { parseAddress, rangeContains } from '../address';
 import type { CellValue, DrawnRange, PivotTable } from '../model';
 import { PIVOT_AGGREGATES } from '../pivot/aggregates';
 import { keepsCache } from '../pivot/cache-data';
+import { pivotOutputMixed } from '../pivot/output-marks';
 import { MAX_SHARED_PIVOT_CHARS, pivotShareable, sharedPivotForm } from '../pivot/share-limit';
 import type { PartSpec } from './keyed';
 import { isRange, isText } from './part-specs';
@@ -118,7 +119,11 @@ export const pivotSpec: PartSpec<PivotTable> = {
 		});
 		if (drew || !jsonEqual(form, shared))
 			drawn = {
-				by: [...(drawn?.by ?? []), [client, from, to] as DrawnRange].slice(-MAX_DRAWN),
+				// Moving a mixed report (a row inserted above it) writes what others typed in it too, so
+				// that is not its drawing. A refresh makes a new report, which is not mixed.
+				by: pivotOutputMixed(pivot)
+					? (drawn?.by ?? [])
+					: [...(drawn?.by ?? []), [client, from, to] as DrawnRange].slice(-MAX_DRAWN),
 				cells: filled?.(pivot.location) ?? 0,
 			};
 		if (drawn) pivot.drawn = drawn;
