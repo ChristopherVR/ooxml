@@ -69,6 +69,8 @@ export function ImagePropertiesPanel({
 						target={selectedElement as PptxElement}
 						disabled={!canEdit}
 						onPatch={onUpdateElement}
+						liveTarget={(element) => element}
+						livePatch={(_element, patch) => patch}
 					/>
 				</div>
 				<DuotonePanel

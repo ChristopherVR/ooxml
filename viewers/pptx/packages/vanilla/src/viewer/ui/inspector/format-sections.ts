@@ -2,7 +2,6 @@ import {
 	FORMAT_SECTION_ATTRIBUTE,
 	FORMAT_SECTION_IDS,
 	formatSectionOpen,
-	isFormatSectionMixed,
 	resolveFormatCategory,
 	resolveFormatSections,
 	revealFormatSection,
@@ -13,17 +12,17 @@ import type {
 	FormatSectionView,
 	FormatSelectionCategory,
 } from 'ooxml-ui/pptx';
+import {
+	formatMixedFieldPatch,
+	formatMixedProps,
+} from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
+import type { FormatMixedHost } from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
 import type { PptxElement } from 'pptx-viewer-core';
 
 import type { Translator } from '../../i18n';
 import { createEl } from '../../render';
 
-type SectionHost = HTMLElement & {
-	label: string;
-	open: boolean;
-	mixed: boolean;
-	mixedLabel: string;
-};
+type SectionHost = HTMLElement & FormatMixedHost & { label: string; open: boolean };
 
 export interface FormatSections {
 	el: HTMLElement;
@@ -49,6 +48,8 @@ export function createFormatSections(
 	pane: FormatPaneController,
 	scroller: HTMLElement,
 	onRequest: () => void,
+	/** Applies the primary element's value of a mixed field to the selection. */
+	onPatch: (patch: Partial<PptxElement>) => void,
 ): FormatSections {
 	const el = createEl(doc, 'div', 'pptxv-format-sections');
 	el.setAttribute('role', 'group');
@@ -60,6 +61,7 @@ export function createFormatSections(
 	let views: FormatSectionView[] = [];
 	let shown: FormatSectionView[] = [];
 	let laidOut = false;
+	let selection: readonly PptxElement[] = [];
 
 	const hosts = new Map<FormatSectionId, SectionHost>();
 	for (const id of FORMAT_SECTION_IDS) {
@@ -68,6 +70,13 @@ export function createFormatSections(
 		host.hidden = true;
 		host.addEventListener('office-section-toggle', (event) => {
 			pane.setOpen(category, id, (event as CustomEvent<{ open: boolean }>).detail.open);
+		});
+		host.addEventListener('office-mixed-apply', (event) => {
+			const field = (event as CustomEvent<{ id: string }>).detail.id;
+			const patch = formatMixedFieldPatch(selection, id, field);
+			if (patch) {
+				onPatch(patch);
+			}
 		});
 		hosts.set(id, host);
 		el.appendChild(host);
@@ -112,6 +121,7 @@ export function createFormatSections(
 			return wrap;
 		},
 		layout(elements) {
+			selection = elements;
 			category = resolveFormatCategory(elements);
 			views = resolveFormatSections(elements);
 			el.setAttribute('data-pptx-format-sections', category);
@@ -129,8 +139,7 @@ export function createFormatSections(
 					el.insertBefore(host, el.children[index] ?? null);
 				}
 				host.label = t(view.labelKey);
-				host.mixed = isFormatSectionMixed(elements, view.id);
-				host.mixedLabel = t('pptx.formatPane.mixed');
+				Object.assign(host, formatMixedProps(elements, view.id, t));
 				// A section none of whose panels apply to this element stays out of the way.
 				host.hidden = ![...host.children].some((child) => !(child as HTMLElement).hidden);
 				if (!host.hidden) {

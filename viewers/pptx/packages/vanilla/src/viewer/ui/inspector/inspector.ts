@@ -25,6 +25,7 @@ import { createQuickStylesGallery } from './quick-styles-gallery';
 import { createSmartArtSection } from './smartart-section';
 import { createTableDataGrid } from './table-data-grid';
 import { createTableSection } from './table-section';
+import { createTableTextSections } from './table-text-sections';
 import { createText3DSection } from './text-3d-section';
 import { createTextSection } from './text-section';
 import type { Inspector, InspectorHandlers } from './types';
@@ -107,7 +108,14 @@ export function createInspector(
 	// A Format pane: every panel below is built into the shared section
 	// `FORMAT_PANEL_SECTIONS` assigns it (see `format-sections.ts`).
 	const pane = handlers.formatPane ?? createFormatPaneController();
-	const format = createFormatSections(doc, t, pane, body, () => setActiveTab('properties'));
+	const format = createFormatSections(
+		doc,
+		t,
+		pane,
+		body,
+		() => setActiveTab('properties'),
+		(patch) => handlers.patchSelectedElement(patch),
+	);
 	body.appendChild(format.el);
 	const into = format.into;
 
@@ -157,6 +165,9 @@ export function createInspector(
 		onDeleteStyle: (id) => handlers.deleteTableStyle(id),
 		onAssignStyle: (styleId) => handlers.setTableOptions(tableStyleAssignmentUpdate(styleId)),
 	};
+	const tableText = createTableTextSections(doc, t, handlers);
+	format.host('font').appendChild(tableText.font);
+	format.host('paragraph').appendChild(tableText.paragraph);
 	const table = createTableSection(doc, t, into('table'), handlers, styleEditorDeps);
 	const smartArt = createSmartArtSection(doc, t, into('smartArt'), handlers);
 	const action = createActionSection(doc, t, into('action'), handlers);
@@ -172,6 +183,7 @@ export function createInspector(
 		text3d,
 		image,
 		accessibility,
+		tableText,
 		tableDataGrid,
 		table,
 		smartArt,

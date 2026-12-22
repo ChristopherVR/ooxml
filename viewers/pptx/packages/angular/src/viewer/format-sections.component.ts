@@ -24,23 +24,28 @@ import {
 	inject,
 	Input,
 	input,
+	output,
 	QueryList,
 	TemplateRef,
 	untracked,
 } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
 	createFormatPaneController,
 	formatSectionOpen,
-	isFormatSectionMixed,
 	resolveFormatCategory,
 	resolveFormatSections,
 	revealFormatSection,
 } from 'ooxml-ui/pptx';
 import type { FormatSectionId, FormatSectionView } from 'ooxml-ui/pptx';
+import {
+	formatMixedFieldPatch,
+	formatMixedProps,
+} from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
 import type { PptxElement } from 'pptx-viewer-core';
 
 import { controllerSignal } from './controller-signal';
+import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 
 /** One section body: `<ng-template pptxFormatSection="fill">...</ng-template>`. */
@@ -69,8 +74,11 @@ export class FormatSectionTemplateDirective {
 					[attr.data-pptx-format-section]="view.id"
 					[label]="view.labelKey | translate"
 					[open]="isOpen(view)"
-					[mixed]="isMixed(view)"
-					[mixedLabel]="'pptx.formatPane.mixed' | translate"
+					[mixed]="mixed().get(view.id)!.mixed"
+					[mixedLabel]="mixed().get(view.id)!.mixedLabel"
+					[mixedHint]="mixed().get(view.id)!.mixedHint"
+					[mixedFields]="mixed().get(view.id)!.mixedFields"
+					(office-mixed-apply)="onApplyMixed(view, $event)"
 					(office-section-toggle)="onToggle(view, $event)"
 				>
 					@for (body of bodiesFor(view.id); track $index) {
@@ -93,6 +101,8 @@ export class FormatSectionTemplateDirective {
 export class FormatSectionsComponent {
 	/** The selection (primary first); empty for the slide. */
 	readonly elements = input<readonly PptxElement[]>([]);
+	/** The primary element's value of a mixed field, for the whole selection. */
+	readonly patch = output<Partial<PptxElement>>();
 
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly inspector = inject(ViewerInspectorPanelService, { optional: true });
@@ -103,6 +113,16 @@ export class FormatSectionsComponent {
 	private bodies?: QueryList<FormatSectionTemplateDirective>;
 
 	protected readonly views = computed(() => resolveFormatSections(this.elements()));
+	private readonly translation = inject(TranslateService, { optional: true });
+	private readonly language = homeLanguage(this.translation);
+	/** Per section, the fields the selection disagrees on. */
+	protected readonly mixed = computed(() => {
+		void this.language();
+		const t = ngxTranslate(this.translation);
+		return new Map(
+			this.views().map((view) => [view.id, formatMixedProps(this.elements(), view.id, t)]),
+		);
+	});
 	protected readonly category = computed(() => resolveFormatCategory(this.elements()));
 
 	constructor() {
@@ -131,8 +151,12 @@ export class FormatSectionsComponent {
 		return formatSectionOpen(this.state(), this.category(), view);
 	}
 
-	protected isMixed(view: FormatSectionView): boolean {
-		return isFormatSectionMixed(this.elements(), view.id);
+	protected onApplyMixed(view: FormatSectionView, event: Event): void {
+		const { id } = (event as CustomEvent<{ id: string }>).detail;
+		const patch = formatMixedFieldPatch(this.elements(), view.id, id);
+		if (patch) {
+			this.patch.emit(patch);
+		}
 	}
 
 	protected bodiesFor(id: FormatSectionId): TemplateRef<{ $implicit: FormatSectionView }>[] {

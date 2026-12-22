@@ -3,9 +3,13 @@
  * section list for the selection, open state kept per category in the
  * viewer's controller, and launcher requests that expand and focus a section.
  */
-import { createFormatPaneController, registerPptxWebControls } from 'ooxml-ui/pptx';
+import {
+	createFormatPaneController,
+	planFormatFanOut,
+	registerPptxWebControls,
+} from 'ooxml-ui/pptx';
 import type { FormatPaneController } from 'ooxml-ui/pptx';
-import type { PptxElement } from 'pptx-viewer-core';
+import type { PptxElement, TablePptxElement } from 'pptx-viewer-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { buildInspectorState } from '../../editor/inspector-state-builder';
@@ -34,7 +38,11 @@ afterEach(() => document.body.replaceChildren());
 function mount(pane: FormatPaneController) {
 	const comments = createTestCommentsPanel([], true);
 	const handlers = new Proxy(
-		{ formatPane: pane, commentsPanel: () => comments.panel } as unknown as InspectorHandlers,
+		{
+			formatPane: pane,
+			commentsPanel: () => comments.panel,
+			patchSelectedElement: vi.fn(),
+		} as unknown as InspectorHandlers,
 		{
 			get: (target, key, receiver) =>
 				Reflect.get(target, key, receiver) ?? (key === 'then' ? undefined : vi.fn()),
@@ -74,7 +82,7 @@ function mount(pane: FormatPaneController) {
 			handoutPlaceholderCount: undefined,
 		} as InspectorDeckState);
 	};
-	return { inspector, select };
+	return { inspector, select, handlers };
 }
 
 const section = (id: string) =>
@@ -127,6 +135,38 @@ describe('vanilla Format pane sections', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it('gives the shown value of a mixed field to the selection as one edit', () => {
+		const { select, handlers } = mount(createFormatPaneController());
+		const a = shape('a', '#ff0000');
+		const b = shape('b', '#00ff00');
+		select(a, [a, b]);
+		section('fill').shadowRoot!.querySelector<HTMLButtonElement>('.mixed button')!.click();
+		expect(handlers.patchSelectedElement).toHaveBeenCalledOnce();
+		const [patch] = vi.mocked(handlers.patchSelectedElement).mock.calls[0]!;
+		const [other] = planFormatFanOut(a, patch, [a, b]);
+		expect(other).toMatchObject({ id: 'b', patch: { shapeStyle: { fillColor: '#ff0000' } } });
+	});
+
+	it('formats every cell of a table from its Font section', () => {
+		const { select, handlers } = mount(createFormatPaneController());
+		const cells = ['a', 'b'].map((text) => ({ text }));
+		const table = {
+			...shape('t'),
+			type: 'table',
+			tableData: { columnWidths: [0.5, 0.5], rows: [{ cells }] },
+		} as unknown as TablePptxElement;
+		select(table);
+		expect(shownIds()).toContain('font');
+		const bold = section('font').querySelector<HTMLInputElement>(
+			'[data-testid="table-text-bold"]',
+		)!;
+		bold.checked = true;
+		bold.dispatchEvent(new Event('change', { bubbles: true }));
+		const [patch] = vi.mocked(handlers.patchSelectedElement).mock.calls[0]!;
+		const written = (patch as TablePptxElement).tableData!.rows[0]!.cells;
+		expect(written.map((cell) => cell.style?.bold)).toEqual([true, true]);
 	});
 
 	it('drops Size and position and tags differing values for a multi-selection', () => {

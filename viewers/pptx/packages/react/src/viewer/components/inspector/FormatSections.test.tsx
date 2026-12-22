@@ -4,7 +4,7 @@
  * for the selection, open state kept per category in the viewer's controller,
  * and launcher requests that expand and focus a section.
  */
-import { createFormatPaneController } from 'ooxml-ui/pptx';
+import { createFormatPaneController, planFormatFanOut } from 'ooxml-ui/pptx';
 import type { FormatPaneController } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import React, { act } from 'react';
@@ -50,6 +50,7 @@ function render(
 	pane: FormatPaneController,
 	selected: PptxElement,
 	selection: PptxElement[] = [selected],
+	onUpdateElement: (patch: Partial<PptxElement>) => void = () => undefined,
 ): void {
 	act(() => {
 		root.render(
@@ -60,7 +61,7 @@ function render(
 					canEdit
 					slides={[]}
 					customShows={[]}
-					onUpdateElement={vi.fn()}
+					onUpdateElement={onUpdateElement}
 					onUpdateElementStyle={vi.fn()}
 					onUpdateTextStyle={vi.fn()}
 					onMoveLayer={vi.fn()}
@@ -118,6 +119,18 @@ describe('React Format pane sections', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it('gives the shown value of a mixed field to the selection as one edit', () => {
+		const a = shape('a', '#ff0000');
+		const b = shape('b', '#00ff00');
+		const onUpdateElement = vi.fn();
+		render(createFormatPaneController(), a, [a, b], onUpdateElement);
+		const button = section('fill')!.shadowRoot!.querySelector<HTMLButtonElement>('.mixed button')!;
+		act(() => button.click());
+		expect(onUpdateElement).toHaveBeenCalledOnce();
+		const [other] = planFormatFanOut(a, onUpdateElement.mock.calls[0]![0], [a, b]);
+		expect(other).toMatchObject({ id: 'b', patch: { shapeStyle: { fillColor: '#ff0000' } } });
 	});
 
 	it('drops Size and position and tags differing values for a multi-selection', () => {

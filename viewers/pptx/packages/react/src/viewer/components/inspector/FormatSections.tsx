@@ -1,12 +1,16 @@
 import {
 	FORMAT_SECTION_ATTRIBUTE,
 	formatSectionOpen,
-	isFormatSectionMixed,
 	resolveFormatCategory,
 	resolveFormatSections,
 	revealFormatSection,
 } from 'ooxml-ui/pptx';
 import type { FormatSectionView, FormatSelectionCategory } from 'ooxml-ui/pptx';
+import {
+	formatMixedFieldPatch,
+	formatMixedProps,
+} from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
+import type { FormatMixedHost } from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
 import type { PptxElement } from 'pptx-viewer-core';
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 
@@ -14,18 +18,14 @@ import { useController } from '../../hooks/useController';
 import { useTranslation } from '../../i18n/use-translation';
 import { useFormatPane } from './format-pane-context';
 
-type SectionHost = HTMLElement & {
-	label: string;
-	open: boolean;
-	mixed: boolean;
-	mixedLabel: string;
-};
+type SectionHost = HTMLElement & FormatMixedHost & { label: string; open: boolean };
 
 interface FormatSectionProps {
 	view: FormatSectionView;
 	open: boolean;
-	mixed: boolean;
+	mixed: FormatMixedHost;
 	onToggle: (open: boolean) => void;
+	onApplyMixed: (fieldId: string) => void;
 	children: React.ReactNode;
 }
 
@@ -35,32 +35,37 @@ function FormatSection({
 	open,
 	mixed,
 	onToggle,
+	onApplyMixed,
 	children,
 }: FormatSectionProps): React.ReactElement {
 	const { t } = useTranslation();
 	const ref = useRef<SectionHost>(null);
 	const label = t(view.labelKey);
-	const mixedLabel = t('pptx.formatPane.mixed');
 	useLayoutEffect(() => {
 		const host = ref.current;
 		if (host) {
 			host.label = label;
 			host.open = open;
-			host.mixed = mixed;
-			host.mixedLabel = mixedLabel;
+			Object.assign(host, mixed);
 		}
-	}, [label, open, mixed, mixedLabel]);
-	const toggle = useRef(onToggle);
-	toggle.current = onToggle;
+	}, [label, open, mixed]);
+	const latest = useRef({ onToggle, onApplyMixed });
+	latest.current = { onToggle, onApplyMixed };
 	useEffect(() => {
 		const host = ref.current;
 		if (!host) {
 			return;
 		}
-		const listener = (event: Event) =>
-			toggle.current((event as CustomEvent<{ open: boolean }>).detail.open);
-		host.addEventListener('office-section-toggle', listener);
-		return () => host.removeEventListener('office-section-toggle', listener);
+		const toggled = (event: Event) =>
+			latest.current.onToggle((event as CustomEvent<{ open: boolean }>).detail.open);
+		const applied = (event: Event) =>
+			latest.current.onApplyMixed((event as CustomEvent<{ id: string }>).detail.id);
+		host.addEventListener('office-section-toggle', toggled);
+		host.addEventListener('office-mixed-apply', applied);
+		return () => {
+			host.removeEventListener('office-section-toggle', toggled);
+			host.removeEventListener('office-mixed-apply', applied);
+		};
 	}, []);
 	return (
 		<pptx-ui-format-section ref={ref} {...{ [FORMAT_SECTION_ATTRIBUTE]: view.id }}>
@@ -74,6 +79,8 @@ interface FormatSectionsProps {
 	elements: readonly PptxElement[];
 	/** The body of one section: the binding's existing panels for it. */
 	renderSection: (view: FormatSectionView, category: FormatSelectionCategory) => React.ReactNode;
+	/** Applies the primary element's value of a mixed field to the selection. */
+	onUpdateElement?: (patch: Partial<PptxElement>) => void;
 }
 
 /**
@@ -84,11 +91,16 @@ interface FormatSectionsProps {
 export function FormatSections({
 	elements,
 	renderSection,
+	onUpdateElement,
 }: FormatSectionsProps): React.ReactElement {
 	const { t } = useTranslation();
 	const pane = useFormatPane();
 	const state = useController(pane);
 	const views = useMemo(() => resolveFormatSections(elements), [elements]);
+	const mixed = useMemo(
+		() => new Map(views.map((view) => [view.id, formatMixedProps(elements, view.id, t)])),
+		[elements, views, t],
+	);
 	const category = resolveFormatCategory(elements);
 	const ref = useRef<HTMLDivElement>(null);
 
@@ -123,8 +135,14 @@ export function FormatSections({
 					key={view.id}
 					view={view}
 					open={formatSectionOpen(state, category, view)}
-					mixed={isFormatSectionMixed(elements, view.id)}
+					mixed={mixed.get(view.id)!}
 					onToggle={(open) => pane.setOpen(category, view.id, open)}
+					onApplyMixed={(fieldId) => {
+						const patch = formatMixedFieldPatch(elements, view.id, fieldId);
+						if (patch) {
+							onUpdateElement?.(patch);
+						}
+					}}
 				>
 					{renderSection(view, category)}
 				</FormatSection>

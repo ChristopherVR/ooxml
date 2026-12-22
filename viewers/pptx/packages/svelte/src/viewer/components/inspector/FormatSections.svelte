@@ -11,12 +11,17 @@
 	import type { PptxElement } from 'pptx-viewer-core';
 	import {
 		formatSectionOpen,
-		isFormatSectionMixed,
 		resolveFormatCategory,
 		resolveFormatSections,
 		revealFormatSection,
 	} from 'ooxml-ui/pptx';
 	import type { FormatPaneController, FormatSectionView } from 'ooxml-ui/pptx';
+
+	import {
+		formatMixedFieldPatch,
+		formatMixedProps,
+	} from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
+	import type { FormatMixedHost } from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
 
 	import { useTranslator } from '../../../i18n/context';
 	import { controllerState } from '../../state/controller-state';
@@ -25,11 +30,14 @@
 		elements,
 		pane,
 		section,
+		onpatch,
 	}: {
 		/** The selection, primary first (empty for the slide). */
 		elements: readonly PptxElement[];
 		pane: FormatPaneController;
 		section: Snippet<[FormatSectionView]>;
+		/** Applies the primary element's value of a mixed field to the selection. */
+		onpatch?: (patch: Partial<PptxElement>) => void;
 	} = $props();
 	const t = useTranslator();
 	const paneState = $derived(controllerState(pane));
@@ -40,19 +48,13 @@
 	interface SectionProps {
 		view: FormatSectionView;
 		open: boolean;
-		mixed: boolean;
 		label: string;
-		mixedLabel: string;
+		mixed: FormatMixedHost;
 	}
 
-	type SectionHost = HTMLElement & {
-		label: string;
-		open: boolean;
-		mixed: boolean;
-		mixedLabel: string;
-	};
+	type SectionHost = HTMLElement & FormatMixedHost & { label: string; open: boolean };
 
-	/** Set the element's properties (not attributes) and route its toggle event. */
+	/** Set the element's properties (not attributes) and route its events. */
 	function sectionProps(node: HTMLElement, props: SectionProps) {
 		let current = props;
 		const apply = (next: SectionProps): void => {
@@ -60,16 +62,26 @@
 			const host = node as SectionHost;
 			host.label = next.label;
 			host.open = next.open;
-			host.mixed = next.mixed;
-			host.mixedLabel = next.mixedLabel;
+			Object.assign(host, next.mixed);
 		};
 		const listener = (event: Event): void =>
 			pane.setOpen(category, current.view.id, (event as CustomEvent<{ open: boolean }>).detail.open);
+		const applyMixed = (event: Event): void => {
+			const { id } = (event as CustomEvent<{ id: string }>).detail;
+			const patch = formatMixedFieldPatch(elements, current.view.id, id);
+			if (patch) {
+				onpatch?.(patch);
+			}
+		};
 		apply(props);
 		node.addEventListener('office-section-toggle', listener);
+		node.addEventListener('office-mixed-apply', applyMixed);
 		return {
 			update: apply,
-			destroy: () => node.removeEventListener('office-section-toggle', listener),
+			destroy: () => {
+				node.removeEventListener('office-section-toggle', listener);
+				node.removeEventListener('office-mixed-apply', applyMixed);
+			},
 		};
 	}
 
@@ -109,9 +121,8 @@
 			use:sectionProps={{
 				view,
 				open: formatSectionOpen(paneState.current, category, view),
-				mixed: isFormatSectionMixed(elements, view.id),
+				mixed: formatMixedProps(elements, view.id, t),
 				label: t(view.labelKey),
-				mixedLabel: t('pptx.formatPane.mixed'),
 			}}
 		>
 			{@render section(view)}

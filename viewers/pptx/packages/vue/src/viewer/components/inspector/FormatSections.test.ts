@@ -4,7 +4,7 @@
  * and launcher requests that expand and focus a section.
  */
 import { mount } from '@vue/test-utils';
-import { createFormatPaneController } from 'ooxml-ui/pptx';
+import { createFormatPaneController, planFormatFanOut } from 'ooxml-ui/pptx';
 import type { FormatPaneController } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -96,6 +96,18 @@ describe('Vue Format pane sections', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it('gives the shown value of a mixed field to the selection as one edit', async () => {
+		const a = shape('a', '#ff0000');
+		const b = shape('b', '#00ff00');
+		const wrapper = render(createFormatPaneController(), a, [a, b]);
+		const host = section(wrapper.element, 'fill')!;
+		host.shadowRoot!.querySelector<HTMLButtonElement>('.mixed button')!.click();
+		await nextTick();
+		const [patch] = wrapper.emitted<[Partial<PptxElement>]>('update')![0]!;
+		const [other] = planFormatFanOut(a, patch, [a, b]);
+		expect(other).toMatchObject({ id: 'b', patch: { shapeStyle: { fillColor: '#ff0000' } } });
 	});
 
 	it('drops Size and position and tags differing values for a multi-selection', () => {

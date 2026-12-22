@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TABLE_TEXT_SECTIONS } from 'ooxml-ui/pptx/render/inspector/table-text-fields';
 import type {
 	ParsedTableStyleMap,
 	PptxAnimationTimelineAnchor,
@@ -20,6 +21,7 @@ import FillPanel from './FillPanel.vue';
 import FormatSections from './FormatSections.vue';
 import GroupInfoPanel from './GroupInfoPanel.vue';
 import ImagePanel from './ImagePanel.vue';
+import InspectorFields from './InspectorFields.vue';
 import InspectorSectionCard from './InspectorSectionCard.vue';
 import MediaPropertiesPanel from './MediaPropertiesPanel.vue';
 import OlePropertiesPanel from './OlePropertiesPanel.vue';
@@ -92,9 +94,17 @@ function relay(patch: Partial<PptxElement>): void {
 		:aria-label="t('pptx.inspector.properties')"
 	>
 		<!-- Each section holds the existing panels FORMAT_PANEL_SECTIONS assigns to it. -->
-		<FormatSections v-slot="{ view }" :elements="formatElements">
+		<FormatSections v-slot="{ view }" :elements="formatElements" @update="relay">
+			<InspectorFields
+				v-if="element.type === 'table' && (view.id === 'font' || view.id === 'paragraph')"
+				:sections="TABLE_TEXT_SECTIONS[view.id]"
+				:target="element"
+				:target-key="element.id"
+				:disabled="!props.canEdit"
+				@patch="relay"
+			/>
 			<TextPanel
-				v-if="view.id === 'font' || view.id === 'paragraph'"
+				v-else-if="view.id === 'font' || view.id === 'paragraph'"
 				:element="element"
 				:can-edit="props.canEdit"
 				:part="view.id"

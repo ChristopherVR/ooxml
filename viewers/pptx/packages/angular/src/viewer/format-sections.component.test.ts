@@ -9,6 +9,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { planFormatFanOut } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -43,7 +44,7 @@ const shape = (id: string, fillColor = '#ff0000'): PptxElement =>
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	imports: [FormatSectionsComponent, FormatSectionTemplateDirective],
 	template: `
-		<pptx-format-sections [elements]="elements()">
+		<pptx-format-sections [elements]="elements()" (patch)="patch = $event">
 			<ng-template pptxFormatSection="fill"><div class="fill-body"></div></ng-template>
 			<ng-template pptxFormatSection="sizePosition"><div class="size-body"></div></ng-template>
 		</pptx-format-sections>
@@ -51,6 +52,7 @@ const shape = (id: string, fillColor = '#ff0000'): PptxElement =>
 })
 class HostComponent {
 	readonly elements = signal<readonly PptxElement[]>([shape('a')]);
+	patch: Partial<PptxElement> | undefined;
 }
 
 beforeAll(() => {
@@ -129,6 +131,18 @@ describe('Angular Format pane sections', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it('gives the shown value of a mixed field to the selection as one edit', () => {
+		const { fixture } = open();
+		const a = shape('a', '#ff0000');
+		const b = shape('b', '#00ff00');
+		fixture.componentInstance.elements.set([a, b]);
+		fixture.detectChanges();
+		const host = section(fixture, 'fill');
+		host.shadowRoot!.querySelector<HTMLButtonElement>('.mixed button')!.click();
+		const [other] = planFormatFanOut(a, fixture.componentInstance.patch!, [a, b]);
+		expect(other).toMatchObject({ id: 'b', patch: { shapeStyle: { fillColor: '#ff0000' } } });
 	});
 
 	it('drops Size and position and tags differing values for a multi-selection', () => {

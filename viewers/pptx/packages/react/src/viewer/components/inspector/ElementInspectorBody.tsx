@@ -1,5 +1,6 @@
 import { sizePositionSections, elementLockTogglePatch, isElementLocked } from 'ooxml-ui/pptx';
 import type { FormatSectionView } from 'ooxml-ui/pptx';
+import { TABLE_TEXT_SECTIONS } from 'ooxml-ui/pptx/render/inspector/table-text-fields';
 import type {
 	PptxElement,
 	PptxSlide,
@@ -144,6 +145,21 @@ export function ElementInspectorBody({
 		switch (view.id) {
 			case 'font':
 			case 'paragraph':
+				return selectedElement.type === 'table' ? (
+					<div className='grid grid-cols-2 gap-1.5 text-[11px]'>
+						<InspectorFields
+							sections={TABLE_TEXT_SECTIONS[view.id]}
+							target={selectedElement as PptxElement}
+							disabled={!canEdit}
+							onPatch={onUpdateElement}
+							// Every cell takes the colour once the pick settles, not each shade of it.
+							liveTarget={(element) => element}
+							livePatch={() => ({})}
+						/>
+					</div>
+				) : (
+					shapeText(view.id)
+				);
 			case 'fill':
 			case 'effects':
 				return shapeText(view.id);
@@ -302,6 +318,7 @@ export function ElementInspectorBody({
 		<FormatSections
 			elements={selectedElements ?? [selectedElement]}
 			renderSection={renderSection}
+			onUpdateElement={canEdit ? onUpdateElement : undefined}
 		/>
 	);
 }

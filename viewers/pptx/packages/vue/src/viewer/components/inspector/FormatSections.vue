@@ -10,12 +10,15 @@
 import {
 	FORMAT_SECTION_ATTRIBUTE,
 	formatSectionOpen,
-	isFormatSectionMixed,
 	resolveFormatCategory,
 	resolveFormatSections,
 	revealFormatSection,
 } from 'ooxml-ui/pptx';
 import type { FormatSectionView, FormatSelectionCategory } from 'ooxml-ui/pptx';
+import {
+	formatMixedFieldPatch,
+	formatMixedProps,
+} from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
 import type { PptxElement } from 'pptx-viewer-core';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -26,6 +29,11 @@ import { useController } from '../../composables/useController';
 const props = defineProps<{
 	/** The selection, primary first (empty for the slide). */
 	elements: readonly PptxElement[];
+}>();
+
+const emit = defineEmits<{
+	/** The primary element's value of a mixed field, for the whole selection. */
+	update: [patch: Partial<PptxElement>];
 }>();
 
 defineSlots<{
@@ -40,17 +48,28 @@ const category = computed(() => resolveFormatCategory(props.elements));
 const root = ref<HTMLElement | null>(null);
 
 function sectionAttrs(view: FormatSectionView): Record<string, unknown> {
+	const mixed = formatMixedProps(props.elements, view.id, t);
 	return {
 		[FORMAT_SECTION_ATTRIBUTE]: view.id,
 		'.label': t(view.labelKey),
 		'.open': formatSectionOpen(state.value, category.value, view),
-		'.mixed': isFormatSectionMixed(props.elements, view.id),
-		'.mixedLabel': t('pptx.formatPane.mixed'),
+		'.mixed': mixed.mixed,
+		'.mixedLabel': mixed.mixedLabel,
+		'.mixedHint': mixed.mixedHint,
+		'.mixedFields': mixed.mixedFields,
 	};
 }
 
 function onToggle(view: FormatSectionView, event: Event): void {
 	pane.setOpen(category.value, view.id, (event as CustomEvent<{ open: boolean }>).detail.open);
+}
+
+function onApplyMixed(view: FormatSectionView, event: Event): void {
+	const { id } = (event as CustomEvent<{ id: string }>).detail;
+	const patch = formatMixedFieldPatch(props.elements, view.id, id);
+	if (patch) {
+		emit('update', patch);
+	}
 }
 
 // After each render: take a launcher's request, else scroll to the top on a category change.
@@ -91,6 +110,7 @@ watch(
 			:key="view.id"
 			v-bind="sectionAttrs(view)"
 			@office-section-toggle="onToggle(view, $event)"
+			@office-mixed-apply="onApplyMixed(view, $event)"
 		>
 			<slot :view="view" :category="category" />
 		</pptx-ui-format-section>

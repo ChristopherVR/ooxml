@@ -10,6 +10,8 @@
 	import { formatSelectionElements } from 'ooxml-ui/pptx';
 	import type { FormatPaneController, FormatSectionView } from 'ooxml-ui/pptx';
 
+	import { TABLE_TEXT_SECTIONS } from 'ooxml-ui/pptx/render/inspector/table-text-fields';
+
 	import type { EditorState } from '../../editor/editor-state.svelte';
 	import type { InspectorDeckActions } from '../../state/inspector-deck';
 	import ActionSettingsPanel from './ActionSettingsPanel.svelte';
@@ -20,6 +22,7 @@
 	import FormatSections from './FormatSections.svelte';
 	import GroupInfoSection from './GroupInfoSection.svelte';
 	import ImageSection from './ImageSection.svelte';
+	import InspectorFields from './InspectorFields.svelte';
 	import MediaSection from './MediaSection.svelte';
 	import OlePropertiesSection from './OlePropertiesSection.svelte';
 	import PositionSection from './PositionSection.svelte';
@@ -57,11 +60,21 @@
 	const canQuickStyle = $derived(el.type === 'shape' || el.type === 'text');
 </script>
 
-<FormatSections {elements} {pane}>
+<FormatSections {elements} {pane} onpatch={(patch) => editor.patchSelectedFormat(patch)}>
 	{#snippet section(view: FormatSectionView)}
 		{#if view.id === 'font' || view.id === 'paragraph'}
-			<!-- A table's cell text is formatted from its Table section and the ribbon. -->
-			{#if hasTextProperties(el)}<TextSection {editor} {el} part={view.id} />{/if}
+			{#if hasTextProperties(el)}
+				<TextSection {editor} {el} part={view.id} />
+			{:else if el.type === 'table'}
+				<InspectorFields
+					sections={TABLE_TEXT_SECTIONS[view.id]}
+					target={el as PptxElement}
+					targetKey={el.id}
+					disabled={!editor.editable}
+					onpatch={(patch) => editor.patchSelectedFormat(patch)}
+					oncolorcommit={(hex) => editor.recordRecentColor(hex)}
+				/>
+			{/if}
 		{:else if view.id === 'fill'}
 			{#if canQuickStyle}<QuickStylesGallery {editor} {el} />{/if}
 			<ShapeSection {editor} {el} part="fill" />

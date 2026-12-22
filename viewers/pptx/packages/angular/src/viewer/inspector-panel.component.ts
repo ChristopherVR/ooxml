@@ -50,6 +50,7 @@ import {
 	shapeFillChange,
 	textFontSizePtToPx,
 } from 'ooxml-ui/pptx';
+import { TABLE_TEXT_SECTIONS } from 'ooxml-ui/pptx/render/inspector/table-text-fields';
 import type {
 	ChartPptxElement,
 	MediaPptxElement,
@@ -161,8 +162,17 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 			step and one recent colour when it settles (shared createLiveColorInput).
 		-->
 		<aside [class]="inspectorClass()" [attr.aria-label]="'pptx.inspector.properties' | translate">
-			<pptx-format-sections [elements]="formatElements()">
+			<pptx-format-sections [elements]="formatElements()" (patch)="onPatch($event)">
 				<ng-template pptxFormatSection="font">
+					@if (el().type === 'table') {
+						<pptx-inspector-fields
+							[sections]="tableText.font"
+							[target]="el()"
+							[targetKey]="el().id"
+							[disabled]="!canEdit()"
+							(patch)="onPatch($event)"
+						/>
+					}
 					<!-- ── Text style (text-bearing elements only) ─────────────────────── -->
 					@if (hasText()) {
 						<section class="pptx-ng-inspector__section">
@@ -242,12 +252,25 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 						</section>
 					}
 
-					<pptx-text-warp-gallery [element]="el()" (patch)="onPatch($event)" />
-					<pptx-text-effects-panel [element]="el()" (patch)="onPatch($event)" />
-					<pptx-text-3d-panel [element]="el()" (patch)="onPatch($event)" />
+					@if (el().type !== 'table') {
+						<pptx-text-warp-gallery [element]="el()" (patch)="onPatch($event)" />
+						<pptx-text-effects-panel [element]="el()" (patch)="onPatch($event)" />
+						<pptx-text-3d-panel [element]="el()" (patch)="onPatch($event)" />
+					}
 				</ng-template>
 				<ng-template pptxFormatSection="paragraph">
-					<pptx-text-advanced-panel [element]="el()" (patch)="onPatch($event)" />
+					@if (el().type === 'table') {
+						<pptx-inspector-fields
+							[sections]="tableText.paragraph"
+							[target]="el()"
+							[targetKey]="el().id"
+							[disabled]="!canEdit()"
+							(patch)="onPatch($event)"
+						/>
+					}
+					@if (el().type !== 'table') {
+						<pptx-text-advanced-panel [element]="el()" (patch)="onPatch($event)" />
+					}
 				</ng-template>
 				<ng-template pptxFormatSection="picture">
 					@if (imageEl(); as image) {
@@ -1034,6 +1057,7 @@ export class InspectorPanelComponent {
 	protected readonly currentUnderline = computed(() => isUnderline(this.el()));
 
 	/** The selected element narrowed to a table, or undefined. */
+	protected readonly tableText = TABLE_TEXT_SECTIONS;
 	protected readonly tableEl = computed(() =>
 		this.el().type === 'table' ? (this.el() as TablePptxElement) : undefined,
 	);

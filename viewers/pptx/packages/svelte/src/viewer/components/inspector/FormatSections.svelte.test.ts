@@ -116,6 +116,19 @@ describe('Svelte Format pane sections', () => {
 		}
 	});
 
+	it('gives the shown value of a mixed field to the selection as one undo step', () => {
+		const { editor, target } = setup([shape('a', '#ff0000'), shape('b', '#00ff00')]);
+		select(editor, 'a', 'b');
+		const host = section(target, 'fill')!;
+		host.shadowRoot!.querySelector<HTMLButtonElement>('.mixed button')!.click();
+		flushSync();
+		expect(editor.elementById('b')).toMatchObject({ shapeStyle: { fillColor: '#ff0000' } });
+		expect(section(target, 'fill')!.mixed).toBe(false);
+		editor.undo();
+		expect(editor.elementById('b')).toMatchObject({ shapeStyle: { fillColor: '#00ff00' } });
+		expect(editor.canUndo).toBe(false);
+	});
+
 	it('drops Size and position and tags differing values for a multi-selection', () => {
 		const { editor, target } = setup([shape('a', '#ff0000'), shape('b', '#00ff00')]);
 		select(editor, 'a', 'b');
