@@ -99,7 +99,7 @@ function withDeletedRows(before: Node, deleted: ReadonlySet<Node>, marker: Marke
 }
 
 /**
- * The tracked version of a transaction that replaced one table (`steps`): a transaction to append,
+ * The tracked version of a transaction that replaced one table or added rows (`steps`): a transaction to append,
  * `'untracked'` for a structure edit Word does not track, or undefined when `steps` are not a
  * table edit.
  */
@@ -113,8 +113,17 @@ export function trackTableStructure(
 ): Transaction | 'untracked' | undefined {
 	if (steps.length !== 1 || !(steps[0] instanceof ReplaceStep)) return undefined;
 	const step = steps[0];
-	const before = oldState.doc.nodeAt(step.from);
 	const { content, openStart, openEnd } = step.slice;
+	const marker: Marker = { author, date, nextId };
+	// Rows added on their own, as while others edit the table too.
+	if (step.from === step.to && !openStart && content.firstChild?.type.name === 'tableRow') {
+		const rows: Node[] = [];
+		content.forEach((row) => rows.push(markRow(row, 'insert', marker)));
+		return newState.tr
+			.replaceWith(step.from, step.from + content.size, rows)
+			.setMeta(RESTRUCTURE_TABLE_META, true);
+	}
+	const before = oldState.doc.nodeAt(step.from);
 	const after = content.childCount === 1 ? content.firstChild : null;
 	if (
 		before?.type.name !== 'table' ||
@@ -125,7 +134,6 @@ export function trackTableStructure(
 		(after.type.name !== 'table' && after.type.name !== 'paragraph')
 	)
 		return undefined;
-	const marker: Marker = { author, date, nextId };
 	const oldIds = paragraphIds(before);
 	const newIds = paragraphIds(after);
 	const inserted: Node[] = [];

@@ -1,6 +1,6 @@
 /** Pure context-menu model: which items appear, and which are disabled, for a given editor state. */
 import type { EditorView } from 'prosemirror-view';
-import { selectedChart } from 'ooxml-core/docx/ui';
+import { isSharedDocument, selectedChart } from 'ooxml-core/docx/ui';
 import type { DrawingWrap } from 'ooxml-core/docx';
 import { linkAtSelection } from './link-commands';
 import { selectedFields } from './field-commands';
@@ -67,6 +67,8 @@ export interface MenuState {
 	/** The browser exposes an async clipboard read API. */
 	canReadClipboard: boolean;
 	canTable(command: TableCommand): boolean;
+	/** Others edit the document too. */
+	shared?: boolean;
 }
 
 const TABLE_ITEMS: [TableCommand, LocalizationKey][] = [
@@ -239,7 +241,7 @@ export function computeMenuItems(state: MenuState): MenuItem[] {
 				// A cells dialog also offers whole rows and columns, so it opens when either can go.
 				const offered = dialog ? [key, ...(DIALOG_ALTERNATIVES[key] ?? [])] : [key];
 				const disabled = state.readOnly || !offered.some((command) => state.canTable(command));
-				const reason = disabled && tableCommandUnavailableReason(key);
+				const reason = disabled && tableCommandUnavailableReason(key, state.shared);
 				return {
 					id: `table-${key}`,
 					label,
@@ -297,5 +299,6 @@ export function menuStateFromView(
 			(typeof navigator.clipboard?.read === 'function' ||
 				typeof navigator.clipboard?.readText === 'function'),
 		canTable: (command) => canExecuteTableCommand(view, command),
+		shared: isSharedDocument(view.state),
 	};
 }

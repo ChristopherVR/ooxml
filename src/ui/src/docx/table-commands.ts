@@ -1,4 +1,4 @@
-import { expectDefined } from 'ooxml-core/docx/ui';
+import { expectDefined, isSharedDocument } from 'ooxml-core/docx/ui';
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -28,7 +28,16 @@ export type TableCommand =
 	| 'insertCellsRight'
 	| 'deleteTable';
 
-export function tableCommandUnavailableReason(action: TableCommand) {
+/**
+ * While others edit too, only a row can be added, and only to a table without merged cells. Every
+ * other command builds the table anew from what it holds now, or takes cells out: the text that a
+ * co-author types there meanwhile would be gone, and rows and columns added at once would not fit.
+ */
+const allowedWhileShared = (action: TableCommand) =>
+	action === 'rowBefore' || action === 'rowAfter';
+
+export function tableCommandUnavailableReason(action: TableCommand, shared = false) {
+	if (shared && !allowedWhileShared(action)) return 'tableTab.shared';
 	if (action === 'mergeCells') return 'tableTab.mergeSelection';
 	if (action === 'columnBefore') return 'tableTab.insertColumnLeft';
 }
@@ -70,10 +79,12 @@ export function paragraphIdFactory(view: EditorView): () => string {
 	view.state.doc.descendants((node) => {
 		if (typeof node.attrs.id === 'string' && node.attrs.id) ids.add(node.attrs.id);
 	});
+	// Two people who each add a row count from the same cells.
+	const own = isSharedDocument(view.state) ? `${Math.random().toString(36).slice(2)}-` : '';
 	let serial = 0;
 	return () => {
 		let id = '';
-		do id = `dve-cell-${++serial}`;
+		do id = `dve-cell-${own}${++serial}`;
 		while (ids.has(id));
 		ids.add(id);
 		return id;
@@ -162,9 +173,12 @@ export function canExecuteTableCommand(
 	action: TableCommand,
 	split?: Split,
 ): boolean {
+	const shared = isSharedDocument(view.state);
+	if (shared && !allowedWhileShared(action)) return false;
 	if (action === 'deleteTable') return canDeleteTable(view);
 	const needsGrid = isGridCommand(action);
 	const merged = restructureContext(view, needsGrid);
+	if (shared && usesRestructure(merged)) return false;
 	if (needsGrid || usesRestructure(merged))
 		return Boolean(view.editable && merged && canRestructure(merged, action, split));
 	const ctx = context(view);

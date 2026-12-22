@@ -91,6 +91,8 @@ export const enTableTab = {
 	'tableTab.selectCell': 'Select a table cell.',
 	'tableTab.tracking': 'This command is unavailable while Track Changes is on.',
 	'tableTab.rectangular': 'This command requires a rectangular table without merged cells.',
+	'tableTab.shared':
+		'Only rows can be added while others edit too: another change to the table could lose what they type in it.',
 	'tableTab.editable': 'This command requires an editable body table outside collaboration.',
 	'tableTab.headerStart': 'Select the first row or the next row after the existing headers.',
 	'tableTab.valueError': 'Enter a valid value.',

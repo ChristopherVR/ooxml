@@ -95,6 +95,8 @@ export const frTableTab = {
 		'Cette commande est indisponible lorsque le suivi des modifications est activé.',
 	'tableTab.rectangular':
 		'Cette commande nécessite un tableau rectangulaire sans cellules fusionnées.',
+	'tableTab.shared':
+		'Pendant que d’autres modifient le document, seules des lignes peuvent être ajoutées : une autre modification du tableau pourrait faire perdre leur texte.',
 	'tableTab.editable':
 		'Cette commande nécessite un tableau modifiable dans le corps du document hors collaboration.',
 	'tableTab.headerStart': 'Sélectionnez la première ligne ou la ligne qui suit les en-têtes.',

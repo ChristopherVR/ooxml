@@ -91,6 +91,7 @@ export const zhCNTableTab = {
 	'tableTab.selectCell': '请选择一个表格单元格。',
 	'tableTab.tracking': '启用修订时无法使用此命令。',
 	'tableTab.rectangular': '此命令需要没有合并单元格的矩形表格。',
+	'tableTab.shared': '其他人也在编辑时只能添加行：对表格的其他更改可能会丢失他们输入的内容。',
 	'tableTab.editable': '此命令需要在非协作状态下使用可编辑的正文表格。',
 	'tableTab.headerStart': '请选择第一行或现有标题行之后的一行。',
 	'tableTab.valueError': '请输入有效值。',

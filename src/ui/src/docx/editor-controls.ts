@@ -111,9 +111,8 @@ export function refreshEditorControls(
 				else button.removeAttribute('aria-description');
 			}
 			if (action.type === 'tableEdit') {
-				button.disabled =
-					readOnly || Boolean(collaboration) || !canExecuteTableCommand(view, action.key);
-				const reason = button.disabled && tableCommandUnavailableReason(action.key);
+				button.disabled = readOnly || !canExecuteTableCommand(view, action.key);
+				const reason = button.disabled && tableCommandUnavailableReason(action.key, collaboration);
 				if (reason) button.setAttribute('aria-description', translate(locale, reason));
 				else button.removeAttribute('aria-description');
 			}
@@ -125,19 +124,16 @@ export function refreshEditorControls(
 			if (action.type === 'formatDialog' && action.kind === 'tableProperties')
 				button.disabled = readOnly || !tablePropertiesContext(state);
 			if (action.type === 'formatDialog' && action.kind === 'splitCells')
-				button.disabled =
-					readOnly || Boolean(collaboration) || !canExecuteTableCommand(view, 'splitCell');
+				button.disabled = readOnly || !canExecuteTableCommand(view, 'splitCell');
 			if (action.type === 'formatDialog' && action.kind === 'deleteCells')
 				button.disabled =
 					readOnly ||
-					Boolean(collaboration) ||
 					!(['deleteCellsLeft', 'deleteCellsUp', 'deleteRow', 'deleteColumn'] as const).some(
 						(command) => canExecuteTableCommand(view, command),
 					);
 			if (action.type === 'formatDialog' && action.kind === 'insertCells')
 				button.disabled =
 					readOnly ||
-					Boolean(collaboration) ||
 					!(['insertCellsRight', 'insertCellsDown', 'rowBefore', 'columnBefore'] as const).some(
 						(command) => canExecuteTableCommand(view, command),
 					);

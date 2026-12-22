@@ -94,6 +94,8 @@ export const deTableTab = {
 	'tableTab.tracking': 'Dieser Befehl ist bei aktivierter Änderungsverfolgung nicht verfügbar.',
 	'tableTab.rectangular':
 		'Dieser Befehl erfordert eine rechteckige Tabelle ohne verbundene Zellen.',
+	'tableTab.shared':
+		'Solange andere mitarbeiten, können nur Zeilen hinzugefügt werden: Bei anderen Änderungen an der Tabelle könnte deren Text verloren gehen.',
 	'tableTab.editable':
 		'Dieser Befehl erfordert eine bearbeitbare Tabelle im Dokumenttext außerhalb der Zusammenarbeit.',
 	'tableTab.headerStart':
