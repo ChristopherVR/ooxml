@@ -13,6 +13,7 @@ import {
 	newControlId,
 	runToInlineNodes,
 	sectionPartsJson,
+	SectionPartsStep,
 	type Bibliography,
 	type IndexLeader,
 	type ReferencePage,
@@ -209,9 +210,8 @@ export function changeReferenceTables(
 		if (!tr.doc.slice(from, to).content.eq(content))
 			markGenerated(tr, content).replaceWith(from, to, content);
 		if (item.sections)
-			tr.setDocAttribute('sections', sectionLayoutJson(item.sections)).setDocAttribute(
-				'sectionParts',
-				sectionPartsJson(item.sections),
+			tr.setDocAttribute('sections', sectionLayoutJson(item.sections)).step(
+				new SectionPartsStep(sectionPartsJson(item.sections)),
 			);
 	}
 	return true;

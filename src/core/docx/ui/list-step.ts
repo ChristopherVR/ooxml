@@ -1,37 +1,64 @@
-// Notes and comment threads are whole lists in one document attribute. In a step session a step
-// sets the whole list, for others too, but undoing it takes back only the entries it changed: what
-// co-authors did to the others meanwhile stays.
+// Notes, comment threads, headers and footers are whole lists in one document attribute. In a step
+// session a step sets the whole list, for others too, but undoing it takes back only the entries it
+// changed: what co-authors did to the others meanwhile stays.
 import type { Node } from 'prosemirror-model';
 import { DocAttrStep, type Step, type StepResult, type Transform } from 'prosemirror-transform';
 import { parseJson } from './note-data';
+import { sectionPartLists } from './section-part-data';
 
-export type Entry = { id: string };
-type Lists = Record<string, Entry[]>;
+export type Entry = { id: string; parentId?: unknown };
+export type Lists = Record<string, Entry[]>;
+/** How an attribute's text is taken apart into lists by name, and put together again. */
+export interface ListCodec {
+	read(text: unknown): Lists | undefined;
+	write(lists: Lists): string;
+}
 
 const isEntry = (value: unknown): value is Entry => typeof (value as Entry | null)?.id === 'string';
 
-/** The lists a text holds by name (a bare list has none), without whatever is no entry. */
-export function entryLists(text: unknown): Lists | undefined {
-	const value = parseJson(text);
-	if (!value || typeof value !== 'object') return undefined;
-	const lists: Lists = {};
-	for (const [name, list] of Object.entries(Array.isArray(value) ? { '': value } : value))
-		if (Array.isArray(list)) lists[name] = list.filter(isEntry);
-	return lists;
+/** Lists by name: one that a peer names `constructor` is a list like any other. */
+export const noLists = (): Lists => Object.create(null) as Lists;
+
+const LISTS: ListCodec = {
+	/** The lists a text holds by name (a bare list has none), without whatever is no entry. */
+	read(text) {
+		const value = parseJson(text);
+		if (!value || typeof value !== 'object') return undefined;
+		const lists = noLists();
+		for (const [name, list] of Object.entries(Array.isArray(value) ? { '': value } : value))
+			if (Array.isArray(list)) lists[name] = list.filter(isEntry);
+		return lists;
+	},
+	write: (lists) => JSON.stringify(lists[''] ?? lists),
+};
+export const codecOf = (attr: string): ListCodec =>
+	attr === 'sectionParts' ? sectionPartLists : LISTS;
+
+/**
+ * `entries` with the comments that ones among them answer, taken from `all` where they are gone:
+ * an answer without its comment would be shown nowhere.
+ */
+export function withParents(entries: Entry[], all: readonly Entry[]): Entry[] {
+	const held = new Set(entries.map(({ id }) => id));
+	return entries.flatMap((entry) => {
+		const parent = all.find(({ id }) => id === entry.parentId);
+		if (!parent || held.has(parent.id)) return [entry];
+		held.add(parent.id);
+		return [parent, entry];
+	});
 }
 
-export const listsText = (lists: Lists): string => JSON.stringify(lists[''] ?? lists);
-
 /** Each entry's text, by the name of its list and its id. */
-function textsOf(value: unknown): Map<string, string> {
+function textsOf(lists: Lists): Map<string, string> {
 	const texts = new Map<string, string>();
-	for (const [name, list] of Object.entries(entryLists(value) ?? {}))
+	for (const [name, list] of Object.entries(lists))
 		for (const entry of list) texts.set(`${name}:${entry.id}`, JSON.stringify(entry));
 	return texts;
 }
 
-function changedEntries(from: unknown, to: unknown): ReadonlySet<string> {
-	const [before, after] = [textsOf(from), textsOf(to)];
+function changedEntries(attr: string, from: unknown, to: unknown): ReadonlySet<string> {
+	const { read } = codecOf(attr);
+	const [before, after] = [textsOf(read(from) ?? {}), textsOf(read(to) ?? {})];
 	return new Set(
 		[...before.keys(), ...after.keys()].filter((key) => before.get(key) !== after.get(key)),
 	);
@@ -42,15 +69,16 @@ function changedEntries(from: unknown, to: unknown): ReadonlySet<string> {
  * changed or deleted since `base` stays as it is, unless the change takes it out.
  */
 function changeEntries(
+	{ read, write }: ListCodec,
 	base: unknown,
 	current: unknown,
 	value: unknown,
 	own: ReadonlySet<string>,
 ): unknown {
-	const [before, now] = [textsOf(base), textsOf(current)];
-	const [lists, target] = [entryLists(current) ?? {}, entryLists(value) ?? {}];
+	const [lists, target] = [read(current) ?? noLists(), read(value) ?? noLists()];
 	if ('' in lists !== '' in target) return value;
-	const changed: Lists = {};
+	const [before, now] = [textsOf(read(base) ?? {}), textsOf(lists)];
+	const changed = noLists();
 	for (const name of new Set([...Object.keys(lists), ...Object.keys(target)])) {
 		const wanted = new Map((target[name] ?? []).map((entry) => [entry.id, entry]));
 		const added = [...wanted.values()].filter(({ id }) => {
@@ -64,9 +92,10 @@ function changeEntries(
 			if (!next) return [];
 			return [now.get(key) === before.get(key) ? next : entry];
 		});
-		if (lists[name] || added.length) changed[name] = [...kept, ...added];
+		if (lists[name] || added.length)
+			changed[name] = withParents([...kept, ...added], lists[name] ?? []);
 	}
-	return listsText(changed);
+	return write(changed);
 }
 
 /** Sets a list attribute; its inverse undoes the change entry by entry. */
@@ -88,8 +117,8 @@ export class ListAttrStep extends DocAttrStep {
 
 	private result(current: unknown): unknown {
 		if (this.base === undefined || this.base === current) return this.value;
-		const own = this.own ?? changedEntries(this.base, this.value);
-		return changeEntries(this.base, current, this.value, own);
+		const own = this.own ?? changedEntries(this.attr, this.base, this.value);
+		return changeEntries(codecOf(this.attr), this.base, current, this.value, own);
 	}
 
 	override apply(doc: Node): StepResult {
@@ -108,7 +137,7 @@ export class ListAttrStep extends DocAttrStep {
 	forOthers(doc: Node): ListAttrStep {
 		const current: unknown = doc.attrs[this.attr];
 		const value = this.result(current);
-		return this.create(value, undefined, this.own ?? changedEntries(current, value));
+		return this.create(value, undefined, this.own ?? changedEntries(this.attr, current, value));
 	}
 }
 

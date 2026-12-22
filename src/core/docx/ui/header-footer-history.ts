@@ -1,22 +1,26 @@
 import type { Block, SectionProperties } from '../index';
 import { sectionLayoutJson, sectionsFromLayout } from '../index';
-import { DocAttrStep, StepMap } from 'prosemirror-transform';
-import type { Node } from 'prosemirror-model';
+import { StepMap } from 'prosemirror-transform';
+import { ListAttrStep } from './list-step';
+import { parseSectionParts } from './section-part-data';
 
 /** Identity mapping at the document boundary lets history group consecutive part-content edits. */
-export class SectionPartsStep extends DocAttrStep {
-	constructor(value: string) {
-		super('sectionParts', value);
+export class SectionPartsStep extends ListAttrStep {
+	constructor(value: unknown, base?: unknown, own?: ReadonlySet<string>) {
+		super('sectionParts', value, base, own);
+	}
+	protected override create(
+		value: unknown,
+		base?: unknown,
+		own?: ReadonlySet<string>,
+	): SectionPartsStep {
+		return new SectionPartsStep(value, base, own);
 	}
 	override getMap(): StepMap {
 		return new StepMap([0, 0, 0]);
 	}
-	override invert(doc: Node): SectionPartsStep {
-		return new SectionPartsStep(doc.attrs.sectionParts);
-	}
 }
 
-type SectionParts = Pick<SectionProperties, 'endsAtBlockId' | 'headers' | 'footers'>;
 /** Content snapshots live separately from layout so either can enter the same document history. */
 export function sectionPartsJson(sections: SectionProperties[] | undefined): string {
 	return JSON.stringify(
@@ -32,7 +36,7 @@ export function restoreSectionParts(
 	json: string,
 	blocks: Block[],
 ): SectionProperties[] {
-	const parts = JSON.parse(json) as SectionParts[];
+	const parts = parseSectionParts(json) ?? [];
 	const base = layout.at(-1);
 	if (!base) return layout;
 	const sources = parts.map((part, i) => {

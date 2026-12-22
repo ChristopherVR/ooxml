@@ -32,7 +32,10 @@ export interface CommentsPanelHandle {
 	readonly isOpen: boolean;
 }
 
-/** Word comments as neutral threads: each top-level comment with its direct replies. */
+/**
+ * Word comments as neutral threads: each top-level comment with its direct replies. A reply to a
+ * comment that is gone, or to another reply, is a thread of its own: no text goes unseen.
+ */
 export function wordCommentThreads(comments: readonly Comment[]): OfficeCommentThread[] {
 	const entry = (comment: Comment) => ({
 		id: comment.id,
@@ -43,14 +46,19 @@ export function wordCommentThreads(comments: readonly Comment[]): OfficeCommentT
 		...(comment.initials ? { initials: comment.initials } : {}),
 		...(comment.date ? { created: comment.date } : {}),
 	});
+	const ids = new Set(comments.map(({ id }) => id));
+	const roots = new Set(
+		comments.filter(({ parentId }) => !parentId || !ids.has(parentId)).map(({ id }) => id),
+	);
+	const isReply = ({ parentId }: Comment) => !!parentId && roots.has(parentId);
 	return comments
-		.filter((comment) => !comment.parentId)
+		.filter((comment) => !isReply(comment))
 		.map((comment) => ({
 			id: comment.id,
 			resolved: Boolean(comment.resolved),
 			comments: [
 				entry(comment),
-				...comments.filter((reply) => reply.parentId === comment.id).map(entry),
+				...comments.filter((reply) => isReply(reply) && reply.parentId === comment.id).map(entry),
 			],
 		}));
 }

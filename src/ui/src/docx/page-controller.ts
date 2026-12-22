@@ -28,7 +28,7 @@ import { pageSizeOf } from 'ooxml-core/docx';
 import { columnPreset } from 'ooxml-core/docx';
 import type { RibbonAction } from './ribbon';
 import { sectionLayoutJson } from 'ooxml-core/docx';
-import { sectionPartsJson } from 'ooxml-core/docx/ui';
+import { sectionPartsJson, SectionPartsStep } from 'ooxml-core/docx/ui';
 import type { StatusBar } from './status-bar';
 import { ZOOM_MAX, ZOOM_MIN } from './status-bar';
 import { autoFitZoom, pinchZoom } from './auto-fit';
@@ -301,8 +301,8 @@ export class PageController {
 				.setDocAttribute('marginBottom', page.marginBottom)
 				.setDocAttribute('marginLeft', page.marginLeft)
 				.setDocAttribute('sections', next.sections ? sectionLayoutJson(next.sections) : null)
-				.setDocAttribute('sectionParts', sectionPartsJson(next.sections))
-				.setDocAttribute('evenAndOddHeaders', Boolean(next.evenAndOddHeaders)),
+				.setDocAttribute('evenAndOddHeaders', Boolean(next.evenAndOddHeaders))
+				.step(new SectionPartsStep(sectionPartsJson(next.sections))),
 		);
 	}
 

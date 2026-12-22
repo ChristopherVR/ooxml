@@ -20,7 +20,7 @@ import { imageNodeView, type ImageMediaCache } from './image-media';
 import { buildNotesElement } from './notes-view';
 import { attachNoteEditing, withMark, withoutMark } from './note-editor';
 import { convertNotesInView, insertNote, type NoteKind } from './note-commands';
-import { sectionPartsJson, HEADER_FOOTER_INPUT } from 'ooxml-core/docx/ui';
+import { sectionPartsJson, SectionPartsStep, HEADER_FOOTER_INPUT } from 'ooxml-core/docx/ui';
 import { trackChangesPlugin } from './track-changes-mode';
 import { effectiveHeaderFooter, withHeaderFooterLink } from './header-footer-link';
 import type { HeaderFooterContext } from './header-footer-ribbon';
@@ -223,10 +223,7 @@ export class PartsController {
 		);
 		if (next !== model)
 			view.dispatch(
-				closeHistory(view.state.tr).setDocAttribute(
-					'sectionParts',
-					sectionPartsJson(next.sections),
-				),
+				closeHistory(view.state.tr).step(new SectionPartsStep(sectionPartsJson(next.sections))),
 			);
 	}
 

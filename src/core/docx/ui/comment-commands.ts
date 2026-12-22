@@ -2,6 +2,7 @@ import type { Comment } from '../model';
 import { editedTextRuns } from '../edit-text-runs';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
+import type { Node } from 'prosemirror-model';
 import { TextSelection, type Transaction } from 'prosemirror-state';
 import { commentIdsFromNode } from './comment-anchors';
 import { subtreeSome } from './subtree-some';
@@ -26,16 +27,33 @@ export function addComment(
 	inlineElements = true,
 ): Comment | null {
 	if (!view.editable || !view.state.schema.marks.comment) return null;
-	const { doc, selection, schema } = view.state;
-	const { from, to } = commentTargetRange(doc, selection);
+	const { from, to } = commentTargetRange(view.state.doc, view.state.selection);
 	const id = nextCommentId(idGenerator);
-	let tr = view.state.tr;
+	const { tr } = view.state;
+	anchorComment(tr, from, to, id, inlineElements);
+	if (!tr.docChanged) return null;
+	const comment: Comment = { id, author, text, resolved: false };
+	const threads = commentThreadsFromDoc(view.state.doc);
+	if (inlineElements && threads) setCommentThreads(tr, [...threads, comment]);
+	view.dispatch(closeHistory(tr));
+	return comment;
+}
+
+/** Puts a comment on `from..to`, or at a point where that is empty. */
+function anchorComment(
+	tr: Transaction,
+	from: number,
+	to: number,
+	id: string,
+	inlineElements = true,
+): void {
+	const { marks, nodes } = tr.doc.type.schema;
 	if (from === to) {
-		const point = schema.nodes.commentPoint;
-		if (!point || !selection.$from.parent.isTextblock) return null;
-		tr.insert(from, point.create({ id }));
+		if (nodes.commentPoint && tr.doc.resolve(from).parent.isTextblock)
+			tr.insert(from, nodes.commentPoint.create({ id }));
+		return;
 	}
-	doc.nodesBetween(from, to, (node, pos) => {
+	tr.doc.nodesBetween(from, to, (node, pos) => {
 		if (!inlineElements && !node.isText) return;
 		if (hasInlineRunAttributes(node)) {
 			if (!inlineElements) return;
@@ -50,15 +68,42 @@ export function addComment(
 		if (!node.isText && node.type.name !== 'hardBreak') return;
 		const start = Math.max(pos, from);
 		const end = Math.min(pos + node.nodeSize, to);
-		if (end <= start) return;
-		tr = tr.addMark(start, end, view.state.schema.marks.comment!.create({ ids: [id] }));
+		if (end > start) tr.addMark(start, end, marks.comment!.create({ ids: [id] }));
 	});
-	if (!tr.docChanged) return null;
-	const comment: Comment = { id, author, text, resolved: false };
-	const threads = commentThreadsFromDoc(view.state.doc);
-	if (inlineElements && threads) setCommentThreads(tr, [...threads, comment]);
-	view.dispatch(closeHistory(tr));
-	return comment;
+}
+
+/**
+ * Puts the comments of `ids` that have an answer back on the text `before` has them on, where the
+ * document of `tr` keeps the comment and no longer its place. `map` leads from `before` to `tr`.
+ */
+export function restoreCommentAnchors(
+	tr: Transaction,
+	before: Node,
+	map: (pos: number, assoc: number) => number,
+	ids: (id: string) => boolean = () => true,
+): void {
+	const threads = commentThreadsFromDoc(tr.doc) ?? [];
+	const lost = new Set(
+		threads.flatMap(({ parentId }) =>
+			parentId && ids(parentId) && threads.some(({ id }) => id === parentId) ? [parentId] : [],
+		),
+	);
+	if (!lost.size) return;
+	tr.doc.descendants((node) => commentIdsFromNode(node).forEach((id) => lost.delete(id)));
+	const places: [id: string, from: number, to: number][] = [];
+	before.descendants((node, pos) => {
+		for (const id of commentIdsFromNode(node)) {
+			if (!lost.has(id)) continue;
+			const from = map(pos, 1);
+			places.push([id, from, Math.max(from, map(pos + node.nodeSize, -1))]);
+		}
+	});
+	for (const id of lost) {
+		const own = places.filter((place) => place[0] === id);
+		const kept = own.filter(([, from, to]) => to > from);
+		for (const [, from, to] of kept.length ? kept : own.slice(0, 1))
+			anchorComment(tr, tr.mapping.map(from), tr.mapping.map(to), id);
+	}
 }
 
 /** Removes one comment id from every anchor range that carries it. */

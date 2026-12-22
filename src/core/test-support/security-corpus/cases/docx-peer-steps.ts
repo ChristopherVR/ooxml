@@ -1,6 +1,7 @@
 import { Schema, type Mark } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import { createDocument, saveDocx } from '../../../docx';
+import { history, undo } from 'prosemirror-history';
+import { createDocument, loadDocx, saveDocx } from '../../../docx';
 import { CollaborationClient } from '../../../docx/ui/collaboration';
 import { NotePartsStep, restoreNoteParts } from '../../../docx/ui/note-parts';
 import { runPropertiesMark } from '../../../docx/ui/run-extra-mark';
@@ -39,6 +40,50 @@ export const cases: readonly SecurityCase[] = [
 			});
 		},
 		expected: ['applied 1 1', 'applied 1 0', 'applied 1 0', 'applied 1 0', 'applied 1 0'],
+	},
+	{
+		// Each threw: the list names while a step was merged or undone, the rest when notes were saved.
+		name: 'list names and note runs of a peer that are none are left out and never throw',
+		limits: { ms: 1_500, heapMb: 128 },
+		async run() {
+			const client = new CollaborationClient({ sessionId: 's', clientId: 'a' });
+			let state = EditorState.create({ schema, plugins: [client.plugin, history()] });
+			state = state.apply(state.tr.step(new NotePartsStep(JSON.stringify({ footnotes: [note] }))));
+			const blocks = [
+				{
+					type: 'paragraph',
+					runs: [{ text: 'peer', image: 5, ruby: 5, revision: null, commentIds: 5, ligatures: 5 }],
+				},
+			];
+			const received = client.receive(state, {
+				protocol: 1,
+				sessionId: 's',
+				batchId: '1',
+				version: 0,
+				clientId: 'mallory',
+				steps: [
+					{
+						stepType: 'docAttr',
+						attr: 'noteParts',
+						value: `{"footnotes":[{"id":"2","blocks":${JSON.stringify(blocks)}}],"constructor":[{"id":"1"}],"__proto__":[{"id":"1"}]}`,
+					},
+				],
+			});
+			if (received.status === 'applied') state = state.apply(received.transaction);
+			const ids = () =>
+				restoreNoteParts(state.doc.attrs.noteParts, {})
+					.footnotes?.map(({ id }) => id)
+					.join() ?? '';
+			const seen = [ids()];
+			undo(state, (tr) => (state = state.apply(tr)));
+			seen.push(ids());
+			const model = { ...createDocument(), ...restoreNoteParts(state.doc.attrs.noteParts, {}) };
+			const saved = await loadDocx(await saveDocx(model));
+			const [block] = saved.model.footnotes?.[0]?.blocks ?? [];
+			seen.push(block?.type === 'paragraph' ? block.runs.map((run) => run.text).join('') : '');
+			return seen;
+		},
+		expected: ['2,1', '2', 'peer'],
 	},
 	{
 		// The first two threw when the text was drawn or saved, the others wrote invalid XML.

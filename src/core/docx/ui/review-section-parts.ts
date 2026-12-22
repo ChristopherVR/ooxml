@@ -1,5 +1,5 @@
 import type { Node } from 'prosemirror-model';
-import { createDocument, type DocumentModel, type SectionProperties } from '../model';
+import { createDocument, type DocumentModel } from '../model';
 import { sectionsOf } from '../section-layout';
 import {
 	acceptAllRevisions,
@@ -8,14 +8,12 @@ import {
 	type RevisionFilter,
 } from '../revision-commands';
 import { sectionPartsJson, SectionPartsStep } from './header-footer-history';
+import { parseSectionParts } from './section-part-data';
 
 function partModel(doc: Node): DocumentModel {
 	const model = { ...createDocument(), blocks: [] };
 	if (typeof doc.attrs.sectionParts !== 'string') return model;
-	const parts = JSON.parse(doc.attrs.sectionParts) as Pick<
-		SectionProperties,
-		'endsAtBlockId' | 'headers' | 'footers'
-	>[];
+	const parts = parseSectionParts(doc.attrs.sectionParts) ?? [];
 	const geometry = sectionsOf(model)[0]!;
 	return { ...model, sections: parts.map((part) => ({ ...geometry, ...part })) };
 }
