@@ -151,7 +151,6 @@ function listBox({ site, item, index, disabled, label, pick }: FormControlView) 
 /** A list whose rows each turn on and off with a click or Space, as `fmMultiSelectMulti` asks. A
  * native list needs Ctrl held for that, which is `fmMultiSelectExtended`. */
 function toggleList({ site, item, index, disabled, label, current, pick }: FormControlView) {
-	const { list, selected } = item;
 	const toggle = (row: number) => {
 		const { selected } = current().item;
 		const rows = selected.includes(row) ? selected.filter((r) => r !== row) : [...selected, row];
@@ -198,25 +197,49 @@ function toggleList({ site, item, index, disabled, label, current, pick }: FormC
 		aria-activedescendant=${item.listIndex < 0 ? nothing : `row-${index}-${item.listIndex}`}
 		@click=${click}
 		@keydown=${key}
-		>${guard([list, selected, item.listIndex], () => {
-			const on = new Set(selected);
-			return list.map(
-				(text, row) =>
-					html`<div
-						role="option"
-						class=${row === item.listIndex ? 'active' : nothing}
-						id=${`row-${index}-${row}`}
-						data-row=${row}
-						aria-selected=${String(on.has(row))}
-						>${text}</div
-					>`,
-			);
-		})}</div
+		>${
+			// `syncLists` marks the selected rows and the active one.
+			guard([item.list], () =>
+				item.list.map(
+					(text, row) =>
+						html`<div
+							role="option"
+							id=${`row-${index}-${row}`}
+							data-row=${row}
+							aria-selected="false"
+							>${text}</div
+						>`,
+				),
+			)
+		}</div
 	>`;
+}
+
+type Marks = Pick<VbaUserFormControlState, 'selected' | 'listIndex'>;
+/** What the rows of a toggle list show, so that a key changes only the rows it affects. */
+const marks = new WeakMap<Element, Marks>();
+
+function markRows(list: Element, { selected, listIndex }: Marks): void {
+	const prior = marks.get(list) ?? { selected: [], listIndex: -1 };
+	marks.set(list, { selected, listIndex });
+	if (prior.listIndex !== listIndex) {
+		list.children[prior.listIndex]?.classList.remove('active');
+		list.children[listIndex]?.classList.add('active');
+	}
+	if (prior.selected === selected) return;
+	const [was, now] = [new Set(prior.selected), new Set(selected)];
+	for (const row of was)
+		if (!now.has(row)) list.children[row]?.setAttribute('aria-selected', 'false');
+	for (const row of now)
+		if (!was.has(row)) list.children[row]?.setAttribute('aria-selected', 'true');
 }
 
 /** Selects in the page what the macro has selected; done once the rows are in place. */
 export function syncLists(root: ParentNode, items: readonly VbaUserFormControlState[]): void {
+	for (const list of root.querySelectorAll<HTMLElement>('.rows')) {
+		const item = items[Number(list.dataset.control)];
+		if (item) markRows(list, item);
+	}
 	for (const list of root.querySelectorAll<HTMLSelectElement>('select')) {
 		const item = items[Number(list.dataset.control)];
 		if (!item) continue;

@@ -123,6 +123,33 @@ End Sub`,
 		await expect.poll(caption).toBe('country Bern1');
 	});
 
+	it('applies a second choice after rows were added, and drops it after they were replaced', async () => {
+		const { get, root, caption } = await open({
+			streams: choiceStreams,
+			code: `Private Sub UserForm_Initialize()
+Cities.MultiSelect = 1
+Cities.List = Array("a", "b", "c")
+End Sub
+Private Sub Cities_Change()
+Caption = Caption & Cities.ListCount & Cities.List(Cities.ListIndex) & " "
+If Cities.ListCount = 3 Then
+Cities.AddItem "d"
+Else
+Cities.List = Array("x", "y")
+End If
+End Sub`,
+		});
+		const click = (row: number) =>
+			get('.rows').querySelectorAll<HTMLElement>('[role=option]')[row]!.click();
+		const before = caption()!;
+		for (const row of [0, 1, 2]) click(row);
+		await expect
+			.poll(() => Array.from(root.querySelectorAll('.rows > div'), (row) => row.textContent))
+			.toEqual(['x', 'y']);
+		await expect.poll(caption).toBe(`${before}3a 4b `);
+		expect(root.querySelectorAll('[aria-selected=true]')).toHaveLength(0);
+	});
+
 	it('steps a spin button and scrolls from the keyboard, the pointer and a drag', async () => {
 		const { root, caption } = await open({
 			streams: rangeStreams,

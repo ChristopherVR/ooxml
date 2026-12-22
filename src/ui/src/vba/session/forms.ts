@@ -8,6 +8,7 @@ import {
 	type VbaRunModule,
 	type VbaRunResult,
 } from 'ooxml-core/vba/run';
+import { keepsRows } from '../user-form-rows';
 import type { FormAction, OfficeUiVbaUserForm } from '../user-form';
 
 export type RunFormAction = (
@@ -60,7 +61,7 @@ class FormView {
 					const control = view.model?.controls.find((c) => c.name === action.name);
 					if (!control?.visible || !control.enabled || !view.model?.enabled) return;
 					// A choice made among rows the macro has replaced since means nothing now.
-					if (action.action.kind === 'select' && control.list !== seen) return;
+					if (action.action.kind === 'select' && !keepsRows(control.list, seen ?? [])) return;
 					return form.act(action.name, action.action);
 				});
 			tail = tail.then(run, run).finally(() => {

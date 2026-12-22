@@ -182,6 +182,91 @@ it('keeps a choice the macro has not answered when another control changes', asy
 	await expect.poll(chosen).toEqual([-1, -1, 0]);
 });
 
+it('drops a choice when its rows are replaced, and keeps it when rows are added', async () => {
+	const { element, at, actions } = await mount([
+		{ name: 'Tags', kind: 'ListBox', multiSelect: 1, list: ['a', 'b', 'c'] },
+		{ name: 'City', kind: 'ListBox', list: ['a', 'b', 'c'] },
+	]);
+	element.action = (action) => {
+		actions.push(action);
+		return new Promise(() => {});
+	};
+	const [tags, city] = [at(0), at(1) as HTMLSelectElement];
+	const row = (index: number) => tags.querySelectorAll<HTMLElement>('[role=option]')[index]!;
+	const selected = () =>
+		[...tags.querySelectorAll('[aria-selected=true]')].map((option) => option.textContent);
+	const show = (list: string[]) => {
+		const { model } = element;
+		element.model = { ...model!, controls: model!.controls.map((c) => ({ ...c, list })) };
+	};
+	row(1).click();
+	city.selectedIndex = 1;
+	city.dispatchEvent(new Event('change'));
+	show(['a', 'b', 'c', 'd']);
+	await element.updateComplete;
+	expect(selected()).toEqual(['b']);
+	expect(city.selectedIndex).toBe(1);
+	show(['x', 'y']);
+	// The page still shows the old rows, so a click now would mean another one.
+	const sent = actions.length;
+	row(0).click();
+	expect(actions).toHaveLength(sent);
+	await element.updateComplete;
+	expect(selected()).toEqual([]);
+	expect(city.selectedIndex).toBe(-1);
+	row(0).click();
+	expect(actions.at(-1)).toMatchObject({ action: { rows: [0], active: 0 } });
+});
+
+it('changes only the rows a key or click affects', async () => {
+	let reads = 0;
+	const list = new Proxy(
+		Array.from({ length: 50 }, (_, row) => `row ${row}`),
+		{
+			get(rows, member) {
+				if (typeof member === 'string' && /^\d+$/.test(member)) reads++;
+				return Reflect.get(rows, member);
+			},
+		},
+	);
+	const { element, at, key } = await mount([
+		{ name: 'Tags', kind: 'ListBox', multiSelect: 1, list },
+	]);
+	element.model = {
+		...element.model!,
+		controls: [{ ...element.model!.controls[0]!, list }],
+	};
+	await element.updateComplete;
+	reads = 0;
+	const { model } = element;
+	element.action = async ({ action }: any) => {
+		const { rows, active } = action;
+		const control = { ...model!.controls[0]!, selected: rows, listIndex: active };
+		element.model = { ...model!, controls: [control] };
+	};
+	const box = at(0);
+	key(box, 'ArrowDown');
+	await element.updateComplete;
+	const changed = new Set<Node>();
+	const watch = new MutationObserver((records) => records.forEach((r) => changed.add(r.target)));
+	watch.observe(box, { subtree: true, childList: true, attributes: true, characterData: true });
+	const settle = async () => {
+		await new Promise((resolve) => setTimeout(resolve));
+		await element.updateComplete;
+		changed.delete(box);
+		const rows = [...changed].map((node) => (node as HTMLElement).dataset.row);
+		changed.clear();
+		return rows.sort();
+	};
+	key(box, 'ArrowDown');
+	expect(await settle()).toEqual(['0', '1']);
+	key(box, ' ');
+	expect(await settle()).toEqual(['1']);
+	expect(box.querySelectorAll('.active')).toHaveLength(1);
+	expect(reads).toBe(0);
+	watch.disconnect();
+});
+
 it('scrolls only while the scroll box is held', async () => {
 	const { element, at, actions } = await mount([
 		{ name: 'Bar', kind: 'ScrollBar', max: 100, value: 50, largeChange: 20, orientation: 1 },

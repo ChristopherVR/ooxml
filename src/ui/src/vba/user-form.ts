@@ -15,6 +15,7 @@ import {
 } from '../controls';
 import { vbaUiStrings } from './strings/index';
 import { formControl, syncLists } from './user-form-controls';
+import { keepsRows } from './user-form-rows';
 import css from './user-form.css?raw';
 
 export type FormAction =
@@ -56,7 +57,10 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 	/** Typed text and scroll positions shown until the macro has answered them. */
 	readonly #edits = new Map<string, string>();
 	readonly #scrolls = new Map<string, { value: number; done: boolean }>();
-	readonly #picks = new Map<string, { rows: readonly number[]; active?: number }>();
+	readonly #picks = new Map<
+		string,
+		{ list: readonly string[]; rows: readonly number[]; active?: number }
+	>();
 	#focused = 0;
 	/** Milliseconds the last update took. */
 	#drawing = 0;
@@ -185,12 +189,16 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 	}
 
 	/** Later choices start from this one, whether or not the macro has answered it. */
-	async #pick(name: string, rows: readonly number[], active?: number) {
-		const pick = active === undefined ? { rows } : { rows, active };
+	async #pick(name: string, drawn: readonly string[], rows: readonly number[], active?: number) {
+		const list = this.model?.controls.find((c) => c.name === name)?.list;
+		// Rows a macro replaced may still be on screen: the choice was not among the new ones.
+		if (!list || !keepsRows(list, drawn)) return this.requestUpdate();
+		const chosen = active === undefined ? { rows } : { rows, active };
+		const pick = { list, ...chosen };
 		this.#picks.set(name, pick);
 		this.requestUpdate();
 		try {
-			await this.#act(name, { kind: 'select', ...pick });
+			await this.#act(name, { kind: 'select', ...chosen });
 		} finally {
 			if (this.#picks.get(name) === pick) {
 				this.#picks.delete(name);
@@ -202,7 +210,7 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 	/** A list with the user's latest choice, which the macro may not have answered yet. */
 	#shown(item: VbaUserFormControlState): VbaUserFormControlState {
 		const pick = this.#picks.get(item.name);
-		if (!pick) return item;
+		if (!pick || !keepsRows(item.list, pick.list)) return item;
 		const { rows, active = item.listIndex } = pick;
 		return item.multiSelect
 			? { ...item, selected: rows, listIndex: active }
@@ -247,7 +255,7 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 				pending: this.#edits.get(name),
 			}),
 			act: (action) => void this.#act(name, action),
-			pick: (rows, active) => void this.#pick(name, rows, active),
+			pick: (rows, active) => void this.#pick(name, item.list, rows, active),
 			type: (value) => void this.#type(name, value),
 			scroll: (value, done) =>
 				void this.#scroll(name, String(Math.abs(value - item.min)), value, done),
