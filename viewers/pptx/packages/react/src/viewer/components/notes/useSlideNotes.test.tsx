@@ -143,7 +143,7 @@ describe('useSlideNotes commits', () => {
 			} as React.ChangeEvent<HTMLTextAreaElement>);
 			handleBlur();
 		});
-		expect(onUpdateNotes).toHaveBeenLastCalledWith('Alpha beta', expect.any(Array));
+		expect(onUpdateNotes).toHaveBeenLastCalledWith('Alpha beta', expect.any(Array), 'a');
 		expect(onUpdateNotes).toHaveBeenCalledTimes(1);
 	});
 });

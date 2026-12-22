@@ -97,7 +97,7 @@ describe('chartQuickActionsOverlayComponent', () => {
 
 	it('commits a series hide/restore through the editor', () => {
 		const { overlay, updateElement } = createOverlay(chartElement(chartData()));
-		overlay['onFilterToggle'](0, undefined);
+		overlay['onFilterToggle'](overlay['descriptor']()!.filters.series[0]!);
 		expect(updateElement).toHaveBeenCalledWith(0, 'chart-1', expect.anything());
 		const [, , patch] = updateElement.mock.calls.at(-1)!;
 		const nextData = patch.chartData as PptxChartData;

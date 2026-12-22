@@ -33,7 +33,7 @@ function shapeElement(id: string): PptxElement {
 }
 
 function slideWith(elements: PptxElement[]): PptxSlide {
-	return { elements } as PptxSlide;
+	return { id: 'slide-1', elements } as PptxSlide;
 }
 
 interface Harness {

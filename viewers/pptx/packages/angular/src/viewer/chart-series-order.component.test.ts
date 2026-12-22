@@ -27,6 +27,15 @@ const chart = (): ChartPptxElement =>
 		},
 	}) as ChartPptxElement;
 
+function pick(value: string): Event {
+	const select = document.createElement('select');
+	const option = document.createElement('option');
+	option.value = value;
+	select.append(option);
+	select.value = value;
+	return { target: select } as unknown as Event;
+}
+
 function change(value: string): Event {
 	const input = document.createElement('input');
 	input.value = value;
@@ -66,7 +75,7 @@ describe('chart panels after a save reordered the series', () => {
 		(type) => {
 			const element = chart();
 			const { panel, input, emit } = create(type, element);
-			panel.onSeries(change('1'));
+			panel.onSeries(pick('1'));
 			expect(panel.activeIndex()).toBe(1);
 			reorder(element);
 			panel.onFill(0, change('#ff0000'));

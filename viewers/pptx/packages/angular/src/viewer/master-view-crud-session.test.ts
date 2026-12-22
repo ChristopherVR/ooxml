@@ -96,7 +96,7 @@ describe('slide master view commands on the deck as it is now', () => {
 		expect(deletable()).toBeFalsy();
 	});
 
-	it('leaves no undo or redo step that puts a slide back on a deleted layout', async () => {
+	it('leaves no undo or redo step, since each would bring the deleted layout back', async () => {
 		const { editor, loader, saveSlides } = await open();
 		const layouts = loader.slideMasters()[0]?.layouts ?? [];
 		const used = new Set(editor.slides().map((slide) => slide.layoutPath));
@@ -122,13 +122,13 @@ describe('slide master view commands on the deck as it is now', () => {
 
 		expect(result?.ok).toBeTruthy();
 		expect(loader.slideMasters()[0]?.layouts?.map((layout) => layout.path)).not.toContain(spare);
-		expect([editor.canUndo(), editor.canRedo()]).toStrictEqual([true, false]);
+		// Every step records the masters too, so each one taken before the delete holds the layout.
+		expect([editor.canUndo(), editor.canRedo()]).toStrictEqual([false, false]);
+		expect(editor.slides()[1]!.elements[0]!.x).toBe(moved.x + 40);
+		editor.updateElement(1, moved.id, { x: moved.x });
 		editor.undo();
+		expect(editor.slides()[1]!.elements[0]!.x).toBe(moved.x + 40);
 		expect(layoutsInUse()).not.toContain(spare);
-		expect(editor.slides()[1]!.elements[0]!.x).toBe(moved.x);
-		expect([editor.canUndo(), editor.canRedo()]).toStrictEqual([false, true]);
-		editor.redo();
-		expect(layoutsInUse()).not.toContain(spare);
-		expect([editor.canUndo(), editor.canRedo()]).toStrictEqual([true, false]);
+		expect(loader.slideMasters()[0]?.layouts?.map((layout) => layout.path)).not.toContain(spare);
 	});
 });

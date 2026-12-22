@@ -253,6 +253,7 @@ describe('createNotesPanel', () => {
 		expect(onCommit).toHaveBeenLastCalledWith(
 			expect.stringContaining('typed text'),
 			expect.any(Array),
+			'slide-1',
 		);
 		panel.el.remove();
 	});

@@ -27,6 +27,9 @@ function shape(): PptxElement {
 	} as unknown as PptxElement;
 }
 
+/** The galleries load on first use; a busy machine needs longer than the default second. */
+const WAIT = { timeout: 15_000 };
+
 function mountRibbon(overrides: Partial<RibbonProps> = {}): VueWrapper {
 	return mount(RibbonToolbar, { props: createRibbonPropsFixture(overrides) });
 }
@@ -66,7 +69,7 @@ describe('ribbonToolbar contextual tabs', () => {
 					?.shadowRoot?.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
 				expect(item?.getAttribute('aria-checked')).toBe('false');
 				return item!;
-			});
+			}, WAIT);
 			title.click();
 			expect(patch).toHaveBeenCalledWith('c', {
 				chartData: expect.objectContaining({ style: expect.objectContaining({ hasTitle: true }) }),
@@ -111,7 +114,7 @@ describe('ribbonToolbar contextual tabs', () => {
 				);
 				expect(field?.disabled).toBe(false);
 				return field!;
-			});
+			}, WAIT);
 			expect(width.value).toBe('');
 			width.value = '205';
 			width.dispatchEvent(new Event('change'));

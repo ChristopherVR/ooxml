@@ -208,7 +208,7 @@ describe('inspectorPanel', () => {
 		]);
 	});
 
-	it('leads a table with its Table section (no Fill or Outline)', () => {
+	it('leads a table with its Table section, then Font and Paragraph (no Fill or Outline)', () => {
 		const el = tableEl();
 		const editor = makeEditor([el]);
 		editor.select(el.id);
@@ -216,6 +216,8 @@ describe('inspectorPanel', () => {
 
 		expect(formatSections(target)).toStrictEqual([
 			'table',
+			'font',
+			'paragraph',
 			'arrange',
 			'sizePosition',
 			'altText',

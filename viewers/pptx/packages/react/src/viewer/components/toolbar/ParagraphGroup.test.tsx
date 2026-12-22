@@ -211,8 +211,11 @@ it('shows the alignment of the paragraph that holds the caret, as the caret move
 	const pressed = () => button('home.paragraph.alignRight').getAttribute('aria-pressed');
 	expect(pressed()).toBe('true');
 	const surface = document.querySelector('[data-inline-editor]')!;
-	window.getSelection()!.setBaseAndExtent(surface, 0, surface, 0);
-	act(() => void document.dispatchEvent(new Event('selectionchange')));
+	// Moving the selection already fires `selectionchange` here.
+	act(() => {
+		window.getSelection()!.setBaseAndExtent(surface, 0, surface, 0);
+		document.dispatchEvent(new Event('selectionchange'));
+	});
 	expect(pressed()).not.toBe('true');
 	close();
 });

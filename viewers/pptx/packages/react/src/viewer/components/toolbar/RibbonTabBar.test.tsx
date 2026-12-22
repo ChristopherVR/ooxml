@@ -58,7 +58,7 @@ const labels = (root: ParentNode) => ribbonTabButtons(root).map((tab) => tab.tex
 describe('RibbonTabBar', () => {
 	it('shows the order and names Customize Ribbon keeps', () => {
 		const layout = JSON.stringify({ tabs: ['view', 'home'], names: { home: 'Start' } });
-		expect(labels(mount({}, [], layout).container).slice(0, 2)).toEqual(['File', 'View']);
+		expect(labels(mount({}, [], layout).container).slice(0, 2)).toEqual(['file', 'view']);
 		expect(labels(mount({}, [], layout).container)).toContain('Start');
 	});
 

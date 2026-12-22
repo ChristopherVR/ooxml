@@ -118,7 +118,8 @@ describe('Svelte Format pane sections', () => {
 
 	it('gives the shown value of a mixed field to the selection as one undo step', () => {
 		const { editor, target } = setup([shape('a', '#ff0000'), shape('b', '#00ff00')]);
-		select(editor, 'a', 'b');
+		// The last one selected is the one whose values show.
+		select(editor, 'b', 'a');
 		const host = section(target, 'fill')!;
 		host.shadowRoot!.querySelector<HTMLButtonElement>('.mixed button')!.click();
 		flushSync();

@@ -509,6 +509,7 @@ describe('mountElementContextMenu', () => {
 		expect(context.store.get().chartFormat).toStrictEqual({
 			elementId: 'chart-1',
 			target: 'series:0',
+			seriesCount: 1,
 		});
 		context.destroy();
 	});
