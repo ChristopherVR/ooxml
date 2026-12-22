@@ -1,5 +1,13 @@
 import { mergeTextThreeWay } from '../text/merge-three-way';
-import { alignSequence, mayMisplace } from './merge-sequence';
+import {
+	CONFLICT,
+	alignSequence,
+	bump,
+	gather,
+	mayMisplace,
+	pick,
+	sameList,
+} from './merge-sequence';
 import { buildXml, elements, parseXml } from './xml';
 
 export interface XmlMergeOptions {
@@ -23,6 +31,8 @@ export type XmlMergeResult =
 	| { status: 'unresolved'; issues: readonly string[] };
 const tag = (node: Element) => `${node.namespaceURI ?? ''}|${node.localName ?? node.tagName}`;
 const xml = (node: Element | undefined) => (node ? buildXml(node) : undefined);
+const anyChild = (nodes: readonly Element[], found: (child: Node) => boolean) =>
+	nodes.some((node) => Array.from(node.childNodes).some(found));
 
 function childrenByKey(
 	parent: Element,
@@ -36,7 +46,7 @@ function childrenByKey(
 		const name = tag(child),
 			explicit = options.keyElement?.(child, parent);
 		const index = counts.get(name) ?? 0;
-		counts.set(name, index + 1);
+		bump(counts, name);
 		if (!explicit && repeated.has(name) && !options.allowPositional?.(parent))
 			throw new Error('Ambiguous repeated elements');
 		const key = explicit ? `${name}@${explicit}` : `${name}#${positions.get(child) ?? index}`;
@@ -54,10 +64,8 @@ function orderKeys(
 	isKeyed: (key: string) => boolean,
 	childOrder: (key: string) => number | undefined,
 ): string[] | undefined {
-	const same = (a: readonly string[], b: readonly string[]) =>
-		a.length === b.length && a.every((key, index) => key === b[index]);
-	if (same(base, local)) return [...remote];
-	if (same(base, remote) || same(local, remote)) return [...local];
+	if (sameList(base, local)) return [...remote];
+	if (sameList(base, remote) || sameList(local, remote)) return [...local];
 	// A topological union preserves both peers' independent inserts while rejecting incompatible moves.
 	const keys = [...new Set([...remote, ...local])].sort();
 	const edges = new Map(keys.map((key) => [key, new Set<string>()]));
@@ -68,7 +76,7 @@ function orderKeys(
 				next = sequence[i]!;
 			if (!edges.get(previous)!.has(next)) {
 				edges.get(previous)!.add(next);
-				degree.set(next, degree.get(next)! + 1);
+				bump(degree, next);
 			}
 		}
 	};
@@ -118,14 +126,10 @@ function inventory(root: Element, options: XmlMergeOptions) {
 		const sizes = new Map<string, number>();
 		for (const child of elements(parent)) {
 			open.push(child);
-			for (const trace of traces(child, options)) counts.set(trace, (counts.get(trace) ?? 0) + 1);
-			if (options.allowResize?.(parent, child))
-				sizes.set(tag(child), (sizes.get(tag(child)) ?? 0) + 1);
+			for (const trace of traces(child, options)) bump(counts, trace);
+			if (options.allowResize?.(parent, child)) bump(sizes, tag(child));
 		}
-		for (const [name, size] of sizes) {
-			if (!lists.has(name)) lists.set(name, []);
-			lists.get(name)!.push(size);
-		}
+		for (const [name, size] of sizes) gather(lists, name, size);
 	}
 	return { counts, lists };
 }
@@ -137,14 +141,15 @@ export function mergeXmlThreeWay(
 	remoteXml: string,
 	options: XmlMergeOptions = {},
 ): XmlMergeResult {
-	if (localXml === remoteXml || baseXml === remoteXml) return { status: 'merged', xml: localXml };
-	if (baseXml === localXml) return { status: 'merged', xml: remoteXml };
+	const only = pick(baseXml, localXml, remoteXml);
+	if (only !== CONFLICT) return { status: 'merged', xml: only };
 	const issues: string[] = [];
 	try {
-		const base = parseXml(baseXml, { warningsAsErrors: true });
-		const local = parseXml(localXml, { warningsAsErrors: true });
-		const remote = parseXml(remoteXml, { warningsAsErrors: true });
-		const holds = [base, local, remote].map((doc) => inventory(doc.documentElement, options));
+		const docs = [baseXml, localXml, remoteXml].map((source) =>
+			parseXml(source, { warningsAsErrors: true }),
+		) as [Document, Document, Document];
+		const [base, local, remote] = docs;
+		const holds = docs.map((doc) => inventory(doc.documentElement, options));
 		/** Whether a version may have more items of a kind in some list than the base. */
 		const grown = holds.map(({ lists }) => (name: string) => {
 			const [sizes, before] = [lists.get(name) ?? [], holds[0]!.lists.get(name) ?? []];
@@ -169,6 +174,9 @@ export function mergeXmlThreeWay(
 				0,
 			);
 		const copy = (node: Element) => remote.importNode(node, true) as Element;
+		const fail = (path: string, problem: string): undefined => {
+			issues.push(`${path}: ${problem}`);
+		};
 		function merge(
 			b: Element | undefined,
 			l: Element | undefined,
@@ -181,7 +189,7 @@ export function mergeXmlThreeWay(
 			// An item itself taken out by both is checked with its list.
 			const inList = !l && b && options.allowResize?.(b.parentNode as Element, b);
 			if (lx === rx && lx !== bx && rewritten.size && !inList && loose(l) < loose(b))
-				issues.push(`${path}: an item may have moved`);
+				fail(path, 'an item may have moved');
 			if (lx === rx || bx === rx) return l ? copy(l) : undefined;
 			if (bx === lx) return r ? copy(r) : undefined;
 			if (!b && l && r && tag(l) === tag(r) && !elements(l).length && !elements(r).length) {
@@ -194,10 +202,8 @@ export function mergeXmlThreeWay(
 			}
 			if (!b && l && r && tag(l) === tag(r) && options.propertyGroup?.(l))
 				b = base.createElementNS(l.namespaceURI, l.tagName);
-			if (!b || !l || !r || tag(b) !== tag(l) || tag(b) !== tag(r)) {
-				issues.push(`${path}: overlapping structural changes`);
-				return undefined;
-			}
+			if (!b || !l || !r || tag(b) !== tag(l) || tag(b) !== tag(r))
+				return fail(path, 'overlapping structural changes');
 			const out = remote.createElementNS(r.namespaceURI, r.tagName);
 			const attrs = (node: Element) =>
 				new Map(
@@ -206,74 +212,45 @@ export function mergeXmlThreeWay(
 						a,
 					]),
 				);
-			const ba = attrs(b),
-				la = attrs(l),
-				ra = attrs(r);
-			for (const key of new Set([...ba.keys(), ...la.keys(), ...ra.keys()])) {
-				const old = ba.get(key)?.value,
-					left = la.get(key)?.value,
-					right = ra.get(key)?.value;
-				const value = left === right || right === old ? left : left === old ? right : undefined;
-				if (left !== right && left !== old && right !== old) {
-					issues.push(`${path}: overlapping attribute ${key}`);
-					continue;
-				}
-				const source = ra.get(key) ?? la.get(key) ?? ba.get(key)!;
-				if (value !== undefined) out.setAttributeNS(source.namespaceURI, source.name, value);
+			const parents = [b, l, r];
+			const owned = parents.map(attrs);
+			for (const key of new Set(owned.flatMap((map) => [...map.keys()]))) {
+				const [old, left, right] = owned.map((map) => map.get(key));
+				const value = pick(old?.value, left?.value, right?.value);
+				const source = (right ?? left ?? old)!;
+				if (value === CONFLICT) fail(path, `overlapping attribute ${key}`);
+				else if (value !== undefined) out.setAttributeNS(source.namespaceURI, source.name, value);
 			}
-			const lists = [b, l, r].map(elements);
+			const lists = parents.map(elements);
 			if (lists.every((list) => list.length === 0)) {
-				if (
-					[b, l, r].some((node) =>
-						Array.from(node.childNodes).some(
-							(child) => child.nodeType !== 3 && child.nodeType !== 4,
-						),
-					)
-				) {
-					issues.push(`${path}: non-text leaf content requires explicit preservation`);
-					return undefined;
+				if (anyChild(parents, (child) => child.nodeType !== 3 && child.nodeType !== 4))
+					return fail(path, 'non-text leaf content requires explicit preservation');
+				const texts = parents.map((node) => node.textContent ?? '') as [string, string, string];
+				let text = options.resolveText?.(b, l, r) ?? pick(...texts);
+				if (text === CONFLICT && options.allowText?.(b)) {
+					const combined = mergeTextThreeWay(...texts);
+					if (combined.status === 'merged') text = combined.text;
 				}
-				const texts = [b, l, r].map((node) => node.textContent ?? '');
-				const override = options.resolveText?.(b, l, r);
-				const value =
-					override !== undefined
-						? { status: 'merged' as const, text: override }
-						: texts[1] === texts[2] || texts[0] === texts[2]
-							? { status: 'merged' as const, text: texts[1]! }
-							: texts[0] === texts[1]
-								? { status: 'merged' as const, text: texts[2]! }
-								: options.allowText?.(b)
-									? mergeTextThreeWay(texts[0]!, texts[1]!, texts[2]!)
-									: { status: 'unresolved' as const };
-				if (value.status !== 'merged') issues.push(`${path}: overlapping text changes`);
-				else if (value.text) out.appendChild(remote.createTextNode(value.text));
+				if (text === CONFLICT) fail(path, 'overlapping text changes');
+				else if (text) out.appendChild(remote.createTextNode(text));
 				return out;
 			}
 			if (
-				[b, l, r].some((node) =>
-					Array.from(node.childNodes).some(
-						(child) =>
-							child.nodeType !== 1 && (child.nodeType !== 3 || Boolean(child.textContent?.trim())),
-					),
+				anyChild(
+					parents,
+					(child) =>
+						child.nodeType !== 1 && (child.nodeType !== 3 || Boolean(child.textContent?.trim())),
 				)
-			) {
-				issues.push(`${path}: mixed content cannot be matched safely`);
-				return undefined;
-			}
+			)
+				return fail(path, 'mixed content cannot be matched safely');
 			const repeated = new Set<string>();
 			const groups = lists.map((list) => {
 				const grouped = new Map<string, Element[]>();
-				for (const child of list) {
-					const name = tag(child),
-						group = grouped.get(name) ?? [];
-					group.push(child);
-					grouped.set(name, group);
-					if (group.length > 1) repeated.add(name);
-				}
+				for (const child of list)
+					if (gather(grouped, tag(child), child).length > 1) repeated.add(tag(child));
 				return grouped;
 			});
 			const positions = new Map<Element, string>();
-			const parents = [b, l, r];
 			for (const name of repeated) {
 				const rows = groups.map((group, i) =>
 					(group.get(name) ?? []).filter((child) => !options.keyElement?.(child, parents[i]!)),
@@ -281,27 +258,18 @@ export function mergeXmlThreeWay(
 				const sample = rows[0]![0] ?? rows[1]![0] ?? rows[2]![0];
 				if (!sample) continue;
 				const problem = alignSequence(rows, positions, options.allowResize?.(b, sample) === true);
-				if (problem) {
-					issues.push(
-						problem === 'structural'
-							? `${path}: unkeyed structural changes`
-							: `${path}: reordered unkeyed elements`,
+				if (problem)
+					return fail(
+						path,
+						problem === 'structural' ? 'unkeyed structural changes' : 'reordered unkeyed elements',
 					);
-					return undefined;
-				}
 			}
 			let maps: Map<string, Element>[];
 			try {
 				maps = parents.map((parent) => childrenByKey(parent, options, repeated, positions));
 			} catch {
-				issues.push(`${path}: ambiguous element identities`);
-				return undefined;
+				return fail(path, 'ambiguous element identities');
 			}
-			const [bm, lm, rm] = maps as [
-				Map<string, Element>,
-				Map<string, Element>,
-				Map<string, Element>,
-			];
 			for (const name of new Set(lists.flat().map(tag))) {
 				const sample = groups.flatMap((group) => group.get(name) ?? [])[0]!;
 				if (!options.allowResize?.(b, sample)) continue;
@@ -311,33 +279,29 @@ export function mergeXmlThreeWay(
 				);
 				const moved = (version: number, key: string, added: readonly string[], lost: boolean) =>
 					added.some((other) => !keyed(key) || !keyed(other)) ||
-					traces(bm.get(key)!, options).some(
+					traces(maps[0]!.get(key)!, options).some(
 						(trace) => holds[version]!.counts.get(trace)! >= holds[0]!.counts.get(trace)!,
 					) ||
 					(!keyed(key) && ((lost && rewritten.has(name)) || grown[version]!(name)));
-				if (mayMisplace(keys, moved)) {
-					issues.push(`${path}: an item may have moved`);
-					return undefined;
-				}
+				if (mayMisplace(keys, moved)) return fail(path, 'an item may have moved');
 			}
 			const merged = new Map<string, Element>();
-			for (const key of new Set([...bm.keys(), ...lm.keys(), ...rm.keys()])) {
-				const node = merge(bm.get(key), lm.get(key), rm.get(key), `${path}/${key}`);
+			for (const key of new Set(maps.flatMap((map) => [...map.keys()]))) {
+				const [was, left, right] = maps.map((map) => map.get(key));
+				const node = merge(was, left, right, `${path}/${key}`);
 				if (node) merged.set(key, node);
 			}
-			const surviving = (map: Map<string, Element>) =>
-				[...map.keys()].filter((key) => merged.has(key));
+			const [first, second, third] = maps.map((map) =>
+				[...map.keys()].filter((key) => merged.has(key)),
+			);
 			const order = orderKeys(
-				surviving(bm),
-				surviving(lm),
-				surviving(rm),
+				first!,
+				second!,
+				third!,
 				(key) => Boolean(options.keyElement?.(merged.get(key)!, out)),
 				(key) => options.childOrder?.(merged.get(key)!, out),
 			);
-			if (!order) {
-				issues.push(`${path}: incompatible element order`);
-				return undefined;
-			}
+			if (!order) return fail(path, 'incompatible element order');
 			for (const key of order) out.appendChild(merged.get(key)!);
 			return out;
 		}

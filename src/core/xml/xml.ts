@@ -3,9 +3,11 @@ import { installXmldomGrammarCache } from './xmldom-grammar-cache';
 import {
 	LiteDocument,
 	LiteElement,
+	isXmlSpace,
 	serializeLiteDocument,
 	serializeLiteElement,
 	stripNonXml,
+	type LiteNode,
 } from './lite-node';
 import { NS } from './namespaces';
 import { normalizeXmlLineEndings } from './line-endings';
@@ -63,10 +65,66 @@ export class XmlLimitError extends Error {
 		this.limit = limit;
 		this.maximum = maximum;
 	}
+
+	static of(label: string, limit: keyof XmlParseLimits, maximum: number): XmlLimitError {
+		const broken = {
+			maxDepth: `nesting depth limit of ${maximum}`,
+			maxNodes: `limit of ${maximum} elements`,
+			maxInputBytes: `input size limit of ${maximum} bytes`,
+			maxAttributeBytes: `attribute size limit of ${maximum} bytes`,
+		};
+		return new XmlLimitError(`${label} XML exceeds the ${broken[limit]}`, limit, maximum);
+	}
 }
 
-const isTagSpace = (code: number): boolean =>
-	code === 32 || code === 9 || code === 10 || code === 13;
+/**
+ * The position after a tag whose name ends at `i`, or -1 when it is not a complete tag. Names and
+ * values never contain '<', so an unterminated tag stops at the next one.
+ */
+function tagEnd(
+	xml: string,
+	i: number,
+	closing: boolean,
+	label: string,
+	maxAttributeBytes: number | undefined,
+): number {
+	const len = xml.length;
+	let attrBytes = 0;
+	for (;;) {
+		while (i < len && isXmlSpace(xml.charCodeAt(i))) i++;
+		if (i >= len) return -1;
+		const c = xml.charCodeAt(i);
+		if (c === 62) return i + 1;
+		if (c === 47) return xml.charCodeAt(i + 1) === 62 ? i + 2 : -1;
+		if (c === 60 || closing) return -1;
+		// Attribute name up to '=' or whitespace
+		const attrStart = i;
+		while (i < len) {
+			const ac = xml.charCodeAt(i);
+			if (isXmlSpace(ac) || ac === 61 || ac === 47 || ac === 62 || ac === 60) break;
+			i++;
+		}
+		if (i === attrStart) return -1;
+		while (i < len && isXmlSpace(xml.charCodeAt(i))) i++;
+		if (xml.charCodeAt(i) !== 61) return -1;
+		i++;
+		while (i < len && isXmlSpace(xml.charCodeAt(i))) i++;
+		const quote = xml.charCodeAt(i);
+		if (quote !== 34 && quote !== 39) return -1;
+		const valStart = ++i;
+		for (; i < len; i++) {
+			const vc = xml.charCodeAt(i);
+			if (vc === quote) break;
+			if (vc === 60) return -1;
+		}
+		if (i < len && maxAttributeBytes !== undefined) {
+			attrBytes += i - valStart;
+			if (attrBytes > maxAttributeBytes)
+				throw XmlLimitError.of(label, 'maxAttributeBytes', maxAttributeBytes);
+		}
+		i++;
+	}
+}
 
 /**
  * Linear pre-scan of the markup: throws an {@link XmlLimitError} when nesting depth or the
@@ -80,37 +138,21 @@ export function checkXmlLimits(xml: string, label: string, limits: XmlParseLimit
 	const maxAttributeBytes = limits.maxAttributeBytes;
 	const len = xml.length;
 	if (maxInputBytes !== undefined && len > maxInputBytes)
-		throw new XmlLimitError(
-			`${label} XML exceeds the input size limit of ${maxInputBytes} bytes`,
-			'maxInputBytes',
-			maxInputBytes,
-		);
+		throw XmlLimitError.of(label, 'maxInputBytes', maxInputBytes);
 	let depth = 0;
 	let nodes = 0;
 	let at = xml.indexOf('<');
 	while (at !== -1) {
 		const next = xml.charCodeAt(at + 1);
 		// Comments (<!--), CDATA (<![CDATA[) and processing instructions (<?) are skipped whole.
-		if (next === 33) {
-			if (xml.startsWith('<!--', at)) {
-				const end = xml.indexOf('-->', at + 4);
+		if (next === 33 || next === 63) {
+			const open = ['<?', '<!--', '<![CDATA['].findIndex((start) => xml.startsWith(start, at));
+			if (open < 0) at = xml.indexOf('<', at + 1);
+			else {
+				const end = xml.indexOf(['?>', '-->', ']]>'][open]!, at + [2, 4, 9][open]!);
 				if (end === -1) return;
-				at = xml.indexOf('<', end + 3);
-				continue;
+				at = xml.indexOf('<', end + 2);
 			}
-			if (xml.startsWith('<![CDATA[', at)) {
-				const end = xml.indexOf(']]>', at + 9);
-				if (end === -1) return;
-				at = xml.indexOf('<', end + 3);
-				continue;
-			}
-			at = xml.indexOf('<', at + 1);
-			continue;
-		}
-		if (next === 63) {
-			const end = xml.indexOf('?>', at + 2);
-			if (end === -1) return;
-			at = xml.indexOf('<', end + 2);
 			continue;
 		}
 		const closing = next === 47;
@@ -119,94 +161,15 @@ export function checkXmlLimits(xml: string, label: string, limits: XmlParseLimit
 		const nameStart = i;
 		while (i < len) {
 			const c = xml.charCodeAt(i);
-			if (isTagSpace(c) || c === 47 || c === 62 || c === 60) break;
+			if (isXmlSpace(c) || c === 47 || c === 62 || c === 60) break;
 			i++;
 		}
 		if (i === nameStart || i >= len) {
 			at = xml.indexOf('<', at + 1);
 			continue;
 		}
-		let valid = true;
-		let selfClosing = false;
-		let attrBytes = 0;
-		// Scan attributes (or trailing whitespace) up to '>' or '/>'.
-		// Names and values never contain '<', so an unterminated tag stops at the next '<'.
-		for (;;) {
-			while (i < len && isTagSpace(xml.charCodeAt(i))) i++;
-			if (i >= len) {
-				valid = false;
-				break;
-			}
-			const c = xml.charCodeAt(i);
-			if (c === 62) {
-				i++;
-				break;
-			}
-			if (c === 47) {
-				if (xml.charCodeAt(i + 1) === 62) {
-					selfClosing = true;
-					i += 2;
-					break;
-				}
-				valid = false;
-				break;
-			}
-			if (c === 60 || closing) {
-				valid = false;
-				break;
-			}
-			// Attribute name up to '=' or whitespace
-			const attrStart = i;
-			while (i < len) {
-				const ac = xml.charCodeAt(i);
-				if (isTagSpace(ac) || ac === 61 || ac === 47 || ac === 62 || ac === 60) break;
-				i++;
-			}
-			if (i === attrStart) {
-				valid = false;
-				break;
-			}
-			while (i < len && isTagSpace(xml.charCodeAt(i))) i++;
-			if (xml.charCodeAt(i) !== 61) {
-				valid = false;
-				break;
-			}
-			i++;
-			while (i < len && isTagSpace(xml.charCodeAt(i))) i++;
-			const quote = xml.charCodeAt(i);
-			if (quote !== 34 && quote !== 39) {
-				valid = false;
-				break;
-			}
-			i++;
-			const valStart = i;
-			while (i < len) {
-				const vc = xml.charCodeAt(i);
-				if (vc === quote) {
-					if (maxAttributeBytes !== undefined) {
-						attrBytes += i - valStart;
-						if (attrBytes > maxAttributeBytes)
-							throw new XmlLimitError(
-								`${label} XML exceeds the attribute size limit of ${maxAttributeBytes} bytes`,
-								'maxAttributeBytes',
-								maxAttributeBytes,
-							);
-					}
-					i++;
-					break;
-				}
-				if (vc === 60) {
-					valid = false;
-					break;
-				}
-				i++;
-			}
-			if (!valid || i >= len) {
-				valid = false;
-				break;
-			}
-		}
-		if (!valid) {
+		i = tagEnd(xml, i, closing, label, maxAttributeBytes);
+		if (i < 0) {
 			at = xml.indexOf('<', at + 1);
 			continue;
 		}
@@ -216,18 +179,10 @@ export function checkXmlLimits(xml: string, label: string, limits: XmlParseLimit
 			continue;
 		}
 		nodes++;
-		if (nodes > maxNodes)
-			throw new XmlLimitError(
-				`${label} XML exceeds the limit of ${maxNodes} elements`,
-				'maxNodes',
-				maxNodes,
-			);
-		if (!selfClosing && ++depth > maxDepth)
-			throw new XmlLimitError(
-				`${label} XML exceeds the nesting depth limit of ${maxDepth}`,
-				'maxDepth',
-				maxDepth,
-			);
+		if (nodes > maxNodes) throw XmlLimitError.of(label, 'maxNodes', maxNodes);
+		// Only `/>` leaves a slash before the bracket: the scan refuses one anywhere else.
+		if (xml.charCodeAt(i - 2) !== 47 && ++depth > maxDepth)
+			throw XmlLimitError.of(label, 'maxDepth', maxDepth);
 	}
 }
 
@@ -374,25 +329,15 @@ export function forEachDescendantNS(
 	visit: (element: XmlElement) => void,
 ): void {
 	if (root instanceof LiteElement || root instanceof LiteDocument) {
-		const stack: LiteElement[] = [];
-		if (root instanceof LiteDocument) {
-			stack.push(root.documentElement);
-		} else {
-			const children = root.childNodes;
-			for (let i = children.length - 1; i >= 0; i--) {
-				const child = children[i];
-				if (child && typeof child !== 'string') stack.push(child);
-			}
-		}
+		const stack: LiteNode[] =
+			root instanceof LiteDocument ? [root.documentElement] : [...root.childNodes].reverse();
 		while (stack.length > 0) {
 			const el = stack.pop()!;
+			if (typeof el === 'string') continue;
 			const xmlEl = el.asElement();
 			if (matches(xmlEl)) visit(xmlEl);
 			const children = el.childNodes;
-			for (let i = children.length - 1; i >= 0; i--) {
-				const child = children[i];
-				if (child && typeof child !== 'string') stack.push(child);
-			}
+			for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]!);
 		}
 		return;
 	}

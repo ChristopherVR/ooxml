@@ -1,5 +1,27 @@
 import { buildXml } from './xml';
 
+/** Counts one more `key`. */
+export const bump = <K>(counts: Map<K, number>, key: K) =>
+	counts.set(key, (counts.get(key) ?? 0) + 1);
+
+/** Adds `item` to the list of `key` and returns that list. */
+export const gather = <T>(lists: Map<string, T[]>, key: string, item: T): T[] => {
+	const list = lists.get(key) ?? [];
+	list.push(item);
+	lists.set(key, list);
+	return list;
+};
+
+/** Whether two lists hold the same items in the same order. */
+export const sameList = <T>(a: readonly T[], b: readonly T[]) =>
+	a.length === b.length && a.every((item, i) => item === b[i]);
+
+/** What {@link pick} returns when both versions changed a value, each in its own way. */
+export const CONFLICT = Symbol();
+/** The value of the version that changed it. */
+export const pick = <T>(base: T, local: T, remote: T): T | typeof CONFLICT =>
+	local === remote || base === remote ? local : base === local ? remote : CONFLICT;
+
 /** An insertion or deletion aligns only if every retained item has exactly one position.
  * Earliest and latest subsequence matches coincide iff the alignment is unique. */
 function positions(short: readonly number[], long: readonly number[]): number[] | undefined {
@@ -22,6 +44,19 @@ function positions(short: readonly number[], long: readonly number[]): number[] 
 /** The most comparisons made to align one list; a longer one that needs more stays unresolved. */
 const MAX_CELLS = 4_000_000;
 
+/** The length of the longest match of `a` from each item on with `b` from each item on, by rows. */
+function longestMatches(a: readonly number[], b: readonly number[]): Uint32Array {
+	const width = b.length + 1;
+	const found = new Uint32Array((a.length + 1) * width);
+	for (let i = a.length - 1; i >= 0; i--)
+		for (let j = b.length - 1; j >= 0; j--) {
+			const at = i * width + j;
+			found[at] =
+				a[i] === b[j] ? found[at + width + 1]! + 1 : Math.max(found[at + width]!, found[at + 1]!);
+		}
+	return found;
+}
+
 /**
  * The position in `before` of each item of `current` that is still there, unchanged and in order;
  * undefined when more than one longest match exists, so that which item stayed is a guess.
@@ -33,7 +68,7 @@ function unchanged(
 	const counts = new Map<number, number>();
 	for (const list of [before, current]) {
 		const own = new Map<number, number>();
-		for (const value of list) own.set(value, (own.get(value) ?? 0) + 1);
+		for (const value of list) bump(own, value);
 		for (const [value, count] of own) counts.set(value, Math.max(count, counts.get(value) ?? 0));
 	}
 	// Equal ends whose items occur once can only match each other.
@@ -51,22 +86,11 @@ function unchanged(
 	const old = before.slice(head, before.length - tail);
 	const now = current.slice(head, current.length - tail);
 	const width = now.length + 1;
-	if ((old.length + 1) * width > MAX_CELLS) return undefined;
-	// Longest matches of the first (`from`) and of the last (`to`) items of both lists.
-	const from = new Uint32Array((old.length + 1) * width);
-	const to = new Uint32Array((old.length + 1) * width);
-	for (let i = 1; i <= old.length; i++)
-		for (let j = 1; j <= now.length; j++)
-			from[i * width + j] =
-				old[i - 1] === now[j - 1]
-					? from[(i - 1) * width + j - 1]! + 1
-					: Math.max(from[(i - 1) * width + j]!, from[i * width + j - 1]!);
-	for (let i = old.length - 1; i >= 0; i--)
-		for (let j = now.length - 1; j >= 0; j--)
-			to[i * width + j] =
-				old[i] === now[j]
-					? to[(i + 1) * width + j + 1]! + 1
-					: Math.max(to[(i + 1) * width + j]!, to[i * width + j + 1]!);
+	const last = (old.length + 1) * width - 1;
+	if (last >= MAX_CELLS) return undefined;
+	// Longest matches of the last items of both lists, and of the first ones, counted from the end.
+	const to = longestMatches(old, now);
+	const from = longestMatches([...old].reverse(), [...now].reverse());
 	const longest = to[0]!;
 	const result = current.map((_, at): number | undefined =>
 		at < head ? at : at >= current.length - tail ? at - current.length + before.length : undefined,
@@ -75,7 +99,7 @@ function unchanged(
 	for (let i = 0; i < old.length; i++)
 		for (let j = 0; j < now.length; j++) {
 			if (old[i] !== now[j]) continue;
-			if (from[i * width + j]! + 1 + to[(i + 1) * width + j + 1]! < longest) continue;
+			if (from[last - i * width - j]! + 1 + to[(i + 1) * width + j + 1]! < longest) continue;
 			// Every pair of a longest match: more pairs than its length means a second match.
 			if (++matched > longest) return undefined;
 			result[head + j] = head + i;
@@ -126,17 +150,15 @@ export function mayMisplace(
  */
 function balanced(rows: readonly ReadonlyMap<string, number>[]): boolean {
 	const counts = [0, 1, 2, 3].map(() => new Map<number, number>());
-	const count = (list: number, value: number | undefined) => {
-		if (value !== undefined) counts[list]!.set(value, (counts[list]!.get(value) ?? 0) + 1);
-	};
 	const values = new Set<number>();
 	for (const key of new Set(rows.flatMap((row) => [...row.keys()]))) {
 		const [base, local, remote] = rows.map((row) => row.get(key));
-		const taken = local === remote || base === remote ? local : base === local ? remote : NaN;
-		if (Number.isNaN(taken)) continue;
+		const taken = pick(base, local, remote);
+		if (taken === CONFLICT) continue;
 		[base, local, remote, taken].forEach((value, list) => {
-			count(list, value);
-			if (value !== undefined) values.add(value);
+			if (value === undefined) return;
+			bump(counts[list]!, value);
+			values.add(value);
 		});
 	}
 	for (const value of values) {
@@ -201,17 +223,15 @@ export function alignSequence(
 	);
 	const before = values[0]!;
 	const placed: (number | undefined)[][] = [];
-	const same = (current: readonly number[]) =>
-		current.length === values[1]!.length && current.every((v, i) => v === values[1]![i]);
 	for (const [branch, row] of rows.entries()) {
 		const current = values[branch]!;
 		const kept = keptPositions(before, current, allowResize);
 		if (typeof kept === 'string') return kept;
-		const owner = same(current) ? 1 : branch;
+		const owner = sameList(current, values[1]!) ? 1 : branch;
 		row.forEach((child, i) => keys.set(child, String(kept[i] ?? `new-${owner}-${i}`)));
 		placed.push(kept);
 	}
-	if (same(values[2]!)) return undefined;
+	if (sameList(values[2]!, values[1]!)) return undefined;
 	// Several new texts in a row may hide a removal and an addition, so an item between two of them
 	// has no certain place, and a change to one of them may be to its neighbour. Formatting hides
 	// nothing.

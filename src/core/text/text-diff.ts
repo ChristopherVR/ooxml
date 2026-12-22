@@ -121,6 +121,14 @@ function tokensOf(text: string, ids: Map<string, number>): { tokens: number[]; s
 	return { tokens, starts };
 }
 
+/** `change` with its positions moved on by `from` and `to`. */
+const shifted = (change: TextChange, from: number, to: number): TextChange => ({
+	fromStart: change.fromStart + from,
+	fromEnd: change.fromEnd + from,
+	toStart: change.toStart + to,
+	toEnd: change.toEnd + to,
+});
+
 /**
  * The changes from `a` to `b` found by comparing their tokens, each changed stretch compared
  * again by its characters while the edit limit lasts; undefined when the tokens differ by more
@@ -156,12 +164,7 @@ function tokenChanges(a: string, b: string, maxEdits: number): TextChange[] | un
 		if (!inner) return [change];
 		for (const found of inner)
 			budget -= found.fromEnd - found.fromStart + found.toEnd - found.toStart;
-		return inner.map((found) => ({
-			fromStart: found.fromStart + change.fromStart,
-			fromEnd: found.fromEnd + change.fromStart,
-			toStart: found.toStart + change.toStart,
-			toEnd: found.toEnd + change.toStart,
-		}));
+		return inner.map((found) => shifted(found, change.fromStart, change.toStart));
 	});
 }
 
@@ -196,12 +199,7 @@ export function diffText(from: string, to: string, maxEdits = 500): TextChange[]
 	const changes = found ?? [{ fromStart: 0, fromEnd: a.length, toStart: 0, toEnd: b.length }];
 	const result: TextChange[] = [];
 	for (const change of changes) {
-		const placed = {
-			fromStart: change.fromStart + start,
-			fromEnd: change.fromEnd + start,
-			toStart: change.toStart + start,
-			toEnd: change.toEnd + start,
-		};
+		const placed = shifted(change, start, start);
 		// Widen a change that would split a surrogate pair; the unit beside it is unchanged.
 		if (
 			placed.fromStart > 0 &&

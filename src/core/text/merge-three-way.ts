@@ -37,8 +37,6 @@ export function mergeTextThreeWay(
 				// Concurrent insertions both survive; a deterministic text order breaks snapshot ties.
 				if (edit.start === edit.end && next.start === next.end)
 					return options.rejectInsertionTies === true && edit.start === next.start;
-				if (edit.start === edit.end) return edit.start > next.start && edit.start < next.end;
-				if (next.start === next.end) return next.start > edit.start && next.start < edit.end;
 				return edit.start < next.end && next.start < edit.end;
 			})
 		)

@@ -34,24 +34,18 @@ export interface LiteAttr {
 /** DOM `NamedNodeMap`-compatible array of {@link LiteAttr}s supporting `.item()`, indexing, and iteration. */
 export class LiteAttrList extends Array<LiteAttr> {
 	item(index: number): LiteAttr | null {
-		return index >= 0 && index < this.length ? (this[index] ?? null) : null;
+		return this[index] ?? null;
 	}
 
 	getNamedItem(name: string): LiteAttr | null {
-		for (let i = 0; i < this.length; i++) {
-			const attr = this[i];
-			if (attr && attr.name === name) return attr;
-		}
-		return null;
+		return this.find((attr) => attr.name === name) ?? null;
 	}
 
 	getNamedItemNS(ns: string | null, localName: string): LiteAttr | null {
-		const targetNs = ns || null;
-		for (let i = 0; i < this.length; i++) {
-			const attr = this[i];
-			if (attr && attr.localName === localName && attr.namespaceURI === targetNs) return attr;
-		}
-		return null;
+		return (
+			this.find((attr) => attr.localName === localName && attr.namespaceURI === (ns || null)) ??
+			null
+		);
 	}
 }
 
@@ -69,6 +63,35 @@ export class LiteDeclinedError extends Error {
 		super('The XML input needs the full parser');
 		this.name = 'LiteDeclinedError';
 	}
+}
+
+export const isXmlSpace = (code: number): boolean =>
+	code === 32 || code === 9 || code === 10 || code === 13;
+
+type Matches = (element: LiteElement) => boolean;
+const named =
+	(ns: string | null, localName: string): Matches =>
+	(element) =>
+		(localName === '*' || element.localName === localName) &&
+		(ns === '*' || element.namespaceURI === (ns || null));
+const tagged =
+	(tagName: string): Matches =>
+	(element) =>
+		tagName === '*' || element.tagName === tagName;
+
+/** The elements among `nodes` and their descendants that match, in document order. */
+function collect(
+	nodes: readonly LiteNode[],
+	matches: Matches,
+	out: LiteElement[] = [],
+): LiteElement[] {
+	for (let i = 0; i < nodes.length; i++) {
+		const node = nodes[i];
+		if (!node || typeof node === 'string') continue;
+		if (matches(node)) out.push(node);
+		if (node.childNodes.length > 0) collect(node.childNodes, matches, out);
+	}
+	return out;
 }
 
 export class LiteElement {
@@ -125,8 +148,7 @@ export class LiteElement {
 	}
 
 	get lastChild(): LiteNode | null {
-		const nodes = this.childNodes;
-		return nodes.length > 0 ? (nodes[nodes.length - 1] ?? null) : null;
+		return this.childNodes.at(-1) ?? null;
 	}
 
 	/** DOM `removeChild`; serialization reads `childNodes`, so the child leaves the output. */
@@ -168,26 +190,20 @@ export class LiteElement {
 		if (this._attrsCache) return this._attrsCache;
 		const attrs = this.attrs;
 		if (attrs.length === 0) return EMPTY_ATTRS;
-		const nsMap = this._ns;
 		const list = new LiteAttrList();
 		for (let i = 0; i < attrs.length; i += 2) {
 			const name = attrs[i]!;
 			const value = attrs[i + 1]!;
-			if (name === 'xmlns') {
-				list.push({ name, localName: 'xmlns', prefix: null, namespaceURI: XMLNS_NS, value });
-				continue;
-			}
 			const colon = name.indexOf(':');
-			if (colon > 0) {
-				const prefix = name.slice(0, colon);
-				const localName = name.slice(colon + 1);
-				const namespaceURI =
-					prefix === 'xmlns' ? XMLNS_NS : prefix === 'xml' ? XML_NS : (nsMap?.get(prefix) ?? null);
-				list.push({ name, localName, prefix, namespaceURI, value });
-			} else {
+			const prefix = colon > 0 ? name.slice(0, colon) : null;
+			list.push({
+				name,
+				localName: prefix ? name.slice(colon + 1) : name,
+				prefix,
 				// XML Namespaces 1.0 section 6.2: default namespace does not apply to unprefixed attributes.
-				list.push({ name, localName: name, prefix: null, namespaceURI: null, value });
-			}
+				namespaceURI: name === 'xmlns' ? XMLNS_NS : prefix ? this.lookupNamespaceURI(prefix) : null,
+				value,
+			});
 		}
 		this._attrsCache = list;
 		return list;
@@ -205,35 +221,9 @@ export class LiteElement {
 
 	getAttributeNS(ns: string | null, local: string): string | null {
 		const attrs = this.attrs;
-		if (!ns) {
-			for (let i = 0; i < attrs.length; i += 2) {
-				const name = attrs[i]!;
-				if (name === local && name !== 'xmlns' && name.indexOf(':') < 0)
-					return attrs[i + 1] ?? null;
-			}
-			return null;
-		}
-		if (ns === XML_NS) {
-			const expectedLen = local.length + 4;
-			for (let i = 0; i < attrs.length; i += 2) {
-				const name = attrs[i]!;
-				if (name.length === expectedLen && name.startsWith('xml:') && name.endsWith(local))
-					return attrs[i + 1] ?? null;
-			}
-			return null;
-		}
-		if (ns === XMLNS_NS) {
-			for (let i = 0; i < attrs.length; i += 2) {
-				const name = attrs[i]!;
-				if (
-					local === 'xmlns'
-						? name === 'xmlns'
-						: name.length === local.length + 6 && name.startsWith('xmlns:') && name.endsWith(local)
-				)
-					return attrs[i + 1] ?? null;
-			}
-			return null;
-		}
+		if (!ns) return local === 'xmlns' || local.includes(':') ? null : this.getAttribute(local);
+		if (ns === XML_NS) return this.getAttribute(`xml:${local}`);
+		if (ns === XMLNS_NS) return this.getAttribute(local === 'xmlns' ? local : `xmlns:${local}`);
 		const nsMap = this._ns;
 		if (!nsMap) return null;
 		for (let i = 0; i < attrs.length; i += 2) {
@@ -256,44 +246,11 @@ export class LiteElement {
 	}
 
 	getElementsByTagNameNS(ns: string | null, localName: string): LiteElement[] {
-		const out: LiteElement[] = [];
-		const anyNs = ns === '*';
-		const anyLocal = localName === '*';
-		const targetNs = ns || null;
-		const visit = (parent: LiteElement): void => {
-			const nodes = parent.childNodes;
-			for (let i = 0; i < nodes.length; i++) {
-				const node = nodes[i];
-				if (node && typeof node !== 'string') {
-					if (
-						(anyLocal || node.localName === localName) &&
-						(anyNs || node.namespaceURI === targetNs)
-					) {
-						out.push(node);
-					}
-					if (node.childNodes.length > 0) visit(node);
-				}
-			}
-		};
-		visit(this);
-		return out;
+		return collect(this.childNodes, named(ns, localName));
 	}
 
 	getElementsByTagName(tagName: string): LiteElement[] {
-		const out: LiteElement[] = [];
-		const anyTag = tagName === '*';
-		const visit = (parent: LiteElement): void => {
-			const nodes = parent.childNodes;
-			for (let i = 0; i < nodes.length; i++) {
-				const node = nodes[i];
-				if (node && typeof node !== 'string') {
-					if (anyTag || node.tagName === tagName) out.push(node);
-					if (node.childNodes.length > 0) visit(node);
-				}
-			}
-		};
-		visit(this);
-		return out;
+		return collect(this.childNodes, tagged(tagName));
 	}
 
 	/** This element typed as a DOM element for readers written against the read-only DOM subset. */
@@ -314,21 +271,11 @@ export class LiteDocument {
 	}
 
 	getElementsByTagNameNS(ns: string | null, localName: string): LiteElement[] {
-		const root = this.documentElement;
-		const anyNs = ns === '*';
-		const anyLocal = localName === '*';
-		const targetNs = ns || null;
-		const matchesRoot =
-			(anyLocal || root.localName === localName) && (anyNs || root.namespaceURI === targetNs);
-		const descendants = root.getElementsByTagNameNS(ns, localName);
-		return matchesRoot ? [root, ...descendants] : descendants;
+		return collect(this.childNodes, named(ns, localName));
 	}
 
 	getElementsByTagName(tagName: string): LiteElement[] {
-		const root = this.documentElement;
-		const matchesRoot = tagName === '*' || root.tagName === tagName;
-		const descendants = root.getElementsByTagName(tagName);
-		return matchesRoot ? [root, ...descendants] : descendants;
+		return collect(this.childNodes, tagged(tagName));
 	}
 
 	asDocument(): XmlDocument {
@@ -341,14 +288,13 @@ export class LiteDocument {
  * Returns `undefined` when spans were not recorded or the element is not a `LiteElement`.
  */
 export function sliceSourceXml(element: XmlElement, source?: string): string | undefined {
-	if (
-		!(element instanceof LiteElement) ||
-		element.sourceStart === undefined ||
-		element.sourceEnd === undefined
-	)
-		return undefined;
-	const text = source ?? element._source;
-	return text !== undefined ? text.slice(element.sourceStart, element.sourceEnd) : undefined;
+	return element instanceof LiteElement
+		? span(element, element.sourceStart, element.sourceEnd, source)
+		: undefined;
+}
+
+function span(element: LiteElement, start?: number, end?: number, source = element._source) {
+	return start === undefined || end === undefined ? undefined : source?.slice(start, end);
 }
 
 /**
@@ -356,14 +302,9 @@ export function sliceSourceXml(element: XmlElement, source?: string): string | u
  * `recordSpans: true`. Returns `undefined` if unavailable.
  */
 export function sliceInnerSourceXml(element: XmlElement, source?: string): string | undefined {
-	if (
-		!(element instanceof LiteElement) ||
-		element.innerStart === undefined ||
-		element.innerEnd === undefined
-	)
-		return undefined;
-	const text = source ?? element._source;
-	return text !== undefined ? text.slice(element.innerStart, element.innerEnd) : undefined;
+	return element instanceof LiteElement
+		? span(element, element.innerStart, element.innerEnd, source)
+		: undefined;
 }
 
 const ESC_TEXT = /[&<>\r]/;
@@ -380,14 +321,7 @@ export function escapeText(value: string): string {
 
 export function escapeAttr(value: string): string {
 	if (!ESC_ATTR.test(value)) return value;
-	return value
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
-		.replace(/\r/g, '&#13;')
-		.replace(/\n/g, '&#10;')
-		.replace(/\t/g, '&#9;');
+	return escapeText(value).replace(/"/g, '&quot;').replace(/\n/g, '&#10;').replace(/\t/g, '&#9;');
 }
 
 const EMPTY_BINDINGS: ReadonlyMap<string, string> = new Map();
@@ -398,61 +332,39 @@ function writeLiteElement(
 	out: string[],
 ): void {
 	out.push('<', el.tagName);
-	let nextEmitted = emitted;
-	let cloned = false;
-	const ensureMutable = (): Map<string, string> => {
-		if (!cloned) {
-			nextEmitted = new Map(emitted);
-			cloned = true;
-		}
-		return nextEmitted as Map<string, string>;
+	let bound = emitted;
+	const bind = (prefix: string, ns: string): void => {
+		if (bound === emitted) bound = new Map(emitted);
+		(bound as Map<string, string>).set(prefix, ns);
+	};
+	// Writes the declaration of `prefix` (`''` is the default namespace) unless it is in scope.
+	const declare = (prefix: string, ns: string): void => {
+		if ((bound.get(prefix) ?? '') === ns) return;
+		bind(prefix, ns);
+		out.push(prefix ? ` xmlns:${prefix}="` : ' xmlns="', escapeAttr(ns), '"');
 	};
 	const attrs = el.attrs;
 	// First record any namespace declarations explicitly present on this element.
 	for (let i = 0; i < attrs.length; i += 2) {
 		const name = attrs[i]!;
-		const value = attrs[i + 1]!;
-		if (name === 'xmlns') {
-			ensureMutable().set('', value);
-		} else if (name.startsWith('xmlns:')) {
-			ensureMutable().set(name.slice(6), value);
-		}
+		if (name === 'xmlns' || name.startsWith('xmlns:')) bind(name.slice(6), attrs[i + 1]!);
 	}
 	// Emit element attributes in order, synthesizing any inherited attribute prefix bindings just
 	// before the attribute that uses them (matching @xmldom/xmldom XMLSerializer).
-	const scope = el._ns;
 	for (let i = 0; i < attrs.length; i += 2) {
 		const name = attrs[i]!;
-		const value = attrs[i + 1]!;
 		const colon = name.indexOf(':');
 		if (colon > 0) {
 			const prefix = name.slice(0, colon);
-			if (prefix !== 'xml' && prefix !== 'xmlns') {
-				const attrNs = scope?.get(prefix);
-				if (attrNs && nextEmitted.get(prefix) !== attrNs) {
-					ensureMutable().set(prefix, attrNs);
-					out.push(' xmlns:', prefix, '="', escapeAttr(attrNs), '"');
-				}
-			}
+			const ns = prefix !== 'xml' && prefix !== 'xmlns' && el._ns?.get(prefix);
+			if (ns) declare(prefix, ns);
 		}
-		out.push(' ', name, '="', escapeAttr(value), '"');
+		out.push(' ', name, '="', escapeAttr(attrs[i + 1]!), '"');
 	}
 	// Synthesize inherited namespace declaration for this element's own prefix or default namespace
 	// after its explicit attributes (matching @xmldom/xmldom XMLSerializer).
-	if (el.prefix) {
-		const ns = el.namespaceURI;
-		if (ns && nextEmitted.get(el.prefix) !== ns) {
-			ensureMutable().set(el.prefix, ns);
-			out.push(' xmlns:', el.prefix, '="', escapeAttr(ns), '"');
-		}
-	} else {
-		const currentDefault = nextEmitted.get('') ?? '';
-		const desiredDefault = el.namespaceURI ?? '';
-		if (currentDefault !== desiredDefault) {
-			ensureMutable().set('', desiredDefault);
-			out.push(' xmlns="', escapeAttr(desiredDefault), '"');
-		}
-	}
+	if (!el.prefix) declare('', el.namespaceURI ?? '');
+	else if (el.namespaceURI) declare(el.prefix, el.namespaceURI);
 	const kids = el.childNodes;
 	if (kids.length === 0) {
 		out.push('/>');
@@ -463,7 +375,7 @@ function writeLiteElement(
 		const child = kids[i];
 		if (child === undefined) continue;
 		if (typeof child === 'string') out.push(escapeText(child));
-		else writeLiteElement(child, nextEmitted, out);
+		else writeLiteElement(child, bound, out);
 	}
 	out.push('</', el.tagName, '>');
 }

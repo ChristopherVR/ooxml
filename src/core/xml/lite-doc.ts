@@ -1,7 +1,14 @@
 // Full-document single-pass fast XML parser producing DOM-compatible read-only `LiteDocument` /
 // `LiteElement` trees with namespace scope tracking, inline `XmlParseLimits` and DTD/ENTITY
 // enforcement, optional source spans, and transparent `parseReadOnlyXml` fallback to `parseXml`.
-import { LiteDeclinedError, LiteDocument, LiteElement, XMLNS_NS, XML_NS } from './lite-node';
+import {
+	LiteDeclinedError,
+	LiteDocument,
+	LiteElement,
+	XMLNS_NS,
+	XML_NS,
+	isXmlSpace,
+} from './lite-node';
 import { normalizeXmlLineEndings } from './line-endings';
 import {
 	DEFAULT_XML_LIMITS,
@@ -39,11 +46,9 @@ const ENTITIES: ReadonlyMap<string, string> = new Map([
 const REFERENCE = /&(?:(?:#x([0-9A-Fa-f]+)|#([0-9]+)|([A-Za-z]+));)?/g;
 const ATTR_SPACE = /[\t\n\r]/;
 const ATTR_SPACE_G = /[\t\n\r]/g;
+/** `parseXml` refuses a part holding these anywhere, even quoted in a comment or CDATA. */
 const DECLARATIONS = /<!DOCTYPE|<!ENTITY/i;
 const EMPTY_NS: ReadonlyMap<string, string> = new Map();
-
-export const isXmlSpace = (code: number): boolean =>
-	code === 32 || code === 9 || code === 10 || code === 13;
 
 /** Decodes XML entity and numeric character references; returns `undefined` if malformed. */
 export function decodeXmlEntities(text: string): string | undefined {
@@ -92,6 +97,49 @@ export function matchesCloseTag(
 	return true;
 }
 
+/**
+ * Reads the attribute whose name starts at `i` and appends its name and its value as written to
+ * `attrs`. Returns the position of the closing quote, or -1 when it is not a complete attribute.
+ */
+export function readAttribute(source: string, i: number, attrs: string[]): number {
+	const n = source.length;
+	const nameStart = i;
+	while (i < n) {
+		const code = source.charCodeAt(i);
+		if (code === 61 || isXmlSpace(code)) break;
+		if (code === 60 || code === 62 || code === 47 || code === 34 || code === 39) return -1;
+		i++;
+	}
+	if (i === nameStart) return -1;
+	const name = source.slice(nameStart, i);
+	while (i < n && isXmlSpace(source.charCodeAt(i))) i++;
+	if (source.charCodeAt(i) !== 61) return -1;
+	i++;
+	while (i < n && isXmlSpace(source.charCodeAt(i))) i++;
+	const quote = source.charCodeAt(i);
+	if (quote !== 34 && quote !== 39) return -1;
+	const close = source.indexOf(quote === 34 ? '"' : "'", i + 1);
+	if (close >= 0) attrs.push(name, source.slice(i + 1, close));
+	return close;
+}
+
+/**
+ * Decodes the value {@link readAttribute} appended last, whose closing quote is at `close`. False
+ * for a repeated name, a value XML does not allow, or a quote that nothing separates from what
+ * follows.
+ */
+export function decodeAttribute(source: string, close: number, attrs: string[]): boolean {
+	const last = attrs.length - 1;
+	const raw = attrs[last]!;
+	if (raw.includes('<')) return false;
+	for (let k = 0; k < last - 1; k += 2) if (attrs[k] === attrs[last - 1]) return false;
+	const value = decodeXmlEntities(ATTR_SPACE.test(raw) ? raw.replace(ATTR_SPACE_G, ' ') : raw);
+	if (value === undefined) return false;
+	attrs[last] = value;
+	const after = source.charCodeAt(close + 1);
+	return close + 1 >= source.length || isXmlSpace(after) || after === 62 || after === 47;
+}
+
 function utf8ByteLength(text: string): number {
 	let bytes = 0;
 	for (let i = 0; i < text.length; i++) {
@@ -110,34 +158,32 @@ function throwDtdError(label: string): never {
 	throw new Error(`${label} XML with DTD or entity declarations is not supported`);
 }
 
-function isWhitespaceOnly(source: string, start: number, end: number): boolean {
-	for (let i = start; i < end; i++) {
-		if (!isXmlSpace(source.charCodeAt(i))) return false;
+/**
+ * Reads the comment or CDATA section at `lt` (a `<!`), adding CDATA text to `parent`, and returns
+ * the position after it; -1 for other `<!` markup, a CDATA section outside an element, an
+ * unterminated section, or a comment with `--` inside or a `-` before its end, which XML forbids.
+ * A section quoting a declaration throws when `label` is given and is -1 otherwise (the full parser
+ * then decides).
+ */
+export function skipCommentOrCdata(
+	source: string,
+	lt: number,
+	parent: LiteElement | null,
+	label?: string,
+): number {
+	const cdata = source.startsWith('<![CDATA[', lt);
+	if (cdata ? !parent : !source.startsWith('<!--', lt)) return -1;
+	const from = lt + (cdata ? 9 : 4);
+	const end = source.indexOf(cdata ? ']]>' : '-->', from);
+	if (end < 0) return -1;
+	const body = source.slice(from, end);
+	if (DECLARATIONS.test(body)) {
+		if (label !== undefined) throwDtdError(label);
+		return -1;
 	}
-	return true;
-}
-
-function handleBang(source: string, lt: number, top: LiteElement | null, label: string): number {
-	if (source.startsWith('<!--', lt)) {
-		const end = source.indexOf('-->', lt + 4);
-		if (end < 0) throw new LiteDeclinedError();
-		const body = source.slice(lt + 4, end);
-		if (DECLARATIONS.test(body)) throwDtdError(label);
-		if (body.includes('--') || body.endsWith('-')) throw new LiteDeclinedError();
-		return end + 3;
-	}
-	if (source.startsWith('<![CDATA[', lt)) {
-		if (!top) throw new LiteDeclinedError();
-		const end = source.indexOf(']]>', lt + 9);
-		if (end < 0) throw new LiteDeclinedError();
-		const text = source.slice(lt + 9, end);
-		if (DECLARATIONS.test(text)) throwDtdError(label);
-		top.childNodes.push(text);
-		return end + 3;
-	}
-	const head = source.slice(lt, lt + 9);
-	if (DECLARATIONS.test(head)) throwDtdError(label);
-	throw new LiteDeclinedError();
+	if (cdata) parent!.childNodes.push(body);
+	else if (body.includes('--') || body.endsWith('-')) return -1;
+	return end + 3;
 }
 
 function resolveNamespaces(
@@ -215,11 +261,7 @@ export function parseLiteDocument(input: string, options: LiteDocumentOptions = 
 		(stripped.length > maxInputBytes ||
 			(stripped.length * 3 > maxInputBytes && utf8ByteLength(stripped) > maxInputBytes))
 	) {
-		throw new XmlLimitError(
-			`${label} XML exceeds the input size limit of ${maxInputBytes} bytes`,
-			'maxInputBytes',
-			maxInputBytes,
-		);
+		throw XmlLimitError.of(label, 'maxInputBytes', maxInputBytes);
 	}
 
 	const source = normalizeXmlLineEndings(stripped);
@@ -250,7 +292,7 @@ export function parseLiteDocument(input: string, options: LiteDocumentOptions = 
 		const end = lt < 0 ? n : lt;
 		if (end > pos) {
 			if (!top) {
-				if (!isWhitespaceOnly(source, pos, end)) throw new LiteDeclinedError();
+				if (/[^ \t\n\r]/.test(source.slice(pos, end))) throw new LiteDeclinedError();
 			} else {
 				const rawText = source.slice(pos, end);
 				if (rawText.includes(']]>')) throw new LiteDeclinedError();
@@ -263,7 +305,11 @@ export function parseLiteDocument(input: string, options: LiteDocumentOptions = 
 
 		const next = source.charCodeAt(lt + 1);
 		if (next === 33) {
-			pos = handleBang(source, lt, top, label);
+			pos = skipCommentOrCdata(source, lt, top, label);
+			if (pos < 0) {
+				if (DECLARATIONS.test(source.slice(lt, lt + 9))) throwDtdError(label);
+				throw new LiteDeclinedError();
+			}
 			continue;
 		}
 		if (next === 63) {
@@ -309,11 +355,7 @@ export function parseLiteDocument(input: string, options: LiteDocumentOptions = 
 
 		nodes++;
 		if (nodes > maxNodes) {
-			throw new XmlLimitError(
-				`${label} XML exceeds the limit of ${maxNodes} elements`,
-				'maxNodes',
-				maxNodes,
-			);
+			throw XmlLimitError.of(label, 'maxNodes', maxNodes);
 		}
 
 		const attrs: string[] = [];
@@ -337,67 +379,25 @@ export function parseLiteDocument(input: string, options: LiteDocumentOptions = 
 				afterTag = i + 2;
 				break;
 			}
-			const nameStart = i;
-			let attrColon = -1;
-			while (i < n) {
-				const ac = source.charCodeAt(i);
-				if (ac === 61 || isXmlSpace(ac)) break;
-				if (ac === 60 || ac === 62 || ac === 47 || ac === 34 || ac === 39)
-					throw new LiteDeclinedError();
-				if (ac === 58 && attrColon < 0) attrColon = i;
-				i++;
-			}
-			const nameEnd = i;
-			if (nameEnd === nameStart) throw new LiteDeclinedError();
-			while (i < n && isXmlSpace(source.charCodeAt(i))) i++;
-			if (source.charCodeAt(i) !== 61) throw new LiteDeclinedError();
-			let q = i + 1;
-			while (q < n && isXmlSpace(source.charCodeAt(q))) q++;
-			const quoteCode = source.charCodeAt(q);
-			if (quoteCode !== 34 && quoteCode !== 39) throw new LiteDeclinedError();
-			const close = source.indexOf(quoteCode === 34 ? '"' : "'", q + 1);
+			const close = readAttribute(source, i, attrs);
 			if (close < 0) throw new LiteDeclinedError();
-			const rawValLen = close - (q + 1);
+			const name = attrs[attrs.length - 2]!;
+			const raw = attrs[attrs.length - 1]!;
 			if (maxAttributeBytes !== undefined) {
-				attrBytes += rawValLen;
+				attrBytes += raw.length;
 				if (attrBytes > maxAttributeBytes) {
-					throw new XmlLimitError(
-						`${label} XML exceeds the attribute size limit of ${maxAttributeBytes} bytes`,
-						'maxAttributeBytes',
-						maxAttributeBytes,
-					);
+					throw XmlLimitError.of(label, 'maxAttributeBytes', maxAttributeBytes);
 				}
 			}
-			const name = source.slice(nameStart, nameEnd);
-			const raw = source.slice(q + 1, close);
-			if (raw.includes('<')) {
-				if (DECLARATIONS.test(raw)) throwDtdError(label);
-				throw new LiteDeclinedError();
-			}
-			for (let k = 0; k < attrs.length; k += 2) {
-				if (attrs[k] === name) throw new LiteDeclinedError();
-			}
-			const normalized = ATTR_SPACE.test(raw) ? raw.replace(ATTR_SPACE_G, ' ') : raw;
-			const value = decodeXmlEntities(normalized);
-			if (value === undefined) throw new LiteDeclinedError();
-			if (name.charCodeAt(0) === 120 && (name === 'xmlns' || name.startsWith('xmlns:'))) {
-				hasNsDecl = true;
-			} else if (attrColon >= 0) {
-				prefixedAttrCount++;
-			}
-			attrs.push(name, value);
+			if (raw.includes('<') && DECLARATIONS.test(raw)) throwDtdError(label);
+			if (!decodeAttribute(source, close, attrs)) throw new LiteDeclinedError();
+			if (name === 'xmlns' || name.startsWith('xmlns:')) hasNsDecl = true;
+			else if (name.includes(':')) prefixedAttrCount++;
 			i = close + 1;
-			const after = source.charCodeAt(i);
-			if (i < n && !isXmlSpace(after) && after !== 62 && after !== 47)
-				throw new LiteDeclinedError();
 		}
 
 		if (!selfClosing && stack.length + 1 > maxDepth) {
-			throw new XmlLimitError(
-				`${label} XML exceeds the nesting depth limit of ${maxDepth}`,
-				'maxDepth',
-				maxDepth,
-			);
+			throw XmlLimitError.of(label, 'maxDepth', maxDepth);
 		}
 
 		const parentNs = nsStack[nsStack.length - 1]!;
@@ -412,13 +412,8 @@ export function parseLiteDocument(input: string, options: LiteDocumentOptions = 
 		if (recordSpans) {
 			element._source = source;
 			element.sourceStart = lt;
-			if (selfClosing) {
-				element.innerStart = afterTag;
-				element.innerEnd = afterTag;
-				element.sourceEnd = afterTag;
-			} else {
-				element.innerStart = afterTag;
-			}
+			element.innerStart = afterTag;
+			if (selfClosing) element.innerEnd = element.sourceEnd = afterTag;
 		}
 
 		if (top) {
