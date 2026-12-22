@@ -135,9 +135,10 @@ function mountAddInPreferences(host) {
 export async function mountEditor(host, doc, changed, command, moved = () => {}, recovery) {
 	let accessReadOnly = cloudReadOnly(doc);
 	if (doc.kind === 'pptx') {
-		const [{ createPptxViewer }, { presentationSavedFormat }] = await Promise.all([
+		const [{ createPptxViewer }, presentationSavedFormat] = await Promise.all([
 			import('pptx-vanilla-viewer'),
-			import('ooxml-ui/pptx'),
+			// Named in the callback: the bundler then keeps this one export, not all of the module's.
+			import('ooxml-ui/pptx').then(({ presentationSavedFormat: format }) => format),
 		]);
 		// True while the deck shows the assistant's suggestions (`hold`).
 		let held = false;
