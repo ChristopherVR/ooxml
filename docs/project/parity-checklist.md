@@ -257,11 +257,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** SmartArt layouts the preview marks approximate (`src/core/diagram/layout-preview.ts`;
       an edited diagram's regenerated cache binds to Office's presentation points but its
       placement is the engine's, within 1% of Office in 27 of 52 admitted gallery diagrams),
+      bent hierarchy connectors (the Word and Excel preview routes the ones whose layout definition
+      gives both connection points and no arrowhead or padding, `engine/connector-lines.ts`, tests
+      written, not yet run; other routes, corner and automatic points, moved shapes, saved caches
+      and PowerPoint's preview still leave them out), and
       3-D rendering in Word and Excel (approximate: a lit SVG bevel, stacked extrusion copies and
       the Scene styles' camera as a per-shape affine projection; no hidden surfaces, material
-      model or contour, and not compared against Office's pixels) and bent hierarchy
-      connectors; the built-in catalogue has 176 layouts (`diagram/builtin/catalog.ts`), not yet
-      checked against Office's gallery.
+      model or contour, and not compared against Office's pixels); the built-in catalogue has
+      176 layouts (`diagram/builtin/catalog.ts`), not yet checked against Office's gallery.
 - [x] **P1** SmartArt Change Colors and SmartArt Styles offer Office's full built-in catalogue in
       Word, Excel and PowerPoint: 38 colour and 14 quick-style definitions (nine 3-D), captured
       from PowerPoint 16 through COM (`diagram/builtin/style-*.ts`). A pick writes Office's own
@@ -3827,11 +3830,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       edited; `additive`, `override` and `calcmode` take only the values a preset writes,
       `coherent3DOff` can only be cleared, and a video's reference cannot be retargeted or
       linked to an external clip.
-- [ ] **P3** Existing embedded picture tiles save edited placement through the model, but
-      changing a loaded picture's stretch insets or switching between tile and stretch is not
-      supported. The Fill section's tile and stretch controls (all five bindings) edit and save
-      a shape's own picture fill when it is newly filled or switched from a solid, gradient or
-      pattern fill; a loaded picture-filled shape opens as a picture element they do not reach.
+- [ ] **P3** Existing picture tiles save edited placement through the model, and so do a loaded
+      picture's stretch insets and a switch between tile and stretch
+      (`applyExistingPictureLayout` in `save-picture-fill.ts`; tests written, not yet run). The
+      Fill section's tile and stretch controls (all five bindings) reach a loaded picture-filled
+      shape too. Open: a tile written without any attribute (`<a:tile/>`) is kept on save but
+      loads as a stretched picture, and a plain picture (`p:pic`) has these fields in the SDK only.
 - [x] **P3** Every PowerPoint binding's Slide Size card (React, Vue, Svelte, Angular and
       plain JavaScript) edits Number slides from (0 to 9999, as in native PowerPoint) and saves
       it to `p:presentation/@firstSlideNum`.
@@ -4020,10 +4024,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       offsets (`a:fillRect`) and tile Offset X/Y, Scale X/Y, Alignment and Mirror type (`a:tile`),
       drawn on the slide and saved for new shapes and loaded shapes switched to a picture
       (`shape-fill-edit-save.test.ts`, `shape-fill-*-fields.test.ts`, each binding's Fill tests).
-      Open: a loaded picture-filled shape opens as a picture element, so these fields do not edit
-      its tile or stretch (see the P3 under Saving); a shape whose fill comes only from its theme
-      style is not saved when switched to a picture; the preset gradients are not compared with
-      PowerPoint's gallery.
+      A loaded picture-filled shape opens as a picture element, and the section now shows and edits
+      that element's tile and stretch offsets (`picture-shape-fill.ts`); a shape whose fill comes
+      only from its theme style saves a switch to a picture (tests written, not yet run). Open:
+      choosing another picture in this section does not replace the picture of a loaded
+      picture-filled shape (Picture > Replace does), and the preset gradients are not compared
+      with PowerPoint's gallery.
 - [ ] **P2** Stretched slide background pictures honour positive source `a:srcRect` insets or
       separate signed stretch destination `a:fillRect` insets in all five bindings. Both synthetic
       embedded-picture decks match PowerPoint 16 build 20625 on open and after a Save round trip,
