@@ -112,6 +112,22 @@ it('leaves literal formula strings independent of page references and unknown fu
 	});
 	expect((await editVsdx(bytes, [command])).changedParts).toEqual(['visio/pages/pages.xml']);
 });
+it.each([
+	['SETATREF(User.Width)', true],
+	['SETF(GetRef(User.A),User.B)+THEMEPROP(&quot;Embellishment&quot;)', true],
+	['SETF(&quot;ThePage!PageWidth&quot;,User.B)', false],
+	['SETF(&quot;PageWidth&quot;,User.B)', false],
+	['SETATREF(ThePage!PageWidth)', false],
+	['EVALCELL(User.A)', false],
+])('reads the formula %s of a master as it is written', async (formula, sized) => {
+	const bytes = await fixture({
+		masters: [{ id: '4', shapes: shape('9', cell('Width', 1, formula)) }],
+		pages: [{ id: '0', contents: `<Shapes>${shape('1', '', 'Master="4"')}</Shapes>`, pageCells }],
+	});
+	const saved = editVsdx(bytes, [command]);
+	if (sized) expect((await saved).changedParts).toEqual(['visio/pages/pages.xml']);
+	else await expect(saved).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_PAGE_SIZE_DEPENDENCY' });
+});
 it('resizes a page that holds a stencil connector with its glue and text formulas', async () => {
 	const ends = ['BeginX', 'BeginY', 'EndX', 'EndY'].map((name) =>
 		cell(name, 1, '_WALKGLUE(BegTrigger,EndTrigger,WalkPreference)'),

@@ -5,13 +5,24 @@ import { analyzeVisioFormula, type VisioFormulaReference } from './formula';
 import { unquotedVisioFormula } from './formula-source';
 import { fail } from './package-common';
 import type { VisioPackage } from './package';
-import { visioGlueTriggerTarget } from './edit-connector-glue';
+import { visioGlueTriggerTarget, visioPointGlueTarget } from './edit-connector-glue';
 import { textSizeFormula } from './edit-text-size-formula';
 import { recalculateVisioCells } from './edit-recalculate';
 import { createVisioRecalculationContext, resolveVisioPage } from './edit-recalculate-context';
 import { editMaxCells } from './memory-budget';
 import { related } from './parts';
 import { pageFormulaContexts } from './edit-page-formulas';
+
+/**
+ * Functions of stencil masters, such as Visio's org chart shapes, that read no more than their
+ * arguments, the shape's own text or the theme, or that run only when the user asks. The analysis
+ * calls them dynamic, but none of them finds a page setting the formula does not name.
+ */
+const NAMES_WHAT_IT_READS = new Set(
+	`DEPENDSON DOCMD GETREF LOCALFORMULAEXISTS LUM MSOSHADE OPENTEXTWIN RUNADDON RUNADDONWARGS SETATREF
+	SETATREFEVAL SETATREFEXPR SETF SHAPETEXT TEXTHEIGHT TEXTWIDTH THEMEPROP THEMEVAL _WALKGLUE
+	_XFTRIGGER`.split(/\s+/),
+);
 
 /** Only numeric page dependencies in the recalculation index can be refreshed.
  * Inherited and unplaced formulas still require the original page settings. */
@@ -68,9 +79,11 @@ function needsRecalculation(
 				node.localName === 'Cell' &&
 				node.namespaceURI === root.namespaceURI &&
 				((/^(BeginX|BeginY|EndX|EndY)$/.test(name) &&
-					/^\s*_WALKGLUE\((?:BegTrigger,EndTrigger|EndTrigger,BegTrigger),WalkPreference\)\s*$/i.test(
-						code,
-					)) ||
+					// The point itself is scanned with the shape that has it.
+					(!!visioPointGlueTarget(formula) ||
+						/^\s*_WALKGLUE\((?:BegTrigger,EndTrigger|EndTrigger,BegTrigger),WalkPreference\)\s*$/i.test(
+							code,
+						))) ||
 					(/^(BegTrigger|EndTrigger)$/.test(name) &&
 						/^\s*_XFTRIGGER\(Sheet\.[1-9]\d*!EventXFMod\)\s*$/i.test(code)));
 			// Unglued native master instances keep self-transform notifications. Jump
@@ -103,7 +116,15 @@ function needsRecalculation(
 			let dynamic = false;
 			try {
 				const analysis = analyzeVisioFormula(formula, { qualified: true, onStep: check });
-				dynamic = analysis.dynamic;
+				// `SETF` may name its target in a string, so strings count here.
+				dynamic =
+					analysis.dynamic &&
+					!(
+						/^visio\/masters\//i.test(path) &&
+						analysis.dynamicCalls.every((call) => NAMES_WHAT_IT_READS.has(call)) &&
+						!/ThePage|TheDoc|Pages\s*\[/i.test(formula) &&
+						!(formula.match(/\w+/g) ?? []).some((word) => keys.has(word.toLowerCase()))
+					);
 				references = analysis.references;
 			} catch {
 				check();
