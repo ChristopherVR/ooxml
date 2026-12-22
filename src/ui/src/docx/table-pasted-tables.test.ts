@@ -127,9 +127,9 @@ describe('a table put in a cell', () => {
 			expect(cellText(docToModel(view.state.doc, loaded), column(kind))).toEqual(expected[kind]);
 			const saved = await reload(editor);
 			expect(cellText(saved, column(kind))).toEqual(expected[kind]);
-			const made = (saved.blocks[1] as Table).rows[0]![column(kind)]!.sourceBlocks!.findLast(
+			const made = (saved.blocks[1] as Table).rows[0]![column(kind)]!.sourceBlocks!.filter(
 				(block): block is Table => block.type === 'table',
-			)!;
+			).at(-1)!;
 			expect(made.rows[0]![0]!.gridSpan).toBe(2);
 			const [first] = (saved.blocks[1] as Table).rows[0]!;
 			if (kind === 'controlled') {
