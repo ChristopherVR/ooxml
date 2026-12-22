@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { PresentationBuilder } from '../../core/builders/sdk/PresentationBuilder';
 import { PptxHandler } from '../../core/PptxHandler';
 import type { PptxSlide } from '../../core/types';
+import { cloneSlide } from '../../core/utils/clone-utils';
+import { shareModel } from '../../core/utils/shared-model';
 
 /** The editor keeps a deleted slide in its custom shows and sections, for an undo. */
 async function open() {
@@ -19,7 +21,14 @@ async function open() {
 	];
 	const save = async (deck: PptxSlide[]) =>
 		references(await handler.save(deck, { customShows, sections }));
-	return { handler, slides, save };
+	return { made, handler, slides, save };
+}
+
+async function texts(bytes: Uint8Array): Promise<string[]> {
+	const { slides } = await new PptxHandler().load(bytes.slice().buffer as ArrayBuffer);
+	return slides.map(({ elements }) =>
+		elements.map((element) => ('text' in element ? (element.text ?? '') : '')).join(''),
+	);
 }
 
 async function references(bytes: Uint8Array) {
@@ -34,6 +43,9 @@ async function references(bytes: Uint8Array) {
 		show: attributes(show, /<p:sld\b[^>]*r:id="([^"]+)"/gu),
 		section: attributes(xml, /<p14:sldId\b[^>]*id="([^"]+)"/gu),
 		slides: attributes(list, /\sid="(\d+)"/gu),
+		targets: attributes(rels, /\bTarget="(slides\/[^"]+)"/gu),
+		texts: await texts(bytes),
+		slideRIds: attributes(list, /r:id="([^"]+)"/gu),
 		relationships: attributes(rels, /\bId="([^"]+)"/gu),
 	};
 }
@@ -48,6 +60,57 @@ describe('references to a deleted slide', () => {
 			expect(saved.section, `save ${round}`).toEqual(saved.slides);
 			expect(saved.relationships).toEqual(expect.arrayContaining(saved.show));
 		}
+	});
+
+	it('come back when the deletion is undone after a save', async () => {
+		const { slides, save } = await open();
+		const before = await save(slides);
+		const deleted = { ...slides[2]! };
+		await save(slides.slice(0, 2));
+		await save(slides.slice(0, 2));
+		const undone = await save([...slides.slice(0, 2), deleted]);
+		expect(undone.show).toEqual(before.show);
+		expect(undone.slides).toEqual(before.slides);
+		expect(undone.section).toEqual(before.section);
+	});
+
+	it('never name a slide that was added after the deletion', async () => {
+		const { made, slides, save } = await open();
+		const deleted = { ...slides[2]! };
+		await save(slides.slice(0, 2));
+		const added = { ...made.createSlide('Blank').addText('New').build(), id: 'new-slide', rId: '' };
+		const after = await save([...slides.slice(0, 2), added]);
+		expect(after.show).toEqual(slides.slice(0, 2).map(({ rId }) => rId));
+		expect(after.section).toEqual(['256', '257']);
+		const undone = await save([...slides.slice(0, 2), added, deleted]);
+		expect(undone.show).toEqual(slides.map(({ rId }) => rId));
+		expect(new Set(undone.slides).size).toBe(4);
+		expect(new Set(undone.slideRIds).size).toBe(4);
+		// The new slide did not take the part of the deleted one.
+		expect(new Set(undone.targets).size).toBe(4);
+		expect(undone.texts).toEqual(['One', 'Two', 'New', 'Three']);
+	});
+
+	it('never writes two slides to one part', async () => {
+		const { slides, save } = await open();
+		const twin = { ...slides[1]! };
+		const saved = await save([...slides, twin, slides[0]!]);
+		expect(new Set(saved.targets).size).toBe(5);
+		expect(new Set(saved.slideRIds).size).toBe(5);
+		expect(saved.texts).toEqual(['One', 'Two', 'Three', 'Two', 'One']);
+	});
+
+	it('keeps both slides when a shared deck brings one back', async () => {
+		const { made, handler, slides } = await open();
+		const save = async (deck: PptxSlide[]) =>
+			references(await handler.save(deck.map((slide) => shareModel(cloneSlide(slide)))));
+		await save(slides);
+		await save(slides.slice(0, 2));
+		const added = { ...made.createSlide('Blank').addText('New').build(), id: 'room', rId: '' };
+		await save([...slides.slice(0, 2), added]);
+		const undone = await save([...slides, added]);
+		expect(new Set(undone.targets).size).toBe(4);
+		expect(undone.texts).toEqual(['One', 'Two', 'Three', 'New']);
 	});
 
 	it('are dropped from a file that has them already', async () => {
