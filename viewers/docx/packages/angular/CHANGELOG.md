@@ -6,6 +6,18 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.10.1](https://github.com/ChristopherVR/ooxml/releases/tag/docx-angular-viewer@2.10.1) - 2026-12-22
+
+### Bug Fixes
+
+- **docx:** Ask before opening over unsaved changes ([7dcc100](https://github.com/ChristopherVR/ooxml/commit/7dcc100fcbe7e4d3b36e297935a6757124093ea0))
+- **docx:** Show that a co-author's content was left out ([ab75a47](https://github.com/ChristopherVR/ooxml/commit/ab75a4792d13f44733e94a3c29f3e192feed34d9))
+- **docx:** Save a shared document without a drawing that fails ([e23c80d](https://github.com/ChristopherVR/ooxml/commit/e23c80d95f3ab216953451548baed54705f6f416))
+
+### Dependencies
+
+- **deps:** Bump the angular group with 7 updates ([7a647e5](https://github.com/ChristopherVR/ooxml/commit/7a647e530b773ddab8e0805c275f19b9d1e79ac7))
+
 ## [2.10.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-angular-viewer@2.10.0) - 2026-12-20
 
 ### Features

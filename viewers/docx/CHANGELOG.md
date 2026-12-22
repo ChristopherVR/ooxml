@@ -7,6 +7,24 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-22
+
+_Releases: docx-react-viewer@2.10.1, docx-vue-viewer@2.10.1, docx-angular-viewer@2.10.1, docx-svelte-viewer@2.10.1, docx-solid-viewer@2.10.1, docx-vanilla-viewer@2.10.1_
+
+### Bug Fixes
+
+- **docx:** Ask before opening over unsaved changes ([7dcc100](https://github.com/ChristopherVR/ooxml/commit/7dcc100fcbe7e4d3b36e297935a6757124093ea0))
+- **docx:** Show that a co-author's content was left out ([ab75a47](https://github.com/ChristopherVR/ooxml/commit/ab75a4792d13f44733e94a3c29f3e192feed34d9))
+- **docx:** Save a shared document without a drawing that fails ([e23c80d](https://github.com/ChristopherVR/ooxml/commit/e23c80d95f3ab216953451548baed54705f6f416))
+
+### Dependencies
+
+- **deps:** Bump the angular group with 7 updates ([7a647e5](https://github.com/ChristopherVR/ooxml/commit/7a647e530b773ddab8e0805c275f19b9d1e79ac7))
+
+### Chores
+
+- **deps-dev:** Bump @types/react ([eb855e3](https://github.com/ChristopherVR/ooxml/commit/eb855e30bbdede7e9c66c4b2be2a1c9b8ba3a3e8))
+
 ## 2026-12-21
 
 _Releases: docx-viewer-mcp@2.4.1_
