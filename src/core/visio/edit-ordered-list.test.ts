@@ -141,18 +141,27 @@ it.each([
 		const zip = await JSZip.loadAsync(original);
 		zip.file(path, buildXml(root.ownerDocument!));
 		const imported = await zip.generateAsync({ type: 'uint8array' });
-		await expect(
-			editVsdx(imported, [
-				{ type: 'set-container-members', shapeId: '4', pageId, memberIds: ['1'] },
-			]),
-		).rejects.toMatchObject({ code: 'EDIT_TARGET_NOT_FOUND' });
+		expect((await read(imported)).shapes[0]!.structure).toMatchObject({ editable: true });
+		// Members that break the rule already stay and can be reordered or taken out.
+		const kept = await editVsdx(imported, [
+			{ type: 'set-container-members', shapeId: '4', pageId, memberIds: ['1'] },
+		]);
+		expect((await read(kept.bytes)).shapes[0]!.structure).toMatchObject({ memberIds: ['1'] });
+		// A shape without categories meets an exclusion but not a requirement.
+		const added = editVsdx(imported, [
+			{ type: 'create-rectangle', pageId, shapeId: '6', x: 9, y: 1, width: 1, height: 1 },
+			{ type: 'set-container-members', shapeId: '4', pageId, memberIds: [...ids, '6'] },
+		]);
+		if (rule === 'msvSDListRequiredCategories')
+			await expect(added).rejects.toMatchObject({ code: 'CONTAINER_CATEGORY' });
+		else await expect(added).resolves.toBeDefined();
 		const saved = await editVsdx(imported, [
 			{ type: 'create-rectangle', pageId, shapeId: '5', x: 1, y: 1, width: 1, height: 1 },
 		]);
 		expect(saved.changedParts).toContain(path);
 		const page = await read(saved.bytes);
 		expect(page.shapes.find((shape) => shape.id === '5')).toBeDefined();
-		expect(page.shapes.find((shape) => shape.id === '4')?.structure).toEqual({
+		expect(page.shapes.find((shape) => shape.id === '4')?.structure).toMatchObject({
 			type: 'list',
 			direction: 0,
 			memberIds: ids,
@@ -170,6 +179,44 @@ it.each([
 			expect(await relation(saved.bytes, id)).toBe(await relation(imported, id));
 	},
 );
+
+it('lets a dropped shape join only when its categories meet the rules of the list', async () => {
+	const path = 'visio/pages/page1.xml';
+	const withRow = async (bytes: Uint8Array, id: string, name: string, value: string) => {
+		const root = await (await VisioPackage.open(bytes)).readXml(path);
+		const sheet = topShape(root, id)!;
+		const make = (tag: string, attributes: Record<string, string>) => {
+			const node = root.ownerDocument!.createElementNS(root.namespaceURI, tag);
+			for (const [key, text] of Object.entries(attributes)) node.setAttribute(key, text);
+			return node;
+		};
+		let user = children(sheet, 'Section').find((node) => attribute(node, 'N') === 'User');
+		if (!user) sheet.appendChild((user = make('Section', { N: 'User' })));
+		const row = make('Row', { N: name });
+		row.appendChild(make('Cell', { N: 'Value', V: value, U: 'STR', F: `"${value}"` }));
+		user.appendChild(row);
+		const zip = await JSZip.loadAsync(bytes);
+		zip.file(path, buildXml(root.ownerDocument!));
+		return zip.generateAsync({ type: 'uint8array' });
+	};
+	const ruled = await withRow(
+		await list('vertical-list'),
+		'4',
+		'msvSDListRequiredCategories',
+		'Pumps;Valves',
+	);
+	const other = (
+		await editVsdx(ruled, [
+			{ type: 'create-rectangle', pageId, shapeId: '6', x: 9, y: 1, width: 0.5, height: 0.5 },
+		])
+	).bytes;
+	const members = async (bytes: Uint8Array) =>
+		(await read(await drag(bytes, '6', 2, 7.4))).shapes.find((shape) => shape.id === '4')!
+			.structure;
+	expect(await members(other)).toMatchObject({ memberIds: ['3', '2', '1'] });
+	const pump = await withRow(other, '6', 'msvShapeCategories', 'Pumps');
+	expect(await members(pump)).toMatchObject({ memberIds: expect.arrayContaining(['6']) });
+});
 
 const pins = async (bytes: Uint8Array) =>
 	Object.fromEntries(

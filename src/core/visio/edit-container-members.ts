@@ -2,6 +2,8 @@ import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import { cells, setCell } from './edit-geometry-cells';
 import { containerMemberIds } from './shape-structure';
+import { admitsCategories, categoryNames, type CategoryVerdict } from './container-categories';
+import { stencilTemplate } from './edit-stencil-connector';
 import {
 	VISIO_RELATIONSHIP_LIST_MEMBERS,
 	VISIO_RELATIONSHIP_LIST_MEMBER_OF,
@@ -37,12 +39,50 @@ export function userValue(shape: Element, name: string): string | undefined {
 	const cell = row && children(row, 'Cell').find((node) => attribute(node, 'N') === 'Value');
 	return cell ? (attribute(cell, 'V') ?? '').replace(/^"(.*)"$/s, '$1').trim() : undefined;
 }
-/** Category-restricted lists, including swimlane and phase lists, have their own commands. */
+/** Swimlane and phase lists have their own commands. */
 export const isOrdinaryList = (shape: Element): boolean =>
 	userValue(shape, 'msvStructureType')?.toLowerCase() === 'list' &&
 	editableList((name) => userValue(shape, name));
 export const isContainerSheet = (shape: Element): boolean =>
 	userValue(shape, 'msvStructureType')?.toLowerCase() === 'container' || isOrdinaryList(shape);
+/** A category cell's names, the master's where the shape has no row of its own. */
+function categoryCell(shape: Element, name: string): readonly string[] | undefined {
+	const own = userValue(shape, name);
+	if (own !== undefined) return categoryNames(own);
+	const template = stencilTemplate(shape);
+	// An instance whose master was not read may have categories this edit cannot see.
+	if (!template && (shape.hasAttribute('Master') || shape.hasAttribute('MasterShape')))
+		return undefined;
+	return template ? categoryNames(userValue(template, name)) : [];
+}
+/** The parts of a cross-functional flowchart take part in its own commands, not in these rules. */
+const isFlowchartPart = (shape: Element): boolean =>
+	!!categoryCell(shape, 'msvShapeCategories')?.some((name) =>
+		['CFF Container', 'CFF List', 'Swimlane', 'Phase'].includes(name),
+	);
+/** Whether a container's or list's category rules let `shape` become a member. */
+export function categoryVerdict(container: Element, shape: Element): CategoryVerdict {
+	const list = isOrdinaryList(container);
+	if (!list && isFlowchartPart(container)) return 'admitted';
+	const kind = list ? 'msvSDList' : 'msvSDContainer';
+	const required = categoryCell(container, `${kind}RequiredCategories`);
+	const excluded = categoryCell(container, `${kind}ExcludedCategories`);
+	return admitsCategories(required && excluded && { required, excluded }, () =>
+		categoryCell(shape, 'msvShapeCategories'),
+	);
+}
+function refuseCategory(verdict: CategoryVerdict): void {
+	if (verdict === 'admitted') return;
+	fail(
+		'CONTAINER_CATEGORY',
+		verdict === 'excluded'
+			? 'This container does not accept shapes of that category.'
+			: verdict === 'not-required'
+				? 'This container only accepts shapes of the categories it names.'
+				: 'The category rules of this container cannot be checked for that shape.',
+	);
+}
+
 /** Visio's Lock Container (User.msvSDContainerLocked, a BOOL): membership cannot change. */
 export const isLockedContainer = (shape: Element): boolean =>
 	['1', 'TRUE'].includes((userValue(shape, 'msvSDContainerLocked') ?? '').toUpperCase());
@@ -211,6 +251,10 @@ export function setVisioContainerMembers(
 		edit.memberIds.every((id, index) => (ordered ? current[index] === id : current.includes(id)));
 	if (isLockedContainer(container) && !same)
 		fail('CONTAINER_LOCKED', 'A locked container cannot change its members; unlock it first.');
+	// Shapes that are members already stay, whatever the rules say.
+	for (const shape of shapes)
+		if (edit.memberIds.includes(shapeIdOf(shape)) && !current.includes(shapeIdOf(shape)))
+			refuseCategory(categoryVerdict(container, shape));
 	writeContainerMembers(root, container, edit.memberIds);
 }
 

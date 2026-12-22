@@ -22,13 +22,16 @@ export const VISIO_RELATIONSHIP_CALLOUT_TARGET = 6;
 export const SHEET_ID = /^[1-9]\d{0,9}$/;
 export const MAX_RELATED_SHEETS = 1000;
 
-/** Category-restricted lists such as swimlane and phase lists have separate editing rules. */
+/**
+ * A list whose members are edited like any other. The swimlane and phase lists of a
+ * cross-functional flowchart have commands of their own; other category rules are checked per
+ * member (`container-categories.ts`). `msvSDListNoReorder` alone changes nothing: Visio applies it
+ * only to a locked list, and a locked list is never reordered here.
+ */
 export function editableList(value: (name: string) => string | undefined): boolean {
-	return (
-		!value('msvSDListRequiredCategories') &&
-		!value('msvSDListExcludedCategories') &&
-		!['1', 'TRUE'].includes((value('msvSDListNoReorder') ?? '').toUpperCase())
-	);
+	return !(value('msvSDListRequiredCategories') ?? '')
+		.split(';')
+		.some((name) => /^(?:swimlane|phase)$/i.test(name.trim()));
 }
 
 /** The sort coordinate in Visio's y-up drawing coordinates, from the first list item to last. */

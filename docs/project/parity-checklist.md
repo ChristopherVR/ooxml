@@ -4749,11 +4749,15 @@ installed Visio 16 build is used to check that saved files open without repair.
       direction, alignment, spacing and margin (`edit-list-reflow.ts`, `edit-ordered-list.test.ts`)
       in the same undo step, glued connectors follow, and the list grows or fits as its resize
       setting says. Locked or turned lists, and lists whose members are turned, nested containers,
-      or refused by the move rules (locks, formulas), only change order and membership. Open: Visio's
-      [InsertListMember](https://learn.microsoft.com/en-us/office/vba/api/visio.containerproperties.insertlistmember)
-      enforces category restrictions. Imported required and excluded category rules and their
-      membership links survive a same-page save and reopen (`edit-ordered-list.test.ts`);
-      generic membership editing stays disabled until those restrictions can be evaluated.
+      or refused by the move rules (locks, formulas), only change order and membership. Lists and
+      containers with required or excluded categories are edited like any other, and a shape joins
+      only when its own or its master's categories meet them
+      ([Microsoft's description](https://techcommunity.microsoft.com/blog/microsoft_365blog/custom-containers-lists-and-callouts-in-visio-2010/237586);
+      `container-categories.ts`; written 2026-12-22, tests not run yet). Shapes that are members
+      already stay. Open: a shape a list keeps out as an item could still become a container member
+      of it in Visio, and here it joins neither way; categories that differ only in case are
+      refused, since the comparison is not documented; a locked list without `msvSDListNoReorder`
+      keeps its order here.
 - [x] **P1** Data linking stores a data connection (`connections.xml`), the command and the primary key;
       refresh matches rows by the key column and reports shapes whose row vanished
       (`data-connections.ts`, `data-refresh.ts`). Visio does not yet refresh from the
@@ -5023,8 +5027,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       the drawn path equals the stock connector's for the same moves
       (`edit-stencil-routed-line.ts`, `edit-stencil-connector.test.ts`). Whether Visio itself gives
       such a master its quarter-inch box on a level run was not recorded.
-- [ ] **P1** Custom connector masters still block moves when they have more than one path with
-      bends or curved rows, when their formulas cannot be evaluated here, or when their box is not
+- [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
+      formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in
+      `edit-stencil-line.ts`; written 2026-12-22, tests not run yet). Custom connector masters still
+      block moves when they are routable (ObjType 2) with more than one path, when a path holds
+      constants that would stay behind, when their formulas cannot be evaluated here, or when their box is not
       computed from their ends. They cannot be switched to the curved route.
 - [x] **P1** Corner handles keep the proportions and Shift keeps them on every handle
       (`src/core/visio/ui/shape-resize.ts`; ledger entry of 2026-10-30).

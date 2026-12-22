@@ -17,6 +17,7 @@ import {
 	isContainerSheet,
 	isOrdinaryList,
 	canJoinList,
+	categoryVerdict,
 	isLockedContainer,
 	shapeIdOf,
 	topLevelShapes,
@@ -212,7 +213,8 @@ export function reconcileVisioContainers(
 				!locked &&
 				(!isOrdinaryList(container) || canJoinList(shape, shapeIdOf(container))) &&
 				!members.includes(id) &&
-				(!inner || area(frame) < area(boxes.get(inner)!))
+				(!inner || area(frame) < area(boxes.get(inner)!)) &&
+				categoryVerdict(container, shape) === 'admitted'
 			)
 				inner = container;
 			else if (members.includes(id)) touched.add(container);
