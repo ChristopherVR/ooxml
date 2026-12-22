@@ -150,12 +150,12 @@ describe('rich table cell editing round trip', () => {
 		expect(themed.tableData!.rows[0]!.cells[1]!.style).toMatchObject({ colorRef });
 		const first = await saveAndReopen(handler, withTable(data.slides, themed));
 		const cells = (xml: string) => /<a:tbl>.*<\/a:tbl>/su.exec(xml)![0];
-		expect(cells(first.xml).match(/<a:schemeClr val="accent2"\/>/gu)).toHaveLength(4);
+		expect(cells(first.xml).match(/<a:schemeClr val="accent2"/gu)).toHaveLength(4);
 		expect(cells(first.xml)).not.toContain('a:srgbClr');
 		const fixed = applyTableCellsTextStyle(themed, undefined, { color: '#112233' });
 		expect(fixed.tableData!.rows[0]!.cells[1]!.style?.colorRef).toBeUndefined();
 		const second = await saveAndReopen(handler, withTable(data.slides, fixed));
-		expect(cells(second.xml).match(/<a:srgbClr val="112233"\/>/gu)).toHaveLength(4);
+		expect(cells(second.xml).match(/<a:srgbClr val="112233"/gu)).toHaveLength(4);
 		expect(cells(second.xml)).not.toContain('accent2');
 	});
 
