@@ -9,6 +9,9 @@ export const isInt = (v: unknown, max: number): v is number =>
 	isNum(v, 0, max) && Number.isInteger(v);
 export const optional = (v: unknown, check: (v: unknown) => boolean): boolean =>
 	v === undefined || check(v);
+/** An array of at most `max` items that all pass. */
+export const every = (raw: unknown, max: number, check: (item: unknown) => boolean): boolean =>
+	Array.isArray(raw) && raw.length <= max && raw.every((item) => check(item));
 /** Plain JSON no larger than `max` characters. */
 export const small = (v: unknown, max: number): boolean => JSON.stringify(v).length <= max;
 

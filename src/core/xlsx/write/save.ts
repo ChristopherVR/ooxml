@@ -11,7 +11,7 @@ import { mapStrictPackageParts } from '../../opc/strict-markup';
 import { partNameKey } from '../../opc/part-names';
 import type { Workbook } from '../model';
 import { defaultViewWorkbook } from '../named-views';
-import { identifyViewRegions } from '../view-regions';
+import { identifyViewRegions } from './view-region-ids';
 import { addedWorksheetModules, withWorkbookBindings } from '../document-modules';
 import {
 	attachProjectSource,

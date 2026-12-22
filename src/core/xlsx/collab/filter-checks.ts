@@ -2,10 +2,8 @@
 // writer reads from them is checked here, so a value of a room can never stop a save.
 import { isRange, isText } from './part-specs';
 import { isRecord } from './schema';
-import { isBool, isInt, isNum, optional, small } from './setting-checks';
+import { every, isBool, isInt, isNum, optional, small } from './setting-checks';
 
-const every = (raw: unknown, max: number, check: (item: unknown) => boolean): boolean =>
-	Array.isArray(raw) && raw.length <= max && raw.every((item) => check(item));
 /** An enumeration's token. A file can name one this build does not know, which stays as it is. */
 const isToken = (raw: unknown): boolean => typeof raw === 'string' && /^\w{1,32}$/.test(raw);
 const isAny = (raw: unknown): boolean => isNum(raw, -1e308, 1e308);

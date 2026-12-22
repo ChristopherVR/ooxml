@@ -8,6 +8,7 @@
 import type { ImageObject } from '../model';
 import type { PartSpec } from './keyed';
 import { isText } from './part-specs';
+import { clone } from './setting-checks';
 import { isRecord } from './schema';
 
 /** What the picture entries need from the workbook's media (a `PictureBridge`). */
@@ -16,7 +17,6 @@ export interface PictureMedia {
 	partOfHash: (h: unknown) => { partName: string; contentType: string } | undefined;
 }
 
-const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const LOCAL = ['partName', 'contentType', 'svgPartName', 'sourceXml', 'localMacro'] as const;
 
 /** Whether the room may carry `image` (its bytes are a shareable raster picture). */

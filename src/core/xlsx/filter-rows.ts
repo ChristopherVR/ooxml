@@ -1,33 +1,10 @@
 import { compileAutoFilter } from './filter-criteria';
+import { setRowFiltered } from './filter-row-state';
 import type { Workbook, Worksheet } from './model';
 
 export { compileAutoFilter, rowMatchesFilter } from './filter-criteria';
+export { setRowFiltered } from './filter-row-state';
 export type { FilterEvalOptions } from './filter-criteria';
-
-/** Records a filter result while preserving manual hiding and other row metadata. */
-export function setRowFiltered(
-	sheet: Worksheet,
-	row: number,
-	filteredOut: boolean,
-	hasCriteria = false,
-): void {
-	const info = { ...sheet.rowInfo.get(row) };
-	const manual = info.manuallyHidden || (info.hidden && !info.filteredOut);
-	if (filteredOut) {
-		info.hidden = true;
-		info.filteredOut = true;
-		if (manual) info.manuallyHidden = true;
-	} else {
-		delete info.filteredOut;
-		delete info.manuallyHidden;
-		if (manual) {
-			info.hidden = true;
-			if (hasCriteria) info.filteredOut = false;
-		} else delete info.hidden;
-	}
-	if (Object.keys(info).length) sheet.rowInfo.set(row, info);
-	else sheet.rowInfo.delete(row);
-}
 
 /** Removes Excel's hidden AutoFilter name on the affected sheet only. */
 export function removeFilterDatabaseName(workbook: Workbook, sheetIndex: number): void {

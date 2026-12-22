@@ -1,8 +1,8 @@
 // What a saved sheet view still applies to. A collaborator can remove or move a table or the
 // AutoFilter while a view of it is on its way, so a view is matched to the sheet again.
 import { formatRange, type CellRange } from './address';
-import type { SheetViewFilter, Workbook, Worksheet } from './model';
-import { tableFilterBounds } from './slicer/table-filter';
+import type { SheetViewFilter, Worksheet } from './model';
+import { tableFilterBounds } from './slicer/table-filter-range';
 
 type Offset = { offset: number };
 
@@ -82,25 +82,4 @@ export function viewRegionId(sheet: Worksheet, tableId?: number): string | undef
 		if (filter) return filter.id;
 	}
 	return undefined;
-}
-
-/** The workbook to save, with the ids its changed views name tables and AutoFilters by. */
-export function identifyViewRegions(book: Workbook): Workbook {
-	const lacks = (sheet: Worksheet): boolean =>
-		!!sheet.namedViewsChanged &&
-		((!!sheet.autoFilter && !sheet.autoFilter.uid && !!viewRegionId(sheet)) ||
-			sheet.tables.some((table) => !table.filterUid && !!viewRegionId(sheet, table.id)));
-	if (!book.sheets.some(lacks)) return book;
-	const sheets = book.sheets.map((sheet) => {
-		if (!lacks(sheet)) return sheet;
-		const copy = { ...sheet };
-		const uid = viewRegionId(sheet);
-		if (copy.autoFilter && uid) copy.autoFilter = { ...copy.autoFilter, uid };
-		copy.tables = sheet.tables.map((table) => {
-			const filterUid = viewRegionId(sheet, table.id);
-			return filterUid ? { ...table, filterUid } : table;
-		});
-		return copy;
-	});
-	return { ...book, sheets };
 }

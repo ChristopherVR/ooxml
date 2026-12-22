@@ -8,9 +8,9 @@ import type * as Y from 'yjs';
 import type { CustomProperty, ModernPasswordHash, Workbook, WorkbookProperties } from '../model';
 import { isText } from './part-specs';
 import { isRecord, jsonEqual, setIfChanged } from './schema';
+import { clone, every, isBool } from './setting-checks';
 import { isModernHash } from './settings';
 
-const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const isCount = (v: unknown): boolean =>
 	typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 2 ** 53;
 
@@ -61,7 +61,7 @@ const isCustom = (raw: unknown): raw is CustomProperty => {
 	const { type, value } = raw;
 	if (type === 'lpwstr' || type === 'filetime') return isText(value);
 	if (type === 'i4' || type === 'r8') return isCount(value);
-	return type === 'bool' && typeof value === 'boolean';
+	return type === 'bool' && isBool(value);
 };
 
 function encodeProperties(properties: WorkbookProperties): Record<string, unknown> {
@@ -83,15 +83,13 @@ function decodeProperties(
 			: NUMBERS.has(key)
 				? isCount(value)
 				: FLAGS.has(key)
-					? typeof value === 'boolean'
+					? isBool(value)
 					: key === 'titlesOfParts'
-						? Array.isArray(value) && value.length <= 65_536 && value.every((v) => isText(v, 255))
+						? every(value, 65_536, (v) => isText(v, 255))
 						: key === 'headingPairs'
-							? Array.isArray(value) &&
-								value.length <= 64 &&
-								value.every((p) => isRecord(p) && isText(p.name, 255) && isCount(p.count))
+							? every(value, 64, (p) => isRecord(p) && isText(p.name, 255) && isCount(p.count))
 							: key === 'custom'
-								? Array.isArray(value) && value.length <= 4096 && value.every(isCustom)
+								? every(value, 4096, isCustom)
 								: false;
 		if (ok) out[key] = clone(value);
 		else refuse?.(`properties.${key}`);
@@ -122,7 +120,7 @@ function applyLock(workbook: Workbook, raw: unknown): boolean {
 	}
 	if (
 		!isRecord(raw) ||
-		typeof raw.on !== 'boolean' ||
+		!isBool(raw.on) ||
 		(raw.h !== undefined && !isText(raw.h, 16)) ||
 		(raw.m !== undefined && !isModernHash(raw.m))
 	)

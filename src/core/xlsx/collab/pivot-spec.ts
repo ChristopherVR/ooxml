@@ -8,25 +8,12 @@ import type { CellValue, PivotTable } from '../model';
 import { PIVOT_AGGREGATES } from '../pivot/aggregates';
 import { MAX_SHARED_PIVOT_CHARS, pivotShareable, sharedPivotForm } from '../pivot/share-limit';
 import type { PartSpec } from './keyed';
+import { isRange, isText } from './part-specs';
 import { isRecord } from './schema';
+import { clone } from './setting-checks';
 
 const MAX_FIELDS = 16_384;
 const MAX_RECORDS = 1_048_576;
-const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
-const isIndex = (v: unknown, max: number): v is number =>
-	typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max;
-
-function isRange(raw: unknown): boolean {
-	return (
-		isRecord(raw) &&
-		isRecord(raw.start) &&
-		isRecord(raw.end) &&
-		isIndex(raw.start.row, 1_048_575) &&
-		isIndex(raw.start.col, 16_383) &&
-		isIndex(raw.end.row, 1_048_575) &&
-		isIndex(raw.end.col, 16_383)
-	);
-}
 
 function isCellValue(value: unknown): value is CellValue {
 	if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
@@ -66,7 +53,7 @@ export const pivotSpec: PartSpec<PivotTable> = {
 	decode: (raw) => {
 		if (!isRecord(raw) || !isPivot(raw)) return undefined;
 		if (JSON.stringify(raw).length > MAX_SHARED_PIVOT_CHARS) return undefined;
-		return JSON.parse(JSON.stringify(raw)) as PivotTable;
+		return clone(raw) as unknown as PivotTable;
 	},
 	natural: (encoded) => {
 		const name = isRecord(encoded) ? encoded.name : undefined;

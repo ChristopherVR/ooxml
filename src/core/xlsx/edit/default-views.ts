@@ -1,6 +1,6 @@
 // A sheet view belongs to one user: a collaborator's change arrives for the worksheet as it is in
-// Default, and only that state is ever sent. These run a step with every sheet back in Default and
-// show the views again afterwards, in one synchronous turn, so nothing paints in between.
+// Default. This applies it with every sheet back in Default and shows the views again afterwards, in
+// one synchronous turn, so nothing paints in between.
 import {
 	applySheetFilters,
 	captureSheetFilters,
@@ -18,39 +18,6 @@ import { filterOptions } from './filter-options';
 import { applyViewOrder, requirePlainCells, viewSortRegions } from './view-sort';
 
 const inView = (workbook: Workbook) => workbook.sheets.filter((sheet) => sheet.activeNamedView);
-
-/** Runs `read`, which must not change the workbook, on the Default state of every sheet. */
-export function withDefaultViews<T>(workbook: Workbook, read: () => T): T {
-	const saved = inView(workbook).map((sheet) => ({
-		sheet,
-		autoFilter: sheet.autoFilter,
-		filters: sheet.tables.map((table) => table.columns.map((column) => column.filter)),
-		rowInfo: sheet.rowInfo,
-		rows: sheet.rows,
-		active: sheet.activeNamedView,
-	}));
-	try {
-		for (const { sheet } of saved) {
-			sheet.rowInfo = new Map(sheet.rowInfo);
-			if (sheet.activeNamedView?.orders) sheet.rows = new Map(sheet.rows);
-			sheet.activeNamedView = { ...sheet.activeNamedView! };
-			leaveNamedView(sheet);
-		}
-		return read();
-	} finally {
-		for (const { sheet, autoFilter, filters, rowInfo, rows, active } of saved) {
-			if (autoFilter) sheet.autoFilter = autoFilter;
-			else delete sheet.autoFilter;
-			for (const [index, table] of sheet.tables.entries())
-				for (const [offset, column] of table.columns.entries()) {
-					const filter = filters[index]?.[offset];
-					if (filter) column.filter = filter;
-					else delete column.filter;
-				}
-			Object.assign(sheet, { rowInfo, rows, activeNamedView: active });
-		}
-	}
-}
 
 interface Personal {
 	sheet: Worksheet;

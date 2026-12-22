@@ -28,26 +28,25 @@ import { validNoteAnchor } from '../read/note-box';
 import { decodePhonetic, decodeRuns } from './codec';
 import type { PartSpec } from './keyed';
 import { isRecord } from './schema';
+import { clone, every, isBool, isInt, optional } from './setting-checks';
 
 type Reply = NonNullable<Comment['replies']>[number];
 
-const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 export const isText = (v: unknown, max = 32_767): v is string =>
 	typeof v === 'string' && v.length <= max;
-const isIndex = (v: unknown, max: number): v is number =>
-	typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max;
 
 export function isRange(raw: unknown): raw is CellRange {
 	if (!isRecord(raw) || !isRecord(raw.start) || !isRecord(raw.end)) return false;
 	return (
-		isIndex(raw.start.row, 1_048_575) &&
-		isIndex(raw.start.col, 16_383) &&
-		isIndex(raw.end.row, 1_048_575) &&
-		isIndex(raw.end.col, 16_383)
+		isInt(raw.start.row, 1_048_575) &&
+		isInt(raw.start.col, 16_383) &&
+		isInt(raw.end.row, 1_048_575) &&
+		isInt(raw.end.col, 16_383)
 	);
 }
-const rangeList = (raw: unknown): boolean =>
-	Array.isArray(raw) && raw.length <= 4096 && raw.every(isRange);
+const rangeList = (raw: unknown): boolean => every(raw, 4096, isRange);
+
+const isOptionalFlag = (v: unknown): v is boolean | undefined => optional(v, isBool);
 
 function isPersonRecords(raw: unknown): raw is Record<string, string> {
 	if (!isRecord(raw)) return false;
@@ -71,8 +70,8 @@ function decodeMentions(raw: unknown, text: string): CommentMention[] | undefine
 	for (const item of raw) {
 		if (
 			!isRecord(item) ||
-			!isIndex(item.start, 32_767) ||
-			!isIndex(item.length, 32_767) ||
+			!isInt(item.start, 32_767) ||
+			!isInt(item.length, 32_767) ||
 			!isText(item.name, 256) ||
 			(item.userId !== undefined && !isText(item.userId, 256)) ||
 			(item.providerId !== undefined && !isText(item.providerId, 256))
@@ -109,11 +108,10 @@ export const commentSpec: PartSpec<Comment> = {
 		if (!isRecord(raw) || !isText(raw.a, 12) || !isText(raw.author, 1024) || !isText(raw.text))
 			return undefined;
 		if (raw.date !== undefined && !isText(raw.date, 64)) return undefined;
-		if (raw.threaded !== undefined && typeof raw.threaded !== 'boolean') return undefined;
+		if (!isOptionalFlag(raw.threaded)) return undefined;
 		if (raw.threadedXml !== undefined && !isText(raw.threadedXml, 1_048_576)) return undefined;
-		if (raw.resolved !== undefined && typeof raw.resolved !== 'boolean') return undefined;
-		if (raw.regenerateThreadIds !== undefined && typeof raw.regenerateThreadIds !== 'boolean')
-			return undefined;
+		if (!isOptionalFlag(raw.resolved)) return undefined;
+		if (!isOptionalFlag(raw.regenerateThreadIds)) return undefined;
 		if (raw.threadedPersons !== undefined && !isPersonRecords(raw.threadedPersons))
 			return undefined;
 		const mentions =
@@ -149,9 +147,9 @@ export const commentSpec: PartSpec<Comment> = {
 			if (
 				isRecord(box) &&
 				(validNoteAnchor(box.anchor) || (Array.isArray(box.anchor) && box.anchor.length === 0)) &&
-				typeof box.visible === 'boolean' &&
-				typeof box.move === 'boolean' &&
-				typeof box.size === 'boolean'
+				isBool(box.visible) &&
+				isBool(box.move) &&
+				isBool(box.size)
 			) {
 				comment.noteBox = {
 					anchor: [...box.anchor],
@@ -339,9 +337,7 @@ export const inkSpec: PartSpec<InkObject> = {
 		isRecord(raw.anchor.from) &&
 		isSize(raw.width, 1_000_000) &&
 		isSize(raw.height, 1_000_000) &&
-		Array.isArray(raw.strokes) &&
-		raw.strokes.length <= MAX_SHARED_STROKES &&
-		raw.strokes.every(isStroke) &&
+		every(raw.strokes, MAX_SHARED_STROKES, isStroke) &&
 		raw.truncated === undefined &&
 		raw.sourceXml === undefined &&
 		raw.partName === undefined &&
