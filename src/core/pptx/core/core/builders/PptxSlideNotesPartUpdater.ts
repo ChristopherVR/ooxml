@@ -6,6 +6,8 @@ import type { PptxSlide, XmlObject } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
 import { canonicalJson } from '../runtime/table-style-xml-helpers';
 import { PptxSlideRelationshipRegistry } from './PptxSlideRelationshipRegistry';
+import { startsWithMarkup } from '../runtime/load-part-reader';
+import { refusedPartWarning } from '../runtime/refused-parts';
 import type { IPptxSlideRelationshipRegistry } from './PptxSlideRelationshipRegistry';
 
 /** The speaker notes of a slide as text to compare: what the notes part is written from. */
@@ -75,6 +77,13 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		// model (an equation, for one) because something else on the slide changed.
 		const key = notesContentKey(init.slide);
 		if (init.readNotesParts.get(notesXml) === key) {
+			return;
+		}
+
+		if (!startsWithMarkup(notesXml)) {
+			init.compatibilityReporter.reportWarning(
+				refusedPartWarning(notesPath, 'save', init.slide.id),
+			);
 			return;
 		}
 

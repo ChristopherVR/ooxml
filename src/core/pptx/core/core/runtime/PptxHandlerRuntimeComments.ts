@@ -44,7 +44,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					continue;
 				}
 				const filePath = this.resolvePath(slidePath, target);
-				const xml = await this.readPartText(filePath);
+				const xml = await this.readOptionalPartText(filePath, slidePath);
 				if (!xml) {
 					continue;
 				}
@@ -84,7 +84,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return;
 		}
 		const partPath = this.resolvePath('ppt/presentation.xml', target);
-		const xml = await this.readPartText(partPath);
+		this.modernCommentAuthorsPartPath = partPath;
+		this.modernCommentAuthorsRelationshipId = String(relationship?.['@_Id'] || '').trim();
+		const xml = await this.readOptionalPartText(partPath);
 		if (!xml) {
 			return;
 		}
@@ -96,8 +98,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 		}
 		this.modernCommentAuthorsRootXml = parsed.root;
-		this.modernCommentAuthorsPartPath = partPath;
-		this.modernCommentAuthorsRelationshipId = String(relationship?.['@_Id'] || '').trim();
 	}
 
 	protected async resolveSlideCommentTarget(slidePath: string): Promise<string | undefined> {
@@ -172,7 +172,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		const commentsPath = this.resolveImagePath(slidePath, commentTarget);
-		const commentsXml = await this.readPartText(commentsPath);
+		const commentsXml = await this.readOptionalPartText(commentsPath, slidePath);
 		if (!commentsXml) {
 			return [];
 		}
@@ -185,6 +185,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const flatComments = commentNodes.map((commentNode, index) => {
 				const commentId = String(commentNode?.['@_idx'] || commentNode?.['@_id'] || index).trim();
 				const authorId = String(commentNode?.['@_authorId'] || '').trim();
+				// Without a readable author list, the stand-in name keeps the id for a save.
+				if (this.hasRefusedParts && authorId && !this.commentAuthorMap.has(authorId)) {
+					this.commentAuthorMap.set(authorId, `Author ${authorId}`);
+				}
 				const createdAtRaw = String(commentNode?.['@_dt'] || '').trim();
 				const position =
 					(commentNode?.['p:pos'] as XmlObject | undefined) ||
@@ -224,7 +228,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	protected async loadCommentAuthors(): Promise<void> {
-		const commentAuthorsXml = await this.readPartText('ppt/commentAuthors.xml');
+		const commentAuthorsXml = await this.readOptionalPartText('ppt/commentAuthors.xml');
 		if (!commentAuthorsXml) {
 			return;
 		}

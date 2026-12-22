@@ -12,6 +12,7 @@ import {
 	verifiedStructuralEntries,
 } from './save-structural-id-gate';
 import type { StructuralPartRootTag } from './save-structural-id-gate';
+import { startsWithMarkup } from './load-part-reader';
 import { fingerprintSlide } from './slide-fingerprint';
 import { orderedTemplatePartXml } from './template-sp-tree-order';
 
@@ -42,7 +43,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 			const xml = await entry.async('string');
 			const scan = prescanStructuralPart(xml);
-			if (!scan.suspectIds && !scan.placeholderCasing) {
+			// A part that the load refused stays as it is.
+			if ((!scan.suspectIds && !scan.placeholderCasing) || !startsWithMarkup(xml)) {
 				verifiedStructuralEntries.add(entry);
 				continue;
 			}

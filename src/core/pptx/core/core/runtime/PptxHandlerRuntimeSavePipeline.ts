@@ -17,7 +17,8 @@ import { XmlObject, PptxSlide } from '../../types';
 import type { PptxHeaderFooter, PptxSlideSize } from '../../types';
 import type { OoxmlConformanceClass } from '../../utils';
 import { persistModernCommentPackage } from '../../utils/modern-comment-package';
-import { PptxSaveStateBuilder } from '../builders';
+import { xmlChild } from '../../utils/xml-access';
+import { PptxSaveStateBuilder, type PptxSaveState } from '../builders';
 import { createPptxSaveConstants } from '../factories';
 import type { PptxHandlerSaveOptions } from '../types';
 import { withValidCustomShowIds } from './custom-show-save-ids';
@@ -29,6 +30,7 @@ import {
 import { masterPartElementsChanged } from './master-part-element-signature';
 import { shouldKeepSourceCommentAuthors } from './comment-authors-retention';
 import { refreshZoomPreviews } from './refresh-zoom-previews';
+import { isRefusedPart, keepRefusedCommentParts, refusedPartWarning } from './refused-parts';
 import { selectedSlidesError } from './slide-selection';
 import { applyHeaderFooterToMaster } from './header-footer-parts';
 import { slidesPerPageToPrintOutput } from './pptx-print-properties';
@@ -230,7 +232,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const slidePaths = slides.map((slide) => slide.id);
 		const fingerprints = new SlideFingerprintPass();
 		for (const slide of slides) {
-			if (this.canSkipSlideSave(slide, fingerprints)) continue;
+			if (this.canSkipSlideSave(slide, fingerprints)) {
+				if (this.hasRefusedParts) await this.keepRefusedComments(slide.id, saveSession);
+				continue;
+			}
 			// A write mutates the model and yields. The next slide must inspect current values.
 			fingerprints.clear();
 			await this.processSlideForSave(slide, saveSession, saveConstants, slidePaths);
@@ -251,12 +256,29 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		// Comment authors
-		const hasUsedCommentAuthors = saveSession.hasUsedCommentAuthors();
-		const keepSourceAuthors = shouldKeepSourceCommentAuthors({
-			hasUsedCommentAuthors,
-			authorsPartPresent: this.zip.file('ppt/commentAuthors.xml') !== null,
-			existingLegacyCommentPartCount: saveSession.getExistingCommentPaths().size,
-		});
+		const refusedAuthors = await isRefusedPart(this.zip, 'ppt/commentAuthors.xml');
+		const keptUnreadComments = saveSession.getKeptCommentPaths('legacy').size > 0;
+		const usesAuthors = saveSession.hasUsedCommentAuthors();
+		if (refusedAuthors) {
+			this.reportUnsavedAuthors(
+				'ppt/commentAuthors.xml',
+				saveSession.getUsedCommentAuthors().map((author) => [author.authorId, author.authorName]),
+			);
+		} else if (keptUnreadComments && usesAuthors) {
+			// A comment part that was kept unread can name any author of the list.
+			for (const name of [...this.commentAuthorMap.values()])
+				saveSession.resolveCommentAuthorId(name);
+		}
+		const hasUsedCommentAuthors = usesAuthors && !refusedAuthors;
+		const authorsPartPresent = this.zip.file('ppt/commentAuthors.xml') !== null;
+		const keepSourceAuthors =
+			refusedAuthors ||
+			(!hasUsedCommentAuthors && authorsPartPresent && keptUnreadComments) ||
+			shouldKeepSourceCommentAuthors({
+				hasUsedCommentAuthors,
+				authorsPartPresent,
+				existingLegacyCommentPartCount: saveSession.getExistingCommentPaths().size,
+			});
 		// A kept source part (left exactly as loaded, with its relationship)
 		// still needs its content-type override.
 		const hasCommentAuthors = hasUsedCommentAuthors || keepSourceAuthors;
@@ -316,8 +338,18 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			authorRoot: this.modernCommentAuthorsRootXml,
 			authorPartPath: this.modernCommentAuthorsPartPath,
 			authorRelationshipId: this.modernCommentAuthorsRelationshipId,
+			keptCommentPaths: saveSession.getKeptCommentPaths('modern'),
 		});
 		this.modernCommentAuthorsPartPath = modernPackage.authorPartPath;
+		if (
+			modernPackage.authorPartPath &&
+			(await isRefusedPart(this.zip, modernPackage.authorPartPath))
+		) {
+			this.reportUnsavedAuthors(
+				modernPackage.authorPartPath,
+				Array.from(this.modernCommentAuthors.values(), (author) => [author.id, author.name]),
+			);
+		}
 		this.modernCommentAuthorsRelationshipId = modernPackage.authorRelationshipId;
 
 		// Apply typed-model mutations to cached master / layout XmlObjects
@@ -587,6 +619,23 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (slideSize.type !== undefined) {
 			this.rawSlideSizeType = slideSize.type.length > 0 ? slideSize.type : undefined;
 		}
+	}
+
+	/** An unread author list is kept, so it cannot take the name of a new author. */
+	private reportUnsavedAuthors(path: string, authors: [id: string, name: string][]): void {
+		if (authors.some(([id, name]) => name !== `Author ${id}`))
+			this.compatibilityService.reportWarning(refusedPartWarning(path, 'save'));
+	}
+
+	/** Keeps the unread comment parts of a slide that this save does not write. */
+	private async keepRefusedComments(slidePath: string, saveSession: PptxSaveState): Promise<void> {
+		const relsData = await this.readPartXml(this.toSlideRelsPath(slidePath));
+		await keepRefusedCommentParts(
+			this.zip,
+			this.ensureArray(xmlChild(relsData, 'Relationships')?.Relationship) as XmlObject[],
+			(target) => this.resolveImagePath(slidePath, target),
+			saveSession,
+		);
 	}
 
 	/**

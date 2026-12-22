@@ -186,6 +186,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.modernCommentAuthorsPartPath = undefined;
 		this.modernCommentAuthorsRelationshipId = undefined;
 		this.modernCommentParts.clear();
+		this.hasRefusedParts = false;
 		this.thumbnailData = null;
 		this.vbaProjectBin = null;
 		this.vbaRelatedParts.clear();

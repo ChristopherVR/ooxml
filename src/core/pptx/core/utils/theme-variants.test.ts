@@ -98,4 +98,25 @@ describe('loadThemeVariants', () => {
 		const variants = await loadThemeVariants(await variantPackage(), parse as never, 9144000);
 		expect(variants.map((variant) => variant.colorScheme.accent1)).toEqual(['#0000CC']);
 	});
+
+	it.each([
+		['themeVariants/themeVariantManager.xml', []],
+		['themeVariants/_rels/themeVariantManager.xml.rels', []],
+		['themeVariants/variant1/theme/theme/theme1.xml', ['{A}']],
+		['themeVariants/variant1/theme/slideMasters/slideMaster1.xml', ['{A}', '{B}']],
+	])('goes without %s when it does not start with markup, and says so', async (path, ids) => {
+		const zip = await variantPackage();
+		const before = `x${await zip.file(path)!.async('string')}`;
+		zip.file(path, before);
+		const refused = new Set<string>();
+		const variants = await loadThemeVariants(
+			zip,
+			parse as never,
+			12192000,
+			(part) => void refused.add(part),
+		);
+		expect(variants.map((variant) => variant.id)).toEqual(ids);
+		expect([...refused]).toEqual([path]);
+		expect(await zip.file(path)!.async('string')).toBe(before);
+	});
 });

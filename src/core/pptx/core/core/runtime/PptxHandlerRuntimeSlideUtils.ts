@@ -353,7 +353,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return {};
 		}
 
-		const notesXml = await this.readPartText(notesPath);
+		const notesXml = await this.readOptionalPartText(notesPath, slidePath);
 		if (!notesXml) {
 			return {};
 		}

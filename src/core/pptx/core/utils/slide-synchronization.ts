@@ -1,4 +1,5 @@
-import { readPartText, readPartXml } from '../core/runtime/load-part-reader';
+import { readPartXml } from '../core/runtime/load-part-reader';
+import { isRefusedPart, readOptionalPartText } from '../core/runtime/refused-parts';
 import type { PptxSlide, PptxSlideSyncProperties, XmlObject } from '../types';
 
 export const SLIDE_SYNC_CONTENT_TYPE =
@@ -26,6 +27,8 @@ export async function loadSlideSynchronization(input: {
 	parser: XmlCodec;
 	slidePath: string;
 	relsPath: string;
+	/** Called when the part cannot be read. */
+	refused?: (path: string) => void;
 }): Promise<PptxSlideSyncProperties | undefined> {
 	const relsData = await readPartXml(input.zip, input.parser, input.relsPath);
 	if (!relsData) {
@@ -40,7 +43,7 @@ export async function loadSlideSynchronization(input: {
 		return undefined;
 	}
 	const partPath = resolvePartPath(input.slidePath, target);
-	const partXml = await readPartText(input.zip, partPath);
+	const partXml = await readOptionalPartText(input.zip, partPath, input.refused);
 	if (!partXml) {
 		return undefined;
 	}
@@ -77,12 +80,20 @@ export async function saveSlideSynchronization(input: {
 	nextRelationshipId: () => string;
 	relationshipType: string;
 	contentType?: string;
+	/** Called when the slide has a part that cannot be read, which is then kept. */
+	refused?: (path: string) => void;
 }): Promise<void> {
 	const sync = input.slide.slideSynchronization;
 	if (!sync) {
 		return;
 	}
 	let relationship = input.relationships.find(isSlideSyncRelationship);
+	const target = String(relationship?.['@_Target'] || '').trim();
+	const existing = target && resolvePartPath(input.slide.id, target);
+	if (existing && (await isRefusedPart(input.zip, existing))) {
+		input.refused?.(existing);
+		return;
+	}
 	const partPath = sync.partPath || nextSlideSyncPath(input.zip.files || {});
 	if (!relationship) {
 		relationship = {};

@@ -8,6 +8,7 @@ import { XmlObject, PptxComment, PptxSlide } from '../../types';
 import type { MediaPptxElement, PptxElementAnimation } from '../../types';
 import type { AlternateContentBlock } from '../../utils';
 import { applyActiveXControlsToSlide, SHAPE_TREE_ELEMENT_TAGS } from '../../utils';
+import { usesModernCommentFormat } from '../../utils/comment-thread-format';
 import { saveModernSlideComments } from '../../utils/modern-comment-package';
 import { slideBackgroundGradientToWrite } from '../../utils/slide-background-gradient';
 import { saveSlideSynchronization } from '../../utils/slide-synchronization';
@@ -15,6 +16,7 @@ import { buildClrMapOverrideXml } from '../../utils/theme-override-utils';
 import { PptxSlideRelationshipRegistry, PptxShapeIdValidator } from '../builders';
 import type { PptxSaveState, IPptxSlideRelationshipRegistry } from '../builders';
 import type { PptxSaveConstants } from '../factories';
+import { keepRefusedCommentParts, refusedPartWarning } from './refused-parts';
 import { slideBackgroundOrigin } from './authored-slide-background';
 import {
 	originWithInlineBackground,
@@ -267,9 +269,19 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				relationships: slideRelationships,
 			});
 		this.slideRelsMap.set(slide.id, slideRelationshipRegistry.toRelationshipMap());
-		const existingCommentRelationship = slideRelationshipRegistry.removeCommentRelationships(
-			constants.slideCommentRelationshipType,
+		const keptComments = await keepRefusedCommentParts(
+			this.zip,
+			slideRelationships,
+			(target) => this.resolveImagePath(slide.id, target),
+			saveSession,
 		);
+		const reportKeptPart = (path: string) =>
+			this.compatibilityService.reportWarning(refusedPartWarning(path, 'save', slide.id));
+		const existingCommentRelationship = keptComments.legacy
+			? undefined
+			: slideRelationshipRegistry.removeCommentRelationships(
+					constants.slideCommentRelationshipType,
+				);
 
 		if (slide.transition !== undefined) {
 			this.embedTransitionSound(slide.transition, {
@@ -366,6 +378,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			nextRelationshipId: () => slideRelationshipRegistry.nextRelationshipId(),
 			relationshipType: constants.slideSyncRelationshipType,
 			contentType: constants.slideSyncContentType,
+			refused: reportKeptPart,
 		});
 
 		// A room names an unedited background by its package path, or may carry it inline
@@ -455,28 +468,37 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				}),
 		});
 
-		this.slideCommentPartWriter.writeComments({
-			slide,
-			saveState: saveSession,
-			existingCommentRelationship,
-			relationshipRegistry: slideRelationshipRegistry,
-			slideCommentRelationshipType: constants.slideCommentRelationshipType,
-			zip: this.zip,
-			xmlBuilder: this.builder,
-			slideCommentsXmlFactory: this.slideCommentsXmlFactory,
-			resolvePartPath: (slidePath, relationshipTarget) =>
-				this.resolveImagePath(slidePath, relationshipTarget),
-			conformance: constants.conformance,
-		});
-		saveModernSlideComments({
-			slide,
-			zip: this.zip,
-			xmlBuilder: this.builder,
-			relationships: slideRelationshipRegistry,
-			resolveAuthorId: (comment) => this.resolveModernCommentAuthorId(comment),
-			emuPerPx: PptxHandlerRuntime.EMU_PER_PX,
-			nextPartPath: () => this.nextModernCommentPartPath(),
-		});
+		for (const [path, modern] of [
+			[keptComments.legacy, false],
+			[keptComments.modern, true],
+		] as const) {
+			if (path && slide.comments?.some((comment) => usesModernCommentFormat(comment) === modern))
+				reportKeptPart(path);
+		}
+		if (existingCommentRelationship)
+			this.slideCommentPartWriter.writeComments({
+				slide,
+				saveState: saveSession,
+				existingCommentRelationship,
+				relationshipRegistry: slideRelationshipRegistry,
+				slideCommentRelationshipType: constants.slideCommentRelationshipType,
+				zip: this.zip,
+				xmlBuilder: this.builder,
+				slideCommentsXmlFactory: this.slideCommentsXmlFactory,
+				resolvePartPath: (slidePath, relationshipTarget) =>
+					this.resolveImagePath(slidePath, relationshipTarget),
+				conformance: constants.conformance,
+			});
+		if (!keptComments.modern)
+			saveModernSlideComments({
+				slide,
+				zip: this.zip,
+				xmlBuilder: this.builder,
+				relationships: slideRelationshipRegistry,
+				resolveAuthorId: (comment) => this.resolveModernCommentAuthorId(comment),
+				emuPerPx: PptxHandlerRuntime.EMU_PER_PX,
+				nextPartPath: () => this.nextModernCommentPartPath(),
+			});
 
 		await this.slideNotesPartUpdater.updateNotesPart({
 			slide,

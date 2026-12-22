@@ -49,6 +49,7 @@ export class PptxSaveState {
 	private readonly existingCommentPaths = new Set<string>();
 
 	private readonly activeCommentPaths = new Set<string>();
+	private readonly keptCommentPaths = { legacy: new Set<string>(), modern: new Set<string>() };
 
 	private readonly existingAuthorIdByName = new Map<string, string>();
 
@@ -152,6 +153,16 @@ export class PptxSaveState {
 
 	public activateCommentPath(commentPath: string): void {
 		this.activeCommentPaths.add(commentPath);
+	}
+
+	/** A comment part that could not be read, and that stays as it is. */
+	public keepCommentPath(format: 'legacy' | 'modern', commentPath: string): void {
+		this.keptCommentPaths[format].add(commentPath);
+		if (format === 'legacy') this.activateCommentPath(commentPath);
+	}
+
+	public getKeptCommentPaths(format: 'legacy' | 'modern'): ReadonlySet<string> {
+		return this.keptCommentPaths[format];
 	}
 
 	public isCommentPathActive(commentPath: string): boolean {

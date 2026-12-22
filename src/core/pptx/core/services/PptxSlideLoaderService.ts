@@ -17,6 +17,7 @@ import type { PptxSlide, XmlObject } from '../types';
 import { slideBackgroundStyleRefFromNode } from '../utils/background-style-ref';
 import { flattenElementsDeep } from '../utils/flatten-elements';
 import { parseSlideDrawingGuides } from '../utils/guide-utils';
+import { refusedPartWarning } from '../core/runtime/refused-parts';
 import { loadSlideSynchronization } from '../utils/slide-synchronization';
 import { loadLegacyVmlDrawings } from '../utils/vml-drawing-loader';
 import { mergeNativeBuildTemplatesIntoEditorAnimations } from './animation-build-template-merge';
@@ -146,6 +147,8 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 			parser: params.parser,
 			slidePath: path,
 			relsPath: slideRelsPath,
+			refused: (part) =>
+				params.compatibilityService.reportWarning(refusedPartWarning(part, 'load', path)),
 		});
 		if (slideSynchronization) {
 			params.compatibilityService.inspectSlideSynchronizationCompatibility(path);

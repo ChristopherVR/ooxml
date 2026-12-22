@@ -2,6 +2,7 @@ import type { XMLBuilder, XMLParser } from 'fast-xml-parser';
 import type JSZip from 'jszip';
 
 import type { IPptxSlideRelationshipRegistry } from '../core/builders';
+import { isRefusedPart } from '../core/runtime/refused-parts';
 import type { PptxComment, PptxModernCommentAuthor, PptxSlide, XmlObject } from '../types';
 import { promoteCommentToModern, usesModernCommentFormat } from './comment-thread-format';
 import {
@@ -138,6 +139,26 @@ export interface PersistModernCommentPackageInput {
 	authorRoot?: XmlObject | undefined;
 	authorPartPath?: string | undefined;
 	authorRelationshipId?: string | undefined;
+	/** Comment parts that could not be read: they stay as they are, with their authors. */
+	keptCommentPaths?: ReadonlySet<string>;
+}
+
+/** Lists the comment parts, and the authors part unless its entry stays as it is. */
+async function updateContentTypes(
+	init: PersistModernCommentPackageInput,
+	commentPaths: string[],
+	authorPaths?: string[],
+): Promise<void> {
+	const xml = await init.zip.file('[Content_Types].xml')?.async('string');
+	if (!xml) return;
+	const data = init.parser.parse(xml) as XmlObject;
+	const root = (data['Types'] || {}) as XmlObject;
+	let overrides = ensureArray(root['Override'] as XmlObject | XmlObject[] | undefined);
+	overrides = updateOverride(overrides, MODERN_COMMENT_CONTENT_TYPE, commentPaths);
+	if (authorPaths) overrides = updateOverride(overrides, MODERN_AUTHOR_CONTENT_TYPE, authorPaths);
+	root['Override'] = overrides;
+	data['Types'] = root;
+	init.zip.file('[Content_Types].xml', init.xmlBuilder.build(data));
 }
 
 export async function persistModernCommentPackage(
@@ -148,7 +169,16 @@ export async function persistModernCommentPackage(
 		.map((slide) => slide.modernCommentPart?.path)
 		.filter((path): path is string => Boolean(path));
 	const hasComments = activeCommentPaths.length > 0;
+	const keptCommentPaths = [...(init.keptCommentPaths ?? [])];
 	const authorPath = init.authorPartPath || 'ppt/authors/author1.xml';
+	if (
+		init.authorPartPath &&
+		((!hasComments && keptCommentPaths.length > 0) ||
+			(await isRefusedPart(init.zip, init.authorPartPath)))
+	) {
+		await updateContentTypes(init, [...activeCommentPaths, ...keptCommentPaths]);
+		return { authorPartPath: authorPath, authorRelationshipId: init.authorRelationshipId };
+	}
 	const relsPath = 'ppt/_rels/presentation.xml.rels';
 	const relsXml = await init.zip.file(relsPath)?.async('string');
 	const relsData = relsXml
@@ -186,20 +216,10 @@ export async function persistModernCommentPackage(
 	relsData['Relationships'] = relsRoot;
 	init.zip.file(relsPath, init.xmlBuilder.build(relsData));
 
-	const contentTypesXml = await init.zip.file('[Content_Types].xml')?.async('string');
-	if (contentTypesXml) {
-		const data = init.parser.parse(contentTypesXml) as XmlObject;
-		const root = (data['Types'] || {}) as XmlObject;
-		let overrides = ensureArray(root['Override'] as XmlObject | XmlObject[] | undefined);
-		overrides = updateOverride(overrides, MODERN_COMMENT_CONTENT_TYPE, activeCommentPaths);
-		overrides = updateOverride(
-			overrides,
-			MODERN_AUTHOR_CONTENT_TYPE,
-			hasComments ? [authorPath] : [],
-		);
-		root['Override'] = overrides;
-		data['Types'] = root;
-		init.zip.file('[Content_Types].xml', init.xmlBuilder.build(data));
-	}
+	await updateContentTypes(
+		init,
+		[...activeCommentPaths, ...keptCommentPaths],
+		hasComments ? [authorPath] : [],
+	);
 	return hasComments ? { authorPartPath: authorPath, authorRelationshipId: relationshipId } : {};
 }

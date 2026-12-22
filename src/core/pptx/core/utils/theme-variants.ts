@@ -11,6 +11,7 @@
  * @module utils/theme-variants
  */
 import { readPartText } from '../core/runtime/load-part-reader';
+import { readOptionalPartText } from '../core/runtime/refused-parts';
 import type JSZip from 'jszip';
 
 import type {
@@ -52,13 +53,19 @@ function resolveTarget(sourceDir: string, target: string): string {
 	return parts.join('/');
 }
 
+/** Called with a part that cannot be read; the variants then go without it. */
+type RefusedPart = (path: string) => void;
+
 async function readXml(
 	zip: JSZip,
 	parse: (xml: string) => XmlObject,
 	path: string,
+	refused?: RefusedPart,
 ): Promise<XmlObject | undefined> {
 	// Through the load's part cache: the VBA check reads the root relationships too.
-	const text = await readPartText(zip, path);
+	const text = await (path === '_rels/.rels'
+		? readPartText(zip, path)
+		: readOptionalPartText(zip, path, refused));
 	return text === undefined ? undefined : parse(text);
 }
 
@@ -67,8 +74,9 @@ async function relationships(
 	parse: (xml: string) => XmlObject,
 	relsPath: string,
 	sourceDir: string,
+	refused?: RefusedPart,
 ): Promise<{ id: string; type: string; target: string }[]> {
-	const xml = await readXml(zip, parse, relsPath);
+	const xml = await readXml(zip, parse, relsPath, refused);
 	const root = xml?.['Relationships'] as XmlObject | undefined;
 	return asArray(root?.['Relationship'] as XmlObject | XmlObject[] | undefined).map((rel) => ({
 		id: String(rel['@_Id'] ?? ''),
@@ -144,13 +152,14 @@ export async function loadThemeVariants(
 	zip: JSZip,
 	parse: (xml: string) => XmlObject,
 	deckSlideWidthEmu?: number,
+	refused?: RefusedPart,
 ): Promise<PptxThemeVariant[]> {
 	const rootRels = await relationships(zip, parse, '_rels/.rels', '');
 	const managerPath = rootRels.find((rel) => rel.type === THEME_VARIANTS_REL)?.target;
 	if (!managerPath) {
 		return [];
 	}
-	const manager = await readXml(zip, parse, managerPath);
+	const manager = await readXml(zip, parse, managerPath, refused);
 	const list = (manager?.['t:themeVariantManager'] as XmlObject | undefined)?.[
 		't:themeVariantLst'
 	] as XmlObject | undefined;
@@ -163,6 +172,7 @@ export async function loadThemeVariants(
 		parse,
 		`${dirname(managerPath)}/_rels/${managerPath.slice(managerPath.lastIndexOf('/') + 1)}.rels`,
 		dirname(managerPath),
+		refused,
 	);
 	const widths = entries.map((entry) => Number(entry['@_cx']));
 	const width =
@@ -180,7 +190,14 @@ export async function loadThemeVariants(
 		if (!id || seen.has(id) || !themeManager) {
 			continue;
 		}
-		const variant = await readVariant(zip, parse, themeManager, id, String(entry['@_name'] ?? ''));
+		const variant = await readVariant(
+			zip,
+			parse,
+			themeManager,
+			id,
+			String(entry['@_name'] ?? ''),
+			refused,
+		);
 		if (variant) {
 			seen.add(id);
 			variants.push(variant);
@@ -195,6 +212,7 @@ async function readVariant(
 	themeManagerPath: string,
 	id: string,
 	name: string,
+	refused?: RefusedPart,
 ): Promise<PptxThemeVariant | undefined> {
 	const themeDir = dirname(themeManagerPath);
 	const managerRels = await relationships(
@@ -202,11 +220,12 @@ async function readVariant(
 		parse,
 		`${themeDir}/_rels/${themeManagerPath.slice(themeManagerPath.lastIndexOf('/') + 1)}.rels`,
 		themeDir,
+		refused,
 	);
 	const themePath =
 		managerRels.find((rel) => rel.type.endsWith('/relationships/theme'))?.target ??
 		`${themeDir}/theme1.xml`;
-	const themeText = await zip.file(themePath)?.async('string');
+	const themeText = await readOptionalPartText(zip, themePath, refused);
 	if (themeText === undefined) {
 		return undefined;
 	}
@@ -219,7 +238,7 @@ async function readVariant(
 	}
 	const formatSchemeXml = formatSchemeText(themeText);
 	const masterPath = `${dirname(themeDir)}/slideMasters/slideMaster1.xml`;
-	const master = await readXml(zip, parse, masterPath);
+	const master = await readXml(zip, parse, masterPath, refused);
 	const bgRef = (
 		(master?.['p:sldMaster'] as XmlObject | undefined)?.['p:cSld'] as XmlObject | undefined
 	)?.['p:bg'] as XmlObject | undefined;

@@ -75,6 +75,7 @@ import type { ChartDataBaseline } from './chart-data-baseline';
 import { ParsedPartCache } from './parsed-part-cache';
 import type { ChartDataSheets } from '../../utils/chart-workbook-sheets';
 import { LoadPartReader, readPartText, readPartXml } from './load-part-reader';
+import { readOptionalPartText, refusedPartWarning } from './refused-parts';
 import { TemplateElementBaselineTracker } from './template-element-baselines';
 
 import { alternateContentBlocks } from './package-save-copy';
@@ -119,6 +120,17 @@ export class PptxHandlerRuntime {
 	/** The text of a package part, shared within a load. */
 	protected readPartText(path: string, any = false): Promise<string | undefined> {
 		return readPartText(this.zip, path, any);
+	}
+
+	/** Whether the load refused an optional part, which a save then has to keep. */
+	protected hasRefusedParts = false;
+
+	/** The same for a part that the deck can do without: one that is refused only gives a warning. */
+	protected readOptionalPartText(path: string, slideId?: string): Promise<string | undefined> {
+		return readOptionalPartText(this.zip, path, (refused) => {
+			this.hasRefusedParts = true;
+			this.compatibilityService.reportWarning(refusedPartWarning(refused, 'load', slideId));
+		});
 	}
 
 	/** A parsed package part; relationship parts are parsed once per load. */

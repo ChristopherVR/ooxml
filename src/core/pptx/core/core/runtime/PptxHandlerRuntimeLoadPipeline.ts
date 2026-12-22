@@ -29,6 +29,7 @@ import {
 import { enrichEmptyPlaceholderPrompts } from './layout-switch-placeholder-prompts';
 import type { LoadPartReader } from './load-part-reader';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeLoadSession';
+import { refusedPartWarning } from './refused-parts';
 import { resolveTemplateImages } from './resolve-template-images';
 import { recordSlideFingerprints } from './slide-fingerprint';
 import { stampPackageFingerprint } from '../../utils/package-fingerprint';
@@ -122,6 +123,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				this.zip,
 				(xml) => this.parser.parse(xml) as XmlObject,
 				this.rawSlideWidthEmu,
+				(path) => this.compatibilityService.reportWarning(refusedPartWarning(path, 'load')),
 			),
 			// Tags are found by reading every relationships part of the package, which grows with the
 			// deck, and nothing draws them, so a load of selected slides leaves them out.
