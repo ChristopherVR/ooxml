@@ -63,11 +63,12 @@ export function masterPartBackgroundEdited(
 	runtime: object,
 	part: { path: string; backgroundColor?: string | undefined },
 ): boolean {
-	if (part.backgroundColor === undefined) {
-		return false;
-	}
+	// A colour written by an earlier save has to go again, also when the part had none.
 	if (authoredByRuntime.get(runtime)?.has(part.path)) {
 		return true;
+	}
+	if (part.backgroundColor === undefined) {
+		return false;
 	}
 	const loaded = masterPartLoadedBackground(runtime, part.path);
 	return loaded === undefined || loaded !== backgroundKey(part.backgroundColor);
@@ -94,7 +95,12 @@ export function writeMasterPartBackground(
 ): void {
 	const loaded = masterPartLoadedBackground(runtime, part.path);
 	const authored = authoredByRuntime.get(runtime);
-	if (loaded !== undefined && loaded === backgroundKey(part.backgroundColor)) {
+	// A part made in this session has no loaded colour; there, no colour is how it began.
+	const original =
+		loaded === undefined
+			? part.backgroundColor === undefined
+			: loaded === backgroundKey(part.backgroundColor);
+	if (original) {
 		if (!authored?.has(part.path)) return;
 		const background = authored.get(part.path);
 		authored.delete(part.path);

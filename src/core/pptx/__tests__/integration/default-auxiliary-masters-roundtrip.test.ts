@@ -28,6 +28,27 @@ async function blankDeck() {
 
 describe('default notes and handout masters', () => {
 	it.each([
+		['notesMaster', createDefaultNotesMaster],
+		['handoutMaster', createDefaultHandoutMaster],
+	] as const)('takes an undone background of a %s out of the file again', async (kind, create) => {
+		const { handler, data } = await blankDeck();
+		const master = create({
+			notesWidthEmu: data.notesWidthEmu,
+			notesHeightEmu: data.notesHeightEmu,
+			now,
+		});
+		const path = `ppt/${kind}s/${kind}1.xml`;
+		const save = async (backgroundColor: string | undefined) => {
+			const bytes = await handler.save(data.slides, { [kind]: { ...master, backgroundColor } });
+			const xml = await (await JSZip.loadAsync(bytes)).file(path)!.async('string');
+			return /<p:bg>[\s\S]*<\/p:bg>/u.exec(xml)?.[0];
+		};
+		const before = await save(master.backgroundColor);
+		expect(await save('#DDEEFF')).toContain('DDEEFF');
+		expect(await save(master.backgroundColor)).toBe(before);
+	});
+
+	it.each([
 		['notesMaster', createDefaultNotesMaster, 6],
 		['handoutMaster', createDefaultHandoutMaster, 4],
 	] as const)(
