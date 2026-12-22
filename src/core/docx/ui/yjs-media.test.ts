@@ -73,3 +73,15 @@ it('shares the original bytes of local models and embedded Office packages with 
 		}),
 	).toThrow('Unsupported shared media part.');
 });
+
+it.each([
+	['image/x-emf', 'emf'],
+	['image/x-wmf', 'wmf'],
+	['image/tiff', 'tiff'],
+])('names and shares a %s picture', (contentType, extension) => {
+	const media = new WordYjsMedia(must(pair()[0]));
+	const name = media.partName(contentType);
+	expect(name.endsWith(`.${extension}`)).toBe(true);
+	media.publish(name, { bytes: Uint8Array.of(1, 2), contentType });
+	expect(media.get(name)).toEqual({ bytes: Uint8Array.of(1, 2), contentType });
+});

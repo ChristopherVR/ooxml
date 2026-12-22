@@ -210,7 +210,9 @@ export function routeRibbonAction(
 		action.type === 'headerFooterEdit' ||
 		(action.type === 'headerFooter' && action.design && action.design !== 'blank')
 	)
-		void import('./insert-parts-open').then((m) => m.insertPartsAction(core, action, opener));
+		void import('./insert-parts-open')
+			.then((m) => m.insertPartsAction(core, action, opener))
+			.catch((error: unknown) => core.host.reportError(error));
 	else if (action.type === 'pageNumber' || action.type === 'headerFooter') {
 		const done =
 			action.type === 'pageNumber'

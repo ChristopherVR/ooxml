@@ -17,12 +17,21 @@ const relationship = (id: string, type: string, target: string, external = false
 const relationships = (...items: string[]) =>
 	`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${items.join('')}</Relationships>`;
 
-async function opened(body: string) {
+interface Extra {
+	files?: Record<string, string | Uint8Array>;
+	relationships?: string[];
+	/** The body of a second entry of the same name, gallery and category. */
+	second?: string;
+	index?: number;
+}
+async function opened(body: string, extra: Extra = {}) {
+	const part = (content: string) =>
+		`<w:docPart><w:docPartPr><w:name w:val="Entry"/><w:category><w:name w:val="General"/><w:gallery w:val="docParts"/></w:category></w:docPartPr><w:docPartBody>${content}</w:docPartBody></w:docPart>`;
 	const zip = new JSZip();
 	const type = 'application/vnd.openxmlformats-officedocument.wordprocessingml';
 	zip.file(
 		'[Content_Types].xml',
-		`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="${type}.document.main+xml"/></Types>`,
+		`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="emf" ContentType="image/x-emf"/><Default Extension="jpg" ContentType="image/jpg"/><Override PartName="/word/document.xml" ContentType="${type}.document.main+xml"/></Types>`,
 	);
 	zip.file(
 		'_rels/.rels',
@@ -38,7 +47,7 @@ async function opened(body: string) {
 	);
 	zip.file(
 		'word/glossary/document.xml',
-		`<w:glossaryDocument ${spaces}><w:docParts><w:docPart><w:docPartPr><w:name w:val="Entry"/><w:category><w:name w:val="General"/><w:gallery w:val="docParts"/></w:category></w:docPartPr><w:docPartBody>${body}</w:docPartBody></w:docPart></w:docParts></w:glossaryDocument>`,
+		`<w:glossaryDocument ${spaces}><w:docParts>${part(body)}${extra.second === undefined ? '' : part(extra.second)}</w:docParts></w:glossaryDocument>`,
 	);
 	zip.file(
 		'word/glossary/_rels/document.xml.rels',
@@ -49,6 +58,7 @@ async function opened(body: string) {
 			relationship('rId4', 'image', 'media/missing.png'),
 			relationship('rId5', 'footnotes', 'footnotes.xml'),
 			relationship('rId6', 'comments', 'comments.xml'),
+			...(extra.relationships ?? []),
 		),
 	);
 	zip.file('word/glossary/media/image1.png', PNG);
@@ -64,8 +74,9 @@ async function opened(body: string) {
 		'word/glossary/comments.xml',
 		`<w:comments ${spaces}><w:comment w:id="0" w:author="Ann">${p(run('why?'))}</w:comment></w:comments>`,
 	);
+	for (const [path, data] of Object.entries(extra.files ?? {})) zip.file(path, data);
 	const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
-	const entry = must(model.glossary?.[0]);
+	const entry = must(model.glossary?.[extra.index ?? 0]);
 	return { entry, content: must(await readGlossaryEntryContent(model, entry)) };
 }
 const placement = (more: Partial<GlossaryPlacement> = {}): GlossaryPlacement => {
@@ -104,6 +115,60 @@ describe('the parts of a building block', () => {
 		);
 		expect(placed.comments).toMatchObject([{ author: 'Ann', text: 'why?' }]);
 		expect(runs.find((each) => each.text === 'said')!.commentIds).toEqual([placed.comments[0]!.id]);
+	});
+
+	it.each([
+		['image9.emf', 'image/x-emf'],
+		['image9.jpg', 'image/jpeg'],
+	])('bring the picture %s as %s', async (name, contentType) => {
+		const { content } = await opened(p(picture('rId9')), {
+			files: { [`word/glossary/media/${name}`]: PNG },
+			relationships: [relationship('rId9', 'image', `media/${name}`)],
+		});
+		const types: string[] = [];
+		const newPartName = (type: string) => `word/media/own.${types.push(type)}`;
+		const { media, partial } = content.place(placement({ newPartName }));
+		expect(partial).toBe(false);
+		expect(types).toEqual([contentType]);
+		expect(media).toMatchObject([{ contentType }]);
+	});
+
+	it('leave an empty picture part behind', async () => {
+		const { content } = await opened(p(run('text') + picture('rId9')), {
+			files: { 'word/glossary/media/empty.png': new Uint8Array() },
+			relationships: [relationship('rId9', 'image', 'media/empty.png')],
+		});
+		expect(content.place(placement())).toMatchObject({ partial: true, media: [] });
+	});
+
+	it('are those of the second of two entries that share a name', async () => {
+		const { content } = await opened(p(run('first') + NOTE), {
+			second: p(run('second') + NOTE),
+			index: 1,
+		});
+		expect((content.place(placement()).blocks[0] as Paragraph).runs[0]!.text).toBe('second');
+	});
+
+	it('bring the levels of its list, once for all its paragraphs', async () => {
+		const item = `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="5"/></w:numPr></w:pPr>${run('item')}</w:p>`;
+		const { entry, content } = await opened(item + item, {
+			files: {
+				'word/glossary/numbering.xml': `<w:numbering ${spaces}><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:start w:val="4"/><w:numFmt w:val="lowerRoman"/><w:lvlText w:val="%1)"/></w:lvl></w:abstractNum><w:num w:numId="5"><w:abstractNumId w:val="1"/></w:num></w:numbering>`,
+			},
+			relationships: [relationship('rId9', 'numbering', 'numbering.xml')],
+		});
+		expect(entry.partial).toBe(true);
+		const added: unknown[] = [];
+		const placed = content.place(placement({ newList: (levels) => 40 + added.push(levels) }));
+		expect(placed.partial).toBe(false);
+		expect(added).toMatchObject([[{ level: 0, start: 4, numFmt: 'lowerRoman', lvlText: '%1)' }]]);
+		expect(placed.blocks).toMatchObject([
+			{ numbering: { numId: 41, level: 0 } },
+			{ numbering: { numId: 41, level: 0 } },
+		]);
+		const without = content.place(placement());
+		expect(without.partial).toBe(true);
+		expect(without.blocks[0]).not.toHaveProperty('numbering');
 	});
 
 	it('get new ids in each copy', async () => {

@@ -1,8 +1,10 @@
 // Inserting a building block whole: the pictures, links, notes and comments its part of the file
 // keeps beside it get places of their own in this document. Loaded for an entry that has any.
 import {
+	createListDefinition,
 	readGlossaryEntryContent,
 	type DocumentModel,
+	type GlossaryCopyOptions,
 	type GlossaryEntry,
 	type GlossaryEntryContent,
 	type PendingMediaPart,
@@ -24,6 +26,8 @@ import { nextNoteId } from './note-commands';
 export interface GlossaryPartsHost {
 	model(): DocumentModel;
 	loadedModel?(): DocumentModel | undefined;
+	/** The model the editor saves, which takes new lists; `model` can be a copy of it. */
+	liveModel(): DocumentModel;
 	/** The body's editor: a header, footer or note has neither notes nor comments. */
 	bodyView?(): EditorView | undefined;
 	recordsChanges?(): boolean;
@@ -48,6 +52,7 @@ export function placeEntry(
 	host: GlossaryPartsHost,
 	content: GlossaryEntryContent,
 	prefix: string,
+	options: GlossaryCopyOptions,
 ): PlacedGlossaryEntry {
 	const { state } = view;
 	const model = host.model();
@@ -66,7 +71,19 @@ export function placeEntry(
 	const takesComments =
 		inBody && !shared && !host.recordsChanges?.() && commentThreadsFromDoc(state.doc) !== undefined;
 	return content.place({
+		...options,
 		prefix,
+		newList(levels) {
+			const live = host.liveModel();
+			try {
+				const created = createListDefinition(live.numberingCatalog, levels);
+				live.numberingCatalog = created.catalog;
+				return created.numId;
+			} catch {
+				// A definition the model would reject leaves plain paragraphs, never a broken list.
+				return undefined;
+			}
+		},
 		newPartName: host.newMediaPartName,
 		newNoteId: inBody
 			? (kind) => {

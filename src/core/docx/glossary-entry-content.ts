@@ -6,7 +6,6 @@
 import { relationshipsPartFor } from '../opc/relationships';
 import { declaredEntrySize, openZip } from '../opc/zip-limits';
 import { parseBlocksFromContainer } from './block-parser';
-import { mapStoryBlocks } from './cell-blocks';
 import { parseComments } from './comments';
 import { writable } from './content-controls/clean-copy';
 import type { DrawingContext } from './drawing';
@@ -16,11 +15,13 @@ import {
 	partKey,
 	type GlossaryEntry,
 } from './glossary-document';
+import { GlossaryCopy, withLink, type GlossaryCopyOptions } from './glossary-copy';
 import { isWordNavigableHref } from './hyperlink';
 import type { InlineImage } from './inline-model';
-import { mapMergeTextBoxes } from './mail-merge/text-boxes';
-import type { Block, Comment, DocumentModel, Note, Paragraph, TextRun } from './model';
+import type { Block, Comment, DocumentModel, Note, TextRun } from './model';
 import { parseNotesPart } from './notes';
+import type { NumberingCatalog, NumberingLevelDefinition } from './numbering-model';
+import { parseNumberingCatalog, resolveNumberingLevel } from './numbering-parse';
 import {
 	contentTypeForPart,
 	parseContentTypes,
@@ -35,10 +36,13 @@ import { children, first, getR, named, parseXml, REL_NS, type XmlElement } from 
 type NoteKind = 'footnote' | 'endnote';
 const PICTURE_NS = 'http://schemas.openxmlformats.org/drawingml/2006/picture';
 /** Pictures the document takes as they are; an SVG comes with one of these as its fallback. */
-const PICTURE_TYPES = /^image\/(?:png|jpe?g|gif|bmp|tiff|x-emf|x-wmf)$/i;
+const PICTURE_TYPES = /^image\/(?:png|jpeg|gif|bmp|tiff|x-emf|x-wmf)$/;
+/** A content type as the editor's own pictures have it. */
+const pictureType = (type: string): string =>
+	type.toLowerCase().replace(/^image\/jpg$/, 'image/jpeg');
 
 /** What the document gives a copy of an entry. */
-export interface GlossaryPlacement {
+export interface GlossaryPlacement extends GlossaryCopyOptions {
 	/** Begins the id of every block of the copy. */
 	prefix: string;
 	/** The part a picture of this type is kept in. */
@@ -47,6 +51,8 @@ export interface GlossaryPlacement {
 	newNoteId?: ((kind: NoteKind) => string) | undefined;
 	/** A comment id in no use yet; undefined where the copy cannot have comments. */
 	newCommentId?: (() => string) | undefined;
+	/** Adds a list with these levels to the document; undefined where it cannot have it. */
+	newList?: ((levels: NumberingLevelDefinition[]) => number | undefined) | undefined;
 }
 
 /** A copy of an entry, ready for the document, with what goes beside its blocks. */
@@ -133,7 +139,14 @@ export async function readGlossaryEntry(
 	const xml = await text(partName);
 	const parts = xml && first(parseXml(xml).documentElement, 'docParts');
 	const key = glossaryEntryKey(entry);
-	const part = parts && children(parts, 'docPart').find((each) => partKey(each) === key);
+	// Word's own files can hold two entries of one name, gallery and category: the second is the second.
+	const alike = (loaded.glossary ?? []).filter((each) => glossaryEntryKey(each) === key);
+	const same = JSON.stringify(entry.blocks);
+	const nth = alike.includes(entry)
+		? alike.indexOf(entry)
+		: alike.findIndex(({ blocks }) => JSON.stringify(blocks) === same);
+	const part =
+		parts && children(parts, 'docPart').filter((each) => partKey(each) === key)[Math.max(0, nth)];
 	const body = part && first(part, 'docPartBody');
 	if (!body) return undefined;
 
@@ -147,7 +160,7 @@ export async function readGlossaryEntry(
 				if (type.endsWith('/hyperlink')) return mode === 'External' && isWordNavigableHref(target);
 				if (!type.endsWith('/image') || mode === 'External') return false;
 				const path = resolveInternalTarget(target);
-				return mediaParts.has(path) && PICTURE_TYPES.test(typeOf(path));
+				return mediaParts.has(path) && PICTURE_TYPES.test(pictureType(typeOf(path)));
 			}),
 		);
 	const bytes = new Map<string, Uint8Array>();
@@ -155,7 +168,10 @@ export async function readGlossaryEntry(
 		for (const element of elementsIn(container)) {
 			const rel = rels.get(pictureId(element) ?? '');
 			const path = rel?.type.endsWith('/image') && resolveInternalTarget(rel.target);
-			if (path && !bytes.has(path)) bytes.set(path, await zip.file(path)!.async('uint8array'));
+			if (!path || bytes.has(path)) continue;
+			const data = await zip.file(path)!.async('uint8array');
+			// An empty part is no picture.
+			if (data.length) bytes.set(path, data);
 		}
 	};
 	const parse = ({ container, rels }: Story, prefix: string): Block[] => {
@@ -209,18 +225,52 @@ export async function readGlossaryEntry(
 	const threads = commentsXml
 		? parseComments(commentsXml, await text(related('commentsExtended')))
 		: [];
-	const blocks = parse(story, '');
-	return { place: (placement) => place(blocks, notes, threads, bytes, left, placement) };
+	const numberingXml = await text(related('numbering'));
+	const source: EntrySource = {
+		blocks: parse(story, ''),
+		notes,
+		threads,
+		bytes,
+		left,
+		...(numberingXml && { lists: parseNumberingCatalog(numberingXml) }),
+	};
+	return { place: (placement) => place(source, placement) };
 }
 
+/** An entry as its part of the file holds it. */
+interface EntrySource {
+	blocks: Block[];
+	notes: Readonly<Record<NoteKind, ReadonlyMap<string, Note>>>;
+	threads: readonly Comment[];
+	bytes: ReadonlyMap<string, Uint8Array>;
+	/** It names something that is not read. */
+	left: boolean;
+	lists?: NumberingCatalog;
+}
+
+/** The levels of the glossary's list `numId`, for one of the document's; undefined without any. */
+function levelsOf(lists: NumberingCatalog, numId: number): NumberingLevelDefinition[] | undefined {
+	const levels = Array.from({ length: 9 }, (_, level) =>
+		resolveNumberingLevel(lists, String(numId), level),
+	).flatMap((level) => {
+		if (!level) return [];
+		// The styles of the document keep their own lists, and a picture bullet shows its character.
+		const { paragraphStyleId: _style, pictureBulletId: _bullet, ...own } = level;
+		return [own];
+	});
+	return levels.length ? levels : undefined;
+}
+
+const usesPictureBullet = (lists: NumberingCatalog, numId: number): boolean =>
+	Array.from({ length: 9 }, (_, level) => level).some(
+		(level) => resolveNumberingLevel(lists, String(numId), level)?.pictureBulletId !== undefined,
+	);
+
 function place(
-	source: Block[],
-	notes: Readonly<Record<NoteKind, ReadonlyMap<string, Note>>>,
-	threads: readonly Comment[],
-	bytes: ReadonlyMap<string, Uint8Array>,
-	left: boolean,
-	{ prefix, newPartName, newNoteId, newCommentId }: GlossaryPlacement,
+	{ blocks, notes, threads, bytes, left, lists }: EntrySource,
+	placement: GlossaryPlacement,
 ): PlacedGlossaryEntry {
+	const { prefix, newPartName, newNoteId, newCommentId, newList } = placement;
 	const placed: PlacedGlossaryEntry = {
 		blocks: [],
 		footnotes: [],
@@ -232,8 +282,15 @@ function place(
 	const partNames = new Map<string, string>();
 	const commentIds = new Map<string, string>();
 	const noted = new Set<string>();
-	let next = 0;
-	const id = () => `${prefix}${next++}`;
+	const numIds = new Map<number, number | undefined>();
+	const copy = new GlossaryCopy(prefix, placement, (numId) => {
+		if (!numIds.has(numId)) {
+			const levels = lists && levelsOf(lists, numId);
+			if (levels && usesPictureBullet(lists, numId)) placed.partial = true;
+			numIds.set(numId, levels && newList?.(levels));
+		}
+		return numIds.get(numId);
+	});
 
 	const commentId = (old: string): string | undefined => {
 		const thread = threads.find((comment) => comment.id === old);
@@ -289,39 +346,36 @@ function place(
 			shape = withoutPictures(shape);
 			placed.partial = true;
 		}
-		const copy = { ...rest, ...(shape && { shape }), relId: '' };
-		if (!partName) return { ...copy, partName: '' };
+		const contentType = pictureType(image.contentType);
+		const drawing = { ...rest, contentType, ...(shape && { shape }), relId: '' };
+		if (!partName) return { ...drawing, partName: '' };
 		const data = bytes.get(partName);
 		if (!data) return undefined;
 		let name = partNames.get(partName);
 		if (name === undefined) {
-			name = newPartName(image.contentType);
+			name = newPartName(contentType);
 			partNames.set(partName, name);
-			placed.media.push({ partName: name, bytes: data, contentType: image.contentType });
+			placed.media.push({ partName: name, bytes: data, contentType });
 		}
-		return { ...copy, partName: name };
+		return { ...drawing, partName: name };
 	};
 
-	const placeRun = (run: TextRun, inBody: boolean): TextRun[] => {
+	const placeRun = (run: TextRun, inBody: boolean): TextRun | undefined => {
 		const { commentIds: held, image, link, noteReference, ...rest } = run;
 		const comments = inBody ? held?.flatMap((old) => commentId(old) ?? []) : undefined;
 		if (held && !comments?.length) {
 			placed.partial = true;
 			// The edge of a comment is nothing without it.
-			if (Object.keys(run).length === 2 && !run.text) return [];
+			if (Object.keys(run).length === 2 && !run.text) return undefined;
 		}
-		const copy: TextRun = { ...rest, ...(comments?.length && { commentIds: comments }) };
-		if (link) {
-			const { relationshipId: _unread, ...target } = link;
-			if (Object.keys(target).length) copy.link = target;
-		}
+		const made = withLink({ ...rest, ...(comments?.length && { commentIds: comments }) }, link);
 		if (image) {
 			const own = placeImage(image);
 			if (!own) {
 				placed.partial = true;
-				return [];
+				return undefined;
 			}
-			copy.image = own;
+			made.image = own;
 		}
 		if (noteReference) {
 			const { kind, id: old } = noteReference;
@@ -329,25 +383,17 @@ function place(
 			// A note has one reference, and none in another note.
 			if (!inBody || !note || !newNoteId || noted.has(`${kind} ${old}`)) {
 				placed.partial = true;
-				return [];
+				return undefined;
 			}
 			noted.add(`${kind} ${old}`);
 			const own = newNoteId(kind);
-			placed[`${kind}s`].push({ id: own, blocks: placeBlocks(note.blocks, false) });
-			copy.noteReference = { ...noteReference, id: own };
+			placed[`${kind}s`].push({ id: own, blocks: copy.story(note.blocks, placeRun) });
+			made.noteReference = { ...noteReference, id: own };
 		}
-		return [copy];
+		return made;
 	};
-	const placeParagraph = (paragraph: Paragraph, inBody: boolean): Paragraph => {
-		const runs = paragraph.runs.flatMap((run) => placeRun(run, inBody));
-		return mapMergeTextBoxes(
-			{ ...paragraph, id: id(), runs: runs.length ? runs : [{ text: '' }] },
-			(inner) => placeBlocks(inner, false),
-		);
-	};
-	const placeBlocks = (list: Block[], inBody: boolean): Block[] =>
-		mapStoryBlocks(list, (paragraph) => placeParagraph(paragraph, inBody), id);
 
-	placed.blocks = placeBlocks(structuredClone(source), true);
+	placed.blocks = copy.blocks(structuredClone(blocks), placeRun);
+	placed.partial ||= copy.partial;
 	return placed;
 }

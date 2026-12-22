@@ -257,9 +257,11 @@ says why not, as it does while Track Changes is on. An entry of the document's g
 that has pictures, links, notes or comments (`partial` on the entry) is read again from the package
 when it is inserted (`readGlossaryEntryContent`, loaded on demand), with the glossary's own
 relationships and parts. Its embedded pictures get parts of their own, its links their targets, and
-its notes and comments new ids, all in the undo step that inserts the text. Linked pictures, objects,
+its notes and comments new ids, and its lists become new lists with the same levels, all in the undo step that inserts the text. Linked pictures, objects,
 charts, pictures inside groups and links the editor would not follow stay behind; so do notes in a
-header, footer or note, and comments there, in a shared document and while Track Changes is on. A
+header, footer or note, and comments there, in a shared document and while Track Changes is on. Every
+copy gets field ids of its own and loses editing exceptions and bookmarks whose name is in use, and a
+field that reaches outside the document (`fieldFromOutside`) leaves only its result, as in a paste. A
 notice says so whenever something was left out, from the control and from Quick Parts. Around a cell, the entry's tables
 are saved among its paragraphs; in a cell of a merged or nested table, a control takes one paragraph
 only, and a message says that the rows cannot change.

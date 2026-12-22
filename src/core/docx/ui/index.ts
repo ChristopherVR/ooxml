@@ -23,6 +23,7 @@ export * from './yjs-presence';
 export * from './defined';
 export * from './dirty-state';
 export * from './field-atomic';
+export { pastedFieldSlice } from './field-clipboard';
 export * from './field-guard';
 export * from './table-structure-guard';
 export * from '../table-grid';

@@ -4,7 +4,7 @@ import type { EditorView } from 'prosemirror-view';
 
 /** Said of an inserted building block when something of it could not be brought along. */
 export const PARTIAL_ENTRY =
-	'Part of the building block was left out, such as a linked picture, an object or a comment.';
+	'Part of the building block was left out, such as a list, a linked picture, an object or a comment.';
 
 const SHOWN_MS = 5000;
 const STYLE =

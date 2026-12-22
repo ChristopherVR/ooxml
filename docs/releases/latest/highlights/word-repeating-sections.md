@@ -14,7 +14,8 @@ when the data could not follow.
 Insert > Content control also offers Repeating section, around the selected paragraphs or table
 rows, Picture, whose picture is chosen by clicking it, and Building block gallery, which offers the
 document's Quick Parts as text and tables. Controls in a line of text can be
-nested in one another. Items cannot be added or deleted while Track Changes is on, since Word keeps
-no record of such a change, or in a table cell that also holds another table.
+nested in one another. An item added or deleted while Track Changes is on is not
+recorded as a change, and a notice says so. Items cannot be added or deleted where every change must be
+recorded, or in a table cell that also holds another table.
 
 Learn more: [Content controls](../../../docx/dev/content-controls.md)

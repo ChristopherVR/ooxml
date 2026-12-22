@@ -12,11 +12,14 @@ const extensions: Record<string, string> = {
 	'image/gif': 'gif',
 	'image/bmp': 'bmp',
 	'image/svg+xml': 'svg',
+	'image/tiff': 'tiff',
+	'image/x-emf': 'emf',
+	'image/x-wmf': 'wmf',
 };
 
 function supportedMediaPart(name: string, contentType: string): boolean {
 	if (Object.hasOwn(extensions, contentType))
-		return /^word\/media\/[^/\\]+\.(png|jpeg|jpg|gif|bmp|svg)$/.test(name);
+		return /^word\/media\/[^/\\]+\.(png|jpeg|jpg|gif|bmp|svg|tiff|emf|wmf)$/.test(name);
 	if (contentType === GLB_PART_CONTENT_TYPE) return /^word\/media\/[^/\\]+\.glb$/.test(name);
 	const extension = /^word\/embeddings\/[^/\\]+\.(docx|xlsx|pptx)$/.exec(name)?.[1];
 	return !!extension && embeddableOfficePackageFormat(extension)?.mime === contentType;

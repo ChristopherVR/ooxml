@@ -2,7 +2,6 @@
 // list of what its gallery and category hold, and the chosen entry put in the control as one undo
 // step. Loaded on first use.
 import {
-	glossaryBlocksCopy,
 	type ContentControl,
 	type DocumentModel,
 	type GlossaryEntry,
@@ -29,6 +28,7 @@ import { closeHistory } from 'prosemirror-history';
 import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { Selection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { copyListedEntry, entryCopyOptions, withoutOutsideFields } from './glossary-copy';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';
 import { PARTIAL_ENTRY, showProtectionNotice } from './protection-notice';
 import { schema } from './schema';
@@ -39,6 +39,8 @@ export interface GalleryControlHost {
 	/** Building blocks the host shares between documents. */
 	sharedGlossary(): readonly GlossaryEntry[];
 	recordsChanges(): boolean;
+	liveModel(): DocumentModel;
+	reportError(error: Error): void;
 	loadedModel?(): DocumentModel | undefined;
 	bodyView?(): EditorView | undefined;
 	newMediaPartName(contentType: string): string;
@@ -103,8 +105,11 @@ export async function chooseBuildingBlock(
 				}
 				host.tools.focusView(view);
 			};
-			if (entry.partial) void readWhole(host, entry).then(insert, () => insert());
-			else insert();
+			if (!entry.partial) return insert();
+			void readWhole(host, entry)
+				.catch(() => undefined)
+				.then(insert)
+				.catch(host.reportError);
 		},
 		() => {
 			host.tools.focusView(view);
@@ -264,16 +269,13 @@ function insertInControl(
 						];
 	const used = new Set(everyControlSpan(doc).map((other) => other.control.id));
 	const prefix = `bb${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}-${copies++}-`;
-	const placed = whole?.parts.placeEntry(view, host, whole.content, prefix);
-	const blocks = core.blocksInControls(
-		placed?.blocks ?? glossaryBlocksCopy(entry.blocks, prefix),
-		around,
-		inline,
-		used,
-	);
+	const options = entryCopyOptions(view, host.model(), inline);
+	const placed = whole?.parts.placeEntry(view, host, whole.content, prefix, options);
+	const copy = placed ?? copyListedEntry(entry, prefix, host.liveModel(), options);
+	const blocks = core.blocksInControls(copy.blocks, around, inline, used);
 	let content: Fragment;
 	try {
-		content = host.tools.modelToDoc({ ...host.model(), blocks }).content;
+		content = withoutOutsideFields(host.tools.modelToDoc({ ...host.model(), blocks }).content);
 	} catch {
 		// A shared entry another editor version wrote may not fit this schema; nothing is inserted.
 		return 'A content control cannot be inserted here.';
@@ -326,7 +328,5 @@ function insertInControl(
 	if (span.level === 'cell') tr.setMeta(RESTRUCTURE_TABLE_META, true);
 	view.dispatch(tr.setMeta(CONTROL_EDIT_META, true).scrollIntoView());
 	history?.stopCapturing();
-	return view.state.doc === doc
-		? 'Editing is restricted by document protection'
-		: (placed?.partial ?? entry.partial ?? false);
+	return view.state.doc === doc ? 'Editing is restricted by document protection' : copy.partial;
 }

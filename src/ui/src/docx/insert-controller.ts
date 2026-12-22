@@ -737,6 +737,8 @@ export class InsertController {
 		const { host } = this;
 		return {
 			model: () => host.currentModel?.() ?? host.model(),
+			liveModel: () => host.model(),
+			reportError: (error: Error) => host.reportError(error),
 			loadedModel: () => host.loadedModel?.(),
 			bodyView: () => host.bodyView?.(),
 			recordsChanges: () => host.recordsChanges?.() ?? false,

@@ -1,14 +1,16 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import {
+	copyGlossaryBlocks,
 	glossaryBlocksCopy,
 	glossaryBlocksWritable,
 	glossaryEntryKey,
 	glossaryPreview,
 	loadDocx,
 } from './index';
-import { createDocument } from './model';
+import { createDocument, type Block, type Paragraph } from './model';
 import { saveDocx } from './save';
+import { anchorsCurrent, paragraphAnchors } from './text-anchors';
 import { must } from './test-support/access';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -137,6 +139,51 @@ describe('glossary building blocks', () => {
 		// `c` is in the cell's paragraphs and in its blocks, as one paragraph.
 		expect(new Set(ids).size).toBe(5);
 		expect(blocks).toEqual(before);
+	});
+
+	it('copies nothing that names another place: lists, people, links by id, bookmarks in use', () => {
+		const field = { instr: ' PAGE ', simple: true };
+		const runs = [
+			{ text: '1', field, fieldInstanceId: 'gl0:f' },
+			{ text: 'link', link: { relationshipId: 'rId1', anchor: 'there' } },
+		];
+		const source: Paragraph = {
+			type: 'paragraph',
+			id: 'a',
+			runs,
+			numbering: { numId: 3, level: 0 },
+			permissions: [{ id: '1', group: 'everyone', from: 0, to: 1 }],
+			bookmarks: ['Taken', 'Free'],
+			bookmarkAnchors: paragraphAnchors(runs, [
+				{ name: 'Taken', edge: 'start', offset: 0 },
+				{ name: 'Free', edge: 'start', offset: 1 },
+				{ name: 'Free', edge: 'end', offset: 5 },
+			]),
+		};
+		const usedBookmarks = new Set(['taken']);
+		const { blocks, partial } = copyGlossaryBlocks([source], 'x', { usedBookmarks });
+		const copy = blocks[0] as Paragraph;
+		expect(partial).toBe(true);
+		expect(copy).not.toHaveProperty('permissions');
+		expect(copy).not.toHaveProperty('numbering');
+		expect(copy.bookmarks).toEqual(['Free']);
+		expect(copy.bookmarkAnchors!.anchors.map(({ name }) => name)).toEqual(['Free', 'Free']);
+		expect(anchorsCurrent(copy.runs, copy.bookmarkAnchors)).toBe(true);
+		expect(copy.runs[1]!.link).toEqual({ anchor: 'there' });
+		const [again] = glossaryBlocksCopy([source], 'y') as Paragraph[];
+		expect(again!.runs[0]!.fieldInstanceId).not.toBe(copy.runs[0]!.fieldInstanceId);
+		const kept = copyGlossaryBlocks([source], 'z', { keepLists: true });
+		expect(kept).toMatchObject({ partial: false, blocks: [{ numbering: { numId: 3 } }] });
+		expect(copyGlossaryBlocks([source], 't', { asText: true }).partial).toBe(false);
+	});
+
+	it('gives two copies of a field without an identity two', () => {
+		const field = { instr: ' PAGE ', simple: true };
+		const source = [{ type: 'paragraph' as const, id: 'a', runs: [{ text: '1', field }] }];
+		const [one, two] = ['x', 'y'].map((prefix) => glossaryBlocksCopy(source, prefix)[0]);
+		const idOf = (block: Block | undefined) => (block as Paragraph).runs[0]!.fieldInstanceId;
+		expect(idOf(one)).toBeDefined();
+		expect(idOf(one)).not.toBe(idOf(two));
 	});
 
 	it('keeps a glossary that Word wrote untouched and lists its entries', async () => {

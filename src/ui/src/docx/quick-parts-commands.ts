@@ -3,7 +3,6 @@ import {
 	documentPropertyChoice,
 	documentPropertyControl,
 	documentPropertyValue,
-	glossaryBlocksCopy,
 	type Block,
 	type DocumentModel,
 	type DocumentPropertyId,
@@ -13,9 +12,11 @@ import {
 import { everyControlSpan, insertBoundControl, limitedSlice } from 'ooxml-core/docx/ui';
 import { closeHistory } from 'prosemirror-history';
 import { Fragment, Slice } from 'prosemirror-model';
+import { Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { PARTIAL_ENTRY, showProtectionNotice } from './protection-notice';
 import { docToModel, modelToDoc } from './model-adapter';
+import { copyListedEntry, entryCopyOptions, withoutOutsideFields } from './glossary-copy';
 import type { GlossaryPartsHost } from './glossary-entry-parts';
 import type { EditorLocale } from './localization';
 import './locales/insert-parts-translations';
@@ -68,11 +69,13 @@ export function insertGlossaryEntry(
 ): boolean {
 	if (!view.editable || !entry.blocks.length) return false;
 	const prefix = `qp${Date.now().toString(36)}-${counter++}-`;
-	const placed = whole?.parts.placeEntry(view, whole.host, whole.content, prefix);
-	const blocks = placed?.blocks ?? glossaryBlocksCopy(entry.blocks, prefix);
+	const asText = entry.blocks.length === 1 && entry.blocks[0]!.type === 'paragraph';
+	const options = entryCopyOptions(view, model, asText);
+	const placed = whole?.parts.placeEntry(view, whole.host, whole.content, prefix, options);
+	const { blocks, partial } = placed ?? copyListedEntry(entry, prefix, model, options);
 	let content: Fragment;
 	try {
-		content = modelToDoc({ ...model, blocks }).content;
+		content = withoutOutsideFields(modelToDoc({ ...model, blocks }).content);
 	} catch {
 		// A shared entry another editor version wrote may not fit this schema; nothing is inserted.
 		return false;
@@ -85,7 +88,7 @@ export function insertGlossaryEntry(
 	const tr = closeHistory(view.state.tr.replaceSelection(slice));
 	if (placed) whole!.parts.addEntryParts(tr, whole!.host, placed);
 	view.dispatch(tr.scrollIntoView());
-	if (locale && (placed?.partial ?? entry.partial) && !view.state.doc.eq(doc))
+	if (locale && partial && !view.state.doc.eq(doc))
 		showProtectionNotice(view, translate(locale, PARTIAL_ENTRY));
 	return true;
 }
@@ -106,11 +109,17 @@ export async function insertWholeEntry(
 ): Promise<boolean> {
 	let whole: WholeEntry | undefined;
 	if (entry.partial) {
+		const { selection } = view.state;
 		const parts = await import('./glossary-entry-parts');
 		const content = await parts.entryContent(host, entry);
 		whole = content && { host, content, parts };
+		if (view.isDestroyed) return false;
+		// What the person selected meanwhile is not what they chose to replace: only its caret counts.
+		const now = view.state;
+		if (!now.selection.eq(selection))
+			view.dispatch(now.tr.setSelection(Selection.near(now.selection.$head)));
 	}
-	return !view.isDestroyed && insertGlossaryEntry(view, host.model(), entry, locale, whole);
+	return insertGlossaryEntry(view, host.model(), entry, locale, whole);
 }
 
 /** The selected content as model blocks (for saving it to a gallery), or undefined when it is empty. */

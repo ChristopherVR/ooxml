@@ -15,11 +15,18 @@ export const PICTURE_TYPES: Record<string, string> = {
 	'image/bmp': 'bmp',
 };
 
+/** Formats a building block of the document can bring, which are kept as they are. */
+const KEPT_TYPES: Record<string, string> = {
+	'image/tiff': 'tiff',
+	'image/x-emf': 'emf',
+	'image/x-wmf': 'wmf',
+};
+
 let pictureSerial = 0;
 
 /** A package part name for a newly inserted picture that cannot collide with existing media. */
 export function newPicturePartName(contentType: string): string {
-	const extension = PICTURE_TYPES[contentType] ?? 'png';
+	const extension = PICTURE_TYPES[contentType] ?? KEPT_TYPES[contentType] ?? 'png';
 	pictureSerial += 1;
 	return `word/media/dve-picture-${Date.now().toString(36)}-${pictureSerial}.${extension}`;
 }

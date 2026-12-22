@@ -16,6 +16,7 @@ import { translate, type LocalizationKey } from './localization';
 /** What a building block with pictures, notes or comments needs of the editor. */
 export const glossaryPartsHost = (core: EditorCore): GlossaryPartsHost => ({
 	model: () => core.model,
+	liveModel: () => core.model,
 	loadedModel: () => core.loaded?.model,
 	bodyView: () => core.view,
 	recordsChanges: () => core.recordsChanges(),

@@ -417,6 +417,35 @@ describe('a building block of a hostile file', () => {
 		expect(notice(editor)).toBeFalsy();
 	});
 
+	it.each([
+		['a simple field', `<w:fldSimple w:instr=" DDEAUTO app file ">${run('shown')}</w:fldSimple>`],
+		[
+			'a complex field',
+			`<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> INCLUDETEXT "x" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>${run('shown')}<w:r><w:fldChar w:fldCharType="end"/></w:r>`,
+		],
+	])('keeps only the result of %s that reaches outside the document', async (_name, field) => {
+		const editor = await open(p(gallery(run('Pick'))), evil(p(run('text') + field)));
+		caretIn(viewOf(editor), 'Pick');
+		await pick(editor, 'Evil');
+		await vi.waitFor(() => expect(viewOf(editor).state.doc.textContent).toContain('shown'));
+		expect((await saved(editor)).xml).not.toMatch(/DDEAUTO|INCLUDETEXT|fldChar|fldSimple/);
+	});
+
+	it('replaces only the caret when the selection changed while Quick Parts read the entry', async () => {
+		const link = `<w:hyperlink r:id="rId2">${run('link')}</w:hyperlink>`;
+		const editor = await open(p(run('Here stays')), evil(p(run('text') + link)));
+		const core = coreOf(editor);
+		const view = viewOf(editor);
+		caretIn(view, 'Here');
+		const { insertWholeEntry } = await import('./quick-parts-commands');
+		const { glossaryPartsHost } = await import('./insert-parts-host');
+		const entry = core.model.glossary![0]!;
+		const inserted = insertWholeEntry(view, glossaryPartsHost(core), entry, core.locale);
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 11)));
+		expect(await inserted).toBe(true);
+		expect(view.state.doc.textContent).toBe('Here staystextlink');
+	});
+
 	it('says nothing when the building block is inserted whole', async () => {
 		const link = `<w:hyperlink w:anchor="_top">${run('link')}</w:hyperlink>`;
 		const editor = await open(p(gallery(run('Pick'))), evil(p(run('text') + link)));

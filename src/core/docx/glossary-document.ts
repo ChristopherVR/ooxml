@@ -7,11 +7,10 @@
 // `glossary-entry-content.ts` reads them when the entry is inserted.
 import type JSZip from 'jszip';
 import type { Block, DocumentModel, Paragraph } from './model';
-import { mapStoryBlocks } from './cell-blocks';
 import { parseBlocksFromContainer } from './block-parser';
 import { declaredEntrySize } from '../opc/index';
 import { resolveInternalTarget, type Relationship } from './package-parts';
-import { children, first, getW, parseXml, type XmlElement } from './xml';
+import { children, first, getW, named, parseXml, type XmlElement } from './xml';
 
 export const GLOSSARY_RELATIONSHIP =
 	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/glossaryDocument';
@@ -31,7 +30,7 @@ export interface GlossaryEntry {
 	blocks: Block[];
 	/** Read from the file (and so already in the part); entries added in the editor lack it. */
 	loaded?: true;
-	/** Its part has pictures, link targets, notes or comments of it, which `blocks` or a copy lack. */
+	/** Its part has pictures, links, lists, notes or comments of it, which `blocks` or a copy lack. */
 	partial?: true;
 }
 
@@ -68,6 +67,7 @@ const namesOthers = (body: XmlElement): boolean =>
 	Array.from(body.getElementsByTagNameNS('*', '*')).some(
 		(element) =>
 			/^(footnote|endnote|comment)Reference$/.test(element.localName ?? '') ||
+			(named(element, 'numId') && getW(element, 'val') !== '0') ||
 			Array.from(element.attributes).some((attribute) =>
 				attribute.namespaceURI?.endsWith('/relationships'),
 			),
@@ -135,26 +135,5 @@ export function glossaryBlocksWritable(blocks: readonly Block[]): boolean {
 		paragraph.runs.every(
 			(run) => !run.image && !run.link && !run.noteReference && !run.commentIds?.length,
 		),
-	);
-}
-
-/**
- * `blocks` as an inserted copy: every paragraph and table has a new id, so none repeats one in use.
- * Notes and comments are left out: their ids name those of the glossary's own parts, and the
- * document's note or comment with that id is another one.
- */
-export function glossaryBlocksCopy(blocks: readonly Block[], prefix: string): Block[] {
-	let next = 0;
-	const id = () => `${prefix}${next++}`;
-	return mapStoryBlocks(
-		structuredClone(blocks) as Block[],
-		(paragraph) => ({
-			...paragraph,
-			id: id(),
-			runs: paragraph.runs
-				.filter((run) => !run.noteReference)
-				.map(({ commentIds: _comments, ...run }) => run),
-		}),
-		id,
 	);
 }

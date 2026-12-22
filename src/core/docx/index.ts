@@ -513,13 +513,18 @@ export {
 } from './quick-parts';
 export {
 	GLOSSARY_PART,
-	glossaryBlocksCopy,
 	glossaryBlocksWritable,
 	glossaryEntryKey,
 	glossaryPreview,
 	type GlossaryEntry,
 	type GlossaryGallery,
 } from './glossary-document';
+export {
+	copyGlossaryBlocks,
+	glossaryBlocksCopy,
+	modelBookmarkNames,
+	type GlossaryCopyOptions,
+} from './glossary-copy';
 export { readGlossaryEntryContent } from './glossary-entry-loader';
 export type {
 	GlossaryEntryContent,
