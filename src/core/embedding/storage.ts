@@ -62,7 +62,7 @@ export function fileCommandDetail<C extends string>(
 /**
  * Why an editor is saving: File > Save (or the Quick Access button, or Ctrl+S) or Save As. A document
  * started with File > New has no file yet, so its first save is `saveAs` whatever command ran: never
- * write it over the file that was open before.
+ * write it over the file that was open before. Before 3.0 that save arrived as `save`.
  */
 export type DocumentSaveReason = 'save' | 'saveAs';
 

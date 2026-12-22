@@ -335,7 +335,7 @@ export class VisioViewerElement extends BaseElement {
 	#fileName = '';
 	/**
 	 * File > New started this drawing and it has not been stored yet: its first save is a Save As, so
-	 * a host never writes it over the file that was open before.
+	 * a host never writes it over the file that was open before. (Before 3.0 it was a plain save.)
 	 */
 	get #startedNew(): boolean {
 		const { sourceGeneration: source } = this.controller;
