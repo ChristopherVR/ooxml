@@ -56,3 +56,28 @@ export function deferredImports() {
 		},
 	};
 }
+
+/** Optional parts of jsPDF, which only its `html()` and `addSvgAsImage()` import. */
+const JSPDF_PARTS = new Set(['html2canvas', 'canvg']);
+const UNUSED = '\0suite-unused:';
+
+/**
+ * The Vite plugin that leaves those parts out. The editors only place pictures with jsPDF
+ * (`addImage`), so no screen can reach them, yet they were about 95 KB of the built site. Should
+ * one ever be asked for, jsPDF reports that it could not load it.
+ */
+export function withoutUnusedPdfParts() {
+	return {
+		name: 'suite-unused-pdf-parts',
+		enforce: 'pre',
+		resolveId(id, importer) {
+			return JSPDF_PARTS.has(id) && /[\\/]jspdf[\\/]/.test(importer ?? '')
+				? `${UNUSED}${id}`
+				: undefined;
+		},
+		load(id) {
+			if (!id.startsWith(UNUSED)) return undefined;
+			return `throw new Error('${id.slice(UNUSED.length)} is not part of the suite.');`;
+		},
+	};
+}
