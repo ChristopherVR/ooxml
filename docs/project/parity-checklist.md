@@ -248,8 +248,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`chart/workbook/workbook.test.ts`, `chart/large-range-products.test.ts`). Excel deletes the
       worksheet row in place instead (cells below move up, formulas and the table are rewritten);
       writing a separate sheet is a deliberate difference (decided 2026-12-17), not a gap to close.
-      Open: for a whole-column chart the row's points move up within the chart's columns only, so
-      other cells of the row stay and a formula naming a moved cell (`=B12`) is not rewritten.
+      Open: a whole-column chart with a point past row 4096 (`MAX_REACHED_ROWS`) still moves the
+      row's points up within the chart's columns of the source sheet, so other cells of the row
+      stay and a formula naming a moved cell (`=B12`) is not rewritten; one with fewer rows gets
+      the separate sheet.
 - [x] **P1** Excel inserts, edits and saves Office Math text boxes, including nested groups,
       with the editor Word uses (`src/ui/src/math/`). Excel 16 reopened and re-saved grouped,
       ungrouped and regrouped equations. See `src/core/xlsx/edit/equations.test.ts` and
@@ -259,10 +261,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** SmartArt layouts the preview marks approximate (`src/core/diagram/layout-preview.ts`;
       an edited diagram's regenerated cache binds to Office's presentation points but its
       placement is the engine's, within 1% of Office in 27 of 52 admitted gallery diagrams),
-      bent hierarchy connectors (the Word and Excel preview routes the ones whose layout definition
+      connectors (the Word and Excel preview routes the straight and bent ones whose layout definition
       gives both connection points and no arrowhead or padding, `engine/connector-lines.ts`, tests
-      written, not yet run; other routes, corner and automatic points, moved shapes, saved caches
-      and PowerPoint's preview still leave them out), and
+      written, not yet run; curves, arrowheads, bends that meet a corner, automatic and radial
+      points, which the definition leaves to the application, moved shapes, saved caches and
+      PowerPoint's preview still leave them out), and
       3-D rendering in Word and Excel (approximate: a lit SVG bevel, stacked extrusion copies and
       the Scene styles' camera as a per-shape affine projection; no hidden surfaces, material
       model or contour, and not compared against Office's pixels); the built-in catalogue has
@@ -3973,11 +3976,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       converted back rejoins the group it left, as Excel 16 saves each through `Series.ChartType`.
       A series can also leave a stack, a series alone on its axis pair turns that pair in place on
       a chart that already has secondary axes, and groups of one type, settings and axes that a
-      conversion leaves apart join again (`joinChartGroups`; tests written, not yet run). Open:
+      conversion leaves apart join again (`joinChartGroups`; tests written, not yet run).
+      The Format pane and chart part selection follow the picked series by `c:idx` when a save or
+      an undo reorders them (tests written, not yet run). Open:
       groups with unknown extensions and a turn when other series occupy both axis pairs keep the
-      object-tree path; 3-D or bubble series types switch the whole chart, as Office does;
-      a save that joins groups reorders the open chart's series, while the Format pane's current
-      element is remembered by series position in all five bindings, so it then names another series.
+      object-tree path; 3-D or bubble series types switch the whole chart, as Office does.
 - [x] `a:linkedTxbx` (Word-style linked text boxes) is not flowed: PowerPoint ignores it (measured
       with COM `Slide.Export`: the head keeps all text unclipped, successors stay empty), so the
       renderer matches by default (`setLinkedTextBoxFlow` opts in). The link is parsed and
