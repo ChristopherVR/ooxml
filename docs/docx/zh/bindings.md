@@ -152,26 +152,26 @@ const tabs = [
 
 其他属性以各自的名称转发，所有绑定均相同：`documentModel`、`readOnly`、`locale`、`theme`、`showThumbnails`、`atomicFields`、`highlightEditableControls`、`contentLockAllowsFormatting`、`fieldShading`、`decorations`、`readAloud`、`showToolbar`、`hiddenActions`、`ribbonAddIns`、`collaboration`、`storage`、`fileProviders`、`onlineVideoHosts`、`onlineVideoSearch`、`buildingBlocksStore`、`documentSigner`、`fonts`、`limits` 和 `customization`。它们的含义见[元素 API](/zh/api)。完整列表是共享契约（`viewers/docx/packages/bindings/src/contract.ts`）中的 `EDITOR_PROP_KEYS`。
 
-| 元素事件               | React / Solid / 原生 JS 选项   | Vue 事件               | Angular 输出          | Svelte 回调             |
-| ---------------------- | ------------------------------ | ---------------------- | --------------------- | ----------------------- |
-| `document-change`      | `onDocumentChange(model)`      | `document-change`      | `documentChange`      | `ondocumentchange`      |
-| `document-error`       | `onDocumentError(error)`       | `document-error`       | `documentError`       | `ondocumenterror`       |
-| `page-change`          | `onPageChange(detail)`         | `page-change`          | `pageChange`          | `onpagechange`          |
-| `dirty-change`         | `onDirtyChange(dirty)`         | `dirty-change`         | `dirtyChange`         | `ondirtychange`         |
-| `office-ribbon-add-in` | `onRibbonAddIn(detail)`        | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         |
-| `collaboration-change` | `onCollaborationChange(state)` | `collaboration-change` | `collaborationChange` | `oncollaborationchange` |
-| `field-select`         | `onFieldSelect(field)`         | `field-select`         | `fieldSelect`         | `onfieldselect`         |
-| `selection-change`     | `onSelectionChange(range)`     | `selection-change`     | `selectionChange`     | `onselectionchange`     |
-| `file-command`         | `onFileCommand(event)`         | `file-command`         | `fileCommand`         | `onfilecommand`         |
-| `document-warning`     | `onDocumentWarning(message)`   | `document-warning`     | `documentWarning`     | `ondocumentwarning`     |
-| `readonly-change`      | `onReadOnlyChange(readOnly)`   | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      |
-| `ribbon-action`        | `onRibbonAction(detail)`       | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
-| `ribbon-customize`     | `onRibbonCustomize(ids)`       | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
-| `document-load`        | `onDocumentLoad(detail)`       | `document-load`        | `documentLoad`        | `ondocumentload`        |
-| `zoom-change`          | `onZoomChange(percent)`        | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
-| `mode-change`          | `onModeChange(detail)`         | `mode-change`          | `modeChange`          | `onmodechange`          |
+| 元素事件               | React / Solid / 原生 JS 选项        | Vue 事件               | Angular 输出          | Svelte 回调             |
+| ---------------------- | ----------------------------------- | ---------------------- | --------------------- | ----------------------- |
+| `document-change`      | `onDocumentChange(model)`           | `document-change`      | `documentChange`      | `ondocumentchange`      |
+| `document-error`       | `onDocumentError(error)`            | `document-error`       | `documentError`       | `ondocumenterror`       |
+| `page-change`          | `onPageChange(detail)`              | `page-change`          | `pageChange`          | `onpagechange`          |
+| `dirty-change`         | `onDirtyChange(dirty)`              | `dirty-change`         | `dirtyChange`         | `ondirtychange`         |
+| `office-ribbon-add-in` | `onRibbonAddIn(detail)`             | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         |
+| `collaboration-change` | `onCollaborationChange(state)`      | `collaboration-change` | `collaborationChange` | `oncollaborationchange` |
+| `field-select`         | `onFieldSelect(field)`              | `field-select`         | `fieldSelect`         | `onfieldselect`         |
+| `selection-change`     | `onSelectionChange(range)`          | `selection-change`     | `selectionChange`     | `onselectionchange`     |
+| `file-command`         | `onFileCommand(event)`              | `file-command`         | `fileCommand`         | `onfilecommand`         |
+| `document-warning`     | `onDocumentWarning(message, event)` | `document-warning`     | `documentWarning`     | `ondocumentwarning`     |
+| `readonly-change`      | `onReadOnlyChange(readOnly)`        | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      |
+| `ribbon-action`        | `onRibbonAction(detail)`            | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
+| `ribbon-customize`     | `onRibbonCustomize(ids)`            | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
+| `document-load`        | `onDocumentLoad(detail)`            | `document-load`        | `documentLoad`        | `ondocumentload`        |
+| `zoom-change`          | `onZoomChange(percent)`             | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
+| `mode-change`          | `onModeChange(detail)`              | `mode-change`          | `modeChange`          | `onmodechange`          |
 
-`file-command` 是唯一可取消的事件，因此其处理函数接收的是事件对象本身，而不是 detail。调用 `event.preventDefault()` 即可接管文件命令（保存、打开、新建等）；`event.detail.command` 表示具体是哪一个命令。Vue、Angular 和 Svelte 的处理函数接收的是同一个 `CustomEvent` 对象。其他事件则直接传递其 detail。
+`file-command` 可以取消，因此其处理函数接收的是事件对象本身，而不是 detail。调用 `event.preventDefault()` 即可接管文件命令（保存、打开、新建等）；`event.detail.command` 表示具体是哪一个命令。Vue、Angular 和 Svelte 的处理函数接收的是同一个 `CustomEvent` 对象。`document-warning` 传递 `(message, event)`：协作者的内容被省略时，编辑器会自行显示该提示；如果由你来显示，请调用 `event.preventDefault()`（在 Angular 中监听 DOM 事件 `(document-warning)="..."`）。其他事件则直接传递其 detail。
 
 ## 命令式句柄 {#the-imperative-handle}
 

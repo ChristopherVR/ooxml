@@ -7,7 +7,8 @@ import {
 	transportProvider,
 } from 'ooxml-core/collab';
 import { createDocument, loadDocx, type Comment, type DocumentModel } from 'ooxml-core/docx';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { OfficeUiMessageBar } from '../notices/message-bar';
 import type { EditorCore } from './editor-core';
 import { createCollaborationAuthority, DocxEditorElement } from './index';
 import { openLabels } from './mailings/stationery';
@@ -125,6 +126,39 @@ describe('markup of a comment in a shared document', () => {
 		await editor.saveBytes();
 		await editor.saveBytes();
 		expect(warnings).toEqual([LEFT_OUT_MESSAGE]);
+	});
+
+	const bar = (editor: DocxEditorElement) =>
+		editor.shadowRoot!.querySelector<OfficeUiMessageBar>('.dve-left-out');
+
+	it('is told in a bar that stays until it is closed or another document is shown', async () => {
+		const editor = shared();
+		await editor.saveBytes();
+		const live = bar(editor)!;
+		await live.updateComplete;
+		// The live region is there before its text, so that a screen reader announces it.
+		expect(live.shadowRoot!.querySelector('[role=status]')!.textContent).not.toContain('left out');
+		await vi.waitFor(() => expect(live.state.message).toBe(LEFT_OUT_MESSAGE));
+		await live.updateComplete;
+		expect(live.shadowRoot!.querySelector('[role=status]')!.textContent).toContain(
+			LEFT_OUT_MESSAGE,
+		);
+		live.shadowRoot!.querySelector<HTMLElement>('.close')!.click();
+		await editor.saveBytes();
+		expect(bar(editor)).toBeNull();
+
+		const next = shared();
+		await next.saveBytes();
+		expect(bar(next)).not.toBeNull();
+		next.documentModel = createDocument();
+		expect(bar(next)).toBeNull();
+	});
+
+	it('is left to a host that cancels the event to tell it', async () => {
+		const editor = shared();
+		editor.addEventListener('document-warning', (event) => event.preventDefault());
+		await editor.saveBytes();
+		expect(bar(editor)).toBeNull();
 	});
 
 	it('is not checked in a document that was never shared', () => {

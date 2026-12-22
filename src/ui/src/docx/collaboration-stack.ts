@@ -14,16 +14,19 @@ import {
 	WordYjsCollaboration,
 } from 'ooxml-core/docx/ui';
 import { EditorPresence } from './editor-presence';
+import { clearLeftOut, reportLeftOut } from './left-out-notice';
 import { yjsPresence } from './yjs-presence';
 
 export const docxCollaborationStack = {
 	CollaborationClient,
 	EditorPresence,
+	clearLeftOut,
 	WordYjsCollaboration,
 	equationEdited,
 	openCollaborationSession,
 	ownMarkup,
 	refreshWordYjsPresence,
+	reportLeftOut,
 	withOwnMarkup,
 	yjsPresence,
 };

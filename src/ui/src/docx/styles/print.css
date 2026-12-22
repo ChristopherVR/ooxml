@@ -221,6 +221,7 @@
 	/* The title bar does not print either, so the pages start at the top of the sheet. */
 	.dve-titlebar,
 	[data-quick-access-row],
+	.dve-left-out,
 	.dve-ribbon,
 	.dve-status,
 	.dve-paste-options,

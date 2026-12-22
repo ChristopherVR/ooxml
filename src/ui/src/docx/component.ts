@@ -669,6 +669,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		core.pendingWordDesign = undefined;
 		core.loaded = session;
 		core.model = model;
+		if (core.collab.ownMarkup) docxCollaborationStack().clearLeftOut(this);
 		core.collab.ownMarkup = undefined;
 		if (!sameFile) {
 			core.trackingAtOpen = {

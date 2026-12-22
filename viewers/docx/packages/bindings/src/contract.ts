@@ -166,8 +166,12 @@ export interface EditorEventOptions {
 	 * event is cancelable: call `event.preventDefault()` to take the command over yourself.
 	 */
 	onFileCommand?: ((event: CustomEvent<FileCommandDetail>) => void) | undefined;
-	/** A non-fatal notice, such as a print layout that could not be produced faithfully. */
-	onDocumentWarning?: ((message: string) => void) | undefined;
+	/**
+	 * A non-fatal notice, such as a print layout that could not be produced faithfully. The editor
+	 * shows what a co-author's content lost in a bar of its own; call `event.preventDefault()` to
+	 * show that message yourself instead.
+	 */
+	onDocumentWarning?: ((message: string, event: CustomEvent<string>) => void) | undefined;
 	/**
 	 * The user toggled Editing / Viewing, `readOnly` changed or a collaboration role changed.
 	 * `readOnly` is the effective value. A parent that syncs the `readOnly` prop from this callback
@@ -426,7 +430,7 @@ export const EDITOR_CONTRACT: BindingContract<
 	events: {
 		'document-change': { option: 'onDocumentChange' },
 		'document-error': { option: 'onDocumentError' },
-		'document-warning': { option: 'onDocumentWarning' },
+		'document-warning': { option: 'onDocumentWarning', args: eventArgs.detailAndEvent },
 		'page-change': { option: 'onPageChange' },
 		'dirty-change': { option: 'onDirtyChange' },
 		'readonly-change': readOnlyChange,
@@ -479,7 +483,9 @@ type EditorEventHandler<K extends EditorEventName> = K extends 'file-command'
 	? (event: CustomEvent<DocxEditorEventDetail<K>>) => void
 	: K extends 'readonly-change'
 		? (readOnly: boolean, detail: DocxEditorEventDetail<K>) => void
-		: (detail: DocxEditorEventDetail<K>) => void;
+		: K extends 'document-warning'
+			? (message: string, event: CustomEvent<string>) => void
+			: (detail: DocxEditorEventDetail<K>) => void;
 /** One handler per bound event; a missing key is a compile error in every adapter. */
 export type EditorEventHandlers = {
 	[K in EditorEventName]: EditorEventHandler<K> | undefined;

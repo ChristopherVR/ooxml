@@ -221,7 +221,7 @@ console.log(report.pages, report.fontMeasurement, report.notes);
 | ---------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `document-change`      | `DocumentModel`                      | 文档因编辑或审阅操作而发生变化。                                                                                                                               |
 | `document-error`       | `Error`                              | 加载、保存、打印或某次编辑失败。                                                                                                                               |
-| `document-warning`     | `string`                             | 非致命的提示。                                                                                                                                                 |
+| `document-warning`     | `string`                             | 非致命的提示。当它说明协作者的内容被省略时可以取消：除非调用 `preventDefault()`，否则编辑器会在提示栏中显示它。                                                |
 | `readonly-change`      | `{ readOnly, locked, hostReadOnly }` | 用户在界面中切换了编辑/查看模式、调用了 `setMode()`，或角色、锁定状态发生了变化。                                                                              |
 | `file-command`         | `{ command, fileName? }`             | 可取消。`command` 为 `new`、`open`、`save`、`saveAs`、`export`、`exportText`、`exportPdf`、`print` 或 `share`。                                                |
 | `dirty-change`         | `boolean`                            | 未保存更改的状态发生了翻转。                                                                                                                                   |
