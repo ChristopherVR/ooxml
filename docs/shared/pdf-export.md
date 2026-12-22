@@ -159,6 +159,16 @@ const slidePdf = await exportPptxPdf(presentation, {
 await writeFile('briefing.pdf', slidePdf.bytes);
 ```
 
+`exportPptxFilePdf(bytes, options)` does the PowerPoint part in one call: it opens the file (every
+kind `PptxHandler` opens), prints it with its own pictures and closes it. It takes the options of
+`exportPptxPdf` (`loadImage` replaces the file's own pictures) and `load`, the options of `PptxHandler.load`, for a `password` or
+`limits`. It rejects when the file is protected and no password is given, past a limit, or not a
+presentation.
+
+`exportDocxPdf(model, { maxPages })` stops the Word layout at the first page past `maxPages` and
+rejects with a `DocxPageLimitError` (`code: 'page-limit'`), for documents from untrusted sources. There
+is no limit by default; any other value than a positive integer or `Infinity` is a `RangeError`.
+
 Pass `fonts` with TrueType bytes and `fontSubstitutions` to control font selection. `pdfA: true`
 requests PDF/A-2 and the report says whether the exporter embedded every font. Validate archived
 documents against the profile you need.
