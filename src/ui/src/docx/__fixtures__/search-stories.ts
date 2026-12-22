@@ -8,6 +8,7 @@ import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import {
 	createDocument,
+	sectionsOf,
 	type Block,
 	type DocumentModel,
 	type HeaderFooterContent,
@@ -41,7 +42,7 @@ export const part = (text: string, partName?: string, runs: TextRun[] = []): Hea
 	...(partName ? { partName } : {}),
 });
 export const section = (extra: Partial<SectionProperties>): SectionProperties =>
-	({ ...createDocument().sections?.[0], ...extra }) as SectionProperties;
+	({ ...sectionsOf(createDocument())[0]!, ...extra });
 
 export function startModel(): DocumentModel {
 	const shared = part('zq header', 'word/header1.xml', [{ text: ' ' }, box(['zq header box'])]);
@@ -61,8 +62,12 @@ export function startModel(): DocumentModel {
 			{ id: '11', author: 'Someone else', text: 'zq theirs' },
 		],
 		sections: [
-			section({ headers: { default: shared }, footers: { first: part('zq footer') } }),
-			section({ headers: { default: { ...shared } } }),
+			section({
+				endsAtBlockId: 'body',
+				headers: { default: shared },
+				footers: { first: part('zq footer') },
+			}),
+			section({ endsAtBlockId: 'locked', headers: { default: { ...shared } } }),
 		],
 	};
 }

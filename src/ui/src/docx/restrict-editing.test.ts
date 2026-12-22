@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createDocument, enforceProtection, type DocumentModel } from 'ooxml-core/docx';
+import { createDocument, enforceProtection, sectionsOf, type DocumentModel } from 'ooxml-core/docx';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { matchSelection } from './match-selection';
@@ -214,7 +214,7 @@ describe('Restrict Editing', () => {
 		const { editor } = mount({ edit: 'readOnly', enforced: true }, undefined, (model) => {
 			model.sections = [
 				{
-					...model.sections![0]!,
+					...sectionsOf(model)[0]!,
 					headers: {
 						default: {
 							partName: 'word/header1.xml',
