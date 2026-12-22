@@ -1,4 +1,5 @@
 import { relatedSheets, type RulePage, type RuleShape } from './validation-scope';
+import type { VisioConnection } from './model';
 import { unproven } from './validation-values';
 
 /**
@@ -27,7 +28,7 @@ interface LineGlue {
 /** The glue of a page, by shape. Shapes in `unclear` have glue that cannot be read for certain. */
 interface PageGlue {
 	lines: Map<RuleShape, LineGlue>;
-	/** Lines glued to a 2-D shape. */
+	/** Lines glued to a 2-D shape, and connectors that begin at a point of a plain line. */
 	at: Map<RuleShape, Set<LineGlue>>;
 	/** 2-D shapes glued to 2-D shapes: from the one that moves to the one it follows. */
 	outgoing: Map<RuleShape, Set<RuleShape>>;
@@ -44,6 +45,19 @@ function hasAncestor(shape: RuleShape, id: string): boolean {
 	for (let parent = shape.parent; parent; parent = parent.parent) if (parent.id === id) return true;
 	return false;
 }
+
+/**
+ * A connector that begins at a connection point of a plain line. Visio counts it as coming in to
+ * that line, although it begins there, and does not name the line among the connector's 2-D shapes
+ * (`Rail` and `ConnTap` of `validation-rules-native.vsdx`). Other glue between lines was not seen.
+ */
+const tapsLine = (from: RuleShape, to: RuleShape, connection: VisioConnection): boolean =>
+	from !== to &&
+	/^Connections\.X\d+$/.test(connection.toCell ?? '') &&
+	from.structure === '' &&
+	to.structure === '' &&
+	(from.objType & 2) !== 0 &&
+	(to.objType & 2) === 0;
 
 function readGlue(page: RulePage): PageGlue {
 	const cached = glueOfPage.get(page);
@@ -67,7 +81,15 @@ function readGlue(page: RulePage): PageGlue {
 		const side =
 			connection.fromCell === 'BeginX' ? 'begin' : connection.fromCell === 'EndX' ? 'end' : '';
 		const line = from && (glue.lines.get(from) ?? { line: from });
-		if (!from || !to || !line || !from.oneD || to.oneD || !side || line[side]) {
+		if (
+			!from ||
+			!to ||
+			!line ||
+			!from.oneD ||
+			(to.oneD && !(side === 'begin' && tapsLine(from, to, connection))) ||
+			!side ||
+			line[side]
+		) {
 			if (from) glue.unclear.add(from);
 			if (to) glue.unclear.add(to);
 			continue;
@@ -75,6 +97,13 @@ function readGlue(page: RulePage): PageGlue {
 		line[side] = to;
 		glue.lines.set(from, line);
 		put(glue.at, to, line);
+	}
+	// A line that is glued itself and has a connector glued to it was not recorded.
+	for (const line of glue.lines.keys()) {
+		const taps = glue.at.get(line);
+		if (!taps) continue;
+		glue.unclear.add(line);
+		for (const tap of taps) glue.unclear.add(tap.line);
 	}
 	for (const shape of page.shapes.values()) {
 		if (shape.oneD) continue;
@@ -125,8 +154,8 @@ export function gluedShapes(shape: RuleShape, direction: number): RuleShape[] {
 			.filter(
 				(line) =>
 					(!incoming && !outgoing) ||
-					(incoming && line.end === shape) ||
-					(outgoing && line.begin === shape),
+					(incoming && (shape.oneD || line.end === shape)) ||
+					(outgoing && !shape.oneD && line.begin === shape),
 			)
 			.map((line) => line.line);
 	if (shape.oneD) {
@@ -134,7 +163,7 @@ export function gluedShapes(shape: RuleShape, direction: number): RuleShape[] {
 		return [
 			...new Set(
 				[outgoing ? undefined : line?.begin, incoming ? undefined : line?.end].filter(
-					(end) => end !== undefined,
+					(end) => end !== undefined && !end.oneD,
 				),
 			),
 		];
@@ -157,7 +186,7 @@ export function connectedShapes(shape: RuleShape, direction: number): RuleShape[
 		if (glue.unclear.has(line)) return unproven('CONNECTEDSHAPES');
 		if (!begin || !end) continue;
 		if (end === shape && direction !== 2) found.add(begin);
-		if (begin === shape && direction !== 1) found.add(end);
+		if (begin === shape && direction !== (shape.oneD ? 2 : 1)) found.add(end);
 	}
 	return [...found];
 }

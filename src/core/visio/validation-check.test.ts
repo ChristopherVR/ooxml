@@ -112,14 +112,16 @@ describe('what is not checked', () => {
 	});
 
 	it.each([
-		'AGGCOUNT(ONBOUNDARYOF())=0',
 		// Visio refuses the whole formula for these, wherever they stand.
 		'OR(TRUE,NONSENSE())',
 		'OR(TRUE,NOT())',
 		'OR(TRUE,IS1D)',
 		'Width>',
-		// Text that Visio reads as zero in a comparison.
-		'"Done"="Open"',
+		// Text that may be a date, a unit or a truth value.
+		'"5 Jan"=0',
+		'"5x"=0',
+		'"Yes"=0',
+		'"Done"+1=1',
 		// A cell that is not in the file, a colour, a value that changes by itself.
 		'LocPinY=0',
 		'LineColor=0',
@@ -128,8 +130,36 @@ describe('what is not checked', () => {
 		'AGGCOUNT(FILTERSET(SHAPESONPAGE(),"RO"&"LE()=0"))>0',
 	])('does not claim a result for %s', async (filter) => {
 		const when = section('User', `<Row N="When"><Cell N="Value" V="5" F="NOW()"/></Row>`);
-		const [result] = await run([filter], box('1', cell('LineColor', 0) + when));
+		const [result] = await run([filter], box('1', cell('LineColor', '#112233') + when));
 		expect(result).toMatchObject({ status: 'not-checked', reason: 'unsupported', issues: [] });
+	});
+
+	it('compares words as zero and a palette colour by its index', async () => {
+		const results = await run(
+			['"Done"="Open"', '"Done"<>"Open"', '"Done"=1', 'LineColor=3', 'LineColor=0'],
+			box('1', cell('LineColor', 3)),
+		);
+		expect(results.map(({ status, issues }) => [status, issues.length])).toEqual([
+			['checked', 1],
+			['checked', 0],
+			['checked', 0],
+			['checked', 1],
+			['checked', 0],
+		]);
+	});
+
+	it('finds no boundary on a page without containers, and claims none beside one', async () => {
+		const filter = 'AGGCOUNT(ONBOUNDARYOF())=0';
+		expect(await run([filter], box('1'))).toMatchObject([
+			{ status: 'checked', issues: [{ shapeId: '1' }] },
+		]);
+		const container = section(
+			'User',
+			`<Row N="msvStructureType"><Cell N="Value" V="Container" U="STR"/></Row>`,
+		);
+		expect(await run([filter], box('1') + box('2', container))).toMatchObject([
+			{ status: 'not-checked', reason: 'unsupported', issues: [] },
+		]);
 	});
 
 	it('does not check one of two rules with the same ID, and runs no disabled set', async () => {

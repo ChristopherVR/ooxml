@@ -66,6 +66,22 @@ function textNumber(text: string | undefined): number | undefined {
 	return DECIMAL.test(text) ? Number(text) : undefined;
 }
 
+/** Words that may stand for a value of their own; what Visio makes of them was not seen. */
+const NAMED_VALUE =
+	/\b(?:true|false|yes|no|on|off|inf\w*|nan|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)\w*)\b/i;
+/**
+ * Compared text that holds no number counts as zero, so `"a"="b"` is true and `"abc"=1` is not
+ * (`validation-rules-native.vsdx`). Only words of plain letters, as recorded: a digit or another
+ * sign may start a number, a unit or a date.
+ */
+const comparedText = (value: RuleValue): RuleValue =>
+	value.kind === 'text' &&
+	value.text !== undefined &&
+	/^[a-z][a-z ;/]*$/i.test(value.text) &&
+	!NAMED_VALUE.test(value.text)
+		? ruleNumber(0)
+		: value;
+
 /** An operand of a comparison or a calculation. Text becomes a number, as Visio does. */
 export function operand(value: RuleValue): Extract<RuleValue, { kind: 'number' }> {
 	if (value.kind === 'set') return unproven('a set of shapes used as a number');
@@ -92,8 +108,8 @@ export function truth(value: RuleValue): boolean {
 
 /** Visio compares the numbers alone, without their units, and takes nearly equal ones as equal. */
 export function compare(operator: string, left: RuleValue, right: RuleValue): boolean {
-	const a = operand(left).value,
-		b = operand(right).value;
+	const a = operand(comparedText(left)).value,
+		b = operand(comparedText(right)).value;
 	const distance = Math.abs(a - b);
 	// 1e-11 was equal and 1e-9 was not; between those, and around them, nothing is claimed.
 	const equal = distance <= 1e-12;

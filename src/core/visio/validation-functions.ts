@@ -25,7 +25,8 @@ import {
  * (its table of validation functions): Role, OnLayer, ConnectedShapes, GluedShapes,
  * ContainerMembers, ListMembers, Callouts, ParentContainers, ShapesOnPage, AggCount and FilterSet,
  * with the ones rules use to name shapes (HASCATEGORY, NAME, MASTERNAME, SHAPETEXT, IS1D).
- * OnBoundaryOf is not here: Visio 16 gave no result that says when a shape is on a boundary.
+ * OnBoundaryOf is known only for a page without containers, where it is empty: Visio 16 gave no
+ * result that says when a shape is on a boundary.
  * https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2010/ff847470(v=office.14)
  */
 
@@ -202,6 +203,13 @@ export function evaluateRuleFunction(
 	}
 	if (name === 'SHAPESONPAGE') {
 		return set(shapesOnPage(evaluator, target));
+	}
+	if (name === 'ONBOUNDARYOF') {
+		const { page } = shape();
+		evaluator.budget.spend(page.shapes.size);
+		for (const { structure } of page.shapes.values())
+			if (structure === undefined || /^(?:container|list)$/i.test(structure)) return unproven(name);
+		return set(NONE);
 	}
 	if (name === 'GLUEDSHAPES' || name === 'CONNECTEDSHAPES') {
 		const direction = read(args[0]!);

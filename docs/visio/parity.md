@@ -1841,8 +1841,10 @@ documentation and is not yet checked against Visio.
 Moving an ordinary page shape, or resizing it with a handle or by its size, writes the new pin or
 size in place of the formula the cell held, also when that formula reads other sheets, calls a
 function the editor cannot run or holds a `GUARD` inside a larger expression, and recalculates the
-cells that read it, on other pages too. A `GUARD` around the whole formula and `SETATREF` still
-refuse the edit. Visio 16 (build 20625) did the same with `Shape.SetCenter` and `Shape.Resize`, and
+cells that read it, on other pages too. A `GUARD` around the whole formula still refuses
+the edit. A value under a whole-formula `BOUND` is held to its limits and stays inside the formula,
+and an edit of a `SETATREF` cell is written to the cell it names (added 2026-12-22, tests not run
+yet; `edit-formula-writer.ts` lists the forms). Visio 16 (build 20625) did the same with `Shape.SetCenter` and `Shape.Resize`, and
 the saved values match it (`scripts/office/visio/record-visio-replaced-formulas.ps1`). One
 difference: an axis whose position does not change keeps its formula here.
 
@@ -2041,8 +2043,10 @@ and [FilterExpression](https://learn.microsoft.com/en-us/office/vba/api/visio.va
 Compared with the issues Visio 16 saved for 561 recorded rules on two drawings,
 every rule it checks gives Visio's issues (`visio/validation-check.test.ts`).
 A rule it cannot work out is listed as not checked, with the reason, and never
-as passed: OnBoundaryOf, text compared with `=`, colours, names in another
-language, glue between two lines, cells the file leaves out, and rules an add-in
+as passed: OnBoundaryOf on a page with a container, text that may be a date, a
+unit or a truth value, RGB and theme colours, names in another language, glue
+between two lines (except a connector that begins on a plain line), cells the
+file leaves out, and rules an add-in
 checks with its own code (BPMN). Reading the expressions and running them on
 every shape share one work limit. When the check itself fails, every rule is
 listed as not checked, with the reason.

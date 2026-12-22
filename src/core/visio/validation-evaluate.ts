@@ -67,8 +67,13 @@ const TEXT: ReadonlyMap<string, readonly number[]> = new Map([
 const TEXT_NUMBER = new Set(['LEN', 'FIND', 'STRSAME', 'LOOKUP']);
 /** Their result depends on how letters change case outside ASCII. */
 const CASE = new Set(['UPPER', 'LOWER', 'LOOKUP']);
-/** Colours are indexes, RGB or theme values by turns, and some cells change by themselves. */
+/**
+ * Colours are indexes, RGB or theme values by turns. Visio compares an index by its number
+ * (`LineColor=0`); what an RGB or theme colour equals was not seen.
+ */
 const COLOR_CELL = /colou?r|foregnd|bkgnd/;
+const COLOR_INDEX = /^\d{1,2}$/;
+/** Some cells change by themselves. */
 const VOLATILE = /\b(?:NOW|TODAY|RAND\w*|DOCLASTSAVE|DOCLASTPRINT|DOCLASTEDIT)\s*\(/i;
 
 const noReference = () => unproven('a cell');
@@ -307,8 +312,8 @@ export class RuleEvaluator {
 			return ruleBoolean(name === 'true');
 		const cell = this.#cell(reference, target);
 		if (!cell) return this.#missing(reference);
-		if (cell.error !== undefined || cell.value === undefined || COLOR_CELL.test(name))
-			return unproven(reference.cell);
+		if (cell.error !== undefined || cell.value === undefined) return unproven(reference.cell);
+		if (COLOR_CELL.test(name) && !COLOR_INDEX.test(cell.value)) return unproven(reference.cell);
 		if (cell.formula && VOLATILE.test(cell.formula)) return unproven(reference.cell);
 		if (cell.unit === 'STR') {
 			if (cell.value.length > MAX_TEXT) throw new RuleUnproven('limit');

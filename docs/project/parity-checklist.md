@@ -4839,9 +4839,13 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** A drawing's own rule sets run in the core (`checkVisioValidationRules`): RuleFilter
       and RuleTest with Microsoft's validation functions, agreeing with Visio 16 on every rule and
       target they can prove (`visio/validation-check.test.ts` with fixtures from
-      `record-visio-validation-rules.ps1`); any other rule reports itself as not checked. Open:
-      OnBoundaryOf, text compared with `=` (Visio compares it as numbers), colours, names in
-      another language, glue between two lines, cells the file leaves out, and rules an add-in
+      `record-visio-validation-rules.ps1`); any other rule reports itself as not checked. Words
+      compared with `=` count as zero, a palette colour compares by its index, a connector that
+      begins on a plain line counts as Visio counts it, and OnBoundaryOf is empty on a page without
+      containers (all from the recorded drawings; written 2026-12-22, tests not run yet). Open:
+      OnBoundaryOf beside a container (Visio 16 named no container for a shape on its edge), text
+      that may be a date, a unit or a truth value, RGB and theme colours, names in another
+      language, other glue between two lines, cells the file leaves out, and rules an add-in
       checks by code (BPMN). Check Diagram runs them and saves their issues, ignored issues and
       ignored rules as Visio does (`visio/edit-validation.test.ts`, `viewer-issues.test.ts` in
       `ooxml-ui`), and Import Rules From copies the rule sets of another drawing. Visio's built-in
