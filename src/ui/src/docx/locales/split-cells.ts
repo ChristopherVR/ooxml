@@ -1,10 +1,5 @@
-export const enSplitCells = {
-	'Merge cells': 'Merge cells',
-	'Split cells': 'Split cells',
-	'Number of rows': 'Number of rows',
-	'Split the cell into this many columns and rows.':
-		'Split the cell into this many columns and rows.',
-} as const;
+import { enSplitCells } from './en-split-cells';
+
 type Keys = keyof typeof enSplitCells;
 const fromValues = (values: string[]): Record<Keys, string> =>
 	Object.fromEntries(

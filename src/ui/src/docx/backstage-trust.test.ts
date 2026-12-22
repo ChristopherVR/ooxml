@@ -18,7 +18,8 @@ import {
 	setReaderAllowsFontDownloads,
 } from './font-downloads';
 import { documentStats } from 'ooxml-core/docx';
-import { deTrust, enTrust, esTrust, frTrust, zhTrust } from './locales/trust';
+import { enTrust } from './locales/en-trust';
+import { deTrust, esTrust, frTrust, zhTrust } from './locales/trust';
 
 const BASE = 'https://fonts.example.com/css2';
 const webfontLinks = () => document.head.querySelectorAll('link[id^="docx-editor-webfonts"]');

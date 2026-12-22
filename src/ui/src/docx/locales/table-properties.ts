@@ -1,32 +1,5 @@
-export const enTableProperties = {
-	'Table properties': 'Table properties',
-	Properties: 'Properties',
-	Row: 'Row',
-	'Specify height': 'Specify height',
-	'Height (inches)': 'Height (inches)',
-	'Row height is': 'Row height is',
-	'At least': 'At least',
-	Exactly: 'Exactly',
-	'Allow row to break across pages': 'Allow row to break across pages',
-	'Repeat as header row at the top of each page': 'Repeat as header row at the top of each page',
-	'Default cell margins (inches)': 'Default cell margins (inches)',
-	'Row settings apply to selected rows. Cell margins apply to selected cells; untouched overrides are kept.':
-		'Row settings apply to selected rows. Cell margins apply to selected cells; untouched overrides are kept.',
-	'Selected cell margins (inches)': 'Selected cell margins (inches)',
-	'Use table defaults': 'Use table defaults',
-	'Cell top': 'Cell top',
-	'Cell bottom': 'Cell bottom',
-	'Cell left': 'Cell left',
-	'Cell right': 'Cell right',
-	'Table alignment': 'Table alignment',
-	'Indent from left (inches)': 'Indent from left (inches)',
-	'Cell alignment': 'Cell alignment',
-	'Cell vertical alignment': 'Cell vertical alignment',
-	'Default alignment': 'Default alignment',
-	'Justified (imported)': 'Justified (imported)',
-	'Enter a measurement within the displayed range.':
-		'Enter a measurement within the displayed range.',
-} as const;
+import { enTableProperties } from './en-table-properties';
+
 type Keys = keyof typeof enTableProperties;
 const fromValues = (values: string[]): Record<Keys, string> =>
 	Object.fromEntries(

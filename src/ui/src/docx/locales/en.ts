@@ -1,36 +1,36 @@
-import { compareLabels } from './compare';
+import { enCompare } from './en-compare';
 import { enEquations } from './equations';
-import { enArrange } from './arrange';
-import { viewsStrings } from './document-views';
-import { enDesign } from './design';
+import { enArrange } from './en-arrange';
+import { enDocumentViews } from './en-document-views';
+import { enDesign } from './en-design';
 import { enTableTab } from './en-table-tab';
-import { tableTabBase } from './table-tab-base';
-import { enStyleDialog } from './style-dialog';
-import { enSplitCells } from './split-cells';
-import { enCellsDialog } from './cells-dialog';
-import { enObjects } from './objects';
-import { enShapes } from '../../ribbon/shape-names';
+import { enTableTabBase } from './en-table-tab-base';
+import { enStyleDialog } from './en-style-dialog';
+import { enSplitCells } from './en-split-cells';
+import { enCellsDialog } from './en-cells-dialog';
+import { enObjects } from './en-objects';
+import { enShapes } from '../../ribbon/shape-names-en';
 import { enSmartArt } from './smartart';
-import { enCharts } from './charts';
-import { enChartGalleries } from './chart-galleries';
-import { enOptions } from './options';
-import { enColumns } from './columns';
-import { enMultilevelList } from './multilevel-list';
-import { enFontAdvanced } from './font-advanced';
+import { enCharts } from './en-charts';
+import { enChartGalleries } from './en-chart-galleries';
+import { enOptions } from './en-options';
+import { enColumns } from './en-columns';
+import { enMultilevelList } from './en-multilevel-list';
+import { enFontAdvanced } from './en-font-advanced';
 import { enLigatures } from './ligatures';
-import { enNavigation } from './navigation';
-import { enDropCap } from './drop-cap';
-import { enFindStories } from './find-stories';
-import { enPasteOptions } from './paste-options';
+import { enNavigation } from './en-navigation';
+import { enDropCap } from './en-drop-cap';
+import { enFindStories } from './en-find-stories';
+import { enPasteOptions } from './en-paste-options';
 import { aspectRatioLabels, enPicture } from './picture';
-import { enPictureWatermark } from './picture-watermark';
-import { enConvertNotes } from './convert-notes';
-import { enDocumentInspector } from './document-inspector';
-import { enLineNumbers } from './line-numbers';
+import { enPictureWatermark } from './en-picture-watermark';
+import { enConvertNotes } from './en-convert-notes';
+import { enDocumentInspector } from './en-document-inspector';
+import { enLineNumbers } from './en-line-numbers';
 import { enApp } from './en-app';
-import { enTableProperties } from './table-properties';
+import { enTableProperties } from './en-table-properties';
 import { enRibbon } from './en-ribbon';
-import { enRibbonNames } from './ribbon-names';
+import { enRibbonNames } from './en-ribbon-names';
 
 /**
  * English display strings, the source of truth for the key set. Keys are the English UI text the
@@ -39,8 +39,8 @@ import { enRibbonNames } from './ribbon-names';
 export const en = {
 	...enEquations,
 	...enArrange,
-	...viewsStrings['en'],
-	...tableTabBase.en,
+	...enDocumentViews,
+	...enTableTabBase,
 	...enTableTab,
 	...enDesign,
 	...enStyleDialog,
@@ -50,7 +50,7 @@ export const en = {
 	...enApp,
 	...enTableProperties,
 	...enLineNumbers,
-	...compareLabels(),
+	...enCompare,
 	...enDropCap,
 	...enFindStories,
 	...enPasteOptions,

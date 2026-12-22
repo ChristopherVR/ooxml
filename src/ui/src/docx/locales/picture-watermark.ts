@@ -1,11 +1,5 @@
-export const enPictureWatermark = {
-	'Picture watermark': 'Picture watermark',
-	'Select Picture…': 'Select Picture…',
-	Scale: 'Scale',
-	Auto: 'Auto',
-	Washout: 'Washout',
-	'Select a picture for the watermark.': 'Select a picture for the watermark.',
-} as const;
+import { enPictureWatermark } from './en-picture-watermark';
+
 type Keys = keyof typeof enPictureWatermark;
 const fromValues = (values: string[]): Record<Keys, string> =>
 	Object.fromEntries(

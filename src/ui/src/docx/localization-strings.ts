@@ -1,5 +1,6 @@
 import { SUPPORTED_OFFICE_LOCALES } from 'ooxml-core/i18n';
 import { en, type LocaleStrings } from './locales/en';
+import { enOptions } from './locales/en-options';
 
 export type { LocaleStrings, LocalizationKey } from './locales/en';
 
@@ -25,6 +26,22 @@ const loaders: Readonly<Record<TranslatedLocale, () => Promise<Dictionary>>> = {
 	es: () => import('./locales/es').then(({ es }) => es),
 	'zh-CN': () => import('./locales/zh-CN').then(({ zhCN }) => zhCN),
 };
+type OptionTexts = Readonly<Record<string, string>>;
+const optionTexts: Partial<Record<string, OptionTexts>> = { en: enOptions };
+const optionLoaders: Readonly<Record<TranslatedLocale, () => Promise<OptionTexts>>> = {
+	fr: () => import('./locales/options').then(({ frOptions }) => frOptions),
+	de: () => import('./locales/options').then(({ deOptions }) => deOptions),
+	es: () => import('./locales/options').then(({ esOptions }) => esOptions),
+	'zh-CN': () => import('./locales/options').then(({ zhOptions }) => zhOptions),
+};
+
+/**
+ * `text` in the wording the Office options share (AutoRecover and its dialog), which can differ from
+ * the editor's own word for the same English text. English until the locale has loaded.
+ */
+export const optionText = (locale: string, text: string): string =>
+	optionTexts[locale]?.[text] ?? text;
+
 const loaded = new Set<TranslatedLocale>();
 const pending = new Map<TranslatedLocale, Promise<void>>();
 
@@ -42,8 +59,9 @@ export function loadEditorStrings(locale: string): Promise<void> {
 	const code = locale as TranslatedLocale;
 	const loading = pending.get(code);
 	if (loading) return loading;
-	const request = loaders[code]()
-		.then((dictionary) => {
+	const request = Promise.all([loaders[code](), optionLoaders[code]()])
+		.then(([dictionary, options]) => {
+			optionTexts[code] = options;
 			const table = strings[code];
 			Object.assign(table, dictionary, { ...table });
 			loaded.add(code);

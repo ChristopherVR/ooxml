@@ -220,10 +220,9 @@ const entries = [
 ] as const;
 
 type Key = (typeof entries)[number][0];
-const dictionary = (col: 0 | 1 | 2 | 3 | 4): Record<Key, string> =>
+const dictionary = (col: 1 | 2 | 3 | 4): Record<Key, string> =>
 	Object.fromEntries(entries.map((row) => [row[0], row[col]])) as Record<Key, string>;
 
-export const enArrange = dictionary(0);
 export const frArrange = dictionary(1);
 export const deArrange = dictionary(2);
 export const esArrange = dictionary(3);

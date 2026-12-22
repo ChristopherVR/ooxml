@@ -26,13 +26,12 @@ import { releaseStateCaches } from './state-caches';
 import type { CollaborationConfig, ClientReceiveResult, StepBatch } from 'ooxml-core/docx/ui';
 import { watchWordAddIns } from './add-in-mount';
 import { normalizeEditorLocale } from './localization';
-import { optionStrings } from 'ooxml-core/i18n';
 import type { CloudOpenedFile } from 'ooxml-core/embedding';
 import { FileRecovery } from '../files/file-recovery';
 import type { RecoveryEntry } from '../files/recovery-store';
 import type { ContentReplacement } from './replace-content';
 import { alertDialog } from '../dialog/message-dialogs';
-import { hasEditorStrings, loadEditorStrings } from './localization-strings';
+import { hasEditorStrings, loadEditorStrings, optionText } from './localization-strings';
 import {
 	applyThemeColors,
 	normalizeThemeMode,
@@ -195,13 +194,13 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		report: (message, failed) => {
 			if (failed)
 				void alertDialog({
-					title: optionStrings[this.core.locale].AutoRecover ?? 'AutoRecover',
+					title: optionText(this.core.locale, 'AutoRecover'),
 					message,
 					host: this,
 				});
 		},
 		locale: () => this.locale,
-		t: (text) => optionStrings[this.core.locale][text] ?? text,
+		t: (text) => optionText(this.core.locale, text),
 	}));
 	private readonly shellApi: ShellApi = {
 		setReadOnly: (readOnly) => {

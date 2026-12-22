@@ -1,0 +1,23 @@
+/** Table labels used by the main ribbon, the context menu, or the tab strip. */
+export const enTableTabBase = {
+	'tab.table-design': 'Table Design',
+	'tab.table-layout': 'Table Layout',
+	'Rows & Columns': 'Rows & Columns',
+	Merge: 'Merge',
+	'0.5 pt': '0.5 pt',
+	'0.75 pt': '0.75 pt',
+	'1 pt': '1 pt',
+	'1.5 pt': '1.5 pt',
+	'2.25 pt': '2.25 pt',
+	Blue: 'Blue',
+	Red: 'Red',
+	Green: 'Green',
+	'Inside horizontal border': 'Inside horizontal border',
+	'Inside vertical border': 'Inside vertical border',
+	'Align Center': 'Align Center',
+	'New Table Style': 'New Table Style',
+	'Modify Table Style': 'Modify Table Style',
+	'tableTab.mergeSelection': 'Select two or more cells that can be merged.',
+	'tableTab.splitDimensions': 'These dimensions cannot split the selected cell.',
+	'tableTab.insertColumnLeft': 'Select a cell where the table grid allows a column on the left.',
+} as const;

@@ -1,0 +1,38 @@
+export const multilevelListKeys = [
+	'Define New Multilevel List',
+	'Define New Multilevel List…',
+	'Level to modify',
+	'Number style for this level',
+	'Start at',
+	'Enter formatting for number',
+	'Restart list after',
+	'Legal style numbering',
+	'Number alignment',
+	'Aligned at (inches)',
+	'Text indent at (inches)',
+	'Follow number with',
+	'Tab character',
+	'Space',
+	'Nothing',
+	'Previous level (default)',
+	'Never',
+	'List preview',
+	'Use %1 through %9 for level numbers. Creates a new list for the selection.',
+	'Enter a start from 0 to 32767, positions within 22 inches and placeholders for this level or its ancestors.',
+	'Level',
+	'Bullet',
+	'Number font',
+	'Font',
+	'Size (pt)',
+	'Color (#rrggbb, blank for automatic)',
+	'Bold',
+	'Italic',
+	'Enter a font size from 1 to 400 and a colour such as #1F4E79.',
+	'Link level to style',
+	'(No style)',
+	'Add tab stop at (inches)',
+] as const;
+
+export const enMultilevelList = Object.fromEntries(multilevelListKeys.map((key) => [key, key])) as {
+	[Key in (typeof multilevelListKeys)[number]]: string;
+};

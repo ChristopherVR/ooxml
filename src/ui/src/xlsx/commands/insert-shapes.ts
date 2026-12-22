@@ -8,7 +8,8 @@ import {
 	type XlsxGeometryKit,
 } from 'ooxml-core/xlsx';
 import { editing, icon, target, type EditorContext, type RibbonControl } from 'ooxml-core/xlsx/ui';
-import { deShapes, enShapes, esShapes, frShapes, zhShapes } from '../../ribbon/shape-names';
+import { deShapes, esShapes, frShapes, zhShapes } from '../../ribbon/shape-names';
+import { enShapes } from '../../ribbon/shape-names-en';
 import { SHAPE_THUMB_VIEW_BOX, shapeThumbnailPathWith } from '../../ribbon/shape-thumbnail-path';
 import { field, textArea } from '../dialogs/fields';
 import { showDialog } from '../dialogs/frame';

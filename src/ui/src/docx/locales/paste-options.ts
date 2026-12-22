@@ -1,19 +1,5 @@
-export const enPasteOptions = {
-	'Paste Options (Ctrl)': 'Paste Options (Ctrl)',
-	'Keep Source Formatting': 'Keep Source Formatting',
-	'Merge Formatting': 'Merge Formatting',
-	'Keep Text Only': 'Keep Text Only',
-	'Paste Special': 'Paste Special',
-	'Paste Special...': 'Paste Special...',
-	'Paste as:': 'Paste as:',
-	'HTML Format': 'HTML Format',
-	'Formatted Text (RTF)': 'Formatted Text (RTF)',
-	'Unformatted Text': 'Unformatted Text',
-	'The browser did not let the editor read the clipboard. Press Ctrl+V to paste instead.':
-		'The browser did not let the editor read the clipboard. Press Ctrl+V to paste instead.',
-	'The clipboard holds nothing the editor can paste.':
-		'The clipboard holds nothing the editor can paste.',
-} as const;
+import { enPasteOptions } from './en-paste-options';
+
 type Keys = keyof typeof enPasteOptions;
 const fromValues = (values: string[]): Record<Keys, string> =>
 	Object.fromEntries(

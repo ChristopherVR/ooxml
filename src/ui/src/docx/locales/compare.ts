@@ -124,11 +124,8 @@ const labels = {
 	],
 } as const;
 
-export function compareLabels(column?: 0 | 1 | 2 | 3) {
+export function compareLabels(column: 0 | 1 | 2 | 3) {
 	return Object.fromEntries(
-		Object.entries(labels).map(([name, values]) => [
-			name,
-			column === undefined ? name : values[column],
-		]),
+		Object.entries(labels).map(([name, values]) => [name, values[column]]),
 	) as Record<keyof typeof labels, string>;
 }
