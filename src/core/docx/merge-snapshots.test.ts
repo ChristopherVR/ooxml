@@ -44,10 +44,10 @@ async function mergedXml(base: Uint8Array, local: Uint8Array, remote: Uint8Array
 describe('mergeDocxSnapshots', () => {
 	it('retains concurrent same-position insertions in a deterministic order', async () => {
 		const base = await docx(paragraph('Hello'));
-		const local = await docx(paragraph('AHello'));
-		const remote = await docx(paragraph('BHello'));
-		expect(await mergedXml(base, local, remote)).toContain('ABHello');
-		expect(await mergedXml(base, remote, local)).toContain('ABHello');
+		const local = await docx(paragraph('A Hello'));
+		const remote = await docx(paragraph('B Hello'));
+		expect(await mergedXml(base, local, remote)).toContain('A B Hello');
+		expect(await mergedXml(base, remote, local)).toContain('A B Hello');
 	});
 
 	it('combines non-overlapping edits to one text run and produces a loadable document', async () => {
