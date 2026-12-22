@@ -10,6 +10,7 @@ import {
 } from './edit-stencil-connector';
 import { proveConnector, connectRows } from './edit-connector';
 import { proveConnectorShape } from './edit-connector-reroute';
+import { settleDrawnLine } from './edit-line-settle';
 import { cells, numeric, setCell } from './edit-geometry-cells';
 
 /** A connector drawn here (no master) that is part of a group. */
@@ -56,7 +57,10 @@ export function prepareGroupConnector(
 		return refuse();
 	if (master) registerStencilShape(shape, master);
 	const glue = proveConnector(root, id, shape);
-	if (!master) proveConnectorShape(shape);
+	if (!master) {
+		settleDrawnLine(shape);
+		proveConnectorShape(shape);
+	}
 	for (const end of [glue.ends.begin, glue.ends.end]) {
 		if (
 			!end ||

@@ -34,6 +34,7 @@ import {
 } from './edit-connector';
 import { localPoint, shapeChain, worldFrame } from './edit-connector-world';
 import { groupConnector } from './edit-group-rotation';
+import { settleDrawnLine } from './edit-line-settle';
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
 import { connectorObstacles } from './edit-connector-obstacles';
 import { spaceConnectorRoute } from './edit-connector-spacing';
@@ -121,6 +122,7 @@ export function rerouteConnector(
 	const root = roots.get(pageId)!;
 	const shape = glue.shape;
 	const stencil = isStencilConnector(shape);
+	settleDrawnLine(shape);
 	const current = routeOf(shape);
 	proveConnectorShape(shape, current);
 	const local = connectorCells(shape);
@@ -298,6 +300,7 @@ export function glueExistingConnector(
 		...(edit.point === undefined ? {} : { point: edit.point }),
 	};
 	glueSites(root, target);
+	settleDrawnLine(shape);
 	proveConnectorShape(shape);
 	unglueConnector(root, glue, [end]);
 	glueEnd(root, shape, end, target);

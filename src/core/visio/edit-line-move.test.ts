@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { editVsdx } from './edit';
+import { parseVsdx } from './index';
 import { VisioPackage } from './package';
 import { attribute, children } from './sheet';
 import { cell, fixture, rectangle, row, section, shape } from './test-fixtures';
@@ -138,14 +139,12 @@ it.each([
 	{ LockEnd: [1] },
 	{ LockBegin: [0, '1'] },
 	{ LockEnd: [0, 'Sheet.2!User.lock'] },
-	{ PinX: [99, '(BeginX+EndX)/2'] },
-	{ Width: [3, 'SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)'] },
 	{ Angle: [0, '(PinX-2in)/1in'] },
 	{ Height: [0, 'PinX-2in'] },
 	{ Width: [2, '2rad'] },
 	{ Width: [2, '3in'] },
 ] satisfies Record<string, [number, string?]>[])(
-	'rejects protected, stale or pose-changing line cells (%s) atomically',
+	'rejects protected or pose-changing line cells (%s) atomically',
 	async (overrides) => {
 		const bytes = await source(line(3, 1.5, overrides));
 		const original = bytes.slice();
@@ -280,8 +279,6 @@ it.each([
 	{ EndX: [3, 'GUARD(3)'] },
 	{ Angle: [0, '0'] },
 	{ Width: [2] },
-	{ Angle: [1, 'ATAN2(EndY-BeginY,EndX-BeginX)'] },
-	{ LocPinX: [2, 'Width*0.5'] },
 ] satisfies Record<string, [number, string?]>[])(
 	'refuses unproven/protected endpoint changes (%s)',
 	async (overrides) => {
@@ -317,4 +314,51 @@ it('refuses endpoint length changes when absolute geometry cannot recalculate', 
 	await expect(editVsdx(await source(line(3, 1.5, {}, geometry)), [endpoint])).rejects.toThrow(
 		'dimension-dependent',
 	);
+});
+
+// A room or a file of an earlier release can hold a line whose ends moved without its other cells.
+it.each([
+	{ PinX: [99, '(BeginX+EndX)/2'] },
+	{ Width: [3, 'SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)'] },
+	{ Angle: [1, 'ATAN2(EndY-BeginY,EndX-BeginX)'] },
+	{ LocPinX: [2, 'Width*0.5'] },
+	{ EndX: [4], EndY: [6] },
+] satisfies Record<string, [number, string?]>[])(
+	'works a line out from its ends when its own cells are stale (%s)',
+	async (overrides) => {
+		const { EndX: [ex] = [3], EndY: [ey] = [1.5] } = overrides as Record<string, [number]>;
+		const bytes = await source(line(3, 1.5, overrides));
+		for (const edit of [move, endpoint]) {
+			const { bytes: saved } = await editVsdx(bytes, [edit]);
+			const after = await savedCells(saved);
+			const at = (name: string) => Number(attribute(after.get(name), 'V'));
+			const [dx, dy] = [at('EndX') - at('BeginX'), at('EndY') - at('BeginY')];
+			if (edit === move) {
+				expect(dx).toBeCloseTo(ex - 1, 9);
+				expect(dy).toBeCloseTo(ey - 1.5, 9);
+			}
+			expect(at('PinX')).toBeCloseTo((at('BeginX') + at('EndX')) / 2, 9);
+			expect(at('Width')).toBeCloseTo(Math.hypot(dx, dy), 9);
+			expect(at('Angle')).toBeCloseTo(Math.atan2(dy, dx), 9);
+			expect(at('LocPinX')).toBeCloseTo(at('Width') / 2, 9);
+			const [drawn] = (await parseVsdx(saved)).pages[0]!.shapes;
+			const [a, b, c, d, e, f] = drawn!.transform;
+			const { x, y } = drawn!.lineEnds!.end;
+			expect(a * x + c * y + e).toBeCloseTo(at('EndX'), 9);
+			expect(b * x + d * y + f).toBeCloseTo(at('EndY'), 9);
+		}
+	},
+);
+
+it('leaves the path of a line that is more than a straight run alone', async () => {
+	const geometry = section(
+		'Geometry',
+		row(1, 'MoveTo', cell('X', 0, 'Width*0') + cell('Y', 0)) +
+			row(2, 'LineTo', cell('X', 1, 'Width*0.5') + cell('Y', 1)) +
+			row(3, 'LineTo', cell('X', 2, 'Width*1') + cell('Y', 0)),
+	);
+	const stale = { Width: [3, 'SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)'] } as const;
+	await expect(
+		editVsdx(await source(line(3, 1.5, { Width: [...stale.Width] }, geometry)), [move]),
+	).rejects.toThrow('Line transform caches disagree');
 });

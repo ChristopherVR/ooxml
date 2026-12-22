@@ -39,6 +39,7 @@ import {
 	assertLineTranslation,
 	sameLineCoordinate,
 } from './edit-line-move';
+import { settleDrawnLine } from './edit-line-settle';
 import {
 	numeric,
 	guardedCell,
@@ -146,6 +147,7 @@ export function applyGeometryEdit(
 			edit.type === 'move-shape' ? 'move' : edit.type === 'delete-shape' ? 'delete' : 'resize',
 			groupRotation.groups,
 		);
+		if (edit.type !== 'delete-shape' && isLineSheet(cells(shape))) settleDrawnLine(shape);
 		const local = cells(shape);
 		const lineMove = edit.type === 'move-shape' && isLineSheet(local);
 		const resizeLocks =

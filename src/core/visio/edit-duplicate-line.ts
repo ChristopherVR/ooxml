@@ -3,6 +3,7 @@ import { isNativeGlueCell, isVisioWalkGlue, visioGlueTrigger } from './edit-conn
 import { cells, numeric } from './edit-geometry-admission';
 import { setCell } from './edit-geometry-cells';
 import { proveLocalLine } from './edit-line-move';
+import { settleDrawnLine } from './edit-line-settle';
 import { instanceCell, type StencilInstance } from './edit-instance-shape';
 import { isDynamicConnectorMaster } from './edit-stencil-connector';
 import { fail } from './package-common';
@@ -48,6 +49,7 @@ export const isLineSheet = (shape: Element): boolean => ENDS.some((name) => cell
 
 /** Admit a local straight line (glued or not) as the source of a copy and return its pin. */
 export function planLineCopy(shape: Element, code = 'UNSUPPORTED_DUPLICATE') {
+	settleDrawnLine(shape);
 	proveLocalLine(shape);
 	assertEndFormulas((name) => cells(shape).get(name), code);
 	const local = cells(shape);
