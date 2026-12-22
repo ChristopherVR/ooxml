@@ -2776,8 +2776,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       with scale and washout (`docx/picture-watermark.ts`, `e2e/docx/picture-watermark.spec.ts`).
 - [x] **P2** Convert to Endnote/Footnote also appears on a right-click inside a note's own text,
       as in Word, and converts that note (`src/ui/src/docx/convert-notes.test.ts`).
-- [ ] **P2** Note conversion and watermark leftovers: notes holding charts, shapes or floating
-      pictures (left in place), and drawing picture watermarks in Draft view.
+- [ ] **P2** Note conversion leftovers: a note of the opened file that holds charts, shapes, text
+      boxes, embedded objects or floating pictures moves with them as written
+      (`docx/write-moved-notes.ts`). Notes that hold SmartArt, or such drawings added since the file
+      was opened, are still left in place and reported. Draft view leaves text and picture
+      watermarks out: Word shows them only in Print Layout, reading views and print.
 - [ ] **P2** Inspect Document (File > Info > Check for Issues) inspects and undoably removes
       comments and revisions, document properties and personal information (setting and honouring
       `w:removePersonalInformation` and `w:removeDateAndTime`), custom XML data, header and footer
@@ -3530,8 +3533,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       rectangle or shading that fills a whole clip as the clip's own outline
       (`pdf/content-clip.ts`). It still reports (without silently dropping) other shapes that a
       non-rectangular clip cuts (curves, outlines, clips with dents or holes), and does not cut
-      pictures by such a clip; also reported are mesh shadings (Type 4-7), JBIG2 colour extensions, High Throughput JPEG 2000 and JPX
-      Part 2 extensions; scanned pages stay pictures unless the host supplies OCR (#319).
+      pictures by such a clip; also reported are mesh shadings (Type 4-7), JBIG2 colour extensions,
+      High Throughput JPEG 2000 and JPX Part 2 extensions; scanned pages stay pictures unless the host supplies OCR (#319).
 - [ ] **P1** Pagination is approximate (no Word-rendered page corpus yet); caret placement at line
       and page boundaries is heuristic; no kerning or complex-script shaping. Single line heights
       come from the browser's

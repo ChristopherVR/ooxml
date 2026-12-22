@@ -9,6 +9,7 @@ import { allocatorForPart, writeNewRelationships } from './part-relationships';
 import type { DocPrIdAllocator } from './docpr-ids';
 import { keepUntouchedMarkup } from './save-part-splice';
 import { splitMovedRanges } from './split-moved-ranges';
+import { copyMovedNote, movedNoteSources } from './write-moved-notes';
 import { buildXml, children, getW, parseXml } from './xml';
 import { applyBlocks } from './write';
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
@@ -55,6 +56,7 @@ export async function applyNoteEdits(
 	const contentWidthTwips = Math.round(
 		(model.page.width - model.page.marginLeft - model.page.marginRight) * 15,
 	);
+	const sources = await movedNoteSources(zip, model, base);
 	for (const [kind, { part: fallback, key }] of Object.entries(PARTS) as [
 		keyof typeof PARTS,
 		(typeof PARTS)[keyof typeof PARTS],
@@ -120,17 +122,21 @@ export async function applyNoteEdits(
 				throw new Error(
 					`${kind} ${note.id} is the id of the ${type} in ${part}; it was not saved.`,
 				);
+			let moved: ReturnType<typeof copyMovedNote>;
 			if (!element) {
 				element = doc.createElementNS(WORD_NS, `w:${kind}`);
 				element.setAttributeNS(WORD_NS, 'w:id', note.id);
 				doc.documentElement.appendChild(element);
+				moved = copyMovedNote(sources, kind, note, element, allocator, model);
 			}
-			if (original) splitMovedRanges(element, original.blocks, note.blocks);
+			const blocks = moved?.blocks ?? note.blocks;
+			const before = moved?.base ?? original?.blocks;
+			if (before) splitMovedRanges(element, before, blocks);
 			applyBlocks(
 				doc,
 				element,
-				note.blocks,
-				original?.blocks ?? [],
+				blocks,
+				before ?? [],
 				allocator,
 				contentWidthTwips,
 				null,

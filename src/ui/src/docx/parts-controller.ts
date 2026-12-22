@@ -442,7 +442,7 @@ export class PartsController {
 		if (plan.skipped.length)
 			this.host.reportError(
 				new Error(
-					`${plan.skipped.length} note(s) hold charts, shapes or floating pictures and were not converted.`,
+					`${plan.skipped.length} note(s) hold SmartArt, or drawings that the opened file does not have, and were not converted.`,
 				),
 			);
 	}

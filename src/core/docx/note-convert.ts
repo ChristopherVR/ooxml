@@ -57,10 +57,10 @@ function eachRun(blocks: Block[], visit: (run: TextRun) => void): void {
 }
 
 /**
- * Pictures are rewritten from the model in the other part; drawings kept only as source XML
- * (charts, SmartArt, shapes, text boxes, floating pictures) cannot follow yet.
+ * Pictures are rewritten from the model in the other part. Other drawings (charts, shapes, text
+ * boxes, floating pictures) are kept only as the XML of the loaded file.
  */
-function canMove(note: Note): boolean {
+function movesAsModel(note: Note): boolean {
 	let movable = true;
 	eachRun(note.blocks, (run) => {
 		const image = run.image;
@@ -70,34 +70,45 @@ function canMove(note: Note): boolean {
 	return movable;
 }
 
+/** SmartArt names relationships of its story inside its data part, so it stays where it is. */
+const holdsDiagram = (note: Note) => JSON.stringify(note.blocks).includes('"diagram":');
+
 /**
  * The style a note's text or reference takes in the other kind: Word swaps FootnoteText and
  * FootnoteReference for their Endnote counterparts. When the document does not define the
  * counterpart, the original style stays so the note keeps its look.
  */
-function mappedStyle(
+export function noteStyleIn(
 	style: string | undefined,
 	from: NoteKind,
-	names: typeof TEXT_STYLE | typeof REFERENCE_STYLE,
-	defined: Record<string, unknown> | undefined,
+	to: NoteKind,
+	type: 'text' | 'mark',
+	styles: StyleCatalogs,
 ): string | undefined {
+	const names = type === 'text' ? TEXT_STYLE : REFERENCE_STYLE;
 	if (style !== names[from]) return style;
-	const target = names[OTHER[from]];
-	return defined?.[target] ? target : style;
+	const catalog = type === 'text' ? styles.paragraphStyles : styles.characterStyles;
+	return catalog?.styles[names[to]] ? names[to] : style;
 }
 
 /** A reference run or note number mark moved to the other kind; other formatting is kept. */
 export function convertNoteRun(run: TextRun, from: NoteKind, styles: StyleCatalogs): TextRun {
-	const style = mappedStyle(run.style, from, REFERENCE_STYLE, styles.characterStyles?.styles);
+	const style = noteStyleIn(run.style, from, OTHER[from], 'mark', styles);
 	return style === run.style ? { ...run } : { ...run, style: style! };
 }
 
-function convertNoteBlocks(note: Note, from: NoteKind, id: string, styles: StyleCatalogs): Block[] {
-	const to = OTHER[from];
+/** The blocks of `note`, a note of kind `from`, as those of note `id` of kind `to`. */
+export function mapNoteBlocks(
+	note: Note,
+	from: NoteKind,
+	to: NoteKind,
+	id: string,
+	styles: StyleCatalogs,
+): Block[] {
 	const oldPrefix = `${PREFIX[from]}${note.id}-`;
 	const newPrefix = `${PREFIX[to]}${id}-`;
 	return mapParagraphs(structuredClone(note.blocks), (paragraph) => {
-		const style = mappedStyle(paragraph.style, from, TEXT_STYLE, styles.paragraphStyles?.styles);
+		const style = noteStyleIn(paragraph.style, from, to, 'text', styles);
 		return {
 			...paragraph,
 			...(style !== undefined ? { style } : {}),
@@ -105,7 +116,9 @@ function convertNoteBlocks(note: Note, from: NoteKind, id: string, styles: Style
 				? newPrefix + paragraph.id.slice(oldPrefix.length)
 				: paragraph.id,
 			runs: paragraph.runs.map((run) =>
-				run.noteMark === from ? { ...convertNoteRun(run, from, styles), noteMark: to } : run,
+				run.noteMark === from && to !== from
+					? { ...convertNoteRun(run, from, styles), noteMark: to }
+					: run,
 			),
 		};
 	});
@@ -125,7 +138,8 @@ function maxId(notes: readonly Note[] | undefined, reserved: Iterable<string> = 
 
 /**
  * Plans moving the selected notes to the other part. `reservedIds` holds ids each part already
- * uses on disk (such as notes deleted this session), so a moved note never takes one over.
+ * uses on disk (such as notes deleted this session), so a moved note never takes one over; a
+ * note with drawings the model does not hold in full moves only when it is one of them.
  */
 export function planNoteConversion(
 	parts: NoteParts,
@@ -141,9 +155,13 @@ export function planNoteConversion(
 		moved: new Map(),
 		skipped: [],
 	};
+	const saved = {
+		footnote: new Set(reservedIds.footnote),
+		endnote: new Set(reservedIds.endnote),
+	};
 	const next = {
-		footnote: maxId(parts.footnotes, reservedIds.footnote),
-		endnote: maxId(parts.endnotes, reservedIds.endnote),
+		footnote: maxId(parts.footnotes, saved.footnote),
+		endnote: maxId(parts.endnotes, saved.endnote),
 	};
 	const incoming: Record<NoteKind, Note[]> = { footnote: [], endnote: [] };
 	for (const from of ['footnote', 'endnote'] as const) {
@@ -152,7 +170,10 @@ export function planNoteConversion(
 				plan[KEY[from]].push(note);
 				continue;
 			}
-			if (!canMove(note)) {
+			const origin =
+				note.movedFrom ??
+				(!movesAsModel(note) && saved[from].has(note.id) ? { kind: from, id: note.id } : undefined);
+			if (origin ? holdsDiagram(note) : !movesAsModel(note)) {
 				plan.skipped.push({ kind: from, id: note.id });
 				plan[KEY[from]].push(note);
 				continue;
@@ -160,7 +181,11 @@ export function planNoteConversion(
 			const to = OTHER[from];
 			const id = newId?.() ?? String(++next[to]);
 			plan.moved.set(`${from}:${note.id}`, { kind: to, id });
-			incoming[to].push({ id, blocks: convertNoteBlocks(note, from, id, styles) });
+			incoming[to].push({
+				id,
+				blocks: mapNoteBlocks(note, from, to, id, styles),
+				...(origin && { movedFrom: { ...origin, as: id } }),
+			});
 		}
 	}
 	plan.footnotes.push(...incoming.footnote);

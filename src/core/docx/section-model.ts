@@ -134,4 +134,9 @@ export interface SectionProperties {
 export interface Note {
 	id: string;
 	blocks: Block[];
+	/**
+	 * The note of the loaded file this one was (Convert Notes), when it holds drawings only that
+	 * file has; `as` is the id it was given when it moved, which its paragraph ids start with.
+	 */
+	movedFrom?: { kind: 'footnote' | 'endnote'; id: string; as: string };
 }

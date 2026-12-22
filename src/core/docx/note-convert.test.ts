@@ -167,6 +167,103 @@ describe('convertNotes', () => {
 		expect(model.endnotes).toEqual([]);
 	});
 
+	describe('with drawings only the file has', () => {
+		const WPS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
+		const MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+		const C = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
+		const chart = `<w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="457200"/><wp:docPr id="7" name="Chart 7"/><a:graphic><a:graphicData uri="${C}"><c:chart xmlns:c="${C}" r:id="rId1"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+		const shape = `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:inline><wp:extent cx="914400" cy="457200"/><wp:docPr id="8" name="Shape 8"/><a:graphic><a:graphicData uri="${WPS}"><wps:wsp><wps:spPr><a:prstGeom prst="ellipse"/></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice></mc:AlternateContent></w:r>`;
+		const drawings = async () => {
+			const zip = await JSZip.loadAsync(await fixture());
+			zip.file(
+				'word/footnotes.xml',
+				`<w:footnotes ${ns} xmlns:mc="${MC}" xmlns:wps="${WPS}" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" mc:Ignorable="w14">${separators('footnote')}${note('footnote', '1', text(' Chart ') + chart + shape)}${note('footnote', '2', text(' Second foot.'))}</w:footnotes>`,
+			);
+			zip.file(
+				'word/_rels/footnotes.xml.rels',
+				`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/chart" Target="charts/chart1.xml"/></Relationships>`,
+			);
+			// The id the chart had is taken in the other part.
+			zip.file(
+				'word/_rels/endnotes.xml.rels',
+				`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/hyperlink" Target="https://example.com/" TargetMode="External"/></Relationships>`,
+			);
+			zip.file(
+				'word/charts/chart1.xml',
+				`<c:chartSpace xmlns:c="${C}"><c:chart><c:plotArea/></c:chart></c:chartSpace>`,
+			);
+			return loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		};
+		const saved = { footnote: ['1', '2'], endnote: ['1'] };
+		const part = async (bytes: Uint8Array, name: string) =>
+			(await JSZip.loadAsync(bytes)).file(name)!.async('string');
+
+		it('moves them as written, with their relationships', async () => {
+			const loaded = await drawings();
+			const { model, plan } = convertNotes(loaded.model, 'footnotesToEndnotes', saved);
+			expect(plan.skipped).toEqual([]);
+			const bytes = await loaded.save(model);
+			const endnotes = await part(bytes, 'word/endnotes.xml');
+			expect(endnotes).toContain('<w:endnoteRef/>');
+			expect(endnotes).not.toContain('footnoteRef');
+			expect(endnotes).toContain('w:val="EndnoteText"');
+			expect(endnotes).toContain('<mc:Choice Requires="wps">');
+			expect(endnotes).toContain(`xmlns:wps="${WPS}"`);
+			const id = /<c:chart [^>]*r:id="([^"]+)"/.exec(endnotes)![1]!;
+			expect(id).not.toBe('rId1');
+			expect(await part(bytes, 'word/_rels/endnotes.xml.rels')).toMatch(
+				new RegExp(`Id="${id}"[^>]*Target="charts/chart1.xml"`),
+			);
+			expect(await part(bytes, 'word/footnotes.xml')).not.toContain('chart');
+			const reopened = (await loadDocx(bytes)).model;
+			const images = expectParagraph(at(reopened.endnotes, 1).blocks[0]).runs.filter(
+				(run) => run.image,
+			);
+			expect(images).toHaveLength(2);
+		});
+
+		it('keeps them through an edit, and through a second move back', async () => {
+			const loaded = await drawings();
+			const once = convertNotes(loaded.model, { kind: 'footnote', id: '1' }, saved).model;
+			const moved = at(once.endnotes, 1);
+			const back = convertNotes(once, { kind: 'endnote', id: moved.id }, saved).model;
+			const own = at(back.footnotes, 1);
+			expect(own.movedFrom).toEqual({ kind: 'footnote', id: '1', as: own.id });
+			const paragraph = expectParagraph(own.blocks[0]);
+			paragraph.runs = paragraph.runs.map((run) =>
+				run.text === ' Chart ' ? { ...run, text: ' Edited ' } : run,
+			);
+			const footnotes = await part(await loaded.save(back), 'word/footnotes.xml');
+			expect(footnotes).toContain(' Edited ');
+			expect(footnotes).toContain('<c:chart');
+			expect(footnotes).toContain('prst="ellipse"');
+			expect(footnotes).not.toContain('endnoteRef');
+		});
+
+		it('leaves SmartArt where it is, and saves a note whose source is made up', async () => {
+			const loaded = await drawings();
+			const image = expectParagraph(at(loaded.model.footnotes, 0).blocks[0]).runs.find(
+				(run) => run.image,
+			)!.image!;
+			const other = structuredClone(loaded.model);
+			Object.assign(image, { diagram: {} });
+			expect(convertNotes(loaded.model, 'footnotesToEndnotes', saved).plan.skipped).toEqual([
+				{ kind: 'footnote', id: '1' },
+			]);
+			const notes = [
+				...other.endnotes!,
+				{
+					id: '9',
+					blocks: [{ id: 'q', type: 'paragraph', style: 'Normal', runs: [{ text: 'x' }] }],
+					movedFrom: { kind: 'x' },
+				},
+			];
+			const model = { ...other, endnotes: notes } as unknown as DocumentModel;
+			const again = await drawings();
+			await expect(again.save(model)).resolves.toBeInstanceOf(Uint8Array);
+		});
+	});
+
 	it('leaves notes with source-only drawings in place and reports them', async () => {
 		const loaded = await loadDocx(await fixture());
 		const image = expectParagraph(at(loaded.model.footnotes, 0).blocks[0]).runs.find(

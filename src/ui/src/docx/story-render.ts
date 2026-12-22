@@ -75,7 +75,8 @@ function storySerializer(
 	const base = DOMSerializer.fromSchema(schema);
 	const image = base.nodes.image!;
 	const drawing = (node: ProseMirrorNode): HTMLElement => {
-		if (options.omitFloating && node.attrs.anchored) {
+		const { anchored, watermark, pictureWatermark } = node.attrs;
+		if (options.omitFloating && (anchored || watermark || pictureWatermark)) {
 			const omitted = document.createElement('span');
 			omitted.className = 'dve-floating-omitted';
 			omitted.hidden = true;
@@ -96,7 +97,8 @@ function storySerializer(
 
 /**
  * A Draft view preview of a header, footer or note: its blocks read-only, pictures through the
- * editor's media cache, and floating drawings left out as Word's Draft view leaves them out.
+ * editor's media cache, and floating drawings and watermarks left out as Word's Draft view leaves
+ * them out.
  */
 export function renderStoryPreview(
 	blocks: Block[],
