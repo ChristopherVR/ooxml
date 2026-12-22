@@ -23,6 +23,8 @@ const FIXTURE = resolve(process.cwd(), '../../../../e2e/pptx/fixtures/sample-dec
 
 type ViewerInstance = Pick<
 	PowerPointViewerAPI,
+	| 'acknowledgeSave'
+	| 'getSaveSnapshot'
 	| 'getSlideCount'
 	| 'addSlide'
 	| 'isDirty'
@@ -271,5 +273,28 @@ describe('PowerPointViewer opening from a cloud place', () => {
 			expect.any(Uint8Array),
 			expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
 		);
+		// The host did not call that a copy, so it is the file of the presentation now.
+		await new Promise((resolve) => {
+			setTimeout(resolve, 0);
+		});
+		flushSync();
+		saveButton(target).click();
+		await vi.waitFor(() => expect(hostSave).toHaveBeenCalledTimes(2), { timeout: 15000 });
+		expect(hostSave).toHaveBeenLastCalledWith(
+			expect.any(Uint8Array),
+			expect.objectContaining({ reason: 'save', fileName: 'presentation.pptx' }),
+		);
+	});
+
+	it('takes an acknowledged save of a new presentation as its file', async () => {
+		const { target, instance } = await mountViewer({ save: vi.fn(async () => undefined) });
+		click([...ribbonTabButtons(target)].find((tab) => tab.textContent?.trim() === 'File'));
+		click(target.querySelector('.templates button'));
+		await vi.waitFor(() => expect(instance.getSlideCount()).toBe(1), { timeout: 15000 });
+		flushSync();
+		const { revision, keepOriginal } = await instance.getSaveSnapshot();
+		expect(keepOriginal).toBe(true);
+		instance.acknowledgeSave(revision);
+		expect((await instance.getSaveSnapshot()).keepOriginal).toBeUndefined();
 	});
 });

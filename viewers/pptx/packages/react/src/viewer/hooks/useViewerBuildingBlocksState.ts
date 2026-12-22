@@ -58,8 +58,8 @@ export interface UseViewerBuildingBlocksStateInput {
 	content: ArrayBuffer | Uint8Array | null;
 	canEdit: boolean;
 	filePath?: string;
-	/** File > New started the open document and it has no file yet. */
-	isNewDocument?: boolean;
+	/** Forwarded to `useViewerIntegration`. */
+	cloudDocument?: CloudDocumentController | undefined;
 	/** Forwarded to `useViewerIntegration`. */
 	trackOutput?: CloudDocumentController['track'] | undefined;
 	/** Host `initialSlide`: the slide shown after each load; forwarded to `useViewerIntegration`. */
@@ -288,7 +288,7 @@ export function useViewerBuildingBlocksState(
 		gridSpacingPx,
 		content,
 		filePath,
-		isNewDocument: input.isNewDocument ?? false,
+		cloudDocument: input.cloudDocument,
 		trackOutput: input.trackOutput,
 		autosaveEnabled,
 		initialSlide,

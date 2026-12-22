@@ -94,9 +94,9 @@ export interface CreatedDocument {
 	/** The host's name and path when it was created, to tell when the host follows. */
 	readonly hostFileName: string | undefined;
 	readonly hostFilePath: string | undefined;
-	/** The name the host's storage reported for a Save As: later saves go there. */
+	/** The name it was saved under: later saves go there. */
 	readonly savedName?: string;
-	/** The host's storage took the document as a file of its own, under this name. */
+	/** The host took the document as a file of its own, under this name. */
 	readonly saved: (fileName: string) => void;
 }
 
@@ -153,11 +153,27 @@ function createOutputMemory() {
 	};
 }
 
+/** What a document without a name is saved as. */
+const NEW_DOCUMENT_NAME = 'presentation.pptx';
+
 let createdDocuments = 0;
 
 /** Unique across sessions; its last part is the name a recovery list shows. */
 function createdDocumentKey(): string {
-	return `new:${Date.now().toString(36)}-${++createdDocuments}/presentation.pptx`;
+	return `new:${Date.now().toString(36)}-${++createdDocuments}/${NEW_DOCUMENT_NAME}`;
+}
+
+/** The document started with File > New, while it has no file of its own. */
+export function documentWithoutFile({
+	file,
+	created,
+}: CloudDocumentState): CreatedDocument | undefined {
+	return !file && created?.savedName === undefined ? created : undefined;
+}
+
+/** The host stored `created` itself and told so: it is a file from now on, like after a save. */
+export function acknowledgeNewDocument(created: CreatedDocument): void {
+	created.saved(NEW_DOCUMENT_NAME);
 }
 
 export function createCloudDocumentController(): CloudDocumentController {
@@ -229,35 +245,58 @@ export interface CloudDocumentView extends CloudDocumentHostValues {
 	readonly documentKey?: string;
 }
 
-/** By document (its first state) and storage, so a re-render gets the same one. */
+type NewDocumentStorages = WeakMap<DocumentStorage, DocumentStorage>;
+
+/** By document (its first state) and storage, so a re-render gets the same one: unsaved, saved. */
 const newDocumentStorages = new WeakMap<
 	CreatedDocument['saved'],
-	WeakMap<DocumentStorage, DocumentStorage>
+	readonly [NewDocumentStorages, NewDocumentStorages]
 >();
 
+const OTHER_STORAGE_METHODS = [
+	'open',
+	'readRecovery',
+	'writeRecovery',
+	'clearRecovery',
+	'replaceRecovery',
+	'listRecovery',
+] as const satisfies readonly (keyof DocumentStorage)[];
+
 /**
- * `storage` for a document without a file: every save is a Save As, so no old file is written. A
- * storage that reports the name it saved under has made the document that file.
+ * `storage` for a document started with File > New. Until it has a file every save is a Save As,
+ * so no old file is written. A save that succeeds, and that neither side calls a separate copy,
+ * makes the document the file it was saved as, named by the storage if it reports a name.
  */
 function newDocumentStorage(storage: DocumentStorage, created: CreatedDocument): DocumentStorage {
-	let wrappers = newDocumentStorages.get(created.saved);
-	if (!wrappers) {
-		wrappers = new WeakMap();
-		newDocumentStorages.set(created.saved, wrappers);
+	let byState = newDocumentStorages.get(created.saved);
+	if (!byState) {
+		byState = [new WeakMap(), new WeakMap()];
+		newDocumentStorages.set(created.saved, byState);
 	}
+	const isNew = created.savedName === undefined;
+	const wrappers = byState[isNew ? 0 : 1];
 	let wrapper = wrappers.get(storage);
 	if (!wrapper) {
-		wrapper = Object.create(storage, {
+		const properties: PropertyDescriptorMap = {
 			save: {
 				value: async (bytes: Uint8Array, meta: DocumentSaveMeta) => {
-					const result = await storage.save(bytes, { ...meta, reason: 'saveAs' });
-					const name = result?.fileName?.trim();
-					if (name && !result?.keepOriginal && !meta.keepOriginal) created.saved(name);
+					const result = await storage.save(bytes, isNew ? { ...meta, reason: 'saveAs' } : meta);
+					if (!result?.keepOriginal && !meta.keepOriginal) {
+						created.saved(result?.fileName?.trim() || meta.fileName);
+					}
 					return result;
 				},
 				enumerable: true,
 			},
-		}) as DocumentStorage;
+		};
+		// Called on the storage itself: a class with private fields accepts no other `this`.
+		for (const name of OTHER_STORAGE_METHODS) {
+			const method: unknown = storage[name];
+			if (typeof method === 'function') {
+				properties[name] = { value: method.bind(storage), enumerable: true };
+			}
+		}
+		wrapper = Object.create(storage, properties) as DocumentStorage;
 		wrappers.set(storage, wrapper);
 	}
 	return wrapper;
@@ -283,7 +322,8 @@ function hostFollows(created: CreatedDocument, host: CloudDocumentHostValues): b
  *
  * A document started with File > New (`created`) keeps the host's storage and edit right only: it
  * has no name, its saves reach the storage as `saveAs`, and its recovery copy has its own key.
- * Once the storage reported the name of such a save, that is its name and saves are plain again.
+ * Once such a save succeeded, it is the file it was saved as: it has that name, and saves are plain
+ * again. A later Save As that gives it another name renames it.
  */
 export function resolveCloudDocumentView(
 	file: CloudOpenedFile | null,
@@ -294,7 +334,7 @@ export function resolveCloudDocumentView(
 		const { key, savedName } = created;
 		const isNew = savedName === undefined;
 		return {
-			storage: isNew && host.storage ? newDocumentStorage(host.storage, created) : host.storage,
+			storage: host.storage && newDocumentStorage(host.storage, created),
 			canEdit: host.canEdit,
 			fileName: savedName,
 			filePath: created.keyed ? key : undefined,

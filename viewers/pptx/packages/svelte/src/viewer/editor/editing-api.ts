@@ -6,7 +6,12 @@ import {
 	savedPresentationFileName,
 	savedPresentationRevision,
 } from 'ooxml-ui/pptx';
-import type { DocumentStorage, PptxSaveAcknowledgement, PptxSaveSnapshot } from 'ooxml-ui/pptx';
+import type {
+	CloudDocumentController,
+	DocumentStorage,
+	PptxSaveAcknowledgement,
+	PptxSaveSnapshot,
+} from 'ooxml-ui/pptx';
 import type { PptxSaveFormat } from 'pptx-viewer-core';
 
 import type { EditorState } from './editor-state.svelte';
@@ -60,8 +65,8 @@ export function createEditingApi(
 	discardRecovery: () => void = () => undefined,
 	getSourceName: () => string | undefined = () => undefined,
 	afterSave?: (format: PptxSaveFormat) => void,
-	/** Whether File > New started the open document and it has no file yet. */
-	isNewDocument: () => boolean = () => false,
+	/** Tells whether File > New started the open document and it has no file yet. */
+	cloudDocument?: CloudDocumentController,
 ): EditingApi {
 	const saveRevision = createSaveRevisionController({
 		getSources: () => saveChangeSources(editor),
@@ -71,7 +76,7 @@ export function createEditingApi(
 			onSavedClean();
 		},
 		discardRecovery,
-		isNewDocument,
+		cloudDocument,
 	});
 	// Serialise without clearing the dirty flag, deliver, and only then decide: a rejected upload
 	// keeps the document unsaved, and so does an edit made while it was in flight.

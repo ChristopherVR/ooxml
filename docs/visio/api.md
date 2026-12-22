@@ -317,6 +317,10 @@ handles the cancelable DOM event with `preventDefault()`. Canceling the operatio
   A rejection is reported as `document-error` and the drawing stays dirty with its AutoRecover
   copy. One save runs at a time (a Save while one is pending is ignored), and an edit made while
   the host save runs keeps the drawing dirty and its AutoRecover copy.
+- What `save` answers decides where the next Save goes. Reject when the user cancels. Resolve with
+  `{ keepOriginal: true }` when you stored a separate copy: the open drawing stays what it was. Any
+  other success means that the drawing now is the file you stored, under the returned `fileName` or
+  else the name you were given, and a later `'save'` means that file.
 - A command a capability removed (`save: false`, `open: false`) raises no `file-command` and
   never reaches `storage`.
 - A drawing started with File > New has no file yet. Its first save arrives with `reason: 'saveAs'`,

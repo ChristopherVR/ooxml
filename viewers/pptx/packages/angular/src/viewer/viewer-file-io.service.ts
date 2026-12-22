@@ -94,8 +94,6 @@ interface FileIOHost {
 	readonly markSaved?: () => void;
 	/** The host acknowledged the current save revision: drop the crash-recovery copy. */
 	readonly discardRecovery?: () => void;
-	/** Whether File > New started the open document and it has no file yet. */
-	readonly isNewDocument?: () => boolean;
 }
 
 @Injectable()
@@ -175,7 +173,7 @@ export class ViewerFileIOService {
 		markClean: () => this.host?.markSaved?.(),
 		discardRecovery: () => this.host?.discardRecovery?.(),
 		// The host's own save (`storage` or a snapshot) must keep the file it opened.
-		isNewDocument: () => this.host?.isNewDocument?.() ?? this.createdDocument() !== undefined,
+		cloudDocument: this.cloudDocument,
 	});
 
 	/** The revision of the document as it is now; changes after every edit. */

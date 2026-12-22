@@ -127,8 +127,8 @@ export interface UseViewerIntegrationInput {
 	 * Options > Save > "keep the last AutoRecover version"). Default: keep it.
 	 */
 	discardRecoveryOnHostSave?: () => void;
-	/** File > New started the open document and it has no file yet. */
-	isNewDocument?: boolean;
+	/** Tells whether File > New started the open document and it has no file yet. */
+	cloudDocument?: CloudDocumentController | undefined;
 	/** The name of an open document that is not the host's; `filePath` is only its recovery key. */
 	ownFileName?: string | undefined;
 	/** Forwarded to {@link useContentLifecycle}. */
@@ -458,7 +458,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 			state.setIsDirty(false);
 		},
 		discardRecovery: input.discardRecoveryOnHostSave ?? (() => undefined),
-		isNewDocument: () => input.isNewDocument ?? false,
+		cloudDocument: input.cloudDocument,
 	});
 
 	// The public handle, also handed to host region renderers as `context.viewer`

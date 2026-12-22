@@ -102,7 +102,6 @@ export function toViewerStateOptions(
 			return storage ? saveProgress.wrap(storage) : storage;
 		},
 		getHostStorage: () => getProps().storage,
-		isNewDocument: () => view().newDocument !== undefined,
 		getHostDocumentName: () => ({
 			fileName: getProps().fileName,
 			filePath: getProps().filePath,

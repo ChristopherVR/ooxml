@@ -16,7 +16,9 @@
  *    the document stays dirty and the recovery copy is kept: it may hold the later edits;
  *  - an acknowledgement older than one already accepted is stale and ignored, and a revision
  *    that was never issued is unknown; neither changes anything;
- *  - a failed persist is simply never acknowledged, so the document stays dirty.
+ *  - a failed persist is simply never acknowledged, so the document stays dirty;
+ *  - an accepted acknowledgement gives a presentation started with File > New its file, as a save
+ *    through the host's storage does, unless the revision is one of the document it replaced.
  *
  * Undo back to the saved content is an edit like any other: the revision moves on, so the
  * document is dirty until the next save. (Undoing and redoing between two reads of the revision
@@ -29,6 +31,8 @@
  */
 
 import { autosaveSnapshotMark, autosaveSourcesChanged } from '../autosave-tick';
+import { acknowledgeNewDocument, documentWithoutFile } from '../cloud-open';
+import type { CloudDocumentController, CreatedDocument } from '../cloud-open';
 import { presentationCopies } from '../vba-save';
 import type { AutosaveSnapshotMark } from '../autosave-tick';
 
@@ -69,8 +73,8 @@ export interface SaveRevisionControllerDeps {
 	markClean(): void;
 	/** Drop the crash-recovery copy of the saved document (best effort, honours the option). */
 	discardRecovery(): void;
-	/** Whether File > New started the open document and it has no file yet. */
-	isNewDocument?(): boolean;
+	/** Tells whether File > New started the open document and it has no file yet. */
+	cloudDocument?: Pick<CloudDocumentController, 'getSnapshot'> | undefined;
 }
 
 export interface SaveRevisionController {
@@ -91,17 +95,29 @@ export function createSaveRevisionController(
 	let revision = 0;
 	let mark: AutosaveSnapshotMark | undefined;
 	let savedRevision = 0;
+	let tracked: CreatedDocument['saved'] | undefined;
+	/** The first revision of `tracked`: an older one belongs to the document it replaced. */
+	let trackedFrom = 0;
 
 	const observe = (): number => {
 		const sources = deps.getSources();
+		const opened = deps.cloudDocument?.getSnapshot().created?.saved;
+		const replaced = opened !== tracked;
 		// A binding that offers no sources cannot be told apart from itself: every read is a new
 		// revision, so nothing but an immediate acknowledgement is ever "current" (never falsely clean).
-		if (sources.length === 0 || autosaveSourcesChanged(mark, sources)) {
+		if (replaced || sources.length === 0 || autosaveSourcesChanged(mark, sources)) {
 			revision += 1;
 			mark = autosaveSnapshotMark('', sources);
 		}
+		if (replaced) {
+			tracked = opened;
+			trackedFrom = revision;
+		}
 		return revision;
 	};
+
+	const newDocument = (): CreatedDocument | undefined =>
+		deps.cloudDocument && documentWithoutFile(deps.cloudDocument.getSnapshot());
 
 	return {
 		getRevision: observe,
@@ -109,12 +125,12 @@ export function createSaveRevisionController(
 		async snapshot() {
 			// Read before serialising: an edit made while the bytes are produced is newer.
 			const at = observe();
-			const newDocument = deps.isNewDocument?.() ?? false;
+			const isNew = newDocument() !== undefined;
 			const content = await deps.serialize();
 			return {
 				revision: at,
 				content,
-				...((newDocument || presentationCopies.has(content)) && { keepOriginal: true }),
+				...((isNew || presentationCopies.has(content)) && { keepOriginal: true }),
 			};
 		},
 		acknowledge(acknowledged) {
@@ -127,6 +143,10 @@ export function createSaveRevisionController(
 			}
 			const repeated = acknowledged === savedRevision;
 			savedRevision = acknowledged;
+			const created = newDocument();
+			if (created && acknowledged >= trackedFrom) {
+				acknowledgeNewDocument(created);
+			}
 			if (acknowledged !== current) {
 				return { status: 'pending', revision: acknowledged, currentRevision: current };
 			}

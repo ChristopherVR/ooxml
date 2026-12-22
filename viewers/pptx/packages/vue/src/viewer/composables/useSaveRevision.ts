@@ -1,4 +1,9 @@
-import type { DocumentStorage, SaveRevisionController, ViewerOptions } from 'ooxml-ui/pptx';
+import type {
+	CloudDocumentController,
+	DocumentStorage,
+	SaveRevisionController,
+	ViewerOptions,
+} from 'ooxml-ui/pptx';
 import {
 	createSaveRevisionController,
 	deleteAutosaveSnapshot,
@@ -17,8 +22,8 @@ export interface UseSaveRevisionInput {
 	 * landed recovery snapshot also clears, so the revision (not the flag) decides what is saved.
 	 */
 	markDirty: () => void;
-	/** Whether File > New started the open document and it has no file yet. */
-	isNewDocument?: () => boolean;
+	/** Tells whether File > New started the open document and it has no file yet. */
+	cloudDocument?: CloudDocumentController;
 	filePath: () => string | undefined;
 	storage: () => DocumentStorage | undefined;
 	getOptions: () => ViewerOptions | undefined;
@@ -34,7 +39,7 @@ export function useSaveRevision(input: UseSaveRevisionInput): SaveRevisionContro
 		getSources: input.changeSources,
 		serialize: input.getContent,
 		markClean: input.markClean,
-		...(input.isNewDocument ? { isNewDocument: input.isNewDocument } : {}),
+		cloudDocument: input.cloudDocument,
 		discardRecovery: () => {
 			const filePath = input.filePath();
 			const options = input.getOptions();

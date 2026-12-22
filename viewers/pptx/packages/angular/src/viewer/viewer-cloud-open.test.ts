@@ -171,6 +171,13 @@ describe('ViewerFileIOService opening from a cloud place', () => {
 				expect.any(Uint8Array),
 				expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
 			);
+			// The host did not call that a copy, so it is the file of the presentation now.
+			expect(view().fileName).toBe('presentation.pptx');
+			await fileIO.save();
+			expect(hostSave).toHaveBeenLastCalledWith(
+				expect.any(Uint8Array),
+				expect.objectContaining({ reason: 'save', fileName: 'presentation.pptx' }),
+			);
 			fileIO.clearCloudFile();
 			expect(view().fileName).toBe('Host.pptx');
 		},
@@ -193,5 +200,17 @@ describe('ViewerFileIOService opening from a cloud place', () => {
 		]);
 		fileIO.hostContent(await deck(3));
 		expect(view().fileName).toBe('Host.pptx');
+	}, 60_000);
+
+	it('takes an acknowledged save of a new presentation as its file', async () => {
+		const { fileIO, view, load } = harness({ save: vi.fn(async () => undefined) });
+		fileIO.contentOverride.set(await deck(2));
+		await load();
+		fileIO.startNewDocument({ fileName: 'Host.pptx', filePath: 'host/Host.pptx' });
+		const { revision, keepOriginal } = await fileIO.getSaveSnapshot();
+		expect(keepOriginal).toBe(true);
+		fileIO.acknowledgeSave(revision);
+		expect(view().fileName).toBe('presentation.pptx');
+		expect((await fileIO.getSaveSnapshot()).keepOriginal).toBeUndefined();
 	}, 60_000);
 });

@@ -297,13 +297,14 @@ describe('PowerPointViewer opening from a cloud place', () => {
 	});
 
 	it.each(['host', 'cloud'])('never saves a new presentation over the %s file', async (from) => {
-		const hostSave = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => undefined);
+		let answer: { keepOriginal: boolean } | undefined = { keepOriginal: true };
+		const hostSave = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => answer);
 		const cloudSave = vi.fn(async () => undefined);
 		const viewer = await mount({ save: hostSave });
 		if (from === 'cloud') {
 			await openFromCloud(viewer, await cloudFile({ save: cloudSave }, true, 4));
 		}
-		const save = async (times: number) => {
+		const save = async (times: number, reason = 'saveAs') => {
 			act(() => saveButton().click());
 			await until(
 				'the save',
@@ -312,8 +313,9 @@ describe('PowerPointViewer opening from a cloud place', () => {
 			expect(cloudSave).not.toHaveBeenCalled();
 			expect(hostSave).toHaveBeenLastCalledWith(
 				expect.any(Uint8Array),
-				expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
+				expect.objectContaining({ reason, fileName: 'presentation.pptx' }),
 			);
+			await settle();
 		};
 		click([...ribbonTabButtons(container)].find((tab) => tab.textContent === 'File'));
 		click(
@@ -329,6 +331,21 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		act(() => viewer().undo());
 		await settle();
 		await save(2);
+
+		// A save the host does not call a copy gives it that file, named or not.
+		answer = undefined;
+		await save(3);
+		await save(4, 'save');
+	});
+
+	it('takes an acknowledged save of a new presentation as its file', async () => {
+		const viewer = await mount({ save: vi.fn(async () => undefined) });
+		newPresentation();
+		await settle();
+		const { revision, keepOriginal } = await viewer().getSaveSnapshot();
+		expect(keepOriginal).toBe(true);
+		await act(async () => void viewer().acknowledgeSave(revision));
+		expect((await viewer().getSaveSnapshot()).keepOriginal).toBeUndefined();
 	});
 
 	function newPresentation(): void {

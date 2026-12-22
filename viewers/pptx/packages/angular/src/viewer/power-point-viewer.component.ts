@@ -3489,7 +3489,6 @@ export class PowerPointViewerComponent
 			// A save that lands with no edit in flight leaves the document clean.
 			changeSources: () => this.saveChangeSources(),
 			markSaved: () => this.editor.dirty.set(false),
-			isNewDocument: () => this.documentView().newDocument !== undefined,
 			discardRecovery: () => {
 				const filePath = this.filePath();
 				if (filePath && this.viewerOpts.shouldDiscardAutosaveOnSave()) {

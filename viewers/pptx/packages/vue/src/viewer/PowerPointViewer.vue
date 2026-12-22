@@ -2353,7 +2353,7 @@ const saveRevision = useSaveRevision({
 	markDirty: () => {
 		autosave.isDirty.value = true;
 	},
-	isNewDocument: () => cloudView.value.newDocument !== undefined,
+	cloudDocument,
 	filePath: documentPath,
 	storage: () => cloudView.value.storage,
 	getOptions: () => viewerOptions.value,

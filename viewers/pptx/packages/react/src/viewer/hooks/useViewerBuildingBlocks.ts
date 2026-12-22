@@ -114,7 +114,7 @@ export function useViewerBuildingBlocks(
 	// After File > New the host's file name and path belong to the replaced document.
 	const documentOrigin = useMemo(() => createCloudDocumentController(), []);
 	const { file, created } = useController(documentOrigin);
-	const { fileName, filePath, newDocument } = resolveCloudDocumentView(
+	const { fileName, filePath } = resolveCloudDocumentView(
 		file,
 		{
 			storage: undefined,
@@ -212,7 +212,7 @@ export function useViewerBuildingBlocks(
 		content,
 		canEdit,
 		filePath,
-		isNewDocument: newDocument !== undefined,
+		cloudDocument: documentOrigin,
 		trackOutput: documentOrigin.track,
 		initialSlide,
 		googleFonts,

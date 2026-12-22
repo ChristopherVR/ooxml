@@ -136,7 +136,12 @@ export interface DocumentRecoveryInfo {
  * recovery read or write as "no copy kept".
  */
 export interface DocumentStorage {
-	/** Store the saved document. Resolve once it is stored; reject to report the save as failed. */
+	/**
+	 * Store the saved document. Resolve once it is stored; reject to report the save as failed or
+	 * canceled. Return `keepOriginal` for a separate copy. Any other success makes the document the
+	 * file that was stored, named by the returned `fileName` or else `meta.fileName`, and a later
+	 * save with the reason `save` means that file.
+	 */
 	save(bytes: Uint8Array, meta: DocumentSaveMeta): Promise<DocumentSaveResult | void>;
 	/** File > Open: resolve with the document to open, or undefined when the user canceled. */
 	open?(): Promise<DocumentOpenResult | undefined>;
