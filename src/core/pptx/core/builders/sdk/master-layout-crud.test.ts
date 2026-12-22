@@ -460,7 +460,8 @@ describe('master-layout-crud: the slides of the editor', () => {
 		expect(await background(await handler.save(data.slides, { slideMasters }))).toContain('12AB34');
 		const result = await renameLayout(handler, data, layout.path, 'Renamed');
 		if (!result.ok) throw new Error(result.reason);
-		layout.backgroundColor = before;
+		if (before === undefined) delete layout.backgroundColor;
+		else layout.backgroundColor = before;
 		const undone = await result.handler.save(data.slides, { slideMasters });
 		expect(await background(undone)).toBe(original);
 	});
