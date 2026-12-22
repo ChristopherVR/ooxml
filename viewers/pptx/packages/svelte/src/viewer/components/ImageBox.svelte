@@ -7,6 +7,8 @@
 	 */
 	import { isImageLikeElement } from 'pptx-viewer-core';
 	import {
+		BLOCKED_PICTURE_STYLE,
+		BLOCKED_PICTURE_TEXT_KEY,
 		getCachedNativeImageSize,
 		getComputedImageStyle,
 		getCropShapeClipPath,
@@ -16,6 +18,7 @@
 		getImageOverflow,
 		getImageTilingStyle,
 		getPictureFrameLayers,
+		isBlockedPicture,
 		probeNativeImageSize,
 		resolveColorChangedImageSource,
 		resolveShapeGeometry,
@@ -209,7 +212,9 @@
 			</defs>
 		</svg>
 	{/each}
-	{#if tiling}
+	{#if !imageSrc && isBlockedPicture(element)}
+		<div style={styleToString(BLOCKED_PICTURE_STYLE)}>{t(BLOCKED_PICTURE_TEXT_KEY)}</div>
+	{:else if tiling}
 		<div class="pptx-svelte-image-tile" style={tileStyle}></div>
 	{:else if processedSrc}
 		<!-- Not draggable: the browser's own image drag would cancel the pointer

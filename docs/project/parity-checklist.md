@@ -3976,11 +3976,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       own choice.
       Evidence: [powerpoint-external-content.md](../shared/external-content.md),
       `e2e/pptx/allow-external-content.spec.ts`.
-- [ ] **P2** Blocked linked content differs from PowerPoint in three ways
-      ([powerpoint-external-content.md](../shared/external-content.md)): a blocked picture has no
-      "PowerPoint has blocked automatic download of this picture" placeholder, intranet hosts are
+- [ ] **P2** Blocked linked content differs from PowerPoint
+      ([powerpoint-external-content.md](../shared/external-content.md)): intranet hosts are
       blocked too (PowerPoint downloads them), and after Enable Content an online video's frame
-      loads with its slide (when PowerPoint first contacts the provider was not observed).
+      loads with its slide (when PowerPoint first contacts the provider was not observed). A
+      blocked picture shows its frame with a line saying why, in slides, thumbnails, groups, print
+      and export of all five bindings, and keeps its link on save (`blocked-picture.ts`; tests
+      written, not yet run). Open there: PowerPoint's icon and exact layout, and blocked poster
+      frames, fills and backgrounds, which stay empty.
 - [x] **P1** Of the assessed constructs, 66 had `preserve: unassessed` and 51 had `edit: unassessed`
       (`src/core/pptx/core/openxml/openxml-coverage*.ts`) with no dirty-save round trip of unknown
       elements: an unknown extension now survives a dirty save and a clean save on every part type

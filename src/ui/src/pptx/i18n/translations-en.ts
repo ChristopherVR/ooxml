@@ -4503,6 +4503,8 @@ export const translationsEn: Record<string, string> = {
 	'pptx.externalContent.title': 'SECURITY WARNING',
 	'pptx.externalContent.message':
 		'References to external pictures and other media have been blocked.',
+	'pptx.externalContent.blockedPicture':
+		'To help protect your privacy, this linked picture was not downloaded.',
 	'pptx.externalContent.enable': 'Enable Content',
 	'pptx.externalContent.close': 'Close',
 	'pptx.readOnly.bannerTitle': 'Read-only',

@@ -1,4 +1,4 @@
-import { _resetNativeImageSizeCacheForTests } from 'ooxml-ui/pptx';
+import { _resetNativeImageSizeCacheForTests, linkedContentView } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -199,5 +199,29 @@ describe('imageBox native drag (issue #44)', () => {
 			imageData: 'data:image/png;base64,AAAA',
 		} as unknown as PptxElement);
 		expect(target.querySelector('img')?.getAttribute('draggable')).toBe('false');
+	});
+});
+
+describe('imageBox of a linked picture', () => {
+	const linked = {
+		type: 'image',
+		id: 'linked',
+		x: 0,
+		y: 0,
+		width: 200,
+		height: 100,
+		imageData: 'https://cdn.test/picture.png',
+	} as PptxElement;
+
+	it('says why the picture is not shown', () => {
+		const target = render(linkedContentView(linked, false));
+		expect(target.querySelector('img')).toBeNull();
+		expect(target.textContent).toContain('this linked picture was not downloaded');
+	});
+
+	it('draws it once it is allowed', () => {
+		const target = render(linkedContentView(linked, true));
+		expect(target.querySelector('img')).not.toBeNull();
+		expect(target.textContent).not.toContain('not downloaded');
 	});
 });

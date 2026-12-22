@@ -1,7 +1,10 @@
 import {
+	BLOCKED_PICTURE_STYLE,
+	BLOCKED_PICTURE_TEXT_KEY,
 	getImageColorWashStyle,
 	getImageDuotoneFilterId,
 	getImageSvgFilters,
+	isBlockedPicture,
 	isSafeImageSrc,
 } from 'ooxml-ui/pptx';
 import { translationsEn } from 'ooxml-ui/pptx/i18n';
@@ -9,6 +12,7 @@ import type { PptxElement } from 'pptx-viewer-core';
 import { isImageLikeElement } from 'pptx-viewer-core';
 import React from 'react';
 
+import { useTranslation } from '../../i18n/use-translation';
 import { getDuotoneColors, getImageEffectsFilter, isImageTiled } from '../../utils';
 import { ColorChangedImage } from '../ColorChangedImage';
 import { DuotoneImage } from '../DuotoneImage';
@@ -54,6 +58,14 @@ export function imgSrc(el: PptxElement): string | undefined {
 	return isSafeImageSrc(raster) ? raster : undefined;
 }
 
+/** Why the frame of a linked picture is empty: this viewer has not allowed its download. */
+export function BlockedPicture() {
+	const { t } = useTranslation();
+	return (
+		<div style={BLOCKED_PICTURE_STYLE as React.CSSProperties}>{t(BLOCKED_PICTURE_TEXT_KEY)}</div>
+	);
+}
+
 export function renderImg(
 	el: PptxElement,
 	style: React.CSSProperties,
@@ -63,6 +75,9 @@ export function renderImg(
 ) {
 	const src = imgSrc(el);
 	if (!src) {
+		if (isBlockedPicture(el)) {
+			return <BlockedPicture />;
+		}
 		// Check for metafile images (EMF/WMF) that couldn't be converted
 		const imagePath = 'imagePath' in el ? (el as { imagePath?: string }).imagePath : undefined;
 		if (imagePath) {

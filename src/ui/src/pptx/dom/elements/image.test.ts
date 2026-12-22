@@ -3,6 +3,7 @@ import type { ImagePptxElement } from 'ooxml-core/pptx';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ElementRenderContext } from '../types';
+import { linkedContentView } from '../../render/options/linked-content';
 import { renderImageElement } from './image';
 
 const resolveSource = vi.fn(async (_src: string, _effect: unknown) =>
@@ -43,6 +44,25 @@ describe('renderImageElement source effects', () => {
 		expect(
 			renderImageElement(element, 0, context())?.querySelector('pptx-ui-cameo-preview'),
 		).toBeNull();
+	});
+	it('says why a linked picture is not shown until it is allowed', () => {
+		const url = 'https://cdn.test/picture.png';
+		const linked: ImagePptxElement = {
+			type: 'image',
+			id: 'linked',
+			x: 0,
+			y: 0,
+			width: 200,
+			height: 100,
+			imageData: url,
+		};
+		const t = (key: string) => key;
+		const blocked = renderImageElement(linkedContentView(linked, false), 0, { ...context(), t });
+		expect(blocked?.querySelector('img')).toBeNull();
+		expect(blocked?.textContent).toBe('pptx.externalContent.blockedPicture');
+		const allowed = renderImageElement(linkedContentView(linked, true), 0, { ...context(), t });
+		expect(allowed?.querySelector('img')?.getAttribute('src')).toBe(url);
+		expect(allowed?.textContent).toBe('');
 	});
 	it('applies clrChange asynchronously and renders a color wash overlay', async () => {
 		const element: ImagePptxElement = {

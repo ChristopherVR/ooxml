@@ -8,12 +8,14 @@
  * list, and the flat painter drew such a child as an empty box, dropping the
  * whole sub-group.
  */
+import { linkedContentView } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { renderImg } from './ImageRenderer';
 import { renderGroup } from './InkGroupRenderers';
 
 let container: HTMLDivElement;
@@ -76,5 +78,33 @@ describe('renderGroup with a nested group child', () => {
 		});
 		const background = leaf()?.style.backgroundColor ?? '';
 		expect(background === '#ff0000' || background === 'rgb(255, 0, 0)').toBeTruthy();
+	});
+});
+
+describe('a linked picture that is not downloaded', () => {
+	const linked = {
+		type: 'picture',
+		id: 'linked',
+		x: 0,
+		y: 0,
+		width: 200,
+		height: 100,
+		imageData: 'https://cdn.test/picture.png',
+	} as PptxElement;
+	const show = (node: React.ReactNode) =>
+		act(() => {
+			root.render(node);
+		});
+
+	it.each([
+		['in a group', (element: PptxElement) => renderGroup([element])],
+		['on a slide', (element: PptxElement) => renderImg(element, {}, undefined, '')],
+	])('says why %s, until it is allowed', (_where, render) => {
+		show(render(linkedContentView(linked, false)));
+		expect(container.querySelector('img')).toBeNull();
+		expect(container.textContent).toContain('this linked picture was not downloaded');
+		show(render(linkedContentView(linked, true)));
+		expect(container.querySelector('img')).not.toBeNull();
+		expect(container.textContent).toBe('');
 	});
 });

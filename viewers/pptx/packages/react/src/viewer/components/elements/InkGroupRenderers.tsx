@@ -6,6 +6,7 @@ import {
 	getOleDisplayName,
 	getOleTypeColor,
 	getOleTypeLabel,
+	isBlockedPicture,
 	isSafeImageSrc,
 	resolveGroupChildFill,
 	resolveOleType,
@@ -46,7 +47,7 @@ import type {
 } from '../../utils/ink-rendering';
 import { shapeParams } from '../ElementRenderer';
 import { TiledImageLayer } from '../TiledImageLayer';
-import { imgSrc } from './ImageRenderer';
+import { BlockedPicture, imgSrc } from './ImageRenderer';
 import { ShapeEffectOverlay } from './ShapeEffectOverlay';
 
 // Re-export the shared OLE type-resolution helpers so existing consumers (and
@@ -306,6 +307,8 @@ export function renderGroup(children: PptxElement[], parentGroupFill?: ShapeStyl
 								)}
 								{vs ? <div className='pointer-events-none absolute inset-0'>{vs}</div> : null}
 							</div>
+						) : isI && isBlockedPicture(c) ? (
+							<BlockedPicture />
 						) : (
 							<>
 								{vs}

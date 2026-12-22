@@ -6,6 +6,7 @@ import {
 	linkedContentUrl,
 	linkedContentView,
 	restoreLinkedContent,
+	WITHHELD_PICTURE,
 	withholdLinkedContent,
 } from './linked-content';
 
@@ -69,7 +70,12 @@ describe('withholdLinkedContent', () => {
 		const [slide] = withholdLinkedContent(deck());
 		const byId = new Map(slide!.elements.map((element) => [element.id, element]));
 		expect(byId.get('embedded')).toStrictEqual(deck()[0]!.elements[1]);
-		expect(byId.get('picture')).toStrictEqual({ id: 'picture', type: 'picture', altText: 'Logo' });
+		expect(byId.get('picture')).toStrictEqual({
+			id: 'picture',
+			type: 'picture',
+			altText: 'Logo',
+			[WITHHELD_PICTURE]: true,
+		});
 		expect(withholdLinkedContent({ text: WEB, altText: WEB })).toStrictEqual({
 			text: WEB,
 			altText: WEB,

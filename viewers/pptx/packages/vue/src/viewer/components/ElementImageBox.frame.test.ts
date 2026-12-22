@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import { linkedContentView } from 'ooxml-ui/pptx';
 import type { ImagePptxElement } from 'pptx-viewer-core';
 import { describe, expect, it } from 'vitest';
 
@@ -61,5 +62,21 @@ describe('element image box picture frame (a:ln + a:outerShdw)', () => {
 		expect(box.querySelector<HTMLElement>('.pptx-vue-image-surface')?.style.display).toBe(
 			'contents',
 		);
+	});
+});
+
+describe('element image box of a linked picture', () => {
+	const linked: ImagePptxElement = {
+		...framedPicture(false),
+		imageData: 'https://cdn.test/picture.png',
+	};
+
+	it('says why the picture is not shown until it is allowed', () => {
+		const blocked = mountBox(linkedContentView(linked, false));
+		expect(blocked.find('img').exists()).toBe(false);
+		expect(blocked.text()).toContain('this linked picture was not downloaded');
+		const allowed = mountBox(linkedContentView(linked, true));
+		expect(allowed.find('img').exists()).toBe(true);
+		expect(allowed.text()).toBe('');
 	});
 });

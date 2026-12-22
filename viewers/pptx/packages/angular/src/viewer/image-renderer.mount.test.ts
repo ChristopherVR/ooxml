@@ -17,7 +17,7 @@ import { SIGNAL } from '@angular/core/primitives/signals';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { buildMorphScopedCss, buildMorphTransitionPlan } from 'ooxml-ui/pptx';
+import { buildMorphScopedCss, buildMorphTransitionPlan, linkedContentView } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -105,5 +105,23 @@ describe('imageRendererComponent under a picture transparency morph (issue #141)
 		expect(img!.getAttribute('src')).toBe(PIXEL);
 		// The marker stays on the container, not on the img itself.
 		expect(img!.hasAttribute('data-element-id')).toBeFalsy();
+	});
+});
+
+describe('imageRendererComponent of a linked picture', () => {
+	const linked = {
+		...picture('linked', 100),
+		imagePath: undefined,
+		imageData: 'https://cdn.test/picture.png',
+	} as PptxElement;
+
+	it('says why the picture is not shown until it is allowed', () => {
+		const root = render(linkedContentView(linked, false));
+		expect(root.querySelector('img')).toBeNull();
+		expect(root.textContent).toContain('this linked picture was not downloaded');
+		setSignalInput(fixture!.componentInstance, 'element', linkedContentView(linked, true));
+		fixture!.detectChanges();
+		expect(root.querySelector('img')).not.toBeNull();
+		expect(root.textContent).not.toContain('not downloaded');
 	});
 });

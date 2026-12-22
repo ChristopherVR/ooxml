@@ -242,6 +242,8 @@ export const translations = {
 	'pptx.externalContent.title': 'ADVERTENCIA DE SEGURIDAD',
 	'pptx.externalContent.message':
 		'Se han bloqueado las referencias a imágenes y otros elementos multimedia externos.',
+	'pptx.externalContent.blockedPicture':
+		'Para proteger su privacidad, esta imagen vinculada no se ha descargado.',
 	'pptx.externalContent.enable': 'Habilitar contenido',
 	'pptx.externalContent.close': 'Cerrar',
 	'pptx.readOnly.bannerTitle': 'Solo lectura',

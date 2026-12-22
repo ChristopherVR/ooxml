@@ -45,6 +45,7 @@ export * from './stroke-paint';
 // A picture's own frame and outer shadow, and the box/surface split that lets
 // them extend past the clipped picture.
 export * from './picture-frame';
+export * from './blocked-picture';
 export * from './background-animation-layers';
 export * from './animation-opacity-style';
 // Pure per-sub-path paint decision (fill colour adjustment for lighten/darken/

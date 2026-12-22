@@ -7,6 +7,8 @@
  */
 
 import {
+	BLOCKED_PICTURE_STYLE,
+	BLOCKED_PICTURE_TEXT_KEY,
 	getComputedImageStyle,
 	getCropShapeClipPath,
 	getImageColorWashStyle,
@@ -15,8 +17,10 @@ import {
 	getImageOverflow,
 	getImageTilingStyle,
 	getPictureFrameLayers,
+	isBlockedPicture,
 	resolveShapeGeometry,
 } from 'ooxml-ui/pptx';
+import { translationsEn } from 'ooxml-ui/pptx/i18n';
 import type { PptxElement, PptxImageEffects } from 'pptx-viewer-core';
 import { isImageLikeElement } from 'pptx-viewer-core';
 import type { CSSProperties } from 'vue';
@@ -106,6 +110,10 @@ const imageFitStyle = computed<CSSProperties>(
 const fillCounterTransform = computed<string | undefined>(() =>
 	getImageFillCounterTransform(props.element, Boolean(imageFitStyle.value.transform)),
 );
+const blockedStyle = BLOCKED_PICTURE_STYLE as CSSProperties;
+const blockedText = computed(
+	() => translate?.(BLOCKED_PICTURE_TEXT_KEY) ?? translationsEn[BLOCKED_PICTURE_TEXT_KEY],
+);
 const imageSrc = computed(() => getImageSrc(props.element, props.mediaDataUrls));
 // `a:blipFill/a:tile`: a repeating TEXTURE, which an `<img>` cannot express, so
 // the picture paints as a repeating background layer instead. `undefined` for a
@@ -188,8 +196,11 @@ const hitTargetStyle = useElementHitTargetStyle(
 					<filter :id="f.id" color-interpolation-filters="sRGB" v-html="f.markup" />
 				</defs>
 			</svg>
+			<div v-if="!imageSrc && isBlockedPicture(element)" :style="blockedStyle">
+				{{ blockedText }}
+			</div>
 			<div
-				v-if="tilingStyle"
+				v-else-if="tilingStyle"
 				class="pptx-vue-image-tile"
 				:style="{ ...tilingStyle, filter: imageFx.filter, opacity: imageFx.opacity }"
 			/>

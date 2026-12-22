@@ -165,8 +165,9 @@ Differences from PowerPoint:
 
 - A browser has no Windows security zones, so an intranet host is blocked like any other until
   Enable Content.
-- A blocked linked picture is left empty instead of showing PowerPoint's privacy placeholder
-  text.
+- A blocked linked picture shows its frame with a line of our own wording ("To help protect your
+  privacy, this linked picture was not downloaded."), without PowerPoint's icon. Linked poster
+  frames, fills and backgrounds are left empty.
 - After Enable Content, an online video's frame loads when its slide is shown. No source says
   when PowerPoint first contacts the provider, and it was not observed, so this may differ.
 

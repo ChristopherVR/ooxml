@@ -240,6 +240,8 @@ export const translations = {
 		'Diese Präsentation wurde vom Autor als endgültig markiert. Sie wurde schreibgeschützt geöffnet, um Änderungen zu vermeiden.',
 	'pptx.externalContent.title': 'SICHERHEITSWARNUNG',
 	'pptx.externalContent.message': 'Verweise auf externe Bilder und andere Medien wurden blockiert.',
+	'pptx.externalContent.blockedPicture':
+		'Zum Schutz Ihrer Privatsphäre wurde dieses verknüpfte Bild nicht heruntergeladen.',
 	'pptx.externalContent.enable': 'Inhalt aktivieren',
 	'pptx.externalContent.close': 'Schließen',
 	'pptx.readOnly.bannerTitle': 'Schreibgeschützt',

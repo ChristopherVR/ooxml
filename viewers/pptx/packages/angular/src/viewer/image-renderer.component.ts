@@ -12,15 +12,19 @@ import type { SafeHtml } from '@angular/platform-browser';
 import { DomSanitizer } from '@angular/platform-browser';
 import { TranslateService } from '@ngx-translate/core';
 import {
+	BLOCKED_PICTURE_STYLE,
+	BLOCKED_PICTURE_TEXT_KEY,
 	elementHitTargetStyle,
 	getCachedNativeImageSize,
 	getImageOverflow,
 	getPictureFrameLayers,
+	isBlockedPicture,
 	probeNativeImageSize,
 	shouldRenderHitTarget,
 	strokeOutlineViewBox,
 } from 'ooxml-ui/pptx';
 import type { NativeImageSize, PictureFrameLayers } from 'ooxml-ui/pptx';
+import { translationsEn } from 'ooxml-ui/pptx/i18n';
 import type { PptxElement } from 'pptx-viewer-core';
 
 import { ColorChangedImageComponent } from './color-changed-image.component';
@@ -98,7 +102,9 @@ import { StrokeOutlineComponent } from './stroke-outline.component';
 					</defs>
 				</svg>
 			}
-			@if (view().tilingStyle; as tilingStyle) {
+			@if (blocked()) {
+				<div [ngStyle]="blockedStyle">{{ blockedText() }}</div>
+			} @else if (view().tilingStyle; as tilingStyle) {
 				<!-- a:blipFill/a:tile is a repeating texture, painted as a background
 				     layer because an img element cannot repeat. -->
 				<div class="pptx-ng-image-tile" [ngStyle]="tilingStyle"></div>
@@ -213,6 +219,14 @@ export class ImageRendererComponent {
 	);
 	readonly outlineViewBox = computed(() => strokeOutlineViewBox(this.element()));
 	readonly imageSrc = computed(() => getImageSrc(this.element(), this.mediaDataUrls()));
+	/** A linked picture this viewer has not allowed to be downloaded. */
+	readonly blocked = computed(() => !this.imageSrc() && isBlockedPicture(this.element()));
+	protected readonly blockedStyle = BLOCKED_PICTURE_STYLE;
+	protected blockedText(): string {
+		return (
+			this.translate?.instant(BLOCKED_PICTURE_TEXT_KEY) ?? translationsEn[BLOCKED_PICTURE_TEXT_KEY]
+		);
+	}
 
 	/**
 	 * The picture's native (unscaled) pixel size, probed asynchronously and

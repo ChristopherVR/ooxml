@@ -1,4 +1,6 @@
 import {
+	BLOCKED_PICTURE_STYLE,
+	BLOCKED_PICTURE_TEXT_KEY,
 	getCachedNativeImageSize,
 	getComputedImageStyle,
 	getContainerStyle,
@@ -8,6 +10,7 @@ import {
 	getImageFitStyle,
 	getImageOverflow,
 	getPictureFrameLayers,
+	isBlockedPicture,
 	getImageSrc,
 	getImageTilingStyle,
 	probeNativeImageSize,
@@ -84,6 +87,11 @@ export const renderImageElement: ElementRenderer = (element, zIndex, context) =>
 		cameo.unavailableLabel = context.t('pptx.cameo.unavailable');
 	}
 	if (!src) {
+		if (isBlockedPicture(element)) {
+			const blocked = createEl(doc, 'div', 'pptxv-image-blocked', BLOCKED_PICTURE_STYLE);
+			blocked.textContent = context.t(BLOCKED_PICTURE_TEXT_KEY);
+			surface.append(blocked);
+		}
 		if (cameo) surface.append(cameo);
 		return el;
 	}

@@ -68,6 +68,18 @@ function isTraversable(value: unknown): value is Record<string, unknown> | unkno
 	return proto === Object.prototype || proto === null;
 }
 
+/**
+ * On the view of a picture whose every source was withheld (`render/blocked-picture`). A symbol, so
+ * a surface that spreads the view keeps it while no serialization or comparison of fields sees it.
+ */
+export const WITHHELD_PICTURE: unique symbol = Symbol('withheld-picture');
+
+function markWithheldPicture(view: Record<string | symbol, unknown>): void {
+	if (view['type'] !== 'picture' && view['type'] !== 'image') return;
+	if (view['imageData'] || view['imagePath'] || view['svgData'] || view['svgPath']) return;
+	view[WITHHELD_PICTURE] = true;
+}
+
 // Model objects are replaced, never mutated, so a result per object stays valid.
 const withheldByValue = new WeakMap<object, unknown>();
 const linksByValue = new WeakMap<object, boolean>();
@@ -113,6 +125,7 @@ function withhold(value: unknown, seen: Set<object>): unknown {
 		result = copy ?? value;
 	} else {
 		let copy: Record<string, unknown> | undefined;
+		let removed = false;
 		for (const key in value) {
 			if (!Object.prototype.hasOwnProperty.call(value, key) || SKIP_SUBTREE_FIELDS.has(key)) {
 				continue;
@@ -122,6 +135,7 @@ function withhold(value: unknown, seen: Set<object>): unknown {
 				if (isFetchedField(key) && hasWebResourceScheme(item)) {
 					copy ??= { ...value };
 					delete copy[key];
+					removed = true;
 				}
 				continue;
 			}
@@ -133,6 +147,7 @@ function withhold(value: unknown, seen: Set<object>): unknown {
 				}
 			}
 		}
+		if (copy && removed) markWithheldPicture(copy);
 		result = copy ?? value;
 	}
 	seen.delete(value);

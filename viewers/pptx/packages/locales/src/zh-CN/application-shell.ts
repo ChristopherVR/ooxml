@@ -248,6 +248,7 @@ export const translations = {
 	'pptx.compatibility.exportBackendUnavailable': '当前环境中无法导出为此格式。',
 	'pptx.externalContent.title': '安全警告',
 	'pptx.externalContent.message': '已阻止对外部图片和其他媒体的引用。',
+	'pptx.externalContent.blockedPicture': '为保护您的隐私，未下载此链接的图片。',
 	'pptx.externalContent.enable': '启用内容',
 	'pptx.externalContent.close': '关闭',
 	'pptx.readOnly.bannerTitle': '只读',

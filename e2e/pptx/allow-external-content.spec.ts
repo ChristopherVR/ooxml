@@ -155,8 +155,12 @@ test.describe('linked external content', () => {
 			'References to external pictures and other media have been blocked.',
 		);
 		await expectNothingRequested(page, requests);
+		// The linked picture and the shape filled with one say why they are empty.
+		const why = slideStage(page).getByText('this linked picture was not downloaded');
+		await expect(why).toHaveCount(2);
 
 		await bar.getByRole('button', { name: 'Enable Content' }).click();
+		await expect(why).toHaveCount(0);
 		// Each kind of linked picture is fetched once enabled: the shape fill and the picture bullet.
 		await expect.poll(() => requestedPaths(requests)).toContain(LINKED_PICTURES.shapeFill);
 		await expect.poll(() => requestedPaths(requests)).toContain(LINKED_PICTURES.pictureBullet);

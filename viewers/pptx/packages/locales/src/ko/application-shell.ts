@@ -267,6 +267,8 @@ export const translations = {
 	'pptx.compatibility.exportBackendUnavailable': '현재 환경에서는 이 형식으로 내보낼 수 없습니다.',
 	'pptx.externalContent.title': '보안 경고',
 	'pptx.externalContent.message': '외부 그림 및 기타 미디어에 대한 참조가 차단되었습니다.',
+	'pptx.externalContent.blockedPicture':
+		'개인 정보 보호를 위해 이 연결된 그림을 다운로드하지 않았습니다.',
 	'pptx.externalContent.enable': '콘텐츠 사용',
 	'pptx.externalContent.close': '닫기',
 	'pptx.readOnly.bannerTitle': '읽기 전용',

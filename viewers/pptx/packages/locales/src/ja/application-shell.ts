@@ -270,6 +270,8 @@ export const translations = {
 		'現在の環境では、この形式へのエクスポートは使用できません。',
 	'pptx.externalContent.title': 'セキュリティの警告',
 	'pptx.externalContent.message': '外部の画像やその他のメディアへの参照がブロックされました。',
+	'pptx.externalContent.blockedPicture':
+		'プライバシー保護のため、このリンクされた画像はダウンロードされていません。',
 	'pptx.externalContent.enable': 'コンテンツの有効化',
 	'pptx.externalContent.close': '閉じる',
 	'pptx.readOnly.bannerTitle': '読み取り専用',

@@ -243,6 +243,8 @@ export const translations = {
 	'pptx.externalContent.title': 'AVERTISSEMENT DE SÉCURITÉ',
 	'pptx.externalContent.message':
 		'Les références à des images et à d’autres médias externes ont été bloquées.',
+	'pptx.externalContent.blockedPicture':
+		'Pour protéger votre vie privée, cette image liée n’a pas été téléchargée.',
 	'pptx.externalContent.enable': 'Activer le contenu',
 	'pptx.externalContent.close': 'Fermer',
 	'pptx.readOnly.bannerTitle': 'Lecture seule',
