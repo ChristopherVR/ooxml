@@ -51,8 +51,8 @@ const DISMISS = 'dismiss';
 
 /** Emphasis, which Merge Formatting keeps where it is on a part of the pasted text only. */
 const EMPHASIS_MARKS = ['bold', 'italic', 'underline', 'strike'];
-/** What Merge Formatting always keeps, as it is more than the text's look. */
-const CONTENT_MARKS = ['verticalAlign', 'link', 'field'];
+/** What Merge Formatting always keeps, as it is more than the text's look (see below for the last). */
+const CONTENT_MARKS = ['verticalAlign', 'link', 'field', 'runProperties'];
 /** Run properties that say what the text is (a symbol, a tab), or that belong to its field. */
 const CONTENT_PROPERTIES = new Set([
 	'symbol',
@@ -125,8 +125,9 @@ function mergeText(
 ): ProseMirrorNode {
 	let marks = before;
 	for (const mark of node.marks) {
-		if (kept.has(mark.type.name)) marks = mark.addToSet(marks);
-		else if (mark.type.name === 'runProperties')
+		if (!kept.has(mark.type.name)) continue;
+		if (mark.type.name !== 'runProperties') marks = mark.addToSet(marks);
+		else
 			for (const own of runProperties(mark, (key) => CONTENT_PROPERTIES.has(key))) {
 				const other = own.type.isInSet(marks);
 				const props = { ...other?.attrs.props, ...own.attrs.props };
