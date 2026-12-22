@@ -100,7 +100,7 @@ describe('relationships of shapes pasted into a layout or master from a slide', 
 	});
 
 	it('puts the link of an inherited shape on the layout, and keeps ids and links external', async () => {
-		const { handler, data, slide, layout } = await open();
+		const { handler, data, slide, layout } = await open(await withLayoutArtwork());
 		const text = data.slides
 			.flatMap(({ elements }) => elements)
 			.find((element) => element.type === 'text' || element.type === 'shape')!;
@@ -223,7 +223,7 @@ describe('undo and redo of a shape pasted into a layout, across saves', () => {
 		const again = await session();
 		again.show(again.pasted);
 		await again.save();
-		await again.handler.getTemplateElements(again.slide.id);
+		await again.handler.getTemplateElementsForSlide(again.slide.id);
 		again.show();
 		expect((await again.save()).frames).toHaveLength(1);
 	});

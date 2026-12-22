@@ -13,7 +13,7 @@ import { applyBackgroundFillToShapes } from '../core/builders/background-fill-sh
 import { readPartText, readPartXml } from '../core/runtime/load-part-reader';
 import { applyHiddenFlagFromRawXml } from '../core/builders/element-hidden-flag';
 import { recordRelationshipSource } from '../core/runtime/element-relationship-ids';
-import type { PptxSlide, XmlObject } from '../types';
+import type { PptxElement, PptxSlide, XmlObject } from '../types';
 import { slideBackgroundStyleRefFromNode } from '../utils/background-style-ref';
 import { flattenElementsDeep } from '../utils/flatten-elements';
 import { parseSlideDrawingGuides } from '../utils/guide-utils';
@@ -469,7 +469,7 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 		for (const slide of slides) {
 			// Same tree walk as `enrichChartData`: grouped SmartArt is just as
 			// reachable as a grouped chart and had the same enrichment gap.
-			for (const element of flattenElementsDeep(slide.elements)) {
+			for (const { element, top } of withTopElement(slide.elements)) {
 				if (element.type !== 'smartArt' || element.smartArtData) {
 					continue;
 				}
@@ -480,6 +480,7 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 					);
 					if (smartArtData) {
 						element.smartArtData = smartArtData;
+						params.rememberInheritedElement?.(top);
 					}
 				} catch {
 					// Non-critical — SmartArt will render as placeholder if enrichment fails
@@ -507,7 +508,7 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 			// group lives in `group.children` and would otherwise never be
 			// enriched, rendering as a placeholder while an identical ungrouped
 			// chart rendered fine.
-			for (const element of flattenElementsDeep(slide.elements)) {
+			for (const { element, top } of withTopElement(slide.elements)) {
 				if (element.type !== 'chart' || element.chartData) {
 					continue;
 				}
@@ -519,6 +520,7 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 					if (chartData) {
 						element.chartData = chartData;
 						params.rememberChartDataBaseline(chartData);
+						params.rememberInheritedElement?.(top);
 					}
 				} catch {
 					// Non-critical: chart will render as placeholder if enrichment fails
@@ -527,6 +529,10 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 		}
 	}
 }
+
+/** Every element, with the one at the top level that it is or is in. */
+const withTopElement = (elements: readonly PptxElement[]) =>
+	elements.flatMap((top) => flattenElementsDeep([top]).map((element) => ({ element, top })));
 
 /** What resolving a slide part reads: the archive and its parsed presentation. */
 type SlidePartSource = Pick<PptxSlideLoaderParams, 'presentationData' | 'parser' | 'zip'>;

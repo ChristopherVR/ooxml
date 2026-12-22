@@ -653,6 +653,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			getChartDataForGraphicFrame: (slidePath, graphicFrame) =>
 				this.getChartDataForGraphicFrame(slidePath, graphicFrame),
 			rememberChartDataBaseline: (chartData) => this.rememberChartDataBaseline(chartData),
+			rememberInheritedElement: (element) =>
+				this.templateElementBaselines.completeBaseline(element),
 			parseSlideCustomerData: (slideXml, slidePath) =>
 				this.parseSlideCustomerData(slideXml, slidePath),
 			parseSlideActiveXControls: (slideXml) => this.parseSlideActiveXControls(slideXml),

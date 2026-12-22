@@ -238,6 +238,8 @@ export interface PptxSlideLoaderParams {
 	 * an edited one and pass the untouched part's bytes through unchanged.
 	 */
 	rememberChartDataBaseline: (chartData: PptxChartData) => void;
+	/** `element`, at the top level of a slide, got the data of a chart or diagram it is or holds. */
+	rememberInheritedElement?: (element: PptxElement) => void;
 	/** Parse customer data tags from a slide's `p:custDataLst`. */
 	parseSlideCustomerData: (slideXml: XmlObject, slidePath: string) => Promise<PptxCustomerData[]>;
 	/** Parse ActiveX control references from a slide's `p:controls`. */
