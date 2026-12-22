@@ -71,7 +71,7 @@ The instance (`PptxViewerInstance`) has the shared slide and element API (`getCo
 
 ## Events
 
-Callback options, most used first: `onContentChange` (the edited bytes), `onDirtyChange`, `onSlideChange`, `onSelectionChange`, `onLoad`, `onError`, `onChange`, `onModeChange`, `onZoomChange`, `onSlideCountChange`, `onAutosave`, `onCollaborationChange`, `onHyperlinkClick`, `onOpenFile`, `onThemeChange`, `onLocaleChange` and `onPdfExportReport`. See the [options reference](https://christophervr.github.io/ooxml/pptx/vanilla/options).
+Callback options, most used first: `onContentChange` (the edited bytes), `onDirtyChange`, `onSlideChange`, `onSelectionChange`, `onLoad`, `onError`, `onChange`, `onModeChange`, `onZoomChange`, `onSlideCountChange`, `onAutosave`, `onCollaborationChange`, `onHyperlinkClick`, `onOpenFile`, `onNewFile`, `onThemeChange`, `onLocaleChange` and `onPdfExportReport`. See the [options reference](https://christophervr.github.io/ooxml/pptx/vanilla/options).
 
 ## Your own UI
 

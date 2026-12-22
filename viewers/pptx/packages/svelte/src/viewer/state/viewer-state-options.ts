@@ -207,5 +207,8 @@ export function toViewerStateOptions(
 		get onopenfile() {
 			return getProps().onopenfile;
 		},
+		get onnewfile() {
+			return getProps().onnewfile;
+		},
 	};
 }

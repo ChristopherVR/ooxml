@@ -54,12 +54,16 @@ async function settle(done: () => boolean = () => false, attempts = 20): Promise
 	}
 }
 
-async function mountViewer(storage: DocumentStorage): Promise<PowerPointViewerExpose> {
+async function mountViewer(
+	storage: DocumentStorage,
+	onNewFile?: (templateId: string) => void,
+): Promise<PowerPointViewerExpose> {
 	const wrapper = mount(PowerPointViewer, {
 		props: {
 			content: await sampleDeck(2),
 			canEdit: true,
 			storage,
+			...(onNewFile && { onNewFile }),
 			fileName: 'Host.pptx',
 			filePath: 'host/Host.pptx',
 			fileProviders: [provider],
@@ -301,6 +305,20 @@ describe('powerPointViewer opening from a cloud place', () => {
 			expect.any(Uint8Array),
 			expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
 		);
+	});
+
+	it('leaves New to a host that opens it itself', async () => {
+		const onNewFile = vi.fn();
+		const viewer = await mountViewer({ save: vi.fn(async () => undefined) }, onNewFile);
+		const root = mounted!.element.parentElement ?? document.body;
+		await click([...ribbonTabButtons(root)].find((tab) => tab.textContent?.trim() === 'File'));
+		await click(
+			[...document.querySelectorAll('button')].find((button) =>
+				button.textContent?.includes(translationsEn[BACKSTAGE_TEMPLATES[0]!.nameKey]),
+			),
+		);
+		expect(onNewFile).toHaveBeenCalledExactlyOnceWith('blank');
+		expect(viewer.getSlideCount()).toBe(2);
 	});
 
 	it('keeps a new presentation apart when the host echoes its content, until it is saved', async () => {

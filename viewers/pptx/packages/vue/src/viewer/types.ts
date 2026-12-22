@@ -188,6 +188,12 @@ export interface PowerPointViewerProps {
 	 */
 	onOpenFile?: () => void;
 	/**
+	 * Host override for File > New and its templates. When provided, the open presentation stays as
+	 * it is and this is invoked with the template's id instead; `backstagePresentationBytes(id)`
+	 * (`ooxml-ui/pptx`) makes the new presentation, for the host to open where it wants.
+	 */
+	onNewFile?: (templateId: string) => void;
+	/**
 	 * Opt in to the Three.js SmartArt renderer. When `true`, SmartArt diagrams
 	 * render as extruded 3D blocks on a WebGL canvas instead of flat SVG.
 	 * Requires the optional `three` peer dependency; when it is not installed

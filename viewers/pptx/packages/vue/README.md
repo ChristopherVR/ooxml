@@ -104,7 +104,7 @@ The template ref (`PowerPointViewerExpose`) has `getContent`, navigation (`goTo`
 
 ## Events
 
-Emitted events, most used first: `@content-change` (the edited bytes), `@dirty-change`, `@active-slide-change`, `@selection-change`, `@load`, `@error`, `@change`, `@mode-change`, `@zoom-change`, `@slide-count-change`, `@autosave`, `@collaboration-change` and `@pdf-export-report`. A few host callbacks are props instead: `onOpenFile`, `onHyperlinkClick`, `onThemeChange`, `onLocaleChange` and `onElementRenderError`. See the [props reference](https://christophervr.github.io/ooxml/pptx/vue/props).
+Emitted events, most used first: `@content-change` (the edited bytes), `@dirty-change`, `@active-slide-change`, `@selection-change`, `@load`, `@error`, `@change`, `@mode-change`, `@zoom-change`, `@slide-count-change`, `@autosave`, `@collaboration-change` and `@pdf-export-report`. A few host callbacks are props instead: `onOpenFile`, `onNewFile`, `onHyperlinkClick`, `onThemeChange`, `onLocaleChange` and `onElementRenderError`. See the [props reference](https://christophervr.github.io/ooxml/pptx/vue/props).
 
 ## Your own UI
 

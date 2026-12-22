@@ -100,7 +100,10 @@ const provider = {
 	open: vi.fn(),
 } as unknown as CloudFileProvider;
 
-async function mount(storage: DocumentStorage): Promise<LiveHandle> {
+async function mount(
+	storage: DocumentStorage,
+	onNewFile?: (templateId: string) => void,
+): Promise<LiveHandle> {
 	const bytes = await sampleDeck();
 	const ref = createRef<ViewerHandle>();
 	await act(async () => {
@@ -109,6 +112,7 @@ async function mount(storage: DocumentStorage): Promise<LiveHandle> {
 				ref={ref}
 				content={bytes}
 				canEdit
+				onNewFile={onNewFile}
 				storage={storage}
 				fileName='Host.pptx'
 				filePath='host/Host.pptx'
@@ -409,6 +413,16 @@ describe('PowerPointViewer opening from a cloud place', () => {
 			),
 		);
 	}
+
+	it('leaves New to a host that opens it itself', async () => {
+		const onNewFile = vi.fn();
+		const viewer = await mount({ save: vi.fn(async () => undefined) }, onNewFile);
+		const slides = viewer().getSlideCount();
+		newPresentation();
+		await settle();
+		expect(onNewFile).toHaveBeenCalledExactlyOnceWith('blank');
+		expect(viewer().getSlideCount()).toBe(slides);
+	});
 
 	it('keeps a new presentation apart when the host echoes its content, until it is saved', async () => {
 		const save = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => ({ fileName: 'Mine.pptx' }));

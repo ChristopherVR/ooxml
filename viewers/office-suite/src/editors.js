@@ -172,6 +172,9 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 			// The suite owns cloud/Teams sharing; the viewer's separate collaboration invite is not cloud sync.
 			hiddenActions: ['share'],
 			onOpenFile: () => command('open'),
+			// A new presentation is a file of its own in another tab, as in the other editors. The
+			// suite has already reported a failure.
+			onNewFile: (templateId) => void command('new', { templateId }).catch(() => {}),
 			storage: {
 				async save(bytes, meta) {
 					if (meta.reason !== 'saveAs') return command('save');
@@ -570,7 +573,7 @@ function editorView(element, kind) {
 }
 
 /** A new empty file, made with the format's own area, which its editor loads anyway. */
-export async function blankDocument(kind) {
+export async function blankDocument(kind, templateId = 'blank') {
 	if (kind === 'docx') {
 		const { createDocument, parseWordDesignDefaults, saveDocx, withWordDesignDefaults } =
 			await import('ooxml-core/docx');
@@ -588,6 +591,10 @@ export async function blankDocument(kind) {
 	if (kind === 'xlsx') {
 		const { createWorkbook, saveXlsx } = await import('ooxml-core/xlsx');
 		return saveXlsx(createWorkbook());
+	}
+	if (kind === 'pptx' && templateId !== 'blank') {
+		const { backstagePresentationBytes } = await import('ooxml-ui/pptx');
+		return backstagePresentationBytes(templateId);
 	}
 	if (kind === 'pptx') {
 		const { PresentationBuilder } = await import('ooxml-core/pptx');

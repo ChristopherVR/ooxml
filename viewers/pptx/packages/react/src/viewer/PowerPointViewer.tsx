@@ -274,6 +274,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			onLoad,
 			onError,
 			onOpenFile: hostOpenFile,
+			onNewFile,
 			theme,
 			defaultThemeKey,
 			availableThemes,
@@ -415,8 +416,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			discardEdits: (): void => undefined,
 			root: (): HTMLElement | null => null,
 		});
-		const replacementHostRef = useRef({ t, onError, refusesNew: (): boolean => false });
-		replacementHostRef.current = { ...replacementHostRef.current, t, onError };
+		const replacementHostRef = useRef({ t, onError, onNewFile, refusesNew: (): boolean => false });
+		replacementHostRef.current = { ...replacementHostRef.current, t, onError, onNewFile };
 		const deckReplacement = useMemo(
 			() =>
 				createDeckReplacement({
@@ -526,7 +527,12 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		);
 		const handleNewPresentation = useCallback(
 			(templateId: string, swap: () => void) => {
-				if (replacementHostRef.current.refusesNew()) return;
+				const host = replacementHostRef.current;
+				if (host.onNewFile) {
+					host.onNewFile(templateId);
+					return;
+				}
+				if (host.refusesNew()) return;
 				void deckReplacement.create({
 					templateId,
 					opensAsFile: () => replacedDeckRef.current.newOpensAsFile,

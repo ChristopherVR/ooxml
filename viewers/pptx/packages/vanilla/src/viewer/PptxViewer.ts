@@ -1326,7 +1326,12 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		void this.replacement.openRecent(key, this.options.storage, (bytes) => this.loadFile(bytes));
 	}
 
+	/** File > New. The host's `onNewFile`, when it has one, is invoked instead. */
 	createPresentation(templateId: string): void {
+		if (this.options.onNewFile) {
+			this.options.onNewFile(templateId);
+			return;
+		}
 		if (this.getCollaborationState().active) {
 			this.store.set({
 				compatToasts: [

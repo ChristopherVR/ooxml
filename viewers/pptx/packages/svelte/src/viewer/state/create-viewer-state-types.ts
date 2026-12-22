@@ -172,6 +172,8 @@ export interface CreateViewerStateOptions {
 	 * and loads the chosen deck in place, so the control is never inert.
 	 */
 	onopenfile?: () => void;
+	/** Host override for File > New: the open deck stays, the host opens the new one. */
+	onnewfile?: (templateId: string) => void;
 
 	/** DOM-bound getters, supplied by the component that owns the markup. */
 	getStageHolderEl: () => HTMLDivElement | undefined;

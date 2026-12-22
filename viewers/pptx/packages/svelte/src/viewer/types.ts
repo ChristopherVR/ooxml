@@ -378,6 +378,12 @@ export interface PowerPointViewerProps extends ViewportFitOptions {
 	/** Host override for the File > Open action. */
 	onopenfile?: () => void;
 	/**
+	 * Host override for File > New and its templates. When provided, the open presentation stays as
+	 * it is and this is invoked with the template's id instead; `backstagePresentationBytes(id)`
+	 * (`ooxml-ui/pptx`) makes the new presentation, for the host to open where it wants.
+	 */
+	onnewfile?: (templateId: string) => void;
+	/**
 	 * POLICY CEILING for crash-recovery autosave. Not a switch the host flips on
 	 * the user's behalf: it states what this application permits, and the
 	 * title-bar AutoSave toggle (and File > Options > Save > AutoSave) is the

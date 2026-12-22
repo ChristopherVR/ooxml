@@ -8,7 +8,13 @@ import { expect, it, vi } from 'vitest';
 import { createNewPresentation } from './open-file';
 import type { PresentationLoader } from './presentation-loader.svelte';
 
-function setup(deckLoading: boolean, dirty = false, protectedView = false, shared = false) {
+function setup(
+	deckLoading: boolean,
+	dirty = false,
+	protectedView = false,
+	shared = false,
+	override?: (templateId: string) => void,
+) {
 	const load = vi.fn(async () => undefined);
 	const setSlides = vi.fn();
 	const onReplaced = vi.fn();
@@ -30,6 +36,7 @@ function setup(deckLoading: boolean, dirty = false, protectedView = false, share
 		startNew,
 		notify,
 		create: createNewPresentation({
+			getOverride: () => override,
 			loader,
 			replacement,
 			editor: { setSlides },
@@ -94,4 +101,13 @@ it('only says why not in a shared session, without a question', () => {
 	expect(notify).toHaveBeenCalledExactlyOnceWith(NEW_WHILE_SHARED_TOAST);
 	expect(document.querySelector('office-ui-message-dialog')).toBeNull();
 	for (const step of [releaseDocument, startNew, setSlides]) expect(step).not.toHaveBeenCalled();
+});
+
+it('leaves New to a host that opens it itself, also in a shared session', () => {
+	const host = vi.fn();
+	const { create, setSlides, notify } = setup(false, true, false, true, host);
+	create('blank');
+	expect(host).toHaveBeenCalledExactlyOnceWith('blank');
+	expect(notify).not.toHaveBeenCalled();
+	expect(setSlides).not.toHaveBeenCalled();
 });

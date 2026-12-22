@@ -180,8 +180,8 @@ export function createBackstagePresentation(templateId: string): PptxSlide[] {
 
 /**
  * The same as a package of its own, for a binding whose open deck has none to keep: one that is
- * still loading, or whose load failed. Open it through the normal load path. The package engine
- * comes with the first call.
+ * still loading, or whose load failed, or for a host that opens File > New itself (`onNewFile`).
+ * Open it through the normal load path. The package engine comes with the first call.
  */
 export async function backstagePresentationBytes(templateId: string): Promise<Uint8Array> {
 	const { buildBackstagePresentation } = await import('../loader/backstage-deck');

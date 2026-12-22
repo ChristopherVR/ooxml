@@ -77,6 +77,17 @@ describe('vanilla callbacks shared with the other bindings', () => {
 
 		expect(onOpenFile).toHaveBeenCalledTimes(1);
 	});
+
+	it('hands File > New to the host when onNewFile is supplied, and keeps the open deck', async () => {
+		const onNewFile = vi.fn();
+		const instance = await mountLoaded({ onNewFile, editable: true });
+		instance.addSlide();
+		const slides = instance.getSlideCount();
+		(instance as unknown as { createPresentation(id: string): void }).createPresentation('warm');
+		expect(onNewFile).toHaveBeenCalledExactlyOnceWith('warm');
+		expect(instance.getSlideCount()).toBe(slides);
+		expect(instance.isDirty()).toBe(true);
+	});
 });
 
 describe('vanilla setters for options the other bindings pass as live props', () => {

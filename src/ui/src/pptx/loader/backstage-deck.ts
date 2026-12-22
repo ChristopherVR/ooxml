@@ -3,7 +3,8 @@
  *
  * New normally swaps the slides of the open deck and keeps its package. While a deck is still
  * loading there is no package to keep, and after a failed load there never will be one, so the new
- * presentation is opened from bytes like any other file, which also drops what the old one left.
+ * presentation is opened from bytes like any other file, which also drops what the old one left. A
+ * host that opens the new presentation itself (`onNewFile`) gets the same bytes.
  *
  * @module loader/backstage-deck
  */

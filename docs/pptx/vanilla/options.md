@@ -282,6 +282,7 @@ are plain callback options:
 | `onStopCollaboration`   | `() => void`                                                     | Fired when the user stops a session from the Share or Broadcast dialog.                                                                                                                                                                                                                                                     |
 | `onPdfExportReport`     | `(result: VectorPdfExportResult) => void`                        | Called after a vector PDF export (File > Export > PDF) that approximated something (pictures drawn for some elements, substituted fonts, and the rest). The user also sees one notice.                                                                                                                                      |
 | `onOpenFile`            | `() => void`                                                     | Host override for File > Open: the built-in picker is bypassed and the host supplies the deck through `loadFile`.                                                                                                                                                                                                           |
+| `onNewFile`             | `(templateId: string) => void`                                   | Host override for File > New and its templates: the open presentation stays, and the host opens the new one. `backstagePresentationBytes(templateId)` (`ooxml-ui/pptx`) makes its bytes.                                                                                                                                    |
 | `onHyperlinkClick`      | `HyperlinkClickHandler`                                          | Fired before following a link; return `false` to cancel the default action.                                                                                                                                                                                                                                                 |
 
 `AutosaveRecord` is `{ key: string; data: Uint8Array; timestamp: number; size: number }`; a typical
@@ -314,6 +315,7 @@ interface PptxViewerCallbacks {
 	onStartCollaboration?: (config: CollaborationConfig) => void;
 	onStopCollaboration?: () => void;
 	onOpenFile?: () => void;
+	onNewFile?: (templateId: string) => void;
 	onHyperlinkClick?: HyperlinkClickHandler;
 }
 

@@ -694,6 +694,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		createPresentation: createNewPresentation({
 			loader,
 			replacement,
+			getOverride: () => options.onnewfile,
 			editor,
 			autosave: collabCluster.autosaveCtl,
 			isProtectedView: isProtectedViewActive,

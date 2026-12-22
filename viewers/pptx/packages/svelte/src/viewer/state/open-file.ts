@@ -54,6 +54,8 @@ export function createOpenRecentFile(
 export interface NewPresentationDeps {
 	loader: PresentationLoader;
 	replacement: DeckReplacement;
+	/** The host's own New (`onnewfile`), read at each command. */
+	getOverride: () => ((templateId: string) => void) | undefined;
 	editor: { setSlides(slides: PptxSlide[]): void };
 	autosave: { releaseDocument(discard?: boolean): void };
 	/** Protected View locks the slides, so they cannot be swapped. */
@@ -75,6 +77,11 @@ export interface NewPresentationDeps {
 export function createNewPresentation(deps: NewPresentationDeps): (templateId: string) => void {
 	const { loader, replacement, editor, autosave, isProtectedView, startNew, onOpened } = deps;
 	return (templateId) => {
+		const override = deps.getOverride();
+		if (override) {
+			override(templateId);
+			return;
+		}
 		if (deps.isShared()) {
 			deps.notify(NEW_WHILE_SHARED_TOAST);
 			return;
