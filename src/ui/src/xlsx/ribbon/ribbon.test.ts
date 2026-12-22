@@ -271,6 +271,9 @@ describe('ribbon renderer', () => {
 		ribbon.refresh();
 		expect($(ribbon.element, '[data-group="styles"]').hasAttribute('data-xve-hidden')).toBe(true);
 		expect($(ribbon.element, '[data-group="font"]').hasAttribute('data-xve-hidden')).toBe(false);
+		hidden.clear();
+		ribbon.refresh();
+		expect($(ribbon.element, '[data-group="styles"]').hasAttribute('data-xve-hidden')).toBe(false);
 	});
 
 	it('shows a tab the user hid while the host hides every command of the only other one', () => {

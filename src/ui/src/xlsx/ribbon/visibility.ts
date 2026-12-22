@@ -95,6 +95,8 @@ export class RibbonVisibilityCache {
 			entry.holder?.toggleAttribute(HIDDEN, hide);
 		}
 		if (!changed) return;
+		// A hidden stack or group hides what is in it, so its own mark must not decide about it again.
+		for (const { node } of [...this.#stacks, ...this.#groups]) node.removeAttribute(HIDDEN);
 		const empty = (controls: readonly HTMLElement[]): boolean =>
 			controls.length > 0 && controls.every((control) => control.closest(`[${HIDDEN}]`) !== null);
 		for (let i = 0; i < this.#stacks.length; i++) {
