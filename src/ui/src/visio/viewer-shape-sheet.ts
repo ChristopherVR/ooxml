@@ -1,3 +1,4 @@
+import { editErrorMessage, loadModule } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
 import type { VisioShapeSheetKind } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
@@ -27,9 +28,12 @@ export class ViewerShapeSheet {
 		const closed = this.#closed;
 		let Window: typeof ShapeSheetWindow;
 		try {
-			({ ShapeSheetWindow: Window } = await import('./shape-sheet-window'));
-		} catch {
-			this.announce('The ShapeSheet window could not be loaded.');
+			({ ShapeSheetWindow: Window } = await loadModule(
+				() => import('./shape-sheet-window'),
+				'ShapeSheetWindow',
+			));
+		} catch (error) {
+			this.announce(editErrorMessage(error));
 			return;
 		}
 		if (closed !== this.#closed || this.controller.destroyed) return;

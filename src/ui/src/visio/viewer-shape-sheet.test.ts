@@ -111,6 +111,65 @@ it('shows the page and document sheets read only, and closes for a drawing that 
 	view.dispose();
 });
 
+it('does not carry typed text over to a new shape that took the id of a deleted one', async () => {
+	const view = await setup();
+	const keys = { value: 'p/a' };
+	view.controller.setSharedHistory({
+		undo: async () => false,
+		redo: async () => false,
+		canUndo: () => false,
+		canRedo: () => false,
+		shapeKey: () => keys.value,
+	});
+	view.controller.selectShape({ id: '1', name: 'Shape 1' });
+	await view.show('shape');
+	const field = view.input('LocPinX')!;
+	field.focus();
+	field.value = 'Width*0.2';
+	// One change of the shared drawing: the shape goes, and a new one comes with its id.
+	keys.value = 'p/b';
+	await view.controller.applyEdits([{ type: 'move-shape', pageId: '0', shapeId: '1', x: 5, y: 5 }]);
+	view.commands.render(view.controller.state);
+	expect(view.pane()!.hidden).toBe(true);
+	field.dispatchEvent(new Event('change', { bubbles: true }));
+	const sheet = await readVisioShapeSheet(view.controller.exportVsdx().bytes, {
+		pageId: '0',
+		shapeId: '1',
+	});
+	expect(sheet.sections[0]!.cells.find((item) => item.name === 'LocPinX')!.formula).toBe(
+		'Width*0.5',
+	);
+	view.dispose();
+});
+
+it('closes for another drawing whose shape has the same id', async () => {
+	const view = await setup();
+	view.controller.selectShape({ id: '1', name: 'Shape 1' });
+	await view.show('shape');
+	view.input('LocPinX')!.focus();
+	view.input('LocPinX')!.value = 'Width*0.2';
+	await view.controller.load(
+		await fixture({ pages: [{ id: '0', contents: `<Shapes>${shape('1', cells)}</Shapes>` }] }),
+	);
+	view.commands.render(view.controller.state);
+	expect(view.pane()!.hidden).toBe(true);
+	view.dispose();
+});
+
+it('says a guarded cell is guarded by its formula, not by a stencil', async () => {
+	const view = await setup();
+	view.controller.selectShape({ id: '1', name: 'Shape 1' });
+	await view.show('shape');
+	view.type('LocPinX', 'GUARD(Width*0.5)');
+	await vi.waitFor(() => expect(view.feedback.at(-1)).toBe('Changed LocPinX.'));
+	view.commands.render(view.controller.state);
+	await vi.waitFor(() => expect(view.input('LocPinX')!.value).toBe('GUARD(Width*0.5)'));
+	view.type('LocPinX', 'Width*0.2');
+	await vi.waitFor(() => expect(view.message()).toMatch(/protected by its own formula/));
+	expect(view.message()).not.toMatch(/stencil/);
+	view.dispose();
+});
+
 it('translates the window into every language', () => {
 	const [first, ...rest] = Object.values(SHAPE_SHEET_STRINGS).map((item) => Object.keys(item));
 	for (const keys of rest) expect(keys).toEqual(first);

@@ -154,6 +154,8 @@ export interface SharedHistory {
 	redo(): Promise<boolean>;
 	canUndo(): boolean;
 	canRedo(): boolean;
+	/** The identity of a shape among all editors: its id can go to another shape. */
+	shapeKey?(pageId: string, shapeId: string): string | undefined;
 }
 export class ViewerController {
 	#sharedHistory: SharedHistory | null = null;
@@ -1125,6 +1127,14 @@ export class ViewerController {
 		this.#assertAlive();
 		this.#sharedHistory = history;
 		this.refreshHistory();
+	}
+	/** What tells a shape of a shared drawing from another one that takes over its id. */
+	shapeKey(pageId: string, shapeId: string): string | undefined {
+		return this.#sharedHistory?.shapeKey?.(pageId, shapeId);
+	}
+	/** Changes with every drawing that is opened, not with its edits. */
+	get loadGeneration(): number {
+		return this.#loadId;
 	}
 	/** Re-reads the undo and redo availability of a shared history. */
 	refreshHistory(): void {

@@ -1,13 +1,14 @@
-import type {
-	VisioShapeSheet,
-	VisioShapeSheetCell,
-	VisioShapeSheetSection,
-	VisioShapeSheetTarget,
+import {
+	type VisioShapeSheet,
+	type VisioShapeSheetCell,
+	type VisioShapeSheetSection,
+	type VisioShapeSheetTarget,
+	readVisioShapeSheet,
 } from 'ooxml-core/visio';
 import { editErrorMessage } from 'ooxml-core/visio/ui';
 import { canEditDiagram, type ViewerController, type ViewerState } from './controller';
 import { shapeSheetText, type ShapeSheetTranslate } from './locales/shape-sheet';
-import type { VisioLocale } from './ribbon-locale';
+import { translateRibbonText, type VisioLocale } from './ribbon-locale';
 import { ribbonLocale } from './ribbon-localize';
 import css from './styles/shape-sheet.css?raw';
 
@@ -36,6 +37,8 @@ export class ShapeSheetWindow {
 	#target: VisioShapeSheetTarget | undefined;
 	#sheet: VisioShapeSheet | undefined;
 	#document: unknown;
+	/** The drawing and the shape in it that the window is about: both can hand their ids on. */
+	#loaded = { drawing: 0, key: undefined as string | undefined };
 	#editable = false;
 	#locale: VisioLocale = 'en';
 	#request = 0;
@@ -93,6 +96,7 @@ export class ShapeSheetWindow {
 		this.#toggled.clear();
 		this.host.hidden = false;
 		this.#sheet = undefined;
+		this.#loaded = { drawing: this.controller.loadGeneration, key: this.#key() };
 		await this.#load();
 		if (!this.host.hidden) this.#view.focus();
 	}
@@ -115,13 +119,30 @@ export class ShapeSheetWindow {
 		if (this.host.hidden || state.loading || state.edit.busy) return;
 		const locale = this.#ribbonLocale();
 		const editable = this.#canEdit(state);
-		if (!state.document || !state.edit.sourceAvailable) return this.close();
+		if (!state.document || !state.edit.sourceAvailable || this.#replaced()) return this.close();
 		if (state.document !== this.#document) void this.#load();
 		else if (editable !== this.#editable || locale !== this.#locale) {
 			this.#editable = editable;
 			this.#locale = locale;
 			this.#draw();
 		}
+	}
+	/** What a collaborator cannot give to another shape, unlike the shape's id. */
+	#key(): string | undefined {
+		const target = this.#target;
+		return target && 'shapeId' in target
+			? this.controller.shapeKey(target.pageId, target.shapeId)
+			: undefined;
+	}
+	/** Whether another drawing, or another shape under the same id, took the place of what is shown. */
+	#replaced(): boolean {
+		const { drawing, key } = this.#loaded;
+		const now = this.#key();
+		if (drawing !== this.controller.loadGeneration) return true;
+		if (key !== undefined && now !== undefined) return key !== now;
+		// Sharing began, or the shape was sent to the others, since the window opened.
+		this.#loaded.key = now ?? key;
+		return false;
 	}
 	#ribbonLocale(): VisioLocale {
 		const ribbon = this.root.querySelector('office-ui-ribbon');
@@ -145,15 +166,14 @@ export class ShapeSheetWindow {
 		let sheet: VisioShapeSheet | undefined;
 		let problem = '';
 		try {
-			const { readVisioShapeSheet } = await import('ooxml-core/visio');
-			if (request !== this.#request) return;
 			sheet = await readVisioShapeSheet(this.controller.exportVsdx().bytes, target);
 		} catch (error) {
 			problem = this.#t('The ShapeSheet cannot be shown: {reason}', {
-				reason: editErrorMessage(error),
+				reason: translateRibbonText(this.#locale, editErrorMessage(error)),
 			});
 		}
 		if (request !== this.#request) return;
+		if (this.#replaced()) return this.close();
 		this.#sheet = sheet;
 		this.#draw();
 		if (problem) this.#message.textContent = problem;
@@ -308,6 +328,7 @@ export class ShapeSheetWindow {
 	#commit(reference: string, input: HTMLInputElement, shown: string): void {
 		const target = this.#target;
 		if (!target || !('shapeId' in target)) return;
+		if (this.#replaced()) return this.close();
 		const formula = input.value;
 		if (!formula.trim()) {
 			input.value = shown;
@@ -332,7 +353,7 @@ export class ShapeSheetWindow {
 					input.defaultValue = formula;
 				} catch (error) {
 					input.value = shown;
-					this.#message.textContent = `${reference}: ${editErrorMessage(error)}`;
+					this.#message.textContent = `${reference}: ${translateRibbonText(this.#locale, editErrorMessage(error))}`;
 					throw error;
 				} finally {
 					input.readOnly = false;
