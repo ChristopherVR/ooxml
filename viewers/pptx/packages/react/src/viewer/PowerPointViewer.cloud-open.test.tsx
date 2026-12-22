@@ -124,15 +124,23 @@ async function mount(
 	return () => ref.current!;
 }
 
-/** The title bar's Save command (the quick-access toolbar lives in a shadow root). */
-function saveButton(): HTMLButtonElement {
+/** The title bar's Save command (the quick-access toolbar lives in a shadow root), if rendered. */
+function findSaveButton(): HTMLButtonElement | undefined {
 	for (const host of container.querySelectorAll('*')) {
 		const button = host.shadowRoot?.querySelector<HTMLButtonElement>('[data-command="save"]');
 		if (button) {
 			return button;
 		}
 	}
-	throw new Error('no Save command rendered');
+	return undefined;
+}
+
+function saveButton(): HTMLButtonElement {
+	const button = findSaveButton();
+	if (!button) {
+		throw new Error('no Save command rendered');
+	}
+	return button;
 }
 
 function click(element: Element | null | undefined): void {
@@ -392,6 +400,8 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		await settle();
 		await act(async () => void (await ref.current!.getContent()));
 		await settle();
+		// The echoed content is loaded like any other; Save is away meanwhile.
+		await until('the echoed content', () => findSaveButton() !== undefined);
 		act(() => saveButton().click());
 		await until('the first save', () => save.mock.calls.length === 1);
 		expect(save.mock.calls[0]?.[1]).toMatchObject({
@@ -399,6 +409,7 @@ describe('PowerPointViewer opening from a cloud place', () => {
 			fileName: 'presentation.pptx',
 		});
 		await settle();
+		await until('Save after the first save', () => findSaveButton() !== undefined);
 		act(() => saveButton().click());
 		await until('the second save', () => save.mock.calls.length === 2);
 		expect(save.mock.calls[1]?.[1]).toMatchObject({ reason: 'save', fileName: 'Mine.pptx' });
