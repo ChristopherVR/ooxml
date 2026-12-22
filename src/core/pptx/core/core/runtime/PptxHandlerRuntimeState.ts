@@ -148,6 +148,8 @@ export class PptxHandlerRuntime {
 	 * @see fingerprintSlide in `./slide-fingerprint`
 	 */
 	protected savedSlideFingerprints: Map<string, string> = new Map();
+	/** Per slide part, every shape id a save found there: what is missing now was removed. */
+	protected slideShapeIds: Map<string, Set<string>> = new Map();
 
 	/**
 	 * `chartData` as parsed or last serialized into the current ZIP,

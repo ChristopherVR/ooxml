@@ -1,7 +1,7 @@
 import { createOfficeGuid } from '../../../../crypto/uuid';
 import { saveEnvironmentOf } from '../../../../opc/reproducible';
 import { remapEditorAnimationsToShapeIds, resolveConnectorShapeIds } from '../../services';
-import { pruneBuildsOfRemovedShapes } from '../../services/animation-shape-id-assign';
+import { pruneRawTiming, shapeTreeIds } from '../../services/animation-raw-timing-prune';
 import { paragraphRangesForAnimations } from '../../services/animation-paragraph-ranges';
 import { writeCommonSlideDataName } from '../../services/slide-name';
 import { XmlObject, PptxComment, PptxSlide } from '../../types';
@@ -318,6 +318,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// (any tree using p14 markup, e.g. a media-bookmark trigger), so it is
 		// written through `reconcileSlideTiming` rather than assigned: that keeps
 		// exactly one copy and re-envelopes a tree that needs it.
+		const knownShapeIds = this.slideShapeIds.get(slide.id) ?? new Set<string>();
+		for (const id of shapeTreeIds(spTree).all) knownShapeIds.add(id);
+		this.slideShapeIds.set(slide.id, knownShapeIds);
 		let timingToWrite: XmlObject | undefined;
 		if (shapeIdAnimations !== undefined) {
 			// When rawTiming exists, surgical update preserves complex structures
@@ -327,9 +330,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				paragraphRangesForAnimations(slide.elements, slide.animations ?? [], shapeIdAnimations),
 			);
 			timingToWrite = generatedTiming ?? slide.rawTiming;
-			if (shapeIdAnimations.length < (slide.animations?.length ?? 0)) {
-				pruneBuildsOfRemovedShapes(timingToWrite, slide.elements);
-			}
 		} else {
 			timingToWrite = slide.rawTiming;
 		}
@@ -584,6 +584,23 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.wrapNewContentPartEnvelopes(spTree, collectors.contentParts);
 		this.wrapNewModel3DEnvelopes(spTree, collectors.graphicFrames);
 		this.wrapNewZoomEnvelopes(spTree, collectors.zooms);
+
+		// The loaded timing may still name shapes that were deleted, or paragraphs of text that is
+		// a graphic now.
+		const { all: shapeIds, textless } = shapeTreeIds(spTree);
+		const removed = new Set([...knownShapeIds].filter((id) => !shapeIds.has(id)));
+		const prunedTiming = timingToWrite && pruneRawTiming(timingToWrite, { removed, textless });
+		if (prunedTiming !== timingToWrite) {
+			reconcileSlideTiming({
+				slideNode,
+				timingNode: prunedTiming,
+				sourceNode: timingToWrite,
+				getLocalName: (key) => this.compatibilityService.getXmlLocalName(key),
+			});
+			// Later saves start from this tree, so a new shape that takes a freed id is not animated.
+			slide.rawTiming = prunedTiming;
+			timingToWrite = prunedTiming;
+		}
 
 		// Validate and deduplicate shape IDs to prevent MS Office corruption. The
 		// whole part is the reference root so `p:timing` targets and the

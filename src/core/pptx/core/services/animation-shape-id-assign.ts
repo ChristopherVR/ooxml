@@ -16,9 +16,8 @@
  *
  * @module services/animation-shape-id-assign
  */
-import type { PptxElement, PptxElementAnimation, XmlObject } from '../types';
+import type { PptxElement, PptxElementAnimation } from '../types';
 import { hasTextProperties } from '../types';
-import { ensureArray } from './native-animation-helpers';
 import { createShapeIdResolver } from './shape-id-resolver';
 
 /**
@@ -73,25 +72,4 @@ export function remapEditorAnimationsToShapeIds(
 			},
 		];
 	});
-}
-
-/** Drop the `p:bldP` entries of `timing` whose shape is no longer on the slide, in place. */
-export function pruneBuildsOfRemovedShapes(
-	timing: XmlObject | undefined,
-	elements: readonly PptxElement[],
-): void {
-	const list = timing?.['p:bldLst'] as XmlObject | undefined;
-	if (!timing || !list || typeof list !== 'object') return;
-	const ids = new Set<string>();
-	const visit = (element: PptxElement): void => {
-		if (element.shapeId !== undefined) ids.add(element.shapeId);
-		if (element.type === 'group') element.children.forEach(visit);
-	};
-	elements.forEach(visit);
-	const builds = ensureArray(list['p:bldP']);
-	const kept = builds.filter((build) => ids.has(String(build['@_spid'])));
-	if (kept.length === builds.length) return;
-	if (kept.length > 0) list['p:bldP'] = kept.length === 1 ? kept[0] : kept;
-	else delete list['p:bldP'];
-	if (Object.keys(list).length === 0) delete timing['p:bldLst'];
 }
