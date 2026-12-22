@@ -878,7 +878,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       transfer with solid fills, outlines and plain text; a sheet password transfers between
       OpenDocument files (`table:protection-key`, SHA-1 or SHA-256; `xlsx/ods/shapes.test.ts`).
       In a shared workbook, an editor released before this password was read does not know it and
-      unprotects such a sheet without asking.
+      unprotects such a sheet without asking. One that unfreezes panes and freezes as many rows
+      and columns from A1 leaves the start of the earlier pane, which then applies again.
       Custom shapes, paths, connectors, groups, rotated shapes, text formatting in shapes, custom
       ribbon data and VBA do not transfer. ODF 1.3 has no named sheet views and no per-action
       sheet permissions, and its unsalted digest cannot be made from Excel's password hash, so

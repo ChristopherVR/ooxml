@@ -91,16 +91,16 @@ describe('panes frozen in a scrolled window', () => {
 		expect(scrollToReveal(g, 54, 5)).toEqual({ left: 0, top: 0 });
 	});
 
-	it('moves a start back so that the frozen cells stay on the sheet', () => {
+	it('moves a start back so that a row and column can still scroll', () => {
 		expect(freezeFrom(5, 2, { row: 1_048_575, col: 16_383 })).toEqual({
 			rows: 5,
 			cols: 2,
-			start: { row: 1_048_571, col: 16_382 },
+			start: { row: 1_048_570, col: 16_381 },
 		});
 		expect(freezeFrom(5, 0, { row: 1_048_571, col: 9 })).toEqual({
 			rows: 5,
 			cols: 0,
-			start: { row: 1_048_571, col: 0 },
+			start: { row: 1_048_570, col: 0 },
 		});
 	});
 

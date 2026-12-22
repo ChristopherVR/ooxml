@@ -17,11 +17,11 @@ export function freezeEdges(freeze: FreezePane | undefined): {
 
 /**
  * A frozen pane of `rows` and `cols` whose window starts at `first`; `start` only where it is not A1.
- * A start that would put frozen cells past the sheet's edge moves back to where they fit.
+ * A start near the sheet's edge moves back to where one scrolling row and column fit after it.
  */
 export function freezeFrom(rows: number, cols: number, first?: CellAddress): FreezePane {
 	const at = (count: number, index: number | undefined, last: number) =>
-		count ? Math.max(0, Math.min(index ?? 0, last + 1 - count)) : 0;
+		count ? Math.max(0, Math.min(index ?? 0, last - count)) : 0;
 	const start = { row: at(rows, first?.row, MAX_ROW), col: at(cols, first?.col, MAX_COL) };
 	return { rows, cols, ...(start.row || start.col ? { start } : {}) };
 }

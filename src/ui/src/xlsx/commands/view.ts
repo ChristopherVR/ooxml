@@ -53,6 +53,24 @@ function freeze(ctx: EditorContext, rows: number, cols: number, start?: CellAddr
 const firstVisible = (ctx: EditorContext): CellAddress =>
 	ctx.grid()?.firstVisible?.() ?? { row: 0, col: 0 };
 
+/**
+ * Freezes the first row or column of the window. Hidden ones before the first that shows are frozen
+ * with it, or the pane would have no size.
+ */
+function freezeFirst(ctx: EditorContext, axis: 'row' | 'col'): void {
+	const t = target(ctx);
+	if (!t) return;
+	const first = firstVisible(ctx);
+	const metrics = createGridMetrics(t.ws, { zoom: 100 });
+	const shown =
+		axis === 'row'
+			? metrics.rowAt(metrics.rowTop(first.row))
+			: metrics.colAt(metrics.colLeft(first.col));
+	const size = axis === 'row' ? metrics.rowHeight(shown) : metrics.colWidth(shown);
+	const count = size > 0 ? Math.max(1, shown - first[axis] + 1) : 1;
+	freeze(ctx, axis === 'row' ? count : 0, axis === 'col' ? count : 0, first);
+}
+
 const split = (ctx: EditorContext): boolean => !!target(ctx)?.ws.view.split;
 
 /** View > Split: splits the window above and left of the active cell, or removes the split. */
@@ -182,13 +200,13 @@ export function viewCommands(): Command[] {
 			id: 'view.freeze-top-row',
 			label: 'Freeze Top Row',
 			icon: icon('freeze'),
-			run: (ctx) => freeze(ctx, 1, 0, firstVisible(ctx)),
+			run: (ctx) => freezeFirst(ctx, 'row'),
 		}),
 		viewing({
 			id: 'view.freeze-first-column',
 			label: 'Freeze First Column',
 			icon: icon('freeze'),
-			run: (ctx) => freeze(ctx, 0, 1, firstVisible(ctx)),
+			run: (ctx) => freezeFirst(ctx, 'col'),
 		}),
 		viewing({
 			id: 'view.unfreeze',

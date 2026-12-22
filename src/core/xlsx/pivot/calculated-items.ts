@@ -19,7 +19,7 @@ const MAX_ITEMS = 255;
 const MAX_OVERRIDE_TERMS = 4096;
 /** Records times fields, and formula tests, over every run: items can alternate between fields. */
 const MAX_WORK = 4_000_000;
-const TOO_LARGE = 'The PivotTable result does not fit on the worksheet.';
+const TOO_LARGE = 'The calculated items of this PivotTable need too many calculations.';
 
 /** What the checks read of a report. */
 type ItemHost = Pick<

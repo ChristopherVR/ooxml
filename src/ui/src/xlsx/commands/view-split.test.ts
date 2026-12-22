@@ -60,6 +60,18 @@ describe('View > Split', () => {
 		expect(ws.view.freeze).toEqual({ rows: 0, cols: 1, start: { row: 0, col: 3 } });
 	});
 
+	it('freezes hidden rows and columns with the first one that shows', async () => {
+		const ctx = setup();
+		const ws = ctx.workbook()!.sheets[0]!;
+		ws.rowInfo.set(0, { hidden: true });
+		ws.rowInfo.set(1, { hidden: true });
+		ws.columns.push({ min: 0, max: 0, hidden: true });
+		await ctx.commands.run('view.freeze-top-row');
+		expect(ws.view.freeze).toEqual({ rows: 3, cols: 0 });
+		await ctx.commands.run('view.freeze-first-column');
+		expect(ws.view.freeze).toEqual({ rows: 0, cols: 2 });
+	});
+
 	it('excludes Freeze Panes in both directions', async () => {
 		const ctx = setup();
 		const ws = ctx.workbook()!.sheets[0]!;

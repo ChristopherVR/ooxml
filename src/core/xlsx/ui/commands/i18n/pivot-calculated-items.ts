@@ -3,6 +3,12 @@ import type { Translations } from './types';
 /** Insert Calculated Item: French, German, Spanish and Simplified Chinese. */
 export const PIVOT_CALCULATED_ITEM_STRINGS: Translations = {
 	'Calculated Item': ['Élément calculé', 'Berechnetes Element', 'Elemento calculado', '计算项'],
+	'The calculated items of this PivotTable need too many calculations.': [
+		'Les éléments calculés de ce tableau croisé dynamique demandent trop de calculs.',
+		'Die berechneten Elemente dieser PivotTable erfordern zu viele Berechnungen.',
+		'Los elementos calculados de esta tabla dinámica requieren demasiados cálculos.',
+		'此数据透视表的计算项需要的计算量过大。',
+	],
 	'Insert Calculated Item': [
 		'Insérer un élément calculé',
 		'Berechnetes Element einfügen',

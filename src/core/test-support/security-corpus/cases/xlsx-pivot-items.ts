@@ -32,6 +32,6 @@ export const cases: readonly SecurityCase[] = [
 				return (error as Error).message;
 			}
 		},
-		expected: 'The PivotTable result does not fit on the worksheet.',
+		expected: 'The calculated items of this PivotTable need too many calculations.',
 	},
 ];
