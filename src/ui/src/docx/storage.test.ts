@@ -128,6 +128,33 @@ describe('<docx-editor> host-owned storage', () => {
 		expect(editor.dirty).toBe(false);
 	});
 
+	it.each(['stored', 'failed'] as const)(
+		'keeps the save of a document that joins a session meanwhile the only one (%s)',
+		async (end) => {
+			const editor = mount();
+			let settle!: () => void;
+			const save = vi.fn(
+				() =>
+					new Promise<void>((done, fail) => {
+						settle = end === 'stored' ? done : () => fail(new Error('offline'));
+					}),
+			);
+			editor.storage = { save };
+			const first = chrome(editor).run('save');
+			await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+			editor.startCollaboration({ sessionId: 'room', clientId: 'a' });
+			expect(chrome(editor).saving).toBe(true);
+			await chrome(editor).run('save');
+			expect(save).toHaveBeenCalledTimes(1);
+			settle();
+			await first;
+			expect(chrome(editor).saving).toBe(false);
+			// The room may show more than the bytes saved, so New, Open and Close still ask.
+			expect(chrome(editor).isDirty).toBe(true);
+			expect(editor.dirty).toBe(true);
+		},
+	);
+
 	it('opens through storage.open instead of the file picker', async () => {
 		const editor = mount();
 		const bytes = await saveDocx(createDocument());

@@ -679,6 +679,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		);
 		if (!sameFile) {
 			core.fileGeneration++;
+			core.openedFile++;
 			core.mailings?.disconnect();
 			delete core.mailings;
 			this.removeAttribute('data-highlight-merge-fields');

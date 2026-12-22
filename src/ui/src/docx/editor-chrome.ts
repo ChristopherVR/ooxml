@@ -47,8 +47,10 @@ import type { PdfOptionsContext } from './pdf/pdf-options-form';
 export interface ChromeHost {
 	element: HTMLElement;
 	model(): DocumentModel;
-	/** Changes when another file opens, not when the open one is edited or replaced in place. */
+	/** Changes when another file opens or a room is joined, not when the open one is edited. */
 	fileGeneration?(): number;
+	/** Changes only when another file opens. */
+	openedFile?(): number;
 	/** The serializer must remove an untrusted project. Leave the source and recovery data intact. */
 	saveCopyOnly?(): boolean;
 	wordExtension?(): 'docx' | 'docm' | 'dotx' | 'dotm';
@@ -397,17 +399,17 @@ export class EditorChrome {
 		return this.pdfOptions;
 	}
 
-	/** The file (`fileGeneration`) of the latest save that has not ended. */
+	/** The file (`openedFile`) of the latest save that has not ended. */
 	private pendingSave: { readonly file: number | undefined } | undefined;
 
 	/** True while the document shown is being saved; the save of one that was replaced is not it. */
 	get saving(): boolean {
-		return !!this.pendingSave && this.pendingSave.file === this.host.fileGeneration?.();
+		return !!this.pendingSave && this.pendingSave.file === this.host.openedFile?.();
 	}
 
 	/** Marks the document shown as being saved until the returned function runs. */
 	private beginSave(): () => void {
-		const save = { file: this.host.fileGeneration?.() };
+		const save = { file: this.host.openedFile?.() };
 		this.pendingSave = save;
 		return () => {
 			if (this.pendingSave === save) this.pendingSave = undefined;
@@ -424,8 +426,9 @@ export class EditorChrome {
 		target = this._fileName,
 	): Promise<void> {
 		const element = this.host.element;
+		const file = this.host.openedFile?.();
+		const current = () => this.host.openedFile?.() === file;
 		const generation = this.host.fileGeneration?.();
-		const current = () => this.host.fileGeneration?.() === generation;
 		const storage = useStorage ? this.host.storage?.() : undefined;
 		const source = this.sourceName;
 		const template = /\.dot[xm]$/i.test(target);
@@ -434,8 +437,10 @@ export class EditorChrome {
 		const copyOnly = converting || this.host.saveCopyOnly?.() === true;
 		const previous = this.state;
 		const acknowledge = this.host.recovery?.saveAcknowledgement();
-		let edited = false;
-		const changed = () => (edited = true);
+		let changes = false;
+		const changed = () => (changes = true);
+		// A room joined meanwhile may show other content than the bytes saved.
+		const edited = () => changes || this.host.fileGeneration?.() !== generation;
 		const endSave = this.beginSave();
 		this.setSaveState('saving');
 		element.addEventListener('document-change', changed);
@@ -460,24 +465,24 @@ export class EditorChrome {
 					},
 				});
 				if (copyOnly || result.keepOriginal) {
-					if (current()) this.setSaveState(edited ? 'dirty' : previous);
+					if (current()) this.setSaveState(edited() ? 'dirty' : previous);
 					return;
 				}
 				name = result.fileName;
 			} else {
 				downloadBytes(bytes, name);
 				if (copyOnly) {
-					if (current()) this.setSaveState(edited ? 'dirty' : previous);
+					if (current()) this.setSaveState(edited() ? 'dirty' : previous);
 					return;
 				}
 			}
 			if (!current()) return;
 			this.fileName = name;
-			this.setSaveState(edited ? 'dirty' : storage ? 'saved' : 'saved-local');
-			if (!edited) acknowledge?.(this.fileName);
+			this.setSaveState(edited() ? 'dirty' : storage ? 'saved' : 'saved-local');
+			if (!edited()) acknowledge?.(this.fileName);
 		} catch (error) {
 			// A failed copy leaves the document's state as it was; a failed Save never reads as saved.
-			if (current()) this.setSaveState(edited || !copyOnly ? 'dirty' : previous);
+			if (current()) this.setSaveState(edited() || !copyOnly ? 'dirty' : previous);
 			throw error;
 		} finally {
 			element.removeEventListener('document-change', changed);

@@ -161,6 +161,8 @@ export class EditorCore {
 	 * (`replaceContent`) is the same file, and one still being read is not shown yet.
 	 */
 	fileGeneration = 0;
+	/** Counts the files opened. Joining a room raises `fileGeneration` but shares the same file. */
+	openedFile = 0;
 	/** Counts the edits, so content read meanwhile is never shown over one (`replaceContent`). */
 	revision = 0;
 	loading = false;
