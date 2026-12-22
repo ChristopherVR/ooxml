@@ -473,7 +473,9 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 	 * it keeps its cloud file, or stays without a file when File > New started it.
 	 */
 	async loadSigned(bytes: Uint8Array): Promise<void> {
-		await this.openBytes(bytes, undefined, undefined, undefined, undefined, true);
+		// With its name, by which AutoRecover goes on for it.
+		const name = this.getAttribute('file-name') ?? undefined;
+		await this.openBytes(bytes, name, undefined, undefined, undefined, true);
 	}
 
 	private async openBytes(
