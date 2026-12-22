@@ -5,7 +5,7 @@
 // `onXlsxGeometryEngine` tells the view to paint again. The published Excel entries import the
 // kit statically (`xlsx-engine-inline` in tsup.config.ts), so there it is always registered.
 import type { XlsxGeometryKit } from './geometry-kit';
-import type { DrawingObject, Workbook } from './model';
+import type { DrawingObject, PictureFrameLook, Workbook } from './model';
 import { engine } from './engine-registry';
 import { geometryEngineState } from './engine-state';
 
@@ -37,11 +37,15 @@ export function workbookNeedsGeometry(workbook: Workbook): boolean {
 	return workbook.sheets.some((sheet) => sheet.drawings.some(drawingNeedsGeometry));
 }
 
+const isShaped = (picture: PictureFrameLook | undefined): boolean =>
+	!!picture?.geometry && picture.geometry !== 'rect';
+
 /** Whether `drawing` is drawn with the shape geometry (a shape, SmartArt or a shaped picture). */
 export const drawingNeedsGeometry = (drawing: DrawingObject): boolean =>
 	drawing.kind === 'smartArt' ||
-	(drawing.kind === 'unsupported' && drawing.shape !== undefined) ||
-	(drawing.kind === 'image' && !!drawing.geometry && drawing.geometry !== 'rect');
+	(drawing.kind === 'unsupported' &&
+		(drawing.shape !== undefined || isShaped(drawing.linkedPicture?.frame))) ||
+	(drawing.kind === 'image' && isShaped(drawing));
 
 /** Loads the shape geometry when `workbook` draws with it. */
 export async function prepareXlsxGeometryEngine(workbook: Workbook): Promise<void> {

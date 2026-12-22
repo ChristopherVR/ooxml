@@ -437,7 +437,14 @@ export class DrawingLayer {
 			// An extended chart (waterfall, histogram) the core painter draws; the frame is read-only.
 			this.#paintChart(node, drawing.chartEx, box);
 		} else if (drawing.linkedPicture) {
-			paintLinkedPicture(view.ctx, node, drawing.linkedPicture, box);
+			paintLinkedPicture(
+				view.ctx,
+				node,
+				drawing.linkedPicture,
+				box,
+				view.zoom() / 100,
+				view.workbook()?.theme,
+			);
 		} else {
 			node.classList.add('xg-obj-unsupported');
 			node.textContent = view.ctx.t('{name} (not shown)', { name: drawing.description });

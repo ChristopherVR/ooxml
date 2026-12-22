@@ -73,9 +73,11 @@ export function paintPictureFrame(
 	box: { w: number; h: number },
 	scale: number,
 	theme: ThemePalette | undefined,
+	/** Outline, shape and outer shadow only, around an HTML surface. */
+	plain = false,
 ): HTMLElement | SVGElement {
 	const doc = node.ownerDocument;
-	const style = pictureStyleMarkup(picture, box, scale, theme);
+	const style = plain ? undefined : pictureStyleMarkup(picture, box, scale, theme);
 	if (style) {
 		const svg = svgNode(doc, `<svg style="overflow:visible" aria-hidden="true">${style}</svg>`);
 		svg.setAttribute('width', String(Number.isFinite(box.w) ? box.w : 0));

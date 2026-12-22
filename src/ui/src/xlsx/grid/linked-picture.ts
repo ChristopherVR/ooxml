@@ -1,8 +1,9 @@
-import { pictureAddress, type LinkedPicture } from 'ooxml-core/xlsx';
+import { pictureAddress, type LinkedPicture, type ThemePalette } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { imageRectFromCrop } from 'ooxml-core/geometry';
 import { customizationOf } from '../customization';
 import { h } from './dom';
+import { paintPictureFrame } from './picture-frame';
 
 type Size = { w: number; h: number };
 
@@ -19,6 +20,8 @@ export function paintLinkedPicture(
 	node: HTMLElement,
 	picture: LinkedPicture,
 	box: Size,
+	scale = 1,
+	theme?: ThemePalette,
 ): void {
 	const doc = node.ownerDocument;
 	// The model can also come from a shared room: check the address where it is used.
@@ -36,9 +39,24 @@ export function paintLinkedPicture(
 	Object.assign(frame.style, {
 		position: 'absolute',
 		inset: '0',
-		overflow: 'hidden',
 		transform: `rotate(${picture.rotation ?? 0}deg) scale(${picture.flipH ? -1 : 1}, ${picture.flipV ? -1 : 1})`,
 	});
+	// The other effects are painted in SVG, whose image element has no referrer policy: a request
+	// from there could tell the server which page showed the workbook.
+	const surface = paintPictureFrame(
+		frame,
+		{
+			kind: 'image',
+			anchor: { from: { row: 0, col: 0, rowOffset: 0, colOffset: 0 } },
+			partName: '',
+			contentType: '',
+			...picture.frame,
+		},
+		box,
+		scale,
+		theme,
+		true,
+	);
 	const img = h(doc, 'img', '', {
 		alt: picture.description || ctx.t('Picture'),
 		draggable: 'false',
@@ -60,6 +78,6 @@ export function paintLinkedPicture(
 		if (frame.parentNode === node) placeholder('The linked picture could not be loaded.');
 	});
 	img.src = url;
-	frame.append(img);
+	surface.append(img);
 	node.append(frame);
 }

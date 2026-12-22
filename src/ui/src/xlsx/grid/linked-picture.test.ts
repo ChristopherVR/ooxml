@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
+import type { PictureFrameLook } from 'ooxml-core/xlsx';
 import { provideCustomization, resolveExcelCustomization } from '../customization';
 import { paintLinkedPicture } from './linked-picture';
 import { createTestContext } from './test-context';
@@ -33,6 +34,22 @@ it('draws the picture without a referrer when the host allows it', () => {
 	img.dispatchEvent(new Event('error'));
 	expect(node.textContent).toContain('could not be loaded');
 	expect(paint({ allowExternalContent: true }, 'javascript:0').querySelector('img')).toBeNull();
+});
+
+it('draws its outline and shadow around the picture', () => {
+	const ctx = createTestContext();
+	const resolved = resolveExcelCustomization({ allowExternalContent: true });
+	provideCustomization(ctx, () => resolved);
+	const node = document.createElement('div');
+	const color = { kind: 'rgb', value: '#ff0000' } as const;
+	const frame = {
+		geometry: 'rect',
+		line: { widthEmu: 38_100, fill: { kind: 'solid', color } },
+	} as unknown as PictureFrameLook;
+	paintLinkedPicture(ctx, node, { ...picture, frame }, { w: 80, h: 40 });
+	expect(node.querySelectorAll('img')).toHaveLength(1);
+	expect(node.querySelector('image')).toBeNull();
+	expect(node.querySelector<HTMLElement>('span[aria-hidden]')?.style.boxShadow).toContain('inset');
 });
 
 it('neither requests nor shows an address with a password', () => {

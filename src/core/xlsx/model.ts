@@ -738,6 +738,12 @@ export interface ImageObject {
 	sourceXml?: string;
 }
 
+/** What the frame of a picture (`xdr:spPr`, `xdr:style`) looks like. */
+export type PictureFrameLook = Pick<
+	ImageObject,
+	'line' | 'shadow' | 'hasExplicitEffects' | 'style' | 'geometry' | 'adjustments'
+>;
+
 interface LocalAssetDrawing {
 	anchor: DrawingAnchor;
 	name: string;
@@ -852,6 +858,8 @@ export interface LinkedPicture {
 	flipH?: boolean;
 	flipV?: boolean;
 	description?: string;
+	/** Its outline, outer shadow and shape, when it has any. */
+	frame?: PictureFrameLook;
 }
 
 /** A shape or object the model does not draw; reported so the UI can say so honestly. */

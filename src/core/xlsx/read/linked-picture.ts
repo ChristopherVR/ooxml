@@ -5,6 +5,7 @@ import type { Relationship } from '../../opc/index';
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import { NS, first, relAttr, type XmlElement } from '../../xml/index';
 import type { LinkedPicture } from '../model';
+import { readPictureFrameLook } from './drawing-frames';
 import { att } from './xml-util';
 
 const MAX_ADDRESS = 2083;
@@ -45,5 +46,6 @@ export function readLinkedPicture(
 		...(transform?.flipHorizontal ? { flipH: true } : {}),
 		...(transform?.flipVertical ? { flipV: true } : {}),
 		...(description ? { description } : {}),
+		frame: readPictureFrameLook(content),
 	};
 }

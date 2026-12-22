@@ -864,9 +864,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** Explicitly formatted blank cells survive a save when their format maps to the default
       style. Calc retains the four-page print layout of `pivottable_tabular_mode.xlsx`.
 - [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are drawn only when the host sets
-      `customization.allowExternalContent: true`, with their crop, rotation and flips
-      (`src/core/xlsx/read/linked-picture.test.ts`); their frame effects, those inside a group and
-      PDF export are left out. Excel downloads them on open, the Excel packages do not by default
+      `customization.allowExternalContent: true`, with their crop, rotation, flips, outline, frame
+      shape and outer shadow (`src/core/xlsx/read/linked-picture.test.ts`,
+      `src/ui/src/xlsx/grid/linked-picture.test.ts`). Left out: their other effects (glow, soft
+      edges, reflection, compound outlines and 3-D are painted through an SVG image, which cannot
+      withhold the referrer), pictures inside a group, and PDF export (it never requests one).
+      Excel downloads them on open, the Excel packages do not by default
       ([powerpoint-external-content.md](../shared/external-content.md), observed 2026-11-19).
 - [x] **P1** Excel add-ins retain their `.xlam` package type and unchanged VBA project on save.
       Excel 16 reopened an edited add-in as format 55 with the edited cell and original project

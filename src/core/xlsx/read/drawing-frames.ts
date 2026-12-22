@@ -11,7 +11,7 @@ import { parsePictureCrop } from '../../drawingml/picture-crop';
 import { readScene3DValues, readText3DValues } from '../../drawingml/read-3d-values';
 import { DOM_3D_READER } from '../../drawingml/read-text-3d';
 import { NS, elements, first, relAttr, type XmlElement } from '../../xml/index';
-import type { ChartObject, DrawingAnchor, DrawingObject } from '../model';
+import type { ChartObject, DrawingAnchor, DrawingObject, PictureFrameLook } from '../model';
 import type { Relationship } from '../../opc/index';
 import { xlsxChartKit } from '../chart-engine';
 import type { SourceIndex } from './package';
@@ -34,6 +34,24 @@ export interface FrameContext {
 export function nonVisual(content: XmlElement): XmlElement | undefined {
 	const nv = elements(content).find((node) => node.localName?.startsWith('nv'));
 	return xdr(nv, 'cNvPr');
+}
+
+/** The outline, outer shadow and shape of an `xdr:pic`, whose image may be embedded or linked. */
+export function readPictureFrameLook(content: XmlElement): PictureFrameLook {
+	const properties = xdr(content, 'spPr');
+	const look: PictureFrameLook = {};
+	const line = parseDrawingLine(first(properties, 'ln', NS.a));
+	const shadow = readDrawingEffectView(properties)?.shadow;
+	if (line) look.line = line;
+	if (shadow) look.shadow = shadow;
+	if (first(properties, 'effectDag', NS.a) || first(properties, 'effectLst', NS.a))
+		look.hasExplicitEffects = true;
+	const style = parseDrawingShapeStyle(xdr(content, 'style'));
+	if (style) look.style = style;
+	const geometry = parseDrawingGeometry(properties);
+	look.geometry = geometry.geometry;
+	if ('adjustments' in geometry && geometry.adjustments) look.adjustments = geometry.adjustments;
+	return look;
 }
 
 /** An `xdr:pic`; `undefined` when its image is linked or missing. */
@@ -68,22 +86,14 @@ export function readPictureFrame(
 	if (svgPart && source.contentType(svgPart) === 'image/svg+xml' && source.has(svgPart))
 		image.svgPartName = svgPart;
 	const properties = xdr(content, 'spPr');
-	const line = parseDrawingLine(first(properties, 'ln', NS.a));
+	Object.assign(image, readPictureFrameLook(content));
 	const effects = readDrawingEffectView(properties);
-	if (line) image.line = line;
-	if (effects?.shadow) image.shadow = effects.shadow;
 	if (effects?.effects.length) image.frameEffects = effects.effects;
 	const scene3d = first(properties, 'scene3d', NS.a);
 	const shape3d = first(properties, 'sp3d', NS.a);
 	if (scene3d) image.scene3d = readScene3DValues(scene3d, DOM_3D_READER);
 	if (shape3d) image.shape3d = readText3DValues(shape3d, DOM_3D_READER);
 	if (first(properties, 'effectDag', NS.a)) image.effectDag = true;
-	if (image.effectDag || first(properties, 'effectLst', NS.a)) image.hasExplicitEffects = true;
-	const style = parseDrawingShapeStyle(xdr(content, 'style'));
-	if (style) image.style = style;
-	const geometry = parseDrawingGeometry(properties);
-	image.geometry = geometry.geometry;
-	if ('adjustments' in geometry && geometry.adjustments) image.adjustments = geometry.adjustments;
 	const transform = parseTransform(first(properties, 'xfrm', NS.a));
 	if (anchor.to && (editAs === 'oneCell' || editAs === 'absolute')) {
 		const frame = transform?.frame;
