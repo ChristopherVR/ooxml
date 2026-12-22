@@ -20,8 +20,12 @@ import type {
 } from 'ooxml-core/docx';
 import { schema } from './schema';
 import { parseBordersJson, tableCellViews, tableGrid, tableViewAttrs } from 'ooxml-core/docx/ui';
-import { convertRestructuredTable, structureChanged } from './table-restructure-convert';
-import { gridOf } from './table-restructure';
+import {
+	cellContent,
+	convertRestructuredTable,
+	structureChanged,
+} from './table-restructure-convert';
+import { gridOf, slotsOf } from './table-restructure';
 import { tableRevisionAttribute } from './table-revision-model';
 
 function cellKey(cell: TableCell): string {
@@ -200,12 +204,40 @@ export function tableFormattingFromNode(node: ProseMirrorNode): {
 	};
 }
 
-/** Rebuilds a simple (structurally editable) table directly from its visible ProseMirror rows. */
+/**
+ * Rebuilds a simple (structurally editable) table directly from its visible ProseMirror rows. One
+ * the document did not have when it was loaded (a building block's) can have merged cells too.
+ */
 export function convertSimpleTable(
 	node: ProseMirrorNode,
 	convertParagraph: (paragraph: ProseMirrorNode) => Paragraph,
+	convertNested: (table: ProseMirrorNode) => Table,
 	prior?: Table,
 ): Table['rows'] {
+	let merged = false;
+	node.forEach((row) =>
+		row.forEach(({ attrs }) => {
+			merged ||= Number(attrs.colspan) > 1 || Number(attrs.rowspan) > 1;
+		}),
+	);
+	// The merged layout first, then what each cell holds: there is no source cell to take it from.
+	if (merged && !prior) {
+		const empty: Table = { type: 'table', id: '', rows: [] };
+		const { rows } = convertRestructuredTable(
+			node,
+			empty,
+			convertParagraph,
+			() => empty,
+			heldControl,
+		);
+		for (const [index, slots] of slotsOf(node).entries())
+			for (const [at, { cell, offset }] of slots.entries())
+				if (!offset)
+					Object.assign(rows[index]![at]!, cellContent(cell, convertParagraph, convertNested), {
+						...(cell.attrs.textDirection && { textDirection: cell.attrs.textDirection }),
+					});
+		return rows;
+	}
 	// Preserve untouched descriptors by source cell identity; direct border, shading and margin edits use
 	// node attributes so editing text never flattens inherited table-style formatting.
 	const priorCells = new Map<string, TableCell>();
@@ -215,10 +247,7 @@ export function convertSimpleTable(
 	node.forEach((row) => {
 		const cells: Table['rows'][number] = [];
 		row.forEach((cell) => {
-			const paragraphs: Paragraph[] = [];
-			cell.forEach((paragraph) => {
-				if (paragraph.type.name === 'paragraph') paragraphs.push(convertParagraph(paragraph));
-			});
+			const content = cellContent(cell, convertParagraph, convertNested);
 			const source = priorCells.get(String(cell.attrs.sourceCellKey || ''));
 			const {
 				paragraphs: _previous,
@@ -252,7 +281,7 @@ export function convertSimpleTable(
 					? { margins: JSON.parse(cell.attrs.margins) as NonNullable<TableCell['margins']> }
 					: {}),
 				...heldControl(cell, source?.contentControl),
-				paragraphs,
+				...content,
 			});
 			if (cell.attrs.shadingEdited) {
 				const target = cells[cells.length - 1]!;

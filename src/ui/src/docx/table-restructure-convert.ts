@@ -1,7 +1,7 @@
 // Editor table node -> core model for a merged or nested table whose structure was edited. Every
 // surviving cell starts from its source cell (so the writer keeps its element and any property the
 // model does not hold); spans, merges, widths and the grid come from the edited node.
-import type { ContentControl, Paragraph, Table, TableCell } from 'ooxml-core/docx';
+import type { Block, ContentControl, Paragraph, Table, TableCell } from 'ooxml-core/docx';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { rowSpanOf, tableGrid } from 'ooxml-core/docx/ui';
 import { gridOf, slotsOf } from './table-restructure';
@@ -46,6 +46,21 @@ export function structureChanged(node: ProseMirrorNode, prior: Table): boolean {
 }
 
 export type NestedConverter = (node: ProseMirrorNode, prior: Table) => Table;
+
+/** The paragraphs of a cell, and its blocks in order when tables are among them. */
+export function cellContent(
+	cell: ProseMirrorNode,
+	convertParagraph: (paragraph: ProseMirrorNode) => Paragraph,
+	convertNested: (table: ProseMirrorNode) => Table,
+): Pick<TableCell, 'paragraphs' | 'sourceBlocks'> {
+	const blocks: Block[] = [];
+	cell.forEach((child) => {
+		if (child.type.name === 'paragraph') blocks.push(convertParagraph(child));
+		else if (child.type.name === 'table') blocks.push(convertNested(child));
+	});
+	const paragraphs = blocks.filter((block) => block.type === 'paragraph');
+	return { paragraphs, ...(paragraphs.length < blocks.length && { sourceBlocks: blocks }) };
+}
 
 /**
  * Rebuilds `prior` from the edited `node`: rows, cells and merges as the node holds them, each

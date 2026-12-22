@@ -6,6 +6,7 @@ import {
 	createDocument,
 	loadDocx,
 	saveDocx,
+	type Block,
 	type DocumentModel,
 	type Table,
 } from 'ooxml-core/docx';
@@ -180,5 +181,68 @@ describe('merged table rendering and structure-preserving edits', () => {
 		expect(savedXml).toContain('D!');
 		expect(savedXml).toContain('<w:vMerge w:val="restart"');
 		expect(savedXml).toMatch(/<w:vMerge\s*\/>/);
+	});
+});
+
+describe('a table the loaded document did not have', () => {
+	const paragraph = (id: string) => ({ type: 'paragraph' as const, id, runs: [{ text: id }] });
+	const shape = (table: Table): unknown =>
+		table.rows.map((row) =>
+			row.map((cell) => [
+				cell.gridSpan ?? 1,
+				cell.verticalMerge ?? '',
+				...(cell.sourceBlocks ?? cell.paragraphs).map((block) =>
+					block.type === 'table' ? shape(block) : block.runs.map((run) => run.text).join(''),
+				),
+			]),
+		);
+	it('keeps its merged cells and the tables in its cells', async () => {
+		const inner = (id: string, blocks: Block[] = [paragraph(`${id}1`)]): Table => ({
+			type: 'table',
+			id,
+			grid: [twips(900), twips(900)],
+			rows: [
+				[
+					{ paragraphs: blocks.filter((b) => b.type === 'paragraph'), sourceBlocks: blocks },
+					{ paragraphs: [paragraph(`${id}2`)] },
+				],
+			],
+		});
+		const table: Table = {
+			type: 'table',
+			id: 'new',
+			grid: [twips(2000), twips(2000)],
+			rows: [
+				[{ paragraphs: [paragraph('wide')], gridSpan: 2 }],
+				[
+					{ paragraphs: [paragraph('tall')], verticalMerge: 'restart', textDirection: 'btLr' },
+					{
+						paragraphs: [paragraph('x'), paragraph('y')],
+						sourceBlocks: [
+							paragraph('x'),
+							inner('in', [paragraph('deep'), inner('deeper'), paragraph('end')]),
+							paragraph('y'),
+						],
+					},
+				],
+				[
+					{ paragraphs: [paragraph('')], verticalMerge: 'continue' },
+					{ paragraphs: [paragraph('z')] },
+				],
+			],
+		};
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p/></w:body></w:document>`,
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const base = loaded.model;
+		const doc = modelToDoc({ ...base, blocks: [table, ...base.blocks] });
+		const model = docToModel(doc, base);
+		expect(shape(model.blocks[0] as Table)).toEqual(shape(table));
+		expect((model.blocks[0] as Table).rows[1]![0]!.textDirection).toBe('btLr');
+		const again = await loadDocx(await loaded.save(model));
+		expect(shape(again.model.blocks[0] as Table)).toEqual(shape(table));
 	});
 });

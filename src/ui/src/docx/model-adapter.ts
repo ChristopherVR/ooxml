@@ -458,7 +458,7 @@ function convertDocToModel(
 				id,
 				...(style && { style }),
 				...tablePropertiesFromNode(node, prior),
-				rows: convertSimpleTable(node, asParagraph, prior),
+				rows: convertSimpleTable(node, asParagraph, convertTable, prior),
 				...tableFormattingFromNode(node),
 				...(prior?.structureEditable !== undefined || node.attrs.structureEditable === false
 					? { structureEditable: node.attrs.structureEditable === true }
