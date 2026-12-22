@@ -39,7 +39,7 @@ const VALID_FILL_OVERLAY_BLENDS = new Set(['over', 'mult', 'screen', 'darken', '
  * path, so effects inside `a:cont` and painted `a:blend` containers are found too. The first
  * effect of each list kind maps onto the same ShapeStyle fields as `a:effectLst`
  * (`effect-style-from-model.ts`); the colour operations (grayscale, biLevel, lum, hsl, tint,
- * duotone) and the combined alpha map onto the `dag*` fields. What the interpretation
+ * duotone, colour replacement) and the combined alpha map onto the `dag*` fields. What the interpretation
  * approximates is listed in `effectDagApproximations`. The raw XML and the typed structural
  * tree are kept for round-trip saving.
  */
@@ -77,14 +77,15 @@ export class PptxEffectDagExtractor implements IPptxEffectDagExtractor {
 			seen.add(effect.kind);
 			Object.assign(style, this.effectStyle(effect, source));
 		}
-		for (const op of paint.colorOps) {
-			this.applyColorOp(op, style);
-		}
+		const unpainted = paint.colorOps.flatMap((op) =>
+			this.applyColorOp(op, style) ? [] : [`${op.kind} not applied`],
+		);
 		if (paint.opacity < 1) {
 			style.dagAlphaModFix = paint.opacity * 100;
 		}
-		if (paint.approximations.length > 0) {
-			style.effectDagApproximations = paint.approximations;
+		const approximations = [...new Set([...paint.approximations, ...unpainted])];
+		if (approximations.length > 0) {
+			style.effectDagApproximations = approximations;
 		}
 		return style;
 	}
@@ -136,8 +137,11 @@ export class PptxEffectDagExtractor implements IPptxEffectDagExtractor {
 		return style;
 	}
 
-	/** The first operation of each kind sets its `dag*` field (percentages as 0..100). */
-	private applyColorOp(op: DrawingDagColorOp<XmlObject>, style: Partial<ShapeStyle>): void {
+	/**
+	 * The first operation of each kind sets its `dag*` field (percentages as 0..100). Answers
+	 * whether the operation is one the style has a field for.
+	 */
+	private applyColorOp(op: DrawingDagColorOp<XmlObject>, style: Partial<ShapeStyle>): boolean {
 		switch (op.kind) {
 			case 'grayscale':
 				style.dagGrayscale ??= true;
@@ -171,9 +175,18 @@ export class PptxEffectDagExtractor implements IPptxEffectDagExtractor {
 					extractDagDuotone({ 'a:duotone': op.source }, style, this.context);
 				}
 				break;
-			default:
+			case 'colorReplace': {
+				// Every colour becomes this one and the alpha stays (20.1.8.18): a duotone whose
+				// dark and light ends are the same colour.
+				const color = this.context.parseColor(op.source);
+				if (!color) return false;
+				style.dagDuotone ??= { color1: color, color2: color };
 				break;
+			}
+			default:
+				return false;
 		}
+		return true;
 	}
 }
 

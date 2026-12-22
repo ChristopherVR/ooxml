@@ -154,6 +154,26 @@ describe('extractEffectDagStyle through the shared DAG interpretation', () => {
 		expect(style.dagHslLuminance).toBe(0);
 	});
 
+	it('replaces every colour by one, and names the colour operations it does not paint', () => {
+		const extractor = new PptxEffectDagExtractor(makeContext());
+		const style = extractor.extractEffectDagStyle({
+			'a:effectDag': {
+				'@_type': 'tree',
+				'a:clrRepl': { 'a:srgbClr': { '@_val': '00FF00' } },
+				'a:clrChange': {
+					'a:clrFrom': { 'a:srgbClr': { '@_val': '000000' } },
+					'a:clrTo': { 'a:srgbClr': { '@_val': 'FFFFFF' } },
+				},
+				'a:alphaFloor': {},
+			},
+		});
+		expect(style.dagDuotone).toEqual({ color1: '#00FF00', color2: '#00FF00' });
+		expect(style.effectDagApproximations).toEqual([
+			'colorChange not applied',
+			'alphaFloor not applied',
+		]);
+	});
+
 	it('reports what the interpretation approximates', () => {
 		const extractor = new PptxEffectDagExtractor(makeContext());
 		const style = extractor.extractEffectDagStyle({
