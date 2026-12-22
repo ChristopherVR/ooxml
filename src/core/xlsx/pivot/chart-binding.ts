@@ -48,10 +48,14 @@ export function pivotUsesPlotMapping(space: ChartSpace): boolean {
 	);
 }
 
+/** The global format indices (`c:idx`) of a mapped chart's series by caption, ascending: two items
+ * can show the same caption (a number and the same digits as text). */
+export type PivotComboIndices = ReadonlyMap<string, readonly number[]>;
+
 /** The plot group order need not follow the PivotTable columns. A combination
- * chart needs a unique caption and a unique global format index per series. */
-export function pivotComboIndices(space: ChartSpace): Map<string, number> | undefined {
-	const indices = new Map<string, number>();
+ * chart needs a caption and a unique global format index per series. */
+export function pivotComboIndices(space: ChartSpace): PivotComboIndices | undefined {
+	const indices = new Map<string, number[]>();
 	const seen = new Set<number>();
 	for (const group of space.plotArea.groups) {
 		if (
@@ -65,7 +69,6 @@ export function pivotComboIndices(space: ChartSpace): Map<string, number> | unde
 			const index = series.index;
 			if (
 				!name?.trim() ||
-				indices.has(name) ||
 				index === undefined ||
 				!Number.isSafeInteger(index) ||
 				index < 0 ||
@@ -78,11 +81,29 @@ export function pivotComboIndices(space: ChartSpace): Map<string, number> | unde
 				series.bubbleSizes
 			)
 				return undefined;
-			indices.set(name, index);
+			const same = indices.get(name);
+			if (same) same.push(index);
+			else indices.set(name, [index]);
 			seen.add(index);
 		}
 	}
+	for (const same of indices.values()) same.sort((a, b) => a - b);
 	return indices.size ? indices : undefined;
+}
+
+/** The format index of each caption of `names` in report column order. Series that share a caption
+ * pair up in index order, the order the report numbered them in. */
+export function matchPivotSeries(
+	indices: PivotComboIndices,
+	names: readonly (string | undefined)[],
+): (number | undefined)[] {
+	const used = new Map<string, number>();
+	return names.map((name) => {
+		if (name === undefined) return undefined;
+		const at = used.get(name) ?? 0;
+		used.set(name, at + 1);
+		return indices.get(name)?.[at];
+	});
 }
 
 export function pivotChartTable(

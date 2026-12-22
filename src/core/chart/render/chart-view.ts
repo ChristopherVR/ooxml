@@ -132,6 +132,8 @@ export interface ChartViewModel {
 	showLegend: boolean;
 	legendPosition: 'r' | 'l' | 't' | 'b' | 'tr';
 	categories: string[];
+	/** Category axis labels by level, leaf first; a parent stands at the start of its run. */
+	categoryLevels?: string[][];
 	series: ChartSeriesView[];
 	/** Value (Y) axis; for bar charts it runs horizontally. */
 	valueAxis?: ValueAxisView;
@@ -285,6 +287,7 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 	};
 	if (chart.view3D) model.view3D = chart.view3D;
 	if (chart.barShape) model.barShape = chart.barShape;
+	if ((chart.categoryLevels?.length ?? 0) > 1) model.categoryLevels = chart.categoryLevels!;
 	if (chart.wireframe !== undefined) model.wireframe = chart.wireframe;
 	if (chart.surfaceContour !== undefined) model.surfaceContour = chart.surfaceContour;
 	if (chart.firstSliceAngle !== undefined) model.firstSliceAngle = chart.firstSliceAngle;

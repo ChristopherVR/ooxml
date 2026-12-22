@@ -1,3 +1,8 @@
+import {
+	categoryLevelRow,
+	categoryLevelsSvg,
+	drawnCategoryLevels,
+} from './chart-svg-category-levels';
 import { chartTableMetrics } from './chart-svg-data-table';
 import { chartDateAxis } from './chart-svg-date-axis';
 import { chartLineSvg } from './chart-svg-line';
@@ -86,6 +91,13 @@ export function cartesianAxes(
 		!table &&
 		chartAxisLabels(model.axes?.category) &&
 		model.appearance?.categoryAxis?.labelsVisible !== false;
+	const levels = drawnCategoryLevels(
+		model,
+		categoryLabels,
+		{ height: area.h, fontSize: categorySize },
+		options,
+	);
+	const levelRows = levels ? (levels.length - 1) * categoryLevelRow(categorySize) : 0;
 	const labelW = valueLabels ? Math.max(...labels.map((l) => textWidth(l, valueSize)), 8) + 6 : 4;
 	const horizontal = model.horizontal;
 	const waterfall = options?.calcPrint && model.type === 'waterfall';
@@ -180,7 +192,10 @@ export function cartesianAxes(
 				x: left,
 				y: area.y + 4 + calcTop,
 				w: Math.max(1, right - left),
-				h: Math.max(1, area.h - Math.max(20, categorySize * 1.5) - calcBottom - calcTop),
+				h: Math.max(
+					1,
+					area.h - Math.max(20, categorySize * 1.5) - levelRows - calcBottom - calcTop,
+				),
 			};
 	const printOptions = options?.powerpointPrint && {
 		...options,
@@ -509,7 +524,7 @@ export function cartesianAxes(
 		const label =
 			printPlot && printOptions
 				? fitChartText(c, bandSize * (span ?? step), categoryAttrs, printOptions)
-				: fit(c, bandSize * step, categorySize);
+				: fit(levels ? (levels[0]?.[i] ?? '') : c, bandSize * step, categorySize);
 		const deviceLength =
 			categoryDevice && options
 				? (categoryGrid ? calcDrawingCoordinate : calcChartTickPosition)(
@@ -564,6 +579,15 @@ export function cartesianAxes(
 				),
 			);
 	});
+	if (levels && !dates)
+		out.push(
+			categoryLevelsSvg(
+				levels,
+				{ count: cats, band, bandSize, baseline: categoryLabelBaseline },
+				categorySize,
+				categoryAttrs,
+			),
+		);
 	if (options?.calcPrint) out.push(...valueText);
 	const frame: Frame = {
 		plot,

@@ -223,6 +223,11 @@ export interface ChartSummary<S extends ChartSummarySeries = ChartSummarySeries>
 	series: S[];
 	/** Combination chart: the groups drawn over the first one, in document order. */
 	extraGroups?: ChartSummaryGroup[];
+	/**
+	 * A multi-level category axis: the labels of each level by category, leaf first, a parent only
+	 * where its run starts. The series' `categories` then hold each full path as one label.
+	 */
+	categoryLevels?: string[][];
 	/** Waterfall: the subtotal marks and connector visibility of its `cx:layoutPr`. */
 	waterfall?: WaterfallOptions;
 	/** Histogram: the binning of its `cx:layoutPr`. */

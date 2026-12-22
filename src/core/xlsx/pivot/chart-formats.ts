@@ -1,11 +1,12 @@
 import { NS, elements, first, parseXml, type XmlElement } from '../../xml/index';
 import type { PivotTable } from '../model';
 import type { PivotGrid } from './aggregate';
+import { matchPivotSeries, type PivotComboIndices } from './chart-binding';
 import { pivotChartColumns } from './chart-series';
 
 /** One plot numbers its series in column order. A combination chart keeps
  * the original format index of each named series across all its plots. */
-export type PivotChartFormats = Map<number, number | ReadonlyMap<string, number>>;
+export type PivotChartFormats = Map<number, number | PivotComboIndices>;
 
 export function updatePivotChartFormats(
 	root: XmlElement,
@@ -24,9 +25,16 @@ export function updatePivotChartFormats(
 	let xml = '';
 	let count = kept.length;
 	for (const [chart, formats] of charts) {
-		columns.forEach(({ entry, measure, name }, index) => {
+		const matched =
+			typeof formats === 'number'
+				? undefined
+				: matchPivotSeries(
+						formats,
+						columns.map(({ name }) => name),
+					);
+		columns.forEach(({ entry, measure }, index) => {
 			const format =
-				typeof formats === 'number' ? (index < formats ? index : undefined) : formats.get(name);
+				typeof formats === 'number' ? (index < formats ? index : undefined) : matched?.[index];
 			if (format === undefined) return;
 			const refs = [
 				[4294967294, measure],

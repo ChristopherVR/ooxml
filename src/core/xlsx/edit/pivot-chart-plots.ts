@@ -2,7 +2,7 @@ import type { ChartPlotGroup, ChartSpace } from '../../chart/model';
 import type { ChartSpaceSeries } from '../../chart/model-series';
 import { categorySource, numberSource } from '../../chart/edit/series-data';
 import { NS, buildXml, children, first, parseXml } from '../../xml/index';
-import { pivotComboIndices } from '../pivot/chart-binding';
+import { matchPivotSeries, pivotComboIndices } from '../pivot/chart-binding';
 import type { PivotChartSeries } from '../pivot/chart-series';
 
 export const COMBO_ERROR = 'This PivotChart cannot match the updated series to its plot groups.';
@@ -33,19 +33,14 @@ function updateSeries(series: ChartSpaceSeries, entry: PivotChartSeries): ChartS
 	};
 }
 
-/** Re-index surviving format records by name when the chart is reduced to
- * one plot. A new series has no prior formatting to carry over. */
-function remapFormats(
-	source: string | undefined,
-	indices: Map<string, number>,
-	data: PivotChartSeries[],
-) {
+/** Re-index surviving format records when the chart is reduced to one plot (`previous` holds each
+ * series' old index). A new series has no prior formatting to carry over. */
+function remapFormats(source: string | undefined, previous: readonly (number | undefined)[]) {
 	const doc = parseXml(`<c:root xmlns:c="${NS.c}">${source ?? '<c:pivotFmts/>'}</c:root>`);
 	const formats = first(doc.documentElement, 'pivotFmts', NS.c);
 	if (!formats) throw new Error(COMBO_ERROR);
 	const targets = new Map<number, number>();
-	data.forEach((entry, target) => {
-		const old = indices.get(entry.name!);
+	previous.forEach((old, target) => {
 		if (old !== undefined) targets.set(old, target);
 	});
 	const records = new Map<number, string>();
@@ -57,7 +52,7 @@ function remapFormats(
 		idx.setAttribute('val', String(target));
 		records.set(target, buildXml(record));
 	}
-	return `<c:pivotFmts>${data.map((_, i) => records.get(i) ?? `<c:pivotFmt><c:idx val="${i}"/></c:pivotFmt>`).join('')}</c:pivotFmts>`;
+	return `<c:pivotFmts>${previous.map((_, i) => records.get(i) ?? `<c:pivotFmt><c:idx val="${i}"/></c:pivotFmt>`).join('')}</c:pivotFmts>`;
 }
 
 /** Excel 16 resets the chart to its first serialized plot type when the
@@ -65,11 +60,13 @@ function remapFormats(
 function resetPlots(
 	space: ChartSpace,
 	data: PivotChartSeries[],
-	indices: Map<string, number>,
+	matched: readonly (number | undefined)[],
 ): ChartSpace {
 	const group = space.plotArea.groups[0]!;
 	const series = data.map((entry, index) => {
-		const previous = group.series.find((item) => item.index === indices.get(entry.name!));
+		const old = matched[index];
+		const previous =
+			old === undefined ? undefined : group.series.find((item) => item.index === old);
 		return updateSeries({ dataPoints: [], ...previous, index, order: index }, entry);
 	});
 	const axes = space.plotArea.axes.filter(
@@ -77,7 +74,7 @@ function resetPlots(
 	);
 	return {
 		...space,
-		pivotFormatsXml: remapFormats(space.pivotFormatsXml, indices, data),
+		pivotFormatsXml: remapFormats(space.pivotFormatsXml, matched),
 		plotArea: { ...space.plotArea, groups: [{ ...group, series }], axes },
 	};
 }
@@ -86,22 +83,22 @@ function resetPlots(
  * then pair the remaining renamed columns by their original global indices. */
 export function refreshPivotPlots(space: ChartSpace, data: PivotChartSeries[]): ChartSpace {
 	const indices = pivotComboIndices(space);
-	if (
-		!indices ||
-		!data.length ||
-		data.some((entry) => !entry.name?.trim()) ||
-		new Set(data.map((entry) => entry.name)).size !== data.length
-	)
+	if (!indices || !data.length || data.some((entry) => !entry.name?.trim()))
 		throw new Error(COMBO_ERROR);
-	if (indices.size !== data.length) return resetPlots(space, data, indices);
+	const matched = matchPivotSeries(
+		indices,
+		data.map((entry) => entry.name),
+	);
+	const known = [...indices.values()].flat();
+	if (known.length !== data.length) return resetPlots(space, data, matched);
 	const renamed: PivotChartSeries[] = [];
 	const byIndex = new Map<number, PivotChartSeries>();
-	for (const entry of data) {
-		const index = indices.get(entry.name!);
+	for (const [at, entry] of data.entries()) {
+		const index = matched[at];
 		if (index === undefined) renamed.push(entry);
 		else byIndex.set(index, entry);
 	}
-	const free = [...indices.values()].filter((i) => !byIndex.has(i)).sort((a, b) => a - b);
+	const free = known.filter((i) => !byIndex.has(i)).sort((a, b) => a - b);
 	renamed.forEach((entry, i) => byIndex.set(free[i]!, entry));
 	const groups: ChartPlotGroup[] = space.plotArea.groups.map((group) => ({
 		...group,

@@ -6,6 +6,7 @@ import { pivotGrid, type PivotGrid } from '../pivot/aggregate';
 import {
 	chartSpaceWithPivotButtons,
 	chartUsesPivot,
+	matchPivotSeries,
 	pivotChartButtons,
 	pivotComboIndices,
 	pivotUsesPlotMapping,
@@ -28,9 +29,15 @@ function pivotFormats(series: readonly ChartSpaceSeries[]): string {
 }
 
 function withNewData(group: ChartPlotGroup, series: ChartSpaceSeries[], old: ChartObject) {
+	const positions = new Map<string, number[]>();
+	for (const [position, { name }] of old.series.entries())
+		if (name !== undefined) positions.set(name, [...(positions.get(name) ?? []), position]);
+	const named = matchPivotSeries(
+		positions,
+		series.map((entry) => entry.tx?.value),
+	);
 	return series.map((entry, index) => {
-		const named = old.series.findIndex((s) => s.name === entry.tx?.value);
-		const format = group.series[named < 0 ? index : named];
+		const format = group.series[named[index] ?? index];
 		const { tx, categories, values, xValues, yValues } = entry;
 		const next: ChartSpaceSeries = { ...entry, ...format, index, order: index };
 		for (const [key, value] of Object.entries({ tx, categories, values, xValues, yValues })) {

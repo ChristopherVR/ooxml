@@ -1,10 +1,11 @@
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
+import { refreshPivotPlots } from '../edit/pivot-chart-plots';
 import { createEditSession } from '../edit/session';
 import { loadXlsx } from '../read';
 import { saveXlsx } from '../write';
 import { pivotGrid } from './aggregate';
-import { pivotChartTable } from './chart-binding';
+import { matchPivotSeries, pivotChartTable, pivotComboIndices } from './chart-binding';
 import { pivotChartSeries } from './chart-series';
 import { anchor, chartOf, combo, setup } from './chart-test-support';
 
@@ -202,6 +203,10 @@ it.each(['compact', 'tabular'] as const)(
 		const chart = chartOf(reopened);
 		expect(pivotChartTable(reopened, chart)?.canEditFields).toBe(true);
 		expect(chart.series[0]?.categories).toEqual(['North / 2025', 'North / 2026', 'South / 2026']);
+		expect(chart.categoryLevels).toEqual([
+			['2025', '2026', '2026'],
+			['North', '', 'South'],
+		]);
 		for (const group of chart.chartSpace!.plotArea.groups) {
 			const categories = group.series[0]!.categories!;
 			expect(categories).toMatchObject({
@@ -234,31 +239,53 @@ it.each(['compact', 'tabular'] as const)(
 			'North / 2025',
 			'North / 2026',
 		]);
+		expect(detached.categoryLevels).toBeUndefined();
 		expect(detached.extraGroups?.[0]?.series[0]?.categoriesRef).toBeUndefined();
 	},
 );
 
-it.each([
-	'duplicate caption',
-	'duplicate index',
-	'incomplete multilevel category',
-	'unsupported group',
-] as const)('leaves a combination with a %s intact', async (problem) => {
-	const { book, edit, name } = await combo();
-	edit.addPivotChart(0, 1, name, anchor);
-	const chart = chartOf(book);
-	const [column, overlay] = chart.chartSpace!.plotArea.groups;
-	if (problem === 'duplicate caption') overlay!.series[0]!.tx = { value: 'Pens' };
-	if (problem === 'duplicate index') overlay!.series[0]!.index = column!.series[0]!.index!;
-	if (problem === 'incomplete multilevel category')
-		overlay!.series[0]!.categories = { kind: 'multiLvlStrRef' };
-	if (problem === 'unsupported group') overlay!.is3D = true;
-	const before = structuredClone(book.sheets);
-	expect(pivotChartTable(book, chart)?.canEditFields).toBe(false);
-	expect(() => edit.refreshPivotTable(1, name)).toThrow(/cannot match/);
-	expect(() => edit.updatePivotTable(1, name, { name: 'Rename' })).toThrow(/cannot match/);
-	expect(pivotChartTable(book, chart)?.pivot.name).toBe(name);
-	expect(book.sheets).toEqual(before);
+it.each(['duplicate index', 'incomplete multilevel category', 'unsupported group'] as const)(
+	'leaves a combination with a %s intact',
+	async (problem) => {
+		const { book, edit, name } = await combo();
+		edit.addPivotChart(0, 1, name, anchor);
+		const chart = chartOf(book);
+		const [column, overlay] = chart.chartSpace!.plotArea.groups;
+		if (problem === 'duplicate index') overlay!.series[0]!.index = column!.series[0]!.index!;
+		if (problem === 'incomplete multilevel category')
+			overlay!.series[0]!.categories = { kind: 'multiLvlStrRef' };
+		if (problem === 'unsupported group') overlay!.is3D = true;
+		const before = structuredClone(book.sheets);
+		expect(pivotChartTable(book, chart)?.canEditFields).toBe(false);
+		expect(() => edit.refreshPivotTable(1, name)).toThrow(/cannot match/);
+		expect(() => edit.updatePivotTable(1, name, { name: 'Rename' })).toThrow(/cannot match/);
+		expect(pivotChartTable(book, chart)?.pivot.name).toBe(name);
+		expect(book.sheets).toEqual(before);
+	},
+);
+
+it('matches series that share a caption in index order', async () => {
+	const { book } = await combo();
+	const space = chartOf(book).chartSpace!;
+	const [column, overlay] = space.plotArea.groups;
+	column!.series[0]!.tx = { value: '1' };
+	overlay!.series[0]!.tx = { value: '1' };
+	column!.series[0]!.index = 5;
+	overlay!.series[0]!.index = 2;
+	expect(pivotComboIndices(space)).toEqual(new Map([['1', [2, 5]]]));
+	const entry = (value: number) => ({ name: '1', categories: ['North'], values: [value] });
+	const updated = refreshPivotPlots(space, [entry(10), entry(20)]).plotArea.groups;
+	expect(updated.map((group) => group.series[0]!.index)).toEqual([5, 2]);
+	expect(updated.map((group) => group.series[0]!.values?.cache?.points[0]?.value)).toEqual([
+		'20',
+		'10',
+	]);
+	expect(matchPivotSeries(pivotComboIndices(space)!, ['1', 'other', '1', '1'])).toEqual([
+		2,
+		undefined,
+		5,
+		undefined,
+	]);
 });
 
 it('detaches the cached data in every plot when deleting the PivotTable', async () => {
