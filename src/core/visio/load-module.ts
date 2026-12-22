@@ -1,8 +1,10 @@
 // Loads code on demand so that a failed load says so in plain words: a browser names the file
-// ("Failed to fetch dynamically imported module: ..."). The next call fetches the file again.
+// ("Failed to fetch dynamically imported module: ..."). Current browsers fetch the file again with
+// the next call. Those that follow the earlier rule of the HTML standard remember the failure until
+// the page is loaded again, hence the last part of the message.
 
 export const MODULE_LOAD_MESSAGE =
-	'A part of the app could not be loaded. Check the connection and try again.';
+	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.';
 const FAILED = /dynamically imported module|importing a module script failed/i;
 /** Whether `error` is a browser's report of code that could not be fetched. */
 export const isModuleLoadError = (error: unknown): boolean =>

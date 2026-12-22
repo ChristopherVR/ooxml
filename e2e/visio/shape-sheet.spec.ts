@@ -78,7 +78,7 @@ test('A part that fails to load says so in the interface language and loads on t
 	});
 	const show = viewer.locator('[data-menu="shape-sheet"] button').first();
 	const sentence =
-		'Ein Teil der App konnte nicht geladen werden. Überprüfen Sie die Verbindung, und versuchen Sie es erneut.';
+		'Ein Teil der App konnte nicht geladen werden. Überprüfen Sie die Verbindung, und versuchen Sie es erneut, oder speichern Sie Ihre Arbeit, und laden Sie die Seite neu.';
 	await show.click();
 	await expect(viewer.locator('footer, .status').getByText(sentence).first()).toBeAttached();
 	expect(asked.length).toBeGreaterThan(0);

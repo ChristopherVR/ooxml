@@ -1282,10 +1282,6 @@ export class VisioViewerElement extends BaseElement {
 				this.#saveLabel,
 			);
 	}
-	/**
-	 * The ribbon speaks the `locale` attribute, else the language chosen in Options, else `lang`,
-	 * else the page's, else the browser's. A host that sets `locale` itself keeps its choice.
-	 */
 	/** Commands word their messages in English; this one comes from any of them. */
 	#announce(message: string): void {
 		this.#announcement =
@@ -1294,6 +1290,10 @@ export class VisioViewerElement extends BaseElement {
 				: message;
 		this.#status.textContent = this.#announcement;
 	}
+	/**
+	 * The ribbon speaks the `locale` attribute, else the language chosen in Options, else `lang`,
+	 * else the page's, else the browser's. A host that sets `locale` itself keeps its choice.
+	 */
 	#locale(): string {
 		return (
 			this.getAttribute('locale') ||

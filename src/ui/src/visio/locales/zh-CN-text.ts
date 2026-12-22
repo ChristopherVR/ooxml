@@ -130,6 +130,6 @@ export const zhCNText: Readonly<Record<string, string>> = {
 		'此绘图太大，无法编辑：编辑最多跟踪 {limit} 个 ShapeSheet 单元格。',
 	'It opens read-only.': '它以只读方式打开。',
 	'Edit rejected': '编辑被拒绝',
-	'A part of the app could not be loaded. Check the connection and try again.':
-		'无法加载应用的一部分。请检查网络连接，然后重试。',
+	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
+		'无法加载应用的一部分。请检查网络连接，然后重试，或保存您的工作并重新加载页面。',
 };

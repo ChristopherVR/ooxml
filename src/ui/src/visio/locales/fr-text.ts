@@ -141,6 +141,6 @@ export const frText: Readonly<Record<string, string>> = {
 		'Ce dessin est trop volumineux pour être modifié : une modification suit au plus {limit} cellules ShapeSheet.',
 	'It opens read-only.': "Il s'ouvre en lecture seule.",
 	'Edit rejected': 'Modification refusée',
-	'A part of the app could not be loaded. Check the connection and try again.':
-		"Une partie de l'application n'a pas pu être chargée. Vérifiez la connexion et réessayez.",
+	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
+		"Une partie de l'application n'a pas pu être chargée. Vérifiez la connexion et réessayez, ou enregistrez votre travail et rechargez la page.",
 };
