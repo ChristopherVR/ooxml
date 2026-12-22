@@ -1,3 +1,4 @@
+import { styleIdForName } from '../clipboard/word-styles';
 import { isFieldLocked } from '../field-lock';
 import { fieldName } from '../field-runs';
 import type { Block, DocumentModel, Paragraph, TextRun } from '../model';
@@ -89,6 +90,7 @@ export function buildReferenceTable(
 	const code = referenceInstruction(instruction);
 	const page = options.page ?? (() => undefined);
 	let paragraphs: Paragraph[] = [];
+	const styleId = (name: string) => styleIdForName(model.paragraphStyles?.styles, name);
 	const section =
 		code?.name === 'INDEX' || code?.name === 'TOA'
 			? referenceSectionAt(model, options.blockIndex ?? 0)
@@ -105,6 +107,7 @@ export function buildReferenceTable(
 			page,
 			width,
 			options.leader ?? 'dot',
+			styleId,
 		);
 	else if (code?.name === 'TOA')
 		paragraphs = authorityParagraphs(
@@ -114,6 +117,7 @@ export function buildReferenceTable(
 			width,
 			options.locale,
 			options.translateCategory,
+			styleId,
 		);
 	else if (code?.name === 'BIBLIOGRAPHY' && options.bibliography) {
 		const { style = 'APA', sources } = options.bibliography;

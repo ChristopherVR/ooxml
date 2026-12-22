@@ -306,3 +306,62 @@ test('imports a bookmark spanning paragraphs and retains opaque source elements 
 	expect(savedPart?.xml).toContain('<b:Comments>Keep</b:Comments>');
 	expect(savedPart?.xml).toContain('StyleName="MLA"');
 });
+
+test('uses the index and authority styles the document has instead of direct formatting', () => {
+	const initial = createDocument();
+	const style = (id: string, name: string) => ({ [id]: { id, name, formatting: {} } });
+	const model = {
+		...initial,
+		paragraphStyles: {
+			styles: {
+				...style('Index1', 'index 1'),
+				...style('Index2', 'index 2'),
+				...style('IndexHeading', 'index heading'),
+				...style('TableofAuthorities', 'table of authorities'),
+				...style('TOAHeading', 'toa heading'),
+			},
+		},
+		blocks: [
+			paragraph('entry', ...mark('Zebra', { subentry: 'Stripe' })),
+			paragraph('case', ...referenceFieldRuns(authorityEntryCode('Long v. Case', 'Case', 1))),
+		],
+	} as unknown as DocumentModel;
+	const options = { empty: 'None', page: () => '2' };
+	const styled = buildReferenceTable(model, 'INDEX \\h "A"', options);
+	expect(styled.map((item) => item.style)).toEqual(['IndexHeading', 'Index1', 'Index2', undefined]);
+	expect(styled[2]?.indentLeftTwips).toBeUndefined();
+	expect(styled[0]?.runs.some((run) => run.bold)).toBe(false);
+	const authorities = buildReferenceTable(model, authorityCode(1, false, true), options);
+	expect(authorities.map((item) => item.style)).toEqual([
+		'TOAHeading',
+		'TableofAuthorities',
+		undefined,
+	]);
+	const plain = buildReferenceTable(
+		{ ...model, paragraphStyles: { styles: {} } } as never,
+		'INDEX',
+		options,
+	);
+	expect(plain[1]).toMatchObject({ indentLeftTwips: 240 });
+	expect(plain.every((item) => item.style === undefined)).toBe(true);
+});
+
+test('collects the entries of a bookmark (\\b) and of a range of letters (\\p)', () => {
+	const model: DocumentModel = {
+		...createDocument(),
+		blocks: [
+			paragraph('a', ...mark('Apple')),
+			{ ...paragraph('b', ...mark('Melon')), bookmarks: ['Part'] },
+			paragraph('c', ...mark('Zebra')),
+			paragraph('d', ...mark('42')),
+		],
+		sourceBookmarkEnds: [['Part', 'c']],
+	};
+	const built = (instruction: string) =>
+		text(buildReferenceTable(model, instruction, { empty: 'None', page: () => '1' })).slice(0, -1);
+	expect(built('INDEX \\b part')).toEqual(['Melon, 1', 'Zebra, 1']);
+	expect(built('INDEX \\b Nowhere')).toEqual(['None']);
+	expect(built('INDEX \\p a--m')).toEqual(['Apple, 1', 'Melon, 1']);
+	expect(built('INDEX \\p !--m')).toEqual(['42, 1', 'Apple, 1', 'Melon, 1']);
+	expect(built('INDEX \\p junk')).toHaveLength(4);
+});

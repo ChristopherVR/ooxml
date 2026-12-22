@@ -1,6 +1,14 @@
 import type { Paragraph, TextRun } from '../model';
 import { signedTwips, twips, type Twips } from '../units';
-import { addPage, entryPage, pageRuns, type referenceEntries, type ReferencePage } from './entries';
+import {
+	addPage,
+	collectedEntries,
+	entryPage,
+	pageRuns,
+	type referenceEntries,
+	type ReferencePage,
+	type ReferenceStyle,
+} from './entries';
 import { INDEX_COLUMN_GAP } from './index-section';
 import { quoteReference, referenceCollation, type referenceInstruction } from './instructions';
 
@@ -49,6 +57,19 @@ function entryWords(text: string): string[] {
 	return words.map((word) => word.trim()).filter(Boolean);
 }
 
+/**
+ * The first letters `\p` keeps (`a--m`), with `!` for everything that is no letter (`!--t`). Every
+ * letter without the switch, or with a range it cannot read.
+ */
+function letterRange(range: string | undefined, collator: Intl.Collator) {
+	const [, from, to] = /^\s*(!|\p{L})\s*-{1,2}\s*(\p{L})\s*$/u.exec(range ?? '') ?? [];
+	return (first: string): boolean => {
+		if (!from || !to) return true;
+		if (!/\p{L}/u.test(first)) return from === '!';
+		return (from === '!' || collator.compare(first, from) >= 0) && collator.compare(first, to) <= 0;
+	};
+}
+
 type Code = NonNullable<ReturnType<typeof referenceInstruction>>;
 
 export function indexParagraphs(
@@ -57,13 +78,14 @@ export function indexParagraphs(
 	page: ReferencePage,
 	width: Twips,
 	leader: IndexLeader,
+	styleId: ReferenceStyle = () => undefined,
 ): Paragraph[] {
 	const { locale, collator } = referenceCollation(code.value('z'));
 	const columns = Math.min(4, Math.max(1, Math.floor(Number(code.value('c'))) || 1));
 	const separator = code.value('e') ?? ', ';
 	const paragraphs: Paragraph[] = [];
 	const root = branch();
-	for (const entry of collected.entries) {
+	for (const entry of collectedEntries(collected, code)) {
 		if (
 			entry.code.name !== 'XE' ||
 			(entry.code.value('f') ?? 'i').toLowerCase() !== (code.value('f') ?? 'i').toLowerCase()
@@ -95,12 +117,13 @@ export function indexParagraphs(
 			: []),
 		...(node.see.size ? [{ text: (code.value('k') ?? '. ') + [...node.see].join('; ') }] : []),
 	];
-	const add = (runs: TextRun[], depth: number) =>
+	const add = (runs: TextRun[], depth: number, style = styleId(`index ${depth + 1}`)) =>
 		paragraphs.push({
 			type: 'paragraph',
 			id: '',
 			runs,
-			...(depth ? { indentLeftTwips: signedTwips(depth * 240) } : {}),
+			...(style && { style }),
+			...(depth && !style ? { indentLeftTwips: signedTwips(depth * 240) } : {}),
 			...(separator === '\t'
 				? {
 						tabStops: [
@@ -127,13 +150,17 @@ export function indexParagraphs(
 		add(runs, depth);
 		if (!code.has('r')) for (const [word, child] of ordered(node)) rows(word, child, depth + 1);
 	};
+	const inRange = letterRange(code.value('p'), collator);
+	const headingStyle = styleId('index heading');
 	let group: string | undefined;
 	for (const [word, node] of ordered(root)) {
 		const first = Array.from(word.normalize('NFC'))[0] ?? '';
 		const upper = /\p{L}/u.test(first) ? first.toLocaleUpperCase(locale) : '#';
+		if (!inRange(first)) continue;
 		if (code.has('h') && (group === undefined || collator.compare(upper, group) !== 0)) {
 			group = upper;
-			add([{ text: (code.value('h') ?? 'A').replace(/A/i, upper), bold: true }], 0);
+			const text = (code.value('h') ?? 'A').replace(/A/i, upper);
+			add([{ text, ...(!headingStyle && { bold: true }) }], 0, headingStyle);
 		}
 		rows(word, node, 0);
 	}

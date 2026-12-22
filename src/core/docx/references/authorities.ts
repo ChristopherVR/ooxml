@@ -2,11 +2,13 @@ import type { Paragraph, TextRun } from '../model';
 import type { Twips } from '../units';
 import {
 	addPage,
+	collectedEntries,
 	entryPage,
 	pageRuns,
 	type referenceEntries,
 	type ReferenceEntry,
 	type ReferencePage,
+	type ReferenceStyle,
 } from './entries';
 import { referenceCollation, type referenceInstruction } from './instructions';
 
@@ -33,9 +35,10 @@ export function authorityParagraphs(
 	width: Twips,
 	locale?: string,
 	translateCategory?: (name: AuthorityCategory) => string,
+	styleId: ReferenceStyle = () => undefined,
 ): Paragraph[] {
 	const category = code.value('c') ?? '1';
-	const matching = collected.entries.filter(
+	const matching = collectedEntries(collected, code).filter(
 		({ code: entry }) => entry.name === 'TA' && (entry.value('c') ?? '1') === category,
 	);
 	const longByShort = new Map<string, string>();
@@ -66,11 +69,14 @@ export function authorityParagraphs(
 	}
 	const separator = code.value('e') ?? '\t';
 	const { collator } = referenceCollation(code.value('z'), locale);
+	const style = styleId('table of authorities');
+	const headingStyle = styleId('toa heading');
 	const paragraphs = [...groups]
 		.sort(([a], [b]) => collator.compare(a, b))
 		.map<Paragraph>(([text, { pages, format }]) => ({
 			type: 'paragraph',
 			id: '',
+			...(style && { style }),
 			runs: [
 				{ text, ...(!code.has('f') ? format : {}) },
 				...(pages.size
@@ -91,7 +97,13 @@ export function authorityParagraphs(
 		const heading: Paragraph = {
 			type: 'paragraph',
 			id: '',
-			runs: [{ text: name ? (translateCategory?.(name) ?? name) : category, bold: true }],
+			...(headingStyle && { style: headingStyle }),
+			runs: [
+				{
+					text: name ? (translateCategory?.(name) ?? name) : category,
+					...(!headingStyle && { bold: true }),
+				},
+			],
 		};
 		return [heading, ...paragraphs];
 	}

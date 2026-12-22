@@ -21,7 +21,9 @@ export function referenceEntries(model: DocumentModel) {
 	const entries: ReferenceEntry[] = [];
 	const bookmarks = new Map<string, { start: string; end: string }>();
 	const bookmarkEnds = new Map(model.sourceBookmarkEnds);
+	const order = new Map<string, number>();
 	mapBlockParagraphs(model.blocks, (paragraph) => {
+		order.set(paragraph.id, order.size);
 		for (const name of paragraph.bookmarks ?? [])
 			if (!bookmarks.has(name))
 				bookmarks.set(name, { start: paragraph.id, end: bookmarkEnds.get(name) ?? paragraph.id });
@@ -49,8 +51,31 @@ export function referenceEntries(model: DocumentModel) {
 	});
 	for (const [name, id] of model.blockBookmarks ?? [])
 		if (!bookmarks.has(name)) bookmarks.set(name, { start: id, end: id });
-	return { entries, bookmarks };
+	return { entries, bookmarks, order };
 }
+
+/**
+ * The entries an INDEX or TOA field collects: with `\b`, those in the paragraphs of the bookmark
+ * it names (ECMA-376 Part 1, 17.16.5), none when there is no such bookmark.
+ */
+export function collectedEntries(
+	{ entries, bookmarks, order }: ReturnType<typeof referenceEntries>,
+	code: ReferenceEntry['code'],
+): readonly ReferenceEntry[] {
+	if (!code.has('b')) return entries;
+	const name = code.value('b')?.toLowerCase();
+	const range = [...bookmarks].find(([key]) => key.toLowerCase() === name)?.[1];
+	const from = range && order.get(range.start);
+	if (!range || from === undefined) return [];
+	const to = order.get(range.end) ?? from;
+	return entries.filter(({ paragraphId }) => {
+		const at = order.get(paragraphId);
+		return at !== undefined && at >= from && at <= to;
+	});
+}
+
+/** The id of the document's own style of a built-in name, such as `index 1`. */
+export type ReferenceStyle = (name: string) => string | undefined;
 
 export function entryPage(
 	entry: ReferenceEntry,

@@ -2640,7 +2640,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Index (Mark Entry, Insert and Update Index), citations and bibliography (Manage
       Sources in `b:Sources`, APA, MLA and Chicago), and Table of Authorities (2026-11-27).
 - [ ] **P2** Automatic Index and TOA generation still differs from Word in section layout,
-      field-specific style application and tab stops. The Bibliography gallery still lacks its
+      the `\s`, `\d` and `\y` switches and tab stops. Entries and headings take the document's own
+      `index 1` to `index 9`, `index heading`, `table of authorities` and `toa heading` styles when
+      it has them, INDEX and TOA honour `\b` by whole paragraphs, and INDEX honours `\p`
+      (`docx/references/references.test.ts`, from ECMA-376, not compared with Word). The Bibliography gallery still lacks its
       native nested content control.
 - [x] **P1** Review > Compare (`docx/compare/`, `docs/docx/dev/compare.md`): body text and tables
       become tracked changes at word or character level, matching Word 16's CompareDocuments on 8
