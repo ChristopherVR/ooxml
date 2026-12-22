@@ -1514,7 +1514,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       fields of the one shared model (`Worksheet.view`, `Workbook.activeSheet`), and undo steps and
       collaboration restore and share them there, so two live grids would move each other, and
       swapping the saved views of two windows would let undo put one window's panes into the other.
-      It needs a view state per window outside the model first. Files with several windows keep
+      It needs a view state per window outside the model first; the design and the order of work
+      are in [roadmap.md](roadmap.md#excel-several-windows-on-one-workbook). Files with several windows keep
       them (`Worksheet.windowViews`). Synchronous Scrolling and Reset Window Position depend on
       Side by Side and are not in the ribbon. Freeze Panes, Freeze Top Row and Freeze First Column
       freeze the visible cells of a scrolled window, and files frozen that way keep their first
