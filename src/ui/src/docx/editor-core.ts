@@ -782,7 +782,7 @@ export class EditorCore {
 		this.refreshControls();
 		if (remote && leftOut.count > this.leftOutSeen && this.leftOutReported !== this.collab.ids) {
 			this.leftOutReported = this.collab.ids;
-			docxCollaborationStack().reportLeftOut(this, LEFT_OUT_MESSAGE);
+			docxCollaborationStack().reportLeftOut(this, [LEFT_OUT_MESSAGE]);
 		}
 		this.leftOutSeen = leftOut.count;
 		if (docChanged || remote) this.scheduleCollaborationSend();

@@ -54,7 +54,7 @@ export interface ShellApi {
 	setReadOnly(readOnly: boolean): void;
 	setDocumentModel(model: DocumentModel | null): void;
 	load(bytes: Uint8Array | ArrayBuffer, fileName: string, cloud?: CloudOpenedFile): Promise<void>;
-	saveBytes(kind?: 'document' | 'template' | 'doc'): Promise<Uint8Array>;
+	saveBytes(kind?: 'document' | 'template' | 'doc' | 'copy'): Promise<Uint8Array>;
 	exportPdf(options?: EditorPdfOptions): Promise<{ bytes: Uint8Array }>;
 }
 

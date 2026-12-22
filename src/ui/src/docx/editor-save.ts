@@ -1,5 +1,4 @@
 import { carryMergeRecords, saveDocx, type DocumentModel, type SaveOptions } from 'ooxml-core/docx';
-import { LEFT_OUT_MESSAGE } from 'ooxml-core/collab/light';
 import { docxCollaborationStack } from './collaboration-loader';
 import { outgoingModel } from './current-model';
 import type { EditorCore } from './editor-core';
@@ -7,24 +6,18 @@ import { modifiedStamp } from './editor-attributes';
 import { savedTracking } from './forced-tracking';
 import { protectWordCopy } from './protected-copies';
 
-/** The shared documents whose user was told that saving wrote some of the content as its text. */
-const told = new WeakSet<object>();
-
-/** Saves a projection with the template's original package and any pictures staged in the editor. */
+/**
+ * Saves a projection with the template's original package and any pictures staged in the editor.
+ * `copy` says that the bytes are not for the user's own file.
+ */
 export function saveEditorModel(
 	core: EditorCore,
 	projection: DocumentModel,
 	output: 'source' | 'merged' | 'document' | 'template' | 'doc' = 'source',
+	copy = output !== 'source',
 ): Promise<Uint8Array> {
 	const { customization } = core.viewOptions;
 	const checked = outgoingModel(core, projection);
-	const own = core.collab.ownMarkup;
-	const tell = () => {
-		if (!own || told.has(own)) return;
-		told.add(own);
-		docxCollaborationStack().reportLeftOut(core, LEFT_OUT_MESSAGE);
-	};
-	if (checked !== projection) tell();
 	// In a collaboration room forcing never writes the room's settings, so they are saved as is.
 	const model =
 		customization.forceTrackChanges && !core.collab.active
@@ -35,8 +28,19 @@ export function saveEditorModel(
 		carryMergeRecords(projection, next);
 		return writer(next);
 	};
-	const { drawings } = core.collab;
-	return own && drawings ? drawings.save(own, model, write, tell) : write(model);
+	const { drawings, ownMarkup: own } = core.collab;
+	if (!own || !drawings) return write(model);
+	return drawings.save({
+		own,
+		raw: projection,
+		checked,
+		model,
+		write,
+		copy,
+		// The old format refuses much that has nothing to do with who made it.
+		search: output !== 'doc',
+		tell: (messages) => docxCollaborationStack().reportLeftOut(core, messages),
+	});
 }
 
 /** Writes models as `output`, with the pictures staged now. */

@@ -83,7 +83,10 @@ export function renderDocument(core: EditorCore): void {
 								new Plugin({
 									view: () => {
 										const binding = core.collab.yjs!;
-										const media = binding.media.observe(() => core.imageMedia.refresh());
+										const media = binding.media.observe(() => {
+											core.imageMedia.refresh();
+											core.collab.drawings?.mediaChanged();
+										});
 										const comments = binding.comments.onChange(() => {
 											if (!binding.sharedComments) return;
 											core.model = { ...core.model, comments: binding.comments.all() };

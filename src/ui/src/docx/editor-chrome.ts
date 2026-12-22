@@ -66,7 +66,7 @@ export interface ChromeHost {
 	setReadOnly(readOnly: boolean): void;
 	newDocument(): void;
 	load(bytes: Uint8Array, fileName: string, cloud?: CloudOpenedFile): Promise<void>;
-	save(kind?: 'document' | 'template' | 'doc'): Promise<Uint8Array>;
+	save(kind?: 'document' | 'template' | 'doc' | 'copy'): Promise<Uint8Array>;
 	/** The document as a PDF (File > Export > Create a PDF), with the Options step's choices. */
 	exportPdf(options?: EditorPdfOptions): Promise<{ bytes: Uint8Array }>;
 	/** What the PDF Options step can offer (current page, selection). */
@@ -373,7 +373,7 @@ export class EditorChrome {
 				const generation = this.host.fileGeneration?.();
 				const source = this.sourceName;
 				const copyOnly = this.host.saveCopyOnly?.();
-				const bytes = await this.host.save();
+				const bytes = await this.host.save('copy');
 				const name = await savedWordFileName(source, bytes);
 				if (generation === this.host.fileGeneration?.())
 					downloadBytes(bytes, copyOnly ? wordCopyName(name, source) : name);

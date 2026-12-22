@@ -459,7 +459,7 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 
 	protected async serializeDocument(
 		recovery: boolean,
-		kind?: 'document' | 'template' | 'doc',
+		kind?: 'document' | 'template' | 'doc' | 'copy',
 	): Promise<Uint8Array> {
 		const { core } = this;
 		const pending = core.pendingWordDesign;
@@ -470,7 +470,8 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 		}
 		const loaded = core.loaded;
 		const requireCurrent = core.vba.saveCheckpoint();
-		const saved = saveEditorModel(core, modelToSave(core), kind);
+		const [output, copy] = kind === 'copy' ? [undefined, true] : [kind, recovery || !!kind];
+		const saved = saveEditorModel(core, modelToSave(core), output, copy);
 		// The binary copy keeps the source project in its original storage.
 		// Only WordprocessingML bytes can go through the package VBA editor.
 		const packageBytes = kind === 'doc' ? await saved : await core.vba.save(saved, recovery);

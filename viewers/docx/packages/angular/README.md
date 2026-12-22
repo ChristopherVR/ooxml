@@ -94,24 +94,24 @@ The [bindings guide](https://christophervr.github.io/ooxml/docx/bindings) has ev
 
 Events are `@Output()`s:
 
-| Event                   | When it fires                                                                                                                                                |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `(documentChange)`      | The document was edited; receives the new `DocumentModel`.                                                                                                   |
-| `(dirtyChange)`         | Unsaved changes appeared or were cleared.                                                                                                                    |
-| `(documentError)`       | A load or save failed (an `Error`).                                                                                                                          |
-| `(documentWarning)`     | A non-fatal notice, such as content that could not be laid out faithfully.                                                                                   |
-| `(fileCommand)`         | A File command (new, open, save, saveAs, export, exportText, print, share) is about to run. Cancelable: call `event.preventDefault()` to handle it yourself. |
-| `(readOnlyChange)`      | Editing or Viewing changed (`readOnly`, `detail`).                                                                                                           |
-| `(pageChange)`          | The current page or page count changed.                                                                                                                      |
-| `(ribbonAction)`        | A ribbon control was used.                                                                                                                                   |
-| `(ribbonCustomize)`     | The user changed the shown commands (File > Customize Ribbon); persist the ids.                                                                              |
-| `(ribbonAddIn)`         | A command on one of your `ribbonAddIns` tabs was chosen.                                                                                                     |
-| `(collaborationChange)` | Sharing started, stopped or reconnected, or the people in the room changed.                                                                                  |
-| `(documentLoad)`        | A document is shown and ready (`{ model, fileName, source }`): loaded, opened from a cloud place or assigned. Read the page count, zoom or selection here.   |
-| `(zoomChange)`          | The zoom changed, in percent.                                                                                                                                |
-| `(modeChange)`          | The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed (`{ mode, view }`).                                                |
-| `ready`                 | Once, right after the editor is mounted, with the handle.                                                                                                    |
-| `error`                 | The shared name of `documentError`.                                                                                                                          |
+| Event                   | When it fires                                                                                                                                                                                                     |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `(documentChange)`      | The document was edited; receives the new `DocumentModel`.                                                                                                                                                        |
+| `(dirtyChange)`         | Unsaved changes appeared or were cleared.                                                                                                                                                                         |
+| `(documentError)`       | A load or save failed (an `Error`).                                                                                                                                                                               |
+| `(documentWarning)`     | A non-fatal notice, such as content that could not be laid out faithfully. The editor shows what was left out of a co-author's content in a bar; cancel the DOM event, `(document-warning)`, to show it yourself. |
+| `(fileCommand)`         | A File command (new, open, save, saveAs, export, exportText, print, share) is about to run. Cancelable: call `event.preventDefault()` to handle it yourself.                                                      |
+| `(readOnlyChange)`      | Editing or Viewing changed (`readOnly`, `detail`).                                                                                                                                                                |
+| `(pageChange)`          | The current page or page count changed.                                                                                                                                                                           |
+| `(ribbonAction)`        | A ribbon control was used.                                                                                                                                                                                        |
+| `(ribbonCustomize)`     | The user changed the shown commands (File > Customize Ribbon); persist the ids.                                                                                                                                   |
+| `(ribbonAddIn)`         | A command on one of your `ribbonAddIns` tabs was chosen.                                                                                                                                                          |
+| `(collaborationChange)` | Sharing started, stopped or reconnected, or the people in the room changed.                                                                                                                                       |
+| `(documentLoad)`        | A document is shown and ready (`{ model, fileName, source }`): loaded, opened from a cloud place or assigned. Read the page count, zoom or selection here.                                                        |
+| `(zoomChange)`          | The zoom changed, in percent.                                                                                                                                                                                     |
+| `(modeChange)`          | The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed (`{ mode, view }`).                                                                                                     |
+| `ready`                 | Once, right after the editor is mounted, with the handle.                                                                                                                                                         |
+| `error`                 | The shared name of `documentError`.                                                                                                                                                                               |
 
 ## Reactive state
 

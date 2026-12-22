@@ -1,10 +1,14 @@
 /**
  * Display strings every product shows when a collaboration session refuses something: an update
  * that stopped sharing (`UpdateRefusedError` of `ooxml-core/collab`) or values a collaborator sent
- * that were left out. Keys are the English text, the `message` of the error, so a product merges
+ * that were left out, or only their text saved. Keys are the English text, the `message` of the error, so a product merges
  * them into its own dictionary and translates the message it was given.
  */
-import { LEFT_OUT_MESSAGE, UPDATE_REFUSAL_MESSAGES } from '../collab/refusal';
+import {
+	DRAWINGS_AS_TEXT_MESSAGE,
+	LEFT_OUT_MESSAGE,
+	UPDATE_REFUSAL_MESSAGES,
+} from '../collab/refusal';
 import { normalizeLocale } from './locale';
 
 export type CollabStrings = Record<string, string>;
@@ -13,7 +17,10 @@ const { 'too-large': tooLarge, malformed, 'server-rejected': rejected } = UPDATE
 const full = UPDATE_REFUSAL_MESSAGES['server-full'];
 
 const en: CollabStrings = Object.fromEntries(
-	[tooLarge, malformed, rejected, full, LEFT_OUT_MESSAGE].map((text) => [text, text]),
+	[tooLarge, malformed, rejected, full, LEFT_OUT_MESSAGE, DRAWINGS_AS_TEXT_MESSAGE].map((text) => [
+		text,
+		text,
+	]),
 );
 
 const fr: CollabStrings = {
@@ -27,6 +34,8 @@ const fr: CollabStrings = {
 		"Le document partagé a atteint la taille maximale du serveur. Le partage s'est donc arrêté. Votre copie conserve votre dernière modification.",
 	[LEFT_OUT_MESSAGE]:
 		"Du contenu envoyé par un collaborateur a été ignoré, car il n'est pas autorisé ici, par exemple un lien ou un type de fichier non sécurisé.",
+	[DRAWINGS_AS_TEXT_MESSAGE]:
+		"Certains dessins ajoutés par d'autres personnes n'ont pas pu être enregistrés. Le fichier enregistré contient leur texte à la place.",
 };
 
 const de: CollabStrings = {
@@ -40,6 +49,8 @@ const de: CollabStrings = {
 		'Das freigegebene Dokument hat die Größenbeschränkung des Servers erreicht, daher wurde die Freigabe beendet. Ihre Kopie behält Ihre letzte Änderung.',
 	[LEFT_OUT_MESSAGE]:
 		'Inhalte, die ein Mitbearbeiter gesendet hat, wurden ausgelassen, weil sie hier nicht zulässig sind, etwa ein unsicherer Link oder Dateityp.',
+	[DRAWINGS_AS_TEXT_MESSAGE]:
+		'Einige Zeichnungen anderer Personen konnten nicht gespeichert werden. Die gespeicherte Datei enthält stattdessen ihren Text.',
 };
 
 const es: CollabStrings = {
@@ -53,6 +64,8 @@ const es: CollabStrings = {
 		'El documento compartido alcanzó el límite de tamaño del servidor, por lo que se detuvo el uso compartido. Su copia conserva su último cambio.',
 	[LEFT_OUT_MESSAGE]:
 		'Se omitió contenido enviado por un colaborador porque no está permitido aquí, como un vínculo o un tipo de archivo no seguro.',
+	[DRAWINGS_AS_TEXT_MESSAGE]:
+		'No se pudieron guardar algunos dibujos agregados por otras personas. El archivo guardado contiene su texto en su lugar.',
 };
 
 const zh: CollabStrings = {
@@ -61,6 +74,7 @@ const zh: CollabStrings = {
 	[rejected]: '服务器拒绝了你的最新更改，因此共享已停止。你的副本保留了该更改。',
 	[full]: '共享文档已达到服务器的大小限制，因此共享已停止。你的副本保留了你的最新更改。',
 	[LEFT_OUT_MESSAGE]: '协作者发送的内容因不允许在此使用（例如不安全的链接或文件类型）而被省略。',
+	[DRAWINGS_AS_TEXT_MESSAGE]: '其他人添加的某些绘图无法保存。保存的文件中改为包含其文本。',
 };
 
 const ja: CollabStrings = {
@@ -74,6 +88,8 @@ const ja: CollabStrings = {
 		'共有ドキュメントがサーバーのサイズ上限に達したため、共有を停止しました。お使いのコピーには最新の変更が残っています。',
 	[LEFT_OUT_MESSAGE]:
 		'共同編集者が送信したコンテンツは、安全でないリンクやファイルの種類など、ここでは許可されていないため除外されました。',
+	[DRAWINGS_AS_TEXT_MESSAGE]:
+		'他のユーザーが追加した一部の図形描画を保存できませんでした。保存したファイルには、代わりにそのテキストが含まれています。',
 };
 
 const ko: CollabStrings = {
@@ -87,6 +103,8 @@ const ko: CollabStrings = {
 		'공유 문서가 서버의 크기 제한에 도달했으므로 공유가 중지되었습니다. 사용자의 사본에는 최근 변경 내용이 남아 있습니다.',
 	[LEFT_OUT_MESSAGE]:
 		'공동 작업자가 보낸 콘텐츠는 안전하지 않은 링크나 파일 형식처럼 여기에서 허용되지 않아 제외되었습니다.',
+	[DRAWINGS_AS_TEXT_MESSAGE]:
+		'다른 사용자가 추가한 일부 그리기를 저장할 수 없습니다. 저장된 파일에는 대신 해당 텍스트가 들어 있습니다.',
 };
 
 /** The shared collaboration strings of each display locale. */

@@ -3,14 +3,18 @@
 import {
 	createCollabSession,
 	createMemoryHub,
+	DRAWINGS_AS_TEXT_MESSAGE,
 	LEFT_OUT_MESSAGE,
 	transportProvider,
 } from 'ooxml-core/collab';
 import { createDocument, loadDocx, type Comment, type DocumentModel } from 'ooxml-core/docx';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OfficeUiMessageBar } from '../notices/message-bar';
+import { currentModel } from './current-model';
 import type { EditorCore } from './editor-core';
+import { saveEditorModel } from './editor-save';
 import { createCollaborationAuthority, DocxEditorElement } from './index';
+import { reportLeftOut } from './left-out-notice';
 import { openLabels } from './mailings/stationery';
 
 const editors: DocxEditorElement[] = [];
@@ -143,7 +147,9 @@ describe('markup of a comment in a shared document', () => {
 		expect(live.shadowRoot!.querySelector('[role=status]')!.textContent).toContain(
 			LEFT_OUT_MESSAGE,
 		);
+		const focus = vi.spyOn(viewOf(editor), 'focus');
 		live.shadowRoot!.querySelector<HTMLElement>('.close')!.click();
+		expect(focus).toHaveBeenCalled();
 		await editor.saveBytes();
 		expect(bar(editor)).toBeNull();
 
@@ -152,6 +158,28 @@ describe('markup of a comment in a shared document', () => {
 		expect(bar(next)).not.toBeNull();
 		next.documentModel = createDocument();
 		expect(bar(next)).toBeNull();
+	});
+
+	it('is told beside a message that is still there, each once', async () => {
+		const editor = shared();
+		const { core } = editor as unknown as { core: EditorCore };
+		await editor.saveBytes();
+		reportLeftOut(core, [DRAWINGS_AS_TEXT_MESSAGE, LEFT_OUT_MESSAGE]);
+		expect(bar(editor)!.state.message).toBe(`${LEFT_OUT_MESSAGE} ${DRAWINGS_AS_TEXT_MESSAGE}`);
+	});
+
+	it('is told again when the file is saved after a copy', async () => {
+		const editor = shared();
+		const { core } = editor as unknown as { core: EditorCore };
+		const warnings: string[] = [];
+		editor.addEventListener('document-warning', (event) => warnings.push(event.detail));
+		await saveEditorModel(core, currentModel(core), 'source', true);
+		await saveEditorModel(core, currentModel(core), 'document');
+		expect(warnings).toHaveLength(1);
+		await editor.saveBytes();
+		await editor.saveBytes();
+		await saveEditorModel(core, currentModel(core), 'document');
+		expect(warnings).toHaveLength(2);
 	});
 
 	it('is left to a host that cancels the event to tell it', async () => {
