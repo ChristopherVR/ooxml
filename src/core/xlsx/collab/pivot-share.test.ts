@@ -4,6 +4,7 @@ import { getCell } from '../cells';
 import { createEditSession } from '../edit/session';
 import type { EditSession } from '../edit/types';
 import type { PivotTable, Workbook } from '../model';
+import { pivotValueKey } from '../pivot/data';
 import { loadXlsx } from '../read/index';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
@@ -13,6 +14,8 @@ import { pivotSpec } from './pivot-spec';
 interface Peer {
 	doc: Y.Doc;
 	edit: EditSession;
+	/** In a room the binding undoes, not the session. */
+	undo: () => boolean;
 }
 
 /** A peer bound to a new room, or joining the room `from` is in (it adopts what is there). */
@@ -28,8 +31,8 @@ function peer(workbook: Workbook, from?: Peer): Peer {
 		peers: () => [],
 	} as unknown as WorkbookCollabHost;
 	const edit = createEditSession(workbook);
-	bindWorkbookSession(host, edit);
-	return { doc, edit };
+	const { undo } = bindWorkbookSession(host, edit);
+	return { doc, edit, undo };
 }
 
 function sync(...peers: Peer[]): void {
@@ -262,7 +265,9 @@ describe('sharing PivotTables', () => {
 		const reopened = await loadXlsx(await saveXlsx(b.edit.workbook));
 		expect(timeline(reopened).selection).toEqual(RANGE);
 		b.edit.setTimelineSelection(timeline(b.edit.workbook).name, null);
-		a.edit.setSlicerSelection(slicer, ['Fruit']);
+		// Without this the output could mix the rows of both, which the reader does not take.
+		sync(a, b);
+		a.edit.setSlicerSelection(slicer, [pivotValueKey('Fruit')]);
 		sync(a, b);
 		for (const p of [a, b]) {
 			const filtered = pivotsOf(p)[0]!;
@@ -379,8 +384,9 @@ describe('sharing PivotTables', () => {
 		const [a, b] = await onTwoReports();
 		a.edit.deletePivotTable(1, 'First');
 		sync(a, b);
-		a.edit.undo();
+		expect(a.undo()).toBe(true);
 		sync(a, b);
+		expect(pivotsOf(b)).toHaveLength(2);
 		expect(connections(b.edit.workbook)).toEqual(['First', 'Second']);
 		const saved = await loadXlsx(await saveXlsx(b.edit.workbook));
 		expect(connections(saved)).toEqual(['First', 'Second']);

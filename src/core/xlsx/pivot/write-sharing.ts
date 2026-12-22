@@ -7,7 +7,8 @@ const groupKey = (pivot: PivotTable) =>
 /**
  * Reports that shared a pivot cache when loaded are rewritten together: one rewritten report and
  * one carried verbatim would otherwise split the cache, and both halves would claim the slicer
- * identity (`x14:pivotCacheDefinition/@pivotCacheId`) of the one the slicers connect to.
+ * identity (`x14:pivotCacheDefinition/@pivotCacheId`) of the one the slicers connect to. A report
+ * without a part is written anew too: a co-author undid its deletion, say.
  */
 export function addCacheSiblings(workbook: Workbook, rewrite: Set<PivotTable>): void {
 	const groups = new Map<string, PivotTable[]>();
@@ -18,7 +19,10 @@ export function addCacheSiblings(workbook: Workbook, rewrite: Set<PivotTable>): 
 			groups.set(key, [...(groups.get(key) ?? []), pivot]);
 		}
 	for (const members of groups.values())
-		if (members.length > 1 && members.some((pivot) => pivot.dirty || rewrite.has(pivot)))
+		if (
+			members.length > 1 &&
+			members.some((pivot) => !pivot.partName || pivot.dirty || rewrite.has(pivot))
+		)
 			for (const pivot of members) rewrite.add(pivot);
 }
 
