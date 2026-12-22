@@ -6,7 +6,12 @@ import {
 	savedPresentationFileName,
 	savedPresentationRevision,
 } from 'ooxml-ui/pptx';
-import type { DocumentStorage, PptxSaveAcknowledgement, PptxSaveSnapshot } from 'ooxml-ui/pptx';
+import type {
+	CompatibilityWarningToast,
+	DocumentStorage,
+	PptxSaveAcknowledgement,
+	PptxSaveSnapshot,
+} from 'ooxml-ui/pptx';
 import type { PptxSaveFormat } from 'pptx-viewer-core';
 
 import type { EditorState } from './editor-state.svelte';
@@ -60,6 +65,7 @@ export function createEditingApi(
 	discardRecovery: () => void = () => undefined,
 	getSourceName: () => string | undefined = () => undefined,
 	afterSave?: (format: PptxSaveFormat) => void,
+	notify?: (toast: CompatibilityWarningToast) => void,
 ): EditingApi {
 	const saveRevision = createSaveRevisionController({
 		getSources: () => saveChangeSources(editor),
@@ -88,6 +94,7 @@ export function createEditingApi(
 			fileName,
 			sourceName,
 			reason,
+			notify,
 		});
 		if (!result.keepOriginal && isCleanAfterSave(revision, saveChangeSources(editor))) {
 			editor.dirty = false;

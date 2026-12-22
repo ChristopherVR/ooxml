@@ -580,6 +580,10 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getStorage: () => this.documentView().storage,
 			getSourceName: () => this.getFileName(),
 			afterSave: (format) => this.afterSuccessfulSave(format),
+			onSaveNotice: (toast) =>
+				this.store.set({
+					compatToasts: [toast, ...this.store.get().compatToasts.filter((t) => t.id !== toast.id)],
+				}),
 			discardRecoveryOnHostSave: () => this.discardRecoveryAfterHostSave(),
 			getHandler: () => this.loading.getHandler(),
 			setHandler: (handler, keepPrevious) => this.loading.setHandler(handler, keepPrevious),

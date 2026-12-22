@@ -3528,6 +3528,7 @@ export class PowerPointViewerComponent
 				this.error.emit(saveFailureMessage(saveError));
 				this.loadNotices.notify(SAVE_FAILED_TOAST);
 			},
+			onSaveNotice: (toast) => this.loadNotices.notify(toast),
 			// A save that lands with no edit in flight leaves the document clean.
 			changeSources: () => this.saveChangeSources(),
 			markSaved: () => this.editor.dirty.set(false),

@@ -300,6 +300,10 @@ export const translations = {
 		'Diese Präsentation enthält ein Objekt, das dieser Viewer nicht anzeigen kann. Es bleibt beim Speichern unverändert erhalten.',
 	'pptx.compatibility.groupDepthExceeded':
 		'Eine Formengruppe ist tiefer verschachtelt, als dieser Viewer unterstützt, und wurde abgeflacht.',
+	'pptx.compatibility.optionalPartNotRead':
+		'Einige Kommentare, Notizen oder Designvarianten dieser Präsentation konnten nicht gelesen werden und werden daher nicht angezeigt.',
+	'pptx.compatibility.saveUnreadPartKept':
+		'Einige Kommentare oder Notizen konnten nicht gelesen werden. Neue wurden an ihrer Stelle gespeichert, Namen neuer Kommentarautoren können jedoch fehlen.',
 	'pptx.compatibility.saveNotesRelationshipMissing':
 		'Die Notizen konnten beim Speichern nicht mit dieser Folie verknüpft werden.',
 	'pptx.compatibility.saveNotesPartMissing':

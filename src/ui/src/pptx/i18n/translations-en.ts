@@ -4404,6 +4404,10 @@ export const translationsEn: Record<string, string> = {
 		'This presentation contains an object this viewer cannot show. It is kept unchanged when you save.',
 	'pptx.compatibility.groupDepthExceeded':
 		'A group of shapes is nested more deeply than this viewer supports and was flattened.',
+	'pptx.compatibility.optionalPartNotRead':
+		'Some comments, notes or theme variants in this presentation could not be read, so they are not shown.',
+	'pptx.compatibility.saveUnreadPartKept':
+		'Some comments or notes could not be read. New ones were saved in their place, but names of new comment authors can be missing.',
 	'pptx.compatibility.saveNotesRelationshipMissing':
 		'Speaker notes could not be linked to this slide when saving.',
 	'pptx.compatibility.saveNotesPartMissing': 'Speaker notes could not be saved for this slide.',

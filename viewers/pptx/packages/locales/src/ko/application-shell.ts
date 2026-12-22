@@ -190,6 +190,10 @@ export const translations = {
 		'이 프레젠테이션에는 이 뷰어에서 표시할 수 없는 개체가 포함되어 있습니다. 저장할 때 변경 없이 유지됩니다.',
 	'pptx.compatibility.groupDepthExceeded':
 		'도형 그룹이 이 뷰어에서 지원하는 것보다 깊게 중첩되어 있어 평면화했습니다.',
+	'pptx.compatibility.optionalPartNotRead':
+		'이 프레젠테이션의 일부 메모, 노트 또는 테마 변형을 읽을 수 없어 표시하지 않습니다.',
+	'pptx.compatibility.saveUnreadPartKept':
+		'일부 메모 또는 노트를 읽을 수 없습니다. 새 내용은 그 자리에 저장했지만 새 메모 작성자의 이름이 빠질 수 있습니다.',
 	'pptx.compatibility.saveNotesRelationshipMissing':
 		'저장할 때 슬라이드 노트를 이 슬라이드에 연결할 수 없습니다.',
 	'pptx.compatibility.saveNotesPartMissing': '이 슬라이드의 슬라이드 노트를 저장할 수 없습니다.',

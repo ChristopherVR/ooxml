@@ -1,3 +1,4 @@
+import { rememberSaveWarnings } from 'ooxml-ui/pptx';
 import type { PptxSaveFormat } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -61,6 +62,24 @@ describe('createEditingApi.downloadAs', () => {
 });
 
 describe('createEditingApi with host-owned storage', () => {
+	it('shows what a stored save lost', async () => {
+		const notify = vi.fn();
+		const save = async (bytes: Uint8Array) =>
+			rememberSaveWarnings({}, bytes, [
+				{ code: 'SAVE_UNREAD_PART_KEPT', severity: 'warning', scope: 'save' },
+			]);
+		await createEditingApi(
+			stubEditor(),
+			() => ({ save }),
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			notify,
+		).downloadPptx('deck.pptx');
+		expect(notify.mock.calls.map(([toast]) => toast.code)).toEqual(['SAVE_UNREAD_PART_KEPT']);
+	});
+
 	it('hands downloadPptx and downloadAs to storage.save instead of downloading', async () => {
 		const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click');
 		const save = vi.fn(async () => undefined);

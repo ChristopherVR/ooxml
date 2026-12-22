@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	compatibilityWarningToasts,
 	createRemoteValueNotifier,
+	rememberSaveWarnings,
+	takeSaveWarningToasts,
 } from './compatibility-warning-toasts';
 
 describe('compatibilityWarningToasts', () => {
@@ -144,5 +146,39 @@ describe('createRemoteValueNotifier', () => {
 			{ id: 's1', warnings: [{ code, severity: 'warning', message: 'unread', elementId: 'a' }] },
 		]);
 		expect(toast?.messageKey).toBe('pptx.compatibility.collaborationMediaUnreadable');
+	});
+});
+
+describe('takeSaveWarningToasts', () => {
+	const lost = (code: string) => ({ code, severity: 'warning', scope: 'save' }) as const;
+
+	it('gives each code a save lost once per deck, and nothing of the load', () => {
+		const deck = {};
+		const first = new Uint8Array(1);
+		rememberSaveWarnings(deck, first, [
+			lost('SAVE_UNREAD_PART_KEPT'),
+			lost('SAVE_UNREAD_PART_KEPT'),
+			{ code: 'OPTIONAL_PART_NOT_READ', severity: 'warning', scope: 'slide' },
+			{ code: 'PLACEHOLDER_TYPE_CANONICALIZED', severity: 'info', scope: 'save' },
+		]);
+		expect(takeSaveWarningToasts(first)).toMatchObject([
+			{ messageKey: 'pptx.compatibility.saveUnreadPartKept' },
+		]);
+		expect(takeSaveWarningToasts(first)).toEqual([]);
+
+		const second = new Uint8Array(1);
+		rememberSaveWarnings(deck, second, [
+			lost('SAVE_UNREAD_PART_KEPT'),
+			lost('SAVE_ELEMENT_SKIPPED'),
+		]);
+		expect(takeSaveWarningToasts(second).map(({ code }) => code)).toEqual(['SAVE_ELEMENT_SKIPPED']);
+
+		const other = new Uint8Array(1);
+		rememberSaveWarnings({}, other, [lost('SAVE_ELEMENT_SKIPPED')]);
+		expect(takeSaveWarningToasts(other)).toHaveLength(1);
+	});
+
+	it('gives nothing for bytes that no save recorded', () => {
+		expect(takeSaveWarningToasts(new Uint8Array(1))).toEqual([]);
 	});
 });

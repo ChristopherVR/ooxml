@@ -302,6 +302,10 @@ export const translations = {
 		'Esta presentación contiene un objeto que este visor no puede mostrar. Se conserva sin cambios al guardar.',
 	'pptx.compatibility.groupDepthExceeded':
 		'Un grupo de formas está anidado más profundamente de lo que admite este visor y se aplanó.',
+	'pptx.compatibility.optionalPartNotRead':
+		'Algunos comentarios, notas o variantes de tema de esta presentación no se pudieron leer, por lo que no se muestran.',
+	'pptx.compatibility.saveUnreadPartKept':
+		'Algunos comentarios o notas no se pudieron leer. Los nuevos se guardaron en su lugar, pero pueden faltar los nombres de nuevos autores de comentarios.',
 	'pptx.compatibility.saveNotesRelationshipMissing':
 		'Las notas del orador no se pudieron vincular a esta diapositiva al guardar.',
 	'pptx.compatibility.saveNotesPartMissing':

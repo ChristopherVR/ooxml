@@ -400,6 +400,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		},
 		() => options.getFileName?.() ?? options.getFilePath() ?? undefined,
 		(format) => afterSuccessfulSave(format),
+		(toast) => editorUi.compatToasts.notify(toast),
 	);
 	// Options > Accessibility > "feedback with sound", and Options > Save >
 	// "keep the last AutoRecover version": once a `.pptx` Save/Save-As download

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import type { DocumentStorage } from 'ooxml-ui/pptx';
+import { rememberSaveWarnings } from 'ooxml-ui/pptx';
+import type { CompatibilityWarningToast, DocumentStorage } from 'ooxml-ui/pptx';
 import type { PptxData, PptxSaveFormat } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computed, effectScope, ref } from 'vue';
@@ -18,7 +19,11 @@ const { useExportWiring } = await import('./useExportWiring');
 
 const bytes = new Uint8Array([0x50, 0x4b]);
 
-function wiring(storage?: DocumentStorage, onSaveError?: (error: unknown) => void) {
+function wiring(
+	storage?: DocumentStorage,
+	onSaveError?: (error: unknown) => void,
+	onSaveNotice?: (toast: CompatibilityWarningToast) => void,
+) {
 	const fileName = 'deck.pptx';
 	const scope = effectScope();
 	const result = scope.run(() =>
@@ -33,6 +38,7 @@ function wiring(storage?: DocumentStorage, onSaveError?: (error: unknown) => voi
 			getDeckData: () => ({}) as PptxData,
 			storage: () => storage,
 			...(onSaveError ? { onSaveError } : {}),
+			...(onSaveNotice ? { onSaveNotice } : {}),
 		}),
 	)!;
 	return { ...result, stop: () => scope.stop() };
@@ -74,6 +80,23 @@ describe('useExportWiring downloadAs', () => {
 		await downloadAs('ppt');
 		expect(names).toStrictEqual(['deck.ppt']);
 		expect(createObjectURL.mock.calls[0]![0].type).toBe('application/vnd.ms-powerpoint');
+		stop();
+	});
+
+	it('shows what a stored save lost', async () => {
+		const notice = vi.fn();
+		const { save, stop } = wiring(
+			{
+				save: async (saved) =>
+					rememberSaveWarnings({}, saved, [
+						{ code: 'SAVE_UNREAD_PART_KEPT', severity: 'warning', scope: 'save' },
+					]),
+			},
+			undefined,
+			notice,
+		);
+		await save();
+		expect(notice.mock.calls.map(([toast]) => toast.code)).toEqual(['SAVE_UNREAD_PART_KEPT']);
 		stop();
 	});
 

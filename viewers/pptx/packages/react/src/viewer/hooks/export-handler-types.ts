@@ -41,6 +41,8 @@ export interface UseExportHandlersInput {
 	storage?: DocumentStorage | undefined;
 	/** A Save / Save As failed (serialising, or the host's storage rejected). */
 	onSaveError?: ((error: unknown) => void) | undefined;
+	/** Shows what a delivered save lost. */
+	onSaveNotice?: ((toast: CompatibilityWarningToast) => void) | undefined;
 	canvasStageRef: RefObject<HTMLDivElement | null>;
 	setActiveSlideIndex: Dispatch<SetStateAction<number>>;
 	/**

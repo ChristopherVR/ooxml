@@ -2,6 +2,7 @@
 import type { DocumentStorage } from 'ooxml-core/embedding';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { rememberSaveWarnings } from '../render/compatibility-warning-toasts';
 import {
 	deliverSavedPresentation,
 	isCleanAfterSave,
@@ -60,6 +61,25 @@ describe('deliverSavedPresentation', () => {
 				reason: 'save',
 			}),
 		).rejects.toThrow('offline');
+	});
+
+	it('reports what the file lost once it is stored, and not when storing failed', async () => {
+		const bytes = new Uint8Array([1]);
+		rememberSaveWarnings({}, bytes, [
+			{ code: 'SAVE_UNREAD_PART_KEPT', severity: 'warning', scope: 'save' },
+		]);
+		const notify = vi.fn();
+		const input = { bytes, format: 'pptx', fileName: 'deck.pptx', reason: 'save', notify } as const;
+		await expect(
+			deliverSavedPresentation({
+				...input,
+				storage: { save: () => Promise.reject(new Error('offline')) },
+			}),
+		).rejects.toThrow('offline');
+		expect(notify).not.toHaveBeenCalled();
+		await deliverSavedPresentation({ ...input, storage: { save: async () => undefined } });
+		await deliverSavedPresentation({ ...input, storage: { save: async () => undefined } });
+		expect(notify.mock.calls.map(([toast]) => toast.code)).toEqual(['SAVE_UNREAD_PART_KEPT']);
 	});
 
 	it('downloads when there is no storage', async () => {

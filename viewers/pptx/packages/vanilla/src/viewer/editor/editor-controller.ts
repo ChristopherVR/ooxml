@@ -95,6 +95,8 @@ export interface EditorControllerDeps {
 	getStorage?(): import('ooxml-ui/pptx').DocumentStorage | undefined;
 	getSourceName?(): string | undefined;
 	afterSave?(format: PptxSaveFormat): void;
+	/** Shows what a delivered save lost. */
+	onSaveNotice?: (toast: import('ooxml-ui/pptx').CompatibilityWarningToast) => void;
 	/** The host acknowledged the current save revision: drop the crash-recovery copy. */
 	discardRecoveryOnHostSave?(): void;
 	/** Adopt a handler produced by an in-session mutation (Slide Master view CRUD). */
@@ -802,6 +804,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 			format,
 			fileName,
 			reason,
+			notify: deps.onSaveNotice,
 		});
 		if (!result.keepOriginal && isCleanAfterSave(revision, saveChangeSources())) {
 			store.set({ dirty: false });

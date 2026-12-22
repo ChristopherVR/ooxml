@@ -10,6 +10,7 @@ import type {
 } from 'ooxml-core/pptx/editor/render/deck-save-encryption';
 import type { PptxHandler, PptxSlide } from 'ooxml-core/pptx';
 
+import { rememberSaveWarnings } from './compatibility-warning-toasts';
 import { settleThemeWrites } from './theme-history';
 import { legacyPresentationAudio } from './legacy-audio';
 import {
@@ -75,6 +76,8 @@ export async function saveDeckWithPassword(
 			: prepared;
 	const bytes = await saveDeckThroughPlan(serializer, slides, output, intent);
 	if (changed()) throw new Error('The presentation changed while saving.');
+	if (!recovery)
+		rememberSaveWarnings(serializer, bytes, serializer.getCompatibilityWarnings?.() ?? []);
 	const format = prepared?.outputFormat ?? serializer.getPresentationFormat?.() ?? project?.format;
 	if (format) presentationOutputFormats.set(bytes, format);
 	if (

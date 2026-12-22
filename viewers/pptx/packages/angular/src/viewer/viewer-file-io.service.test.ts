@@ -1,5 +1,5 @@
 import { Injector } from '@angular/core';
-import type { DocumentStorage } from 'ooxml-ui/pptx';
+import { rememberSaveWarnings, type DocumentStorage } from 'ooxml-ui/pptx';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ExportService } from './export.service';
@@ -19,6 +19,7 @@ function harness(storage: DocumentStorage | undefined) {
 	const savePresentation = vi.fn();
 	const afterSuccessfulSave = vi.fn();
 	const onSaveError = vi.fn();
+	const onSaveNotice = vi.fn();
 	const emitContentChange = vi.fn();
 	const discardRecovery = vi.fn();
 	const injector = Injector.create({
@@ -41,6 +42,7 @@ function harness(storage: DocumentStorage | undefined) {
 		saveIntent: () => ({}),
 		afterSuccessfulSave,
 		onSaveError,
+		onSaveNotice,
 		storage: () => storage,
 		fileName: () => 'Quarterly.pptx',
 		changeSources: () => sources,
@@ -54,6 +56,7 @@ function harness(storage: DocumentStorage | undefined) {
 		savePresentation,
 		afterSuccessfulSave,
 		onSaveError,
+		onSaveNotice,
 		markSaved,
 		edit,
 		emitContentChange,
@@ -85,6 +88,17 @@ describe('ViewerFileIOService host storage', () => {
 		expect(onSaveError).toHaveBeenCalledWith(failure);
 		expect(afterSuccessfulSave).not.toHaveBeenCalled();
 		vi.restoreAllMocks();
+	});
+
+	it('shows what a stored save lost', async () => {
+		const { service, onSaveNotice } = harness({
+			save: async (saved) =>
+				rememberSaveWarnings({}, saved, [
+					{ code: 'SAVE_UNREAD_PART_KEPT', severity: 'warning', scope: 'save' },
+				]),
+		});
+		await service.saveAs('pptx');
+		expect(onSaveNotice.mock.calls.map(([toast]) => toast.code)).toEqual(['SAVE_UNREAD_PART_KEPT']);
 	});
 
 	it('reports Save as save and Save As .pptx as saveAs', async () => {

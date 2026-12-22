@@ -8,6 +8,7 @@
  * downloaded came back with `ppt/tableStyles.xml` byte-identical to the
  * original. Proved live in the React demo before this test existed.
  */
+import { rememberSaveWarnings } from 'ooxml-ui/pptx';
 import type { PptxSaveFormat, PptxSlide } from 'pptx-viewer-core';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -156,6 +157,24 @@ describe('host-owned storage', () => {
 			reason: 'save',
 		});
 		expect(save.mock.calls[1]![1]).toMatchObject({ reason: 'saveAs' });
+	});
+
+	it('shows what a stored save lost', async () => {
+		const onSaveNotice = vi.fn();
+		mount({
+			...baseInput(() => Promise.resolve(new Uint8Array([1]))),
+			storage: {
+				save: async (bytes) =>
+					rememberSaveWarnings({}, bytes, [
+						{ code: 'SAVE_UNREAD_PART_KEPT', severity: 'warning', scope: 'save' },
+					]),
+			},
+			onSaveNotice,
+		});
+		await act(async () => {
+			await api?.handleSaveAsFormat('pptx');
+		});
+		expect(onSaveNotice.mock.calls.map(([toast]) => toast.code)).toEqual(['SAVE_UNREAD_PART_KEPT']);
 	});
 
 	it('reports a failed host save through onSaveError and as not saved', async () => {

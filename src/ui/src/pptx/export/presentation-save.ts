@@ -17,7 +17,10 @@ import {
 	autosaveSourcesChanged,
 	type AutosaveSnapshotMark,
 } from '../render/autosave-tick';
-import type { CompatibilityWarningToast } from '../render/compatibility-warning-toasts';
+import {
+	takeSaveWarningToasts,
+	type CompatibilityWarningToast,
+} from '../render/compatibility-warning-toasts';
 import { presentationOutputFormats, presentationCopies } from '../render/vba-save';
 import {
 	savedPresentationFileName,
@@ -58,6 +61,8 @@ export interface DeliverSavedPresentationInput {
 	download?: (name: string, format: PresentationSaveFormat) => void;
 	/** The command that saved: File > Save (`save`) or a Save As entry (`saveAs`), whatever the format. */
 	reason: DocumentSaveReason;
+	/** Shows what the delivered file lost, in the binding's compatibility toast stack. */
+	notify?: ((toast: CompatibilityWarningToast) => void) | undefined;
 }
 
 /**
@@ -73,6 +78,12 @@ export async function deliverSavedPresentation(
 
 /** Only an adopted save may clear the open deck's dirty state and recovery snapshot. */
 export async function deliverPresentationResult(input: DeliverSavedPresentationInput) {
+	const result = await deliver(input);
+	if (input.notify) takeSaveWarningToasts(input.bytes).forEach(input.notify);
+	return result;
+}
+
+async function deliver(input: DeliverSavedPresentationInput) {
 	const { storage, bytes } = input;
 	const format = presentationSavedFormat(bytes, input.format);
 	let fileName =

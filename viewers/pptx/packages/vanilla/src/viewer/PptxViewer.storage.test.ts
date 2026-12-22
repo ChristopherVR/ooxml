@@ -1,3 +1,4 @@
+import { rememberSaveWarnings } from 'ooxml-ui/pptx';
 import type { DocumentSaveMeta, DocumentStorage } from 'ooxml-ui/pptx';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -63,6 +64,21 @@ describe('PptxViewer host-owned storage', () => {
 		await expect(viewer.downloadPptx()).resolves.toBeUndefined();
 		expect(onError).toHaveBeenCalledWith('Save failed: offline', expect.any(Error));
 		expect(viewer.store.get().compatToasts.map((toast) => toast.id)).toContain('save-failed');
+	});
+
+	it('shows what a stored save lost in the toast stack', async () => {
+		const viewer = await mount({
+			storage: {
+				save: async (bytes) =>
+					rememberSaveWarnings({}, bytes, [
+						{ code: 'SAVE_UNREAD_PART_KEPT', severity: 'warning', scope: 'save' },
+					]),
+			},
+		});
+		await viewer.downloadPptx();
+		expect(viewer.store.get().compatToasts.map((toast) => toast.code)).toContain(
+			'SAVE_UNREAD_PART_KEPT',
+		);
 	});
 
 	it('marks the document clean once the host storage has stored it', async () => {

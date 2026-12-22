@@ -191,6 +191,10 @@ export const translations = {
 		'このプレゼンテーションには、このビューアーで表示できないオブジェクトが含まれています。保存時には変更されずに保持されます。',
 	'pptx.compatibility.groupDepthExceeded':
 		'図形のグループがこのビューアーのサポートを超える深さで入れ子になっているため、平坦化されました。',
+	'pptx.compatibility.optionalPartNotRead':
+		'このプレゼンテーションのコメント、ノート、またはテーマのバリエーションの一部を読み取れなかったため、表示していません。',
+	'pptx.compatibility.saveUnreadPartKept':
+		'一部のコメントまたはノートを読み取れませんでした。新しい内容は代わりに保存しましたが、新しいコメント作成者の名前が欠けている場合があります。',
 	'pptx.compatibility.saveNotesRelationshipMissing':
 		'保存時に、ノートをこのスライドにリンクできませんでした。',
 	'pptx.compatibility.saveNotesPartMissing': 'このスライドのノートを保存できませんでした。',

@@ -372,6 +372,8 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		filePath,
 		storage,
 		onSaveError: input.onSaveError,
+		onSaveNotice: (toast) =>
+			setCompatToasts((prev) => [toast, ...prev.filter((entry) => entry.id !== toast.id)]),
 		history,
 		ops: editorOps.ops,
 		zoom,

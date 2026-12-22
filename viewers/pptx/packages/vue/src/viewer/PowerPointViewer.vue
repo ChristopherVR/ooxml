@@ -1043,6 +1043,7 @@ const exporter = useExportWiring({
 		emit('error', saveFailureMessage(saveError));
 		compatToasts.notify(SAVE_FAILED_TOAST);
 	},
+	onSaveNotice: (toast) => compatToasts.notify(toast),
 	// The stores autosave watches; `autosave` is declared further down and only read once a save runs.
 	changeSources: () => [
 		slides.value,

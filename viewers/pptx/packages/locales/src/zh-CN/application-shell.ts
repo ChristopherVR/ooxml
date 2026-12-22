@@ -182,6 +182,10 @@ export const translations = {
 		'此演示文稿包含此查看器无法显示的对象。保存时会原样保留。',
 	'pptx.compatibility.groupDepthExceeded':
 		'一组形状的嵌套深度超出了该查看器支持的深度，并且被展平。',
+	'pptx.compatibility.optionalPartNotRead':
+		'无法读取此演示文稿中的部分批注、备注或主题变体，因此未显示。',
+	'pptx.compatibility.saveUnreadPartKept':
+		'无法读取部分批注或备注。新内容已保存在其位置，但可能缺少新批注作者的姓名。',
 	'pptx.compatibility.saveNotesRelationshipMissing': '保存时，演讲者备注无法链接到此幻灯片。',
 	'pptx.compatibility.saveNotesPartMissing': '无法保存此幻灯片的演讲者备注。',
 	'pptx.compatibility.saveAnimationTriggerRemoved':

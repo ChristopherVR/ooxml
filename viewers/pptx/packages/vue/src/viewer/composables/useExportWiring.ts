@@ -70,6 +70,8 @@ export interface UseExportWiringInput {
 	storage?: () => DocumentStorage | undefined;
 	/** A Save / Save As failed (serialising, or the host's storage rejected). */
 	onSaveError?: (error: unknown) => void;
+	/** Shows what a delivered save lost. */
+	onSaveNotice?: (toast: CompatibilityWarningToast) => void;
 	/**
 	 * The values a save is built from (the ones autosave watches), read when a save starts and
 	 * when it lands: an edit in between keeps the document unsaved.
@@ -241,6 +243,7 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 				fileName: savedPresentationFileName(sourceName, format),
 				sourceName,
 				reason,
+				notify: input.onSaveNotice,
 			});
 			if (
 				result.keepOriginal ||

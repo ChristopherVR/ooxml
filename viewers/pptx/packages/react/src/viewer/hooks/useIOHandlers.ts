@@ -1,4 +1,4 @@
-import type { DocumentStorage, PdfExportSettings } from 'ooxml-ui/pptx';
+import type { CompatibilityWarningToast, DocumentStorage, PdfExportSettings } from 'ooxml-ui/pptx';
 import type { PptxCoreProperties, PptxSlide, PptxHandler } from 'pptx-viewer-core';
 /**
  * useIOHandlers: Composes export, print, theme, and property-handler hooks
@@ -34,6 +34,8 @@ export interface UseIOHandlersInput {
 	storage?: DocumentStorage | undefined;
 	/** Reports a failed Save / Save As to the host and the user. */
 	onSaveError?: ((error: unknown) => void) | undefined;
+	/** Shows what a delivered save lost. */
+	onSaveNotice?: ((toast: CompatibilityWarningToast) => void) | undefined;
 	history: EditorHistoryResult;
 	ops: ElementOperations;
 	zoom: {
@@ -94,6 +96,7 @@ export function useIOHandlers(input: UseIOHandlersInput): IOHandlersResult {
 		filePath,
 		storage,
 		onSaveError,
+		onSaveNotice,
 		history,
 		ops,
 		zoom,
@@ -121,6 +124,7 @@ export function useIOHandlers(input: UseIOHandlersInput): IOHandlersResult {
 		filePath,
 		storage,
 		onSaveError,
+		onSaveNotice,
 		canvasStageRef: zoom.canvasStageRef,
 		setActiveSlideIndex: state.setActiveSlideIndex,
 		serializeSlides,

@@ -1,4 +1,9 @@
-import type { DocumentSaveReason, DocumentStorage, SlideSizeEmu } from 'ooxml-ui/pptx';
+import type {
+	CompatibilityWarningToast,
+	DocumentSaveReason,
+	DocumentStorage,
+	SlideSizeEmu,
+} from 'ooxml-ui/pptx';
 import {
 	deliverPresentationResult,
 	exportDeckJson,
@@ -47,6 +52,8 @@ export interface UseExportSaveAsInput {
 	storage?: DocumentStorage | undefined;
 	/** Reports a failed Save / Save As (serialising, or the host's storage rejected). */
 	onSaveError?: ((error: unknown) => void) | undefined;
+	/** Shows what a delivered save lost. */
+	onSaveNotice?: ((toast: CompatibilityWarningToast) => void) | undefined;
 	/** `useSerialize`'s callback: the one place save options are assembled. */
 	serializeSlides: SerializeSlides;
 	/** Presentation-level state, carried into the deck-JSON export document. */
@@ -90,6 +97,7 @@ export function useExportSaveAs(input: UseExportSaveAsInput): ExportSaveAsResult
 		filePath,
 		storage,
 		onSaveError,
+		onSaveNotice,
 		serializeSlides,
 		headerFooter,
 		presentationProperties,
@@ -129,6 +137,7 @@ export function useExportSaveAs(input: UseExportSaveAsInput): ExportSaveAsResult
 				fileName: downloadName,
 				sourceName: filePath,
 				reason,
+				notify: onSaveNotice,
 			});
 			return !result.keepOriginal;
 		} catch (err) {

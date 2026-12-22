@@ -91,6 +91,8 @@ const CODE_MESSAGE_KEYS: Readonly<Record<string, string>> = {
 	PARTIAL_INK_SUPPORT: 'pptx.compatibility.partialInkSupport',
 	UNSUPPORTED_GRAPHIC_FRAME: 'pptx.compatibility.unsupportedGraphicFrame',
 	'group-depth-exceeded': 'pptx.compatibility.groupDepthExceeded',
+	OPTIONAL_PART_NOT_READ: 'pptx.compatibility.optionalPartNotRead',
+	SAVE_UNREAD_PART_KEPT: 'pptx.compatibility.saveUnreadPartKept',
 	SAVE_NOTES_RELATIONSHIP_MISSING: 'pptx.compatibility.saveNotesRelationshipMissing',
 	SAVE_NOTES_PART_MISSING: 'pptx.compatibility.saveNotesPartMissing',
 	SAVE_ANIMATION_TRIGGER_REMOVED: 'pptx.compatibility.saveAnimationTriggerRemoved',
@@ -156,6 +158,36 @@ export function compatibilityWarningToasts(
 		});
 	}
 	return [...seen.values()];
+}
+
+interface SavedWarnings {
+	readonly deck: object;
+	readonly warnings: readonly CompatibilityWarningSource[];
+}
+
+const savedWarnings = new WeakMap<Uint8Array, SavedWarnings>();
+const shownSaveCodes = new WeakMap<object, Set<string>>();
+
+/** Remember what a save of `deck` lost with the bytes it made, until they are delivered. */
+export function rememberSaveWarnings(
+	deck: object,
+	bytes: Uint8Array,
+	warnings: readonly (CompatibilityWarningSource & { readonly scope?: string })[],
+): void {
+	const lost = warnings.filter(({ scope, severity }) => scope === 'save' && severity === 'warning');
+	if (lost.length) savedWarnings.set(bytes, { deck, warnings: lost });
+}
+
+/** The toasts for a delivered save: each code once per open deck, and none that a load showed. */
+export function takeSaveWarningToasts(bytes: Uint8Array): CompatibilityWarningToast[] {
+	const saved = savedWarnings.get(bytes);
+	if (!saved) return [];
+	savedWarnings.delete(bytes);
+	const shown = shownSaveCodes.get(saved.deck) ?? new Set<string>();
+	shownSaveCodes.set(saved.deck, shown);
+	const toasts = compatibilityWarningToasts(saved.warnings).filter(({ code }) => !shown.has(code));
+	for (const { code } of toasts) shown.add(code);
+	return toasts;
 }
 
 /** A slide's own warnings, structurally. */

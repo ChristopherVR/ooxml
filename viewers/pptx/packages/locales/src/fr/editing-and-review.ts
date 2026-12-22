@@ -303,6 +303,10 @@ export const translations = {
 		'Cette présentation contient un objet que cette visionneuse ne peut pas afficher. Il est conservé tel quel à l’enregistrement.',
 	'pptx.compatibility.groupDepthExceeded':
 		'Un groupe de formes est imbriqué plus profondément que ce que prend en charge cette visionneuse et a été aplati.',
+	'pptx.compatibility.optionalPartNotRead':
+		'Certains commentaires, notes ou variantes de thème de cette présentation sont illisibles et ne sont donc pas affichés.',
+	'pptx.compatibility.saveUnreadPartKept':
+		'Certains commentaires ou notes sont illisibles. Les nouveaux ont été enregistrés à leur place, mais les noms des nouveaux auteurs de commentaires peuvent manquer.',
 	'pptx.compatibility.saveNotesRelationshipMissing':
 		"Les notes du présentateur n'ont pas pu être liées à cette diapositive lors de l'enregistrement.",
 	'pptx.compatibility.saveNotesPartMissing':

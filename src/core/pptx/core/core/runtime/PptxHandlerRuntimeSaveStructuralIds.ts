@@ -127,6 +127,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (repair.casing > 0) {
 			this.compatibilityService.reportWarning({
 				code: 'PLACEHOLDER_TYPE_CANONICALIZED',
+				severity: 'info',
 				message: `Corrected the casing of ${repair.casing} placeholder type(s) in '${path}'.`,
 				scope: 'save',
 				slideId: path,

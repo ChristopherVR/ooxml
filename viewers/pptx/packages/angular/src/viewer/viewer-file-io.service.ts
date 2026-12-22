@@ -18,6 +18,7 @@
 
 import { inject, Injectable, signal } from '@angular/core';
 import type {
+	CompatibilityWarningToast,
 	PptxSaveAcknowledgement,
 	PptxSaveSnapshot,
 	CloudDocumentHostValues,
@@ -83,6 +84,8 @@ interface FileIOHost {
 	readonly fileName?: () => string | undefined;
 	/** A Save / Save As failed (serialising, or the host's storage rejected). */
 	readonly onSaveError?: (error: unknown) => void;
+	/** Shows what a delivered save lost. */
+	readonly onSaveNotice?: (toast: CompatibilityWarningToast) => void;
 	/**
 	 * The values a save is built from (the ones autosave watches), read when a save starts and
 	 * when it lands: an edit in between keeps the document unsaved.
@@ -270,6 +273,7 @@ export class ViewerFileIOService {
 			fileName,
 			sourceName,
 			reason,
+			notify: host.onSaveNotice,
 			download: (name, kind) => this.exportSvc.savePresentation(bytes, name, kind),
 		});
 		if (
