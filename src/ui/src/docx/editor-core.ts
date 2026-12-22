@@ -56,6 +56,7 @@ import { ImageMediaCache } from './image-media';
 import type { EditorChrome } from './editor-chrome';
 import { dispatchDocumentError, type EditorHost } from './editor-host';
 import { PartsController } from './parts-controller';
+import { writeHeaderFooter, writeNotes } from './parts-story-writes';
 import { PageController } from './page-controller';
 import { InsertController } from './insert-controller';
 import { emit } from './events';
@@ -357,6 +358,7 @@ export class EditorCore {
 				model: () => this.model,
 				canEditStories: () => this.host.canEditOutsideBody(),
 				closeStory: () => this.parts.closeOpenStory(false),
+				writes: { headerFooter: writeHeaderFooter, notes: writeNotes },
 			},
 			mediaBytes: (name) =>
 				this.collab.yjs?.media.get(name)?.bytes ?? this.inserts.media(name, this.loaded?.media),

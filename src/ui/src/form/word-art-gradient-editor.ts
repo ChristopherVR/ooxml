@@ -12,11 +12,10 @@ import {
 } from 'ooxml-core/drawingml';
 import {
 	mixHex,
-	wordArtColorRgb,
+	wordArtColors,
 	wordArtGradientFrom,
 	wordArtGradientStops,
 	wordArtSrgb,
-	wordArtTheme,
 } from 'ooxml-core/drawingml/word-art-edit';
 import { defineColorGrid, type OfficeColorPickEvent, type OfficeUiColorGrid } from '../controls';
 import { createGradientStopTrack } from './gradient-stop-track';
@@ -75,8 +74,8 @@ function themeColor(column: number, variant: ThemePaletteVariant | undefined): D
 export function createWordArtGradientEditor(doc: Document, options: WordArtGradientEditorOptions) {
 	const t = (key: WordArtEditString, values?: Record<string, string | number>) =>
 		wordArtEditText(options.locale, key, values);
-	const theme = wordArtTheme(options.theme);
-	const hexOf = (color: DrawingColor) => `#${wordArtColorRgb(color, theme).toLowerCase()}`;
+	const rgb = wordArtColors(options.theme);
+	const hexOf = (color: DrawingColor) => `#${rgb(color).toLowerCase()}`;
 	let stops: WordArtGradientStop[] = [];
 	let angle = DEFAULT_ANGLE;
 	let selected = 0;
@@ -176,7 +175,7 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 	};
 	const changed = () => {
 		render();
-		const paint = wordArtGradientFrom(stops, angle, theme);
+		const paint = wordArtGradientFrom(stops, angle, rgb);
 		if (paint) options.onChange(paint);
 	};
 	/** Puts `stop` in place of the selected one, keeping it selected when the order changes. */
@@ -204,7 +203,7 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 
 	toggle.addEventListener('change', () => {
 		if (!toggle.checked) {
-			const fill = wordArtColorRgb(stops[0]?.color ?? wordArtSrgb('26374A'), theme);
+			const fill = rgb(stops[0]?.color ?? wordArtSrgb('26374A'));
 			stops = [{ position: 0, color: wordArtSrgb(fill) }];
 			render();
 			options.onChange({ fill });
@@ -266,7 +265,7 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 		element,
 		/** Shows a style's fill, such as a gallery style just chosen. */
 		update(style: Paint): void {
-			stops = wordArtGradientStops(style);
+			({ stops } = wordArtGradientStops(style));
 			angle = style.gradient?.angle ?? DEFAULT_ANGLE;
 			toggle.checked = !!style.gradient;
 			selected = 0;

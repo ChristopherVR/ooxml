@@ -5,6 +5,7 @@ import {
 	pictureFillCounterTransform,
 } from 'ooxml-core/geometry';
 import type { DrawingFill } from 'ooxml-core/drawingml';
+import { artisticPictureNodes, cssFilterNodes } from './picture-artistic-preview';
 import { pictureEffectFilter } from './picture-effects';
 import { getCachedNativeImageSize, probeNativeImageSize } from './image-native-size';
 export interface PictureMedia {
@@ -22,6 +23,12 @@ export interface PicturePaintContext {
 }
 const NS = 'http://www.w3.org/2000/svg';
 let serial = 0;
+/**
+ * The filters a picture is painted with, for baking a look into its image. Taken from here, not from
+ * `picture-artistic-preview.ts`, so the bundle keeps both in one chunk.
+ */
+export const pictureFilterNodes = { artistic: artisticPictureNodes, css: cssFilterNodes };
+
 /** Shared SVG picture paint, clipped in source space before tile/mirror placement. */
 export function picturePaint(
 	doc: Document,

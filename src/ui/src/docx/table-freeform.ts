@@ -20,7 +20,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { EditorCore } from './editor-core';
 import { translate, type LocalizationKey } from './localization';
 import { schema } from './schema';
-import { eraseOuterBorders, type CellSide } from './table-border-commands';
+import { applyEdits, type CellSide } from './table-border-commands';
 import { paragraphIdFactory } from './table-commands';
 import { dispatchTableEdit } from './table-edit-transaction';
 import {
@@ -39,6 +39,38 @@ import {
 } from './table-freeform-hit';
 import { nodeFromResult, skeletonOf } from './table-restructure';
 import { freeformTableReason } from './table-tab-context';
+
+/**
+ * Removes outer border lines of a table, which no neighbouring cell shares (the Eraser). Works on a
+ * table with merged cells too; `row` and `column` count the cells the table shows.
+ */
+function eraseOuterBorders(
+	view: EditorView,
+	tablePos: number,
+	edges: readonly { row: number; column: number; side: CellSide }[],
+): boolean {
+	const table = view.state.doc.nodeAt(tablePos);
+	if (
+		!view.editable ||
+		table?.type.name !== 'table' ||
+		!edges.length ||
+		edges.some(({ row, column }) => !table.maybeChild(row)?.maybeChild(column))
+	)
+		return false;
+	// No rows and columns: an outer edge has no cell on its other side to change with it.
+	const ctx = {
+		tablePos,
+		rows: 0,
+		columns: 0,
+		rect: { top: 0, bottom: 0, left: 0, right: 0 },
+		cells: [],
+	};
+	return applyEdits(
+		view,
+		ctx,
+		edges.map((edge) => ({ ...edge, pen: null })),
+	);
+}
 
 export type FreeformMode = 'draw' | 'erase';
 

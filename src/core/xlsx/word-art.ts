@@ -12,7 +12,7 @@ import {
 	wordArtFillElement,
 	wordArtShadowElement,
 } from '../drawingml/word-art-write';
-import { wordArtTheme } from '../drawingml/word-art-theme';
+import { wordArtColors } from '../drawingml/word-art-theme';
 import { isOwnWordArtOutline, isOwnWordArtShadow } from '../drawingml/word-art-source';
 import { NS, buildXml, elements, first, parseXml, type XmlElement } from '../xml/index';
 import type { DrawingAnchor } from './model';
@@ -84,7 +84,7 @@ export function readWordArtShape(body: XmlElement | undefined): ShapeNode['wordA
 	const props = a(run, 'rPr');
 	const rgb = (parent: XmlElement | undefined) =>
 		wordArtRgb(a(a(parent, 'solidFill'), 'srgbClr')?.getAttribute('val'));
-	const paint = readWordArtFill(props, NS.a, wordArtTheme());
+	const paint = readWordArtFill(props, NS.a, wordArtColors());
 	const line = a(props, 'ln');
 	const outline = rgb(line);
 	const shadow = wordArtRgb(

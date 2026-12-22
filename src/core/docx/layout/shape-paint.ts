@@ -10,7 +10,7 @@ import type { ThemeCatalog } from '../theme-model';
 import type { LayoutObject } from './input';
 import type { TextBoxLayout, TextBoxLayouts } from './text-box-layout';
 import type { TextMeasurer } from './measure';
-import { resolveWordArtTheme } from '../../drawingml/word-art-gradient-paint';
+import { resolveWordArtTheme } from '../../drawingml/word-art-theme';
 import { diagramColorTheme } from '../diagram-theme';
 import { rotateDelta } from '../../geometry/element-transform';
 

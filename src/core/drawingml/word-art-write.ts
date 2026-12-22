@@ -2,7 +2,6 @@
 import { NS, first, type XmlDocument, type XmlElement } from '../xml/index';
 import type { DrawingTextWarp } from './text-model';
 import {
-	normalizeWordArtGradient,
 	readWordArtWarp,
 	WORD_ART_REFLECTION_ATTRIBUTES,
 	WORD_ART_SHADOW,
@@ -80,14 +79,14 @@ export function wordArtFillElement(
 	prefix: 'a' | 'w14',
 ): XmlElement {
 	const make = maker(doc, namespace, prefix);
-	const gradient = normalizeWordArtGradient(style.gradient);
-	const stops = wordArtGradientStops(style).map(({ position, color }) => {
+	const { angle, stops } = wordArtGradientStops(style);
+	const nodes = stops.map(({ position, color }) => {
 		const changes = color.transforms.map(({ name, value }) => make(name, { val: value }));
 		const name = color.kind === 'scheme' ? 'schemeClr' : 'srgbClr';
 		const node = make(name, { val: color.value }, ...changes);
-		return gradient ? make('gs', { pos: position }, node) : make('solidFill', {}, node);
+		return angle === undefined ? make('solidFill', {}, node) : make('gs', { pos: position }, node);
 	});
-	if (!gradient) return stops[0]!;
-	const line = make('lin', { ang: gradient.angle, scaled: '0' });
-	return make('gradFill', {}, make('gsLst', {}, ...stops), line);
+	if (angle === undefined) return nodes[0]!;
+	const line = make('lin', { ang: angle, scaled: '0' });
+	return make('gradFill', {}, make('gsLst', {}, ...nodes), line);
 }

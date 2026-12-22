@@ -12,9 +12,15 @@ import { findStories } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { editableTargets, locatePicture, type PictureTarget } from './picture-image-edit';
-import { writeHeaderFooter, writeNotes } from './parts-story-writes';
+import type { writeHeaderFooter, writeNotes } from './parts-story-writes';
 import { pictureOf } from './picture-format-commands';
 import { textBoxStoryAttrs } from './text-box-story-open';
+
+/** How a story is stored. The editor has these loaded, so it hands them in. */
+export interface StoryWrites {
+	headerFooter: typeof writeHeaderFooter;
+	notes: typeof writeNotes;
+}
 
 export interface StoryPictures {
 	/** The pictures that can change, each its own object. */
@@ -59,6 +65,7 @@ export function collectStoryPictures(
 	state: EditorState,
 	model: DocumentModel,
 	canEditStories: boolean,
+	writes: StoryWrites,
 ): StoryPictures {
 	const all = textBoxes(state.doc).filter(({ blocks }) => storyPictures(blocks).length);
 	const allowed = new Set(editableTargets(state, all).map(({ pos }) => pos));
@@ -92,7 +99,7 @@ export function collectStoryPictures(
 				if (blocks === story.blocks) continue;
 				if ('id' in story) notes[story.kind].set(story.id, blocks);
 				else
-					written = writeHeaderFooter(
+					written = writes.headerFooter(
 						tr,
 						written,
 						story.kind === 'header' ? 'headers' : 'footers',
@@ -102,7 +109,7 @@ export function collectStoryPictures(
 					);
 			}
 			for (const kind of ['footnote', 'endnote'] as const)
-				if (notes[kind].size) written = writeNotes(tr, written, kind, notes[kind]);
+				if (notes[kind].size) written = writes.notes(tr, written, kind, notes[kind]);
 			return true;
 		},
 	};

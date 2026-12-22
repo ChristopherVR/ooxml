@@ -5,7 +5,7 @@ import { trackChangesPluginKey } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { TEXT_BOX_EDITOR_CLASS, type TextBoxStoryHost } from './text-box-story';
+import type { TextBoxStoryHost } from './text-box-story';
 
 const linesOf = (blocks: readonly Block[]): string[] =>
 	blocks.flatMap((block) =>
@@ -35,9 +35,9 @@ function positionOf(state: EditorState, node: ProseMirrorNode, pos: number): num
 }
 
 /** The editor's frame over the box, inset and anchored as the box's own text is. */
-function frameOver(content: TextBoxContent): HTMLElement {
+function frameOver(content: TextBoxContent, className: string): HTMLElement {
 	const frame = document.createElement('div');
-	frame.className = `dve-text-box-content ${TEXT_BOX_EDITOR_CLASS}`;
+	frame.className = `dve-text-box-content ${className}`;
 	const inset = (emu: number | undefined, usual: number) => `${(emu ?? usual) / 9525}px`;
 	frame.style.padding = [
 		inset(content.insetTopEmu, 45720),
@@ -56,6 +56,8 @@ export interface OpenedTextBox {
 	pos: number;
 	content: TextBoxContent;
 	drawn: HTMLElement;
+	/** The class that marks the editor for the double-click listener. */
+	className: string;
 }
 
 export function openTextBoxStory(
@@ -67,7 +69,7 @@ export function openTextBoxStory(
 	const print = host.printActive();
 	const page = Number(drawn.closest<HTMLElement>('.dve-print-page')?.dataset.pageIndex);
 	if (print) host.holdLayout(true, Number.isFinite(page) ? page : undefined);
-	const frame = frameOver(content);
+	const frame = frameOver(content, box.className);
 	// The page's and the document's own pointer gestures stop at the editor.
 	for (const type of ['pointerdown', 'mousedown', 'click'])
 		frame.addEventListener(type, (inner) => inner.stopPropagation());

@@ -8,8 +8,8 @@ import {
 	type PictureLayerSettings,
 } from 'ooxml-core/drawingml/picture-look';
 import { openRaster, type OpenPicture } from './form/picture-compression';
-import { artisticPictureNodes, cssFilterNodes } from './picture-artistic-preview';
 import { correctionFilterTokens, sharpenFilterMarkup } from './picture-correction-filters';
+import { pictureFilterNodes } from './picture-paint';
 import { rasterSegmentationSample, removeRasterBackground } from './picture-raster';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -32,7 +32,7 @@ function lookFilters(doc: Document, settings: PictureLayerSettings): SVGElement[
 		...(temperature !== undefined && { colorTemperature: { colorTemp: temperature } }),
 		...(saturation !== undefined && { colorSaturation: { sat: saturation * 100000 } }),
 	}).join(' ');
-	const corrections = (css && cssFilterNodes(doc, css)) || [];
+	const corrections = (css && pictureFilterNodes.css(doc, css)) || [];
 	if (sharpen > 0) {
 		const holder = doc.createElementNS(NS, 'svg');
 		holder.innerHTML = sharpenFilterMarkup(sharpen * 100000);
@@ -40,7 +40,7 @@ function lookFilters(doc: Document, settings: PictureLayerSettings): SVGElement[
 	}
 	const effect =
 		artistic &&
-		artisticPictureNodes(doc, artistic.name, artistic.radius ?? DEFAULT_ARTISTIC_RADIUS);
+		pictureFilterNodes.artistic(doc, artistic.name, artistic.radius ?? DEFAULT_ARTISTIC_RADIUS);
 	if (artistic && !effect) throw new Error('This artistic effect cannot be drawn');
 	return [corrections, effect ?? []].filter((nodes) => nodes.length > 0);
 }

@@ -10,7 +10,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { PartsController } from './parts-controller';
 import { selectedFloat, shapeSpecOf } from './print-float-locate';
 
-export const TEXT_BOX_EDITOR_CLASS = 'dve-text-box-editor';
+const TEXT_BOX_EDITOR_CLASS = 'dve-text-box-editor';
 
 /**
  * The blocks of a text box that is edited in place, or undefined: a plain box has its own dialog
@@ -93,7 +93,13 @@ export function attachTextBoxStories(host: TextBoxStoryHost): () => void {
 				const now = view.isDestroyed ? undefined : view.state.selection;
 				if (controller.signal.aborted || !drawn.isConnected) return;
 				if (now instanceof NodeSelection && now.node === node)
-					openTextBoxStory(host, view, { node, pos: now.from, content, drawn });
+					openTextBoxStory(host, view, {
+						node,
+						pos: now.from,
+						content,
+						drawn,
+						className: TEXT_BOX_EDITOR_CLASS,
+					});
 			},
 			() => undefined,
 		);

@@ -71,6 +71,7 @@ import { loadWordAddInSelection } from './add-in-selection-loader';
 import { insertTextBox, selectedTextBox, updateTextBox } from './text-box-commands';
 import { focusView } from './focus-view';
 import type { PictureChangeHost } from './picture-change';
+import type { PictureCompressHost } from './picture-compress';
 import type { PictureLookHost } from './picture-look';
 import { pictureCopyPlugin } from './picture-copy';
 import { lazyDialog } from './lazy-dialog';
@@ -127,12 +128,7 @@ export interface InsertControllerHost {
 	/** The bytes of a media part of the document, in this session or loaded (Compress Pictures). */
 	mediaBytes?(partName: string): Uint8Array | undefined;
 	/** The whole document, for a command that also reaches headers, footers, notes and text boxes. */
-	stories?: {
-		view(): EditorView | undefined;
-		model(): DocumentModel;
-		canEditStories(): boolean;
-		closeStory(): void;
-	};
+	stories?: NonNullable<PictureCompressHost['document']>;
 }
 
 /** Picture, link, character style and hidden-text commands shared by every editor instance. */

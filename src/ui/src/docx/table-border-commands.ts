@@ -136,7 +136,7 @@ const current = (ctx: TableBorderContext, state: EditorState, row: number, colum
 };
 
 /** Writes each edit to its cell and to the neighbour that shares the edge. */
-function applyEdits(
+export function applyEdits(
 	view: EditorView,
 	ctx: TableBorderContext,
 	edits: Edit[],
@@ -258,38 +258,6 @@ export function paintCellBorder(
 		cells: [],
 	};
 	return applyEdits(view, ctx, [{ row, column, side, pen }]);
-}
-
-/**
- * Removes outer border lines of a table, which no neighbouring cell shares (the Eraser). Works on a
- * table with merged cells too; `row` and `column` count the cells the table shows.
- */
-export function eraseOuterBorders(
-	view: EditorView,
-	tablePos: number,
-	edges: readonly { row: number; column: number; side: CellSide }[],
-): boolean {
-	const table = view.state.doc.nodeAt(tablePos);
-	if (
-		!view.editable ||
-		table?.type.name !== 'table' ||
-		!edges.length ||
-		edges.some(({ row, column }) => !table.maybeChild(row)?.maybeChild(column))
-	)
-		return false;
-	// No rows and columns: an outer edge has no cell on its other side to change with it.
-	const ctx = {
-		tablePos,
-		rows: 0,
-		columns: 0,
-		rect: { top: 0, bottom: 0, left: 0, right: 0 },
-		cells: [],
-	};
-	return applyEdits(
-		view,
-		ctx,
-		edges.map((edge) => ({ ...edge, pen: null })),
-	);
 }
 
 export interface CellBorderSettings {

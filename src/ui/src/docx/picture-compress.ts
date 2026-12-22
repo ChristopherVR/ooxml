@@ -27,6 +27,7 @@ import {
 	collectStoryPictures,
 	picturesOutsideText,
 	type StoryPictures,
+	type StoryWrites,
 } from './picture-compress-stories';
 import { isPictureNode, pictureOf, selectedPicturePos } from './picture-format-commands';
 import {
@@ -57,6 +58,7 @@ export interface PictureCompressHost {
 		view(): EditorView | undefined;
 		model(): DocumentModel;
 		canEditStories(): boolean;
+		writes: StoryWrites;
 		/** Ends the editing of a header, footer, note or text box, whose text the run may rewrite. */
 		closeStory(): void;
 	};
@@ -152,7 +154,12 @@ export function outsidePictures(
 ): (StoryPictures & { compress: InlineImage[]; unsuitable: number }) | undefined {
 	const whole = host.document;
 	if (onlyThisPicture || !whole || whole.view() !== view) return undefined;
-	const found = collectStoryPictures(view.state, whole.model(), whole.canEditStories());
+	const found = collectStoryPictures(
+		view.state,
+		whole.model(),
+		whole.canEditStories(),
+		whole.writes,
+	);
 	const compress = found.images.filter(isCompressible);
 	return { ...found, compress, unsuitable: found.images.length - compress.length };
 }

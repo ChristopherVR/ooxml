@@ -37,12 +37,8 @@ function colorKind(name: string): DrawingColor['kind'] | undefined {
 	}
 }
 
-function colorValue(kind: DrawingColor['kind'], element: XmlElement): string {
-	const attribute = (name: string) => element.getAttribute(name) ?? '';
-	if (kind === 'scrgb') return `${attribute('r')},${attribute('g')},${attribute('b')}`;
-	if (kind === 'hsl') return `${attribute('hue')},${attribute('sat')},${attribute('lum')}`;
-	return attribute('val');
-}
+type ColorAttribute = (element: XmlElement, name: string) => string | null | undefined;
+const plainAttribute: ColorAttribute = (element, name) => element.getAttribute(name);
 
 /** Reads the colour element held directly by `container` (`a:solidFill`, `dgm:fillClrLst` item...). */
 export function parseDrawingColorIn(container: XmlElement | undefined): DrawingColor | undefined {
@@ -55,16 +51,24 @@ export function parseDrawingColorIn(container: XmlElement | undefined): DrawingC
 	return undefined;
 }
 
-/** Reads one colour element (`a:srgbClr`, `a:schemeClr`, ...) and its transform children. */
-export function parseDrawingColor(element: XmlElement): DrawingColor | undefined {
+/**
+ * Reads one colour element (`a:srgbClr`, `a:schemeClr`, ...) and its transform children.
+ * `attribute` reads the attributes of another vocabulary (Word 2010 qualifies its own).
+ */
+export function parseDrawingColor(
+	element: XmlElement,
+	attribute: ColorAttribute = plainAttribute,
+): DrawingColor | undefined {
 	const kind = colorKind(element.localName);
 	if (!kind) return undefined;
+	const names =
+		kind === 'scrgb' ? ['r', 'g', 'b'] : kind === 'hsl' ? ['hue', 'sat', 'lum'] : ['val'];
 	const color: DrawingColor = {
 		kind,
-		value: colorValue(kind, element),
+		value: names.map((name) => attribute(element, name) ?? '').join(','),
 		transforms: elements(element).map((child) => ({
 			name: child.localName,
-			value: child.getAttribute('val') ?? '',
+			value: attribute(child, 'val') ?? '',
 		})),
 	};
 	const fallback = kind === 'system' ? element.getAttribute('lastClr') : null;
