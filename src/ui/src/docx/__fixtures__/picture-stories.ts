@@ -14,7 +14,8 @@ export function setUpEditors(): void {
 	registerDocxEditor();
 	beforeAll(() => {
 		vi.stubGlobal('ClipboardEvent', globalThis.ClipboardEvent ?? class extends Event {});
-		Object.assign(document, { execCommand: () => false });
+		// Defined, not assigned: another file of the worker can have left a read-only one.
+		Object.defineProperty(document, 'execCommand', { configurable: true, value: () => false });
 		return () => {
 			vi.unstubAllGlobals();
 			delete (document as unknown as { execCommand?: unknown }).execCommand;
