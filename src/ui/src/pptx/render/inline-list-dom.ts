@@ -1,20 +1,26 @@
 import { withInlineListDecorationDefaults } from './inline-list-decoration';
 import { bindInlineListParagraph, bindInlineListRun, inlineListSession } from './inline-list-seed';
 import type { InlineListParagraph, InlineListRun, InlineListSeed } from './inline-list-types';
+import { EMPTY_RUN_ATTRIBUTE } from './inline-text-extract';
 import { applyInlineRunStyle } from './inline-text-seed';
 import { fillEditorSmallCaps } from './small-caps-editor';
 
 const initialized = new WeakSet<HTMLElement>();
 
 /**
- * Whether an empty run is drawn as a line break, to give a paragraph without text its line. Next to
- * text the break would show as a line of its own, and the text on screen would not match the runs.
+ * Whether an empty run is drawn as a line break, to give an empty paragraph or the empty last line
+ * of one its height. Next to text the break would show as a line of its own.
  */
 export function isInlineListPlaceholder(
 	paragraph: InlineListParagraph,
 	run: InlineListRun,
 ): boolean {
-	return run === paragraph.runs[0] && paragraph.runs.every(({ text }) => text === '');
+	const { runs } = paragraph;
+	const index = runs.indexOf(run);
+	return (
+		runs.slice(index).every(({ text }) => text === '') &&
+		(index === 0 || runs[index - 1]!.text.endsWith('\n'))
+	);
 }
 
 /**
@@ -45,7 +51,12 @@ export function initializeInlineListDom(root: HTMLElement, seed: InlineListSeed)
 				style: withInlineListDecorationDefaults(source.style, textStyle),
 			};
 			const font = applyInlineRunStyle(span, projected, textStyle);
-			if (run.isLineBreak || isInlineListPlaceholder(paragraph, run)) {
+			const isPlaceholder = isInlineListPlaceholder(paragraph, run);
+			if (isPlaceholder && run !== paragraph.runs[0]) {
+				// The break before it is the paragraph's text; this one is not.
+				span.setAttribute(EMPTY_RUN_ATTRIBUTE, '');
+			}
+			if (run.isLineBreak || isPlaceholder) {
 				span.append(root.ownerDocument.createElement('br'));
 			} else if (projected.style?.textCaps === 'small' && !run.text.includes('\n')) {
 				// Small caps: drawn as view mode does and re-split as it is typed into.

@@ -4,7 +4,7 @@ import { isBulletMarkerSegment } from './bullet-toggle';
 import { readInlineListSnapshot } from './inline-list-snapshot';
 import type { InlineListSeed, InlineTextEditSnapshot } from './inline-list-types';
 import type { InlineTextSelection } from './inline-selection-utils';
-import { readEditableText } from './inline-text-extract';
+import { isHeldEmptyRun, readEditableText } from './inline-text-extract';
 import { isParagraphSeparatorSegment } from './text-segment-paragraph-break';
 
 export type InlineListSelectionResult =
@@ -209,6 +209,10 @@ export function restoreInlineListBodySelection(
 					node.hasAttribute('data-pptx-bullet-marker') ||
 					node.tagName === 'RT'
 				) {
+					return;
+				}
+				if (isHeldEmptyRun(node)) {
+					found = blockOffset === 0 ? { node, offset: 0 } : undefined;
 					return;
 				}
 				if (node.tagName === 'BR') {

@@ -158,6 +158,35 @@ describe('a paragraph format of the whole box in an open editor', () => {
 	});
 });
 
+describe('an Undo of the format under text typed since', () => {
+	it('keeps the typed text and drops the undone indents', () => {
+		const levels = [{ marginLeft: 10 }, { marginLeft: 50 }];
+		const element = box([{}, {}], { paragraphIndents: levels });
+		const observer = createInlineListModelObserver(element);
+		const surface = open(element);
+		const indents = [{ marginLeft: 30 }, { marginLeft: 70 }];
+		const patch = { paragraphIndents: indents } as Partial<PptxElement>;
+		const draft = formattedDraft(read().snapshot, patch);
+		controller!.format(draft);
+		observer.expect(draft);
+		expect(observer.check({ ...element, ...patch } as Box, read()).kind).toBe('current');
+		pressEnter(surface, 0, 'New');
+
+		const undone = observer.check(element, read());
+		const { snapshot } = undone as { snapshot: InlineTextEditSnapshot };
+		expect(undone.kind).toBe('format');
+		expect(controller!.format(snapshot).kind).toBe('supported');
+		// The bindings that hear of every format must not take this one for a change to come.
+		observer.expect(snapshot);
+		const after = read();
+		expect(observer.check(element, after)).toEqual({ kind: 'current' });
+		expect(after.snapshot.text).toBe('Text 1\nNew\nText 2');
+		expect(after.paragraphs.map(({ marginLeftPx }) => marginLeftPx)).toEqual([10, 10, 50]);
+		const commit = buildInlineTextCommitPatch(element, after.snapshot.text, after.snapshot);
+		expect((commit as Box).paragraphIndents).toEqual([levels[0], levels[0], levels[1]]);
+	});
+});
+
 describe('the list of indents after Enter', () => {
 	const levels = [{ marginLeft: 10 }, { marginLeft: 50 }, { marginLeft: 10 }];
 	const moved = [levels[0], levels[0], levels[1], levels[2]];
@@ -210,6 +239,22 @@ describe('an empty run', () => {
 		expect(controller!.readSelection().kind).toBe('supported');
 		const next = format(element, { italic: true });
 		expect(next.textSegments![0]!.style.italic).toBe(true);
+	});
+
+	it('holds the empty last line of a paragraph, and is no text of it', () => {
+		const element = box([{}, {}], { paragraphIndents: [{ marginLeft: 10 }, {}] });
+		const soft: TextSegment = { text: '\n', style: {}, isLineBreak: true };
+		element.textSegments!.splice(1, 0, soft, { text: '', style: {} });
+		const surface = open(element);
+		expect(surface.firstElementChild!.querySelectorAll('br')).toHaveLength(2);
+		expect(read().snapshot.text).toBe('Text 1\n\nText 2');
+		const held = surface.querySelector('[data-pptx-empty-run]')!;
+		window.getSelection()!.setBaseAndExtent(held, 0, held, 0);
+		expect(controller!.readSelection()).toMatchObject({ bodyRange: { start: 7, end: 7 } });
+		format(element, { align: 'center' });
+		expect(window.getSelection()!.anchorNode).toBe(held);
+		selectAll(surface);
+		expect(format(element, { italic: true }).textSegments![0]!.style.italic).toBe(true);
 	});
 
 	it('holds the line of a paragraph without text, once', () => {

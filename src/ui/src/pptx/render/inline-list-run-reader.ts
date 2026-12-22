@@ -3,7 +3,7 @@ import type { TextSegment, TextStyle } from 'ooxml-core/pptx';
 import { inlineListStyleDelta } from './inline-list-run-style';
 import { inlineListDescendants } from './inline-list-seed';
 import { SMALL_CAPS_RUN_ATTRIBUTE } from './small-caps-editor';
-import { readEditableText } from './inline-text-extract';
+import { isHeldEmptyRun, readEditableText } from './inline-text-extract';
 import type { InlineListSession } from './inline-list-types';
 
 function bodyOnly(segment: TextSegment): TextSegment {
@@ -93,6 +93,11 @@ export function readInlineListRuns(
 		}
 		if (source) {
 			unchanged = false;
+		}
+		if (isHeldEmptyRun(node)) {
+			unchanged = false;
+			push({ text: '', style }, node);
+			return;
 		}
 		if (node.hasAttribute(SMALL_CAPS_RUN_ATTRIBUTE)) {
 			// A small-caps run's parts (`small-caps-dom`) are how it is drawn: one run of its text.

@@ -12,6 +12,8 @@ export interface InlineTextEditSnapshot {
 	paragraphIndents?: ParagraphIndent[] | undefined;
 	/** For a format only: the body style it gives, whose paragraph properties the editor shows. */
 	textStyle?: TextStyle | undefined;
+	/** For a format only: it draws what the model already holds, under text typed since. */
+	isModelFormat?: true;
 }
 
 export interface InlineListRun {

@@ -1,5 +1,6 @@
 import type { InlineListRun, ParagraphRun } from 'ooxml-ui/pptx';
 import {
+	EMPTY_RUN_ATTRIBUTE,
 	segmentStyleToCss,
 	resolveAutoFitFontScale,
 	withInlineListDecorationDefaults,
@@ -12,13 +13,14 @@ import React from 'react';
 import { renderParagraphRun } from './text-segment-render';
 import type { RunRenderContext } from './text-segment-render';
 
-/** Add session tokens to the existing rich run renderer, without another style engine. A placeholder run holds its line. */
+/** Add session tokens to the existing rich run renderer, without another style engine. A placeholder run holds the line
+ * of an empty paragraph, or the empty last line of one. */
 export function renderSeededListRun(
 	seed: InlineListRun,
 	runs: readonly ParagraphRun[],
 	segments: readonly TextSegment[],
 	context: RunRenderContext,
-	isPlaceholder: boolean,
+	placeholder: 'paragraph' | 'line' | undefined,
 ): React.ReactNode {
 	const sourceRun = runs.find((candidate) => candidate.segmentIndex === seed.segmentIndex);
 	const segment = sourceRun ? segments[seed.segmentIndex] : { text: seed.text, style: seed.style };
@@ -44,6 +46,7 @@ export function renderSeededListRun(
 	}
 	return React.cloneElement(rendered, {
 		'data-pptx-list-run': seed.token,
-		...(isPlaceholder ? { children: <br /> } : {}),
+		...(placeholder === 'line' ? { [EMPTY_RUN_ATTRIBUTE]: '' } : {}),
+		...(placeholder ? { children: <br /> } : {}),
 	} as React.HTMLAttributes<HTMLElement>);
 }

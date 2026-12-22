@@ -25,6 +25,18 @@ function hasOnlyCaretPlaceholder(element: HTMLElement): boolean {
 	return content[0].tagName === 'BR' || hasOnlyCaretPlaceholder(content[0]);
 }
 
+/** On an empty run that gets a BR solely so the caret can enter its line. */
+export const EMPTY_RUN_ATTRIBUTE = 'data-pptx-empty-run';
+
+/** Whether `node` is such a run. Its BR is not authored text and disappears on type. */
+export function isHeldEmptyRun(node: Element): boolean {
+	return (
+		node.hasAttribute(EMPTY_RUN_ATTRIBUTE) &&
+		node.childNodes.length === 1 &&
+		node.firstChild?.nodeName === 'BR'
+	);
+}
+
 export function readEditableText(root: Node): string {
 	let out = '';
 	const walk = (node: Node): void => {
@@ -53,13 +65,7 @@ export function readEditableText(root: Node): string {
 			if (isAnnotatedParagraph && hasOnlyCaretPlaceholder(child)) {
 				continue;
 			}
-			// Vanilla gives the final empty run of a list paragraph a BR solely so
-			// the caret can enter it. It is not authored text and disappears on type.
-			if (
-				child.hasAttribute('data-pptx-empty-run') &&
-				child.childNodes.length === 1 &&
-				child.firstChild?.nodeName === 'BR'
-			) {
+			if (isHeldEmptyRun(child)) {
 				continue;
 			}
 			if (child.tagName === 'BR') {

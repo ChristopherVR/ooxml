@@ -16,6 +16,7 @@ import type {
 	InlineListSeed,
 	InlineTextEditSnapshot,
 } from './inline-list-types';
+import { isHeldEmptyRun } from './inline-text-extract';
 import { isParagraphSeparatorSegment } from './text-segment-paragraph-break';
 import { resolveAutoFitFontScale } from './text-style-helpers';
 import { splitParagraphUpdate } from './text-style-scope';
@@ -174,7 +175,11 @@ export function reconcileInlineListFormatting(
 			if (!(node instanceof HTMLElement)) {
 				return;
 			}
-			if (node.hasAttribute('data-pptx-bullet-marker') || node.tagName === 'RT') {
+			if (
+				node.hasAttribute('data-pptx-bullet-marker') ||
+				node.tagName === 'RT' ||
+				isHeldEmptyRun(node)
+			) {
 				return;
 			}
 			if (node.tagName === 'BR') {

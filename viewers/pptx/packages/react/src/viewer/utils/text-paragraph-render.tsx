@@ -163,7 +163,11 @@ function renderParagraph(
 					runs,
 					segments,
 					runCtx,
-					isInlineListPlaceholder(listParagraph, run),
+					isInlineListPlaceholder(listParagraph, run)
+						? run === listParagraph.runs[0]
+							? 'paragraph'
+							: 'line'
+						: undefined,
 				),
 			)
 		: runs.map((run, i) =>

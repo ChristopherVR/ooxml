@@ -622,3 +622,23 @@ describe('angular list editor', () => {
 		}
 	});
 });
+
+it('goes on with the edit after an Undo that was drawn under typed text', () => {
+	const mounted = mountedEditor();
+	const cancel = vi.spyOn(mounted.component.textCancel, 'emit');
+	try {
+		const walker = document.createTreeWalker(mounted.root, NodeFilter.SHOW_TEXT);
+		(walker.nextNode() as Text).data = 'Original typed';
+		const { controller } = mounted.sessions.mock.lastCall![0];
+		const read = controller.read();
+		if (read.kind !== 'supported') {
+			throw new Error(read.reason);
+		}
+		const { elementId, text, textSegments } = read.snapshot;
+		controller.format({ elementId, text, textSegments, isModelFormat: true });
+		mounted.component.ngOnChanges();
+		expect(cancel).not.toHaveBeenCalled();
+	} finally {
+		mounted.cleanup();
+	}
+});

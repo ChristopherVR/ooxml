@@ -155,7 +155,7 @@ export class InlineListEditorComponent implements AfterViewInit, OnChanges, OnDe
 				// that is not somebody else's change, which would end the edit.
 				format: (snapshot) => {
 					const result = controller.format(snapshot);
-					if (result.kind === 'supported') {
+					if (result.kind === 'supported' && !snapshot.isModelFormat) {
 						this.modelBody = inlineListBodyText(snapshot.textSegments);
 					}
 					return result;

@@ -2,6 +2,7 @@ import type { PptxElement, PptxTextProperties } from 'ooxml-core/pptx';
 import { hasTextProperties } from 'ooxml-core/pptx';
 
 import { inlineListBodyText } from './inline-list-body';
+import { elementWithDraft } from './inline-list-draft';
 import type { InlineListReadResult, InlineTextEditSnapshot } from './inline-list-types';
 import { splitParagraphUpdate } from './text-style-scope';
 
@@ -34,7 +35,8 @@ export function createInlineListModelObserver(element: PptxElement) {
 	return {
 		/** Call after supported explicit DOM formatting and before its model transaction. */
 		expect(snapshot: InlineTextEditSnapshot): void {
-			if (snapshot.elementId === element.id && snapshot.textSegments) {
+			// A format of the model's own is not about to change it.
+			if (snapshot.elementId === element.id && snapshot.textSegments && !snapshot.isModelFormat) {
 				body = snapshot.text;
 				segments = JSON.stringify(snapshot.textSegments);
 				expected = bodyKeyOf({
@@ -55,21 +57,38 @@ export function createInlineListModelObserver(element: PptxElement) {
 			const nextSegments = JSON.stringify(next.textSegments);
 			const nextKey = bodyKeyOf(next);
 			const restyled = nextKey !== bodyKeyOf(model) && nextKey !== expected;
-			const isShown = read.kind === 'supported' && read.snapshot.text === nextBody;
+			const typed = read.kind === 'supported' ? read.snapshot : undefined;
 			// A format on the whole box writes its text style too. With the runs as expected there is
 			// nothing to draw, and typing since then is not a reason to end the edit. A paragraph
-			// format that came or went without the editor (Undo) is drawn when its text is the model's.
-			if (body === nextBody && segments === nextSegments && !(restyled && isShown)) {
-				if (!restyled) {
-					model = next;
+			// format that came or went without the editor (Undo) is drawn under what was typed.
+			if (body === nextBody && segments === nextSegments) {
+				if (restyled && !typed?.textSegments) {
+					return { kind: 'current' };
 				}
-				return { kind: 'current' };
+				model = next;
+				if (!restyled || !typed) {
+					return { kind: 'current' };
+				}
+				expected = nextKey;
+				const { elementId, text, textSegments } = typed;
+				const draft = elementWithDraft(next, { elementId, text, textSegments });
+				return {
+					kind: 'format',
+					snapshot: {
+						elementId,
+						text,
+						textSegments,
+						textStyle: next.textStyle,
+						paragraphIndents: draft.paragraphIndents,
+						isModelFormat: true,
+					},
+				};
 			}
 			body = nextBody;
 			segments = nextSegments;
 			model = next;
 			expected = nextKey;
-			if (!isShown || !next.textSegments) {
+			if (typed?.text !== nextBody || !next.textSegments) {
 				return { kind: 'retire' };
 			}
 			return {
