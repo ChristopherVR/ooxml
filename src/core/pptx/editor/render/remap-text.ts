@@ -73,6 +73,26 @@ function copySegmentMetadata(from: TextSegment | undefined, to: TextSegment): Te
 	return to;
 }
 
+/** `segments`, a paragraph, with the level and format of the paragraph `head` opens. */
+function withParagraphFormat(
+	segments: TextSegment[],
+	head: TextSegment | undefined,
+): TextSegment[] {
+	const [first, ...rest] = segments;
+	if (!first || !head) {
+		return segments;
+	}
+	const { paragraphLevel, paragraphProperties } = head;
+	return [
+		{
+			...first,
+			...(paragraphLevel === undefined ? {} : { paragraphLevel }),
+			...(paragraphProperties === undefined ? {} : { paragraphProperties }),
+		},
+		...rest,
+	];
+}
+
 /**
  * Strategy:
  * 1. Split both original segments and new text into paragraphs by "\n".
@@ -245,6 +265,8 @@ export function remapTextToSegments(
 	const output: TextSegment[] = [];
 	const lastOrigPara = originalParagraphs[originalParagraphs.length - 1]?.segments;
 	let precedingParagraph: TextSegment[] | undefined;
+	// Opens the paragraph the preceding line is in, and carries that paragraph's format.
+	let paragraphHead: TextSegment | undefined;
 
 	for (let pi = 0; pi < newParagraphTexts.length; pi++) {
 		const softBreak = softBreakBetween(paragraphSources, pi, originalParagraphs);
@@ -271,33 +293,22 @@ export function remapTextToSegments(
 				remapEmptyParagraph(at(newParagraphTexts, pi), origPara, originalParagraph.terminator)) ??
 				remapParagraph(at(newParagraphTexts, pi), origPara, originalParagraph !== undefined),
 		);
-		// New items follow their local list, without inheriting paragraph spacing
-		// or end-run properties reserved for an aligned original paragraph.
+		// A new paragraph follows the list and takes the format of the one it was opened from, as with
+		// Enter in PowerPoint. The end-run properties stay with their aligned original paragraph.
 		if (!originalParagraph && precedingParagraph) {
-			paraSegments = continueListParagraph(paraSegments, precedingParagraph);
-			const donor = precedingParagraph[0];
-			if (
-				(donor?.paragraphProperties as { alignment?: unknown } | undefined)?.alignment !==
-					undefined &&
-				paraSegments[0]
-			) {
-				paraSegments = [
-					{
-						...paraSegments[0],
-						paragraphLevel: donor.paragraphLevel,
-						paragraphProperties: donor.paragraphProperties,
-					},
-					...paraSegments.slice(1),
-				];
-			}
-		} else if (!originalParagraph && pi === 0 && paraSegments[0]) {
-			const firstOriginal = originalParagraphs[0]?.segments[0];
-			if (firstOriginal?.paragraphLevel !== undefined) {
-				paraSegments = [{ ...paraSegments[0], paragraphLevel: firstOriginal.paragraphLevel }];
-			}
+			paraSegments = withParagraphFormat(
+				continueListParagraph(paraSegments, precedingParagraph),
+				paragraphHead,
+			);
+		} else if (!originalParagraph && pi === 0) {
+			const opened = originalParagraphs[0];
+			paraSegments = withParagraphFormat(paraSegments, opened?.segments[0] ?? opened?.terminator);
 		}
 		output.push(...paraSegments);
 		precedingParagraph = paraSegments;
+		if (!softBreak) {
+			paragraphHead = paraSegments[0];
+		}
 	}
 
 	if (paragraphSources.some((source, index) => source !== undefined && source !== index)) {

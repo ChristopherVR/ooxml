@@ -381,7 +381,7 @@ describe('remapTextToSegments', () => {
 			{ char: '◆', fontFamily: 'Arial', color: '#D14A24', sizePercent: 75 },
 			{ imageRelId: 'rIdBullet', imageDataUrl: 'data:image/png;base64,AQ==' },
 		])(
-			'continues the preceding bullet definition and level without paragraph metadata (%j)',
+			'continues the preceding bullet definition, level and paragraph format (%j)',
 			(bulletInfo) => {
 				const source: TextSegment[] = [
 					{
@@ -402,7 +402,7 @@ describe('remapTextToSegments', () => {
 				for (const index of [1, 2]) {
 					expect(result[index][0].bulletInfo).toStrictEqual(bulletInfo);
 					expect(result[index][0].paragraphLevel).toBe(2);
-					expect(result[index][0].paragraphProperties).toBeUndefined();
+					expect(result[index][0].paragraphProperties).toEqual({ paragraphSpacingAfter: 12 });
 					expect(result[index][0].endParaRunProperties).toBeUndefined();
 					expect(result[index][0].paragraphInsertionStyle).toBeUndefined();
 				}
@@ -685,7 +685,8 @@ describe('remapTextToSegments', () => {
 			expect(result.map((item) => item.text)).toStrictEqual(edited);
 			expect(result[0]).toStrictEqual(source[0]);
 			expect(result[1].paragraphProperties).toStrictEqual(source[1].paragraphProperties);
-			expect(result.at(-1)?.paragraphProperties).toBeUndefined();
+			// Not aligned with any of them, so it carries on from the paragraph above.
+			expect(result.at(-1)?.paragraphProperties).toEqual({ paragraphSpacingAfter: 100 });
 		});
 
 		const paragraph = (text: string, index: number): TextSegment =>
@@ -717,7 +718,7 @@ describe('remapTextToSegments', () => {
 			return paragraphs;
 		};
 
-		it('keeps an unchanged suffix after a middle insertion without donating its paragraph metadata', () => {
+		it('keeps an unchanged suffix after a middle insertion, which takes the format above it', () => {
 			const first = paragraph('First', 0),
 				last = paragraph('Last', 1);
 			const result = group(
@@ -725,7 +726,7 @@ describe('remapTextToSegments', () => {
 			);
 			expect(result[0][0]).toStrictEqual(first);
 			expect(result[2][0]).toStrictEqual(last);
-			expect(result[1][0].paragraphProperties).toBeUndefined();
+			expect(result[1][0].paragraphProperties).toEqual(first.paragraphProperties);
 			expect(result[1][0].endParaRunProperties).toBeUndefined();
 			expect(result[1][0].paragraphLevel).toBe(0);
 			expect(result[1][0].bulletInfo).toStrictEqual(first.bulletInfo);
@@ -781,14 +782,14 @@ describe('remapTextToSegments', () => {
 			expect(result[2]).toStrictEqual([marker, body]);
 		});
 
-		it('keeps no-op and append-only noninheritance controls', () => {
+		it('keeps a no-op, and gives an appended paragraph the format of the last one', () => {
 			const first = paragraph('First', 0),
 				last = paragraph('Last', 1);
 			const source = [first, breakSeg(first.style), last];
 			expect(remapTextToSegments('First\nLast', source, {})).toStrictEqual(source);
 			const appended = group(remapTextToSegments('First\nLast\nAppended', source, {}));
 			expect(appended[1][0]).toStrictEqual(last);
-			expect(appended[2][0].paragraphProperties).toBeUndefined();
+			expect(appended[2][0].paragraphProperties).toEqual(last.paragraphProperties);
 			expect(appended[2][0].endParaRunProperties).toBeUndefined();
 		});
 
@@ -831,7 +832,7 @@ describe('remapTextToSegments', () => {
 			expect(result[4][0]).toStrictEqual(marker);
 			for (const inserted of result.slice(1, 4)) {
 				expect(inserted[0].paragraphLevel).toBe(0);
-				expect(inserted[0].paragraphProperties).toBeUndefined();
+				expect(inserted[0].paragraphProperties).toEqual(source[0].paragraphProperties);
 				expect(inserted[0].bulletInfo).toStrictEqual(source[0].bulletInfo);
 			}
 		});
@@ -1263,7 +1264,7 @@ describe('remapTextToSegments', () => {
 			expect(result[0].paragraphProperties).toBe(paragraphProperties);
 		});
 
-		it('does not impose paragraph metadata policy on a newly appended paragraph', () => {
+		it('gives a newly appended paragraph the level and format of the last one', () => {
 			const paragraphProperties = { paragraphSpacingAfter: 9 };
 			const original: TextSegment[] = [
 				{
@@ -1279,11 +1280,11 @@ describe('remapTextToSegments', () => {
 
 			expect(paragraphs[0].paragraphProperties).toBe(paragraphProperties);
 			expect(paragraphs[1].style.bold).toBeTruthy();
-			expect(paragraphs[1].paragraphLevel).toBeUndefined();
-			expect(paragraphs[1].paragraphProperties).toBeUndefined();
+			expect(paragraphs[1].paragraphLevel).toBe(2);
+			expect(paragraphs[1].paragraphProperties).toEqual(paragraphProperties);
 		});
 
-		it('continues a marker and list level without copying unrelated paragraph metadata', () => {
+		it('continues a marker, list level and paragraph format, without the end-run properties', () => {
 			const paragraphProperties = { paragraphSpacingAfter: 9 };
 			const original: TextSegment[] = [
 				{
@@ -1310,7 +1311,7 @@ describe('remapTextToSegments', () => {
 			});
 			expect(appended?.text).toBe('2.');
 			expect(appended?.paragraphLevel).toBe(2);
-			expect(appended?.paragraphProperties).toBeUndefined();
+			expect(appended?.paragraphProperties).toEqual(paragraphProperties);
 			expect(appended?.endParaRunProperties).toBeUndefined();
 		});
 
