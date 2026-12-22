@@ -149,6 +149,28 @@ class OdtReader {
 			throw new Error('OpenDocument Text contains too many converted elements.');
 	}
 
+	/** Counts text that goes into the document, each time that it does: a cell can repeat. */
+	private keep(text: string): string {
+		this.textLength += text.length;
+		if (this.textLength > 25 * 1024 * 1024)
+			throw new Error('OpenDocument Text expands to too much text.');
+		return text;
+	}
+
+	/** `textContent`, with its nodes and its length counted. */
+	private textOf(node: Element | undefined): string {
+		const read = (parent: Element): string => {
+			let text = '';
+			for (let item = parent.firstChild; item; item = item.nextSibling) {
+				this.charge();
+				if (item.nodeType === 3 || item.nodeType === 4) text += item.nodeValue ?? '';
+				else if (item.nodeType === 1) text += read(item as Element);
+			}
+			return text;
+		};
+		return node ? this.keep(read(node)) : '';
+	}
+
 	async readBody(text: Element): Promise<void> {
 		for (const end of Array.from(text.getElementsByTagNameNS(ODF.office, 'annotation-end'))) {
 			const name = attr(end, ODF.office, 'name');
@@ -250,9 +272,7 @@ class OdtReader {
 		const emit = (text: string, format: InlineFormatting) => {
 			if (!text) return;
 			if (this.annotations.size) this.charge(this.annotations.size);
-			this.textLength += text.length;
-			if (this.textLength > 25 * 1024 * 1024)
-				throw new Error('OpenDocument Text expands to too much text.');
+			this.keep(text);
 			runs.push({
 				...format,
 				text,
@@ -285,11 +305,11 @@ class OdtReader {
 					const comments = (this.document.model.comments ??= []);
 					const id = String(comments.length);
 					const name = attr(el, ODF.office, 'name');
-					const date = child(el, ODF.dc, 'date')?.textContent?.trim();
-					const author = child(el, ODF.dc, 'creator')?.textContent?.trim() || 'Unknown';
+					const date = this.textOf(child(el, ODF.dc, 'date')).trim();
+					const author = this.textOf(child(el, ODF.dc, 'creator')).trim() || 'Unknown';
 					const text = elements(el)
 						.filter((part) => part.namespaceURI === ODF.text)
-						.map((part) => part.textContent ?? '')
+						.map((part) => this.textOf(part))
 						.join('\n');
 					comments.push({
 						id,
@@ -320,6 +340,7 @@ class OdtReader {
 						break;
 					case 'a': {
 						const href = attr(el, ODF.xlink, 'href');
+						this.keep(href ?? '');
 						await walk(el, isWordNavigableHref(href) ? { ...format, link: { href } } : format);
 						break;
 					}
@@ -363,7 +384,7 @@ class OdtReader {
 							flushSpace();
 							runs.push({
 								...format,
-								text: el.textContent || '',
+								text: this.textOf(el),
 								field: { instr, simple: true },
 								fieldInstanceId: this.document.id(),
 							});
@@ -403,7 +424,7 @@ class OdtReader {
 			if (run?.image) {
 				const widthPx = Math.max(1, lengthPx(attr(frame, ODF.svg, 'width')) ?? 96);
 				const heightPx = Math.max(1, lengthPx(attr(frame, ODF.svg, 'height')) ?? 96);
-				const altText = child(frame, ODF.svg, 'desc')?.textContent;
+				const altText = this.textOf(child(frame, ODF.svg, 'desc'));
 				const anchor = attr(frame, ODF.text, 'anchor-type');
 				const graphics = this.styles.graphicProperties(frame);
 				const wrap = attr(graphics, ODF.style, 'wrap');
