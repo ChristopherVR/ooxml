@@ -26,7 +26,7 @@ const points = (raw: string | undefined): number | undefined => {
 
 /** A percentage or fraction as 0..1 (`draw:opacity` is a percentage, `svg:stroke-opacity` either). */
 function opacity(raw: string | undefined): number {
-	const m = /^\s*(\d*\.?\d+)\s*(%?)\s*$/.exec(raw ?? '');
+	const m = /^(\d+(?:\.\d*)?|\.\d+)(%?)$/.exec(raw?.trim() ?? '');
 	if (!m) return 1;
 	return Math.min(1, Number(m[1]) / (m[2] ? 100 : 1));
 }
