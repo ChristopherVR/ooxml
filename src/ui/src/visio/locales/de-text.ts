@@ -139,4 +139,6 @@ export const deText: Readonly<Record<string, string>> = {
 		'Diese Zeichnung ist zu groß zum Bearbeiten: Eine Bearbeitung folgt höchstens {limit} ShapeSheet-Zellen.',
 	'It opens read-only.': 'Sie wird schreibgeschützt geöffnet.',
 	'Edit rejected': 'Bearbeitung abgelehnt',
+	'A part of the app could not be loaded. Check the connection and try again.':
+		'Ein Teil der App konnte nicht geladen werden. Überprüfen Sie die Verbindung, und versuchen Sie es erneut.',
 };

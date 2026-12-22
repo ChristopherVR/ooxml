@@ -116,7 +116,7 @@ import type { ViewerLineEndpoints } from './viewer-line-endpoints';
 import type { ViewerControlHandles } from './viewer-control-handles';
 import type { ViewerRotationHandle } from './viewer-rotation-handle';
 import type { ViewerResizeHandles } from './viewer-resize-handles';
-import { editErrorMessage, editSizeLimit } from 'ooxml-core/visio/ui';
+import { MODULE_LOAD_MESSAGE, editErrorMessage, editSizeLimit } from 'ooxml-core/visio/ui';
 import { registerViewerControls } from './office-ui';
 import { exportPageSvg, type SvgExportOptions, type SvgExportResult } from './export-svg';
 import { exportPagePng } from './viewer-export';
@@ -420,8 +420,7 @@ export class VisioViewerElement extends BaseElement {
 							);
 						},
 						onNotice: (message) => {
-							this.#announcement = message;
-							this.#status.textContent = message;
+							this.#announce(message);
 						},
 					}
 				: null,
@@ -441,8 +440,7 @@ export class VisioViewerElement extends BaseElement {
 		this.#status = this.#root.querySelector('[data-status]')!;
 		this.#toolbar = this.#root.querySelector('.toolbar')!;
 		const say = (message: string): void => {
-			this.#announcement = message;
-			this.#status.textContent = message;
+			this.#announce(message);
 		};
 		const recoverDialog = new RecoverDialog(this.#root, say, () => this.#locale());
 		const browserStore = indexedDbRecoveryStore();
@@ -499,8 +497,7 @@ export class VisioViewerElement extends BaseElement {
 			},
 		);
 		const announce = (message: string): void => {
-			this.#announcement = message;
-			this.#status.textContent = message;
+			this.#announce(message);
 		};
 		// The same gestures the standalone building-block canvas uses; here the ribbon owns the tool.
 		const editing = createCanvasEditing(this.#viewport, this.controller, {
@@ -551,8 +548,7 @@ export class VisioViewerElement extends BaseElement {
 			this.#checkCommand('size-position', open),
 		);
 		this.#replace = new ViewerReplace(this.#findBar, this.controller, (message) => {
-			this.#announcement = message;
-			this.#status.textContent = message;
+			this.#announce(message);
 		});
 		this.#presentation = new ViewerPresentation(this.#root, this.controller);
 		this.#commands = new ViewerCommands({
@@ -588,8 +584,7 @@ export class VisioViewerElement extends BaseElement {
 				this.#replace.showReplace();
 			},
 			announce: (message) => {
-				this.#announcement = message;
-				this.#status.textContent = message;
+				this.#announce(message);
 			},
 		});
 		const profileChanged = (): void =>
@@ -675,9 +670,9 @@ export class VisioViewerElement extends BaseElement {
 			},
 			showOptions: () => this.#profile.showOptions(),
 			announce: (message) => {
-				this.#announcement = message;
-				if (message === undefined) this.#render(this.controller.state);
-				else this.#status.textContent = message;
+				if (message !== undefined) return this.#announce(message);
+				this.#announcement = undefined;
+				this.#render(this.controller.state);
 			},
 			noteCount: () => this.#notes.children.length,
 			pageSetup: () =>
@@ -974,8 +969,7 @@ export class VisioViewerElement extends BaseElement {
 				normalizeVisioLocale(this.#locale()),
 				`Opened ${file.fileName} read-only.`,
 			);
-			this.#announcement = message;
-			this.#status.textContent = message;
+			this.#announce(message);
 		}
 	}
 	/** Create a source-backed drawing and name only the accepted request. */
@@ -1292,6 +1286,14 @@ export class VisioViewerElement extends BaseElement {
 	 * The ribbon speaks the `locale` attribute, else the language chosen in Options, else `lang`,
 	 * else the page's, else the browser's. A host that sets `locale` itself keeps its choice.
 	 */
+	/** Commands word their messages in English; this one comes from any of them. */
+	#announce(message: string): void {
+		this.#announcement =
+			message === MODULE_LOAD_MESSAGE
+				? translateRibbonText(normalizeVisioLocale(this.#locale()), message)
+				: message;
+		this.#status.textContent = this.#announcement;
+	}
 	#locale(): string {
 		return (
 			this.getAttribute('locale') ||
@@ -1381,8 +1383,7 @@ export class VisioViewerElement extends BaseElement {
 			(menu, target) => {
 				syncVisioHostMenu(menu, target, this.#custom.resolved, this.controller);
 				syncShapeActions(menu, target, this.controller, (message) => {
-					this.#announcement = message;
-					this.#status.textContent = message;
+					this.#announce(message);
 				});
 			},
 		);
@@ -1412,8 +1413,7 @@ export class VisioViewerElement extends BaseElement {
 			this.#viewport,
 			this.controller,
 			(message) => {
-				this.#announcement = message;
-				this.#status.textContent = message;
+				this.#announce(message);
 			},
 		);
 		const disposeFind = wireFindBar(this.#findBar, this.controller, () =>
@@ -1436,8 +1436,7 @@ export class VisioViewerElement extends BaseElement {
 			this.controller,
 			(mode) => this.#fit(mode),
 			(message) => {
-				this.#announcement = message;
-				this.#status.textContent = message;
+				this.#announce(message);
 			},
 			(character) => this.#commands.tool === 'pointer' && this.#edit.start(character),
 		);

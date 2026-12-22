@@ -1,4 +1,5 @@
 import { visioDocumentPart } from './vba';
+import { loadOnDemand } from './load-on-demand';
 import type { ReproducibleSaveOptions } from '../opc/reproducible';
 import { DEFAULTS, fail, VisioPackageError, type VisioPackageLimits } from './package-common';
 import { operationStep, withOperationMemory } from './memory-budget';
@@ -505,7 +506,7 @@ async function runTransaction(
 		if (allCommands.length !== 1)
 			fail('EDIT_MIXED_MASTER_TRANSACTION', 'Edit Master requires its own transaction.');
 		const opened = await openEditablePackage(original, limits, check, false, preopened);
-		const { editVsdxDocumentMaster } = await import('./on-demand');
+		const { editVsdxDocumentMaster } = await loadOnDemand();
 		return editVsdxDocumentMaster(
 			opened.pkg,
 			opened.parts,
@@ -529,7 +530,7 @@ async function runTransaction(
 	}
 	if (allCommands.some(isVisioMasterDrop)) {
 		// Dropping masters is code of its own, loaded with the first drop.
-		const { editVsdxMasterDrops, editVsdxMasterInstance } = await import('./on-demand');
+		const { editVsdxMasterDrops, editVsdxMasterInstance } = await loadOnDemand();
 		return editVsdxMasterDrops(
 			original,
 			allCommands,
@@ -834,7 +835,7 @@ async function runTransaction(
 		const removals = geometryCommands.filter((command) => command.type === 'delete-shape');
 		// Deleting a swimlane deletes the shapes in it, stencil instances included, in one step.
 		// The code of the flowchart commands is loaded with the first one.
-		const swimlanes = commands.some(isVisioSwimlaneEdit) ? await import('./on-demand') : undefined;
+		const swimlanes = commands.some(isVisioSwimlaneEdit) ? await loadOnDemand() : undefined;
 		const inLanes = commands.flatMap(
 			(command) => swimlanes?.swimlaneDeleteTargets(roots, command) ?? [],
 		);
@@ -1000,7 +1001,7 @@ async function runTransaction(
 			for (const pageId of changedPages) dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 		} else if (isVisioSheetCellEdit(command)) {
 			await assertInstanceLayerUnlocked(pkg, root, command.pageId, command.shapeId);
-			const { applySheetCellEdit } = await import('./on-demand');
+			const { applySheetCellEdit } = await loadOnDemand();
 			for (const pageId of await applySheetCellEdit(roots, command, masterTemplate(pkg), check))
 				dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 		} else if (command.type === 'reorder-shape') {
@@ -1048,7 +1049,7 @@ async function runTransaction(
 				setVisioContainerMembers(root, command, check);
 				dirty.set(path, root);
 			} else if (isVisioSwimlaneEdit(command)) {
-				const { applySwimlaneEdit } = await import('./on-demand');
+				const { applySwimlaneEdit } = await loadOnDemand();
 				applySwimlaneEdit(roots, document!, command, check, instanceDeletes, cffMasters);
 				dirty.set(path, root);
 			} else if (command.type === 'reconcile-containers') {

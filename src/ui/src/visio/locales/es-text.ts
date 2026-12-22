@@ -136,4 +136,6 @@ export const esText: Readonly<Record<string, string>> = {
 		'Este dibujo es demasiado grande para editarlo: una edición sigue como máximo {limit} celdas de ShapeSheet.',
 	'It opens read-only.': 'Se abre en modo de solo lectura.',
 	'Edit rejected': 'Edición rechazada',
+	'A part of the app could not be loaded. Check the connection and try again.':
+		'No se pudo cargar una parte de la aplicación. Compruebe la conexión e inténtelo de nuevo.',
 };
