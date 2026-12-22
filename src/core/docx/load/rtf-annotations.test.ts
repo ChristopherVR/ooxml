@@ -105,7 +105,11 @@ describe('RTF table formatting', () => {
 \clbrdrb\brdrs\brdrw10\brdrcf2\clcbpat2\cellx2000\clcbpat1\clcfpat2\clshdng2500\cellx4000`;
 	const HEAD = String.raw`{\rtf1\ansi{\colortbl;\red255\green0\blue0;\red0\green0\blue255;}`;
 
-	function check(table: Table) {
+	function check(source: Table) {
+		// Loading writes some colours in capitals: they are the same colours.
+		const table = JSON.parse(
+			JSON.stringify(source).replace(/#[0-9A-F]{6}/g, (color) => color.toLowerCase()),
+		) as Table;
 		expect(table).toMatchObject({
 			alignment: 'center',
 			borders: { top: { style: 'double', sizeEighthPoints: 12, color: '#ff0000' } },

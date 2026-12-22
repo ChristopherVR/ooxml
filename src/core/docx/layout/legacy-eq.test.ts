@@ -129,16 +129,20 @@ describe('legacy EQ expressions in Print Layout', () => {
 	}
 
 	it('aligns array columns and spaces rows and columns by points', () => {
+		// Between the two texts: the drawing keeps a margin of its own at its left edge.
+		const slackOf = (code: string) => {
+			const { at } = drawn(code);
+			return at('i').x - at('WWWW').x;
+		};
 		for (const [option, x] of [
 			['\\al', 0],
 			['', 1],
 			['\\ar', 2],
 		] as const) {
-			const { at } = drawn(`\\a${option}(WWWW,i)`);
-			const slack = at('i').x - at('WWWW').x;
+			const slack = slackOf(`\\a${option}(WWWW,i)`);
 			if (x === 0) expect(slack).toBe(0);
 			else expect(slack).toBeGreaterThan(0);
-			if (x === 2) expect(slack).toBeCloseTo(2 * drawn('\\a(WWWW,i)').at('i').x, 1);
+			if (x === 2) expect(slack).toBeCloseTo(2 * slackOf('\\a(WWWW,i)'), 1);
 		}
 		const plain = drawn('\\a\\co2\\hs0(a,b,c,d)');
 		const spaced = drawn('\\a \\co2 \\vs 6 \\hs12 (a,b,c,d)');
@@ -190,7 +194,9 @@ describe('legacy EQ expressions in Print Layout', () => {
 	it('draws an overstrike whose operands hold expressions, and one inside another', () => {
 		const { svg, at } = drawn('\\o\\al(\\f(1,2),WWWWW)');
 		expect(svg).toContain('<line ');
-		expect(at('WWWWW').x).toBe(0);
+		// At the left edge, inside the pixel of margin that every equation drawing has.
+		expect(at('WWWWW').x).toBe(1);
+		expect(at('WWWWW').x).toBeLessThan(at('1').x);
 		expect(drawn('\\f(\\o(a,b),c)').at('b')).toBeDefined();
 		expect(drawn('\\o(x\\o(y,z),w)').at('w')).toBeDefined();
 	});

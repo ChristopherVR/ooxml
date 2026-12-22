@@ -263,9 +263,12 @@ describe('the blocks of notes, headers and footers', () => {
 
 	it('leaves out a note whose tables in tables never end', () => {
 		const nested = (depth: number) => {
-			let block: Block = paragraph();
-			for (let level = 0; level < depth; level++) block = table({}, { sourceBlocks: [block] });
-			return parseNoteParts(JSON.stringify({ footnotes: [{ id: '1', blocks: [block] }] }));
+			// Put together as text: JSON.stringify itself runs out of stack this deep.
+			const [open, close] = JSON.stringify(table({}, { sourceBlocks: ['x'] as never })).split(
+				'"x"',
+			);
+			const block = open!.repeat(depth) + JSON.stringify(paragraph()) + close!.repeat(depth);
+			return parseNoteParts(`{"footnotes":[{"id":"1","blocks":[${block}]}]}`);
 		};
 		expect(nested(20).footnotes).toHaveLength(1);
 		expect(nested(1000).footnotes).toEqual([]);

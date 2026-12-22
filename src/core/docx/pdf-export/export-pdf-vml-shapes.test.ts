@@ -108,7 +108,7 @@ it('draws a picture fill of a shape with two filled paths', async () => {
 	);
 	zip.file(
 		'word/media/a.png',
-		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
 		{ base64: true },
 	);
 	zip.file(

@@ -51,7 +51,7 @@ it('allocates fresh names after reattachment and validates package part names', 
 	expect(() =>
 		first.publish('../image.png', { bytes: new Uint8Array([1]), contentType: 'image/png' }),
 	).toThrow(/Unsupported/);
-	expect(() => first.partName('image/tiff')).toThrow(/Unsupported/);
+	expect(() => first.partName('image/webp')).toThrow(/Unsupported/);
 });
 
 it('shares the original bytes of local models and embedded Office packages with peers', () => {

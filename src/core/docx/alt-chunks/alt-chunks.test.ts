@@ -4,7 +4,6 @@ import { withImportedContent } from '../imported-content';
 import type { DocumentModel, Paragraph, Table } from '../model';
 import { layoutDocumentModel } from '../layout/layout';
 import { loadDocx } from '../parse';
-import { saveDocx } from '../save';
 import {
 	altChunkDocx,
 	chunkElement,
@@ -82,13 +81,13 @@ describe('altChunk content', () => {
 
 	it('keeps the element and its part byte for byte when the document is edited', async () => {
 		const html = '<p onclick="x()">kept   as\twritten</p><script>1</script>';
-		const { model } = await load(p('one') + chunkElement(1) + p('two'), [htmlPart(html)]);
+		const { model, save } = await load(p('one') + chunkElement(1) + p('two'), [htmlPart(html)]);
 		const [first, ...rest] = model.blocks;
 		const edited = {
 			...model,
 			blocks: [{ ...(first as Paragraph), runs: [{ text: 'ONE' }] }, ...rest],
 		};
-		const saved = await saveDocx(edited);
+		const saved = await save(edited);
 		const zip = await JSZip.loadAsync(saved);
 		expect(await zip.file('word/chunk.html')!.async('string')).toBe(html);
 		const xml = await zip.file('word/document.xml')!.async('string');
