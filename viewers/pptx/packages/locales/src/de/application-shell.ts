@@ -156,6 +156,10 @@ export const translations = {
 	'pptx.common.close': 'Schließen',
 	'pptx.common.save': 'Speichern',
 	'pptx.common.ok': 'OK',
+	'pptx.dialog.discardForNew':
+		'Nicht gespeicherte Änderungen verwerfen und eine neue Präsentation beginnen?',
+	'pptx.dialog.discardForOpen':
+		'Nicht gespeicherte Änderungen verwerfen und eine andere Präsentation öffnen?',
 	'pptx.dialog.confirmTitle': 'Bestätigen',
 	'pptx.dialog.inputTitle': 'Namen eingeben',
 	'pptx.dialog.noticeTitle': 'Aktion konnte nicht abgeschlossen werden',

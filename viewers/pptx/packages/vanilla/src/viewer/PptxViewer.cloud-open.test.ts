@@ -103,6 +103,13 @@ afterEach(async () => {
 	});
 });
 
+/** Answers the question about unsaved changes; without one this throws. */
+function answer(button: 'cancel' | 'confirm'): void {
+	const dialogs = document.querySelectorAll('office-ui-message-dialog');
+	expect(dialogs).toHaveLength(1);
+	dialogs[0]!.shadowRoot!.querySelector<HTMLButtonElement>(`button.${button}`)!.click();
+}
+
 describe('PptxViewer opening from a cloud place', () => {
 	it('loads the file and saves it to its own storage, not the host storage', async () => {
 		const hostSave = vi.fn(async () => undefined);
@@ -228,5 +235,35 @@ describe('PptxViewer opening from a cloud place', () => {
 		tryHandleEdits(viewer);
 		expect(viewer.getSlideCount()).toBe(6);
 		expect(viewer.isDirty()).toBe(true);
+	});
+
+	it('asks before a cloud file replaces unsaved changes, and never for loadFile()', async () => {
+		const { viewer, root } = await mount({ save: vi.fn(async () => undefined) });
+		viewer.addSlide(0);
+		const file = await cloudFile({ save: vi.fn() }, true, 5);
+		// The three slides on screen stay until the question is answered.
+		await openFromCloud(viewer, root, file, 3);
+		answer('cancel');
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(viewer.getSlideCount()).toBe(3);
+		expect(viewer.getFileName()).toBe('Host.pptx');
+		await openFromCloud(viewer, root, file, 3);
+		answer('confirm');
+		await until(() => viewer.getSlideCount() === 5);
+		expect(viewer.getFileName()).toBe('Cloud.pptx');
+		viewer.addSlide(0);
+		await viewer.loadFile(await deck(2));
+		expect(document.querySelector('office-ui-message-dialog')).toBeNull();
+		expect(viewer.getSlideCount()).toBe(2);
+	});
+
+	it('starts a new presentation without a question, because Undo brings the old one back', async () => {
+		const { viewer } = await mount({ save: vi.fn(async () => undefined) });
+		viewer.addSlide(0);
+		viewer.createPresentation('blank');
+		expect(document.querySelector('office-ui-message-dialog')).toBeNull();
+		expect(viewer.getSlideCount()).toBe(1);
+		viewer.undo();
+		expect(viewer.getSlideCount()).toBe(3);
 	});
 });

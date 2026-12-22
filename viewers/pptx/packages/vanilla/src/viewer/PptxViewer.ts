@@ -4,8 +4,8 @@ import {
 	buildDeckSaveOptions,
 	collectAccessibilityIssues,
 	commitElementUpdateBatch,
-	backstagePresentationBytes,
 	createBackstagePresentation,
+	createDeckReplacement,
 	createBlankSlide,
 	createCloudDocumentController,
 	createEmbeddedFontsSheet,
@@ -1212,6 +1212,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		file: Blob | ArrayBuffer | Uint8Array,
 		options?: { skipProtectedView?: boolean },
 	): Promise<void> {
+		this.replacement.loadStarted();
 		this.signatureWarningAcknowledged = false;
 		this.lifecycle.chrome.root.querySelector('.pptxv-version-history')?.remove();
 		await this.loading.load(file, 'user', options);
@@ -1225,6 +1226,22 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.cloudDocument.open(file);
 		this.applyCloudDocument();
 		await this.loadDocument(file.bytes);
+	}
+
+	/** File > New, Open, Recent and the cloud places: whether to ask, and what still applies. */
+	private readonly replacement = createDeckReplacement({
+		isDirty: () => this.store.get().dirty,
+		saves: this.saveProgress,
+		dialog: () => ({ t: this.t, host: this.lifecycle?.chrome.root }),
+		onError: (message, error) => this.options.onError?.(message, error),
+	});
+
+	/** A cloud place picked on the File page: asks first, which {@link openCloudFile} never does. */
+	private async openPickedCloudFile(file: CloudOpenedFile): Promise<void> {
+		await this.replacement.open({
+			read: () => file,
+			load: () => this.openCloudFile(file),
+		});
 	}
 
 	/** Another document replaces the cloud file: the host's storage, name and edit right return. */
@@ -1270,7 +1287,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		return {
 			providers: this.options.fileProviders ?? [],
 			locale: this.currentLocale,
-			open: (file) => void this.openCloudFile(file),
+			open: (file) => void this.openPickedCloudFile(file),
 		};
 	}
 
@@ -1283,42 +1300,39 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			this.options.onOpenFile();
 			return;
 		}
-		void (async () => {
-			const picked = await openPptxFile();
-			if (picked) {
-				await this.loadFile(picked.buffer);
-			}
-		})();
+		void this.replacement.open({
+			read: openPptxFile,
+			load: (picked) => this.loadFile(picked.buffer),
+		});
 	}
 
 	openRecentFile(key: string): void {
-		void (async () => {
-			const bytes = await readBackstageRecentFile(key, this.options.storage);
-			if (bytes) {
-				await this.loadFile(bytes);
-			}
-		})();
+		void this.replacement.open({
+			read: () => readBackstageRecentFile(key, this.options.storage),
+			load: (bytes) => this.loadFile(bytes),
+		});
 	}
 
 	createPresentation(templateId: string): void {
 		// While a deck loads, or after its load failed, there is no package whose slides could be
 		// swapped: the new presentation opens like a file.
-		if (this.store.get().deckLoading) {
-			void (async () => {
-				await this.loadFile(await backstagePresentationBytes(templateId), {
-					skipProtectedView: true,
-				});
-			})();
-			return;
-		}
-		this.clearCloudFile();
-		// The load first: what is still typed belongs to the presentation that goes.
-		this.store.set({ deckLoad: this.store.get().deckLoad + 1 });
-		this.editor.commitSlides(createBackstagePresentation(templateId), 0);
+		void this.replacement.create({
+			templateId,
+			opensAsFile: () => this.store.get().deckLoading,
+			undoable: true,
+			swap: () => {
+				this.clearCloudFile();
+				// The load first: what is still typed belongs to the presentation that goes.
+				this.store.set({ deckLoad: this.store.get().deckLoad + 1 });
+				this.editor.commitSlides(createBackstagePresentation(templateId), 0);
+			},
+			load: (bytes) => this.loadFile(bytes, { skipProtectedView: true }),
+		});
 	}
 
 	async loadUrl(url: string): Promise<void> {
 		this.clearCloudFile();
+		this.replacement.loadStarted();
 		this.signatureWarningAcknowledged = false;
 		await this.loading.load(url);
 	}

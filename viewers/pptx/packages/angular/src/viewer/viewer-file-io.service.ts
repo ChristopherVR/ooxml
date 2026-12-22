@@ -24,6 +24,7 @@ import type {
 	CloudDocumentHostValues,
 	CloudFileProvider,
 	CloudOpenedFile,
+	DeckReplacementOptions,
 	DeckSaveIntent,
 	DocumentSaveReason,
 	DocumentStorage,
@@ -36,7 +37,9 @@ import {
 	isCleanAfterSave,
 	savedPresentationRevision,
 	exportDeckJson,
+	createDeckReplacement,
 	openPptxFile,
+	readBackstageRecentFile,
 	savedPresentationFileName,
 	presentationSavedFormat,
 } from 'ooxml-ui/pptx';
@@ -95,6 +98,14 @@ interface FileIOHost {
 	readonly markSaved?: () => void;
 	/** The host acknowledged the current save revision: drop the crash-recovery copy. */
 	readonly discardRecovery?: () => void;
+	/** Whether the open presentation has edits that no save has taken. */
+	readonly isDirty?: () => boolean;
+	/** The saves of the open document's storage. */
+	readonly saves?: DeckReplacementOptions['saves'];
+	/** The translator and the element a question mounts at. */
+	readonly dialog?: DeckReplacementOptions['dialog'];
+	/** File > New or Open could not read or create the presentation. */
+	readonly onOpenError?: (message: string) => void;
 }
 
 @Injectable()
@@ -110,6 +121,43 @@ export class ViewerFileIOService {
 	readonly contentOverride = signal<Uint8Array | ArrayBuffer | null>(null);
 
 	private host: FileIOHost | null = null;
+
+	/** File > New, Open, Recent and the cloud places: whether to ask, and what still applies. */
+	readonly replacement = createDeckReplacement({
+		isDirty: () => this.host?.isDirty?.() ?? false,
+		saves: {
+			unsettled: () => this.host?.saves?.unsettled() ?? false,
+			documentChanged: () => this.host?.saves?.documentChanged(),
+		},
+		dialog: () => this.host?.dialog?.() ?? { t: (key) => key },
+		onError: (message) => this.host?.onOpenError?.(message),
+	});
+
+	/** The last presentation File > New opened like a file: nothing for Protected View to protect. */
+	private createdContent: Uint8Array | null = null;
+
+	/** Whether the active content is a presentation the user just created. */
+	isCreatedContent(): boolean {
+		return this.createdContent !== null && this.contentOverride() === this.createdContent;
+	}
+
+	/** Open the bytes of a new presentation like a file. */
+	openCreated(bytes: Uint8Array): void {
+		this.clearCloudFile();
+		this.createdContent = bytes;
+		this.contentOverride.set(bytes);
+	}
+
+	/** File > Open > Recent. */
+	openRecentFile(key: string): void {
+		void this.replacement.open({
+			read: () => readBackstageRecentFile(key, this.storage()),
+			load: (bytes) => {
+				this.clearCloudFile();
+				this.contentOverride.set(bytes);
+			},
+		});
+	}
 
 	/**
 	 * The file opened from a File > Open cloud place (shared `render/cloud-open`), mirrored into a
@@ -236,8 +284,13 @@ export class ViewerFileIOService {
 	 * let the file's storage, name and edit right apply.
 	 */
 	openCloudFile(file: CloudOpenedFile): void {
-		this.contentOverride.set(file.bytes);
-		this.cloudDocument.open(file);
+		void this.replacement.open({
+			read: () => file,
+			load: () => {
+				this.contentOverride.set(file.bytes);
+				this.cloudDocument.open(file);
+			},
+		});
 	}
 
 	/** Another document was loaded (new, device, recent or a host content change). */
@@ -360,12 +413,12 @@ export class ViewerFileIOService {
 			override();
 			return;
 		}
-		void (async () => {
-			const picked = await openPptxFile();
-			if (picked) {
+		void this.replacement.open({
+			read: openPptxFile,
+			load: (picked) => {
 				this.clearCloudFile();
 				this.contentOverride.set(new Uint8Array(picked.buffer));
-			}
-		})();
+			},
+		});
 	}
 }

@@ -146,6 +146,8 @@ export const translations = {
 	'pptx.common.close': '关闭',
 	'pptx.common.save': '保存',
 	'pptx.common.ok': '确定',
+	'pptx.dialog.discardForNew': '要放弃未保存的更改并新建演示文稿吗？',
+	'pptx.dialog.discardForOpen': '要放弃未保存的更改并打开其他演示文稿吗？',
 	'pptx.dialog.confirmTitle': '确认',
 	'pptx.dialog.inputTitle': '输入名称',
 	'pptx.dialog.noticeTitle': '无法完成操作',

@@ -157,6 +157,9 @@ export const translations = {
 	'pptx.common.close': 'Cerrar',
 	'pptx.common.save': 'Guardar',
 	'pptx.common.ok': 'Aceptar',
+	'pptx.dialog.discardForNew':
+		'¿Descartar los cambios sin guardar y empezar una presentación nueva?',
+	'pptx.dialog.discardForOpen': '¿Descartar los cambios sin guardar y abrir otra presentación?',
 	'pptx.dialog.confirmTitle': 'Confirmar',
 	'pptx.dialog.inputTitle': 'Escriba un nombre',
 	'pptx.dialog.noticeTitle': 'No se pudo completar la acción',

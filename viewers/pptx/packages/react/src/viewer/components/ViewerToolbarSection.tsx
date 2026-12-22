@@ -63,7 +63,7 @@ export interface ViewerToolbarSectionProps {
 	/** File > New replaced the presentation. */
 	onNewPresentation?: () => void;
 	/** Opens File > New as a file of its own, while the open deck has no package to reuse. */
-	onOpenNewPresentation?: ((templateId: string) => void) | undefined;
+	onOpenNewPresentation?: ((templateId: string, swap: () => void) => void) | undefined;
 	onImportSlides?: (source: ArrayBuffer, indexes: readonly number[]) => Promise<void>;
 	canEdit: boolean;
 	loadPicture?: (path: string) => Promise<string | undefined>;
@@ -755,17 +755,20 @@ export function ViewerToolbarSection(props: ViewerToolbarSectionProps) {
 				onOpenFile={onOpenFile}
 				onOpenRecentFile={onOpenRecentFile}
 				onCreatePresentation={(templateId) => {
+					const swap = (): void => {
+						s.setSlides(createBackstagePresentation(templateId));
+						s.setActiveSlideIndex(0);
+						s.setSelectedElementId(null);
+						s.setSelectedElementIds([]);
+						s.setTemplateElementsBySlideId({});
+						s.setIsDirty(true);
+						onNewPresentation?.();
+					};
 					if (onOpenNewPresentation) {
-						onOpenNewPresentation(templateId);
+						onOpenNewPresentation(templateId, swap);
 						return;
 					}
-					s.setSlides(createBackstagePresentation(templateId));
-					s.setActiveSlideIndex(0);
-					s.setSelectedElementId(null);
-					s.setSelectedElementIds([]);
-					s.setTemplateElementsBySlideId({});
-					s.setIsDirty(true);
-					onNewPresentation?.();
+					swap();
 				}}
 				onOpenShareDialog={onOpenShareDialog}
 				onSave={exportHandlers.handleSave}

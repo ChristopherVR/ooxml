@@ -69,6 +69,21 @@ export function confirmDeleteDialog(
 	});
 }
 
+/** Whether another presentation may take the place of one whose changes are not saved. */
+export function confirmDiscardChangesDialog(
+	kind: 'new' | 'open',
+	{ t, host }: ViewerDialogContext,
+): Promise<boolean> {
+	return confirmDialog({
+		title: t('pptx.statusBar.unsavedChanges'),
+		message: t(kind === 'new' ? 'pptx.dialog.discardForNew' : 'pptx.dialog.discardForOpen'),
+		confirmLabel: t('pptx.autosave.recovery.discard'),
+		cancelLabel: t('pptx.common.cancel'),
+		tone: 'danger',
+		host,
+	});
+}
+
 /** A plain confirmation whose confirm button reads "OK". */
 export function confirmActionDialog(
 	message: string,

@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createSaveProgressController } from './controller/save-progress-controller';
+import { createDeckReplacement } from './deck-replacement';
+
+const question = () => document.querySelector('office-ui-message-dialog');
+const answer = (button: 'cancel' | 'confirm') =>
+	question()!.shadowRoot!.querySelector<HTMLButtonElement>(`button.${button}`)!.click();
+const text = () => question()!.shadowRoot!.querySelector('.message')?.textContent;
+
+afterEach(() => document.body.replaceChildren());
+
+function setup(dirty = false) {
+	const deck = { dirty };
+	const saves = createSaveProgressController();
+	const onError = vi.fn();
+	const replacement = createDeckReplacement({
+		isDirty: () => deck.dirty,
+		saves,
+		dialog: () => ({ t: (key) => key }),
+		onError,
+	});
+	const read = vi.fn(async (): Promise<string | null> => 'file');
+	const load = vi.fn();
+	const swap = vi.fn();
+	const create = (opensAsFile: boolean, undoable: boolean) =>
+		replacement.create({
+			templateId: 'blank',
+			opensAsFile: () => opensAsFile,
+			undoable,
+			swap,
+			load,
+		});
+	return { deck, saves, onError, replacement, read, load, swap, create };
+}
+
+describe('File > Open', () => {
+	it('opens the picker in the task of the click when nothing changed', async () => {
+		const { replacement, read, load } = setup();
+		const done = replacement.open({ read, load });
+		expect(read).toHaveBeenCalledOnce();
+		await done;
+		expect(load).toHaveBeenCalledExactlyOnceWith('file');
+		expect(question()).toBeNull();
+	});
+
+	it('loads a file at hand in the same task', () => {
+		const { replacement, load } = setup();
+		void replacement.open({ read: () => 'cloud', load });
+		expect(load).toHaveBeenCalledExactlyOnceWith('cloud');
+	});
+
+	it('asks once about unsaved changes, and shows no picker after a no', async () => {
+		const { replacement, read, load } = setup(true);
+		const kept = replacement.open({ read, load });
+		await replacement.open({ read, load });
+		expect(document.querySelectorAll('office-ui-message-dialog')).toHaveLength(1);
+		expect(text()).toBe('pptx.dialog.discardForOpen');
+		answer('cancel');
+		await kept;
+		expect(question()).toBeNull();
+		expect(read).not.toHaveBeenCalled();
+		const replaced = replacement.open({ read, load });
+		answer('confirm');
+		await replaced;
+		expect(load).toHaveBeenCalledOnce();
+	});
+
+	it('asks while a save runs and after it failed, until another document loads', async () => {
+		const { saves, replacement, read, load } = setup();
+		let fail: (error: Error) => void = () => undefined;
+		const save = saves.track(() => new Promise<void>((_resolve, reject) => (fail = reject)));
+		const during = replacement.open({ read, load });
+		answer('cancel');
+		await during;
+		fail(new Error('offline'));
+		await expect(save).rejects.toThrow('offline');
+		const after = replacement.open({ read, load });
+		answer('cancel');
+		await after;
+		expect(read).not.toHaveBeenCalled();
+		replacement.loadStarted();
+		await replacement.open({ read, load });
+		expect(load).toHaveBeenCalledOnce();
+	});
+
+	it('does not count a save dialog the user closed, or an earlier failure, as unsaved', async () => {
+		const { saves } = setup();
+		await saves.track(() => Promise.reject(new Error('offline'))).catch(() => undefined);
+		expect(saves.unsettled()).toBe(true);
+		await saves.track(async () => undefined);
+		expect(saves.unsettled()).toBe(false);
+		const closed = Object.assign(new Error('closed'), { name: 'AbortError' });
+		await saves.track(() => Promise.reject(closed)).catch(() => undefined);
+		expect(saves.unsettled()).toBe(false);
+	});
+
+	it('drops the answer when the host loaded another document meanwhile', async () => {
+		const { replacement, read, load } = setup(true);
+		const done = replacement.open({ read, load });
+		replacement.loadStarted();
+		answer('confirm');
+		await done;
+		expect(read).not.toHaveBeenCalled();
+	});
+
+	it('does nothing when nothing was picked, and reports a file it cannot read', async () => {
+		const { replacement, load, onError } = setup();
+		await replacement.open({ read: async () => null, load });
+		expect(onError).not.toHaveBeenCalled();
+		const error = new Error('gone');
+		await replacement.open({ read: () => Promise.reject(error), load });
+		expect(onError).toHaveBeenCalledExactlyOnceWith('pptx.viewer.loadError', error);
+		expect(load).not.toHaveBeenCalled();
+	});
+});
+
+describe('File > New', () => {
+	it('swaps the slides at once, without a question, where Undo brings them back', () => {
+		const { create, swap } = setup(true);
+		void create(false, true);
+		expect(swap).toHaveBeenCalledOnce();
+		expect(question()).toBeNull();
+	});
+
+	it('asks first where the swap ends the undo history', async () => {
+		const { create, swap } = setup(true);
+		const kept = create(false, false);
+		expect(text()).toBe('pptx.dialog.discardForNew');
+		answer('cancel');
+		await kept;
+		expect(swap).not.toHaveBeenCalled();
+		const replaced = create(false, false);
+		answer('confirm');
+		await replaced;
+		expect(swap).toHaveBeenCalledOnce();
+	});
+
+	it('asks for an edited deck that is not whole, then opens a file', async () => {
+		const { create, load, swap } = setup(true);
+		const done = create(true, true);
+		answer('confirm');
+		await done;
+		expect(load).toHaveBeenCalledExactlyOnceWith(expect.any(Uint8Array));
+		expect(swap).not.toHaveBeenCalled();
+	});
+
+	it('never lands on a presentation opened after the click', async () => {
+		const { create, replacement, load } = setup();
+		const done = create(true, true);
+		replacement.loadStarted();
+		await done;
+		expect(load).not.toHaveBeenCalled();
+	});
+});

@@ -4,6 +4,7 @@ import {
 	isEditingAllowed,
 	buildFieldSubstitutionContext,
 	createCloudDocumentController,
+	createDeckReplacement,
 	createSaveProgressController,
 	clearClosedAutosaveSnapshot,
 	deleteAutosaveSnapshot,
@@ -43,7 +44,7 @@ import { ExternalContentState } from './external-content.svelte';
 import { provideFieldContext } from './field-context';
 import { createInspectorDeckActions, provideInspectorDeck } from './inspector-deck';
 import { provideLinkedContent } from './linked-content';
-import { createNewPresentation, createOpenFile } from './open-file';
+import { createNewPresentation, createOpenFile, createOpenRecentFile } from './open-file';
 import { PresentationLoader } from './presentation-loader.svelte';
 import { runQuickAccessCommand } from './quick-access-commands';
 import { provideRenderContext, renderContextSourceFor } from './render-context';
@@ -105,6 +106,8 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 	// `getOptionsIntervalSeconds` elsewhere in this file); safe because this
 	// closure is only ever CALLED later, once construction below has completed.
 	let protectedViewDismissed = $state(false);
+	/** The bytes of the last presentation File > New opened like a file. */
+	let createdSource: Uint8Array | null = null;
 	const getEditable = (): boolean =>
 		editable &&
 		isEditingAllowed(getCustomization()) &&
@@ -250,7 +253,8 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		// A newly opened document is protected again even if the previous one
 		// was unlocked via "Enable Editing" this session.
 		onNewDocumentLoaded: () => {
-			protectedViewDismissed = false;
+			// A presentation the user just created has nothing to protect from.
+			protectedViewDismissed = createdSource !== null && loader.source === createdSource;
 		},
 		// The RAW preference, not the host-gated effective value: the options store
 		// persists what the user chose, and a host shipping `autosave={false}`
@@ -425,9 +429,22 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 	// option getters resolve through `cloudDocument`), and its bytes load like any open.
 	const cloudDocument = options.cloudDocument ?? createCloudDocumentController();
 	const saveProgress = options.saveProgress ?? createSaveProgressController();
+	// File > New, Open, Recent and the cloud places: whether to ask, and what still applies.
+	const replacement = createDeckReplacement({
+		isDirty: () => editor.dirty,
+		saves: saveProgress,
+		dialog: () => ({ t: options.t, host: options.getRootEl() }),
+		onError: (message) => options.onerror?.(message),
+	});
+	loader.onLoadStarted = replacement.loadStarted;
 	const openCloudFile = (file: CloudOpenedFile): void => {
-		cloudDocument.open(file);
-		void loader.load(file.bytes);
+		void replacement.open({
+			read: () => file,
+			load: () => {
+				cloudDocument.open(file);
+				return loader.load(file.bytes);
+			},
+		});
 	};
 	provideViewerCloudFiles(() => ({
 		providers: options.getFileProviders?.() ?? [],
@@ -667,8 +684,12 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		endPresenterShow: presenter.endPresenterShow,
 		togglePresenterAudience: presenter.togglePresenterAudience,
 		closeSignatureWarning: collabCluster.closeSignatureWarning,
-		openFile: createOpenFile(loader, () => options.onopenfile, cloudDocument.clear),
-		createPresentation: createNewPresentation(loader, editor, cloudDocument.clear),
+		openFile: createOpenFile(loader, replacement, () => options.onopenfile, cloudDocument.clear),
+		openRecentFile: createOpenRecentFile(loader, replacement, getHostStorage, cloudDocument.clear),
+		createPresentation: createNewPresentation(loader, replacement, editor, (bytes) => {
+			cloudDocument.clear();
+			createdSource = bytes;
+		}),
 		cloudDocument,
 		saveProgress,
 		runQuickAccessCommand: (id) =>

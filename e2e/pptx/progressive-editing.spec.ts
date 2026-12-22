@@ -98,6 +98,7 @@ test('an edited deck whose last slide is damaged stays open and is offered as a 
 		.getByRole('button', { name: /Blank Presentation/u })
 		.first()
 		.click();
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
 	await expect(notice).toHaveCount(0);
 	await expect(title).toHaveCount(0);
 });

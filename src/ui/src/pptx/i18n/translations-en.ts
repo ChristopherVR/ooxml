@@ -2206,6 +2206,8 @@ export const translationsEn: Record<string, string> = {
 	'pptx.common.close': 'Close',
 	'pptx.common.save': 'Save',
 	'pptx.common.ok': 'OK',
+	'pptx.dialog.discardForNew': 'Discard unsaved changes and start a new presentation?',
+	'pptx.dialog.discardForOpen': 'Discard unsaved changes and open another presentation?',
 	'pptx.dialog.confirmTitle': 'Confirm',
 	'pptx.dialog.inputTitle': 'Enter a name',
 	'pptx.dialog.noticeTitle': 'Could not complete the action',

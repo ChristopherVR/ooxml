@@ -50,8 +50,8 @@ import {
 	buildFieldSubstitutionContext,
 	canInteractWithElement,
 	computeGridSpacingPx,
-	backstagePresentationBytes,
 	createBackstagePresentation,
+	createDeckReplacement,
 	createCloudDocumentController,
 	clearAutosaveSnapshots,
 	clearClosedAutosaveSnapshot,
@@ -333,7 +333,15 @@ const documentPath = () =>
 	cloudView.value.filePath ?? cloudView.value.fileName ?? 'Untitled Presentation';
 
 // -- Load + parse content ----------------------------------------------
+// File > New, Open, Recent and the cloud places: whether to ask, and what still applies.
+const replacement = createDeckReplacement({
+	isDirty: () => autosave.isDirty.value || Boolean(inlineEdit.inlineEditingElementId.value),
+	saves: saveProgress,
+	dialog: () => ({ t, host: viewerRootRef.value }),
+	onError: (message) => emit('error', message),
+});
 const source = useContentSource({
+	replacement,
 	content: () => props.content,
 	onOpenFile: () => props.onOpenFile,
 	// File > Recent lists the host's recovery store, so it reads from it too.
@@ -368,8 +376,13 @@ provide(ViewerCloudFilesKey, {
 	providers: () => props.fileProviders ?? NO_FILE_PROVIDERS,
 	// Load the bytes like any open, then let the file's storage, name and edit right apply.
 	open: (file: CloudOpenedFile) => {
-		source.openBytes(file.bytes);
-		cloudDocument.open(file);
+		void replacement.open({
+			read: () => file,
+			load: () => {
+				source.openBytes(file.bytes);
+				cloudDocument.open(file);
+			},
+		});
 	},
 	clear: cloudDocument.clear,
 });
@@ -589,24 +602,30 @@ const compatToasts = useCompatibilityToasts({
 	signatureNotice: () => signatureLoadNotice(signatureStatusView(signatures.value, locale.value)),
 });
 
-async function openNewPresentation(templateId: string): Promise<void> {
-	const bytes = await backstagePresentationBytes(templateId);
-	cloudDocument.clear();
-	source.openBytes(bytes);
-}
+/** The last presentation File > New opened like a file: Protected View has nothing to protect. */
+let createdContent: Uint8Array | null = null;
 
 function createPresentation(templateId: string): void {
-	// While a deck loads, or after its load failed, there is no package whose slides could be
-	// swapped: the new presentation opens like a file.
-	if (deckLoading.value) {
-		void openNewPresentation(templateId);
-		return;
-	}
-	slides.value = createBackstagePresentation(templateId);
-	deckReplacements.value += 1;
-	templateElementsBySlideId.value = {};
-	activeSlideIndex.value = 0;
-	selection.selectedElementIds.value = [];
+	void replacement.create({
+		templateId,
+		// While a deck loads, or after its load failed, there is no package whose slides could be
+		// swapped: the new presentation opens like a file.
+		opensAsFile: () => deckLoading.value,
+		// The swap is no undo step here.
+		undoable: false,
+		swap: () => {
+			slides.value = createBackstagePresentation(templateId);
+			deckReplacements.value += 1;
+			templateElementsBySlideId.value = {};
+			activeSlideIndex.value = 0;
+			selection.selectedElementIds.value = [];
+		},
+		load: (bytes) => {
+			cloudDocument.clear();
+			createdContent = bytes;
+			source.openBytes(bytes);
+		},
+	});
 }
 
 // Expose the presentation colour scheme + parsed table-style map to table
@@ -701,7 +720,7 @@ watch(activeContent, () => {
 	history.clearHistory();
 	// A newly opened document is protected again even if the previous one
 	// was unlocked via "Enable Editing" this session.
-	protectedViewDismissed.value = false;
+	protectedViewDismissed.value = activeContent.value === createdContent;
 	readOnlyRec.reset();
 	compatToasts.reset();
 });

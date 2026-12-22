@@ -43,6 +43,7 @@ import {
 	confirmExternalHyperlinkDialog,
 	applyPreferenceToOptions,
 	deleteAutosaveSnapshot,
+	createDeckReplacement,
 	isCleanAfterSave,
 	isDialogAvailable,
 	isCopyAllowed,
@@ -53,7 +54,6 @@ import {
 	openPptxFile,
 	playFeedbackSound,
 	RIBBON_SCOPE_ATTR,
-	backstagePresentationBytes,
 	readBackstageRecentFile,
 	saveFailureMessage,
 	savedPresentationRevision,
@@ -401,6 +401,28 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		 * which used to vanish the moment it finished parsing.
 		 */
 		const [loadOrigin, setLoadOrigin] = useState<CollabLoadOrigin>('bootstrap');
+		// File > New, Open, Recent and the cloud places: whether to ask, and what still applies.
+		const replacedDeckRef = useRef({
+			isDirty: false,
+			deckLoading: false,
+			root: (): HTMLElement | null => null,
+		});
+		const replacementHostRef = useRef({ t, onError });
+		replacementHostRef.current = { t, onError };
+		const deckReplacement = useMemo(
+			() =>
+				createDeckReplacement({
+					isDirty: () => replacedDeckRef.current.isDirty,
+					saves: saveProgress,
+					dialog: () => ({
+						t: replacementHostRef.current.t,
+						host: replacedDeckRef.current.root(),
+					}),
+					onError: (message) => replacementHostRef.current.onError?.(message),
+				}),
+			[saveProgress],
+		);
+		useEffect(() => deckReplacement.loadStarted(), [content, deckReplacement]);
 		// Re-sync when the parent provides a new content buffer (e.g. file reload).
 		useEffect(() => {
 			setContent(incomingContent);
@@ -442,24 +464,29 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				hostOpenFile();
 				return;
 			}
-			void (async () => {
-				const picked = await openPptxFile();
-				if (picked) {
+			void deckReplacement.open({
+				read: openPptxFile,
+				load: (picked) => {
 					cloudDocument.clear();
 					setLoadOrigin('user');
 					setContent(picked.buffer);
-				}
-			})();
-		}, [hostOpenFile, cloudDocument]);
+				},
+			});
+		}, [hostOpenFile, cloudDocument, deckReplacement]);
 		// File > Open > a cloud place: load the bytes like any open, then let the file's storage,
 		// name and edit right apply.
 		const handleOpenCloudFile = useCallback(
 			(file: CloudOpenedFile) => {
-				setLoadOrigin('user');
-				setContent(file.bytes);
-				cloudDocument.open(file);
+				void deckReplacement.open({
+					read: () => file,
+					load: () => {
+						setLoadOrigin('user');
+						setContent(file.bytes);
+						cloudDocument.open(file);
+					},
+				});
 			},
-			[cloudDocument],
+			[cloudDocument, deckReplacement],
 		);
 		const cloudFiles = useMemo<ViewerCloudFiles>(
 			() => ({
@@ -471,30 +498,37 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		);
 		const handleOpenRecentFile = useCallback(
 			(key: string) => {
-				void (async () => {
-					const bytes = await readBackstageRecentFile(key, hostStorage);
-					if (bytes) {
+				void deckReplacement.open({
+					read: () => readBackstageRecentFile(key, hostStorage),
+					load: (bytes) => {
 						cloudDocument.clear();
 						setLoadOrigin('user');
 						setContent(bytes);
-					}
-				})();
+					},
+				});
 			},
-			[hostStorage, cloudDocument],
+			[hostStorage, cloudDocument, deckReplacement],
 		);
 
 		// File > New while a deck loads, or after its load failed: there is no package whose slides
 		// could be swapped, so the new presentation opens like a file.
-		const handleOpenNewPresentation = useCallback(
-			(templateId: string) => {
-				void (async () => {
-					const bytes = await backstagePresentationBytes(templateId);
-					cloudDocument.clear();
-					setLoadOrigin('user');
-					setContent(bytes);
-				})();
+		const createdContentRef = useRef<Uint8Array | null>(null);
+		const handleNewPresentation = useCallback(
+			(templateId: string, swap: () => void) => {
+				void deckReplacement.create({
+					templateId,
+					opensAsFile: () => replacedDeckRef.current.deckLoading,
+					undoable: true,
+					swap,
+					load: (bytes) => {
+						cloudDocument.clear();
+						setLoadOrigin('user');
+						createdContentRef.current = bytes;
+						setContent(bytes);
+					},
+				});
 			},
-			[cloudDocument],
+			[cloudDocument, deckReplacement],
 		);
 
 		// ── File > Options store ─────────────────────────────────────
@@ -526,7 +560,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		// option) puts the deck back in protected view.
 		const [protectedViewOverridden, setProtectedViewOverridden] = useState(false);
 		useEffect(() => {
-			setProtectedViewOverridden(false);
+			// A presentation the user just created comes from nowhere: there is nothing to protect from.
+			setProtectedViewOverridden(content !== null && content === createdContentRef.current);
 		}, [content]);
 		const isProtectedView = viewerOptions.trust.openInProtectedView && !protectedViewOverridden;
 		const handleEnableEditing = useCallback(() => {
@@ -641,6 +676,11 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		});
 
 		const { deckLoading } = state;
+		replacedDeckRef.current = {
+			isDirty: state.isDirty,
+			deckLoading,
+			root: () => containerRef.current,
+		};
 		// Commands that need the whole deck are left out until it has parsed.
 		const { setDeckLoading } = custom;
 		useLayoutEffect(() => setDeckLoading(deckLoading), [setDeckLoading, deckLoading]);
@@ -1727,7 +1767,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 											}
 											mode={mode}
 											onNewPresentation={countDeckReplacement}
-											onOpenNewPresentation={deckLoading ? handleOpenNewPresentation : undefined}
+											onOpenNewPresentation={handleNewPresentation}
 											onImportSlides={(source, indexes) =>
 												slidePackageClipboardRef.current!.importSlides(
 													activeSlideIndex + 1,

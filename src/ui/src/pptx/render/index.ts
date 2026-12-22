@@ -2051,6 +2051,7 @@ export * from './viewer-root-options';
 export * from './ribbon-display';
 export * from './viewer-hyperlinks';
 export * from './viewer-dialogs';
+export * from './deck-replacement';
 export * from './slide-package-clipboard';
 export * from './custom-path-markers';
 

@@ -150,6 +150,10 @@ export const translations = {
 	'pptx.common.close': '閉じる',
 	'pptx.common.save': '保存',
 	'pptx.common.ok': 'OK',
+	'pptx.dialog.discardForNew':
+		'保存されていない変更を破棄して、新しいプレゼンテーションを作成しますか?',
+	'pptx.dialog.discardForOpen':
+		'保存されていない変更を破棄して、別のプレゼンテーションを開きますか?',
 	'pptx.dialog.confirmTitle': '確認',
 	'pptx.dialog.inputTitle': '名前を入力',
 	'pptx.dialog.noticeTitle': '操作を完了できませんでした',

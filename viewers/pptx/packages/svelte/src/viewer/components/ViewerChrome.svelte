@@ -11,13 +11,12 @@
 	 * whole bag rather than ~40 individual props is deliberate; the bag is the
 	 * viewer's single composition root and the chrome reads most of it.
 	 */
-	import { createGuide, describeEmbeddedFontRestrictions, readBackstageRecentFile, toggleSheet } from 'ooxml-ui/pptx';
+	import { createGuide, describeEmbeddedFontRestrictions, toggleSheet } from 'ooxml-ui/pptx';
 	import type { AccountAuthConfig, ToolbarActionId } from 'ooxml-ui/pptx';
 
 	import type { ViewerStateBag } from '../state/create-viewer-state-types';
 	import { nextGuideId } from '../state/guide-id';
 	import { useViewerCustomization } from '../state/viewer-customization.svelte';
-	import { useViewerStorage } from '../state/viewer-storage-context';
 	import type { RibbonDisplayController, SignatureStatusView } from 'ooxml-ui/pptx';
 	import { controllerState } from '../state/controller-state';
 	import Ribbon from './ribbon/Ribbon.svelte';
@@ -71,7 +70,6 @@
 	const effectiveHiddenActions = $derived(hiddenActions ?? []);
 	const custom = useViewerCustomization();
 	// A host-removed dialog loses every entry point: `undefined` hides the button.
-	const viewerStorage = useViewerStorage();
 	const openSettings = $derived(custom.isDialogAvailable('options') ? () => { parityUi.syncAutosave(vm.autosaveEnabled); parityUi.settingsOpen = true; } : undefined);
 	const openPrint = $derived(custom.isDialogAvailable('print') ? () => (parityUi.printSettingsOpen = true) : undefined);
 
@@ -253,15 +251,7 @@
 		{exportUi}
 		onopenfile={vm.openFile}
 		oncreatepresentation={vm.createPresentation}
-		onopenrecent={(key) => {
-			void (async () => {
-				const bytes = await readBackstageRecentFile(key, viewerStorage());
-				if (bytes) {
-					vm.cloudDocument.clear();
-					await loader.load(bytes);
-				}
-			})();
-		}}
+		onopenrecent={vm.openRecentFile}
 		onthemechange={(next) => { loader.presentationTheme = next; loader.colorScheme = next.colorScheme; }}
 		{accountAuth}
 		onentermasterview={(tab) => editor.masterOps.enterTab(tab)}
@@ -383,15 +373,7 @@
 			{exportUi}
 			onopenfile={vm.openFile}
 			oncreatepresentation={vm.createPresentation}
-			onopenrecent={(key) => {
-				void (async () => {
-					const bytes = await readBackstageRecentFile(key, viewerStorage());
-					if (bytes) {
-						vm.cloudDocument.clear();
-						await loader.load(bytes);
-					}
-				})();
-			}}
+			onopenrecent={vm.openRecentFile}
 			onthemechange={(next) => { loader.presentationTheme = next; loader.colorScheme = next.colorScheme; }}
 			{accountAuth}
 			onentermasterview={(tab) => editor.masterOps.enterTab(tab)}

@@ -31,7 +31,6 @@ import {
 	notifyDrawCanvas,
 	applyPreferenceToOptions,
 	buildRasterPictureElement,
-	backstagePresentationBytes,
 	createBackstagePresentation,
 	clearClosedAutosaveSnapshot,
 	deleteAutosaveSnapshot,
@@ -43,7 +42,6 @@ import {
 	masterViewCrudActions,
 	masterViewCrudFailureKey,
 	observeElementHeight,
-	readBackstageRecentFile,
 	SAVE_FAILED_TOAST,
 	saveFailureMessage,
 	readStoredViewerPrefs,
@@ -2767,7 +2765,7 @@ export class PowerPointViewerComponent
 		this.activeSlideIndex.set(resolveInitialSlideIndex(this.initialSlide(), slides.length));
 		// A newly opened document is protected again even if the previous
 		// one was unlocked via "Enable Editing" this session.
-		this.protectedViewDismissed.set(false);
+		this.protectedViewDismissed.set(this.fileIO.isCreatedContent());
 		// The read-only banner and compatibility toasts are per-document
 		// diagnostics; a newly opened deck starts with neither dismissed.
 		this.loadNotices.resetForLoad();
@@ -3105,14 +3103,14 @@ export class PowerPointViewerComponent
 		// write re-parse the deck and re-seed the editor from the original bytes.
 		effect(() => {
 			const content = this.fileIO.activeContent();
-			untracked(
-				() =>
-					void this.loader.load(content, {
-						getRoot: () => this.viewerRoot()?.nativeElement,
-						translate: (key, params) => this.translateService.instant(key, params),
-						initialSlide: this.initialSlide(),
-					}),
-			);
+			untracked(() => {
+				this.fileIO.replacement.loadStarted();
+				void this.loader.load(content, {
+					getRoot: () => this.viewerRoot()?.nativeElement,
+					translate: (key, params) => this.translateService.instant(key, params),
+					initialSlide: this.initialSlide(),
+				});
+			});
 		});
 
 		// Reset to the first slide and seed the editable deck whenever a new
@@ -3621,6 +3619,13 @@ export class PowerPointViewerComponent
 			// A save that lands with no edit in flight leaves the document clean.
 			changeSources: () => this.saveChangeSources(),
 			markSaved: () => this.editor.dirty.set(false),
+			isDirty: () => this.editor.dirty(),
+			saves: this.saveProgress,
+			dialog: () => ({
+				t: (key, params) => this.translateService.instant(key, params),
+				host: this.viewerRoot()?.nativeElement,
+			}),
+			onOpenError: (message) => this.error.emit(message),
 			discardRecovery: () => {
 				const filePath = this.filePath();
 				if (filePath && this.viewerOpts.shouldDiscardAutosaveOnSave()) {
@@ -4157,19 +4162,20 @@ export class PowerPointViewerComponent
 	protected onCreatePresentation(templateId: string): void {
 		// While a deck loads, or after its load failed, there is no package whose slides could be
 		// swapped: the new presentation opens like a file.
-		if (this.loader.deckLoading()) {
-			void (async () => {
-				const bytes = await backstagePresentationBytes(templateId);
+		void this.fileIO.replacement.create({
+			templateId,
+			opensAsFile: () => this.loader.deckLoading(),
+			// `setSlides` starts a new undo history.
+			undoable: false,
+			swap: () => {
+				// A new presentation is not the cloud file: it saves to the host storage again.
 				this.fileIO.clearCloudFile();
-				this.fileIO.contentOverride.set(bytes);
-			})();
-			return;
-		}
-		// A new presentation is not the cloud file: it saves to the host storage again.
-		this.fileIO.clearCloudFile();
-		this.loader.markDeckLoad();
-		this.editor.setSlides(createBackstagePresentation(templateId));
-		this.activeSlideIndex.set(0);
+				this.loader.markDeckLoad();
+				this.editor.setSlides(createBackstagePresentation(templateId));
+				this.activeSlideIndex.set(0);
+			},
+			load: (bytes) => this.fileIO.openCreated(bytes),
+		});
 	}
 
 	/**
@@ -4226,13 +4232,7 @@ export class PowerPointViewerComponent
 	}
 
 	protected onOpenRecentFile(key: string): void {
-		void (async () => {
-			const bytes = await readBackstageRecentFile(key, this.hostStorage());
-			if (bytes) {
-				this.fileIO.clearCloudFile();
-				this.fileIO.contentOverride.set(bytes);
-			}
-		})();
+		this.fileIO.openRecentFile(key);
 	}
 	goNext(): void {
 		this.goTo(this.activeSlideIndex() + 1);

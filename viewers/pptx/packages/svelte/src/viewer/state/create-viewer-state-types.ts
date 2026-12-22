@@ -287,6 +287,8 @@ export interface ViewerStateBag {
 	/** File > Open > "Browse this device" (host override, else the native picker). */
 	openFile(): void;
 	/** File > New for a backstage template. */
+	/** File > Open > Recent. */
+	openRecentFile(key: string): void;
 	createPresentation(templateId: string): void;
 	/** The File > Open cloud file now open; cleared when another document is loaded. */
 	cloudDocument: CloudDocumentController;

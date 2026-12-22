@@ -93,6 +93,10 @@ export interface EarlyOpenHost {
  * load into Svelte reactivity and manages Blob-URL / handler lifecycle.
  */
 export class PresentationLoader {
+	/** The bytes of the last load that started. */
+	source: Uint8Array | ArrayBuffer | null = null;
+	/** Told that a load starts, whoever asked for it. */
+	onLoadStarted?: () => void;
 	/** Parsed slides with lazily-loaded image URLs patched in. */
 	slides = $state.raw<PptxSlide[]>([]);
 	/** Parsed slide-master hierarchy for the dedicated master workspace. */
@@ -378,6 +382,8 @@ export class PresentationLoader {
 	/** Parse a `.pptx` buffer into reactive viewer state. */
 	async load(raw: Uint8Array | ArrayBuffer, origin: CollabLoadOrigin = 'user'): Promise<void> {
 		this.loadOrigin = origin;
+		this.source = raw;
+		this.onLoadStarted?.();
 		const token = ++this.#renderToken;
 		this.#dropProgressive();
 		const { earlyOpen } = this;

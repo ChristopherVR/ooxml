@@ -1,4 +1,6 @@
 import {
+	createDeckReplacement,
+	createSaveProgressController,
 	openPptxFile,
 	readBackstageRecentFile,
 	resolveCollaborationConfig,
@@ -43,7 +45,7 @@ import type { CollabLoadOrigin } from 'ooxml-ui/pptx';
  * panels, are out of scope here; hosts that need them should
  * render `PowerPointViewer` instead.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useTranslation } from '../i18n/use-translation';
 import { buildCanvasProps } from './useViewerBuildingBlocks-canvas-props';
@@ -113,24 +115,42 @@ export function useViewerBuildingBlocks(
 		setLoadOrigin('bootstrap');
 	}, [incomingContent]);
 
+	// File > Open and Recent ask before unsaved changes go. These blocks save through the host.
+	const openDeckRef = useRef({ isDirty: false, root: (): HTMLElement | null => null });
+	const tRef = useRef(t);
+	tRef.current = t;
+	const deckReplacement = useMemo(
+		() =>
+			createDeckReplacement({
+				isDirty: () => openDeckRef.current.isDirty,
+				saves: createSaveProgressController(),
+				dialog: () => ({ t: tRef.current, host: openDeckRef.current.root() }),
+				onError: (message, openError) => console.error(message, openError),
+			}),
+		[],
+	);
+	useEffect(() => deckReplacement.loadStarted(), [content, deckReplacement]);
 	const onOpenFile = useCallback(() => {
-		void (async () => {
-			const picked = await openPptxFile();
-			if (picked) {
+		void deckReplacement.open({
+			read: openPptxFile,
+			load: (picked) => {
 				setLoadOrigin('user');
 				setContent(picked.buffer);
-			}
-		})();
-	}, []);
-	const onOpenRecentFile = useCallback((key: string) => {
-		void (async () => {
-			const bytes = await readBackstageRecentFile(key);
-			if (bytes) {
-				setLoadOrigin('user');
-				setContent(bytes);
-			}
-		})();
-	}, []);
+			},
+		});
+	}, [deckReplacement]);
+	const onOpenRecentFile = useCallback(
+		(key: string) => {
+			void deckReplacement.open({
+				read: () => readBackstageRecentFile(key),
+				load: (bytes) => {
+					setLoadOrigin('user');
+					setContent(bytes);
+				},
+			});
+		},
+		[deckReplacement],
+	);
 
 	const core = useViewerBuildingBlocksCore({
 		content,
@@ -156,6 +176,7 @@ export function useViewerBuildingBlocks(
 		slideSectionGroups,
 		viewerOptions,
 	} = core;
+	openDeckRef.current = { isDirty: state.isDirty, root: () => state.containerRef.current };
 	// Shared slides can arrive before their original PPTX resources finish loading.
 	const canEdit = resolveCollaborationShellEditability({
 		authorizedCanEdit: requestedCanEdit,

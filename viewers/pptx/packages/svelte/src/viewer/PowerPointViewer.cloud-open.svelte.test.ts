@@ -143,6 +143,13 @@ function saveButton(target: HTMLElement): HTMLButtonElement {
 	throw new Error('no Save command rendered');
 }
 
+/** Answers the question about unsaved changes; without one this throws. */
+function answer(button: 'cancel' | 'confirm'): void {
+	const dialogs = document.querySelectorAll('office-ui-message-dialog');
+	expect(dialogs).toHaveLength(1);
+	dialogs[0]!.shadowRoot!.querySelector<HTMLButtonElement>(`button.${button}`)!.click();
+}
+
 describe('PowerPointViewer opening from a cloud place', () => {
 	it('loads the file and saves it to its own storage, not the host storage', async () => {
 		const hostSave = vi.fn(async () => undefined);
@@ -231,5 +238,23 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		await tryHandleEdits(instance);
 		expect(instance.getSlideCount()).toBe(6);
 		expect(instance.isDirty()).toBe(true);
+	});
+
+	it('asks before a cloud file replaces unsaved changes', async () => {
+		const { target, instance } = await mountViewer({ save: vi.fn(async () => undefined) });
+		const before = instance.getSlideCount();
+		instance.addSlide(0);
+		flushSync();
+		const file = await cloudFile({ save: vi.fn() }, true, 4);
+		// The slides on screen stay until the question is answered.
+		await openFromCloud(target, instance, file, before + 1);
+		answer('cancel');
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(instance.getSlideCount()).toBe(before + 1);
+		await openFromCloud(target, instance, file, before + 1);
+		answer('confirm');
+		await vi.waitFor(() => expect(instance.getSlideCount()).toBe(4), { timeout: 15000 });
+		flushSync();
+		expect(instance.isDirty()).toBe(false);
 	});
 });

@@ -118,6 +118,10 @@ it('keeps an edited deck when the load fails, and saves nothing', async () => {
 
 		// File > New leaves the incomplete deck behind: what it opens can be saved.
 		viewer.createPresentation('warm');
+		document
+			.querySelector('office-ui-message-dialog')!
+			.shadowRoot!.querySelector<HTMLButtonElement>('button.confirm')!
+			.click();
 		await vi.waitFor(() => expect(viewer.store.get().deckLoading).toBe(false));
 		await vi.waitFor(() => expect(viewer.getSlideCount()).toBe(1));
 		expect(document.querySelector('[data-pptx-deck-incomplete]')).toBeNull();

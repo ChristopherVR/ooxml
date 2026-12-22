@@ -40,11 +40,16 @@ export interface SaveProgressController extends PptxController<SaveProgressState
 	 * save meta. The progress is cleared when it resolves or rejects; the result is passed on.
 	 */
 	track<T>(run: (onProgress: (progress: DocumentSaveProgress) => void) => Promise<T>): Promise<T>;
+	/** Whether a save of the open document runs, or the last one failed: its bytes may be nowhere. */
+	unsettled(): boolean;
+	/** Another document is loading: the saves of the one before say nothing about it. */
+	documentChanged(): void;
 }
 
 export function createSaveProgressController(): SaveProgressController {
 	const store = createControllerStore<SaveProgressState>({});
 	let runs = 0;
+	let saves = { running: 0, failed: false };
 	const report = (progress: DocumentSaveProgress): void => {
 		store.update((current) =>
 			saveProgressStepChanged(current.announced, progress)
@@ -68,17 +73,32 @@ export function createSaveProgressController(): SaveProgressController {
 		clear: () => store.set({}),
 		async track(run) {
 			const id = ++runs;
+			const own = saves;
+			own.running += 1;
 			try {
-				return await run((progress) => {
+				const result = await run((progress) => {
 					if (id === runs) {
 						report(progress);
 					}
 				});
+				own.failed = false;
+				return result;
+			} catch (error) {
+				// A save dialog the user closed is no failure.
+				if (!(error instanceof Error && error.name === 'AbortError')) {
+					own.failed = true;
+				}
+				throw error;
 			} finally {
+				own.running -= 1;
 				if (id === runs) {
 					store.set({});
 				}
 			}
+		},
+		unsettled: () => saves.running > 0 || saves.failed,
+		documentChanged() {
+			saves = { running: 0, failed: false };
 		},
 	};
 	return controller;

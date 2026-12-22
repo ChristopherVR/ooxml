@@ -123,6 +123,13 @@ async function cloudFile(
 	};
 }
 
+/** Answers the question about unsaved changes; without one this throws. */
+function answer(button: 'cancel' | 'confirm'): void {
+	const dialogs = document.querySelectorAll('office-ui-message-dialog');
+	expect(dialogs).toHaveLength(1);
+	dialogs[0]!.shadowRoot!.querySelector<HTMLButtonElement>(`button.${button}`)!.click();
+}
+
 describe('powerPointViewer opening from a cloud place', () => {
 	it('loads the file and saves it to its own storage, not the host storage', async () => {
 		const hostSave = vi.fn(async () => undefined);
@@ -219,5 +226,26 @@ describe('powerPointViewer opening from a cloud place', () => {
 		await tryHandleEdits(viewer);
 		expect(viewer.getSlideCount()).toBe(6);
 		expect(viewer.isDirty()).toBe(true);
+	});
+
+	it('asks before a cloud file replaces unsaved changes, and never for new content', async () => {
+		const viewer = await mountViewer({ save: vi.fn(async () => undefined) });
+		viewer.addSlide(0);
+		await flushPromises();
+		const file = await cloudFile({ save: vi.fn() }, true, 5);
+		await openFromCloud(file);
+		answer('cancel');
+		await settle();
+		expect(viewer.getSlideCount()).toBe(3);
+		await openFromCloud(file);
+		answer('confirm');
+		await settle(() => viewer.getSlideCount() === 5, 100);
+		expect(viewer.getSlideCount()).toBe(5);
+		viewer.addSlide(0);
+		await flushPromises();
+		await mounted!.setProps({ content: await sampleDeck(4) });
+		await settle(() => viewer.getSlideCount() === 4, 100);
+		expect(document.querySelector('office-ui-message-dialog')).toBeNull();
+		expect(viewer.getSlideCount()).toBe(4);
 	});
 });

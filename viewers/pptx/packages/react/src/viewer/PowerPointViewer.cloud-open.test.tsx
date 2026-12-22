@@ -137,7 +137,7 @@ function click(element: Element | null | undefined): void {
 }
 
 /** File tab, Open; then the place reports `file` as opened, and its slides load. */
-async function openFromCloud(viewer: LiveHandle, file: CloudOpenedFile): Promise<void> {
+async function openFromCloud(viewer: LiveHandle, file: TestCloudFile): Promise<void> {
 	const slides = file.slides;
 	click([...ribbonTabButtons(container)].find((tab) => tab.textContent === 'File'));
 	click(
@@ -182,6 +182,13 @@ async function cloudFile(
 		storage,
 		slides,
 	};
+}
+
+/** Answers the question about unsaved changes; without one this throws. */
+function answer(button: 'cancel' | 'confirm'): void {
+	const dialogs = document.querySelectorAll('office-ui-message-dialog');
+	expect(dialogs).toHaveLength(1);
+	dialogs[0]!.shadowRoot!.querySelector<HTMLButtonElement>(`button.${button}`)!.click();
 }
 
 describe('PowerPointViewer opening from a cloud place', () => {
@@ -288,5 +295,24 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		expect(viewer().getSlideCount()).toBe(6);
 		expect(viewer().getMode()).toBe('edit');
 		expect(viewer().isDirty()).toBe(true);
+	});
+
+	it('asks before a cloud file replaces unsaved changes', async () => {
+		const viewer = await mount({ save: vi.fn(async () => undefined) });
+		await act(async () => {
+			viewer().addSlide(0);
+			await Promise.resolve();
+		});
+		const file = await cloudFile({ save: vi.fn() }, true, 5);
+		// The three slides on screen stay until the question is answered.
+		await openFromCloud(viewer, { ...file, slides: 3 });
+		await act(async () => answer('cancel'));
+		await settle();
+		expect(viewer().getSlideCount()).toBe(3);
+		await openFromCloud(viewer, { ...file, slides: 3 });
+		await act(async () => answer('confirm'));
+		await until('the cloud file', () => viewer().getSlideCount() === 5);
+		await settle();
+		expect(viewer().isDirty()).toBe(false);
 	});
 });

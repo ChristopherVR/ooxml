@@ -4330,6 +4330,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       parse, then fills thumbnails progressively (`progressive-slide-preview.ts`); browser timing
       benchmarks (`e2e/pptx/progressive-open.spec.ts`) and a large-deck work budget guard it
       (2026-11-26).
+- [ ] **P2** File > New, Open, Recent and the cloud places ask before unsaved changes go, through one
+      shared decision in all five bindings (`render/deck-replacement.ts`,
+      `e2e/pptx/unsaved-changes-question.spec.ts`, 2026-12-22); the tests have not been run yet. New
+      asks in Vue, Angular and Svelte, where the swap ends or skips the undo history, and needs no
+      question in React and vanilla, where Undo brings the slides back.
 - [ ] **P1** Editing while the rest of a deck parses. A deck of 40 slides or more now opens for
       editing in all five bindings as soon as the opening slide has parsed
       (`loader/progressive-open-session.ts` over the shared `createProgressiveDeckController`):

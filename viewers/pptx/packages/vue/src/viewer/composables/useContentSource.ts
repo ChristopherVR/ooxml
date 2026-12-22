@@ -7,7 +7,7 @@
  * is cleared whenever the host supplies a fresh `content`, so an external reload
  * always wins over a locally-opened file.
  */
-import type { CollabLoadOrigin, DocumentStorage } from 'ooxml-ui/pptx';
+import type { CollabLoadOrigin, DeckReplacement, DocumentStorage } from 'ooxml-ui/pptx';
 import { openPptxFile, readBackstageRecentFile } from 'ooxml-ui/pptx';
 import type { ComputedRef, Ref } from 'vue';
 import { computed, ref, watch } from 'vue';
@@ -24,6 +24,8 @@ export interface UseContentSourceOptions {
 	 * open or a recent open): a file opened from a cloud place stops applying.
 	 */
 	onDocumentReplaced?: () => void;
+	/** The shared question and order behind File > Open and Recent. */
+	replacement: DeckReplacement;
 }
 
 export interface UseContentSourceResult {
@@ -52,6 +54,7 @@ export function useContentSource(options: UseContentSourceOptions): UseContentSo
 		options.onDocumentReplaced?.();
 	});
 	const activeContent = computed(() => internalContent.value ?? options.content());
+	watch(activeContent, () => options.replacement.loadStarted(), { flush: 'sync' });
 
 	function handleOpenFile(): void {
 		const override = options.onOpenFile();
@@ -59,23 +62,23 @@ export function useContentSource(options: UseContentSourceOptions): UseContentSo
 			override();
 			return;
 		}
-		void (async () => {
-			const picked = await openPptxFile();
-			if (picked) {
+		void options.replacement.open({
+			read: openPptxFile,
+			load: (picked) => {
 				options.onDocumentReplaced?.();
 				internalContent.value = new Uint8Array(picked.buffer);
-			}
-		})();
+			},
+		});
 	}
 
 	function handleOpenRecentFile(key: string): void {
-		void (async () => {
-			const bytes = await readBackstageRecentFile(key, options.storage?.());
-			if (bytes) {
+		void options.replacement.open({
+			read: () => readBackstageRecentFile(key, options.storage?.()),
+			load: (bytes) => {
 				options.onDocumentReplaced?.();
 				internalContent.value = bytes;
-			}
-		})();
+			},
+		});
 	}
 
 	function openBytes(bytes: Uint8Array): void {

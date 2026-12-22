@@ -34,7 +34,7 @@ async function cloudFile(storage: DocumentStorage, canEdit = true): Promise<Clou
 	} as unknown as CloudOpenedFile;
 }
 
-function harness(hostStorage: DocumentStorage, hostCanEdit = true) {
+function harness(hostStorage: DocumentStorage, hostCanEdit = true, edited = false) {
 	const destroyRef: Pick<DestroyRef, 'onDestroy'> = { onDestroy: () => () => {} };
 	const injector = Injector.create({
 		providers: [
@@ -71,6 +71,8 @@ function harness(hostStorage: DocumentStorage, hostCanEdit = true) {
 		hostStorage: () => hostStorage,
 		fileName: () => view().fileName,
 		changeSources: () => [],
+		isDirty: () => edited,
+		dialog: () => ({ t: (key) => key }),
 		markSaved: () => {
 			dirty = false;
 		},
@@ -148,5 +150,33 @@ describe('ViewerFileIOService opening from a cloud place', () => {
 		await fileIO.save();
 		expect(hostSave).toHaveBeenCalledOnce();
 		expect(cloudSave).not.toHaveBeenCalled();
+	}, 60_000);
+
+	it('asks before a cloud file replaces unsaved changes', async () => {
+		const { fileIO, view } = harness({ save: vi.fn() }, true, true);
+		const answer = (button: string) =>
+			document
+				.querySelector('office-ui-message-dialog')!
+				.shadowRoot!.querySelector<HTMLButtonElement>(`button.${button}`)!
+				.click();
+		const file = await cloudFile({ save: vi.fn() });
+		fileIO.openCloudFile(file);
+		answer('cancel');
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(view().fileName).toBe('Host.pptx');
+		expect(fileIO.contentOverride()).toBeNull();
+		fileIO.openCloudFile(file);
+		answer('confirm');
+		await vi.waitFor(() => expect(view().fileName).toBe('Cloud.pptx'));
+		expect(fileIO.contentOverride()).toBe(file.bytes);
+	}, 60_000);
+
+	it('knows the presentation the user created from a file the user opened', async () => {
+		const { fileIO } = harness({ save: vi.fn() });
+		expect(fileIO.isCreatedContent()).toBe(false);
+		fileIO.openCreated(await deck(1));
+		expect(fileIO.isCreatedContent()).toBe(true);
+		fileIO.openCloudFile(await cloudFile({ save: vi.fn() }));
+		expect(fileIO.isCreatedContent()).toBe(false);
 	}, 60_000);
 });

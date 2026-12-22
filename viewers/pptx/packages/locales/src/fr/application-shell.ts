@@ -157,6 +157,10 @@ export const translations = {
 	'pptx.common.close': 'Fermer',
 	'pptx.common.save': 'Sauvegarder',
 	'pptx.common.ok': 'OK',
+	'pptx.dialog.discardForNew':
+		'Abandonner les modifications non enregistrées et créer une présentation ?',
+	'pptx.dialog.discardForOpen':
+		'Abandonner les modifications non enregistrées et ouvrir une autre présentation ?',
 	'pptx.dialog.confirmTitle': 'Confirmer',
 	'pptx.dialog.inputTitle': 'Saisir un nom',
 	'pptx.dialog.noticeTitle': "Impossible de terminer l'action",

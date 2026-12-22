@@ -149,6 +149,10 @@ export const translations = {
 	'pptx.common.close': '닫기',
 	'pptx.common.save': '저장',
 	'pptx.common.ok': '확인',
+	'pptx.dialog.discardForNew':
+		'저장되지 않은 변경 내용을 취소하고 새 프레젠테이션을 시작하시겠습니까?',
+	'pptx.dialog.discardForOpen':
+		'저장되지 않은 변경 내용을 취소하고 다른 프레젠테이션을 여시겠습니까?',
 	'pptx.dialog.confirmTitle': '확인',
 	'pptx.dialog.inputTitle': '이름 입력',
 	'pptx.dialog.noticeTitle': '작업을 완료할 수 없습니다',

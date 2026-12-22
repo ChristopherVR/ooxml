@@ -1,8 +1,5 @@
-import {
-	backstagePresentationBytes,
-	createBackstagePresentation,
-	openPptxFile,
-} from 'ooxml-ui/pptx';
+import type { DeckReplacement, DocumentStorage } from 'ooxml-ui/pptx';
+import { createBackstagePresentation, openPptxFile, readBackstageRecentFile } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 
 import type { PresentationLoader } from './presentation-loader.svelte';
@@ -22,6 +19,7 @@ import type { PresentationLoader } from './presentation-loader.svelte';
  */
 export function createOpenFile(
 	loader: PresentationLoader,
+	replacement: DeckReplacement,
 	getOverride: () => (() => void) | undefined,
 	onPicked?: () => void,
 ): () => void {
@@ -31,34 +29,56 @@ export function createOpenFile(
 			override();
 			return;
 		}
-		void (async () => {
-			const picked = await openPptxFile();
-			if (picked) {
+		void replacement.open({
+			read: openPptxFile,
+			load: (picked) => {
 				onPicked?.();
-				await loader.load(picked.buffer);
-			}
-		})();
+				return loader.load(picked.buffer);
+			},
+		});
+	};
+}
+
+/** File > Open > Recent, from the host's recovery store. */
+export function createOpenRecentFile(
+	loader: PresentationLoader,
+	replacement: DeckReplacement,
+	getStorage: () => DocumentStorage | undefined,
+	onPicked: () => void,
+): (key: string) => void {
+	return (key) => {
+		void replacement.open({
+			read: () => readBackstageRecentFile(key, getStorage()),
+			load: (bytes) => {
+				onPicked();
+				return loader.load(bytes);
+			},
+		});
 	};
 }
 
 /**
  * File > New. It swaps the slides of the open deck, but while a deck loads, or after its load
- * failed, there is no package to keep: then the new presentation opens like a file.
+ * failed, there is no package to keep: then the new presentation opens like a file (`onOpened`
+ * gets its bytes before they load).
  */
 export function createNewPresentation(
 	loader: PresentationLoader,
+	replacement: DeckReplacement,
 	editor: { setSlides(slides: PptxSlide[]): void },
-	onReplaced: () => void,
+	onOpened: (bytes: Uint8Array) => void,
 ): (templateId: string) => void {
 	return (templateId) => {
-		if (!loader.deckLoading) {
-			editor.setSlides(createBackstagePresentation(templateId));
-			return;
-		}
-		void (async () => {
-			const bytes = await backstagePresentationBytes(templateId);
-			onReplaced();
-			await loader.load(bytes);
-		})();
+		void replacement.create({
+			templateId,
+			opensAsFile: () => loader.deckLoading,
+			// `setSlides` starts a new undo history.
+			undoable: false,
+			swap: () => editor.setSlides(createBackstagePresentation(templateId)),
+			load: (bytes) => {
+				onOpened(bytes);
+				return loader.load(bytes);
+			},
+		});
 	};
 }
