@@ -39,13 +39,11 @@ import {
 import { svgTextArea } from './svg-text-area';
 import {
 	svgBaselineSegments,
-	svgDecorationStyle,
 	svgEquationSegments,
 	type SvgEquationDrawing,
 	type SvgEquationPainter,
 	type SvgTextSegment,
 } from './svg-text-runs';
-import { unpaintedFormatting } from './svg-unpainted';
 import { renderSvgEnvelope } from './svg-text-envelope';
 import { renderSvgWarp, supportsSvgWarp } from './svg-text-warp';
 import { svgCapsSegments } from './svg-caps-text';
@@ -135,6 +133,8 @@ export interface SvgExportOptions {
 	 * styles, lines keep their gradients, and link targets are left out. Default `false`.
 	 */
 	forBrowser?: boolean;
+	/** CSS for underline and strike styles that `text-decoration` alone cannot name. */
+	decorationStyle?: (style: TextStyle, underline: boolean) => string | undefined;
 	/** Draws an equation. Without it the equation's stand-in text is written. */
 	equation?: SvgEquationPainter;
 	/** Leave out each object that would take the slide past these bounds, and report it. */
@@ -151,6 +151,8 @@ export interface SvgExportOptions {
 	idNamespace?: number | string;
 	/** Reports formatting or content that the drawing leaves out, in words. */
 	onUnpainted?: (what: string) => void;
+	/** Called with each visible element, groups included, before it is drawn. */
+	onElement?: (element: PptxElement) => void;
 	/** Reports any element whose drawing falls back to a placeholder. */
 	onPlaceholder?: (kind: PptxElement['type']) => void;
 }
@@ -180,10 +182,12 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		hyperlinkColor: opts?.hyperlinkColor,
 		forBrowser: opts?.forBrowser === true,
 		equation: opts?.equation,
+		decorationStyle: opts?.decorationStyle,
 		fieldText: opts?.fieldText,
 		chartSvg: opts?.chartSvg,
 		onPlaceholder: opts?.onPlaceholder,
 		onUnpainted: opts?.onUnpainted,
+		onElement: opts?.onElement,
 	};
 }
 
@@ -800,7 +804,7 @@ function renderText(
 			segAttrs['text-decoration'] = singleStrike ? 'underline line-through' : 'underline';
 		else if (singleStrike) segAttrs['text-decoration'] = 'line-through';
 		if (defaults.forBrowser) {
-			segAttrs.style = svgDecorationStyle(segStyle, underline);
+			segAttrs.style = defaults.decorationStyle?.(segStyle, underline);
 			segAttrs['fill-opacity'] = segStyle.colorRef?.alpha;
 			const stops = segStyle.textFillGradientStops;
 			if (segStyle.textFillNone) segAttrs.fill = 'none';
@@ -987,8 +991,6 @@ const isRightToLeft = (text: string) =>
 		text,
 	);
 
-const LINE_SHADOW = 'Shadows of lines are not drawn.';
-
 function renderShapeShadow(
 	body: string,
 	el: PptxElementWithShapeStyle,
@@ -1025,7 +1027,7 @@ function renderShapeShadow(
 	}
 	// A filter's region is a share of the object's box, and a browser hides an object without one.
 	if (forBrowser && !(el.width > 0 && el.height > 0)) {
-		onUnpainted?.(LINE_SHADOW);
+		onUnpainted?.('Shadows of lines are not drawn.');
 		return body;
 	}
 	let dx = style.shadowOffsetX ?? 0;
@@ -1833,7 +1835,7 @@ function paintElement(
 			height: exact(el.height, el.heightEmu),
 		};
 	}
-	if (defaults.onUnpainted) for (const what of unpaintedFormatting(el)) defaults.onUnpainted(what);
+	defaults.onElement?.(el);
 	const transform = renderTransform(el);
 	const opacity = el.opacity;
 	const firstDef = ctx.defs.length;
@@ -1850,8 +1852,6 @@ function paintElement(
 			break;
 
 		case 'connector':
-			if (el.shapeStyle?.shadowColor && el.shapeStyle.shadowOpacity !== 0)
-				defaults.onUnpainted?.(LINE_SHADOW);
 			inner = renderConnector(el, ctx, defaults.forBrowser);
 			break;
 

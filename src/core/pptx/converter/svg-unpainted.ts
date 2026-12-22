@@ -46,6 +46,12 @@ function segmentEffects(segments: readonly TextSegment[] | undefined) {
 export function unpaintedFormatting(element: PptxElement): string[] {
 	const found =
 		'shapeStyle' in element && element.shapeStyle ? shapeEffects(element.shapeStyle) : [];
+	if (
+		element.type === 'connector' &&
+		element.shapeStyle?.shadowColor &&
+		element.shapeStyle.shadowOpacity !== 0
+	)
+		found.push('Shadows of lines are not drawn.');
 	const hasText = (segments: readonly TextSegment[] | undefined) =>
 		segments?.some(({ text, fieldType }) => Boolean(text.trim() || fieldType)) === true;
 	// A field can be the only text, and its value is not in `text` until it is drawn.

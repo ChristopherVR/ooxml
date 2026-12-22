@@ -9,6 +9,8 @@ import { flattenElementsDeep, MAX_ELEMENT_DEPTH } from '../core/utils/flatten-el
 import { substituteFieldText } from '../core/utils/text-field-substitution';
 import { deckPictureInliner, inlineSlidePictures } from './deck-svg-pictures';
 import { usesStaticChart } from './static-chart-types';
+import { svgDecorationStyle } from './svg-decoration-style';
+import { unpaintedFormatting } from './svg-unpainted';
 import { withoutIllegalXml } from './svg-xml';
 import { SvgExporter, TOO_DEEP, type SvgMarkupLimits } from './SvgExporter';
 
@@ -138,6 +140,7 @@ export async function exportDeckSvg(
 			hyperlinkColor: theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,
 			physicalTextSize: true,
 			forBrowser: true,
+			decorationStyle: svgDecorationStyle,
 			...(equations && {
 				equation: (source, size, scale) =>
 					equations.drawPptxEquation(source, size, scale) ??
@@ -175,6 +178,7 @@ export async function exportDeckSvg(
 			},
 			onPlaceholder: (kind) => warn(`A placeholder stands in for an object (${kind}).`),
 			onUnpainted: warn,
+			onElement: (element) => unpaintedFormatting(element).forEach(warn),
 		});
 		// Charts and equations write their own text.
 		svgs.push(withoutIllegalXml(svg));
