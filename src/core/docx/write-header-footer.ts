@@ -105,7 +105,7 @@ export const headerFooterRelationships = (
 ): Map<string, string> =>
 	new Map(
 		[...relationships]
-			.filter(([, { type }]) => /\/(?:header|footer)$/.test(type))
+			.filter(([, { type, mode }]) => mode !== 'External' && /\/(?:header|footer)$/.test(type))
 			.map(([id, { target }]) => [resolvePartTarget(mainPart, target), id]),
 	);
 

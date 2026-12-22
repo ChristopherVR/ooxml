@@ -74,24 +74,71 @@ describe('header and footer editing', () => {
 			'word/header2.xml',
 		);
 	});
-	it('keeps the header of a new section when the section after it gets one of its own', async () => {
-		const loaded = await loadDocx(await fixture());
-		const model = cloneModel(loaded.model);
-		const [first, last] = [at(model.sections, 0), at(model.sections, 1)];
-		// A break after the first paragraph of the last section, whose header is then unlinked.
-		model.blocks.splice(1, 0, { type: 'paragraph', id: 'new', runs: [{ text: 'New' }] });
-		const own = { ...must(last.headers?.default, 'header'), sourcePartName: 'word/header1.xml' };
-		model.sections = [
-			first,
-			{ ...structuredClone(last), endsAtBlockId: 'new' },
-			{ ...last, headers: { default: { ...own, partName: 'word/header2.xml' } } },
-		];
-		const { model: saved } = await loadDocx(await loaded.save(model));
-		expect(saved.sections?.map(({ headers }) => headers?.default?.partName)).toEqual([
-			'word/header1.xml',
-			'word/header1.xml',
-			'word/header2.xml',
-		]);
+	/** The fixture with its header and footer shown as `slot`. */
+	async function shownAs(
+		slot: 'default' | 'first' | 'even',
+		relationships = '',
+	): Promise<Uint8Array> {
+		const zip = await JSZip.loadAsync(await fixture());
+		const change = async (name: string, edit: (xml: string) => string) =>
+			zip.file(name, edit(await zip.file(name)!.async('string')));
+		await change('word/document.xml', (xml) =>
+			xml.replaceAll('w:type="default"', `w:type="${slot}"`),
+		);
+		await change('word/_rels/document.xml.rels', (xml) =>
+			xml.replace('<Relationship ', `${relationships}<Relationship `),
+		);
+		return zip.generateAsync({ type: 'uint8array' });
+	}
+	it.each([
+		['headers', 'default', 1],
+		['headers', 'first', 1],
+		['headers', 'even', 1],
+		['footers', 'default', 1],
+		['footers', 'first', 1],
+		['headers', 'default', 2],
+		['footers', 'default', 2],
+	] as const)(
+		'keeps the %s (%s) of %i new sections when the section after them gets its own',
+		async (kind, slot, breaks) => {
+			const loaded = await loadDocx(await shownAs(slot));
+			const model = cloneModel(loaded.model);
+			const [first, last] = [at(model.sections, 0), at(model.sections, 1)];
+			// Breaks at the start of the last section, whose header or footer is then unlinked.
+			const ids = Array.from({ length: breaks }, (_, index) => `new${index}`);
+			model.blocks.splice(
+				1,
+				0,
+				...ids.map((id) => ({ type: 'paragraph' as const, id, runs: [{ text: id }] })),
+			);
+			const content = must(last[kind]?.[slot], kind);
+			const [old, own] = [content.partName, content.partName.replace('1', '2')];
+			model.sections = [
+				first,
+				...ids.map((id) => ({ ...structuredClone(last), endsAtBlockId: id })),
+				{ ...last, [kind]: { [slot]: { ...content, sourcePartName: old, partName: own } } },
+			];
+			const { model: saved } = await loadDocx(await loaded.save(model));
+			expect(saved.sections?.map((section) => section[kind]?.[slot]?.partName)).toEqual([
+				old,
+				...ids.map(() => old),
+				own,
+			]);
+		},
+	);
+	it('refers a new section to no part outside the package', async () => {
+		const outside = `<Relationship Id="rId9" Type="${r}/header" Target="header1.xml" TargetMode="External"/>`;
+		for (const relationships of [outside, outside.replace('rId9', 'rId0')]) {
+			const loaded = await loadDocx(await shownAs('default', relationships));
+			const model = cloneModel(loaded.model);
+			const last = at(model.sections, 1);
+			model.blocks.splice(1, 0, { type: 'paragraph', id: 'new', runs: [{ text: 'New' }] });
+			model.sections!.splice(1, 0, { ...structuredClone(last), endsAtBlockId: 'new' });
+			const saved = await JSZip.loadAsync(await loaded.save(model));
+			const xml = await saved.file('word/document.xml')!.async('string');
+			expect(xml.match(/<w:headerReference[^>]*r:id="rId1"/g)).toHaveLength(3);
+			expect(xml).not.toMatch(/rId[09]"/);
+		}
 	});
 	it('copies a new header from no part but a header or footer', async () => {
 		const input = await JSZip.loadAsync(await fixture());
