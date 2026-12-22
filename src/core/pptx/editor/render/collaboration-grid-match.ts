@@ -72,7 +72,7 @@ function alignLists(
 	cost: number,
 	same: (from: number, to: number) => boolean,
 	score: (from: number, to: number) => number,
-	prefer: (from: number) => number,
+	prefer: (from: number, to: number) => number,
 ): Alignment | undefined {
 	let [start, end] = [0, 0];
 	if (base === next || base * next * cost > MAX_COMPARISONS) {
@@ -89,14 +89,19 @@ function alignLists(
 	const inside = (index: number): boolean => index >= start && index < base - end;
 	if (old * now * cost > MAX_COMPARISONS) {
 		return base === next
-			? { to: Array.from({ length: base }, (_, i) => i), options: (i) => [i], gaps: [] }
+			? {
+					to: Array.from({ length: base }, (_, i) => i),
+					options: (i) => [i],
+					gaps: [],
+					guessed: true,
+				}
 			: undefined;
 	}
 	const found = align(
 		old,
 		now,
 		(from, to) => score(from + start, to + start),
-		(from) => prefer(from + start),
+		(from, to) => prefer(from + start, to + start),
 	);
 	const moved = (to: number | undefined): number | undefined =>
 		to === undefined ? undefined : to + start;
@@ -127,7 +132,8 @@ function wordsOf(grid: Grid): string[][] {
 }
 
 /**
- * Finds the rows and columns of `base` in `next`. Between equal answers those win that keep what
+ * Finds the rows and columns of `base` in `next`. As many as possible of those that say the very
+ * same are kept, and only then those that are alike: a table of "Yes" has many rows that are alike. Between equal answers those win that keep what
  * `changed` says somebody else edited.
  */
 function versionOf(
@@ -141,6 +147,7 @@ function versionOf(
 		row.forEach((word) => count.set(word, (count.get(word) ?? 0) + 1));
 		return count;
 	});
+	const kept = (base.columns + 2) * (Math.min(base.rows.length, next.rows.length) + 1);
 	const rows = alignLists(
 		base.rows.length,
 		next.rows.length,
@@ -148,15 +155,25 @@ function versionOf(
 		(from, to) =>
 			deepEqual(base.texts[from], next.texts[to]) && deepEqual(words[from], newWords[to]),
 		(from, to) => {
-			// More than half of it has to be the same.
+			const [old, now] = [words[from]!, newWords[to]!];
+			if (old.length === 0) {
+				// A blank row may have been filled in.
+				return now.length === 0 ? 1 : 0;
+			}
+			if (deepEqual(old, now)) {
+				return kept;
+			}
+			// More than half of it has to be the same; the first cell often says which row it is.
 			const left = new Map(counts[from]);
 			let shared = 0;
-			for (const word of newWords[to]!) {
+			for (const word of now) {
 				const count = left.get(word) ?? 0;
 				shared += count > 0 ? 1 : 0;
 				left.set(word, count - 1);
 			}
-			return 2 * shared - Math.max(words[from]!.length, newWords[to]!.length);
+			const first = base.texts[from]![0];
+			const named = first && first === next.texts[to]![0] ? 1 : 0;
+			return 2 * shared - Math.max(old.length, now.length) + named;
 		},
 		(row) => (changed.row(row) ? 1 : 0),
 	);
@@ -189,23 +206,29 @@ function versionOf(
 				: weight * Math.round((10 * (old.length + 1 - count.get(text)!)) / old.length),
 		);
 	});
-	const closeTo = (from: number, to: number): boolean => close(base.header[from], next.header[to]);
+	const most = 40 * lines.length * (Math.min(base.columns, next.columns) + 1);
+	const same = (from: number, to: number): boolean =>
+		lines.every(({ old, now }) => old[from] === now[to]);
 	const columns = alignLists(
 		base.columns,
 		next.columns,
 		lines.length,
-		(from, to) => lines.every(({ old, now }) => old[from] === now[to]),
+		same,
 		(from, to) => {
+			if (same(from, to)) {
+				return lines.some(({ old }) => old[from]) ? most : 1;
+			}
 			let score = 0;
 			lines.forEach(({ old, now }, line) => {
 				if (old[from] && now[to]) {
 					score += old[from] === now[to] ? weights[line]![from]! : -weights[line]![from]!;
 				}
 			});
-			// A column keeps its width beside a new one, which tells equal columns apart.
-			return score * (base.columns + 1) + (closeTo(from, to) ? 1 : 0);
+			return 2 * score;
 		},
-		(column) => (changed.column(column) ? 1 : 0),
+		// A column keeps its width beside a new one, which tells equal columns apart.
+		(column, to) =>
+			(changed.column(column) ? 1 : 0) + (close(base.header[column], next.header[to]) ? 2 : 0),
 	);
 	if (!columns) {
 		return undefined;
@@ -232,36 +255,83 @@ function lives(old: string, now: string): boolean {
 
 /**
  * Whether it is sure where each item went that somebody else `changed`. One that said something of
- * which nothing is left may as well be gone, and what is there now another.
+ * which nothing is left may as well be gone, and what is there now another. `count` is how many
+ * items there are now.
  */
 function isCertain(
 	found: Alignment,
+	count: number,
 	changed: (index: number) => boolean,
 	old: Cells,
 	now: Cells,
 ): boolean {
-	const same = (index: number, to: number): boolean => deepEqual(old(index), now(to));
 	const isBlank = (cells: readonly string[]): boolean => cells.every((text) => text === '');
-	const newOnes = found.gaps.flatMap((gap) => gap.next);
+	const allOf = (cells: readonly string[]): string => cells.join('\u0001');
+	const before = found.to.map((_, index) => old(index));
+	const after = Array.from({ length: count }, (_, place) => now(place));
+	const from = new Map(found.to.map((to, index) => [to, index]));
+	const same = (index: number, place: number): boolean => deepEqual(before[index], after[place]);
+	// What a cell says tells an item from the others when none of them says it there.
+	const said = new Map<string, number>();
+	before.forEach((cells) =>
+		cells.forEach((text, at) => said.set(`${at} ${text}`, (said.get(`${at} ${text}`) ?? 0) + 1)),
+	);
+	/** What is said by items now that are not just as they were. */
+	const others = new Set<string>();
+	after.forEach((cells, place) => {
+		const index = from.get(place);
+		if (index === undefined || !same(index, place)) {
+			others.add(allOf(cells));
+			cells.forEach((text, at) => others.add(`${at} ${text}`));
+		}
+	});
+	/** Blank items beside a new one that is not: the new one may be one of them, filled in. */
+	const unsure = new Set<number>();
+	for (const order of count === before.length
+		? []
+		: [[...after.keys()], [...after.keys()].reverse()]) {
+		let isBeside = false;
+		for (const place of order) {
+			if (!isBlank(after[place]!)) {
+				isBeside = !from.has(place);
+			} else if (isBeside) {
+				unsure.add(place);
+			}
+		}
+	}
 	const inGap = new Map(
 		found.gaps.flatMap((gap) => gap.base.map((index) => [index, gap] as const)),
 	);
-	return found.to.every((to, index) => {
-		if (!changed(index)) {
+	return before.every((cells, index) => {
+		const to = found.to[index];
+		if (!changed(index) || (to !== undefined && same(index, to) && !unsure.has(to))) {
 			return true;
 		}
-		const cells = old(index);
-		if (to === undefined) {
-			// Taken out, unless it was moved, or is one of several new ones in its place.
-			const isNew = inGap.get(index)?.next.length;
-			return !isNew && (isBlank(cells) || !newOnes.some((place) => same(index, place)));
-		}
-		if (!isBlank(cells) && !now(to).some((text, place) => lives(cells[place]!, text))) {
+		const blank = isBlank(cells);
+		if (found.guessed || (!blank && to === undefined && others.has(allOf(cells)))) {
 			return false;
 		}
-		// Every answer is as good for an item that is still as it was in one of its places.
-		const options = found.options(index);
-		return options.length < 2 || options.some((place) => place !== undefined && same(index, place));
+		if (to === undefined) {
+			// Taken out, unless it is one of several new ones in its place.
+			return !inGap.get(index)?.next.length;
+		}
+		if (blank) {
+			return count === before.length && found.options(index).length < 2;
+		}
+		const own = cells.flatMap((text, at) =>
+			text !== '' && said.get(`${at} ${text}`) === 1 ? [at] : [],
+		);
+		const cellsNow = after[to]!;
+		if (own.length > 0 && cells[own[0]!] === cellsNow[own[0]!]) {
+			return true;
+		}
+		const places = own.length > 0 ? own : [...cells.keys()];
+		return (
+			!others.has(allOf(cells)) &&
+			!own.some((at) => cells[at] !== cellsNow[at] && others.has(`${at} ${cells[at]}`)) &&
+			places.some((at) => lives(cells[at]!, cellsNow[at]!)) &&
+			found.options(index).length < 2
+		);
 	});
 }
 
@@ -270,15 +340,16 @@ function changesIn(base: Grid, next: Version, kind: Kind): { rows: boolean[]; co
 	const fields = [...Object.keys(kind.lists), ...kind.points];
 	const rows = base.rows.map(() => false);
 	const columns = Array.from({ length: base.columns }, () => false);
-	const itemAt = (row: Rec | undefined, key: string, column: number | undefined): unknown => {
-		if (column === undefined) {
-			return undefined;
-		}
+	/** The items of a row by column. */
+	const itemsOf = (row: Rec, key: string): ((column: number | undefined) => unknown) => {
+		const list = listOf(row, key);
 		if (!kind.points.includes(key)) {
-			return listOf(row, key)[column];
+			return (column) => (column === undefined ? undefined : list[column]);
 		}
-		const point = listOf(row, key).find((item) => (item as Rec | undefined)?.idx === column);
-		return point && { ...(point as Rec), idx: 0 };
+		const points = new Map(
+			list.map((item) => [(item as Rec | undefined)?.idx, { ...(item as Rec), idx: 0 }]),
+		);
+		return (column) => points.get(column);
 	};
 	base.rows.forEach((row, index) => {
 		const to = next.rows.to[index];
@@ -287,11 +358,11 @@ function changesIn(base: Grid, next: Version, kind: Kind): { rows: boolean[]; co
 			return;
 		}
 		rows[index] = true;
-		for (let column = 0; column < base.columns; column++) {
-			const place = next.columns.to[column];
-			columns[column] ||= fields.some(
-				(key) => !deepEqual(itemAt(row, key, column), itemAt(now, key, place)),
-			);
+		for (const key of fields) {
+			const [old, own] = [itemsOf(row, key), itemsOf(now, key)];
+			for (let column = 0; column < base.columns; column++) {
+				columns[column] ||= !deepEqual(old(column), own(next.columns.to[column]));
+			}
 		}
 	});
 	columns.forEach((_, column) => {
@@ -328,23 +399,36 @@ export function matchBoth(
 			return undefined;
 		}
 		result[side] = found;
-		const inBase = found.rows.to.flatMap((to, from) => (to === undefined ? [] : [{ from, to }]));
+		const matched = ({ to }: Alignment): { from: number; to: number }[] =>
+			to.flatMap((place, from) => (place === undefined ? [] : [{ from, to: place }]));
+		const [inBase, stayed] = [matched(found.rows), matched(found.columns)];
 		const columnOf =
 			({ texts, heads }: Grid, key: 'from' | 'to'): Cells =>
 			(column) => [
-				...inBase.map((row) => texts[row[key]]![column] ?? ''),
 				...(heads ? [heads[column] ?? ''] : []),
+				...inBase.map((row) => texts[row[key]]![column] ?? ''),
 			];
 		const rowOf =
-			({ rows, texts }: Grid, places: readonly (number | undefined)[]): Cells =>
+			({ rows, texts }: Grid, key: 'from' | 'to'): Cells =>
 			(row) => [
 				typeof rows[row]!.name === 'string' ? rows[row]!.name : '',
-				...places.map((place) => (place === undefined ? '' : (texts[row]![place] ?? ''))),
+				...stayed.map((column) => texts[row]![column[key]] ?? ''),
 			];
-		const all = Array.from({ length: base.columns }, (_, column) => column);
 		if (
-			!isCertain(found.rows, changed.row, rowOf(base, all), rowOf(grid, found.columns.to)) ||
-			!isCertain(found.columns, changed.column, columnOf(base, 'from'), columnOf(grid, 'to'))
+			!isCertain(
+				found.rows,
+				grid.rows.length,
+				changed.row,
+				rowOf(base, 'from'),
+				rowOf(grid, 'to'),
+			) ||
+			!isCertain(
+				found.columns,
+				grid.columns,
+				changed.column,
+				columnOf(base, 'from'),
+				columnOf(grid, 'to'),
+			)
 		) {
 			return undefined;
 		}

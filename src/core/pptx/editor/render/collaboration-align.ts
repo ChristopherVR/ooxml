@@ -15,6 +15,8 @@ export interface Alignment {
 	/** What a base item could be instead when several answers are as good; undefined: taken out. */
 	options: (index: number) => (number | undefined)[];
 	gaps: Gap[];
+	/** Too much to compare: every item is taken to be where it was. */
+	guessed?: boolean;
 }
 
 /**

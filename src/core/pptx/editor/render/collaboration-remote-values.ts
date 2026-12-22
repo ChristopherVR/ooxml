@@ -35,6 +35,9 @@ export const REMOTE_MEDIA_WITHHELD = 'COLLABORATION_MEDIA_WITHHELD';
 /** Warning code for a file kept in the host's storage that this participant could not read. */
 export const REMOTE_MEDIA_UNREADABLE = 'COLLABORATION_MEDIA_UNREADABLE';
 
+/** Warning code for a change to a table or chart that a collaborator's change left no place for. */
+export const REMOTE_EDIT_DROPPED = 'COLLABORATION_EDIT_DROPPED';
+
 /** One value a peer sent that was left out of this client's deck. */
 export interface RemoteValueRejection {
 	/** The element it belonged to; absent when the element itself was left out. */
@@ -51,6 +54,7 @@ const VIEW_ONLY_CODES: ReadonlySet<string> = new Set([
 	REMOTE_VALUE_REJECTED,
 	REMOTE_MEDIA_WITHHELD,
 	REMOTE_MEDIA_UNREADABLE,
+	REMOTE_EDIT_DROPPED,
 ]);
 
 const REJECTIONS = {

@@ -9,6 +9,7 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import type { PptxSlide } from 'ooxml-core/pptx';
+import { REMOTE_EDIT_DROPPED } from 'ooxml-core/pptx/editor/render/collaboration-sync';
 import * as Y from 'yjs';
 
 import type { RoomBaseline } from '../collaboration-reconcile';
@@ -72,7 +73,12 @@ interface Page {
 	name?: string;
 	sectionName?: string;
 	comments?: { id: string; text: string }[];
+	warnings?: { code: string; message: string; elementId?: string }[];
 }
+
+/** As the room holds it: a notice about this person's own change is not shared. */
+const withoutNotices = (slides: readonly Page[]): Page[] =>
+	slides.map(({ warnings: _warnings, ...slide }) => slide);
 
 /** Equal as written to a file: without empty fields, in any field order. */
 const deepEqual = (a: unknown, b: unknown): boolean =>
@@ -162,6 +168,10 @@ class Person {
 	readonly inbox: Uint8Array[] = [];
 	shown: Page[];
 	canWrite = true;
+	/** What was edited and not published yet, and what of it a notice said was not kept. */
+	readonly open = new Set<string>();
+	readonly excused = new Set<string>();
+	private readonly told = new Set<string>();
 	readonly history: CollaborationHistory;
 	private readonly baseline;
 
@@ -183,8 +193,23 @@ class Person {
 			if (transaction?.origin !== LOCAL_SYNC_ORIGIN) {
 				const now = readSlidesFromYDoc(this.doc);
 				this.shown = pages(this.baseline.adopt(now)(models(this.shown)));
+				this.readNotices();
 			}
 		});
+	}
+
+	private readNotices(): void {
+		for (const slide of this.shown) {
+			for (const { code, message, elementId } of slide.warnings ?? []) {
+				if (code === REMOTE_EDIT_DROPPED && !this.told.has(message)) {
+					this.told.add(message);
+					const start = `${slide.id}/${elementId} `;
+					[...this.open]
+						.filter((key) => key.startsWith(start))
+						.forEach((key) => this.excused.add(key));
+				}
+			}
+		}
 	}
 
 	receive(random: () => number, count: number): void {
@@ -205,7 +230,13 @@ class Person {
 			this.receive(() => 0, Number.POSITIVE_INFINITY);
 		}
 		const slides = models(this.shown);
-		return this.baseline.publish(slides, () => this.engine.reconcile(slides, this.doc, factories));
+		const written = this.baseline.publish(slides, () =>
+			this.engine.reconcile(slides, this.doc, factories),
+		);
+		if (written) {
+			this.open.clear();
+		}
+		return written;
 	}
 }
 
@@ -243,6 +274,14 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 	};
 
 	const edit = (person: Person, value: number): void => {
+		const wantOwn: typeof want = (key, ...rest) => {
+			want(key, ...rest);
+			people.forEach((other) => {
+				other.open.delete(key);
+				other.excused.delete(key);
+			});
+			person.open.add(key);
+		};
 		const deck = structuredClone(person.shown);
 		const slide = deck[below(deck.length)];
 		const all = slide && shapesOf(slide.elements);
@@ -262,13 +301,17 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 				if (kind < 0.3 && !mix.columns) {
 					const names = tableData.rows.slice(1).map((row) => row.cells[0]!.text);
 					changeItems(names, value, below, (at, remove, added) => {
+						// Half of them say the same as another row but for the name.
+						const like = below(2) === 0 ? tableData.rows[1 + below(names.length)] : undefined;
 						const rows = added.map((name) => ({
-							cells: heads.map((_head, column) => ({ text: column === 0 ? name : '' })),
+							cells: heads.map((_head, column) => ({
+								text: column === 0 ? name : (like?.cells[column]?.text ?? ''),
+							})),
 						}));
 						const gone = tableData.rows.splice(at + 1, remove, ...rows);
 						gone.forEach((row) => deleted.add(`${key} ${row.cells[0]!.text}`));
 						added.forEach((name) =>
-							want(
+							wantOwn(
 								`${key} ${name}`,
 								slide.id,
 								shape.id,
@@ -299,12 +342,17 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 					// Three columns, one for each person.
 					const column = heads.indexOf(String(person.index));
 					rowOf(tableData)!.cells[column]!.text = `c${value}`;
-					want(`${key} cell ${name}.${person.index}`, slide.id, shape.id, ({ tableData: now }) => {
-						const place = now!.rows[0]!.cells.findIndex(
-							(cell) => cell.text === String(person.index),
-						);
-						return rowOf(now!)?.cells[place]!.text === `c${value}`;
-					});
+					wantOwn(
+						`${key} cell ${name}.${person.index}`,
+						slide.id,
+						shape.id,
+						({ tableData: now }) => {
+							const place = now!.rows[0]!.cells.findIndex(
+								(cell) => cell.text === String(person.index),
+							);
+							return rowOf(now!)?.cells[place]!.text === `c${value}`;
+						},
+					);
 				}
 			} else if (chartData) {
 				const { categories, series } = chartData;
@@ -315,7 +363,7 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 					});
 				} else {
 					series[0]!.values[categories.indexOf(String(person.index))] = value;
-					want(
+					wantOwn(
 						`${key} value ${person.index}`,
 						slide.id,
 						shape.id,
@@ -340,7 +388,7 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 				const at = [0, /^[^<]*/u.exec(shape.text)![0].length, shape.text.length][person.index]!;
 				setText(shape, shape.text.slice(0, at) + token + shape.text.slice(at));
 				tokens.push(token);
-				want(`${key} ${token}`, slide.id, shape.id, (now) => now.text!.includes(token));
+				wantOwn(`${key} ${token}`, slide.id, shape.id, (now) => now.text!.includes(token));
 			}
 		} else if (pick < 0.38) {
 			shape.altText = `alt${value}`;
@@ -459,7 +507,7 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 		if (!deepEqual(pages(readSlidesFromYDoc(person.doc)), result)) {
 			bad.push('diverged');
 		}
-		if (!deepEqual(person.shown, result)) {
+		if (!deepEqual(withoutNotices(person.shown), result)) {
 			bad.push(`screen of ${person.index}`);
 		}
 		person.history.destroy();
@@ -491,6 +539,8 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 	if (mix.undo) {
 		return { lost: [], bad };
 	}
-	const lost = [...wanted].flatMap(([name, holds]) => (holds(shapes, byId) ? [] : [name]));
+	const lost = [...wanted].flatMap(([name, holds]) =>
+		holds(shapes, byId) || people.some((person) => person.excused.has(name)) ? [] : [name],
+	);
 	return { lost, bad };
 }

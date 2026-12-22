@@ -123,6 +123,21 @@ describe('createRemoteValueNotifier', () => {
 		);
 	});
 
+	it('says each time that a change to a shared table was not kept', () => {
+		const dropped = (count: number) => ({
+			code: 'COLLABORATION_EDIT_DROPPED',
+			severity: 'warning' as const,
+			message: `not kept (${count})`,
+			slideId: 's1',
+			elementId: 'table',
+		});
+		const notice = createRemoteValueNotifier();
+		const key = 'pptx.compatibility.collaborationEditDropped';
+		expect(notice([{ id: 's1', warnings: [dropped(1)] }])?.messageKey).toBe(key);
+		expect(notice([{ id: 's1', warnings: [dropped(1)] }])).toBeUndefined();
+		expect(notice([{ id: 's1', warnings: [dropped(2)] }])?.messageKey).toBe(key);
+	});
+
 	it('says that a file could not be read from its storage', () => {
 		const code = 'COLLABORATION_MEDIA_UNREADABLE';
 		const toast = createRemoteValueNotifier()([

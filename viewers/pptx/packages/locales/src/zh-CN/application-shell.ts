@@ -215,6 +215,8 @@ export const translations = {
 		'嵌入字体的许可不允许使用该字体，因此显示替代字体。其字体数据保留在文件中。',
 	'pptx.compatibility.embeddedFontNotEmbeddable':
 		'未嵌入某个字体，因为其许可不允许将其嵌入到可编辑的演示文稿中。',
+	'pptx.compatibility.collaborationEditDropped':
+		'其他人更改了同一个表格或图表。您的更改尚未共享，无法保留。',
 	'pptx.compatibility.collaborationMediaUnreadable':
 		'无法从存储位置读取协作者共享的图片或视频，因此不会显示。',
 	'pptx.compatibility.collaborationMediaWithheld':

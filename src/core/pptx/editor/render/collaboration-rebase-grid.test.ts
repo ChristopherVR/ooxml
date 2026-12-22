@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { PptxSlide } from '../../index';
 import { rebaseSlides } from './collaboration-rebase';
+import { REMOTE_EDIT_DROPPED, sharedSlideRecord } from './collaboration-remote-values';
 import { spansFit } from './collaboration-table-spans';
 
 interface Cell {
@@ -71,8 +72,97 @@ describe('rows that come and go', () => {
 	it('keeps one version when the very row somebody typed in moved', () => {
 		const moved = [rows[2]!, rows[0]!, rows[1]!, rows[3]!];
 		const edited = [rows[0]!, rows[1]!, ['c', 'X'], rows[3]!];
-		expect(merge(rows, moved, edited)).toStrictEqual(['c 3', 'a 1', 'b -', 'd 4']);
-		expect(merge(rows, edited, moved)).toStrictEqual(['a 1', 'b -', 'c X', 'd 4']);
+		expect(merge(rows, moved, edited)).toStrictEqual(['a 1', 'b -', 'c X', 'd 4']);
+		expect(merge(rows, edited, moved)).toStrictEqual(['c 3', 'a 1', 'b -', 'd 4']);
+	});
+
+	const plans = [
+		['Plan', 'Mail', 'Audit'],
+		['Basic', 'Yes', 'Yes'],
+		['Pro', 'Yes', 'Yes'],
+	];
+	const team = ['Team', 'Yes', 'Yes'];
+	const withoutAudit = [plans[0]!, plans[1]!, ['Pro', 'Yes', 'No']];
+	const flipped = (cells: Cells): Cells => cells[0]!.map((_, at) => cells.map((row) => row[at]!));
+
+	it('does not take a new row for one that says almost the same', () => {
+		const changed = [plans[0]!, plans[2]!, team];
+		const expected = ['Plan Mail Audit', 'Pro Yes No', 'Team Yes Yes'];
+		expect(merge(plans, changed, withoutAudit)).toStrictEqual(expected);
+		expect(merge(plans, withoutAudit, changed)).toStrictEqual(expected);
+		const columns = mergedRows(flipped(plans), flipped(changed), flipped(withoutAudit));
+		expect(columns.map((row) => row.map((cell) => cell.text))).toStrictEqual([
+			['Plan', 'Pro', 'Team'],
+			['Mail', 'Yes', 'Yes'],
+			['Audit', 'No', 'Yes'],
+		]);
+	});
+
+	it('keeps the room and says so when an edited row could be another one now', () => {
+		const changed = [plans[0]!, team, plans[2]!];
+		const edited = [plans[0]!, ['Basic', 'Yes', 'No'], plans[2]!];
+		const [slide] = rebaseSlides(table(plans), table(edited), table(changed));
+		expect(slide).toMatchObject(table(changed)[0]!);
+		expect(slide!.warnings).toMatchObject([{ code: REMOTE_EDIT_DROPPED, elementId: 't' }]);
+		// It is about this person's screen, so it is not shared.
+		expect(sharedSlideRecord(slide!).warnings).toBeUndefined();
+	});
+
+	it('keeps blank rows in place while they are filled in', () => {
+		const base = [
+			['H', 'K'],
+			['', ''],
+			['', ''],
+			['', ''],
+		];
+		const filled = [
+			['H', 'K'],
+			['one', ''],
+			['', ''],
+			['three', ''],
+		];
+		const typed = [
+			['H', 'K'],
+			['', 'typed'],
+			['', ''],
+			['', ''],
+		];
+		const expected = ['H K', 'one typed', '- -', 'three -'];
+		expect(merge(base, filled, typed)).toStrictEqual(expected);
+		expect(merge(base, typed, filled)).toStrictEqual(expected);
+	});
+
+	it('keeps one version when a blank row was filled in or a full one put in beside it', () => {
+		const base = [
+			['H', 'K'],
+			['', ''],
+			['', ''],
+		];
+		const more = [
+			['H', 'K'],
+			['one', ''],
+			['', ''],
+			['', ''],
+		];
+		const typed = [
+			['H', 'K'],
+			['', 'typed'],
+			['', ''],
+		];
+		expect(mergedRows(base, typed, more)).toStrictEqual(mergedRows(more, more, more));
+		expect(mergedRows(base, more, typed)).toStrictEqual(mergedRows(typed, typed, typed));
+	});
+
+	it('merges a table too large to compare only where rows stayed in place', () => {
+		const large = Array.from({ length: 3000 }, (_, row) => [`r${row}`, 'v']);
+		const replace = (at: number, row: string[]) =>
+			large.map((old, index) => (index === at ? row : old));
+		const elsewhere = replace(0, ['new', 'v']).with(2999, ['last', 'v']);
+		const typed = replace(5, ['r5', 'typed']);
+		expect(mergedRows(large, typed, elsewhere)[5]![1]!.text).toBe('typed');
+		// Every row moved up by one: row 5 is another one now.
+		const shifted = [...large.slice(1, -1), ['x', 'v'], ['y', 'v']];
+		expect(mergedRows(large, typed, shifted)).toStrictEqual(mergedRows(shifted, shifted, shifted));
 	});
 });
 
@@ -107,8 +197,8 @@ describe('columns that come and go', () => {
 		const base = [heads, blank, blank, blank];
 		for (const other of ['N', 'Total', '']) {
 			const changed = [['A', 'B', other], blank, blank, blank];
-			expect(merge(base, changed, edited)[1]).toBe('- - -');
-			expect(merge(base, edited, changed)[0]).toBe('A B C');
+			expect(merge(base, changed, edited)).toStrictEqual(merge([heads], edited, edited));
+			expect(merge(base, edited, changed)).toStrictEqual(merge([heads], changed, changed));
 		}
 	});
 
@@ -188,7 +278,7 @@ describe('merged cells', () => {
 		] as const) {
 			const result = mergedRows(base, local, room);
 			expect(spansFit(result.map((cells) => ({ cells })))).toBeTruthy();
-			const [whole] = rebaseSlides([], table(local), table(local));
+			const [whole] = rebaseSlides([], table(room), table(room));
 			const kept = (whole!.elements[0] as unknown as { tableData: { rows: { cells: Cell[] }[] } })
 				.tableData.rows;
 			expect(JSON.stringify(result) === JSON.stringify(kept.map((row) => row.cells))).toBe(!both);
@@ -219,15 +309,18 @@ it('never puts a value under another heading or in another row', { timeout: 60_0
 	for (let round = 0; round < 20_000; round++) {
 		const heads = ['', ...'ABCDE'.slice(0, 2 + below(4))];
 		const names = ['', ...'pqrst'.slice(0, 2 + below(4))];
-		const filled = below(3);
+		// With 3 every row and column says the same but for its name.
+		const filled = below(4);
 		const text = (row: string, column: string): string =>
 			row === '' || column === ''
 				? row + column
-				: filled === 0 || row.length + column.length > 2
-					? ''
-					: filled === 1
-						? '0'
-						: row + column;
+				: filled === 3
+					? 'Yes'
+					: filled === 0 || row.length + column.length > 2
+						? ''
+						: filled === 1
+							? '0'
+							: row + column;
 		const cells = (rowNames: string[], columnNames: string[]): string[][] =>
 			rowNames.map((row) => columnNames.map((column) => text(row, column)));
 		const base = cells(names, heads);
@@ -242,7 +335,7 @@ it('never puts a value under another heading or in another row', { timeout: 60_0
 		] as const) {
 			const result = mergedRows(base, local, room).map((row) => row.map((cell) => cell.text));
 			const stays = changed[0]!.includes(heads[x]!) && changed.some((row) => row[0] === names[y]);
-			const isWhole = JSON.stringify(result) === JSON.stringify(local);
+			const isWhole = JSON.stringify(result) === JSON.stringify(room);
 			const row = result.find((item) => item.includes('typed'));
 			if (row && (row[0] !== names[y] || result[0]![row.indexOf('typed')] !== heads[x])) {
 				wrong.push({ base, local, room, result });
@@ -256,4 +349,30 @@ it('never puts a value under another heading or in another row', { timeout: 60_0
 	expect(wrong.slice(0, 3)).toStrictEqual([]);
 	expect(wrong).toHaveLength(0);
 	expect(whole).toBeLessThan(400);
+});
+
+it('never moves what is typed while blank rows are filled in', { timeout: 60_000 }, () => {
+	let state = 9;
+	const below = (count: number): number => {
+		state = (state * 1103515245 + 12345) & 0x7fffffff;
+		return (state >> 8) % count;
+	};
+	const wrong: unknown[] = [];
+	for (let round = 0; round < 20_000; round++) {
+		const base = [['H', 'K'], ...Array.from({ length: 2 + below(5) }, () => ['', ''])];
+		const filled = base.map((row, at) => (at > 0 && below(2) === 0 ? [`a${below(3)}`, ''] : row));
+		const at = 1 + below(base.length - 1);
+		const typed = base.map((row, index) => (index === at ? ['', 'typed'] : row));
+		const expected = filled.map((row, index) => (index === at ? [row[0]!, 'typed'] : row));
+		for (const [local, room] of [
+			[filled, typed],
+			[typed, filled],
+		] as const) {
+			const result = mergedRows(base, local, room).map((row) => row.map((cell) => cell.text));
+			if (JSON.stringify(result) !== JSON.stringify(expected)) {
+				wrong.push({ base, local, room, result });
+			}
+		}
+	}
+	expect(wrong.slice(0, 3)).toStrictEqual([]);
 });

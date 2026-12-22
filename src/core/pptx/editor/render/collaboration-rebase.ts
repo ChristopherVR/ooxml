@@ -13,6 +13,8 @@
  * - A slide or element the room no longer has stays deleted.
  * - Only what this person moved changes place.
  * - Text edits merge by character, so both people's typing survives.
+ * - A table or chart whose changes cannot be put together stays the room's, and its slide gets a
+ *   `COLLABORATION_EDIT_DROPPED` warning, which the bindings show.
  * - Grouping and ungrouping: see collaboration-rebase-groups.ts.
  *
  * Room content is untrusted: a merge that fails (nesting too deep, say) gives the room's slides, so
@@ -21,16 +23,24 @@
 
 import { longestIncreasing } from '../../../geometry/longest-increasing';
 import { deepEqual } from '../../../opc/model-equality';
-import type { PptxSlide, TextSegment } from '../../index';
+import type { PptxCompatibilityWarning, PptxSlide, TextSegment } from '../../index';
 import type { Carry, Item } from './collaboration-rebase-groups';
 import { rebaseGroups } from './collaboration-rebase-groups';
 import { rebaseGrid } from './collaboration-rebase-grid';
 import { rebaseSequence } from './collaboration-rebase-sequence';
 import { rebaseTextSegments } from './collaboration-rebase-text';
+import { REMOTE_EDIT_DROPPED } from './collaboration-remote-values';
 import { inlineListBodyText } from './inline-list-body';
 
 type Rec = Record<string, unknown>;
 
+/** Elements of the slide being merged whose table or chart stayed the room's. */
+let dropped: string[] = [];
+let isConflict = false;
+/** Tells one notice from the next for the same table (`createRemoteValueNotifier`). */
+let notices = 0;
+
+const isXml = (key: string): boolean => /xml$/iu.test(key);
 const isRecord = (value: unknown): value is Rec =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -123,7 +133,7 @@ function rebaseValue(
 		return rebaseTextSegments(base as TextSegment[], local as TextSegment[], room as TextSegment[]);
 	}
 	// Source XML is only valid as a whole.
-	if (/xml$/iu.test(key)) {
+	if (isXml(key)) {
 		return local;
 	}
 	if (isKeyedList(base) && isKeyedList(local) && isKeyedList(room)) {
@@ -136,8 +146,12 @@ function rebaseValue(
 	const grid = rebaseGrid(key, [base, local, room], merge, (old, own, item, lists) =>
 		rebaseRecord(old, own, item, undefined, lists),
 	);
+	if (grid === 'conflict') {
+		isConflict = true;
+		return room;
+	}
 	if (grid) {
-		return grid === 'conflict' ? local : grid;
+		return grid;
 	}
 	if (Array.isArray(base) && Array.isArray(local) && Array.isArray(room)) {
 		return rebaseSequence(base, local, room, merge);
@@ -153,10 +167,16 @@ function rebaseRecord(base: Rec, local: Rec, room: Rec, carry?: Carry, merged: R
 		return room;
 	}
 	const result: Rec = { ...room };
-	let changed = false;
+	const known = dropped.length;
+	let [changed, hasConflict] = [false, false];
 	for (const key of new Set([base, local, merged].flatMap((item) => Object.keys(item)))) {
 		const value =
 			key in merged ? merged[key] : rebaseValue(key, base[key], local[key], room[key], carry);
+		if (isConflict) {
+			isConflict = false;
+			dropped.push(String(local.id));
+			hasConflict = true;
+		}
 		if (value === room[key]) {
 			continue;
 		}
@@ -166,6 +186,27 @@ function rebaseRecord(base: Rec, local: Rec, room: Rec, carry?: Carry, merged: R
 		} else {
 			result[key] = value;
 		}
+	}
+	if (hasConflict) {
+		// The source XML of the table goes with it.
+		Object.keys(result).forEach((key) => isXml(key) && delete result[key]);
+		Object.keys(room).forEach((key) => isXml(key) && (result[key] = room[key]));
+	}
+	if (Array.isArray(room.elements) && dropped.length > known) {
+		changed = true;
+		result.warnings = [
+			...((result.warnings as PptxCompatibilityWarning[] | undefined) ?? []).filter(
+				(item) => item.code !== REMOTE_EDIT_DROPPED,
+			),
+			...dropped.splice(known).map((elementId): PptxCompatibilityWarning => ({
+				code: REMOTE_EDIT_DROPPED,
+				message: `An unshared change to a table or chart was not kept (${++notices}).`,
+				severity: 'warning',
+				scope: 'element',
+				slideId: String(room.id),
+				elementId,
+			})),
+		];
 	}
 	if (!changed) {
 		return room;
@@ -187,6 +228,8 @@ export function rebaseSlides(
 	room: PptxSlide[],
 ): PptxSlide[] {
 	const lists: unknown[] = [base, local, room];
+	dropped = [];
+	isConflict = false;
 	try {
 		if (deepEqual(base, local) || !lists.every(isKeyedList)) {
 			return room;

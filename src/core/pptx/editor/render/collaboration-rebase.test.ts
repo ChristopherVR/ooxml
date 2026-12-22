@@ -265,7 +265,7 @@ describe('rebaseSlides in tables and charts', () => {
 		['a row added by both', ['ab'], ['ab', 'nn'], ['ab', 'zz'], 'ab zz nn'],
 		['a row added beside edits', ['ab', 'cd'], ['Xb', 'cd', 'nn'], ['ab', 'cY'], 'Xb cY nn'],
 		['a row deleted beside edits', ['ab', 'cd', 'ef'], ['cd', 'eX'], ['ab', 'Yd', 'ef'], 'Yd eX'],
-		['both add a row and a column', ['ab'], ['ab', 'nn'], ['abz'], 'ab nn'],
+		['both add a row and a column', ['ab'], ['ab', 'nn'], ['abz'], 'abz'],
 	])('merges a table: %s', (_name, base, local, theirs, expected) => {
 		expect(merge(base, local, theirs)).toBe(expected);
 	});
@@ -386,10 +386,10 @@ describe('rebaseSlides when columns came or went', () => {
 		expect(fewer.map((row) => row[0]!.join(''))).toStrictEqual(['x', 'x']);
 	});
 
-	it('keeps the local table when a changed cell could belong to either of two columns', () => {
+	it('keeps the table of the room when a changed cell could belong to either of two columns', () => {
 		const changed = [['A', 'P', 'Q', 'C']];
 		const typedIn = [['A', 'B by them', 'C']];
-		expect(both([heads], changed, typedIn)).toStrictEqual([changed, typedIn]);
+		expect(both([heads], changed, typedIn)).toStrictEqual([typedIn, changed]);
 	});
 
 	it('keeps widths that two people changed adding up to the table', () => {

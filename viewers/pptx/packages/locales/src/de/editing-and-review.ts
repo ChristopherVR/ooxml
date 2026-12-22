@@ -342,6 +342,8 @@ export const translations = {
 		'Die Lizenz einer eingebetteten Schriftart erlaubt ihre Verwendung nicht, daher wird eine Ersatzschrift angezeigt. Ihre Schriftdaten bleiben in der Datei.',
 	'pptx.compatibility.embeddedFontNotEmbeddable':
 		'Eine Schriftart wurde nicht eingebettet, weil ihre Lizenz das Einbetten in eine bearbeitbare Präsentation nicht erlaubt.',
+	'pptx.compatibility.collaborationEditDropped':
+		'Dieselbe Tabelle oder dasselbe Diagramm wurde von einer anderen Person geändert. Ihre Änderung daran war noch nicht freigegeben und konnte nicht beibehalten werden.',
 	'pptx.compatibility.collaborationMediaUnreadable':
 		'Ein Bild oder Video, das ein Mitbearbeiter freigegeben hat, konnte nicht aus seinem Speicherort gelesen werden und wird daher nicht angezeigt.',
 	'pptx.compatibility.collaborationMediaWithheld':
