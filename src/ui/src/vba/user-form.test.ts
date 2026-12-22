@@ -239,8 +239,9 @@ it('changes only the rows a key or click affects', async () => {
 	await element.updateComplete;
 	reads = 0;
 	const { model } = element;
-	element.action = async ({ action }: any) => {
-		const { rows, active } = action;
+	element.action = async (asked) => {
+		if (asked.kind !== 'act' || asked.action.kind !== 'select') return;
+		const { rows, active = -1 } = asked.action;
 		const control = { ...model!.controls[0]!, selected: rows, listIndex: active };
 		element.model = { ...model!, controls: [control] };
 	};
