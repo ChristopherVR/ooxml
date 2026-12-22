@@ -2739,7 +2739,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       changed since stays as it is. In a step session a comment that somebody else answered stays,
       with its place in the text, when its author undoes it or deletes it before the answer arrives.
       Somebody who changes, undoes or deletes the same comment, note or header again while the first
-      change is on its way keeps what they did last (`docx/ui/shared-lists.ts`).
+      change is on its way keeps what they did last (`docx/ui/shared-lists.ts`), except where only
+      an editor that joined or reloaded in between could put it back: that one does not know what
+      was confirmed before.
       Editors of an earlier version still read the notes (`docx/ui/yjs-note-parts.ts`,
       `docx/ui/list-step.ts`, `docx/ui/collaboration-merge.ts`,
       `src/ui/src/docx/collaboration-notes.test.ts`, `collaboration-note-seeds.test.ts`, `collaboration-in-flight.test.ts`,

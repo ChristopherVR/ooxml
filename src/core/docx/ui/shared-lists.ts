@@ -8,6 +8,7 @@ import {
 	changedEntries,
 	codecOf,
 	entriesByKey,
+	entryKeys,
 	LIST_ATTRIBUTES,
 	ListAttrStep,
 	noLists,
@@ -32,24 +33,28 @@ export type SharedLists = Partial<Record<Attribute, Changes>>;
 const isList = (step: Step, attribute: string): step is DocAttrStep =>
 	step instanceof DocAttrStep && step.attr === attribute;
 
-/** `changes` with what `step`, put on `before`, is about. */
-function withStep(changes: Changes, step: DocAttrStep, before: unknown, mine: boolean): Changes {
-	const lists = codecOf(step.attr).read(step.value);
-	if (!lists) return changes;
-	const own =
-		(step instanceof ListAttrStep && step.own) || changedEntries(step.attr, before, step.value);
-	if (!own.size) return changes;
-	const [entries, earlier] = [
-		entriesByKey(lists),
-		entriesByKey(codecOf(step.attr).read(before) ?? {}),
-	];
-	const next = new Map(changes);
+/** Adds what `step`, put on `before`, is about to `changes`. */
+function addStep(
+	attribute: Attribute,
+	changes: Map<string, Known>,
+	step: DocAttrStep,
+	before: unknown,
+	mine: boolean,
+): void {
+	const { read } = codecOf(attribute);
+	const lists = read(step.value);
+	if (!lists) return;
+	const own = entryKeys(
+		attribute,
+		(step instanceof ListAttrStep && step.own) || changedEntries(attribute, before, step.value),
+	);
+	if (!own.length) return;
+	const [entries, earlier] = [entriesByKey(lists), entriesByKey(read(before) ?? {})];
 	for (const key of own) {
-		const entry = entries.get(key) ?? next.get(key)?.entry ?? earlier.get(key);
-		next.delete(key);
-		next.set(key, { entry, gone: !entries.has(key), mine });
+		const entry = entries.get(key) ?? changes.get(key)?.entry ?? earlier.get(key);
+		changes.delete(key);
+		changes.set(key, { entry, gone: !entries.has(key), mine });
 	}
-	return next;
 }
 
 /** The text `value` with `changes` made to its entries. */
@@ -58,8 +63,7 @@ function withChanges(attribute: Attribute, value: unknown, changes: Changes): un
 	if (!changes.size) return value;
 	const held = read(value);
 	// A bare list and named ones are never two versions of the same.
-	const bare = [...changes.keys()][0]!.startsWith(':');
-	const lists = held && '' in held === bare ? held : noLists();
+	const lists = held && '' in held === (attribute === 'commentThreads') ? held : noLists();
 	const left = new Map(changes);
 	const result: Lists = lists;
 	const all = [...changes.values()]
@@ -80,6 +84,12 @@ function withChanges(attribute: Attribute, value: unknown, changes: Changes): un
 }
 
 /**
+ * How many entries of a list are remembered. Of those changed longest ago, what the confirmed
+ * document says counts from then on, as it does for whoever joins now.
+ */
+const MAX_CHANGES = 10_000;
+
+/**
  * The confirmed changes after `steps`, put on `docs`, or this person's own, `returned` by the
  * server. One of an earlier version leaves out what a step is about: the others then take whatever
  * it changes for its author's, so this editor does the same with one that only put entries back.
@@ -91,23 +101,31 @@ export function confirmLists(
 	returned?: readonly Step[],
 ): SharedLists {
 	const next = { ...lists };
-	for (const attribute of LIST_ATTRIBUTES)
+	for (const attribute of LIST_ATTRIBUTES) {
+		if (!steps.some((step) => isList(step, attribute))) continue;
+		const changes = new Map(lists[attribute]);
 		steps.forEach((step, index) => {
 			if (!isList(step, attribute)) return;
-			const changes = next[attribute] ?? new Map<string, Known>();
 			const restores =
 				returned &&
 				!(returned[index] instanceof ListAttrStep) &&
 				!(step as Partial<ListAttrStep>).own?.size;
-			next[attribute] = restores
-				? withStep(
-						changes,
-						new DocAttrStep(attribute, step.value),
-						withChanges(attribute, step.value, changes),
-						false,
-					)
-				: withStep(changes, step, docs[index]?.attrs[attribute], !!returned);
+			if (restores)
+				addStep(
+					attribute,
+					changes,
+					new DocAttrStep(attribute, step.value),
+					withChanges(attribute, step.value, changes),
+					false,
+				);
+			else addStep(attribute, changes, step, docs[index]?.attrs[attribute], !!returned);
 		});
+		for (const key of changes.keys()) {
+			if (changes.size <= MAX_CHANGES) break;
+			changes.delete(key);
+		}
+		next[attribute] = changes;
+	}
 	return next;
 }
 
@@ -130,13 +148,13 @@ export function settledList(
 ): ListAttrStep | undefined {
 	const news = received.filter((step) => isList(step, attribute));
 	if (!news.length) return undefined;
-	const confirmed = lists[attribute] ?? new Map<string, Known>();
+	const confirmed = lists[attribute];
 	const pending = unsent.filter((step) => isList(step, attribute)) as ListAttrStep[];
-	let changes = confirmed;
-	for (const step of pending) changes = withStep(changes, step, latest, true);
+	const changes = new Map(confirmed);
+	for (const step of pending) addStep(attribute, changes, step, latest, true);
 	const settled = withChanges(attribute, latest, changes);
 	const wrong = changedEntries(attribute, doc.attrs[attribute], settled);
-	if (!wrong.size || !(pending.length || [...wrong].some((key) => confirmed.get(key)?.mine)))
+	if (!wrong.size || !(pending.length || [...wrong].some((key) => confirmed?.get(key)?.mine)))
 		return undefined;
 	const step = new ListAttrStep(attribute, settled, undefined, new Set());
 	const restoring = pending.every(({ own }) => !own?.size);
@@ -153,13 +171,13 @@ export function knowEarlierLists(tr: Transaction, start: number, lists: SharedLi
 	const latest = tr.docs[start];
 	if (!latest) return;
 	for (const attribute of LIST_ATTRIBUTES) {
-		let changes = lists[attribute];
-		if (!changes) continue;
+		if (!lists[attribute]) continue;
+		const changes = new Map(lists[attribute]);
 		for (let index = start; index < tr.steps.length; index++) {
 			const step = tr.steps[index]!;
 			if (!(step instanceof ListAttrStep) || step.attr !== attribute) continue;
 			tr.steps[index] = step.over(withChanges(attribute, latest.attrs[attribute], changes));
-			changes = withStep(changes, step, latest.attrs[attribute], true);
+			addStep(attribute, changes, step, latest.attrs[attribute], true);
 		}
 	}
 }

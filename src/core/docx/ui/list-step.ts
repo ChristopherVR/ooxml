@@ -16,6 +16,19 @@ export interface ListCodec {
 }
 
 export const LIST_ATTRIBUTES = ['noteParts', 'commentThreads', 'sectionParts'] as const;
+type ListAttribute = (typeof LIST_ATTRIBUTES)[number];
+const isListAttribute = (attr: string): attr is ListAttribute =>
+	LIST_ATTRIBUTES.some((name) => name === attr);
+
+/** How the entries of each are named: a peer can say that its step is about anything. */
+const KEYS: Record<ListAttribute, RegExp> = {
+	noteParts: /^(foot|end)notes:/,
+	commentThreads: /^:/,
+	sectionParts: /^(ends|headers|footers):/,
+};
+/** Those of `keys` that name an entry of the list. */
+export const entryKeys = (attr: ListAttribute, keys: Iterable<unknown>): string[] =>
+	[...keys].filter((key): key is string => typeof key === 'string' && KEYS[attr].test(key));
 
 const isEntry = (value: unknown): value is Entry => typeof (value as Entry | null)?.id === 'string';
 
@@ -174,15 +187,15 @@ export class ListAttrStep extends DocAttrStep {
 /** The received `step`, which `json` says more of than a plain one holds: what it is about. */
 export function receivedStep(step: Step, json: unknown): Step {
 	const own = (json as { own?: unknown } | null)?.own;
-	return step instanceof DocAttrStep && Array.isArray(own)
-		? new ListAttrStep(step.attr, step.value, undefined, new Set(own.map(String)))
+	return step instanceof DocAttrStep && isListAttribute(step.attr) && Array.isArray(own)
+		? new ListAttrStep(step.attr, step.value, undefined, new Set(entryKeys(step.attr, own)))
 		: step;
 }
 
 /** `transform` as others get it: a step that sets a list says the whole list. */
 export function stepsForOthers<T extends Transform>(transform: T): T {
 	const setsList = (step: Step): step is DocAttrStep =>
-		step instanceof DocAttrStep && LIST_ATTRIBUTES.some((name) => name === step.attr);
+		step instanceof DocAttrStep && isListAttribute(step.attr);
 	if (!transform.steps.some(setsList)) return transform;
 	const steps = transform.steps.map((step, index): Step => {
 		if (!setsList(step)) return step;

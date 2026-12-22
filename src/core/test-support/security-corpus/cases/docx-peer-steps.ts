@@ -113,6 +113,34 @@ export const cases: readonly SecurityCase[] = [
 		expected: [...Array.from({ length: 4 }, () => 'paragraph 2'), 'table 2', 'table 2', 'table 2'],
 	},
 	{
+		// Each made the next change that crossed another one empty the list for everybody.
+		name: 'names of entries a peer makes up do not empty the notes of others',
+		limits: { ms: 1_000, heapMb: 64 },
+		run() {
+			return [['x:1'], [':1'], [{}, null]].map((own) => {
+				const text = (id: string) => ({ ...note, id });
+				const value = JSON.stringify({ footnotes: [text('1'), text('2')] });
+				const doc = schema.node('doc', { noteParts: value });
+				const client = new CollaborationClient({ sessionId: 's', clientId: 'a' });
+				let state = EditorState.create({ doc, plugins: [client.plugin] });
+				const mine = JSON.stringify({ footnotes: [text('1'), text('2'), text('3')] });
+				state = state.apply(state.tr.step(new NotePartsStep(mine)));
+				const received = client.receive(state, {
+					protocol: 1,
+					sessionId: 's',
+					batchId: '1',
+					version: 0,
+					clientId: 'mallory',
+					steps: [{ stepType: 'docAttr', attr: 'noteParts', value, own }],
+				});
+				if (received.status === 'applied') state = state.apply(received.transaction);
+				const notes = restoreNoteParts(state.doc.attrs.noteParts, {}).footnotes ?? [];
+				return notes.map(({ id }) => id).join();
+			});
+		},
+		expected: ['1,2,3', '1,2,3', '1,2,3'],
+	},
+	{
 		// The first two threw when the text was drawn or saved, the others wrote invalid XML.
 		name: 'text effects of a peer that are none are neither drawn nor saved',
 		limits: { ms: 1_500, heapMb: 128 },

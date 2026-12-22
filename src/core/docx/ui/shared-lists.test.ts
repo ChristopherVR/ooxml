@@ -4,12 +4,14 @@
 import { history, redo, undo } from 'prosemirror-history';
 import { Schema, type Node } from 'prosemirror-model';
 import { EditorState, type Transaction } from 'prosemirror-state';
+import { DocAttrStep } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { CollaborationAuthority, CollaborationClient, type StepBatch } from './collaboration';
 import { SectionPartsStep } from './header-footer-history';
-import { ListAttrStep } from './list-step';
+import { ListAttrStep, receivedStep } from './list-step';
 import { NotePartsStep } from './note-parts';
 import { parseSectionParts } from './section-part-data';
+import { confirmLists } from './shared-lists';
 
 const schema = new Schema({
 	nodes: {
@@ -120,7 +122,7 @@ class Person {
 		if (!pending) return undefined;
 		const result = this.authority.submit(JSON.parse(JSON.stringify(pending)));
 		if (result.status !== 'accepted') {
-			expect(result.status).toBe('duplicate');
+			if (result.status !== 'duplicate') throw new Error(result.status);
 			return undefined;
 		}
 		return result.batch;
@@ -331,5 +333,70 @@ describe('a header part that several sections use', () => {
 		for (const name of ['../../evil.xml', 'word/../../evil.xml', 'word\\..\\evil.xml', ''])
 			expect(parseSectionParts(sections(part('x', name), part('y')))![0]!.headers).toEqual({});
 		expect(parseSectionParts(sections(part('x'), part('x')))![0]!.headers).toBeDefined();
+	});
+});
+
+describe('what a peer says its step is about', () => {
+	it.each([[['x:1']], [[':1']], [['footnotes:1']], [[{}, null]], [['constructor:1', 5]]])(
+		"%j empties nobody's lists",
+		(own) => {
+			for (const attribute of ATTRIBUTES) {
+				const room = session(['ada', 'bob', 'mallory']);
+				const [ada, bob, mallory] = room.people as [Person, Person, Person];
+				const batch = {
+					...mallory.client.createPendingBatch(
+						mallory.state.apply(
+							mallory.state.tr.step(
+								new ListAttrStep(attribute, mallory.state.doc.attrs[attribute]),
+							),
+						),
+					)!,
+				};
+				const steps = batch.steps.map((step) => ({ ...(step as object), own }));
+				const result = room.authority.submit({ ...batch, steps });
+				if (result.status !== 'accepted') throw new Error(result.status);
+				for (const { inbox } of [ada, bob]) inbox.push(result.batch);
+				ada.receive();
+				bob.receive();
+				// Two changes that cross make everybody put the lists together again.
+				const [first, second] = attribute === 'sectionParts' ? ['first', 'even'] : ['a', 'c'];
+				ada.set(attribute, first!, 'A1');
+				bob.set(attribute, second!, 'C1');
+				room.people.pop();
+				room.settle();
+				for (const { state } of room.people)
+					expect(Object.values(entriesOf(state.doc, attribute)).sort()).toEqual(['A1', 'B0', 'C1']);
+			}
+		},
+	);
+
+	it('is read for the lists only, by the names their entries have', () => {
+		const read = (attr: string, own: unknown) =>
+			receivedStep(new DocAttrStep(attr, '[]'), { own }) as ListAttrStep;
+		expect([...read('commentThreads', [':1', 'x:1', null, 1]).own!]).toEqual([':1']);
+		expect([...read('noteParts', [':1', 'endnotes:2', 'x']).own!]).toEqual(['endnotes:2']);
+		expect([...read('sectionParts', ['ends:', 'headers:default:', ':1']).own!]).toEqual([
+			'ends:',
+			'headers:default:',
+		]);
+		expect(read('constructor', [':1'])).not.toBeInstanceOf(ListAttrStep);
+	});
+
+	it('is remembered up to a limit, the last changes first', () => {
+		const step = (from: number, count: number) =>
+			new ListAttrStep(
+				'commentThreads',
+				'[]',
+				undefined,
+				new Set(Array.from({ length: count }, (_, index) => `:${from + index}`)),
+			);
+		const doc = schema.node('doc', { commentThreads: '[]' });
+		const first = confirmLists({}, [step(0, 9_000)], [doc]);
+		const last = confirmLists(first, [step(9_000, 9_000)], [doc]);
+		const keys = [...last.commentThreads!.keys()];
+		expect(keys).toHaveLength(10_000);
+		expect([keys[0], keys.at(-1)]).toEqual([':8000', ':17999']);
+		// What was remembered before is not touched: a transaction can be thrown away.
+		expect(first.commentThreads!.size).toBe(9_000);
 	});
 });
