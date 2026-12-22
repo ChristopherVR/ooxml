@@ -209,6 +209,8 @@ After local transactions, call `client.createPendingBatch(state)`. It returns `n
 
 The host submits the envelope to its authority and relays the accepted `batch` to every participant, including the sender. The `version` on an accepted batch is the authority version immediately before the batch's steps. Participants pass the envelope to `client.receive(state, batch)`. On `applied`, dispatch the returned transaction through the editor's usual state-update path. This lets ordinary model updates, status events, and save behavior run for remote changes too. Applying remote batches does not consult the view's read-only setting; that setting blocks local edits only.
 
+Relay each step as it is. A step that sets the comments, notes, headers or footers holds the whole list and an `own` field naming the entries it changed; editors need that field to put back what another author's list, written at the same time, left out. An authority that rebuilds steps should keep it (`CollaborationAuthority` does). Without it, crossing changes can still be lost.
+
 The protocol accepts at most 500 steps and 1,000,000 serialized JSON characters per batch. The reference `CollaborationAuthority` is an in-memory ordering and rebase implementation. It accepts current-version requests and maps stale requests through intervening accepted steps. Its default history retains 2,000 steps, and it caches 5,000 request acknowledgements for retries. A stale request older than retained history is rejected; a future version is rejected as out of order. The client remembers the most recent 1,000 received batch IDs to ignore duplicates. Hosts should provide catch-up or reload from their canonical snapshot after a gap, expired version, or rejected oversized batch.
 
 ## Presence

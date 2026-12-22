@@ -2,6 +2,7 @@ import type { Schema } from 'prosemirror-model';
 import { Step } from 'prosemirror-transform';
 import { freezeDeep } from '../../collab/ordering';
 import { isValidId } from '../../collab/validation';
+import { receivedStep } from './list-step';
 
 export interface CollaborationConfig {
 	sessionId: string;
@@ -42,7 +43,7 @@ export function parseBatch(value: unknown, schema: Schema): ParsedBatch | string
 	}
 	if (serialized.length > 1_000_000) return 'Step batch exceeds the 1 MB limit';
 	try {
-		const steps = input.steps.map((step) => Step.fromJSON(schema, step));
+		const steps = input.steps.map((step) => receivedStep(Step.fromJSON(schema, step), step));
 		const batch: StepBatch = {
 			protocol: 1,
 			sessionId: input.sessionId,

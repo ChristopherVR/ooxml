@@ -1,5 +1,6 @@
 import { collab, getVersion, receiveTransaction, sendableSteps } from 'prosemirror-collab';
 import { Plugin, type EditorState, type Transaction } from 'prosemirror-state';
+import type { Step } from 'prosemirror-transform';
 import { IdempotencyCache, classifyVersion } from '../../collab/ordering';
 import { isValidId } from '../../collab/validation';
 import {
@@ -11,6 +12,7 @@ import {
 import { mergeReceivedLists } from './collaboration-merge';
 import { stepsForOthers } from './list-step';
 import { RECEIVED_STEPS_META } from './shared-anchors';
+import { confirmLists, knowEarlierLists, type SharedLists } from './shared-lists';
 import { SHARED_DOCUMENT } from './shared-document';
 export type { CollaborationConfig, StepBatch } from './collaboration-protocol';
 export { CollaborationAuthority } from './collaboration-authority';
@@ -24,6 +26,7 @@ export type ClientReceiveResult =
 	  };
 
 const MAX_RECENT_BATCHES = 1_000;
+const LISTS_META = 'docx-shared-lists';
 
 function fromSendable(
 	data: NonNullable<ReturnType<typeof sendableSteps>>,
@@ -63,12 +66,24 @@ export class CollaborationClient {
 			...spec,
 			state: {
 				...spec.state!,
-				apply: (tr, value, old, state) =>
-					spec.state!.apply.call(this.plugin, stepsForOthers(tr), value, old, state),
+				apply: (tr, value, old, state) => ({
+					...spec.state!.apply.call(this.plugin, stepsForOthers(tr), value, old, state),
+					lists: (tr.getMeta(LISTS_META) as SharedLists | undefined) ?? value.lists,
+				}),
 			},
 			...SHARED_DOCUMENT,
-			appendTransaction: (transactions, _old, state) => mergeReceivedLists(transactions, state),
+			appendTransaction: (transactions, _old, state) =>
+				mergeReceivedLists(
+					transactions,
+					state,
+					this.lists(state),
+					sendableSteps(state)?.steps ?? [],
+				),
 		});
+	}
+
+	private lists(state: EditorState): SharedLists {
+		return (this.plugin.getState(state) as { lists?: SharedLists } | undefined)?.lists ?? {};
 	}
 
 	get hasPendingAck(): boolean {
@@ -103,18 +118,21 @@ export class CollaborationClient {
 		if (seen.status === 'reused') return { status: 'invalid' };
 		const order = classifyVersion(batch.version, collaborationVersion(state));
 		if (order === 'stale' || order === 'out-of-order') return { status: order };
+		let own: readonly Step[] | undefined;
 		if (batch.clientId === this.clientId) {
 			const sendable = sendableSteps(state);
-			const acknowledged = JSON.stringify(steps.map((step) => step.toJSON()));
+			// A server of an earlier version leaves out what a step says it is about.
+			const text = (sent: readonly Step[]) =>
+				JSON.stringify(sent.map((step) => ({ ...(step.toJSON() as object), own: undefined })));
 			if (
 				!this.pending ||
 				this.pending.batchId !== batch.batchId ||
 				!sendable ||
 				sendable.steps.length < steps.length ||
-				JSON.stringify(sendable.steps.slice(0, steps.length).map((step) => step.toJSON())) !==
-					acknowledged
+				text(sendable.steps.slice(0, steps.length)) !== text(steps)
 			)
 				return { status: 'invalid', reason: 'Unexpected or mismatched acknowledgement' };
+			own = sendable.steps.slice(0, steps.length);
 		}
 		let transaction: Transaction;
 		try {
@@ -124,6 +142,12 @@ export class CollaborationClient {
 				steps.map(() => batch.clientId),
 				{ mapSelectionBackward: true },
 			).setMeta(RECEIVED_STEPS_META, steps.length);
+			const start = (transaction.getMeta('rebased') as number | undefined) ?? 0;
+			const lists = own
+				? confirmLists(this.lists(state), own, [], steps)
+				: confirmLists(this.lists(state), steps, transaction.docs.slice(start));
+			knowEarlierLists(transaction, start + steps.length, lists);
+			transaction.setMeta(LISTS_META, lists);
 		} catch (cause) {
 			return {
 				status: 'invalid',

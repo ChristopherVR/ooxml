@@ -11,8 +11,11 @@ export type Lists = Record<string, Entry[]>;
 /** How an attribute's text is taken apart into lists by name, and put together again. */
 export interface ListCodec {
 	read(text: unknown): Lists | undefined;
-	write(lists: Lists): string;
+	/** `latest` names the entries changed last, for those that must agree. */
+	write(lists: Lists, latest?: Iterable<string>): string;
 }
+
+export const LIST_ATTRIBUTES = ['noteParts', 'commentThreads', 'sectionParts'] as const;
 
 const isEntry = (value: unknown): value is Entry => typeof (value as Entry | null)?.id === 'string';
 
@@ -48,15 +51,17 @@ export function withParents(entries: Entry[], all: readonly Entry[]): Entry[] {
 	});
 }
 
-/** Each entry's text, by the name of its list and its id. */
-function textsOf(lists: Lists): Map<string, string> {
-	const texts = new Map<string, string>();
-	for (const [name, list] of Object.entries(lists))
-		for (const entry of list) texts.set(`${name}:${entry.id}`, JSON.stringify(entry));
-	return texts;
-}
+/** The entries by the name of their list and their id. */
+export const entriesByKey = (lists: Lists): Map<string, Entry> =>
+	new Map(
+		Object.entries(lists).flatMap(([name, list]) =>
+			list.map((entry) => [`${name}:${entry.id}`, entry] as const),
+		),
+	);
+const textsOf = (lists: Lists): Map<string, string> =>
+	new Map([...entriesByKey(lists)].map(([key, entry]) => [key, JSON.stringify(entry)]));
 
-function changedEntries(attr: string, from: unknown, to: unknown): ReadonlySet<string> {
+export function changedEntries(attr: string, from: unknown, to: unknown): ReadonlySet<string> {
 	const { read } = codecOf(attr);
 	const [before, after] = [textsOf(read(from) ?? {}), textsOf(read(to) ?? {})];
 	return new Set(
@@ -95,7 +100,10 @@ function changeEntries(
 		if (lists[name] || added.length)
 			changed[name] = withParents([...kept, ...added], lists[name] ?? []);
 	}
-	return write(changed);
+	return write(
+		changed,
+		[...now.keys()].filter((key) => now.get(key) !== before.get(key)),
+	);
 }
 
 /** Sets a list attribute; its inverse undoes the change entry by entry. */
@@ -106,9 +114,20 @@ export class ListAttrStep extends DocAttrStep {
 		/** For an inverse: what the undone step left, which `value` is a change of. */
 		private readonly base?: unknown,
 		/** The entries the step is about, where that is not all that differ. */
-		private readonly own?: ReadonlySet<string>,
+		readonly own?: ReadonlySet<string>,
 	) {
 		super(attr, value);
+	}
+	/** The list that undoing goes back to, where the document the step was put on lacks changes. */
+	private earlier?: unknown;
+	/** For a step that only puts entries back: how many unsent ones before it did not suffice. */
+	rounds = 0;
+
+	/** The same step, with the list it changes as it really was. */
+	over(earlier: unknown): ListAttrStep {
+		const step = this.create(this.value, this.base, this.own);
+		step.earlier = earlier;
+		return step;
 	}
 
 	protected create(value: unknown, base?: unknown, own?: ReadonlySet<string>): ListAttrStep {
@@ -127,7 +146,7 @@ export class ListAttrStep extends DocAttrStep {
 
 	override invert(doc: Node): ListAttrStep {
 		const current: unknown = doc.attrs[this.attr];
-		return this.create(current, this.result(current), this.own);
+		return this.create(this.earlier ?? current, this.result(current), this.own);
 	}
 
 	/**
@@ -137,15 +156,38 @@ export class ListAttrStep extends DocAttrStep {
 	forOthers(doc: Node): ListAttrStep {
 		const current: unknown = doc.attrs[this.attr];
 		const value = this.result(current);
-		return this.create(value, undefined, this.own ?? changedEntries(this.attr, current, value));
+		const changed = changedEntries(this.attr, current, value);
+		// An undo leaves entries alone that somebody changed since: it is not about those.
+		const own = this.own && new Set([...changed].filter((key) => this.own!.has(key)));
+		const step = this.create(value, undefined, own ?? changed);
+		step.rounds = this.rounds;
+		return step;
 	}
+
+	/** Editors and servers of an earlier version read a plain step in it. */
+	override toJSON(): unknown {
+		const json: object = super.toJSON();
+		return this.own && this.base === undefined ? { ...json, own: [...this.own] } : json;
+	}
+}
+
+/** The received `step`, which `json` says more of than a plain one holds: what it is about. */
+export function receivedStep(step: Step, json: unknown): Step {
+	const own = (json as { own?: unknown } | null)?.own;
+	return step instanceof DocAttrStep && Array.isArray(own)
+		? new ListAttrStep(step.attr, step.value, undefined, new Set(own.map(String)))
+		: step;
 }
 
 /** `transform` as others get it: a step that sets a list says the whole list. */
 export function stepsForOthers<T extends Transform>(transform: T): T {
-	if (!transform.steps.some((step) => step instanceof ListAttrStep)) return transform;
-	const steps = transform.steps.map((step, index): Step =>
-		step instanceof ListAttrStep ? step.forOthers(transform.docs[index]!) : step,
-	);
+	const setsList = (step: Step): step is DocAttrStep =>
+		step instanceof DocAttrStep && LIST_ATTRIBUTES.some((name) => name === step.attr);
+	if (!transform.steps.some(setsList)) return transform;
+	const steps = transform.steps.map((step, index): Step => {
+		if (!setsList(step)) return step;
+		const list = step instanceof ListAttrStep ? step : new ListAttrStep(step.attr, step.value);
+		return list.forOthers(transform.docs[index]!);
+	});
 	return Object.create(transform, { steps: { value: steps } }) as T;
 }

@@ -2738,19 +2738,26 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       redo this person's notes (and, in a step session, comment changes) only; a note a co-author
       changed since stays as it is. In a step session a comment that somebody else answered stays,
       with its place in the text, when its author undoes it or deletes it before the answer arrives.
+      Somebody who changes, undoes or deletes the same comment, note or header again while the first
+      change is on its way keeps what they did last (`docx/ui/shared-lists.ts`).
       Editors of an earlier version still read the notes (`docx/ui/yjs-note-parts.ts`,
       `docx/ui/list-step.ts`, `docx/ui/collaboration-merge.ts`,
-      `src/ui/src/docx/collaboration-notes.test.ts`, `collaboration-note-seeds.test.ts`).
-- [ ] **P1** Collaboration covers the body, comments and notes; headers and footers are incomplete,
-      two people editing one note at once keep the later version of it, table commands are off
-      during collaboration, and there are no mentions. In a step session, undoing a header or footer
-      edit takes back that one only, but undoing a change of page setup or a section break still
-      sets every section's layout again. In a room, deleting a comment hides an answer written at
-      the same time until the deletion is undone, and typing within half a second of a command that
-      ends only the local history group (the Font dialog, for one) can join its undo step.
+      `src/ui/src/docx/collaboration-notes.test.ts`, `collaboration-note-seeds.test.ts`, `collaboration-in-flight.test.ts`,
+      `docx/ui/shared-lists.test.ts`).
+- [ ] **P1** Collaboration covers the body, comments and notes. Editing headers and footers, page
+      setup and section breaks is off while others edit too, and so are table commands; two people
+      editing one note at once keep the later version of it, and there are no mentions. The steps
+      for headers and footers that a host sends itself merge one by one, but two new parts of the
+      same name become one, with the later text. A step session whose server or editors are of an
+      earlier version can still lose a change that crosses another one: steps say what they are
+      about only from this version on, and two editors of an earlier version can go on correcting
+      each other. In a room, deleting a comment hides an answer written at the same time until the
+      deletion is undone, and typing within half a second of a command that ends only the local
+      history group (the Font dialog, for one) can join its undo step.
       Values a co-author's editor puts in a note, header or footer that a save would refuse are left
-      out (`docx/ui/story-data.ts`); a picture there whose image never arrives, and bad values in the
-      body, still stop the save.
+      out (`docx/ui/story-data.ts`), but nobody is told (Excel and PowerPoint show
+      `LEFT_OUT_MESSAGE`); a picture there whose image never arrives, a new header part with a name
+      the writer does not take, and bad values in the body, still stop the save.
 - [x] **P2** Customize Ribbon shows and hides commands, moves groups up and down within a tab and
       commands within a group, keeps the layout on this device across sessions
       (`ooxml.docx.ribbonLayout`), restores Word's layout on Reset all customizations and puts the
