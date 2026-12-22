@@ -66,3 +66,27 @@ describe('renderToCanvas clone pass (shared prepareHtml2CanvasClone)', () => {
 		expect(source.textContent).toContain('2D fallback');
 	});
 });
+
+describe('renderToCanvas with Hide Ink on', () => {
+	it('captures the ink and hides it again, also after an error', async () => {
+		document.body.innerHTML =
+			'<div data-pptx-editor-chrome data-pptx-hide-ink><div data-pptx-viewport><p></p></div></div>';
+		const root = document.querySelector('[data-pptx-editor-chrome]')!;
+		const seen: boolean[] = [];
+		const capture = vi.mocked(html2canvasPro);
+		capture.mockImplementationOnce(async () => {
+			seen.push(root.hasAttribute('data-pptx-ink-capture'));
+			return document.createElement('canvas');
+		});
+		await renderToCanvas(document.querySelector('p')!);
+		capture.mockImplementationOnce(async () => {
+			seen.push(root.hasAttribute('data-pptx-ink-capture'));
+			throw new Error('cancelled');
+		});
+		await expect(renderToCanvas(document.querySelector('p')!)).rejects.toThrow('cancelled');
+		expect(seen).toEqual([true, true]);
+		expect(root.hasAttribute('data-pptx-ink-capture')).toBe(false);
+		expect(root.hasAttribute('data-pptx-hide-ink')).toBe(true);
+		document.body.replaceChildren();
+	});
+});

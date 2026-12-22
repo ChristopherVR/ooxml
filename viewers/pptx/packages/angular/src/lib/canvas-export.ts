@@ -17,6 +17,7 @@ import { _testing } from 'ooxml-ui/pptx/export/canvas-color-fix';
 import {
 	html2canvasCaptureScope,
 	prepareHtml2CanvasClone,
+	withInkShown,
 } from 'ooxml-ui/pptx/export/html2canvas-clone';
 
 export { _testing };
@@ -40,16 +41,18 @@ export async function renderToCanvas(
 	const userOnClone = options.onclone;
 	const { default: html2canvasPro } = await import('html2canvas-pro');
 
-	return html2canvasPro(element, {
-		...options,
-		// Clone only the captured element's branch: html2canvas would copy the whole page.
-		ignoreElements: html2canvasCaptureScope(element, options.ignoreElements),
-		onclone: async (doc: Document, clonedEl: HTMLElement) => {
-			await prepareHtml2CanvasClone(element, doc, clonedEl);
+	return withInkShown(element, () =>
+		html2canvasPro(element, {
+			...options,
+			// Clone only the captured element's branch: html2canvas would copy the whole page.
+			ignoreElements: html2canvasCaptureScope(element, options.ignoreElements),
+			onclone: async (doc: Document, clonedEl: HTMLElement) => {
+				await prepareHtml2CanvasClone(element, doc, clonedEl);
 
-			if (typeof userOnClone === 'function') {
-				userOnClone(doc, clonedEl);
-			}
-		},
-	});
+				if (typeof userOnClone === 'function') {
+					userOnClone(doc, clonedEl);
+				}
+			},
+		}),
+	);
 }

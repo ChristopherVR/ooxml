@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { RasterizedTile } from './rasterize-element-tiles';
-import { groupTilesByRow } from './rasterize-element-tiles';
+import { groupTilesByRow, rasterizeElementTiles } from './rasterize-element-tiles';
 
 function tile(overrides: Partial<RasterizedTile>): RasterizedTile {
 	return {
@@ -58,4 +58,22 @@ describe('groupTilesByRow', () => {
 		const negative = tile({ row: -1, col: 0 });
 		expect(() => groupTilesByRow([negative])).not.toThrow();
 	});
+});
+
+it('captures the ink that Hide Ink hides in the editor', async () => {
+	document.body.innerHTML =
+		'<div data-pptx-editor-chrome data-pptx-hide-ink><div data-pptx-viewport><p></p></div></div>';
+	const root = document.querySelector('[data-pptx-editor-chrome]')!;
+	const seen: boolean[] = [];
+	await rasterizeElementTiles(document.querySelector('p')!, 10, 10, document, {
+		mode: 'html2canvas',
+		maxCanvasDim: 100,
+		html2canvasFallback: async () => {
+			seen.push(root.hasAttribute('data-pptx-ink-capture'));
+			return document.createElement('canvas');
+		},
+	});
+	expect(seen).toEqual([true]);
+	expect(root.hasAttribute('data-pptx-ink-capture')).toBe(false);
+	document.body.replaceChildren();
 });

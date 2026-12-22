@@ -29,6 +29,7 @@ import {
 	escapeXml,
 	svgToDataUrl,
 	withAuthoredStrokeWidths,
+	withInkShown,
 } from 'ooxml-ui/pptx';
 import type { SvgPrintOptions, SvgPrintResult } from 'ooxml-ui/pptx';
 
@@ -229,8 +230,10 @@ export function serializeElementToSvg(
 	// Optionally inline computed styles on each element
 	if (inlineStyles) {
 		// Print keeps AUTHORED stroke widths, not the on-screen one-device-pixel
-		// minimum the live stage applies (shared `device-pixel-stroke`).
-		withAuthoredStrokeWidths(element, () => inlineComputedStyles(element, clone));
+		// minimum the live stage applies (shared `device-pixel-stroke`), and the ink Hide Ink hides.
+		withInkShown(element, () =>
+			withAuthoredStrokeWidths(element, () => inlineComputedStyles(element, clone)),
+		);
 	}
 
 	// Serialize the clone to HTML

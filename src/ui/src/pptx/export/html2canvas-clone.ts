@@ -23,6 +23,9 @@ import { settleThreeViews, snapshotThreeViewsIntoClone } from '../three-view/exp
 import { normalizeColorsForCapture } from './canvas-color-fix';
 import { preprocessCssForCapture } from './css-preprocessing';
 
+// Every `renderToCanvas` runs html2canvas inside it, so a hidden drawing is still captured.
+export { withInkShown } from '../render/ink-visibility';
+
 /**
  * Prepare html2canvas's cloned capture document.
  *

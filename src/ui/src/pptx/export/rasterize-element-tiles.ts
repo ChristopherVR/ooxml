@@ -16,6 +16,7 @@ import type {
 	LinkStyleDocumentLike,
 } from '../render/foreign-object-font-embed';
 import { buildForeignObjectSvgBody } from '../render/foreign-object-svg-document';
+import { withInkShown } from '../render/ink-visibility';
 import { probeMaxCanvasDimension } from './canvas-size-probe';
 import type { RasterizeElementOptions } from './rasterize-element';
 import type { RasterStrategy, RasterStrategyOptions } from './rasterize-element-strategy';
@@ -73,7 +74,19 @@ function warnStrategyFailed(strategy: RasterStrategy, error: unknown): void {
  * canvas cap. Builds the `foreignObject` SVG body once and reuses it for
  * every tile (see `render/foreign-object-svg-document.ts`).
  */
-export async function rasterizeElementTiles(
+export function rasterizeElementTiles(
+	element: HTMLElement,
+	naturalWidth: number,
+	naturalHeight: number,
+	doc: Document,
+	options: RasterizeElementOptions,
+): Promise<RasterizeElementTilesResult> {
+	return withInkShown(element, () =>
+		captureTiles(element, naturalWidth, naturalHeight, doc, options),
+	);
+}
+
+async function captureTiles(
 	element: HTMLElement,
 	naturalWidth: number,
 	naturalHeight: number,

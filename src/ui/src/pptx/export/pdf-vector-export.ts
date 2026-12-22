@@ -17,6 +17,7 @@ import {
 } from 'ooxml-core/pptx/pdf-export';
 import { readElementParagraphs, resolveSlideOutlineElements } from '../render/outline-view';
 import type { PptxSlide } from 'ooxml-core/pptx';
+import { withInkShown } from '../render/ink-visibility';
 import type { SlideSizeEmu } from '../render/slide-size';
 import type { CanvasSize } from '../types';
 import { distinctPdfDiagnostics, type PdfExportDiagnostic } from './pdf-export-diagnostics';
@@ -187,15 +188,17 @@ export async function exportSlidesVectorPdf(
 						options.html2canvasFallback;
 					const collected: CollectedSlide = publication?.pictures
 						? { items: [], pictures: 0, diagnostics: [] }
-						: await collectSlide(stage, {
-								canvasWidth: W,
-								canvasHeight: H,
-								fonts,
-								externalFonts,
-								...(options.rasterScale ? { rasterScale: options.rasterScale } : {}),
-								...(html2canvasFallback ? { html2canvasFallback } : {}),
-								...(options.ignoreElement ? { ignoreElement: options.ignoreElement } : {}),
-							});
+						: await withInkShown(stage, () =>
+								collectSlide(stage, {
+									canvasWidth: W,
+									canvasHeight: H,
+									fonts,
+									externalFonts,
+									...(options.rasterScale ? { rasterScale: options.rasterScale } : {}),
+									...(html2canvasFallback ? { html2canvasFallback } : {}),
+									...(options.ignoreElement ? { ignoreElement: options.ignoreElement } : {}),
+								}),
+							);
 					let items: DisplayItem[] = collected.items;
 					let mode: VectorPdfSlideReport['mode'] = 'vector';
 					if (collected.picture || publication?.pictures) {
@@ -204,18 +207,20 @@ export async function exportSlidesVectorPdf(
 						const stageHeight = stage.offsetHeight || H;
 						// Tiled past the browser's canvas cap, like the PNG export: each tile is its own
 						// picture on the page, so a high resolution is never clamped or refused.
-						const tiles = await rasterizeIsolatedTiles(
-							stage,
-							stage,
-							'subtree',
-							{ x: 0, y: 0, width: stageWidth, height: stageHeight },
-							stageWidth,
-							stageHeight,
-							{
-								scale: ((options.rasterScale ?? 2) * W) / stageWidth,
-								...(html2canvasFallback ? { html2canvasFallback } : {}),
-								externalFonts,
-							},
+						const tiles = await withInkShown(stage, () =>
+							rasterizeIsolatedTiles(
+								stage,
+								stage,
+								'subtree',
+								{ x: 0, y: 0, width: stageWidth, height: stageHeight },
+								stageWidth,
+								stageHeight,
+								{
+									scale: ((options.rasterScale ?? 2) * W) / stageWidth,
+									...(html2canvasFallback ? { html2canvasFallback } : {}),
+									externalFonts,
+								},
+							),
 						);
 						const image = tiles?.length ? tiles : undefined;
 						items = image

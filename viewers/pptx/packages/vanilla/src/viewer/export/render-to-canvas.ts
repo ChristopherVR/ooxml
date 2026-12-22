@@ -1,5 +1,5 @@
 import type { Options as Html2CanvasOptions } from 'html2canvas-pro';
-import { html2canvasCaptureScope, prepareHtml2CanvasClone } from 'ooxml-ui/pptx';
+import { html2canvasCaptureScope, prepareHtml2CanvasClone, withInkShown } from 'ooxml-ui/pptx';
 
 /**
  * A drop-in wrapper around `html2canvas-pro` that first normalises modern CSS
@@ -19,16 +19,18 @@ export async function renderToCanvas(
 	const { default: html2canvas } = await import('html2canvas-pro');
 	const userOnClone = options.onclone;
 
-	return html2canvas(element, {
-		...options,
-		// Clone only the captured element's branch: html2canvas would copy the whole page.
-		ignoreElements: html2canvasCaptureScope(element, options.ignoreElements),
-		onclone: async (doc: Document, clonedEl: HTMLElement) => {
-			await prepareHtml2CanvasClone(element, doc, clonedEl);
+	return withInkShown(element, () =>
+		html2canvas(element, {
+			...options,
+			// Clone only the captured element's branch: html2canvas would copy the whole page.
+			ignoreElements: html2canvasCaptureScope(element, options.ignoreElements),
+			onclone: async (doc: Document, clonedEl: HTMLElement) => {
+				await prepareHtml2CanvasClone(element, doc, clonedEl);
 
-			if (typeof userOnClone === 'function') {
-				userOnClone(doc, clonedEl);
-			}
-		},
-	});
+				if (typeof userOnClone === 'function') {
+					userOnClone(doc, clonedEl);
+				}
+			},
+		}),
+	);
 }
