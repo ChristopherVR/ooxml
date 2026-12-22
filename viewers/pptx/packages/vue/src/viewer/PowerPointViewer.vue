@@ -2865,7 +2865,8 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 						rootOptions.showThumbnails &&
 						panelVisible('slidesPane')
 					"
-					:merged-slides="mergedSlides"
+					:slides="slides"
+					:template-elements-by-slide-id="templateElementsBySlideId"
 					:active-slide-index="activeSlideIndex"
 					:canvas-size="canvasSize"
 					:media-data-urls="mediaDataUrls"

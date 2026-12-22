@@ -4296,6 +4296,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       can end up with words twice or, more rarely, with words missing.
 - [ ] **P3** Somebody who joins a shared deck while a table, chart or group is still arriving sees none
       there until the rest of it has come.
+- [ ] **P2** In a shared session in React, Vue, Angular and plain JavaScript, a slide that another
+      person adds, or gives another layout, arrives without that layout's pictures and shapes:
+      the canvas and the slide list miss them, or keep those of the old layout. The room carries
+      only the slide's own shapes there (Svelte's carries both), so each page has to read the
+      layout's from its own package when a slide's layout changes.
 - [ ] **P2** Presentation properties > Theme no longer takes back a collaborator's change that
       arrives while the theme part loads: `applyThemeByPath` reads the slides once the part is
       there, through a getter in every binding (`theme-by-path.test.ts`; not tried in a room yet).

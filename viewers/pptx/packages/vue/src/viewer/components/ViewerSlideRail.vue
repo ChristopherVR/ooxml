@@ -4,8 +4,9 @@
  *
  * The rail itself is the public `SlidesPane` building block; this adapter
  * maps the viewer's slide and section operations onto its events and honours
- * a host `regions.slidesPane` replacement. It is handed the MERGED slides
- * (template layer folded in) so the rail matches what the canvas paints.
+ * a host `regions.slidesPane` replacement. It hands on the slides and their
+ * template layer apart: `SlidesPane` merges them, and merging twice would drop
+ * the layout's shapes from a slide of a shared session (`buildSaveSlides`).
  *
  * Hidden on mobile by the parent, where it would otherwise collapse the slide
  * canvas to zero height; a phone navigates slides from the bottom bar instead.
@@ -14,6 +15,7 @@ import { EDITOR_THUMBNAIL_WIDTH } from 'ooxml-ui/pptx';
 import type {
 	ParsedTableStyleMap,
 	PptxCustomProperty,
+	PptxElement,
 	PptxHeaderFooter,
 	PptxSlide,
 	PptxTheme,
@@ -33,8 +35,9 @@ import ViewerRegion from './ViewerRegion.vue';
 const THUMB_WIDTH = EDITOR_THUMBNAIL_WIDTH;
 
 const props = defineProps<{
-	/** Slides with the template (master/layout) layer merged in. */
-	mergedSlides: PptxSlide[];
+	slides: PptxSlide[];
+	/** Layout and master elements per slide; `SlidesPane` merges them in. */
+	templateElementsBySlideId: Record<string, PptxElement[]>;
 	activeSlideIndex: number;
 	canvasSize: CanvasSize;
 	mediaDataUrls: Map<string, string>;
@@ -79,7 +82,8 @@ const sectionGroups = computed(() =>
 	</aside>
 	<SlidesPane
 		v-else
-		:slides="mergedSlides"
+		:slides="slides"
+		:template-elements-by-slide-id="templateElementsBySlideId"
 		:active-slide-index="activeSlideIndex"
 		:canvas-size="canvasSize"
 		:media-data-urls="mediaDataUrls"

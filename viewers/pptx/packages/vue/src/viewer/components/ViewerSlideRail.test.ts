@@ -3,9 +3,12 @@
  * the sectioned rail alike, and nothing else on a thumbnail is a button row.
  */
 import { mount } from '@vue/test-utils';
-import type { PptxSlide } from 'pptx-viewer-core';
+import { readSlidesFromYDoc, writeSlidesToYDoc } from 'ooxml-ui/pptx';
+import type { YDocLike, YjsFactories } from 'ooxml-ui/pptx';
+import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
+import * as Y from 'yjs';
 
 import type { UseSectionOperationsResult } from '../composables/useSectionOperations';
 import type { UseSlideOperationsResult } from '../composables/useSlideOperations';
@@ -19,7 +22,14 @@ const slides = [0, 1].map((index) => ({
 	elements: [],
 })) as PptxSlide[];
 
-function mountRail(hasSections: boolean, canEdit = true) {
+function mountRail(
+	hasSections: boolean,
+	canEdit = true,
+	deck: { slides: PptxSlide[]; templateElementsBySlideId: Record<string, PptxElement[]> } = {
+		slides,
+		templateElementsBySlideId: {},
+	},
+) {
 	const addSlide = vi.fn();
 	const sectionOps = {
 		slidesBySection: ref([
@@ -38,7 +48,7 @@ function mountRail(hasSections: boolean, canEdit = true) {
 	} as unknown as UseSectionOperationsResult;
 	const wrapper = mount(ViewerSlideRail, {
 		props: {
-			mergedSlides: slides,
+			...deck,
 			activeSlideIndex: 0,
 			canvasSize: { width: 960, height: 540 },
 			mediaDataUrls: new Map<string, string>(),
@@ -58,6 +68,33 @@ function mountRail(hasSections: boolean, canEdit = true) {
 	});
 	return { wrapper, addSlide };
 }
+
+it('keeps layout artwork on the thumbnail of a slide from a shared session', () => {
+	const box = {
+		x: 0,
+		y: 0,
+		width: 100,
+		height: 100,
+		imageData: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+	};
+	const own = { ...box, id: 'own', type: 'image' };
+	// As the room gives it back: its own shapes, without the layout's.
+	const doc = new Y.Doc();
+	const room = doc as unknown as YDocLike;
+	writeSlidesToYDoc([{ ...slides[0]!, elements: [own] } as PptxSlide], room, {
+		createMap: () => new Y.Map(),
+		createArray: () => new Y.Array(),
+		createText: () => new Y.Text(),
+	} as unknown as YjsFactories);
+	const shared = readSlidesFromYDoc(room);
+	const { wrapper } = mountRail(false, true, {
+		slides: shared,
+		templateElementsBySlideId: {
+			s1: [{ ...box, id: 'layout-logo', type: 'image' } as PptxElement],
+		},
+	});
+	expect(wrapper.findAll('[data-pptx-chrome="slide-row"] img')).toHaveLength(2);
+});
 
 describe('vue slide rail footer', () => {
 	for (const hasSections of [false, true]) {
