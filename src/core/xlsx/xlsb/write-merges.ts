@@ -1,5 +1,4 @@
-import { MAX_COL, MAX_ROW } from '../address';
-import type { CellRange } from '../model';
+import { MAX_COL, MAX_ROW, type CellRange } from '../address';
 import { RT } from './ids';
 import type { XlsbRecord } from './records';
 import type { CellRecordChanges } from './write-offsets';

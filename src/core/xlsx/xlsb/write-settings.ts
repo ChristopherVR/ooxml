@@ -1,6 +1,7 @@
 import type JSZip from 'jszip';
 import { deepEqual } from '../../opc/model-equality';
-import type { CellRange, Workbook } from '../model';
+import type { CellRange } from '../address';
+import type { Workbook } from '../model';
 import { nearestVisible } from '../workbook';
 import { RT } from './ids';
 import { Cursor, readRecords, type XlsbRecord } from './records';
