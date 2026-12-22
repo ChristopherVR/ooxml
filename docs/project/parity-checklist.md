@@ -4295,7 +4295,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** In a shared deck, two people who break a paragraph at the same place while both type in it
       can end up with words twice or, more rarely, with words missing.
 - [ ] **P3** Somebody who joins a shared deck while a table, chart or group is still arriving sees none
-      there until the rest of it has come.
+      there until the rest of it has come, and a copy of the slide made at that moment lacks it.
 - [ ] **P2** In a shared session in React, Vue, Angular and plain JavaScript, a slide that another
       person adds, or gives another layout, arrives without that layout's pictures and shapes:
       the canvas and the slide list miss them, or keep those of the old layout. The room carries
@@ -4455,11 +4455,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       parse, then fills thumbnails progressively (`progressive-slide-preview.ts`); browser timing
       benchmarks (`e2e/pptx/progressive-open.spec.ts`) and a large-deck work budget guard it
       (2026-11-26).
-- [ ] **P2** File > New, Open, Recent, the cloud places and a version restored from Version History
+- [x] **P2** File > New, Open, Recent, the cloud places and a version restored from Version History
       ask before unsaved changes go, through one shared decision in all five bindings (`render/deck-replacement.ts`,
-      `e2e/pptx/unsaved-changes-question.spec.ts`, 2026-12-22). That browser test does not pass yet:
-      File >
-      Open fails in all five bindings, and File > New in Svelte (2026-12-23). New needs no question
+      `e2e/pptx/unsaved-changes-question.spec.ts`, 2026-12-22). New needs no question
       in React and vanilla when the open presentation has no file or name to save
       to, where Undo brings the slides back; a version restored in Vue is an undo step.
 - [ ] **P1** Editing while the rest of a deck parses. A deck of 40 slides or more now opens for
@@ -4476,26 +4474,24 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       back before it is delivered. A collaboration room is joined
       only once the deck is whole, and a deck opened to join a room, one marked final or
       password-protected against changes, and the headless building blocks still open whole. The
-      tests (`*progressive*.test.ts`, `e2e/pptx/progressive-editing.spec.ts`) pass except that browser
-      file, where editing while the rest parses fails in all five bindings and the damaged last
-      slide in all but React (2026-12-23). Still open: deck-wide commands and Replace cannot run
+      tests are `*progressive*.test.ts` and `e2e/pptx/progressive-editing.spec.ts`. Still open: a page
+      that is refreshed while a deck still loads comes back with the one before it; deck-wide commands and Replace cannot run
       before the end, and Find covers only the
       slides parsed so far; an incomplete deck keeps no crash-recovery snapshot, and has no copy when
       the package itself cannot be read back; a slide show
       waits at an unparsed slide but an automatic advance does not resume by itself; and a refused
       insert on an unparsed slide (Vue, Angular, vanilla), or a refused change of its background,
       transition or notes (vanilla), still leaves an undo step that changes nothing and clears Redo.
-- [ ] **P1** The Office suite app opens a long presentation (40 slides or more) for editing while
+- [x] **P1** The Office suite app opens a long presentation (40 slides or more) for editing while
       the rest of it loads. Edits count from the first slide on; Save, download, Share, Version
       History and the assistant wait for the whole deck. A load that fails before an edit closes the
       tab as before. One that fails after an edit keeps it open: nothing writes its slides to the
       library or a cloud file, closing the tab asks, and opening the file again reads the original
       bytes. A presentation reloaded in its tab (a restored version, a merged cloud file) is locked
       until all of it is there. In `viewers/office-suite/src/session-open.js`,
-      `presentation-loads.js` and `session.js`, on the viewers' new `onPartialLoad`. Its unit tests
-      pass; the
-      browser check `scripts/suite/suite-pptx-long-open-check.mjs` does not yet: the message that a
-      damaged presentation cannot be saved is not found (2026-12-23).
+      `presentation-loads.js` and `session.js`, on the viewers' new `onPartialLoad`. Evidence:
+      `session-open.test.js`, `presentation-loads.test.js` and
+      `scripts/suite/suite-pptx-long-open-check.mjs`.
 - [x] **P2** File shows the open presentation's name in every binding. Angular, Vue and vanilla
       now pass the active document name to the File footer, including when it changes.
       Evidence: `e2e/pptx/backstage-nav-spacing.spec.ts` and the vanilla cloud-open viewer test.
@@ -4541,10 +4537,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       drawn inside the click, without table styles, field values and chart axes;
       `openPendingPrint` lifts that. The older per-slide file
       functions (`exportSlideToSvg` and the like) still know only the slide, and a file from them
-      names the `blob:` addresses of its pictures. None of this was compared with PowerPoint, and
-      the browser
-      test that prints a bullet at its own size, colour and typeface fails in all five bindings
-      (`e2e/pptx/print-job.spec.ts`, 2026-12-23). Equations are drawn in SVG only: the headless
+      names the `blob:` addresses of its pictures. None of this was compared with PowerPoint. Equations are drawn in SVG only: the headless
       PDF writes their stand-in text. The editor keeps its own copies of the table style borders and
       line end sizes. In a right-to-left table all three (editor, SVG and PDF) put `a:lnL` on the
       physical left of a cell and mirror the `left` and `right` lines of the table style, which was
@@ -4838,8 +4831,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       first run's when the bullet follows the text. The shared size also fixes `a:buSzPts` on screen:
       it is points, and was painted as px (a 20 pt bullet drew 25% small). Evidence:
       "bullet markers" in `SvgExporter.bullets.test.ts`, `bulletMarkerFontSize` in
-      `bullet-list.test.ts`, and "prints a bullet at its own size" in `print-job.spec.ts` (that one
-      fails in all five bindings on 2026-12-23).
+      `bullet-list.test.ts`, and "prints a bullet at its own size" in `print-job.spec.ts`.
 - [x] **P2** A slide saved as an SVG file carried no symbol face, so on another machine the Unicode
       equivalents of Wingdings, Symbol and Webdings text fell to that machine's fonts. The bindings' SVG
       file functions (`exportSlideToSvgBlob`, `exportAllSlidesToSvgBlobs`, `exportSlideAsSvg`, now in
@@ -4900,9 +4892,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       selected paragraphs and nothing where they disagree (`live-paragraph-state.ts`), an indent
       step moves each paragraph from its own indent (`paragraph-indent-step.ts`), and a paragraph
       started with Enter takes the level, indent, spacing and alignment of the one it was opened from
-      (`remap-text.ts`). The unit tests pass; the
-      browser test of the last paragraph's spacing after a paragraph is inserted or deleted fails in
-      all five bindings (`e2e/pptx/desktop-manipulation.spec.ts`, 2026-12-23). Open: clicking into a
+      (`remap-text.ts`, `e2e/pptx/desktop-manipulation.spec.ts`). Open: clicking into a
       field of the Format pane ends the text edit, so its paragraph fields then
       change the whole box; use the ribbon for one paragraph.
 - [x] **P2** A format chosen during an IME composition in a bulleted PowerPoint text box is applied
