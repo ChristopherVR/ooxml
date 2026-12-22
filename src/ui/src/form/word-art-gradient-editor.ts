@@ -5,16 +5,20 @@ import {
 } from 'ooxml-core/color';
 import {
 	removeGradientStop,
-	wordArtColorRgb,
-	wordArtGradientFrom,
-	wordArtSrgb,
 	type DrawingColor,
 	type DrawingColorTheme,
 	type WordArtGradientStop,
 	type WordArtStyle,
 } from 'ooxml-core/drawingml';
-import { mixHex, wordArtGradientStops } from 'ooxml-core/drawingml/word-art-edit';
-import { defineColorGrid, type OfficeColorPickEvent, type OfficeUiColorGrid } from './color-grid';
+import {
+	mixHex,
+	wordArtColorRgb,
+	wordArtGradientFrom,
+	wordArtGradientStops,
+	wordArtSrgb,
+	wordArtTheme,
+} from 'ooxml-core/drawingml/word-art-edit';
+import { defineColorGrid, type OfficeColorPickEvent, type OfficeUiColorGrid } from '../controls';
 import { createGradientStopTrack } from './gradient-stop-track';
 import { wordArtEditText, type WordArtEditString } from './word-art-edit-strings';
 
@@ -71,7 +75,8 @@ function themeColor(column: number, variant: ThemePaletteVariant | undefined): D
 export function createWordArtGradientEditor(doc: Document, options: WordArtGradientEditorOptions) {
 	const t = (key: WordArtEditString, values?: Record<string, string | number>) =>
 		wordArtEditText(options.locale, key, values);
-	const hexOf = (color: DrawingColor) => `#${wordArtColorRgb(color, options.theme).toLowerCase()}`;
+	const theme = wordArtTheme(options.theme);
+	const hexOf = (color: DrawingColor) => `#${wordArtColorRgb(color, theme).toLowerCase()}`;
 	let stops: WordArtGradientStop[] = [];
 	let angle = DEFAULT_ANGLE;
 	let selected = 0;
@@ -171,7 +176,7 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 	};
 	const changed = () => {
 		render();
-		const paint = wordArtGradientFrom(stops, angle, options.theme);
+		const paint = wordArtGradientFrom(stops, angle, theme);
 		if (paint) options.onChange(paint);
 	};
 	/** Puts `stop` in place of the selected one, keeping it selected when the order changes. */
@@ -199,7 +204,7 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 
 	toggle.addEventListener('change', () => {
 		if (!toggle.checked) {
-			const fill = wordArtColorRgb(stops[0]?.color ?? wordArtSrgb('26374A'), options.theme);
+			const fill = wordArtColorRgb(stops[0]?.color ?? wordArtSrgb('26374A'), theme);
 			stops = [{ position: 0, color: wordArtSrgb(fill) }];
 			render();
 			options.onChange({ fill });

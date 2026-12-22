@@ -5,3 +5,10 @@ export * from './adjustment-handles';
 export { mixHex } from '../picture-adjust-catalog';
 export { readWarpAdjustments } from '../warp-adjustments';
 export * from '../word-art-gradient-paint';
+export {
+	MAX_WORD_ART_GRADIENT_STOPS,
+	wordArtColorRgb,
+	wordArtGradientFrom,
+	wordArtSrgb,
+} from '../word-art-gradient';
+export { wordArtTheme } from '../word-art-theme';

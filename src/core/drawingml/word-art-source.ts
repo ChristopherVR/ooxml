@@ -5,7 +5,8 @@
  * callers leave such text alone, with its source markup.
  */
 import { first, type XmlElement } from '../xml/index';
-import { WORD_ART_OUTLINE_EMU, WORD_ART_SHADOW, wordArtAttribute } from './word-art';
+import { WORD_ART_OUTLINE_EMU, WORD_ART_SHADOW } from './word-art';
+import { wordArtAttribute } from './word-art-gradient';
 
 type Values = Readonly<Record<string, string | number>>;
 

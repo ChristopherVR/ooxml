@@ -101,7 +101,27 @@ export {
 } from './dash-pattern';
 export type { DashSegmentInput } from './dash-pattern';
 export * from './html-text-paste';
-export * from './word-art';
+export {
+	WORD_ART_FONT,
+	WORD_ART_OUTLINE_EMU,
+	WORD_ART_SHADOW,
+	WORD_ART_SIZE_PT,
+	normalizeWordArtGradient,
+	readWordArtFill,
+	readWordArtGlow,
+	readWordArtReflection,
+	readWordArtWarp,
+	wordArtPaintEquals,
+	wordArtRgb,
+} from './word-art';
+export type {
+	WordArtGlow,
+	WordArtGradient,
+	WordArtGradientStop,
+	WordArtReflection,
+	WordArtStyle,
+	WordArtText,
+} from './word-art';
 export * from './word-art-write';
 export * from './word-art-styles';
 export * from './word-art-svg';

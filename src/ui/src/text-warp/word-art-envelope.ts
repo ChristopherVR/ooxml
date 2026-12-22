@@ -5,7 +5,7 @@
  * because outlines need a canvas; this replaces that drawing in place. Loaded on demand by
  * `../word-art-envelope`.
  */
-import { WORD_ART_FONT } from 'ooxml-core/drawingml';
+import { WORD_ART_FONT, type DrawingTextWarp, type WordArtSvgOptions } from 'ooxml-core/drawingml';
 import { readWarpAdjustments } from 'ooxml-core/drawingml/word-art-edit';
 import { hasGlyphEnvelope } from 'ooxml-core/drawingml/text-warp';
 import { buildGlyphEnvelopeBlock } from './envelope-layout';
@@ -27,18 +27,17 @@ export function bendWordArtSvg(svg: SVGSVGElement): boolean {
 	const group = Array.from(svg.children).find((child) => child.localName === 'g');
 	if (!group || svg.hasAttribute('data-word-art-bent') || !hasGlyphEnvelope(preset)) return false;
 	const [, , boxWidth = 0, boxHeight = 0] = numbers(svg.getAttribute('viewBox'));
-	const [left = 0, top = 0, right = 0, bottom = 0] = numbers(
-		svg.getAttribute('data-word-art-insets'),
-	);
+	const { warp, insets, fontPx, wrap } = JSON.parse(
+		svg.getAttribute('data-word-art-envelope') ?? '{}',
+	) as Partial<WordArtSvgOptions> & { warp?: DrawingTextWarp };
+	const { left, top, right, bottom } = insets ?? { left: 0, top: 0, right: 0, bottom: 0 };
 	const width = boxWidth - left - right;
 	const height = boxHeight - top - bottom;
-	const fontSizePx = Number(svg.getAttribute('data-word-art-font'));
+	const fontSizePx = Number(fontPx);
 	if (!(width > 0 && height > 0 && fontSizePx > 0)) return false;
 	const lines = Array.from(group.querySelectorAll('textPath'), (line) => line.textContent ?? '');
 	if (lines.reduce((sum, line) => sum + line.length, 0) > MAX_LETTERS) return false;
-	const [adjust, adjust2] = readWarpAdjustments(
-		JSON.parse(svg.getAttribute('data-word-art-adjust') ?? '{}'),
-	);
+	const [adjust, adjust2] = readWarpAdjustments(warp);
 	const font = { fontFamily: `${WORD_ART_FONT}, sans-serif`, fontSizePx, bold: true };
 	const glyphs = buildGlyphEnvelopeBlock(
 		preset,
@@ -52,7 +51,7 @@ export function bendWordArtSvg(svg: SVGSVGElement): boolean {
 		{
 			bodyInsetLeft: 0,
 			bodyInsetRight: 0,
-			textWrap: svg.getAttribute('data-word-art-wrap') === 'none' ? 'none' : 'square',
+			textWrap: wrap === false ? 'none' : 'square',
 		},
 	).flat();
 	const visible = glyphs.filter((glyph) => glyph.char.trim());

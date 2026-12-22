@@ -52,6 +52,9 @@ describe('wordArtLayout', () => {
 			`${shadow.dx}px ${shadow.dy}px ${shadow.blur}px #45460D8c`,
 		);
 		expect(wordArtShadowGeometry({ fill: '000000' })).toBeUndefined();
+		const both = { fill: '000000', shadow: '45460D', glow: { color: 'FF0000', radiusEmu: 9525 } };
+		// A list of shadows takes commas; without them the browser drops the whole value.
+		expect(wordArtCssShadow(both)).toMatch(/^0px 0px 1px #FF000066, .+ #45460D8c$/);
 	});
 
 	it('draws nothing in an empty box', () => {

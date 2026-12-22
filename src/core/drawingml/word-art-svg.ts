@@ -8,25 +8,28 @@ export function wordArtTransforms(): string[] {
 	return ['textNoShape', ...Object.keys(WARP_PATH_GENERATORS)];
 }
 
-/** The same outer shadow (and glow, if any) in the style picker, worksheet drawing and document. */
-export function wordArtCssShadow(style: WordArtStyle, scale = 1): string | undefined {
-	const parts: string[] = [];
+const alphaHex = (opacity: number) =>
+	Math.round(opacity * 255)
+		.toString(16)
+		.padStart(2, '0');
+
+/** The glow and outer shadow as CSS shadow values, the glow first. */
+function shadowValues(style: WordArtStyle, scale?: number): string[] {
 	const glow = wordArtGlowGeometry(style, scale);
-	if (glow) {
-		const alpha = Math.round(glow.opacity * 255)
-			.toString(16)
-			.padStart(2, '0');
-		parts.push(`0px 0px ${glow.radius}px #${glow.color}${alpha}`);
-	}
 	const shadow = wordArtShadowGeometry(style, scale);
-	if (shadow) {
-		const alpha = Math.round(shadow.opacity * 255)
-			.toString(16)
-			.padStart(2, '0');
-		parts.push(`${shadow.dx}px ${shadow.dy}px ${shadow.blur}px #${shadow.color}${alpha}`);
-	}
-	return parts.length ? parts.join(' ') : undefined;
+	return [
+		...(glow ? [`0px 0px ${glow.radius}px #${glow.color}${alphaHex(glow.opacity)}`] : []),
+		...(shadow
+			? [
+					`${shadow.dx}px ${shadow.dy}px ${shadow.blur}px #${shadow.color}${alphaHex(shadow.opacity)}`,
+				]
+			: []),
+	];
 }
+
+/** The same outer shadow (and glow, if any) in the style picker, worksheet drawing and document. */
+export const wordArtCssShadow = (style: WordArtStyle, scale = 1): string | undefined =>
+	shadowValues(style, scale).join(', ') || undefined;
 
 export interface WordArtSvgOptions {
 	id: string;
@@ -64,12 +67,9 @@ export function renderWordArtSvg(options: WordArtSvgOptions): string {
 	});
 	// What the glyph envelope (`word-art-envelope.ts` in ooxml-ui) needs to bend this text itself.
 	if (layout.preset) {
-		const { left, top, right, bottom } = options.insets ?? { left: 0, top: 0, right: 0, bottom: 0 };
+		const { style, insets, fontPx, wrap } = options;
 		setSvgAttributes(svg, {
-			'data-word-art-adjust': JSON.stringify(options.style.warp),
-			'data-word-art-insets': [left, top, right, bottom].join(' '),
-			'data-word-art-font': options.fontPx,
-			'data-word-art-wrap': options.wrap === false ? 'none' : 'square',
+			'data-word-art-envelope': JSON.stringify({ warp: style.warp, insets, fontPx, wrap }),
 		});
 	}
 	if (gradient) {
@@ -100,21 +100,9 @@ export function renderWordArtSvg(options: WordArtSvgOptions): string {
 			'paint-order': 'stroke fill',
 		});
 	}
-	const filters: string[] = [];
-	if (layout.glow) {
-		const alpha = Math.round(layout.glow.opacity * 255)
-			.toString(16)
-			.padStart(2, '0');
-		filters.push(`drop-shadow(0px 0px ${layout.glow.radius}px #${layout.glow.color}${alpha})`);
-	}
-	if (layout.shadow) {
-		const alpha = Math.round(layout.shadow.opacity * 255)
-			.toString(16)
-			.padStart(2, '0');
-		filters.push(
-			`drop-shadow(${layout.shadow.dx}px ${layout.shadow.dy}px ${layout.shadow.blur}px #${layout.shadow.color}${alpha})`,
-		);
-	}
+	const filters = shadowValues(options.style, options.scale).map(
+		(value) => `drop-shadow(${value})`,
+	);
 	if (filters.length) group.setAttribute('style', `filter:${filters.join(' ')}`);
 	layout.lines.forEach((line, index) => {
 		if (line.kind === 'straight') {

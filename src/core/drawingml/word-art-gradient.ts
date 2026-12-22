@@ -10,7 +10,6 @@ import { hexToRgbChannels, toHex } from '../color/color-primitives';
 import { applyDrawingColorTransformList } from './color-transforms';
 import type { DrawingColorTheme } from './drawing-color';
 import { sortGradientStops } from './gradient-stop-edit';
-import { OFFICE_COLORS } from './office-theme-colors';
 import type { DrawingColor } from './types';
 
 /** One stop: `position` in 1/1000 percent (0 to 100000). */
@@ -30,13 +29,10 @@ export interface WordArtGradient {
 
 export const MAX_WORD_ART_GRADIENT_STOPS = 32;
 const MAX_TRANSFORMS = 8;
-/** Every theme colour name with its place among the Office theme's colours. */
-const SCHEME: Readonly<Record<string, number>> = {
-	...{ bg1: 0, lt1: 0, tx1: 1, dk1: 1, bg2: 2, lt2: 2, tx2: 3, dk2: 3, hlink: 10, folHlink: 11 },
-	...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`accent${n}`, n + 3])),
-};
+/** The theme colours either namespace names; `word-art-theme.ts` has the Office theme's values. */
+const SCHEME = /^(?:(?:bg|tx|lt|dk)[12]|accent[1-6]|(?:folH|h)link)$/;
 /** The colour changes both namespaces define with a `val`; opacity is not editable here. */
-const TRANSFORMS = new Set('tint shade hueMod sat satOff satMod lum lumOff lumMod'.split(' '));
+const TRANSFORMS = /^(?:tint|shade|hueMod|sat(?:Off|Mod)?|lum(?:Off|Mod)?)$/;
 
 export function wordArtRgb(color: unknown): string | undefined {
 	return typeof color === 'string' && /^[0-9a-f]{6}$/i.test(color)
@@ -50,15 +46,12 @@ export const wordArtSrgb = (value: string): DrawingColor => ({
 	transforms: [],
 });
 
-/** A stop's colour as `RRGGBB`: in `theme`, or in the Office theme for a name it lacks. */
-export function wordArtColorRgb(color: DrawingColor, theme?: DrawingColorTheme): string {
-	const { kind, value, transforms } = color;
-	let base: string | undefined = value;
-	if (kind === 'scheme') {
-		const place = Object.hasOwn(SCHEME, value) ? SCHEME[value] : undefined;
-		base = place === undefined ? undefined : (theme?.scheme(value) ?? OFFICE_COLORS[place]);
-	}
-	const rgb = hexToRgbChannels(base ?? '');
+/** A stop's colour as `RRGGBB`; a theme colour that `theme` lacks is black. */
+export function wordArtColorRgb(
+	{ kind, value, transforms }: DrawingColor,
+	theme?: DrawingColorTheme,
+): string {
+	const rgb = hexToRgbChannels((kind === 'scheme' ? theme?.scheme(value) : value) ?? '');
 	if (!rgb) return '000000';
 	const { r, g, b } = applyDrawingColorTransformList(rgb, transforms);
 	return [r, g, b].map(toHex).join('').toUpperCase();
@@ -68,12 +61,12 @@ function normalizeColor(color: DrawingColor | undefined): DrawingColor | undefin
 	if (!color || !Array.isArray(color.transforms) || color.transforms.length > MAX_TRANSFORMS)
 		return undefined;
 	const transforms = color.transforms.map(({ name, value }) => ({ name, value }));
-	if (transforms.some((item) => !TRANSFORMS.has(item.name) || !/^-?\d{1,9}$/.test(item.value)))
+	if (transforms.some((item) => !TRANSFORMS.test(item.name) || !/^-?\d{1,9}$/.test(item.value)))
 		return undefined;
 	const value =
 		color.kind === 'srgb'
 			? wordArtRgb(color.value)
-			: color.kind === 'scheme' && Object.hasOwn(SCHEME, color.value)
+			: color.kind === 'scheme' && SCHEME.test(color.value)
 				? color.value
 				: undefined;
 	return value ? { kind: color.kind, value, transforms } : undefined;
@@ -124,14 +117,11 @@ export function wordArtGradientFrom(
 	const from = sorted?.[0];
 	const to = sorted?.[sorted.length - 1];
 	if (!sorted || !from || !to) return undefined;
-	const plain = (stop: WordArtGradientStop) =>
-		stop.color.kind === 'srgb' && stop.color.transforms.length === 0;
 	const short =
 		sorted.length === 2 &&
 		from.position === 0 &&
 		to.position === 100000 &&
-		plain(from) &&
-		plain(to);
+		sorted.every(({ color }) => color.kind === 'srgb' && !color.transforms.length);
 	const gradient = normalizeWordArtGradient({
 		end: wordArtColorRgb(to.color, theme),
 		angle,
@@ -152,15 +142,12 @@ function readColor(parent: XmlElement | undefined, namespace: string): DrawingCo
 	const nodes = parent ? elements(parent) : [];
 	const node = nodes[0];
 	if (nodes.length !== 1 || !node || node.namespaceURI !== namespace) return undefined;
-	const kind =
-		node.localName === 'srgbClr' ? 'srgb' : node.localName === 'schemeClr' ? 'scheme' : undefined;
+	const kind = /^(srgb|scheme)Clr$/.exec(node.localName)?.[1] as 'srgb' | 'scheme' | undefined;
 	if (!kind) return undefined;
-	const children = elements(node);
-	if (children.some((child) => child.namespaceURI !== namespace)) return undefined;
 	return normalizeColor({
 		kind,
 		value: attr(node, 'val') ?? '',
-		transforms: children.map((child) => ({
+		transforms: elements(node).map((child) => ({
 			name: child.localName,
 			value: attr(child, 'val') ?? '',
 		})),
@@ -170,11 +157,12 @@ function readColor(parent: XmlElement | undefined, namespace: string): DrawingCo
 /**
  * Reads solid sRGB and linear gradient text fills in DrawingML or Word 2010. A gradient with a
  * colour or opacity this editor cannot write back, or along a path, gives `undefined`, so the
- * caller keeps the source markup.
+ * caller keeps the source markup. `theme` gives the fill and end of a gradient of theme colours.
  */
 export function readWordArtFill(
 	parent: XmlElement | undefined,
 	namespace: string,
+	theme?: DrawingColorTheme,
 ): { fill: string; gradient?: WordArtGradient } | undefined {
 	const attr = wordArtAttribute(namespace);
 	const node = first(parent, 'gradFill', namespace);
@@ -185,15 +173,13 @@ export function readWordArtFill(
 			: undefined;
 	}
 	const list = first(node, 'gsLst', namespace);
-	const items = list ? elements(list) : [];
-	if (items.length > MAX_WORD_ART_GRADIENT_STOPS) return undefined;
-	const stops: WordArtGradientStop[] = [];
-	for (const item of items) {
-		const color = readColor(item, namespace);
-		const position = attr(item, 'pos');
-		if (!color || !position || !/^\d{1,6}$/.test(position)) return undefined;
-		stops.push({ position: Number(position), color });
-	}
+	const stops = (list ? elements(list) : []).map((item) => ({
+		position: Number(attr(item, 'pos')),
+		color: readColor(item, namespace),
+	}));
 	const angle = attr(first(node, 'lin', namespace), 'ang');
-	return angle ? wordArtGradientFrom(stops, Number(angle)) : undefined;
+	// `wordArtGradientFrom` refuses the list when a stop has no position or colour.
+	return angle
+		? wordArtGradientFrom(stops as WordArtGradientStop[], Number(angle), theme)
+		: undefined;
 }

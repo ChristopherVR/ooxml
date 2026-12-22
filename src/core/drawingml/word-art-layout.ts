@@ -4,6 +4,7 @@
  * fill or gradient, the outline and the outer shadow. Shared by the SVG preview and
  * the PDF export, so both place the text the same way. DOM-free.
  */
+import { clampUnitInterval } from '../color/color-primitives';
 import { EMU_PER_PIXEL } from '../units/constants';
 import { buildWarpPath, WARP_PATH_GENERATORS } from './text-warp-path';
 import { WORD_ART_OUTLINE_EMU, WORD_ART_SHADOW, wordArtRgb, type WordArtStyle } from './word-art';
@@ -44,7 +45,7 @@ export function wordArtGlowGeometry(
 	return {
 		color,
 		radius: (glow.radiusEmu / EMU_PER_PIXEL) * scale,
-		opacity: Math.max(0, Math.min(1, (glow.opacity ?? 40000) / 100000)),
+		opacity: clampUnitInterval((glow.opacity ?? 40000) / 100000),
 	};
 }
 
@@ -57,8 +58,8 @@ export function wordArtReflectionGeometry(
 	const rawScaleY = reflection.scaleY !== undefined ? reflection.scaleY / 100000 : -1;
 	return {
 		blur: ((reflection.blurRadiusEmu ?? 0) / EMU_PER_PIXEL) * scale,
-		startOpacity: Math.max(0, Math.min(1, (reflection.startOpacity ?? 50000) / 100000)),
-		endOpacity: Math.max(0, Math.min(1, (reflection.endOpacity ?? 0) / 100000)),
+		startOpacity: clampUnitInterval((reflection.startOpacity ?? 50000) / 100000),
+		endOpacity: clampUnitInterval((reflection.endOpacity ?? 0) / 100000),
 		distance: ((reflection.distanceEmu ?? 0) / EMU_PER_PIXEL) * scale,
 		scaleY: rawScaleY === 0 ? -1 : -Math.abs(rawScaleY),
 	};

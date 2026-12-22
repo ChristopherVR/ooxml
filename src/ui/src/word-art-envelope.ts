@@ -10,7 +10,7 @@ let loading: Promise<Envelope | undefined> | undefined;
 
 /** Bends every transformed WordArt in `root` (or `root` itself); resolves when that is done. */
 export async function bendWordArt(root: Element): Promise<void> {
-	const selector = 'svg[data-word-art-adjust]';
+	const selector = 'svg[data-word-art-envelope]';
 	const found = [
 		...(root.matches(selector) ? [root] : []),
 		...root.querySelectorAll(selector),

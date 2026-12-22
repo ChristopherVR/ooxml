@@ -9,6 +9,7 @@ import {
 	type WordArtGradientStop,
 } from './word-art-gradient';
 import { resolveWordArtTheme, wordArtGradientPaint } from './word-art-gradient-paint';
+import { wordArtTheme } from './word-art-theme';
 import { wordArtFillElement } from './word-art-write';
 import { wordArtPaintEquals } from './word-art';
 import { renderWordArtSvg } from './word-art-svg';
@@ -25,11 +26,15 @@ const stops: WordArtGradientStop[] = [
 ];
 
 function roundTrip(namespace: string, prefix: 'a' | 'w14') {
-	const style = wordArtGradientFrom(stops, 2700000)!;
+	const style = wordArtGradientFrom(stops, 2700000, wordArtTheme())!;
 	const doc = parseXml(`<${prefix}:rPr xmlns:${prefix}="${namespace}"/>`);
 	doc.documentElement!.appendChild(wordArtFillElement(doc, style, namespace, prefix));
 	const xml = buildXml(doc);
-	return { style, xml, read: readWordArtFill(parseXml(xml).documentElement!, namespace) };
+	return {
+		style,
+		xml,
+		read: readWordArtFill(parseXml(xml).documentElement!, namespace, wordArtTheme()),
+	};
 }
 
 describe('WordArt gradients', () => {
@@ -65,6 +70,13 @@ describe('WordArt gradients', () => {
 		expect(style.gradient.stops?.[0]?.color.kind).toBe('scheme');
 		const plain = { fill: '112233' };
 		expect(resolveWordArtTheme(plain, undefined)).toBe(plain);
+	});
+
+	it('takes the Office colour of a name the theme lacks', () => {
+		const style = wordArtGradientFrom([accent, stops[2]!], 0, wordArtTheme())!;
+		expect(style.fill).toBe('C55A11');
+		expect(resolveWordArtTheme(style, { scheme: () => undefined }).fill).toBe('C55A11');
+		expect(wordArtTheme().scheme('constructor')).toBeUndefined();
 	});
 
 	it('tells gradients with different middle stops apart', () => {

@@ -14,12 +14,35 @@ import {
 	SOFT_EDGE_SIZES_PT,
 	glowEffect,
 	innerShadowEffect,
-	outerShadowEffect,
 	reflectionEffect,
 	softEdgeEffect,
 } from '../drawingml/shape-effects-catalog';
 import type { InlineImage } from './inline-model';
 import { setPictureEffects } from './picture-format';
+
+/** Shadow > Outer or Perspective: the preset, or undefined for another key. */
+function outerShadowEffect(key: string): DrawingEffect | undefined {
+	const spec = [...SHADOW_OUTER_PRESETS, ...SHADOW_PERSPECTIVE_PRESETS].find(
+		(preset) => preset.key === key,
+	);
+	if (!spec) return undefined;
+	const { distEmu, dir, blurEmu, alpha, sx, sy, kx, algn } = spec;
+	return {
+		kind: 'outerShadow',
+		distanceEmu: distEmu,
+		directionAngle: dir,
+		blurRadiusEmu: blurEmu,
+		...(sx === undefined ? {} : { scaleX: sx }),
+		...(sy === undefined ? {} : { scaleY: sy }),
+		...(kx === undefined ? {} : { skewXAngle: kx }),
+		...(algn ? { alignment: algn } : {}),
+		color: {
+			kind: 'srgb',
+			value: '000000',
+			transforms: alpha === undefined ? [] : [{ name: 'alpha', value: String(alpha) }],
+		},
+	};
+}
 
 export type PictureEffectSlot =
 	| 'shadow'

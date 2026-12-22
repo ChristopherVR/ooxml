@@ -3,7 +3,13 @@ import { parseDrawingTextWarp } from './read-text-body';
 import type { DrawingTextWarp } from './text-model';
 import { wordArtAttribute, wordArtRgb, type WordArtGradient } from './word-art-gradient';
 
-export * from './word-art-gradient';
+export {
+	normalizeWordArtGradient,
+	readWordArtFill,
+	wordArtRgb,
+	type WordArtGradient,
+	type WordArtGradientStop,
+} from './word-art-gradient';
 
 /** Glow effect on WordArt text (`w14:glow` / `a:glow`). */
 export interface WordArtGlow {
@@ -50,15 +56,14 @@ export const WORD_ART_SIZE_PT = 30;
 export const WORD_ART_OUTLINE_EMU = 12700;
 export const WORD_ART_SHADOW = { blurRad: 25400, dist: 38100, dir: 2700000, opacity: 55000 };
 
-export const wordArtPaintEquals = (a: WordArtStyle, b: WordArtStyle): boolean =>
-	a.fill === b.fill &&
-	a.outline === b.outline &&
-	a.shadow === b.shadow &&
-	a.gradient?.end === b.gradient?.end &&
-	a.gradient?.angle === b.gradient?.angle &&
-	JSON.stringify(a.gradient?.stops) === JSON.stringify(b.gradient?.stops) &&
-	JSON.stringify(a.glow) === JSON.stringify(b.glow) &&
-	JSON.stringify(a.reflection) === JSON.stringify(b.reflection);
+export function wordArtPaintEquals(a: WordArtStyle, b: WordArtStyle): boolean {
+	const paint = ({ fill, outline, shadow, gradient, glow, reflection }: WordArtStyle) =>
+		JSON.stringify([
+			[fill, outline, shadow, gradient?.end, gradient?.angle],
+			[gradient?.stops, glow, reflection],
+		]);
+	return paint(a) === paint(b);
+}
 
 export function readWordArtWarp(body: XmlElement | undefined): DrawingTextWarp | undefined {
 	const warp = parseDrawingTextWarp(first(body, 'prstTxWarp', NS.a));

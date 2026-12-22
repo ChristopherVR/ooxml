@@ -14,6 +14,7 @@ import {
 	isOwnWordArtOutline,
 	isOwnWordArtShadow,
 } from '../drawingml/word-art-source';
+import { wordArtTheme } from '../drawingml/word-art-theme';
 import { elements, first } from '../xml/index';
 import type { XmlElement } from './xml';
 
@@ -70,8 +71,9 @@ export function readWordArtStyle(box: XmlElement | undefined): WordArtStyle | un
 	const plainRgb = (node: XmlElement | undefined) =>
 		wordArtRgb(node?.getAttributeNS(WORD_MAIN, 'val'));
 	const plain = plainRgb(colors[0]);
+	const theme = wordArtTheme();
 	const paint = fills.length
-		? readWordArtFill(fills[0], WORD_2010)
+		? readWordArtFill(fills[0], WORD_2010, theme)
 		: plain
 			? { fill: plain }
 			: undefined;
@@ -82,7 +84,7 @@ export function readWordArtStyle(box: XmlElement | undefined): WordArtStyle | un
 	if (
 		!paint ||
 		fills.some((node) => {
-			const item = readWordArtFill(node, WORD_2010);
+			const item = readWordArtFill(node, WORD_2010, theme);
 			return !item || !wordArtPaintEquals(item, paint);
 		}) ||
 		(fills.length === 0 && colors.some((node) => plainRgb(node) !== paint.fill)) ||

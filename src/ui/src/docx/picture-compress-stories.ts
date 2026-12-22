@@ -14,7 +14,7 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import { editableTargets, locatePicture, type PictureTarget } from './picture-image-edit';
 import { writeHeaderFooter, writeNotes } from './parts-story-writes';
 import { pictureOf } from './picture-format-commands';
-import { textBoxStoryAttrs } from './text-box-story';
+import { textBoxStoryAttrs } from './text-box-story-open';
 
 export interface StoryPictures {
 	/** The pictures that can change, each its own object. */

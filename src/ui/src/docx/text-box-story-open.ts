@@ -1,0 +1,104 @@
+// Opens a text box in the in-place editor and stores each edit in its drawing. Loaded with the first
+// box opened (`text-box-story.ts`), or when a command changes the pictures of every box.
+import type { Block, TextBoxContent } from 'ooxml-core/docx';
+import { trackChangesPluginKey } from 'ooxml-core/docx/ui';
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { NodeSelection, type EditorState } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import { TEXT_BOX_EDITOR_CLASS, type TextBoxStoryHost } from './text-box-story';
+
+const linesOf = (blocks: readonly Block[]): string[] =>
+	blocks.flatMap((block) =>
+		block.type === 'paragraph'
+			? [block.runs.map((run) => run.text).join('')]
+			: block.rows.flatMap((row) => row.flatMap((cell) => linesOf(cell.paragraphs))),
+	);
+
+/** The attributes of a text box's node once it holds `blocks`. */
+export function textBoxStoryAttrs(node: ProseMirrorNode, blocks: readonly Block[]) {
+	const content = JSON.parse(String(node.attrs.textBoxContent)) as TextBoxContent;
+	return {
+		...node.attrs,
+		textBoxContent: JSON.stringify({ ...content, blocks }),
+		...(node.attrs.textBoxText && { textBoxText: JSON.stringify(linesOf(blocks)) }),
+	};
+}
+
+/** Where `node` is now: at `pos`, or where an edit around it moved it. */
+function positionOf(state: EditorState, node: ProseMirrorNode, pos: number): number | undefined {
+	if (state.doc.nodeAt(pos) === node) return pos;
+	const found: number[] = [];
+	state.doc.descendants((child, at) => {
+		if (child === node) found.push(at);
+	});
+	return found.length === 1 ? found[0] : undefined;
+}
+
+/** The editor's frame over the box, inset and anchored as the box's own text is. */
+function frameOver(content: TextBoxContent): HTMLElement {
+	const frame = document.createElement('div');
+	frame.className = `dve-text-box-content ${TEXT_BOX_EDITOR_CLASS}`;
+	const inset = (emu: number | undefined, usual: number) => `${(emu ?? usual) / 9525}px`;
+	frame.style.padding = [
+		inset(content.insetTopEmu, 45720),
+		inset(content.insetRightEmu, 91440),
+		inset(content.insetBottomEmu, 45720),
+		inset(content.insetLeftEmu, 91440),
+	].join(' ');
+	frame.style.justifyContent =
+		content.anchor === 'ctr' ? 'center' : content.anchor === 'b' ? 'flex-end' : 'flex-start';
+	return frame;
+}
+
+/** The text box to open: its node and place, what it holds and the element it is drawn in. */
+export interface OpenedTextBox {
+	node: ProseMirrorNode;
+	pos: number;
+	content: TextBoxContent;
+	drawn: HTMLElement;
+}
+
+export function openTextBoxStory(
+	host: TextBoxStoryHost,
+	view: EditorView,
+	box: OpenedTextBox,
+): void {
+	const { content, drawn } = box;
+	const print = host.printActive();
+	const page = Number(drawn.closest<HTMLElement>('.dve-print-page')?.dataset.pageIndex);
+	if (print) host.holdLayout(true, Number.isFinite(page) ? page : undefined);
+	const frame = frameOver(content);
+	// The page's and the document's own pointer gestures stop at the editor.
+	for (const type of ['pointerdown', 'mousedown', 'click'])
+		frame.addEventListener(type, (inner) => inner.stopPropagation());
+	drawn.dataset.textBoxEditing = '';
+	drawn.append(frame);
+	let node = box.node;
+	let pos = box.pos;
+	const opened = host.parts.editTextBox({
+		container: frame,
+		blocks: content.blocks,
+		change(blocks) {
+			const at = view.isDestroyed ? undefined : positionOf(view.state, node, pos);
+			if (at === undefined || !view.editable) return false;
+			const tr = view.state.tr.setNodeMarkup(at, undefined, textBoxStoryAttrs(node, blocks));
+			// The box's own editor records the revisions; the box itself is not replaced.
+			tr.setMeta(trackChangesPluginKey, { tracked: true });
+			view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)));
+			const written = view.state.doc.nodeAt(at);
+			if (!written || written === node) return false;
+			node = written;
+			pos = at;
+			return true;
+		},
+		closed() {
+			frame.remove();
+			delete drawn.dataset.textBoxEditing;
+			if (print) host.holdLayout(false);
+		},
+	});
+	if (opened) return;
+	frame.remove();
+	delete drawn.dataset.textBoxEditing;
+	if (print) host.holdLayout(false);
+}

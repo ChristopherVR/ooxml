@@ -9,6 +9,7 @@ import {
 	type WordArtGradient,
 	type WordArtGradientStop,
 } from './word-art-gradient';
+import { wordArtTheme } from './word-art-theme';
 
 /** A gradient ready to paint: sRGB `RRGGBB` colours at offsets from 0 to 1. */
 export interface WordArtGradientPaint {
@@ -36,7 +37,7 @@ export function wordArtGradientStops(style: GradientPaintSource): WordArtGradien
 
 /**
  * The style with its gradient's theme colours replaced by what they are in `theme`, for painters
- * that know no theme. Never saved: the document keeps the theme references.
+ * that know no theme; the Office theme's for a colour it lacks. Never saved: the document keeps the theme references.
  */
 export function resolveWordArtTheme<T extends GradientPaintSource>(
 	style: T,
@@ -44,14 +45,15 @@ export function resolveWordArtTheme<T extends GradientPaintSource>(
 ): T {
 	const gradient = normalizeWordArtGradient(style.gradient);
 	if (!gradient?.stops?.some((stop) => stop.color.kind !== 'srgb')) return style;
+	const colors = wordArtTheme(theme);
 	const stops = gradient.stops.map(({ position, color }) => ({
 		position,
-		color: wordArtSrgb(wordArtColorRgb(color, theme)),
+		color: wordArtSrgb(wordArtColorRgb(color, colors)),
 	}));
 	return { ...style, ...wordArtGradientFrom(stops, gradient.angle) };
 }
 
-/** The gradient's colours and offsets; theme colours are the Office theme's (`resolveWordArtTheme`). */
+/** The gradient's colours and offsets; resolve theme colours before (`resolveWordArtTheme`). */
 export function wordArtGradientPaint(style: GradientPaintSource): WordArtGradientPaint | undefined {
 	const gradient = normalizeWordArtGradient(style.gradient);
 	if (!gradient) return undefined;

@@ -142,20 +142,28 @@ it('measures a picture at 96 pixels per inch when its file names no resolution',
 	expect(large).toEqual({ widthPx: 2112, heightPx: 16 });
 });
 
+/** The editor of the text box just opened; its module loads with the first one. */
+const openedStory = (opened: Opened) =>
+	vi.waitFor(() => {
+		const view = opened.core.parts.activeView();
+		if (!view) throw new Error('No text box is open.');
+		return view;
+	});
+
 describe('a picture in a text box', () => {
-	const openBox = (opened: Opened) => {
+	const openBox = async (opened: Opened) => {
 		const { view } = opened;
 		// The body, the box and the cell, in that order: the box is the second drawing.
 		opened.select(1);
 		const dom = view.nodeDOM(view.state.selection.from) as HTMLElement;
 		dom.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
-		return { dom, inner: opened.core.parts.activeView() };
+		return { dom, inner: await openedStory(opened) };
 	};
 
 	it('is selected in the box’s own editor, where the picture commands act on it', async () => {
 		const opened = await openPackage(await everyStory());
 		opened.core.pages.setViewMode('draft');
-		const { dom, inner } = openBox(opened);
+		const { dom, inner } = await openBox(opened);
 		expect(inner).toBeDefined();
 		expect(dom.querySelector('.dve-text-box-editor')).not.toBeNull();
 		opened.select(0, inner);
@@ -180,7 +188,7 @@ describe('Track Changes and text boxes', () => {
 		opened.select(1);
 		const dom = opened.view.nodeDOM(opened.view.state.selection.from) as HTMLElement;
 		dom.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
-		const inner = opened.core.parts.activeView()!;
+		const inner = await openedStory(opened);
 		inner.dispatch(inner.state.tr.insertText('typed', 1));
 		inner.dispatch(inner.state.tr.insertText('more', 1));
 		opened.core.parts.closeOpenStory();
