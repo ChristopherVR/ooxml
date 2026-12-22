@@ -80,7 +80,7 @@ export const cases: readonly SecurityCase[] = [
 		limits: { ms: 3_000, heapMb: 192 },
 		async run() {
 			const style = { fontFamily: HOSTILE, color: HOSTILE, highlightColor: HOSTILE };
-			const remote = 'https://pptx.test/a.png';
+			const remote = 'https://pptx.test/linked-picture.png';
 			const { svgs, warnings } = await exportDeckSvg(
 				deckOf(
 					slideOf(
@@ -92,7 +92,10 @@ export const cases: readonly SecurityCase[] = [
 								text: HOSTILE,
 								textStyle: style,
 								textSegments: [
-									{ text: HOSTILE, style: { ...style, hyperlink: 'https://pptx.test/' } },
+									{
+										text: HOSTILE,
+										style: { ...style, hyperlink: 'https://pptx.test/linked-picture' },
+									},
 									{
 										text: '[Equation]',
 										style,
@@ -120,7 +123,7 @@ export const cases: readonly SecurityCase[] = [
 			);
 			return {
 				active: svgs.flatMap(active),
-				address: svgs.join('').includes('pptx.test'),
+				address: svgs.join('').includes('linked-picture'),
 				reported: warnings.some(({ message }) => message.includes('outside the presentation')),
 			};
 		},
