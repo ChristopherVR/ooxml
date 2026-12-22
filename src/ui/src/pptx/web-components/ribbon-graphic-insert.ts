@@ -18,10 +18,9 @@ import {
 	insertLabel,
 } from '../render/ribbon-insert-state';
 import { createInsertDialogFrame } from '../../dialog/insert-dialog-frame';
+import { loadForCommand, loadOnDemand } from '../on-demand-loader';
 import { pickScreenshot, pickScreenRecording } from './ribbon-capture';
-import { downloadPhotoAlbum, pickPhotoAlbum, pickReuseSlides } from './ribbon-deck-insert';
 import { createCameoElement } from './cameo-insert';
-import { pickRibbonZoom } from './ribbon-zoom-picker';
 import { pickLocalObject } from './ribbon-local-object';
 import css from './ribbon-graphic-insert.css?raw';
 
@@ -60,7 +59,9 @@ export function createGraphicInsert(
 			intent.kind === 'workflow'
 				? runInsertWorkflow(host, target, intent.value, text, current, onInserted)
 				: intent.kind === 'zoom'
-					? pickRibbonZoom(host, target, intent.value, text, current, onInserted)
+					? loadPickers(host, text('pptx.insert.zoom', 'Zoom'), text).then((code) =>
+							code?.pickRibbonZoom(host, target, intent.value, text, current, onInserted),
+						)
 					: inlineSymbol
 						? pickSymbol(host, text('pptx.insert.symbol', 'Symbol'), text).then((symbol) => {
 								const content = current() ? symbol : undefined;
@@ -98,6 +99,10 @@ export function createGraphicInsert(
 	};
 }
 
+/** The pickers of Zoom, Photo Album and Reuse Slides, which load when one is first opened. */
+const loadPickers = (host: HTMLElement, title: string, text: InsertText) =>
+	loadForCommand(loadOnDemand, { host, title, translate: (key) => text(key, key) });
+
 async function runInsertWorkflow(
 	host: HTMLElement,
 	target: RibbonGraphicTarget,
@@ -116,14 +121,16 @@ async function runInsertWorkflow(
 		case 'screenRecording':
 			return pickScreenRecording(host, target.canvasSize, text);
 		case 'photoAlbum': {
-			const options = await pickPhotoAlbum(host, text);
-			if (!options || !current()) return undefined;
-			await downloadPhotoAlbum(options);
+			const code = await loadPickers(host, text('pptx.insert.photoAlbum', 'Photo Album'), text);
+			const options = await code?.pickPhotoAlbum(host, text);
+			if (!code || !options || !current()) return undefined;
+			await code.downloadPhotoAlbum(options);
 			onInserted?.();
 			return undefined;
 		}
 		case 'reuseSlides': {
-			const picked = await pickReuseSlides(host, text);
+			const code = await loadPickers(host, text('pptx.insert.reuseSlides', 'Reuse Slides'), text);
+			const picked = await code?.pickReuseSlides(host, text);
 			const live = current();
 			if (!picked || !live?.importSlides) return undefined;
 			await live.importSlides(picked.source, picked.indexes);

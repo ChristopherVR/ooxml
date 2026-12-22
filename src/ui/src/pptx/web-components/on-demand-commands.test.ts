@@ -14,6 +14,8 @@ import {
 	withHomeGalleries,
 } from '../render';
 import type { RibbonGalleryContext } from '../render';
+import type { RibbonInsertState } from '../render';
+import { createGraphicInsert } from './ribbon-graphic-insert';
 import { registerPptxWebControls } from './index';
 import type { PptxUiPdfExportDialogElement } from './index';
 
@@ -227,4 +229,36 @@ it('PDF Options: giving up on the load closes it like Cancel', async () => {
 	await answer('PDF Options', false);
 	await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
 	expect(host.open).toBe(false);
+});
+
+it.each([
+	[{ kind: 'zoom', value: 'slide' }, 'Zoom', 'Slide Zoom'],
+	[{ kind: 'workflow', value: 'photoAlbum' }, 'Photo Album', 'Photo Album'],
+	[{ kind: 'workflow', value: 'reuseSlides' }, 'Reuse Slides', 'Reuse Slides'],
+] as const)('Insert %o: opens its dialog after a retry', async (intent, title, heading) => {
+	const slides = ['1', '2'].map((id) => ({ id, rId: '', slideNumber: Number(id), elements: [] }));
+	const state = {
+		editable: true,
+		translate,
+		getGraphicTarget: () => ({
+			slides,
+			slideIndex: 0,
+			canvasSize: { width: 960, height: 540 },
+			insert: vi.fn(),
+		}),
+	} as unknown as RibbonInsertState;
+	const host = document.body.appendChild(document.createElement('div'));
+	const run = createGraphicInsert(host, () => state);
+	const dialog = () => find<HTMLElement & { heading: string }>('office-ui-dialog[open]');
+	run(intent);
+	await answer(title, false);
+	expect(dialog()).toBeNull();
+	download.mockRejectedValueOnce(new Error('offline'));
+	await vi.waitFor(() => {
+		run(intent);
+		expect(download).toHaveBeenCalledTimes(2);
+	});
+	await answer(title, true);
+	await until(dialog);
+	expect(dialog()!.heading).toBe(heading);
 });

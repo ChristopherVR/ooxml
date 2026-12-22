@@ -10,4 +10,10 @@ export { tableStrokePatch } from './render/ribbon-galleries/table-draw-stroke';
 export { TABLE_EFFECTS_GALLERY } from './render/ribbon-galleries/table-effects-gallery';
 export { pickSmartArtLayout } from './web-components/convert-to-smartart-dialog';
 export { NotesPageBody } from './web-components/notes-page-body';
+export {
+	downloadPhotoAlbum,
+	pickPhotoAlbum,
+	pickReuseSlides,
+} from './web-components/ribbon-deck-insert';
+export { pickRibbonZoom } from './web-components/ribbon-zoom-picker';
 export { createPdfExportDialogView } from './web-components/pdf-export-dialog-view';
