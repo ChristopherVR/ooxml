@@ -46,11 +46,14 @@ import type { EngineLayoutContext } from './engine-context';
 import { applyEngineFonts } from './engine-fonts';
 import type { RenderedEngineNode } from './engine-fonts';
 import type { EngineNode } from './engine-node';
+import { inDrawingOrder, type DrawnNode } from './drawing-order';
 import { computeMoveWithMerge, sourceIdsOf } from './move-with-merge';
 import { nodeTextFor } from './node-text';
 import { isRenderable, transitionLabelOf } from './render-filter';
+import { presetAdjustments } from './shape-adjust';
 import { shapeTransform } from './shape-transform';
 import { engineStyleLabel } from './style-label';
+import { foldTextCarriers } from './text-carrier';
 import { textMetricsFor } from './text-measure';
 
 type RoleColors = NonNullable<DiagramData['colorTransform']>['roleColors'];
@@ -150,6 +153,9 @@ function buildRenderedNode(
 			: undefined,
 		rotation: transform.rotation === 0 ? undefined : transform.rotation,
 		presetOverride: node.shape?.type ?? 'roundRect',
+		shapeAdjustments: node.shape?.type
+			? presetAdjustments(node.shape.type, node.shape.adj)
+			: undefined,
 		foldedNodeIds: foldedNodeIds.length > 0 ? foldedNodeIds : undefined,
 		literalText,
 		styleLabel: engineStyleLabel(node),
@@ -176,9 +182,10 @@ function collectRenderedNodes(
 	palette: string[],
 	style: DiagramStyleIntensity,
 	roleColors: RoleColors,
-): { collected: RenderedEngineNode[]; connectors: RenderedRectNode[] } {
+): { collected: RenderedEngineNode[]; order: DrawnNode[] } {
 	const out: RenderedEngineNode[] = [];
-	const connectors: RenderedRectNode[] = [];
+	let connectors = 0;
+	const order: DrawnNode[] = [];
 	// `moveWith` only ever pairs SIBLINGS (same parent), so the merge is
 	// scoped to one node's `children` at a time; `[root]` is a trivial
 	// one-element "sibling group" with nothing to merge.
@@ -186,10 +193,11 @@ function collectRenderedNodes(
 		const { extraIdsByTarget, suppressed, carrierByTarget } = computeMoveWithMerge(siblings);
 		for (const node of siblings) {
 			if (node.alg.type === 'conn') {
-				const index = out.length + connectors.length;
-				const arrow = buildConnectorNode(node, index, connectors.length, palette, roleColors);
+				const index = out.length + connectors;
+				const arrow = buildConnectorNode(node, index, connectors, palette, roleColors);
 				if (arrow) {
-					connectors.push(arrow);
+					connectors++;
+					order.push({ rendered: arrow, offset: node.shape?.zOrderOff ?? 0 });
 				}
 			} else if (!suppressed.has(node)) {
 				const mergedIds = extraIdsByTarget.get(node.name);
@@ -201,13 +209,14 @@ function collectRenderedNodes(
 					const carrier = carrierByTarget.get(node.name);
 					const textNode = carrier?.alg.type === 'tx' ? carrier : undefined;
 					out.push({ node, rendered, mergedIds, textNode });
+					order.push({ rendered, offset: node.shape?.zOrderOff ?? 0 });
 				}
 			}
 			visitSiblings(node.children);
 		}
 	};
 	visitSiblings([root]);
-	return { collected: out, connectors };
+	return { collected: out, order };
 }
 
 function isFiniteGeometry(node: RenderedRectNode): boolean {
@@ -258,15 +267,18 @@ export function runEngineLayout(
 	if (!run || !isFullySupported(run.root)) {
 		return undefined;
 	}
-	const { collected, connectors } = collectRenderedNodes(
+	const { collected: drawn, order } = collectRenderedNodes(
 		run.root,
 		nodeById,
 		palette,
 		style,
 		smartArtData.colorTransform?.roleColors,
 	);
+	const collected = foldTextCarriers(drawn);
 	applyEngineFonts(collected, nodeById, smartArtData.themeMinorFont);
-	const rendered = [...collected.map((entry) => entry.rendered), ...connectors];
+	const kept = new Set(collected.map((entry) => entry.rendered));
+	const hidden = new Set(drawn.map((entry) => entry.rendered).filter((node) => !kept.has(node)));
+	const rendered = inDrawingOrder(order.filter((entry) => !hidden.has(entry.rendered)));
 	if (rendered.length === 0 || !rendered.every(isFiniteGeometry)) {
 		return undefined;
 	}

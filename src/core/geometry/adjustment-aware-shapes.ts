@@ -731,54 +731,6 @@ function buildCircularArrow(
 	return polygonFromPoints(points);
 }
 
-/**
- * swooshArrow:
- *   adj1 = head size (1/100,000 of width). Spec default: 25,000 (25%).
- *   adj2 = tail thickness (1/100,000 of height). Spec default: 25,000 (25%).
- *
- * Silhouette: a quadratic curve from bottom-left up to top-right with a
- * triangular arrow head at the right tip. Approximated by sampling the
- * curve at 16 points along upper and lower edges.
- */
-function buildSwooshArrow(
-	width: number,
-	height: number,
-	adjustments: Record<string, number> | undefined,
-): string {
-	const headSize = Math.max(0.05, Math.min(0.6, distanceAdjToFraction(adjustments?.adj1, 25000)));
-	const tail = Math.max(0.02, Math.min(0.5, distanceAdjToFraction(adjustments?.adj2, 25000)));
-	const headWidth = width * headSize;
-	const tailH = height * tail;
-	const steps = 16;
-	const points: Array<[number, number]> = [];
-	// Upper curve: from (0, height) → (width - headWidth, 0). Quadratic Bezier
-	// with control point at (width - headWidth, height). Use parametric form.
-	const p0u: [number, number] = [0, height - tailH * 0.5];
-	const p1u: [number, number] = [width - headWidth, height * 0.5];
-	const p2u: [number, number] = [width - headWidth, 0];
-	for (let i = 0; i <= steps; i++) {
-		const t = i / steps;
-		const x = (1 - t) * (1 - t) * p0u[0] + 2 * (1 - t) * t * p1u[0] + t * t * p2u[0];
-		const y = (1 - t) * (1 - t) * p0u[1] + 2 * (1 - t) * t * p1u[1] + t * t * p2u[1];
-		points.push([x, y]);
-	}
-	// Arrow head: top-back, tip, bottom-back.
-	points.push([width - headWidth * 0.4, height * 0.05]);
-	points.push([width, height * 0.5]);
-	points.push([width - headWidth * 0.4, height * 0.95]);
-	// Lower curve: back from (width - headWidth, height) → (0, height).
-	const p0l: [number, number] = [width - headWidth, height];
-	const p1l: [number, number] = [width - headWidth - tailH, height];
-	const p2l: [number, number] = [0, height];
-	for (let i = 0; i <= steps; i++) {
-		const t = i / steps;
-		const x = (1 - t) * (1 - t) * p0l[0] + 2 * (1 - t) * t * p1l[0] + t * t * p2l[0];
-		const y = (1 - t) * (1 - t) * p0l[1] + 2 * (1 - t) * t * p1l[1] + t * t * p2l[1];
-		points.push([x, y]);
-	}
-	return polygonFromPoints(points);
-}
-
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
@@ -799,8 +751,6 @@ const SUPPORTED_SHAPES = new Set([
 	'wedgeellipsecallout',
 	'cloudcallout',
 	'circulararrow',
-	'swootharrow', // common typo guard
-	'swoosharrow',
 ]);
 
 /**
@@ -854,9 +804,6 @@ export function getAdjustmentAwareClipPath(
 			return buildCloudCallout(safeWidth, safeHeight, adjustments);
 		case 'circulararrow':
 			return buildCircularArrow(safeWidth, safeHeight, adjustments);
-		case 'swoosharrow':
-		case 'swootharrow':
-			return buildSwooshArrow(safeWidth, safeHeight, adjustments);
 		default:
 			return undefined;
 	}

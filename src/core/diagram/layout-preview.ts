@@ -288,6 +288,11 @@ export function previewDiagramLayout(input: DiagramPreviewInput): DiagramPreview
 				const contextNodeId = node.nodeId ?? node.contextNodeId;
 				if (contextNodeId) shape.sourceNodeId = contextNodeId;
 				if (node.layoutRole) shape.sourceLayoutRole = node.layoutRole;
+				if (node.textFrame) {
+					const { x, y, width, height } = node.textFrame;
+					const emu = (value: number): number => Math.round(value * 9525);
+					shape.textFrame = { x: emu(x), y: emu(y), width: emu(width), height: emu(height) };
+				}
 				if (node.styleLabel) shape.sourceStyleLabel = node.styleLabel;
 				if (node.foldedNodeIds?.length) shape.foldedNodeIds = node.foldedNodeIds;
 				const sourceNode = data.nodes.find((entry) => entry.id === node.nodeId);

@@ -29,6 +29,8 @@ export interface RenderedEngineNode {
 	mergedIds?: string[] | undefined;
 	/** A folded `moveWith` carrier whose box and constraints size the text (else `node`). */
 	textNode?: EngineNode | undefined;
+	/** The undrawn node whose words `node` shows, when it declares how they are laid out. */
+	textSource?: EngineNode | undefined;
 }
 
 const PX_PER_PT = 96 / 72;
@@ -48,7 +50,7 @@ export function nodeTextOf(
 		}
 	}
 	return nodeTextFor(
-		entry.node,
+		entry.textSource ?? entry.node,
 		ids,
 		entry.rendered.literalText ?? entry.rendered.text,
 		nodeById,

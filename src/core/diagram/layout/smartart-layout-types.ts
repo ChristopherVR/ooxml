@@ -62,6 +62,8 @@ export interface RenderedNodeIdentity {
 	contextNodeId?: string | undefined;
 	textAlign?: 'l' | 'ctr' | 'r' | undefined;
 	textVerticalAnchor?: 't' | 'ctr' | 'b' | undefined;
+	/** Where the label is laid out when that is not the shape itself (`dsp:txXfrm`), upright. */
+	textFrame?: LayoutRect | undefined;
 	/** Resolved insets and paragraph spacing for a label that includes folded children. */
 	foldedTextLayout?:
 		| {

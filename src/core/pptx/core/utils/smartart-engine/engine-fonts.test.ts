@@ -219,6 +219,8 @@ describe('presetAdjustments', () => {
 		expect(presetAdjustments('roundRect', { 1: 0.1 })).toStrictEqual({ adj: 10000 });
 		expect(presetAdjustments('blockArc', { 1: 90, 3: 0.25 })).toStrictEqual({
 			adj1: 5400000,
+			// Not named by the definition: Office's saved drawings carry the default.
+			adj2: 0,
 			adj3: 25000,
 		});
 	});

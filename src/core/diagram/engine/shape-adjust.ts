@@ -16,6 +16,9 @@ import { lookupPresetShape } from '../../geometry/preset-shape-evaluator';
 
 const ANGLE_DEFAULT_THRESHOLD = 1_000_000;
 
+/** Angle handles whose default, 0, does not tell them from a length. */
+const ZERO_DEFAULT_ANGLES: ReadonlySet<string> = new Set(['pie:adj1', 'arc:adj2', 'blockArc:adj2']);
+
 /** `{ adj1: 10000, ... }` for `evaluatePresetShape`, or undefined when nothing is declared. */
 export function presetAdjustments(
 	presetName: string,
@@ -25,11 +28,14 @@ export function presetAdjustments(
 		return undefined;
 	}
 	const defaults = lookupPresetShape(presetName)?.avLst ?? {};
-	const out: Record<string, number> = {};
+	// Office writes the handles a definition leaves alone at their defaults too.
+	const out: Record<string, number> = { ...defaults };
 	for (const [key, value] of Object.entries(adj)) {
 		const index = Number(key);
-		const name = index === 1 && 'adj' in defaults ? 'adj' : `adj${index}`;
-		const isAngle = Math.abs(defaults[name] ?? 0) >= ANGLE_DEFAULT_THRESHOLD;
+		const name = index === 1 && Object.hasOwn(defaults, 'adj') ? 'adj' : `adj${index}`;
+		const isAngle =
+			Math.abs(defaults[name] ?? 0) >= ANGLE_DEFAULT_THRESHOLD ||
+			ZERO_DEFAULT_ANGLES.has(`${presetName}:${name}`);
 		out[name] = value * (isAngle ? 60000 : 100000);
 	}
 	return out;

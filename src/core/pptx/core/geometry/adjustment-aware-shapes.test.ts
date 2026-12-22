@@ -75,11 +75,6 @@ const SUPPORTED: ReadonlyArray<{
 		a: { adj1: 12500, adj2: 1_142_319, adj3: 20_457_681, adj4: 12500 },
 		b: { adj1: 25000, adj2: 5_400_000, adj3: 16_200_000, adj4: 25000 },
 	},
-	{
-		name: 'swooshArrow',
-		a: { adj1: 25000, adj2: 25000 },
-		b: { adj1: 50000, adj2: 50000 },
-	},
 ];
 
 describe('getAdjustmentAwareClipPath', () => {
@@ -211,10 +206,9 @@ describe('getAdjustmentAwareClipPath', () => {
 			expect(small).not.toStrictEqual(big);
 		});
 
-		it('swooshArrow varies with both adj1 and adj2', () => {
-			const a = getAdjustmentAwareClipPath('swooshArrow', W, H, { adj1: 10000, adj2: 10000 });
-			const b = getAdjustmentAwareClipPath('swooshArrow', W, H, { adj1: 50000, adj2: 50000 });
-			expect(a).not.toStrictEqual(b);
+		it('leaves swooshArrow to the measured preset definition', () => {
+			const adjusted = { adj1: 25000, adj2: 25000 };
+			expect(getAdjustmentAwareClipPath('swooshArrow', W, H, adjusted)).toBeUndefined();
 		});
 
 		it('cloudCallout pointer offset differs from spec default', () => {

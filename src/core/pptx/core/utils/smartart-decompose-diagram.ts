@@ -31,6 +31,7 @@ import type { PptxElement, PptxSmartArtData, PptxSmartArtNode } from '../types';
 import type { DrawingBounds } from './smartart-decompose-dispatch';
 import { ENGINE_FIRST_LAYOUT_IDS } from '../../../diagram/engine/engine-first-allowlist';
 import { runEngineLayout } from '../../../diagram/engine/engine-to-result';
+import { smartArtElementTextFrame } from './smartart-element-style-label';
 import { interpretedLayoutToElements } from './smartart-interpreter-drawing-bridge';
 import { interpretSmartArtLayout } from './smartart-layout-interpreter';
 import { flattenNodes } from '../../../diagram/layout/smartart-layout-style-helpers';
@@ -106,15 +107,44 @@ export function computeDiagramMlElements(
 		engineFirst
 			? tryLegacy(withDef, nodes, containerBounds, palette)
 			: tryEngine(smartArtData, nodes, containerBounds, palette);
-	const interpreted = first ?? second();
-	if (!interpreted) {
-		return undefined;
-	}
-	return interpretedLayoutToElements(
-		interpreted,
-		nodes,
-		containerBounds,
-		smartArtData.presLayoutVars?.bulletEnabled,
-		smartArtData.connections,
-	);
+	const convert = (result: SmartArtLayoutResult | undefined): PptxElement[] | undefined =>
+		result &&
+		interpretedLayoutToElements(
+			result,
+			nodes,
+			containerBounds,
+			smartArtData.presLayoutVars?.bulletEnabled,
+			smartArtData.connections,
+		);
+	const preferred = convert(first);
+	const seen = preferred && readableItems(preferred, nodes);
+	if (seen?.lost === 0) return preferred;
+	// The measured order says which engine places shapes better; words left out or drawn on top of
+	// each other are worse than any placement, so then the other engine gets its turn.
+	const other = convert(second());
+	if (!seen || !other) return preferred ?? other;
+	const { labels, lost } = readableItems(other, nodes);
+	return lost < seen.lost && labels >= seen.labels ? other : preferred;
+}
+
+/** How many labels `elements` has, and how many items lack their words or have them covered. */
+function readableItems(elements: PptxElement[], nodes: readonly PptxSmartArtNode[]) {
+	const labels = elements.flatMap((element) => {
+		const text = element.type === 'shape' ? (element.text ?? '').trim() : '';
+		return text ? [{ text, box: smartArtElementTextFrame(element) ?? element }] : [];
+	});
+	const shown = labels.map(({ text }) => text).join('\n');
+	const missing = nodes.filter(({ text }) => text.trim() && !shown.includes(text.trim())).length;
+	const covered = labels.filter(({ box }, index) =>
+		labels.slice(index + 1).some(({ box: other }) => {
+			const overlap =
+				Math.max(0, Math.min(box.x + box.width, other.x + other.width) - Math.max(box.x, other.x)) *
+				Math.max(
+					0,
+					Math.min(box.y + box.height, other.y + other.height) - Math.max(box.y, other.y),
+				);
+			return overlap > 0.8 * Math.min(box.width * box.height, other.width * other.height);
+		}),
+	).length;
+	return { labels: labels.length, lost: missing + covered };
 }

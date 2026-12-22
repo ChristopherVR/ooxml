@@ -22,9 +22,10 @@ import {
 	applySmartArtQuickStyle3d,
 	projectSmartArtNodeText,
 	reflowSmartArtPictures,
+	relayoutSmartArt,
 } from 'ooxml-core/pptx';
 
-import { computeSmartArtElementLayout } from './smartart-layout';
+import { computeSmartArtElementLayout, interpolateSmartArtPalette } from './smartart-layout';
 import { flattenNodes } from './smartart-layout-helpers';
 import type { BoundingBox, RenderedNode, SmartArtLayoutResult } from './smartart-layout-types';
 
@@ -139,6 +140,21 @@ function renderedNodeToShape(
 	};
 }
 
+/** `data` with a colour list that runs across the diagram spread over its items. */
+function withSpannedColours(data: PptxSmartArtData, palette: string[]): PptxSmartArtData {
+	const transform = data.colorTransform;
+	if (transform?.fillInterpolation?.method !== 'span') return data;
+	const { hueDirection } = transform.fillInterpolation;
+	const count = flattenNodes([...data.nodes]).length;
+	return {
+		...data,
+		colorTransform: {
+			...transform,
+			fillColors: interpolateSmartArtPalette(palette, count, 'span', hueDirection),
+		},
+	};
+}
+
 // ── Public API ─────────────────────────────────────────────────────────────────
 
 /**
@@ -213,6 +229,19 @@ export function rebuildDrawingShapesIfCleared(
 	const pictures = reflowSmartArtPictures(smartArtData, box.width, box.height);
 	if (pictures) {
 		return { ...smartArtData, drawingShapes: applySmartArtQuickStyle3d(pictures, smartArtData) };
+	}
+
+	// A diagram with a layout definition is laid out by the engine that writes the saved drawing.
+	// It gives every item its own shape and preset, which the family renderer below cannot: that
+	// one pairs shapes with items by position and draws rectangles, ellipses and chevrons only.
+	if (smartArtData.layoutDefinition?.rawXmlText) {
+		const drawn = relayoutSmartArt(
+			withSpannedColours(smartArtData, palette),
+			box.width,
+			box.height,
+			Object.fromEntries(palette.slice(0, 6).map((color, index) => [`accent${index + 1}`, color])),
+		);
+		if (drawn.length > 0) return { ...smartArtData, drawingShapes: drawn };
 	}
 
 	// shapes is an empty array [] -- a structural edit cleared previously-

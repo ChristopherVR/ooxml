@@ -19,7 +19,11 @@
  */
 
 import type { PptxElement, PptxSmartArtConnection, PptxSmartArtNode } from '../types';
-import { tagSmartArtElementStyleLabel } from './smartart-element-style-label';
+import {
+	tagSmartArtElementStyleLabel,
+	tagSmartArtElementTextFrame,
+} from './smartart-element-style-label';
+import { textFrameInsets } from './smartart-text-frame-insets';
 import { nextId, makeShapeElement } from './smartart-helpers';
 import { collectFoldedDescendants, projectFoldedNodeText } from './smartart-interpreter-fold-text';
 import type { SmartArtLayoutResult } from '../../../diagram/layout/smartart-layout-types';
@@ -146,9 +150,11 @@ export function interpretedLayoutToElements(
 						.map((id) => nodeById.get(id))
 						.filter((n): n is PptxSmartArtNode => Boolean(n))
 				: collectFoldedDescendants(node, renderedIds, childrenOf);
-		const projection = node
-			? projectFoldedNodeText(node, folded, fallbackStyle, descendantFallbackStyle, bulletEnabled)
-			: undefined;
+		// A picture placeholder names the item it illustrates; the item's words are in its text box.
+		const projection =
+			node && !(rendered.picturePlaceholder && !rendered.text)
+				? projectFoldedNodeText(node, folded, fallbackStyle, descendantFallbackStyle, bulletEnabled)
+				: undefined;
 		// `literalText` (a role bound to a transition point rather than a real
 		// data node, e.g. a numbered-badge's ordinal text - see
 		// `RenderedNodeIdentity.literalText`'s doc comment) wins over the
@@ -187,6 +193,12 @@ export function interpretedLayoutToElements(
 					bodyInsetTop: frame.top,
 					bodyInsetBottom: frame.bottom,
 				};
+			}
+			const box = rendered.textFrame;
+			if (box && element.type === 'shape') {
+				const placed = { ...box, x: containerBounds.x + box.x, y: containerBounds.y + box.y };
+				tagSmartArtElementTextFrame(element, placed);
+				element.textStyle = { ...element.textStyle, ...textFrameInsets(element, placed) };
 			}
 			elements.push(tagSmartArtElementStyleLabel(element, rendered.styleLabel));
 		};

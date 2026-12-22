@@ -59,13 +59,13 @@ const EMU_PER_PX = 9525;
 const px = (emu: number) => emu / EMU_PER_PX;
 
 describe('engine style labels', () => {
-	it("reports Basic Pyramid's tier as node1 and its text box as revTx", async () => {
+	it("reports Basic Pyramid's tier as node1, with its words in one shape as Office saves it", async () => {
 		const shapes = await engineShapes(57);
 		const tiers = shapes.filter((s) => s.presetOverride === 'trapezoid');
 		expect(tiers).toHaveLength(4);
 		expect(tiers.every((s) => s.styleLabel === 'node1')).toBeTruthy();
-		const texts = shapes.filter((s) => s.presetOverride === 'rect');
-		expect(texts.map((s) => s.styleLabel)).toStrictEqual(['revTx', 'revTx', 'revTx', 'revTx']);
+		expect(shapes).toHaveLength(4);
+		expect(tiers.every((s) => s.text !== '' && s.textFrame)).toBeTruthy();
 	}, 30000);
 
 	it("derives Organization Chart's node0 / node2 from the layout and the data depth", async () => {

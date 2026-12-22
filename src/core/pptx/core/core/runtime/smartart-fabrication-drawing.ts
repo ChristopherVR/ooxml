@@ -1,6 +1,7 @@
 import { XMLBuilder } from 'fast-xml-parser';
 import { diagramShapePropertiesXml } from '../../../../diagram/write/drawing';
 import { normalizeStShapeType } from '../../../../geometry/preset-geometry-names';
+import { drawingShapeLabelColor } from '../../../../diagram/drawing-label-color';
 import { drawingFillXml } from '../../../../drawingml/write-fill';
 
 /**
@@ -27,7 +28,10 @@ import type {
 	PptxSmartArtNode,
 	ShapePptxElement,
 } from '../../types';
-import { smartArtElementStyleLabel } from '../../utils/smartart-element-style-label';
+import {
+	smartArtElementStyleLabel,
+	smartArtElementTextFrame,
+} from '../../utils/smartart-element-style-label';
 import { drawingShape3dXml } from './smartart-fabrication-3d';
 import { XML_PROLOG, avLstXml, xmlEscape } from './smartart-fabrication-data';
 import { smartArtDrawingFill, smartArtDrawingLine } from './smartart-fabrication-paint';
@@ -106,10 +110,17 @@ function resolveShapeModelId(
 }
 
 function textTransformXml(shape: PptxSmartArtDrawingShape): string {
+	const own =
+		shape.textFrameX !== undefined &&
+		shape.textFrameY !== undefined &&
+		shape.textFrameWidth !== undefined &&
+		shape.textFrameHeight !== undefined;
+	// The words of a turned shape with a box of their own stay upright: the turn is undone for them.
+	const rot = own && shape.rotation ? ` rot="${Math.round(-shape.rotation * 60000)}"` : '';
 	return (
-		`<dsp:txXfrm>` +
-		`<a:off x="${toEmu(shape.x)}" y="${toEmu(shape.y)}"/>` +
-		`<a:ext cx="${toEmu(Math.max(shape.width, 1))}" cy="${toEmu(Math.max(shape.height, 1))}"/>` +
+		`<dsp:txXfrm${rot}>` +
+		`<a:off x="${toEmu(own ? shape.textFrameX! : shape.x)}" y="${toEmu(own ? shape.textFrameY! : shape.y)}"/>` +
+		`<a:ext cx="${toEmu(Math.max(own ? shape.textFrameWidth! : shape.width, 1))}" cy="${toEmu(Math.max(own ? shape.textFrameHeight! : shape.height, 1))}"/>` +
 		`</dsp:txXfrm>`
 	);
 }
@@ -272,6 +283,7 @@ export function smartArtElementsToDrawingShapes(
 			continue;
 		}
 		const shape = el as ShapePptxElement;
+		const textFrame = smartArtElementTextFrame(el);
 		shapes.push({
 			id: shape.id,
 			shapeType: shape.shapeType ?? 'rect',
@@ -306,23 +318,62 @@ export function smartArtElementsToDrawingShapes(
 			...(shape.textSegments ? { textSegments: shape.textSegments } : {}),
 			fontSize: shape.textStyle?.fontSize,
 			fontColor: shape.textStyle?.color,
-			...(shape.textStyle?.bodyInsetTop !== undefined && {
-				textInsetTop: shape.textStyle.bodyInsetTop,
-				textInsetBottom: shape.textStyle.bodyInsetBottom,
-				textInsetLeft: shape.textStyle.bodyInsetLeft,
-				textInsetRight: shape.textStyle.bodyInsetRight,
-				textVerticalAnchor:
-					shape.textStyle.vAlign === 'top'
-						? 't'
-						: shape.textStyle.vAlign === 'bottom'
-							? 'b'
-							: 'ctr',
+			...(textFrame && {
+				textFrameX: textFrame.x,
+				textFrameY: textFrame.y,
+				textFrameWidth: textFrame.width,
+				textFrameHeight: textFrame.height,
 			}),
+			...(shape.textStyle?.bodyInsetTop !== undefined &&
+				!textFrame && {
+					textInsetTop: shape.textStyle.bodyInsetTop,
+					textInsetBottom: shape.textStyle.bodyInsetBottom,
+					textInsetLeft: shape.textStyle.bodyInsetLeft,
+					textInsetRight: shape.textStyle.bodyInsetRight,
+					textVerticalAnchor:
+						shape.textStyle.vAlign === 'top'
+							? 't'
+							: shape.textStyle.vAlign === 'bottom'
+								? 'b'
+								: 'ctr',
+				}),
 			...(shape.shapeStyle?.scene3d ? { scene3d: shape.shapeStyle.scene3d } : {}),
 			...(shape.shapeStyle?.shape3d ? { shape3d: shape.shapeStyle.shape3d } : {}),
 			...(shape.textStyle?.text3d ? { text3d: shape.textStyle.text3d } : {}),
 			...withStyleLabel(el),
 		});
 	}
-	return shapes;
+	return shapes.map((shape, index) =>
+		shape.fillColor === 'none' ? unfilledLabel(shape, shapes, index) : shape,
+	);
 }
+
+/**
+ * A shape that is only words: it is saved without a fill (a missing one means the style's accent)
+ * and its words take the colour that reads on whatever is behind them, not a filled shape's white.
+ */
+function unfilledLabel(
+	shape: PptxSmartArtDrawingShape,
+	shapes: readonly PptxSmartArtDrawingShape[],
+	index: number,
+): PptxSmartArtDrawingShape {
+	const painted = shapes.map((entry) =>
+		entry.fillColor === 'none' ? { ...entry, fillNone: true } : entry,
+	);
+	const label = { ...painted[index]!, fillColor: undefined };
+	const fontColor = drawingShapeLabelColor(label, painted, index, 'none');
+	return {
+		...label,
+		fontColor,
+		...(shape.textSegments && {
+			textSegments: shape.textSegments.map((segment) => ({
+				...segment,
+				style: { ...segment.style, color: ownColour(segment.style?.color) ?? fontColor },
+			})),
+		}),
+	};
+}
+
+/** The bridge gives words without a colour a filled shape's white, or none at all. */
+const ownColour = (color: string | undefined): string | undefined =>
+	color?.toUpperCase() === '#FFFFFF' ? undefined : color;
