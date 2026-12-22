@@ -45,6 +45,14 @@ describe('slideCanvas slide-region contract', () => {
 		const region = wrapper.get('[aria-roledescription="slide"]');
 		expect(region.classes()).toContain('pptx-vue-canvas-wrapper');
 	});
+
+	// This region is laid out already zoomed; ink tools keep their points in slide pixels.
+	it('names the slide size at every zoom', async () => {
+		const wrapper = mountCanvas(makeSlide({}));
+		await wrapper.setProps({ zoom: 0.5 });
+		const { dataset } = wrapper.get<HTMLElement>('[aria-roledescription="slide"]').element;
+		expect(dataset).toMatchObject({ pptxSlideWidth: '960', pptxSlideHeight: '540' });
+	});
 });
 
 describe('slideCanvas background inheritance', () => {

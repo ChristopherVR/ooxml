@@ -204,6 +204,8 @@ watch(
 		<div
 			class="pptx-vue-canvas-wrapper"
 			data-pptx-slide-frame
+			:data-pptx-slide-width="canvasSize.width"
+			:data-pptx-slide-height="canvasSize.height"
 			:style="wrapperStyle"
 			role="region"
 			aria-roledescription="slide"

@@ -7,6 +7,7 @@ import {
 	drawOverlay,
 	inkOverlayPath,
 	setInkOverlayPoints,
+	stageSlideSize,
 } from './draw-surface';
 
 const rulers = new WeakMap<HTMLElement, ReturnType<typeof createDrawRuler>>();
@@ -35,9 +36,10 @@ function createDrawRuler(root: HTMLElement) {
 	function change(position: InkCoordinate, degrees: number) {
 		const stage = surface?.stage;
 		if (!stage) return;
+		const { width, height } = stageSlideSize(stage);
 		center = {
-			x: Math.max(0, Math.min(stage.offsetWidth, position.x)),
-			y: Math.max(0, Math.min(stage.offsetHeight, position.y)),
+			x: Math.max(0, Math.min(width, position.x)),
+			y: Math.max(0, Math.min(height, position.y)),
 		};
 		angle = degrees > 180 ? degrees - 360 : degrees < -180 ? degrees + 360 : degrees;
 		surface?.paint();
@@ -55,7 +57,10 @@ function createDrawRuler(root: HTMLElement) {
 		surface?.dispose();
 		surface = stage
 			? mountRuler(stage, {
-					center: () => center ?? { x: stage.offsetWidth / 2, y: stage.offsetHeight / 2 },
+					center: () => {
+						const { width, height } = stageSlideSize(stage);
+						return center ?? { x: width / 2, y: height / 2 };
+					},
 					angle: () => angle,
 					labels: () => labels,
 					change,
@@ -143,13 +148,14 @@ function mountRuler(
 	};
 	const paint = () => {
 		const { x, y } = state.center();
-		const length = Math.min(stage.offsetWidth, stage.offsetHeight) * 0.43;
+		const { width, height } = stageSlideSize(stage);
+		const length = Math.min(width, height) * 0.43;
 		const radians = (state.angle() * Math.PI) / 180;
 		const dx = Math.cos(radians);
 		const dy = Math.sin(radians);
 		const a = { x: x - length * dx, y: y - length * dy };
 		const b = { x: x + length * dx, y: y + length * dy };
-		svg.setAttribute('viewBox', `0 0 ${stage.offsetWidth} ${stage.offsetHeight}`);
+		svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
 		for (const path of [edge, ticks, body]) setInkOverlayPoints(path, [a, b]);
 		body.setAttribute('transform', `translate(${-dy * 14} ${dx * 14})`);
 		ticks.setAttribute('transform', `translate(${-dy * 6} ${dx * 6})`);

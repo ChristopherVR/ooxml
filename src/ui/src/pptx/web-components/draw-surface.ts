@@ -2,10 +2,23 @@ import type { InkCoordinate, SlideInkStroke } from 'ooxml-core/pptx/editor/ink';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/**
+ * The slide's own size, in which ink points and the ruler are kept. A stage is laid out at that
+ * size and zoomed with a transform, unless it says so: Vue lays its stage out already zoomed.
+ */
+export function stageSlideSize(stage: HTMLElement): { width: number; height: number } {
+	const { pptxSlideWidth, pptxSlideHeight } = stage.dataset;
+	return {
+		width: Number(pptxSlideWidth) || stage.offsetWidth,
+		height: Number(pptxSlideHeight) || stage.offsetHeight,
+	};
+}
+
 export function drawOverlay(stage: HTMLElement): SVGSVGElement {
+	const { width, height } = stageSlideSize(stage);
 	const svg = stage.ownerDocument.createElementNS(SVG_NS, 'svg');
 	svg.setAttribute('aria-hidden', 'true');
-	svg.setAttribute('viewBox', `0 0 ${stage.offsetWidth} ${stage.offsetHeight}`);
+	svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
 	Object.assign(svg.style, {
 		position: 'absolute',
 		inset: '0',
@@ -63,8 +76,9 @@ export function createLassoGesturePath(
 /** Read layout once at pointerdown for the lifetime of a gesture. */
 export function captureStagePoint(stage: HTMLElement) {
 	const rect = stage.getBoundingClientRect();
-	const scaleX = stage.offsetWidth / rect.width;
-	const scaleY = stage.offsetHeight / rect.height;
+	const { width, height } = stageSlideSize(stage);
+	const scaleX = width / rect.width;
+	const scaleY = height / rect.height;
 	return (event: PointerEvent): InkCoordinate => ({
 		x: (event.clientX - rect.left) * scaleX,
 		y: (event.clientY - rect.top) * scaleY,
