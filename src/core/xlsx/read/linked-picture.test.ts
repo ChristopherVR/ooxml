@@ -37,7 +37,14 @@ it('reads the address of a linked picture and keeps the link on save', async () 
 it('offers only web addresses for drawing', async () => {
 	const book = await loadXlsx(await linked('file:///C:/logo.png'));
 	expect(book.sheets[0]!.drawings[0]).not.toHaveProperty('linkedPicture');
-	for (const bad of ['javascript:alert(1)', 'data:image/png;base64,AA', 'logo.png', 'http://'])
+	for (const bad of [
+		'https://user:secret@a.example/x.png',
+		'http://user@a.example/',
+		'javascript:alert(1)',
+		'data:image/png;base64,AA',
+		'logo.png',
+		'http://',
+	])
 		expect(pictureAddress(bad)).toBeUndefined();
 	expect(pictureAddress(`https://a.example/${'x'.repeat(3000)}`)).toBeUndefined();
 });

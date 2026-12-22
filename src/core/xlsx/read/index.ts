@@ -6,5 +6,6 @@ export {
 	isWorkbookTooLargeError,
 	type XlsxLoadLimits,
 } from './limits';
+export { pictureAddress } from './linked-picture';
 export { translateReferences, stripFuturePrefixes, addFuturePrefixes } from './formula-text';
 export { readSparklineGroup, readSparklineGroups, sheetSparklineGroups } from './sparklines';

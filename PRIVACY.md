@@ -82,6 +82,10 @@ A workbook can link a picture at a web address instead of embedding it.
   server that the workbook was opened. Cookies follow the browser's own rules for images.
 - **Default:** off. The frame then says that the picture was not downloaded. There is no bar and no
   user setting that turns it on. PDF export never requests one.
+- **Any address:** with the option on, a workbook or a co-author chooses the address, so it can also
+  make the browser send requests to `localhost` and to servers on the reader's own network. Set the
+  option only for workbooks and co-authors you trust. Addresses with a user name or password are
+  never requested.
 - **Shared rooms:** the address travels with the workbook; each participant's host decides.
 
 ## Excel data connections and external links

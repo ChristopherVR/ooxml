@@ -9,12 +9,14 @@ import { att } from './xml-util';
 
 const MAX_ADDRESS = 2083;
 
-/** Only an http(s) address of a bounded length; anything else is never offered for drawing. */
+/** Only an http(s) address of a bounded length, without a user name or password (which a tooltip
+ * would show and a request would send); anything else is never offered for drawing. */
 export function pictureAddress(raw: string): string | undefined {
 	const text = raw.trim();
 	if (!/^https?:\/\//i.test(text) || text.length > MAX_ADDRESS) return undefined;
 	try {
-		return new URL(text).href;
+		const url = new URL(text);
+		return url.username || url.password ? undefined : url.href;
 	} catch {
 		return undefined;
 	}

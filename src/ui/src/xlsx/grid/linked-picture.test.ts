@@ -34,3 +34,10 @@ it('draws the picture without a referrer when the host allows it', () => {
 	expect(node.textContent).toContain('could not be loaded');
 	expect(paint({ allowExternalContent: true }, 'javascript:0').querySelector('img')).toBeNull();
 });
+
+it('neither requests nor shows an address with a password', () => {
+	const node = paint({ allowExternalContent: true }, 'https://user:secret@pictures.example/a.png');
+	expect(node.querySelector('img')).toBeNull();
+	expect(node.title).toBe('');
+	expect(node.outerHTML).not.toContain('secret');
+});

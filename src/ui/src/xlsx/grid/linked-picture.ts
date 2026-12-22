@@ -1,4 +1,4 @@
-import type { LinkedPicture } from 'ooxml-core/xlsx';
+import { pictureAddress, type LinkedPicture } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { imageRectFromCrop } from 'ooxml-core/geometry';
 import { customizationOf } from '../customization';
@@ -21,13 +21,14 @@ export function paintLinkedPicture(
 	box: Size,
 ): void {
 	const doc = node.ownerDocument;
+	// The model can also come from a shared room: check the address where it is used.
+	const url = pictureAddress(picture.url);
 	const placeholder = (text: string) => {
 		node.replaceChildren(ctx.t(text));
 		node.classList.add('xg-obj-unsupported');
-		node.title = ctx.t('This picture is linked to {address}.', { address: picture.url });
+		node.title = url ? ctx.t('This picture is linked to {address}.', { address: url }) : '';
 	};
-	// The model can also come from a shared room: check the scheme where it is used.
-	if (!linkedPicturesAllowed(ctx) || !/^https?:\/\//i.test(picture.url)) {
+	if (!linkedPicturesAllowed(ctx) || !url) {
 		placeholder('Linked picture (not downloaded)');
 		return;
 	}
@@ -58,7 +59,7 @@ export function paintLinkedPicture(
 	img.addEventListener('error', () => {
 		if (frame.parentNode === node) placeholder('The linked picture could not be loaded.');
 	});
-	img.src = picture.url;
+	img.src = url;
 	frame.append(img);
 	node.append(frame);
 }
