@@ -23,7 +23,9 @@ export async function applyThemePartInPlace(
 		},
 		slideMasters: input.slideMasters as unknown as PptxSlideMaster[],
 		theme: input.theme,
-		templateElementsBySlideId: input.templateElementsBySlideId,
+		get templateElementsBySlideId() {
+			return input.templateElementsRef?.current ?? input.templateElementsBySlideId;
+		},
 	});
 	if (!change) {
 		return;

@@ -5,6 +5,7 @@ import type { PptxCoreProperties, PptxSlide, PptxHandler } from 'pptx-viewer-cor
  * into a single grouped return value for the orchestrator component.
  */
 import type React from 'react';
+import { useRef } from 'react';
 
 import type { CanvasSize } from '../types';
 import type { EditorHistoryResult } from './useEditorHistory';
@@ -170,6 +171,9 @@ export function useIOHandlers(input: UseIOHandlersInput): IOHandlersResult {
 		},
 	});
 
+	// Read when a theme part has loaded, which may be some renders later.
+	const templateElementsRef = useRef(state.templateElementsBySlideId);
+	templateElementsRef.current = state.templateElementsBySlideId;
 	const themeHandlers = useThemeHandlers({
 		handlerRef,
 		setTheme: state.setTheme as unknown as React.Dispatch<
@@ -185,6 +189,7 @@ export function useIOHandlers(input: UseIOHandlersInput): IOHandlersResult {
 		slidesRef: state.slidesRef,
 		setSlides: state.setSlides,
 		templateElementsBySlideId: state.templateElementsBySlideId,
+		templateElementsRef,
 		setTemplateElementsBySlideId: state.setTemplateElementsBySlideId,
 		theme: state.theme,
 		bumpHistory: () => state.setPointerCommitNonce((n) => n + 1),

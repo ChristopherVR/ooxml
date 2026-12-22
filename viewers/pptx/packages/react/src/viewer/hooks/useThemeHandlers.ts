@@ -48,6 +48,8 @@ export interface UseThemeHandlersInput {
 	 * shapes painted with the old scheme until a full reload.
 	 */
 	templateElementsBySlideId: Record<string, PptxElement[]>;
+	/** The same as they are by now. */
+	templateElementsRef?: { readonly current: Record<string, PptxElement[]> };
 	setTemplateElementsBySlideId: React.Dispatch<React.SetStateAction<Record<string, PptxElement[]>>>;
 	/** Current theme, used to derive the previous colour map for re-resolution. */
 	theme: PptxTheme | undefined;
