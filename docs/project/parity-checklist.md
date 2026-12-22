@@ -375,12 +375,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the selected stack frame (`src/ui/src/vba/session/debug.test.ts` and
       `e2e/xlsx/vba-debug.spec.ts`).
 - [ ] **P2** The debugger still needs object expansion and editing suspended variables. Both wait
-      for hooks in `vba-interpreter` (0.2.104 passes `onPause` a frozen copy of the scalar locals
-      and accepts only a command): one to assign a variable, one to list elements and members
+      for `vba-interpreter`: 0.2.104 passes `InterpreterDebugger.onPause` a frozen copy of the
+      scalar locals and accepts only a command. Needed on the pause it hands over:
+      `assign(frame, name, value)`, which converts as `Let` and reports the VBA error;
+      `expand(frame, path, start, count)`, a page of array elements, record fields or class
+      variables that never runs a `Property Get`, with object and array locals listed by type and
+      bounds; and `evaluate(frame, expression, limits)`, which does not queue behind the paused run
       ([what is missing](../shared/vba.md#what-the-debugger-cannot-do)).
       Expression watches and breakpoint conditions read copies of the selected frame's scalar
       variables and the project's constants. Watching module variables, objects, arrays,
-      long text and procedure calls needs an evaluate hook in the interpreter.
+      long text and procedure calls needs that `evaluate`.
 - [ ] **P1** VBA editor (`<office-ui-vba-editor>`: Project Explorer, highlighted code pane with
       line numbers, Object and Procedure boxes, squiggles and error list, Find and Replace, insert,
       remove and rename modules, undo and redo, Run Sub and Reset, Immediate window with an input
