@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { defineConfig, type Options } from 'tsup';
 import { withLazyEntries } from './scripts/lazy-entries';
-import { withSharedAreaEntries } from './scripts/shared-area-entries';
+import { areaFileEntry, starExported, withSharedAreaEntries } from './scripts/shared-area-entries';
 import { pptxEditorCommonJs, pptxEditorEntries } from './tsup.pptx-editor.config';
 
 const coreRoot = dirname(fileURLToPath(import.meta.url));
@@ -35,6 +36,60 @@ const sharedEntries: NonNullable<Options['esbuildPlugins']>[number] = {
 			return SHARED_ENTRIES.has(area)
 				? { path: `ooxml-core/${area.replace(/\/index$/, '')}`, external: true }
 				: undefined;
+		});
+	},
+};
+
+/**
+ * Every PowerPoint page loads `ooxml-core/text`, and the engine and the screen renderer
+ * (`ooxml-ui/pptx`) load `ooxml-core/drawingml` and `ooxml-core/geometry`. A file those entries
+ * export therefore comes from them in the ESM build, where a deep import would add a second copy.
+ *
+ * The files listed here stay inlined: `pptx/ui` and `pptx/pdf-export` use the small ones and
+ * nothing else of their area, whose whole entry they would load instead, and the `raster-` files
+ * hold names that the area does not export.
+ */
+const DEEP_IMPORT_AREAS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+	['text', new Set<string>()],
+	[
+		'drawingml',
+		new Set([
+			'color-transforms',
+			'dom',
+			'drawing-color',
+			'ordered-color-transforms',
+			'preset-colors',
+			'raster-decode',
+			'raster-encode',
+			'raster-image',
+		]),
+	],
+	['geometry', new Set(['indexed'])],
+]);
+
+const STAR_EXPORT = /^export\s*\*\s*from\s*['"]([^'"]+)['"]/gm;
+
+/** The specifiers `file` re-exports with `export *`. */
+function starExports(file: string): Set<string> {
+	return new Set([...readFileSync(file, 'utf8').matchAll(STAR_EXPORT)].map((match) => match[1]!));
+}
+
+const deepImportEntries: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'deep-import-entries',
+	setup(build) {
+		const exported = new Map(
+			[...DEEP_IMPORT_AREAS.keys()].map((area) => [area, starExported(area)] as const),
+		);
+		build.onResolve({ filter: /^\./ }, (args) => {
+			if (args.kind !== 'import-statement') return undefined;
+			const target = areaFileEntry(args.resolveDir, args.path);
+			if (!target || !exported.get(target.area)?.has(target.file)) return undefined;
+			// Inside its own area a file imports its neighbours, which are bundled with it.
+			if (relative(coreRoot, args.importer).split(sep)[0] === target.area) return undefined;
+			if (DEEP_IMPORT_AREAS.get(target.area)?.has(target.name)) return undefined;
+			// `export *` from an external module would keep every export of the file that has it.
+			if (starExports(args.importer).has(args.path)) return undefined;
+			return { path: `ooxml-core/${target.area}`, external: true };
 		});
 	},
 };
@@ -124,6 +179,7 @@ export default defineConfig(
 			entry: { ...shared.entry, ...pptxEditorEntries },
 			format: ['esm'],
 			splitting: true,
+			esbuildPlugins: [sharedEntries, deepImportEntries],
 		},
 		{ ...shared, format: ['cjs'] },
 		pptxEditorCommonJs,

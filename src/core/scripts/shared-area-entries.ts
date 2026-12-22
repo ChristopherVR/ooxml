@@ -73,6 +73,18 @@ function moduleOf(base: string): string | undefined {
 	return undefined;
 }
 
+/** The area, the name in it and the file (without extension) that a relative import resolves to. */
+export function areaFileEntry(
+	directory: string,
+	specifier: string,
+): { area: string; name: string; file: string } | undefined {
+	const file = moduleOf(resolve(directory, specifier));
+	const area = file && areaOf(file);
+	if (!file || !area) return undefined;
+	const name = relative(join(coreRoot, area), file).split(sep).join('/');
+	return { area, name, file };
+}
+
 const NAMED_EXPORT = /^export\s*\{[^}]*\}\s*from\s*['"](\.{1,2}\/[^'"]+)['"]/gm;
 
 /**
