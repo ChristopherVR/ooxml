@@ -4,7 +4,8 @@
 // application that wants these fields updated supplies the files (`WordFieldFileSource`).
 import { fieldTokens } from './field-instruction';
 import { cellSourceBlocks, documentParagraphs } from './cell-blocks';
-import type { Block, DocumentModel, Paragraph, Table, TextRun } from './model';
+import { onlyFormula } from './equation-content';
+import type { Block, DocumentModel, Paragraph, SectionProperties, Table, TextRun } from './model';
 
 /** What an INCLUDETEXT or INCLUDEPICTURE instruction asks for. */
 export interface IncludeField {
@@ -65,30 +66,74 @@ export function includeField(instr: string): IncludeField | undefined {
 }
 
 /** What an included document had that its content here does not show. */
-export type IncludeLoss = 'objects' | 'notes' | 'lists' | 'styles' | 'links';
+export type IncludeLoss = 'objects' | 'notes' | 'lists' | 'styles' | 'links' | 'sections';
+
+/** Whether any header (or footer) of a section holds something. */
+const shown = (slots: SectionProperties['headers']) => Object.values(slots ?? {}).some(Boolean);
 
 /** The most paragraphs and runs one INCLUDETEXT brings in. */
 export const MAX_INCLUDED_RUNS = 200_000;
 
+/** The paragraphs and runs of `blocks`, tables included: what the limits here count. */
+export function contentSize(blocks: readonly Block[]): number {
+	let size = 0;
+	for (const paragraph of documentParagraphs(blocks)) size += 1 + paragraph.runs.length;
+	return size;
+}
+
+/**
+ * The runs in the instructions of the complex fields of `blocks` (not of the tables among them): a
+ * field nested in an instruction, such as the MERGEFIELD an IF compares, has a result Word never
+ * shows. A field without its end or separator hides nothing.
+ */
+function instructionRuns(blocks: readonly Block[]): Set<TextRun> {
+	const runs = blocks.flatMap((block) =>
+		block.type === 'paragraph' ? block.runs.filter(({ revision }) => !deleted(revision)) : [],
+	);
+	/** How many instructions begin (or end) at each run. */
+	const edges = new Int32Array(runs.length + 1);
+	const open: { begin: number; separated: boolean }[] = [];
+	runs.forEach(({ fieldChar }, at) => {
+		if (fieldChar === 'begin') open.push({ begin: at, separated: false });
+		else if (fieldChar) {
+			const field = fieldChar === 'end' ? open.pop() : open.at(-1);
+			if (!field || field.separated) return;
+			field.separated = true;
+			edges[field.begin]!++;
+			edges[at]!--;
+		}
+	});
+	let depth = 0;
+	return new Set(runs.filter((_, at) => (depth += edges[at]!) > 0));
+}
+
+const deleted = (revision: TextRun['revision']) =>
+	revision?.kind === 'delete' || revision?.kind === 'moveFrom';
+
 /**
  * The body of `source` as content for `target`: text, tables and their formatting, under new ids.
  * Whatever names a part or a definition of the other package is left out, and named in `lost`:
- * pictures, charts and other objects, footnotes, endnotes and comments, automatic list numbers,
- * styles `target` does not have, and links that do not lead to the web or an e-mail address.
+ * pictures, charts and other objects (and an equation holding a field, a link or an object),
+ * footnotes, endnotes and comments, automatic list numbers, styles `target` does not have, links
+ * that do not lead to the web or an e-mail address, and the sections of `source` with their
+ * headers and footers.
  * Tracked changes come in as accepted. Fields come in as the text they show, so no field of the
  * other file (a LINK, another INCLUDETEXT) starts to act in this document.
  */
 export function includedBlocks(
-	source: DocumentModel,
+	source: Pick<DocumentModel, 'blocks' | 'sections'>,
 	target: Pick<DocumentModel, 'paragraphStyles' | 'characterStyles' | 'tableStyles'>,
 	prefix: string,
 ): { blocks: Block[]; lost: IncludeLoss[] } {
-	let remaining = MAX_INCLUDED_RUNS;
-	for (const paragraph of documentParagraphs(source.blocks)) {
-		remaining -= 1 + paragraph.runs.length;
-		if (remaining < 0) throw new RangeError('The included document is too large.');
-	}
+	if (contentSize(source.blocks) > MAX_INCLUDED_RUNS)
+		throw new RangeError('The included document is too large.');
 	const lost = new Set<IncludeLoss>();
+	const sections = source.sections ?? [];
+	if (
+		sections.length > 1 ||
+		sections.some(({ headers, footers }) => shown(headers) || shown(footers))
+	)
+		lost.add('sections');
 	let serial = 0;
 	const id = () => `${prefix}${serial++}`;
 	const has = (styles: Record<string, unknown> | undefined, style: string | undefined) => {
@@ -124,11 +169,12 @@ export function includedBlocks(
 			style,
 			...rest
 		} = item;
-		if (revision?.kind === 'delete' || revision?.kind === 'moveFrom') return undefined;
+		if (deleted(revision)) return undefined;
 		if (fieldChar || fieldCode !== undefined) return undefined;
 		if (noteReference || commentIds?.length) lost.add('notes');
-		if (image) lost.add('objects');
-		if (noteReference || noteMark || noteSeparator || image) return undefined;
+		const foreign = image || (rest.equation && !onlyFormula(rest.equation.omml));
+		if (foreign) lost.add('objects');
+		if (noteReference || noteMark || noteSeparator || foreign) return undefined;
 		const web = link?.href !== undefined && /^(?:https?|mailto):/i.test(link.href);
 		if (link && !web) lost.add('links');
 		return {
@@ -140,7 +186,7 @@ export function includedBlocks(
 		};
 	};
 
-	const paragraph = (item: Paragraph): Paragraph[] => {
+	const paragraph = (item: Paragraph, hidden: ReadonlySet<TextRun>): Paragraph[] => {
 		const {
 			restoredParagraphPropertiesXml: _restoredXml,
 			sourceParagraphPropertiesXml: _sourceXml,
@@ -158,7 +204,7 @@ export function includedBlocks(
 			...rest
 		} = item;
 		if (numbering && numbering.numId !== 0) lost.add('lists');
-		const runs = item.runs.flatMap((part) => run(part) ?? []);
+		const runs = item.runs.flatMap((part) => (hidden.has(part) ? [] : (run(part) ?? [])));
 		if (!runs.length && markRevision?.kind === 'delete') return [];
 		return [
 			{
@@ -222,12 +268,14 @@ export function includedBlocks(
 		};
 	};
 
-	const copy = (blocks: readonly Block[]): Block[] =>
-		blocks.flatMap((block): Block[] => {
-			if (block.type === 'paragraph') return paragraph(block);
+	const copy = (blocks: readonly Block[]): Block[] => {
+		const hidden = instructionRuns(blocks);
+		return blocks.flatMap((block): Block[] => {
+			if (block.type === 'paragraph') return paragraph(block, hidden);
 			const next = table(block);
 			return next.rows.length ? [next] : [];
 		});
+	};
 
 	return { blocks: copy(structuredClone(source.blocks) as Block[]), lost: [...lost] };
 }

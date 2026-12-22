@@ -5,6 +5,7 @@ import {
 	fieldName,
 	loadFormulaTableReferences,
 	type DocumentModel,
+	type DocxLoadLimits,
 	type FieldPageLookup,
 } from 'ooxml-core/docx';
 import {
@@ -85,7 +86,10 @@ export async function updateBodyFields(
 		'view' | 'model' | 'reportError' | 'fileName' | 'clockDefaults'
 	> & {
 		/** The application's files for INCLUDETEXT and INCLUDEPICTURE; both keep their result without. */
-		files?: IncludedFilesHost & { source: WordFieldFileSource };
+		files?: IncludedFilesHost & {
+			source: WordFieldFileSource;
+			limits?: DocxLoadLimits | undefined;
+		};
 	},
 	locale: EditorLocale,
 	fields?: readonly EditorField[],
@@ -113,7 +117,7 @@ export async function updateBodyFields(
 			files && instructions.some((instr) => /^\W*(?:INCLUDE|IMPORT)/i.test(instr))
 				? await (
 						await import('./included-files')
-					).loadIncludedFiles(original, fields, files.source, host.model(), locale)
+					).loadIncludedFiles(original, fields, files.source, host.model(), locale, files.limits)
 				: undefined;
 		if (host.view() !== view || original !== view.state.doc || !view.editable) {
 			host.reportError(new Error(translate(locale, 'fieldUpdate.changed')));

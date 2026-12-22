@@ -16,6 +16,7 @@ import type {
 	GlossaryEntry,
 	DrawingWrap,
 	PendingMediaPart,
+	DocxLoadLimits,
 } from 'ooxml-core/docx';
 import { applyCharacterStyle } from './character-style-picker';
 import { createLinkDialog, type LinkDialog } from './link-dialog';
@@ -116,6 +117,8 @@ export interface InsertControllerHost {
 	clockDefaults?(): ClockFieldDefaults | undefined;
 	/** Opens the files that INCLUDETEXT and INCLUDEPICTURE name, when the application can. */
 	fieldFileSource?(): WordFieldFileSource | undefined;
+	/** The limits the element opens documents under. */
+	loadLimits?(): DocxLoadLimits | undefined;
 	/** Shared media hosts allocate immutable room-wide names and publish bytes before insertion. */
 	newMediaPartName?(contentType: string): string;
 	stageMedia?(partName: string, part: PendingMediaPart): void;
@@ -452,7 +455,12 @@ export class InsertController {
 		const host = source
 			? {
 					...this.host,
-					files: { ...this.sectionsHost(), source, contentWidth: () => this.host.contentWidth() },
+					files: {
+						...this.sectionsHost(),
+						source,
+						limits: this.host.loadLimits?.(),
+						contentWidth: () => this.host.contentWidth(),
+					},
 				}
 			: this.host;
 		return updateBodyFields(view, host, this.locale, fields);

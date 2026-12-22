@@ -5,6 +5,7 @@
  */
 import {
 	loadIncludeFields,
+	type DocxLoadLimits,
 	replacePictureImage,
 	type DocumentModel,
 	type IncludeField,
@@ -12,7 +13,7 @@ import {
 	type PendingMediaPart,
 } from 'ooxml-core/docx';
 import { editorFields, markGenerated, type EditorField } from 'ooxml-core/docx/ui';
-import { Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
+import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { bookmarkRanges } from './bookmark-commands';
 import type { EditorLocale } from './localization';
@@ -41,53 +42,84 @@ export type WordFieldFileSource = (
 /** The most different files one update asks for, and their size together. */
 const MAX_FILES = 64;
 const MAX_TOTAL_BYTES = 64 * 1024 * 1024;
+/** The most paragraphs and runs one update reads from its files and puts in, together. */
+const MAX_TOTAL_RUNS = 400_000;
 
-type Message = 'unread' | IncludeLoss;
+/** Why a field keeps its result: no file, a limit of the update, or a place that cannot hold it. */
+type Kept = 'unread' | 'limit' | 'place';
+type Message = Kept | IncludeLoss;
+
+/** The update reached one of its limits. */
+class LimitError extends Error {}
 
 const MESSAGES: Record<EditorLocale, Record<Message, string>> = {
 	en: {
 		unread: 'Fields keep their last result, because these files were not available or readable:',
+		limit:
+			'Fields keep their last result, because this update reached its limit for included files at:',
+		place: 'Fields keep their last result, because the new content does not fit in their place:',
 		objects: 'Pictures and other objects of the included text are not shown.',
 		notes: 'Notes and comments of the included text are not shown.',
 		lists: 'Automatic list numbers and bullets of the included text are not shown.',
 		styles: 'The included text uses styles that this document does not have.',
 		links: 'Some links of the included text are left out.',
+		sections: 'Headers, footers and section settings of the included file are left out.',
 	},
 	de: {
 		unread:
 			'Felder behalten ihr letztes Ergebnis, weil diese Dateien nicht verfügbar oder lesbar waren:',
+		limit:
+			'Felder behalten ihr letztes Ergebnis, weil diese Aktualisierung ihr Limit für eingefügte Dateien erreicht hat bei:',
+		place: 'Felder behalten ihr letztes Ergebnis, weil der neue Inhalt nicht an ihre Stelle passt:',
 		objects: 'Bilder und andere Objekte des eingefügten Textes werden nicht angezeigt.',
 		notes: 'Fuß- und Endnoten sowie Kommentare des eingefügten Textes werden nicht angezeigt.',
 		lists:
 			'Automatische Listennummern und Aufzählungszeichen des eingefügten Textes werden nicht angezeigt.',
 		styles: 'Der eingefügte Text verwendet Formatvorlagen, die dieses Dokument nicht enthält.',
 		links: 'Einige Links des eingefügten Textes wurden weggelassen.',
+		sections:
+			'Kopfzeilen, Fußzeilen und Abschnittseinstellungen der eingefügten Datei wurden weggelassen.',
 	},
 	es: {
 		unread:
 			'Los campos conservan su último resultado porque estos archivos no estaban disponibles o no se pudieron leer:',
+		limit:
+			'Los campos conservan su último resultado porque esta actualización alcanzó su límite de archivos incluidos en:',
+		place:
+			'Los campos conservan su último resultado porque el contenido nuevo no cabe en su lugar:',
 		objects: 'No se muestran las imágenes ni otros objetos del texto incluido.',
 		notes: 'No se muestran las notas ni los comentarios del texto incluido.',
 		lists: 'No se muestran los números ni las viñetas automáticos del texto incluido.',
 		styles: 'El texto incluido usa estilos que este documento no tiene.',
 		links: 'Se han omitido algunos vínculos del texto incluido.',
+		sections:
+			'Se han omitido los encabezados, los pies de página y la configuración de secciones del archivo incluido.',
 	},
 	fr: {
 		unread:
 			'Les champs conservent leur dernier résultat, car ces fichiers étaient indisponibles ou illisibles :',
+		limit:
+			'Les champs conservent leur dernier résultat, car cette mise à jour a atteint sa limite de fichiers inclus à :',
+		place:
+			'Les champs conservent leur dernier résultat, car le nouveau contenu ne convient pas à leur emplacement :',
 		objects: 'Les images et autres objets du texte inclus ne sont pas affichés.',
 		notes: 'Les notes et commentaires du texte inclus ne sont pas affichés.',
 		lists: 'Les numéros et puces automatiques du texte inclus ne sont pas affichés.',
 		styles: 'Le texte inclus utilise des styles absents de ce document.',
 		links: 'Certains liens du texte inclus ont été omis.',
+		sections:
+			'Les en-têtes, pieds de page et paramètres de section du fichier inclus ont été omis.',
 	},
 	'zh-CN': {
 		unread: '以下文件不可用或无法读取，因此域保留上次的结果：',
+		limit: '此次更新已达到所包含文件的限制，因此以下文件的域保留上次的结果：',
+		place: '新内容无法放入域所在的位置，因此以下文件的域保留上次的结果：',
 		objects: '未显示所包含文本中的图片和其他对象。',
 		notes: '未显示所包含文本中的脚注、尾注和批注。',
 		lists: '未显示所包含文本中的自动编号和项目符号。',
 		styles: '所包含的文本使用了此文档没有的样式。',
 		links: '已省略所包含文本中的部分链接。',
+		sections: '已省略所包含文件的页眉、页脚和节设置。',
 	},
 };
 
@@ -98,9 +130,12 @@ export interface IncludedFilesHost {
 	stage(partName: string, part: PendingMediaPart): void;
 }
 
+type Picture = Awaited<ReturnType<typeof readReplacement>>;
+/** What one file holds. */
+type Opened = { kind: 'text'; document: IncludedDocument } | { kind: 'picture'; picture: Picture };
 type Result =
 	| { kind: 'text'; blocks: DocumentModel['blocks'] }
-	| { kind: 'picture'; picture: Awaited<ReturnType<typeof readReplacement>> };
+	| { kind: 'picture'; picture: Picture };
 
 interface Loaded {
 	field: EditorField;
@@ -142,106 +177,216 @@ function includeFields(
 	return [...taken].map(([index, include]) => ({ field: fields[index]!, include }));
 }
 
-/** The content of bookmark `name` of a loaded document, or its whole body. */
-function bookmarked(model: DocumentModel, name: string | undefined): DocumentModel {
-	if (!name) return model;
-	const doc = modelToDoc(model);
-	const range = bookmarkRanges(doc).find((item) => item.name.toLowerCase() === name.toLowerCase());
-	if (!range) throw new Error('No such bookmark.');
-	const content = doc.slice(range.from, range.to).content;
-	const first = content.firstChild;
-	const blocks = first?.isInline ? schema.nodes.paragraph!.create(null, content) : content;
-	return { ...model, blocks: docToModel(schema.node('doc', doc.attrs, blocks), model).blocks };
+/** A document read once for all the fields that name it. */
+class IncludedDocument {
+	/** The content before each top-level block and after the last, as `contentSize` counts. */
+	private readonly sizes: number[] = [0];
+	private indexed: ReturnType<IncludedDocument['index']> | undefined;
+	private readonly contents = new Map<string, DocumentModel>();
+
+	constructor(
+		private readonly model: DocumentModel,
+		contentSize: (blocks: DocumentModel['blocks']) => number,
+	) {
+		for (const block of model.blocks) this.sizes.push(this.sizes.at(-1)! + contentSize([block]));
+	}
+
+	/** What finding a bookmark needs, made with the first field that names one. */
+	private index() {
+		const doc = modelToDoc(this.model);
+		/** Where each top-level block starts. */
+		const starts: number[] = [];
+		doc.forEach((_node, offset) => void starts.push(offset));
+		const ranges = new Map<string, { from: number; to: number }>();
+		for (const { name, from, to } of bookmarkRanges(doc))
+			if (!ranges.has(name.toLowerCase())) ranges.set(name.toLowerCase(), { from, to });
+		return { doc, starts, ranges };
+	}
+
+	/** The content of bookmark `name`, or the whole body; `spend` pays for it before it is made. */
+	content(name: string | undefined, spend: (size: number) => void): DocumentModel {
+		if (!name) {
+			spend(this.sizes.at(-1)!);
+			return this.model;
+		}
+		const key = name.toLowerCase();
+		const { doc, starts, ranges } = (this.indexed ??= this.index());
+		const range = ranges.get(key);
+		if (!range) throw new Error('No such bookmark.');
+		const first = blockAt(starts, range.from);
+		const last = blockAt(starts, range.to);
+		spend(this.sizes[last + 1]! - this.sizes[first]!);
+		let content = this.contents.get(key);
+		if (!content) {
+			content = this.cut(doc.slice(range.from, range.to).content, first, last);
+			this.contents.set(key, content);
+		}
+		return content;
+	}
+
+	/** `content` of the blocks `first` to `last` as a document. */
+	private cut(content: Fragment, first: number, last: number): DocumentModel {
+		const { model } = this;
+		const blocks = content.firstChild?.isInline
+			? schema.nodes.paragraph!.create(null, content)
+			: content;
+		// Only the blocks the bookmark touches, so that a cut costs what it holds.
+		const prior = { ...model, blocks: model.blocks.slice(first, last + 1) };
+		const ids = new Set(prior.blocks.map(({ id }) => id));
+		const ended = model.sections?.slice(0, -1).filter((section) => ids.has(section.endsAtBlockId));
+		const cut = docToModel(schema.node('doc', null, blocks), prior).blocks;
+		// The last section of a file is no section break; its headers belong to the whole file.
+		const { headers: _headers, footers: _footers, ...rest } = model.sections?.at(-1) ?? {};
+		const sections = ended?.length
+			? [...ended, rest as NonNullable<DocumentModel['sections']>[number]]
+			: [];
+		return { ...model, blocks: cut, sections };
+	}
+}
+
+/** The index of the top-level block, of those starting at `starts`, that holds a position. */
+function blockAt(starts: readonly number[], pos: number): number {
+	let [low, high] = [0, starts.length - 1];
+	while (low < high) {
+		const middle = Math.ceil((low + high) / 2);
+		if (starts[middle]! <= pos) low = middle;
+		else high = middle - 1;
+	}
+	return low;
 }
 
 let serial = 0;
 
-/** Asks `source` for the files of the fields to update; undefined when there are none. */
+/**
+ * Asks `source` for the files of the fields to update; undefined when there are none. A document
+ * is opened under `limits`, as the element opens one.
+ */
 export async function loadIncludedFiles(
 	doc: ProseMirrorNode,
 	selected: readonly EditorField[] | undefined,
 	source: WordFieldFileSource,
 	target: DocumentModel,
 	locale: EditorLocale,
+	limits?: DocxLoadLimits,
+	maxRuns = MAX_TOTAL_RUNS,
 ): Promise<IncludedFiles | undefined> {
-	const { includeField, includedBlocks } = await loadIncludeFields();
+	const { includeField, includedBlocks, contentSize } = await loadIncludeFields();
 	const fields = includeFields(doc, selected, includeField);
 	if (!fields.length) return undefined;
-	const files = new Map<string, Uint8Array | undefined>();
-	const unread = new Set<string>();
+	const kept: Record<Kept, Set<string>> = {
+		unread: new Set(),
+		limit: new Set(),
+		place: new Set(),
+	};
 	const lost = new Set<IncludeLoss>();
 	const loaded: Loaded[] = [];
-	let remaining = MAX_TOTAL_BYTES;
-	const read = async ({ kind, file }: IncludeField) => {
-		const key = `${kind}:${file}`;
-		if (!files.has(key)) {
-			if (files.size >= MAX_FILES) return undefined;
-			files.set(key, undefined);
-			const field = kind === 'text' ? 'INCLUDETEXT' : 'INCLUDEPICTURE';
-			const bytes = await source({ field, file });
-			if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > remaining)
-				return undefined;
-			remaining -= bytes.length;
-			files.set(key, bytes);
+	let bytesLeft = MAX_TOTAL_BYTES;
+	let runsLeft = maxRuns;
+	const spend = (size: number) => {
+		if (size > runsLeft) throw new LimitError();
+		runsLeft -= size;
+	};
+	const read = async ({ kind, file }: IncludeField): Promise<Opened> => {
+		const bytes = await source({ field: kind === 'text' ? 'INCLUDETEXT' : 'INCLUDEPICTURE', file });
+		if (!(bytes instanceof Uint8Array) || !bytes.length) throw new Error('No file.');
+		if (bytes.length > bytesLeft) throw new LimitError();
+		bytesLeft -= bytes.length;
+		if (kind === 'picture')
+			return { kind, picture: await readReplacement(new Blob([bytes.slice()]), locale) };
+		const { loadDocument } = await import('ooxml-core/docx/load');
+		const { model } = await loadDocument(bytes.slice(), limits && { limits });
+		spend(contentSize(model.blocks));
+		return { kind, document: new IncludedDocument(model, contentSize) };
+	};
+	/** Each file, read once; a file that failed fails again without a second try. */
+	const files = new Map<string, Promise<Opened>>();
+	const open = (include: IncludeField): Promise<Opened> => {
+		const key = `${include.kind}:${include.file}`;
+		let opened = files.get(key);
+		if (!opened) {
+			if (files.size >= MAX_FILES) throw new LimitError();
+			files.set(key, (opened = read(include)));
 		}
-		return files.get(key);
+		return opened;
 	};
 	for (const { field, include } of fields) {
 		try {
-			const bytes = await read(include);
-			if (!bytes) throw new Error('No file.');
-			let result: Result;
-			if (include.kind === 'picture')
-				result = {
-					kind: 'picture',
-					picture: await readReplacement(new Blob([bytes.slice()]), locale),
-				};
+			const opened = await open(include);
+			if (opened.kind === 'picture') loaded.push({ field, include, result: opened });
 			else {
-				const { loadDocument } = await import('ooxml-core/docx/load');
-				const { model } = await loadDocument(bytes.slice());
+				const content = opened.document.content(include.bookmark, spend);
 				const prefix = `inc${Date.now().toString(36)}-${serial++}-`;
-				const copy = includedBlocks(bookmarked(model, include.bookmark), target, prefix);
+				const copy = includedBlocks(content, target, prefix);
 				copy.lost.forEach((loss) => lost.add(loss));
-				result = { kind: 'text', blocks: copy.blocks };
+				loaded.push({ field, include, result: { kind: 'text', blocks: copy.blocks } });
 			}
-			loaded.push({ field, include, result });
-		} catch {
+		} catch (error) {
 			// One damaged or refused file leaves its fields alone and does not stop the others.
-			unread.add(include.file);
+			const limit = error instanceof LimitError || error instanceof RangeError;
+			kept[limit ? 'limit' : 'unread'].add(include.file);
 		}
 	}
 	return {
 		apply(tr, model, host) {
+			const nodes = contentNodes(loaded, model);
+			const parts = new Map<Picture, string>();
 			// Later fields first, so an edit never moves one still to be done.
 			for (const item of loaded.sort((a, b) => b.field.from - a.field.from))
 				if (
 					!(item.result.kind === 'text'
-						? putText(tr, item.field, item.result.blocks, model)
-						: putPicture(tr, item, item.result.picture, host))
+						? putText(tr, item.field, nodes.get(item) ?? [], model)
+						: putPicture(tr, item, item.result.picture, host, parts))
 				)
-					unread.add(item.include.file);
+					kept.place.add(item.include.file);
 		},
 		message() {
 			const texts = MESSAGES[locale];
-			const names = [...unread].map((name) => (name.length > 80 ? `${name.slice(0, 80)}…` : name));
-			const more = names.length > 5 ? ', …' : '';
-			const parts = [...lost].map((loss) => texts[loss]);
-			if (names.length) parts.unshift(`${texts.unread} ${names.slice(0, 5).join(', ')}${more}`);
+			const parts = (['unread', 'limit', 'place'] as const).flatMap((reason) => {
+				const names = [...kept[reason]];
+				if (!names.length) return [];
+				const shown = names.slice(0, 5).map((name) => shorten(name));
+				return [`${texts[reason]} ${shown.join(', ')}${names.length > 5 ? ', …' : ''}`];
+			});
+			for (const loss of lost) parts.push(texts[loss]);
 			return parts.length ? parts.join(' ') : undefined;
 		},
 	};
 }
 
-/** `blocks` as the result of `field`; false when the field's place cannot hold them. */
+const shorten = (name: string) => (name.length > 80 ? `${name.slice(0, 80)}…` : name);
+
+/** The editor's nodes for the blocks of each text result, made together. */
+function contentNodes(loaded: readonly Loaded[], model: DocumentModel) {
+	const nodes = new Map<Loaded, ProseMirrorNode[]>();
+	const owners: Loaded[] = [];
+	const blocks: DocumentModel['blocks'] = [];
+	for (const item of loaded) {
+		if (item.result.kind !== 'text') continue;
+		nodes.set(item, []);
+		for (const block of item.result.blocks) {
+			blocks.push(block);
+			owners.push(item);
+		}
+	}
+	if (blocks.length)
+		modelToDoc({ ...model, blocks }).forEach((node, _offset, index) => {
+			nodes.get(owners[index]!)?.push(node);
+		});
+	return nodes;
+}
+
+/**
+ * `nodes` as the result of `field`; false when the field's place cannot hold them. Each paragraph
+ * mark carries its paragraph's properties: those of the content come with it, and the host's own
+ * mark, after the field, still ends the last paragraph with its identity, style and section.
+ */
 function putText(
 	tr: Transaction,
 	field: EditorField,
-	blocks: DocumentModel['blocks'],
+	nodes: ProseMirrorNode[],
 	model: DocumentModel,
 ): boolean {
 	const { from, to } = field.result!;
-	const nodes: ProseMirrorNode[] = [];
-	modelToDoc({ ...model, blocks }).forEach((node) => void nodes.push(node));
 	if (!nodes.length) return false;
 	const $from = tr.doc.resolve(from);
 	if (field.simple) {
@@ -252,6 +397,10 @@ function putText(
 		tr.replaceWith(from, to, schema.text(text, marks));
 		return true;
 	}
+	const $to = tr.doc.resolve(to);
+	const container = $from.node(-1);
+	if (container !== $to.node(-1) || holdsSectionEnd(tr.doc, from, to, $to.parent, model))
+		return false;
 	// The markers' paragraphs take the first and the last paragraph of the content.
 	const paragraph = () =>
 		schema.nodes.paragraph!.create({
@@ -259,22 +408,53 @@ function putText(
 		});
 	if (!nodes[0]!.isTextblock) nodes.unshift(paragraph());
 	if (!nodes.at(-1)!.isTextblock) nodes.push(paragraph());
-	const $to = tr.doc.resolve(to);
-	const container = $from.node(-1);
-	if (container !== $to.node(-1)) return false;
 	const at = $from.index(-1);
 	if (nodes.some((node) => !container.canReplaceWith(at, at, node.type))) return false;
-	const content = schema.nodes.doc!.create(null, nodes).content;
-	markGenerated(tr, content).replace(from, to, new Slice(content, 1, 1));
+	// A block control around the start of the field stays around everything it shows.
+	const { contentControl, outerContentControls } = $from.parent.attrs;
+	const placed = nodes.map((node, index) => {
+		if (index === nodes.length - 1)
+			return $to.parent.type.create($to.parent.attrs, node.content, node.marks);
+		const attrs = { ...node.attrs, contentControl, outerContentControls };
+		return contentControl ? node.type.create(attrs, node.content, node.marks) : node;
+	});
+	const first = placed[0]!;
+	markGenerated(tr, placed.slice(0, -1)).replace(
+		from,
+		to,
+		new Slice(Fragment.fromArray(placed), 1, 1),
+	);
+	// Replacing joins the first paragraph to the marker's, which keeps its own attributes.
+	if (placed.length > 1 || $from.parent !== $to.parent)
+		tr.setNodeMarkup($from.before(), first.type, first.attrs, first.marks);
 	return true;
+}
+
+/** Whether a section ends in a block of `from`..`to` other than the one the field ends in. */
+function holdsSectionEnd(
+	doc: ProseMirrorNode,
+	from: number,
+	to: number,
+	last: ProseMirrorNode,
+	model: DocumentModel,
+): boolean {
+	const ends = new Set(model.sections?.slice(0, -1).map((section) => section.endsAtBlockId));
+	let found = false;
+	if (ends.size)
+		doc.nodesBetween(from, to, (node) => {
+			if (node !== last && ends.has(String(node.attrs.id ?? ''))) found = true;
+			return !found && !node.isTextblock;
+		});
+	return found;
 }
 
 /** The new picture in place of the result's present one, else of the whole result. */
 function putPicture(
 	tr: Transaction,
 	{ field, include }: Loaded,
-	next: Awaited<ReturnType<typeof readReplacement>>,
+	next: Picture,
 	host: IncludedFilesHost,
+	parts: Map<Picture, string>,
 ): boolean {
 	// A simple field's result is text; Word saves a picture in a complex field.
 	if (field.simple) return false;
@@ -284,7 +464,8 @@ function putPicture(
 		if (!old && pos >= from && canReplaceImage(node)) old = { node, pos };
 		return !old;
 	});
-	const partName = host.newMediaPartName(next.part.contentType);
+	// Fields that name one file share its picture.
+	const partName = parts.get(next) ?? host.newMediaPartName(next.part.contentType);
 	const image = { partName, contentType: next.part.contentType };
 	const size = fitPicture(next.widthPx, next.heightPx, host.contentWidth());
 	if (old) {
@@ -306,6 +487,7 @@ function putPicture(
 		if (!$from.sameParent(tr.doc.resolve(to))) return false;
 		tr.replaceWith(from, to, schema.nodes.image!.create({ relId: '', ...image, ...size }));
 	}
-	host.stage(partName, next.part);
+	if (!parts.has(next)) host.stage(partName, next.part);
+	parts.set(next, partName);
 	return true;
 }

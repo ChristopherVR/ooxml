@@ -119,6 +119,68 @@ describe('includedBlocks', () => {
 		expect(JSON.stringify(includedBlocks(model, {}, 'x-'))).not.toContain('DDEAUTO');
 	});
 
+	const code = (instr: string, nested: TextRun[], result: string): TextRun[] => [
+		{ text: '', fieldChar: 'begin' },
+		{ text: '', fieldCode: instr },
+		...nested,
+		{ text: '', fieldChar: 'separate' },
+		{ text: result },
+		{ text: '', fieldChar: 'end' },
+	];
+
+	it('leaves out what a field nested in an instruction showed', () => {
+		const inner = code('MERGEFIELD Secret', [], 'secret');
+		const model = source(
+			paragraph('p', [{ text: 'a' }, ...code('IF ', inner, 'b'), { text: 'c' }]),
+			// An instruction may run over two paragraphs.
+			paragraph('q', [{ text: '', fieldChar: 'begin' }, ...inner, { text: 'half' }]),
+			paragraph('r', [
+				{ text: 'half' },
+				{ text: '', fieldChar: 'separate' },
+				{ text: 'd' },
+				...code('PAGE', [], '1'),
+				{ text: '', fieldChar: 'end' },
+			]),
+		);
+		const texts = includedBlocks(model, {}, 'x-').blocks.map((block) =>
+			block.type === 'paragraph' ? block.runs.map(({ text }) => text).join('') : '',
+		);
+		expect(texts).toEqual(['abc', '', 'd1']);
+	});
+
+	it('hides nothing for a field without its separator and end', () => {
+		const runs = [{ text: 'a' }, { text: '', fieldChar: 'begin' as const }, { text: 'b' }];
+		expect(includedBlocks(source(paragraph('p', runs)), {}, 'x-').blocks).toMatchObject([
+			{ runs: [{ text: 'a' }, { text: 'b' }] },
+		]);
+	});
+
+	it('keeps a formula, and drops an equation that holds more', () => {
+		const math = (content: string) =>
+			`<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><m:r>${content}</m:r></m:oMath>`;
+		const good = { omml: math('<m:t>x</m:t>'), display: false };
+		const bad = { omml: math('<w:instrText>INCLUDETEXT x</w:instrText>'), display: false };
+		const run = (equation: TextRun['equation']) => ({ text: '', equation: equation! });
+		expect(includedBlocks(source(paragraph('p', [run(good)])), {}, 'x-')).toMatchObject({
+			blocks: [{ runs: [{ equation: good }] }],
+			lost: [],
+		});
+		expect(includedBlocks(source(paragraph('p', [run(bad)])), {}, 'x-')).toMatchObject({
+			blocks: [{ runs: [{ text: '' }] }],
+			lost: ['objects'],
+		});
+	});
+
+	it('says that sections, headers and footers are left out', () => {
+		const model = source(paragraph('p', [{ text: 'a' }]), paragraph('q', [{ text: 'b' }]));
+		const section = { endsAtBlockId: 'q' } as NonNullable<DocumentModel['sections']>[number];
+		const lost = (sections: DocumentModel['sections']) =>
+			includedBlocks({ ...model, sections: sections! }, {}, 'x-').lost;
+		expect(lost([section])).toEqual([]);
+		expect(lost([{ ...section, footers: { default: { blocks: [] } } }])).toEqual(['sections']);
+		expect(lost([{ ...section, endsAtBlockId: 'p' }, section])).toEqual(['sections']);
+	});
+
 	it('takes tracked changes as accepted', () => {
 		const model = source(
 			paragraph('p', [

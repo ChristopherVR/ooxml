@@ -155,6 +155,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 	}
 	set fieldFileSource(value: WordFieldFileSource | null | undefined) {
 		this.core.fieldFileSource = value ?? undefined;
+		this.core.loadLimits = () => this.limits;
 	}
 
 	/**

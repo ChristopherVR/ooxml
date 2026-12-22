@@ -26,7 +26,7 @@ import type { RibbonAddInTab } from '../ribbon/add-in-tabs';
 import { FormatDialogs } from './format-dialogs';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import type { ClockFieldDefaults, DocumentModel } from 'ooxml-core/docx';
+import type { ClockFieldDefaults, DocumentModel, DocxLoadLimits } from 'ooxml-core/docx';
 import { inspectorActions } from './document-inspector-apply';
 import { createDocument } from 'ooxml-core/docx';
 import type { loadDocument } from 'ooxml-core/docx/load';
@@ -235,6 +235,8 @@ export class EditorCore {
 	readonly buildingBlocks = new SharedBuildingBlocks(() => this.refreshControls());
 	/** The host's files for INCLUDETEXT and INCLUDEPICTURE; without it no update asks for one. */
 	fieldFileSource: WordFieldFileSource | undefined;
+	/** The element's `limits`, which hold for the documents its fields include too. */
+	loadLimits: () => DocxLoadLimits | undefined = () => undefined;
 	/** The host's signing key for Sign (bring your own: a certificate and a sign function). */
 	documentSigner: PackageSigner | undefined = undefined;
 	/**
@@ -341,6 +343,7 @@ export class EditorCore {
 			relayout: () => this.pages.relayout(),
 			clockDefaults: () => this.clockDefaults,
 			fieldFileSource: () => this.fieldFileSource,
+			loadLimits: () => this.loadLimits(),
 			fileName: () => {
 				const name = this.shell.chrome?.fileName;
 				return name && name !== DEFAULT_FILE_NAME ? name : undefined;

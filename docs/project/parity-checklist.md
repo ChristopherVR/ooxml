@@ -2221,8 +2221,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Word 16.0.20625). INCLUDETEXT and INCLUDEPICTURE update when the host sets
       `fieldFileSource`; without it they keep their result, and DDE and DDEAUTO are refused by
       design (`docs/docx/dev/field-files.md`, `ui/src/docx/included-files.test.ts`, not compared
-      with Word). Open there: pictures, notes, list numbers and missing styles of an included
-      file, the XML switches, and file names from a nested field. Still open for formulas: a result with more digits than four takes two decimals
+      with Word). Open there: pictures, notes, list numbers, missing styles, sections,
+      headers and footers of an included file, the XML switches, and file names from a nested field. Still open for formulas: a result with more digits than four takes two decimals
       where Word keeps the operands' scale (`$5.00 / $7.25` is `$0.6897`), a formula naming a bookmark in a header,
       footer or note keeps its saved result, and `SUM(Missing)` (Word: `!Syntax Error`) keeps its
       saved result. Bookmark
