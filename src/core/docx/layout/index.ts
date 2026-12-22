@@ -27,6 +27,7 @@ export { placeParagraph, type ParagraphPlacement } from './flow-paragraph';
 export { placeTable } from './flow-table';
 export { layoutSections } from './page-flow';
 export { adaptDocumentModel } from './adapter';
+export { sourceLengthOf } from './paragraph-tokens';
 export {
 	importedContentPlaces,
 	isImportedName,

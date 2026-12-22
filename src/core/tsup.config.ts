@@ -345,6 +345,8 @@ const shared = {
 		'y-protocols',
 		'lib0',
 		'ooxml-core/math',
+		// The accessibility checker reads text colours as laid out (`docx/accessibility.ts`).
+		'ooxml-core/docx/layout',
 		// The docx entry loads mail merge by name on first use (`docx/merge-fields-loader.ts`).
 		'ooxml-core/docx/mail-merge',
 		// And content control templating (`docx/content-controls-loader.ts`).

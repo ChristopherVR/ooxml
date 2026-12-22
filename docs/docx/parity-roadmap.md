@@ -172,8 +172,8 @@ detail and limits of each feature already built.
    Layout and PDF, and more coverage of page-anchored objects remain open.
    Other remaining work includes recalculating IF, `=`, DOCPROPERTY and INCLUDE fields,
    and Find & Replace in comments, text boxes inside stories and the host Find dialog. Review >
-   Check Accessibility reports the published Word rules for the body; headers, footers, notes and
-   text boxes are not inspected. Unsupported imported content must
+   Check Accessibility reports the published Word rules for the body, headers, footers, notes and
+   text boxes. Unsupported imported content must
    remain visible or explicitly identified and preserved.
 5. **Production review and integration.** Add proofing services, compare/protection
    and application persistence as explicit contracts. Complete cross-browser,

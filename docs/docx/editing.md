@@ -62,16 +62,26 @@ still apply when exporting edits around unsupported source content.
 
 ## Check accessibility
 
-**Review > Check Accessibility** opens the Accessibility pane. It checks the document's body
-against the rules Microsoft publishes for Word: objects without alternative text, tables without a
+**Review > Check Accessibility** opens the Accessibility pane. It checks the body,
+headers, footers, footnotes, endnotes and text boxes against the rules Microsoft publishes for
+Word: objects without alternative text or with a file name for one, tables without a
 header row and content controls without a title are errors; tables with merged, split or nested
 cells and text that is hard to read on its background (below 4.5:1) are warnings; a document
-without heading styles gets a tip. Choose a finding to go to it. A button beside it opens Alt Text
+without heading styles or a table of contents gets a tip. Choose a finding to go to it. A button beside it opens Alt Text
 or the control's properties, turns on the table's header row or gives the text a readable color.
-The pane checks again as you edit.
+The pane checks again as you edit, after a longer pause in a document that takes long to check.
+A finding outside the body names its place; choosing it opens the header, footer or note in Draft
+view, or selects the text box.
 
-Objects marked as decorative are skipped. Headers, footers, notes and the text inside text boxes
-are not checked, and the pane has no fix for charts, SmartArt and table structure. Hosts can call
+**Alt Text** (Layout, Picture Format, Shape Format and the right-click menu) describes pictures,
+shapes, charts, SmartArt and ink. Its **Mark as decorative** tells screen readers to skip the object, and
+the checker skips it too; the description is kept in the file. Objects saved in the older VML form
+have no place for the mark.
+
+Comments are not checked, nor is the contrast of text over a picture, a gradient or a shape without
+its own fill. Findings inside a text box and table structure have no fix in the pane, nor do tables
+outside the body. The published rule on restricted access is about rights-managed files, which are
+encrypted and cannot be opened here. Hosts can call
 `checkDocumentAccessibility(model)` from `ooxml-core/docx` for the same report, and hide the
 command with the `check-accessibility` action id.
 

@@ -31,12 +31,28 @@ it('selects the object a finding counts to', () => {
 	expect((selection as NodeSelection).node.attrs.drawingName).toBe('Two');
 });
 
-it('selects the text a finding quotes, past the objects before it', () => {
-	const text = { kind: 'text', paragraphId: 'b', color: '#cccccc', background: '#ffffff' } as const;
-	const selection = accessibilitySelection(doc, issue({ ...text, text: 'pale' }))!;
-	expect(doc.textBetween(selection.from, selection.to)).toBe('pale');
-	const whole = accessibilitySelection(doc, issue({ ...text, text: 'GONE' }))!;
-	expect(doc.textBetween(whole.from, whole.to)).toBe('pale text');
+it('selects the box a finding inside a text box names', () => {
+	const selection = accessibilitySelection(
+		doc,
+		issue({ kind: 'textBox', paragraphId: 'b', index: 0 }),
+	);
+	expect((selection as NodeSelection).node.attrs.drawingName).toBe('One');
+});
+
+it('selects the text a finding places, not the same words before it', () => {
+	const colors = { color: '#cccccc', background: '#ffffff' };
+	const same = schema.node('doc', null, [
+		paragraph('b', schema.node('image'), schema.text('pale then pale')),
+	]);
+	const at = (offset: number, length: number) =>
+		accessibilitySelection(
+			same,
+			issue({ kind: 'text', paragraphId: 'b', text: 'pale', offset, length, ...colors }),
+		)!;
+	expect([at(11, 4).from, at(11, 4).to]).toEqual([12, 16]);
+	expect(same.textBetween(12, 16)).toBe('pale');
+	// A place past the end, in a document edited since, stays inside the paragraph.
+	expect(at(40, 4).to).toBe(16);
 });
 
 it('selects nothing for a place the document no longer has', () => {

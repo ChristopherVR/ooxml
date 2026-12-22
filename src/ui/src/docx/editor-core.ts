@@ -490,6 +490,9 @@ export class EditorCore {
 				this.inserts.smartArt.dialog.element,
 				this.inserts.smartArt.pane,
 				...this.formatDialogs.elements,
+				// The Accessibility and Selection panes and the drawing dialogs work on an open story.
+				...(this.element.shadowRoot?.querySelectorAll('.dve-selection-pane, .dve-arrange-dialog') ??
+					[]),
 			],
 		});
 		this.pages = new PageController({

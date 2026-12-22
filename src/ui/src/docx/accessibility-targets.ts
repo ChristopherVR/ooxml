@@ -25,7 +25,7 @@ export function accessibilitySelection(
 	if (!place) return undefined;
 	const { node, pos } = place;
 	const start = pos + 1;
-	if (location.kind === 'drawing') {
+	if (location.kind === 'drawing' || location.kind === 'textBox') {
 		let index = 0;
 		let at: number | undefined;
 		node.descendants((child, offset) => {
@@ -40,13 +40,9 @@ export function accessibilitySelection(
 		return TextSelection.near(doc.resolve(span ? Math.min(span.from + 1, span.to) : start));
 	}
 	if (location.kind === 'text') {
-		// Inline objects take one position each, as the stand-in character does.
-		const offset = node
-			.textBetween(0, node.content.size, undefined, '\ufffc')
-			.indexOf(location.text);
-		if (offset >= 0)
-			return TextSelection.create(doc, start + offset, start + offset + location.text.length);
-		return TextSelection.create(doc, start, start + node.content.size);
+		const from = Math.min(location.offset, node.content.size);
+		const to = Math.min(from + location.length, node.content.size);
+		return TextSelection.create(doc, start + from, start + to);
 	}
 	return TextSelection.near(doc.resolve(start));
 }

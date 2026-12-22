@@ -2758,11 +2758,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       under a chosen name, and the dialog counts the places both copies changed
       (`docx/compare/combine/combine.test.ts`, `e2e/docx/compare-documents.spec.ts`, neither run
       yet). Its placement is not measured against Word's Combine. Review >
-      Check Accessibility lists the published Word rules' findings in the body (alt text, table
-      header rows, control titles, table structure, contrast, headings) with go-to and fixes
-      (`docx/accessibility-check.test.ts`, `e2e/docx/accessibility-pane.spec.ts`, not run yet);
-      headers, footers, notes and text boxes are not checked, charts and SmartArt have no Alt
-      Text command, and Mark as decorative is read but cannot be set. Compare's character mode can split replacements more finely than Word. For
+      Check Accessibility lists the published Word rules' findings in the body, headers, footers,
+      notes and text boxes (alt text, table header rows, control titles, table structure, contrast,
+      headings) with go-to and fixes, and Alt Text describes charts and SmartArt and marks an object
+      as decorative (`docx/accessibility-check.test.ts`, `src/ui/src/docx/alt-text-dialog.test.ts`,
+      `e2e/docx/accessibility-pane.spec.ts`, not run yet). Open: findings inside text boxes have no
+      fix, text over pictures, gradients and theme-styled shapes is not checked for contrast, and
+      Combine leaves text inserted into a passage the other reviewer moved at its old place and
+      shows a table twice when one copy has another column. Compare's character mode can split replacements more finely than Word. For
       `dawn` to `dusk` it shows `awn` and `usk` whereas Word 16.0.20625 marked both whole words,
       while it marked single characters in `colour`/`color`, `harbour`/`harbor` and `grey`/`gray`:
       four pairs do not settle where Word switches.

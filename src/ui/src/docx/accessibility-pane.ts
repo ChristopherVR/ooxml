@@ -1,7 +1,8 @@
 // Review > Check Accessibility: the Accessibility pane. It lists the document's findings in Word's
 // three sections (errors, warnings, tips), goes to each and offers the fix where the editor has
 // one. The scan is the core's `checkDocumentAccessibility`; this file words and wires it.
-import { NodeSelection } from 'prosemirror-state';
+import { NodeSelection, type Selection } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import { readableTextColor } from 'ooxml-core/color';
 import {
 	checkDocumentAccessibility,
@@ -9,12 +10,12 @@ import {
 	type AccessibilityRule,
 	type AccessibilitySeverity,
 } from 'ooxml-core/docx';
-import { loadWordTableTools } from 'ooxml-core/docx/ui';
+import { findStories, findStoryKey, loadWordTableTools } from 'ooxml-core/docx/ui';
 import { selectionPaneFrame } from '../chrome/selection-pane';
 import { accessibilitySelection } from './accessibility-targets';
 import { runArrange } from './arrange-controller';
 import { revealDrawing } from './arrange-pane';
-import { drawingPositions, isArrangeDrawing, selectDrawing } from './arrange-selection';
+import { describedDrawing, isArrangeDrawing, selectDrawing } from './arrange-selection';
 import { currentModel } from './current-model';
 import type { EditorCore } from './editor-core';
 import { focusView } from './focus-view';
@@ -32,6 +33,7 @@ const SECTIONS: readonly [AccessibilitySeverity, AccessibilityText][] = [
 
 const MESSAGES: Readonly<Record<AccessibilityRule, AccessibilityText>> = {
 	'missing-alt-text': 'Missing alt text: {name}',
+	'file-name-alt-text': 'Alt text is a file name: {name}',
 	'no-header-row': 'No header row specified: {name}',
 	'untitled-content-control': 'Content control without a title: {name}',
 	'complex-table': 'Merged, split or nested table cells: {name}',
@@ -49,35 +51,64 @@ const NAMELESS: Partial<Record<AccessibilityRule, AccessibilityText>> = {
 
 const FIXES: Partial<Record<AccessibilityRule, AccessibilityText>> = {
 	'missing-alt-text': 'Add Alt Text',
+	'file-name-alt-text': 'Edit Alt Text',
 	'no-header-row': 'Turn On Header Row',
 	'untitled-content-control': 'Add Title',
 	'low-contrast': 'Use Readable Text Color',
 };
 
-/** Shows the finding's place in the body and selects it; false when it is gone. */
-function goTo(core: EditorCore, issue: AccessibilityIssue): boolean {
-	if (core.parts.activeView()) core.parts.closeOpenStory(false);
-	const { view } = core;
-	const selection = view && accessibilitySelection(view.state.doc, issue);
-	if (!view || !selection) return false;
+/** What a finding inside a header, footer, note or text box says about its place. */
+function placeName({ location }: AccessibilityIssue): AccessibilityText | undefined {
+	const kind = location.story?.split(':')[0];
+	if (kind === 'header') return 'Header';
+	if (kind === 'footer') return 'Footer';
+	if (kind === 'footnote') return 'Footnote';
+	if (kind === 'endnote') return 'Endnote';
+	return location.kind === 'textBox' ? 'Text box' : undefined;
+}
+
+/** Whether the finding's place takes changes: headers, footers and notes can be locked alone. */
+const canFix = (core: EditorCore, { location }: AccessibilityIssue) =>
+	location.story ? core.host.canEditOutsideBody() : core.canEditBody();
+
+/**
+ * The editor of the finding's story. A header, footer or note opens in place on the continuous
+ * surface, as a Find match does; where it cannot be edited it is only shown.
+ */
+function storyView(core: EditorCore, { location }: AccessibilityIssue): EditorView | undefined {
+	const { parts, shell } = core;
+	const { story: key } = location;
+	if (!key) {
+		if (parts.activeView()) parts.closeOpenStory(false);
+		return core.view;
+	}
+	if (parts.activeStoryKey() === key) return parts.activeView();
+	const story = findStories(core.model).find((item) => findStoryKey(item) === key);
+	if (!story) return undefined;
+	if (core.pages.viewMode === 'print') core.pages.setViewMode('draft');
+	return parts.openStory(story, shell.canvas, shell.paper);
+}
+
+/** Shows the finding's place and selects it; undefined when it is gone or cannot be selected. */
+function goTo(core: EditorCore, issue: AccessibilityIssue): EditorView | undefined {
+	const view = storyView(core, issue);
+	const selection: Selection | undefined = view && accessibilitySelection(view.state.doc, issue);
+	if (!view || !selection) return undefined;
 	if (selection instanceof NodeSelection) {
 		if (isArrangeDrawing(selection.node)) selectDrawing(view, selection.from, false);
 		else view.dispatch(view.state.tr.setSelection(selection));
 		revealDrawing(core, view, selection.from);
 	} else view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
-	return true;
+	return view;
 }
 
 /** Runs the finding's fix; resolves to the reason it cannot run here, if any. */
 async function fix(core: EditorCore, issue: AccessibilityIssue, opener: HTMLElement) {
-	if (!goTo(core, issue)) return undefined;
-	const { view } = core;
+	const view = canFix(core, issue) && goTo(core, issue);
+	if (!view) return undefined;
 	const { location } = issue;
-	if (!view || !core.canEditBody()) return undefined;
-	if (location.kind === 'drawing') {
-		// The Alt Text dialog works on the drawings the Arrange commands do.
-		if (drawingPositions(view.state).length) runArrange(core, view, { key: 'alt', value: '' });
-	} else if (location.kind === 'control') core.formatDialogs.open('contentControl', opener);
+	if (location.kind === 'drawing') runArrange(core, view, { key: 'alt', value: '' });
+	else if (location.kind === 'control') core.formatDialogs.open('contentControl', opener);
 	else if (location.kind === 'text') {
 		if (!view.state.selection.empty)
 			applyFontFormat(view, { color: readableTextColor(location.background) });
@@ -89,23 +120,32 @@ async function fix(core: EditorCore, issue: AccessibilityIssue, opener: HTMLElem
 			import('./table-tab-actions'),
 			loadWordTableTools(),
 		]);
-		if (view === core.view && view.state.selection === selection)
+		if (view === core.targetView() && view.state.selection === selection)
 			runTableTabAction(core, { type: 'tableTab', key: 'look', flag: 'firstRow' }, tools, opener);
 	}
 	return undefined;
 }
 
-/** Whether the pane offers the fix: charts and SmartArt take alt text nowhere in the editor yet. */
+/**
+ * The fix the pane offers: none inside a text box, whose content is not edited in place, none for
+ * a table outside the body and none for an object that takes no alternative text.
+ */
 function fixLabel(core: EditorCore, issue: AccessibilityIssue): AccessibilityText | undefined {
-	if (issue.rule === 'missing-alt-text') {
-		const selection = core.view && accessibilitySelection(core.view.state.doc, issue);
-		if (!(selection instanceof NodeSelection) || !isArrangeDrawing(selection.node))
-			return undefined;
-		const { vmlFloat, vmlPicture } = selection.node.attrs;
-		if (vmlFloat && !vmlPicture) return undefined;
+	const { location } = issue;
+	if (location.kind === 'textBox') return undefined;
+	// The Table Design options work on the body's tables only.
+	if (location.kind === 'table' && location.story) return undefined;
+	if (location.kind === 'drawing' && !location.story && core.view) {
+		const { state } = core.view;
+		const selection = accessibilitySelection(state.doc, issue);
+		if (!selection || !describedDrawing(selection)) return undefined;
 	}
 	return FIXES[issue.rule];
 }
+
+/** The pause in typing a scan waits for, in milliseconds: ten times what the last scan took. */
+const MIN_PAUSE = 400;
+const MAX_PAUSE = 10_000;
 
 const panes = new WeakMap<EditorCore, (opener?: HTMLElement) => void>();
 
@@ -135,6 +175,9 @@ export function toggleAccessibilityPane(core: EditorCore, trigger?: HTMLElement)
 	dock.append(element);
 
 	let scanned: unknown;
+	let scannedModel: unknown;
+	/** How long the last scan took, which spaces the next ones out. */
+	let spent = 0;
 	let signature = '';
 	let refusal = '';
 	let pending: ReturnType<typeof setTimeout> | undefined;
@@ -144,9 +187,11 @@ export function toggleAccessibilityPane(core: EditorCore, trigger?: HTMLElement)
 		const { locale } = core;
 		const row = doc.createElement('li');
 		const nameless = NAMELESS[issue.rule];
-		const words = accessibilityText(locale, MESSAGES[issue.rule], {
+		const place = placeName(issue);
+		const message = accessibilityText(locale, MESSAGES[issue.rule], {
 			name: issue.subject || (nameless ? accessibilityText(locale, nameless) : ''),
 		});
+		const words = place ? `${message} (${accessibilityText(locale, place)})` : message;
 		if (issue.location.kind === 'document') {
 			const note = doc.createElement('p');
 			note.textContent = words;
@@ -169,7 +214,7 @@ export function toggleAccessibilityPane(core: EditorCore, trigger?: HTMLElement)
 			apply.dataset.fix = String(index);
 			apply.textContent = accessibilityText(locale, label);
 			apply.setAttribute('aria-label', `${apply.textContent}: ${words}`);
-			apply.disabled = !core.canEditBody();
+			apply.disabled = !canFix(core, issue);
 			apply.addEventListener('click', () => {
 				fix(core, issue, apply)
 					.then((reason) => {
@@ -186,7 +231,13 @@ export function toggleAccessibilityPane(core: EditorCore, trigger?: HTMLElement)
 	function render(): void {
 		if (element.hidden || !report) return;
 		const { locale } = core;
-		const next = JSON.stringify([locale, report, refusal, core.canEditBody()]);
+		const next = JSON.stringify([
+			locale,
+			report,
+			refusal,
+			core.canEditBody(),
+			core.host.canEditOutsideBody(),
+		]);
 		if (next === signature) return;
 		signature = next;
 		const title = translate(locale, 'Accessibility');
@@ -198,13 +249,11 @@ export function toggleAccessibilityPane(core: EditorCore, trigger?: HTMLElement)
 			refusal ||
 			accessibilityText(
 				locale,
-				issues.length
-					? 'Inspection Results'
-					: 'No accessibility issues found in the document body.',
+				issues.length ? 'Inspection Results' : 'No accessibility issues found.',
 			);
 		scope.textContent = accessibilityText(
 			locale,
-			'Headers, footers, notes and text boxes are not checked.',
+			'Comments are not checked. Text over a picture, a gradient or a shape without its own fill is not checked for contrast.',
 		);
 		const active = core.element.shadowRoot?.activeElement;
 		const focused = active instanceof HTMLElement && results.contains(active) ? active.dataset : {};
@@ -248,22 +297,29 @@ export function toggleAccessibilityPane(core: EditorCore, trigger?: HTMLElement)
 		const { view } = core;
 		if (!view) return;
 		const { doc: live } = view.state;
-		if (live !== scanned) {
-			const next = await checkDocumentAccessibility(currentModel(core));
-			if (core.view !== view || view.state.doc !== live) return schedule();
+		if (live !== scanned || core.model !== scannedModel) {
+			const started = performance.now();
+			const model = currentModel(core);
+			const next = await checkDocumentAccessibility(model);
+			// The first scan's time includes loading the rules; the next one corrects it.
+			spent = performance.now() - started;
+			if (core.view !== view || view.state.doc !== live || core.model !== model) return schedule();
 			scanned = live;
+			scannedModel = model;
 			report = next;
 		}
 		render();
 	}
 	const run = () => void scan().catch((error: unknown) => core.host.reportError(error));
+	/** Checks again once typing pauses, for longer in a document that takes long to check. */
 	function schedule(): void {
 		clearTimeout(pending);
-		pending = setTimeout(run, 400);
+		pending = setTimeout(run, Math.min(MAX_PAUSE, Math.max(MIN_PAUSE, spent * 10)));
 	}
 	core.element.addEventListener('editor-state-change', () => {
 		if (element.hidden || !element.isConnected) return;
-		if (core.view?.state.doc !== scanned) refusal = '';
+		if (core.view?.state.doc === scanned && core.model === scannedModel) return render();
+		refusal = '';
 		schedule();
 	});
 	const toggle = (next?: HTMLElement) => {

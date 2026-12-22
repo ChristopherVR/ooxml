@@ -562,8 +562,21 @@ export class PartsController {
 		canvas?: HTMLElement,
 		paper?: HTMLElement,
 	): void {
+		const active = this.openStory(story, canvas, paper);
+		if (!active) return;
+		const size = active.state.doc.content.size;
+		const selection = TextSelection.create(
+			active.state.doc,
+			Math.min(from, size),
+			Math.min(to, size),
+		);
+		active.dispatch(active.state.tr.setSelection(selection).scrollIntoView());
+	}
+
+	/** Shows a header, footer or note and opens its editor, which is returned when editing is allowed. */
+	openStory(story: FindStory, canvas?: HTMLElement, paper?: HTMLElement): EditorView | undefined {
 		const view = this.host.view();
-		if (!view) return;
+		if (!view) return undefined;
 		this.closeActive?.();
 		let target: HTMLElement | null | undefined;
 		if (story.kind === 'header' || story.kind === 'footer') {
@@ -580,14 +593,6 @@ export class PartsController {
 			].find((item) => item.dataset.docxNoteId === story.id);
 		target?.scrollIntoView?.({ block: 'center' });
 		target?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-		const active = this.active;
-		if (!active) return;
-		const size = active.state.doc.content.size;
-		const selection = TextSelection.create(
-			active.state.doc,
-			Math.min(from, size),
-			Math.min(to, size),
-		);
-		active.dispatch(active.state.tr.setSelection(selection).scrollIntoView());
+		return this.active;
 	}
 }

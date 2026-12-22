@@ -9,17 +9,35 @@ const text = {
 		'Resultados de la inspección',
 		'检查结果',
 	],
-	'No accessibility issues found in the document body.': [
-		'Aucun problème d’accessibilité détecté dans le corps du document.',
-		'Keine Probleme mit der Barrierefreiheit im Haupttext gefunden.',
-		'No se encontraron problemas de accesibilidad en el cuerpo del documento.',
-		'未在文档正文中发现辅助功能问题。',
+	'No accessibility issues found.': [
+		'Aucun problème d’accessibilité détecté.',
+		'Keine Probleme mit der Barrierefreiheit gefunden.',
+		'No se encontraron problemas de accesibilidad.',
+		'未发现辅助功能问题。',
 	],
-	'Headers, footers, notes and text boxes are not checked.': [
-		'Les en-têtes, pieds de page, notes et zones de texte ne sont pas vérifiés.',
-		'Kopf- und Fußzeilen, Fuß- und Endnoten sowie Textfelder werden nicht geprüft.',
-		'No se comprueban los encabezados, pies de página, notas ni cuadros de texto.',
-		'不检查页眉、页脚、脚注、尾注和文本框。',
+	'Comments are not checked. Text over a picture, a gradient or a shape without its own fill is not checked for contrast.':
+		[
+			'Les commentaires ne sont pas vérifiés. Le contraste n’est pas vérifié pour le texte placé sur une image, un dégradé ou une forme sans remplissage propre.',
+			'Kommentare werden nicht geprüft. Bei Text über einem Bild, einem Farbverlauf oder einer Form ohne eigene Füllung wird der Kontrast nicht geprüft.',
+			'No se comprueban los comentarios. No se comprueba el contraste del texto sobre una imagen, un degradado o una forma sin relleno propio.',
+			'不检查批注。对于位于图片、渐变或没有自身填充的形状上的文本，不检查对比度。',
+		],
+	Header: ['En-tête', 'Kopfzeile', 'Encabezado', '页眉'],
+	Footer: ['Pied de page', 'Fußzeile', 'Pie de página', '页脚'],
+	Footnote: ['Note de bas de page', 'Fußnote', 'Nota al pie', '脚注'],
+	Endnote: ['Note de fin', 'Endnote', 'Nota al final', '尾注'],
+	'Text box': ['Zone de texte', 'Textfeld', 'Cuadro de texto', '文本框'],
+	'Alt text is a file name: {name}': [
+		'Le texte de remplacement est un nom de fichier : {name}',
+		'Alternativtext ist ein Dateiname: {name}',
+		'El texto alternativo es un nombre de archivo: {name}',
+		'替换文字是文件名：{name}',
+	],
+	'Edit Alt Text': [
+		'Modifier le texte de remplacement',
+		'Alternativtext bearbeiten',
+		'Editar texto alternativo',
+		'编辑替换文字',
 	],
 	'Errors ({count})': [
 		'Erreurs ({count})',
