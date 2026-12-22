@@ -3,6 +3,7 @@
  * command makes with them (Borders, Draw Table, Eraser).
  */
 import type { PptxTableCellStyle } from '../../core/types';
+import { CELL_LINE_KEYS } from '../../core/utils/table-cell-lines';
 
 export type TableEdgeSide = 'Top' | 'Bottom' | 'Left' | 'Right';
 
@@ -16,34 +17,11 @@ export interface TableEdgeLine {
 export const NO_TABLE_EDGE: TableEdgeLine = { width: 0, color: 'transparent', dash: 'solid' };
 
 const EDGE_KEYS = {
-	Top: {
-		width: 'borderTopWidth',
-		color: 'borderTopColor',
-		dash: 'borderTopDash',
-		segments: 'borderTopDashSegments',
-	},
-	Bottom: {
-		width: 'borderBottomWidth',
-		color: 'borderBottomColor',
-		dash: 'borderBottomDash',
-		segments: 'borderBottomDashSegments',
-	},
-	Left: {
-		width: 'borderLeftWidth',
-		color: 'borderLeftColor',
-		dash: 'borderLeftDash',
-		segments: 'borderLeftDashSegments',
-	},
-	Right: {
-		width: 'borderRightWidth',
-		color: 'borderRightColor',
-		dash: 'borderRightDash',
-		segments: 'borderRightDashSegments',
-	},
-} as const satisfies Record<
-	TableEdgeSide,
-	Record<'width' | 'color' | 'dash' | 'segments', keyof PptxTableCellStyle>
->;
+	Top: CELL_LINE_KEYS.top,
+	Bottom: CELL_LINE_KEYS.bottom,
+	Left: CELL_LINE_KEYS.left,
+	Right: CELL_LINE_KEYS.right,
+} as const satisfies Record<TableEdgeSide, unknown>;
 
 /** `style` with `line` on one edge. */
 export function withTableEdge(
@@ -72,6 +50,6 @@ export function tableEdgeDrawn(
 }
 
 export const TABLE_DIAGONAL_KEYS = {
-	Down: { width: 'borderDiagDownWidth', color: 'borderDiagDownColor' },
-	Up: { width: 'borderDiagUpWidth', color: 'borderDiagUpColor' },
-} as const satisfies Record<'Down' | 'Up', Record<'width' | 'color', keyof PptxTableCellStyle>>;
+	Down: CELL_LINE_KEYS.diagonalDown,
+	Up: CELL_LINE_KEYS.diagonalUp,
+} as const;
