@@ -10,8 +10,9 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
 import { shapeTreeIds } from '../../core/services/animation-raw-timing-prune';
+import { captureNativeAnimationTemplate } from '../../core/services/animation-paint-template';
 import { PptxHandler } from '../../index';
-import type { PptxElement, TablePptxElement } from '../../index';
+import type { PptxElement, PptxSlide, TablePptxElement } from '../../index';
 
 const fixture = fileURLToPath(
 	new URL('../fixtures/e2e/accessibility-images.pptx', import.meta.url),
@@ -137,6 +138,21 @@ describe('timing of a deck animated in PowerPoint', () => {
 		expect(xml).not.toMatch(/bmkTgt|interactiveSeq/u);
 		expect(timing.match(/presetClass="entr"/gu)).toHaveLength(2);
 		expect(warnings()).toContain('SAVE_ANIMATION_TRIGGER_REMOVED');
+	});
+
+	it('gives the slide painted effects with the tree as it was before pruning', async () => {
+		const { slide, named, save } = await open();
+		const template = captureNativeAnimationTemplate(
+			slide.rawTiming!,
+			slide.nativeAnimations![0]!.nodeId!,
+		)!;
+		slide.animations = [
+			{ elementId: named('Other').id, entrance: 'appear', nativePaintTemplate: template },
+		] as PptxSlide['animations'];
+		await save(slide.elements.filter((element) => element !== named('Text')));
+		expect(slide.animations![0]!.nativePaintTemplate).toBeUndefined();
+		// What a click on "Text" starts is still there for an undo of the deletion.
+		expect(JSON.stringify(slide.rawTiming)).toContain('"@_spid":"4"');
 	});
 
 	it('makes a main sequence for an effect that only a deleted shape started', async () => {

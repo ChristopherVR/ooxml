@@ -640,6 +640,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				slideId: slide.id,
 			});
 		}
+		if (timingToWrite && slide.animations?.some((animation) => animation.nativePaintTemplate)) {
+			// The tree owns the painted behaviours and their new ids from here on. The slide gets it
+			// whole: only the file leaves out what the deleted shapes had.
+			slide.rawTiming = timingToWrite;
+			for (const animation of slide.animations) delete animation.nativePaintTemplate;
+		}
 		if (prunedTiming !== timingToWrite) {
 			reconcileSlideTiming({
 				slideNode,
@@ -649,7 +655,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			});
 			// The slide keeps the tree it has: in a room the next edit would share the pruned one, and
 			// the effects would be gone when somebody undoes the deletion.
-			timingToWrite = prunedTiming;
 		}
 
 		// Validate and deduplicate shape IDs to prevent MS Office corruption. The
@@ -713,11 +718,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				}),
 			),
 		);
-		if (timingToWrite && slide.animations?.some((animation) => animation.nativePaintTemplate)) {
-			// The written tree now owns the painted behaviours and their new IDs.
-			slide.rawTiming = timingToWrite;
-			for (const animation of slide.animations) delete animation.nativePaintTemplate;
-		}
 		// The archive now holds THIS model. Fingerprinting here rather than at
 		// the end of `save()` keeps the baseline pinned to the state that
 		// actually produced the bytes: anything mutated afterwards is a genuine
