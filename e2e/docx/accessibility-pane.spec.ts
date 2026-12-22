@@ -22,6 +22,44 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await editor.getByRole('tab', { name: 'Home', exact: true }).click();
 		await editor.locator('.style-tile[data-style-id="Heading1"]').click();
 		await expect(pane.getByRole('status')).toContainText('No accessibility issues found');
+		// A finding in a header names its place and opens the header's editor.
+		await editor.evaluate((element) => {
+			const host = element as HTMLElement & {
+				documentModel: Record<string, unknown> & { blocks: { id: string }[] };
+			};
+			const { blocks } = host.documentModel;
+			host.documentModel = {
+				...host.documentModel,
+				sections: [
+					{
+						type: 'nextPage',
+						orientation: 'portrait',
+						pageWidthTwips: 12240,
+						pageHeightTwips: 15840,
+						marginTopTwips: 1440,
+						marginLeftTwips: 1440,
+						marginRightTwips: 1440,
+						marginBottomTwips: 1440,
+						columns: { count: 1, equalWidth: true },
+						endsAtBlockId: blocks.at(-1)!.id,
+						headers: {
+							default: {
+								partName: 'word/header1.xml',
+								blocks: [
+									{
+										type: 'paragraph',
+										id: 'h1',
+										runs: [{ text: 'Faint words', color: '#dddddd' }],
+									},
+								],
+							},
+						},
+					},
+				],
+			};
+		});
+		const finding = pane.locator('[data-severity="warning"]').first();
+		await expect(finding).toContainText('Header');
 		await pane.getByRole('button', { name: 'Close' }).press('Escape');
 		await expect(pane).toBeHidden();
 	});
