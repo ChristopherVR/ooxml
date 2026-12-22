@@ -1,0 +1,112 @@
+:host {
+	display: block;
+	font-size: var(--office-font-size-sm);
+}
+.note {
+	margin: 0 0 var(--office-space-2);
+	color: var(--office-muted-foreground);
+}
+.message:empty {
+	display: none;
+}
+.message {
+	margin: 0 0 var(--office-space-2);
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--office-space-2);
+	margin-bottom: var(--office-space-2);
+}
+button,
+select,
+input[type='text'] {
+	min-height: var(--office-control-height);
+	padding: 0 var(--office-space-2);
+	border: var(--office-border-width) solid var(--office-control-border);
+	border-radius: var(--office-radius);
+	background: var(--office-background);
+	color: inherit;
+	font: inherit;
+}
+button {
+	cursor: pointer;
+}
+button:hover:not(:disabled) {
+	background: var(--office-selected);
+}
+button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+button.small {
+	min-width: var(--office-control-height);
+	padding: 0 var(--office-space-1);
+	border-color: transparent;
+	background: transparent;
+	color: var(--office-muted-foreground);
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+	outline: var(--office-focus-width) solid var(--office-ring);
+	outline-offset: calc(-1 * var(--office-focus-width));
+}
+section {
+	margin: 0 0 var(--office-space-4);
+}
+h3 {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--office-space-1);
+	margin: 0 0 var(--office-space-1);
+	padding-bottom: var(--office-space-0);
+	border-bottom: var(--office-border-width) solid var(--office-border);
+	font-size: var(--office-font-size-sm);
+	font-weight: 600;
+}
+h3 .note {
+	margin: 0;
+	font-weight: 400;
+}
+.new-group {
+	margin-inline-start: auto;
+	font-weight: 400;
+}
+fieldset {
+	min-width: 0;
+	margin: 0 0 var(--office-space-2);
+	padding: var(--office-space-1) var(--office-space-2-5) var(--office-space-2);
+	border: var(--office-border-width) solid var(--office-border);
+	border-radius: var(--office-radius);
+}
+legend {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--office-space-1);
+	padding: 0 var(--office-space-1);
+}
+.commands {
+	columns: 2 240px;
+	column-gap: var(--office-space-4);
+}
+.command {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	break-inside: avoid;
+}
+.row {
+	display: inline-flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--office-space-1);
+	min-height: var(--office-control-height);
+}
+@media (forced-colors: active) {
+	button.small {
+		border-color: ButtonText;
+	}
+}

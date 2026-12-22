@@ -3603,6 +3603,46 @@
 		},
 		{
 			"kind": "javascript-module",
+			"path": "proofing/proofing-dialog.ts",
+			"declarations": [
+				{
+					"kind": "class",
+					"name": "OfficeUiProofingDialog",
+					"tagName": "office-ui-proofing-dialog",
+					"customElement": true,
+					"description": "`<office-ui-proofing-dialog>`: Spelling, Thesaurus, Translate or the user's dictionary, through the services the host supplied (`customization.proofing`). `page` is the command to show and `locale` the language of the dialog. It removes itself when it closes.",
+					"attributes": [
+						{
+							"name": "locale"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "locale",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "page"
+						}
+					]
+				}
+			],
+			"exports": [
+				{
+					"kind": "custom-element-definition",
+					"name": "office-ui-proofing-dialog",
+					"declaration": {
+						"name": "OfficeUiProofingDialog"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
 			"path": "form/radio.ts",
 			"declarations": [
 				{
@@ -4009,6 +4049,87 @@
 					"name": "office-ui-ribbon-actions",
 					"declaration": {
 						"name": "OfficeUiRibbonActions"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "ribbon/customize/customizer.ts",
+			"declarations": [
+				{
+					"kind": "class",
+					"name": "OfficeUiRibbonCustomizer",
+					"tagName": "office-ui-ribbon-customizer",
+					"customElement": true,
+					"description": "`<office-ui-ribbon-customizer>`: the Customize Ribbon page of a product's Options dialog. Lists the tabs, groups and commands of `catalog` under `layout`, with a checkbox to show each tab and command, buttons to move them, and the user's own tabs and groups. `tabs-only` lists tabs alone, for a product whose groups stay on their tab; `no-new-groups` keeps New Group away. `product` names the layout files it writes and reads. Every edit fires `office-ribbon-layout`.",
+					"attributes": [
+						{
+							"name": "locale"
+						},
+						{
+							"name": "no-new-groups"
+						},
+						{
+							"name": "product"
+						},
+						{
+							"name": "tabs-only"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "catalog"
+						},
+						{
+							"kind": "field",
+							"name": "layout"
+						},
+						{
+							"kind": "field",
+							"name": "locale",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "noNewGroups",
+							"type": {
+								"text": "boolean"
+							},
+							"attribute": "no-new-groups"
+						},
+						{
+							"kind": "field",
+							"name": "product",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "tabsOnly",
+							"type": {
+								"text": "boolean"
+							},
+							"attribute": "tabs-only"
+						}
+					],
+					"events": [
+						{
+							"name": "office-ribbon-layout"
+						}
+					]
+				}
+			],
+			"exports": [
+				{
+					"kind": "custom-element-definition",
+					"name": "office-ui-ribbon-customizer",
+					"declaration": {
+						"name": "OfficeUiRibbonCustomizer"
 					}
 				}
 			]

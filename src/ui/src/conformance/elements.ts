@@ -24,7 +24,13 @@ export interface DefinedElement {
 export const ENTRIES: readonly { module: string; register: readonly string[] }[] = [
 	{
 		module: 'index.ts',
-		register: ['registerOfficeUi', 'defineOfficeAddInsDialog', 'registerInkElements'],
+		register: [
+			'registerOfficeUi',
+			'defineOfficeAddInsDialog',
+			'defineOfficeRibbonCustomizer',
+			'defineOfficeProofingDialog',
+			'registerInkElements',
+		],
 	},
 	{
 		module: 'teams/index.ts',

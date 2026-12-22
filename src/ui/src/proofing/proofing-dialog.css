@@ -1,0 +1,84 @@
+:host {
+	display: contents;
+}
+/* Over the Options dialog, which opens the custom dictionary. */
+office-ui-dialog {
+	z-index: calc(var(--office-z-popover) + 200);
+}
+.fields {
+	display: flex;
+	flex-direction: column;
+	gap: var(--office-space-2);
+	min-width: min(22rem, 80vw);
+}
+label,
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--office-space-0);
+}
+.row {
+	display: flex;
+	align-items: end;
+	gap: var(--office-space-2);
+}
+.row > label {
+	flex: 1;
+}
+button,
+select,
+input,
+textarea {
+	box-sizing: border-box;
+	min-height: var(--office-control-height);
+	padding: var(--office-space-0) var(--office-space-2);
+	border: var(--office-border-width) solid var(--office-control-border);
+	border-radius: var(--office-radius);
+	background: var(--office-background);
+	color: inherit;
+	font: inherit;
+}
+textarea {
+	resize: vertical;
+}
+button {
+	cursor: pointer;
+}
+button:hover:not(:disabled) {
+	background: var(--office-selected);
+}
+button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+	outline: var(--office-focus-width) solid var(--office-ring);
+	outline-offset: calc(-1 * var(--office-focus-width));
+}
+ul {
+	max-height: 12rem;
+	margin: 0;
+	padding: 0;
+	overflow: auto;
+	list-style: none;
+}
+li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--office-space-2);
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: end;
+	gap: var(--office-space-2);
+}
+.status {
+	min-height: 1.4em;
+	margin: 0;
+	color: var(--office-muted-foreground);
+}

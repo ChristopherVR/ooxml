@@ -1,7 +1,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { OFFICE_UI_TAGS, defineOfficeAddInsDialog, registerOfficeUi } from './index';
+import {
+	OFFICE_UI_TAGS,
+	defineOfficeAddInsDialog,
+	defineOfficeProofingDialog,
+	defineOfficeRibbonCustomizer,
+	registerOfficeUi,
+} from './index';
 import { buildManifest, LAZY_TAGS } from './manifest';
 import { registerVbaElements } from './vba/index';
 
@@ -11,6 +17,8 @@ let manifest: ReturnType<typeof buildManifest>;
 beforeAll(async () => {
 	registerOfficeUi();
 	await defineOfficeAddInsDialog();
+	await defineOfficeProofingDialog();
+	await defineOfficeRibbonCustomizer();
 	registerVbaElements();
 	manifest = buildManifest();
 });

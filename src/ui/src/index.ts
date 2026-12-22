@@ -11,6 +11,8 @@ export * from './icons';
 export * from './embedding/index';
 export * from './ribbon/add-in-tabs';
 export { defineOfficeAddInsDialog } from './ribbon/add-in-dialog';
+export { defineOfficeRibbonCustomizer } from './ribbon/customize/define';
+export { defineOfficeProofingDialog } from './proofing/define';
 export {
 	setOfficeAddInRuntime,
 	type OfficeAddInRuntime,

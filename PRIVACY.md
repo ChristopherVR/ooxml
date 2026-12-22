@@ -51,14 +51,19 @@ Every request also sends what any browser request sends: the reader's IP address
 user agent and, for some requests, a `Referer`. That is the main privacy cost of each third-party
 destination above, even when no document content is sent.
 
-## Excel proofing providers and host links
+## Proofing providers and Excel's host links
 
-Review > Spelling, Thesaurus and Translate make no request by default and are disabled until a
-host passes providers in `customization.proofing` (`SpellingProvider`, `ThesaurusProvider`,
-`TranslationProvider`). Only after the user starts a command does the editor give the provider the
-words of the sheet (Spelling), the looked-up word (Thesaurus) or the cell text (Translate); the
-provider the host chose decides where they go. Leaving `proofing` unset turns all three off. The
-Help tab buttons (`customization.help`) and File > Account (`customization.account`) open a
+Review > Spelling, Thesaurus and Translate in Word, Excel and PowerPoint make no request by
+default. They work through providers a host passes in `customization.proofing`
+(`SpellingProvider`, `ThesaurusProvider`, `TranslationProvider`); without one Thesaurus and
+Translate are disabled, and Spelling is the browser's checker in Word and PowerPoint and disabled
+in Excel. Only after the user starts a command does the editor give the provider the words of the
+document, sheet or presentation (Spelling), the looked-up word (Thesaurus) or the selected text or
+cell text (Translate); the provider the host chose decides where they go. Words added to or taken
+from Custom Dictionary go to the same spelling provider, which keeps the list: the editors store
+none. Leaving `proofing` unset turns all of this off.
+
+In Excel, the Help tab buttons (`customization.help`) and File > Account (`customization.account`) open a
 host-given `https:` or `mailto:` link, or run a host callback, only when the user clicks; the
 profile picture is an `https:` URL the host chose and is loaded with no referrer. Without those
 options the buttons are hidden and nothing is requested. Nothing new is kept on the device.
@@ -704,9 +709,13 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
 - **Word and Excel Quick Access Toolbar:** File > Options saves the selected command IDs, order,
   position and display settings in localStorage (`ooxml.docx.quickAccessToolbar` and
   `ooxml.xlsx.quickAccessToolbar`). Reset all options restores the default toolbar.
-- **Word Customize Ribbon:** File > Options > Customize Ribbon saves the hidden command IDs and the
-  order of groups and commands in localStorage (`ooxml.docx.ribbonLayout`). Reset all
-  customizations clears it. If the host blocks localStorage, the layout lasts until the page closes.
+- **Customize Ribbon:** File > Options > Customize Ribbon keeps the user's ribbon in localStorage:
+  the order of the tabs, the names the user typed for tabs and groups, and in Word and Excel the
+  hidden command IDs, the order of groups and commands and the tabs and groups the user made. The
+  keys are `ooxml.docx.ribbonLayout`, `ooxml.xlsx.ribbonLayout` and `ooxml.visio.ribbonLayout`;
+  PowerPoint keeps it with its other options. Reset all customizations clears it. If
+  the host blocks localStorage, the layout lasts until the page closes. Export layout writes a
+  file on the device and Import layout reads one the user picks; neither is sent anywhere.
 - **Word custom labels:** Mailings > Labels > New Label saves each custom label's name and sheet
   dimensions (margins, pitches, label size, number across and down, page size) in localStorage
   (`ooxml.docx.customLabels`). Delete label removes one. No label text or recipient data is kept. If

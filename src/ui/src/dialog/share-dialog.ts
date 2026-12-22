@@ -17,7 +17,11 @@ import { initialsOf } from '../presence/presence';
 import { definer } from '../registry';
 import { defineDialog } from './dialog';
 import css from './share-dialog.css?raw';
-import { type OfficeShareDialogLabels, SHARE_DIALOG_LABELS } from './share-dialog-locales';
+import {
+	type OfficeShareDialogLabels,
+	SHARE_DIALOG_LABELS,
+	shareStatusText,
+} from './share-dialog-locales';
 
 /** `office-share-start`: the user asked to start or join; the host sets `collaboration`. */
 export type OfficeShareStartEvent = CustomEvent<{ options: CollaborationOptions }>;
@@ -170,13 +174,7 @@ export class OfficeUiShareDialog extends OfficeElement {
 	}
 
 	private status(): string {
-		const t = this.text;
-		const state = this.state ?? COLLABORATION_OFF_STATE;
-		if (state.status === 'connected') return state.synced ? t.statusConnected : t.statusJoining;
-		if (state.status === 'connecting') return t.statusConnecting;
-		if (state.status === 'disconnected') return t.statusDisconnected;
-		if (state.status === 'error') return t.statusError;
-		return t.statusOff;
+		return shareStatusText(this.state ?? COLLABORATION_OFF_STATE, this.text);
 	}
 
 	private field(label: string, key: keyof ShareFields, placeholder = '') {

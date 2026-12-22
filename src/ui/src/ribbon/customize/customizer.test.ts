@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+	defineRibbonCustomizer,
+	type OfficeUiRibbonCustomizer,
+	type RibbonLayoutChangeEvent,
+} from './customizer';
+import { customizeText } from './customize-strings';
+import { EMPTY_RIBBON_LAYOUT, type RibbonLayout } from './layout';
+import { exportRibbonLayout } from './layout-file';
+
+beforeAll(() => defineRibbonCustomizer());
+afterEach(() => document.body.replaceChildren());
+
+const catalog = ['home', 'view'].map((key) => ({
+	key,
+	label: key.toUpperCase(),
+	groups: [
+		{
+			key: `${key}:Main`,
+			label: `${key} main`,
+			commands: [{ id: `${key}-run`, label: `Run ${key}`, addable: true }],
+		},
+	],
+}));
+
+async function mount(props: Partial<OfficeUiRibbonCustomizer> = {}) {
+	const element = document.createElement('office-ui-ribbon-customizer') as OfficeUiRibbonCustomizer;
+	Object.assign(element, { catalog, ...props });
+	const seen: { layout: RibbonLayout; reset: boolean }[] = [];
+	element.addEventListener('office-ribbon-layout', (event) =>
+		seen.push((event as RibbonLayoutChangeEvent).detail),
+	);
+	document.body.append(element);
+	await element.updateComplete;
+	const root = element.shadowRoot!;
+	const press = async (label: string) => {
+		[...root.querySelectorAll<HTMLButtonElement>('button')]
+			.find(
+				(button) => (button.getAttribute('aria-label') ?? button.textContent!.trim()) === label,
+			)!
+			.click();
+		await element.updateComplete;
+	};
+	return { element, root, seen, press };
+}
+
+describe('office-ui-ribbon-customizer', () => {
+	it('moves a tab and keeps the focus on its buttons', async () => {
+		const { root, seen, press } = await mount();
+		await press('Move HOME down');
+		expect(seen.at(-1)).toMatchObject({ layout: { tabs: ['view', 'home'] }, reset: false });
+		expect(root.activeElement?.getAttribute('aria-label')).toBe('Move HOME up');
+	});
+
+	it('names a new tab at once, and Escape keeps the name it had', async () => {
+		const { element, root, seen, press } = await mount();
+		await press('New Tab');
+		const field = () => root.querySelector<HTMLInputElement>('input[type="text"]');
+		expect(root.activeElement).toBe(field());
+		field()!.value = 'Mine';
+		field()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await element.updateComplete;
+		expect(Object.values(seen.at(-1)!.layout.names)).toEqual(['Mine']);
+		const edits = seen.length;
+		await press('Rename Mine');
+		field()!.value = 'Other';
+		field()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await element.updateComplete;
+		expect(field()).toBeNull();
+		expect(seen).toHaveLength(edits);
+	});
+
+	it('imports a layout file, and says why another file changes nothing', async () => {
+		const { element, root, seen } = await mount({ product: 'excel' });
+		const choose = async (text: string) => {
+			const input = root.querySelector<HTMLInputElement>('input[type="file"]')!;
+			const file = new File([text], 'ribbon.json');
+			// jsdom has no Blob.text.
+			Object.defineProperty(file, 'text', { value: () => Promise.resolve(text) });
+			Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+			input.dispatchEvent(new Event('change'));
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			await element.updateComplete;
+			return root.querySelector('[role="status"]')!.textContent;
+		};
+		const layout = { ...EMPTY_RIBBON_LAYOUT, tabs: ['view', 'home'] };
+		expect(await choose(exportRibbonLayout('word', layout))).toContain('another app');
+		expect(await choose('<html>')).toContain('not a ribbon layout');
+		expect(seen).toEqual([]);
+		expect(await choose(exportRibbonLayout('excel', layout))).toContain('imported');
+		expect(seen.at(-1)!.layout).toEqual(layout);
+	});
+
+	it('lists tabs alone with tabs-only, and marks Reset', async () => {
+		const { root, seen, press } = await mount({ tabsOnly: true });
+		expect(root.querySelector('fieldset')).toBeNull();
+		expect(root.textContent).not.toContain('New Tab');
+		await press('Reset all customizations');
+		expect(seen.at(-1)).toEqual({ layout: EMPTY_RIBBON_LAYOUT, reset: true });
+	});
+
+	it.each(['fr', 'de', 'es', 'zh-CN', 'ja', 'ko'])('speaks %s', (locale) => {
+		expect(customizeText(locale)('Reset all customizations')).not.toBe('Reset all customizations');
+		expect(customizeText(locale)('Move {name} up', 'X')).toContain('X');
+	});
+});

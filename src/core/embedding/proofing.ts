@@ -16,6 +16,13 @@ export interface SpellingProvider {
 	): Promise<Readonly<Record<string, readonly string[]>>>;
 	/** Adds `word` to the user's dictionary so later checks accept it. */
 	addWord?(word: string, language?: string): void | Promise<void>;
+	/**
+	 * The words the user added, for the Custom Dictionary dialog. The provider keeps them: the
+	 * editors store no dictionary. Without this method the dialog is not offered.
+	 */
+	userWords?(language?: string): readonly string[] | Promise<readonly string[]>;
+	/** Takes `word` out of the user's dictionary again. */
+	removeWord?(word: string, language?: string): void | Promise<void>;
 }
 
 /** Review > Thesaurus. */

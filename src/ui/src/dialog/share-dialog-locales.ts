@@ -1,3 +1,5 @@
+import type { CollaborationState } from 'ooxml-core/collab/light';
+
 /**
  * The shared Share dialog's captions in each display locale the products ship (English, French,
  * German, Spanish, Simplified Chinese), so Word, Excel and Visio need no dictionary entries of
@@ -264,4 +266,23 @@ export function shareDialogLabels(locale: string | undefined): OfficeShareDialog
 	if (/^zh(-|$)/iu.test(tag)) return zhCN;
 	const base = tag.split('-')[0]?.toLowerCase() ?? '';
 	return SHARE_DIALOG_LABELS[base as ShareDialogLocale] ?? en;
+}
+
+/** What a session is doing, as the Share dialog and File > Share say it. */
+export function shareStatusText(
+	state: Pick<CollaborationState, 'status' | 'synced'>,
+	labels: OfficeShareDialogLabels,
+): string {
+	switch (state.status) {
+		case 'connected':
+			return state.synced ? labels.statusConnected : labels.statusJoining;
+		case 'connecting':
+			return labels.statusConnecting;
+		case 'disconnected':
+			return labels.statusDisconnected;
+		case 'error':
+			return labels.statusError;
+		default:
+			return labels.statusOff;
+	}
 }

@@ -67,7 +67,7 @@ interface Pending {
 const queue: Pending[] = [];
 let active = false;
 
-function mountPoint(host: MessageDialogHost): Node | null {
+export function mountPoint(host: MessageDialogHost): Node | null {
 	const doc = typeof document === 'undefined' ? undefined : document;
 	if (!host) return doc?.body ?? null;
 	if (host instanceof ShadowRoot) return host;

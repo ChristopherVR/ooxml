@@ -263,7 +263,6 @@ export function createRibbonOverflow(options: RibbonOverflowOptions): RibbonOver
 			const observer = new ResizeObserver((entries) => {
 				for (const entry of entries) fitPanel(entry.target as HTMLElement);
 			});
-			for (const panel of panelsOf(root)) observer.observe(panel);
 			// Content that grows after the first fit (a gallery filling in, a locale change) refits.
 			let frame = 0;
 			const mutations = new MutationObserver(() => {
@@ -284,9 +283,21 @@ export function createRibbonOverflow(options: RibbonOverflowOptions): RibbonOver
 					if (clipped && unfolded) fitPanel(panel);
 				}
 			};
-			for (const panel of panelsOf(root))
-				mutations.observe(panel, { childList: true, subtree: true });
+			const watched = new WeakSet<HTMLElement>();
+			const watch = () => {
+				for (const panel of panelsOf(root)) {
+					if (watched.has(panel)) continue;
+					watched.add(panel);
+					observer.observe(panel);
+					mutations.observe(panel, { childList: true, subtree: true });
+				}
+			};
+			watch();
+			// A tab the user makes gets its panel later.
+			const added = new MutationObserver(watch);
+			added.observe(root, { childList: true });
 			return () => {
+				added.disconnect();
 				observer.disconnect();
 				mutations.disconnect();
 				if (frame) cancelAnimationFrame(frame);
