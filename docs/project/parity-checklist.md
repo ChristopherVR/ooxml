@@ -3749,8 +3749,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       such a layer has not been checked; a picture whose layer Word wrote as HD Photo, or
       with effects that are not modelled, keeps that layer: its drawn settings and Remove Background
       are disabled with a reason and Reset Picture does not undo Word's look; Compress Pictures
-      removes every kept original, and says so before it runs; only PNG and JPEG up to 16 megapixels can be changed; the presets are lists in a
-      dialog, without live previews; Picture Layout and direct frame edits on legacy VML pictures;
+      removes every kept original, and says so before it runs; only PNG and JPEG up to 16 megapixels can be changed; Corrections, Color, Transparency, Picture
+      Styles and Picture Effects show an entry on the picture under the pointer, and Picture Look
+      shows each choice made (`ui docx/picture-preview.test.ts`; not run yet), but its presets are
+      lists that do not preview under the pointer, a preview does not move the text around the
+      picture, and the dialog can cover the picture; Picture Layout and direct frame edits on legacy VML pictures;
       pictures in comments, in drawing groups and in legacy VML or linked text boxes cannot be
       selected or compressed. Change Picture (file and clipboard) and Compress Pictures work
       (`docx/picture-change.test.ts`, `docx/picture-compress.test.ts`,

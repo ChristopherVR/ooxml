@@ -95,3 +95,27 @@ test('Picture Look draws saturation and an artistic effect as one undo step', as
 	await expect(picture).toHaveAttribute('src', before!);
 	expect(errors).toEqual([]);
 });
+
+test('galleries and Picture Look show an entry on the picture without changing the document', async ({
+	page,
+}) => {
+	const { editor, picture, saved, errors } = await documentWithPicture(page);
+	const before = await picture.getAttribute('src');
+	const view = editor.locator('.ProseMirror .dve-picture');
+	const xml = async () => (await saved()).file('word/document.xml')!.async('string');
+	const source = await xml();
+	await editor.getByRole('combobox', { name: 'Color', exact: true }).press('Enter');
+	await editor.getByRole('menuitemradio', { name: 'Grayscale' }).hover();
+	await expect(view.locator('svg')).toHaveCount(1);
+	await page.keyboard.press('Escape');
+	await expect(view.locator('svg')).toHaveCount(0);
+	await editor.getByRole('button', { name: 'Picture Look' }).click();
+	const dialog = editor.locator('.dve-picture-look-dialog');
+	await dialog.locator('[data-picture-look="artistic"]').selectOption('artisticBlur');
+	await expect(picture).not.toHaveAttribute('src', before!);
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(picture).toHaveAttribute('src', before!);
+	expect(await xml()).toBe(source);
+	expect(mediaOf(await saved())).toHaveLength(1);
+	expect(errors).toEqual([]);
+});

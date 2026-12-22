@@ -28,7 +28,8 @@ function focusAnchor(anchor: HTMLElement, expanded: HTMLElement): void {
  * Shows `pop` under `anchor` and wires dismissal: Escape, a pointer press elsewhere, or `close()`.
  * Fixed positioning keeps it clear of the ribbon's overflow clipping. Returns false (and closes) when
  * the same anchor was already open, so the caret works as a toggle. Escape gives focus back to the
- * anchor unless `escaped` places it itself and returns true.
+ * anchor unless `escaped` places it itself and returns true. `closed` runs
+ * once, however it closes.
  */
 export function mountPopover(
 	anchor: HTMLElement,
@@ -36,6 +37,7 @@ export function mountPopover(
 	expanded: HTMLElement,
 	align: 'start' | 'end' = 'start',
 	escaped?: () => boolean,
+	closed?: () => void,
 ): boolean {
 	const wasOpen = expanded.getAttribute('aria-expanded') === 'true';
 	close?.();
@@ -82,6 +84,7 @@ export function mountPopover(
 		else expanded.setAttribute('aria-expanded', wasExpanded);
 		expanded.removeAttribute('aria-controls');
 		close = open = undefined;
+		closed?.();
 	};
 	return true;
 }

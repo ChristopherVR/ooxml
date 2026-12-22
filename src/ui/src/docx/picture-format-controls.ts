@@ -9,6 +9,7 @@ import { lineWeights, transparencies } from './locales/picture';
 
 const action = (edit: PictureFormatEdit) => ({ type: 'picture', key: 'format', edit }) as const;
 const menu = { inline: true, momentary: true };
+const gallery = { ...menu, preview: true };
 const levels = [-40, -20, 0, 20, 40];
 const corrections = levels.flatMap((b) =>
 	levels.map((c) => ({ brightness: b / 100, contrast: c / 100 })),
@@ -21,12 +22,13 @@ function drawingML(control: HTMLElement): HTMLElement {
 }
 
 export function pictureFormatGroups(): HTMLElement[] {
-	const correct = menuSelect(
+	const correct = menuGallery(
 		'Corrections',
 		'corrections',
+		'list',
 		corrections.map((_, i) => [String(i), '']),
 		(value) => action({ key: 'corrections', ...corrections[Number(value)]! }),
-		menu,
+		gallery,
 	);
 	correct.querySelector('select')!.dataset.corrections = '';
 	const adjust = group(
@@ -39,9 +41,10 @@ export function pictureFormatGroups(): HTMLElement[] {
 		),
 		stack(
 			correct,
-			menuSelect(
+			menuGallery(
 				'Color',
 				'shading',
+				'list',
 				[
 					['original', 'Original Color'],
 					['grayscale', 'Grayscale'],
@@ -54,14 +57,15 @@ export function pictureFormatGroups(): HTMLElement[] {
 						key: 'color',
 						value: value as Extract<PictureFormatEdit, { key: 'color' }>['value'],
 					}),
-				menu,
+				gallery,
 			),
-			menuSelect(
+			menuGallery(
 				'Transparency',
 				'transparency',
+				'list',
 				transparencies.map((n) => [String(n), `${n}%`]),
 				(value) => action({ key: 'transparency', value: Number(value) / 100 }),
-				menu,
+				gallery,
 			),
 		),
 		stack(
@@ -107,7 +111,7 @@ export function pictureFormatGroups(): HTMLElement[] {
 			'pictureStyle',
 			PICTURE_STYLES.map((spec) => [spec.key, spec.label]),
 			(value) => action({ key: 'style', value }),
-			{ momentary: true },
+			{ momentary: true, preview: true },
 		),
 		stack(
 			colorSplit(
@@ -125,9 +129,10 @@ export function pictureFormatGroups(): HTMLElement[] {
 				(value) => action({ key: 'weight', value: Number(value) }),
 				{ ...menu, caption: 'Weight' },
 			),
-			menuSelect(
+			menuGallery(
 				'Picture Effects',
 				'shapes',
+				'list',
 				[
 					['none', 'No Effects'],
 					['shadow', 'Drop Shadow'],
@@ -141,7 +146,7 @@ export function pictureFormatGroups(): HTMLElement[] {
 						key: 'effect',
 						value: value as Extract<PictureFormatEdit, { key: 'effect' }>['value'],
 					}),
-				menu,
+				gallery,
 			),
 		),
 	);

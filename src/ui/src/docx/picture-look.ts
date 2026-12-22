@@ -33,6 +33,8 @@ import {
 
 export interface PictureLookHost extends PictureChangeHost {
 	media(partName: string): Uint8Array | undefined;
+	/** File > Options > Enable Live Preview; on when unset. */
+	livePreview?(): boolean;
 }
 
 /** The picture a dialog was opened for, in the document as it was then. */

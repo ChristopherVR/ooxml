@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { galleryLook, menuGallery } from './ribbon-gallery-menu';
+import { galleryLook, menuGallery, RIBBON_PREVIEW } from './ribbon-gallery-menu';
 
 describe('layout galleries', () => {
 	it('describes margins and paper in inches', () => {
@@ -70,6 +70,51 @@ describe('layout galleries', () => {
 			expect(document.activeElement).toBe(second);
 			second!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 			expect(document.activeElement).toBe(control);
+		} finally {
+			gallery.remove();
+		}
+	});
+
+	it('previews the entry a mouse or the arrow keys are on, and ends with the menu', () => {
+		const gallery = menuGallery(
+			'Color',
+			'shading',
+			'list',
+			[
+				['grayscale', 'Grayscale'],
+				['sepia', 'Sepia'],
+			],
+			(value) => ({ type: 'arrange', key: 'position', value }),
+			{ momentary: true, preview: true },
+		);
+		document.body.append(gallery);
+		try {
+			const seen: unknown[] = [];
+			gallery.addEventListener(RIBBON_PREVIEW, (event) =>
+				seen.push((event as CustomEvent<{ value: string } | null>).detail?.value),
+			);
+			const enter = (item: HTMLElement, pointerType: string) =>
+				item.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType }));
+			gallery.click();
+			const [first, second] = document.querySelectorAll<HTMLButtonElement>(
+				'.ribbon-gallery-menu button',
+			);
+			expect(first!.querySelector('svg')).toBeNull();
+			// Opening the menu, or touching an entry, previews nothing.
+			enter(first!, 'touch');
+			expect(seen).toEqual([]);
+			enter(first!, 'mouse');
+			document.querySelector('.ribbon-gallery-menu')!.dispatchEvent(new Event('pointerleave'));
+			expect(seen).toEqual(['grayscale', undefined]);
+			first!.focus();
+			first!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+			expect(seen.at(-1)).toBe('sepia');
+			const order: string[] = [];
+			gallery.addEventListener(RIBBON_PREVIEW, () => order.push('over'));
+			gallery.querySelector('select')!.addEventListener('change', () => order.push('chosen'));
+			second!.click();
+			expect(order).toEqual(['over', 'chosen']);
+			expect(seen.at(-1)).toBeUndefined();
 		} finally {
 			gallery.remove();
 		}

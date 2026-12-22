@@ -7,7 +7,7 @@ import {
 	type PictureBackgroundRemoval,
 	type PictureLayerSettings,
 } from 'ooxml-core/drawingml/picture-look';
-import { openRaster, type OpenPicture } from './form/picture-compression';
+import { contextFor, openRaster, type OpenPicture } from './form/picture-compression';
 import { correctionFilterTokens, sharpenFilterMarkup } from './picture-correction-filters';
 import { pictureFilterNodes } from './picture-paint';
 import { rasterSegmentationSample, removeRasterBackground } from './picture-raster';
@@ -22,6 +22,46 @@ export async function openPicture(bytes: Uint8Array): Promise<OpenPicture> {
 	const header = readPictureRasterHeader(copy.buffer);
 	if (!header) throw new Error('Picture type or dimensions are unsupported');
 	return openRaster(new Blob([copy], { type: header.type }), header);
+}
+
+/** A small copy of a picture to draw previews on, with the width of the whole one. */
+export interface PicturePreviewCopy extends OpenPicture {
+	fullWidth: number;
+}
+/** The longest side of a preview's copy, in pixels. */
+const MAX_PREVIEW_SIDE = 1024;
+
+/** A copy no larger than a picture `shownWidth` wide needs; close its bitmap when done. */
+export async function openPicturePreview(
+	bytes: Uint8Array,
+	shownWidth: number,
+): Promise<PicturePreviewCopy> {
+	const data = new Uint8Array(bytes);
+	const header = readPictureRasterHeader(data.buffer);
+	if (!header) throw new Error('Picture type or dimensions are unsupported');
+	const source = new Blob([data], { type: header.type });
+	const density = Math.min(2, Math.max(1, globalThis.devicePixelRatio || 1));
+	const scale = Math.min(
+		1,
+		Math.max(1, shownWidth * density) / header.width,
+		MAX_PREVIEW_SIDE / Math.max(header.width, header.height),
+	);
+	const fullWidth = header.width;
+	if (scale === 1) return { ...(await openRaster(source, header)), fullWidth };
+	// Only the width, so a photo that its file turns keeps its proportions.
+	const bitmap = await createImageBitmap(source, {
+		resizeWidth: Math.max(1, Math.round(header.width * scale)),
+		resizeQuality: 'medium',
+	});
+	try {
+		const context = contextFor(bitmap.width, bitmap.height);
+		context.drawImage(bitmap, 0, 0);
+		const copy = await context.canvas.convertToBlob({ type: header.type, quality: 0.9 });
+		return { bitmap, source: copy, fullWidth };
+	} catch (cause) {
+		bitmap.close();
+		throw cause;
+	}
 }
 
 const SEPIA = [0.393, 0.769, 0.189, 0.349, 0.686, 0.168, 0.272, 0.534, 0.131];
@@ -74,17 +114,21 @@ const dataUrl = (blob: Blob): Promise<string> =>
 		reader.readAsDataURL(blob);
 	});
 
-/** Draws `source` through `filters`. Blurs and textures are sized for a picture `shownWidth` wide. */
+/**
+ * Draws `source` through `filters`. Blurs and textures are sized for a picture `shownWidth` wide,
+ * or `fullWidth` (that of the picture `source` is a copy of) when it is smaller.
+ */
 async function filterImage(
 	doc: Document,
 	source: Blob,
 	size: { width: number; height: number },
 	filters: readonly SVGElement[][],
 	shownWidth: number,
+	fullWidth: number,
 	type: 'image/png' | 'image/jpeg',
 ): Promise<Blob> {
 	const shown =
-		Number.isFinite(shownWidth) && shownWidth >= 1 ? Math.min(shownWidth, size.width) : size.width;
+		Number.isFinite(shownWidth) && shownWidth >= 1 ? Math.min(shownWidth, fullWidth) : fullWidth;
 	const height = (size.height * shown) / size.width;
 	const svg = doc.createElementNS(NS, 'svg');
 	svg.setAttribute('width', String(size.width));
@@ -148,12 +192,13 @@ export interface BakedPicture {
 	removal?: PictureBackgroundRemoval;
 }
 
-/** `picture` with `settings` drawn into it, at its own size. */
+/** `picture` with `settings` drawn into it, at its own size. A small copy names its `fullWidth`. */
 export async function bakePicture(
 	doc: Document,
 	picture: OpenPicture,
 	settings: PictureLayerSettings,
 	shownWidth: number,
+	fullWidth = picture.bitmap.width,
 ): Promise<BakedPicture> {
 	const { bitmap } = picture;
 	let source = picture.source;
@@ -179,6 +224,7 @@ export async function bakePicture(
 				{ width: bitmap.width, height: bitmap.height },
 				filters,
 				shownWidth,
+				fullWidth,
 				source.type === 'image/jpeg' ? 'image/jpeg' : 'image/png',
 			)
 		: source;

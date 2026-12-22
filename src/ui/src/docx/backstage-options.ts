@@ -47,6 +47,8 @@ export interface BackstageOptions extends Partial<WordProofingOptions>, Document
 	/** Advanced > Show document content > Show bookmarks. */
 	showBookmarks?: boolean;
 	showThumbnails?: boolean;
+	/** General > Enable Live Preview: picture galleries show an entry on the picture. */
+	livePreview?: boolean;
 	/** Display > Printing options: fields update before printing and PDF export. */
 	updateFieldsBeforePrint?: boolean;
 	/** Trust Center: download missing fonts (the host's value when it set one). */
@@ -71,6 +73,7 @@ const BOOLEAN_KEYS: readonly BackstageOptionKey[] = [
 	'showMarks',
 	'showBookmarks',
 	'showThumbnails',
+	'livePreview',
 	'updateFieldsBeforePrint',
 	'allowFontDownloads',
 ];
@@ -138,7 +141,7 @@ function wordCategories(
 			label: t('General'),
 			description: optionText(context, 'General options for working with {product}.'),
 			sections: [
-				userInterfaceSection(context),
+				userInterfaceSection(context, { livePreview: current.livePreview !== undefined }),
 				personalizeSection(
 					context,
 					[

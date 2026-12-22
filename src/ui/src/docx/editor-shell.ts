@@ -1,3 +1,4 @@
+import { RIBBON_PREVIEW } from './ribbon-gallery-menu';
 import { isDocumentProofingKey, isWordProofingKey } from './proofing-options';
 import { spellingAttributes } from './spelling';
 import { syncRibbonAddIns } from '../ribbon/add-in-tabs';
@@ -143,6 +144,7 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			showMarks: shell.paper?.hasAttribute('data-show-marks') ?? false,
 			showBookmarks: core.inserts.bookmarksShown,
 			showThumbnails: core.viewOptions.showThumbnails,
+			livePreview: core.inserts.livePreview,
 			updateFieldsBeforePrint: core.viewOptions.updateFieldsBeforePrint,
 			...fontDownloadOptions(core.webfonts),
 		}),
@@ -157,6 +159,7 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 				if (view && core.canEditBody() && view.state.doc.attrs[key] !== (value === 'true'))
 					view.dispatch(view.state.tr.setDocAttribute(key, value === 'true'));
 			} else if (key === 'showBookmarks') core.inserts.setShowBookmarks(value === 'true');
+			else if (key === 'livePreview') core.inserts.livePreview = value === 'true';
 			else if (key === 'updateFieldsBeforePrint')
 				core.viewOptions.updateFieldsBeforePrint = value === 'true';
 			else if (key === 'showThumbnails')
@@ -205,6 +208,10 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 				event.target instanceof HTMLElement ? event.target : undefined,
 			),
 		);
+	toolbar?.addEventListener(RIBBON_PREVIEW, (event) => {
+		event.stopPropagation();
+		core.inserts.previewPicture(event instanceof CustomEvent ? event.detail : undefined);
+	});
 	// The colour pickers (ribbon and dialogs) show the document theme's Theme Colors
 	// (`openColorGridPopover`).
 	frame.addEventListener('docx-document-theme', (event) => {

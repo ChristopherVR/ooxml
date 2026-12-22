@@ -13,7 +13,7 @@ import { parseDiagram } from './smartart-selection';
 import { shapeNodeView } from './shape-node-view';
 import { inkNodeView } from './ink-view';
 import { pictureTransformCss } from './picture-transform';
-import { json, paintPicture } from './picture-paint';
+import { json, paintPicture, pictureRepainters, type PreviewedPicture } from './picture-paint';
 import { placePicture } from './picture-frame';
 import type { DocumentModel, ThemeCatalog } from 'ooxml-core/docx';
 import type { EditorLocale } from './localization';
@@ -216,14 +216,21 @@ export function imageNodeView(cache: ImageMediaCache, options: ImageNodeViewOpti
 			return { dom: content, ignoreMutation: () => true };
 		}
 		let painted: SVGSVGElement | undefined;
-		const urlFor = (part: string, type: string) => cache.urlFor(part, type);
+		let preview: PreviewedPicture | undefined;
+		const urlFor = (part: string, type: string) =>
+			preview?.source(part, type) ?? cache.urlFor(part, type);
 		const refresh = () => {
-			painted = paintPicture(content, node, urlFor, painted, options.theme?.());
+			const shown = preview?.node ?? node;
+			painted = paintPicture(content, shown, urlFor, painted, options.theme?.());
 		};
 		refresh();
 		const unsubscribe = cache.onChange(refresh);
 		const dom = document.createElement('span');
 		placePicture(dom, node);
+		pictureRepainters.set(dom, (shown) => {
+			preview = shown;
+			refresh();
+		});
 		const transform = json(node.attrs.transform);
 		if (transform) dom.style.setProperty('--dve-picture-transform', pictureTransformCss(transform));
 		dom.append(content);

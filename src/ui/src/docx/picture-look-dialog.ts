@@ -36,6 +36,7 @@ import {
 	type ChosenPicture,
 	type PictureLookHost,
 } from './picture-look';
+import { createPicturePreview } from './picture-preview';
 import { lookString, lookStrings, type LookStringKey } from './picture-look-strings';
 
 export interface PictureLookDialogHost extends PictureLookHost {
@@ -120,6 +121,7 @@ export function createPictureLookDialog(host: PictureLookDialogHost): FormatDial
 		'dve-format-dialog dve-picture-look-dialog',
 	);
 	const t: Text = (key, values) => lookString(host.locale(), key, values);
+	const preview = createPicturePreview(host);
 	let chosen: ChosenPicture | undefined;
 	let settings: PictureLayerSettings = {};
 	let busy = false;
@@ -210,6 +212,7 @@ export function createPictureLookDialog(host: PictureLookDialogHost): FormatDial
 		return { edits, settings: next };
 	};
 	const hide = () => {
+		preview.end();
 		chosen = undefined;
 		busy = false;
 		setDialogOpen(element, false);
@@ -221,6 +224,7 @@ export function createPictureLookDialog(host: PictureLookDialogHost): FormatDial
 		const picture = chosen;
 		const next = change();
 		if (!next.edits.length && !next.settings) return hide();
+		preview.clear();
 		busy = true;
 		ok.disabled = true;
 		if (next.settings) status.textContent = t('processing');
@@ -238,6 +242,12 @@ export function createPictureLookDialog(host: PictureLookDialogHost): FormatDial
 		status.textContent = message;
 		ok.disabled = message === t('changed');
 	};
+	element.addEventListener('change', () => {
+		if (!chosen || busy) return;
+		const next = change();
+		if (next.edits.length || next.settings) preview.show(next, chosen);
+		else preview.clear();
+	});
 	cancel.addEventListener('click', hide);
 	ok.addEventListener('click', () => void submit());
 	onDialogDismiss(element, hide);

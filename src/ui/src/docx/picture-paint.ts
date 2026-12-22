@@ -16,6 +16,16 @@ export interface PictureMedia {
 	onChange(listener: () => void): () => void;
 }
 
+/** What a preview shows in place of a picture: its node, and the images only the preview has. */
+export interface PreviewedPicture {
+	node: ProseMirrorNode;
+	source: PictureSource;
+}
+/** Paints a picture on the page as a preview has it, or as the document has it. */
+export type PictureRepaint = (preview?: PreviewedPicture) => void;
+/** By the element of a picture's view. */
+export const pictureRepainters = new WeakMap<Node, PictureRepaint>();
+
 /** An attribute's JSON; a co-author's editor can put any text there. */
 export const json = (value: unknown) => {
 	try {

@@ -73,6 +73,7 @@ import { focusView } from './focus-view';
 import type { PictureChangeHost } from './picture-change';
 import type { PictureCompressHost } from './picture-compress';
 import type { PictureLookHost } from './picture-look';
+import type { PicturePreview } from './picture-preview';
 import type { PictureLookDialogHost } from './picture-look-dialog';
 import { pictureCopyPlugin } from './picture-copy';
 import { lazyDialog } from './lazy-dialog';
@@ -160,6 +161,11 @@ export class InsertController {
 	private showGridlines = false;
 	private showRuler = false;
 	private showBookmarks = false;
+	/** File > Options > Enable Live Preview: gallery entries of a picture show on it at once. */
+	livePreview = true;
+	private preview: Promise<PicturePreview> | undefined;
+	/** The entry the pointer is on; the module may still be loading when it leaves. */
+	private previewed: RibbonAction | undefined;
 
 	constructor(private readonly host: InsertControllerHost) {
 		this.linkDialog = createLinkDialog({
@@ -745,6 +751,25 @@ export class InsertController {
 			.catch((error) => this.host.reportError(error));
 	}
 
+	/** Shows on the selected picture what `action` would do, or the picture itself without one. */
+	previewPicture(action: RibbonAction | undefined): void {
+		this.previewed = action;
+		if (!action && !this.preview) return;
+		this.preview ??= import('./picture-preview').then((module) =>
+			module.createPicturePreview(this.pictureLookHost()),
+		);
+		this.preview.then(
+			(preview) => {
+				if (this.previewed !== action) return;
+				if (action?.type === 'picture' && action.key === 'format')
+					preview.show({ edits: [action.edit] });
+				else preview.end();
+			},
+			// Tried again on the next entry; choosing one works without a preview.
+			() => (this.preview = undefined),
+		);
+	}
+
 	/** Change Picture to `file`, or to the picture on the clipboard. */
 	private async changePicture(file?: File): Promise<void> {
 		// The picture selected now: the selection can move while the command loads.
@@ -764,6 +789,7 @@ export class InsertController {
 		return {
 			...this.pictureChangeHost(),
 			media: (partName) => this.host.mediaBytes?.(partName),
+			livePreview: () => this.livePreview,
 		};
 	}
 

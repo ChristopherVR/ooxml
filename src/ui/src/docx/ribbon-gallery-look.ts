@@ -17,6 +17,8 @@ export type GalleryKind =
 	| 'pageNumber'
 	| 'lineSpacing'
 	| 'pictureStyle'
+	/** Names alone, without a thumbnail. */
+	| 'list'
 	| 'drawingPosition';
 
 const NS = 'http://www.w3.org/2000/svg';

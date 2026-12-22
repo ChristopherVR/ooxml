@@ -100,14 +100,10 @@ export function pictureWrapOf(node: ProseMirrorNode): DrawingWrap {
 	return drawingWrapOf(Boolean(node.attrs.anchored), parse(node.attrs.placement));
 }
 
-/** Writes `image`'s size, wrapping, fill and image part onto the node at `pos` as one undoable step. */
-export function applyPicture(view: EditorView, pos: number, image: InlineImage): boolean {
-	const node = view.state.doc.nodeAt(pos);
-	if (!view.editable || !isPictureNode(node)) return false;
-	const history = wordYjsPluginKey.getState(view.state);
-	history?.stopCapturing();
+/** The attributes of `node` with `image`'s size, wrapping, fill, frame and image part. */
+export function pictureAttrs(node: ProseMirrorNode, image: InlineImage): ProseMirrorNode['attrs'] {
 	const otherImage = image.partName !== node.attrs.partName;
-	const tr = view.state.tr.setNodeMarkup(pos, undefined, {
+	return {
 		...node.attrs,
 		...(otherImage && {
 			partName: image.partName,
@@ -127,9 +123,18 @@ export function applyPicture(view: EditorView, pos: number, image: InlineImage):
 		inlineEffectExtentPx: image.inlineEffectExtentPx
 			? JSON.stringify(image.inlineEffectExtentPx)
 			: null,
-	});
+	};
+}
+
+/** Writes `image`'s size, wrapping, fill and image part onto the node at `pos` as one undoable step. */
+export function applyPicture(view: EditorView, pos: number, image: InlineImage): boolean {
+	const node = view.state.doc.nodeAt(pos);
+	if (!view.editable || !isPictureNode(node)) return false;
+	const history = wordYjsPluginKey.getState(view.state);
+	history?.stopCapturing();
+	const tr = view.state.tr.setNodeMarkup(pos, undefined, pictureAttrs(node, image));
 	// A look drawn into the image is formatting, which Word does not track as another picture.
-	if (otherImage) tr.setMeta(trackChangesPluginKey, { tracked: true });
+	if (image.partName !== node.attrs.partName) tr.setMeta(trackChangesPluginKey, { tracked: true });
 	view.dispatch(closeHistory(tr.setSelection(NodeSelection.create(tr.doc, pos))));
 	history?.stopCapturing();
 	return true;

@@ -62,6 +62,8 @@ describe('shared Options categories', () => {
 			['livePreview', true],
 			['screenTips', true],
 		]);
+		const word = userInterfaceSection(english, { livePreview: true });
+		expect(word.controls.map((control) => Boolean(control.disabled))).toEqual([true, false, true]);
 		const personal = personalizeSection(
 			english,
 			[{ kind: 'text', key: 'author', label: 'User name' }],

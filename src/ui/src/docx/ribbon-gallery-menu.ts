@@ -8,6 +8,12 @@ import { localeOf, translate } from './localization';
 
 export { galleryLook } from './ribbon-gallery-look';
 
+/**
+ * Dispatched while the pointer or the arrow keys are on an entry of a gallery with `preview`: the
+ * action choosing it would raise, or `undefined` when the preview is over.
+ */
+export const RIBBON_PREVIEW = 'ribbon-preview';
+
 /** A command listed under a gallery's entries, such as Line Spacing Options. */
 export interface GalleryCommand {
 	label: string;
@@ -26,14 +32,29 @@ export function menuGallery(
 	kind: GalleryKind,
 	values: Array<[string, string]>,
 	action: (value: string) => RibbonAction,
-	options: { compact?: boolean; momentary?: boolean; commands?: GalleryCommand[] } = {},
+	options: {
+		compact?: boolean;
+		momentary?: boolean;
+		inline?: boolean;
+		commands?: GalleryCommand[];
+		/** Shows what an entry would do while the pointer is on it (`RIBBON_PREVIEW`). */
+		preview?: boolean;
+	} = {},
 ): HTMLElement {
 	const wrap = menuSelect(label, icon, values, action, options);
 	wrap.classList.add('ribbon-menu-gallery');
 	const control = wrap.querySelector('select')!;
 	control.setAttribute('aria-haspopup', 'menu');
+	const preview = options.preview
+		? (value: string | undefined) => {
+				const detail = value === undefined ? undefined : action(value);
+				wrap.dispatchEvent(
+					new CustomEvent(RIBBON_PREVIEW, { detail, bubbles: true, composed: true }),
+				);
+			}
+		: undefined;
 	const open = () => {
-		if (!control.disabled) openGallery(wrap, control, kind, options.commands ?? []);
+		if (!control.disabled) openGallery(wrap, control, kind, options.commands ?? [], preview);
 	};
 	wrap.addEventListener('click', (event) => {
 		if (control.disabled) return;
@@ -54,6 +75,7 @@ function openGallery(
 	control: HTMLSelectElement,
 	kind: GalleryKind,
 	commands: GalleryCommand[],
+	preview?: (value: string | undefined) => void,
 ): void {
 	const pop = document.createElement('div');
 	pop.className = 'ribbon-popover ribbon-gallery-menu';
@@ -63,7 +85,7 @@ function openGallery(
 	const locale = localeOf(anchor);
 	const say = (text: string) => translate(locale, text as never);
 	for (const option of [...control.options]) {
-		const look = galleryLook(kind, option.value, say);
+		const look = kind === 'list' ? undefined : galleryLook(kind, option.value, say);
 		const item = document.createElement('button');
 		item.type = 'button';
 		item.setAttribute('role', 'menuitemradio');
@@ -81,17 +103,21 @@ function openGallery(
 		const words = document.createElement('span');
 		words.className = 'gallery-words';
 		words.append(name);
-		if (look.detail) {
+		if (look?.detail) {
 			const detail = document.createElement('span');
 			detail.className = 'gallery-detail';
 			detail.textContent = look.detail;
 			words.append(detail);
 		}
-		item.append(look.thumb);
+		if (look) item.append(look.thumb);
 		if (kind === 'pictureStyle') {
 			item.title = option.textContent ?? '';
 			item.setAttribute('aria-label', item.title);
 		} else item.append(words);
+		if (preview && !item.disabled)
+			item.addEventListener('pointerenter', (event) => {
+				if (event.pointerType !== 'touch') preview(option.value);
+			});
 		item.addEventListener('mousedown', (event) => event.preventDefault());
 		item.addEventListener('click', () => {
 			closeRibbonPopover();
@@ -115,7 +141,9 @@ function openGallery(
 		});
 		pop.append(item);
 	}
-	if (!mountPopover(anchor, pop, control)) return;
+	const over = preview && (() => preview(undefined));
+	if (over) pop.addEventListener('pointerleave', over);
+	if (!mountPopover(anchor, pop, control, 'start', undefined, over)) return;
 	const items = [...pop.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
 	const focus = (index: number) => {
 		items.forEach((item, i) => (item.tabIndex = i === index ? 0 : -1));
@@ -156,5 +184,6 @@ function openGallery(
 		if (next === undefined) return;
 		event.preventDefault();
 		focus(next);
+		preview?.(items[next]?.dataset.value);
 	});
 }

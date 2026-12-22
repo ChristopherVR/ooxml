@@ -95,8 +95,14 @@ export function unavailableControl(
 	return { ...control, disabled: context.t(reason) };
 }
 
-/** "User Interface options": Office's three display settings, none of which are drawn yet. */
-export function userInterfaceSection(context: OptionsContext): OfficeOptionSection {
+/**
+ * "User Interface options": Office's three display settings. None is drawn yet, except live preview
+ * in a product that names it in `has`.
+ */
+export function userInterfaceSection(
+	context: OptionsContext,
+	has: { livePreview?: boolean } = {},
+): OfficeOptionSection {
 	const { t } = context;
 	return {
 		id: 'ui',
@@ -112,9 +118,11 @@ export function userInterfaceSection(context: OptionsContext): OfficeOptionSecti
 				kind: 'toggle',
 				key: 'livePreview',
 				label: t('Enable Live Preview'),
-				disabled: t(
-					'Not available yet. Styles are applied on click; hover previews are not drawn yet.',
-				),
+				...(!has.livePreview && {
+					disabled: t(
+						'Not available yet. Styles are applied on click; hover previews are not drawn yet.',
+					),
+				}),
 			},
 			{
 				kind: 'select',
