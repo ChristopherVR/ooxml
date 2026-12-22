@@ -163,7 +163,7 @@ describe('File backstage', () => {
 
 		const { backstage } = setup({ fileProviders: () => [provider] });
 		const labels = await nav(backstage.element);
-		expect(labels.indexOf('Account')).toBe(labels.indexOf('Export') + 1);
+		expect(labels.indexOf('Account')).toBe(labels.indexOf('Close') + 1);
 		backstage.open('account');
 		const list = backstage.element.querySelector<HTMLElement>('office-ui-connected-services')!;
 		await (list as Updating).updateComplete;
@@ -519,6 +519,7 @@ describe('Customize Ribbon', () => {
 		document.body.append(ribbon);
 		const { backstage } = setup({
 			ribbon: () => ribbon,
+			options: () => ({ locale: 'fr', theme: 'auto', author: 'Ann' }),
 		});
 		backstage.element.dataset.editorLocale = 'fr';
 		backstage.relocalize();

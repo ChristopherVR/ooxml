@@ -118,7 +118,7 @@ describe('<docx-editor> customization', () => {
 		const editor = mount({
 			capabilities: { open: false, save: false, export: false, print: false, settings: false },
 		});
-		expect(navIds(editor)).toEqual(['home', 'info']);
+		expect(navIds(editor)).toEqual(['home', 'info', 'share']);
 		const bar = root(editor).querySelector('office-ui-title-bar') as HTMLElement & {
 			state: { quickAccess: { items: { id: string }[] } };
 		};
@@ -128,6 +128,7 @@ describe('<docx-editor> customization', () => {
 			noShare: boolean;
 		};
 		expect(actions.noShare).toBe(true);
+		expect(navIds(editor)).not.toContain('share');
 		expect(navIds(editor)).toContain('print');
 	});
 
@@ -189,6 +190,8 @@ describe('<docx-editor> customization', () => {
 			'saveAs',
 			'print',
 			'export',
+			'share',
+			'close',
 			'host.policies',
 			'options',
 			'host.about',

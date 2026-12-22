@@ -18,6 +18,7 @@ import {
 	storyParts,
 	STORY_MEDIA,
 } from './__fixtures__/picture-stories';
+import { EDITOR_LOCALES } from './localization';
 import { keepsOriginal } from './picture-compress';
 import {
 	applyPictureLook,
@@ -126,7 +127,7 @@ describe('a look drawn into a picture', () => {
 
 	it('names every string in every language', () => {
 		for (const [key, row] of Object.entries(lookStrings)) {
-			expect(row, key).toHaveLength(5);
+			expect(row, key).toHaveLength(EDITOR_LOCALES.length);
 			expect(row.every(Boolean), key).toBe(true);
 		}
 		expect(lookString('de', 'softEdgePoints', { size: 5 })).toContain('5');

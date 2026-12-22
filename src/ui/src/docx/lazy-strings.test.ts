@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EDITOR_LOCALES } from './localization';
 import type { StringRow } from './lazy-strings';
 import { phoneticGuideStrings } from './locales/phonetic-guide';
 import { textEffectsStrings } from './locales/text-effects';
@@ -15,7 +16,7 @@ describe('strings of dialogs that load on first open', () => {
 			const keys = rows.map((row) => row[0]);
 			expect(new Set(keys).size).toBe(keys.length);
 			for (const row of rows) {
-				expect(row, row[0]).toHaveLength(5);
+				expect(row, row[0]).toHaveLength(EDITOR_LOCALES.length);
 				for (const value of row) expect(value.trim(), row[0]).not.toBe('');
 				for (const value of row.slice(1)) {
 					expect(placeholders(value), `${row[0]}`).toEqual(placeholders(row[0]));
