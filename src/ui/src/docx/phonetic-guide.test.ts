@@ -360,6 +360,28 @@ describe('Home > Phonetic Guide', () => {
 		expect(rubies(editor)[0]!.ruby!.annotation).toBe('😀'.repeat(100));
 	});
 
+	it('keeps a character whole with its marks and variation selectors', async () => {
+		const units = ['か\u3099', '葛\u{E0100}', '辻\uFE00', 'ｶ\uFF9E', 'ﾊ\uFF9F', 'e\u0301a'];
+		const text = units.join('');
+		// Longer than a guide can be: it stays text instead of losing marks.
+		const editor = mount([p('a', [{ text: `${text}か${'\u3099'.repeat(100)}` }])] as never);
+		select(viewOf(editor), 1, text.length + 102);
+		await open(editor);
+		expect(readings(editor).map((input) => input.getAttribute('aria-label'))).toEqual(
+			units.map((unit) => `Reading for ${unit}`),
+		);
+		for (const input of readings(editor)) type(input, 'x');
+		click(editor, 'OK');
+		expect(rubies(editor).map((run) => run.ruby!.base)).toEqual(units);
+		expect(
+			runs(editor)
+				.map((run) => run.text)
+				.join(''),
+		).toBe(`か${'\u3099'.repeat(100)}`);
+		const reopened = (await loadDocx(await editor.saveBytes())).model.blocks[0] as Paragraph;
+		expect(reopened.runs.flatMap((run) => run.ruby?.base ?? [])).toEqual(units);
+	});
+
 	it('keeps the bookmark, the comment and the editable range of exactly its text', async () => {
 		const editor = mount([
 			{

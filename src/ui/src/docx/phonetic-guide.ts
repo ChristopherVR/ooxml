@@ -25,6 +25,7 @@ import { effectiveFont } from './font-sync';
 export const MAX_GUIDE_ROWS = 50;
 /** Marks a new guide keeps from the text it replaces; formatting travels as the run's own. */
 const CARRIED_MARKS = new Set(['insertion', 'comment', 'link', 'contentControl']);
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u30FC]/u;
 
 export interface GuideUnit {
@@ -64,31 +65,29 @@ export type GuideRead =
 	| { session: GuideSession }
 	| { error: 'select' | 'paragraphs' | 'tooMany' | 'empty' };
 
+/**
+ * The words of `text`, and each East Asian character with the marks and variation selectors on it:
+ * a guide holds the whole of a character. One longer than a guide can be has no unit.
+ */
 function textUnits(text: string): { text: string; at: number }[] {
 	const units: { text: string; at: number }[] = [];
-	let word = '';
-	let wordAt = 0;
-	let at = 0;
-	const flush = () => {
-		for (let start = 0; start < word.length;) {
-			const chunk = [...word.slice(start)].slice(0, RUBY_MAX_TEXT).join('');
-			units.push({ text: chunk, at: wordAt + start });
-			start += chunk.length;
+	let word: { text: string; at: number; length: number } | undefined;
+	for (const { segment, index } of graphemes.segment(text)) {
+		const { length } = [...segment];
+		const single = CJK.test(segment);
+		if (/^\s/u.test(segment) || length > RUBY_MAX_TEXT) {
+			word = undefined;
+			continue;
 		}
-		word = '';
-	};
-	for (const char of text) {
-		if (CJK.test(char)) {
-			flush();
-			units.push({ text: char, at });
-		} else if (/\s/u.test(char)) flush();
-		else {
-			if (!word) wordAt = at;
-			word += char;
+		if (word && !single && word.length + length <= RUBY_MAX_TEXT) {
+			word.text += segment;
+			word.length += length;
+			continue;
 		}
-		at += char.length;
+		const unit = { text: segment, at: index, length };
+		units.push(unit);
+		word = single ? undefined : unit;
 	}
-	flush();
 	return units;
 }
 
