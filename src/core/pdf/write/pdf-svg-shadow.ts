@@ -19,7 +19,8 @@ import { PdfVectorPage, type PdfTextSpacing } from './pdf-vector';
 
 /** What a filter does that the converter can paint. */
 export type SvgShadowFilter =
-	| { kind: 'blur'; sigma: number }
+	/** `spread` widens the shapes by that much on every side before the blur (a glow). */
+	| { kind: 'blur'; sigma: number; spread?: number }
 	| { kind: 'drop'; sigma: number; dx: number; dy: number; color: Rgba };
 
 /** How the element was handled: drawn as its blurred self, given a shadow beneath, or not. */
@@ -59,6 +60,16 @@ export function readShadowFilter(filter: Element | undefined): SvgShadowFilter |
 		if (input && input !== 'SourceGraphic') return undefined;
 		const sigma = deviation(only.getAttribute('stdDeviation'));
 		return sigma > 0 ? { kind: 'blur', sigma } : undefined;
+	}
+	if (
+		primitives.length === 2 &&
+		primitives[0]!.localName === 'feMorphology' &&
+		primitives[0]!.getAttribute('operator') === 'dilate' &&
+		primitives[1]!.localName === 'feGaussianBlur'
+	) {
+		const sigma = deviation(primitives[1]!.getAttribute('stdDeviation'));
+		const spread = deviation(primitives[0]!.getAttribute('radius'));
+		return sigma > 0 ? { kind: 'blur', sigma, spread } : undefined;
 	}
 	if (only?.localName === 'feDropShadow') {
 		let color: Rgba | null;
@@ -219,6 +230,8 @@ export function collect(
 		drawSvgText(recorder, element, own, fonts, familyOf);
 		const color = parseColor(element.getAttribute('fill') ?? '#000000');
 		if (color) into.colors.push({ ...color, a: color.a * own });
+		// The outlines of a font embedded whole are not read, so its text has nothing to blur.
+		if (recorder.embedded.some((run) => run.font.whole)) return false;
 		for (const run of recorder.embedded) {
 			const segments = runOutlines(run.font, run.size, run.x, run.y, run.text, run.spacing);
 			if (!segments.length) continue;
@@ -335,6 +348,9 @@ export function paintSvgShadow(
 		);
 		if (!color || gradient || collected.colors.some((other) => !sameColor(other, color)))
 			return 'none';
+		const { spread } = filter;
+		if (spread && collected.standardText.length) return 'none';
+		if (spread) for (const part of collected.parts) part.stroke = (part.stroke ?? 0) + 2 * spread;
 		if (collected.parts.length)
 			drawBlurredSilhouette(page, collected.parts, filter.sigma, color, color.a * opacity);
 		if (collected.standardText.length)

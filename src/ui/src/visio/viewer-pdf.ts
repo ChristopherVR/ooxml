@@ -17,7 +17,7 @@ export interface PdfExportOptions {
 	from?: number;
 	to?: number;
 	/**
-	 * TrueType fonts to embed (subset) so text outside WinAnsi, or in a typeface the standard
+	 * Fonts to embed (TrueType as a subset, OpenType with CFF outlines whole) so text outside WinAnsi, or in a typeface the standard
 	 * fonts do not match, stays real text. The host supplies the bytes; none are bundled.
 	 */
 	fonts?: readonly PdfFontFile[];
@@ -39,7 +39,7 @@ export interface PdfExportResult {
 	pages: PdfPageReport[];
 	/** Families of the supplied fonts that were embedded as subsets. */
 	embeddedFonts: string[];
-	/** Supplied fonts that were not embedded (not TrueType, or the licence forbids embedding). */
+	/** Supplied fonts that were not embedded (unknown or CID-keyed outlines, or the licence forbids it). */
 	refusedFonts: string[];
 }
 
@@ -61,8 +61,8 @@ export function pdfPageIndexes(model: VisioDocument, options: PdfExportOptions =
 /**
  * Pages as a PDF: vector paths, real (selectable) text and embedded pictures. Text uses the
  * 14 standard fonts (not embedded) unless the host passes `fonts`, which are subset and embedded.
- * Gradients are PDF shadings and shadows are offset copies; glow is a hard-edged halo; blur,
- * soft edges and reflections are not drawn. A page the vector path cannot represent (text no
+ * Gradients are PDF shadings, in outlines too; shadows and glows are small blurred pictures and
+ * reflections fade out without their blur; soft edges are not drawn. A page the vector path cannot represent (text no
  * supplied font covers, charts, region gradients) becomes a picture page. The report says which and why
  * (`PdfPageReport.degraded` and `fallback`).
  */
@@ -75,7 +75,7 @@ export async function exportDocumentPdfDetailed(
 	if (!indexes.length) throw new Error('The drawing has no foreground pages to export.');
 	// Charts are drawn by the chart painter, which a drawing without one never loads.
 	await prepareVisioCharts(model)?.catch(() => undefined);
-	const fontSet = new PdfFontSet(options.fonts);
+	const fontSet = new PdfFontSet(options.fonts, { openType: true });
 	const pages: PdfVectorPage[] = [];
 	const reports: PdfPageReport[] = [];
 	for (const index of indexes) {

@@ -224,10 +224,11 @@ function resourceName<T>(
 
 type PdfAlphaState = { fill: number; stroke: number; blend?: string };
 
-interface PdfTilingPattern {
-	tile: PdfVectorPage;
-	matrix: AffineMatrix;
-}
+/** A repeating tile, or a gradient used as a stroke's colour. */
+type PdfPattern = { matrix: AffineMatrix } & (
+	| { tile: PdfVectorPage; shading?: undefined }
+	| { shading: PdfShading }
+);
 
 function pdfShadings(shadings: ReadonlyMap<string, PdfShading>): string {
 	return [...shadings].map(([name, shading]) => `/${name} ${shadingDict(shading)}`).join(' ');
@@ -257,7 +258,7 @@ export class PdfVectorPage {
 	readonly images = new Map<string, PdfImageResource>();
 	readonly embeddedFonts = new Map<string, PdfCidFont>();
 	readonly shadings = new Map<string, PdfShading>();
-	readonly patterns = new Map<string, PdfTilingPattern>();
+	readonly patterns = new Map<string, PdfPattern>();
 	readonly groups = new Map<string, PdfMaskedGroup>();
 	/** First operator of the masked group being drawn. */
 	#groupStart: number | undefined;
@@ -556,16 +557,18 @@ export class PdfVectorPage {
 		const transform = (this.#readTransform ??= pdfOperatorTransforms(this.#ops));
 		return transform(this.#ops.length);
 	}
-	/** Set a repeating vector tile as the fill paint in the current user space. */
-	fillPattern(tile: PdfVectorPage, matrices: readonly AffineMatrix[] = []): void {
-		const name = `P${this.patterns.size}`;
-		// A pattern inside a form is placed in the form's space, not the page's.
+	/** A pattern inside a form is placed in the form's space, not the page's. */
+	#patternMatrix(matrices: readonly AffineMatrix[]): AffineMatrix {
 		const current =
 			this.#groupStart === undefined
 				? this.currentTransform()
 				: pdfOperatorTransforms(this.#ops, this.#groupStart)(this.#ops.length);
-		const matrix = matrices.reduce(composeAffine, current);
-		this.patterns.set(name, { tile, matrix });
+		return matrices.reduce(composeAffine, current);
+	}
+	/** Set a repeating vector tile as the fill paint in the current user space. */
+	fillPattern(tile: PdfVectorPage, matrices: readonly AffineMatrix[] = []): void {
+		const name = `P${this.patterns.size}`;
+		this.patterns.set(name, { tile, matrix: this.#patternMatrix(matrices) });
 		this.op(`/Pattern cs /${name} scn`);
 	}
 	/**
@@ -595,6 +598,12 @@ export class PdfVectorPage {
 		this.op(`/${name}Mask gs`);
 		this.op(`/${name} Do`);
 		this.restore();
+	}
+	/** Set a gradient as the stroke paint in the current user space; its opacities are ignored. */
+	strokeShading(shading: PdfShading, matrices: readonly AffineMatrix[] = []): void {
+		const name = `P${this.patterns.size}`;
+		this.patterns.set(name, { shading, matrix: this.#patternMatrix(matrices) });
+		this.op(`/Pattern CS /${name} SCN`);
 	}
 	image(resource: PdfImageResource): string {
 		let name = [...this.images].find(([, existing]) => existing === resource)?.[0];
@@ -705,7 +714,8 @@ function writeEmbeddedFont(
 	includeCidSet: boolean,
 ): number {
 	const parts = font.build();
-	const base = `${[...'ABCDEF'].map((_, i) => String.fromCharCode(65 + ((id * 7 + i * 5) % 26))).join('')}+${font.family.replace(/[^A-Za-z0-9]/g, '') || 'Font'}`;
+	const whole = parts.glyphWidths;
+	const base = `${whole ? '' : `${[...'ABCDEF'].map((_, i) => String.fromCharCode(65 + ((id * 7 + i * 5) % 26))).join('')}+`}${font.family.replace(/[^A-Za-z0-9]/g, '') || 'Font'}`;
 	const [type0, cid, descriptor, file, unicode] = [id, id + 1, id + 2, id + 3, id + 4];
 	const d = parts.descriptor;
 	const cidSet = includeCidSet ? ` /CIDSet ${id + 5} 0 R` : '';
@@ -715,13 +725,13 @@ function writeEmbeddedFont(
 	);
 	object(
 		cid,
-		`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${base} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${descriptor} 0 R /CIDToGIDMap /Identity /DW 1000 /W [0 [${parts.widths.join(' ')}]] >>`,
+		`<< /Type /Font /Subtype /CIDFontType${whole ? 0 : 2} /BaseFont /${base} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${descriptor} 0 R${whole ? '' : ' /CIDToGIDMap /Identity'} /DW 1000 /W [${whole ? whole.map(([glyph, width]) => `${glyph} [${width}]`).join(' ') : `0 [${parts.widths.join(' ')}]`}] >>`,
 	);
 	object(
 		descriptor,
-		`<< /Type /FontDescriptor /FontName /${base} /Flags ${d.flags} /FontBBox [${d.bbox.join(' ')}] /ItalicAngle ${num(d.italicAngle)} /Ascent ${d.ascent} /Descent ${d.descent} /CapHeight ${d.capHeight} /StemV ${d.stemV} /FontFile2 ${file} 0 R${cidSet} >>`,
+		`<< /Type /FontDescriptor /FontName /${base} /Flags ${d.flags} /FontBBox [${d.bbox.join(' ')}] /ItalicAngle ${num(d.italicAngle)} /Ascent ${d.ascent} /Descent ${d.descent} /CapHeight ${d.capHeight} /StemV ${d.stemV} /FontFile${whole ? 3 : 2} ${file} 0 R${cidSet} >>`,
 	);
-	stream(file, `/Length1 ${parts.fontFile.length}`, parts.fontFile);
+	stream(file, whole ? '/Subtype /OpenType' : `/Length1 ${parts.fontFile.length}`, parts.fontFile);
 	stream(unicode, '', latin1(parts.toUnicode));
 	if (includeCidSet) {
 		const set = new Uint8Array(Math.ceil(parts.widths.length / 8));
@@ -760,7 +770,12 @@ export function buildVectorPdfChunks(
 		emit(packed);
 		emit('\nendstream\nendobj\n');
 	};
-	emit(`%PDF-${options.pdfA && options.pdfAPart !== 1 ? '1.7' : '1.4'}\n%\xe2\xe3\xcf\xd3\n`);
+	// An OpenType font file is a PDF 1.6 feature.
+	const openType = pages.some((page) =>
+		[...page.embeddedFonts.values()].some((font) => font.whole),
+	);
+	const version = options.pdfA && options.pdfAPart !== 1 ? '1.7' : openType ? '1.6' : '1.4';
+	emit(`%PDF-${version}\n%\xe2\xe3\xcf\xd3\n`);
 	// 1 catalog, 2 page tree, 3 info; the rest from 4.
 	let next = 4;
 	const fontIds = new Map<string, number>();
@@ -905,8 +920,17 @@ export function buildVectorPdfChunks(
 		}
 		const shadings = pdfShadings(page.shadings);
 		let states = graphicsStates(page, sink);
-		const patterns = [...page.patterns].map(([name, { matrix, tile }]) => {
+		const patterns = [...page.patterns].map(([name, pattern]) => {
 			const id = next++;
+			const { matrix } = pattern;
+			if (pattern.shading) {
+				object(
+					id,
+					`<< /Type /Pattern /PatternType 2 /Matrix [${matrix.map(num).join(' ')}] /Shading ${shadingDict(pattern.shading)} >>`,
+				);
+				return `/${name} ${id} 0 R`;
+			}
+			const { tile } = pattern;
 			const w = num(tile.width);
 			const h = num(tile.height);
 			stream(

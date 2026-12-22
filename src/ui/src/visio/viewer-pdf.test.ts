@@ -156,13 +156,48 @@ describe('vector page conversion', () => {
 		expect(page!.content).toContain('/Sh0Mask gs\n3 0 0 4 1 2 cm\n1 0 0 1 0.25 0 cm\n/Sh0 sh\nQ');
 	});
 
-	it('approximates glow with a halo and reports it', () => {
+	it('draws a glow as a blurred picture of the widened shape', () => {
 		const model = scene();
 		model.pages[0]!.shapes[0]!.style.glow = { color: '#ffcc00', size: 0.1, opacity: 0.6 } as never;
 		const result = convert(model);
 		expect(result.fallback).toEqual([]);
-		expect(result.degraded.join(' ')).toMatch(/Glow is approximated/);
-		expect(result.page!.content).toMatch(/^0\.115 w 1 J 1 j/m);
+		expect(result.degraded).toEqual([]);
+		const [glow] = [...result.page!.images.values()];
+		expect(glow?.alpha).toBeDefined();
+		expect([...glow!.data.slice(0, 3)]).toEqual([255, 204, 0]);
+	});
+
+	it('fades a reflection with a soft mask and says that its blur is missing', () => {
+		const model = scene();
+		model.pages[0]!.shapes[0]!.style.reflection = {
+			size: 0.5,
+			opacity: 0.4,
+			distance: 0.1,
+			blur: 0,
+		} as never;
+		const sharp = convert(model);
+		expect(sharp.fallback).toEqual([]);
+		expect(sharp.degraded).toEqual([]);
+		expect(sharp.page!.content).toMatch(/1 0 0 -1 0 -0\.1 cm\n\/Sh0Mask gs/);
+		const text = latin1(buildVectorPdf([sharp.page!]));
+		expect(text).toContain('/SMask << /S /Luminosity');
+		expect(text).toContain('/C0 [0.4] /C1 [0]');
+		model.pages[0]!.shapes[0]!.style.reflection!.blur = 0.05;
+		expect(convert(model).degraded.join(' ')).toMatch(/Blur and soft-edge filters/);
+	});
+
+	it('paints a gradient outline along the stroke', () => {
+		const svg = parse(
+			`<svg xmlns="http://www.w3.org/2000/svg"><defs>
+			<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="3" y2="0"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient></defs>
+			<path d="M 1 1 L 3 1" fill="none" stroke="url(#g)" stroke-width="0.1"/></svg>`,
+		);
+		const { page, degraded } = convertSvgPage(svg, 4, 4, new Map());
+		expect(degraded).toEqual([]);
+		expect(page!.content).toMatch(/\/Pattern CS \/P0 SCN\n0\.1 w/);
+		const text = latin1(buildVectorPdf([page!]));
+		// The pattern carries the page's own scale: SVG inches, y down.
+		expect(text).toContain('/PatternType 2 /Matrix [72 0 0 -72 0 288] /Shading << /ShadingType 2');
 	});
 
 	it('falls back for content the vector path cannot represent', () => {

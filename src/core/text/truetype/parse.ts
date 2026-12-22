@@ -1,8 +1,10 @@
 /**
  * A reader for TrueType-flavoured sfnt fonts (`.ttf`, and the first font of a `.ttc`): the
  * metrics, the character map and the outline tables a subsetter needs. OpenType fonts with
- * CFF outlines are refused (`parseTrueType` returns `undefined`). DOM-free and dependency free.
+ * CFF outlines are refused (`parseTrueType` returns `undefined`) unless the caller asks for them;
+ * they then have metrics and a character map but no outlines. DOM-free and dependency free.
  */
+import { cffKeying } from './cff';
 
 export interface TrueTypeFont {
 	readonly data: Uint8Array;
@@ -149,13 +151,20 @@ function characterMap(
 	};
 }
 
-/** Parse a TrueType font; `undefined` when it is not TrueType outlines or is malformed. */
-export function parseTrueType(data: Uint8Array): TrueTypeFont | undefined {
+/**
+ * Parse a TrueType font; `undefined` when it is not TrueType outlines or is malformed. `cff` also
+ * takes a single OpenType font whose CFF glyphs are addressed by glyph id (not CID-keyed).
+ */
+export function parseTrueType(
+	data: Uint8Array,
+	options: { cff?: boolean } = {},
+): TrueTypeFont | undefined {
 	if (data.length < 12) return undefined;
 	const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
 	const base = tag(view, 0) === 'ttcf' ? u32(view, 12) : 0;
 	if (base + 12 > data.length) return undefined;
-	if (u32(view, base) !== 0x00010000 && tag(view, base) !== 'true') return undefined;
+	const cff = !!options.cff && !base && tag(view, 0) === 'OTTO';
+	if (!cff && u32(view, base) !== 0x00010000 && tag(view, base) !== 'true') return undefined;
 	const count = u16(view, base + 4);
 	const tables = new Map<string, { offset: number; length: number }>();
 	for (let index = 0; index < count; index++) {
@@ -173,7 +182,13 @@ export function parseTrueType(data: Uint8Array): TrueTypeFont | undefined {
 	const loca = tables.get('loca');
 	const glyf = tables.get('glyf');
 	const cmap = tables.get('cmap');
-	if (!head || !hhea || !maxp || !hmtx || !loca || !glyf || !cmap) return undefined;
+	if (!head || !hhea || !maxp || !hmtx || !cmap) return undefined;
+	if (cff) {
+		const outlines = tables.get('CFF ');
+		if (!outlines) return undefined;
+		const { offset, length } = outlines;
+		if (cffKeying(data.subarray(offset, offset + length)) !== 'name') return undefined;
+	} else if (!loca || !glyf) return undefined;
 	if (head.length < 54 || hhea.length < 36 || maxp.length < 6) return undefined;
 	const unitsPerEm = u16(view, head.offset + 18);
 	const glyphCount = u16(view, maxp.offset + 4);
@@ -234,7 +249,7 @@ export function parseTrueType(data: Uint8Array): TrueTypeFont | undefined {
 				? i16(view, hmtx.offset + glyph * 4 + 2)
 				: i16(view, hmtx.offset + metrics * 4 + (glyph - metrics) * 2),
 		outline: (glyph) => {
-			if (glyph < 0 || glyph >= glyphCount) return new Uint8Array(0);
+			if (!loca || !glyf || glyph < 0 || glyph >= glyphCount) return new Uint8Array(0);
 			const at = loca.offset + glyph * (locaFormat ? 4 : 2);
 			const start = locaFormat ? u32(view, at) : u16(view, at) * 2;
 			const end = locaFormat ? u32(view, at + 4) : u16(view, at + 2) * 2;

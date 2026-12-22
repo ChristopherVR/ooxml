@@ -87,6 +87,9 @@ function imageHref(root: Element, node: Element): string | undefined {
 	return image ? (hrefOf(image) ?? undefined) : undefined;
 }
 
+const meanOpacity = ({ shading }: GradientPaint): number =>
+	shading.stops.reduce((sum, stop) => sum + (stop.a ?? 1), 0) / shading.stops.length;
+
 class Converter {
 	readonly degraded = new Set<PdfSvgNoteCode>();
 	#nodes = 0;
@@ -177,16 +180,26 @@ class Converter {
 			throw new PdfFallback('pattern fill');
 		return null;
 	}
+	/** The gradient of an outline, painted along the stroke itself. */
+	#strokeGradient(
+		value: string | null,
+		bounds: [number, number, number, number] | undefined,
+	): GradientPaint | undefined {
+		const target = this.#byId(urlId(value));
+		// A tile has no room for a pattern of its own, and a glow has one colour.
+		if (!this.allowPatterns || this.#glow !== undefined || !isGradient(target)) return undefined;
+		const paint = gradientPaint(target, bounds);
+		if (!paint) return undefined;
+		if (paint.variableOpacity) this.degraded.add('gradientOpacityAveraged');
+		if (paint.spreadApproximated) this.degraded.add('gradientSpreadApproximated');
+		return { ...paint, opacity: meanOpacity(paint) };
+	}
 	walk(element: Element, alpha: number): void {
 		if (++this.#nodes > MAX_NODES) throw new PdfFallback('too many drawing nodes');
 		const name = element.localName;
 		if (SKIPPED.has(name) || element.getAttribute('display') === 'none') return;
 		const shadow = element.hasAttribute('data-shadow');
 		const glow = element.hasAttribute('data-glow');
-		if (glow) {
-			this.degraded.add('glowApproximated');
-			this.#glow = this.#glowWidth(element);
-		}
 		const fade = this.#fadeMask(element);
 		if (element.hasAttribute('data-reflection') ? !fade : element.hasAttribute('mask') && !fade) {
 			this.degraded.add('reflectionDropped');
@@ -201,7 +214,7 @@ class Converter {
 		if (element.hasAttribute('data-solid3d')) this.degraded.add('solid3dFlat');
 		else if (element.hasAttribute('data-perspective')) this.degraded.add('perspectiveParallel');
 		if (element.hasAttribute('data-embedded-chart')) throw new PdfFallback('embedded chart');
-		const filter = element.hasAttribute('filter') && !glow;
+		const filter = element.hasAttribute('filter');
 		const filterNode = filter ? this.#byId(urlId(element.getAttribute('filter'))) : undefined;
 		const soft = readShadowFilter(filterNode);
 		const effects = soft || !this.allowPatterns ? undefined : readShapeEffects(filterNode);
@@ -210,7 +223,7 @@ class Converter {
 			familyOf: this.familyOf,
 			resolve: (id) => this.#byId(id),
 		};
-		const opacity = alpha * number(element.getAttribute('opacity'), 1) * (glow ? 0.5 : 1);
+		let opacity = alpha * number(element.getAttribute('opacity'), 1);
 		const transforms = parseTransform(element.getAttribute('transform'));
 		const clip = this.#clip(element);
 		const wrap = transforms.length > 0 || !!clip;
@@ -224,13 +237,18 @@ class Converter {
 		if (
 			painted === 'none' &&
 			soft?.kind === 'blur' &&
+			!glow &&
 			paintBlurredCopy(this.page, element, soft.sigma, opacity, context)
 		)
 			painted = 'replaced';
 		const content = () => this.#content(element, opacity);
 		if (effects && paintShapeEffectChain(this.page, element, effects, opacity, context, content))
 			painted = 'replaced';
-		if (filter && painted === 'none')
+		if (glow && painted === 'none') {
+			this.degraded.add('glowApproximated');
+			this.#glow = this.#glowWidth(element);
+			opacity *= 0.5;
+		} else if (filter && painted === 'none')
 			this.degraded.add(shadow ? 'shadowBlurDropped' : 'filterDropped');
 		if (painted === 'replaced') {
 			if (wrap) this.page.restore();
@@ -354,9 +372,11 @@ class Converter {
 		const painted = pattern ? null : this.#paint(fillValue, bounds, true);
 		const gradient = painted && 'shading' in painted ? painted : undefined;
 		const fill = gradient ? { r: 0, g: 0, b: 0, a: gradient.opacity } : (painted as Rgba | null);
-		const flat = this.#paint(
-			resolveCurrentColor(element, element.getAttribute('stroke')),
-		) as Rgba | null;
+		const strokeValue = resolveCurrentColor(element, element.getAttribute('stroke'));
+		const along = this.#strokeGradient(strokeValue, bounds);
+		const flat = along
+			? { r: 0, g: 0, b: 0, a: along.opacity }
+			: (this.#paint(strokeValue) as Rgba | null);
 		// A glow is a halo: the shape's own colour, stroked wide.
 		const stroke = this.#glow !== undefined ? (fill ?? flat) : flat;
 		const fillOpacity = number(element.getAttribute('fill-opacity'), 1);
@@ -383,6 +403,12 @@ class Converter {
 			this.page.op(evenOdd ? 'f*' : 'f');
 			this.page.restore();
 		}
+		const line = outline && {
+			width,
+			cap: cap === 'round' ? 1 : cap === 'square' ? 2 : 0,
+			join: join === 'round' ? 1 : join === 'bevel' ? 2 : 0,
+			dash: dash.some((value) => value > 0) ? dash : [],
+		};
 		this.page.save();
 		paintPdfPath(
 			this.page,
@@ -393,19 +419,25 @@ class Converter {
 				...(gradient
 					? { shading: { ...gradient, opacity: gradient.opacity * fillOpacity } }
 					: fill && { fill: { ...fill, a: fill.a * fillOpacity } }),
-				...(outline && {
-					stroke: {
-						color: { ...stroke, a: stroke.a * strokeOpacity },
-						width,
-						cap: cap === 'round' ? 1 : cap === 'square' ? 2 : 0,
-						join: join === 'round' ? 1 : join === 'bevel' ? 2 : 0,
-						dash: dash.some((value) => value > 0) ? dash : [],
-					},
-				}),
+				...(line &&
+					stroke &&
+					!along && {
+						stroke: { ...line, color: { ...stroke, a: stroke.a * strokeOpacity } },
+					}),
 			},
 			this.pathPaint,
 		);
 		this.page.restore();
+		if (along && line) {
+			const opacity = alpha * along.opacity * strokeOpacity;
+			this.page.save();
+			if (opacity < 1) this.page.alpha(1, opacity);
+			this.page.strokeShading(along.shading, along.matrices);
+			this.page.lineStyle(line.width, line.cap, line.join, line.dash);
+			for (const operator of pathOperators(segments)) this.page.op(operator);
+			this.page.op('S');
+			this.page.restore();
+		}
 		if (outline) this.#markers(element, segments, alpha);
 	}
 	/** Set while a marker is drawn: its own shapes carry none, so a marker cannot hold itself. */

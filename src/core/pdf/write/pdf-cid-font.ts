@@ -9,6 +9,8 @@ export interface PdfCidFont {
 	readonly family: string;
 	readonly bold: boolean;
 	readonly italic: boolean;
+	/** The font file is embedded whole, as OpenType with CFF outlines. */
+	readonly whole?: boolean;
 	/** Advance width of `text` in em units. */
 	width(text: string): number;
 	/** Advance in the PDF width table's units when the exporter supplies a rounding rule. */
@@ -26,6 +28,11 @@ export interface PdfCidFont {
 
 export interface PdfFontParts {
 	fontFile: Uint8Array;
+	/**
+	 * `fontFile` is a whole OpenType font with CFF outlines: CIDs are its glyph ids and `widths`
+	 * is empty in favour of `glyphWidths`.
+	 */
+	glyphWidths?: readonly (readonly [glyph: number, width: number])[];
 	/** Advance per CID in 1/1000 em, starting at CID 0. */
 	widths: number[];
 	toUnicode: string;
@@ -53,6 +60,11 @@ export function toUnicodeCMap(codes: readonly (number | string)[]): string {
 		codes.map((code, index) => [index + 1, code]),
 		2,
 	);
+}
+
+/** A ToUnicode CMap for a font whose 2-byte codes are glyph ids. */
+export function glyphUnicodeCMap(entries: readonly (readonly [number, number | string])[]): string {
+	return unicodeCMap(entries, 2);
 }
 
 /** A ToUnicode CMap for a simple font with single-byte character codes. */
