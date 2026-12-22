@@ -15,6 +15,7 @@ import type {
 	ViewerAddinStatus,
 	ViewerOptions,
 	ViewerOptionsGroupId,
+	ToolbarActionId,
 } from 'ooxml-ui/pptx';
 import {
 	AI_OPTIONS_CATEGORY,
@@ -73,6 +74,8 @@ const props = defineProps<{
 	availableLocales: LocaleCatalogEntry[];
 	/** When true, an "AI" section is shown for exporting detailed chat logs. */
 	aiEnabled?: boolean;
+	/** The host's hidden actions: Customize Ribbon leaves the tabs among them out. */
+	hiddenActions?: readonly ToolbarActionId[];
 	/** Families registered this session via the Fonts section. */
 	customFontFamilies?: readonly string[];
 	/** Chat store the AI section reads from (defaults to the shared store). */
@@ -188,6 +191,7 @@ function resetQuickAccess(): void {
 				<div v-else-if="category === 'ribbon'" :slot="optionsPaneSlot('ribbon')">
 					<OptionsRibbonPane
 						:options="options"
+						:hidden-actions="hiddenActions"
 						:on-ribbon-layout-change="onRibbonLayoutChange"
 						:on-reset-ribbon="() => onResetOptions('ribbon')"
 					/>

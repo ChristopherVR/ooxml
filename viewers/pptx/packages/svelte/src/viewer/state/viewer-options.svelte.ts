@@ -10,6 +10,7 @@ import type {
 	ViewerOptionsStore,
 	ViewerOptionsStoreInit,
 	ViewerPreferences,
+	ToolbarActionId,
 } from 'ooxml-ui/pptx';
 import {
 	applyPreferenceToOptions,
@@ -27,6 +28,7 @@ import {
 	shouldConfirmExternalHyperlink,
 	shouldDiscardAutosaveOnSuccessfulSave,
 	viewerOptionsToPreferences,
+	userHiddenTabs,
 } from 'ooxml-ui/pptx';
 
 /**
@@ -62,9 +64,9 @@ export class ViewerOptionsState {
 		return resolveHistoryDepth(this.options);
 	}
 
-	/** Ribbon tabs unticked in Customize Ribbon (File never hides). */
-	get hiddenRibbonTabIds(): readonly ToolbarTabId[] {
-		return this.options.ribbon.hiddenTabIds.filter((id) => id !== 'file');
+	/** The host's tabs that Customize Ribbon hides (File and one more always stay). */
+	hiddenRibbonTabs(hostHidden: readonly ToolbarActionId[]): readonly ToolbarTabId[] {
+		return userHiddenTabs(this.options.ribbon, hostHidden);
 	}
 
 	/** Print dialog seed, or undefined for "use most recent settings". */

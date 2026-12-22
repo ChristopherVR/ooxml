@@ -6,6 +6,7 @@ import type { DocumentSaveMeta, DocumentStorage } from 'ooxml-core/embedding';
 import { mountViewer } from './binding';
 import type { VisioCustomization } from './index';
 import { RIBBON_TABS } from './ribbon';
+import { DEFAULT_BEHAVIOUR, writeBehaviour } from './viewer-behaviour';
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -143,5 +144,19 @@ describe('<visio-viewer> ribbon.hiddenTabs', () => {
 		viewer.update({ customization: null });
 		for (const id of only) expect(ids()).toContain(id);
 		viewer.destroy();
+	});
+
+	it('keeps one of the tabs the host left when the user unticked them all', async () => {
+		const left = ['insert', 'design', 'data', 'process', 'review', 'view', 'help'];
+		writeBehaviour({
+			...DEFAULT_BEHAVIOUR,
+			...Object.fromEntries(left.map((id) => [`tab-${id}`, false])),
+		});
+		const { viewer, root } = mount({ customization: { ribbon: { hiddenTabs: ['home'] } } });
+		expect(await tabIds(root)).toEqual(['insert']);
+		viewer.update({ customization: null });
+		expect(await tabIds(root)).toEqual(['home']);
+		viewer.destroy();
+		localStorage.clear();
 	});
 });

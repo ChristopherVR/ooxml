@@ -13,7 +13,12 @@
 
 import type { RibbonAddInTab } from './ribbon-add-ins';
 import { visibleRibbonAddIns } from './ribbon-add-ins';
-import { orderRibbonTabs, parseRibbonTabLayout, ribbonTabName } from './ribbon-tab-layout';
+import {
+	orderRibbonTabs,
+	parseRibbonTabLayout,
+	ribbonTabName,
+	userHiddenTabs,
+} from './ribbon-tab-layout';
 import { contextualTabLabelKey } from './ribbon-galleries/gallery-placements';
 import type {
 	RibbonContextualTabId,
@@ -73,8 +78,12 @@ export const RIBBON_TAB_ROW_LABEL_KEY = 'pptx.ribbon.tabsAria';
 /** Build the tab row from the binding's state. Pure: the same input gives an equal state. */
 export function buildRibbonTabRow(input: RibbonTabRowInput): RibbonTabRowState {
 	const screenTip = input.screenTip ?? ((label: string) => label);
-	const userHidden = new Set(input.hiddenTabIds ?? []);
-	userHidden.delete('file');
+	const allTabs = input.tabs ?? TOOLBAR_TABS;
+	const userHidden = userHiddenTabs(
+		{ hiddenTabIds: input.hiddenTabIds ?? [], tabLayout: input.tabLayout },
+		input.hiddenActions,
+		allTabs,
+	);
 	const item = (id: string, label: string, kind: RibbonTabRowKind): RibbonTabRowItem => {
 		const title = screenTip(label);
 		return {
@@ -87,10 +96,10 @@ export function buildRibbonTabRow(input: RibbonTabRowInput): RibbonTabRowState {
 		};
 	};
 	const layout = parseRibbonTabLayout(input.tabLayout);
-	const tabs = orderRibbonTabs(input.tabs ?? TOOLBAR_TABS, layout);
+	const tabs = orderRibbonTabs(allTabs, layout);
 	const items: RibbonTabRowItem[] = [
 		...filterVisibleTabs(tabs, input.hiddenActions)
-			.filter((tab) => !userHidden.has(tab.id))
+			.filter((tab) => !userHidden.includes(tab.id))
 			.map((tab) =>
 				item(
 					tab.id,

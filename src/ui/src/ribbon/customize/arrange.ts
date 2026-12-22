@@ -63,7 +63,10 @@ export interface RibbonKeys {
 	readonly contextual?: boolean;
 }
 
-/** The hidden tabs among `order`. A ribbon keeps one tab: when all are hidden, the first shows. */
+/**
+ * The hidden tabs among `order`, the tabs the host left. A ribbon keeps one tab: when all are
+ * hidden, the first shows.
+ */
 export function hiddenTabsOf(order: readonly string[], layout: RibbonLayout): Set<string> {
 	const hidden = new Set(layout.hiddenTabs.filter((key) => order.includes(key)));
 	if (order[0] !== undefined && hidden.size === order.length) hidden.delete(order[0]);

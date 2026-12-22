@@ -9,7 +9,7 @@
  * membership check to the shared `isActionHidden` helper so every binding
  * (React/Vue/Angular) agrees on what "hidden" means for a given id.
  */
-import { isActionHidden, TOOLBAR_TABS } from 'ooxml-ui/pptx';
+import { isActionHidden, TOOLBAR_TABS, userHiddenTabs } from 'ooxml-ui/pptx';
 import type { ToolbarActionId, ToolbarTabId } from 'ooxml-ui/pptx';
 import { useMemo } from 'react';
 
@@ -40,8 +40,8 @@ export interface ToolbarVisibility {
  * derivation hooks in this directory).
  *
  * `hiddenTabIds` is the user's own Options > Customize Ribbon selection
- * (`options.ribbon.hiddenTabIds`); the File tab can never be hidden by it,
- * matching the shared `resolveVisibleRibbonTabs`.
+ * among the host's tabs (the shared `userHiddenTabs`); the File tab can never
+ * be hidden by it.
  */
 export function computeToolbarVisibility(
 	hiddenActions: readonly ToolbarActionId[] | undefined,
@@ -66,9 +66,9 @@ export function computeToolbarVisibility(
 export function useToolbarVisibility(
 	hiddenActions: readonly ToolbarActionId[] | undefined,
 ): ToolbarVisibility {
-	const hiddenTabIds = useViewerOptionsContext().ribbon.hiddenTabIds;
+	const { ribbon } = useViewerOptionsContext();
 	return useMemo(
-		() => computeToolbarVisibility(hiddenActions, hiddenTabIds),
-		[hiddenActions, hiddenTabIds],
+		() => computeToolbarVisibility(hiddenActions, userHiddenTabs(ribbon, hiddenActions)),
+		[hiddenActions, ribbon],
 	);
 }

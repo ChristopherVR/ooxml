@@ -2,6 +2,7 @@ import type {
 	PptxUiRibbonCustomizer,
 	RibbonLayout,
 	RibbonLayoutChangeEvent,
+	ToolbarActionId,
 	ViewerOptions,
 } from 'ooxml-ui/pptx';
 import { buildRibbonCustomizerState, SHORTCUT_REFERENCE_ITEMS } from 'ooxml-ui/pptx';
@@ -12,6 +13,8 @@ import { cn } from '../../utils';
 
 export interface OptionsRibbonPaneProps {
 	options: ViewerOptions;
+	/** The host's hidden actions: Customize Ribbon leaves the tabs among them out. */
+	hiddenActions?: readonly ToolbarActionId[] | undefined;
 	onRibbonLayoutChange: (layout: RibbonLayout) => void;
 }
 
@@ -21,15 +24,20 @@ export interface OptionsRibbonPaneProps {
  */
 export function OptionsRibbonPane({
 	options,
+	hiddenActions,
 	onRibbonLayoutChange,
 }: OptionsRibbonPaneProps): React.ReactElement {
 	const { t } = useTranslation();
 	const customizer = useRef<PptxUiRibbonCustomizer>(null);
 	useLayoutEffect(() => {
 		if (customizer.current) {
-			customizer.current.state = buildRibbonCustomizerState(options.ribbon, (key) => t(key));
+			customizer.current.state = buildRibbonCustomizerState(
+				options.ribbon,
+				(key) => t(key),
+				hiddenActions,
+			);
 		}
-	}, [options.ribbon, t]);
+	}, [options.ribbon, hiddenActions, t]);
 	useEffect(() => {
 		const element = customizer.current;
 		const change = (event: Event) =>

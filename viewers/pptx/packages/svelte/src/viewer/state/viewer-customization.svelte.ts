@@ -97,7 +97,7 @@ export class ViewerCustomizationState implements ViewerCustomizationReader {
 export function effectiveHiddenActions(
 	resolved: ResolvedCustomization,
 	legacy: readonly ToolbarActionId[] | undefined,
-	ribbonHiddenTabs: readonly ToolbarActionId[],
+	ribbonHiddenTabs: readonly ToolbarActionId[] = [],
 ): ToolbarActionId[] {
 	return [...(resolveEffectiveHiddenActions(resolved, legacy) ?? []), ...ribbonHiddenTabs];
 }

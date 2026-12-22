@@ -1,4 +1,4 @@
-import { ribbonTab, ribbonTabButtons } from 'ooxml-ui/pptx';
+import { ribbonTab, ribbonTabButtons, TOOLBAR_TABS } from 'ooxml-ui/pptx';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../../i18n';
@@ -50,5 +50,11 @@ describe('ribbon tab row', () => {
 		const labels = ribbonTabButtons(bar.el).map((tab) => tab.textContent);
 		expect(labels.slice(0, 2)).toEqual(['File', 'View']);
 		expect(labels).toContain('Start');
+	});
+
+	it('keeps one of the tabs the host left when the user unticked them all', () => {
+		const bar = createRibbonTabBar(document, createTranslator(), vi.fn(), ['home']);
+		bar.setHiddenTabs(new Set(TOOLBAR_TABS.map(({ id }) => id).filter((id) => id !== 'home')));
+		expect(ribbonTabButtons(bar.el).map((tab) => tab.textContent)).toEqual(['File', 'Insert']);
 	});
 });

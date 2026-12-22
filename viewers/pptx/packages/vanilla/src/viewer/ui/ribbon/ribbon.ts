@@ -23,6 +23,7 @@ import {
 	resolveActiveRibbonTab,
 	visibleContextualTabs,
 	visibleRibbonAddIns,
+	userHiddenTabs,
 } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 
@@ -487,12 +488,11 @@ export function createRibbon(
 	let optionHiddenTabs = new Set<string>();
 
 	const setHiddenOptionTabs = (tabIds: readonly string[], tabLayout?: string): void => {
-		optionHiddenTabs = new Set(tabIds.filter((id) => id !== 'file'));
+		optionHiddenTabs = new Set(userHiddenTabs({ hiddenTabIds: tabIds, tabLayout }, hiddenActions));
 		tabBar.setHiddenTabs(optionHiddenTabs, tabLayout);
 		if (optionHiddenTabs.has(activeTab)) {
-			const fallback = optionHiddenTabs.has('home')
-				? visibleTabs.find((tab) => !optionHiddenTabs.has(tab.id))?.id
-				: 'home';
+			const shown = visibleTabs.filter(({ id }) => id !== 'file' && !optionHiddenTabs.has(id));
+			const fallback = (shown.find(({ id }) => id === 'home') ?? shown[0])?.id;
 			if (fallback) {
 				setActiveTab(fallback);
 			}

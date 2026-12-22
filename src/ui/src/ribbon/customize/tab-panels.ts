@@ -1,4 +1,5 @@
 /** Applies the tabs of a layout to a ribbon made of `data-ribbon-tab` panels (Word, Visio). */
+import { inHostHiddenTab } from '../../embedding/host-ribbon-tabs';
 import { arrangeKeys, hiddenTabsOf } from './arrange';
 import { entryOf, isCustomTab, type RibbonLayout } from './layout';
 
@@ -67,7 +68,7 @@ export function placeInOrder(parent: HTMLElement, elements: readonly HTMLElement
 
 /**
  * Orders, names and hides the tabs, and adds the user's own with `create` (a product without it
- * has none). Contextual tabs stay after the others.
+ * has none). Contextual tabs stay after the others. Apply the host's hidden tabs first.
  */
 export function applyTabPanels(
 	ribbon: HTMLElement,
@@ -96,7 +97,10 @@ export function applyTabPanels(
 		ribbon,
 		[...order, ...fixed].map((key) => panels.get(key)!),
 	);
-	const hidden = hiddenTabsOf(order, layout);
+	const hidden = hiddenTabsOf(
+		order.filter((key) => !inHostHiddenTab(panels.get(key)!)),
+		layout,
+	);
 	for (const [key, panel] of panels) {
 		rename(panel, panel.dataset.label ?? '', entryOf(layout.names, key), (text) => {
 			panel.dataset.label = text;

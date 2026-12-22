@@ -24,7 +24,12 @@ import {
 	signal,
 } from '@angular/core';
 import { signatureStatusView, THEME_CATALOG } from 'ooxml-ui/pptx';
-import type { DocumentStorage, ThemeCatalogEntry, ViewerAddinStatus } from 'ooxml-ui/pptx';
+import type {
+	DocumentStorage,
+	ThemeCatalogEntry,
+	ViewerAddinStatus,
+	ToolbarActionId,
+} from 'ooxml-ui/pptx';
 import { LOCALE_CATALOG } from 'ooxml-ui/pptx/i18n';
 import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
 import type { PptxCustomShow, PptxPresentationProperties } from 'pptx-viewer-core';
@@ -152,6 +157,7 @@ import { ViewerOptionsService } from './viewer-options.service';
 			[localeCode]="localeCode()"
 			[availableLocales]="availableLocales()"
 			[aiExportVisible]="aiExportVisible()"
+			[hiddenActions]="hiddenActions()"
 			[customFontFamilies]="customFonts.registeredFamilies()"
 			(optionChange)="viewerOpts.setValue($event.group, $event.key, $event.value)"
 			(restoreOptions)="viewerOpts.restore($event)"
@@ -205,6 +211,8 @@ export class ViewerExtraDialogsComponent {
 	readonly availableLocales = input<readonly LocaleCatalogEntry[]>(LOCALE_CATALOG);
 	/** Whether the Settings dialog shows the bespoke AI chat-log export category. */
 	readonly aiExportVisible = input<boolean>(false);
+	/** The host's hidden actions: Customize Ribbon leaves the tabs among them out. */
+	readonly hiddenActions = input<readonly ToolbarActionId[]>([]);
 
 	/** Fired with a restored `.pptx` version's bytes; the host swaps the deck. */
 	readonly restoreContent = output<Uint8Array>();

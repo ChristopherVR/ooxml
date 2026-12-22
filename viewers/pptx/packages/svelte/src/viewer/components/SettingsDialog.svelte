@@ -10,6 +10,7 @@
 		PptxOptionsDialogElement,
 		ThemeCatalogEntry,
 		ViewerOptions,
+		ToolbarActionId,
 	} from 'ooxml-ui/pptx';
 	import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
 	import { useTranslator } from '../../i18n/context';
@@ -40,6 +41,7 @@
 		availableLocales,
 		onsetlocale,
 		aiEnabled = false,
+		hiddenActions,
 		collabActive = false,
 		customFontFamilies = [],
 		oncustomfont = () => {},
@@ -55,6 +57,8 @@
 		onsetlocale: (code: string) => void;
 		/** When true, an "AI" section is shown for exporting detailed chat logs. */
 		aiEnabled?: boolean;
+		/** The host's hidden actions: Customize Ribbon leaves the tabs among them out. */
+		hiddenActions?: readonly ToolbarActionId[];
 		/** Live collaboration session state, for the Add-ins pane's status column. */
 		collabActive?: boolean;
 		/** Families registered this session via the Fonts section. */
@@ -137,7 +141,7 @@
 		</div>
 	{:else if category === 'ribbon'}
 		<div slot="pane-ribbon">
-			<OptionsRibbonPane {options} onlayoutchange={(layout) => optionsState.setRibbonLayout(layout)} />
+			<OptionsRibbonPane {options} {hiddenActions} onlayoutchange={(layout) => optionsState.setRibbonLayout(layout)} />
 		</div>
 	{:else if category === 'quickAccess'}
 		<div slot="pane-quickAccess">

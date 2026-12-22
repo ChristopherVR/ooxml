@@ -755,6 +755,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			},
 			aiEnabled: false,
 			getCustomization: () => this.customization.getResolved(),
+			getHiddenActions: () => this.getChromeOptions().hiddenActions,
 			regions: this.getDialogRegions(),
 			root: () => this.lifecycle.chrome.root,
 			setAutosaveEnabled: (enabled) => this.setAutosaveEnabled(enabled),

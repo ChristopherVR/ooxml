@@ -1,4 +1,5 @@
 import type { ToolbarActionId } from 'ooxml-ui/pptx';
+import { mergeViewerOptions, TOOLBAR_TABS } from 'ooxml-ui/pptx';
 import { describe, expect, it } from 'vitest';
 import { ref } from 'vue';
 
@@ -51,5 +52,16 @@ describe('useToolbarVisibility', () => {
 		hidden.value = ['view'];
 		expect(isHidden('view')).toBeTruthy();
 		expect(visibleTabs.value.map((tab) => tab.id)).not.toContain('view');
+	});
+
+	it('keeps one of the tabs the host left when the user unticked them all', () => {
+		const options = mergeViewerOptions({
+			ribbon: { hiddenTabIds: TOOLBAR_TABS.map(({ id }) => id).filter((id) => id !== 'home') },
+		});
+		const { visibleTabs } = useToolbarVisibility(
+			() => ['home'],
+			() => options,
+		);
+		expect(visibleTabs.value.map(({ id }) => id)).toEqual(['file', 'insert']);
 	});
 });

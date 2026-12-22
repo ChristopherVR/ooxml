@@ -34,6 +34,7 @@ import type {
 	ViewerOptions,
 	ViewerOptionsGroupId,
 	ViewerRegionContext,
+	ToolbarActionId,
 } from 'ooxml-ui/pptx';
 import { LOCALE_CATALOG } from 'ooxml-ui/pptx/i18n';
 import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
@@ -114,6 +115,7 @@ export interface OptionValueChange {
 						<div slot="pane-ribbon">
 							<pptx-options-ribbon-pane
 								[options]="options()"
+								[hiddenActions]="hiddenActions()"
 								(layoutChange)="ribbonLayoutChange.emit($event)"
 							/>
 						</div>
@@ -176,6 +178,8 @@ export class SettingsDialogComponent {
 	 * host on the `ai` config. Absent by default (no AI category).
 	 */
 	readonly aiExportVisible = input<boolean>(false);
+	/** The host's hidden actions: Customize Ribbon leaves the tabs among them out. */
+	readonly hiddenActions = input<readonly ToolbarActionId[]>([]);
 
 	readonly optionChange = output<OptionValueChange>();
 	/** Restore a snapshot wholesale (Cancel semantics). */

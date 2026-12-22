@@ -294,7 +294,8 @@
 	// A handle from `pptx-svelte-viewer/ai` brings its config and panel loader; any other
 	// value is a plain config for the viewer's own lazy panel, as before.
 	const aiAssistant = $derived(aiEnabled ? aiAssistants.resolve(props.ai) : undefined);
-	const hiddenActions = $derived(effectiveHiddenActions(customization.resolved, props.hiddenActions, vm.optionsState.hiddenRibbonTabIds));
+	const hostHiddenActions = $derived(effectiveHiddenActions(customization.resolved, props.hiddenActions));
+	const hiddenActions = $derived([...hostHiddenActions, ...vm.optionsState.hiddenRibbonTabs(hostHiddenActions)]);
 
 	// Stable controller references (the bag is built once and never reassigned).
 	// svelte-ignore state_referenced_locally
@@ -595,7 +596,7 @@
 	{/if}
 	{#if vm.versionHistoryOpen}<VersionHistoryPanel filePath={documentView.filePath} storage={documentView.storage} onclose={() => (vm.versionHistoryOpen = false)} onrestore={(bytes) => loader.load(bytes)} />{/if}
 	{#if vm.signatureWarningOpen}<SignatureStrippedDialog signatureCount={signatureView.count} onclose={vm.closeSignatureWarning} />{/if}
-	<ViewerParityOverlays notesPage={{ deckLoad: editor.seedNonce + vm.collab.roomJoins, notesSize: loader.notesCanvasSize, theme: loader.presentationTheme, tableStyleMap: loader.tableStyleMap, fieldSources: { headerFooter: editor.headerFooter, customProperties: editor.customProperties, firstSlideNumber: loader.firstSlideNumber } }} ui={parityUi} {editor} {exportUi} onnotes={vm.onNotesCommit} slides={vm.displaySlides} canvasSize={loader.canvasSize} mediaDataUrls={loader.mediaDataUrls} current={viewer.current} fullscreen={viewer.isFullscreen} locale={themeLocale.effectiveLocale} themeKey={themeLocale.themeKey} themeCatalog={themeLocale.catalog} onsetthemekey={(key) => themeLocale.setThemeKey(key)} availableLocales={props.availableLocales} onsetlocale={(code) => themeLocale.setLocale(code)} onselectslide={(index) => viewer.goTo(index)} onmoveslide={vm.deck.moveSlide} onrunshow={() => { vm.presentation.firstSlide(); vm.onFullscreenToggle(); }} optionsState={vm.optionsState} autosaveRecovery={vm.autosaveRecovery} {aiEnabled} collabActive={vm.collab.active} />
+	<ViewerParityOverlays {hostHiddenActions} notesPage={{ deckLoad: editor.seedNonce + vm.collab.roomJoins, notesSize: loader.notesCanvasSize, theme: loader.presentationTheme, tableStyleMap: loader.tableStyleMap, fieldSources: { headerFooter: editor.headerFooter, customProperties: editor.customProperties, firstSlideNumber: loader.firstSlideNumber } }} ui={parityUi} {editor} {exportUi} onnotes={vm.onNotesCommit} slides={vm.displaySlides} canvasSize={loader.canvasSize} mediaDataUrls={loader.mediaDataUrls} current={viewer.current} fullscreen={viewer.isFullscreen} locale={themeLocale.effectiveLocale} themeKey={themeLocale.themeKey} themeCatalog={themeLocale.catalog} onsetthemekey={(key) => themeLocale.setThemeKey(key)} availableLocales={props.availableLocales} onsetlocale={(code) => themeLocale.setLocale(code)} onselectslide={(index) => viewer.goTo(index)} onmoveslide={vm.deck.moveSlide} onrunshow={() => { vm.presentation.firstSlide(); vm.onFullscreenToggle(); }} optionsState={vm.optionsState} autosaveRecovery={vm.autosaveRecovery} {aiEnabled} collabActive={vm.collab.active} />
 	<ViewerMain
 		{vm}
 		{t}

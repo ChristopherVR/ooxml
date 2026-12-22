@@ -3,19 +3,22 @@
 	 * Options > Customize Ribbon: the shared customizer for PowerPoint's tabs, plus the
 	 * keyboard-shortcut reference PowerPoint keeps behind "Keyboard shortcuts: Customize".
 	 */
-	import type { RibbonLayout, RibbonLayoutChangeEvent, ViewerOptions } from 'ooxml-ui/pptx';
+	import type { RibbonLayout, RibbonLayoutChangeEvent, ToolbarActionId, ViewerOptions } from 'ooxml-ui/pptx';
 	import { buildRibbonCustomizerState, SHORTCUT_REFERENCE_ITEMS } from 'ooxml-ui/pptx';
 	import { useTranslator } from '../../../i18n/context';
 
 	const {
 		options,
+		hiddenActions,
 		onlayoutchange,
 	}: {
 		options: ViewerOptions;
+		/** The host's hidden actions: Customize Ribbon leaves the tabs among them out. */
+		hiddenActions?: readonly ToolbarActionId[] | undefined;
 		onlayoutchange: (layout: RibbonLayout) => void;
 	} = $props();
 	const t = useTranslator();
-	const customizer = $derived(buildRibbonCustomizerState(options.ribbon, t));
+	const customizer = $derived(buildRibbonCustomizerState(options.ribbon, t, hiddenActions));
 </script>
 
 <div class="ribbon-pane">

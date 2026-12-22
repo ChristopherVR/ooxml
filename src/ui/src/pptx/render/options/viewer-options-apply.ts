@@ -1,6 +1,7 @@
 import type { PrintSettings } from '../../export/print-document';
 import { AUTOSAVE_MIN_INTERVAL_SECONDS } from '../autosave-store';
 import { DEFAULT_EDITOR_HISTORY_DEPTH } from '../editor-history';
+import { userHiddenTabs } from '../ribbon-tab-layout';
 import type { ToolbarTabDefinition } from '../toolbar-actions';
 import { TOOLBAR_TABS } from '../toolbar-actions';
 import type { ImageResolutionPreset, ViewerOptions } from './viewer-options';
@@ -48,14 +49,13 @@ export function resolveScreenTip(
 	return tip;
 }
 
-/** Ribbon tabs after Customize Ribbon hiding; the File tab always survives. */
+/** `tabs` (those the host left) after Customize Ribbon hiding; File and one other tab always stay. */
 export function resolveVisibleRibbonTabs(
 	options: ViewerOptions,
 	tabs: readonly ToolbarTabDefinition[] = TOOLBAR_TABS,
 ): ToolbarTabDefinition[] {
-	const hidden = new Set(options.ribbon.hiddenTabIds);
-	hidden.delete('file');
-	return tabs.filter((tab) => !hidden.has(tab.id));
+	const hidden = userHiddenTabs(options.ribbon, undefined, tabs);
+	return tabs.filter((tab) => !hidden.includes(tab.id));
 }
 
 /**

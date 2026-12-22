@@ -1,6 +1,7 @@
 import type {
 	PptxUiRibbonCustomizer,
 	RibbonLayoutChangeEvent,
+	ToolbarActionId,
 	ViewerOptionsStore,
 } from 'ooxml-ui/pptx';
 import { buildRibbonCustomizerState, SHORTCUT_REFERENCE_ITEMS } from 'ooxml-ui/pptx';
@@ -10,19 +11,21 @@ import { createEl } from '../../render';
 
 /**
  * Options > Customize Ribbon: the shared customizer for PowerPoint's tabs and the
- * keyboard-shortcut reference. Vanilla counterpart of React's `OptionsRibbonPane`.
+ * keyboard-shortcut reference; `hiddenActions` names the tabs the host hid.
+ * Vanilla counterpart of React's `OptionsRibbonPane`.
  */
 export function renderRibbonPane(
 	doc: Document,
 	t: Translator,
 	parent: HTMLElement,
 	store: ViewerOptionsStore,
+	hiddenActions?: readonly ToolbarActionId[],
 ): void {
 	const section = createEl(doc, 'section', 'pptxv-options-section');
 	const title = createEl(doc, 'h3');
 	title.textContent = t('pptx.options.ribbon.tabsTitle');
 	const customizer = doc.createElement('pptx-ui-ribbon-customizer') as PptxUiRibbonCustomizer;
-	customizer.state = buildRibbonCustomizerState(store.getOptions().ribbon, t);
+	customizer.state = buildRibbonCustomizerState(store.getOptions().ribbon, t, hiddenActions);
 	customizer.addEventListener('office-ribbon-layout', (event) => {
 		store.setRibbonLayout((event as RibbonLayoutChangeEvent).detail.layout);
 	});

@@ -8,6 +8,7 @@ import type {
 	ViewerOptionsTabId,
 	ViewerTheme,
 	SlidePasteRequest,
+	ToolbarActionId,
 } from 'ooxml-ui/pptx';
 import {
 	EMPTY_RESOLVED_CUSTOMIZATION,
@@ -73,6 +74,8 @@ export interface ParityWorkflowHost {
 	aiEnabled: boolean;
 	/** The host's resolved UI customisation (hidden Options pages/settings, locks). */
 	getCustomization?(): ResolvedCustomization;
+	/** The actions the host hid, its customisation included. */
+	getHiddenActions?(): readonly ToolbarActionId[] | undefined;
 	/** The viewer's dialog regions (host-replaced Options and Print bodies). */
 	regions?: RegionSet;
 	root(): HTMLElement;
@@ -166,6 +169,7 @@ export function createParityWorkflows(host: ParityWorkflowHost): ParityWorkflows
 				initialTab,
 				aiEnabled: host.aiEnabled,
 				customization: host.getCustomization?.(),
+				hiddenActions: host.getHiddenActions?.(),
 				regions: host.regions,
 				addinStatus: host.getAddinStatus(),
 				onClearCache: () => host.clearOptionsCache(),

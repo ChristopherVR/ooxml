@@ -16,7 +16,12 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { buildRibbonCustomizerState, SHORTCUT_REFERENCE_ITEMS } from 'ooxml-ui/pptx';
-import type { RibbonLayout, RibbonLayoutChangeEvent, ViewerOptions } from 'ooxml-ui/pptx';
+import type {
+	RibbonLayout,
+	RibbonLayoutChangeEvent,
+	ViewerOptions,
+	ToolbarActionId,
+} from 'ooxml-ui/pptx';
 
 import { translationsSignal } from './translations-signal';
 
@@ -92,6 +97,8 @@ export class OptionsRibbonPaneComponent {
 	private readonly translations = translationsSignal(this.translate);
 
 	readonly options = input.required<ViewerOptions>();
+	/** The host's hidden actions: Customize Ribbon leaves the tabs among them out. */
+	readonly hiddenActions = input<readonly ToolbarActionId[]>([]);
 	readonly layoutChange = output<RibbonLayout>();
 
 	protected readonly shortcuts = SHORTCUT_REFERENCE_ITEMS;
@@ -100,6 +107,7 @@ export class OptionsRibbonPaneComponent {
 		return buildRibbonCustomizerState(
 			this.options().ribbon,
 			(key) => this.translate.instant(key) as string,
+			this.hiddenActions(),
 		);
 	});
 

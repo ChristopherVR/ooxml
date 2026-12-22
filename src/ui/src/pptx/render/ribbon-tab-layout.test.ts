@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { EMPTY_RIBBON_LAYOUT } from '../../ribbon/customize/layout';
 import { mergeViewerOptions } from './options/viewer-options';
-import { buildRibbonCustomizerState, ribbonOptionsOf } from './ribbon-tab-layout';
+import { buildRibbonCustomizerState, ribbonOptionsOf, userHiddenTabs } from './ribbon-tab-layout';
+import { TOOLBAR_TABS } from './toolbar-actions';
 import { buildRibbonTabRow } from './ribbon-tab-row';
 
 const translate = (key: string) => key;
@@ -43,5 +44,25 @@ describe('the PowerPoint tab layout', () => {
 		expect(ribbonOptionsOf(EMPTY_RIBBON_LAYOUT)).toEqual({ hiddenTabIds: [], tabLayout: '' });
 		const stored = { ribbon: { tabLayout: 4 as unknown as string } };
 		expect(mergeViewerOptions(stored).ribbon.tabLayout).toBe('');
+	});
+
+	it('keeps one of the tabs the host left, and lists only those', () => {
+		const all = TOOLBAR_TABS.map(({ id }) => id).filter((id) => id !== 'file');
+		const ribbon = {
+			hiddenTabIds: all.filter((id) => id !== 'home'),
+			tabLayout: JSON.stringify({ tabs: ['view', 'insert'] }),
+		};
+		expect(userHiddenTabs(ribbon)).toEqual(expect.arrayContaining(ribbon.hiddenTabIds));
+		// The first in the user's order stays, as the pane shows it.
+		expect(userHiddenTabs(ribbon, ['home'])).not.toContain('view');
+		const row = buildRibbonTabRow({
+			translate,
+			active: 'home',
+			hiddenActions: ['home'],
+			...ribbon,
+		});
+		expect(row.items.map(({ id }) => id)).toEqual(['file', 'view']);
+		const listed = buildRibbonCustomizerState(ribbon, translate, ['home', 'share']).catalog;
+		expect(listed.map(({ key }) => key)).toEqual(all.filter((id) => id !== 'home'));
 	});
 });

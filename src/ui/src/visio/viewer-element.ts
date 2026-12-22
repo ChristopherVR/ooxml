@@ -63,7 +63,7 @@ import { onFontSetChange, type HostFontsOption } from '../fonts/host-fonts';
 import { fontDownloadLock } from '../fonts/font-download-policy';
 import type { VisioTemplateId } from 'ooxml-core/visio/ui';
 import { ViewerBackstage } from './viewer-backstage';
-import { applyRibbonLayout, clearTabNames } from './viewer-ribbon-layout';
+import { applyRibbonLayout, clearTabNames, shownTabs } from './viewer-ribbon-layout';
 import type { ViewerPointerGestures } from './viewer-pointer-gestures';
 import { createSizePosition, ViewerSizePosition } from './viewer-size-position';
 import { ViewerInlineSize } from './viewer-inline-size';
@@ -162,6 +162,7 @@ export class VisioViewerElement extends BaseElement {
 		this.controller.setCapabilityReadOnly(!this.#custom.resolved.canEdit);
 		applyVisioCommandVisibility(this.#root, this.#custom.resolved);
 		applyHostRibbonTabs(this.#toolbar, this.#custom.resolved.hiddenTabs);
+		this.#applyTabs();
 		this.#signatures.setActivatable(!this.#custom.resolved.fileHidden);
 		this.#backstage.refreshCustomization();
 		renderTitleBar(
@@ -1274,15 +1275,7 @@ export class VisioViewerElement extends BaseElement {
 		this.#livePreview.enabled = behaviour.livePreview;
 		this.#recover.configure(behaviour.autoRecover, behaviour.autoRecoverMinutes);
 		if (!behaviour.livePreview) this.#livePreview.stop();
-		const ribbon = this.#toolbar as unknown as HTMLElement & {
-			selected: string;
-			setTabHidden(tab: string, reason: string, hidden: boolean): void;
-		};
-		const shown = CUSTOMIZABLE_TABS.filter(([id]) => behaviour[`tab-${id}`]).map(([id]) => id);
-		for (const [id] of CUSTOMIZABLE_TABS) ribbon.setTabHidden?.(id, 'options', !shown.includes(id));
-		// A hidden tab cannot stay the open one.
-		if (shown.length && !(shown as readonly string[]).includes(ribbon.selected))
-			ribbon.selected = shown[0]!;
+		this.#applyTabs();
 		this.#localizeRibbon();
 		// The title bar is built before the profile exists; it redraws with the first render.
 		if (this.#profile)
@@ -1294,6 +1287,19 @@ export class VisioViewerElement extends BaseElement {
 				quickAccessShown(behaviour, this.#custom.resolved),
 				this.#saveLabel,
 			);
+	}
+	/** Hides the tabs the user unticked; a hidden tab cannot stay the open one. */
+	#applyTabs(): void {
+		const ribbon = this.#toolbar as unknown as HTMLElement & {
+			selected: string;
+			setTabHidden(tab: string, reason: string, hidden: boolean): void;
+		};
+		const shown = shownTabs(this.#behaviour, this.#custom.resolved.hiddenTabs);
+		for (const [id] of CUSTOMIZABLE_TABS) {
+			const hidden = !shown.includes(id);
+			ribbon.setTabHidden?.(id, 'options', hidden);
+			if (hidden && ribbon.selected === id && shown[0]) ribbon.selected = shown[0];
+		}
 	}
 	/** Commands word their messages in English; this one comes from any of them. */
 	#announce(message: string): void {

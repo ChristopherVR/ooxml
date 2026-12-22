@@ -8,7 +8,7 @@
 		shouldShowAutosaveRecoveryPrompt,
 		slideShowChrome,
 	} from 'ooxml-ui/pptx';
-	import type { CanvasSize, NotesPageViewState, ThemeCatalogEntry } from 'ooxml-ui/pptx';
+	import type { CanvasSize, NotesPageViewState, ThemeCatalogEntry, ToolbarActionId } from 'ooxml-ui/pptx';
 	import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
 
 	import type { EditorState } from '../editor/editor-state.svelte';
@@ -58,7 +58,10 @@
 		autosaveRecovery,
 		aiEnabled = false,
 		collabActive = false,
+		hostHiddenActions,
 	}: {
+		/** What the host hides, for the tabs Customize Ribbon lists. */
+		hostHiddenActions?: readonly ToolbarActionId[];
 		ui: ViewerParityUiState;
 		/** What View > Notes Page needs from the loaded deck beyond its slides. */
 		notesPage: Pick<NotesPageViewState, 'deckLoad' | 'notesSize' | 'theme' | 'tableStyleMap' | 'fieldSources'>;
@@ -132,7 +135,7 @@
 
 {#if ui.setupSlideShowOpen}<SetUpSlideShowDialog properties={editor.presentationProperties} customShows={editor.customShows} slideCount={slides.length} onclose={() => (ui.setupSlideShowOpen = false)} onsave={(next) => { editor.presentationMetadata.updatePresentationProperties(next); ui.activeCustomShowId = resolveAuthoredCustomShowId(next, editor.customShows) ?? null; }} />{/if}
 {#if ui.headerFooterOpen}<HeaderFooterPanel value={editor.headerFooter} onclose={() => (ui.headerFooterOpen = false)} onapply={(next) => editor.presentationMetadata.updateHeaderFooter(next)} />{/if}
-{#if ui.settingsOpen && customization.isDialogAvailable('options')}<SettingsDialog {optionsState} onclose={() => (ui.settingsOpen = false)} {themeKey} {themeCatalog} {onsetthemekey} {locale} {availableLocales} {onsetlocale} {aiEnabled} {collabActive} customFontFamilies={editor.customFontFamilies} oncustomfont={(family) => (editor.customFontFamilies = editor.customFontFamilies.includes(family) ? editor.customFontFamilies : [...editor.customFontFamilies, family])} />{/if}
+{#if ui.settingsOpen && customization.isDialogAvailable('options')}<SettingsDialog {optionsState} hiddenActions={hostHiddenActions} onclose={() => (ui.settingsOpen = false)} {themeKey} {themeCatalog} {onsetthemekey} {locale} {availableLocales} {onsetlocale} {aiEnabled} {collabActive} customFontFamilies={editor.customFontFamilies} oncustomfont={(family) => (editor.customFontFamilies = editor.customFontFamilies.includes(family) ? editor.customFontFamilies : [...editor.customFontFamilies, family])} />{/if}
 {#if ui.shortcutsOpen}<ShortcutPanel onclose={() => (ui.shortcutsOpen = false)} />{/if}
 {#if ui.compare.open && customization.isPanelVisible('comparePane')}<ComparePanel compare={ui.compare} onclose={() => (ui.compare.open = false)} />{/if}
 {#if ui.printSettingsOpen && customization.isDialogAvailable('print')}<PrintDialog slideCount={slides.length} {current} onclose={() => (ui.printSettingsOpen = false)} onprint={(options) => exportUi.runPrint(options)} defaultSettings={optionsState.printDefaults} />{/if}

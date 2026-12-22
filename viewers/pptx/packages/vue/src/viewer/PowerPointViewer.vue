@@ -3025,6 +3025,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 				:on-close-settings="() => (showSettings = false)"
 				:options-store="optionsStore"
 				:viewer-options="viewerOptions"
+				:hidden-actions="effectiveHiddenActions"
 				:addin-status="addinStatus"
 				:theme-key="prefs.themeKey.value"
 				:on-theme-select="prefs.selectTheme"

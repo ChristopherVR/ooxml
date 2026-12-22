@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { DEFAULT_VIEWER_OPTIONS, ribbonTab, ribbonTabButtons } from 'ooxml-ui/pptx';
+import { DEFAULT_VIEWER_OPTIONS, ribbonTab, ribbonTabButtons, TOOLBAR_TABS } from 'ooxml-ui/pptx';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -90,6 +90,13 @@ describe('RibbonTabBar', () => {
 		expect(labels(container)).not.toContain('review');
 		expect(labels(container)).not.toContain('draw');
 		expect(labels(container)).toContain('file');
+		unmount();
+	});
+
+	it('keeps one of the tabs the host left when the user unticked them all', () => {
+		const unticked = TOOLBAR_TABS.map(({ id }) => id).filter((id) => id !== 'home');
+		const { container, unmount } = mount({ hiddenActions: ['home'] }, unticked);
+		expect(labels(container)).toEqual(['file', 'insert']);
 		unmount();
 	});
 

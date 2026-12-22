@@ -1969,6 +1969,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					isOpen={isSettingsOpen && optionsAvailable}
 					onClose={() => setIsSettingsOpen(false)}
 					options={viewerOptions}
+					hiddenActions={hiddenActions}
 					onOptionChange={(group, key, value) => optionsStore.setValue(group, key, value)}
 					onRestoreOptions={(snapshot) => optionsStore.setOptions(snapshot)}
 					onRibbonLayoutChange={(layout) => optionsStore.setRibbonLayout(layout)}

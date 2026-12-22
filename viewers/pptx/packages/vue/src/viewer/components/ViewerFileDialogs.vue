@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { isPanelVisible } from 'ooxml-ui/pptx';
-import type { ViewerAddinStatus, ViewerOptions, ViewerOptionsStore } from 'ooxml-ui/pptx';
+import type {
+	ViewerAddinStatus,
+	ViewerOptions,
+	ViewerOptionsStore,
+	ToolbarActionId,
+} from 'ooxml-ui/pptx';
 /**
  * ViewerFileDialogs: the File / Help menu surfaces (document properties,
  * version history and its compare view, print, keyboard-shortcut help,
@@ -67,6 +72,8 @@ defineProps<{
 	availableThemes?: ThemeCatalogEntry[];
 	availableLocales: LocaleCatalogEntry[];
 	aiEnabled: boolean;
+	/** The host's hidden actions: Customize Ribbon leaves the tabs among them out. */
+	hiddenActions?: readonly ToolbarActionId[];
 	/** Families registered this session via File > Options > Fonts. */
 	customFontFamilies?: readonly string[];
 	onClearCache: () => void;
@@ -146,6 +153,7 @@ const emit = defineEmits<{
 		:available-themes="availableThemes"
 		:available-locales="availableLocales"
 		:ai-enabled="aiEnabled"
+		:hidden-actions="hiddenActions"
 		:custom-font-families="customFontFamilies"
 		@close="onCloseSettings"
 		@custom-font-registered="(family: string) => emit('customFontRegistered', family)"

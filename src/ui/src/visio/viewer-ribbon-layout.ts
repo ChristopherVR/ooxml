@@ -5,7 +5,7 @@
  */
 import { localPreference } from '../dialog/local-preference';
 import { inHostHiddenTab } from '../embedding/host-ribbon-tabs';
-import type { RibbonCatalog } from '../ribbon/customize/arrange';
+import { arrangeKeys, hiddenTabsOf, type RibbonCatalog } from '../ribbon/customize/arrange';
 import type {
 	OfficeUiRibbonCustomizer,
 	RibbonLayoutChangeEvent,
@@ -63,6 +63,23 @@ function tabCatalog(ribbon: HTMLElement): RibbonCatalog {
 
 export const hiddenTabs = (behaviour: Readonly<VisioBehaviour>): string[] =>
 	CUSTOMIZABLE_TABS.filter(([id]) => !behaviour[`tab-${id}`]).map(([id]) => id);
+
+/** The tabs of Customize Ribbon that show, in the user's order, among those the host left. */
+export function shownTabs(
+	behaviour: Readonly<VisioBehaviour>,
+	hostHidden: ReadonlySet<string>,
+): string[] {
+	const offered: string[] = CUSTOMIZABLE_TABS.map(([id]) => id).filter((id) => !hostHidden.has(id));
+	const order = arrangeKeys(
+		offered,
+		readRibbonLayout().tabs.filter((id) => offered.includes(id)),
+	);
+	const hidden = hiddenTabsOf(order, {
+		...EMPTY_RIBBON_LAYOUT,
+		hiddenTabs: hiddenTabs(behaviour),
+	});
+	return order.filter((id) => !hidden.has(id));
+}
 
 /** The Options values that show every tab but `hidden`. */
 export const tabValues = (hidden: readonly string[]): Record<string, boolean> =>

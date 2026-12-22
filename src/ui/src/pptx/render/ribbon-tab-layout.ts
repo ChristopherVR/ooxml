@@ -14,8 +14,8 @@ import {
 	type RibbonLayout,
 } from '../../ribbon/customize/layout';
 import type { ViewerRibbonOptions } from './options/viewer-options';
-import type { ToolbarTabDefinition } from './toolbar-actions';
-import { TOOLBAR_TABS } from './toolbar-actions';
+import type { ToolbarActionId, ToolbarTabDefinition, ToolbarTabId } from './toolbar-actions';
+import { filterVisibleTabs, TOOLBAR_TABS } from './toolbar-actions';
 
 export type { RibbonLayout } from '../../ribbon/customize/layout';
 
@@ -61,17 +61,42 @@ export function orderRibbonTabs(
 export const ribbonTabName = (layout: RibbonLayout, id: string): string | undefined =>
 	id === 'file' ? undefined : entryOf(layout.names, id);
 
-/** The Customize Ribbon pane's state from the current options. */
+/**
+ * The tabs Customize Ribbon hides among those the host left (`hiddenActions`). The ribbon keeps one
+ * of them beside File: when all are unticked, the first shows.
+ */
+export function userHiddenTabs(
+	ribbon: { readonly hiddenTabIds: Iterable<string>; readonly tabLayout?: string | undefined },
+	hiddenActions?: readonly ToolbarActionId[],
+	tabs: readonly ToolbarTabDefinition[] = TOOLBAR_TABS,
+): ToolbarTabId[] {
+	const order = orderRibbonTabs(
+		filterVisibleTabs(tabs, hiddenActions),
+		parseRibbonTabLayout(ribbon.tabLayout),
+	)
+		.map(({ id }) => id)
+		.filter((id) => id !== 'file');
+	const hidden = hiddenTabsOf(order, {
+		...EMPTY_RIBBON_LAYOUT,
+		hiddenTabs: [...ribbon.hiddenTabIds],
+	});
+	return order.filter((id) => hidden.has(id));
+}
+
+/** The Customize Ribbon pane's state from the current options, without the tabs the host hid. */
 export function buildRibbonCustomizerState(
 	ribbon: ViewerRibbonOptions,
 	translate: (key: string) => string,
+	hiddenActions?: readonly ToolbarActionId[],
 ): RibbonCustomizerState {
 	return {
-		catalog: TOOLBAR_TABS.filter((tab) => tab.id !== 'file').map((tab) => ({
-			key: tab.id,
-			label: translate(tab.labelKey),
-			groups: [],
-		})),
+		catalog: filterVisibleTabs(TOOLBAR_TABS, hiddenActions)
+			.filter((tab) => tab.id !== 'file')
+			.map((tab) => ({
+				key: tab.id,
+				label: translate(tab.labelKey),
+				groups: [],
+			})),
 		layout: { ...parseRibbonTabLayout(ribbon.tabLayout), hiddenTabs: [...ribbon.hiddenTabIds] },
 		locale: translate('pptx.addIns.manifestLocale'),
 		translate,

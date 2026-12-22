@@ -33,7 +33,7 @@ export interface UseToolbarVisibilityResult {
  * The two hiding mechanisms are independent and both apply: a host can hide a
  * tab via `hiddenActions` regardless of the user's own Customize Ribbon
  * choice, and a user's Customize Ribbon choice hides a tab regardless of what
- * the host passed. The File tab always survives (`resolveVisibleRibbonTabs`).
+ * the host passed. File and one more of the host's tabs always stay (`resolveVisibleRibbonTabs`).
  *
  * @param hiddenActions getter for the host's `hiddenActions` prop (undefined or empty = hide nothing).
  * @param viewerOptions getter for the live File > Options snapshot; omit (or
@@ -47,8 +47,8 @@ export function useToolbarVisibility(
 	const isHidden = (id: ToolbarActionId): boolean => isActionHidden(id, hiddenActions());
 	const visibleTabs = computed(() => {
 		const options = viewerOptions?.();
-		const tabs = options ? resolveVisibleRibbonTabs(options, TOOLBAR_TABS) : TOOLBAR_TABS;
-		return filterVisibleTabs(tabs, hiddenActions());
+		const tabs = filterVisibleTabs(TOOLBAR_TABS, hiddenActions());
+		return options ? resolveVisibleRibbonTabs(options, tabs) : tabs;
 	});
 	return { isHidden, visibleTabs };
 }

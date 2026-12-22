@@ -21,3 +21,14 @@ it('draws the shared customizer and hands on the layout it reports', () => {
 	expect(onlayoutchange).toHaveBeenCalledWith(layout);
 	unmount(instance);
 });
+
+it('leaves the tabs the host hid out of the list', () => {
+	const target = document.createElement('div');
+	const instance = mount(OptionsRibbonPane, {
+		target,
+		props: { options: DEFAULT_VIEWER_OPTIONS, hiddenActions: ['home'], onlayoutchange: vi.fn() },
+	});
+	const { catalog } = target.querySelector('pptx-ui-ribbon-customizer')!.state!;
+	expect(catalog.map(({ key }) => key)).not.toContain('home');
+	unmount(instance);
+});

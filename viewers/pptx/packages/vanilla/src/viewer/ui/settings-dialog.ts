@@ -6,6 +6,7 @@ import type {
 	ViewerOptionsStore,
 	ViewerOptionsTabId,
 	ViewerTheme,
+	ToolbarActionId,
 } from 'ooxml-ui/pptx';
 import {
 	AI_OPTIONS_CATEGORY,
@@ -62,6 +63,8 @@ export interface ViewerOptionsDialogDeps {
 	aiEnabled?: boolean;
 	/** The host's resolved UI customisation: hidden pages/sections/settings, locks. */
 	customization?: ResolvedCustomization;
+	/** The host's hidden actions: Customize Ribbon leaves the tabs among them out. */
+	hiddenActions?: readonly ToolbarActionId[] | undefined;
 	/** Chat store the AI export reads from (defaults to the shared store). */
 	aiChatStore?: PptxAiChatStore;
 	/** The viewer's dialog regions: a host `dialog.options` renderer fills the dialog body. */
@@ -175,7 +178,7 @@ export function openSettingsDialog(
 				);
 				break;
 			case 'ribbon':
-				renderRibbonPane(doc, t, slot(optionsPaneSlot('ribbon')), store);
+				renderRibbonPane(doc, t, slot(optionsPaneSlot('ribbon')), store, deps.hiddenActions);
 				break;
 			case 'quickAccess':
 				renderQuickAccessPane(

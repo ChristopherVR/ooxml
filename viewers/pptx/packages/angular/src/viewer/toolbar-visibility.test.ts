@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { TOOLBAR_TABS, userHiddenTabs } from 'ooxml-ui/pptx';
 import { describe, expect, it } from 'vitest';
 
 import { mergeHiddenActions, toolbarVisibility } from './toolbar-visibility';
@@ -51,5 +52,15 @@ describe('mergeHiddenActions', () => {
 		expect(toolbar.isHidden('share')).toBeTruthy();
 		expect(toolbar.isHidden('review')).toBeTruthy();
 		expect(toolbar.isHidden('view')).toBeFalsy();
+	});
+
+	it('keeps one of the tabs the host left when the user unticked them all', () => {
+		const host = ['home'] as const;
+		const hiddenTabIds = TOOLBAR_TABS.map(({ id }) => id).filter((id) => id !== 'home');
+		const toolbar = toolbarVisibility(
+			signal(mergeHiddenActions(host, userHiddenTabs({ hiddenTabIds }, host))),
+		);
+		const shown = TOOLBAR_TABS.map(({ id }) => id).filter((id) => !toolbar.isHidden(id));
+		expect(shown).toEqual(['file', 'insert']);
 	});
 });

@@ -6,6 +6,7 @@ import type {
 	ViewerAddinStatus,
 	ViewerOptions,
 	ViewerOptionsGroupId,
+	ToolbarActionId,
 } from 'ooxml-ui/pptx';
 import {
 	AI_OPTIONS_CATEGORY,
@@ -67,6 +68,8 @@ export interface SettingsDialogProps {
 	onSelectLocale: (code: string) => void;
 	/** When true, an "AI" section is shown for exporting detailed chat logs. */
 	aiEnabled?: boolean;
+	/** The host's hidden actions: Customize Ribbon leaves the tabs among them out. */
+	hiddenActions?: readonly ToolbarActionId[] | undefined;
 	/** Families registered this session via the Fonts section. */
 	customFontFamilies?: readonly string[];
 	/** Called after a font file is registered, so the ribbon picks it up. */
@@ -104,6 +107,7 @@ function OpenSettingsDialog({
 	languageSelectable = true,
 	onSelectLocale,
 	aiEnabled,
+	hiddenActions,
 	chatStore,
 	customFontFamilies = NO_CUSTOM_FONT_FAMILIES,
 	onCustomFontRegistered,
@@ -207,7 +211,11 @@ function OpenSettingsDialog({
 			)}
 			{category === 'ribbon' && (
 				<div slot={optionsPaneSlot('ribbon')}>
-					<OptionsRibbonPane options={options} onRibbonLayoutChange={onRibbonLayoutChange} />
+					<OptionsRibbonPane
+						options={options}
+						hiddenActions={hiddenActions}
+						onRibbonLayoutChange={onRibbonLayoutChange}
+					/>
 				</div>
 			)}
 			{category === 'quickAccess' && (

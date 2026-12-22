@@ -84,6 +84,7 @@ import {
 	loadPresenterSessionDeck,
 	audienceSlideToFollow,
 	bindTableViewOptions,
+	userHiddenTabs,
 } from 'ooxml-ui/pptx';
 import type {
 	GoogleFontsOption,
@@ -1332,6 +1333,7 @@ const noopClose = (): void => undefined;
 				[localeCode]="localeCode()"
 				[availableLocales]="resolvedLocales()"
 				[aiExportVisible]="aiEnabled()"
+				[hiddenActions]="hostHiddenActions()"
 				(restoreContent)="onRestoreVersion($event)"
 				(themeKeySelect)="selectThemeKey($event)"
 				(localeSelect)="selectLocale($event)"
@@ -2253,9 +2255,15 @@ export class PowerPointViewerComponent
 		ribbonCustomizationCss(this.customizationService.resolved(), this.ribbonScope),
 	);
 
+	/** What the host itself hides: its input and its `customization`. */
+	protected readonly hostHiddenActions = computed<ToolbarActionId[]>(() =>
+		this.customizationService.effectiveHiddenActions(this.hiddenActions()),
+	);
+
 	protected readonly effectiveHiddenActions = computed<ToolbarActionId[]>(() =>
-		this.customizationService.effectiveHiddenActions(
-			mergeHiddenActions(this.hiddenActions(), this.viewerOpts.options().ribbon.hiddenTabIds),
+		mergeHiddenActions(
+			this.hostHiddenActions(),
+			userHiddenTabs(this.viewerOpts.options().ribbon, this.hostHiddenActions()),
 		),
 	);
 

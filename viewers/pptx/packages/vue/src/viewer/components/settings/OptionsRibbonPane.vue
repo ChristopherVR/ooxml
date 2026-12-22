@@ -4,13 +4,20 @@
  * plus the keyboard-shortcut reference. Vue counterpart of React's
  * `settings/OptionsRibbonPane.tsx`.
  */
-import type { RibbonLayout, RibbonLayoutChangeEvent, ViewerOptions } from 'ooxml-ui/pptx';
+import type {
+	RibbonLayout,
+	RibbonLayoutChangeEvent,
+	ToolbarActionId,
+	ViewerOptions,
+} from 'ooxml-ui/pptx';
 import { buildRibbonCustomizerState, SHORTCUT_REFERENCE_ITEMS } from 'ooxml-ui/pptx';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 const props = defineProps<{
 	options: ViewerOptions;
+	/** The host's hidden actions: Customize Ribbon leaves the tabs among them out. */
+	hiddenActions?: readonly ToolbarActionId[];
 	onRibbonLayoutChange: (layout: RibbonLayout) => void;
 }>();
 
@@ -18,7 +25,7 @@ const { t } = useI18n();
 
 const shortcuts = SHORTCUT_REFERENCE_ITEMS;
 const customizer = computed(() =>
-	buildRibbonCustomizerState(props.options.ribbon, (key) => t(key)),
+	buildRibbonCustomizerState(props.options.ribbon, (key) => t(key), props.hiddenActions),
 );
 const onLayout = (event: Event) =>
 	props.onRibbonLayoutChange((event as RibbonLayoutChangeEvent).detail.layout);
