@@ -19,9 +19,10 @@ import {
 import { pivotHasSlicers, timelineOnPivot } from '../slicer/book';
 import { reconcilePivotConditions } from './pivot-conditions';
 import { pivotDateFilters, setPivotDateFilters } from '../pivot/date-filters';
-import { conditionField, pivotConditions } from '../pivot/condition';
+import { pivotFieldCondition } from '../pivot/condition';
 import { evaluatePivotDatePeriods, newCacheDateFields, setDateFormats } from './pivot-dates';
 import { sheetAt, type EditContext } from './context';
+import type { SkippedPivot } from './types';
 import { checkName, pivotAt, writePivot } from './pivots';
 import { syncSlicerFields } from './slicers';
 import {
@@ -211,7 +212,11 @@ function rebuildPivotTable(
 			if (!timelineOnPivot(ctx.workbook, cache.name, sheetId, old.name)) continue;
 			if (!dates.includes(cache.sourceName) || next.pageFilter?.field === cache.sourceName)
 				throw new Error('The timeline has no data source.');
-			if (pivotConditions(next).some((c) => conditionField(next, c) === cache.sourceName))
+			// A report the file already filters by both keeps them; a new pair is not made.
+			if (
+				pivotFieldCondition(next, cache.sourceName) &&
+				!pivotFieldCondition(old, cache.sourceName)
+			)
 				throw new Error('A field filtered by a timeline cannot also take a date filter.');
 		}
 	}
@@ -253,11 +258,34 @@ function rebuildPivotTable(
 	);
 }
 
-export function refreshAllPivotTables(ctx: EditContext): void {
+/**
+ * Refreshes every report and returns the ones that could not be. Reports on one cache share its
+ * records, so they are refreshed together or, through `attempt` (which undoes a failure), not at all.
+ */
+export function refreshAllPivotTables(
+	ctx: EditContext,
+	attempt: (refresh: () => void) => void,
+): SkippedPivot[] {
+	const groups = new Map<string, [sheet: number, name: string][]>();
 	for (const [sheet, ws] of ctx.workbook.sheets.entries())
-		for (const pivot of ws.pivotTables ?? [])
-			rebuildPivotTable(ctx, sheet, pivot.name, {}, 'source');
-	for (const [sheet, ws] of ctx.workbook.sheets.entries())
-		for (const pivot of ws.pivotTables ?? [])
-			assertPivotConnections(ctx.workbook, sheet, pivot.name);
+		for (const pivot of ws.pivotTables ?? []) {
+			const key = JSON.stringify(
+				pivot.cacheId === undefined ? [sheet, pivot.name] : [pivot.cacheId, pivot.source, 'cache'],
+			);
+			const group = groups.get(key);
+			if (group) group.push([sheet, pivot.name]);
+			else groups.set(key, [[sheet, pivot.name]]);
+		}
+	const skipped: SkippedPivot[] = [];
+	for (const group of groups.values())
+		try {
+			attempt(() => {
+				for (const [sheet, name] of group) rebuildPivotTable(ctx, sheet, name, {}, 'source');
+				for (const [sheet, name] of group) assertPivotConnections(ctx.workbook, sheet, name);
+			});
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			skipped.push(...group.map(([sheet, name]) => ({ sheet, name, reason })));
+		}
+	return skipped;
 }

@@ -175,6 +175,13 @@ export interface EditSessionOptions {
 	measureText?: (text: string, font: FontView) => number;
 }
 
+/** A PivotTable that Refresh All left as it was. */
+export interface SkippedPivot {
+	sheet: number;
+	name: string;
+	reason: string;
+}
+
 /** The editing API every UI drives. Each method is one undo step; `batch` groups several. */
 export interface EditSession {
 	addCellPicture(sheet: number, at: CellAddress, bytes: Uint8Array, altText?: string): boolean;
@@ -425,8 +432,9 @@ export interface EditSession {
 	refreshPivotTable(sheet: number, name: string, patch?: PivotTablePatch): void;
 	/** Rebuilds the report from its existing cache without reading its source cells. */
 	updatePivotTable(sheet: number, name: string, patch: Omit<PivotTablePatch, 'source'>): void;
-	/** Refreshes editable PivotTables together in one undo step. */
-	refreshAllPivotTables(): void;
+	/** Refreshes editable PivotTables in one undo step. A report that cannot be refreshed stays as
+	 * it was, with the others on its cache, and is returned; the rest are refreshed. */
+	refreshAllPivotTables(): SkippedPivot[];
 	/** Inserts a clustered column chart linked to a worksheet PivotTable. */
 	addPivotChart(sheet: number, pivotSheet: number, name: string, anchor: DrawingAnchor): number;
 	/** Show or hide one kind of PivotChart button, or all kinds when the role is omitted. */

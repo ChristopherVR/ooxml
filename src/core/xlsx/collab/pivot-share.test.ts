@@ -120,6 +120,28 @@ describe('sharing PivotTables', () => {
 		}
 	});
 
+	it('keeps a PivotTable with a timeline range and a date filter on one field local', () => {
+		const [a, b] = pair();
+		a.edit.createPivotTable(
+			1,
+			{ row: 0, col: 0 },
+			{ source: 'Data!A1:C5', rowField: 'Category', valueField: 'Amount' },
+		);
+		const sheet = a.edit.workbook.sheets[1]!;
+		const both = {
+			...sheet.pivotTables![0]!,
+			dateFilter: { field: 'Category', start: 45_000, end: 45_100 },
+			condition: { kind: 'dateOlderThan' as const, value: 45_050 },
+		};
+		sheet.pivotTables = [both];
+		expect(pivotSpec.encode(both)).toBeUndefined();
+		a.edit.setCellInput(1, 20, 0, 'note');
+		a.edit.addSheet('Notes');
+		sync(a, b);
+		expect(pivotsOf(a)).toEqual([both]);
+		expect(pivotsOf(b)).toEqual([]);
+	});
+
 	it('keeps a PivotTable over the size limit local and never clears it', () => {
 		const [a, b] = pair();
 		const name = a.edit.createPivotTable(

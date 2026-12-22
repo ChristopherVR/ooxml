@@ -5,6 +5,7 @@ import { loadXlsx } from '../read/index';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
 import { pivotGrid } from './aggregate';
+import { pivotShareable, pivotUnsharedReason } from './share-limit';
 
 const fixture = (name: string) =>
 	readFileSync(new URL(`../__fixtures__/excel-pivot-${name}.xlsx`, import.meta.url));
@@ -97,6 +98,13 @@ describe('timelines beside other filters and on several reports', () => {
 		edit.updatePivotTable(1, name, { valueNumberFormat: '0.0' });
 		expect(pivotGrid(wb.sheets[1]!.pivotTables![0]!).values.at(-1)?.[1]).toBe(6);
 		expect(report.dateFilter?.field).toBe('Sold');
+		// Refresh All takes such a report too; a room does not, as older releases cannot save it.
+		edit.setCellInput(0, 3, 2, '5');
+		expect(edit.refreshAllPivotTables()).toEqual([]);
+		expect(pivotGrid(wb.sheets[1]!.pivotTables![0]!).values.at(-1)?.[1]).toBe(7);
+		edit.undo();
+		edit.undo();
+		expect(pivotUnsharedReason(wb.sheets[1]!.pivotTables![0]!)).toBe('dateFilters');
 		const again = await loadXlsx(await saveXlsx(wb));
 		expect(again.warnings).toEqual([]);
 		const read = again.sheets[1]!.pivotTables![0]!;
@@ -105,12 +113,23 @@ describe('timelines beside other filters and on several reports', () => {
 		const next = createEditSession(again);
 		next.setTimelineSelection(cache, null);
 		expect(pivotGrid(again.sheets[1]!.pivotTables![0]!).values.at(-1)?.[1]).toBe(7);
+		expect(pivotShareable(again.sheets[1]!.pivotTables![0]!)).toBe(true);
+		expect(next.refreshAllPivotTables()).toEqual([]);
 		expect(() =>
 			next.setTimelineSelection(cache, {
 				start: '2025-02-01T00:00:00',
 				end: '2025-02-28T00:00:00',
 			}),
 		).toThrow(/Clear/);
+	});
+
+	it('refuses a new Date Filter on the field of a timeline without a selection', () => {
+		const { edit, make } = twoDates();
+		const name = make(0);
+		edit.insertTimeline(1, { pivot: name, field: 'Sold' });
+		expect(() =>
+			edit.updatePivotTable(1, name, { condition: { kind: 'dateOlderThan', value: 45_700 } }),
+		).toThrow(/timeline/);
 	});
 
 	it('connects one timeline to two reports', async () => {

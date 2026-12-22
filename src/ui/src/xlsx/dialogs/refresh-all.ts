@@ -3,6 +3,7 @@
 import { connectionsOf, queryTargets } from 'ooxml-core/xlsx/links';
 import { dataEditBlock, target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
+import { skippedPivotsMessage } from '../commands/pivot-availability';
 import { refreshConnection } from './connections';
 
 export async function refreshAll(ctx: EditorContext): Promise<undefined> {
@@ -20,14 +21,11 @@ export async function refreshAll(ctx: EditorContext): Promise<undefined> {
 			else failures.push(result.message);
 		}
 	}
-	try {
-		t.session.refreshAllPivotTables();
-	} catch {
-		// A workbook without refreshable PivotTables has nothing to refresh.
-	}
+	const skipped = skippedPivotsMessage(ctx, t.session.refreshAllPivotTables());
 	t.session.calculateNow({ full: true });
 	ctx.requestRender();
-	if (failures.length) ctx.toast(failures[0] ?? '', 'warning');
+	const problems = [failures[0], skipped].filter((text) => !!text);
+	if (problems.length) ctx.toast(problems.join(' '), 'warning');
 	else if (refreshed)
 		ctx.toast(ctx.t('Refreshed {count} connection(s).', { count: refreshed }), 'info');
 	else if (blocked && connectionsOf(t.workbook).length) ctx.toast(ctx.t(blocked), 'info');

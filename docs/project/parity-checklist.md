@@ -992,7 +992,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Model); a calculated item on a grouped field (Microsoft documents that the field has to be
       ungrouped first), a date field or the report filter field itself; giving one field both a
       timeline and a Date Filter (a file that has both loads as editable when its saved cells are
-      the dates that pass both, `pivot/date-report-filter.test.ts`); label filters on date group fields
+      the dates that pass both, `pivot/date-report-filter.test.ts`, and stays out of a shared
+      room because older releases cannot save it); label filters on date group fields
       (Excel refuses them through `PivotFilters.Add2`, so they are unmeasured); and a change to
       calculated fields or groups that would split a cache whose reports on both sides have
       slicers. Already editable, with a save and reload in this library but no workbook of Excel's

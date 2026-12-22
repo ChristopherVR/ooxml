@@ -173,7 +173,7 @@ it('matches caption wildcards and escaped wildcards across save and reopen', asy
 	expect(pivotGrid(reopened).values.at(-1)).toEqual(['Grand Total', null, 10]);
 });
 
-it('renames, moves and redirects a report and rolls back Refresh All if a report fails', async () => {
+it('renames, moves and redirects a report and goes on with Refresh All when a report fails', async () => {
 	const { workbook, edit, ws, patch, read, reopen } = await report();
 	const original = read().name;
 	patch({ name: 'NewSales', destination: { row: 3, col: 5 }, source: 'Data!A1:C5' });
@@ -203,6 +203,18 @@ it('renames, moves and redirects a report and rolls back Refresh All if a report
 	expect(pivotGrid(ws.pivotTables![1]!).values.at(-1)?.at(-1)).toBe(57);
 	const failed = ws.pivotTables!.find((pivot) => pivot.name === other)!;
 	failed.source = 'Missing!A1:C6';
-	expect(() => edit.refreshAllPivotTables()).toThrow();
+	const before = failed.records;
+	expect(edit.refreshAllPivotTables()).toMatchObject([{ sheet: 0, name: other }]);
+	expect(getCell(workbook.sheets[0]!, 7, 2)?.value).toBe(77);
+	expect(ws.pivotTables!.find((pivot) => pivot.name === other)?.records).toBe(before);
+	edit.undo();
 	expect(getCell(workbook.sheets[0]!, 7, 2)?.value).toBe(57);
+
+	// Reports on one cache share its records: when one fails, the other stays as it was.
+	const [first, second] = ws.pivotTables!;
+	Object.assign(second!, { source: first!.source, cacheId: 9, rowField: 'Missing' });
+	first!.cacheId = 9;
+	expect(edit.refreshAllPivotTables().map((entry) => entry.name)).toEqual([first!.name, other]);
+	expect(getCell(ws, 7, 2)?.value).toBe(57);
+	expect(ws.pivotTables![0]!.records).toEqual(first!.records);
 });

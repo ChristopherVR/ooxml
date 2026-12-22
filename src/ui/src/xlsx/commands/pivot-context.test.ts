@@ -103,6 +103,12 @@ it('shows both contextual tabs for a PivotTable cell and drives undoable ribbon 
 		ctx.selection.set({ active: shared.location.start });
 		expect(ctx.commands.isEnabled('pivot.refresh')).toBe(false);
 		expect(ctx.commands.isEnabled('insert.pivot-table')).toBe(true);
+		pivots[0] = {
+			...shared,
+			dateFilter: { field: 'Group', start: 1, end: 2 },
+			condition: { kind: 'dateOlderThan', value: 2 },
+		};
+		expect(ctx.commands.isEnabled('pivot.refresh')).toBe(false);
 		ctx.collaborationActive = () => false;
 		expect(ctx.commands.isEnabled('pivot.refresh')).toBe(true);
 		pivots[0] = shared;

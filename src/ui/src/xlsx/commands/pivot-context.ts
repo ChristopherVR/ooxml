@@ -12,7 +12,7 @@ import {
 } from 'ooxml-core/xlsx';
 import { icon, type Command, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { selectedPivot } from './pivots';
-import { pivotEditing } from './pivot-availability';
+import { pivotEditing, skippedPivotsMessage } from './pivot-availability';
 import { pivotFieldsPaneOpen, togglePivotFieldsPane } from '../pivot-fields-pane-slot';
 
 const selectedReason = 'Select an editable PivotTable.';
@@ -112,7 +112,10 @@ export function pivotAnalyzeCommands(): Command[] {
 					.workbook()
 					?.sheets.some((sheet) => sheet.pivotTables?.length && sheet.protection?.sheet),
 			unavailable: 'Refresh All requires editable PivotTables on unprotected worksheets.',
-			run: (ctx) => ctx.session()?.refreshAllPivotTables(),
+			run: (ctx) => {
+				const skipped = skippedPivotsMessage(ctx, ctx.session()?.refreshAllPivotTables() ?? []);
+				if (skipped) ctx.toast(skipped, 'warning');
+			},
 		}),
 		pivotEdit({
 			id: 'pivot.clear-filters',

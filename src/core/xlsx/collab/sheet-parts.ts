@@ -193,7 +193,7 @@ export function applySheetParts(
 	swap('ink', inks, inkSpec, slots(inks));
 	const pictures = picturesOf(sheet, host.media);
 	swap('pictures', pictures, pictureSpec(host.media), slots(pictures));
-	// A PivotTable too large to share stays on this peer; only the shared ones are reconciled.
+	// A PivotTable that cannot be shared stays on this peer; only the shared ones are reconciled.
 	const pivots = sheet.pivotTables ?? [];
 	const unshared = pivots.filter((pivot) => !pivotShareable(pivot));
 	swap(

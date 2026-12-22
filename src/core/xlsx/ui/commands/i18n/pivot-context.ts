@@ -7,6 +7,19 @@ export const PIVOT_CONTEXT_STRINGS: Translations = {
 		'Esta tabla dinámica es demasiado grande para compartirla. Deje de compartir para editarla.',
 		'此数据透视表太大，无法共享。请停止共享后再编辑。',
 	],
+	'This PivotTable has a timeline and a date filter on one field, so it is not shared. Stop sharing to edit it.':
+		[
+			'Un champ de ce tableau croisé dynamique a une chronologie et un filtre de date, il n’est donc pas partagé. Arrêtez le partage pour le modifier.',
+			'Ein Feld dieser PivotTable hat eine Zeitachse und einen Datumsfilter, daher wird sie nicht freigegeben. Beenden Sie die Freigabe, um sie zu bearbeiten.',
+			'Un campo de esta tabla dinámica tiene una escala de tiempo y un filtro de fecha, por lo que no se comparte. Deje de compartir para editarla.',
+			'此数据透视表的一个字段同时具有日程表和日期筛选，因此不会共享。请停止共享后再编辑。',
+		],
+	'Not refreshed: {names}. {reason}': [
+		'Non actualisé : {names}. {reason}',
+		'Nicht aktualisiert: {names}. {reason}',
+		'No se actualizó: {names}. {reason}',
+		'未刷新：{names}。{reason}',
+	],
 	Actions: ['Actions', 'Aktionen', 'Acciones', '操作'],
 	Calculations: ['Calculs', 'Berechnungen', 'Cálculos', '计算'],
 	'Filter:': ['Filtre :', 'Filter:', 'Filtro:', '筛选器：'],

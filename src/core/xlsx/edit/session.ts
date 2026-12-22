@@ -88,7 +88,13 @@ import * as sheets from './sheets';
 import * as sort from './sort';
 import * as structure from './structure';
 import * as tables from './tables';
-import type { EditSession, EditSessionOptions, WorkbookChange, WorkbookChangeKind } from './types';
+import type {
+	EditSession,
+	EditSessionOptions,
+	SkippedPivot,
+	WorkbookChange,
+	WorkbookChangeKind,
+} from './types';
 import { validateCellInput } from './validation';
 import { setSlicerConnections } from './slicer-connections';
 import * as view from './view';
@@ -227,6 +233,20 @@ export function createEditSession(
 		current.step.entries.length = from;
 	};
 
+	/** Remembers what a step says about its edits; the result puts that back after a failure. */
+	const savepoint = (current: OpenStep): (() => void) => {
+		const cells = current.cellRuns?.length ?? 0;
+		const ranges = current.ranges.length;
+		const { sheet } = current;
+		const { structural } = current.step;
+		return () => {
+			if (current.cellRuns) current.cellRuns.length = cells;
+			current.ranges.length = ranges;
+			current.sheet = sheet;
+			current.step.structural = structural;
+		};
+	};
+
 	const run = <T>(
 		label: string,
 		kind: WorkbookChangeKind,
@@ -275,10 +295,7 @@ export function createEditSession(
 					for (const range of scope.ranges) arrays.requireWhole(scope.sheet, range);
 		const outer = !open;
 		const current = open ?? begin(label, kind, info);
-		const cellMark = current.cellRuns?.length ?? 0;
-		const rangeMark = current.ranges.length;
-		const priorSheet = current.sheet,
-			priorStructure = current.step.structural;
+		const trim = savepoint(current);
 		if (!outer) {
 			// A hint describes one command; a step made of several cannot be followed in place.
 			delete current.step.calc;
@@ -317,10 +334,7 @@ export function createEditSession(
 				} else if (snapshot) restoreSnapshot(workbook, snapshot);
 			}
 			current.step.entries.length = mark;
-			if (current.cellRuns) current.cellRuns.length = cellMark;
-			current.ranges.length = rangeMark;
-			current.sheet = priorSheet;
-			current.step.structural = priorStructure;
+			trim();
 			if (outer) open = undefined;
 			throw error;
 		}
@@ -493,8 +507,13 @@ export function createEditSession(
 			session.batch('Refresh PivotTable', () => refreshPivotTable(ctx, s, name, patch)),
 		updatePivotTable: (s, name, patch) =>
 			session.batch('PivotTable Settings', () => updatePivotTable(ctx, s, name, patch)),
-		refreshAllPivotTables: () =>
-			session.batch('Refresh All PivotTables', () => refreshAllPivotTables(ctx)),
+		refreshAllPivotTables: () => {
+			let skipped: SkippedPivot[] = [];
+			session.batch('Refresh All PivotTables', () => {
+				skipped = refreshAllPivotTables(ctx, (fn) => session.batch('Refresh PivotTable', fn));
+			});
+			return skipped;
+		},
 		addPivotChart: (s, pivotSheet, name, anchor) =>
 			xlsxChartKit().addPivotChart(ctx, s, pivotSheet, name, anchor),
 		showPivotChartButtons: (s, index, visible, role) =>
@@ -632,7 +651,17 @@ export function createEditSession(
 			}),
 		batch(label, fn) {
 			if (open) {
-				fn();
+				// A caller may catch the error and go on, so a failed inner batch leaves nothing.
+				const inner = open;
+				const from = inner.step.entries.length;
+				const trim = savepoint(inner);
+				try {
+					fn();
+				} catch (error) {
+					rollback(inner, from);
+					trim();
+					throw error;
+				}
 				return;
 			}
 			const current = begin(label, 'batch', {});

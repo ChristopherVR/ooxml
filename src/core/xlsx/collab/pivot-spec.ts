@@ -3,7 +3,8 @@
 // writer wins per PivotTable. The output cells travel as ordinary cells, so peers see what the
 // author's refresh wrote. Part names and the cache id belong to one peer's package and are never
 // shared; a PivotTable a peer does not have is written as new parts on its save. A PivotTable
-// whose shared form is over `MAX_SHARED_PIVOT_CHARS` is not shared: it stays on its own peer.
+// `pivotShareable` refuses (too large, or a timeline and a date filter on one field, which older
+// releases cannot save) is not shared: it stays on its own peer.
 import type { CellValue, PivotTable } from '../model';
 import { PIVOT_AGGREGATES } from '../pivot/aggregates';
 import { MAX_SHARED_PIVOT_CHARS, pivotShareable, sharedPivotForm } from '../pivot/share-limit';

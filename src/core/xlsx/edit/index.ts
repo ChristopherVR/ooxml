@@ -114,6 +114,7 @@ export type {
 	PasteOptions,
 	PasteOperation,
 	PasteRequest,
+	SkippedPivot,
 	ValidationFailure,
 	ValidationResult,
 	WorkbookChange,

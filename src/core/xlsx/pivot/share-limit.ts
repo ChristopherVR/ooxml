@@ -2,6 +2,7 @@
 // definition with the cached source fields and records), so one with a large cache is kept on
 // the peer that has it: it is saved and edited there as before, but only while not shared.
 import type { PivotTable } from '../model-pivots';
+import { dateFilterPairs } from './date-filters';
 
 /** The largest shared PivotTable, measured as the JSON characters of its definition and cache. */
 export const MAX_SHARED_PIVOT_CHARS = 4 * 1024 * 1024;
@@ -25,6 +26,15 @@ export function sharedPivotSize(pivot: PivotTable): number {
 	return size;
 }
 
-/** Whether `pivot` is small enough to be shared in a collaboration room. */
+/**
+ * Why `pivot` stays on its own peer. Releases before the one that reads a timeline and a date filter
+ * on one field cannot save a workbook that holds such a PivotTable, so it never enters a room.
+ */
+export const pivotUnsharedReason = (pivot: PivotTable): 'dateFilters' | 'size' | undefined => {
+	if (dateFilterPairs(pivot).length) return 'dateFilters';
+	return sharedPivotSize(pivot) > MAX_SHARED_PIVOT_CHARS ? 'size' : undefined;
+};
+
+/** Whether `pivot` can be shared in a collaboration room. */
 export const pivotShareable = (pivot: PivotTable): boolean =>
-	sharedPivotSize(pivot) <= MAX_SHARED_PIVOT_CHARS;
+	pivotUnsharedReason(pivot) === undefined;
