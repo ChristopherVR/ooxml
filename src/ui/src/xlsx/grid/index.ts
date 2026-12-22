@@ -261,9 +261,8 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 		isEditing: () => editor.editing,
 		measureText: (text, font) => view.measurer.measure(text, font),
 		remeasure: () => {
-			view.measurer.clear();
+			view.remeasure();
 			drawings.redraw();
-			view.invalidate();
 		},
 		clipboard,
 		zoom: () => view.zoom(),

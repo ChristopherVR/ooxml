@@ -144,7 +144,7 @@ export class GridView {
 		for (const q of QUADRANTS) {
 			const box = h(doc, 'div', `xg-q xg-q-${q}`);
 			const plane = h(doc, 'div', 'xg-plane');
-			const cells = new CellLayer(doc);
+			const cells = new CellLayer(doc, this.measurer.lineHeight);
 			const lines = new GridlineLayer(doc);
 			const overlay = new SelectionLayer(doc);
 			const drawings = h(doc, 'div', 'xg-drawings');
@@ -229,6 +229,14 @@ export class GridView {
 		this.clearViews();
 		this.#layout();
 		this.paint();
+	}
+
+	/** Measures and paints every cell again, for when the fonts of the page changed. */
+	remeasure(): void {
+		this.measurer.clear();
+		// The painted cells look unchanged to their layer, but hold line heights of the old fonts.
+		for (const q of QUADRANTS) this.quads[q].cells.clear();
+		this.invalidate();
 	}
 
 	/** Drops cached cell views (after any model change) and schedules a repaint. */

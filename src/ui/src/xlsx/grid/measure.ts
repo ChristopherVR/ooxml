@@ -11,6 +11,12 @@ export interface TextMeasurer {
 	measureFont(text: string, font: FontView): number;
 	/** Natural canvas font box for mixed-run baseline alignment. */
 	fontMetrics(font: string): { ascent: number; descent: number } | undefined;
+	/**
+	 * The line height to set for `text`, as a CSS value: `normal` for Latin text. A browser
+	 * makes a `normal` line taller for every fallback font it draws with, which lifts the baseline of
+	 * Japanese or Korean text above the digits beside it; Excel keeps the line of the cell's font.
+	 */
+	lineHeight(text: string, font: string): string;
 	/** Forgets every cached width and font box (after webfont faces arrived). */
 	clear(): void;
 }
@@ -32,10 +38,28 @@ export function estimateWidth(text: string, font: string): number {
 	return units * size * bold;
 }
 
+/** Text a Latin workbook font may have to borrow glyphs for. */
+const NEEDS_FALLBACK = /[^\u0000-\u024f]/;
+
+/** The `normal` line height of the font itself: a line that holds no text uses no fallback. */
+function normalLineHeight(doc: Document, font: string): string {
+	const line = doc.createElement('div');
+	line.style.cssText = 'all:initial;position:absolute;visibility:hidden';
+	line.style.font = font;
+	const strut = doc.createElement('span');
+	strut.style.cssText = 'all:initial;display:inline-block';
+	line.append(strut);
+	doc.body.append(line);
+	const height = doc.defaultView?.getComputedStyle(line).height ?? '';
+	line.remove();
+	return Number.parseFloat(height) > 0 ? height : 'normal';
+}
+
 export function createTextMeasurer(doc: Document | undefined): TextMeasurer {
 	let context: CanvasRenderingContext2D | null | undefined;
 	const cache = new Map<string, number>();
 	const metricsCache = new Map<string, { ascent: number; descent: number }>();
+	const lineHeights = new Map<string, string>();
 	const ctx = (): CanvasRenderingContext2D | null => {
 		if (context !== undefined) return context;
 		try {
@@ -85,7 +109,18 @@ export function createTextMeasurer(doc: Document | undefined): TextMeasurer {
 			metricsCache.set(font, metrics);
 			return metrics;
 		},
+		lineHeight: (text, font) => {
+			if (!doc?.body || !NEEDS_FALLBACK.test(text)) return 'normal';
+			let height = lineHeights.get(font);
+			if (height === undefined) {
+				height = normalLineHeight(doc, font);
+				if (lineHeights.size > 10_000) lineHeights.clear();
+				if (height !== 'normal') lineHeights.set(font, height);
+			}
+			return height;
+		},
 		clear: () => {
+			lineHeights.clear();
 			cache.clear();
 			metricsCache.clear();
 		},

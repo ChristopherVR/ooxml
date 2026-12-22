@@ -193,8 +193,11 @@ export class CellLayer {
 	readonly #nodes = new Map<string, CellNode>();
 	readonly #pool: CellNode[] = [];
 
-	constructor(doc: Document) {
+	readonly #lineHeight: LineHeight | undefined;
+
+	constructor(doc: Document, lineHeight?: LineHeight) {
 		this.#doc = doc;
+		this.#lineHeight = lineHeight;
 		this.element = h(doc, 'div', 'xg-cells');
 	}
 
@@ -215,7 +218,7 @@ export class CellLayer {
 				node.hidden = false;
 			}
 			if (node.xgZoom !== zoom || !samePaint(node.xgItem, item))
-				paintCell(this.#doc, node, item, zoom);
+				paintCell(this.#doc, node, item, zoom, this.#lineHeight);
 			node.xgItem = item;
 			node.xgZoom = zoom;
 		}
@@ -239,13 +242,26 @@ export class CellLayer {
 	}
 }
 
-function paintText(doc: Document, box: HTMLElement, item: CellItem, zoom: number): void {
+/** The line height for a text in a font (`TextMeasurer.lineHeight`). */
+type LineHeight = (text: string, font: string) => string;
+
+function paintText(
+	doc: Document,
+	box: HTMLElement,
+	item: CellItem,
+	zoom: number,
+	lineHeight: LineHeight,
+): void {
 	const { view } = item;
 	const font = view.font;
 	const style = box.style;
 	style.left = `${item.textLeft}px`;
 	style.width = `${item.textWidth}px`;
-	style.font = cssFont(font, zoom * item.fontScale);
+	const boxFont = cssFont(font, zoom * item.fontScale);
+	style.font = boxFont;
+	// Set after `font`, which resets it. Upright vertical text is placed by its columns instead.
+	const lineOf: LineHeight = view.verticalText ? () => 'normal' : lineHeight;
+	style.lineHeight = lineOf(item.text, boxFont);
 	style.color = font.color;
 	// Rich runs carry their own decoration; a box decoration would underline every run.
 	const rich = !!view.rich?.length && item.text === view.text;
@@ -268,7 +284,9 @@ function paintText(doc: Document, box: HTMLElement, item: CellItem, zoom: number
 		for (const run of view.rich!) {
 			const part = h(doc, 'span');
 			part.textContent = run.text;
-			part.style.font = cssFont(run.font, zoom * item.fontScale);
+			const runFont = cssFont(run.font, zoom * item.fontScale);
+			part.style.font = runFont;
+			part.style.lineHeight = lineOf(run.text, runFont);
 			part.style.color = run.font.color;
 			part.style.textDecoration = textDecoration(run.font);
 			if (run.font.vertAlign)
@@ -299,7 +317,13 @@ function paintBorders(doc: Document, node: HTMLElement, item: CellItem): void {
 }
 
 /** Writes a cell node from scratch (only called when its signature changed). */
-export function paintCell(doc: Document, node: HTMLElement, item: CellItem, zoom: number): void {
+export function paintCell(
+	doc: Document,
+	node: HTMLElement,
+	item: CellItem,
+	zoom: number,
+	lineHeight: LineHeight = () => 'normal',
+): void {
 	const { view } = item;
 	const style = node.style;
 	style.left = `${item.x}px`;
@@ -401,7 +425,7 @@ export function paintCell(doc: Document, node: HTMLElement, item: CellItem, zoom
 	}
 	if (item.text) {
 		const box = h(doc, 'div', 'xg-t');
-		paintText(doc, box, item, zoom);
+		paintText(doc, box, item, zoom, lineHeight);
 		const slots =
 			Number(Boolean(view.linkedData)) +
 			Number(Boolean(view.icon && (view.linkedData || view.hAlign !== 'right')));

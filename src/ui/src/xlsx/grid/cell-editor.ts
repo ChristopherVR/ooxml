@@ -310,6 +310,7 @@ export class CellEditor implements EditDriver {
 			? cssFont(cell.font, zoom)
 			: `${Math.round(14.67 * (zoom / 100))}px "Calibri", "Carlito", sans-serif`;
 		this.host.style.font = font;
+		this.host.style.lineHeight = view.measurer.lineHeight(state.text, font);
 		const lines = state.text.split('\n');
 		const widest = Math.max(...lines.map((line) => view.measurer.measure(line, font)));
 		const lineH = Math.ceil((cell?.font.sizePx ?? 14.67) * (zoom / 100) * 1.25);
