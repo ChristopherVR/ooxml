@@ -3,6 +3,7 @@ import type JSZip from 'jszip';
 
 import type { IPptxSlideRelationshipRegistry } from '../core/builders';
 import type { PptxComment, PptxModernCommentAuthor, PptxSlide, XmlObject } from '../types';
+import { canWriteXmlPart } from './own-part';
 import { promoteCommentToModern, usesModernCommentFormat } from './comment-thread-format';
 import {
 	buildModernAuthorPart,
@@ -65,9 +66,17 @@ export interface SaveModernSlideCommentsInput {
 
 export function saveModernSlideComments(init: SaveModernSlideCommentsInput): void {
 	const previous = init.relationships.removeRelationshipsByType(MODERN_COMMENT_RELATIONSHIP);
-	const priorPath =
-		init.slide.modernCommentPart?.path ||
-		(previous.target ? resolvePartPath(init.slide.id, previous.target) : undefined);
+	const related = previous.target ? resolvePartPath(init.slide.id, previous.target) : undefined;
+	// The model's name counts only for this slide's own part or a free name among the comments.
+	const named = init.slide.modernCommentPart?.path;
+	const priorPath = canWriteXmlPart(
+		'modernComments',
+		named,
+		new Set(related ? [related] : []),
+		init.zip,
+	)
+		? named
+		: related;
 	const comments = modernComments(init.slide);
 	if (comments.length === 0) {
 		if (priorPath) {

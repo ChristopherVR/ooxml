@@ -55,6 +55,41 @@ function syncDocs(a: Y.Doc, b: Y.Doc): void {
 }
 
 describe('reconcileSlidesInYDoc', () => {
+	it('leaves out customer data that names another part, and keeps it in the room', () => {
+		const doc = new Y.Doc();
+		const good = [{ id: 'customXml/item1.xml', data: '<a/>', contentType: 'application/xml' }];
+		const refused = [
+			[{ ...good[0], id: 'ppt/presentation.xml' }],
+			[{ ...good[0], contentType: 'application/vnd.ms-office.vbaProject' }],
+			[{ ...good[0], rawXml: { 'p:x><p:y/><p:z': '' } }],
+			[{ ...good[0], data: 'x'.repeat(4_000_001) }],
+		];
+		writeSlidesToYDoc(
+			[makeSlide('s1', [], { customerData: good })].concat(
+				refused.map((customerData, i) => makeSlide(`bad${i}`, [], { customerData })),
+			),
+			asDoc(doc),
+			factories,
+		);
+		const read = readSlidesFromYDoc(asDoc(doc));
+		expect(read[0]!.customerData).toStrictEqual(good);
+		for (const slide of read.slice(1)) {
+			expect(slide.customerData).toBeUndefined();
+			expect(slide.warnings).toMatchObject([{ code: 'COLLABORATION_REMOTE_VALUE_REJECTED' }]);
+		}
+
+		reconcileSlidesInYDoc(
+			read.map((slide) => ({ ...slide, notes: 'edited' })),
+			asDoc(doc),
+			factories,
+		);
+		const stored = (doc.getArray(YDOC_SLIDES_KEY).get(1) as Y.Map<unknown>).get('_cu');
+		expect(JSON.parse(String(stored))).toStrictEqual(refused[0]);
+
+		reconcileSlidesInYDoc([{ ...read[0]!, customerData: undefined }], asDoc(doc), factories);
+		expect((doc.getArray(YDOC_SLIDES_KEY).get(0) as Y.Map<unknown>).get('_cu')).toBeUndefined();
+	});
+
 	it('keeps URL-like speaker notes as text during seeding and reconciliation', () => {
 		const doc = new Y.Doc();
 		const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unexpected fetch'));

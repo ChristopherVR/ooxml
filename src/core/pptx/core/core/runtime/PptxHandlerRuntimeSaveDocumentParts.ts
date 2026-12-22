@@ -33,6 +33,7 @@ import { shouldSaveEmbeddedFontVerbatim } from '../../utils/deferred-embedded-fo
 import { serializeEmbeddedFontList, setEmbeddedFontList } from '../../utils/embedded-font-list';
 import { mayNewlyEmbedFontData } from '../../utils/embedded-font-permission';
 import { obfuscateFont, generateFontGuid } from '../../utils/font-deobfuscation';
+import { isOwnPartPlace } from '../../utils/own-part';
 import { safeResolveZipPath } from '../../utils/safe-path';
 import { applySmartArtConnectorLabels } from '../../utils/smartart-connector-labels';
 import { parseSmartArtPresLayoutVars } from '../../utils/smartart-pres-layout-vars';
@@ -273,7 +274,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				if (saveLayout && smartArtData.layoutRelId) {
 					const layoutTarget = relationships?.get(smartArtData.layoutRelId);
 					if (layoutTarget) {
-						this.zip.file(this.resolveImagePath(slidePath, layoutTarget), saveLayout.xml);
+						const layoutPath = this.resolveImagePath(slidePath, layoutTarget);
+						if (await this.isDiagramPart(layoutPath, 'layoutDef'))
+							this.zip.file(layoutPath, saveLayout.xml);
 					}
 				}
 
@@ -293,8 +296,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						presentationIds,
 						(style) => this.createRunPropertiesFromTextStyle(style),
 					);
-					if (drawingTarget && drawingXml) {
-						const drawingPath = this.resolveImagePath(slidePath, drawingTarget);
+					const drawingPath = drawingTarget && this.resolveImagePath(slidePath, drawingTarget);
+					if (drawingPath && drawingXml && (await this.isDiagramPart(drawingPath, 'drawing'))) {
 						const pictureSource = smartArtData.pictureLayoutSource;
 						const savedData = await this.zip.file(dataPartPath)?.async('string');
 						const pictureCache =
@@ -377,8 +380,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		smartArtData: SmartArtPptxElement['smartArtData'],
 	): Promise<void> {
 		if (smartArtData?.colorsRelId && smartArtData.builtinColorsXml) {
-			this.writeSmartArtDefinitionPart(
+			await this.writeSmartArtDefinitionPart(
 				slidePath,
+				'colorsDef',
 				smartArtData.colorsRelId,
 				smartArtData.builtinColorsXml,
 			);
@@ -409,8 +413,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		smartArtData: SmartArtPptxElement['smartArtData'],
 	): Promise<void> {
 		if (smartArtData?.styleRelId && smartArtData.builtinQuickStyleXml) {
-			this.writeSmartArtDefinitionPart(
+			await this.writeSmartArtDefinitionPart(
 				slidePath,
+				'styleDef',
 				smartArtData.styleRelId,
 				smartArtData.builtinQuickStyleXml,
 			);
@@ -436,12 +441,34 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/** Replace a colours or quick-style part with a built-in definition picked in a gallery. */
-	private writeSmartArtDefinitionPart(slidePath: string, relId: string, xml: string): void {
+	private async writeSmartArtDefinitionPart(
+		slidePath: string,
+		root: string,
+		relId: string,
+		xml: string,
+	): Promise<void> {
 		const target = this.slideRelsMap.get(slidePath)?.get(relId);
-		if (!target) {
-			return;
+		const path = target && this.resolveImagePath(slidePath, target);
+		if (path && (await this.isDiagramPart(path, root))) {
+			this.zip.file(path, smartArtDefinitionPartXml(xml));
 		}
-		this.zip.file(this.resolveImagePath(slidePath, target), smartArtDefinitionPartXml(xml));
+	}
+
+	/**
+	 * Whether a relationship id of the diagram leads to a part of the diagram: the id is a value of
+	 * the model, and the slide has relationships to its layout, notes and pictures as well.
+	 */
+	private async isDiagramPart(path: string, root: string): Promise<boolean> {
+		const part = this.zip.file(path);
+		if (!part) return isOwnPartPlace('diagram', path);
+		try {
+			const parsed = this.parser.parse(await part.async('string')) as XmlObject;
+			return Object.keys(parsed).some(
+				(key) => this.compatibilityService.getXmlLocalName(key) === root,
+			);
+		} catch {
+			return false;
+		}
 	}
 
 	/**

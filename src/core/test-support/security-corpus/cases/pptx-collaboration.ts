@@ -1,5 +1,7 @@
+import JSZip from 'jszip';
 import * as Y from 'yjs';
 
+import { PresentationBuilder } from '../../../pptx/core/builders/sdk/PresentationBuilder';
 import type { PptxSlide } from '../../../pptx/core/types';
 import {
 	configureCollaborationMedia,
@@ -32,6 +34,100 @@ function received(elements: Record<string, unknown>[]): Record<string, unknown>[
 const box = { x: 0, y: 0, width: 10, height: 10 };
 
 export const cases: readonly SecurityCase[] = [
+	{
+		name: 'a part name in the model never replaces a part of another kind',
+		limits: { ms: 12_000, heapMb: 256 },
+		async run() {
+			const { handler, data, createSlide } = await PresentationBuilder.create();
+			data.slides.push(createSlide('Blank').build(), createSlide('Blank').build());
+			await handler.save(data.slides);
+			const [first, second] = data.slides;
+			if (!first || !second) return null;
+			const target = second.id;
+			const customerData = [{ id: target, data: '<other/>', contentType: 'application/xml' }];
+			const doc = new Y.Doc();
+			const room = doc as unknown as YDocLike;
+			writeSlidesToYDoc([{ ...first, customerData }], room, factories);
+			const received = readSlidesFromYDoc(room)[0]?.customerData ?? null;
+			// The writer holds without the room's check too: a host can pass the same model.
+			Object.assign(first, {
+				customerData,
+				slideSynchronization: {
+					serverSlideId: '1',
+					serverSlideModifiedTime: '',
+					clientInsertedTime: '',
+					partPath: target,
+				},
+			});
+			first.elements.push({
+				...box,
+				id: 'clip',
+				type: 'media',
+				mediaType: 'video',
+				mediaPath: target,
+				mediaData: 'data:video/mp4;base64,AAAA',
+			} as unknown as PptxSlide['elements'][number]);
+			const png = 'data:image/png;base64,iVBORw0KGgo=';
+			const presentation = 'ppt/presentation.xml';
+			const layout = 'ppt/slideLayouts/slideLayout1.xml';
+			first.elements.push(
+				...([
+					{ type: 'zoom', zoomType: 'slide', targetSlideIndex: 1, imagePath: presentation },
+					// The first names the part, the second would write it as its own.
+					{ type: 'media', mediaType: 'video', mediaPath: layout },
+					{ type: 'media', mediaType: 'video', mediaPath: layout, mediaData: png },
+					{ type: 'picture', imagePath: 'PPT/MEDIA/image1.png' },
+					{ type: 'picture' },
+				].map((fields, index) => ({
+					...box,
+					id: `more-${index}`,
+					...(fields.type === 'media' ? {} : { imageData: png }),
+					...fields,
+				})) as unknown as PptxSlide['elements']),
+			);
+			second.customerData = [{ id: layout }, { id: layout, data: '<other/>' }];
+			const chart = {
+				...box,
+				id: 'chart',
+				type: 'chart',
+				chartData: {
+					chartType: 'bar',
+					categories: ['A'],
+					series: [{ name: 'S', values: [1] }],
+				},
+			} as unknown as PptxSlide['elements'][number];
+			second.elements.push(chart);
+			await handler.save(data.slides);
+			if (chart.type === 'chart' && chart.chartData) {
+				Object.assign(chart.chartData, {
+					colorStylePartPath: layout,
+					colorPalette: ['#FF0000'],
+					colorStyleOriginalPalette: [],
+					series: [{ name: 'S', values: [2] }],
+				});
+			}
+			const zip = await JSZip.loadAsync(await handler.save(data.slides));
+			const root = async (path: string) =>
+				/<(p:\w+)/u.exec((await zip.file(path)?.async('string')) ?? '')?.[1] ?? null;
+			const keys = Object.keys(zip.files).map((name) => name.toLowerCase());
+			return {
+				received,
+				slide: await root(target),
+				presentation: await root(presentation),
+				layout: await root(layout),
+				colorStyle: ((await zip.file(layout)?.async('string')) ?? '').includes('colorStyle'),
+				oneSpelling: new Set(keys).size === keys.length,
+			};
+		},
+		expected: {
+			received: null,
+			slide: 'p:sld',
+			presentation: 'p:presentation',
+			layout: 'p:sldLayout',
+			colorStyle: false,
+			oneSpelling: true,
+		},
+	},
 	{
 		name: 'room media reads the local blob without requesting addresses supplied by the deck',
 		limits: { ms: 2_000, heapMb: 160 },

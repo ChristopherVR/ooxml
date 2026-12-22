@@ -25,7 +25,7 @@ import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 import { getAssetsMap, reconcileAssetFields } from './collaboration-assets';
 import { type CollaborationMedia, collaborationMedia } from './collaboration-media';
 import { collectSharedMedia, sharedValue, stringifyShared } from './collaboration-media-token';
-import { sharedSlideRecord } from './collaboration-remote-values';
+import { isRefusedSlideField, sharedSlideRecord } from './collaboration-remote-values';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from './collaboration-sync';
 import {
 	COMPLEX_ELEMENT_FIELDS,
@@ -81,12 +81,13 @@ function reconcileComplexFields(
 	ymap: YMapLike,
 	rec: Record<string, unknown>,
 	fields: Readonly<Record<string, string>>,
+	isKept?: (field: string) => boolean,
 ): void {
 	for (const [original, prefixed] of Object.entries(fields)) {
 		const next = rec[original] === undefined ? undefined : stringifyShared(rec[original]);
 		const current = ymap.get(prefixed);
 		if (next === undefined) {
-			if (current !== undefined) {
+			if (current !== undefined && isKept?.(original) !== true) {
 				ymap.delete(prefixed);
 			}
 		} else if (current !== next) {
@@ -280,7 +281,9 @@ export function reconcileSlideYMap(
 ): void {
 	const rec = sharedSlideRecord(slide);
 	reconcileScalars(ymap, rec, SCALAR_SLIDE_KEYS);
-	reconcileComplexFields(ymap, rec, COMPLEX_SLIDE_FIELDS);
+	reconcileComplexFields(ymap, rec, COMPLEX_SLIDE_FIELDS, (field) =>
+		isRefusedSlideField(slide as unknown as Record<string, unknown>, field),
+	);
 
 	let elements = ymap.get('elements');
 	if (!isYArrayLike(elements)) {

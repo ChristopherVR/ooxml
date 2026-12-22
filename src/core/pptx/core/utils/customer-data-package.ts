@@ -1,5 +1,6 @@
 import type JSZip from 'jszip';
 
+import { resolvePartPath } from '../../../opc/relationships';
 import { buildXml, parseXml, type XmlDocument, type XmlElement } from '../../../xml/index';
 import type { PptxCustomerData, XmlObject } from '../types';
 import {
@@ -8,6 +9,14 @@ import {
 	listChildren,
 	removeIfEmpty,
 } from './cust-data-list-dom';
+import {
+	canWriteXmlPart,
+	hasPart,
+	isCustomerDataType,
+	isOtherPartType,
+	relatedParts,
+} from './own-part';
+import { hasOnlyXmlNames } from './raw-markup-names';
 import { safeResolveZipPath } from './safe-path';
 
 export const CUSTOM_XML_RELATIONSHIP_TYPE =
@@ -31,6 +40,12 @@ export async function writeCustomerDataScopes(
 	codec: XmlCodec,
 ): Promise<void> {
 	let nextIndex = maxCustomXmlIndex(zip) + 1;
+	const freePath = (): string => {
+		let path: string;
+		do path = `customXml/item${nextIndex++}.xml`;
+		while (hasPart(zip, path));
+		return path;
+	};
 	const contentTypes = new Map<string, string>();
 	for (const scope of scopes) {
 		const sourceXml = await zip.file(scope.sourcePartPath)?.async('string');
@@ -55,28 +70,48 @@ export async function writeCustomerDataScopes(
 				};
 		const relsRoot = (relsData['Relationships'] ??= {}) as XmlObject;
 		const relationships = ensureArray(relsRoot['Relationship']);
+		const related = relatedParts(relationships, scope.sourcePartPath, isCustomXmlType);
 		const authoredEntries: XmlObject[] = [];
 		for (const entry of scope.entries) {
 			const suppliedPath = entry.id ? safeResolveZipPath('', entry.id) : null;
-			const path = suppliedPath || `customXml/item${nextIndex++}.xml`;
-			if (entry.data === undefined && !zip.file(path)) {
-				continue;
-			}
+			const partType = suppliedPath
+				? await resolveContentType(zip, codec, suppliedPath)
+				: undefined;
+			const existing = suppliedPath && related.has(suppliedPath) ? zip.file(suppliedPath) : null;
+			// The item as the file has it: its name and type stay, whatever they are.
+			const untouched =
+				existing !== null &&
+				(entry.data === undefined || (await existing.async('string')) === entry.data);
+			// Without data an entry can only stand for an item this part has.
+			if (entry.data === undefined && !untouched) continue;
+			const own =
+				untouched ||
+				(canWriteXmlPart('customerData', suppliedPath, related, zip) &&
+					(partType === undefined || !hasPart(zip, suppliedPath) || !isOtherPartType(partType)));
+			const path = suppliedPath && own ? suppliedPath : freePath();
 			entry.id = path;
-			entry.contentType ??= DEFAULT_CONTENT_TYPE;
-			if (entry.data !== undefined) {
+			if (untouched && partType) {
+				entry.contentType = partType;
+			} else if (!isCustomerDataType(entry.contentType)) {
+				entry.contentType =
+					path === suppliedPath && partType && !isOtherPartType(partType)
+						? partType
+						: DEFAULT_CONTENT_TYPE;
+			}
+			if (!untouched && entry.data !== undefined) {
 				zip.file(path, entry.data);
 			}
 			const relationship = upsertRelationship(
 				relationships,
 				entry,
 				relativeTarget(scope.sourcePartPath, path),
+				(target) => resolvePartPath(scope.sourcePartPath, target) === path,
 			);
 			entry.relId = String(relationship['@_Id']);
-			const rawEntry = { ...(entry.rawXml ?? {}), '@_r:id': entry.relId };
+			const rawEntry = { ...ownMarkup(entry.rawXml), '@_r:id': entry.relId };
 			entry.rawXml = rawEntry;
 			authoredEntries.push(rawEntry);
-			contentTypes.set(path, entry.contentType);
+			if (!untouched) contentTypes.set(path, entry.contentType);
 		}
 		replaceCustomerDataEntries(sourceDoc, container, authoredEntries, codec);
 		relsRoot['Relationship'] = relationships;
@@ -119,24 +154,33 @@ function upsertRelationship(
 	relationships: XmlObject[],
 	entry: PptxCustomerData,
 	target: string,
+	isTarget: (target: string) => boolean,
 ): XmlObject {
-	let relationship = relationships.find(
-		(item) => String(item['@_Id'] ?? '') === entry.relId && isCustomXmlRelationship(item['@_Type']),
+	// Only the relationship of this very item is its own: the id can name another one of the part.
+	const own = relationships.filter(
+		(item) => isCustomXmlType(String(item['@_Type'] ?? '')) && isTarget(String(item['@_Target'])),
 	);
+	let relationship = own.find((item) => String(item['@_Id'] ?? '') === entry.relId) ?? own[0];
 	if (!relationship) {
 		entry.relId = nextRelationshipId(relationships);
 		relationship = {};
 		relationships.push(relationship);
 	}
-	relationship['@_Id'] = entry.relId!;
+	entry.relId = String(relationship['@_Id'] ?? entry.relId);
+	relationship['@_Id'] = entry.relId;
 	relationship['@_Type'] = CUSTOM_XML_RELATIONSHIP_TYPE;
 	relationship['@_Target'] = target;
 	delete relationship['@_TargetMode'];
 	return relationship;
 }
 
-function isCustomXmlRelationship(value: unknown): boolean {
-	return String(value ?? '').endsWith('/relationships/customXml');
+function isCustomXmlType(type: string): boolean {
+	return type.endsWith('/relationships/customXml');
+}
+
+/** What an entry carries besides its relationship, when it can be written as markup. */
+function ownMarkup(rawXml: XmlObject | undefined): XmlObject {
+	return rawXml && hasOnlyXmlNames(rawXml) ? rawXml : {};
 }
 
 /**

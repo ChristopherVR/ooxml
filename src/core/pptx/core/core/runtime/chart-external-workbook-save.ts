@@ -20,6 +20,7 @@ import type { CompatibilityWarningInput } from '../../services/PptxCompatibility
 import type { PptxExternalData } from '../../types';
 import type { PptxChartWorkbookWrite } from '../../utils/chart-xlsx-writer';
 import { followWorkbookWrite, type ChartDataSheets } from '../../utils/chart-workbook-sheets';
+import { partRelatesTo } from '../../utils/own-part';
 
 /** The runtime primitives this module needs, kept explicit for testability. */
 export interface ChartExternalWorkbookSaveDeps {
@@ -35,6 +36,9 @@ export interface ChartWorkbookCellsWritten {
 	partName: string;
 	changes: readonly ChartWorkbookCellChange[];
 }
+
+/** The relationships by which a chart names its own workbook. */
+export const CHART_WORKBOOK = /\/(?:package|oleObject)$/iu;
 
 /** Whether every write landed, and the cells the writes changed, when any did. */
 export interface ChartExternalWorkbookSaveResult {
@@ -70,14 +74,19 @@ export async function saveChartExternalWorkbookUpdates(
 	writes: readonly PptxChartWorkbookWrite[],
 	atomic = false,
 ): Promise<ChartExternalWorkbookSaveResult> {
-	const target = externalData
-		? {
-				...(externalData.targetPath
-					? { partName: deps.resolveImagePath(chartPartPath, externalData.targetPath) }
-					: {}),
-				...(externalData.isExternal ? { external: true } : {}),
-			}
+	const partName = externalData?.targetPath
+		? deps.resolveImagePath(chartPartPath, externalData.targetPath)
 		: undefined;
+	// A workbook that is not this chart's own is left alone, like one outside the package.
+	const foreign =
+		partName !== undefined &&
+		writes.length > 0 &&
+		deps.zip.file(partName) !== null &&
+		!(await partRelatesTo(deps.zip, chartPartPath, partName, CHART_WORKBOOK));
+	const target = externalData && {
+		...(partName !== undefined && { partName }),
+		...((externalData.isExternal || foreign) && { external: true }),
+	};
 	let written: ChartWorkbookCellsWritten | undefined;
 	const read = new Map<string, Uint8Array | undefined>();
 	const complete = await saveChartWorkbookUpdates(

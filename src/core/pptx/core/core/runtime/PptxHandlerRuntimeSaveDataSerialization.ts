@@ -132,6 +132,7 @@ import {
 	chartDataFromBaseline,
 	matchesChartDataBaseline,
 } from './chart-data-baseline';
+import { partRelatesTo } from '../../utils/own-part';
 import { xmlChild, xmlPath } from '../../utils/xml-access';
 import { applyChartExUpdate, chartExLayoutChanged } from './chart-cx-update';
 import {
@@ -420,8 +421,17 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				const method = chartData.colorMethod ?? 'cycle';
 				if (paletteChanged || method !== chartData.colorStyleOriginalMethod) {
 					const colorFile = this.zip.file(chartData.colorStylePartPath);
-					if (colorFile) {
-						const colorTree = this.parser.parse(await colorFile.async('string')) as XmlObject;
+					const colorTree =
+						colorFile &&
+						(await partRelatesTo(
+							this.zip,
+							chartData.chartPartPath ?? '',
+							chartData.colorStylePartPath,
+							/\/chartColor(?:Style)?$/iu,
+						))
+							? (this.parser.parse(await colorFile.async('string')) as XmlObject)
+							: undefined;
+					if (colorTree && this.xmlLookupService.getChildByLocalName(colorTree, 'colorStyle')) {
 						applyChartColorStyleXml(colorTree, chartData.colorPalette, method);
 						this.zip.file(chartData.colorStylePartPath, this.builder.build(colorTree));
 					}

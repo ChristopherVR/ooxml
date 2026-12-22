@@ -3,6 +3,7 @@ import type JSZip from 'jszip';
 import type { PptxCommentAuthor, XmlObject } from '../../types';
 import { at } from '../../../../geometry/indexed';
 import { isFiniteNumber } from '../../../../units/finite';
+import { MediaParts } from '../../utils/media-parts';
 
 export type PptxSaveMediaKind = 'image' | 'audio' | 'video';
 
@@ -25,6 +26,9 @@ export interface PptxCommentAuthorDescriptor {
 }
 
 export class PptxSaveState {
+	/** Decides which media part a value of the model may write. */
+	public readonly media = new MediaParts();
+
 	private readonly commentAuthorMap: Map<string, string>;
 
 	/** Original author details loaded from the file, for round-trip preservation. */
@@ -251,6 +255,7 @@ export class PptxSaveState {
 	}
 
 	private initializeZipState(zip: JSZip): void {
+		this.media.capture(zip);
 		zip.forEach((relativePath) => {
 			const slideMatch = relativePath.match(/^ppt\/slides\/slide(\d+)\.xml$/);
 			if (slideMatch) {

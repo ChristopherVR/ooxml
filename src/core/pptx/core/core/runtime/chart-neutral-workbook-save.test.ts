@@ -22,6 +22,10 @@ describe('PowerPoint structural workbook save', () => {
 		const original = await oldZip.file('xl/worksheets/sheet1.xml')!.async('string');
 		const zip = new JSZip();
 		zip.file('ppt/embeddings/chart.xlsx', bytes);
+		zip.file(
+			'ppt/charts/_rels/chart1.xml.rels',
+			'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/package" Target="../embeddings/chart.xlsx"/></Relationships>',
+		);
 		const model = addChartSeries(columnChart(), { name: 'Added', values: [41, 42] });
 		const chart = {
 			chartType: 'bar',

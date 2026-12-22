@@ -1324,6 +1324,45 @@ const noUnguardedDomSpec = {
 	},
 };
 
+/** Fields of the presentation model that name the part their content is kept in. */
+const PART_FIELD =
+	'(?:imagePath|mediaPath|modelPath|posterFramePath|soundPath|svgPath|inkPartPath|colorStylePartPath)';
+const PART_CHECK = /\bmedia\.use\(|\b(?:canWriteXmlPart|partRelatesTo)\(/;
+
+const noUncheckedPartWrite = {
+	meta: {
+		type: 'problem',
+		docs: { description: 'A part name in the model is checked before it is written.' },
+		messages: {
+			unchecked:
+				'This part name comes from the model, which another person or a host can fill in: it can name any part of the package. Ask saveSession.media.use (media), canWriteXmlPart (XML of its own kind) or partRelatesTo (a part the source names itself) first, and write a new part otherwise.',
+		},
+		schema: [],
+	},
+	create(context) {
+		const { sourceCode } = context;
+		const field = new RegExp(`\\.${PART_FIELD}$`);
+		return {
+			CallExpression(node) {
+				if (methodName(node) !== 'file' || node.arguments.length < 2) return;
+				if (!/(?:^|\.)zip$/i.test(sourceCode.getText(node.callee.object))) return;
+				let enclosing = node.parent;
+				while (enclosing && !isFunction(enclosing)) enclosing = enclosing.parent;
+				const code = sourceCode.getText(enclosing ?? undefined);
+				if (PART_CHECK.test(code)) return;
+				const path = unwrap(node.arguments[0]);
+				const named =
+					path.type === 'Identifier'
+						? new RegExp(
+								`\\b${path.name.replaceAll('$', '\\$')}\\s*(?:\\?\\?|\\|\\|)?=\\s*[\\w.?!]*\\.${PART_FIELD}\\b`,
+							).test(code)
+						: field.test(sourceCode.getText(path));
+				if (named) context.report({ node, messageId: 'unchecked' });
+			},
+		};
+	},
+};
+
 export default {
 	meta: { name: 'security' },
 	rules: {
@@ -1348,5 +1387,6 @@ export default {
 		'no-raw-markup-attribute': noRawMarkupAttribute,
 		'no-unchecked-pasted-json': noUncheckedPastedJson,
 		'no-unguarded-dom-spec': noUnguardedDomSpec,
+		'no-unchecked-part-write': noUncheckedPartWrite,
 	},
 };

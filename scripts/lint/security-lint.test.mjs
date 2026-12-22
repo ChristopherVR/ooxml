@@ -486,6 +486,39 @@ describe('security lint rules', () => {
 	});
 });
 
+describe('no-unchecked-part-write', () => {
+	const file = 'pptx/core/write.ts';
+	const write = (check) => `export function f(this: any, el: any, data: Uint8Array) {
+		let path = el.imagePath;
+		${check}
+		this.zip.file(path, data);
+	}`;
+
+	it('flags a part name of the model that is written unchecked, and only there', () => {
+		assert.deepEqual(findings(write('path ??= next();'), file), ['no-unchecked-part-write']);
+		assert.deepEqual(
+			findings('export const f = (zip: any, c: any) => zip.file(c.colorStylePartPath, "");', file),
+			['no-unchecked-part-write'],
+		);
+		assert.deepEqual(findings(write('path ??= next();'), 'docx/write.ts'), []);
+	});
+
+	it('leaves a checked name, a read and a new name alone', () => {
+		assert.deepEqual(
+			findings(write('if (!s.media.use(path, id, el.imageData)) path = next();'), file),
+			[],
+		);
+		assert.deepEqual(
+			findings('export const f = (zip: any, el: any) => zip.file(el.imagePath);', file),
+			[],
+		);
+		assert.deepEqual(
+			findings('export const f = (zip: any, next: any) => zip.file(next(), "");', file),
+			[],
+		);
+	});
+});
+
 describe('security lint baseline', () => {
 	const diagnostics = [
 		{ filename: 'a.ts', code: 'r1' },

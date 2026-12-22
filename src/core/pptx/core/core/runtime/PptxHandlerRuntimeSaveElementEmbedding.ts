@@ -334,7 +334,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				if (blipFill) applyNewPictureLayout(blipFill, el, this.pictureFillSaveContext(el, ctx));
 				return picture;
 			}
-			let targetImagePath = el.imagePath;
+			const use = ctx.saveSession.media.use(el.imagePath, ctx.slide.id, el.imageData!);
+			let targetImagePath = use || shape ? el.imagePath : undefined;
 			if (!targetImagePath) {
 				// A new picture: identical bytes share one media part (and, on one
 				// slide, one relationship) instead of a copy per picture.
@@ -369,7 +370,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					return shape;
 				}
 			}
-			if (targetImagePath) {
+			if (targetImagePath && use !== 'keep') {
 				// Never write bytes of one format into a file with a different
 				// extension. EMF/WMF parts are converted to PNG data URLs at
 				// load time so the browser can render them; if we blindly wrote
@@ -388,6 +389,17 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					!(targetExt === 'jpg' && parsedExt === 'jpeg') &&
 					!(targetExt === 'jpeg' && parsedExt === 'jpg');
 				if (!extensionMismatch) {
+					if (shape && !use && targetImagePath === el.imagePath) {
+						// Other bytes under the name of a part that is not this picture's alone.
+						const relationshipId = this.embedEditedPictureBytes(parsedImage, ctx);
+						const rebound = rebindPictureBlip(shape, relationshipId);
+						if (!rebound) return shape;
+						el.imagePath = ctx.saveSession.mediaPathForContent(
+							parsedImage.bytes,
+							parsedImage.extension,
+						).path;
+						return rebound;
+					}
 					this.zip.file(targetImagePath, parsedImage.bytes);
 				}
 			}
@@ -524,10 +536,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				this.parseDataUrlToBytes(mediaElement.mediaData);
 			if (parsedMedia) {
 				let targetMediaPath = mediaElement.mediaPath;
-				if (!targetMediaPath) {
+				const use = ctx.saveSession.media.use(
+					targetMediaPath,
+					ctx.slide.id,
+					mediaElement.mediaData,
+				);
+				if (!targetMediaPath || !use) {
 					targetMediaPath = ctx.saveSession.nextMediaPath(parsedMedia.extension, mediaType);
 				}
-				this.zip.file(targetMediaPath, parsedMedia.bytes);
+				if (use !== 'keep') this.zip.file(targetMediaPath, parsedMedia.bytes);
 				const relationshipTarget = targetMediaPath.replace(/^ppt\//u, '../');
 				if (!mediaRelationshipId) {
 					mediaRelationshipId = ctx.slideRelationshipRegistry.nextRelationshipId();
