@@ -318,8 +318,13 @@ different ones. Only paragraphs and runs that a version left as they were count 
 merge asks instead of guessing when both versions changed, moved or removed the same item, when both
 added something at the same place, when one added something beside an item the other moved or
 changed, when equal items (empty paragraphs, for example) can be matched in more than one way, and
-when the result would hold a paragraph, a bookmark name or a comment's place twice. An addition
-between several changed items without an ID asks too, since such edits can hide a shift. Tracked
+when the result would hold a paragraph, a bookmark name or a comment's place twice. When
+one version rewrote several items without an ID in a row, an addition between them or any change to
+one of them asks too, since such edits can hide a shift; formatting many items does not. When both
+removed an item without an ID and either has a paragraph (or, for a run, a run) with new text
+anywhere in the part, it asks, since the item may have been edited and moved. An item without an ID that one version edited and moved in
+place of another one counts as an edit of that one: text the other version added beside its old
+place stays there. Tracked
 changes, bookmarks and other ranges both versions numbered alike get ids of their own. A long
 document with many equal paragraphs, or with thousands of changed ones, therefore often asks. Incompatible replacements, colliding new relationship
 IDs and conflicting opaque parts stay unresolved too. Excel and Visio reuse their collaboration mappings, with additional

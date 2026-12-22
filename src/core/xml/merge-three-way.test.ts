@@ -230,6 +230,40 @@ describe('a branch that edits, adds and removes unkeyed items at once', () => {
 		]);
 	});
 
+	it('asks when both edit one item and move it in place of another one', () => {
+		const lists = (...values: string[][]) =>
+			wrapped(
+				values.map((v, at) => `<c id="${at}">${v.map((p) => `<p>${p}</p>`).join('')}</c>`).join(''),
+			);
+		const status = (l: string, r: string) =>
+			mergeXmlThreeWay(lists(['A', 'B'], ['C'], ['D']), l, r, resize).status;
+		expect(status(lists(['B'], ['A1'], ['D']), lists(['B'], ['C'], ['A2']))).toBe('unresolved');
+		// Also when their list has another change of one version.
+		expect(status(lists(['B2'], ['A1'], ['D']), lists(['B'], ['C'], ['A2']))).toBe('unresolved');
+		// Taken out by both, with nothing of its kind it could have become.
+		expect(status(lists(['B'], ['C'], []), lists(['B'], [], ['D']))).toBe('merged');
+	});
+
+	it('lets one version format every item while the other adds or rewrites one', () => {
+		const large = (...values: string[]) => wrapped(values.map((v) => `<p s="2">${v}</p>`).join(''));
+		const three = items('A', 'B', 'C');
+		expect(texts(three, large('A', 'B', 'C'), items('A', 'X', 'B', 'C'))).toEqual([
+			'A',
+			'X',
+			'B',
+			'C',
+		]);
+		expect(texts(three, large('A', 'B', 'C'), items('A', 'B2', 'C'))).toEqual(['A', 'B2', 'C']);
+		// Two new texts in a row may be a shift, so the format of one has no certain place.
+		const bold = wrapped('<p>A</p><p s="b">B</p><p>C</p>');
+		expect(texts(three, items('B2', 'N', 'C'), bold)).toBeUndefined();
+		expect(texts(three, items('B2', 'N', 'C'), wrapped('<p>A</p><p>B</p><p s="b">C</p>'))).toEqual([
+			'B2',
+			'N',
+			'C',
+		]);
+	});
+
 	it('keeps a block of identified items together', () => {
 		const list = (...ids: string[]) => wrapped(ids.map((id) => `<x id="${id}">${id}</x>`).join(''));
 		const root = content(

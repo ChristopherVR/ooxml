@@ -150,6 +150,24 @@ export function mergeXmlThreeWay(
 			const [sizes, before] = [lists.get(name) ?? [], holds[0]!.lists.get(name) ?? []];
 			return sizes.length !== before.length || sizes.some((size, at) => size > before[at]!);
 		});
+		/** The kinds of item of which a version has a new text: one that both took out, perhaps. */
+		const rewritten = new Set(
+			holds.flatMap(({ counts }) =>
+				[...counts.keys()]
+					.filter((trace) => trace.startsWith('text ') && !holds[0]!.counts.has(trace))
+					.map((trace) => trace.split(' ')[1]!),
+			),
+		);
+		/** How many items without a key and of those kinds `node` has, not inside one another. */
+		const loose = (node: Element | undefined): number =>
+			(node ? elements(node) : []).reduce(
+				(sum, child) =>
+					sum +
+					(!options.allowResize?.(node!, child)
+						? loose(child)
+						: Number(rewritten.has(tag(child)) && !options.keyElement?.(child, node!))),
+				0,
+			);
 		const copy = (node: Element) => remote.importNode(node, true) as Element;
 		function merge(
 			b: Element | undefined,
@@ -160,6 +178,10 @@ export function mergeXmlThreeWay(
 			const bx = xml(b),
 				lx = xml(l),
 				rx = xml(r);
+			// An item itself taken out by both is checked with its list.
+			const inList = !l && b && options.allowResize?.(b.parentNode as Element, b);
+			if (lx === rx && lx !== bx && rewritten.size && !inList && loose(l) < loose(b))
+				issues.push(`${path}: an item may have moved`);
 			if (lx === rx || bx === rx) return l ? copy(l) : undefined;
 			if (bx === lx) return r ? copy(r) : undefined;
 			if (!b && l && r && tag(l) === tag(r) && !elements(l).length && !elements(r).length) {
@@ -287,12 +309,12 @@ export function mergeXmlThreeWay(
 				const keys = maps.map((map) =>
 					[...map].flatMap(([key, child]) => (tag(child) === name ? [key] : [])),
 				);
-				const moved = (version: number, key: string, added: readonly string[]) =>
+				const moved = (version: number, key: string, added: readonly string[], lost: boolean) =>
 					added.some((other) => !keyed(key) || !keyed(other)) ||
 					traces(bm.get(key)!, options).some(
 						(trace) => holds[version]!.counts.get(trace)! >= holds[0]!.counts.get(trace)!,
 					) ||
-					(!keyed(key) && grown[version]!(name));
+					(!keyed(key) && ((lost && rewritten.has(name)) || grown[version]!(name)));
 				if (mayMisplace(keys, moved)) {
 					issues.push(`${path}: an item may have moved`);
 					return undefined;

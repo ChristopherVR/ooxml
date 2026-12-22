@@ -163,6 +163,47 @@ describe('mergeDocxSnapshots', () => {
 		expect((await merge(comment, comment)).status).toBe('unresolved');
 	});
 
+	it.each([
+		['with', true],
+		['without', false],
+	])('combines larger text everywhere with an added paragraph, %s IDs', async (_what, ids) => {
+		const body = (items: readonly (readonly [string, string])[], properties = '') =>
+			docx(
+				items
+					.map(([id, text]) => paragraph(text, id, properties))
+					.map((p) => (ids ? p : p.replace(/ w14:paraId="\w+"/u, '')))
+					.join(''),
+			);
+		const three = [
+			['1', 'One'],
+			['2', 'Two'],
+			['3', 'Three'],
+		] as const;
+		const xml = await mergedXml(
+			await body(three),
+			await body(three, '<w:rPr><w:sz w:val="40"/></w:rPr>'),
+			await body([three[0], ['4', 'Added'], three[1], three[2]]),
+		);
+		expect([...xml.matchAll(/<w:t>([^<]*)/gu)].map(([, text]) => text)).toEqual([
+			'One',
+			'Added',
+			'Two',
+			'Three',
+		]);
+		expect(xml.match(/<w:sz /gu)).toHaveLength(3);
+	});
+
+	it('asks when one rewrites paragraphs without IDs and the other formats one of them', async () => {
+		const p = (text: string, properties = '') =>
+			paragraph(text, 'A', properties).replace(' w14:paraId="A"', '');
+		const result = await mergeDocxSnapshots(
+			await docx(p('A') + p('B') + p('C')),
+			await docx(p('B2') + p('N') + p('C')),
+			await docx(p('A') + p('B', '<w:rPr><w:b/></w:rPr>') + p('C')),
+		);
+		expect(result.status).toBe('unresolved');
+	});
+
 	it('asks when both moved an identified paragraph into different cells', async () => {
 		const cell = (...texts: string[]) => `<w:tc>${texts.join('')}</w:tc>`;
 		const body = (first: string, one: string, two: string) =>

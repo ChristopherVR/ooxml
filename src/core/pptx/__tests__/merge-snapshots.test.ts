@@ -159,6 +159,33 @@ describe('mergePptxSnapshots', () => {
 		).toBe('unresolved');
 	});
 
+	it('combines larger text in every paragraph with an added one, and asks about a shift', async () => {
+		const p = (text: string, properties = '') =>
+			`<a:p><a:r><a:rPr${properties}/><a:t>${text}</a:t></a:r></a:p>`;
+		const body = (...paragraphs: string[]) =>
+			pptx(shape(2, 'x').replace(/<a:p>.*<\/a:p>/u, paragraphs.join('')));
+		const base = await body(p('One'), p('Two'), p('Three'));
+		const large = ' sz="4000"';
+		const xml = await mergedXml(
+			base,
+			await body(p('One', large), p('Two', large), p('Three', large)),
+			await body(p('One'), p('Added'), p('Two'), p('Three')),
+		);
+		expect([...xml.matchAll(/<a:t>([^<]*)/gu)].map(([, text]) => text)).toEqual([
+			'One',
+			'Added',
+			'Two',
+			'Three',
+		]);
+		expect(xml.match(/sz="4000"/gu)).toHaveLength(3);
+		const shifted = await mergePptxSnapshots(
+			base,
+			await body(p('Two new'), p('Added'), p('Three')),
+			await body(p('One'), p('Two', ' b="1"'), p('Three')),
+		);
+		expect(shifted.status).toBe('unresolved');
+	});
+
 	it('refuses colliding new shape IDs and ambiguous run splits', async () => {
 		const base = await pptx(shape(2, 'Base'));
 		expect(

@@ -87,14 +87,19 @@ function unchanged(
  * Whether an item one version no longer has in a list may be, moved, among its other content
  * (`moved`) while the other version no longer has it either, or added something next to it: which
  * item it is now, or where the addition belongs, is a guess then. `keys` are those of one kind of
- * item in the base and in both versions.
+ * item in the base and in both versions; `lost` tells `moved` that neither version has it.
  */
 export function mayMisplace(
 	keys: readonly (readonly string[])[],
-	moved: (version: number, key: string, added: readonly string[]) => boolean,
+	moved: (version: number, key: string, added: readonly string[], lost: boolean) => boolean,
 ): boolean {
 	const [base, local, remote] = keys.map((list) => new Set(list));
-	if (keys[1]!.join('\n') === keys[2]!.join('\n')) return false;
+	// The same change in both is one change, unless what they took out is now in two other lists.
+	if (keys[1]!.join('\n') === keys[2]!.join('\n'))
+		return (
+			keys[1]!.length < keys[0]!.length &&
+			keys[0]!.some((key) => !local!.has(key) && moved(1, key, [], true))
+		);
 	return [local!, remote!].some((own, at) => {
 		const other = at ? local! : remote!;
 		const beside = new Set<string>();
@@ -105,7 +110,10 @@ export function mayMisplace(
 		});
 		const added = [...own].filter((key) => !base!.has(key));
 		return keys[0]!.some(
-			(key) => !own.has(key) && (beside.has(key) || !other.has(key)) && moved(at + 1, key, added),
+			(key) =>
+				!own.has(key) &&
+				(beside.has(key) || !other.has(key)) &&
+				moved(at + 1, key, added, !other.has(key)),
 		);
 	});
 }
@@ -204,21 +212,21 @@ export function alignSequence(
 		placed.push(kept);
 	}
 	if (same(values[2]!)) return undefined;
-	// Several edits in a row may hide a removal and an addition, so an item between two of them has
-	// no certain place.
-	for (const [branch, other] of [
-		[1, 2],
-		[2, 1],
-	] as const) {
-		const changed = (at: number) =>
-			placed[branch]![at] === at && values[branch]![at] !== before[at];
+	// Several new texts in a row may hide a removal and an addition, so an item between two of them
+	// has no certain place, and a change to one of them may be to its neighbour. Formatting hides
+	// nothing.
+	for (const [branch, other] of allowResize ? [[1, 2] as const, [2, 1] as const] : []) {
+		const text = (row: number, at: number) => rows[row]![at]?.textContent;
+		const changed = (at: number) => placed[branch]![at] === at && text(branch, at) !== text(0, at);
 		const uncertain = placed[other]!.some((position, at, list) => {
-			const previous = list[at - 1];
+			const near = position ?? list[at - 1];
+			if (near === undefined || !changed(near)) return false;
+			if (position === undefined) return changed(near + 1);
+			const value = values[other]![at];
 			return (
-				position === undefined &&
-				previous !== undefined &&
-				changed(previous) &&
-				changed(previous + 1)
+				value !== before[near] &&
+				value !== values[branch]![near] &&
+				(changed(near - 1) || changed(near + 1))
 			);
 		});
 		if (uncertain) return 'structural';
