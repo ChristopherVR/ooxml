@@ -114,6 +114,15 @@ describe('repairing connectors', () => {
 		expect(unsettled(room.doc)).toEqual([]);
 	});
 
+	it('mends a stale line whose only trace of an edit here is its angle', async () => {
+		const room = await shared();
+		room.set('c/EndX', 9, false);
+		room.set('c/Angle', room.value('c/Angle'));
+		room.repair();
+		expect(Number(room.value('c/Width'))).toBeCloseTo(Math.hypot(5, 2), 6);
+		expect(unsettled(room.doc)).toEqual([]);
+	});
+
 	it('leaves a path of other rows or of two sections alone', async () => {
 		const other = await shared('right-angle');
 		other.set('c/EndX', 9);

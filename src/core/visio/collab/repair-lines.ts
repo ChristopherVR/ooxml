@@ -119,7 +119,9 @@ interface Line {
 	/** Every entry in a row, also one whose row is gone. */
 	keys: string[];
 }
-const PLACED = /^(?:c\/(?:Begin|End)[XY]$|s\/Geometry)/;
+// The angle and the pin too: they can be all that is left of an edit when an earlier release's
+// entries, which carry no `p`, win on the ends.
+const PLACED = /^(?:c\/(?:(?:Begin|End|Pin)[XY]|Angle)$|s\/Geometry)/;
 const GEOMETRY = /^(s\/Geometry[^/]*)(\/r\/[^/]+)?/;
 
 /** The lines drawn here, with their paths. */
@@ -252,4 +254,7 @@ export function repairConnectors(shared: SharedDrawing, memory: RoomMemory): voi
 	repairLines(shared, shapes);
 	// A group that only held connectors is empty now.
 	settleShapes(shared, memory);
+	const left = pageShapes(shared);
+	// Another connector may have been glued to a group that went just now.
+	if ([...shapes.keys()].some((key) => !left.has(key))) repairGlue(shared, memory, left);
 }
