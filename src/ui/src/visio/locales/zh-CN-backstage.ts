@@ -125,8 +125,8 @@ export const zhCNBackstage: Readonly<Record<string, string>> = {
 	'{page}: saved as a picture ({reason}).': '{page}：另存为图片（{reason}）。',
 	'it cannot be drawn as vectors': '无法以矢量绘制',
 	'Fonts embedded: {fonts}.': '已嵌入字体：{fonts}。',
-	'Fonts not embedded (not TrueType, or the font licence forbids embedding): {fonts}.':
-		'未嵌入的字体（不是 TrueType，或字体许可禁止嵌入）：{fonts}。',
+	'Fonts not embedded (not a format this export can embed, or the font licence forbids embedding): {fonts}.':
+		'未嵌入的字体（此导出无法嵌入其格式，或字体许可禁止嵌入）：{fonts}。',
 	'PDF created: {count} page(s)': '已创建 PDF：{count} 页',
 	'This device': '此设备',
 	Places: '位置',

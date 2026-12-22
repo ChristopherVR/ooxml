@@ -132,8 +132,8 @@ export const deBackstage: Readonly<Record<string, string>> = {
 	'{page}: saved as a picture ({reason}).': '{page}: als Bild gespeichert ({reason}).',
 	'it cannot be drawn as vectors': 'sie lässt sich nicht als Vektoren zeichnen',
 	'Fonts embedded: {fonts}.': 'Eingebettete Schriftarten: {fonts}.',
-	'Fonts not embedded (not TrueType, or the font licence forbids embedding): {fonts}.':
-		'Nicht eingebettete Schriftarten (kein TrueType, oder die Schriftlizenz verbietet das Einbetten): {fonts}.',
+	'Fonts not embedded (not a format this export can embed, or the font licence forbids embedding): {fonts}.':
+		'Nicht eingebettete Schriftarten (kein Format, das dieser Export einbetten kann, oder die Schriftlizenz verbietet das Einbetten): {fonts}.',
 	'PDF created: {count} page(s)': 'PDF erstellt: {count} Seite(n)',
 	'This device': 'Dieses Gerät',
 	Places: 'Orte',

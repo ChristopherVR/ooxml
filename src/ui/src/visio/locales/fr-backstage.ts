@@ -133,8 +133,8 @@ export const frBackstage: Readonly<Record<string, string>> = {
 	'{page}: saved as a picture ({reason}).': '{page} : enregistrée sous forme d’image ({reason}).',
 	'it cannot be drawn as vectors': 'elle ne peut pas être dessinée en vecteurs',
 	'Fonts embedded: {fonts}.': 'Polices intégrées : {fonts}.',
-	'Fonts not embedded (not TrueType, or the font licence forbids embedding): {fonts}.':
-		'Polices non intégrées (pas TrueType, ou la licence de la police interdit l’intégration) : {fonts}.',
+	'Fonts not embedded (not a format this export can embed, or the font licence forbids embedding): {fonts}.':
+		'Polices non intégrées (format que cette exportation ne peut pas intégrer, ou la licence de la police interdit l’intégration) : {fonts}.',
 	'PDF created: {count} page(s)': 'PDF créé : {count} page(s)',
 	'This device': 'Cet appareil',
 	Places: 'Emplacements',

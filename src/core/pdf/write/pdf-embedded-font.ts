@@ -17,6 +17,7 @@ import {
 import type { PairKerning } from '../../text/truetype/kerning';
 import { sfntFromWebFont } from '../../text/truetype/woff';
 import { standardLatinLigatureClusters } from '../../text/truetype/glyph-substitution';
+import type { CffKeying } from '../../text/truetype/cff';
 import {
 	glyphUnicodeCMap,
 	toUnicodeCMap,
@@ -95,7 +96,7 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		symbolUnicode?: (family: string, code: number) => number | undefined,
 		truncateWidths?: boolean,
 		roundWidths?: (width: number) => number,
-		openType = false,
+		openType?: CffKeying,
 	): PdfEmbeddedFont | undefined {
 		// A WOFF 1.0 web font (what a host often passes for the screen) is unpacked to its sfnt.
 		const font = parseTrueType(sfntFromWebFont(file.data), { cff: openType });
@@ -262,6 +263,10 @@ export class PdfEmbeddedFont implements PdfCidFont {
 	}
 }
 
+/** What `PdfFontSet` needs to take OpenType fonts, loaded by the exports that offer that. */
+export const loadOpenTypeReader = async (): Promise<CffKeying> =>
+	(await import('../../text/truetype/cff')).cffKeying;
+
 /**
  * The embedded fonts for a document: matched by family and style, with every other font as a
  * fallback for characters the match lacks.
@@ -291,8 +296,11 @@ export class PdfFontSet {
 			symbolUnicode?: (family: string, code: number) => number | undefined;
 			truncateWidths?: boolean;
 			roundWidths?: (width: number) => number;
-			/** Also embed OpenType fonts with CFF outlines, whole (raises the file to PDF 1.6). */
-			openType?: boolean;
+			/**
+			 * Also embed OpenType fonts with CFF outlines, whole (raises the file to PDF 1.6): the
+			 * table reader of `loadOpenTypeReader`.
+			 */
+			openType?: CffKeying;
 		} = {},
 	) {
 		this.embedAll = !!options.embedAll;

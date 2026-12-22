@@ -1,5 +1,5 @@
 import type { VisioDocument } from 'ooxml-core/visio';
-import { PdfFontSet, type PdfFontFile } from 'ooxml-core/pdf/write';
+import { loadOpenTypeReader, PdfFontSet, type PdfFontFile } from 'ooxml-core/pdf/write';
 import { buildVectorPdf, PdfVectorPage, type PdfImageResource } from 'ooxml-core/pdf/write';
 import { prepareVisioCharts } from './chart-painter';
 import { exportPageSvg } from './export-svg';
@@ -75,7 +75,10 @@ export async function exportDocumentPdfDetailed(
 	if (!indexes.length) throw new Error('The drawing has no foreground pages to export.');
 	// Charts are drawn by the chart painter, which a drawing without one never loads.
 	await prepareVisioCharts(model)?.catch(() => undefined);
-	const fontSet = new PdfFontSet(options.fonts, { openType: true });
+	const fontSet = new PdfFontSet(
+		options.fonts,
+		options.fonts?.length ? { openType: await loadOpenTypeReader() } : {},
+	);
 	const pages: PdfVectorPage[] = [];
 	const reports: PdfPageReport[] = [];
 	for (const index of indexes) {

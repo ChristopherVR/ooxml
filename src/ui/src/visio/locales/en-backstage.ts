@@ -131,8 +131,8 @@ export const enBackstage: Readonly<Record<string, string>> = {
 	'{page}: saved as a picture ({reason}).': '{page}: saved as a picture ({reason}).',
 	'it cannot be drawn as vectors': 'it cannot be drawn as vectors',
 	'Fonts embedded: {fonts}.': 'Fonts embedded: {fonts}.',
-	'Fonts not embedded (not TrueType, or the font licence forbids embedding): {fonts}.':
-		'Fonts not embedded (not TrueType, or the font licence forbids embedding): {fonts}.',
+	'Fonts not embedded (not a format this export can embed, or the font licence forbids embedding): {fonts}.':
+		'Fonts not embedded (not a format this export can embed, or the font licence forbids embedding): {fonts}.',
 	'PDF created: {count} page(s)': 'PDF created: {count} page(s)',
 	'This device': 'This device',
 	Places: 'Places',

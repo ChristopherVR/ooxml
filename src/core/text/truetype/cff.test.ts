@@ -16,9 +16,9 @@ describe('CFF outlines', () => {
 	it('are parsed only when asked for, and only when glyph-named', () => {
 		const font = syntheticOpenType();
 		expect(parseTrueType(font)).toBeUndefined();
-		const parsed = parseTrueType(font, { cff: true })!;
+		const parsed = parseTrueType(font, { cff: cffKeying })!;
 		expect(parsed.glyphFor(0x41)).toBeGreaterThan(0);
 		expect(parsed.outline(1)).toHaveLength(0);
-		expect(parseTrueType(syntheticOpenType(KEYED), { cff: true })).toBeUndefined();
+		expect(parseTrueType(syntheticOpenType(KEYED), { cff: cffKeying })).toBeUndefined();
 	});
 });

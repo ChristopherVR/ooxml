@@ -133,8 +133,8 @@ export const esBackstage: Readonly<Record<string, string>> = {
 	'{page}: saved as a picture ({reason}).': '{page}: guardada como imagen ({reason}).',
 	'it cannot be drawn as vectors': 'no puede dibujarse como vectores',
 	'Fonts embedded: {fonts}.': 'Fuentes incrustadas: {fonts}.',
-	'Fonts not embedded (not TrueType, or the font licence forbids embedding): {fonts}.':
-		'Fuentes no incrustadas (no son TrueType, o la licencia de la fuente prohíbe incrustarlas): {fonts}.',
+	'Fonts not embedded (not a format this export can embed, or the font licence forbids embedding): {fonts}.':
+		'Fuentes no incrustadas (esta exportación no puede incrustar su formato, o la licencia de la fuente prohíbe incrustarlas): {fonts}.',
 	'PDF created: {count} page(s)': 'PDF creado: {count} página(s)',
 	'This device': 'Este dispositivo',
 	Places: 'Ubicaciones',

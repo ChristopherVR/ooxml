@@ -30,6 +30,8 @@ function readIndex(
 		: undefined;
 }
 
+export type CffKeying = (table: Uint8Array) => 'name' | 'cid' | undefined;
+
 /** `name` for a font whose glyphs are named, `cid` for a CID-keyed one, `undefined` if malformed. */
 export function cffKeying(table: Uint8Array): 'name' | 'cid' | undefined {
 	if (table.length < 4 || table[0] !== 1 || table[2]! < 4) return undefined;

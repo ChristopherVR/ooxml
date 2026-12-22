@@ -149,7 +149,7 @@ export function pdfReportLines(summary: PdfReportSummary): string[] {
 		lines.push(`Fonts embedded: ${summary.embeddedFonts.join(', ')}.`);
 	if (summary.refusedFonts.length)
 		lines.push(
-			`Fonts not embedded (not TrueType, or the font licence forbids embedding): ${summary.refusedFonts.join(', ')}.`,
+			`Fonts not embedded (not a format this export can embed, or the font licence forbids embedding): ${summary.refusedFonts.join(', ')}.`,
 		);
 	return lines;
 }

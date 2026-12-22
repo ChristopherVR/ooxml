@@ -290,7 +290,7 @@ describe('embedded fonts', () => {
 	const unicode = parse(
 		'<svg xmlns="http://www.w3.org/2000/svg"><text><tspan x="0" y="1" font-family="Arial" font-size="0.2">Zoom − out 中</tspan></text></svg>',
 	);
-	it('refuses fonts that are not TrueType', async () => {
+	it('refuses fonts in a format it cannot read', async () => {
 		const set = new PdfFontSet([{ family: 'Bad', data: new Uint8Array(64) }]);
 		expect(set.size).toBe(0);
 		const { refusedFonts } = await exportDocumentPdfDetailed(document, scene(), {

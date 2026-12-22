@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
 import { syntheticOpenType } from '../../text/truetype/test-support/synthetic-opentype';
-import { PdfFontSet } from './pdf-embedded-font';
+import { loadOpenTypeReader, PdfFontSet } from './pdf-embedded-font';
 import { buildVectorPdf, PdfVectorPage } from './pdf-vector';
 
 const file = () => ({ family: 'Synth', data: syntheticOpenType() });
 
-it('embeds an OpenType font with CFF outlines whole, addressed by glyph id', () => {
-	const font = new PdfFontSet([file()], { openType: true }).fonts[0]!;
+it('embeds an OpenType font with CFF outlines whole, addressed by glyph id', async () => {
+	const font = new PdfFontSet([file()], { openType: await loadOpenTypeReader() }).fonts[0]!;
 	expect(font.whole).toBe(true);
 	const glyphs = [0x41, 0x42].map((code) => font.font.glyphFor(code));
 	expect(font.encode('ABA')).toBe(
