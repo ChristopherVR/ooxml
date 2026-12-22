@@ -4,6 +4,11 @@
  * `On Error Resume Next` hides that failure from the host. So the Worker's copy of the source gets
  * a call at the start of the procedure and before each of its normal exits. No line moves, and
  * positions on a changed line are mapped back.
+ *
+ * The interpreter also takes a call of a form's Initialize from code for its first use, and skips
+ * it on a loaded form, where VBA makes an ordinary call. So where the project has such a call, the
+ * handler takes another name in the copy, the calls follow it, and a short procedure after the last
+ * line of the module stands in as the event. Neither the name nor that procedure is ever reported.
  */
 import { parseModule, tokenize } from 'vba-interpreter/lang';
 import { noMember, EMPTY, type VbaObject } from 'vba-interpreter/runtime';
@@ -21,6 +26,37 @@ interface Position {
 interface Insertion {
 	readonly column: number;
 	readonly through: number;
+	/** Whether a call was added here, and not a name changed. */
+	readonly call: boolean;
+}
+
+interface Edit {
+	readonly at: number;
+	/** Where the text it replaces ends. */
+	readonly end: number;
+	readonly line: number;
+	readonly column: number;
+	readonly text: string;
+}
+
+type Token = ReturnType<typeof tokenize>['tokens'][number];
+
+const HANDLER = 'UserForm_Initialize';
+/** The name in a token, without the brackets a foreign name may have. */
+const nameOf = (token: Token | undefined) => token?.text.replace(/^\[(.*)\]$/, '$1').toLowerCase();
+
+/** The calls of a form's Initialize in one module, each with the form it belongs to. */
+function handlerCalls(module: string, tokens: readonly Token[]): { token: Token; form: string }[] {
+	return tokens.flatMap((token, at) => {
+		if (nameOf(token) !== HANDLER.toLowerCase()) return [];
+		if (/^(?:sub|function)$/i.test(tokens[at - 1]?.text ?? '')) return [];
+		const dot = tokens[at - 1];
+		if (dot?.text !== '.') return [{ token, form: module.toLowerCase() }];
+		// A leading dot belongs to a `With`, and a name after another dot is no form.
+		if (dot.lineStart || dot.spaceBefore || tokens[at - 3]?.text === '.') return [];
+		const owner = nameOf(tokens[at - 2]);
+		return owner ? [{ token, form: owner === 'me' ? module.toLowerCase() : owner }] : [];
+	});
 }
 
 /** A name no module contains. */
@@ -28,7 +64,7 @@ function unusedName(modules: readonly VbaRunModule[]): string {
 	const used = new Set<string>();
 	for (const { name, source } of modules)
 		for (const text of [name, source])
-			for (const [, suffix] of text.matchAll(/FormInitialize_(\w*)/gi)) used.add(suffix!);
+			for (const [, suffix] of text.matchAll(/FormInitialize_(\d*)/gi)) used.add(suffix!);
 	let free = 1;
 	while (used.has(String(free))) free++;
 	return 'FormInitialize_' + free;
@@ -36,6 +72,10 @@ function unusedName(modules: readonly VbaRunModule[]): string {
 
 export class FormInitialize {
 	readonly #insertions = new Map<string, Insertion[]>();
+	/** What the renamed handlers are called in the copy. */
+	readonly #body: string;
+	/** Per module with a renamed handler, its last line as sent and where the handler is declared. */
+	readonly #renamed = new Map<string, { lines: number; line: number; column: number }>();
 	readonly modules: readonly VbaRunModule[];
 	/** The one global the added calls use. No module of the project contains its name. */
 	readonly globals: Readonly<Record<string, VbaObject>>;
@@ -49,12 +89,39 @@ export class FormInitialize {
 	) {
 		const name = forms.size ? unusedName(modules) : '';
 		const marked: string[] = [];
-		this.modules = modules.map((m) => {
-			if (!forms.has(m.name)) return m;
-			const source = this.#mark(m, name, marked.length);
-			if (source === undefined) return m;
+		this.#body = name + 'Body';
+		const calls = new Map<string, { token: Token; form: string }[]>();
+		const called = new Set<string>();
+		// A module without the name needs no scan.
+		for (const m of forms.size ? modules : []) {
+			if (!m.source.toLowerCase().includes(HANDLER.toLowerCase())) continue;
+			const found = handlerCalls(m.name, tokenize(m.source).tokens);
+			calls.set(m.name, found);
+			for (const { form } of found) called.add(form);
+		}
+		const edits = new Map<string, { edits: Edit[]; event: string }>();
+		/** Forms whose renamed handler other modules may call. */
+		const open = new Set<string>();
+		for (const m of modules) {
+			if (!forms.has(m.name)) continue;
+			const key = m.name.toLowerCase();
+			const found = this.#mark(m, name, marked.length, called.has(key));
+			if (!found) continue;
+			if (found.open) open.add(key);
+			edits.set(m.name, found);
 			marked.push(m.name);
-			return { ...m, source };
+		}
+		this.modules = modules.map((m) => {
+			const own = edits.get(m.name);
+			const key = m.name.toLowerCase();
+			const changes = [...(own?.edits ?? [])];
+			for (const { token, form } of calls.get(m.name) ?? []) {
+				if (!this.#renamed.has(form) || (form !== key && !open.has(form))) continue;
+				const { start, end } = token.span;
+				changes.push({ ...start, at: start.offset, end: end.offset, text: this.#body });
+			}
+			if (!changes.length) return m;
+			return { ...m, source: this.#edit(m, changes) + (own?.event ?? '') };
 		});
 		const call = (member: string) => {
 			const [, finished, index] = /^([sf])(\d+)$/i.exec(member) ?? [];
@@ -78,11 +145,43 @@ export class FormInitialize {
 
 	/** Whether this is an added call, which a debugger passes over. */
 	isAdded(at: Position): boolean {
-		return this.#before(at, at.column + 1)?.column === at.column;
+		if (this.#standsIn(at)) return true;
+		const last = this.#before(at, at.column + 1);
+		return !!last?.call && last.column === at.column;
+	}
+
+	/** Whether a position is in the procedure that stands in for a renamed handler. */
+	#standsIn({ module, line }: Position): boolean {
+		return line > (this.#renamed.get(module.toLowerCase())?.lines ?? Infinity);
+	}
+
+	/** A paused stack as the page knows it: without the stand-in, and with the handler's own name. */
+	stack<T extends Position & { readonly procedure: string }>(frames: readonly T[]): T[] {
+		return frames
+			.filter((frame) => !this.#standsIn(frame))
+			.map((frame) => ({ ...this.original(frame), procedure: this.text(frame.procedure) }));
+	}
+
+	/** Text of the interpreter, such as an error, with the handler's own name. */
+	text(value: string): string {
+		return this.#renamed.size ? value.replaceAll(this.#body, HANDLER) : value;
+	}
+
+	/** The procedures as the page sent them. */
+	procedures<T extends { readonly module: string; readonly name: string }>(
+		list: readonly T[],
+	): T[] {
+		return list.flatMap((p) => {
+			if (!this.#renamed.has(p.module.toLowerCase())) return [p];
+			if (p.name.toLowerCase() === HANDLER.toLowerCase()) return [];
+			return p.name === this.#body ? [{ ...p, name: HANDLER }] : [p];
+		});
 	}
 
 	/** The position in the module as the page sent it. */
 	original<T extends Position>(at: T): T {
+		const renamed = this.#standsIn(at) && this.#renamed.get(at.module.toLowerCase());
+		if (renamed) return { ...at, line: renamed.line, column: renamed.column };
 		const last = this.#before(at, at.column);
 		return last ? { ...at, column: at.column - last.through } : at;
 	}
@@ -100,30 +199,51 @@ export class FormInitialize {
 		return found[low - 1];
 	}
 
-	#mark({ name: module, source }: VbaRunModule, name: string, index: number): string | undefined {
+	/** The changes to a form's module; undefined when it has no Initialize the interpreter runs. */
+	#mark(
+		{ name: module, source }: VbaRunModule,
+		name: string,
+		index: number,
+		called: boolean,
+	): { edits: Edit[]; event: string; open: boolean } | undefined {
 		const parsed = parseModule(source, { moduleKind: 'document', constants: this.constants });
 		const { tokens } = tokenize(source);
 		const next = new Map(tokens.map((token, at) => [token.span.start.offset, at + 1]));
-		const inserts: { at: number; line: number; column: number; text: string }[] = [];
-		for (const proc of parsed.module.members) {
-			if (
-				proc.kind !== 'ProcedureDeclaration' ||
-				proc.procedureKind !== 'Sub' ||
-				proc.name.name.toLowerCase() !== 'userform_initialize'
-			)
-				continue;
+		const inserts: Edit[] = [];
+		const handlers = parsed.module.members.filter(
+			(member) =>
+				member.kind === 'ProcedureDeclaration' &&
+				member.procedureKind === 'Sub' &&
+				member.name.name.toLowerCase() === HANDLER.toLowerCase(),
+		);
+		for (const proc of handlers) {
+			if (proc.kind !== 'ProcedureDeclaration') continue;
 			// The header ends with the name or its empty parentheses, perhaps on a later line. The
 			// interpreter does not run a handler with parameters as the event.
 			const after = next.get(proc.name.span.start.offset);
 			if (after === undefined) return undefined;
 			const opens = tokens[after]?.text === '(';
 			if (opens && tokens[after + 1]?.text !== ')') return undefined;
+			if (called && handlers.length === 1 && proc.endSpan) {
+				const { start, end } = proc.name.span;
+				const { line, column } = start;
+				const lines = source.split(/\r\n|\r|\n/).length;
+				this.#renamed.set(module.toLowerCase(), { lines, line, column });
+				const scope = proc.scope ?? 'Public';
+				return {
+					edits: [{ at: start.offset, end: end.offset, line, column, text: this.#body }],
+					// The empty line ends a continuation the module may stop in.
+					event: `\n\n${scope} Sub ${HANDLER}(): ${name}.s${index}: ${this.#body}: ${name}.f${index}: End Sub`,
+					open: scope !== 'Private',
+				};
+			}
 			const { offset, line, column } = (opens ? tokens[after + 1]! : proc.name).span.end;
 			// The call starts after the `: ` that separates it from the header.
-			inserts.push({ at: offset, line, column, text: `: ${name}.s${index}` });
+			inserts.push({ at: offset, end: offset, line, column, text: `: ${name}.s${index}` });
 			const finish = ({ start }: typeof proc.span) =>
 				inserts.push({
 					at: start.offset,
+					end: start.offset,
 					line: start.line,
 					column: start.column,
 					text: `${name}.f${index}: `,
@@ -134,20 +254,26 @@ export class FormInitialize {
 			if (!proc.endSpan) return undefined;
 			finish(proc.endSpan);
 		}
-		if (!inserts.length) return undefined;
+		return inserts.length ? { edits: inserts, event: '', open: false } : undefined;
+	}
+
+	/** The source of `module` with `edits`, and how to map positions in it back. */
+	#edit({ name: module, source }: VbaRunModule, edits: Edit[]): string {
 		let result = '';
 		let from = 0;
 		const shifted = new Map<number, number>();
-		for (const { at, line, column, text } of inserts.sort((a, b) => a.at - b.at)) {
+		for (const { at, end, line, column, text } of edits.sort((a, b) => a.at - b.at)) {
 			result += source.slice(from, at) + text;
-			from = at;
+			from = end;
 			const shift = shifted.get(line) ?? 0;
-			shifted.set(line, shift + text.length);
+			const through = shift + text.length - (end - at);
+			shifted.set(line, through);
 			const key = module.toLowerCase() + ':' + line;
 			const known = this.#insertions.get(key) ?? [];
 			known.push({
 				column: column + shift + (text.startsWith(': ') ? 2 : 0),
-				through: shift + text.length,
+				through,
+				call: at === end,
 			});
 			this.#insertions.set(key, known);
 		}

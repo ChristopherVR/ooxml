@@ -472,12 +472,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       buttons, multicolumn lists, MultiPage, TabStrip and Image controls, control events with
       arguments (KeyDown, BeforeUpdate, DblClick) and a designer also remain open. The order
       of option and spin button events is not compared with Office.
-- [ ] **P2** Calling `UserForm_Initialize` from code on a loaded form does nothing. In VBA it is an
-      ordinary call and a common way to clear a form. `vba-interpreter` counts it as the form's
-      first use and skips the handler, so the fix belongs there
+- [ ] **P2** Calling `UserForm_Initialize` from code runs the handler again on a loaded form, from the
+      form's module and through the form's name (`src/core/vba/worker/form-initialize.ts`,
+      `src/core/vba/run/form-initialize-call.test.ts`; tests not run yet). A call through a
+      variable that holds the form, in a `With` block, through `CallByName` or from the Immediate window still does
+      nothing. That part waits for `vba-interpreter`: `UserForms.procedure` should run the handler
+      when the call names it and the form is loaded, instead of returning at once
       ([UserForms](../shared/vba.md#userforms)).
-- [ ] **P2** UserForm list boxes with `MultiSelect` set to `fmMultiSelectMulti` have no type-ahead:
-      typing a letter does not move to a row ([form controls](../shared/vba.md#form-controls)).
+- [ ] **P2** UserForm list boxes with `MultiSelect` set to `fmMultiSelectMulti` move to the row a
+      typed letter starts, by the design's `MatchEntry` (`src/ui/src/vba/user-form.test.ts`;
+      tests not run yet, not compared with Office). Macros cannot read or set `MatchEntry`
+      ([form controls](../shared/vba.md#form-controls)).
 - [ ] **P2** Hosts can load selected VBA-compatible Basic modules across local libraries
       from ODS, ODT or ODP and run Calc, Writer and Impress operations. ODS export can copy selected
       plaintext modules. Spreadsheet Save As offers a fresh selection for each ODS copy

@@ -5,7 +5,7 @@ import {
 	type VbaUserFormControl,
 	type VbaUserFormState,
 } from 'ooxml-core/vba/run';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineVbaUserForm, type FormAction, type OfficeUiVbaUserForm } from './user-form';
 
 afterEach(() => document.body.replaceChildren());
@@ -104,6 +104,60 @@ it('selects several rows and marks the ones the macro selected', async () => {
 	await expect
 		.poll(() => Array.from(list.options, (o) => o.selected))
 		.toEqual([false, true, false]);
+});
+
+describe('typing in a list that toggles rows', () => {
+	const mounted = async (matchEntry?: 0 | 1 | 2) => {
+		const page = await mount([
+			{
+				name: 'Tags',
+				kind: 'ListBox',
+				multiSelect: 1,
+				list: ['Bern', 'Basel', 'Aarau', 'baden'],
+				...(matchEntry !== undefined && { matchEntry }),
+			},
+		]);
+		const { element } = page;
+		const { model } = element;
+		element.model = { ...model!, controls: [{ ...model!.controls[0]!, selected: [2] }] };
+		await element.updateComplete;
+		element.action = (action) => {
+			page.actions.push(action);
+			return new Promise(() => {});
+		};
+		const active = async () => {
+			await element.updateComplete;
+			return page.at(0).getAttribute('aria-activedescendant')?.split('-').at(-1);
+		};
+		return { ...page, active };
+	};
+
+	it('moves to the next row that starts with the letter, and selects nothing', async () => {
+		const { at, key, active } = await mounted();
+		for (const row of ['0', '1', '3', '0']) {
+			expect(key(at(0), 'b')).toBe(true);
+			expect(await active()).toBe(row);
+		}
+		const selected = [...at(0).querySelectorAll('[aria-selected=true]')];
+		expect(selected.map((row) => row.textContent)).toEqual(['Aarau']);
+		expect(key(at(0), 'z')).toBe(false);
+		expect(key(at(0), 'Enter')).toBe(false);
+	});
+
+	it('matches all that was typed with fmMatchEntryComplete', async () => {
+		const { at, key, active } = await mounted(1);
+		key(at(0), 'b');
+		expect(await active()).toBe('0');
+		key(at(0), 'A');
+		expect(await active()).toBe('1');
+		key(at(0), 'd');
+		expect(await active()).toBe('3');
+	});
+
+	it('moves nowhere with fmMatchEntryNone', async () => {
+		const { at, key } = await mounted(2);
+		expect(key(at(0), 'b')).toBe(false);
+	});
 });
 
 it('toggles rows with a click and Space where the list selects single rows', async () => {

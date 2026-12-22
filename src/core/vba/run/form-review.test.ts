@@ -73,7 +73,6 @@ End Sub`,
 		expect(control('Cities').list).toEqual(['a']);
 	});
 
-	// The interpreter counts an explicit call as the first use, so it does not run a second time.
 	it('keeps the form when code calls a finished Initialize', async () => {
 		const { run, control } = await setup(
 			work('Panel.Again'),
@@ -90,7 +89,7 @@ End Sub`,
 		);
 		expect(await run('Work')).toEqual(['first', 'UserForm']);
 		expect(control('Note').value).toBe('kept');
-		expect(control('Cities').list).toEqual(['a']);
+		expect(control('Cities').list).toEqual(['a', 'a']);
 	});
 
 	it('does not show the added calls while stepping', async () => {

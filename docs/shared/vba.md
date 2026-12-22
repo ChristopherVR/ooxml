@@ -623,10 +623,15 @@ editing the project or resetting the session discards the form. So does `End`, a
 Initialize handler that fails, also when the caller's `On Error Resume Next` hides the failure:
 the next use starts from the design again, with empty lists.
 
-Known gap: calling `UserForm_Initialize` from code does nothing once the form is loaded. In VBA it
-is an ordinary procedure call and a common way to clear a form. `vba-interpreter` treats the call as
-the form's first use and does not run the handler again. Use `Unload` and show the form again, or
-move the statements to a procedure of their own and call that.
+Code can call `UserForm_Initialize` as an ordinary procedure, a common way to clear a form: from the
+form's module by its name or through `Me`, and from another module through the form's name when the
+handler is not `Private`. On a form that is not loaded the handler runs twice, first as the event.
+`vba-interpreter` takes such a call for the form's first use and skips it, so the Worker compiles a
+copy of the form's module in which the handler has another name and a short procedure stands in as
+the event. Errors, positions and the debugger show the module as it is written.
+
+Known gap: a call through a variable that holds the form, inside a `With` block (`.UserForm_Initialize`),
+through `CallByName`, or from the Immediate window still does nothing on a loaded form.
 
 The dialog is the element `office-ui-vba-user-form`, in a chunk of its own that a session loads for
 a project with a form it can run. If the chunk cannot be loaded, macros run with their forms
@@ -682,7 +687,11 @@ and [Scroll](https://learn.microsoft.com/en-us/office/vba/language/reference/use
 - With [`MultiSelect`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/multiselect-property-microsoft-forms)
   `fmMultiSelectMulti` a click or Space turns one row on or off and the arrow keys only move. With
   `fmMultiSelectExtended` Shift and Ctrl extend the selection.
-  A `fmMultiSelectMulti` list has no type-ahead yet: typing a letter does not move to a row.
+  Typing in a `fmMultiSelectMulti` list moves to a row, by the
+  [`MatchEntry`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/matchentry-property)
+  of the design: to the next row that starts with the letter, to the first that starts with all
+  that was typed within a second, or not at all. It selects nothing. The other lists are the
+  browser's own and always use the browser's type-ahead. Macros cannot read or set `MatchEntry`.
 
 These parts were not compared with desktop Office: the order of events where the pages give none
 (an option losing its value comes first, `Change` comes before `SpinUp`), what stays selected when

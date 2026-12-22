@@ -148,6 +148,42 @@ function listBox({ site, item, index, disabled, label, pick }: FormControlView) 
 	>`;
 }
 
+/** Characters typed further apart than this start a new search. */
+const TYPING_MS = 1000;
+/** What was typed last in a list that matches all of it, and when. */
+const typing = new WeakMap<EventTarget, { text: string; at: number }>();
+
+/**
+ * The row a typed character moves to, by the list's `MatchEntry`: the next one that starts with it
+ * (`fmMatchEntryFirstLetter`, 0), the first one that starts with all that was typed
+ * (`fmMatchEntryComplete`, 1) or none (`fmMatchEntryNone`, 2).
+ */
+function typedRow(
+	event: KeyboardEvent,
+	{ list, listIndex }: Pick<VbaUserFormControlState, 'list' | 'listIndex'>,
+	matchEntry: 0 | 1 | 2,
+): number | undefined {
+	const { key, currentTarget, timeStamp } = event;
+	if (matchEntry === 2 || event.ctrlKey || event.altKey || event.metaKey || event.isComposing)
+		return undefined;
+	// A named key, such as Enter, is longer than its one character.
+	if (Array.from(key).length !== 1) return undefined;
+	let text = key;
+	let start = listIndex + 1;
+	if (matchEntry === 1) {
+		const prior = typing.get(currentTarget!);
+		if (prior && timeStamp - prior.at < TYPING_MS) text = prior.text + key;
+		typing.set(currentTarget!, { text, at: timeStamp });
+		start = 0;
+	}
+	text = text.toLowerCase();
+	for (let step = 0; step < list.length; step++) {
+		const row = (start + step) % list.length;
+		if (list[row]!.toLowerCase().startsWith(text)) return row;
+	}
+	return undefined;
+}
+
 /** A list whose rows each turn on and off with a click or Space, as `fmMultiSelectMulti` asks. A
  * native list needs Ctrl held for that, which is `fmMultiSelectExtended`. */
 function toggleList({ site, item, index, disabled, label, current, pick }: FormControlView) {
@@ -181,7 +217,11 @@ function toggleList({ site, item, index, disabled, label, current, pick }: FormC
 		if (event.key === ' ') toggle(active);
 		else if (Object.hasOwn(moves, event.key))
 			pick(selected, Math.min(last, Math.max(0, moves[event.key]!)));
-		else return;
+		else {
+			const row = typedRow(event, { list, listIndex }, site.matchEntry ?? 0);
+			if (row === undefined) return;
+			pick(selected, row);
+		}
 		event.preventDefault();
 	};
 	return html`<div

@@ -218,13 +218,13 @@ class WorkerSession {
 				const { line, column } = d.span.start;
 				return {
 					...initialize.original({ module: d.module, line, column }),
-					message: d.message.slice(0, MAX_TEXT),
+					message: initialize.text(d.message).slice(0, MAX_TEXT),
 					code: d.code,
 					severity: d.severity,
 				};
 			}),
-			procedures: program
-				.procedures()
+			procedures: initialize
+				.procedures(program.procedures())
 				.filter((p) => p.module !== state?.module.name)
 				.map((p) => ({
 					module: p.module,
@@ -286,9 +286,11 @@ class WorkerSession {
 					onPause: async (found) => {
 						const policy = this.#policy;
 						const initialize = this.#initialize!;
+						// The statement after an added call is the one to show.
+						if (initialize.isAdded(found.stack[0]!)) return 'stepInto';
 						const reported = {
 							...found,
-							stack: found.stack.map((frame) => initialize.original(frame)),
+							stack: initialize.stack(found.stack),
 							...(found.deferredFrom && {
 								deferredFrom: initialize.original(found.deferredFrom),
 							}),
@@ -296,8 +298,6 @@ class WorkerSession {
 						const pause = policy ? await policy.decide(reported) : reported;
 						if (this.#cancelled) return 'stop';
 						if (typeof pause === 'string') return pause;
-						// The statement after an added call is the one to show.
-						if (initialize.isAdded(found.stack[0]!)) return 'stepInto';
 						// A cancellation must be observed by the interpreter's guard,
 						// not converted into a failed debugger callback.
 						this.#paused = pause;
@@ -574,10 +574,10 @@ class WorkerSession {
 				? {
 						error: {
 							number: error.number,
-							description: error.description.slice(0, MAX_TEXT),
+							description: this.#errorText(error.description),
 							...(error.source ? { source: error.source.slice(0, 1024) } : {}),
 							...(error.module ? { module: error.module } : {}),
-							...(error.procedure ? { procedure: error.procedure } : {}),
+							...(error.procedure ? { procedure: this.#errorText(error.procedure) } : {}),
 							...(error.line === undefined ? {} : { line: error.line }),
 							...(error.column === undefined ? {} : { column: error.column }),
 							...(at && this.#initialize?.original(at)),
@@ -585,6 +585,10 @@ class WorkerSession {
 					}
 				: {}),
 		};
+	}
+
+	#errorText(text: string): string {
+		return (this.#initialize?.text(text) ?? text).slice(0, MAX_TEXT);
 	}
 
 	#request(
