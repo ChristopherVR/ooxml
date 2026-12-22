@@ -171,6 +171,11 @@ export interface DocxPdfOptions extends PdfOptimizeOptions {
 	measurer?: TextMeasurer;
 	/** How to paginate a `w:cantSplit` row taller than an empty page/column (`'split'` by default). */
 	oversizedCantSplitRow?: OversizedCantSplitRow;
+	/**
+	 * Most pages the document may have, unlimited by default. The layout stops with a
+	 * `DocxPageLimitError` (its `code` is `page-limit`) as soon as it needs one more.
+	 */
+	maxPages?: number;
 	/** The time DATE and TIME fields show; now by default. */
 	now?: Date;
 	/**
@@ -307,8 +312,14 @@ export async function exportDocxPdf(
 	model: DocumentModel,
 	options: DocxPdfOptions = {},
 ): Promise<DocxPdfResult> {
-	const signal = options.signal;
+	const { signal, maxPages } = options;
 	signal?.throwIfAborted();
+	if (
+		maxPages !== undefined &&
+		maxPages !== Infinity &&
+		!(Number.isInteger(maxPages) && maxPages > 0)
+	)
+		throw new RangeError(`maxPages must be a positive integer or Infinity, not ${maxPages}.`);
 	// A catalog not read by `loadDocx` may use a number format that loads on demand.
 	await prepareListNumberFormats(model.numberingCatalog);
 	const mode: ReviewDisplayMode =
@@ -389,6 +400,7 @@ export async function exportDocxPdf(
 		...(options.oversizedCantSplitRow
 			? { oversizedCantSplitRow: options.oversizedCantSplitRow }
 			: {}),
+		...(maxPages !== undefined && { maxPages }),
 	});
 	for (const message of [
 		...layout.approximations,

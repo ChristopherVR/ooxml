@@ -8,6 +8,7 @@ import { readDocModel } from '@christophervr/ole2/doc-model';
 import { parseOle2 } from '@christophervr/ole2/ole2-parser-read';
 import { ENTRY_TYPE_STORAGE } from '@christophervr/ole2/ole2-parser-types';
 import type { DocumentModel, LoadedDocument } from '../model';
+import type { DocxLoadLimits } from '../package-limits';
 import { loadDocx } from '../parse';
 import { binaryDocSaver } from './legacy-doc/binary-save';
 import { LegacyDocError } from './legacy-doc/error';
@@ -43,7 +44,11 @@ function canEditProject(word: Uint8Array, streams: string[]): boolean {
 }
 
 /** Load Word 97-2003 binary .doc. `save()` keeps the .doc format; `saveDocx()` saves the full model. */
-export async function loadLegacyDoc(input: Uint8Array | ArrayBuffer): Promise<LoadedDocument> {
+export async function loadLegacyDoc(
+	input: Uint8Array | ArrayBuffer,
+	limits: DocxLoadLimits = {},
+): Promise<LoadedDocument> {
+	const { maxDocParagraphs: max } = limits;
 	const original = toBytes(input);
 	let streams: string[] = [];
 	let objects: EmbeddedObjects | undefined;
@@ -86,7 +91,10 @@ export async function loadLegacyDoc(input: Uint8Array | ArrayBuffer): Promise<Lo
 	}
 	let docModel;
 	try {
-		docModel = readDocModel(original);
+		docModel = readDocModel(
+			original,
+			max === undefined ? undefined : { maxParagraphs: max, maxCells: max },
+		);
 	} catch (error) {
 		throw new LegacyDocError(
 			`The legacy Word document is too large or too complex to open: ${error instanceof Error ? error.message : 'limit exceeded'}`,
@@ -116,7 +124,7 @@ export async function loadLegacyDoc(input: Uint8Array | ArrayBuffer): Promise<Lo
 			// The binary save still owns the original. Never replace a broken project with a new one.
 		}
 	}
-	const loaded = await loadDocx(macroPackage ?? converted.bytes);
+	const loaded = await loadDocx(macroPackage ?? converted.bytes, { limits });
 	loaded.model.warnings.unshift(
 		macroPackage
 			? 'This Word 97-2003 document was converted with its VBA project. Save a .docm copy and keep the original. Legacy macro bindings and signatures, revision marks, form-field data, document protection and line numbering are not converted.'

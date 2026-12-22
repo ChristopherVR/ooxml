@@ -23,6 +23,7 @@ export { layoutParagraph, type ParagraphLayoutResult } from './paragraph-layout'
 export { adjustForWidowOrphan, suppressesSpacing, widowControlEnabled } from './keep-rules';
 export { layoutRow, splitRowAtHeight, type RowLayout, type RowSplit } from './table-layout';
 export { PageCursor } from './page-cursor';
+export { DocxPageLimitError } from './page-limit';
 export { placeParagraph, type ParagraphPlacement } from './flow-paragraph';
 export { placeTable } from './flow-table';
 export { layoutSections } from './page-flow';

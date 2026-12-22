@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import type { DocumentModel } from '../model';
+import { DocxPageLimitError, exportDocxPdf } from './index';
+
+const model = (pages: number): DocumentModel => ({
+	blocks: Array.from({ length: pages }, (_, index) => ({
+		type: 'paragraph',
+		id: `p${index}`,
+		runs: [{ text: `Page ${index}` }],
+		...(index && { pageBreakBefore: true }),
+	})),
+	page: {
+		width: 800,
+		height: 1000,
+		marginTop: 90,
+		marginRight: 90,
+		marginBottom: 90,
+		marginLeft: 90,
+	},
+	warnings: [],
+});
+
+describe('maxPages', () => {
+	it('stops the layout at the page past the limit', async () => {
+		await expect(exportDocxPdf(model(3), { maxPages: 3 })).resolves.toBeDefined();
+		await expect(exportDocxPdf(model(4), { maxPages: 3 })).rejects.toThrow(DocxPageLimitError);
+		await expect(exportDocxPdf(model(4), { maxPages: 3 })).rejects.toMatchObject({
+			code: 'page-limit',
+			maxPages: 3,
+		});
+		await expect(exportDocxPdf(model(4), { maxPages: Infinity })).resolves.toBeDefined();
+	});
+
+	it('must be a positive integer', async () => {
+		for (const maxPages of [0, -1, 1.5, NaN])
+			await expect(exportDocxPdf(model(1), { maxPages })).rejects.toThrow(RangeError);
+	});
+});

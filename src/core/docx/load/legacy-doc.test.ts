@@ -219,3 +219,9 @@ describe('legacy .doc', () => {
 		);
 	});
 });
+
+it('reads no more paragraphs than the caller allows', async () => {
+	const bytes = new Uint8Array(await readFile(fixture));
+	await expect(loadLegacyDoc(bytes, { maxDocParagraphs: 10_000 })).resolves.toBeDefined();
+	await expect(loadLegacyDoc(bytes, { maxDocParagraphs: 0 })).rejects.toThrow(LegacyDocError);
+});

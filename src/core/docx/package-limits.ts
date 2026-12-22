@@ -16,10 +16,14 @@ export interface DocxLoadLimits {
 	maxTotalBytes?: number;
 	/** Largest `word/document.xml`, inflated (default 25 MiB). */
 	maxDocumentPartBytes?: number;
+	/** Most paragraphs, and most table cells, read from a binary .doc (its reader's own limit by default). */
+	maxDocParagraphs?: number;
 }
 
 /** The limits a DOCX load applies unless the caller raises (or lowers) them. */
-export const DEFAULT_DOCX_LOAD_LIMITS: Readonly<Required<DocxLoadLimits>> = {
+export const DEFAULT_DOCX_LOAD_LIMITS: Readonly<
+	Required<Omit<DocxLoadLimits, 'maxDocParagraphs'>>
+> = {
 	maxInputBytes: 50 * 1024 * 1024,
 	maxParts: 5000,
 	maxPartBytes: 200 * 1024 * 1024,
@@ -72,7 +76,10 @@ export function resolveDocxLimits(limits: DocxLoadLimits = {}): ResolvedDocxLimi
 	};
 }
 
-function checkedLimit(name: keyof DocxLoadLimits, value: number | undefined): number {
+function checkedLimit(
+	name: keyof typeof DEFAULT_DOCX_LOAD_LIMITS,
+	value: number | undefined,
+): number {
 	if (value === undefined) return DEFAULT_DOCX_LOAD_LIMITS[name];
 	if (!Number.isFinite(value) || value <= 0)
 		throw new RangeError(`limits.${name} must be a positive finite number`);

@@ -646,6 +646,8 @@ export interface LayoutPageGeometry {
 	marginLeftPx: number;
 	/** Physical paper and margins when this geometry is a story's measuring surface. */
 	drawingSizePage?: import('./float-relative-size').DrawingSizePage;
+	/** Starting a page past this many throws a `DocxPageLimitError`. */
+	maxPages?: number;
 }
 
 export interface LayoutColumns {

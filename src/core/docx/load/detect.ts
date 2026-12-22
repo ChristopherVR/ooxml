@@ -50,7 +50,7 @@ export async function loadDocument(
 	options: LoadDocumentOptions = {},
 ): Promise<LoadedDocument> {
 	const format = detectDocumentFormat(input);
-	if (format === 'doc') return (await import('./legacy-doc')).loadLegacyDoc(input);
+	if (format === 'doc') return (await import('./legacy-doc')).loadLegacyDoc(input, options.limits);
 	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
 	if (format === 'rtf' || format === 'odt' || format === 'fodt') {
 		const loaded =

@@ -32,6 +32,8 @@ export interface LayoutReviewOptions {
 	hasSymbolFont?: (family: string) => boolean;
 	/** How to paginate a `w:cantSplit` row taller than an empty page/column (`'split'` by default). */
 	oversizedCantSplitRow?: OversizedCantSplitRow;
+	/** Most pages: the layout stops with a `DocxPageLimitError` as soon as it needs one more. */
+	maxPages?: number;
 	/** Fields that draw their codes instead of their results (Toggle Field Codes). */
 	fieldCodes?: import('./field-code-runs').FieldCodeDisplay;
 }
