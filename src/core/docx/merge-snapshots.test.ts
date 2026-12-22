@@ -127,27 +127,55 @@ describe('mergeDocxSnapshots', () => {
 		expect(xml).toContain('Base remote');
 	});
 
-	it('asks when both versions bring a bookmark or a tracked change with one id', async () => {
+	it('gives tracked changes and ranges with one id their own, and asks about names', async () => {
 		const p = (id: string, text: string, before = '') =>
 			paragraph(text, id).replace('<w:r>', `${before}<w:r>`);
-		const mark = (id: number, name: string) =>
-			`<w:bookmarkStart w:id="${id}" w:name="${name}"/><w:bookmarkEnd w:id="${id}"/>`;
+		const range = (id: number, name: string, kind = 'bookmark') =>
+			`<w:${kind}Start w:id="${id}" w:name="${name}"/><w:${kind}End w:id="${id}"/>`;
 		const change = (id: number) =>
 			`<w:ins w:id="${id}" w:author="A"><w:r><w:t>new</w:t></w:r></w:ins>`;
 		const base = await docx(p('A', 'One') + p('B', 'Two'));
-		const status = async (local: string, remote: string) =>
-			(
-				await mergeDocxSnapshots(
-					base,
-					await docx(p('A', 'One', local) + p('B', 'Two')),
-					await docx(p('A', 'One') + p('B', 'Two', remote)),
-				)
-			).status;
-		expect(await status(mark(1, 'x'), mark(2, 'X'))).toBe('unresolved');
-		expect(await status(mark(1, 'x'), mark(1, 'y'))).toBe('unresolved');
-		expect(await status(change(1), change(1))).toBe('unresolved');
-		expect(await status(mark(1, 'x'), mark(2, 'y'))).toBe('merged');
-		expect(await status(change(1), mark(1, 'y'))).toBe('merged');
+		const merge = async (local: string, remote: string) =>
+			mergeDocxSnapshots(
+				base,
+				await docx(p('A', 'One', local) + p('B', 'Two')),
+				await docx(p('A', 'One') + p('B', 'Two', remote)),
+			);
+		const ids = async (result: SnapshotMergeResult) =>
+			[
+				...(await (await mergedZip(result)).file('word/document.xml')!.async('string')).matchAll(
+					/<w:(\w+)[^>]* w:id="(\d+)"/gu,
+				),
+			].map(([, name, id]) => `${name} ${id}`);
+		expect(await ids(await merge(change(1), change(1)))).toEqual(['ins 1', 'ins 0']);
+		expect(await ids(await merge(range(1, 'x'), range(1, 'y')))).toEqual([
+			'bookmarkStart 1',
+			'bookmarkEnd 1',
+			'bookmarkStart 0',
+			'bookmarkEnd 0',
+		]);
+		expect(await ids(await merge(range(1, '_GoBack'), range(1, '_GoBack')))).toEqual([
+			'bookmarkStart 1',
+			'bookmarkEnd 1',
+		]);
+		expect((await merge(range(1, 'x'), range(2, 'X'))).status).toBe('unresolved');
+		const comment = '<w:commentRangeStart w:id="1"/><w:commentRangeEnd w:id="1"/>';
+		expect((await merge(comment, comment)).status).toBe('unresolved');
+	});
+
+	it('asks when both moved an identified paragraph into different cells', async () => {
+		const cell = (...texts: string[]) => `<w:tc>${texts.join('')}</w:tc>`;
+		const body = (first: string, one: string, two: string) =>
+			docx(
+				`${first}<w:tbl><w:tr>${cell(paragraph('One', '1'), one)}${cell(paragraph('Two', '2'), two)}</w:tr></w:tbl>${paragraph('End', '3')}`,
+			);
+		const moved = paragraph('Moved', '4');
+		const result = await mergeDocxSnapshots(
+			await body(moved, '', ''),
+			await body('', moved, ''),
+			await body('', '', moved),
+		);
+		expect(result.status).toBe('unresolved');
 	});
 
 	it('retains unknown XML extensions inside a paragraph being merged', async () => {

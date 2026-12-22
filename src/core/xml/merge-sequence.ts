@@ -83,37 +83,37 @@ function unchanged(
 	return result;
 }
 
-/** What one branch did to the base, by the items it kept. */
-interface Changes {
-	/** The items of the base it no longer has: removed, changed or moved. */
-	gone: Set<number>;
-	/** Whether it has items the base has not: changed, moved or really new. */
-	added: boolean;
-	/** The items of the base next to its new ones. */
-	beside: Set<number>;
-}
-
-function changes(size: number, kept: readonly (number | undefined)[]): Changes {
-	const found: Changes = { gone: new Set(), added: false, beside: new Set() };
-	let next = 0;
-	let adding = false;
-	for (const position of [...kept, size]) {
-		if (position === undefined) {
-			if (next) found.beside.add(next - 1);
-			found.added = adding = true;
-			continue;
-		}
-		for (; next < position; next++) found.gone.add(next);
-		if (adding && position < size) found.beside.add(position);
-		next = position + 1;
-		adding = false;
-	}
-	return found;
+/**
+ * Whether an item one version no longer has in a list may be, moved, among its other content
+ * (`moved`) while the other version no longer has it either, or added something next to it: which
+ * item it is now, or where the addition belongs, is a guess then. `keys` are those of one kind of
+ * item in the base and in both versions.
+ */
+export function mayMisplace(
+	keys: readonly (readonly string[])[],
+	moved: (version: number, key: string, added: readonly string[]) => boolean,
+): boolean {
+	const [base, local, remote] = keys.map((list) => new Set(list));
+	if (keys[1]!.join('\n') === keys[2]!.join('\n')) return false;
+	return [local!, remote!].some((own, at) => {
+		const other = at ? local! : remote!;
+		const beside = new Set<string>();
+		keys[2 - at]!.forEach((key, i, list) => {
+			const next = list[i + 1];
+			if (next !== undefined && base!.has(key) !== base!.has(next))
+				beside.add(base!.has(key) ? key : next);
+		});
+		const added = [...own].filter((key) => !base!.has(key));
+		return keys[0]!.some(
+			(key) => !own.has(key) && (beside.has(key) || !other.has(key)) && moved(at + 1, key, added),
+		);
+	});
 }
 
 /**
  * Whether the merged list holds every item as often as it should, whatever the alignment says: as
- * often as the version that changed its number has it, or as both have it. An item that both
+ * often as the version that changed its number has it, as both have it, or with what each added and
+ * removed. An item that both
  * versions changed in different ways is merged by its content, so its versions do not count.
  */
 function balanced(rows: readonly ReadonlyMap<string, number>[]): boolean {
@@ -133,9 +133,8 @@ function balanced(rows: readonly ReadonlyMap<string, number>[]): boolean {
 	}
 	for (const value of values) {
 		const [base, local, remote, merged] = counts.map((list) => list.get(value) ?? 0);
-		const wanted =
-			local === remote || base === remote ? local : base === local ? remote : undefined;
-		if (merged !== wanted) return false;
+		if (merged !== local! + remote! - base! && !(local === remote && merged === local))
+			return false;
 	}
 	return true;
 }
@@ -176,14 +175,11 @@ function keptPositions(
 /**
  * Assign stable positions to a repeated unkeyed sequence, such as Word runs. Identity is never
  * inferred across an edit mixed with a structural change in the same branch (`keptPositions`).
- * `identified` tells which branches have new items of this kind with a key of their own, which may
- * be the unkeyed ones under a new identity.
  */
 export function alignSequence(
 	rows: readonly Element[][],
 	keys: Map<Element, string>,
 	allowResize: boolean,
-	identified: readonly boolean[] = [],
 ): Problem | undefined {
 	// Equal items get one number, so that comparing them does not read their markup again.
 	const numbers = new Map<string, number>();
@@ -196,7 +192,7 @@ export function alignSequence(
 		}),
 	);
 	const before = values[0]!;
-	const branches: Changes[] = [];
+	const placed: (number | undefined)[][] = [];
 	const same = (current: readonly number[]) =>
 		current.length === values[1]!.length && current.every((v, i) => v === values[1]![i]);
 	for (const [branch, row] of rows.entries()) {
@@ -205,22 +201,29 @@ export function alignSequence(
 		if (typeof kept === 'string') return kept;
 		const owner = same(current) ? 1 : branch;
 		row.forEach((child, i) => keys.set(child, String(kept[i] ?? `new-${owner}-${i}`)));
-		if (branch) branches.push(changes(before.length, kept));
+		placed.push(kept);
 	}
-	const [local, remote] = branches;
-	if (!local || !remote || same(values[2]!)) return undefined;
-	const mayMove = [local, remote].map((branch, i) => branch.added || identified[i + 1] === true);
-	// An item both no longer have may be moved or changed in one and also in the other: which of
-	// their new items it is, if any, is a guess.
-	if ((mayMove[0] || mayMove[1]) && [...local.gone].some((index) => remote.gone.has(index)))
-		return 'structural';
-	// What one added next to an item belongs there, also where the other moved that item to.
-	for (const [branch, other, moves] of [
-		[local, remote, mayMove[1]],
-		[remote, local, mayMove[0]],
-	] as const)
-		if (moves && [...branch.beside].some((index) => other.gone.has(index))) return 'structural';
-	const resized = [local, remote].some(({ added, gone }) => added || gone.size > 0);
+	if (same(values[2]!)) return undefined;
+	// Several edits in a row may hide a removal and an addition, so an item between two of them has
+	// no certain place.
+	for (const [branch, other] of [
+		[1, 2],
+		[2, 1],
+	] as const) {
+		const changed = (at: number) =>
+			placed[branch]![at] === at && values[branch]![at] !== before[at];
+		const uncertain = placed[other]!.some((position, at, list) => {
+			const previous = list[at - 1];
+			return (
+				position === undefined &&
+				previous !== undefined &&
+				changed(previous) &&
+				changed(previous + 1)
+			);
+		});
+		if (uncertain) return 'structural';
+	}
+	const resized = placed.some((kept) => kept.length !== before.length || kept.includes(undefined));
 	const byKey = rows.map(
 		(row, branch) => new Map(row.map((child, i) => [keys.get(child)!, values[branch]![i]!])),
 	);

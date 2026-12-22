@@ -1,5 +1,5 @@
 import { mergeTextThreeWay } from '../text/merge-three-way';
-import { alignSequence } from './merge-sequence';
+import { alignSequence, mayMisplace } from './merge-sequence';
 import { buildXml, elements, parseXml } from './xml';
 
 export interface XmlMergeOptions {
@@ -15,6 +15,8 @@ export interface XmlMergeOptions {
 	resolveText?: (base: Element, local: Element, remote: Element) => string | undefined;
 	/** Names the element must have for itself in the part, such as a bookmark's id and name. */
 	uniqueNames?: (element: Element) => readonly string[];
+	/** Settles the merged document before it is checked, such as ids nothing refers to. */
+	settle?: (root: Element) => void;
 }
 export type XmlMergeResult =
 	| { status: 'merged'; xml: string }
@@ -86,43 +88,46 @@ function orderKeys(
 	while (ready.length) {
 		// A keyed collection admits deterministic insert order. An unkeyed sequence does not.
 		if (ready.length > 1 && ready.some((key) => !isKeyed(key))) return undefined;
-		const next = ready.sort().shift()!;
+		const next = ready.shift()!;
+		const freed: string[] = [];
 		out.push(next);
 		for (const key of edges.get(next)!) {
 			degree.set(key, degree.get(key)! - 1);
-			if (degree.get(key) === 0) ready.push(key);
+			if (degree.get(key) === 0) freed.push(key);
 		}
+		// What follows an item comes first, so that a block one version added stays together.
+		ready.unshift(...freed.sort());
 	}
 	return out.length === keys.length ? out : undefined;
 }
 
-/** How often the document has each unique name, and each text in a list that may grow or shrink. */
-function contentCounts(root: Element, options: XmlMergeOptions): Map<string, number> {
-	const counts = new Map<string, number>();
-	const count = (key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
-	const open = [root];
-	for (let parent = open.pop(); parent; parent = open.pop())
-		for (const child of elements(parent)) {
-			open.push(child);
-			for (const name of options.uniqueNames?.(child) ?? []) count(`name ${name}`);
-			const text = options.allowResize?.(parent, child) && child.textContent?.trim();
-			if (text) count(`text ${tag(child)} ${text}`);
-		}
-	return counts;
+/** What stands for an element wherever it is: its unique names, and its text if it can move. */
+function traces(child: Element, options: XmlMergeOptions): string[] {
+	const names = (options.uniqueNames?.(child) ?? []).map((name) => `name ${name}`);
+	const text =
+		options.allowResize?.(child.parentNode as Element, child) && child.textContent?.trim();
+	return text ? [...names, `text ${tag(child)} ${text}`] : names;
 }
 
-/**
- * Whether the merged document has a unique name twice, or a text of the base more often than either
- * version: a paragraph both moved, into different cells for example, would be there twice.
- */
-function doubled(roots: readonly Element[], merged: Element, options: XmlMergeOptions): boolean {
-	if (!options.allowResize && !options.uniqueNames) return false;
-	const [base, local, remote] = roots.map((root) => contentCounts(root, options));
-	for (const [key, count] of contentCounts(merged, options)) {
-		if (count <= Math.max(local!.get(key) ?? 0, remote!.get(key) ?? 0)) continue;
-		if (key.startsWith('name ') || base!.has(key)) return true;
+/** What a document holds: how often each trace, and how many items each list has. */
+function inventory(root: Element, options: XmlMergeOptions) {
+	const counts = new Map<string, number>();
+	const lists = new Map<string, number[]>();
+	const open = [root];
+	for (let parent = open.pop(); parent; parent = open.pop()) {
+		const sizes = new Map<string, number>();
+		for (const child of elements(parent)) {
+			open.push(child);
+			for (const trace of traces(child, options)) counts.set(trace, (counts.get(trace) ?? 0) + 1);
+			if (options.allowResize?.(parent, child))
+				sizes.set(tag(child), (sizes.get(tag(child)) ?? 0) + 1);
+		}
+		for (const [name, size] of sizes) {
+			if (!lists.has(name)) lists.set(name, []);
+			lists.get(name)!.push(size);
+		}
 	}
-	return false;
+	return { counts, lists };
 }
 
 /** Conservative namespace-aware XML merge. Product adapters explicitly admit positional lists. */
@@ -139,6 +144,12 @@ export function mergeXmlThreeWay(
 		const base = parseXml(baseXml, { warningsAsErrors: true });
 		const local = parseXml(localXml, { warningsAsErrors: true });
 		const remote = parseXml(remoteXml, { warningsAsErrors: true });
+		const holds = [base, local, remote].map((doc) => inventory(doc.documentElement, options));
+		/** Whether a version may have more items of a kind in some list than the base. */
+		const grown = holds.map(({ lists }) => (name: string) => {
+			const [sizes, before] = [lists.get(name) ?? [], holds[0]!.lists.get(name) ?? []];
+			return sizes.length !== before.length || sizes.some((size, at) => size > before[at]!);
+		});
 		const copy = (node: Element) => remote.importNode(node, true) as Element;
 		function merge(
 			b: Element | undefined,
@@ -247,21 +258,7 @@ export function mergeXmlThreeWay(
 				);
 				const sample = rows[0]![0] ?? rows[1]![0] ?? rows[2]![0];
 				if (!sample) continue;
-				const identities = groups.map(
-					(group, i) =>
-						new Set(
-							(group.get(name) ?? []).flatMap(
-								(child) => options.keyElement?.(child, parents[i]!) ?? [],
-							),
-						),
-				);
-				const identified = identities.map((ids) => [...ids].some((id) => !identities[0]!.has(id)));
-				const problem = alignSequence(
-					rows,
-					positions,
-					options.allowResize?.(b, sample) === true,
-					identified,
-				);
+				const problem = alignSequence(rows, positions, options.allowResize?.(b, sample) === true);
 				if (problem) {
 					issues.push(
 						problem === 'structural'
@@ -283,6 +280,24 @@ export function mergeXmlThreeWay(
 				Map<string, Element>,
 				Map<string, Element>,
 			];
+			for (const name of new Set(lists.flat().map(tag))) {
+				const sample = groups.flatMap((group) => group.get(name) ?? [])[0]!;
+				if (!options.allowResize?.(b, sample)) continue;
+				const keyed = (key: string) => key.startsWith(`${name}@`);
+				const keys = maps.map((map) =>
+					[...map].flatMap(([key, child]) => (tag(child) === name ? [key] : [])),
+				);
+				const moved = (version: number, key: string, added: readonly string[]) =>
+					added.some((other) => !keyed(key) || !keyed(other)) ||
+					traces(bm.get(key)!, options).some(
+						(trace) => holds[version]!.counts.get(trace)! >= holds[0]!.counts.get(trace)!,
+					) ||
+					(!keyed(key) && grown[version]!(name));
+				if (mayMisplace(keys, moved)) {
+					issues.push(`${path}: an item may have moved`);
+					return undefined;
+				}
+			}
 			const merged = new Map<string, Element>();
 			for (const key of new Set([...bm.keys(), ...lm.keys(), ...rm.keys()])) {
 				const node = merge(bm.get(key), lm.get(key), rm.get(key), `${path}/${key}`);
@@ -306,14 +321,14 @@ export function mergeXmlThreeWay(
 		}
 		const root = merge(base.documentElement, local.documentElement, remote.documentElement, 'root');
 		if (!root || issues.length) return { status: 'unresolved', issues };
-		if (
-			doubled(
-				[base, local, remote].map((doc) => doc.documentElement),
-				root,
-				options,
-			)
-		)
-			return { status: 'unresolved', issues: ['Content would be in the document twice'] };
+		options.settle?.(root);
+		// A paragraph both moved, into different cells for example, would be there twice.
+		for (const [trace, count] of inventory(root, options).counts) {
+			const [before, left, right] = holds.map(({ counts }) => counts.get(trace) ?? 0);
+			const both = trace.startsWith('name ') ? 0 : left! + right! - before!;
+			if (count > Math.max(left!, right!, both))
+				return { status: 'unresolved', issues: ['Content would be in the document twice'] };
+		}
 		remote.replaceChild(root, remote.documentElement);
 		return { status: 'merged', xml: buildXml(remote) };
 	} catch {

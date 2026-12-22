@@ -61,19 +61,71 @@ function keyElement(element: Element): string | undefined {
 	return id ? `${element.localName}:${id}` : undefined;
 }
 
-const CHANGES = new Set(['ins', 'del', 'moveFrom', 'moveTo']);
+const CHANGE = /^(?:ins|del|moveFrom|moveTo|cellIns|cellDel|cellMerge|\w+Change)$/u;
+const RANGE = /^(bookmark|moveFromRange|moveToRange|perm)(?:Start|End)$/u;
+const attributeOf = (element: Element, name: string) =>
+	element.getAttributeNodeNS(element.namespaceURI, name);
 
-/** A bookmark's id and name, and the id of a tracked change: one of each in a part. */
+/** A paragraph's id, and the id and name of a range or a comment's place: one of each in a part. */
 function uniqueNames(element: Element): string[] {
 	if (!word(element)) return [];
-	const read = (name: string) => element.getAttributeNS(element.namespaceURI, name);
-	const id = read('id');
-	if (element.localName === 'bookmarkStart') {
-		const name = read('name')?.toLowerCase();
-		return [...(id ? [`bookmark id ${id}`] : []), ...(name ? [`bookmark ${name}`] : [])];
+	const names: string[] = [];
+	const paragraph = element.getAttributeNS(WORD_2010, 'paraId');
+	if (paragraph) names.push(`paragraph ${paragraph}`);
+	if (/(?:Start|commentReference)$/u.test(element.localName))
+		for (const name of ['id', 'name']) {
+			const value = attributeOf(element, name)?.value.toLowerCase();
+			if (value) names.push(`${element.localName} ${name} ${value}`);
+		}
+	return names;
+}
+
+/**
+ * Gives tracked changes and ranges both versions numbered alike ids of their own. Nothing refers to
+ * the id of a change, and only its end to that of a range; one whose end is not certain keeps it,
+ * as a comment does, and the merge asks. Word's own bookmark for the last edit is kept once.
+ */
+function separateIds(root: Element): void {
+	const used = new Set<string>();
+	const changes = new Set<string>();
+	const ranges = new Map<string, Element[]>();
+	const marked = Array.from(root.getElementsByTagName('*')).filter(
+		(element) => word(element) && attributeOf(element, 'id'),
+	);
+	for (const element of marked) used.add(attributeOf(element, 'id')!.value);
+	let next = 0;
+	const free = () => {
+		while (used.has(String(next))) next++;
+		used.add(String(next));
+		return String(next);
+	};
+	for (const element of marked) {
+		const id = attributeOf(element, 'id')!;
+		if (CHANGE.test(element.localName)) {
+			if (changes.has(id.value)) id.value = free();
+			changes.add(id.value);
+		}
+		const kind = RANGE.exec(element.localName)?.[1];
+		if (kind)
+			ranges.set(`${kind} ${id.value}`, [...(ranges.get(`${kind} ${id.value}`) ?? []), element]);
 	}
-	const change = CHANGES.has(element.localName) || element.localName.endsWith('Change');
-	return change && id ? [`change id ${id}`] : [];
+	let edits = 0;
+	for (const marks of ranges.values()) {
+		if (
+			marks.length % 2 ||
+			marks.some((mark, i) => mark.localName.endsWith('End') !== (i % 2 === 1))
+		)
+			continue;
+		for (let i = 0; i < marks.length; i += 2) {
+			const pair = marks.slice(i, i + 2);
+			if (attributeOf(pair[0]!, 'name')?.value.toLowerCase() === '_goback' && edits++)
+				for (const mark of pair) mark.parentNode?.removeChild(mark);
+			else if (i) {
+				const id = free();
+				for (const mark of pair) attributeOf(mark, 'id')!.value = id;
+			}
+		}
+	}
 }
 
 /**
@@ -101,6 +153,7 @@ export function mergeDocxSnapshots(
 				{
 					keyElement,
 					uniqueNames,
+					settle: separateIds,
 					childOrder,
 					propertyGroup: (element) =>
 						word(element) &&

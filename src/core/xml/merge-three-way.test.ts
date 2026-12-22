@@ -173,8 +173,16 @@ describe('a branch that edits, adds and removes unkeyed items at once', () => {
 		]);
 	});
 
-	it('asks when both add the same item, or move one to different lists', () => {
-		expect(texts(items('A', 'B'), items('A', 'x', 'B'), items('A', 'B', 'x'))).toBeUndefined();
+	it('keeps equal items the versions add or remove in different places', () => {
+		expect(texts(items('A', 'B'), items('A', 'x', 'B'), items('A', 'B', 'x'))).toEqual([
+			'A',
+			'x',
+			'B',
+			'x',
+		]);
+	});
+
+	it('asks when both move one item to different lists, or one adds beside a moved one', () => {
 		const cells = (one: string[], two: string[], three: string[]) =>
 			wrapped(
 				[one, two, three]
@@ -189,6 +197,51 @@ describe('a branch that edits, adds and removes unkeyed items at once', () => {
 			resize,
 		);
 		expect(result.status).toBe('unresolved');
+		const status = (l: string, r: string) => mergeXmlThreeWay(from, l, r, resize).status;
+		const beside = cells(['A', 'A+', 'B'], ['C'], ['D']);
+		expect(status(cells(['B'], ['C', 'A'], ['D']), beside)).toBe('unresolved');
+		expect(status(cells(['B'], ['C', 'A2'], ['D']), beside)).toBe('unresolved');
+		// Removed, and nowhere else: the addition stays.
+		expect(status(cells(['B'], ['C'], ['D']), beside)).toBe('merged');
+		// Equal short texts in two cells are two answers, not one that moved.
+		expect(
+			status(cells(['A', 'B'], ['C', 'Yes'], ['D']), cells(['A', 'B'], ['C'], ['D', 'Yes'])),
+		).toBe('merged');
+	});
+
+	it('asks when one adds an item among several the other changed', () => {
+		const four = items('A', 'B', 'C', 'D');
+		const shifted = items('B2', 'C2', 'N', 'D');
+		expect(texts(four, shifted, items('A', 'X', 'B', 'C', 'D'))).toBeUndefined();
+		expect(texts(four, shifted, items('A', 'C', 'D'))).toBeUndefined();
+		expect(texts(four, shifted, items('A', 'B', 'C', 'D', 'X'))).toEqual([
+			'B2',
+			'C2',
+			'N',
+			'D',
+			'X',
+		]);
+		expect(texts(four, items('A2', 'B', 'C', 'D'), items('A', 'X', 'B', 'C', 'D'))).toEqual([
+			'A2',
+			'X',
+			'B',
+			'C',
+			'D',
+		]);
+	});
+
+	it('keeps a block of identified items together', () => {
+		const list = (...ids: string[]) => wrapped(ids.map((id) => `<x id="${id}">${id}</x>`).join(''));
+		const root = content(
+			mergeXmlThreeWay(list('0'), list('0', '1', '3'), list('0', '2', '4'), options),
+		);
+		expect(Array.from(root!.childNodes, (node) => node.textContent)).toEqual([
+			'0',
+			'1',
+			'3',
+			'2',
+			'4',
+		]);
 	});
 
 	it('asks when two versions bring one unique name', () => {
