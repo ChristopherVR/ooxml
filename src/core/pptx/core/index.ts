@@ -23,8 +23,10 @@ export * from './services';
 export * from './utils';
 export * from './openxml';
 
-// Legacy PowerPoint 97-2003 (.ppt) import
-export { EncryptedPptError, isLegacyPpt, isEncryptedLegacyPpt, convertPptToPptx } from './ppt';
+// Legacy PowerPoint 97-2003 (.ppt) import. Not through `./ppt`: its barrel names the parser, which
+// a deck loads on demand, and would put it in the first download.
+export { EncryptedPptError } from './ppt/current-user';
+export { isLegacyPpt, isEncryptedLegacyPpt, convertPptToPptx } from './ppt/ppt-to-pptx';
 export {
 	inspectLegacyPpt,
 	inspectLegacyPptRuns,
