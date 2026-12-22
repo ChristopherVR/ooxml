@@ -73,9 +73,7 @@ describe('PptxHandler.load editableSlides', () => {
 		const data = await handler.load(deck(FIXTURE), {
 			editableSlides: true,
 			onSlideLoaded: ({ slide }) => {
-				refusals.push(
-					expect(handler.save([slide as PptxSlide])).rejects.toThrow(/not finished loading/u),
-				);
+				refusals.push(expect(handler.save([slide as PptxSlide])).rejects.toThrow(/before saving/u));
 			},
 		});
 		try {
@@ -196,7 +194,7 @@ describe('a copy of the slides that loaded before the load failed', () => {
 			onSlideLoaded: ({ slide }) => {
 				refusals.push(
 					expect(handler.save([slide as PptxSlide], { incompleteCopy: true })).rejects.toThrow(
-						/not finished loading/u,
+						/before saving/u,
 					),
 				);
 			},
