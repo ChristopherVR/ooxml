@@ -118,4 +118,18 @@ describe('createSaveRevisionController', () => {
 		expect(controller.acknowledge(revision).status).toBe('pending');
 		expect(markClean).not.toHaveBeenCalled();
 	});
+
+	it('tells the host to keep its file while a new document has none', async () => {
+		let newDocument = true;
+		const controller = createSaveRevisionController({
+			getSources: () => [1],
+			serialize: async () => new Uint8Array([1]),
+			markClean: () => undefined,
+			discardRecovery: () => undefined,
+			isNewDocument: () => newDocument,
+		});
+		expect((await controller.snapshot()).keepOriginal).toBe(true);
+		newDocument = false;
+		expect((await controller.snapshot()).keepOriginal).toBeUndefined();
+	});
 });

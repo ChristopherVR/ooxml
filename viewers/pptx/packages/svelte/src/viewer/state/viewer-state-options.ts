@@ -9,8 +9,9 @@ import {
 } from 'ooxml-ui/pptx';
 import type {
 	CloudDocumentController,
-	CloudDocumentHostValues,
+	CloudDocumentView,
 	CloudOpenedFile,
+	CreatedDocument,
 	ResolvedCustomization,
 	SaveProgressController,
 } from 'ooxml-ui/pptx';
@@ -46,13 +47,18 @@ export interface ViewerDomAccessors {
 export function resolveViewerDocument(
 	props: PowerPointViewerProps,
 	cloudFile: CloudOpenedFile | null,
-): CloudDocumentHostValues {
-	return resolveCloudDocumentView(cloudFile, {
-		storage: props.storage,
-		canEdit: (props.editable ?? false) && !props.readOnly,
-		fileName: props.fileName,
-		filePath: props.filePath,
-	});
+	created?: CreatedDocument,
+): CloudDocumentView {
+	return resolveCloudDocumentView(
+		cloudFile,
+		{
+			storage: props.storage,
+			canEdit: (props.editable ?? false) && !props.readOnly,
+			fileName: props.fileName,
+			filePath: props.filePath,
+		},
+		created,
+	);
 }
 
 /**
@@ -75,8 +81,8 @@ export function toViewerStateOptions(
 	saveProgress: SaveProgressController = createSaveProgressController(),
 ): CreateViewerStateOptions {
 	const cloudFile = controllerState(cloudDocument);
-	const view = (): CloudDocumentHostValues =>
-		resolveViewerDocument(getProps(), cloudFile.current.file);
+	const view = (): CloudDocumentView =>
+		resolveViewerDocument(getProps(), cloudFile.current.file, cloudFile.current.created);
 	return {
 		...dom,
 		cloudDocument,
@@ -96,6 +102,11 @@ export function toViewerStateOptions(
 			return storage ? saveProgress.wrap(storage) : storage;
 		},
 		getHostStorage: () => getProps().storage,
+		isNewDocument: () => view().newDocument !== undefined,
+		getHostDocumentName: () => ({
+			fileName: getProps().fileName,
+			filePath: getProps().filePath,
+		}),
 		getFileProviders: () => getProps().fileProviders,
 		getAuthorName: () => getProps().authorName,
 		getInitialSlide: () => resolveViewerRootOptions(getProps()).initialSlide,

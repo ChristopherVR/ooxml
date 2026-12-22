@@ -15,14 +15,14 @@ import { useEffect } from 'react';
 import type React from 'react';
 
 import { useAutosave } from './useAutosave';
-import type { AutosaveStatus } from './useAutosave';
+import type { AutosaveStatus, UseAutosaveResult } from './useAutosave';
 import type { EditorHistoryResult } from './useEditorHistory';
 import type { ElementOperations } from './useElementOperations';
 import { useFontInjection } from './useFontInjection';
 import { useLoadContent } from './useLoadContent';
 import type { UseLoadContentInput } from './useLoadContent';
 import { useSerialize } from './useSerialize';
-import type { SerializeSlides } from './useSerialize';
+import type { SerializeSlides, UseSerializeInput } from './useSerialize';
 import type { ViewerState } from './useViewerState';
 
 // ---------------------------------------------------------------------------
@@ -61,6 +61,8 @@ export interface UseContentLifecycleInput {
 	setIsEncryptedDialogOpen: React.Dispatch<React.SetStateAction<boolean>>;
 	password?: string;
 	transformCommittedText?: (text: string, previous?: string) => string;
+	/** Forwarded to {@link useSerialize}. */
+	trackOutput?: UseSerializeInput['trackOutput'];
 	/** Forwarded to {@link useLoadContent}: fires after a parse applies. */
 	onContentApplied?: () => void;
 	/** Forwarded to {@link useLoadContent}: File > Options > Trust Center > "Allow external content". */
@@ -101,6 +103,8 @@ export interface ContentLifecycleResult {
 	 */
 	serializeForRecovery: () => Promise<Uint8Array | null>;
 	autosaveStatus: AutosaveStatus;
+	/** Call before File > New replaces the document (see `AutosaveController.releaseDocument`). */
+	releaseDocument: UseAutosaveResult['releaseDocument'];
 }
 
 // ---------------------------------------------------------------------------
@@ -236,6 +240,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		inlineEditingSnapshotRef: state.inlineEditingSnapshotRef,
 		inlineEditingReaderRef: state.inlineEditingReaderRef,
 		transformCommittedText: input.transformCommittedText,
+		trackOutput: input.trackOutput,
 		password,
 		embedFonts,
 	};
@@ -275,7 +280,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		state.inlineEditingSnapshotRef.current,
 	];
 
-	const { autosaveStatus } = useAutosave({
+	const { autosaveStatus, releaseDocument } = useAutosave({
 		isDirty: state.isDirty,
 		filePath,
 		storage,
@@ -288,5 +293,12 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		getChangeSources,
 	});
 
-	return { handlerRef, serializeSlides, serializeForRecovery, autosaveStatus, getChangeSources };
+	return {
+		handlerRef,
+		serializeSlides,
+		serializeForRecovery,
+		autosaveStatus,
+		releaseDocument,
+		getChangeSources,
+	};
 }

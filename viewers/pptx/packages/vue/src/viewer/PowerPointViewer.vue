@@ -72,6 +72,7 @@ import {
 	resolveAutosaveIntervalSeconds,
 	saveFailureMessage,
 	SAVE_FAILED_TOAST,
+	NEW_WHILE_SHARED_TOAST,
 	resolveHistoryDepth,
 	resolveAuthoredSlideRange,
 	resolveImageResolutionScale,
@@ -319,17 +320,24 @@ const cloudState = useController(cloudDocument);
 const saveProgress = createSaveProgressController();
 const saveProgressState = useController(saveProgress);
 const cloudView = computed(() => {
-	const view = resolveCloudDocumentView(cloudState.value.file, {
-		storage: props.storage,
-		// `readOnly` takes editing away from a host that also allows it.
-		canEdit: props.canEdit && !props.readOnly,
-		fileName: props.fileName,
-		filePath: props.filePath,
-	});
+	const view = resolveCloudDocumentView(
+		cloudState.value.file,
+		{
+			storage: props.storage,
+			// `readOnly` takes editing away from a host that also allows it.
+			canEdit: props.canEdit && !props.readOnly,
+			fileName: props.fileName,
+			filePath: props.filePath,
+		},
+		cloudState.value.created,
+	);
 	return view.storage ? { ...view, storage: saveProgress.wrap(view.storage) } : view;
 });
 const documentPath = () =>
-	cloudView.value.filePath ?? cloudView.value.fileName ?? 'Untitled Presentation';
+	cloudView.value.filePath ??
+	cloudView.value.documentKey ??
+	cloudView.value.fileName ??
+	'Untitled Presentation';
 
 // -- Load + parse content ----------------------------------------------
 const source = useContentSource({
@@ -338,6 +346,7 @@ const source = useContentSource({
 	// File > Recent lists the host's recovery store, so it reads from it too.
 	storage: () => props.storage,
 	onDocumentReplaced: cloudDocument.clear,
+	onHostContent: cloudDocument.hostContent,
 });
 provide(ViewerStorageKey, () => props.storage);
 // The host's audience-window hand-off, for the slide show overlay that opens that window.
@@ -370,7 +379,6 @@ provide(ViewerCloudFilesKey, {
 		source.openBytes(file.bytes);
 		cloudDocument.open(file);
 	},
-	clear: cloudDocument.clear,
 });
 const activeContent = source.activeContent;
 
@@ -412,6 +420,7 @@ const deckStyleHeldDeck = shallowRef<
 // Host `fonts`: registered before the first load starts, which waits for them (bounded).
 const hostFonts = useHostFonts(() => props.fonts);
 const deck = useLoadContent(() => activeContent.value, {
+	trackOutput: cloudDocument.track,
 	preview: { getRoot: () => viewerRootRef.value, translate: (key, params) => t(key, params ?? {}) },
 	getInitialSlide: () => props.initialSlide,
 	getHeldDeck: () => deckStyleHeldDeck.value,
@@ -553,6 +562,14 @@ const compatToasts = useCompatibilityToasts({
 });
 
 function createPresentation(templateId: string): void {
+	if (collaboration.collabActive.value) {
+		compatToasts.notify(NEW_WHILE_SHARED_TOAST);
+		return;
+	}
+	// The last edits go to the old document's recovery copy, then its file, name and key are let
+	// go, so no later Save or autosave reaches them.
+	autosave.engine.releaseDocument();
+	cloudDocument.startNew({ fileName: props.fileName, filePath: props.filePath });
 	slides.value = createBackstagePresentation(templateId);
 	deckReplacements.value += 1;
 	templateElementsBySlideId.value = {};
@@ -2332,6 +2349,7 @@ const saveRevision = useSaveRevision({
 	markDirty: () => {
 		autosave.isDirty.value = true;
 	},
+	isNewDocument: () => cloudView.value.newDocument !== undefined,
 	filePath: documentPath,
 	storage: () => cloudView.value.storage,
 	getOptions: () => viewerOptions.value,

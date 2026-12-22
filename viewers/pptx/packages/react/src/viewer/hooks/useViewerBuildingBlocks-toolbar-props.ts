@@ -67,6 +67,8 @@ export interface BuildToolbarPropsInput {
 	onOpenSettings?: () => void;
 	onOpenHeaderFooter?: () => void;
 	onOpenShareDialog?: () => void;
+	/** File > New is about to replace the document. False keeps it. */
+	onNewPresentation?: () => boolean;
 	onOpenFile?: () => void;
 	onOpenRecentFile?: (key: string) => void;
 	fileName?: string;
@@ -289,6 +291,8 @@ export function buildToolbarProps(input: BuildToolbarPropsInput): ToolbarProps {
 		onOpenFile,
 		onOpenRecentFile,
 		onCreatePresentation: (templateId: string) => {
+			// First: the old document's autosave still has to see the old slides.
+			if (input.onNewPresentation?.() === false) return;
 			s.setSlides(createBackstagePresentation(templateId));
 			s.setActiveSlideIndex(0);
 			s.setSelectedElementId(null);

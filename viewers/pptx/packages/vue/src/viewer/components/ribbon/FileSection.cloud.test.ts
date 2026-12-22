@@ -67,7 +67,6 @@ describe('fileSection open places', () => {
 		const cloud: ViewerCloudFiles = {
 			providers: () => [provider],
 			open: vi.fn(),
-			clear: vi.fn(),
 		};
 		const onClose = vi.fn();
 		wrapper = mount(FileSection, {
@@ -91,20 +90,5 @@ describe('fileSection open places', () => {
 		);
 		expect(cloud.open).toHaveBeenCalledWith(file);
 		expect(onClose).toHaveBeenCalled();
-	});
-
-	it('clears the cloud file before creating a new presentation', async () => {
-		const calls: string[] = [];
-		const cloud: ViewerCloudFiles = {
-			providers: () => [provider],
-			open: vi.fn(),
-			clear: () => calls.push('clear'),
-		};
-		wrapper = mount(FileSection, {
-			props: { ...BASE_PROPS, onCreatePresentation: () => calls.push('create') },
-			global: { provide: { [ViewerCloudFilesKey as symbol]: cloud } },
-		});
-		await wrapper.find('.grid button').trigger('click');
-		expect(calls).toStrictEqual(['clear', 'create']);
 	});
 });

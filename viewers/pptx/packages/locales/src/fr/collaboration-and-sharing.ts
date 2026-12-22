@@ -16,6 +16,8 @@ export const translations = {
 	'pptx.collaboration.status.connecting': 'Connexion...',
 	'pptx.collaboration.status.disconnected': 'Déconnecté',
 	'pptx.collaboration.status.error': 'Erreur de connexion',
+	'pptx.collaboration.newWhileShared':
+		'Cette présentation est en cours de partage, une nouvelle ne peut donc pas la remplacer. Arrêtez d’abord le partage.',
 	'pptx.collaboration.refused.tooLarge':
 		"Une modification de la session partagée est trop volumineuse pour être appliquée ici. Le partage s'est donc arrêté. Votre copie n'a pas été modifiée.",
 	'pptx.collaboration.refused.malformed':

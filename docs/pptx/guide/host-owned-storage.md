@@ -38,6 +38,24 @@ Without `storage` the viewer downloads the saved file. With it, Save and every S
   Save item, the mobile toolbar and Vanilla/Svelte `downloadPptx()`), `'saveAs'` for every Save As
   entry, including Save As > PowerPoint Presentation (.pptx).
 
+A presentation started with File > New belongs to no file. Its saves arrive as `'saveAs'` with the
+name `presentation.pptx`, whatever command ran, also after Undo brought the old slides back (React
+and vanilla), so do not write them over the file you opened. Its recovery copy has a key of its
+own. A snapshot of it (`getSaveSnapshot()`) carries `keepOriginal: true` for the same reason.
+
+- When `save()` resolves with a `fileName` and without `keepOriginal`, the presentation is that file
+  from then on: the viewer shows the name and later saves arrive as `'save'` under it. If you pass
+  that name as `fileName` yourself, your `fileName` and `filePath` apply again.
+- Otherwise it stays without a file until another document loads. Another `fileName` or `filePath`
+  alone does not end it, since you may only be renaming the file it replaced.
+- Handing back the bytes you got from the viewer (`onContentChange={setContent}`) is not another
+  document.
+- `getContent()`, the content change event and the autosave event deliver the slides on screen,
+  after New those of the new presentation, and their payload does not say so. Do not write them
+  over the file you opened; use `storage` or `getSaveSnapshot()`, which tell the two apart.
+- In a collaboration session New does nothing but show a notice, because the new slides would
+  replace those of everyone.
+
 A failed save (the host's `save()` rejected, or serialising failed) is reported the same way in
 all five bindings: the binding's `error` event (`onError`, `@error`, `(error)`, `onerror`) receives
 `Save failed: <reason>`, the user sees the "Save failed" notice in the viewer's notice stack, and

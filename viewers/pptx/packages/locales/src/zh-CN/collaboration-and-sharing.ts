@@ -16,6 +16,8 @@ export const translations = {
 	'pptx.collaboration.status.connecting': '正在连接...',
 	'pptx.collaboration.status.disconnected': '已断开连接',
 	'pptx.collaboration.status.error': '连接错误',
+	'pptx.collaboration.newWhileShared':
+		'此演示文稿正在共享，因此无法用新的演示文稿替换。请先停止共享。',
 	'pptx.collaboration.refused.tooLarge':
 		'共享会话中的一项更改太大，无法在此应用，因此共享已停止。你的副本未更改。',
 	'pptx.collaboration.refused.malformed':

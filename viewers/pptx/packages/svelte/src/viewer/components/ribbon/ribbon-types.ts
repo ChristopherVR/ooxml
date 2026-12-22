@@ -141,6 +141,8 @@ export interface RibbonProps {
 
 	/** File tab: export menu (PNG / PDF / GIF / video / print). */
 	exportUi?: ExportUiState;
+	/** File > New and its templates. */
+	oncreatepresentation?: (templateId: string) => void;
 	onopenfile?: () => void;
 	onopenrecent?: (key: string) => void;
 

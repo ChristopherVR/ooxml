@@ -60,8 +60,11 @@ import { useViewerCustomizationContext } from './viewer-customization-context';
 
 export interface ViewerToolbarSectionProps {
 	mode: ViewerMode;
-	/** File > New replaced the presentation. */
-	onNewPresentation?: () => void;
+	/**
+	 * File > New is about to replace the presentation; its slides are still the old ones. False
+	 * keeps them.
+	 */
+	onNewPresentation?: (templateId: string) => boolean;
 	onImportSlides?: (source: ArrayBuffer, indexes: readonly number[]) => Promise<void>;
 	canEdit: boolean;
 	loadPicture?: (path: string) => Promise<string | undefined>;
@@ -751,13 +754,14 @@ export function ViewerToolbarSection(props: ViewerToolbarSectionProps) {
 				onOpenFile={onOpenFile}
 				onOpenRecentFile={onOpenRecentFile}
 				onCreatePresentation={(templateId) => {
+					// First: the old document's autosave still has to see the old slides.
+					if (onNewPresentation?.(templateId) === false) return;
 					s.setSlides(createBackstagePresentation(templateId));
 					s.setActiveSlideIndex(0);
 					s.setSelectedElementId(null);
 					s.setSelectedElementIds([]);
 					s.setTemplateElementsBySlideId({});
 					s.setIsDirty(true);
-					onNewPresentation?.();
 				}}
 				onOpenShareDialog={onOpenShareDialog}
 				onSave={exportHandlers.handleSave}

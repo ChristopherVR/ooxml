@@ -38,7 +38,10 @@ export interface PptxSaveSnapshot {
 	readonly revision: number;
 	/** The presentation as `.pptx` bytes. */
 	readonly content: Uint8Array;
-	/** Persist separately when the export omits source features or a signature. */
+	/**
+	 * Persist separately, never over the file the host opened: the export omits source features or a
+	 * signature, or File > New replaced that file's presentation with one that has no file yet.
+	 */
 	readonly keepOriginal?: boolean;
 }
 
@@ -66,6 +69,8 @@ export interface SaveRevisionControllerDeps {
 	markClean(): void;
 	/** Drop the crash-recovery copy of the saved document (best effort, honours the option). */
 	discardRecovery(): void;
+	/** Whether File > New started the open document and it has no file yet. */
+	isNewDocument?(): boolean;
 }
 
 export interface SaveRevisionController {
@@ -104,11 +109,12 @@ export function createSaveRevisionController(
 		async snapshot() {
 			// Read before serialising: an edit made while the bytes are produced is newer.
 			const at = observe();
+			const newDocument = deps.isNewDocument?.() ?? false;
 			const content = await deps.serialize();
 			return {
 				revision: at,
 				content,
-				...(presentationCopies.has(content) && { keepOriginal: true }),
+				...((newDocument || presentationCopies.has(content)) && { keepOriginal: true }),
 			};
 		},
 		acknowledge(acknowledged) {

@@ -1,4 +1,6 @@
-import { openPptxFile } from 'ooxml-ui/pptx';
+import { createBackstagePresentation, NEW_WHILE_SHARED_TOAST, openPptxFile } from 'ooxml-ui/pptx';
+import type { CompatibilityWarningToast } from 'ooxml-ui/pptx';
+import type { PptxSlide } from 'pptx-viewer-core';
 
 import type { PresentationLoader } from './presentation-loader.svelte';
 
@@ -33,5 +35,28 @@ export function createOpenFile(
 				await loader.load(picked.buffer);
 			}
 		})();
+	};
+}
+
+/**
+ * File > New: the last edits go to the old document's recovery copy, then its file, name and key
+ * are let go (`startNew`), so no later Save or autosave reaches them.
+ */
+export function createNewPresentation(deps: {
+	editor: { setSlides(slides: PptxSlide[]): void };
+	autosave: { releaseDocument(): void };
+	startNew: () => void;
+	/** In a shared session the new slides would replace everyone's, so New only says why not. */
+	isShared: () => boolean;
+	notify: (toast: CompatibilityWarningToast) => void;
+}): (templateId: string) => void {
+	return (templateId) => {
+		if (deps.isShared()) {
+			deps.notify(NEW_WHILE_SHARED_TOAST);
+			return;
+		}
+		deps.autosave.releaseDocument();
+		deps.startNew();
+		deps.editor.setSlides(createBackstagePresentation(templateId));
 	};
 }

@@ -1,4 +1,5 @@
 import type {
+	CloudDocumentController,
 	AutosaveController as SharedAutosaveController,
 	AutosaveControllerState,
 	DeckSaveIntent,
@@ -97,6 +98,8 @@ export interface AutosaveDeps {
 	getSeedNonce?: () => number;
 	/** The element whose inline editor is open; a closed editor's draft is dropped. */
 	getInlineEditingId?: () => string | null;
+	/** Tells the document's own bytes when the host hands them back. */
+	trackOutput?: CloudDocumentController['track'];
 	/** Host callback with the freshly-serialized bytes on each successful save. */
 	onSaved?: (bytes: Uint8Array) => void;
 }
@@ -118,7 +121,8 @@ export class AutosaveController {
 			getActivation: () => ({ active: deps.getEnabled() }),
 			getFilePath: deps.getFilePath,
 			getIntervalMs: deps.getIntervalMs,
-			serialize: (draft) => this.#serialize(draft),
+			serialize: (draft) =>
+				deps.trackOutput ? deps.trackOutput(() => this.#serialize(draft)) : this.#serialize(draft),
 			...(deps.getInlineEditingId ? { getInlineEditingId: deps.getInlineEditingId } : {}),
 			getStorage: () => deps.getStorage?.(),
 			onSaved: (bytes) => deps.onSaved?.(bytes),
@@ -223,6 +227,11 @@ export class AutosaveController {
 	/** In-progress inline text: a changed draft is an edit and goes into the snapshot. */
 	noteInlineDraft(draft: InlineTextDraft | null): void {
 		this.#engine.noteInlineDraft(draft);
+	}
+
+	/** File > New is about to replace the document: keep its last edits under its own key. */
+	releaseDocument(): void {
+		this.#engine.releaseDocument();
 	}
 
 	markVbaEdited(): void {

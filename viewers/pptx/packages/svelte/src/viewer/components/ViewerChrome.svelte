@@ -249,7 +249,8 @@
 			parityUi.showGuides = true;
 		}}
 		{exportUi}
-		onopenfile={vm.openFile}
+		oncreatepresentation={vm.createPresentation}
+			onopenfile={vm.openFile}
 		onopenrecent={(key) => {
 			void (async () => {
 				const bytes = await readBackstageRecentFile(key, viewerStorage());
@@ -376,6 +377,7 @@
 				parityUi.showGuides = true;
 			}}
 			{exportUi}
+			oncreatepresentation={vm.createPresentation}
 			onopenfile={vm.openFile}
 			onopenrecent={(key) => {
 				void (async () => {

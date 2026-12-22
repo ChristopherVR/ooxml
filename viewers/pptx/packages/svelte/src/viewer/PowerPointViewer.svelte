@@ -124,7 +124,9 @@
 	const cloudDocument = createCloudDocumentController();
 	const saveProgress = createSaveProgressController();
 	const cloudFile = controllerState(cloudDocument);
-	const documentView = $derived(resolveViewerDocument(props, cloudFile.current.file));
+	const documentView = $derived(
+		resolveViewerDocument(props, cloudFile.current.file, cloudFile.current.created),
+	);
 	const vm = createViewerState(
 		toViewerStateOptions(() => props, {
 			t,

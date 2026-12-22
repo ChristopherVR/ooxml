@@ -40,7 +40,7 @@ import { ExternalContentState } from './external-content.svelte';
 import { provideFieldContext } from './field-context';
 import { createInspectorDeckActions, provideInspectorDeck } from './inspector-deck';
 import { provideLinkedContent } from './linked-content';
-import { createOpenFile } from './open-file';
+import { createNewPresentation, createOpenFile } from './open-file';
 import { PresentationLoader } from './presentation-loader.svelte';
 import { runQuickAccessCommand } from './quick-access-commands';
 import { provideRenderContext, renderContextSourceFor } from './render-context';
@@ -373,12 +373,13 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 	provideViewerCloudFiles(() => ({
 		providers: options.getFileProviders?.() ?? [],
 		open: openCloudFile,
-		clear: cloudDocument.clear,
 	}));
-	// A host content change replaces the cloud document (the first read is a no-op clear).
+	editor.trackOutput = cloudDocument.track;
+	// A host content change replaces the cloud document (the first read is a no-op clear), unless
+	// the host only hands back what `oncontentchange` gave it.
 	$effect(() => {
-		options.getSource();
-		untrack(() => cloudDocument.clear());
+		const source = options.getSource();
+		untrack(() => cloudDocument.hostContent(source));
 	});
 	const rawEditingApi = createEditingApi(
 		editor,
@@ -394,6 +395,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		},
 		() => options.getFileName?.() ?? options.getFilePath() ?? undefined,
 		(format) => afterSuccessfulSave(format),
+		() => options.isNewDocument?.() ?? cloudDocument.getSnapshot().created !== undefined,
 	);
 	// Options > Accessibility > "feedback with sound", and Options > Save >
 	// "keep the last AutoRecover version": once a `.pptx` Save/Save-As download
@@ -605,6 +607,19 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		togglePresenterAudience: presenter.togglePresenterAudience,
 		closeSignatureWarning: collabCluster.closeSignatureWarning,
 		openFile: createOpenFile(loader, () => options.onopenfile, cloudDocument.clear),
+		createPresentation: createNewPresentation({
+			editor,
+			autosave: collabCluster.autosaveCtl,
+			startNew: () =>
+				cloudDocument.startNew(
+					options.getHostDocumentName?.() ?? {
+						fileName: options.getFileName?.(),
+						filePath: options.getFilePath(),
+					},
+				),
+			isShared: () => collabCluster.collab.active,
+			notify: (toast) => editorUi.compatToasts.notify(toast),
+		}),
 		cloudDocument,
 		saveProgress,
 		runQuickAccessCommand: (id) =>

@@ -91,7 +91,7 @@ describe('FileSection open places', () => {
 		const onClose = vi.fn();
 		act(() =>
 			root.render(
-				<ViewerCloudFilesContext.Provider value={{ providers: [provider], open, clear: vi.fn() }}>
+				<ViewerCloudFilesContext.Provider value={{ providers: [provider], open }}>
 					<FileSection {...props({ onClose })} />
 				</ViewerCloudFilesContext.Provider>,
 			),

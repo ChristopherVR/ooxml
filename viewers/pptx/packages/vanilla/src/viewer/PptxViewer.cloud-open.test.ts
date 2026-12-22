@@ -229,4 +229,56 @@ describe('PptxViewer opening from a cloud place', () => {
 		expect(viewer.getSlideCount()).toBe(6);
 		expect(viewer.isDirty()).toBe(true);
 	});
+
+	it.each(['host', 'cloud'])('never saves a new presentation over the %s file', async (from) => {
+		const hostSave = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => undefined);
+		const cloudSave = vi.fn(async () => undefined);
+		const { viewer, root } = await mount({ save: hostSave });
+		if (from === 'cloud') {
+			await openFromCloud(viewer, root, await cloudFile({ save: cloudSave }, true, 4), 4);
+		}
+		const save = async () => {
+			await viewer.downloadPptx(viewer.getFileName());
+			expect(cloudSave).not.toHaveBeenCalled();
+			expect(hostSave).toHaveBeenLastCalledWith(
+				expect.any(Uint8Array),
+				expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
+			);
+		};
+		viewer.createPresentation('blank');
+		expect(viewer.getSlideCount()).toBe(1);
+		expect(viewer.getFileName()).toBeUndefined();
+		// A host that stores the bytes itself (the Office suite) is told to keep its file.
+		expect((await viewer.getSaveSnapshot()).keepOriginal).toBe(true);
+		await save();
+
+		// Undo brings the old slides back, still without the file they came from.
+		viewer.undo();
+		expect(viewer.getSlideCount()).toBe(from === 'cloud' ? 4 : 2);
+		await save();
+
+		await viewer.loadFile(await deck(2));
+		expect(viewer.getFileName()).toBe('Host.pptx');
+	});
+
+	it('takes the name a new presentation was saved under', async () => {
+		const save = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => ({ fileName: 'Mine.pptx' }));
+		const { viewer } = await mount({ save });
+		viewer.createPresentation('blank');
+		await viewer.downloadPptx(viewer.getFileName());
+		expect(viewer.getFileName()).toBe('Mine.pptx');
+		expect((await viewer.getSaveSnapshot()).keepOriginal).toBeUndefined();
+		await viewer.downloadPptx(viewer.getFileName());
+		expect(save.mock.calls[1]?.[1]).toMatchObject({ reason: 'save', fileName: 'Mine.pptx' });
+	});
+
+	it('does not start a new presentation in a shared session', async () => {
+		const { viewer } = await mount({ save: vi.fn(async () => undefined) });
+		const state = viewer.getCollaborationState();
+		viewer.getCollaborationState = () => ({ ...state, active: true });
+		viewer.createPresentation('blank');
+		expect(viewer.getSlideCount()).toBe(2);
+		expect(viewer.getFileName()).toBe('Host.pptx');
+		expect(viewer.store.get().compatToasts.map((toast) => toast.id)).toEqual(['new-while-shared']);
+	});
 });

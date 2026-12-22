@@ -86,6 +86,10 @@ export interface CreateViewerStateOptions {
 	 * maintenance keep using while a cloud file is open. Defaults to {@link getStorage}.
 	 */
 	getHostStorage?: () => DocumentStorage | undefined;
+	/** The host `fileName` and `filePath` props themselves, whatever document is open now. */
+	getHostDocumentName?: () => { fileName: string | undefined; filePath: string | undefined };
+	/** Whether File > New started the open document and it has no file yet. */
+	isNewDocument?: () => boolean;
 	/** Host `fileProviders` prop: the cloud places of File > Open. */
 	getFileProviders?: () => readonly CloudFileProvider[] | undefined;
 	/**
@@ -286,6 +290,8 @@ export interface ViewerStateBag {
 	closeSignatureWarning(): void;
 	/** File > Open > "Browse this device" (host override, else the native picker). */
 	openFile(): void;
+	/** File > New and its templates: a new document that belongs to no file yet. */
+	createPresentation(templateId: string): void;
 	/** The File > Open cloud file now open; cleared when another document is loaded. */
 	cloudDocument: CloudDocumentController;
 	/** Progress of a save to the host's storage (upload, merge), read by the status bar. */

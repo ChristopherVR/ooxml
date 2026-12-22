@@ -251,10 +251,15 @@ export async function saveEditorState(
 }
 
 /** Serialize a notification snapshot without acknowledging persistence. */
-export async function serializeEditorState(
+export function serializeEditorState(
 	state: EditorState,
 	format?: PptxSaveFormat,
 ): Promise<Uint8Array> {
+	const serialize = (): Promise<Uint8Array> => serializeDocument(state, format);
+	return state.trackOutput ? state.trackOutput(serialize) : serialize();
+}
+
+async function serializeDocument(state: EditorState, format?: PptxSaveFormat): Promise<Uint8Array> {
 	const handler = state.getHandler();
 	if (!handler) {
 		throw new Error('No presentation is loaded.');

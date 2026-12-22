@@ -17,6 +17,8 @@ export interface UseSaveRevisionInput {
 	 * landed recovery snapshot also clears, so the revision (not the flag) decides what is saved.
 	 */
 	markDirty: () => void;
+	/** Whether File > New started the open document and it has no file yet. */
+	isNewDocument?: () => boolean;
 	filePath: () => string | undefined;
 	storage: () => DocumentStorage | undefined;
 	getOptions: () => ViewerOptions | undefined;
@@ -32,6 +34,7 @@ export function useSaveRevision(input: UseSaveRevisionInput): SaveRevisionContro
 		getSources: input.changeSources,
 		serialize: input.getContent,
 		markClean: input.markClean,
+		...(input.isNewDocument ? { isNewDocument: input.isNewDocument } : {}),
 		discardRecovery: () => {
 			const filePath = input.filePath();
 			const options = input.getOptions();

@@ -97,6 +97,8 @@ export interface EditorControllerDeps {
 	afterSave?(format: PptxSaveFormat): void;
 	/** The host acknowledged the current save revision: drop the crash-recovery copy. */
 	discardRecoveryOnHostSave?(): void;
+	/** Whether File > New started the open document and it has no file yet. */
+	isNewDocument?(): boolean;
 	/** Adopt a handler produced by an in-session mutation (Slide Master view CRUD). */
 	setHandler(handler: PptxHandler, keepPrevious?: boolean): void;
 	/** Options > General > "User name" override for new comment/reply authorship. */
@@ -781,6 +783,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		serialize: () => ops.serialize(),
 		markClean: () => store.set({ dirty: false }),
 		discardRecovery: () => deps.discardRecoveryOnHostSave?.(),
+		isNewDocument: () => deps.isNewDocument?.() ?? false,
 	});
 	const deliverSave = async (
 		format: PptxSaveFormat,

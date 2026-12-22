@@ -54,6 +54,7 @@ import {
 	subtitleSettingsFromOptions,
 	THEME_CATALOG,
 	withSaveFailureToast,
+	NEW_WHILE_SHARED_TOAST,
 	writeStoredViewerPrefs,
 	confirmExternalHyperlinkDialog,
 	createPresenterSessionController,
@@ -67,7 +68,7 @@ import {
 import type {
 	PptxSaveAcknowledgement,
 	PptxSaveSnapshot,
-	CloudDocumentHostValues,
+	CloudDocumentView,
 	CloudOpenedFile,
 	DocumentStorage,
 	EmbeddedFontsSheet,
@@ -569,6 +570,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.lifecycle.chrome.ribbon?.syncRibbonDisplay();
 		// The macro-format rows (File > Save As, the overflow menu) follow the open deck.
 		this.lifecycle.chrome.ribbon?.setHasMacros(this.store.get().hasMacros);
+		this.cloudDocument.subscribe(() => this.showSavedName());
 		this.editor = createEditorController({
 			doc: this.doc,
 			store: this.store,
@@ -580,6 +582,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getSourceName: () => this.getFileName(),
 			afterSave: (format) => this.afterSuccessfulSave(format),
 			discardRecoveryOnHostSave: () => this.discardRecoveryAfterHostSave(),
+			isNewDocument: () => this.documentView().newDocument !== undefined,
 			getHandler: () => this.loading.getHandler(),
 			setHandler: (handler, keepPrevious) => this.loading.setHandler(handler, keepPrevious),
 			getUserName: () =>
@@ -1190,8 +1193,16 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	/** Another document replaces the cloud file: the host's storage, name and edit right return. */
 	private clearCloudFile(): void {
-		if (this.cloudDocument.getSnapshot().file) {
+		const { file, created } = this.cloudDocument.getSnapshot();
+		if (file || created) {
 			this.cloudDocument.clear();
+			this.applyCloudDocument();
+		}
+	}
+
+	/** A Save As gave a new presentation its file: the title bar shows that name. */
+	private showSavedName(): void {
+		if (this.cloudDocument.getSnapshot().created?.savedName !== undefined) {
 			this.applyCloudDocument();
 		}
 	}
@@ -1204,14 +1215,22 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.applyEditable(this.effectiveEditable());
 	}
 
-	/** The storage, edit right, name and recovery key of the open document (host's or cloud file's). */
-	private documentView(): CloudDocumentHostValues {
-		const view = resolveCloudDocumentView(this.cloudDocument.getSnapshot().file, {
-			storage: this.options.storage,
-			canEdit: true,
+	/** The host's own name and recovery key, whatever document is open now. */
+	private hostDocumentName(): { fileName: string | undefined; filePath: string | undefined } {
+		return {
 			fileName: this.options.fileName,
 			filePath: this.options.filePath ?? this.options.autosaveFilePath,
-		});
+		};
+	}
+
+	/** The storage, edit right, name and recovery key of the open document (host's or cloud file's). */
+	private documentView(): CloudDocumentView {
+		const { file, created } = this.cloudDocument.getSnapshot();
+		const view = resolveCloudDocumentView(
+			file,
+			{ storage: this.options.storage, canEdit: true, ...this.hostDocumentName() },
+			created,
+		);
 		// Saves through it report their steps (upload, merge) to the status bar.
 		return view.storage ? { ...view, storage: this.saveProgress.wrap(view.storage) } : view;
 	}
@@ -1262,7 +1281,30 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	}
 
 	createPresentation(templateId: string): void {
-		this.clearCloudFile();
+		if (this.getCollaborationState().active) {
+			this.store.set({
+				compatToasts: [
+					NEW_WHILE_SHARED_TOAST,
+					...this.store
+						.get()
+						.compatToasts.filter((toast) => toast.id !== NEW_WHILE_SHARED_TOAST.id),
+				],
+			});
+			return;
+		}
+		// The last edits go to the old document's recovery copy, then its file, name and key are let
+		// go, so no later Save or autosave reaches them.
+		this.sessions.releaseAutosaveDocument();
+		const before = this.cloudDocument.getSnapshot();
+		this.cloudDocument.startNew(this.hostDocumentName());
+		this.applyCloudDocument();
+		if (!this.store.get().editable) {
+			// The slides cannot change here, so the open document stays what it was.
+			if (before.file) this.cloudDocument.open(before.file);
+			else if (!before.created) this.cloudDocument.clear();
+			this.applyCloudDocument();
+			return;
+		}
 		this.editor.commitSlides(createBackstagePresentation(templateId), 0);
 		this.store.set({ deckLoad: this.store.get().deckLoad + 1 });
 	}
@@ -2488,7 +2530,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	/** IndexedDB key for this deck's AutoRecover snapshot. */
 	private autosaveFilePath(): string {
 		const view = this.documentView();
-		return resolveAutosaveFileKey(view.filePath, view.fileName);
+		return resolveAutosaveFileKey(view.filePath ?? view.documentKey, view.fileName);
 	}
 
 	/** File > Options > Save > "cache retention": a one-time sweep on mount. */

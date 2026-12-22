@@ -1,6 +1,8 @@
 import {
+	createCloudDocumentController,
 	openPptxFile,
 	readBackstageRecentFile,
+	resolveCloudDocumentView,
 	resolveCollaborationConfig,
 	resolveCollaborationShellEditability,
 	resolveBuildingBlockMode,
@@ -46,6 +48,7 @@ import type { CollabLoadOrigin } from 'ooxml-ui/pptx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useTranslation } from '../i18n/use-translation';
+import { useController } from './useController';
 import { buildCanvasProps } from './useViewerBuildingBlocks-canvas-props';
 import { useSlidesPaneProps } from './useViewerBuildingBlocks-slides-pane-props';
 import { buildToolbarProps } from './useViewerBuildingBlocks-toolbar-props';
@@ -75,8 +78,8 @@ export function useViewerBuildingBlocks(
 	const {
 		content: incomingContent,
 		canEdit: requestedCanEdit = false,
-		filePath,
-		fileName,
+		filePath: hostFilePath,
+		fileName: hostFileName,
 		initialSlide,
 		googleFonts,
 		fonts,
@@ -108,29 +111,49 @@ export function useViewerBuildingBlocks(
 	// (mirrors PowerPointViewer's own content state).
 	const [content, setContent] = useState<ArrayBuffer | Uint8Array | null>(incomingContent ?? null);
 	const [loadOrigin, setLoadOrigin] = useState<CollabLoadOrigin>('bootstrap');
+	// After File > New the host's file name and path belong to the replaced document.
+	const documentOrigin = useMemo(() => createCloudDocumentController(), []);
+	const { file, created } = useController(documentOrigin);
+	const { fileName, filePath, newDocument } = resolveCloudDocumentView(
+		file,
+		{
+			storage: undefined,
+			canEdit: requestedCanEdit,
+			fileName: hostFileName,
+			filePath: hostFilePath,
+		},
+		created,
+	);
 	useEffect(() => {
 		setContent(incomingContent ?? null);
 		setLoadOrigin('bootstrap');
-	}, [incomingContent]);
+		// The host may only be handing back what `onContentChange` gave it.
+		documentOrigin.hostContent(incomingContent);
+	}, [incomingContent, documentOrigin]);
 
 	const onOpenFile = useCallback(() => {
 		void (async () => {
 			const picked = await openPptxFile();
 			if (picked) {
+				documentOrigin.clear();
 				setLoadOrigin('user');
 				setContent(picked.buffer);
 			}
 		})();
-	}, []);
-	const onOpenRecentFile = useCallback((key: string) => {
-		void (async () => {
-			const bytes = await readBackstageRecentFile(key);
-			if (bytes) {
-				setLoadOrigin('user');
-				setContent(bytes);
-			}
-		})();
-	}, []);
+	}, [documentOrigin]);
+	const onOpenRecentFile = useCallback(
+		(key: string) => {
+			void (async () => {
+				const bytes = await readBackstageRecentFile(key);
+				if (bytes) {
+					documentOrigin.clear();
+					setLoadOrigin('user');
+					setContent(bytes);
+				}
+			})();
+		},
+		[documentOrigin],
+	);
 
 	const core = useViewerBuildingBlocksCore({
 		content,
@@ -181,6 +204,7 @@ export function useViewerBuildingBlocks(
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,
+		releaseDocument,
 		hostFontFamilies,
 		viewPreferencesSync,
 	} = useViewerBuildingBlocksState({
@@ -188,6 +212,8 @@ export function useViewerBuildingBlocks(
 		content,
 		canEdit,
 		filePath,
+		isNewDocument: newDocument !== undefined,
+		trackOutput: documentOrigin.track,
 		initialSlide,
 		googleFonts,
 		fonts,
@@ -262,6 +288,13 @@ export function useViewerBuildingBlocks(
 		onOpenSettings,
 		onOpenHeaderFooter,
 		onOpenShareDialog,
+		onNewPresentation: () => {
+			// The new slides would replace those of everyone in the session.
+			if (collaborationConfig) return false;
+			releaseDocument();
+			documentOrigin.startNew({ fileName: hostFileName, filePath: hostFilePath });
+			return true;
+		},
 		onOpenFile,
 		onOpenRecentFile,
 		fileName,

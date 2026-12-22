@@ -75,7 +75,7 @@ describe('FileTab open places', () => {
 	it('hands the providers to the places element and opens a provider file', () => {
 		const open = vi.fn();
 		const onclose = vi.fn();
-		const target = render({ providers: [provider], open, clear: vi.fn() }, { onclose });
+		const target = render({ providers: [provider], open }, { onclose });
 		openPage(target);
 		const element = target.querySelector<PlacesElement>('pptx-ui-open-places')!;
 		expect(element.providers).toEqual([provider]);
@@ -88,16 +88,5 @@ describe('FileTab open places', () => {
 		);
 		expect(open).toHaveBeenCalledWith(file);
 		expect(onclose).toHaveBeenCalled();
-	});
-
-	it('drops the cloud document before a new presentation is created', () => {
-		const clear = vi.fn();
-		const oncreatepresentation = vi.fn(() => expect(clear).toHaveBeenCalledOnce());
-		const target = render(
-			{ providers: [provider], open: vi.fn(), clear },
-			{ oncreatepresentation },
-		);
-		target.querySelector<HTMLButtonElement>('.templates button')!.click();
-		expect(oncreatepresentation).toHaveBeenCalledOnce();
 	});
 });

@@ -21,8 +21,10 @@ import type {
 	PptxSaveAcknowledgement,
 	PptxSaveSnapshot,
 	CloudDocumentHostValues,
+	CloudDocumentView,
 	CloudFileProvider,
 	CloudOpenedFile,
+	CreatedDocument,
 	DeckSaveIntent,
 	DocumentSaveReason,
 	DocumentStorage,
@@ -92,6 +94,8 @@ interface FileIOHost {
 	readonly markSaved?: () => void;
 	/** The host acknowledged the current save revision: drop the crash-recovery copy. */
 	readonly discardRecovery?: () => void;
+	/** Whether File > New started the open document and it has no file yet. */
+	readonly isNewDocument?: () => boolean;
 }
 
 @Injectable()
@@ -114,9 +118,16 @@ export class ViewerFileIOService {
 	 */
 	private readonly cloudDocument = createCloudDocumentController();
 	readonly cloudFile = signal<CloudOpenedFile | null>(null);
+	/** Set while the open document was started with File > New and has no file of its own. */
+	private readonly createdDocument = signal<CreatedDocument | undefined>(undefined);
 
 	constructor() {
-		this.cloudDocument.subscribe(() => this.cloudFile.set(this.cloudDocument.getSnapshot().file));
+		this.loader.trackOutput = this.cloudDocument.track;
+		this.cloudDocument.subscribe(() => {
+			const { file, created } = this.cloudDocument.getSnapshot();
+			this.cloudFile.set(file);
+			this.createdDocument.set(created);
+		});
 	}
 
 	/** Wire the host accessors (called once from the component constructor). */
@@ -163,6 +174,8 @@ export class ViewerFileIOService {
 		serialize: () => this.serialize(),
 		markClean: () => this.host?.markSaved?.(),
 		discardRecovery: () => this.host?.discardRecovery?.(),
+		// The host's own save (`storage` or a snapshot) must keep the file it opened.
+		isNewDocument: () => this.host?.isNewDocument?.() ?? this.createdDocument() !== undefined,
 	});
 
 	/** The revision of the document as it is now; changes after every edit. */
@@ -214,8 +227,8 @@ export class ViewerFileIOService {
 	 * What the viewer uses for storage, edit right, name and recovery key: the host's own, or the
 	 * open cloud file's (shared {@link resolveCloudDocumentView}).
 	 */
-	documentView(host: CloudDocumentHostValues): CloudDocumentHostValues {
-		return resolveCloudDocumentView(this.cloudFile(), host);
+	documentView(host: CloudDocumentHostValues): CloudDocumentView {
+		return resolveCloudDocumentView(this.cloudFile(), host, this.createdDocument());
 	}
 
 	/**
@@ -227,7 +240,21 @@ export class ViewerFileIOService {
 		this.cloudDocument.open(file);
 	}
 
-	/** Another document was loaded (new, device, recent or a host content change). */
+	/**
+	 * File > New: the cloud file, and the host's file name and path, belong to the replaced
+	 * document, so no later save or autosave reaches them.
+	 */
+	startNewDocument(host: Pick<CloudDocumentHostValues, 'fileName' | 'filePath'>): void {
+		this.cloudDocument.startNew(host);
+	}
+
+	/** The host's `content` changed: another document, unless it hands back what it was given. */
+	hostContent(content: Uint8Array | ArrayBuffer | null | undefined): void {
+		this.contentOverride.set(null);
+		this.cloudDocument.hostContent(content);
+	}
+
+	/** Another document was loaded (device or recent). */
 	clearCloudFile(): void {
 		this.cloudDocument.clear();
 	}

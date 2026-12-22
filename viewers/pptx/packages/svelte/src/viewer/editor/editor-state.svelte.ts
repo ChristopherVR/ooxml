@@ -1,4 +1,5 @@
 import type {
+	CloudDocumentController,
 	DeckSaveIntent,
 	ElementBoxPatch,
 	ElementClipboardPayload,
@@ -156,6 +157,8 @@ export class EditorState {
 	>(undefined);
 	/** Mounted UI reader only; not persisted or included in editor history. */
 	readPendingInlineTextEdit?: () => PendingInlineTextEdit | undefined;
+	/** Tells the document's own bytes when the host hands them back (`CloudDocumentController`). */
+	trackOutput?: CloudDocumentController['track'];
 	inlineListController?: InlineListController;
 	cancelInlineListEdit?: () => void;
 	/**

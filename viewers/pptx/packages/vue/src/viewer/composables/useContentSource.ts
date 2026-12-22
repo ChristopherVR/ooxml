@@ -24,6 +24,8 @@ export interface UseContentSourceOptions {
 	 * open or a recent open): a file opened from a cloud place stops applying.
 	 */
 	onDocumentReplaced?: () => void;
+	/** The host passed other content: another document, or only what the viewer gave it. */
+	onHostContent?: (content: Uint8Array | ArrayBuffer | null | undefined) => void;
 }
 
 export interface UseContentSourceResult {
@@ -47,9 +49,9 @@ export interface UseContentSourceResult {
 
 export function useContentSource(options: UseContentSourceOptions): UseContentSourceResult {
 	const internalContent = ref<Uint8Array | ArrayBuffer | null>(null);
-	watch(options.content, () => {
+	watch(options.content, (next) => {
 		internalContent.value = null;
-		options.onDocumentReplaced?.();
+		options.onHostContent?.(next);
 	});
 	const activeContent = computed(() => internalContent.value ?? options.content());
 

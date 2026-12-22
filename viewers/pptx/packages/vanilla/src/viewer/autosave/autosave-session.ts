@@ -76,6 +76,8 @@ export interface AutosaveSession {
 	saveNow(): Promise<void>;
 	/** In-progress inline text: a changed draft is an edit and goes into the snapshot. */
 	noteInlineDraft(draft: InlineTextDraft | null): void;
+	/** File > New is about to replace the document: keep its last edits under its own key. */
+	releaseDocument(): void;
 	/** What actually runs right now (the shared verdict's `active`). */
 	isEnabled(): boolean;
 	/** The user's AutoSave preference, i.e. what the title-bar switch shows. */
@@ -200,6 +202,7 @@ export function createAutosaveSession(deps: AutosaveSessionDeps): AutosaveSessio
 
 	return {
 		saveNow: () => controller.saveNow(),
+		releaseDocument: () => controller.releaseDocument(),
 		noteInlineDraft: (draft) => controller.noteInlineDraft(draft),
 		isEnabled: () => controller.isEnabled(),
 		isPreferred: () => activation().toggleAvailable && userEnabled,

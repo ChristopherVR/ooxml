@@ -260,4 +260,78 @@ describe('createAutosaveController inline drafts and a clean editor', () => {
 		await vi.advanceTimersByTimeAsync(INTERVAL);
 		expect(serialize).toHaveBeenCalledOnce();
 	});
+
+	it('keeps the last edits of a replaced document under its own key', async () => {
+		let filePath = 'old.pptx';
+		let document = 1;
+		const writeSnapshot = vi.fn(async () => undefined);
+		const controller = createAutosaveController({
+			getActivation: () => ({ active: true }),
+			getFilePath: () => filePath,
+			getIntervalMs: () => INTERVAL,
+			serialize: async () => new Uint8Array([document]),
+			writeSnapshot,
+		});
+		controller.markEdited();
+		controller.releaseDocument();
+		filePath = 'new:1';
+		document = 2;
+		controller.markEdited();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(writeSnapshot.mock.calls).toEqual([['old.pptx', new Uint8Array([1]), undefined]]);
+		expect(controller.getSnapshot().dirty).toBe(true);
+		await vi.advanceTimersByTimeAsync(INTERVAL);
+		expect(writeSnapshot).toHaveBeenLastCalledWith('new:1', new Uint8Array([2]), undefined);
+		expect(writeSnapshot).toHaveBeenCalledTimes(2);
+	});
+
+	it('lets a write in flight for the old document land before its last edits', async () => {
+		let filePath = 'old.pptx';
+		let document = 1;
+		const writes: [string, number][] = [];
+		let finish: (() => void) | undefined;
+		const controller = createAutosaveController({
+			getActivation: () => ({ active: true }),
+			getFilePath: () => filePath,
+			getIntervalMs: () => INTERVAL,
+			serialize: async () => new Uint8Array([document]),
+			writeSnapshot: async (key, bytes) => {
+				if (!finish) {
+					await new Promise<void>((resolve) => {
+						finish = resolve;
+					});
+				}
+				writes.push([key, bytes[0]!]);
+			},
+		});
+		controller.markEdited();
+		await vi.advanceTimersByTimeAsync(INTERVAL);
+		document = 2;
+		controller.markEdited();
+		controller.releaseDocument();
+		filePath = 'new:1';
+		document = 3;
+		controller.markEdited();
+		finish?.();
+		await vi.advanceTimersByTimeAsync(INTERVAL * 2);
+		expect(writes).toEqual([
+			['old.pptx', 1],
+			['old.pptx', 2],
+			['new:1', 3],
+		]);
+	});
+
+	it('writes nothing for a replaced document without edits', async () => {
+		const writeSnapshot = vi.fn(async () => undefined);
+		const controller = createAutosaveController({
+			getActivation: () => ({ active: true }),
+			getFilePath: () => 'old.pptx',
+			getIntervalMs: () => INTERVAL,
+			serialize: async () => new Uint8Array([1]),
+			writeSnapshot,
+		});
+		controller.releaseDocument();
+		await vi.advanceTimersByTimeAsync(INTERVAL * 2);
+		expect(writeSnapshot).not.toHaveBeenCalled();
+	});
 });

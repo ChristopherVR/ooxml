@@ -136,6 +136,11 @@ export class AutosaveService {
 		this.controller.noteInlineDraft(draft);
 	}
 
+	/** File > New is about to replace the document: keep its last edits under its own key. */
+	releaseDocument(): void {
+		this.controller.releaseDocument();
+	}
+
 	/** Manually trigger an autosave right now (mirrors React's `triggerAutosave`). */
 	async triggerAutosave(): Promise<void> {
 		await this.controller.saveNow();

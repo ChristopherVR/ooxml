@@ -43,6 +43,7 @@ import {
 	observeElementHeight,
 	readBackstageRecentFile,
 	SAVE_FAILED_TOAST,
+	NEW_WHILE_SHARED_TOAST,
 	saveFailureMessage,
 	readStoredViewerPrefs,
 	findCanvasElementNode,
@@ -2942,9 +2943,7 @@ export class PowerPointViewerComponent
 
 		// A new host `content` input supersedes any in-place picked file.
 		effect(() => {
-			this.content();
-			this.fileIO.contentOverride.set(null);
-			this.fileIO.clearCloudFile();
+			this.fileIO.hostContent(this.content());
 		});
 
 		// The host's licensed fonts: one controller (EmbeddedFontsService.hostFonts) adds their
@@ -3484,6 +3483,7 @@ export class PowerPointViewerComponent
 			// A save that lands with no edit in flight leaves the document clean.
 			changeSources: () => this.saveChangeSources(),
 			markSaved: () => this.editor.dirty.set(false),
+			isNewDocument: () => this.documentView().newDocument !== undefined,
 			discardRecovery: () => {
 				const filePath = this.filePath();
 				if (filePath && this.viewerOpts.shouldDiscardAutosaveOnSave()) {
@@ -3987,8 +3987,17 @@ export class PowerPointViewerComponent
 	}
 
 	protected onCreatePresentation(templateId: string): void {
-		// A new presentation is not the cloud file: it saves to the host storage again.
-		this.fileIO.clearCloudFile();
+		if (this.collab.active()) {
+			this.loadNotices.notify(NEW_WHILE_SHARED_TOAST);
+			return;
+		}
+		// The last edits go to the old document's recovery copy, then its file, name and key are
+		// let go: a new presentation is neither the cloud file nor the host's.
+		this.autosave.releaseDocument();
+		this.fileIO.startNewDocument({
+			fileName: this.hostFileName(),
+			filePath: this.hostFilePath(),
+		});
 		this.loader.markDeckLoad();
 		this.editor.setSlides(createBackstagePresentation(templateId));
 		this.activeSlideIndex.set(0);

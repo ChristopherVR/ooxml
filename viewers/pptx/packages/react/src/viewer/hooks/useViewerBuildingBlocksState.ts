@@ -1,4 +1,5 @@
 import type {
+	CloudDocumentController,
 	ViewerExternalContentBar,
 	GoogleFontsOption,
 	HostFontsOption,
@@ -57,6 +58,10 @@ export interface UseViewerBuildingBlocksStateInput {
 	content: ArrayBuffer | Uint8Array | null;
 	canEdit: boolean;
 	filePath?: string;
+	/** File > New started the open document and it has no file yet. */
+	isNewDocument?: boolean;
+	/** Forwarded to `useViewerIntegration`. */
+	trackOutput?: CloudDocumentController['track'] | undefined;
 	/** Host `initialSlide`: the slide shown after each load; forwarded to `useViewerIntegration`. */
 	initialSlide?: number;
 	/** Host `googleFonts`: the Google Fonts fallback policy; forwarded to `useViewerIntegration`. */
@@ -105,6 +110,8 @@ export interface ViewerBuildingBlocksState {
 	handleEnterPresenterView: () => void;
 	handleEnterRehearsalMode: () => void;
 	autosaveStatus: AutosaveStatus;
+	/** Call before File > New swaps the slides. */
+	releaseDocument: () => void;
 	/** Families the host `fonts` registered and loaded, for the toolbar's font pickers. */
 	hostFontFamilies: readonly string[];
 	/**
@@ -265,6 +272,7 @@ export function useViewerBuildingBlocksState(
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,
+		releaseDocument,
 		loadVersion,
 		handlerRef: integrationHandlerRef,
 		hostFontFamilies,
@@ -280,6 +288,8 @@ export function useViewerBuildingBlocksState(
 		gridSpacingPx,
 		content,
 		filePath,
+		isNewDocument: input.isNewDocument ?? false,
+		trackOutput: input.trackOutput,
 		autosaveEnabled,
 		initialSlide,
 		// Host `googleFonts` first, else Trust Center > "Download fonts", as in `PowerPointViewer`.
@@ -353,6 +363,7 @@ export function useViewerBuildingBlocksState(
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,
+		releaseDocument,
 		hostFontFamilies,
 		viewPreferencesSync,
 	};

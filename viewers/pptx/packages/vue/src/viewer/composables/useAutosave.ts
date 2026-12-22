@@ -1,5 +1,6 @@
 import { createAutosaveController, saveAutosaveSnapshot } from 'ooxml-ui/pptx';
 import type {
+	AutosaveController,
 	DocumentStorage,
 	InlineTextDraft,
 	InlineTextDraftSink,
@@ -81,8 +82,11 @@ export interface UseAutosaveResult {
 	lastSavedAt: Ref<number | null>;
 	/** Force an immediate save, bypassing the interval. */
 	saveNow: () => Promise<void>;
-	/** The engine, which receives in-progress inline text (`reportInlineTextDraft`). */
-	engine: InlineTextDraftSink;
+	/**
+	 * The engine, which receives in-progress inline text (`reportInlineTextDraft`) and lets go of a
+	 * document that File > New replaces.
+	 */
+	engine: InlineTextDraftSink & Pick<AutosaveController, 'releaseDocument'>;
 	/**
 	 * True when the document has unsaved edits. A recovery snapshot does not
 	 * clear them. Setting this true also starts the recovery interval.

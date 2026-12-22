@@ -149,4 +149,49 @@ describe('ViewerFileIOService opening from a cloud place', () => {
 		expect(hostSave).toHaveBeenCalledOnce();
 		expect(cloudSave).not.toHaveBeenCalled();
 	}, 60_000);
+
+	it.each(['host', 'cloud'])(
+		'never saves a new presentation over the %s file',
+		async (from) => {
+			const hostSave = vi.fn(async () => undefined);
+			const cloudSave = vi.fn(async () => undefined);
+			const { fileIO, view, load } = harness({ save: hostSave });
+			if (from === 'cloud') {
+				fileIO.openCloudFile(await cloudFile({ save: cloudSave }));
+			} else {
+				fileIO.contentOverride.set(await deck(2));
+			}
+			await load();
+			fileIO.startNewDocument({ fileName: 'Host.pptx', filePath: 'host/Host.pptx' });
+			expect(view().fileName).toBeUndefined();
+			expect(view().filePath).toMatch(/^new:/);
+			await fileIO.save();
+			expect(cloudSave).not.toHaveBeenCalled();
+			expect(hostSave).toHaveBeenCalledWith(
+				expect.any(Uint8Array),
+				expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
+			);
+			fileIO.clearCloudFile();
+			expect(view().fileName).toBe('Host.pptx');
+		},
+		60_000,
+	);
+
+	it('keeps a new presentation apart when the host echoes its content, until it is saved', async () => {
+		const hostSave = vi.fn(async () => ({ fileName: 'Mine.pptx' }));
+		const { fileIO, view, load } = harness({ save: hostSave });
+		fileIO.contentOverride.set(await deck(2));
+		await load();
+		fileIO.startNewDocument({ fileName: 'Host.pptx', filePath: 'host/Host.pptx' });
+		fileIO.hostContent(await fileIO.getContent());
+		expect(view().newDocument).toBeDefined();
+		await fileIO.save();
+		await fileIO.save();
+		expect(hostSave.mock.calls.map((call) => (call as unknown[])[1])).toEqual([
+			expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
+			expect.objectContaining({ reason: 'save', fileName: 'Mine.pptx' }),
+		]);
+		fileIO.hostContent(await deck(3));
+		expect(view().fileName).toBe('Host.pptx');
+	}, 60_000);
 });

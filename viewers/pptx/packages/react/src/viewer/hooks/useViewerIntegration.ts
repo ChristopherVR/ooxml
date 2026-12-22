@@ -1,4 +1,5 @@
 import type {
+	CloudDocumentController,
 	DocumentStorage,
 	GoogleFontsOption,
 	HostFontsOption,
@@ -126,6 +127,12 @@ export interface UseViewerIntegrationInput {
 	 * Options > Save > "keep the last AutoRecover version"). Default: keep it.
 	 */
 	discardRecoveryOnHostSave?: () => void;
+	/** File > New started the open document and it has no file yet. */
+	isNewDocument?: boolean;
+	/** The name of an open document that is not the host's; `filePath` is only its recovery key. */
+	ownFileName?: string | undefined;
+	/** Forwarded to {@link useContentLifecycle}. */
+	trackOutput?: CloudDocumentController['track'] | undefined;
 	/** Additional insertion gate for a headless host's loaded read-only recommendation. */
 	canInsertElement?: boolean;
 	/**
@@ -200,6 +207,8 @@ export interface ViewerIntegrationResult {
 	handleEnterPresenterView: AnnotationHandlersResult['handleEnterPresenterView'];
 	handleEnterRehearsalMode: AnnotationHandlersResult['handleEnterRehearsalMode'];
 	autosaveStatus: AutosaveStatus;
+	/** Call before File > New swaps the slides (see `AutosaveController.releaseDocument`). */
+	releaseDocument: () => void;
 	/** The values a save is built from, read fresh (File > Save compares them before and after). */
 	getChangeSources: () => readonly unknown[];
 	/** The crash-recovery prompt (shared descriptor) plus its accept/decline actions. */
@@ -319,33 +328,35 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 	// ── Content lifecycle (load, font, serialize, autosave) ───────
 	const [isEncryptedDialogOpen, setIsEncryptedDialogOpen] = useState(false);
 	const [loadVersion, setLoadVersion] = useState(0);
-	const { handlerRef, serializeSlides, autosaveStatus, getChangeSources } = useContentLifecycle({
-		content,
-		filePath,
-		storage,
-		autosaveEnabled,
-		autosaveIntervalMs,
-		onAutosave,
-		// The File > Fonts toggle, finally reaching a save call.
-		embedFonts: dialogs.embedFontsEnabled,
-		slides,
-		state,
-		history,
-		ops: editorOps.ops,
-		transformCommittedText: input.transformCommittedText,
-		actionSoundHandlerRef,
-		setIsEncryptedDialogOpen,
-		password: dialogs.presentationPassword ?? undefined,
-		onContentApplied: () => setLoadVersion((v) => v + 1),
-		allowExternalImages,
-		initialSlide,
-		googleFonts,
-		hostFonts: hostFonts.hostFontsRef,
-		limits,
-		setReadOnlyRecommendation,
-		setModifyVerifier,
-		setCompatToasts,
-	});
+	const { handlerRef, serializeSlides, autosaveStatus, releaseDocument, getChangeSources } =
+		useContentLifecycle({
+			content,
+			filePath,
+			storage,
+			autosaveEnabled,
+			autosaveIntervalMs,
+			onAutosave,
+			// The File > Fonts toggle, finally reaching a save call.
+			embedFonts: dialogs.embedFontsEnabled,
+			slides,
+			state,
+			history,
+			ops: editorOps.ops,
+			transformCommittedText: input.transformCommittedText,
+			trackOutput: input.trackOutput,
+			actionSoundHandlerRef,
+			setIsEncryptedDialogOpen,
+			password: dialogs.presentationPassword ?? undefined,
+			onContentApplied: () => setLoadVersion((v) => v + 1),
+			allowExternalImages,
+			initialSlide,
+			googleFonts,
+			hostFonts: hostFonts.hostFontsRef,
+			limits,
+			setReadOnlyRecommendation,
+			setModifyVerifier,
+			setCompatToasts,
+		});
 
 	// ── I/O handlers (export, print, theme, properties) ───────────
 	// Observe another VBA edit even while the dirty flag is already set.
@@ -369,7 +380,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		slides,
 		activeSlideIndex,
 		canvasSize,
-		filePath,
+		filePath: input.ownFileName ?? filePath,
 		storage,
 		onSaveError: input.onSaveError,
 		history,
@@ -447,6 +458,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 			state.setIsDirty(false);
 		},
 		discardRecovery: input.discardRecoveryOnHostSave ?? (() => undefined),
+		isNewDocument: () => input.isNewDocument ?? false,
 	});
 
 	// The public handle, also handed to host region renderers as `context.viewer`
@@ -729,6 +741,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,
+		releaseDocument,
 		getChangeSources,
 		recovery,
 		isEncryptedDialogOpen,

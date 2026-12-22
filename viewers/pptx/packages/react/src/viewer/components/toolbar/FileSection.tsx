@@ -207,10 +207,8 @@ export function FileSection(p: FileSectionProps): React.ReactElement {
 						{(page === 'home' || page === 'new') && (
 							<BackstageNewGallery
 								onCreate={(templateId) =>
-									run(() => {
-										cloud.clear();
-										p.onCreatePresentation(templateId);
-									})
+									// The viewer lets go of the open file itself (cloud place or host).
+									run(() => p.onCreatePresentation(templateId))
 								}
 							/>
 						)}

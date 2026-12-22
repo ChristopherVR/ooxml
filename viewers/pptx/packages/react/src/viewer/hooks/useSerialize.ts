@@ -1,4 +1,5 @@
 import type {
+	CloudDocumentController,
 	DeckSavePurpose,
 	InlineTextEditSnapshot,
 	MasterViewTarget,
@@ -133,6 +134,8 @@ export interface UseSerializeInput {
 	 * and the privacy tradeoff it accepts.
 	 */
 	purpose?: DeckSavePurpose;
+	/** Tells the document's own bytes when the host hands them back (`CloudDocumentController`). */
+	trackOutput?: CloudDocumentController['track'] | undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -186,9 +189,10 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 		password,
 		embedFonts = true,
 		purpose,
+		trackOutput,
 	} = input;
 
-	return useCallback(
+	const serialize = useCallback(
 		async (format?: PptxSaveFormat): Promise<Uint8Array | null> => {
 			const handler = handlerRef.current;
 			if (!handler) {
@@ -310,5 +314,9 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 			embedFonts,
 			purpose,
 		],
+	);
+	return useCallback(
+		(format) => (trackOutput ? trackOutput(() => serialize(format)) : serialize(format)),
+		[serialize, trackOutput],
 	);
 }

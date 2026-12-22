@@ -16,6 +16,8 @@ export const translations = {
 	'pptx.collaboration.status.connecting': 'Verbinden...',
 	'pptx.collaboration.status.disconnected': 'Getrennt',
 	'pptx.collaboration.status.error': 'Verbindungsfehler',
+	'pptx.collaboration.newWhileShared':
+		'Diese Präsentation wird gerade freigegeben und kann daher nicht durch eine neue ersetzt werden. Beenden Sie zuerst die Freigabe.',
 	'pptx.collaboration.refused.tooLarge':
 		'Eine Änderung aus der freigegebenen Sitzung ist zu groß, um hier übernommen zu werden, daher wurde die Freigabe beendet. Ihre Kopie ist unverändert.',
 	'pptx.collaboration.refused.malformed':
