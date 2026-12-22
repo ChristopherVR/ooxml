@@ -3872,7 +3872,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       a chart that already has secondary axes, and groups of one type, settings and axes that a
       conversion leaves apart join again (`joinChartGroups`; tests written, not yet run). Open:
       groups with unknown extensions and a turn when other series occupy both axis pairs keep the
-      object-tree path; 3-D or bubble series types switch the whole chart, as Office does.
+      object-tree path; 3-D or bubble series types switch the whole chart, as Office does;
+      a save that joins groups reorders the open chart's series, while the Format pane's current
+      element is remembered by series position in all five bindings, so it then names another series.
 - [x] `a:linkedTxbx` (Word-style linked text boxes) is not flowed: PowerPoint ignores it (measured
       with COM `Slide.Export`: the head keeps all text unclipped, successors stay empty), so the
       renderer matches by default (`setLinkedTextBoxFlow` opts in). The link is parsed and
