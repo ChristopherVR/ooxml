@@ -1063,6 +1063,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.pictureFormat.originalUnavailable': 'The original picture is unavailable.',
 	'pptx.pictureFormat.failed': 'This picture could not be processed.',
 	'pptx.pictureFormat.chooseRaster': 'Choose a PNG or JPEG',
+	'pptx.pictureFormat.choosePicture': 'Choose a PNG, JPEG, GIF, WebP or BMP picture',
 	'pptx.pictureFormat.borderColor': 'Color',
 	'pptx.pictureFormat.borderWeight': 'Weight (pt)',
 	'pptx.pictureFormat.resolution': 'Resolution (pixels per inch)',

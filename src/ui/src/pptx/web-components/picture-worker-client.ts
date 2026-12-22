@@ -2,7 +2,7 @@ import { MAX_PICTURE_EDIT_BYTES, readPictureRasterHeader } from 'ooxml-core/pptx
 import type { PictureWorkerRequest, PictureWorkerResult } from './picture-worker-protocol';
 
 function decodeRasterDataUrl(url: string): Blob | undefined {
-	const match = /^data:(image\/(?:png|jpe?g));base64,/iu.exec(url);
+	const match = /^data:(image\/(?:png|jpe?g|gif|bmp|webp));base64,/iu.exec(url);
 	if (!match) return undefined;
 	if (url.length > Math.ceil(MAX_PICTURE_EDIT_BYTES / 3) * 4 + 32) {
 		throw new Error('Picture exceeds the byte limit');

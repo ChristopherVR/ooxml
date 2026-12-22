@@ -19,6 +19,7 @@ export const translations = {
 	'pptx.pictureFormat.originalUnavailable': '元の画像を利用できません。',
 	'pptx.pictureFormat.failed': 'この画像を処理できませんでした。',
 	'pptx.pictureFormat.chooseRaster': 'PNG または JPEG を選択',
+	'pptx.pictureFormat.choosePicture': 'PNG、JPEG、GIF、WebP、BMP の画像を選択',
 	'pptx.pictureFormat.borderColor': '色',
 	'pptx.pictureFormat.borderWeight': '太さ (pt)',
 	'pptx.pictureFormat.resolution': '解像度 (ピクセル/インチ)',

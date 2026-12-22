@@ -19,6 +19,7 @@ export const translations = {
 	'pptx.pictureFormat.originalUnavailable': 'L’image d’origine est indisponible.',
 	'pptx.pictureFormat.failed': 'L’image n’a pas pu être traitée.',
 	'pptx.pictureFormat.chooseRaster': 'Choisir un fichier PNG ou JPEG',
+	'pptx.pictureFormat.choosePicture': 'Choisir une image PNG, JPEG, GIF, WebP ou BMP',
 	'pptx.pictureFormat.borderColor': 'Couleur',
 	'pptx.pictureFormat.borderWeight': 'Épaisseur (pt)',
 	'pptx.pictureFormat.resolution': 'Résolution (pixels par pouce)',

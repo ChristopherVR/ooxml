@@ -17,6 +17,7 @@ export const translations = {
 	'pptx.pictureFormat.originalUnavailable': '原始图片不可用。',
 	'pptx.pictureFormat.failed': '无法处理此图片。',
 	'pptx.pictureFormat.chooseRaster': '选择 PNG 或 JPEG',
+	'pptx.pictureFormat.choosePicture': '选择 PNG、JPEG、GIF、WebP 或 BMP 图片',
 	'pptx.pictureFormat.borderColor': '颜色',
 	'pptx.pictureFormat.borderWeight': '粗细（磅）',
 	'pptx.pictureFormat.resolution': '分辨率（每英寸像素）',

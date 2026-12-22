@@ -4829,8 +4829,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Picture Layout converts the selected pictures into one of the built-in picture SmartArt
       layouts in the shared SmartArt picker, saved with the built-in layout definition and the
       pictures in its placeholders (`picture-layout.ts`, `picture-layout-dialog.ts`, lazy with the
-      layout library, 2026-11-27). Open: formats other than PNG and JPEG for Change Picture,
-      Compress and Reset; Picture Layout has no live hover preview on the slide and picks the
+      layout library, 2026-11-27). Change Picture also takes GIF (kept, so
+      it still moves), WebP and BMP (saved as PNG; an animated WebP becomes its first frame), and
+      Reset Picture & Size measures them (`drawingml/plain-raster-header.ts`,
+      `picture-plain-raster.ts`). Open: SVG, EMF, WMF and TIFF for Change Picture and Reset Picture
+      & Size, formats other than PNG and JPEG for Compress and Remove Background; Picture Layout has no live hover preview on the slide and picks the
       layout in a dialog rather than a ribbon dropdown.
 - [x] **P1** SmartArt Design: Text Pane, Promote, Demote, Right to Left, Move Up, Move Down and
       Convert (to shapes) are enabled and wired across all five bindings

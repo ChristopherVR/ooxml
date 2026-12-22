@@ -88,7 +88,9 @@ export async function pictureSource(
 	const path = original ? picture.originalPicturePath : picture.imagePath;
 	const available = original ? picture.originalPictureData : picture.imageData;
 	const packagePart =
-		path && !/^(?:[a-z][a-z\d+.-]*:|\/\/)/iu.test(path) && /\.(?:png|jpe?g)$/iu.test(path);
+		path &&
+		!/^(?:[a-z][a-z\d+.-]*:|\/\/)/iu.test(path) &&
+		/\.(?:png|jpe?g|gif|bmp|webp)$/iu.test(path);
 	const source = available || (packagePart && (await context.state()?.loadImage?.(path)));
 	if (!source) throw new Error('Picture source is unavailable');
 	return localPictureBlob(source, context.signal);

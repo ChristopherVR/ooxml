@@ -19,6 +19,7 @@ export const translations = {
 	'pptx.pictureFormat.originalUnavailable': '원본 그림을 사용할 수 없습니다.',
 	'pptx.pictureFormat.failed': '이 그림을 처리할 수 없습니다.',
 	'pptx.pictureFormat.chooseRaster': 'PNG 또는 JPEG 선택',
+	'pptx.pictureFormat.choosePicture': 'PNG, JPEG, GIF, WebP 또는 BMP 그림 선택',
 	'pptx.pictureFormat.borderColor': '색',
 	'pptx.pictureFormat.borderWeight': '두께 (pt)',
 	'pptx.pictureFormat.resolution': '해상도 (인치당 픽셀)',

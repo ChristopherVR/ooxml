@@ -180,7 +180,10 @@ export function definePptxPictureRibbon(registry: CustomElementRegistry): void {
 			}
 			if (
 				(action === 'removeBackground' || action === 'compress' || action === 'resetSize') &&
-				(!canProcessPictureRaster(picture) ||
+				(!canProcessPictureRaster(
+					picture,
+					action === 'resetSize' && !picture.imageEffects?.backgroundRemoval,
+				) ||
 					typeof Worker !== 'function' ||
 					typeof OffscreenCanvas !== 'function')
 			) {

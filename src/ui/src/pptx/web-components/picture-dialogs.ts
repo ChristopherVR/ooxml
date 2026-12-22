@@ -8,6 +8,7 @@ import { defineSelect, type OfficeUiSelect } from '../../form/select';
 import { STROKE_DASH_OPTIONS } from '../render/stroke-dash-options';
 import { commitPicture, pictureDialog, pictureField, pictureSource } from './picture-dialog-frame';
 import type { PictureDialogCommand, PictureDialogContext } from './picture-ribbon';
+import { plainRasterSize, usablePicture } from './picture-plain-raster';
 import { createPictureWorker, pictureDataUrl } from './picture-worker-client';
 import { MAX_PICTURE_MARKS } from './picture-segmentation';
 
@@ -48,7 +49,8 @@ function changePicture(context: PictureDialogContext): void {
 	const { host, text, signal } = context;
 	const input = host.ownerDocument.createElement('input');
 	input.type = 'file';
-	input.accept = 'image/png,image/jpeg,.png,.jpg,.jpeg';
+	input.accept =
+		'image/png,image/jpeg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp';
 	const dialog = pictureDialog(
 		context,
 		text('pptx.pictureFormat.changePicture', 'Change Picture'),
@@ -60,10 +62,13 @@ function changePicture(context: PictureDialogContext): void {
 			void (async () => {
 				const worker = createPictureWorker(signal);
 				try {
-					const { source } = await worker.open(file);
-					const data = await pictureDataUrl(source);
 					const picture = context.picture;
 					const removal = picture.imageEffects?.backgroundRemoval;
+					const usable = await usablePicture(file, Boolean(removal), signal);
+					const data =
+						'data' in usable
+							? usable.data
+							: await pictureDataUrl((await worker.open(usable.png)).source);
 					const patch = replacePicturePatch(data);
 					if (picture.imageEffects) {
 						patch.imageEffects = { ...picture.imageEffects };
@@ -102,7 +107,10 @@ function changePicture(context: PictureDialogContext): void {
 	);
 	input.addEventListener('change', () => dialog.sync(Boolean(input.files?.length)));
 	dialog.body.prepend(
-		pictureField(input, text('pptx.pictureFormat.chooseRaster', 'Choose a PNG or JPEG')),
+		pictureField(
+			input,
+			text('pptx.pictureFormat.choosePicture', 'Choose a PNG, JPEG, GIF, WebP or BMP picture'),
+		),
 	);
 	dialog.show();
 }
@@ -119,6 +127,13 @@ async function resetPicture(context: PictureDialogContext, resize: boolean): Pro
 		const hasOriginal = Boolean(picture.imageEffects?.backgroundRemoval);
 		const source = await pictureSource(context, picture, hasOriginal);
 		signal.throwIfAborted();
+		const size = hasOriginal ? undefined : await plainRasterSize(source);
+		if (size) {
+			if (commitPicture(context, resetPicturePatch(picture, resize ? { size } : {})))
+				dialog.close();
+			else dialog.fail();
+			return;
+		}
 		const worker = createPictureWorker(signal);
 		try {
 			const { source: validated, width, height } = await worker.open(source);

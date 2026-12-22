@@ -1,0 +1,70 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { canProcessPictureRaster } from './picture-ribbon-state';
+import { usablePicture } from './picture-plain-raster';
+
+vi.mock('./picture-worker-client', () => ({
+	pictureDataUrl: async (blob: Blob) => `data:${blob.type}`,
+}));
+
+function gif(width: number, height: number): Blob {
+	const bytes = new Uint8Array(40);
+	bytes.set([71, 73, 70, 56, 57, 97, width, 0, height, 0]);
+	return new Blob([bytes]);
+}
+
+function decoder(width: number, height: number) {
+	const close = vi.fn();
+	vi.stubGlobal(
+		'createImageBitmap',
+		vi.fn(async () => ({ width, height, close })),
+	);
+	vi.stubGlobal(
+		'OffscreenCanvas',
+		class {
+			getContext = () => ({ drawImage: vi.fn() });
+			convertToBlob = async () => new Blob(['png'], { type: 'image/png' });
+		},
+	);
+	return close;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('usablePicture', () => {
+	const { signal } = new AbortController();
+
+	it('keeps a GIF, and turns it into a PNG when its pixels are edited', async () => {
+		const close = decoder(20, 10);
+		expect(await usablePicture(gif(20, 10), false, signal)).toEqual({ data: 'data:image/gif' });
+		const edited = await usablePicture(gif(20, 10), true, signal);
+		expect('png' in edited && edited.png.type).toBe('image/png');
+		expect(close).toHaveBeenCalledTimes(2);
+	});
+
+	it('refuses a picture whose size is not what its header says', async () => {
+		const close = decoder(2000, 10);
+		await expect(usablePicture(gif(20, 10), false, signal)).rejects.toThrow(/size/u);
+		expect(close).toHaveBeenCalledOnce();
+	});
+
+	it('leaves other files to the picture worker', async () => {
+		const file = new Blob([new Uint8Array(40)]);
+		expect(await usablePicture(file, false, signal)).toEqual({ png: file });
+	});
+});
+
+describe('canProcessPictureRaster', () => {
+	it('measures a GIF but does not process it, also one chosen in this session', () => {
+		const base = { id: 'p', type: 'picture' as const, x: 0, y: 0, width: 1, height: 1 };
+		const loaded = { ...base, imagePath: 'ppt/media/image1.gif' };
+		const chosen = { ...base, imageDataEdited: true, imageData: 'data:image/gif;base64,AAAA' };
+		for (const picture of [loaded, chosen]) {
+			expect(canProcessPictureRaster(picture)).toBe(false);
+			expect(canProcessPictureRaster(picture, true)).toBe(true);
+		}
+		expect(canProcessPictureRaster({ ...base, imagePath: 'ppt/media/image1.emf' }, true)).toBe(
+			false,
+		);
+	});
+});
