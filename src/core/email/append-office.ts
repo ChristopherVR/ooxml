@@ -2,7 +2,8 @@
 // that area's own PDF export. Each area is its own package entry, loaded when a file needs it.
 
 import type { AppendContext, AppendedPdf } from './append-files';
-import { checkOfficeSize, type OfficeSizeLimits } from './office-size';
+import { checkOfficeSize, OfficeTimeError, type OfficeSizeLimits } from './office-size';
+import { DeckWeight, StoryWeight } from './office-weight';
 import { onDemand } from './on-demand';
 
 const WORD = /^(?:docx|docm|dotx|dotm|doc|dot|rtf|odt|ott|fodt)$/;
@@ -30,7 +31,6 @@ const WORD_SIZE: OfficeSizeLimits = {
 const MAX_CONVERTED = 20_000;
 const POWERPOINT_SIZE: OfficeSizeLimits = {
 	...WORD_SIZE,
-	characters: 500_000,
 	names: new Set([...PARAGRAPHS, 'sp', 'pic', 'cxnSp', 'grpSp', 'graphicFrame', 'frame']),
 };
 const EXCEL_SIZE: OfficeSizeLimits = {
@@ -44,9 +44,23 @@ const EXCEL_SIZE: OfficeSizeLimits = {
 	text: true,
 };
 
+/** What a deck may draw, the shapes and text of its masters counted on each slide. */
+const MAX_DRAWN = { items: 60_000, characters: 500_000 };
+
+/** The longest one Word or PowerPoint file may be printed for, in milliseconds. */
+const MAX_OFFICE_TIME = 30_000;
+/** Checked before each page or slide, as nothing else can run meanwhile. */
+function clock({ deadline }: AppendContext): () => void {
+	const end = Math.min(deadline, Date.now() + MAX_OFFICE_TIME);
+	return () => {
+		if (Date.now() >= end) throw new OfficeTimeError('Printing the file took too long.');
+	};
+}
+
 type Export = (bytes: Uint8Array, context: AppendContext) => Promise<AppendedPdf>;
 
-const word: Export = async (bytes, { options, pagesLeft }) => {
+const word: Export = async (bytes, context) => {
+	const { options, pagesLeft } = context;
 	const [{ detectDocumentFormat, loadDocument }, { exportDocxPdf }] = await onDemand(
 		Promise.all([import('../docx/load/index'), import('../docx/pdf-export/index')]),
 		'The Word printer',
@@ -61,10 +75,17 @@ const word: Export = async (bytes, { options, pagesLeft }) => {
 			maxDocParagraphs: MAX_CONVERTED,
 		},
 	});
+	const checkTime = clock(context);
+	// What the reader made of the file, which can be more than its markup.
+	const weight = new StoryWeight(model, WORD_SIZE);
 	const { bytes: pdf, report } = await exportDocxPdf(model, {
 		...(options.fonts && { fonts: options.fonts }),
 		...(options.pdfA && { pdfA: true }),
 		maxPages: Math.max(pagesLeft, 1),
+		onPage(pages) {
+			checkTime();
+			weight.check(pages);
+		},
 		taggedPdf: false,
 		bookmarks: 'none',
 	});
@@ -94,20 +115,31 @@ const excel: Export = async (bytes, { options, pagesLeft, name }) => {
 	});
 };
 
-const powerPoint: Export = async (bytes, { options, pagesLeft }) => {
+const powerPoint: Export = async (bytes, context) => {
+	const { options, pagesLeft } = context;
 	await checkOfficeSize(bytes, POWERPOINT_SIZE);
 	const { exportPptxFilePdf } = await onDemand(
 		import('ooxml-core/pptx/pdf-export'),
 		'The PowerPoint printer',
 	);
+	const checkTime = clock(context);
+	const weight = new DeckWeight(MAX_DRAWN);
 	return exportPptxFilePdf(bytes, {
 		...(options.fonts && { fonts: options.fonts }),
 		...(options.pdfA && { pdfA: true }),
+		onSlide({ elements }) {
+			checkTime();
+			weight.drawn(elements);
+		},
 		load: {
 			limits: {
 				maxUncompressedBytes: MAX_UNPACKED,
 				maxEntries: MAX_PARTS,
 				maxSlides: Math.max(pagesLeft, 1),
+			},
+			onSlideLoaded({ slide }) {
+				checkTime();
+				weight.loaded(slide.elements);
 			},
 		},
 	});

@@ -124,23 +124,85 @@ async function appended(files: readonly { name: string; bytes: Uint8Array }[]) {
 
 const utf16 = (text: string) => {
 	const bytes = new Uint8Array(text.length * 2);
-	for (let at = 0; at < text.length; at++) bytes[at * 2] = text.charCodeAt(at);
+	for (let at = 0; at < text.length; at++) {
+		bytes[at * 2] = text.charCodeAt(at) & 0xff;
+		bytes[at * 2 + 1] = text.charCodeAt(at) >> 8;
+	}
 	return bytes;
 };
 
-/** A Word file with the given body. */
-function docx(body: string): Uint8Array {
-	const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-	const packages = 'http://schemas.openxmlformats.org/package/2006';
+const OFFICE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const PACKAGE = 'http://schemas.openxmlformats.org/package/2006';
+const relationships = (...rows: [id: string, type: string, target: string][]) =>
+	binary(
+		`<Relationships xmlns="${PACKAGE}/relationships">${rows.map(([id, type, target]) => `<Relationship Id="${id}" Type="${OFFICE}/${type}" Target="${target}"/>`).join('')}</Relationships>`,
+	);
+const contentTypes = (...parts: [name: string, type: string][]) =>
+	binary(
+		`<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>${parts.map(([name, type]) => `<Override PartName="/${name}" ContentType="application/vnd.openxmlformats-officedocument.${type}+xml"/>`).join('')}</Types>`,
+	);
+
+/** A Word file with the given body and, as relationship `h`, a header. */
+function docx(body: string, header = ''): Uint8Array {
+	const word = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 	return zipSync({
-		'[Content_Types].xml': binary(
-			`<Types xmlns="${packages}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
+		'[Content_Types].xml': contentTypes(
+			['word/document.xml', 'wordprocessingml.document.main'],
+			['word/header1.xml', 'wordprocessingml.header'],
 		),
-		'_rels/.rels': binary(
-			`<Relationships xmlns="${packages}/relationships"><Relationship Id="r" Type="${office}/officeDocument" Target="word/document.xml"/></Relationships>`,
+		'_rels/.rels': relationships(['r', 'officeDocument', 'word/document.xml']),
+		'word/_rels/document.xml.rels': relationships(['h', 'header', 'header1.xml']),
+		'word/header1.xml': binary(`<w:hdr ${word}>${header}</w:hdr>`),
+		'word/document.xml': binary(`<w:document ${word}><w:body>${body}</w:body></w:document>`),
+	});
+}
+
+/** A PowerPoint file of empty slides on one master with many shapes. */
+function deck(slides: number, shapes: number): Uint8Array {
+	const names = `xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${OFFICE}"`;
+	const tree = (content: string) =>
+		`<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${content}</p:spTree></p:cSld>`;
+	const shape = (id: number) =>
+		`<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="900000" cy="900000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:sp>`;
+	const numbers = Array.from({ length: slides }, (_, index) => index + 1);
+	const master = tree(Array.from({ length: shapes }, (_, index) => shape(index + 2)).join(''));
+	return zipSync({
+		'[Content_Types].xml': contentTypes(
+			['ppt/presentation.xml', 'presentationml.presentation.main'],
+			['ppt/slideMasters/slideMaster1.xml', 'presentationml.slideMaster'],
+			['ppt/slideLayouts/slideLayout1.xml', 'presentationml.slideLayout'],
+			...numbers.map((n): [string, string] => [`ppt/slides/slide${n}.xml`, 'presentationml.slide']),
 		),
-		'word/document.xml': binary(
-			`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`,
+		'_rels/.rels': relationships(['r', 'officeDocument', 'ppt/presentation.xml']),
+		'ppt/presentation.xml': binary(
+			`<p:presentation ${names}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="m"/></p:sldMasterIdLst><p:sldIdLst>${numbers.map((n) => `<p:sldId id="${255 + n}" r:id="s${n}"/>`).join('')}</p:sldIdLst><p:sldSz cx="9144000" cy="6858000"/></p:presentation>`,
+		),
+		'ppt/_rels/presentation.xml.rels': relationships(
+			['m', 'slideMaster', 'slideMasters/slideMaster1.xml'],
+			...numbers.map((n): [string, string, string] => [`s${n}`, 'slide', `slides/slide${n}.xml`]),
+		),
+		'ppt/slideMasters/slideMaster1.xml': binary(
+			`<p:sldMaster ${names}>${master}<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="l"/></p:sldLayoutIdLst></p:sldMaster>`,
+		),
+		'ppt/slideMasters/_rels/slideMaster1.xml.rels': relationships([
+			'l',
+			'slideLayout',
+			'../slideLayouts/slideLayout1.xml',
+		]),
+		'ppt/slideLayouts/slideLayout1.xml': binary(`<p:sldLayout ${names}>${tree('')}</p:sldLayout>`),
+		'ppt/slideLayouts/_rels/slideLayout1.xml.rels': relationships([
+			'm',
+			'slideMaster',
+			'../slideMasters/slideMaster1.xml',
+		]),
+		...Object.fromEntries(
+			numbers.flatMap((n) => [
+				[`ppt/slides/slide${n}.xml`, binary(`<p:sld ${names}>${tree('')}</p:sld>`)],
+				[
+					`ppt/slides/_rels/slide${n}.xml.rels`,
+					relationships(['l', 'slideLayout', '../slideLayouts/slideLayout1.xml']),
+				],
+			]),
 		),
 	});
 }
@@ -418,5 +480,74 @@ export const cases: readonly SecurityCase[] = [
 			return listed;
 		},
 		expected: [1, 1, 1, 1],
+	},
+	{
+		// The low bytes of these prefixes are those of ">" and a space: 900,000 paragraphs passed.
+		name: 'the paragraphs of a UTF-16 Word file count whatever its namespace prefix is',
+		limits: { ms: 10_000, heapMb: 256 },
+		async run() {
+			const files = ['\u043e', '\u0420'].flatMap((prefix) => {
+				const little = utf16(`\ufeff<a>${`<${prefix}:p/>`.repeat(100_000)}</a>`);
+				const big = little.map((_, at) => little[at ^ 1]!);
+				return [little, big].map((part) => ({
+					name: 'a.docx',
+					bytes: zipSync({ 'word/document.xml': part }),
+				}));
+			});
+			return (await appended(files)).files;
+		},
+		expected: Array.from({ length: 4 }, () => 'the file holds too much to print'),
+	},
+	{
+		// 2.2 KB took 16 s: the header is drawn on each of the 490 pages.
+		name: 'the paragraphs of a Word header count on every page',
+		limits: { ms: 10_000, heapMb: 512 },
+		async run() {
+			const pages = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'.repeat(490);
+			const section =
+				'<w:sectPr><w:headerReference xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" w:type="default" r:id="h"/></w:sectPr>';
+			const bytes = docx(`${pages}${section}`, '<w:p/>'.repeat(2_000));
+			return (await appended([{ name: 'a.docx', bytes }])).files;
+		},
+		expected: ['the file holds too much to print'],
+	},
+	{
+		// 32 s for 491 slides on a master of 2,000 shapes.
+		name: 'the shapes of a slide master count on every slide',
+		limits: { ms: 15_000, heapMb: 512 },
+		run: async () => (await appended([{ name: 'a.pptx', bytes: deck(200, 2_000) }])).files,
+		expected: ['the file holds too much to print'],
+	},
+	{
+		name: 'an OpenDocument text whose space elements expand to millions is refused',
+		limits: { ms: 5_000, heapMb: 256 },
+		async run() {
+			const urn = 'urn:oasis:names:tc:opendocument:xmlns:';
+			const spaces = '<t:s t:c="65536"/>'.repeat(210);
+			const bytes = zipSync({
+				mimetype: [binary('application/vnd.oasis.opendocument.text'), { level: 0 }],
+				'content.xml': binary(
+					`<o:document-content xmlns:o="${urn}office:1.0" xmlns:t="${urn}text:1.0"><o:body><o:text><t:p>a${spaces}b</t:p></o:text></o:body></o:document-content>`,
+				),
+			});
+			return (await appended([{ name: 'a.odt', bytes }])).files;
+		},
+		expected: [TOO_LARGE],
+	},
+	{
+		// The address was decoded for every link before its length was looked at: 10 s for a file.
+		name: 'links that share an address of megabytes are left out without reading it',
+		limits: { ms: 5_000, heapMb: 512 },
+		async run() {
+			const link = '<< /Subtype /Link /Rect [0 0 9 9] /A << /S /URI /URI 4 0 R >> >>';
+			const bytes = pdf([
+				'<< /Type /Catalog /Pages 2 0 R >>',
+				'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+				`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 99 99] /Annots [${link.repeat(2_000)}] >>`,
+				`(https://e.test/${'x'.repeat(4_000_000)})`,
+			]);
+			return (await appended([{ name: 'a.pdf', bytes }])).files;
+		},
+		expected: [1],
 	},
 ];

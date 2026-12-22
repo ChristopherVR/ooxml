@@ -11,7 +11,7 @@ import { officeExport } from './append-office';
 import { parseEmail } from './detect';
 import { shownName } from './header-fields';
 import type { EmailAttachment } from './model';
-import { OfficeSizeError } from './office-size';
+import { OfficeSizeError, OfficeTimeError } from './office-size';
 import { EmailLoadError } from './on-demand';
 import type { EmailAppendedFile, EmailPdfOptions } from './pdf-export';
 import type { PdfWriter } from './pdf-flow';
@@ -53,6 +53,8 @@ export interface AppendContext {
 	readonly writer: PdfWriter;
 	readonly options: EmailPdfOptions;
 	readonly pagesLeft: number;
+	/** When (as `Date.now()` counts) no more files are printed. */
+	readonly deadline: number;
 }
 
 /** A file printed by one of the exports. */
@@ -127,6 +129,7 @@ function reasonOf(error: unknown): string {
 	if (error instanceof EmailLoadError)
 		return 'the part of the program that prints it could not be loaded';
 	if (error instanceof OfficeSizeError) return 'the file holds too much to print';
+	if (error instanceof OfficeTimeError) return 'printing the file took too long';
 	if (error instanceof Error && /\bmax(?:Pages|Slides)\b/.test(error.message))
 		return 'the attached files have too many pages';
 	if (error instanceof PdfTimeError) return 'reading the file took too long';
@@ -165,7 +168,7 @@ export async function appendFiles(
 				return printMessage(message);
 			};
 			const { pages: before, output } = budget;
-			const context = { name, writer, options, pagesLeft: before };
+			const context = { name, writer, options, pagesLeft: before, deadline: budget.deadline };
 			const printed = await print(attachment, context, nest);
 			if (options.pdfA && printed.report?.pdfA && !printed.report.pdfA.conformant)
 				throw new LeftOut('it could not be written as PDF/A');

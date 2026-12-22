@@ -3,6 +3,7 @@
 // inflates, whatever the parts are called, and the scan stops at the first limit passed.
 
 import { openZip, streamEntryGuarded, type ZipLimits } from '../opc/zip-limits';
+import { XML_UTF16_BE, XML_UTF8, xmlEncodingCode } from '../xml/xml-byte-order';
 
 export interface OfficeSizeLimits {
 	/** Inflated bytes and parts of a package. */
@@ -24,7 +25,10 @@ export interface OfficeSizeLimits {
 /** The file holds more than the exporter is willing to lay out. */
 export class OfficeSizeError extends Error {}
 
-function tooMuch(): never {
+/** Printing the file took longer than one file may. */
+export class OfficeTimeError extends Error {}
+
+export function tooMuch(): never {
 	throw new OfficeSizeError('The file holds too much to print.');
 }
 
@@ -55,16 +59,21 @@ class Counter {
 	characters(count: number): void {
 		if ((this.#characters += count) > this.limits.characters) tooMuch();
 	}
-	/** Count the start tags in a piece of XML. Zero bytes are skipped, so UTF-16 reads the same. */
-	xml(bytes: Uint8Array): void {
+	/**
+	 * Count the start tags in a piece of XML: the bytes of UTF-8, or the 16-bit units of UTF-16,
+	 * whose bytes on their own would look like the ends of tags.
+	 */
+	xml(units: Uint8Array | Uint16Array): void {
 		const { names } = this.limits;
+		const wide = units instanceof Uint16Array;
 		let text = 0;
-		for (const byte of bytes) {
+		for (const byte of units) {
 			if (byte === LESS) {
 				this.#name = '';
 				this.#tag = true;
 			} else if (!this.#tag) {
-				if (byte) text++;
+				// The later bytes of a UTF-8 character are not characters of their own.
+				if (byte && (wide || (byte & 0xc0) !== 0x80)) text++;
 			} else if (this.#name === undefined || !byte) {
 				if (byte === MORE) this.#tag = false;
 			} else if (byte === COLON) this.#name = '';
@@ -104,6 +113,38 @@ class Counter {
 	}
 }
 
+/** One XML part in the pieces it inflates to, read in the encoding that its readers find in it. */
+class XmlPart {
+	#encoding: number | undefined;
+	/** Bytes that wait for the next piece: the first two of the part, or half a unit. */
+	#rest = new Uint8Array();
+	constructor(readonly counter: Counter) {}
+	add(piece: Uint8Array): void {
+		let bytes = piece;
+		if (this.#rest.length) {
+			bytes = new Uint8Array(this.#rest.length + piece.length);
+			bytes.set(this.#rest);
+			bytes.set(piece, this.#rest.length);
+			this.#rest = new Uint8Array();
+		}
+		if (this.#encoding === undefined && bytes.length < 2) {
+			this.#rest = bytes.slice();
+			return;
+		}
+		this.#encoding ??= xmlEncodingCode(bytes);
+		if (this.#encoding === XML_UTF8) {
+			this.counter.xml(bytes);
+			return;
+		}
+		const high = this.#encoding === XML_UTF16_BE ? 0 : 1;
+		const units = new Uint16Array(bytes.length >> 1);
+		for (let at = 0; at < units.length; at++)
+			units[at] = (bytes[at * 2 + high]! << 8) | bytes[at * 2 + 1 - high]!;
+		this.#rest = bytes.slice(units.length * 2);
+		this.counter.xml(units);
+	}
+}
+
 /** Throws an `OfficeSizeError` when `bytes` hold more than `limits` allow. */
 export async function checkOfficeSize(bytes: Uint8Array, limits: OfficeSizeLimits): Promise<void> {
 	const counter = new Counter(limits);
@@ -112,7 +153,7 @@ export async function checkOfficeSize(bytes: Uint8Array, limits: OfficeSizeLimit
 		return;
 	}
 	if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
-		if (startsLikeXml(bytes)) counter.xml(bytes);
+		if (startsLikeXml(bytes)) new XmlPart(counter).add(bytes);
 		else counter.rtf(bytes);
 		if (limits.text) counter.fields(bytes);
 		return;
@@ -121,13 +162,12 @@ export async function checkOfficeSize(bytes: Uint8Array, limits: OfficeSizeLimit
 	let read = 0;
 	for (const entry of Object.values(zip.files)) {
 		if (entry.dir) continue;
-		let first = true;
+		let part: XmlPart | undefined;
 		for await (const chunk of streamEntryGuarded(entry, read, limits.zip)) {
 			// Only XML starts with a `<`, after white space or a byte order mark at most.
-			if (first && !startsLikeXml(chunk)) break;
-			first = false;
+			if (!part && !startsLikeXml(chunk)) break;
 			read += chunk.length;
-			counter.xml(chunk);
+			(part ??= new XmlPart(counter)).add(chunk);
 		}
 		counter.end();
 	}

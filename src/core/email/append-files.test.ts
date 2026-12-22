@@ -195,6 +195,26 @@ describe('appendAttachments', () => {
 		]);
 	}, 60_000);
 
+	it('stops a Word or PowerPoint file at the time limit', async () => {
+		const files = withFiles(
+			file('c.docx', fixture('../docx/__fixtures__/chart.docx')),
+			file('e.pptx', fixture('../pptx/__tests__/fixtures/effect-sound-builtin.pptx')),
+		);
+		const writer = await import('../pdf/write/index');
+		for (const attachment of files.attachments) {
+			const budget = new AppendBudget(true);
+			// In time when the file starts, and late at its first page or slide.
+			let calls = 0;
+			const now = vi.spyOn(Date, 'now').mockImplementation(() => (calls++ < 2 ? 0 : 1e15));
+			try {
+				const { files: report } = await appendFiles([attachment], budget, {}, writer, undefined);
+				expect(report[0]!.reason).toBe('printing the file took too long');
+			} finally {
+				now.mockRestore();
+			}
+		}
+	});
+
 	it('says that pages of a damaged PDF are missing', async () => {
 		const pdf = [
 			'<< /Type /Catalog /Pages 2 0 R >>',

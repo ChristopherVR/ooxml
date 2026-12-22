@@ -46,6 +46,29 @@ describe('checkOfficeSize', () => {
 		expect(await fits(strToU8('<a><p/><p/><p/><p/></a>'), { text: false })).toBe(false);
 	});
 
+	it('reads UTF-16 by its units, whatever the bytes of a prefix look like', async () => {
+		const bigEndian = (bytes: Uint8Array) => {
+			const swapped = new Uint8Array(bytes.length);
+			for (let at = 0; at < bytes.length; at++) swapped[at] = bytes[at ^ 1]!;
+			return swapped;
+		};
+		// Their low bytes are those of ">", a space, "/" and "<".
+		for (const prefix of ['\u043e', '\u0420', '\u042f', '\u043c'])
+			for (const mark of ['\ufeff', '']) {
+				const text = (count: number) =>
+					new Uint8Array(Buffer.from(`${mark}<a>${`<${prefix}:p/>`.repeat(count)}</a>`, 'utf16le'));
+				for (const order of [(bytes: Uint8Array) => bytes, bigEndian]) {
+					expect(await fits(zipSync({ a: order(text(3)) }))).toBe(true);
+					expect(await fits(zipSync({ a: order(text(4)) }))).toBe(false);
+				}
+			}
+	});
+
+	it('counts the characters of a text, not its bytes', async () => {
+		expect(await fits(zip(`<a>${'\u4e2d'.repeat(20)}</a>`))).toBe(true);
+		expect(await fits(zip(`<a>${'\u4e2d'.repeat(21)}</a>`))).toBe(false);
+	});
+
 	it('counts RTF paragraphs but not the digits of a picture', async () => {
 		expect(await fits(strToU8(`{\\rtf1{\\pict ${'0aF'.repeat(50)}}\\par}`))).toBe(true);
 		expect(await fits(strToU8('{\\rtf1\\par\\par\\par\\par}'))).toBe(false);

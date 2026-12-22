@@ -178,8 +178,9 @@ when its kind is not printed, or it is password-protected, damaged or past a lim
 whole export, attached messages included, and can be set by passing an object: `maxFiles` (20),
 `maxFileBytes` (25 MiB), `maxTotalBytes` (100 MiB), `maxPages` (500), `maxDepth` (3 messages within
 messages) and `maxTime` (60,000 ms for all files together; an attached PDF gets at most 10 seconds of
-it). The time is checked between files and while a PDF is read and copied; a Word, Excel or PowerPoint
-file that has been started is bounded by its size instead. The copied PDF files may add 256 MiB in all.
+it, a Word or PowerPoint file at most 30). The time is checked between files, while a PDF is read and
+copied, and before each page of a Word file and each slide of a deck; reading an Office file, laying out
+one page, and a whole Excel file are not interrupted but bounded by their size. The copied PDF files may add 256 MiB in all.
 
 A file may be small and still hold millions of paragraphs, so Office files are counted before they are
 opened, and refused as holding too much to print above:
@@ -187,11 +188,17 @@ opened, and refused as holding too much to print above:
 | Kind       | XML elements | Items                     | Characters |
 | ---------- | ------------ | ------------------------- | ---------- |
 | Word       | 500,000      | 60,000 paragraphs, cells  | 5 million  |
-| PowerPoint | 500,000      | 60,000 paragraphs, shapes | 500,000    |
+| PowerPoint | 500,000      | 60,000 paragraphs, shapes | 5 million  |
 | Excel      | 1.5 million  | 500,000 cells and rows    | 50 million |
 
 An OpenDocument text, RTF or other file converted to Word is held to 20,000 items, and a binary `.xls`
 to 10 MiB. A Word file also stops while it is laid out once it passes the pages left.
+
+What the reader made of a Word or PowerPoint file is counted too, as it can be drawn more often than
+it is stored. The paragraphs, cells and characters of a Word header and footer count on every page,
+within the limits above. The shapes, table cells and text of a master and layout count on every
+slide: a deck may draw 60,000 shapes and pieces of text and 500,000 characters in all, without its
+notes.
 
 Names, addresses and other values of the message are printed as one line each: white space is
 collapsed, control characters and those that turn the direction of text are dropped, and a long value
