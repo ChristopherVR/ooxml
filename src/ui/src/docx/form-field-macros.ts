@@ -9,6 +9,7 @@ import {
 	formTextResults,
 	isFormsProtected,
 } from 'ooxml-core/docx/ui';
+import { isHistoryTransaction } from 'prosemirror-history';
 import type { Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type Selection } from 'prosemirror-state';
 
@@ -51,8 +52,9 @@ export function formFieldMacrosPlugin(
 				const now = { ...(at !== undefined && field && { at, field }), move, macros };
 				const left = visit.at === undefined ? undefined : tr.mapping.mapResult(visit.at);
 				if (left?.pos === at && !left?.deleted) return now;
-				// A macro's own move, or a change the user made to nothing here (a remote edit).
-				if (tr.getMeta(MACRO_EDIT_META) || tr.getMeta('y-sync$')) return now;
+				// A macro's own move, a remote edit, or an undo or redo: the user did not move.
+				if (tr.getMeta(MACRO_EDIT_META) || tr.getMeta('y-sync$') || isHistoryTransaction(tr))
+					return now;
 				const names = [
 					// A field that is gone was not left.
 					left && !left.deleted ? visit.field?.exitMacro : undefined,

@@ -19,7 +19,10 @@ export interface FormField {
 	enabled?: boolean;
 	/** `w:calcOnExit`: update the document's fields when the user leaves this one. */
 	calcOnExit?: boolean;
-	/** `w:entryMacro` and `w:exitMacro`: procedures named to run as the user enters and leaves. */
+	/**
+	 * `w:entryMacro` and `w:exitMacro`: procedures named to run as the user enters and leaves. When
+	 * one is missing a save keeps the source's; an empty name removes it.
+	 */
 	entryMacro?: string;
 	exitMacro?: string;
 	helpText?: FormFieldInfoText;

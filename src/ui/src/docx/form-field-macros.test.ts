@@ -6,6 +6,7 @@ import {
 	type TextRun,
 } from 'ooxml-core/docx';
 import { formFieldOfNode, formTextResults } from 'ooxml-core/docx/ui';
+import { history, redo, undo } from 'prosemirror-history';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -56,6 +57,7 @@ function mount(protection: DocumentProtection | undefined = FORMS) {
 		state: EditorState.create({
 			doc: modelToDoc(model),
 			plugins: [
+				history(),
 				formFieldMacrosPlugin(
 					() => protection,
 					(names) => runs.push([...names]),
@@ -90,6 +92,18 @@ describe('entry and exit macros of form fields', () => {
 		to(checkBox());
 		to(2);
 		expect(runs.slice(1)).toEqual([['LeaveFirst', 'Module1.EnterSecond'], ['EnterBox']]);
+		view.destroy();
+	});
+
+	it('is not raised by an undo or a redo', () => {
+		const { view, runs, to, result } = mount();
+		to(result('First').from + 1);
+		view.dispatch(view.state.tr.insertText('x', result('First').from + 1));
+		to(2);
+		const before = runs.length;
+		undo(view.state, view.dispatch);
+		redo(view.state, view.dispatch);
+		expect(runs).toHaveLength(before);
 		view.destroy();
 	});
 

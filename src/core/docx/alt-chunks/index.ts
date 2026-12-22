@@ -20,6 +20,8 @@ import { first, getR, type XmlElement } from '../xml';
 import { adoptContent } from './adopt';
 import { findChunks } from './find';
 import {
+	blockLimit,
+	ChunkRefused,
 	decodeHtml,
 	decodePlain,
 	MAX_CHUNK_BLOCKS,
@@ -27,12 +29,13 @@ import {
 	readHtmlChunk,
 	readTextChunk,
 	type ReadChunk,
+	type Reason,
 } from './formats';
 
 type ReadPackage = typeof import('../parse').readPackage;
 
 const MIB = 1024 * 1024;
-/** The most chunks shown, in the document and in its chunks together. */
+/** The most chunk elements read, in the document and in its chunks together. */
 const MAX_CHUNKS = 64;
 /** A chunk may hold a document with chunks of its own, this many levels deep. */
 const MAX_DEPTH = 3;
@@ -51,14 +54,6 @@ export interface ChunkBudget {
 	numId: number;
 }
 
-type Reason = 'limit' | 'external' | 'format' | 'damaged' | 'place';
-
-class ChunkRefused extends Error {
-	constructor(readonly reason: Reason) {
-		super(reason);
-	}
-}
-
 const REASONS: Record<Reason, string> = {
 	limit: 'is larger or nested deeper than this reader shows',
 	external: 'is outside the file and is never fetched',
@@ -66,6 +61,9 @@ const REASONS: Record<Reason, string> = {
 	damaged: 'is missing or damaged',
 	place: 'is in a text box this reader does not show as text',
 };
+
+const SHOWN =
+	'Imported content (altChunk) is shown in place, read only, and saved as it was. Its headers, footers and comments are not shown, and its layout can differ from Word.';
 
 function countBlocks(blocks: readonly Block[]): number {
 	let count = 0;
@@ -78,6 +76,26 @@ function countBlocks(blocks: readonly Block[]): number {
 					for (const cell of row) pending.push(cell.sourceBlocks ?? cell.paragraphs);
 	}
 	return count;
+}
+
+/** The first byte that is no space is the `<` of XML, after a byte order mark if there is one. */
+function isXml(bytes: Uint8Array): boolean {
+	const start = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+	return bytes.subarray(start, start + 64).find((byte) => byte > 0x20) === 0x3c;
+}
+
+/** Refuses a package whose Word parts hold more than `most` paragraphs and tables, unread. */
+async function checkPackageBlocks(archive: JSZip, most: number): Promise<void> {
+	const block = blockLimit(most);
+	for (const entry of Object.values(archive.files)) {
+		// The building blocks of a template are not part of its text.
+		if (entry.dir || /(?:^|\/)glossary\//i.test(entry.name)) continue;
+		const bytes = await entry.async('uint8array');
+		if (!isXml(bytes)) continue;
+		const xml = new TextDecoder().decode(bytes);
+		if (!xml.includes('wordprocessingml')) continue;
+		for (const _ of xml.matchAll(/<(?:[^\s<>/:]{1,64}:)?(?:p|tbl)(?=[\s/>])/g)) block();
+	}
 }
 
 /** A nested WordprocessingML package, with what its own chunks show already in place. */
@@ -95,6 +113,7 @@ async function readPackageChunk(
 	);
 	if (declared > budget.bytes) throw new ChunkRefused('limit');
 	budget.bytes -= declared;
+	await checkPackageBlocks(archive, budget.blocks);
 	const packageLimits: DocxLoadLimits = {
 		maxInputBytes: MAX_PART_BYTES,
 		maxTotalBytes: Math.max(1, declared),
@@ -120,14 +139,16 @@ async function readChunk(
 ): Promise<ReadChunk> {
 	if (bytes[0] === 0x50 && bytes[1] === 0x4b) return readPackageChunk(bytes, budget, readPackage);
 	if (rtfStart(bytes) !== undefined) {
-		const { model, media } = await readRtf(bytes, { maxInputBytes: MAX_PART_BYTES }, true);
-		return { model, media };
+		const { model, media } = await readRtf(bytes, { maxInputBytes: MAX_PART_BYTES }, true, {
+			onParagraph: blockLimit(budget.blocks),
+		});
+		return { model, media, incomplete: model.warnings.some((text) => /skipped/.test(text)) };
 	}
 	if (/^(?:message\/rfc822|multipart\/related|application\/x-mimearchive)\b/i.test(contentType))
-		return readArchiveChunk(bytes);
+		return readArchiveChunk(bytes, budget.blocks);
 	if (/^(?:text\/html|application\/xhtml\+xml)\b/i.test(contentType))
-		return readHtmlChunk(decodeHtml(bytes));
-	if (/^text\/plain\b/i.test(contentType)) return readTextChunk(decodePlain(bytes));
+		return readHtmlChunk(decodeHtml(bytes), budget.blocks);
+	if (/^text\/plain\b/i.test(contentType)) return readTextChunk(decodePlain(bytes), budget.blocks);
 	throw new ChunkRefused('format');
 }
 
@@ -153,20 +174,39 @@ export async function readAltChunks(
 ): Promise<void> {
 	const contents: ImportedContent[] = [];
 	const refused = new Set<Reason>();
+	const notices = new Set<string>();
+	/** Each part as it was read, or why it was not: several elements can name the same one. */
+	const parts = new Map<string, ReadChunk | ChunkRefused>();
+	const read = async (partName: string): Promise<ReadChunk> => {
+		const file = zip.file(partName);
+		if (!file) throw new ChunkRefused('damaged');
+		const size = declaredEntrySize(file);
+		if (budget.blocks <= 0 || size > MAX_PART_BYTES || size > budget.bytes)
+			throw new ChunkRefused('limit');
+		budget.bytes -= size;
+		const type = contentTypeForPart(contentTypes, partName) ?? '';
+		return readChunk(await file.async('uint8array'), type, budget, readPackage);
+	};
 	for (const [order, found] of (await findChunks(body, model, zip, rels)).entries()) {
+		// The work a refused chunk took stays counted, not the blocks it does not show.
+		const { blocks: before } = budget;
 		try {
 			if (found.unplaced) throw new ChunkRefused('place');
 			if (budget.depth >= MAX_DEPTH || --budget.chunks < 0) throw new ChunkRefused('limit');
 			const rel = found.rels.get(getR(found.element, 'id') ?? '');
 			if (rel?.mode === 'External') throw new ChunkRefused('external');
 			const partName = rel && resolveInternalTarget(rel.target);
-			const file = partName === undefined ? undefined : zip.file(partName);
-			if (!file || partName === undefined) throw new ChunkRefused('damaged');
-			const size = declaredEntrySize(file);
-			if (size > MAX_PART_BYTES || size > budget.bytes) throw new ChunkRefused('limit');
-			budget.bytes -= size;
-			const type = contentTypeForPart(contentTypes, partName) ?? '';
-			const chunk = await readChunk(await file.async('uint8array'), type, budget, readPackage);
+			if (partName === undefined) throw new ChunkRefused('damaged');
+			let chunk = parts.get(partName);
+			if (!chunk) {
+				chunk = await read(partName).catch((error: unknown) =>
+					error instanceof ChunkRefused ? error : new ChunkRefused('damaged'),
+				);
+				parts.set(partName, chunk);
+			}
+			if (chunk instanceof ChunkRefused) throw chunk;
+			// The blocks of the chunks inside it are counted here with its own.
+			budget.blocks = before;
 			// Word has no notes in headers, footers, notes and text boxes.
 			const withNotes = !found.story && !found.inBox;
 			for (const blocks of [
@@ -200,18 +240,27 @@ export async function readAltChunks(
 				...(found.story !== undefined && { story: found.story }),
 				...adopted,
 			});
+			if (chunk.incomplete)
+				notices.add('Some pictures or objects of imported content (altChunk) are not shown.');
+			if (chunk.truncated)
+				notices.add(
+					'Imported HTML (altChunk) is longer than this reader formats: its end is shown as plain text.',
+				);
+			// What the chunks inside it could not show.
+			for (const warning of chunk.model.warnings)
+				if (warning.includes('(altChunk)') && warning !== SHOWN) notices.add(warning);
 		} catch (error) {
+			budget.blocks = before;
 			refused.add(error instanceof ChunkRefused ? error.reason : 'damaged');
 		}
 	}
 	if (contents.length) {
 		model.importedContent = contents;
-		model.warnings.push(
-			'Imported content (altChunk) is shown in place, read only, and saved as it was. Its headers, footers and comments are not shown, and its layout can differ from Word.',
-		);
+		model.warnings.push(SHOWN);
 	}
 	for (const reason of refused)
-		model.warnings.push(
+		notices.add(
 			`Imported content (altChunk) that ${REASONS[reason]} is not shown; it is saved as it was.`,
 		);
+	model.warnings.push(...notices);
 }

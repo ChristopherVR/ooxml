@@ -76,17 +76,25 @@ export async function loadRtf(bytes: Uint8Array, limits?: DocxLoadLimits): Promi
 	return imported.open(NOTICE);
 }
 
+/** RTF inside a document (`w:altChunk`) is read as a clipboard fragment, with its pictures. */
+export interface EmbeddedRtf {
+	/** Called for each paragraph; what it throws ends the reading. */
+	onParagraph(): void;
+}
+
 /** A clipboard fragment needs only the formatted body, without a DOCX conversion. */
 export async function readRtf(
 	bytes: Uint8Array,
 	limits: DocxLoadLimits | undefined,
 	clipboard: boolean,
+	embedded?: EmbeddedRtf,
 ): Promise<ImportedDocument> {
 	const { zip, maxDocumentPartBytes } = resolveDocxLimits(limits);
 	if (bytes.length > Math.min(zip.maxInputBytes, maxDocumentPartBytes))
 		throw new Error('RTF exceeds the document size limit.');
 	const root = parseRtf(bytes);
 	const imported = new ImportedDocument(zip);
+	if (embedded) imported.onParagraph = embedded.onParagraph;
 	let decode: (raw: string) => string;
 	try {
 		decode = rtfDecoder(control(root, 'ansicpg') ?? destinationOfEncoding(root));
@@ -134,23 +142,27 @@ export async function readRtf(
 	function walk(group: RtfGroup, current: RtfState, story: RtfStory): void {
 		let raw: string[] = [];
 		let preferredPicture = false;
-		const append = (run: TextRun) => {
+		// A pasted or embedded fragment is taken as if its changes were accepted.
+		const dropped = () => clipboard && current.revision?.deleted === true;
+		const revised = (run: TextRun): TextRun => {
+			const revision = imported.revisions?.of(current.revision);
+			return revision ? { ...run, revision } : run;
+		};
+		const append = (added: TextRun) => {
+			if (dropped()) return;
+			const run = revised(added);
 			if (story === body) comments?.track(run);
 			story.runs.push(run);
 		};
 		const emit = (text: string) => {
 			text = text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, '\ufffd');
-			// A pasted or embedded fragment takes the text as if its changes were accepted.
-			if (clipboard && current.revision?.deleted) return;
 			if (text) {
-				const revision = imported.revisions?.of(current.revision);
 				append({
 					...current.run,
 					text,
 					...(current.characterStyle && { style: current.characterStyle }),
 					...(current.field && { field: current.field, fieldInstanceId: current.fieldInstanceId! }),
 					...(current.link && { link: current.link }),
-					...(revision && { revision }),
 				});
 			}
 		};
@@ -206,11 +218,11 @@ export async function readRtf(
 						decode,
 						clipboard || story.noteKind === 'comment',
 					);
-					for (const run of field.code) story.runs.push(run);
+					for (const run of field.code) story.runs.push(revised(run));
 					if (field.result) walk(field.result, child, story);
-					if (field.end) story.runs.push(field.end);
+					if (field.end) story.runs.push(revised(field.end));
 				} else if (dest === 'pict' || dest === 'shppict' || dest === 'nonshppict') {
-					if (clipboard || story.noteKind === 'comment') continue;
+					if ((clipboard && !embedded) || dropped() || story.noteKind === 'comment') continue;
 					const part =
 						dest === 'pict' ? item : subgroups(item).find((group) => destination(group) === 'pict');
 					const picture: TextRun | undefined =
@@ -222,6 +234,7 @@ export async function readRtf(
 						imported.model.warnings.push('An unsupported RTF picture was skipped.');
 					preferredPicture = dest === 'shppict' && !!picture;
 				} else if (dest === 'footnote' && !story.noteKind) {
+					if (dropped()) continue;
 					const kind = item.items.some(
 						(token) => token.kind === 'control' && token.word === 'ftnalt',
 					)
@@ -336,7 +349,8 @@ export async function readRtf(
 					if (value !== undefined && value >= 0 && value < 9) current.level = value;
 					break;
 				case 'par':
-					story.paragraph(current);
+					// Without its mark a paragraph runs on into the next.
+					if (!dropped()) story.paragraph(current);
 					break;
 				case 'page':
 				case 'column':

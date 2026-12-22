@@ -16,6 +16,7 @@ export class RtfBookmarks {
 	/** Each started name as it was first written. */
 	private readonly started = new Map<string, string>();
 	private readonly ended = new Set<string>();
+	private last: Paragraph | undefined;
 
 	add(edge: 'start' | 'end', name: string, run: number): void {
 		const key = name.toLowerCase();
@@ -32,10 +33,20 @@ export class RtfBookmarks {
 	paragraph(paragraph: Paragraph): void {
 		if (this.pending.length) this.placed.push({ paragraph, marks: this.pending });
 		this.pending = [];
+		this.last = paragraph;
 	}
 
 	/** Once every run is final: only a bookmark that starts and ends in the text is kept. */
 	finish(): void {
+		// Marks after the last paragraph mark have no text of their own: they stand at its end.
+		if (this.pending.length && this.last) {
+			const end = this.last.runs.length;
+			const marks = this.pending.map((mark) => ({ ...mark, run: end }));
+			const known = this.placed.find(({ paragraph }) => paragraph === this.last);
+			if (known) known.marks.push(...marks);
+			else this.placed.push({ paragraph: this.last, marks });
+			this.pending = [];
+		}
 		for (const { paragraph, marks } of this.placed) {
 			const positions = runPositions(paragraph.runs);
 			const anchors = marks

@@ -29,6 +29,7 @@ export { layoutSections } from './page-flow';
 export { adaptDocumentModel } from './adapter';
 export {
 	importedContentPlaces,
+	isImportedName,
 	withImportedContent,
 	type ImportedContent,
 	type ImportedContentPlace,

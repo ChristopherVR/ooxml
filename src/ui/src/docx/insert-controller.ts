@@ -396,6 +396,14 @@ export class InsertController {
 		return true;
 	}
 
+	/** Copied pictures carry their image: for the editor and for the read-only views inside it. */
+	pictureCopy(): Plugin {
+		return pictureCopyPlugin({
+			...this.pictureChangeHost(),
+			media: (partName) => this.host.mediaBytes?.(partName),
+		});
+	}
+
 	/** Ctrl+K opens the link dialog; Ctrl/Cmd+Click follows a link like Word. */
 	plugins(): Plugin[] {
 		return [
@@ -407,10 +415,7 @@ export class InsertController {
 				const pictures = stageWordPictures(view, html, fallback) ?? [];
 				pastePayload(view, { html, text, pictures }, 'source');
 			}),
-			pictureCopyPlugin({
-				...this.pictureChangeHost(),
-				media: (partName) => this.host.mediaBytes?.(partName),
-			}),
+			this.pictureCopy(),
 			pictureClipboardPlugin(
 				(view) => view === this.host.view(),
 				(file) => this.insertPictureFile(file),

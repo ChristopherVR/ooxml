@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import type { DocumentModel, Paragraph } from 'ooxml-core/docx';
 import type { ImportedContent } from 'ooxml-core/docx/layout';
-import { EditorState } from 'prosemirror-state';
+import { Slice } from 'prosemirror-model';
+import { EditorState, Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EditorCore } from './editor-core';
 import { ImageMediaCache } from './image-media';
-import { importedContentPlugin } from './imported-content-view';
+import { copiedImportedContent, importedContentPlugin } from './imported-content-view';
 import { docToModel, modelToDoc } from './model-adapter';
 
 afterEach(() => (document.body.innerHTML = ''));
@@ -44,6 +45,7 @@ function editor(source: DocumentModel): EditorView {
 		model: source,
 		locale: 'en',
 		imageMedia: new ImageMediaCache(() => undefined),
+		inserts: { pictureCopy: () => new Plugin({}) },
 	} as unknown as EditorCore;
 	const host = document.createElement('div');
 	document.body.append(host);
@@ -59,6 +61,31 @@ const shown = (view: EditorView) =>
 	);
 
 describe('imported content on the editing surface', () => {
+	it('copies text without the ids, lists, styles and notes only the view has', () => {
+		const source = model();
+		const copiedFrom = modelToDoc({
+			...source,
+			blocks: [
+				{
+					...paragraph('altChunk1-p0', 'item'),
+					style: 'altChunk1-Big',
+					numbering: { numId: 1_000_000_000, level: 0 },
+					runs: [
+						{ text: 'item', style: 'altChunk1-Strong' },
+						{ text: '', noteReference: { kind: 'footnote', id: 'altChunk1-2' } },
+					],
+				},
+			],
+		});
+		const { content: copied } = copiedImportedContent(new Slice(copiedFrom.content, 1, 1), source);
+		expect(copied.firstChild!.attrs).toMatchObject({ id: '', style: '', numId: null, ilvl: null });
+		expect(copied.firstChild!.textContent).toBe('item');
+		expect(copied.firstChild!.childCount).toBe(1);
+		expect(copied.firstChild!.firstChild!.marks.map((mark) => mark.type.name)).not.toContain(
+			'characterStyle',
+		);
+	});
+
 	it('leaves the content of a header or a text box out of the body', () => {
 		const view = editor(
 			model([

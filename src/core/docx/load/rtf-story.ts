@@ -53,6 +53,7 @@ export class RtfStory {
 	}
 
 	paragraph(state: RtfState, depth = state.inTable ? state.tableDepth || 1 : 0): void {
+		this.document.onParagraph?.();
 		const paragraph: Paragraph = {
 			...state.para,
 			type: 'paragraph',

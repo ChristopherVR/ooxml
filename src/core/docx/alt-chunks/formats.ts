@@ -20,12 +20,36 @@ import {
 	type PendingMediaPart,
 } from '../model';
 
+export type Reason = 'limit' | 'external' | 'format' | 'damaged' | 'place';
+
+/** Says why a chunk is not shown; the rest of the document is. */
+export class ChunkRefused extends Error {
+	constructor(readonly reason: Reason) {
+		super(reason);
+	}
+}
+
+/** The function a reader calls for each block it makes: past `most` the chunk is refused. */
+export function blockLimit(most: number): () => void {
+	let left = most;
+	return () => {
+		if (--left < 0) throw new ChunkRefused('limit');
+	};
+}
+
+/** The most HTML tokens of a chunk read with their formatting; the rest is plain text. */
+const MAX_CHUNK_TOKENS = 200_000;
+
 /** The most blocks (paragraphs and tables, those in cells included) the chunks of a file may hold. */
 export const MAX_CHUNK_BLOCKS = 20_000;
 
 export interface ReadChunk {
 	model: DocumentModel;
 	media: ReadonlyMap<string, PendingMediaPart | Uint8Array>;
+	/** Some of its pictures or objects are not shown. */
+	incomplete?: boolean;
+	/** Its end lost its formatting. */
+	truncated?: boolean;
 }
 
 /** Text that starts with a UTF-16 byte order mark; the UTF-8 one is left to the decoder. */
@@ -100,11 +124,13 @@ const GENERIC_FAMILIES =
 
 export function readHtmlChunk(
 	html: string,
+	maxBlocks: number,
 	attachments: readonly EmailAttachment[] = [],
 ): ReadChunk {
 	const model = createDocument();
 	model.blocks = [];
 	const { context, pictures, catalog } = htmlMergeContext(model);
+	const block = blockLimit(maxBlocks);
 	const byId = new Map(attachments.map((item) => [item.contentId, item]));
 	const picture = (attrs: ReadonlyMap<string, string>): InlineImage | undefined => {
 		try {
@@ -123,6 +149,11 @@ export function readHtmlChunk(
 	const host = { type: 'paragraph' as const, id: '', runs: [] };
 	const content = readHtmlMergeValue(html, { text: '' }, host, {
 		...context,
+		id: () => {
+			block();
+			return context.id();
+		},
+		maxTokens: MAX_CHUNK_TOKENS,
 		picture,
 		styled: htmlStyles(html),
 	});
@@ -133,23 +164,29 @@ export function readHtmlChunk(
 		: content.blocks;
 	const lists = catalog();
 	if (lists) model.numberingCatalog = lists;
-	return { model, media: pictures.media };
+	return {
+		model,
+		media: pictures.media,
+		incomplete: content.issues.includes('image-refused'),
+		truncated: content.truncated ?? false,
+	};
 }
 
 /** A web archive (MHTML, RFC 2557): its HTML with the pictures it names by `cid:`. */
-export function readArchiveChunk(bytes: Uint8Array): ReadChunk {
+export function readArchiveChunk(bytes: Uint8Array, maxBlocks: number): ReadChunk {
 	const { body, attachments } = parseEml(bytes, {
 		limits: { maxDepth: 4, maxParts: 500, maxDecodedBytes: 2 * bytes.length + 1024 },
 	});
 	return body.html === undefined
-		? readTextChunk(body.text ?? '')
-		: readHtmlChunk(body.html, attachments);
+		? readTextChunk(body.text ?? '', maxBlocks)
+		: readHtmlChunk(body.html, maxBlocks, attachments);
 }
 
-export function readTextChunk(text: string): ReadChunk {
-	const lines = text.split(/\r\n|[\r\n\f]/, MAX_CHUNK_BLOCKS + 1);
+export function readTextChunk(text: string, maxBlocks: number): ReadChunk {
+	const lines = text.split(/\r\n|[\r\n\f]/, maxBlocks + 2);
 	// The line end that closes the last line does not start another one.
-	if (lines.length > 1 && lines.length <= MAX_CHUNK_BLOCKS && !lines.at(-1)) lines.pop();
+	if (lines.length > 1 && !lines.at(-1)) lines.pop();
+	if (lines.length > maxBlocks) throw new ChunkRefused('limit');
 	const model = createDocument();
 	model.blocks = lines.map((line, index) => ({
 		type: 'paragraph',

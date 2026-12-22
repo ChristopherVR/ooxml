@@ -3,6 +3,7 @@
 // so a paste knows whether this document has that very image; if not, it brings the image along.
 import { crc32 } from 'ooxml-core/digest';
 import type { PendingMediaPart } from 'ooxml-core/docx';
+import { isImportedName } from 'ooxml-core/docx/layout';
 import { DOMSerializer, Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 import { translate, type EditorLocale } from './localization';
@@ -39,7 +40,8 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 		const [id, mark] = String(relId).split('#') as [string, string];
 		const own = host.media(partName);
 		const make = (attrs: object) => node.type.create({ ...node.attrs, ...attrs }, null, node.marks);
-		if (own && stamp(own) === mark) return make({ relId: id });
+		// A picture of imported content is shown under a name the package has no part for.
+		if (own && !isImportedName(partName) && stamp(own) === mark) return make({ relId: id });
 		const bytes = copied.get(mark);
 		if (!bytes) return undefined;
 		try {

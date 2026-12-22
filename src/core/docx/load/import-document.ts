@@ -23,6 +23,8 @@ export class ImportedDocument {
 	/** The source's colour table and tracked changes, for the readers that have them. */
 	palette: readonly (string | undefined)[] = [];
 	revisions: import('./rtf-revisions').RtfRevisions | undefined;
+	/** Called for each paragraph a story gets, where a reader of a part limits them. */
+	onParagraph: (() => void) | undefined;
 	private nextId = 0;
 
 	constructor(fontLimits: ResolvedDocxLimits['zip']) {

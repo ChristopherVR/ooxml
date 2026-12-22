@@ -23,6 +23,8 @@ export interface HtmlMergeContext {
 	/** The paragraph style id of heading `level` (1 to 6), when the document has one. */
 	headingStyle(level: number): string | undefined;
 	picture?(attrs: ReadonlyMap<string, string>): InlineImage | undefined;
+	/** The most tokens read as HTML (`MAX_HTML_TOKENS`); the rest is one run of plain text. */
+	maxTokens?: number;
 	/** What a style sheet gives an element: its attributes with that style in `style`, and more run
 	 * formatting. A merge value has no sheet. */
 	styled?(
@@ -39,6 +41,8 @@ export interface HtmlMergeContent {
 	/** The blocks of a block value. */
 	blocks: Block[];
 	issues: HtmlMergeIssue[];
+	/** The value was longer than the most tokens: its end is plain text. */
+	truncated?: true;
 }
 
 interface ListLevel {
@@ -56,7 +60,8 @@ export function readHtmlMergeValue(
 	host: Paragraph,
 	context: HtmlMergeContext,
 ): HtmlMergeContent {
-	const tokens = tokenizeHtml(html, MAX_HTML_TOKENS);
+	const maxTokens = context.maxTokens ?? MAX_HTML_TOKENS;
+	const tokens = tokenizeHtml(html, maxTokens);
 	const issues = new Set<HtmlMergeIssue>();
 	const inline = !tokens.some((token) => token.kind === 'open' && BLOCKS.has(token.name));
 	const blocks: Block[] = [];
@@ -273,7 +278,13 @@ export function readHtmlMergeValue(
 		}
 	}
 	flush();
-	return { inline, runs: inline ? runs : [], blocks, issues: [...issues] };
+	return {
+		inline,
+		runs: inline ? runs : [],
+		blocks,
+		issues: [...issues],
+		...(tokens.length > maxTokens && { truncated: true as const }),
+	};
 }
 
 function alignment(attrs: Map<string, string>, props: Partial<Paragraph>): Partial<Paragraph> {

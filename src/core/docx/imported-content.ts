@@ -39,6 +39,9 @@ export interface ImportedContent {
 }
 
 /** Where a chunk is shown: before or after `block`, or at the end of the body without one. */
+/** Whether `name` (of a block, style, note or picture part) is one a chunk got for display only. */
+export const isImportedName = (name: string): boolean => /^altChunk\d+-/.test(name);
+
 export interface ImportedContentPlace {
 	content: ImportedContent;
 	block?: string;

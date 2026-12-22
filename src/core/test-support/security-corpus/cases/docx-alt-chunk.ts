@@ -41,7 +41,8 @@ export const cases: readonly SecurityCase[] = [
 		expected: [{ text: 'link', link: null }],
 	},
 	{
-		// Each level names the level below it eight times: 8^6 documents without a shared budget.
+		// Each level names the level below it eight times: 8^6 copies without the limits on depth
+		// (three levels, 8^3 copies) and on blocks.
 		name: 'imported documents nested in each other share one budget',
 		limits: { ms: 10_000, heapMb: 384 },
 		async run() {
@@ -49,7 +50,7 @@ export const cases: readonly SecurityCase[] = [
 			for (let level = 0; level < 6; level++)
 				inner = await altChunkDocx(chunkElement(1).repeat(8) + p('x'), [docxPart(inner)]);
 			const { shown, own } = await summary(inner);
-			return { own, bounded: shown.length <= 65 };
+			return { own, bounded: shown.length <= 1_000 };
 		},
 		expected: { own: ['x'], bounded: true },
 	},
@@ -109,5 +110,29 @@ export const cases: readonly SecurityCase[] = [
 			return shown.at(-1);
 		},
 		expected: 'end',
+	},
+	{
+		name: 'one large imported part named many times is refused once, before it is built',
+		limits: { ms: 10_000, heapMb: 384 },
+		async run() {
+			const rtf = String.raw`{\rtf1\ansi ${String.raw`x\par `.repeat(400_000)}}`;
+			const large = { name: 'a.rtf', contentType: 'application/rtf', content: rtf };
+			return summary(
+				await altChunkDocx(chunkElement(1).repeat(8) + chunkElement(2) + p('end'), [
+					large,
+					htmlPart('<p>small</p>'),
+				]),
+			);
+		},
+		expected: { own: ['end'], shown: ['small', 'end'], notices: 2 },
+	},
+	{
+		name: 'an imported package of a million empty paragraphs is refused before it is read',
+		limits: { ms: 10_000, heapMb: 384 },
+		async run() {
+			const inner = await altChunkDocx('<w:p/>'.repeat(1_000_000), []);
+			return summary(await altChunkDocx(chunkElement(1) + p('end'), [docxPart(inner)]));
+		},
+		expected: { own: ['end'], shown: ['end'], notices: 1 },
 	},
 ];

@@ -277,6 +277,23 @@ describe('legacy form fields', () => {
 	});
 });
 
+it('keeps the macro names of the file when an older shared document lacks them', async () => {
+	const { loaded } = await load(
+		`<w:p>${formField('Name', '<w:entryMacro w:val="Enter"/><w:exitMacro w:val="Leave"/><w:textInput/>', 'FORMTEXT', text('Ada'))}</w:p>`,
+	);
+	const field = expectParagraph(loaded.model.blocks[0]).runs.find(
+		(run) => run.formField,
+	)!.formField!;
+	expect(field).toMatchObject({ entryMacro: 'Enter', exitMacro: 'Leave' });
+	delete field.entryMacro;
+	field.exitMacro = '';
+	field.name = 'Renamed';
+	const xml = await documentXml(await loaded.save());
+	expect(xml).toContain('<w:entryMacro w:val="Enter"/>');
+	expect(xml).not.toContain('exitMacro');
+	expect(xml).toContain('w:val="Renamed"');
+});
+
 describe('document protection and form field shading settings', () => {
 	it('reads forms protection and the no-shading setting', async () => {
 		const { loaded } = await load(

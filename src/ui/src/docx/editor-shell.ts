@@ -31,6 +31,7 @@ import { dispatchDocumentError } from './editor-host';
 import { routeRibbonAction } from './ribbon-router';
 import { syncTableTab } from './table-tab-context';
 import { attachSurfaceNavigation } from './surface-navigation';
+import { isImportedName } from 'ooxml-core/docx/layout';
 import { documentWordCount } from 'ooxml-core/docx/ui';
 import { PageNavigator } from './page-navigator';
 import { HeadingNavigator } from './heading-navigator';
@@ -218,6 +219,8 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 	const printLayout = createPrintLayoutController(
 		canvas,
 		(blockId, offset) => {
+			// Imported content is on the page, not in the document: there is no text to go to.
+			if (isImportedName(blockId)) return;
 			core.pages.setViewMode('draft');
 			if (core.view) moveCursorToBlock(core.view, blockId, offset);
 		},

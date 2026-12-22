@@ -3,12 +3,13 @@
 // part of the document being edited and cannot be saved into it.
 import {
 	importedContentPlaces,
+	isImportedName,
 	withImportedContent,
 	type ImportedContent,
 	type ImportedContentPlace,
 } from 'ooxml-core/docx/layout';
 import type { DocumentModel } from 'ooxml-core/docx';
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import type { EditorCore } from './editor-core';
@@ -27,6 +28,39 @@ function contentModel(model: DocumentModel, content: ImportedContent): DocumentM
 	return withImportedContent({ ...host, blocks: [], importedContent: [shown] });
 }
 
+/**
+ * Copied or dragged content without what only this view has: block ids, notes, and the lists and
+ * styles the document itself does not define. Its pictures are made the document's own when they
+ * are pasted (`picture-copy.ts`).
+ */
+export function copiedImportedContent(slice: Slice, model: DocumentModel): Slice {
+	const own = (fragment: Fragment): Fragment => {
+		const nodes: ProseMirrorNode[] = [];
+		fragment.forEach((node) => {
+			if (node.type.name === 'noteReference') return;
+			const marks = node.marks.filter(
+				(mark) => mark.type.name !== 'characterStyle' || !isImportedName(String(mark.attrs.id)),
+			);
+			if (node.isText) {
+				nodes.push(node.mark(marks));
+				return;
+			}
+			const attrs: Record<string, unknown> = { ...node.attrs };
+			if (typeof attrs.id === 'string') attrs.id = '';
+			if (node.type.name === 'paragraph') {
+				if (isImportedName(String(attrs.style))) attrs.style = '';
+				if (attrs.numId && !model.numberingCatalog?.nums[String(attrs.numId)]) {
+					attrs.numId = null;
+					attrs.ilvl = null;
+				}
+			}
+			nodes.push(node.type.create(attrs, own(node.content), marks));
+		});
+		return Fragment.from(nodes);
+	};
+	return new Slice(own(slice.content), slice.openStart, slice.openEnd);
+}
+
 const views = new WeakMap<Node, EditorView>();
 
 function contentElement(core: EditorCore, content: ImportedContent): HTMLElement {
@@ -41,7 +75,11 @@ function contentElement(core: EditorCore, content: ImportedContent): HTMLElement
 			doc: modelToDoc(model),
 			plugins: [
 				// A picture's own handles work on any view: nothing may change this one.
-				new Plugin({ filterTransaction: (transaction) => !transaction.docChanged }),
+				new Plugin({
+					filterTransaction: (transaction) => !transaction.docChanged,
+					props: { transformCopied: (slice) => copiedImportedContent(slice, core.model) },
+				}),
+				core.inserts.pictureCopy(),
 				runStylesPlugin(() => model),
 				paragraphStylesPlugin(
 					() => model,

@@ -46,7 +46,35 @@ describe('RTF tracked changes', () => {
 	});
 });
 
+describe('RTF changes beside text', () => {
+	const PICTURE = String.raw`{\pict\pngblip\picwgoal300\pichgoal300 89504e47}`;
+
+	it('marks a deleted picture, and drops it from a fragment', async () => {
+		const source = String.raw`{\rtf1\ansi a{\deleted ${PICTURE}}\par}`;
+		const { model } = await readRtf(encode(source), undefined, false);
+		const picture = (model.blocks[0] as Paragraph).runs.find((run) => run.image);
+		expect(picture?.revision?.kind).toBe('delete');
+		const embedded = await readRtf(encode(source), undefined, true, { onParagraph: () => {} });
+		expect((embedded.model.blocks[0] as Paragraph).runs.some((run) => run.image)).toBe(false);
+	});
+
+	it('joins the paragraphs of a deleted mark in a fragment', async () => {
+		const source = String.raw`{\rtf1\ansi one {\deleted\par}two\par}`;
+		const { model } = await readRtf(encode(source), undefined, true);
+		expect(model.blocks.map(text)).toEqual(['one two']);
+	});
+});
+
 describe('RTF bookmarks', () => {
+	it('ends one whose end follows the last paragraph mark', async () => {
+		const model = await load(
+			String.raw`{\rtf1\ansi {\*\bkmkstart All}one\par two\par{\*\bkmkend All}}`,
+		);
+		const [one, two] = model.blocks as Paragraph[];
+		expect(one!.bookmarks).toEqual(['All']);
+		expect(two!.bookmarkAnchors?.anchors).toEqual([{ name: 'All', edge: 'end', offset: 3 }]);
+	});
+
 	it('keeps the ranges fields refer to, also across paragraphs', async () => {
 		const model = await load(
 			String.raw`{\rtf1\ansi One {\*\bkmkstart Price}{\b 42}{\*\bkmkend Price} net\par

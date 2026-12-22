@@ -288,4 +288,31 @@ describe('altChunk content', () => {
 		expect(paragraph!.runs.at(-1)!.color?.toLowerCase()).toContain('00ff00');
 		expect(fetched).not.toHaveBeenCalled();
 	});
+
+	it('shows the pictures of an RTF and says when one is left out', async () => {
+		const png =
+			'89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000000020001e221bc330000000049454e44ae426082';
+		const rtf = (content: string): ChunkPart => ({
+			name: 'c.rtf',
+			contentType: 'application/rtf',
+			content: `{\\rtf1\\ansi a${content}\\par}`,
+		});
+		const { model, media } = await load(chunkElement(1) + p('end'), [
+			rtf(`{\\pict\\pngblip\\picwgoal300\\pichgoal300 ${png}}`),
+		]);
+		const image = (model.importedContent![0]!.blocks[0] as Paragraph).runs.find(
+			(run) => run.image,
+		)!.image!;
+		expect(image.widthPx).toBe(20);
+		expect(media!.get(image.partName)!.length).toBe(png.length / 2);
+		expect(notices(model)).toHaveLength(1);
+		const other = await load(chunkElement(1) + p('end'), [rtf('{\\pict\\dibitmap0 00}')]);
+		expect(notices(other.model).join()).toContain('are not shown');
+	});
+
+	it('says when the end of long HTML lost its formatting', async () => {
+		const spans = '<b>x</b>'.repeat(70_000);
+		const { model } = await load(chunkElement(1) + p('end'), [htmlPart(`<p>${spans}</p>`)]);
+		expect(notices(model).join()).toContain('plain text');
+	});
 });

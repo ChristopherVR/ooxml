@@ -165,6 +165,15 @@ export function writeFormFieldData(
 				? (doc.importNode(parseXml(field.sourceXml).documentElement, true) as XmlElement)
 				: makeW(doc, 'ffData');
 	const current = parseFormField(ffData);
+	// A field without macro names can come from a shared document stored before they were read, so
+	// the source's stay; only an empty name takes one away.
+	const next: FormField = { ...field };
+	for (const key of ['entryMacro', 'exitMacro'] as const) {
+		const name = field[key] ?? current?.[key];
+		if (name) next[key] = name;
+		else delete next[key];
+	}
+	field = next;
 	if (current && sameField(current, field)) return ffData;
 	if (current?.name !== field.name) setChild(ffData, 'name', valued(doc, 'name', field.name ?? ''));
 	for (const key of ['enabled', 'calcOnExit', 'entryMacro', 'exitMacro'] as const) {
