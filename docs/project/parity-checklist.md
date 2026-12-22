@@ -4219,16 +4219,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       tab, too); picture crop, effects and their resets (pictures only); shape adjustments from the pane (same preset only); shape type (shapes only);
       connector arrowheads; native colour drags settle on all of them. A locked primary is still
       edited, a locked other element is skipped, and a picture replacement, relationship id or
-      media path never fans out. Open: a
-      multi-selection shows only a section-level "Mixed" badge (no per-field mixed values), and
-      giving a number box, list or colour picker the value it already shows changes nothing, also
-      when the others differ (no change event; colour swatches and Quick Styles do apply); position,
-      size, crop, picture effect and shape type fields are compared with the primary, so there too
-      the primary's own value does not travel; dragging a picture effect colour in React makes an
-      undo step per shade; canvas gestures (crop and adjustment handles) and table,
-      chart, media and Alt Text edits still change the primary only; tables
-      have no table-wide Font/Paragraph section; section reordering is visual only (tab order
-      unchanged).
+      media path never fans out. Each section lists the fields the selection disagrees on (fill,
+      outline, effects, font, paragraph, picture adjustments, colour effects and crop, shape type,
+      size, rotation, flips), each with Apply to all, which gives the value the pane shows to every
+      selected element as one edit (`render/inspector/format-mixed-fields.ts`). A table has Font and
+      Paragraph (alignment) sections that format every cell, and a text change made on a text box
+      or a table reaches the other kind too (`table-text-fields.ts`). A picture effect colour drag
+      in React previews and is one undo step. The tests of these are written but have not been run.
+      Open: a control still shows the primary's value rather than an empty box where the selection
+      is mixed; a picture fill, a gradient or pattern line, a bevel, an artistic effect and the size
+      of a group, table, SmartArt or connector have no Apply to all; position is not listed (Align
+      places objects); canvas gestures (crop and adjustment handles) and table structure,
+      chart, media and Alt Text edits still change the primary only; the table's Paragraph section
+      has no spacing or indents; section reordering is visual only (tab order unchanged).
 - [ ] **P2** Format Shape > Fill: the six kinds (no fill, solid, gradient, picture, pattern, slide
       background) are one shared section in all five bindings, and a slide background fill saves
       as `useBgFill`. Newly switched shapes and loaded solid or gradient background fills follow the current slide background live.

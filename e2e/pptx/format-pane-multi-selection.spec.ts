@@ -115,6 +115,46 @@ test('a fill and an outline edit reach both selected shapes and undo together', 
 		.toEqual(before.map((el) => el.fillMode));
 });
 
+test('the shown value of a mixed field is given to both shapes', async ({ page }) => {
+	await loadDeck(page);
+	const [first, second] = await shapeFacts(page);
+	await page.evaluate(
+		([a, b]) => {
+			const viewer = (window as unknown as ViewerWindow).__pptxViewer;
+			for (const [id, strokeWidth] of [
+				[a!, 3],
+				[b!, 9],
+			] as const) {
+				const style = viewer.getSlides()[0]!.elements.find((el) => el.id === id)?.shapeStyle;
+				viewer.updateElement(id, {
+					shapeStyle: { ...style, strokeColor: '#ff0000', strokeWidth },
+				});
+			}
+		},
+		[first!.id, second!.id],
+	);
+	const needle = (text: string): string => text.trim().split('\n')[0]!.slice(0, 20);
+	await selectElement(page, elementWithText(page, needle(first!.text)));
+	const box = await settledBox(
+		elementWithText(page, needle(second!.text)),
+		'the second shape has no bounding box',
+	);
+	await page.keyboard.down('Shift');
+	await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+	await page.keyboard.up('Shift');
+	const outline = await openFormatSection(page, 'outline');
+	const apply = outline.getByRole('button', { name: /width: apply to all/iu });
+	await apply.click();
+	await expect
+		.poll(async () => new Set((await shapeFacts(page)).map((el) => el.strokeWidth)).size)
+		.toBe(1);
+	await expect(apply).toBeHidden();
+	await page.evaluate(() => (window as unknown as ViewerWindow).__pptxViewer.undo());
+	await expect
+		.poll(async () => (await shapeFacts(page)).map((el) => el.strokeWidth))
+		.toEqual([3, 9]);
+});
+
 interface RichFacts {
 	id: string;
 	fillColor: string | undefined;
