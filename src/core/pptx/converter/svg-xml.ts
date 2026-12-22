@@ -15,29 +15,51 @@ export function escapeSvgXml(s: string): string {
 		.replace(/'/g, '&apos;');
 }
 
-/**
- * Paint and address attributes that would make a reader fetch something. A slide's own SVG only
- * points inside the file, so any other target is a value from the deck and is left out.
- */
+const OWN_REFERENCE = /^url\(#[\w-]+\)$/u;
+const COLOR = /^(?:#[\da-f]{3,8}|[a-z]+|(?:rgb|hsl)a?\([\d\s.,%/+-]*\))$/iu;
+
+/** Attributes that take a colour or one of the file's own gradients and patterns. */
+const PAINTS = new Set(['fill', 'stroke', 'color', 'stop-color', 'flood-color', 'lighting-color']);
+/** Attributes that only point at the file's own definitions. */
 const REFERENCES = new Set([
-	'fill',
-	'stroke',
-	'color',
 	'filter',
 	'clip-path',
+	'mask',
 	'marker-start',
+	'marker-mid',
 	'marker-end',
 ]);
-const isOutsideReference = (name: string, value: string) =>
-	REFERENCES.has(name) && /url\s*\(/iu.test(value) && !/^url\(#[\w-]+\)$/u.test(value);
+/** Attributes whose value is made of numbers. */
+const NUMBERS =
+	/^(?:d|points|transform|gradientTransform|viewBox|[cfr]?[xyr]|[xy][12]|d[xy]|ref[XY]|width|height|rx|ry|offset|textLength|font-size|marker(?:Width|Height)|stroke-(?:width|dasharray)|stdDeviation|(?:[a-z]+-)?opacity)$/u;
+
+/**
+ * Whether the attribute may hold the value. A paint is a colour or the file's own `url(#id)`, by
+ * an allow-list, since CSS can hide an address from a deny-list (`\75rl(`). A number that could
+ * not be worked out is no value either.
+ */
+function isSafeValue(name: string, value: string): boolean {
+	if (PAINTS.has(name)) return COLOR.test(value) || OWN_REFERENCE.test(value);
+	if (REFERENCES.has(name)) return OWN_REFERENCE.test(value);
+	return !NUMBERS.test(name) || !/NaN|Infinity|undefined/u.test(value);
+}
 
 /** Encode values for a fixed set of trusted SVG attribute names at the render site. */
 export function svgAttributes(map: Record<string, string | number | undefined>): string {
 	let out = '';
 	for (const [k, v] of Object.entries(map)) {
-		if (v !== undefined && v !== '' && !isOutsideReference(k, String(v))) {
+		if (v !== undefined && v !== '' && isSafeValue(k, String(v))) {
 			out += ` ${k}="${escapeSvgXml(String(v))}"`;
 		}
 	}
 	return out;
 }
+
+/**
+ * Markup whose attributes were written out by a painter of its own, without the values
+ * {@link svgAttributes} would have left out. The values are expected to be escaped already.
+ */
+export const withSafeSvgValues = (markup: string): string =>
+	markup.replace(/ ([\w-]+)="([^"<>]*)"/gu, (attribute, name: string, value: string) =>
+		isSafeValue(name, value) ? attribute : '',
+	);

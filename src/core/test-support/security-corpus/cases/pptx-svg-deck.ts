@@ -172,4 +172,141 @@ export const cases: readonly SecurityCase[] = [
 		},
 		expected: true,
 	},
+	{
+		name: 'East Asian text on one line is laid out in linear time',
+		limits: { ms: 2_000, heapMb: 192 },
+		async run() {
+			const one = (text: string, style: object) => ({
+				...box,
+				type: 'text',
+				text,
+				textStyle: style,
+				textSegments: [{ text, style: {} }],
+			});
+			const { svgs } = await exportDeckSvg(
+				deckOf(
+					slideOf([
+						one('漢'.repeat(8_000), { textWrap: 'square', fontSize: 0.01 }),
+						one('word '.repeat(64_000), {}),
+					]),
+				),
+			);
+			return (svgs[0]?.length ?? 0) > 300_000;
+		},
+		expected: true,
+	},
+	{
+		name: 'a paint is written only when it is a colour or an own gradient',
+		limits: { ms: 3_000, heapMb: 192 },
+		async run() {
+			const paints = ['url(http://pptx.test/a#b)', '\\75rl(http://pptx.test/a#b)', 'var(--x)'];
+			const svgs = await Promise.all(
+				paints.map(async (paint) => {
+					const deck = deckOf(
+						slideOf([
+							{
+								...box,
+								type: 'contentPart',
+								inkStrokes: [{ path: 'M0 0L9 9', color: paint, width: 1, opacity: 1 }],
+							},
+							{
+								...box,
+								type: 'smartArt',
+								smartArtData: {
+									nodes: [],
+									chrome: { backgroundColor: paint, outlineColor: paint },
+									drawingShapes: [
+										{
+											id: 'a',
+											shapeType: 'rect',
+											x: 0,
+											y: 0,
+											width: 50,
+											height: 50,
+											fillColor: paint,
+											strokeColor: paint,
+											fontColor: paint,
+											text: 'A',
+										},
+									],
+								},
+							},
+							...['funnel', 'pie', 'line', 'bar', 'column'].map((chartType) => ({
+								...box,
+								type: 'chart',
+								chartData: {
+									chartType,
+									categories: ['a', 'b'],
+									series: [{ name: 's', values: [1, 2], color: paint }],
+								},
+							})),
+							{
+								...box,
+								type: 'shape',
+								shapeType: 'rect',
+								shapeStyle: {
+									fillMode: 'pattern',
+									fillPatternPreset: 'pct50',
+									fillColor: paint,
+									fillPatternBackgroundColor: paint,
+									shadowColor: paint,
+								},
+							},
+							{
+								...box,
+								type: 'shape',
+								shapeType: 'rect',
+								shapeStyle: {
+									fillMode: 'gradient',
+									fillGradientStops: [
+										{ color: paint, position: 0 },
+										{ color: paint, position: 100 },
+									],
+								},
+							},
+						]),
+					);
+					const deckSvg = (await exportDeckSvg(deck)).svgs.join('');
+					return deckSvg + SvgExporter.exportSlide(deck.slides[0]!, 320, 200);
+				}),
+			);
+			return svgs.map((svg, index) => svg.includes(paints[index]!));
+		},
+		expected: [false, false, false],
+	},
+	{
+		name: 'large tables that cannot fit are refused before they are drawn',
+		limits: { ms: 1_500, heapMb: 256 },
+		async run() {
+			const cells = Array.from({ length: 100 }, () => ({ text: 'A' }));
+			const table = {
+				...box,
+				type: 'table',
+				tableData: {
+					columnWidths: cells.map(() => 0.01),
+					rows: Array.from({ length: 1_000 }, () => ({ height: 1, cells })),
+				},
+			};
+			const { svgs, warnings } = await exportDeckSvg(
+				deckOf(slideOf([table, table, table, table, table, table])),
+				{ limits: { characters: 1_000 } },
+			);
+			return { small: svgs.join('').length < 1_000, reported: warnings.length };
+		},
+		expected: { small: true, reported: 1 },
+	},
+	{
+		name: 'groups nested without end cost only themselves',
+		limits: { ms: 2_000, heapMb: 128 },
+		async run() {
+			let nested: object = { ...box, type: 'text', text: 'Deep' };
+			for (let depth = 0; depth < 20_000; depth++)
+				nested = { ...box, type: 'group', children: [nested] };
+			const { svgs, warnings } = await exportDeckSvg(
+				deckOf(slideOf([nested, { ...box, type: 'text', text: 'Shallow' }])),
+			);
+			return { kept: svgs[0]?.includes('Shallow'), reported: warnings.length };
+		},
+		expected: { kept: true, reported: 1 },
+	},
 ];

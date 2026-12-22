@@ -162,7 +162,7 @@ async function cmdExportSvg(args: string[]): Promise<void> {
 	}
 
 	for (let i = 0; i < result.svgs.length; i++) {
-		const outPath = path.join(outputDir, `slide_${i + 1}.svg`);
+		const outPath = path.join(outputDir, `slide_${at(result.slideIndices, i) + 1}.svg`);
 		writeFileBytes(outPath, at(result.svgs, i));
 		console.log(`Written: ${outPath}`);
 	}

@@ -24,7 +24,7 @@ import type { TextSegment, TextStyle } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
 import { wrapSvgBackgroundImage, wrapSvgImageCrop } from './svg-image-crop';
 import { svgBackgroundTilePattern } from './svg-background-tile';
-import { escapeSvgXml as escXml, svgAttributes as attrs } from './svg-xml';
+import { escapeSvgXml as escXml, svgAttributes as attrs, withSafeSvgValues } from './svg-xml';
 import { buildImageEffectsFilter, splitImageEffectsOpacity } from './svg-image-effects';
 import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
@@ -80,6 +80,7 @@ import { svgDropShadowElement } from '../../drawingml/drawing-shadow';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import { isEastAsianChar } from '../../text/east-asian';
 import { isXfrmEmuUnchanged } from '../core/utils/xfrm-emu-resolution';
+import { MAX_ELEMENT_DEPTH } from '../core/utils/flatten-elements';
 import { presetGeometryForCropShape } from '../core/utils/crop-shape-geometry';
 import { xmlHasChild, xmlPath } from '../core/utils/xml-access';
 
@@ -138,10 +139,16 @@ export interface SvgExportOptions {
 	equation?: SvgEquationPainter;
 	/** Leave out each object that would take the slide past these bounds, and report it. */
 	limits?: SvgMarkupLimits;
-	/** Receives the markup the slide's objects took, counted as `limits` counts it. */
+	/**
+	 * Receives the markup the slide took, counted as `limits` counts it, with what was drawn and
+	 * then left out for being too large.
+	 */
 	onUsed?: (used: SvgMarkupLimits) => void;
-	/** Tells two slides' paint and clip ids apart when both documents end up in one page. */
-	idNamespace?: number;
+	/**
+	 * Tells two slides' paint and clip ids apart when both documents end up in one page. Text may
+	 * hold ASCII letters, digits, `_` and `-`.
+	 */
+	idNamespace?: number | string;
 	/** Reports formatting or content that the drawing leaves out, in words. */
 	onUnpainted?: (what: string) => void;
 	/** Reports any element whose drawing falls back to a placeholder. */
@@ -189,8 +196,8 @@ interface RenderContext {
 	/** color → markerId, so duplicate-colored arrows reuse one <marker> def. */
 	markerCache: Map<string, string>;
 	markerIdCounter: number;
-	/** Slide index used to namespace generated filter ids across slides. */
-	slideIndex: number;
+	/** Tells the ids of two slides apart. */
+	slideIndex: number | string;
 	/** Counter for image-effects filter ids within a slide. */
 	filterCounter: number;
 	/** Counter for gradient def ids within a slide. */
@@ -200,15 +207,20 @@ interface RenderContext {
 	textPathCounter: number;
 	/** Whether the enclosing groups flip their content an odd number of times. */
 	mirrored: boolean;
-	/** Markup the slide may still take, and what it took. */
+	/** Markup the slide may take, and what it took. */
 	limits: SvgMarkupLimits;
 	used: SvgMarkupLimits;
+	/** Markup that was drawn and then left out, so that refused objects cannot cost time for ever. */
+	wasted: SvgMarkupLimits;
+	groupDepth: number;
 }
 
-function createRenderContext(slideIndex: number, limits?: SvgMarkupLimits): RenderContext {
+function createRenderContext(slideIndex: number | string, limits?: SvgMarkupLimits): RenderContext {
 	return {
 		limits: limits ?? { elements: Infinity, characters: Infinity },
 		used: { elements: 0, characters: 0 },
+		wasted: { elements: 0, characters: 0 },
+		groupDepth: 0,
 		defs: [],
 		markerCache: new Map(),
 		markerIdCounter: 0,
@@ -222,58 +234,76 @@ function createRenderContext(slideIndex: number, limits?: SvgMarkupLimits): Rend
 	};
 }
 
+/** SVG elements in a piece of markup. */
+function countElements(markup: string): number {
+	let elements = 0;
+	for (let at = markup.indexOf('<'); at !== -1; at = markup.indexOf('<', at + 1))
+		if (markup[at + 1] !== '/') elements++;
+	return elements;
+}
+
+/** Thrown while an object is drawn whose markup no longer fits on its slide. */
+class MarkupLimitError extends Error {
+	readonly drawn: SvgMarkupLimits;
+
+	constructor(drawn: SvgMarkupLimits) {
+		super('The markup limit of the slide is reached');
+		this.drawn = drawn;
+	}
+}
+
 /**
  * Charges an object's own markup and the definitions it added since `firstDef` to the slide.
- * Returns whether it fits; an object that does not takes its definitions with it.
+ * @throws MarkupLimitError when they do not fit.
  */
-function admitMarkup(ctx: RenderContext, markup: string, firstDef: number): boolean {
+function admitMarkup(ctx: RenderContext, markup: string, firstDef: number): void {
 	const parts = [markup, ...ctx.defs.slice(firstDef)];
 	let elements = 1;
 	let characters = 0;
 	for (const part of parts) {
 		characters += part.length;
-		for (let at = part.indexOf('<'); at !== -1; at = part.indexOf('<', at + 1))
-			if (part[at + 1] !== '/') elements++;
+		elements += countElements(part);
 	}
 	if (
 		ctx.used.elements + elements > ctx.limits.elements ||
 		ctx.used.characters + characters > ctx.limits.characters
-	) {
-		ctx.defs.length = firstDef;
-		// Its arrow heads are gone with the definitions.
-		ctx.markerCache.clear();
-		return false;
-	}
+	)
+		throw new MarkupLimitError({ elements, characters });
 	ctx.used.elements += elements;
 	ctx.used.characters += characters;
-	return true;
 }
-
-/** Thrown while an object is drawn whose markup no longer fits on its slide. */
-class MarkupLimitError extends Error {}
 
 /** A tag with an attribute is never shorter. */
 const SHORTEST_ELEMENT = 16;
 
 /** Stops an object that holds many parts as soon as its markup outgrows what is left. */
 class MarkupBudget {
-	#elements: number;
-	#characters: number;
+	readonly #left: SvgMarkupLimits;
+	readonly #spent = { elements: 0, characters: 0 };
 
-	constructor({ limits, used }: RenderContext) {
-		this.#elements = limits.elements - used.elements;
-		this.#characters = limits.characters - used.characters;
+	constructor({ limits, used, wasted }: RenderContext) {
+		// Once the slide has thrown away as much as it may hold, nothing more is tried.
+		const open = wasted.elements < limits.elements && wasted.characters < limits.characters;
+		this.#left = {
+			elements: open ? limits.elements - used.elements : 0,
+			characters: open ? limits.characters - used.characters : 0,
+		};
 	}
 
 	/** Refuses parts that cannot fit before any of them is drawn. */
-	reserve(parts: number): void {
-		if (parts > this.#elements || parts * SHORTEST_ELEMENT > this.#characters)
-			throw new MarkupLimitError();
+	reserve(elements: number, characters = elements * SHORTEST_ELEMENT): void {
+		if (elements > this.#left.elements || characters > this.#left.characters)
+			throw new MarkupLimitError({ elements: 0, characters: 0 });
 	}
 
 	spend(markup: string): void {
-		this.#characters -= markup.length;
-		if (this.#characters < 0) throw new MarkupLimitError();
+		this.#spent.characters += markup.length;
+		this.#spent.elements += countElements(markup);
+		if (
+			this.#spent.elements > this.#left.elements ||
+			this.#spent.characters > this.#left.characters
+		)
+			throw new MarkupLimitError(this.#spent);
 	}
 }
 
@@ -298,7 +328,7 @@ function registerGradient(
 	});
 	const markup = chartGradientMarkup(def);
 	if (!markup) return undefined;
-	ctx.defs.push(markup);
+	ctx.defs.push(withSafeSvgValues(markup));
 	return `url(#${id})`;
 }
 
@@ -312,7 +342,7 @@ function registerPattern(
 	if (!tile) return undefined;
 	const id = `patt_${ctx.slideIndex}_${++ctx.patternCounter}`;
 	ctx.defs.push(
-		`<pattern id="${id}" width="${tile.w}" height="${tile.h}" patternUnits="userSpaceOnUse" data-office-pattern="">${tile.inner}</pattern>`,
+		`<pattern id="${id}" width="${tile.w}" height="${tile.h}" patternUnits="userSpaceOnUse" data-office-pattern="">${withSafeSvgValues(tile.inner)}</pattern>`,
 	);
 	return `url(#${id})`;
 }
@@ -927,8 +957,11 @@ function renderText(
 					const baseline = at(baselines, index);
 					const { bullet } = line;
 					return (
-						(bullet ? openText(bullet.x, 'start', baseline) + span(bullet.run) + '</text>' : '') +
-						(line.runs.length ? drawLine(line, baseline) : '')
+						(bullet
+							? openText(bullet.x, line.rtl ? 'end' : 'start', baseline) +
+								span(bullet.run) +
+								'</text>'
+							: '') + (line.runs.length ? drawLine(line, baseline) : '')
 					);
 				})
 				.join(''),
@@ -954,10 +987,16 @@ const isRightToLeft = (text: string) =>
 		text,
 	);
 
+const LINE_SHADOW = 'Shadows of lines are not drawn.';
+
 function renderShapeShadow(
 	body: string,
 	el: PptxElementWithShapeStyle,
 	ctx: RenderContext,
+	{
+		onUnpainted,
+		forBrowser,
+	}: Pick<ReturnType<typeof resolveDefaults>, 'forBrowser' | 'onUnpainted'>,
 ): string {
 	const style = el.shapeStyle;
 	if (!style?.shadowColor || !body || style.shadowOpacity === 0) return body;
@@ -981,7 +1020,13 @@ function renderShapeShadow(
 		style.shadowSkewX ||
 		style.shadowSkewY
 	) {
+		onUnpainted?.('Scaled and skewed shadows are not drawn.');
 		return `<g data-unpainted-shadow="">${body}</g>`;
+	}
+	// A filter's region is a share of the object's box, and a browser hides an object without one.
+	if (forBrowser && !(el.width > 0 && el.height > 0)) {
+		onUnpainted?.(LINE_SHADOW);
+		return body;
 	}
 	let dx = style.shadowOffsetX ?? 0;
 	let dy = style.shadowOffsetY ?? 0;
@@ -1004,7 +1049,7 @@ function renderShapeShadow(
 		{ number: String, color: (value) => escXml(value) },
 	);
 	ctx.defs.push(
-		`<filter id="${id}" x="-100%" y="-100%" width="300%" height="300%">${shadow}</filter>`,
+		`<filter id="${id}" x="-100%" y="-100%" width="300%" height="300%">${withSafeSvgValues(shadow)}</filter>`,
 	);
 	return `<g filter="url(#${id})">${body}</g>`;
 }
@@ -1477,8 +1522,8 @@ function renderTable(
 	for (const height of heights) tops.push(at(tops, tops.length - 1) + height);
 
 	const parts: string[] = [];
-	const add = (markup: string) => {
-		budget.spend(markup);
+	const add = (markup: string, charged = false) => {
+		if (!charged) budget.spend(markup);
 		parts.push(markup);
 	};
 	const backdrop = tableBackdrop(tableData.tableFill, ctx);
@@ -1495,8 +1540,8 @@ function renderTable(
 			width,
 			height: spanHeight(span),
 		};
-		const place = (markup: string) =>
-			add(`<g transform="translate(${box.x} ${box.y})">${markup}</g>`);
+		const place = (markup: string, charged?: boolean) =>
+			add(`<g transform="translate(${box.x} ${box.y})">${markup}</g>`, charged);
 		const fill = cellFill(cell.style, ctx);
 		// Without the deck's table styles a thin grid shows where the cells are.
 		const grid = !defaults.physicalTextSize && !hasSvgCellBorders(cell.style);
@@ -1538,6 +1583,7 @@ function renderTable(
 							defaults,
 							ctx,
 						),
+				true,
 			);
 		else if (cell.text && !defaults.physicalTextSize)
 			add(
@@ -1629,8 +1675,13 @@ function renderGroup(
 		return '';
 	}
 
+	if (ctx.groupDepth >= MAX_ELEMENT_DEPTH) {
+		defaults.onUnpainted?.(TOO_DEEP);
+		return '';
+	}
 	const parts: string[] = [];
 	const mirrored = ctx.mirrored;
+	ctx.groupDepth++;
 	ctx.mirrored = mirrored !== mirrorsContent(el);
 	try {
 		for (const child of el.children) {
@@ -1638,6 +1689,7 @@ function renderGroup(
 		}
 	} finally {
 		ctx.mirrored = mirrored;
+		ctx.groupDepth--;
 	}
 	return parts.join('');
 }
@@ -1693,23 +1745,33 @@ function renderPlaceholder(el: PptxElement): string {
 // Core element dispatcher
 // ────────────────────────────────────────────────────────────────────
 
+/** Objects nested deeper than the file reader follows. */
+export const TOO_DEEP = 'Objects nested too deep in groups were left out.';
 const TOO_LARGE = 'An object was left out: the slide is too large to draw in full.';
 
-/** A count of what the object draws at the very least, read without drawing it. */
-function fewestElements(el: PptxElement): number {
+/** Refuses an object that is bound to be too large, by what is known before it is drawn. */
+function reserveMarkup(el: PptxElement, ctx: RenderContext): void {
+	const budget = new MarkupBudget(ctx);
 	switch (el.type) {
 		case 'smartArt':
-			return Math.max(1, el.smartArtData?.drawingShapes?.length ?? 0);
+			return budget.reserve(el.smartArtData?.drawingShapes?.length ?? 1);
 		case 'ink':
-			return Math.max(1, el.inkPaths.length);
+			return budget.reserve(el.inkPaths.length);
 		case 'contentPart':
-			return Math.max(1, el.inkStrokes?.length ?? 0);
+			return budget.reserve(el.inkStrokes?.length ?? 1);
+		case 'image':
+		case 'picture':
+			return budget.reserve(1, el.imageData?.length);
 		case 'text':
 		case 'shape':
-			// Text is written out in full.
-			return 1 + Math.floor((el.text?.length ?? 0) / SHORTEST_ELEMENT);
+			// Text and pictures are written out in full.
+			return budget.reserve(
+				1,
+				(el.text?.length ?? 0) +
+					(el.shapeStyle?.fillMode === 'image' ? (el.shapeStyle.fillImageUrl?.length ?? 0) : 0),
+			);
 		default:
-			return 1;
+			return budget.reserve(1);
 	}
 }
 
@@ -1722,17 +1784,17 @@ function renderElement(
 	const { onUnpainted } = defaults;
 	const firstDef = ctx.defs.length;
 	try {
-		if (el.type !== 'group' && !el.hidden) new MarkupBudget(ctx).reserve(fewestElements(el));
+		if (el.type !== 'group' && !el.hidden) reserveMarkup(el, ctx);
 		return paintElement(el, defaults, ctx);
 	} catch (error) {
-		if (!onUnpainted && !(error instanceof MarkupLimitError)) throw error;
+		const limit = error instanceof MarkupLimitError ? error : undefined;
+		if (!onUnpainted && !limit) throw error;
 		ctx.defs.length = firstDef;
+		// Its arrow heads are gone with the definitions.
 		ctx.markerCache.clear();
-		onUnpainted?.(
-			error instanceof MarkupLimitError
-				? TOO_LARGE
-				: 'An object could not be drawn and was left out.',
-		);
+		ctx.wasted.elements += limit?.drawn.elements ?? 0;
+		ctx.wasted.characters += limit?.drawn.characters ?? 0;
+		onUnpainted?.(limit ? TOO_LARGE : 'An object could not be drawn and was left out.');
 		return '';
 	}
 }
@@ -1781,13 +1843,15 @@ function paintElement(
 		case 'text':
 		case 'shape':
 			inner =
-				renderShapeShadow(renderShapeBody(el, ctx, defaults), el, ctx) +
+				renderShapeShadow(renderShapeBody(el, ctx, defaults), el, ctx, defaults) +
 				(ctx.mirrored !== mirrorsContent(el)
 					? renderUnmirroredText(el, defaults, ctx)
 					: renderText(el, defaults, ctx));
 			break;
 
 		case 'connector':
+			if (el.shapeStyle?.shadowColor && el.shapeStyle.shadowOpacity !== 0)
+				defaults.onUnpainted?.(LINE_SHADOW);
 			inner = renderConnector(el, ctx, defaults.forBrowser);
 			break;
 
@@ -1797,6 +1861,7 @@ function paintElement(
 				renderImageElement(el, ctx, defaults.onPlaceholder, defaults.forBrowser),
 				el,
 				ctx,
+				defaults,
 			);
 			break;
 
@@ -1853,6 +1918,11 @@ function paintElement(
 			break;
 	}
 
+	if (el.type === 'smartArt' && inner?.includes('data-flat-smartart='))
+		defaults.onUnpainted?.('3-D formatting is drawn flat.');
+	// These painters write their attributes themselves.
+	if (inner && (el.type === 'chart' || el.type === 'smartArt' || el.type === 'contentPart'))
+		inner = withSafeSvgValues(inner);
 	if (inner === null) {
 		defaults.onPlaceholder?.(el.type);
 		inner = renderPlaceholder(el);
@@ -1861,7 +1931,7 @@ function paintElement(
 		return '';
 	}
 	// A group's children were charged one by one.
-	if (el.type !== 'group' && !admitMarkup(ctx, inner, firstDef)) throw new MarkupLimitError();
+	if (el.type !== 'group') admitMarkup(ctx, inner, firstDef);
 
 	return `<g${attrs({
 		transform,
@@ -1926,6 +1996,36 @@ function renderBackground(
 	return `<rect${attrs({ width, height, fill })} />`;
 }
 
+/** The background, or a plain one when its picture alone is more than the slide may hold. */
+function chargedBackground(
+	slide: PptxSlide,
+	width: number,
+	height: number,
+	ctx: RenderContext,
+	tilePictures: boolean,
+	onUnpainted: SvgExportOptions['onUnpainted'],
+): string {
+	const firstDef = ctx.defs.length;
+	try {
+		new MarkupBudget(ctx).reserve(1, slide.backgroundImage?.length ?? 0);
+		const markup = renderBackground(slide, width, height, ctx, tilePictures);
+		admitMarkup(ctx, markup, firstDef);
+		return markup;
+	} catch (error) {
+		if (!(error instanceof MarkupLimitError)) throw error;
+		ctx.defs.length = firstDef;
+		// A plain colour is drawn all the same.
+		if (
+			slide.backgroundImage ||
+			slide.backgroundPattern ||
+			slide.backgroundGradient ||
+			slide.backgroundGradientFill?.fillGradientStops?.length
+		)
+			onUnpainted?.('The slide background was left out: it is too large.');
+		return `<rect${attrs({ width, height, fill: slide.backgroundColor ?? '#FFFFFF' })} />`;
+	}
+}
+
 // ────────────────────────────────────────────────────────────────────
 // Public API
 // ────────────────────────────────────────────────────────────────────
@@ -1963,6 +2063,8 @@ export class SvgExporter {
 		if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
 			throw new RangeError('Slide SVG viewport dimensions must be positive finite numbers');
 		}
+		if (/[^\w-]/u.test(String(options?.idNamespace ?? '')))
+			throw new RangeError('An SVG id namespace may hold only letters, digits, "_" and "-"');
 		const defaults = resolveDefaults(options);
 		// Without a namespace from the caller, the element count is a stable slide-local one.
 		const ctx = createRenderContext(options?.idNamespace ?? slide.elements.length, options?.limits);
@@ -1970,14 +2072,24 @@ export class SvgExporter {
 		const bodyParts: string[] = [];
 		if (!options?.transparentBackground)
 			bodyParts.push(
-				renderBackground(slide, width, height, ctx, options?.backgroundPictureTiling !== false),
+				chargedBackground(
+					slide,
+					width,
+					height,
+					ctx,
+					options?.backgroundPictureTiling !== false,
+					defaults.onUnpainted,
+				),
 			);
 
 		for (const el of slide.elements) {
 			bodyParts.push(renderElement(el, defaults, ctx));
 		}
 
-		options?.onUsed?.(ctx.used);
+		options?.onUsed?.({
+			elements: ctx.used.elements + ctx.wasted.elements,
+			characters: ctx.used.characters + ctx.wasted.characters,
+		});
 		const defsBlock = ctx.defs.length ? `<defs>${ctx.defs.join('')}</defs>` : '';
 
 		return `<svg${attrs({

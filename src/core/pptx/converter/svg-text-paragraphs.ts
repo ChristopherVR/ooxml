@@ -20,6 +20,7 @@ export interface SvgPhysicalTextLine {
 	anchor: 'start' | 'middle' | 'end';
 	/** The paragraph runs from right to left (`a:pPr/@rtl`). `anchor` stays the physical side. */
 	rtl: boolean;
+	/** `x` is the marker's left edge, its right edge in a right-to-left paragraph. */
 	bullet?: { run: TextSegment; x: number } | undefined;
 }
 
@@ -111,10 +112,12 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 		const margin =
 			own?.paragraphMarginLeft ?? measured?.marginLeft ?? body?.paragraphMarginLeft ?? 0;
 		const indent = own?.paragraphIndent ?? measured?.indent ?? body?.paragraphIndent ?? 0;
-		const end = right - (own?.paragraphMarginRight ?? body?.paragraphMarginRight ?? 0);
 		const rtl = own?.rtl ?? carrier?.style.rtl ?? body?.rtl ?? false;
 		const align = equationAlignment(paragraph) ?? own?.align ?? carrier?.style.align ?? body?.align;
 		let start = margin + indent;
+		// Right-to-left text measures its margin and indent from the right edge of the box.
+		const trailing = own?.paragraphMarginRight ?? body?.paragraphMarginRight ?? 0;
+		const fromEdge = (offset: number) => (rtl ? right - offset : left + offset);
 		const prepared = prepare(paragraph);
 		// PowerPoint draws no bullet on a paragraph without text (a space is text).
 		if (carrier && isRenderedBulletMarker(carrier) && !prepared.slice(1).some((run) => run.text))
@@ -135,7 +138,7 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 			const shift = Math.max(0, -start);
 			const markerAt = indent > 0 ? margin : start + shift;
 			const bodyAt = indent > 0 ? start : margin + shift;
-			bullet = { run, x: left + markerAt };
+			bullet = { run, x: fromEdge(markerAt) };
 			prepared.shift();
 			start = afterBullet(
 				bodyAt,
@@ -146,7 +149,9 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 			);
 		}
 		const width = (offset: number) =>
-			body?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, end - left - offset);
+			body?.textWrap === 'none'
+				? Number.POSITIVE_INFINITY
+				: Math.max(1, right - left - trailing - offset);
 		const lines = svgTextLines(prepared, width(margin), fontSize, fontFamily, measure, {
 			firstLineWidth: width(start),
 			breakAfterHyphen: true,
@@ -160,18 +165,21 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 		return lines.map((runs, index) => {
 			const first = index === 0;
 			const last = index === lines.length - 1;
-			const from = left + (first ? start : margin);
+			const lead = fromEdge(first ? start : margin);
+			const from = rtl ? left + trailing : lead;
+			const end = rtl ? lead : right - trailing;
 			const anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start';
 			const emptySize = terminator?.style.fontSize ?? carrier?.style.fontSize;
 			const x = anchor === 'middle' ? (from + end) / 2 : anchor === 'end' ? end : from;
-			if (first && bullet && anchor !== 'start') {
+			if (first && bullet && anchor !== (rtl ? 'end' : 'start')) {
 				// The marker keeps its distance from the text when the line is centred or set right.
 				const advance = runs.reduce(
 					(sum, run) => sum + measureSvgTextRun(run.text, run, fontSize, fontFamily, measure),
 					0,
 				);
-				const textLeft = anchor === 'middle' ? x - advance / 2 : x - advance;
-				bullet = { ...bullet, x: textLeft - (from - bullet.x) };
+				const toward = rtl ? 1 : -1;
+				const textEdge = x + toward * (anchor === 'middle' ? advance / 2 : advance);
+				bullet = { ...bullet, x: textEdge + bullet.x - lead };
 			}
 			return {
 				runs,

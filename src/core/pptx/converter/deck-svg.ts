@@ -1,16 +1,16 @@
 import { at } from '../../geometry/indexed';
 import { designTextWidthEm } from '../../text/font-metrics/advance-width';
 import { assertWholePresentation } from '../core/core/runtime/slide-selection';
-import type { ChartPptxElement } from '../core/types/elements';
+import type { ChartPptxElement, PptxElement } from '../core/types/elements';
 import type { TextSegment } from '../core/types/text';
 import type { PptxData } from '../core/types/presentation';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
-import { flattenElementsDeep } from '../core/utils/flatten-elements';
+import { flattenElementsDeep, MAX_ELEMENT_DEPTH } from '../core/utils/flatten-elements';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
 import { deckPictureInliner, inlineSlidePictures } from './deck-svg-pictures';
 import { usesStaticChart } from './static-chart-types';
 import { withoutIllegalXml } from './svg-xml';
-import { SvgExporter, type SvgMarkupLimits } from './SvgExporter';
+import { SvgExporter, TOO_DEEP, type SvgMarkupLimits } from './SvgExporter';
 
 /** What one exported slide, and all of them together, may hold. */
 const SLIDE_ELEMENTS = 250_000;
@@ -19,6 +19,21 @@ const DECK_ELEMENTS = 2_000_000;
 const DECK_CHARACTERS = 512 * 1024 * 1024;
 
 const isEquation = ({ equationXml }: TextSegment) => equationXml !== undefined;
+
+/** The objects without the groups nested deeper than the passes over a slide can follow. */
+function withoutDeepGroups(
+	elements: readonly PptxElement[],
+	onDropped: () => void,
+	depth = 0,
+): PptxElement[] {
+	return elements.flatMap((element) => {
+		if (element.type !== 'group' || !Array.isArray(element.children)) return [element];
+		if (depth < MAX_ELEMENT_DEPTH)
+			return [{ ...element, children: withoutDeepGroups(element.children, onDropped, depth + 1) }];
+		onDropped();
+		return [];
+	});
+}
 
 export interface DeckSvgOptions {
 	/** Include hidden slides. Default `false`; a slide named in `slideIndices` still needs it. */
@@ -31,6 +46,11 @@ export interface DeckSvgOptions {
 	defaultFontSize?: number | undefined;
 	/** The date that date and time fields show. Default: now. */
 	now?: Date | undefined;
+	/**
+	 * Becomes part of every id in the files, so that the slides of several decks can be placed in one page.
+	 * ASCII letters, digits, `_` and `-`.
+	 */
+	idPrefix?: string | undefined;
 	/** Lower limits for the markup, for tests and hosts with less memory. */
 	limits?: Partial<SvgMarkupLimits> | undefined;
 }
@@ -63,6 +83,9 @@ export async function exportDeckSvg(
 	const drawn = slideIndices.flatMap((index) =>
 		flattenElementsDeep(at(data.slides, index).elements).filter((element) => !element.hidden),
 	);
+	const prefix = options.idPrefix ?? '';
+	if (/[^\w-]/u.test(prefix))
+		throw new RangeError('An SVG id prefix may hold only letters, digits, "_" and "-"');
 	const [charts, tables, equations] = await Promise.all([
 		drawn.some(usesStaticChart) ? import('./static-chart') : undefined,
 		drawn.some((element) => element.type === 'table' && element.tableData?.tableStyleId)
@@ -92,7 +115,9 @@ export async function exportDeckSvg(
 	for (const index of slideIndices) {
 		slideNumber = index + 1;
 		let charted = 0;
-		const source = at(data.slides, index);
+		const whole = at(data.slides, index);
+		const source = { ...whole, elements: withoutDeepGroups(whole.elements, () => warn(TOO_DEEP)) };
+		const namespace = prefix ? `${prefix}-${index}` : index;
 		const pictured = await inlineSlidePictures(source, inline);
 		let slide = pictured;
 		try {
@@ -118,7 +143,7 @@ export async function exportDeckSvg(
 					equations.drawPptxEquation(source, size, scale) ??
 					warn('An equation could not be drawn.'),
 			}),
-			idNamespace: index,
+			idNamespace: namespace,
 			wrapSmartArtLabels: true,
 			// NaN (a font or character without measured advances) keeps the exporter's own tables.
 			measureText: (text, { family, size, bold }) =>
@@ -130,7 +155,7 @@ export async function exportDeckSvg(
 					return warn('A chart is drawn in a simplified form.');
 				// The painter numbers its paints across the process; the same slide should always
 				// give the same file, so its charts are numbered within the slide.
-				const prefix = `$1chart-${index}-${++charted}-`;
+				const chart = `$1chart-${namespace}-${++charted}-`;
 				let svg: string | undefined;
 				try {
 					svg = charts.renderStaticChart(element, theme);
@@ -138,7 +163,7 @@ export async function exportDeckSvg(
 					// The exporter's own plain drawing follows.
 				}
 				if (svg === undefined) return warn('A chart is drawn in a simplified form.');
-				return svg.replace(/(\bid="|url\(#)xlsx-chart-\d+-/gu, prefix);
+				return svg.replace(/(\bid="|url\(#)xlsx-chart-\d+-/gu, chart);
 			},
 			limits: {
 				elements: Math.min(SLIDE_ELEMENTS, left.elements),

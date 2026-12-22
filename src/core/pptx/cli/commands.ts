@@ -54,6 +54,8 @@ export interface InfoResult {
 export interface ExportSvgResult {
 	slideCount: number;
 	svgs: string[];
+	/** The deck position (0-based) of each document in `svgs`. */
+	slideIndices: number[];
 	/** What the files leave out or draw differently, with the slide numbers. */
 	warnings: DeckSvgWarning[];
 }
@@ -224,8 +226,8 @@ export async function handleExportSvg(
 	options?: { slideIndices?: number[] | undefined; includeHidden?: boolean | undefined },
 ): Promise<ExportSvgResult> {
 	const { data } = await loadPptx(bytes, { eagerDecodeImages: true });
-	const { svgs, warnings } = await exportDeckSvg(data, options);
-	return { slideCount: svgs.length, svgs, warnings };
+	const { svgs, slideIndices, warnings } = await exportDeckSvg(data, options);
+	return { slideCount: svgs.length, svgs, slideIndices, warnings };
 }
 
 /**

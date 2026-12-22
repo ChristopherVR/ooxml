@@ -3,7 +3,7 @@ import type { PptxElement } from '../core/types/elements';
 import type { PptxSlide } from '../core/types/presentation';
 
 /** Turns a picture address of the model into one a file can carry; `undefined` leaves it out. */
-export type PictureInliner = (url: string) => Promise<string | undefined>;
+export type PictureInliner = (url: string, quiet?: boolean) => Promise<string | undefined>;
 
 const PICTURE_FIELDS = [
 	'imageData',
@@ -21,25 +21,26 @@ const UNDRAWABLE = /^data:image\/(?:x-)?(?:emf|wmf|tiff?|vnd\.ms-photo|jxr|wdp)\
  * it is rewritten as data; any other address (a linked picture) is dropped, never written out.
  */
 export function deckPictureInliner(onDropped: (reason: string) => void): PictureInliner {
-	const seen = new Map<string, Promise<string | undefined>>();
-	const inline = async (url: string) => {
-		const data = url.startsWith('blob:') ? await blobUrlToDataUrl(url, 'image/png') : url;
+	const seen = new Map<string, Promise<string>>();
+	const inline = async (source: Promise<string> | string, quiet: boolean) => {
+		const data = await source;
+		const dropped = quiet ? () => {} : onDropped;
 		if (!/^data:image\//iu.test(data)) {
-			onDropped('A picture outside the presentation file was left out.');
+			dropped('A picture outside the presentation file was left out.');
 			return undefined;
 		}
 		if (UNDRAWABLE.test(data)) {
-			onDropped('A picture in a format browsers do not draw (EMF, WMF or TIFF) was left out.');
+			dropped('A picture in a format browsers do not draw (EMF, WMF or TIFF) was left out.');
 			return undefined;
 		}
 		return data;
 	};
-	return (url) => {
+	return (url, quiet = false) => {
 		// A data address is its own content: only an address that has to be read is remembered.
-		if (!url.startsWith('blob:')) return inline(url);
-		const known = seen.get(url) ?? inline(url);
+		if (!url.startsWith('blob:')) return inline(url, quiet);
+		const known = seen.get(url) ?? blobUrlToDataUrl(url, 'image/png');
 		seen.set(url, known);
-		return known;
+		return inline(known, quiet);
 	};
 }
 
@@ -48,19 +49,23 @@ export async function inlineSlidePictures(
 	slide: PptxSlide,
 	inline: PictureInliner,
 ): Promise<PptxSlide> {
-	const field = async <T extends object>(owner: T, key: keyof T): Promise<T> => {
+	const field = async <T extends object>(owner: T, key: keyof T, quiet = false): Promise<T> => {
 		const url: unknown = owner[key];
 		if (typeof url !== 'string' || !url) return owner;
-		const data = await inline(url);
+		const data = await inline(url, quiet);
 		return data === url ? owner : { ...owner, [key]: data };
 	};
 	const visit = async (source: PptxElement): Promise<PptxElement> => {
 		if (source.hidden) return source;
 		let element = source;
 		for (const key of PICTURE_FIELDS)
-			if (key in element) element = await field(element, key as keyof PptxElement);
-		// A vector picture without a readable bitmap copy. An SVG shown as an image runs no script
-		// and loads nothing.
+			if (key in element) {
+				// The bitmap copy of a vector picture may be left out without loss.
+				const spare = key === 'imageData' && 'svgData' in element && !!element.svgData;
+				element = await field(element, key as keyof PptxElement, spare);
+			}
+		// A vector picture without a readable bitmap copy. A browser runs no script of an SVG shown
+		// as an image and loads nothing for it.
 		if (
 			(element.type === 'image' || element.type === 'picture') &&
 			!element.imageData &&

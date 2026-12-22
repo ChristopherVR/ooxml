@@ -1,7 +1,7 @@
 import { isEastAsianChar } from '../../text/east-asian';
 import type { PptxElement } from '../core/types/elements';
 import type { ShapeStyle } from '../core/types/shape-style';
-import type { TextStyle } from '../core/types/text';
+import type { TextSegment, TextStyle } from '../core/types/text';
 
 const drawn = (value: number | undefined) => value !== undefined && value !== 0;
 
@@ -34,31 +34,42 @@ function textEffects(style: TextStyle): (string | false | undefined)[] {
 	];
 }
 
+function segmentEffects(segments: readonly TextSegment[] | undefined) {
+	return (segments ?? []).flatMap(({ style, bulletInfo, rubyText }) => [
+		...textEffects(style ?? {}),
+		(bulletInfo?.imageRelId ?? bulletInfo?.imageDataUrl) && 'Picture bullets are not drawn.',
+		rubyText !== undefined && 'Phonetic guides are not drawn.',
+	]);
+}
+
 /** What the exporter knows it does not draw of one object, in words for the person exporting. */
 export function unpaintedFormatting(element: PptxElement): string[] {
 	const found =
 		'shapeStyle' in element && element.shapeStyle ? shapeEffects(element.shapeStyle) : [];
-	if ((element.type === 'shape' || element.type === 'text') && element.text) {
+	const hasText = (segments: readonly TextSegment[] | undefined) =>
+		segments?.some(({ text, fieldType }) => Boolean(text.trim() || fieldType)) === true;
+	// A field can be the only text, and its value is not in `text` until it is drawn.
+	if (
+		(element.type === 'shape' || element.type === 'text') &&
+		(element.text || hasText(element.textSegments))
+	) {
 		const body = element.textStyle;
 		found.push(
 			(body?.columnCount ?? 1) > 1 && 'Text in columns is drawn as one column.',
 			body?.textDirection === 'eaVert' &&
-				[...element.text].some(isEastAsianChar) &&
+				[...(element.text ?? '')].some(isEastAsianChar) &&
 				'Vertical East Asian text is drawn as horizontal text.',
 			body?.textDirection === 'mongolianVert' &&
 				'Vertical Mongolian text is drawn as horizontal text.',
 			body?.textDirection?.startsWith('wordArtVert') && 'Stacked text is drawn as horizontal text.',
 			...(body ? textEffects(body) : []),
-			...(element.textSegments ?? []).flatMap(({ style, bulletInfo, rubyText }) => [
-				...textEffects(style ?? {}),
-				(bulletInfo?.imageRelId ?? bulletInfo?.imageDataUrl) && 'Picture bullets are not drawn.',
-				rubyText !== undefined && 'Phonetic guides are not drawn.',
-			]),
+			...segmentEffects(element.textSegments),
 		);
 	}
 	if (element.type === 'table')
 		for (const { cells } of element.tableData?.rows ?? [])
-			for (const { style } of cells)
+			for (const { style, textSegments } of cells) {
+				found.push(...segmentEffects(textSegments));
 				if (style)
 					found.push(
 						style.cell3D && '3-D formatting is drawn flat.',
@@ -67,5 +78,6 @@ export function unpaintedFormatting(element: PptxElement): string[] {
 						style.textDirection?.startsWith('wordArtVert') &&
 							'Stacked text is drawn as horizontal text.',
 					);
+			}
 	return [...new Set(found.filter((message) => typeof message === 'string'))];
 }

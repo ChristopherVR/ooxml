@@ -27,20 +27,12 @@ import {
 } from '../core/utils/powerpoint-baseline';
 import { isParagraphSeparatorSegment } from '../core/utils/text-segment-paragraph-break';
 import { renderFunnelChartSvg } from './svg-chart-extended';
+import { escapeSvgXml as esc } from './svg-xml';
 import {
 	svgEastAsianBreaks,
 	type SvgTextMeasurer,
 	type SvgTextWidthOverride,
 } from './svg-text-lines';
-
-function esc(value: string): string {
-	return value
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
-		.replace(/'/g, '&apos;');
-}
 
 function color(series: PptxChartSeries, index: number): string {
 	const palette = ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5', '#70AD47'];

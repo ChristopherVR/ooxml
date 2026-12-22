@@ -32,7 +32,7 @@ function textStart(shape: Partial<ShapePptxElement>) {
 	);
 	let x = Number(/<text x="([^"]+)"/u.exec(svg)?.[1]);
 	let sign = 1;
-	for (const [name, value] of transforms.toReversed()) {
+	for (const [name, value] of [...transforms].reverse()) {
 		if (name === 'translate') x += value;
 		else {
 			x *= value;

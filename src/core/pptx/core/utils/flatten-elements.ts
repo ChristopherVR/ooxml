@@ -13,7 +13,7 @@
 import type { PptxElement } from '../types';
 
 /** Depth cap mirroring the group parser's own recursion guard. */
-const MAX_ELEMENT_DEPTH = 32;
+export const MAX_ELEMENT_DEPTH = 32;
 
 /**
  * Walk an element tree depth-first, yielding every element including the
