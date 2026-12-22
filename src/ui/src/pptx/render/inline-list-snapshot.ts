@@ -1,4 +1,4 @@
-import type { TextSegment } from 'ooxml-core/pptx';
+import type { PptxElement, PptxTextProperties, TextSegment } from 'ooxml-core/pptx';
 import {
 	ELEMENT_PARAGRAPH_GEOMETRY_KEYS,
 	breakAutoNumberRun,
@@ -144,14 +144,32 @@ export function readInlineListSnapshot(
 		origins.push(...body.origins);
 	}
 	const textSegments = unchanged ? structuredClone(session.originalSegments) : segments;
-	const snapshot = { elementId: seed.elementId, text: text.join('\n'), textSegments };
+	const element = session.element as PptxElement & PptxTextProperties;
+	// A paragraph keeps its indents where Enter or a deletion moves it; one split off copies them.
+	const paragraphIndents =
+		unchanged || !element.paragraphIndents?.length
+			? element.paragraphIndents
+			: blocks.map((node) => ({
+					...session.indents.get((node as HTMLElement).dataset.pptxListParagraph ?? ''),
+				}));
+	const snapshot: InlineTextEditSnapshot = {
+		elementId: seed.elementId,
+		text: text.join('\n'),
+		textSegments,
+		...(paragraphIndents ? { paragraphIndents } : {}),
+	};
 	recordInlineListProvenance(seed, root, snapshot, blocks, origins, unchanged);
 	return {
 		kind: 'supported',
 		snapshot,
-		paragraphs: buildParagraphs(session.element, undefined, textSegments, {
-			preserveTrailingEmpty: true,
-		}),
+		paragraphs: buildParagraphs(
+			{ ...element, paragraphIndents } as PptxElement,
+			undefined,
+			textSegments,
+			{
+				preserveTrailingEmpty: true,
+			},
+		),
 	};
 }
 

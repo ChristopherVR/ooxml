@@ -36,3 +36,21 @@ describe('remapInlineText with a soft line break', () => {
 		expect(breaks(textSegments)).toEqual(['br', 'p']);
 	});
 });
+
+it('keeps the indents with their paragraphs when Enter adds one', () => {
+	const levels = [{ marginLeft: 10 }, { marginLeft: 50 }];
+	const indented = { ...element(), paragraphIndents: levels } as PptxElement;
+	const text = 'First line\nSecond line\nNew\nNext paragraph';
+	expect(remapInlineText(indented, text).paragraphIndents).toEqual([
+		levels[0],
+		levels[0],
+		levels[1],
+	]);
+	const snapshot = {
+		elementId: 'el-1',
+		text,
+		textSegments: [{ text, style: {} }],
+		paragraphIndents: [{ marginLeft: 1 }],
+	};
+	expect(remapInlineText(indented, text, snapshot).paragraphIndents).toEqual([{ marginLeft: 1 }]);
+});

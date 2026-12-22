@@ -12,12 +12,13 @@ import React from 'react';
 import { renderParagraphRun } from './text-segment-render';
 import type { RunRenderContext } from './text-segment-render';
 
-/** Add session tokens to the existing rich run renderer, without another style engine. */
+/** Add session tokens to the existing rich run renderer, without another style engine. A placeholder run holds its line. */
 export function renderSeededListRun(
 	seed: InlineListRun,
 	runs: readonly ParagraphRun[],
 	segments: readonly TextSegment[],
 	context: RunRenderContext,
+	isPlaceholder: boolean,
 ): React.ReactNode {
 	const sourceRun = runs.find((candidate) => candidate.segmentIndex === seed.segmentIndex);
 	const segment = sourceRun ? segments[seed.segmentIndex] : { text: seed.text, style: seed.style };
@@ -43,6 +44,6 @@ export function renderSeededListRun(
 	}
 	return React.cloneElement(rendered, {
 		'data-pptx-list-run': seed.token,
-		...(seed.text === '' ? { children: <br /> } : {}),
+		...(isPlaceholder ? { children: <br /> } : {}),
 	} as React.HTMLAttributes<HTMLElement>);
 }

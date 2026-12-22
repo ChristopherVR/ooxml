@@ -6,6 +6,7 @@ import {
 	masterViewElements,
 	masterViewPageSize,
 	masterViewPageSlide,
+	remapTextBody,
 	setMasterViewBackgroundColor,
 	updateMasterViewElement,
 } from 'ooxml-ui/pptx';
@@ -36,7 +37,6 @@ import type { ComputedRef, Ref, ShallowRef } from 'vue';
 import { computed, watchEffect } from 'vue';
 
 import type { CanvasSize } from '../types';
-import { remapTextToSegments } from './remap-text';
 import type { UseMasterViewStateResult } from './useMasterViewState';
 import { useMasterViewState } from './useMasterViewState';
 
@@ -233,12 +233,7 @@ export function useMasterViewWiring(
 		if (text === current) {
 			return;
 		}
-		const segments = remapTextToSegments(
-			text,
-			(element.textSegments as Parameters<typeof remapTextToSegments>[1]) ?? undefined,
-			(element.textStyle as Parameters<typeof remapTextToSegments>[2]) ?? undefined,
-		);
-		onMasterViewElementUpdate(elementId, { text, textSegments: segments } as Partial<PptxElement>);
+		onMasterViewElementUpdate(elementId, remapTextBody(element, text) as Partial<PptxElement>);
 	}
 
 	function onMasterViewElementDelete(elementIds: readonly string[]): void {

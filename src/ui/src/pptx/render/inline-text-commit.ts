@@ -3,7 +3,15 @@ import { hasTextProperties } from 'ooxml-core/pptx';
 
 import { reconcileInlineListSnapshot } from './inline-list-reconcile';
 import type { InlineTextEditSnapshot } from './inline-list-types';
-import { remapTextToSegments } from './remap-text';
+import { changedIndents, remapTextBody } from './remap-text-indents';
+
+/** The runs to compare: the editor may list the properties of one in another order. */
+const runsKey = (runs: unknown): string =>
+	JSON.stringify(runs, (_key, value: unknown) =>
+		value && typeof value === 'object' && !Array.isArray(value)
+			? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+			: value,
+	);
 
 /**
  * Reconcile a committed plain-text edit with an element's existing rich runs.
@@ -28,10 +36,14 @@ export function buildInlineTextCommitPatch(
 	if (currentSnapshot?.textSegments) {
 		// List semantics can change without changing the authored body. Conversely,
 		// excluding display-only markers must not make an untouched blur dirty.
-		if (JSON.stringify(currentSnapshot.textSegments) === JSON.stringify(element.textSegments)) {
-			return undefined;
-		}
-		return { text, textSegments: currentSnapshot.textSegments } as Partial<PptxElement>;
+		const { textSegments, paragraphIndents } = currentSnapshot;
+		const isSameText = runsKey(textSegments) === runsKey(element.textSegments);
+		const patch = paragraphIndents
+			? { text, textSegments, ...changedIndents(element.paragraphIndents, paragraphIndents) }
+			: remapTextBody(element, text, textSegments);
+		return isSameText && !('paragraphIndents' in patch)
+			? undefined
+			: (patch as Partial<PptxElement>);
 	}
 	const currentText = element.textSegments?.length
 		? element.textSegments
@@ -41,8 +53,5 @@ export function buildInlineTextCommitPatch(
 	if (currentText === text) {
 		return undefined;
 	}
-	return {
-		text,
-		textSegments: remapTextToSegments(text, element.textSegments, element.textStyle),
-	} as Partial<PptxElement>;
+	return remapTextBody(element, text) as Partial<PptxElement>;
 }

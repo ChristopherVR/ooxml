@@ -17,6 +17,7 @@ import { placeCaretAtTextOffset } from './inline-caret-offset';
 import { getInlineEditorSelectionResult } from './inline-editor-selection';
 import { readListActivationSelection } from './inline-list-activation';
 import { getActiveInlineListSelection } from './inline-list-controller';
+import { elementWithDraft, formattedDraft } from './inline-list-draft';
 import { buildInlineListStylePatch } from './inline-list-style';
 import type { InlineTextEditSnapshot } from './inline-list-types';
 import { editorTextLength, paragraphsInTextRange } from './inline-paragraph-range';
@@ -197,7 +198,7 @@ export function liveTextFormatPatch(
 	}
 	let formatted: Partial<PptxElement> | undefined;
 	if (snapshot) {
-		const draft = { ...element, text: snapshot.text, textSegments: snapshot.textSegments };
+		const draft = elementWithDraft(element, snapshot);
 		const selected = getInlineEditorSelectionResult(snapshot.textSegments);
 		const runs = buildInlineListStylePatch(
 			draft,
@@ -256,8 +257,8 @@ export function formatLiveText(
 	if (!session || !snapshot || live === patch) {
 		return live;
 	}
-	const textSegments = 'textSegments' in live ? live.textSegments : undefined;
-	return textSegments && session.format({ ...snapshot, textSegments }) ? live : undefined;
+	const hasRuns = 'textSegments' in live && live.textSegments;
+	return hasRuns && session.format(formattedDraft(snapshot, live)) ? live : undefined;
 }
 
 /**

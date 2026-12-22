@@ -1,4 +1,5 @@
-import type { TextSegment } from 'ooxml-core/pptx';
+import type { PptxElement, TextSegment } from 'ooxml-core/pptx';
+import { hasTextProperties } from 'ooxml-core/pptx';
 
 import { isBulletMarkerSegment } from './bullet-toggle';
 import { withInlineListDecorationDefaults } from './inline-list-decoration';
@@ -17,6 +18,7 @@ import type {
 } from './inline-list-types';
 import { isParagraphSeparatorSegment } from './text-segment-paragraph-break';
 import { resolveAutoFitFontScale } from './text-style-helpers';
+import { splitParagraphUpdate } from './text-style-scope';
 
 interface RunRange {
 	segment: TextSegment;
@@ -47,6 +49,27 @@ function paragraphs(segments: TextSegment[]): Paragraph[] {
 		paragraph.runs.push({ segment, start, end: paragraph.text.length });
 	}
 	return result;
+}
+
+/** The element the open editor draws from, with what a format changed besides the runs. */
+function withFormattedBody(element: PptxElement, formatted: InlineTextEditSnapshot): PptxElement {
+	if (!hasTextProperties(element)) {
+		return element;
+	}
+	const { textStyle, paragraphIndents } = formatted;
+	return {
+		...element,
+		...('textStyle' in formatted
+			? {
+					// Run properties are on the runs already; the editor compares those with this style.
+					textStyle: {
+						...splitParagraphUpdate(element.textStyle ?? {}).rest,
+						...splitParagraphUpdate(textStyle ?? {}).paragraph,
+					},
+				}
+			: {}),
+		...('paragraphIndents' in formatted ? { paragraphIndents } : {}),
+	} as PptxElement;
 }
 
 /** Explicit model-format commands only. Never called to repair ordinary input. */
@@ -230,13 +253,23 @@ export function reconcileInlineListFormatting(
 				);
 			}
 		}
-		(block as HTMLElement).dataset.pptxListParagraph = registerInlineListParagraphFormat(seed, {
-			bulletInfo:
-				first?.style.listType === 'none' ? { ...first.bulletInfo, none: true } : first?.bulletInfo,
-			paragraphLevel: first?.paragraphLevel,
-			paragraphProperties: first?.paragraphProperties,
-		})!;
+		const { dataset } = block as HTMLElement;
+		dataset.pptxListParagraph = registerInlineListParagraphFormat(
+			seed,
+			{
+				bulletInfo:
+					first?.style.listType === 'none'
+						? { ...first.bulletInfo, none: true }
+						: first?.bulletInfo,
+				paragraphLevel: first?.paragraphLevel,
+				paragraphProperties: first?.paragraphProperties,
+			},
+			'paragraphIndents' in formatted
+				? formatted.paragraphIndents?.[index]
+				: session.indents.get(dataset.pptxListParagraph ?? ''),
+		)!;
 	}
+	session.element = withFormattedBody(session.element, formatted);
 	if (savedSelection.kind === 'supported' && savedSelection.bodyRange) {
 		restoreInlineListBodySelection(seed, root, savedSelection.bodyRange);
 	}

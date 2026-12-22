@@ -530,3 +530,29 @@ describe('transformSelectedTextCase', () => {
 		}
 	});
 });
+
+it('formats an open list editor with the body style and the indents of its draft', () => {
+	const source = {
+		...textElement(),
+		textStyle: { lineSpacing: 1.5 },
+		paragraphIndents: [{ marginLeft: 10 }],
+	} as PptxElement;
+	const draft = {
+		elementId: 't1',
+		text: 'hello\nworld',
+		textSegments: [
+			{ text: 'hello', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text: 'world', style: {} },
+		],
+		paragraphIndents: [{ marginLeft: 10 }, { marginLeft: 10 }],
+	};
+	const format = vi.fn(() => true);
+	const patch = formatInlineListStyle(source, { lineSpacing: 2 }, draft, format);
+	const body = {
+		textStyle: { lineSpacing: 2 },
+		paragraphIndents: draft.paragraphIndents,
+	};
+	expect(format).toHaveBeenCalledWith(expect.objectContaining(body));
+	expect(patch).toMatchObject(body);
+});

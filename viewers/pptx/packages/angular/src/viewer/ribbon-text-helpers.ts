@@ -1,7 +1,10 @@
 import {
 	buildInlineListStylePatch,
 	deferWhileComposing,
+	draftIndents,
 	elementAtLiveSelection,
+	elementWithDraft,
+	formattedDraft,
 	getInlineEditorSelectionResult,
 	liveTextFormatPatch,
 	readEditableText,
@@ -94,12 +97,12 @@ export function formatInlineListStyle(
 		return undefined;
 	}
 	const changes = buildInlineListStylePatch(
-		{ ...el, text: draft.text, textSegments: draft.textSegments },
+		elementWithDraft(el, draft),
 		patch,
 		selection.selection,
 		options,
 	);
-	if (!changes?.textSegments || !formatSnapshot({ ...draft, textSegments: changes.textSegments })) {
+	if (!changes?.textSegments || !formatSnapshot(formattedDraft(draft, changes))) {
 		return undefined;
 	}
 	return { text: draft.text, ...changes };
@@ -214,7 +217,11 @@ export function transformSelectedTextCase(
 			return;
 		}
 		endSession();
-		editor.updateElement(slideIndex, el.id, { text: next.text, textSegments: next.textSegments });
+		editor.updateElement(slideIndex, el.id, {
+			text: next.text,
+			textSegments: next.textSegments,
+			...draftIndents(next),
+		});
 		return;
 	}
 	const liveText = draft?.text ?? currentInlineEditorText();

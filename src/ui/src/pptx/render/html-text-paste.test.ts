@@ -26,6 +26,15 @@ describe('htmlToPasteSegments', () => {
 		});
 	});
 
+	it('fills up the format of a pasted paragraph from the body', () => {
+		const html = '<p>a</p><p style="text-align:center">b</p><p>c</p>';
+		const body = { lineSpacing: 1.5, align: 'right' as const };
+		const pasted = htmlToPasteSegments(html, destination, undefined, undefined, 'inline', body);
+		const of = (text: string) => pasted?.segments.find((segment) => segment.text === text);
+		expect(of('b')?.paragraphProperties).toEqual({ lineSpacing: 1.5, align: 'center' });
+		expect(of('c')?.paragraphProperties).toBeUndefined();
+	});
+
 	it('drops pasted fonts and colours for Use Destination Theme', () => {
 		const pasted = htmlToPasteSegments(
 			'<p><b style="color:red;font-family:Georgia">x</b></p>',

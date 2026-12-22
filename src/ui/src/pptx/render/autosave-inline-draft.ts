@@ -19,7 +19,7 @@ import type { PptxSlide } from 'ooxml-core/pptx';
 
 import type { CollaborationLivePatcher } from './collaboration-live-patch';
 import { publishLiveInlineText } from './collaboration-live-patch';
-import { remapTextToSegments } from './remap-text';
+import { remapTextBody } from './remap-text-indents';
 
 /** The text an inline editor holds that the slides do not have yet. */
 export interface InlineTextDraft {
@@ -74,11 +74,7 @@ export function applyInlineTextDraft<S extends PptxSlide>(
 		}
 		changed = true;
 		const elements = [...slide.elements];
-		elements[index] = {
-			...element,
-			text: draft.text,
-			textSegments: remapTextToSegments(draft.text, element.textSegments, element.textStyle),
-		};
+		elements[index] = { ...element, ...remapTextBody(element, draft.text) };
 		return markSlideOrigin({ ...slide, elements }, slide);
 	});
 	return changed ? next : slides;

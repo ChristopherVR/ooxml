@@ -9,6 +9,7 @@ import {
 	applyAutoCorrectToEdit,
 	buildInlineTextCommitPatch,
 	canInteractWithElement,
+	remapTextBody,
 	reportInlineTextDraft,
 	resolveInlineEditAutoFitHeight,
 	resolveInlineEditNormAutofitShrink,
@@ -20,7 +21,6 @@ import type { PptxElement, PptxSlide, TextStyle } from 'pptx-viewer-core';
 import { computed, ref, shallowRef, watch } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
 
-import { remapTextToSegments } from './remap-text';
 import type { EditorOperations } from './useEditorOperations';
 import { useInlineListSession } from './useInlineListSession';
 
@@ -204,14 +204,7 @@ export function useInlineEditing(input: UseInlineEditingInput): UseInlineEditing
 			if (snapshot && !richPatch) {
 				return;
 			}
-			const segments =
-				richPatch && 'textSegments' in richPatch
-					? richPatch.textSegments
-					: remapTextToSegments(
-							text,
-							(el.textSegments as Parameters<typeof remapTextToSegments>[1]) ?? undefined,
-							(el.textStyle as Parameters<typeof remapTextToSegments>[2]) ?? undefined,
-						);
+			const body = richPatch ?? remapTextBody(el, text);
 			// `a:spAutoFit` ("Resize shape to fit text"): grow/shrink the shape to
 			// the text's natural content height, the way PowerPoint does. Vue has
 			// not yet applied the `null` that unmounts the editor's DOM node at
@@ -237,8 +230,7 @@ export function useInlineEditing(input: UseInlineEditingInput): UseInlineEditing
 				editorEl,
 			);
 			ops.updateElement(id, {
-				text,
-				textSegments: segments,
+				...body,
 				...(newHeight !== undefined ? { height: newHeight } : {}),
 				...(shrink !== 'unchanged'
 					? {

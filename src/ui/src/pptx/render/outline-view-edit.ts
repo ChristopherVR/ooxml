@@ -39,6 +39,7 @@ import {
 } from './outline-view';
 import { remapTextToSegments } from './remap-text';
 import { makeSlideId } from './slide-operations';
+import { paragraphPropertiesFromBody } from './text-style-scope';
 
 // ---------------------------------------------------------------------------
 // Commands
@@ -130,7 +131,11 @@ export function mapOutlineKey(input: OutlineKeyInput, rowKey: string): OutlineKe
 // ---------------------------------------------------------------------------
 
 /** Clone a segment list, stamping (or clearing) the paragraph's `a:pPr/@lvl`. */
-function withLevel(segments: TextSegment[], level: number): TextSegment[] {
+function withLevel(
+	segments: TextSegment[],
+	level: number,
+	bodyStyle: TextStyle | undefined,
+): TextSegment[] {
 	return segments.map((segment, index) => {
 		if (index > 0) {
 			return segment;
@@ -138,6 +143,14 @@ function withLevel(segments: TextSegment[], level: number): TextSegment[] {
 		const next: TextSegment = { ...segment };
 		if (level > 0) {
 			next.paragraphLevel = Math.min(level, MAX_PARAGRAPH_LEVEL);
+			// A nested paragraph is saved with only what it declares, not with the body's format.
+			const shown =
+				segment.paragraphLevel || segment.paragraphProperties
+					? undefined
+					: paragraphPropertiesFromBody(bodyStyle, level);
+			if (shown) {
+				next.paragraphProperties = shown;
+			}
 		} else {
 			delete next.paragraphLevel;
 		}
@@ -196,7 +209,11 @@ export function writeElementParagraphs(
 			});
 		}
 		segments.push(
-			...withLevel(rebuildParagraph(groups[index], donor, paragraph.text, style), paragraph.level),
+			...withLevel(
+				rebuildParagraph(groups[index], donor, paragraph.text, style),
+				paragraph.level,
+				style,
+			),
 		);
 	}
 	return {

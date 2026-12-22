@@ -220,6 +220,26 @@ function withParagraphKeys(
 }
 
 /**
+ * What a paragraph without properties of its own has to declare along with its first one, or with
+ * its first outline level: a paragraph that declares anything is saved with exactly that, so the
+ * body's values would be lost. Undefined for text from a file, which goes on inheriting there. A
+ * nested paragraph (`level` above 0) keeps the indent of its level.
+ */
+export function paragraphPropertiesFromBody(
+	bodyStyle: TextStyle | undefined,
+	level = 0,
+): TextStyle | undefined {
+	if (!bodyStyle || bodyStyle.resolvedParagraphGeometry) {
+		return undefined;
+	}
+	const keys = Object.keys(bodyStyle)
+		.filter(isParagraphKey)
+		.filter((key) => level === 0 || (key !== 'paragraphMarginLeft' && key !== 'paragraphIndent'));
+	const shown = withParagraphKeys(undefined, bodyStyle, keys);
+	return Object.keys(shown).length > 0 ? shown : undefined;
+}
+
+/**
  * Apply a body-wide paragraph update over each paragraph's own `a:pPr`.
  *
  * A paragraph's authored properties (`segment.paragraphProperties`) win over
@@ -301,13 +321,7 @@ export function applyToSelectedParagraphs(
 	while (last + 1 < segments.length && !opensParagraph(segments, last + 1)) {
 		last += 1;
 	}
-	const shown = bodyStyle?.resolvedParagraphGeometry
-		? undefined
-		: withParagraphKeys(
-				undefined,
-				bodyStyle ?? {},
-				Object.keys(bodyStyle ?? {}).filter(isParagraphKey),
-			);
+	const shown = paragraphPropertiesFromBody(bodyStyle);
 	return segments.map((segment, index) => {
 		if (index < first || index > last) {
 			return segment;

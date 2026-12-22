@@ -10,6 +10,7 @@ export {
 	overrideParagraphProperties,
 	overrideSelectedParagraphIndents,
 	paragraphOverridePatch,
+	paragraphPropertiesFromBody,
 	reconcileDecorationFlags,
 	splitParagraphUpdate,
 	splitTextStyleUpdate,

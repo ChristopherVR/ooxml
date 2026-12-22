@@ -21,6 +21,8 @@ import type {
 } from 'ooxml-core/drawingml';
 import type { BulletInfo, TextSegment, TextStyle } from 'ooxml-core/pptx';
 
+import { paragraphPropertiesFromBody } from './text-style-scope';
+
 import { isParagraphSeparatorSegment } from './text-segment-paragraph-break';
 
 /** The text paste choices PowerPoint offers (Picture applies to shapes only). */
@@ -150,7 +152,8 @@ export function hasRichPasteContent(paragraphs: readonly DrawingParagraph[]): bo
 /**
  * Pasted clipboard HTML as segments in `format`, every run over `destination` (the style at the
  * caret). Paragraphs after the first carry their own bullets, levels and alignment; the first
- * merges into the destination paragraph. `undefined` when the HTML holds no text.
+ * merges into the destination paragraph. One that brings a property or level takes the rest from
+ * `bodyStyle`, the text body's. `undefined` when the HTML holds no text.
  */
 export function htmlToPasteSegments(
 	html: string,
@@ -158,6 +161,7 @@ export function htmlToPasteSegments(
 	format: TextPasteFormat = 'keep-source-formatting',
 	limits?: Partial<HtmlTextPasteLimits>,
 	target: 'inline' | 'text-box' = 'inline',
+	bodyStyle?: TextStyle,
 ): { segments: TextSegment[]; text: string; rich: boolean } | undefined {
 	const { paragraphs, hyperlinks, truncated } = htmlToDrawingParagraphs(html, limits);
 	if (truncated || !paragraphs.some((p) => p.items.length)) {
@@ -167,6 +171,11 @@ export function htmlToPasteSegments(
 	const numbering = createNumberingCounter();
 	for (const [index, paragraph] of paragraphs.entries()) {
 		const meta = format === 'keep-text-only' ? {} : paragraphMetadata(paragraph.properties);
+		const shown =
+			meta.paragraphLevel || meta.paragraphProperties
+				? paragraphPropertiesFromBody(bodyStyle, meta.paragraphLevel)
+				: undefined;
+		if (shown) meta.paragraphProperties = { ...shown, ...meta.paragraphProperties };
 		numbering(meta);
 		if (index > 0) {
 			segments.push({ text: '\n', style: { ...destination }, isParagraphBreak: true });

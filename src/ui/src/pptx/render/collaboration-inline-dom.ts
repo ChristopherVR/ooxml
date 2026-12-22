@@ -4,6 +4,7 @@ import { encodeSegmentsToDelta } from './collaboration-text-codec';
 import { createCollaborationTextProjection } from './collaboration-text-projection';
 import type { CollaborationTextTarget } from './collaboration-text-target';
 import { initializeInlineListDom } from './inline-list-dom';
+import { elementWithDraft } from './inline-list-draft';
 import { createInlineListSeed } from './inline-list-seed';
 import { readInlineListSelection, restoreInlineListBodySelection } from './inline-list-selection';
 import type { InlineListSeed, InlineTextEditSnapshot } from './inline-list-types';
@@ -27,7 +28,7 @@ export function prepareCollaborationInlineDom(
 	element: PptxElement,
 	snapshot: InlineTextEditSnapshot,
 ): { seed: InlineListSeed; children: Node[] } | undefined {
-	const seed = createInlineListSeed({ ...element, ...snapshot } as PptxElement, {
+	const seed = createInlineListSeed(elementWithDraft(element, snapshot), {
 		includePlain: true,
 	});
 	if (!seed) {

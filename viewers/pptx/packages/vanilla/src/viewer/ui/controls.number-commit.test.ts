@@ -101,6 +101,29 @@ describe('makeNumberField commit', () => {
 		expect(onCommit).not.toHaveBeenCalled();
 	});
 
+	it('commits once where the model answers with no value or another one', () => {
+		for (const answer of [undefined, 7]) {
+			const onCommit = vi.fn();
+			const field = makeNumberField(document, { label: 'X', onCommit });
+			document.body.append(field.el);
+			field.input.focus();
+			field.setValue(undefined);
+
+			typeInto(field.input, '5');
+			field.input.dispatchEvent(new Event('input', { bubbles: true }));
+			pressEnter(field.input);
+			field.setValue(answer);
+			fireChange(field.input);
+			expect(onCommit).toHaveBeenCalledExactlyOnceWith(5);
+
+			// Typed again, it is a new edit.
+			field.input.dispatchEvent(new Event('input', { bubbles: true }));
+			pressEnter(field.input);
+			expect(onCommit).toHaveBeenCalledTimes(2);
+			field.el.remove();
+		}
+	});
+
 	it('ignores a non-numeric entry', () => {
 		const onCommit = vi.fn();
 		const field = makeNumberField(document, { label: 'X', onCommit });

@@ -1,5 +1,6 @@
 import type { PptxElement, TextSegment, TextStyle } from 'ooxml-core/pptx';
 
+import type { ParagraphIndent } from './bullet-list';
 import type { RenderParagraph } from './paragraph-types';
 
 /** Current editor payload. Missing segments explicitly denotes plain-text fallback. */
@@ -7,6 +8,10 @@ export interface InlineTextEditSnapshot {
 	elementId: string;
 	text: string;
 	textSegments?: TextSegment[];
+	/** The element's indents, one for each paragraph of `text`, if it has them. */
+	paragraphIndents?: ParagraphIndent[] | undefined;
+	/** For a format only: the body style it gives, whose paragraph properties the editor shows. */
+	textStyle?: TextStyle | undefined;
 }
 
 export interface InlineListRun {
@@ -55,4 +60,6 @@ export interface InlineListSession {
 	runHtml: Map<number, string>;
 	runChildren: Map<number, Node[]>;
 	formats: Map<string, InlineListParagraphFormat>;
+	/** The entry of the element's `paragraphIndents` behind each paragraph token. */
+	indents: Map<string, ParagraphIndent | undefined>;
 }

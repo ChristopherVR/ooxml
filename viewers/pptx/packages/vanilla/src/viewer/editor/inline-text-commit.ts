@@ -1,11 +1,12 @@
 import type { InlineTextEditSnapshot, NormAutofitShrinkResult } from 'ooxml-ui/pptx';
 import {
+	draftIndents,
 	reconcileInlineListSnapshot,
-	remapTextToSegments,
+	remapTextBody,
 	resolveInlineEditAutoFitHeight,
 	resolveInlineEditNormAutofitShrink,
 } from 'ooxml-ui/pptx';
-import type { PptxElement, TextSegment, TextStyle } from 'pptx-viewer-core';
+import type { PptxElement } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
 
 /** Remap edited plain text back onto the element's original segments. */
@@ -13,13 +14,11 @@ export function remapInlineText(
 	element: PptxElement,
 	text: string,
 	snapshot?: InlineTextEditSnapshot,
-): { text: string; textSegments: TextSegment[] } {
-	const withText = hasTextProperties(element) ? element : undefined;
-	const segments: TextSegment[] | undefined = withText?.textSegments;
-	const style: TextStyle | undefined = withText?.textStyle;
+): ReturnType<typeof remapTextBody> {
 	const rich =
 		snapshot?.elementId === element.id ? reconcileInlineListSnapshot(snapshot, text) : undefined;
-	return { text, textSegments: rich?.textSegments ?? remapTextToSegments(text, segments, style) };
+	const body = remapTextBody(element, text, rich?.textSegments);
+	return { ...body, ...draftIndents(rich) };
 }
 
 /**

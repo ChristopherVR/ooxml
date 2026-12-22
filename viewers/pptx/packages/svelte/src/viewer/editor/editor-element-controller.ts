@@ -2,6 +2,9 @@ import type { ElementBoxPatch } from 'ooxml-ui/pptx';
 import {
 	cloneElementForPaste,
 	deferWhileComposing,
+	draftIndents,
+	elementWithDraft,
+	formattedDraft,
 	inlineListBodyText,
 	keepFormatChange,
 	liveTextFormatPatch,
@@ -164,9 +167,7 @@ export class EditorElementController {
 		}
 		const snapshot =
 			read?.kind === 'supported' && read.snapshot.elementId === id ? read.snapshot : undefined;
-		const current = snapshot
-			? ({ ...element, text: snapshot.text, textSegments: snapshot.textSegments } as PptxElement)
-			: element;
+		const current = snapshot ? elementWithDraft(element, snapshot) : element;
 		let patch = typeof build === 'function' ? build(current, snapshot) : build;
 		if (!Object.keys(patch).length) {
 			return;
@@ -189,17 +190,17 @@ export class EditorElementController {
 				(segment) => (rebuilt ? segment : updateTextSegmentStyle(segment, changes)),
 			);
 			const text = inlineListBodyText(segments);
+			const draft = formattedDraft(snapshot, { ...patch, textSegments: segments });
 			if (text !== snapshot.text) {
 				this.#editor.cancelInlineListEdit?.();
-			} else if (
-				controller?.format({ elementId: id, text, textSegments: segments }).kind !== 'supported'
-			) {
+			} else if (controller?.format(draft).kind !== 'supported') {
 				return;
 			}
 			patch = keepFormatChange(patch, {
 				...patch,
 				text,
 				textSegments: segments,
+				...draftIndents(draft),
 			} as Partial<PptxElement>);
 		}
 		if (scope === 'selection') {

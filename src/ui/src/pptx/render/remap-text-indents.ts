@@ -6,9 +6,11 @@
  * paragraph. The same content-based pairing `remapTextToSegments` uses for
  * paragraph metadata decides which original entry each edited paragraph keeps.
  */
-import type { TextSegment } from 'ooxml-core/pptx';
+import type { PptxElement, PptxTextProperties, TextSegment } from 'ooxml-core/pptx';
+import { hasTextProperties } from 'ooxml-core/pptx';
 
 import type { ParagraphIndent } from './bullet-list';
+import { remapTextToSegments } from './remap-text';
 import { mapEditedParagraphs, splitOriginalParagraphs } from './remap-text-paragraph-match';
 import { isParagraphSeparatorSegment } from './text-segment-paragraph-break';
 
@@ -44,6 +46,30 @@ export function remapParagraphIndents(
 			const paragraph = source - originalSoftBreaks.filter((line) => line <= source).length;
 			return originalIndents[paragraph] ?? {};
 		});
+}
+
+/**
+ * What a plain-text edit writes to `element`: the text, its runs and, where paragraphs moved, their
+ * indents. `textSegments` are the edited runs when the editor knows them.
+ */
+export function remapTextBody(
+	element: PptxElement,
+	text: string,
+	textSegments?: TextSegment[],
+): { text: string; textSegments: TextSegment[] } & Pick<PptxTextProperties, 'paragraphIndents'> {
+	const body: PptxTextProperties = hasTextProperties(element) ? element : {};
+	const runs = textSegments ?? remapTextToSegments(text, body.textSegments, body.textStyle);
+	const indents = remapParagraphIndents(text, body.textSegments, body.paragraphIndents, runs);
+	return { text, textSegments: runs, ...changedIndents(body.paragraphIndents, indents) };
+}
+
+/** `next` as a patch of the element's indents; empty when it holds those already. */
+export function changedIndents(
+	current: readonly ParagraphIndent[] | undefined,
+	next: ParagraphIndent[] | undefined,
+): Pick<PptxTextProperties, 'paragraphIndents'> {
+	const isSame = !next || JSON.stringify(next) === JSON.stringify(current);
+	return isSame ? {} : { paragraphIndents: next };
 }
 
 /** The lines of the text that go on a paragraph, after a soft break (`a:br`). */

@@ -10,6 +10,9 @@ import {
 	deferWhileComposing,
 	readEditableText,
 	buildInlineListStylePatch,
+	draftIndents,
+	elementWithDraft,
+	formattedDraft,
 	getInlineEditorSelectionResult,
 	liveTextFormatPatch,
 	remapTextToSegments,
@@ -177,15 +180,15 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 		const base =
 			liveText === undefined
 				? el
-				: {
-						...el,
-						text: liveText,
-						textSegments:
-							snapshot?.textSegments ??
-							(el.textSegments
+				: snapshot?.textSegments
+					? elementWithDraft(el, snapshot)
+					: {
+							...el,
+							text: liveText,
+							textSegments: el.textSegments
 								? remapTextToSegments(liveText, el.textSegments, el.textStyle)
-								: undefined),
-					};
+								: undefined,
+						};
 		if (snapshot?.textSegments && input.formatInlineSnapshot) {
 			const selected = getInlineEditorSelectionResult(snapshot.textSegments, {
 				preserveCaret: updates.listType !== undefined,
@@ -201,7 +204,7 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 				!patch ||
 				!hasTextProperties(formatted) ||
 				!formatted.textSegments ||
-				!input.formatInlineSnapshot({ ...snapshot, textSegments: formatted.textSegments })
+				!input.formatInlineSnapshot(formattedDraft(snapshot, patch))
 			) {
 				return;
 			}
@@ -275,7 +278,11 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 				return;
 			}
 			input.endInlineListSession();
-			ops.updateElement(id, { text: next.text, textSegments: next.textSegments });
+			ops.updateElement(id, {
+				text: next.text,
+				textSegments: next.textSegments,
+				...draftIndents(next),
+			});
 			return;
 		}
 

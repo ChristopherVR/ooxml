@@ -19,7 +19,10 @@ import { hasTextProperties } from 'ooxml-core/pptx';
 
 import { setPendingCaretOffset } from './inline-caret-offset';
 import { readListActivationSelection } from './inline-list-activation';
+import type { ParagraphIndent } from './bullet-list';
 import { getActiveInlineListSelection } from './inline-list-controller';
+import { elementWithDraft } from './inline-list-draft';
+import type { InlineTextEditSnapshot } from './inline-list-types';
 import { readEditableText } from './inline-text-extract';
 import {
 	htmlToPasteSegments,
@@ -29,6 +32,7 @@ import {
 	type TextPasteFormat,
 } from './html-text-paste';
 import { remapTextToSegments } from './remap-text';
+import { remapParagraphIndents } from './remap-text-indents';
 import { clipboardRtf } from '../../files/clipboard-rtf';
 
 /** The body after a rich paste, and where the caret goes. */
@@ -36,6 +40,8 @@ export interface InlineRichPasteResult {
 	elementId: string;
 	text: string;
 	textSegments: TextSegment[];
+	/** The element's indents by paragraph, for the paragraphs as they are now. */
+	paragraphIndents?: ParagraphIndent[];
 	caret: number;
 	format: TextPasteFormat;
 }
@@ -43,13 +49,13 @@ export interface InlineRichPasteResult {
 function currentBody(
 	root: HTMLElement,
 	element: PptxElement & { textSegments?: TextSegment[]; textStyle?: TextStyle },
-): { segments: TextSegment[]; range: { start: number; end: number } } | undefined {
+): { draft: InlineTextEditSnapshot; range: { start: number; end: number } } | undefined {
 	const list = getActiveInlineListSelection(root.ownerDocument.defaultView?.getSelection() ?? null);
 	if (list) {
 		if (list.kind !== 'supported' || !list.bodyRange || list.snapshot.elementId !== element.id) {
 			return undefined;
 		}
-		return { segments: list.snapshot.textSegments ?? [], range: list.bodyRange };
+		return { draft: list.snapshot, range: list.bodyRange };
 	}
 	const text = readEditableText(root);
 	const range = readListActivationSelection(root, text);
@@ -61,7 +67,7 @@ function currentBody(
 		model === text && element.textSegments
 			? element.textSegments
 			: remapTextToSegments(text, element.textSegments, element.textStyle);
-	return { segments, range };
+	return { draft: { elementId: element.id, text, textSegments: segments }, range };
 }
 
 /**
@@ -83,16 +89,28 @@ export function resolveInlineRichPaste(
 	}
 	const start = Math.min(body.range.start, body.range.end);
 	const end = Math.max(body.range.start, body.range.end);
-	const destination = styleAtOffset(body.segments, start, element.textStyle ?? {});
-	const pasted = htmlToPasteSegments(html, destination, format);
+	const segments = body.draft.textSegments ?? [];
+	const destination = styleAtOffset(segments, start, element.textStyle ?? {});
+	const pasted = htmlToPasteSegments(
+		html,
+		destination,
+		format,
+		undefined,
+		'inline',
+		element.textStyle,
+	);
 	if (!pasted?.rich) {
 		return undefined;
 	}
-	const textSegments = spliceTextSegments(body.segments, start, end, pasted.segments);
+	const textSegments = spliceTextSegments(segments, start, end, pasted.segments);
+	const text = segmentsBodyText(textSegments);
+	const { paragraphIndents: indents } = elementWithDraft(element, body.draft);
+	const paragraphIndents = remapParagraphIndents(text, segments, indents, textSegments);
 	return {
 		elementId: element.id,
-		text: segmentsBodyText(textSegments),
+		text,
 		textSegments,
+		...(paragraphIndents ? { paragraphIndents } : {}),
 		caret: start + pasted.text.length,
 		format,
 	};
@@ -110,7 +128,10 @@ export interface InlineRichPasteOptions {
 	 */
 	cancelEdit(): void;
 	/** Write the patch through the editor's normal, history-tracked element update. */
-	updateElement(elementId: string, patch: { text: string; textSegments: TextSegment[] }): void;
+	updateElement(
+		elementId: string,
+		patch: Pick<InlineRichPasteResult, 'text' | 'textSegments' | 'paragraphIndents'>,
+	): void;
 	/** Reopen the inline editor on the element. */
 	enterEdit(elementId: string): void;
 	/** Override the paste format (defaults to Keep Source Formatting). */
@@ -223,6 +244,7 @@ export function attachInlineRichPaste(
 			options.updateElement(result.elementId, {
 				text: result.text,
 				textSegments: result.textSegments,
+				...(result.paragraphIndents ? { paragraphIndents: result.paragraphIndents } : {}),
 			});
 			const reopen = () => {
 				setPendingCaretOffset(result.elementId, result.caret);

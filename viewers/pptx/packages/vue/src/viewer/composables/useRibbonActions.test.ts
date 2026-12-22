@@ -573,3 +573,37 @@ describe('ribbonUpdateTextStyle font family on a whole box', () => {
 		});
 	});
 });
+
+it('formats an open list editor with the body style and the indents of its draft', () => {
+	const element = {
+		type: 'text',
+		id: 't1',
+		x: 0,
+		y: 0,
+		width: 100,
+		height: 50,
+		text: 'One',
+		textStyle: { lineSpacing: 1.5 },
+		textSegments: [{ text: 'One', style: {} }],
+		paragraphIndents: [{ marginLeft: 10 }],
+	} as PptxElement;
+	const draft: InlineTextEditSnapshot = {
+		elementId: 't1',
+		text: 'One\nTwo',
+		textSegments: [
+			{ text: 'One', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text: 'Two', style: {} },
+		],
+		paragraphIndents: [{ marginLeft: 10 }, { marginLeft: 10 }],
+	};
+	const format = vi.fn(() => true);
+	const { actions, updateElement } = useHarness(element, true, () => draft, format);
+	actions.ribbonUpdateTextStyle({ lineSpacing: 2 });
+	const body = {
+		textStyle: { lineSpacing: 2 },
+		paragraphIndents: draft.paragraphIndents,
+	};
+	expect(format).toHaveBeenCalledWith(expect.objectContaining(body));
+	expect(updateElement).toHaveBeenCalledWith('t1', expect.objectContaining(body));
+});

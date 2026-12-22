@@ -1,7 +1,7 @@
 import {
 	overlayInlineTextSnapshot,
 	overlayMasterViewInlineSnapshot,
-	remapTextToSegments,
+	remapTextBody,
 } from 'ooxml-ui/pptx';
 import type { InlineTextEditSnapshot, MasterViewDocument, MasterViewTarget } from 'ooxml-ui/pptx';
 import { hasTextProperties, markSlideOrigin } from 'pptx-viewer-core';
@@ -77,15 +77,7 @@ export function overlayPendingInlineEdit(
 							...slide,
 							elements: slide.elements.map((element) =>
 								element.id === elementId && hasTextProperties(element)
-									? {
-											...element,
-											text,
-											textSegments: remapTextToSegments(
-												text,
-												element.textSegments,
-												element.textStyle,
-											),
-										}
+									? { ...element, ...remapTextBody(element, text) }
 									: element,
 							),
 						},

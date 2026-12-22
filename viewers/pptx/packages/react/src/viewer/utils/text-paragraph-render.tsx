@@ -1,6 +1,7 @@
 import {
 	buildParagraphs,
 	followingText,
+	isInlineListPlaceholder,
 	resolveCssTextAlign,
 	resolveParagraphAlign,
 	resolveParagraphRtl,
@@ -156,7 +157,15 @@ function renderParagraph(
 	const runs = joinRunsBySegment(para.runs);
 	const listParagraph = inlineListSeed?.paragraphs[paraIndex];
 	const renderedRuns = listParagraph
-		? listParagraph.runs.map((run) => renderSeededListRun(run, runs, segments, runCtx))
+		? listParagraph.runs.map((run) =>
+				renderSeededListRun(
+					run,
+					runs,
+					segments,
+					runCtx,
+					isInlineListPlaceholder(listParagraph, run),
+				),
+			)
 		: runs.map((run, i) =>
 				renderParagraphRun(run, segments[run.segmentIndex ?? -1], {
 					...runCtx,

@@ -57,6 +57,19 @@ const ids = (): (() => string) => {
 	return () => `gen-${++n}`;
 };
 
+describe('a first outline level', () => {
+	it('keeps the format of the body, which a nested paragraph is not saved with', () => {
+		const element = {
+			...bodyElement([{ text: 'One' }]),
+			textStyle: { lineSpacing: 1.5 },
+		} as PptxElement;
+		const next = writeElementParagraphs(element, [{ text: 'One', level: 1 }]);
+		expect(next).toMatchObject({
+			textSegments: [{ paragraphLevel: 1, paragraphProperties: { lineSpacing: 1.5 } }],
+		});
+	});
+});
+
 describe('mapOutlineKey', () => {
 	it('maps Tab and Shift+Tab to demote and promote', () => {
 		expect(mapOutlineKey({ key: 'Tab' }, 'k')).toStrictEqual({

@@ -1992,8 +1992,10 @@ export { readListActivationSelection } from './inline-list-activation';
 export { withInlineListDecorationDefaults } from './inline-list-decoration';
 export { createInlineListModelObserver } from './inline-list-model';
 export type { InlineListModelChange } from './inline-list-model';
+export { draftIndents, elementWithDraft, formattedDraft } from './inline-list-draft';
 export { transformInlineListCase } from './inline-list-case';
-export { initializeInlineListDom } from './inline-list-dom';
+export { initializeInlineListDom, isInlineListPlaceholder } from './inline-list-dom';
+export { remapTextBody } from './remap-text-indents';
 export { applyInlineRunStyle, seedPlainInlineText } from './inline-text-seed';
 export {
 	elementAtLiveSelection,

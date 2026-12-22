@@ -1,10 +1,11 @@
-import type { TextSegment } from 'ooxml-core/pptx';
+import type { TextSegment, TextStyle } from 'ooxml-core/pptx';
 import { breakAutoNumberRun, createAutoNumberSequence, nextAutoNumber } from 'ooxml-core/pptx';
 
 import { formatAutoNumber } from './bullet-autonum';
 import { resolveParagraphBullet } from './bullet-list';
 import { isBulletMarkerSegment, paragraphBulletKind, splitBulletParagraphs } from './bullet-toggle';
 import type { BulletParagraph } from './bullet-toggle';
+import { paragraphPropertiesFromBody } from './text-style-scope';
 
 /** Highest OOXML outline/list level (`a:pPr/@lvl` accepts `0..8`). */
 export const MAX_BULLET_LIST_LEVEL = 8;
@@ -98,11 +99,14 @@ function recomputeAutoNumberOrdinals(paragraphs: readonly BulletParagraph[]): vo
  *   bulleted/numbered paragraph (at any caret position). Levels clamp at `0`.
  * - Returns `{ handled: false }` when the key should fall back to normal
  *   behavior (inserting `\t` for Tab, or suppressing focus exit for Shift+Tab).
+ * - A paragraph that gets its first level takes the properties of `bodyStyle` along, which a
+ *   nested paragraph is not saved with otherwise.
  */
 export function applyInlineListTabIndent(
 	segments: readonly TextSegment[],
 	bodyRange: { start: number; end: number },
 	direction: InlineListTabDirection,
+	bodyStyle?: TextStyle,
 ): InlineListTabIndentResult {
 	if (segments.length === 0) {
 		return { handled: false };
@@ -160,6 +164,13 @@ export function applyInlineListTabIndent(
 		const nextLevel = Math.min(MAX_BULLET_LIST_LEVEL, Math.max(0, currentLevel + delta));
 		if (nextLevel !== currentLevel) {
 			changed = true;
+			const shown =
+				currentLevel === 0 && !first.paragraphProperties
+					? paragraphPropertiesFromBody(bodyStyle, nextLevel)
+					: undefined;
+			if (shown) {
+				first.paragraphProperties = shown;
+			}
 			first.paragraphLevel = nextLevel;
 			for (let segIdx = 1; segIdx < paragraph.segments.length; segIdx += 1) {
 				const seg = paragraph.segments[segIdx];

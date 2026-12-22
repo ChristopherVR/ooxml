@@ -4,6 +4,9 @@ import {
 	applyActiveInlineListFormatting,
 	buildInlineListStylePatch,
 	deferWhileComposing,
+	draftIndents,
+	elementWithDraft,
+	formattedDraft,
 	getInlineEditorSelectionResult,
 	inlineListBodyText,
 	liveTextFormatPatch,
@@ -128,11 +131,7 @@ export function useTextElementOperations(input: TextOperationsInput) {
 			if (selectionResult.snapshot) {
 				const draft = selectionResult.snapshot;
 				const patch = buildInlineListStylePatch(
-					{
-						...selectedElement,
-						text: draft.text,
-						textSegments: currentSegments,
-					},
+					elementWithDraft(selectedElement, draft),
 					updates,
 					inlineSel,
 					{ listConversionScope },
@@ -140,10 +139,7 @@ export function useTextElementOperations(input: TextOperationsInput) {
 				if (!patch || !('textSegments' in patch)) {
 					return;
 				}
-				const formatted = applyActiveInlineListFormatting({
-					...draft,
-					textSegments: patch.textSegments,
-				});
+				const formatted = applyActiveInlineListFormatting(formattedDraft(draft, patch));
 				if (formatted?.kind !== 'supported') {
 					return;
 				}
@@ -226,14 +222,12 @@ export function useTextElementOperations(input: TextOperationsInput) {
 				if (!('textSegments' in patch) || !patch.textSegments) {
 					return;
 				}
-				const formatted = applyActiveInlineListFormatting({
-					...draft,
-					textSegments: patch.textSegments,
-				});
+				const formatted = applyActiveInlineListFormatting(formattedDraft(draft, patch));
 				if (formatted?.kind !== 'supported') {
 					return;
 				}
 				updateSelectedElement({
+					...draftIndents(draft),
 					...patch,
 					text: draft.text,
 					textSegments: formatted.snapshot.textSegments,
@@ -288,6 +282,7 @@ export function useTextElementOperations(input: TextOperationsInput) {
 					updateSelectedElement({
 						text: next.text,
 						textSegments: next.textSegments,
+						...draftIndents(next),
 					} as Partial<PptxElement>);
 				}
 				return;

@@ -229,10 +229,12 @@ export function attachInlineListController(
 		if (selected.kind !== 'supported' || !selected.bodyRange || !selected.snapshot.textSegments) {
 			return false;
 		}
+		const element = inlineListSession(seed)?.element;
 		const result = applyInlineListTabIndent(
 			selected.snapshot.textSegments,
 			selected.bodyRange,
 			shiftKey ? 'promote' : 'demote',
+			element && 'textStyle' in element ? element.textStyle : undefined,
 		);
 		if (!result.handled) {
 			return false;

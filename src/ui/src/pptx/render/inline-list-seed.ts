@@ -2,6 +2,7 @@ import type { PptxElement, TextSegment, TextStyle } from 'ooxml-core/pptx';
 import { ELEMENT_PARAGRAPH_GEOMETRY_KEYS, hasTextProperties } from 'ooxml-core/pptx';
 
 import { resolveParagraphBullet } from './bullet-list';
+import type { ParagraphIndent } from './bullet-list';
 import { isBulletMarkerSegment } from './bullet-toggle';
 import { inlineListBodyText } from './inline-list-body';
 import type {
@@ -156,6 +157,12 @@ export function createInlineListSeed(
 				];
 			}),
 		),
+		indents: new Map(
+			seed.paragraphs.map((paragraph) => [
+				paragraph.token,
+				element.paragraphIndents?.[paragraph.sourceIndex],
+			]),
+		),
 		paragraphTokens: new Map(
 			seed.paragraphs.map((paragraph) => [paragraph.token, paragraph.sourceIndex]),
 		),
@@ -216,6 +223,7 @@ export function inlineListDescendants(node: Node): Node[] {
 export function registerInlineListParagraphFormat(
 	seed: InlineListSeed,
 	format: InlineListParagraphFormat,
+	indent?: ParagraphIndent,
 ): string | undefined {
 	const session = sessions.get(seed);
 	if (!session) {
@@ -226,6 +234,7 @@ export function registerInlineListParagraphFormat(
 		...structuredClone(format),
 		paragraphProperties: paragraphFormatGeometry(format.paragraphProperties),
 	});
+	session.indents.set(token, indent);
 	return token;
 }
 

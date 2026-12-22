@@ -1,10 +1,21 @@
 import { withInlineListDecorationDefaults } from './inline-list-decoration';
 import { bindInlineListParagraph, bindInlineListRun, inlineListSession } from './inline-list-seed';
-import type { InlineListSeed } from './inline-list-types';
+import type { InlineListParagraph, InlineListRun, InlineListSeed } from './inline-list-types';
 import { applyInlineRunStyle } from './inline-text-seed';
 import { fillEditorSmallCaps } from './small-caps-editor';
 
 const initialized = new WeakSet<HTMLElement>();
+
+/**
+ * Whether an empty run is drawn as a line break, to give a paragraph without text its line. Next to
+ * text the break would show as a line of its own, and the text on screen would not match the runs.
+ */
+export function isInlineListPlaceholder(
+	paragraph: InlineListParagraph,
+	run: InlineListRun,
+): boolean {
+	return run === paragraph.runs[0] && paragraph.runs.every(({ text }) => text === '');
+}
 
 /**
  * One-time native list seed for DOM-based bindings. Existing shared run styling
@@ -34,7 +45,7 @@ export function initializeInlineListDom(root: HTMLElement, seed: InlineListSeed)
 				style: withInlineListDecorationDefaults(source.style, textStyle),
 			};
 			const font = applyInlineRunStyle(span, projected, textStyle);
-			if (run.text === '' || run.isLineBreak) {
+			if (run.isLineBreak || isInlineListPlaceholder(paragraph, run)) {
 				span.append(root.ownerDocument.createElement('br'));
 			} else if (projected.style?.textCaps === 'small' && !run.text.includes('\n')) {
 				// Small caps: drawn as view mode does and re-split as it is typed into.

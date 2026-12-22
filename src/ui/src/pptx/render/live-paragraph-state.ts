@@ -9,6 +9,7 @@ import type { PptxElement, TextStyle } from 'ooxml-core/pptx';
 import { hasTextProperties } from 'ooxml-core/pptx';
 
 import { getActiveInlineListSelection } from './inline-list-controller';
+import { elementWithDraft } from './inline-list-draft';
 import { activeInlineListParagraphs } from './inline-paragraph-range';
 import { otherTargetsOf, withOtherTargets } from './inspector/mixed-target';
 import { readLivePlainText } from './live-text-format';
@@ -24,7 +25,7 @@ function liveParagraphStyles(element: PptxElement): TextStyle[] {
 		if (list.kind !== 'supported' || list.snapshot.elementId !== element.id) {
 			return [];
 		}
-		const draft = { ...element, textSegments: list.snapshot.textSegments } as PptxElement;
+		const draft = elementWithDraft(element, list.snapshot);
 		const range = activeInlineListParagraphs(draft);
 		return range ? paragraphStyleEntries(draft, range).map(({ style }) => style) : [];
 	}

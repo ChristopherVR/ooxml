@@ -1,6 +1,8 @@
 import {
 	buildInlineListStylePatch,
 	deferWhileComposing,
+	elementWithDraft,
+	formattedDraft,
 	getInlineEditorSelectionResult,
 } from 'ooxml-ui/pptx';
 import type { InlineTextEditSnapshot, ListConversionScope } from 'ooxml-ui/pptx';
@@ -54,15 +56,12 @@ export function useMasterInlineEditing(
 			return;
 		}
 		const patch = buildInlineListStylePatch(
-			{ ...element, text: snapshot.text, textSegments: snapshot.textSegments },
+			elementWithDraft(element, snapshot),
 			updates,
 			selection.selection,
 			{ listConversionScope: listConversionScope() },
 		);
-		if (
-			!patch?.textSegments ||
-			!listSession.format({ ...snapshot, textSegments: patch.textSegments })
-		) {
+		if (!patch?.textSegments || !listSession.format(formattedDraft(snapshot, patch))) {
 			return;
 		}
 		state().onMasterViewElementUpdate(element.id, { text: snapshot.text, ...patch });

@@ -11,6 +11,7 @@ import { hasTextProperties } from 'ooxml-core/pptx';
 
 import { paragraphStyleEntries } from './paragraph-styles';
 import type { ParagraphRange } from './text-style-scope';
+import { paragraphPropertiesFromBody } from './text-style-scope';
 
 const STEP = Symbol('paragraph-indent-step');
 
@@ -63,12 +64,16 @@ export function withSteppedIndents(
 	const textSegments = [...(next.textSegments ?? element.textSegments)];
 	const indents = next.paragraphIndents ?? element.paragraphIndents;
 	const paragraphIndents = indents && [...indents];
+	const { textStyle: body } = element;
 	for (const { first, style } of touched) {
 		const marginLeft = stepped(style.paragraphMarginLeft, delta);
 		const segment = textSegments[first];
+		const own =
+			segment.paragraphProperties ??
+			(segment.paragraphLevel ? undefined : paragraphPropertiesFromBody(body));
 		textSegments[first] = {
 			...segment,
-			paragraphProperties: { ...segment.paragraphProperties, paragraphMarginLeft: marginLeft },
+			paragraphProperties: { ...own, paragraphMarginLeft: marginLeft },
 		};
 		const paragraph = starts.indexOf(first);
 		if (paragraphIndents?.[paragraph]) {

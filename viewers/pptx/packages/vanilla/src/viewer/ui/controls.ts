@@ -194,16 +194,25 @@ export function makeNumberField(doc: Document, options: NumberFieldOptions): Num
 	 * and also stops a plain focus-and-leave being recorded as an edit.
 	 */
 	let committedValue = Number.NaN;
+	/**
+	 * The text last committed and not typed over since. The model does not always answer with that
+	 * value: a selection that stays mixed (one of its objects is locked) reports none.
+	 */
+	let committedText: string | undefined;
 
 	const commit = (): void => {
 		const value = Number.parseFloat(input.value);
-		if (!Number.isFinite(value) || value === committedValue) {
+		if (!Number.isFinite(value) || value === committedValue || input.value === committedText) {
 			return;
 		}
 		committedValue = value;
+		committedText = input.value;
 		options.onCommit(value);
 	};
 	input.addEventListener('change', commit);
+	input.addEventListener('input', () => {
+		committedText = undefined;
+	});
 	input.addEventListener('keydown', (event) => {
 		event.stopPropagation();
 		if (event.key === 'Enter') {
@@ -223,6 +232,7 @@ export function makeNumberField(doc: Document, options: NumberFieldOptions): Num
 			// Never clobber the field while the user is editing it.
 			if (doc.activeElement !== input) {
 				input.value = value === undefined ? '' : String(displayed);
+				committedText = undefined;
 			}
 		},
 		setDisabled(disabled) {

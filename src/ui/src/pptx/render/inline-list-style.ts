@@ -9,6 +9,7 @@ import type { ListStyleUpdateOptions } from './text-list-style-update';
 import { applyListStyleUpdate } from './text-list-style-update';
 import type { ParagraphLevelPatch, ParagraphRange } from './text-style-scope';
 import {
+	overrideParagraphIndents,
 	overrideParagraphProperties,
 	splitParagraphUpdate,
 	withExclusiveLineSpacing,
@@ -31,9 +32,13 @@ export function buildInlineListStylePatch(
 	if (!hasTextProperties(element) || !element.textSegments) {
 		return undefined;
 	}
+	// The draft's indents go along with its text: their place in the list is that text's.
+	const { paragraphIndents } = element;
+	const indents = paragraphIndents?.length ? { paragraphIndents } : {};
 	if (updates.listType !== undefined) {
 		const patch = applyListStyleUpdate(element, updates, selection, options).patch;
 		return {
+			...indents,
 			...('textStyle' in patch ? { textStyle: patch.textStyle } : {}),
 			...('textSegments' in patch ? { textSegments: patch.textSegments } : {}),
 		};
@@ -41,6 +46,7 @@ export function buildInlineListStylePatch(
 	if (selection || (paragraphs && Object.keys(splitParagraphUpdate(updates).paragraph).length)) {
 		const { patch } = applyTextStyleUpdate(element, updates, selection, undefined, paragraphs);
 		return {
+			...indents,
 			...('textStyle' in patch ? { textStyle: patch.textStyle } : {}),
 			...('paragraphIndents' in patch ? { paragraphIndents: patch.paragraphIndents } : {}),
 			textSegments:
@@ -49,6 +55,8 @@ export function buildInlineListStylePatch(
 	}
 	const exclusive = withExclusiveLineSpacing(updates);
 	return {
+		...indents,
+		...overrideParagraphIndents(element, exclusive),
 		textSegments: overrideParagraphProperties(
 			element.textSegments,
 			exclusive,

@@ -1,5 +1,8 @@
 import {
 	deferWhileComposing,
+	draftIndents,
+	elementWithDraft,
+	formattedDraft,
 	formatSelectionElements,
 	inlineListBodyText,
 	keepFormatChange,
@@ -63,9 +66,7 @@ export function createApplyToSelected(
 		}
 		const snapshot =
 			live?.kind === 'supported' && live.snapshot.elementId === id ? live.snapshot : undefined;
-		const current = snapshot
-			? ({ ...el, text: snapshot.text, textSegments: snapshot.textSegments } as PptxElement)
-			: el;
+		const current = snapshot ? elementWithDraft(el, snapshot) : el;
 		let patch = build(current, snapshot);
 		if (Object.keys(patch).length === 0) {
 			return;
@@ -88,15 +89,17 @@ export function createApplyToSelected(
 				(segment) => (rebuilt ? segment : updateTextSegmentStyle(segment, changes)),
 			);
 			const text = inlineListBodyText(segments);
+			const draft = formattedDraft(snapshot, { ...patch, textSegments: segments });
 			if (text !== snapshot.text) {
 				ops.cancelInlineList?.();
-			} else if (!ops.formatInlineList?.({ elementId: id, text, textSegments: segments })) {
+			} else if (!ops.formatInlineList?.(draft)) {
 				return;
 			}
 			patch = keepFormatChange(patch, {
 				...patch,
 				text,
 				textSegments: segments,
+				...draftIndents(draft),
 			} as Partial<PptxElement>);
 		}
 		const active = getActiveElements(state);
