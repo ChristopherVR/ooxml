@@ -29,7 +29,7 @@ import {
 import { writeNewChartPart } from '../../utils/chart-new-part';
 import { buildChartSpaceXml } from '../../utils/chart-xml-generator';
 import { findOleObjNode } from '../../utils/ole-alternate-content';
-import { ensureXmlChild, xmlChild } from '../../utils/xml-access';
+import { ensureXmlChild } from '../../utils/xml-access';
 import { BLIP_FILL_ORDER, SP_PR_ORDER, reorderObjectKeys } from '../../utils/xml-reorder';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveContentPartInk';
 import { writeBackgroundFillFlag } from './save-background-fill-flag';
