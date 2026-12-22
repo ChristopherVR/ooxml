@@ -60,7 +60,7 @@ export const cases: readonly SecurityCase[] = [
 	{
 		name: 'a report location as large as the sheet is never walked after a merge',
 		// The walk this replaced took 17 billion steps.
-		limits: { ms: 10_000, heapMb: 256 },
+		limits: { ms: 2_000, heapMb: 96 },
 		run() {
 			const workbook = createWorkbook({ sheets: ['Data', 'Summary'] });
 			const edit = createEditSession(workbook);
