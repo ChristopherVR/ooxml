@@ -656,8 +656,11 @@ export class VisioViewerElement extends BaseElement {
 			createFromTemplate: (template) => this.createFromTemplate(template),
 			exportVsdx: () => this.saveDrawing(),
 			exportLegacyCopy: (edits) => this.controller.exportLegacyCopy(edits),
-			// A downloaded copy exists as a file: the AutoRecover copy has done its job.
-			downloaded: () => this.#recover.saved(),
+			// Downloaded as it is now, the drawing is saved, unless an edit is still being applied.
+			downloaded: () => {
+				const { edit, loading } = this.controller.state;
+				if (!edit.busy && !loading) this.markClean();
+			},
 			exportSvg: () => this.exportSvg(),
 			exportPicture: async (format, choice) => {
 				const { document: model, pageIndex } = this.controller.state;
@@ -697,6 +700,10 @@ export class VisioViewerElement extends BaseElement {
 			sourceGeneration: () => this.controller.sourceGeneration,
 			revision: () => this.#saveRevision(),
 			dirty: () => this.controller.state.edit.dirty || this.#vbaDirty,
+			commitText: () =>
+				this.#edit.editing || this.controller.state.edit.busy
+					? this.controller.commitTextEdit().then(({ status }) => status !== 'refused')
+					: undefined,
 			savedToStorage: (name, revision) => {
 				const { state } = this.controller;
 				// The host stored it: the drawing is saved, unless it was edited while the save ran.
@@ -968,7 +975,8 @@ export class VisioViewerElement extends BaseElement {
 	/**
 	 * Opens a file a host got from a `CloudFileProvider` (its own picker or a start page), exactly as
 	 * File > Open > OneDrive does: the drawing loads, is read-only when `file.canEdit` is false, and
-	 * Save routes to `file.storage` until another drawing loads. Rejects when the load fails.
+	 * Save routes to `file.storage` until another drawing loads. Rejects when the load fails. Unlike
+	 * File > Open it does not ask about unsaved changes: a host that wants that asks first.
 	 */
 	async openCloudFile(file: CloudOpenedFile): Promise<void> {
 		this.#assertAlive();

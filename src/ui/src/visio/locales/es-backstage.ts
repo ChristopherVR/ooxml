@@ -90,6 +90,7 @@ export const esBackstage: Readonly<Record<string, string>> = {
 	'Preview (read-only)': 'Vista previa (solo lectura)',
 	'Edited copy (not saved)': 'Copia editada (no guardada)',
 	Original: 'Original',
+	Saved: 'Guardado',
 	'{width} × {height} in': '{width} × {height} pulgadas',
 	'{count} top-level': '{count} de nivel superior',
 	'One part of this drawing is shown approximately or not at all:':

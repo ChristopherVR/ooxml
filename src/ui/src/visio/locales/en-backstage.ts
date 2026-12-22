@@ -90,6 +90,7 @@ export const enBackstage: Readonly<Record<string, string>> = {
 	'Preview (read-only)': 'Preview (read-only)',
 	'Edited copy (not saved)': 'Edited copy (not saved)',
 	Original: 'Original',
+	Saved: 'Saved',
 	'{width} × {height} in': '{width} × {height} in',
 	'{count} top-level': '{count} top-level',
 	'One part of this drawing is shown approximately or not at all:':

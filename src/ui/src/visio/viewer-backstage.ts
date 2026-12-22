@@ -77,6 +77,11 @@ export interface BackstageHost {
 	revision?(): unknown;
 	/** Whether the drawing has unsaved changes; it keeps them until a save has succeeded. */
 	dirty?(): boolean;
+	/**
+	 * Stores the text still being typed into a shape, which `dirty` does not count; undefined when
+	 * there is none. False when it was refused (and the user told).
+	 */
+	commitText?(): Promise<boolean> | undefined;
 	sourceGeneration?(): number;
 	/** The drawing (as it was at `revision`) was saved to host storage under `fileName`. */
 	savedToStorage?(fileName: string, revision: unknown): void;
@@ -84,7 +89,7 @@ export interface BackstageHost {
 	saveProgress?(label: string | undefined, announce: boolean): void;
 	/** A save or export failed. Return false if the embedding already reports the error. */
 	fileFailed?(error: Error): boolean;
-	/** A copy was downloaded: the AutoRecover copy has done its job. */
+	/** The drawing as it is was downloaded, so it is saved. */
 	downloaded?(): void;
 	/** The host customisation: removed pages and commands, and host pages. */
 	customization?(): ResolvedVisioCustomization;
@@ -121,7 +126,10 @@ export class ViewerBackstage {
 	#state: ViewerState | undefined;
 	#items = '';
 	#urls = new Set<string>();
-	#saving = false;
+	/** The latest save that has not ended, and the opened file it is for. */
+	#pendingSave: { source: number | undefined } | undefined;
+	/** The opened file (`sourceGeneration`) that was saved with edits: no longer the original. */
+	#savedEdits: number | undefined;
 	#asking = false;
 	/** Asks again about what changed while the file picker was open. */
 	#pickedMayOpen: (() => Promise<boolean>) | undefined;
@@ -214,6 +222,8 @@ export class ViewerBackstage {
 				// Ctrl+N as well as the button: a host that removed New (`open: false`) gets neither.
 				if (this.#custom().commands.has('new-blank')) return;
 				if (!this.#announce('new')) return;
+				const typed = this.host.commitText?.();
+				if (typed && !(await typed)) return;
 				if (this.host.dirty?.() && !(await this.#discard('start a new drawing'))) return;
 				if (template && template !== 'blank') await this.host.createFromTemplate(template);
 				else await this.host.createBlankDrawing();
@@ -316,6 +326,8 @@ export class ViewerBackstage {
 	}
 	async #open(): Promise<void> {
 		if (!this.#announce('open')) return;
+		const typed = this.host.commitText?.();
+		if (typed && !(await typed)) return;
 		// Asked before the file is chosen, as Word and Excel do.
 		const mayOpen = await questionBeforeChoosing({
 			mayLose: () => this.host.dirty?.() ?? false,
@@ -338,6 +350,8 @@ export class ViewerBackstage {
 	/** Opens a chosen file unless `mayOpen` finds newer changes that the user keeps. */
 	async #load(file: File, mayOpen?: () => Promise<boolean>): Promise<void> {
 		try {
+			const typed = mayOpen && this.host.commitText?.();
+			if (typed && !(await typed)) return;
 			if (mayOpen && !(await mayOpen())) return;
 			this.hide();
 			await this.host.load(file);
@@ -348,6 +362,8 @@ export class ViewerBackstage {
 	async #openCloud(file: CloudOpenedFile): Promise<void> {
 		if (this.#custom().commands.has('open') || !this.#announce('open')) return;
 		if (!this.host.openCloudFile) return;
+		const typed = this.host.commitText?.();
+		if (typed && !(await typed)) return;
 		if (this.host.dirty?.() && !(await this.#discard('open another drawing'))) return;
 		this.host
 			.openCloudFile(file)
@@ -438,7 +454,7 @@ export class ViewerBackstage {
 	}
 	async #legacyTextCopy(): Promise<void> {
 		const state = this.#state;
-		if (!state || state.loading || state.edit.busy || this.#saving || !this.host.exportLegacyCopy)
+		if (!state || state.loading || state.edit.busy || this.saving || !this.host.exportLegacyCopy)
 			return;
 		const target = this.#legacyTarget(state);
 		if (!target) return;
@@ -451,7 +467,7 @@ export class ViewerBackstage {
 			this.#state.selectedShapes === state.selectedShapes &&
 			this.#state.pageIndex === state.pageIndex &&
 			!this.#custom().commands.has('download');
-		this.#saving = true;
+		const save = this.#beginSave();
 		try {
 			const text = await promptDialog({
 				host: this.host.root,
@@ -488,7 +504,7 @@ export class ViewerBackstage {
 		} catch (error) {
 			this.#reportFileFailure(error);
 		} finally {
-			this.#saving = false;
+			this.#endSave(save);
 		}
 	}
 	/** Save: download the edited drawing as a copy (File > Save and the Quick Access Toolbar). */
@@ -500,7 +516,7 @@ export class ViewerBackstage {
 		// that removed Save (`save: false`) gets neither `file-command` nor `storage.save`.
 		if (
 			!this.#state?.edit.sourceAvailable ||
-			this.#saving ||
+			this.saving ||
 			this.#custom().commands.has('download')
 		)
 			return;
@@ -510,7 +526,7 @@ export class ViewerBackstage {
 		void this.#downloadCopy();
 	}
 	async #downloadCopy(): Promise<void> {
-		this.#saving = true;
+		const save = this.#beginSave();
 		try {
 			const source = this.host.sourceGeneration?.();
 			const revision = this.host.revision?.();
@@ -521,27 +537,39 @@ export class ViewerBackstage {
 				new Blob([new Uint8Array(result.bytes)], {
 					type: documentMimeType(`Drawing.${extension}`),
 				}),
-				`${this.#base()}-${result.dirty ? 'edited' : 'original'}-copy.${extension}`,
+				`${this.#base()}-${result.dirty || this.#savedEdits === source ? 'edited' : 'original'}-copy.${extension}`,
 			);
-			if (!result.keepOriginal && revision === this.host.revision?.()) this.host.downloaded?.();
+			if (!result.keepOriginal && revision === this.host.revision?.()) {
+				if (result.dirty) this.#savedEdits = source;
+				this.host.downloaded?.();
+			}
 			this.hide();
 			this.#say('Downloaded a copy of the drawing.');
 		} catch (error) {
 			this.#reportFileFailure(error);
 		} finally {
-			this.#saving = false;
+			this.#endSave(save);
 		}
 	}
-	/** True while a host save is pending. */
+	/** True while a save of the open drawing is pending; one of a drawing left meanwhile is not. */
 	get saving(): boolean {
-		return this.#saving;
+		return !!this.#pendingSave && this.#pendingSave.source === this.host.sourceGeneration?.();
+	}
+	#beginSave() {
+		return (this.#pendingSave = { source: this.host.sourceGeneration?.() });
+	}
+	/** False when another drawing's save began meanwhile, whose state must stay. */
+	#endSave(save: { source: number | undefined }): boolean {
+		if (this.#pendingSave !== save) return false;
+		this.#pendingSave = undefined;
+		return true;
 	}
 	async #saveToStorage(storage: DocumentStorage): Promise<void> {
-		this.#saving = true;
+		const save = this.#beginSave();
 		try {
 			const source = this.host.sourceGeneration?.();
 			const revision = this.host.revision?.();
-			const { bytes, keepOriginal } = await this.host.exportVsdx();
+			const { bytes, dirty, keepOriginal } = await this.host.exportVsdx();
 			if (source !== this.host.sourceGeneration?.()) return;
 			this.hide();
 			let last: DocumentSaveProgress | undefined;
@@ -561,6 +589,7 @@ export class ViewerBackstage {
 				keepOriginal,
 			);
 			if (source !== this.host.sourceGeneration?.() || keepOriginal || result.keepOriginal) return;
+			if (dirty) this.#savedEdits = source;
 			this.host.savedToStorage?.(result.fileName, revision);
 			// The host stored the drawing as it was when Save was chosen. Say so even when it was
 			// edited meanwhile: those edits keep it dirty, but the save itself succeeded.
@@ -568,8 +597,7 @@ export class ViewerBackstage {
 		} catch (error) {
 			this.#reportFileFailure(error);
 		} finally {
-			this.#saving = false;
-			this.host.saveProgress?.(undefined, false);
+			if (this.#endSave(save)) this.host.saveProgress?.(undefined, false);
 		}
 	}
 	#exportSvg(): void {
@@ -669,6 +697,8 @@ export class ViewerBackstage {
 	}
 	async #close(): Promise<void> {
 		if (!this.#state?.document) return;
+		const typed = this.host.commitText?.();
+		if (typed && !(await typed)) return;
 		if (this.host.dirty?.() && !(await this.#discard('close this drawing'))) return;
 		this.hide();
 		this.host.closeDocument();
@@ -704,7 +734,9 @@ export class ViewerBackstage {
 						: 'None'
 					: state.edit.dirty
 						? 'Edited copy (not saved)'
-						: 'Original',
+						: this.#savedEdits !== undefined && this.#savedEdits === this.host.sourceGeneration?.()
+							? 'Saved'
+							: 'Original',
 		);
 		const signatures = this.#root.querySelector<OfficeUiSignatureStatus>(
 			'[data-testid="signature-panel"]',

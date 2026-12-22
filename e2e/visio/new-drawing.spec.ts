@@ -68,9 +68,14 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		const downloaded = await downloading;
 		const exported = await parseVsdx(await readFile((await downloaded.path())!));
 		expect(exported.pages[0]!.shapes[0]!.text?.plainText).toBe('New source edit');
+		// The downloaded copy saved the drawing, so New does not ask.
+		await expect
+			.poll(() =>
+				viewer.evaluate((node) => (node as VisioViewerElement).controller.state.edit.dirty),
+			)
+			.toBe(false);
 		await viewer.locator('.viewport').focus();
 		await page.keyboard.press('Control+n');
-		await viewer.getByRole('button', { name: 'Discard', exact: true }).click();
 		await expect(viewer.locator('svg.paper [data-shape-id]')).toHaveCount(0);
 		await expect
 			.poll(() =>

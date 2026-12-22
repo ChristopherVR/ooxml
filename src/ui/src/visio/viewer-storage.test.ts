@@ -184,8 +184,8 @@ describe('<visio-viewer> host saves that fail or race edits', () => {
 		width: 1,
 		height: 1,
 	});
-	async function editable(storage: DocumentStorage) {
-		const { viewer, root } = await setup({ storage });
+	async function editable(storage?: DocumentStorage) {
+		const { viewer, root } = await setup(storage ? { storage } : {});
 		type Edit = (bytes: Uint8Array, commands: Parameters<typeof editVsdx>[1]) => Promise<unknown>;
 		vi.spyOn(viewer.controller as unknown as { editor: Edit }, 'editor').mockImplementation(
 			async (bytes, commands) => {
@@ -305,6 +305,108 @@ describe('<visio-viewer> host saves that fail or race edits', () => {
 			viewer.destroy();
 		},
 	);
+
+	/** Types into the rectangle without ending the edit; returns how to read its stored text. */
+	async function typing(viewer: Awaited<ReturnType<typeof editable>>['viewer'], root: ShadowRoot) {
+		const stored = () =>
+			viewer.controller.state.document!.pages[0]!.shapes.find((shape) => shape.id === '20');
+		viewer.controller.selectShape(stored()!);
+		viewer.element.focus();
+		root
+			.querySelector<HTMLElement>('.viewport')!
+			.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true }));
+		await vi.waitFor(() => expect(root.querySelector('#edit-text')).not.toBeNull());
+		root.querySelector<HTMLTextAreaElement>('#edit-text')!.value = 'Typed';
+		return () => stored()!.text.plainText;
+	}
+	const press = (root: ShadowRoot, action: string) =>
+		root.querySelector<HTMLButtonElement>(`[data-backstage-action="${action}"]`)!.click();
+	const downloads = () => {
+		vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:copy');
+		vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+		const names: string[] = [];
+		vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+			this: HTMLAnchorElement,
+		) {
+			names.push(this.download);
+		});
+		return names;
+	};
+
+	it('is saved by a downloaded copy, so New does not ask', async () => {
+		const names = downloads();
+		const { viewer, root } = await editable();
+		const drawing = viewer.element.document;
+		clickSave(root);
+		await vi.waitFor(() => expect(viewer.controller.state.edit.dirty).toBe(false));
+		expect(root.querySelector('[data-info="state"]')!.textContent).toBe('Saved');
+		clickSave(root);
+		await vi.waitFor(() =>
+			expect(names).toEqual(['Plan-edited-copy.vsdx', 'Plan-edited-copy.vsdx']),
+		);
+		press(root, 'new-blank');
+		expect(ask(root)).toBeNull();
+		await vi.waitFor(() => expect(viewer.element.document).not.toBe(drawing));
+		viewer.destroy();
+	});
+
+	it('stays unsaved when it is edited while the copy is being made', async () => {
+		const names = downloads();
+		const { viewer, root } = await editable();
+		const pending = deferred();
+		const save = viewer.element.saveDrawing.bind(viewer.element);
+		vi.spyOn(viewer.element, 'saveDrawing').mockImplementation(async () => {
+			const result = await save();
+			await pending.promise;
+			return result;
+		});
+		clickSave(root);
+		await viewer.applyEdits([rectangle('21')]);
+		pending.resolve();
+		await vi.waitFor(() => expect(names).toHaveLength(1));
+		expect(viewer.controller.state.edit.dirty).toBe(true);
+		viewer.destroy();
+	});
+
+	it('saves the next drawing while the save of a discarded one never ends', async () => {
+		const ends: (() => void)[] = [];
+		const save = vi.fn(
+			() => new Promise<undefined>((done) => void ends.push(() => done(undefined))),
+		);
+		const { viewer, root } = await editable({ save });
+		const drawing = viewer.element.document;
+		clickSave(root);
+		await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+		press(root, 'new-blank');
+		await answer(root, 'confirm');
+		await vi.waitFor(() => expect(viewer.element.document).not.toBe(drawing));
+		await viewer.applyEdits([{ ...rectangle('1'), pageId: '0' }]);
+		clickSave(root);
+		await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+		// The old save ends late: the new drawing stays unsaved, and its save stays the only one.
+		ends[0]!();
+		await new Promise((done) => setTimeout(done));
+		expect(viewer.controller.state.edit.dirty).toBe(true);
+		clickSave(root);
+		expect(save).toHaveBeenCalledTimes(2);
+		ends[1]!();
+		await vi.waitFor(() => expect(viewer.controller.state.edit.dirty).toBe(false));
+		viewer.destroy();
+	});
+
+	it.each(['new-blank', 'open'])('counts text still being typed before %s', async (action) => {
+		const open = vi.fn(async () => undefined);
+		const { viewer, root } = await editable({ save: async () => undefined, open });
+		clickSave(root);
+		await vi.waitFor(() => expect(viewer.controller.state.edit.dirty).toBe(false));
+		const text = await typing(viewer, root);
+		press(root, action);
+		await vi.waitFor(() => expect(ask(root)).not.toBeNull());
+		await answer(root, 'cancel');
+		expect(text()).toBe('Typed');
+		expect(open).not.toHaveBeenCalled();
+		viewer.destroy();
+	});
 
 	it('asks again about an edit made while the storage of the host is choosing', async () => {
 		const bytes = await createVsdxFixture();

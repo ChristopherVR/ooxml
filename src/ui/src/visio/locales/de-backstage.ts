@@ -90,6 +90,7 @@ export const deBackstage: Readonly<Record<string, string>> = {
 	'Preview (read-only)': 'Vorschau (nur lesbar)',
 	'Edited copy (not saved)': 'Bearbeitete Kopie (nicht gespeichert)',
 	Original: 'Original',
+	Saved: 'Gespeichert',
 	'{width} × {height} in': '{width} × {height} Zoll',
 	'{count} top-level': '{count} oberste Ebene',
 	'One part of this drawing is shown approximately or not at all:':

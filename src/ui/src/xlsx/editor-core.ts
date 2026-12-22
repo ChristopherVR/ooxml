@@ -485,6 +485,7 @@ export class EditorCore {
 		// Restoring the same A1 selection as the previous workbook is silent.
 		this.selectionSheet = this.shownSheet;
 		this.selectionAddress = selectionRef(this.selection.get());
+		if (sameFile) this.revision++;
 		this.dirty.set(sameFile);
 		this.notifyModel({ kind: 'load', keepScroll: sameFile });
 		this.webfonts.shown(workbook);

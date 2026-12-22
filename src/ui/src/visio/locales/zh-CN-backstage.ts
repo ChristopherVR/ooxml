@@ -86,6 +86,7 @@ export const zhCNBackstage: Readonly<Record<string, string>> = {
 	'Preview (read-only)': '预览（只读）',
 	'Edited copy (not saved)': '已编辑的副本（未保存）',
 	Original: '原始',
+	Saved: '已保存',
 	'{width} × {height} in': '{width} × {height} 英寸',
 	'{count} top-level': '{count} 个顶层形状',
 	'One part of this drawing is shown approximately or not at all:':

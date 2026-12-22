@@ -58,4 +58,4 @@ await viewer.load(opened.bytes);
 
 ## 从你自己的界面打开云端文件 {#open-a-cloud-file-from-your-own-ui}
 
-只有在已经打开文档之后，才能使用“文件 > 打开”。若要从起始页或你自己的选择器中打开文件，请从任一 `CloudFileProvider` 获取 `CloudOpenedFile`（共享的 `<office-ui-cloud-files>` 浏览器会在 `office-cloud-file-open` 中发出该对象），然后将其传给 `<visio-viewer>` 上的 `viewer.openCloudFile(file)`（每个绑定的句柄也都提供此方法）。其执行路径与“文件 > 打开 > OneDrive”相同：采用文件名称，`canEdit` 为 false 时只读，保存则路由到该文件自己的存储，直到加载另一份文档为止。
+只有在已经打开文档之后，才能使用“文件 > 打开”。若要从起始页或你自己的选择器中打开文件，请从任一 `CloudFileProvider` 获取 `CloudOpenedFile`（共享的 `<office-ui-cloud-files>` 浏览器会在 `office-cloud-file-open` 中发出该对象），然后将其传给 `<visio-viewer>` 上的 `viewer.openCloudFile(file)`（每个绑定的句柄也都提供此方法）。其执行路径与“文件 > 打开 > OneDrive”相同：采用文件名称，`canEdit` 为 false 时只读，保存则路由到该文件自己的存储，直到加载另一份文档为止。与“文件 > 打开”不同，此调用不会询问打开的绘图中未保存的更改，请在调用前自行询问。

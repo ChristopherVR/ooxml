@@ -140,6 +140,33 @@ describe('File > Open from a cloud place', () => {
 		expect(core.workbook).toBe(book);
 	});
 
+	it('asks about an assistant edit that lands after the first answer', async () => {
+		const { core } = shellFixture();
+		const { file } = await cloudFile();
+		let choose!: () => void;
+		const open = vi.fn(
+			() =>
+				new Promise<{ bytes: Uint8Array; fileName: string }>((done) => (choose = () => done(file))),
+		);
+		core.storage = { save: async () => undefined, open };
+		core.dirty.set(true);
+		const find = () => core.host.shadowRoot!.querySelector('office-ui-message-dialog');
+		const press = (button: 'cancel' | 'confirm') =>
+			find()!.shadowRoot!.querySelector<HTMLButtonElement>(`button.${button}`)!.click();
+		const opening = runFileCommand(core, 'open', undefined, { chrome: chrome() });
+		await vi.waitFor(() => expect(find()).not.toBeNull());
+		press('confirm');
+		await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+		// `replaceContent` shows the edited copy this way: the same file, changed.
+		const edited = createWorkbook();
+		core.setWorkbook(edited, { sameFile: true });
+		choose();
+		await vi.waitFor(() => expect(find()).not.toBeNull());
+		press('cancel');
+		await opening;
+		expect(core.workbook).toBe(edited);
+	});
+
 	it('saves the next workbook while the save of a closed one never ends', async () => {
 		const { core } = shellFixture();
 		const ends: (() => void)[] = [];
