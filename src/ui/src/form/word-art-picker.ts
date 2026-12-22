@@ -43,8 +43,9 @@ export function pickWordArt(
 	const body = doc.createElement('div');
 	body.className = 'office-word-art';
 	const lines = initial?.text.split('\n').length ?? 1;
+	// Told apart by what they have, not their class: the document can be another window's.
 	const input = doc.createElement(lines > 1 ? 'textarea' : 'input');
-	if (input instanceof HTMLTextAreaElement) input.rows = Math.min(lines, 6);
+	if ('rows' in input) input.rows = Math.min(lines, 6);
 	else input.type = 'text';
 	input.setAttribute('aria-label', labels.text);
 	input.value = initial?.text ?? labels.placeholder;
@@ -170,8 +171,8 @@ export function pickWordArt(
 			sync();
 			choices.querySelectorAll('button')[selected]?.focus();
 		});
-		input.addEventListener('keydown', (event) => {
-			if (!(event instanceof KeyboardEvent) || event.key !== 'Enter' || event.isComposing) return;
+		(input as HTMLElement).addEventListener('keydown', (event) => {
+			if (event.key !== 'Enter' || event.isComposing) return;
 			// Enter starts a line in the field of several.
 			if (lines === 1 || event.ctrlKey || event.metaKey) {
 				event.preventDefault();
