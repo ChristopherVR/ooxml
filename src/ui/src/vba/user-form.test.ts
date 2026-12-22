@@ -424,3 +424,12 @@ it('disables every kind of control with the form', async () => {
 	expect(at(6).tabIndex).toBe(-1);
 	expect(actions).toEqual([]);
 });
+
+it('leaves the focus alone when it is closed before its update runs', async () => {
+	const { element, at } = await mount([{ name: 'Entry', kind: 'TextBox' }]);
+	const focus = vi.spyOn(at(0), 'focus');
+	element.model = { ...element.model!, focus: { name: 'Entry', request: 1 } };
+	element.remove();
+	await element.updateComplete;
+	expect(focus).not.toHaveBeenCalled();
+});
