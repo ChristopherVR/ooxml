@@ -656,6 +656,16 @@ const configs: Options[] = [
 				},
 			},
 		],
+		// The comments that name the source file of each part say nothing to who reads the bundle,
+		// and with one for each of its 400 files they are 3 KiB of the download.
+		plugins: [
+			{
+				name: 'no-source-paths',
+				renderChunk: (code) => ({
+					code: code.replace(/^\/\/ [\w./@-]+\.(?:ts|js|mjs|json)\n/gm, ''),
+				}),
+			},
+		],
 		esbuildOptions(options) {
 			options.minifySyntax = true;
 		},
