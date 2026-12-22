@@ -1,5 +1,6 @@
 // The adjustment handles of a selected WordArt's transform on the sheet. Loaded with the first
 // one selected; a drag or key press is one undoable edit.
+import { objectsLocked } from './drawing-keys';
 import type { GridView } from './grid-view';
 
 type Handles = typeof import('../../form/word-art-handles');
@@ -18,7 +19,8 @@ export function syncWordArtHandles(
 	const drawing = view.sheet()?.drawings[index];
 	const shape = drawing?.kind === 'unsupported' ? drawing.shape : undefined;
 	const { wordArt, text } = shape ?? {};
-	const editable = selected && wordArt?.warp && text && !shape?.rotation && !view.ctx.readOnly();
+	const editable =
+		selected && wordArt?.warp && text && !shape?.rotation && !objectsLocked(view.ctx);
 	if (!editable) {
 		shown?.remove();
 		return;
@@ -41,7 +43,7 @@ export function syncWordArtHandles(
 		onCommit: (warp) => {
 			const session = view.ctx.session();
 			// The sheet may have changed under a long drag: only the drawing it started on is edited.
-			if (!session || view.ctx.readOnly() || view.sheet()?.drawings[index] !== drawing) return;
+			if (!session || objectsLocked(view.ctx) || view.sheet()?.drawings[index] !== drawing) return;
 			session.editWordArt(sheet, index, { text: text.text, style: { ...wordArt, warp } });
 		},
 	});

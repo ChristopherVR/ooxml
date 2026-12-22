@@ -1,7 +1,11 @@
 // Keyboard for a selected picture or chart (the grid's focus sink receives the keys): Delete,
 // Escape and arrow-key nudging.
-import type { EditorContext } from 'ooxml-core/xlsx/ui';
+import { sheetLocked, type EditorContext } from 'ooxml-core/xlsx/ui';
 import type { DrawingLayer } from './drawings';
+
+/** Whether the drawings of the shown sheet may not be changed: read-only, or a protected sheet. */
+export const objectsLocked = (ctx: EditorContext): boolean =>
+	ctx.readOnly() || sheetLocked(ctx, 'objects');
 
 const NUDGE: Record<string, [number, number]> = {
 	ArrowUp: [0, -1],
@@ -28,7 +32,7 @@ export function drawingKeyDown(
 	};
 	if (event.key === 'Delete' || event.key === 'Backspace') {
 		const session = ctx.session();
-		if (session && !ctx.readOnly()) {
+		if (session && !objectsLocked(ctx)) {
 			ctx.selection.set({ drawing: undefined });
 			session.deleteDrawing(selection.sheet, selection.drawing);
 		}

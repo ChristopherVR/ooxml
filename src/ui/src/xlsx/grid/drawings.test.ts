@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createEditSession, createWorkbook } from 'ooxml-core/xlsx';
 import { createTestContext } from './test-context';
 import { GridView } from './grid-view';
+import { drawingKeyDown } from './drawing-keys';
 import { DrawingLayer } from './drawings';
 import { loadChartPainter } from './chart-painter';
 
@@ -40,6 +41,45 @@ it.each(['pointercancel', 'lostpointercapture', 'Escape'])(
 		view.destroy();
 	},
 );
+
+it('does not move, nudge or delete a drawing on a protected sheet', () => {
+	const wb = createWorkbook();
+	const anchor = {
+		from: { row: 0, col: 0, rowOffset: 0, colOffset: 0 },
+		ext: { cx: 952500, cy: 476250 },
+	};
+	const [sheet] = wb.sheets;
+	sheet!.drawings.push({ kind: 'unsupported', anchor, description: 'test shape' });
+	sheet!.protection = { sheet: true };
+	const ctx = createTestContext(wb);
+	const container = document.createElement('div');
+	ctx.root.append(container);
+	const view = new GridView(ctx, container);
+	const layer = new DrawingLayer(view);
+	layer.render();
+	const node = container.querySelector<HTMLElement>('.xg-obj')!;
+	const drag = () => {
+		for (const [type, x] of [
+			['pointerdown', 20],
+			['pointermove', 60],
+			['pointerup', 60],
+		] as const)
+			node.dispatchEvent(
+				new PointerEvent(type, { pointerId: 1, button: 0, clientX: x, clientY: 20, bubbles: true }),
+			);
+	};
+	drag();
+	layer.render();
+	layer.nudge(4, 0);
+	drawingKeyDown(ctx, layer, new KeyboardEvent('keydown', { key: 'Delete' }));
+	expect(ctx.workbook()!.sheets[0]!.drawings).toHaveLength(1);
+	expect(ctx.workbook()!.sheets[0]!.drawings[0]!.anchor).toEqual(anchor);
+	sheet!.protection.allow = ['objects'];
+	drag();
+	expect(ctx.workbook()!.sheets[0]!.drawings[0]!.anchor).not.toEqual(anchor);
+	layer.destroy();
+	view.destroy();
+});
 
 it('uses source crop geometry when painting an Excel picture', () => {
 	const wb = createWorkbook();

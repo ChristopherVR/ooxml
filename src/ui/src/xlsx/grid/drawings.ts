@@ -2,6 +2,7 @@ import { needsPicturePixels } from '../../picture-pixels';
 import { parseSvgPreview } from '../../ribbon/safe-svg';
 import { drawingHidden } from 'ooxml-core/xlsx/ui';
 import { selectedDrawings, selectDrawing } from '../drawing-selection';
+import { objectsLocked } from './drawing-keys';
 import { syncWordArtHandles } from './word-art-handles';
 import { imageContentType, inspectRasterImage } from 'ooxml-core/drawingml';
 import { pictureUrl } from 'ooxml-core/opc';
@@ -704,7 +705,7 @@ export class DrawingLayer {
 		});
 		view.ctx.grid()?.focus();
 		const session = view.ctx.session();
-		if (view.ctx.readOnly() || !session) return;
+		if (objectsLocked(view.ctx) || !session) return;
 		const grip = (event.target as Element).closest<HTMLElement>('[data-grip]')?.dataset.grip as
 			| ResizeHandleId
 			| undefined;
@@ -894,7 +895,7 @@ export class DrawingLayer {
 		const drawing = index === undefined ? undefined : sheet?.drawings[index];
 		const session = view.ctx.session();
 		if (index === undefined || !sheet || !drawing) return false;
-		if (!session || view.ctx.readOnly()) return true;
+		if (!session || objectsLocked(view.ctx)) return true;
 		const box = anchorToPixelBox(sheet, drawing.anchor, view.metrics);
 		const next = { ...box, x: Math.max(0, box.x + dx), y: Math.max(0, box.y + dy) };
 		session.setDrawingAnchor(
