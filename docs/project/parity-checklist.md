@@ -4042,34 +4042,35 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `src/core/pptx/converter/svg-text-warp.test.ts` and Chromium renders of all presets and the
       CLI export of `text-warp-fidelity.pptx`.
 - [x] **P1** Headless SVG export of a deck (`pptx/converter/deck-svg.ts`: the CLI `export-svg` and
-      the `export_to_svg` and `export_slide_svg` tools) uses the deck's table styles, theme font
-      and fields, and shares the PDF export's chart painter, text layout and table style resolver.
-      It draws equations, picture fills and borders, line ends, custom dashes, cell gradients,
+      the `export_to_svg` and `export_slide_svg` tools) uses the deck's table styles, theme font and
+      fields, and shares the PDF export's chart painter, text layout and table style resolver. It
+      draws equations, picture fills and borders, line ends, custom dashes, cell gradients,
       patterns, pictures and diagonals, highlights, superscripts and right-to-left lines with their
-      bullets, settles each shared table edge once, lets rows grow for their text, and wraps
-      East Asian text. What it knows it leaves out is returned as warnings. Covered by
-      `deck-svg.test.ts`, `deck-svg-review.test.ts`, `svg-table-edges.test.ts`, the security corpus (`pptx-svg-deck.ts`) and Chromium renders of the
-      repository's decks before and after; not compared with PowerPoint's own SVG export.
+      bullets, settles each shared table edge once, lets rows grow for their text, and wraps East
+      Asian text. What it knows it leaves out is returned as warnings. Covered by
+      `deck-svg.test.ts`, `deck-svg-review.test.ts`, `svg-table-edges.test.ts`, the security corpus
+      (`pptx-svg-deck.ts`) and Chromium renders of the repository's decks before and after; not
+      compared with PowerPoint's own SVG export.
 - [ ] **P1** Headless SVG export still leaves open: exact WordArt outlines (envelope glyphs are
       transformed text slices) and shaping across glyphs in them, glow, soft edges, reflections,
       inner and text shadows, 3-D, compound lines, text columns, stacked and East Asian vertical
-      text, picture bullets, phonetic guides, pattern text fills, scaled and skewed shadows, shadows of
-      connectors, table rows that grow for sideways text, and EMF, WMF and TIFF pictures. An
-      export has size limits but no time limit. The editors' own SVG file export and vector
-      print call `SvgExporter.exportSlide` without the deck's context, so they miss the line above, and a file they save still names
-      the `blob:` addresses of its pictures, which only work in that browser session.
-      Equations are drawn in SVG only: the headless PDF writes their stand-in text. The editor
-      keeps its own copies of the table style borders and line end sizes, and turns the text of a
-      flipped shape about the space between its insets; PowerPoint's PDF of `flipped-text.pptx`
-      keeps the left inset on the left, as the SVG and PDF exports do.
-      Stretched slide picture
-      backgrounds honour `a:srcRect` and signed destination `a:fillRect` bounds in SVG, including an
-      explicit full-slide stretch with no insets or crop. Transparency is preserved. The CLI embeds
-      package-local background bytes. Tiled PNG, JPEG, GIF and supported Windows BMP slide
-      backgrounds repeat with authored scale, alignment, offsets, flips and source crop at 96 dpi.
-      Other image formats retain the fallback. The CLI tests cover BMP scaling, offsets and
-      truncated input. PowerPoint 16 PNG and headless Chromium SVG rasterizations matched solid
-      interior probes on scaled, offset, mirrored PNG test slides, with and without a source crop.
+      text, picture bullets, phonetic guides, pattern text fills, scaled and skewed shadows, shadows
+      of connectors, table rows that grow for sideways text, and EMF, WMF and TIFF pictures. An
+      export has size limits but no time limit. The editors' own SVG file export and vector print
+      call `SvgExporter.exportSlide` without the deck's context, so they miss the line above, and a
+      file they save still names the `blob:` addresses of its pictures, which only work in that
+      browser session. Equations are drawn in SVG only: the headless PDF writes their stand-in text.
+      The editor keeps its own copies of the table style borders and line end sizes, and turns the
+      text of a flipped shape about the space between its insets; PowerPoint's PDF of
+      `flipped-text.pptx` keeps the left inset on the left, as the SVG and PDF exports do. Stretched
+      slide picture backgrounds honour `a:srcRect` and signed destination `a:fillRect` bounds in
+      SVG, including an explicit full-slide stretch with no insets or crop. Transparency is
+      preserved. The CLI embeds package-local background bytes. Tiled PNG, JPEG, GIF and supported
+      Windows BMP slide backgrounds repeat with authored scale, alignment, offsets, flips and source
+      crop at 96 dpi. Other image formats retain the fallback. The CLI tests cover BMP scaling,
+      offsets and truncated input. PowerPoint 16 PNG and headless Chromium SVG rasterizations
+      matched solid interior probes on scaled, offset, mirrored PNG test slides, with and without a
+      source crop.
 - [ ] **P2** Automation is element-level MCP tools only: no Office.js-shaped object model
       (`RequestContext`/`load`/`sync`, text ranges, table borders and margins, adjustments, custom
       XML) for add-in style scripts.
