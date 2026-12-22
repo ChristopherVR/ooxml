@@ -20,9 +20,13 @@ const FIXTURES = fileURLToPath(
 	new URL('../../../../core/pptx/__tests__/fixtures/', import.meta.url),
 );
 
+// `seriesIdx` names the series of a mark for picking (8aa56d09a9); it draws nothing.
 const hash = (value: unknown): string =>
 	createHash('sha1')
-		.update(JSON.stringify(value) ?? 'undefined')
+		.update(
+			JSON.stringify(value, (key, item: unknown) => (key === 'seriesIdx' ? undefined : item)) ??
+				'undefined',
+		)
 		.digest('hex')
 		.slice(0, 16);
 
