@@ -85,6 +85,10 @@ export function syncParts(ctx: WriteContext, snapshot: DrawingSnapshot): number 
 		if (!snapshot.parts.has(path)) {
 			shared.parts.delete(path);
 			keys.partPrints.delete(path);
+			if (isCommentsPart(path)) {
+				for (const key of [...shared.comments.keys()]) shared.comments.delete(key);
+				keys.comments = undefined;
+			}
 			removed++;
 		}
 	return removed;

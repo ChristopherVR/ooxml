@@ -137,6 +137,19 @@ describe('comments in a shared drawing', () => {
 		await both(['start', 'new', 'released', 'after']);
 	});
 
+	it('starts afresh after the comments part has gone', async () => {
+		const { room, a, b } = await open();
+		const plain = await drawing();
+		await room.edit(a, [note('Ada', 'gone')]);
+		await room.settle();
+		await room.edit(a, { bytes: async () => plain });
+		await room.settle();
+		await both([]);
+		await room.edit(b, [note('Bo', 'fresh')]);
+		await room.settle();
+		await both(['fresh']);
+	});
+
 	it('leaves out an entry that is not one comment', async () => {
 		const { room, a } = await open();
 		await room.edit(a, [note('Ada', 'good')]);

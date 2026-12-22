@@ -4,7 +4,7 @@
 // entries were written with. While that part is the room's, the entries say which comments there
 // are, so nobody's write or undo takes another person's comment away. When an earlier release has
 // written the part since, its comments count, and entries it does not have are added: a comment
-// may then come back, but no entry is lost. A comment whose shape is gone stays in the room unseen,
+// then comes back, but no entry is lost. A comment whose shape is gone stays in the room unseen,
 // and shows again when the deletion is undone.
 //
 // This code is fetched when a drawing has comments (connector-repair.ts). A peer without it writes
@@ -54,14 +54,19 @@ const nameOf = (author: string): string => setAttr(author, 'ID', '');
 function commentsOf(xml: string, find: Find): Map<string, Comment> {
 	const authors = new Map(entriesOf(xml, 'AuthorList').map((a) => [attrOf(openOf(a), 'ID'), a]));
 	const comments = new Map<string, Comment>();
+	const counts = new Map<string, number>();
 	for (const x of entriesOf(xml, 'CommentList').slice(0, MAX_COMMENTS)) {
 		const tag = openOf(x);
 		const a = authors.get(attrOf(tag, 'AuthorID')) ?? '';
 		const by = openOf(a);
 		const name = [attrOf(tag, 'Date'), attrOf(by, 'Name'), attrOf(by, 'Initials')].join('|');
-		let key = name;
-		for (let n = 2; comments.has(key); n++) key = `${name}|${n}`;
-		comments.set(key, { x, a, ...find(attrOf(tag, 'PageID') ?? '', attrOf(tag, 'ShapeID')) });
+		const count = (counts.get(name) ?? 0) + 1;
+		counts.set(name, count);
+		comments.set(count === 1 ? name : `${name}|${count}`, {
+			x,
+			a,
+			...find(attrOf(tag, 'PageID') ?? '', attrOf(tag, 'ShapeID')),
+		});
 	}
 	return comments;
 }

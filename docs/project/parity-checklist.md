@@ -5114,7 +5114,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       In a shared session comments merge one by one (`collab/comments.ts`, written 2026-12-22,
       tests not run yet); one made on a shape while someone deletes it shows again when the
       deletion is undone. The data links are one part, and the last person to write it wins. With
-      an earlier release in the room, a comment that release deletes can come back, and one it
+      an earlier release in the room, a comment that release deletes comes back, and one it
       adds at the very moment of another change can be lost.
       Open: merging data links per row in a room; deleting a group in one transaction with other kinds of edits is refused, and so is
       ungrouping a turned group that holds stencil shapes or connectors with bends, whose result
