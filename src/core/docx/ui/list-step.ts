@@ -86,6 +86,10 @@ export const entriesByKey = (lists: Lists): Map<string, Entry> =>
 const textsOf = (lists: Lists): Map<string, string> =>
 	new Map([...entriesByKey(lists)].map(([key, entry]) => [key, JSON.stringify(entry)]));
 
+/** The part that a section's header or footer names. */
+const partNameOf = (slot: Entry): unknown =>
+	(slot as Entry & { part?: { partName?: unknown } }).part?.partName;
+
 /**
  * Adds to `lists` the texts that its headers and footers name and it lacks, from the first of
  * `sources` that has them: one person can take a header from its last section while another gives
@@ -93,11 +97,7 @@ const textsOf = (lists: Lists): Map<string, string> =>
  */
 function addNamedTexts(lists: Lists, sources: readonly Lists[]): void {
 	const held = new Set(lists.content?.map(({ id }) => id));
-	const named = new Set(
-		[...(lists.headers ?? []), ...(lists.footers ?? [])].map(
-			(slot) => (slot as Entry & { part?: { partName?: unknown } }).part?.partName,
-		),
-	);
+	const named = new Set([...(lists.headers ?? []), ...(lists.footers ?? [])].map(partNameOf));
 	for (const { content = [] } of sources)
 		for (const text of content)
 			if (named.has(text.id) && !held.has(text.id)) {
@@ -106,12 +106,29 @@ function addNamedTexts(lists: Lists, sources: readonly Lists[]): void {
 			}
 }
 
+/**
+ * The headers and footers of `lists` whose text is among the `changed` entries. Writing in a header
+ * is about the sections that show it too: a header that somebody else removes meanwhile stays, with
+ * the text written in it.
+ */
+function slotsShowing(lists: Lists, changed: ReadonlySet<string>): string[] {
+	return ['headers', 'footers'].flatMap((name) =>
+		(lists[name] ?? [])
+			.filter((slot) => changed.has(`content:${partNameOf(slot)}`))
+			.map(({ id }) => `${name}:${id}`),
+	);
+}
+
+/** The entries that differ between two texts, and those the change is about with them. */
 export function changedEntries(attr: string, from: unknown, to: unknown): ReadonlySet<string> {
 	const { read } = codecOf(attr);
-	const [before, after] = [textsOf(read(from) ?? {}), textsOf(read(to) ?? {})];
-	return new Set(
+	const [lists, target] = [read(from) ?? {}, read(to) ?? {}];
+	const [before, after] = [textsOf(lists), textsOf(target)];
+	const changed = new Set(
 		[...before.keys(), ...after.keys()].filter((key) => before.get(key) !== after.get(key)),
 	);
+	for (const key of slotsShowing(target, changed)) changed.add(key);
+	return changed;
 }
 
 /**

@@ -191,8 +191,12 @@ export function pageCorrections(attrs: Record<string, unknown>): Record<string, 
 	return wrong;
 }
 
-/** The page setup of a document that has none written down, so that people can change it together. */
-export function usualLayout(doc: Node): string {
+/**
+ * The page setup of a document that has none written down, so that people can change it together.
+ * Undefined where the editor's document does not say how large its page and margins are.
+ */
+export function usualLayout(doc: Node): string | undefined {
+	if (Object.keys(PAGE).some((name) => !Number.isFinite(doc.attrs[name]))) return undefined;
 	const page = Object.fromEntries(
 		[
 			['width', 'pageWidth'],

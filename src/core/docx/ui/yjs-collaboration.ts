@@ -130,8 +130,8 @@ export class WordYjsCollaboration {
 				}
 				for (const [key, value] of Object.entries(initial.attrs))
 					if (!LOCAL_DOCUMENT_ATTRIBUTES.has(key)) this.attributes.set(key, value);
-				if (!initial.attrs.sections && typeof initial.attrs.pageWidth === 'number')
-					this.attributes.set('sections', usualLayout(initial));
+				const layout = initial.attrs.sections ? undefined : usualLayout(initial);
+				if (layout) this.attributes.set('sections', layout);
 				prosemirrorToYXmlFragment(independentCommentAnchors(initial), this.fragment);
 				seedEmptyParagraphText(this.fragment);
 				if (format === 'word-yjs-v3') {

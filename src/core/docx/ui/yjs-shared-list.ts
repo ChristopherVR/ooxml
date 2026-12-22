@@ -167,7 +167,10 @@ export class SharedList {
 			// The text of a header stays on record: someone else may give the header to a section meanwhile.
 			for (const key of before.keys())
 				if (!after.has(key) && listNameOf(key) !== 'content') this.records.delete(key);
-			this.writeAttribute(next);
+			// Without whatever is no entry: a room where nobody edited one shows the attribute as it is.
+			const { read, write } = codecOf(this.attribute);
+			const lists = this.notes ? undefined : read(next);
+			this.writeAttribute(lists ? write(lists) : next);
 		});
 	}
 
