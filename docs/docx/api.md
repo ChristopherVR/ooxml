@@ -290,6 +290,10 @@ its own storage and is read-only when the provider says it cannot be edited; see
   `'saveAs'`. Once it resolves the document is marked saved; if it resolves with `{ fileName }`
   the title bar takes that name. A rejection is reported as `document-error` and the document
   stays dirty.
+- What `save` answers decides where the next Save goes. Reject when the user cancels. Resolve with
+  `{ keepOriginal: true }` when you stored a separate copy: the open document stays what it was. Any
+  other success means that the document now is the file you stored, under the returned `fileName` or
+  else the name you were given, and a later `'save'` means that file.
 - File > Open calls `storage.open()` when the storage has one and opens the `{ bytes, fileName }`
   it resolves with (`undefined` means the user canceled). Without `open` the file picker is used.
 - A document started with File > New has no file yet. Its first save arrives with `reason: 'saveAs'`,

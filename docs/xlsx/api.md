@@ -151,6 +151,10 @@ editor.addEventListener('file-command', (event) => {
   `.xls` and `.csv` sources are saved as `.xlsx`, as a download is. Once it resolves the workbook
   is marked clean; if it resolves with `{ fileName }` the title bar takes that name. A rejection is
   reported as `workbook-error` and the workbook stays dirty.
+- What `save` answers decides where the next Save goes. Reject when the user cancels. Resolve with
+  `{ keepOriginal: true }` when you stored a separate copy: the open workbook stays what it was. Any
+  other success means that the workbook now is the file you stored, under the returned `fileName` or
+  else the name you were given, and a later `'save'` means that file.
 - File > Open calls `storage.open()` when the storage has one and opens the `{ bytes, fileName }`
   it resolves with (`undefined` means the user canceled). Without `open` the file picker is used.
 - A workbook started with File > New has no file yet. Its first save arrives with `reason: 'saveAs'`,

@@ -18,6 +18,12 @@ export function avatar(p, large = false) {
 	return `<span class="avatar${large ? ' avatar-large' : ''}" aria-hidden="true"${photo ? '' : ` data-initials="${escape(initials(p.name))}"`}>${photo ? `<img src="${photo}" alt="" />` : ''}</span>`;
 }
 
+/** Why the open documents could not be saved before `action`, and what helps. */
+export const unsavedFeedback = (error, action) =>
+	error?.incomplete
+		? `${error.incomplete} did not finish loading, so it cannot be saved. Close that presentation, then try again.`
+		: `Could not save your open documents before ${action}. Save them and try again.`;
+
 /** Opens a form of `profile-forms.js`, unless another dialog opened while it loaded. */
 const showForm = (show) =>
 	task(async () => {
@@ -45,7 +51,7 @@ export function mountProfile({ beforeSwitch, changed }) {
 			if (!savesFinished && error?.name === 'AbortError') return;
 			feedback.textContent = savesFinished
 				? 'Could not switch workspaces on this device. Try again.'
-				: 'Could not save your open documents before switching workspaces. Save them and try again.';
+				: unsavedFeedback(error, 'switching workspaces');
 			feedback.hidden = false;
 			return;
 		}

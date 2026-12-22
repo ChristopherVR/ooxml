@@ -278,6 +278,10 @@ const storage: DocumentStorage = {
 - **Save.** File > Save, Save As and Ctrl+S call `storage.save(bytes, { fileName, mimeType, reason })`
   instead of downloading, with `reason` `'save'` or `'saveAs'`. When it resolves the document is
   marked saved, and a returned `{ fileName }` renames it.
+- **What `save` answers** decides where the next Save goes. Reject when the user cancels. Resolve with
+  `{ keepOriginal: true }` when you stored a separate copy: the open document stays what it was. Any
+  other success means that the document now is the file you stored, under the returned `fileName` or
+  else the name you were given, and a later `'save'` means that file.
 - **New.** A document started with File > New has no file yet: its first save has `reason: 'saveAs'`,
   so a host never writes it over the file that was open before. New leaves a shared room.
 - **Open.** File > Open calls `storage.open()` when it exists; without it the browser file picker is

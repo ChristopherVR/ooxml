@@ -212,17 +212,83 @@ describe('cloud document', () => {
 			const { storage, view, key } = await save({ fileName: ' New deck.pptx ' });
 			expect(view()).toMatchObject({ fileName: 'New deck.pptx', filePath: key, documentKey: key });
 			expect(view().newDocument).toBeUndefined();
-			expect(view().storage).toBe(storage);
+			await view().storage!.save(new Uint8Array([2]), { ...meta, fileName: 'New deck.pptx' });
+			expect(storage.save).toHaveBeenLastCalledWith(
+				new Uint8Array([2]),
+				expect.objectContaining({ fileName: 'New deck.pptx', reason: 'save' }),
+			);
 		});
 
-		it.each([undefined, {}, { fileName: 'Copy.pptx', keepOriginal: true }])(
-			'still has no file when the storage reported %j',
+		it.each([undefined, {}, { fileName: ' ' }])(
+			'is the file it was saved as when the storage reported %j',
 			async (result) => {
-				const { view } = await save(result);
-				expect(view().newDocument).toBeDefined();
-				expect(view().fileName).toBeUndefined();
+				const { storage, view } = await save(result);
+				expect(view().newDocument).toBeUndefined();
+				expect(view().fileName).toBe('presentation.pptx');
+				await view().storage!.save(new Uint8Array([2]), meta);
+				expect(storage.save).toHaveBeenLastCalledWith(
+					new Uint8Array([2]),
+					expect.objectContaining({ reason: 'save' }),
+				);
 			},
 		);
+
+		it('still has no file when the storage kept the original', async () => {
+			const { view } = await save({ fileName: 'Copy.pptx', keepOriginal: true });
+			expect(view().newDocument).toBeDefined();
+			expect(view().fileName).toBeUndefined();
+		});
+
+		it('still has no file after a separate copy or a rejected save', async () => {
+			const rejected = new Error('canceled');
+			const storage = {
+				save: vi.fn(async () => undefined as void).mockRejectedValueOnce(rejected),
+			};
+			const keyedHost = { ...host, storage };
+			const controller = createCloudDocumentController();
+			controller.startNew(keyedHost);
+			const view = () =>
+				resolveCloudDocumentView(null, keyedHost, controller.getSnapshot().created);
+			await expect(view().storage!.save(new Uint8Array([1]), meta)).rejects.toBe(rejected);
+			expect(view().newDocument).toBeDefined();
+			await view().storage!.save(new Uint8Array([1]), { ...meta, keepOriginal: true });
+			expect(view().newDocument).toBeDefined();
+		});
+
+		it('takes the name of a later Save As, and keeps its storage between them', async () => {
+			const { storage, view } = await save({ fileName: 'First.pptx' });
+			const named = view().storage!;
+			storage.save.mockResolvedValue({ fileName: 'Second.pptx' });
+			await named.save(new Uint8Array([2]), { ...meta, reason: 'saveAs' });
+			expect(view().fileName).toBe('Second.pptx');
+			expect(view().storage).toBe(named);
+			storage.save.mockResolvedValue({ fileName: 'Copy.pptx', keepOriginal: true });
+			await named.save(new Uint8Array([3]), { ...meta, reason: 'saveAs' });
+			expect(view().fileName).toBe('Second.pptx');
+			storage.save.mockResolvedValue(undefined);
+			await named.save(new Uint8Array([4]), { ...meta, fileName: 'Third.ppsx', reason: 'saveAs' });
+			expect(view().fileName).toBe('Third.ppsx');
+		});
+
+		it('calls the other methods on the storage itself', async () => {
+			class PrivateStorage {
+				#open = { bytes: new Uint8Array([7]), fileName: 'Seven.pptx' };
+				async save(): Promise<void> {}
+				async open() {
+					return this.#open;
+				}
+			}
+			const keyedHost = { ...host, storage: new PrivateStorage() };
+			const controller = createCloudDocumentController();
+			controller.startNew(keyedHost);
+			const { storage } = resolveCloudDocumentView(
+				null,
+				keyedHost,
+				controller.getSnapshot().created,
+			);
+			expect((await storage!.open!())?.fileName).toBe('Seven.pptx');
+			expect(storage!.readRecovery).toBeUndefined();
+		});
 
 		it('hands over to a host that follows with that name, for good', async () => {
 			const { keyedHost, view } = await save({ fileName: 'New deck.pptx' });

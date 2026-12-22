@@ -3647,7 +3647,6 @@ export class PowerPointViewerComponent
 				host: this.viewerRoot()?.nativeElement,
 			}),
 			onOpenError: (message) => this.error.emit(message),
-			isNewDocument: () => this.documentView().newDocument !== undefined,
 			discardRecovery: () => {
 				const filePath = this.filePath();
 				if (filePath && this.viewerOpts.shouldDiscardAutosaveOnSave()) {

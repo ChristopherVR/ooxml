@@ -163,6 +163,7 @@ let applyShell = () => {};
 let renderDocumentBar = () => {};
 let lastTabsHtml = '';
 let lastSelectedTabId = '';
+const incompleteState = 'Not saved: closing or reloading loses these edits';
 function renderTabs() {
 	if (document.body.dataset.view !== view) document.body.dataset.view = view;
 	$('tabs').hidden = !teamsTabOpen && !chatTabOpen && !sessions.sessions.size;
@@ -185,7 +186,7 @@ function renderTabs() {
 		[...sessions.sessions.values()]
 			.map(
 				(s) =>
-					`<span class="file-tab" draggable="true" data-tab="${s.doc.id}" title="Drag to reorder, or onto a chat to attach it"><button role="tab" id="tab-${s.doc.id}" aria-selected="false" aria-haspopup="menu" data-open="${s.doc.id}">${badge(s.doc.kind)}<span class="tab-name">${escape(s.doc.name)}</span>${sessions.isDirty(s.doc.id) ? ' •' : ''}</button><button data-close="${s.doc.id}" aria-label="Close ${escape(s.doc.name)}">×</button></span>`,
+					`<span class="file-tab" draggable="true" data-tab="${s.doc.id}" title="${s.incomplete ? incompleteState : 'Drag to reorder, or onto a chat to attach it'}"><button role="tab" id="tab-${s.doc.id}" aria-selected="false" aria-haspopup="menu" data-open="${s.doc.id}">${badge(s.doc.kind)}<span class="tab-name">${escape(s.doc.name)}</span>${sessions.isDirty(s.doc.id) ? ' •' : ''}</button><button data-close="${s.doc.id}" aria-label="Close ${escape(s.doc.name)}">×</button></span>`,
 			)
 			.join('');
 	let focusedTabId;
@@ -222,7 +223,9 @@ function renderTabs() {
 	$('save').disabled = !activeSession || activeSession.cloudReadOnly;
 	$('save-state').textContent = activeSession?.cloudReadOnly
 		? `${cloudProviderLabel(activeDoc)}: read-only`
-		: cloudSaveLabel(activeDoc, active && sessions.isEdited(active));
+		: activeSession?.incomplete
+			? incompleteState
+			: cloudSaveLabel(activeDoc, active && sessions.isEdited(active));
 	$('share').textContent = activeDoc?.cloud
 		? `Share in ${cloudProviderLabel(activeDoc)}`
 		: 'Share in Teams';
@@ -837,9 +840,12 @@ $('home-ask').onsubmit = (event) => {
 	});
 };
 window.addEventListener('beforeunload', (event) => {
-	// Settings > General > "Warn me before leaving with unsaved changes".
-	if (!settings().confirmClose) return;
-	if ([...sessions.sessions.keys()].some((id) => sessions.isDirty(id))) {
+	// Settings > General > "Warn me before leaving with unsaved changes". A presentation that did not
+	// finish loading always asks: its edits are in no saved file.
+	const { confirmClose } = settings();
+	if (
+		[...sessions.sessions].some(([id, s]) => s.incomplete || (confirmClose && sessions.isDirty(id)))
+	) {
 		event.preventDefault();
 		event.returnValue = '';
 	}

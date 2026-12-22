@@ -177,6 +177,9 @@ The rail's open state is the toolbar's sidebar toggle: collapsing either hides t
 `onOpenLayoutGallery({ slideIndex, x, y })`, since these building blocks do not render the Layout
 gallery. `SlidesPane` needs the full `styles.css`, not `canvas.css`.
 
+Pass `onNewFile(templateId)` to open File > New yourself, as on `PowerPointViewer`. Without it New
+starts the presentation in these blocks; in a shared session it only shows a dialog that says why not.
+
 ### Single slide thumbnail
 
 `SlideThumbnail` (exported, with its `SlideThumbnailProps` type, from the package root) draws one

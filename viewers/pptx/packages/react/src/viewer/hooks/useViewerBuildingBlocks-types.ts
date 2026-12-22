@@ -98,6 +98,11 @@ export interface UseViewerBuildingBlocksInput
 	onZoomChange?: (zoom: number) => void;
 	onSelectionChange?: (ids: string[]) => void;
 	onSlideCountChange?: (count: number) => void;
+	/**
+	 * As `PowerPointViewer`'s `onNewFile`: File > New calls it with the id of the picked template
+	 * instead of starting the presentation here.
+	 */
+	onNewFile?: (templateId: string) => void;
 	/** Fired by the toolbar's "Settings" button; the host owns rendering that dialog. */
 	onOpenSettings?: () => void;
 	/** Fired by the toolbar's "Header & Footer" button; the host owns rendering that panel. */

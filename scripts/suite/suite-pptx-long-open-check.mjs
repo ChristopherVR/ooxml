@@ -81,8 +81,32 @@ try {
 	await expect(page.locator('#workspace-errors')).toContainText('did not finish loading');
 	await expect(tab('damaged.pptx')).toContainText('•');
 
-	const close = page.getByRole('button', { name: 'Close damaged.pptx' });
+	// The bar says what a reload costs, and leaving asks even when Settings turned the question off.
+	await expect(page.locator('#save-state')).toHaveText(/closing or reloading loses these edits/);
+	const asksBeforeLeaving = await page.evaluate(() => {
+		const key = 'ooxml-suite-settings';
+		const newValue = JSON.stringify({
+			...JSON.parse(localStorage.getItem(key) ?? '{}'),
+			confirmClose: false,
+		});
+		window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+		return !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+	});
+	assert.equal(asksBeforeLeaving, true);
+
 	const dialog = page.locator('#dialog');
+	// Another workspace is no way out: saving cannot work, closing the presentation can.
+	await page.locator('#profile-toggle').click();
+	await page.locator('[data-workspace-switch]').click();
+	await page.locator('[data-profile-add]').click();
+	await dialog.getByLabel('Profile name').fill('Second');
+	await dialog.getByRole('button', { name: 'Create profile' }).click();
+	await expect(dialog.getByRole('alert')).toContainText(
+		'damaged.pptx did not finish loading, so it cannot be saved. Close that presentation',
+	);
+	await page.locator('#dialog-close').click();
+
+	const close = page.getByRole('button', { name: 'Close damaged.pptx' });
 	await close.click();
 	await dialog.getByRole('button', { name: 'Go back' }).click();
 	await expect(text('Deck slide 1 shape 1Z')).toBeVisible();

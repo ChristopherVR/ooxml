@@ -6,10 +6,16 @@ import { openEditor } from './session-open.js';
 import { deepActive, focusPlace, holds, returnFocus } from './focus-place.js';
 import { displayLanguage, onSettings } from './settings.js';
 
-/** Why a presentation that stayed open after its load failed is not saved, exported or sent. */
+/**
+ * Why a presentation that stayed open after its load failed is not saved, exported or sent. The
+ * error carries its name as `incomplete`: saving again cannot help, closing it can.
+ */
 const incompleteRefusal = (name) =>
-	new Error(
-		`${name} did not finish loading, so it cannot replace the full file. Use "Save the loaded slides as a copy" in the presentation to keep your edits.`,
+	Object.assign(
+		new Error(
+			`${name} did not finish loading, so it cannot replace the full file. Use "Save the loaded slides as a copy" in the presentation to keep your edits.`,
+		),
+		{ incomplete: name },
 	);
 
 function requireWritableOriginal(session, bytes) {

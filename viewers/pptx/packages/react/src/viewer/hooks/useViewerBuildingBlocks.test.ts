@@ -110,7 +110,9 @@ function Harness({
 	maxFitScale,
 	measuredViewport,
 	mountedCanvas,
+	onNewFile,
 }: {
+	onNewFile?: (templateId: string) => void;
 	filePath?: string;
 	fileName?: string;
 	collaboration?: CollaborationConfig;
@@ -131,6 +133,7 @@ function Harness({
 		filePath,
 		fileName,
 		onDirtyChange,
+		onNewFile,
 		fitPadding,
 		maxFitScale,
 	});
@@ -1258,7 +1261,7 @@ describe('useViewerBuildingBlocks', () => {
 		expect(autosaveInputs.at(-1)?.filePath).toBe('host/Host.pptx');
 	}, 15_000);
 
-	it('does not start a new presentation in a shared session', async () => {
+	it('says why it does not start a new presentation in a shared session', async () => {
 		const handle = createRef<PowerPointViewerHandle>();
 		releaseDocument.mockReset();
 		await act(async () => {
@@ -1273,9 +1276,43 @@ describe('useViewerBuildingBlocks', () => {
 		await flushUntil(() => latest?.loading === false);
 		const slides = handle.current!.getSlideCount();
 		await act(async () => latest!.toolbarProps.onCreatePresentation('blank'));
+		const dialog = document.querySelector('office-ui-message-dialog');
+		expect(dialog).not.toBeNull();
+		await act(async () =>
+			dialog!.shadowRoot!.querySelector<HTMLButtonElement>('button.confirm')!.click(),
+		);
 		expect(releaseDocument).not.toHaveBeenCalled();
 		expect(handle.current!.getSlideCount()).toBe(slides);
 	}, 15_000);
+
+	it.each([true, false])(
+		'leaves New to a host that opens it itself (shared: %s)',
+		async (shared) => {
+			const handle = createRef<PowerPointViewerHandle>();
+			const onNewFile = vi.fn<(templateId: string) => void>();
+			releaseDocument.mockReset();
+			await act(async () => {
+				root.render(
+					React.createElement(Harness, {
+						content: twoSlideFixtureBytes,
+						handle,
+						onNewFile,
+						...(shared && {
+							collaboration: { roomId: 'room-1', userName: 'Ann', serverUrl: 'ws://127.0.0.1:1' },
+						}),
+					}),
+				);
+			});
+			await flushUntil(() => latest?.loading === false);
+			const slides = handle.current!.getSlideCount();
+			await act(async () => latest!.toolbarProps.onCreatePresentation('blank'));
+			expect(onNewFile).toHaveBeenCalledExactlyOnceWith('blank');
+			expect(document.querySelector('office-ui-message-dialog')).toBeNull();
+			expect(releaseDocument).not.toHaveBeenCalled();
+			expect(handle.current!.getSlideCount()).toBe(slides);
+		},
+		15_000,
+	);
 
 	it('does not report slide navigation as a document edit', async () => {
 		const handle = createRef<PowerPointViewerHandle>();

@@ -117,7 +117,7 @@ export function addProfile(beforeSwitch) {
 			if (!savesFinished && error?.name === 'AbortError') return;
 			feedback.textContent = savesFinished
 				? 'Could not create a workspace on this device. Try again.'
-				: 'Could not save your open documents before creating a workspace. Save them and try again.';
+				: unsavedFeedback(error, 'creating a workspace');
 			if (!form.contains(document.activeElement)) submit.focus();
 			return;
 		}

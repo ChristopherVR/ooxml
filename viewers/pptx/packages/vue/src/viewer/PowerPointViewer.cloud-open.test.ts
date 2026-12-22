@@ -305,6 +305,30 @@ describe('powerPointViewer opening from a cloud place', () => {
 			expect.any(Uint8Array),
 			expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
 		);
+		// The host did not call that a copy, so it is the file of the presentation now.
+		await flushPromises();
+		saveButton().click();
+		await settle(() => hostSave.mock.calls.length === 2, 100);
+		expect(hostSave).toHaveBeenLastCalledWith(
+			expect.any(Uint8Array),
+			expect.objectContaining({ reason: 'save', fileName: 'presentation.pptx' }),
+		);
+	});
+
+	it('takes an acknowledged save of a new presentation as its file', async () => {
+		const viewer = await mountViewer({ save: vi.fn(async () => undefined) });
+		const root = mounted!.element.parentElement ?? document.body;
+		await click([...ribbonTabButtons(root)].find((tab) => tab.textContent?.trim() === 'File'));
+		await click(
+			[...document.querySelectorAll('button')].find((button) =>
+				button.textContent?.includes(translationsEn[BACKSTAGE_TEMPLATES[0]!.nameKey]),
+			),
+		);
+		await settle(() => viewer.getSlideCount() === 1);
+		const { revision, keepOriginal } = await viewer.getSaveSnapshot();
+		expect(keepOriginal).toBe(true);
+		viewer.acknowledgeSave(revision);
+		expect((await viewer.getSaveSnapshot()).keepOriginal).toBeUndefined();
 	});
 
 	it('leaves New to a host that opens it itself', async () => {

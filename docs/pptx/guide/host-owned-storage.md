@@ -37,19 +37,25 @@ Without `storage` the viewer downloads the saved file. With it, Save and every S
 - `meta.reason` is the command that ran: `'save'` for File > Save (the title bar, the backstage
   Save item, the mobile toolbar and Vanilla/Svelte `downloadPptx()`), `'saveAs'` for every Save As
   entry, including Save As > PowerPoint Presentation (.pptx).
+- What `save` answers decides where the next Save goes. Reject when the user cancels. Resolve with
+  `{ keepOriginal: true }` when you stored a separate copy: the open presentation stays what it was. Any
+  other success means that the presentation now is the file you stored, under the returned `fileName` or
+  else the name you were given, and a later `'save'` means that file.
 
 A presentation started with File > New belongs to no file. Its saves arrive as `'saveAs'` with the
 name `presentation.pptx`, whatever command ran, so do not write them over the file you opened. Undo
 does not go back from it to the presentation of a file. Its recovery copy has a key of its own. A
 snapshot of it (`getSaveSnapshot()`) carries `keepOriginal: true` for the same reason.
 
-- When `save()` resolves with a `fileName` and without `keepOriginal`, the presentation is that file
-  from then on: the viewer shows the name and later saves arrive as `'save'` under it. If you pass
-  that name as `fileName` yourself, your `fileName` and `filePath` apply again.
-- Otherwise it stays without a file until another document loads. Another `fileName` or `filePath`
-  alone does not end it, since you may only be renaming the file it replaced.
-- Handing back the bytes you got from the viewer (`onContentChange={setContent}`) is not another
-  document.
+- One successful save gives it a file: the viewer shows the name and later saves arrive as `'save'`
+  under it. If you pass that name as `fileName` yourself, your `fileName` and `filePath` apply again.
+- After a separate copy or a rejected save it still has no file. Another `fileName` or `filePath`
+  alone does not give it one, since you may only be renaming the file it replaced.
+- If you store a snapshot yourself, `acknowledgeSave(revision)` says that it is stored: the
+  presentation then is a file named `presentation.pptx`, and later snapshots carry no `keepOriginal`.
+- Where the content is a prop, handing back the bytes you got from the viewer
+  (`onContentChange={setContent}`) is not another document. In Vanilla `loadFile(bytes)` always
+  opens another document.
 - `getContent()`, the content change event and the autosave event deliver the slides on screen,
   after New those of the new presentation, and their payload does not say so. Do not write them
   over the file you opened; use `storage` or `getSaveSnapshot()`, which tell the two apart.

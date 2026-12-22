@@ -1,8 +1,10 @@
 import {
+	alertNoticeDialog,
 	createDeckReplacement,
 	createSaveProgressController,
 	createCloudDocumentController,
 	hasNamedSaveTarget,
+	NEW_WHILE_SHARED_TOAST,
 	resolveCloudDocumentView,
 	resolveCollaborationConfig,
 	resolveCollaborationShellEditability,
@@ -126,7 +128,7 @@ export function useViewerBuildingBlocks(
 		},
 		created,
 	);
-	const { fileName, filePath, newDocument } = documentView;
+	const { fileName, filePath } = documentView;
 	useEffect(() => {
 		setContent(incomingContent ?? null);
 		setLoadOrigin('bootstrap');
@@ -246,7 +248,7 @@ export function useViewerBuildingBlocks(
 		canEdit,
 		sharedSession: Boolean(collaborationConfig),
 		filePath,
-		isNewDocument: newDocument !== undefined,
+		cloudDocument: documentOrigin,
 		trackOutput: documentOrigin.track,
 		initialSlide,
 		googleFonts,
@@ -324,8 +326,19 @@ export function useViewerBuildingBlocks(
 		onOpenHeaderFooter,
 		onOpenShareDialog,
 		onNewPresentation: (templateId, swap) => {
-			// The new slides would replace those of everyone in the session.
-			if (collaborationConfig) return;
+			if (input.onNewFile) {
+				input.onNewFile(templateId);
+				return;
+			}
+			// The new slides would replace those of everyone in the session. The blocks draw no
+			// notice stack, so a dialog says so.
+			if (collaborationConfig) {
+				void alertNoticeDialog(t(NEW_WHILE_SHARED_TOAST.messageKey), {
+					t,
+					host: openDeckRef.current.root(),
+				});
+				return;
+			}
 			const startNew = () =>
 				documentOrigin.startNew({ fileName: hostFileName, filePath: hostFilePath });
 			void deckReplacement.create({

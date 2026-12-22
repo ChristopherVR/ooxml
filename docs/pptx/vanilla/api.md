@@ -342,7 +342,8 @@ type PptxSaveAcknowledgement =
 Never acknowledge a failed save: the document then simply stays dirty. Undoing back to the saved
 content is an edit like any other, so the document is dirty until the next save. Unlike
 `getContent()` in Svelte and vanilla, `getSaveSnapshot()` never clears the dirty flag. A snapshot with `keepOriginal: true` must not replace
-the file you opened: the export leaves something out, or File > New started a presentation without a file.
+the file you opened: the export leaves something out, or File > New started a presentation without a file. Acknowledging that
+one tells the viewer that it has its own file now.
 
 ```ts
 const { revision, content } = await viewer.getSaveSnapshot();

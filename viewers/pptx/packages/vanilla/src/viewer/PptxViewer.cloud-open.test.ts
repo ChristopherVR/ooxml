@@ -299,18 +299,19 @@ describe('PptxViewer opening from a cloud place', () => {
 	});
 
 	it.each(['host', 'cloud'])('never saves a new presentation over the %s file', async (from) => {
-		const hostSave = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => undefined);
+		let answer: { keepOriginal: boolean } | undefined = { keepOriginal: true };
+		const hostSave = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => answer);
 		const cloudSave = vi.fn(async () => undefined);
 		const { viewer, root } = await mount({ save: hostSave });
 		if (from === 'cloud') {
 			await openFromCloud(viewer, root, await cloudFile({ save: cloudSave }, true, 4), 4);
 		}
-		const save = async () => {
+		const save = async (reason = 'saveAs') => {
 			await viewer.downloadPptx(viewer.getFileName());
 			expect(cloudSave).not.toHaveBeenCalled();
 			expect(hostSave).toHaveBeenLastCalledWith(
 				expect.any(Uint8Array),
-				expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
+				expect.objectContaining({ reason, fileName: 'presentation.pptx' }),
 			);
 		};
 		viewer.createPresentation('blank');
@@ -324,6 +325,12 @@ describe('PptxViewer opening from a cloud place', () => {
 		// A clean document: Undo cannot bring slides back whose file is gone.
 		viewer.undo();
 		expect(viewer.getSlideCount()).toBe(1);
+
+		// A save the host does not call a copy gives it that file, named or not.
+		answer = undefined;
+		await save();
+		expect(viewer.getFileName()).toBe('presentation.pptx');
+		await save('save');
 
 		await viewer.loadFile(await deck(2));
 		expect(viewer.getFileName()).toBe('Host.pptx');
@@ -339,6 +346,16 @@ describe('PptxViewer opening from a cloud place', () => {
 		expect((await viewer.getSaveSnapshot()).keepOriginal).toBeUndefined();
 		await viewer.downloadPptx(viewer.getFileName());
 		expect(save.mock.calls[1]?.[1]).toMatchObject({ reason: 'save', fileName: 'Mine.pptx' });
+	});
+
+	it('takes an acknowledged save of a new presentation as its file', async () => {
+		const { viewer } = await mount({ save: vi.fn(async () => undefined) });
+		viewer.createPresentation('blank');
+		const { revision, keepOriginal } = await viewer.getSaveSnapshot();
+		expect(keepOriginal).toBe(true);
+		viewer.acknowledgeSave(revision);
+		expect(viewer.getFileName()).toBe('presentation.pptx');
+		expect((await viewer.getSaveSnapshot()).keepOriginal).toBeUndefined();
 	});
 
 	it('does not start a new presentation in a shared session', async () => {

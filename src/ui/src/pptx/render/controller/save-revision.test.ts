@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { createCloudDocumentController } from '../cloud-open';
 import { createSaveRevisionController } from './save-revision';
 
 function setup(initial: readonly unknown[] = [{}]) {
@@ -119,17 +120,73 @@ describe('createSaveRevisionController', () => {
 		expect(markClean).not.toHaveBeenCalled();
 	});
 
-	it('tells the host to keep its file while a new document has none', async () => {
-		let newDocument = true;
-		const controller = createSaveRevisionController({
-			getSources: () => [1],
-			serialize: async () => new Uint8Array([1]),
-			markClean: () => undefined,
-			discardRecovery: () => undefined,
-			isNewDocument: () => newDocument,
+	describe('for a presentation started with File > New', () => {
+		function setupNew() {
+			const cloudDocument = createCloudDocumentController();
+			let sources: readonly unknown[] = [{}];
+			const controller = createSaveRevisionController({
+				getSources: () => sources,
+				serialize: async () => new Uint8Array([1]),
+				markClean: () => undefined,
+				discardRecovery: () => undefined,
+				cloudDocument,
+			});
+			const start = () => {
+				cloudDocument.startNew({ fileName: 'Old.pptx', filePath: 'host/old' });
+			};
+			return {
+				controller,
+				start,
+				edit: () => {
+					sources = [{}];
+				},
+				savedName: () => cloudDocument.getSnapshot().created?.savedName,
+				rename: (name: string) => cloudDocument.getSnapshot().created?.saved(name),
+			};
+		}
+
+		it('tells the host to keep its file until the save is acknowledged', async () => {
+			const { controller, start, savedName } = setupNew();
+			start();
+			const { revision, keepOriginal } = await controller.snapshot();
+			expect(keepOriginal).toBe(true);
+			expect(savedName()).toBeUndefined();
+			expect(controller.acknowledge(revision).status).toBe('clean');
+			expect(savedName()).toBe('presentation.pptx');
+			expect((await controller.snapshot()).keepOriginal).toBeUndefined();
 		});
-		expect((await controller.snapshot()).keepOriginal).toBe(true);
-		newDocument = false;
-		expect((await controller.snapshot()).keepOriginal).toBeUndefined();
+
+		it('gives it a file also when it was edited since', async () => {
+			const { controller, start, edit, savedName } = setupNew();
+			start();
+			const { revision } = await controller.snapshot();
+			edit();
+			expect(controller.acknowledge(revision).status).toBe('pending');
+			expect(savedName()).toBe('presentation.pptx');
+		});
+
+		it('does not take the acknowledged save of the replaced one for its own', async () => {
+			const { controller, start, savedName } = setupNew();
+			const old = await controller.snapshot();
+			start();
+			expect(controller.acknowledge(old.revision).status).toBe('pending');
+			expect(savedName()).toBeUndefined();
+			const first = await controller.snapshot();
+			start();
+			expect(controller.acknowledge(first.revision).status).toBe('pending');
+			expect(savedName()).toBeUndefined();
+			expect((await controller.snapshot()).keepOriginal).toBe(true);
+		});
+
+		it('keeps the name it already has, and stays without a file for an unknown revision', async () => {
+			const { controller, start, savedName, rename } = setupNew();
+			start();
+			expect(controller.acknowledge(99).status).toBe('unknown');
+			expect(savedName()).toBeUndefined();
+			rename('Mine.pptx');
+			const { revision } = await controller.snapshot();
+			controller.acknowledge(revision);
+			expect(savedName()).toBe('Mine.pptx');
+		});
 	});
 });

@@ -88,8 +88,6 @@ export interface CreateViewerStateOptions {
 	getHostStorage?: () => DocumentStorage | undefined;
 	/** The host `fileName` and `filePath` props themselves, whatever document is open now. */
 	getHostDocumentName?: () => { fileName: string | undefined; filePath: string | undefined };
-	/** Whether File > New started the open document and it has no file yet. */
-	isNewDocument?: () => boolean;
 	/** Host `fileProviders` prop: the cloud places of File > Open. */
 	getFileProviders?: () => readonly CloudFileProvider[] | undefined;
 	/**

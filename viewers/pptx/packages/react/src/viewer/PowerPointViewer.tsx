@@ -332,7 +332,6 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			storage: viewerStorage,
 			fileName,
 			filePath,
-			newDocument,
 			documentKey,
 			// `readOnly` takes editing away from a host that also allows it.
 			canEdit: hostCanEdit,
@@ -1310,7 +1309,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			filePath,
 			fileName,
 			storage,
-			isNewDocument: newDocument !== undefined,
+			cloudDocument,
 			ownFileName: cloudFile || documentKey ? fileName : undefined,
 			trackOutput: cloudDocument.track,
 			// The host persisted the current revision: its work is in the file, so the recovery

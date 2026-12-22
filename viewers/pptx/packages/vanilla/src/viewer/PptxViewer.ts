@@ -608,7 +608,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 					compatToasts: [toast, ...this.store.get().compatToasts.filter((t) => t.id !== toast.id)],
 				}),
 			discardRecoveryOnHostSave: () => this.discardRecoveryAfterHostSave(),
-			isNewDocument: () => this.documentView().newDocument !== undefined,
+			cloudDocument: this.cloudDocument,
 			getHandler: () => this.loading.getHandler(),
 			isSharedSession: () => this.sessions.getCollaborationState().active,
 			whenDeckLoaded: () => this.loading.whenDeckLoaded(),
