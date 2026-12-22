@@ -144,6 +144,7 @@ export interface CreateViewerStateOptions {
 	getCustomization?: () => ResolvedCustomization;
 
 	onload?: (detail: ViewerLoadDetail) => void;
+	onpartialload?: (state: import('ooxml-ui/pptx').PartialLoadState) => void;
 	onerror?: (message: string) => void;
 	onslidechange?: (index: number) => void;
 	onnotesupdate?: (notes: string) => void;

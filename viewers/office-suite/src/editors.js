@@ -6,6 +6,7 @@ import { cloudReadOnly } from './cloud-files.js';
 import { download } from './ui.js';
 import { hasUntrustedVbaProject } from 'ooxml-core/embedding';
 import { reportSuiteError } from './errors.js';
+import { presentationLoads } from './presentation-loads.js';
 import { editorGoogleFonts, googleFontsOption } from './font-downloads.js';
 import {
 	authorName,
@@ -107,9 +108,11 @@ export const previewRefusal = (name) =>
 /**
  * Mounts the editor for `doc` in `host`. `changed` runs after an edit, `command` takes over the
  * file commands and `moved` runs when the slide or page in view, or the selection's formatting,
- * changes. The returned object carries `view`, what the Simple view command bar drives: `undo`,
- * `redo`, `go(index)` (PowerPoint, Visio), `toggleFormat(key)` (Word, Excel) and `state()`, one
- * snapshot of `{ canUndo, canRedo, position?, format? }`. Each is the editor's own public API.
+ * changes. A long presentation can be edited before all of it has loaded: `editable` then gets the
+ * editor early, while the returned promise still waits for the whole document. The returned object
+ * carries `view`, what the Simple view command bar drives: `undo`, `redo`, `go(index)`
+ * (PowerPoint, Visio), `toggleFormat(key)` (Word, Excel) and `state()`, one snapshot of
+ * `{ canUndo, canRedo, position?, format? }`. Each is the editor's own public API.
  */
 function mountAddInPreferences(host) {
 	let profileId;
@@ -132,7 +135,15 @@ function mountAddInPreferences(host) {
 	};
 }
 
-export async function mountEditor(host, doc, changed, command, moved = () => {}, recovery) {
+export async function mountEditor(
+	host,
+	doc,
+	changed,
+	command,
+	moved = () => {},
+	recovery,
+	editable = () => {},
+) {
 	let accessReadOnly = cloudReadOnly(doc);
 	if (doc.kind === 'pptx') {
 		const [{ createPptxViewer }, presentationSavedFormat] = await Promise.all([
@@ -142,8 +153,18 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 		]);
 		// True while the deck shows the assistant's suggestions (`hold`).
 		let held = false;
-		let loading = true;
-		let loadFailed = false;
+		let copyOnly = false;
+		const loads = presentationLoads({
+			editable: () => editable(editor),
+			// Before any export can remove an undeclared project from the working package.
+			loaded: () => (copyOnly = mustKeepSource()),
+			report: (error) =>
+				host.isConnected &&
+				reportSuiteError(error, 'This PowerPoint action did not finish. Try again.', {
+					// The active viewer already announces failed saves via its own notice.
+					announce: host.hidden,
+				}),
+		});
 		const googleFonts = googleFontsOption();
 		const prefs = settings();
 		const locale = editorLocale(prefs);
@@ -194,14 +215,7 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 				} else updateSettings({ ribbonDisplay: mode });
 			},
 			autosave: false,
-			onError: (_message, error) => {
-				if (loading) loadFailed = true;
-				else if (host.isConnected)
-					reportSuiteError(error, 'This PowerPoint action did not finish. Try again.', {
-						// The active viewer already announces failed saves via its own notice.
-						announce: host.hidden,
-					});
-			},
+			...loads.callbacks,
 			availableThemes: [
 				{ key: 'default', labelKey: 'pptx.settings.theme.default', theme: undefined },
 			],
@@ -233,19 +247,11 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 				viewer.setLocale(code);
 			});
 		});
-		await viewer.loadFile(doc.bytes);
-		loading = false;
-		if (loadFailed) {
-			stopTheme();
-			stopSettings();
-			viewer.destroy();
-			stopAddIns();
-			throw new Error('The presentation could not be opened.');
-		}
-		// Capture before any export can remove an undeclared project from the working package.
-		let copyOnly = mustKeepSource();
 		const copies = new WeakSet();
-		return {
+		let disposed = false;
+		const editor = {
+			/** The load failed after edits: the slides that came stay open and are never saved. */
+			incomplete: loads.incomplete,
 			async save({ copy = false } = {}) {
 				const { content, revision, keepOriginal } = await viewer.getSaveSnapshot();
 				if (keepOriginal && !copy)
@@ -261,15 +267,8 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 				if (revision !== undefined) viewer.acknowledgeSave(revision);
 			},
 			load: async (bytes) => {
-				loading = true;
-				loadFailed = false;
-				try {
-					await viewer.loadFile(bytes);
-				} finally {
-					loading = false;
-				}
-				if (loadFailed) throw new Error('The presentation could not be opened.');
-				copyOnly = mustKeepSource();
+				if (!(await loads.run(() => viewer.loadFile(bytes))))
+					throw new Error('The presentation could not be opened.');
 			},
 			/** Notes the slide in view; the returned function goes back to it after a reload. */
 			keep: () => {
@@ -306,12 +305,19 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 				}),
 			},
 			dispose: () => {
+				if (disposed) return;
+				disposed = true;
 				stopTheme();
 				stopSettings();
 				viewer.destroy();
 				stopAddIns();
 			},
 		};
+		if (!(await loads.run(() => viewer.loadFile(doc.bytes))) && !loads.incomplete()) {
+			editor.dispose();
+			throw new Error('The presentation could not be opened.');
+		}
+		return editor;
 	}
 	let element;
 	if (doc.kind === 'docx') {

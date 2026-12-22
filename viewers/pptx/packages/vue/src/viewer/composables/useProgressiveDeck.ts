@@ -3,6 +3,7 @@ import type {
 	IncompleteDeckCopy,
 	ProgressiveAssets,
 	ProgressiveDeckController,
+	PartialLoadState,
 	ProgressiveRewrite,
 } from 'ooxml-ui/pptx';
 import type {
@@ -33,6 +34,8 @@ export interface EarlyOpenOptions {
 	abandoned: () => void;
 	/** The load failed with this message, but the edited slides stay open. */
 	incomplete: (message: string) => void;
+	/** The viewer's `partial-load` event. */
+	partialLoad?: (state: PartialLoadState) => void;
 	/** Map every undo and redo state, with no step of its own. */
 	rewriteHistory: (map: (snapshot: HistorySnapshot) => HistorySnapshot) => void;
 }

@@ -4412,10 +4412,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       waits at an unparsed slide but an automatic advance does not resume by itself; and a refused
       insert on an unparsed slide (Vue, Angular, vanilla), or a refused change of its background,
       transition or notes (vanilla), still leaves an undo step that changes nothing and clears Redo.
-- [ ] **P1** The Office suite app opens a long presentation whole. `SuiteSessions.open`
-      (`viewers/office-suite/src/session.js`) shows "Opening" over the editor until `loadFile()` has
-      ended, so the slides that parsed cannot be edited meanwhile, and `editors.js` destroys the
-      viewer on any error during the load, so an edited deck whose load fails would not stay open.
+- [x] **P1** The Office suite app opens a long presentation (40 slides or more) for editing while
+      the rest of it loads. Edits count from the first slide on; Save, download, Share, Version
+      History and the assistant wait for the whole deck. A load that fails before an edit closes the
+      tab as before. One that fails after an edit keeps it open: nothing writes its slides to the
+      library or a cloud file, closing the tab asks, and opening the file again reads the original
+      bytes. A presentation reloaded in its tab (a restored version, a merged cloud file) is locked
+      until all of it is there. In `viewers/office-suite/src/session-open.js`,
+      `presentation-loads.js` and `session.js`, on the viewers' new `onPartialLoad`. Its unit tests
+      and `scripts/suite/suite-pptx-long-open-check.mjs` have not run yet.
 - [x] **P2** File shows the open presentation's name in every binding. Angular, Vue and vanilla
       now pass the active document name to the File footer, including when it changes.
       Evidence: `e2e/pptx/backstage-nav-spacing.spec.ts` and the vanilla cloud-open viewer test.

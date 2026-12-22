@@ -466,6 +466,7 @@ export function useLoadContent(
 				initialSlide: options.getInitialSlide?.(),
 				isCurrent: () => token === renderToken,
 				source: raw,
+				onPartialLoad: (state) => earlyOpen?.partialLoad?.(state),
 				editor: earlyOpen && {
 					blobUrls: loadBlobUrls,
 					allowed: earlyOpen.allowed,

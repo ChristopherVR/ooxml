@@ -311,6 +311,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			storage: options.getStorage?.(),
 		}),
 		incomplete: (message) => options.onerror?.(message),
+		partialLoad: (state) => options.onpartialload?.(state),
 		abandoned: () => editor.setSlides([]),
 		absorb: (rewrite, assets, whole) => absorbArrivedSlides(editor, loader, rewrite, assets, whole),
 	};

@@ -21,8 +21,20 @@ export function mountFileActions({
 		const index = ordered.indexOf(previous);
 		const unlock = sessions.lock(ids);
 		try {
+			// A tab whose document could not be opened is gone already.
+			for (const id of ids) await sessions.sessions.get(id)?.ready.catch(() => {});
+			const incomplete = ids.filter((id) => sessions.sessions.get(id)?.incomplete);
+			if (incomplete.length) {
+				const { confirmCloseIncomplete } = await import('./incomplete-deck.js').catch((cause) => {
+					throw new Error('Office could not ask about unsaved changes. The tabs stay open.', {
+						cause,
+					});
+				});
+				const names = incomplete.map((id) => sessions.sessions.get(id).doc.name);
+				if (!(await confirmCloseIncomplete(names))) return;
+			}
 			// Save all targets before closing any: a failed save leaves the tabs available.
-			for (const id of ids) await sessions.save(id);
+			for (const id of ids) if (!incomplete.includes(id)) await sessions.save(id);
 			const restoreFocus =
 				keyboardTarget && document.activeElement?.dataset.close === keyboardTarget;
 			for (const id of ids) sessions.close(id);

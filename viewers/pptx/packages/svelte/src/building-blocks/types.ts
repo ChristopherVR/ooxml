@@ -52,6 +52,7 @@ export interface ViewerBuildingBlocksOptions
 	onDirtyChange?: ((dirty: boolean) => void) | undefined;
 	onSlideChange?: ((index: number) => void) | undefined;
 	onLoad?: ((detail: ViewerLoadDetail) => void) | undefined;
+	onPartialLoad?: PowerPointViewerProps['onpartialload'] | undefined;
 	onError?: ((message: string) => void) | undefined;
 	onContentChange?: ((content: Uint8Array) => void) | undefined;
 	onSelectionChange?: ((elementIds: string[]) => void) | undefined;

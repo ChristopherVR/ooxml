@@ -330,6 +330,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 			translate: deps.getTranslator(),
 			initialSlide: options.initialSlide,
 			source,
+			onPartialLoad: (state) => options.onPartialLoad?.(state),
 			editor: {
 				blobUrls: loadBlobUrls,
 				allowed: () => Boolean(deps.getEditor()) && !deps.isCollaborating?.(),

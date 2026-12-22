@@ -272,6 +272,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			onSelectionChange,
 			onSlideCountChange,
 			onLoad,
+			onPartialLoad,
 			onError,
 			onOpenFile: hostOpenFile,
 			onNewFile,
@@ -1343,6 +1344,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					state.cropDraggingRef.current ||
 					Boolean(state.deckStyleHeldRef.current),
 				incomplete: (message) => onError?.(message),
+				onPartialLoad: (state) => onPartialLoad?.(state),
 			},
 			// Host `googleFonts` first, else Trust Center > "Download fonts"; read per render, so the
 			// managed webfont link follows the option and the next load never sees a stale value.

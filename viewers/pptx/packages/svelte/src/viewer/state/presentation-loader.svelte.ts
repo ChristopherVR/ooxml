@@ -8,6 +8,7 @@ import type {
 	ProgressiveAssets,
 	ProgressiveDeckController,
 	ProgressiveOpening,
+	PartialLoadState,
 	ProgressiveRewrite,
 	SlideSizeEmu,
 } from 'ooxml-ui/pptx';
@@ -77,6 +78,8 @@ export interface EarlyOpenHost {
 	copy(): IncompleteDeckCopy;
 	/** The load failed with this message, but the edited slides stay open. */
 	incomplete(message: string): void;
+	/** The viewer's `onpartialload`. */
+	partialLoad?(state: PartialLoadState): void;
 	/** The open deck will never be whole: empty the editor. */
 	abandoned(): void;
 	/** Bring the edited deck and its undo states up to date; `whole` once the load finished. */
@@ -399,6 +402,7 @@ export class PresentationLoader {
 				...previewOptions,
 				isCurrent: () => token === this.#renderToken,
 				source: raw,
+				onPartialLoad: (state) => earlyOpen?.partialLoad?.(state),
 				editor: earlyOpen && {
 					blobUrls: loadBlobUrls,
 					allowed: earlyOpen.allowed,

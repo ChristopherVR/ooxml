@@ -405,15 +405,6 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		}
 	});
 
-	function newPresentation(): void {
-		click([...ribbonTabButtons(container)].find((tab) => tab.textContent === 'File'));
-		click(
-			[...container.querySelectorAll('button')].find((button) =>
-				button.textContent?.includes(translationsEn[BACKSTAGE_TEMPLATES[0]!.nameKey]),
-			),
-		);
-	}
-
 	it('leaves New to a host that opens it itself', async () => {
 		const onNewFile = vi.fn();
 		const viewer = await mount({ save: vi.fn(async () => undefined) }, onNewFile);
@@ -446,6 +437,7 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		await act(async () => root.render(<Host />));
 		await until('the viewer to load its deck', () => (ref.current?.getSlideCount() ?? 0) > 0);
 		newPresentation();
+		await until('the new presentation', () => ref.current?.getSlideCount() === 1);
 		await settle();
 		await act(async () => void (await ref.current!.getContent()));
 		await settle();

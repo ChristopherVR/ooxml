@@ -35,12 +35,14 @@ it('edits a parsed slide while the rest parses, and saves the whole deck', async
 	const source = await longPresentation(PptxHandler);
 	const held = holdPresentationParse(PptxHandler);
 	const onLoad = vi.fn();
-	const viewer = open(source, { onLoad });
+	const onPartialLoad = vi.fn();
+	const viewer = open(source, { onLoad, onPartialLoad });
 	try {
 		await held.entered;
 		expect(viewer.store.get()).toMatchObject({ loading: false, deckLoading: true, dirty: false });
 		expect(viewer.getSlideCount()).toBe(LONG_DECK);
 		expect(onLoad).not.toHaveBeenCalled();
+		expect(onPartialLoad.mock.calls).toEqual([['editable']]);
 		const id = viewer.getElements(0).at(-1)!.id;
 		viewer.updateElement(id, { x: 123 });
 		viewer.moveSlide(0, 2);
@@ -52,6 +54,7 @@ it('edits a parsed slide while the rest parses, and saves the whole deck', async
 		held.release();
 		await saved;
 		expect(onLoad).toHaveBeenCalledOnce();
+		expect(onPartialLoad).toHaveBeenCalledOnce();
 		expect(viewer.store.get().deckLoading).toBe(false);
 		expect(titles(viewer).slice(0, 4)).toEqual(['Slide 2', 'Slide 3', 'Slide 1', 'Slide 4']);
 		expect(titles(viewer)).not.toContain(null);
@@ -100,7 +103,8 @@ it('keeps an edited deck when the load fails, and saves nothing', async () => {
 	const source = await longPresentation(PptxHandler);
 	const held = holdPresentationParse(PptxHandler);
 	const onError = vi.fn();
-	const viewer = open(source, { onError });
+	const onPartialLoad = vi.fn();
+	const viewer = open(source, { onError, onPartialLoad });
 	try {
 		await held.entered;
 		viewer.moveSlide(0, 2);
@@ -108,6 +112,11 @@ it('keeps an edited deck when the load fails, and saves nothing', async () => {
 		held.fail();
 		expect(await save).toBeInstanceOf(Error);
 		await vi.waitFor(() => expect(onError).toHaveBeenCalled());
+		expect(onPartialLoad.mock.calls).toEqual([['editable'], ['incomplete']]);
+		// A host knows that the deck stays before it hears of the error.
+		expect(onPartialLoad.mock.invocationCallOrder[1]).toBeLessThan(
+			onError.mock.invocationCallOrder[0]!,
+		);
 		expect(viewer.store.get()).toMatchObject({ error: null, dirty: true, deckLoading: true });
 		expect(titles(viewer).slice(0, 3)).toEqual(['Slide 2', 'Slide 3', 'Slide 1']);
 		await expect(viewer.save()).rejects.toThrow(/did not finish/u);

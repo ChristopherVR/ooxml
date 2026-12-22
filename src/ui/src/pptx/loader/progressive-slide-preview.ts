@@ -19,6 +19,13 @@ const SLICE_MS = 8;
  */
 export const PROGRESSIVE_OPEN_MIN_SLIDES = 40;
 
+/**
+ * A long deck opens for editing before all of it has parsed. `editable`: its first slides can be
+ * edited, the rest still loads. `incomplete`: the load then failed, and the deck stays open, since
+ * it had been edited; it never becomes whole and cannot be saved over the file.
+ */
+export type PartialLoadState = 'editable' | 'incomplete';
+
 interface PreviewOptions {
 	getRoot(): HTMLElement | null | undefined;
 	isCurrent(): boolean;
@@ -28,6 +35,8 @@ interface PreviewOptions {
 	source?: unknown;
 	/** Lets a long deck open for editing early; its Blob URLs go into `blobUrls`. */
 	editor?: (ProgressiveOpenHost & { blobUrls: string[] }) | undefined;
+	/** The viewer's host wants to know (`onPartialLoad`). */
+	onPartialLoad?: ((state: PartialLoadState) => void) | undefined;
 }
 
 /**
@@ -75,7 +84,13 @@ export function createProgressiveSlidePreview(options: PreviewOptions) {
 					checkCurrent();
 					session = createProgressiveOpenSession({
 						handler,
-						host: editor,
+						host: {
+							...editor,
+							open(opening) {
+								editor.open(opening);
+								options.onPartialLoad?.('editable');
+							},
+						},
 						blobUrls: editor.blobUrls,
 						getRoot: options.getRoot,
 						translate: options.translate,
@@ -133,7 +148,10 @@ export function createProgressiveSlidePreview(options: PreviewOptions) {
 		async keep(release: () => void): Promise<boolean> {
 			const kept = (await session?.keep(release)) ?? false;
 			// The binding shows no error, by which the recovery offer would see that it failed.
-			if (kept) forgetFailedRecovery(options.source);
+			if (kept) {
+				forgetFailedRecovery(options.source);
+				options.onPartialLoad?.('incomplete');
+			}
 			return kept;
 		},
 		dispose(): void {

@@ -332,6 +332,12 @@ export interface PowerPointViewerProps extends ViewportFitOptions {
 	 */
 	onLoad?: (detail: ViewerLoadDetail) => void;
 	/**
+	 * A presentation of 40 slides or more can be edited before all of it has loaded. `'editable'`:
+	 * its first slides can be edited now, while `onLoad` still waits for the last one. `'incomplete'`:
+	 * that load failed, but the edited slides stay open and cannot be saved over the file.
+	 */
+	onPartialLoad?: (state: import('ooxml-ui/pptx').PartialLoadState) => void;
+	/**
 	 * Fired once per distinct load failure, and for each failed Save / Save As, with a human-readable message.
 	 * An edited long deck whose load fails stays open, unsaved, so do not unmount the viewer on this
 	 * event without asking.

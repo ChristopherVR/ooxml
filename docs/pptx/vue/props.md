@@ -90,6 +90,7 @@ These match the Svelte and vanilla bindings; the defaults and clamping are share
 | `@start-collaboration`   | `config: CollaborationConfig`                                | Fired when the user starts a session from the Share dialog.                                                                                                                                                                                                                                     |
 | `@collaboration-change`  | `state: CollaborationState`                                  | Fired when a session starts or stops, and when its status, synced flag or people change.                                                                                                                                                                                                        |
 | `@load`                  | `detail: ViewerLoadDetail`                                   | Fired each time a presentation finishes loading without an error (`slideCount`, `canvasSize`).                                                                                                                                                                                                  |
+| `@partial-load`          | `state: PartialLoadState`                                    | Tells about a presentation of 40 slides or more while it loads. `'editable'`: the first slides can be edited, the rest still loads. `'incomplete'`: the load then failed, but the edited slides stay open and cannot be saved over the file.                                                    |
 | `@error`                 | `message: string`                                            | Fired once per distinct load failure, with a human-readable message. It can also arrive with the edited deck still open, when a long deck fails after the user began to edit it: that deck is unsaved, so do not unmount the viewer on this event without asking.                               |
 | `@stop-collaboration`    | -                                                            | Fired when the user stops a session from the Share dialog.                                                                                                                                                                                                                                      |
 
@@ -244,6 +245,7 @@ interface PowerPointViewerEmits {
 	(e: 'stop-collaboration'): void;
 	(e: 'collaboration-change', state: CollaborationState): void;
 	(e: 'load', detail: ViewerLoadDetail): void;
+	(e: 'partial-load', state: 'editable' | 'incomplete'): void;
 	(e: 'error', message: string): void;
 }
 ```

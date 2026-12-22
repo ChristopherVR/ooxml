@@ -320,15 +320,17 @@ async function open(id, origin, { focus = false } = {}) {
 	renderTabs();
 	if (active !== id || view !== 'editor') return;
 	notify(
-		doc.cloud
-			? doc.cloud.pending
-				? `Local changes are waiting to save to ${cloudProviderLabel(doc)}.`
-				: `Connected to ${cloudProviderLabel(doc)}. Save updates the original file.`
-			: doc.parent
-				? 'Embedded document: Save updates its parent package.'
-				: origin?.remote
-					? 'Local copy of a Teams attachment. Share in Teams uploads a new copy.'
-					: 'Ready',
+		sessions.sessions.get(id)?.incomplete
+			? `${doc.name} did not finish loading. Your edits are open but not saved.`
+			: doc.cloud
+				? doc.cloud.pending
+					? `Local changes are waiting to save to ${cloudProviderLabel(doc)}.`
+					: `Connected to ${cloudProviderLabel(doc)}. Save updates the original file.`
+				: doc.parent
+					? 'Embedded document: Save updates its parent package.'
+					: origin?.remote
+						? 'Local copy of a Teams attachment. Share in Teams uploads a new copy.'
+						: 'Ready',
 	);
 	history.replaceState(null, '', `#/file/${id}`);
 	if (focus && active === id && view === 'editor' && !matchMedia('(pointer: coarse)').matches)

@@ -76,6 +76,7 @@
 		"test:suite:simple-view": "node scripts/suite/suite-simple-view-check.mjs",
 		"test:suite:pptx-chart": "node scripts/suite/suite-pptx-chart-check.mjs",
 		"test:suite:pptx-new": "node scripts/suite/suite-pptx-new-check.mjs",
+		"test:suite:pptx-long-open": "node scripts/suite/suite-pptx-long-open-check.mjs",
 		"test:suite:files": "node scripts/suite/suite-files-check.mjs",
 		"test:suite:keyboard-close": "node scripts/suite/suite-keyboard-close-check.mjs",
 		"test:suite:rename": "node scripts/suite/suite-rename-check.mjs",

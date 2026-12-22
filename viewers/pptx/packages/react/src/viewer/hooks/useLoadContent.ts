@@ -5,6 +5,7 @@ import type {
 	IncompleteDeckCopy,
 	ProgressiveAssets,
 	ProgressiveDeckController,
+	PartialLoadState,
 	ProgressiveRewrite,
 	PptxHostFonts,
 	PptxLoadLimits,
@@ -179,6 +180,8 @@ export interface UseLoadContentInput {
 				copy: () => IncompleteDeckCopy;
 				/** The load failed with this message, but the edited slides stay open. */
 				incomplete: (message: string) => void;
+				/** The host's `onPartialLoad`. */
+				onPartialLoad?: (state: PartialLoadState) => void;
 		  }
 		| undefined;
 	progressiveDeckRef?: React.MutableRefObject<ProgressiveDeckController | null>;
@@ -457,6 +460,7 @@ export function useLoadContent({
 			translate: translateRef.current,
 			initialSlide: initialSlideRef.current,
 			source: content,
+			onPartialLoad: (state) => earlyOpenRef.current?.onPartialLoad?.(state),
 			editor: progressiveDeckRef &&
 				setDeckLoading && {
 					blobUrls: loadBlobUrls,

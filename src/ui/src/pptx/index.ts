@@ -20,6 +20,7 @@ import { registerPptxWebControls } from './web-components';
 export * from './theme';
 export * from './loader';
 export { createProgressiveSlidePreview } from './loader/progressive-slide-preview';
+export type { PartialLoadState } from './loader/progressive-slide-preview';
 export type { IncompleteDeckCopy } from './loader/incomplete-deck-copy';
 export type {
 	ProgressiveAssets,

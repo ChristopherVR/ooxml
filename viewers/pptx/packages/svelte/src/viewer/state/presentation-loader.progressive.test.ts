@@ -25,12 +25,14 @@ async function openLongDeck() {
 		whenDeckLoaded: () => loader.whenDeckLoaded(),
 	});
 	const incomplete = vi.fn();
+	const partialLoad = vi.fn();
 	loader.earlyOpen = {
 		allowed: () => true,
 		isBusy: () => false,
 		isEdited: () => editor.dirty,
 		copy: () => ({ slides: editor.renderedSlides, settings: {} }),
 		incomplete,
+		partialLoad,
 		abandoned: () => editor.setSlides([]),
 		absorb: (rewrite, assets, whole) => absorbArrivedSlides(editor, loader, rewrite, assets, whole),
 	};
@@ -39,7 +41,7 @@ async function openLongDeck() {
 	// What `useViewerEffects` does when `loadCount` goes up.
 	expect(loader).toMatchObject({ loading: false, deckLoading: true, loadCount: 1 });
 	editor.setSlides(loader.slides);
-	return { held, loader, editor, loaded, incomplete };
+	return { held, loader, editor, loaded, incomplete, partialLoad };
 }
 
 it('keeps an edit and its undo state while the other slides arrive', async () => {
@@ -81,7 +83,7 @@ it('empties an editor nobody has touched when the load fails', async () => {
 }, 30_000);
 
 it('keeps an edited deck when the load fails, and saves nothing', async () => {
-	const { held, loader, editor, loaded, incomplete } = await openLongDeck();
+	const { held, loader, editor, loaded, incomplete, partialLoad } = await openLongDeck();
 	try {
 		editor.pushHistory('Move');
 		editor.slides = [editor.slides[1]!, editor.slides[0]!, ...editor.slides.slice(2)];
@@ -91,6 +93,7 @@ it('keeps an edited deck when the load fails, and saves nothing', async () => {
 		await loaded;
 		expect(await save).toBeInstanceOf(Error);
 		expect(incomplete).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/./u));
+		expect(partialLoad.mock.calls).toEqual([['editable'], ['incomplete']]);
 		expect(loader).toMatchObject({ error: null, deckLoading: true });
 		expect(slideTitles(editor.slides).slice(0, 3)).toEqual(['Slide 2', 'Slide 1', 'Slide 3']);
 		expect(editor).toMatchObject({ dirty: true, canUndo: true });

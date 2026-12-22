@@ -25,12 +25,14 @@ async function openLongDeck() {
 	const loader = injector.get(LoadContentService);
 	const editor = injector.get(EditorStateService);
 	const incomplete = vi.fn();
+	const partialLoad = vi.fn();
 	loader.bindEarlyOpen({
 		allowed: () => true,
 		isBusy: () => false,
 		isEdited: () => editor.dirty(),
 		copy: () => ({ slides: editor.slides(), settings: {} }),
 		incomplete,
+		partialLoad,
 		opened: () => editor.setSlides(loader.slides(), loader.sections()),
 		abandoned: () => editor.setSlides([]),
 		absorb: (rewrite, assets, whole) => editor.absorbArrival(rewrite, assets, whole),
@@ -39,7 +41,7 @@ async function openLongDeck() {
 	await held.entered;
 	expect(loader.loading()).toBe(false);
 	expect(loader.deckLoading()).toBe(true);
-	return { held, injector, loader, editor, loaded, incomplete };
+	return { held, injector, loader, editor, loaded, incomplete, partialLoad };
 }
 
 it('keeps an edit and its undo state while the other slides arrive', async () => {
@@ -91,7 +93,7 @@ it('empties an editor nobody has touched when the load fails', async () => {
 }, 30_000);
 
 it('keeps an edited deck when the load fails, and saves nothing', async () => {
-	const { held, injector, loader, editor, loaded, incomplete } = await openLongDeck();
+	const { held, injector, loader, editor, loaded, incomplete, partialLoad } = await openLongDeck();
 	try {
 		editor.moveSlide(0, 1);
 		const save = loader.getContent().catch((error: unknown) => error);
@@ -99,6 +101,7 @@ it('keeps an edited deck when the load fails, and saves nothing', async () => {
 		await loaded;
 		expect(await save).toBeInstanceOf(Error);
 		expect(incomplete).toHaveBeenCalledOnce();
+		expect(partialLoad.mock.calls).toEqual([['editable'], ['incomplete']]);
 		expect(loader.error()).toBeNull();
 		expect(loader.deckLoading()).toBe(true);
 		expect(slideTitles(editor.slides()).slice(0, 3)).toEqual(['Slide 2', 'Slide 1', 'Slide 3']);

@@ -119,6 +119,7 @@ These match the Svelte and vanilla bindings; the defaults and clamping are share
 | `stopCollaboration`            | `void`                                                       | Fires when the session stops from the Share/Broadcast dialog. Clear the `collaboration` input in response.                                                                                                                                                                                                         |
 | `collaborationChange`          | `CollaborationState`                                         | Fires when a session starts or stops, and when its status, synced flag or people change.                                                                                                                                                                                                                           |
 | `load`                         | `ViewerLoadDetail`                                           | Fires each time a presentation finishes loading without an error (`slideCount`, `canvasSize`).                                                                                                                                                                                                                     |
+| `partialLoad`                  | `PartialLoadState`                                           | Tells about a presentation of 40 slides or more while it loads. `'editable'`: the first slides can be edited, the rest still loads. `'incomplete'`: the load then failed, but the edited slides stay open and cannot be saved over the file.                                                                       |
 | `error`                        | `string`                                                     | Fires once per distinct load failure, with a human-readable message. It can also arrive with the edited deck still open, when a long deck fails after the user began to edit it: that deck is unsaved, so do not unmount the viewer on this event without asking.                                                  |
 
 ::: info
@@ -266,6 +267,7 @@ class PowerPointViewerComponent {
 	readonly stopCollaboration = output<void>();
 	readonly collaborationChange = output<CollaborationState>();
 	readonly load = output<ViewerLoadDetail>();
+	readonly partialLoad = output<PartialLoadState>();
 	readonly error = output<string>();
 }
 ```

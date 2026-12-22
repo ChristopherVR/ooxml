@@ -152,6 +152,7 @@ export const VIEWER_EVENTS: readonly ViewerSurfaceEntry[] = [
 	{ id: 'selectionChange' },
 	{ id: 'slideCountChange' },
 	{ id: 'load' },
+	{ id: 'partialLoad' },
 	{ id: 'error' },
 	// The element render error reporter (`ElementRenderErrorHandler`). A callback prop or input in
 	// every binding, spelled as the building blocks spell it, so its absence keeps the

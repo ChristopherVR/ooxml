@@ -1,12 +1,20 @@
 import { mountEditor, previewRefusal } from './editors.js';
 import { cloudReadOnly } from './cloud-files.js';
 import { VersionHistorySaveError } from './errors.js';
-import { isLocked, lockInput, takeComposed, takeQueued } from './session-lock.js';
+import { lockInput, takeComposed, takeQueued } from './session-lock.js';
+import { openEditor } from './session-open.js';
 import { deepActive, focusPlace, holds, returnFocus } from './focus-place.js';
 import { displayLanguage, onSettings } from './settings.js';
 
+/** Why a presentation that stayed open after its load failed is not saved, exported or sent. */
+const incompleteRefusal = (name) =>
+	new Error(
+		`${name} did not finish loading, so it cannot replace the full file. Use "Save the loaded slides as a copy" in the presentation to keep your edits.`,
+	);
+
 function requireWritableOriginal(session, bytes) {
 	const { editor } = session;
+	if (session.incomplete) throw incompleteRefusal(session.doc.name);
 	if (session.preview) throw previewRefusal(session.doc.name);
 	if (editor.requiresRecoveryCopy?.())
 		throw new Error('Download the recovered document separately to keep the original file.');
@@ -39,6 +47,11 @@ async function savedName(session, bytes) {
  * One live editor per document id. Save operations are serialized per session. A session whose
  * editor shows the assistant's suggestions (`preview`, see {@link SuiteSessions.setPreview}) is
  * never saved, exported, printed or copied out until the review applies, discards or keeps them.
+ *
+ * A long presentation can be edited (`editor` set, `loading` over) before `ready` resolves, which
+ * waits for all of it: whatever reads or replaces the document awaits `ready` first. When that load
+ * fails after an edit the session stays, `incomplete`, and its slides never reach the library, a
+ * cloud file or the assistant; opening the file again reads the stored bytes.
  */
 export class SuiteSessions {
 	constructor(store, host, update, command) {
@@ -65,48 +78,46 @@ export class SuiteSessions {
 		const session = { doc, node, version: 0, saved: 0, loading: true, pending: Promise.resolve() };
 		this.sessions.set(doc.id, session);
 		const recovery = this.store.recovery(doc.id, () => session.doc.revision);
-		session.ready = mountEditor(
-			node,
-			doc,
-			() => {
-				if (!session.loading) {
-					const wasClean = session.version === session.saved;
-					session.version++;
-					if (wasClean) this.update();
-				}
-			},
-			(command, detail) => this.command(command, doc.id, detail),
-			// The slide or page in view, or the selection's formatting, changed (Simple view's bar).
-			() => {
-				if (!session.loading) this.moved?.();
-			},
-			{
-				readRecovery: async (key) => (session.preview ? undefined : recovery.readRecovery(key)),
-				writeRecovery: async (entry) => {
-					if (!session.preview) await recovery.writeRecovery(entry);
+		const mount = (editable) =>
+			mountEditor(
+				node,
+				doc,
+				() => {
+					if (!session.loading) {
+						const wasClean = session.version === session.saved;
+						session.version++;
+						if (wasClean) this.update();
+					}
 				},
-				clearRecovery: async (key) => {
-					if (!session.preview) await recovery.clearRecovery(key);
+				(command, detail) => this.command(command, doc.id, detail),
+				// The slide or page in view, or the selection's formatting, changed (Simple view's bar).
+				() => {
+					if (!session.loading) this.moved?.();
 				},
-				...(recovery.replaceRecovery && {
-					replaceRecovery: async (key, expected, next) =>
-						!session.preview && recovery.replaceRecovery(key, expected, next),
-				}),
-			},
-		)
-			.then(async (editor) => {
+				{
+					readRecovery: async (key) => (session.preview ? undefined : recovery.readRecovery(key)),
+					writeRecovery: async (entry) => {
+						if (!session.preview) await recovery.writeRecovery(entry);
+					},
+					clearRecovery: async (key) => {
+						if (!session.preview) await recovery.clearRecovery(key);
+					},
+					...(recovery.replaceRecovery && {
+						replaceRecovery: async (key, expected, next) =>
+							!session.preview && recovery.replaceRecovery(key, expected, next),
+					}),
+				},
+				editable,
+			);
+		session.ready = openEditor(session, {
+			mount,
+			readOnly: () => this.readOnly(doc),
+			shown: (early) => {
 				loader.remove();
-				session.editor = editor;
-				session.cloudReadOnly = await this.readOnly(doc);
-				editor.setCloudReadOnly?.(session.cloudReadOnly);
-				session.loading = false;
-				return session;
-			})
-			.catch((error) => {
-				node.remove();
-				this.sessions.delete(doc.id);
-				throw error;
-			});
+				if (early) this.update();
+			},
+			discard: () => this.discard(session),
+		});
 		return session.ready;
 	}
 	async save(id, { cloud = true } = {}) {
@@ -116,6 +127,7 @@ export class SuiteSessions {
 		if (s.preview) throw previewRefusal(s.doc.name);
 		const run = async () => {
 			if (s.preview) throw previewRefusal(s.doc.name);
+			if (s.incomplete) throw incompleteRefusal(s.doc.name);
 			await s.editor.flush?.();
 			const version = s.version;
 			const source = s.doc;
@@ -167,6 +179,8 @@ export class SuiteSessions {
 			const child = next;
 			while (next.parent) {
 				const p = next.parent;
+				// A parent that still loads could be edited, or need its original, by the time it is written.
+				await this.sessions.get(p.id)?.ready.catch(() => {});
 				const parent = await this.store.get(p.id);
 				if (this.isEdited(p.id))
 					throw new Error('Save the parent document before saving its embedded document.');
@@ -287,6 +301,7 @@ export class SuiteSessions {
 			}
 		}
 		if (session.preview) throw previewRefusal(session.doc.name);
+		if (session.incomplete) throw incompleteRefusal(session.doc.name);
 		const unlock = this.lock([id]);
 		try {
 			await session.editor.flush?.();
@@ -312,7 +327,7 @@ export class SuiteSessions {
 	}
 	isEdited(id) {
 		const s = this.sessions.get(id);
-		return Boolean(s && s.version !== s.saved);
+		return Boolean(s && (s.incomplete || s.version !== s.saved));
 	}
 	async readOnly(doc) {
 		const seen = new Set();
@@ -384,11 +399,15 @@ export class SuiteSessions {
 					pending: bytesDiffer(doc.bytes, doc.cloud.baseline),
 				},
 			};
-		// The user stays on the same cells, caret, slide or page, and keeps keyboard focus.
-		const place = focusPlace(s.node);
-		const back = s.editor.keep?.();
-		s.loading = true;
+		// No edit may land in slides that are about to be replaced, or in the first ones of the new
+		// document while the rest of it loads.
+		const unlock = this.lock([doc.id]);
 		try {
+			await s.ready;
+			// The user stays on the same cells, caret, slide or page, and keeps keyboard focus.
+			const place = focusPlace(s.node);
+			const back = s.editor.keep?.();
+			s.loading = true;
 			await s.editor.load(doc.bytes);
 			back?.(Boolean(place));
 			if (place && !returnFocus(s.node, place)) s.editor.focus?.();
@@ -397,12 +416,13 @@ export class SuiteSessions {
 			s.doc = doc;
 			s.version = 0;
 			s.saved = 0;
+			s.incomplete = false;
 			s.cloudReadOnly = await this.readOnly(doc);
 			s.editor.setCloudReadOnly?.(s.cloudReadOnly);
 		} finally {
 			s.loading = false;
+			unlock();
 		}
-		if (!isLocked(s.node)) this.settleComposed(s);
 	}
 	/** Moves a tab to `index` among the open documents; tab order is the map's order. */
 	move(id, index) {
@@ -416,9 +436,17 @@ export class SuiteSessions {
 	close(id) {
 		const s = this.sessions.get(id);
 		if (!s) return;
-		s.editor?.dispose();
-		s.node.remove();
-		this.sessions.delete(id);
+		s.closed = true;
+		this.discard(s);
+	}
+	/** Safe to call again: an editor that was still loading when its tab closed arrives later. */
+	discard(session) {
+		if (session.editor && !session.disposed) {
+			session.disposed = true;
+			session.editor.dispose();
+		}
+		session.node.remove();
+		if (this.sessions.get(session.doc.id) === session) this.sessions.delete(session.doc.id);
 	}
 }
 

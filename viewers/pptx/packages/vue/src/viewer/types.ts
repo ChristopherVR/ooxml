@@ -476,6 +476,12 @@ export interface PowerPointViewerEmits {
 	/** Fired each time a presentation finishes loading without an error. */
 	(e: 'load', detail: ViewerLoadDetail): void;
 	/**
+	 * A presentation of 40 slides or more can be edited before all of it has loaded. `'editable'`:
+	 * its first slides can be edited now, while `load` still waits for the last one. `'incomplete'`:
+	 * that load failed, but the edited slides stay open and cannot be saved over the file.
+	 */
+	(e: 'partial-load', state: import('ooxml-ui/pptx').PartialLoadState): void;
+	/**
 	 * Fired once per distinct load failure, with a human-readable message.
 	 * An edited long deck whose load fails stays open, unsaved, so do not unmount the viewer on this
 	 * event without asking.

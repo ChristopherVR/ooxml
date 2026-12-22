@@ -21,6 +21,7 @@ async function openLongDeck(edited = false) {
 	const applied = vi.fn();
 	const abandoned = vi.fn();
 	const incomplete = vi.fn();
+	const partialLoad = vi.fn();
 	const shown = vi.fn();
 	/** One undo state, taken while slides are missing. */
 	const stored = { value: null as HistorySnapshot | null };
@@ -36,6 +37,7 @@ async function openLongDeck(edited = false) {
 				isEdited: () => edited,
 				copyTo: () => ({}),
 				incomplete,
+				partialLoad,
 				opened: vi.fn(),
 				abandoned,
 				rewriteHistory: (map) => {
@@ -47,7 +49,7 @@ async function openLongDeck(edited = false) {
 	await held.entered;
 	expect(loader.loading.value).toBe(false);
 	expect(loader.deckLoading.value).toBe(true);
-	return { held, scope, loader, applied, abandoned, incomplete, shown, stored };
+	return { held, scope, loader, applied, abandoned, incomplete, partialLoad, shown, stored };
 }
 
 it('keeps an edit and its undo state while the other slides arrive', async () => {
@@ -88,7 +90,8 @@ it('empties a deck nobody has touched when the load fails', async () => {
 }, 30_000);
 
 it('keeps an edited deck when the load fails, and stays closed to a save', async () => {
-	const { held, scope, loader, abandoned, incomplete, stored } = await openLongDeck(true);
+	const { held, scope, loader, abandoned, incomplete, partialLoad, stored } =
+		await openLongDeck(true);
 	try {
 		stored.value = { slides: [...loader.slides.value], template: {} };
 		const [first, second, ...rest] = loader.slides.value;
@@ -97,6 +100,7 @@ it('keeps an edited deck when the load fails, and stays closed to a save', async
 		held.fail();
 		expect(await waiting).toBeInstanceOf(Error);
 		await vi.waitFor(() => expect(incomplete).toHaveBeenCalledOnce());
+		expect(partialLoad.mock.calls).toEqual([['editable'], ['incomplete']]);
 		expect(abandoned).not.toHaveBeenCalled();
 		expect(loader.error.value).toBeNull();
 		expect(loader.deckLoading.value).toBe(true);

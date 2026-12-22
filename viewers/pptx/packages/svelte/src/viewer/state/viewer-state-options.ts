@@ -141,6 +141,9 @@ export function toViewerStateOptions(
 		get onload() {
 			return getProps().onload;
 		},
+		get onpartialload() {
+			return getProps().onpartialload;
+		},
 		get onerror() {
 			return getProps().onerror;
 		},

@@ -492,6 +492,7 @@ const deck = useLoadContent(() => activeContent.value, {
 			autosave.isDirty.value = false;
 		},
 		incomplete: (message) => emit('error', message),
+		partialLoad: (state) => emit('partial-load', state),
 		rewriteHistory: (map) => history.rewriteHistory(map),
 	},
 	onDeckShown: () => {

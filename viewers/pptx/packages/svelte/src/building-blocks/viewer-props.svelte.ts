@@ -63,6 +63,9 @@ export function viewerProps(getOptions: () => ViewerBuildingBlocksOptions): Powe
 		get onload() {
 			return option('onLoad');
 		},
+		get onpartialload() {
+			return option('onPartialLoad');
+		},
 		get onerror() {
 			return option('onError');
 		},
