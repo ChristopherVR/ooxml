@@ -6,6 +6,7 @@ import {
 	PICTURE_CROP_SECTIONS,
 	PICTURE_EFFECT_SECTIONS,
 	pictureDuotonePresetPatch,
+	selectionTarget,
 } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 
@@ -101,13 +102,14 @@ export function createImageSection(
 				swatch.disabled = !state.isImage;
 			}
 			if (element) {
-				adjustments.update(element, !state.isImage, element.id);
+				const target = selectionTarget(element, state.selection ?? [], (other) => other);
+				adjustments.update(target, !state.isImage, element.id);
 				// G7: `a:picLocks/@noCrop` forbids cropping this specific picture,
 				// even on an otherwise-editable image.
-				crop.update(element, !state.isImage || !state.croppable, element.id);
+				crop.update(target, !state.isImage || !state.croppable, element.id);
 				altText.update(element, !state.isImage, element.id);
-				colorEffects.update(element, !state.isImage, element.id);
-				artistic.update(element, !state.isImage, element.id);
+				colorEffects.update(target, !state.isImage, element.id);
+				artistic.update(target, !state.isImage, element.id);
 			}
 			replace.disabled = !state.isImage;
 			reset.disabled = !state.isImage || !state.imageResettable;

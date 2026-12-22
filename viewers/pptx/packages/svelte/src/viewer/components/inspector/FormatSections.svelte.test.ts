@@ -137,3 +137,19 @@ describe('Svelte Format pane sections', () => {
 		expect(section(target, 'outline')!.mixed).toBe(false);
 	});
 });
+
+it('leaves a number the selection disagrees on empty, and unchanged when left so', () => {
+	const wide = (id: string, strokeWidth: number) =>
+		({ ...shape(id), shapeStyle: { strokeWidth } }) as PptxElement;
+	const { editor, target } = setup([wide('a', 2), wide('b', 5)]);
+	select(editor, 'a', 'b');
+	const width = target.querySelector<HTMLInputElement>('[data-testid="line-width"]')!;
+	expect(width.value).toBe('');
+	width.dispatchEvent(new Event('change', { bubbles: true }));
+	flushSync();
+	expect(
+		editor.slides[0]!.elements.map(
+			(el) => (el as never as { shapeStyle: { strokeWidth: number } }).shapeStyle.strokeWidth,
+		),
+	).toStrictEqual([2, 5]);
+});

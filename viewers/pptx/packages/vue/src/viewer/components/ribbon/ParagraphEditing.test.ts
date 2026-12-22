@@ -43,7 +43,7 @@ describe('vue paragraph group', () => {
 		button('decreaseIndent').click();
 		expect(onUpdateTextStyle.mock.calls).toStrictEqual([
 			[{ align: 'right' }],
-			[{ paragraphMarginLeft: 6 }],
+			[expect.objectContaining({ paragraphMarginLeft: 6 })],
 		]);
 		await wrapper.setProps({ canEdit: false });
 		expect(button('alignLeft').disabled).toBeTruthy();
@@ -141,7 +141,29 @@ it('an indent step starts from the paragraph that holds the caret', () => {
 	wrapper.element
 		.querySelector<HTMLButtonElement>('[data-ribbon-control="home.paragraph.increaseIndent"]')!
 		.click();
-	expect(onUpdateTextStyle).toHaveBeenCalledExactlyOnceWith({ paragraphMarginLeft: 64 });
+	expect(onUpdateTextStyle).toHaveBeenCalledExactlyOnceWith(
+		expect.objectContaining({ paragraphMarginLeft: 64 }),
+	);
+	wrapper.unmount();
+	close();
+});
+
+it('shows the alignment of the paragraph that holds the caret, as the caret moves', async () => {
+	const { element, close } = openSecondParagraph();
+	element.textSegments[2]!.paragraphProperties = { align: 'right' };
+	const wrapper = mount(ParagraphGroup, {
+		props: { canEdit: true, selectedElement: element, onUpdateTextStyle: vi.fn() },
+	});
+	const pressed = () =>
+		wrapper.element
+			.querySelector('[data-ribbon-control="home.paragraph.alignRight"]')!
+			.getAttribute('aria-pressed');
+	expect(pressed()).toBe('true');
+	const surface = document.querySelector('[data-inline-editor]')!;
+	window.getSelection()!.setBaseAndExtent(surface, 0, surface, 0);
+	document.dispatchEvent(new Event('selectionchange'));
+	await wrapper.vm.$nextTick();
+	expect(pressed()).not.toBe('true');
 	wrapper.unmount();
 	close();
 });

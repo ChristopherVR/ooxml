@@ -21,6 +21,7 @@ import { mergeTextStyleUpdate } from './font-family-update';
 import { describeFormatPatch } from './inspector/format-change';
 import { shapeOutlineChange } from './ribbon-home-commands';
 import { textStyleFlagsOf } from './selection-format-state';
+import { withSteppedIndents } from './paragraph-indent-step';
 import { textFontSizePxToPt } from './text-format-presets';
 import {
 	paragraphOverridePatch,
@@ -200,7 +201,9 @@ export function textStylePatch(el: PptxElement, changes: Partial<TextStyle>): Pa
 			: {}),
 		textStyle: mergeTextStyleUpdate(base, exclusive),
 	} as Partial<PptxElement>;
-	return describeFormatPatch(patch, { textStyle: changes });
+	return describeFormatPatch(withSteppedIndents(el, changes, undefined, patch), {
+		textStyle: changes,
+	});
 }
 
 /**

@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest';
 import { EditorStateService } from './editor-state.service';
 import { InspectorPanelComponent } from './inspector-panel.component';
 import { IsMobileService } from './is-mobile';
+import { FormatSelectionService } from './live-paragraph-style';
 import { LoadContentService } from './load-content.service';
 import { RecentColorsService } from './recent-colors.service';
 
@@ -55,6 +56,7 @@ function harness(tableStyleMap: ParsedTableStyleMap | undefined, tableStylesToDe
 			{ provide: LoadContentService, useValue: fakeLoader },
 			EditorStateService,
 			IsMobileService,
+			FormatSelectionService,
 			RecentColorsService,
 		],
 	});
@@ -105,6 +107,7 @@ describe('inspectorPanelComponent table style map handlers', () => {
 				{ provide: LoadContentService, useValue: null },
 				EditorStateService,
 				IsMobileService,
+				FormatSelectionService,
 				RecentColorsService,
 			],
 		});

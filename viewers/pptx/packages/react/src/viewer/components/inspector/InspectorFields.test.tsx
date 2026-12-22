@@ -11,6 +11,7 @@ import {
 	PICTURE_ADJUSTMENT_SECTIONS,
 	SHAPE_EFFECT_SECTIONS,
 	SHAPE_LINE_SECTIONS,
+	shapeStyleTarget,
 	TEXT_BOX_SECTIONS,
 } from 'ooxml-ui/pptx';
 import type {
@@ -25,6 +26,7 @@ import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMarkedRoot, marked } from '../../i18n/marking-translator.test-support';
+import { FormatSelectionContext } from './format-selection-context';
 import { ImagePropertiesPanel } from './ImagePropertiesPanel';
 import { InspectorFields } from './InspectorFields';
 import { MediaPlaybackBookmarks } from './MediaPlaybackBookmarks';
@@ -385,4 +387,35 @@ describe('mediaPlaybackBookmarks playback fields', () => {
 		});
 		expect(onUpdateElement).toHaveBeenCalledWith({ loop: true });
 	});
+});
+
+it('leaves a number the selection disagrees on empty, and unchanged when left so', () => {
+	const shape = (id: string, strokeWidth: number) =>
+		({
+			id,
+			type: 'shape',
+			x: 0,
+			y: 0,
+			width: 1,
+			height: 1,
+			shapeStyle: { strokeWidth },
+		}) as PptxElement;
+	const selection = [shape('a', 2), shape('b', 5)];
+	const onPatch = vi.fn();
+	act(() =>
+		root.render(
+			<FormatSelectionContext.Provider value={selection}>
+				<InspectorFields
+					sections={SHAPE_LINE_SECTIONS}
+					target={{ strokeWidth: 2 } as ShapeStyle | undefined}
+					read={shapeStyleTarget}
+					onPatch={onPatch}
+				/>
+			</FormatSelectionContext.Provider>,
+		),
+	);
+	const width = byTestId('line-width')!;
+	expect(width.value).toBe('');
+	act(() => void width.dispatchEvent(new Event('change', { bubbles: true })));
+	expect(onPatch).not.toHaveBeenCalled();
 });

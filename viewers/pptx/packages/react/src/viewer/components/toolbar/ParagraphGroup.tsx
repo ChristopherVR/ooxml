@@ -3,14 +3,15 @@ import {
 	homeGalleryApply,
 	homeGalleryControls,
 	paragraphHomeAction,
-	paragraphHomeAlign,
 	paragraphHomeControls,
+	paragraphHomeFormat,
 	steppedParagraphIndent,
 	withHomeGalleries,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import React, { useCallback, useMemo } from 'react';
 
+import { useLiveParagraphStyle } from '../../hooks/useLiveParagraphStyle';
 import { useTranslation } from '../../i18n/use-translation';
 import { useRibbonGalleryCommands } from '../ribbon-gallery-context';
 import { groupAttr } from './PowerPointRibbonControls';
@@ -36,32 +37,21 @@ export function ParagraphGroup(p: ParagraphGroupProps): React.ReactElement {
 	const { t } = useTranslation();
 	const { canMut, canFormat, effectiveTs, selectedElement, onUpdateTextStyle, onToggleBullets } = p;
 	const commands = useRibbonGalleryCommands();
-	const align = paragraphHomeAlign(effectiveTs?.align);
+	// The paragraphs being edited; a table has none of its own and shows its cells' style.
+	const paragraphStyle = useLiveParagraphStyle(selectedElement) ?? effectiveTs;
 	const enabled = canMut && canFormat;
 	const controls = useMemo(
 		() =>
 			withHomeGalleries(
 				paragraphHomeControls({
 					enabled,
-					align,
 					list: p.bulletKind === 'mixed' ? 'none' : p.bulletKind,
-					lineSpacing: effectiveTs?.lineSpacing,
-					columns: effectiveTs?.columnCount,
-					textDirection: effectiveTs?.textDirection,
+					...paragraphHomeFormat(paragraphStyle),
 				}),
 				homeGalleryControls('paragraph', commands?.context ?? { element: null }, enabled),
 				Boolean(commands?.editable) && enabled,
 			),
-		[
-			enabled,
-			align,
-			p.bulletKind,
-			effectiveTs?.lineSpacing,
-			effectiveTs?.columnCount,
-			effectiveTs?.textDirection,
-			commands?.context,
-			commands?.editable,
-		],
+		[enabled, p.bulletKind, paragraphStyle, commands?.context, commands?.editable],
 	);
 	const request = useCallback(
 		(id: string, _part?: string, intent?: RibbonHomeIntent) => {

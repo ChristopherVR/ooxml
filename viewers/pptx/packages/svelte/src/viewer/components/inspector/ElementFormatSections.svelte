@@ -69,6 +69,7 @@
 				<InspectorFields
 					sections={TABLE_TEXT_SECTIONS[view.id]}
 					target={el as PptxElement}
+					read={(other) => (other.type === 'table' ? other : undefined)}
 					targetKey={el.id}
 					disabled={!editor.editable}
 					onpatch={(patch) => editor.patchSelectedFormat(patch)}

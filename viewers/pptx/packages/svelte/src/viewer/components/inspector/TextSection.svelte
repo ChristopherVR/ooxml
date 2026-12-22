@@ -17,11 +17,14 @@
 		PARAGRAPH_SPACING_SECTIONS,
 		TEXT_BOX_SECTIONS,
 		textColorOf,
+		paragraphStyleAtLiveSelection,
+		textStyleTarget,
 	} from 'ooxml-ui/pptx';
 	import type { ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
+	import { liveParagraphStyle } from '../../state/live-paragraphs';
 	import InspectorFields from './InspectorFields.svelte';
 	import { liveColorEvents, liveElementColor } from './live-color';
 	import RecentColorsRow from './RecentColorsRow.svelte';
@@ -44,6 +47,7 @@
 	const showFont = $derived(part !== 'paragraph');
 	const showParagraph = $derived(part !== 'font');
 	const t = useTranslator();
+	const liveParagraph = liveParagraphStyle();
 
 	const textColor = $derived(textColorOf(el));
 	const textColorRef = $derived('textStyle' in el ? el.textStyle?.colorRef : undefined);
@@ -71,7 +75,7 @@
 </script>
 
 {#if showParagraph}
-	<InspectorFields sections={TEXT_BOX_SECTIONS} target={textStyle} onpatch={patchText} />
+	<InspectorFields sections={TEXT_BOX_SECTIONS} target={textStyle} read={textStyleTarget} onpatch={patchText} />
 {/if}
 
 {#if showFont}
@@ -95,6 +99,7 @@
 <InspectorFields
 	sections={CHARACTER_SPACING_SECTIONS}
 	target={textStyle}
+	read={textStyleTarget}
 	disabled={!editor.editable}
 	onpatch={patchText}
 />
@@ -105,7 +110,8 @@
 {#if showParagraph}
 	<InspectorFields
 		sections={PARAGRAPH_SPACING_SECTIONS}
-		target={textStyle}
+		target={liveParagraph(el) ?? textStyle}
+		read={paragraphStyleAtLiveSelection}
 		disabled={!editor.editable}
 		onpatch={patchText}
 	/>

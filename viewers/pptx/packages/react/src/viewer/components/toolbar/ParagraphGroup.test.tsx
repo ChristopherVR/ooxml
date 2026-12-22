@@ -61,13 +61,19 @@ describe('paragraph group', () => {
 		act(() => button('home.paragraph.alignRight').click());
 		expect(p.onUpdateTextStyle).toHaveBeenLastCalledWith({ align: 'right' });
 		act(() => button('home.paragraph.increaseIndent').click());
-		expect(p.onUpdateTextStyle).toHaveBeenLastCalledWith({ paragraphMarginLeft: 54 });
+		expect(p.onUpdateTextStyle).toHaveBeenLastCalledWith(
+			expect.objectContaining({ paragraphMarginLeft: 54 }),
+		);
 		act(() => button('home.paragraph.decreaseIndent').click());
-		expect(p.onUpdateTextStyle).toHaveBeenLastCalledWith({ paragraphMarginLeft: 6 });
+		expect(p.onUpdateTextStyle).toHaveBeenLastCalledWith(
+			expect.objectContaining({ paragraphMarginLeft: 6 }),
+		);
 		const flat = props({ effectiveTs: { paragraphMarginLeft: 10 } });
 		act(() => root.render(<ParagraphGroup {...flat} />));
 		act(() => button('home.paragraph.decreaseIndent').click());
-		expect(flat.onUpdateTextStyle).toHaveBeenLastCalledWith({ paragraphMarginLeft: 0 });
+		expect(flat.onUpdateTextStyle).toHaveBeenLastCalledWith(
+			expect.objectContaining({ paragraphMarginLeft: 0 }),
+		);
 	});
 
 	it('does not edit when the selection cannot be formatted', () => {
@@ -192,6 +198,21 @@ it('an indent step starts from the paragraph that holds the caret', () => {
 	const p = props({ selectedElement: element, effectiveTs: {} });
 	act(() => root.render(<ParagraphGroup {...p} />));
 	act(() => button('home.paragraph.increaseIndent').click());
-	expect(p.onUpdateTextStyle).toHaveBeenLastCalledWith({ paragraphMarginLeft: 64 });
+	expect(p.onUpdateTextStyle).toHaveBeenLastCalledWith(
+		expect.objectContaining({ paragraphMarginLeft: 64 }),
+	);
+	close();
+});
+
+it('shows the alignment of the paragraph that holds the caret, as the caret moves', () => {
+	const { element, close } = openSecondParagraph();
+	element.textSegments[2]!.paragraphProperties = { align: 'right' };
+	act(() => root.render(<ParagraphGroup {...props({ selectedElement: element })} />));
+	const pressed = () => button('home.paragraph.alignRight').getAttribute('aria-pressed');
+	expect(pressed()).toBe('true');
+	const surface = document.querySelector('[data-inline-editor]')!;
+	window.getSelection()!.setBaseAndExtent(surface, 0, surface, 0);
+	act(() => void document.dispatchEvent(new Event('selectionchange')));
+	expect(pressed()).not.toBe('true');
 	close();
 });

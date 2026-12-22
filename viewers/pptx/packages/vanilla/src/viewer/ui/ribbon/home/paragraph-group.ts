@@ -2,12 +2,13 @@ import type { RibbonGalleryId } from 'ooxml-ui/pptx';
 import {
 	homeGalleryControls,
 	paragraphHomeAction,
-	paragraphHomeAlign,
 	paragraphHomeControls,
+	paragraphHomeFormat,
 	registerPptxWebControls,
 	withHomeGalleries,
+	createLiveParagraphs,
 } from 'ooxml-ui/pptx';
-import type { TextStyle } from 'pptx-viewer-core';
+import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 
 import type { TextFormatState } from '../../../editor/editor-format-mutations';
 import type { Translator } from '../../../i18n';
@@ -32,6 +33,8 @@ export interface ParagraphGroupState {
 	canFormat: boolean;
 	editable: boolean;
 	text: TextFormatState;
+	/** The selected element, whose paragraphs the group shows while they are edited. */
+	element?: PptxElement | undefined;
 }
 
 export interface ParagraphGroup {
@@ -95,14 +98,24 @@ export function createParagraphGroup(
 	});
 	row.append(strip.el);
 
-	let last = { enabled: false, editable: false, text: undefined as TextFormatState | undefined };
+	let last: Partial<ParagraphGroupState> & { enabled: boolean; editable: boolean } = {
+		enabled: false,
+		editable: false,
+	};
+	const live = createLiveParagraphs();
+	let stopLive: (() => void) | undefined;
 	const render = () => {
 		const { text } = last;
+		stopLive?.();
+		stopLive = live.subscribe(render, el);
+		const style = live.style(last.element) ?? {
+			align: text?.align,
+			lineSpacing: text?.lineSpacing,
+		};
 		const base = paragraphHomeControls({
 			enabled: last.enabled,
-			align: paragraphHomeAlign(text?.align),
 			list: text?.listType === 'bullet' || text?.listType === 'numbered' ? text.listType : 'none',
-			lineSpacing: text?.lineSpacing,
+			...paragraphHomeFormat(style),
 		});
 		strip.set(
 			withHomeGalleries(
@@ -117,8 +130,8 @@ export function createParagraphGroup(
 
 	return {
 		el,
-		update({ canFormat, editable, text }) {
-			last = { enabled: editable && canFormat, editable, text };
+		update({ canFormat, editable, text, element }) {
+			last = { enabled: editable && canFormat, editable, text, element };
 			render();
 		},
 	};

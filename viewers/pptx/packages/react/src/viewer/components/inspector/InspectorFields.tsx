@@ -4,6 +4,7 @@ import {
 	inspectorTogglePatch,
 	linkedContentUrl,
 	resolveInspectorSections,
+	selectionTarget,
 } from 'ooxml-ui/pptx';
 import type {
 	InspectorFieldValue,
@@ -17,6 +18,7 @@ import { useTranslation } from '../../i18n/use-translation';
 import { LinkedContentContext } from '../linked-content-context';
 import { WebCheckbox, WebSelect } from '../WebControls';
 import { COL2, LBL, NUM, RNG, SEL } from './FillStrokeHelpers';
+import { FormatSelectionContext } from './format-selection-context';
 import { LiveColorInput } from './LiveColorInput';
 
 export interface InspectorFieldsProps<T, P> {
@@ -27,6 +29,8 @@ export interface InspectorFieldsProps<T, P> {
 	/** Receives the patch a control change produces. */
 	onPatch: (patch: P) => void;
 	disabled?: boolean;
+	/** What the fields read on another selected element; a value they disagree on is left blank. */
+	read?: (el: PptxElement) => T | undefined;
 	/**
 	 * For the colour fields: the value the descriptors read on any element, and
 	 * how a field patch lands on it. With both, a drag through a colour picker
@@ -50,11 +54,13 @@ export function InspectorFields<T, P>({
 	target,
 	onPatch,
 	disabled = false,
+	read,
 	liveTarget,
 	livePatch,
 }: InspectorFieldsProps<T, P>): React.ReactElement {
 	const { t } = useTranslation();
-	const views = resolveInspectorSections(sections, target);
+	const selection = useContext(FormatSelectionContext);
+	const views = resolveInspectorSections(sections, selectionTarget(target, selection, read));
 	// A field preview draws the selected picture; a linked one only once this viewer allows it.
 	const linkedContent = useContext(LinkedContentContext);
 
@@ -206,7 +212,7 @@ export function InspectorFields<T, P>({
 					min={field.min}
 					max={field.max}
 					step={field.step}
-					value={Number(field.value)}
+					value={field.value === '' ? '' : Number(field.value)}
 					disabled={disabled}
 					onChange={(e) => change(sectionId, field.id, e.target.value)}
 					className={field.control === 'range' ? RNG : NUM}

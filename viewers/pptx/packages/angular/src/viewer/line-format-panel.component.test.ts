@@ -8,13 +8,14 @@
  */
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import type { InputSignal, OutputEmitterRef } from '@angular/core';
-import { SHAPE_LINE_SECTIONS } from 'ooxml-ui/pptx';
+import { SHAPE_LINE_SECTIONS, shapeStyleTarget } from 'ooxml-ui/pptx';
 import type { InspectorSectionDescriptor, InspectorSectionView } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { InspectorFieldsComponent } from './inspector-fields.component';
 import { LineFormatPanelComponent } from './line-format-panel.component';
+import { FormatSelectionService } from './live-paragraph-style';
 
 type Target = ShapeStyle | undefined;
 
@@ -86,4 +87,39 @@ describe('lineFormatPanelComponent', () => {
 			shapeStyle: { strokeWidth: 2, lineCap: 'sq', strokeDash: 'dash' },
 		});
 	});
+});
+
+it('leaves a number the selection disagrees on empty, and unchanged when left so', () => {
+	const shape = (id: string, strokeWidth: number) =>
+		({
+			id,
+			type: 'shape',
+			x: 0,
+			y: 0,
+			width: 1,
+			height: 1,
+			shapeStyle: { strokeWidth },
+		}) as PptxElement;
+	const selection = [shape('a', 2), shape('b', 5)];
+	const service = new FormatSelectionService();
+	service.elements = () => selection;
+	const fields = runInInjectionContext(
+		Injector.create({ providers: [{ provide: FormatSelectionService, useValue: service }] }),
+		() => new InspectorFieldsComponent<Target, Partial<ShapeStyle>>(),
+	);
+	Object.assign(fields, {
+		sections: signal(SHAPE_LINE_SECTIONS),
+		target: signal({ strokeWidth: 2 }),
+		disabled: signal(false),
+		read: signal(shapeStyleTarget),
+	});
+	const [view] = fields['views']() as InspectorSectionView[];
+	expect(view!.fields.find(({ id }) => id === 'strokeWidth')).toMatchObject({
+		value: '',
+		mixed: true,
+	});
+	const emit = vi.spyOn(fields.patch as OutputEmitterRef<Partial<ShapeStyle>>, 'emit');
+	const input = document.createElement('input');
+	fields['onField']('line', 'strokeWidth', { target: input } as unknown as Event);
+	expect(emit).not.toHaveBeenCalled();
 });

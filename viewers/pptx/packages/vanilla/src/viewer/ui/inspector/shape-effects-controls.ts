@@ -1,4 +1,9 @@
-import { SHAPE_EFFECT_SECTIONS, SHAPE_PRESET_DEFS } from 'ooxml-ui/pptx';
+import {
+	SHAPE_EFFECT_SECTIONS,
+	SHAPE_PRESET_DEFS,
+	selectionTarget,
+	shapeStyleTarget,
+} from 'ooxml-ui/pptx';
 
 import type { Translator } from '../../i18n';
 import { createEl } from '../../render';
@@ -57,7 +62,11 @@ export function createShapeEffectsControls(
 	return {
 		el,
 		update(state) {
-			effects.update(state.shapeStyle, !state.canShape, state.elementId);
+			effects.update(
+				selectionTarget(state.shapeStyle, state.selection ?? [], shapeStyleTarget),
+				!state.canShape,
+				state.elementId,
+			);
 			shapeType.setValue(state.shapeType ?? 'rect');
 			shapeType.el.hidden = !state.shapeType;
 			shapeType.setDisabled(!state.canShape);

@@ -3,8 +3,8 @@
 	 * ParagraphGroup: the whole Home > Paragraph group as the shared
 	 * `pptx-ui-ribbon-home-paragraph` element: Bullets and Numbering toggles with
 	 * their library galleries, indent, alignment, line spacing, text direction and
-	 * columns. List state comes from semantic paragraph bullets; other formatting
-	 * uses the element's base text style. Every edit goes through
+	 * columns. List state comes from semantic paragraph bullets; the rest shows the
+	 * paragraphs being edited, or all of them. Every edit goes through
 	 * `EditorState.patchSelected`; gallery picks go through the ribbon gallery host.
 	 */
 	import type { TextStyle } from 'pptx-viewer-core';
@@ -14,14 +14,15 @@
 		homeGalleryControls,
 		homeSnapshotTranslator,
 		paragraphHomeAction,
-		paragraphHomeAlign,
 		paragraphHomeControls,
+		paragraphHomeFormat,
 		withHomeGalleries,
 	} from 'ooxml-ui/pptx';
 	import type { RibbonHomeRequestEvent } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../../i18n/context';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
+	import { liveParagraphStyle } from '../../../state/live-paragraphs';
 	import { refocusViewerRoot } from '../anchored-popup';
 	import { useRibbonGalleryHost } from '../galleries/ribbon-gallery-host';
 	import { homeGalleryId } from './home-adapter';
@@ -40,7 +41,8 @@
 
 	const el = $derived(editor.selectedElement);
 	const active = $derived(editor.editable && el !== undefined && hasTextProperties(el));
-	const style = $derived<TextStyle>(el && hasTextProperties(el) ? (el.textStyle ?? {}) : {});
+	const liveParagraph = liveParagraphStyle();
+	const style = $derived(liveParagraph(el));
 	const listKind = $derived(el && hasTextProperties(el) ? elementBulletKind(el) : 'none');
 
 	// Align Text also anchors the text of table cells, so a table keeps its galleries available.
@@ -49,11 +51,8 @@
 		controls: withHomeGalleries(
 			paragraphHomeControls({
 				enabled: active,
-				align: paragraphHomeAlign(style.align),
 				list: listKind === 'bullet' || listKind === 'numbered' ? listKind : 'none',
-				lineSpacing: style.lineSpacing,
-				columns: style.columnCount,
-				textDirection: style.textDirection,
+				...paragraphHomeFormat(style),
 			}),
 			homeGalleryControls('paragraph', host?.context() ?? { element: el ?? null }, galleries),
 			galleries,

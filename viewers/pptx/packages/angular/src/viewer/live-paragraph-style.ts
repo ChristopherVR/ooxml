@@ -1,0 +1,23 @@
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import type { Signal } from '@angular/core';
+import { createLiveParagraphs } from 'ooxml-ui/pptx';
+import type { PptxElement, TextStyle } from 'pptx-viewer-core';
+
+/** The format of the paragraphs being edited in `element`, or of all of them; it follows the caret. */
+export function injectLiveParagraphStyle(
+	element: () => PptxElement | null | undefined,
+): Signal<TextStyle | undefined> {
+	const paragraphs = createLiveParagraphs();
+	const moved = signal(0);
+	inject(DestroyRef).onDestroy(paragraphs.subscribe(() => moved.update((count) => count + 1)));
+	return computed(() => {
+		moved();
+		return paragraphs.style(element());
+	});
+}
+
+/** The elements the Format pane formats, primary first. Provided by the inspector panel. */
+@Injectable()
+export class FormatSelectionService {
+	elements: () => readonly PptxElement[] = () => [];
+}

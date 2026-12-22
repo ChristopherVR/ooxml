@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEditPatch, SHAPE_EFFECT_SECTIONS } from 'ooxml-ui/pptx';
+import { formatEditPatch, SHAPE_EFFECT_SECTIONS, shapeStyleTarget } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
 import { computed } from 'vue';
@@ -111,6 +111,7 @@ function onOpacity(value: string): void {
 			<InspectorFields
 				:sections="SHAPE_EFFECT_SECTIONS"
 				:target="shapeStyle"
+				:read="shapeStyleTarget"
 				:target-key="props.element.id"
 				:lookup="styleOf"
 				@patch="onEffectPatch"

@@ -15,7 +15,7 @@ export function activateInlineTextList(
 	element: PptxElement,
 	attach: (root: HTMLElement, seed: InlineListSeed) => void,
 ): boolean | undefined {
-	const seed = createInlineListSeed(element);
+	const seed = createInlineListSeed(element, { shownText: readEditableText(surface) });
 	if (!seed || !('textSegments' in element)) {
 		return undefined;
 	}

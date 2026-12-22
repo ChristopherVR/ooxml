@@ -8,7 +8,11 @@
 	 * `InspectorPanel` alongside `FillStrokeSection` for shape-property
 	 * elements only.
 	 */
-	import { formatEditPatch, SHAPE_EFFECT_SECTIONS } from 'ooxml-ui/pptx';
+	import {
+		formatEditPatch,
+		SHAPE_EFFECT_SECTIONS,
+		shapeStyleTarget,
+	} from 'ooxml-ui/pptx';
 	import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 	import { hasShapeProperties } from 'pptx-viewer-core';
 
@@ -45,6 +49,7 @@
 	<InspectorFields
 		sections={SHAPE_EFFECT_SECTIONS}
 		target={shapeStyle}
+		read={shapeStyleTarget}
 		{onpatch}
 		{onpreview}
 		targetKey={el.id}

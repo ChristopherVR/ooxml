@@ -24,6 +24,7 @@
 	import type { FormatMixedHost } from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
 
 	import { useTranslator } from '../../../i18n/context';
+	import { provideFormatSelection } from '../../state/live-paragraphs';
 	import { controllerState } from '../../state/controller-state';
 
 	const {
@@ -40,6 +41,7 @@
 		onpatch?: (patch: Partial<PptxElement>) => void;
 	} = $props();
 	const t = useTranslator();
+	provideFormatSelection(() => elements);
 	const paneState = $derived(controllerState(pane));
 	const views = $derived(resolveFormatSections(elements));
 	const category = $derived(resolveFormatCategory(elements));

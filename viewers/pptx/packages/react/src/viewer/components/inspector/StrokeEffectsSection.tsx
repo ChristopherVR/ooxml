@@ -3,6 +3,7 @@ import {
 	SHAPE_LINE_SECTIONS,
 	shapeOutlineChange,
 	shapeQuickStylePatch,
+	shapeStyleTarget,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxThemeColorRef, ShapeStyle } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
@@ -69,6 +70,7 @@ export function StrokeEffectsSection({
 					sections={SHAPE_LINE_SECTIONS}
 					target={style}
 					onPatch={onUpdateShapeStyle}
+					read={shapeStyleTarget}
 				/>
 			)}
 			{show('effects') && (
@@ -76,6 +78,7 @@ export function StrokeEffectsSection({
 					sections={SHAPE_EFFECT_SECTIONS}
 					target={style}
 					onPatch={onUpdateShapeStyle}
+					read={shapeStyleTarget}
 					liveTarget={shapeStyleOf}
 					livePatch={shapeQuickStylePatch}
 				/>

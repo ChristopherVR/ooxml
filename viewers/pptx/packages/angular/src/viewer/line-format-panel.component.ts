@@ -18,7 +18,7 @@
  */
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { SHAPE_LINE_SECTIONS, formatEditPatch } from 'ooxml-ui/pptx';
+import { SHAPE_LINE_SECTIONS, formatEditPatch, shapeStyleTarget } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
 
@@ -36,6 +36,7 @@ import { InspectorFieldsComponent } from './inspector-fields.component';
 			<pptx-inspector-fields
 				class="pptx-ng-lf"
 				[sections]="sections"
+				[read]="readStyle"
 				[target]="style()"
 				(patch)="onLinePatch($event)"
 			/>
@@ -55,6 +56,7 @@ export class LineFormatPanelComponent {
 	readonly element = input.required<PptxElement>();
 	readonly patch = output<Partial<PptxElement>>();
 
+	protected readonly readStyle = shapeStyleTarget;
 	protected readonly sections = SHAPE_LINE_SECTIONS;
 
 	protected readonly applicable = computed(() => hasShapeProperties(this.element()));

@@ -1,9 +1,10 @@
 // oxlint-disable react-hooks/rules-of-hooks
 import { mount } from '@vue/test-utils';
-import { SHAPE_EFFECT_SECTIONS } from 'ooxml-ui/pptx';
-import type { ShapeStyle } from 'pptx-viewer-core';
+import { SHAPE_EFFECT_SECTIONS, SHAPE_LINE_SECTIONS, shapeStyleTarget } from 'ooxml-ui/pptx';
+import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 import { describe, expect, it } from 'vitest';
 
+import { FormatSelectionKey } from '../../composables/format-selection-context';
 import InspectorFields from './InspectorFields.vue';
 import { setControlValue } from './test-control-value';
 
@@ -60,4 +61,26 @@ describe('inspectorFields (effects)', () => {
 		await setControlValue(wrapper.find('[data-testid="fx-bevel-type"]'), 'slope');
 		expect(lastPatch(wrapper).shape3d).toMatchObject({ bevelTopType: 'slope' });
 	});
+});
+
+it('leaves a number the selection disagrees on empty, and unchanged when left so', async () => {
+	const shape = (id: string, strokeWidth: number) =>
+		({
+			id,
+			type: 'shape',
+			x: 0,
+			y: 0,
+			width: 1,
+			height: 1,
+			shapeStyle: { strokeWidth },
+		}) as PptxElement;
+	const selection = [shape('a', 2), shape('b', 5)];
+	const wrapper = mount(InspectorFields, {
+		props: { sections: SHAPE_LINE_SECTIONS, target: { strokeWidth: 2 }, read: shapeStyleTarget },
+		global: { provide: { [FormatSelectionKey as symbol]: () => selection } },
+	});
+	const width = wrapper.find('[data-testid="line-width"]');
+	expect((width.element as HTMLInputElement).value).toBe('');
+	await width.trigger('change');
+	expect(wrapper.emitted('patch')).toBeUndefined();
 });

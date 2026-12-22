@@ -23,6 +23,7 @@ import { EffectsPanelComponent } from './effects-panel.component';
 import { InspectorFieldsComponent } from './inspector-fields.component';
 import { InspectorPanelComponent } from './inspector-panel.component';
 import { IsMobileService } from './is-mobile';
+import { FormatSelectionService } from './live-paragraph-style';
 import { RecentColorsService } from './recent-colors.service';
 import {
 	colorInputEvent,
@@ -95,6 +96,7 @@ function harness(live = true) {
 				{ provide: EditorStateService, useValue: editor },
 				{ provide: RecentColorsService, useValue: recentColors },
 				{ provide: IsMobileService, useValue: { isMobile: () => false } },
+				FormatSelectionService,
 			],
 		}),
 		() => new InspectorPanelComponent(),

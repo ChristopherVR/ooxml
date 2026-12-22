@@ -84,7 +84,7 @@ watch(
 		if (listSeed.value) {
 			return;
 		}
-		const seed = createInlineListSeed(toRaw(element));
+		const seed = createInlineListSeed(toRaw(element), { shownText: extractText() });
 		if (!seed) {
 			syncLiveText(editorRef.value, toRaw(element));
 			return;

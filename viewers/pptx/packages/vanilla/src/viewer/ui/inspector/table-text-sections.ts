@@ -1,4 +1,6 @@
+import { selectionTarget } from 'ooxml-ui/pptx';
 import { TABLE_TEXT_SECTIONS } from 'ooxml-ui/pptx/render/inspector/table-text-fields';
+import type { PptxElement } from 'pptx-viewer-core';
 
 import type { Translator } from '../../i18n';
 import { createInspectorFields } from './inspector-fields';
@@ -31,7 +33,10 @@ export function createTableTextSections(
 			for (const part of parts) {
 				part.el.hidden = element?.type !== 'table';
 				if (element?.type === 'table') {
-					part.update(element, false, element.id);
+					const target = selectionTarget<PptxElement>(element, state.selection ?? [], (other) =>
+						other.type === 'table' ? other : undefined,
+					);
+					part.update(target, false, element.id);
 				}
 			}
 		},

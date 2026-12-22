@@ -22,6 +22,7 @@
 		shapeFillOptionsSections,
 		shapeFillPatch,
 		shapeFillStyleOf,
+		shapeStyleTarget,
 	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
@@ -86,7 +87,12 @@
 	}
 </script>
 
-<InspectorFields sections={SHAPE_FILL_MODE_SECTIONS} target={style} onpatch={patchStyle} />
+<InspectorFields
+	sections={SHAPE_FILL_MODE_SECTIONS}
+	target={style}
+	read={shapeStyleTarget}
+	onpatch={patchStyle}
+/>
 
 {#if view.color}
 	<label class="pptx-svelte-inspector-color">
@@ -102,7 +108,12 @@
 	</label>
 {/if}
 
-<InspectorFields sections={optionSections} target={style} onpatch={patchStyle} />
+<InspectorFields
+	sections={optionSections}
+	target={style}
+	read={shapeStyleTarget}
+	onpatch={patchStyle}
+/>
 
 {#if view.stops}
 	<GradientPanel

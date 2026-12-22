@@ -32,6 +32,7 @@ import {
 	inspectorTogglePatch,
 	linkedContentUrl,
 	resolveInspectorSections,
+	selectionTarget,
 } from 'ooxml-ui/pptx';
 import type {
 	InspectorFieldOption,
@@ -39,9 +40,11 @@ import type {
 	InspectorSectionDescriptor,
 	InspectorSectionView,
 } from 'ooxml-ui/pptx';
+import type { PptxElement } from 'pptx-viewer-core';
 
 import { isCheckboxControl, isSelectControl } from './control-event-targets';
 import { injectLinkedContentAllowed } from './external-content.service';
+import { FormatSelectionService } from './live-paragraph-style';
 import { RecentColorsService } from './recent-colors.service';
 import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 
@@ -384,6 +387,9 @@ export class InspectorFieldsComponent<T, P> {
 	/** The value the descriptors read. */
 	readonly target = input.required<T>();
 	readonly disabled = input(false);
+	/** What the fields read on another selected element; a value they disagree on is left blank. */
+	readonly read = input<((element: PptxElement) => T | undefined) | undefined>(undefined);
+	private readonly selection = inject(FormatSelectionService, { optional: true });
 
 	/** Emits the patch a control change produces. */
 	readonly patch = output<P>();
@@ -416,7 +422,10 @@ export class InspectorFieldsComponent<T, P> {
 	}
 
 	protected readonly views = computed<InspectorSectionView[]>(() =>
-		resolveInspectorSections(this.sections(), this.target()),
+		resolveInspectorSections(
+			this.sections(),
+			selectionTarget(this.target(), this.selection?.elements() ?? [], this.read()),
+		),
 	);
 
 	protected onToggle(sectionId: string, event: Event): void {

@@ -72,7 +72,7 @@
 {/if}
 {#if part !== 'lock'}
 	<div data-pptx-inspector-section={part === 'geometry' ? 'transform' : undefined}>
-		<InspectorFields sections={sizePositionSections(el)} target={el} onpatch={commit} />
+		<InspectorFields sections={sizePositionSections(el)} target={el} read={(other) => other} onpatch={commit} />
 		{#if el.type === 'zoom'}
 			<pptx-ui-zoom-cover state={zoomCover} onzoom-cover-patch={applyCover}></pptx-ui-zoom-cover>
 		{/if}

@@ -48,7 +48,10 @@ export function useInlineListEditor(
 			collaboration.patcher.beginTextEdit
 				? collaboration
 				: undefined;
-		const candidate = createInlineListSeed(element, { includePlain: Boolean(connected) });
+		const candidate = createInlineListSeed(element, {
+			includePlain: Boolean(connected),
+			shownText: liveRoot ? readEditableText(liveRoot) : undefined,
+		});
 		activationMismatch = Boolean(candidate && liveRoot && readEditableText(liveRoot) !== modelBody);
 		const seed = activationMismatch ? undefined : candidate;
 		const activationSelection =

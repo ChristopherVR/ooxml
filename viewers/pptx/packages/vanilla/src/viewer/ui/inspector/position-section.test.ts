@@ -1,3 +1,4 @@
+import type { PptxElement } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../../i18n';
@@ -95,4 +96,24 @@ describe('position section geometry fields', () => {
 		position.update(state({ hasSelection: false }));
 		expect(field('rotation').disabled).toBeTruthy();
 	});
+});
+
+it('leaves a number the selection disagrees on empty, and unchanged when left so', () => {
+	const element = (id: string, width: number) =>
+		({ id, type: 'shape', x: 0, y: 0, width, height: 50, rotation: 0 }) as PptxElement;
+	const setGeometry = vi.fn();
+	const position = createPositionSection(
+		document,
+		createTranslator(),
+		sectionFactory(),
+		setGeometry,
+		vi.fn(),
+	);
+	position.update(state({ selection: [element('a', 100), element('b', 300)] }));
+	const inputs = [...position.el.querySelectorAll('input')];
+	expect(inputs.map((input) => input.value)).toStrictEqual(expect.arrayContaining(['', '0', '50']));
+	const blank = inputs.filter((input) => input.value === '');
+	expect(blank).toHaveLength(1);
+	blank[0]!.dispatchEvent(new Event('change', { bubbles: true }));
+	expect(setGeometry).not.toHaveBeenCalled();
 });

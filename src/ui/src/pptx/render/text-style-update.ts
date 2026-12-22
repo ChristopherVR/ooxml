@@ -18,6 +18,7 @@ import { textRunsStylePatch } from 'ooxml-core/pptx/editor/render/text-runs-styl
 import { mergeTextStyleUpdate } from './font-family-update';
 import type { InlineTextSelection } from './inline-selection-utils';
 import { applyStyleToSelectedSegments } from './inline-selection-utils';
+import { withSteppedIndents } from './paragraph-indent-step';
 import type { TextDecorationFlag } from './selection-format-state';
 import { TEXT_DECORATION_FLAGS } from './selection-format-state';
 import { restoreParagraphMetadata } from './text-list-style-update';
@@ -65,6 +66,18 @@ export function applyTextStyleUpdate(
 		return { patch: {}, newSelection: null };
 	}
 	const current = segments ?? element.textSegments;
+	const result = buildTextStyleUpdate(element, updates, selection, current, paragraphs);
+	const edited = { ...element, textSegments: current } as PptxElement;
+	return { ...result, patch: withSteppedIndents(edited, updates, paragraphs, result.patch) };
+}
+
+function buildTextStyleUpdate(
+	element: PptxElement & PptxElementWithText,
+	updates: Partial<TextStyle>,
+	selection: InlineTextSelection | null,
+	current: readonly TextSegment[] | undefined,
+	paragraphs: ParagraphRange | undefined,
+): TextStyleUpdateResult {
 	const exclusive = withExclusiveLineSpacing(updates);
 	const { paragraph, rest } = splitParagraphUpdate(exclusive);
 

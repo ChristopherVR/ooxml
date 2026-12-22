@@ -204,7 +204,7 @@ export function createInspectorFields<T, P>(
 				...(field.step !== undefined ? { step: field.step } : {}),
 				onCommit: (v) => change(sectionId, field.id, v),
 			});
-			handle = { ...number, setValue: (v) => number.setValue(Number(v)) };
+			handle = { ...number, setValue: (v) => number.setValue(v === '' ? undefined : Number(v)) };
 		}
 		handle.el.classList.toggle('pptxv-inspector-fields-wide', field.wide);
 		if (field.control !== 'gallery') {

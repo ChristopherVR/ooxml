@@ -18,16 +18,20 @@
 		inspectorTogglePatch,
 		linkedContentUrl,
 		resolveInspectorSections,
+		selectionTarget,
 	} from 'ooxml-ui/pptx';
 	import type { InspectorFieldValue, InspectorSectionDescriptor } from 'ooxml-ui/pptx';
+	import type { PptxElement } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
+	import { getFormatSelection } from '../../state/live-paragraphs';
 	import { getLinkedContentGetter } from '../../state/linked-content';
 	import { liveColorEvents } from './live-color';
 
 	const {
 		sections,
 		target,
+		read,
 		onpatch,
 		onpreview,
 		oncolorcommit,
@@ -37,6 +41,8 @@
 	}: {
 		sections: readonly InspectorSectionDescriptor<T, P>[];
 		target: T;
+		/** What the fields read on another selected element; a value they disagree on is left blank. */
+		read?: (element: PptxElement) => T | undefined;
 		onpatch: (patch: P) => void;
 		/**
 		 * A colour drag's live patch for the element `target` names (the selection, or one
@@ -52,7 +58,10 @@
 	} = $props();
 	const t = useTranslator();
 
-	const views = $derived(resolveInspectorSections(sections, target));
+	const selection = getFormatSelection();
+	const views = $derived(
+		resolveInspectorSections(sections, selectionTarget(target, selection(), read)),
+	);
 	// A field preview draws the selected picture; a linked one only once this viewer allows it.
 	const getLinkedContent = getLinkedContentGetter();
 
@@ -206,7 +215,7 @@
 									min={field.min}
 									max={field.max}
 									step={field.step}
-									value={Number(field.value)}
+									value={field.value === '' ? '' : Number(field.value)}
 									{disabled}
 									onchange={(e) => onField(section.id, field.id, e.currentTarget.value)}
 								/>

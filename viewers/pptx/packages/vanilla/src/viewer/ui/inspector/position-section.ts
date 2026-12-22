@@ -1,4 +1,4 @@
-import { ELEMENT_GEOMETRY_SECTIONS, sizePositionSections } from 'ooxml-ui/pptx';
+import { ELEMENT_GEOMETRY_SECTIONS, sizePositionSections, selectionTarget } from 'ooxml-ui/pptx';
 import type { ElementGeometryTarget, ZoomCoverPatchEvent } from 'ooxml-ui/pptx';
 
 import type { GeometryPatch } from '../../editor/editor-edit-ops';
@@ -79,13 +79,17 @@ export function createPositionSection(
 				lockHost.hidden = !state.hasSelection;
 			}
 			geometry.update(
-				{
-					x: state.x,
-					y: state.y,
-					width: state.width,
-					height: state.height,
-					rotation: state.rotation,
-				},
+				selectionTarget<ElementGeometryTarget>(
+					{
+						x: state.x,
+						y: state.y,
+						width: state.width,
+						height: state.height,
+						rotation: state.rotation,
+					},
+					state.selection ?? [],
+					(other) => other,
+				),
 				!state.hasSelection,
 			);
 			const element = state.selectedElement;

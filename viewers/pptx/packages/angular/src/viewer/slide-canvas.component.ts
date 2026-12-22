@@ -602,12 +602,13 @@ export class SlideCanvasComponent implements SlideContext {
 			const previousId = this.listSessionId;
 			this.listSessionId = id;
 			const element = id ? this.elementById(id) : undefined;
+			const editor = this.textEditor()?.nativeElement;
 			const seed = element
 				? createInlineListSeed(element, {
 						includePlain: Boolean(this.inlineCollaborationPatcher()?.isActive()),
+						shownText: previousId === id && editor ? readEditableText(editor) : undefined,
 					})
 				: undefined;
-			const editor = this.textEditor()?.nativeElement;
 			const body =
 				element && hasTextProperties(element) ? inlineListBodyText(element.textSegments) : '';
 			if (previousId === id && seed && editor && readEditableText(editor) !== body) {

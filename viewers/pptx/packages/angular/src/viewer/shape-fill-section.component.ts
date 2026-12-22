@@ -31,6 +31,7 @@ import {
 	shapeFillPatch,
 	shapeFillStyleOf,
 	formatEditPatch,
+	shapeStyleTarget,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 
@@ -53,6 +54,7 @@ import { PatternFillPanelComponent } from './pattern-fill-panel.component';
 	template: `
 		<pptx-inspector-fields
 			[sections]="modeSections"
+			[read]="readStyle"
 			[target]="style()"
 			(patch)="onStylePatch($event)"
 		/>
@@ -61,6 +63,7 @@ import { PatternFillPanelComponent } from './pattern-fill-panel.component';
 		}
 		<pptx-inspector-fields
 			[sections]="optionSections()"
+			[read]="readStyle"
 			[target]="style()"
 			(patch)="onStylePatch($event)"
 		/>
@@ -139,6 +142,7 @@ export class ShapeFillSectionComponent {
 	readonly element = input.required<PptxElement>();
 	readonly patch = output<Partial<PptxElement>>();
 
+	protected readonly readStyle = shapeStyleTarget;
 	protected readonly modeSections = SHAPE_FILL_MODE_SECTIONS;
 	/** Optional: absent in a standalone unit test with no viewer-level DI tree. */
 	private readonly loader = inject(LoadContentService, { optional: true });

@@ -50,6 +50,7 @@ export function ImagePropertiesPanel({
 					/>
 					<InspectorFields
 						sections={PICTURE_ADJUSTMENT_SECTIONS}
+						read={(element) => element}
 						target={selectedElement as PptxElement}
 						disabled={!canEdit}
 						onPatch={onUpdateElement}
@@ -66,6 +67,7 @@ export function ImagePropertiesPanel({
 				<div className='grid grid-cols-2 gap-1.5 text-[11px]'>
 					<InspectorFields
 						sections={PICTURE_EFFECT_SECTIONS}
+						read={(element) => element}
 						target={selectedElement as PptxElement}
 						disabled={!canEdit}
 						onPatch={onUpdateElement}
@@ -81,6 +83,7 @@ export function ImagePropertiesPanel({
 
 				<InspectorFields
 					sections={PICTURE_ARTISTIC_SECTIONS}
+					read={(element) => element}
 					target={selectedElement as PptxElement}
 					disabled={!canEdit}
 					onPatch={onUpdateElement}

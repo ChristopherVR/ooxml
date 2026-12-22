@@ -86,6 +86,7 @@ function onFlipVertical(checked: boolean): void {
 		<InspectorFields
 			v-if="showGeometry"
 			:sections="sizePositionSections(element)"
+			:read="(other: PptxElement) => other"
 			:target="element"
 			:disabled="!props.canEdit"
 			@patch="(patch) => emit('update', patch as Partial<PptxElement>)"

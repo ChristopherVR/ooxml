@@ -7,6 +7,7 @@ import {
 	createTableViewOptions,
 	galleryDeckView,
 	mergeHostFontFamilies,
+	formatSelectionElements,
 } from 'ooxml-ui/pptx';
 import type { DeckStyleState, PictureRibbonState, RibbonGalleryContext } from 'ooxml-ui/pptx';
 /* oxlint-disable eslint/one-var -- pervasive pre-existing pattern in this file
@@ -228,8 +229,10 @@ export function createEditingChromeSync(deps: EditingChromeSyncDeps): () => void
 			freeformTool: state.freeformTool,
 		});
 
-		inspector?.update(
-			buildInspectorState(
+		const activeSlide = state.slides[state.currentSlide];
+		inspector?.update({
+			selection: formatSelectionElements(el, state.selectedElementIds, activeSlide?.elements),
+			...buildInspectorState(
 				el,
 				state.selectedTableCell,
 				state.selectedTableCells,
@@ -239,8 +242,7 @@ export function createEditingChromeSync(deps: EditingChromeSyncDeps): () => void
 				currentRecentColors(state),
 				state.colorScheme ? buildThemeColorMap(state.colorScheme) : undefined,
 			),
-		);
-		const activeSlide = state.slides[state.currentSlide];
+		});
 		inspector?.updateDeck({
 			slideCount: state.slides.length,
 			currentSlide: state.currentSlide,

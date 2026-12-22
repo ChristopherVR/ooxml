@@ -47,18 +47,21 @@ export function mergeImageEffects(
 			/>
 			<pptx-inspector-fields
 				[sections]="adjustmentSections"
+				[read]="sameElement"
 				[target]="element()"
 				[disabled]="!canEdit()"
 				(patch)="patch.emit($event)"
 			/>
 			<pptx-inspector-fields
 				[sections]="artisticSections"
+				[read]="sameElement"
 				[target]="element()"
 				[disabled]="!canEdit()"
 				(patch)="patch.emit($event)"
 			/>
 			<pptx-inspector-fields
 				[sections]="effectSections"
+				[read]="sameElement"
 				[target]="element()"
 				[disabled]="!canEdit()"
 				(patch)="patch.emit($event)"
@@ -147,6 +150,7 @@ export class ImagePropertiesPanelComponent {
 		() => imageResetState(this.element(), this.canEdit(), true).enabled,
 	);
 
+	protected readonly sameElement = (element: PptxElement) => element;
 	protected readonly artisticSections = PICTURE_ARTISTIC_SECTIONS;
 	protected readonly altTextSections = ELEMENT_ALT_TEXT_SECTIONS;
 	protected readonly adjustmentSections = PICTURE_ADJUSTMENT_SECTIONS;

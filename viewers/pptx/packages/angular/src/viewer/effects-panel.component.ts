@@ -23,7 +23,7 @@
  */
 
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { SHAPE_EFFECT_SECTIONS, formatEditPatch } from 'ooxml-ui/pptx';
+import { SHAPE_EFFECT_SECTIONS, formatEditPatch, shapeStyleTarget } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
 
@@ -38,6 +38,7 @@ import { InspectorFieldsComponent } from './inspector-fields.component';
 		<pptx-inspector-fields
 			class="pptx-ng-fx"
 			[sections]="sections"
+			[read]="readStyle"
 			[target]="shapeStyle()"
 			[targetKey]="element().id"
 			[lookup]="styleLookup"
@@ -63,6 +64,7 @@ export class EffectsPanelComponent {
 	 */
 	readonly preview = output<{ patch: Partial<ShapeStyle>; target: string }>();
 
+	protected readonly readStyle = shapeStyleTarget;
 	protected readonly sections = SHAPE_EFFECT_SECTIONS;
 
 	/** The shape style of element `id` now, for the effect colour fields. */

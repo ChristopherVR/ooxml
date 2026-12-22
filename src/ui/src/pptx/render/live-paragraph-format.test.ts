@@ -10,11 +10,14 @@ import { buildInlineListStylePatch } from './inline-list-style';
 import { paragraphsInTextRange } from './inline-paragraph-range';
 import { seedPlainInlineText } from './inline-text-seed';
 import { wholeTextStylePatch } from './inspector-helpers';
+import { otherTargetsOf } from './inspector/mixed-target';
 import {
-	liveTextFormatPatch,
+	createLiveParagraphs,
+	paragraphHomeFormat,
 	paragraphStyleAtLiveSelection,
 	steppedParagraphIndent,
-} from './live-text-format';
+} from './live-paragraph-state';
+import { liveTextFormatPatch } from './live-text-format';
 import { buildParagraphs } from './text-paragraphs';
 
 type Box = PptxElement & PptxElementWithText;
@@ -131,7 +134,7 @@ describe('a paragraph format while text is edited', () => {
 	it('steps the indent from the paragraph being edited', () => {
 		const indents = [{ marginLeft: 5 }, { marginLeft: 40, indent: -8 }, {}];
 		const element = box({ paragraphIndents: indents });
-		expect(steppedParagraphIndent(element, 24)).toEqual({ paragraphMarginLeft: 24 });
+		expect(steppedParagraphIndent(element, 24)).toMatchObject({ paragraphMarginLeft: 29 });
 		select(openPlain(element), 'Two', 'Two', true);
 		expect(paragraphStyleAtLiveSelection(element)).toMatchObject({ paragraphIndent: -8 });
 		const patch = liveTextFormatPatch(element, steppedPatch(element, 24)) as Box;
@@ -186,5 +189,98 @@ describe('paragraphsInTextRange', () => {
 		const two = [{ text: 'ab', style: {} }, breakRun(), { text: 'cd', style: {} }];
 		expect(paragraphsInTextRange(two, 0, 3)).toEqual({ first: 0, last: 1 });
 		expect(paragraphsInTextRange(two, 0, 4)).toEqual({ first: 0, last: 2 });
+	});
+});
+
+describe('paragraphs with formats of their own', () => {
+	const indents = [{ marginLeft: 5 }, { marginLeft: 40, indent: -8 }, {}];
+	/** A box whose paragraphs have the alignments and indents given. */
+	const varied = () => {
+		const element = box({ paragraphIndents: structuredClone(indents) });
+		element.textSegments![2]!.paragraphProperties = { align: 'center', lineSpacing: 2 };
+		return element;
+	};
+
+	it('steps each paragraph from its own indent and leaves no trace of the step', () => {
+		const element = varied();
+		const whole = steppedPatch(element, 24) as Box;
+		expect(whole.paragraphIndents!.map((entry) => entry.marginLeft)).toEqual([29, 64, 24]);
+		expect(buildParagraphs({ ...element, ...whole } as Box).map((p) => p.marginLeftPx)).toEqual([
+			29, 64, 24,
+		]);
+		expect(Object.getOwnPropertySymbols(whole.textStyle ?? {})).toEqual([]);
+		const back = steppedPatch({ ...element, ...whole } as Box, -48) as Box;
+		expect(back.paragraphIndents!.map((entry) => entry.marginLeft)).toEqual([0, 16, 0]);
+	});
+
+	it('steps only the selected paragraphs of a list, each from its own', () => {
+		const element = box({ paragraphIndents: structuredClone(indents) }, bullet);
+		select(openList(element), 'Two', 'Three');
+		const { snapshot } = controller!.read() as {
+			snapshot: { elementId: string; text: string };
+		};
+		const patch = liveTextFormatPatch(element, steppedPatch(element, 10), snapshot) as Box;
+		expect(patch.paragraphIndents!.map((entry) => entry.marginLeft)).toEqual([5, 50, 10]);
+	});
+
+	it('shows the paragraph at the caret, and nothing where the selected ones disagree', () => {
+		const element = varied();
+		const surface = openPlain(element);
+		select(surface, 'Two', 'Two', true);
+		expect(paragraphHomeFormat(paragraphStyleAtLiveSelection(element))).toMatchObject({
+			align: 'center',
+			lineSpacing: 2,
+		});
+		select(surface, 'One', 'Two');
+		const style = paragraphStyleAtLiveSelection(element);
+		expect(otherTargetsOf(style)).toHaveLength(1);
+		expect(paragraphHomeFormat(style)).toMatchObject({ align: undefined, lineSpacing: 'mixed' });
+	});
+
+	it('tells a control when the caret enters another format, and only then', () => {
+		const element = varied();
+		const surface = openPlain(element);
+		select(surface, 'Two', 'Two', true);
+		const live = createLiveParagraphs();
+		const seen: unknown[] = [];
+		const style = live.style(element);
+		expect(live.style(element)).toBe(style);
+		const stop = live.subscribe(() => seen.push(live.style(element)?.align));
+		const moved = () => document.dispatchEvent(new Event('selectionchange'));
+		moved();
+		expect(seen).toEqual([]);
+		select(surface, 'One', 'One', true);
+		moved();
+		expect(seen).toHaveLength(1);
+		expect(seen[0]).not.toBe('center');
+		stop();
+		select(surface, 'Two', 'Two', true);
+		moved();
+		expect(seen).toHaveLength(1);
+	});
+
+	it('stops by itself once the control has left the page', () => {
+		const element = varied();
+		const surface = openPlain(element);
+		const host = document.createElement('div');
+		const live = createLiveParagraphs();
+		live.style(element);
+		let calls = 0;
+		live.subscribe(() => (calls += 1), host);
+		select(surface, 'Two', 'Two', true);
+		document.dispatchEvent(new Event('selectionchange'));
+		document.body.append(host);
+		document.dispatchEvent(new Event('selectionchange'));
+		expect(calls).toBe(0);
+	});
+
+	it('opens the editor that draws them, unless the open one holds newer text', () => {
+		expect(createInlineListSeed(box())).toBeUndefined();
+		const element = varied();
+		expect(createInlineListSeed(element)).toBeDefined();
+		expect(createInlineListSeed(element, { shownText: 'One\nTwo\nThree' })).toBeDefined();
+		expect(createInlineListSeed(element, { shownText: 'One\nTwo\nThree!' })).toBeUndefined();
+		// A list always needs the list editor.
+		expect(createInlineListSeed(box({}, bullet), { shownText: 'x' })).toBeDefined();
 	});
 });

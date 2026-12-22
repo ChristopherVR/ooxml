@@ -234,7 +234,7 @@ export function createHomeTab(doc: Document, t: Translator, deps: HomeTabDeps): 
 				recentColors,
 				themeColorMap,
 			});
-			paragraph.update({ canFormat, editable, text });
+			paragraph.update({ canFormat, editable, text, element: selectedElement });
 			editing.update({ editable });
 			addIns.state = { controls: {}, translate: t };
 			drawing.update({

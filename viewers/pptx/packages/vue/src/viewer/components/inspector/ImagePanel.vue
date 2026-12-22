@@ -73,6 +73,7 @@ function onResetPicture(): void {
 
 			<InspectorFields
 				:sections="PICTURE_ADJUSTMENT_SECTIONS"
+				:read="(other: PptxElement) => other"
 				:target="element"
 				:disabled="!canEdit"
 				@patch="relay"
@@ -80,6 +81,7 @@ function onResetPicture(): void {
 
 			<InspectorFields
 				:sections="PICTURE_ARTISTIC_SECTIONS"
+				:read="(other: PptxElement) => other"
 				:target="element"
 				:disabled="!canEdit"
 				@patch="relay"
@@ -87,6 +89,7 @@ function onResetPicture(): void {
 
 			<InspectorFields
 				:sections="PICTURE_EFFECT_SECTIONS"
+				:read="(other: PptxElement) => other"
 				:target="element"
 				:disabled="!canEdit"
 				@patch="relay"

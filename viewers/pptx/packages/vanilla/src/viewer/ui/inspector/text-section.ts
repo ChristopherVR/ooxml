@@ -2,6 +2,10 @@ import {
 	CHARACTER_SPACING_SECTIONS,
 	PARAGRAPH_SPACING_SECTIONS,
 	TEXT_BOX_SECTIONS,
+	createLiveParagraphs,
+	paragraphStyleAtLiveSelection,
+	selectionTarget,
+	textStyleTarget,
 } from 'ooxml-ui/pptx';
 
 import type { Translator } from '../../i18n';
@@ -93,6 +97,18 @@ export function createTextSection(
 	});
 	el.append(characterSpacing.el);
 	paragraphEl.append(paragraphSpacing.el);
+	const live = createLiveParagraphs();
+	let latest: InspectorState | undefined;
+	let stopLive: (() => void) | undefined;
+	const updateParagraphs = (): void => {
+		stopLive?.();
+		stopLive = live.subscribe(updateParagraphs, paragraphEl);
+		const style = live.style(latest?.selectedElement) ?? latest?.textStyle;
+		paragraphSpacing.update(
+			selectionTarget(style, latest?.selection ?? [], paragraphStyleAtLiveSelection),
+			!latest?.canText,
+		);
+	};
 	const effects = createTextEffectsControls(doc, t, handlers);
 	el.appendChild(effects.el);
 
@@ -107,9 +123,11 @@ export function createTextSection(
 			colorTheme.setDisabled(!state.canText);
 			colorRecent.setColors(state.recentColors ?? []);
 			colorRecent.setDisabled(!state.canText);
-			textBox.update(state.textStyle, !state.canText);
-			characterSpacing.update(state.textStyle, !state.canText);
-			paragraphSpacing.update(state.textStyle, !state.canText);
+			const target = selectionTarget(state.textStyle, state.selection ?? [], textStyleTarget);
+			textBox.update(target, !state.canText);
+			characterSpacing.update(target, !state.canText);
+			latest = state;
+			updateParagraphs();
 			effects.update(state);
 			color.setDisabled(!state.canText);
 		},

@@ -17,6 +17,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useController } from '../../hooks/useController';
 import { useTranslation } from '../../i18n/use-translation';
 import { useFormatPane } from './format-pane-context';
+import { FormatSelectionContext } from './format-selection-context';
 
 type SectionHost = HTMLElement & FormatMixedHost & { label: string; open: boolean };
 
@@ -144,7 +145,9 @@ export function FormatSections({
 						}
 					}}
 				>
-					{renderSection(view, category)}
+					<FormatSelectionContext.Provider value={elements}>
+						{renderSection(view, category)}
+					</FormatSelectionContext.Provider>
 				</FormatSection>
 			))}
 		</div>

@@ -78,6 +78,7 @@ function onReplaceImage(event: Event): void {
 
 		<InspectorFields
 			:sections="PICTURE_CROP_SECTIONS"
+			:read="(other: PptxElement) => other"
 			:target="props.element"
 			:disabled="!croppable"
 			@patch="onCrop"

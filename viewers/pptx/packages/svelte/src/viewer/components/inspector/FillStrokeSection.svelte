@@ -10,7 +10,12 @@
 	import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 	import { hasShapeProperties } from 'pptx-viewer-core';
 	import type { ThemeColorPickerCommit } from 'ooxml-ui/pptx';
-	import { formatEditPatch, SHAPE_LINE_SECTIONS, strokeColorOf } from 'ooxml-ui/pptx';
+	import {
+		formatEditPatch,
+		SHAPE_LINE_SECTIONS,
+		strokeColorOf,
+		shapeStyleTarget,
+	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -85,7 +90,12 @@
 		/>
 		<RecentColorsRow colors={editor.mruColors} onselect={commitStroke} />
 	</label>
-	<InspectorFields sections={SHAPE_LINE_SECTIONS} target={shapeStyle} onpatch={patchLine} />
+	<InspectorFields
+		sections={SHAPE_LINE_SECTIONS}
+		target={shapeStyle}
+		read={shapeStyleTarget}
+		onpatch={patchLine}
+	/>
 {/if}
 
 <style>

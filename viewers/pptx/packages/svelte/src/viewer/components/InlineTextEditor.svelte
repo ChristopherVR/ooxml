@@ -94,7 +94,7 @@
 			if (!el || closed || listSeed) {
 				return;
 			}
-			const seed = createInlineListSeed($state.snapshot(element));
+			const seed = createInlineListSeed($state.snapshot(element), { shownText: readEditableText(el) });
 			const body = 'textSegments' in element ? inlineListBodyText(element.textSegments) : '';
 			if (!seed) {
 				syncLiveText(el, $state.snapshot(element));

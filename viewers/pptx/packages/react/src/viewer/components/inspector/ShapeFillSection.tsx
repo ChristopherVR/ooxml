@@ -4,6 +4,7 @@ import {
 	shapeFillChange,
 	shapeFillOptionsSections,
 	shapeFillPatch,
+	shapeStyleTarget,
 } from 'ooxml-ui/pptx';
 import type { ShapeFillAction } from 'ooxml-ui/pptx';
 import type { PptxThemeColorRef, ShapeStyle } from 'pptx-viewer-core';
@@ -58,6 +59,7 @@ export function ShapeFillSection({
 				sections={SHAPE_FILL_MODE_SECTIONS}
 				target={style}
 				onPatch={onUpdateShapeStyle}
+				read={shapeStyleTarget}
 			/>
 
 			{view.color && (
@@ -72,7 +74,12 @@ export function ShapeFillSection({
 				/>
 			)}
 
-			<InspectorFields sections={optionSections} target={style} onPatch={onUpdateShapeStyle} />
+			<InspectorFields
+				sections={optionSections}
+				target={style}
+				onPatch={onUpdateShapeStyle}
+				read={shapeStyleTarget}
+			/>
 
 			{view.stops && (
 				<div className={`${COL2} space-y-1.5 rounded border border-border p-2`}>

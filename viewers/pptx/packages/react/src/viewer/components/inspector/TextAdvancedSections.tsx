@@ -67,6 +67,7 @@ export function TextAdvancedSections({
 	return (
 		<div data-pptx-text-advanced>
 			<AdvancedTextFormatting
+				element={selectedElement}
 				ts={ts}
 				canEdit={canEdit}
 				onUpdateTextStyle={onUpdateTextStyle}

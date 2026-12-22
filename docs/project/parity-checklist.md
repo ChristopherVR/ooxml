@@ -4282,10 +4282,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Paragraph (alignment) sections that format every cell, and a text change made on a text box
       or a table reaches the other kind too (`table-text-fields.ts`). A picture effect colour drag
       in React previews and is one undo step. The tests of these are written but have not been run.
-      Open: a control still shows the primary's value rather than an empty box where the selection
-      is mixed; a picture fill, a gradient or pattern line, a bevel, an artistic effect and the size
-      of a group, table, SmartArt or connector have no Apply to all; position is not listed (Align
-      places objects); canvas gestures (crop and adjustment handles) and table structure,
+      Number boxes and drop-downs are empty where the selection, or the paragraphs of a text box,
+      disagree, and an empty one changes nothing (`render/inspector/mixed-target.ts`); a gradient or
+      pattern line, an artistic effect, line compound, join and cap, character spacing, indents and
+      paragraph spacing have Apply to all. Written, not run.
+      Open: sliders, checkboxes and colours still show the primary's value where the selection is
+      mixed, and so do the Font family and size boxes of the Home tab; a picture fill, a bevel and
+      the size of a group, table, SmartArt or connector have no Apply to all; position is empty but
+      not listed (Align places objects); canvas gestures (crop and adjustment handles) and table structure,
       chart, media and Alt Text edits still change the primary only; the table's Paragraph section
       has no spacing or indents; section reordering is visual only (tab order unchanged).
 - [ ] **P2** Format Shape > Fill: the six kinds (no fill, solid, gradient, picture, pattern, slide
@@ -4805,11 +4809,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `live-paragraph-format.test.ts`, "saves and reloads an indent and spacing of one paragraph"
       in `text-style-scope-roundtrip.test.ts`, and "indent and alignment change only the paragraph
       that holds the caret" in `e2e/pptx/inline-edit-formatting.spec.ts`.
-- [ ] **P3** While a plain PowerPoint text box is being edited, an indent, spacing or alignment given
-      to one paragraph is drawn only when the edit ends, the ribbon shows the alignment and spacing
-      of the text box instead of the paragraph's, and an indent step on several paragraphs with
-      different indents gives all of them the first one's new indent. A paragraph started with Enter
-      after one with an indent or spacing of its own does not take those over; PowerPoint does.
+- [ ] **P3** While a PowerPoint text box is being edited, an indent, spacing or alignment given to one
+      paragraph is drawn at once (the open editor becomes the one that draws paragraphs,
+      `inline-list-seed.ts`), the ribbon and the Format pane show the format of the caret's or the
+      selected paragraphs and nothing where they disagree (`live-paragraph-state.ts`), an indent
+      step moves each paragraph from its own indent (`paragraph-indent-step.ts`), and a paragraph
+      started with Enter takes the level, indent, spacing and alignment of the one it was opened from
+      (`remap-text.ts`). Written, not run.
+      Open: clicking into a field of the Format pane ends the text edit, so its paragraph fields then
+      change the whole box; use the ribbon for one paragraph.
 - [x] **P2** A format chosen during an IME composition in a bulleted PowerPoint text box is applied
       when the composition ends, as in a plain one (`src/ui/src/pptx/render/inline-composition.ts`,
       `inline-composition.test.ts`, "a format waits for an IME composition to end" in

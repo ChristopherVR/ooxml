@@ -152,6 +152,7 @@ export function ElementInspectorBody({
 							target={selectedElement as PptxElement}
 							disabled={!canEdit}
 							onPatch={onUpdateElement}
+							read={(element) => (element.type === 'table' ? element : undefined)}
 							// Every cell takes the colour once the pick settles, not each shade of it.
 							liveTarget={(element) => element}
 							livePatch={() => ({})}
@@ -280,6 +281,7 @@ export function ElementInspectorBody({
 							<InspectorFields
 								sections={sizePositionSections(selectedElement)}
 								target={selectedElement}
+								read={(element) => element}
 								onPatch={(patch) => onUpdateElement(patch as Partial<PptxElement>)}
 								disabled={!canEdit}
 							/>

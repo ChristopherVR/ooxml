@@ -4,9 +4,10 @@ import {
 	createInlineListSeed,
 	initializeInlineListDom,
 	registerPptxWebControls,
+	seedPlainInlineText,
 } from 'ooxml-ui/pptx';
 import type { ListConversionScope } from 'ooxml-ui/pptx';
-import type { PptxElement } from 'pptx-viewer-core';
+import type { PptxElement, TextSegment } from 'pptx-viewer-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -150,4 +151,65 @@ describe('paragraphGroup listConversionScope', () => {
 	it("numbers the whole list around the caret when the prop is 'list'", () => {
 		expect(numberWithCaret('list')).toStrictEqual(['1.', '2.', '3.']);
 	});
+});
+
+/** A box with an indent of its own on the second paragraph, open for typing with the caret there. */
+function openSecondParagraph() {
+	const element = {
+		type: 'text',
+		id: 'indents',
+		x: 0,
+		y: 0,
+		width: 100,
+		height: 50,
+		text: 'One\nTwo',
+		textStyle: {},
+		textSegments: [
+			{ text: 'One', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text: 'Two', style: {} },
+		],
+		paragraphIndents: [{}, { marginLeft: 40 }],
+	} as unknown as PptxElement & { textSegments: TextSegment[] };
+	const surface = document.createElement('div');
+	surface.dataset.inlineEditor = '';
+	document.body.append(surface);
+	seedPlainInlineText(surface, element.textSegments, 'One\nTwo', {});
+	const range = document.createRange();
+	const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+	while (walker.nextNode() && walker.currentNode.textContent !== 'Two') {
+		// The text node of the second paragraph.
+	}
+	range.setStart(walker.currentNode, 1);
+	window.getSelection()!.removeAllRanges();
+	window.getSelection()!.addRange(range);
+	return { element, close: () => surface.remove() };
+}
+
+it('shows the alignment of the paragraph that holds the caret, as the caret moves', () => {
+	const { element, close } = openSecondParagraph();
+	element.textSegments[2]!.paragraphProperties = { align: 'right' };
+	const editor = new EditorState({ getCurrent: () => 0, getHandler: () => null });
+	editor.editable = true;
+	editor.setSlides([{ id: 's1', rId: 'rId1', slideNumber: 1, elements: [element] }]);
+	editor.selection.setAll([element.id]);
+	const target = document.createElement('div');
+	document.body.append(target);
+	const instance = mount(ParagraphGroup, { target, props: { editor } });
+	flushSync();
+	cleanup = () => {
+		unmount(instance);
+		target.remove();
+		close();
+	};
+	const pressed = () =>
+		target
+			.querySelector('[data-ribbon-control="home.paragraph.alignRight"]')!
+			.getAttribute('aria-pressed');
+	expect(pressed()).toBe('true');
+	const surface = document.querySelector('[data-inline-editor]')!;
+	window.getSelection()!.setBaseAndExtent(surface, 0, surface, 0);
+	document.dispatchEvent(new Event('selectionchange'));
+	flushSync();
+	expect(pressed()).not.toBe('true');
 });

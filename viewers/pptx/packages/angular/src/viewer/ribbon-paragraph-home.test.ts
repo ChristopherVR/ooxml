@@ -98,6 +98,22 @@ it('an indent step starts from the paragraph that holds the caret', () => {
 	Object.assign(component, { selectedElement: signal(element) });
 	const patch = vi.spyOn(component as never, 'patch' as never).mockReturnValue(undefined as never);
 	component['paragraphRequest'](intent('home.paragraph.increaseIndent'));
-	expect(patch).toHaveBeenCalledExactlyOnceWith({ paragraphMarginLeft: 64 });
+	expect(patch).toHaveBeenCalledExactlyOnceWith(
+		expect.objectContaining({ paragraphMarginLeft: 64 }),
+	);
+	close();
+});
+
+it('shows the alignment of the paragraph that holds the caret, as the caret moves', () => {
+	const { element, close } = openSecondParagraph();
+	element.textSegments[2]!.paragraphProperties = { align: 'right' };
+	const component = create({}, true);
+	Object.assign(component, { selectedElement: signal(element) });
+	const pressed = () => component['paragraphView']().controls['home.paragraph.alignRight']?.pressed;
+	expect(pressed()).toBeTruthy();
+	const surface = document.querySelector('[data-inline-editor]')!;
+	window.getSelection()!.setBaseAndExtent(surface, 0, surface, 0);
+	document.dispatchEvent(new Event('selectionchange'));
+	expect(pressed()).toBeFalsy();
 	close();
 });

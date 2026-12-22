@@ -14,8 +14,8 @@ import {
 	homeGalleryApply,
 	homeGalleryControls,
 	paragraphHomeAction,
-	paragraphHomeAlign,
 	paragraphHomeControls,
+	paragraphHomeFormat,
 	selectionBulletKind,
 	steppedParagraphIndent,
 	withHomeGalleries,
@@ -26,6 +26,7 @@ import { hasTextProperties } from 'pptx-viewer-core';
 
 import { EditorStateService } from './editor-state.service';
 import { ListConversionScopeService } from './list-conversion-scope.service';
+import { injectLiveParagraphStyle } from './live-paragraph-style';
 import { LoadContentService } from './load-content.service';
 /**
  * ribbon-paragraph-controls.component.ts: the ribbon's reusable Paragraph
@@ -72,6 +73,8 @@ export class RibbonParagraphControlsComponent {
 
 	/** Current text style of the selection (for active-state highlighting). */
 	protected readonly curStyle = computed(() => textStyleOf(this.selectedElement()));
+	/** The paragraphs being edited, or all of them. */
+	private readonly paragraphStyle = injectLiveParagraphStyle(() => this.selectedElement());
 	protected readonly listKind = computed(() => {
 		const element = this.selectedElement();
 		return element ? elementBulletKind(element) : 'none';
@@ -103,15 +106,12 @@ export class RibbonParagraphControlsComponent {
 	}
 	/** State for the shared Paragraph strip: lists, indent, alignment, spacing, direction, columns. */
 	protected paragraphView() {
-		const style = this.curStyle();
+		const style = this.paragraphStyle() ?? this.curStyle() ?? undefined;
 		const enabled = this.canEdit() && this.isText();
 		const controls = paragraphHomeControls({
 			enabled,
-			align: paragraphHomeAlign(style?.align),
 			list: this.listKind() as 'bullet' | 'numbered' | 'none',
-			lineSpacing: style?.lineSpacing,
-			columns: style?.columnCount,
-			textDirection: style?.textDirection,
+			...paragraphHomeFormat(style),
 		});
 		// Align Text also anchors the text of table cells, so a table keeps its galleries available.
 		const galleries = this.canEdit() && (this.isText() || this.selectedElement()?.type === 'table');

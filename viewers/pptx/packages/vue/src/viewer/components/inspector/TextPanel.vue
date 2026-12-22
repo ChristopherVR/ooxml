@@ -9,6 +9,8 @@ import {
 	textColorOf,
 	textFontSizePtToPx,
 	textFontSizePxToPt,
+	paragraphStyleAtLiveSelection,
+	textStyleTarget,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
@@ -17,6 +19,7 @@ import { useI18n } from 'vue-i18n';
 
 import { injectRecentColors } from '../../composables/recent-colors-context';
 import { useLiveElementColor } from '../../composables/useLiveElementColor';
+import { useLiveParagraphStyle } from '../../composables/useLiveParagraphStyle';
 import RecentColorsRow from '../RecentColorsRow.vue';
 import InspectorFields from './InspectorFields.vue';
 import Text3DProperties from './Text3DProperties.vue';
@@ -57,6 +60,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const paragraphStyle = useLiveParagraphStyle(() => props.element);
 const recentColors = injectRecentColors();
 
 const FONT_OPTIONS: ReadonlyArray<string> = [
@@ -250,6 +254,7 @@ function onWarpSelect(style: Pick<TextStyle, 'textWarpPreset'>): void {
 
 				<InspectorFields
 					:sections="CHARACTER_SPACING_SECTIONS"
+					:read="textStyleTarget"
 					:target="textStyle"
 					:disabled="!props.canEdit"
 					@patch="patchTextStyle"
@@ -283,6 +288,7 @@ function onWarpSelect(style: Pick<TextStyle, 'textWarpPreset'>): void {
 
 				<InspectorFields
 					:sections="TEXT_BOX_SECTIONS"
+					:read="textStyleTarget"
 					:target="textStyle"
 					:disabled="!props.canEdit"
 					@patch="patchTextStyle"
@@ -290,7 +296,8 @@ function onWarpSelect(style: Pick<TextStyle, 'textWarpPreset'>): void {
 
 				<InspectorFields
 					:sections="PARAGRAPH_SPACING_SECTIONS"
-					:target="textStyle"
+					:target="paragraphStyle"
+					:read="paragraphStyleAtLiveSelection"
 					:disabled="!props.canEdit"
 					@patch="patchTextStyle"
 				/>

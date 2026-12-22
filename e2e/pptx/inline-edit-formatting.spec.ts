@@ -362,6 +362,32 @@ for (const list of [true, false]) {
 				]);
 		});
 
+		test('Enter carries the format on, and the Home tab follows the caret', async ({ page }) => {
+			const paragraph = list ? { bulletInfo: { char: '•' } } : {};
+			const id = await typeIntoBox(page, list, [
+				{ text: 'One', ...paragraph },
+				{ text: '\n', isParagraphBreak: true },
+				{ text: 'Item', ...paragraph },
+			]);
+			const center = page.getByRole('button', { name: 'Align center', exact: true }).first();
+			await center.click();
+			await expect(center).toHaveAttribute('aria-pressed', 'true');
+			await page.keyboard.press('Enter');
+			await page.keyboard.type('Next');
+			await expect(center).toHaveAttribute('aria-pressed', 'true');
+			await page.keyboard.press('ControlOrMeta+Home');
+			await expect(center).not.toHaveAttribute('aria-pressed', 'true');
+			await leave(page);
+			await expect(editor(page)).toBeHidden();
+			await expect
+				.poll(() => paragraphs(page, id))
+				.toEqual([
+					{ text: 'One', align: undefined, marginLeft: undefined },
+					{ text: 'Item typed', align: 'center', marginLeft: undefined },
+					{ text: 'Next', align: 'center', marginLeft: undefined },
+				]);
+		});
+
 		test('the click on another shape that ends the edit selects that shape', async ({ page }) => {
 			const id = await typeIntoBox(page, list);
 			await elementWithText(page, 'TARGET').click();

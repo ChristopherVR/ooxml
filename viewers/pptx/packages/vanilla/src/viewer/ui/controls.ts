@@ -153,7 +153,8 @@ export interface NumberFieldOptions {
 export interface NumberFieldHandle {
 	el: HTMLElement;
 	input: HTMLInputElement;
-	setValue(value: number): void;
+	/** `undefined` leaves the field blank: the selection has several values. */
+	setValue(value: number | undefined): void;
 	setDisabled(disabled: boolean): void;
 }
 
@@ -213,7 +214,7 @@ export function makeNumberField(doc: Document, options: NumberFieldOptions): Num
 		el,
 		input,
 		setValue(value) {
-			const displayed = Math.round(value * 100) / 100;
+			const displayed = value === undefined ? Number.NaN : Math.round(value * 100) / 100;
 			// Whatever the model says is by definition already committed, even
 			// while the field is focused and therefore not repainted. Store the
 			// DISPLAYED precision: that is what the input parses back, so a model
@@ -221,7 +222,7 @@ export function makeNumberField(doc: Document, options: NumberFieldOptions): Num
 			committedValue = displayed;
 			// Never clobber the field while the user is editing it.
 			if (doc.activeElement !== input) {
-				input.value = String(displayed);
+				input.value = value === undefined ? '' : String(displayed);
 			}
 		},
 		setDisabled(disabled) {

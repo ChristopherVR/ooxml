@@ -1,4 +1,4 @@
-import { SHAPE_LINE_SECTIONS } from 'ooxml-ui/pptx';
+import { SHAPE_LINE_SECTIONS, selectionTarget, shapeStyleTarget } from 'ooxml-ui/pptx';
 
 import type { Translator } from '../../i18n';
 import { makeColorControl } from '../controls';
@@ -101,7 +101,10 @@ export function createFillSection(
 			fillControls.update(state);
 			stroke.setValue(state.strokeColor);
 			stroke.setDisabled(!state.canShape);
-			lineFields.update(state.shapeStyle, !state.canShape);
+			lineFields.update(
+				selectionTarget(state.shapeStyle, state.selection ?? [], shapeStyleTarget),
+				!state.canShape,
+			);
 			strokeTheme.setThemeColorMap(state.themeColorMap);
 			strokeTheme.setSelected(state.strokeColorRef, state.strokeColor);
 			strokeTheme.setDisabled(!state.canShape);

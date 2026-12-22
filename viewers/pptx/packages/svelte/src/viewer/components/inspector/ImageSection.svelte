@@ -56,12 +56,14 @@
 
 <InspectorFields
 	sections={PICTURE_ADJUSTMENT_SECTIONS}
+	read={(other) => other as typeof el}
 	target={el}
 	disabled={!editor.editable}
 	onpatch={(patch) => editor.patchSelectedFormat(patch)}
 />
 <InspectorFields
 	sections={PICTURE_CROP_SECTIONS}
+	read={(other) => other as typeof el}
 	target={el}
 	disabled={!croppable}
 	onpatch={(patch) => {
@@ -75,12 +77,14 @@
 
 <InspectorFields
 	sections={PICTURE_ARTISTIC_SECTIONS}
+	read={(other) => other as typeof el}
 	target={el}
 	disabled={!editor.editable}
 	onpatch={(patch) => editor.patchSelectedFormat(patch)}
 />
 <InspectorFields
 	sections={PICTURE_EFFECT_SECTIONS}
+	read={(other) => other as typeof el}
 	target={el}
 	disabled={!editor.editable}
 	onpatch={(patch) => editor.patchSelectedFormat(patch)}

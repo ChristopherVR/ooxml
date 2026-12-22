@@ -7,11 +7,14 @@ import {
 	inspectorTogglePatch,
 	linkedContentUrl,
 	resolveInspectorSections,
+	selectionTarget,
 } from 'ooxml-ui/pptx';
 import type { InspectorFieldValue, InspectorSectionDescriptor } from 'ooxml-ui/pptx';
-import { computed } from 'vue';
+import type { PptxElement } from 'pptx-viewer-core';
+import { computed, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { FormatSelectionKey } from '../../composables/format-selection-context';
 import { useLinkedContentAllowed } from '../../composables/linked-content';
 import { injectRecentColors } from '../../composables/recent-colors-context';
 
@@ -31,13 +34,15 @@ const props = withDefaults(
 	defineProps<{
 		sections: readonly InspectorSectionDescriptor<T, P>[];
 		target: T;
+		/** What the fields read on another selected element; a value they disagree on is left blank. */
+		read?: (element: PptxElement) => T | undefined;
 		/** The identity of the element `target` belongs to (its id), for the colour fields. */
 		targetKey?: string;
 		/** What the descriptors read on element `key` now (none: a drag left is not put back). */
 		lookup?: (key: string) => T | undefined;
 		disabled?: boolean;
 	}>(),
-	{ disabled: false, targetKey: '', lookup: () => undefined },
+	{ disabled: false, targetKey: '', lookup: () => undefined, read: undefined },
 );
 
 const emit = defineEmits<{
@@ -56,7 +61,10 @@ const recentColors = injectRecentColors();
 // A field preview draws the selected picture; a linked one only once this viewer allows it.
 const linkedContentAllowed = useLinkedContentAllowed();
 
-const views = computed(() => resolveInspectorSections(props.sections, props.target));
+const selection = inject(FormatSelectionKey, () => []);
+const views = computed(() =>
+	resolveInspectorSections(props.sections, selectionTarget(props.target, selection(), props.read)),
+);
 
 function onField(sectionId: string, fieldId: string, raw: InspectorFieldValue): void {
 	const patch = inspectorFieldPatch(props.sections, sectionId, fieldId, props.target, raw);

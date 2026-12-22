@@ -7,8 +7,8 @@ import {
 	homeGalleryControls,
 	homeSnapshotTranslator,
 	paragraphHomeAction,
-	paragraphHomeAlign,
 	paragraphHomeControls,
+	paragraphHomeFormat,
 	selectionBulletKind,
 	steppedParagraphIndent,
 	withHomeGalleries,
@@ -26,6 +26,7 @@ import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useLiveParagraphStyle } from '../../composables/useLiveParagraphStyle';
 import { useRibbonGalleryHost } from '../../composables/useRibbonGalleryHost';
 import { getEffectiveTextStyle } from './effective-text-style';
 import type { TableCellEditorState } from './ribbon-types';
@@ -53,6 +54,8 @@ const enabled = computed(() => canMut.value && canFormat.value);
 const effectiveTs = computed(() =>
 	getEffectiveTextStyle(props.selectedElement, props.tableEditorState),
 );
+/** The paragraphs being edited; a table has none of its own and shows its cells' style. */
+const paragraphStyle = useLiveParagraphStyle(() => props.selectedElement);
 /** Table cells keep their list kind in the cell style; text elements read their paragraphs. */
 const listKind = computed(() => {
 	if (!props.selectedElement) {
@@ -105,11 +108,8 @@ const paragraphState = computed(() => ({
 	controls: withHomeGalleries(
 		paragraphHomeControls({
 			enabled: enabled.value,
-			align: paragraphHomeAlign(effectiveTs.value?.align),
 			list: listKind.value === 'mixed' ? 'none' : listKind.value,
-			lineSpacing: effectiveTs.value?.lineSpacing,
-			columns: effectiveTs.value?.columnCount,
-			textDirection: effectiveTs.value?.textDirection,
+			...paragraphHomeFormat(paragraphStyle.value ?? effectiveTs.value),
 		}),
 		homeGalleryControls('paragraph', gallery.context.value, enabled.value),
 		enabled.value,

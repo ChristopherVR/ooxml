@@ -1,6 +1,8 @@
 import {
 	CHARACTER_SPACING_SECTIONS,
 	PARAGRAPH_SPACING_SECTIONS,
+	paragraphStyleAtLiveSelection,
+	textStyleTarget,
 	TEXT_BOX_SECTIONS,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle, UnderlineStyle } from 'pptx-viewer-core';
@@ -16,6 +18,7 @@ import {
 	LuAlignJustify,
 } from 'react-icons/lu';
 
+import { useLiveParagraphStyle } from '../../hooks/useLiveParagraphStyle';
 import { useTranslation } from '../../i18n/use-translation';
 import type { ListMode } from '../../utils';
 import { normalizeHexColor } from '../../utils';
@@ -112,6 +115,7 @@ export function createNumericChangeHandler(
 }
 
 interface AdvancedTextFormattingProps {
+	element: PptxElement;
 	ts: TextStyle | undefined;
 	canEdit: boolean;
 	onUpdateTextStyle: (updates: Partial<TextStyle>) => void;
@@ -124,6 +128,7 @@ interface AdvancedTextFormattingProps {
 }
 
 export function AdvancedTextFormatting({
+	element,
 	ts,
 	canEdit,
 	onUpdateTextStyle,
@@ -133,6 +138,7 @@ export function AdvancedTextFormatting({
 	const commitRecentColor = useRecentColorCommit();
 	const font = part !== 'paragraph';
 	const paragraph = part !== 'font';
+	const paragraphStyle = useLiveParagraphStyle(element);
 	return (
 		<div className='mt-2 rounded border border-border bg-card p-2 space-y-2'>
 			{font && (
@@ -249,6 +255,7 @@ export function AdvancedTextFormatting({
 						<InspectorFields
 							sections={CHARACTER_SPACING_SECTIONS}
 							target={ts}
+							read={textStyleTarget}
 							onPatch={onUpdateTextStyle}
 							disabled={!canEdit}
 						/>
@@ -262,7 +269,8 @@ export function AdvancedTextFormatting({
 					<div className='grid grid-cols-2 gap-2'>
 						<InspectorFields
 							sections={PARAGRAPH_SPACING_SECTIONS}
-							target={ts}
+							target={paragraphStyle}
+							read={paragraphStyleAtLiveSelection}
 							onPatch={onUpdateTextStyle}
 							disabled={!canEdit}
 						/>
@@ -274,6 +282,7 @@ export function AdvancedTextFormatting({
 						<InspectorFields
 							sections={TEXT_BOX_SECTIONS}
 							target={ts}
+							read={textStyleTarget}
 							onPatch={onUpdateTextStyle}
 							disabled={!canEdit}
 						/>

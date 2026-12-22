@@ -36,11 +36,14 @@ import {
 	PARAGRAPH_SPACING_SECTIONS,
 	TEXT_BOX_SECTIONS,
 	formatEditPatch,
+	paragraphStyleAtLiveSelection,
+	textStyleTarget,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
 
 import { InspectorFieldsComponent } from './inspector-fields.component';
+import { injectLiveParagraphStyle } from './live-paragraph-style';
 import { ALIGN_OPTIONS, textAdvancedStateOf } from './text-advanced-helpers';
 import type { TextAdvancedState } from './text-advanced-helpers';
 
@@ -79,6 +82,7 @@ import type { TextAdvancedState } from './text-advanced-helpers';
 				<section class="pptx-ng-txadv__section">
 					<pptx-inspector-fields
 						[sections]="textBoxSections"
+						[read]="readText"
 						[target]="textStyle()"
 						(patch)="onTextBoxPatch($event)"
 					/>
@@ -89,12 +93,14 @@ import type { TextAdvancedState } from './text-advanced-helpers';
 					<h4 class="pptx-ng-txadv__heading">{{ 'pptx.textAdvanced.spacing' | translate }}</h4>
 					<pptx-inspector-fields
 						[sections]="characterSpacingSections"
+						[read]="readText"
 						[target]="textStyle()"
 						(patch)="onTextBoxPatch($event)"
 					/>
 					<pptx-inspector-fields
 						[sections]="paragraphSpacingSections"
-						[target]="textStyle()"
+						[read]="readParagraphs"
+						[target]="paragraphStyle()"
 						(patch)="onTextBoxPatch($event)"
 					/>
 				</section>
@@ -205,6 +211,10 @@ export class TextAdvancedPanelComponent {
 
 	/** Exposed option arrays for the template. */
 	protected readonly alignOptions = ALIGN_OPTIONS;
+	protected readonly readText = textStyleTarget;
+	protected readonly readParagraphs = paragraphStyleAtLiveSelection;
+	/** The paragraphs being edited, or all of them. */
+	protected readonly paragraphStyle = injectLiveParagraphStyle(() => this.element());
 	protected readonly textBoxSections = TEXT_BOX_SECTIONS;
 	protected readonly characterSpacingSections = CHARACTER_SPACING_SECTIONS;
 	protected readonly paragraphSpacingSections = PARAGRAPH_SPACING_SECTIONS;

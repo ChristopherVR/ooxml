@@ -8,6 +8,7 @@ import {
 	shapeFillOptionsSections,
 	shapeFillPatch,
 	shapeFillStyleOf,
+	shapeStyleTarget,
 } from 'ooxml-ui/pptx';
 import type { ShapeFillAction, ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
@@ -106,7 +107,12 @@ const valueOf = (event: Event): string => (event.target as HTMLInputElement).val
 		</p>
 
 		<template v-else>
-			<InspectorFields :sections="SHAPE_FILL_MODE_SECTIONS" :target="style" @patch="patchStyle" />
+			<InspectorFields
+				:sections="SHAPE_FILL_MODE_SECTIONS"
+				:target="style"
+				:read="shapeStyleTarget"
+				@patch="patchStyle"
+			/>
 
 			<template v-if="view.color">
 				<label class="pptx-vue-fill-field flex flex-col gap-1">
@@ -130,7 +136,12 @@ const valueOf = (event: Event): string => (event.target as HTMLInputElement).val
 				/>
 			</template>
 
-			<InspectorFields :sections="optionSections" :target="style" @patch="patchStyle" />
+			<InspectorFields
+				:sections="optionSections"
+				:target="style"
+				:read="shapeStyleTarget"
+				@patch="patchStyle"
+			/>
 
 			<FillGradientControls v-if="view.stops" :stops="view.stops" @action="act" />
 

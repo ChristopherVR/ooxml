@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import type { ThemeColorPickerCommit } from 'ooxml-ui/pptx';
-import { formatEditPatch, SHAPE_LINE_SECTIONS, strokeColorOf } from 'ooxml-ui/pptx';
+import {
+	formatEditPatch,
+	SHAPE_LINE_SECTIONS,
+	shapeStyleTarget,
+	strokeColorOf,
+} from 'ooxml-ui/pptx';
 import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
 import { computed } from 'vue';
@@ -108,6 +113,7 @@ function onThemeColor(commit: ThemeColorPickerCommit): void {
 			<InspectorFields
 				:sections="SHAPE_LINE_SECTIONS"
 				:target="shapeStyle"
+				:read="shapeStyleTarget"
 				@patch="patchShapeStyle"
 			/>
 		</div>

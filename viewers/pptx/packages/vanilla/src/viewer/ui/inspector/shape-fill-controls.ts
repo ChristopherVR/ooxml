@@ -4,6 +4,8 @@ import {
 	shapeFillOptionsSections,
 	shapeFillPatch,
 	shapeFillStyleOf,
+	selectionTarget,
+	shapeStyleTarget,
 } from 'ooxml-ui/pptx';
 import type { ShapeFillAction, ShapeFillView } from 'ooxml-ui/pptx';
 
@@ -254,8 +256,9 @@ export function createShapeFillControls(
 			themeColorMap = state.themeColorMap;
 			const disabled = !state.canShape;
 			const view = resolveShapeFillView(style);
-			modeFields.update(style, disabled);
-			optionFields.update(style, disabled);
+			const target = selectionTarget(style, state.selection ?? [], shapeStyleTarget);
+			modeFields.update(target, disabled);
+			optionFields.update(target, disabled);
 
 			colorGroup.hidden = !view.color;
 			fill.setValue(state.fillColor);

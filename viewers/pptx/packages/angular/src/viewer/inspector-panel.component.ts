@@ -93,6 +93,7 @@ import {
 } from './inspector-helpers';
 import { IsMobileService } from './is-mobile';
 import { LineFormatPanelComponent } from './line-format-panel.component';
+import { FormatSelectionService } from './live-paragraph-style';
 import { LoadContentService } from './load-content.service';
 import { MediaPropertiesPanelComponent } from './media-properties-panel.component';
 import { RecentColorsRowComponent } from './recent-colors-row.component';
@@ -147,7 +148,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 		LucideArrowUp,
 		LucideArrowDown,
 	],
-	providers: [IsMobileService],
+	providers: [IsMobileService, FormatSelectionService],
 	template: `
 		<!--
 			NOTE (mobile-safe inputs): every numeric / colour input is keyed on the
@@ -167,6 +168,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 					@if (el().type === 'table') {
 						<pptx-inspector-fields
 							[sections]="tableText.font"
+							[read]="sameTable"
 							[target]="el()"
 							[targetKey]="el().id"
 							[disabled]="!canEdit()"
@@ -262,6 +264,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 					@if (el().type === 'table') {
 						<pptx-inspector-fields
 							[sections]="tableText.paragraph"
+							[read]="sameTable"
 							[target]="el()"
 							[targetKey]="el().id"
 							[disabled]="!canEdit()"
@@ -526,6 +529,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 							<pptx-inspector-fields
 								[attr.data-el-key]="key"
 								[sections]="geometrySections()"
+								[read]="sameElement"
 								[target]="el()"
 								(patch)="onGeometryPatch($event)"
 							/>
@@ -991,6 +995,15 @@ export class InspectorPanelComponent {
 				.flatMap((id) => this.editor.elementById(this.slideIndex(), id) ?? []),
 		),
 	);
+
+	constructor() {
+		inject(FormatSelectionService).elements = this.formatElements;
+	}
+
+	/** What the fields of the sections below read on the rest of the selection. */
+	protected readonly sameElement = (element: PptxElement) => element;
+	protected readonly sameTable = (element: PptxElement) =>
+		element.type === 'table' ? element : undefined;
 
 	/**
 	 * One-shot seed of every editable field's initial display value, recomputed

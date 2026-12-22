@@ -101,8 +101,8 @@ export interface ParagraphHomeInput {
 	align?: RibbonHomeAlign;
 	/** The selection's list kind: reflected as the Bullets or Numbering toggle being pressed. */
 	list?: 'bullet' | 'numbered' | 'none';
-	/** Current line spacing multiplier, columns and text direction, marked in their menus. */
-	lineSpacing?: number;
+	/** Current line spacing multiplier (`mixed` marks none), columns and text direction. */
+	lineSpacing?: number | 'mixed';
 	columns?: number;
 	textDirection?: string;
 }

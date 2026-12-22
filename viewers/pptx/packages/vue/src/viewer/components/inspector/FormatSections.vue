@@ -20,10 +20,11 @@ import {
 	formatMixedProps,
 } from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
 import type { PptxElement } from 'pptx-viewer-core';
-import { computed, ref, watch } from 'vue';
+import { computed, provide, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { injectFormatPane } from '../../composables/format-pane-context';
+import { FormatSelectionKey } from '../../composables/format-selection-context';
 import { useController } from '../../composables/useController';
 
 const props = defineProps<{
@@ -41,6 +42,7 @@ defineSlots<{
 }>();
 
 const { t } = useI18n();
+provide(FormatSelectionKey, () => props.elements);
 const pane = injectFormatPane();
 const state = useController(pane);
 const views = computed(() => resolveFormatSections(props.elements));

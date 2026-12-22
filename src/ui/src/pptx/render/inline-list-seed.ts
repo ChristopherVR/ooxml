@@ -3,28 +3,42 @@ import { ELEMENT_PARAGRAPH_GEOMETRY_KEYS, hasTextProperties } from 'ooxml-core/p
 
 import { resolveParagraphBullet } from './bullet-list';
 import { isBulletMarkerSegment } from './bullet-toggle';
+import { inlineListBodyText } from './inline-list-body';
 import type {
 	InlineListParagraphFormat,
 	InlineListSeed,
 	InlineListSession,
 } from './inline-list-types';
+import { hasOwnParagraphLayout } from './paragraph-styles';
 import { buildParagraphs } from './text-paragraphs';
 import { isParagraphSeparatorSegment } from './text-segment-paragraph-break';
 
 const sessions = new WeakMap<InlineListSeed, InlineListSession>();
 let nextSession = 0;
 
-/** Seed descriptors once; native edits own the mounted DOM for the entire session. */
+/**
+ * Seed descriptors once; native edits own the mounted DOM for the entire session. Only a text the
+ * plain editor cannot draw gets one: a list, or paragraphs with a format of their own. For the
+ * latter an editor that is already open passes `shownText`, and stays plain while it holds text the
+ * element does not have yet. `includePlain` seeds any text.
+ */
 export function createInlineListSeed(
 	element: PptxElement,
-	options?: { includePlain?: boolean },
+	options?: { includePlain?: boolean; shownText?: string },
 ): InlineListSeed | undefined {
-	if (
-		!hasTextProperties(element) ||
-		(!options?.includePlain &&
-			!element.textSegments?.some((segment) => resolveParagraphBullet(segment)))
-	) {
+	if (!hasTextProperties(element)) {
 		return undefined;
+	}
+	if (
+		!options?.includePlain &&
+		!element.textSegments?.some((segment) => resolveParagraphBullet(segment))
+	) {
+		const { shownText } = options ?? {};
+		const isBehind =
+			shownText !== undefined && shownText !== inlineListBodyText(element.textSegments);
+		if (isBehind || !hasOwnParagraphLayout(element)) {
+			return undefined;
+		}
 	}
 	const textStyle = element.textStyle;
 	const segments: TextSegment[] = element.textSegments?.length

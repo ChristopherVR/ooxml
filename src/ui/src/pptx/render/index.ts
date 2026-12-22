@@ -1997,8 +1997,6 @@ export { initializeInlineListDom } from './inline-list-dom';
 export { applyInlineRunStyle, seedPlainInlineText } from './inline-text-seed';
 export {
 	elementAtLiveSelection,
-	paragraphStyleAtLiveSelection,
-	steppedParagraphIndent,
 	formatLiveText,
 	liveTextFormatPatch,
 	readLiveTextSelection,
@@ -2006,6 +2004,14 @@ export {
 	textChangeOf,
 } from './live-text-format';
 export type { LiveListSession } from './live-text-format';
+export {
+	createLiveParagraphs,
+	paragraphHomeFormat,
+	paragraphStyleAtLiveSelection,
+	steppedParagraphIndent,
+} from './live-paragraph-state';
+export type { LiveParagraphs } from './live-paragraph-state';
+export { selectionTarget, shapeStyleTarget, textStyleTarget } from './inspector/mixed-target';
 export { deferWhileComposing } from './inline-composition';
 export { liveTextNeedsCommit, syncLiveText, trackLiveText } from './live-text-session';
 export { markInsertedParagraph } from './inline-text-paragraph-marker';

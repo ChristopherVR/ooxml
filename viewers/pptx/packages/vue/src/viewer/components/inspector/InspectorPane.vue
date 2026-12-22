@@ -98,6 +98,7 @@ function relay(patch: Partial<PptxElement>): void {
 			<InspectorFields
 				v-if="element.type === 'table' && (view.id === 'font' || view.id === 'paragraph')"
 				:sections="TABLE_TEXT_SECTIONS[view.id]"
+				:read="(other: PptxElement) => (other.type === 'table' ? other : undefined)"
 				:target="element"
 				:target-key="element.id"
 				:disabled="!props.canEdit"

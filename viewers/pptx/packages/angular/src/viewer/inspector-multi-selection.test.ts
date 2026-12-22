@@ -15,6 +15,7 @@ import { EditorStateService } from './editor-state.service';
 import { EffectsPanelComponent } from './effects-panel.component';
 import { InspectorPanelComponent } from './inspector-panel.component';
 import { IsMobileService } from './is-mobile';
+import { FormatSelectionService } from './live-paragraph-style';
 import { RecentColorsService } from './recent-colors.service';
 import { patchTextStyle } from './ribbon-text-helpers';
 import { ShapeAuthoringPanelComponent } from './shape-authoring-panel.component';
@@ -59,6 +60,7 @@ function harness(elements: PptxElement[]) {
 					{ provide: EditorStateService, useValue: editor },
 					{ provide: RecentColorsService, useValue: { recent: signal([]), push: () => {} } },
 					{ provide: IsMobileService, useValue: { isMobile: () => false } },
+					FormatSelectionService,
 				],
 			}),
 			build,

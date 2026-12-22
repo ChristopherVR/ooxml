@@ -250,6 +250,8 @@ export interface InspectorState {
 	elementId?: string;
 	/** The selected element itself: what the shared element field descriptors read. */
 	selectedElement?: PptxElement;
+	/** The whole selection, primary first: a field shows no value where it disagrees. */
+	selection?: readonly PptxElement[];
 	isLocked: boolean;
 	/** `a:picLocks/@noCrop`: may the selected picture's crop be adjusted? */
 	croppable: boolean;
