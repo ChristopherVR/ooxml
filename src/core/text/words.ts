@@ -214,8 +214,11 @@ export function wordClashes(
 	let [i, j] = [0, 0];
 	while (i < mine.length && j < theirs.length) {
 		const [a, b] = [mine[i]!, theirs[j]!];
-		if (!clash(a, b)) {
-			if (byPlace(a, b) <= 0) i++;
+		const order = byPlace(a, b);
+		// Of two at one place, neither may be passed over before the other's next change is seen.
+		const [own, other] = order === 0 ? [mine[i + 1], theirs[j + 1]] : [];
+		if (!clash(a, b) && !(own && clash(own, b)) && !(other && clash(a, other))) {
+			if (order <= 0) i++;
 			else j++;
 			continue;
 		}
