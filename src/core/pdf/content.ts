@@ -6,7 +6,8 @@
  */
 import { inlineImage, unitBox, xobjectImage } from './content-images';
 import { PAGE_IMAGE_WORK } from './images';
-import { PathBuilder, type ClipBox } from './content-paths';
+import { intersectClips, type ClipBox } from './content-clip';
+import { clipPath, PathBuilder } from './content-paths';
 import type { PdfDocument } from './document';
 import { PdfFont } from './fonts';
 import { EOF, PdfKeyword, PdfLexer } from './lexer';
@@ -71,19 +72,6 @@ function colorOf(values: number[]): string {
 		return `#${hex((1 - values[0]!) * k)}${hex((1 - values[1]!) * k)}${hex((1 - values[2]!) * k)}`;
 	}
 	return '#000000';
-}
-
-/** The clip after intersecting `clip` with a new clipping path's bounds. */
-function intersect(clip: ClipBox | undefined, next: ClipBox | undefined): ClipBox | undefined {
-	if (!next) return clip;
-	if (!clip) return next;
-	return {
-		x0: Math.max(clip.x0, next.x0),
-		y0: Math.max(clip.y0, next.y0),
-		x1: Math.min(clip.x1, next.x1),
-		y1: Math.min(clip.y1, next.y1),
-		rect: clip.rect && next.rect,
-	};
 }
 
 const MAX_RULES = 20_000;
@@ -236,7 +224,7 @@ export class ContentReader {
 		let tm: Matrix = [1, 0, 0, 1, 0, 0];
 		let tlm: Matrix = [1, 0, 0, 1, 0, 0];
 		const path = new PathBuilder();
-		let clipping = false;
+		let clipping: 'W' | 'W*' | undefined;
 		const markBase = this.#marked.length;
 		const operands: PdfValue[] = [];
 		const num = (index: number) => {
@@ -298,13 +286,13 @@ export class ContentReader {
 		};
 		const paint = (stroked: boolean, filled: boolean, evenOdd = false) => {
 			// A clip set by `W` applies after the path that sets it is painted.
-			const clip = clipping ? path.bounds(this.page, state.ctm) : undefined;
+			const clip = clipping ? path.bounds(this.page, state.ctm, clipping === 'W*') : undefined;
 			const painted =
 				stroked || filled ? path.paint(this.page, state, stroked, filled, evenOdd) : undefined;
 			path.clear();
 			if (clipping) {
-				clipping = false;
-				state.clip = intersect(state.clip, clip);
+				clipping = undefined;
+				state.clip = intersectClips(state.clip, clip);
 			}
 			if (!painted) return;
 			if ('rules' in painted) {
@@ -526,7 +514,7 @@ export class ContentReader {
 					break;
 				case 'W':
 				case 'W*':
-					clipping = true;
+					clipping = op;
 					break;
 				case 'sh': {
 					const name = operands[0];
@@ -544,7 +532,17 @@ export class ContentReader {
 						state.clip.x1 > state.clip.x0 &&
 						state.clip.y1 > state.clip.y0
 					) {
-						if (this.result.rules.length < MAX_RULES)
+						const region = clipPath(state.clip, {
+							...state,
+							fill: gradient.stops[0]!.color,
+							fillGradient: gradient,
+							fillPatternFill: undefined,
+						});
+						if (region) {
+							if (this.result.paths.length < MAX_PATHS) this.result.paths.push(region);
+							else this.#leftOut('count');
+						} else if (!state.clip.rect) this.#leftOut('clip');
+						else if (this.result.rules.length < MAX_RULES)
 							this.result.rules.push({
 								x0: state.clip.x0,
 								y0: state.clip.y0,

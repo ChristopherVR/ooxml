@@ -2,8 +2,19 @@
  * Path construction and painting (ISO 32000-1 section 8.5): collects a path's subpaths and, when
  * it is painted, sorts it into straight rules and rectangles (`PdfPageRule`, which table, underline
  * and shading detection read) or a whole path with its geometry (`PdfPagePath`) for curves,
- * diagonals and polygons. Paths painted with patterns or cut by a clip are not returned as paths.
+ * diagonals and polygons. What a clip leaves of a filled polygon, and a region filled through its
+ * clip, are paths too; others painted with patterns or cut by a clip are not returned.
  */
+import {
+	boxCovers,
+	clipPolygon,
+	convexCorners,
+	insideClip,
+	pointBounds,
+	polygonSegments,
+	type ClipBox,
+	type Point,
+} from './content-clip';
 import { apply, multiply, type Matrix } from './matrix';
 import type {
 	PdfGradientFill,
@@ -12,15 +23,6 @@ import type {
 	PdfPathSegment,
 	PdfPatternFill,
 } from './page-content';
-
-/** The clipping region's bounds in reading coordinates, and whether it is exactly that box. */
-export interface ClipBox {
-	x0: number;
-	y0: number;
-	x1: number;
-	y1: number;
-	rect: boolean;
-}
 
 export interface PaintStyle {
 	ctm: Matrix;
@@ -42,7 +44,6 @@ export type PaintResult =
 	| { path: PdfPagePath }
 	| { unsupported: 'pattern' | 'clip' | 'size' };
 
-type Point = [number, number];
 interface Subpath {
 	segments: PdfPathSegment[];
 	points: Point[];
@@ -146,23 +147,27 @@ export class PathBuilder {
 		this.current = undefined;
 	}
 
-	/** The bounds of the path in reading coordinates, for `W`, without painting it. */
-	bounds(page: Matrix, ctm: Matrix): ClipBox | undefined {
+	/** The path as a clip in reading coordinates, for `W` or `W*`, without painting it. */
+	bounds(page: Matrix, ctm: Matrix, evenOdd = false): ClipBox | undefined {
 		const m = multiply(ctm, page);
-		const points = this.#subpaths.flatMap((sub) => sub.points.map(([x, y]) => apply(m, x, y)));
+		const points = this.#subpaths.flatMap((sub) =>
+			sub.points.map(([x, y]): Point => apply(m, x, y)),
+		);
 		if (!points.length) return undefined;
-		const xs = points.map((point) => point[0]);
-		const ys = points.map((point) => point[1]);
 		const rect =
 			this.#subpaths.length === 1 &&
 			!this.#subpaths[0]!.curves &&
 			rectangle(this.#subpaths[0]!.points.map(([x, y]) => apply(m, x, y)));
+		const box = pointBounds(points);
+		if (rect || this.#count > MAX_SEGMENTS) return { ...box, rect };
+		const convex =
+			this.#subpaths.length === 1 && !this.#subpaths[0]!.curves ? convexCorners(points) : undefined;
 		return {
-			x0: Math.min(...xs),
-			y0: Math.min(...ys),
-			x1: Math.max(...xs),
-			y1: Math.max(...ys),
+			...box,
 			rect,
+			outline: readingSegments(this.#subpaths, m),
+			...(evenOdd && { evenOdd }),
+			...(convex && { convex }),
 		};
 	}
 
@@ -191,21 +196,26 @@ export class PathBuilder {
 		};
 		const clip = style.clip;
 		const reach = stroked ? lineWidth / 2 : 0;
-		const outsideRectClip =
-			!!clip?.rect &&
+		const outsideClip =
+			!!clip &&
 			(box.x1 + reach <= clip.x0 ||
 				box.x0 - reach >= clip.x1 ||
 				box.y1 + reach <= clip.y0 ||
 				box.y0 - reach >= clip.y1);
-		if (outsideRectClip) return { rules: [] };
+		if (outsideClip) return { rules: [] };
 		const rectClipped =
 			!!clip?.rect &&
 			(box.x0 - reach < clip.x0 - CLIP_TOLERANCE ||
 				box.y0 - reach < clip.y0 - CLIP_TOLERANCE ||
 				box.x1 + reach > clip.x1 + CLIP_TOLERANCE ||
 				box.y1 + reach > clip.y1 + CLIP_TOLERANCE);
-		const clipped = !!clip && !clip.rect;
+		const clipped = !!clip && !clip.rect && !insideClip(clip, all, reach, CLIP_TOLERANCE);
 		const pattern = (filled && style.fillPattern) || (stroked && style.strokePattern);
+		if (clipped && filled && !stroked && !pattern && count <= MAX_SEGMENTS) {
+			const left = cutByClip(subpaths, reading, box, clip, evenOdd);
+			if (left && !left.segments.length) return { rules: [] };
+			if (left) return { path: { ...filledPath(style, left, left.evenOdd), lineWidth } };
+		}
 		const rules: PdfPageRule[] = [];
 		let complex = false;
 		const rule = (points: Point[], kind: 'line' | 'rect', fill: boolean) => {
@@ -266,16 +276,7 @@ export class PathBuilder {
 		if (pattern) return { unsupported: 'pattern' };
 		if (clipped) return { unsupported: 'clip' };
 		if (count > MAX_SEGMENTS) return { unsupported: 'size' };
-		let segments = subpaths.flatMap((sub) =>
-			sub.segments.map((segment): PdfPathSegment => {
-				if (segment.op === 'Z') return segment;
-				const [x, y] = apply(m, segment.x, segment.y);
-				if (segment.op !== 'C') return { op: segment.op, x, y };
-				const [x1, y1] = apply(m, segment.x1, segment.y1);
-				const [x2, y2] = apply(m, segment.x2, segment.y2);
-				return { op: 'C', x1, y1, x2, y2, x, y };
-			}),
-		);
+		let segments = readingSegments(subpaths, m);
 		let outBox = box;
 		if (clip?.rect && rectClipped) {
 			const allPolygons = subpaths.every((sub) => !sub.curves && sub.closed);
@@ -299,17 +300,91 @@ export class PathBuilder {
 				y1: Math.min(box.y1, clip.y1),
 			};
 		}
-		const path: PdfPagePath = { segments, ...outBox, lineWidth };
-		if (filled) path.fill = style.fill;
-		if (filled && style.fillGradient) path.gradient = style.fillGradient;
-		if (filled && style.fillPatternFill) path.patternFill = style.fillPatternFill;
+		const shape = { segments, ...outBox };
+		const path: PdfPagePath = {
+			...(filled ? filledPath(style, shape, evenOdd) : shape),
+			lineWidth,
+		};
 		if (stroked) path.stroke = style.stroke;
-		if (filled && style.fillAlpha < 1) path.fillAlpha = style.fillAlpha;
 		if (stroked && style.strokeAlpha < 1) path.strokeAlpha = style.strokeAlpha;
 		if (stroked && style.dash.length) path.dash = style.dash.map((value) => value * scale);
-		if (filled && evenOdd) path.evenOdd = true;
 		return { path };
 	}
+}
+
+/** The path's segments in reading coordinates. */
+function readingSegments(subpaths: readonly Subpath[], m: Matrix): PdfPathSegment[] {
+	return subpaths.flatMap((sub) =>
+		sub.segments.map((segment): PdfPathSegment => {
+			if (segment.op === 'Z') return segment;
+			const [x, y] = apply(m, segment.x, segment.y);
+			if (segment.op !== 'C') return { op: segment.op, x, y };
+			const [x1, y1] = apply(m, segment.x1, segment.y1);
+			const [x2, y2] = apply(m, segment.x2, segment.y2);
+			return { op: 'C', x1, y1, x2, y2, x, y };
+		}),
+	);
+}
+
+type Outline = Pick<PdfPagePath, 'segments' | 'x0' | 'y0' | 'x1' | 'y1'>;
+
+function filledPath(
+	style: Pick<PaintStyle, 'fill' | 'fillAlpha' | 'fillGradient' | 'fillPatternFill'>,
+	{ segments, x0, y0, x1, y1 }: Outline,
+	evenOdd: boolean | undefined,
+): Omit<PdfPagePath, 'lineWidth'> {
+	return {
+		segments,
+		x0,
+		y0,
+		x1,
+		y1,
+		fill: style.fill,
+		...(style.fillGradient && { gradient: style.fillGradient }),
+		...(style.fillPatternFill && { patternFill: style.fillPatternFill }),
+		...(style.fillAlpha < 1 && { fillAlpha: style.fillAlpha }),
+		...(evenOdd && { evenOdd }),
+	};
+}
+
+/**
+ * What a clip that is not a rectangle leaves of a filled path, where that is exact: the clip's own
+ * outline when a rectangle fills all of it, and a polygon cut by a convex polygon. Undefined
+ * otherwise (curves, clips with dents or holes that the path only covers in part).
+ */
+function cutByClip(
+	subpaths: readonly Subpath[],
+	reading: readonly Point[][],
+	box: Omit<ClipBox, 'rect'>,
+	clip: ClipBox,
+	evenOdd: boolean,
+): (Outline & { evenOdd?: boolean | undefined }) | undefined {
+	if (
+		clip.outline &&
+		reading.length === 1 &&
+		!subpaths[0]!.curves &&
+		rectangle(reading[0]!) &&
+		boxCovers(box, clip, CLIP_TOLERANCE / 2)
+	) {
+		const { outline: segments, x0, y0, x1, y1 } = clip;
+		return { segments, x0, y0, x1, y1, evenOdd: clip.evenOdd };
+	}
+	const { convex } = clip;
+	if (!convex || subpaths.some((sub) => sub.curves)) return undefined;
+	const polygons = reading
+		.map((points) => clipPolygon(points, convex))
+		.filter((points) => points.length > 2);
+	return {
+		segments: polygons.flatMap(polygonSegments),
+		...pointBounds(polygons.flat()),
+		evenOdd,
+	};
+}
+
+/** The region a shading fills (`sh`): the clip's outline. Undefined when it is not known. */
+export function clipPath(clip: ClipBox, style: PaintStyle): PdfPagePath | undefined {
+	if (!clip.outline) return undefined;
+	return { ...filledPath(style, { ...clip, segments: clip.outline }, clip.evenOdd), lineWidth: 0 };
 }
 
 /** Sutherland-Hodgman polygon clipping against an axis-aligned rectangle. */

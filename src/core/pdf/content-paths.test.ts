@@ -57,7 +57,7 @@ describe('painted paths', () => {
 	it('clips rectangular clips and reports unsupported shadings, patterns and non-rectangular clips', async () => {
 		const result = await page(
 			'q 0 0 612 792 re W n 1 0 0 rg 100 100 m 150 150 l 200 100 l f Q ' +
-				'q 100 100 m 150 100 l 125 150 l h W n 0 0 1 rg 90 90 m 300 300 l 90 300 l f Q ' +
+				'q 100 100 m 150 100 125 150 100 150 c h W n 0 0 1 rg 90 90 m 300 300 l 90 300 l f Q ' +
 				'/Pattern cs /P1 scn 100 400 m 150 450 l 200 400 l f ' +
 				'/Sh1 sh',
 		);
@@ -65,6 +65,48 @@ describe('painted paths', () => {
 		expect(result.notes).toEqual([
 			'Vector drawings (3 shapes) were left out: a clipping path cuts them, pattern fills are not supported, shadings (gradients) are not supported.',
 		]);
+	});
+
+	it('gives what a clip that is not a rectangle leaves of a filled shape', async () => {
+		const triangle = '100 100 m 150 100 l 125 150 l h W n';
+		const result = await page(
+			// A polygon across the clip, one inside it, one beside it, and a rectangle over all of it.
+			`q ${triangle} 1 0 0 rg 90 90 m 300 300 l 90 300 l f Q ` +
+				`q ${triangle} 0 1 0 rg 120 110 m 130 110 l 125 120 l f Q ` +
+				`q ${triangle} 200 200 m 210 200 l 205 220 l f Q ` +
+				`q 0 0 612 792 re W n 300 300 m 350 400 400 400 400 300 c h W* n 0 0 1 rg 290 290 200 200 re f Q`,
+		);
+		expect(result.notes).toEqual([]);
+		expect(result.rules).toEqual([]);
+		const [cut, inside, region] = result.paths!;
+		expect(result.paths).toHaveLength(3);
+		expect(cut).toMatchObject({
+			fill: '#ff0000',
+			x0: expect.closeTo(100, 6),
+			y0: expect.closeTo(642, 6),
+			x1: expect.closeTo(400 / 3, 6),
+			y1: expect.closeTo(692, 6),
+		});
+		expect(inside).toMatchObject({ fill: '#00ff00', x0: 120, x1: 130 });
+		expect(region).toMatchObject({ fill: '#0000ff', evenOdd: true, x0: 300, x1: 400 });
+		expect(region!.segments.map((segment) => segment.op)).toEqual(['M', 'C', 'Z']);
+	});
+
+	it('cuts a rectangle by nested polygons, and reports what a dented clip cuts', async () => {
+		const result = await page(
+			'q 100 100 m 200 100 l 150 200 l h W n 0 0 150 792 re W n 1 0 0 rg 0 0 300 300 re f Q ' +
+				'q 100 100 m 200 100 l 200 200 l 150 120 l 100 200 l h W n 90 150 200 200 re f Q ' +
+				'q 10 10 m 20 10 l 15 20 l h W n 40 40 m 50 40 l 45 50 l h W n 0 0 90 90 re f Q',
+		);
+		expect(result.paths).toHaveLength(1);
+		expect(result.paths![0]).toMatchObject({
+			x0: expect.closeTo(100, 6),
+			y0: expect.closeTo(592, 6),
+			x1: expect.closeTo(150, 6),
+			y1: expect.closeTo(692, 6),
+		});
+		// The dented clip's rectangle stays a rule that says it is cut.
+		expect(result.rules).toEqual([expect.objectContaining({ clipped: true })]);
 	});
 
 	it('gives a form drawing the colour of the content that draws it', async () => {

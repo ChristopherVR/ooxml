@@ -2539,7 +2539,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       changes, links or content controls shows the same way but stays read only, and one with a
       text box shows its plain text. Still open: charts, SmartArt and shapes (named, not drawn),
       pictures and tables in the PDF balloons, authoring them, and run formatting in the comment
-      editor.
+      editor. An edited text that cannot be written to such a comment (a co-author's record without
+      the place of its paragraphs) is left out of the saved file without a notice: Word saves have no
+      warnings channel.
 - [ ] **P2** `altChunk` content (Word documents, RTF, HTML, web archives and plain text) is shown in
       place, read only: in the body and its table cells in the editor, Print Layout and PDF; in
       headers, footers, notes and text boxes in Print Layout and PDF only. It is saved byte for byte
@@ -3524,8 +3526,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       JPEG 2000 ICC Matrix/TRC profiles, decodes JBIG2 T.88 Amendment 2 extended generic templates
       (`EXTTEMPLATE=1`), and renders `wpg:wgp` groups as vector SVG shapes in the Word editor
       instead of placeholders (#319).
-- [ ] **P2** PDF conversion still reports (without silently dropping) non-rectangular clipping
-      paths, mesh shadings (Type 4-7), JBIG2 colour extensions, High Throughput JPEG 2000 and JPX
+- [ ] **P2** PDF conversion cuts filled polygons by a clip that is a convex polygon, and gives a
+      rectangle or shading that fills a whole clip as the clip's own outline
+      (`pdf/content-clip.ts`). It still reports (without silently dropping) other shapes that a
+      non-rectangular clip cuts (curves, outlines, clips with dents or holes), and does not cut
+      pictures by such a clip; also reported are mesh shadings (Type 4-7), JBIG2 colour extensions, High Throughput JPEG 2000 and JPX
       Part 2 extensions; scanned pages stay pictures unless the host supplies OCR (#319).
 - [ ] **P1** Pagination is approximate (no Word-rendered page corpus yet); caret placement at line
       and page boundaries is heuristic; no kerning or complex-script shaping. Single line heights
