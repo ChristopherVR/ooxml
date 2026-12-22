@@ -13,8 +13,8 @@ read, is left as it is, and the dialog says why.
 
 Pointing at an entry of Corrections, Color, Transparency, Picture Styles or Picture Effects shows it
 on the picture before you choose it, and Picture Look shows each choice as you make it. Previews
-change nothing in the document, do not appear on touch screens, and can be turned off with Enable
-Live Preview in Word Options.
+change nothing in the document, do not appear on touch screens, and can be turned off for the
+session with Enable Live Preview in Word Options.
 
 A double-click on a text box with pictures or tables in it opens the box in place, so its pictures
 can be selected and formatted. Compress Pictures can now cover the whole document: headers,

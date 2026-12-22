@@ -96,6 +96,7 @@ export const deApp: AppStrings = {
 	Light: 'Hell',
 	Dark: 'Dunkel',
 	'Author name': 'Autorname',
+	'Enable Live Preview for this session': 'Livevorschau für diese Sitzung aktivieren',
 	'Options apply to this editor and are not stored between sessions.':
 		'Optionen gelten für diesen Editor und werden nicht zwischen Sitzungen gespeichert.',
 	'Browse…': 'Durchsuchen…',

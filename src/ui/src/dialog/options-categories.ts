@@ -97,11 +97,12 @@ export function unavailableControl(
 
 /**
  * "User Interface options": Office's three display settings. None is drawn yet, except live preview
- * in a product that names it in `has`.
+ * in a product that has it and gives its
+ * label.
  */
 export function userInterfaceSection(
 	context: OptionsContext,
-	has: { livePreview?: boolean } = {},
+	has: { livePreview?: string | undefined } = {},
 ): OfficeOptionSection {
 	const { t } = context;
 	return {
@@ -117,7 +118,7 @@ export function userInterfaceSection(
 			{
 				kind: 'toggle',
 				key: 'livePreview',
-				label: t('Enable Live Preview'),
+				label: has.livePreview ?? t('Enable Live Preview'),
 				...(!has.livePreview && {
 					disabled: t(
 						'Not available yet. Styles are applied on click; hover previews are not drawn yet.',

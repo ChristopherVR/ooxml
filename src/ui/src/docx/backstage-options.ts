@@ -141,7 +141,12 @@ function wordCategories(
 			label: t('General'),
 			description: optionText(context, 'General options for working with {product}.'),
 			sections: [
-				userInterfaceSection(context, { livePreview: current.livePreview !== undefined }),
+				userInterfaceSection(context, {
+					livePreview:
+						current.livePreview === undefined
+							? undefined
+							: t('Enable Live Preview for this session'),
+				}),
 				personalizeSection(
 					context,
 					[

@@ -86,6 +86,7 @@ export const enApp = {
 	Light: 'Light',
 	Dark: 'Dark',
 	'Author name': 'Author name',
+	'Enable Live Preview for this session': 'Enable Live Preview for this session',
 	'Options apply to this editor and are not stored between sessions.':
 		'Options apply to this editor and are not stored between sessions.',
 	'Browse…': 'Browse…',

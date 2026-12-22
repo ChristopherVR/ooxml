@@ -90,6 +90,7 @@ export const frApp: AppStrings = {
 	Light: 'Clair',
 	Dark: 'Sombre',
 	'Author name': 'Nom de l’auteur',
+	'Enable Live Preview for this session': 'Activer l’aperçu dynamique pour cette session',
 	'Options apply to this editor and are not stored between sessions.':
 		'Les options s’appliquent à cet éditeur et ne sont pas conservées entre les sessions.',
 	'Browse…': 'Parcourir…',
