@@ -77,6 +77,8 @@ export interface UseExportWiringInput {
 	 * when it lands: an edit in between keeps the document unsaved.
 	 */
 	changeSources?: () => readonly unknown[];
+	/** What a save waits for first: the rest of a deck that opened early. */
+	whenDeckLoaded?: () => Promise<void> | undefined;
 	/** A Save / Save As landed with no edit while it was in flight: the document is clean. */
 	onSavedClean?: () => void;
 	/** The viewer's `pdf-export-report` emit (what a vector PDF approximated). */
@@ -182,6 +184,8 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 	}
 	/** File > Export > PDF from the UI: the shared options step (Range), then the export. */
 	async function exportPdfWithOptions(): Promise<void> {
+		// Never part of a deck: wait for the rest of one that opened early (none is left if it fails).
+		await input.whenDeckLoaded?.()?.catch(() => undefined);
 		if (isExporting.value || slides.value.length === 0) {
 			return;
 		}
@@ -232,9 +236,11 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 		reason: DocumentSaveReason = 'saveAs',
 	): Promise<void> {
 		const storage = input.storage?.();
-		const revision = savedPresentationRevision(input.changeSources?.() ?? []);
 		const sourceName = input.fileName?.() ?? input.filePath?.();
 		try {
+			// Before the revision is read: slides that arrive while the save waits are no later edit.
+			await input.whenDeckLoaded?.();
+			const revision = savedPresentationRevision(input.changeSources?.() ?? []);
 			const bytes = await saveAs(reason === 'save' ? undefined : format);
 			const result = await deliverPresentationResult({
 				storage,

@@ -10,6 +10,8 @@ export interface UseSaveRevisionInput {
 	changeSources: () => readonly unknown[];
 	/** Serialise the deck without clearing the dirty flag. */
 	getContent: () => Promise<Uint8Array>;
+	/** What a snapshot waits for first: the rest of a deck that opened early. */
+	whenDeckLoaded?: () => Promise<void> | undefined;
 	/** Clear the unsaved-changes state. */
 	markClean: () => void;
 	/**
@@ -31,6 +33,7 @@ export function useSaveRevision(input: UseSaveRevisionInput): SaveRevisionContro
 	const controller = createSaveRevisionController({
 		getSources: input.changeSources,
 		serialize: input.getContent,
+		...(input.whenDeckLoaded && { ready: input.whenDeckLoaded }),
 		markClean: input.markClean,
 		discardRecovery: () => {
 			const filePath = input.filePath();

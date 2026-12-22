@@ -81,6 +81,8 @@ export interface EditorHistoryResult {
 	 * behind them: a Slide Master view command removed a layout the package cannot get back.
 	 */
 	forgetHistory: (reaches: (snapshot: HistorySnapshot) => boolean) => void;
+	/** Map every undo and redo state in place, with no step of its own. */
+	rewriteHistory: (map: (snapshot: HistorySnapshot) => HistorySnapshot) => void;
 	/**
 	 * Apply a new File > Options > Advanced > "Maximum number of undos" value
 	 * at runtime (`resolveHistoryDepth`). Trims the past stack immediately if
@@ -322,6 +324,7 @@ export function useEditorHistory(
 		redo,
 		clearHistory,
 		forgetHistory,
+		rewriteHistory: stack.rewrite,
 		setMaxDepth,
 		attachCollaboration: stack.attachCollaboration,
 		setMasterView: stack.setMasterView,

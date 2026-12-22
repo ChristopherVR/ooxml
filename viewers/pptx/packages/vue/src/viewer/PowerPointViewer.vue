@@ -446,8 +446,26 @@ const deck = useLoadContent(() => activeContent.value, {
 				}
 			: undefined;
 	},
-	onContentApplied: () => {
+	earlyOpen: {
+		allowed: () => !props.collaboration && !collaboration.collabActive.value,
+		isBusy: () => hasActivePointerInteraction() || deckStyleHeld.value,
+		opened: (index) => {
+			activeSlideIndex.value = index;
+			selection.selectedElementIds.value = [];
+			history.clearHistory();
+		},
+		abandoned: () => {
+			selection.selectedElementIds.value = [];
+			history.clearHistory();
+			autosave.isDirty.value = false;
+		},
+		rewriteHistory: (map) => history.rewriteHistory(map),
+	},
+	onContentApplied: (openedEarly) => {
 		loadVersion.value += 1;
+		if (openedEarly) {
+			return;
+		}
 		// Host `initialSlide`, clamped into the freshly applied deck (every
 		// binding uses the shared `resolveInitialSlideIndex`).
 		activeSlideIndex.value = resolveInitialSlideIndex(props.initialSlide, slides.value.length);
@@ -477,6 +495,8 @@ const {
 	canvasSize,
 	mediaDataUrls,
 	loading,
+	deckLoading,
+	whenDeckLoaded,
 	fontProgress,
 	error,
 	isEncrypted,
@@ -503,6 +523,9 @@ const {
 	getContent,
 	getRecoverySnapshot,
 } = deck;
+// Commands that need the whole deck are left out until all of it has parsed.
+const wholeDeckLoading = computed(() => loading.value || deckLoading.value);
+watch(deckLoading, (value) => customization.controller.setDeckLoading(value), { flush: 'sync' });
 
 // PowerPoint's security bar for linked pictures and media: per presentation, per viewer.
 // Every surface below draws through `allowed`; the bar and its two actions follow it.
@@ -731,7 +754,7 @@ watch(slideCount, (count) => {
 	emit('slide-count-change', count);
 });
 // `load` / `error`: the Svelte and vanilla bindings' load notifications.
-watch(loading, (isLoading, wasLoading) => {
+watch(wholeDeckLoading, (isLoading, wasLoading) => {
 	if (wasLoading && !isLoading && !error.value) {
 		emit('load', { slideCount: slides.value.length, canvasSize: canvasSize.value });
 	}
@@ -1046,6 +1069,7 @@ const exporter = useExportWiring({
 		compatToasts.notify(SAVE_FAILED_TOAST);
 	},
 	onSaveNotice: (toast) => compatToasts.notify(toast),
+	whenDeckLoaded,
 	// The stores autosave watches; `autosave` is declared further down and only read once a save runs.
 	changeSources: () => [
 		slides.value,
@@ -1291,8 +1315,9 @@ const {
 	slides,
 	// Edit-template mode rebuilds only this map, never `slides`.
 	templateElements: templateElementsBySlideId,
-	paused: deckStyleHeld,
+	paused: computed(() => deckStyleHeld.value || deck.installingSlides.value),
 	loading,
+	deckLoading,
 	canEdit: () => canEditEffective.value,
 	// Undefined (the host said nothing) permits autosave; only an explicit
 	// `false` vetoes it. See `resolveAutosaveActivation` in the shared package.
@@ -1316,7 +1341,7 @@ const autosaveRecovery = useAutosaveRecovery({
 	filePath: documentPath,
 	fileName: () => cloudView.value.fileName,
 	storage: () => cloudView.value.storage,
-	loading,
+	loading: wholeDeckLoading,
 	error,
 	slideCount: () => slides.value.length,
 	autosaveAllowed: () => props.autosave !== false,
@@ -1433,7 +1458,8 @@ const collaboration = useCollaborationWiring({
 	initialUserColor: resolveCollaborationConfig(props.collaboration)?.userColor,
 	canvasWidth: computed(() => canvasSize.value.width),
 	canvasHeight: computed(() => canvasSize.value.height),
-	collaborationProp: () => props.collaboration,
+	// A room never sees part of a deck.
+	collaborationProp: () => (deckLoading.value ? undefined : props.collaboration),
 	selectedElementIds,
 	activeSlideIndex,
 	goTo,
@@ -1468,7 +1494,7 @@ const signatureWorkflow = useSignatureWorkflow({
 	signatures,
 	locale,
 	isDirty: autosave.isDirty,
-	loading,
+	loading: wholeDeckLoading,
 });
 const slideShow = useSlideShowSettings({ presentationProperties });
 // `password` is created above `useLoadContent` so the save path can read it.
@@ -1624,7 +1650,9 @@ watchEffect(
 	},
 	{ flush: 'post' },
 );
-watchEffect(() => vbaSession.value?.document(loading.value || error.value ? null : handler.value));
+watchEffect(() =>
+	vbaSession.value?.document(wholeDeckLoading.value || error.value ? null : handler.value),
+);
 
 // -- Ribbon Display Options (one controller per viewer) ----------------
 // It outlives the ribbon: the host's `ribbonDisplay` prop sets the starting mode, a later
@@ -2333,6 +2361,14 @@ useInlineRichTextPaste(viewerRootRef, {
 	updateElement: (id, patch) => ops.updateElement(id, patch),
 });
 
+function hasActivePointerInteraction(): boolean {
+	return (
+		drag.hasActivePointerInteraction() ||
+		marquee.value !== null ||
+		Boolean(canvasOverlaysRef.value?.hasActivePointerInteraction())
+	);
+}
+
 // Host-persisted Save: revision token + acknowledgement (shared controller).
 const saveRevision = useSaveRevision({
 	changeSources: () => [
@@ -2341,6 +2377,7 @@ const saveRevision = useSaveRevision({
 		presentationVbaRevision(handler.value),
 	],
 	getContent,
+	whenDeckLoaded,
 	markClean: () => {
 		autosave.isDirty.value = false;
 	},
@@ -2372,10 +2409,7 @@ const exposedHandle: PowerPointViewerExpose = {
 		setEditingRequested: (editable) => {
 			editingRequested.value = editable;
 		},
-		hasActivePointerInteraction: () =>
-			drag.hasActivePointerInteraction() ||
-			marquee.value !== null ||
-			Boolean(canvasOverlaysRef.value?.hasActivePointerInteraction()),
+		hasActivePointerInteraction,
 		commitPendingText: inlineEdit.commitInlineEdit,
 		getContent,
 		goTo,

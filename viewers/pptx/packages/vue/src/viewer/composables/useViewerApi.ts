@@ -2,6 +2,7 @@ import {
 	commitElementUpdateBatch,
 	clampZoomScale,
 	gateViewerEdits,
+	isPendingSlide,
 	prepareElementForInsertion,
 	slideSpaceElement,
 } from 'ooxml-ui/pptx';
@@ -181,7 +182,10 @@ export function useViewerApi(options: UseViewerApiOptions): ViewerApiHandle {
 							? 'master'
 							: options.mode.value,
 					hasActiveSlide:
-						!options.loading.value && !options.error.value && Boolean(activeSlide.value),
+						!options.loading.value &&
+						!options.error.value &&
+						Boolean(activeSlide.value) &&
+						!isPendingSlide(activeSlide.value),
 					editTemplateMode: options.editTemplateMode.value,
 				});
 				if (!prepared) {

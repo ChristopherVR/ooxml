@@ -29,6 +29,8 @@ export interface UseAutosaveWiringOptions {
 	paused?: Ref<boolean>;
 	/** True while the load pipeline is running; used to clear the dirty flag after a load. */
 	loading: Ref<boolean>;
+	/** The rest of a deck that opened early still parses: no snapshot is written yet. */
+	deckLoading?: Ref<boolean>;
 	canEdit: () => boolean;
 	/**
 	 * The host's `autosave` prop, read as a getter so a mid-session change
@@ -101,7 +103,7 @@ export function useAutosaveWiring(options: UseAutosaveWiringOptions): UseAutosav
 		slides: options.slides,
 		...(options.templateElements ? { templateElements: options.templateElements } : {}),
 		...(options.paused ? { paused: options.paused } : {}),
-		enabled: autosaveActive,
+		enabled: computed(() => autosaveActive.value && !options.deckLoading?.value),
 		// A computed, not a snapshot: the engine re-reads it each time the timer
 		// is armed, so a host changing the AutoRecover cadence (File > Options >
 		// Save) takes effect without a remount.

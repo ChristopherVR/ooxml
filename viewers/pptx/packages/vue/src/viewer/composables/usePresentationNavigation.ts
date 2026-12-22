@@ -154,6 +154,7 @@ export function usePresentationNavigation(
 		const step = resolveShowForward({
 			currentIndex: currentIndex.value,
 			currentSlide: activeSlide.value,
+			slides: options.slides(),
 			showOrder: showOrder.indexes.value,
 			endOfShow: showEndScreen.value,
 			fromClick,

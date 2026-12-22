@@ -14,6 +14,7 @@ import {
 	createPresentationLoadResources,
 	isRecoveredPresentation,
 	createProgressiveSlidePreview,
+	historyTheme,
 	applyImagePathPatches,
 	buildDeckSaveOptions,
 	overlayPendingSlideText,
@@ -37,6 +38,7 @@ import type {
 	PptxCoreProperties,
 	PptxCustomProperty,
 	PptxCustomShow,
+	PptxData,
 	PptxEmbeddedFont,
 	PptxHandoutMaster,
 	PptxHeaderFooter,
@@ -66,6 +68,8 @@ import { collectImagePaths } from './load-content-helpers';
 import type { TemplateElementMap } from './template-editing';
 import { buildSaveSlides, partitionTemplateElements } from './template-editing';
 import { VUE_GOOGLE_FONTS_LINK_ID } from './useGoogleWebfonts';
+import { useProgressiveDeck } from './useProgressiveDeck';
+import type { EarlyOpenOptions } from './useProgressiveDeck';
 
 /**
  * `useLoadContent`: Vue port of the React hook of the same name.
@@ -121,6 +125,15 @@ export interface UseLoadContentResult {
 	loading: Ref<boolean>;
 	/** Webfont download progress while a load waits for the deck's fonts (after a short delay). */
 	fontProgress: ShallowRef<DeckWebfontProgress | null>;
+	/**
+	 * The editor is open while the rest of a long deck still parses (`loading` is then false and
+	 * `handler` null).
+	 */
+	deckLoading: Ref<boolean>;
+	/** Slides that parsed are being installed: `slides` changes, but nobody edited the deck. */
+	installingSlides: Ref<boolean>;
+	/** What a save waits for before it notes what it saves; `undefined` when nothing is missing. */
+	whenDeckLoaded: () => Promise<void> | undefined;
 	/** Error message from the last failed load, or null. */
 	error: Ref<string | null>;
 	/** True when the file is password-protected and could not be opened. */
@@ -233,7 +246,12 @@ export interface UseLoadContentOptions {
 	 * Collaboration uses this to re-adopt the shared doc's slides when a local
 	 * load lands mid-session and would otherwise clobber remotely-synced state.
 	 */
-	onContentApplied?: () => void;
+	onContentApplied?: (openedEarly: boolean) => void;
+	/**
+	 * Lets a long deck open for editing while the rest of it parses (`progressive-open-session` in
+	 * `ooxml-ui/pptx`). Left out, every deck opens whole.
+	 */
+	earlyOpen?: EarlyOpenOptions;
 	/**
 	 * The File > Info > Protect Presentation state, read at save time. When it
 	 * yields a password the deck is serialised through `saveEncrypted` (an OLE2
@@ -285,7 +303,6 @@ export function useLoadContent(
 	content: MaybeRefOrGetter<Uint8Array | ArrayBuffer | null | undefined>,
 	options?: UseLoadContentOptions,
 ): UseLoadContentResult {
-	const slides = shallowRef<PptxSlide[]>([]);
 	const templateElementsBySlideId = shallowRef<TemplateElementMap>({});
 	const canvasSize = ref<CanvasSize>({
 		width: DEFAULT_CANVAS_WIDTH,
@@ -297,6 +314,8 @@ export function useLoadContent(
 	const slideMasters = shallowRef<PptxSlideMaster[]>([]);
 	const layoutOptions = shallowRef<PptxLayoutOption[]>([]);
 	const mediaDataUrls = shallowRef<Map<string, string>>(new Map());
+	const progressive = useProgressiveDeck(templateElementsBySlideId, mediaDataUrls);
+	const { slides } = progressive;
 	const loading = ref(false);
 	const fontProgress = shallowRef<DeckWebfontProgress | null>(null);
 	const error = ref<string | null>(null);
@@ -344,18 +363,106 @@ export function useLoadContent(
 		}
 	};
 
+	/** Free the deck that was open; `next` are the URLs of the one that replaces it. */
+	const releasePrevious = (next: string[]): void => {
+		disposeHandler();
+		revokeBlobUrls(Array.from(mediaDataUrls.value.values()));
+		revokeBlobUrls(activeBlobUrls);
+		activeBlobUrls = next;
+	};
+
+	/** Everything of a deck but its slides, their template shapes and their media. */
+	const installDeck = (
+		parsed: Omit<PptxData, 'slides'>,
+		nextTableStyleMap: PptxData['tableStyleMap'],
+	): void => {
+		canvasSize.value = {
+			width: parsed.width ?? DEFAULT_CANVAS_WIDTH,
+			height: parsed.height ?? DEFAULT_CANVAS_HEIGHT,
+		};
+		// `p:sldSz` verbatim, so a preset deck keeps its identity through a
+		// save even though the viewer lays out in rounded pixels.
+		slideSize.value =
+			typeof parsed.widthEmu === 'number' &&
+			typeof parsed.heightEmu === 'number' &&
+			parsed.widthEmu > 0 &&
+			parsed.heightEmu > 0
+				? {
+						widthEmu: parsed.widthEmu,
+						heightEmu: parsed.heightEmu,
+						type: parsed.slideSizeType ?? '',
+					}
+				: undefined;
+		theme.value = parsed.theme;
+		themeColorMap.value = parsed.themeColorMap;
+		slideMasters.value = parsed.slideMasters ?? [];
+		layoutOptions.value = parsed.layoutOptions ?? [];
+		coreProperties.value = parsed.coreProperties;
+		customProperties.value = parsed.customProperties ?? [];
+		modifyVerifier.value = parsed.modifyVerifier;
+		appProperties.value = parsed.appProperties;
+		tagCollections.value = parsed.tags ?? [];
+		embeddedFonts.value = parsed.embeddedFonts ?? [];
+		tableStyleMap.value = nextTableStyleMap;
+		tableStylesDefaultId.value = parsed.tableStylesDefaultId;
+		tableStylesToDelete.value = [];
+		sections.value = parsed.sections ?? [];
+		customShows.value = parsed.customShows ?? [];
+		modernCommentAuthors.value = parsed.modernCommentAuthors ?? [];
+		commentAuthors.value = parsed.commentAuthors ?? [];
+		presentationProperties.value = parsed.presentationProperties ?? {};
+		viewProperties.value = parsed.viewProperties;
+		headerFooter.value = parsed.headerFooter;
+		firstSlideNumber.value = parsed.firstSlideNumber;
+		notesMaster.value = parsed.notesMaster;
+		handoutMaster.value = parsed.handoutMaster;
+		themeOptions.value = parsed.themeOptions ?? [];
+		// 9525 EMU per pixel (matches React's useLoadContent conversion).
+		notesCanvasSize.value =
+			typeof parsed.notesWidthEmu === 'number' &&
+			typeof parsed.notesHeightEmu === 'number' &&
+			parsed.notesWidthEmu > 0 &&
+			parsed.notesHeightEmu > 0
+				? {
+						width: Math.round(parsed.notesWidthEmu / 9525),
+						height: Math.round(parsed.notesHeightEmu / 9525),
+					}
+				: undefined;
+		signatures.value = parsed.signatures;
+	};
+
 	const load = async (raw: Uint8Array | ArrayBuffer) => {
 		const token = ++renderToken;
+		progressive.reset(options?.earlyOpen);
+		const earlyOpen = options?.earlyOpen;
 		const newHandler = new PptxHandler();
 		const resources = createPresentationLoadResources(newHandler);
+		const loadBlobUrls = resources.blobUrls;
 		const preview =
 			options?.preview &&
 			createProgressiveSlidePreview({
 				...options.preview,
 				initialSlide: options.getInitialSlide?.(),
 				isCurrent: () => token === renderToken,
+				editor: earlyOpen && {
+					blobUrls: loadBlobUrls,
+					allowed: earlyOpen.allowed,
+					isBusy: earlyOpen.isBusy,
+					open(opening) {
+						const { width, height, theme: openingTheme } = opening;
+						releasePrevious(loadBlobUrls);
+						slides.value = opening.slides;
+						templateElementsBySlideId.value = opening.templates;
+						mediaDataUrls.value = new Map(opening.mediaUrls);
+						installDeck({ width, height, theme: openingTheme }, undefined);
+						compatibilityWarnings.value = [];
+						progressive.opened(opening.controller);
+						earlyOpen.opened(opening.activeSlideIndex);
+						loading.value = false;
+					},
+					fill: (rewrite, assets) => progressive.absorb(rewrite, assets, earlyOpen),
+				},
 			});
-		const loadBlobUrls = resources.blobUrls;
 
 		try {
 			loading.value = true;
@@ -375,10 +482,6 @@ export function useLoadContent(
 						`Loading may use significant memory.`,
 				);
 			}
-
-			// Keep the previous handler alive until the new load resolves so
-			// in-flight Blob URLs aren't yanked mid-paint.
-			const previousHandler = handler.value;
 
 			// ── The deck's Google Fonts webfonts ─────
 			// Started as soon as core has parsed the slides (`onSlidesParsed`), so the
@@ -423,6 +526,7 @@ export function useLoadContent(
 				allowExternalImages: options?.getAllowExternalImages?.(),
 				limits: options?.getLimits?.(),
 				onSlidesParsed: (deck) => startWebfonts([...deck.slides], [...deck.embeddedFonts]),
+				editableSlides: Boolean(earlyOpen),
 				...(preview && { onSlideLoaded: (progress) => preview.show(newHandler, progress) }),
 			});
 			if (token !== renderToken) {
@@ -433,12 +537,15 @@ export function useLoadContent(
 				startWebfonts(parsed.slides, parsed.embeddedFonts ?? []);
 			}
 
+			// The pictures and media of a deck that is already open came with each slide.
+			const loadedSlides = progressive.current() ? [] : parsed.slides;
+
 			// ── Media, transition and animation sound URLs ──
-			const nextMediaUrls = await resolveMediaUrls(newHandler, parsed.slides, loadBlobUrls);
+			const nextMediaUrls = await resolveMediaUrls(newHandler, loadedSlides, loadBlobUrls);
 
 			// ── Resolve lazily-loaded picture Blob URLs ──
-			const { paths: imagePaths, refs: imageRefs } = collectImagePaths(parsed.slides);
-			let nextSlides = parsed.slides;
+			const { paths: imagePaths, refs: imageRefs } = collectImagePaths(loadedSlides);
+			let nextSlides = loadedSlides;
 			if (imagePaths.size > 0) {
 				const resolvedMap = new Map<string, string>();
 				await Promise.all(
@@ -454,7 +561,7 @@ export function useLoadContent(
 					}),
 				);
 
-				nextSlides = parsed.slides.map((s) => {
+				nextSlides = loadedSlides.map((s) => {
 					const newElements = applyImagePathPatches(s.elements, resolvedMap, imageRefs);
 					return newElements === s.elements ? s : { ...s, elements: newElements };
 				});
@@ -490,73 +597,36 @@ export function useLoadContent(
 				}
 			}
 
+			const early = await preview?.settle(parsed.slides);
+			if (token !== renderToken) {
+				return;
+			}
+
 			// Commit reactive state.
-			previousHandler?.dispose();
-			revokeBlobUrls(Array.from(mediaDataUrls.value.values()));
-			revokeBlobUrls(activeBlobUrls);
-			activeBlobUrls = loadBlobUrls;
+			if (!early) {
+				releasePrevious(loadBlobUrls);
+				slides.value = partitioned.slides;
+				templateElementsBySlideId.value = partitioned.templateElementsBySlideId;
+				mediaDataUrls.value = nextMediaUrls;
+			}
 			resources.commit();
 			handler.value = newHandler;
-			slides.value = partitioned.slides;
-			templateElementsBySlideId.value = partitioned.templateElementsBySlideId;
-			mediaDataUrls.value = nextMediaUrls;
-			canvasSize.value = {
-				width: parsed.width ?? DEFAULT_CANVAS_WIDTH,
-				height: parsed.height ?? DEFAULT_CANVAS_HEIGHT,
-			};
-			// `p:sldSz` verbatim, so a preset deck keeps its identity through a
-			// save even though the viewer lays out in rounded pixels.
-			slideSize.value =
-				typeof parsed.widthEmu === 'number' &&
-				typeof parsed.heightEmu === 'number' &&
-				parsed.widthEmu > 0 &&
-				parsed.heightEmu > 0
-					? {
-							widthEmu: parsed.widthEmu,
-							heightEmu: parsed.heightEmu,
-							type: parsed.slideSizeType ?? '',
-						}
-					: undefined;
-			theme.value = parsed.theme;
-			themeColorMap.value = parsed.themeColorMap;
-			slideMasters.value = parsed.slideMasters ?? [];
-			layoutOptions.value = parsed.layoutOptions ?? [];
-			coreProperties.value = parsed.coreProperties;
-			customProperties.value = parsed.customProperties ?? [];
-			modifyVerifier.value = parsed.modifyVerifier;
+			installDeck(parsed, nextTableStyleMap);
 			compatibilityWarnings.value = newHandler.getCompatibilityWarnings();
-			appProperties.value = parsed.appProperties;
-			tagCollections.value = parsed.tags ?? [];
-			embeddedFonts.value = parsed.embeddedFonts ?? [];
-			tableStyleMap.value = nextTableStyleMap;
-			tableStylesDefaultId.value = parsed.tableStylesDefaultId;
-			tableStylesToDelete.value = [];
-			sections.value = parsed.sections ?? [];
-			customShows.value = parsed.customShows ?? [];
-			modernCommentAuthors.value = parsed.modernCommentAuthors ?? [];
-			commentAuthors.value = parsed.commentAuthors ?? [];
-			presentationProperties.value = parsed.presentationProperties ?? {};
-			viewProperties.value = parsed.viewProperties;
-			headerFooter.value = parsed.headerFooter;
-			firstSlideNumber.value = parsed.firstSlideNumber;
-			notesMaster.value = parsed.notesMaster;
-			handoutMaster.value = parsed.handoutMaster;
-			themeOptions.value = parsed.themeOptions ?? [];
-			// 9525 EMU per pixel (matches React's useLoadContent conversion).
-			notesCanvasSize.value =
-				typeof parsed.notesWidthEmu === 'number' &&
-				typeof parsed.notesHeightEmu === 'number' &&
-				parsed.notesWidthEmu > 0 &&
-				parsed.notesHeightEmu > 0
-					? {
-							width: Math.round(parsed.notesWidthEmu / 9525),
-							height: Math.round(parsed.notesHeightEmu / 9525),
-						}
-					: undefined;
-			signatures.value = parsed.signatures;
-			options?.onContentApplied?.();
+			if (early && earlyOpen) {
+				// The view, selection and undo steps made meanwhile stay as they are.
+				progressive.absorb(early.rewrite, early.assets, earlyOpen, {
+					sections: parsed.sections ?? [],
+					theme: historyTheme(parsed.theme, parsed.slideMasters ?? []),
+					themeColorMap: parsed.themeColorMap,
+				});
+				progressive.finish();
+			}
+			options?.onContentApplied?.(Boolean(early));
 		} catch (err) {
 			if (token === renderToken) {
+				// If it failed with the editor open, only the error is left, nothing half a deck.
+				progressive.reset(earlyOpen);
 				if (err instanceof EncryptedFileError) {
 					isEncrypted.value = true;
 				} else {
@@ -665,7 +735,11 @@ export function useLoadContent(
 		);
 	};
 
-	const saveAs = (format?: PptxSaveFormat): Promise<Uint8Array> => serialize(format, 'user-file');
+	// Never part of a deck: a save asked for while the rest still parses waits for it.
+	const saveAs = async (format?: PptxSaveFormat): Promise<Uint8Array> => {
+		await progressive.whenLoaded();
+		return serialize(format, 'user-file');
+	};
 
 	const getContent = (): Promise<Uint8Array> => saveAs();
 
@@ -688,6 +762,7 @@ export function useLoadContent(
 
 	onScopeDispose(() => {
 		renderToken++;
+		progressive.reset();
 		revokeBlobUrls(activeBlobUrls);
 		revokeBlobUrls(Array.from(mediaDataUrls.value.values()));
 		disposeHandler();
@@ -704,6 +779,9 @@ export function useLoadContent(
 		slideMasters,
 		mediaDataUrls,
 		loading,
+		deckLoading: progressive.deckLoading,
+		installingSlides: progressive.installing,
+		whenDeckLoaded: progressive.whenLoaded,
 		fontProgress,
 		error,
 		isEncrypted,
