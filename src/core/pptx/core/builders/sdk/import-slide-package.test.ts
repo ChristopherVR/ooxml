@@ -88,6 +88,29 @@ describe('cross-deck package slide import', () => {
 		const savedZip = await JSZip.loadAsync(saved);
 		expect(await savedZip.file(result.slidePaths[0]!)!.async('string')).toContain('opaque-import');
 	});
+	it('gives imported notes the notes master of a deck that has one', async () => {
+		const destination = await deck('Destination', '#112233', 'Own notes');
+		const source = await deck('Imported', '#ABCDEF', 'Source speaker notes');
+		const result = await importSlidePackage(destination, source);
+		const zip = await JSZip.loadAsync(result.bytes);
+		const presentation = parseXml(await zip.file('ppt/presentation.xml')!.async('string'));
+		expect(presentation.getElementsByTagNameNS(NS.p, 'notesMasterId')).toHaveLength(1);
+		const masters = Object.keys(zip.files).filter((path) =>
+			/^ppt\/notesMasters\/[^/]+\.xml$/u.test(path),
+		);
+		expect(masters).toHaveLength(1);
+		const relationships = async (path: string) => [
+			...parseRelationships(await zip.file(relationshipsPartFor(path))!.async('string')).values(),
+		];
+		const target = async (path: string, type: string) =>
+			resolvePartPath(
+				path,
+				(await relationships(path)).find((item) => item.type.endsWith(`/${type}`))!.target,
+			);
+		const notes = await target(result.slidePaths[0]!, 'notesSlide');
+		expect(await target(notes, 'notesMaster')).toBe(masters[0]);
+		expect(await zip.file(notes)!.async('string')).toContain('Source speaker notes');
+	});
 	it('copies media and embedded dependency bytes despite source/destination path collisions', async () => {
 		const source = await JSZip.loadAsync(await deck('Imported', '#ABCDEF'));
 		const destination = await JSZip.loadAsync(await deck('Destination', '#112233'));

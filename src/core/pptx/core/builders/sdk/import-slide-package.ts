@@ -142,6 +142,15 @@ export async function importSlidePackage(
 		if (!bytes) throw new Error(`Source slide is missing: ${path}`);
 		zip.file(newPath, bytes);
 	}
+	// A presentation has one notes master (CT_NotesMasterIdList): imported notes use the one here.
+	const ownNotesMaster = [...destinationRels.values()].find(
+		({ type, mode }) => type.endsWith('/notesMaster') && mode !== 'External',
+	);
+	if (ownNotesMaster) {
+		const target = resolvePartPath(presentationPath, ownNotesMaster.target);
+		for (const [part, type] of masterParts)
+			if (type === 'notesMaster' && zip.file(target)) copies.set(part, target);
+	}
 	for (const path of selected) {
 		await clonePartGraph({
 			zip,
@@ -223,6 +232,7 @@ export async function importSlidePackage(
 	let notesMasterList = first(root, 'notesMasterIdLst', ns);
 	for (const [original, copied] of copies) {
 		if (masterParts.get(original) !== 'notesMaster') continue;
+		if (notesMasterList && first(notesMasterList, 'notesMasterId', ns)) continue;
 		if (!notesMasterList) {
 			notesMasterList = destinationDoc.createElementNS(ns, 'p:notesMasterIdLst');
 			root.insertBefore(notesMasterList, first(root, 'handoutMasterIdLst', ns) ?? slideList);
