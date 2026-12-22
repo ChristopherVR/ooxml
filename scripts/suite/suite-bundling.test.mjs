@@ -111,6 +111,10 @@ test('shared chunks are named by hash, entries and checked chunks by name', () =
 		'suite-assets/xlsx-locale-zh-CN-[hash].js',
 	);
 	assert.equal(
+		chunkFileNames(facade('/r/src/core/xlsx/ui/locales/ja/index.ts')),
+		'suite-assets/xlsx-locale-ja-[hash].js',
+	);
+	assert.equal(
 		chunkFileNames(facade('/r/src/core/teams/index.ts')),
 		'suite-assets/[name]-[hash].js',
 	);

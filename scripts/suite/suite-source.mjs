@@ -61,7 +61,8 @@ export function sourceOf(root, id) {
 	throw new Error(`No source module for ${id} in ${source}`);
 }
 
-const COMMAND_LOCALE = /[\\/]xlsx[\\/]ui[\\/]locales[\\/](en|fr|de|es|zh-CN)[\\/]commands\.ts$/;
+const COMMAND_LOCALE =
+	/[\\/]xlsx[\\/]ui[\\/]locales[\\/](en|fr|de|es|zh-CN|ja|ko)[\\/]commands\.ts$/;
 const VBA_WORKER_PLACEHOLDER = /[\\/]vba[\\/]worker-source[\\/]bundled\.ts$/;
 
 /** Excel's flattened command tables per language, as `xlsxCommandLocales` writes them. */

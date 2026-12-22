@@ -33,6 +33,16 @@ const wordDesignLabels = {
 		'Conserve la conception par défaut et les jeux personnalisés de couleurs et de polices sur cet appareil.',
 	],
 	'zh-CN': ['Word', '记住我的 Word 设计', '在此设备上保存默认设计和自定义颜色及字体方案。'],
+	ja: [
+		'Word',
+		'Word のデザインを記憶する',
+		'既定のデザインとユーザー設定の配色およびフォント パターンをこのデバイスに保持します。',
+	],
+	ko: [
+		'Word',
+		'내 Word 디자인 기억',
+		'기본 디자인과 사용자 지정 색 및 글꼴 구성표를 이 장치에 보관합니다.',
+	],
 };
 
 /**

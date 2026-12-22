@@ -74,10 +74,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       stacked caption, and Angular's own row styles, keep their layout. (The lists of selects, the font picker and submenus take the look's menu
       radius and shadow since 2026-12-22.) In Simple view Word, Excel and Visio also pick up the pill
       status groups and 12px menus.
-- [ ] **P2** Japanese and Korean exist only for PowerPoint: the suite's shared language list
-      (`viewers/office-suite/src/settings.js`) and `SUPPORTED_OFFICE_LOCALES` do not offer them, and
-      Word, Excel, Visio, Teams, the diagram strings, the shared options and ChartEx tables have
-      no ja/ko. CJK chrome fonts apply only when the host sets `lang`.
+- [ ] **P2** Japanese and Korean outside PowerPoint: implemented, tests not run yet, not reviewed by
+      native speakers. The suite's language list and `SUPPORTED_OFFICE_LOCALES` offer them, and Word,
+      Excel, Visio, Teams, the SmartArt and equation strings, the shared options, the Share dialog and
+      the ChartEx options have both. The interface fonts follow the page's `lang` or the editor's own
+      language (`locale`; Visio's File > Options choice through `data-office-language`). Still open:
+      the native review (Excel's PivotTable captions, Word's built-in style names and the salutations
+      of a mail merge are written into or shown for documents, so check them first), and PowerPoint
+      takes its CJK interface fonts only from the `lang` the host sets.
 - [ ] **P2** PowerPoint's Japanese and Korean animation names, newer SmartArt layout names, and
       bevel, material and 3-D camera presets still need review by native speakers.
 - [x] **P1** OneDrive save recovery only offered choosing/copying versions: format-aware three-way

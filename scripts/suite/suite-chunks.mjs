@@ -17,7 +17,7 @@
  */
 /** Shared chunks the request checks (`suite-requests-check.mjs`) look for by name. */
 const NAMED = new Set(['opc', 'jszip', 'yjs', 'xpath', 'teams', 'automation', 'builtin']);
-const LOCALE = /[\\/]xlsx[\\/]ui[\\/]locales[\\/](fr|de|es|zh-CN)[\\/]index\.ts$/;
+const LOCALE = /[\\/]xlsx[\\/]ui[\\/]locales[\\/](fr|de|es|zh-CN|ja|ko)[\\/]index\.ts$/;
 
 /** `output.chunkFileNames` of the suite build. */
 export function chunkFileNames(chunk) {

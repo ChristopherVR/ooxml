@@ -18,6 +18,8 @@ export const LOCALES = [
 	['es', 'Español'],
 	['de', 'Deutsch'],
 	['zh-CN', '简体中文'],
+	['ja', '日本語'],
+	['ko', '한국어'],
 ];
 
 /** Languages written right to left, for the page direction. */

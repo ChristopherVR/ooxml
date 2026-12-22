@@ -96,6 +96,8 @@ test('the display language gives the page language and direction', () => {
 	assert.deepEqual(displayLanguage({ locale: 'auto' }), { lang: 'en', dir: 'ltr' });
 	assert.deepEqual(displayLanguage({ locale: 'fr' }), { lang: 'fr', dir: 'ltr' });
 	assert.deepEqual(displayLanguage({ locale: 'zh-CN' }), { lang: 'zh-CN', dir: 'ltr' });
+	assert.deepEqual(displayLanguage({ locale: 'ja' }), { lang: 'ja', dir: 'ltr' });
+	assert.deepEqual(displayLanguage({ locale: 'ko' }), { lang: 'ko', dir: 'ltr' });
 	assert.deepEqual(displayLanguage({ locale: 'ar' }), { lang: 'ar', dir: 'rtl' });
 });
 
