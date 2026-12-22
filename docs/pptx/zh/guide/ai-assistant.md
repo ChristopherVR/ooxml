@@ -177,8 +177,8 @@ const ai: PptxAiConfig = { connection: { kind: 'transport', transport: myTranspo
 - **组件专用读取工具**（6 个）：`get_deck_overview`、`get_slide`、`get_element`、`get_speaker_notes`、`find_text`、`get_theme`
 - **组件专用导航和辅助工具**（3 个）：`go_to_slide`、`select_elements`、`merge_tables`
 - **其他读取工具**（7 个）：`get_metadata`、`get_layouts`、`find_placeholders`、`get_presentation_properties`、`run_accessibility_check`、`convert_to_markdown`、`export_to_json`
-- **元素编辑工具**（13 个）：`add_element`、`update_element`、`delete_elements`、`arrange_elements`、`clone_element`、`set_element_animation`、`group_elements`、`ungroup_elements`、`batch_update_elements`、`update_element_style`、`replace_geometry`、`set_element_lock`、`manage_hyperlinks`
-- **文本、表格、图表和 SmartArt 工具**（11 个）：`replace_text`、`manage_comments`、`update_table_cells`、`manage_table_structure`、`create_chart`、`update_chart`、`add_chart_series`、`remove_chart_series`、`update_chart_series_data`、`manage_smart_art`、`apply_template`
+- **元素编辑工具**（14 个）：`add_element`、`update_element`、`delete_elements`、`arrange_elements`、`clone_element`、`set_element_animation`、`group_elements`、`ungroup_elements`、`batch_update_elements`、`update_element_style`、`replace_geometry`、`set_shape_adjustments`、`set_element_lock`、`manage_hyperlinks`
+- **文本、表格、图表和 SmartArt 工具**（12 个）：`replace_text`、`manage_comments`、`update_table_cells`、`manage_table_structure`、`format_table_cells`、`create_chart`、`update_chart`、`add_chart_series`、`remove_chart_series`、`update_chart_series_data`、`manage_smart_art`、`apply_template`
 - **幻灯片结构工具**（6 个）：`add_slide`、`duplicate_slide`、`delete_slides`、`reorder_slides`、`update_slide_properties`、`set_slide_transition`
 - **主题工具**（3 个）：与其他修改采用相同的审核流程 - `apply_theme_preset`、`update_theme_colors`、`update_theme_fonts`
 - **演示文稿级工具**（7 个）：`set_canvas_size`、`update_metadata`、`manage_sections`、`manage_custom_shows`、`update_presentation_properties`、`import_from_json`、`apply_layout`

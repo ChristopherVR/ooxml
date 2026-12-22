@@ -1,0 +1,90 @@
+---
+title: Object Model
+description: A headless object model for PowerPoint files. Queue changes on slides, shapes, text, tables, tags and custom XML, and apply them as one undoable step.
+---
+
+# Object Model
+
+`ooxml-core/pptx/automation/object-model` lets a script edit a presentation through objects: slides, shapes, text ranges, table cells, tags and custom XML parts. It runs without a browser and without PowerPoint. Its members are named as in Microsoft's public [PowerPoint JavaScript API reference](https://learn.microsoft.com/en-us/javascript/api/powerpoint), so code written against those pages reads the same. The code is our own, and it covers part of that API: see [What is not covered](#what-is-not-covered).
+
+For single edits by an AI agent, the [MCP tools](/packages/mcp) are simpler.
+
+## Run a script
+
+```ts
+import { PresentationSession, createPowerPointApi } from 'ooxml-core/pptx/automation/object-model';
+
+const session = new PresentationSession(bytes);
+const PowerPoint = createPowerPointApi(session);
+
+await PowerPoint.run(async (context) => {
+	const slide = context.presentation.slides.getItemAt(0);
+	const box = slide.shapes.addTextBox('Quarterly results', { left: 40, top: 30, width: 400 });
+	box.textFrame.textRange.font.bold = true;
+	box.tags.add('SOURCE', 'report');
+
+	slide.shapes.load('items/name, items/type');
+	await context.sync();
+	for (const shape of slide.shapes.items) console.log(shape.name, shape.type);
+});
+
+const saved = session.bytes;
+```
+
+`runPowerPoint(bytes, batch)` does the same for one script and returns `{ result, bytes }`.
+
+- Calls and property changes are queued. `context.sync()` runs them in order; `run` syncs once more at the end.
+- Load a property before you read it. Lengths are in points, colours are `#RRGGBB`, and a value that differs within a range is `null`.
+- Each sync that changed something is one undo step: `session.undo()` and `session.redo()`.
+- When a call fails, nothing of that sync is applied. The `PowerPointApiError` has a `code`, and `call` names the call that failed, such as `presentation.slides.getItemAt(9)`.
+- A member that does not exist here throws `NotSupported` when you touch it.
+
+## What is covered
+
+| Object                       | Members                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Presentation`               | `title`, `properties`, `slides`, `slideMasters`, `tags`, `customXmlParts`, `insertSlidesFromBase64`                                               |
+| `Slide`                      | `id`, `index`, `layout`, `slideMaster`, `shapes`, `tags`, `customXmlParts`, `applyLayout`, `moveTo`, `delete`                                     |
+| `SlideMaster`, `SlideLayout` | `id`, `name`, `shapes`, `customXmlParts`, and the `layouts` of a master                                                                           |
+| `Shape`                      | name, position, size, rotation, visibility, alt text, `fill`, `lineFormat`, `adjustments`, `tags`, `textFrame`, `getTable`, `setZOrder`, `delete` |
+| `ShapeCollection`            | `addGeometricShape`, `addTextBox`, `addLine`, `addTable` (with `values`)                                                                          |
+| `TextFrame`, `TextRange`     | margins, auto size, anchor, wrap; `text`, `start`, `length`, `getSubstring`, `font`, `paragraphFormat` (alignment, bullets on or off)             |
+| `Table`, `TableCell`         | `values`, `getCellOrNullObject`; `text`, `font`, `fill`, `borders`, `margins`, alignment                                                          |
+| `CustomXmlPart`              | `getXml`, `setXml`, `delete`, `getByNamespace`                                                                                                    |
+
+Details that are worth knowing:
+
+- **Adjustments:** `adjustments.get(index)` and `set(index, value)` use a fraction of the shape for a length and degrees for an angle. The MCP tool `set_shape_adjustments` takes the raw guide values instead.
+- **Cell borders:** a line between two cells is set on both. A border property is `null` while the table style decides it.
+- **Ids:** a slide id is its number in the file. Layout and master ids are part names; treat them as opaque.
+- **Inserting slides:** both decks need the same slide size, and a source deck with embedded fonts or its own table styles is refused.
+
+## What is not covered
+
+Selection, events, images and exports, hyperlinks, groups, bindings, backgrounds, theme colours, page setup, custom XML of a shape, merging and splitting cells, border transparency, and double or wavy underlines in a table. The Office.js script from Microsoft's CDN is not used or needed.
+
+`PowerPoint.isSetSupported('PowerPointApi', '1.1')` is true when the host passes `createPresentation`, which is all that set holds. Every member of sets 1.2 to 1.4 exists, but the sets are not reported as supported because of the limits on inserting slides.
+
+## Untrusted scripts
+
+The object model never evaluates code and makes no network requests. Running a script is up to the host: use a sandbox for code you do not trust. The object model bounds what a script can ask for, by default 10,000 calls and 10 million characters per sync, 1,000 syncs per run and 20 undo steps. Pass `limits` to `PresentationSession` to change them. A batch over a limit is dropped as a whole.
+
+An edit that would change macros, custom ribbons or a signed file is refused.
+
+## Offer a script as a tool
+
+`objectModelTool` turns a function you wrote into an automation tool, for an MCP server, the assistant or your backend:
+
+```ts
+import { objectModelTool } from 'ooxml-core/pptx/automation/object-model';
+import { z } from 'zod';
+
+export const stampDraft = objectModelTool({
+	name: 'stamp_draft',
+	description: 'Add a DRAFT text box to the first slide',
+	input: { label: z.string().max(40) },
+	run: async (context, { label }) => {
+		context.presentation.slides.getItemAt(0).shapes.addTextBox(label, { left: 20, top: 20 });
+	},
+});
+```

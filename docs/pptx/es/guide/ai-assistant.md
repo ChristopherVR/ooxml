@@ -192,8 +192,8 @@ Hay **56** de ellas, tipadas como `PptxAiToolName`. La mayoría son las mismas f
 - **Lecturas exclusivas del visualizador** (6): `get_deck_overview`, `get_slide`, `get_element`, `get_speaker_notes`, `find_text`, `get_theme`
 - **Navegación y utilidades exclusivas del visualizador** (3): `go_to_slide`, `select_elements`, `merge_tables`
 - **Otras lecturas** (7): `get_metadata`, `get_layouts`, `find_placeholders`, `get_presentation_properties`, `run_accessibility_check`, `convert_to_markdown`, `export_to_json`
-- **Edición de elementos** (13): `add_element`, `update_element`, `delete_elements`, `arrange_elements`, `clone_element`, `set_element_animation`, `group_elements`, `ungroup_elements`, `batch_update_elements`, `update_element_style`, `replace_geometry`, `set_element_lock`, `manage_hyperlinks`
-- **Texto, tablas, gráficos, SmartArt** (11): `replace_text`, `manage_comments`, `update_table_cells`, `manage_table_structure`, `create_chart`, `update_chart`, `add_chart_series`, `remove_chart_series`, `update_chart_series_data`, `manage_smart_art`, `apply_template`
+- **Edición de elementos** (14): `add_element`, `update_element`, `delete_elements`, `arrange_elements`, `clone_element`, `set_element_animation`, `group_elements`, `ungroup_elements`, `batch_update_elements`, `update_element_style`, `replace_geometry`, `set_shape_adjustments`, `set_element_lock`, `manage_hyperlinks`
+- **Texto, tablas, gráficos, SmartArt** (12): `replace_text`, `manage_comments`, `update_table_cells`, `manage_table_structure`, `format_table_cells`, `create_chart`, `update_chart`, `add_chart_series`, `remove_chart_series`, `update_chart_series_data`, `manage_smart_art`, `apply_template`
 - **Estructura de diapositivas** (6): `add_slide`, `duplicate_slide`, `delete_slides`, `reorder_slides`, `update_slide_properties`, `set_slide_transition`
 - **Tema** (3): se revisa como cualquier cambio - `apply_theme_preset`, `update_theme_colors`, `update_theme_fonts`
 - **Nivel de presentación** (7): `set_canvas_size`, `update_metadata`, `manage_sections`, `manage_custom_shows`, `update_presentation_properties`, `import_from_json`, `apply_layout`

@@ -21,7 +21,7 @@ description: 从 npm 安装 pptx-viewer，为 React、Vue 3、Angular、Svelte �
 | Svelte 5                    | `pptx-svelte-viewer`  | 与 React 组件使用相同的引擎，功能一致       |
 | 无框架                      | `pptx-vanilla-viewer` | 使用相同的引擎和原生 DOM，无需框架依赖      |
 | 无界面处理（Node / 浏览器） | `pptx-viewer-core`    | 不包含 UI，不依赖框架                       |
-| AI / MCP 工具               | `pptx-viewer-mcp`     | 74 个 MCP 工具、命令行工具和 Y.Doc 编解码器 |
+| AI / MCP 工具               | `pptx-viewer-mcp`     | 79 个 MCP 工具、命令行工具和 Y.Doc 编解码器 |
 
 ## 从 npm 安装 {#installing-from-npm}
 
@@ -228,7 +228,7 @@ bun add pptx-viewer-core
 
 ### MCP 服务器与工具 {#mcp-server-and-tools}
 
-基于核心引擎提供 74 个 PPTX 操作工具函数、面向 AI 智能体的 MCP 服务器，以及 Y.Doc 协作编解码器。
+基于核心引擎提供 79 个 PPTX 操作工具函数、面向 AI 智能体的 MCP 服务器，以及 Y.Doc 协作编解码器。
 
 ::: code-group
 

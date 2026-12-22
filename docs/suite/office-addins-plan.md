@@ -150,7 +150,9 @@ Bundle the client into a classic script on the execution origin. The client expo
 `getSelectedDataAsync` and `setSelectedDataAsync` callbacks. Word uses the live text
 selection. Excel supports one selected cell. PowerPoint requires a host selection adapter
 for the document methods. With an adapter, the client reports Selection 1.1 and TextCoercion
-1.1. Other coercions, requirement sets, batch APIs, custom functions,
+1.1. A headless PowerPoint object model with batches exists
+(`ooxml-core/pptx/automation/object-model`), but this bridge does not expose it to add-ins yet.
+Other coercions, requirement sets, batch APIs, custom functions,
 content add-ins, Microsoft identity and the CDN Office.js host protocol are unsupported.
 Client API errors identify unavailable operations and denied permissions. Use
 `setOfficeAddInRuntime(root, null)` to disable execution.
@@ -188,6 +190,8 @@ frequency or completed requirement sets. [Microsoft Office Add-in samples](https
    existing [custom XML round-trip fixture](../../src/core/pptx/__tests__/integration/custom-xml-round-trip.test.ts).
    [PowerPoint requirement sets](https://learn.microsoft.com/en-us/javascript/api/requirement-sets/powerpoint/powerpoint-api-requirement-sets)
    · [Adjustments](https://learn.microsoft.com/en-us/javascript/api/powerpoint/powerpoint.adjustments).
+   The headless [object model](../pptx/packages/object-model.md) has these members, apart from
+   selection. What is left is to run it behind the bridge, on the live deck.
 
 Use one capability registry for manifest admission, the dispatcher, `isSetSupported`, and the
 published host-by-member matrix. Compare numeric version components. Report a requirement set

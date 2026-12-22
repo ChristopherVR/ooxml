@@ -1,11 +1,11 @@
 ---
 title: MCP & Tools
-description: pptx-viewer-mcp provides 74 PPTX manipulation tools, Zod input schemas, an MCP server, and a Y.Doc collaboration codec - all built on pptx-viewer-core.
+description: pptx-viewer-mcp provides 79 PPTX manipulation tools, Zod input schemas, an MCP server, and a Y.Doc collaboration codec - all built on pptx-viewer-core.
 ---
 
 # MCP & Tools
 
-`pptx-viewer-mcp` (source lives in `packages/tools`) provides the tooling for driving PPTX edits from AI agents and collaborative runtimes: **74 tool functions**, **Zod schemas** for every tool input, an **MCP server**, and a **Y.Doc collaboration codec**. It is built entirely on top of [`pptx-viewer-core`](/core/).
+`pptx-viewer-mcp` (source lives in `packages/tools`) provides the tooling for driving PPTX edits from AI agents and collaborative runtimes: **79 tool functions**, **Zod schemas** for every tool input, an **MCP server**, and a **Y.Doc collaboration codec**. It is built entirely on top of [`pptx-viewer-core`](/core/).
 
 ::: tip Where this fits
 The tools take the [`PptxData` model](/guide/data-model) the core engine produces, mutate it as plain in-memory data, and hand it back. They add no file I/O or framework dependencies of their own - you (or the provided MCP server / execution pipeline) decide how to load and persist.
@@ -25,20 +25,20 @@ The package exposes four import paths:
 
 | Entry point               | Contents                                                                                                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `pptx-viewer-mcp`         | The 74 tool functions + provider types + execution pipeline (`loadPresentation`, `savePresentation`, `executeToolWithContext`). |
+| `pptx-viewer-mcp`         | The 79 tool functions + provider types + execution pipeline (`loadPresentation`, `savePresentation`, `executeToolWithContext`). |
 | `pptx-viewer-mcp/schemas` | Zod schemas for every tool input.                                                                                               |
 | `pptx-viewer-mcp/codec`   | `PptxCodec` - the Y.Doc ↔ PPTX-bytes codec.                                                                                     |
 | `pptx-viewer-mcp/mcp`     | `createServer()` - programmatic MCP server factory.                                                                             |
 
-## The 74 tool functions
+## The 79 tool functions
 
-Every tool is a **pure function**: it receives a `ToolContext`, returns a `ToolResult`, and performs no file I/O. The first 68 are grouped by concern below; the six embedded-object tools follow the table.
+Every tool is a **pure function**: it receives a `ToolContext`, returns a `ToolResult`, and performs no file I/O. The first 70 are grouped by concern below; the six embedded-object tools and the three custom XML tools follow the table.
 
 | Group                     | Count | Tools                                                                                                                                                                                                                                                                                                                   |
 | ------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Slide**                 | 8     | `getSlide`, `addSlide`, `deleteSlides`, `reorderSlides`, `duplicateSlide`, `updateSlideProperties`, `setSlideTransition`, `setCanvasSize`                                                                                                                                                                               |
-| **Element**               | 12    | `addElement`, `updateElement`, `renameElement`, `deleteElements`, `arrangeElements`, `cloneElement`, `setElementAnimation`, `groupElements`, `ungroupElements`, `batchUpdateElements`, `setElementLockT`, `replaceGeometry`                                                                                             |
-| **Table**                 | 2     | `updateTableCells`, `manageTableStructure`                                                                                                                                                                                                                                                                              |
+| **Element**               | 13    | `addElement`, `updateElement`, `renameElement`, `deleteElements`, `arrangeElements`, `cloneElement`, `setElementAnimation`, `groupElements`, `ungroupElements`, `batchUpdateElements`, `setElementLockT`, `replaceGeometry`, `setShapeAdjustments`                                                                      |
+| **Table**                 | 3     | `updateTableCells`, `manageTableStructure`, `formatTableCells`                                                                                                                                                                                                                                                          |
 | **Table style**           | 4     | `setTableStyleSection`, `createTableStyle`, `deleteTableStyle`, `assignTableStyle`                                                                                                                                                                                                                                      |
 | **Chart**                 | 14    | `createChart`, `updateChart`, `addChartSeriesT`, `removeChartSeriesT`, `updateChartSeriesData`, `listChartUserShapesT`, `addChartUserShapeT`, `updateChartUserShapeT`, `removeChartUserShapeT`, `formatChartDataPoint`, `formatChartDataLabel`, `formatChartSeries`, `setChartHelperLineT`, `setChartColorMapOverrideT` |
 | **Style & theme**         | 5     | `updateElementStyle`, `applyThemePreset`, `updateThemeColors`, `updateThemeFonts`, `getThemeInfo`                                                                                                                                                                                                                       |
@@ -51,6 +51,10 @@ Every tool is a **pure function**: it receives a `ToolContext`, returns a `ToolR
 | **Conversion & export**   | 5     | `convertToMarkdown`, `exportToSvg`, `exportSlideSvg`, `exportToJson`, `importFromJson`                                                                                                                                                                                                                                  |
 
 **Embedded objects (6):** `getOleContent`, `setOleSheetCell`, `setOleDocumentParagraph`, `setOleDeckSlideTitle`, `replaceOleFile`, `setOleObjectName`. On the MCP server they are `ole_get_content`, `ole_set_sheet_cell`, `ole_set_document_paragraph`, `ole_set_deck_slide_title`, `ole_replace_file` and `ole_set_object_name`. They read and edit the content of an embedded OLE object (a workbook, document or deck) or replace its file. The group table lists function names; the MCP names are the snake_case form (`setElementLockT` in the table is `set_element_lock`, `addChartSeriesT` is `add_chart_series`, and so on).
+
+**Custom XML (3):** `list_custom_xml_parts`, `set_custom_xml_part` and `remove_custom_xml_part` read and edit the custom XML parts of the presentation, or of one slide, in the file itself. They are tools of the MCP server only, since the in-memory deck does not hold slide parts.
+
+To write a script against the deck instead of calling single tools, see [Object model](/packages/object-model).
 
 The package additionally exports `mergePresentationT` and `diffPresentationsT` for merge/diff workflows; those two are plain functions and are not registered on the MCP server.
 
@@ -131,7 +135,7 @@ Run the bundled MCP server so an MCP client (Claude Desktop, Cursor, etc.) can c
 
 Every `filePath` is confined to the `--root` folder. Without `--root` the server uses the `PPTX_TOOLS_ROOT` environment variable, else its working directory, with a warning on stderr.
 
-The binary is also installed as **`pptx-tools`** after a global install (`npm i -g pptx-viewer-mcp`). All 74 tools are exposed over stdio under their **snake_case** names - e.g. `get_slide`, `add_slide`, `batch_update_elements`, `convert_to_markdown`. Each MCP tool accepts a `filePath` parameter; the server handles loading and saving internally.
+The binary is also installed as **`pptx-tools`** after a global install (`npm i -g pptx-viewer-mcp`). All 79 tools are exposed over stdio under their **snake_case** names - e.g. `get_slide`, `add_slide`, `batch_update_elements`, `convert_to_markdown`. Each MCP tool accepts a `filePath` parameter; the server handles loading and saving internally.
 
 To embed the server programmatically rather than via the CLI, use the factory from the `/mcp` entry point:
 
@@ -139,7 +143,7 @@ To embed the server programmatically rather than via the CLI, use the factory fr
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createServer } from 'pptx-viewer-mcp/mcp';
 
-const server = createServer(); // McpServer with all 74 tools registered
+const server = createServer(); // McpServer with all 79 tools registered
 await server.connect(new StdioServerTransport());
 ```
 

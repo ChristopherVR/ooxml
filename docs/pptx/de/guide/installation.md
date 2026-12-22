@@ -21,7 +21,7 @@ Node.js **22.3 oder neuer** ist für die TypeScript-Kompilierung und für die Au
 | Svelte 5                  | `pptx-svelte-viewer`  | Gleiche Engine und gleicher Funktionsumfang wie das React-Binding  |
 | Ohne Framework            | `pptx-vanilla-viewer` | Gleiche Engine, reines DOM: überhaupt keine Framework-Abhängigkeit |
 | Headless (Node / Browser) | `pptx-viewer-core`    | Keine UI, keine Framework-Abhängigkeit                             |
-| KI / MCP-Werkzeuge        | `pptx-viewer-mcp`     | 74 MCP-Tools + CLI + Y.Doc-Codec                                   |
+| KI / MCP-Werkzeuge        | `pptx-viewer-mcp`     | 79 MCP-Tools + CLI + Y.Doc-Codec                                   |
 
 ## Von npm installieren
 
@@ -232,7 +232,7 @@ bun add pptx-viewer-core
 
 ### MCP-Server und Werkzeuge
 
-74 PPTX-Manipulations-Tool-Funktionen, ein MCP-Server für KI-Agenten und der Y.Doc-Zusammenarbeit-Codec - alles auf der Core-Engine aufgebaut.
+79 PPTX-Manipulations-Tool-Funktionen, ein MCP-Server für KI-Agenten und der Y.Doc-Zusammenarbeit-Codec - alles auf der Core-Engine aufgebaut.
 
 ::: code-group
 

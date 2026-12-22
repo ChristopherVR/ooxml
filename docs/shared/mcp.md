@@ -176,7 +176,7 @@ and totals rows, column names and cells (at most 10,000, as a range read).
 
 PowerPoint uses the same definitions: `pptxTools` in `ooxml-core/pptx/automation`
 (`src/core/pptx/automation/catalogue/`), registered by `pptx-viewer-mcp` with the same
-`registerAutomationTools` call. It keeps its established 74 tool names (`get_slide`, not
+`registerAutomationTools` call. It keeps its established 79 tool names (`get_slide`, not
 `pptx_get_slide`). Each wraps a core tool function (`(ctx, params) => ToolResult`): the deck is
 loaded from the bytes, the function runs, and an edit that marked the deck dirty returns the
 saved bytes; one that changed nothing (a list action) writes nothing. Reads accept `.pptx` and
@@ -185,6 +185,16 @@ relative `outputDir` only (it prefixes media links; nothing is written). The `pp
 kept out of `ooxml-core/automation` so that entry never pulls in the PowerPoint bundle. The
 PowerPoint assistant in `ooxml-ui` runs the same core tool functions and schemas on the open,
 in-memory deck rather than on bytes.
+
+`format_table_cells` sets borders and margins in points, `set_shape_adjustments` sets adjust handles
+by guide name in raw guide values, and `list_custom_xml_parts`, `set_custom_xml_part` and
+`remove_custom_xml_part` work on the presentation or one slide as the `docx_` tools do on a document
+(both use `src/core/opc/custom-xml-parts.ts`). The custom XML tools need the package, so they are not
+in the panel assistant, and `list_custom_xml_parts` does not read `.ppt`.
+
+A tool that needs several steps can be written against the headless object model in
+`ooxml-core/pptx/automation/object-model`: `objectModelTool` wraps such a function as an automation
+tool. See [Object Model](../pptx/packages/object-model.md).
 
 Every MCP package declares `ooxml-core` (and the combined server its viewer packages) as
 `workspace:*`, so the workspace always tests them against the core in this checkout. Publishing

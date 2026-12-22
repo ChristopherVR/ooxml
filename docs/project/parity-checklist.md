@@ -4179,9 +4179,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       The CLI tests cover BMP scaling, offsets and truncated input. PowerPoint 16 PNG and headless
       Chromium SVG rasterizations matched solid interior probes on scaled, offset, mirrored PNG test
       slides, with and without a source crop.
-- [ ] **P2** Automation is element-level MCP tools only: no Office.js-shaped object model
-      (`RequestContext`/`load`/`sync`, text ranges, table borders and margins, adjustments, custom
-      XML) for add-in style scripts.
+- [ ] **P2** A headless object model shaped after the public PowerPoint JavaScript API
+      (`RequestContext`/`load`/`sync`) covers slides, layouts, shapes, text ranges, table cells with
+      borders and margins, adjustments, tags and custom XML, one undoable step per sync
+      (`docs/pptx/packages/object-model.md`), and `pptxTools` has the matching tools. Its tests are
+      written and have not been run yet (2026-12-22). Still open: selection, events, images and
+      exports, hyperlinks, groups, merging and splitting cells, border transparency, and the
+      connection to add-ins in the editor.
 - [ ] **P2** Customization hides or replaces regions and capabilities, not single toolbar controls,
       and dialogs have no headless draft/validate/apply hooks.
 - [ ] **P1** Remove Background is authored (automatic guess in a worker, keep and remove marks)
@@ -4545,7 +4549,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and Visio. Trust Center reports the editor's VBA consent policy where a macro session is
       available, including when the host has turned macros off (2026-12-07).
 - [ ] **P1** Still open: the CDN Office.js script (the bridge is a custom protocol), requirement
-      sets beyond Selection and TextCoercion 1.1, a PowerPoint selection bridge, ExecuteFunction
+      sets beyond Selection and TextCoercion 1.1 in the bridge (the headless PowerPoint object model
+      reports `PowerPointApi` 1.1 when its host creates presentations; 1.2 waits for inserting
+      slides from decks of another size, with embedded fonts or custom table styles), a PowerPoint selection bridge, ExecuteFunction
       (function commands), commands placed on built-in Office tabs, identity and SSO, content
       add-ins, and full XSD and JSON Schema validation (see `docs/suite/office-addins-plan.md`).
 - [x] **P1** Video Format, Audio Format, Playback and SmartArt Format tabs (2026-11-27).

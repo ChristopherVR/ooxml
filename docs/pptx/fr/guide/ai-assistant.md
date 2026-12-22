@@ -196,12 +196,12 @@ Il existe **56** outils, typés `PptxAiToolName`. La plupart sont les mêmes fon
 - **Autres lectures** (7) : `get_metadata`, `get_layouts`, `find_placeholders`,
   `get_presentation_properties`, `run_accessibility_check`, `convert_to_markdown`,
   `export_to_json`
-- **Modification d'éléments** (13) : `add_element`, `update_element`, `delete_elements`,
+- **Modification d'éléments** (14) : `add_element`, `update_element`, `delete_elements`,
   `arrange_elements`, `clone_element`, `set_element_animation`, `group_elements`,
   `ungroup_elements`, `batch_update_elements`, `update_element_style`,
-  `replace_geometry`, `set_element_lock`, `manage_hyperlinks`
-- **Texte, tableaux, graphiques, SmartArt** (11) : `replace_text`, `manage_comments`,
-  `update_table_cells`, `manage_table_structure`, `create_chart`, `update_chart`,
+  `replace_geometry`, `set_shape_adjustments`, `set_element_lock`, `manage_hyperlinks`
+- **Texte, tableaux, graphiques, SmartArt** (12) : `replace_text`, `manage_comments`,
+  `update_table_cells`, `manage_table_structure`, `format_table_cells`, `create_chart`, `update_chart`,
   `add_chart_series`, `remove_chart_series`, `update_chart_series_data`,
   `manage_smart_art`, `apply_template`
 - **Structure des diapositives** (6) : `add_slide`, `duplicate_slide`, `delete_slides`,

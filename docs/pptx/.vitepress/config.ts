@@ -559,7 +559,10 @@ export default defineConfig({
 			'/packages/': [
 				{
 					text: 'Supporting Packages',
-					items: [{ text: 'MCP & Tools', link: '/packages/mcp' }],
+					items: [
+						{ text: 'MCP & Tools', link: '/packages/mcp' },
+						{ text: 'Object Model', link: '/packages/object-model' },
+					],
 				},
 			],
 
