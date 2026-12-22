@@ -336,7 +336,7 @@ export const VISIO_SHAPES_STRINGS = {
 			'{name}: ページにドラッグするか、Enter キーを押して中央に追加します。',
 	},
 	ko: {
-		Shapes: '도형',
+		Shapes: '셰이프',
 		'Close Shapes': '셰이프 닫기',
 		'Open Shapes': '셰이프 열기',
 		'Search shapes': '셰이프 검색',
@@ -375,7 +375,7 @@ export const VISIO_SHAPES_STRINGS = {
 		'Open Stencil...': '스텐실 열기...',
 		'Open Stencil: a .vssx stencil file. Legacy .vss files are not supported.':
 			'스텐실 열기: .vssx 스텐실 파일을 엽니다. 이전 .vss 파일은 지원되지 않습니다.',
-		'Basic Shapes': '기본 도형',
+		'Basic Shapes': '기본 셰이프',
 		'Basic Flowchart Shapes': '기본 순서도 셰이프',
 		'Miscellaneous Flowchart Shapes': '기타 순서도 셰이프',
 		'Arrow Shapes': '화살표 셰이프',
