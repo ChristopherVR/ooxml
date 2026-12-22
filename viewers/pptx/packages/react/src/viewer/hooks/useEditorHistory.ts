@@ -1,4 +1,9 @@
-import { createEditorHistoryController, crossedHistoryTheme, historyTheme } from 'ooxml-ui/pptx';
+import {
+	createEditorHistoryController,
+	crossedHistoryTheme,
+	historyTheme,
+	restoreSlideMasters,
+} from 'ooxml-ui/pptx';
 import type { EditorHistoryController, HistoryTheme } from 'ooxml-ui/pptx';
 import type {
 	PptxElement,
@@ -74,6 +79,8 @@ export interface EditorHistoryInput {
 	 * applied by path is an undo step too, and its Undo points the masters back.
 	 */
 	slideMasters?: readonly PptxSlideMaster[] | undefined;
+	/** With it, the shapes and backgrounds edited in Slide Master view are undo steps too. */
+	setSlideMasters?: (update: (masters: PptxSlideMaster[]) => PptxSlideMaster[]) => void;
 	/**
 	 * Put a recorded theme back (an undo or redo crossing a theme change). The slides come back
 	 * with the snapshot; the theme has to be written to the handler's theme part too, which this
@@ -184,6 +191,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		handoutMaster,
 		setNotesMaster,
 		setHandoutMaster,
+		setSlideMasters,
 		setSlides,
 		setCanvasSize,
 		setActiveSlideIndex,
@@ -246,6 +254,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 				templateElementsBySlideId: cloneTemplateElementsBySlideId(templateElementsBySlideId),
 				...(recordedTheme ? { theme: recordedTheme } : {}),
 				auxiliaryMasters: { notesMaster, handoutMaster },
+				...(slideMasters ? { slideMasters } : {}),
 				...(actionLabel ? { actionLabel } : {}),
 			};
 		},
@@ -279,6 +288,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 				setNotesMaster?.(snapshot.auxiliaryMasters.notesMaster);
 				setHandoutMaster?.(snapshot.auxiliaryMasters.handoutMaster);
 			}
+			setSlideMasters?.((masters) => restoreSlideMasters(masters, snapshot.slideMasters));
 			setSelectedElementIds([]);
 			setSelectedElementId(null);
 		},
@@ -287,6 +297,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 			setCanvasSize,
 			setHandoutMaster,
 			setNotesMaster,
+			setSlideMasters,
 			setSelectedElementId,
 			setSelectedElementIds,
 			setSections,
@@ -465,6 +476,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 			...unthemed,
 			slides: nextSlides.map(cloneSlide),
 			...(afterTheme ? { theme: afterTheme } : {}),
+			...(nextSlideMasters ? { slideMasters: nextSlideMasters } : {}),
 		};
 		tracker.commit(before, after, label, nextEditNonce());
 	};

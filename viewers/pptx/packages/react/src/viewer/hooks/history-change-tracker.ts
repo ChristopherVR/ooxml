@@ -1,3 +1,4 @@
+import { slideMastersEdited } from 'ooxml-ui/pptx';
 import type { EditorHistoryController } from 'ooxml-ui/pptx';
 import type {
 	PptxElement,
@@ -103,7 +104,7 @@ export class HistoryChangeTracker {
 		const gate = gateOf(document);
 		this.#seenNonce = document.editNonce;
 		this.#adoptNewMasters(document.auxiliaryMasters);
-		const mastersEdited = this.#mastersEdited(document.auxiliaryMasters);
+		const mastersEdited = this.#mastersEdited(document);
 		if (gate === this.#gate && !mastersEdited) {
 			return;
 		}
@@ -253,9 +254,23 @@ export class HistoryChangeTracker {
 		}
 	}
 
-	#mastersEdited(masters: HistoryAuxiliaryMasters): boolean {
-		const known = this.#baseline?.auxiliaryMasters;
-		return Boolean(known) && !sameMasters(known, masters);
+	#mastersEdited({ auxiliaryMasters, slideMasters }: RenderedDocument): boolean {
+		const baseline = this.#baseline;
+		if (!baseline) {
+			return false;
+		}
+		const known = baseline.auxiliaryMasters;
+		if (known && !sameMasters(known, auxiliaryMasters)) {
+			return true;
+		}
+		if (slideMastersEdited(baseline.slideMasters, slideMasters)) {
+			return true;
+		}
+		if (slideMasters && baseline.slideMasters !== slideMasters) {
+			// Reloaded by a command of the view, or on another theme part: not compared again.
+			this.#baseline = { ...baseline, slideMasters };
+		}
+		return false;
 	}
 
 	/** Keep the baseline's index current, so an undo returns to the slide that was edited. */

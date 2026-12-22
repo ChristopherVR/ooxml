@@ -11,20 +11,23 @@ import {
 	historyTheme,
 	loadedThemeName,
 	restoreCrossedTheme,
+	restoreSlideMasters,
 	withHistoryMasterThemes,
 } from 'ooxml-ui/pptx';
 import type { HistoryTheme } from 'ooxml-ui/pptx';
-import type { PptxHandoutMaster, PptxNotesMaster } from 'pptx-viewer-core';
+import type { PptxHandoutMaster, PptxNotesMaster, PptxSlideMaster } from 'pptx-viewer-core';
 
 import type { LoadContentService } from './load-content.service';
 
-/** What an undo snapshot keeps of the loader: the theme, and the two masters outside the slides. */
+/** What an undo snapshot keeps of the loader: the theme, and the masters, which are not slides. */
 export interface RecordedTheme {
 	theme?: HistoryTheme;
 	themeColorMap?: Record<string, string>;
 	/** Whole values: an edit of the Notes or Handout Master replaces one, so no copy is needed. */
 	notesMaster?: PptxNotesMaster;
 	handoutMaster?: PptxHandoutMaster;
+	/** For the shapes and backgrounds of Slide Master view. */
+	slideMasters?: PptxSlideMaster[];
 }
 
 /** What an undo step records of the loader's theme. */
@@ -33,10 +36,12 @@ export function recordLoaderTheme(loader: LoadContentService | null): RecordedTh
 	const themeColorMap = loader?.themeColorMap();
 	const notesMaster = loader?.notesMaster();
 	const handoutMaster = loader?.handoutMaster();
+	const slideMasters = loader?.slideMasters();
 	return {
 		...(theme ? { theme } : {}),
 		...(notesMaster ? { notesMaster } : {}),
 		...(handoutMaster ? { handoutMaster } : {}),
+		...(slideMasters ? { slideMasters } : {}),
 		...(themeColorMap ? { themeColorMap: { ...themeColorMap } } : {}),
 	};
 }
@@ -53,6 +58,11 @@ export function restoreLoaderTheme(
 	// A step from before the view gave the deck its default master keeps that master.
 	loader.notesMaster.set(target.notesMaster ?? loader.notesMaster());
 	loader.handoutMaster.set(target.handoutMaster ?? loader.handoutMaster());
+	const edited = loader.slideMasters();
+	const undone = restoreSlideMasters(edited, target.slideMasters);
+	if (undone !== edited) {
+		loader.slideMasters.set(undone);
+	}
 	const theme = restoreCrossedTheme(
 		loader.theme(),
 		current.theme,

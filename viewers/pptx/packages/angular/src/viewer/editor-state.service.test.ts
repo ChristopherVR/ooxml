@@ -1043,6 +1043,32 @@ describe('undo in the Notes and Handout Master views', () => {
 		expect(notesMaster()).toStrictEqual({ path: 'notes' });
 	});
 
+	it('takes back a shape moved in Slide Master view', () => {
+		const svc = service();
+		const master = (x: number) => [{ path: 'master', elements: [{ id: 'title', x }] }];
+		const slideMasters = signal(master(0));
+		Object.assign(svc, {
+			loader: {
+				getHandler: () => null,
+				headerFooter: signal({}),
+				theme: signal(undefined),
+				themeColorMap: signal(undefined),
+				slideMasters,
+				themeOptions: signal([]),
+				notesMaster: signal(undefined),
+				handoutMaster: signal(undefined),
+			},
+		});
+		svc.updateElement(0, 'a', { x: 40 });
+		svc.beginTransform('Edit');
+		slideMasters.set(master(12));
+		svc.undo();
+		expect(slideMasters()[0]!.elements[0]!.x).toBe(0);
+		expect(svc.slides()[0].elements[0].x).toBe(40);
+		svc.redo();
+		expect(slideMasters()[0]!.elements[0]!.x).toBe(12);
+	});
+
 	it('leaves the room alone while a master view is open', () => {
 		const svc = service();
 		const room = fakeRoom();

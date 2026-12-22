@@ -3995,9 +3995,7 @@ export class PowerPointViewerComponent
 		if (!write) {
 			return;
 		}
-		if (write.notesMaster || write.handoutMaster) {
-			this.beginMasterStep();
-		}
+		this.beginMasterStep();
 		if (write.notesMaster) {
 			this.updateNotesMaster(write.notesMaster);
 		}
@@ -4024,7 +4022,7 @@ export class PowerPointViewerComponent
 		this.editor.dirty.set(true);
 	}
 
-	/** The Notes and Handout Masters are recorded with every undo step; see `recordLoaderTheme`. */
+	/** The masters are recorded with every undo step; see `recordLoaderTheme`. */
 	protected beginMasterStep(): void {
 		this.editor.beginTransform(this.translateService.instant('pptx.undoAction.edit'));
 	}

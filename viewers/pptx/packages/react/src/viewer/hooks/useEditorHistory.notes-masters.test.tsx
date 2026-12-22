@@ -4,7 +4,12 @@
  * earlier slide edit out of sight. An edit of one is a step of its own; the default master a deck
  * without one gets when the view opens is not.
  */
-import type { PptxHandoutMaster, PptxNotesMaster, PptxSlide } from 'pptx-viewer-core';
+import type {
+	PptxHandoutMaster,
+	PptxNotesMaster,
+	PptxSlide,
+	PptxSlideMaster,
+} from 'pptx-viewer-core';
 import React, { act, useCallback, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -17,14 +22,24 @@ function slide(id: string): PptxSlide {
 	return { id, rId: id, slideNumber: 1, elements: [] } as unknown as PptxSlide;
 }
 
+function masterAt(x: number, layouts: string[] = []): PptxSlideMaster {
+	return {
+		path: 'ppt/slideMasters/slideMaster1.xml',
+		elements: [{ id: 'title', type: 'shape', x, y: 0, width: 10, height: 10 }],
+		layouts: layouts.map((path) => ({ path, name: path })),
+	} as PptxSlideMaster;
+}
+
 interface HarnessApi {
 	slideIds: () => string[];
 	notes: () => PptxNotesMaster | undefined;
 	handout: () => PptxHandoutMaster | undefined;
+	masters: () => PptxSlideMaster[];
 	canUndo: () => boolean;
 	setSlides: (slides: PptxSlide[]) => void;
 	setNotes: (master: PptxNotesMaster) => void;
 	setHandout: (master: PptxHandoutMaster) => void;
+	setMasters: (masters: PptxSlideMaster[]) => void;
 	undo: () => void;
 	redo: () => void;
 }
@@ -38,6 +53,7 @@ function Harness(): React.ReactElement {
 	const [slides, setSlides] = useState<PptxSlide[]>(() => [slide('a'), slide('b')]);
 	const [notesMaster, setNotesMaster] = useState<PptxNotesMaster | undefined>();
 	const [handoutMaster, setHandoutMaster] = useState<PptxHandoutMaster | undefined>();
+	const [slideMasters, setSlideMasters] = useState<PptxSlideMaster[]>(() => [masterAt(0)]);
 	const [canvasSize, setCanvasSize] = useState<CanvasSize>({ width: 960, height: 540 });
 	const [activeSlideIndex, setActiveSlideIndex] = useState(0);
 	const [templates, setTemplates] = useState({});
@@ -58,6 +74,8 @@ function Harness(): React.ReactElement {
 		handoutMaster,
 		setNotesMaster,
 		setHandoutMaster,
+		slideMasters,
+		setSlideMasters,
 		setSlides,
 		setCanvasSize,
 		setActiveSlideIndex,
@@ -71,6 +89,7 @@ function Harness(): React.ReactElement {
 		slideIds: () => slides.map((entry) => entry.id),
 		notes: () => notesMaster,
 		handout: () => handoutMaster,
+		masters: () => slideMasters,
 		canUndo: () => history.canUndo,
 		setSlides: (next) => {
 			setSlides(next);
@@ -78,6 +97,7 @@ function Harness(): React.ReactElement {
 		},
 		setNotes: setNotesMaster,
 		setHandout: setHandoutMaster,
+		setMasters: setSlideMasters,
 		undo: () => history.handleUndo(),
 		redo: () => history.handleRedo(),
 	};
@@ -138,6 +158,27 @@ describe('useEditorHistory in the Notes and Handout Master views', () => {
 		expect(api!.canUndo()).toBe(true);
 		await act(async () => api!.undo());
 		expect(api!.handout()).toStrictEqual(HANDOUT);
+		expect(api!.canUndo()).toBe(false);
+	});
+
+	it('undoes a shape moved in Slide Master view, and leaves the slides alone', async () => {
+		const harness = await mount();
+		await act(async () => harness.setSlides([slide('a')]));
+		await act(async () => api!.setMasters([masterAt(40)]));
+		await act(async () => api!.undo());
+		expect(api!.masters()[0]?.elements?.[0]?.x).toBe(0);
+		expect(api!.slideIds()).toStrictEqual(['a']);
+		await act(async () => api!.redo());
+		expect(api!.masters()[0]?.elements?.[0]?.x).toBe(40);
+	});
+
+	it('records no step for an inserted layout, and an undo keeps it', async () => {
+		const harness = await mount();
+		await act(async () => harness.setMasters([masterAt(40)]));
+		await act(async () => api!.setMasters([masterAt(40, ['new'])]));
+		await act(async () => api!.undo());
+		expect(api!.masters()[0]?.elements?.[0]?.x).toBe(0);
+		expect(api!.masters()[0]?.layouts).toHaveLength(1);
 		expect(api!.canUndo()).toBe(false);
 	});
 

@@ -180,6 +180,7 @@ export function useViewerBuildingBlocksCore(
 		handoutMaster: state.handoutMaster,
 		setNotesMaster: state.setNotesMaster,
 		setHandoutMaster: state.setHandoutMaster,
+		setSlideMasters: state.setSlideMasters,
 		setSlides: state.setSlides,
 		setCanvasSize: state.setCanvasSize,
 		setActiveSlideIndex: state.setActiveSlideIndex,

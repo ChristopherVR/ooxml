@@ -307,11 +307,9 @@ export class MasterViewCanvasComponent {
 		this.selectedIds.set([]);
 	}
 
-	/** A drag, or a single edit, of the Notes or Handout Master is one undo step. */
+	/** A drag, or a single edit, is one undo step. */
 	protected beginStep(): void {
-		if (this.tab() !== 'slides') {
-			this.stepStart.emit();
-		}
+		this.stepStart.emit();
 	}
 
 	private emitWrite(write: MasterViewWrite | null, live = false): void {

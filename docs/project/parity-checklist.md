@@ -4443,11 +4443,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       speaker notes is not shown and is lost when those notes are edited. Master edits are not sent
       to the other people in a shared session; the Notes and Handout Master tabs have no Page
       Setup, Placeholders, Theme or Fonts groups.
-- [ ] **P2** Slide Master edits are on the undo list in the vanilla and Svelte bindings only. In
-      React, Vue and Angular, Undo in that view takes back the last slide edit instead (Notes and
-      Handout Master edits are undone in all five). In a shared session Undo and Redo are off in
-      every master view, with the reason on the buttons: master edits are not shared, so they
-      cannot be undone there.
+- [ ] **P2** Slide Master edits (a shape moved, changed or deleted, a background) are on the undo list
+      in all five bindings, one step per drag; an undone edit that was saved is written back, with
+      the background's theme reference (`master-history.ts`, `master-part-background-cache.ts`).
+      Inserting, renaming or deleting a master or layout is not an undo step. In a shared session
+      Undo and Redo are off in every master view, with the reason on the buttons: master edits are
+      not shared, so they cannot be undone there.
 - [ ] **P3** Deleting a shape or a bookmark that started animations of other shapes: the save keeps
       those effects and starts them on a click, after the slide's other effects, with a warning
       (`SAVE_ANIMATION_TRIGGER_REMOVED`). What PowerPoint does instead is not measured.

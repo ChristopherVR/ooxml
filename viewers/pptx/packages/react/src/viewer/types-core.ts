@@ -199,6 +199,8 @@ export interface EditorHistorySnapshot {
 	theme?: HistoryTheme;
 	/** The Notes and Handout Masters at that point: whole, immutable values, shared with the deck. */
 	auxiliaryMasters?: HistoryAuxiliaryMasters;
+	/** The slide masters at that point, for the shapes and backgrounds of Slide Master view. */
+	slideMasters?: readonly import('pptx-viewer-core').PptxSlideMaster[];
 	actionLabel?: string;
 }
 

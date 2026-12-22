@@ -2,6 +2,7 @@ import {
 	createEditorHistoryController,
 	historyTheme,
 	restoreCrossedTheme,
+	restoreSlideMasters,
 	withHistoryMasterThemes,
 } from 'ooxml-ui/pptx';
 import type { CollaborationHistory, HistoryTheme } from 'ooxml-ui/pptx';
@@ -110,6 +111,8 @@ export interface HistorySnapshot {
 	/** The Notes and Handout Masters: an edit replaces the whole value, so no copy is needed. */
 	notesMaster?: PptxNotesMaster | undefined;
 	handoutMaster?: PptxHandoutMaster | undefined;
+	/** The slide masters, for the shapes and backgrounds of Slide Master view. */
+	slideMasters?: readonly PptxSlideMaster[] | undefined;
 }
 
 /**
@@ -125,7 +128,8 @@ export interface EditorHistoryThemeSource {
 	loadedThemeName?: () => string | undefined;
 	/**
 	 * The slide masters. Each one's theme part is recorded with the theme, so Undo of a theme
-	 * applied by path points the masters back (in the viewer and in the handler).
+	 * applied by path points the masters back (in the viewer and in the handler). Their shapes and
+	 * backgrounds come back too: Slide Master view edits them.
 	 */
 	slideMasters?: Ref<PptxSlideMaster[]>;
 }
@@ -204,6 +208,7 @@ export function useEditorHistory(
 			template: cloneTemplateMap(templateElementsBySlideId?.value ?? {}),
 			notesMaster: options?.notesMaster?.value,
 			handoutMaster: options?.handoutMaster?.value,
+			slideMasters: themeSource?.slideMasters?.value,
 			...(theme ? { theme } : {}),
 			...(themeColorMap ? { themeColorMap: { ...themeColorMap } } : {}),
 		};
@@ -240,6 +245,8 @@ export function useEditorHistory(
 		}
 		if (options?.notesMaster) options.notesMaster.value = snap.notesMaster;
 		if (options?.handoutMaster) options.handoutMaster.value = snap.handoutMaster;
+		const masters = themeSource?.slideMasters;
+		if (masters) masters.value = restoreSlideMasters(masters.value, snap.slideMasters);
 		const active = options?.activeSlideIndex;
 		if (active) {
 			const last = Math.max(snap.slides.length - 1, 0);

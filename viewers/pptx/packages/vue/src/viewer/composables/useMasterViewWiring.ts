@@ -47,7 +47,7 @@ export interface UseMasterViewWiringOptions {
 	canvasSize: Ref<CanvasSize>;
 	/** The deck's `p:notesSz` in pixels. */
 	notesCanvasSize: Ref<CanvasSize | undefined>;
-	/** Record an undo step; called before a Notes or Handout Master edit. */
+	/** Record an undo step; called before each edit. */
 	pushHistory: () => void;
 	/** Flag the deck as edited; these parts sit outside the watched `slides` array. */
 	markDirty: () => void;
@@ -177,7 +177,7 @@ export function useMasterViewWiring(
 		if (!write) {
 			return;
 		}
-		if (!live && (write.notesMaster || write.handoutMaster)) {
+		if (!live) {
 			options.pushHistory();
 		}
 		if (write.slideMasters) {
@@ -204,9 +204,7 @@ export function useMasterViewWiring(
 	}
 
 	function onMasterViewTransformStart(): void {
-		if (state.masterViewTab.value !== 'slides') {
-			options.pushHistory();
-		}
+		options.pushHistory();
 	}
 
 	function onMasterViewTextCommit(

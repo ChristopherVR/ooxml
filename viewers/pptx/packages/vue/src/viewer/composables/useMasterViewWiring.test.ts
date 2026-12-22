@@ -210,9 +210,21 @@ describe('undo in the Notes and Handout Master views', () => {
 		const slides = shallowRef<PptxSlide[]>([{ id: 's1', rId: 'r1', slideNumber: 1, elements: [] }]);
 		const notesMaster = shallowRef<PptxNotesMaster | undefined>(notes);
 		const handoutMaster = shallowRef<PptxHandoutMaster | undefined>(undefined);
-		const history = useEditorHistory(slides, undefined, { notesMaster, handoutMaster });
+		const slideMasters = shallowRef<PptxSlideMaster[]>([
+			{ path: 'master', elements: [shape('master-shape')] } as PptxSlideMaster,
+		]);
+		const history = useEditorHistory(slides, undefined, {
+			notesMaster,
+			handoutMaster,
+			theme: {
+				theme: shallowRef(undefined),
+				themeColorMap: shallowRef(undefined),
+				handler: shallowRef(undefined),
+				slideMasters,
+			},
+		});
 		const state = useMasterViewWiring({
-			slideMasters: shallowRef<PptxSlideMaster[]>([]),
+			slideMasters,
 			notesMaster,
 			handoutMaster,
 			canvasSize: ref({ width: 960, height: 540 }),
@@ -222,7 +234,7 @@ describe('undo in the Notes and Handout Master views', () => {
 		});
 		history.pushHistory();
 		slides.value = [...slides.value, { id: 's2', rId: 'r2', slideNumber: 2, elements: [] }];
-		return { slides, notesMaster, handoutMaster, history, state };
+		return { slides, slideMasters, notesMaster, handoutMaster, history, state };
 	}
 	const NOTES = { path: 'notes', elements: [shape('notes-master-shape-0')] } as PptxNotesMaster;
 
@@ -239,6 +251,22 @@ describe('undo in the Notes and Handout Master views', () => {
 		expect(slides.value).toHaveLength(2);
 		history.redo();
 		expect(notesMaster.value?.elements?.[0]?.x).toBe(12);
+	});
+
+	it('undoes a drag and a background of Slide Master view, each on its own', () => {
+		const { slides, slideMasters, history, state } = withHistory();
+		state.onMasterViewTransformStart();
+		state.onMasterViewElementUpdate('master-shape', { x: 5 }, true);
+		state.onMasterViewElementUpdate('master-shape', { x: 12 }, true);
+		state.onMasterViewBackgroundChange('#ff0000');
+		history.undo();
+		expect(slideMasters.value[0]?.backgroundColor).toBeUndefined();
+		expect(slideMasters.value[0]?.elements?.[0]?.x).toBe(12);
+		history.undo();
+		expect(slideMasters.value[0]?.elements?.[0]?.x).toBe(0);
+		expect(slides.value).toHaveLength(2);
+		history.redo();
+		expect(slideMasters.value[0]?.elements?.[0]?.x).toBe(12);
 	});
 
 	it('undoes a handout master setting on its own, and keeps the default master after it', async () => {
