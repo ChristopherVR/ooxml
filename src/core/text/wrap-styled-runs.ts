@@ -213,7 +213,8 @@ class StyledLine<T extends { text: string }> {
 	#joined(text: string, width: number, tail: string, { text: added, run }: Piece<T>): number {
 		// Full-width characters neither kern nor join, so their advances add up.
 		const separate = isEastAsianChar(tail) && isEastAsianChar(firstOf(added));
-		if (!separate && text.length < WHOLE_MEASURE_CHARACTERS) return this.#measure(text + added, run);
+		if (!separate && text.length < WHOLE_MEASURE_CHARACTERS)
+			return this.#measure(text + added, run);
 		return width + Math.max(0, this.#measure(tail + added, run) - this.#measure(tail, run));
 	}
 
