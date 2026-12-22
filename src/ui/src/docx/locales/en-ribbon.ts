@@ -419,6 +419,7 @@ export const enRibbon = {
 	'Even page footer': 'Even page footer',
 	Endnotes: 'Endnotes',
 	'Headers and footers are read-only.': 'Headers and footers are read-only.',
+	'Imported content (read-only)': 'Imported content (read-only)',
 	'Layout view': 'Layout view',
 	Draft: 'Draft',
 	'Print Layout': 'Print Layout',

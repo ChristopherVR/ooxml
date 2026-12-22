@@ -223,6 +223,11 @@ export interface DocumentModel {
 	 * where they are on save. Cross-references (REF, PAGEREF) and PDF links find them.
 	 */
 	blockBookmarks?: [string, string][];
+	/**
+	 * The content of the body's `w:altChunk` parts, read for display. Read only: it is not among
+	 * `blocks`, and saving keeps each element and its part as they are (`withImportedContent`).
+	 */
+	importedContent?: readonly import('./imported-content').ImportedContent[];
 	/** Mail merge template settings and source relationship targets. */
 	mailMerge?: import('./mail-merge/settings').MailMergeSettings;
 	/** Whether `settings.xml` requests separate even-page headers/footers (`w:evenAndOddHeaders`). */

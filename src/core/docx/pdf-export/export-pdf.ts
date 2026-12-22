@@ -23,6 +23,7 @@ import {
 	createPageStories,
 	type PlacedStory,
 	layoutDocumentModel,
+	withImportedContent,
 	type LayoutBlockBox,
 	type LayoutPageBox,
 	type OversizedCantSplitRow,
@@ -329,6 +330,7 @@ export async function exportDocxPdf(
 		!(Number.isInteger(maxPages) && maxPages > 0)
 	)
 		throw new RangeError(`maxPages must be a positive integer or Infinity, not ${maxPages}.`);
+	model = withImportedContent(model);
 	// A catalog not read by `loadDocx` may use a number format that loads on demand.
 	await prepareListNumberFormats(model.numberingCatalog);
 	const mode: ReviewDisplayMode =

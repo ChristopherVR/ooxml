@@ -428,6 +428,7 @@ export const esRibbon: RibbonStrings = {
 	'Even page footer': 'Pie de página de páginas pares',
 	Endnotes: 'Notas al final',
 	'Headers and footers are read-only.': 'Los encabezados y pies de página son de solo lectura.',
+	'Imported content (read-only)': 'Contenido importado (solo lectura)',
 	'Layout view': 'Tipo de vista',
 	Draft: 'Borrador',
 	'Print Layout': 'Diseño de impresión',

@@ -10,6 +10,7 @@ import { bodyPlugins } from './editor-plugins';
 import { resetStylePicker } from './paragraph-styles';
 import { secondaryDrawingDecorations, selectOnDrawingMouseDown } from './arrange-selection';
 import { bodyImageNodeViews } from './body-image-node-views';
+import { importedContentPlugin } from './imported-content-view';
 import { docxCollaborationStack } from './collaboration-loader';
 import { emit } from './events';
 import { ensureShadowSelection } from './shadow-selection';
@@ -63,7 +64,7 @@ export function renderDocument(core: EditorCore): void {
 					visible: () => ['draft', 'web'].includes(core.pages.viewMode) && core.canEditBody(),
 					add: () => core.inserts.handle({ type: 'repeatingItem', key: 'after' }),
 				},
-				extraPlugins: core.inserts.plugins(),
+				extraPlugins: [importedContentPlugin(core), ...core.inserts.plugins()],
 				yjs: Boolean(yjs),
 				revisionIds: core.collab.ids,
 				...(yjs &&

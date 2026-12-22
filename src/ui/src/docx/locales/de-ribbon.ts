@@ -428,6 +428,7 @@ export const deRibbon: RibbonStrings = {
 	'Even page footer': 'Fußzeile gerader Seiten',
 	Endnotes: 'Endnoten',
 	'Headers and footers are read-only.': 'Kopf- und Fußzeilen sind schreibgeschützt.',
+	'Imported content (read-only)': 'Importierter Inhalt (schreibgeschützt)',
 	'Layout view': 'Ansichtsart',
 	Draft: 'Entwurf',
 	'Print Layout': 'Drucklayout',

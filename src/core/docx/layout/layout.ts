@@ -1,5 +1,6 @@
 import type { DocumentModel } from '../index';
 import type { FloatingTablePin } from './flow-floating-table';
+import { withImportedContent } from '../imported-content';
 import { adaptDocumentModel, type AdaptBlockCache } from './adapter';
 import { hasFramedTableRows } from './adapt-table-floating';
 import { withComputedFieldRuns } from './computed-field-runs';
@@ -400,6 +401,8 @@ export function layoutDocumentModel(
 	layout: (input: LayoutDocumentInput, measurer: TextMeasurer) => LayoutResult = layoutDocument,
 	adaptCache?: AdaptBlockCache,
 ): LayoutResult {
+	// `w:altChunk` content is laid out where it stands; the document's own blocks stay as they are.
+	model = withImportedContent(model);
 	if (model.noLeading && !((model.compatibilityMode ?? 0) >= 15))
 		measurer = withoutFontLeading(measurer);
 	measurer = callMeasurer(measurer);

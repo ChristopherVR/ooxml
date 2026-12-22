@@ -12,6 +12,7 @@ import { PasswordRequiredError } from '../crypto/errors';
 import { twips, twipsToPixels } from './units';
 import type { ZipArchiveIndex } from '../opc/zip-archive';
 import type { ZipLimits } from '../opc/zip-limits';
+import type { ChunkBudget } from './alt-chunks';
 import type { Block, DocumentModel, DocxLoadOptions, LoadedDocument } from './model';
 import { parseTwips } from './simple-types';
 import { parseEmbeddedFonts, parseFontTable } from './font-table';
@@ -126,7 +127,7 @@ async function readSignatures(zip: Parameters<typeof inspectPackageSignatures>[0
 
 export async function readPackage(
 	input: Uint8Array | ArrayBuffer,
-	options: DocxLoadOptions = {},
+	options: DocxLoadOptions & { chunkBudget?: ChunkBudget } = {},
 ): Promise<{
 	model: DocumentModel;
 	context: PackageContext;
@@ -490,6 +491,10 @@ export async function readPackage(
 		}
 	}
 	resolvePictureBulletIntrinsicHeights(pictureBullets, media);
+	if (scanned.has('altChunk'))
+		await (
+			await import('./alt-chunks')
+		).readAltChunks(body, model, media, zip, drawings, limits, options.chunkBudget);
 	if (vba.warning) model.warnings.push(vba.warning);
 	const extension = officeFileExtension(contentTypeForPart(drawings.contentTypes, mainPart));
 	const context: PackageContext = {

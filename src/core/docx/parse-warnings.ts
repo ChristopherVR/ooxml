@@ -68,7 +68,6 @@ function insideParagraph(element: XmlElement): boolean {
 export function warningsFor(index: WordElementIndex): string[] {
 	const warnings: string[] = [];
 	const features: [string[], string][] = [
-		[['altChunk'], 'Embedded alternate-format content is not represented in the document model.'],
 		[
 			['moveFrom', 'moveTo'],
 			'Moved text is linked by its move name: accepting or rejecting either side resolves both. Moves are shown and saved with their range markers.',

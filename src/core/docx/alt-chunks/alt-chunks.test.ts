@@ -1,0 +1,203 @@
+import JSZip from 'jszip';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { withImportedContent } from '../imported-content';
+import type { DocumentModel, Paragraph, Table } from '../model';
+import { layoutDocumentModel } from '../layout/layout';
+import { loadDocx } from '../parse';
+import { saveDocx } from '../save';
+import {
+	altChunkDocx,
+	chunkElement,
+	docxPart,
+	htmlPart,
+	type ChunkPart,
+} from '../test-support/alt-chunk-fixture';
+import { bodyText, p, texts } from '../test-support/compare-docs';
+
+const shown = (model: DocumentModel) => bodyText(withImportedContent(model));
+const notices = (model: DocumentModel) =>
+	model.warnings.filter((warning) => warning.includes('altChunk'));
+const measurer = { widthOf: (text: string) => text.length * 6, lineHeightOf: () => 14 };
+const load = async (body: string, parts: ChunkPart[], styles?: string) =>
+	loadDocx(await altChunkDocx(body, parts, styles));
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('altChunk content', () => {
+	it('shows HTML in place and leaves the model’s own blocks alone', async () => {
+		const { model } = await load(p('one') + chunkElement(1) + p('two'), [
+			htmlPart('<html><head><title>t</title></head><body><p>in <b>bold</b></p></body></html>'),
+		]);
+		expect(bodyText(model)).toEqual(['one', 'two']);
+		expect(shown(model)).toEqual(['one', 'in bold', 'two']);
+		const [content] = model.importedContent!;
+		expect((content!.blocks[0] as Paragraph).runs.at(-1)).toMatchObject({
+			text: 'bold',
+			bold: true,
+		});
+		expect(notices(model)).toHaveLength(1);
+	});
+
+	it('shows RTF, plain text and a web archive', async () => {
+		const archive = [
+			'MIME-Version: 1.0',
+			'Content-Type: multipart/related; boundary="b"',
+			'',
+			'--b',
+			'Content-Type: text/html; charset="utf-8"',
+			'',
+			'<p>archived</p>',
+			'--b--',
+			'',
+		].join('\r\n');
+		const { model } = await load(
+			chunkElement(1) + p('a') + chunkElement(2) + p('b') + chunkElement(3) + p('c'),
+			[
+				{
+					name: 'c1.rtf',
+					contentType: 'application/rtf',
+					content: String.raw`{\rtf1\ansi {\i slanted} text\par}`,
+				},
+				{ name: 'c2.txt', contentType: 'text/plain', content: 'first\r\nsecond\r\n' },
+				{ name: 'c3.mht', contentType: 'message/rfc822', content: archive },
+			],
+		);
+		expect(shown(model)).toEqual(['slanted text', 'a', 'first', 'second', 'b', 'archived', 'c']);
+	});
+
+	it('shows a document and the chunks inside it, to a fixed depth', async () => {
+		let inner = await altChunkDocx(p('level 5'), []);
+		for (let level = 4; level > 0; level--)
+			inner = await altChunkDocx(p(`level ${level}`) + chunkElement(1), [docxPart(inner)]);
+		const { model } = await loadDocx(inner);
+		expect(shown(model)).toEqual(['level 1', 'level 2', 'level 3', 'level 4']);
+	});
+
+	it('shows a chunk inside a table cell', async () => {
+		const cell = `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc>${p('before')}${chunkElement(1)}${p('after')}</w:tc></w:tr></w:tbl>`;
+		const { model } = await load(cell + p('end'), [htmlPart('<p>inside</p>')]);
+		const table = withImportedContent(model).blocks[0] as Table;
+		expect(texts(table.rows[0]![0]!.paragraphs)).toEqual(['before', 'inside', 'after']);
+	});
+
+	it('keeps the element and its part byte for byte when the document is edited', async () => {
+		const html = '<p onclick="x()">kept   as\twritten</p><script>1</script>';
+		const { model } = await load(p('one') + chunkElement(1) + p('two'), [htmlPart(html)]);
+		const [first, ...rest] = model.blocks;
+		const edited = {
+			...model,
+			blocks: [{ ...(first as Paragraph), runs: [{ text: 'ONE' }] }, ...rest],
+		};
+		const saved = await saveDocx(edited);
+		const zip = await JSZip.loadAsync(saved);
+		expect(await zip.file('word/chunk.html')!.async('string')).toBe(html);
+		const xml = await zip.file('word/document.xml')!.async('string');
+		expect(xml).toMatch(/ONE.*<w:altChunk r:id="chunk1"\/>.*two/s);
+		expect(xml).not.toContain('written');
+		expect(shown((await loadDocx(saved)).model)).toEqual(['ONE', 'kept as written', 'two']);
+	});
+
+	it('returns the source bytes of an unchanged document', async () => {
+		const bytes = await altChunkDocx(p('one') + chunkElement(1), [htmlPart('<p>x</p>')]);
+		const { model, save } = await loadDocx(bytes);
+		expect(await save(model)).toEqual(bytes);
+	});
+
+	it('follows its neighbours when blocks around it are deleted', async () => {
+		const { model } = await load(p('a', 'b') + chunkElement(1) + p('c', 'd'), [
+			htmlPart('<p>x</p>'),
+		]);
+		const [a, b, c, d] = model.blocks;
+		const without = (...blocks: (typeof a)[]) =>
+			shown({ ...model, blocks: blocks as DocumentModel['blocks'] });
+		expect(without(a, b, d)).toEqual(['a', 'b', 'x', 'd']);
+		expect(without(a, c, d)).toEqual(['a', 'x', 'c', 'd']);
+		expect(without(a, d)).toEqual(['a', 'x', 'd']);
+		expect(without(a)).toEqual(['a', 'x']);
+	});
+
+	it('uses the document’s styles, or the source’s own with matchSrc', async () => {
+		const style = (size: number) =>
+			`<w:docDefaults><w:pPrDefault><w:pPr><w:spacing w:after="${size * 10}"/></w:pPr></w:pPrDefault></w:docDefaults>` +
+			`<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>` +
+			`<w:style w:type="paragraph" w:styleId="Big"><w:name w:val="Big"/><w:basedOn w:val="Normal"/><w:rPr><w:sz w:val="${size}"/></w:rPr></w:style>`;
+		const styled = '<w:p><w:pPr><w:pStyle w:val="Big"/></w:pPr><w:r><w:t>big</w:t></w:r></w:p>';
+		const chunk = await altChunkDocx(styled, [], style(40));
+		const both = [docxPart(chunk, 'c1.docx'), docxPart(chunk, 'c2.docx')];
+		const { model } = await load(
+			chunkElement(1) + p('-') + chunkElement(2, true) + p('-'),
+			both,
+			style(20),
+		);
+		const [merged, kept] = model.importedContent!;
+		expect((merged!.blocks[0] as Paragraph).style).toBe('Big');
+		expect(merged!.paragraphStyles).toEqual({});
+		const own = (kept!.blocks[0] as Paragraph).style!;
+		expect(own).not.toBe('Big');
+		const display = withImportedContent(model);
+		expect(display.characterStyles!.styles[own]!.formatting.fontSize).toBe(20);
+		const root = display.paragraphStyles!.styles[own]!.basedOn!;
+		expect(display.paragraphStyles!.styles[root]!.formatting.spacingAfterTwips).toBe(400);
+		expect(model.paragraphStyles!.styles[own]).toBeUndefined();
+		// The default style of the document stays the default.
+		expect(display.paragraphStyles!.styles[root]!.isDefault).toBeUndefined();
+	});
+
+	it('gives each list of a chunk a number of its own', async () => {
+		const list = '<ol><li>a</li><li>b</li></ol>';
+		const { model } = await load(chunkElement(1) + p('-') + chunkElement(2) + p('-'), [
+			htmlPart(list, 'c1.html'),
+			htmlPart(list, 'c2.html'),
+		]);
+		const display = withImportedContent(model);
+		const ids = model.importedContent!.map(
+			(content) => (content.blocks[0] as Paragraph).numbering!.numId,
+		);
+		expect(new Set(ids).size).toBe(2);
+		for (const id of ids) expect(display.numberingCatalog!.nums[id]).toBeDefined();
+		expect(model.numberingCatalog).toBeUndefined();
+	});
+
+	it('carries a picture that is in the chunk and never asks the network for one', async () => {
+		const fetched = vi.fn(() => Promise.reject(new Error('network')));
+		vi.stubGlobal('fetch', fetched);
+		const png =
+			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XqkAAAAASUVORK5CYII=';
+		const { model, media } = await load(chunkElement(1) + p('end'), [
+			htmlPart(
+				`<p>x<img src="data:image/png;base64,${png}"><img src="https://tracker.test/p.png"></p>`,
+			),
+		]);
+		const pictures = (model.importedContent![0]!.blocks[0] as Paragraph).runs.flatMap(
+			(run) => run.image ?? [],
+		);
+		expect(pictures).toHaveLength(1);
+		expect(media!.get(pictures[0]!.partName)!.length).toBeGreaterThan(50);
+		expect(fetched).not.toHaveBeenCalled();
+	});
+
+	it('says which content is not shown', async () => {
+		const { model } = await load(
+			chunkElement(1) + chunkElement(2) + chunkElement(3) + chunkElement(4) + p('end'),
+			[
+				{ ...htmlPart('', 'c1.html'), external: 'https://chunk.test/a.html' },
+				{ name: 'c2.xyz', contentType: 'application/x-unknown', content: 'x' },
+				{ name: 'c3.docx', contentType: 'application/zip', content: 'PK broken' },
+				{ name: 'c4.txt', contentType: 'text/plain', content: 'x'.repeat(8 * 1024 * 1024 + 1) },
+			],
+		);
+		expect(model.importedContent).toBeUndefined();
+		expect(shown(model)).toEqual(['end']);
+		const text = notices(model).join('\n');
+		expect(notices(model)).toHaveLength(4);
+		for (const reason of ['never fetched', 'format', 'damaged', 'larger'])
+			expect(text).toContain(reason);
+	});
+
+	it('is laid out where it stands', async () => {
+		const { model } = await load(p('one') + chunkElement(1) + p('two'), [htmlPart('<p>mid</p>')]);
+		const { pages } = layoutDocumentModel(model, measurer);
+		const ids = pages.flatMap((page) => page.blocks.map((block) => block.blockId));
+		expect(ids).toEqual(['p0', model.importedContent![0]!.blocks[0]!.id, 'p1']);
+	});
+});

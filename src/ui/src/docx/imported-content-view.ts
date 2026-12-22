@@ -1,0 +1,125 @@
+// The content of `w:altChunk` parts on the editing surface: each is drawn where it stands by a
+// read-only editor view of its own, inside a widget, so it looks like the text around it, is never
+// part of the document being edited and cannot be saved into it.
+import {
+	importedContentPlaces,
+	withImportedContent,
+	type ImportedContent,
+	type ImportedContentPlace,
+} from 'ooxml-core/docx/layout';
+import type { DocumentModel } from 'ooxml-core/docx';
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { EditorState, Plugin, PluginKey } from 'prosemirror-state';
+import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
+import type { EditorCore } from './editor-core';
+import { imageNodeView } from './image-media';
+import { translate } from './localization';
+import { modelToDoc } from './model-adapter';
+import { paragraphStylesPlugin } from './paragraph-styles';
+import { runStylesPlugin } from './run-styles';
+
+const importedContentKey = new PluginKey<DecorationSet>('docx-imported-content');
+
+/** A document of just this content, drawn with the styles, lists and theme of the whole one. */
+function contentModel(model: DocumentModel, content: ImportedContent): DocumentModel {
+	const { inCell: _cell, ...shown } = content;
+	const { sections: _sections, comments: _comments, ...host } = model;
+	return withImportedContent({ ...host, blocks: [], importedContent: [shown] });
+}
+
+const views = new WeakMap<Node, EditorView>();
+
+function contentElement(core: EditorCore, content: ImportedContent): HTMLElement {
+	const element = document.createElement('div');
+	element.className = 'dve-imported-content';
+	element.contentEditable = 'false';
+	element.setAttribute('role', 'group');
+	element.setAttribute('aria-label', translate(core.locale, 'Imported content (read-only)'));
+	const model = contentModel(core.model, content);
+	const view = new EditorView(element, {
+		state: EditorState.create({
+			doc: modelToDoc(model),
+			plugins: [
+				// A picture's own handles work on any view: nothing may change this one.
+				new Plugin({ filterTransaction: (transaction) => !transaction.docChanged }),
+				runStylesPlugin(() => model),
+				paragraphStylesPlugin(
+					() => model,
+					() => 'all',
+					(partName, contentType) => core.imageMedia.urlFor(partName, contentType),
+				),
+			],
+		}),
+		editable: () => false,
+		nodeViews: {
+			image: imageNodeView(core.imageMedia, {
+				theme: () => model.theme,
+				model: () => model,
+				locale: () => core.locale,
+			}),
+		},
+		// The file chose these links: one opens only from Print Layout or the document's own text.
+		handleDOMEvents: {
+			click: (_view, event) => {
+				if (event.target instanceof Element && event.target.closest('a')) event.preventDefault();
+				return false;
+			},
+		},
+	});
+	views.set(element, view);
+	return element;
+}
+
+function places(
+	doc: ProseMirrorNode,
+	contents: readonly ImportedContent[],
+): { position: number; place: ImportedContentPlace }[] {
+	const spans = new Map<string, { from: number; to: number }>();
+	const body: string[] = [];
+	doc.descendants((node, position, parent) => {
+		const { id } = node.attrs;
+		if (typeof id === 'string' && id && !spans.has(id)) {
+			spans.set(id, { from: position, to: position + node.nodeSize });
+			if (parent === doc) body.push(id);
+		}
+		return !node.isTextblock;
+	});
+	return importedContentPlaces(contents, new Set(spans.keys()), body).map((place) => {
+		const span = place.block === undefined ? undefined : spans.get(place.block);
+		return { place, position: span ? (place.after ? span.to : span.from) : doc.content.size };
+	});
+}
+
+function decorations(core: EditorCore, doc: ProseMirrorNode): DecorationSet {
+	const contents = core.model.importedContent;
+	if (!contents?.length) return DecorationSet.empty;
+	return DecorationSet.create(
+		doc,
+		places(doc, contents).map(({ position, place: { content } }) =>
+			Decoration.widget(position, () => contentElement(core, content), {
+				// Before a caret at the start of the next block; the file's order among themselves.
+				side: contents.indexOf(content) - contents.length,
+				key: `imported-content-${contents.indexOf(content)}`,
+				ignoreSelection: true,
+				stopEvent: () => true,
+				destroy: (element) => {
+					views.get(element)?.destroy();
+					views.delete(element);
+				},
+			}),
+		),
+	);
+}
+
+/** Draws the document's `w:altChunk` content in place. Nothing for a document without any. */
+export function importedContentPlugin(core: EditorCore): Plugin<DecorationSet> {
+	return new Plugin<DecorationSet>({
+		key: importedContentKey,
+		state: {
+			init: (_, state) => decorations(core, state.doc),
+			apply: (transaction, set, _old, state) =>
+				transaction.docChanged ? decorations(core, state.doc) : set,
+		},
+		props: { decorations: (state) => importedContentKey.getState(state) },
+	});
+}

@@ -425,6 +425,7 @@ export const zhCNRibbon: RibbonStrings = {
 	'Even page footer': '偶数页页脚',
 	Endnotes: '尾注',
 	'Headers and footers are read-only.': '页眉和页脚为只读。',
+	'Imported content (read-only)': '导入的内容（只读）',
 	'Layout view': '视图类型',
 	Draft: '草稿',
 	'Print Layout': '页面视图',
