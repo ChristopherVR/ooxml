@@ -5280,8 +5280,11 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [x] **P1** Insert > Get Add-ins opens the shared Office Add-ins dialog; the Marketplace handoff
       is available when the host enables it (2026-11-27).
 - [ ] **P1** Local add-in manifests cannot be installed in Visio; the controls say why.
-- [ ] **P2** Disabled: CAD Drawing, Object, Thesaurus, Ink, SharePoint Workflow,
-      the Window group, Macros and Add-Ons.
+- [ ] **P2** Disabled: CAD Drawing (Visio embeds an AutoCAD object whose content is not a public
+      format), Thesaurus (no dictionary is bundled and Microsoft's is a service), Ink (how Visio
+      saves the strokes was not recorded), SharePoint Workflow (needs a SharePoint server), the
+      Window group (the editor shows one drawing window) and Add-Ons (they are Windows programs).
+      Insert > Object and View > Macros work.
 
 ## Review history
 

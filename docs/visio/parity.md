@@ -1320,7 +1320,7 @@ Still disabled, with one plain sentence each:
   Data Graphic Fields, Advanced Data Graphics and Link Data.
 - No bundled data or codec: Review > Thesaurus and CAD Drawing.
 - Not possible in a browser editor: SharePoint Workflow, New Window, Arrange
-  All, Cascade, Switch Windows, Macros, Add-Ons and Ink.
+  All, Cascade, Switch Windows, Add-Ons and Ink.
 
 ## Stencil groups and their parts, 2026-10-10
 
