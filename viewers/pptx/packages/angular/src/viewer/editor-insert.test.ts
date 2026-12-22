@@ -316,7 +316,7 @@ describe('native image paste insertion', () => {
 			{ id: 'slide-2', elements: [] },
 		]);
 		const loader = {
-			slides: loadedSlides,
+			deckLoad: signal(1),
 			loading: signal(false),
 			error: signal<string | null>(null),
 			canvasSize: signal({ width: 960, height: 540 }),
@@ -539,7 +539,7 @@ describe('native image paste insertion', () => {
 				}),
 		);
 		h.paste();
-		h.loader.slides.set([{ id: 'slide-1', elements: [] }]);
+		h.loader.deckLoad.set(2);
 		finish(image);
 		await Promise.resolve();
 		expect(h.editor.canUndo()).toBeFalsy();

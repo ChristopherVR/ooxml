@@ -10,6 +10,7 @@ function stubEditor(): EditorState {
 	return {
 		dirty: true,
 		slides: [],
+		whenDeckLoaded: () => undefined,
 		templateElementsBySlideId: {},
 		sections: [],
 		save: (_format?: PptxSaveFormat) => Promise.resolve(new Uint8Array([1, 2, 3])),

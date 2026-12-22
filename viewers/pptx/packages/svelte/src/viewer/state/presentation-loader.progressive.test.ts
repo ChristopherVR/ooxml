@@ -30,7 +30,17 @@ async function openLongDeck() {
 		allowed: () => true,
 		isBusy: () => false,
 		isEdited: () => editor.dirty,
-		copy: () => ({ slides: editor.renderedSlides, settings: {} }),
+		copy: () => ({
+			slides: editor.renderedSlides,
+			settings: {
+				sections: loader.sections,
+				customShows: loader.customShows,
+				presentationProperties: loader.presentationProperties,
+				coreProperties: loader.coreProperties,
+				appProperties: loader.appProperties,
+				customProperties: loader.customProperties,
+			},
+		}),
 		incomplete,
 		partialLoad,
 		abandoned: () => editor.setSlides([]),

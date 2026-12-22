@@ -77,10 +77,10 @@ describe('load notifier', () => {
 		expect(source).toContain('readonly load = output<ViewerLoadDetail>();');
 		expect(source).toContain('readonly error = output<string>();');
 		expect(source).toMatch(
-			/createLoadNotifier\(\{\s*load: \(detail\) => this\.load\.emit\(detail\),\s*error: \(message\) => this\.error\.emit\(message\),/u,
+			/createLoadNotifier\(\{\s*load: \(detail\) => \{[^}]*this\.load\.emit\(detail\);\s*\},\s*error: \(message\) => this\.error\.emit\(message\),/u,
 		);
 		expect(source).toMatch(
-			/const loading = this\.loader\.loading\(\);\s*const error = this\.loader\.error\(\);/u,
+			/const loading = this\.loader\.loading\(\) \|\| this\.loader\.deckLoading\(\);\s*const error = this\.loader\.error\(\);/u,
 		);
 	});
 });

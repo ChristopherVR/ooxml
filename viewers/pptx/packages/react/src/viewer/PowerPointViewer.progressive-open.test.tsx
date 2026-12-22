@@ -15,6 +15,17 @@ import type { PowerPointViewerHandle } from './types';
 
 afterEach(() => vi.restoreAllMocks());
 
+/** What waits for the deck runs once React has committed it: an `act` that awaits it never ends. */
+async function settled<T>(work: Promise<T>): Promise<T> {
+	let done = false;
+	const finished = work.finally(() => (done = true));
+	finished.catch(() => undefined);
+	while (!done) {
+		await act(settlePresentationLoad);
+	}
+	return finished;
+}
+
 async function openLongDeck(
 	props: {
 		onLoad?: () => void;
@@ -61,7 +72,8 @@ async function openLongDeck(
 				);
 			});
 		},
-		viewer: viewer.current!,
+		// Read again for each call: every render publishes a new handle.
+		viewer: () => viewer.current!,
 		close: async () => {
 			await act(async () => root.unmount());
 			host.remove();
@@ -73,19 +85,18 @@ it('edits a parsed slide while the rest parses, and saves the whole deck', async
 	const onLoad = vi.fn();
 	const { held, viewer, close } = await openLongDeck({ onLoad });
 	try {
-		expect(viewer.getSlideCount()).toBe(LONG_DECK);
+		expect(viewer().getSlideCount()).toBe(LONG_DECK);
 		expect(onLoad).not.toHaveBeenCalled();
-		const id = viewer.getElements(0).at(-1)!.id;
-		await act(async () => viewer.updateElement(id, { x: 123 }));
+		const id = viewer().getElements(0).at(-1)!.id;
+		await act(async () => viewer().updateElement(id, { x: 123 }));
 		let bytes: Uint8Array | undefined;
-		const saved = viewer.getContent().then((result) => (bytes = result));
+		const saved = viewer()
+			.getContent()
+			.then((result) => (bytes = result));
 		await act(settlePresentationLoad);
 		expect(bytes).toBeUndefined();
-		await act(async () => {
-			held.release();
-			await saved;
-			await settlePresentationLoad();
-		});
+		held.release();
+		await settled(saved);
 		expect(onLoad).toHaveBeenCalledOnce();
 		const reader = new PptxHandler();
 		const written = await reader.load(Uint8Array.from(bytes!).buffer);
@@ -93,9 +104,9 @@ it('edits a parsed slide while the rest parses, and saves the whole deck', async
 		expect(written.slides[0]!.elements.at(-1)).toMatchObject({ text: 'Slide 1', x: 123 });
 		expect(written.slides.at(-1)!.elements.at(-1)).toMatchObject({ text: `Slide ${LONG_DECK}` });
 		reader.dispose();
-		await act(async () => viewer.undo());
-		expect(viewer.getElements(0).at(-1)!.x).not.toBe(123);
-		expect(viewer.getElements(LONG_DECK - 1)).not.toHaveLength(0);
+		await act(async () => viewer().undo());
+		expect(viewer().getElements(0).at(-1)!.x).not.toBe(123);
+		expect(viewer().getElements(LONG_DECK - 1)).not.toHaveLength(0);
 	} finally {
 		held.release();
 		await close();
@@ -109,22 +120,22 @@ it('keeps an edited deck when the load fails, and saves nothing', async () => {
 	const { held, host, viewer, close } = await openLongDeck({ onError, onPartialLoad });
 	try {
 		expect(onPartialLoad.mock.calls).toEqual([['editable']]);
-		const id = viewer.getElements(0).at(-1)!.id;
-		const { x } = viewer.getElements(0).at(-1)!;
-		await act(async () => viewer.updateElement(id, { x: 123 }));
+		const id = viewer().getElements(0).at(-1)!.id;
+		const { x } = viewer().getElements(0).at(-1)!;
+		await act(async () => viewer().updateElement(id, { x: 123 }));
 		await act(async () => {
 			held.fail();
 			await settlePresentationLoad();
 		});
-		expect(viewer.getSlideCount()).toBe(LONG_DECK);
-		expect(viewer.getElements(0).at(-1)!.x).toBe(123);
-		expect(viewer.isDirty()).toBe(true);
+		expect(viewer().getSlideCount()).toBe(LONG_DECK);
+		expect(viewer().getElements(0).at(-1)!.x).toBe(123);
+		expect(viewer().isDirty()).toBe(true);
 		expect(onPartialLoad.mock.calls).toEqual([['editable'], ['incomplete']]);
 		expect(onError).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/./u));
-		await expect(viewer.getContent()).rejects.toThrow(/did not finish/u);
+		await expect(viewer().getContent()).rejects.toThrow(/did not finish/u);
 		expect(host.querySelector('[data-pptx-deck-incomplete] button')).not.toBeNull();
-		await act(async () => viewer.undo());
-		expect(viewer.getElements(0).at(-1)!.x).toBe(x);
+		await act(async () => viewer().undo());
+		expect(viewer().getElements(0).at(-1)!.x).toBe(x);
 	} finally {
 		await close();
 	}
@@ -133,17 +144,13 @@ it('keeps an edited deck when the load fails, and saves nothing', async () => {
 it('finishes a deck whose bytes the host lets go of while it loads', async () => {
 	const { held, viewer, letGo, close } = await openLongDeck();
 	try {
-		const id = viewer.getElements(0).at(-1)!.id;
-		await act(async () => viewer.updateElement(id, { x: 123 }));
+		const id = viewer().getElements(0).at(-1)!.id;
+		await act(async () => viewer().updateElement(id, { x: 123 }));
 		await letGo();
-		let bytes: Uint8Array | undefined;
-		await act(async () => {
-			held.release();
-			bytes = await viewer.getContent();
-			await settlePresentationLoad();
-		});
-		expect(bytes!.byteLength).toBeGreaterThan(0);
-		expect(viewer.getElements(LONG_DECK - 1)).not.toHaveLength(0);
+		held.release();
+		const bytes = await settled(viewer().getContent());
+		expect(bytes.byteLength).toBeGreaterThan(0);
+		expect(viewer().getElements(LONG_DECK - 1)).not.toHaveLength(0);
 	} finally {
 		held.release();
 		await close();
@@ -158,9 +165,9 @@ it('leaves only the error when the load fails and nobody has touched the deck', 
 			held.fail();
 			await settlePresentationLoad();
 		});
-		expect(viewer.getSlideCount()).toBe(0);
-		expect(viewer.isDirty()).toBe(false);
-		expect(viewer.canUndo()).toBe(false);
+		expect(viewer().getSlideCount()).toBe(0);
+		expect(viewer().isDirty()).toBe(false);
+		expect(viewer().canUndo()).toBe(false);
 	} finally {
 		await close();
 	}

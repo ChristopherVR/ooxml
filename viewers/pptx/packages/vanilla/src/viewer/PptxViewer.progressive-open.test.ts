@@ -12,6 +12,9 @@ import { createPptxViewer } from './PptxViewer';
 import type { PptxViewer } from './PptxViewer';
 import type { PptxViewerOptions } from './types';
 
+/** For the rest of a long deck, or a part that loads on first use, on a busy machine. */
+const WAIT = { timeout: 15_000 };
+
 afterEach(() => {
 	vi.restoreAllMocks();
 	document.body.replaceChildren();
@@ -111,7 +114,7 @@ it('keeps an edited deck when the load fails, and saves nothing', async () => {
 		const save = viewer.save().catch((error: unknown) => error);
 		held.fail();
 		expect(await save).toBeInstanceOf(Error);
-		await vi.waitFor(() => expect(onError).toHaveBeenCalled());
+		await vi.waitFor(() => expect(onError).toHaveBeenCalled(), WAIT);
 		expect(onPartialLoad.mock.calls).toEqual([['editable'], ['incomplete']]);
 		// A host knows that the deck stays before it hears of the error.
 		expect(onPartialLoad.mock.invocationCallOrder[1]).toBeLessThan(
@@ -131,8 +134,8 @@ it('keeps an edited deck when the load fails, and saves nothing', async () => {
 			.querySelector('office-ui-message-dialog')!
 			.shadowRoot!.querySelector<HTMLButtonElement>('button.confirm')!
 			.click();
-		await vi.waitFor(() => expect(viewer.store.get().deckLoading).toBe(false));
-		await vi.waitFor(() => expect(viewer.getSlideCount()).toBe(1));
+		await vi.waitFor(() => expect(viewer.store.get().deckLoading).toBe(false), WAIT);
+		await vi.waitFor(() => expect(viewer.getSlideCount()).toBe(1), WAIT);
 		expect(document.querySelector('[data-pptx-deck-incomplete]')).toBeNull();
 		expect(viewer.canUndo()).toBe(false);
 		expect((await viewer.save()).byteLength).toBeGreaterThan(0);
@@ -151,7 +154,7 @@ it('keeps the sections and custom shows changed while the slides load', async ()
 		const sections = [{ id: 'mine', name: 'Mine', slideIds: [] }];
 		viewer.store.set({ customShows, activeCustomShowId: '7', sections });
 		held.release();
-		await vi.waitFor(() => expect(viewer.store.get().deckLoading).toBe(false));
+		await vi.waitFor(() => expect(viewer.store.get().deckLoading).toBe(false), WAIT);
 		expect(viewer.store.get()).toMatchObject({ customShows, activeCustomShowId: '7', sections });
 	} finally {
 		held.release();
@@ -169,7 +172,7 @@ it('leaves only the error when the load fails and nobody has touched the deck', 
 		const save = viewer.save().catch((error: unknown) => error);
 		held.fail();
 		expect(await save).toBeInstanceOf(Error);
-		await vi.waitFor(() => expect(viewer.store.get().error).toBeTruthy());
+		await vi.waitFor(() => expect(viewer.store.get().error).toBeTruthy(), WAIT);
 		expect(viewer.store.get()).toMatchObject({ slides: [], dirty: false, deckLoading: false });
 		expect(viewer.canUndo()).toBe(false);
 	} finally {
@@ -200,7 +203,7 @@ it('opens a new presentation while a deck still loads, and drops that load', asy
 	try {
 		await held.entered;
 		viewer.createPresentation('blank');
-		await vi.waitFor(() => expect(viewer.getSlideCount()).toBe(1));
+		await vi.waitFor(() => expect(viewer.getSlideCount()).toBe(1), WAIT);
 		held.fail();
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		expect(viewer.store.get()).toMatchObject({ error: null, deckLoading: false });

@@ -92,6 +92,7 @@ function viewerState(): ViewerState {
 		handoutMaster: undefined,
 		embeddedFonts: [],
 		isDirty: true,
+		progressiveDeckRef: { current: null },
 		inlineEditingElementIdRef: { current: null },
 		inlineEditingTextRef: { current: '' },
 		inlineEditingSnapshotRef: { current: undefined },

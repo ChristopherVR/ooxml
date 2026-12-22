@@ -30,7 +30,17 @@ async function openLongDeck() {
 		allowed: () => true,
 		isBusy: () => false,
 		isEdited: () => editor.dirty(),
-		copy: () => ({ slides: editor.slides(), settings: {} }),
+		copy: () => ({
+			slides: editor.slides(),
+			settings: {
+				sections: [...editor.sections()],
+				customShows: loader.customShows(),
+				presentationProperties: loader.presentationProperties(),
+				coreProperties: loader.coreProperties(),
+				appProperties: loader.appProperties(),
+				customProperties: loader.customProperties(),
+			},
+		}),
 		incomplete,
 		partialLoad,
 		opened: () => editor.setSlides(loader.slides(), loader.sections()),
@@ -58,6 +68,7 @@ it('keeps an edit and its undo state while the other slides arrive', async () =>
 		expect(editor.canRedo()).toBe(true);
 		expect(editor.canUndo()).toBe(false);
 		editor.redo();
+		const revision = editor.editRevision();
 		held.release();
 		await loaded;
 		expect(loader.deckLoading()).toBe(false);
@@ -66,7 +77,7 @@ it('keeps an edit and its undo state while the other slides arrive', async () =>
 		// The deck as loaded, which a read-only viewer shows, is whole too.
 		expect(slideTitles(loader.slides())).not.toContain(null);
 		expect(editor.dirty()).toBe(true);
-		expect(editor.editRevision()).toBe(1);
+		expect(editor.editRevision()).toBe(revision);
 		editor.undo();
 		expect(slideTitles(editor.slides())).toEqual(
 			Array.from({ length: LONG_DECK }, (_, index) => `Slide ${index + 1}`),
