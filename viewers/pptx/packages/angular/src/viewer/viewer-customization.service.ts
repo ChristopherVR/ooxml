@@ -121,6 +121,14 @@ export class ViewerCustomizationService {
 		});
 	}
 
+	/** Leave out the commands that need a whole deck while one still parses. */
+	bindDeckLoading(source: () => boolean): EffectRef {
+		return effect(() => {
+			const loading = source();
+			untracked(() => this.controller.setDeckLoading(loading));
+		});
+	}
+
 	/** The legacy `hiddenActions` list unioned with the customisation. */
 	effectiveHiddenActions(legacy: readonly ToolbarActionId[]): ToolbarActionId[] {
 		return resolveEffectiveHiddenActions(this.resolved(), legacy) ?? [];

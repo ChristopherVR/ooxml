@@ -55,6 +55,7 @@ import {
 	resolveAutosaveActivation,
 	resolveAutosaveIntervalMs,
 	resolveAuthoredSlideRange,
+	isPendingSlide,
 	resolveInitialSlideIndex,
 	resolveThemeCatalogEntry,
 	resolveViewerRootOptions,
@@ -2748,12 +2749,77 @@ export class PowerPointViewerComponent
 		);
 	}
 
+	/** The `loader.slides()` the editor already holds. */
+	private editorSeed: readonly PptxSlide[] | undefined;
+
+	/** Give the editor the deck the loader holds, at the first slide to show. */
+	private seedEditor(): void {
+		const slides = this.loader.slides();
+		this.editorSeed = slides;
+		this.editor.setSlides(slides, this.loader.sections());
+		// Host `initialSlide`, clamped by the shared helper every binding uses.
+		this.activeSlideIndex.set(resolveInitialSlideIndex(this.initialSlide(), slides.length));
+		// A newly opened document is protected again even if the previous
+		// one was unlocked via "Enable Editing" this session.
+		this.protectedViewDismissed.set(false);
+		// The read-only banner and compatibility toasts are per-document
+		// diagnostics; a newly opened deck starts with neither dismissed.
+		this.loadNotices.resetForLoad();
+		this.adoptDeckSettings();
+		// A load that lands mid-session must not clobber remotely synced
+		// slides: when the shared doc already holds the room's content, a
+		// late joiner's bootstrap deck (parsed slower than the doc sync)
+		// would silently overwrite it here and, with the doc unchanged,
+		// never see it re-applied. Re-adopt the doc's slides synchronously
+		// so the broadcast effect below (which only runs after this effect
+		// completes) sees the adopted deck, never the placeholder, and its
+		// write dedupes against the adopted baseline.
+		// ...but only for the deck the HOST supplied. A file opened from
+		// File > Open (which sets `contentOverride`) is what the user asked
+		// for, and used to be discarded the instant it finished parsing.
+		this.collab.adoptDocSlidesAfterLoad(
+			this.fileIO.contentOverride() === null ? 'bootstrap' : 'user',
+		);
+	}
+
+	/** What the deck itself says about guides, its custom show and recent colours. */
+	private adoptDeckSettings(): void {
+		// Seed the grid/snap/guides toggles from THIS deck's own
+		// `ppt/viewProps.xml`, falling back to whatever the toggles already
+		// read (a deck that says nothing about a field keeps the prior one).
+		// gridSpacing has no toggle here; it is read straight off
+		// `loader.viewProperties()` where it is displayed, so it needs no seed.
+		const seededPrefs = viewerPreferencesFromViewProperties(
+			{ viewProperties: this.loader.viewProperties() },
+			{
+				autoSave: false,
+				spellCheck: false,
+				showGrid: false,
+				showRulers: false,
+				reducedMotion: false,
+				snapToGrid: this.snapToGrid(),
+				showGuides: this.showGuides(),
+				snapToObjects: this.snapToShape(),
+			},
+		);
+		this.snapToGrid.set(seededPrefs.snapToGrid);
+		this.showGuides.set(seededPrefs.showGuides ?? this.showGuides());
+		this.snapToShape.set(seededPrefs.snapToObjects ?? this.snapToShape());
+		// Adopt `p:showPr/p:custShow/@id`: a deck authored to open into a
+		// named custom show must actually play it. A manual pick made later
+		// overwrites this and wins until the next deck loads.
+		this.customShowsCtl.seedFromDeck();
+		// Seed the "Recent colours" row from the deck's own `p:clrMru`.
+		this.recentColors.seed(this.loader.parsedData());
+	}
+
 	constructor() {
 		super();
 		// Follow the host's customization, allowExternalContent and googleFonts inputs.
 		this.customizationService.bindInput(this.customization);
 		this.customizationService.bindAllowExternalContent(this.allowExternalContent);
 		this.customizationService.bindGoogleFonts(this.googleFonts);
+		this.customizationService.bindDeckLoading(this.loader.deckLoading);
 
 		// Surface the encrypted-file notice dialog alongside the inline fallback.
 		effect(() => {
@@ -2797,7 +2863,9 @@ export class PowerPointViewerComponent
 		// Give the macro host the loaded document.
 		effect(() => {
 			const handler =
-				this.loader.loading() || this.loader.error() ? null : this.loader.getHandler();
+				this.loader.loading() || this.loader.deckLoading() || this.loader.error()
+					? null
+					: this.loader.getHandler();
 			this.vbaSession()?.document(handler);
 		});
 
@@ -3042,57 +3110,29 @@ export class PowerPointViewerComponent
 		effect(() => {
 			const slides = this.loader.slides();
 			untracked(() => {
-				this.editor.setSlides(slides, this.loader.sections());
-				// Host `initialSlide`, clamped by the shared helper every binding uses.
-				this.activeSlideIndex.set(resolveInitialSlideIndex(this.initialSlide(), slides.length));
-				// A newly opened document is protected again even if the previous
-				// one was unlocked via "Enable Editing" this session.
-				this.protectedViewDismissed.set(false);
-				// The read-only banner and compatibility toasts are per-document
-				// diagnostics; a newly opened deck starts with neither dismissed.
-				this.loadNotices.resetForLoad();
-				// Seed the grid/snap/guides toggles from THIS deck's own
-				// `ppt/viewProps.xml`, falling back to whatever the toggles already
-				// read (a deck that says nothing about a field keeps the prior one).
-				// gridSpacing has no toggle here; it is read straight off
-				// `loader.viewProperties()` where it is displayed, so it needs no seed.
-				const seededPrefs = viewerPreferencesFromViewProperties(
-					{ viewProperties: this.loader.viewProperties() },
-					{
-						autoSave: false,
-						spellCheck: false,
-						showGrid: false,
-						showRulers: false,
-						reducedMotion: false,
-						snapToGrid: this.snapToGrid(),
-						showGuides: this.showGuides(),
-						snapToObjects: this.snapToShape(),
-					},
-				);
-				this.snapToGrid.set(seededPrefs.snapToGrid);
-				this.showGuides.set(seededPrefs.showGuides ?? this.showGuides());
-				this.snapToShape.set(seededPrefs.snapToObjects ?? this.snapToShape());
-				// Adopt `p:showPr/p:custShow/@id`: a deck authored to open into a
-				// named custom show must actually play it. A manual pick made later
-				// overwrites this and wins until the next deck loads.
-				this.customShowsCtl.seedFromDeck();
-				// Seed the "Recent colours" row from the deck's own `p:clrMru`.
-				this.recentColors.seed(this.loader.parsedData());
-				// A load that lands mid-session must not clobber remotely synced
-				// slides: when the shared doc already holds the room's content, a
-				// late joiner's bootstrap deck (parsed slower than the doc sync)
-				// would silently overwrite it here and, with the doc unchanged,
-				// never see it re-applied. Re-adopt the doc's slides synchronously
-				// so the broadcast effect below (which only runs after this effect
-				// completes) sees the adopted deck, never the placeholder, and its
-				// write dedupes against the adopted baseline.
-				// ...but only for the deck the HOST supplied. A file opened from
-				// File > Open (which sets `contentOverride`) is what the user asked
-				// for, and used to be discarded the instant it finished parsing.
-				this.collab.adoptDocSlidesAfterLoad(
-					this.fileIO.contentOverride() === null ? 'bootstrap' : 'user',
-				);
+				// A deck that opened early, and the slides that arrive after it, came in directly.
+				if (slides !== this.editorSeed) {
+					this.seedEditor();
+				}
 			});
+		});
+		this.loader.bindEarlyOpen({
+			allowed: () => !this.collaboration() && !this.collab.active(),
+			isBusy: () =>
+				(this.editorCanvas()?.hasActivePointerInteraction() ?? false) ||
+				this.editor.deckStyleHeld(),
+			opened: () => this.seedEditor(),
+			abandoned: () => {
+				this.editorSeed = this.loader.slides();
+				this.editor.setSlides([]);
+			},
+			absorb: (rewrite, assets, whole) => {
+				this.editorSeed = this.loader.slides();
+				this.editor.absorbArrival(rewrite, assets, whole);
+				if (whole) {
+					this.adoptDeckSettings();
+				}
+			},
 		});
 
 		// Write the grid/snap/guides toggles back into `ppt/viewProps.xml` so a
@@ -3206,7 +3246,8 @@ export class PowerPointViewerComponent
 			error: (message) => this.error.emit(message),
 		});
 		effect(() => {
-			const loading = this.loader.loading();
+			// A deck that opened early is announced when all of it has loaded.
+			const loading = this.loader.loading() || this.loader.deckLoading();
 			const error = this.loader.error();
 			untracked(() =>
 				notifyLoad({
@@ -3259,7 +3300,10 @@ export class PowerPointViewerComponent
 		// tracking those would re-run this effect mid-connect (e.g. when a guest's
 		// placeholder deck loads) and double-join the Yjs room.
 		effect(() => {
-			const config = resolveCollaborationConfig(this.collaboration());
+			// A room never sees part of a deck.
+			const config = this.loader.deckLoading()
+				? undefined
+				: resolveCollaborationConfig(this.collaboration());
 			untracked(() => this.session.syncHostConfig(config));
 		});
 
@@ -3718,7 +3762,7 @@ export class PowerPointViewerComponent
 			filePath: () => this.filePath(),
 			fileName: () => this.fileName(),
 			storage: () => this.storage(),
-			loading: () => this.loader.loading(),
+			loading: () => this.loader.loading() || this.loader.deckLoading(),
 			error: () => this.loader.error(),
 			slideCount: () => this.displaySlidesMut().length,
 			autosaveAllowed: () => this.autosaveInput() !== false,
@@ -3731,7 +3775,7 @@ export class PowerPointViewerComponent
 		// file-path key, dirty flag) and a deck serialiser. It writes a recovery
 		// snapshot to the shared IndexedDB store every N seconds while dirty.
 		this.autosave.bind({
-			enabled: () => this.autosaveActivation().active,
+			enabled: () => this.autosaveActivation().active && !this.loader.deckLoading(),
 			disabledReason: () => this.autosaveActivation().reason,
 			filePath: () => this.filePath(),
 			storage: () => this.storage(),
@@ -4518,7 +4562,10 @@ export class PowerPointViewerComponent
 				canEdit: this.canEdit(),
 				mode: this.getMode(),
 				hasActiveSlide:
-					!this.loader.loading() && !this.loader.error() && Boolean(this.activeSlide()),
+					!this.loader.loading() &&
+					!this.loader.error() &&
+					Boolean(this.activeSlide()) &&
+					!isPendingSlide(this.activeSlide()),
 				editTemplateMode: this.editor.editTemplateMode(),
 			},
 			this.editor,

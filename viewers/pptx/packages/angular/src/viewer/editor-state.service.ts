@@ -13,7 +13,8 @@
  * `@Component({ providers: [EditorStateService] })`.
  */
 
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal, untracked } from '@angular/core';
+import type { WritableSignal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
 	insertSlidePaste,
@@ -25,6 +26,7 @@ import {
 	copyElementsToSystemClipboard,
 	createEditorHistoryController,
 	groupSlidesBySection,
+	pendingSlidesIntact,
 	placeInsertedLayout,
 	isTemplateElement,
 	isTemplateElementId,
@@ -39,6 +41,8 @@ import {
 import type {
 	CollaborationHistory,
 	PasteSpecialFormat,
+	ProgressiveAssets,
+	ProgressiveRewrite,
 	SlideMasterHistoryStep,
 	SlideTemplateId,
 	SlidePasteRequest,
@@ -165,8 +169,20 @@ export class EditorStateService {
 			: fallback;
 	}
 
+	/** Every write obeys the rules of a deck that opened before all of it had parsed. */
+	private deckSlides(): WritableSignal<readonly PptxSlide[]> {
+		const slides = signal<readonly PptxSlide[]>([]);
+		const install = slides.set;
+		slides.set = (next) => {
+			const current = untracked(slides);
+			install(this.loader?.acceptSlides?.(current, next) ?? next);
+		};
+		slides.update = (change) => slides.set(change(untracked(slides)));
+		return slides;
+	}
+
 	/** The editable slide deck (a clone of the loaded presentation). */
-	readonly slides = signal<readonly PptxSlide[]>([]);
+	readonly slides = this.deckSlides();
 	readonly sections = signal<readonly PptxSection[]>([]);
 	readonly headerFooter = signal<PptxHeaderFooter>({});
 	readonly sectionGroups = computed(() => groupSlidesBySection(this.sections(), this.slides()));
@@ -230,6 +246,35 @@ export class EditorStateService {
 		this.dirty.set(false);
 	}
 
+	/**
+	 * Slides of a deck that opened early arrived: bring the edited slides and every undo and redo
+	 * state up to date. No undo step, and the dirty flag keeps what the user made of it. With
+	 * `whole` the load has finished, and the deck-wide parts it delivered come too.
+	 */
+	absorbArrival(rewrite: ProgressiveRewrite, assets: ProgressiveAssets, whole: boolean): void {
+		const copies = cloneTemplateElementsBySlideId(assets.templates);
+		const parts =
+			whole && this.loader
+				? {
+						sections: this.loader.sections(),
+						headerFooter: this.loader.headerFooter() ?? {},
+						...recordLoaderTheme(this.loader),
+					}
+				: undefined;
+		this.history.rewrite((snapshot) => ({
+			...snapshot,
+			...structuredClone(parts),
+			slides: rewrite(snapshot.slides, true),
+			templateElementsBySlideId: { ...snapshot.templateElementsBySlideId, ...copies },
+		}));
+		this.slides.set(rewrite(this.slides()));
+		this.templateElementsBySlideId.update((templates) => ({ ...templates, ...assets.templates }));
+		if (parts) {
+			this.sections.set(structuredClone(parts.sections));
+			this.headerFooter.set(structuredClone(parts.headerFooter));
+		}
+	}
+
 	/** Current editable (template-free) slides as a fresh (cloned) array. */
 	snapshot(): readonly PptxSlide[] {
 		return this.slides().map(cloneSlide);
@@ -244,6 +289,11 @@ export class EditorStateService {
 		newSlides: readonly PptxSlide[],
 		label = this.t('pptx.undoAction.replace'),
 	): void {
+		if (!pendingSlidesIntact(newSlides)) {
+			// It reached a slide that has not parsed yet: refused, with a notice, and no step.
+			this.slides.set(newSlides);
+			return;
+		}
 		this.history.record(this.captureSnapshot(), label);
 		this.slides.set(newSlides.map(cloneSlide));
 		this.dirty.set(true);

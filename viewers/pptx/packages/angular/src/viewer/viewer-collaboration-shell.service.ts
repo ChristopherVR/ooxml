@@ -174,7 +174,7 @@ export class ViewerCollaborationShellService {
 	}
 
 	/** Save the live model even while readiness or a viewer role blocks editing. */
-	getContent(): Promise<Uint8Array> {
+	async getContent(): Promise<Uint8Array> {
 		return this.loader.saveSlides(
 			buildSaveSlides(this.editor.slides(), this.editor.templateElementsBySlideId()),
 			'pptx',

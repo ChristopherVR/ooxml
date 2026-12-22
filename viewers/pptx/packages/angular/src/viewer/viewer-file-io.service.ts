@@ -164,6 +164,7 @@ export class ViewerFileIOService {
 	private readonly saveRevision = createSaveRevisionController({
 		getSources: () => this.host?.changeSources?.() ?? [],
 		serialize: () => this.serialize(),
+		ready: () => this.loader.whenDeckLoaded?.(),
 		markClean: () => this.host?.markSaved?.(),
 		discardRecovery: () => this.host?.discardRecovery?.(),
 	});
@@ -183,9 +184,18 @@ export class ViewerFileIOService {
 		return this.saveRevision.acknowledge(revision);
 	}
 
+	/** Never part of a deck: wait for the rest of one that opened early. */
+	private async wholeDeck(): Promise<void> {
+		const waiting = this.loader.whenDeckLoaded?.();
+		if (waiting) {
+			await waiting;
+		}
+	}
+
 	/** Serialize the deck without notifying the host. */
 	private async serialize(): Promise<Uint8Array> {
 		const host = this.requireHost();
+		await this.wholeDeck();
 		const intent = host.saveIntent();
 		const data = host.canEdit()
 			? await this.loader.saveSlides(
@@ -255,6 +265,8 @@ export class ViewerFileIOService {
 
 	private async writeSave(format: PptxSaveFormat, reason: DocumentSaveReason): Promise<void> {
 		const host = this.requireHost();
+		// Slides that arrive while the save waits are no later edit.
+		await this.wholeDeck();
 		const revision = savedPresentationRevision(host.changeSources?.() ?? []);
 		const sourceName = host.fileName?.();
 		const storage = host.storage?.();

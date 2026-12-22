@@ -236,6 +236,7 @@ export class PresentationShowNavigator {
 				resolveShowForward({
 					currentIndex: current,
 					currentSlide: slides[current],
+					slides,
 					showOrder: resolveShowSlideIndexes(slides, activeShow, authoredRange),
 					endOfShow: this.endOfShow(),
 					loop: this.deps.loopContinuously?.() === true,

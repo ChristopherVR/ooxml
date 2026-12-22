@@ -18,11 +18,13 @@ interface ImagePasteHost {
 /** Bind the shared native-paste controller to Angular's current canvas lifecycle. */
 export function setupViewerImagePaste(
 	host: ImagePasteHost,
-	loader: Pick<LoadContentService, 'slides' | 'loading' | 'error' | 'canvasSize'>,
+	loader: Pick<LoadContentService, 'deckLoad' | 'loading' | 'error' | 'canvasSize'>,
 	editor: Pick<EditorStateService, 'addElement'>,
 ): void {
 	// Element edits replace the editable slide, but must not cancel an image
-	// decode. The loaded array changes only when a document is loaded/setData.
+	// decode, nor must slides that arrive while a long deck still parses. `deckLoad` changes only
+	// when another document replaces this one.
+	const documentOf = computed(() => ({ load: loader.deckLoad() }));
 	const slideId = computed(() => host.activeSlide()?.id);
 	const canvasWidth = computed(() => loader.canvasSize().width);
 	const canvasHeight = computed(() => loader.canvasSize().height);
@@ -35,7 +37,7 @@ export function setupViewerImagePaste(
 	effect(() => {
 		const main = host.mainElement();
 		const root = host.rootElement();
-		const documentId = loader.slides();
+		const documentId = documentOf();
 		const activeSlideId = slideId();
 		const width = canvasWidth();
 		const height = canvasHeight();
@@ -57,7 +59,7 @@ export function setupViewerImagePaste(
 			activeSlideId &&
 			host.rootElement() === root &&
 			host.mainElement() === main &&
-			loader.slides() === documentId &&
+			documentOf() === documentId &&
 			slideId() === activeSlideId &&
 			canvasWidth() === width &&
 			canvasHeight() === height

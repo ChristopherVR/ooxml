@@ -4,6 +4,7 @@ import {
 	DEFAULT_CANVAS_HEIGHT,
 	DEFAULT_CANVAS_WIDTH,
 	applyImagePathPatches,
+	buildSaveSlides,
 	buildDeckSaveOptions,
 	collectImagePaths,
 	createPresentationLoadResources,
@@ -33,6 +34,10 @@ import type {
 	GoogleFontsOption,
 	PendingInlineTextEdit,
 	PptxLoadLimits,
+	ProgressiveAssets,
+	ProgressiveDeckController,
+	ProgressiveOpening,
+	ProgressiveRewrite,
 	SlideSizeEmu,
 } from 'ooxml-ui/pptx';
 import type {
@@ -73,6 +78,20 @@ export interface ExternalContentConsent {
 }
 
 const NO_EXTERNAL_CONTENT_CONSENT: ExternalContentConsent = { enabled: false, closed: false };
+
+/** What the viewer around the loader lends it so a long deck can open early. */
+export interface EarlyOpenHost {
+	/** Asked once per load; a collaboration room must never see part of a deck. */
+	allowed(): boolean;
+	/** A gesture or a gallery preview is running: nothing is installed under it. */
+	isBusy(): boolean;
+	/** The loader holds the opening deck: seed the editor from it now. */
+	opened(): void;
+	/** The open deck will never be whole: empty the editor. */
+	abandoned(): void;
+	/** Bring the edited deck and its undo states up to date; `whole` once the load finished. */
+	absorb(rewrite: ProgressiveRewrite, assets: ProgressiveAssets, whole: boolean): void;
+}
 
 /**
  * `LoadContentService`: Angular port of the React `useLoadContent` hook and
@@ -151,6 +170,21 @@ export class LoadContentService {
 		this.isSharedSession = reader;
 	}
 	private isSharedSession: () => boolean = () => false;
+	/**
+	 * Lets a long deck open for editing while the rest of it parses (`progressive-open-session` in
+	 * `ooxml-ui/pptx`). Unbound, every deck opens whole.
+	 */
+	bindEarlyOpen(host: EarlyOpenHost): void {
+		this.earlyOpen = host;
+	}
+	private earlyOpen?: EarlyOpenHost;
+	/** The rules of the deck on screen, when it opened before all of it had parsed. */
+	private progressive: ProgressiveDeckController | null = null;
+	/**
+	 * The editor is open while the rest of a long deck still parses: `loading` is false by then
+	 * and there is no handler yet.
+	 */
+	readonly deckLoading = signal(false);
 	/** Viewer-scoped current list session. Saving never commits or blurs it. */
 	bindPendingInlineEdit(reader: () => PendingInlineTextEdit | undefined): void {
 		this.pendingInlineEditReader = reader;
@@ -339,10 +373,70 @@ export class LoadContentService {
 	constructor() {
 		inject(DestroyRef).onDestroy(() => {
 			this.renderToken++;
+			this.progressive?.fail();
 			this.revokeBlobUrls(this.activeBlobUrls);
 			this.revokeBlobUrls(Array.from(this.mediaDataUrls().values()));
 			this.disposeHandler();
 		});
+	}
+
+	/** The slides to install when an edit asks for `next` (`ProgressiveDeckController`). */
+	acceptSlides(current: readonly PptxSlide[], next: readonly PptxSlide[]): readonly PptxSlide[] {
+		return this.progressive?.acceptSlides(current as PptxSlide[], next as PptxSlide[]) ?? next;
+	}
+
+	/**
+	 * What a save waits for, before it reads the slides to write: the rest of a deck that opened
+	 * early, `undefined` when nothing is missing. Rejects when that load fails.
+	 */
+	whenDeckLoaded(): Promise<void> | undefined {
+		const deck = this.progressive;
+		return !deck || deck.getSnapshot().complete ? undefined : deck.whenComplete(() => undefined);
+	}
+
+	/** Another document replaces the one that opened early, or its load failed. */
+	private dropProgressive(): void {
+		const deck = this.progressive;
+		this.progressive = null;
+		if (deck && !deck.getSnapshot().complete) {
+			deck.fail();
+			this.slides.set([]);
+			this.earlyOpen?.abandoned();
+		}
+		this.deckLoading.set(false);
+	}
+
+	/** Free the deck that was open; `next` are the URLs of the one that replaces it. */
+	private releasePrevious(next: string[]): void {
+		this.disposeHandler();
+		this.revokeBlobUrls(Array.from(this.mediaDataUrls().values()));
+		this.revokeBlobUrls(this.activeBlobUrls);
+		this.activeBlobUrls = next;
+	}
+
+	private openEarly(opening: ProgressiveOpening, blobUrls: string[]): void {
+		this.releasePrevious(blobUrls);
+		this.mediaDataUrls.set(new Map(opening.mediaUrls));
+		const { width, height, theme } = opening;
+		const slides = buildSaveSlides(opening.slides, opening.templates);
+		this.installDeck({ slides, width, height, theme }, undefined);
+		this.externalContentConsent.set(NO_EXTERNAL_CONTENT_CONSENT);
+		this.markDeckLoad();
+		this.progressive = opening.controller;
+		this.deckLoading.set(true);
+		this.earlyOpen?.opened();
+		this.loading.set(false);
+	}
+
+	/** Slides arrived: the deck as loaded gets them here, the edited one through the host. */
+	private absorb(rewrite: ProgressiveRewrite, assets: ProgressiveAssets, whole = false): void {
+		if (assets.mediaUrls.size > 0) {
+			this.mediaDataUrls.update((urls) => new Map([...urls, ...assets.mediaUrls]));
+		}
+		const slides = buildSaveSlides(rewrite(this.slides()), assets.templates);
+		this.slides.set(slides);
+		this.parsedData.update((data) => data && { ...data, slides });
+		this.earlyOpen?.absorb(rewrite, assets, whole);
 	}
 
 	/**
@@ -352,6 +446,10 @@ export class LoadContentService {
 	 * the bytes are an encrypted OLE2 container rather than a plain ZIP.
 	 */
 	async getContent(password?: DeckSaveIntent | string | null): Promise<Uint8Array> {
+		const waiting = this.whenDeckLoaded();
+		if (waiting) {
+			await waiting;
+		}
 		return this.saveSlides(this.slides(), undefined, undefined, password);
 	}
 
@@ -450,6 +548,76 @@ export class LoadContentService {
 		);
 	}
 
+	/** Everything of a deck but its media URLs. */
+	private installDeck(parsed: PptxData, nextTableStyleMap: ParsedTableStyleMap | undefined): void {
+		this.slides.set(parsed.slides);
+		this.parsedData.set({ ...parsed, tableStyleMap: nextTableStyleMap });
+		// `p:sldSz` in its authored EMU, which is the size a save round-trips.
+		// The px canvas is derived from it where the deck reported one, so the
+		// two agree and `resolveSlideSizeSelection` keeps the EMU (and with it
+		// the preset identity) rather than re-deriving it from integer pixels.
+		const slideSizeEmu: SlideSizeEmu | undefined =
+			typeof parsed.widthEmu === 'number' &&
+			typeof parsed.heightEmu === 'number' &&
+			parsed.widthEmu > 0 &&
+			parsed.heightEmu > 0
+				? {
+						widthEmu: parsed.widthEmu,
+						heightEmu: parsed.heightEmu,
+						type: parsed.slideSizeType ?? '',
+					}
+				: undefined;
+		this.slideSizeEmu.set(slideSizeEmu);
+		this.canvasSize.set(
+			slideSizeEmu
+				? slideSizeToCanvasPx(slideSizeEmu)
+				: {
+						width: parsed.width ?? DEFAULT_CANVAS_WIDTH,
+						height: parsed.height ?? DEFAULT_CANVAS_HEIGHT,
+					},
+		);
+		this.customShows.set(parsed.customShows ?? []);
+		this.theme.set(parsed.theme);
+		this.themeColorMap.set(parsed.themeColorMap);
+		this.tableStyleMap.set(nextTableStyleMap);
+		this.tableStylesDefaultId.set(parsed.tableStylesDefaultId);
+		this.tableStylesToDelete.set([]);
+		this.slideMasters.set(parsed.slideMasters ?? []);
+		this.notesMaster.set(parsed.notesMaster);
+		this.handoutMaster.set(parsed.handoutMaster);
+		this.sections.set(parsed.sections ?? []);
+		this.presentationProperties.set(parsed.presentationProperties ?? {});
+		this.viewProperties.set(parsed.viewProperties);
+		this.hasMacros.set(parsed.hasMacros ?? false);
+		this.embeddedFonts.set(parsed.embeddedFonts ?? []);
+		// Re-seed the Fonts toggle for THIS deck: it has to start in the
+		// position that describes what save would do right now (ON when the
+		// deck carries embedded fonts, because core re-embeds them), and the
+		// previous deck's answer says nothing about this one.
+		this.embedFonts.set(this.fontEmbedding().initialEnabled);
+		this.coreProperties.set(parsed.coreProperties);
+		this.appProperties.set(parsed.appProperties);
+		this.themeOptions.set(parsed.themeOptions ?? []);
+		this.notesCanvasSize.set(
+			typeof parsed.notesWidthEmu === 'number' &&
+				typeof parsed.notesHeightEmu === 'number' &&
+				parsed.notesWidthEmu > 0 &&
+				parsed.notesHeightEmu > 0
+				? {
+						// EMU → px (EMU_PER_PIXEL = 9525), same rounding as the React port.
+						width: Math.round(parsed.notesWidthEmu / 9525),
+						height: Math.round(parsed.notesHeightEmu / 9525),
+					}
+				: undefined,
+		);
+		this.customProperties.set(parsed.customProperties ?? []);
+		this.tagCollections.set(parsed.tags ?? []);
+		this.modernCommentAuthors.set(parsed.modernCommentAuthors ?? []);
+		this.headerFooter.set(parsed.headerFooter);
+		this.firstSlideNumber.set(parsed.firstSlideNumber);
+		this.signatureSummary.set(parsed.signatures);
+	}
+
 	/** Parse the supplied `.pptx` bytes into the reactive signals. */
 	async load(
 		raw: Uint8Array | ArrayBuffer | null | undefined,
@@ -459,15 +627,24 @@ export class LoadContentService {
 			return;
 		}
 		const token = ++this.renderToken;
+		this.dropProgressive();
+		const { earlyOpen } = this;
 		const newHandler = new PptxHandler();
 		const resources = createPresentationLoadResources(newHandler);
+		const loadBlobUrls = resources.blobUrls;
 		const preview =
 			previewOptions &&
 			createProgressiveSlidePreview({
 				...previewOptions,
 				isCurrent: () => token === this.renderToken,
+				editor: earlyOpen && {
+					blobUrls: loadBlobUrls,
+					allowed: () => untracked(() => earlyOpen.allowed()),
+					isBusy: () => untracked(() => earlyOpen.isBusy()),
+					open: (opening) => this.openEarly(opening, loadBlobUrls),
+					fill: (rewrite, assets) => this.absorb(rewrite, assets),
+				},
 			});
-		const loadBlobUrls = resources.blobUrls;
 
 		try {
 			this.loading.set(true);
@@ -488,7 +665,6 @@ export class LoadContentService {
 				);
 			}
 
-			const previousHandler = this.handler;
 			// The host `limits` input, read UNTRACKED: this runs synchronously inside
 			// the viewer's load effect, before the first await, so a tracked read here
 			// would re-parse the deck (and drop unsaved edits) whenever it changed.
@@ -542,6 +718,7 @@ export class LoadContentService {
 				allowExternalImages: true,
 				limits,
 				onSlidesParsed: (deck) => startWebfonts([...deck.slides], [...deck.embeddedFonts]),
+				editableSlides: Boolean(earlyOpen),
 				...(preview && { onSlideLoaded: (progress) => preview.show(newHandler, progress) }),
 			});
 			if (token !== this.renderToken) {
@@ -552,12 +729,14 @@ export class LoadContentService {
 				startWebfonts(parsed.slides, parsed.embeddedFonts ?? []);
 			}
 
+			// The pictures and media of a deck that is already open came with each slide.
+			const loadedSlides = this.progressive ? [] : parsed.slides;
 			// ── Media, transition and animation sound URLs ──
-			const nextMediaUrls = await resolveMediaUrls(newHandler, parsed.slides, loadBlobUrls);
+			const nextMediaUrls = await resolveMediaUrls(newHandler, loadedSlides, loadBlobUrls);
 
 			// ── Resolve lazily-loaded picture Blob URLs ──
-			const { paths: imagePaths, refs: imageRefs } = collectImagePaths(parsed.slides);
-			let nextSlides = parsed.slides;
+			const { paths: imagePaths, refs: imageRefs } = collectImagePaths(loadedSlides);
+			let nextSlides = loadedSlides;
 			if (imagePaths.size > 0) {
 				const resolvedMap = new Map<string, string>();
 				await Promise.all(
@@ -573,7 +752,7 @@ export class LoadContentService {
 					}),
 				);
 
-				nextSlides = parsed.slides.map((s) => {
+				nextSlides = loadedSlides.map((s) => {
 					const newElements = applyImagePathPatches(s.elements, resolvedMap, imageRefs);
 					return newElements === s.elements ? s : { ...s, elements: newElements };
 				});
@@ -596,88 +775,34 @@ export class LoadContentService {
 
 			await webfonts;
 
+			const early = await preview?.settle(parsed.slides);
 			// Commit reactive state.
 			if (token !== this.renderToken) {
 				return;
 			}
-			previousHandler?.dispose();
-			this.revokeBlobUrls(Array.from(this.mediaDataUrls().values()));
-			this.revokeBlobUrls(this.activeBlobUrls);
-			this.activeBlobUrls = loadBlobUrls;
-			// Another presentation: the security bar asks again.
-			this.externalContentConsent.set(NO_EXTERNAL_CONTENT_CONSENT);
+			if (!early) {
+				this.releasePrevious(loadBlobUrls);
+				// Another presentation: the security bar asks again.
+				this.externalContentConsent.set(NO_EXTERNAL_CONTENT_CONSENT);
+				this.markDeckLoad();
+				this.mediaDataUrls.set(nextMediaUrls);
+			}
 			resources.commit();
 			this.handler = newHandler;
-			this.markDeckLoad();
-			this.slides.set(nextSlides);
-			this.parsedData.set({ ...parsed, slides: nextSlides, tableStyleMap: nextTableStyleMap });
-			this.mediaDataUrls.set(nextMediaUrls);
-			// `p:sldSz` in its authored EMU, which is the size a save round-trips.
-			// The px canvas is derived from it where the deck reported one, so the
-			// two agree and `resolveSlideSizeSelection` keeps the EMU (and with it
-			// the preset identity) rather than re-deriving it from integer pixels.
-			const slideSizeEmu: SlideSizeEmu | undefined =
-				typeof parsed.widthEmu === 'number' &&
-				typeof parsed.heightEmu === 'number' &&
-				parsed.widthEmu > 0 &&
-				parsed.heightEmu > 0
-					? {
-							widthEmu: parsed.widthEmu,
-							heightEmu: parsed.heightEmu,
-							type: parsed.slideSizeType ?? '',
-						}
-					: undefined;
-			this.slideSizeEmu.set(slideSizeEmu);
-			this.canvasSize.set(
-				slideSizeEmu
-					? slideSizeToCanvasPx(slideSizeEmu)
-					: {
-							width: parsed.width ?? DEFAULT_CANVAS_WIDTH,
-							height: parsed.height ?? DEFAULT_CANVAS_HEIGHT,
-						},
+			this.installDeck(
+				{ ...parsed, slides: early ? this.slides() : nextSlides },
+				nextTableStyleMap,
 			);
-			this.customShows.set(parsed.customShows ?? []);
-			this.theme.set(parsed.theme);
-			this.themeColorMap.set(parsed.themeColorMap);
-			this.tableStyleMap.set(nextTableStyleMap);
-			this.tableStylesDefaultId.set(parsed.tableStylesDefaultId);
-			this.tableStylesToDelete.set([]);
-			this.slideMasters.set(parsed.slideMasters ?? []);
-			this.notesMaster.set(parsed.notesMaster);
-			this.handoutMaster.set(parsed.handoutMaster);
-			this.sections.set(parsed.sections ?? []);
-			this.presentationProperties.set(parsed.presentationProperties ?? {});
-			this.viewProperties.set(parsed.viewProperties);
-			this.hasMacros.set(parsed.hasMacros ?? false);
-			this.embeddedFonts.set(parsed.embeddedFonts ?? []);
-			// Re-seed the Fonts toggle for THIS deck: it has to start in the
-			// position that describes what save would do right now (ON when the
-			// deck carries embedded fonts, because core re-embeds them), and the
-			// previous deck's answer says nothing about this one.
-			this.embedFonts.set(this.fontEmbedding().initialEnabled);
-			this.coreProperties.set(parsed.coreProperties);
-			this.appProperties.set(parsed.appProperties);
-			this.themeOptions.set(parsed.themeOptions ?? []);
-			this.notesCanvasSize.set(
-				typeof parsed.notesWidthEmu === 'number' &&
-					typeof parsed.notesHeightEmu === 'number' &&
-					parsed.notesWidthEmu > 0 &&
-					parsed.notesHeightEmu > 0
-					? {
-							// EMU → px (EMU_PER_PIXEL = 9525), same rounding as the React port.
-							width: Math.round(parsed.notesWidthEmu / 9525),
-							height: Math.round(parsed.notesHeightEmu / 9525),
-						}
-					: undefined,
-			);
-			this.customProperties.set(parsed.customProperties ?? []);
-			this.tagCollections.set(parsed.tags ?? []);
-			this.modernCommentAuthors.set(parsed.modernCommentAuthors ?? []);
-			this.headerFooter.set(parsed.headerFooter);
-			this.firstSlideNumber.set(parsed.firstSlideNumber);
-			this.signatureSummary.set(parsed.signatures);
+			if (early) {
+				// The view, selection and undo steps made meanwhile stay as they are.
+				this.absorb(early.rewrite, early.assets, true);
+				this.deckLoading.set(false);
+				early.controller.finish();
+			}
 		} catch (err) {
 			if (token === this.renderToken) {
+				// If it failed with the editor open, only the error is left, nothing half a deck.
+				this.dropProgressive();
 				if (err instanceof EncryptedFileError) {
 					this.isEncrypted.set(true);
 				} else {
