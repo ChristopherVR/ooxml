@@ -58,6 +58,26 @@ describe('notes page workflow', () => {
 	});
 });
 
+it('reports notes still being typed when the viewer takes the page away', async () => {
+	const commitNotes = vi.fn();
+	const workflow = createNotesPageWorkflow({
+		doc: document,
+		t: createTranslator(),
+		store: createStore(state()),
+		editor: { commitNotes } as unknown as EditorController,
+		root: () => document.body,
+		goToSlide: vi.fn(),
+	});
+	workflow.open();
+	const view = document.querySelector('pptx-ui-notes-page')!;
+	await view.updateComplete;
+	const editor = view.shadowRoot!.querySelector('.notes')!;
+	editor.innerHTML = '<div>Last words</div>';
+	editor.dispatchEvent(new Event('input', { bubbles: true }));
+	workflow.close();
+	expect(commitNotes).toHaveBeenCalledExactlyOnceWith('Last words', expect.anything(), 0);
+});
+
 describe('notes and handout master tabs', () => {
 	it('open on a default master without marking the deck as changed', () => {
 		const patch = toggleMasterView(state(), 'notes')!;

@@ -151,6 +151,38 @@ describe('pptx-ui-notes-page', () => {
 		expect(view.state!.slideIndex).toBe(1);
 	});
 
+	it('keeps keys pressed on its header, or with nothing focused, away from the slide behind', () => {
+		const { $, view } = mount();
+		const seen = vi.fn();
+		document.addEventListener('keydown', seen);
+		const press = (target: HTMLElement, key: string, init: KeyboardEventInit = {}) =>
+			target.dispatchEvent(
+				new KeyboardEvent('keydown', { key, bubbles: true, composed: true, ...init }),
+			);
+		for (const target of [$('[data-action="next"]'), document.body]) {
+			press(target, 'Delete');
+			press(target, 'z', { ctrlKey: true });
+		}
+		expect(seen).not.toHaveBeenCalled();
+		press(document.body, 'PageDown');
+		expect(view.state!.slideIndex).toBe(1);
+		press(document.body, 's', { ctrlKey: true });
+		expect(seen).toHaveBeenCalledOnce();
+		const field = document.body.appendChild(document.createElement('input'));
+		press(field, 'Delete');
+		view.remove();
+		press(document.body, 'Delete');
+		expect(seen).toHaveBeenCalledTimes(3);
+		document.removeEventListener('keydown', seen);
+	});
+
+	it('reports pending notes on request', () => {
+		const { type, view, changes } = mount();
+		type('Last words');
+		view.commitNotes();
+		expect(changes).toEqual([{ slideIndex: 0, notes: 'Last words' }]);
+	});
+
 	it('marks near-white runs on a white page without changing their colour', () => {
 		const slides = [
 			{

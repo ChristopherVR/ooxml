@@ -44,6 +44,8 @@ export function NotesPageView(props: NotesPageViewProps): React.ReactElement {
 		host.addEventListener('notes-page-select', select);
 		host.addEventListener('notes-page-close', close);
 		return () => {
+			// The element leaves the document only after this, too late to report the last words.
+			host.commitNotes?.();
 			host.removeEventListener('notes-page-change', change);
 			host.removeEventListener('notes-page-select', select);
 			host.removeEventListener('notes-page-close', close);

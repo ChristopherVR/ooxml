@@ -42,3 +42,36 @@ it('hands the deck to the shared notes page and routes its three events', () => 
 	container.remove();
 	globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 });
+
+it('reports notes still being typed when the viewer takes the page away', async () => {
+	globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+	const container = document.body.appendChild(document.createElement('div'));
+	const root = createRoot(container);
+	const onUpdateNotes = vi.fn();
+	const deck = {
+		slides: [{ id: 's1', rId: 'rId1', slideNumber: 1, elements: [] }],
+		slideIndex: 0,
+		canvasSize: { width: 960, height: 540 },
+		canEdit: true,
+	};
+	act(() =>
+		root.render(
+			<NotesPageView
+				state={deck}
+				onUpdateNotes={onUpdateNotes}
+				onSelectSlide={vi.fn()}
+				onClose={vi.fn()}
+			/>,
+		),
+	);
+	const view = container.querySelector('pptx-ui-notes-page')!;
+	await view.updateComplete;
+	const editor = view.shadowRoot!.querySelector('.notes')!;
+	editor.innerHTML = '<div>Last words</div>';
+	editor.dispatchEvent(new Event('input', { bubbles: true }));
+	act(() => root.render(null));
+	expect(onUpdateNotes).toHaveBeenCalledExactlyOnceWith('Last words', expect.anything(), 0);
+	act(() => root.unmount());
+	container.remove();
+	globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});

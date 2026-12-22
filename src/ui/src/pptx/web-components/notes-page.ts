@@ -48,8 +48,14 @@ export class PptxUiNotesPage extends OfficeElement {
 	#seeded: { index: number; id: string; notes: string } | undefined;
 	#painted: unknown[] = [];
 
+	constructor() {
+		super();
+		this.addEventListener('keydown', this.#keyDown);
+	}
+
 	override connectedCallback(): void {
 		super.connectedCallback();
+		this.ownerDocument.addEventListener('keydown', this.#strayKeyDown, true);
 		this.#unlisten = listenForOutlineViewDismiss(this.ownerDocument, () => this.#close());
 		const Observer = this.ownerDocument.defaultView?.ResizeObserver;
 		if (Observer) {
@@ -62,6 +68,7 @@ export class PptxUiNotesPage extends OfficeElement {
 
 	override disconnectedCallback(): void {
 		this.#commit();
+		this.ownerDocument.removeEventListener('keydown', this.#strayKeyDown, true);
 		this.#unlisten?.();
 		this.#observer?.disconnect();
 		this.#artwork?.dispose();
@@ -69,6 +76,11 @@ export class PptxUiNotesPage extends OfficeElement {
 		this.#painted = [];
 		this.#seeded = undefined;
 		super.disconnectedCallback();
+	}
+
+	/** Report notes still waiting for a pause in typing; a host that stops listening calls it first. */
+	commitNotes(): void {
+		this.#commit();
 	}
 
 	override render() {
@@ -111,7 +123,7 @@ export class PptxUiNotesPage extends OfficeElement {
 					${icon('m3 3 10 10M13 3 3 13')}
 				</button>
 			</header>
-			<div class="viewport" @keydown=${this.#keyDown}>
+			<div class="viewport">
 				<div class="sheet">
 					<div class="scaled">
 						<div class="page" aria-hidden="true" inert></div>
@@ -292,6 +304,12 @@ export class PptxUiNotesPage extends OfficeElement {
 			event.preventDefault();
 			this.#go(event.key === 'PageUp' ? -1 : 1);
 		}
+	};
+
+	/** With no focus anywhere (a header button was disabled, the page was clicked) keys are ours too. */
+	#strayKeyDown = (event: KeyboardEvent): void => {
+		const { body, documentElement } = this.ownerDocument;
+		if (event.target === body || event.target === documentElement) this.#keyDown(event);
 	};
 }
 

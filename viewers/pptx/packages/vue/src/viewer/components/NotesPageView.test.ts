@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import NotesPageView from './NotesPageView.vue';
 
@@ -22,4 +22,22 @@ it('hands the deck to the shared notes page and routes its three events', async 
 	expect(wrapper.emitted('select')).toStrictEqual([[1]]);
 	expect(wrapper.emitted('close')).toHaveLength(1);
 	wrapper.unmount();
+});
+
+it('reports notes still being typed when the viewer takes the page away', async () => {
+	const deck = {
+		slides: [{ id: 's1', rId: 'rId1', slideNumber: 1, elements: [] }],
+		slideIndex: 0,
+		canvasSize: { width: 960, height: 540 },
+		canEdit: true,
+	};
+	const onNotes = vi.fn();
+	const wrapper = mount(NotesPageView, { props: { deck, onNotes }, attachTo: document.body });
+	const view = wrapper.element as HTMLElementTagNameMap['pptx-ui-notes-page'];
+	await view.updateComplete;
+	const editor = view.shadowRoot!.querySelector('.notes')!;
+	editor.innerHTML = '<div>Last words</div>';
+	editor.dispatchEvent(new Event('input', { bubbles: true }));
+	wrapper.unmount();
+	expect(onNotes).toHaveBeenCalledExactlyOnceWith('Last words', expect.anything(), 0);
 });
