@@ -4,45 +4,85 @@
  * `equation-gallery-strings.ts`). Keys are the English text the editors
  * look up; each row is `[English, French, German, Spanish, Simplified Chinese]`.
  */
-type Row = readonly [string, string, string, string, string];
+type Row = readonly [string, string, string, string, string, string, string];
 
 const ROWS = [
-	['Tools', 'Outils', 'Tools', 'Herramientas', '工具'],
-	['Structures', 'Structures', 'Strukturen', 'Estructuras', '结构'],
-	['Ink Equation', 'Équation manuscrite', 'Freihandgleichung', 'Ecuación manuscrita', '墨迹公式'],
+	['Tools', 'Outils', 'Tools', 'Herramientas', '工具', 'ツール', '도구'],
+	['Structures', 'Structures', 'Strukturen', 'Estructuras', '结构', '構造', '구조'],
+	[
+		'Ink Equation',
+		'Équation manuscrite',
+		'Freihandgleichung',
+		'Ecuación manuscrita',
+		'墨迹公式',
+		'インク数式',
+		'잉크 수식',
+	],
 	[
 		'Ink Equation needs handwriting recognition, which this editor does not have.',
 		"L'équation manuscrite nécessite la reconnaissance de l'écriture, que cet éditeur ne propose pas.",
 		'Die Freihandgleichung erfordert eine Handschrifterkennung, die dieser Editor nicht hat.',
 		'La ecuación manuscrita requiere reconocimiento de escritura, que este editor no tiene.',
 		'墨迹公式需要手写识别，此编辑器不提供该功能。',
+		'インク数式には手書き認識が必要ですが、このエディターにはありません。',
+		'잉크 수식에는 필기 인식이 필요하지만 이 편집기에는 없습니다.',
 	],
-	['Convert', 'Convertir', 'Konvertieren', 'Convertir', '转换'],
+	['Convert', 'Convertir', 'Konvertieren', 'Convertir', '转换', '変換', '변환'],
 	[
 		'Current - Professional',
 		'Actuelle - Professionnel',
 		'Aktuell - Professionell',
 		'Actual - Profesional',
 		'当前 - 专业型',
+		'現在の数式 - 2 次元形式',
+		'현재 - 전문가용',
 	],
-	['Current - Linear', 'Actuelle - Linéaire', 'Aktuell - Linear', 'Actual - Lineal', '当前 - 线性'],
+	[
+		'Current - Linear',
+		'Actuelle - Linéaire',
+		'Aktuell - Linear',
+		'Actual - Lineal',
+		'当前 - 线性',
+		'現在の数式 - 行形式',
+		'현재 - 선형',
+	],
 	[
 		'All - Professional',
 		'Toutes - Professionnel',
 		'Alle - Professionell',
 		'Todas - Profesional',
 		'全部 - 专业型',
+		'すべて - 2 次元形式',
+		'모두 - 전문가용',
 	],
-	['All - Linear', 'Toutes - Linéaire', 'Alle - Linear', 'Todas - Lineal', '全部 - 线性'],
-	['Normal Text', 'Texte normal', 'Normaler Text', 'Texto normal', '普通文本'],
-	['Unicode', 'Unicode', 'Unicode', 'Unicode', 'Unicode'],
-	['LaTeX', 'LaTeX', 'LaTeX', 'LaTeX', 'LaTeX'],
+	[
+		'All - Linear',
+		'Toutes - Linéaire',
+		'Alle - Linear',
+		'Todas - Lineal',
+		'全部 - 线性',
+		'すべて - 行形式',
+		'모두 - 선형',
+	],
+	[
+		'Normal Text',
+		'Texte normal',
+		'Normaler Text',
+		'Texto normal',
+		'普通文本',
+		'標準テキスト',
+		'일반 텍스트',
+	],
+	['Unicode', 'Unicode', 'Unicode', 'Unicode', 'Unicode', 'Unicode', 'Unicode'],
+	['LaTeX', 'LaTeX', 'LaTeX', 'LaTeX', 'LaTeX', 'LaTeX', 'LaTeX'],
 	[
 		'Equation input format',
 		"Format d'entrée des équations",
 		'Eingabeformat für Formeln',
 		'Formato de entrada de ecuaciones',
 		'公式输入格式',
+		'数式の入力形式',
+		'수식 입력 형식',
 	],
 	[
 		'Insert New Equation',
@@ -50,14 +90,26 @@ const ROWS = [
 		'Neue Formel einfügen',
 		'Insertar nueva ecuación',
 		'插入新公式',
+		'新しい数式を挿入',
+		'새 수식 삽입',
 	],
-	['Equation editor', "Éditeur d'équations", 'Formeleditor', 'Editor de ecuaciones', '公式编辑器'],
+	[
+		'Equation editor',
+		"Éditeur d'équations",
+		'Formeleditor',
+		'Editor de ecuaciones',
+		'公式编辑器',
+		'数式エディター',
+		'수식 편집기',
+	],
 	[
 		'Type equation here.',
 		'Tapez une équation ici.',
 		'Geben Sie hier eine Formel ein.',
 		'Escriba aquí una ecuación.',
 		'在此处键入公式。',
+		'ここに数式を入力します。',
+		'여기에 수식을 입력하세요.',
 	],
 	[
 		'Symbol category',
@@ -65,6 +117,8 @@ const ROWS = [
 		'Symbolkategorie',
 		'Categoría de símbolos',
 		'符号类别',
+		'記号のカテゴリ',
+		'기호 범주',
 	],
 	[
 		'This equation has content its linear text cannot hold, so it is kept as it is.',
@@ -72,6 +126,8 @@ const ROWS = [
 		'Diese Formel enthält Inhalte, die ihr linearer Text nicht darstellen kann; sie bleibt unverändert.',
 		'Esta ecuación tiene contenido que su texto lineal no puede representar, por lo que se conserva tal cual.',
 		'此公式包含其线性文本无法表示的内容，因此保持原样。',
+		'この数式には行形式のテキストで保持できない内容があるため、そのまま維持されます。',
+		'이 수식에는 선형 텍스트에 담을 수 없는 내용이 있으므로 그대로 유지됩니다.',
 	],
 	[
 		'This equation has tracked changes its linear text cannot hold, so it is kept as it is. Accept or reject them to edit it.',
@@ -79,6 +135,8 @@ const ROWS = [
 		'Diese Formel enthält nachverfolgte Änderungen, die ihr linearer Text nicht darstellen kann; sie bleibt unverändert. Nehmen Sie sie an oder lehnen Sie sie ab, um die Formel zu bearbeiten.',
 		'Esta ecuación tiene cambios con seguimiento que su texto lineal no puede representar, por lo que se conserva tal cual. Acéptelos o rechácelos para editarla.',
 		'此公式包含其线性文本无法表示的修订，因此保持原样。接受或拒绝这些修订后即可编辑。',
+		'この数式には行形式のテキストで保持できない変更履歴があるため、そのまま維持されます。編集するには、承諾するか元に戻してください。',
+		'이 수식에는 선형 텍스트에 담을 수 없는 변경 내용이 있으므로 그대로 유지됩니다. 편집하려면 변경 내용을 적용하거나 적용 안 함을 선택하세요.',
 	],
 	[
 		'This equation mixes formatting its linear text cannot hold, so it is kept as it is.',
@@ -86,6 +144,8 @@ const ROWS = [
 		'Diese Formel mischt Formatierungen, die ihr linearer Text nicht darstellen kann; sie bleibt unverändert.',
 		'Esta ecuación combina formatos que su texto lineal no puede representar, por lo que se conserva tal cual.',
 		'此公式混合了其线性文本无法表示的格式，因此保持原样。',
+		'この数式には行形式のテキストで保持できない複数の書式があるため、そのまま維持されます。',
+		'이 수식에는 선형 텍스트에 담을 수 없는 여러 서식이 섞여 있으므로 그대로 유지됩니다.',
 	],
 	[
 		'Equation {n} of {count}',
@@ -93,6 +153,8 @@ const ROWS = [
 		'Formel {n} von {count}',
 		'Ecuación {n} de {count}',
 		'第 {n} 个公式，共 {count} 个',
+		'数式 {n}/{count}',
+		'수식 {n}/{count}',
 	],
 	[
 		'This equation cannot be shown in Linear without changing it, so it is kept as it is.',
@@ -100,6 +162,8 @@ const ROWS = [
 		'Diese Formel kann nicht ohne Änderung linear angezeigt werden; sie bleibt unverändert.',
 		'Esta ecuación no se puede mostrar en formato lineal sin cambiarla, por lo que se conserva tal cual.',
 		'此公式无法在不更改的情况下以线性格式显示，因此保持原样。',
+		'この数式は変更せずに行形式で表示できないため、そのまま維持されます。',
+		'이 수식은 변경하지 않고는 선형 형식으로 표시할 수 없으므로 그대로 유지됩니다.',
 	],
 	[
 		'This equation is nested too deeply to build up.',
@@ -107,6 +171,8 @@ const ROWS = [
 		'Diese Formel ist zu tief verschachtelt, um sie aufzubauen.',
 		'Esta ecuación está demasiado anidada para convertirla.',
 		'此公式嵌套过深，无法转换。',
+		'この数式は入れ子が深すぎるため、2 次元形式に変換できません。',
+		'이 수식은 중첩이 너무 깊어 전문가용 형식으로 변환할 수 없습니다.',
 	],
 	[
 		'Common Structures',
@@ -114,6 +180,8 @@ const ROWS = [
 		'Häufige Strukturen',
 		'Estructuras comunes',
 		'常用结构',
+		'よく使う構造',
+		'일반 구조',
 	],
 	[
 		'Built-In Equations',
@@ -121,6 +189,8 @@ const ROWS = [
 		'Integrierte Formeln',
 		'Ecuaciones integradas',
 		'内置公式',
+		'組み込みの数式',
+		'기본 제공 수식',
 	],
 	// Built-in equations (the four first ones are the Insert menu's own strings).
 	[
@@ -129,14 +199,26 @@ const ROWS = [
 		'Entwicklung einer Summe',
 		'Desarrollo de una suma',
 		'和的展开式',
+		'和の展開',
+		'합의 전개',
 	],
-	['Fourier Series', 'Série de Fourier', 'Fourier-Reihe', 'Serie de Fourier', '傅立叶级数'],
+	[
+		'Fourier Series',
+		'Série de Fourier',
+		'Fourier-Reihe',
+		'Serie de Fourier',
+		'傅立叶级数',
+		'フーリエ級数',
+		'푸리에 급수',
+	],
 	[
 		'Taylor Expansion',
 		'Développement de Taylor',
 		'Taylor-Entwicklung',
 		'Desarrollo de Taylor',
 		'泰勒展开式',
+		'テイラー展開',
+		'테일러 전개',
 	],
 	[
 		'Trig Identity 1',
@@ -144,6 +226,8 @@ const ROWS = [
 		'Trigonometrische Identität 1',
 		'Identidad trigonométrica 1',
 		'三角恒等式 1',
+		'三角関数の公式 1',
+		'삼각 항등식 1',
 	],
 	[
 		'Trig Identity 2',
@@ -151,40 +235,54 @@ const ROWS = [
 		'Trigonometrische Identität 2',
 		'Identidad trigonométrica 2',
 		'三角恒等式 2',
+		'三角関数の公式 2',
+		'삼각 항등식 2',
 	],
 	// Structure galleries.
-	['Fraction', 'Fraction', 'Bruch', 'Fracción', '分式'],
-	['Script', 'Script', 'Skript', 'Script', '上下标'],
-	['Radical', 'Radical', 'Wurzel', 'Radical', '根式'],
-	['Integral', 'Intégrale', 'Integral', 'Integral', '积分'],
-	['Large Operator', 'Grand opérateur', 'Großer Operator', 'Operador grande', '大型运算符'],
-	['Bracket', 'Crochet', 'Klammer', 'Corchete', '括号'],
-	['Function', 'Fonction', 'Funktion', 'Función', '函数'],
-	['Accent', 'Accent', 'Akzent', 'Acento', '导数符号'],
+	['Fraction', 'Fraction', 'Bruch', 'Fracción', '分式', '分数', '분수'],
+	['Script', 'Script', 'Skript', 'Script', '上下标', '上付き/下付き文字', '첨자'],
+	['Radical', 'Radical', 'Wurzel', 'Radical', '根式', 'べき乗根', '근호'],
+	['Integral', 'Intégrale', 'Integral', 'Integral', '积分', '積分', '적분'],
+	[
+		'Large Operator',
+		'Grand opérateur',
+		'Großer Operator',
+		'Operador grande',
+		'大型运算符',
+		'大型演算子',
+		'큰 연산자',
+	],
+	['Bracket', 'Crochet', 'Klammer', 'Corchete', '括号', 'かっこ', '괄호'],
+	['Function', 'Fonction', 'Funktion', 'Función', '函数', '関数', '함수'],
+	['Accent', 'Accent', 'Akzent', 'Acento', '导数符号', 'アクセント', '악센트'],
 	[
 		'Limit and Log',
 		'Limite et log',
 		'Grenzwert und Logarithmus',
 		'Límite y logaritmo',
 		'极限和对数',
+		'極限と対数',
+		'극한 및 로그',
 	],
-	['Operator', 'Opérateur', 'Operator', 'Operador', '运算符'],
-	['Matrix', 'Matrice', 'Matrix', 'Matriz', '矩阵'],
+	['Operator', 'Opérateur', 'Operator', 'Operador', '运算符', '演算子', '연산자'],
+	['Matrix', 'Matrice', 'Matrix', 'Matriz', '矩阵', '行列', '행렬'],
 ] as const satisfies readonly Row[];
 
 type EquationKey = (typeof ROWS)[number][0];
 export type EquationUiStrings = Record<EquationKey, string>;
 
-const column = (index: 0 | 1 | 2 | 3 | 4) =>
+const column = (index: 0 | 1 | 2 | 3 | 4 | 5 | 6) =>
 	Object.fromEntries(ROWS.map((row) => [row[0], row[index]])) as EquationUiStrings;
 
 /** The Equation tab's strings by locale, for the products' dictionaries. */
 export const EQUATION_UI_STRINGS: Readonly<
-	Record<'en' | 'fr' | 'de' | 'es' | 'zh-CN', EquationUiStrings>
+	Record<'en' | 'fr' | 'de' | 'es' | 'zh-CN' | 'ja' | 'ko', EquationUiStrings>
 > = {
 	en: column(0),
 	fr: column(1),
 	de: column(2),
 	es: column(3),
 	'zh-CN': column(4),
+	ja: column(5),
+	ko: column(6),
 };

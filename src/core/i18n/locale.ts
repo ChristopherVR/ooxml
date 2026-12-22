@@ -1,5 +1,5 @@
-/** The five display languages every Office product UI ships. */
-export const SUPPORTED_OFFICE_LOCALES = ['en', 'fr', 'de', 'es', 'zh-CN'] as const;
+/** The seven display languages every Office product UI ships. */
+export const SUPPORTED_OFFICE_LOCALES = ['en', 'fr', 'de', 'es', 'zh-CN', 'ja', 'ko'] as const;
 
 export type OfficeLocale = (typeof SUPPORTED_OFFICE_LOCALES)[number];
 
@@ -39,7 +39,7 @@ export function normalizeLocale<T extends string>(
 	);
 }
 
-/** `normalizeLocale` over the five shared Office locales, falling back to English. */
+/** `normalizeLocale` over the seven shared Office locales, falling back to English. */
 export function normalizeOfficeLocale(input: string | null | undefined): OfficeLocale {
 	return normalizeLocale(input, SUPPORTED_OFFICE_LOCALES, 'en');
 }

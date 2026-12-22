@@ -289,7 +289,7 @@ const visioEntries = {
 	'visio/ui/index': 'visio/ui/index.ts',
 };
 const xlsxLocaleEntries = Object.fromEntries(
-	['fr', 'de', 'es', 'zh-CN'].map((locale) => {
+	['fr', 'de', 'es', 'zh-CN', 'ja', 'ko'].map((locale) => {
 		return [`xlsx/ui/locales/xlsx-locale-${locale}`, `xlsx/ui/locales/${locale}/index.ts`];
 	}),
 );
@@ -306,6 +306,7 @@ const shared = {
 		'chart/region-map/index': 'chart/region-map/index.ts',
 		'text/index': 'text/index.ts',
 		'i18n/index': 'i18n/index.ts',
+		'i18n/japanese-korean': 'i18n/japanese-korean.ts',
 		'ai/index': 'ai/index.ts',
 		'ribbon/index': 'ribbon/index.ts',
 		'embedding/index': 'embedding/index.ts',

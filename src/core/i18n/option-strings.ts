@@ -14,7 +14,10 @@ import {
 
 export { enOptionStrings, type OptionStrings } from './option-strings-en';
 
-/** The shared options strings of one display locale (`en`, `fr`, `de`, `es`, `zh-CN`). */
+/**
+ * The shared options strings of one display locale (`en`, `fr`, `de`, `es`, `zh-CN`).
+ * Japanese and Korean are in `ooxml-core/i18n/japanese-korean`, which a page loads only for them.
+ */
 export const optionStrings = {
 	en: enOptionStrings,
 	fr: frOptionStrings,

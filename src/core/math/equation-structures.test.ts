@@ -77,7 +77,7 @@ describe('equation strings', () => {
 			...EQUATION_SYMBOLS.map((category) => category.name),
 			...EQUATION_GALLERY.slice(2).map((entry) => entry.name),
 		].filter((name) => !['Pythagorean Theorem', 'Quadratic Formula'].includes(name));
-		for (const locale of ['en', 'fr', 'de', 'es', 'zh-CN'] as const) {
+		for (const locale of ['en', 'fr', 'de', 'es', 'zh-CN', 'ja', 'ko'] as const) {
 			const strings: Record<string, string> = {
 				...EQUATION_UI_STRINGS[locale],
 				...EQUATION_GALLERY_STRINGS[locale],

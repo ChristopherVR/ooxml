@@ -17,7 +17,10 @@ export type DiagramUiStrings = UiStrings & GalleryStrings;
 
 export { DIAGRAM_UI_STRINGS_EN } from './en-all';
 
-/** The SmartArt UI strings by locale; English keeps its literal values (keys of dictionaries). */
+/**
+ * The SmartArt UI strings by locale; English keeps its literal values (keys of dictionaries).
+ * Japanese and Korean are in `ooxml-core/i18n/japanese-korean`, which a page loads only for them.
+ */
 export const DIAGRAM_UI_STRINGS: {
 	readonly en: typeof en;
 	readonly fr: DiagramUiStrings;

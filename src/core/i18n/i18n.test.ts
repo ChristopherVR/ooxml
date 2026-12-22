@@ -21,7 +21,10 @@ describe('normalizeLocale', () => {
 		['zh-SG', 'zh-CN'],
 		['zh-TW', 'en'],
 		['zh-Hant', 'en'],
-		['ja', 'en'],
+		['ja', 'ja'],
+		['ja-JP', 'ja'],
+		['ko_KR', 'ko'],
+		['ar', 'en'],
 		['', 'en'],
 		[null, 'en'],
 		[undefined, 'en'],
@@ -30,7 +33,7 @@ describe('normalizeLocale', () => {
 	});
 	it('uses the supplied fallback and set', () => {
 		expect(normalizeLocale('it', ['de', 'fr'], 'fr')).toBe('fr');
-		expect(SUPPORTED_OFFICE_LOCALES).toHaveLength(5);
+		expect(SUPPORTED_OFFICE_LOCALES).toHaveLength(7);
 	});
 });
 

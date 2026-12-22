@@ -37,6 +37,7 @@
 		"package/ooxml-core/geometry": 114688,
 		"package/ooxml-core/geometry/preset-shapes": 60416,
 		"package/ooxml-core/i18n": 19456,
+		"package/ooxml-core/i18n/japanese-korean": 13312,
 		"package/ooxml-core/math": 25600,
 		"package/ooxml-core/opc": 90112,
 		"package/ooxml-core/opc/compress-pictures": 20480,

@@ -124,6 +124,11 @@
 			"import": "./dist/i18n/index.mjs",
 			"require": "./dist/i18n/index.cjs"
 		},
+		"./i18n/japanese-korean": {
+			"types": "./dist/i18n/japanese-korean.d.ts",
+			"import": "./dist/i18n/japanese-korean.mjs",
+			"require": "./dist/i18n/japanese-korean.cjs"
+		},
 		"./ai": {
 			"types": "./dist/ai/index.d.ts",
 			"import": "./dist/ai/index.mjs",

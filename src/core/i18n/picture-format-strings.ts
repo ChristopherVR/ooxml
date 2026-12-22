@@ -1,4 +1,7 @@
-/** Word and Excel Picture Format labels in French, German, Spanish and Simplified Chinese. */
+/**
+ * Word and Excel Picture Format labels in French, German, Spanish and Simplified Chinese (Japanese
+ * and Korean: `ooxml-core/i18n/japanese-korean`).
+ */
 export const pictureFormatStrings = {
 	Adjust: ['Ajuster', 'Anpassen', 'Ajustar', '调整'],
 	Accessibility: ['Accessibilité', 'Barrierefreiheit', 'Accesibilidad', '辅助功能'],
