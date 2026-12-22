@@ -163,3 +163,12 @@ button:hover:enabled {
 	outline: var(--office-focus-width) solid var(--office-ring);
 	outline-offset: var(--office-focus-offset);
 }
+@media (forced-colors: active) {
+	/* `!important` because the hover rule of a button outranks its pressed state. */
+	button[aria-pressed='true'],
+	.rows > [aria-selected='true'] {
+		forced-color-adjust: none;
+		background: Highlight !important;
+		color: HighlightText !important;
+	}
+}
