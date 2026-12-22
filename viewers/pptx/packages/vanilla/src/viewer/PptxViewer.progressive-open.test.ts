@@ -96,9 +96,9 @@ it('leaves only the error when the load fails with the editor open', async () =>
 	try {
 		await held.entered;
 		viewer.moveSlide(0, 2);
-		const save = expect(viewer.save()).rejects.toThrow();
+		const save = viewer.save().catch((error: unknown) => error);
 		held.fail();
-		await save;
+		expect(await save).toBeInstanceOf(Error);
 		await vi.waitFor(() => expect(viewer.store.get().error).toBeTruthy());
 		expect(viewer.store.get()).toMatchObject({ slides: [], dirty: false, deckLoading: false });
 		expect(viewer.canUndo()).toBe(false);

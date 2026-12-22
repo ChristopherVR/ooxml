@@ -28,7 +28,6 @@ import type {
 	MasterViewTab,
 	PptxModernCommentAuthor,
 	PptxNotesMaster,
-	PptxSlide,
 	PptxSlideMaster,
 	PptxTheme,
 	PptxThemeOption,

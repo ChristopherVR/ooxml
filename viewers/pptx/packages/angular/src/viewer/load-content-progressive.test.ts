@@ -69,10 +69,10 @@ it('keeps an edit and its undo state while the other slides arrive', async () =>
 it('empties the editor when the load fails', async () => {
 	const { held, injector, loader, editor, loaded } = await openLongDeck();
 	editor.moveSlide(0, 1);
-	const save = expect(loader.getContent()).rejects.toThrow();
+	const save = loader.getContent().catch((error: unknown) => error);
 	held.fail();
 	await loaded;
-	await save;
+	expect(await save).toBeInstanceOf(Error);
 	expect(loader.error()).toBeTruthy();
 	expect(editor.slides()).toEqual([]);
 	expect(editor.dirty()).toBe(false);

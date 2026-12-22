@@ -627,7 +627,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 
 		const { deckLoading } = state;
 		// Commands that need the whole deck are left out until it has parsed.
-		useLayoutEffect(() => custom.setDeckLoading(deckLoading), [custom.setDeckLoading, deckLoading]);
+		const { setDeckLoading } = custom;
+		useLayoutEffect(() => setDeckLoading(deckLoading), [setDeckLoading, deckLoading]);
 
 		// Host `onLoad` / `onError` (the Svelte and vanilla bindings' load notifications).
 		useLoadNotifications({

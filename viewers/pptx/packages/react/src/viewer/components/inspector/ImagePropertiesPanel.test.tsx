@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { PptxElement } from 'pptx-viewer-core';
+import type { PptxImageLikeElement } from 'pptx-viewer-core';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
@@ -25,7 +25,7 @@ it('previews the shades of a picture effect colour and commits the drag once', a
 		width: 10,
 		height: 10,
 		imageEffects: { colorWash: { color: '#0066cc', opacity: 40 } },
-	} as PptxElement;
+	} as PptxImageLikeElement;
 	const onUpdateElement = vi.fn();
 	const previewElement = vi.fn();
 	await act(async () => {

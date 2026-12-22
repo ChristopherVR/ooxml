@@ -69,9 +69,9 @@ it('keeps an edit and its undo state while the other slides arrive', async () =>
 
 it('empties the deck when the load fails', async () => {
 	const { held, scope, loader, abandoned } = await openLongDeck();
-	const waiting = expect(loader.whenDeckLoaded()).rejects.toThrow();
+	const waiting = loader.whenDeckLoaded().catch((error: unknown) => error);
 	held.fail();
-	await waiting;
+	expect(await waiting).toBeInstanceOf(Error);
 	await vi.waitFor(() => expect(loader.error.value).toBeTruthy());
 	expect(abandoned).toHaveBeenCalledOnce();
 	expect(loader.slides.value).toEqual([]);

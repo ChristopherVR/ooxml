@@ -64,10 +64,10 @@ it('keeps an edit and its undo state while the other slides arrive', async () =>
 
 it('empties the editor when the load fails', async () => {
 	const { held, loader, editor, loaded } = await openLongDeck();
-	const save = expect(editor.serialize()).rejects.toThrow();
+	const save = editor.serialize().catch((error: unknown) => error);
 	held.fail();
 	await loaded;
-	await save;
+	expect(await save).toBeInstanceOf(Error);
 	expect(loader.error).toBeTruthy();
 	expect(loader).toMatchObject({ deckLoading: false, slides: [] });
 	expect(editor.slides).toEqual([]);
