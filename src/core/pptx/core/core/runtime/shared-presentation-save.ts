@@ -83,6 +83,14 @@ export class SharedPresentationSave {
 		return new SharedPresentationSave(zip, slides.map(copySlide));
 	}
 
+	/** The package was saved and opened again as `next`: its parts have the names they had. */
+	static continueFrom(previous: JSZip, next: JSZip): void {
+		const slides = localSlides.get(previous);
+		if (slides) localSlides.set(next, slides);
+		const relationships = baseRelationships.get(previous);
+		if (relationships) baseRelationships.set(next, relationships);
+	}
+
 	/** The ids that the room has for the slides, once {@link prepare} gave them their parts. */
 	get submittedIds(): string[] {
 		return this.submitted.map(({ id }) => id);

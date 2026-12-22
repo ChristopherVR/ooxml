@@ -66,12 +66,18 @@ export class SlidePartRegistry {
 
 	/**
 	 * Go on from the handler that this deck was open in. Its package was saved and opened again here,
-	 * so the parts have the same names, but the editor still has its own slides.
+	 * so the parts have the same names, but the editor still has its own slides. `isNew` tells the
+	 * parts that got the name of a deleted slide's part while the package was closed.
 	 */
-	continueFrom(previous: SlidePartRegistry): void {
-		for (const [id, parts] of previous.#parts) this.#parts.set(id, [...parts]);
-		for (const [part, id] of previous.#owners) this.#owners.set(part, id);
-		for (const [part, removed] of previous.#removed) this.#removed.set(part, removed);
+	continueFrom(previous: SlidePartRegistry, isNew: (part: string) => boolean): void {
+		for (const [id, parts] of previous.#parts) {
+			const known = parts.filter((part) => !isNew(part));
+			if (known.length) this.#parts.set(id, known);
+		}
+		for (const [part, id] of previous.#owners) if (!isNew(part)) this.#owners.set(part, id);
+		for (const [part, removed] of previous.#removed)
+			if (!isNew(part)) this.#removed.set(part, removed);
+		this.#deckIds = previous.#deckIds;
 	}
 
 	/** The part of the slide with this id: the id itself for a loaded slide or an unsaved one. */
@@ -81,7 +87,8 @@ export class SlidePartRegistry {
 
 	/** The id that the editor has for the slide in this part. */
 	idOf(part: string): string {
-		return this.#owners.get(part) ?? part;
+		const owner = this.#owners.get(part);
+		return owner !== undefined && this.#deckIds.has(owner) ? owner : part;
 	}
 
 	/**
@@ -179,10 +186,17 @@ export class SlidePartRegistry {
 		return [...this.#removed.values()].flatMap(({ rId }) => rId ?? []);
 	}
 
-	/** The `p:sldId/@id` that a slide had before it was deleted. */
+	/**
+	 * The `p:sldId/@id` that a slide had before it was deleted, by its part and by its relationship
+	 * id: in a shared session it comes back in another part.
+	 */
 	removedSldIds(): ReadonlyMap<string, string> {
 		const ids = new Map<string, string>();
-		for (const [part, { sldId }] of this.#removed) if (sldId) ids.set(part, sldId);
+		for (const [part, { rId, sldId }] of this.#removed) {
+			if (!sldId) continue;
+			ids.set(part, sldId);
+			if (rId) ids.set(rId, sldId);
+		}
 		return ids;
 	}
 
@@ -233,7 +247,13 @@ export class SlidePartRegistry {
 		const free = (part: string) => !claimed.has(part);
 		const own = POSITION_ID.test(id) ? undefined : this.#parts.get(id)?.find(free);
 		if (own) return own;
-		if (this.#parts.has(id) || this.#owners.has(id) || !free(id)) return undefined;
+		if (this.#parts.has(id) || !free(id)) return undefined;
+		// The part of another slide of this deck. Without that slide, the deck was read again from
+		// the saved package, where every slide has its part path as its id.
+		const owner = this.#owners.get(id);
+		if (owner !== undefined && !POSITION_ID.test(owner) && this.#deckIds.has(owner)) {
+			return undefined;
+		}
 		return store.slideMap.has(id) || this.#removed.has(id) ? id : undefined;
 	}
 
@@ -254,13 +274,19 @@ export class SlidePartRegistry {
 		// The saved copy has the template shapes too, which the editor keeps elsewhere.
 		const own = (slide: PptxSlide) => slide.elements.filter(({ id }) => !isTemplateElementId(id));
 		const elements = own(before);
-		const unedited =
-			elements.length === origin.elements.length &&
-			elements.every((element, index) => element === origin.elements[index]);
+		const saved = own(view);
+		const same = elements.length === origin.elements.length && saved.length === elements.length;
+		// One element can have text that is still being typed; the others are adopted all the same.
+		const adopted = same
+			? origin.elements.map((element, index) =>
+					element === elements[index] ? saved[index]! : element,
+				)
+			: origin.elements;
+		const changed = adopted.some((element, index) => element !== origin.elements[index]);
 		this.#adopt(
 			origin,
-			{ ...view, elements: view.elements === before.elements ? origin.elements : own(view) },
-			{ ...before, elements: unedited ? origin.elements : elements },
+			{ ...view, elements: changed ? adopted : origin.elements },
+			{ ...before, elements: origin.elements },
 		);
 	}
 

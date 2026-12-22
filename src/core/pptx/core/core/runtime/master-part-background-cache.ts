@@ -74,6 +74,24 @@ export function masterPartBackgroundEdited(
 	return loaded === undefined || loaded !== backgroundKey(part.backgroundColor);
 }
 
+/**
+ * `runtime` opened the package that `previous` saved. What it loaded for a part with an edited
+ * background is that edit, not the original: take over the original, for an undo of the edit.
+ */
+export function continueMasterPartBackgrounds(previous: object, runtime: object): void {
+	const loaded = backgroundsByRuntime.get(runtime);
+	for (const [part, background] of authoredByRuntime.get(previous) ?? []) {
+		// The part was deleted.
+		if (!loaded?.has(part)) continue;
+		const original = masterPartLoadedBackground(previous, part);
+		if (original === undefined) loaded.delete(part);
+		else loaded.set(part, original);
+		let authored = authoredByRuntime.get(runtime);
+		if (!authored) authoredByRuntime.set(runtime, (authored = new Map()));
+		authored.set(part, background);
+	}
+}
+
 /** Keep the authored `p:bg` of a part whose colour is about to be replaced. */
 function keepAuthoredBackground(runtime: object, partPath: string, cSld: XmlObject): void {
 	let byPart = authoredByRuntime.get(runtime);

@@ -244,7 +244,7 @@ export class PptxPresentationSlidesReconciler implements IPptxPresentationSlides
 				}
 
 				// A slide that comes back after a save has the id that its section names it by.
-				const removedId = removedSldIds?.get(slide.id);
+				const removedId = removedSldIds?.get(slide.id) ?? removedSldIds?.get(slide.rId);
 				const id =
 					removedId !== undefined && !originalSldIdToPath.has(removedId)
 						? removedId

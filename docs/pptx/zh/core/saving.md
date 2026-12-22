@@ -117,6 +117,34 @@ const bytes = await handler.save(data.slides, {
 });
 ```
 
+## 替换已打开文稿的处理器 {#replacing-the-handler-of-an-open-deck}
+
+`createLayout`、`renameLayout` 以及其他母版和版式命令会保存文稿并返回新的处理器。如果自行执行同样的操作，请在加载保存后的字节之后调用 `continueFrom`，让新处理器知道您持有的每张幻灯片对应哪个部件、哪些幻灯片已被删除，以及哪些警告尚未读取：
+
+```ts
+const next = new PptxHandler();
+await next.load(await previous.save(slides));
+next.continueFrom(previous);
+```
+
+`save()` 还会在传入的幻灯片上写入一些值，例如新幻灯片的关系 id。如果保存的是幻灯片的副本，请用 `markSlideOrigin` 指明它代表的幻灯片，使这些值能写回原幻灯片。否则，每次保存带图表的新幻灯片都可能再写入一份图表副本：
+
+```ts
+import { markSlideOrigin } from 'pptx-viewer-core';
+
+const copy = markSlideOrigin({ ...slide, guides }, slide);
+```
+
+## 保存警告 {#save-warnings}
+
+`handler.getCompatibilityWarnings()` 返回上次保存未能保留的内容，并将其标记为已读。一次性警告在被读取之前，会在之后的保存中重复出现。如果只想查看而不标记，请传入 `{ peek: true }`，然后报告已显示的警告：
+
+```ts
+const warnings = handler.getCompatibilityWarnings({ peek: true });
+const shown = warnings.filter(showToUser);
+handler.markCompatibilityWarningsRead(shown);
+```
+
 ## 输出格式与字节类型 {#output-formats-and-byte-types}
 
 返回值始终为普通 `Uint8Array`，可以直接交给 `node:fs`、`Bun.write` 或浏览器 `Blob`。

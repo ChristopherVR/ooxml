@@ -28,9 +28,11 @@ import {
 } from './authored-slide-background';
 import { enrichEmptyPlaceholderPrompts } from './layout-switch-placeholder-prompts';
 import type { LoadPartReader } from './load-part-reader';
+import { continueMasterPartBackgrounds } from './master-part-background-cache';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeLoadSession';
 import { refusedPartWarning } from './refused-parts';
 import { resolveTemplateImages } from './resolve-template-images';
+import { SharedPresentationSave } from './shared-presentation-save';
 import { recordSlideFingerprints } from './slide-fingerprint';
 import { stampPackageFingerprint } from '../../utils/package-fingerprint';
 import { isFiniteNumber } from '../../../../units/finite';
@@ -486,7 +488,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 	continueFrom(previous: IPptxHandlerRuntime): void {
 		if (!(previous instanceof PptxHandlerRuntime)) return;
-		this.slideParts.continueFrom(previous.slideParts);
+		const { slideMap } = previous;
+		this.slideParts.continueFrom(
+			previous.slideParts,
+			(part) => this.slideMap.has(part) && !slideMap.has(part),
+		);
+		SharedPresentationSave.continueFrom(previous.zip, this.zip);
+		continueMasterPartBackgrounds(previous, this);
 		this.compatibilityService.continueFrom(previous.compatibilityService);
 		for (const [part, lost] of previous.reportedLostTriggers)
 			this.reportedLostTriggers.set(part, lost);

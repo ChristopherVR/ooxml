@@ -10,10 +10,12 @@ import {
 	resolvePartPath,
 } from '../../../opc/relationships';
 import { PresentationBuilder } from '../../core/builders/sdk/PresentationBuilder';
+import { renameLayout } from '../../core/builders/sdk/master-layout-crud';
 import { PptxHandler } from '../../core/PptxHandler';
 import type { PptxElement, PptxSlide } from '../../core/types';
 import { cloneSlide } from '../../core/utils/clone-utils';
 import { shareModel } from '../../core/utils/shared-model';
+import { markSlideOrigin } from '../../core/utils/slide-part-mark';
 import { createSlidePaste } from '../../editor/render/slide-operations';
 import { buildSaveSlides } from '../../editor/render/template-editing';
 
@@ -46,8 +48,8 @@ const inRoom = (slides: readonly PptxSlide[]) =>
 
 async function open(bytes: Uint8Array) {
 	const handler = new PptxHandler();
-	const { slides } = await handler.load(bytes.slice().buffer as ArrayBuffer);
-	return { handler, slides };
+	const data = await handler.load(bytes.slice().buffer as ArrayBuffer);
+	return { handler, data, slides: data.slides };
 }
 
 function describeElement(element: PptxElement): unknown {
@@ -127,6 +129,50 @@ describe.each(Object.entries(DECKS))('a deleted slide with %s', (_name, [deck, i
 	);
 });
 
+describe('a shared session', () => {
+	it('brings a deleted slide back into its section', async () => {
+		const { handler, slides } = await open(await builtDeck());
+		const id = '{6B1E1E9A-0B6C-4B0D-9D3E-0C2A54B7A001}';
+		const sections = [{ id, name: 'All', slideIds: ['256', '257'] }];
+		const save = async (deck: PptxSlide[]) => {
+			const zip = await JSZip.loadAsync(await handler.save(inRoom(deck), { sections }));
+			const xml = await zip.file('ppt/presentation.xml')!.async('string');
+			return [...xml.matchAll(/<p14:sldId\b[^>]*id="([^"]+)"/gu)].map(([, value]) => value);
+		};
+		expect(await save(slides)).toEqual(['256', '257']);
+		expect(await save([slides[0]!])).toEqual(['256']);
+		expect(await save(slides)).toEqual(['256', '257']);
+	});
+
+	it('goes on after a master command', async () => {
+		const { handler, slides, data } = await open(await builtDeck());
+		const pasted = createSlidePaste([slides[1]!], 1).copies[0]!;
+		const all = [...slides, pasted];
+		const before = await contents(await handler.save(inRoom(all)));
+		const names = async (bytes: Uint8Array) =>
+			Object.keys((await JSZip.loadAsync(bytes)).files).sort();
+		const parts = await names(await handler.save(inRoom(all)));
+		const rename = async (from: PptxHandler, deck: PptxSlide[]) => {
+			const layout = data.slideMasters![0]!.layouts![0]!;
+			const result = await renameLayout(
+				from,
+				{ ...data, slides: inRoom(deck) },
+				layout.path,
+				'Renamed',
+			);
+			if (!result.ok) throw new Error(result.reason);
+			return result.handler;
+		};
+		// A slide added in the session keeps its part and its chart.
+		const second = await rename(handler, all);
+		expect(await names(await second.save(inRoom(all)))).toEqual(parts);
+		// A slide deleted before the command comes back whole after it.
+		await second.save(inRoom([slides[0]!, pasted]));
+		const third = await rename(second, [slides[0]!, pasted]);
+		expect(await contents(await third.save(inRoom(all)))).toEqual(before);
+	});
+});
+
 describe('slides saved as copies with their template shapes', () => {
 	it('get what the save gave the copy', async () => {
 		const { handler, slides } = await open(await builtDeck());
@@ -154,5 +200,23 @@ describe('slides saved as copies with their template shapes', () => {
 		expect(await names()).toEqual(first);
 		expect(await names()).toEqual(first);
 		expect(pasted.rId).toBe(rId);
+	});
+
+	it('get it through a copy of the copy, also while other text is typed', async () => {
+		const { handler, slides } = await open(await builtDeck());
+		const pasted = createSlidePaste([slides[1]!], 1).copies[0]!;
+		const save = async () => {
+			const typed = pasted.elements.map((element) =>
+				element.type === 'text' ? { ...element, text: `${element.text}!` } : element,
+			);
+			const copy = markSlideOrigin({ ...pasted, elements: typed }, pasted);
+			const bytes = await handler.save([...slides, markSlideOrigin({ ...copy, guides: [] }, copy)]);
+			return Object.keys((await JSZip.loadAsync(bytes)).files).sort();
+		};
+		const first = await save();
+		expect(pasted.rId).toMatch(/^rId\d+$/u);
+		expect(await save()).toEqual(first);
+		expect(await save()).toEqual(first);
+		expect(pasted.elements.some((el) => el.type === 'text' && el.text?.endsWith('!'))).toBe(false);
 	});
 });

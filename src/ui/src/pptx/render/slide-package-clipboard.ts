@@ -99,6 +99,7 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 					recoveryCopy: presentationCopies.has(destination),
 				},
 			);
+			handler.continueFrom(before.handler);
 			data.slides = await resolveTableCellImageUrls(data.slides, (path) =>
 				handler!.getImageData(path),
 			);

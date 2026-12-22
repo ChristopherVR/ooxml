@@ -17,6 +17,7 @@ import {
 } from './master-layout-crud';
 import { createSlideClipboardDeck } from '../../../__tests__/helpers/slide-clipboard-deck';
 import { importSlidePackage } from './import-slide-package';
+import { createLayout } from './layout-operations';
 import { PresentationBuilder } from './PresentationBuilder';
 import { at } from '../../../test-support/access';
 
@@ -389,5 +390,78 @@ describe('master-layout-crud: the slides of the editor', () => {
 		const reopened = await new PptxHandler().load(undone.slice().buffer as ArrayBuffer);
 		expect(reopened.slides).toHaveLength(3);
 		expect(reopened.slides[2]!.elements).toContainEqual(expect.objectContaining({ text: 'Gone' }));
+	});
+
+	const PIXEL =
+		'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRz0AAAAASUVORK5CYII=';
+	const sectionId = '{6B1E1E9A-0B6C-4B0D-9D3E-0C2A54B7A001}';
+
+	it.each(['createLayout', 'renameLayout'])(
+		'are found when the caller goes on with the slides that %s returned',
+		async (command) => {
+			const { handler, data, createSlide } = await PresentationBuilder.create();
+			const picture = createSlide('Blank').addText('Picture').build();
+			picture.backgroundImage = PIXEL;
+			picture.notes = 'Spoken';
+			data.slides.push(createSlide('Blank').addText('One').build(), picture);
+			data.slides.push({ ...createSlide('Blank').addText('Added').build(), id: 'new-slide' });
+			data.slides[2]!.rId = '';
+			await handler.save(data.slides);
+			const options = {
+				customShows: [{ id: '0', name: 'Show', slideRIds: data.slides.map(({ rId }) => rId) }],
+				sections: [{ id: sectionId, name: 'All', slideIds: ['256', '257', '258'] }],
+			};
+			const before = await contents(await handler.save(data.slides, options));
+			expect(before.slides).toHaveLength(3);
+			expect(before.pictures).toHaveLength(1);
+
+			const layout = data.slideMasters![0]!.layouts![0]!;
+			const result =
+				command === 'createLayout'
+					? await createLayout(handler, data, { name: 'Made' })
+					: await renameLayout(handler, data, layout.path, 'Made');
+			if (!('data' in result)) throw new Error(result.reason);
+			const copies = result.data.slides.map((slide) => ({ ...slide }));
+			for (const slides of [result.data.slides, copies]) {
+				expect(await contents(await result.handler.save(slides, options))).toEqual(before);
+			}
+		},
+	);
+
+	/** The slides of a package with what they point at, and the lists that name them. */
+	async function contents(bytes: Uint8Array) {
+		const zip = await JSZip.loadAsync(bytes);
+		const names = (pattern: RegExp) =>
+			Object.keys(zip.files)
+				.filter((name) => pattern.test(name))
+				.sort();
+		const xml = await zip.file('ppt/presentation.xml')!.async('string');
+		const { slides } = await new PptxHandler().load(bytes.slice().buffer as ArrayBuffer);
+		return {
+			slides: names(/^ppt\/slides\/[^/]+$/u),
+			notes: names(/^ppt\/notesSlides\/[^/]+$/u),
+			pictures: names(/^ppt\/media\/[^/]+$/u),
+			ids: [...xml.matchAll(/<p:sldId\b[^>]*>|<p14:sldId\b[^>]*>|<p:sld\b[^>]*>/gu)].map(String),
+			read: slides.map((slide) => [slide.notes, Boolean(slide.backgroundImage)]),
+		};
+	}
+
+	it('lose an undone first background of a layout, also after a rename', async () => {
+		const { handler, data } = await freshPresentation();
+		const slideMasters = data.slideMasters!;
+		const layout = slideMasters[0]!.layouts![0]!;
+		const before = layout.backgroundColor;
+		const background = async (bytes: Uint8Array) =>
+			/<p:bg>[\s\S]*<\/p:bg>/u.exec(
+				await (await JSZip.loadAsync(bytes)).file(layout.path)!.async('string'),
+			)?.[0];
+		const original = await background(await handler.save(data.slides, { slideMasters }));
+		layout.backgroundColor = '#12AB34';
+		expect(await background(await handler.save(data.slides, { slideMasters }))).toContain('12AB34');
+		const result = await renameLayout(handler, data, layout.path, 'Renamed');
+		if (!result.ok) throw new Error(result.reason);
+		layout.backgroundColor = before;
+		const undone = await result.handler.save(data.slides, { slideMasters });
+		expect(await background(undone)).toBe(original);
 	});
 });

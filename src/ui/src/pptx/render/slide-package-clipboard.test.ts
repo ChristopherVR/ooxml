@@ -75,6 +75,35 @@ describe('slide package system clipboard controller', () => {
 		current.handler.dispose();
 		source.handler.dispose();
 	});
+	it('keeps a slide deleted before the paste for an undo', async () => {
+		transport();
+		const source = await deck('Source');
+		const destination = await deck('Destination');
+		const added = async (id: string) => {
+			const { slides, handler } = await deck(id);
+			handler.dispose();
+			return { ...slides[0]!, id, rId: '' };
+		};
+		const [kept, gone] = [await added('kept'), await added('gone')];
+		let current: SlidePackageClipboardSnapshot = source;
+		const controller = createSlidePackageClipboard({
+			getSnapshot: () => current,
+			commit: (result) => {
+				current = { ...current, ...result };
+			},
+		});
+		await controller.copy([0]);
+		await destination.handler.save([...destination.slides, kept, gone]);
+		current = { ...destination, slides: [...destination.slides, kept] };
+		const before = current.slides;
+		await controller.paste(2);
+		const bytes = await current.handler.save([...before, gone]);
+		const { slides } = await new PptxHandler().load(bytes.slice().buffer as ArrayBuffer);
+		expect(
+			slides.map(({ elements }) => elements.find((element) => element.type === 'text')?.text),
+		).toEqual(['Destination', 'kept', 'gone']);
+		controller.dispose();
+	});
 	it('adds the slide picture when it renders and keeps the package when it does not', async () => {
 		const clipboard = transport(),
 			current = await deck('Source');

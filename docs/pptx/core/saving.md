@@ -117,6 +117,34 @@ const bytes = await handler.save(data.slides, {
 });
 ```
 
+## Replacing the handler of an open deck
+
+`createLayout`, `renameLayout` and the other master and layout commands save the deck and return a new handler. If you do the same yourself, call `continueFrom` after loading the saved bytes, so that the new handler knows which part belongs to which slide you still hold, the slides deleted so far and the warnings nobody read:
+
+```ts
+const next = new PptxHandler();
+await next.load(await previous.save(slides));
+next.continueFrom(previous);
+```
+
+`save()` also sets values on the slides you pass, such as the relationship id of a new slide. If you save a copy of a slide, name the slide it stands for with `markSlideOrigin`, so that those values reach it. Without it, each save of a new slide with a chart can write another copy of the chart:
+
+```ts
+import { markSlideOrigin } from 'pptx-viewer-core';
+
+const copy = markSlideOrigin({ ...slide, guides }, slide);
+```
+
+## Save warnings
+
+`handler.getCompatibilityWarnings()` returns what the last save could not keep, and marks it as read. A one-time warning is repeated by later saves until it is read. To look without marking, pass `{ peek: true }`, then report the ones you showed:
+
+```ts
+const warnings = handler.getCompatibilityWarnings({ peek: true });
+const shown = warnings.filter(showToUser);
+handler.markCompatibilityWarningsRead(shown);
+```
+
 ## Output formats and byte types
 
 The return type is always a plain `Uint8Array`, directly writable with `node:fs`, `Bun.write`, or a browser `Blob`.
