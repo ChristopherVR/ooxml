@@ -58,12 +58,32 @@ describe('an Outlook recurrence pattern', () => {
 		expect(msgRecurrence(fromHex(YEARLY))).toEqual({
 			rule: 'FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=19',
 			exceptions: 1,
+			dates: [
+				{
+					kind: 'changed',
+					date: { date: new Date('2012-04-19T08:00:00Z'), floating: true },
+					start: { date: new Date('2012-04-21T08:00:00Z'), floating: true },
+					end: { date: new Date('2012-04-21T08:30:00Z'), floating: true },
+				},
+			],
 		});
 		// The same series ending by a date: read past the one changed date.
 		const ending = fromHex(YEARLY);
 		new DataView(ending.buffer).setUint32(26, 0x2021, true);
 		new DataView(ending.buffer).setUint32(58, 0x0ce4d7a0, true);
 		expect(msgRecurrence(ending)?.rule).toMatch(/;UNTIL=20120421$/);
+	});
+
+	it('lists the cancelled days, and none when the changed ones cannot be read', () => {
+		const daily = pattern({ frequency: 0x200a, type: 0, period: 1440, deleted: 40 });
+		const read = msgRecurrence(daily)!;
+		expect(read.exceptions).toBe(40);
+		expect(read.dates).toHaveLength(30);
+		expect(read.dates![0]).toMatchObject({ kind: 'cancelled', date: { allDay: true } });
+		// The example without its last part: one of the listed days was changed, not cancelled.
+		const cut = msgRecurrence(fromHex(YEARLY).slice(0, 70));
+		expect(cut).toMatchObject({ exceptions: 1 });
+		expect(cut).not.toHaveProperty('dates');
 	});
 
 	it('gives each kind of pattern as a rule', () => {
@@ -222,7 +242,10 @@ describe('an Outlook calendar item', () => {
 		const fields = Object.fromEntries(headerFields(message, { locale: 'en-US', timeZone: 'UTC' }));
 		expect(fields).toMatchObject({
 			'Where:': 'Room 4',
-			'Repeats:': 'Every year on April 19 (1 date is added, changed or cancelled, not listed here)',
+			'Repeats:': 'Every year on April 19',
+			'Single dates:': expect.stringMatching(
+				/^Changed: .*April 19, 2012.* 8:00 AM is now .*April 21, 2012, 8:00 \S 8:30 AM\.$/,
+			),
 			'Organizer:': 'Ann <ann@example.test>',
 			'Attendees:':
 				'Bob <bob@example.test> (required, accepted); Cid <cid@example.test> (optional, declined); Room <room@example.test> (room or resource)',

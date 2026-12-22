@@ -21,6 +21,10 @@ export interface EmailPdfLabels {
 	when: string;
 	location: string;
 	repeats: string;
+	/** The single dates a series adds, changes or cancels. */
+	changes: string;
+	/** The further events of an invitation. */
+	others: string;
 	organizer: string;
 	attendees: string;
 }

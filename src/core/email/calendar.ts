@@ -1,8 +1,15 @@
 // The meeting a message carries, as a summary for its header block: the meeting of an
 // iCalendar part (RFC 5545 `text/calendar`, as invitations send it) or an Outlook item
 // (`msg-calendar`), with its recurrence rule (put into words by `calendar-text`) and attendees.
-// Alarms, and the single dates a series adds, changes or cancels, are not read, only counted.
+// Alarms are not read. The single dates a series adds, changes or cancels and the further events of
+// the part are kept up to a limit and counted past it.
 
+import {
+	MAX_DATES,
+	MAX_EVENTS,
+	type EmailOtherEvent,
+	type EmailSeriesDate,
+} from './calendar-dates';
 import type { EmailAddress } from './model';
 
 /** A start or end time. */
@@ -42,8 +49,12 @@ export interface EmailCalendarEvent {
 	recurrenceText?: string;
 	/** How many dates the series adds, changes or cancels. */
 	exceptions?: number;
+	/** The first 30 of those dates that could be read. */
+	dates?: EmailSeriesDate[];
 	/** How many other events the calendar part holds that are not dates of this series. */
 	moreEvents?: number;
+	/** The first 20 of those events. */
+	otherEvents?: EmailOtherEvent[];
 	/** The other time an attendee's answer to an Outlook meeting proposes. */
 	proposed?: { start?: EmailCalendarTime; end?: EmailCalendarTime };
 	start?: EmailCalendarTime;
@@ -140,6 +151,24 @@ function contentLine(line: string) {
 	return { name: name.toUpperCase(), params, value: line.slice(colon + 1).slice(0, MAX_VALUE) };
 }
 
+interface ReadEvent {
+	event: EmailCalendarEvent;
+	/** The date of a series this event stands for (`RECURRENCE-ID`). */
+	single?: { value: string; zone: string | undefined };
+	cancelled?: boolean;
+}
+
+/** An event's times, name and place, the last two only where they differ from `series`. */
+function outline(event: EmailCalendarEvent, series?: EmailCalendarEvent): EmailOtherEvent {
+	const { start, end, summary, location } = event;
+	return {
+		...(start && { start }),
+		...(end && { end }),
+		...(summary && summary !== series?.summary && { summary }),
+		...(location && location !== series?.location && { location }),
+	};
+}
+
 /** The meeting of an iCalendar text, with a count of its other events, or `undefined` for none. */
 export function parseCalendar(text: string): EmailCalendarEvent | undefined {
 	const lines = text
@@ -147,8 +176,7 @@ export function parseCalendar(text: string): EmailCalendarEvent | undefined {
 		.replace(/\r?\n[ \t]/g, '')
 		.split(/\r?\n/);
 	let event: EmailCalendarEvent = {};
-	/** Every event read, and whether it stands for one date of a series (`RECURRENCE-ID`). */
-	const events: { event: EmailCalendarEvent; single: boolean }[] = [];
+	const events: ReadEvent[] = [];
 	let method: string | undefined;
 	let depth = 0;
 	let inEvent = false;
@@ -162,7 +190,7 @@ export function parseCalendar(text: string): EmailCalendarEvent | undefined {
 			if (value.trim().toUpperCase() === 'VEVENT' && !inEvent) {
 				[inEvent, eventDepth] = [true, depth];
 				event = {};
-				events.push({ event, single: false });
+				events.push({ event });
 			}
 			continue;
 		}
@@ -174,16 +202,30 @@ export function parseCalendar(text: string): EmailCalendarEvent | undefined {
 		if (name === 'METHOD' && depth === 1) method = value.trim().toUpperCase().slice(0, 32);
 		// An alarm inside the event has its own summary and attendees.
 		if (!inEvent || depth > eventDepth) continue;
-		if (name === 'RECURRENCE-ID') events.at(-1)!.single = true;
+		// One that also stands for all later dates is counted, not listed as a single date.
+		if (name === 'RECURRENCE-ID')
+			events.at(-1)!.single = {
+				value: params.has('RANGE') ? '' : value,
+				zone: params.get('TZID'),
+			};
+		else if (name === 'STATUS')
+			events.at(-1)!.cancelled = value.trim().toUpperCase() === 'CANCELLED';
 		else if (name === 'SUMMARY') event.summary = unescape(value).trim();
 		else if (name === 'LOCATION') event.location = unescape(value).trim();
 		else if (name === 'DTSTART' || name === 'DTEND') {
 			const time = calendarTime(value, params.get('TZID'));
 			if (time) event[name === 'DTSTART' ? 'start' : 'end'] = time;
 		} else if (name === 'RRULE') event.recurrence ??= value.trim();
-		else if (name === 'EXDATE' || name === 'RDATE')
-			event.exceptions = (event.exceptions ?? 0) + value.split(',').length;
-		else if (name === 'ORGANIZER' || name === 'ATTENDEE') {
+		else if (name === 'EXDATE' || name === 'RDATE') {
+			const values = value.split(',');
+			event.exceptions = (event.exceptions ?? 0) + values.length;
+			const dates = (event.dates ??= []);
+			for (const item of values.slice(0, MAX_DATES - dates.length)) {
+				// An added date may be a period: its start, then its end or length.
+				const date = calendarTime(item.split('/')[0]!, params.get('TZID'));
+				if (date) dates.push({ kind: name === 'EXDATE' ? 'cancelled' : 'added', date });
+			}
+		} else if (name === 'ORGANIZER' || name === 'ATTENDEE') {
 			const address = value.replace(/^mailto:/i, '').trim();
 			const cn = params.get('CN');
 			const person = { ...(cn && { name: cn }), ...(address && { address }) };
@@ -200,10 +242,28 @@ export function parseCalendar(text: string): EmailCalendarEvent | undefined {
 	}
 	const main = (events.find((found) => !found.single) ?? events[0])?.event;
 	if (!main) return undefined;
-	const singles = events.filter((found) => found.single && found.event !== main).length;
-	// Changed dates of a series are counted with it; anything else is a meeting of its own.
-	const changed = main.recurrence ? singles : 0;
-	if (changed) main.exceptions = (main.exceptions ?? 0) + changed;
-	if (events.length - 1 > changed) main.moreEvents = events.length - 1 - changed;
+	const further = events.filter((found) => found.event !== main);
+	// Changed dates of a series belong to it; anything else is a meeting of its own.
+	const singles = main.recurrence ? further.filter((found) => found.single) : [];
+	if (singles.length) {
+		main.exceptions = (main.exceptions ?? 0) + singles.length;
+		const dates = (main.dates ??= []);
+		for (const { event: changed, single, cancelled } of singles) {
+			if (dates.length >= MAX_DATES) break;
+			const date = calendarTime(single!.value, single!.zone);
+			if (!date) continue;
+			if (cancelled || method === 'CANCEL') dates.push({ kind: 'cancelled', date });
+			else dates.push({ kind: 'changed', date, ...outline(changed, main) });
+		}
+	}
+	if (!main.dates?.length) delete main.dates;
+	const others = main.recurrence ? further.filter((found) => !found.single) : further;
+	if (others.length) {
+		main.moreEvents = others.length;
+		main.otherEvents = others.slice(0, MAX_EVENTS).map((other) => ({
+			...outline(other.event),
+			...(other.cancelled && { cancelled: true as const }),
+		}));
+	}
 	return method ? { method, ...main } : main;
 }

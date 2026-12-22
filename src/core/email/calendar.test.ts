@@ -71,6 +71,8 @@ describe('parseCalendar', () => {
 const message = (calendar: ReturnType<typeof parseCalendar>) =>
 	({ subject: '', to: [], cc: [], bcc: [], attachments: [], calendar }) as never;
 
+const MOVED = new Date('2026-03-11T10:00:00Z');
+
 describe('recurrence and attendees', () => {
 	const event = (lines: string[]) =>
 		parseCalendar(['BEGIN:VEVENT', ...lines, 'END:VEVENT'].join('\r\n'))!;
@@ -119,7 +121,7 @@ describe('recurrence and attendees', () => {
 		);
 	});
 
-	it('counts the changed dates of a series and the other events of the part', () => {
+	it('lists the changed dates of a series and the other events of the part', () => {
 		const part = (...events: string[][]) =>
 			parseCalendar(
 				[
@@ -134,24 +136,94 @@ describe('recurrence and attendees', () => {
 			summary: 'Series',
 			recurrence: 'FREQ=DAILY',
 			exceptions: 2,
+			dates: [
+				{ kind: 'changed', date: { date: MOVED }, summary: 'Moved' },
+				{ kind: 'changed', date: { date: MOVED }, summary: 'Moved' },
+			],
 			moreEvents: 1,
+			otherEvents: [{ summary: 'Other' }],
 		});
 		const single = part(moved, moved);
-		expect(single).toEqual({ summary: 'Moved', moreEvents: 1 });
-		expect(new Map(headerFields(message(single), {})).get('Note:')).toBe(
-			'The invitation holds 1 more event, not shown here.',
+		expect(single).toEqual({
+			summary: 'Moved',
+			moreEvents: 1,
+			otherEvents: [{ summary: 'Moved' }],
+		});
+		const many = part(
+			series,
+			['SUMMARY:Lunch', 'LOCATION:Hall', 'DTSTART;VALUE=DATE:20260704', 'STATUS:CANCELLED'],
+			...Array.from({ length: 24 }, () => ['SUMMARY:Other']),
+		);
+		const fields = new Map(headerFields(message(many), {}));
+		expect(fields.get('Other events:')).toMatch(
+			/^Lunch, Hall: Saturday, July 4, 2026 \(cancelled\); Other; /,
+		);
+		expect(fields.get('Note:')).toBe('The invitation holds 5 more events, not shown here.');
+	});
+
+	it('says what became of each single date', () => {
+		const calendar = parseCalendar(
+			[
+				'BEGIN:VEVENT',
+				'SUMMARY:Series',
+				'LOCATION:Room 1',
+				'RRULE:FREQ=DAILY',
+				'EXDATE;TZID=Europe/Berlin:20260310T100000',
+				'RDATE;VALUE=PERIOD:20260401T100000Z/PT1H',
+				'END:VEVENT',
+				'BEGIN:VEVENT',
+				'RECURRENCE-ID:20260311T100000Z',
+				'SUMMARY:Series',
+				'LOCATION:Room 2',
+				'DTSTART:20260312T150000Z',
+				'DTEND:20260312T160000Z',
+				'END:VEVENT',
+				'BEGIN:VEVENT',
+				'RECURRENCE-ID:20260313T100000Z',
+				'STATUS:CANCELLED',
+				'END:VEVENT',
+			].join('\r\n'),
+		)!;
+		const fields = new Map(headerFields(message(calendar), { timeZone: 'UTC' }));
+		expect(fields.get('Repeats:')).toBe('Every day');
+		expect(fields.get('Single dates:')).toMatch(
+			/^Cancelled: .*March 10, 2026.* 9:00 AM; .*March 13, 2026.* 10:00 AM\. Added: .*April 1, 2026.*\. Changed: .*March 11, 2026.* 10:00 AM is now .*March 12, 2026, 3:00 \S 4:00 PM, Room 2\.$/,
 		);
 	});
 
-	it('says that dates were cancelled or added without listing them', () => {
+	it('only counts a change that also holds for all later dates', () => {
+		const calendar = parseCalendar(
+			'BEGIN:VEVENT\r\nRRULE:FREQ=DAILY\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nRECURRENCE-ID;RANGE=THISANDFUTURE:20260311T100000Z\r\nEND:VEVENT',
+		)!;
+		expect(calendar).toEqual({ recurrence: 'FREQ=DAILY', exceptions: 1 });
+	});
+
+	it('counts the dates past the first 30, and those it cannot read', () => {
+		const dates = Array.from({ length: 28 }, (_, i) => `202604${String(i + 1).padStart(2, '0')}`);
+		const calendar = event([
+			'RRULE:FREQ=DAILY',
+			`EXDATE;VALUE=DATE:${dates.join(',')}`,
+			`EXDATE;VALUE=DATE:soon,${dates.join(',')}`,
+		]);
+		expect(calendar.dates!.length).toBeLessThanOrEqual(30);
+		expect(new Map(headerFields(message(calendar), {})).get('Repeats:')).toBe(
+			'Every day (28 more dates are added, changed or cancelled, not listed here)',
+		);
+		expect(event(['RRULE:FREQ=DAILY', 'EXDATE:soon'])).toEqual({
+			recurrence: 'FREQ=DAILY',
+			exceptions: 1,
+		});
+	});
+
+	it('lists cancelled and added dates of an event in the order of their kind', () => {
 		const calendar = event([
 			'RRULE:FREQ=DAILY',
 			'EXDATE:20260311T100000Z,20260312T100000Z',
 			'RDATE:20260401T100000Z',
 		]);
-		expect(new Map(headerFields(message(calendar), {})).get('Repeats:')).toBe(
-			'Every day (3 dates are added, changed or cancelled, not listed here)',
-		);
+		const fields = new Map(headerFields(message(calendar), {}));
+		expect(fields.get('Repeats:')).toBe('Every day');
+		expect(fields.get('Single dates:')).toMatch(/^Cancelled: .*; .*\. Added: .*\.$/);
 	});
 
 	it('puts the common recurrence rules into words', () => {

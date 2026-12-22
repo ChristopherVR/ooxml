@@ -55,10 +55,13 @@ invitation's; a pattern that is not converted (a calendar other than the Gregori
 data) is printed in the item's own words (`recurrenceText`) or as one that could not be read. The
 `text/calendar` part is still returned as an attachment. The PDF and HTML header
 block puts common recurrence rules into English words and prints any other rule as written, marked
-as not described. A series is never expanded into dates: dates it adds, changes or cancels are
-counted (`exceptions`) and the page says how many are not listed. Attendees past the first 200 are
-counted too (`moreAttendees`), and so are the other events of the part (`moreEvents`), which are not
-shown. The time an Outlook answer proposes instead is printed beside the meeting's (`proposed`).
+as not described. A series is never expanded into dates. The single dates it adds, changes or cancels
+are counted (`exceptions`); the first 30 that can be read are listed with what a changed one is now
+(`dates`), and the page says how many are not. An Outlook item's dates are printed at the wall-clock
+time of the series, and a changed subject or place only when it is plain ASCII, since the item does
+not name its encoding. When an Outlook item's changed dates cannot be read, none is listed: its
+cancelled and changed days are stored together. The other events of a part are counted (`moreEvents`)
+and the first 20 listed (`otherEvents`). Attendees past the first 200 are counted (`moreAttendees`). The time an Outlook answer proposes instead is printed beside the meeting's (`proposed`).
 
 ### Limits
 
@@ -264,7 +267,8 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
   object is shown only by the picture stored for it.
 - `.msg` OLE object attachments are named on the page but not extracted. S/MIME signatures are not
   checked, and encrypted or compressed S/MIME content is not shown.
-- The single dates a recurring meeting adds, changes or cancels are counted, not listed.
+- Of the single dates a recurring meeting adds, changes or cancels, 30 are listed, and of an
+  invitation's further events 20; the rest is counted.
 - Appended files: other kinds (text, HTML, ZIP, Visio, TIFF) are named, not printed. A Word
   document's pages are counted only after it is laid out.
 - Text outside Windows-1252 needs `fonts` that cover it; PDF/A level U needs every font embedded.

@@ -109,6 +109,7 @@ export function msgCalendar(
 	if (recurrence) {
 		event.recurrence = recurrence.rule;
 		if (recurrence.exceptions) event.exceptions = recurrence.exceptions;
+		if (recurrence.dates) event.dates = recurrence.dates;
 	}
 	// The pattern in the sender's own words; one date of a series does not repeat.
 	const repeats = pattern || flag(0x8223) || (flag(5, MEETING) && !flag(10, MEETING));

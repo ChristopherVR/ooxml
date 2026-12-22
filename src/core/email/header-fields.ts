@@ -1,6 +1,7 @@
 // The fields of Outlook's memo-style header block, shared by the PDF and HTML exports.
 
 import type { EmailCalendarEvent, EmailCalendarTime } from './calendar';
+import { describeDates, describeEvents } from './calendar-dates';
 import { describeAttendees, describeRepeats } from './calendar-text';
 import type { EmailAddress, EmailAttachment, EmailMessage } from './model';
 import type { EmailPdfLabels } from './pdf-export';
@@ -16,6 +17,8 @@ export const DEFAULT_LABELS: EmailPdfLabels = {
 	when: 'When:',
 	location: 'Where:',
 	repeats: 'Repeats:',
+	changes: 'Single dates:',
+	others: 'Other events:',
 	organizer: 'Organizer:',
 	attendees: 'Attendees:',
 	attachments: 'Attachments:',
@@ -53,7 +56,7 @@ const plainSpaces = (text: string) => text.replace(/[\u2009\u202f]/g, ' ');
 
 /** When a meeting is: its start and end, a range on one line, in the zone it was written in. */
 export function formatWhen(
-	event: EmailCalendarEvent,
+	event: Pick<EmailCalendarEvent, 'start' | 'end'>,
 	options: { locale?: string; timeZone?: string },
 ): string {
 	const { start } = event;
@@ -98,8 +101,8 @@ export function describeNotices({ notices = [], calendar }: EmailMessage): strin
 		text.push(
 			`Embedded objects are not shown: ${objects.map(({ name }) => shownName(name ?? '')).join('; ')}.`,
 		);
-	const more = calendar?.moreEvents;
-	if (more)
+	const more = (calendar?.moreEvents ?? 0) - (calendar?.otherEvents?.length ?? 0);
+	if (more > 0)
 		text.push(`The invitation holds ${more} more event${more === 1 ? '' : 's'}, not shown here.`);
 	return text.join(' ');
 }
@@ -133,6 +136,7 @@ export function headerFields(
 ): [string, string][] {
 	const labels = { ...DEFAULT_LABELS, ...options.labels };
 	const list = (addresses: readonly EmailAddress[]) => addresses.map(formatAddress).join('; ');
+	const when = (time: Pick<EmailCalendarEvent, 'start' | 'end'>) => formatWhen(time, options);
 	const authors = message.authors ?? (message.from ? [message.from] : []);
 	const fields: [string, string][] = [
 		[labels.from, list(authors)],
@@ -147,6 +151,7 @@ export function headerFields(
 			labels.repeats,
 			message.calendar ? oneLine(describeRepeats(message.calendar, options.locale), MAX_VALUE) : '',
 		],
+		[labels.changes, describeDates(message.calendar?.dates ?? [], when)],
 		[
 			labels.organizer,
 			message.calendar?.organizer ? formatAddress(message.calendar.organizer) : '',
@@ -161,6 +166,7 @@ export function headerFields(
 					)
 				: '',
 		],
+		[labels.others, describeEvents(message.calendar?.otherEvents ?? [], when)],
 		[labels.attachments, listed.map(({ name }) => shownName(name)).join('; ')],
 		[labels.note, describeNotices(message)],
 	];

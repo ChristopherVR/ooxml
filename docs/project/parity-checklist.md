@@ -352,8 +352,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       paragraph borders, nested tables' columns and metafile pictures stay open. Invitations and
       Outlook items print When, Where, Repeats (common rules in words, any other as written and
       marked), Organizer and Attendees with role and answer (`email/calendar.test.ts`,
-      `email/msg-calendar.test.ts`); a series' changed or cancelled dates and
-      an invitation's further events are counted, not listed.
+      `email/msg-calendar.test.ts`); a series' changed, added and
+      cancelled dates (the first 30) and an invitation's further events (the first 20) are listed
+      (tests not run yet), the rest is counted.
       Signed S/MIME content is read without checking the signature, and encrypted content and OLE
       objects are named on the page, not interpreted (`email/smime.test.ts`). `appendAttachments`
       adds attached PDF, Word, Excel, PowerPoint, picture and message pages within limits

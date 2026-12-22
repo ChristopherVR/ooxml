@@ -2,6 +2,8 @@
 // recurrence rule, so an Outlook item's repetition is described by the same code as an invitation's.
 // Only the Gregorian patterns Outlook's dialog writes are converted; nothing is expanded into dates.
 
+import { MAX_DATES, type EmailSeriesDate } from './calendar-dates';
+
 const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const MINUTES_PER_DAY = 1440;
 const EPOCH_MS = Date.UTC(1601, 0, 1);
@@ -10,6 +12,8 @@ export interface MsgRecurrence {
 	rule: string;
 	/** Dates that were moved, changed or cancelled. */
 	exceptions: number;
+	/** Those that could be read, up to a limit, at the wall-clock time of the series. */
+	dates?: EmailSeriesDate[];
 }
 
 /** The rule, or `undefined` when the bytes are damaged or the pattern is not one converted here. */
@@ -40,6 +44,7 @@ function readPattern(view: DataView): MsgRecurrence | undefined {
 	const count = next();
 	const firstDay = next();
 	const exceptions = next();
+	const removed = at;
 	at += exceptions * 4;
 	const modified = next();
 	at += modified * 4;
@@ -79,5 +84,77 @@ function readPattern(view: DataView): MsgRecurrence | undefined {
 	if (endType === 0x2021) parts.push(`UNTIL=${end.toISOString().slice(0, 10).replace(/-/g, '')}`);
 	else if (endType === 0x2022) parts.push(`COUNT=${count}`);
 	else if (endType !== 0x2023 && endType !== 0xffffffff) return undefined;
-	return { rule: parts.join(';'), exceptions };
+	const dates = readDates(view, removed, exceptions, modified, at);
+	return { rule: parts.join(';'), exceptions, ...(dates.length && { dates }) };
+}
+
+const wallClock = (minutes: number, allDay = false) => ({
+	date: new Date(EPOCH_MS + minutes * 60_000),
+	floating: true,
+	...(allDay && { allDay }),
+});
+
+/**
+ * The single dates of a series: the days listed at `removed`, of which those with an ExceptionInfo
+ * ([MS-OXOCAL] 2.2.1.44.2, after the pattern at `at`) were changed and the others cancelled. What a
+ * damaged item leaves in doubt is left out, so that it is counted and not shown as cancelled.
+ */
+function readDates(
+	view: DataView,
+	removed: number,
+	count: number,
+	modified: number,
+	at: number,
+): EmailSeriesDate[] {
+	const dates: EmailSeriesDate[] = [];
+	const changed = new Set<number>();
+	const long = (offset: number) => view.getUint32(offset, true);
+	try {
+		// ReaderVersion2, WriterVersion2 and the series' start and end offsets come first.
+		if (modified) {
+			if (view.getUint16(at + 16, true) !== modified) return [];
+			let info = at + 18;
+			for (let index = 0; index < modified; index++) {
+				const [start, end, original] = [long(info), long(info + 4), long(info + 8)];
+				const flags = view.getUint16(info + 12, true);
+				info += 14;
+				const texts: string[] = [];
+				// The fields a changed date overrides, in the order of their flags.
+				for (let bit = 0; bit < 9; bit++) {
+					const has = flags & (1 << bit);
+					if (bit !== 0 && bit !== 4) {
+						if (has) info += 4;
+						continue;
+					}
+					const size = has ? view.getUint16(info + 2, true) : 0;
+					if (has) info += 4 + size;
+					if (info > view.byteLength) return [];
+					// The text in the item's own code page: only plain ASCII is sure.
+					const text = String.fromCharCode(
+						...new Uint8Array(view.buffer, view.byteOffset + info - size, Math.min(size, 200)),
+					);
+					texts.push(/^[\x20-\x7e]*$/.test(text) ? text.trim() : '');
+				}
+				changed.add(Math.floor(original / MINUTES_PER_DAY));
+				if (dates.length >= MAX_DATES) continue;
+				const [summary, location] = texts;
+				dates.push({
+					kind: 'changed',
+					date: wallClock(original),
+					start: wallClock(start),
+					end: wallClock(end),
+					...(summary && { summary }),
+					...(location && { location }),
+				});
+			}
+		}
+		for (let index = 0; index < count && dates.length < MAX_DATES; index++) {
+			const day = long(removed + index * 4);
+			if (!changed.has(Math.floor(day / MINUTES_PER_DAY)))
+				dates.push({ kind: 'cancelled', date: wallClock(day, true) });
+		}
+		return dates;
+	} catch {
+		return []; // Truncated.
+	}
 }

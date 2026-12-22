@@ -3,6 +3,7 @@
 
 import type { EmailCalendarEvent } from './calendar';
 
+export type { EmailOtherEvent, EmailSeriesDate } from './calendar-dates';
 export type { EmailCalendarAttendee, EmailCalendarEvent, EmailCalendarTime } from './calendar';
 
 /** A mailbox: a display name, an address, or both. */

@@ -151,13 +151,15 @@ export function describeRecurrence(rule: string, locale?: string): string {
 
 /** How often a meeting repeats, with a note of the single dates that are not listed. */
 export function describeRepeats(event: EmailCalendarEvent, locale?: string): string {
-	const { recurrence, recurrenceText, exceptions } = event;
+	const { recurrence, recurrenceText } = event;
+	const exceptions = (event.exceptions ?? 0) - (event.dates?.length ?? 0);
 	let text = '';
 	if (recurrence) text = describeRecurrence(recurrence, locale);
 	else if (recurrenceText !== undefined)
 		text = recurrenceText || 'A repeating meeting whose pattern could not be read';
-	if (!text || !exceptions) return text;
-	return `${text} (${exceptions} date${exceptions === 1 ? ' is' : 's are'} added, changed or cancelled, not listed here)`;
+	if (!text || exceptions < 1) return text;
+	const more = event.dates ? ' more' : '';
+	return `${text} (${exceptions}${more} date${exceptions === 1 ? ' is' : 's are'} added, changed or cancelled, not listed here)`;
 }
 
 const ROLES: Readonly<Record<string, string>> = {
