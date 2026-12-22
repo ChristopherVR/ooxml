@@ -63,6 +63,37 @@ const gridWidths = (xml: string) =>
 	[...xml.matchAll(/<a:gridCol\b[^>]*\bw="(\d+)"/gu)].map(([, w]) => Number(w));
 
 describe('table drawing round trip', () => {
+	it('keeps the runs and paragraphs of both cells when the eraser merges them', async () => {
+		const zip = await JSZip.loadAsync(await seed());
+		const path = 'ppt/slides/slide1.xml';
+		const body = (xml: string) => `<a:txBody><a:bodyPr/><a:lstStyle/>${xml}</a:txBody>`;
+		const cells = [
+			'<a:p><a:pPr algn="r"/><a:r><a:rPr lang="en-US" b="1"/><a:t>Bold</a:t></a:r><a:r><a:rPr lang="en-US"/><a:t> plain</a:t></a:r></a:p><a:p><a:r><a:rPr lang="en-US"/><a:t>Second</a:t></a:r></a:p>',
+			'<a:p><a:r><a:rPr lang="de-DE" i="1"/><a:t>Kursiv</a:t></a:r></a:p>',
+		];
+		let index = 0;
+		const rich = (await zip.file(path)!.async('string')).replace(
+			/<a:txBody>[\s\S]*?<\/a:txBody>/gu,
+			(old) => (index < 2 ? body(cells[index++]!) : old),
+		);
+		zip.file(path, rich);
+		const { table, xml } = await edit(
+			(loaded) => eraseTableStroke(loaded, { x0: 0.5, y0: 0, x1: 0.5, y1: 0.5 }, gridOf(loaded)),
+			await zip.generateAsync({ type: 'uint8array' }),
+		);
+		expect(table.tableData!.rows[0]!.cells[0]).toMatchObject({
+			text: 'Bold plain\nSecond\nKursiv',
+			gridSpan: 2,
+		});
+		expect(xml).not.toMatch(/<a:t>[^<]*\n/u);
+		const first = /<a:tc\b[\s\S]*?<\/a:tc>/u.exec(xml)![0];
+		expect(first.match(/<a:p>/gu)).toHaveLength(3);
+		expect(first).toMatch(/algn="r"/u);
+		expect(first).toMatch(/b="1"[^>]*>(?:<\/a:rPr>)?<a:t>Bold<\/a:t>/u);
+		expect(first).toMatch(/lang="de-DE"/u);
+		expect(first).toMatch(/i="1"/u);
+	});
+
 	it('saves a cell split by a drawn line and merges it back with the eraser', async () => {
 		const drawn = await edit((table) =>
 			drawTableStroke(table, { x0: 0.25, y0: 0, x1: 0.25, y1: 0.5 }, gridOf(table), PEN),

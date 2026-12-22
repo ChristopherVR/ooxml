@@ -8,11 +8,13 @@
  * Positions are fractions of the table's width and height in the direction of its logical columns,
  * so the caller owns the pixels, the zoom and right-to-left mirroring.
  */
-import type { PptxTableData, TablePptxElement } from '../../core/types';
+import type { PptxTableData, TablePptxElement, TextSegment } from '../../core/types';
 import { updateMergeAttrsInRawXml } from '../../core/core/runtime/table-cell-rawxml-ops';
 import { NO_TABLE_EDGE, TABLE_DIAGONAL_KEYS, withTableEdge } from './table-cell-edges';
 import type { TableEdgeLine, TableEdgeSide } from './table-cell-edges';
 import { insertTableElementColumn, insertTableElementRow } from './table-data-grid-ops';
+import { tableCellSegments, withCellSegments } from './table-cell-rich-text';
+import { tableCellSourceXml } from './table-cell-source';
 import { mergeCells, splitCell } from './table-merge';
 import type { CellRect } from './table-merge';
 
@@ -176,7 +178,11 @@ function edgeRegion(
 	);
 }
 
-function merged(data: PptxTableData, region: CellRect): PptxTableData {
+/**
+ * Merge a region into its first cell, which keeps the paragraphs and runs of every cell with text,
+ * one after another. `source` is the element `data` came from, for the markup of those runs.
+ */
+function merged(data: PptxTableData, region: CellRect, source?: TablePptxElement): PptxTableData {
 	const { startRow, startCol, endRow, endCol } = region;
 	if (startRow === endRow && startCol === endCol) return data;
 	const next = mergeCells(
@@ -186,20 +192,22 @@ function merged(data: PptxTableData, region: CellRect): PptxTableData {
 		],
 		data,
 	);
-	const alone = data.rows.every((row, r) =>
-		row.cells.every(
-			(cell, c) =>
-				(r === startRow && c === startCol) ||
-				r < startRow ||
-				r > endRow ||
-				c < startCol ||
-				c > endCol ||
-				!cell.text?.trim(),
-		),
-	);
-	if (!alone) return next;
-	// Only the first cell has text: it keeps it as it is, formatting and outer spaces included.
 	const own = data.rows[startRow]!.cells[startCol]!;
+	const segments: TextSegment[] = [];
+	let others = false;
+	for (let row = startRow; row <= endRow; row++) {
+		for (let column = startCol; column <= endCol; column++) {
+			const cell = data.rows[row]!.cells[column]!;
+			if (cell.hMerge || cell.vMerge || !cell.text?.trim()) continue;
+			others ||= cell !== own;
+			if (segments.length > 0) segments.push({ text: '\n', isParagraphBreak: true, style: {} });
+			segments.push(...tableCellSegments(cell, source && tableCellSourceXml(source, row, column)));
+		}
+	}
+	// With text in the first cell only, that cell stays exactly as it is.
+	const content = others
+		? withCellSegments({ ...own, paragraphs: own.paragraphs ?? [] }, segments)
+		: own;
 	return {
 		...next,
 		rows: next.rows.map((row, r) =>
@@ -209,7 +217,7 @@ function merged(data: PptxTableData, region: CellRect): PptxTableData {
 						cells: row.cells.map((cell, c) => {
 							if (c !== startCol) return cell;
 							const { gridSpan, rowSpan, hMerge, vMerge } = cell;
-							return { ...own, gridSpan, rowSpan, hMerge, vMerge };
+							return { ...content, gridSpan, rowSpan, hMerge, vMerge };
 						}),
 					}
 				: row,
@@ -440,7 +448,7 @@ export function eraseTableStroke(
 		next = splitCell(twin.startRow, twin.startCol, next);
 		// The merged cell keeps the far edge of the cell it takes in.
 		const far = data.rows[twin.startRow]!.cells[twin.startCol]!.style;
-		next = merged(next, part(region, axis, first, last));
+		next = merged(next, part(region, axis, first, last), element);
 		next = carryFarEdge(next, region, sides.before, far);
 		beside.splice(beside.indexOf(twin), 1);
 		beside[beside.indexOf(region)] = { ...region, startRow: -1 };
