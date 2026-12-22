@@ -85,20 +85,23 @@ function criteriaXml(c: PivotCondition): string {
 
 /** Both named timeline ranges and field conditions live in the same filters collection. */
 export function pivotConditionsXml(pivot: PivotTable, previous?: XmlElement): string {
-	const old = new Map<number, XmlElement>();
+	// A field can have a timeline's range and a filter of its own: keep their entries apart.
+	const old = new Map<string, XmlElement>();
+	const keyOf = (fld: number, timeline: boolean) => `${fld}${timeline ? 't' : ''}`;
 	const used = new Set<number>();
 	for (const node of previous ? children(previous, 'filter', NS.x) : []) {
 		const id = Number(att(node, 'id'));
 		if (!Number.isInteger(id) || id < 0 || used.has(id)) continue;
 		used.add(id);
-		old.set(Number(att(node, 'fld')), node);
+		old.set(keyOf(Number(att(node, 'fld')), node.hasAttribute('name')), node);
 	}
 	let next = 1;
 	const entries = (c: PivotCondition, timeline = false) => {
 		const field = conditionField(pivot, c);
 		const fld = pivot.fields.indexOf(field);
-		const source = old.get(fld);
-		old.delete(fld);
+		const key = keyOf(fld, timeline);
+		const source = old.get(key);
+		old.delete(key);
 		while (used.has(next)) next++;
 		const id = source ? Number(att(source, 'id')) : next++;
 		const text = isCaptionCondition(c);

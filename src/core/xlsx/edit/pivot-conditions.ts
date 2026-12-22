@@ -2,6 +2,7 @@ import type { PivotCondition, PivotTable, PivotTablePatch, PivotValueField } fro
 import { pivotColumnFields, pivotRowFields } from '../pivot/axes';
 import { conditionField, pivotConditions } from '../pivot/condition';
 import { isDateCondition, pivotDateFilterFields } from '../pivot/date-condition';
+import { pivotDateFilters } from '../pivot/date-filters';
 import { pivotMeasures } from '../pivot/measures';
 
 /** A saved value filter names a measure by position. Never retarget it to a
@@ -57,6 +58,16 @@ export function reconcilePivotConditions(
 	if (patch.condition) next.condition = { ...patch.condition };
 	const further = patch.moreConditions ?? retained;
 	if (further.length) next.moreConditions = structuredClone(further);
+	// A pair on one field is only taken over from the file, never made here.
+	const paired = (pivot: PivotTable) => {
+		const ranges = new Set(pivotDateFilters(pivot).map((range) => range.field));
+		return pivotConditions(pivot)
+			.filter((c) => isDateCondition(c) && ranges.has(conditionField(pivot, c)))
+			.map((c) => conditionField(pivot, c));
+	};
+	const before = paired(old);
+	if (paired(next).some((field) => !before.includes(field)))
+		throw new Error('A field filtered by a timeline cannot also take a date filter.');
 	if (connected && pivotConditions(next).some((entry) => !isDateCondition(entry)))
 		throw new Error('Remove connected slicers and timelines before setting a condition.');
 }

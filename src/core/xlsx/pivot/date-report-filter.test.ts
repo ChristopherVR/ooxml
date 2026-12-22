@@ -81,6 +81,38 @@ describe('timelines beside other filters and on several reports', () => {
 		expect(() => edit.insertTimeline(1, { pivot: name, field: 'Sold' })).toThrow(/Clear/);
 	});
 
+	it('keeps a timeline and a Date Filter that a file has on the same field', async () => {
+		const { wb, edit, make } = twoDates();
+		const name = make(0);
+		const timeline = edit.insertTimeline(1, { pivot: name, field: 'Sold' });
+		const cache = `NativeTimeline_${timeline}`;
+		edit.setTimelineSelection(cache, { start: '2025-01-15T00:00:00', end: '2025-03-31T00:00:00' });
+		const sold = wb.sheets[0]!.rows.get(3)!.get(0)!.value as number;
+		const older = { kind: 'dateOlderThan' as const, value: sold + 1 };
+		expect(() => edit.updatePivotTable(1, name, { condition: older })).toThrow(/timeline/);
+
+		// A file that holds both: the saved cells below are what both leave.
+		wb.sheets[1]!.pivotTables![0]!.condition = older;
+		const report = wb.sheets[1]!.pivotTables![0]!;
+		edit.updatePivotTable(1, name, { valueNumberFormat: '0.0' });
+		expect(pivotGrid(wb.sheets[1]!.pivotTables![0]!).values.at(-1)?.[1]).toBe(6);
+		expect(report.dateFilter?.field).toBe('Sold');
+		const again = await loadXlsx(await saveXlsx(wb));
+		expect(again.warnings).toEqual([]);
+		const read = again.sheets[1]!.pivotTables![0]!;
+		expect([read.condition?.kind, read.dateFilter?.field]).toEqual(['dateOlderThan', 'Sold']);
+		// Either of the two can still change or go.
+		const next = createEditSession(again);
+		next.setTimelineSelection(cache, null);
+		expect(pivotGrid(again.sheets[1]!.pivotTables![0]!).values.at(-1)?.[1]).toBe(7);
+		expect(() =>
+			next.setTimelineSelection(cache, {
+				start: '2025-02-01T00:00:00',
+				end: '2025-02-28T00:00:00',
+			}),
+		).toThrow(/Clear/);
+	});
+
 	it('connects one timeline to two reports', async () => {
 		const { wb, edit, make } = twoDates();
 		const names = [make(0), make(20)];

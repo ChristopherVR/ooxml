@@ -72,12 +72,18 @@ export const pivotConditions = (
 export const conditionField = (pivot: Pick<PivotTable, 'rowField'>, c: PivotCondition): string =>
 	c.field ?? pivot.rowField;
 
-/** Timelines and ordinary date filters can coexist on different fields of a report. */
+/** Timelines and ordinary date filters can coexist on different fields of a report. On one field
+ * they do only when the file already has both: how Excel combines a new pair is not measured. */
 export function supportsTimelineField(pivot: PivotTable, field: string): boolean {
 	return (
 		!!pivot.dateFields?.includes(field) &&
 		pivot.pageFilter?.field !== field &&
-		pivotConditions(pivot).every((c) => isDateCondition(c) && conditionField(pivot, c) !== field)
+		pivotConditions(pivot).every(
+			(c) =>
+				isDateCondition(c) &&
+				(conditionField(pivot, c) !== field ||
+					pivotDateFilters(pivot).some((range) => range.field === field)),
+		)
 	);
 }
 
@@ -123,8 +129,6 @@ function validateCondition(pivot: PivotTable, c: PivotCondition, rows: string[])
 		const field = conditionField(pivot, c);
 		if (!pivotDateFilterFields(pivot, [...rows, ...pivotColumnFields(pivot)]).includes(field))
 			throw new Error('Choose a date field on the rows or columns of the PivotTable to filter.');
-		if (pivotDateFilters(pivot).some((range) => range.field === field))
-			throw new Error('A field filtered by a timeline cannot also take a date filter.');
 		validateDateCondition(c);
 		return;
 	}
