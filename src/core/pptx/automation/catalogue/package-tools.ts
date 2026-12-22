@@ -51,7 +51,7 @@ export const packageTools: readonly AutomationTool[] = [
 	editTool({
 		name: 'set_custom_xml_part',
 		description:
-			'Create or replace a custom XML part of the presentation or of one slide, named by the namespace of its root element: the part with that namespace is replaced (its store id kept), else one is added. The XML must be well-formed UTF-8 with a namespaced root, without a DTD or entity declarations.',
+			'Create or replace a custom XML part of the presentation or of one slide, named by the namespace of its root element: the part with that namespace is replaced (its store id kept, unless another slide uses it too: then this one gets a copy with a new id), else one is added. The XML must be well-formed UTF-8 with a namespaced root, without a DTD or entity declarations.',
 		format: 'pptx',
 		extensions: DECK_EDIT_EXTENSIONS,
 		input: schemas.SetCustomXmlPartSchema.shape,

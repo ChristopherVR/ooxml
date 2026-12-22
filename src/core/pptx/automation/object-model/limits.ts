@@ -12,7 +12,7 @@ export interface ObjectModelLimits {
 	batchPackageLength: number;
 	/** Table cells one batch creates. */
 	createdCells: number;
-	/** Times one batch saves the working file, as reading the id of a new slide does. */
+	/** Times one batch saves the working file, as reading the id of a new slide or inserting slides does. */
 	saves: number;
 	/** Property values read by one batch; each cell of a table's `values` is one. */
 	loadedValues: number;

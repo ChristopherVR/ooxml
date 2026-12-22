@@ -118,6 +118,12 @@ export class DeckTransaction {
 			throw limitExceeded(`One batch may create ${this.limits.createdCells} table cells`);
 	}
 
+	/** Counts writing the whole file: saving the deck, or copying slides into it. */
+	countSave(): void {
+		if (++this.#saves > this.limits.saves)
+			throw limitExceeded(`One batch may save its changes ${this.limits.saves} times`);
+	}
+
 	async deck(): Promise<PptxData> {
 		return (await this.#load()).data;
 	}
@@ -148,7 +154,7 @@ export class DeckTransaction {
 		this.#firstKeys ??= slideKeys;
 		this.#deck = {
 			data,
-			attached: new AttachedData(zip, ownerLookup(slideKeys, parts)),
+			attached: new AttachedData(zip, ownerLookup(slideKeys, parts), this.ids),
 			keys: new Map(data.slides.map((slide, index) => [slide, slideKeys[index]!])),
 			ids: new Map(parts.map(({ id }, index) => [slideKeys[index]!, id])),
 			prepared: new Set(),
@@ -237,8 +243,7 @@ export class DeckTransaction {
 	async flush(): Promise<Uint8Array> {
 		const deck = this.#deck;
 		if (!deck || !(this.#edited || deck.attached.dirty)) return this.#bytes;
-		if (++this.#saves > this.limits.saves)
-			throw limitExceeded(`One batch may save its changes ${this.limits.saves} times`);
+		this.countSave();
 		let bytes = this.#edited
 			? await saveDeckBytes({ pptxData: deck.data }, this.#bytes)
 			: this.#bytes;

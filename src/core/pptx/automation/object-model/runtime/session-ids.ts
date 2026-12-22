@@ -8,6 +8,23 @@ export class SessionIds {
 	readonly #shapes = new Map<string, number>();
 	readonly #repaired = new Map<string, number>();
 
+	/** The store ids of custom XML parts that became copies, by their owner and the id before. */
+	readonly #customXml = new Map<string, string>();
+
+	renameCustomXml(owner: string, from: string, to: string): void {
+		this.#customXml.set(JSON.stringify([owner, from]), to);
+	}
+
+	/** The id a script knows a part by, then the ones it got later. */
+	*customXmlIds(owner: string, id: string): Generator<string> {
+		for (
+			let next: string | undefined = id;
+			next !== undefined;
+			next = this.#customXml.get(JSON.stringify([owner, next]))
+		)
+			yield next;
+	}
+
 	nextSlideKey(): string {
 		return `slide-${++this.#slides}`;
 	}

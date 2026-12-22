@@ -63,6 +63,32 @@ describe('custom XML tools', () => {
 		expect(after).not.toContain('custData');
 	});
 
+	it('removes the entries of a strict slide with the part', async () => {
+		const added = await setPptxCustomXmlPart(await createTestPptxBytes(1), xml('x'), 0);
+		const zip = await openZip(added.bytes);
+		const part = (await readSlideParts(zip))[0]?.part ?? '';
+		const slide = (await zip.file(part)?.async('string')) ?? '';
+		const base = 'http://schemas.openxmlformats.org/';
+		const strict = 'http://purl.oclc.org/ooxml/';
+		zip.file(
+			part,
+			slide
+				.replace(`${base}presentationml/2006/main`, `${strict}presentationml/main`)
+				.replace(
+					`${base}officeDocument/2006/relationships`,
+					`${strict}officeDocument/relationships`,
+				),
+		);
+		expect(await zip.file(part)?.async('string')).toContain('purl.oclc.org');
+		const removed = await removePptxCustomXmlPart(
+			await zip.generateAsync({ type: 'uint8array' }),
+			{ storeId: added.storeId },
+			0,
+		);
+		const after = await (await openZip(removed.bytes)).file(part)?.async('string');
+		expect(after).not.toContain('custData');
+	});
+
 	it('is registered with the other tools', async () => {
 		const tool = pptxTools.find(({ name }) => name === 'set_custom_xml_part');
 		if (tool?.kind !== 'edit') throw new Error('Not an edit tool');

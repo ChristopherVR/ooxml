@@ -111,18 +111,25 @@ function typedParagraphs(text: string, donor: TextSegment | undefined): TextSegm
 		);
 }
 
-/** Replaces a span. New text takes the format of the first run it replaces, or of the one before. */
-export function replaceSpan(element: PptxElementWithText, span: Span, text: string): void {
+/**
+ * Replaces a part of the text, or all of it without `part`. New text takes the format of the first
+ * run it replaces, or of the one before.
+ */
+export function replaceSpan(
+	element: PptxElementWithText,
+	part: Span | undefined,
+	text: string,
+): void {
+	const span = part ?? { start: 0, end: plainText(element).length };
 	const segments = splitAt(splitAt(segmentsOf(element), span.start), span.end);
 	const pieces = piecesOf(segments);
-	const everything = span.start === 0 && span.end >= (pieces.at(-1)?.end ?? 0);
 	const before: Piece[] = [];
 	const replaced: Piece[] = [];
 	const after: Piece[] = [];
 	for (const piece of pieces) {
-		// An empty field at an end of the span is beside it, not in it.
+		// An empty field at an end of a part is beside it, not in it, even where the part ends the text.
 		const beside =
-			!everything &&
+			part !== undefined &&
 			piece.end === piece.start &&
 			isObject(piece.segment) &&
 			(piece.start === span.start || piece.end === span.end);

@@ -206,14 +206,13 @@ export async function addCustomXmlPart(
 
 /**
  * Gives `owner`'s part another content. A part that something else uses too stays as it is there:
- * the owner's relationships then lead to a copy with a store id of its own, `copyId`.
+ * the owner's relationships then lead to a copy with a store id of its own.
  */
 export async function replaceCustomXmlPart(
 	zip: JSZip,
 	owner: string,
 	item: OwnedCustomXmlPart,
 	xml: string,
-	copyId: string = newStoreId(zip),
 ): Promise<OwnedCustomXmlPart> {
 	const root = parseCustomXml(xml);
 	if (!(await hasOtherOwner(zip, owner, item.part))) {
@@ -222,7 +221,7 @@ export async function replaceCustomXmlPart(
 	}
 	const ownerRels = relationshipsPartFor(owner);
 	const rels = parseRelationships(await text(zip, ownerRels));
-	const created = await createPart(zip, xml, copyId, relationshipBaseOf(rels));
+	const created = await createPart(zip, xml, newStoreId(zip), relationshipBaseOf(rels));
 	for (const id of item.relationshipIds) {
 		const rel = rels.get(id);
 		if (rel) rels.set(id, { ...rel, target: relativeToOwner(owner, created.part) });

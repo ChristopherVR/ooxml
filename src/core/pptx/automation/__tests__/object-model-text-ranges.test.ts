@@ -30,8 +30,14 @@ describe('replacing text beside a field without text', () => {
 		replaceSpan(inside, { start: 4, end: 6 }, '-');
 		expect(fields(inside)).toBe(0);
 		const all = box(run('Page '), run('', { fieldType: 'slidenum' }));
-		replaceSpan(all, { start: 0, end: 5 }, 'x');
-		expect(fields(all)).toBe(0);
+		replaceSpan(all, undefined, 'x');
+		expect([plainText(all), fields(all)]).toEqual(['x', 0]);
+	});
+
+	it('keeps it after a part that is all the characters', () => {
+		const element = box(run('Page '), run('', { fieldType: 'slidenum' }));
+		replaceSpan(element, { start: 0, end: 5 }, 'Slide ');
+		expect([plainText(element), fields(element)]).toEqual(['Slide ', 1]);
 	});
 
 	it('does not split text with a phonetic guide', () => {

@@ -57,6 +57,7 @@ Details that are worth knowing:
 - **Adjustments:** `adjustments.get(index)` and `set(index, value)` use a fraction of the shape for a length and degrees for an angle. The MCP tool `set_shape_adjustments` takes the raw guide values instead.
 - **Cell borders:** a line between two cells is set on both. A border property is `null` while the table style decides it.
 - **Ids:** a slide id is its number in the file. Layout and master ids are part names; treat them as opaque.
+- **Custom XML:** changing a part that another slide uses too gives this slide a copy with a new `id`. The object you hold still works; load its `id` again.
 - **Inserting slides:** both decks need the same slide size, and a source deck with embedded fonts or its own table styles is refused.
 
 ## What is not covered
@@ -67,7 +68,7 @@ Selection, events, images and exports, hyperlinks, groups, bindings, backgrounds
 
 ## Untrusted scripts
 
-The object model never evaluates code and makes no network requests. Running a script is up to the host: use a sandbox for code you do not trust. The object model bounds what a script can ask for, by default 10,000 calls, 10 million characters of text, 140 million characters of Base64 presentations, 100,000 created table cells and 500,000 values read per sync, 1,000 syncs per run and 20 undo steps. A presentation that lists two slides with the same id is refused. Pass `limits` to `PresentationSession` to change them. A batch over a limit is dropped as a whole.
+The object model never evaluates code and makes no network requests. Running a script is up to the host: use a sandbox for code you do not trust. The object model bounds what a script can ask for, by default 10,000 calls, 10 million characters of text, 140 million characters of Base64 presentations, 100,000 created table cells, 500,000 values read and 500 saves of the working file per sync (each `insertSlidesFromBase64` is one, and so is reading the id of a new slide), 1,000 syncs per run and 20 undo steps. A presentation that lists two slides with the same id is refused. Pass `limits` to `PresentationSession` to change them. A batch over a limit is dropped as a whole.
 
 An edit that would change macros, custom ribbons or a signed file is refused.
 

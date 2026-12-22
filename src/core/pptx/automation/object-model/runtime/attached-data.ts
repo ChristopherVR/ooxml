@@ -12,6 +12,7 @@ import type { PptxTag } from '../../../index';
 import { addOwnerCustomXml, removeOwnerCustomXml } from '../../package/owner-custom-xml';
 import type { PartOwner } from '../../package/part-owner';
 import { readOwnerTags, writeOwnerTags } from '../../package/owner-tags';
+import type { SessionIds } from './session-ids';
 
 /** What owns the data, by a key that outlives a save (a slide's part name may not). */
 export interface DataOwner {
@@ -57,6 +58,7 @@ export class AttachedData {
 	constructor(
 		private readonly zip: JSZip,
 		private readonly lookup: OwnerLookup,
+		private readonly ids: SessionIds,
 	) {}
 
 	get dirty(): boolean {
@@ -118,6 +120,19 @@ export class AttachedData {
 		return found;
 	}
 
+	/** The entry a script knows by `id`, also after it became a copy with another one. */
+	findCustomXml(
+		owner: DataOwner,
+		entries: readonly CustomXmlEntry[],
+		id: string,
+	): CustomXmlEntry | undefined {
+		for (const candidate of this.ids.customXmlIds(keyOf(owner), id)) {
+			const entry = entries.find((part) => part.id === candidate);
+			if (entry) return entry;
+		}
+		return undefined;
+	}
+
 	async addCustomXml(owner: DataOwner, xml: string): Promise<CustomXmlEntry> {
 		const namespace = parseCustomXml(xml).namespaceURI ?? '';
 		const list = await this.customXml(owner);
@@ -165,9 +180,12 @@ export class AttachedData {
 		for (const entry of list.removed) await removeOwnerCustomXml(zip, part, saved(entry));
 		for (const entry of list.entries) {
 			if (!entry.item) await addOwnerCustomXml(zip, part, entry.xml, entry.id);
-			// One another owner uses too becomes a copy, under the id the script knows it by.
-			else if (list.changed.has(entry))
-				await replaceCustomXmlPart(zip, part, saved(entry), entry.xml, entry.item.storeId);
+			else if (list.changed.has(entry)) {
+				const { storeId } = await replaceCustomXmlPart(zip, part, saved(entry), entry.xml);
+				// One another owner uses too became a copy with an id of its own.
+				if (storeId !== undefined && storeId !== entry.id)
+					this.ids.renameCustomXml(keyOf(list.owner), entry.id, storeId);
+			}
 		}
 	}
 }

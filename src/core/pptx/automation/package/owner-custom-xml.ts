@@ -19,6 +19,7 @@ import {
 } from '../../../opc/custom-xml-parts';
 import { openZip } from '../../../opc/zip-limits';
 import { NS, buildXml, first, parseXml, relAttr, type XmlElement } from '../../../xml/index';
+import { normalizeNamespaceUri, toStrictNamespaceUri } from '../../../xml/strict-namespace-map';
 import { createPresentationElement, removeIfEmpty } from '../../core/utils/cust-data-list-dom';
 import { OwnerDocument, PRESENTATION_PART, readSlideParts } from './part-owner';
 
@@ -42,6 +43,12 @@ export async function addOwnerCustomXml(
 	return added;
 }
 
+/** Strict files have namespaces of their own for the elements and for `r:id`. */
+const isPresentationMl = ({ namespaceURI }: XmlElement) =>
+	normalizeNamespaceUri(namespaceURI ?? '') === NS.p;
+const relationOf = (element: XmlElement): string =>
+	relAttr(element, 'id') ?? element.getAttributeNS(toStrictNamespaceUri(NS.r), 'id') ?? '';
+
 /** Removes the part and every entry that names it, those of the owner's shapes included. */
 export async function removeOwnerCustomXml(
 	zip: JSZip,
@@ -51,8 +58,8 @@ export async function removeOwnerCustomXml(
 	const xml = await zip.file(part)?.async('string');
 	if (xml?.includes('custData')) {
 		const doc = parseXml(xml, { label: part });
-		const stale = (Array.from(doc.getElementsByTagNameNS(NS.p, 'custData')) as XmlElement[]).filter(
-			(element) => item.relationshipIds.includes(relAttr(element, 'id') ?? ''),
+		const stale = (Array.from(doc.getElementsByTagNameNS('*', 'custData')) as XmlElement[]).filter(
+			(element) => isPresentationMl(element) && item.relationshipIds.includes(relationOf(element)),
 		);
 		for (const element of stale) {
 			const list = element.parentNode as XmlElement;

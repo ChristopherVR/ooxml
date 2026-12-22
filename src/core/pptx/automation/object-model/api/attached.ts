@@ -76,6 +76,7 @@ interface CustomXmlModel {
 }
 
 export class CustomXmlPart extends ClientObject {
+	/** The store id. Changing a part another slide uses too makes a copy with an id of its own. */
 	declare readonly id: string;
 	declare readonly namespaceUri: string;
 
@@ -136,7 +137,9 @@ const partCollection: ObjectMembers<CustomXmlScope> = {
 		keys: async (scope, transaction) =>
 			(await partsOf(scope, transaction)).map((entry) => entry.id),
 		find: async (scope, key, transaction) => {
-			const entry = (await partsOf(scope, transaction)).find(({ id }) => id === key);
+			const attached = await transaction.attached();
+			const parts = await partsOf(scope, transaction);
+			const entry = attached.findCustomXml(scope.owner, parts, String(key));
 			return entry && { owner: scope.owner, entry };
 		},
 	},

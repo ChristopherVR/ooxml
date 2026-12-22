@@ -68,6 +68,7 @@ export async function insertSlides(
 	if (slideIndices.length === 0) return;
 
 	const mastersBefore = mastersOf(await transaction.deck());
+	transaction.countSave();
 	const imported = await importSlidePackage(bytes, source, { slideIndices, insertAt: target + 1 });
 	transaction.insertedSlides(imported.bytes, target + 1, slideIndices.length);
 	transaction.markChanged();

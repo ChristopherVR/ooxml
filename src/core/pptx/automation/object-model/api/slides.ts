@@ -123,6 +123,20 @@ const slideOwner = async (slide: PptxSlide, transaction: DeckTransaction): Promi
 	key: await transaction.slideKey(slide),
 });
 
+/** Applies the layout; each placeholder it adds gets an id no shape of the slide had before. */
+async function addPlaceholders(
+	slide: PptxSlide,
+	layout: PptxSlideLayout,
+	transaction: DeckTransaction,
+): Promise<void> {
+	const owner: ShapeOwner = { data: await slideOwner(slide, transaction), slide };
+	const before = new Set(shapesOf(owner));
+	applyLayoutToSlide(await transaction.deck(), slide, layout);
+	for (const element of shapesOf(owner))
+		if (!before.has(element))
+			element.shapeId = String(await transaction.newShapeId(owner.data, shapesOf(owner)));
+}
+
 export class Slide extends ClientObject {
 	declare readonly id: string;
 	/** Zero-based position in the presentation. */
@@ -164,7 +178,9 @@ export class Slide extends ClientObject {
 	applyLayout(slideLayout: SlideLayout): void {
 		queueCall<PptxSlide>(this, 'applyLayout', [slideLayout], async (slide, args, transaction) => {
 			const { layout } = await argumentModel<LayoutModel>(args[0], SlideLayout, transaction);
-			applyLayoutToSlide(await transaction.deck(), slide, layout);
+			const data = await slideOwner(slide, transaction);
+			await transaction.prepareShapes(data, shapesOf({ data, slide }));
+			await addPlaceholders(slide, layout, transaction);
 		});
 	}
 
@@ -259,7 +275,7 @@ export class SlideCollection extends ClientCollection<Slide> {
 				slide.slideNumber = position + 1;
 			});
 			const added = slides[index];
-			if (added) applyLayoutToSlide(pptxData, added, layout);
+			if (added) await addPlaceholders(added, layout, transaction);
 		});
 	}
 }

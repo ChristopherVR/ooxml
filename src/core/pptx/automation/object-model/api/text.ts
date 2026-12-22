@@ -147,7 +147,7 @@ const setText = (range: RangeModel, value: unknown) => {
 	if (hasNonXml(value.replaceAll('\v', '')))
 		throw invalid('The text has characters a presentation cannot store');
 	const span = spanOf(range);
-	replaceSpan(range.element, span, value);
+	replaceSpan(range.element, range.extent && span, value);
 	const { length } = value.replace(/\r\n?/gu, '\n');
 	range.move({ start: span.start, end: span.start + length });
 };

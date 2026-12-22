@@ -131,7 +131,7 @@ export class TextFrame extends ClientObject {
 
 	deleteText(): void {
 		queueCall<FrameModel>(this, 'deleteText', [], ({ element }) =>
-			replaceSpan(element, { start: 0, end: plainText(element).length }, ''),
+			replaceSpan(element, undefined, ''),
 		);
 	}
 

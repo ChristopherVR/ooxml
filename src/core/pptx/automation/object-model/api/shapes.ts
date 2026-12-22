@@ -25,7 +25,7 @@ import {
 	type ShapeModel,
 	type ShapeOwner,
 } from '../model/shapes';
-import { plainText, replaceSpan } from '../model/text-ranges';
+import { replaceSpan } from '../model/text-ranges';
 import type { DataOwner } from '../runtime/attached-data';
 import { ClientObject } from '../runtime/client-object';
 import type { DeckTransaction } from '../runtime/deck-transaction';
@@ -267,7 +267,7 @@ export class ShapeCollection extends ClientCollection<Shape> {
 			if (typeof args[0] !== 'string') throw invalid('Expected the text as a string');
 			const element = createTextElement('', placeOf(optionsOf(args[1], PLACE)));
 			textValue(args[0].replaceAll('\v', ''));
-			replaceSpan(element, { start: 0, end: plainText(element).length }, args[0]);
+			replaceSpan(element, undefined, args[0]);
 			return { element, name: 'TextBox' };
 		});
 	}
