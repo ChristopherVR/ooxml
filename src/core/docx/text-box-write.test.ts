@@ -356,3 +356,27 @@ describe('inserted text boxes', () => {
 		expect(xml).toContain('later');
 	});
 });
+
+it('leaves each line of WordArt its own font when another is taken out', async () => {
+	const loaded = await loadDocx(await blank());
+	const image = {
+		...newBox(['Summer', 'Sale'], false),
+		textBoxContent: { blocks: [], wordArt: { fill: '1769A5' } },
+	};
+	(loaded.model.blocks[0] as Paragraph).runs.push({ text: '', image });
+	const saved = await loaded.save();
+	const zip = await JSZip.loadAsync(saved);
+	// Only the first line, whose properties come first.
+	const xml = (await xmlOf(saved)).replace(/w:ascii="Arial" w:hAnsi="Arial"/, (fonts) =>
+		fonts.replaceAll('Arial', 'Impact'),
+	);
+	expect(xml).toContain('"Impact"');
+	zip.file('word/document.xml', xml);
+	const back = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+	const box = (back.model.blocks[0] as Paragraph).runs.find((run) => run.image)!.image!;
+	expect(box.textBoxEditable).toBe(true);
+	box.textBoxText = ['Sale'];
+	const edited = await xmlOf(await back.save());
+	expect(edited).toContain('<w:t>Sale</w:t>');
+	expect(edited).not.toContain('"Impact"');
+});

@@ -141,6 +141,18 @@ describe('live preview of a picture', () => {
 		expect(drawings()).toBe(before);
 	});
 
+	it('leaves nothing behind when the page cannot be painted', async () => {
+		const { preview, drawings } = await setUp({
+			printedPages: () => {
+				throw new Error('no page');
+			},
+		});
+		const before = drawings();
+		preview.show({ edits: [{ key: 'color', value: 'grayscale' }] });
+		await rest();
+		expect(drawings()).toBe(before);
+	});
+
 	it('draws only the last of the entries passed over', async () => {
 		const { preview } = await setUp();
 		for (const sharpen of [0.1, 0.2, 0.3]) preview.show({ settings: { sharpen } });

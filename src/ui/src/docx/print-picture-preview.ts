@@ -31,15 +31,16 @@ function drawnPictures(pages: HTMLElement, doc: ProseMirrorNode, pos: number): H
 	);
 }
 
-/** Shows `preview` on the pages; undefined when they do not show the picture. */
+/** Shows `preview` where the pages show the picture; each step that takes it away goes to `undo`. */
 export function paintOnPages(
 	{ view, pos }: { view: { state: { doc: ProseMirrorNode } }; pos: number },
 	preview: PreviewedPicture,
 	pages: PrintedPages | undefined,
-): (() => void) | undefined {
+	undo: (() => void)[],
+): void {
 	const image = inlineNodeRun(preview.node)?.image;
-	if (!pages || !image) return undefined;
-	const undo = drawnPictures(pages.element, view.state.doc, pos).map((drawn) => {
+	if (!pages || !image) return;
+	for (const drawn of drawnPictures(pages.element, view.state.doc, pos)) {
 		const box = boxOf(drawn);
 		// Laid out as a float, whatever its wrapping: that gives what a picture is painted with.
 		const [paint] = paragraphFloats(
@@ -55,7 +56,7 @@ export function paintOnPages(
 			},
 			pages.theme,
 		);
-		if (!paint) return () => undefined;
+		if (!paint) continue;
 		const shown = pictureElement(
 			paint,
 			(part, type) => preview.source(part, type) ?? pages.pictureUrl(part, type),
@@ -64,12 +65,11 @@ export function paintOnPages(
 		shown.classList.add('dve-print-picture-preview');
 		shown.setAttribute('aria-hidden', 'true');
 		place(shown, box);
-		drawn.after(shown);
-		drawn.style.visibility = 'hidden';
-		return () => {
+		undo.push(() => {
 			shown.remove();
 			drawn.style.removeProperty('visibility');
-		};
-	});
-	return undo.length ? () => undo.forEach((step) => step()) : undefined;
+		});
+		drawn.after(shown);
+		drawn.style.visibility = 'hidden';
+	}
 }

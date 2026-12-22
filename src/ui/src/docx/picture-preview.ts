@@ -40,11 +40,16 @@ const REST_MS = 80;
 const PREVIEW_PART = 'dve-preview';
 
 /** Paints the picture's own view, in the views that show it. */
-function paintInView({ view, pos }: ChosenPicture, preview: PreviewedPicture) {
+function paintInView(
+	{ view, pos }: ChosenPicture,
+	preview: PreviewedPicture,
+	undo: (() => void)[],
+): void {
 	const dom = view.nodeDOM(pos);
 	const repaint = dom && pictureRepainters.get(dom);
-	repaint?.(preview);
-	return repaint && (() => repaint());
+	if (!repaint) return;
+	undo.push(() => repaint());
+	repaint(preview);
 }
 
 const canHover = () => Boolean(globalThis.matchMedia?.('(any-hover: hover)').matches);
@@ -56,14 +61,13 @@ export function createPicturePreview(host: PictureLookHost): PicturePreview {
 	let running = false;
 	let waiting: (() => Promise<void>) | undefined;
 	let copy: { key: string; opened: Promise<PicturePreviewCopy> } | undefined;
-	/** Takes the preview on screen away. */
-	let painted: (() => void) | undefined;
+	/** What takes the preview on screen away, each noted as it is painted. */
+	const painted: (() => void)[] = [];
 	let url: string | undefined;
 
 	const restore = () => {
 		window.removeEventListener('beforeprint', restore);
-		painted?.();
-		painted = undefined;
+		for (let undo = painted.pop(); undo; undo = painted.pop()) undo();
 		if (url) URL.revokeObjectURL(url);
 		url = undefined;
 	};
@@ -132,11 +136,9 @@ export function createPicturePreview(host: PictureLookHost): PicturePreview {
 			// The last preview goes and this one comes in one step, so the picture does not blink.
 			restore();
 			// Print Layout hides the view of the body, but shows that of an open header or note.
-			const steps = [paintInView, paintOnPages].map((paint) =>
-				paint(now, preview, host.printedPages?.()),
-			);
-			if (steps.some(Boolean)) painted = () => steps.forEach((step) => step?.());
-			if (!painted) return;
+			paintInView(now, preview, painted);
+			paintOnPages(now, preview, host.printedPages?.(), painted);
+			if (!painted.length) return;
 			url = drawn;
 			drawn = undefined;
 			window.addEventListener('beforeprint', restore);

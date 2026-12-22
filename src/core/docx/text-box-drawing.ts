@@ -10,6 +10,7 @@ import {
 	WORD_ART_SIZE_PT,
 	type WordArtStyle,
 } from '../drawingml/word-art';
+import { lineSources } from './text-box-lines';
 import type { TextEffectColor } from './text-effects';
 
 const solid = (value: string): DrawingFill => ({
@@ -81,11 +82,17 @@ export function simpleTextBoxDrawing(
 		? (previous.textBoxContent?.blocks ?? []).filter((block) => block.type === 'paragraph')
 		: [];
 	const look = before.find((block) => block.runs[0])?.runs[0];
-	const blocks: Paragraph[] = (lines.length ? lines : ['']).map((line, index) => {
+	const shown = lines.length ? lines : [''];
+	const matched = lineSources(
+		shown,
+		before.map(({ runs }) => runs.map(({ text }) => text).join('')),
+	);
+	const blocks: Paragraph[] = shown.map((line, index) => {
 		const id = `txbx-p${index}`;
 		if (!wordArt) return { type: 'paragraph', id, runs: [{ text: line }] };
-		const paragraph = before[index] ?? before[0] ?? NEW_LINE;
-		const run = before[index]?.runs[0] ?? look;
+		const source = before[matched[index] ?? 0];
+		const paragraph = source ?? NEW_LINE;
+		const run = source?.runs[0] ?? look;
 		return { ...paragraph, id, runs: [wordArtRun(line, wordArt, run)] };
 	});
 	return {

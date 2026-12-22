@@ -39,7 +39,8 @@ async function onPages() {
 	line.append(drawn, other);
 	element.append(line);
 	document.body.append(element);
-	const show = (partName: string) =>
+	const show = (partName: string) => {
+		const undo: (() => void)[] = [];
 		paintOnPages(
 			{ view, pos },
 			{
@@ -47,14 +48,17 @@ async function onPages() {
 				source: (part) => (part === 'preview' ? 'blob:preview' : undefined),
 			},
 			{ element, pictureUrl: () => 'blob:document', theme: undefined },
+			undo,
 		);
+		return () => undo.forEach((step) => step());
+	};
 	return { line, drawn, other, show, view, pos, node };
 }
 
 describe('a picture preview on the pages', () => {
 	it('stands in the place of the picture until it is taken away', async () => {
 		const { line, drawn, other, show } = await onPages();
-		const undo = show('preview')!;
+		const undo = show('preview');
 		const shown = line.querySelector<HTMLElement>('.dve-print-picture-preview')!;
 		expect(shown.getAttribute('src')).toBe('blob:preview');
 		expect(shown.style).toMatchObject({ left: '12px', top: '3px', width: '240px' });
@@ -80,7 +84,9 @@ describe('a picture preview on the pages', () => {
 		const preview = { node, source: () => undefined };
 		const element = document.createElement('div');
 		const pages = { element, pictureUrl: () => undefined, theme: undefined };
-		expect(paintOnPages({ view, pos }, preview, pages)).toBeUndefined();
-		expect(paintOnPages({ view, pos }, preview, undefined)).toBeUndefined();
+		const undo: (() => void)[] = [];
+		paintOnPages({ view, pos }, preview, pages, undo);
+		paintOnPages({ view, pos }, preview, undefined, undo);
+		expect(undo).toEqual([]);
 	});
 });

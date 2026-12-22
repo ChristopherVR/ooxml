@@ -73,6 +73,11 @@ export class PrintPageWindow {
 		this.mount(index);
 		const clone = this.pages[index]?.sheet.cloneNode(true) as HTMLElement | undefined;
 		if (!existed) this.unmount(index);
+		// A picture's preview (print-picture-preview.ts) follows the picture it hides.
+		for (const preview of clone?.querySelectorAll('.dve-print-picture-preview') ?? []) {
+			(preview.previousElementSibling as HTMLElement | null)?.style.removeProperty('visibility');
+			preview.remove();
+		}
 		return clone;
 	}
 }

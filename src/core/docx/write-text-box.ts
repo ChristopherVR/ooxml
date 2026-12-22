@@ -7,6 +7,7 @@ import { EMU_PER_PIXEL } from './drawing';
 import { drawingEffectExtent } from './write-drawing-wrap';
 import { first } from '../xml/index';
 import { isElement, makeNS, makeW, type XmlDocument, type XmlElement } from './xml';
+import { lineSources } from './text-box-lines';
 import { patchWordArtRun, wordArtRunProperties } from './write-word-art';
 import { wordArtPaintEquals, type WordArtStyle } from '../drawingml/word-art';
 import { applyWordArtWarp } from '../drawingml/word-art-write';
@@ -28,6 +29,7 @@ const descendants = (root: XmlElement, ns: string, local: string) =>
 
 /** What a paragraph of WordArt keeps when its text changes. */
 interface LineSource {
+	text: string;
 	paragraph?: XmlElement | undefined;
 	run?: XmlElement | undefined;
 }
@@ -39,9 +41,14 @@ function paragraphsFor(
 	wordArt?: WordArtStyle,
 	sources: readonly LineSource[] = [],
 ): XmlElement[] {
-	return (lines.length ? lines : ['']).map((line, index) => {
+	const shown = lines.length ? lines : [''];
+	const matched = lineSources(
+		shown,
+		sources.map(({ text }) => text),
+	);
+	return shown.map((line, index) => {
 		const paragraph = makeW(doc, 'p');
-		const source = sources[index] ?? sources[0];
+		const source = sources[matched[index] ?? 0];
 		if (source?.paragraph) add(paragraph, source.paragraph.cloneNode(true) as XmlElement);
 		else if (wordArt) {
 			// The editor draws WordArt centred.
@@ -181,6 +188,9 @@ export function patchTextBox(
 		const sources =
 			style && priorStyle
 				? descendants(content, W_NS, 'p').map((paragraph) => ({
+						text: descendants(paragraph, W_NS, 't')
+							.map((node) => node.textContent ?? '')
+							.join(''),
 						paragraph: first(paragraph, 'pPr', W_NS),
 						run: first(first(paragraph, 'r', W_NS), 'rPr', W_NS),
 					}))
