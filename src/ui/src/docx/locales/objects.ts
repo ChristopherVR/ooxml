@@ -38,6 +38,8 @@ export const enObjects = {
 		'The item holds a drawing that cannot be copied.',
 	'The data bound to this section cannot be kept in step.':
 		'The data bound to this section cannot be kept in step.',
+	'Track Changes does not record added or deleted items.':
+		'Track Changes does not record added or deleted items.',
 	'Turn off Track Changes to add or delete items.':
 		'Turn off Track Changes to add or delete items.',
 	'Select whole paragraphs or rows of one story.': 'Select whole paragraphs or rows of one story.',
@@ -112,6 +114,8 @@ export const frObjects: ObjectStrings = {
 		"L'élément contient un dessin qui ne peut pas être copié.",
 	'The data bound to this section cannot be kept in step.':
 		'Les données liées à cette section ne peuvent pas être synchronisées.',
+	'Track Changes does not record added or deleted items.':
+		'Le suivi des modifications n’enregistre pas les éléments ajoutés ou supprimés.',
 	'Turn off Track Changes to add or delete items.':
 		'Désactivez le suivi des modifications pour ajouter ou supprimer des éléments.',
 	'Select whole paragraphs or rows of one story.':
@@ -185,6 +189,8 @@ export const deObjects: ObjectStrings = {
 		'Das Element enthält eine Zeichnung, die nicht kopiert werden kann.',
 	'The data bound to this section cannot be kept in step.':
 		'Die an diesen Abschnitt gebundenen Daten können nicht abgeglichen werden.',
+	'Track Changes does not record added or deleted items.':
+		'„Änderungen nachverfolgen“ zeichnet hinzugefügte oder gelöschte Elemente nicht auf.',
 	'Turn off Track Changes to add or delete items.':
 		'Deaktivieren Sie „Änderungen nachverfolgen“, um Elemente hinzuzufügen oder zu löschen.',
 	'Select whole paragraphs or rows of one story.':
@@ -256,6 +262,8 @@ export const esObjects: ObjectStrings = {
 		'El elemento contiene un dibujo que no se puede copiar.',
 	'The data bound to this section cannot be kept in step.':
 		'Los datos enlazados a esta sección no se pueden mantener sincronizados.',
+	'Track Changes does not record added or deleted items.':
+		'Control de cambios no registra los elementos agregados o eliminados.',
 	'Turn off Track Changes to add or delete items.':
 		'Desactive Control de cambios para agregar o eliminar elementos.',
 	'Select whole paragraphs or rows of one story.':
@@ -320,6 +328,7 @@ export const zhObjects: ObjectStrings = {
 	'The rows of this table cannot be changed.': '无法更改此表格的行。',
 	'The item holds a drawing that cannot be copied.': '该项目包含无法复制的绘图。',
 	'The data bound to this section cannot be kept in step.': '无法使绑定到该节的数据保持同步。',
+	'Track Changes does not record added or deleted items.': '修订不会记录添加或删除的项目。',
 	'Turn off Track Changes to add or delete items.': '请关闭修订以添加或删除项目。',
 	'Select whole paragraphs or rows of one story.': '请选择文档同一位置中的完整段落或行。',
 	'Turn off Track Changes to insert this control.': '请关闭修订以插入此控件。',

@@ -246,6 +246,11 @@ export async function editRepeatingItem(
 		comments: copiedComments,
 	});
 	host.tools.focusView(view);
+	if (shown && host.recordsChanges?.())
+		showProtectionNotice(
+			view,
+			translate(host.locale, 'Track Changes does not record added or deleted items.'),
+		);
 	return shown;
 }
 

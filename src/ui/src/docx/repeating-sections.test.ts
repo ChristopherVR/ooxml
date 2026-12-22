@@ -349,9 +349,13 @@ describe('repeating section items in the editor', () => {
 		caretIn(view, 'Bob');
 		await choose(editor, 'repeating-after');
 		expect(texts(view)).toEqual(['Ada', 'Bob', 'Bob', 'After']);
+		const untracked = 'Track Changes does not record added or deleted items.';
+		expect(notice(editor)).toBe(untracked);
+		editor.shadowRoot!.querySelector('.dve-protection-notice')!.remove();
 		caretIn(view, 'Ada');
 		await choose(editor, 'repeating-delete');
 		expect(texts(view)).toEqual(['Bob', 'Bob', 'After']);
+		expect(notice(editor)).toBe(untracked);
 		const { xml } = await xmlOf(editor);
 		expect(xml).not.toMatch(/<w:(ins|del) /);
 		expect(coreOf(editor).recordsChanges()).toBe(true);
