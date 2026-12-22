@@ -142,6 +142,23 @@ procedures, host objects or dialogs. A request holds at most 64 expressions of 8
 characters and computes for at most one second; `graceMillis` later the page stops the
 Worker. The answer is undefined once the run goes on.
 
+#### What the debugger cannot do
+
+`vba-interpreter` 0.2.104 hands `onPause` a frozen copy of each frame's scalar variables and takes
+back only a command. Object, array and record variables, module variables and `Me` are left out of
+that copy, and a call into the program made during a pause waits for the paused run to end. So the
+Worker can neither change a variable nor look inside an object or array. Three additions to its
+`InterpreterDebugger` would allow it:
+
+- Assign during a pause: a function that takes a frame of the stack (or a module), a variable name
+  and a scalar value, converts the value as `Let` does and reports the VBA error if it cannot.
+- Expand during a pause: a function that takes a frame (or a module) and a path such as a name,
+  indexes and members, and returns a limited page of array elements, record fields or class
+  variables. The snapshot would list object and array variables with their type and bounds. It must
+  not call a `Property Get`, which can have side effects.
+- Evaluate during a pause: run an expression in the paused frame without queueing behind the run,
+  under limits of its own. Watches could then read module variables, objects and arrays.
+
 ### The protocol
 
 Messages are plain structured-cloneable objects (version `VBA_RUN_PROTOCOL`, 1). The page sends
@@ -290,7 +307,8 @@ and overflows as it would in the macro. It can also use the project's constants
 with side effects would run it again at every pause, so the watch says the name
 is not available instead. Module variables, objects, arrays, text over 256
 characters, `Err` and `Rnd` are refused the same way. One pause may spend a second on
-all watches together. Object expansion and editing suspended variables remain unsupported. See [debugging a run](#debugging-a-run) for snapshot limits.
+all watches together. Variables cannot be edited during a pause, and objects and arrays are not
+listed or expanded: [the interpreter has no hook for either](#what-the-debugger-cannot-do). See [debugging a run](#debugging-a-run) for snapshot limits.
 
 ### Assigning and renaming macros
 
