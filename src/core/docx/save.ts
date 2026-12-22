@@ -24,7 +24,8 @@ import { withMergeMedia } from './merge-media';
 import { deepEqual } from './deep-equal';
 import { stampModified } from './save-modified';
 import { applyDataBindings } from './data-binding';
-import { writeGlossaryEntries } from './glossary-document';
+import { writeGlossaryEntries } from './glossary-write';
+import { splitMovedRanges } from './split-moved-ranges';
 import { writeBibliographyPart } from './bibliography-part';
 import { buildXml, parseXml, type XmlDocument } from './xml';
 import type { PackageContext } from './parse';
@@ -260,8 +261,9 @@ export async function saveDocx(
 			? (binding.sourceRelationshipIds ??= scanUsedRelationshipIds(source.document))
 			: [];
 		const reservedRelationships = [...sourceIds, ...existingRelationships.keys()];
-		const write = (target: XmlDocument, next: DocumentModel) =>
-			applyModel(
+		const write = (target: XmlDocument, next: DocumentModel) => {
+			splitMovedRanges(target, originalBlocks, next.blocks);
+			return applyModel(
 				target,
 				next,
 				originalBlocks,
@@ -273,6 +275,7 @@ export async function saveDocx(
 				undefined,
 				existingRelationships,
 			);
+		};
 		document = bindSaveEnvironment(source.document, env);
 		let written: ReturnType<typeof write> | undefined;
 		if (preferred)
