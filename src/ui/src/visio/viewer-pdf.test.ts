@@ -169,12 +169,8 @@ describe('vector page conversion', () => {
 
 	it('fades a reflection with a soft mask and says that its blur is missing', () => {
 		const model = scene();
-		model.pages[0]!.shapes[0]!.style.reflection = {
-			size: 0.5,
-			opacity: 0.4,
-			distance: 0.1,
-			blur: 0,
-		} as never;
+		const reflection = { size: 0.5, opacity: 0.4, distance: 0.1, blur: 0 };
+		model.pages[0]!.shapes[0]!.style.reflection = reflection;
 		const sharp = convert(model);
 		expect(sharp.fallback).toEqual([]);
 		expect(sharp.degraded).toEqual([]);
@@ -182,7 +178,7 @@ describe('vector page conversion', () => {
 		const text = latin1(buildVectorPdf([sharp.page!]));
 		expect(text).toContain('/SMask << /S /Luminosity');
 		expect(text).toContain('/C0 [0.4] /C1 [0]');
-		model.pages[0]!.shapes[0]!.style.reflection!.blur = 0.05;
+		reflection.blur = 0.05;
 		expect(convert(model).degraded.join(' ')).toMatch(/Blur and soft-edge filters/);
 	});
 
