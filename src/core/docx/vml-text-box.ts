@@ -1,4 +1,4 @@
-import { parseCssDeclarations } from '../text/html-tokens';
+import { parseCssDeclarations } from '../text/css-values';
 import { EMU_PER_PIXEL } from '../units/constants';
 import { elements, first, NS } from '../xml/index';
 import type { DrawingContext } from './drawing';

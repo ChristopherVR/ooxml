@@ -110,7 +110,7 @@ const layoutSharedAreas: NonNullable<Options['esbuildPlugins']>[number] = {
  * `part-relationships.ts`) only for a document with a diagram, which splits those engines off in
  * the split builds. A build that does not split would wrap every module behind those imports for
  * lazy evaluation and keep whole barrels it reaches, so there the imports stay static, as before:
- * the engines are in that bundle anyway. Compare follows the same rule: its already-async public
+ * the engines are in that bundle anyway. The `altChunk` readers follow. Compare follows the same rule: its already-async public
  * entry loads the comparison engine on first use, without lifting shared dependency wrappers into
  * the non-splitting layout and UI packages.
  */
@@ -125,7 +125,7 @@ const inlineDocxEngines = (except?: RegExp): NonNullable<Options['esbuildPlugins
 			const source = await readFile(path, 'utf8');
 			const modules: string[] = [];
 			const contents = source.replace(
-				/(?<!typeof )import\('(\.\/(?:chart(?:-paint|-save)?|diagram-(?:resolve|save|cache|data-xml)|compare|save))'\)/g,
+				/(?<!typeof )import\('(\.\/(?:chart(?:-paint|-save)?|diagram-(?:resolve|save|cache|data-xml)|compare|save|alt-chunks))'\)/g,
 				(_, specifier: string) => {
 					modules.push(specifier);
 					return `Promise.resolve(__docxChartEngine${modules.length - 1})`;

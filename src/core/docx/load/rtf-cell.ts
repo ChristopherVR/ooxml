@@ -1,5 +1,5 @@
 // Borders, shading and row properties of RTF tables, as the RTF 1.9.1 specification lists them.
-import { isPercentageShading, type PercentageShading } from '../percentage-shading';
+import type { PercentageShading } from '../percentage-shading';
 import type { TableBorderSide, TableBorders, TableRowProperties } from '../table-model';
 import type { StBorder } from '../generated/wml-simple-types';
 import type { TableCell } from '../model';
@@ -56,9 +56,12 @@ const ROW_SIDES = new Map<string, Side>([
 	['trbrdrh', 'insideH'],
 	['trbrdrv', 'insideV'],
 ]);
-const PATTERNS = [5, 10, 12, 15, 20, 25, 30, 35, 37, 40, 45, 50, 55, 60, 62, 65, 70, 75, 80, 85]
-	.concat(87, 90, 95)
-	.map((amount) => ({ amount, pattern: `pct${amount}` }));
+const PATTERNS: PercentageShading['pattern'][] = (
+	[
+		5, 10, 12, 15, 20, 25, 30, 35, 37, 40, 45, 50, 55, 60, 62, 65, 70, 75, 80, 85, 87, 90, 95,
+	] as const
+).map((amount) => `pct${amount}` as const);
+const amountOf = (pattern: string) => Number(pattern.slice(3));
 
 type Palette = readonly (string | undefined)[];
 
@@ -122,10 +125,9 @@ export function shadeCell(cell: TableCell, shading: RtfShading, palette: Palette
 	if (back) cell.shadingFill = back;
 	if (percent < 2.5) return;
 	const nearest = PATTERNS.reduce((best, item) =>
-		Math.abs(item.amount - percent) < Math.abs(best.amount - percent) ? item : best,
+		Math.abs(amountOf(item) - percent) < Math.abs(amountOf(best) - percent) ? item : best,
 	);
-	const pattern = { pattern: nearest.pattern, ...(fore && { color: fore }) };
-	if (isPercentageShading(pattern)) cell.percentageShading = pattern satisfies PercentageShading;
+	cell.percentageShading = { pattern: nearest, ...(fore && { color: fore }) };
 }
 
 /** `\trrh`, `\trhdr` and `\trkeep`. */

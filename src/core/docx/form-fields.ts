@@ -47,10 +47,10 @@ export function parseFormField(ffData: XmlElement): FormField | undefined {
 	if (enabled !== undefined) field.enabled = enabled;
 	const calcOnExit = onOffElement(first(ffData, 'calcOnExit'));
 	if (calcOnExit !== undefined) field.calcOnExit = calcOnExit;
-	const entryMacro = getW(first(ffData, 'entryMacro'), 'val');
-	if (entryMacro) field.entryMacro = entryMacro;
-	const exitMacro = getW(first(ffData, 'exitMacro'), 'val');
-	if (exitMacro) field.exitMacro = exitMacro;
+	for (const key of ['entryMacro', 'exitMacro'] as const) {
+		const macro = getW(first(ffData, key), 'val');
+		if (macro) field[key] = macro;
+	}
 	const helpText = infoText(first(ffData, 'helpText'));
 	if (helpText) field.helpText = helpText;
 	const statusText = infoText(first(ffData, 'statusText'));
@@ -167,13 +167,18 @@ export function writeFormFieldData(
 	const current = parseFormField(ffData);
 	if (current && sameField(current, field)) return ffData;
 	if (current?.name !== field.name) setChild(ffData, 'name', valued(doc, 'name', field.name ?? ''));
-	for (const key of ['enabled', 'calcOnExit'] as const)
-		if (current?.[key] !== field[key])
-			setChild(ffData, key, field[key] === undefined ? undefined : onOff(doc, key, field[key]));
-	for (const key of ['entryMacro', 'exitMacro'] as const) {
-		const macro = field[key];
-		if (current?.[key] !== macro)
-			setChild(ffData, key, macro ? valued(doc, key, macro) : undefined);
+	for (const key of ['enabled', 'calcOnExit', 'entryMacro', 'exitMacro'] as const) {
+		const value = field[key];
+		if (current?.[key] !== value)
+			setChild(
+				ffData,
+				key,
+				typeof value === 'boolean'
+					? onOff(doc, key, value)
+					: value
+						? valued(doc, key, value)
+						: undefined,
+			);
 	}
 	for (const key of ['helpText', 'statusText'] as const) {
 		if (JSON.stringify(current?.[key]) === JSON.stringify(field[key])) continue;

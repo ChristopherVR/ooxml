@@ -1,6 +1,6 @@
 import { vmlSolidPaint } from '../drawingml/vml-fill';
 import type { DrawingLine } from '../drawingml/types';
-import { parseCssDeclarations } from '../text/html-tokens';
+import { parseCssDeclarations } from '../text/css-values';
 import { EMU_PER_PIXEL } from '../units/constants';
 import { first } from '../xml/index';
 import type { InlineImage } from './inline-model';

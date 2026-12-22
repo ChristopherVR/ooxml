@@ -1,6 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { imageContentType } from '../drawingml/image-content-type';
-import { readJpegPhysicalHeightPt } from '../drawingml/picture-raster-header';
+import { readJpegPhysicalHeightPt } from '../drawingml/jpeg-header';
 import { pngChunks } from '../drawingml/raster-decode';
 import { resolvePartPath, type Relationship } from '../opc/relationships';
 import type { NumberingPictureBullet } from './numbering-model';

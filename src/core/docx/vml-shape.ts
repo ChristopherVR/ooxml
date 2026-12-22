@@ -1,4 +1,4 @@
-import { parseCssDeclarations } from '../text/html-tokens';
+import { parseCssDeclarations } from '../text/css-values';
 import { children, elements, first } from '../xml/index';
 import type { InlineImage } from './inline-model';
 import type { ShapeSpec } from './shape-model';

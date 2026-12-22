@@ -1,5 +1,5 @@
 import { elements, first, makeNS } from '../xml/index';
-import { parseCssDeclarations } from '../text/html-tokens';
+import { parseCssDeclarations } from '../text/css-values';
 import type { InlineImage, PicturePlacement } from './inline-model';
 import { isVmlPictureWashout, vmlFraction, WASHOUT_LUMINANCE } from './picture-watermark';
 import type { DrawingPictureCrop } from '../drawingml/picture-crop';

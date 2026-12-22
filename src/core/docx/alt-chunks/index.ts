@@ -2,10 +2,13 @@
 // place. Read when the document loads and only for a document that has one. The parts are untrusted
 // files inside an untrusted file, so one budget covers all of them, those nested in them included,
 // and a part that is damaged, too large or not understood is reported and left out. The element and
-// its part are never changed: saving copies them.
+// its part are never changed: saving copies them. The loader passes `readPackage` in and this module
+// is the only lazy one: importing the loader from here would make a build that does not split keep
+// every module of it (`docx-lazy-engines-inline` in `tsup.config.ts`).
 import type JSZip from 'jszip';
 import { declaredEntrySize, openZip } from '../../opc/zip-limits';
 import { withImportedContent, type ImportedContent } from '../imported-content';
+import { readRtf } from '../load/rtf';
 import { rtfStart } from '../load/rtf-header';
 import type { Block, DocumentModel, Table } from '../model';
 import { prepareListNumberFormats } from '../numbering-list-format';
@@ -16,7 +19,17 @@ import { onOffElement } from '../simple-types';
 import { flatCells, flatChildren, flatRows } from '../parse-content-control';
 import { first, getR, named, type XmlElement } from '../xml';
 import { adoptContent } from './adopt';
-import { MAX_CHUNK_BLOCKS, type ReadChunk } from './formats';
+import {
+	decodeHtml,
+	decodePlain,
+	MAX_CHUNK_BLOCKS,
+	readArchiveChunk,
+	readHtmlChunk,
+	readTextChunk,
+	type ReadChunk,
+} from './formats';
+
+type ReadPackage = typeof import('../parse').readPackage;
 
 const MIB = 1024 * 1024;
 /** The most chunks shown, in the document and in its chunks together. */
@@ -108,7 +121,11 @@ function countBlocks(blocks: readonly Block[]): number {
 }
 
 /** A nested WordprocessingML package, with what its own chunks show already in place. */
-async function readPackageChunk(bytes: Uint8Array, budget: ChunkBudget): Promise<ReadChunk> {
+async function readPackageChunk(
+	bytes: Uint8Array,
+	budget: ChunkBudget,
+	readPackage: ReadPackage,
+): Promise<ReadChunk> {
 	// The parts are counted before any is inflated, against what is left for all the chunks.
 	const limits = { maxInputBytes: MAX_PART_BYTES, maxTotalBytes: budget.bytes };
 	const archive = await openZip(bytes, { ...limits, label: 'altChunk' });
@@ -123,7 +140,6 @@ async function readPackageChunk(bytes: Uint8Array, budget: ChunkBudget): Promise
 		maxTotalBytes: Math.max(1, declared),
 		maxDocumentPartBytes: MAX_PART_BYTES,
 	};
-	const { readPackage } = await import('../parse');
 	budget.depth++;
 	try {
 		const { model, media } = await readPackage(bytes, {
@@ -140,19 +156,18 @@ async function readChunk(
 	bytes: Uint8Array,
 	contentType: string,
 	budget: ChunkBudget,
+	readPackage: ReadPackage,
 ): Promise<ReadChunk> {
-	if (bytes[0] === 0x50 && bytes[1] === 0x4b) return readPackageChunk(bytes, budget);
+	if (bytes[0] === 0x50 && bytes[1] === 0x4b) return readPackageChunk(bytes, budget, readPackage);
 	if (rtfStart(bytes) !== undefined) {
-		const { readRtf } = await import('../load/rtf');
 		const { model, media } = await readRtf(bytes, { maxInputBytes: MAX_PART_BYTES }, true);
 		return { model, media };
 	}
-	const formats = await import('./formats');
 	if (/^(?:message\/rfc822|multipart\/related|application\/x-mimearchive)\b/i.test(contentType))
-		return formats.readArchiveChunk(bytes);
+		return readArchiveChunk(bytes);
 	if (/^(?:text\/html|application\/xhtml\+xml)\b/i.test(contentType))
-		return formats.readHtmlChunk(formats.decodeHtml(bytes));
-	if (/^text\/plain\b/i.test(contentType)) return formats.readTextChunk(formats.decodePlain(bytes));
+		return readHtmlChunk(decodeHtml(bytes));
+	if (/^text\/plain\b/i.test(contentType)) return readTextChunk(decodePlain(bytes));
 	throw new ChunkRefused('format');
 }
 
@@ -167,6 +182,7 @@ export async function readAltChunks(
 	zip: JSZip,
 	{ rels, contentTypes }: Pick<DrawingContext, 'rels' | 'contentTypes'>,
 	limits: ResolvedDocxLimits,
+	readPackage: ReadPackage,
 	budget: ChunkBudget = {
 		depth: 0,
 		chunks: MAX_CHUNKS,
@@ -189,7 +205,7 @@ export async function readAltChunks(
 			if (size > MAX_PART_BYTES || size > budget.bytes) throw new ChunkRefused('limit');
 			budget.bytes -= size;
 			const type = contentTypeForPart(contentTypes, partName) ?? '';
-			const chunk = await readChunk(await file.async('uint8array'), type, budget);
+			const chunk = await readChunk(await file.async('uint8array'), type, budget, readPackage);
 			budget.blocks -= countBlocks(chunk.model.blocks);
 			if (budget.blocks < 0) throw new ChunkRefused('limit');
 			const prefix = `altChunk${order + 1}-`;

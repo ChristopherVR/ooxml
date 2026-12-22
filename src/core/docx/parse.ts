@@ -494,7 +494,7 @@ export async function readPackage(
 	if (scanned.has('altChunk'))
 		await (
 			await import('./alt-chunks')
-		).readAltChunks(body, model, media, zip, drawings, limits, options.chunkBudget);
+		).readAltChunks(body, model, media, zip, drawings, limits, readPackage, options.chunkBudget);
 	if (vba.warning) model.warnings.push(vba.warning);
 	const extension = officeFileExtension(contentTypeForPart(drawings.contentTypes, mainPart));
 	const context: PackageContext = {

@@ -1,5 +1,5 @@
 import { parseVmlColor, parseVmlOpacity } from '../color/vml-color';
-import { parseCssColorHex } from '../text/html-tokens';
+import { parseCssColorHex } from '../text/css-values';
 import type { ChartGradientFill } from './gradient-definition';
 import type { AttributeReader, DrawingColor, DrawingFill } from './types';
 

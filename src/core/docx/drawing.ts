@@ -2,7 +2,7 @@ import { svgPictureRelationship } from '../drawingml/svg-picture';
 import { parseDrawingEffects } from '../drawingml/drawing-effects';
 import { parseDrawingPictureFill } from '../drawingml/picture-fill';
 import { imageContentType as guessContentType } from '../drawingml/image-content-type';
-import { parseCssDeclarations } from '../text/html-tokens';
+import { parseCssDeclarations } from '../text/css-values';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Parses w:drawing (wp:inline / wp:anchor pictures) and legacy w:pict (VML) into InlineImage.
 // Adapted layout/EMU-conversion approach from pptx-viewer-new packages/core/src/core (DrawingML

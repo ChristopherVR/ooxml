@@ -1,7 +1,7 @@
 // Bookmarks of RTF text (`\bkmkstart`, `\bkmkend`), which REF and PAGEREF fields name.
 import { runPositions } from '../inline-marker-positions';
 import type { Paragraph } from '../model';
-import { anchorStartNames, paragraphAnchors, sortAnchors, type TextAnchor } from '../text-anchors';
+import { paragraphAnchors, sortAnchors, type TextAnchor } from '../text-anchors';
 
 interface Mark {
 	name: string;
@@ -46,7 +46,9 @@ export class RtfBookmarks {
 					offset: positions[Math.min(run, positions.length - 1)]!,
 				}));
 			if (!anchors.length) continue;
-			const names = anchorStartNames(sortAnchors(anchors));
+			const names = sortAnchors(anchors).flatMap(({ name, edge }) =>
+				edge === 'start' ? name : [],
+			);
 			if (names.length) paragraph.bookmarks = names;
 			paragraph.bookmarkAnchors = paragraphAnchors(paragraph.runs, anchors);
 		}
