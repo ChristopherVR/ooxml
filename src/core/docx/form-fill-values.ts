@@ -146,8 +146,10 @@ function typedMoment(text: string, picture: string): Date | undefined {
 	const order = parts.filter((part) => /^[yMd]/u.test(part)).map((part) => part[0]);
 	const clock = parts.some((part) => /^[Hh]/u.test(part));
 	if (order.length && !['Mdy', 'dMy', 'yMd'].includes(order.join(''))) return undefined;
-	const [, dayText = '', timeText = ''] =
-		/^(.*?)(?:(?:^|\s+)(\d{1,2}:.*))?$/u.exec(text.trim()) ?? [];
+	const typed = text.trim();
+	const at = typed.search(/(?<!\S)\d{1,2}:/u);
+	const timeText = at < 0 ? '' : typed.slice(at);
+	const dayText = (at < 0 ? typed : typed.slice(0, at)).trimEnd();
 	if (Boolean(dayText) !== order.length > 0 || Boolean(timeText) !== clock) return undefined;
 	const date = order.length ? typedDay(dayText, order.join('')) : new Date(2000, 0, 1);
 	const time = clock ? typedTime(timeText) : [0, 0, 0];
