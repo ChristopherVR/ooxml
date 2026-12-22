@@ -259,7 +259,7 @@ function lives(old: string, now: string): boolean {
 /**
  * Whether it is sure where each item went that somebody else `changed`. One that said something of
  * which nothing is left may as well be gone, and what is there now another. `count` is how many
- * items there are now.
+ * items there are now. `isUndo`: nor may an equal item be gone, which could be the one to change back.
  */
 function isCertain(
 	found: Alignment,
@@ -267,6 +267,7 @@ function isCertain(
 	changed: (index: number) => boolean,
 	old: Cells,
 	now: Cells,
+	isUndo: boolean,
 ): boolean {
 	const isBlank = (cells: readonly string[]): boolean => cells.every((text) => text === '');
 	const allOf = (cells: readonly string[]): string => cells.join('\u0001');
@@ -305,8 +306,14 @@ function isCertain(
 	const inGap = new Map(
 		found.gaps.flatMap((gap) => gap.base.map((index) => [index, gap] as const)),
 	);
+	const gone = new Set(
+		isUndo ? before.flatMap((cells, at) => (found.to[at] === undefined ? [allOf(cells)] : [])) : [],
+	);
 	return before.every((cells, index) => {
 		const to = found.to[index];
+		if (changed(index) && to !== undefined && gone.has(allOf(cells))) {
+			return false;
+		}
 		if (!changed(index) || (to !== undefined && same(index, to) && !unsure.has(to))) {
 			return true;
 		}
@@ -446,12 +453,16 @@ export function matchByPlace(base: Grid, local: Grid, room: Grid): [Version, Ver
 			];
 }
 
-/** The matches of both versions, or undefined when they cannot be put together. */
+/**
+ * The matches of both versions, or undefined when they cannot be put together. `isUndo`: `room` is
+ * what an undo in `local` goes back to.
+ */
 export function matchBoth(
 	kind: Kind,
 	base: Grid,
 	local: Grid,
 	room: Grid,
+	isUndo = false,
 ): [Version, Version] | undefined {
 	const nothing = { row: () => false, column: () => false };
 	const first = [versionOf(base, local, nothing), versionOf(base, room, nothing)];
@@ -493,6 +504,7 @@ export function matchBoth(
 				changed.row,
 				rowOf(base, 'from'),
 				rowOf(grid, 'to'),
+				isUndo && side === 0,
 			) ||
 			!isCertain(
 				found.columns,
@@ -500,6 +512,7 @@ export function matchBoth(
 				changed.column,
 				columnOf(base, 'from'),
 				columnOf(grid, 'to'),
+				isUndo && side === 0,
 			)
 		) {
 			return undefined;

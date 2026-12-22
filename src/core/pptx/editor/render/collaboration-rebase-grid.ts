@@ -84,7 +84,9 @@ export function rebaseGrid(
 	}
 	const grids = (values as readonly Rec[]).map((value) => gridOf(value, kind));
 	const [base, local, room] = grids as [Grid, Grid, Grid];
-	const found = isPlaced ? matchByPlace(base, local, room) : matchBoth(kind, base, local, room);
+	const found = isPlaced
+		? matchByPlace(base, local, room)
+		: matchBoth(kind, base, local, room, isKept);
 	if (!found) {
 		return 'conflict';
 	}
