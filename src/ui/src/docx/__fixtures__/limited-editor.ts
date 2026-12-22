@@ -17,7 +17,8 @@ export function setUpLimitedEditors(): void {
 	beforeAll(() => {
 		// jsdom has neither, and ProseMirror's paste and focus ask for them.
 		vi.stubGlobal('ClipboardEvent', globalThis.ClipboardEvent ?? class extends Event {});
-		Object.assign(document, { execCommand: () => false });
+		// Defined, not assigned: a file before this one can have left a read-only stub.
+		Object.defineProperty(document, 'execCommand', { configurable: true, value: () => false });
 		vi.spyOn(EditorView.prototype, 'focus').mockImplementation(() => {});
 		return () => {
 			vi.unstubAllGlobals();
