@@ -86,6 +86,33 @@ export const cases: readonly SecurityCase[] = [
 		expected: ['2,1', '2', 'peer'],
 	},
 	{
+		// Each made every later save throw, so the document could not be saved any more.
+		name: 'note paragraphs, tables and cells of a peer with bad values still save',
+		limits: { ms: 1_500, heapMb: 128 },
+		async run() {
+			const paragraph = { type: 'paragraph', id: 'n', runs: [{ text: 'peer' }] };
+			const seen: string[] = [];
+			for (const block of [
+				{ ...paragraph, align: 5 },
+				{ ...paragraph, markRevision: null },
+				{ ...paragraph, bookmarks: 5 },
+				{ ...paragraph, sourceParagraphPropertiesXml: 5 },
+				{ type: 'table', id: 't', grid: 5, rows: [[{ paragraphs: [paragraph] }]] },
+				{ type: 'table', id: 't', rows: [[{ paragraphs: [paragraph], gridSpan: 'x' }]] },
+				// This one ran out of memory instead.
+				{ type: 'table', id: 't', rows: [[{ paragraphs: [paragraph], gridSpan: 1e9 }]] },
+			]) {
+				const value = JSON.stringify({ footnotes: [{ id: '1', blocks: [block, paragraph] }] });
+				const model = { ...createDocument(), ...restoreNoteParts(value, {}) };
+				const saved = await loadDocx(await saveDocx(model));
+				const texts = JSON.stringify(saved.model.footnotes).match(/"peer"/g);
+				seen.push(`${block.type} ${texts?.length ?? 0}`);
+			}
+			return seen;
+		},
+		expected: [...Array.from({ length: 4 }, () => 'paragraph 2'), 'table 2', 'table 2', 'table 2'],
+	},
+	{
 		// The first two threw when the text was drawn or saved, the others wrote invalid XML.
 		name: 'text effects of a peer that are none are neither drawn nor saved',
 		limits: { ms: 1_500, heapMb: 128 },

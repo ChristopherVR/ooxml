@@ -1,11 +1,18 @@
-// The runs of notes, headers and footers as they come from an attribute that a co-author's editor
+// The blocks of notes, headers and footers as they come from an attribute that a co-author's editor
 // can write anything into. A field that does not hold what it may is left out: it would make
-// drawing the text, or every later save, fail.
-import type { Block, TextRun } from '../model';
-import { object, oneOf, text, when, xml, type Reader } from '../data-readers';
+// drawing the text, or every later save, fail. What a save refuses is found with its own rules, so
+// that nothing it would write is left out.
+import type { Block, Paragraph, Table, TableCell, TextRun } from '../model';
+import { each, object, oneOf, text, when, within, xml, type Reader } from '../data-readers';
+import type { ContentControl } from '../content-control-model';
 import { parseRuby } from '../ruby';
+import { MAX_GRID_SPAN } from '../table-grid';
 import { checkedTextEffects } from '../text-effect-data';
+import { Checker, type ValidationIssue } from '../validate-issues';
+import { validateParagraph, validateRun } from '../validate-paragraph';
+import { validateCell, validateTable } from '../validate-structure';
 import { parseXml } from '../xml';
+import { controlFromValue } from './content-control-spans';
 import { RUN_FIELDS } from './run-properties-data';
 
 const MAX_KNOWN = 500;
@@ -57,31 +64,165 @@ function guideOf(value: TextRun['ruby']): TextRun['ruby'] {
 	}
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
+const every = (test: (item: unknown) => unknown) =>
+	when((value) => Array.isArray(value) && value.every((item) => test(item)));
+const structure = when(isObject);
+
+const paragraphXml = remembered(xml('pPr'));
+const parses = remembered((value) => {
+	try {
+		return parseXml(String(value)).documentElement ? value : undefined;
+	} catch {
+		return undefined;
+	}
+});
+/** The snapshots of a tracked change, which rejecting it puts back. */
+const SNAPSHOTS: Readonly<Record<string, Reader>> = {
+	previousRunPropertiesXml: propertiesXml,
+	previousParagraphPropertiesXml: paragraphXml,
+	previousPropertiesXml: parses,
+	previousProperties: (value) => (isObject(value) ? checkedPrevious(value) : undefined),
+};
+/** The snapshot that the writer refuses a formatting change without. */
+const NEEDED: Readonly<Record<string, keyof typeof SNAPSHOTS>> = {
+	formatChange: 'previousRunPropertiesXml',
+	paragraphChange: 'previousParagraphPropertiesXml',
+};
+const revision: Reader = (value) => {
+	if (!isObject(value) || typeof value.kind !== 'string' || typeof value.author !== 'string')
+		return undefined;
+	const read = readable(value, SNAPSHOTS);
+	const needed = Object.hasOwn(NEEDED, value.kind) ? NEEDED[value.kind] : undefined;
+	return needed && !read[needed] ? undefined : read;
+};
+const controls = (level: ContentControl['level']): Readonly<Record<string, Reader>> => {
+	const control: Reader = (value) => controlFromValue(value, level);
+	return { contentControl: control, outerContentControls: every(control) };
+};
+
+/** Grid columns: as many as a file's cell may span, as saving walks them one by one. */
+const columns = within(0, MAX_GRID_SPAN);
+
+const SHARED: Readonly<Record<string, Reader>> = {
+	...controls('block'),
+	style: text(1024),
+	formatRevision: revision,
+	...each(['borders', 'shadingThemeFill', 'percentageShading', 'writtenProperties'], structure),
+};
+const PARAGRAPH: Readonly<Record<string, Reader>> = {
+	...SHARED,
+	...each(['sourceParagraphPropertiesXml', 'restoredParagraphPropertiesXml'], paragraphXml),
+	...each(['markRevision', 'markInsertion', 'numberingRevision'], revision),
+	...each(['frame', 'dropCap', 'numbering'], structure),
+	tabStops: every(isObject),
+	permissions: every(isObject),
+	bookmarks: every((name) => typeof name === 'string'),
+	bookmarkAnchors: when(
+		(value) =>
+			isObject(value) &&
+			typeof value.basis === 'string' &&
+			every(
+				(anchor) =>
+					isObject(anchor) && typeof anchor.name === 'string' && Number.isInteger(anchor.offset),
+			)(value.anchors) !== undefined,
+	),
+};
+const ROW: Readonly<Record<string, Reader>> = {
+	...SHARED,
+	...controls('row'),
+	...each(['revision', 'exceptionsRevision'], revision),
+	tableOverrides: structure,
+	...each(['gridBefore', 'gridAfter'], columns),
+};
+const TABLE: Readonly<Record<string, Reader>> = {
+	...SHARED,
+	...each(['look', 'cellMargins', 'floating'], structure),
+	gridRevision: revision,
+	grid: every(Number.isFinite),
+	rowProperties: when(Array.isArray),
+};
+const CELL: Readonly<Record<string, Reader>> = {
+	...SHARED,
+	...controls('cell'),
+	cellRevision: revision,
+	gridSpan: columns,
+	margins: structure,
+	nestedTables: every((table) => isObject(table) && Array.isArray(table.rows)),
+};
+
+/** `value` without the `fields` that do not hold what they may. */
+function readable<T extends object>(value: T, fields: Readonly<Record<string, Reader>>): T {
+	const kept = { ...value } as Record<string, unknown>;
+	for (const key of Object.keys(kept)) {
+		const read = Object.hasOwn(fields, key) ? fields[key] : undefined;
+		if (!read) continue;
+		const field = read(kept[key]);
+		if (field === undefined) delete kept[key];
+		else kept[key] = field;
+	}
+	return kept as T;
+}
+
+/** `value` without the fields a save refuses. */
+function savable<T extends object>(value: T, validate: (at: Checker, value: T) => void): T {
+	const issues: ValidationIssue[] = [];
+	validate(new Checker(issues, ''), value);
+	if (!issues.length) return value;
+	const kept = { ...value } as Record<string, unknown>;
+	for (const { path, field } of issues) delete kept[/^\.(\w+)/.exec(path)?.[1] ?? field];
+	return kept as T;
+}
+
 function checkedRun(run: TextRun): TextRun {
-	const checked = checkedTextEffects(run, FIELDS);
+	const checked = savable(checkedTextEffects(run, FIELDS), validateRun);
 	if ('ruby' in checked) {
 		const ruby = guideOf(checked.ruby);
 		if (ruby) checked.ruby = ruby;
 		else delete checked.ruby;
 	}
+	if (checked.formatRevision && !revision(checked.formatRevision)) delete checked.formatRevision;
 	if (checked.ruby || checked.equation) checked.text = '';
 	return checked;
 }
 
-/** `blocks`, which hold paragraphs and tables, with only what each run may hold. */
+/** What a tracked change of a table, row or cell says it had before; null is a field it had not. */
+function checkedPrevious(value: Record<string, unknown>): Record<string, unknown> {
+	const set = Object.fromEntries(Object.entries(value).filter(([, field]) => field !== null));
+	const read = savable(readable(set, { ...TABLE, ...ROW, ...CELL }), (at, fields) => {
+		validateTable(at, { ...(fields as unknown as Table), rows: [] });
+		validateCell(at, fields as unknown as TableCell);
+	});
+	return Object.fromEntries(
+		Object.keys(value).flatMap((key) =>
+			value[key] === null ? [[key, null]] : key in read ? [[key, read[key]]] : [],
+		),
+	);
+}
+
+// The parts inside are checked on their own; each stays where it is among the fields.
+const checkedParagraph = (paragraph: Paragraph): Paragraph => ({
+	...savable({ ...readable(paragraph, PARAGRAPH), runs: [] }, validateParagraph),
+	runs: paragraph.runs.map(checkedRun),
+});
+
+const checkedCell = (cell: TableCell): TableCell => ({
+	...savable({ ...readable(cell, CELL), paragraphs: [] }, validateCell),
+	paragraphs: cell.paragraphs.map(checkedParagraph),
+	...(cell.sourceBlocks && { sourceBlocks: checkedBlocks(cell.sourceBlocks) }),
+});
+
+function checkedTable(table: Table): Table {
+	const read: Table = { ...readable(table, TABLE), rows: [] };
+	if (read.rowProperties)
+		read.rowProperties = read.rowProperties.map((row) => (isObject(row) ? readable(row, ROW) : {}));
+	return { ...savable(read, validateTable), rows: table.rows.map((row) => row.map(checkedCell)) };
+}
+
+/** `blocks`, which hold paragraphs and tables, with only what each part of them may hold. */
 export function checkedBlocks(blocks: readonly Block[]): Block[] {
 	return blocks.map((block) =>
-		block.type === 'paragraph'
-			? { ...block, runs: block.runs.map(checkedRun) }
-			: {
-					...block,
-					rows: block.rows.map((row) =>
-						row.map((cell) => ({
-							...cell,
-							paragraphs: checkedBlocks(cell.paragraphs) as typeof cell.paragraphs,
-							...(cell.sourceBlocks && { sourceBlocks: checkedBlocks(cell.sourceBlocks) }),
-						})),
-					),
-				},
+		block.type === 'paragraph' ? checkedParagraph(block) : checkedTable(block),
 	);
 }

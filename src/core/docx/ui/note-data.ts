@@ -19,7 +19,8 @@ function isBlock(value: unknown): value is Block {
 			each(row, (cell) => {
 				const { paragraphs, sourceBlocks } = (cell ?? {}) as Record<string, unknown>;
 				return (
-					each(paragraphs, isBlock) && (sourceBlocks === undefined || each(sourceBlocks, isBlock))
+					each(paragraphs, (item) => isBlock(item) && item.type === 'paragraph') &&
+					(sourceBlocks === undefined || each(sourceBlocks, isBlock))
 				);
 			}),
 		)

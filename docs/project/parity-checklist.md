@@ -2748,6 +2748,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       sets every section's layout again. In a room, deleting a comment hides an answer written at
       the same time until the deletion is undone, and typing within half a second of a command that
       ends only the local history group (the Font dialog, for one) can join its undo step.
+      Values a co-author's editor puts in a note, header or footer that a save would refuse are left
+      out (`docx/ui/story-data.ts`); a picture there whose image never arrives, and bad values in the
+      body, still stop the save.
 - [x] **P2** Customize Ribbon shows and hides commands, moves groups up and down within a tab and
       commands within a group, keeps the layout on this device across sessions
       (`ooxml.docx.ribbonLayout`), restores Word's layout on Reset all customizations and puts the

@@ -30,7 +30,7 @@ export function validateBorders(c: Checker, borders: TableBorders | undefined): 
 		validateBorderSide(c.at(`.${side}`), borders[side]);
 }
 
-function validateCell(c: Checker, cell: TableCell): void {
+export function validateCell(c: Checker, cell: TableCell): void {
 	c.check(
 		'gridSpan',
 		cell.gridSpan,
