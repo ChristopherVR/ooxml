@@ -74,6 +74,7 @@ export const vbaStringsKo: VbaUiStrings = {
 	localValue: '값',
 	notAvailable: '범위 밖',
 	pauseToInspect: '매크로를 일시 중지하여 변수를 확인하세요.',
+	inspectorMissing: '변수를 불러올 수 없습니다. 탭을 다시 선택하세요.',
 	noWatches: '식을 입력하거나 지역 변수에서 조사할 변수를 선택하세요.',
 	watchExpression: '식',
 	watchPlaceholder: '예: count > 10',

@@ -76,6 +76,7 @@ export const vbaStringsJa: VbaUiStrings = {
 	localValue: '値',
 	notAvailable: 'スコープ外',
 	pauseToInspect: 'マクロを一時停止すると変数を確認できます。',
+	inspectorMissing: '変数を読み込めませんでした。もう一度タブを選択してください。',
 	noWatches: '式を入力するか、ローカルでウォッチする変数を選択してください。',
 	watchExpression: '式',
 	watchPlaceholder: '例: count > 10',

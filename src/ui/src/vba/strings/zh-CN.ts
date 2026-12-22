@@ -74,6 +74,7 @@ export const vbaStringsZhCN: VbaUiStrings = {
 	localValue: '值',
 	notAvailable: '超出范围',
 	pauseToInspect: '暂停宏以检查变量。',
+	inspectorMissing: '无法加载变量。请重新选择该选项卡。',
 	noWatches: '键入表达式，或从本地变量中选择要监视的变量。',
 	watchExpression: '表达式',
 	watchPlaceholder: '例如：count > 10',

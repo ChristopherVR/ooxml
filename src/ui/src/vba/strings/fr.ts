@@ -78,6 +78,8 @@ export const vbaStringsFr: VbaUiStrings = {
 	localValue: 'Valeur',
 	notAvailable: 'Hors de portée',
 	pauseToInspect: 'Suspendez une macro pour examiner ses variables.',
+	inspectorMissing:
+		'Impossible de charger les variables. Choisissez de nouveau l’onglet pour réessayer.',
 	noWatches: 'Tapez une expression ou choisissez une variable locale à espionner.',
 	watchExpression: 'Expression',
 	watchPlaceholder: 'Par exemple : count > 10',

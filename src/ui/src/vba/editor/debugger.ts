@@ -5,8 +5,10 @@ import type {
 	VbaDebugPause,
 	VbaDebugSettings,
 	VbaEvaluation,
+	VbaEvaluationError,
 	VbaSourceLine,
 } from 'ooxml-core/vba/run';
+import type { VbaTranslate } from '../strings/index';
 
 /** The visible editor uses code lines. The worker sees hidden module headers too. */
 type Headers = ReadonlyMap<string, number>;
@@ -24,6 +26,18 @@ export const MAX_EXPRESSION = 1024;
 /** VBA names ignore case; the text inside another expression may not. */
 export const watchKey = (code: string) =>
 	/^[\p{L}\p{Nd}_]+$/u.test(code) ? code.toLowerCase() : code;
+
+/** A failed evaluation in the reader's language; VBA's own errors keep their number and text. */
+export function evaluationMessage(error: VbaEvaluationError, t: VbaTranslate): string {
+	const { reason, name = '', number = 0, description = '' } = error;
+	if (reason === 'name') return t('evaluateName', { name });
+	if (reason === 'statement') return t('evaluateStatement');
+	if (reason === 'frame') return t('evaluateFrame');
+	if (reason === 'limit') return t('evaluateLimit');
+	if (reason === 'type') return t('evaluateType');
+	if (reason === 'syntax') return `${t('evaluateSyntax')} ${description}`.trim();
+	return t('evaluateError', { number, description });
+}
 
 /** One editor's breakpoints, watches and suspended command. No live object references:
  * expressions are evaluated in the Worker, over copies of the selected frame. Only one snapshot exists at a time, and only while paused. */
@@ -56,6 +70,16 @@ export class EditorDebugger {
 	}
 	get watches(): ReadonlyMap<string, string> {
 		return this.#watched;
+	}
+
+	get watchesFull() {
+		return this.#watched.size >= MAX_WATCHES;
+	}
+	readonly maxExpression = MAX_EXPRESSION;
+	readonly explain = evaluationMessage;
+
+	isWatched(name: string) {
+		return this.#watched.has(watchKey(name));
 	}
 
 	/** What a watch that is not itself a listed local came to; undefined until it is known. */

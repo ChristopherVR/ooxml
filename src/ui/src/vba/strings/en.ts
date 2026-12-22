@@ -80,6 +80,7 @@ export const vbaStringsEn = {
 	localValue: 'Value',
 	notAvailable: 'Out of scope',
 	pauseToInspect: 'Pause a macro to inspect its variables.',
+	inspectorMissing: 'The variables could not be loaded. Choose the tab again to retry.',
 	noWatches: 'Type an expression, or choose a variable in Locals to watch it.',
 	watchExpression: 'Expression',
 	watchPlaceholder: 'For example: count > 10',

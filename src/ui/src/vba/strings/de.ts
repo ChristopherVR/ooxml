@@ -77,6 +77,8 @@ export const vbaStringsDe: VbaUiStrings = {
 	localValue: 'Wert',
 	notAvailable: 'Außerhalb des Gültigkeitsbereichs',
 	pauseToInspect: 'Halten Sie ein Makro an, um die Variablen zu prüfen.',
+	inspectorMissing:
+		'Die Variablen konnten nicht geladen werden. Wählen Sie die Registerkarte erneut aus.',
 	noWatches:
 		'Geben Sie einen Ausdruck ein, oder wählen Sie im Lokalfenster eine Variable zur Überwachung aus.',
 	watchExpression: 'Ausdruck',

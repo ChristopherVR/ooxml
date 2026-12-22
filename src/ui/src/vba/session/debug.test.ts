@@ -139,6 +139,12 @@ Function Touch() As Long
  calls = calls + 1
 End Function`;
 
+/** The Locals and Watches tabs load when one is first shown. */
+async function showWatches(editor: OfficeUiVbaEditor) {
+	editor.renderRoot.querySelector<HTMLElement>('#tab-watches')!.click();
+	await expect.poll(() => editor.renderRoot.querySelector('.watch-add')).not.toBeNull();
+}
+
 const rows = (editor: OfficeUiVbaEditor) =>
 	Object.fromEntries(
 		[...editor.renderRoot.querySelectorAll('#panel-watches tbody tr')].map((row) => [
@@ -150,8 +156,7 @@ const rows = (editor: OfficeUiVbaEditor) =>
 it('evaluates expression watches in the selected frame on every pause', async () => {
 	const { editor, enable, onNotice } = await book(WATCHED);
 	enable();
-	editor.renderRoot.querySelector<HTMLElement>('#tab-watches')!.click();
-	await editor.updateComplete;
+	await showWatches(editor);
 	// Watches can be typed before a run.
 	for (const text of ['n + 1 > 5', ' ', 'Touch()', 'n / 0', 'TypeName(n)']) {
 		const form = editor.renderRoot.querySelector<HTMLFormElement>('.watch-add')!;
@@ -283,8 +288,7 @@ it('keeps a watch that is typed but not added when the macro runs and pauses', a
 	enable();
 	editor.codePane!.reveal(5);
 	key(editor, 'F9');
-	editor.renderRoot.querySelector<HTMLElement>('#tab-watches')!.click();
-	await editor.updateComplete;
+	await showWatches(editor);
 	const field = () => editor.renderRoot.querySelector<HTMLInputElement>('.watch-add input')!;
 	field().value = 'n + 1';
 	key(editor, 'F5');

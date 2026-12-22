@@ -1,8 +1,7 @@
 import type { PropertyValues } from 'lit';
 import type { VbaEditorModule } from '../types';
-import { debugKey, EditorDebugger, type DebugAction } from './debugger';
-import { evaluationMessage } from './debug-panel';
-import { renderBottom } from './editor-bottom';
+import { debugKey, EditorDebugger, evaluationMessage, type DebugAction } from './debugger';
+import { renderBottom, type BottomState } from './editor-bottom';
 import { VbaEditorBase, VBA_EDITOR_EVENTS } from './editor-base';
 import { renderSide, renderToolbar, type Problem } from './editor-panels';
 import { renderEditorView, renderPanes } from './editor-view';
@@ -44,6 +43,9 @@ export class OfficeUiVbaEditor extends VbaEditorBase {
 		this.requestUpdate();
 	});
 
+	private inspector: BottomState['inspector'] = null;
+	private inspectorLoading = false;
+
 	private get debuggerEnabled() {
 		return !!this.project?.canDebug && !this.project.locked;
 	}
@@ -63,6 +65,29 @@ export class OfficeUiVbaEditor extends VbaEditorBase {
 					this.debug.clearBreakpoints(previous.name);
 			}
 		}
+	}
+
+	/** Loads the Locals and Watches tabs with a run, before its first pause, or when one is shown. */
+	private async loadInspector(): Promise<void> {
+		if (this.inspector || this.inspectorLoading) return;
+		this.inspectorLoading = true;
+		try {
+			this.inspector = await import('./debug-panel');
+		} catch {
+			// Offline: the tab says so until it is chosen again or a macro runs.
+			this.inspector = false;
+		}
+		this.inspectorLoading = false;
+		this.requestUpdate();
+	}
+
+	protected override updated(changed: PropertyValues<this>) {
+		super.updated(changed);
+		if (!this.debuggerEnabled) return;
+		const shown = this.tab === 'locals' || this.tab === 'watches';
+		// After a failure only a new choice of the tab or a new run asks again.
+		if ((changed.has('running') && this.running) || (shown && this.inspector === null))
+			void this.loadInspector();
 	}
 
 	override disconnectedCallback(): void {
@@ -196,13 +221,18 @@ export class OfficeUiVbaEditor extends VbaEditorBase {
 			{
 				tab: this.tab,
 				debug,
+				inspector: this.inspector,
 				open: this.bottomOpen,
 				problems,
 				immediateReason: this.immediateDisabledReason,
 			},
 			t,
 			{
-				select: (tab) => this.selectTab(tab),
+				select: (tab) => {
+					this.inspector ||= null;
+					this.selectTab(tab);
+					this.requestUpdate();
+				},
 				toggle: () => (this.bottomOpen = !this.bottomOpen),
 				clear: () => this.clearImmediate(),
 				open: (problem) => this.openModule(problem.module.id, problem.line, problem.column),

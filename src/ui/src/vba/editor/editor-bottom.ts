@@ -10,13 +10,14 @@ import { vbaGlyph } from '../icons';
 import { renderImmediate } from './editor-immediate';
 import type { EditorDebugger } from './debugger';
 import { renderBreakpoints } from './breakpoint-panel';
-import { renderInspector } from './debug-panel';
 import { renderProblems, type Problem } from './editor-panels';
 
 export type BottomTab = 'immediate' | 'errors' | 'locals' | 'watches' | 'breakpoints';
 
 export interface BottomState {
 	debug: EditorDebugger | null;
+	/** The Locals and Watches tabs: null until loaded, false when they could not be. */
+	inspector: typeof import('./debug-panel') | null | false;
 	tab: BottomTab;
 	open: boolean;
 	problems: readonly Problem[];
@@ -60,7 +61,11 @@ export function renderBottom(state: BottomState, t: VbaTranslate, actions: Botto
 					? null
 					: id === 'breakpoints'
 						? renderBreakpoints(state.debug, t, actions.openLine)
-						: renderInspector(state.debug, t, id === 'watches')
+						: state.inspector
+							? state.inspector.renderInspector(state.debug, t, id === 'watches', vbaGlyph('close'))
+							: state.inspector === false
+								? html`<p>${t('inspectorMissing')}</p>`
+								: null
 			}
 		</div>`;
 	return html`<div class=${state.open ? 'bottom' : 'bottom closed'} id="bottom"

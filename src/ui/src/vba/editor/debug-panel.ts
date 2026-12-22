@@ -1,9 +1,10 @@
-import { html, nothing } from 'lit';
+// Loaded on demand by the editor: a value imported from a module that the editor holds as well would
+// split that module out of its bundle, so those come through `EditorDebugger` and the arguments.
+import { html, nothing, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
-import type { VbaDebugValue, VbaEvaluationError } from 'ooxml-core/vba/run';
-import { vbaGlyph } from '../icons';
+import type { VbaDebugValue } from 'ooxml-core/vba/run';
 import type { VbaTranslate } from '../strings/index';
-import { MAX_EXPRESSION, MAX_WATCHES, watchKey, type EditorDebugger } from './debugger';
+import type { EditorDebugger } from './debugger';
 
 const TYPES: Readonly<Record<number, string>> = {
 	0: 'Empty',
@@ -34,18 +35,6 @@ function display(local: VbaDebugValue) {
 	return String(local.value ?? TYPES[local.vt]);
 }
 
-/** A failed evaluation in the reader's language; VBA's own errors keep their number and text. */
-export function evaluationMessage(error: VbaEvaluationError, t: VbaTranslate): string {
-	const { reason, name = '', number = 0, description = '' } = error;
-	if (reason === 'name') return t('evaluateName', { name });
-	if (reason === 'statement') return t('evaluateStatement');
-	if (reason === 'frame') return t('evaluateFrame');
-	if (reason === 'limit') return t('evaluateLimit');
-	if (reason === 'type') return t('evaluateType');
-	if (reason === 'syntax') return `${t('evaluateSyntax')} ${description}`.trim();
-	return t('evaluateError', { number, description });
-}
-
 function header(t: VbaTranslate, watched: boolean) {
 	return html`<thead
 		><tr
@@ -55,32 +44,37 @@ function header(t: VbaTranslate, watched: boolean) {
 	>`;
 }
 
-function toggle(title: string, pinned: boolean, disabled: boolean, press: () => void) {
+function toggle(
+	title: string,
+	remove: TemplateResult | null,
+	disabled: boolean,
+	press: () => void,
+) {
 	return html`<button
 		type="button"
 		class="watch-toggle"
 		aria-label=${title}
 		title=${title}
 		?disabled=${disabled}
-		aria-pressed=${String(pinned)}
+		aria-pressed=${String(!!remove)}
 		@click=${press}
-		>${pinned ? vbaGlyph('close') : html`<span aria-hidden="true">+</span>`}</button
+		>${remove ?? html`<span aria-hidden="true">+</span>`}</button
 	>`;
 }
 
-function locals(debug: EditorDebugger, t: VbaTranslate) {
+function locals(debug: EditorDebugger, t: VbaTranslate, remove: TemplateResult) {
 	return html`<table aria-label=${t('locals')}>
 		${header(t, false)}
 		<tbody
 			>${debug.current?.locals.map((item) => {
 				const { name } = item;
-				const pinned = debug.watches.has(watchKey(name));
+				const pinned = debug.isWatched(name);
 				return html`<tr
 					><th scope="row"
 						>${toggle(
 							t(pinned ? 'removeWatch' : 'addWatch', { name }),
-							pinned,
-							!pinned && debug.watches.size >= MAX_WATCHES,
+							pinned ? remove : null,
+							!pinned && debug.watchesFull,
 							() => debug.watch(name),
 						)}<bdi>${name}</bdi></th
 					>
@@ -92,20 +86,20 @@ function locals(debug: EditorDebugger, t: VbaTranslate) {
 	</table>`;
 }
 
-function watches(debug: EditorDebugger, t: VbaTranslate) {
+function watches(debug: EditorDebugger, t: VbaTranslate, remove: TemplateResult) {
 	const known = new Map(debug.current?.locals.map((item) => [item.name.toLowerCase(), item]));
 	const add = (event: Event) => {
 		event.preventDefault();
 		const input = (event.currentTarget as HTMLFormElement).querySelector('input')!;
 		if (debug.addWatch(input.value)) input.value = '';
 	};
-	const full = debug.watches.size >= MAX_WATCHES;
+	const full = debug.watchesFull;
 	return html`<form class="watch-add" @submit=${add}
 			><input
 				type="text"
 				autocomplete="off"
 				spellcheck="false"
-				maxlength=${MAX_EXPRESSION}
+				maxlength=${debug.maxExpression}
 				aria-label=${t('watchExpression')}
 				placeholder=${t('watchPlaceholder')}
 				?disabled=${full}
@@ -119,13 +113,13 @@ function watches(debug: EditorDebugger, t: VbaTranslate) {
 								const { value, error } = debug.result(key) ?? { value: known.get(key) };
 								return html`<tr
 									><th scope="row"
-										>${toggle(t('removeWatch', { name }), true, false, () => debug.removeWatch(key))}<bdi
+										>${toggle(t('removeWatch', { name }), remove, false, () => debug.removeWatch(key))}<bdi
 											>${name}</bdi
 										></th
 									>
 									<td class=${error ? 'failed' : nothing}
 										><bdi
-											>${error ? evaluationMessage(error, t) : value ? display(value) : t('notAvailable')}</bdi
+											>${error ? debug.explain(error, t) : value ? display(value) : t('notAvailable')}</bdi
 										></td
 									>
 									<td>${value ? TYPES[value.vt] : ''}</td></tr
@@ -137,10 +131,16 @@ function watches(debug: EditorDebugger, t: VbaTranslate) {
 		}`;
 }
 
-/** The inspected frame is independent of the running frame. Only names are retained between pauses. */
-export function renderInspector(debug: EditorDebugger, t: VbaTranslate, watched: boolean) {
+/** The inspected frame is independent of the running frame. Only names are retained between pauses.
+ * `remove` is the glyph of a button that removes a watch. */
+export function renderInspector(
+	debug: EditorDebugger,
+	t: VbaTranslate,
+	watched: boolean,
+	remove: TemplateResult,
+) {
 	return html`${renderStack(debug, t)}${
-		watched ? watches(debug, t) : debug.snapshot ? locals(debug, t) : nothing
+		watched ? watches(debug, t, remove) : debug.snapshot ? locals(debug, t, remove) : nothing
 	}`;
 }
 
@@ -155,7 +155,7 @@ function renderStack(debug: EditorDebugger, t: VbaTranslate) {
 				? html`<p class="failed" role="alert"
 						>${t('conditionFailed', {
 							line: (origin ?? snapshot.stack[0] ?? frame).line,
-							reason: evaluationMessage(failure, t),
+							reason: debug.explain(failure, t),
 						})}</p
 					>`
 				: nothing
