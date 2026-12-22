@@ -4428,6 +4428,10 @@ export const translationsEn: Record<string, string> = {
 	'pptx.compatibility.saveMediaPayloadUnsupported':
 		'One audio or video clip could not be saved in its original format and was skipped.',
 	'pptx.compatibility.saveElementSkipped': 'One slide element could not be saved and was skipped.',
+	'pptx.compatibility.saveSlideJumpTargetMissing':
+		'A link to a slide that is not in this presentation could not be saved and was left out.',
+	'pptx.compatibility.saveShapeAdjustmentInvalid':
+		'Some shape adjustments do not belong to their shape. They were left out so that PowerPoint can open the file.',
 	'pptx.compatibility.saveSignaturesStripped':
 		'This presentation had digital signatures, which are removed once the file is edited and saved.',
 	'pptx.compatibility.saveGroupChildSkipped':

@@ -216,6 +216,10 @@ export const translations = {
 		'1 つのオーディオまたはビデオ クリップを元の形式で保存できなかったため、スキップしました。',
 	'pptx.compatibility.saveElementSkipped':
 		'1 つのスライド要素を保存できなかったため、スキップしました。',
+	'pptx.compatibility.saveSlideJumpTargetMissing':
+		'このプレゼンテーションにないスライドへのリンクは保存できなかったため、省略しました。',
+	'pptx.compatibility.saveShapeAdjustmentInvalid':
+		'一部の図形の調整値はその図形に対応していません。PowerPoint でファイルを開けるように省略しました。',
 	'pptx.compatibility.saveSignaturesStripped':
 		'このプレゼンテーションにはデジタル署名がありましたが、ファイルを編集して保存すると削除されます。',
 	'pptx.compatibility.saveGroupChildSkipped':

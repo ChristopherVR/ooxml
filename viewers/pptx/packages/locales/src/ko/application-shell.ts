@@ -214,6 +214,10 @@ export const translations = {
 	'pptx.compatibility.saveMediaPayloadUnsupported':
 		'오디오 또는 비디오 클립 하나를 원래 형식으로 저장할 수 없어 건너뛰었습니다.',
 	'pptx.compatibility.saveElementSkipped': '슬라이드 요소 하나를 저장할 수 없어 건너뛰었습니다.',
+	'pptx.compatibility.saveSlideJumpTargetMissing':
+		'이 프레젠테이션에 없는 슬라이드에 대한 링크를 저장할 수 없어 제외했습니다.',
+	'pptx.compatibility.saveShapeAdjustmentInvalid':
+		'일부 도형 조정값이 해당 도형에 맞지 않습니다. PowerPoint에서 파일을 열 수 있도록 제외했습니다.',
 	'pptx.compatibility.saveSignaturesStripped':
 		'이 프레젠테이션에는 디지털 서명이 있었으며, 파일을 편집하고 저장하면 서명이 제거됩니다.',
 	'pptx.compatibility.saveGroupChildSkipped':

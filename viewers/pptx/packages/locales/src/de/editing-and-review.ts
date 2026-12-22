@@ -326,6 +326,10 @@ export const translations = {
 		'Eine Audio- oder Videodatei konnte nicht in ihrem Originalformat gespeichert werden und wurde übersprungen.',
 	'pptx.compatibility.saveElementSkipped':
 		'Ein Folienelement konnte nicht gespeichert werden und wurde übersprungen.',
+	'pptx.compatibility.saveSlideJumpTargetMissing':
+		'Ein Link zu einer Folie, die nicht in dieser Präsentation enthalten ist, konnte nicht gespeichert werden und wurde weggelassen.',
+	'pptx.compatibility.saveShapeAdjustmentInvalid':
+		'Einige Formanpassungen gehören nicht zu ihrer Form. Sie wurden weggelassen, damit PowerPoint die Datei öffnen kann.',
 	'pptx.compatibility.saveSignaturesStripped':
 		'Diese Präsentation enthielt digitale Signaturen, die beim Bearbeiten und Speichern der Datei entfernt werden.',
 	'pptx.compatibility.saveGroupChildSkipped':

@@ -58,6 +58,8 @@ describe('compatibilityWarningToasts', () => {
 		['PARTIAL_OLE_SUPPORT', 'pptx.compatibility.partialOleSupport'],
 		['PARTIAL_INK_SUPPORT', 'pptx.compatibility.partialInkSupport'],
 		['UNSUPPORTED_GRAPHIC_FRAME', 'pptx.compatibility.unsupportedGraphicFrame'],
+		['SAVE_SLIDE_JUMP_TARGET_MISSING', 'pptx.compatibility.saveSlideJumpTargetMissing'],
+		['SAVE_SHAPE_ADJUSTMENT_INVALID_GUIDE', 'pptx.compatibility.saveShapeAdjustmentInvalid'],
 	])('maps %s to its own message', (code, messageKey) => {
 		const [toast] = compatibilityWarningToasts([{ code, severity: 'info' }]);
 		expect(toast.messageKey).toBe(messageKey);

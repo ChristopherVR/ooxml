@@ -328,6 +328,10 @@ export const translations = {
 		'No se pudo guardar un clip de audio o video en su formato original y se omitió.',
 	'pptx.compatibility.saveElementSkipped':
 		'No se pudo guardar un elemento de la diapositiva y se omitió.',
+	'pptx.compatibility.saveSlideJumpTargetMissing':
+		'No se pudo guardar un vínculo a una diapositiva que no está en esta presentación y se omitió.',
+	'pptx.compatibility.saveShapeAdjustmentInvalid':
+		'Algunos ajustes de forma no corresponden a su forma. Se omitieron para que PowerPoint pueda abrir el archivo.',
 	'pptx.compatibility.saveSignaturesStripped':
 		'Esta presentación tenía firmas digitales, que se eliminan al editar y guardar el archivo.',
 	'pptx.compatibility.saveGroupChildSkipped':

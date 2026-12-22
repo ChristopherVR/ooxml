@@ -107,6 +107,8 @@ const CODE_MESSAGE_KEYS: Readonly<Record<string, string>> = {
 	SAVE_IMAGE_PAYLOAD_UNSUPPORTED: 'pptx.compatibility.saveImagePayloadUnsupported',
 	SAVE_MEDIA_PAYLOAD_UNSUPPORTED: 'pptx.compatibility.saveMediaPayloadUnsupported',
 	SAVE_ELEMENT_SKIPPED: 'pptx.compatibility.saveElementSkipped',
+	SAVE_SLIDE_JUMP_TARGET_MISSING: 'pptx.compatibility.saveSlideJumpTargetMissing',
+	SAVE_SHAPE_ADJUSTMENT_INVALID_GUIDE: 'pptx.compatibility.saveShapeAdjustmentInvalid',
 	SAVE_SIGNATURES_STRIPPED: 'pptx.compatibility.saveSignaturesStripped',
 	SAVE_GROUP_CHILD_SKIPPED: 'pptx.compatibility.saveGroupChildSkipped',
 	SAVE_ANIMATION_SOUND_PAYLOAD_UNSUPPORTED:

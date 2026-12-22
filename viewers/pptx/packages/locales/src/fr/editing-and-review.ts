@@ -329,6 +329,10 @@ export const translations = {
 		"Un clip audio ou vidéo n'a pas pu être enregistré dans son format d'origine et a été ignoré.",
 	'pptx.compatibility.saveElementSkipped':
 		"Un élément de la diapositive n'a pas pu être enregistré et a été ignoré.",
+	'pptx.compatibility.saveSlideJumpTargetMissing':
+		'Un lien vers une diapositive absente de cette présentation n’a pas pu être enregistré et a été omis.',
+	'pptx.compatibility.saveShapeAdjustmentInvalid':
+		'Certains ajustements ne correspondent pas à leur forme. Ils ont été omis pour que PowerPoint puisse ouvrir le fichier.',
 	'pptx.compatibility.saveSignaturesStripped':
 		"Cette présentation comportait des signatures numériques, qui sont supprimées lors de la modification et de l'enregistrement du fichier.",
 	'pptx.compatibility.saveGroupChildSkipped':

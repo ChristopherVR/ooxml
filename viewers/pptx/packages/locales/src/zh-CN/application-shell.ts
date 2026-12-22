@@ -203,6 +203,10 @@ export const translations = {
 	'pptx.compatibility.saveMediaPayloadUnsupported':
 		'某个音频或视频剪辑无法以其原始格式保存并被跳过。',
 	'pptx.compatibility.saveElementSkipped': '无法保存一个幻灯片元素并被跳过。',
+	'pptx.compatibility.saveSlideJumpTargetMissing':
+		'指向此演示文稿中不存在的幻灯片的链接无法保存，已被省略。',
+	'pptx.compatibility.saveShapeAdjustmentInvalid':
+		'部分形状调整值不适用于其形状。为使 PowerPoint 能够打开文件，已将其省略。',
 	'pptx.compatibility.saveSignaturesStripped':
 		'该演示文稿具有数字签名，一旦编辑并保存文件，这些数字签名就会被删除。',
 	'pptx.compatibility.saveGroupChildSkipped': '组内的一个形状无法保存并被跳过。',
