@@ -38,6 +38,7 @@ import {
 	SCALAR_SLIDE_KEYS,
 	sharedElementRecord,
 	slideFields,
+	valuesOfRoom,
 	writeElementToYMap,
 	writeSlideToYMap,
 	YDOC_SLIDES_KEY,
@@ -395,6 +396,7 @@ export function reconcileSlidesInYDoc(
 	factories: YjsFactories,
 	origin: unknown = LOCAL_SYNC_ORIGIN,
 ): void {
+	valuesOfRoom(ydoc).publishing(slides);
 	const assets = getAssetsMap(ydoc);
 	const media = collaborationMedia(ydoc);
 	const shared = collectSharedMedia(

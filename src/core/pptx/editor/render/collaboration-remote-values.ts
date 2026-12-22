@@ -17,8 +17,8 @@ import type { PptxCompatibilityWarning, PptxElement, PptxSlide } from 'ooxml-cor
 import { MAX_PICTURE_EDIT_BYTES } from '../../core/utils/picture-raster-header';
 import { isCustomerDataType, isOwnPartPlace } from '../../core/utils/own-part';
 import { hasOnlyXmlNames } from '../../core/utils/raw-markup-names';
+import { REMOTE_VALUE_REJECTED } from '../../core/utils/remote-value-code';
 import { shareModel } from '../../core/utils/shared-model';
-import { isPlainEquation } from '../../../math/plain-equation';
 import { safeIdToken } from '../../../opc/part-name';
 import {
 	isAllowedResourceUrl,
@@ -29,8 +29,7 @@ import {
 } from '../../../opc/safe-resource-url';
 import type { CollaborationMedia } from './collaboration-media';
 
-/** Warning code for a value from a peer that was left out. */
-export const REMOTE_VALUE_REJECTED = 'COLLABORATION_REMOTE_VALUE_REJECTED';
+export { REMOTE_VALUE_REJECTED };
 
 /** Warning code for a picture or media file a peer could not share because it is too large. */
 export const REMOTE_MEDIA_WITHHELD = 'COLLABORATION_MEDIA_WITHHELD';
@@ -208,20 +207,6 @@ export function sanitizeRemoteElements(
 	) as PptxElement[];
 }
 
-/** The markup of an equation in the notes is saved as it is, so it has to be only an equation. */
-function dropActingEquations(segments: readonly unknown[], rejected: RemoteValueRejection[]): void {
-	let dropped = false;
-	for (const segment of segments) {
-		if (!isRecord(segment)) continue;
-		const markup = [segment.equationXml, segment.equationSourceXml];
-		if (markup.every((value) => value === undefined || isPlainEquation(value))) continue;
-		delete segment.equationXml;
-		delete segment.equationSourceXml;
-		dropped = true;
-	}
-	if (dropped) rejected.push({ field: 'notesSegments' });
-}
-
 /** The most characters of customer data a slide may bring, and the most items. */
 const MAX_CUSTOMER_DATA = 4_000_000;
 const MAX_CUSTOMER_DATA_ITEMS = 256;
@@ -278,9 +263,6 @@ export function sanitizeRemoteSlide(
 	}
 	if (Array.isArray(slide.notesShapes)) {
 		slide.notesShapes = sanitizeRemoteElements(slide.notesShapes, rejected, media);
-	}
-	if (Array.isArray(slide.notesSegments)) {
-		dropActingEquations(slide.notesSegments, rejected);
 	}
 	if (rejected.length === 0) {
 		return;

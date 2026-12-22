@@ -41,6 +41,7 @@ import { validateElementGeometry, validateSlideGeometry } from './save-geometry-
 import { archiveWithEditedPictures } from './save-picture-media';
 import { SlideFingerprintPass } from './slide-fingerprint';
 import type { SlidePartPlan } from './slide-part-registry';
+import { REMOTE_VALUE_REJECTED } from '../../utils/remote-value-code';
 import { SharedPresentationSave } from './shared-presentation-save';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -96,6 +97,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const run = this.saveQueue.then(async () => {
 			let plan: SlidePartPlan | undefined;
 			try {
+				await shared?.guard((xml) => this.parser.parse(xml) as XmlObject);
 				shared?.prepare(this.slideMap);
 				const valid = withValidCustomShowIds(shared?.slides ?? slides, options);
 				// Every slide gets its part as its id, on a view: the editor's slides keep their ids.
@@ -192,6 +194,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		} = saveConstants;
 		this.compatibilityService.beginSave();
 		this.compatibilityService.repeatUnread({ code: 'SAVE_SIGNATURES_STRIPPED' });
+		for (const { slideId, elementId, field } of shared?.leftOut ?? []) {
+			this.compatibilityService.reportWarning({
+				code: REMOTE_VALUE_REJECTED,
+				message: `The ${field} of a shared slide would act outside the presentation, and it is not known who added it, so it was not saved.`,
+				scope: 'save',
+				slideId,
+				elementId,
+			});
+		}
 		const saveSession = new PptxSaveStateBuilder()
 			.withZip(this.zip)
 			.withCommentAuthorMap(this.commentAuthorMap)

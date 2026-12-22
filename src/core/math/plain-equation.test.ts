@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isPlainEquation } from './plain-equation';
+import { isPlainEquation, plainEquation } from './plain-equation';
 
 const M = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -32,12 +32,13 @@ describe('isPlainEquation', () => {
 				},
 			}),
 		).toBe(true);
-		expect(isPlainEquation({ 'm:oMath': run({ 'w:rPr': { 'w:b': { '@_w:val': '1' } } }) })).toBe(
-			true,
-		);
+		expect(isPlainEquation({ 'm:oMath': { 'm:r#pptx-order-2': { 'm:t': 'x' } } })).toBe(true);
 	});
 
 	it.each([
+		['a Word run, whose prefix nothing declares', { 'm:oMath': run({ 'w:rPr': {} }) }],
+		['markup in an element name', { 'm:x><a:hlinkClick r:id="rId2"/><m:y': '' }],
+		['markup in an attribute name', { 'm:oMath': { '@_m:a="1"><p:sp/><m:b c': '' } }],
 		['a relationship', { 'm:oMath': run({ 'a:rPr': { '@_r:id': 'rId1' } }) }],
 		['a link', { 'm:oMath': run({ 'a:rPr': { 'a:hlinkClick': {} } }) }],
 		['a picture', { 'm:oMath': run({ 'a:rPr': { 'a:blipFill': {} } }) }],
@@ -47,5 +48,16 @@ describe('isPlainEquation', () => {
 		['text only', 'x'],
 	])('refuses %s', (_name, markup) => {
 		expect(isPlainEquation(markup)).toBe(false);
+	});
+
+	it('takes out only what does not belong, unless the file is known to have it', () => {
+		const markup = {
+			'm:oMath': [run(), run({ 'a:rPr': { '@_b': '1', 'a:extLst': {}, 'a:hlinkClick': {} } })],
+		};
+		expect(plainEquation(markup)).toEqual({ 'm:oMath': [run(), run({ 'a:rPr': { '@_b': '1' } })] });
+		expect(plainEquation(markup, (key) => key === 'a:extLst')).toEqual({
+			'm:oMath': [run(), run({ 'a:rPr': { '@_b': '1', 'a:extLst': {} } })],
+		});
+		expect(plainEquation({ 'p:sp': {} })).toBeUndefined();
 	});
 });

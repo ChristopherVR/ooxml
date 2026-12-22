@@ -2,6 +2,7 @@ import type { PptxElement, TextSegment } from 'ooxml-core/pptx';
 
 import { findElementYMap } from './collaboration-live-patch-target';
 import { noteLiveText } from 'ooxml-core/pptx/editor/render/collaboration-reconcile';
+import { noteLocalText } from 'ooxml-core/pptx/editor/render/collaboration-sync';
 import { LOCAL_SYNC_ORIGIN } from './collaboration-reconcile';
 import type { YDocLike, YjsFactories } from './collaboration-sync';
 import { YDOC_SLIDES_KEY } from './collaboration-sync';
@@ -129,6 +130,7 @@ export function createCollaborationTextTarget({
 			}
 			applying = true;
 			try {
+				noteLocalText(doc, delta);
 				return session.applyLocalDelta(delta, edit);
 			} finally {
 				applying = false;

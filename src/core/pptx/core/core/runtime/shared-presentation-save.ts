@@ -2,13 +2,20 @@ import type JSZip from 'jszip';
 import { relationshipsPartFor } from '../../../../opc/relationships';
 import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 import { isTemplateElementId } from '../../utils/group-ops';
-import { containsSharedModel, isSharedSlide, shareModel } from '../../utils/shared-model';
+import {
+	containsSharedModel,
+	isSharedSlide,
+	originsOf,
+	shareModel,
+	type ValueOrigins,
+} from '../../utils/shared-model';
 import { markSlidePart, slidePartMark } from '../../utils/slide-part-mark';
 import { remapPartPaths } from '../builders/duplicate-slide-parts';
 import { applyPartBinding, type Binding } from './element-part-binding';
 import { elementRelationshipIds, type EnvelopeCopies } from './element-relationship-ids';
 import { packageSaveCopy } from './package-save-copy';
 import { olePartPath } from './save-shape-xml-ole';
+import { continueOwnFacts, guardSharedContent, type LeftOutValue } from './shared-content-guard';
 import { SlideFingerprintPass } from './slide-fingerprint';
 
 interface LocalSlide {
@@ -72,15 +79,18 @@ export class SharedPresentationSave {
 		{ slide: string; key: string; path: string }
 	>();
 	private readonly submitted: { id: string; fingerprint: string }[] = [];
+	/** What of other people's content this file does not get (`shared-content-guard`). */
+	leftOut: readonly LeftOutValue[] = [];
 
 	private constructor(
 		private readonly zip: JSZip,
 		readonly slides: PptxSlide[],
+		private readonly origins: ValueOrigins | undefined,
 	) {}
 
 	static capture(zip: JSZip, slides: PptxSlide[]): SharedPresentationSave | undefined {
 		if (!localSlides.has(zip) && !containsSharedModel(slides)) return undefined;
-		return new SharedPresentationSave(zip, slides.map(copySlide));
+		return new SharedPresentationSave(zip, slides.map(copySlide), originsOf(slides));
 	}
 
 	/** The package was saved and opened again as `next`: its parts have the names they had. */
@@ -89,11 +99,19 @@ export class SharedPresentationSave {
 		if (slides) localSlides.set(next, slides);
 		const relationships = baseRelationships.get(previous);
 		if (relationships) baseRelationships.set(next, relationships);
+		continueOwnFacts(previous, next);
 	}
 
 	/** The ids that the room has for the slides, once {@link prepare} gave them their parts. */
 	get submittedIds(): string[] {
 		return this.submitted.map(({ id }) => id);
+	}
+
+	/** Take content that would act out of the copies; the room and the editor keep it. */
+	async guard(parse: (xml: string) => XmlObject): Promise<void> {
+		// A slide not shared yet can hold a copy of someone else's shape; a known session tells.
+		const slides = this.origins ? this.slides : this.slides.filter(isSharedSlide);
+		this.leftOut = await guardSharedContent(this.zip, slides, parse, this.origins);
 	}
 
 	prepare(cachedXml: Map<string, XmlObject>): void {

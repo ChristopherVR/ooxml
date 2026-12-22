@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import * as Y from 'yjs';
 
 import { PresentationBuilder } from '../../../pptx/core/builders/sdk/PresentationBuilder';
+import { guardSharedContent } from '../../../pptx/core/core/runtime/shared-content-guard';
 import type { PptxSlide } from '../../../pptx/core/types';
 import { reconcileSlidesInYDoc } from '../../../pptx/editor/render/collaboration-reconcile';
 import {
@@ -299,9 +300,9 @@ export const cases: readonly SecurityCase[] = [
 		},
 	},
 	{
-		name: 'an equation a peer puts in the notes brings no link, relationship or picture along',
+		name: 'an equation a peer puts in the notes is saved without link, relationship or picture',
 		limits: { ms: 2_000, heapMb: 160 },
-		run() {
+		async run() {
 			const run = (properties: object) => ({
 				'm:oMath': { 'm:r': { 'a:rPr': properties, 'm:t': 'x' } },
 			});
@@ -310,6 +311,7 @@ export const cases: readonly SecurityCase[] = [
 				run({ 'a:hlinkClick': { '@_action': 'ppaction://noaction' } }),
 				run({ '@_r:id': 'rId1' }),
 				run({ 'a:blipFill': { 'a:blip': {} } }),
+				{ 'm:x><a:hlinkClick r:id="rId1"/><m:y': '' },
 				{ 'p:pic': {} },
 			];
 			const doc = new Y.Doc();
@@ -317,23 +319,67 @@ export const cases: readonly SecurityCase[] = [
 				id: 's1',
 				slideNumber: 1,
 				elements: [],
-				notesSegments: markup.map((xml) => ({
-					text: '[Equation]',
-					style: {},
-					equationXml: xml,
-					equationSourceXml: { 'a14:m': xml },
-				})),
+				notesSegments: markup.map((xml) => ({ text: '[Equation]', style: {}, equationXml: xml })),
 			};
 			writeSlidesToYDoc([slide as unknown as PptxSlide], doc as unknown as YDocLike, factories);
 			const [read] = readSlidesFromYDoc(doc as unknown as YDocLike);
+			// The room keeps them all: what one client refuses is not lost for the others.
+			const received = read?.notesSegments?.filter((item) => item.equationXml).length;
+			const copy = structuredClone(read!);
+			const leftOut = await guardSharedContent(new JSZip(), [copy], () => ({}));
 			return {
-				kept: read?.notesSegments?.map((item) => Boolean(item.equationSourceXml)),
-				told: read?.warnings?.map(({ code }) => code),
+				received,
+				saved: copy.notesSegments?.map((item) => item.equationXml ?? null),
+				fields: leftOut.map(({ field }) => field).sort(),
 			};
 		},
 		expected: {
-			kept: [true, false, false, false, false],
-			told: ['COLLABORATION_REMOTE_VALUE_REJECTED'],
+			received: 6,
+			saved: [
+				{
+					'm:oMath': {
+						'm:r': {
+							'a:rPr': { '@_i': '1', 'a:latin': { '@_typeface': 'Cambria Math' } },
+							'm:t': 'x',
+						},
+					},
+				},
+				...Array.from({ length: 3 }, () => ({
+					'm:oMath': { 'm:r': { 'a:rPr': {}, 'm:t': 'x' } },
+				})),
+				null,
+				null,
+			],
+			fields: ['equation', 'markup'],
 		},
+	},
+	{
+		name: 'a macro behind an inherited id or an order mark is not saved from a session',
+		limits: { ms: 2_000, heapMb: 160 },
+		async run() {
+			const action = 'ppaction://macro?name=Run';
+			const markup = (link: object) => ({
+				...box,
+				type: 'shape',
+				rawXml: { 'p:nvSpPr': { 'p:cNvPr': link } },
+			});
+			const plain = { 'a:hlinkClick': { '@_action': action } };
+			const elements = [
+				{ ...box, id: 'g', type: 'group', children: [{ ...markup(plain), id: 'layout-1' }] },
+				{ ...markup(plain), id: 'master-1' },
+				{ ...markup({ 'a:hlinkClick#pptx-order-1': { '@_action': action } }), id: 's1' },
+				{ ...markup({ 'a:hlinkClick': { '@_action#pptx-order-1': action } }), id: 's2' },
+			];
+			const slide = { id: 's', slideNumber: 1, elements } as unknown as PptxSlide;
+			const inherited = JSON.stringify(slide.elements[1]);
+			const kept = slide.elements[1];
+			await guardSharedContent(new JSZip(), [slide], () => ({}));
+			return {
+				saved: JSON.stringify(slide).includes('macro'),
+				elements: slide.elements.map(({ id }) => id),
+				unchanged: JSON.stringify(kept) === inherited,
+			};
+		},
+		expected: { saved: false, elements: ['g', 's1', 's2'], unchanged: true },
 	},
 ];

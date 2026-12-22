@@ -62,7 +62,8 @@ import {
 	sanitizeRemoteSlide,
 	sharedSlideRecord,
 } from './collaboration-remote-values';
-import type { YTextLike } from './collaboration-text-codec';
+import { type RoomValues, roomValues } from './collaboration-room-values';
+import type { DeltaOp, YTextLike } from './collaboration-text-codec';
 import { encodeTextBody, decodeTextBody, isYTextLike } from './collaboration-text-codec';
 import type { YTextEditableLike } from './collaboration-text-merge';
 import type { TrackedTextPosition } from './collaboration-text-positions';
@@ -695,6 +696,7 @@ export function writeSlidesToYDoc(
 	factories: YjsFactories,
 	origin?: unknown,
 ): void {
+	valuesOfRoom(ydoc).publishing(slides);
 	const assets = getAssetsMap(ydoc);
 	const media = collaborationMedia(ydoc);
 	const shared = collectSharedMedia(
@@ -716,12 +718,7 @@ export function writeSlidesToYDoc(
 	void media.upload(shared, origin);
 }
 
-/**
- * Read the deck from the document. A slide id that appears more than once (two
- * peers seeded the same empty room concurrently) is read once, from its first
- * copy, which is also the copy `reconcileSlidesInYDoc` keeps.
- */
-export function readSlidesFromYDoc(ydoc: YDocLike): PptxSlide[] {
+function readRoom(ydoc: YDocLike, values: RoomValues): PptxSlide[] {
 	const assets = getAssetsMap(ydoc);
 	const media = collaborationMedia(ydoc);
 	const edits = roomEdits(ydoc);
@@ -737,8 +734,28 @@ export function readSlidesFromYDoc(ydoc: YDocLike): PptxSlide[] {
 			}
 			seen.add(id);
 		}
-		slides.push(readSlideFromYMap(map, assets, media, edits));
+		const slide = readSlideFromYMap(map, assets, media, edits);
+		values.received(slide);
+		slides.push(slide);
 	}
+	return slides;
+}
+
+/** Who put what into the room; a writer tells it first what it is about to write. */
+export const valuesOfRoom = (ydoc: YDocLike): RoomValues =>
+	roomValues(ydoc, (values) => void readRoom(ydoc, values));
+
+/** Tell the room's record of values that `delta` is about to be typed into it at this page. */
+export const noteLocalText = (ydoc: YDocLike, delta: readonly DeltaOp[]): void =>
+	valuesOfRoom(ydoc).typing(delta);
+
+/**
+ * Read the deck from the document. A slide id that appears more than once (two
+ * peers seeded the same empty room concurrently) is read once, from its first
+ * copy, which is also the copy `reconcileSlidesInYDoc` keeps.
+ */
+export function readSlidesFromYDoc(ydoc: YDocLike): PptxSlide[] {
+	const slides = readRoom(ydoc, valuesOfRoom(ydoc));
 	rememberLiveText(ydoc, slides);
 	return slides;
 }

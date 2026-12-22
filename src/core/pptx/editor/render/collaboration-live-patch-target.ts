@@ -15,8 +15,8 @@ import { collaborationMedia } from './collaboration-media';
 import { collectSharedMedia } from './collaboration-media-token';
 import { reconcileElementTextBody } from './collaboration-reconcile';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from './collaboration-sync';
-import { YDOC_SLIDES_KEY } from './collaboration-sync';
-import { isYTextLike } from './collaboration-text-codec';
+import { noteLocalText, YDOC_SLIDES_KEY } from './collaboration-sync';
+import { encodeSegmentsToDelta, isYTextLike } from './collaboration-text-codec';
 import { remapTextToSegments } from './remap-text';
 
 /** Interim geometry for an element mid-gesture. All fields optional. */
@@ -123,6 +123,7 @@ export function applyLivePatch(
 			ymap.set('text', value);
 		}
 		const segments = remapTextToSegments(value, source.textSegments, source.textStyle);
+		noteLocalText(doc, encodeSegmentsToDelta(segments));
 		// The commit that follows shares the bytes of any media the text names.
 		collectSharedMedia(
 			() => reconcileElementTextBody(ymap, { textSegments: segments }, factories),

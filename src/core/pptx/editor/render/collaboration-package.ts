@@ -166,7 +166,7 @@ export function preparePackageSlides(
 	}
 	if (failure) return failure;
 	// Use the shared writer's existing part binding even when saving the seed before Yjs sync.
-	return archive ? prepared.map(shareModel) : prepared;
+	return archive ? prepared.map((slide) => shareModel(slide)) : prepared;
 }
 
 /** Build a display-only copy for a host with the backing package. Resolve missing paths with

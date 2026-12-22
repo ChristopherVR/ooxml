@@ -222,6 +222,14 @@ This is shared as a whole value, so when two people change it at the same moment
 
 Edits to the Slide, Notes and Handout Masters are not shared at all; they stay with the person who made them. Undo and Redo in a room only know the shared slides, so they are off while a master view is open (`setMasterView` on the history controller), and the title bar says why.
 
+## PowerPoint content that acts
+
+A deck from a room can hold more than text and pictures: a click that runs a program or a macro, a link to a file, an OLE command, media or an OLE object linked from another machine, a timing command. The model keeps all of it, so nobody else loses it, but **a save writes it only when the opened file itself has it, or the person at this page made it** (`shared-content-guard.ts`). Web, mail and telephone links, slide jumps, custom shows and the commands of the show and its media are always saved. What is left out is named in a warning after the save. An equation is saved without what is not part of one (`src/core/math/plain-equation.ts`), and markup keys that are not names are never written (`shared-markup-names.ts`).
+
+A room does not say who wrote a value, so each page keeps its own record (`collaboration-room-values.ts`): a value it reads from the room is someone else's, and one it is about to write that the room does not have yet is its own. The record ends with the page. A person who reloads it before saving gets what they added back from the room, where it counts as someone else's, and the same goes for a value that a co-author had added first; the save leaves it out and says that it is not known who added it.
+
+Not looked at: the bytes of an embedded OLE object, which can be a program, and relationship ids in the markup a co-author sends.
+
 ## PowerPoint pictures and media in a room
 
 A loaded deck shows its pictures, fills and video from `blob:` URLs, which only the page that made them can resolve. The PowerPoint writers never put one in the room: each is written as a media token, `ooxml-media:<id>` (`collaboration-media-token.ts`), and after the write the participant whose page holds the URL puts its bytes in the `pptx:media` map as `{ t: <MIME type>, b: <bytes> }` under that id (`collaboration-media.ts`). An embedded audio or video element names only its part, so the binding passes the URLs it plays media from (`configureCollaborationMedia(doc, { localMediaUrl })`, called by every binding when it attaches to a room). Readers turn each token into a URL of their own page (a `blob:` URL for a raster picture, audio or video, a `data:` URL otherwise, so an SVG never runs in the application's origin), checked against the type of the field it lands in; a token whose bytes have not arrived stays in the slide as it is (it draws nothing, and writing the slide back keeps it in the room) until they do (`observeYDocSlides` also observes the media map), and a raw `blob:` URL a peer wrote is refused.
