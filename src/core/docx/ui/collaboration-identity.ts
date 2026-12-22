@@ -3,12 +3,7 @@ import { createIdGenerator } from '../../collab/identity';
 import { mapStoryBlocks } from '../cell-blocks';
 import { isCommentPoint } from '../comment-points';
 import type { DocumentModel, Paragraph, TextRun } from '../model';
-import {
-	anchorsCurrent,
-	anchorStartNames,
-	paragraphAnchors,
-	type TextAnchor,
-} from '../text-anchors';
+import { anchorBasis, anchorsCurrent, anchorStartNames, type TextAnchor } from '../text-anchors';
 import { commentIdsFromNode } from './comment-anchors';
 import { withoutCommentAnchors } from './comment-commands';
 
@@ -178,6 +173,8 @@ export function withSeparateIds(model: DocumentModel): DocumentModel {
 		if (id === undefined) return paragraph;
 		const { bookmarks, bookmarkAnchors: _anchors, ...rest } = paragraph;
 		const runs = shared.size ? withoutComments(paragraph.runs, shared) : paragraph.runs;
+		const read = anchors?.basis;
+		const basis = anchorsCurrent(paragraph.runs, anchors) ? anchorBasis(runs) : read;
 		const names = new Set(anchorStartNames(kept));
 		const left = bookmarks?.filter((name) => names.has(name));
 		const anchorsLeft = placed.filter((anchor) => kept.includes(anchor));
@@ -186,11 +183,12 @@ export function withSeparateIds(model: DocumentModel): DocumentModel {
 			id,
 			runs,
 			...(left?.length && { bookmarks: left }),
-			...(anchors &&
+			...(basis !== undefined &&
 				anchorsLeft.length > 0 && {
-					bookmarkAnchors: anchorsCurrent(paragraph.runs, anchors)
-						? paragraphAnchors(runs, anchorsLeft)
-						: { ...anchors, anchors: anchorsLeft },
+					bookmarkAnchors: {
+						basis,
+						anchors: anchorsLeft,
+					},
 				}),
 		};
 	};
