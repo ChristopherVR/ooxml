@@ -819,9 +819,11 @@ export function observeEdits(
 	onChange: YDeepObserver,
 ): () => void {
 	const map = ydoc.getMap(YDOC_EDITS_KEY) as YMapLike & {
-		observe?: (handler: YDeepObserver) => void;
-		unobserve?: (handler: YDeepObserver) => void;
+		observeDeep?: (handler: YDeepObserver) => void;
+		unobserveDeep?: (handler: YDeepObserver) => void;
 	};
+	// Deep observers run last. Before that Yjs has not listed every changed parent, and an array it
+	// has yet to announce may find its items by places from before the change.
 	const handler: YDeepObserver = (events, transaction) => {
 		const { changedParentTypes } = (transaction ?? {}) as {
 			changedParentTypes?: Map<unknown, unknown>;
@@ -830,6 +832,6 @@ export function observeEdits(
 			onChange(events, transaction);
 		}
 	};
-	map.observe?.(handler);
-	return () => map.unobserve?.(handler);
+	map.observeDeep?.(handler);
+	return () => map.unobserveDeep?.(handler);
 }

@@ -134,8 +134,8 @@ export interface CollaborationMedia {
 export const HOST_MEDIA_LOADED_ORIGIN = 'pptx-viewer:host-media-loaded';
 
 interface ObservableMap extends YMapLike {
-	observe?: (handler: (event: unknown, transaction: YTransactionLike) => void) => void;
-	unobserve?: (handler: (event: unknown, transaction: YTransactionLike) => void) => void;
+	observeDeep?: (handler: (event: unknown, transaction: YTransactionLike) => void) => void;
+	unobserveDeep?: (handler: (event: unknown, transaction: YTransactionLike) => void) => void;
 }
 
 const bridges = new WeakMap<YDocLike, CollaborationMedia>();
@@ -366,10 +366,11 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMedia {
 			const handler = (_event: unknown, transaction: YTransactionLike): void =>
 				onChange(undefined, transaction);
 			const listener: YDeepObserver = (events, transaction) => onChange(events, transaction);
-			entries.observe?.(handler);
+			// Deep observers run last, when the slides that show the media can be read safely.
+			entries.observeDeep?.(handler);
 			listeners.add(listener);
 			return () => {
-				entries.unobserve?.(handler);
+				entries.unobserveDeep?.(handler);
 				listeners.delete(listener);
 			};
 		},
