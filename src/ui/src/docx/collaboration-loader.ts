@@ -19,6 +19,15 @@ export function docxCollaborationReady(): boolean {
 	return loaded !== undefined;
 }
 
+/**
+ * Notes that the user edited an equation, for the check of a shared document's equations
+ * (`equationEdited`). Before the stack is loaded none is shared: what the document holds when it is
+ * shared is its own.
+ */
+export function noteEquationEdit(before: string, after: string): void {
+	loaded?.equationEdited(before, after);
+}
+
 /** The stack, for code that runs only once a collaboration started (or is starting). */
 export function docxCollaborationStack(): DocxCollaborationStack {
 	if (!loaded)

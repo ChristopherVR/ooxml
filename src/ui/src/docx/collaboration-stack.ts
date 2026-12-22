@@ -1,5 +1,5 @@
 // Everything `<docx-editor>` needs once a document is shared: the step client of
-// `startCollaboration` with its presence, the Yjs binding of `startYjsCollaboration` with its
+// `startCollaboration` with its presence, the check of a co-author's markup, the Yjs binding of `startYjsCollaboration` with its
 // cursors, and the room sessions of the `collaboration` property. It brings in Yjs,
 // y-prosemirror, prosemirror-collab and `ooxml-core/collab`, so the editor reaches it only through
 // `collaboration-loader.ts`: `ooxml-ui/docx` provides it up front, `ooxml-ui/docx/editor` loads
@@ -7,7 +7,10 @@
 import { openCollaborationSession } from 'ooxml-core/collab';
 import {
 	CollaborationClient,
+	equationEdited,
+	ownMarkup,
 	refreshWordYjsPresence,
+	withOwnMarkup,
 	WordYjsCollaboration,
 } from 'ooxml-core/docx/ui';
 import { EditorPresence } from './editor-presence';
@@ -17,8 +20,11 @@ export const docxCollaborationStack = {
 	CollaborationClient,
 	EditorPresence,
 	WordYjsCollaboration,
+	equationEdited,
 	openCollaborationSession,
+	ownMarkup,
 	refreshWordYjsPresence,
+	withOwnMarkup,
 	yjsPresence,
 };
 

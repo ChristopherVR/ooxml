@@ -3,7 +3,7 @@ import { closeHistory } from 'prosemirror-history';
 import { NodeSelection, TextSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { convertOmmlToLatex, parseOmml } from 'ooxml-core/math';
-import { equationEdited } from 'ooxml-core/docx/ui';
+import { noteEquationEdit } from './collaboration-loader';
 import { schema } from './schema';
 import { equationMarkup } from '../math/equation-fields';
 export { equationMarkup } from '../math/equation-fields';
@@ -106,7 +106,7 @@ export function setEquationXml(view: EditorView, pos: number, omml: string): boo
 	const node = view.state.doc.nodeAt(pos);
 	if (!view.editable || node?.type !== schema.nodes.equation) return false;
 	if (node.attrs.omml === omml) return true;
-	equationEdited(String(node.attrs.omml), omml);
+	noteEquationEdit(String(node.attrs.omml), omml);
 	const tr = view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, omml });
 	view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
 	return true;

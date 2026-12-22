@@ -1,5 +1,6 @@
 import type { DocumentModel } from 'ooxml-core/docx';
-import { withOwnMarkup, type OwnMarkup } from 'ooxml-core/docx/ui';
+import type { OwnMarkup } from 'ooxml-core/docx/ui';
+import { docxCollaborationStack } from './collaboration-loader';
 import type { EditorCore } from './editor-core';
 import { docToModel } from './model-adapter';
 import { schema } from './schema';
@@ -25,6 +26,9 @@ export function outgoingModel(core: EditorCore, model: DocumentModel): DocumentM
 	if (!own) return model;
 	let checked = outgoing.get(model);
 	if (checked?.own !== own)
-		outgoing.set(model, (checked = { own, model: withOwnMarkup(model, own) }));
+		outgoing.set(
+			model,
+			(checked = { own, model: docxCollaborationStack().withOwnMarkup(model, own) }),
+		);
 	return checked.model;
 }
