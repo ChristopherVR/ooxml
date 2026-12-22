@@ -10,6 +10,7 @@ import {
 	wordArtShadowElement,
 	type WordArtText,
 } from '../drawingml/word-art';
+import { isOwnWordArtOutline, isOwnWordArtShadow } from '../drawingml/word-art-source';
 import { NS, buildXml, elements, first, parseXml, type XmlElement } from '../xml/index';
 import type { DrawingAnchor } from './model';
 import type { ShapeNode } from './model-shapes';
@@ -46,6 +47,22 @@ export function wordArtShape(value: WordArtText, anchor: DrawingAnchor): ShapeNo
 	};
 }
 
+/** Whether a run has the font, size and effects `wordArtShapeXml` writes, and nothing else. */
+function isOwnRun(props: XmlElement | undefined): boolean {
+	const line = first(props, 'ln', NS.a);
+	const effects = first(props, 'effectLst', NS.a);
+	return (
+		props !== undefined &&
+		props.getAttribute('sz') === String(WORD_ART_SIZE_PT * 100) &&
+		/^(?:1|true)$/.test(props.getAttribute('b') ?? '') &&
+		first(props, 'latin', NS.a)?.getAttribute('typeface') === WORD_ART_FONT &&
+		!first(props, 'effectDag', NS.a) &&
+		isOwnWordArtOutline(line, NS.a) &&
+		(!effects || elements(effects).every((node) => node.localName === 'outerShdw')) &&
+		isOwnWordArtShadow(first(effects, 'outerShdw', NS.a), NS.a)
+	);
+}
+
 /** The simple native WordArt shape written here. Other shapes keep their source markup. */
 export function readWordArtShape(body: XmlElement | undefined): ShapeNode['wordArt'] {
 	const a = (node: XmlElement | undefined, local: string) => first(node, local, NS.a);
@@ -70,6 +87,7 @@ export function readWordArtShape(body: XmlElement | undefined): ShapeNode['wordA
 	const shadow = wordArtRgb(
 		a(a(a(props, 'effectLst'), 'outerShdw'), 'srgbClr')?.getAttribute('val'),
 	);
+	if (paint?.gradient?.stops && !isOwnRun(props)) return undefined;
 	const warp = readWordArtWarp(bodyProperties);
 	return paint && (!line || outline)
 		? {

@@ -74,6 +74,45 @@ describe('charts and pictures', () => {
 		);
 	});
 
+	it('leaves multi-stop WordArt in another font or with other effects as it is', async () => {
+		const workbook = createWorkbook();
+		const srgb = (value: string) => ({ kind: 'srgb' as const, value, transforms: [] });
+		const style = {
+			fill: '1769A5',
+			gradient: {
+				end: 'B7DDF5',
+				angle: 5400000,
+				stops: ['1769A5', 'FFFFFF', 'B7DDF5'].map((value, i) => ({
+					position: i * 50000,
+					color: srgb(value),
+				})),
+			},
+		};
+		createEditSession(workbook).addWordArt(
+			0,
+			{ from: anchor.from, ext: { cx: 2100000, cy: 600000 } },
+			{ text: 'Sales', style },
+		);
+		const saved = await saveXlsx(workbook);
+		const name = 'xl/drawings/drawing1.xml';
+		const read = async (edit: (xml: string) => string) => {
+			const zip = await JSZip.loadAsync(saved);
+			zip.file(name, edit((await partText(saved, name))!));
+			const [drawing] = (await loadXlsx(await zip.generateAsync({ type: 'uint8array' }))).sheets[0]!
+				.drawings;
+			return drawing?.kind === 'unsupported' ? drawing.shape?.wordArt : undefined;
+		};
+		expect(await read((xml) => xml)).toEqual(style);
+		expect(await read((xml) => xml.replace('typeface="Arial"', 'typeface="Impact"'))).toBe(
+			undefined,
+		);
+		expect(
+			await read((xml) =>
+				xml.replace('<a:latin', '<a:effectLst><a:glow rad="1"/></a:effectLst><a:latin'),
+			),
+		).toBeUndefined();
+	});
+
 	it('adds a chart and a picture to a new workbook that survive a round trip', async () => {
 		const wb = createWorkbook();
 		const s = createEditSession(wb, { recalc: false });

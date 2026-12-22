@@ -83,6 +83,50 @@ describe('inserted text boxes', () => {
 		});
 	});
 
+	it('takes a multi-stop gradient as WordArt only in the form it writes', async () => {
+		const loaded = await loadDocx(await blank());
+		const srgb = (value: string) => ({ kind: 'srgb' as const, value, transforms: [] });
+		const wordArt = {
+			fill: '1769A5',
+			outline: '103D63',
+			shadow: '45460D',
+			gradient: {
+				end: 'B7DDF5',
+				angle: 5400000,
+				stops: [
+					{ position: 0, color: srgb('1769A5') },
+					{ position: 50000, color: srgb('FFFFFF') },
+					{ position: 100000, color: srgb('B7DDF5') },
+				],
+			},
+		};
+		const image = { ...newBox(['Art'], false), textBoxContent: { blocks: [], wordArt } };
+		(loaded.model.blocks[0] as Paragraph).runs.push({ text: '', image });
+		const saved = await loaded.save();
+		const read = async (edit: (xml: string) => string) => {
+			const zip = await JSZip.loadAsync(saved);
+			const xml = edit(await xmlOf(saved));
+			zip.file('word/document.xml', xml);
+			const back = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+			const box = (back.model.blocks[0] as Paragraph).runs.find((run) => run.image)?.image;
+			return { back, xml, style: box?.textBoxContent?.wordArt };
+		};
+		expect((await read((xml) => xml)).style).toEqual(wordArt);
+		const impact = await read((xml) => xml.replaceAll('"Arial"', '"Impact"'));
+		expect(impact.style).toBeUndefined();
+		expect(await xmlOf(await impact.back.save())).toContain('"Impact"');
+		for (const [from, to] of [
+			[/<w:sz w:val="60"\/>/g, '<w:sz w:val="88"/>'],
+			[/(<w14:textOutline w14:w=")12700"/g, '$119050"'],
+			[/w14:dist="38100"/g, 'w14:dist="50800"'],
+			[/<w14:textFill/g, '<w14:props3d/><w14:textFill'],
+		] as const) {
+			const other = await read((xml) => xml.replace(from, to));
+			expect(other.xml).not.toBe(await xmlOf(saved));
+			expect(other.style, String(from)).toBeUndefined();
+		}
+	});
+
 	it('writes an inline wps text box that reads back as an editable box', async () => {
 		const loaded = await loadDocx(await blank());
 		(loaded.model.blocks[0] as Paragraph).runs.push({

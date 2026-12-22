@@ -14,6 +14,12 @@ import {
 	wordArtShadowElement,
 	type WordArtStyle,
 } from '../drawingml/word-art';
+import {
+	isOwnWordArtGlow,
+	isOwnWordArtOutline,
+	isOwnWordArtShadow,
+} from '../drawingml/word-art-source';
+import { elements, first } from '../xml/index';
 import { makeNS, makeW, type XmlDocument, type XmlElement } from './xml';
 
 const WORD_2010 = 'http://schemas.microsoft.com/office/word/2010/wordml';
@@ -56,6 +62,35 @@ export function wordArtRunProperties(doc: XmlDocument, style: WordArtStyle): Xml
 	textFill.appendChild(wordArtFillElement(doc, style, WORD_2010, 'w14'));
 	props.appendChild(textFill);
 	return props;
+}
+
+const WORD_PROPERTIES = new Set(['rFonts', 'b', 'bCs', 'color', 'sz', 'szCs', 'lang', 'noProof']);
+const TEXT_EFFECTS = new Set(['shadow', 'glow', 'reflection', 'textOutline', 'textFill']);
+
+/** Whether every run has the font, size and kinds of effects `wordArtRunProperties` writes. */
+function isOwnWordArt(box: XmlElement): boolean {
+	return Array.from(box.getElementsByTagNameNS(WORD_MAIN, 'r')).every((run) => {
+		const props = first(run, 'rPr', WORD_MAIN);
+		const word = (name: string, attribute: string) =>
+			first(props, name, WORD_MAIN)?.getAttributeNS(WORD_MAIN, attribute);
+		const effect = (name: string) => first(props, name, WORD_2010);
+		const bold = first(props, 'b', WORD_MAIN);
+		return (
+			props !== undefined &&
+			elements(props).every((node) =>
+				(node.namespaceURI === WORD_2010 ? TEXT_EFFECTS : WORD_PROPERTIES).has(node.localName),
+			) &&
+			word('rFonts', 'ascii') === WORD_ART_FONT &&
+			word('rFonts', 'hAnsi') === WORD_ART_FONT &&
+			word('sz', 'val') === String(WORD_ART_SIZE_PT * 2) &&
+			bold !== undefined &&
+			!/^(?:0|false|off)$/.test(word('b', 'val') ?? '') &&
+			effect('textFill') !== undefined &&
+			isOwnWordArtOutline(effect('textOutline'), WORD_2010) &&
+			isOwnWordArtShadow(effect('shadow'), WORD_2010) &&
+			isOwnWordArtGlow(effect('glow'), WORD_2010)
+		);
+	});
 }
 
 export function readWordArtStyle(box: XmlElement | undefined): WordArtStyle | undefined {
@@ -107,6 +142,7 @@ export function readWordArtStyle(box: XmlElement | undefined): WordArtStyle | un
 	) {
 		return undefined;
 	}
+	if (paint.gradient?.stops && !isOwnWordArt(box)) return undefined;
 	const warp = readWordArtWarp(bodies[0]);
 	return {
 		...paint,
