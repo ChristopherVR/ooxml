@@ -97,6 +97,7 @@ test('inserts icons, symbols, editable WordArt and a Slide Zoom, then reopens th
 
 test('reopens an inserted icon with its custom Graphics Fill', async ({ page }, testInfo) => {
 	await loadDeck(page);
+	const originals = await slideElements(page).count();
 	await ribbonTab(page, 'Insert').click();
 	const insert = page.locator('pptx-ui-ribbon-insert');
 	await insert.getByRole('button', { name: 'Icons', exact: true }).click();
@@ -111,6 +112,7 @@ test('reopens an inserted icon with its custom Graphics Fill', async ({ page }, 
 		await page.locator('[data-ribbon-contextual-tab="pictureFormat"]').first().click();
 		await page.getByRole('button', { name: 'Graphics Fill', exact: true }).click();
 	};
+	await expect(slideElements(page)).toHaveCount(originals + 1);
 	await open();
 	const popup = page.locator('[data-ribbon-gallery-popup]:visible');
 	await popup.locator('[data-gallery-footer="moreColors"]').evaluate((button) => {
