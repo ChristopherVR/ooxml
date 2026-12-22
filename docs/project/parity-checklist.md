@@ -536,6 +536,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       assignments and calls are refused there. Other compound expressions and multi-line
       input still use a fresh program. `WithEvents` on product objects is not wired, and locked
       projects are never unlocked (their macros still run).
+- [ ] **P2** In a high-contrast (forced-colors) theme, the text of some primary buttons, such as Share
+      and a Word dialog's main button, is hidden behind the browser's own text background. Seen in one
+      screenshot of Word; the other products and dialogs were not checked.
 
 ## Excel
 
