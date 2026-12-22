@@ -1,7 +1,6 @@
 import { chartPointBudget } from '../../../../chart/point-limit';
 import { isRelationshipsItem, parseRelationshipsPart } from '../../../../opc/relationships';
 import { readPptxVbaState } from './vba-project-state';
-import { verifySignedPackage } from '../../../../opc/signature/verify/inspect';
 import { inspectSignatureParts } from '../../../../opc/signature/package';
 import { readPartText } from './load-part-reader';
 import { openZip } from '../../../../opc/zip-limits';
@@ -240,6 +239,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!this.signatureDetection?.hasSignatures) {
 			return;
 		}
+		// The verifier (XML canonicalisation, X.509, RSA) loads only for a signed package.
+		const { verifySignedPackage } = await import('../../../../opc/signature/verify/inspect');
 		this.signatureSummary = await verifySignedPackage(this.zip);
 		const relationshipParts: string[] = [];
 		this.zip.forEach((relativePath, file) => {

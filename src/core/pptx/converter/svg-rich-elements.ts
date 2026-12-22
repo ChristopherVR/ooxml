@@ -20,12 +20,13 @@ import type {
 import type { PptxSmartArtDrawingShape } from '../core/types/smart-art';
 import type { Pptx3DScene } from '../core/types/';
 import type { TextStyle } from '../core/types/text';
-import { isDefaultSmartArtLabelScene, relayoutSmartArt } from '../core/utils';
 import {
 	POWERPOINT_SINGLE_LINE_PITCH,
 	powerPointBaseline,
 	powerPointDescent,
 } from '../core/utils/powerpoint-baseline';
+import { isDefaultSmartArtLabelScene } from '../core/utils/smartart-quick-style-3d';
+import { relayoutSmartArt } from '../core/utils/smartart-relayout';
 import { isParagraphSeparatorSegment } from '../core/utils/text-segment-paragraph-break';
 import { renderFunnelChartSvg } from './svg-chart-extended';
 import { escapeSvgXml as esc } from './svg-xml';

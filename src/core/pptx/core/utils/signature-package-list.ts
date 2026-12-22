@@ -1,4 +1,3 @@
-import { verifyPackageSignatureSummary } from '../../../opc/signature/verify/inspect';
 import type { SignatureSummary } from '../../../opc/signature/state';
 import { openPptxZip } from './zip-open';
 
@@ -18,5 +17,6 @@ export async function inspectSignaturesFromBuffer(
 	} catch {
 		return { state: 'unsupported', signatures: [] };
 	}
+	const { verifyPackageSignatureSummary } = await import('../../../opc/signature/verify/inspect');
 	return verifyPackageSignatureSummary(zip);
 }
