@@ -149,6 +149,21 @@ describe('Customize Ribbon layout', () => {
 		expect(tab.label).not.toBe('Start');
 	});
 
+	it('names a tab the user did not name in the new language', () => {
+		writeRibbonLayout({ ...EMPTY_RIBBON_LAYOUT, tabs: ['custom-tab-1', 'custom-tab-2'] });
+		const ribbon = createRibbon();
+		document.body.append(ribbon);
+		applyRibbonVisibility(ribbon, true, []);
+		writeRibbonLayout({
+			...EMPTY_RIBBON_LAYOUT,
+			tabs: ['custom-tab-1', 'custom-tab-2'],
+			names: { 'custom-tab-2': 'Mine' },
+		});
+		setRibbonLocale(ribbon, 'de');
+		expect(panelOf(ribbon, 'custom-tab-1')!.dataset.label).toBe('Neue Registerkarte');
+		expect(panelOf(ribbon, 'custom-tab-2')!.dataset.label).toBe('Mine');
+	});
+
 	it('names a tab and a group the layout has no name for', () => {
 		const ribbon = createRibbon();
 		document.body.append(ribbon);

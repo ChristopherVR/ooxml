@@ -1,4 +1,6 @@
 import { defineRibbon } from '../controls-chrome';
+import { customName } from '../ribbon/customize/custom-names';
+import { isCustomTab } from '../ribbon/customize/layout';
 import { shortcutHint } from './binding-labels';
 import { emit } from './events';
 import { setComboValue, type ComboInput } from './ribbon-combo';
@@ -174,8 +176,12 @@ export function setRibbonLocale(root: HTMLElement, value: string): void {
 	// The tab row is drawn by the shared ribbon from the panels' labels, so translate those.
 	// A host's add-in tab keeps the label the host gave it.
 	for (const panel of panelsOf(root))
-		if (!('addIn' in panel.dataset))
-			panel.dataset.label = translate(locale, `tab.${panel.dataset.ribbonTab}` as LocalizationKey);
+		if (!('addIn' in panel.dataset)) {
+			const key = panel.dataset.ribbonTab ?? '';
+			panel.dataset.label = isCustomTab(key)
+				? customName(key, locale)
+				: translate(locale, `tab.${key}` as LocalizationKey);
+		}
 	root.setAttribute('file-label', translate(locale, 'File'));
 	root.setAttribute('overflow-label', '');
 	root.setAttribute('collapse-label', translate(locale, 'Collapse the ribbon'));
