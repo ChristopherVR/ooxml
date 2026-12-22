@@ -220,6 +220,45 @@ describe('one series combo type changes', () => {
 		expect(joinChartGroups(source, source).plotArea.groups).toHaveLength(2);
 		expect(joinChartGroups(source).plotArea.groups).toHaveLength(1);
 	});
+	it('joins the halves of a loaded group again without joining its loaded twin', () => {
+		const source = threeColumns('clustered');
+		const [group] = source.plotArea.groups;
+		const twin = structuredClone(group!);
+		twin.series = twin.series.slice(0, 2).map((series, at) => ({
+			...series,
+			index: 3 + at,
+			order: 3 + at,
+		}));
+		source.plotArea.groups.push(twin);
+		const joined = joinChartGroups(setChartSeriesType(source, 1, { kind: 'line' }), source);
+		expect(
+			joined.plotArea.groups.map((item) => [item.kind, item.series.map(({ index }) => index)]),
+		).toEqual([
+			['bar', [0, 2]],
+			['line', [1]],
+			['bar', [3, 4]],
+		]);
+	});
+	it('joins series that leave two loaded groups for one type', () => {
+		const source = threeColumns('clustered');
+		const [group] = source.plotArea.groups;
+		source.plotArea.groups = [
+			{ ...group!, series: group!.series.slice(0, 1) },
+			{ ...group!, series: group!.series.slice(1) },
+		];
+		const lines = setChartSeriesType(setChartSeriesType(source, 0, { kind: 'line' }), 2, {
+			kind: 'line',
+		});
+		expect(
+			joinChartGroups(lines, source).plotArea.groups.map((item) => [
+				item.kind,
+				item.series.map(({ index }) => index),
+			]),
+		).toEqual([
+			['line', [0, 2]],
+			['bar', [1]],
+		]);
+	});
 	it('turns the axis pair of a series that is alone on it', () => {
 		const source = setChartSeriesSecondaryAxis(columnChart(), 1, true);
 		const pair = source.plotArea.groups[1]!.axisIds;

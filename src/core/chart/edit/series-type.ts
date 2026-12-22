@@ -10,9 +10,39 @@ function groupSettingsKey(group: ChartPlotGroup): string {
 	return JSON.stringify(settings);
 }
 
-/** Whether two groups differ only in their series, so one group can hold both. */
-const sameGroupSettings = (a: ChartPlotGroup, b: ChartPlotGroup): boolean =>
-	groupSettingsKey(a) === groupSettingsKey(b);
+/** A group of the chart before the edits, with its settings then. */
+interface LoadedGroup {
+	group: ChartPlotGroup;
+	key: string;
+}
+
+/**
+ * Finds the loaded group a group is what an edit left of: the one its first known series was in, as
+ * long as the series still plot as the same type on the same axes.
+ */
+function loadedGroupOrigins(
+	loaded: ChartSpace | undefined,
+): (group: ChartPlotGroup) => LoadedGroup | undefined {
+	const bySeries = new Map<number, LoadedGroup>();
+	for (const group of loaded?.plotArea.groups ?? []) {
+		const entry = { group, key: groupSettingsKey(group) };
+		for (const { index } of group.series)
+			if (index !== undefined && !bySeries.has(index)) bySeries.set(index, entry);
+	}
+	return (group) => {
+		for (const { index } of group.series) {
+			const origin = index === undefined ? undefined : bySeries.get(index);
+			if (
+				origin &&
+				origin.group.element === group.element &&
+				origin.group.barDirection === group.barDirection &&
+				origin.group.axisIds.join() === group.axisIds.join()
+			)
+				return origin;
+		}
+		return undefined;
+	};
+}
 
 /**
  * The plot area with every group that differs from an earlier one only in its series joined into
@@ -22,20 +52,32 @@ const sameGroupSettings = (a: ChartPlotGroup, b: ChartPlotGroup): boolean =>
  * positions) is joined before it is written. The flattened series order changes when groups that
  * were not neighbours join, so this runs after the edits that address series by position.
  *
- * With `loaded`, the chart before the edits, groups that chart already kept apart stay apart, and
- * each group lists its series by `c:order` again: a series converted back was added at the end.
+ * With `loaded`, the chart before the edits, groups that chart kept apart despite equal settings
+ * stay apart, while the parts an edit split one of them into join again; and each group lists its
+ * series by `c:order` again: a series converted back was added at the end.
  */
 export function joinChartGroups(space: ChartSpace, loaded?: ChartSpace): ChartSpace {
-	const keys = loaded?.plotArea.groups.map(groupSettingsKey) ?? [];
-	const apart = new Set(keys.filter((key, at) => keys.indexOf(key) !== at));
+	const originOf = loadedGroupOrigins(loaded);
 	return editChartSpace(space, (draft) => {
 		const groups: ChartPlotGroup[] = [];
+		/** The groups kept so far by settings; more than one only when `loaded` kept them apart. */
+		const kept = new Map<string, { group: ChartPlotGroup; origin: LoadedGroup | undefined }[]>();
 		for (const group of draft.plotArea.groups) {
-			const same = apart.has(groupSettingsKey(group))
-				? undefined
-				: groups.find((kept) => sameGroupSettings(kept, group));
-			if (same) same.series.push(...group.series);
-			else groups.push(group);
+			const key = groupSettingsKey(group);
+			const origin = originOf(group);
+			const candidates = kept.get(key) ?? [];
+			const same = candidates.find(
+				(other) =>
+					!origin || !other.origin || other.origin === origin || other.origin.key !== origin.key,
+			);
+			if (same) {
+				same.group.series.push(...group.series);
+				same.origin ??= origin;
+				continue;
+			}
+			groups.push(group);
+			candidates.push({ group, origin });
+			kept.set(key, candidates);
 		}
 		if (loaded)
 			for (const { series } of groups)
@@ -261,7 +303,7 @@ export function setChartSeriesType(
 		const placed = groupIndex + (at > 0 ? 1 : 0);
 		const join = (first: number) => {
 			const [a, b] = [groups[first], groups[first + 1]];
-			if (!a || !b || !sameGroupSettings(a, b)) return;
+			if (!a || !b || groupSettingsKey(a) !== groupSettingsKey(b)) return;
 			a.series.push(...b.series);
 			groups.splice(first + 1, 1);
 		};
