@@ -198,7 +198,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       projection and area, no provider cache) and the shared painter draws them over bundled,
       approximate country outlines with a translated notice. A new map has no `cx:geoCache`, and
       Office 16 draws it empty until Office itself adds map data through its online service; this
-      code never fetches geodata. Exact shapes need a cache Office wrote.
+      code never fetches geodata. A region is found by its code, its English name or its name in the
+      chart's own culture (`region-map/alias.ts`, tests written, not yet run); 22 countries have an
+      outline, other places are listed under the map. Exact shapes need a cache Office wrote.
 - [x] **P1** Visio ChartEx path: embedded Excel ChartEx workbooks (all 8 families, including
       standalone `xl/charts/chartEx*.xml`) are read, rendered via the shared SVG painter, and
       insertable/editable in Visio's Insert Chart dialog (`visio/prepare-embedded.ts`,

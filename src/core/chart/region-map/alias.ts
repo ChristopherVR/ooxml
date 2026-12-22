@@ -85,9 +85,36 @@ const REGION_ALIAS_MAP: Record<string, string> = {
 	egypt: 'EG',
 };
 
-/** Resolve a category label to a region key (case-insensitive). */
-export function resolveRegionCode(label: string): string | undefined {
-	const normalized = label.trim().toLowerCase();
+/** Region names per culture. The culture comes from the file, so the store is bounded. */
+const localNames = new Map<string, ReadonlyMap<string, string>>();
+const MAX_CULTURES = 16;
+
+/** The runtime's own names (CLDR) of the known regions in `culture`; empty for a bad culture tag. */
+function regionNamesIn(culture: string): ReadonlyMap<string, string> {
+	const stored = localNames.get(culture);
+	if (stored) return stored;
+	const names = new Map<string, string>();
+	try {
+		const display = new Intl.DisplayNames([culture], { type: 'region' });
+		for (const code of new Set(Object.values(REGION_ALIAS_MAP))) {
+			const name = display.of(code);
+			if (name) names.set(name.normalize('NFC').toLowerCase(), code);
+		}
+	} catch {
+		// Not a language tag: only the built-in names apply.
+	}
+	if (localNames.size >= MAX_CULTURES) localNames.clear();
+	localNames.set(culture, names);
+	return names;
+}
+
+/**
+ * Resolve a category label to a region key (case-insensitive): an ISO code, an English name, or
+ * the region's name in `culture`, the language the chart was authored in (`cx:geography`).
+ */
+export function resolveRegionCode(label: string, culture?: string): string | undefined {
+	const normalized = label.trim().normalize('NFC').toLowerCase();
 	// Own entries only, so a `constructor` category label is not a region.
-	return Object.hasOwn(REGION_ALIAS_MAP, normalized) ? REGION_ALIAS_MAP[normalized] : undefined;
+	if (Object.hasOwn(REGION_ALIAS_MAP, normalized)) return REGION_ALIAS_MAP[normalized];
+	return culture ? regionNamesIn(culture).get(normalized) : undefined;
 }

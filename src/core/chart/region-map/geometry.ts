@@ -57,7 +57,7 @@ export function regionMapGeometry(options: RegionMapOptions | undefined): {
 			y += p[1]!;
 		}
 		return {
-			code: resolveRegionCode(region.name) ?? region.entityId,
+			code: resolveRegionCode(region.name, options?.cultureLanguage) ?? region.entityId,
 			entityId: region.entityId,
 			name: region.name,
 			labelXY: [x / coords.length, y / coords.length],

@@ -68,7 +68,7 @@ export function buildRegionMapViewModel(
 		regions.find(
 			(r) =>
 				r.entityId === label || r.code === label || r.name.toLowerCase() === label.toLowerCase(),
-		)?.code ?? resolveRegionCode(label);
+		)?.code ?? resolveRegionCode(label, options?.cultureLanguage);
 	const entries = buildRegionMapEntries(categories, series?.values ?? [], options, resolve);
 	const values = entries.map((entry) => entry.value);
 

@@ -29,7 +29,7 @@ export function regionMapSvg(
 		geometry.regions.find(
 			(r) =>
 				r.entityId === label || r.code === label || r.name.toLowerCase() === label.toLowerCase(),
-		)?.code ?? resolveRegionCode(label);
+		)?.code ?? resolveRegionCode(label, options?.cultureLanguage);
 	const entries = buildRegionMapEntries(model.categories, series.values, options, resolve);
 	const min = entries.length ? Math.min(...entries.map((e) => e.value)) : 0,
 		max = entries.length ? Math.max(...entries.map((e) => e.value)) : 1;
