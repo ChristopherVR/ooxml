@@ -82,9 +82,9 @@ describe('Data tab commands (Flash Fill, Subtotal, Consolidate, Advanced Filter)
 		expect(opened).toEqual(['subtotal', 'consolidate', 'advanced-filter']);
 	});
 
-	it('provides all 4 locale translations without em-dashes in DATA_TOOLS_STRINGS', () => {
+	it('provides all 6 locale translations without em-dashes in DATA_TOOLS_STRINGS', () => {
 		for (const [key, texts] of Object.entries(DATA_TOOLS_STRINGS)) {
-			expect(texts.length, key).toBe(4);
+			expect(texts.length, key).toBe(6);
 			for (const text of texts) {
 				expect(text.trim().length, key).toBeGreaterThan(0);
 				expect(text, key).not.toContain('\u2014');

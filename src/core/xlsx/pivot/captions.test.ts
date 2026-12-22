@@ -267,13 +267,13 @@ describe('PivotTable captions in the language of the file', () => {
 	});
 
 	it('keeps English for English and unsupported locales', () => {
-		for (const locale of [undefined, 'en', 'en-GB', 'ja', 'pt-BR'])
+		for (const locale of [undefined, 'en', 'en-GB', 'it', 'pt-BR'])
 			expect(localizedPivotCaptions(locale)).toBeUndefined();
 		expect(pivotCaptions({})).toBe(ENGLISH_PIVOT_CAPTIONS);
 	});
 
 	it('has a complete table per language and distinct names for every aggregate', () => {
-		for (const locale of ['de', 'es', 'fr', 'zh-CN']) {
+		for (const locale of ['de', 'es', 'fr', 'zh-CN', 'ja', 'ko']) {
 			const caps = pivotCaptions({ captions: localizedPivotCaptions(locale)! });
 			for (const key of ['rowLabels', 'columnLabels', 'grandTotal', 'values', 'all'] as const)
 				expect(caps[key]).not.toBe(ENGLISH_PIVOT_CAPTIONS[key]);

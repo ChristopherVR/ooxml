@@ -85,8 +85,8 @@ describe('conditional-format round trip', () => {
 		const bytes = await saveXlsx(wb);
 		const xml = await sheetXml(bytes);
 		expect(xml).not.toContain('<conditionalFormatting');
-		expect(xml).toContain('<xm:f>$C$1</xm:f>');
-		expect(xml).toContain('<xm:sqref>A1:A10</xm:sqref>');
+		expect(xml).toMatch(/<xm:f[^>]*>\$C\$1<\/xm:f>/);
+		expect(xml).toMatch(/<xm:sqref[^>]*>A1:A10<\/xm:sqref>/);
 		expect(xml.match(/<x14:iconSet /g)).toHaveLength(2);
 		const back = await loadXlsx(bytes);
 		expect(back.sheets[0]!.conditionalFormats).toEqual([

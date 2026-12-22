@@ -133,8 +133,7 @@ describe('sheet views in a shared workbook', () => {
 		expect(levels[0]).toMatchObject({ offset: 1, sortBy: 'cellColor' });
 		expect(sheet(b).namedSheetViews![0]!.filters![0]!.sort!.levels).toEqual(levels);
 		// Released editors require `offset` in every level and skip an entry without one.
-		const { sheets } = sharedWorkbook(b.doc);
-		const room = JSON.stringify(childMap(sheets, [...sheets.keys()][0]!)!.toJSON());
+		const room = JSON.stringify(b.doc.getMap('xlsx:views').toJSON());
 		expect(room).toContain('"column":1');
 		expect([...a.errors, ...b.errors, ...b.leftOut]).toEqual([]);
 	});

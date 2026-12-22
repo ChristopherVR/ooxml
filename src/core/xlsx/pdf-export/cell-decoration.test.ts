@@ -88,8 +88,8 @@ it('prints an in-cell picture fitted and centred in its cell', async () => {
 	const { page, report } = await exported(workbook);
 	expect(report.omitted).toEqual([]);
 	expect(page.images).toHaveLength(1);
-	// The default 64 x 20 px cell: 40 x 20 px, in points.
-	expect(page.images?.[0]?.width).toBeCloseTo(30, 0);
+	// Twice as wide as the default row is high, which Excel prints at 14.52 pt.
+	expect(page.images?.[0]?.width).toBeCloseTo(29.04, 1);
 });
 
 it('places each IMAGE sizing as the grid does', () => {
