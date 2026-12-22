@@ -18,6 +18,7 @@ import { undo, redo } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
 import { DocxEditorElement } from './index';
 import './index';
+import type { EditorCore } from './editor-core';
 import { withBlankHeaderFooter } from './header-footer-commands';
 import { withMark, withoutMark } from './note-editor';
 
@@ -74,10 +75,10 @@ function openStory(element: DocxEditorElement, story: Story): EditorView {
 	element
 		.shadowRoot!.querySelector(STORIES[story])!
 		.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-	return (
-		element as unknown as { core: { parts: { activeView(): EditorView } } }
-	).core.parts.activeView();
+	return openView(element);
 }
+const openView = (element: DocxEditorElement): EditorView =>
+	(element as unknown as { core: { parts: { activeView(): EditorView } } }).core.parts.activeView();
 const blocksOf = (model: DocumentModel, story: Story): Block[] =>
 	story === 'note' ? model.footnotes![0]!.blocks : model.sections![0]!.headers!.default!.blocks;
 
@@ -128,12 +129,13 @@ describe.each(['header', 'note'] as const)('bookmarks in the editor of a %s', (s
 
 	it('come back where they were on undo, and on redo', () => {
 		const { element, body } = open();
-		const view = openStory(element, story);
+		let view = openStory(element, story);
 		view.dispatch(view.state.tr.delete(5, 8));
 		const target = story === 'header' ? body : view;
 		undo(target.state, target.dispatch);
 		expect(shown(element, story)).toEqual([`${mark}One [b two]`]);
-		// What is typed after an undo still moves them.
+		// What is typed after an undo still moves them. An undo opens the header's editor again.
+		view = openView(element);
 		view.dispatch(view.state.tr.insertText('X', 1));
 		expect(shown(element, story)).toEqual([`${mark}XOne [b two]`]);
 		undo(target.state, target.dispatch);
@@ -143,15 +145,18 @@ describe.each(['header', 'note'] as const)('bookmarks in the editor of a %s', (s
 });
 
 it('stay inexact when an older editor changed the text of an open note without them', () => {
-	const { element, body } = open();
+	const { element } = open();
 	const view = openStory(element, 'note');
 	const model = element.documentModel!;
 	const [first] = model.footnotes![0]!.blocks as Paragraph[];
 	const changed = { ...first!, runs: [first!.runs[0]!, { text: 'Number One two' }] };
-	body.dispatch(
-		body.state.tr.step(
+	const { core } = element as unknown as { core: EditorCore };
+	// As it comes from another person: a step of one's own closes the open note.
+	core.applyTransaction(
+		core.view!.state.tr.step(
 			new NotePartsStep(notePartsJson({ ...model, footnotes: [{ id: '1', blocks: [changed] }] })),
 		),
+		true,
 	);
 	expect(view.state.doc.textContent).toBe('Number One two');
 	expect(shown(element, 'note')[0]).toMatch(/^~/);
