@@ -15,6 +15,7 @@ import {
 	normalizeRibbonLayout,
 	type RibbonLayout,
 } from '../ribbon/customize/layout';
+import { customName } from '../ribbon/customize/custom-names';
 import {
 	applyTabPanels,
 	layoutPanels,
@@ -182,11 +183,12 @@ function nameGroup(group: HTMLElement, name: string | undefined): void {
 	});
 }
 
-function createTab(key: string): HTMLElement {
+function createTab(key: string, locale: string): HTMLElement {
 	const panel = document.createElement('div');
 	panel.className = 'ribbon-panel';
 	panel.id = `dve-panel-${key}`;
 	panel.dataset.ribbonTab = key;
+	panel.dataset.label = customName(key, locale);
 	panel.tabIndex = 0;
 	return panel;
 }
@@ -205,7 +207,7 @@ function customGroups(
 	);
 	const wanted = new Map<string, HTMLElement>();
 	for (const key of arranged.flatMap((tab) => tab.groups).filter(isCustomGroup)) {
-		const name = entryOf(layout.names, key) ?? key;
+		const name = entryOf(layout.names, key) ?? customName(key, localeOf(toolbar));
 		const group = drawn.get(key) ?? createGroup(name);
 		group.dataset.customGroup = key;
 		group.dataset.label = name;
@@ -247,7 +249,7 @@ export function applyRibbonOrder(toolbar: HTMLElement, layout: RibbonLayout): vo
 		if (!tabs.has(group.parentElement?.dataset.ribbonTab ?? ''))
 			homes.get(homeOf(group))?.append(group);
 	for (const [key, group] of customGroups(toolbar, layout, arranged)) groups.set(key, group);
-	applyTabPanels(toolbar, layout, createTab);
+	applyTabPanels(toolbar, layout, (key) => createTab(key, localeOf(toolbar)));
 	const shown = new Map(layoutPanels(toolbar).map((panel) => [panel.dataset.ribbonTab, panel]));
 	for (const { key, groups: keys } of arranged) {
 		const panel = shown.get(key);

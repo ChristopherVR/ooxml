@@ -32,17 +32,22 @@ export const RIBBON_LAYOUT_LIMITS = { entries: 2000, key: 200, name: 64 } as con
 
 const CUSTOM_TAB = 'custom-tab-';
 const CUSTOM_GROUP = 'custom-group-';
-export const isCustomTab = (key: string): boolean => key.startsWith(CUSTOM_TAB);
-export const isCustomGroup = (key: string): boolean => key.startsWith(CUSTOM_GROUP);
+export const isCustomTab = (key: string): boolean => /^custom-tab-\d+$/.test(key);
+export const isCustomGroup = (key: string): boolean => /^custom-group-\d+$/.test(key);
 export const customKey = (kind: 'tab' | 'group', number: number): string =>
 	`${kind === 'tab' ? CUSTOM_TAB : CUSTOM_GROUP}${number}`;
 
 const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
+/** Control and format characters, and line breaks. */
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+/** A key of the product or of the user. The user's have one form, since the ribbon makes them. */
 export const isLayoutKey = (value: unknown): value is string =>
 	typeof value === 'string' &&
 	value.length > 0 &&
 	value.length < RIBBON_LAYOUT_LIMITS.key &&
-	!RESERVED.has(value);
+	!RESERVED.has(value) &&
+	!UNSEEN.test(value) &&
+	(!/^custom-(?:tab|group)-/.test(value) || isCustomTab(value) || isCustomGroup(value));
 
 /** A tab or group name: one line of text without control characters. */
 export const isLayoutName = (value: unknown): value is string =>
@@ -50,7 +55,7 @@ export const isLayoutName = (value: unknown): value is string =>
 	value.trim() === value &&
 	value.length > 0 &&
 	value.length <= RIBBON_LAYOUT_LIMITS.name &&
-	!/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
+	!UNSEEN.test(value);
 
 /** The entry of a layout map, never something the object inherits. */
 export const entryOf = <T>(map: Readonly<Record<string, T>>, key: string): T | undefined =>

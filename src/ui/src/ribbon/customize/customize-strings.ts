@@ -1,9 +1,6 @@
 /** The text of Customize Ribbon in every language the products have. */
-import { interpolate, normalizeLocale } from 'ooxml-core/i18n';
-
-const LOCALES = ['fr', 'de', 'es', 'zh-CN', 'ja', 'ko'] as const;
-
-type Translations = readonly [string, string, string, string, string, string];
+import { interpolate } from 'ooxml-core/i18n';
+import { CUSTOM_NAMES, localeIndex, type Translations } from './custom-names';
 
 export const CUSTOMIZE_STRINGS = {
 	'Choose the tabs, groups and commands the ribbon shows, and their order.': [
@@ -22,22 +19,7 @@ export const CUSTOMIZE_STRINGS = {
 		'リボンに表示するタブとその名前、順序を選択します。',
 		'리본에 표시할 탭, 이름, 순서를 선택합니다.',
 	],
-	'New Tab': [
-		'Nouvel onglet',
-		'Neue Registerkarte',
-		'Nueva pestaña',
-		'新建选项卡',
-		'新しいタブ',
-		'새 탭',
-	],
-	'New Group': [
-		'Nouveau groupe',
-		'Neue Gruppe',
-		'Nuevo grupo',
-		'新建组',
-		'新しいグループ',
-		'새 그룹',
-	],
+	...CUSTOM_NAMES,
 	'New Group in {name}': [
 		'Nouveau groupe dans {name}',
 		'Neue Gruppe in {name}',
@@ -171,6 +153,6 @@ export const CUSTOMIZE_STRINGS = {
 export type CustomizeText = (text: keyof typeof CUSTOMIZE_STRINGS, name?: string) => string;
 
 export function customizeText(locale: string): CustomizeText {
-	const index = LOCALES.findIndex((code) => code === normalizeLocale(locale, LOCALES, 'en'));
+	const index = localeIndex(locale);
 	return (text, name = '') => interpolate(CUSTOMIZE_STRINGS[text][index] ?? text, { name });
 }

@@ -31,8 +31,9 @@ export class RibbonLayoutEditor {
 	constructor(
 		private readonly catalog: RibbonCatalog,
 		readonly layout: RibbonLayout,
+		locale = 'en',
 	) {
-		this.tabs = viewRibbon(catalog, layout);
+		this.tabs = viewRibbon(catalog, layout, locale);
 	}
 
 	/** The tabs that change place and trade groups. */

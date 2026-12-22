@@ -63,4 +63,20 @@ describe('the Excel ribbon under a Customize Ribbon layout', () => {
 		const { tabs: next } = arrange({ groups: { view: ['home:font'] } }, ['home']);
 		expect(next.find(({ id }) => id === 'view')!.groups).toEqual([]);
 	});
+
+	it('names a tab and a group the layout has no name for', () => {
+		const nameless = {
+			...EMPTY_RIBBON_LAYOUT,
+			tabs: ['custom-tab-1'],
+			groups: { 'custom-tab-1': ['custom-group-1'] },
+		};
+		const [tab] = arrangeUserRibbon(tabs, nameless, new Set(), 'fr').tabs;
+		expect(tab!.caption).toBe('Nouvel onglet');
+		expect(tab!.groups[0]!.caption).toBe('Nouveau groupe');
+	});
+
+	it('keeps one of the tabs the host left', () => {
+		expect(arrange({ hiddenTabs: ['home', 'view'] }).hiddenTabs).toEqual(new Set(['view']));
+		expect(arrange({ hiddenTabs: ['home', 'view'] }, ['home']).hiddenTabs).toEqual(new Set());
+	});
 });

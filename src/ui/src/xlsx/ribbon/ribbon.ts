@@ -124,7 +124,12 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 		registered = [...ribbonTabs()];
 		const layout = readRibbonLayout();
 		userHidden = new Set(layout.hidden);
-		const arranged = arrangeUserRibbon(registered, layout, handlers.hiddenTabs?.() ?? new Set());
+		const arranged = arrangeUserRibbon(
+			registered,
+			layout,
+			handlers.hiddenTabs?.() ?? new Set(),
+			ctx.locale(),
+		);
 		({ tabs } = arranged);
 		// The overflow chevron reads its label from here, so a locale change reaches it on rebuild.
 		root.dataset.editorLocale = normalizeEditorLocale(ctx.locale());

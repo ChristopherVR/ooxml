@@ -6,6 +6,7 @@ import {
 	type RibbonCatalog,
 	type RibbonCatalogCommand,
 } from './arrange';
+import { customName } from './custom-names';
 import { entryOf, isCustomGroup, isCustomTab, type RibbonLayout } from './layout';
 
 export interface GroupView {
@@ -35,12 +36,12 @@ export function addableCommands(catalog: RibbonCatalog): RibbonCatalogCommand[] 
 	return [...found.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
-export function viewRibbon(catalog: RibbonCatalog, layout: RibbonLayout): TabView[] {
+export function viewRibbon(catalog: RibbonCatalog, layout: RibbonLayout, locale = 'en'): TabView[] {
 	const tabs = new Map(catalog.map((tab) => [tab.key, tab]));
 	const groups = new Map(catalog.flatMap((tab) => tab.groups.map((group) => [group.key, group])));
 	const addable = new Map(addableCommands(catalog).map((command) => [command.id, command]));
 	const nameOf = (key: string, label: string | undefined) =>
-		entryOf(layout.names, key) ?? label ?? key;
+		entryOf(layout.names, key) ?? label ?? customName(key, locale);
 	const groupView = (key: string): GroupView => {
 		const native = groups.get(key);
 		const saved = entryOf(layout.commands, key);

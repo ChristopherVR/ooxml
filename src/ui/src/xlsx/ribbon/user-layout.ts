@@ -9,6 +9,7 @@ import {
 	type RibbonCatalog,
 	type RibbonCatalogCommand,
 } from '../../ribbon/customize/arrange';
+import { customName } from '../../ribbon/customize/custom-names';
 import {
 	entryOf,
 	isCustomGroup,
@@ -121,6 +122,7 @@ export function arrangeUserRibbon(
 	tabs: readonly RibbonTab[],
 	layout: RibbonLayout,
 	hostHidden: ReadonlySet<string>,
+	locale = 'en',
 ): UserRibbon {
 	if (isEmptyRibbonLayout(layout)) return { tabs, hiddenTabs: new Set() };
 	const fixed = isFixed(hostHidden);
@@ -139,7 +141,8 @@ export function arrangeUserRibbon(
 		if (native) return { ...native, ...named(key), controls: arrangeControls(native, commands) };
 		return {
 			id: key,
-			label: key,
+			label: 'New Group',
+			caption: customName(key, locale),
 			...named(key),
 			controls: (commands ?? []).flatMap((id): RibbonControl[] => {
 				const control = plain.get(id);
@@ -155,7 +158,7 @@ export function arrangeUserRibbon(
 		})),
 		layout,
 	).map(({ key, groups: keys }): RibbonTab => ({
-		...(own.get(key) ?? { id: key, label: key }),
+		...(own.get(key) ?? { id: key, label: 'New Tab', caption: customName(key, locale) }),
 		...named(key),
 		// An empty group of the user's draws nothing, like one whose commands are all hidden.
 		groups: keys.filter((group) => groups.has(group) || isCustomGroup(group)).map(groupOf),

@@ -120,7 +120,9 @@ export class OfficeUiRibbon extends OfficeElement {
 
 	/** The rendered tab button of `tab`, or null before the first render. */
 	tabButton(tab: string): HTMLButtonElement | null {
-		return this.renderRoot.querySelector<HTMLButtonElement>(`[role="tab"][data-tab="${tab}"]`);
+		return this.renderRoot.querySelector<HTMLButtonElement>(
+			`[role="tab"][data-tab="${CSS.escape(tab)}"]`,
+		);
 	}
 
 	/** The rendered File button, or null before the first render and while `no-file` hides it. */

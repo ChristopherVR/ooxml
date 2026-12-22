@@ -17,6 +17,7 @@ import { moveKey } from '../ribbon/customize/edit';
 import type { RibbonLayout } from '../ribbon/customize/layout';
 import { setRibbonLocale } from './ribbon';
 import { panelOf } from './ribbon-tab-api';
+import { applyHostRibbonTabs } from '../embedding/host-ribbon-tabs';
 import { applyRibbonVisibility } from './ribbon-visibility';
 
 afterEach(() => {
@@ -146,5 +147,34 @@ describe('Customize Ribbon layout', () => {
 		expect(home(ribbon).dataset.label).toBe('Start');
 		const tab = ribbonCatalog(ribbon, new Set()).find(({ key }) => key === 'home')!;
 		expect(tab.label).not.toBe('Start');
+	});
+
+	it('names a tab and a group the layout has no name for', () => {
+		const ribbon = createRibbon();
+		document.body.append(ribbon);
+		applyRibbonOrder(ribbon, {
+			...EMPTY_RIBBON_LAYOUT,
+			tabs: ['custom-tab-1'],
+			groups: { 'custom-tab-1': ['custom-group-1'] },
+			commands: { 'custom-group-1': ['bold'] },
+		});
+		const panel = panelOf(ribbon, 'custom-tab-1')!;
+		expect(panel.dataset.label).toBe('New Tab');
+		expect(groupsOf(panel)[0]!.dataset.label).toBe('New Group');
+		expect(panelOf(ribbon, 'custom-tab-"]')).toBeNull();
+	});
+
+	it('keeps one of the tabs the host left', () => {
+		const ribbon = createRibbon();
+		document.body.append(ribbon);
+		const keys = ribbonCatalog(ribbon, new Set()).map(({ key }) => key);
+		applyHostRibbonTabs(ribbon, new Set(['home']));
+		applyRibbonOrder(ribbon, {
+			...EMPTY_RIBBON_LAYOUT,
+			hiddenTabs: keys.filter((key) => key !== 'home'),
+		});
+		const shown = keys.filter((key) => !('tabHidden' in panelOf(ribbon, key)!.dataset));
+		expect(shown).toHaveLength(1);
+		expect(shown).not.toContain('home');
 	});
 });

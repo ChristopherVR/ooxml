@@ -66,7 +66,7 @@ export class OfficeUiRibbonCustomizer extends OfficeElement {
 	}
 
 	private get edit(): RibbonLayoutEditor {
-		return new RibbonLayoutEditor(this.catalog, this.layout);
+		return new RibbonLayoutEditor(this.catalog, this.layout, this.locale);
 	}
 
 	private get text(): CustomizeText {

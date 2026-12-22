@@ -69,3 +69,11 @@ describe('office-ui-ribbon with items', () => {
 		expect(tabs(el).map((tab) => tab.textContent)).toEqual(['Start']);
 	});
 });
+
+it('finds the button of a tab whose id needs escaping', async () => {
+	const el = tabRow();
+	el.items = [{ id: 'a"]', label: 'Odd' }];
+	await el.updateComplete;
+	expect(el.tabButton('a"]')!.textContent).toBe('Odd');
+	expect(el.tabButton('"')).toBeNull();
+});

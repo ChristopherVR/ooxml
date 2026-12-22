@@ -14,7 +14,7 @@ export type RibbonElement = HTMLElement & {
 
 /** The panel of tab `key` (`home`, `table`, `header-footer`...). */
 export function panelOf(ribbon: ParentNode, key: string): HTMLElement | null {
-	return ribbon.querySelector<HTMLElement>(`[data-ribbon-tab="${key}"]`);
+	return ribbon.querySelector<HTMLElement>(`[data-ribbon-tab="${CSS.escape(key)}"]`);
 }
 
 /** Every panel, in tab order. */

@@ -137,6 +137,10 @@ describe('layout files', () => {
 		['a name with a line break', part('names', { home: 'a\nb' })],
 		['a name with a direction override', part('names', { home: 'a\u202eb' })],
 		['a long name', part('names', { home: 'a'.repeat(65) })],
+		['a custom key with a quote', part('tabs', ['custom-tab-"]'])],
+		['a custom key without a number', part('hiddenTabs', ['custom-group-x'])],
+		['a key with a line break', part('hidden', ['a\nb'])],
+		['a key with a direction override', part('groups', { 'home\u202e': [] })],
 		['a prototype key', exportRibbonLayout('word', own).replace('"home"', '"__proto__"')],
 		['a file over the limit', ' '.repeat(RIBBON_LAYOUT_FILE_LIMIT + 1)],
 	])('refuses %s', (_, text) => {
@@ -152,5 +156,27 @@ describe('layout files', () => {
 			),
 		).toEqual(layout({ hidden: ['a'], groups: { home: ['home:Font'] } }));
 		expect(normalizeRibbonLayout(null)).toBe(EMPTY_RIBBON_LAYOUT);
+	});
+
+	it('drops the keys of a stored layout that a file may not have either', () => {
+		expect(
+			normalizeRibbonLayout({
+				tabs: ['custom-tab-"]', 'custom-tab-1', 'home\u0000'],
+				groups: { 'custom-tab-x': [], home: ['custom-group-"', 'custom-group-2'] },
+			}),
+		).toEqual(layout({ tabs: ['custom-tab-1'], groups: { home: ['custom-group-2'] } }));
+	});
+
+	it('calls a tab and a group without a name New Tab and New Group', () => {
+		const nameless = layout({
+			tabs: ['custom-tab-1'],
+			groups: { 'custom-tab-1': ['custom-group-1'] },
+		});
+		const labels = (locale?: string) => {
+			const tab = viewRibbon(catalog, nameless, locale).find(({ key }) => key === 'custom-tab-1')!;
+			return [tab.label, tab.groups[0]!.label];
+		};
+		expect(labels()).toEqual(['New Tab', 'New Group']);
+		expect(labels('de')).toEqual(['Neue Registerkarte', 'Neue Gruppe']);
 	});
 });
