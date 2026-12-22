@@ -91,6 +91,7 @@ the viewer component (the binding's own guide). The customisation fields:
 | You want to                                                                                              | Field                                                                                                           |
 | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Hide ribbon tabs, groups, controls and toolbar buttons                                                   | `ribbon.hiddenTabs`, `ribbon.hiddenGroups`, `ribbon.hiddenButtons`                                              |
+| Put your own control in the place of one ribbon control                                                  | `ribbon.controls` ([below](#replace-one-ribbon-control))                                                        |
 | Add your own ribbon tabs                                                                                 | the `ribbonAddIns` prop ([below](#host-ribbon-tabs-ribbonaddins))                                               |
 | Hide, lock or set defaults for File > Options pages, sections and settings                               | `options.hiddenPages`, `options.hiddenSections`, `options.hiddenSettings`, `options.locked`, `options.defaults` |
 | Remove File > Options entirely                                                                           | `hiddenDialogs: ['options']`                                                                                    |
@@ -106,6 +107,7 @@ the viewer component (the binding's own guide). The customisation fields:
 | Switch off AI, collaboration, comments, present mode, Edit Points                                        | `disabledFeatures`                                                                                              |
 | Remove dialogs and every entry point that opens them                                                     | `hiddenDialogs`                                                                                                 |
 | Replace the Share, Broadcast or Print dialog body                                                        | `regions['dialog.share']`, `regions['dialog.broadcast']`, `regions['dialog.print']`                             |
+| Preset, check or take over what the hyperlink and Print dialogs apply                                    | `dialogHooks` ([below](#dialog-hooks))                                                                          |
 | Remove export formats                                                                                    | `hiddenExportFormats`                                                                                           |
 | Remove drawing tools                                                                                     | `hiddenDrawingTools`                                                                                            |
 | Make the deck read-only, or forbid export, print, share, copy, present or comment                        | `capabilities`                                                                                                  |
@@ -235,6 +237,47 @@ from the resolved customisation, scoped to that viewer
 (`data-pptx-ribbon-scope`), so a hidden group or control is removed from
 layout and from the accessibility tree in all five bindings the same way.
 The attributes are also a stable hook for your own styling or tests.
+
+### Replace one ribbon control
+
+`ribbon.controls` puts your own UI where one built-in control was, by the same
+`<tab>.<group>.<control>` id. A renderer takes the
+[forms a region does](#renderer-forms): a mount function, a custom element tag,
+or `{ element, properties }`.
+
+```ts
+const customization: ViewerCustomization = {
+	ribbon: {
+		controls: {
+			'home.font.bold': (container, context) => {
+				const button = document.createElement('button');
+				button.textContent = 'Strong';
+				button.onclick = () => context.run();
+				const show = (next: RibbonControlRegionContext) => {
+					button.disabled = next.disabled;
+					button.ariaPressed = String(next.pressed);
+				};
+				show(context);
+				container.append(button);
+				return { update: show };
+			},
+		},
+	},
+};
+```
+
+- The context is the [region context](#the-context) without `close`, plus
+  `disabled` and `pressed` (the state of the built-in) and `run()`, which does
+  what the built-in button does.
+- `run()` returns `false` and does nothing while the built-in is disabled, and
+  for a control that opens a menu or a gallery: it has no single command. Use
+  `context.viewer` there.
+- The built-in stays in the document, hidden, and your container follows it as
+  an inline flex box. It is mounted again when the ribbon draws the tab again,
+  so keep state outside the renderer.
+- Hiding wins: a control that is also in `hiddenButtons`, or whose group or tab
+  is hidden, shows neither version.
+- An entry inside a dropped-down menu has no id, so it cannot be replaced.
 
 ### Host ribbon tabs (`ribbonAddIns`)
 
@@ -682,6 +725,42 @@ const customization = {
 Spelling walks the text and notes of the whole deck from the current slide. Thesaurus and Translate
 use the text selected in a shape. Each service gets text only after the user starts its command.
 
+## Dialog hooks
+
+`dialogHooks` lets you change what a dialog works with and keep its UI. Each
+dialog takes up to three functions, all optional:
+
+```ts
+const customization: ViewerCustomization = {
+	dialogHooks: {
+		hyperlink: {
+			draft: (link) => (link.url ? undefined : { url: 'https://intranet.example.com/' }),
+			validate: (link) =>
+				link.url && !link.url.startsWith('https://') ? 'Links must use https.' : undefined,
+			apply: (link) => ({ tooltip: link.tooltip || 'Opens the intranet' }),
+		},
+		print: { draft: () => ({ colorMode: 'grayscale' }) },
+	},
+};
+```
+
+| Hook       | When              | Return                                                                                   |
+| ---------- | ----------------- | ---------------------------------------------------------------------------------------- |
+| `draft`    | The dialog opens  | Fields to start with instead of its own.                                                 |
+| `validate` | The user confirms | A message, in the user's language, which the dialog shows and stays open.                |
+| `apply`    | The draft passed  | Fields to change, or `false` when you applied it yourself: the viewer then does nothing. |
+
+- The hooks exist for `hyperlink` (`kind`, `url`, `tooltip`) and `print` (the
+  print settings). The other dialogs have none yet.
+- `kind` says what the link leads to and cannot be changed: `slide` and
+  `action` links have no `url`. React offers every kind, Vue `url`, `slide` and
+  `action`, and Angular, Svelte and vanilla `url` only.
+- Remove Link confirms an empty `url`, so let an empty one pass `validate`.
+- Hooks are synchronous. One that throws or returns a promise is logged; from
+  `validate` or `apply` it counts as a refusal.
+- They guard the dialogs, not the document: the API, the Format pane's Action
+  settings and collaboration do not pass through them.
+
 ## Capabilities
 
 `capabilities` states what the user may do, one switch per capability, and
@@ -880,7 +959,7 @@ object per tenant, and feed it back through `setCustomization`.
 
 - **Controls inside a dropped-down menu or gallery** (a single entry of the
   Bullets library, one Shape Styles tile) are not addressable; hide the
-  control that opens the menu instead.
+  control that opens the menu, or replace it with `ribbon.controls`, instead.
 - **The slide-show, slide-sorter and presenter keymaps.** `keyboard` covers the
   editor keymap. The only show key it affects is F5 / Shift+F5, through the
   `presentMode` feature.
@@ -893,8 +972,8 @@ object per tenant, and feed it back through `setCustomization`.
   replace the whole inspector with `regions.inspector`.
 - **Replaceable regions** are the ones listed under
   [Regions](#regions). The ribbon, title bar, Quick Access strip and the other
-  dialogs can be hidden but not replaced; add your own ribbon tab with
-  `ribbonAddIns` instead.
+  dialogs can be hidden but not replaced; replace single controls with
+  `ribbon.controls`, or add your own ribbon tab with `ribbonAddIns`.
 - **Framework-native slots** (React render props, Vue slots, Angular templates,
   Svelte snippets) are not offered; every binding takes the same mount
   function or custom element, which can render a component of any framework

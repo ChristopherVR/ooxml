@@ -4404,8 +4404,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       written and have not been run yet (2026-12-22). Still open: selection, events, images and
       exports, hyperlinks, groups, merging and splitting cells, border transparency, and the
       connection to add-ins in the editor.
-- [ ] **P2** Customization hides or replaces regions and capabilities, not single toolbar controls,
-      and dialogs have no headless draft/validate/apply hooks.
+- [ ] **P2** Customization hides single ribbon controls by id (`ribbon.hiddenButtons`) and puts host
+      UI in their place (`ribbon.controls`), and `dialogHooks` gives the hyperlink and Print dialogs
+      draft, validate and apply hooks, in all five bindings. The tests of the last two are written
+      but have not been run. Open: the other dialogs have no hooks; title bar, Quick Access and
+      phone toolbar buttons and entries inside a menu or gallery cannot be replaced one by one; a
+      replacement cannot open the menu of the control it replaces.
 - [ ] **P1** Remove Background is authored (automatic guess in a worker, keep and remove marks)
       and round-trips here, and desktop PowerPoint 16 opens and draws the result, but PowerPoint
       drops the `a14:backgroundRemoval` state when it re-saves the file (also with an `hdphoto`

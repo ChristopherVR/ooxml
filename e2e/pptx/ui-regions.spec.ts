@@ -106,6 +106,68 @@ test.describe('UI regions and capabilities', () => {
 		await expect(host).toHaveCount(0);
 	});
 
+	test('a host control takes the place of Bold and runs the built-in', async ({ page }) => {
+		await loadDeck(page, SAMPLE_DECK);
+		await handleReady(page);
+		await page.evaluate(() => {
+			(window as HandleWindow).__pptxViewer?.updateCustomization?.({
+				ribbon: {
+					controls: {
+						'home.font.bold': (
+							container: HTMLElement,
+							context: { pressed: boolean; run(): boolean },
+						) => {
+							const button = document.createElement('button');
+							button.className = 'test-host-bold';
+							const show = (next: { pressed: boolean }) =>
+								(button.textContent = `Host bold ${next.pressed ? 'on' : 'off'}`);
+							button.onclick = () => context.run();
+							container.append(button);
+							show(context);
+							return { update: show };
+						},
+					},
+				},
+			});
+		});
+		await openRibbonTab(page, 'Home');
+		const host = ribbon(page).locator('.test-host-bold');
+		await expect(host).toBeVisible();
+		await expect(ribbon(page).locator('[data-ribbon-control="home.font.bold"]')).toBeHidden();
+		await selectElement(page, slideElements(page).first());
+		const before = (await host.textContent()) ?? '';
+		await host.click();
+		await expect(host).not.toHaveText(before);
+		await page.evaluate(() =>
+			(window as HandleWindow).__pptxViewer?.updateCustomization?.({
+				ribbon: { controls: undefined },
+			}),
+		);
+		await expect(host).toHaveCount(0);
+		await expect(ribbon(page).locator('[data-ribbon-control="home.font.bold"]')).toBeVisible();
+	});
+
+	test('a dialog hook refuses a link with its own message', async ({ page }) => {
+		await loadDeck(page, SAMPLE_DECK);
+		await handleReady(page);
+		await page.evaluate(() => {
+			(window as HandleWindow).__pptxViewer?.updateCustomization?.({
+				dialogHooks: {
+					hyperlink: {
+						draft: () => ({ url: 'http://outside.test' }),
+						validate: () => 'Only company links',
+					},
+				},
+			});
+		});
+		await selectElement(page, slideElements(page).first());
+		await page.keyboard.press('Control+k');
+		const dialog = page.getByRole('dialog').last();
+		await expect(dialog.locator('input').first()).toHaveValue('http://outside.test');
+		await dialog.getByRole('button', { name: /^(apply|ok)$/iu }).click();
+		await expect(dialog.getByRole('alert')).toHaveText('Only company links');
+	});
+
 	test('a host File tab page appears in the nav and mounts its body', async ({ page }) => {
 		await loadDeck(page, SAMPLE_DECK);
 		await handleReady(page);
