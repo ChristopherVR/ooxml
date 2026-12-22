@@ -3,7 +3,6 @@
 // as editable: random edits around editable ranges, through the whole editor.
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it } from 'vitest';
-import { loadDocx, type Paragraph } from 'ooxml-core/docx';
 import { editRestrictionKey } from 'ooxml-core/docx/ui';
 import { joinBackward, splitBlock } from 'prosemirror-commands';
 import { undo } from 'prosemirror-history';

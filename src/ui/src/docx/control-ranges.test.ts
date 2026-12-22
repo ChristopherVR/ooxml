@@ -33,6 +33,15 @@ const gallery = sdt(
 );
 const item = (id: number, text: string) => sdt(id, '<w15:repeatingSectionItem/>', p(run(text)));
 
+/** The text between each pair of an editable range's markers, a picture as `*`. */
+const savedOpen = (xml: string) =>
+	[...xml.matchAll(/<w:permStart [^>]*w:id="(\d+)"[^>]*>(.*?)<w:permEnd [^>]*w:id="\1"/gs)].map(
+		([, , inside]) =>
+			[...inside!.matchAll(/<w:t(?: [^>]*)?>([^<]*)<|<w:drawing>/g)]
+				.map(([, part = '*']) => part)
+				.join(''),
+	);
+
 const editors: DocxEditorElement[] = [];
 const internals = (editor: DocxEditorElement) =>
 	editor as unknown as { view: EditorView; core: import('./editor-core').EditorCore };
@@ -166,16 +175,11 @@ describe('ranges around what a control command replaces', () => {
 			});
 			expect(comments).toEqual(name === 'Short' ? ['short'] : ['first', 'second']);
 			const xml = await savedXml(editor);
-			expect(xml.match(/<w:permStart /g)).toHaveLength(1);
-			expect(xml.match(/<w:permEnd /g)).toHaveLength(1);
 			const ranges: unknown[] = [];
 			view.state.doc.forEach((node) => ranges.push(node.attrs.permissions?.[0]?.to));
 			expect(ranges).toEqual(name === 'Short' ? [5, undefined] : [5, 6, undefined]);
-			// The writer keeps the range's markers in the paragraph they were read from (a known gap).
-			if (name === 'Long') return;
-			const between = xml.slice(xml.indexOf('<w:permStart'), xml.indexOf('<w:permEnd'));
-			for (const part of comments) expect(between).toContain(part);
-			expect(between).not.toContain('After');
+			// Each paragraph of the building block is saved in the range, and nothing else is.
+			expect(savedOpen(xml)).toEqual(comments);
 		});
 
 	it('keeps a bookmark around a list control whose entry is chosen', async () => {
@@ -353,8 +357,7 @@ describe('comments and editable ranges around what a control command replaces', 
 			await vi.waitFor(() => expect(view.state.doc).not.toBe(before));
 			expect(around(editor)).toEqual({ commented: expected, open: expected });
 			const xml = await savedXml(editor);
-			expect(xml.match(/<w:permStart /g)).toHaveLength(1);
-			expect(xml.match(/<w:permEnd /g)).toHaveLength(1);
+			expect(savedOpen(xml).join('')).toBe(expected.join(''));
 			undo(view.state, view.dispatch);
 			expect(around(editor)).toEqual({ commented: [start], open: [start] });
 		},

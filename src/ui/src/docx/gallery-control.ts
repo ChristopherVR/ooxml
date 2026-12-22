@@ -108,6 +108,7 @@ interface Range {
 	to: number;
 	fromPrevious?: true;
 	toNext?: true;
+	startsOutside?: true;
 }
 
 /**
