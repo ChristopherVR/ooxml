@@ -57,6 +57,8 @@ export interface NewPresentationDeps {
 	/** The host's own New (`onnewfile`), read at each command. */
 	getOverride: () => ((templateId: string) => void) | undefined;
 	editor: { setSlides(slides: PptxSlide[]): void };
+	/** Shows the first slide of the new presentation: `setSlides` tells the view nothing. */
+	viewer: { setSlideCount(slideCount: number): void; first(): void };
 	autosave: { releaseDocument(discard?: boolean): void };
 	/** Protected View locks the slides, so they cannot be swapped. */
 	isProtectedView: () => boolean;
@@ -75,7 +77,8 @@ export interface NewPresentationDeps {
  * presentation opens like a file.
  */
 export function createNewPresentation(deps: NewPresentationDeps): (templateId: string) => void {
-	const { loader, replacement, editor, autosave, isProtectedView, startNew, onOpened } = deps;
+	const { loader, replacement, editor, viewer, autosave, isProtectedView, startNew, onOpened } =
+		deps;
 	return (templateId) => {
 		const override = deps.getOverride();
 		if (override) {
@@ -95,7 +98,10 @@ export function createNewPresentation(deps: NewPresentationDeps): (templateId: s
 				// The last edits go to the old document's recovery copy before its key goes.
 				autosave.releaseDocument();
 				startNew();
-				editor.setSlides(createBackstagePresentation(templateId));
+				const slides = createBackstagePresentation(templateId);
+				editor.setSlides(slides);
+				viewer.setSlideCount(slides.length);
+				viewer.first();
 			},
 			load: (bytes) => {
 				autosave.releaseDocument(true);

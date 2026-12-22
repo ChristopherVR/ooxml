@@ -17,6 +17,7 @@ function setup(
 ) {
 	const load = vi.fn(async () => undefined);
 	const setSlides = vi.fn();
+	const viewer = { setSlideCount: vi.fn(), first: vi.fn() };
 	const onReplaced = vi.fn();
 	const releaseDocument = vi.fn();
 	const startNew = vi.fn();
@@ -31,6 +32,7 @@ function setup(
 	return {
 		load,
 		setSlides,
+		viewer,
 		onReplaced,
 		releaseDocument,
 		startNew,
@@ -40,6 +42,7 @@ function setup(
 			loader,
 			replacement,
 			editor: { setSlides },
+			viewer,
 			autosave: { releaseDocument },
 			isProtectedView: () => protectedView,
 			isShared: () => shared,
@@ -60,6 +63,16 @@ it('swaps the slides of a deck that has loaded', () => {
 	);
 	expect(startNew.mock.invocationCallOrder[0]).toBeLessThan(setSlides.mock.invocationCallOrder[0]!);
 	expect(load).not.toHaveBeenCalled();
+});
+
+it('shows the first slide of the new presentation, whichever was open before', () => {
+	const { create, setSlides, viewer } = setup(false);
+	create('blank');
+	expect(viewer.setSlideCount).toHaveBeenCalledExactlyOnceWith(setSlides.mock.calls[0]![0].length);
+	expect(viewer.first).toHaveBeenCalledOnce();
+	expect(viewer.setSlideCount.mock.invocationCallOrder[0]).toBeLessThan(
+		viewer.first.mock.invocationCallOrder[0]!,
+	);
 });
 
 it.each([

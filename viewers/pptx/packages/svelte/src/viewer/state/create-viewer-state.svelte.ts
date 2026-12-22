@@ -697,6 +697,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			replacement,
 			getOverride: () => options.onnewfile,
 			editor,
+			viewer,
 			autosave: collabCluster.autosaveCtl,
 			isProtectedView: isProtectedViewActive,
 			isShared: () => collabCluster.collab.active,
