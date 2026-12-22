@@ -9,6 +9,7 @@
  *
  * @module loader/progressive-open-session
  */
+import { cloneSlide } from 'ooxml-core/pptx';
 import type { PptxElement, PptxHandler, PptxHandlerLoadOptions, PptxSlide } from 'ooxml-core/pptx';
 
 import type { Translator } from '../i18n/translator';
@@ -50,8 +51,11 @@ export interface ProgressiveOpening extends ProgressiveAssets {
 	theme: SlideProgress['theme'];
 }
 
-/** Brings any list of the deck's slides (the live one, an undo snapshot) up to date. */
-export type ProgressiveRewrite = (slides: readonly PptxSlide[]) => PptxSlide[];
+/**
+ * Brings any list of the deck's slides up to date: the live one, or with `stored` one kept in an
+ * undo snapshot, which gets copies of the new slides so that it shares nothing with the live deck.
+ */
+export type ProgressiveRewrite = (slides: readonly PptxSlide[], stored?: boolean) => PptxSlide[];
 
 export interface ProgressiveOpenHost {
 	/**
@@ -106,8 +110,9 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 	const controller = createProgressiveDeckController(total);
 	let templates: Record<string, PptxElement[]> = {};
 	let mediaUrls = new Map<string, string>();
-	let waiting = 0;
-	let shown = 0;
+	/** Parsed, but not handed to the binding yet: `controller.arrived` holds what it shows. */
+	let waiting: Array<[number, PptxSlide]> = [];
+	const copies = new Map<number, PptxSlide>();
 	let opened = false;
 	let settled = false;
 
@@ -115,11 +120,20 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 		const assets = { templates, mediaUrls };
 		templates = {};
 		mediaUrls = new Map();
-		shown += waiting;
-		waiting = 0;
+		for (const [index, slide] of waiting) controller.arrive(index, slide);
+		waiting = [];
 		return assets;
 	};
-	const fill: ProgressiveRewrite = (slides) => [...fillPendingSlides(slides, controller.arrived)];
+	const arrivedFor = (stored: boolean | undefined): ReadonlyMap<number, PptxSlide> => {
+		if (!stored) return controller.arrived;
+		for (const [index, slide] of controller.arrived) {
+			if (!copies.has(index)) copies.set(index, cloneSlide(slide));
+		}
+		return copies;
+	};
+	const fill: ProgressiveRewrite = (slides, stored) => [
+		...fillPendingSlides(slides, arrivedFor(stored)),
+	];
 
 	return {
 		async arrive({ slide, index, width, height, theme }) {
@@ -134,19 +148,21 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 			if (!content) return;
 			Object.assign(templates, split.templateElementsBySlideId);
 			for (const [path, value] of media) mediaUrls.set(path, value);
-			controller.arrive(index, content);
-			waiting += 1;
+			waiting.push([index, content]);
 			if (opened) {
 				// Every batch makes the binding compare its deck, so they grow with it.
-				if (waiting >= Math.max(FIRST_BATCH, shown / 2) && !host.isBusy?.()) {
-					host.fill(fill, takeAssets());
+				const enough = Math.max(FIRST_BATCH, controller.arrived.size / 2);
+				if (waiting.length >= enough && !host.isBusy?.()) {
+					const assets = takeAssets();
+					host.fill(fill, assets);
 				}
 				return;
 			}
 			if (index < first) return;
 			opened = true;
+			const assets = takeAssets();
 			host.open({
-				...takeAssets(),
+				...assets,
 				controller,
 				slides: fill(Array.from({ length: total }, (_, position) => pendingSlide(position))),
 				activeSlideIndex: first,
@@ -164,10 +180,11 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 				checkCurrent();
 			}
 			settled = true;
+			const assets = takeAssets();
 			return {
 				controller,
-				assets: takeAssets(),
-				rewrite: (slides) => settlePendingSlides(slides, controller.arrived, loaded),
+				assets,
+				rewrite: (slides, stored) => settlePendingSlides(slides, arrivedFor(stored), loaded),
 			};
 		},
 		dispose() {

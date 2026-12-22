@@ -62,6 +62,8 @@ export interface SaveRevisionControllerDeps {
 	getSources(): readonly unknown[];
 	/** Serialise the deck WITHOUT clearing the dirty flag or announcing a save. */
 	serialize(): Promise<Uint8Array>;
+	/** Something to wait for before a snapshot starts: the rest of a deck that opened early. */
+	ready?(): Promise<void> | undefined;
 	/** Clear the editor's unsaved-changes state (and the autosave engine's). */
 	markClean(): void;
 	/** Drop the crash-recovery copy of the saved document (best effort, honours the option). */
@@ -102,6 +104,7 @@ export function createSaveRevisionController(
 		getRevision: observe,
 		getSavedRevision: () => savedRevision,
 		async snapshot() {
+			await deps.ready?.();
 			// Read before serialising: an edit made while the bytes are produced is newer.
 			const at = observe();
 			const content = await deps.serialize();

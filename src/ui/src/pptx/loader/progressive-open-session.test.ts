@@ -21,7 +21,7 @@ const slideAt = (index: number): PptxSlide => ({
 	notes: `parsed ${index}`,
 });
 
-function setup(options: { allowed?: boolean; initialSlide?: number } = {}) {
+function setup(options: { allowed?: boolean; initialSlide?: number; final?: boolean } = {}) {
 	const root = document.createElement('div');
 	root.innerHTML =
 		'<div data-ribbon-group="design.themes"></div><div data-ribbon-group="home.font"></div>';
@@ -57,6 +57,13 @@ function setup(options: { allowed?: boolean; initialSlide?: number } = {}) {
 			width: 960,
 			height: 540,
 			theme: undefined,
+			...(options.final
+				? {
+						readOnlyMarks: {
+							customProperties: [{ name: '_MarkAsFinal', type: 'bool', value: 'true' }],
+						},
+					}
+				: {}),
 		});
 	return {
 		root,
@@ -151,7 +158,10 @@ it('drops a waiting save when the load fails or another one replaces it', async 
 	expect(controller.getSnapshot().failed).toBe(true);
 });
 
-it('opens whole when the host refuses or the deck is short', async () => {
+it('opens whole when the host refuses, the deck is short or marked as final', async () => {
+	const final = setup({ final: true });
+	await final.show(0);
+	expect(final.opening()).toBeUndefined();
 	const refused = setup({ allowed: false });
 	await refused.show(0);
 	expect(refused.opening()).toBeUndefined();

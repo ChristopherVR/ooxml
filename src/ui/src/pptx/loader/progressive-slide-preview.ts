@@ -1,6 +1,7 @@
 import type { PptxHandler, PptxHandlerLoadOptions, PptxSlide } from 'ooxml-core/pptx';
 
 import type { Translator } from '../i18n/translator';
+import { readOnlyRecommendation } from '../render/read-only-recommendation';
 import { resolveInitialSlideIndex } from '../render/viewer-root-options';
 import type { ProgressiveOpenHost, ProgressiveOpenSession } from './progressive-open-session';
 
@@ -12,7 +13,8 @@ export const PREVIEW_THUMBNAIL_COUNT = 6;
 const SLICE_MS = 8;
 /**
  * A deck this long opens for editing while the rest of it parses, when the binding can do that
- * (`editor`). A shorter one parses about as fast as an editor mounts, so it opens whole.
+ * (`editor`). A shorter one parses about as fast as an editor mounts, so it opens whole, and so
+ * does one that recommends opening read-only.
  */
 export const PROGRESSIVE_OPEN_MIN_SLIDES = 40;
 
@@ -60,7 +62,12 @@ export function createProgressiveSlidePreview(options: PreviewOptions) {
 			if (session === undefined) {
 				const { editor } = options;
 				session = null;
-				if (editor && total >= PROGRESSIVE_OPEN_MIN_SLIDES && editor.allowed()) {
+				if (
+					editor &&
+					total >= PROGRESSIVE_OPEN_MIN_SLIDES &&
+					!readOnlyRecommendation(progress.readOnlyMarks).defaultReadOnly &&
+					editor.allowed()
+				) {
 					const { createProgressiveOpenSession } = await import('./progressive-open-session');
 					checkCurrent();
 					session = createProgressiveOpenSession({

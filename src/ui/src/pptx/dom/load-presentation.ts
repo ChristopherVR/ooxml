@@ -52,7 +52,7 @@ export { resolveMediaUrls } from '../index';
 export interface LoadedPresentation {
 	/** The live handler (owns the archive; caller must `dispose()` it). */
 	handler: PptxHandler;
-	/** Parsed slides with image/media URLs patched in. */
+	/** Parsed slides with image/media URLs patched in (as parsed when the deck opened early). */
 	slides: PptxSlide[];
 	/** Parsed presentation sections. */
 	sections: PptxSection[];
@@ -153,6 +153,11 @@ export interface LoadPresentationOptions {
 	 * download, `prepareDeckWebfonts`) while they do.
 	 */
 	onSlidesParsed?: PptxHandlerLoadOptions['onSlidesParsed'];
+	/**
+	 * Let a long deck open for editing while the rest of it parses: `blobUrls` collects the URLs,
+	 * and once `opened` says so the pictures and media are left to the slides that arrived.
+	 */
+	early?: { blobUrls: string[]; opened(): boolean } | undefined;
 	/** Paint read-only previews using the same archive that will back the editor. */
 	onSlideLoaded?: (
 		handler: PptxHandler,
@@ -165,7 +170,8 @@ export async function loadPresentation(
 	options?: LoadPresentationOptions,
 ): Promise<LoadedPresentation> {
 	const handler = new PptxHandler();
-	const blobUrls: string[] = [];
+	const early = options?.early;
+	const blobUrls = early?.blobUrls ?? [];
 	const onSlideLoaded = options?.onSlideLoaded;
 	let earlyMedia:
 		| {
@@ -181,11 +187,13 @@ export async function loadPresentation(
 			limits: options?.limits,
 			onSlidesParsed: (progress) => {
 				options?.onSlidesParsed?.(progress);
+				if (early?.opened()) return;
 				// Embedded media can inflate while the handler finishes the rest of the deck.
 				const urls = resolveMediaUrls(handler, progress.slides, blobUrls);
 				void urls.catch(() => undefined);
 				earlyMedia = { slides: progress.slides, urls };
 			},
+			editableSlides: Boolean(early),
 			...(onSlideLoaded && { onSlideLoaded: (progress) => onSlideLoaded(handler, progress) }),
 		});
 
@@ -196,16 +204,18 @@ export async function loadPresentation(
 			revokeBlobUrls(blobUrls);
 			blobUrls.length = 0;
 		}
+		const loadedSlides = early?.opened() ? [] : parsed.slides;
 		const mediaDataUrls = await (earlyMedia?.slides === parsed.slides
 			? earlyMedia.urls
-			: resolveMediaUrls(handler, parsed.slides, blobUrls));
-		const imageResolvedSlides = await resolveImageUrls(handler, parsed.slides);
+			: resolveMediaUrls(handler, loadedSlides, blobUrls));
+		const imageResolvedSlides = await resolveImageUrls(handler, loadedSlides);
 		const tableCellResolvedSlides = await resolveTableCellImageUrls(
 			imageResolvedSlides,
 			getImageData,
 		);
 		const tableStyleMap = await resolveTableStyleImageUrls(parsed.tableStyleMap, getImageData);
-		const slides = await resolveTextFillBlipUrls(tableCellResolvedSlides, getImageData);
+		const resolved = await resolveTextFillBlipUrls(tableCellResolvedSlides, getImageData);
+		const slides = early?.opened() ? parsed.slides : resolved;
 		// A deck with charts draws them on its first paint (`chart-engine.ts`).
 		if (deckHasPptxCharts(slides)) await loadPptxChartEngine().catch(() => undefined);
 
