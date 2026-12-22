@@ -16,7 +16,14 @@ export interface PictureMedia {
 	onChange(listener: () => void): () => void;
 }
 
-const json = (value: unknown) => (typeof value === 'string' ? JSON.parse(value) : undefined);
+/** An attribute's JSON; a co-author's editor can put any text there. */
+export const json = (value: unknown) => {
+	try {
+		return typeof value === 'string' ? (JSON.parse(value) ?? undefined) : undefined;
+	} catch {
+		return undefined;
+	}
+};
 
 /** The node's frame markup: its border, outline shape and effects, or undefined for none. */
 function frameMarkup(node: ProseMirrorNode, theme: ThemeCatalog | undefined): string | undefined {
@@ -58,8 +65,7 @@ export function paintPicture(
 		urlFor(String(node.attrs.partName), String(node.attrs.contentType));
 	if (src) content.setAttribute('src', src);
 	content.classList.toggle('dve-image-missing', !src);
-	const fill =
-		typeof node.attrs.pictureFill === 'string' ? JSON.parse(node.attrs.pictureFill) : undefined;
+	const fill = json(node.attrs.pictureFill);
 	const markup = src ? frameMarkup(node, theme) : undefined;
 	const framed =
 		src && markup

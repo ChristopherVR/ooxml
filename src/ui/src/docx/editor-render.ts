@@ -152,7 +152,7 @@ export function renderDocument(core: EditorCore): void {
 		() => core.model,
 		(model) => (core.model = model),
 	);
-	if (yjs) core.model = docToModel(core.view.state.doc, core.model);
+	if (yjs) core.model = docToModel(core.view.state.doc, core.model, undefined, true);
 	if (core.collab.yjs?.sharedComments)
 		core.model = { ...core.model, comments: core.collab.yjs.comments.all() };
 	core.detachedState = undefined;

@@ -66,7 +66,8 @@ export function slotsOf(table: ProseMirrorNode): Slot[][] {
 			const span = Number(cell.attrs.colspan) || 1;
 			const key = String(cell.attrs.sourceCellKey || cell.firstChild?.attrs.id || '');
 			slots.push({ row: r, col, span, cell, offset: 0, key });
-			const rowspan = Number(cell.attrs.rowspan) || 1;
+			// No further than the table goes, whatever a co-author's editor says.
+			const rowspan = Math.min(Number(cell.attrs.rowspan) || 1, table.childCount - r);
 			const names = keysOf(cell);
 			for (let k = 1; k < rowspan; k++)
 				pending.set(r + k, [

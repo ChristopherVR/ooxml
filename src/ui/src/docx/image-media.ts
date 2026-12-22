@@ -13,7 +13,7 @@ import { parseDiagram } from './smartart-selection';
 import { shapeNodeView } from './shape-node-view';
 import { inkNodeView } from './ink-view';
 import { pictureTransformCss } from './picture-transform';
-import { paintPicture } from './picture-paint';
+import { json, paintPicture } from './picture-paint';
 import { placePicture } from './picture-frame';
 import type { DocumentModel, ThemeCatalog } from 'ooxml-core/docx';
 import type { EditorLocale } from './localization';
@@ -224,11 +224,8 @@ export function imageNodeView(cache: ImageMediaCache, options: ImageNodeViewOpti
 		const unsubscribe = cache.onChange(refresh);
 		const dom = document.createElement('span');
 		placePicture(dom, node);
-		if (node.attrs.transform)
-			dom.style.setProperty(
-				'--dve-picture-transform',
-				pictureTransformCss(JSON.parse(node.attrs.transform)),
-			);
+		const transform = json(node.attrs.transform);
+		if (transform) dom.style.setProperty('--dve-picture-transform', pictureTransformCss(transform));
 		dom.append(content);
 		if (painted) dom.append(painted);
 		const line =

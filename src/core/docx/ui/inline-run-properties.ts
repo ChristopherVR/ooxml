@@ -10,13 +10,24 @@ export const inlineRunFormattingAttrs: Record<string, AttributeSpec> = Object.fr
 	[...RUN_PROPERTY_ATTRIBUTES].map((name) => [name, { default: null }]),
 );
 
+/** The properties in an attribute's JSON; a co-author's editor can put any text there. */
+function propertiesOf(json: unknown): Record<string, unknown> {
+	try {
+		const value: unknown = typeof json === 'string' ? JSON.parse(json) : {};
+		return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+	} catch {
+		return {};
+	}
+}
+
 export function inlineRunProperties(node: Node): Partial<TextRun> {
-	const properties: Record<string, unknown> =
-		typeof node.attrs.format === 'string' ? JSON.parse(node.attrs.format) : {};
+	const properties = propertiesOf(node.attrs.format);
 	for (const key of DIRECT_RUN_PROPERTY_KEYS) {
 		const override = node.attrs[attributeName(key)];
 		if (typeof override !== 'string') continue;
-		const value: unknown = JSON.parse(override);
+		// In an object of its own, so that a value alone (null, a number) is read by the same guard.
+		const { value } = propertiesOf(`{"value":${override}}`);
+		if (value === undefined) continue;
 		if (value === null) delete properties[key];
 		else properties[key] = value;
 	}
@@ -40,8 +51,7 @@ export function inlineRunPropertiesDomAttrs(node: Node): Record<string, string> 
 /** Keeps the imported basis stable and changes each direct property independently for Yjs. */
 export function updatedInlineRunAttributes(node: Node, format: string | null): Node['attrs'] {
 	if (!node.type.spec.attrs?.[attributeName('bold')]) return { ...node.attrs, format };
-	const base: Record<string, unknown> =
-		typeof node.attrs.format === 'string' ? JSON.parse(node.attrs.format) : {};
+	const base = propertiesOf(node.attrs.format);
 	const desired: Record<string, unknown> = format ? JSON.parse(format) : {};
 	const metadata = { ...base };
 	for (const key of new Set([...Object.keys(base), ...Object.keys(desired)])) {

@@ -285,13 +285,30 @@ function convertParagraphNode(
  */
 const convertedFrom = new WeakMap<DocumentModel, ProseMirrorNode>();
 
+/** The checks of a shared body (`shared-body.ts`), once the collaboration code is loaded. */
+let bodyChecks: typeof import('./shared-body') | undefined;
+export const checkSharedBodies = (checks: typeof import('./shared-body')): void => {
+	bodyChecks = checks;
+};
+
+/**
+ * The model of `doc`. For a document that others edit too (`shared`), without the values they put
+ * in it that a save would refuse.
+ */
 export function docToModel(
 	doc: ReturnType<typeof modelToDoc>,
 	prior: DocumentModel,
 	previousDoc?: ProseMirrorNode,
+	shared = false,
 ): DocumentModel {
-	const model = convertDocToModel(doc, prior, previousDoc);
-	convertedFrom.set(model, doc);
+	const sound = bodyChecks?.soundNode(doc) ?? doc;
+	const before = previousDoc && (bodyChecks?.soundNode(previousDoc) ?? previousDoc);
+	let model = convertDocToModel(sound, prior, before);
+	if (shared && bodyChecks) {
+		const blocks = bodyChecks.savableBody(model.blocks);
+		if (blocks !== model.blocks) model = { ...model, blocks };
+	}
+	convertedFrom.set(model, sound);
 	return model;
 }
 

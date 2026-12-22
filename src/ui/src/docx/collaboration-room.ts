@@ -254,7 +254,7 @@ export function joinYjs(core: EditorCore, session: CollabSession, options: WordY
 export function leaveYjs(core: EditorCore): void {
 	const yjs = core.collab.yjs;
 	if (yjs) {
-		core.model = docToModel(yjs.state(schema).doc, core.model);
+		core.model = docToModel(yjs.state(schema).doc, core.model, undefined, true);
 		if (yjs.sharedComments) core.model = { ...core.model, comments: yjs.comments.all() };
 		for (const [name, part] of yjs.media.all()) core.inserts.pendingMedia.set(name, part);
 	}

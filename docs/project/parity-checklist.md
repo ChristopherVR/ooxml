@@ -2916,11 +2916,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       In a room, deleting a comment hides an answer written at the same time until the deletion is
       undone, and typing within half a second of a command that ends only the local history group
       (the Font dialog, for one) can join its undo step.
-      Of what a co-author's editor puts in a note, header, footer or page setup, only the value
-      itself that a save would refuse is left out (`docx/ui/story-data.ts`): a tracked change with a
+      Of what a co-author's editor puts in the body, a note, header, footer or page setup, only the
+      value itself that a save would refuse is left out (`docx/ui/story-data.ts`,
+      `src/ui/src/docx/shared-body.ts`): a tracked change with a
       bad date stays a tracked change, without the date, and the editor says so once in a session
-      (`document-warning`). A picture there whose image never arrives, a new header part with a name
-      the writer does not take, and bad values in the body, still stop the save.
+      (`document-warning`). A picture whose image never arrives, a new header part with a name the
+      writer does not take, and bad values inside a shape, text box or chart, or in the styles,
+      theme, properties and mail merge of the document, can still stop the save.
 - [x] **P2** Customize Ribbon shows and hides commands, moves groups up and down within a tab and
       commands within a group, keeps the layout on this device across sessions
       (`ooxml.docx.ribbonLayout`), restores Word's layout on Reset all customizations and puts the

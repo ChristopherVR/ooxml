@@ -143,9 +143,11 @@ has merged cells. Every other table command is off, with its reason: it would bu
 the table anew or take cells out, and with them what a co-author is typing there.
 Undoing an added row removes the text others typed in it.
 
-What a co-author's editor sends for a note, header, footer or page setup is checked.
-A value the document cannot hold is left out, and the editor says so once in a session
-with a `document-warning` event. Values in the body are not checked this way yet.
+What a co-author's editor sends is checked, in the body as in a note, header, footer or
+page setup. A value the document cannot hold is left out of the model, and with it of
+what you save or print, and the editor says so once in a session with a
+`document-warning` event. The value itself stays in the shared document. Mail merge,
+themes, styles and document properties are not checked this way yet.
 
 Editors of an earlier version can stay in the room, but they know these lists only
 whole. What such an editor changes in one replaces the whole list as it last saw it: a

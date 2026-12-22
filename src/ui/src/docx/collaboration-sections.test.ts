@@ -9,7 +9,12 @@ import {
 	transportProvider,
 	type CollabSession,
 } from 'ooxml-core/collab';
-import { createDocument, type Block, type SectionProperties } from 'ooxml-core/docx';
+import {
+	createDocument,
+	validateDocumentModel,
+	type Block,
+	type SectionProperties,
+} from 'ooxml-core/docx';
 import { TextSelection } from 'prosemirror-state';
 import { createCollaborationAuthority, DocxEditorElement } from './index';
 import type { EditorCore } from './editor-core';
@@ -314,6 +319,24 @@ describe.each([
 		editorBindings['Mod-z']!(view.state, view.dispatch, view);
 		await meet();
 		agree();
+	});
+
+	it('leave a wrong value in the body out of what each saves, and nothing else', async () => {
+		const { a, b, meet } = start();
+		const { state, dispatch } = viewOf(a);
+		dispatch(
+			state.tr
+				.setNodeAttribute(0, 'tabStops', 'x')
+				.setNodeAttribute(0, 'spacingBeforeTwips', 'wide')
+				.setNodeAttribute(0, 'align', 'center'),
+		);
+		await meet();
+		for (const editor of [a, b]) {
+			const model = editor.documentModel!;
+			expect(model.blocks[0]).toMatchObject({ align: 'center', runs: [{ text: 'p1' }] });
+			expect(model.blocks[0]).not.toHaveProperty('tabStops');
+			expect(validateDocumentModel(model)).toEqual([]);
+		}
 	});
 
 	it('keep a new row and what the other types in the table', async () => {

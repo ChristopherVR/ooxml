@@ -37,7 +37,7 @@ export * from './field-results';
 export { emptySimpleFieldResult } from './simple-field-input';
 export * from './header-footer-history';
 export { sectionLayoutOf } from './section-part-data';
-export { leftOut } from './story-data';
+export { checkedBlocks, leftOut } from './story-data';
 export * from './hard-break-command';
 export * from './link-commands';
 export * from './run-format-command';

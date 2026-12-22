@@ -13,6 +13,7 @@ import type { EditorPresence } from './editor-presence';
 import type { CollabSession } from 'ooxml-core/collab/light';
 import type { Node } from 'prosemirror-model';
 import { docxCollaborationStack } from './collaboration-loader';
+import { checkSharedBodies } from './model-adapter';
 
 /**
  * One editor's collaboration state: step client, presence and collaborative id generator. Their
@@ -30,6 +31,8 @@ export class CollaborationSession {
 	 * stays after a session, as what co-authors put in the document does.
 	 */
 	ownMarkup?: OwnMarkup | undefined;
+	/** Whether others could write in the document: what they left stays in it after they are gone. */
+	shared = false;
 	private sendScheduled = false;
 
 	constructor(
@@ -41,6 +44,13 @@ export class CollaborationSession {
 		return Boolean(this.client || this.yjs);
 	}
 
+	private stack() {
+		const stack = docxCollaborationStack();
+		checkSharedBodies(stack.sharedBody);
+		this.shared = true;
+		return stack;
+	}
+
 	/** Counts the markup in `model`, given by the host, as the document's own. */
 	addOwnMarkup(model: Partial<DocumentModel>): void {
 		if (this.ownMarkup) this.ownMarkup = new Set([...this.ownMarkup, ...ownMarkup(model)]);
@@ -49,7 +59,7 @@ export class CollaborationSession {
 	/** Starts a step session for the document `own` describes: as it was read, and as it is now. */
 	start(config: CollaborationConfig, own: readonly (DocumentModel | undefined)[]): void {
 		if (this.active) throw new Error('Stop the current collaboration session first.');
-		const stack = docxCollaborationStack();
+		const stack = this.stack();
 		this.ownMarkup ??= ownMarkup(...own);
 		this.client = new stack.CollaborationClient(config);
 		this.presence = new stack.EditorPresence(config, this.element, this.getView);
@@ -63,8 +73,10 @@ export class CollaborationSession {
 		options: WordYjsOptions,
 	): void {
 		if (this.active) throw new Error('Stop the current collaboration session first.');
-		this.yjs = new (docxCollaborationStack().WordYjsCollaboration)(session, doc, options);
-		this.ownMarkup ??= ownMarkup(...own);
+		// Before the first content of a co-author is in the document.
+		const markup = this.ownMarkup ?? ownMarkup(...own);
+		this.yjs = new (this.stack().WordYjsCollaboration)(session, doc, options);
+		this.ownMarkup = markup;
 		session.awareness.setLocalStateField('user', {
 			name: session.identity.userName,
 			color: session.identity.userColor,
