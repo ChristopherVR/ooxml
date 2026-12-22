@@ -112,6 +112,8 @@ export const frApp: AppStrings = {
 	'Zoom level': 'Niveau de zoom',
 	'Reset zoom': 'Réinitialiser le zoom',
 	'No matching commands': 'Aucune commande correspondante',
+	'Discard unsaved changes and open another document?':
+		'Abandonner les modifications non enregistrées et ouvrir un autre document ?',
 	'Discard unsaved changes and start a new document?':
 		'Abandonner les modifications non enregistrées et créer un document ?',
 	'Character style': 'Style de caractère',

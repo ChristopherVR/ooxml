@@ -230,7 +230,8 @@ export interface EditorHandle {
 	markClean(): void;
 	/**
 	 * Opens a file got from a `CloudFileProvider` (the host's own picker or a start page) the way File >
-	 * Open > OneDrive does: its name, read-only state and storage for Save.
+	 * Open > OneDrive does: its name, read-only state and storage for Save. Asks first when there are
+	 * unsaved changes; `load` never asks.
 	 */
 	openCloudFile(file: CloudOpenedFile): Promise<void>;
 	readonly dirty: boolean;

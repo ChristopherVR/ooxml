@@ -118,6 +118,8 @@ export const deApp: AppStrings = {
 	'Zoom level': 'Zoomfaktor',
 	'Reset zoom': 'Zoom zurücksetzen',
 	'No matching commands': 'Keine passenden Befehle',
+	'Discard unsaved changes and open another document?':
+		'Nicht gespeicherte Änderungen verwerfen und ein anderes Dokument öffnen?',
 	'Discard unsaved changes and start a new document?':
 		'Nicht gespeicherte Änderungen verwerfen und ein neues Dokument beginnen?',
 	'Character style': 'Zeichenformatvorlage',

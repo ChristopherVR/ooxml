@@ -175,7 +175,7 @@ describe('cloud file labels', () => {
 	});
 });
 
-describe('<docx-editor> New with unsaved changes', () => {
+describe('<docx-editor> New and Open with unsaved changes', () => {
 	const dialogIn = (editor: DocxEditorElement) =>
 		editor.shadowRoot?.querySelector('office-ui-message-dialog') ?? null;
 
@@ -203,5 +203,64 @@ describe('<docx-editor> New with unsaved changes', () => {
 		await again;
 		expect(editor.fileName).not.toBe('Report.docx');
 		expect(editor.dirty).toBe(false);
+	});
+
+	const answer = (editor: DocxEditorElement, button: 'cancel' | 'confirm') => {
+		const dialog = dialogIn(editor)!.shadowRoot!;
+		expect(dialog.querySelector('.message')?.textContent).toBe(
+			'Discard unsaved changes and open another document?',
+		);
+		dialog.querySelector<HTMLButtonElement>(`button.${button}`)!.click();
+	};
+
+	it('asks before File > Open reaches the storage of the host', async () => {
+		const editor = mount();
+		const bytes = await saveDocx(createDocument());
+		const open = vi.fn(async () => ({ bytes, fileName: 'Opened.docx' }));
+		editor.storage = { save: async () => undefined, open };
+		chrome(editor).setSaveState('dirty');
+		const kept = chrome(editor).run('open');
+		answer(editor, 'cancel');
+		await kept;
+		expect(open).not.toHaveBeenCalled();
+		expect(editor.fileName).toBe('Report.docx');
+		expect(editor.dirty).toBe(true);
+		const replaced = chrome(editor).run('open');
+		answer(editor, 'confirm');
+		await replaced;
+		expect(editor.fileName).toBe('Opened.docx');
+		expect(editor.dirty).toBe(false);
+	});
+
+	it('asks before File > Open shows the file picker', async () => {
+		const editor = mount();
+		const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+		chrome(editor).setSaveState('dirty');
+		const kept = chrome(editor).run('open');
+		answer(editor, 'cancel');
+		await kept;
+		expect(click).not.toHaveBeenCalled();
+		const picked = chrome(editor).run('open');
+		answer(editor, 'confirm');
+		await picked;
+		expect(click).toHaveBeenCalledTimes(1);
+	});
+
+	it('asks before a cloud file replaces the document, and never for load()', async () => {
+		const editor = mount();
+		const file = await opened(true, { save: async () => undefined });
+		chrome(editor).setSaveState('dirty');
+		const kept = editor.openCloudFile(file);
+		answer(editor, 'cancel');
+		await kept;
+		expect(editor.fileName).toBe('Report.docx');
+		const replaced = editor.openCloudFile(file);
+		answer(editor, 'confirm');
+		await replaced;
+		expect(editor.fileName).toBe('Plan.docx');
+		chrome(editor).setSaveState('dirty');
+		await editor.load(file.bytes, 'Host.docx');
+		expect(dialogIn(editor)).toBeNull();
+		expect(editor.fileName).toBe('Host.docx');
 	});
 });

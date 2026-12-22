@@ -114,6 +114,7 @@ export const zhCNApp: AppStrings = {
 	'Zoom level': '缩放级别',
 	'Reset zoom': '重置缩放',
 	'No matching commands': '没有匹配的命令',
+	'Discard unsaved changes and open another document?': '要放弃未保存的更改并打开其他文档吗？',
 	'Discard unsaved changes and start a new document?': '要放弃未保存的更改并新建文档吗？',
 	'Character style': '字符样式',
 	'No character style': '无字符样式',
