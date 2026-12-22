@@ -32,7 +32,7 @@ import { createDocument } from 'ooxml-core/docx';
 import type { loadDocument } from 'ooxml-core/docx/load';
 import { refreshEditorControls } from './editor-controls';
 import { assignMissingParagraphIds, docToModel } from './model-adapter';
-import { currentModel } from './current-model';
+import { currentModel, outgoingModel } from './current-model';
 import { modelForAcceptedEdit } from './apply-model';
 import type { SearchPanelHandle } from './search-panel';
 import { CollaborationSession } from './collaboration-session';
@@ -614,7 +614,7 @@ export class EditorCore {
 	notifyChange(): void {
 		this.revision++;
 		this.dirtyState.set(true);
-		emit(this.element, 'document-change', this.model);
+		emit(this.element, 'document-change', outgoingModel(this, this.model));
 	}
 
 	markEditedOutsideBody(): void {

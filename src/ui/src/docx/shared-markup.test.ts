@@ -1,0 +1,78 @@
+// @vitest-environment jsdom
+// Markup that saving copies as it is, in a document that two people of a step session share.
+import { createDocument, type Comment, type DocumentModel } from 'ooxml-core/docx';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { EditorCore } from './editor-core';
+import { createCollaborationAuthority, DocxEditorElement } from './index';
+
+const editors: DocxEditorElement[] = [];
+afterEach(() => {
+	for (const editor of editors.splice(0)) {
+		editor.stopCollaboration(true);
+		editor.remove();
+	}
+});
+const viewOf = (editor: DocxEditorElement) =>
+	(editor as unknown as { core: EditorCore }).core.view!;
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const comment = (id: string): Comment => ({
+	id,
+	author: 'Ada',
+	text: id,
+	contentXml: `<w:comment xmlns:w="${W}"><w:p><w:r><w:t>${id}</w:t></w:r></w:p></w:comment>`,
+});
+
+function mount(comments: Comment[]): DocxEditorElement {
+	const editor = document.createElement('docx-editor') as DocxEditorElement;
+	document.body.append(editor);
+	editors.push(editor);
+	editor.documentModel = { ...createDocument(), comments };
+	return editor;
+}
+
+const threads = JSON.stringify([comment('own'), comment('new')]);
+const checked = [comment('own'), { id: 'new', author: 'Ada', text: 'new' }];
+
+/** An editor that got the comment `new` from a co-author, whose session has ended. */
+function shared(onChange?: (model: DocumentModel) => void): DocxEditorElement {
+	const [a, b] = [mount([comment('own')]), mount([comment('own')])];
+	const authority = createCollaborationAuthority(a.documentModel!, { sessionId: 's' });
+	a.startCollaboration({ sessionId: 's', clientId: 'a' });
+	b.startCollaboration({ sessionId: 's', clientId: 'b' });
+	if (onChange) b.addEventListener('document-change', (event) => onChange(event.detail));
+	viewOf(a).dispatch(viewOf(a).state.tr.setDocAttribute('commentThreads', threads));
+	const result = authority.submit(a.getPendingCollaboration()!);
+	if (result.status === 'rejected') throw new Error(result.reason);
+	for (const editor of [a, b]) editor.receiveCollaboration(result.batch);
+	b.stopCollaboration();
+	return b;
+}
+
+describe('markup of a comment in a shared document', () => {
+	it('leaves the editor only as the own document had it, and stays in the shared one', () => {
+		const b = shared();
+		expect(b.documentModel!.comments).toEqual(checked);
+		expect(b.documentModel).toBe(b.documentModel);
+		expect(viewOf(b).state.doc.attrs.commentThreads).toBe(threads);
+	});
+
+	it('is not in the model of document-change, nor back in the document it is assigned to', () => {
+		const models: DocumentModel[] = [];
+		const editor = shared((model) => models.push(model));
+		expect(models.length).toBeGreaterThan(0);
+		expect(models.at(-1)!.comments).toEqual(checked);
+		editor.documentModel = models.at(-1)!;
+		expect(editor.documentModel!.comments).toEqual(checked);
+	});
+
+	it('is kept in a model the host applies after the session', () => {
+		const editor = shared();
+		const comments = [comment('own'), comment('host')];
+		editor.applyDocumentModel({ ...editor.documentModel!, comments });
+		expect(editor.documentModel!.comments).toEqual(comments);
+	});
+
+	it('is not checked in a document that was never shared', () => {
+		expect(mount([comment('own')]).documentModel!.comments).toEqual([comment('own')]);
+	});
+});

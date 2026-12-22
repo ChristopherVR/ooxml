@@ -43,6 +43,7 @@ import type { DocxCollaborationOptions } from './collaboration-types';
 import { leaveYjs } from './collaboration-room';
 import { EditorCore, type LoadedDocument } from './editor-core';
 import { buildShell, type ShellApi } from './editor-shell';
+import { outgoingModel } from './current-model';
 import { renderDocument } from './editor-render';
 import { applyModelEdit } from './apply-model';
 import { DocxEditorLifecycle } from './element-lifecycle';
@@ -316,7 +317,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 	}
 
 	get documentModel() {
-		return this.core.model;
+		return outgoingModel(this.core, this.core.model);
 	}
 	set documentModel(value: DocumentModel | null) {
 		this.assertDocumentReplaceable();
@@ -347,6 +348,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 	applyDocumentModel(model: DocumentModel): void {
 		const { core } = this;
 		if (core.collab.active) throw new Error('Stop collaboration before applying a document model.');
+		core.collab.addOwnMarkup(model);
 		if (core.view && !core.view.isDestroyed && !core.loading && applyModelEdit(core, model)) return;
 		this.documentModel = model;
 	}
@@ -612,7 +614,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		const { core } = this;
 		if (core.collab.active) throw new Error('Stop the current collaboration session first.');
 		if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
-		core.collab.start(config);
+		core.collab.start(config, [core.loaded?.model, core.model]);
 		core.loadGeneration++;
 		core.fileGeneration++;
 		core.detachedState = undefined;
@@ -645,7 +647,8 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 
 	/** `document-load`: the document now shown is ready for the host. */
 	private reportLoaded(source: DocxDocumentLoadDetail['source']): void {
-		emit(this, 'document-load', { model: this.core.model, fileName: this.fileName, source });
+		const model = outgoingModel(this.core, this.core.model);
+		emit(this, 'document-load', { model, fileName: this.fileName, source });
 	}
 
 	private assertDocumentReplaceable() {
@@ -680,6 +683,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		core.pendingWordDesign = undefined;
 		core.loaded = session;
 		core.model = model;
+		core.collab.ownMarkup = undefined;
 		if (!sameFile) {
 			core.trackingAtOpen = {
 				...(model.trackChanges !== undefined && { trackChanges: model.trackChanges }),
