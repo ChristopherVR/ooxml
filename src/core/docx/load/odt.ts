@@ -21,6 +21,8 @@ const FIELD_NAMES = new Map([
 	['title', 'TITLE'],
 	['author-name', 'AUTHOR'],
 ]);
+/** Most spaces that `text:s` elements may ask for in one document. */
+const MAX_SPACES = 1_000_000;
 type InlineFormatting = Omit<TextRun, 'text'>;
 
 export async function loadOdt(bytes: Uint8Array, limits?: DocxLoadLimits): Promise<LoadedDocument> {
@@ -121,6 +123,7 @@ class OdtReader {
 	private readonly warnings = new Set<string>();
 	private work = 0;
 	private textLength = 0;
+	private spaces = 0;
 	private master: Element | undefined;
 	private sections: SectionProperties[] = [];
 	private readonly stories = new Map<Element, HeaderFooterContent>();
@@ -325,6 +328,11 @@ class OdtReader {
 						const count = Number(attr(el, ODF.text, 'c') ?? 1);
 						if (!Number.isSafeInteger(count) || count < 1 || count > 65536)
 							throw new Error('Invalid OpenDocument Text space count.');
+						// One element of a few bytes asks for thousands of characters to lay out.
+						this.spaces += count;
+						if (this.spaces > MAX_SPACES)
+							throw new Error('OpenDocument Text expands to too many spaces.');
+						this.charge(count >> 4);
 						emit(' '.repeat(count), format);
 						break;
 					}
