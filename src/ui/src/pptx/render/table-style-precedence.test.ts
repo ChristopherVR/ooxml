@@ -174,3 +174,30 @@ describe('header text colour of an authored style', () => {
 		expect(css?.color).not.toBe('#ffffff');
 	});
 });
+
+describe('a right-to-left table', () => {
+	const entry = {
+		styleId: '{STYLE}',
+		styleName: 'Outline',
+		wholeTblBorders: {
+			left: { width: 2, color: '#111111' },
+			right: { width: 2, color: '#222222' },
+		},
+		firstColBorders: { right: { width: 4, color: '#00FF00' } },
+	};
+	const borders = (rtl: boolean, cellIndex: number) =>
+		resolveCellBorderCss(
+			entry,
+			{ rows: [], columnWidths: [0.5, 0.5], firstCol: true, rtl },
+			{ rowIndex: 0, cellIndex, rowCount: 1, columnCount: 2 },
+			() => undefined,
+		);
+
+	it('paints the outline of the first column at the right and its separator at the left', () => {
+		expect(borders(false, 0)?.borderLeft).toContain('#111111');
+		expect(borders(false, 0)?.borderRight).toContain('#00FF00');
+		expect(borders(true, 0)?.borderRight).toContain('#111111');
+		expect(borders(true, 0)?.borderLeft).toContain('#00FF00');
+		expect(borders(true, 1)?.borderLeft).toContain('#222222');
+	});
+});

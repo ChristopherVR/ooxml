@@ -4099,8 +4099,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       addresses of its pictures, which only work in that browser session. Equations are drawn in SVG
       only: the headless PDF writes their stand-in text. The editor keeps its own copies of the
       table style borders and line end sizes. In a right-to-left table all three (editor, SVG and
-      PDF) put `a:lnL` and the `left` line of a table style on the physical left of a cell, which
-      was not compared with PowerPoint. Stretched slide picture backgrounds honour `a:srcRect` and
+      PDF) put `a:lnL` on the physical left of a cell and mirror the `left` and `right` lines of the
+      table style, which was not compared with PowerPoint. Stretched slide picture backgrounds honour `a:srcRect` and
       signed destination `a:fillRect` bounds in SVG, including an explicit full-slide stretch with
       no insets or crop. Transparency is preserved. The CLI embeds package-local background bytes.
       Tiled PNG, JPEG, GIF and supported Windows BMP slide backgrounds repeat with authored scale,

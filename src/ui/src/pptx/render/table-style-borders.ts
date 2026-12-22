@@ -254,6 +254,11 @@ export function resolveCellBorderCss(
 	if (layers.length === 0) {
 		return undefined;
 	}
+	// The sections count columns from the first one, which a right-to-left table paints at the right,
+	// while CSS `border-left` stays physical.
+	const styleSide = { top: 'top', bottom: 'bottom', left: 'left', right: 'right' } as const;
+	const mirroredSide = { ...styleSide, left: 'right', right: 'left' } as const;
+	const side = tableData.rtl ? mirroredSide : styleSide;
 
 	const pick = (edge: keyof EdgeCandidates): ParsedTableStyleBorder | undefined => {
 		let winner: ParsedTableStyleBorder | undefined;
@@ -269,7 +274,7 @@ export function resolveCellBorderCss(
 	let applied = false;
 	const edges = ['top', 'bottom', 'left', 'right'] as const;
 	for (const edge of edges) {
-		const value = borderToCss(pick(edge), resolve);
+		const value = borderToCss(pick(side[edge]), resolve);
 		if (value) {
 			const key = `border${edge[0].toUpperCase()}${edge.slice(1)}` as keyof CellBorderCss;
 			css[key] = value;

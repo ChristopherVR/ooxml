@@ -23,6 +23,7 @@ function lines(
 	table: object = {},
 	texts?: string[][],
 	options: SvgExportOptions = {},
+	tableStyleMap: object = styleMap,
 ) {
 	const element = {
 		id: 'table',
@@ -43,7 +44,7 @@ function lines(
 	} as unknown as PptxElement;
 	const slide = withStaticTableStyles(
 		{ id: 'slide', rId: 'rId1', slideNumber: 1, elements: [element] },
-		{ tableStyleMap: styleMap } as never,
+		{ tableStyleMap } as never,
 		() => {},
 	);
 	const svg = SvgExporter.exportSlide(slide, 200, 200, { physicalTextSize: true, ...options });
@@ -246,4 +247,31 @@ it('grows a row by one line only when the widths of its text are known', () => {
 	};
 	expect(below(false)).toBe(40);
 	expect(below(true)).toBeGreaterThan(60);
+});
+
+it('mirrors the outline of a table style in a right-to-left table', () => {
+	const outline = {
+		'{STYLE}': {
+			styleId: '{STYLE}',
+			styleName: 'Outline',
+			wholeTblBorders: {
+				left: { width: 2, color: '#111111' },
+				right: { width: 2, color: '#222222' },
+			},
+			firstColBorders: { right: { width: 4, color: '#00FF00' } },
+		},
+	};
+	const drawn = lines(
+		[[{}, {}]],
+		{ rtl: true, firstCol: true },
+		undefined,
+		{},
+		outline,
+	).lines.sort();
+	// The first column is at the right: its outline is the right edge, its separator the middle.
+	expect(drawn).toEqual([
+		expect.stringMatching(/^0,0,0,100 #222222/u),
+		expect.stringMatching(/^100,0,100,100 #00FF00/u),
+		expect.stringMatching(/^200,0,200,100 #111111/u),
+	]);
 });

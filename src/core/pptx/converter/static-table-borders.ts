@@ -29,7 +29,7 @@ export interface StaticCellPosition {
 /**
  * The lines a cell takes from its table style (`a:tcBdr`), lowest precedence first in the order of
  * CT_TableStyle (ECMA-376 21.1.3.14), as the editor resolves them. The outer lines of a part apply
- * at the part's own edges and its inside lines between its cells.
+ * at the part's own edges and its inside lines between its cells. The result names physical sides.
  */
 export function tableStyleBorders(
 	entry: ParsedTableStyleEntry,
@@ -92,9 +92,15 @@ export function tableStyleBorders(
 	if (header && tail) apply(9, entry.neCellBorders, cellPart);
 	if (header && lead) apply(10, entry.nwCellBorders, cellPart);
 
-	const style: Partial<StaticTableCellStyle> = { tableStyleEdges: ranks };
+	// The parts count columns from the first one, which a right-to-left table has at the right.
+	const side = (edge: Edge): Edge =>
+		!table.rtl ? edge : edge === 'left' ? 'right' : edge === 'right' ? 'left' : edge;
+	const tableStyleEdges: Partial<Record<Edge, number>> = {};
+	const style: Partial<StaticTableCellStyle> = { tableStyleEdges };
 	for (const edge of EDGES) {
-		const line = lines[edge];
+		const line = lines[side(edge)];
+		const rank = ranks[side(edge)];
+		if (rank !== undefined) tableStyleEdges[edge] = rank;
 		const keys = STYLE_KEYS[edge];
 		// A theme line reference that was not resolved is not a line.
 		if (!line || (line.lnRef && !line.color && !line.fill)) continue;
