@@ -7,6 +7,7 @@
 // The editor works on whole packages and its edits are asynchronous, so the binding is a small
 // work loop: publish the local edit first (a rebuild would drop it), then rebuild from the room.
 import type * as Y from 'yjs';
+import type { LeftOutValue } from '../../collab/refusal';
 import type { CollabSession } from '../../collab/session';
 import { composeDrawing } from './compose';
 import { commentMerging, connectorRepair, loadConnectorRepair } from './connector-repair';
@@ -18,6 +19,7 @@ import {
 	SchemaVersionError,
 	assertSchemaVersion,
 	isSharedDrawingEmpty,
+	mediaEntry,
 	sharedDrawing,
 	sharedTypes,
 } from './schema';
@@ -70,6 +72,12 @@ export interface DrawingBindingOptions {
 	seed?: boolean;
 	/** A change could not be shared or applied. */
 	onError?: (error: unknown) => void;
+	/**
+	 * Pictures in the room are left out of the drawing, because the path or type their author gave is
+	 * not allowed. Told once for each entry (again when its author changes it); the entry stays in the
+	 * room, for peers that can read it.
+	 */
+	onLeftOut?: (values: readonly LeftOutValue[]) => void;
 	/** Part of every key this peer mints; defaults to the Yjs client id. */
 	keyTag?: string;
 	/**
@@ -137,6 +145,17 @@ export function bindDrawingSession(
 	let arriving: readonly ResolvedPage[] | undefined;
 	const report = (error: unknown): void => options.onError?.(error);
 
+	/** The media entries told to `onLeftOut`, with the value each had. */
+	let leftOut = new Map<string, unknown>();
+	const reportLeftOut = (): void => {
+		const now = new Map([...shared.media].filter(([, value]) => !mediaEntry(value)));
+		const added = [...now].filter(
+			([key, value]) => !leftOut.has(key) || leftOut.get(key) !== value,
+		);
+		leftOut = now;
+		if (added.length) options.onLeftOut?.(added.map(() => ({ part: 'media', field: 'entry' })));
+	};
+
 	/** Fetches what merges comments. Without it (offline) their part is shared whole. */
 	const fetchComments = async (): Promise<void> => {
 		if (!commentMerging()) await loadConnectorRepair().catch(() => undefined);
@@ -203,6 +222,7 @@ export function bindDrawingSession(
 		if (disposed) return;
 		const resolved = readSharedDrawing(shared);
 		if (!resolved) return;
+		reportLeftOut();
 		// Persist renumbered ids (what every peer computes alike); the drawing itself is unchanged.
 		if (resolved.fixups.length && host.canWrite())
 			doc.transact(() => applyFixups(shared, resolved.fixups), VISIO_FIXUP_ORIGIN);

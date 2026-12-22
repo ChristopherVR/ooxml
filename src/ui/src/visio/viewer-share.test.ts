@@ -3,6 +3,7 @@ import {
 	createCollabSession,
 	createMemoryHub,
 	transportProvider,
+	LEFT_OUT_MESSAGE,
 	UPDATE_REFUSAL_MESSAGES,
 	type CollaborationState,
 } from 'ooxml-core/collab';
@@ -216,6 +217,26 @@ describe('the collaboration contract on the share controller', () => {
 		expect(a.share.state).toMatchObject({ status: 'error', refusal: 'malformed' });
 		a.share.stop();
 		session.destroy();
+	});
+
+	it('says, in the display language, that a picture of a collaborator was left out', async () => {
+		const hub = createMemoryHub();
+		const [mine, theirs] = [hostSession(hub, 'Ada'), hostSession(hub, 'Grace')];
+		const a = window('Ada');
+		a.share.locale = () => 'es';
+		const said: string[] = [];
+		a.share.onLeftOut = (message) => said.push(message);
+		await a.controller.load(await createVsdx());
+		a.share.want({ session: mine });
+		await until(() => theirs.doc.getMap('visio:pages').size > 0);
+		theirs.doc
+			.getMap('visio:media')
+			.set('h|visio/document.xml', { path: 'visio/document.xml', hash: 'h', ct: 'image/png' });
+		await until(() => said.length > 0);
+		expect(said).toEqual([collabStrings.es[LEFT_OUT_MESSAGE]]);
+		a.share.stop();
+		mine.destroy();
+		theirs.destroy();
 	});
 
 	it('keeps a panel-started room reported and owned by the controller', async () => {

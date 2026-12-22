@@ -36,6 +36,7 @@ import { commandRow } from './ribbon-parts';
 import { applyKeyTips } from './ribbon-keytips';
 import { attachKeyTips } from '../controls-chrome';
 import { createPageTabs, createStatusBar, statusLanguage } from './status-bar';
+import { clearNoticeBar, showNoticeBar } from '../notices/notice-bar';
 import { createSignatureChrome, type SignatureChrome } from '../notices/signature-chrome';
 import { createTitleBar, renderTitleBar } from './title-bar';
 import { localizeRibbon, localizeWording } from './ribbon-localize';
@@ -354,6 +355,8 @@ export class VisioViewerElement extends BaseElement {
 	#signatures: SignatureChrome;
 	#replace: ViewerReplace;
 	#status: HTMLSpanElement;
+	/** Under the ribbon: what sharing left out of the drawing shown. */
+	readonly #shareNotices = document.createElement('div');
 	#titleBar: HTMLElement;
 	#toolbar: HTMLDivElement;
 	#ribbonAddIns: readonly RibbonAddInTab[] = [];
@@ -404,7 +407,14 @@ export class VisioViewerElement extends BaseElement {
 		this.#titleBar = createTitleBar(document);
 		this.#signatures = createSignatureChrome(document, () => this.#backstage.show('info'));
 		const vbaNotices = document.createElement('div');
-		workspace.before(this.#titleBar, ribbon, this.#findBar, this.#signatures.notice, vbaNotices);
+		workspace.before(
+			this.#titleBar,
+			ribbon,
+			this.#findBar,
+			this.#signatures.notice,
+			this.#shareNotices,
+			vbaNotices,
+		);
 		this.#vba = new ProductVba(this, () =>
 			this.controller.state.edit.sourceAvailable
 				? {
@@ -654,6 +664,12 @@ export class VisioViewerElement extends BaseElement {
 			locale: () => this.#locale(),
 		});
 		this.#share.locale = () => this.#locale();
+		this.#share.onLeftOut = (message) =>
+			showNoticeBar(
+				this.#shareNotices,
+				message,
+				translateRibbonText(normalizeVisioLocale(this.#locale()), 'Close'),
+			);
 		this.#share.onError = (error) =>
 			this.dispatchEvent(
 				new CustomEvent('document-error', { detail: error, bubbles: true, composed: true }),
@@ -1005,6 +1021,7 @@ export class VisioViewerElement extends BaseElement {
 	}
 	#forgetOpenedFile(): void {
 		this.#openedStorage = undefined;
+		clearNoticeBar(this.#shareNotices);
 		this.controller.setFileReadOnly(false);
 	}
 	/**

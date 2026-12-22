@@ -57,6 +57,8 @@ export class ViewerShare {
 	onChange: (state: CollaborationState) => void = () => {};
 	/** Called with the failure of a declarative join. */
 	onError: (error: Error) => void = () => {};
+	/** Called with a translated message when something a collaborator sent was left out. */
+	onLeftOut: (message: string) => void = () => {};
 	/** File > Share > Share with people: the element opens the Share dialog. */
 	onOpen: () => void = () => {};
 	/** The display language, for the reason sharing stopped. */
@@ -184,6 +186,8 @@ export class ViewerShare {
 		const sync = new DrawingSync(drawing, session, this.controller, {
 			join: options.intent === 'join',
 			fail: (message) => this.#say(message),
+			leftOut: () =>
+				this.onLeftOut(translateCollabText(collab.LEFT_OUT_MESSAGE, this.locale() || undefined)),
 		});
 		const presence = new ViewerPresence(session, this.controller, this.#viewport);
 		const writeBack = new ViewerWriteBack(

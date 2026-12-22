@@ -11,6 +11,8 @@ export interface DrawingSyncOptions {
 	join: boolean;
 	/** Reports a failure to share or apply a change. */
 	fail(message: string): void;
+	/** Something a collaborator sent is not in the drawing. */
+	leftOut?(): void;
 }
 
 /** The DOM-free editor the shared-drawing binding drives, over a viewer controller. */
@@ -92,6 +94,7 @@ export class DrawingSync {
 		this.#binding = drawing.bindDrawingSession(session, controllerEditor(controller), {
 			seed: !options.join,
 			onError: (error) => options.fail(error instanceof Error ? error.message : String(error)),
+			onLeftOut: () => options.leftOut?.(),
 		});
 		controller.setSharedHistory(this.#binding);
 		this.#stops.push(this.#binding.onHistoryChange(() => controller.refreshHistory()));
