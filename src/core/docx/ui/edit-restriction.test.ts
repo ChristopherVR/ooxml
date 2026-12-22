@@ -247,6 +247,46 @@ describe('exceptions', () => {
 	});
 });
 
+describe('exceptions changed in the pane', () => {
+	const change = (state: EditorState, on: boolean, from: number, to: number, user?: string) => {
+		const result = setEditableRegion(state, on, from, to, user ? { user } : undefined);
+		if (!('tr' in result)) throw new Error('expected a transaction');
+		return state.applyTransaction(result.tr).state;
+	};
+	const permissions = (state: EditorState, index = 0) =>
+		(state.doc.child(index).attrs.permissions ?? []) as PermissionRange[];
+
+	it('never gives a new one the id of one that was removed', () => {
+		const removed = change(start(undefined), false, at(0), at(11));
+		expect(permissions(removed)).toEqual([]);
+		const added = change(removed, true, at(0), at(5));
+		expect(permissions(added)).toEqual([everyone(0, 5, '2')]);
+		const again = change(change(added, false, at(0), at(5)), true, at(0), at(5));
+		expect(permissions(again)).toEqual([everyone(0, 5, '3')]);
+	});
+
+	it('takes a name in other letter case as the same person', () => {
+		const bob = change(start(undefined), true, at(0), at(3), 'Bob');
+		const wider = change(bob, true, at(2), at(5), 'bob');
+		expect(permissions(wider).filter(({ user }) => user)).toMatchObject([{ from: 0, to: 5 }]);
+		expect(permissions(change(wider, false, at(0), at(5), 'BOB'))).toEqual([everyone(6, 11)]);
+	});
+
+	it('keeps an exception that Enter split when a word beside it is ticked', () => {
+		const state = start(undefined);
+		const split = state.applyTransaction(state.tr.split(at(8))).state;
+		const ticked = change(split, true, at(0), at(2), 'Bob');
+		const open = editableRanges(ticked, undefined).map(({ from, to }) =>
+			ticked.doc.textBetween(from, to),
+		);
+		expect(open.join('')).toBe('world');
+		expect(permissions(ticked)).toMatchObject([
+			{ user: 'Bob', from: 0, to: 2 },
+			{ group: 'everyone', from: 6, to: 8 },
+		]);
+	});
+});
+
 describe('who an exception is for', () => {
 	it.each([
 		[{ group: 'everyone' }, undefined, true],
@@ -304,6 +344,28 @@ describe('undo around an exception', () => {
 		const narrowed = state.applyTransaction(off.tr).state;
 		expect(open(narrowed)).toEqual(['wo']);
 		expect(open(run(narrowed, undo))).toEqual(['world']);
+	});
+	it('keeps an exception that was added just before the protection started', () => {
+		restrict.on = false;
+		const state = begin();
+		const on = setEditableRegion(state, true, at(0), at(3), { group: 'editors' });
+		if (!('tr' in on)) throw new Error('expected a transaction');
+		const added = state.applyTransaction(on.tr).state;
+		restrict.on = true;
+		const undone = run(added, undo);
+		expect(undone.doc.firstChild!.attrs.permissions).toEqual(
+			added.doc.firstChild!.attrs.permissions,
+		);
+	});
+	it('undoes and redoes a split in an exception of a protected document', () => {
+		restrict.on = true;
+		const state = begin();
+		const split = state.applyTransaction(state.tr.split(at(8))).state;
+		expect(split.doc.childCount).toBe(3);
+		const undone = run(split, undo);
+		expect(undone.doc.childCount).toBe(2);
+		expect(open(undone)).toEqual(['world']);
+		expect(run(undone, redo).doc.childCount).toBe(3);
 	});
 	it('undoes and redoes typing in an exception of a protected document', () => {
 		restrict.on = true;

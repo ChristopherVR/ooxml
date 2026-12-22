@@ -212,4 +212,22 @@ describe('an editable range whose paragraphs are deleted or joined by others', (
 		expect(new Set(ids).size).toBe(3);
 		expect(Math.max(...ids)).toBeLessThanOrEqual(2147483647);
 	});
+
+	it.each([
+		['a part of it', { from: 0, to: 1 }, ['a']],
+		['a part of it for one person', { group: undefined, user: 'bob', from: 0, to: 1 }, ['a']],
+	])('writes %s that took the id of a range between blocks as it is', async (_name, now, left) => {
+		const loaded = await template(start + paragraph(run('abc')) + end + paragraph(run('After')));
+		const [first, after] = loaded.model.blocks as Paragraph[];
+		const { startsOutside: _s, toNext: _n, fromPrevious: _p, ...was } = first!.permissions![0]!;
+		const { group, ...rest } = { ...was, ...now };
+		const reused = { ...rest, ...(group !== undefined && { group }) };
+		const { model, xml } = await saveAndReload(loaded, {
+			...loaded.model,
+			blocks: [{ ...first!, permissions: [reused] }, after!],
+		});
+		expect(Object.values(editable(model.blocks)).flat()).toEqual(left);
+		expect(xml.match(/<w:permStart /g)).toHaveLength(1);
+		expect(xml.includes('w:edGrp')).toBe(group !== undefined);
+	});
 });

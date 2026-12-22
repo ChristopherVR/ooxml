@@ -6,6 +6,7 @@ import {
 	anchorsCurrent,
 	commentIdsFromNode,
 	createCollaborationIdGenerator,
+	editRestrictionPlugin,
 	paragraphAnchors,
 	repairCollaborativeDocumentIds,
 	separateDuplicateIds,
@@ -147,6 +148,26 @@ describe('collaboration document identities', () => {
 		};
 		expect([ids(next.child(0)), ids(copy)]).toEqual([['c1'], ['z']]);
 		expect(copy.textContent).toBe('three plain');
+	});
+
+	it('separates the copies in a protected document, and lets nothing else through with it', () => {
+		const held = (value: string): Paragraph => ({
+			...text('a', value),
+			runs: [{ text: value, commentIds: ['c1'] }],
+		});
+		const state = EditorState.create({
+			doc: modelToDoc(modelOf(held('one'), held('two'))),
+			plugins: [
+				editRestrictionPlugin(
+					() => ({ edit: 'readOnly', enforced: true }),
+					() => undefined,
+				),
+			],
+		});
+		const separated = state.applyTransaction(separateDuplicateIds(state)!).state;
+		expect(separated.doc.child(1).attrs.id).toBe('a-2');
+		const more = separateDuplicateIds(state)!.insertText('x', 1);
+		expect(state.applyTransaction(more).transactions).toEqual([]);
 	});
 
 	it('returns a model without duplicates as it is', () => {

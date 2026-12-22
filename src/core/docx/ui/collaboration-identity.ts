@@ -6,6 +6,8 @@ import type { DocumentModel, Paragraph, TextRun } from '../model';
 import { anchorBasis, anchorsCurrent, anchorStartNames, type TextAnchor } from '../text-anchors';
 import { commentIdsFromNode } from './comment-anchors';
 import { withoutCommentAnchors } from './comment-commands';
+import { CONTROL_EDIT_META } from './content-control-commands';
+import { UNRECORDED_META } from './track-changes-mode';
 
 /** Generates collision-resistant document IDs within one unique client session. */
 export function createCollaborationIdGenerator(clientId: string): (kind: string) => string {
@@ -84,6 +86,9 @@ class HeldOnce {
 	}
 }
 
+/** Marks the transaction of {@link separateDuplicateIds}, for {@link separatesDuplicates}. */
+const SEPARATED_META = 'dve-separated-ids';
+
 /**
  * New ids for blocks that others' changes left with the id of an earlier block: two people who
  * moved the same text while apart each brought a copy. The id depends on the document alone, so
@@ -117,8 +122,20 @@ export function separateDuplicateIds(state: EditorState): Transaction | null {
 		}
 		if (shared.size) withoutCommentAnchors(transaction, shared, at, at + node.nodeSize);
 	}
-	return transaction.docChanged ? transaction : null;
+	if (!transaction.docChanged) return null;
+	// Bookkeeping, not an edit: a locked control or a form does not refuse it, and it is no revision.
+	return transaction
+		.setMeta(CONTROL_EDIT_META, true)
+		.setMeta(UNRECORDED_META, true)
+		.setMeta(SEPARATED_META, true);
 }
+
+/**
+ * Whether `tr` is what {@link separateDuplicateIds} does to `state` and nothing more. A protected
+ * document takes it: everybody in the room must give the copies the same ids.
+ */
+export const separatesDuplicates = (tr: Transaction, state: EditorState): boolean =>
+	tr.getMeta(SEPARATED_META) === true && separateDuplicateIds(state)?.doc.eq(tr.doc) === true;
 
 /** `runs` without the comments `ids`, and without the points of only those. */
 function withoutComments(runs: readonly TextRun[], ids: ReadonlySet<string>): TextRun[] {

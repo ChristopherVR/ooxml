@@ -28,6 +28,7 @@ import type { StyleLocks } from '../style-locks';
 import { stripPastedFormatting } from './formatting-restriction';
 import { HEADER_FOOTER_INPUT } from './header-footer-history';
 import { storyChangeAllowed } from './story-exceptions';
+import { separatesDuplicates } from './collaboration-identity';
 
 export type EditRestriction = 'readOnly' | 'comments' | 'trackedChanges';
 
@@ -159,6 +160,40 @@ function mapRanges(ranges: readonly EditableRange[], tr: Transaction): EditableR
 	return [...kept, ...found, ...waiting];
 }
 
+/** What each paragraph holds of `ranges`, by its position: a split leaves one range over two. */
+function rangesByParagraph(
+	doc: Node,
+	ranges: readonly EditableRange[],
+): Map<number, PermissionRange[]> {
+	const byParagraph = new Map<number, PermissionRange[]>();
+	for (const range of ranges) {
+		// One whose paragraph was deleted has no place now.
+		if (!inParagraph(doc, range.from)) continue;
+		const to = Math.min(range.to, doc.content.size);
+		doc.nodesBetween(Math.min(range.from, to), to, (node, pos) => {
+			if (node.type.name !== 'paragraph') return true;
+			const base = pos + 1;
+			const end = pos + node.nodeSize - 1;
+			if (range.from > end || to < base) return false;
+			byParagraph.set(pos, [
+				...(byParagraph.get(pos) ?? []),
+				{
+					id: range.id ?? '0',
+					...(range.group !== undefined && { group: range.group }),
+					...(range.user !== undefined && { user: range.user }),
+					from: Math.max(range.from, base) - base,
+					to: Math.min(to, end) - base,
+					...((range.fromPrevious || range.from < base) && { fromPrevious: true as const }),
+					...((range.toNext || to > end) && { toNext: true as const }),
+					...(range.startsOutside && range.from >= base && { startsOutside: true as const }),
+				},
+			]);
+			return false;
+		});
+	}
+	return byParagraph;
+}
+
 /** Who the host says is editing: the `w:ed` names and the `w:edGrp` groups that are theirs. */
 export interface EditingUser {
 	names?: readonly string[] | undefined;
@@ -190,6 +225,17 @@ export const editableRanges = (
 ): EditableRange[] =>
 	(editRestrictionKey.getState(state) ?? []).filter((range) => rangeAllows(range, user));
 
+/** Whether every range of `all` is still on a paragraph after `tr`, unless its paragraph went. */
+function keepsRanges(tr: Transaction, all: readonly EditableRange[]): boolean {
+	const after = permissionRanges(tr.doc);
+	return all.every(
+		(range) =>
+			!inParagraph(tr.before, range.from) ||
+			!inParagraph(tr.doc, tr.mapping.map(range.from, -1)) ||
+			after.some((other) => other.id === range.id && sameTerms(other, range)),
+	);
+}
+
 /**
  * Whether the transaction only changes the document the way the restriction allows, for a user who
  * may edit `ranges` of `all` the document has, and those of its headers and notes `allows` names.
@@ -201,6 +247,9 @@ export function transactionAllowed(
 	all: readonly EditableRange[] = ranges,
 	allows: (range: PermissionRange) => boolean = () => false,
 ): boolean {
+	// Undoing what was done before the protection started must not take an exception away.
+	if (restriction !== 'trackedChanges' && isHistoryTransaction(tr) && !keepsRanges(tr, all))
+		return false;
 	return tr.steps.every((step, index) => {
 		if (step instanceof DocAttrStep) {
 			const { attr, value } = step as unknown as { attr: string; value: unknown };
@@ -250,6 +299,8 @@ export function transactionAllowed(
 
 /** What {@link formattingLimited} and {@link refusesFormatting} read from the plugin. */
 interface RestrictionSpec {
+	/** The id of every range the document had or was given: a new one never takes an old one's. */
+	ids: Set<number>;
 	limitsFormatting(): boolean;
 	strip(slice: Slice, state: EditorState, plain?: boolean): Slice;
 	refused?: ((view: EditorView) => void) | undefined;
@@ -296,6 +347,7 @@ export function editRestrictionPlugin(
 	let refusal = false;
 	const spec: PluginSpec<EditableRange[]> & RestrictionSpec = {
 		key: editRestrictionKey,
+		ids: new Set(),
 		limitsFormatting,
 		strip,
 		refused,
@@ -313,7 +365,11 @@ export function editRestrictionPlugin(
 			},
 		}),
 		state: {
-			init: (_config, state) => permissionRanges(state.doc),
+			init: (_config, state) => {
+				const ranges = permissionRanges(state.doc);
+				for (const { id } of ranges) spec.ids.add(Number(id));
+				return ranges;
+			},
 			apply: (tr, ranges) =>
 				tr.getMeta(editRestrictionKey) === 'reset'
 					? permissionRanges(tr.doc)
@@ -328,36 +384,11 @@ export function editRestrictionPlugin(
 			const ranges = editRestrictionKey.getState(state) ?? [];
 			if (!ranges.length) return null;
 			const tr = state.tr;
-			const byParagraph = new Map<number, PermissionRange[]>();
-			const known = new Set<string>();
-			for (const range of ranges) {
-				const size = state.doc.content.size;
-				// A range whose paragraph was deleted has no place in a paragraph now.
-				if (!inParagraph(state.doc, range.from)) continue;
-				known.add(range.id ?? '0');
-				// A split leaves one range over two paragraphs: each says which part it holds.
-				const to = Math.min(range.to, size);
-				state.doc.nodesBetween(Math.min(range.from, to), to, (node, pos) => {
-					if (node.type.name !== 'paragraph') return true;
-					const base = pos + 1;
-					const end = pos + node.nodeSize - 1;
-					if (range.from > end || to < base) return false;
-					byParagraph.set(pos, [
-						...(byParagraph.get(pos) ?? []),
-						{
-							id: range.id ?? '0',
-							...(range.group !== undefined && { group: range.group }),
-							...(range.user !== undefined && { user: range.user }),
-							from: Math.max(range.from, base) - base,
-							to: Math.min(to, end) - base,
-							...((range.fromPrevious || range.from < base) && { fromPrevious: true as const }),
-							...((range.toNext || to > end) && { toNext: true as const }),
-							...(range.startsOutside && range.from >= base && { startsOutside: true as const }),
-						},
-					]);
-					return false;
-				});
-			}
+			const byParagraph = rangesByParagraph(state.doc, ranges);
+			// A range whose paragraph was deleted has no place in a paragraph now.
+			const known = new Set(
+				ranges.flatMap(({ id, from }) => (inParagraph(state.doc, from) ? [id ?? '0'] : [])),
+			);
 			// A paragraph copied from another by a split or a paste has that one's ranges too: the
 			// ones that do not reach it are not its own.
 			state.doc.descendants((node, pos) => {
@@ -384,6 +415,7 @@ export function editRestrictionPlugin(
 				restriction &&
 				tr.docChanged &&
 				!isRemote(tr) &&
+				!separatesDuplicates(tr, state) &&
 				!transactionAllowed(
 					tr,
 					restriction,
@@ -412,7 +444,10 @@ const touches = (range: { from: number; to: number }, from: number, to: number) 
 /** Whom an exception is for. */
 export type ExceptionFor = Pick<PermissionRange, 'group' | 'user'>;
 const EVERYONE: ExceptionFor = { group: 'everyone' };
-const sameTerms = (a: ExceptionFor, b: ExceptionFor) => a.group === b.group && a.user === b.user;
+/** Whether two exceptions are for the same people: letter case does not matter ({@link rangeAllows}). */
+const sameTerms = (a: ExceptionFor, b: ExceptionFor) =>
+	a.group?.toLowerCase() === b.group?.toLowerCase() &&
+	a.user?.toLowerCase() === b.user?.toLowerCase();
 
 /**
  * Marks the selection as an editable region for `who`, everyone by default (Restrict Editing >
@@ -428,23 +463,25 @@ export function setEditableRegion(
 ): ExceptionResult {
 	if (from === to) return { error: 'empty' };
 	const all = editRestrictionKey.getState(state) ?? permissionRanges(state.doc);
-	const used = new Set(all.map((range) => Number(range.id)));
+	const used = specOf(state)?.ids ?? new Set<number>();
+	for (const { id } of all) used.add(Number(id));
 	let last = 0;
 	const newId = () => {
 		while (used.has(++last));
+		used.add(last);
 		return String(last);
 	};
+	const byParagraph = rangesByParagraph(state.doc, all);
 	// The ranges that go on outside a paragraph where the selection changes them.
-	const divided = new Set<string | undefined>();
+	const divided = new Set<string>();
 	state.doc.nodesBetween(from, to, (node, pos) => {
 		if (node.type.name !== 'paragraph') return true;
-		const [start, end] = [Math.max(from, pos + 1), Math.min(to, pos + node.nodeSize - 1)];
-		for (const range of all)
+		const [start, end] = [Math.max(from - pos - 1, 0), Math.min(to - pos - 1, node.content.size)];
+		for (const range of byParagraph.get(pos) ?? [])
 			if (
 				(range.fromPrevious || range.toNext || range.startsOutside) &&
 				sameTerms(range, who) &&
-				touches(range, start, end) &&
-				touches(range, pos + 1, pos + node.nodeSize - 1)
+				touches(range, start, end)
 			)
 				divided.add(range.id);
 		return false;
@@ -455,14 +492,12 @@ export function setEditableRegion(
 		const base = pos + 1;
 		const end = pos + node.nodeSize - 1;
 		const selected = pos + node.nodeSize > from && pos < to;
-		const own = all.filter((range) => range.from >= base && range.to <= end);
+		const own = byParagraph.get(pos) ?? [];
 		if (!selected && !own.some(({ id }) => divided.has(id))) return false;
-		const pieces = own.map(({ from: first, to: until, ...range }): PermissionRange => {
-			const place = { from: first - base, to: until - base };
+		const pieces = own.map((range): PermissionRange => {
+			if (!divided.has(range.id)) return range;
 			const { fromPrevious: _from, toNext: _to, startsOutside: _starts, ...terms } = range;
-			return divided.has(range.id)
-				? { ...terms, ...place, id: newId() }
-				: { ...range, ...place, id: range.id ?? newId() };
+			return { ...terms, id: newId() };
 		});
 		const a = Math.max(from, base) - base;
 		const b = Math.min(to, end) - base;

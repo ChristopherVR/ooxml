@@ -39,6 +39,9 @@ function movedWindow(
 	return { from: were[from]!, to: were[to]! };
 }
 
+/** What says that a marker of a range stands outside the paragraph. */
+const OUTSIDE = ['fromPrevious', 'toNext', 'startsOutside'] as const;
+
 /** The ids of the ranges in `before` that no longer cover, between their markers, what they did. */
 function brokenRanges(before: readonly Paragraph[], after: readonly Paragraph[]): Set<string> {
 	const spans = new Map<string, { from: number; to: number }>();
@@ -51,14 +54,19 @@ function brokenRanges(before: readonly Paragraph[], after: readonly Paragraph[])
 	const broken = new Set<string>();
 	if (!spans.size) return broken;
 	const places = new Map(after.map(({ id }, index) => [id, index]));
-	// One through several paragraphs that is gone from one was divided (Restrict Editing).
+	// One with a marker outside its paragraph that is gone from there was divided or taken away
+	// (Restrict Editing). One that has its id, but is for others or ends elsewhere, is another one.
 	for (const paragraph of before) {
 		const place = places.get(paragraph.id);
-		const now = place === undefined ? undefined : idsOf(after[place]);
-		if (now)
-			for (const range of paragraph.permissions ?? [])
-				if ((range.fromPrevious || range.toNext || range.startsOutside) && !now.has(range.id))
-					broken.add(range.id);
+		if (place === undefined) continue;
+		const now = after[place]!.permissions ?? [];
+		for (const range of paragraph.permissions ?? []) {
+			const same = now.filter(
+				({ id, group, user }) => id === range.id && group === range.group && user === range.user,
+			);
+			if (OUTSIDE.some((flag) => range[flag] && !same.some((other) => other[flag])))
+				broken.add(range.id);
+		}
 	}
 	const left = before.filter(({ id }) => places.has(id)).length;
 	// Where paragraphs were both added and deleted, the writer puts the new ones in the place of the
