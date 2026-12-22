@@ -134,6 +134,53 @@ describe('inserted text boxes', () => {
 		}
 	});
 
+	it('round-trips a solid theme colour and keeps it when Word leaves it to w:color', async () => {
+		const loaded = await loadDocx(await blank());
+		const accent = { kind: 'scheme' as const, value: 'accent2', transforms: [] };
+		const wordArt = { fill: 'ED7D31', fillColor: accent };
+		const image = { ...newBox(['Theme'], false), textBoxContent: { blocks: [], wordArt } };
+		(loaded.model.blocks[0] as Paragraph).runs.push({ text: '', image });
+		const saved = await loaded.save();
+		const xml = await xmlOf(saved);
+		expect(xml).toContain('<w14:schemeClr w14:val="accent2"/>');
+		expect(xml).toMatch(/<w:color w:val="ED7D31" w:themeColor="accent2"\/>/);
+		const read = async (edit: (source: string) => string) => {
+			const zip = await JSZip.loadAsync(saved);
+			zip.file('word/document.xml', edit(xml));
+			const back = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+			const box = (back.model.blocks[0] as Paragraph).runs.find((run) => run.image)!.image!;
+			return { back, box, style: box.textBoxContent?.wordArt };
+		};
+		expect((await read((source) => source)).style).toEqual(wordArt);
+		const plain = await read((source) =>
+			source.replace(/<w14:textFill\b[^>]*>[\s\S]*?<\/w14:textFill>/, ''),
+		);
+		expect(plain.style).toEqual(wordArt);
+		// Another colour is written; the theme colour is not lost by another edit.
+		plain.box.textBoxContent!.wordArt = { ...wordArt, outline: '222222' };
+		const outlined = await xmlOf(await plain.back.save());
+		expect(outlined).toContain('w:themeColor="accent2"');
+		// In another font it is Word's own, and stays as it is.
+		const foreign = await read((source) => source.replaceAll('"Arial"', '"Impact"'));
+		expect(foreign.style).toBeUndefined();
+		expect(await xmlOf(await foreign.back.save())).toContain('w14:val="accent2"');
+	});
+
+	it('draws a solid theme colour in the theme of the document', () => {
+		const darker = [{ name: 'lumMod', value: '75000' }];
+		const wordArt = {
+			fill: 'C55A11',
+			fillColor: { kind: 'scheme' as const, value: 'accent2', transforms: darker },
+		};
+		const { textBoxContent } = simpleTextBoxDrawing(['Art'], false, {
+			textBoxContent: { blocks: [], wordArt },
+		});
+		expect(textBoxContent.blocks[0]).toMatchObject({
+			align: 'center',
+			runs: [{ textFill: { color: { scheme: 'accent2', lumMod: 75000 } } }],
+		});
+	});
+
 	it('recolours WordArt from Word in its own font, size, outline and paragraph', async () => {
 		const loaded = await loadDocx(await blank());
 		const image = {

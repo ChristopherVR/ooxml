@@ -3,6 +3,7 @@ import {
 	WORD_ART_OUTLINE_EMU,
 	WORD_ART_SIZE_PT,
 	wordArtRgb,
+	normalizeWordArtColor,
 	readWordArtFill,
 	readWordArtWarp,
 	wordArtPaintEquals,
@@ -26,7 +27,8 @@ export function wordArtBody(
 	{ text, style }: WordArtText,
 	previous?: ShapeNode['text'],
 ): NonNullable<ShapeNode['text']> {
-	const color = { kind: 'srgb' as const, value: style.fill, transforms: [] };
+	const solid = style.gradient ? undefined : normalizeWordArtColor(style.fillColor);
+	const color = solid ?? { kind: 'srgb' as const, value: style.fill, transforms: [] };
 	const paragraph = previous?.paragraphs[0];
 	const look = paragraph?.runs[0] ?? {
 		sizePt: WORD_ART_SIZE_PT,
@@ -94,7 +96,8 @@ export function readWordArtShape(body: XmlElement | undefined): ShapeNode['wordA
 		a(a(a(props, 'effectLst'), 'outerShdw'), 'srgbClr')?.getAttribute('val'),
 	);
 	const centred = a(paragraph, 'pPr')?.getAttribute('algn') === 'ctr';
-	if (paint?.gradient?.stops && !(centred && isOwnRun(props))) return undefined;
+	if ((paint?.gradient?.stops || paint?.fillColor) && !(centred && isOwnRun(props)))
+		return undefined;
 	const warp = readWordArtWarp(bodyProperties);
 	return paint && (!line || outline)
 		? {
@@ -127,8 +130,9 @@ export function wordArtShapeXml(node: ShapeNode, id: number): string {
 }
 
 /** The fill of a style without its effects. */
-const fillOf = ({ fill, gradient }: WordArtStyle): WordArtStyle => ({
+const fillOf = ({ fill, fillColor, gradient }: WordArtStyle): WordArtStyle => ({
 	fill,
+	...(fillColor && { fillColor }),
 	...(gradient && { gradient }),
 });
 

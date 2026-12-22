@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { createWorkbook, pictureAnchorAt } from 'ooxml-core/xlsx';
+import type { OfficeUiColorGrid } from '../../form/color-grid';
 import { drawingFormatCommands, formatTabContext } from './drawing-format';
 import { createTestContext } from './test-support';
 
@@ -128,7 +129,7 @@ it('applies the Shape Effects glow, soft edge, inner shadow and reflection picks
 	}
 });
 
-it('opens Text Fill on the workbook theme’s colour of a theme gradient', async () => {
+it('sets Text Fill to a theme colour, and leaves the fill alone when none is picked', async () => {
 	const workbook = createWorkbook();
 	// Slot 4 is accent1.
 	const colors = [...(workbook.theme?.colors ?? Array.from({ length: 12 }, () => '000000'))];
@@ -138,28 +139,64 @@ it('opens Text Fill on the workbook theme’s colour of a theme gradient', async
 	try {
 		ctx.commands.registerAll(drawingFormatCommands());
 		const session = ctx.session()!;
-		const stop = (position: number, value: string) => ({
-			position,
-			color: { kind: 'scheme' as const, value, transforms: [] },
+		const scheme = (value: string, transforms: { name: string; value: string }[] = []) => ({
+			kind: 'scheme' as const,
+			value,
+			transforms,
 		});
-		const stops = [stop(0, 'accent1'), stop(100000, 'accent2')];
+		const stops = [
+			{ position: 0, color: scheme('accent1') },
+			{ position: 100000, color: scheme('accent2') },
+		];
+		const gradient = { end: 'ED7D31', angle: 0, stops };
 		const art = session.addWordArt(0, pictureAnchorAt({ row: 0, col: 0 }, 100, 50), {
 			text: 'Sales',
-			style: { fill: '4472C4', gradient: { end: 'ED7D31', angle: 0, stops } },
+			style: { fill: '4472C4', outline: '103D63', gradient },
 		});
 		ctx.selection.set({ drawing: art });
-		const pending = ctx.commands.run('drawing.text-fill');
-		const dialog = await vi.waitFor(() => {
-			const open = ctx.root.querySelector('[data-dialog="drawing-color"]');
-			expect(open).not.toBeNull();
-			return open!;
+		const style = () => {
+			const drawing = session.workbook.sheets[0]?.drawings[art];
+			return drawing?.kind === 'unsupported' ? drawing.shape?.wordArt : undefined;
+		};
+		const open = async () => {
+			const pending = ctx.commands.run('drawing.text-fill');
+			const dialog = await vi.waitFor(() => {
+				const found = ctx.root.querySelector('[data-dialog="drawing-color"]');
+				expect(found).not.toBeNull();
+				return found!;
+			});
+			const grid = dialog.querySelector<OfficeUiColorGrid>('office-ui-color-grid')!;
+			const confirm = async () => {
+				dialog.querySelector<HTMLButtonElement>('button.xve-btn-primary')!.click();
+				await pending;
+			};
+			return { grid, confirm };
+		};
+		const first = await open();
+		// The workbook's own accent, not the Office theme's.
+		expect(first.grid.value).toBe('#808080');
+		await first.confirm();
+		expect(style()).toMatchObject({ gradient });
+
+		const second = await open();
+		second.grid.dispatchEvent(
+			new CustomEvent('office-color-pick', {
+				detail: {
+					color: '#404040',
+					source: 'theme',
+					label: 'Accent 1',
+					theme: { column: 4, variant: { kind: 'darker', percent: 50 } },
+				},
+			}),
+		);
+		await second.confirm();
+		expect(style()).toEqual({
+			fill: '404040',
+			fillColor: scheme('accent1', [{ name: 'lumMod', value: '50000' }]),
+			outline: '103D63',
 		});
-		expect(dialog.querySelector<HTMLInputElement>('input[type="color"]')!.value).toBe('#808080');
-		dialog.querySelector<HTMLButtonElement>('button.xve-btn-primary')!.click();
-		await pending;
-		expect(session.workbook.sheets[0]?.drawings[art]).toMatchObject({
-			shape: { wordArt: { fill: '808080' } },
-		});
+		expect(session.undo()).toBe(true);
+		expect(style()).toMatchObject({ gradient });
 	} finally {
 		ctx.host.remove();
 	}

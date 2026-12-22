@@ -30,6 +30,7 @@ const STRINGS = {
 	position: ['Position (%)', 'Position (%)', 'Position (%)', 'Posición (%)', '位置 (%)'],
 	angle: ['Angle (°)', 'Angle (°)', 'Winkel (°)', 'Ángulo (°)', '角度 (°)'],
 	color: ['Stop color', 'Couleur du point', 'Farbe des Stopps', 'Color del punto', '光圈颜色'],
+	fill: ['Fill color', 'Couleur de remplissage', 'Füllfarbe', 'Color de relleno', '填充颜色'],
 	theme: ['Theme Colors', 'Couleurs du thème', 'Designfarben', 'Colores del tema', '主题颜色'],
 	standard: [
 		'Standard Colors',

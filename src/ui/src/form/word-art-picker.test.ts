@@ -36,6 +36,30 @@ describe('WordArt gradient editor', () => {
 		expect(onChange).toHaveBeenLastCalledWith({ fill: '112233' });
 	});
 
+	it('gives a solid fill a theme colour, which a gradient starts from', () => {
+		const { control, onChange } = editor({ fill: '112233' });
+		const grid = control.element.querySelector<OfficeUiColorGrid>('office-ui-color-grid')!;
+		expect(grid.label).toBe('Fill color');
+		const detail = { color: '#123456', source: 'theme', label: 'Accent 1', theme: { column: 4 } };
+		grid.dispatchEvent(new CustomEvent('office-color-pick', { detail }));
+		const accent = { kind: 'scheme', value: 'accent1', transforms: [] };
+		expect(onChange).toHaveBeenLastCalledWith({ fill: '123456', fillColor: accent });
+		expect(grid.selectedTheme).toEqual({ column: 4 });
+		const toggle = control.element.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+		toggle.click();
+		expect(onChange.mock.lastCall?.[0]).toMatchObject({
+			gradient: { stops: [{ position: 0, color: accent }, { position: 100000 }] },
+		});
+		toggle.click();
+		expect(onChange).toHaveBeenLastCalledWith({ fill: '123456', fillColor: accent });
+		grid.dispatchEvent(
+			new CustomEvent('office-color-pick', {
+				detail: { color: '#ff0000', source: 'standard', label: 'Red' },
+			}),
+		);
+		expect(onChange).toHaveBeenLastCalledWith({ fill: 'FF0000' });
+	});
+
 	it('adds a stop between two others and moves it', () => {
 		const { control, onChange } = editor({
 			fill: '000000',

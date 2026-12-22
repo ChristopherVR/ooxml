@@ -8,6 +8,7 @@ import { drawingMacro, drawingWithMacro } from './drawing-macros';
 import { canReplaceMacro } from './kept-macro';
 import { type EditContext, sheetAt, sheetDrawingAt } from './context';
 import {
+	normalizeWordArtColor,
 	normalizeWordArtGradient,
 	wordArtPaintEquals,
 	wordArtRgb,
@@ -42,9 +43,11 @@ function normalizeWordArt(value: WordArtText): WordArtText {
 	const outline = wordArtRgb(value.style.outline);
 	const shadow = wordArtRgb(value.style.shadow);
 	const gradient = normalizeWordArtGradient(value.style.gradient);
+	const fillColor = gradient ? undefined : normalizeWordArtColor(value.style.fillColor);
 	if (
 		!text ||
 		!fill ||
+		(!gradient && value.style.fillColor !== undefined && !fillColor) ||
 		(value.style.gradient !== undefined && !gradient) ||
 		(value.style.outline !== undefined && !outline) ||
 		(value.style.shadow !== undefined && !shadow)
@@ -55,6 +58,7 @@ function normalizeWordArt(value: WordArtText): WordArtText {
 		text,
 		style: {
 			fill,
+			...(fillColor ? { fillColor } : {}),
 			...(gradient ? { gradient } : {}),
 			...(outline ? { outline } : {}),
 			...(shadow ? { shadow } : {}),

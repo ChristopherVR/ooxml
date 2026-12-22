@@ -5,6 +5,7 @@ import { applyDrawingColorTransformList } from './color-transforms';
 import type { DrawingColorTheme } from './drawing-color';
 import {
 	isPlainWordArtColor,
+	normalizeWordArtColor,
 	normalizeWordArtGradient,
 	wordArtGradientFrom,
 	wordArtSrgb,
@@ -26,7 +27,7 @@ export const wordArtColors =
 	};
 
 /**
- * The style with its gradient's theme colours replaced by what they are in `theme`, for painters
+ * The style with the theme colours of its fill or gradient replaced by what they are in `theme`, for painters
  * that know no theme; the Office theme's for a colour it lacks. Never saved: the document keeps the theme references.
  */
 export function resolveWordArtTheme<T extends GradientPaintSource>(
@@ -34,6 +35,11 @@ export function resolveWordArtTheme<T extends GradientPaintSource>(
 	theme: DrawingColorTheme | undefined,
 ): T {
 	const gradient = normalizeWordArtGradient(style.gradient);
+	const solid = !gradient && normalizeWordArtColor(style.fillColor);
+	if (solid) {
+		const { fillColor: _reference, ...rest } = style;
+		return { ...rest, fill: wordArtColors(theme)(solid) } as T;
+	}
 	if (!gradient?.stops || gradient.stops.every(({ color }) => isPlainWordArtColor(color)))
 		return style;
 	const rgb = wordArtColors(theme);

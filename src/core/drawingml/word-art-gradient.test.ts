@@ -72,6 +72,17 @@ describe('WordArt gradients', () => {
 		expect(resolveWordArtTheme(plain, undefined)).toBe(plain);
 	});
 
+	it('resolves a solid theme colour, and refuses one it could not save', () => {
+		const fillColor = { kind: 'scheme' as const, value: 'accent2', transforms: [] };
+		const style = { fill: 'ED7D31', fillColor };
+		expect(resolveWordArtTheme(style, { scheme: () => '#808080' })).toEqual({ fill: '808080' });
+		const hostile = { ...fillColor, value: 'accent2"/><script' };
+		expect(resolveWordArtTheme({ ...style, fillColor: hostile }, undefined).fill).toBe('ED7D31');
+		// Two readers may take the stand-in from different themes.
+		expect(wordArtPaintEquals(style, { ...style, fill: '000000' })).toBe(true);
+		expect(wordArtPaintEquals(style, { fill: 'ED7D31' })).toBe(false);
+	});
+
 	it('takes the Office colour of a name the theme lacks', () => {
 		const style = wordArtGradientFrom([accent, stops[2]!], 0, wordArtColors())!;
 		expect(style.fill).toBe('C55A11');

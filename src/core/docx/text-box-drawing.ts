@@ -4,7 +4,13 @@
 import type { DrawingFill } from '../drawingml/index';
 import type { InlineImage, Paragraph, TextRun } from './model';
 import type { ShapeSpec } from './shape-model';
-import { WORD_ART_FONT, WORD_ART_SIZE_PT, type WordArtStyle } from '../drawingml/word-art';
+import {
+	normalizeWordArtColor,
+	WORD_ART_FONT,
+	WORD_ART_SIZE_PT,
+	type WordArtStyle,
+} from '../drawingml/word-art';
+import type { TextEffectColor } from './text-effects';
 
 const solid = (value: string): DrawingFill => ({
 	kind: 'solid',
@@ -31,7 +37,20 @@ function wordArtRun(text: string, style: WordArtStyle, previous: Partial<TextRun
 	const { colorTheme: _theme, textFill: _fill, textReflection: _reflection, ...run } = previous;
 	for (const key of ['textOutline', 'textShadow', 'textGlow'] as const)
 		if (run[key]?.color?.srgb) delete run[key];
-	return { ...run, text, color: `#${style.fill}` };
+	const solid = !style.gradient && normalizeWordArtColor(style.fillColor);
+	return {
+		...run,
+		text,
+		color: `#${style.fill}`,
+		...(solid && {
+			textFill: {
+				color: {
+					[solid.kind === 'scheme' ? 'scheme' : 'srgb']: solid.value,
+					...Object.fromEntries(solid.transforms.map(({ name, value }) => [name, Number(value)])),
+				} as TextEffectColor,
+			},
+		}),
+	};
 }
 
 /**

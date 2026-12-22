@@ -9,6 +9,7 @@ export {
 	wordArtGradientFrom,
 	wordArtGradientPaint,
 	wordArtGradientStops,
+	wordArtSolidFill,
 	wordArtSrgb,
 	type GradientPaintSource,
 	type WordArtGradientPaint,

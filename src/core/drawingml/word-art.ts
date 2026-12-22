@@ -1,9 +1,15 @@
 import { NS, first, type XmlElement } from '../xml/index';
 import { parseDrawingTextWarp } from './read-text-body';
 import type { DrawingTextWarp } from './text-model';
-import { wordArtAttribute, wordArtRgb, type WordArtGradient } from './word-art-gradient';
+import {
+	normalizeWordArtColor,
+	wordArtAttribute,
+	wordArtRgb,
+	type GradientPaintSource,
+} from './word-art-gradient';
 
 export {
+	normalizeWordArtColor,
 	normalizeWordArtGradient,
 	readWordArtFill,
 	wordArtRgb,
@@ -35,10 +41,11 @@ export interface WordArtReflection {
 	scaleY?: number;
 }
 
-/** Text effects shared by editable WordArt in Word and Excel. Colors are OOXML sRGB. */
-export interface WordArtStyle {
-	fill: string;
-	gradient?: WordArtGradient;
+/**
+ * Text effects shared by editable WordArt in Word and Excel. Colors are OOXML sRGB, except those of
+ * the fill (`fillColor`) and of a gradient's stops, which can be theme colors.
+ */
+export interface WordArtStyle extends GradientPaintSource {
 	outline?: string;
 	shadow?: string;
 	glow?: WordArtGlow;
@@ -57,8 +64,13 @@ export const WORD_ART_OUTLINE_EMU = 12700;
 export const WORD_ART_SHADOW = { blurRad: 25400, dist: 38100, dir: 2700000, opacity: 55000 };
 
 export function wordArtPaintEquals(a: WordArtStyle, b: WordArtStyle): boolean {
-	const paint = ({ fill, outline, shadow, gradient: g, glow, reflection }: WordArtStyle) =>
-		JSON.stringify([fill, outline, shadow, g?.end, g?.angle, g?.stops, glow, reflection]);
+	const paint = (style: WordArtStyle) => {
+		const { fill, outline, shadow, gradient: g, glow, reflection } = style;
+		const solid = !g && normalizeWordArtColor(style.fillColor);
+		// The fill of a theme colour is a stand-in, which each reader may take from another theme.
+		const colors = [solid || fill, outline, shadow, g?.end, g?.angle, g?.stops];
+		return JSON.stringify([...colors, glow, reflection]);
+	};
 	return paint(a) === paint(b);
 }
 

@@ -106,6 +106,7 @@ export {
 	WORD_ART_OUTLINE_EMU,
 	WORD_ART_SHADOW,
 	WORD_ART_SIZE_PT,
+	normalizeWordArtColor,
 	normalizeWordArtGradient,
 	readWordArtFill,
 	readWordArtGlow,

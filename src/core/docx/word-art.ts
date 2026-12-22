@@ -2,6 +2,7 @@ import {
 	WORD_ART_FONT,
 	WORD_ART_SIZE_PT,
 	wordArtRgb,
+	normalizeWordArtColor,
 	readWordArtFill,
 	readWordArtGlow,
 	readWordArtReflection,
@@ -74,13 +75,32 @@ function isOwnWordArt(box: XmlElement): boolean {
 			word('sz', 'val') === String(WORD_ART_SIZE_PT * 2) &&
 			bold !== undefined &&
 			!/^(?:0|false|off)$/.test(word('b', 'val') ?? '') &&
-			effect('textFill') !== undefined &&
+			(effect('textFill') !== undefined || word('color', 'themeColor') !== undefined) &&
 			isOwnWordArtOutline(effect('textOutline'), WORD_2010) &&
 			isOwnWordArtShadow(effect('shadow'), WORD_2010) &&
 			isOwnWordArtGlow(effect('glow'), WORD_2010)
 		);
 	});
 }
+
+/** The names WordprocessingML and DrawingML have for the same theme colours. */
+const THEME_NAMES = [
+	['background', 'bg'],
+	['text', 'tx'],
+	['dark', 'dk'],
+	['light', 'lt'],
+	['hyperlink', 'hlink'],
+	['followedHyperlink', 'folHlink'],
+	['accent', 'accent'],
+] as const;
+const rename = (name: string, from: 0 | 1): string => {
+	const [, base = '', digit = ''] = /^([a-z]+)([1-6]?)$/i.exec(name) ?? [];
+	const names = THEME_NAMES.find((pair) => pair[from] === base);
+	return names ? names[from ? 0 : 1] + digit : '';
+};
+const schemeName = (token: string): string => rename(token, 0);
+/** A DrawingML theme colour name as a `w:themeColor` value. */
+export const wordThemeColorName = (scheme: string): string => rename(scheme, 1);
 
 export function readWordArtStyle(box: XmlElement | undefined): WordArtStyle | undefined {
 	if (!box) return undefined;
@@ -104,10 +124,23 @@ export function readWordArtStyle(box: XmlElement | undefined): WordArtStyle | un
 		wordArtRgb(node?.getAttributeNS(WORD_MAIN, 'val'));
 	const plain = plainRgb(colors[0]);
 	const rgbOf = wordArtColors();
+	/** The theme colour of a run whose fill Word left to `w:color`; one with a tint has no name here. */
+	const themed = (node: XmlElement | undefined) => {
+		const attribute = (name: string) => node?.getAttributeNS(WORD_MAIN, name) || undefined;
+		const value = attribute('themeColor');
+		return value && !attribute('themeTint') && !attribute('themeShade')
+			? normalizeWordArtColor({ kind: 'scheme', value: schemeName(value), transforms: [] })
+			: undefined;
+	};
+	const named = fills.length ? undefined : themed(colors[0]);
+	const reference =
+		named && colors.every((node) => themed(node)?.value === named.value) && isOwnWordArt(box)
+			? named
+			: undefined;
 	const paint = fills.length
 		? readWordArtFill(fills[0], WORD_2010, rgbOf)
 		: plain
-			? { fill: plain }
+			? { fill: plain, ...(reference && { fillColor: reference }) }
 			: undefined;
 	const outline = rgb(outlines[0]);
 	const shadow = rgb(shadows[0]);
@@ -132,7 +165,8 @@ export function readWordArtStyle(box: XmlElement | undefined): WordArtStyle | un
 	) {
 		return undefined;
 	}
-	if (paint.gradient?.stops && !isOwnWordArt(box)) return undefined;
+	if ((paint.gradient?.stops || (fills.length && paint.fillColor)) && !isOwnWordArt(box))
+		return undefined;
 	const warp = readWordArtWarp(bodies[0]);
 	return {
 		...paint,

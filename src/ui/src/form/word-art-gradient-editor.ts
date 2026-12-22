@@ -1,9 +1,4 @@
 import {
-	OFFICE_STANDARD_COLORS,
-	themePaletteVariantLuminance,
-	type ThemePaletteVariant,
-} from 'ooxml-core/color';
-import {
 	removeGradientStop,
 	type DrawingColor,
 	type DrawingColorTheme,
@@ -12,16 +7,16 @@ import {
 } from 'ooxml-core/drawingml';
 import {
 	mixHex,
-	wordArtColors,
 	wordArtGradientFrom,
 	wordArtGradientStops,
+	wordArtSolidFill,
 	wordArtSrgb,
 } from 'ooxml-core/drawingml/word-art-edit';
-import { defineColorGrid, type OfficeColorPickEvent, type OfficeUiColorGrid } from '../controls';
 import { createGradientStopTrack } from './gradient-stop-track';
+import { createWordArtColorGrid } from './word-art-color-grid';
 import { wordArtEditText, type WordArtEditString } from './word-art-edit-strings';
 
-type Paint = Pick<WordArtStyle, 'fill' | 'gradient'>;
+type Paint = Pick<WordArtStyle, 'fill' | 'fillColor' | 'gradient'>;
 
 export interface WordArtGradientEditorOptions {
 	locale: string;
@@ -33,49 +28,19 @@ export interface WordArtGradientEditorOptions {
 /** Office's gradient editor stops at ten; a file with more keeps them until one is added. */
 const MAX_STOPS = 10;
 const DEFAULT_ANGLE = 5400000;
-/** The grid's ten columns as DrawingML scheme names. */
-const COLUMNS = [
-	'bg1',
-	'tx1',
-	'bg2',
-	'tx2',
-	'accent1',
-	'accent2',
-	'accent3',
-	'accent4',
-	'accent5',
-	'accent6',
-] as const;
-const STANDARD: readonly WordArtEditString[] = [
-	'darkRed',
-	'red',
-	'orange',
-	'yellow',
-	'lightGreen',
-	'green',
-	'lightBlue',
-	'blue',
-	'darkBlue',
-	'purple',
-];
-
-function themeColor(column: number, variant: ThemePaletteVariant | undefined): DrawingColor {
-	const transforms: DrawingColor['transforms'] = [];
-	if (variant) {
-		const { lumMod, lumOff } = themePaletteVariantLuminance(variant);
-		transforms.push({ name: 'lumMod', value: String(Math.round(lumMod * 100000)) });
-		if (lumOff !== undefined)
-			transforms.push({ name: 'lumOff', value: String(Math.round(lumOff * 100000)) });
-	}
-	return { kind: 'scheme', value: COLUMNS[column] ?? 'tx1', transforms };
-}
-
-/** The stops, angle and colours of a WordArt gradient, for the WordArt dialog of Word and Excel. */
+/**
+ * The colour of a WordArt fill, or the stops, angle and colours of its gradient, for the WordArt
+ * dialog of Word and Excel.
+ */
 export function createWordArtGradientEditor(doc: Document, options: WordArtGradientEditorOptions) {
 	const t = (key: WordArtEditString, values?: Record<string, string | number>) =>
 		wordArtEditText(options.locale, key, values);
-	const rgb = wordArtColors(options.theme);
-	const hexOf = (color: DrawingColor) => `#${rgb(color).toLowerCase()}`;
+	const grid = createWordArtColorGrid(doc, {
+		locale: options.locale,
+		theme: options.theme,
+		onPick: (color) => recolor(color),
+	});
+	const { rgb, hexOf } = grid;
 	let stops: WordArtGradientStop[] = [];
 	let angle = DEFAULT_ANGLE;
 	let selected = 0;
@@ -115,34 +80,16 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 	};
 	const add = button('add');
 	const remove = button('remove');
-	defineColorGrid(doc.defaultView?.customElements);
-	const grid = doc.createElement('office-ui-color-grid') as OfficeUiColorGrid;
-	grid.label = t('color');
-	grid.themeColors = COLUMNS.map((name) => hexOf({ kind: 'scheme', value: name, transforms: [] }));
-	grid.themeNames = COLUMNS.map((name, index) =>
-		name.startsWith('accent')
-			? t('accent', { n: index - 3 })
-			: t(name.startsWith('bg') ? 'background' : 'text', { n: name.slice(2) }),
-	);
-	grid.variantLabel = (column, variant) => t(variant.kind, { c: column, p: variant.percent });
-	grid.standardColors = OFFICE_STANDARD_COLORS.map((swatch, index) => ({
-		...swatch,
-		label: STANDARD[index] ? t(STANDARD[index]) : swatch.label,
-	}));
-	grid.themeHeading = t('theme');
-	grid.standardHeading = t('standard');
-	grid.moreLabel = t('more');
-	const custom = doc.createElement('input');
-	custom.type = 'color';
-	custom.hidden = true;
-	custom.setAttribute('aria-label', t('color'));
-	panel.append(track.element, row, grid, custom);
-	element.append(toggleLabel, panel);
+	panel.append(track.element, row);
+	element.append(toggleLabel, panel, grid.element);
 
 	const render = () => {
 		const active = toggle.checked && stops.length > 1;
 		panel.hidden = !active;
-		if (!active) return;
+		if (!active) {
+			grid.update(stops[0]?.color ?? wordArtSrgb('000000'), 'fill');
+			return;
+		}
 		selected = Math.max(0, Math.min(stops.length - 1, selected));
 		const current = stops[selected]!;
 		track.update({
@@ -166,16 +113,14 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 		turn.value = String(Math.round(angle / 600) / 100);
 		add.disabled = stops.length >= MAX_STOPS;
 		remove.disabled = stops.length <= 2;
-		const theme =
-			current.color.kind === 'scheme'
-				? COLUMNS.indexOf(current.color.value as (typeof COLUMNS)[number])
-				: -1;
-		grid.selectedTheme = theme >= 0 && !current.color.transforms.length ? { column: theme } : null;
-		grid.value = hexOf(current.color);
+		grid.update(current.color, 'color');
 	};
 	const changed = () => {
 		render();
-		const paint = wordArtGradientFrom(stops, angle, rgb);
+		const [first] = stops;
+		const paint = toggle.checked
+			? wordArtGradientFrom(stops, angle, rgb)
+			: first && wordArtSolidFill(first.color, rgb);
 		if (paint) options.onChange(paint);
 	};
 	/** Puts `stop` in place of the selected one, keeping it selected when the order changes. */
@@ -203,10 +148,9 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 
 	toggle.addEventListener('change', () => {
 		if (!toggle.checked) {
-			const fill = rgb(stops[0]?.color ?? wordArtSrgb('26374A'));
-			stops = [{ position: 0, color: wordArtSrgb(fill) }];
-			render();
-			options.onChange({ fill });
+			stops = [{ position: 0, color: stops[0]?.color ?? wordArtSrgb('26374A') }];
+			selected = 0;
+			changed();
 			return;
 		}
 		const from = stops[0]?.color ?? wordArtSrgb('26374A');
@@ -248,19 +192,6 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 		changed();
 		if (remove.disabled) position.focus();
 	});
-	grid.addEventListener('office-color-pick', (event) => {
-		const { color, theme } = (event as OfficeColorPickEvent).detail;
-		if (theme) recolor(themeColor(theme.column, theme.variant));
-		else if (/^#[0-9a-f]{6}$/i.test(color)) recolor(wordArtSrgb(color.slice(1).toUpperCase()));
-	});
-	grid.addEventListener('office-color-more', () => {
-		custom.value = hexOf(stops[selected]?.color ?? wordArtSrgb('000000'));
-		custom.click();
-	});
-	custom.addEventListener('change', () =>
-		recolor(wordArtSrgb(custom.value.slice(1).toUpperCase())),
-	);
-
 	return {
 		element,
 		/** Shows a style's fill, such as a gallery style just chosen. */

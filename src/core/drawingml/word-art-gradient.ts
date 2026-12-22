@@ -59,7 +59,8 @@ export const isPlainWordArtColor = ({ kind, transforms }: DrawingColor): boolean
 const within = (value: number | undefined, max: number): boolean =>
 	Number.isInteger(value) && value! >= 0 && value! <= max;
 
-function normalizeColor(color: DrawingColor | undefined): DrawingColor | undefined {
+/** A colour a WordArt fill or gradient can hold and save, or `undefined`. */
+export function normalizeWordArtColor(color: DrawingColor | undefined): DrawingColor | undefined {
 	const { kind, value = '', transforms } = color ?? {};
 	const known = kind === 'srgb' ? wordArtRgb(value) : SCHEME.test(value) && value;
 	return (kind === 'srgb' || kind === 'scheme') &&
@@ -77,7 +78,7 @@ function normalizeStops(
 	if (!Array.isArray(stops) || stops.length < 2 || stops.length > MAX_WORD_ART_GRADIENT_STOPS)
 		return undefined;
 	const result = stops.flatMap((stop) => {
-		const color = normalizeColor(stop?.color);
+		const color = normalizeWordArtColor(stop?.color);
 		return color && within(stop.position, 100000) ? [{ position: stop.position, color }] : [];
 	});
 	return result.length === stops.length ? sortGradientStops(result) : undefined;
@@ -96,6 +97,15 @@ export function normalizeWordArtGradient(
 	const stops = normalizeStops(gradient.stops);
 	return stops && { end, angle, stops };
 }
+
+/** The fill of one colour, which is kept as `fillColor` when `fill` cannot say it all. */
+export const wordArtSolidFill = (
+	color: DrawingColor,
+	rgb = plainWordArtColor,
+): Omit<GradientPaintSource, 'gradient'> => ({
+	fill: rgb(color),
+	...(!isPlainWordArtColor(color) && { fillColor: color }),
+});
 
 /** The fill and gradient of a stop list, in the short form when that says the same. */
 export function wordArtGradientFrom(
@@ -126,24 +136,24 @@ function readColor(parent: XmlElement | undefined, namespace: string): DrawingCo
 	const nodes = parent ? elements(parent) : [];
 	const node = nodes[0];
 	if (nodes.length !== 1 || node?.namespaceURI !== namespace) return undefined;
-	return normalizeColor(parseDrawingColor(node, wordArtAttribute(namespace)));
+	return normalizeWordArtColor(parseDrawingColor(node, wordArtAttribute(namespace)));
 }
 
 /**
- * Reads solid sRGB and linear gradient text fills in DrawingML or Word 2010. A gradient with a
- * colour or opacity this editor cannot write back, or along a path, gives `undefined`, so the
- * caller keeps the source markup. `rgb` gives the fill and end of a gradient of theme colours.
+ * Reads solid and linear gradient text fills in DrawingML or Word 2010. A colour or opacity this
+ * editor cannot write back, or a gradient along a path, gives `undefined`, so the caller keeps the
+ * source markup. `rgb` gives the fill and end of theme colours.
  */
 export function readWordArtFill(
 	parent: XmlElement | undefined,
 	namespace: string,
 	rgb?: WordArtColors,
-): { fill: string; gradient?: WordArtGradient } | undefined {
+): GradientPaintSource | undefined {
 	const attr = wordArtAttribute(namespace);
 	const node = first(parent, 'gradFill', namespace);
 	if (!node) {
 		const color = readColor(first(parent, 'solidFill', namespace), namespace);
-		return color && isPlainWordArtColor(color) ? { fill: color.value } : undefined;
+		return color && wordArtSolidFill(color, rgb);
 	}
 	const list = first(node, 'gsLst', namespace);
 	const stops = (list ? elements(list) : []).map((item) => ({
@@ -164,7 +174,10 @@ export interface WordArtGradientPaint {
 }
 
 export interface GradientPaintSource {
+	/** `RRGGBB`; of a theme colour, what it was in the theme at hand, for callers that know none. */
 	fill: string;
+	/** The solid fill when it is more than `fill`: a theme colour, with its changes. */
+	fillColor?: DrawingColor;
 	gradient?: WordArtGradient;
 }
 
@@ -176,6 +189,8 @@ export function wordArtGradientStops(style: GradientPaintSource): {
 	const gradient = normalizeWordArtGradient(style.gradient);
 	const stop = (position: number, rgb: string) => ({ position, color: wordArtSrgb(rgb) });
 	const from = stop(0, wordArtRgb(style.fill) ?? '26374A');
+	const solid = !gradient && normalizeWordArtColor(style.fillColor);
+	if (solid) return { stops: [{ position: 0, color: solid }] };
 	return gradient
 		? { angle: gradient.angle, stops: gradient.stops ?? [from, stop(100000, gradient.end)] }
 		: { stops: [from] };

@@ -2,6 +2,7 @@ import {
 	WORD_ART_FONT,
 	WORD_ART_OUTLINE_EMU,
 	WORD_ART_SIZE_PT,
+	normalizeWordArtColor,
 	wordArtRgb,
 	type WordArtStyle,
 } from '../drawingml/word-art';
@@ -12,7 +13,7 @@ import {
 	wordArtShadowElement,
 } from '../drawingml/word-art-write';
 import { elements, first } from '../xml/index';
-import { WORD_2010 } from './word-art';
+import { WORD_2010, wordThemeColorName } from './word-art';
 import { makeNS, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 /** The run properties WordArt is written with; `readWordArtStyle` reads them back. */
@@ -35,7 +36,12 @@ export function wordArtRunProperties(doc: XmlDocument, style: WordArtStyle): Xml
 	wordProp('rFonts', { ascii: WORD_ART_FONT, hAnsi: WORD_ART_FONT });
 	wordProp('b');
 	const fill = wordArtRgb(style.fill) ?? '26374A';
-	wordProp('color', { val: fill });
+	const reference = style.gradient ? undefined : normalizeWordArtColor(style.fillColor);
+	const token =
+		reference?.kind === 'scheme' &&
+		!reference.transforms.length &&
+		wordThemeColorName(reference.value);
+	wordProp('color', { val: fill, ...(token && { themeColor: token }) });
 	wordProp('sz', { val: String(WORD_ART_SIZE_PT * 2) });
 	const stroke = wordArtRgb(style.outline);
 	const shadow = wordArtRgb(style.shadow);
@@ -61,7 +67,7 @@ const PARTS: readonly (readonly [name: string, ...keys: (keyof WordArtStyle)[]])
 	['shadow', 'shadow'],
 	['reflection', 'reflection'],
 	['textOutline', 'outline'],
-	['textFill', 'fill', 'gradient'],
+	['textFill', 'fill', 'fillColor', 'gradient'],
 ];
 
 /**

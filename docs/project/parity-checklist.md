@@ -3793,13 +3793,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       survive native DOCX and XLSX saves. The editors preview the gradient and text path.
 - [ ] **P2** Word and Excel WordArt: the WordArt dialog edits a linear gradient of up to ten stops
       (position, angle, plain and theme colours with their lighter and darker variants, saved as
-      `schemeClr`), and a transform has draggable adjustment handles in the dialog, on the selected
+      `schemeClr`), a solid fill takes a theme colour in the dialog and in Excel's Text Fill, and a
+      recolour changes only the colour, so the font, size and outline of WordArt from Office stay;
+      a transform has draggable adjustment handles in the dialog, on the selected
       object in Word's Draft and Print Layout and on the sheet, also worked with the arrow keys.
       The transforms with two curves bend the letters themselves on screen, with the glyph envelope
       PowerPoint uses (`src/ui/src/text-warp`, loaded with the first such WordArt; gradients then
       run across the whole text). Written and type-checked on 2026-12-22, not yet run (tick after
       the final test pass). Still open: 3-D effects; gradients along a path or with transparency,
-      a solid theme-coloured fill, and a multi-stop or theme gradient in another font, size or alignment, or with
+      an outline or shadow in a theme colour (kept, not shown in the dialog), and a multi-stop gradient or theme-coloured fill in another font, size or alignment, or with
       other effects than this editor writes, so most WordArt made in Word or Excel (such text keeps
       its markup and is not offered for editing as WordArt); handle places are ours, not measured in Office, and the
       arch-pour start angle and turned objects have none; the object itself redraws on release, not

@@ -5,7 +5,7 @@ import { simpleTextBoxDrawing } from 'ooxml-core/docx';
 import { trackChangesPluginKey } from 'ooxml-core/docx/ui';
 import { schema } from './schema';
 import type { WordArtStyle } from 'ooxml-core/drawingml';
-import { normalizeWordArtGradient, wordArtRgb } from 'ooxml-core/drawingml';
+import { normalizeWordArtColor, normalizeWordArtGradient, wordArtRgb } from 'ooxml-core/drawingml';
 
 export interface TextBoxSettings {
 	lines: string[];
@@ -39,6 +39,7 @@ export function selectedTextBox(
 	const outline = wordArtRgb(style?.outline);
 	const shadow = wordArtRgb(style?.shadow);
 	const gradient = normalizeWordArtGradient(style?.gradient);
+	const fillColor = gradient ? undefined : normalizeWordArtColor(style?.fillColor);
 	return {
 		pos: selection.from,
 		settings: {
@@ -50,6 +51,7 @@ export function selectedTextBox(
 				? {
 						wordArt: {
 							fill,
+							...(fillColor ? { fillColor } : {}),
 							...(gradient ? { gradient } : {}),
 							...(outline ? { outline } : {}),
 							...(shadow ? { shadow } : {}),

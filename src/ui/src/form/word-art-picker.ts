@@ -39,7 +39,7 @@ export function pickWordArt(
 	host: HTMLElement | ShadowRoot,
 	labels: WordArtLabels,
 	initial?: WordArtText,
-	/** The document's theme, for theme colours in gradients. */
+	/** The document's theme, for theme colours. */
 	theme?: DrawingColorTheme,
 ): Promise<WordArtText | undefined> {
 	const doc = host.ownerDocument;
@@ -92,7 +92,7 @@ export function pickWordArt(
 	return new Promise((resolve) => {
 		const variants = [...WORD_ART_STYLES];
 		let warp: DrawingTextWarp | undefined = initial?.style.warp;
-		let edited: Pick<WordArtStyle, 'fill' | 'gradient'> | undefined;
+		let edited: Pick<WordArtStyle, 'fill' | 'fillColor' | 'gradient'> | undefined;
 		const gradient = createWordArtGradientEditor(doc, {
 			locale: labels.locale,
 			theme,
@@ -123,7 +123,7 @@ export function pickWordArt(
 			const chosen = variants[selected];
 			if (!chosen || !text) return undefined;
 			const { warp: _previousWarp, ...rest } = chosen;
-			const { fill: _fill, gradient: _gradient, ...effects } = rest;
+			const { fill: _fill, fillColor: _color, gradient: _gradient, ...effects } = rest;
 			const paint = edited ? { ...effects, ...edited } : rest;
 			const preset = transform.value;
 			if (preset === 'textNoShape') return { text, style: paint };
@@ -184,8 +184,9 @@ export function pickWordArt(
 			button.type = 'button';
 			button.setAttribute('aria-label', labels.style(index + 1));
 			button.textContent = 'Aa';
-			button.style.color = `#${variant.fill}`;
-			const shown = wordArtGradientPaint(resolveWordArtTheme(variant, theme));
+			const themed = resolveWordArtTheme(variant, theme);
+			button.style.color = `#${themed.fill}`;
+			const shown = wordArtGradientPaint(themed);
 			if (shown) {
 				button.style.backgroundImage = `linear-gradient(${shown.angle / 60000 + 90}deg, ${shown.stops.map((stop) => `#${stop.color} ${stop.offset * 100}%`).join(', ')})`;
 				button.style.backgroundClip = 'text';

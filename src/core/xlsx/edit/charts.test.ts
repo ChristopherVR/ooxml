@@ -74,6 +74,41 @@ describe('charts and pictures', () => {
 		);
 	});
 
+	it('round-trips a solid theme colour in WordArt', async () => {
+		const workbook = createWorkbook();
+		const darker = [{ name: 'lumMod', value: '75000' }];
+		const fillColor = { kind: 'scheme' as const, value: 'accent2', transforms: darker };
+		createEditSession(workbook).addWordArt(
+			0,
+			{ from: anchor.from, ext: { cx: 2100000, cy: 600000 } },
+			{ text: 'Sales', style: { fill: 'C55A11', fillColor } },
+		);
+		const saved = await saveXlsx(workbook);
+		const name = 'xl/drawings/drawing1.xml';
+		const source = (await partText(saved, name))!;
+		expect(source).toContain('<a:schemeClr val="accent2"><a:lumMod val="75000"/></a:schemeClr>');
+		const loaded = await loadXlsx(saved);
+		const styleOf = (workbookRead: typeof loaded) => {
+			const [drawing] = workbookRead.sheets[0]!.drawings;
+			return drawing?.kind === 'unsupported' ? drawing.shape?.wordArt : undefined;
+		};
+		expect(styleOf(loaded)?.fillColor).toEqual(fillColor);
+		// An outline leaves the theme colour as it is; a plain colour replaces it.
+		const session = createEditSession(loaded);
+		session.editWordArt(0, 0, {
+			text: 'Sales',
+			style: { ...styleOf(loaded)!, outline: '222222' },
+		});
+		expect(await partText(await saveXlsx(loaded), name)).toContain('val="accent2"');
+		session.editWordArt(0, 0, { text: 'Sales', style: { fill: 'C00000' } });
+		expect(await partText(await saveXlsx(loaded), name)).not.toContain('schemeClr');
+		// In another font it is Excel's own, and stays as it is.
+		const zip = await JSZip.loadAsync(saved);
+		zip.file(name, source.replace('typeface="Arial"', 'typeface="Impact"'));
+		const foreign = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
+		expect(styleOf(foreign)).toBeUndefined();
+	});
+
 	it('recolours WordArt from Excel in its own font, size, outline width and shadow', async () => {
 		const workbook = createWorkbook();
 		createEditSession(workbook).addWordArt(

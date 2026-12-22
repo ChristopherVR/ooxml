@@ -4,13 +4,7 @@ import {
 	WORD_ART_STYLES,
 	wordArtRgb,
 } from 'ooxml-core/drawingml';
-import { resolveWordArtTheme } from 'ooxml-core/drawingml/word-art-edit';
-import {
-	anchorToPixelBox,
-	createGridMetrics,
-	drawingSchemeColors,
-	shapeColor,
-} from 'ooxml-core/xlsx';
+import { anchorToPixelBox, createGridMetrics, shapeColor } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { checkbox, field, numberInput, textArea } from '../dialogs/fields';
 import { showDialog } from '../dialogs/frame';
@@ -158,18 +152,18 @@ export async function runDrawingFormat(
 				if (arg === true) style.shadow = '404040';
 				else if (arg === false) delete style.shadow;
 				else return;
+			} else if (id === 'drawing.text-fill') {
+				const { pickWordArtFill } = await import('./word-art-fill');
+				if (!live()) return;
+				const fill = await pickWordArtFill(ctx, label, previous, workbook.theme);
+				if (!fill) return;
+				const { fill: _fill, fillColor: _color, gradient: _gradient, ...effects } = previous;
+				style = { ...effects, ...fill };
 			} else {
-				const isFill = id === 'drawing.text-fill';
-				// A theme gradient's own `fill` is the Office theme's colour, not this workbook's.
-				const scheme = drawingSchemeColors(workbook.theme);
-				const shown = resolveWordArtTheme(previous, { scheme: (name) => scheme[name] });
-				const color = await paint(ctx, label, isFill ? shown.fill : shown.outline, !isFill);
+				const color = await paint(ctx, label, previous.outline, true);
 				if (color === undefined) return;
 				const rgb = wordArtRgb(color);
-				if (isFill && rgb) {
-					style.fill = rgb;
-					delete style.gradient;
-				} else if (rgb) style.outline = rgb;
+				if (rgb) style.outline = rgb;
 				else delete style.outline;
 			}
 			if (live()) session.editWordArt(sheet, index, { text: text.text, style });
