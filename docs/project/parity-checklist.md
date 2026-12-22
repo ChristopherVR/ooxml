@@ -924,9 +924,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       one item, items on rows and columns, with subtotals, over a hidden item, chained, product,
       division by zero, off the axes) load equal to Excel's cached cells and refresh to the same
       parts; refreshed and edited saves reopen in Excel 16 without repair, and Excel's own refresh
-      shows the same cells. Open: calculated items with non-sum value fields, groups, calculated
-      fields, report filters or label and value filters, on several fields at once, or with
-      cell-specific formulas stay read-only and preserved.
+      shows the same cells. See the open item below for combinations.
 - [x] **P1** PivotTables with date fields on the axes or Date Filters were read-only. Closed: date
       fields on the rows, columns and values (date cache items, the source column's date format on
       the field and the item cells), Date Filters on a date field on the rows or columns or on the
@@ -948,16 +946,22 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       reopen in Excel 16 without repair. See the open item below.
 - [ ] **P1** PivotTables that stay read-only and preserved (`pivot/admission.ts`,
       `pivot/read.ts`): sources outside the workbook (external connections, OLAP and the Data
-      Model); calculated items with non-sum value fields, groups, calculated fields, report
-      filters or label and value filters, on several fields at once, or with cell-specific
-      formulas; a timeline and a Date Filter on the same field; label filters on date group fields
+      Model); a calculated item on a grouped field (Microsoft documents that the field has to be
+      ungrouped first), a date field or the report filter field itself; a timeline and a Date Filter on the same field; label filters on date group fields
       (Excel refuses them through `PivotFilters.Add2`, so they are unmeasured); and a change to
       calculated fields or groups that would split a cache whose reports on both sides have
       slicers. Already editable, with a save and reload in this library but no workbook of Excel's
       to compare: a date field as the report filter, a timeline beside a Date Filter on another
       field, one timeline on several PivotTables (`pivot/date-report-filter.test.ts`) and a
-      calculated field over a number-grouped field (`pivot/group-calc.test.ts`). Copying a sheet keeps a slicer
-      connected to several PivotTables on the original reports. Reports whose ranges overlap stay
+      calculated field over a number-grouped field (`pivot/group-calc.test.ts`). The same holds for
+      calculated items beside groups, calculated fields, a report filter or label and value filters
+      of other fields, on several fields at once (where they cross, the last formula in solve order
+      decides) and with formulas for single cells: such a report loads as editable only when every
+      computed cell equals the one Excel saved (`pivot/calculated-items.test.ts`). As Microsoft
+      documents, the summary function cannot be changed while there are calculated items, so only
+      Sum value fields can be added; which formula wins when two single-cell formulas overlap is
+      unmeasured. Copying a sheet gives a slicer shared by several of its PivotTables a cache of its
+      own over the copies (`xlsx/edit/sheet-copy-objects.test.ts`). Reports whose ranges overlap stay
       refused because Excel 16 never saves one (it refuses to create or grow a report over
       another).
 - [x] **P2** Phonetic runs (`rPh`) are dropped from shared strings (`read/shared-strings.ts`).

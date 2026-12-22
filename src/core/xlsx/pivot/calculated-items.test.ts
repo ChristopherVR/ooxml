@@ -171,6 +171,76 @@ describe('calculated items saved by Excel', () => {
 		]);
 	});
 
+	it('lets the last formula in solve order decide where items of two fields cross', async () => {
+		const wb = await loadXlsx(fixture('calc-item'));
+		const session = createEditSession(wb);
+		const current = () => wb.sheets[0]!.pivotTables![0]!;
+		const mix = { field: 'Category', name: 'Mix', formula: 'Category[Fruit]*Category[Veg]' };
+		const gap = { field: 'Region', name: 'Gap', formula: 'Region[West]-Region[East]' };
+		const row = (name: string) => pivotGrid(current()).values.find((line) => line[0] === name);
+		// Fruit is 17 East and 20 West, Veg 5 and 15, Nuts 30 West.
+		session.updatePivotTable(0, current().name, { calculatedItems: [...BOTH, mix, gap] });
+		// Mix follows Both (37 * 20) and Gap follows Mix (300 - 85).
+		expect(row('Mix')).toEqual(['Mix', 85, 300, 740, 215, 1340]);
+		expect(row('Grand Total')).toEqual(['Grand Total', 107, 365, 827, 258, 1557]);
+		const reloaded = await loadXlsx(await saveXlsx(wb));
+		expect(reloaded.warnings).toEqual([]);
+		expect(reloaded.sheets[0]!.pivotTables![0]!.calculatedItems).toEqual([...BOTH, mix, gap]);
+		expect(pivotGrid(reloaded.sheets[0]!.pivotTables![0]!).values).toEqual(
+			pivotGrid(current()).values,
+		);
+		session.updatePivotTable(0, current().name, { calculatedItems: [...BOTH, gap, mix] });
+		// Now Mix is last: (20 - 17) * (15 - 5).
+		expect(row('Mix')).toEqual(['Mix', 85, 300, 740, 30, 1155]);
+		// A later item of the field reads the results of an earlier run.
+		const twice = { field: 'Region', name: 'Twice', formula: 'Region[Both]*2' };
+		session.updatePivotTable(0, current().name, { calculatedItems: [...BOTH, mix, twice] });
+		expect(row('Mix')).toEqual(['Mix', 85, 300, 740, 1480, 2605]);
+	});
+
+	it('hides a calculated item only after the other field read it', async () => {
+		const wb = await loadXlsx(fixture('calc-item'));
+		const session = createEditSession(wb);
+		const pivot = wb.sheets[0]!.pivotTables![0]!;
+		session.updatePivotTable(0, pivot.name, {
+			calculatedItems: [
+				...BOTH,
+				{ field: 'Category', name: 'Mix', formula: 'Category[Fruit]*Category[Veg]' },
+			],
+			itemFilters: [
+				{ field: 'Region', hidden: ['Both'] },
+				{ field: 'Category', hidden: ['Fruit'] },
+			],
+		});
+		expect(pivotGrid(wb.sheets[0]!.pivotTables![0]!).values.slice(-4)).toEqual([
+			['Nuts', null, 30, 30],
+			['Veg', 5, 15, 20],
+			['Mix', 85, 300, 385],
+			['Grand Total', 90, 345, 435],
+		]);
+	});
+
+	it('keeps the summary functions of a report with calculated items', async () => {
+		const wb = await loadXlsx(fixture('calc-item'));
+		const session = createEditSession(wb);
+		const current = () => wb.sheets[0]!.pivotTables![0]!;
+		const name = current().name;
+		const refused = /can only add value fields that use Sum/;
+		expect(() => session.updatePivotTable(0, name, { aggregate: 'average' })).toThrow(refused);
+		expect(() =>
+			session.updatePivotTable(0, name, {
+				additionalValues: [{ field: 'Quantity', aggregate: 'count' }],
+			}),
+		).toThrow(refused);
+		expect(current().aggregate).toBe('sum');
+		session.updatePivotTable(0, name, { additionalValues: [{ field: 'Quantity' }] });
+		expect(current().additionalValues).toHaveLength(1);
+		// Without calculated items every function is available, and then items are refused.
+		session.updatePivotTable(0, name, { calculatedItems: [], additionalValues: [] });
+		session.updatePivotTable(0, name, { aggregate: 'count' });
+		expect(() => session.updatePivotTable(0, name, { calculatedItems: BOTH })).toThrow(refused);
+	});
+
 	it('refuses items Excel could not store or compute', async () => {
 		const wb = await loadXlsx(fixture('calc-item'));
 		const session = createEditSession(wb);

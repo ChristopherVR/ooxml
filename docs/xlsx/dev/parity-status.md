@@ -133,12 +133,10 @@ Excel options, interactions or visual details in that area are implemented.
    native-printer metrics (printing goes through the browser).
 6. Pivots beyond the bounded profiles. Supported and editable: label, value, Top 10 and Date
    Filters, date fields on the axes, filters on date group items, general calculated fields
-   (`pivot/formula-fields.ts`), calculated items on ungrouped row and column fields (sum-based,
-   `pivot/calculated-items.ts`), and several PivotTables on one shared cache with slicers.
-   Still read-only and preserved: date report filters; calculated items with non-sum value
-   fields, on fields with groups, on several fields at once, with report or label and value
-   filters, or with cell-specific formulas; calculated fields over a number-grouped field;
-   groups beside calculated fields or filters; report captions in other languages;
+   (`pivot/formula-fields.ts`), calculated items on ungrouped row and column fields (one or several
+   fields, `pivot/calculated-items.ts`; only Sum value fields can be added beside them), and several PivotTables on one shared cache with slicers.
+   Still read-only and preserved: calculated items on a grouped field, a date field or the
+   report filter field; report captions in other languages;
    sparkline style galleries and
    individual source-range editing, Power Query execution, and the drawings the collaboration
    mapping does not share yet (shapes, text boxes, SmartArt, form controls and groups; filters,

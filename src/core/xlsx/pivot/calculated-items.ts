@@ -215,8 +215,8 @@ export function canonicalCalculatedItems(
 	}));
 }
 
-/** Restrict source rows first. For each active field, synthesize calculated items at
- * the intersections of the other axes, including calculated items from earlier fields.
+/** Restrict source rows first. In solve order, synthesize calculated items at the
+ * intersections of the other axes, including the calculated items solved before.
  * Keep hidden inputs until their formulas have been evaluated. */
 export function applyCalculatedItems(pivot: PivotTable, cache: PivotTable = pivot): PivotTable {
 	const axes = new Set([...pivotRowFields(pivot), ...pivotColumnFields(pivot)]);
@@ -229,11 +229,64 @@ export function applyCalculatedItems(pivot: PivotTable, cache: PivotTable = pivo
 		itemFilters: (pivot.itemFilters ?? []).filter((entry) => !fields.has(entry.field)),
 	});
 	let projected = applyPivotGroups({ ...pivot, records: filtered.records });
-	for (const field of fields) {
+	for (const { field, from, to } of solveRuns(pivot.calculatedItems!, fields)) {
 		const items = pivot.calculatedItems!.filter((item) => item.field === field);
-		projected = addItems(projected, cache, field, items);
+		projected = addItems(projected, cache, field, items, from, to);
 	}
-	return projected;
+	// Hidden items feed the formulas of every field, so they leave the report last.
+	const hidden = [...fields]
+		.map((field) => ({ at: pivot.fields.indexOf(field), keys: hiddenItemKeys(pivot, field) }))
+		.filter(({ keys }) => keys.size);
+	if (!hidden.length) return projected;
+	return {
+		...projected,
+		records: projected.records.filter((row) =>
+			hidden.every(({ at, keys }) => !keys.has(pivotValueKey(row[at] ?? null))),
+		),
+	};
+}
+
+/**
+ * The calculated items in Excel's solve order (their order in the cache), as runs of one field.
+ * `from` and `to` bound the run within the items of its field. Where calculated items of two
+ * fields cross, the later formula decides the cell, so each run reads the results of the runs
+ * before it.
+ */
+function solveRuns(
+	items: readonly PivotCalculatedItem[],
+	fields: ReadonlySet<string>,
+): { field: string; from: number; to: number }[] {
+	const counts = new Map<string, number>();
+	const runs: { field: string; from: number; to: number }[] = [];
+	for (const { field } of items) {
+		if (!fields.has(field)) continue;
+		const from = counts.get(field) ?? 0;
+		counts.set(field, from + 1);
+		const last = runs.at(-1);
+		if (last?.field === field) last.to = from + 1;
+		else runs.push({ field, from, to: from + 1 });
+	}
+	return runs;
+}
+
+/**
+ * Microsoft documents that the summary function of a field cannot change while the report has
+ * calculated items ("Change the summary function or custom calculation for a field in a
+ * PivotTable"). Functions a loaded report already uses stay: its cells matched Excel's.
+ */
+export function assertCalculatedItemFunctions(next: PivotTable, old: PivotTable): void {
+	if (!next.calculatedItems?.length) return;
+	const known = new Set(
+		old.calculatedItems?.length
+			? pivotMeasures(old).map(({ field, aggregate }) => `${aggregate}\u0000${field}`)
+			: [],
+	);
+	if (
+		pivotMeasures(next).some(
+			({ field, aggregate }) => aggregate !== 'sum' && !known.has(`${aggregate}\u0000${field}`),
+		)
+	)
+		throw new Error('A PivotTable with calculated items can only add value fields that use Sum.');
 }
 
 function addItems(
@@ -241,6 +294,8 @@ function addItems(
 	cache: PivotTable,
 	field: string,
 	items: PivotCalculatedItem[],
+	from: number,
+	to: number,
 ): PivotTable {
 	const at = pivot.fields.indexOf(field);
 	const selected = pivot.pageFilter;
@@ -268,7 +323,7 @@ function addItems(
 	const overrides = itemOverrides(cache, items);
 	const positions = new Map(others.map((fieldIndex, position) => [fieldIndex, position]));
 	const measures = pivotMeasures(pivot);
-	const size = combos.size * items.length;
+	const size = combos.size * (to - from);
 	const terms = overrides.reduce(
 		(sum, entries) => sum + entries.reduce((count, entry) => count + entry.tests.length, 0),
 		0,
@@ -279,7 +334,6 @@ function addItems(
 		(base.length + size) * pivot.fields.length > 2_000_000
 	)
 		throw new Error('The PivotTable result does not fit on the worksheet.');
-	const hidden = hiddenItemKeys(pivot, field);
 	const extra: CellValue[][] = [];
 	for (const combo of combos.values()) {
 		const formulas = compiled.map((fallback, index) => {
@@ -301,7 +355,7 @@ function addItems(
 			}
 			return result;
 		});
-		const records = items.map((item) => {
+		const records = items.slice(from, to).map((item) => {
 			const record = Array<CellValue>(pivot.fields.length).fill(null);
 			others.forEach((index, k) => (record[index] = combo.values[k]!));
 			record[at] = item.name;
@@ -318,10 +372,11 @@ function addItems(
 				for (const [name, ref] of formula.refs) {
 					const key = ref.toLowerCase();
 					const other = names.indexOf(key);
+					// An earlier run already holds its items' results at this intersection.
 					const total =
-						other >= 0
+						other >= from
 							? value(other, depth + 1)
-							: source.has(key)
+							: other >= 0 || source.has(key)
 								? (pivotMeasureNumber(pivot, combo.items.get(key) ?? [], measure) ?? 0)
 								: (ERR.REF as CellValue);
 					scope.set(name, total as Value);
@@ -330,13 +385,11 @@ function addItems(
 				memo.set(index, result);
 				return result;
 			};
-			records.forEach((record, index) => setCalculatedValue(record, measure, value(index, 0)));
+			records.forEach((record, index) =>
+				setCalculatedValue(record, measure, value(from + index, 0)),
+			);
 		}
-		for (const record of records)
-			if (!hidden.has(pivotValueKey(record[at] ?? null))) extra.push(record);
+		extra.push(...records);
 	}
-	const visible = hidden.size
-		? base.filter((row) => !hidden.has(pivotValueKey(row[at] ?? null)))
-		: base;
-	return { ...pivot, records: [...visible, ...extra] };
+	return { ...pivot, records: [...base, ...extra] };
 }

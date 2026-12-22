@@ -184,6 +184,28 @@ describe('a copied sheet gets its own slicers', () => {
 		expect(shape(await reload(wb))).toEqual(live);
 	});
 
+	it('a slicer connected to two PivotTables is copied onto both copies', async () => {
+		const wb = await loadXlsx(fixture('excel-pivot-slicer-both'));
+		const s = createEditSession(wb);
+		const original = structuredClone(wb.slicers!.caches[0]!.source);
+		s.duplicateSheet(0);
+		const [first, second] = wb.slicers!.caches;
+		expect(first!.source).toEqual(original);
+		const copy = wb.sheets.find((sheet) => sheet !== wb.sheets[0] && sheet.pivotTables?.length)!;
+		expect(second!.source).toMatchObject({
+			kind: 'pivot',
+			pivots: copy.pivotTables!.map((pivot) => ({ tabId: copy.sheetId, name: pivot.name })),
+		});
+		expect(new Set(copy.pivotTables!.map((pivot) => pivot.slicerCacheId)).size).toBe(1);
+		expect(copy.pivotTables![0]!.slicerCacheId).not.toBe(
+			wb.sheets[0]!.pivotTables![0]!.slicerCacheId,
+		);
+		const live = shape(wb);
+		const reloaded = await reload(wb);
+		expect(reloaded.warnings).toEqual([]);
+		expect(shape(reloaded)).toEqual(live);
+	});
+
 	it('a timeline is copied onto the copy PivotTable, whatever the restart history', async () => {
 		const resident = await loadXlsx(fixture('excel-slicer-timeline'));
 		const at = resident.sheets.findIndex((sheet) =>

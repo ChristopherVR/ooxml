@@ -11,7 +11,11 @@ import { pivotDateFieldsOf, roundDateRecords } from '../pivot/dates';
 import { reconcileDateAxes } from '../pivot/date-axes';
 import { normalizedFieldSubtotals } from '../pivot/subtotals';
 import { pruneItemFilters } from '../pivot/item-filters';
-import { canonicalCalculatedItems, validatePivotCalculatedItems } from '../pivot/calculated-items';
+import {
+	assertCalculatedItemFunctions,
+	canonicalCalculatedItems,
+	validatePivotCalculatedItems,
+} from '../pivot/calculated-items';
 import { pivotHasSlicers, timelineOnPivot } from '../slicer/book';
 import { reconcilePivotConditions } from './pivot-conditions';
 import { pivotDateFilters, setPivotDateFilters } from '../pivot/date-filters';
@@ -235,6 +239,7 @@ function rebuildPivotTable(
 	evaluatePivotDatePeriods(ctx, next);
 	validatePivotFields(next);
 	if (patch.calculatedItems?.length) validatePivotCalculatedItems(next, true);
+	assertCalculatedItemFunctions(next, old);
 	writePivot(
 		ctx,
 		s,
