@@ -1,4 +1,5 @@
 import { mergeOpcSnapshots, type SnapshotMergeResult } from '../opc/merge-snapshots';
+import { guardItems } from '../xml/merge-items';
 import { mergeXmlThreeWay } from '../xml/merge-three-way';
 import { decodeXmlPartText } from '../xml/decode';
 import { NS } from '../xml/namespaces';
@@ -56,6 +57,7 @@ export function mergePptxSnapshots(
 					allowPositional: (parent) =>
 						(namespace(parent) === NS.a || namespace(parent) === NS.p) &&
 						POSITIONAL.has(parent.localName),
+					guardItems,
 					allowResize: (_parent, child) =>
 						namespace(child) === NS.a && (child.localName === 'p' || child.localName === 'r'),
 					allowText: (element) => namespace(element) === NS.a && element.localName === 't',

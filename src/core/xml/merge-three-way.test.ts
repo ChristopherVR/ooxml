@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { guardItems } from './merge-items';
 import { mergeXmlThreeWay, type XmlMergeOptions } from './merge-three-way';
 import { parseXml } from './xml';
 const options: XmlMergeOptions = {
@@ -90,7 +91,7 @@ describe('three-way XML merge', () => {
 });
 
 describe('a branch that edits, adds and removes unkeyed items at once', () => {
-	const resize: XmlMergeOptions = { ...options, allowResize: () => true };
+	const resize: XmlMergeOptions = { ...options, allowResize: () => true, guardItems };
 	const items = (...values: string[]) => wrapped(values.map((v) => `<p>${v}</p>`).join(''));
 	const texts = (b: string, l: string, r: string) => {
 		const both = [mergeXmlThreeWay(b, l, r, resize), mergeXmlThreeWay(b, r, l, resize)].map(

@@ -1,4 +1,5 @@
 import { mergeOpcSnapshots, type SnapshotMergeResult } from '../opc/merge-snapshots';
+import { guardItems } from '../xml/merge-items';
 import { mergeXmlThreeWay } from '../xml/merge-three-way';
 import { decodeXmlPartText } from '../xml/decode';
 import { NS } from '../xml/namespaces';
@@ -160,6 +161,7 @@ export function mergeDocxSnapshots(
 						element.localName !== 'sectPr' &&
 						propertyOrders.has(element.localName),
 					allowPositional: (parent) => word(parent) && POSITIONAL.has(parent.localName),
+					guardItems,
 					allowResize: (_parent, child) =>
 						word(child) && (child.localName === 'p' || child.localName === 'r'),
 					allowText: (element) =>
