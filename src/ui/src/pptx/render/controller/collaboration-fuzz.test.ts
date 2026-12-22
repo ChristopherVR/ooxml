@@ -5,9 +5,11 @@ import type { Mix } from './collaboration-fuzz.test-support';
 import { runSession } from './collaboration-fuzz.test-support';
 
 const SEEDS = Number(process.env.COLLAB_FUZZ_SEEDS ?? 25);
+/** The first of them, to run a long check in parts. */
+const FIRST = Number(process.env.COLLAB_FUZZ_FIRST ?? 1);
 
 const failures = (mix: Mix, check: 'all' | 'bad'): string[] =>
-	Array.from({ length: SEEDS }, (_, seed) => seed + 1).flatMap((seed) => {
+	Array.from({ length: SEEDS }, (_, index) => FIRST + index).flatMap((seed) => {
 		const { lost, bad } = runSession(seed, mix);
 		return [...bad, ...(check === 'all' ? lost : [])].map((what) => `${seed}: ${what}`);
 	});
@@ -29,6 +31,17 @@ describe('three people edit one deck', () => {
 		['edits and moves with undo', { moves: true, undo: true }],
 	])('everyone ends up with one deck, with nothing twice: %s', (_name, mix) => {
 		expect(failures(mix, 'bad')).toStrictEqual([]);
+	});
+
+	// In these somebody is told, on their page only, that a change was not kept.
+	it.each<[number, string, Mix]>([
+		[39, 'moves with undo', { moves: true, undo: true }],
+		[39, 'columns with undo', { columns: true, undo: true }],
+		[39, 'edits with undo', { undo: true }],
+		[126, 'columns with undo', { columns: true, undo: true }],
+		[275, 'edits', {}],
+	])('a notice is no difference between the decks: seed %i, %s', (seed, _name, mix) => {
+		expect(runSession(seed, mix).bad).toStrictEqual([]);
 	});
 
 	// Grouping what someone else just moved can still leave a shape twice or bring one back

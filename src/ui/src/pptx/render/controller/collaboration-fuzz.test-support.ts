@@ -80,6 +80,13 @@ interface Page {
 const withoutNotices = (slides: readonly Page[]): Page[] =>
 	slides.map(({ warnings: _warnings, ...slide }) => slide);
 
+/** As the room holds it, with every other warning: only its author reads that a change was not kept. */
+const asShared = (slides: readonly Page[]): Page[] =>
+	slides.map(({ warnings, ...slide }) => {
+		const others = warnings?.filter(({ code }) => code !== REMOTE_EDIT_DROPPED) ?? [];
+		return others.length > 0 ? { ...slide, warnings: others } : slide;
+	});
+
 /** Equal as written to a file: without empty fields, in any field order. */
 const deepEqual = (a: unknown, b: unknown): boolean =>
 	isDeepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
@@ -502,10 +509,20 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 		}
 	}
 
-	const result = pages(readSlidesFromYDoc(people[0]!.doc));
+	const result = asShared(pages(readSlidesFromYDoc(people[0]!.doc)));
+	const told = new Set<string>();
 	for (const person of people) {
-		if (!deepEqual(pages(readSlidesFromYDoc(person.doc)), result)) {
+		const read = pages(readSlidesFromYDoc(person.doc));
+		if (!deepEqual(asShared(read), result)) {
 			bad.push('diverged');
+		}
+		for (const { code, message } of read.flatMap((slide) => slide.warnings ?? [])) {
+			if (code === REMOTE_EDIT_DROPPED) {
+				if (told.has(message)) {
+					bad.push(`two people told: ${message}`);
+				}
+				told.add(message);
+			}
 		}
 		if (!deepEqual(withoutNotices(person.shown), result)) {
 			bad.push(`screen of ${person.index}`);
@@ -519,6 +536,11 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 		shapes.set(item.id, new Map(inner.map((shape) => [shape.id, shape])));
 		if (shapes.get(item.id)!.size !== inner.length) {
 			bad.push(`twice in ${item.id}`);
+		}
+		for (const shape of inner) {
+			if (shape.type === 'table' ? !shape.tableData : shape.type === 'chart' && !shape.chartData) {
+				bad.push(`emptied ${item.id}/${shape.id}`);
+			}
 		}
 		for (const token of tokens) {
 			if (inner.some((shape) => (shape.text ?? '').split(token).length > 2)) {
