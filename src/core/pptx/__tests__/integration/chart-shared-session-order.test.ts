@@ -253,7 +253,7 @@ describe('the shared session flag', () => {
 		const zip = await JSZip.loadAsync(await opened.handler.save(opened.slides));
 		const path = 'ppt/charts/chart1.xml';
 		const xml = await zip.file(path)!.async('string');
-		zip.file(path, xml.replace('<c:idx val="2"/>', '<c:idx val="0"/>'));
+		zip.file(path, xml.replace('<c:idx val="2"', '<c:idx val="0"'));
 		const { handler, slides, chart } = await reopen(
 			await zip.generateAsync({ type: 'uint8array' }),
 		);

@@ -236,11 +236,24 @@ async function namesRemovedSheet(
 }
 
 /**
+ * Whether `after` has a series whose values have no range that none of `before` had, beside series that read
+ * cells: the data sheet had no free column for it next to the last one.
+ */
+function addsSeriesWithoutCells(after: ChartSpace, before: readonly ChartSpace[]): boolean {
+	const all = seriesOf(after);
+	const known = new Set(before.flatMap(seriesOf).map(({ index }) => index));
+	const hasCells = (series: (typeof all)[number]) =>
+		(series.values ?? series.yValues)?.formula !== undefined;
+	return all.some(hasCells) && all.some((item) => !known.has(item.index) && !hasCells(item));
+}
+
+/**
  * `xml`, a chart part about to be saved, with its data moved onto a sheet of its own in its
  * embedded workbook when its ranges cannot hold its caches where those of `from` (the part the save
  * started from) and `inStep` (the one the workbook is in step with) could
  * (`chartSpaceRangeConflicts`), when its rows, series or range extents changed
- * (`needsChartDataSheet`), or when it names a sheet this session removed: a writer that changed the
+ * (`needsChartDataSheet`), when it adds a series that has no cells, or when it names a sheet this
+ * session removed: a writer that changed the
  * rows or series without new ranges, or data saved over a part it was not edited from, or a state
  * undo brought back after its sheet was removed. `undefined` when the ranges hold the caches, or
  * when the part has no embedded workbook or cannot be written by the shared writer; the
@@ -282,6 +295,7 @@ export async function rebaseConflictingChartRanges(
 		if (
 			!edited &&
 			chartSpaceRangeConflicts(chartSpace, ...before).length === 0 &&
+			!addsSeriesWithoutCells(chartSpace, before) &&
 			!needsChartDataSheet(writes) &&
 			!(await namesRemovedSheet(zip, chart, xml, inStep, resolve))
 		)
