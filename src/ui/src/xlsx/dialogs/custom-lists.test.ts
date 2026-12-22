@@ -69,13 +69,31 @@ describe('custom lists kept by the host', () => {
 		const long = Array.from({ length: 2000 }, () => 'abcde');
 		const many = Array.from({ length: 400 }, (_, i) => [`a${i}`, 'b']);
 		const ctx = setup({ lists: [long, ...many] });
-		expect(userSortLists(ctx)).toHaveLength(MAX_CUSTOM_LISTS - 1);
+		expect(userSortLists(ctx)).toHaveLength(MAX_CUSTOM_LISTS);
 		expect(saveUserSortList(long, ctx)).toBe(-1);
 		expect(updateUserSortList(0, long, ctx)).toBe(false);
 		localStorage.setItem('ooxml.xlsx.customLists', JSON.stringify([long, ['ok']]));
 		expect(userSortLists()).toEqual([['ok']]);
 		const full = setup({ lists: many });
 		expect(saveUserSortList(['one', 'more'], full)).toBe(-1);
+	});
+
+	it('hands back the entries it cannot use, untouched and in their place', () => {
+		const long = Array.from({ length: 2000 }, () => ' abcde ');
+		const save = vi.fn();
+		const ctx = setup({ lists: [['a', 'b'], long, ['c', 'd']], save });
+		expect(userSortLists(ctx)).toEqual([
+			['a', 'b'],
+			['c', 'd'],
+		]);
+		updateUserSortList(1, ['e', 'f'], ctx);
+		expect(save).toHaveBeenLastCalledWith([['a', 'b'], long, ['e', 'f']]);
+		saveUserSortList(['g', 'h'], ctx);
+		deleteUserSortList(0, ctx);
+		expect(save).toHaveBeenLastCalledWith([long, ['e', 'f'], ['g', 'h']]);
+		localStorage.setItem('ooxml.xlsx.customLists', JSON.stringify([long, ['ok', 'no']]));
+		deleteUserSortList(0);
+		expect(JSON.parse(localStorage.getItem('ooxml.xlsx.customLists')!)).toEqual([long]);
 	});
 
 	it('imports from a whole-sheet range by its cells, not its addresses', () => {

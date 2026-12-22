@@ -149,12 +149,13 @@ export type ExcelMenuCommand = HostMenuCommand<ExcelMenuContext>;
 export interface CustomListsProvider {
 	/**
 	 * The lists the user has now, oldest first. Pass a new object when they change: a user's edit
-	 * is shown until these lists differ from the ones it started from. The editor
-	 * takes the first 255 and leaves out a list whose joined items pass 8,192 characters.
+	 * is shown until these lists differ from the ones it started from. The editor offers the
+	 * first 255 it can use; one whose joined items pass 8,192 characters is not offered.
 	 */
 	readonly lists: readonly (readonly string[])[];
 	/**
-	 * Called with every list after the user adds, edits or deletes one. Without it the change lasts
+	 * Called with every list after the user adds, edits or deletes one; those the editor does not
+	 * offer come back unchanged in their place. Without it the change lasts
 	 * until the host passes other lists; a rejection is shown to the user.
 	 */
 	save?(lists: string[][]): void | Promise<void>;
