@@ -2637,10 +2637,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Content controls: a building-block gallery control (`w:docPartList`) lists the
       document's and the host's shared building blocks, not those of the user's Word templates or
       Word's built-in ones, and its gallery and category cannot be changed in the properties
-      dialog. Open for repeating sections: an item cannot
+      dialog; a document's building block goes in without its pictures, link targets, notes and
+      comments. Open for repeating sections: an item cannot
       be added or deleted while changes are tracked (Word 16 allows it and records no revision), a
       comment on an item is not copied with it (Word copies it), and a bound section inside another
-      bound section, or one whose data another control shows, is refused. An editable range
+      bound section, or one whose data another control shows, is refused, as is a section in a table
+      cell that also holds a nested table. A bound section with an item split by another, or with
+      paragraphs moved from one item into another, cannot be saved. An editable range
       (`w:permStart`) around a gallery control is saved around the last paragraph only when the
       chosen building block has several. Done:
       items of block, table row and cell sections are added and deleted with the plus button and
@@ -2648,8 +2651,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Insert > Content control, inline controls nested in inline controls are kept through every
       edit, can be inserted in one another and are filled and read back at every level
       (`docx/ui/nested-inline-controls.test.ts`, `ooxml-ui` `docx/gallery-control.test.ts`),
-      and the custom XML of a bound section follows its items on save
-      (`docs/docx/dev/content-controls.md`).
+      pictures in a control follow its locks and commands as text does
+      (`docx/ui/atom-controls.test.ts`), and the custom XML of a bound section follows its items on
+      save, moved ones included (`docx/section-binding.test.ts`,
+      `docs/docx/dev/content-controls.md`).
 - [x] **P2** Content controls shown as tags (`w15:appearance="tags"`) draw start and end tags for
       inline, paragraph, row and cell controls in the editor, Print Layout and PDF, with the
       advances, tagged line height and outlines measured from Word 16 through COM and its PDF

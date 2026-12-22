@@ -218,7 +218,8 @@ measured in Word 16 (the header of `section-items.test.ts` lists it):
 - Nothing changes, and a message says why, when the section has
   `w15:doNotAllowInsertDeleteSection`, a control around it is content-locked, the item to delete is
   the last one, content-locked or holds a control that cannot be deleted, a merged cell runs past
-  the rows, the table's structure cannot be edited, or Track Changes is on. Word 16 records no
+  the rows, the table's structure cannot be edited, the item is in a table cell that also holds a
+  nested table, or Track Changes is on. Word 16 records no
   revision of an added or deleted item, so it could be neither reviewed nor rejected.
 
 A section bound to custom XML (`w15:dataBinding` or `w:dataBinding`) is kept in step when the
@@ -226,15 +227,20 @@ document is saved (`section-binding.ts`): the item's node is added as an empty c
 beside it (the same elements, without text or attribute values, as Word does) or removed, and the
 `w:xpath` of the controls in the later items is renumbered. An edit whose data could not follow is
 refused: an XPath that is not a plain path, a bound section inside another, or a control outside the
-section that shows the same data. Items changed in other ways (deleted as text, or by a script) are
-checked again on save, which fails rather than write data and content that disagree.
+section that shows the same data. Items changed in other ways are checked again on save. An item
+deleted as text takes its node with it. Items moved whole (one dragged above another) are written in
+their new order, and their nodes move with them; what Word does with the data then was not measured.
+An item split by another, or whose paragraphs were moved into another item, makes the save of a bound
+section fail with the reason, before any data is changed.
 
 Insert > Content control > Repeating section puts one item around the selected paragraphs, or
 around the rows when the selection spans cells, as Word 16 does. Picture inserts a 200 pixel square
 placeholder with `w:showingPlcHdr`; a click on it, or Enter while it is selected, opens the file
 chooser, and Choose Picture in the context menu replaces the picture of a filled control. Both run
 Change Picture (`picture-change.ts`), so the new picture is fitted into the control's frame and the
-rest of the drawing stays. With a picture selected, Picture puts the control around it.
+rest of the drawing stays. With a picture selected, Picture puts the control around it, inside the
+controls the picture is in; a picture that has a picture control is replaced instead, unless a lock
+forbids deleting that control.
 
 Building block gallery inserts a control that lists Quick Parts (`w:docPartList`). A click in its
 prompt, or Choose Building Block in the context menu, lists the entries of the gallery and category
@@ -242,7 +248,13 @@ the control names: those of the document's glossary part, then the host's shared
 (`buildingBlocksStore`). Word's own templates are not available to the editor, so their entries are
 not listed. An entry of one paragraph goes in as text. One of several paragraphs or a table goes in
 as blocks, with the control around them, when the control fills its paragraph; otherwise a message
-says why not, as it does while Track Changes is on.
+says why not, as it does while Track Changes is on. An entry of the document's glossary part is
+inserted without its pictures, notes, comments and link targets: these name parts and relationships
+of the glossary, which the document does not have.
+
+A picture or other object in a line keeps its controls in its run properties, where text has a mark
+(`controlsOf` in `content-control-spans.ts` reads both). Locks, ids, wrapping, replacing and pasting
+treat them alike.
 
 An inline control goes inside the inline control around the caret, unless that one holds only text
 or a value, or is locked. Filling and reading act on every level: a control filled as a whole
