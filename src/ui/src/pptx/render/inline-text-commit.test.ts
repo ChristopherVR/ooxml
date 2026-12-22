@@ -117,7 +117,7 @@ describe('buildInlineTextCommitPatch', () => {
 		const segments = result.textSegments!.filter((segment) => !segment.isParagraphBreak);
 		expect(segments.map((segment) => segment.paragraphLevel)).toStrictEqual([0, 0, 1, 1, 0]);
 		expect(segments[1].bulletInfo).toStrictEqual({ ...original[0].bulletInfo, paragraphIndex: 1 });
-		expect(segments[1].paragraphProperties).toBeUndefined();
+		expect(segments[1].paragraphProperties).toStrictEqual(original[0].paragraphProperties);
 		expect(segments[1].endParaRunProperties).toBeUndefined();
 		expect(segments[1].paragraphInsertionStyle).toBeUndefined();
 		expect(segments[2]).toStrictEqual(original[2]);

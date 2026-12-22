@@ -140,7 +140,8 @@ describe('remapped paragraph provenance save/reload', () => {
 			const insertedProperties = await paragraphXml(saved, 'New middle');
 			expect(insertedProperties).toContain('lvl="1"');
 			expect(insertedProperties).toContain(nativeBullet);
-			expect(insertedProperties).not.toContain('a:spcAft');
+			// Its whole format is that of the paragraph above, as with Enter in PowerPoint.
+			expect(insertedProperties).toBe(await paragraphXml(initial, 'Nested'));
 			for (const body of bodies) {
 				await expect(paragraphXml(saved, body)).resolves.toBe(await paragraphXml(initial, body));
 			}
@@ -303,7 +304,7 @@ describe('remapTextToSegments', () => {
 			expect(result[0][0]).toStrictEqual(source[0]);
 			expect(result[1].map((segment) => segment.text)).toStrictEqual(['1. Literal']);
 			expect(result[1][0].bulletInfo).toStrictEqual(bulletInfo);
-			expect(result[1][0].paragraphLevel).toBeUndefined();
+			expect(result[1][0].paragraphLevel).toBe(2);
 		});
 
 		it.each([
@@ -685,8 +686,9 @@ describe('remapTextToSegments', () => {
 			expect(result.map((item) => item.text)).toStrictEqual(edited);
 			expect(result[0]).toStrictEqual(source[0]);
 			expect(result[1].paragraphProperties).toStrictEqual(source[1].paragraphProperties);
-			// Not aligned with any of them, so it carries on from the paragraph above.
-			expect(result.at(-1)?.paragraphProperties).toEqual({ paragraphSpacingAfter: 100 });
+			// Matched by place, the paragraph above has the last format, and the one more carries it on.
+			expect(result.at(-2)?.paragraphProperties).toEqual({ paragraphSpacingAfter: 101 });
+			expect(result.at(-1)?.paragraphProperties).toEqual({ paragraphSpacingAfter: 101 });
 		});
 
 		const paragraph = (text: string, index: number): TextSegment =>
