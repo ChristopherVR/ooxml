@@ -280,7 +280,7 @@ async function editVsdxWith(
 		clock,
 		prepared.pkg,
 	);
-	const final = await dropRemovedIssues(prepared, snapshot, options, edited);
+	const final = await dropRemovedNames(prepared, snapshot, options, edited);
 	const output = saveAsTemplate
 		? {
 				...final,
@@ -298,8 +298,8 @@ async function editVsdxWith(
 	return notes.length ? { ...output, diagnostics: [...notes, ...output.diagnostics] } : output;
 }
 
-/** Check Diagram's saved issues go with the shape or page they name (`edit-validation-prune.ts`). */
-async function dropRemovedIssues(
+/** Comments, data links and saved issues go with the shape or page they name (`edit-validation-prune.ts`). */
+async function dropRemovedNames(
 	{ bytes, pkg }: { bytes: Uint8Array; pkg?: VisioPackage },
 	edits: readonly VisioEdit[],
 	options: EditVsdxOptions,
@@ -310,11 +310,15 @@ async function dropRemovedIssues(
 	return operationStep(options.limits, async () => {
 		const opened = pkg ?? (await VisioPackage.openReadOnly(bytes, limits));
 		const documentPart = (await related(opened, '', 'document'))!;
-		if (!(await related(opened, documentPart, 'validation', false))) return result;
-		const { dropIssuesOfRemovedTargets } = await import('./edit-validation');
-		return dropIssuesOfRemovedTargets(
+		const naming = new Set<string>();
+		for (const name of ['validation', 'comments', 'recordsets'])
+			if (await related(opened, documentPart, name, false)) naming.add(name);
+		if (!naming.size) return result;
+		const { dropNamesOfRemovedTargets } = await import('./edit-validation');
+		return dropNamesOfRemovedTargets(
 			// The edit changed the pages of its own package in place.
-			await VisioPackage.openReadOnly(bytes, limits),
+			() => VisioPackage.openReadOnly(bytes, limits),
+			naming,
 			edits,
 			result,
 			limits,

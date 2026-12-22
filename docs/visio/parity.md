@@ -2018,7 +2018,8 @@ Visio's `Done` flag on all of them, and Edit (own comments, by the shared
 profile name) and Delete change single entries. The author is the File >
 Account profile name (or "Anonymous"). The core creates the comments part, its
 relationship and the content-type override when the drawing has none; at most
-10 000 comments of up to 16 384 characters are kept. Commented shapes and the
+10 000 comments of up to 16 384 characters are kept. Deleting a shape, lane or
+page deletes its comments and its data links with it, and the same undo brings them back. Commented shapes and the
 page show a count marker on the canvas that opens the conversation. Not
 supported: Visio for the web's threaded comments, @mentions, comment
 positioning on the page, and native Visio reopen of core-written comments (not

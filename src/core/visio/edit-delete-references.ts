@@ -1,19 +1,29 @@
 import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
 import { topShape } from './edit-connector';
 import { shapeIds } from './edit-instance-shape';
-import { analyzeVisioFormula } from './formula';
 import type { VisioPackage } from './package';
 import { fail } from './package-common';
+import { related } from './parts';
 import { VISIO_LEGACY_NS, VISIO_NS, attribute } from './sheet';
 
 const ID_ATTRIBUTES = ['FromSheet', 'ToSheet', 'ShapeID', 'SheetID'];
-/** Check Diagram's issues go with their shape (edit.ts); masters number their shapes themselves. */
+/** Entries that go with their shape (`edit-validation-prune.ts`), by the document's part. */
+const PRUNED = { comments: 'CommentEntry', recordsets: 'RowMap' } as const;
+/** Check Diagram's issues go with their shape too; masters number their shapes themselves. */
 const OTHER_SCOPES = new Set(['Validation', 'MasterContents', 'Masters']);
 
 /**
- * Refuses a deletion while a comment, a data row or a formula outside the page contents names one
- * of the shapes that go, members of groups and stencil shapes included: the next new shape may
- * take the freed ID and would inherit it. Retained cells of the page itself are checked by the
+ * The shape IDs a formula spells out, `Sheet.5!` or `'Some name.5'!`, inside text too, since a
+ * function may read the cell a text names. A formula that cannot be parsed is read all the same.
+ */
+const namedShapes = (source: string): string[] =>
+	[...source.matchAll(/\.(\d{1,10})'?\s*!/g)].map((match) => match[1]!);
+
+/**
+ * Refuses a deletion while metadata that is not removed with it, or a formula outside the page
+ * contents, names one of the shapes that go, members of groups and stencil shapes included: the
+ * next new shape may take the freed ID and would inherit it. A formula that names none of them
+ * does not matter here, readable or not. Retained cells of the page itself are checked by the
  * delete writer.
  */
 export async function assertDeletedUnreferenced(
@@ -38,28 +48,27 @@ export async function assertDeletedUnreferenced(
 			: !!removed.get(pageId)?.has(id));
 
 	const inspect = (node: Element, path: string, pageId: string | undefined): void => {
-		// A comment or a data row names its page itself.
+		// Metadata may name its page itself.
 		const on = attribute(node, 'PageID') ?? pageId;
 		if (ID_ATTRIBUTES.some((name) => goes(attribute(node, name), on)))
 			fail('EDIT_REFERENCED_DELETE', 'Scoped metadata references the deleted shape.');
 		const source = executableCellFormula(attribute(node, 'F'));
 		if (!source || inertDoubleClickFormula(attribute(node, 'N') ?? '', source)) return;
-		let analysis: ReturnType<typeof analyzeVisioFormula>;
-		try {
-			analysis = analyzeVisioFormula(source);
-		} catch (error) {
+		if (
+			namedShapes(source).some((id) => goes(id, /\bPages\s*\[/i.test(source) ? undefined : pageId))
+		)
 			fail(
 				'EDIT_UNSUPPORTED_PACKAGE_DEPENDENCY',
-				`Cannot analyze formula in ${path}: ${error instanceof Error ? error.message : 'unsupported formula'}`,
-			);
-		}
-		if (analysis.dynamic || analysis.references.some((ref) => goes(ref.shapeId, pageId)))
-			fail(
-				'EDIT_UNSUPPORTED_PACKAGE_DEPENDENCY',
-				`Formula in ${path}, cell ${attribute(node, 'N') ?? node.localName} has affected or unknown dependencies outside editable page cells.`,
+				`Formula in ${path}, cell ${attribute(node, 'N') ?? node.localName} reads a deleted shape.`,
 			);
 	};
 
+	const documentPart = await related(pkg, '', 'document');
+	const pruned = new Map<string, string>();
+	for (const [name, entry] of Object.entries(PRUNED)) {
+		const path = documentPart && (await related(pkg, documentPart, name, false));
+		if (path) pruned.set(path, entry);
+	}
 	for (const path of pkg.paths()) {
 		if (!/^visio\/(?!masters\/).*\.xml$/i.test(path) || pagePaths.has(path)) continue;
 		const root = await pkg.readXml(path);
@@ -76,7 +85,7 @@ export async function assertDeletedUnreferenced(
 			let { pageId } = item;
 			if (known(node)) {
 				// A style names no shape of a page.
-				if (node.localName === 'StyleSheets') continue;
+				if (node.localName === 'StyleSheets' || node.localName === pruned.get(path)) continue;
 				if (node.localName === 'Page' && root.localName === 'Pages') pageId = attribute(node, 'ID');
 				inspect(node, path, pageId);
 			}

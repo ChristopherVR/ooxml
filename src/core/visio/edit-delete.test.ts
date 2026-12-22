@@ -213,8 +213,11 @@ describe('atomic reference-closed deletion', () => {
 		expect(page.shapes.map((node) => node.id)).toEqual(['3']);
 	});
 	it.each([
-		['a comment', '<CommentList><CommentEntry ShapeID="1" PageID="0"/></CommentList>'],
-		['a data row', '<DataRecordSets><RefreshableRow ShapeID="1" PageID="0"/></DataRecordSets>'],
+		['metadata', '<Sync ShapeID="1" PageID="0"/>'],
+		[
+			'a row of other data',
+			'<DataRecordSets><RefreshableRow ShapeID="1" PageID="0"/></DataRecordSets>',
+		],
 	])('keeps a group when %s names a member, whose ID would be given away', async (_, inner) => {
 		const zip = await JSZip.loadAsync(await source(grouped(member('1')) + control()));
 		zip.file('visio/extra.xml', xml('Extra', inner));

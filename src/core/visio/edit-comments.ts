@@ -33,7 +33,7 @@ const nextId = (nodes: readonly Element[], name: string): string => {
 	return String(largest + 1);
 };
 
-const COMMENTS: RelatedPartKind = {
+export const COMMENTS: RelatedPartKind = {
 	name: 'comments',
 	root: 'Comments',
 	empty: '<AuthorList/><CommentList/>',

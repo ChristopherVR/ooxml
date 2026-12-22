@@ -1,6 +1,8 @@
 import type { EditVsdxResult, VisioEdit } from './edit';
 import { openEditablePackage } from './edit-package';
-import { openRelatedPart, writeRelatedPart } from './edit-related-part';
+import { COMMENTS } from './edit-comments';
+import { openRelatedPart, writeRelatedPart, type RelatedPartKind } from './edit-related-part';
+import { DATA_RECORDSETS_TYPE } from './data-recordsets';
 import { VALIDATION } from './edit-validation-part';
 import { VisioPackage } from './package';
 import { fail, type VisioPackageLimits } from './package-common';
@@ -66,25 +68,84 @@ async function removedByName(
 	return removed;
 }
 
+interface Named {
+	pageId?: string;
+	shapeId?: string;
+}
+/** A part whose entries name pages and shapes by number, and how to read them. */
+interface NamingPart {
+	kind: RelatedPartKind;
+	entries(root: Element): Element[];
+	target(entry: Element): Named;
+}
+const RECORDSETS: RelatedPartKind = {
+	name: 'recordsets',
+	root: 'DataRecordSets',
+	empty: '',
+	contentType: DATA_RECORDSETS_TYPE,
+	relationship: 'http://schemas.microsoft.com/visio/2010/relationships/recordsets',
+	label: 'data recordsets',
+};
+/** A comment or a data link names its page and shape itself; a reply repeats its thread's shape. */
+const ownTarget = (entry: Element): Named => {
+	const pageId = attribute(entry, 'PageID');
+	const shapeId = attribute(entry, 'ShapeID');
+	return {
+		...(pageId === undefined ? {} : { pageId }),
+		...(pageId === undefined || shapeId === undefined ? {} : { shapeId }),
+	};
+};
+const ISSUES: NamingPart = {
+	kind: VALIDATION,
+	entries: (root) => children(child(root, 'Issues'), 'Issue'),
+	target: targetOf,
+};
+/** Comments and data links; the recordset a link belongs to stays. */
+const LINKS: readonly NamingPart[] = [
+	{
+		kind: COMMENTS,
+		entries: (root) => children(child(root, 'CommentList'), 'CommentEntry'),
+		target: ownTarget,
+	},
+	{
+		kind: RECORDSETS,
+		entries: (root) => children(root, 'DataRecordSet').flatMap((set) => children(set, 'RowMap')),
+		target: ownTarget,
+	},
+];
+const mayRemove = (edit: VisioEdit) =>
+	/^(?:delete|ungroup)-|swimlane|^set-page-decoration$/.test(edit.type);
+
 /**
- * Drops the saved Check Diagram issues of what an edit removed, so that a shape or page that gets
- * a freed ID later starts without them. An edit that adds a shape or page also drops the issues
- * that already named nothing: Visio leaves those in the file until the next check. Other issues,
- * and every issue when the edit changed no shape list, stay as they are.
+ * Drops what names a shape or page that an edit removed, so that one that gets a freed ID later
+ * starts without it: comments, the links of data rows, and saved Check Diagram issues. An edit
+ * that adds a shape or page also drops the issues that already named nothing: Visio leaves those
+ * in the file until the next check. Everything else stays as it is.
  */
-export async function dropIssuesOfRemovedTargets(
-	before: VisioPackage,
+export async function dropNamesOfRemovedTargets(
+	/** Opens the drawing as it was; asked only when a part names something. */
+	openBefore: () => Promise<VisioPackage>,
+	parts: ReadonlySet<string>,
 	edits: readonly VisioEdit[],
 	result: EditVsdxResult,
 	limits: VisioPackageLimits,
 	maxOutput: number,
 	deadline: number,
 ): Promise<EditVsdxResult> {
+	const naming = [ISSUES, ...(edits.some(mayRemove) ? LINKS : [])].filter(({ kind }) =>
+		parts.has(kind.name),
+	);
+	if (!naming.length) return result;
+	const before = await openBefore();
 	const documentPart = (await related(before, '', 'document'))!;
-	const path = await related(before, documentPart, VALIDATION.name, false);
-	const issues = path && child(await visioXml(before, path, VALIDATION.root), 'Issues');
-	const targets = issues ? children(issues, 'Issue').map(targetOf) : [];
-	if (!targets.length) return result;
+	const found: { part: NamingPart; targets: Named[] }[] = [];
+	for (const part of naming) {
+		const path = await related(before, documentPart, part.kind.name, false);
+		const root = path && (await visioXml(before, path, part.kind.root));
+		const targets = root ? part.entries(root).map(part.target) : [];
+		if (targets.length) found.push({ part, targets });
+	}
+	if (!found.length) return result;
 	const changed = new Set(result.changedParts);
 	const now = await VisioPackage.openReadOnly(result.bytes, {
 		...limits,
@@ -92,26 +153,38 @@ export async function dropIssuesOfRemovedTargets(
 	});
 	const oldPages = await pageParts(before, documentPart);
 	const newPages = await pageParts(now, (await related(now, '', 'document'))!);
-	const gone = await removedByName(before, oldPages, edits);
+	const removed = await removedByName(before, oldPages, edits);
+	for (const id of oldPages.keys()) if (!newPages.has(id)) removed.add(id);
 	const samePages =
 		oldPages.size === newPages.size && [...oldPages.keys()].every((id) => newPages.has(id));
-	for (const pageId of new Set(targets.map((target) => target.pageId))) {
+	/** Issues only: what named nothing before the edit as well. */
+	const stale = new Set<string>();
+	const all = found.flatMap(({ targets }) => targets);
+	for (const pageId of new Set(all.map((target) => target.pageId))) {
 		if (pageId === undefined) continue;
 		const [old, next] = [oldPages.get(pageId), newPages.get(pageId)];
 		if (!old || !next) {
-			if (!samePages) gone.add(pageId);
+			if (!samePages) stale.add(pageId);
 			continue;
 		}
 		if (!changed.has(next)) continue;
 		const [had, has] = [await pageShapeIds(before, old), await pageShapeIds(now, next)];
 		if (had.size === has.size && [...had].every((id) => has.has(id))) continue;
-		for (const { pageId: page, shapeId } of targets)
-			if (page === pageId && shapeId !== undefined && !(had.has(shapeId) && has.has(shapeId)))
-				gone.add(`${pageId}/${shapeId}`);
+		for (const { pageId: page, shapeId } of all)
+			if (page === pageId && shapeId !== undefined && !has.has(shapeId))
+				(had.has(shapeId) ? removed : stale).add(`${pageId}/${shapeId}`);
+			else if (page === pageId && shapeId !== undefined && !had.has(shapeId))
+				stale.add(`${pageId}/${shapeId}`);
 	}
-	const isGone = ({ pageId, shapeId }: { pageId?: string; shapeId?: string }) =>
-		pageId !== undefined && (gone.has(pageId) || gone.has(`${pageId}/${shapeId}`));
-	if (!targets.some(isGone)) return result;
+	const isGone = (part: NamingPart, { pageId, shapeId }: Named) =>
+		pageId !== undefined &&
+		[pageId, `${pageId}/${shapeId}`].some(
+			(name) => removed.has(name) || (part === ISSUES && stale.has(name)),
+		);
+	const pruning = found.filter(({ part, targets }) =>
+		targets.some((target) => isGone(part, target)),
+	);
+	if (!pruning.length) return result;
 
 	const check = () => {
 		if (Date.now() >= deadline) fail('LIMIT_RUNTIME', 'Visio edit deadline exceeded.');
@@ -122,13 +195,18 @@ export async function dropIssuesOfRemovedTargets(
 		check,
 	);
 	const context = { pkg: opened.pkg, parts: opened.parts, limits, maxOutput, deadline, check };
-	const part = await openRelatedPart(context, VALIDATION);
-	const list = child(part.root, 'Issues');
-	if (part.created || !list) return result;
-	for (const issue of children(list, 'Issue')) if (isGone(targetOf(issue))) list.removeChild(issue);
-	const pruned = await writeRelatedPart(context, VALIDATION, part, result.diagnostics);
-	return {
-		...pruned,
-		changedParts: [...new Set([...result.changedParts, ...pruned.changedParts])],
-	};
+	let final = result;
+	for (const { part } of pruning) {
+		const target = await openRelatedPart(context, part.kind);
+		if (target.created) continue;
+		const gone = part.entries(target.root).filter((entry) => isGone(part, part.target(entry)));
+		if (!gone.length) continue;
+		for (const entry of gone) entry.parentNode!.removeChild(entry);
+		const pruned = await writeRelatedPart(context, part.kind, target, result.diagnostics);
+		final = {
+			...pruned,
+			changedParts: [...new Set([...final.changedParts, ...pruned.changedParts])],
+		};
+	}
+	return final;
 }
