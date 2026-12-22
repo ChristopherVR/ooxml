@@ -77,6 +77,44 @@ describe('onlyFormula', () => {
 		expect(onlyFormula(`<w:t xmlns:w="${W}">x</w:t>`)).toBe(false);
 	});
 
+	it.each([
+		['a commented range', '<w:commentRangeStart w:id="1"/><m:r/><w:commentRangeEnd w:id="1"/>'],
+		['an editable range', '<w:permStart w:id="1" w:ed="A"/><m:r/><w:permEnd w:id="1"/>'],
+		[
+			'a deleted control character',
+			'<m:f><m:fPr><m:ctrlPr><w:del w:id="1"><w:rPr><w:b/></w:rPr></w:del></m:ctrlPr></m:fPr></m:f>',
+		],
+		['an inserted run mark', '<m:r><w:ins w:id="1"><w:rPr/></w:ins><m:t>x</m:t></m:r>'],
+	])('accepts %s only with annotations', (_what, content) => {
+		expect(onlyFormula(math(content))).toBe(false);
+		expect(onlyFormula(math(content), { annotations: true })).toBe(true);
+	});
+
+	it.each([
+		['text outside a run', '<w:t>x</w:t>'],
+		['an element in a property', '<m:r><w:rPr><w:b><w:i/></w:b></w:rPr></m:r>'],
+		['an element in text', '<m:r><m:t><m:r/></m:t></m:r>'],
+		['text among properties', '<m:r><w:rPr><w:t>x</w:t></w:rPr></m:r>'],
+		['a processing instruction', '<m:r><?mso x?><m:t>x</m:t></m:r>'],
+		[
+			'compatibility markup',
+			'<m:r xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w"/>',
+		],
+	])('refuses %s in both modes', (_what, content) => {
+		expect(onlyFormula(math(content))).toBe(false);
+		expect(onlyFormula(math(content), { annotations: true })).toBe(false);
+	});
+
+	it('refuses a prefix it does not declare, which another document would', () => {
+		const bare = (attribute: string) =>
+			`<m:oMath xmlns:m="${M}"><m:r ${attribute}><m:t xml:space="preserve"> x</m:t></m:r></m:oMath>`;
+		expect(onlyFormula(bare(''))).toBe(true);
+		for (const attribute of ['r:id="rId1"', 'q:id="rId1"']) {
+			expect(onlyFormula(bare(attribute))).toBe(false);
+			expect(onlyFormula(bare(attribute), { annotations: true })).toBe(false);
+		}
+	});
+
 	it('refuses markup that cannot be read', () => {
 		expect(onlyFormula('<m:oMath>')).toBe(false);
 		expect(onlyFormula('')).toBe(false);
