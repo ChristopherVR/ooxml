@@ -9,7 +9,6 @@ import { defineVbaInputBox } from './inputbox';
 import { defineVbaMacrosDialog } from './macros-dialog';
 import { defineVbaMsgBox } from './msgbox';
 import { defineVbaTrustBar } from './trust-bar';
-import { defineVbaUserForm } from './user-form';
 import { defineVbaBasicPicker } from './basic-picker';
 
 export type * from './types';
@@ -65,11 +64,11 @@ export {
 	defineVbaEditor,
 } from './editor/vba-editor';
 
-/** Define every VBA element (idempotent; a no-op without a DOM). */
+/** Define every VBA element (idempotent; a no-op without a DOM). The document session loads and
+ * defines the element of a running form when a project holds one. */
 export function registerVbaElements(registry?: CustomElementRegistry): void {
 	defineVbaMacrosDialog(registry);
 	defineVbaTrustBar(registry);
-	defineVbaUserForm(registry);
 	defineVbaBasicPicker(registry);
 	defineVbaMsgBox(registry);
 	defineVbaInputBox(registry);

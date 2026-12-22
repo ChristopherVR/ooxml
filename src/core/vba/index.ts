@@ -11,6 +11,7 @@ export { DEFAULT_VBA_MODEL_LIMITS, resolveVbaModelLimits, type VbaModelLimits } 
 export { highlightVbaCode, type VbaHighlightRange } from './highlight';
 export {
 	listVbaProcedures,
+	macrosOf,
 	type VbaAutoExecInfo,
 	type VbaMacroInfo,
 	type VbaProcedureInfo,

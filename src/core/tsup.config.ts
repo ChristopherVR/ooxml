@@ -8,6 +8,7 @@ import { withSharedAreaEntries } from './scripts/shared-area-entries';
 import {
 	vbaEntries,
 	vbaExcelEntry,
+	vbaMacrosEntry,
 	vbaOpcEntry,
 	vbaRunClasses,
 	vbaWorkerSource,
@@ -751,7 +752,7 @@ const configs: Options[] = [
 		format: ['esm', 'cjs'],
 		splitting: false,
 		noExternal: [...shared.noExternal, /^vba-interpreter(?:\/|$)/],
-		esbuildPlugins: [vbaOpcEntry, vbaWorkerSource],
+		esbuildPlugins: [vbaOpcEntry, vbaMacrosEntry, vbaWorkerSource],
 	},
 	{
 		...shared,

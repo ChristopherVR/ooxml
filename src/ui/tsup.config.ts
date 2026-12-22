@@ -209,7 +209,8 @@ export default defineConfig([
 		format: ['esm'],
 		dts: false,
 		esbuildPlugins: [rawCss, vbaSharedControls],
-		splitting: false,
+		// The element of a running form loads only for a project that has one.
+		splitting: true,
 		clean: false,
 		treeshake: true,
 		platform: 'browser',

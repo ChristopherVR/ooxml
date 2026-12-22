@@ -116,6 +116,10 @@ export class VbaRunBridge {
 		const office = host?.(objects);
 		const documentObjects: { module: string; object: VbaWireObject }[] = [];
 		const modules = project.runnableModules();
+		if (!basic && modules.some((module) => module.kind === 'form')) {
+			(await import('../user-form')).defineVbaUserForm();
+			if (this.#runner !== runner) return null;
+		}
 		const forms = basic
 			? new Map<string, VbaUserFormBinding>()
 			: projectForms(
