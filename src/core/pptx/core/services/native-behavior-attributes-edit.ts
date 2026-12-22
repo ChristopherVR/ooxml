@@ -31,7 +31,7 @@ const VALUE_BEHAVIORS = [
 const COMMON_VALUES = {
 	additive: ['base', 'sum', 'repl', 'mult', 'none'],
 	accumulate: ['none', 'always'],
-	xfrmType: ['point', 'img'],
+	xfrmType: ['pt', 'img'],
 	override: ['normal', 'childStyle'],
 } as const;
 const CALC_MODES: readonly string[] = ['discrete', 'lin', 'fmla'];

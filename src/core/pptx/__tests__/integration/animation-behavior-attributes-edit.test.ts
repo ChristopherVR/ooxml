@@ -121,7 +121,7 @@ describe('behaviour attributes set from code', () => {
 		const before = slideData.rawTiming!;
 		const patch = editNativeBehaviorAttributes(before, slideData.nativeAnimations!, 5, {
 			accumulate: 'none',
-			xfrmType: 'point',
+			xfrmType: 'pt',
 			override: null,
 			calcMode: 'lin',
 		});
@@ -133,7 +133,7 @@ describe('behaviour attributes set from code', () => {
 		const saved = await handler.save(data.slides);
 		const xml = await slideXml(saved);
 		expect(xml).toMatch(
-			/<p:cBhvr\b(?=[^>]*additive="sum")(?=[^>]*accumulate="none")(?=[^>]*xfrmType="point")/,
+			/<p:cBhvr\b(?=[^>]*additive="sum")(?=[^>]*accumulate="none")(?=[^>]*xfrmType="pt")/,
 		);
 		expect(xml).not.toContain('override=');
 		// The visibility switch before it carries none of them.
@@ -144,7 +144,7 @@ describe('behaviour attributes set from code', () => {
 			calcMode: 'lin',
 			cBhvrAdditive: 'sum',
 			cBhvrAccumulate: 'none',
-			cBhvrXfrmType: 'point',
+			cBhvrXfrmType: 'pt',
 		});
 		expect(effect?.cBhvrOverride).toBeUndefined();
 	});
