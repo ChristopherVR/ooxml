@@ -20,6 +20,8 @@ import {
 } from 'ooxml-core/collab';
 import type { DocxEditorElement } from './index';
 import './index';
+import { insertPartsAction } from './insert-parts-open';
+import { matchSelection } from './match-selection';
 import { readBytes } from './picture-commands';
 import { acceptAllChanges } from './review-commands';
 import { selectedPictureControl } from './repeating-item-state';
@@ -588,6 +590,46 @@ describe('inserting the controls', () => {
 		expect(xml.match(/<w15:repeatingSectionItem\b/g)).toHaveLength(1);
 		undo(view.state, view.dispatch);
 		expect((await xmlOf(editor)).xml).not.toContain('w:sdt');
+	});
+	it('says that no control goes over several ranges, and changes nothing', async () => {
+		const editor = await open(await file(p('One') + p('Two')));
+		const view = viewOf(editor);
+		const ranges = [
+			{ from: 1, to: 4 },
+			{ from: 6, to: 9 },
+		];
+		view.dispatch(view.state.tr.setSelection(matchSelection(view.state.doc, ranges)));
+		const { doc } = view.state;
+		const refused = async () => {
+			await vi.waitFor(() => expect(notice(editor)).toContain('cannot be inserted here'));
+			editor.shadowRoot!.querySelector('.dve-protection-notice')!.remove();
+			expect(view.state.doc.eq(doc)).toBe(true);
+		};
+		for (const value of ['repeatingSection', 'picture', 'text'] as const) {
+			coreOf(editor).inserts.handle({ type: 'insertContentControl', value });
+			await refused();
+		}
+		void insertPartsAction(coreOf(editor), {
+			type: 'quickPart',
+			command: { kind: 'property', id: 'title' },
+		});
+		await refused();
+	});
+	it('says that a protected form takes no new control', async () => {
+		const editor = await open(
+			await file(p('One'), {
+				'word/settings.xml': `<w:settings xmlns:w="${W}"><w:documentProtection w:edit="forms" w:enforcement="1"/></w:settings>`,
+				'word/_rels/document.xml.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/settings" Target="settings.xml"/></Relationships>`,
+			}),
+		);
+		const view = viewOf(editor);
+		const { doc } = view.state;
+		for (const value of ['picture', 'text'] as const) {
+			coreOf(editor).inserts.handle({ type: 'insertContentControl', value });
+			await vi.waitFor(() => expect(notice(editor)).toContain('cannot be inserted here'));
+			editor.shadowRoot!.querySelector('.dve-protection-notice')!.remove();
+			expect(view.state.doc.eq(doc)).toBe(true);
+		}
 	});
 	it('puts table rows in a section', async () => {
 		const editor = await open(await file(table(row('r1') + row('r2'))));

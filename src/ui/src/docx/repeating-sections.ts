@@ -271,7 +271,9 @@ export async function wrapInRepeatingSection(
 	if (view.isDestroyed || !view.editable) return false;
 	if (host.recordsChanges?.()) return refuse('Turn off Track Changes to insert this control.');
 	const story = storyOf(view, host);
-	const { from, to } = view.state.selection;
+	const { from, to, ranges } = view.state.selection;
+	// Only the first of several ranges would go in the section.
+	if (ranges.length > 1) return refuse('A content control cannot be inserted here.');
 	const focus = host.tools.paragraphIdAt(view.state, from);
 	// A cell selection starts before its first paragraph and ends after its last.
 	const ids: string[] = [];
@@ -351,5 +353,7 @@ export async function insertPictureControl(
 			view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
 	});
 	host.tools.focusView(view);
-	return view.state.doc !== state.doc;
+	if (view.state.doc !== state.doc) return true;
+	showProtectionNotice(view, translate(host.locale, 'A content control cannot be inserted here.'));
+	return false;
 }

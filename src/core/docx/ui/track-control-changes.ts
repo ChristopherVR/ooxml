@@ -4,6 +4,7 @@
 import type { Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { AddMarkStep, AttrStep, RemoveMarkStep, type Step } from 'prosemirror-transform';
+import { removedByEdit } from '../content-control-edit';
 import type { ContentControl } from '../content-control-model';
 import { controlsOf, setControls, withControls } from './content-control-spans';
 import { inlineTextRevision } from './review-inline-revisions';
@@ -68,7 +69,8 @@ function contentOf(doc: Node, pos: number, ids: ReadonlySet<string>) {
 /**
  * The state of a cell's or paragraph's control at `pos`. A placeholder is no content: one that is
  * typed over goes without a revision, and one that would come back waits while the deleted text is
- * still there, so that rejecting the deletion leaves the control as it was.
+ * still there, so that rejecting the deletion leaves the control as it was. So does the removal of a
+ * control in a cell with its text.
  */
 function setControlState(
 	tr: Transaction,
@@ -87,9 +89,17 @@ function setControlState(
 		}
 		const { insertion } = tr.doc.type.schema.marks;
 		if (insertion) for (const { from, to } of found) tr.removeMark(from, to, insertion);
-	} else if (step.attr === 'contentControl' && before?.showingPlaceholder)
-		if (!after?.showingPlaceholder)
-			for (const { from, to } of contentOf(tr.doc, pos, deleted).found) tr.delete(from, to);
+	} else if (
+		step.attr === 'contentControl' &&
+		before?.showingPlaceholder &&
+		!after?.showingPlaceholder
+	)
+		for (const { from, to } of contentOf(tr.doc, pos, deleted).found) tr.delete(from, to);
+	else if (step.attr === 'contentControl' && before && !after && !removedByEdit(before)) {
+		// The cell's placeholder is no content of it: what is typed over that goes in no such control.
+		const cell = tr.doc.resolve(pos).parent.attrs.contentControl as ContentControl | null;
+		if (!cell?.showingPlaceholder && contentOf(tr.doc, pos, deleted).found.length) return;
+	}
 	tr.setNodeAttribute(pos, step.attr, after);
 }
 

@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { matchSelection } from './match-selection';
 import { schema } from './schema';
 import { fromRanges } from './table-cell-selection';
-import { trackChangesPlugin } from './track-changes-mode';
+import { REMOTE_TRANSACTION_META, trackChangesPlugin } from './track-changes-mode';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -248,6 +248,28 @@ describe('one content control', () => {
 		actions.type(commented);
 		expect(cells(commented)).toEqual(['+x']);
 		commented.destroy();
+	});
+
+	it('keeps a control in the cell, unless temporary, while its deleted text is there', () => {
+		const nested = (temporary: boolean) => {
+			const view = open([filled], { tracked: true });
+			const inner: ContentControl = { id: '8', level: 'block', kind: 'richText', temporary };
+			view.updateState(
+				view.state.apply(
+					view.state.tr
+						.setNodeAttribute(3, 'contentControl', inner)
+						.setMeta(REMOTE_TRANSACTION_META, true),
+				),
+			);
+			selectFirst(view);
+			actions.delete(view);
+			expect(cells(view)).toEqual(['-abc']);
+			const held = view.state.doc.nodeAt(3)?.attrs.contentControl;
+			view.destroy();
+			return held;
+		};
+		expect(nested(false)).toMatchObject({ id: '8' });
+		expect(nested(true)).toBeNull();
 	});
 
 	it('cannot be added to the protected text of a form', () => {

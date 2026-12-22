@@ -2892,7 +2892,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       its text (`src/ui/src/docx/content-control-ranges.test.ts`, not run yet). Open: what the
       control stores beside its text (a check box's state, a list's or date's value) has no
       revision there, so rejecting the edit brings back the text and not that state; and a
-      placeholder waits until the deleted text is accepted and the cell is edited again.
+      placeholder waits until the deleted text is accepted and the cell is edited again. A control
+      around a paragraph of that cell stays with its deleted text, and empty once that is accepted.
 - [ ] **P2** A table cell whose content is wrapped in tagged cell and row content controls is laid
       out narrower in Print Layout than in Word, so a long word breaks inside the cell and the end
       tags are clipped at the cell edge (`block-content-control-tags.docx` against Word's PDF).

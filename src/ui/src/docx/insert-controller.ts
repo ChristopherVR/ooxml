@@ -303,8 +303,10 @@ export class InsertController {
 					.catch((error) => this.host.reportError(error));
 		} else if (action.type === 'insertContentControl') {
 			const tr = view?.editable && insertContentControl(view.state, action.value);
+			const before = view?.state.doc;
 			if (view && tr) view.dispatch(tr.scrollIntoView());
-			else if (view?.editable)
+			// No place for it, or the document's protection refused it.
+			if (view?.editable && view.state.doc === before)
 				void import('./protection-notice')
 					.then(({ showProtectionNotice }) =>
 						showProtectionNotice(

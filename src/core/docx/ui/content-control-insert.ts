@@ -80,7 +80,7 @@ function controlsAround(state: EditorState, spans: readonly ControlSpan[]): read
 }
 
 /** A new control goes past the locks, which its place was checked for, not past forms protection. */
-export const NEW_CONTROL: ControlEditScope = { forms: false };
+export const NEW_CONTROL: ControlEditScope = { steps: 'all', forms: false };
 
 export interface Place {
 	from: number;

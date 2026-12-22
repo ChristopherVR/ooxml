@@ -51,8 +51,10 @@ export function insertDocumentProperty(
 		`[${label}]`,
 	);
 	if (!tr) return false;
+	const { doc } = view.state;
 	view.dispatch(closeHistory(tr).scrollIntoView());
-	return true;
+	// The document's protection can refuse it.
+	return view.state.doc !== doc;
 }
 
 /**
@@ -149,8 +151,10 @@ export async function runQuickPart(
 	locale: EditorLocale,
 	shared: readonly GlossaryEntry[] = [],
 ): Promise<void> {
-	if (command.kind === 'property') insertDocumentProperty(view, host.model(), command.id, locale);
-	else {
+	if (command.kind === 'property') {
+		if (!insertDocumentProperty(view, host.model(), command.id, locale))
+			showProtectionNotice(view, translate(locale, 'A content control cannot be inserted here.'));
+	} else {
 		const source = command.shared ? shared : (host.model().glossary ?? []);
 		const entry = source.filter((item) => glossaryEntryKey(item) === command.key)[command.nth ?? 0];
 		if (entry) await insertWholeEntry(view, host, entry, locale);

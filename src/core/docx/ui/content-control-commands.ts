@@ -35,8 +35,8 @@ export const CONTROL_EDIT_META = 'dve-content-control';
  * all of it past the locks and forms protection, this only what it names.
  */
 export interface ControlEditScope {
-	/** The steps that are the controls' own; the guards judge the others. All of them by default. */
-	steps?: ReadonlySet<number>;
+	/** The steps that are the controls' own; the guards judge the others. */
+	steps: ReadonlySet<number> | 'all';
 	/** False for a new control: it changes the form, which forms protection judges as any edit. */
 	forms?: boolean;
 }
@@ -50,7 +50,8 @@ export function controlEditSteps(
 	if (!scope) return () => false;
 	if (scope === true) return () => true;
 	if (guard === 'forms' && scope.forms === false) return () => false;
-	return (step) => scope.steps?.has(step) ?? true;
+	const { steps } = scope;
+	return (step) => steps === 'all' || steps.has(step);
 }
 
 export const PLACEHOLDER_STYLE = 'PlaceholderText';
