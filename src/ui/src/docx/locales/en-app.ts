@@ -107,6 +107,8 @@ export const enApp = {
 	'Zoom level': 'Zoom level',
 	'Reset zoom': 'Reset zoom',
 	'No matching commands': 'No matching commands',
+	'Discard unsaved changes and open another document?':
+		'Discard unsaved changes and open another document?',
 	'Discard unsaved changes and start a new document?':
 		'Discard unsaved changes and start a new document?',
 	'Character style': 'Character style',

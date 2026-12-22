@@ -461,6 +461,8 @@ export class EditorChrome {
 
 	/** Opens from the host's storage when it can open, else shows the file picker. */
 	private async open(): Promise<void> {
+		// Asked before the picker, as Excel does; the file picked there then loads without a question.
+		if (!(await this.confirmDiscard('Discard unsaved changes and open another document?'))) return;
 		const storage = this.host.storage?.();
 		if (!storage?.open) return this.fileInput.click();
 		const file = await storage.open();
@@ -470,11 +472,13 @@ export class EditorChrome {
 	}
 
 	/**
-	 * Loads a file chosen in a cloud place. It does not announce `file-command`: the host chose to
-	 * offer the place. A failed load keeps the File view open and reports the error.
+	 * Loads a file chosen in a cloud place, after asking about unsaved changes. It does not announce
+	 * `file-command`: the host chose to offer the place. A failed load keeps the File view open and
+	 * reports the error.
 	 */
 	async openCloudFile(file: CloudOpenedFile): Promise<void> {
 		if (this.host.customization().fileCommands.has('open')) return;
+		if (!(await this.confirmDiscard('Discard unsaved changes and open another document?'))) return;
 		try {
 			await this.host.load(file.bytes, file.fileName, file);
 			this.setSaveState('saved');
@@ -484,20 +488,27 @@ export class EditorChrome {
 		}
 	}
 
-	private async newDocument(): Promise<void> {
+	/** Whether another document may take this one's place; asks when that would lose something. */
+	private async confirmDiscard(
+		question:
+			| 'Discard unsaved changes and open another document?'
+			| 'Discard unsaved changes and start a new document?',
+	): Promise<boolean> {
+		// A save under way may still fail.
+		if (!this.isDirty && this.state !== 'saving') return true;
 		const locale = this.host.locale();
-		if (
-			this.isDirty &&
-			!(await confirmDialog({
-				title: translate(locale, 'Unsaved changes'),
-				message: translate(locale, 'Discard unsaved changes and start a new document?'),
-				confirmLabel: translate(locale, 'Discard'),
-				cancelLabel: translate(locale, 'Cancel'),
-				tone: 'danger',
-				host: this.host.element,
-			}))
-		)
-			return;
+		return confirmDialog({
+			title: translate(locale, 'Unsaved changes'),
+			message: translate(locale, question),
+			confirmLabel: translate(locale, 'Discard'),
+			cancelLabel: translate(locale, 'Cancel'),
+			tone: 'danger',
+			host: this.host.element,
+		});
+	}
+
+	private async newDocument(): Promise<void> {
+		if (!(await this.confirmDiscard('Discard unsaved changes and start a new document?'))) return;
 		this.host.newDocument();
 		this.fileName = DEFAULT_FILE_NAME;
 		this.setSaveState('saved');

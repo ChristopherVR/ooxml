@@ -119,6 +119,8 @@ export const esApp: AppStrings = {
 	'Zoom level': 'Nivel de zoom',
 	'Reset zoom': 'Restablecer zoom',
 	'No matching commands': 'No hay comandos coincidentes',
+	'Discard unsaved changes and open another document?':
+		'¿Descartar los cambios sin guardar y abrir otro documento?',
 	'Discard unsaved changes and start a new document?':
 		'¿Descartar los cambios sin guardar y empezar un documento nuevo?',
 	'Character style': 'Estilo de carácter',

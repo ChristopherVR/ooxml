@@ -406,8 +406,9 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	/**
 	 * Opens a file a host got from a `CloudFileProvider` (its own picker or a start page), exactly as
 	 * File > Open > OneDrive does: the file's name, read-only when `file.canEdit` is false, and Save
-	 * routed to `file.storage` until another document loads. A load failure is reported through
-	 * `document-error`. Does nothing when the host removed the Open command.
+	 * routed to `file.storage` until another document loads. Unsaved changes are asked about first;
+	 * `load()` never asks. A load failure is reported through `document-error`. Does nothing when the
+	 * host removed the Open command.
 	 */
 	async openCloudFile(file: CloudOpenedFile): Promise<void> {
 		await this.core.shell.chrome?.openCloudFile(file);
