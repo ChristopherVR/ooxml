@@ -6,7 +6,9 @@
 //   strictly inside a deletion; an empty range at a deletion's edge stays;
 // - splitting, joining and deleting paragraphs carry each edge to the paragraph its text is in;
 // - a range cut with its text comes back where that text is pasted, if no range of its name is
-//   left; pasted text copies no range.
+//   left; pasted text copies no range;
+// - a range in paragraphs that an edit takes out and puts in again goes with them
+//   (replaced-blocks.ts).
 // Because the anchors are node attributes, undo and redo restore them with the text.
 import { Plugin, type EditorState, type PluginKey, type Transaction } from 'prosemirror-state';
 import { AttrStep, type StepMap } from 'prosemirror-transform';
@@ -17,6 +19,7 @@ import { sameAnchorList, sortAnchors, storedAnchors, type TextAnchor } from '../
 import { changedRanges } from './changed-ranges';
 import { cutRanges, pastedCut, type CutRanges } from './cut-anchors';
 import { fromRoom } from './pasted-ranges';
+import { rangesInReplacedBlocks } from './replaced-blocks';
 import { anchorsAfterRoomUndo, rebasedAnchors, receivedSteps } from './shared-anchors';
 
 /** An anchor at an absolute document position. */
@@ -61,6 +64,10 @@ function deletedAround(map: StepMap, pos: number): boolean {
 	return across;
 }
 
+/** The side of an insertion an anchor keeps to. */
+const assocOf = (rules: RangeRules, anchor: PlacedAnchor): -1 | 1 =>
+	anchor.block && anchor.edge === 'end' ? 1 : edgeAssoc(rules, anchor.edge);
+
 /**
  * Moves anchors through the step maps of an edit by Word's rules (see the top of this file). A
  * block end (after a paragraph mark) takes in text typed at the end of its paragraph. Anchors of
@@ -84,16 +91,14 @@ export function mapAnchors(
 		let from = start?.pos;
 		let to = end?.pos;
 		let deleted = false;
-		const assoc = (anchor: PlacedAnchor | undefined) =>
-			!anchor ? -1 : anchor.block && anchor.edge === 'end' ? 1 : edgeAssoc(rules, anchor.edge);
 		for (const map of maps) {
 			if (from !== undefined && to !== undefined) {
 				if (from < to) deleted = deletedWithin(map, from, to) >= to - from;
 				else if (from === to) deleted = deletedAround(map, from);
 				if (deleted) break;
 			}
-			if (from !== undefined) from = map.map(from, assoc(start));
-			if (to !== undefined) to = map.map(to, assoc(end));
+			if (start && from !== undefined) from = map.map(from, assocOf(rules, start));
+			if (end && to !== undefined) to = map.map(to, assocOf(rules, end));
 		}
 		if (deleted) continue;
 		if (start && from !== undefined)
@@ -102,6 +107,30 @@ export function mapAnchors(
 			result.push({ anchor: { ...end, pos: Math.max(to, from ?? to) }, index: order.get(end)! });
 	}
 	return result.sort((a, b) => a.index - b.index).map(({ anchor }) => anchor);
+}
+
+/** The anchors of `before` in `after`, which `maps` lead to: see the top of this file. */
+function anchorsAfterEdit(
+	anchors: readonly PlacedAnchor[],
+	maps: readonly StepMap[],
+	before: ProseMirrorNode,
+	after: ProseMirrorNode,
+	rules: RangeRules,
+): PlacedAnchor[] {
+	const replaced = rangesInReplacedBlocks(anchors, maps, before, after, (anchor) =>
+		assocOf(rules, anchor),
+	);
+	if (!replaced.size) return mapAnchors(anchors, maps, rules);
+	const key = ({ name, edge }: PlacedAnchor) => `${edge} ${name}`;
+	const order = new Map(anchors.map((anchor, index) => [key(anchor), index]));
+	return [
+		...mapAnchors(
+			anchors.filter(({ name }) => !replaced.has(name)),
+			maps,
+			rules,
+		),
+		...[...replaced.values()].flatMap((range) => range ?? []),
+	].sort((a, b) => order.get(key(a))! - order.get(key(b))!);
 }
 
 /** The textblock position (`before`) and offset an anchor at `pos` belongs to in `doc`. */
@@ -368,7 +397,8 @@ export function anchorMappingPlugin(options: {
 				return null;
 			}
 			const maps = stepMaps?.(trs) ?? trs.flatMap((tr) => tr.mapping.maps);
-			const mapped = rebased?.placed ?? mapAnchors(anchors, maps, rules);
+			const mapped =
+				rebased?.placed ?? anchorsAfterEdit(anchors, maps, oldState.doc, newState.doc, rules);
 			const placed = [
 				...mapped,
 				...restored,

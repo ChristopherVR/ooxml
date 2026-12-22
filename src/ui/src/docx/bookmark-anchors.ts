@@ -110,7 +110,8 @@ export function sameBookmarkAnchors(
 /**
  * The step maps from the old document to the new one. Tracked changes undo an edit and make it
  * again as revisions (`trackChangesPlugin`): the text it seemed to delete is kept, so only the
- * tracked steps count.
+ * tracked steps count. A tracked table edit or joined paragraph only adds its marks to what the
+ * edit made: then all steps count.
  */
 function netStepMaps(trs: readonly Transaction[]): StepMap[] {
 	let tracked = -1;
@@ -122,8 +123,11 @@ function netStepMaps(trs: readonly Transaction[]): StepMap[] {
 	const undone = trs
 		.slice(0, tracked)
 		.reduce((sum, tr) => sum + (tr.docChanged ? tr.steps.length : 0), 0);
+	const replay = trs[tracked]!;
+	if (!(replay.docs[undone] ?? replay.doc).eq(trs[0]!.before))
+		return trs.flatMap((tr) => tr.mapping.maps);
 	return [
-		...trs[tracked]!.mapping.maps.slice(undone),
+		...replay.mapping.maps.slice(undone),
 		...trs.slice(tracked + 1).flatMap((tr) => tr.mapping.maps),
 	];
 }

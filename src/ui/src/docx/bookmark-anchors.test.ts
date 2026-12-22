@@ -242,6 +242,50 @@ describe('bookmarks follow their text in the editor', () => {
 	});
 });
 
+describe('bookmarks in paragraphs an edit takes out and puts in again', () => {
+	const THREE =
+		`<w:p>${start(1, 'one')}${run('First')}${end(1)}</w:p>` +
+		`<w:p>${run('Se')}${start(2, 'span')}${run('cond')}</w:p>` +
+		`<w:p>${run('Thi')}${end(2)}${run('rd')}</w:p>`;
+	/** Puts the paragraphs `order` in place of all of them, in one step. */
+	const place = (editor: Awaited<ReturnType<typeof open>>, order: readonly number[]) =>
+		editor.apply((tr) =>
+			tr.replaceWith(
+				0,
+				tr.doc.content.size,
+				order.map((index) => tr.doc.child(index)),
+			),
+		);
+
+	it('go where their paragraphs go, and back on undo', async () => {
+		const editor = await open(THREE);
+		const before = await editor.saved();
+		place(editor, [1, 2, 0]);
+		expect(await editor.saved()).toEqual(['Se[spancond', 'Thispan]rd', '[oneFirstone]']);
+		editor.command(undo);
+		expect(await editor.saved()).toEqual(before);
+		editor.command(redo);
+		expect(await editor.saved()).toEqual(['Se[spancond', 'Thispan]rd', '[oneFirstone]']);
+	});
+
+	it('cover the text between their edges when these change places', async () => {
+		const editor = await open(THREE);
+		place(editor, [2, 0, 1]);
+		expect(await editor.saved()).toEqual(['Thi[spanrd', '[oneFirstone]', 'Sespan]cond']);
+	});
+
+	it('keep what is left when the paragraph of an edge does not come back', async () => {
+		const editor = await open(THREE);
+		const before = await editor.saved();
+		place(editor, [0, 2]);
+		expect(await editor.saved()).toEqual(['[oneFirstone]', '[spanThispan]rd']);
+		editor.command(undo);
+		expect(await editor.saved()).toEqual(before);
+		place(editor, [1, 2]);
+		expect(await editor.saved()).toEqual(['Se[spancond', 'Thispan]rd']);
+	});
+});
+
 describe('bookmark markers at one place', () => {
 	it('keep the order Word wrote them in when other text is edited (23-ompi)', async () => {
 		// Word ends "c" between "a" and "b", all after the last character.

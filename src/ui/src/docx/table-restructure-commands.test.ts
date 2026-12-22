@@ -2,10 +2,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { loadDocx, type Table, type TableCell } from 'ooxml-core/docx';
-import { tableStructureGuardPlugin } from 'ooxml-core/docx/ui';
-import { history, undo } from 'prosemirror-history';
+import { tableStructureGuardPlugin, trackChangesPlugin } from 'ooxml-core/docx/ui';
+import { history, redo, undo } from 'prosemirror-history';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
+import { bookmarkAnchorsPlugin } from './bookmark-anchors';
 import { docToModel, modelToDoc } from './model-adapter';
 import { schema } from './schema';
 import { canExecuteTableCommand, executeTableCommand, type TableCommand } from './table-commands';
@@ -39,7 +40,7 @@ afterEach(() => {
 	document.body.replaceChildren();
 });
 
-async function setup(xml: string, selectText: string) {
+async function setup(xml: string, selectText: string, tracked = false) {
 	const zip = new JSZip();
 	zip.file('word/document.xml', xml);
 	const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
@@ -53,7 +54,19 @@ async function setup(xml: string, selectText: string) {
 	const state = EditorState.create({
 		doc,
 		selection: TextSelection.create(doc, at),
-		plugins: [history(), tableStructureGuardPlugin()],
+		plugins: [
+			history(),
+			tableStructureGuardPlugin(),
+			...(tracked
+				? [
+						trackChangesPlugin(
+							() => 'Test User',
+							() => true,
+						),
+					]
+				: []),
+			bookmarkAnchorsPlugin(),
+		],
 	});
 	const host = document.createElement('div');
 	document.body.append(host);
@@ -135,6 +148,49 @@ describe('table commands on merged tables', () => {
 		expect(ctx.view.state.doc.eq(before)).toBe(false);
 		undo(ctx.view.state, ctx.view.dispatch);
 		expect(ctx.view.state.doc.eq(before)).toBe(true);
+	});
+
+	describe('with a bookmark from D to the paragraph after the table', () => {
+		const from = '<w:bookmarkStart w:id="1" w:name="Span"/>';
+		const to = '<w:bookmarkEnd w:id="1"/>';
+		const xml = MERGED.replace(p('D'), p('D').replace('<w:p>', `<w:p>${from}`)).replace(
+			'<w:sectPr/>',
+			`${p('After').replace('</w:p>', `${to}</w:p>`)}<w:sectPr/>`,
+		);
+		/** The text of the paragraphs that hold the two edges in the saved file. */
+		const edges = async (ctx: Awaited<ReturnType<typeof setup>>) => {
+			const saved = await ctx.loaded.save(docToModel(ctx.view.state.doc, ctx.loaded.model));
+			const written = await (
+				await JSZip.loadAsync(saved)
+			)
+				.file('word/document.xml')!
+				.async('string');
+			const paragraphs = written.match(/<w:p>.*?<\/w:p>/gs) ?? [];
+			return [from, to].map((edge) =>
+				paragraphs
+					.filter((each) => each.includes(edge))
+					.map((each) => /<w:t>([^<]*)/.exec(each)?.[1]),
+			);
+		};
+
+		it.each([false, true])(
+			'keeps it when a row is added, undone and redone: tracked %s',
+			async (tracked) => {
+				const ctx = await setup(xml, 'C', tracked);
+				executeTableCommand(ctx.view, 'rowBefore');
+				expect(await edges(ctx)).toEqual([['D'], ['After']]);
+				undo(ctx.view.state, ctx.view.dispatch);
+				expect(await edges(ctx)).toEqual([['D'], ['After']]);
+				redo(ctx.view.state, ctx.view.dispatch);
+				expect(await edges(ctx)).toEqual([['D'], ['After']]);
+			},
+		);
+
+		it('starts it at the next text when its first column is deleted', async () => {
+			const ctx = await setup(xml, 'D');
+			executeTableCommand(ctx.view, 'deleteColumn');
+			expect(await edges(ctx)).toEqual([['After'], ['After']]);
+		});
 	});
 
 	it('deletes a column and a row', async () => {
