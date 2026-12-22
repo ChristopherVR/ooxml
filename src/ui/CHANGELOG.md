@@ -6,6 +6,86 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.23.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.23.0) - 2026-12-22
+
+### Features
+
+- **docx:** Add Phonetic Guide to Word's Home tab ([f72febd](https://github.com/ChristopherVR/ooxml/commit/f72febd82133e8d9aeaa31df34bdecd637a33b01))
+- **docx:** Add Text Effects and Typography to Word's Home tab ([1602ace](https://github.com/ChristopherVR/ooxml/commit/1602ace299624fe557b0e97cd338d560b6d9b8f7))
+- **xlsx:** Show queries and connections in a task pane ([22777ff](https://github.com/ChristopherVR/ooxml/commit/22777ff5cfb7235e91722031dd42a12b7b9ee6ea))
+- **xlsx:** Draw 3-D rotation, extrusion and bevels on shapes ([8ff7182](https://github.com/ChristopherVR/ooxml/commit/8ff71825f319ed9db22c496611b264639aebc952))
+- **xlsx:** Switch sheet views while sharing, filter them by colour ([2a124e9](https://github.com/ChristopherVR/ooxml/commit/2a124e95fd92103dbabf91aa1c5ed604b0e74e99))
+- **docx:** Edit repeating sections and insert picture controls ([5bebeae](https://github.com/ChristopherVR/ooxml/commit/5bebeae9dd32327b1eeda7ce521c216db05d985f))
+- **docx:** Keep, insert and fill nested inline content controls ([a559d5d](https://github.com/ChristopherVR/ooxml/commit/a559d5d5860c88a43e80f8172d9875f455f08116))
+- **docx:** Insert and use building block gallery controls ([81b2fdf](https://github.com/ChristopherVR/ooxml/commit/81b2fdf60c0b8828b1bea154ac02ae15a331cdab))
+- **vba:** Run forms with choices, lists, spin buttons and scroll bars ([a38ef3e](https://github.com/ChristopherVR/ooxml/commit/a38ef3e04ca8a734ec67e3deb4aeba3aff01a923))
+- **pptx:** Open file > new in its own tab in the office app ([5ca6d63](https://github.com/ChristopherVR/ooxml/commit/5ca6d63321c2d2a0a18b6559c4ae4c1337dd24d3))
+
+### Bug Fixes
+
+- **docx:** Keep both notes when two people add one at once ([768b754](https://github.com/ChristopherVR/ooxml/commit/768b754cab487d9ba37918ec1e58c5b1ad05f39f))
+- **docx:** Draw shared note ids from the range Word accepts ([23d7bcf](https://github.com/ChristopherVR/ooxml/commit/23d7bcf1fadf1caf63f7893b6382efc68144521c))
+- **docx:** Settle shared notes at once, whatever a room holds ([92b8bea](https://github.com/ChristopherVR/ooxml/commit/92b8bea057c2da64e787efbdcd4f26a445699d97))
+- **docx:** Bring a note back with its reference in a shared document ([f789f47](https://github.com/ChristopherVR/ooxml/commit/f789f47c405f5bfa97a59d59e51291d83a2c4c60))
+- **docx:** Make text effects and phonetic guides match Word ([563a0ef](https://github.com/ChristopherVR/ooxml/commit/563a0efc4bf820bfca2bc5f3ddca485b66bab260))
+- **docx:** Offer right vertical phonetic guides and harden the new effects ([326e290](https://github.com/ChristopherVR/ooxml/commit/326e2908bf5674f2ded48df77df35be8224b722a))
+- **docx:** Keep bookmarks on their text through undo and shared edits ([bcbcd95](https://github.com/ChristopherVR/ooxml/commit/bcbcd95e22938fc4d22b18213cc4c7dc2cda32af))
+- **docx:** Undo only this person's notes in a step session ([7213902](https://github.com/ChristopherVR/ooxml/commit/7213902ce4a07fd8c3422526e1cb09fbf388b1bc))
+- **docx:** Keep bookmarks and undo steps apart in the format dialogs ([40a20db](https://github.com/ChristopherVR/ooxml/commit/40a20dbe6dece77baa491b6da815526c925f7aa1))
+- **docx:** Keep repeating section edits on their item and data ([87afaa4](https://github.com/ChristopherVR/ooxml/commit/87afaa46e936401e04f79ed1ddf24de3e86b0ad6))
+- **docx:** Keep ranges and shared edits around replaced controls ([0de12d7](https://github.com/ChristopherVR/ooxml/commit/0de12d7e4f746eb54dcabab9f943fc94fe152910))
+- **docx:** Keep the add item button beside right-to-left text ([299d6cc](https://github.com/ChristopherVR/ooxml/commit/299d6cc13ca028afa6bc593f6266e67384111147))
+- **docx:** Read the content controls around pictures as those of text ([1d944f7](https://github.com/ChristopherVR/ooxml/commit/1d944f749815616b7440af4aeec159232d200752))
+- **docx:** Keep merged cells and nested tables of an inserted table ([a44c1f4](https://github.com/ChristopherVR/ooxml/commit/a44c1f4fc2fc23d5f27edcfe41818388d33bed06))
+- **docx:** Leave notes and comments out of inserted building blocks ([b4809a9](https://github.com/ChristopherVR/ooxml/commit/b4809a90933ec67865af744d5ff2d65ff57ed86b))
+- **docx:** Refuse item edits in a cell that also holds a table ([a3184c8](https://github.com/ChristopherVR/ooxml/commit/a3184c8b86d884474dd7873747cb76ebbeb3cc77))
+- **docx:** Read tables inside the content controls of a cell ([0c9b046](https://github.com/ChristopherVR/ooxml/commit/0c9b046f3281d9d9620fd173120c9dd28cdf5e85))
+- **docx:** Keep a table put in a cell of an existing table ([1f14a56](https://github.com/ChristopherVR/ooxml/commit/1f14a566ca05a5afe4c53b27bd452c71b8b44c2b))
+- **docx:** Say what an inserted building block leaves out ([8603101](https://github.com/ChristopherVR/ooxml/commit/860310160ef58ed5a6052c5ceb40ca5791bc1458))
+- **vba:** Run macros when the form element cannot load ([387799f](https://github.com/ChristopherVR/ooxml/commit/387799f23d8e1a08db1f1b2c2a8387fef5ba6ebb))
+- **vba:** Toggle list rows by click and tell drags from track clicks ([06cfaf7](https://github.com/ChristopherVR/ooxml/commit/06cfaf7bda26b6b0bd867cb16bd048aaa2af5c46))
+- **vba:** Drop list choices whose rows a macro replaced ([4ebc367](https://github.com/ChristopherVR/ooxml/commit/4ebc367c1ba673973add13326495de1778528aee))
+- **vba:** Show chosen form rows and toggles in contrast themes ([4049f99](https://github.com/ChristopherVR/ooxml/commit/4049f99fd50dce558a01c8a210b675d2fa7f5229))
+- **docx:** Draw nested table previews from co-authors as text only ([307e6f7](https://github.com/ChristopherVR/ooxml/commit/307e6f73beb627c93543cd86be28f9d668addfbc))
+- **docx:** Keep fields that reach outside a document out of pastes ([7df497f](https://github.com/ChristopherVR/ooxml/commit/7df497f20473ec6040df34f25760d0d3c55efad9))
+- **docx:** Draw shared field, picture and border values as text ([32a4d1f](https://github.com/ChristopherVR/ooxml/commit/32a4d1f783f5ba8c726d056de7a3b7128dd44235))
+- **docx:** Save comment markup only as the own document had it ([fc3a466](https://github.com/ChristopherVR/ooxml/commit/fc3a46678e81b08843d0cea355f1dd7e06dca461))
+- **docx:** Save drawing markup only as the own document had it ([d2d9e66](https://github.com/ChristopherVR/ooxml/commit/d2d9e669d702e5d186c9e9f4eaeaf8f1a6012d00))
+- **docx:** Check the equations of a shared document before saving ([c92a967](https://github.com/ChristopherVR/ooxml/commit/c92a967c2b61f8189ed31318c8c4c3f340486804))
+- **docx:** Check every kept markup of a shared document before saving ([48a1a8e](https://github.com/ChristopherVR/ooxml/commit/48a1a8edb8916d3b97c124ae50c5464c782fdfba))
+- **docx:** Ask before opening over unsaved changes ([7dcc100](https://github.com/ChristopherVR/ooxml/commit/7dcc100fcbe7e4d3b36e297935a6757124093ea0))
+- **visio:** Ask before replacing unsaved changes ([607e38b](https://github.com/ChristopherVR/ooxml/commit/607e38bc14d7e5e4d706ed9d27247dde661e5edc))
+- **docx:** Keep the paragraphs of WordArt edited in the dialog ([cfe1caa](https://github.com/ChristopherVR/ooxml/commit/cfe1caa61cd2152d3a6516a84a2dc646c17851ed))
+- **docx:** Show that a co-author's content was left out ([ab75a47](https://github.com/ChristopherVR/ooxml/commit/ab75a4792d13f44733e94a3c29f3e192feed34d9))
+- **docx:** Save a shared document without a drawing that fails ([e23c80d](https://github.com/ChristopherVR/ooxml/commit/e23c80d95f3ab216953451548baed54705f6f416))
+- **ui:** Keep file > new from saving over the old file ([94bfed0](https://github.com/ChristopherVR/ooxml/commit/94bfed04f02938a24290e6606ed99ca8882f8cc5))
+- **ui:** Open the wordart dialog in another window's document ([10a4b8b](https://github.com/ChristopherVR/ooxml/commit/10a4b8b3f1a0b1c95231afdf6656df53b750760b))
+- **pptx:** Keep file > new from saving over the old file ([b2478b6](https://github.com/ChristopherVR/ooxml/commit/b2478b6c8e376f3fa9a1bf2308441a7e8d51ce73))
+- **docx:** Repeat what a file lacks when it is saved after a copy ([bd3e217](https://github.com/ChristopherVR/ooxml/commit/bd3e21752607b908a0594f84923cc02b6cdfb565))
+- **ui:** Keep a new document new through signing and events ([734b971](https://github.com/ChristopherVR/ooxml/commit/734b97171f9e03fdd6c8081292f87aa18ad7ea59))
+- **ui:** Go on with AutoRecover after signing a document ([ddfdee4](https://github.com/ChristopherVR/ooxml/commit/ddfdee4018a970b31a191cf9b8c1d81428a1b920))
+- **pptx:** Take a saved new presentation as its own file ([2dd34f4](https://github.com/ChristopherVR/ooxml/commit/2dd34f4f22e933a61f6e8d894c8d2372dd49230d))
+- **docx:** Compare deeply nested drawings within the stack ([2463e99](https://github.com/ChristopherVR/ooxml/commit/2463e997db41eca88d49ff8051014e469d943e16))
+
+### Performance
+
+- **drawingml:** Keep the 3-D depth table out of the main entry ([2642848](https://github.com/ChristopherVR/ooxml/commit/2642848e9a68cec51cd7534d84ff241619fdd304))
+- **docx:** Keep the section data writer in a file of its own ([9462502](https://github.com/ChristopherVR/ooxml/commit/9462502c1455847245bfd29d69e6382f089e4edc))
+- **vba:** Load the VBA parser and the form element on demand ([2323d63](https://github.com/ChristopherVR/ooxml/commit/2323d6362469c244f3fde3d5bed24ac20260989f))
+
+### Testing
+
+- **docx:** Set the limited editor up in each test file ([72b27c1](https://github.com/ChristopherVR/ooxml/commit/72b27c1e52c1d8ed1160fa874b5380da185e95e5))
+- **docx:** Replace a read-only stub another test file left ([c84d86e](https://github.com/ChristopherVR/ooxml/commit/c84d86e26ab3f215bf7c8aa8184601153804cd20))
+- **ui:** Cover comments and editable ranges in every control command ([d23f7c5](https://github.com/ChristopherVR/ooxml/commit/d23f7c53669dd89cbe106417fa46f205579c582f))
+- **ui:** Find the last pasted table without findLast ([1708977](https://github.com/ChristopherVR/ooxml/commit/1708977b69ab3317a7889908b02bee51df600914))
+- **vba:** Type the list row test ([9610b63](https://github.com/ChristopherVR/ooxml/commit/9610b6361ff4eaae98076ea73e998221471a041c))
+- **docx:** Read the colour of a printed line where it is set now ([69543d6](https://github.com/ChristopherVR/ooxml/commit/69543d6cdd81898b139ecf912151b38772f76239))
+- **docx:** Register the editor and let a shared room synchronize ([fe27a88](https://github.com/ChristopherVR/ooxml/commit/fe27a88a3df4c536e3127d34b61c96bd143d1915))
+- **docx:** Define execCommand in the shared picture test setup ([6d8c889](https://github.com/ChristopherVR/ooxml/commit/6d8c889e81537cfacf31668b93a7d3139d849e9a))
+- **docx:** Look at the left-out bar before its text without a race ([b3660ee](https://github.com/ChristopherVR/ooxml/commit/b3660ee644b43033d36da5876e24e80dfd32a01b))
+- Stand on their own stubs and part names ([0b90b75](https://github.com/ChristopherVR/ooxml/commit/0b90b75f3d50fb8782d238e72467cdb834856007))
+
 ## [2.22.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.22.1) - 2026-12-21
 
 ### Bug Fixes

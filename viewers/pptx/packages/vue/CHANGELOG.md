@@ -6,6 +6,33 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.19.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.19.0) - 2026-12-22
+
+### Features
+
+- **xlsx:** Draw shape effects and reflections in PDF export ([998f8eb](https://github.com/ChristopherVR/ooxml/commit/998f8ebb47f689830b8c66effa599e2327066bcb))
+- **xlsx:** Draw 3-D rotation, extrusion and bevels on shapes ([8ff7182](https://github.com/ChristopherVR/ooxml/commit/8ff71825f319ed9db22c496611b264639aebc952))
+- **pptx:** Open file > new in its own tab in the office app ([5ca6d63](https://github.com/ChristopherVR/ooxml/commit/5ca6d63321c2d2a0a18b6559c4ae4c1337dd24d3))
+
+### Bug Fixes
+
+- **docx:** Keep fields that reach outside a document out of pastes ([7df497f](https://github.com/ChristopherVR/ooxml/commit/7df497f20473ec6040df34f25760d0d3c55efad9))
+- **pptx:** Never write a custom show entry without its slide ([04774c9](https://github.com/ChristopherVR/ooxml/commit/04774c9912925e11fb65321fb520103c5640af15))
+- **pptx:** Keep each kind of content in parts of its own ([2fc2958](https://github.com/ChristopherVR/ooxml/commit/2fc29585612a5e7757d388f59a94005bed87536e))
+- **pptx:** Keep file > new from saving over the old file ([b2478b6](https://github.com/ChristopherVR/ooxml/commit/b2478b6c8e376f3fa9a1bf2308441a7e8d51ce73))
+- **pptx:** Take a saved new presentation as its own file ([2dd34f4](https://github.com/ChristopherVR/ooxml/commit/2dd34f4f22e933a61f6e8d894c8d2372dd49230d))
+- **pptx:** Save under the open file's name in svelte and vanilla ([a7d325a](https://github.com/ChristopherVR/ooxml/commit/a7d325a88fe2a6da6ce852c708ca5fcd31bb8ea8))
+
+### Performance
+
+- **drawingml:** Keep the 3-D depth table out of the main entry ([2642848](https://github.com/ChristopherVR/ooxml/commit/2642848e9a68cec51cd7534d84ff241619fdd304))
+- **geometry:** Keep the inverse map out of the document entries ([58018ce](https://github.com/ChristopherVR/ooxml/commit/58018ce472d28249e51f8afd557b41447548e40c))
+- **geometry:** Leave the inverse map out of the geometry entry ([afca260](https://github.com/ChristopherVR/ooxml/commit/afca260ec184898fd6c6704f8a2be3be0d673c55))
+
+### Testing
+
+- Stand on their own stubs and part names ([0b90b75](https://github.com/ChristopherVR/ooxml/commit/0b90b75f3d50fb8782d238e72467cdb834856007))
+
 ## [5.18.2](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.18.2) - 2026-12-21
 
 ### Bug Fixes
