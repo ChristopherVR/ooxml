@@ -9,10 +9,11 @@
 // same person types later, or typed before, has other clocks.
 import * as Y from 'yjs';
 import { formatAddress, parseAddress, rangeContains } from '../address';
+import { forEachCellInRange } from '../cells';
 import type { FormerReport, MergedReport } from '../edit/pivot-redraw';
 import type { ExternalChange } from '../edit/external';
 import type { DrawnRange, PivotTable, Workbook } from '../model';
-import { filledCells, pivotOutputMixed } from '../pivot/output-marks';
+import { isPivotFill, pivotOutputMixed } from '../pivot/output-marks';
 import { pivotSpec } from './pivot-spec';
 import { type SharedWorkbook, changedKeys, childMap, isRecord } from './schema';
 import { type SheetKeys, sheetEntries } from './sheets';
@@ -133,6 +134,18 @@ export function mergedPivots(input: MergeInput): MergedReport[] {
 					!inRanges(pivot.drawn?.by, item.id)
 				);
 			};
+			/** Whether the room has all the cells the author filled, and nobody else's between them. */
+			const asDrawn = (filled: number | undefined): boolean => {
+				let count = 0;
+				let others = false;
+				forEachCellInRange(sheet, pivot.location, (cell, row, col) => {
+					// What was only drawn here is missing in the room.
+					if (cell.value === null || isPivotFill(sheet, formatAddress({ row, col }), cell)) return;
+					count++;
+					others ||= foreign(row, col);
+				});
+				return !others && count === filled;
+			};
 			const { items, more } = transaction
 				? lostValues(map, key, transaction, step)
 				: { items: [], more: false };
@@ -143,16 +156,12 @@ export function mergedPivots(input: MergeInput): MergedReport[] {
 			const suspicious =
 				items.length > 0 ||
 				more ||
-				(changed &&
-					(!old ||
-						wasMixed ||
-						// A cell the author filled is empty here, or the other way round.
-						(stamped && pivot.drawn?.cells !== filledCells(sheet, pivot.location)))) ||
+				(changed && (!old || wasMixed || (stamped && !asDrawn(pivot.drawn?.cells)))) ||
 				touched.some(
 					({ row, col }) =>
 						rangeContains(pivot.location, { row, col }) &&
 						(!changed ||
-							// Where the author says how many cells are filled, that is compared above.
+							// Where the author says how many cells are filled, `asDrawn` compares that.
 							(!stamped && !cells.has(formatAddress({ row, col }))) ||
 							foreign(row, col)),
 				);
