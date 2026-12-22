@@ -6,6 +6,7 @@
  * layout engine's result, so line and page breaks match the screen. No page is rasterised and no
  * print dialog opens. DOM-free: give a measurer to run it without a canvas.
  */
+import { DocxPageLimitError } from './page-limit';
 import { prepareListNumberFormats } from '../numbering-list-format';
 import {
 	loadWordHyphenation,
@@ -176,6 +177,13 @@ export interface DocxPdfOptions extends PdfOptimizeOptions {
 	 * `DocxPageLimitError` (its `code` is `page-limit`) as soon as it needs one more.
 	 */
 	maxPages?: number;
+	/**
+	 * Called with the number of pages so far before each page is laid out, and again before its
+	 * header and footer are placed and before it is written, for a caller that limits time or work:
+	 * the export rejects with what it throws. An `AbortSignal` cannot do this, as no timer runs
+	 * during the layout. A page can be laid out more than once.
+	 */
+	onPage?: (pages: number) => void;
 	/** The time DATE and TIME fields show; now by default. */
 	now?: Date;
 	/**
@@ -312,7 +320,7 @@ export async function exportDocxPdf(
 	model: DocumentModel,
 	options: DocxPdfOptions = {},
 ): Promise<DocxPdfResult> {
-	const { signal, maxPages } = options;
+	const { signal, maxPages, onPage } = options;
 	signal?.throwIfAborted();
 	if (
 		maxPages !== undefined &&
@@ -400,7 +408,12 @@ export async function exportDocxPdf(
 		...(options.oversizedCantSplitRow
 			? { oversizedCantSplitRow: options.oversizedCantSplitRow }
 			: {}),
-		...(maxPages !== undefined && { maxPages }),
+		...((maxPages !== undefined || onPage) && {
+			beforePage(pages: number) {
+				if (maxPages !== undefined && pages > maxPages) throw new DocxPageLimitError(maxPages);
+				onPage?.(pages);
+			},
+		}),
 	});
 	for (const message of [
 		...layout.approximations,
@@ -425,9 +438,11 @@ export async function exportDocxPdf(
 		now,
 	);
 	const selectedSet = indices.length === layout.pages.length ? undefined : new Set(indices);
-	const stories = layout.pages.map((_, index) =>
-		!selectedSet || selectedSet.has(index) ? placeStories(index) : [],
-	);
+	const stories = layout.pages.map((_, index) => {
+		if (selectedSet && !selectedSet.has(index)) return [];
+		onPage?.(layout.pages.length);
+		return placeStories(index);
+	});
 	const marks = pageMarks(projected.model, layout.pages);
 	const graphics = storyGraphics(stories, mode);
 	const text = new DocxPdfText(
@@ -495,6 +510,7 @@ export async function exportDocxPdf(
 	});
 	for (const index of indices) {
 		signal?.throwIfAborted();
+		onPage?.(layout.pages.length);
 		const page = layout.pages[index]!;
 		report.page = index + 1;
 		text.pageHeightPx = page.heightPx;

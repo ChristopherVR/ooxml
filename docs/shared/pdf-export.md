@@ -169,6 +169,11 @@ presentation.
 rejects with a `DocxPageLimitError` (`code: 'page-limit'`), for documents from untrusted sources. There
 is no limit by default; any other value than a positive integer or `Infinity` is a `RangeError`.
 
+To limit time or work, pass `onPage(pages)` to `exportDocxPdf` or `onSlide(slide)` to the PowerPoint
+exports and throw from it: the export rejects with that error. They are called before each page or slide
+(a Word page more than once, as it is laid out and written). An `AbortSignal` cannot stop the Word
+layout, which lets no timer run.
+
 Pass `fonts` with TrueType bytes and `fontSubstitutions` to control font selection. `pdfA: true`
 requests PDF/A-2 and the report says whether the exporter embedded every font. Validate archived
 documents against the profile you need.

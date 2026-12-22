@@ -27,4 +27,21 @@ describe('exportPptxFilePdf', () => {
 		await expect(exportPptxFilePdf(Uint8Array.of(1, 2, 3))).rejects.toThrow();
 		await expect(exportPptxFilePdf(zipSync({ 'a.txt': Uint8Array.of(1) }))).rejects.toThrow();
 	});
+
+	it('hears of each slide when it is read and before it is drawn, and stops when told', async () => {
+		const bytes = await fixture('effect-sound-builtin.pptx');
+		const heard: string[] = [];
+		await exportPptxFilePdf(bytes, {
+			load: { onSlideLoaded: ({ slide }) => void heard.push(`read ${slide.slideNumber}`) },
+			onSlide: ({ slideNumber }) => void heard.push(`draw ${slideNumber}`),
+		});
+		expect(heard).toContain('read 1');
+		expect(heard).toContain('draw 1');
+		const stop = new Error('stop');
+		const fail = () => {
+			throw stop;
+		};
+		await expect(exportPptxFilePdf(bytes, { onSlide: fail })).rejects.toBe(stop);
+		await expect(exportPptxFilePdf(bytes, { load: { onSlideLoaded: fail } })).rejects.toBe(stop);
+	});
 });

@@ -1,7 +1,6 @@
 import type { LayoutColumns, LayoutPageGeometry, StoryMargins } from './input';
 import { footnoteColumns, type ReflowFootnote } from './footnote-columns';
 import { expectDefined } from '../expect-defined';
-import { DocxPageLimitError } from './page-limit';
 import { FootnoteFlow, type FootnotePageArea, type FootnoteReferenceKind } from './footnote-flow';
 import { LegacyFootnoteFlow } from './legacy-footnote-flow';
 export { FOOTNOTE_SEPARATOR_PX } from './footnote-flow';
@@ -120,9 +119,7 @@ export class PageCursor {
 	}
 
 	private pushPage() {
-		const { maxPages } = this.geometry;
-		if (maxPages !== undefined && this.pages.length >= maxPages)
-			throw new DocxPageLimitError(maxPages);
+		this.geometry.beforePage?.(this.pages.length + 1);
 		if (
 			this.columnTopPx > 0 &&
 			this.activeColumns.length > 0 &&

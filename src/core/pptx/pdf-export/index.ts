@@ -13,7 +13,7 @@ import {
 	type StaticPdfFontOptions,
 } from '../../pdf/write';
 import { assertWholePresentation } from '../core/core/runtime/slide-selection';
-import type { PptxData, PptxElement } from '../core/types';
+import type { PptxData, PptxElement, PptxSlide } from '../core/types';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
 import { designTextWidthEm } from '../../text/font-metrics/advance-width';
@@ -45,6 +45,11 @@ export interface PptxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions
 	/** Load an embedded raster part on a selected slide, for example `handler.getMediaArrayBuffer`. */
 	loadImage?: PptxPdfImageLoader;
 	now?: Date;
+	/**
+	 * Called before each slide is drawn, for a caller that limits time or work: the export rejects
+	 * with what it throws.
+	 */
+	onSlide?: (slide: Readonly<PptxSlide>) => void;
 }
 
 export interface PptxPdfReport {
@@ -162,6 +167,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		...(options.now && { date: options.now }),
 		async prepareSlide(index) {
 			const slide = data.slides[index]!;
+			options.onSlide?.(slide);
 			const fields = buildFieldSubstitutionContext({
 				slide,
 				headerFooter: data.headerFooter,

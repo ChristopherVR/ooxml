@@ -36,3 +36,25 @@ describe('maxPages', () => {
 			await expect(exportDocxPdf(model(1), { maxPages })).rejects.toThrow(RangeError);
 	});
 });
+
+describe('onPage', () => {
+	it('hears of each page before it is laid out and written, and can stop the export', async () => {
+		const heard: number[] = [];
+		await exportDocxPdf(model(3), { onPage: (pages) => heard.push(pages) });
+		expect(heard.slice(0, 3)).toEqual([1, 2, 3]);
+		// Its header and footer, and the page itself.
+		expect(heard.slice(-6)).toEqual([3, 3, 3, 3, 3, 3]);
+
+		const stop = new Error('stop');
+		let last = 0;
+		await expect(
+			exportDocxPdf(model(10), {
+				onPage(pages) {
+					last = pages;
+					if (pages === 4) throw stop;
+				},
+			}),
+		).rejects.toBe(stop);
+		expect(last).toBe(4);
+	});
+});

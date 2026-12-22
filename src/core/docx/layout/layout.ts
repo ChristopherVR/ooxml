@@ -435,9 +435,9 @@ export function layoutDocumentModel(
 	const storyWrap = createStoryWrap(projected.model, measurer, options, note);
 	if (storyWrap) input.storyWrap = storyWrap;
 	if (options.oversizedCantSplitRow) input.oversizedCantSplitRow = options.oversizedCantSplitRow;
-	if (options.maxPages !== undefined)
-		for (const section of input.sections)
-			section.page = { ...section.page, maxPages: options.maxPages };
+	const { beforePage } = options;
+	if (beforePage)
+		for (const section of input.sections) section.page = { ...section.page, beforePage };
 	let pages: FieldPageLookup | undefined;
 	const paginate = () =>
 		layout(

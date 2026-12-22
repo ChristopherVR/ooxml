@@ -28,7 +28,7 @@ export type {
 	DocxPdfResult,
 	DocxPdfUaConformance,
 } from './export-pdf';
-export { DocxPageLimitError } from '../layout/index';
+export { DocxPageLimitError } from './page-limit';
 export { createEstimatedMeasurer } from './estimated-measurer';
 export {
 	createFontFileMeasurer,

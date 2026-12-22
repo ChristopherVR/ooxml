@@ -7,7 +7,9 @@ import { exportPptxPdf, type PptxPdfOptions } from './index';
  */
 export async function exportPptxFilePdf(
 	bytes: Uint8Array,
-	options: PptxPdfOptions & { load?: Pick<PptxHandlerLoadOptions, 'limits' | 'password'> } = {},
+	options: PptxPdfOptions & {
+		load?: Pick<PptxHandlerLoadOptions, 'limits' | 'password' | 'onSlideLoaded'>;
+	} = {},
 ) {
 	const { PptxHandler } = await import('../core/PptxHandler');
 	const handler = new PptxHandler();
