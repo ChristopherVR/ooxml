@@ -8,6 +8,7 @@ import { BACKSTAGE_TEMPLATES, ribbonTabButtons } from 'ooxml-ui/pptx';
 import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-ui/pptx';
 import { translationsEn } from 'ooxml-ui/pptx/i18n';
 import React, { act, createRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -103,14 +104,24 @@ const provider = {
 async function mount(
 	storage: DocumentStorage,
 	onNewFile?: (templateId: string) => void,
-): Promise<LiveHandle> {
-	const bytes = await sampleDeck();
+): Promise<LiveHandle & { ref: RefObject<ViewerHandle | null> }> {
 	const ref = createRef<ViewerHandle>();
+	await render(ref, await sampleDeck(), storage, onNewFile);
+	await until('the viewer to load its deck', () => (ref.current?.getSlideCount() ?? 0) > 0);
+	return Object.assign(() => ref.current!, { ref });
+}
+
+async function render(
+	ref: RefObject<ViewerHandle | null>,
+	content: Uint8Array,
+	storage: DocumentStorage,
+	onNewFile?: (templateId: string) => void,
+): Promise<void> {
 	await act(async () => {
 		root.render(
 			<PowerPointViewer
 				ref={ref}
-				content={bytes}
+				content={content}
 				canEdit
 				onNewFile={onNewFile}
 				storage={storage}
@@ -120,8 +131,6 @@ async function mount(
 			/>,
 		);
 	});
-	await until('the viewer to load its deck', () => (ref.current?.getSlideCount() ?? 0) > 0);
-	return () => ref.current!;
 }
 
 /** The title bar's Save command (the quick-access toolbar lives in a shadow root), if rendered. */
@@ -338,6 +347,20 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		await until('the cloud file', () => viewer().getSlideCount() === 5);
 		await settle();
 		expect(viewer().isDirty()).toBe(false);
+	});
+
+	it('never asks a host that hands over other content', async () => {
+		const storage = { save: vi.fn(async () => undefined) };
+		const viewer = await mount(storage);
+		await act(async () => {
+			viewer().addSlide(0);
+			await Promise.resolve();
+		});
+		expect(viewer().isDirty()).toBe(true);
+		const { bytes } = await cloudFile(storage, true, 5);
+		await render(viewer.ref, bytes, storage);
+		await until('the new content', () => viewer().getSlideCount() === 5);
+		expect(document.querySelector('office-ui-message-dialog')).toBeNull();
 	});
 
 	it.each(['host', 'cloud'])('never saves a new presentation over the %s file', async (from) => {

@@ -54,22 +54,26 @@ const provider = {
 
 async function mountViewer(
 	storage: DocumentStorage,
-): Promise<{ target: HTMLElement; instance: ViewerInstance }> {
+): Promise<{ target: HTMLElement; instance: ViewerInstance; props: { source: Uint8Array } }> {
 	const target = document.createElement('div');
 	document.body.appendChild(target);
 	const onload = vi.fn();
-	const instance = mount(PowerPointViewer, {
-		target,
-		props: {
-			source: new Uint8Array(readFileSync(FIXTURE)),
-			editable: true,
-			storage,
-			fileName: 'Host.pptx',
-			filePath: 'host/Host.pptx',
-			fileProviders: [provider],
-			onload,
+	let source = $state.raw(new Uint8Array(readFileSync(FIXTURE)));
+	const props = {
+		get source() {
+			return source;
 		},
-	}) as unknown as ViewerInstance;
+		set source(next) {
+			source = next;
+		},
+		editable: true,
+		storage,
+		fileName: 'Host.pptx',
+		filePath: 'host/Host.pptx',
+		fileProviders: [provider],
+		onload,
+	};
+	const instance = mount(PowerPointViewer, { target, props }) as unknown as ViewerInstance;
 	flushSync();
 	cleanup = () => {
 		unmount(instance as unknown as Record<string, unknown>);
@@ -77,7 +81,7 @@ async function mountViewer(
 	};
 	await vi.waitFor(() => expect(onload).toHaveBeenCalledOnce(), { timeout: 15000 });
 	flushSync();
-	return { target, instance };
+	return { target, instance, props };
 }
 
 async function cloudFile(
@@ -260,6 +264,17 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		await vi.waitFor(() => expect(instance.getSlideCount()).toBe(4), { timeout: 15000 });
 		flushSync();
 		expect(instance.isDirty()).toBe(false);
+	});
+
+	it('never asks a host that hands over other content', async () => {
+		const { instance, props } = await mountViewer({ save: vi.fn(async () => undefined) });
+		instance.addSlide(0);
+		flushSync();
+		expect(instance.isDirty()).toBe(true);
+		props.source = (await cloudFile({ save: vi.fn() }, true, 4)).bytes;
+		flushSync();
+		await vi.waitFor(() => expect(instance.getSlideCount()).toBe(4), { timeout: 15000 });
+		expect(document.querySelector('office-ui-message-dialog')).toBeNull();
 	});
 
 	it('makes a new presentation editable when Protected View locks the open one', async () => {
