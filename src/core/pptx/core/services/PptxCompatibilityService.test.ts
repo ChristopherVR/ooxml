@@ -119,6 +119,37 @@ describe('pptxCompatibilityService', () => {
 			vi.restoreAllMocks();
 		});
 
+		it('repeats an unread save warning while its slide is not written again', () => {
+			const svc = new PptxCompatibilityService();
+			const lost = { code: 'SAVE_ELEMENT_SKIPPED', message: 'Lost.', scope: 'save' as const };
+			svc.reportWarning({ ...lost, slideId: 'a' });
+			svc.reportWarning({ ...lost, slideId: 'b' });
+			svc.beginSave();
+			expect(svc.getWarnings()).toEqual([]);
+			svc.repeatUnread({ slideId: 'a' });
+			svc.endSave();
+			expect(svc.getWarnings().map(({ slideId }) => slideId)).toEqual(['a']);
+			// `b` was written again without a loss, so the next save has nothing to say about it.
+			svc.beginSave();
+			svc.repeatUnread({ slideId: 'a' });
+			svc.repeatUnread({ slideId: 'b' });
+			svc.endSave();
+			expect(svc.getWarnings().map(({ slideId }) => slideId)).toEqual(['a']);
+			svc.markWarningsRead();
+			svc.beginSave();
+			svc.repeatUnread({ slideId: 'a' });
+			expect(svc.getWarnings()).toEqual([]);
+		});
+
+		it('keeps an unread save warning over a save that fails', () => {
+			const svc = new PptxCompatibilityService();
+			svc.reportWarning({ code: 'SAVE_X', message: 'Lost.', scope: 'save', slideId: 'a' });
+			svc.beginSave();
+			svc.beginSave();
+			svc.repeatUnread({ code: 'SAVE_X' });
+			expect(svc.getWarnings()).toHaveLength(1);
+		});
+
 		it('resetWarnings clears all accumulated warnings', () => {
 			const svc = new PptxCompatibilityService();
 			vi.spyOn(console, 'warn').mockImplementation(() => {});

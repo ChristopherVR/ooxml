@@ -15,6 +15,10 @@ const bytes = await handler.save(data.slides); // => Uint8Array
 Call `save()` on the handler that loaded or created the data. It holds the in-memory ZIP - media, masters, themes, custom XML parts, VBA - that the save pipeline reuses for anything you didn't touch. Saving through a different handler would have nothing to round-trip.
 :::
 
+::: warning A slide id is not a part path
+`slide.id` names a slide for as long as the deck is open. A loaded slide has its part path as its id, but a slide added later keeps the id it was made with, also after `save()`. Earlier versions replaced that id with the part path during the save, so an id held by an editor stopped matching. To find the part of a slide in the saved file, follow its position in `p:sldIdLst` and the relationships of `ppt/presentation.xml`, or load the saved bytes again.
+:::
+
 ## What the save pipeline does
 
 The pipeline (in `PptxHandlerRuntimeSavePipeline`) runs these stages in order:

@@ -15,6 +15,10 @@ const bytes = await handler.save(data.slides); // => Uint8Array
 请在加载或创建数据的处理器上调用 `save()`。它持有媒体、母版、主题、自定义 XML 和 VBA 等内存 ZIP 内容，保存时会复用未修改部分。其他处理器没有这些原始数据。
 :::
 
+::: warning 幻灯片 id 不是部件路径
+在文稿打开期间，`slide.id` 始终标识同一张幻灯片。加载的幻灯片以部件路径作为 id；之后新增的幻灯片则一直保留创建时的 id，`save()` 之后也不变。早期版本会在保存时把该 id 替换为部件路径，导致编辑器持有的 id 失效。要在已保存的文件中查找某张幻灯片的部件，请按其在 `p:sldIdLst` 中的位置和 `ppt/presentation.xml` 的关系查找，或重新加载保存后的字节。
+:::
+
 ## 保存流程 {#what-the-save-pipeline-does}
 
 `PptxHandlerRuntimeSavePipeline` 依次执行：

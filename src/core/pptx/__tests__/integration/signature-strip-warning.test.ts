@@ -62,6 +62,19 @@ describe('digital signature stripping visibility', () => {
 		expect(remainingSigParts).toStrictEqual([]);
 	});
 
+	it('repeats the warning until somebody was told', async () => {
+		const handler = new PptxHandler();
+		const { slides } = await handler.load((await buildSignedPptx()).buffer as ArrayBuffer);
+		const codes = (options?: { peek: boolean }) =>
+			handler.getCompatibilityWarnings(options).map(({ code }) => code);
+		for (const peek of [true, true, false]) {
+			await handler.save(slides);
+			expect(codes({ peek })).toContain('SAVE_SIGNATURES_STRIPPED');
+		}
+		await handler.save(slides);
+		expect(codes()).not.toContain('SAVE_SIGNATURES_STRIPPED');
+	});
+
 	it('does not emit the warning for an unsigned presentation', async () => {
 		const { handler, data, createSlide } = await PresentationBuilder.create();
 		data.slides.push(createSlide('Blank').build());

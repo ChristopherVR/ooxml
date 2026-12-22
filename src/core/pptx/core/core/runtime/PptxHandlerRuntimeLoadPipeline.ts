@@ -483,6 +483,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 	getCompatibilityWarnings(options?: { peek?: boolean }): PptxCompatibilityWarning[] {
 		if (!options?.peek) {
+			this.compatibilityService.markWarningsRead();
 			for (const [slideId, lost] of this.unreadLostTriggers) {
 				this.reportedLostTriggers.set(slideId, lost);
 			}

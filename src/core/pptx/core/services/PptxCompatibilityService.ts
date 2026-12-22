@@ -27,6 +27,14 @@ export interface CompatibilityWarningInput {
 
 export interface IPptxCompatibilityService {
 	resetWarnings(): void;
+	/** Start the warnings of a new save. Save warnings that nobody was told yet are kept aside. */
+	beginSave(): void;
+	/** Repeat a kept warning: about the slide that this save leaves as it is, or with this code. */
+	repeatUnread(about: { slideId: string } | { code: string }): void;
+	/** The save wrote or repeated everything: what is still kept no longer applies. */
+	endSave(): void;
+	/** Somebody was told the warnings: later saves need not repeat them. */
+	markWarningsRead(): void;
 	getWarnings(): PptxCompatibilityWarning[];
 	getXmlLocalName(xmlKey: string): string;
 	reportWarning(warning: CompatibilityWarningInput): void;
@@ -62,9 +70,38 @@ export class PptxCompatibilityService implements IPptxCompatibilityService {
 
 	private warningKeys: Set<string> = new Set();
 
+	/** Save warnings that nobody was told: of the latest save, and of the ones before it. */
+	private unread: PptxCompatibilityWarning[] = [];
+
+	private earlier: PptxCompatibilityWarning[] = [];
+
 	public resetWarnings(): void {
 		this.warnings = [];
 		this.warningKeys.clear();
+		this.markWarningsRead();
+	}
+
+	public beginSave(): void {
+		const kept = [...this.earlier, ...this.unread];
+		this.resetWarnings();
+		this.earlier = kept;
+	}
+
+	public repeatUnread(about: { slideId: string } | { code: string }): void {
+		for (const warning of this.earlier) {
+			const applies =
+				'code' in about ? warning.code === about.code : warning.slideId === about.slideId;
+			if (applies) this.reportWarning(warning);
+		}
+	}
+
+	public endSave(): void {
+		this.earlier = [];
+	}
+
+	public markWarningsRead(): void {
+		this.unread = [];
+		this.earlier = [];
 	}
 
 	public getWarnings(): PptxCompatibilityWarning[] {
@@ -101,6 +138,7 @@ export class PptxCompatibilityService implements IPptxCompatibilityService {
 		};
 
 		this.warnings.push(normalizedWarning);
+		if (warning.scope === 'save') this.unread.push(normalizedWarning);
 
 		const scopeToken = normalizedWarning.slideId
 			? `slide=${normalizedWarning.slideId}`

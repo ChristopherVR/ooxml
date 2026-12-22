@@ -105,7 +105,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				? await buildMetroBlobs(pptxBytes, slides)
 				: undefined;
 		const deckMasters = pptxBytes ? await buildDeckMasterRoundTripsFromPptx(pptxBytes) : undefined;
-		this.compatibilityService.resetWarnings();
+		this.compatibilityService.beginSave();
 		if (this.vbaProjectBin || options?.vbaProject) {
 			this.compatibilityService.reportWarning({
 				code: 'PPT_EXPORT_WITHOUT_VBA',

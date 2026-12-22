@@ -181,7 +181,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			commentAuthorContentType,
 			commentAuthorsPartName,
 		} = saveConstants;
-		this.compatibilityService.resetWarnings();
+		this.compatibilityService.beginSave();
+		this.compatibilityService.repeatUnread({ code: 'SAVE_SIGNATURES_STRIPPED' });
 		const saveSession = new PptxSaveStateBuilder()
 			.withZip(this.zip)
 			.withCommentAuthorMap(this.commentAuthorMap)
@@ -240,6 +241,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const fingerprints = new SlideFingerprintPass();
 		for (const slide of slides) {
 			if (this.canSkipSlideSave(slide, fingerprints)) {
+				// Its part still has what an earlier save lost, also when nobody saw that notice.
+				this.compatibilityService.repeatUnread({ slideId: slide.id });
 				if (this.hasRefusedParts) await this.keepRefusedComments(slide.id, saveSession);
 				continue;
 			}
@@ -248,6 +251,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			await this.processSlideForSave(slide, saveSession, saveConstants, slidePaths);
 		}
 		fingerprints.clear();
+		this.compatibilityService.endSave();
 		// The layout/master parts patched above are flushed further down; from
 		// here on the copies written this save are what those parts hold.
 		this.templateElementBaselines.commitSave();
