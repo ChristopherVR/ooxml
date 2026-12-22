@@ -3591,9 +3591,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Equation tab: Insert New Equation and Alt+=, the built-in gallery, Convert
       (Professional and Linear), Normal Text, Unicode and LaTeX input, symbol and structure
       galleries, and in-place editing of linear text that rebuilds the equation exactly.
-- [ ] **P2** Equation: an equation whose linear text cannot hold it (mixed run formatting,
-      tracked changes inside it, properties its notation cannot spell) opens read-only and the
-      editor says which. A display paragraph with several equations is edited one equation at a
+- [ ] **P2** Equation: an equation whose runs are formatted differently (a bold or coloured term,
+      bold math styles) is edited as linear text: characters that stay keep their formats and new
+      ones take that of the character before them (`math/equation-run-formats.ts`, up to 1,000
+      characters). One whose linear text cannot hold it (tracked changes inside it, formatted
+      control characters, properties its notation cannot spell) opens read-only and the editor
+      says which. A display paragraph with several equations is edited one equation at a
       time, the others kept byte for byte (`math/equation-parts.ts`). Ink Equation opens the Ink
       Equation dialog with the host's recognizer (`setInkMathRecognizer`, none built in; disabled
       with its reason without one; `docx/ink-equation.test.ts`).

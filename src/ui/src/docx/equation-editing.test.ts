@@ -196,7 +196,7 @@ describe('the equation editor', () => {
 		const { view, box } = editor();
 		const M = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
 		const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-		const mixed = `<m:oMathPara xmlns:m="${M}" xmlns:w="${W}"><m:oMath><m:r><m:t>a</m:t></m:r><m:r><w:rPr><w:b/></w:rPr><m:t>b</m:t></m:r></m:oMath></m:oMathPara>`;
+		const mixed = `<m:oMathPara xmlns:m="${M}" xmlns:w="${W}"><m:oMath><m:sSup><m:sSupPr><m:ctrlPr><w:rPr><w:b/></w:rPr></m:ctrlPr></m:sSupPr><m:e><m:r><m:t>a</m:t></m:r></m:e><m:sup><m:r><m:t>b</m:t></m:r></m:sup></m:sSup></m:oMath></m:oMathPara>`;
 		const pos = insertEquationXml(view, mixed, true)!;
 		box.sync(view, pos, true);
 		expect(box.input.readOnly).toBe(true);

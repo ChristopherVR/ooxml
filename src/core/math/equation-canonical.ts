@@ -21,7 +21,7 @@ export function orderedEntries(node: OmmlNode): Entry[] {
 	return out;
 }
 
-const rebuild = (entries: Entry[]): OmmlNode =>
+export const rebuild = (entries: Entry[]): OmmlNode =>
 	mergeSiblings(entries.map(([tag, value]) => ({ [tag]: value }) as OmmlNode));
 
 const isNode = (value: unknown): value is OmmlNode =>
@@ -43,7 +43,7 @@ function mapTree(
 }
 
 /** A run holding only text and run properties, which can join its neighbour. */
-function plainRun(run: unknown): run is OmmlNode {
+export function plainRun(run: unknown): run is OmmlNode {
 	return (
 		isNode(run) &&
 		Object.keys(run).every((key) => ['m:rPr', 'w:rPr', 'm:t'].includes(stripXmlOrderSuffix(key)))

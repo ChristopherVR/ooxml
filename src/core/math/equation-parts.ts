@@ -120,8 +120,8 @@ export type EquationReadOnlyReason = 'tracked' | 'formatting' | 'content';
 
 /**
  * Why the equation (or its equation at `part`) cannot be edited as linear text, or undefined when
- * it can: `tracked` for tracked changes inside it, `formatting` for runs formatted differently (or
- * control characters with more than the math font), `content` for anything else its notation has
+ * it can: `tracked` for tracked changes inside it, `formatting` for control characters with more
+ * than the math font (or too many characters formatted differently), `content` for anything else its notation has
  * no spelling for.
  */
 export function equationReadOnlyReason(

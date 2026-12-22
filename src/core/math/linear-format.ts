@@ -4,8 +4,8 @@
  * structures; linearizing is the reverse. An equation shown in Linear is saved as its linear
  * (UnicodeMath) text in math runs, each build-up operator in a run of its own, as Word saves it.
  *
- * Linear text cannot hold everything Office Math can (mixed run formatting, tracked changes,
- * properties it has no spelling for), so `editableEquation` only offers an equation for editing
+ * Linear text cannot hold everything Office Math can (tracked changes, properties it has no
+ * spelling for), so `editableEquation` only offers an equation for editing
  * when its text rebuilds it exactly; anything else stays as it is. A display paragraph with several
  * equations is edited one equation (`part`) at a time (`equation-parts.ts`).
  */
@@ -19,6 +19,12 @@ import {
 	sharedRunFormat,
 	withRunFormat,
 } from './equation-canonical';
+import {
+	characterFormats,
+	withCharacterFormats,
+	withoutBoldStyles,
+	type CharacterFormats,
+} from './equation-run-formats';
 import {
 	convertLatexToOmml,
 	convertOmmlToLatex,
@@ -46,6 +52,8 @@ export type EquationInputFormat = 'unicode' | 'latex';
 export interface EquationFrame {
 	paraProps?: OmmlNode;
 	runFormat?: OmmlNode;
+	/** Instead of `runFormat`, each character's format when the runs differ. */
+	characters?: CharacterFormats;
 	controlFormat?: OmmlNode;
 }
 
@@ -69,7 +77,16 @@ const OPERATOR_CHARS = new Set([
 const isOperator = (char: string) => OPERATOR_CHARS.has(char) || isCombining(char);
 
 function wrap(math: OmmlNode, display: boolean, frame: EquationFrame = {}): string {
-	const body = withRunFormat(math, frame.runFormat, frame.controlFormat);
+	return wrapBody(withRunFormat(math, frame.runFormat, frame.controlFormat), display, frame);
+}
+
+/** As `wrap`, but undefined when the text grew too long to keep its characters' formats. */
+function wrapEdited(math: OmmlNode, display: boolean, frame?: EquationFrame): string | undefined {
+	const own = frame?.characters ? withCharacterFormats(math, frame.characters) : math;
+	return own && wrap(own, display, frame);
+}
+
+function wrapBody(body: OmmlNode, display: boolean, frame: EquationFrame): string {
 	if (!display) return ommlToXml({ 'm:oMath': body });
 	const para: OmmlNode = frame.paraProps ? { 'm:oMathParaPr': frame.paraProps } : {};
 	para['m:oMath'] = body;
@@ -107,7 +124,7 @@ export function buildUpEquation(
 	frame?: EquationFrame,
 ): string | undefined {
 	const math = buildUpMath(text, format);
-	return math && wrap(math, display, frame);
+	return math && wrapEdited(math, display, frame);
 }
 
 /**
@@ -164,6 +181,11 @@ export function linearizeEquation(
 
 /** Markup that shows UnicodeMath `text` itself, unbuilt, as Word's Linear display saves it. */
 export function linearEquationXml(text: string, display: boolean, frame?: EquationFrame): string {
+	return wrap(linearMath(text), display, frame);
+}
+
+/** Runs of linear text, each build-up operator in one of its own. */
+function linearMath(text: string): OmmlNode {
 	const runs: string[] = [];
 	// Placeholders stay in the text (Word shows them as ⬚), so empty arguments read back.
 	for (const char of text) {
@@ -171,7 +193,7 @@ export function linearEquationXml(text: string, display: boolean, frame?: Equati
 		if (!isOperator(char) && last >= 0 && !isOperator(runs[last]!)) runs[last] += char;
 		else runs.push(char);
 	}
-	return wrap(mergeSiblings(runs.map((t) => ({ 'm:r': { 'm:t': t } }))), display, frame);
+	return mergeSiblings(runs.map((t) => ({ 'm:r': { 'm:t': t } })));
 }
 
 const same = (a: OmmlNode | undefined, b: OmmlNode) =>
@@ -211,11 +233,31 @@ export function linearDisplayText(omml: string): string | undefined {
 	}
 }
 
+/** `math` as linear text that rebuilds it exactly, or undefined. */
+function editableMath(
+	math: OmmlNode,
+	format: EquationInputFormat,
+	frame: EquationFrame,
+): EditableEquation | undefined {
+	const shown = linearText(math);
+	if (shown !== undefined) {
+		if (format === 'unicode') return { text: shown, linear: true, canLinear: true, frame };
+		// Linear text is kept as UnicodeMath; in LaTeX it is offered only when it reads back.
+		const built = buildUpMath(shown, 'unicode');
+		const text = built && linearize(built, 'latex');
+		if (!built || !text || !same(buildUpMath(text, 'latex'), built)) return undefined;
+		return { text, linear: true, canLinear: true, frame };
+	}
+	const text = linearize(math, format);
+	if (!same(buildUpMath(text, format), math)) return undefined;
+	const canLinear = format === 'unicode' || unicodeHolds(linearize(math, 'unicode'), math);
+	return { text, linear: false, canLinear, frame };
+}
+
 /**
  * The equation as linear text the editor can change, when that text rebuilds it exactly (its
  * canonical form, see `canonicalMath`); undefined for an equation linear text would change:
- * several equations in one paragraph (unless `part` picks one of them), mixed formatting, other
- * namespaces, control characters with more than the math font, or properties its notation cannot
+ * several equations in one paragraph (unless `part` picks one of them), other namespaces, control characters with more than the math font, or properties its notation cannot
  * spell. Tracked changes are Word elements its notation has no spelling for, so they fail too.
  */
 export function editableEquation(
@@ -228,28 +270,27 @@ export function editableEquation(
 		const sole = equationMath(tree, part);
 		if (!sole || !onlyMathAndWord(part === undefined ? tree : sole.math)) return undefined;
 		if (hasTrackedChanges(sole.math)) return undefined;
-		const runFormat = sharedRunFormat(sole.math);
 		const control = controlFormat(sole.math);
-		if (runFormat === 'mixed' || control === 'other') return undefined;
-		const frame: EquationFrame = {
+		if (control === 'other') return undefined;
+		const runFormat = sharedRunFormat(sole.math);
+		const base: EquationFrame = {
 			...(sole.paraProps ? { paraProps: sole.paraProps } : {}),
-			...(runFormat ? { runFormat } : {}),
 			...(control ? { controlFormat: control } : {}),
 		};
-		const shown = linearText(sole.math);
-		if (shown !== undefined) {
-			if (format === 'unicode') return { text: shown, linear: true, canLinear: true, frame };
-			// Linear text is kept as UnicodeMath; in LaTeX it is offered only when it reads back.
-			const built = buildUpMath(shown, 'unicode');
-			const text = built && linearize(built, 'latex');
-			if (!built || !text || !same(buildUpMath(text, 'latex'), built)) return undefined;
-			return { text, linear: true, canLinear: true, frame };
+		if (runFormat !== 'mixed') {
+			const frame = runFormat ? { ...base, runFormat } : base;
+			const editable = editableMath(sole.math, format, frame);
+			if (editable) return editable;
+		} else {
+			// Runs formatted differently keep their characters' formats beside the text.
+			const characters = characterFormats(sole.math);
+			const editable = characters && editableMath(sole.math, format, { ...base, characters });
+			if (editable) return editable;
 		}
-		const text = linearize(sole.math, format);
-		if (!same(buildUpMath(text, format), sole.math)) return undefined;
-		const canLinear =
-			format === 'unicode' || unicodeHolds(linearize(sole.math, 'unicode'), sole.math);
-		return { text, linear: false, canLinear, frame };
+		// So do bold math characters, when the notation has no spelling for them.
+		const plain = withoutBoldStyles(sole.math);
+		const characters = plain && characterFormats(sole.math, true);
+		return characters && editableMath(plain, format, { ...base, characters });
 	} catch {
 		return undefined;
 	}
@@ -275,7 +316,8 @@ export function writeEditedEquation(edit: {
 		unicode = math && linearize(math, 'unicode');
 		if (!math || unicode === undefined || !unicodeHolds(unicode, math)) return undefined;
 	}
-	const xml = linearEquationXml(unicode, display, frame);
+	const xml = wrapEdited(linearMath(unicode), display, frame);
+	if (xml === undefined) return undefined;
 	// Linear text that builds up must read back as Linear, or it would be saved as plain text.
 	return linearDisplayText(xml) !== undefined || unicodeHolds(unicode, inner(xml))
 		? xml

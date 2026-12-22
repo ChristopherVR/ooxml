@@ -56,9 +56,12 @@ describe('display paragraphs with several equations', () => {
 		expect(replaceEquationPart(`<m:oMath xmlns:m="${M}"/>`, 0, `<m:oMath/>`)).toBeUndefined();
 	});
 
-	it('keeps an equation read-only for tracked changes and mixed formatting, and says which', () => {
+	it('keeps an equation read-only for tracked changes and formatted controls, and says which', () => {
 		const tracked = para(run('a'), `<w:ins w:id="1" w:author="A"><m:r><m:t>b</m:t></m:r></w:ins>`);
-		const mixed = para(run('a'), `${run('b')}<m:r><w:rPr><w:b/></w:rPr><m:t>c</m:t></m:r>`);
+		const mixed = para(
+			run('a'),
+			`<m:f><m:fPr><m:ctrlPr><w:rPr><w:b/></w:rPr></m:ctrlPr></m:fPr><m:num>${run('b')}</m:num><m:den>${run('c')}</m:den></m:f>`,
+		);
 		const box = para(run('a'), `<m:box><m:e>${run('x')}</m:e></m:box>`);
 		for (const source of [tracked, mixed, box]) {
 			expect(editableEquation(source, 'unicode', 0)).toBeDefined();
