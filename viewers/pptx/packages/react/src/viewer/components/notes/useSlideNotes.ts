@@ -39,8 +39,9 @@ export function useSlideNotes({
 }: UseSlideNotesOptions) {
 	// The notes as typed, ahead of React's render: when to take over the slide's notes and what
 	// to commit. A blur or key commit can run before the render that follows an edit.
+	const settledRef = useRef<() => void>(() => {});
 	const [session] = useState(() => {
-		const created = new NotesFieldSession();
+		const created = new NotesFieldSession(() => settledRef.current());
 		created.leave(undefined, deckLoad);
 		created.sync(activeSlide);
 		return created;
@@ -53,19 +54,27 @@ export function useSlideNotes({
 	const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
 	const richEditorRef = useRef<HTMLDivElement>(null);
-	// True when the pending draftSegments change came from the user typing inside
-	// the rich editor (handleRichInput). In that case the contentEditable DOM
-	// already reflects the new content, so the seeding effect must NOT rewrite
-	// innerHTML; doing so collapses the caret to offset 0 and every subsequent
-	// keystroke lands at the start, producing reversed text. See handleRichInput.
+	/** The field that shows the notes; a new one starts empty. */
+	const filledRef = useRef<HTMLElement | null>(null);
+	// True when the pending draftSegments change came from the user typing in the field, whose
+	// DOM shows it already: the effect that fills the field must not write it again.
 	const isInternalInputRef = useRef(false);
+	const shownRef = useRef(session.segments);
 	/** The newest callback: it knows the slides as they are when a pending edit is written. */
 	const latestUpdateRef = useRef(onUpdateNotes);
 	latestUpdateRef.current = onUpdateNotes;
 	const showDraft = useCallback(() => {
+		isInternalInputRef.current = false;
+		shownRef.current = session.segments;
 		setDraft(session.text);
 		setDraftSegments(session.segments);
 	}, [session]);
+	const showTyped = useCallback(() => {
+		if (shownRef.current !== session.segments) {
+			showDraft();
+			isInternalInputRef.current = true;
+		}
+	}, [session, showDraft]);
 
 	const commit = useCallback((edit: NotesEdit | undefined) => {
 		if (debounceRef.current) {
@@ -84,6 +93,10 @@ export function useSlideNotes({
 		}
 		debounceRef.current = setTimeout(flush, DEBOUNCE_MS);
 	}, [flush]);
+	settledRef.current = () => {
+		showTyped();
+		scheduleSave();
+	};
 
 	useEffect(() => {
 		// Another slide: what was typed belongs to the one before.
@@ -97,16 +110,14 @@ export function useSlideNotes({
 	}, [activeSlide, commit, deckLoad, session, showDraft]);
 
 	useEffect(() => {
-		if (!isRichEditEnabled || !isExpanded || !canEdit || !richEditorRef.current) {
+		const field = isRichEditEnabled ? richEditorRef.current : textareaRef.current;
+		const isTyped = isInternalInputRef.current && field === filledRef.current;
+		isInternalInputRef.current = false;
+		if (!isExpanded || !canEdit || !field || isTyped) {
 			return;
 		}
-		// Skip re-seeding when the change originated from the user's own typing;
-		// the DOM is already correct and rewriting innerHTML would reset the caret.
-		if (isInternalInputRef.current) {
-			isInternalInputRef.current = false;
-			return;
-		}
-		session.fill(richEditorRef.current, notesStyle);
+		filledRef.current = field;
+		session.fill(field, notesStyle);
 	}, [canEdit, draftSegments, isExpanded, isRichEditEnabled, notesStyle, session]);
 
 	useEffect(() => {
@@ -119,13 +130,15 @@ export function useSlideNotes({
 
 	const handlePlainChange = useCallback(
 		(e: React.ChangeEvent<HTMLTextAreaElement>) => {
-			session.edit(e.target.value);
-			showDraft();
-			// As typed: the notes drop a line break at the end, and the box would swallow the Enter.
+			if (!textareaRef.current || !session.read(textareaRef.current)) {
+				session.edit(e.target.value);
+			}
+			showTyped();
+			// As typed: the notes drop a line break at the end.
 			setDraft(e.target.value);
 			scheduleSave();
 		},
-		[scheduleSave, session, showDraft],
+		[scheduleSave, session, showTyped],
 	);
 
 	const handleKeyDownPlain = useCallback(
@@ -145,12 +158,9 @@ export function useSlideNotes({
 		if (!session.read(richEditorRef.current)) {
 			return;
 		}
-		// Mark this draftSegments update as originating from in-editor typing so the
-		// seeding effect leaves the live DOM (and the caret) untouched.
-		isInternalInputRef.current = true;
-		showDraft();
+		showTyped();
 		scheduleSave();
-	}, [scheduleSave, session, showDraft]);
+	}, [scheduleSave, session, showTyped]);
 
 	const runParagraphCommand = useCallback(
 		(command: NotesParagraphCommand) => {

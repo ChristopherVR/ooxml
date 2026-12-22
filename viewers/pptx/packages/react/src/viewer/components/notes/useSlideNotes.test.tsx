@@ -147,3 +147,57 @@ describe('useSlideNotes commits', () => {
 		expect(onUpdateNotes).toHaveBeenCalledTimes(1);
 	});
 });
+
+describe('useSlideNotes in the plain box', () => {
+	it('fills it, takes over changes with the caret in its words, and saves a composed word', () => {
+		vi.useFakeTimers();
+		const target = document.createElement('div');
+		document.body.append(target);
+		const root = createRoot(target);
+		mounted.push({ root, target });
+		const onUpdateNotes = vi.fn();
+		function Box({ active }: { active: PptxSlide }) {
+			const notes = useSlideNotes({
+				activeSlide: active,
+				deckLoad: 1,
+				isExpanded: true,
+				canEdit: true,
+				onToggle: vi.fn(),
+				onUpdateNotes,
+			});
+			const { setIsRichEditEnabled } = notes;
+			React.useEffect(() => setIsRichEditEnabled(false), [setIsRichEditEnabled]);
+			return notes.isRichEditEnabled ? null : (
+				<textarea ref={notes.textareaRef} onChange={notes.handlePlainChange} />
+			);
+		}
+		const show = (active: PptxSlide) => act(() => root.render(<Box active={active} />));
+		try {
+			show(slide('a', 'Alpha'));
+			const box = target.querySelector('textarea')!;
+			expect(box.value).toBe('Alpha');
+			box.focus();
+			box.setSelectionRange(2, 4);
+			show(slide('a', 'Their Alpha'));
+			expect([box.value, box.selectionStart, box.selectionEnd]).toStrictEqual([
+				'Their Alpha',
+				8,
+				10,
+			]);
+			act(() => {
+				box.dispatchEvent(new Event('compositionstart'));
+				box.value = 'Their Alpha か';
+			});
+			show(slide('a', 'Their Alpha'));
+			expect(box.value).toBe('Their Alpha か');
+			act(() => {
+				box.dispatchEvent(new Event('compositionend'));
+				vi.runAllTimers();
+			});
+			expect(onUpdateNotes).toHaveBeenCalledOnce();
+			expect(onUpdateNotes.mock.calls[0]![0]).toBe('Their Alpha か');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});

@@ -8,7 +8,8 @@
  * it holds an edit that was not reported. What a collaborator does to the notes meanwhile is merged
  * into that edit when it is reported, and the field shows both after that. An edit is what the
  * field holds now compared with what it was given, so a blur, a second event for the same edit and
- * a change that was typed back report nothing.
+ * a change that was typed back report nothing. While an input method composes a word, the edit is
+ * neither reported nor the field filled: both wait for the end of the composition.
  */
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'ooxml-core/pptx';
 
@@ -68,8 +69,15 @@ export class NotesFieldSession {
 	/** The slide's notes now, when they changed elsewhere since the edit in the field began. */
 	#theirs: TextSegment[] | undefined;
 	#edited = false;
+	/** The field an input method is composing in. */
+	#composing: HTMLElement | undefined;
+	#style: PptxTextStyleLevels | undefined;
 	/** What each field held when it was last filled or read. */
 	readonly #held = new WeakMap<HTMLElement, string>();
+	readonly #watched = new WeakSet<HTMLElement>();
+
+	/** `settled` runs when a composition is over and read, for a caller that saves while typing. */
+	constructor(private readonly settled?: () => void) {}
 
 	/** Take over the slide's notes if they changed elsewhere. True: fill the field again. */
 	sync(slide: PptxSlide | undefined): boolean {
@@ -77,20 +85,20 @@ export class NotesFieldSession {
 		const key = notesKey(segments);
 		const same = this.#slideId === slide?.id;
 		this.#slideId = slide?.id;
-		if (same && (this.#edited || this.#known === key)) {
+		if (!same) this.#composing = undefined;
+		if (same && (this.#edited || this.#isComposing() || this.#known === key)) {
 			this.#theirs = this.#known === key ? undefined : segments;
 			return false;
 		}
-		this.#theirs = undefined;
-		this.#known = key;
-		this.#base = segments;
-		this.#edited = false;
-		this.#set(segments);
+		this.#adopt(segments, key);
 		return true;
 	}
 
 	/** Show the notes in a textarea or a contentEditable; `notesStyle` only affects how they look. */
 	fill(field: HTMLElement, notesStyle?: PptxTextStyleLevels): void {
+		this.#style = notesStyle;
+		this.#watch(field);
+		if (this.#isComposing() && this.#composing === field) return;
 		keepNotesCaret(field, () => {
 			if (isPlain(field)) {
 				field.value = this.text;
@@ -139,16 +147,20 @@ export class NotesFieldSession {
 	leave(slide: PptxSlide | undefined, deck?: unknown): NotesEdit | undefined {
 		if (deck !== this.#deck) {
 			this.#deck = deck;
+			this.#composing = undefined;
 			this.#edited = false;
 			this.#known = undefined;
 			return undefined;
 		}
-		return this.#slideId === slide?.id ? undefined : this.take();
+		if (this.#slideId === slide?.id) return undefined;
+		// The composition ends with the slide it was on.
+		this.#composing = undefined;
+		return this.take();
 	}
 
-	/** The edit to commit, once. */
+	/** The edit to commit, once; nothing while a word is being composed. */
 	take(): NotesEdit | undefined {
-		if (!this.#edited) {
+		if (!this.#edited || this.#isComposing()) {
 			return undefined;
 		}
 		const segments = this.#theirs
@@ -160,6 +172,34 @@ export class NotesFieldSession {
 		this.#known = notesKey(this.segments);
 		this.#base = this.segments;
 		return { text: segmentsToPlainText(segments), segments, slideId: this.#slideId };
+	}
+
+	/** A field that is gone never tells the end of its composition. */
+	#isComposing(): boolean {
+		return this.#composing?.isConnected === true;
+	}
+
+	#watch(field: HTMLElement): void {
+		if (this.#watched.has(field)) return;
+		this.#watched.add(field);
+		field.addEventListener('compositionstart', () => (this.#composing = field));
+		field.addEventListener('compositionend', () => {
+			this.#composing = undefined;
+			this.read(field);
+			if (!this.#edited && this.#theirs) {
+				this.#adopt(this.#theirs, notesKey(this.#theirs));
+				this.fill(field, this.#style);
+			}
+			this.settled?.();
+		});
+	}
+
+	#adopt(segments: TextSegment[], key: string): void {
+		this.#theirs = undefined;
+		this.#known = key;
+		this.#base = segments;
+		this.#edited = false;
+		this.#set(segments);
 	}
 
 	#set(segments: TextSegment[]): void {

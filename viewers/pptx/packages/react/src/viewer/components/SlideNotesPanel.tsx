@@ -204,7 +204,6 @@ export function SlideNotesPanel({
 									<textarea
 										ref={textareaRef}
 										name='slide-notes'
-										value={draft}
 										onChange={handlePlainChange}
 										onBlur={handleBlur}
 										onKeyDown={handleKeyDownPlain}

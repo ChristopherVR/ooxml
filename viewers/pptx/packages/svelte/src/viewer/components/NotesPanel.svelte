@@ -46,7 +46,9 @@
 	/** No `onupdate` handler wired up: render a read-only surface. */
 	const readonly = $derived(!onupdate);
 
-	const session = new NotesFieldSession();
+	const session = new NotesFieldSession(() => {
+		if (rich) {report();}
+	});
 	/** The surface that shows the notes; a new one starts empty. */
 	let filledEl: HTMLElement | undefined;
 	let rich = $state(defaultRichEnabled());

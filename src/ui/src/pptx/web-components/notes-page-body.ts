@@ -40,7 +40,7 @@ export class NotesPageBody {
 	#observer: ResizeObserver | undefined;
 	#timer: ReturnType<typeof setTimeout> | undefined;
 	/** The notes in the editor, and the slide they belong to. */
-	#notes = new NotesFieldSession();
+	#notes = this.#newSession();
 	#painted: unknown[] = [];
 	#objects: NotesPageObjects | undefined;
 	#scale = 1;
@@ -82,7 +82,7 @@ export class NotesPageBody {
 		this.#artwork?.dispose();
 		this.#artwork = undefined;
 		this.#painted = [];
-		this.#notes = new NotesFieldSession();
+		this.#notes = this.#newSession();
 	}
 
 	render() {
@@ -165,6 +165,10 @@ export class NotesPageBody {
 	/** The host drew: bring the page and the editor up to date. */
 	updated(): void {
 		if (this.host.isConnected) this.#sync();
+	}
+
+	#newSession(): NotesFieldSession {
+		return new NotesFieldSession(() => this.#edited());
 	}
 
 	#text(key: string): string {

@@ -1,63 +1,86 @@
-/** Keeps the caret where the reader is typing when a notes field is filled again. */
+/** Keeps the caret or the selection where the reader has it when a notes field is filled again. */
 import { commonPrefixLength, commonSuffixLength } from '../collaboration-text-merge';
 
-/** Run `fill`, which replaces what the field shows, and put the caret back in the same words. */
+type Point = readonly [node: Node | null, offset: number];
+
+/** Where `point` is in the text of a field, one line for each paragraph; -1 outside the field. */
+function offsetIn(field: HTMLElement, [node, offset]: Point): number {
+	const last = field.children.length - 1;
+	const line =
+		node === field
+			? Math.min(offset, last)
+			: Array.from(field.children).findIndex((child) => child.contains(node));
+	if (!node || line < 0) {
+		return -1;
+	}
+	const range = field.ownerDocument.createRange();
+	range.setStart(field, 0);
+	range.setEnd(node, offset);
+	// The text up to the point, and one for the end of each paragraph before its own.
+	return range.toString().length + line;
+}
+
+/** The place in the field of a character of that text. */
+function pointAt(field: HTMLElement, offset: number): Point {
+	let rest = offset;
+	for (const line of field.children) {
+		const { length } = line.textContent ?? '';
+		if (rest <= length) {
+			const walker = field.ownerDocument.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+			for (let text = walker.nextNode() as Text | null; text; text = walker.nextNode() as Text) {
+				if (rest <= text.length) {
+					return [text, rest];
+				}
+				rest -= text.length;
+			}
+			// A paragraph without text has no character to stand at.
+			return [line, 0];
+		}
+		rest -= length + 1;
+	}
+	return [field, 0];
+}
+
+/** Run `fill`, which replaces what the field shows, and select the same words again. */
 export function keepNotesCaret(field: HTMLElement, fill: () => void): void {
 	const root = field.getRootNode() as Document;
 	const plain = 'value' in field ? (field as HTMLTextAreaElement) : undefined;
-	/** The paragraphs of the field, one line each. */
-	const lines = (): string[] =>
-		plain ? [plain.value] : Array.from(field.children, (line) => line.textContent ?? '');
+	const textOf = (): string =>
+		plain?.value ?? Array.from(field.children, (line) => line.textContent ?? '').join('\n');
 	// A browser that tells the selection inside a shadow root does so there.
 	const selection = root.getSelection?.() ?? field.ownerDocument.getSelection();
-	const before = lines().join('\n');
-	let caret = -1;
-	const node = selection?.focusNode;
-	if (root.activeElement !== field) {
-		// Nobody is typing here.
-	} else if (plain) {
-		caret = plain.selectionEnd;
-	} else if (node) {
-		const line = Array.from(field.children).findIndex((child) => child.contains(node));
-		if (line >= 0) {
-			const range = field.ownerDocument.createRange();
-			range.setStart(field, 0);
-			range.setEnd(node, selection.focusOffset);
-			// The text up to the caret, and one for the end of each paragraph before its own.
-			caret = range.toString().length + line;
-		}
+	const before = textOf();
+	let ends: number[] = [];
+	if (root.activeElement === field) {
+		ends = plain
+			? [plain.selectionStart, plain.selectionEnd]
+			: selection
+				? [
+						offsetIn(field, [selection.anchorNode, selection.anchorOffset]),
+						offsetIn(field, [selection.focusNode, selection.focusOffset]),
+					]
+				: [];
 	}
+	const direction = plain?.selectionDirection;
 	fill();
-	if (caret < 0) {
+	if (ends.length === 0 || ends.some((end) => end < 0)) {
 		return;
 	}
-	const now = lines().join('\n');
+	const now = textOf();
 	const start = commonPrefixLength(before, now);
-	const end = commonSuffixLength(before, now, start);
-	if (caret >= before.length - end && caret > start) {
-		caret += now.length - before.length;
-	} else if (caret > start) {
-		caret = Math.min(caret, now.length - end);
-	}
+	const tail = commonSuffixLength(before, now, start);
+	const [from, to] = ends.map((end) =>
+		end <= start
+			? end
+			: end >= before.length - tail
+				? end + now.length - before.length
+				: Math.min(end, now.length - tail),
+	) as [number, number];
 	if (plain) {
-		plain.setSelectionRange(caret, caret);
+		plain.setSelectionRange(from, to, direction);
 		return;
 	}
-	for (const line of field.children) {
-		const { length } = line.textContent ?? '';
-		if (caret <= length) {
-			// A paragraph without text has no character to stand at.
-			selection?.collapse(line, 0);
-			const walker = field.ownerDocument.createTreeWalker(line, NodeFilter.SHOW_TEXT);
-			for (let text = walker.nextNode() as Text | null; text; text = walker.nextNode() as Text) {
-				if (caret <= text.length) {
-					selection?.collapse(text, caret);
-					return;
-				}
-				caret -= text.length;
-			}
-			return;
-		}
-		caret -= length + 1;
-	}
+	const [anchor, anchorOffset] = pointAt(field, from);
+	const [focus, focusOffset] = pointAt(field, to);
+	selection?.setBaseAndExtent(anchor!, anchorOffset, focus!, focusOffset);
 }

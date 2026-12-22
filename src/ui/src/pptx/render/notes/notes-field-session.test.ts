@@ -95,6 +95,91 @@ describe('NotesFieldSession', () => {
 		field.remove();
 	});
 
+	it('keeps a selected range, backwards too, and a caret that stands on the field itself', () => {
+		const { field, session } = open(slide('One\nTwo'));
+		document.body.append(field);
+		field.tabIndex = 0;
+		field.focus();
+		const selection = document.getSelection()!;
+		const textOf = (line: number) => {
+			const walker = document.createTreeWalker(field.children[line]!, NodeFilter.SHOW_TEXT);
+			return walker.nextNode()!;
+		};
+		const selected = () => [
+			[...field.children].findIndex((line) => line.contains(selection.anchorNode)),
+			selection.anchorOffset,
+			[...field.children].findIndex((line) => line.contains(selection.focusNode)),
+			selection.focusOffset,
+		];
+		selection.setBaseAndExtent(textOf(1), 2, textOf(0), 1);
+		expect(session.sync(slide('Zero\nOne\nTwo'))).toBe(true);
+		session.fill(field);
+		expect(selected()).toStrictEqual([2, 2, 1, 1]);
+		selection.setBaseAndExtent(field, 1, field, 1);
+		expect(session.sync(slide('Zero\nOne\nTwo\nThree'))).toBe(true);
+		session.fill(field);
+		expect(selected()).toStrictEqual([1, 0, 1, 0]);
+		field.remove();
+	});
+
+	it.each(['div', 'textarea'] as const)(
+		'neither commits nor refills a %s while a word is composed, and does both after it',
+		(tag) => {
+			const field = document.createElement(tag);
+			let settled = 0;
+			const session = new NotesFieldSession(() => settled++);
+			session.sync(slide('Old'));
+			session.fill(field);
+			document.body.append(field);
+			const type = (text: string) => {
+				if (tag === 'textarea') (field as HTMLTextAreaElement).value = text;
+				else field.innerHTML = `<div>${text}</div>`;
+				session.read(field);
+			};
+			const shown = () =>
+				tag === 'textarea' ? (field as HTMLTextAreaElement).value : field.textContent;
+			field.dispatchEvent(new Event('compositionstart'));
+			type('Old k');
+			expect(session.sync(slide('Their Old'))).toBe(false);
+			session.fill(field);
+			expect(shown()).toBe('Old k');
+			expect(session.take()).toBeUndefined();
+			type('Old か');
+			field.dispatchEvent(new Event('compositionend'));
+			expect(settled).toBe(1);
+			expect(session.take()?.text).toBe('Their Old か');
+			field.remove();
+		},
+	);
+
+	it('shows what a collaborator typed once a composition is cancelled', () => {
+		const { field, session } = open(slide('Old'), 'textarea');
+		document.body.append(field);
+		field.dispatchEvent(new Event('compositionstart'));
+		expect(session.sync(slide('Their Old'))).toBe(false);
+		field.dispatchEvent(new Event('compositionend'));
+		expect((field as HTMLTextAreaElement).value).toBe('Their Old');
+		expect(session.take()).toBeUndefined();
+		field.remove();
+	});
+
+	it('hands over what was composed when another slide comes up or the field is gone', () => {
+		const { field, session } = open(slide('Old'), 'textarea');
+		document.body.append(field);
+		field.dispatchEvent(new Event('compositionstart'));
+		(field as HTMLTextAreaElement).value = 'Old k';
+		session.read(field);
+		expect(session.leave(slide('Other', undefined, 's2'))).toMatchObject({
+			text: 'Old k',
+			slideId: 's1',
+		});
+		field.dispatchEvent(new Event('compositionstart'));
+		(field as HTMLTextAreaElement).value = 'Old kk';
+		session.read(field);
+		field.remove();
+		expect(session.take()?.text).toBe('Old kk');
+	});
+
 	it('has nothing to commit once the typing was taken back', () => {
 		const { field, session } = open(slide('Old'), 'textarea');
 		(field as HTMLTextAreaElement).value = 'Old!';

@@ -44,7 +44,9 @@ export function useNotesEditor(
 	const isRichEnabled = ref<boolean>(defaultRichEnabled());
 
 	// The notes as typed, when to fill the field again and what to commit.
-	const session = new NotesFieldSession();
+	const session = new NotesFieldSession(() => {
+		if (isRichEnabled.value) scheduleSave();
+	});
 	session.leave(undefined, getDeckLoad());
 	session.sync(getSlide());
 
