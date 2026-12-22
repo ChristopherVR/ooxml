@@ -71,4 +71,8 @@ export default defineConfig({
 	],
 	treeshake: true,
 	platform: 'neutral',
+	// As the other ooxml-ui bundles: shorter syntax, the names stay readable.
+	esbuildOptions(options) {
+		options.minifySyntax = true;
+	},
 });
