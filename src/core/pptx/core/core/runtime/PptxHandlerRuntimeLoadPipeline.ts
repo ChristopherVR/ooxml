@@ -417,12 +417,18 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		await this.enrichSlideMastersWithTxStyles(slideMasters);
 		const { width, height, sectionBySlideId } = presentationState;
 		const theme = onSlideLoaded ? this.buildThemeObject() : undefined;
+		const readOnlyMarks = editableSlides
+			? {
+					modifyVerifier: this.extractModifyVerifier(),
+					customProperties: await this.parseCustomProperties(),
+				}
+			: undefined;
 		const slides = await this.loadSlidesForPresentation(
 			sectionBySlideId,
 			onSlideLoaded &&
 				((slide, index, total) => {
 					if (editableSlides) this.recordSlideAsLoaded([slide]);
-					return onSlideLoaded({ slide, index, total, width, height, theme });
+					return onSlideLoaded({ slide, index, total, width, height, theme, readOnlyMarks });
 				}),
 		);
 		const slidesWithWarnings = this.attachSlideWarnings(slides);

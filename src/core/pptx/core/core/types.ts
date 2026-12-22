@@ -135,6 +135,11 @@ export interface PptxHandlerLoadOptions {
 		width: number;
 		height: number;
 		theme: PptxData['theme'];
+		/**
+		 * What asks for the deck to be opened read-only (a modify password, "Mark as Final"),
+		 * with `editableSlides`: a host reads it before it lets the user edit.
+		 */
+		readOnlyMarks?: Pick<PptxData, 'modifyVerifier' | 'customProperties'> | undefined;
 	}) => void | Promise<void>;
 	/**
 	 * Set when the host lets the user edit the slides `onSlideLoaded` delivers while the rest of
