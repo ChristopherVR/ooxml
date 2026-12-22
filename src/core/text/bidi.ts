@@ -30,7 +30,8 @@ const MIRROR_PAIRS: Readonly<Record<string, string>> = {
 	'\u203a': '\u2039',
 };
 
-const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u200F\u202B\u202E]/;
+const RTL_RE =
+	/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u200F\u202B\u202E]|[\ud802\ud803\ud83a\ud83b][\udc00-\udfff]/;
 
 /** True when `text` contains any strong RTL character or explicit RTL control. */
 export function hasRtlCharacters(text: string): boolean {

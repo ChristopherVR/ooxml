@@ -36,6 +36,8 @@ describe('bidi visual ordering (#528)', () => {
 		expect(resolved.map((r) => r.level)).toEqual([0, 1, 1, 1, 0]);
 		expect(bidiVisualOrder(resolved.map((r) => r.level))).toEqual([0, 3, 2, 1, 4]);
 		expect(visualBidiText('abc(1)', 'rtl', true)).toBe('(1)cba');
+		// Adlam, outside the first plane.
+		expect(visualBidiText('\u{1e900}\u{1e901}', 'rtl')).toBe('\u{1e901}\u{1e900}');
 	});
 
 	it('embeds LTR runs inside an RTL paragraph via w:dir ltr', () => {
