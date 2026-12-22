@@ -3912,12 +3912,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       not published yet is dropped when a collaborator deleted, moved, resized or grouped one of its
       shapes. Letters typed in a paragraph that the other takes out at that moment join the next one.
       Each needs an addition to the room format that released clients can ignore.
-- [ ] **P2** A shared table or chart keeps one person's version whole, and loses the other's change
-      to it, published text included, when both changed its columns, when one changed columns and the
-      other rows, when a changed cell's row or column cannot be told apart from another (its only
-      text was replaced, or it moved), or when merged cells no longer fit the other's rows and
-      columns. Rows, columns and paragraphs have no id in the room to merge them by
-      (`src/core/pptx/editor/render/collaboration-grid-match.ts`, `docs/shared/collab.md`).
+- [ ] **P2** A person's unshared change to a shared table or chart is dropped, with a notice, when
+      both changed its columns, when one changed columns and the other rows, when a changed cell's
+      row or column cannot be told apart from another (its name was replaced, or it moved), or when
+      merged cells no longer fit the other's rows and columns. Among paragraphs that differ by a
+      letter or two, an edit can end up in the wrong one when the other person took one out, changed
+      one and added one before sharing. Rows, columns and paragraphs have no id in the room to merge
+      them by (`src/core/pptx/editor/render/collaboration-grid-match.ts`, `docs/shared/collab.md`).
 - [ ] **P2** Presentation properties > Theme can take back a collaborator's change that arrives
       while the theme is applied: the bindings pass the slides of before, wait for the theme part
       and then show the result (`applyThemeByPath`, read in the code, not reproduced in a room).

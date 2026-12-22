@@ -13,7 +13,7 @@ another takes one out, and numbered lists keep counting up when two people add i
 
 What you type in a table or chart stays with its row and column when someone else adds or removes
 others, as long as it is clear which one it belongs to. When it is not, or when two people both
-change the columns, or merge cells where the other adds or removes a row or column, the tables are
-not mixed: one person's version is kept whole and the other's changes to that table are lost.
+change the columns, or merge cells where the other adds or removes a row or column, the shared table
+stays as it is and a notice says that your own unshared change to it could not be kept.
 
 Learn more: [Collaboration](../../../shared/collab.md)
