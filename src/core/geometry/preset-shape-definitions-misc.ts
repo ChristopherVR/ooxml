@@ -867,41 +867,6 @@ const moon: PresetShapeGeometryDefinition = {
 // Math symbols
 // ---------------------------------------------------------------------------
 
-const mathPlus: PresetShapeGeometryDefinition = {
-	name: 'mathPlus',
-	avLst: { adj1: 23520 },
-	gdLst: [
-		gd('a1', 'pin 0 adj1 73490'),
-		gd('dy1', '*/ ss a1 200000'),
-		gd('dx1', '*/ w 73490 200000'),
-		gd('y1', '+- vc 0 dy1'),
-		gd('y2', '+- vc dy1 0'),
-		gd('x1', '+- hc 0 dx1'),
-		gd('x2', '+- hc dx1 0'),
-	],
-	rect: { l: 'x1', t: 'y1', r: 'x2', b: 'y2' },
-	pathLst: [
-		{
-			commands: [
-				{ kind: 'moveTo', x: 'x1', y: 'y1' },
-				{ kind: 'lnTo', x: 'x2', y: 'y1' },
-				{ kind: 'lnTo', x: 'x2', y: 'y1' },
-				{ kind: 'lnTo', x: 'x2', y: 'y1' },
-				{ kind: 'lnTo', x: 'x2', y: 'y1' },
-				{ kind: 'lnTo', x: 'x2', y: 'y1' },
-				{ kind: 'lnTo', x: 'x2', y: 'y2' },
-				{ kind: 'lnTo', x: 'x2', y: 'y2' },
-				{ kind: 'lnTo', x: 'x1', y: 'y2' },
-				{ kind: 'lnTo', x: 'x1', y: 'y1' },
-				{ kind: 'close' },
-				// vertical bar
-				{ kind: 'moveTo', x: 'hc', y: 't' },
-				{ kind: 'lnTo', x: 'hc', y: 'b' },
-			],
-		},
-	],
-};
-
 // Cleaner mathPlus: union of horizontal and vertical bar polygons.
 const mathPlusClean: PresetShapeGeometryDefinition = {
 	name: 'mathPlus',
@@ -1410,7 +1375,3 @@ export const MISC_PRESET_DEFINITIONS: Record<string, PresetShapeGeometryDefiniti
 	irregularSeal1,
 	irregularSeal2,
 };
-
-// Suppress unused-export warning for the alternate mathPlus stub kept for
-// reference; the canonical one is `mathPlusClean`.
-void mathPlus;

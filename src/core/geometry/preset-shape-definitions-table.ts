@@ -569,151 +569,6 @@ const decagon: PresetShapeGeometryDefinition = {
 	],
 };
 
-const dodecagon: PresetShapeGeometryDefinition = {
-	name: 'dodecagon',
-	gdLst: [
-		gd('dx1', '*/ wd2 86603 100000'),
-		gd('dx2', '*/ wd2 50000 100000'),
-		gd('dy1', '*/ hd2 86603 100000'),
-		gd('dy2', '*/ hd2 50000 100000'),
-		gd('x1', '+- hc 0 dx1'),
-		gd('x2', '+- hc 0 dx2'),
-		gd('x3', '+- hc dx2 0'),
-		gd('x4', '+- hc dx1 0'),
-		gd('y1', '+- vc 0 dy1'),
-		gd('y2', '+- vc 0 dy2'),
-		gd('y3', '+- vc dy2 0'),
-		gd('y4', '+- vc dy1 0'),
-	],
-	rect: { l: 'x1', t: 'y1', r: 'x4', b: 'y4' },
-	pathLst: [
-		{
-			commands: [
-				{ kind: 'moveTo', x: 'x1', y: 'y1' },
-				{ kind: 'lnTo', x: 'x2', y: 't' },
-				{ kind: 'lnTo', x: 'x3', y: 't' },
-				{ kind: 'lnTo', x: 'x4', y: 'y1' },
-				{ kind: 'lnTo', x: 'r', y: 'y2' },
-				{ kind: 'lnTo', x: 'r', y: 'y3' },
-				{ kind: 'lnTo', x: 'x4', y: 'y4' },
-				{ kind: 'lnTo', x: 'x3', y: 'b' },
-				{ kind: 'lnTo', x: 'x2', y: 'b' },
-				{ kind: 'lnTo', x: 'x1', y: 'y4' },
-				{ kind: 'lnTo', x: 'l', y: 'y3' },
-				{ kind: 'lnTo', x: 'l', y: 'y2' },
-				{ kind: 'close' },
-			],
-		},
-	],
-};
-
-// pie / pieWedge / chord / arc / donut / noSmoking / blockArc share the same
-// circular-cut machinery: stAng / endAng pairs into wd2,hd2 ellipses. A sweep
-// that crosses 0 degrees (endAng < stAng) wraps by a full turn. A guide formula
-// is one operator over plain operands, so the wrap needs its own guide: written
-// inline as `?: swAng swAng +- 21600000 swAng 0`, the third operand was the
-// bare token `+-`, which resolves to 0, and every wrapping arc drew nothing.
-const pie: PresetShapeGeometryDefinition = {
-	name: 'pie',
-	avLst: { adj1: 0, adj2: 16200000 },
-	gdLst: [
-		gd('stAng', 'pin 0 adj1 21599999'),
-		gd('endAng', 'pin 0 adj2 21599999'),
-		gd('swAng', '+- endAng 0 stAng'),
-		gd('swAngWrap', '+- swAng 21600000 0'),
-		gd('swAng2', '?: swAng swAng swAngWrap'),
-		gd('stx', 'cos wd2 stAng'),
-		gd('sty', 'sin hd2 stAng'),
-		gd('x1', '+- hc stx 0'),
-		gd('y1', '+- vc sty 0'),
-	],
-	rect: FULL_RECT,
-	pathLst: [
-		{
-			commands: [
-				{ kind: 'moveTo', x: 'hc', y: 'vc' },
-				{ kind: 'lnTo', x: 'x1', y: 'y1' },
-				{ kind: 'arcTo', wR: 'wd2', hR: 'hd2', stAng: 'stAng', swAng: 'swAng2' },
-				{ kind: 'close' },
-			],
-		},
-	],
-};
-
-const pieWedge: PresetShapeGeometryDefinition = {
-	name: 'pieWedge',
-	gdLst: [
-		gd('g1', 'cos wd2 13500000'),
-		gd('g2', 'sin hd2 13500000'),
-		gd('x1', '+- hc g1 0'),
-		gd('y1', '+- vc g2 0'),
-	],
-	rect: FULL_RECT,
-	pathLst: [
-		{
-			commands: [
-				{ kind: 'moveTo', x: 'l', y: 'b' },
-				{ kind: 'lnTo', x: 'r', y: 'vc' },
-				{ kind: 'arcTo', wR: 'wd2', hR: 'hd2', stAng: '0', swAng: 'cd4' },
-				{ kind: 'close' },
-			],
-		},
-	],
-};
-
-const chord: PresetShapeGeometryDefinition = {
-	name: 'chord',
-	avLst: { adj1: 2700000, adj2: 13500000 },
-	gdLst: [
-		gd('stAng', 'pin 0 adj1 21599999'),
-		gd('endAng', 'pin 0 adj2 21599999'),
-		gd('swAng', '+- endAng 0 stAng'),
-		gd('swAngWrap', '+- swAng 21600000 0'),
-		gd('swAng2', '?: swAng swAng swAngWrap'),
-		gd('stx', 'cos wd2 stAng'),
-		gd('sty', 'sin hd2 stAng'),
-		gd('x1', '+- hc stx 0'),
-		gd('y1', '+- vc sty 0'),
-	],
-	rect: FULL_RECT,
-	pathLst: [
-		{
-			commands: [
-				{ kind: 'moveTo', x: 'x1', y: 'y1' },
-				{ kind: 'arcTo', wR: 'wd2', hR: 'hd2', stAng: 'stAng', swAng: 'swAng2' },
-				{ kind: 'close' },
-			],
-		},
-	],
-};
-
-const arc: PresetShapeGeometryDefinition = {
-	name: 'arc',
-	avLst: { adj1: 16200000, adj2: 0 },
-	gdLst: [
-		gd('stAng', 'pin 0 adj1 21599999'),
-		gd('endAng', 'pin 0 adj2 21599999'),
-		gd('swAng', '+- endAng 0 stAng'),
-		gd('swAngWrap', '+- swAng 21600000 0'),
-		gd('swAng2', '?: swAng swAng swAngWrap'),
-		gd('stx', 'cos wd2 stAng'),
-		gd('sty', 'sin hd2 stAng'),
-		gd('x1', '+- hc stx 0'),
-		gd('y1', '+- vc sty 0'),
-	],
-	rect: FULL_RECT,
-	pathLst: [
-		{
-			stroke: true,
-			fill: 'none',
-			commands: [
-				{ kind: 'moveTo', x: 'x1', y: 'y1' },
-				{ kind: 'arcTo', wR: 'wd2', hR: 'hd2', stAng: 'stAng', swAng: 'swAng2' },
-			],
-		},
-	],
-};
-
 const donut: PresetShapeGeometryDefinition = {
 	name: 'donut',
 	avLst: { adj: 25000 },
@@ -738,83 +593,6 @@ const donut: PresetShapeGeometryDefinition = {
 				{ kind: 'arcTo', wR: 'iwd2', hR: 'ihd2', stAng: 'cd4', swAng: '-5400000' },
 				{ kind: 'arcTo', wR: 'iwd2', hR: 'ihd2', stAng: '0', swAng: '-5400000' },
 				{ kind: 'arcTo', wR: 'iwd2', hR: 'ihd2', stAng: '3cd4', swAng: '-5400000' },
-				{ kind: 'close' },
-			],
-		},
-	],
-};
-
-const noSmoking: PresetShapeGeometryDefinition = {
-	name: 'noSmoking',
-	avLst: { adj: 18750 },
-	gdLst: [
-		gd('a', 'pin 0 adj 50000'),
-		gd('dr', '*/ ss a 100000'),
-		gd('iwd2', '+- wd2 0 dr'),
-		gd('ihd2', '+- hd2 0 dr'),
-		gd('ang', 'at2 iwd2 ihd2'),
-		gd('ca', 'cos iwd2 ang'),
-		gd('sa', 'sin ihd2 ang'),
-		gd('x1', '+- hc 0 ca'),
-		gd('x2', '+- hc ca 0'),
-		gd('y1', '+- vc 0 sa'),
-		gd('y2', '+- vc sa 0'),
-	],
-	rect: FULL_RECT,
-	pathLst: [
-		{
-			commands: [
-				{ kind: 'moveTo', x: 'l', y: 'vc' },
-				{ kind: 'arcTo', wR: 'wd2', hR: 'hd2', stAng: 'cd2', swAng: 'cd4' },
-				{ kind: 'arcTo', wR: 'wd2', hR: 'hd2', stAng: '3cd4', swAng: 'cd4' },
-				{ kind: 'arcTo', wR: 'wd2', hR: 'hd2', stAng: '0', swAng: 'cd4' },
-				{ kind: 'arcTo', wR: 'wd2', hR: 'hd2', stAng: 'cd4', swAng: 'cd4' },
-				{ kind: 'close' },
-				{ kind: 'moveTo', x: 'x1', y: 'y2' },
-				{ kind: 'lnTo', x: 'x2', y: 'y1' },
-				{ kind: 'lnTo', x: 'x2', y: 'y2' },
-				{ kind: 'lnTo', x: 'x1', y: 'y1' },
-				{ kind: 'close' },
-			],
-		},
-	],
-};
-
-// blockArc — adj1 = start angle (60000ths), adj2 = end angle, adj3 = thickness
-// (1/100000 of ss). Default: 10800000 / 0 / 25000 → top half-ring.
-const blockArc: PresetShapeGeometryDefinition = {
-	name: 'blockArc',
-	avLst: { adj1: 10800000, adj2: 0, adj3: 25000 },
-	gdLst: [
-		gd('stAng', 'pin 0 adj1 21599999'),
-		gd('endAng', 'pin 0 adj2 21599999'),
-		gd('thh', 'pin 0 adj3 50000'),
-		gd('th', '*/ ss thh 100000'),
-		gd('thw', '*/ wd2 thh 100000'),
-		gd('thh2', '*/ hd2 thh 100000'),
-		gd('iwd2', '+- wd2 0 thw'),
-		gd('ihd2', '+- hd2 0 thh2'),
-		gd('swAng', '+- endAng 0 stAng'),
-		gd('swAngWrap', '+- swAng 21600000 0'),
-		gd('swAng2', '?: swAng swAng swAngWrap'),
-		gd('mswAng', '+- 0 0 swAng2'),
-		gd('stx', 'cos wd2 stAng'),
-		gd('sty', 'sin hd2 stAng'),
-		gd('x1', '+- hc stx 0'),
-		gd('y1', '+- vc sty 0'),
-		gd('istx', 'cos iwd2 endAng'),
-		gd('isty', 'sin ihd2 endAng'),
-		gd('ix1', '+- hc istx 0'),
-		gd('iy1', '+- vc isty 0'),
-	],
-	rect: FULL_RECT,
-	pathLst: [
-		{
-			commands: [
-				{ kind: 'moveTo', x: 'x1', y: 'y1' },
-				{ kind: 'arcTo', wR: 'wd2', hR: 'hd2', stAng: 'stAng', swAng: 'swAng2' },
-				{ kind: 'lnTo', x: 'ix1', y: 'iy1' },
-				{ kind: 'arcTo', wR: 'iwd2', hR: 'ihd2', stAng: 'endAng', swAng: 'mswAng' },
 				{ kind: 'close' },
 			],
 		},
@@ -1068,43 +846,6 @@ const wedgeRoundRectCallout: PresetShapeGeometryDefinition = {
 	],
 };
 
-const wedgeEllipseCallout: PresetShapeGeometryDefinition = {
-	name: 'wedgeEllipseCallout',
-	avLst: { adj1: -20833, adj2: 62500 },
-	gdLst: [
-		gd('dxPos', '*/ w adj1 100000'),
-		gd('dyPos', '*/ h adj2 100000'),
-		gd('xPos', '+- hc dxPos 0'),
-		gd('yPos', '+- vc dyPos 0'),
-		gd('sdx', '*/ dxPos hd2 wd2'),
-		gd('sdy', '*/ dyPos wd2 hd2'),
-		gd('pang', 'at2 sdx sdy'),
-		gd('stAng', '+- pang 660000 0'),
-		gd('enAng', '+- pang 0 660000'),
-		gd('dx1', 'cos wd2 stAng'),
-		gd('dy1', 'sin hd2 stAng'),
-		gd('x1', '+- hc dx1 0'),
-		gd('y1', '+- vc dy1 0'),
-		gd('dx2', 'cos wd2 enAng'),
-		gd('dy2', 'sin hd2 enAng'),
-		gd('x2', '+- hc dx2 0'),
-		gd('y2', '+- vc dy2 0'),
-		// The arc runs the long way round, from the first pointer edge to the second.
-		gd('swAng', '+- 21600000 0 1320000'),
-	],
-	rect: FULL_RECT,
-	pathLst: [
-		{
-			commands: [
-				{ kind: 'moveTo', x: 'x1', y: 'y1' },
-				{ kind: 'arcTo', wR: 'wd2', hR: 'hd2', stAng: 'stAng', swAng: 'swAng' },
-				{ kind: 'lnTo', x: 'xPos', y: 'yPos' },
-				{ kind: 'close' },
-			],
-		},
-	],
-};
-
 // 4-point and 5-point stars. Outer vertices sit on the ellipse (wd2, hd2), inner
 // ones on the same-shaped ellipse scaled by `adj / 50000`, half a step round.
 const star4: PresetShapeGeometryDefinition = {
@@ -1218,21 +959,13 @@ export const PRESET_SHAPE_GEOMETRY_TABLE: Record<string, PresetShapeGeometryDefi
 	heptagon,
 	octagon,
 	decagon,
-	dodecagon,
-	pie,
-	pieWedge,
-	chord,
-	arc,
 	donut,
-	noSmoking,
-	blockArc,
 	rightArrow,
 	leftArrow,
 	upArrow,
 	downArrow,
 	wedgeRectCallout,
 	wedgeRoundRectCallout,
-	wedgeEllipseCallout,
 	star4,
 	star5,
 	...ARROW_PRESET_DEFINITIONS,
