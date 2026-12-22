@@ -107,7 +107,10 @@ function apply3dPreset(image: InlineImage, slot: 'bevel' | 'rotation', value: st
 		nextShape = value === 'none' ? rest : { ...rest, bevelTopType: value };
 	}
 	const shaped = nextShape && Object.keys(nextShape).some((key) => key !== 'sourceXml');
-	if (!camera && !shaped) {
+	const turned =
+		camera &&
+		(camera !== 'orthographicFront' || scene?.cameraRotX || scene?.cameraRotY || scene?.cameraRotZ);
+	if (!turned && !shaped) {
 		delete image.picture3d;
 		return;
 	}

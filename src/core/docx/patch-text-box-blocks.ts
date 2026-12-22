@@ -6,6 +6,7 @@ import { elements, first } from '../xml/index';
 import type { InlineImage, ParagraphStyleCatalog } from './model';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { applyBlocks } from './write';
+import { wordArtPaintEquals } from '../drawingml/word-art';
 import { groupNode } from './write-group-members';
 import type { ShapeSpec } from './shape-model';
 import { W_NS, WPS_NS } from './shape-parse';
@@ -25,6 +26,9 @@ export function textBoxBlocksChanged(image: InlineImage, base: InlineImage): boo
 		JSON.stringify(image.textBoxText) !== JSON.stringify(base.textBoxText)
 	)
 		return false;
+	// So does a new WordArt style: its blocks only show it, without what the source has besides.
+	const [style, prior] = [image.textBoxContent?.wordArt, base.textBoxContent?.wordArt];
+	if (image.textBoxEditable && style && prior && !wordArtPaintEquals(style, prior)) return false;
 	return JSON.stringify(next) !== JSON.stringify(previous);
 }
 

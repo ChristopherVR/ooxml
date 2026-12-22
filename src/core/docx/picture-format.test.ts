@@ -170,7 +170,7 @@ describe('Word Picture Format presets', () => {
 			{ key: 'recolor', value: 'accent2Light' },
 		]);
 		expect(xml).not.toContain('<a:lum ');
-		expect(xml).toContain('<a:schemeClr val="accent2"><a:lumMod val="55000"/>');
+		expect(xml).toMatch(/<a:schemeClr [^>]*val="accent2"><a:lumMod val="55000"\/>/);
 		expect(pictureRecolorOf(image.pictureFill?.effects ?? [])).toBe('accent2Light');
 	});
 

@@ -122,9 +122,12 @@ describe('inserted text boxes', () => {
 		expect(await xmlOf(await impact.back.save())).toContain('"Impact"');
 		for (const [from, to] of [
 			[/<w:sz w:val="60"\/>/g, '<w:sz w:val="88"/>'],
-			[/(<w14:textOutline w14:w=")12700"/g, '$119050"'],
+			[/(<w14:textOutline [^>]*w14:w=")12700"/g, '$119050"'],
 			[/w14:dist="38100"/g, 'w14:dist="50800"'],
-			[/<w14:textFill/g, '<w14:props3d/><w14:textFill'],
+			[
+				/<w14:textFill/g,
+				'<w14:props3d xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"/><w14:textFill',
+			],
 			[/<w:jc w:val="center"\/>/g, '<w:jc w:val="left"/>'],
 			[/<w:pPr><w:jc w:val="center"\/><\/w:pPr>/g, ''],
 		] as const) {
