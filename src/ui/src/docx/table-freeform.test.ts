@@ -8,7 +8,8 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { docToModel, modelToDoc } from './model-adapter';
 import { schema } from './schema';
-import { cellTarget, drawLineInCell, eraseCellSide, insertDrawnTable } from './table-freeform';
+import { drawLineInCell, eraseCellSide, eraseCellSides, insertDrawnTable } from './table-freeform';
+import { cellTarget } from './table-freeform-hit';
 import { tableAt } from './test-support';
 
 const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -121,6 +122,46 @@ describe('Draw Table and Eraser in the editor', () => {
 		expect(['none', 'nil']).toContain(table.rows[0]?.[0]?.borders?.left?.style);
 	});
 
+	it('splits the cells of two rows with one line, in one step', async () => {
+		const ctx = await setup();
+		const before = ctx.view.state.doc;
+		const [a, c] = [target(ctx.view, 'a'), target(ctx.view, 'c')];
+		expect(drawLineInCell(ctx.view, a, 'vertical', 0.5, undefined, [a, c])).toBe(true);
+		const table = await saved(ctx);
+		expect(table.grid).toEqual([1000, 1000, 2000]);
+		expect(layout(table)).toEqual([
+			['a', '', 'b'],
+			['c', '', 'd'],
+		]);
+		undo(ctx.view.state, ctx.view.dispatch);
+		expect(ctx.view.state.doc.eq(before)).toBe(true);
+	});
+
+	it('merges the pairs of cells along an erased line', async () => {
+		const ctx = await setup();
+		expect(
+			eraseCellSides(ctx.view, [
+				{ target: target(ctx.view, 'a'), side: 'right' },
+				{ target: target(ctx.view, 'b'), side: 'left' },
+				{ target: target(ctx.view, 'c'), side: 'right' },
+			]),
+		).toBeUndefined();
+		expect(layout(await saved(ctx))).toEqual([['a/b:2'], ['c/d:2']]);
+	});
+
+	it('erases an outer line of a table with merged cells, in every row of the merge', async () => {
+		const ctx = await setup();
+		expect(eraseCellSide(ctx.view, target(ctx.view, 'a'), 'bottom')).toBeUndefined();
+		// a and c are one cell now, whose left and bottom sides are the table's own.
+		expect(eraseCellSide(ctx.view, target(ctx.view, 'a'), 'left')).toBeUndefined();
+		expect(eraseCellSide(ctx.view, target(ctx.view, 'a'), 'bottom')).toBeUndefined();
+		const table = await saved(ctx);
+		expect(table.rows.map((row) => row[0]?.verticalMerge)).toEqual(['restart', 'continue']);
+		expect(table.rows.map((row) => row[0]?.borders?.left?.style)).toEqual(['none', 'none']);
+		expect(table.rows[1]?.[0]?.borders?.bottom?.style).toBe('none');
+		expect(table.rows[0]?.[1]?.borders?.left).toBeUndefined();
+	});
+
 	it('explains an erase that cannot leave a rectangle', async () => {
 		const ctx = await setup();
 		expect(eraseCellSide(ctx.view, target(ctx.view, 'c'), 'top')).toBeUndefined();
@@ -138,5 +179,15 @@ describe('Draw Table and Eraser in the editor', () => {
 		expect(drawn.grid).toEqual([2880]);
 		expect(drawn.rowProperties?.[0]).toMatchObject({ heightTwips: 720, heightRule: 'atLeast' });
 		expect(insertDrawnTable(ctx.view, pos, 50, 50)).toBe(false);
+	});
+
+	it('indents a table drawn away from the column edge', async () => {
+		const ctx = await setup();
+		const pos = inside(ctx.view, 'after') - 1;
+		expect(insertDrawnTable(ctx.view, pos, 2880, 720, 1440)).toBe(true);
+		const { blocks } = (
+			await loadDocx(await ctx.loaded.save(docToModel(ctx.view.state.doc, ctx.loaded.model)))
+		).model;
+		expect(tableAt(blocks, 1)).toMatchObject({ indentTwips: 1440, grid: [2880] });
 	});
 });

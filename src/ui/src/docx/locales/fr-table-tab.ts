@@ -6,8 +6,7 @@ export const frTableTab = {
 	'tableTab.drawTooSmall': 'Faites glisser un rectangle plus grand pour dessiner un tableau.',
 	'tableTab.eraseRefused':
 		"Les cellules de part et d'autre de cette ligne ne peuvent pas être fusionnées en un rectangle.",
-	'tableTab.eraseOuterRefused':
-		'Cette bordure extérieure ne peut pas être effacée dans un tableau contenant des cellules fusionnées.',
+	'tableTab.eraseOuterRefused': 'Cette ligne extérieure ne peut pas être effacée.',
 	'Table Style Options': 'Options de style de tableau',
 	'Plain Tables': 'Tableaux simples',
 	'Grid Tables': 'Tableaux quadrillés',

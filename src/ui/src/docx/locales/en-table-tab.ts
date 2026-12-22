@@ -4,8 +4,7 @@ export const enTableTab = {
 	'tableTab.drawTooSmall': 'Drag a larger rectangle to draw a table.',
 	'tableTab.eraseRefused':
 		'The cells on both sides of this line cannot be merged into one rectangle.',
-	'tableTab.eraseOuterRefused':
-		'This outside border cannot be erased in a table with merged cells.',
+	'tableTab.eraseOuterRefused': 'This outer line cannot be erased.',
 	'Table Style Options': 'Table Style Options',
 	'Plain Tables': 'Plain Tables',
 	'Grid Tables': 'Grid Tables',

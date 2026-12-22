@@ -1,11 +1,12 @@
 // Every edit in __fixtures__/word-table-structure.json was made in Word 16 and recorded as a grid;
-// the engine must produce the same grid, or refuse the edits whose Word result is not a plain grid.
+// the engine must produce the same grid, or refuse the edits Word reports an error for.
 import { describe, expect, it } from 'vitest';
 import fixture from './__fixtures__/word-table-structure.json';
 import type { Table, TableCell } from './model';
 import { tableGrid } from './table-grid';
 import { deleteColumns, deleteRow, insertColumn, insertRow } from './table-structure';
-import { mergeCells, splitCell, type GridRect } from './table-structure-merge';
+import { mergeCells, type GridRect } from './table-structure-merge';
+import { splitCell } from './table-structure-split';
 import type { IdFactory } from './table-structure-cells';
 import { twips } from './units';
 
@@ -125,10 +126,10 @@ const edits: Record<string, Edit> = {
 	'split-2x2': (t) => splitCell(t, 1, 1, 2, 2, newId),
 	'split-hmerge': (t) => splitCell(t, 0, 0, 1, 2, newId),
 	'split-vmerge': (t) => splitCell(t, 0, 0, 3, 1, newId),
-};
-/** Word's result for these is not one the engine makes (a re-gridded split) or an error. */
-const refused: Record<string, Edit> = {
 	'split-hmerge-3': (t) => splitCell(t, 0, 0, 1, 3, newId),
+};
+/** Word reports an error for these. */
+const refused: Record<string, Edit> = {
 	'split-vmerge-2rows': (t) => splitCell(t, 0, 0, 2, 1, newId),
 };
 
@@ -170,7 +171,7 @@ describe('table structure edits match Word', () => {
 		});
 
 	for (const [name, edit] of Object.entries(refused))
-		it(`${name}: refused (Word: ${byName.get(name)?.wordError ?? 'a result that is not a plain grid'})`, () => {
+		it(`${name}: refused (Word: ${byName.get(name)?.wordError})`, () => {
 			expect(edit(tableOf(byName.get(name)!.before))).toBeUndefined();
 		});
 

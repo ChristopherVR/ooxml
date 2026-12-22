@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Table, TableCell } from './model';
 import { insertColumn, insertRow } from './table-structure';
-import { splitCell } from './table-structure-merge';
+import { splitCell } from './table-structure-split';
 import { deleteCellsShiftUp, insertCellsShiftDown } from './table-structure-shift';
 import type { IdFactory } from './table-structure-cells';
 import { twips } from './units';

@@ -9,7 +9,8 @@ import JSZip from 'jszip';
 import { loadDocx } from '../../docx/index';
 import type { Table, TableCell } from '../../docx/model';
 import { deleteRow, insertColumn, insertRow } from '../../docx/table-structure';
-import { mergeCells, splitCell } from '../../docx/table-structure-merge';
+import { mergeCells } from '../../docx/table-structure-merge';
+import { splitCell } from '../../docx/table-structure-split';
 
 const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const p = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;

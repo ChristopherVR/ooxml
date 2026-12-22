@@ -1,14 +1,16 @@
 // Table Layout > Draw Table and Eraser: the pointer tools. A drag in the body draws a one-cell
-// table; a drag inside a cell draws a line that splits it; the Eraser merges the two cells beside
-// the line it touches (ooxml-core/docx table-draw has the grid rules). Each edit replaces the
-// table through the merge-aware table path in one undo step. Loaded when either tool is chosen.
+// table; a drag inside a table draws a line that splits the cells it runs through; the Eraser
+// merges the cells beside the line it touches or is dragged along (ooxml-core/docx table-draw and
+// table-erase have the grid rules). Each edit replaces the table through the merge-aware table path
+// in one undo step. Loaded when either tool is chosen.
 import { DEFAULT_TABLE_BORDERS, type Table } from 'ooxml-core/docx';
 import {
 	DEFAULT_TABLE_LOOK,
 	RESTRUCTURE_TABLE_META,
 	drawTableLine,
 	drawnTableBox,
-	eraseTableEdge,
+	eraseTableEdges,
+	type DrawCellRef,
 	type ErasedEdge,
 } from 'ooxml-core/docx/ui';
 import { twipsFromPixels } from 'ooxml-core/units';
@@ -18,88 +20,38 @@ import type { EditorView } from 'prosemirror-view';
 import type { EditorCore } from './editor-core';
 import { translate, type LocalizationKey } from './localization';
 import { schema } from './schema';
-import { paintCellBorder, type CellSide } from './table-border-commands';
+import { eraseOuterBorders, type CellSide } from './table-border-commands';
 import { paragraphIdFactory } from './table-commands';
 import { dispatchTableEdit } from './table-edit-transaction';
-import { nodeFromResult, skeletonOf, slotsOf } from './table-restructure';
+import {
+	boxesCrossed,
+	lineOfDrag,
+	nearestSide,
+	sidesAlong,
+	type BoxSide,
+} from './table-freeform-geometry';
+import {
+	drawnCells,
+	hitCell,
+	placeForTable,
+	type CellHit,
+	type CellTarget,
+} from './table-freeform-hit';
+import { nodeFromResult, skeletonOf } from './table-restructure';
 import { freeformTableReason } from './table-tab-context';
 
 export type FreeformMode = 'draw' | 'erase';
 
 /** Drags shorter than this (CSS pixels) are clicks: they draw nothing. */
 const MIN_DRAG_PX = 6;
+/** How far from the Eraser's path (CSS pixels) a line may lie. */
+const ERASE_REACH_PX = 5;
 
-/** A table cell located in the document. */
-export interface CellTarget {
-	table: ProseMirrorNode;
-	tablePos: number;
-	nested: boolean;
-	/** The cell in the core skeleton: its row and position in that row. */
-	row: number;
-	index: number;
-	/** The cell's position in the table node (its row node and index), for border edits. */
-	nodeRow: number;
-	nodeColumn: number;
-}
-
-interface Hit extends CellTarget {
-	element: HTMLElement;
-	rtl: boolean;
-}
-
-/** The table cell around document position `inside`. */
-export function cellTarget(doc: ProseMirrorNode, inside: number): CellTarget | undefined {
-	const $pos = doc.resolve(inside);
-	for (let depth = $pos.depth; depth >= 2; depth--) {
-		const cell = $pos.node(depth);
-		if (cell.type.name !== 'tableCell') continue;
-		const table = $pos.node(depth - 2);
-		if (table.type.name !== 'table') return undefined;
-		const slots = slotsOf(table);
-		for (let row = 0; row < slots.length; row++) {
-			const index = slots[row]?.findIndex((slot) => slot.cell === cell && !slot.offset) ?? -1;
-			if (index < 0) continue;
-			return {
-				table,
-				tablePos: $pos.before(depth - 2),
-				nested: depth - 3 >= 0 && $pos.node(depth - 3).type.name === 'tableCell',
-				row,
-				index,
-				nodeRow: $pos.index(depth - 2),
-				nodeColumn: $pos.index(depth - 1),
-			};
-		}
-		return undefined;
-	}
-	return undefined;
-}
-
-/** The table cell under `target`, in Draft (`td`) or Print Layout (`.dve-print-cell`). */
-function hitCell(view: EditorView, target: EventTarget | null): Hit | undefined {
-	const element =
-		target instanceof Element ? target.closest<HTMLElement>('td, .dve-print-cell') : null;
-	if (!element) return undefined;
-	let inside: number | undefined;
-	if (element instanceof HTMLTableCellElement && view.dom.contains(element)) {
-		try {
-			inside = view.posAtDOM(element, 0);
-		} catch {
-			return undefined;
-		}
-	} else {
-		const id = element.dataset.tableCellParagraph;
-		if (!id) return undefined;
-		view.state.doc.descendants((node, pos) => {
-			if (inside !== undefined) return false;
-			if (node.type.name === 'paragraph' && node.attrs.id === id) inside = pos + 1;
-			return inside === undefined;
-		});
-	}
-	const found = inside === undefined ? undefined : cellTarget(view.state.doc, inside);
-	return found && { ...found, element, rtl: getComputedStyle(element).direction === 'rtl' };
-}
-
-function replaceTable(view: EditorView, hit: CellTarget, result: Table): boolean {
+function replaceTable(
+	view: EditorView,
+	hit: Pick<CellTarget, 'table' | 'tablePos' | 'nested'>,
+	result: Table,
+): boolean {
 	const replacement = nodeFromResult(hit.table, result, hit.nested);
 	if (!replacement) return false;
 	const tr = view.state.tr.replaceWith(
@@ -114,8 +66,9 @@ function replaceTable(view: EditorView, hit: CellTarget, result: Table): boolean
 }
 
 /**
- * Draws a line across a cell: `fraction` of the way across it (a vertical line) or down it (a
- * horizontal one), in logical order. False when the line cannot split the cell there.
+ * Draws a line across a cell and the cells `through` which it runs on: `fraction` of the way across
+ * the first one (a vertical line) or down it (a horizontal one), in logical order. False when the
+ * line cannot split any of them there.
  */
 export function drawLineInCell(
 	view: EditorView,
@@ -123,46 +76,77 @@ export function drawLineInCell(
 	orientation: 'vertical' | 'horizontal',
 	fraction: number,
 	defaultWidthTwips?: number,
+	through: readonly DrawCellRef[] = [],
 ): boolean {
 	const result = drawTableLine(
 		skeletonOf(target.table),
-		{ orientation, row: target.row, index: target.index, fraction },
+		{ orientation, row: target.row, index: target.index, fraction, through },
 		paragraphIdFactory(view),
 		defaultWidthTwips ? { defaultWidthTwips } : {},
 	);
 	return Boolean(result && replaceTable(view, target, result));
 }
 
+/** A side of a table cell the Eraser touched. */
+export interface ErasedSide {
+	target: CellTarget;
+	side: CellSide;
+	fraction?: number;
+}
+
 /**
- * Erases a side of a cell: merges the two cells beside an inner line, or removes the border of an
- * outer one (in a table without merged cells). Returns the reason when nothing changed.
+ * Erases cell sides of one table in one step: merges the cells beside each inner line, or, when
+ * only outer lines were touched, removes their borders. Returns the reason when nothing changed.
  */
-export function eraseCellSide(
+export function eraseCellSides(
+	view: EditorView,
+	sides: readonly ErasedSide[],
+): LocalizationKey | undefined {
+	const target = sides[0]?.target;
+	if (!target) return undefined;
+	const edges = sides.map(({ target: { row, index }, side, fraction = 0.5 }): ErasedEdge => ({
+		row,
+		index,
+		side,
+		fraction,
+	}));
+	const outcome = eraseTableEdges(skeletonOf(target.table), edges, paragraphIdFactory(view));
+	if (outcome.kind === 'merged')
+		return replaceTable(view, target, outcome.table) ? undefined : 'tableTab.eraseRefused';
+	if (outcome.kind === 'refused') return 'tableTab.eraseRefused';
+	const outer = new Set(outcome.edges);
+	const borders = sides
+		.filter((_, i) => outer.has(edges[i]!))
+		.map(({ target: { nodeRow, nodeColumn }, side }) => ({
+			row: nodeRow,
+			column: nodeColumn,
+			side,
+		}));
+	return eraseOuterBorders(view, target.tablePos, borders)
+		? undefined
+		: 'tableTab.eraseOuterRefused';
+}
+
+/** `eraseCellSides` for one side of one cell. */
+export const eraseCellSide = (
 	view: EditorView,
 	target: CellTarget,
 	side: CellSide,
 	fraction = 0.5,
-): LocalizationKey | undefined {
-	const edge: ErasedEdge = { row: target.row, index: target.index, side, fraction };
-	const outcome = eraseTableEdge(skeletonOf(target.table), edge, paragraphIdFactory(view));
-	if (outcome.kind === 'merged')
-		return replaceTable(view, target, outcome.table) ? undefined : 'tableTab.eraseRefused';
-	if (outcome.kind === 'outer')
-		return target.table.attrs.structureEditable !== false &&
-			paintCellBorder(view, target.tablePos, target.nodeRow, target.nodeColumn, side, null)
-			? undefined
-			: 'tableTab.eraseOuterRefused';
-	return 'tableTab.eraseRefused';
-}
+): LocalizationKey | undefined => eraseCellSides(view, [{ target, side, fraction }]);
 
-/** Inserts the one-cell table a drawn rectangle makes at `pos`; false when it is too small. */
+/**
+ * Inserts the one-cell table a drawn rectangle makes at `pos`, `indentTwips` in from the text
+ * column's edge; false when it is too small.
+ */
 export function insertDrawnTable(
 	view: EditorView,
 	pos: number,
 	widthTwips: number,
 	heightTwips: number,
+	indentTwips = 0,
 ): boolean {
-	const table = drawnTable(view, widthTwips, heightTwips);
+	const table = drawnTable(view, widthTwips, heightTwips, indentTwips);
 	if (!table) return false;
 	const tr = view.state.tr.insert(pos, table);
 	// Word keeps a paragraph after every table; one drawn at the end of the body gets one.
@@ -174,47 +158,12 @@ export function insertDrawnTable(
 	return true;
 }
 
-/** The nearest side of the hit cell to a point, and where along that side it lies. */
-function nearestSide(hit: Hit, x: number, y: number): { edge: ErasedEdge; distance: number } {
-	const rect = hit.element.getBoundingClientRect();
-	const across = rect.width ? (x - rect.left) / rect.width : 0.5;
-	const down = rect.height ? (y - rect.top) / rect.height : 0.5;
-	const sides: [CellSide, number][] = [
-		['top', Math.abs(y - rect.top)],
-		['bottom', Math.abs(rect.bottom - y)],
-		['left', Math.abs(x - rect.left)],
-		['right', Math.abs(rect.right - x)],
-	];
-	sides.sort((a, b) => a[1] - b[1]);
-	const [screen, distance] = sides[0] ?? ['top', Infinity];
-	// A right-to-left table is mirrored on screen: its logical start is on the right.
-	const side: CellSide =
-		hit.rtl && (screen === 'left' || screen === 'right')
-			? screen === 'left'
-				? 'right'
-				: 'left'
-			: screen;
-	const fraction = side === 'left' || side === 'right' ? down : hit.rtl ? 1 - across : across;
-	return { edge: { row: hit.row, index: hit.index, side, fraction }, distance };
-}
-
-/** Where a new table drawn from the point (x, y) goes: before or after the body block there. */
-function insertionPos(view: EditorView, x: number, y: number): number {
-	const bounds = view.dom.getBoundingClientRect();
-	const found = view.posAtCoords({
-		left: Math.min(bounds.right - 1, Math.max(bounds.left + 1, x)),
-		top: Math.min(bounds.bottom - 1, Math.max(bounds.top + 1, y)),
-	});
-	const doc = view.state.doc;
-	const $pos = doc.resolve(found?.pos ?? view.state.selection.from);
-	if ($pos.depth < 1) return $pos.pos;
-	const before = $pos.before(1);
-	const block = view.nodeDOM(before);
-	const box = block instanceof HTMLElement ? block.getBoundingClientRect() : undefined;
-	return box && y > box.top + box.height / 2 ? $pos.after(1) : before;
-}
-
-function drawnTable(view: EditorView, width: number, height: number): ProseMirrorNode | undefined {
+function drawnTable(
+	view: EditorView,
+	width: number,
+	height: number,
+	indentTwips: number,
+): ProseMirrorNode | undefined {
 	const box = drawnTableBox(width, height);
 	if (!box) return undefined;
 	const newId = paragraphIdFactory(view);
@@ -232,10 +181,33 @@ function drawnTable(view: EditorView, width: number, height: number): ProseMirro
 			tableLayout: 'fixed',
 			grid: JSON.stringify([box.widthTwips]),
 			widthTwips: box.widthTwips,
+			...(indentTwips > 0 ? { indentTwips } : {}),
 		},
 		schema.nodes.tableRow.create({ heightPx: box.heightTwips / 15, properties }, cell),
 	);
 }
+
+/** The logical side of a cell drawn on `side` of the screen: a right-to-left table is mirrored. */
+const logicalSide = (hit: CellHit, side: BoxSide): CellSide => {
+	if (!hit.rtl || side === 'top' || side === 'bottom') return side;
+	return side === 'left' ? 'right' : 'left';
+};
+
+/** The cell sides an Eraser click at (x, y) touches: the nearest one of the cell there. */
+function touchedSide(hit: CellHit, x: number, y: number): ErasedSide & { distance: number } {
+	const { box } = hit;
+	const { side, distance } = nearestSide(box, x, y);
+	const across = (x - box.left) / (box.right - box.left || 1);
+	const down = (y - box.top) / (box.bottom - box.top || 1);
+	const fraction = side === 'left' || side === 'right' ? down : hit.rtl ? 1 - across : across;
+	return { target: hit, side: logicalSide(hit, side), fraction, distance };
+}
+
+/** The start and length of a preview line that covers its first cell and the drag. */
+const spanOf = (from: number, to: number, low: number, high: number): [number, number] => {
+	const start = Math.min(from, low);
+	return [start, Math.max(to, high) - start];
+};
 
 /** Attaches the Draw Table or Eraser pointer tool to the canvas until `signal` aborts. */
 export function startFreeformTable(
@@ -258,7 +230,7 @@ export function startFreeformTable(
 	const say = (key: LocalizationKey | undefined) => {
 		status.textContent = key ? translate(core.locale, key) : '';
 	};
-	let start: { x: number; y: number; hit: Hit | undefined } | undefined;
+	let start: { x: number; y: number; hit: CellHit | undefined } | undefined;
 
 	const showPreview = (x: number, y: number) => {
 		if (!start) return;
@@ -267,10 +239,17 @@ export function startFreeformTable(
 		let width = Math.abs(x - start.x);
 		let height = Math.abs(y - start.y);
 		if (mode === 'draw' && start.hit) {
-			// Inside a cell the pen draws a straight line along the drag's longer direction.
-			const cell = start.hit.element.getBoundingClientRect();
-			if (width >= height) [top, height, left, width] = [start.y, 0, cell.left, cell.width];
-			else [left, width, top, height] = [start.x, 0, cell.top, cell.height];
+			// Inside a table the pen draws a straight line along the drag's longer direction, across
+			// the whole of the cell it starts in.
+			const { box } = start.hit;
+			const line = lineOfDrag(start, { x, y });
+			if (line.direction === 'horizontal') {
+				[left, width] = spanOf(line.from, line.to, box.left, box.right);
+				[top, height] = [line.at, 0];
+			} else {
+				[top, height] = spanOf(line.from, line.to, box.top, box.bottom);
+				[left, width] = [line.at, 0];
+			}
 		}
 		Object.assign(preview.style, {
 			left: `${left}px`,
@@ -327,9 +306,9 @@ export function startFreeformTable(
 			const dx = event.clientX - from.x;
 			const dy = event.clientY - from.y;
 			const dragged = Math.max(Math.abs(dx), Math.abs(dy)) >= MIN_DRAG_PX;
-			if (mode === 'erase') return erase(editor, from, event);
+			if (mode === 'erase') return erase(editor, from, event, dragged);
 			if (!dragged) return;
-			if (from.hit) return split(editor, from.hit, from, event, Math.abs(dx) >= Math.abs(dy));
+			if (from.hit) return split(editor, from.hit, from, event);
 			insertDrawn(editor, from, event);
 		},
 		{ capture: true, signal },
@@ -337,52 +316,92 @@ export function startFreeformTable(
 
 	const split = (
 		editor: EditorView,
-		hit: Hit,
+		hit: CellHit,
 		from: { x: number; y: number },
 		end: PointerEvent,
-		horizontal: boolean,
 	) => {
-		const rect = hit.element.getBoundingClientRect();
+		const line = lineOfDrag(from, { x: end.clientX, y: end.clientY });
+		const cells = drawnCells(editor, hit);
+		const crossed = boxesCrossed(
+			cells.map((cell) => cell.box),
+			line,
+		).flatMap((index) => cells[index]?.hit() ?? []);
+		// A short line splits the cell it was started in; a longer one the cells it runs through.
+		const first = crossed.find((cell) => cell.element === hit.element) ?? crossed[0] ?? hit;
+		const { box } = first;
+		const horizontal = line.direction === 'horizontal';
 		const fraction = horizontal
-			? ((from.y + end.clientY) / 2 - rect.top) / (rect.height || 1)
-			: ((from.x + end.clientX) / 2 - rect.left) / (rect.width || 1);
+			? (line.at - box.top) / (box.bottom - box.top || 1)
+			: (line.at - box.left) / (box.right - box.left || 1);
 		const drawn = drawLineInCell(
 			editor,
-			hit,
-			horizontal ? 'horizontal' : 'vertical',
-			!horizontal && hit.rtl ? 1 - fraction : fraction,
+			first,
+			line.direction,
+			!horizontal && first.rtl ? 1 - fraction : fraction,
 			twipsFromPixels(core.contentWidth()),
+			crossed,
 		);
 		say(drawn ? undefined : 'tableTab.drawLineRefused');
 	};
 
+	/** The cell sides along the Eraser's path, when it was dragged along a line of the table. */
+	const erasedAlong = (
+		editor: EditorView,
+		hit: CellHit,
+		from: { x: number; y: number },
+		end: PointerEvent,
+	): ErasedSide[] => {
+		const cells = drawnCells(editor, hit);
+		return sidesAlong(
+			cells.map((cell) => cell.box),
+			lineOfDrag(from, { x: end.clientX, y: end.clientY }),
+			ERASE_REACH_PX,
+		).flatMap(({ index, side }) => {
+			const target = cells[index]?.hit();
+			return target ? [{ target, side: logicalSide(target, side) }] : [];
+		});
+	};
+
 	const erase = (
 		editor: EditorView,
-		from: { x: number; y: number; hit: Hit | undefined },
+		from: { x: number; y: number; hit: CellHit | undefined },
 		end: PointerEvent,
+		dragged: boolean,
 	) => {
-		// A drag erases the line nearest either end of it.
-		const last = hitCell(editor, document.elementFromPoint(end.clientX, end.clientY));
-		const candidates = [
-			from.hit && { hit: from.hit, ...nearestSide(from.hit, from.x, from.y) },
-			last && { hit: last, ...nearestSide(last, end.clientX, end.clientY) },
-		].filter((entry) => entry !== undefined);
-		candidates.sort((a, b) => a.distance - b.distance);
-		const choice = candidates[0];
-		if (!choice) return;
-		say(eraseCellSide(editor, choice.hit, choice.edge.side, choice.edge.fraction));
+		const root = canvas.getRootNode() as Document | ShadowRoot;
+		const last = hitCell(editor, root.elementFromPoint?.(end.clientX, end.clientY) ?? null);
+		const hit = from.hit ?? last;
+		const along = dragged && hit ? erasedAlong(editor, hit, from, end) : [];
+		if (along.length) return say(eraseCellSides(editor, along));
+		// A click, or a drag along no line, erases the line nearest either end of it.
+		const [choice] = [
+			from.hit && touchedSide(from.hit, from.x, from.y),
+			last && touchedSide(last, end.clientX, end.clientY),
+		]
+			.filter((entry) => entry !== undefined)
+			.sort((a, b) => a.distance - b.distance);
+		if (choice) say(eraseCellSides(editor, [choice]));
 	};
 
 	const insertDrawn = (editor: EditorView, from: { x: number; y: number }, end: PointerEvent) => {
+		const place = placeForTable(
+			editor,
+			canvas,
+			Math.min(from.x, end.clientX),
+			Math.min(from.y, end.clientY),
+		);
 		// Undo the canvas zoom so the table has the size drawn at 100 percent.
-		const bounds = editor.dom.getBoundingClientRect();
-		const scale = editor.dom.offsetWidth ? bounds.width / editor.dom.offsetWidth : 1;
-		const width = twipsFromPixels(Math.abs(end.clientX - from.x) / (scale || 1));
-		const height = twipsFromPixels(Math.abs(end.clientY - from.y) / (scale || 1));
+		const width = twipsFromPixels(Math.abs(end.clientX - from.x) / place.scale);
+		const height = twipsFromPixels(Math.abs(end.clientY - from.y) / place.scale);
 		const maxWidth = twipsFromPixels(core.contentWidth());
-		const pos = insertionPos(editor, Math.min(from.x, end.clientX), Math.min(from.y, end.clientY));
 		say(
-			insertDrawnTable(editor, pos, Math.min(width, maxWidth || width), height)
+			insertDrawnTable(
+				editor,
+				place.pos,
+				Math.min(width, maxWidth || width),
+				height,
+				place.indentTwips,
+			)
 				? undefined
 				: 'tableTab.drawTooSmall',
 		);

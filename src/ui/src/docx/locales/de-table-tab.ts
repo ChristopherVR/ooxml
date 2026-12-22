@@ -6,8 +6,7 @@ export const deTableTab = {
 	'tableTab.drawTooSmall': 'Ziehen Sie ein größeres Rechteck, um eine Tabelle zu zeichnen.',
 	'tableTab.eraseRefused':
 		'Die Zellen auf beiden Seiten dieser Linie lassen sich nicht zu einem Rechteck verbinden.',
-	'tableTab.eraseOuterRefused':
-		'Dieser äußere Rahmen kann in einer Tabelle mit verbundenen Zellen nicht radiert werden.',
+	'tableTab.eraseOuterRefused': 'Diese Außenlinie kann nicht gelöscht werden.',
 	'Table Style Options': 'Tabellenformatoptionen',
 	'Plain Tables': 'Einfache Tabellen',
 	'Grid Tables': 'Rastertabellen',

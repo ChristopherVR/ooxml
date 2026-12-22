@@ -21,13 +21,15 @@ import type {
 import { schema } from './schema';
 import { parseBordersJson, tableCellViews, tableGrid, tableViewAttrs } from 'ooxml-core/docx/ui';
 import {
+	carryMergeBorders,
 	convertRestructuredTable,
+	editedBorders,
 	setCellContent,
 	structureChanged,
 	tablesInCells,
 	type NestedConverter,
 } from './table-restructure-convert';
-import { gridOf } from './table-restructure';
+import { gridOf, keysOf } from './table-restructure';
 import { tableRevisionAttribute } from './table-revision-model';
 
 function cellKey(cell: TableCell): string {
@@ -285,7 +287,7 @@ export function convertSimpleTable(
 }
 
 /**
- * Patches paragraph content back into a merged/nested/complex table's prior structure by cell
+ * Patches paragraph content and cell borders back into a merged/nested/complex table's prior structure by cell
  * identity, leaving row/cell layout, merges and descriptive properties exactly as they were.
  */
 export function convertMergedTable(
@@ -315,6 +317,16 @@ export function convertMergedTable(
 			const target = cellByKey.get(String(cellNode.attrs.sourceCellKey || ''));
 			if (!target) return;
 			setCellContent(target, cellNode, convertParagraph, convertNested, known);
+			const borders = editedBorders(cellNode);
+			if (borders && JSON.stringify(borders) !== JSON.stringify(target.borders)) {
+				const before = target.borders;
+				target.borders = borders;
+				carryMergeBorders(
+					target,
+					before,
+					keysOf(cellNode).flatMap((key) => cellByKey.get(key) ?? []),
+				);
+			}
 			const control = target.contentControl;
 			delete target.contentControl;
 			Object.assign(target, heldControl(cellNode, control));

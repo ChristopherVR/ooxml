@@ -1,15 +1,22 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-// Word's freeform Draw Table and its structural Eraser, on the table model. A line drawn inside a
-// cell splits it (a vertical line at the drawn position, adding a grid column when no column
-// boundary is near; a horizontal line into two rows, or a vertical merge at the nearest row
-// boundary), and erasing a line between two cells merges them when together they form a
-// rectangle. The editor measures the pointer against the cell it hit and passes the position as a
-// fraction of that cell; everything here works on the grid (`w:tblGrid`, `gridSpan`, `vMerge`).
+// Word's freeform Draw Table, on the table model (table-erase.ts is its Eraser). A line drawn across
+// one or several cells splits each of them: a vertical line at the drawn position, adding a grid
+// column when no column boundary is near; a horizontal line by a new row the other cells of the row
+// run through, or at the nearest row boundary of vertical merges. The editor measures the pointer
+// against the cells it hit and passes the position as a fraction of the first one; everything here
+// works on the grid (`w:tblGrid`, `gridSpan`, `vMerge`).
 import type { Table } from './model';
-import { continuationsOf, mergeOrigin, rowSpanOf, tableGrid, type GridCell } from './table-grid';
+import {
+	continuationsOf,
+	mergeOrigin,
+	rowSpanOf,
+	tableGrid,
+	type GridCell,
+	type TableGrid,
+} from './table-grid';
 import { copyTable, emptyCell, type IdFactory } from './table-structure-cells';
-import { mergeCells, splitCell, type GridRect } from './table-structure-merge';
-import { normalizeMerges } from './table-structure';
+import { insertRow, normalizeMerges } from './table-structure';
+import { hasRowGaps, settleRowGaps, widenRowGap } from './table-structure-gaps';
 import type { Twips } from './units';
 
 /** A cell of `Table.rows`: its row and its position in that row. */
@@ -18,24 +25,13 @@ export interface DrawCellRef {
 	index: number;
 }
 
-/** A line drawn across one cell, at `fraction` (0 to 1) of its width or height. */
+/** A line drawn across a cell, at `fraction` (0 to 1) of its width or height. */
 export interface DrawnLine extends DrawCellRef {
 	orientation: 'vertical' | 'horizontal';
 	fraction: number;
+	/** The other cells the line runs through (cells it does not reach are left alone). */
+	through?: readonly DrawCellRef[];
 }
-
-/** A cell side the Eraser touched; `fraction` is where along that side (0 to 1). */
-export interface ErasedEdge extends DrawCellRef {
-	side: 'top' | 'bottom' | 'left' | 'right';
-	fraction?: number;
-}
-
-export type EraseOutcome =
-	| { kind: 'merged'; table: Table }
-	/** The side is on the table's outside: the editor removes that border line instead. */
-	| { kind: 'outer' }
-	/** The two cells beside the line do not make a rectangle (or cannot be merged). */
-	| { kind: 'refused' };
 
 export interface DrawOptions {
 	/** Total width the grid takes when the table has no `w:tblGrid` (columns are then even). */
@@ -79,8 +75,8 @@ export function drawnTableBox(
 }
 
 /**
- * Splits the cell a line was drawn across. Returns the edited table, or undefined when the line
- * lands too near the cell's edge or the table is not a consistent grid.
+ * Splits the cells a line was drawn across. Returns the edited table, or undefined when the line
+ * lands too near the edges of every cell or the table is not a consistent grid.
  */
 export function drawTableLine(
 	table: Table,
@@ -91,149 +87,148 @@ export function drawTableLine(
 	const grid = tableGrid(table);
 	const entry = grid?.rows[line.row]?.[line.index];
 	if (!grid || !entry) return undefined;
-	const origin = mergeOrigin(grid, entry);
+	const first = mergeOrigin(grid, entry);
+	const crossed = new Set([first]);
+	for (const { row, index } of line.through ?? []) {
+		const other = grid.rows[row]?.[index];
+		if (other) crossed.add(mergeOrigin(grid, other));
+	}
+	const fraction = clampFraction(line.fraction);
 	return line.orientation === 'horizontal'
-		? splitAcross(table, grid, origin, clampFraction(line.fraction), newId)
-		: splitDown(table, grid, origin, clampFraction(line.fraction), newId, options);
+		? splitAcross(table, grid, first, crossed, fraction, newId)
+		: splitDown(table, grid, first, crossed, fraction, newId, options);
 }
 
+/** Splits the crossed cells with a horizontal line. */
 function splitAcross(
 	table: Table,
-	grid: NonNullable<ReturnType<typeof tableGrid>>,
-	origin: GridCell,
+	grid: TableGrid,
+	first: GridCell,
+	crossed: ReadonlySet<GridCell>,
 	fraction: number,
 	newId: IdFactory,
 ): Table | undefined {
-	const height = rowSpanOf(grid, origin);
-	if (height === 1) return splitCell(table, origin.row, origin.index, 2, 1, newId);
-	// A vertical merge comes apart at the row boundary nearest the line.
-	const boundary = Math.min(height - 1, Math.max(1, Math.round(fraction * height)));
-	const below = continuationsOf(grid, origin)[boundary - 1];
-	if (!below) return undefined;
+	const single = [...crossed].find((cell) => rowSpanOf(grid, cell) === 1);
+	if (single) return splitRow(table, grid, single.row, crossed, newId);
+	// Vertical merges alone come apart at the row boundary nearest the line.
+	const height = rowSpanOf(grid, first);
+	const at = first.row + Math.min(height - 1, Math.max(1, Math.round(fraction * height)));
 	const next = copyTable(table);
-	const cell = next.rows[below.row]?.[below.index];
-	if (!cell) return undefined;
-	cell.verticalMerge = 'restart';
+	for (const origin of crossed) {
+		if (at <= origin.row) continue;
+		const below = continuationsOf(grid, origin)[at - origin.row - 1];
+		const cell = below && next.rows[below.row]?.[below.index];
+		if (cell) cell.verticalMerge = 'restart';
+	}
 	normalizeMerges(next);
 	return next;
 }
 
+/** Puts a row below `row`: the crossed cells get a cell of their own in it, the others run through. */
+function splitRow(
+	table: Table,
+	grid: TableGrid,
+	row: number,
+	crossed: ReadonlySet<GridCell>,
+	newId: IdFactory,
+): Table | undefined {
+	const next = insertRow(table, row, 'below', newId);
+	if (!next) return undefined;
+	for (const entry of grid.rows[row] ?? []) {
+		const above = next.rows[row]?.[entry.index];
+		const below = next.rows[row + 1]?.[entry.index];
+		if (!above || !below) return undefined;
+		if (!crossed.has(mergeOrigin(grid, entry))) {
+			below.verticalMerge = 'continue';
+			above.verticalMerge ??= 'restart';
+		} else if (grid.cellAt(row + 1, entry.col)?.cell.verticalMerge === 'continue')
+			below.verticalMerge = 'restart';
+		else delete below.verticalMerge;
+	}
+	normalizeMerges(next);
+	return tableGrid(next) ? next : undefined;
+}
+
+/** Splits the crossed cells with a vertical line. */
 function splitDown(
 	table: Table,
-	grid: NonNullable<ReturnType<typeof tableGrid>>,
-	origin: GridCell,
+	grid: TableGrid,
+	first: GridCell,
+	crossed: ReadonlySet<GridCell>,
 	fraction: number,
 	newId: IdFactory,
 	options: DrawOptions,
 ): Table | undefined {
 	const widths = widthsOf(table, grid.columns, options);
 	if (!widths) return undefined;
-	const left = sum(widths, 0, origin.col);
-	const width = sum(widths, origin.col, origin.col + origin.span);
-	const x = left + fraction * width;
-	if (x - left < DRAW_MIN_CELL_TWIPS || left + width - x < DRAW_MIN_CELL_TWIPS) return undefined;
-	const next = copyTable(table);
-	next.grid = widths.map((w) => w as Twips);
-	// An existing boundary inside the cell near the line is used as it is.
+	const left = sum(widths, 0, first.col);
+	const x = left + fraction * sum(widths, first.col, first.col + first.span);
+	// The cells the line leaves room in on both sides; it runs along the edge of the others.
+	const cells = [...crossed].filter((cell) => {
+		const start = sum(widths, 0, cell.col);
+		const end = sum(widths, 0, cell.col + cell.span);
+		return x - start >= DRAW_MIN_CELL_TWIPS && end - x >= DRAW_MIN_CELL_TWIPS;
+	});
+	if (!cells.length) return undefined;
+	// A column boundary inside a cell near the line is used as it is.
 	let boundary: number | undefined;
 	let best = DRAW_SNAP_TWIPS + 1;
-	for (let k = origin.col + 1; k < origin.col + origin.span; k++) {
+	for (let k = 1; k < grid.columns; k++) {
+		if (!cells.some((cell) => cell.col < k && k < cell.col + cell.span)) continue;
 		const distance = Math.abs(sum(widths, 0, k) - x);
 		if (distance < best) [boundary, best] = [k, distance];
 	}
-	let span = origin.span;
-	if (boundary === undefined) {
-		// Cut the grid column under the line in two; every cell over it widens to keep covering it.
-		let column = origin.col;
-		while (column < origin.col + origin.span - 1 && sum(widths, 0, column + 1) <= x) column++;
-		const start = sum(widths, 0, column);
-		const cut = Math.round(x - start);
-		const rest = (widths[column] ?? 0) - cut;
-		if (cut <= 0 || rest <= 0) return undefined;
-		next.grid.splice(column, 1, cut as Twips, rest as Twips);
-		grid.rows.forEach((cells, r) => {
-			const over = cells.find((e) => e.col <= column && column < e.col + e.span);
-			const cell = over && next.rows[r]?.[over.index];
-			if (cell) cell.gridSpan = (cell.gridSpan ?? 1) + 1;
-		});
-		boundary = column + 1;
-		span += 1;
-	}
-	const leftSpan = boundary - origin.col;
-	const rightSpan = span - leftSpan;
+	const next = copyTable(table);
+	next.grid = widths.map((w) => w as Twips);
+	const cut = boundary === undefined ? cutColumn(next, grid, widths, x) : undefined;
+	if (boundary === undefined && cut === undefined) return undefined;
+	const at = boundary ?? (cut as number) + 1;
 	const gridWidths = next.grid.map(Number);
-	const leftWidth = sum(gridWidths, origin.col, boundary) as Twips;
-	const rightWidth = sum(gridWidths, boundary, origin.col + span) as Twips;
-	for (const member of [origin, ...continuationsOf(grid, origin)]) {
-		const row = next.rows[member.row];
-		const cell = row?.[member.index];
-		if (!row || !cell) return undefined;
-		const right = emptyCell(
-			newId,
-			cell,
-			rightSpan,
-			cell.widthTwips === undefined ? undefined : rightWidth,
-		);
-		if (cell.verticalMerge) right.verticalMerge = cell.verticalMerge;
-		if (leftSpan > 1) cell.gridSpan = leftSpan;
-		else delete cell.gridSpan;
-		if (cell.widthTwips !== undefined) cell.widthTwips = leftWidth;
-		row.splice(member.index + 1, 0, right);
+	for (const origin of cells) {
+		// The line lies inside every one of these cells, so a cut widens each by one column.
+		const start = origin.col;
+		const end = start + origin.span + (cut === undefined ? 0 : 1);
+		for (const member of [origin, ...continuationsOf(grid, origin)]) {
+			const row = next.rows[member.row];
+			const cell = row?.[member.index];
+			if (!row || !cell) return undefined;
+			const sized = cell.widthTwips !== undefined;
+			const width = sized ? (sum(gridWidths, at, end) as Twips) : undefined;
+			const right = emptyCell(newId, cell, end - at, width);
+			if (cell.verticalMerge) right.verticalMerge = cell.verticalMerge;
+			if (at - start > 1) cell.gridSpan = at - start;
+			else delete cell.gridSpan;
+			if (sized) cell.widthTwips = sum(gridWidths, start, at) as Twips;
+			row.splice(member.index + 1, 0, right);
+		}
 	}
+	if (hasRowGaps(next) && !settleRowGaps(next)) return undefined;
 	return tableGrid(next) ? next : undefined;
 }
 
-const rectOf = (grid: NonNullable<ReturnType<typeof tableGrid>>, cell: GridCell): GridRect => ({
-	firstRow: cell.row,
-	lastRow: cell.row + rowSpanOf(grid, cell) - 1,
-	firstCol: cell.col,
-	lastCol: cell.col + cell.span - 1,
-});
-
 /**
- * What erasing a cell side does: merges the cells on either side of an inner line when they form
- * a rectangle together, reports an outer line, or refuses.
+ * Cuts the grid column under `x` in two, and widens every cell over it to keep covering it.
+ * Returns the column, or undefined when the line lies on its edge.
  */
-export function eraseTableEdge(table: Table, edge: ErasedEdge, newId: IdFactory): EraseOutcome {
-	const grid = tableGrid(table);
-	const entry = grid?.rows[edge.row]?.[edge.index];
-	if (!grid || !entry) return { kind: 'refused' };
-	const origin = mergeOrigin(grid, entry);
-	const own = rectOf(grid, origin);
-	const along = clampFraction(edge.fraction ?? 0.5);
-	let first: GridCell | undefined;
-	let second: GridCell | undefined;
-	if (edge.side === 'left' || edge.side === 'right') {
-		const boundary = edge.side === 'left' ? own.firstCol : own.lastCol + 1;
-		if (boundary <= 0 || boundary >= grid.columns) return { kind: 'outer' };
-		const height = own.lastRow - own.firstRow + 1;
-		const row = own.firstRow + Math.min(height - 1, Math.floor(along * height));
-		const a = grid.cellAt(row, boundary - 1);
-		const b = grid.cellAt(row, boundary);
-		first = a && mergeOrigin(grid, a);
-		second = b && mergeOrigin(grid, b);
-		if (!first || !second || first === second) return { kind: 'refused' };
-		const [ra, rb] = [rectOf(grid, first), rectOf(grid, second)];
-		if (ra.firstRow !== rb.firstRow || ra.lastRow !== rb.lastRow) return { kind: 'refused' };
-	} else {
-		const boundary = edge.side === 'top' ? own.firstRow : own.lastRow + 1;
-		if (boundary <= 0 || boundary >= grid.rows.length) return { kind: 'outer' };
-		const width = own.lastCol - own.firstCol + 1;
-		const column = own.firstCol + Math.min(width - 1, Math.floor(along * width));
-		const a = grid.cellAt(boundary - 1, column);
-		const b = grid.cellAt(boundary, column);
-		first = a && mergeOrigin(grid, a);
-		second = b && mergeOrigin(grid, b);
-		if (!first || !second || first === second) return { kind: 'refused' };
-		if (first.col !== second.col || first.span !== second.span) return { kind: 'refused' };
-	}
-	const [ra, rb] = [rectOf(grid, first), rectOf(grid, second)];
-	const rect: GridRect = {
-		firstRow: Math.min(ra.firstRow, rb.firstRow),
-		lastRow: Math.max(ra.lastRow, rb.lastRow),
-		firstCol: Math.min(ra.firstCol, rb.firstCol),
-		lastCol: Math.max(ra.lastCol, rb.lastCol),
-	};
-	const merged = mergeCells(table, rect, newId);
-	return merged ? { kind: 'merged', table: merged } : { kind: 'refused' };
+function cutColumn(
+	next: Table,
+	grid: TableGrid,
+	widths: readonly number[],
+	x: number,
+): number | undefined {
+	let column = 0;
+	let start = 0;
+	while (column < widths.length - 1 && start + (widths[column] ?? 0) <= x)
+		start += widths[column++] ?? 0;
+	const cut = Math.round(x - start);
+	const rest = (widths[column] ?? 0) - cut;
+	if (cut <= 0 || rest <= 0) return undefined;
+	next.grid?.splice(column, 1, cut as Twips, rest as Twips);
+	grid.rows.forEach((cells, r) => {
+		const over = cells.find((e) => e.col <= column && column < e.col + e.span);
+		const cell = over && next.rows[r]?.[over.index];
+		if (cell) cell.gridSpan = (cell.gridSpan ?? 1) + 1;
+		else widenRowGap(next, r, column);
+	});
+	return column;
 }

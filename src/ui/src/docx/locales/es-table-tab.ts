@@ -6,8 +6,7 @@ export const esTableTab = {
 	'tableTab.drawTooSmall': 'Arrastre un rectángulo más grande para dibujar una tabla.',
 	'tableTab.eraseRefused':
 		'Las celdas a ambos lados de esta línea no se pueden combinar en un rectángulo.',
-	'tableTab.eraseOuterRefused':
-		'Este borde exterior no se puede borrar en una tabla con celdas combinadas.',
+	'tableTab.eraseOuterRefused': 'No se puede borrar esta línea exterior.',
 	'Table Style Options': 'Opciones de estilo de tabla',
 	'Plain Tables': 'Tablas sencillas',
 	'Grid Tables': 'Tablas de cuadrícula',

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Table, TableCell } from './model';
 import { tableGrid } from './table-grid';
-import { drawTableLine, drawnTableBox, eraseTableEdge } from './table-draw';
+import { drawTableLine, drawnTableBox } from './table-draw';
+import { eraseTableEdge, eraseTableEdges } from './table-erase';
 import type { IdFactory } from './table-structure-cells';
 import { twips } from './units';
 
@@ -124,6 +125,146 @@ describe('drawTableLine', () => {
 			'continue',
 			undefined,
 		]);
+	});
+});
+
+describe('drawTableLine across several cells', () => {
+	it('splits every crossed row with one vertical line and widens the others', () => {
+		const result = drawTableLine(
+			plain(3, 2),
+			{
+				orientation: 'vertical',
+				row: 0,
+				index: 0,
+				fraction: 0.5,
+				through: [{ row: 1, index: 0 }],
+			},
+			newId,
+		);
+		expect(result?.grid).toEqual([720, 720, 1440]);
+		expect(shape(result!)).toEqual([
+			['r0c0:1', ':1', 'r0c1:1'],
+			['r1c0:1', ':1', 'r1c1:1'],
+			['r2c0:2', 'r2c1:1'],
+		]);
+	});
+
+	it('leaves a crossed cell alone when the line runs along its edge', () => {
+		const table = plain(2, 2);
+		table.rows[0] = [cell('wide', { gridSpan: 2 })];
+		const result = drawTableLine(
+			table,
+			{
+				orientation: 'vertical',
+				row: 0,
+				index: 0,
+				fraction: 0.5,
+				through: [{ row: 1, index: 0 }],
+			},
+			newId,
+		);
+		expect(result?.grid).toEqual([1440, 1440]);
+		expect(shape(result!)).toEqual([
+			['wide:1', ':1'],
+			['r1c0:1', 'r1c1:1'],
+		]);
+	});
+
+	it('splits the crossed cells of a row and runs the others through the new row', () => {
+		const result = drawTableLine(
+			plain(1, 3),
+			{
+				orientation: 'horizontal',
+				row: 0,
+				index: 0,
+				fraction: 0.5,
+				through: [{ row: 0, index: 1 }],
+			},
+			newId,
+		);
+		expect(shape(result!)).toEqual([
+			['r0c0:1', 'r0c1:1', 'r0c2:1^'],
+			[':1', ':1', ':1|'],
+		]);
+	});
+
+	it('cuts a vertical merge the line crosses in its middle row', () => {
+		const table = plain(3, 2);
+		table.rows[0]![0]!.verticalMerge = 'restart';
+		table.rows[1]![0]!.verticalMerge = 'continue';
+		table.rows[2]![0]!.verticalMerge = 'continue';
+		const result = drawTableLine(
+			table,
+			{
+				orientation: 'horizontal',
+				row: 1,
+				index: 1,
+				fraction: 0.5,
+				through: [{ row: 1, index: 0 }],
+			},
+			newId,
+		);
+		expect(result?.rows.map((row) => row.map((c) => c.verticalMerge))).toEqual([
+			['restart', undefined],
+			['continue', undefined],
+			['restart', undefined],
+			['continue', undefined],
+		]);
+	});
+
+	it('keeps a row that starts after the cut column beside its empty columns', () => {
+		const table = plain(2, 3);
+		table.rows[1] = [cell('late', { gridSpan: 2 })];
+		table.rowProperties = [{}, { gridBefore: 1 }];
+		const result = drawTableLine(
+			table,
+			{ orientation: 'vertical', row: 0, index: 0, fraction: 0.5 },
+			newId,
+		);
+		expect(result?.grid).toEqual([720, 720, 1440, 1440]);
+		expect(result?.rowProperties?.[1]?.gridBefore).toBe(2);
+	});
+});
+
+describe('eraseTableEdges', () => {
+	it('merges every pair of cells beside an erased column line', () => {
+		const outcome = eraseTableEdges(
+			plain(3, 2),
+			[
+				{ row: 0, index: 0, side: 'right' },
+				{ row: 0, index: 1, side: 'left' },
+				{ row: 1, index: 0, side: 'right' },
+			],
+			newId,
+		);
+		if (outcome.kind !== 'merged') throw new Error(outcome.kind);
+		expect(shape(outcome.table)).toEqual([['r0c0/r0c1:2'], ['r1c0/r1c1:2'], ['r2c0:1', 'r2c1:1']]);
+	});
+
+	it('merges the cells above and below an erased row line, one merge per column', () => {
+		const outcome = eraseTableEdges(
+			plain(2, 2),
+			[
+				{ row: 0, index: 0, side: 'bottom' },
+				{ row: 0, index: 1, side: 'bottom' },
+			],
+			newId,
+		);
+		if (outcome.kind !== 'merged') throw new Error(outcome.kind);
+		expect(outcome.table.rows.map((row) => row.map((c) => c.verticalMerge))).toEqual([
+			['restart', 'restart'],
+			['continue', 'continue'],
+		]);
+	});
+
+	it('names the outer sides of a table with merged cells', () => {
+		const table = plain(2, 2);
+		table.rows[0]![0]!.verticalMerge = 'restart';
+		table.rows[1]![0]!.verticalMerge = 'continue';
+		expect(eraseTableEdges(table, [{ row: 0, index: 0, side: 'bottom' }], newId)).toEqual({
+			kind: 'outer',
+			edges: [{ row: 0, index: 0, side: 'bottom' }],
+		});
 	});
 });
 

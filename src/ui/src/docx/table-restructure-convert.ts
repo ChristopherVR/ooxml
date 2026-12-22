@@ -45,6 +45,33 @@ export function structureChanged(node: ProseMirrorNode, prior: Table): boolean {
 	);
 }
 
+/** The cell's own borders as the editor holds them; undefined when it has none. */
+export function editedBorders(cell: ProseMirrorNode): TableCell['borders'] | undefined {
+	const { directBorders } = cell.attrs;
+	return typeof directBorders === 'string'
+		? (JSON.parse(directBorders) as NonNullable<TableCell['borders']>)
+		: undefined;
+}
+
+/**
+ * Repeats the border sides edited on a merged cell in the cells it runs through: in the file each
+ * row of a vertical merge has its own left and right border, and the last one has the bottom.
+ */
+export function carryMergeBorders(
+	start: TableCell,
+	before: TableCell['borders'],
+	continuations: readonly TableCell[],
+): void {
+	const last = continuations.at(-1);
+	for (const side of ['left', 'right', 'bottom'] as const) {
+		const next = start.borders?.[side];
+		if (!next || JSON.stringify(next) === JSON.stringify(before?.[side])) continue;
+		for (const cell of continuations)
+			if (side !== 'bottom' || cell === last)
+				cell.borders = { ...cell.borders, [side]: structuredClone(next) };
+	}
+}
+
 /** A table in a cell back to the model, from `prior`, the one it was, when the document had it. */
 export type NestedConverter = (node: ProseMirrorNode, prior?: Table) => Table;
 
@@ -111,8 +138,9 @@ export function convertRestructuredTable(
 	for (const entry of before?.rows.flat() ?? [])
 		if (entry.cell.verticalMerge === 'restart')
 			merged.set(keyOf(entry.cell), rowSpanOf(before!, entry));
-	updated.rows = slotsOf(node).map((slots) =>
-		slots.map((slot): TableCell => {
+	const slots = slotsOf(node);
+	updated.rows = slots.map((row) =>
+		row.map((slot): TableCell => {
 			const base = sources.get(slot.key);
 			const cell: TableCell = base ? structuredClone(base) : { paragraphs: [] };
 			if (slot.span > 1) cell.gridSpan = slot.span;
@@ -140,8 +168,8 @@ export function convertRestructuredTable(
 				if (attrs.directShadingFill) cell.shadingFill = String(attrs.directShadingFill);
 				else delete cell.shadingFill;
 			}
-			const borders = typeof attrs.directBorders === 'string' ? attrs.directBorders : null;
-			if (borders) cell.borders = JSON.parse(borders) as NonNullable<TableCell['borders']>;
+			const borders = editedBorders(slot.cell);
+			if (borders) cell.borders = borders;
 			else if (!base) delete cell.borders;
 			if (typeof attrs.margins === 'string')
 				cell.margins = JSON.parse(attrs.margins) as NonNullable<TableCell['margins']>;
@@ -153,6 +181,22 @@ export function convertRestructuredTable(
 			return cell;
 		}),
 	);
+	const continuations = new Map<ProseMirrorNode, TableCell[]>();
+	const starts: { cell: TableCell; node: ProseMirrorNode; key: string }[] = [];
+	slots.forEach((row, r) =>
+		row.forEach((slot, index) => {
+			const cell = updated.rows[r]?.[index];
+			if (!cell) return;
+			if (!slot.offset) starts.push({ cell, node: slot.cell, key: slot.key });
+			else continuations.set(slot.cell, [...(continuations.get(slot.cell) ?? []), cell]);
+		}),
+	);
+	for (const start of starts)
+		carryMergeBorders(
+			start.cell,
+			sources.get(start.key)?.borders,
+			continuations.get(start.node) ?? [],
+		);
 	const grid = gridOf(node);
 	if (grid) updated.grid = grid as NonNullable<Table['grid']>;
 	const properties: NonNullable<Table['rowProperties']> = [];

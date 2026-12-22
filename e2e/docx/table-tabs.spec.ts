@@ -433,3 +433,37 @@ test('Draw Table splits a cell with a drawn line and the Eraser merges it back',
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(cells).toHaveCount(5);
 });
+
+test('Draw Table splits several rows with one line and the Eraser clears a dragged line', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1700, height: 960 });
+	await page.goto('/?framework=vanilla');
+	await newDocument(page);
+	await insertTableOfSize(page);
+	const editor = page.locator('docx-editor');
+	const cells = editor.locator('.ProseMirror td');
+	const count = await cells.count();
+	const rows = await editor.locator('.ProseMirror tr').count();
+	await cells.first().click();
+	await editor.getByRole('tab', { name: 'Table Layout', exact: true }).click();
+	const pen = editor.getByRole('button', { name: 'Draw Table', exact: true });
+	await reveal(editor, pen);
+	await pen.click();
+	const table = (await editor.locator('.ProseMirror table').boundingBox())!;
+	const box = (await cells.first().boundingBox())!;
+	const drag = async (x: number) => {
+		await page.mouse.move(x, table.y + 4);
+		await page.mouse.down();
+		await page.mouse.move(x, table.y + table.height / 2, { steps: 4 });
+		await page.mouse.move(x, table.y + table.height - 4, { steps: 4 });
+		await page.mouse.up();
+	};
+	await drag(box.x + box.width / 2);
+	await expect(cells).toHaveCount(count + rows);
+	await editor.getByRole('button', { name: 'Eraser', exact: true }).click();
+	const first = (await cells.first().boundingBox())!;
+	await drag(first.x + first.width);
+	await expect(cells).toHaveCount(count);
+	await page.keyboard.press('Escape');
+});

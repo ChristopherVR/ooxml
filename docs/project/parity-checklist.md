@@ -3653,10 +3653,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and the Eraser (erasing an inner line merges the two cells beside it when they form a
       rectangle, an outer line loses its border), each one undo step, Esc to stop
       (`docx/table-draw.ts`, `src/ui/src/docx/table-freeform.ts`, 2026-11-27).
-- [ ] **P2** Word tables: Draw Table lines across several cells at once, dragging the Eraser along
-      a line, a drawn table placed where it was drawn (it goes before or after the paragraph under
-      the pointer, at the column's left edge), erasing outer lines of a table with merged cells, and
-      Split Cells into arbitrary counts when the grid must be rebuilt.
+- [ ] **P2** Word tables: a drawn line splits every cell it covers at least half of (rows and
+      columns, merged cells included), the Eraser works along a dragged line and removes outer lines
+      of tables with merged cells, a drawn table keeps its distance from the column's left edge as
+      the table indent, and Split Cells takes any column count (the grid is rebuilt from every row's
+      cell edges as Word 16 recorded it, `split-hmerge-3`) and any divisor of a vertical merge's rows,
+      as Word does (`docx/table-draw.ts`, `docx/table-erase.ts`, `docx/table-structure-split.ts`,
+      `src/ui/src/docx/table-freeform.ts`, 2026-12-22; tests written, not run yet). Open: a drawn
+      table goes before or after the paragraph under the pointer, not at the exact height drawn (no
+      text wrapping), and the half-a-cell rule is ours, not measured in Word.
 - [x] **P1** Word tables: row and column structure edits on tables with fields, hyperlinks,
       bookmarks, content controls around rows, cells or paragraphs, row exceptions (`tblPrEx`) and
       tracked row and cell changes, as on merged and nested ones (no load notice for them any

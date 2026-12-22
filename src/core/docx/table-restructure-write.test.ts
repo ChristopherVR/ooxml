@@ -7,7 +7,8 @@ import { loadDocx } from './index';
 import type { Table, TableCell } from './model';
 import { tableGrid } from './table-grid';
 import { deleteColumns, deleteRow, insertColumn, insertRow } from './table-structure';
-import { mergeCells, splitCell } from './table-structure-merge';
+import { mergeCells } from './table-structure-merge';
+import { splitCell } from './table-structure-split';
 import { expectTable, must } from './test-support/access';
 
 const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
