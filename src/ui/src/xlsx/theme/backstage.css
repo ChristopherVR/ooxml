@@ -216,25 +216,6 @@
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
 }
-.xve-customize-group {
-	margin: 0 0 8px;
-	padding: 6px 10px 8px;
-	border: 1px solid var(--line);
-	border-radius: 4px;
-}
-.xve-customize-group legend {
-	padding: 0 4px;
-	color: var(--muted);
-	font-size: 11px;
-}
-.xve-customize-row {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	min-width: 180px;
-	padding: 2px 8px 2px 0;
-	font-size: 12px;
-}
 /* File > Options > Advanced > Edit Custom Lists. */
 .xve-custom-lists {
 	display: grid;

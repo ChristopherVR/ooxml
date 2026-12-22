@@ -339,10 +339,12 @@ describe('File backstage', () => {
 			},
 		]);
 		const dialog = await openOptions(backstage, 'customize');
-		const boxes = dialog.querySelectorAll<HTMLInputElement>('.xve-customize-row input');
-		expect(boxes).toHaveLength(2);
-		boxes[0]!.checked = false;
-		boxes[0]!.dispatchEvent(new Event('change'));
+		const boxes = () =>
+			dialog
+				.querySelector('office-ui-ribbon-customizer')
+				?.shadowRoot?.querySelectorAll<HTMLInputElement>('label.row input');
+		await vi.waitFor(() => expect(boxes()).toHaveLength(2));
+		boxes()![0]!.click();
 		expect(calls).toContainEqual(['hidden', ['home.bold']]);
 	});
 

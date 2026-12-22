@@ -14,7 +14,9 @@ import { onRibbonTabsChange, ribbonTabs, type RibbonTab } from 'ooxml-core/xlsx/
 import { closeRibbonPopover } from './popover';
 import { showTabKeyTips } from './keytips';
 import { isTabHidden, selectTab, setTabHidden, type RibbonElement } from 'ooxml-core/xlsx/ui';
+import { arrangeUserRibbon, readRibbonLayout } from './user-layout';
 import { RibbonVisibilityCache } from './visibility';
+import { isEmptyRibbonLayout } from '../../ribbon/customize/layout';
 import { wireCellStyleGalleries } from './cell-style-gallery';
 
 export interface RibbonHandlers {
@@ -63,13 +65,18 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 	root.setAttribute('role', 'toolbar');
 	root.setAttribute('file-expanded', 'false');
 	root.toggleAttribute('collapsible', true);
-	let scope: RenderScope = { ctx, doc, updates: [], isHidden: handlers.isHidden };
+	let scope: RenderScope = { ctx, doc, updates: [], isHidden: (id) => isHidden(id) };
 	const deferred = new Map<HTMLElement, RenderScope>();
 	const panelMap = new Map<string, HTMLElement>();
 	const contextualState = new Map<string, boolean>();
 	const visibility = new RibbonVisibilityCache(root);
 	let lastHiddenTabsKey: string | undefined;
-	let tabs: RibbonTab[] = [];
+	/** Excel's tabs, and the same tabs as the user arranged them. */
+	let registered: readonly RibbonTab[] = [];
+	let tabs: readonly RibbonTab[] = [];
+	/** Commands the user hid with Customize Ribbon. */
+	let userHidden: ReadonlySet<string> = new Set();
+	const isHidden = (id: string) => userHidden.has(id) || handlers.isHidden(id);
 	let stopListening: (() => void) | undefined;
 	let stopOverflow = () => {};
 	let stopGalleries = () => {};
@@ -108,13 +115,17 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 	const build = () => {
 		unobserve();
 		closeRibbonPopover();
-		scope = { ctx, doc, updates: [], isHidden: handlers.isHidden };
+		scope = { ctx, doc, updates: [], isHidden };
 		deferred.clear();
 		panelMap.clear();
 		contextualState.clear();
 		visibility.invalidate();
 		lastHiddenTabsKey = undefined;
-		tabs = [...ribbonTabs()];
+		registered = [...ribbonTabs()];
+		const layout = readRibbonLayout();
+		userHidden = new Set(layout.hidden);
+		const arranged = arrangeUserRibbon(registered, layout, handlers.hiddenTabs?.() ?? new Set());
+		({ tabs } = arranged);
 		// The overflow chevron reads its label from here, so a locale change reaches it on rebuild.
 		root.dataset.editorLocale = normalizeEditorLocale(ctx.locale());
 		root.setAttribute('aria-label', ctx.t('Ribbon'));
@@ -128,11 +139,12 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 			panel.id = `xve-panel-${tab.id}`;
 			panel.dataset.tab = tab.id;
 			panel.dataset.ribbonTab = tab.id;
-			panel.dataset.label = ctx.t(tab.label);
+			panel.dataset.label = tab.caption ?? ctx.t(tab.label);
 			if (tab.contextual) panel.dataset.contextual = '';
 			if (!tab.deferControls) renderGroups(panel, tab, scope);
 			panelMap.set(tab.id, panel);
 			root.append(panel);
+			root.setTabHidden(tab.id, 'user', arranged.hiddenTabs.has(tab.id));
 		}
 		syncAddIns();
 		refresh();
@@ -161,8 +173,11 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 		const next = handlers.hiddenTabs?.() ?? new Set<string>();
 		const key = hiddenTabsKey(next);
 		if (!force && key === lastHiddenTabsKey) return;
+		// The groups of a tab the host removed do not stay behind on the tab the user moved them to.
+		const regroup = lastHiddenTabsKey !== undefined && key !== lastHiddenTabsKey;
 		lastHiddenTabsKey = key;
 		applyHostRibbonTabs(root, next);
+		if (regroup && !isEmptyRibbonLayout(readRibbonLayout())) build();
 	};
 
 	const refresh = () => {
@@ -195,7 +210,7 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 		}
 		if (renderedDeferred) visibility.invalidate();
 		applyHiddenTabs(false);
-		visibility.apply(handlers.isHidden);
+		visibility.apply(isHidden);
 	};
 
 	build();
@@ -224,7 +239,10 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 			if (stopListening) return;
 			stopListening = onRibbonTabsChange(build);
 			const current = ribbonTabs();
-			if (current.length === tabs.length && current.every((tab, index) => tab === tabs[index]))
+			if (
+				current.length === registered.length &&
+				current.every((tab, index) => tab === registered[index])
+			)
 				observe();
 			else build();
 		},

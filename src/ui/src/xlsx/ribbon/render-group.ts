@@ -54,7 +54,7 @@ function layoutSmall(scope: RenderScope, run: RibbonControl[]): HTMLElement[] {
 export function renderGroup(scope: RenderScope, group: RibbonGroup): HTMLElement | null {
 	const { ctx, doc } = scope;
 	const node = el(doc, 'div', 'ribbon-group');
-	const caption = ctx.t(group.label);
+	const caption = group.caption ?? ctx.t(group.label);
 	node.dataset.group = group.id;
 	node.dataset.label = group.label;
 	node.dataset.caption = caption;

@@ -28,6 +28,7 @@ import {
 	mountSheetTabs,
 } from './modules';
 import { createRibbon, type Ribbon } from './ribbon/ribbon';
+import { writeRibbonLayout } from './ribbon/user-layout';
 import { createCommentsPaneSlot } from './comments-pane-slot';
 import { createAccessibilityPaneSlot } from './accessibility-pane-slot';
 import { createConnectionsPaneSlot } from './connections-pane-slot';
@@ -195,6 +196,10 @@ export function buildShell(core: EditorCore): Shell {
 			activeSheet: core.activeSheet,
 			close: closeBackstage,
 		}),
+		setRibbonLayout(layout) {
+			writeRibbonLayout(layout);
+			ribbon.rebuild();
+		},
 		setHiddenActions(ids) {
 			element.hiddenActions = ids;
 			emit(element, 'ribbon-customize', { hiddenActions: [...ids] });

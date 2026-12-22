@@ -104,6 +104,8 @@ export type RibbonMenuItem =
 export interface RibbonGroup {
 	id: string;
 	label: string;
+	/** The name the user gave it, shown as it is instead of the translated label. */
+	caption?: string;
 	controls: RibbonControl[];
 	/** Command id of the dialog launcher in the group corner. */
 	launcher?: string;
@@ -112,6 +114,8 @@ export interface RibbonGroup {
 export interface RibbonTab {
 	id: string;
 	label: string;
+	/** The name the user gave it, shown as it is instead of the translated label. */
+	caption?: string;
 	groups: RibbonGroup[];
 	/** Contextual tabs (Table Design, Chart Design) show only while this returns true. */
 	contextual?: (ctx: EditorContext) => boolean;

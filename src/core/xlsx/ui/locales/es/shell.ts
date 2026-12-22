@@ -250,8 +250,6 @@ export const shell: Record<string, string> = {
 		'Manual: las fórmulas se recalculan al presionar F9 (Calcular ahora).',
 	'Options apply to this editor and are not stored between sessions.':
 		'Las opciones se aplican a este editor y no se guardan entre sesiones.',
-	'Choose which commands the ribbon shows.': 'Elija qué comandos muestra la cinta.',
-	'Reset all customizations': 'Restablecer todas las personalizaciones',
 	'Discard unsaved changes and start a new workbook?':
 		'¿Descartar los cambios sin guardar y empezar un libro nuevo?',
 	'Discard unsaved changes and open another workbook?':

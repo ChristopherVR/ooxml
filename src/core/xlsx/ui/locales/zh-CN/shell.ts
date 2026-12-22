@@ -245,8 +245,6 @@ export const shell: Record<string, string> = {
 		'手动：按 F9（开始计算）时重新计算公式。',
 	'Options apply to this editor and are not stored between sessions.':
 		'这些选项仅适用于此编辑器，不会在会话之间保存。',
-	'Choose which commands the ribbon shows.': '选择功能区显示的命令。',
-	'Reset all customizations': '重置所有自定义',
 	'Discard unsaved changes and start a new workbook?': '放弃未保存的更改并新建工作簿吗？',
 	'Discard unsaved changes and open another workbook?': '放弃未保存的更改并打开其他工作簿吗？',
 	'Saved as an Excel Workbook (.xlsx): {name}. Some features of the original format may differ.':

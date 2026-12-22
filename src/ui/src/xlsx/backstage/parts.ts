@@ -1,4 +1,5 @@
 /** Shared building blocks and the host interface of the File backstage pages. */
+import type { RibbonLayout } from '../../ribbon/customize/layout';
 import type { FileRecovery } from '../../files/file-recovery';
 import type { WorkbookProperties } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
@@ -52,6 +53,8 @@ export interface BackstageHost {
 	removePassword?(): void;
 	hiddenActions(): readonly string[];
 	setHiddenActions(ids: string[]): void;
+	/** Keeps the user's Customize Ribbon layout and draws the ribbon with it. */
+	setRibbonLayout?(layout: RibbonLayout): void;
 	/** True for a command id the host hid (`hiddenActions` or a disabled capability). */
 	isHidden?(id: string): boolean;
 	/** File > Share; without it the page only shows its title. */

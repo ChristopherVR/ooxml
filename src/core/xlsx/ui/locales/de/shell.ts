@@ -251,8 +251,6 @@ export const shell: Record<string, string> = {
 		'Manuell: Formeln werden neu berechnet, wenn Sie F9 (Neu berechnen) drücken.',
 	'Options apply to this editor and are not stored between sessions.':
 		'Die Optionen gelten für diesen Editor und werden nicht sitzungsübergreifend gespeichert.',
-	'Choose which commands the ribbon shows.': 'Wählen Sie aus, welche Befehle das Menüband anzeigt.',
-	'Reset all customizations': 'Alle Anpassungen zurücksetzen',
 	'Discard unsaved changes and start a new workbook?':
 		'Nicht gespeicherte Änderungen verwerfen und eine neue Arbeitsmappe beginnen?',
 	'Discard unsaved changes and open another workbook?':

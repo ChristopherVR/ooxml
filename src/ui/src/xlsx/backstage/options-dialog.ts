@@ -22,14 +22,16 @@ import {
 	type QuickAccessPreferences,
 } from '../../chrome/quick-access';
 import { quickAccessCategory } from '../../dialog/quick-access-options';
-import { renderCustomizeRibbon } from './options-customize';
+import { EMPTY_RIBBON_LAYOUT, type RibbonLayout } from '../../ribbon/customize/layout';
+import { readRibbonLayout } from '../ribbon/user-layout';
 import { renderCustomListsPane } from './options-custom-lists';
 import { addInOptionsCategory } from '../../dialog/options-add-ins';
 import { openExcelAddIns } from '../commands/add-in-selection';
 import { FONT_DOWNLOADS_OPTION, trustCategory } from './options-trust';
 import { FONT_DOWNLOADS_DEFAULT } from '../../fonts/font-download-policy';
 import { saveErrorRules } from '../error-rules';
-import { proofingCategory } from '../../dialog/options-proofing';
+import { customDictionaryAction, proofingCategory } from '../../dialog/options-proofing';
+import { customizationOf } from '../customization';
 import { EXCEL_PROOFING_DEFAULTS, excelProofing, setExcelProofing } from '../proofing-options';
 import { CSV_DEFAULTS, readCsvPreferences } from '../csv-preferences';
 import { applyDataOptions, dataCategory } from './options-data';
@@ -74,6 +76,16 @@ export interface ExcelOptions {
 	show(category?: string): void;
 	/** Rebuilds the text after the display language changed. */
 	relocalize(): void;
+}
+
+function openDictionary(ctx: BackstageHost['ctx']): void {
+	void import('../../proofing').then(({ openCustomDictionary }) =>
+		openCustomDictionary({
+			providers: customizationOf(ctx).proofing,
+			locale: ctx.locale(),
+			host: ctx.host,
+		}),
+	);
 }
 
 function excelCategories(
@@ -175,10 +187,14 @@ function excelCategories(
 			],
 		},
 		dataCategory(context),
-		proofingCategory(context, EXCEL_PROOFING_DEFAULTS, {
-			key: 'spellCheck',
-			info: "Uses your browser's spell checker while you edit.",
-		}),
+		proofingCategory(
+			context,
+			EXCEL_PROOFING_DEFAULTS,
+			{ key: 'spellCheck', info: "Uses your browser's spell checker while you edit." },
+			customDictionaryAction(host.ctx.locale(), customizationOf(host.ctx).proofing.spelling, () =>
+				openDictionary(host.ctx),
+			),
+		),
 		recoveryCategory(t),
 		{
 			id: 'language',
@@ -273,6 +289,7 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 	const context: OptionsContext = { product: 'Excel', t: (text) => ctx.t(text) };
 	const quickAccess = host.quickAccess ?? createQuickAccessPreferences(doc, 'xlsx', () => false);
 	let hiddenOnOpen: readonly string[] = [];
+	let layoutOnOpen: RibbonLayout = EMPTY_RIBBON_LAYOUT;
 	const build = () => {
 		element.setAttribute('heading', ctx.t('Options'));
 		element.labels = optionsLabels(context);
@@ -329,6 +346,8 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 		build();
 	});
 	element.addEventListener('office-options-cancel', () => {
+		if (JSON.stringify(layoutOnOpen) !== JSON.stringify(readRibbonLayout()))
+			host.setRibbonLayout?.(layoutOnOpen);
 		if (hiddenOnOpen.join() !== host.hiddenActions().join())
 			host.setHiddenActions([...hiddenOnOpen]);
 	});
@@ -340,7 +359,12 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 		show(category = 'general') {
 			build();
 			hiddenOnOpen = [...host.hiddenActions()];
-			renderCustomizeRibbon(ribbon, host);
+			layoutOnOpen = readRibbonLayout();
+			// The pane loads when the dialog opens; it is not part of the editor's start.
+			ribbon.replaceChildren();
+			void import('./options-customize').then(({ renderCustomizeRibbon }) =>
+				renderCustomizeRibbon(ribbon, host),
+			);
 			renderCustomListsPane(advanced, host);
 			element.category = category;
 			element.show();
