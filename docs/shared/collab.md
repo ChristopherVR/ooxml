@@ -211,6 +211,16 @@ Limits when two people write text at the same moment, before either has seen the
 
 Limits of the room format, which released clients share: an edit made to the very slide or element that someone moves at the same moment, before either has seen the other, is lost; comments added to one slide at the same moment are one value, so the last writer wins; undoing the insertion of an item also removes what others added inside it. A group's shapes are one value of the group, so edits made inside one group at the same moment, before either person has seen the other's, go to the last writer; typing in a shape while someone else groups or ungroups it is lost in the same way, two people grouping the same shapes at once leave both groups, and undoing a grouping takes back what others changed in its shapes since. A table or a chart is one value too: when two people change one at the same moment, the last writer's stays whole and the other's changes to it are lost. Text boxes over 500,000 characters in all versions together are not merged: the room's text stays. When two people change the same field, one value wins.
 
+## PowerPoint limits
+
+These are shared as whole values, so when two people change one of them at the same moment, one person's change is lost:
+
+- The speaker notes of one slide, typed in the notes pane or on the Notes Page.
+- A table whose lines one person draws or erases (Draw Table, Eraser) while another types in one of its cells.
+- A text box one person converts to SmartArt while another types in it: the diagram has the text as it was at the conversion.
+
+Edits to the Slide, Notes and Handout Masters are not shared at all; they stay with the person who made them.
+
 ## PowerPoint pictures and media in a room
 
 A loaded deck shows its pictures, fills and video from `blob:` URLs, which only the page that made them can resolve. The PowerPoint writers never put one in the room: each is written as a media token, `ooxml-media:<id>` (`collaboration-media-token.ts`), and after the write the participant whose page holds the URL puts its bytes in the `pptx:media` map as `{ t: <MIME type>, b: <bytes> }` under that id (`collaboration-media.ts`). An embedded audio or video element names only its part, so the binding passes the URLs it plays media from (`configureCollaborationMedia(doc, { localMediaUrl })`, called by every binding when it attaches to a room). Readers turn each token into a URL of their own page (a `blob:` URL for a raster picture, audio or video, a `data:` URL otherwise, so an SVG never runs in the application's origin), checked against the type of the field it lands in; a token whose bytes have not arrived stays in the slide as it is (it draws nothing, and writing the slide back keeps it in the room) until they do (`observeYDocSlides` also observes the media map), and a raw `blob:` URL a peer wrote is refused.

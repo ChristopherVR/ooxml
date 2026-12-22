@@ -3830,6 +3830,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** Collaboration still relies on the base package for source parts. A client missing
       an original chart or embedded object cannot reconstruct it from a peer's part name and
       relationship id alone.
+- [ ] **P1** Edits two people make to one PowerPoint object at the same moment can lose one
+      person's work: typing in the same slide's speaker notes, drawing or erasing a table line
+      while someone types in a cell of that table, and Convert to SmartArt while someone types in
+      the text box (see "PowerPoint limits" in `docs/shared/collab.md`).
 - [ ] **P1** `.ppt` export turns video and non-WAV audio into pictures.
 - [ ] **P1** Clipboard interop with desktop Office is partial. Done: HTML (`text/html`, CF_HTML)
       pastes into a text box being edited as formatted runs, bullets, numbering and links, and
@@ -4198,9 +4202,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`render/master-view-pages.ts`, `auxiliary-master-defaults.ts`,
       `e2e/pptx/notes-page.spec.ts`, `e2e/pptx/master-views.spec.ts`, 2026-12-22).
 - [ ] **P3** Notes Page view edits the notes text only: objects on one slide's notes page cannot be
-      moved, resized or added there, and the view has no zoom of its own. Edits in Notes Master and
-      Handout Master are not on the undo list and, like all master edits, are not sent to the other
-      people in a shared session; the tabs have no Page Setup, Placeholders, Theme or Fonts groups.
+      moved, resized or added there, and the view has no zoom of its own. An equation in
+      speaker notes is not shown and is lost when those notes are edited. Master edits are not sent
+      to the other people in a shared session; the Notes and Handout Master tabs have no Page
+      Setup, Placeholders, Theme or Fonts groups.
+- [ ] **P2** Slide Master edits are on the undo list in the vanilla and Svelte bindings only. In
+      React, Vue and Angular, Undo in that view takes back the last slide edit instead (Notes and
+      Handout Master edits are undone in all five).
 - [ ] **P2** View >
       Color/Grayscale (Color, Grayscale, Black and White) is a viewer preference that applies the
       print filter to the slide and thumbnails of the editing view; PowerPoint's per-object
