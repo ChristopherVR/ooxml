@@ -1,4 +1,4 @@
-import type { DocumentModel } from 'ooxml-core/docx';
+import { carryMergeRecords, type DocumentModel } from 'ooxml-core/docx';
 import type { OwnMarkup } from 'ooxml-core/docx/ui';
 import { docxCollaborationStack } from './collaboration-loader';
 import type { EditorCore } from './editor-core';
@@ -25,10 +25,10 @@ export function outgoingModel(core: EditorCore, model: DocumentModel): DocumentM
 	const own = core.collab.ownMarkup;
 	if (!own) return model;
 	let checked = outgoing.get(model);
-	if (checked?.own !== own)
-		outgoing.set(
-			model,
-			(checked = { own, model: docxCollaborationStack().withOwnMarkup(model, own) }),
-		);
+	if (checked?.own !== own) {
+		checked = { own, model: docxCollaborationStack().withOwnMarkup(model, own) };
+		carryMergeRecords(model, checked.model);
+		outgoing.set(model, checked);
+	}
 	return checked.model;
 }

@@ -347,7 +347,7 @@ export function withOwnMarkup(model: DocumentModel, own: OwnMarkup): DocumentMod
 	let media: ReadonlyMap<string, unknown> | undefined;
 	const around: Fields[] = [];
 	const known = (reference: Reference, id: unknown) => {
-		if (typeof id !== 'string') return false;
+		if (typeof id !== 'string' || !id) return false;
 		if (reference === 'embed' && (media?.has(id) || bringsPicture(around, id))) return true;
 		// A picture that is not stored yet is only where the chart brings it.
 		return !id.startsWith('chartPicturePending') && own.has(`${reference} ${id}`);

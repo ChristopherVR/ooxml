@@ -237,7 +237,10 @@ export class DocxRoom {
 /** Binds the open document to a synchronized session (the body of `startYjsCollaboration`). */
 export function joinYjs(core: EditorCore, session: CollabSession, options: WordYjsOptions): void {
 	if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
-	core.collab.startYjs(session, core.view.state.doc, [core.loaded?.model, core.model], {
+	const { doc } = core.view.state;
+	// Also as the room will give it back: a model read from the editor can write a drawing otherwise.
+	const own = [core.loaded?.model, core.model, docToModel(doc, core.model)];
+	core.collab.startYjs(session, doc, own, {
 		...options,
 		initialMedia: new Map([...(options.initialMedia ?? []), ...core.inserts.pendingMedia]),
 		initialComments: options.initialComments ?? core.model.comments ?? [],

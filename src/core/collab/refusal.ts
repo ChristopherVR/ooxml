@@ -51,6 +51,13 @@ export const LEFT_OUT_MESSAGE =
 	'Content a collaborator sent was left out because it is not allowed here, such as an unsafe link or file type.';
 
 /**
+ * The English message shown when a save wrote drawings of collaborators as their text, because the
+ * file cannot hold them; its translation key.
+ */
+export const DRAWINGS_AS_TEXT_MESSAGE =
+	'Some drawings added by others could not be saved. The saved file has their text instead.';
+
+/**
  * Whether `error` is an {@link UpdateRefusedError}, also one made by another copy of this package
  * (a host's own session), which `instanceof` would miss.
  */

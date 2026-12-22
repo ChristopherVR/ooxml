@@ -15,6 +15,7 @@ import {
 } from 'ooxml-core/docx/ui';
 import { EditorPresence } from './editor-presence';
 import { clearLeftOut, reportLeftOut } from './left-out-notice';
+import { SharedDrawings } from './shared-save';
 import { yjsPresence } from './yjs-presence';
 
 export const docxCollaborationStack = {
@@ -27,6 +28,7 @@ export const docxCollaborationStack = {
 	ownMarkup,
 	refreshWordYjsPresence,
 	reportLeftOut,
+	SharedDrawings,
 	withOwnMarkup,
 	yjsPresence,
 };

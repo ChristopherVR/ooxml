@@ -20,6 +20,12 @@ export function rememberMergeMedia(source: DocumentModel, target: DocumentModel,
 	);
 }
 
+/** Gives `target`, a changed copy of `source`, the same staged media. */
+export function keepMergeMedia(source: DocumentModel, target: DocumentModel): void {
+	const media = staged.get(source);
+	if (media) staged.set(target, media);
+}
+
 export function withMergeMedia(model: DocumentModel, pending?: Media): Media | undefined {
 	const media = staged.get(model);
 	if (!media?.size) return pending;

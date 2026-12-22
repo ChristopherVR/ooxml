@@ -179,6 +179,55 @@ describe('the pictures that a drawing names', () => {
 	});
 });
 
+describe('markup that does not go with the fields beside it', () => {
+	const own = having(
+		shape({ fill: { kind: 'picture', relId: 'rId5', sourceXml: blipFill('rId5') } }),
+	);
+	const checkedShape = (spec: object) =>
+		imageOf(withOwnMarkup(having(shape(spec)), ownMarkup(own))).image!.shape!;
+
+	it.each<[string, object, object]>([
+		['a picture', { kind: 'picture', sourceXml: `<a:solidFill ${A}/>` }, { kind: 'none' }],
+		[
+			'a known picture',
+			{ kind: 'picture', relId: 'rId5', sourceXml: `<a:solidFill ${A}/>` },
+			{ kind: 'picture', relId: 'rId5' },
+		],
+		[
+			'a gradient',
+			{ kind: 'gradient', stops: [], sourceXml: `<a:ln ${A}/>` },
+			{ kind: 'gradient', stops: [] },
+		],
+		['a pattern', { kind: 'pattern', sourceXml: `<a:ln ${A}/>` }, { kind: 'none' }],
+		['a value that is no text', { kind: 'picture', sourceXml: { toString: 1 } }, { kind: 'none' }],
+	])('is left out of the fill of %s', async (_name, fill, expected) => {
+		expect(checkedShape({ fill }).fill).toEqual(expected);
+		expect(await saved(withOwnMarkup(having(shape({ fill })), ownMarkup(own)))).toContain('before');
+	});
+
+	it('takes no empty id of a picture', async () => {
+		const fill = { kind: 'picture', relId: '', linkRelId: '', sourceXml: blipFill('rId5') };
+		expect(checkedShape({ fill }).fill).toEqual({ kind: 'picture', sourceXml: blipFill('rId5') });
+		expect(await saved(withOwnMarkup(having(shape({ fill })), ownMarkup(own)))).toContain('before');
+	});
+
+	it('keeps an outline with a picture only as the own document has it', async () => {
+		const fill = { kind: 'picture', relId: 'rId5' };
+		const line = { sourceXml: `<a:ln ${A}/>`, fill };
+		expect(checkedShape({ line }).line).toEqual({ ...line, fill: { kind: 'none' } });
+		expect(await saved(withOwnMarkup(having(shape({ line })), ownMarkup(own)))).toContain('before');
+		const outlined = having(
+			shape({ line: { fill, sourceXml: `<a:ln ${A} ${R}>${blipFill('rId5')}</a:ln>` } }),
+		);
+		expect(withOwnMarkup(outlined, ownMarkup(outlined))).toBe(outlined);
+	});
+
+	it('leaves out an outline that is another element', () => {
+		const line = { widthEmu: 1, sourceXml: `<a:gradFill ${A}/>` };
+		expect(checkedShape({ line }).line).toEqual({ widthEmu: 1 });
+	});
+});
+
 describe('the theme of a shared document', () => {
 	const theme = (style: object) =>
 		({

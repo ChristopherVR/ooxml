@@ -79,7 +79,10 @@ export function renderDocument(core: EditorCore): void {
 								new Plugin({
 									view: () => {
 										const binding = core.collab.yjs!;
-										const media = binding.media.observe(() => core.imageMedia.refresh());
+										const media = binding.media.observe(() => {
+											core.imageMedia.refresh();
+											core.collab.drawings?.mediaChanged();
+										});
 										const comments = binding.comments.onChange(() => {
 											if (!binding.sharedComments) return;
 											core.model = { ...core.model, comments: binding.comments.all() };
@@ -149,7 +152,11 @@ export function renderDocument(core: EditorCore): void {
 		() => core.model,
 		(model) => (core.model = model),
 	);
-	if (yjs) core.model = docToModel(core.view.state.doc, core.model);
+	if (yjs) {
+		const before = core.model;
+		core.model = docToModel(core.view.state.doc, before);
+		core.collab.drawings?.received(before, core.model);
+	}
 	if (core.collab.yjs?.sharedComments)
 		core.model = { ...core.model, comments: core.collab.yjs.comments.all() };
 	core.detachedState = undefined;

@@ -95,25 +95,25 @@ The [bindings guide](https://christophervr.github.io/ooxml/docx/bindings) has ev
 
 Events are `on...` callback props:
 
-| Event                   | When it fires                                                                                                                                                |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `onDocumentChange`      | The document was edited; receives the new `DocumentModel`.                                                                                                   |
-| `onDirtyChange`         | Unsaved changes appeared or were cleared.                                                                                                                    |
-| `onDocumentError`       | A load or save failed (an `Error`).                                                                                                                          |
-| `onDocumentWarning`     | A non-fatal notice, such as content that could not be laid out faithfully.                                                                                   |
-| `onFileCommand`         | A File command (new, open, save, saveAs, export, exportText, print, share) is about to run. Cancelable: call `event.preventDefault()` to handle it yourself. |
-| `onReadOnlyChange`      | Editing or Viewing changed (`readOnly`, `detail`).                                                                                                           |
-| `onPageChange`          | The current page or page count changed.                                                                                                                      |
-| `onRibbonAction`        | A ribbon control was used.                                                                                                                                   |
-| `onRibbonCustomize`     | The user changed the shown commands (File > Customize Ribbon); persist the ids.                                                                              |
-| `onRibbonAddIn`         | A command on one of your `ribbonAddIns` tabs was chosen.                                                                                                     |
-| `onCollaborationChange` | Sharing started, stopped or reconnected, or the people in the room changed.                                                                                  |
-| `onDocumentLoad`        | A document is shown and ready (`{ model, fileName, source }`): loaded, opened from a cloud place or assigned. Read the page count, zoom or selection here.   |
-| `onZoomChange`          | The zoom changed, in percent.                                                                                                                                |
-| `onModeChange`          | The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed (`{ mode, view }`).                                                |
-| `onReady`               | Once, right after the editor is mounted, with the handle.                                                                                                    |
-| `onLoad`                | The shared name of `onDocumentLoad`.                                                                                                                         |
-| `onError`               | The shared name of `onDocumentError`.                                                                                                                        |
+| Event                   | When it fires                                                                                                                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onDocumentChange`      | The document was edited; receives the new `DocumentModel`.                                                                                                                                                                |
+| `onDirtyChange`         | Unsaved changes appeared or were cleared.                                                                                                                                                                                 |
+| `onDocumentError`       | A load or save failed (an `Error`).                                                                                                                                                                                       |
+| `onDocumentWarning`     | A non-fatal notice, such as content that could not be laid out faithfully. The editor shows what was left out of a co-author's content in a bar; call `event.preventDefault()` (the second argument) to show it yourself. |
+| `onFileCommand`         | A File command (new, open, save, saveAs, export, exportText, print, share) is about to run. Cancelable: call `event.preventDefault()` to handle it yourself.                                                              |
+| `onReadOnlyChange`      | Editing or Viewing changed (`readOnly`, `detail`).                                                                                                                                                                        |
+| `onPageChange`          | The current page or page count changed.                                                                                                                                                                                   |
+| `onRibbonAction`        | A ribbon control was used.                                                                                                                                                                                                |
+| `onRibbonCustomize`     | The user changed the shown commands (File > Customize Ribbon); persist the ids.                                                                                                                                           |
+| `onRibbonAddIn`         | A command on one of your `ribbonAddIns` tabs was chosen.                                                                                                                                                                  |
+| `onCollaborationChange` | Sharing started, stopped or reconnected, or the people in the room changed.                                                                                                                                               |
+| `onDocumentLoad`        | A document is shown and ready (`{ model, fileName, source }`): loaded, opened from a cloud place or assigned. Read the page count, zoom or selection here.                                                                |
+| `onZoomChange`          | The zoom changed, in percent.                                                                                                                                                                                             |
+| `onModeChange`          | The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed (`{ mode, view }`).                                                                                                             |
+| `onReady`               | Once, right after the editor is mounted, with the handle.                                                                                                                                                                 |
+| `onLoad`                | The shared name of `onDocumentLoad`.                                                                                                                                                                                      |
+| `onError`               | The shared name of `onDocumentError`.                                                                                                                                                                                     |
 
 If you mirror `readOnly` from `onReadOnlyChange`, store `detail.hostReadOnly`, so a viewer role in a shared room never becomes your own setting.
 

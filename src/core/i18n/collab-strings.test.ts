@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { LEFT_OUT_MESSAGE, UPDATE_REFUSAL_MESSAGES, UpdateRefusedError } from '../collab/refusal';
+import {
+	DRAWINGS_AS_TEXT_MESSAGE,
+	LEFT_OUT_MESSAGE,
+	UPDATE_REFUSAL_MESSAGES,
+	UpdateRefusedError,
+} from '../collab/refusal';
 import { collabStrings, translateCollabText } from './collab-strings';
 
-const english = [...Object.values(UPDATE_REFUSAL_MESSAGES), LEFT_OUT_MESSAGE];
+const english = [
+	...Object.values(UPDATE_REFUSAL_MESSAGES),
+	LEFT_OUT_MESSAGE,
+	DRAWINGS_AS_TEXT_MESSAGE,
+];
 
 describe('collabStrings', () => {
 	it('translates every refusal and the left-out notice in every locale', () => {
