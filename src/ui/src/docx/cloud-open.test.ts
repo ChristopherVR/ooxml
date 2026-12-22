@@ -7,6 +7,7 @@ import type {
 	CloudOpenedFile,
 	DocumentStorage,
 } from 'ooxml-core/embedding';
+import type { EditorView } from 'prosemirror-view';
 import type { EditorChrome } from './editor-chrome';
 import { DocxEditorElement, registerDocxEditor } from './index';
 import { cloudFileLabels } from './cloud-labels';
@@ -244,6 +245,53 @@ describe('<docx-editor> New and Open with unsaved changes', () => {
 		answer(editor, 'confirm');
 		await picked;
 		expect(click).toHaveBeenCalledTimes(1);
+	});
+
+	const type = (editor: DocxEditorElement) => {
+		const { view } = editor as unknown as { view: EditorView };
+		view.dispatch(view.state.tr.insertText('new ', 1));
+	};
+
+	it('asks again about typing while the storage of the host is choosing', async () => {
+		const editor = mount();
+		const bytes = await saveDocx(createDocument());
+		let choose!: () => void;
+		const open = vi.fn(
+			() =>
+				new Promise<{ bytes: Uint8Array; fileName: string }>(
+					(done) => (choose = () => done({ bytes, fileName: 'Opened.docx' })),
+				),
+		);
+		editor.storage = { save: async () => undefined, open };
+		type(editor);
+		const kept = chrome(editor).run('open');
+		answer(editor, 'confirm');
+		await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+		type(editor);
+		choose();
+		await vi.waitFor(() => expect(dialogIn(editor)).not.toBeNull());
+		answer(editor, 'cancel');
+		await kept;
+		expect(editor.fileName).toBe('Report.docx');
+		expect(editor.dirty).toBe(true);
+	});
+
+	it('asks about typing while the file picker is open', async () => {
+		const editor = mount();
+		vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+		await chrome(editor).run('open');
+		expect(dialogIn(editor)).toBeNull();
+		type(editor);
+		const { fileInput } = chrome(editor);
+		const file = { name: 'Picked.docx', arrayBuffer: async () => new ArrayBuffer(0) };
+		Object.defineProperty(fileInput, 'files', { configurable: true, value: [file] });
+		const load = vi.spyOn(editor, 'load');
+		fileInput.dispatchEvent(new Event('change'));
+		await vi.waitFor(() => expect(dialogIn(editor)).not.toBeNull());
+		answer(editor, 'cancel');
+		await vi.waitFor(() => expect(dialogIn(editor)).toBeNull());
+		expect(load).not.toHaveBeenCalled();
+		expect(editor.fileName).toBe('Report.docx');
 	});
 
 	it('asks before a cloud file replaces the document, and never for load()', async () => {

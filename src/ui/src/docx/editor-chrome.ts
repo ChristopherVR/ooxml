@@ -35,6 +35,7 @@ import {
 	type ShareDialogController,
 	type ShareDialogHost,
 } from '../dialog/share-controller';
+import { questionBeforeChoosing } from '../files/replace-question';
 import { saveProgressLabel } from '../files/save-progress-label';
 import { createSignatureChrome, type SignatureChrome } from '../notices/signature-chrome';
 import { createTitleBar, type SaveState, type TitleBar } from './title-bar';
@@ -51,6 +52,8 @@ export interface ChromeHost {
 	fileGeneration?(): number;
 	/** Changes only when another file opens. */
 	openedFile?(): number;
+	/** Changes with each edit. */
+	revision?(): number;
 	/** The serializer must remove an untrusted project. Leave the source and recovery data intact. */
 	saveCopyOnly?(): boolean;
 	wordExtension?(): 'docx' | 'docm' | 'dotx' | 'dotm';
@@ -490,14 +493,25 @@ export class EditorChrome {
 		}
 	}
 
+	/** Asks again about what changed while the file picker was open. */
+	private pickedMayOpen: (() => Promise<boolean>) | undefined;
+
 	/** Opens from the host's storage when it can open, else shows the file picker. */
 	private async open(): Promise<void> {
-		// Asked before the picker, as Excel does; the file picked there then loads without a question.
-		if (!(await this.confirmDiscard('Discard unsaved changes and open another document?'))) return;
+		// Asked before the file is chosen, as Excel does.
+		const mayOpen = await questionBeforeChoosing({
+			mayLose: () => this.mayLose,
+			version: () => `${this.host.openedFile?.()}/${this.host.revision?.()}`,
+			ask: () => this.confirmDiscard('Discard unsaved changes and open another document?'),
+		});
+		if (!mayOpen) return;
 		const storage = this.host.storage?.();
-		if (!storage?.open) return this.fileInput.click();
+		if (!storage?.open) {
+			this.pickedMayOpen = mayOpen;
+			return this.fileInput.click();
+		}
 		const file = await storage.open();
-		if (!file) return;
+		if (!file || !(await mayOpen())) return;
 		await this.host.load(file.bytes, file.fileName);
 		this.setSaveState('saved');
 	}
@@ -519,10 +533,14 @@ export class EditorChrome {
 		}
 	}
 
+	/** Whether another document in this one's place would lose something: a save may still fail. */
+	private get mayLose(): boolean {
+		return this.isDirty || this.saving;
+	}
+
 	/** Whether another document may take this one's place; asks when that would lose something. */
 	private async confirmDiscard(question: DiscardQuestion): Promise<boolean> {
-		// A save in progress may still fail.
-		if (!this.isDirty && !this.saving) return true;
+		if (!this.mayLose) return true;
 		const locale = this.host.locale();
 		return confirmDialog({
 			title: translate(locale, 'Unsaved changes'),
@@ -551,9 +569,13 @@ export class EditorChrome {
 
 	private async openSelectedFile(): Promise<void> {
 		const file = this.fileInput.files?.[0];
+		const mayOpen = this.pickedMayOpen;
+		this.pickedMayOpen = undefined;
 		if (!file) return;
 		try {
-			await this.host.load(new Uint8Array(await file.arrayBuffer()), file.name);
+			const bytes = new Uint8Array(await file.arrayBuffer());
+			if (mayOpen && !(await mayOpen())) return;
+			await this.host.load(bytes, file.name);
 			this.setSaveState('saved');
 		} catch (cause) {
 			this.host.reportError(cause instanceof Error ? cause : new Error(String(cause)));

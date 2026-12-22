@@ -118,6 +118,28 @@ describe('File > Open from a cloud place', () => {
 		expect(core.fileName).toBe('Cloud.xlsx');
 	});
 
+	it('asks about an edit made while the storage of the host is choosing', async () => {
+		const { core } = shellFixture();
+		const { file } = await cloudFile();
+		let choose!: () => void;
+		const open = vi.fn(
+			() =>
+				new Promise<{ bytes: Uint8Array; fileName: string }>((done) => (choose = () => done(file))),
+		);
+		core.storage = { save: async () => undefined, open };
+		const book = core.workbook;
+		const find = () => core.host.shadowRoot!.querySelector('office-ui-message-dialog');
+		const opening = runFileCommand(core, 'open', undefined, { chrome: chrome() });
+		await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+		expect(find()).toBeNull();
+		core.dirty.set(true);
+		choose();
+		await vi.waitFor(() => expect(find()).not.toBeNull());
+		find()!.shadowRoot!.querySelector<HTMLButtonElement>('button.cancel')!.click();
+		await opening;
+		expect(core.workbook).toBe(book);
+	});
+
 	it('saves the next workbook while the save of a closed one never ends', async () => {
 		const { core } = shellFixture();
 		const ends: (() => void)[] = [];

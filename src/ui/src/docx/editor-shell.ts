@@ -65,6 +65,7 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 		model: () => core.model,
 		fileGeneration: () => core.fileGeneration,
 		openedFile: () => core.openedFile,
+		revision: () => core.revision,
 		saveCopyOnly: () =>
 			!!core.recovery?.requiresCopy ||
 			!!core.loaded?.requiresConversionCopy ||

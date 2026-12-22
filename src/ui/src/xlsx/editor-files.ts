@@ -51,6 +51,7 @@ import { printWorkbook } from './print';
 import { packagePassword } from './dialogs/package-password';
 import type { SaveState } from './title-bar';
 import { createWorkbookOpener, type WorkbookOpener } from './workbook-opener';
+import { questionBeforeChoosing } from '../files/replace-question';
 import { saveProgressLabel } from '../files/save-progress-label';
 import { hostFontsSettled } from '../fonts/font-set-events';
 import { prepareChartPainter } from './grid/chart-painter';
@@ -962,18 +963,19 @@ export async function runFileCommand(
 					return;
 				return newInto(core, chrome);
 			case 'open': {
-				if (
-					mayLose(core) &&
-					!(await confirmDiscard(core, 'Discard unsaved changes and open another workbook?'))
-				)
-					return;
+				const mayOpen = await questionBeforeChoosing({
+					mayLose: () => mayLose(core),
+					version: () => `${core.fileGeneration}/${core.revision}`,
+					ask: () => confirmDiscard(core, 'Discard unsaved changes and open another workbook?'),
+				});
+				if (!mayOpen) return;
 				const storage = core.storage;
 				const file = storage?.open
 					? await storage
 							.open()
 							.then((opened) => opened && { bytes: opened.bytes, name: opened.fileName })
 					: await pickFile(core.host.shadowRoot ?? core.host);
-				if (file) await loadInto(core, file.bytes, file.name, chrome);
+				if (file && (await mayOpen())) await loadInto(core, file.bytes, file.name, chrome);
 				return;
 			}
 			case 'save':
