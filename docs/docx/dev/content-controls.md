@@ -230,8 +230,8 @@ refused: an XPath that is not a plain path, a bound section inside another, or a
 section that shows the same data. Items changed in other ways are checked again on save. An item
 deleted as text takes its node with it. Items moved whole (one dragged above another) are written in
 their new order, and their nodes move with them; what Word does with the data then was not measured.
-An item split by another, or whose paragraphs were moved into another item, makes the save of a bound
-section fail with the reason, before any data is changed.
+An item split by another (one of its paragraphs dragged into the other item) makes the save of a
+bound section fail with the reason, before any data is changed.
 
 Insert > Content control > Repeating section puts one item around the selected paragraphs, or
 around the rows when the selection spans cells, as Word 16 does. Picture inserts a 200 pixel square

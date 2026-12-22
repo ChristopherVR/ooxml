@@ -2642,8 +2642,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       be added or deleted while changes are tracked (Word 16 allows it and records no revision), a
       comment on an item is not copied with it (Word copies it), and a bound section inside another
       bound section, or one whose data another control shows, is refused, as is a section in a table
-      cell that also holds a nested table. A bound section with an item split by another, or with
-      paragraphs moved from one item into another, cannot be saved. An editable range
+      cell that also holds a nested table. A bound section cannot be saved while an item is split
+      by another (one of its paragraphs dragged into the other item). An editable range
       (`w:permStart`) around a gallery control is saved around the last paragraph only when the
       chosen building block has several. Done:
       items of block, table row and cell sections are added and deleted with the plus button and
