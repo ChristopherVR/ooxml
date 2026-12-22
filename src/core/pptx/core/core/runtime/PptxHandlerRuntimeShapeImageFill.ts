@@ -293,7 +293,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/** Whether the layout or master placeholder `shape` stands for is filled with a picture. */
-	protected placeholderInheritsPicture(shape: XmlObject, slidePath: string): boolean {
+	protected override placeholderInheritsPicture(shape: XmlObject, slidePath: string): boolean {
 		const info = this.extractPlaceholderInfo(xmlPath(shape, 'p:nvSpPr', 'p:nvPr'));
 		const inherited = info ? this.findPlaceholderContext(slidePath, info) : undefined;
 		return xmlHasChild(xmlChild(inherited?.shape, 'p:spPr'), 'a:blipFill');
