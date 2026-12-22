@@ -1,10 +1,11 @@
 import { buildFontFamilyString } from './font-substitution';
+
+// Aptos, the Microsoft 365 default, has Calibri-close metrics; Carlito is the closest measured
+// clone (see `webfonts/metric-clones.ts`, which requests the same family).
 export const METRIC_FONT_SUBSTITUTES: Record<string, { fallbacks: string[]; generic: string }> = {
 	calibri: { fallbacks: ['Carlito'], generic: 'sans-serif' },
 	'calibri light': { fallbacks: ['Carlito'], generic: 'sans-serif' },
 	cambria: { fallbacks: ['Caladea'], generic: 'serif' },
-	// Aptos, the Microsoft 365 default, has Calibri-close metrics; Carlito is the closest measured
-	// clone (see `webfonts/metric-clones.ts`, which requests the same family).
 	aptos: { fallbacks: ['Carlito'], generic: 'sans-serif' },
 	'aptos display': { fallbacks: ['Carlito'], generic: 'sans-serif' },
 	'aptos narrow': { fallbacks: ['Carlito'], generic: 'sans-serif' },

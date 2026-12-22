@@ -166,11 +166,15 @@ interface LineWidths {
 	total: number;
 }
 
-/** The line being filled, with a running width so that a long one is not measured from its start. */
+/**
+ * The line being filled, with a running width so that a long one is not measured from its start.
+ * `#tail` is its last character, kept apart: reading it from a growing string would copy the string.
+ * `with` gives the widths the line would have with `pieces` at its end; `take` gives the finished line,
+ * and the next one starts empty.
+ */
 class StyledLine<T extends { text: string }> {
 	#pieces: Piece<T>[] = [];
 	#widths: LineWidths = { before: 0, last: 0, total: 0 };
-	/** The last character, kept apart: reading it from a growing string would copy the string. */
 	#tail = '';
 	readonly #measure: (text: string, run: T) => number;
 
@@ -189,7 +193,6 @@ class StyledLine<T extends { text: string }> {
 		return pieces.reduce((sum, { text, run }) => sum + this.#measure(text, run), 0);
 	}
 
-	/** The widths the line would have with `pieces` at its end. */
 	with(pieces: readonly Piece<T>[]): LineWidths {
 		let { before, last } = this.#widths;
 		const end = this.#pieces.at(-1);
@@ -228,7 +231,6 @@ class StyledLine<T extends { text: string }> {
 		if (widths) this.#widths = widths;
 	}
 
-	/** The finished line; the next one starts empty. */
 	take(): T[] {
 		const line = this.#pieces.map(({ run, text }) => ({ ...run, text }));
 		this.#pieces = [];

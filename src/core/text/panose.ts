@@ -1,11 +1,15 @@
-/** OpenType PANOSE parsing and classification, independent of document format. */
+/**
+ * OpenType PANOSE parsing and classification, independent of document format. PANOSE byte 0
+ * (bFamilyType) as a generic family: Any and No Fit (both sans-serif by default), Latin Text (most
+ * serif fonts), Latin Hand Written, Latin Decorative and Latin Symbol (an approximation).
+ */
 export const PANOSE_FAMILY_MAP: Record<number, string> = {
-	0: 'sans-serif', // Any - default to sans-serif
-	1: 'sans-serif', // No Fit - default to sans-serif
-	2: 'serif', // Latin Text (most serif fonts)
-	3: 'cursive', // Latin Hand Written
-	4: 'fantasy', // Latin Decorative
-	5: 'sans-serif', // Latin Symbol (approximation)
+	0: 'sans-serif',
+	1: 'sans-serif',
+	2: 'serif',
+	3: 'cursive',
+	4: 'fantasy',
+	5: 'sans-serif',
 };
 
 /**
@@ -17,14 +21,11 @@ export const PANOSE_FAMILY_MAP: Record<number, string> = {
  *
  * This allows correct classification of sans-serif fonts like Arial
  * that have bFamilyType=2 but are clearly not serif fonts.
+ *
+ * 11 is Normal Sans, 12 Obtuse Sans and 13 Perpendicular Sans; 14 and up are rarely used and
+ * vendor-specific.
  */
-export const PANOSE_SANS_SERIF_STYLES = new Set<number>([
-	11, // Normal Sans
-	12, // Obtuse Sans
-	13, // Perpendicular Sans
-	// Also note: some fonts use these values for sans-serif
-	// 14+ are rarely used and vendor-specific
-]);
+export const PANOSE_SANS_SERIF_STYLES = new Set<number>([11, 12, 13]);
 
 /**
  * PANOSE byte 3 (bProportion) → monospace detection.
@@ -37,20 +38,21 @@ export const PANOSE_MONOSPACE_PROPORTION = 9;
  * PANOSE byte 2 (bWeight) → approximate CSS font-weight mapping.
  *
  * PANOSE weight values range from 1 (very light) to 11 (extra black).
- * This maps them to standard CSS font-weight values.
+ * This maps them to standard CSS font-weight values: Very Light, Light, Thin, Book / Light,
+ * Medium / Regular, Demi / Medium, Semi-Bold, Bold, Heavy / Extra-Bold, Black and Extra Black / Nord.
  */
 export const PANOSE_WEIGHT_MAP: Record<number, number> = {
-	1: 100, // Very Light
-	2: 100, // Light
-	3: 200, // Thin
-	4: 300, // Book / Light
-	5: 400, // Medium / Regular
-	6: 500, // Demi / Medium
-	7: 600, // Semi-Bold
-	8: 700, // Bold
-	9: 800, // Heavy / Extra-Bold
-	10: 900, // Black
-	11: 900, // Extra Black / Nord
+	1: 100,
+	2: 100,
+	3: 200,
+	4: 300,
+	5: 400,
+	6: 500,
+	7: 600,
+	8: 700,
+	9: 800,
+	10: 900,
+	11: 900,
 };
 
 export function parsePanoseString(panoseStr: string | undefined | null): number[] | undefined {

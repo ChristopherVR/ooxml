@@ -1,9 +1,36 @@
-/** Ordered Office font substitutes. Extracted from the PowerPoint renderer. */
+/**
+ * Ordered Office font substitutes. Extracted from the PowerPoint renderer. In this order: the
+ * Microsoft Office default fonts, the classic Windows fonts with their cross-platform equivalents,
+ * CJK fonts, complex script fonts, and decorative and display faces. The reasons stand here and not
+ * beside the entries, where they would be shipped with the table.
+ *
+ * - Aptos: the family became the Office default and its metrics were drawn to sit close to Calibri,
+ *   so falling back through Calibri keeps authored line counts; the generic sans-serif chain is wider
+ *   and re-wraps one-line titles.
+ * - Segoe UI: Selawik is Microsoft's own metric-compatible open substitute
+ *   (github.com/microsoft/Selawik); it is not on Google Fonts, so the webfont loader
+ *   (google-webfonts.ts) cannot fetch it automatically, but listing it first still wins for a reader
+ *   who has it installed or a deployment that self-hosts it.
+ * - Classic Windows fonts: Arimo/Tinos/Cousine are Google's metric-compatible clones of Arial/Times
+ *   New Roman/Courier New (the same project that produced Carlito/Caladea) and, unlike Liberation
+ *   Sans/Serif/Mono, are served by Google Fonts, so listing them is what lets the webfont loader
+ *   actually fetch a matching face when the reader's system has neither the original nor the
+ *   Liberation family.
+ * - Georgia: Gelasio is Google's metric-compatible clone (built the same way as Carlito/Caladea from
+ *   Georgia's own hmtx table); Liberation Serif is not metrically close to Georgia and stays only as
+ *   a further fallback.
+ * - Source Han Sans (Adobe/Google) ships the same glyphs as Noto Sans CJK; the zh-CN name 思源黑体 is
+ *   how decks authored in Chinese reference it.
+ * - Bebas Neue: decks often reference the FULL style name of condensed display faces ("Bebas Neue
+ *   Regular"); the suffix-stripped base resolves here. The fallbacks must stay condensed, or short
+ *   numeric labels sized to the narrow face overflow their text boxes and wrap (issue #132, "77%").
+ * - Source Sans Pro ExtraLight: Office stores named Source Sans weights as separate family names (e.g.
+ *   a theme authored with it as its own face), while Google Fonts and most local installs expose the
+ *   base family with a weight axis instead. The authored face stays first for a browser that does
+ *   have it installed under that exact name, then the metrically compatible base family before
+ *   generic sans-serif.
+ */
 export const FONT_SUBSTITUTION_MAP: Record<string, readonly string[]> = {
-	// Microsoft Office default fonts. The Aptos family became the Office
-	// default and its metrics were drawn to sit close to Calibri, so falling
-	// back through Calibri keeps authored line counts; the generic sans-serif
-	// chain is wider and re-wraps one-line titles.
 	Aptos: ['Calibri', 'Carlito', 'Liberation Sans', 'Arial', 'sans-serif'],
 	'Aptos Display': ['Calibri Light', 'Calibri', 'Carlito', 'Arial', 'sans-serif'],
 	'Aptos Narrow': ['Calibri', 'Liberation Sans Narrow', 'Arial', 'sans-serif'],
@@ -14,11 +41,6 @@ export const FONT_SUBSTITUTION_MAP: Record<string, readonly string[]> = {
 	Cambria: ['Caladea', 'Liberation Serif', 'Times New Roman', 'serif'],
 	'Cambria Math': ['STIX Two Math', 'Latin Modern Math', 'Times New Roman', 'serif'],
 	Consolas: ['Liberation Mono', 'Courier New', 'monospace'],
-	// Selawik is Microsoft's own metric-compatible open substitute for Segoe
-	// UI (github.com/microsoft/Selawik); it is not on Google Fonts, so the
-	// webfont loader (google-webfonts.ts) cannot fetch it automatically, but
-	// listing it first still wins for a reader who has it installed or a
-	// deployment that self-hosts it.
 	'Segoe UI': ['Selawik', 'Liberation Sans', 'Arimo', 'Helvetica Neue', 'Arial', 'sans-serif'],
 	'Segoe UI Light': [
 		'Selawik Light',
@@ -36,13 +58,6 @@ export const FONT_SUBSTITUTION_MAP: Record<string, readonly string[]> = {
 		'Arial',
 		'sans-serif',
 	],
-
-	// Classic Windows fonts → cross-platform equivalents. Arimo/Tinos/Cousine
-	// are Google's metric-compatible clones of Arial/Times New Roman/Courier
-	// New (the same project that produced Carlito/Caladea) and, unlike
-	// Liberation Sans/Serif/Mono, are served by Google Fonts, so listing them
-	// is what lets the webfont loader actually fetch a matching face when the
-	// reader's system has neither the original nor the Liberation family.
 	'Times New Roman': ['Liberation Serif', 'Tinos', 'Times', 'serif'],
 	Arial: ['Liberation Sans', 'Arimo', 'Helvetica', 'sans-serif'],
 	'Arial Black': ['Liberation Sans', 'Arimo', 'Helvetica', 'sans-serif'],
@@ -51,9 +66,6 @@ export const FONT_SUBSTITUTION_MAP: Record<string, readonly string[]> = {
 	'Helvetica Neue': ['Liberation Sans', 'Arimo', 'Arial', 'sans-serif'],
 	'Courier New': ['Liberation Mono', 'Cousine', 'Courier', 'monospace'],
 	Verdana: ['DejaVu Sans', 'Bitstream Vera Sans', 'sans-serif'],
-	// Gelasio is Google's metric-compatible clone of Georgia (built the same
-	// way as Carlito/Caladea from Georgia's own hmtx table); Liberation Serif
-	// is not metrically close to Georgia and stays only as a further fallback.
 	Georgia: ['Gelasio', 'Liberation Serif', 'Times New Roman', 'serif'],
 	Tahoma: ['DejaVu Sans', 'Liberation Sans', 'sans-serif'],
 	Trebuchet: ['Liberation Sans', 'sans-serif'],
@@ -65,8 +77,6 @@ export const FONT_SUBSTITUTION_MAP: Record<string, readonly string[]> = {
 	Palatino: ['Palatino Linotype', 'Book Antiqua', 'serif'],
 	'Palatino Linotype': ['Palatino', 'Book Antiqua', 'serif'],
 	'Book Antiqua': ['Palatino Linotype', 'Palatino', 'serif'],
-
-	// CJK fonts
 	'MS PGothic': ['Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', 'sans-serif'],
 	'MS PMincho': ['Noto Serif CJK JP', 'Hiragino Mincho ProN', 'Yu Mincho', 'serif'],
 	'MS Gothic': ['Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', 'sans-serif'],
@@ -89,8 +99,6 @@ export const FONT_SUBSTITUTION_MAP: Record<string, readonly string[]> = {
 	Gulim: ['Noto Sans CJK KR', 'AppleGothic', 'sans-serif'],
 	Malgun: ['Noto Sans CJK KR', 'Apple SD Gothic Neo', 'sans-serif'],
 	'Malgun Gothic': ['Noto Sans CJK KR', 'Apple SD Gothic Neo', 'sans-serif'],
-	// Source Han Sans (Adobe/Google) ships the same glyphs as Noto Sans CJK;
-	// the zh-CN name 思源黑体 is how decks authored in Chinese reference it.
 	'思源黑体 CN': [
 		'Source Han Sans CN',
 		'Noto Sans CJK SC',
@@ -113,8 +121,6 @@ export const FONT_SUBSTITUTION_MAP: Record<string, readonly string[]> = {
 		'sans-serif',
 	],
 	微软雅黑: ['Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'sans-serif'],
-
-	// Complex script fonts
 	'Arabic Typesetting': ['Noto Naskh Arabic', 'serif'],
 	'Simplified Arabic': ['Noto Sans Arabic', 'sans-serif'],
 	'Traditional Arabic': ['Noto Naskh Arabic', 'serif'],
@@ -132,19 +138,7 @@ export const FONT_SUBSTITUTION_MAP: Record<string, readonly string[]> = {
 	DokChampa: ['Noto Sans Lao', 'sans-serif'],
 	Nyala: ['Noto Sans Ethiopic', 'sans-serif'],
 	MoolBoran: ['Noto Sans Khmer', 'sans-serif'],
-
-	// Decorative / Display
-	// Condensed display faces: decks often reference the FULL style name
-	// ("Bebas Neue Regular"); the suffix-stripped base resolves here. The
-	// fallbacks must stay condensed, or short numeric labels sized to the
-	// narrow face overflow their text boxes and wrap (issue #132, "77%").
 	'Bebas Neue': ['Oswald', 'Arial Narrow', 'Impact', 'sans-serif'],
-	// Office stores named Source Sans weights as separate family names (e.g. a
-	// theme authored with "Source Sans Pro ExtraLight" as its own face), while
-	// Google Fonts and most local installs expose the base family with a
-	// weight axis instead. Keep the authored face first for a browser that
-	// does have it installed under that exact name, then fall back to the
-	// metrically compatible base family before generic sans-serif.
 	'Source Sans Pro ExtraLight': [
 		'Source Sans Pro',
 		'Calibri Light',
