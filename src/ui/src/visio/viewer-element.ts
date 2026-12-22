@@ -690,7 +690,7 @@ export class VisioViewerElement extends BaseElement {
 					else await this.createBlankDrawing();
 				} finally {
 					// Unless a file opened meanwhile, or the host has stored the new drawing already.
-					if (this.#creating === creating) {
+					if (this.#creating === creating && !this.#disposed) {
 						if (this.#startedNew) this.#newSource = this.controller.sourceGeneration;
 						this.#creating = undefined;
 					}
