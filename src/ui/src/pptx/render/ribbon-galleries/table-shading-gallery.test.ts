@@ -125,7 +125,11 @@ describe('Table Design > Shading', () => {
 
 	it('leaves out the theme grid when the deck has no theme colours', () => {
 		const gallery = buildRibbonGallery('tableShading', { element: table() });
-		expect(gallery.sections.map((section) => section.id)).toStrictEqual(['standard']);
+		expect(gallery.sections.map((section) => section.id)).toStrictEqual([
+			'standard',
+			'gradient-light',
+			'gradient-dark',
+		]);
 	});
 
 	it('is disabled without a table', () => {
@@ -175,6 +179,55 @@ describe('Table Design > Shading', () => {
 			section.items.filter((item) => item.applied).map((item) => item.id),
 		);
 		expect(applied).toStrictEqual(['theme-accent2-darker-25']);
+	});
+
+	it('fills with a light or dark variation that keeps following the theme', () => {
+		const solid = {
+			...table(),
+			tableData: apply('theme-accent1', ctx()),
+		} as PptxElement;
+		const data = apply('gradient-light-angle:45', ctx({ element: solid }));
+		const light = style(data, 1, 1);
+		expect(light).toMatchObject({
+			fillMode: 'gradient',
+			gradientFillType: 'linear',
+			gradientFillAngle: 45,
+			gradientFillStops: [
+				{ color: '#4472c4', position: 0, colorRef: { scheme: 'accent1' } },
+				{ position: 50, colorRef: { scheme: 'accent1', lumMod: 0.5, lumOff: 0.5 } },
+				{ position: 100, colorRef: { scheme: 'accent1', lumMod: 0.2, lumOff: 0.8 } },
+			],
+		});
+		expect(light.gradientFillCss).toMatch(/^linear-gradient/u);
+		expect(light.backgroundColor).toBeUndefined();
+
+		// A second pick starts from the same colour, and the tile in use is marked.
+		const element = { ...table(), tableData: data } as PptxElement;
+		const applied = buildRibbonGallery('tableShading', ctx({ element }))
+			.sections.flatMap((section) => section.items)
+			.filter((item) => item.applied);
+		expect(applied.map((item) => item.id)).toStrictEqual(['gradient-light-angle:45']);
+		const dark = style(apply('gradient-dark-focus:top-left', ctx({ element })), 0, 0);
+		expect(dark).toMatchObject({
+			gradientFillType: 'radial',
+			gradientFillPathType: 'circle',
+			gradientFillFillToRect: { l: 0, t: 0, r: 1, b: 1 },
+		});
+		expect(dark.gradientFillStops?.map((stop) => stop.colorRef?.lumMod)).toStrictEqual([
+			undefined,
+			0.75,
+			0.5,
+		]);
+		expect(dark.gradientFillAngle).toBeUndefined();
+	});
+
+	it('varies a colour outside the theme without a theme reference', () => {
+		const element = { ...table(), tableData: apply('standard-red', ctx()) } as PptxElement;
+		const [first, middle] =
+			style(apply('gradient-dark-angle:90', ctx({ element })), 0, 0).gradientFillStops ?? [];
+		expect(first).toStrictEqual({ color: '#ff0000', position: 0 });
+		expect(middle?.color).toMatch(/^#[0-9a-f]{6}$/iu);
+		expect(middle?.color).not.toBe('#ff0000');
 	});
 
 	it('No Fill writes an explicit none and drops the old fill', () => {

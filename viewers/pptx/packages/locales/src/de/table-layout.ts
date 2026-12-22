@@ -45,6 +45,8 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableDesign.borders': 'Rahmenlinien',
 	'pptx.gallery.tableDesign.shading': 'Schattierung',
 	'pptx.gallery.tableDesign.shading.noFill': 'Keine Füllung',
+	'pptx.gallery.tableDesign.shading.lightVariations': 'Helle Variationen',
+	'pptx.gallery.tableDesign.shading.darkVariations': 'Dunkle Variationen',
 	'pptx.ribbon.groupDrawBorders': 'Rahmenlinien zeichnen',
 	'pptx.gallery.tableDesign.penStyle': 'Stiftart',
 	'pptx.gallery.tableDesign.penWeight': 'Stiftstärke',

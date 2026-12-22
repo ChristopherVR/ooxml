@@ -34,6 +34,7 @@ import { getSubstituteFontFamily } from 'ooxml-core/pptx';
 import { screenBorder } from './device-pixel-stroke';
 import { getPatternSvg, normalizeHexColor } from './fill-style';
 import { fontWeightAttribute, resolveFontItalic, resolveFontWeight } from './font-weight-names';
+import { tableCellGradientCss } from './table-cell-gradient';
 import { cellPaddingCss } from './table-cell-padding';
 import type { CellBorderPosition } from './table-style-borders';
 import { resolveCellBorderCss, resolveStyleDiagonalBorders } from './table-style-borders';
@@ -503,10 +504,11 @@ export function cellStyleToCss(style?: PptxTableCellStyle): TableCellCss {
 	// to whatever the cell has as a plain background colour, same as an
 	// unresolved picture element shows no image until its path resolves.
 	const imageFill = cellImageFillCss(style);
+	const gradientCss = style.gradientFillCss ?? tableCellGradientCss(style);
 	if (imageFill) {
 		Object.assign(css, imageFill);
-	} else if (style.gradientFillCss) {
-		css.background = style.gradientFillCss;
+	} else if (gradientCss) {
+		css.background = gradientCss;
 	} else if (style.fillMode === 'pattern') {
 		// Render the real SVG pattern tile when the preset is known;
 		// fall back to the background colour for unrecognised presets.

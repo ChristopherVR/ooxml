@@ -1,10 +1,11 @@
-import { themeColorRefToSolidFill } from '../../color/theme-color-ref';
+import { themeColorRefToSolidFill, themeColorRefToXml } from '../../color/theme-color-ref';
 import type { PptxTableCellParagraph, PptxTableCellStyle, XmlObject } from '../../types';
 import {
 	buildSrgbColorChoice,
 	colorsEqual,
 	serializeColorChoiceWithRef,
 } from '../../utils/color-xml-preservation';
+import { refWithStopOpacity } from '../builders/gradient-stop-opacity-xml';
 import { ensureXmlChildOrCreate, ensureXmlChildren } from '../../utils/xml-access';
 
 /**
@@ -32,6 +33,12 @@ export function writeCellFill(
 		const stops = style.gradientFillStops.map((stop) => {
 			const posRaw = typeof stop.position === 'number' ? stop.position : 0;
 			const position = Math.round(Math.max(0, Math.min(1, posRaw / 100)) * 100000);
+			if (stop.colorRef) {
+				return {
+					'@_pos': String(position),
+					'a:schemeClr': themeColorRefToXml(refWithStopOpacity(stop.colorRef, stop.opacity)),
+				};
+			}
 			const stopXml: XmlObject = {
 				'@_pos': String(position),
 				'a:srgbClr': {

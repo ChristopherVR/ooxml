@@ -3,8 +3,7 @@ import { PATTERN_OPTIONS } from 'ooxml-ui/pptx';
  * table-properties-helpers.ts: pure helpers for the table properties inspector.
  *
  * The small immutable transforms behind the Angular port of the React
- * `TablePropertiesPanel` / `TableCellAdvancedFill`: building a CSS gradient
- * string from structured stops so the renderer shows edited gradients live.
+ * `TablePropertiesPanel` / `TableCellAdvancedFill`.
  * Table quick-style preset application (`applyTableStylePreset`) and
  * column-width redistribution / "distribute evenly" one-liners live in
  * `pptx-viewer-shared`'s `render/table-style-presets.ts` and
@@ -13,33 +12,8 @@ import { PATTERN_OPTIONS } from 'ooxml-ui/pptx';
  *
  * No Angular imports, so they are unit-testable with plain vitest.
  */
-/* oxlint-disable eslint/one-var -- independent, unrelated locals across these
-   helpers; merging them into one statement would hurt readability. */
-import { ooxmlGradientAngleToCssDegrees } from 'pptx-viewer-core';
-
 /** Default row height (px) used when a row has no explicit height. */
 export const DEFAULT_TABLE_ROW_HEIGHT = 32;
-
-/**
- * Build a CSS gradient string from structured cell-style gradient fields, so
- * the renderer (which reads `gradientFillCss`) shows an edited gradient live.
- *
- * `angle` is `PptxTableCellStyle.gradientFillAngle`, stored in the OOXML
- * `a:lin/@ang` convention (clockwise from +x) so it round-trips to the file
- * unchanged; CSS measures clockwise from "to top", a quarter turn away.
- */
-export function buildGradientFillCss(
-	stops: Array<{ color: string; position: number }>,
-	type: 'linear' | 'radial',
-	angle: number,
-): string {
-	const ordered = [...stops].sort((a, b) => a.position - b.position);
-	const parts = ordered.map((s) => `${s.color} ${Math.round(s.position)}%`).join(', ');
-	if (type === 'radial') {
-		return `radial-gradient(circle, ${parts})`;
-	}
-	return `linear-gradient(${Math.round(ooxmlGradientAngleToCssDegrees(angle))}deg, ${parts})`;
-}
 
 // ── Pattern fill presets ─────────────────────────────────────────────────────
 

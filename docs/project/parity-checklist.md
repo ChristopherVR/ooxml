@@ -4859,8 +4859,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       a Recent Colors row (the viewer's MRU list, which a More Fill Colors or Eyedropper pick
       joins) share one colour picker with Pen Color in all five bindings
       (`ribbon-galleries/gallery-colour-sections.ts`, `src/ui/src/ribbon/gallery-footer-input.test.ts`).
-- [ ] **P3** Table Design > Shading lacks PowerPoint's Picture, Gradient, Texture and Table
-      Background entries (the Inspector keeps gradient, pattern and picture fills). Its Eyedropper
+- [ ] **P3** Table Design > Shading lacks PowerPoint's Picture, Texture and Table Background
+      entries (a picture fill a file has is kept). Gradient has light and dark variations of the
+      cell's colour in PowerPoint's directions, saved with their theme colours
+      (`ribbon-galleries/table-shading-gradients.ts`, `table-cell-gradient.ts`); how light and dark
+      they are is not measured, and More Gradients is the Inspector's gradient fill. Its Eyedropper
       needs the browser's EyeDropper API (Chromium) and is left out elsewhere; the pointer-sampling
       fallback of View > Eyedropper is not offered there, and PowerPoint's More Colors dialog
       (Standard and Custom tabs, transparency) is the browser's colour dialog.

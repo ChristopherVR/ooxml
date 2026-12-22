@@ -44,6 +44,8 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableDesign.borders': '边框',
 	'pptx.gallery.tableDesign.shading': '底纹',
 	'pptx.gallery.tableDesign.shading.noFill': '无填充',
+	'pptx.gallery.tableDesign.shading.lightVariations': '浅色变体',
+	'pptx.gallery.tableDesign.shading.darkVariations': '深色变体',
 	'pptx.ribbon.groupDrawBorders': '绘制边框',
 	'pptx.gallery.tableDesign.penStyle': '笔样式',
 	'pptx.gallery.tableDesign.penWeight': '笔画粗细',

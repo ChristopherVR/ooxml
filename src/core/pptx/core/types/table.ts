@@ -158,6 +158,8 @@ export interface PptxTableCellStyle {
 				color: string;
 				position: number;
 				opacity?: number | undefined;
+				/** The theme colour the stop is written as; it wins over `color`. */
+				colorRef?: PptxThemeColorRef | undefined;
 		  }>
 		| undefined;
 	/** Gradient angle in degrees. */

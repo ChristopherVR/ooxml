@@ -44,6 +44,8 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableDesign.borders': 'Bordes',
 	'pptx.gallery.tableDesign.shading': 'Sombreado',
 	'pptx.gallery.tableDesign.shading.noFill': 'Sin relleno',
+	'pptx.gallery.tableDesign.shading.lightVariations': 'Variaciones claras',
+	'pptx.gallery.tableDesign.shading.darkVariations': 'Variaciones oscuras',
 	'pptx.ribbon.groupDrawBorders': 'Dibujar bordes',
 	'pptx.gallery.tableDesign.penStyle': 'Estilo de pluma',
 	'pptx.gallery.tableDesign.penWeight': 'Grosor de pluma',

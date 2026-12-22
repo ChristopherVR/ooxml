@@ -9,6 +9,7 @@
 		schemaLabel,
 		TABLE_CELL_SECTIONS,
 		tableCellFillColorCommitPatch,
+		tableCellGradientPatch,
 		tableCellTextColorCommitPatch,
 		withCellStyle,
 	} from 'ooxml-ui/pptx';
@@ -39,7 +40,7 @@
 	const style = $derived(cell?.style ?? {});
 
 	function patchStyle(next: Partial<PptxTableCellStyle>): void {
-		onpatch({ rows: table.rows.map((row, ri) => ri === rowIndex ? { ...row, cells: row.cells.map((item, ci) => ci === columnIndex ? withCellStyle(item, next) : item) } : row) });
+		onpatch({ rows: table.rows.map((row, ri) => ri === rowIndex ? { ...row, cells: row.cells.map((item, ci) => ci === columnIndex ? withCellStyle(item, tableCellGradientPatch(item.style ?? {}, next)) : item) } : row) });
 	}
 	function patchColor(next: Partial<PptxTableCellStyle>, color: string): void {
 		patchStyle(next);

@@ -43,6 +43,8 @@ export const translations = {
 	'pptx.gallery.tableDesign.borders': '罫線',
 	'pptx.gallery.tableDesign.shading': '塗りつぶし',
 	'pptx.gallery.tableDesign.shading.noFill': '塗りつぶしなし',
+	'pptx.gallery.tableDesign.shading.lightVariations': '淡色のバリエーション',
+	'pptx.gallery.tableDesign.shading.darkVariations': '濃色のバリエーション',
 	'pptx.ribbon.groupDrawBorders': '罫線の作成',
 	'pptx.gallery.tableDesign.penStyle': 'ペンのスタイル',
 	'pptx.gallery.tableDesign.penWeight': 'ペンの太さ',

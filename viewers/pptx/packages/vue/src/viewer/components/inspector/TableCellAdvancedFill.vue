@@ -4,6 +4,7 @@ import {
 	GRADIENT_TYPE_OPTIONS,
 	inspectorNumber,
 	PATTERN_PRESET_OPTIONS,
+	tableCellGradientPatch,
 } from 'ooxml-ui/pptx';
 import type { PptxTableCellStyle } from 'pptx-viewer-core';
 import { computed } from 'vue';
@@ -36,10 +37,14 @@ const gradientType = computed(() => props.cellStyle.gradientFillType ?? 'linear'
 const gradientAngle = computed(() => inspectorNumber(props.cellStyle.gradientFillAngle, 90));
 const gradientStops = computed(() => props.cellStyle.gradientFillStops ?? []);
 
+function update(patch: Partial<PptxTableCellStyle>): void {
+	emit('update', tableCellGradientPatch(props.cellStyle, patch));
+}
+
 function onFillModeChange(event: Event): void {
 	const next = (event.target as HTMLSelectElement).value as PptxTableCellStyle['fillMode'];
 	if (next === 'gradient') {
-		emit('update', {
+		update({
 			fillMode: 'gradient',
 			gradientFillType: props.cellStyle.gradientFillType ?? 'linear',
 			gradientFillAngle: props.cellStyle.gradientFillAngle ?? 90,
@@ -49,24 +54,24 @@ function onFillModeChange(event: Event): void {
 			],
 		});
 	} else if (next === 'pattern') {
-		emit('update', {
+		update({
 			fillMode: 'pattern',
 			patternFillPreset: props.cellStyle.patternFillPreset ?? 'ltDnDiag',
 			patternFillForeground: props.cellStyle.patternFillForeground ?? '#000000',
 			patternFillBackground: props.cellStyle.patternFillBackground ?? '#FFFFFF',
 		});
 	} else {
-		emit('update', { fillMode: next });
+		update({ fillMode: next });
 	}
 }
 
 function updateStop(index: number, patch: Partial<{ color: string; position: number }>): void {
 	const next = gradientStops.value.map((s, i) => (i === index ? { ...s, ...patch } : s));
-	emit('update', { gradientFillStops: next });
+	update({ gradientFillStops: next });
 }
 
 function addStop(): void {
-	emit('update', {
+	update({
 		gradientFillStops: [...gradientStops.value, { color: '#888888', position: 50 }],
 	});
 }
@@ -100,7 +105,7 @@ function addStop(): void {
 						:disabled="!canEdit"
 						:value="gradientType"
 						@change="
-							emit('update', {
+							update({
 								gradientFillType: ($event.target as HTMLSelectElement).value as 'linear' | 'radial',
 							})
 						"
@@ -120,7 +125,7 @@ function addStop(): void {
 						max="360"
 						:value="gradientAngle"
 						@input="
-							emit('update', {
+							update({
 								gradientFillAngle: Number(($event.target as HTMLInputElement).value),
 							})
 						"
@@ -168,9 +173,7 @@ function addStop(): void {
 					class="w-full rounded border border-border bg-muted px-2 py-1 text-[11px] max-md:min-h-[44px]"
 					:disabled="!canEdit"
 					:value="cellStyle.patternFillPreset ?? 'ltDnDiag'"
-					@change="
-						emit('update', { patternFillPreset: ($event.target as HTMLSelectElement).value })
-					"
+					@change="update({ patternFillPreset: ($event.target as HTMLSelectElement).value })"
 				>
 					<option v-for="p in PATTERN_PRESET_OPTIONS" :key="p.value" :value="p.value">
 						{{ t(p.labelKey) }}
@@ -187,9 +190,7 @@ function addStop(): void {
 						class="h-7 w-full cursor-pointer rounded border border-border bg-transparent"
 						:disabled="!canEdit"
 						:value="cellStyle.patternFillForeground ?? '#000000'"
-						@input="
-							emit('update', { patternFillForeground: ($event.target as HTMLInputElement).value })
-						"
+						@input="update({ patternFillForeground: ($event.target as HTMLInputElement).value })"
 						@change="recentColors?.push(($event.target as HTMLInputElement).value)"
 					/>
 				</label>
@@ -202,9 +203,7 @@ function addStop(): void {
 						class="h-7 w-full cursor-pointer rounded border border-border bg-transparent"
 						:disabled="!canEdit"
 						:value="cellStyle.patternFillBackground ?? '#FFFFFF'"
-						@input="
-							emit('update', { patternFillBackground: ($event.target as HTMLInputElement).value })
-						"
+						@input="update({ patternFillBackground: ($event.target as HTMLInputElement).value })"
 						@change="recentColors?.push(($event.target as HTMLInputElement).value)"
 					/>
 				</label>

@@ -9,8 +9,8 @@
  * `a:schemeClr` with its `lumMod`/`lumOff` and follows a theme change, as PowerPoint's does. A
  * standard, recent or custom colour is a plain sRGB fill; More Fill Colors and Eyedropper add
  * theirs to Recent Colors. No Fill writes an explicit `a:noFill`, so the cell no longer shows
- * the table style's fill. PowerPoint's Picture, Gradient, Texture and Table Background entries are
- * not offered here; the Inspector keeps the gradient, pattern and picture fills.
+ * the table style's fill. The gradient variations are in `table-shading-gradients.ts`. PowerPoint's
+ * Picture, Texture and Table Background entries are not offered here.
  *
  * @module render/ribbon-galleries/table-shading-gallery
  */
@@ -24,6 +24,7 @@ import {
 import type { RibbonGalleryModule } from './gallery-module';
 import type { RibbonGalleryContext } from './gallery-types';
 import { styleCells } from './table-layout-ops';
+import { shadingGradientFill, shadingGradientSections } from './table-shading-gradients';
 
 const NO_FILL = 'noFill';
 
@@ -93,7 +94,7 @@ export const TABLE_SHADING_GALLERY: RibbonGalleryModule = {
 			labelKey: 'pptx.gallery.tableDesign.shading',
 			label: 'Shading',
 			disabled: ctx.element?.type !== 'table',
-			sections: colourGallerySections(ctx, current),
+			sections: [...colourGallerySections(ctx, current), ...shadingGradientSections(style, ctx)],
 			footer: [
 				{ id: NO_FILL, labelKey: 'pptx.gallery.tableDesign.shading.noFill', label: 'No Fill' },
 				...colourGalleryFooter(
@@ -112,6 +113,10 @@ export const TABLE_SHADING_GALLERY: RibbonGalleryModule = {
 		const cells = ctx.selectedTableCells ?? [];
 		if (itemId === NO_FILL) {
 			return fillCells(element, cells, { fillMode: 'none' });
+		}
+		const gradient = shadingGradientFill(itemId, currentStyle(ctx), ctx);
+		if (gradient) {
+			return fillCells(element, cells, gradient);
 		}
 		const pick = resolveColourGalleryPick(itemId, ctx, action);
 		if (!pick) {

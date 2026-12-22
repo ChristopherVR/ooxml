@@ -243,6 +243,22 @@ describe('writeCellFill', () => {
 			expect(tcPr['a:gradFill']).toBeDefined();
 		});
 
+		it('writes a gradient stop with a theme reference as that theme colour', () => {
+			const tcPr: XmlObject = {};
+			writeCellFill(tcPr, {
+				fillMode: 'gradient',
+				gradientFillStops: [
+					{ color: '#4472c4', position: 0, colorRef: { scheme: 'accent1' } },
+					{ color: '#ff0000', position: 100 },
+				],
+			});
+			const stops = ((tcPr['a:gradFill'] as XmlObject)['a:gsLst'] as XmlObject)['a:gs'];
+			expect(stops).toMatchObject([
+				{ '@_pos': '0', 'a:schemeClr': { '@_val': 'accent1' } },
+				{ '@_pos': '100000', 'a:srgbClr': { '@_val': 'ff0000' } },
+			]);
+		});
+
 		it('removes a:blipFill when writing a pattern fill', () => {
 			const tcPr = tcPrWithBlipFill();
 			writeCellFill(tcPr, { fillMode: 'pattern', patternFillPreset: 'ltDnDiag' });

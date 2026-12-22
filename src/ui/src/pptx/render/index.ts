@@ -609,6 +609,7 @@ export * from './table-style-presets';
 // Advanced (gradient/pattern) cell-fill inspector option lists + shared class
 // tokens (`FILL_MODE_OPTIONS` / `GRADIENT_TYPE_OPTIONS` / `PATTERN_OPTIONS`).
 export * from './table-advanced-fill';
+export * from './table-cell-gradient';
 // Table drag-resize geometry: column-boundary positions, two-column width
 // redistribution (clamped + renormalised), and row-height clamping. Each binding
 // keeps its own drag overlay component.

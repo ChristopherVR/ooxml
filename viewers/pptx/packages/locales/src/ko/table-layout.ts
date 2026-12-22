@@ -43,6 +43,8 @@ export const translations = {
 	'pptx.gallery.tableDesign.borders': '테두리',
 	'pptx.gallery.tableDesign.shading': '음영',
 	'pptx.gallery.tableDesign.shading.noFill': '채우기 없음',
+	'pptx.gallery.tableDesign.shading.lightVariations': '밝은 변형',
+	'pptx.gallery.tableDesign.shading.darkVariations': '어두운 변형',
 	'pptx.ribbon.groupDrawBorders': '테두리 그리기',
 	'pptx.gallery.tableDesign.penStyle': '펜 스타일',
 	'pptx.gallery.tableDesign.penWeight': '펜 두께',

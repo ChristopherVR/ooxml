@@ -1,4 +1,4 @@
-import { inspectorNumber } from 'ooxml-ui/pptx';
+import { inspectorNumber, tableCellGradientPatch } from 'ooxml-ui/pptx';
 import type { PptxTableCellStyle } from 'pptx-viewer-core';
 import React from 'react';
 
@@ -31,9 +31,11 @@ export interface TableCellAdvancedFillProps {
 export function TableCellAdvancedFill({
 	cellStyle,
 	canEdit,
-	onUpdateCellStyle,
+	onUpdateCellStyle: commit,
 }: TableCellAdvancedFillProps): React.ReactElement {
 	const { t } = useTranslation();
+	const onUpdateCellStyle = (patch: Partial<PptxTableCellStyle>): void =>
+		commit(tableCellGradientPatch(cellStyle, patch));
 	const fillMode = cellStyle.fillMode ?? 'solid';
 
 	const handleFillModeChange = (mode: string): void => {

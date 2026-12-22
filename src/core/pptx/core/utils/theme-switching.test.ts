@@ -206,6 +206,42 @@ describe('reResolveSlideColors', () => {
 		expect(resultEl.shapeStyle?.fillGradientStops?.[1]?.color).toBe('#EA6312');
 	});
 
+	it('remaps the gradient of a table cell and drops the CSS of the old colours', () => {
+		const table = {
+			id: 't1',
+			type: 'table',
+			x: 0,
+			y: 0,
+			width: 100,
+			height: 50,
+			tableData: {
+				columnWidths: [1],
+				rows: [
+					{
+						cells: [
+							{
+								text: '',
+								style: {
+									fillMode: 'gradient',
+									gradientFillCss: 'linear-gradient(#4472C4, #ffffff)',
+									gradientFillStops: [
+										{ color: '#4472C4', position: 0, colorRef: { scheme: 'accent1' } },
+										{ color: '#123456', position: 100 },
+									],
+								},
+							},
+						],
+					},
+				],
+			},
+		} as unknown as PptxElement;
+		const result = reResolveSlideColors([makeSlide([table])], makeOldColorMap(), ION_COLORS);
+		const next = at(result, 0).elements![0] as Extract<PptxElement, { type: 'table' }>;
+		const style = next.tableData?.rows[0]?.cells[0]?.style;
+		expect(style?.gradientFillStops?.map((stop) => stop.color)).toEqual(['#B01513', '#123456']);
+		expect(style?.gradientFillCss).toBeUndefined();
+	});
+
 	it('remaps shadow and glow colours', () => {
 		const el = makeShapeElement({
 			shapeStyle: {

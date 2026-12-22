@@ -22,17 +22,18 @@ import {
 	CUSTOM_ELEMENTS_SCHEMA,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { FILL_MODE_OPTIONS, GRADIENT_TYPE_OPTIONS, inspectorNumber } from 'ooxml-ui/pptx';
+import {
+	FILL_MODE_OPTIONS,
+	GRADIENT_TYPE_OPTIONS,
+	inspectorNumber,
+	tableCellGradientPatch,
+} from 'ooxml-ui/pptx';
 import type { PptxTableCellStyle } from 'pptx-viewer-core';
 
 import { isSelectControl } from './control-event-targets';
 import { RecentColorsService } from './recent-colors.service';
 import { fillPatternLabelKey } from './schema-token-labels';
-import {
-	buildGradientFillCss,
-	DEFAULT_PATTERN_FILL_PRESET,
-	patternPresetOptions,
-} from './table-properties-helpers';
+import { DEFAULT_PATTERN_FILL_PRESET, patternPresetOptions } from './table-properties-helpers';
 
 type GradientStop = { color: string; position: number };
 
@@ -288,13 +289,14 @@ export class TableCellAdvancedFillComponent {
 					];
 			const type = this.gradType();
 			const angle = this.cellStyle().gradientFillAngle ?? 90;
-			this.styleChange.emit({
-				fillMode: 'gradient',
-				gradientFillType: type,
-				gradientFillAngle: angle,
-				gradientFillStops: stops,
-				gradientFillCss: buildGradientFillCss(stops, type, angle),
-			});
+			this.styleChange.emit(
+				tableCellGradientPatch(this.cellStyle(), {
+					fillMode: 'gradient',
+					gradientFillType: type,
+					gradientFillAngle: angle,
+					gradientFillStops: stops,
+				}),
+			);
 		} else if (mode === 'pattern') {
 			this.styleChange.emit({
 				fillMode: 'pattern',
@@ -362,12 +364,13 @@ export class TableCellAdvancedFillComponent {
 	}
 
 	private emitGradient(stops: GradientStop[], type: 'linear' | 'radial', angle: number): void {
-		this.styleChange.emit({
-			gradientFillStops: stops,
-			gradientFillType: type,
-			gradientFillAngle: angle,
-			gradientFillCss: buildGradientFillCss(stops, type, angle),
-		});
+		this.styleChange.emit(
+			tableCellGradientPatch(this.cellStyle(), {
+				gradientFillStops: stops,
+				gradientFillType: type,
+				gradientFillAngle: angle,
+			}),
+		);
 	}
 }
 

@@ -44,6 +44,8 @@ export const tableLayoutTranslationsEn: Record<string, string> = {
 	'pptx.gallery.tableDesign.borders': 'Borders',
 	'pptx.gallery.tableDesign.shading': 'Shading',
 	'pptx.gallery.tableDesign.shading.noFill': 'No Fill',
+	'pptx.gallery.tableDesign.shading.lightVariations': 'Light Variations',
+	'pptx.gallery.tableDesign.shading.darkVariations': 'Dark Variations',
 	'pptx.ribbon.groupDrawBorders': 'Draw Borders',
 	'pptx.gallery.tableDesign.penStyle': 'Pen Style',
 	'pptx.gallery.tableDesign.penWeight': 'Pen Weight',

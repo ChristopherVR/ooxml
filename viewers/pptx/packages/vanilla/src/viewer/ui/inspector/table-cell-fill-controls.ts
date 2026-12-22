@@ -1,4 +1,9 @@
-import { FILL_PATTERN_LABEL_KEYS, inspectorNumber, schemaLabel } from 'ooxml-ui/pptx';
+import {
+	FILL_PATTERN_LABEL_KEYS,
+	inspectorNumber,
+	schemaLabel,
+	tableCellGradientPatch,
+} from 'ooxml-ui/pptx';
 import type { PptxTableCellStyle } from 'pptx-viewer-core';
 
 import type { Translator } from '../../i18n';
@@ -39,7 +44,7 @@ export function createTableCellFillControls(
 		if (state?.selectedTableCell) {
 			handlers.setTableCellStyles(
 				state.selectedTableCells.length > 0 ? state.selectedTableCells : [state.selectedTableCell],
-				patch,
+				tableCellGradientPatch(state.tableCellStyle ?? {}, patch),
 			);
 		}
 	};
@@ -103,15 +108,23 @@ export function createTableCellFillControls(
 	edgeWidth.max = '20';
 	edgeWidth.title = t('pptx.table.borderWidth');
 	el.appendChild(edgeWidth);
+	/** The two colours shown here are the ends; stops between them stay. */
+	const gradientStops = (): NonNullable<PptxTableCellStyle['gradientFillStops']> => {
+		const known = state?.tableCellStyle?.gradientFillStops ?? [];
+		const stops = known.length > 1 ? known : [{ position: 0 }, { position: 100 }];
+		return stops.map((stop, index) => ({
+			color: '',
+			...stop,
+			...(index === 0 && { color: gradientStart.value }),
+			...(index === stops.length - 1 && { color: gradientEnd.value }),
+		}));
+	};
 	const updateGradient = (): void =>
 		apply({
 			fillMode: 'gradient',
 			gradientFillType: gradientType.value as 'linear' | 'radial',
 			gradientFillAngle: Number(gradientAngle.value),
-			gradientFillStops: [
-				{ color: gradientStart.value, position: 0 },
-				{ color: gradientEnd.value, position: 100 },
-			],
+			gradientFillStops: gradientStops(),
 		});
 	fillMode.addEventListener('change', () =>
 		apply({ fillMode: fillMode.value as PptxTableCellStyle['fillMode'] }),

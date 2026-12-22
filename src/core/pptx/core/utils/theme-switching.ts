@@ -390,6 +390,14 @@ function remapCellStyleColors(
 	patched.borderRightColor = remapColor(patched.borderRightColor, remap);
 	patched.patternFillForeground = remapColor(patched.patternFillForeground, remap);
 	patched.patternFillBackground = remapColor(patched.patternFillBackground, remap);
+	patched.gradientFillStops = patched.gradientFillStops?.map((stop) => ({
+		...stop,
+		color: remapColorWithRef(stop.color, stop.colorRef, remap, newColorMap) ?? stop.color,
+	}));
+	if (patched.gradientFillStops?.length) {
+		// Made of the old colours; the renderer builds it from the stops.
+		patched.gradientFillCss = undefined;
+	}
 	return patched;
 }
 
