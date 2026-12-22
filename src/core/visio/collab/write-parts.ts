@@ -1,9 +1,10 @@
 // Writes the non-page parts: masters (one entry each), media (one entry per content hash and path,
 // the bytes stored once per hash) and every other part whole.
 import { masterContent, masterId, masterScope, mediaId } from './baseline';
+import { commentMerging } from './connector-repair';
 import { isValidationPart, writeIssueTargets } from './issue-targets';
 import { assignPositions } from './order';
-import { fingerprint, fromBase64, toBase64 } from './package';
+import { fingerprint, fromBase64, isCommentsPart, toBase64 } from './package';
 import { type MasterEntry, masterEntry, mediaEntry } from './schema';
 import type { DrawingSnapshot } from './snapshot';
 import { type WriteContext, syncConnects, syncEntry, syncShapes } from './write-shapes';
@@ -73,6 +74,10 @@ export function syncParts(ctx: WriteContext, snapshot: DrawingSnapshot): number 
 		const part = toBase64(data);
 		ctx.write(shared.parts, path, part);
 		if (isValidationPart(path)) writeIssueTargets(shared, keys, data, part);
+		if (isCommentsPart(path)) {
+			commentMerging()?.writeComments(shared, keys, keys.comments, data, part);
+			keys.comments = data;
+		}
 		keys.partPrints.set(path, print);
 	}
 	let removed = 0;

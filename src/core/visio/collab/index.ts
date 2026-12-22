@@ -27,6 +27,7 @@ export {
 	BLOBS,
 	BODIES,
 	CELLS,
+	COMMENTS,
 	CONNECTS,
 	DEAD,
 	MASTERS,

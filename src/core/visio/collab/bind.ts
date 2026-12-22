@@ -9,9 +9,10 @@
 import type * as Y from 'yjs';
 import type { CollabSession } from '../../collab/session';
 import { composeDrawing } from './compose';
-import { connectorRepair, loadConnectorRepair } from './connector-repair';
+import { commentMerging, connectorRepair, loadConnectorRepair } from './connector-repair';
 import { applyFixups } from './fixups';
 import { DrawingKeys } from './keys';
+import { fingerprint, isCommentsPart } from './package';
 import { type ResolvedPage, readSharedDrawing } from './read';
 import {
 	SchemaVersionError,
@@ -136,15 +137,29 @@ export function bindDrawingSession(
 	let arriving: readonly ResolvedPage[] | undefined;
 	const report = (error: unknown): void => options.onError?.(error);
 
+	/** Fetches what merges comments. Without it (offline) their part is shared whole. */
+	const fetchComments = async (): Promise<void> => {
+		if (!commentMerging()) await loadConnectorRepair().catch(() => undefined);
+	};
 	const publish = async (): Promise<void> => {
 		const bytes = editor.exportBytes();
 		if (!bytes) return;
 		keys.seeding = keys.known.size === 0 && isSharedDrawingEmpty(shared);
 		const snapshot = await snapshotDrawing(bytes, keys);
 		if (disposed) return;
+		const commented = [...snapshot.parts].find(
+			([path, data]) => isCommentsPart(path) && keys.partPrints.get(path) !== fingerprint(data),
+		)?.[0];
+		// Seeding does not wait: the entries are made before the first change of a comment.
+		if (commented !== undefined && !keys.seeding) await fetchComments();
+		if (disposed) return;
 		// Only a drawing that fills an empty room is a seed; anything later is an undoable edit.
 		const seed = isSharedDrawingEmpty(shared);
-		doc.transact(() => memory.restore(snapshot, keys), VISIO_SYNC_ORIGIN);
+		doc.transact(() => {
+			if (commented !== undefined)
+				commentMerging()?.prepareComments(shared, commented, () => readSharedDrawing(shared));
+			memory.restore(snapshot, keys);
+		}, VISIO_SYNC_ORIGIN);
 		doc.transact(
 			() => writeSharedDrawing(shared, snapshot, keys),
 			seed ? VISIO_SYNC_ORIGIN : VISIO_EDIT_ORIGIN,
@@ -184,6 +199,8 @@ export function bindDrawingSession(
 			}, VISIO_FIXUP_ORIGIN);
 			fetchRepair();
 		}
+		if (shared.comments.size) await fetchComments();
+		if (disposed) return;
 		const resolved = readSharedDrawing(shared);
 		if (!resolved) return;
 		// Persist renumbered ids (what every peer computes alike); the drawing itself is unchanged.

@@ -14,6 +14,8 @@ export class DrawingKeys {
 	known = new Map<string, string>();
 	/** Fingerprints of the parts this peer last wrote or applied. */
 	readonly partPrints = new Map<string, string>();
+	/** The comments part this peer last wrote or applied (see comments.ts). */
+	comments: Uint8Array | undefined;
 	/** The part path of each page key in the local package. */
 	readonly pagePaths = new Map<string, string>();
 	/** The part path of each master key in the local package. */

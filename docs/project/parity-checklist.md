@@ -5094,10 +5094,12 @@ installed Visio 16 build is used to check that saved files open without repair.
       removes the comments on the group itself, whose number goes. A stencil shape is kept while
       other metadata or a page formula names it (`edit-delete-references.ts`). A turned or flipped group lets go of straight
       connectors (written 2026-12-22, tests not run yet).
-      In a shared session the comments and the data links are each one part, and the last person to
-      write it wins: undo does not always bring a comment back once someone else has changed
-      another, and a deletion can cost a comment made at the same moment.
-      Open: merge comments per entry in a room; deleting a group in one transaction with other kinds of edits is refused, and so is
+      In a shared session comments merge one by one (`collab/comments.ts`, written 2026-12-22,
+      tests not run yet); one made on a shape while someone deletes it shows again when the
+      deletion is undone. The data links are one part, and the last person to write it wins. With
+      an earlier release in the room, a comment that release deletes can come back, and one it
+      adds at the very moment of another change can be lost.
+      Open: merging data links per row in a room; deleting a group in one transaction with other kinds of edits is refused, and so is
       ungrouping a turned group that holds stencil shapes or connectors with bends, whose result
       in Visio was not recorded.
 - [x] **P1** A group holding an instance of a group master moves, turns and resizes: the

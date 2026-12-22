@@ -56,6 +56,9 @@ export const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/rel
 export const isLocalOnlyPart = (path: string): boolean =>
 	/(^|\/)windows\.xml$/i.test(path) || /^docProps\/thumbnail\./i.test(path);
 
+/** The part with the review comments, which merge one by one (comments.ts). */
+export const isCommentsPart = (path: string): boolean => /(?:^|\/)comments\d*\.xml$/i.test(path);
+
 export const CONTENT_TYPES = '[Content_Types].xml';
 
 /** The content types part without the page overrides, which depend on each peer's part names. */

@@ -35,6 +35,7 @@ import {
 	ensureType,
 	fingerprint,
 	fromBase64,
+	isCommentsPart,
 	isLocalOnlyPart,
 	resolveTarget,
 	withOverrides,
@@ -295,6 +296,8 @@ export async function composeDrawing(
 		}
 		keys.reset(pageIds, shapeIds, masterIds);
 		keys.known = known;
+		keys.comments = undefined;
+		for (const [path, { data }] of cache) if (isCommentsPart(path)) keys.comments = data;
 		keys.partPrints.clear();
 		for (const [path, print] of prints) keys.partPrints.set(path, print);
 	};
