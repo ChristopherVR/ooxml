@@ -361,7 +361,8 @@ state. Omit the collaboration configuration or leave the room to keep future edi
   stricter than those applications; see
   [docs/shared/external-content.md](docs/shared/external-content.md));
 - mail bodies (`ooxml-core/email`) load nothing: `exportEmailPdf` prints only pictures the
-  message carries (`cid:` and `data:`), background pictures included, and `exportEmailHtml` removes remote pictures, style
+  message carries (`cid:` and `data:`), background pictures included, adds attached files (with
+  `appendAttachments`) without fetching what they link to, and `exportEmailHtml` removes remote pictures, style
   sheet URLs, scripts, forms and frames and writes a Content Security Policy that blocks every
   request, so opening or printing its document contacts no server;
 - external workbook links, Visio data record sets and linked chart data are kept but never

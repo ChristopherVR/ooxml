@@ -2,6 +2,7 @@
 // Sent, To, Cc, Subject and Attachments fields, then the HTML (or plain text) body laid out with
 // its tables, boxes and backgrounds, scaled to the page width when it is wider.
 
+import type { AppendBudget } from './append-files';
 import { DEFAULT_LABELS, describeNotices, formatAddress, headerFields } from './header-fields';
 import { emailTextBlocks, readEmailHtml, type EmailBlock } from './html-flow';
 import type { EmailStyleSheet } from './html-style';
@@ -10,13 +11,17 @@ import { intrinsic, requiredWidth } from './layout-intrinsic';
 import { bidiParagraph } from './layout-bidi';
 import { lineSlice, breakItems, type Item } from './layout-text';
 import { layoutTable, tableIntrinsic } from './layout-table';
-import type { EmailMessage } from './model';
-import type { EmailPdfOptions, EmailPdfReport, EmailPdfResult } from './pdf-export';
-import { PdfFlow, type PdfWriter } from './pdf-flow';
+import type { EmailAttachment, EmailMessage } from './model';
+import type {
+	EmailAppendedFile,
+	EmailPdfOptions,
+	EmailPdfReport,
+	EmailPdfResult,
+} from './pdf-export';
+import { pageSize, PdfFlow, type PdfWriter } from './pdf-flow';
 import { PictureResolver } from './pictures';
 import { readEmailDrawings } from './svg-drawing';
 
-const SIZES = { a4: { width: 595.28, height: 841.89 }, letter: { width: 612, height: 792 } };
 /** The narrowest a wide layout is scaled to, as a share of its width. */
 const MIN_SCALE = 0.3;
 
@@ -26,11 +31,11 @@ export async function renderEmailPdf(
 	writer: PdfWriter,
 	message: EmailMessage,
 	options: EmailPdfOptions,
+	attached: { budget?: AppendBudget; depth: number } = { depth: 0 },
 ): Promise<EmailPdfResult> {
 	const { buildVectorPdf, pdfALevel, staticPdfFonts } = writer;
-	const size =
-		typeof options.pageSize === 'object' ? options.pageSize : SIZES[options.pageSize ?? 'a4'];
-	const margin = options.margin ?? 54;
+	const size = pageSize(options);
+	const { margin } = size;
 	if (!(margin >= 0 && 2 * margin < Math.min(size.width, size.height) - 72))
 		throw new RangeError('The page margin leaves no room for text.');
 	const fontSize = Math.min(Math.max(options.fontSize ?? 11, 4), 72);
@@ -40,7 +45,7 @@ export async function renderEmailPdf(
 	});
 	const flow = new PdfFlow(
 		writer,
-		{ ...size, margin },
+		size,
 		{
 			fonts,
 			family: options.fontFamily ?? 'Calibri',
@@ -96,6 +101,11 @@ export async function renderEmailPdf(
 		omitted.set('layout', layout ? `${layout} ${note}` : note);
 	}
 
+	const appended =
+		options.appendAttachments && listed.length
+			? await appendListed(writer, listed, options, attached)
+			: undefined;
+	if (appended) printAppended(flow, appended.files, options, fontSize);
 	const notInterpreted = describeNotices(message);
 	if (notInterpreted) omitted.set('not-interpreted', notInterpreted);
 
@@ -111,7 +121,7 @@ export async function renderEmailPdf(
 		);
 	const pages = flow.pages;
 	const level = pdfALevel(pages);
-	const bytes = buildVectorPdf(pages, {
+	let bytes = buildVectorPdf(pages, {
 		...(message.subject && { title: message.subject }),
 		...(message.from && { author: formatAddress(message.from) }),
 		...(options.pdfA && { pdfA: true, pdfALevel: level }),
@@ -119,8 +129,23 @@ export async function renderEmailPdf(
 	});
 	if (options.pdfA && level !== 'U')
 		notes.add('PDF/A needs every font embedded: pass `fonts` for the text families.');
+	if (appended?.parts.length) {
+		const { mergePdfs, openForMerge } = await import('../pdf/merge');
+		const unlimited = {
+			maxObjects: Infinity,
+			maxBytes: Infinity,
+			maxAnnotations: Infinity,
+			maxTime: Infinity,
+		};
+		const document = await openForMerge(bytes, { maxFileBytes: Infinity, maxPages: Infinity });
+		const own = { document, title: message.subject || 'Message' };
+		({ bytes } = await mergePdfs(
+			[own, ...appended.parts].map((part) => ({ ...part, limits: unlimited })),
+		));
+	}
 	const report: EmailPdfReport = {
-		pages: pages.length,
+		pages: pages.length + (appended?.files.reduce((sum, file) => sum + file.pages, 0) ?? 0),
+		...(appended && { appended: appended.files }),
 		body,
 		embeddedFonts: [
 			...new Set(pages.flatMap((page) => [...page.embeddedFonts.values()].map((f) => f.family))),
@@ -131,6 +156,45 @@ export async function renderEmailPdf(
 		...(options.pdfA && { pdfA: { part: 2 as const, level, conformant: level === 'U' } }),
 	};
 	return { bytes, report, attachments: listed };
+}
+
+/** Print the listed files as PDF pages; an attached message prints its own files, up to a depth. */
+async function appendListed(
+	writer: PdfWriter,
+	listed: readonly EmailAttachment[],
+	options: EmailPdfOptions,
+	attached: { budget?: AppendBudget; depth: number },
+) {
+	const { AppendBudget: Budget, appendFiles } = await import('./append-files');
+	const budget = attached.budget ?? new Budget(options.appendAttachments);
+	const depth = attached.depth + 1;
+	const { heading: _heading, ...nested } = options;
+	const print = (message: EmailMessage) =>
+		renderEmailPdf(writer, message, { ...nested, maxPages: budget.pages }, { budget, depth });
+	return appendFiles(listed, budget, options, writer, depth <= budget.maxDepth ? print : undefined);
+}
+
+/** The list of attached files: how many pages each adds, or why it is left out. */
+function printAppended(
+	flow: PdfFlow,
+	files: readonly EmailAppendedFile[],
+	options: EmailPdfOptions,
+	fontSize: number,
+): void {
+	const print = (text: string, bold = false) => {
+		const items: Item[] = [{ kind: 'text', run: { text, size: fontSize, ...(bold && { bold }) } }];
+		const bidi = bidiParagraph(flow, items, 'ltr');
+		for (const line of breakItems(flow, bidi.items, flow.contentWidth))
+			flow.place(lineSlice(bidi.order(line), 0, fontSize, 'FFFFFF'));
+	};
+	flow.place({ height: fontSize, ops: [] });
+	print(options.labels?.appended ?? DEFAULT_LABELS.appended, true);
+	for (const { name, pages, reason, notes } of files)
+		print(
+			reason
+				? `${name}: not added, ${reason}.`
+				: `${name}: ${pages} page${pages === 1 ? '' : 's'}${notes ? ', with parts left out' : ''}.`,
+		);
 }
 
 /** The heading, the thick rule and the label / value fields. */

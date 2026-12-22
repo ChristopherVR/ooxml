@@ -24,23 +24,38 @@ const { bytes: pdf, report, attachments } = await exportEmailPdf(message, { pdfA
   its CRC checked; HTML encapsulated in RTF ([MS-OXRTFEX] `\fromhtml1`) is recovered, and other
   RTF gives its plain text and its formatting as simple HTML (`htmlSource: 'rtf'`): paragraphs
   with their alignment, indents and spacing, runs with their weight, slant, underline, strike,
-  size, colour, shading and font, and tables with their column widths. An appointment or meeting
-  request (`IPM.Appointment`, `IPM.Schedule.Meeting.*`) gives its start and end times.
+  size, colour, shading and font, tables with their column widths, cell borders, shading,
+  vertical alignment and merged cells, and PNG and JPEG pictures. Files attached within RTF text
+  stand where the text places them: a picture itself, any other file by its name. An
+  appointment, meeting request, answer or cancellation (`IPM.Appointment`,
+  `IPM.Schedule.Meeting.*`) gives a `calendar`, read from its named properties ([MS-OXOCAL]).
+- Both readers show the content of signed S/MIME mail: `multipart/signed`, and opaque signed data
+  (`application/pkcs7-mime`), whose files join the message's attachments. **No signature is ever
+  checked.** Encrypted mail is never decrypted.
 - `parseEmail(bytes)` picks the reader by the first bytes.
 
 Both produce one `EmailMessage`: `subject`, `from`, `to`, `cc`, `bcc`, `date`, `headers`,
 `body` (`text` and / or `html`, with where each came from), `calendar`, `attachments` (`name`,
-`mimeType`, `bytes`, `contentId`, `inline`, and the parsed `message` of an attached message) and
-`warnings`. An attachment the HTML body shows through `cid:` is marked `inline`.
+`mimeType`, `bytes`, `contentId`, `inline`, and the parsed `message` of an attached message),
+`notices` and `warnings`. A notice states that the message is `signed` (unchecked), holds `encrypted`
+or `unreadable` protected content, or an `ole-object` (by `name`). The PDF and HTML exports print
+them in a Note field of the header block and list them in `report.omitted` as `not-interpreted`;
+with `header: false` only the report has them. An attachment the HTML body shows through `cid:` is marked `inline`.
 
 `calendar` is the meeting a message carries: the first event of a `text/calendar` part (an
 invitation, read by `parseCalendar`: method, summary, location, organizer, up to 200 attendees with
 their role and answer, the first recurrence rule as written, and the start and end
 in their time zone; a zone the platform does not know, such as a Windows zone name, keeps the
-wall-clock time and the zone's name) or an Outlook appointment's subject and times. The
+wall-clock time and the zone's name) or an Outlook item's subject, place, times, repetition, organizer and attendees, the latter with
+their role and answer. An all-day Outlook item gives its dates when the time zone stored with it
+puts both ends at midnight, and its times otherwise. Its recurrence pattern becomes a rule like an
+invitation's; a pattern that is not converted (a calendar other than the Gregorian one, damaged
+data) is printed in the item's own words (`recurrenceText`) or as one that could not be read. The
 `text/calendar` part is still returned as an attachment. The PDF and HTML header
 block puts common recurrence rules into English words and prints any other rule as written, marked
-as not described. An Outlook item's recurrence and attendees are not read.
+as not described. A series is never expanded into dates: dates it adds, changes or cancels are
+counted (`exceptions`) and the page says how many are not listed. Attendees past the first 200 are
+counted too (`moreAttendees`).
 
 ### Limits
 
@@ -145,6 +160,27 @@ to save or convert, and a `report` like the other exporters': pages, which body 
 embedded and substituted fonts, what was `omitted` (`layout` lists the simplifications above) and
 the PDF/A level.
 
+### Attached files
+
+With `appendAttachments: true` the pages of the listed attachments follow the message's, in one
+PDF with an outline entry for each file: PDF files, PNG, JPEG and GIF pictures (one to a page,
+turned as their Exif orientation says), attached messages (`.eml`, `.msg`), and what the Word, Excel
+and PowerPoint exports of this package open, by file extension or MIME type. Those exports load
+only when a file needs them.
+
+An "Attached files" list after the body names every file with its number of pages or the reason it
+was left out, and `report.appended` holds the same with each export's own notes. A file is left out
+when its kind is not printed, or it is password-protected, damaged or past a limit. Limits hold for the
+whole export, attached messages included, and can be set by passing an object: `maxFiles` (20),
+`maxFileBytes` (25 MiB), `maxTotalBytes` (100 MiB), `maxPages` (500) and `maxDepth` (3 messages
+within messages).
+
+An attached PDF is copied page by page, not redrawn. Scripts, actions, embedded files, links
+within the file, its own outline, tags and layer switches are left behind; web and mail links
+stay, form fields and notes keep their stored look but cannot be edited, and those without a
+stored look are counted in the notes. With `pdfA`, attached PDF files and any file that could not
+be written as PDF/A are left out. The joined file has not been checked with a PDF/A validator.
+
 ## Exporting HTML
 
 `exportEmailHtml(message, options)` writes the message as one self-contained HTML document, for a
@@ -186,13 +222,15 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
 - Pictures are printed only from `cid:` attachments and `data:` URLs: PNG, JPEG and the first frame
   of a GIF. Pictures on the web are never downloaded; their descriptions are printed instead
   (reported as `remote-picture`).
-- Of an ordinary RTF body (not encapsulated HTML), table borders and
-  merged cells, lists' numbering beyond their text, pictures and objects are not kept.
-- `.msg` OLE object attachments are listed but not extracted, and named properties (so an
-  appointment's location), S/MIME signed or encrypted content and recurring meetings are not
-  interpreted. Signed or encrypted `.eml`
-  parts are returned as attachments. An attached message is listed, not printed.
-- Attached PDF or Office files are returned, not appended to the PDF.
+- Of an ordinary RTF body (not encapsulated HTML), borders of whole rows and of paragraphs,
+  a table within a cell (its text is kept, not its columns), lists' numbering beyond their text and
+  drawings are not kept. Metafile and bitmap pictures are replaced by a note in the text. An
+  object is shown only by the picture stored for it.
+- `.msg` OLE object attachments are named on the page but not extracted. S/MIME signatures are not
+  checked, and encrypted or compressed S/MIME content is not shown.
+- The single dates a recurring meeting adds, changes or cancels are counted, not listed.
+- Appended files: other kinds (text, HTML, ZIP, Visio, TIFF) are named, not printed. A Word
+  document's pages are counted only after it is laid out.
 - Text outside Windows-1252 needs `fonts` that cover it; PDF/A level U needs every font embedded.
   A family the message names is written with a supplied font of that name, else with the default
   family when `fonts` supplies it, else with the standard PDF font closest to it.

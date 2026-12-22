@@ -60,6 +60,18 @@ const sharedPdfWriter: NonNullable<Options['esbuildPlugins']>[number] = {
 	},
 };
 
+/** The e-mail printer appends attached Office files with the areas' own entries, loaded on demand. */
+const emailEngines: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'email-engines',
+	setup(build) {
+		build.onResolve({ filter: /^\.\.\/(?:docx|xlsx)\/(?:load|pdf-export)\/index$/ }, (args) =>
+			args.kind === 'dynamic-import'
+				? { path: `ooxml-core/${args.path.slice(3, -6)}`, external: true }
+				: undefined,
+		);
+	},
+};
+
 const siblingEntries: NonNullable<Options['esbuildPlugins']>[number] = {
 	name: 'sibling-entries',
 	setup(build) {
@@ -340,6 +352,8 @@ const shared = {
 		'ooxml-core/xlsx/ods',
 		// And the Excel Binary Workbook reader (`xlsx/load/xlsb-loader.ts`).
 		'ooxml-core/xlsx/xlsb',
+		// And an attached presentation (`email/append-office.ts`).
+		'ooxml-core/pptx/pdf-export',
 		'#embedded-workbook-chart',
 		'#xpath-runtime',
 		'#inkml-runtime',
@@ -735,9 +749,10 @@ const configs: Options[] = [
 		entry: emailEntry,
 		format: ['esm'],
 		splitting: true,
-		esbuildPlugins: [sharedPdfWriter],
+		esbuildPlugins: [emailEngines, sharedPdfWriter],
 		esbuildOptions(options) {
 			options.chunkNames = 'email/chunks/[name]-[hash]';
+			options.minifySyntax = true;
 		},
 	},
 	{
@@ -745,7 +760,7 @@ const configs: Options[] = [
 		entry: emailEntry,
 		format: ['cjs'],
 		splitting: false,
-		esbuildPlugins: [sharedPdfWriter],
+		esbuildPlugins: [emailEngines, sharedPdfWriter],
 	},
 	// VBA: the project model, the page's run protocol, the macro Worker and the Worker as script
 	// text (`scripts/vba-entries.ts`), each self-contained apart from the package transforms.

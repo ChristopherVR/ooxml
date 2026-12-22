@@ -43,6 +43,8 @@ export {
 } from './html-flow';
 export {
 	exportEmailPdf,
+	type EmailAppendedFile,
+	type EmailAppendOptions,
 	type EmailPdfOptions,
 	type EmailPdfReport,
 	type EmailPdfResult,

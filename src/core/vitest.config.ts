@@ -114,6 +114,10 @@ const common = {
 				replacement: fileURLToPath(new URL('./digest/index.ts', import.meta.url)),
 			},
 			{
+				find: /^ooxml-core\/pptx\/pdf-export$/,
+				replacement: fileURLToPath(new URL('./pptx/pdf-export/index.ts', import.meta.url)),
+			},
+			{
 				find: /^ooxml-core\/pptx$/,
 				replacement: fileURLToPath(new URL('./pptx/index.ts', import.meta.url)),
 			},

@@ -14,12 +14,39 @@ export interface EmailPdfLabels {
 	attachments: string;
 	/** What is signed, encrypted or not shown. */
 	note: string;
+	/** The heading over the list of files that `appendAttachments` adds. */
+	appended: string;
 	/** A meeting's time and place, repetition, organizer and attendees. */
 	when: string;
 	location: string;
 	repeats: string;
 	organizer: string;
 	attendees: string;
+}
+
+/** Limits of `appendAttachments`, over the whole export: attached messages share them. */
+export interface EmailAppendOptions {
+	/** Most files tried; 20 by default. */
+	maxFiles?: number;
+	/** Largest file, in bytes; 25 MiB by default. */
+	maxFileBytes?: number;
+	/** All files together, in bytes; 100 MiB by default. */
+	maxTotalBytes?: number;
+	/** Most pages added; 500 by default. */
+	maxPages?: number;
+	/** How deep files attached to attached messages are followed; 3 by default. */
+	maxDepth?: number;
+}
+
+/** What became of one attached file. */
+export interface EmailAppendedFile {
+	name: string;
+	/** How many pages were added; 0 when the file was left out. */
+	pages: number;
+	/** Why it was left out. */
+	reason?: string;
+	/** What its printer left out of the pages. */
+	notes?: string[];
 }
 
 export interface EmailPdfOptions {
@@ -56,14 +83,23 @@ export interface EmailPdfOptions {
 	 * default. Either way, text whose colour would vanish on the page is printed black.
 	 */
 	backgrounds?: boolean;
-	/** Stop with a RangeError past this many pages; 2000 by default. */
+	/**
+	 * Add the attached files' pages after the message's: PDF, Word, Excel, PowerPoint, pictures and
+	 * attached messages. A list of the files says how many pages each has, or why it is left out.
+	 * False by default. The other areas' exports load only when a file needs them.
+	 */
+	appendAttachments?: boolean | EmailAppendOptions;
+	/** Stop with a RangeError past this many pages of the message itself; 2000 by default. */
 	maxPages?: number;
 	/** The PDF creation date; now by default. */
 	date?: Date;
 }
 
 export interface EmailPdfReport {
+	/** All pages, those of appended files included. */
 	pages: number;
+	/** The attached files, with `appendAttachments`. */
+	appended?: EmailAppendedFile[];
 	/** Which body was printed. */
 	body: 'html' | 'text' | 'none';
 	embeddedFonts: string[];

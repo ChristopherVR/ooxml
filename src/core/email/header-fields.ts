@@ -19,6 +19,7 @@ export const DEFAULT_LABELS: EmailPdfLabels = {
 	attendees: 'Attendees:',
 	attachments: 'Attachments:',
 	note: 'Note:',
+	appended: 'Attached files',
 };
 
 export const formatAddress = ({ name, address }: EmailAddress): string =>

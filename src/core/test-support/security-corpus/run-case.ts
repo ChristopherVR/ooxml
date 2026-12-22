@@ -58,6 +58,12 @@ export async function bundleCases(modules: ReadonlyMap<string, string>): Promise
 		skipNodeModulesBundle: true,
 		// DOMPurify belongs to the UI workspace and is unavailable beside the core bundles.
 		noExternal: [/^ooxml-core\//, /^dompurify$/],
+		// Typed by a declaration of its own (`email/pptx-pdf-export.d.ts`), so not in the paths above.
+		esbuildOptions(options) {
+			options.alias = {
+				'ooxml-core/pptx/pdf-export': join(coreRoot, 'pptx', 'pdf-export', 'index.ts'),
+			};
+		},
 	});
 	const files = new Map([...modules.keys()].map((name) => [name, join(outDir, `${name}.mjs`)]));
 	return { files, dispose: () => rm(outDir, { recursive: true, force: true }) };

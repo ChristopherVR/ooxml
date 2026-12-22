@@ -340,13 +340,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       as blocks), wrapping flex rows (one line), `inline-block` columns, text wrapping inside a
       decorated box beside a float (the box is narrowed whole) and pictures other than PNG, JPEG
       and GIF (web pictures are never fetched). An ordinary RTF `.msg` body keeps its paragraph and
-      character formatting and its tables, as HTML tables with the declared column widths but no
-      borders or merged cells (`email/rtf-body.test.ts`), but not its pictures; invitations
-      print When, Where, Repeats (common RRULE forms in words, any other rule shown as written
-      and marked as not described), Organizer and Attendees with role and answer, and Outlook
-      meeting requests print When / Where (`email/calendar.test.ts`), but an Outlook item's
-      recurrence, attendees and location (named properties) are not read; OLE object attachments and S/MIME are not interpreted, and attached files are
-      returned, not appended (`src/core/email/pdf-render.ts`).
+      character formatting, PNG and JPEG pictures and its tables with cell borders and merged cells
+      (2026-12-22 evidence: `email/rtf-body.test.ts`, `email/rtf-picture.test.ts`); row and
+      paragraph borders, nested tables' columns and metafile pictures stay open. Invitations and
+      Outlook items print When, Where, Repeats (common rules in words, any other as written and
+      marked), Organizer and Attendees with role and answer (`email/calendar.test.ts`,
+      `email/msg-calendar.test.ts`); a series' changed or cancelled dates are counted, not listed.
+      Signed S/MIME content is read without checking the signature, and encrypted content and OLE
+      objects are named on the page, not interpreted (`email/smime.test.ts`). `appendAttachments`
+      adds attached PDF, Word, Excel, PowerPoint, picture and message pages within limits
+      (`email/append-files.test.ts`, `pdf/merge.test.ts`); other kinds, and PDF files in a PDF/A
+      export, are named and left out, and the joined file has no PDF/A validator evidence yet.
 - [ ] **P1** VBA Macros dialog (`<office-ui-vba-macros-dialog>`): Excel, Word and Visio open
       it from View > Macros and Alt+F8. PowerPoint exposes the same commands in the suite and
       each standalone binding. Macro Options writes procedure descriptions and Excel keyboard

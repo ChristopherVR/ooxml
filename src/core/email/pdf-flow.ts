@@ -6,6 +6,7 @@ import type { PdfFontSet, PdfVectorPage } from '../pdf/write/index';
 import { withoutBidiControls } from '../text/bidi-scan';
 import { directedPdfText, needsDirectedText } from './directed-text';
 import { cutSlice, type Op, type Run, type Slice } from './layout-ops';
+import type { EmailPdfOptions } from './pdf-export';
 import { paintBackdrop, paintBorder, paintDrawing } from './pdf-paint';
 
 /** The PDF writer entry, loaded by `exportEmailPdf` on first use. */
@@ -24,6 +25,14 @@ export interface Box {
 	height: number;
 	margin: number;
 }
+
+const SIZES = { a4: { width: 595.28, height: 841.89 }, letter: { width: 612, height: 792 } };
+
+/** The page the options ask for. */
+export const pageSize = ({ pageSize: size = 'a4', margin = 54 }: EmailPdfOptions): Box => ({
+	...(typeof size === 'object' ? size : SIZES[size]),
+	margin,
+});
 
 const rgb = (hex: string) => ({
 	r: parseInt(hex.slice(0, 2), 16) / 255,
