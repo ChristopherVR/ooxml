@@ -77,5 +77,14 @@ export function buildSlideReferenceRemap(init: SlideReferenceRemapInput): PptxSl
 		ids.push(numericId);
 		sldIdsBySection.set(slide.sectionId, ids);
 	}
-	return { rIdByOldRId, sldIdByOldSldId, removedRIds, removedSldIds, changed, sldIdsBySection };
+	return {
+		rIdByOldRId,
+		sldIdByOldSldId,
+		removedRIds,
+		removedSldIds,
+		changed,
+		sldIdsBySection,
+		liveRIds: new Set(newRIdToNumeric.keys()),
+		liveSldIds: new Set(newRIdToNumeric.values()),
+	};
 }
