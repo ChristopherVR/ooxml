@@ -202,13 +202,14 @@ describe('takeSaveWarningToasts', () => {
 	});
 
 	it('counts the warnings as told only when they are shown', () => {
-		const deck = { getCompatibilityWarnings: vi.fn() };
+		const deck = { markCompatibilityWarningsRead: vi.fn() };
 		rememberSaveWarnings(deck, new Uint8Array(1), [lost('SAVE_ANIMATION_TRIGGER_REMOVED')]);
-		expect(deck.getCompatibilityWarnings).not.toHaveBeenCalled();
+		expect(deck.markCompatibilityWarningsRead).not.toHaveBeenCalled();
 		const delivered = new Uint8Array(1);
-		rememberSaveWarnings(deck, delivered, [lost('SAVE_ANIMATION_TRIGGER_REMOVED')]);
+		const told = lost('SAVE_ANIMATION_TRIGGER_REMOVED');
+		rememberSaveWarnings(deck, delivered, [told]);
 		expect(takeSaveWarningToasts(delivered)).toHaveLength(1);
-		expect(deck.getCompatibilityWarnings).toHaveBeenCalledExactlyOnceWith();
+		expect(deck.markCompatibilityWarningsRead).toHaveBeenCalledExactlyOnceWith([told]);
 	});
 
 	it('gives nothing for bytes that no save recorded', () => {

@@ -358,3 +358,36 @@ describe('master-layout-crud: master and layout ids', () => {
 		expect(pasted.slidePaths.length).toBeGreaterThan(0);
 	});
 });
+
+describe('master-layout-crud: the slides of the editor', () => {
+	it('keep their parts, ids and custom shows in the new handler', async () => {
+		const { handler, data, createSlide } = await PresentationBuilder.create();
+		data.slides.push(createSlide('Blank').addText('One').build());
+		const added = { ...createSlide('Blank').addText('Added').build(), id: 'new-slide', rId: '' };
+		const deleted = { ...createSlide('Blank').addText('Gone').build(), id: 'gone', rId: '' };
+		data.slides.push(added, deleted);
+		await handler.save(data.slides);
+		data.slides.pop();
+		const customShows = [{ id: '0', name: 'Show', slideRIds: [added.rId] }];
+		const read = async (bytes: Uint8Array) => {
+			const zip = await JSZip.loadAsync(bytes);
+			const xml = await zip.file('ppt/presentation.xml')!.async('string');
+			const slides = Object.keys(zip.files).filter((name) => /^ppt\/slides\/[^/]+$/u.test(name));
+			return { xml: /<p:sldIdLst>[\s\S]*<\/p:custShowLst>/u.exec(xml)?.[0], slides };
+		};
+		const before = await read(await handler.save(data.slides, { customShows }));
+		const layout = data.slideMasters![0]!.layouts![0]!;
+
+		const result = await renameLayout(handler, data, layout.path, 'Renamed');
+		if (!result.ok) throw new Error(result.reason);
+		expect(await read(await result.handler.save(data.slides, { customShows }))).toEqual(before);
+		expect(added.id).toBe('new-slide');
+		expect(await result.handler.getAvailableLayoutsForSlide(1, data.slides)).not.toEqual([]);
+
+		// A slide deleted before the rename comes back with its text.
+		const undone = await result.handler.save([...data.slides, deleted], { customShows });
+		const reopened = await new PptxHandler().load(undone.slice().buffer as ArrayBuffer);
+		expect(reopened.slides).toHaveLength(3);
+		expect(reopened.slides[2]!.elements).toContainEqual(expect.objectContaining({ text: 'Gone' }));
+	});
+});

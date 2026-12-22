@@ -175,6 +175,23 @@ export class PptxHandlerCore {
 		return this.sourceWarning ? [{ ...this.sourceWarning }, ...warnings] : warnings;
 	}
 
+	/**
+	 * Say that somebody was told these warnings, after reading them with `peek`: later saves do not
+	 * repeat them, and still repeat the others.
+	 */
+	public markCompatibilityWarningsRead(told: readonly PptxCompatibilityWarning[]): void {
+		this.runtime.markCompatibilityWarningsRead?.(told);
+	}
+
+	/**
+	 * Go on with a deck that was open in `previous`: call this after loading the bytes that
+	 * `previous` saved, when the editor keeps its slides. Without it the slides added since the deck
+	 * was opened are written again as new parts.
+	 */
+	public continueFrom(previous: PptxHandlerCore): void {
+		this.runtime.continueFrom?.(previous.runtime);
+	}
+
 	/** A conversion or an unsigned export must leave the original intact. */
 	public requiresPresentationCopy(): boolean {
 		return this.legacySource || this.signedSource || this.recoveryCopy || !!this.sourceWarning;

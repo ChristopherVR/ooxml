@@ -346,6 +346,7 @@ export async function createLayout(
 	const updatedBuffer = await zip.generateAsync({ type: 'arraybuffer' });
 	const newHandler = new PptxHandler();
 	const newData = await newHandler.load(updatedBuffer);
+	newHandler.continueFrom(handler);
 
 	return {
 		layoutPath,
@@ -413,6 +414,7 @@ export async function createLayouts(
 	const updatedBuffer = await zip.generateAsync({ type: 'arraybuffer' });
 	const newHandler = new PptxHandler();
 	const newData = await newHandler.load(updatedBuffer);
+	newHandler.continueFrom(handler);
 
 	return { layoutPaths, handler: newHandler, data: newData };
 }

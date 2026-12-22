@@ -9,7 +9,7 @@ import type JSZip from 'jszip';
 import { clonePart, clonePartGraph, relativePartTarget } from '../../../../opc/clone-part-graph';
 import type { Relationship } from '../../../../opc/relationships';
 import { copiesRelationshipTarget } from '../../core/builders/duplicate-slide-parts';
-import { PptxHandler } from '../../PptxHandler';
+import type { PptxHandler } from '../../PptxHandler';
 import type { PptxData } from '../../types/presentation';
 import {
 	addLayoutContentType,
@@ -27,6 +27,7 @@ import {
 	newMasterXmlFromSource,
 	relsPathFor,
 	reload,
+	reloadBytes,
 	removeContentTypeOverride,
 	removeMasterFromPresentation,
 	saveToZip,
@@ -93,7 +94,7 @@ export async function duplicateSlideMaster(
 	});
 	await addMasterToPresentation(zip, newMasterPath);
 
-	const result = await reload(zip);
+	const result = await reload(handler, zip);
 	return { ...result, masterId: newMasterPath };
 }
 
@@ -134,7 +135,7 @@ export async function deleteSlideMaster(
 		zip.remove(relsPathFor(layoutPath));
 	}
 
-	return reload(zip);
+	return reload(handler, zip);
 }
 
 /** Rename a slide master (`p:cSld/@name`) via the existing typed-model save path. */
@@ -152,9 +153,7 @@ export async function renameSlideMaster(
 		m.path === masterId ? { ...m, name } : m,
 	);
 	const bytes = await handler.save(data.slides, { slideMasters });
-	const newHandler = new PptxHandler();
-	const newData = await newHandler.load(bytes.buffer as ArrayBuffer);
-	return { ok: true, handler: newHandler, data: newData };
+	return reloadBytes(handler, bytes.buffer as ArrayBuffer);
 }
 
 /**
@@ -210,6 +209,6 @@ export async function insertSlideMaster(
 
 	await addMasterToPresentation(zip, newMasterPath);
 
-	const result = await reload(zip);
+	const result = await reload(handler, zip);
 	return { ...result, masterId: newMasterPath };
 }

@@ -373,6 +373,13 @@ export interface IPptxHandlerRuntime {
 	revokeBlobUrls(): void;
 
 	getCompatibilityWarnings(options?: { peek?: boolean }): PptxCompatibilityWarning[];
+	/** Somebody was told these warnings of {@link getCompatibilityWarnings}. */
+	markCompatibilityWarningsRead?(told: readonly PptxCompatibilityWarning[]): void;
+	/**
+	 * Take over what `previous` knows about the open deck but its package does not hold: which part
+	 * has which slide of the editor, and save warnings that nobody was told yet.
+	 */
+	continueFrom?(previous: IPptxHandlerRuntime): void;
 	/** The bytes of the trusted VBA project as loaded or last saved, if any. Never parsed or run. */
 	getVbaProject?(): Uint8Array | undefined;
 	getVbaDescriptor?(): import('../../../opc/vba-part').VbaDescriptor | undefined;

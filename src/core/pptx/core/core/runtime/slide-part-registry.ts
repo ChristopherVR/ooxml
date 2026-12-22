@@ -64,6 +64,16 @@ export class SlidePartRegistry {
 		this.#removed.clear();
 	}
 
+	/**
+	 * Go on from the handler that this deck was open in. Its package was saved and opened again here,
+	 * so the parts have the same names, but the editor still has its own slides.
+	 */
+	continueFrom(previous: SlidePartRegistry): void {
+		for (const [id, parts] of previous.#parts) this.#parts.set(id, [...parts]);
+		for (const [part, id] of previous.#owners) this.#owners.set(part, id);
+		for (const [part, removed] of previous.#removed) this.#removed.set(part, removed);
+	}
+
 	/** The part of the slide with this id: the id itself for a loaded slide or an unsaved one. */
 	partOf(id: string): string {
 		return this.#parts.get(id)?.at(-1) ?? id;

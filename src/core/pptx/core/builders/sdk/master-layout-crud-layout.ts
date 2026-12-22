@@ -14,7 +14,7 @@ import {
 import { NS, buildXml, elements, parseXml } from '../../../../xml';
 import { clonePartGraph } from '../../../../opc/clone-part-graph';
 import { copiesRelationshipTarget } from '../../core/builders/duplicate-slide-parts';
-import { PptxHandler } from '../../PptxHandler';
+import type { PptxHandler } from '../../PptxHandler';
 import type { PptxData } from '../../types/presentation';
 import { addLayoutToSlideMaster, createLayout } from './layout-operations';
 import type { LayoutDefinition, PlaceholderDefinition } from './layout-operations';
@@ -24,6 +24,7 @@ import {
 	masterIndexFromPath,
 	relsPathFor,
 	reload,
+	reloadBytes,
 	removeContentTypeOverride,
 	removeLayoutFromMaster,
 	saveToZip,
@@ -84,7 +85,7 @@ export async function duplicateLayout(
 	});
 	await addLayoutToSlideMaster(zip, newIndex, masterIndex);
 
-	const result = await reload(zip);
+	const result = await reload(handler, zip);
 	return { ...result, layoutId: newPath };
 }
 
@@ -138,7 +139,7 @@ export async function moveLayout(
 	const others = entries.filter((node) => node !== source);
 	list.insertBefore(source, others[position - 1] ?? null);
 	zip.file(masterPath, buildXml(doc));
-	return reload(zip);
+	return reload(handler, zip);
 }
 
 /**
@@ -165,7 +166,7 @@ export async function deleteLayout(
 	zip.remove(layoutId);
 	zip.remove(relsPathFor(layoutId));
 
-	return reload(zip);
+	return reload(handler, zip);
 }
 
 /** Rename a layout (`p:cSld/@name`) via the existing typed-model save path. */
@@ -190,9 +191,7 @@ export async function renameLayout(
 				},
 	);
 	const bytes = await handler.save(data.slides, { slideMasters });
-	const newHandler = new PptxHandler();
-	const newData = await newHandler.load(bytes.buffer as ArrayBuffer);
-	return { ok: true, handler: newHandler, data: newData };
+	return reloadBytes(handler, bytes.buffer as ArrayBuffer);
 }
 
 /**

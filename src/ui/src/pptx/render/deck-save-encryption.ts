@@ -49,6 +49,7 @@ export async function saveDeckWithPassword(
 				| 'getVbaDescriptor'
 				| 'requiresPresentationCopy'
 				| 'getCompatibilityWarnings'
+				| 'markCompatibilityWarningsRead'
 			>
 		>,
 	slides: PptxSlide[],

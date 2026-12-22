@@ -20,7 +20,7 @@ import { parsePresentationSmartTags } from '../../utils/smart-tags-parser';
 import { stripParentDirSegments } from '../../utils/strip-parent-dir-segments';
 import { PptxLoadDataBuilder } from '../builders';
 import { PptxLoadLimitError } from '../load-limits';
-import type { PptxHandlerLoadOptions } from '../types';
+import type { IPptxHandlerRuntime, PptxHandlerLoadOptions } from '../types';
 import {
 	rememberSlideBackgroundOrigin,
 	slideBackgroundIsPurelyInherited,
@@ -34,6 +34,9 @@ import { resolveTemplateImages } from './resolve-template-images';
 import { recordSlideFingerprints } from './slide-fingerprint';
 import { stampPackageFingerprint } from '../../utils/package-fingerprint';
 import { isFiniteNumber } from '../../../../units/finite';
+
+const isLostTriggerWarning = ({ code, slideId }: PptxCompatibilityWarning, part: string) =>
+	code === 'SAVE_ANIMATION_TRIGGER_REMOVED' && slideId === part;
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
@@ -481,14 +484,37 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		return this.createXmlBuilder(data);
 	}
 
-	getCompatibilityWarnings(options?: { peek?: boolean }): PptxCompatibilityWarning[] {
-		if (!options?.peek) {
-			this.compatibilityService.markWarningsRead();
-			for (const [slideId, lost] of this.unreadLostTriggers) {
-				this.reportedLostTriggers.set(slideId, lost);
-			}
-			this.unreadLostTriggers.clear();
+	continueFrom(previous: IPptxHandlerRuntime): void {
+		if (!(previous instanceof PptxHandlerRuntime)) return;
+		this.slideParts.continueFrom(previous.slideParts);
+		this.compatibilityService.continueFrom(previous.compatibilityService);
+		for (const [part, lost] of previous.reportedLostTriggers)
+			this.reportedLostTriggers.set(part, lost);
+		for (const [part, lost] of previous.unreadLostTriggers) this.unreadLostTriggers.set(part, lost);
+	}
+
+	markCompatibilityWarningsRead(told: readonly PptxCompatibilityWarning[]): void {
+		// The other way round than in `getCompatibilityWarnings`.
+		this.markRead(
+			told.map((warning) => ({
+				...warning,
+				slideId: warning.slideId && this.slideParts.partOf(warning.slideId),
+			})),
+		);
+	}
+
+	private markRead(told?: readonly PptxCompatibilityWarning[]): void {
+		this.compatibilityService.markWarningsRead(told);
+		for (const [slideId, lost] of this.unreadLostTriggers) {
+			const read = !told || told.some((warning) => isLostTriggerWarning(warning, slideId));
+			if (!read) continue;
+			this.reportedLostTriggers.set(slideId, lost);
+			this.unreadLostTriggers.delete(slideId);
 		}
+	}
+
+	getCompatibilityWarnings(options?: { peek?: boolean }): PptxCompatibilityWarning[] {
+		if (!options?.peek) this.markRead();
 		// The editor knows a slide by its own id, a save by its part.
 		return this.compatibilityService.getWarnings().map((warning) => {
 			const id = warning.slideId && this.slideParts.idOf(warning.slideId);

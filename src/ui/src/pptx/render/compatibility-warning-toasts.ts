@@ -164,7 +164,7 @@ export function compatibilityWarningToasts(
 }
 
 interface SavedWarnings {
-	readonly deck: { getCompatibilityWarnings?: () => unknown };
+	readonly deck: { markCompatibilityWarningsRead?: (told: never) => void };
 	readonly warnings: readonly CompatibilityWarningSource[];
 }
 
@@ -195,8 +195,8 @@ export function takeSaveWarningToasts(bytes: Uint8Array): CompatibilityWarningTo
 	const saved = savedWarnings.get(bytes);
 	if (!saved) return [];
 	savedWarnings.delete(bytes);
-	// Reading them counts as told: the next save need not repeat them.
-	saved.deck.getCompatibilityWarnings?.();
+	// The next save need not repeat these. Others, such as those of a later autosave, stay unread.
+	saved.deck.markCompatibilityWarningsRead?.(saved.warnings as never);
 	const shown = shownLosses.get(saved.deck);
 	shownLosses.set(saved.deck, new Set(saved.warnings.map(lossKey)));
 	const fresh = saved.warnings.filter((warning) => !shown?.has(lossKey(warning)));

@@ -25,6 +25,12 @@ export interface CompatibilityWarningInput {
 	xmlPath?: string | undefined;
 }
 
+/** What names a warning that somebody was told. */
+export type ToldWarning = Pick<CompatibilityWarningInput, 'code' | 'slideId' | 'elementId'>;
+
+const toldKey = ({ code, slideId, elementId }: ToldWarning) =>
+	[code, slideId ?? '', elementId ?? ''].join('|');
+
 export interface IPptxCompatibilityService {
 	resetWarnings(): void;
 	/** Start the warnings of a new save. Save warnings that nobody was told yet are kept aside. */
@@ -33,8 +39,10 @@ export interface IPptxCompatibilityService {
 	repeatUnread(about: { slideId: string } | { code: string }): void;
 	/** The save wrote or repeated everything: what is still kept no longer applies. */
 	endSave(): void;
-	/** Somebody was told the warnings: later saves need not repeat them. */
-	markWarningsRead(): void;
+	/** Keep the unread save warnings of the service that this deck used until now. */
+	continueFrom(previous: IPptxCompatibilityService): void;
+	/** Somebody was told these warnings, or all: later saves need not repeat them. */
+	markWarningsRead(told?: readonly ToldWarning[]): void;
 	getWarnings(): PptxCompatibilityWarning[];
 	getXmlLocalName(xmlKey: string): string;
 	reportWarning(warning: CompatibilityWarningInput): void;
@@ -99,9 +107,17 @@ export class PptxCompatibilityService implements IPptxCompatibilityService {
 		this.earlier = [];
 	}
 
-	public markWarningsRead(): void {
-		this.unread = [];
-		this.earlier = [];
+	public continueFrom(previous: IPptxCompatibilityService): void {
+		if (previous instanceof PptxCompatibilityService) {
+			this.earlier = [...previous.earlier, ...previous.unread];
+		}
+	}
+
+	public markWarningsRead(told?: readonly ToldWarning[]): void {
+		const keys = told && new Set(told.map(toldKey));
+		const left = (warning: PptxCompatibilityWarning) => keys && !keys.has(toldKey(warning));
+		this.unread = this.unread.filter(left);
+		this.earlier = this.earlier.filter(left);
 	}
 
 	public getWarnings(): PptxCompatibilityWarning[] {

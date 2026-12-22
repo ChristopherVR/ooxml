@@ -141,6 +141,20 @@ describe('pptxCompatibilityService', () => {
 			expect(svc.getWarnings()).toEqual([]);
 		});
 
+		it('stops repeating only the warnings that somebody was told', () => {
+			const svc = new PptxCompatibilityService();
+			const lost = { code: 'SAVE_ELEMENT_SKIPPED', message: 'Lost.', scope: 'save' as const };
+			svc.reportWarning({ ...lost, slideId: 'a' });
+			svc.reportWarning({ ...lost, slideId: 'b' });
+			svc.markWarningsRead([{ code: lost.code, slideId: 'a' }]);
+			const next = new PptxCompatibilityService();
+			next.continueFrom(svc);
+			next.beginSave();
+			next.repeatUnread({ slideId: 'a' });
+			next.repeatUnread({ slideId: 'b' });
+			expect(next.getWarnings().map(({ slideId }) => slideId)).toEqual(['b']);
+		});
+
 		it('keeps an unread save warning over a save that fails', () => {
 			const svc = new PptxCompatibilityService();
 			svc.reportWarning({ code: 'SAVE_X', message: 'Lost.', scope: 'save', slideId: 'a' });

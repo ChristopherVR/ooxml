@@ -46,10 +46,18 @@ export interface MasterLayoutCrudFailure {
 export type MasterLayoutCrudResult = MasterLayoutCrudSuccess | MasterLayoutCrudFailure;
 
 /** Regenerate the ZIP bytes and load them into a brand-new handler. */
-export async function reload(zip: JSZip): Promise<MasterLayoutCrudSuccess> {
-	const buffer = await zip.generateAsync({ type: 'arraybuffer' });
+export async function reload(previous: PptxHandler, zip: JSZip): Promise<MasterLayoutCrudSuccess> {
+	return reloadBytes(previous, await zip.generateAsync({ type: 'arraybuffer' }));
+}
+
+/** Load bytes that `previous` saved into a brand-new handler that replaces it. */
+export async function reloadBytes(
+	previous: PptxHandler,
+	bytes: ArrayBuffer,
+): Promise<MasterLayoutCrudSuccess> {
 	const handler = new PptxHandler();
-	const data = await handler.load(buffer);
+	const data = await handler.load(bytes);
+	handler.continueFrom(previous);
 	return { ok: true, handler, data };
 }
 
