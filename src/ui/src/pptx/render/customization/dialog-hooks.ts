@@ -12,6 +12,7 @@
  */
 import type { PrintSettings } from '../../export/print-document';
 import type { ResolvedCustomization } from './customization-resolve';
+import { isThenable } from '../is-thenable';
 
 /** The link a hyperlink dialog edits. */
 export interface ViewerHyperlinkDraft {
@@ -70,9 +71,6 @@ function hooksOf<Id extends ViewerHookedDialogId>(
 function logFailure(id: string, error: unknown): void {
 	console.error(`[pptx-viewer] A ${id} dialog hook failed:`, error);
 }
-
-const isThenable = (value: unknown): boolean =>
-	typeof (value as { then?: unknown } | null | undefined)?.then === 'function';
 
 /** `patch` over `draft`; anything but a plain synchronous answer is an error. */
 function merged<Draft extends object>(draft: Draft, patch: unknown): Draft {
