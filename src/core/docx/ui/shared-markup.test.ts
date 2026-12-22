@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createDocument, type Comment, type DocumentModel } from '../model';
+import {
+	createDocument,
+	type Block,
+	type Comment,
+	type DocumentModel,
+	type InlineImage,
+} from '../model';
 import { ownMarkup, withOwnMarkup } from './shared-markup';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -33,5 +39,68 @@ describe('withOwnMarkup', () => {
 		const checked = withOwnMarkup(shared, own);
 		expect(checked.comments).toEqual([comment(), comment({ id: '2' })]);
 		expect(shared.comments![0]).toEqual(comment(extra));
+	});
+});
+
+const picture = (extra: Partial<InlineImage> = {}): InlineImage => ({
+	relId: 'rId5',
+	partName: 'word/media/image1.png',
+	contentType: 'image/png',
+	widthPx: 10,
+	heightPx: 10,
+	...extra,
+});
+const copied = {
+	sourceXml: `<w:r xmlns:w="${W}"><w:drawing/></w:r>`,
+	sourceRelationships: { rId9: { type: 'image', partName: 'word/media/image1.png' } },
+};
+const holding = (image: InlineImage): Block => ({
+	type: 'paragraph',
+	id: 'p1',
+	runs: [{ text: 'a' }, { text: '', image }],
+});
+const table = (block: Block): Block => ({
+	type: 'table',
+	id: 't1',
+	rows: [[{ paragraphs: [], sourceBlocks: [block] }]] as never,
+});
+const box = (block: Block): Block =>
+	holding(picture({ textBoxContent: { blocks: [block] } as never }));
+
+describe('withOwnMarkup for pictures', () => {
+	const places: [string, (block: Block) => Partial<DocumentModel>][] = [
+		['the text', (block) => ({ blocks: [block] })],
+		['a table', (block) => ({ blocks: [table(block)] })],
+		['a text box', (block) => ({ blocks: [box(block)] })],
+		['a footnote', (block) => ({ footnotes: [{ id: '1', blocks: [block] }] as never })],
+		['an endnote', (block) => ({ endnotes: [{ id: '1', blocks: [block] }] as never })],
+		[
+			'a header',
+			(block) => ({ sections: [{ headers: { default: { blocks: [block] } } }] as never }),
+		],
+	];
+
+	it.each(places)('keeps a drawing of the own document in %s', (_name, place) => {
+		const document = { ...createDocument(), ...place(holding(picture(copied))) };
+		expect(withOwnMarkup(structuredClone(document), ownMarkup(document))).toEqual(document);
+		expect(withOwnMarkup(document, ownMarkup(document))).toBe(document);
+	});
+
+	it.each(places)('writes the picture itself for another drawing in %s', (_name, place) => {
+		const shared = { ...createDocument(), ...place(holding(picture(copied))) };
+		const before = structuredClone(shared);
+		expect(withOwnMarkup(shared, ownMarkup())).toEqual({
+			...createDocument(),
+			...place(holding(picture())),
+		});
+		expect(shared).toEqual(before);
+	});
+
+	it('writes the text of a drawing that its fields do not describe', () => {
+		const shape = picture({ ...copied, partName: '', unsupported: 'SmartArt', altText: 'Plan' });
+		const shared = { ...createDocument(), blocks: [holding(shape)] };
+		expect(withOwnMarkup(shared, ownMarkup()).blocks).toMatchObject([
+			{ runs: [{ text: 'a' }, { text: 'Plan' }] },
+		]);
 	});
 });

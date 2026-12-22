@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // Markup that saving copies as it is, in a document that two people of a step session share.
-import { createDocument, type Comment, type DocumentModel } from 'ooxml-core/docx';
+import { createCollabSession, createMemoryHub, transportProvider } from 'ooxml-core/collab';
+import { createDocument, loadDocx, type Comment, type DocumentModel } from 'ooxml-core/docx';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EditorCore } from './editor-core';
 import { createCollaborationAuthority, DocxEditorElement } from './index';
+import { openLabels } from './mailings/stationery';
 
 const editors: DocxEditorElement[] = [];
 afterEach(() => {
@@ -19,7 +21,7 @@ const comment = (id: string): Comment => ({
 	id,
 	author: 'Ada',
 	text: id,
-	contentXml: `<w:comment xmlns:w="${W}"><w:p><w:r><w:t>${id}</w:t></w:r></w:p></w:comment>`,
+	contentXml: `<w:comment xmlns:w="${W}"><w:p><w:r><w:t>${id} markup</w:t></w:r></w:p></w:comment>`,
 });
 
 function mount(comments: Comment[]): DocxEditorElement {
@@ -70,6 +72,39 @@ describe('markup of a comment in a shared document', () => {
 		const comments = [comment('own'), comment('host')];
 		editor.applyDocumentModel({ ...editor.documentModel!, comments });
 		expect(editor.documentModel!.comments).toEqual(comments);
+	});
+
+	it('is kept in the comments the host gives a room it creates', () => {
+		const editor = mount([comment('own')]);
+		const session = createCollabSession({
+			roomId: 'comments',
+			provider: transportProvider({ transport: createMemoryHub().createTransport('comments') }),
+			user: { name: 'Ada' },
+			heartbeatMs: 0,
+			teardown: false,
+		});
+		const comments = [comment('own'), comment('host')];
+		editor.startYjsCollaboration(session, {
+			documentId: 'source',
+			initializeIfEmpty: true,
+			initialComments: comments,
+		});
+		editor.stopCollaboration(true);
+		session.destroy();
+		expect(editor.documentModel!.comments).toEqual(comments);
+	});
+
+	it('is not in the labels document opened from it', async () => {
+		const editor = shared();
+		const { core } = editor as unknown as { core: EditorCore };
+		const files: Uint8Array[] = [];
+		editor.addEventListener('file-command', (event) => {
+			event.preventDefault();
+			if (event.detail.command === 'openMergedDocument') files.push(event.detail.bytes);
+		});
+		await openLabels(core, core.model, () => true);
+		const { model } = await loadDocx(files[0]!);
+		expect(model.comments!.map(({ text }) => text)).toEqual(['own markup', 'new']);
 	});
 
 	it('is not checked in a document that was never shared', () => {
