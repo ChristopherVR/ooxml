@@ -65,11 +65,18 @@ interface Open {
 	props: PastedRunProperties;
 }
 
+/** Whether the tokens hold text alone, as a copy from inside a sentence may: no block to be in. */
+const inlineOnly = (tokens: readonly HtmlToken[]) =>
+	!tokens.some(
+		(token) => token.kind === 'open' && (PARAGRAPHS.test(token.name) || STRUCTURE.has(token.name)),
+	);
+
 /**
  * The table cell an open paragraph is in (`body` outside tables), or undefined when no paragraph
- * is open.
+ * is open. A fragment of text alone (`inline`) is one paragraph's content.
  */
-function openCell(stack: readonly Open[]): Open | 'body' | undefined {
+function openCell(stack: readonly Open[], inline: boolean): Open | 'body' | undefined {
+	if (inline) return 'body';
 	if (!stack.some((entry) => PARAGRAPHS.test(entry.source))) return undefined;
 	let cell: Open | 'body' = 'body';
 	for (const entry of stack) if (entry.source === 'td' || entry.source === 'th') cell = entry;
@@ -218,6 +225,7 @@ function normalizeTokens(
 	const stack: Open[] = [];
 	const hidden: boolean[] = [];
 	const fields = new FieldTracker();
+	const inline = inlineOnly(tokens);
 	let picture = 0;
 	const props = (): PastedRunProperties => stack.at(-1)?.props ?? {};
 	const close = (entry: Open) => {
@@ -235,7 +243,7 @@ function normalizeTokens(
 		}
 		if (hidden.includes(true)) continue;
 		if (token.kind === 'comment') {
-			fields.comment(token.text, out.length, openCell(stack));
+			fields.comment(token.text, out.length, openCell(stack, inline));
 			continue;
 		}
 		if (token.kind === 'text') {

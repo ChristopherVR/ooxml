@@ -188,6 +188,35 @@ describe('Word clipboard HTML', () => {
 			);
 		expect(field(' DDEAUTO app file ')).toContain('Shown');
 		expect(field(' DDEAUTO app file ')).not.toContain('data-field');
-		expect(field(' PAGE ')).toContain('data-field=" PAGE "');
+		expect(field(' PAGE ')).toContain('data-field="PAGE"');
+		expect(field(' RD notes.docx ')).not.toContain('data-field');
+		expect(field(' "INCLUDE"TEXT notes ')).not.toContain('data-field');
+	});
+
+	it('keeps a field copied from inside a sentence, where no paragraph is on the clipboard', () => {
+		const html = normalizeWordClipboardHtml(
+			'<html xmlns:w="urn:schemas-microsoft-com:office:word"><body><!--StartFragment-->' +
+				"<span>page <!--[if supportFields]><span style='mso-element:field-begin'></span> PAGE " +
+				"<span style='mso-element:field-separator'></span><![endif]-->4" +
+				"<!--[if supportFields]><span style='mso-element:field-end'></span><![endif]-->" +
+				'</span><!--EndFragment--></body></html>',
+		)!;
+		expect(html).toContain('data-field-code=" PAGE "');
+		expect(html).toContain('<span data-field="PAGE">4</span>');
+		expect(html).not.toContain('<p');
+	});
+
+	it('pastes results alone once the repeated field code would grow past the limit', () => {
+		const paste = (runs: number) =>
+			normalizeWordClipboardHtml(
+				'<html xmlns:w="urn:schemas-microsoft-com:office:word"><body><p>' +
+					`<!--[if supportFields]><span style='mso-element:field-begin'></span> QUOTE ${'x'.repeat(60_000)}` +
+					`<span style='mso-element:field-separator'></span><![endif]-->${'<b>y</b>'.repeat(runs)}` +
+					"<!--[if supportFields]><span style='mso-element:field-end'></span><![endif]-->" +
+					'</p></body></html>',
+			)!;
+		expect(paste(3)).toContain('data-field=');
+		expect(paste(50)).not.toContain('data-field');
+		expect(paste(50)).toContain('<b>y</b>'.repeat(50));
 	});
 });

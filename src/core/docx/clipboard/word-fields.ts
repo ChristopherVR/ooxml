@@ -25,6 +25,11 @@ type MarkKind = 'begin' | 'separate' | 'end' | 'open' | 'close';
 
 const MAX_CODE = 65_536;
 const MAX_DEPTH = 32;
+/**
+ * The most field markup one paste gets, in characters: every run of a result repeats the field's
+ * code, so a long code around many runs would grow far beyond what was pasted.
+ */
+const MAX_MARKUP = 1_048_576;
 
 /**
  * Fields whose result alone is pasted, besides those `fieldFromOutside` refuses. The clipboard can
@@ -146,16 +151,37 @@ export class FieldTracker {
 		this.marks.push({ at, kind: 'end', field });
 	}
 
-	/** `html` with the markers of the whole fields, and nothing of the others but their results. */
+	/** The innermost whole field that text of `field` belongs to. */
+	private owner(field: Field): Field | undefined {
+		let owner: Field | undefined = field;
+		while (owner && !owner.complete) owner = owner.parent;
+		return owner;
+	}
+
+	/** Whether the markup of the whole fields fits `MAX_MARKUP`. */
+	private fits(): boolean {
+		let size = 0;
+		for (const { kind, field } of this.marks) {
+			if (kind === 'open') size += this.owner(field)?.code.length ?? 0;
+			else if (kind === 'begin' && field.complete) size += field.code.length;
+			if (size > MAX_MARKUP) return false;
+		}
+		return true;
+	}
+
+	/**
+	 * `html` with the markers of the whole fields, and nothing of the others but their results. A
+	 * paste whose field markup would pass `MAX_MARKUP` keeps the results alone.
+	 */
 	finish(html: string): string {
+		if (!this.fits()) return html;
 		let out = '';
 		let from = 0;
 		for (const { at, kind, field } of this.marks) {
 			out += html.slice(from, at);
 			from = at;
 			if (kind === 'open' || kind === 'close') {
-				let owner: Field | undefined = field;
-				while (owner && !owner.complete) owner = owner.parent;
+				const owner = this.owner(field);
 				if (owner)
 					out +=
 						kind === 'close' ? '</span>' : `<span data-field="${escapeAttribute(owner.code)}">`;
