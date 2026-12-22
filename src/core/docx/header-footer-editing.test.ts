@@ -74,6 +74,25 @@ describe('header and footer editing', () => {
 			'word/header2.xml',
 		);
 	});
+	it('keeps the header of a new section when the section after it gets one of its own', async () => {
+		const loaded = await loadDocx(await fixture());
+		const model = cloneModel(loaded.model);
+		const [first, last] = [at(model.sections, 0), at(model.sections, 1)];
+		// A break after the first paragraph of the last section, whose header is then unlinked.
+		model.blocks.splice(1, 0, { type: 'paragraph', id: 'new', runs: [{ text: 'New' }] });
+		const own = { ...must(last.headers?.default, 'header'), sourcePartName: 'word/header1.xml' };
+		model.sections = [
+			first,
+			{ ...structuredClone(last), endsAtBlockId: 'new' },
+			{ ...last, headers: { default: { ...own, partName: 'word/header2.xml' } } },
+		];
+		const { model: saved } = await loadDocx(await loaded.save(model));
+		expect(saved.sections?.map(({ headers }) => headers?.default?.partName)).toEqual([
+			'word/header1.xml',
+			'word/header1.xml',
+			'word/header2.xml',
+		]);
+	});
 	it('rewrites only the edited header part and keeps its formatting', async () => {
 		const original = await fixture();
 		const loaded = await loadDocx(original);
