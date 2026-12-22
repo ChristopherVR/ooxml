@@ -2363,7 +2363,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       ECMA-376 hash, written back on save).
 - [ ] **P2** Restrict Editing leftovers: only "Everyone" exceptions (no per-user list); an
       exception that continues across paragraphs or sits between blocks, and column-range
-      permissions (`w:colFirst`), are enforced but cannot be edited in the pane (a range whose
+      permissions (`w:colFirst`), are enforced but cannot be edited in the pane (saving a table
+      whose cells changed turns a column range into one range for each paragraph it covers, so a
+      row added later is outside it; a range whose
       extent cannot be read for certain opens nothing, `docx/permission-extents.test.ts`); deleting
       part of a paragraph around an exception and undoing it leaves the exception over all the
       restored text until the file is reopened; text typed at the very end of an exception that began
@@ -2417,6 +2419,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `commentsExtensible` entries (the people part stays), in the model's accept and reject
       commands as in the editor; part of the range keeps the comment on the text left (Word 16
       COM measurements, 2026-12-10; `docx/revision-comments.test.ts`).
+- [ ] **P2** In a shared document (a Yjs room), two people who drag the same paragraph while apart
+      lose letters of the text once they meet: the room merges the two moves letter by letter, so
+      "three" can become "hree". Cutting and pasting the paragraph keeps all text, once for each
+      person who moved it (`ui/src/docx/collaboration-duplicate-moves.test.ts`).
 - [ ] **P3** A comment anchor written directly inside a table row or cell (outside its paragraphs,
       which Word does not write) is not tracked, and a comment anchored only to a picture or other
       object is not copied by a paste.
