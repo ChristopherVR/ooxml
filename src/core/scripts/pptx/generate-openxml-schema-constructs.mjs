@@ -29,8 +29,9 @@ function readConstructs(schemaDir) {
 	return [...constructs].sort();
 }
 
-function generatedSource(constantName, edition, constructs) {
-	const rows = Array.from(
+/** Eight ids to a line. */
+function rowsOf(constructs) {
+	return Array.from(
 		{ length: Math.ceil(constructs.length / 8) },
 		(_, index) =>
 			`\t${constructs
@@ -38,14 +39,47 @@ function generatedSource(constantName, edition, constructs) {
 				.map((id) => JSON.stringify(id))
 				.join(', ')},`,
 	);
+}
+
+function transitionalSource(constructs) {
 	return [
-		`/** Generated from the ECMA-376 5th edition ${edition} XSD set. */`,
+		'/** Generated from the ECMA-376 5th edition Transitional XSD set. */',
 		'// oxfmt-ignore',
-		`export const ${constantName} = [`,
-		...rows,
+		'export const OPENXML_TRANSITIONAL_SCHEMA_CONSTRUCT_IDS = [',
+		...rowsOf(constructs),
 		'] as const;',
 		'',
 	].join('\n');
+}
+
+/** Strict as Transitional without what only Transitional names, so shared names are held once. */
+function strictSource(strict, transitional) {
+	const missing = strict.filter((id) => !transitional.includes(id));
+	if (missing.length) throw new Error(`Only Strict names these: ${missing.join(', ')}`);
+	return `/** Generated from the ECMA-376 5th edition Strict XSD set. */
+import { OPENXML_TRANSITIONAL_SCHEMA_CONSTRUCT_IDS } from './schema-constructs-transitional.generated';
+
+// Strict is Transitional without these, so the shared names are held once.
+// oxfmt-ignore
+const TRANSITIONAL_ONLY = [
+${rowsOf(transitional.filter((id) => !strict.includes(id))).join('\n')}
+] as const;
+
+type StrictSchemaConstructId = Exclude<
+	(typeof OPENXML_TRANSITIONAL_SCHEMA_CONSTRUCT_IDS)[number],
+	(typeof TRANSITIONAL_ONLY)[number]
+>;
+
+export const OPENXML_STRICT_SCHEMA_CONSTRUCT_IDS: readonly StrictSchemaConstructId[] =
+	/* @__PURE__ */ withoutTransitionalOnly();
+
+function withoutTransitionalOnly(): StrictSchemaConstructId[] {
+	const left = new Set<string>(TRANSITIONAL_ONLY);
+	return OPENXML_TRANSITIONAL_SCHEMA_CONSTRUCT_IDS.filter(
+		(id): id is StrictSchemaConstructId => !left.has(id),
+	);
+}
+`;
 }
 
 const strict = readConstructs(strictDir);
@@ -54,11 +88,11 @@ const destination = resolve(outputDir);
 mkdirSync(destination, { recursive: true });
 writeFileSync(
 	join(destination, 'schema-constructs-strict.generated.ts'),
-	generatedSource('OPENXML_STRICT_SCHEMA_CONSTRUCT_IDS', 'Strict', strict),
+	strictSource(strict, transitional),
 );
 writeFileSync(
 	join(destination, 'schema-constructs-transitional.generated.ts'),
-	generatedSource('OPENXML_TRANSITIONAL_SCHEMA_CONSTRUCT_IDS', 'Transitional', transitional),
+	transitionalSource(transitional),
 );
 writeFileSync(
 	join(destination, 'schema-constructs.generated.ts'),
