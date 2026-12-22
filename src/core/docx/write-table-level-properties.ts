@@ -155,7 +155,7 @@ export function patchTableGrid(
 		let column = old[index];
 		if (!column) {
 			column = makeW(doc, 'gridCol');
-			grid.appendChild(column);
+			grid.insertBefore(column, first(grid, 'tblGridChange') ?? null);
 		}
 		if (column.getAttributeNS(WORD_NS, 'w') !== String(width)) setW(column, 'w', String(width));
 	});

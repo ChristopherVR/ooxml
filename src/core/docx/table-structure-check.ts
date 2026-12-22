@@ -100,13 +100,13 @@ function cellAccepted(cell: XmlElement): boolean {
  * `hMerge` (read and written as `gridSpan`), nested tables, rows short of the grid (`gridBefore`,
  * `gridAfter`), any paragraph content (fields, hyperlinks, bookmarks, equations, pictures, tracked
  * text), content controls and custom XML around rows, cells and a cell's paragraphs, row
- * exceptions (`w:tblPrEx`) and tracked row and cell changes. Not yet: tracked merges
+ * exceptions (`w:tblPrEx`) and tracked grid, row and cell changes. Not yet: tracked merges
  * (`cellMerge`). The caller still checks that the cells fit the grid (`tableGrid`).
  */
 export function canRestructureTable(table: XmlElement): boolean {
 	if (!only(table, ['tblPr', 'tblGrid', 'tr', 'sdt', 'customXml', ...RANGE_MARKERS])) return false;
 	const grid = first(table, 'tblGrid');
-	if (!grid || !only(grid, ['gridCol'])) return false;
+	if (!grid || !only(grid, ['gridCol', 'tblGridChange'])) return false;
 	if (!wrappersHold(table, ['tr'])) return false;
 	const rows = flatRows(table).map((entry) => entry.element);
 	if (!rows.length) return false;

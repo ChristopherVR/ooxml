@@ -319,7 +319,9 @@ function parseRowProperties(row: XmlElement): TableRowProperties {
 
 /** Flags a table whose cells tile its grid and whose XML the structure editors can keep. */
 function markRestructurable(table: Table, node: XmlElement): void {
-	if (canRestructureTable(node) && tableGrid(table)) table.restructurable = true;
+	// A tracked change of the grid is resolved before the columns are edited again.
+	if (!table.gridRevision && canRestructureTable(node) && tableGrid(table))
+		table.restructurable = true;
 }
 
 /** Parses a `w:tbl`, including grid widths, merges, borders, shading and table style/look. */

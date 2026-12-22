@@ -291,7 +291,9 @@ describe('a table one reviewer gave another column', () => {
 					['C', 'D'],
 				],
 			]);
-			expect(listRevisions(model).map(({ author }) => author)).not.toContain('Unmarked');
+			// The change of the grid names no author in the file, and its cells carry it for Word.
+			const changes = listRevisions(model).filter(({ kind }) => kind !== 'tableChange');
+			expect(changes.map(({ author }) => author)).not.toContain('Unmarked');
 		}
 	});
 

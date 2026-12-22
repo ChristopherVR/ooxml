@@ -16,6 +16,26 @@ interface Resolved {
 }
 
 /**
+ * `base` without the rows that `table` lacks whole, as resolving a tracked row leaves them out: the
+ * table writer takes those out. Cells without a revision of their own tell them from a row whose
+ * cells went one by one.
+ */
+function withoutLostRows(table: Table, base: Table): Table {
+	const now = new Set(table.rows.flat().map(keyOf));
+	const lost = (row: TableCell[], index: number) =>
+		Boolean(base.rowProperties?.[index]?.revision) &&
+		row.every((cell) => !now.has(keyOf(cell))) &&
+		row.some((cell) => !cell.cellRevision);
+	const kept = base.rows.flatMap((row, index) => (lost(row, index) ? [] : [index]));
+	if (kept.length === base.rows.length) return base;
+	return {
+		...base,
+		rows: kept.map((index) => base.rows[index]!),
+		rowProperties: kept.map((index) => base.rowProperties?.[index] ?? {}),
+	};
+}
+
+/**
  * The cells of `base` with a cell revision that `table` resolved, or undefined when there are
  * none or `table` also changed its rows or cells in another way.
  */
@@ -113,7 +133,7 @@ function patchResolvedCells(doc: XmlDocument, node: XmlElement, resolved: readon
 
 /**
  * Writes `table` through `write` in the shape it was loaded with when it only resolved cell
- * revisions, then removes or unmarks the resolved cells; otherwise writes it as it is.
+ * revisions (and tracked rows), then removes or unmarks the resolved cells; otherwise writes it as it is.
  */
 export function writeResolvedCells(
 	doc: XmlDocument,
@@ -121,9 +141,10 @@ export function writeResolvedCells(
 	base: Table | undefined,
 	write: (table: Table) => XmlElement,
 ): XmlElement {
-	const resolved = base && resolvedCells(table, base);
-	if (!resolved || !base) return write(table);
-	const written = write(loadedShape(table, base));
+	const shape = base && withoutLostRows(table, base);
+	const resolved = shape && resolvedCells(table, shape);
+	if (!resolved || !shape) return write(table);
+	const written = write(loadedShape(table, shape));
 	patchResolvedCells(doc, written, resolved);
 	return written;
 }
