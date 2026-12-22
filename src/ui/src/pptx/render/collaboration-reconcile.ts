@@ -1,5 +1,6 @@
 // Compatibility exports: document operations live in ooxml-core.
 export {
+	awaitedValues,
 	createRoomBaseline,
 	notedEdits,
 	rebaseTextSegments,

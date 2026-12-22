@@ -491,6 +491,15 @@ export function readElementFromYMap(
 			element[key] = value;
 		}
 	});
+	// A table whose replacement has yet to arrive: `edits` still knows the one before.
+	for (const [key, field] of edits ? Object.entries(REV_COMPLEX_ELEMENT) : []) {
+		if (isLoggedKey(key) && ymap.get(key) === undefined) {
+			const text = edits!.read(ymap, place, key, lost);
+			if (text !== undefined) {
+				element[field] = parseInbound(media, text, issues);
+			}
+		}
+	}
 	readAssetFields(ymap, assets, element);
 	if (media) {
 		inboundFields(element, Object.keys(element), media, issues);

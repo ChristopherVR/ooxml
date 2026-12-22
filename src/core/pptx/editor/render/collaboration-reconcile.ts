@@ -56,7 +56,7 @@ import { longestIncreasing } from '../../../geometry/longest-increasing';
 
 export { createRoomBaseline, type RoomBaseline } from './collaboration-baseline';
 export { noteLiveText } from './collaboration-live-text';
-export { type EditStep, notedEdits, roomEdits } from './collaboration-edits';
+export { awaitedValues, type EditStep, notedEdits, roomEdits } from './collaboration-edits';
 export { rebaseSlides } from './collaboration-rebase';
 export { rebaseTextSegments } from './collaboration-rebase-text';
 

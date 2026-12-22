@@ -448,7 +448,7 @@ type Kept = Pick<YMapLike, 'get'>;
 export type EditPlace = readonly [slideId: string | undefined, elementId?: string];
 
 export interface RoomEdits {
-	/** The text of a value with everyone's changes; `lost` gets those of this page with no place. */
+	/** The text of a value with everyone's changes, also while it is not in `ymap`; `lost` gets those of this page with no place. */
 	read: (ymap: YMapLike, place: EditPlace, key: string, lost: string[]) => string | undefined;
 	/** Change a value, or write it on a new map (`isNew`) of an item that may have moved. */
 	write: (
@@ -498,6 +498,38 @@ interface LastState {
 	state: State;
 }
 const lastStates = new WeakMap<object, Map<string, LastState>>();
+
+/**
+ * What a map last held of the fields in NEVER_EMPTY, with its note. Updates may arrive out of
+ * order, and of one that has to wait for another Yjs applies the deletions at once: until the rest
+ * comes the map then has no table at all. This page goes on with the one before, so that an edit
+ * made meanwhile starts from a state the others know.
+ */
+const lastHeld = new WeakMap<YMapLike, Map<string, Map<string, unknown>>>();
+function hold(ymap: YMapLike, key: string, text: string, named: unknown): void {
+	if (NEVER_EMPTY.has(FIELDS[key]!)) {
+		const held = lastHeld.get(ymap) ?? new Map<string, Map<string, unknown>>();
+		const pair: [string, unknown][] = [
+			[key, text],
+			[noteKey(key), named],
+		];
+		lastHeld.set(ymap, held.set(key, new Map(pair)));
+	}
+}
+/** A value and its note as `ymap` has them, or as it last had them when it now has neither. */
+function heldBy(ymap: YMapLike, key: string): Kept {
+	const text = ymap.get(key);
+	if (typeof text !== 'string') {
+		return lastHeld.get(ymap)?.get(key) ?? ymap;
+	}
+	hold(ymap, key, text, ymap.get(noteKey(key)));
+	return ymap;
+}
+/** What `ymap` lacks only because a change has yet to arrive in full, by key. */
+export function awaitedValues(ymap: YMapLike): Map<string, unknown> {
+	const held = [...(lastHeld.get(ymap) ?? [])].filter(([key]) => ymap.get(key) === undefined);
+	return new Map(held.flatMap(([, pair]) => [...pair]).filter(([, value]) => value !== undefined));
+}
 
 /**
  * The notes of a room as they are now; make one for each read or write of the deck. `skipped`:
@@ -565,8 +597,9 @@ export function roomEdits(
 			for (const key of Object.keys(FIELDS)) {
 				const name = valueKey(place, key);
 				if (byValue.has(name) && !before.has(name)) {
+					const held = heldBy(ymap, key);
 					const keys = [key, noteKey(key)];
-					before.set(name, new Map(keys.map((item) => [item, ymap.get(item)])));
+					before.set(name, new Map(keys.map((item) => [item, held.get(item)])));
 				}
 			}
 		});
@@ -689,6 +722,7 @@ export function roomEdits(
 	const putNoted = (ymap: YMapLike, key: string, value: string | undefined, id: string): void => {
 		ymap.set(key, value ?? '');
 		ymap.set(noteKey(key), id);
+		hold(ymap, key, value ?? '', id);
 	};
 	const add = (name: string, raw: string, found: State, next: string): string => {
 		unread.splice(0).forEach(erase);
@@ -718,8 +752,12 @@ export function roomEdits(
 
 	return {
 		read(ymap, place, key, lost) {
-			const raw = textAt(ymap, key);
-			const found = state(ymap, valueKey(place, key), key);
+			const kept = heldBy(ymap, key);
+			const raw = textAt(kept, key);
+			if (raw === undefined && NEVER_EMPTY.has(FIELDS[key]!)) {
+				return undefined;
+			}
+			const found = state(kept, valueKey(place, key), key);
 			if (!found) {
 				return raw || undefined;
 			}
@@ -728,7 +766,7 @@ export function roomEdits(
 			const old = unseen.get(name);
 			const left = [
 				...found.dropped,
-				...(old !== undefined && old !== ymap.get(noteKey(key)) ? [old] : []),
+				...(old !== undefined && old !== kept.get(noteKey(key)) ? [old] : []),
 				...(own?.stuck.has(name) ? [own.stuck.get(name)!] : []),
 			];
 			// One notice for one value, however many of its changes were left out.
@@ -737,12 +775,13 @@ export function roomEdits(
 		},
 		write(ymap, place, key, next, isNew = false) {
 			const name = valueKey(place, key);
-			const kept: Kept | undefined = isNew ? before.get(name) : ymap;
+			const kept: Kept | undefined = isNew ? before.get(name) : heldBy(ymap, key);
 			if (!kept) {
 				// A new item: what was noted for one of the same id before it is not about this one.
 				forget(name);
 				if (next !== undefined) {
 					ymap.set(key, next);
+					hold(ymap, key, next, undefined);
 				}
 				return;
 			}
@@ -803,7 +842,8 @@ export function roomEdits(
 					done.add(name);
 					const mark = noteKey(key);
 					// An item that the undo brought back has only what it has now.
-					const was: Kept = before.get(name) ?? new Map([key, mark].map((k) => [k, ymap.get(k)]));
+					const held = heldBy(ymap, key);
+					const was: Kept = before.get(name) ?? new Map([key, mark].map((k) => [k, held.get(k)]));
 					const kept = textAt(was, key);
 					const found = state(was, name, key);
 					if (!found) {
@@ -811,7 +851,7 @@ export function roomEdits(
 					}
 					const changed = edits.flatMap(([id, value]) => (value === name ? [id] : []));
 					const raw = kept ?? '';
-					const left = textAt(ymap, key) ?? '';
+					const left = textAt(ymap, key) || (NEVER_EMPTY.has(field) ? raw : '');
 					ownEdits.get(ydoc)?.stuck.delete(name);
 					const { text: next, isStuck } = stepped(field, notes, found, raw, left, changed, isRedo);
 					if (next === found.text && !isStuck) {

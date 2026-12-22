@@ -1,10 +1,9 @@
 /**
  * One person's second change arrives before the first. Yjs then takes out what the second replaced,
- * and holds back what it put there: somebody who edits that value just then sees none. The smallest
- * sequences of the random sessions (collaboration-fuzz.test.ts) in which this pushed a change out.
+ * and holds back what it put there. The smallest sequences of the random sessions
+ * (collaboration-fuzz.test.ts) in which this pushed a change, a table or a chart out.
  */
 import type { PptxSlide } from 'ooxml-core/pptx';
-import { REMOTE_EDIT_DROPPED } from 'ooxml-core/pptx/editor/render/collaboration-sync';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
@@ -142,11 +141,22 @@ const addCategory: Edit = ({ elements }) => {
 };
 
 describe('a change that arrives before the one it follows', () => {
-	it.each<[string, Edit, Edit, 't' | 'c']>([
-		['a cell and a new row (seed 275)', setCell, addRow, 't'],
-		['two values of a chart (seed 39)', setValue(0, 11), setValue(2, 23), 'c'],
-		['a new category and a value (seed 39)', addCategory, setValue(2, 23), 'c'],
-	])('leaves everyone with one deck: %s', (_name, change, unshared, elementId) => {
+	// `expected` makes the same two edits in an order in which their places are still right.
+	it.each<[string, Edit, Edit, Edit[]]>([
+		['a cell and a new row (seed 275)', setCell, addRow, [setCell, addRow]],
+		[
+			'two values of a chart (seed 39)',
+			setValue(0, 11),
+			setValue(2, 23),
+			[setValue(0, 11), setValue(2, 23)],
+		],
+		[
+			'a new category and a value (seed 39)',
+			addCategory,
+			setValue(2, 23),
+			[setValue(2, 23), addCategory],
+		],
+	])('keeps both changes: %s', (_name, change, unshared, expected) => {
 		for (const ids of ORDERS) {
 			const { author, other, settle } = room(ids);
 			author.edit(({ elements }) => (elements[0].altText = 'first'));
@@ -157,21 +167,14 @@ describe('a change that arrives before the one it follows', () => {
 			Y.applyUpdate(other.doc, author.sent[1]!, 'remote');
 			other.publish();
 			const end = settle();
-			// One of the two changes is there, whole, and only the author of the other one is told.
-			const holds = (edit: Edit) => {
-				const page = structuredClone(deck()) as unknown as Page[];
-				edit(page[0]!);
-				const at = elementId === 't' ? 1 : 2;
-				return JSON.stringify(end.slide.elements[at]) === JSON.stringify(page[0]!.elements[at]);
-			};
-			expect(holds(change)).toBe(!holds(unshared));
-			const [told, untold] = holds(change) ? [end.other, end.author] : [end.author, end.other];
-			expect(told).toMatchObject([{ code: REMOTE_EDIT_DROPPED, elementId }]);
-			expect(untold).toStrictEqual([]);
+			const [page] = structuredClone(deck()) as unknown as Page[];
+			expected.forEach((edit) => edit(page!));
+			expect(end.slide.elements.slice(1)).toMatchObject(page!.elements.slice(1));
+			expect([end.author, end.other]).toStrictEqual([[], []]);
 		}
 	});
 
-	it('leaves everyone with one deck when the unshared value is undone (seed 126)', () => {
+	it('takes back only the unshared value when that is undone (seed 126)', () => {
 		for (const ids of ORDERS) {
 			const { author, other, settle } = room(ids);
 			author.edit(({ elements }) => (elements[0].altText = 'first'));
@@ -183,11 +186,21 @@ describe('a change that arrives before the one it follows', () => {
 			other.publish();
 			other.history.undo();
 			const end = settle();
-			// There is no chart to go back to where the value was written: undo must not take it out.
-			const { values } = end.slide.elements[2].chartData.series[0]!;
-			expect([ids, values, end.author.length, end.other.length]).toStrictEqual(
-				ids[1] > ids[0] ? [ids, [0, 43, 0], 1, 1] : [ids, [0, 0, 46], 0, 1],
-			);
+			expect(end.slide.elements[2].chartData.series[0]!.values).toStrictEqual([0, 0, 46]);
+			expect([end.author, end.other]).toStrictEqual([[], []]);
 		}
+	});
+
+	it('shows the table from before, so that a copy of the slide has one (seed 74)', () => {
+		const { author, other } = room([10, 11]);
+		author.edit(({ elements }) => (elements[0].altText = 'first'));
+		author.publish();
+		author.edit(setCell);
+		author.publish();
+		Y.applyUpdate(other.doc, author.sent[1]!, 'remote');
+		const [page] = other.shown() as unknown as Page[];
+		expect(page!.elements[1].tableData.rows).toHaveLength(3);
+		const [read] = readSlidesFromYDoc(other.doc) as unknown as Page[];
+		expect(read!.elements[1].tableData.rows).toHaveLength(3);
 	});
 });
