@@ -183,6 +183,27 @@ describe('items of a repeating section', () => {
 		expect(xml.match(/<w15:repeatingSection\b/g)).toHaveLength(1);
 	});
 
+	it('refuses a cell that also holds a table, which cannot be saved with it', async () => {
+		const inner = table(`<w:tr>${cell(p('inner'))}${cell(p('b'))}</w:tr>`);
+		const inCell = sdt(undefined, one(p('Ada')) + one(p('Bob')), section);
+		const load = async (content: string) =>
+			(await template(table(`<w:tr>${cell(content)}${cell(p('b'))}</w:tr>`) + after)).model;
+		const model = await load(inCell + inner + p('tail'));
+		expect(textOf(model.blocks)).toEqual(['Ada', 'Bob', 'inner', 'b', 'tail', 'b', 'After']);
+		for (const how of ['before', 'after', 'delete'] as const)
+			expect(refusal(model, 'Ada', how)).toBe('nested');
+		const around = await load(p('head') + inner + p('tail'));
+		const [head, tail] = ['head', 'tail'].map((text) => idOf(around.blocks, text));
+		expect(insertRepeatingSection(around, around.blocks, head!, tail!)).toBe('nested');
+		expect(insertRepeatingSection(around, around.blocks, tail!, tail!)).toBeTypeOf('object');
+		// A section around the rows of the table in the cell is not in that cell's own blocks.
+		const rows = (text: string) => `<w:tr>${cell(p(text))}${cell(p('b'))}</w:tr>`;
+		const deep = await load(
+			table(sdt(undefined, one(rows('Tea')) + one(rows('Milk')), section)) + p('tail'),
+		);
+		expect(refusal(deep, 'Tea', 'after')).toBeTypeOf('object');
+	});
+
 	it('honours the section, its locks and the locks in the item', async () => {
 		const two = one(p('Ada')) + one(p('Bob'));
 		const load = async (body: string) => (await template(body + after)).model;

@@ -15,6 +15,8 @@ export interface Level {
 	/** The unit that holds the paragraph. */
 	index: number;
 	chains: (readonly ContentControl[])[];
+	/** The blocks of a table cell that has a table among them. */
+	besideTable?: boolean;
 	/** The story with this list replaced by `units`. */
 	replace(units: readonly Block[]): Block[];
 }
@@ -73,9 +75,10 @@ export function levelsAround(blocks: readonly Block[], id: string): Level[] {
 	const row = rows[at]!;
 	const column = row.cells.findIndex((cell) => cellBlocks(cell).some((inner) => holds(inner, id)));
 	const cell = row.cells[column]!;
-	for (const level of levelsAround(cellBlocks(cell), id))
+	for (const [inner, level] of levelsAround(cellBlocks(cell), id).entries())
 		levels.push({
 			...level,
+			...(inner === 0 && { besideTable: level.units.some((unit) => unit.type === 'table') }),
 			replace: (units) => {
 				const next = level.replace(units);
 				const changed: TableCell = {

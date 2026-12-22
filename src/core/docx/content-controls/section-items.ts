@@ -28,6 +28,8 @@ export type SectionItemRefusal =
 	| 'last'
 	/** A merged cell runs on past the item's rows. */
 	| 'merged'
+	/** The items are in a cell with a table in it: such a cell is saved with the blocks it has. */
+	| 'nested'
 	/** A drawing that only its source XML describes. */
 	| 'drawing'
 	/** The section's custom XML could not be kept in step. */
@@ -93,6 +95,7 @@ function refusalFor(
 		if (locked) return 'locked';
 	}
 	if (crossesMerge(place)) return 'merged';
+	if (place.level.besideTable) return 'nested';
 	if (!supported) return 'data';
 	if (edit !== 'delete' && !paragraphsIn(unit).every(copyableDrawings)) return 'drawing';
 	return undefined;

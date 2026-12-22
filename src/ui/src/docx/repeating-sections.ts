@@ -59,6 +59,7 @@ const REASONS: Record<SectionItemRefusal | 'crossing', LocalizationKey> = {
 	locked: 'A locked content control does not allow this.',
 	last: 'A repeating section keeps at least one item.',
 	merged: 'A merged cell runs past these rows.',
+	nested: 'The table in the same cell does not allow this.',
 	drawing: 'The item holds a drawing that cannot be copied.',
 	data: 'The data bound to this section cannot be kept in step.',
 	crossing: 'Select whole paragraphs or rows of one story.',

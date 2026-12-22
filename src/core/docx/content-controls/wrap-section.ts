@@ -11,8 +11,11 @@ import { withChain, asTable, fromTable } from './chains';
 import { forEachControl } from './controls';
 import { levelsAround, type Level } from './section-place';
 
-/** `locked`: what is around the selection may not be edited. `crossing`: it cuts a control or merge in two. */
-export type WrapRefusal = 'locked' | 'crossing';
+/**
+ * `locked`: what is around the selection may not be edited. `crossing`: it cuts a control or merge
+ * in two. `nested`: it holds a table that is in a cell, which cannot be saved in a control there.
+ */
+export type WrapRefusal = 'locked' | 'crossing' | 'nested';
 
 const ids = (chain: readonly ContentControl[] | undefined) =>
 	new Set((chain ?? []).map((control) => control.id));
@@ -61,6 +64,11 @@ export function insertRepeatingSection(
 	if (!place) return undefined;
 	const { level } = place;
 	const chains = level.chains.slice(place.from, place.to);
+	if (
+		level.besideTable &&
+		level.units.slice(place.from, place.to).some((unit) => unit.type === 'table')
+	)
+		return 'nested';
 	let shared = 0;
 	while (chains.every((chain) => chain[shared] && chain[shared]!.id === chains[0]![shared]!.id))
 		shared++;

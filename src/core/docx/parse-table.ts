@@ -104,6 +104,7 @@ function parseCell(
 ): TableCell {
 	const props = first(cell, 'tcPr');
 	const paragraphs: Paragraph[] = [];
+	const elements: XmlElement[] = [];
 	const bookmarks = blockBookmarkReader();
 	for (const { element, control: paragraphControl, outer } of flatChildren(cell, [
 		'p',
@@ -123,6 +124,7 @@ function parseCell(
 		if (outer) paragraph.outerContentControls = outer.map((entry) => entry.control);
 		bookmarks.block(paragraph);
 		paragraphs.push(paragraph);
+		elements.push(element);
 	}
 	bookmarks.end();
 	const result: TableCell = { paragraphs };
@@ -174,14 +176,20 @@ function parseCell(
 	const nested = children(cell, 'tbl').map(nestedPreview);
 	if (nested.length) result.nestedTables = nested;
 	if (nested.length) {
-		let paragraphIndex = 0,
-			tableIndex = 0;
+		let tableIndex = 0;
+		// A paragraph in a content control comes where its outermost control is in the cell.
+		const inCell = elements.map((element) => {
+			let top = element;
+			while (top.parentNode !== cell) top = top.parentNode as XmlElement;
+			return top;
+		});
 		result.sourceBlocks = Array.from(cell.childNodes).flatMap(
 			(child): import('./model').Block[] => {
 				if (child.nodeType !== 1) return [];
 				const element = child as XmlElement;
 				if (element.namespaceURI !== WORD_NS) return [];
-				if (element.localName === 'p') return [result.paragraphs[paragraphIndex++]!];
+				if (element.localName === 'p' || element.localName === 'sdt')
+					return result.paragraphs.filter((_, index) => inCell[index] === element);
 				if (element.localName === 'tbl') {
 					const inner = parseTable(element, `${id}-nested${tableIndex++}`, parseParagraph);
 					// A table in a cell is always edited through the merge-aware structure editors.

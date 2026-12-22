@@ -29,6 +29,8 @@ export const enObjects = {
 	'A locked content control does not allow this.': 'A locked content control does not allow this.',
 	'A repeating section keeps at least one item.': 'A repeating section keeps at least one item.',
 	'A merged cell runs past these rows.': 'A merged cell runs past these rows.',
+	'The table in the same cell does not allow this.':
+		'The table in the same cell does not allow this.',
 	'The rows of this table cannot be changed.': 'The rows of this table cannot be changed.',
 	'The item holds a drawing that cannot be copied.':
 		'The item holds a drawing that cannot be copied.',
@@ -98,6 +100,8 @@ export const frObjects: ObjectStrings = {
 	'A repeating section keeps at least one item.':
 		'Une section extensible conserve au moins un élément.',
 	'A merged cell runs past these rows.': 'Une cellule fusionnée dépasse ces lignes.',
+	'The table in the same cell does not allow this.':
+		'Le tableau de la même cellule ne le permet pas.',
 	'The rows of this table cannot be changed.':
 		'Les lignes de ce tableau ne peuvent pas être modifiées.',
 	'The item holds a drawing that cannot be copied.':
@@ -167,6 +171,8 @@ export const deObjects: ObjectStrings = {
 	'A repeating section keeps at least one item.':
 		'Ein wiederholter Abschnitt behält mindestens ein Element.',
 	'A merged cell runs past these rows.': 'Eine verbundene Zelle reicht über diese Zeilen hinaus.',
+	'The table in the same cell does not allow this.':
+		'Die Tabelle in derselben Zelle lässt dies nicht zu.',
 	'The rows of this table cannot be changed.':
 		'Die Zeilen dieser Tabelle können nicht geändert werden.',
 	'The item holds a drawing that cannot be copied.':
@@ -236,6 +242,7 @@ export const esObjects: ObjectStrings = {
 	'A repeating section keeps at least one item.':
 		'Una sección de repetición conserva al menos un elemento.',
 	'A merged cell runs past these rows.': 'Una celda combinada sobrepasa estas filas.',
+	'The table in the same cell does not allow this.': 'La tabla de la misma celda no lo permite.',
 	'The rows of this table cannot be changed.': 'Las filas de esta tabla no se pueden cambiar.',
 	'The item holds a drawing that cannot be copied.':
 		'El elemento contiene un dibujo que no se puede copiar.',
@@ -299,6 +306,7 @@ export const zhObjects: ObjectStrings = {
 	'A locked content control does not allow this.': '锁定的内容控件不允许此操作。',
 	'A repeating section keeps at least one item.': '重复节至少保留一个项目。',
 	'A merged cell runs past these rows.': '合并的单元格超出了这些行。',
+	'The table in the same cell does not allow this.': '同一单元格中的表格不允许此操作。',
 	'The rows of this table cannot be changed.': '无法更改此表格的行。',
 	'The item holds a drawing that cannot be copied.': '该项目包含无法复制的绘图。',
 	'The data bound to this section cannot be kept in step.': '无法使绑定到该节的数据保持同步。',
