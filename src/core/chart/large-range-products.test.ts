@@ -255,6 +255,11 @@ describe.each([
 		expect(counts(out.xml).filter((count) => count === FULL)).toHaveLength(5);
 		expect(hasPoint(out.xml, 2, LAST - 1)).toBe(true);
 		expect(hasPoint(out.xml, 2, LAST)).toBe(false);
+		// A formula over the source sheet (`=D1048576`) still names the cell it named.
+		expect(out.xml).not.toContain('<c:f>Sheet1!');
+		expect(cell(out, 1, 1)).toBe(1);
+		expect(cell(out, 2, 2)).toBe('not a number');
+		expect(cell(out, FULL, 3)).toBe(99);
 	}, 60_000);
 
 	it('removes a row past the view of a series and still moves its later points up', async () => {
@@ -289,10 +294,15 @@ describe.each([
 		expect(hasPoint(out.xml, 2, LAST - 1)).toBe(true);
 		expect(hasPoint(out.xml, 2, LAST)).toBe(false);
 		expect(hasPoint(out.xml, 2, LAST - 2)).toBe(false);
-		expect(cell(out, 4998, 2)).toBe(7);
-		expect(cell(out, 4999, 2) ?? null).toBeNull();
-		expect(cell(out, FULL - 1, 3)).toBe(9);
-		expect(cell(out, FULL, 3) ?? null).toBeNull();
+		// The rows moved up on a sheet of their own; no cell of the source sheet moved.
+		const moved = (row: number, col: number) => getCell(out.book.sheets.at(-1)!, row, col)?.value;
+		expect(out.xml).not.toContain('<c:f>Sheet1!');
+		expect(moved(4998, 1)).toBe(7);
+		expect(moved(4999, 1) ?? null).toBeNull();
+		expect(moved(FULL - 1, 2)).toBe(9);
+		expect(moved(FULL, 2) ?? null).toBeNull();
+		expect(cell(out, 4999, 2)).toBe(7);
+		expect(cell(out, FULL, 3)).toBe(9);
 	}, 60_000);
 });
 

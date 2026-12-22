@@ -257,10 +257,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`chart/workbook/workbook.test.ts`, `chart/large-range-products.test.ts`). Excel deletes the
       worksheet row in place instead (cells below move up, formulas and the table are rewritten);
       writing a separate sheet is a deliberate difference (decided 2026-12-17), not a gap to close.
-      Open: a whole-column chart with a point past row 4096 (`MAX_REACHED_ROWS`) still moves the
-      row's points up within the chart's columns of the source sheet, so other cells of the row
-      stay and a formula naming a moved cell (`=B12`) is not rewritten; one with fewer rows gets
-      the separate sheet.
+      A whole-column chart with a point past row 4096 gets the separate sheet too, in Visio as in
+      Word and PowerPoint: only emptying rows from the end is still written in place
+      (`movedRowsBySlot`, `chart/edit/large-range.test.ts`; tests written, not yet run).
 - [x] **P1** Excel inserts, edits and saves Office Math text boxes, including nested groups,
       with the editor Word uses (`src/ui/src/math/`). Excel 16 reopened and re-saved grouped,
       ungrouped and regrouped equations. See `src/core/xlsx/edit/equations.test.ts` and

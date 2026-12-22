@@ -95,9 +95,10 @@ async function writeData(bytes: Uint8Array, found: EmbeddedChartSpace, space: Ch
 		if (!writes.length) return { bytes, space };
 		const updated = await writeChartWorkbookUpdates(bytes, writes, { literalCellsOnly: true });
 		if (!updated.unresolved) return { bytes: updated.bytes ?? bytes, space };
+		if (found.issues.some((issue) => issue.code === CHART_POINTS_LIMITED))
+			throw new Error('The cells this chart reads its data from could not be updated.');
 	}
-	if (found.issues.some((issue) => issue.code === CHART_POINTS_LIMITED))
-		throw new Error('The cells this chart reads its data from could not be updated.');
+	// The points past a view the point budget cut stay in the model, so the new sheet holds them too.
 	let next: ChartSpace;
 	const allocated = await appendChartWorkbookSheet(bytes, (name) => {
 		const layout = rebaseChartData(space, name);

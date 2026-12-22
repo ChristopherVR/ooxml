@@ -75,15 +75,12 @@ function maxRowCount(
 	return max;
 }
 
-/** The most rows the points may reach for the rows a range over a whole column lost to be aligned. */
+/** The most rows aligned one by one; past them `movedRowsBySlot` decides from the points alone. */
 const MAX_REACHED_ROWS = 4096;
 
 /**
  * The rows `before` and `after` hold. A range over a whole column declares every row of it before
- * and after a row is removed, so when the declared counts agree the rows the points reach decide,
- * as long as they are few enough to align row by row. Past that (a point far down such a column)
- * the declared counts stand and the edit is written cell for cell, so the alignment's time and
- * memory never grow with the length of the column.
+ * and after a row is removed, so when the declared counts agree the rows the points reach decide.
  */
 function rowCounts(
 	before: readonly ChartSpaceSeries[],
@@ -92,25 +89,64 @@ function rowCounts(
 	const declared: [number, number] = [maxRowCount(before), maxRowCount(after)];
 	if (declared[0] !== declared[1]) return declared;
 	const reached = (cache: TextCache) => chartPointsEnd(cache.points);
-	const counts: [number, number] = [maxRowCount(before, reached), maxRowCount(after, reached)];
-	return counts[0] > MAX_REACHED_ROWS ? declared : counts;
+	return [maxRowCount(before, reached), maxRowCount(after, reached)];
 }
 
-function alignRows(
-	space: ChartSpace,
-	before: ChartSpace,
-):
-	| {
-			removedRows: number[];
-			totalRowsBefore: number;
-			survivingAfterToBefore: Map<number, number>;
-	  }
-	| undefined {
+interface RowAlignment {
+	removedRows: number[];
+	totalRowsBefore: number;
+	survivingAfterToBefore: Map<number, number>;
+}
+
+/**
+ * The alignment of more rows than are compared one by one, in time that follows the points and not
+ * the length of the column. Only rows emptied from the end leave every other row as it was and end
+ * in another row than before; anything else may have moved rows up, and is taken to have, so the
+ * data goes on a sheet of its own instead of over cells a formula may name.
+ */
+function movedRowsBySlot(
+	before: readonly ChartSpaceSeries[],
+	after: readonly ChartSpaceSeries[],
+	totalBefore: number,
+	totalAfter: number,
+): RowAlignment | undefined {
+	const prior = new Map<string, Map<number, string>>();
+	for (const series of before)
+		for (const source of rowSources(series)) {
+			const start = rangeStart(source.formula);
+			if (!prior.has(start)) prior.set(start, cellTexts(source.cache));
+		}
+	let firstMoved = totalAfter;
+	let sameLastRow = true;
+	const slots = new Set<number>();
+	for (const series of after)
+		for (const source of rowSources(series)) {
+			const now = cellTexts(source.cache);
+			const was = prior.get(rangeStart(source.formula)) ?? new Map<number, string>();
+			for (const slot of now.keys()) slots.add(slot);
+			for (const slot of [...now.keys(), ...was.keys()])
+				if (slot < firstMoved && (now.get(slot) ?? '') !== (was.get(slot) ?? '')) firstMoved = slot;
+			if ((now.get(totalAfter - 1) ?? '') !== (was.get(totalBefore - 1) ?? '')) sameLastRow = false;
+		}
+	if (firstMoved === totalAfter && !sameLastRow) return undefined;
+	const removed = totalBefore - totalAfter;
+	return {
+		removedRows: Array.from({ length: removed }, (_, i) => firstMoved + i),
+		totalRowsBefore: totalBefore,
+		survivingAfterToBefore: new Map(
+			[...slots].map((slot) => [slot, slot < firstMoved ? slot : slot + removed]),
+		),
+	};
+}
+
+function alignRows(space: ChartSpace, before: ChartSpace): RowAlignment | undefined {
 	const seriesBefore = allSeries(before);
 	const seriesAfter = allSeries(space);
 	const [totalBefore, totalAfter] = rowCounts(seriesBefore, seriesAfter);
 
 	if (totalBefore <= 0 || totalAfter >= totalBefore) return undefined;
+	if (totalBefore > MAX_REACHED_ROWS)
+		return movedRowsBySlot(seriesBefore, seriesAfter, totalBefore, totalAfter);
 
 	const firstBefore = seriesBefore[0];
 	const firstAfter = seriesAfter[0];
@@ -244,6 +280,10 @@ const writableSources = (series: ChartSpaceSeries): WritableSource[] =>
 		(source): source is WritableSource =>
 			!!source?.formula && !!source.cache && source.kind !== 'multiLvlStrRef',
 	);
+
+/** The sources of a series with one cell per row of the chart's data. */
+const rowSources = (series: ChartSpaceSeries): WritableSource[] =>
+	writableSources(series).filter((source) => source !== series.tx?.reference);
 
 const allSeries = (space: ChartSpace) => space.plotArea.groups.flatMap((group) => group.series);
 

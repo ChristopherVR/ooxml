@@ -11,6 +11,7 @@ import {
 	type ChartPointCache,
 } from '../point-limit';
 import { chartSpaceWorkbookWrites } from '../workbook/space-writes';
+import { needsChartDataSheet } from '../workbook/writer';
 import { applyChartExSpaceDataSheetEdits, chartExSpaceDataSheet } from './chartex-sheet';
 import { applyChartSpaceDataSheetEdits, chartSpaceDataSheet } from './data-sheet';
 import { setChartSeriesValues } from './series';
@@ -211,21 +212,45 @@ describe('the workbook writes of a chart edit', () => {
 		]);
 	});
 
-	it('move a point past the view with the row removed before it', () => {
+	it('name a row removed above a far point instead of moving the cells below it', () => {
 		const { chartSpace } = load();
 		const edited = applyChartSpaceDataSheetEdits(chartSpace, [
 			{ kind: 'remove-category', category: 0 },
 		]);
-		const write = chartSpaceWorkbookWrites(edited, chartSpace).find(({ formula }) =>
-			formula.startsWith('S!$D$'),
-		)!;
-		expect(write.cellCount).toBe(FULL);
-		expect(write.cells).toEqual(
-			expect.arrayContaining([
-				{ index: FAR - 1, value: String(FAR + 1), previous: null },
-				{ index: FAR, value: '', previous: String(FAR + 1) },
-				{ index: 2, value: '', previous: '3' },
-			]),
-		);
+		const writes = chartSpaceWorkbookWrites(edited, chartSpace);
+		expect(writes).toHaveLength(5);
+		expect(needsChartDataSheet(writes)).toBe(true);
+		for (const write of writes) expect(write).toMatchObject({ removedRows: [0], cells: [] });
+	});
+
+	it('take a removed row of one repeated value for a move, as no cell can tell', () => {
+		const same = (slots: number) => {
+			const space = parseChartSpace(
+				chart(series(0, [])).replace(
+					`<c:ptCount val="${FULL}"/>`,
+					(count) =>
+						count +
+						Array.from({ length: slots }, (_, at) => `<c:pt idx="${at}"><c:v>5</c:v></c:pt>`).join(
+							'',
+						),
+				),
+			);
+			return space.chartSpace;
+		};
+		expect(needsChartDataSheet(chartSpaceWorkbookWrites(same(4999), same(5000)))).toBe(true);
+	});
+
+	it('empty a far point where it is when no other row changed', () => {
+		const { chartSpace } = load();
+		const edited = structuredClone(chartSpace);
+		values(edited, 2).points = values(edited, 2).points.filter(({ index }) => index !== FAR);
+		expect(chartSpaceWorkbookWrites(edited, chartSpace)).toEqual([
+			{
+				formula: 'S!$D$2:$D$1048576',
+				isNumeric: true,
+				cells: [{ index: FAR, value: '', previous: String(FAR + 1) }],
+				cellCount: FULL,
+			},
+		]);
 	});
 });
