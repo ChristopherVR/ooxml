@@ -11,14 +11,17 @@ import {
 	AUTOSAVE_RECOVERY_WINDOW_MS,
 	autosaveRecoveryPrompt,
 	discardAutosaveRecovery,
+	forgetFailedRecovery,
 	formatSnapshotSize,
 	probeAutosaveRecovery,
 	shouldProbeAutosaveRecovery,
 	shouldShowAutosaveRecoveryPrompt,
+	takeAutosaveRecovery,
 } from './autosave-recovery';
 import {
 	acknowledgeAutosaveRecovery,
 	clearAutosaveRecoveryAcknowledgement,
+	getAcknowledgedAutosaveRecoveryTimestamp,
 } from './autosave-recovery-acknowledgement';
 import {
 	deleteAutosaveSnapshot,
@@ -351,5 +354,26 @@ describe('probeAutosaveRecovery against a real store', () => {
 
 	it('says nothing about a deck that was never autosaved', async () => {
 		await expect(probeAutosaveRecovery('never-opened.pptx')).resolves.toBeNull();
+	});
+});
+
+describe('forgetFailedRecovery', () => {
+	const record = { key: 'failed.pptx', timestamp: NOW, data: new Uint8Array([1]) };
+
+	it('puts a restored snapshot on offer again when its load fails', () => {
+		const bytes = takeAutosaveRecovery(record);
+		expect(getAcknowledgedAutosaveRecoveryTimestamp(record.key)).toBe(NOW);
+		forgetFailedRecovery(new Uint8Array([1]));
+		expect(getAcknowledgedAutosaveRecoveryTimestamp(record.key)).toBe(NOW);
+		forgetFailedRecovery(bytes);
+		expect(getAcknowledgedAutosaveRecoveryTimestamp(record.key)).toBeUndefined();
+	});
+
+	it('leaves the mark of a newer snapshot alone', () => {
+		const bytes = takeAutosaveRecovery(record);
+		takeAutosaveRecovery({ ...record, timestamp: NOW + 1, data: new Uint8Array([2]) });
+		forgetFailedRecovery(bytes);
+		expect(getAcknowledgedAutosaveRecoveryTimestamp(record.key)).toBe(NOW + 1);
+		clearAutosaveRecoveryAcknowledgement({ key: record.key, timestamp: NOW + 1 });
 	});
 });

@@ -1,6 +1,7 @@
 import type { PptxHandler, PptxHandlerLoadOptions, PptxSlide } from 'ooxml-core/pptx';
 
 import type { Translator } from '../i18n/translator';
+import { forgetFailedRecovery } from '../render/autosave-recovery';
 import { readOnlyRecommendation } from '../render/read-only-recommendation';
 import { resolveInitialSlideIndex } from '../render/viewer-root-options';
 import type { ProgressiveOpenHost, ProgressiveOpenSession } from './progressive-open-session';
@@ -23,6 +24,8 @@ interface PreviewOptions {
 	isCurrent(): boolean;
 	translate: Translator;
 	initialSlide?: number | undefined;
+	/** What is being loaded, as the binding was given it: a restored recovery copy is known by it. */
+	source?: unknown;
 	/** Lets a long deck open for editing early; its Blob URLs go into `blobUrls`. */
 	editor?: (ProgressiveOpenHost & { blobUrls: string[] }) | undefined;
 }
@@ -128,7 +131,10 @@ export function createProgressiveSlidePreview(options: PreviewOptions) {
 		},
 		/** See `ProgressiveOpenSession.keep`: call it when the load has failed. */
 		async keep(release: () => void): Promise<boolean> {
-			return (await session?.keep(release)) ?? false;
+			const kept = (await session?.keep(release)) ?? false;
+			// The binding shows no error, by which the recovery offer would see that it failed.
+			if (kept) forgetFailedRecovery(options.source);
+			return kept;
 		},
 		dispose(): void {
 			pendingThumbnails.length = 0;

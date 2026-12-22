@@ -241,14 +241,32 @@ export async function getRecoveryVersions(
 	}
 }
 
+/** What makes a restored snapshot on offer again, by the bytes that were handed out for it. */
+const offerAgain = new WeakMap<object, () => void>();
+
+/** The load of `source` failed part way: if it was a restored snapshot, it is offered again. */
+export function forgetFailedRecovery(source: unknown): void {
+	if (source && typeof source === 'object') offerAgain.get(source)?.();
+}
+
+/** Hand out a snapshot to load: from now on this tab does not offer it, unless its load fails. */
+export function takeAutosaveRecovery(
+	record: Pick<AutosaveRecord, 'key' | 'timestamp' | 'data'>,
+	storage?: DocumentStorage | null,
+): Uint8Array {
+	acknowledgeAutosaveRecovery(record, storage);
+	const bytes = acceptAutosaveRecovery(record);
+	offerAgain.set(bytes, () => clearAutosaveRecoveryAcknowledgement(record, storage));
+	return bytes;
+}
+
 export async function restoreAutosaveVersion(
 	record: AutosaveRecord,
 	storage: DocumentStorage | undefined,
 	load: (bytes: Uint8Array) => void | Promise<void>,
 ): Promise<void> {
-	acknowledgeAutosaveRecovery(record, storage);
 	try {
-		await load(acceptAutosaveRecovery(record));
+		await load(takeAutosaveRecovery(record, storage));
 	} catch (error) {
 		clearAutosaveRecoveryAcknowledgement(record, storage);
 		throw error;

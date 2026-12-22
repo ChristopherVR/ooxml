@@ -23,10 +23,13 @@
 
 import type { DocumentStorage } from 'ooxml-core/embedding';
 
-import { acknowledgeAutosaveRecovery } from './autosave-recovery-acknowledgement';
 import { getAutosaveSnapshot } from './autosave-store';
 import { getSessionTabId } from './session-tab';
-import { acceptAutosaveRecovery, isRecoveredPresentation } from './autosave-recovery';
+import {
+	acceptAutosaveRecovery,
+	isRecoveredPresentation,
+	takeAutosaveRecovery,
+} from './autosave-recovery';
 
 export { getSessionTabId } from './session-tab';
 
@@ -238,10 +241,9 @@ export async function restoreSessionDeck(
 			bytes.byteLength > 0 &&
 			snapshot.timestamp > deck.timestamp
 		) {
-			acknowledgeAutosaveRecovery(snapshot, storage);
 			return {
 				fileName: deck.fileName,
-				data: acceptAutosaveRecovery({ data: bytes }),
+				data: takeAutosaveRecovery({ ...snapshot, data: bytes }, storage),
 				timestamp: snapshot.timestamp,
 			};
 		}
