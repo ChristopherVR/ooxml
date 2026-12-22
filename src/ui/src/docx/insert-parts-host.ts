@@ -58,7 +58,7 @@ export function createInsertPartsHost(core: EditorCore): InsertPartsHost {
 		},
 		insertEntry(entry) {
 			const target = view();
-			if (target) insertGlossaryEntry(target, core.model, entry);
+			if (target) insertGlossaryEntry(target, core.model, entry, core.locale);
 			focusView(target);
 		},
 		selectionBlocks() {

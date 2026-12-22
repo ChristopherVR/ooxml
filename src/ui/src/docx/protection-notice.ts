@@ -2,6 +2,10 @@
 // menu or a dialog has no disabled button to show the reason on). Loaded at the first refusal.
 import type { EditorView } from 'prosemirror-view';
 
+/** Said of an inserted building block that its part of the file holds more of. */
+export const PARTIAL_ENTRY =
+	'The building block was inserted without its pictures, link targets, notes and comments.';
+
 const SHOWN_MS = 5000;
 const STYLE =
 	'position:absolute;z-index:40;inset-block-end:48px;inset-inline-start:50%;translate:-50%;' +

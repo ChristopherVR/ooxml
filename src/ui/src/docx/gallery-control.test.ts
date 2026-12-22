@@ -264,6 +264,49 @@ describe('building block gallery controls', () => {
 		]);
 	});
 
+	const cellGallery = (merge = '') =>
+		`<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid><w:tr>${sdt(
+			6,
+			`<ID/>${list('Quick Parts')}`,
+			`<w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/>${merge && '<w:vMerge w:val="restart"/>'}</w:tcPr>${p(run('Cell'))}</w:tc>`,
+		)}<w:tc>${p(run('b'))}</w:tc></w:tr>${merge}</w:tbl>`;
+	it.each([
+		['plain', ''],
+		['merged', `<w:tr><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc><w:tc>${p('')}</w:tc></w:tr>`],
+	])('puts a table among paragraphs in a %s cell, saved with it', async (_name, merge) => {
+		const editor = await open(cellGallery(merge) + p(run('End')));
+		const cells: GlossaryEntry = entry('Mixed', [
+			paragraph('lead'),
+			{ type: 'table', id: 't', rows: [[{ paragraphs: [paragraph('NEW') as never] }]] },
+			paragraph('tail'),
+		]);
+		coreOf(editor).model = { ...coreOf(editor).model, glossary: [cells] };
+		caretIn(viewOf(editor), 'Cell');
+		await pick(editor, 'Mixed');
+		const [held] = (await saved(editor)).blocks;
+		const target = held!.type === 'table' ? held!.rows[0]![0]! : undefined;
+		expect(target?.contentControl?.kind).toBe('docPartList');
+		expect(shape(target?.sourceBlocks ?? [])).toEqual([
+			[null, 'lead'],
+			[null, 'table'],
+			[null, 'tail'],
+		]);
+		expect(notice(editor)).toBeFalsy();
+	});
+
+	it('says that the rows are why blocks do not go in a cell of a merged table', async () => {
+		const merged = `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>${p(gallery(run('Pick')))}</w:tc></w:tr></w:tbl>`;
+		const editor = await open(merged + p(run('End')));
+		caretIn(viewOf(editor), 'Pick');
+		await pick(editor, 'Long');
+		await vi.waitFor(() =>
+			expect(notice(editor)).toBe('The rows of this table cannot be changed.'),
+		);
+		caretIn(viewOf(editor), 'Pick');
+		await pick(editor, 'Short');
+		expect((await saved(editor)).xml).toContain('short text');
+	});
+
 	it('records a chosen entry as a tracked change, and refuses paragraphs then', async () => {
 		const editor = await open(p(gallery(run('Pick'))));
 		vi.spyOn(coreOf(editor), 'recordsChanges').mockReturnValue(true);
@@ -355,6 +398,28 @@ describe('a building block of a hostile file', () => {
 		expect(xml).not.toMatch(/r:(?:id|embed|link)="rId[1-4]"/);
 		for (const [, id] of xml.matchAll(/ r:(?:id|embed|link)="([^"]*)"/g))
 			expect(rels).toContain(`Id="${id}"`);
+		expect(notice(editor)).toContain('without its pictures');
+	});
+
+	it('says nothing when the building block is inserted whole', async () => {
+		const link = `<w:hyperlink w:anchor="_top">${run('link')}</w:hyperlink>`;
+		const editor = await open(p(gallery(run('Pick'))), evil(p(run('text') + link)));
+		caretIn(viewOf(editor), 'Pick');
+		await pick(editor, 'Evil');
+		expect((await saved(editor)).xml).toContain('text');
+		expect(notice(editor)).toBeFalsy();
+	});
+
+	it('says what was left out of one inserted with Quick Parts too', async () => {
+		const editor = await open(
+			p(run('Here')),
+			evil(p(`${run('text')}<w:r><w:footnoteReference w:id="9"/></w:r>`)),
+		);
+		const { model, locale } = coreOf(editor);
+		const view = viewOf(editor);
+		const { insertGlossaryEntry } = await import('./quick-parts-commands');
+		expect(insertGlossaryEntry(view, model, model.glossary![0]!, locale)).toBe(true);
+		expect(notice(editor)).toContain('without its pictures');
 	});
 
 	it.each([

@@ -13,6 +13,7 @@ import { everyControlSpan, insertBoundControl, limitedSlice } from 'ooxml-core/d
 import { closeHistory } from 'prosemirror-history';
 import { Fragment, Slice } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
+import { PARTIAL_ENTRY, showProtectionNotice } from './protection-notice';
 import { docToModel, modelToDoc } from './model-adapter';
 import type { EditorLocale } from './localization';
 import './locales/insert-parts-translations';
@@ -59,6 +60,7 @@ export function insertGlossaryEntry(
 	view: EditorView,
 	model: DocumentModel,
 	entry: GlossaryEntry,
+	locale?: EditorLocale,
 ): boolean {
 	if (!view.editable || !entry.blocks.length) return false;
 	const blocks = glossaryBlocksCopy(entry.blocks, `qp${Date.now().toString(36)}-${counter++}-`);
@@ -73,7 +75,10 @@ export function insertGlossaryEntry(
 	const depth = single ? 1 : 0;
 	// An entry holds whatever formatting it was saved with, so protection takes it as pasted.
 	const slice = limitedSlice(view.state, new Slice(content, depth, depth));
+	const { doc } = view.state;
 	view.dispatch(closeHistory(view.state.tr.replaceSelection(slice)).scrollIntoView());
+	if (locale && entry.partial && !view.state.doc.eq(doc))
+		showProtectionNotice(view, translate(locale, PARTIAL_ENTRY));
 	return true;
 }
 
@@ -103,7 +108,7 @@ export async function runQuickPart(
 	else {
 		const source = command.shared ? shared : (model.glossary ?? []);
 		const entry = source.find((item) => glossaryEntryKey(item) === command.key);
-		if (entry) insertGlossaryEntry(view, model, entry);
+		if (entry) insertGlossaryEntry(view, model, entry, locale);
 	}
 	view.focus();
 }

@@ -24,6 +24,8 @@ export const enObjects = {
 		'A building block of several paragraphs needs a content control that fills its paragraph.',
 	'Turn off Track Changes to insert this building block.':
 		'Turn off Track Changes to insert this building block.',
+	'The building block was inserted without its pictures, link targets, notes and comments.':
+		'The building block was inserted without its pictures, link targets, notes and comments.',
 	'The section does not allow items to be added or deleted.':
 		'The section does not allow items to be added or deleted.',
 	'A locked content control does not allow this.': 'A locked content control does not allow this.',
@@ -93,6 +95,8 @@ export const frObjects: ObjectStrings = {
 		'Un bloc de construction de plusieurs paragraphes nécessite un contrôle de contenu qui occupe tout son paragraphe.',
 	'Turn off Track Changes to insert this building block.':
 		'Désactivez le suivi des modifications pour insérer ce bloc de construction.',
+	'The building block was inserted without its pictures, link targets, notes and comments.':
+		'Le bloc de construction a été inséré sans ses images, cibles de liens, notes et commentaires.',
 	'The section does not allow items to be added or deleted.':
 		"La section n'autorise ni l'ajout ni la suppression d'éléments.",
 	'A locked content control does not allow this.':
@@ -164,6 +168,8 @@ export const deObjects: ObjectStrings = {
 		'Ein Textbaustein aus mehreren Absätzen benötigt ein Inhaltssteuerelement, das seinen Absatz ausfüllt.',
 	'Turn off Track Changes to insert this building block.':
 		'Deaktivieren Sie die Änderungsnachverfolgung, um diesen Textbaustein einzufügen.',
+	'The building block was inserted without its pictures, link targets, notes and comments.':
+		'Der Textbaustein wurde ohne seine Bilder, Linkziele, Fuß- und Endnoten und Kommentare eingefügt.',
 	'The section does not allow items to be added or deleted.':
 		'In diesem Abschnitt dürfen keine Elemente hinzugefügt oder gelöscht werden.',
 	'A locked content control does not allow this.':
@@ -235,6 +241,8 @@ export const esObjects: ObjectStrings = {
 		'Un bloque de creación de varios párrafos necesita un control de contenido que ocupe todo su párrafo.',
 	'Turn off Track Changes to insert this building block.':
 		'Desactive el control de cambios para insertar este bloque de creación.',
+	'The building block was inserted without its pictures, link targets, notes and comments.':
+		'El bloque de creación se insertó sin sus imágenes, destinos de vínculos, notas ni comentarios.',
 	'The section does not allow items to be added or deleted.':
 		'La sección no permite agregar ni eliminar elementos.',
 	'A locked content control does not allow this.':
@@ -302,6 +310,8 @@ export const zhObjects: ObjectStrings = {
 	'A building block of several paragraphs needs a content control that fills its paragraph.':
 		'包含多个段落的构建基块需要一个独占段落的内容控件。',
 	'Turn off Track Changes to insert this building block.': '关闭修订以插入此构建基块。',
+	'The building block was inserted without its pictures, link targets, notes and comments.':
+		'已插入此构建基块，但不包含其图片、链接目标、注释和批注。',
 	'The section does not allow items to be added or deleted.': '该节不允许添加或删除项目。',
 	'A locked content control does not allow this.': '锁定的内容控件不允许此操作。',
 	'A repeating section keeps at least one item.': '重复节至少保留一个项目。',

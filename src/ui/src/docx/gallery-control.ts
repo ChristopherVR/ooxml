@@ -28,7 +28,7 @@ import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model
 import { Selection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';
-import { showProtectionNotice } from './protection-notice';
+import { PARTIAL_ENTRY, showProtectionNotice } from './protection-notice';
 import { schema } from './schema';
 
 /** What the editor has loaded already, handed over as `RepeatingSectionTools` are. */
@@ -91,6 +91,7 @@ export async function chooseBuildingBlock(
 			if (!view.isDestroyed && view.editable && now?.control.id === id) {
 				const refused = insertInControl(view, host, core, now, entries[index]!);
 				if (refused) refuse(refused);
+				else if (entries[index]!.partial) refuse(PARTIAL_ENTRY);
 			}
 			host.tools.focusView(view);
 		},
@@ -199,12 +200,16 @@ function insertInControl(
 	if (!inline && host.recordsChanges())
 		return 'Turn off Track Changes to insert this building block.';
 
-	// A cell that takes other paragraphs has its table written again.
-	for (let depth = $from.depth; span.level === 'cell' && depth > 0; depth--) {
-		const { type, attrs } = $from.node(depth);
-		if (type === schema.nodes.table && attrs.structureEditable === false && !attrs.restructurable)
-			return 'The rows of this table cannot be changed.';
-	}
+	// Around a cell, the table is written again. Anywhere else in a merged or nested table, a cell
+	// keeps its paragraphs (`tableStructureGuardPlugin`).
+	const inTable = Array.from({ length: $from.depth }, (_, depth) => $from.node(depth + 1)).filter(
+		({ type, attrs }) => type === schema.nodes.table && attrs.structureEditable === false,
+	);
+	const fixed =
+		span.level === 'cell' ? inTable.some(({ attrs }) => !attrs.restructurable) : inTable.length > 0;
+	const replacesOne = span.level === 'inline' || $from.nodeAfter!.nodeSize === span.to - span.from;
+	if (fixed && !inline && (span.level === 'cell' || !single || !replacesOne))
+		return 'The rows of this table cannot be changed.';
 
 	/** The first and last block replaced. */
 	const [first, last] =

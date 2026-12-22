@@ -37,6 +37,8 @@ export interface GlossaryEntry {
 	blocks: Block[];
 	/** Read from the file (and so already in the part); entries added in the editor lack it. */
 	loaded?: true;
+	/** Its part has pictures, link targets, notes or comments of it, which `blocks` or a copy lack. */
+	partial?: true;
 }
 
 /** An entry's identity inside a glossary: Word keys building blocks by name, gallery and category. */
@@ -67,6 +69,16 @@ const partKey = (part: XmlElement): string | undefined => {
 	return read && glossaryEntryKey(read.heading);
 };
 
+/** Whether an element in `body` names a relationship, a note or a comment of its part. */
+const namesOthers = (body: XmlElement): boolean =>
+	Array.from(body.getElementsByTagNameNS('*', '*')).some(
+		(element) =>
+			/^(footnote|endnote|comment)Reference$/.test(element.localName ?? '') ||
+			Array.from(element.attributes).some((attribute) =>
+				attribute.namespaceURI?.endsWith('/relationships'),
+			),
+	);
+
 function entryOf(part: XmlElement, index: number): GlossaryEntry | undefined {
 	const read = headingOf(part);
 	if (!read) return undefined;
@@ -76,6 +88,7 @@ function entryOf(part: XmlElement, index: number): GlossaryEntry | undefined {
 		...(description ? { description } : {}),
 		blocks: parseBlocksFromContainer(read.body, `gl${index}-`),
 		loaded: true,
+		...(namesOthers(read.body) && { partial: true }),
 	};
 }
 
