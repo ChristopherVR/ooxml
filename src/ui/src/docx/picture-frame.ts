@@ -3,13 +3,43 @@
 // colour effects, `picturePaint`). Print Layout and the editing surface both draw pictures here.
 import { imageContentType, type DrawingFill } from 'ooxml-core/drawingml';
 import { docxPartOfHref, type InlineImage, type PicturePlacement } from 'ooxml-core/docx';
+import { dispatchDocumentError } from './editor-host';
 import { pageAnchorOf } from './page-anchor-plugin';
-import { applyPicture3d } from './picture-3d';
 import { pictureFloatStyle } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { picturePaint } from '../picture-paint';
 
 let serial = 0;
+
+type Picture3dModule = typeof import('./picture-3d');
+let picture3dModule: Picture3dModule | undefined;
+let picture3dLoading: Promise<Picture3dModule> | undefined;
+
+/**
+ * Bevels and cameras load with the first picture that has them; until then, and when they cannot
+ * load, the picture is drawn flat. The document keeps its 3-D either way, and a later draw of such
+ * a picture tries again.
+ */
+function draw3d(
+	svg: SVGSVGElement,
+	picture3d: InlineImage['picture3d'],
+	width: number,
+	height: number,
+): void {
+	if (!picture3d) return;
+	if (picture3dModule) return picture3dModule.applyPicture3d(svg, picture3d, width, height);
+	picture3dLoading ??= import('./picture-3d').then((module) => (picture3dModule = module));
+	picture3dLoading.then(
+		(module) => module.applyPicture3d(svg, picture3d, width, height),
+		(cause: unknown) => {
+			const first = picture3dLoading !== undefined;
+			picture3dLoading = undefined;
+			const root = svg.getRootNode();
+			if (first && root instanceof ShadowRoot)
+				dispatchDocumentError(root.host as HTMLElement, cause);
+		},
+	);
+}
 
 /**
  * The frame `markup` (whose ids start with `idPrefix`) as an `<svg>` in `doc`, with its ids made
@@ -43,7 +73,7 @@ export function pictureFrameElement(
 	svg.style.width = '100%';
 	svg.style.height = '100%';
 	svg.classList.add('dve-picture-frame');
-	applyPicture3d(svg, picture3d, width, height);
+	draw3d(svg, picture3d, width, height);
 	return svg;
 }
 

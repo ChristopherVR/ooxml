@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PICTURE_FRAME_ID, pictureFrameSvg } from 'ooxml-core/docx';
 import { pictureElement } from './print-picture';
 import { pictureFrameElement, placePicture, resolvePictureParts } from './picture-frame';
@@ -37,6 +37,21 @@ describe('picture frames', () => {
 		// Two frames of the same picture keep their own ids.
 		const again = pictureFrameElement(document, markup, PICTURE_FRAME_ID, undefined, 'x', 1, 1)!;
 		expect(again.innerHTML).not.toContain(`${PICTURE_FRAME_ID}-1-`);
+	});
+
+	it('turns a 3-D picture once its drawing code has loaded, and at once after that', async () => {
+		const markup = pictureFrameSvg(
+			{ outline, widthPx: 160, heightPx: 80 },
+			undefined,
+			PICTURE_FRAME_ID,
+		)!;
+		const draw = () =>
+			pictureFrameElement(document, markup, PICTURE_FRAME_ID, undefined, 'blob:picture', 160, 80, {
+				scene: { cameraPreset: 'perspectiveRelaxed' },
+			})!;
+		const first = draw();
+		await vi.waitFor(() => expect(first.style.transform).toMatch(/matrix3d|rotate/));
+		expect(draw().style.transform).toBe(first.style.transform);
 	});
 
 	it('draws a bordered picture in Print Layout in its frame', () => {
