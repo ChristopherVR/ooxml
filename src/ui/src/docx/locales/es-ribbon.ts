@@ -369,6 +369,8 @@ export const esRibbon: RibbonStrings = {
 	'Find next': 'Resultado siguiente',
 	Replace: 'Reemplazar',
 	'Replace all': 'Reemplazar todo',
+	'Select all matches': 'Seleccionar todas las coincidencias',
+	'{count} matches selected': '{count} coincidencias seleccionadas',
 	'Close search': 'Cerrar búsqueda',
 	'Search results': 'Resultados de la búsqueda',
 	'Enter text to search': 'Escriba el texto que desea buscar',

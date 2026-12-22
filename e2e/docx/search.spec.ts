@@ -59,6 +59,27 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 	});
 }
 
+for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'])
+	test(`${framework}: Select all matches formats every match in one step`, async ({ page }) => {
+		await page.goto(`/?framework=${framework}`);
+		await newDocument(page);
+		const editor = page.locator('docx-editor');
+		const surface = editor.locator('.ProseMirror');
+		await surface.click();
+		await page.keyboard.type('one two one');
+		await page.keyboard.press('Control+f');
+		await editor.getByLabel('Find text', { exact: true }).fill('one');
+		await editor.getByRole('button', { name: 'Select all matches', exact: true }).click();
+		await expect(editor.getByRole('status', { name: 'Search results' })).toHaveText(
+			'2 matches selected',
+		);
+		await expect(surface.locator('.dve-selected-match')).toHaveCount(2);
+		await editor.getByRole('button', { name: 'Bold', exact: true }).click();
+		await expect(surface.locator('strong')).toHaveText(['one', 'one']);
+		await editor.getByRole('button', { name: 'Undo', exact: true }).click();
+		await expect(surface.locator('strong')).toHaveCount(0);
+	});
+
 test('find and replace walk the body, headers, notes and text boxes in story order', async ({
 	page,
 }) => {

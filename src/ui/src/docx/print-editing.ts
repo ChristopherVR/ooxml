@@ -1,6 +1,7 @@
 import { printKeyboardNavigation } from './print-keyboard-navigation';
 import { followLinkAt } from './link-commands';
 import { createPrintDragScroll } from './print-drag-scroll';
+import { MatchSelection } from './match-selection';
 import { PrintEditingIndex } from './print-editing-index';
 import { selectInlineObject } from './print-inline-object';
 import { glyphRect, caretRect } from './print-editing-geometry';
@@ -115,7 +116,10 @@ export function createPrintEditingBridge(
 			);
 			if (line) caret = caretRect(line, offset);
 		}
-		if (!empty) selectionRects.push(...rangeRects(from, to));
+		if (view.state.selection instanceof MatchSelection)
+			for (const { $from, $to } of view.state.selection.ranges)
+				selectionRects.push(...rangeRects($from.pos, $to.pos));
+		else if (!empty) selectionRects.push(...rangeRects(from, to));
 		const shadedRects = (shadedRanges?.() ?? []).flatMap((range) =>
 			shadedBoxes(range).map((rect) => ({ rect, range })),
 		);

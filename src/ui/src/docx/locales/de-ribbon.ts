@@ -369,6 +369,8 @@ export const deRibbon: RibbonStrings = {
 	'Find next': 'Nächster Treffer',
 	Replace: 'Ersetzen',
 	'Replace all': 'Alle ersetzen',
+	'Select all matches': 'Alle Treffer markieren',
+	'{count} matches selected': '{count} Treffer markiert',
 	'Close search': 'Suche schließen',
 	'Search results': 'Suchergebnisse',
 	'Enter text to search': 'Suchtext eingeben',

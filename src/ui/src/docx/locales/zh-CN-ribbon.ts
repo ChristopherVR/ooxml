@@ -366,6 +366,8 @@ export const zhCNRibbon: RibbonStrings = {
 	'Find next': '下一个结果',
 	Replace: '替换',
 	'Replace all': '全部替换',
+	'Select all matches': '选择所有匹配项',
+	'{count} matches selected': '已选择 {count} 个匹配项',
 	'Close search': '关闭搜索',
 	'Search results': '搜索结果',
 	'Enter text to search': '请输入要搜索的文本',

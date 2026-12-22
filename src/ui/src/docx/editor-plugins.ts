@@ -36,6 +36,7 @@ import { autoCorrectPlugin } from './autocorrect-plugin';
 import { PasteController, pasteOptionsPlugin } from './paste-options';
 import { pasteOptionsButtonPlugin, type PasteOptionsButtonHost } from './paste-options-button';
 import { repeatingItemButtonPlugin, type RepeatingItemButtonHost } from './repeating-item-button';
+import { matchSelectionPlugin } from './match-selection';
 import { tableCellSelectionPlugin } from './table-cell-selection';
 import { inkPastePlugin } from './ink-paste';
 import { keyboardCaretPlugin } from './keyboard-caret';
@@ -118,6 +119,7 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 		...(host.fieldSelect ? [fieldSelectPlugin(host.fieldSelect)] : []),
 		tableStructureGuardPlugin(),
 		tableCellSelectionPlugin(),
+		matchSelectionPlugin(),
 		contentControlPlugin(() => host.contentLockAllowsFormatting?.() ?? false),
 		contentControlViewPlugin(),
 		...(host.repeatingItems ? [repeatingItemButtonPlugin(host.repeatingItems)] : []),

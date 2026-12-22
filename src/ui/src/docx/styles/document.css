@@ -188,6 +188,11 @@
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
+.dve-paper .dve-selected-match {
+	background-color: Highlight;
+	color: HighlightText;
+}
+
 .dve-paper .dve-selected-table-cell {
 	box-shadow: inset 0 0 0 2px var(--blue);
 }

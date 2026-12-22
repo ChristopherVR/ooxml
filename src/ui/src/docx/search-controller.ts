@@ -9,6 +9,7 @@ import {
 	type FindOptions,
 	type FindScope,
 } from 'ooxml-core/docx/ui';
+import { MatchSelection, matchSelection } from './match-selection';
 import { findDocumentMatches } from './search-document';
 import {
 	findUnitMatches,
@@ -38,6 +39,10 @@ export interface SearchStatus {
 	readOnly: boolean;
 	/** The query is a wildcard pattern Word would reject; nothing matches it. */
 	invalid: boolean;
+	/** How many matches `selectAll` could select: those in the text of the main document. */
+	selectable: number;
+	/** How many matches are selected together, while they are. */
+	selected?: number;
 	/** The story of the active match, when there is one. */
 	story?: SearchStoryInfo;
 	/** The Find In choice the search is limited to (`all` searches every story). */
@@ -83,6 +88,13 @@ export class SearchController {
 
 	get status(): SearchStatus {
 		const story = this.matches[this.activeIndex]?.unit.story;
+		const selection = this.getView()?.state.selection;
+		const selectable = this.matches.filter(({ unit }) => unit.key === 'main').length;
+		// The matches of an earlier search stay selected until the user selects something else.
+		const together =
+			selection instanceof MatchSelection &&
+			this.activeIndex >= 0 &&
+			selection.ranges.length === selectable;
 		return {
 			query: this.query,
 			hasFormat: hasFormatCriteria(this.options.format),
@@ -90,6 +102,8 @@ export class SearchController {
 			active: this.activeIndex < 0 ? 0 : this.activeIndex + 1,
 			readOnly: !this.getView()?.editable,
 			invalid: this.invalid,
+			selectable,
+			...(together && { selected: selectable }),
 			...(story && { story: storyInfo(story) }),
 			scope: this.scope,
 		};
@@ -195,6 +209,25 @@ export class SearchController {
 			if (previous < 0) previous = this.matches.length - 1;
 		}
 		return this.select((previous + this.matches.length) % this.matches.length);
+	}
+
+	/**
+	 * Selects every match in the text of the main document together, for formatting, copying or
+	 * deleting them; the count selected. The other stories are edited one at a time, in editors of
+	 * their own, so their matches cannot be part of one selection.
+	 */
+	selectAll(): number {
+		this.refresh();
+		const view = this.getView();
+		const ranges = this.matches.filter(({ unit }) => unit.key === 'main');
+		if (!view || !ranges.length) return 0;
+		this.placed = undefined;
+		this.stories?.clearComment?.();
+		this.stories?.closeStory();
+		const { doc, tr } = view.state;
+		view.dispatch(tr.setSelection(matchSelection(doc, ranges)).scrollIntoView());
+		this.refresh();
+		return ranges.length;
 	}
 
 	replaceOne(replacement: string, replaceFormat?: ReplaceFormatPatch): boolean {

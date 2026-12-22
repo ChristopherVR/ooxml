@@ -2708,11 +2708,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       can pass a Find In choice, and Replace All across stories is one undo step
       (`docx/find-stories.ts`, `src/ui/src/docx/search-stories.test.ts`,
       `src/ui/src/docx/search-results.test.ts`, `src/ui/src/docx/building-blocks.test.ts`,
-      `e2e/docx/search.spec.ts`, 2026-12-17). Open: the story order is unconfirmed against Word's
-      dialog; Word's Find In also selects every match of the story at once, where this editor only
-      limits the search; a comment match is marked inside the
-      comment in the pane, while the document's selection goes to its thread's anchor; Replace changes only the reviewer's own plain-text comments, and none in a
-      collaboration room.
+      `e2e/docx/search.spec.ts`, 2026-12-17). Select all matches selects every match in the main
+      document's text as one selection to format, copy or delete
+      (`src/ui/src/docx/match-selection.ts`, `src/ui/src/docx/search.test.ts`, not run yet). Open:
+      the story order is unconfirmed against Word's dialog; Select all matches leaves out the
+      matches in headers, footers, notes, comments and text boxes, and what Word copies from several
+      matches is not measured; a comment match is marked inside the comment in the pane, while the
+      document's selection goes to its thread's anchor; Replace changes only the reviewer's own
+      comments that can be edited as text, and none in a collaboration room.
 - [x] **P1** Read Mode (columns and paging), Web Layout, Outline (levels, collapse, promote and
       demote with heading styles, branch moves) and Focus, in every binding (`docx/view-modes.ts`,
       2026-11-26).

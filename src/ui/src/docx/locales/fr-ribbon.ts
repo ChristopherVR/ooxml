@@ -362,6 +362,8 @@ export const frRibbon: RibbonStrings = {
 	'Find next': 'Résultat suivant',
 	Replace: 'Remplacer',
 	'Replace all': 'Tout remplacer',
+	'Select all matches': 'Sélectionner tous les résultats',
+	'{count} matches selected': '{count} résultats sélectionnés',
 	'Close search': 'Fermer la recherche',
 	'Search results': 'Résultats de recherche',
 	'Enter text to search': 'Saisissez le texte à rechercher',

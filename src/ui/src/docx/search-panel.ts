@@ -19,6 +19,7 @@ import {
 	localizeElement,
 	normalizeEditorLocale,
 	translate,
+	translateTemplate,
 	type EditorLocale,
 } from './localization';
 
@@ -104,6 +105,7 @@ export function createSearchPanel(
 	};
 	const previous = button('Find previous');
 	const next = button('Find next');
+	const selectAll = button('Select all matches');
 	const replace = button('Replace');
 	const replaceAll = button('Replace all');
 	const more = button('More >>');
@@ -213,15 +215,20 @@ export function createSearchPanel(
 			? translate(locale, 'Invalid search pattern')
 			: !status.query && !status.hasFormat
 				? translate(locale, 'Enter text to search')
-				: !status.count
-					? translate(locale, 'No matches')
-					: status.active
-						? `${status.active} ${translate(locale, 'of')} ${status.count} ${translate(locale, status.count === 1 ? 'matches one' : 'matches many')}`
-						: `${status.count} ${translate(locale, status.count === 1 ? 'matches one' : 'matches many')}`;
+				: status.selected
+					? translateTemplate(locale, '{count} matches selected', {
+							count: String(status.selected),
+						})
+					: !status.count
+						? translate(locale, 'No matches')
+						: status.active
+							? `${status.active} ${translate(locale, 'of')} ${status.count} ${translate(locale, status.count === 1 ? 'matches one' : 'matches many')}`
+							: `${status.count} ${translate(locale, status.count === 1 ? 'matches one' : 'matches many')}`;
 		where.textContent = options.stories && status.active ? storyLabel(locale, status.story) : '';
 		replace.disabled = status.readOnly || !status.count;
 		replaceAll.disabled = status.readOnly || !status.count;
 		previous.disabled = next.disabled = !status.count;
+		selectAll.disabled = !status.selectable;
 	};
 	const refreshQuery = () => renderStatus(controller.search(findInput.value, currentOptions()));
 	findInput.addEventListener('input', refreshQuery);
@@ -258,6 +265,10 @@ export function createSearchPanel(
 	next.addEventListener(
 		'click',
 		run(() => controller.findNext()),
+	);
+	selectAll.addEventListener(
+		'click',
+		run(() => controller.selectAll()),
 	);
 	replace.addEventListener(
 		'click',
@@ -298,6 +309,7 @@ export function createSearchPanel(
 		special,
 		previous,
 		next,
+		selectAll,
 		replace,
 		replaceAll,
 		more,

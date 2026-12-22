@@ -6,6 +6,8 @@ import { EditorView } from 'prosemirror-view';
 import { schema } from './schema';
 import { SearchController, findTextMatches } from './search-controller';
 import { createSearchPanel } from './search-panel';
+import { applyFontFormat } from './font-format';
+import { MatchSelection, matchSelectionPlugin } from './match-selection';
 
 const bold = schema.marks.bold.create();
 const italic = schema.marks.italic.create();
@@ -27,6 +29,84 @@ function makeView(doc: ReturnType<typeof schema.node>) {
 }
 
 afterEach(() => document.body.replaceChildren());
+
+describe('selecting every match', () => {
+	const open = () => {
+		const doc = schema.node('doc', null, [
+			paragraph('a', schema.text('one two one', [italic])),
+			paragraph('b', schema.text('three one')),
+		]);
+		const view = makeView(doc);
+		view.updateState(view.state.reconfigure({ plugins: [history(), matchSelectionPlugin()] }));
+		const search = new SearchController(() => view);
+		search.search('one');
+		return { view, search };
+	};
+	const boldText = (view: EditorView) => {
+		const found: string[] = [];
+		view.state.doc.descendants((node) => {
+			if (node.isText && bold.isInSet(node.marks)) found.push(node.text!);
+		});
+		return found;
+	};
+
+	it('selects them together, shows each and formats all in one step', () => {
+		const { view, search } = open();
+		expect(search.selectAll()).toBe(3);
+		expect(search.status).toMatchObject({ count: 3, active: 1, selected: 3, selectable: 3 });
+		expect(view.dom.querySelectorAll('.dve-selected-match')).toHaveLength(3);
+		applyFontFormat(view, { bold: true });
+		expect(boldText(view)).toEqual(['one', 'one', 'one']);
+		expect(view.state.selection).toBeInstanceOf(MatchSelection);
+		undo(view.state, view.dispatch);
+		expect(boldText(view)).toEqual([]);
+		view.destroy();
+	});
+
+	it('deletes them all and copies each in a paragraph', () => {
+		const { view, search } = open();
+		search.selectAll();
+		const { content } = view.state.selection.content();
+		expect(content.childCount).toBe(3);
+		content.forEach((node) => expect(node.textContent).toBe('one'));
+		view.dispatch(view.state.tr.deleteSelection());
+		expect(view.state.doc.textBetween(0, view.state.doc.content.size, '|')).toBe(' two |three ');
+		expect(view.state.selection).not.toBeInstanceOf(MatchSelection);
+		view.destroy();
+	});
+
+	it('is offered by the panel, which counts what is selected', () => {
+		const { view } = open();
+		const panel = createSearchPanel({ getView: () => view });
+		document.body.append(panel.element);
+		panel.open();
+		const input = panel.element.querySelector<HTMLInputElement>('[aria-label="Find text"]')!;
+		const select = panel.element.querySelector<HTMLButtonElement>(
+			'[aria-label="Select all matches"]',
+		)!;
+		input.value = 'nothing';
+		input.dispatchEvent(new Event('input'));
+		expect(select.disabled).toBe(true);
+		input.value = 'one';
+		input.dispatchEvent(new Event('input'));
+		select.click();
+		expect(panel.element.querySelector('[role="status"]')?.textContent).toBe('3 matches selected');
+		view.destroy();
+	});
+
+	it('keeps one match an ordinary selection and restores itself from JSON', () => {
+		const { view, search } = open();
+		search.search('three');
+		expect(search.selectAll()).toBe(1);
+		expect(view.state.selection).not.toBeInstanceOf(MatchSelection);
+		search.search('one');
+		search.selectAll();
+		const { selection, doc } = view.state;
+		expect(MatchSelection.fromJSON(doc, selection.toJSON()).eq(selection)).toBe(true);
+		expect(() => MatchSelection.fromJSON(doc, { ranges: [[5, 2]] })).toThrow(RangeError);
+		view.destroy();
+	});
+});
 
 describe('SearchController', () => {
 	it('finds across adjacent differently marked runs and replaces without disturbing surrounding marks or paragraph ids', () => {

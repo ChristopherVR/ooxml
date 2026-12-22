@@ -360,6 +360,8 @@ export const enRibbon = {
 	'Find next': 'Find next',
 	Replace: 'Replace',
 	'Replace all': 'Replace all',
+	'Select all matches': 'Select all matches',
+	'{count} matches selected': '{count} matches selected',
 	'Close search': 'Close search',
 	'Search results': 'Search results',
 	'Enter text to search': 'Enter text to search',

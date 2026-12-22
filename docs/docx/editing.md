@@ -53,6 +53,11 @@ document has. The Navigation pane's search box lists every match in **Results**,
 its story and the words around it; choose one to go to it. Press **Escape** inside the pane to close it
 and return keyboard focus to the document.
 
+**Select all matches** selects every match in the text of the main document together, to change
+their formatting, copy them (each into a paragraph of its own) or delete them in one step.
+Commands that need one place, such as inserting a comment, use the first match. Matches in other
+stories are not part of the selection.
+
 **Replace** changes the current match; **Replace all** changes the document's
 matches in one undoable operation, across every story. A comment changes only when you
 could edit it yourself (your own, plain-text comment). Replacement text takes the first matched
