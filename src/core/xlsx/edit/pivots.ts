@@ -23,6 +23,7 @@ import { setDateFormats } from './pivot-dates';
 import { normalizedFieldSubtotals } from '../pivot/subtotals';
 import { applyPivotChartUpdates } from './pivot-chart-updates';
 import { chartKitFor } from '../chart-engine';
+import { notePivotDrawn } from '../pivot/output-marks';
 import { pivotUnsharedMessage } from '../pivot/share-limit';
 import { sharingWorkbook } from '../shared-view';
 import {
@@ -144,6 +145,7 @@ export function writePivot(
 	const sheet = sheetAt(ctx.workbook, s);
 	const { grid, location } = plan(ctx, s, pivot, old, fromCache);
 	const next = { ...pivot, location, dirty: true };
+	notePivotDrawn(next);
 	const charts = old
 		? chartKitFor(ctx.workbook)?.pivotChartUpdates(ctx.workbook, sheet.name, next, grid, old.name)
 		: undefined;

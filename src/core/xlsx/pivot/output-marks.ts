@@ -6,6 +6,7 @@ import { forEachCellInRange } from '../cells';
 import type { Cell, PivotTable, Workbook, Worksheet } from '../model';
 
 const mixed = sharedWeakMap<PivotTable, true>('xlsx.mixedPivots.v1');
+const redrawn = sharedWeakMap<PivotTable, true>('xlsx.redrawnPivots.v1');
 const fills = sharedWeakMap<Worksheet, Map<string, Cell>>('xlsx.pivotFills.v1');
 
 /** What to tell someone about a report `pivotOutputMixed` names. */
@@ -18,6 +19,8 @@ export const pivotOutputMixed = (pivot: PivotTable): boolean => mixed.has(pivot)
 export function markPivotOutput(pivot: PivotTable, isMixed: boolean): void {
 	if (isMixed) mixed.set(pivot, true);
 	else mixed.delete(pivot);
+	// An edit from before this peer joined a room says nothing about the cells drawn now.
+	redrawn.delete(pivot);
 }
 
 /**
@@ -42,15 +45,22 @@ export function isPivotFill(sheet: Worksheet, address: string, cell: Cell | unde
 	);
 }
 
-/** After an edit here: forgets the cells no report covers any more, where people can type again. */
+/** Notes that an edit wrote every cell of `pivot`; it counts once the edit succeeded. */
+export const notePivotDrawn = (pivot: PivotTable): void => void redrawn.set(pivot, true);
+
+/**
+ * After an edit here: forgets the cells no report covers any more, where people can type again, and
+ * those of a report the edit drew, which are now somebody's change and are sent like any other.
+ */
 export function trimPivotFills(workbook: Workbook): void {
 	for (const sheet of workbook.sheets) {
 		const map = fills.get(sheet);
 		for (const address of map?.keys() ?? []) {
 			const at = parseAddress(address);
-			const covered = sheet.pivotTables?.some(({ location }) => at && rangeContains(location, at));
-			if (!covered) map?.delete(address);
+			const cover = sheet.pivotTables?.find(({ location }) => at && rangeContains(location, at));
+			if (!cover || redrawn.has(cover)) map?.delete(address);
 		}
+		for (const pivot of sheet.pivotTables ?? []) redrawn.delete(pivot);
 	}
 }
 
