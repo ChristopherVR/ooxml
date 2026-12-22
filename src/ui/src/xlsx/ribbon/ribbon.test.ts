@@ -6,6 +6,8 @@ import { loadEditorStrings, tabButton, type RibbonElement } from 'ooxml-core/xls
 import { registerRibbonTabs, resetRibbonTabs, type RibbonTab } from 'ooxml-core/xlsx/ui';
 import { collectKeyTips } from './keytips';
 import { closeRibbonPopover } from './popover';
+import { EMPTY_RIBBON_LAYOUT } from '../../ribbon/customize/layout';
+import { RIBBON_LAYOUT_KEY, writeRibbonLayout } from './user-layout';
 import { searchCommands } from 'ooxml-core/xlsx/ui';
 
 const HOME: RibbonTab = {
@@ -154,6 +156,7 @@ afterEach(() => {
 	closeRibbonPopover();
 	resetRibbonTabs();
 	contextual = false;
+	localStorage.removeItem(RIBBON_LAYOUT_KEY);
 	document.body.replaceChildren();
 });
 
@@ -268,6 +271,32 @@ describe('ribbon renderer', () => {
 		ribbon.refresh();
 		expect($(ribbon.element, '[data-group="styles"]').hasAttribute('data-xve-hidden')).toBe(true);
 		expect($(ribbon.element, '[data-group="font"]').hasAttribute('data-xve-hidden')).toBe(false);
+	});
+
+	it('shows a tab the user hid while the host hides every command of the only other one', () => {
+		const { ribbon, hidden } = setup();
+		registerRibbonTabs([
+			{
+				id: 'data',
+				label: 'Data',
+				groups: [
+					{ id: 'g', label: 'Tools', controls: [{ kind: 'button', command: 'home.percent' }] },
+				],
+			},
+		]);
+		writeRibbonLayout({ ...EMPTY_RIBBON_LAYOUT, hiddenTabs: ['home'] });
+		ribbon.rebuild();
+		const shown = () =>
+			['home', 'data'].filter(
+				(id) => !$(ribbon.element, `#xve-panel-${id}`).hasAttribute('data-tab-hidden'),
+			);
+		expect(shown()).toEqual(['data']);
+		hidden.add('home.percent');
+		ribbon.refresh();
+		expect(shown()).toEqual(['home']);
+		hidden.clear();
+		ribbon.refresh();
+		expect(shown()).toEqual(['data']);
 	});
 
 	it('shows contextual tabs only while their test passes', async () => {

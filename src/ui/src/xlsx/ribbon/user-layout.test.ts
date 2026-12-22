@@ -32,11 +32,11 @@ const arrange = (part: Partial<RibbonLayout>, hostHidden: string[] = []) =>
 
 describe('the Excel ribbon under a Customize Ribbon layout', () => {
 	it('is the product ribbon itself without a layout', () => {
-		expect(arrange({}).tabs).toBe(tabs);
+		expect(arrange({})).toBe(tabs);
 	});
 
 	it('orders commands inside the rows a group has', () => {
-		const [home] = arrange({ commands: { 'home:font': ['italic', 'bold'] } }).tabs;
+		const [home] = arrange({ commands: { 'home:font': ['italic', 'bold'] } });
 		expect(home!.groups[0]!.controls).toEqual([
 			{ kind: 'stack', controls: [{ kind: 'toggle', command: 'italic' }] },
 			{ kind: 'separator' },
@@ -45,7 +45,7 @@ describe('the Excel ribbon under a Customize Ribbon layout', () => {
 	});
 
 	it('moves groups and fills a group of the user with plain commands it knows', () => {
-		const { tabs: next } = arrange({
+		const next = arrange({
 			tabs: ['custom-tab-1'],
 			names: { 'custom-tab-1': 'Mine' },
 			groups: { 'custom-tab-1': ['home:font', 'custom-group-1', 'chart:type'] },
@@ -60,7 +60,7 @@ describe('the Excel ribbon under a Customize Ribbon layout', () => {
 	});
 
 	it('leaves the groups of a tab the host removed on that tab', () => {
-		const { tabs: next } = arrange({ groups: { view: ['home:font'] } }, ['home']);
+		const next = arrange({ groups: { view: ['home:font'] } }, ['home']);
 		expect(next.find(({ id }) => id === 'view')!.groups).toEqual([]);
 	});
 
@@ -70,13 +70,8 @@ describe('the Excel ribbon under a Customize Ribbon layout', () => {
 			tabs: ['custom-tab-1'],
 			groups: { 'custom-tab-1': ['custom-group-1'] },
 		};
-		const [tab] = arrangeUserRibbon(tabs, nameless, new Set(), 'fr').tabs;
+		const [tab] = arrangeUserRibbon(tabs, nameless, new Set(), 'fr');
 		expect(tab!.caption).toBe('Nouvel onglet');
 		expect(tab!.groups[0]!.caption).toBe('Nouveau groupe');
-	});
-
-	it('keeps one of the tabs the host left', () => {
-		expect(arrange({ hiddenTabs: ['home', 'view'] }).hiddenTabs).toEqual(new Set(['view']));
-		expect(arrange({ hiddenTabs: ['home', 'view'] }, ['home']).hiddenTabs).toEqual(new Set());
 	});
 });

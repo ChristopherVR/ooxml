@@ -18,7 +18,7 @@ import type { RibbonLayout } from '../ribbon/customize/layout';
 import { setRibbonLocale } from './ribbon';
 import { panelOf } from './ribbon-tab-api';
 import { applyHostRibbonTabs } from '../embedding/host-ribbon-tabs';
-import { applyRibbonVisibility } from './ribbon-visibility';
+import { applyRibbonVisibility, ribbonControlId } from './ribbon-visibility';
 
 afterEach(() => {
 	document.body.replaceChildren();
@@ -191,5 +191,36 @@ describe('Customize Ribbon layout', () => {
 		const shown = keys.filter((key) => !('tabHidden' in panelOf(ribbon, key)!.dataset));
 		expect(shown).toHaveLength(1);
 		expect(shown).not.toContain('home');
+	});
+
+	it('shows a tab the user hid while the host hides every command of the only other one', () => {
+		const ribbon = createRibbon();
+		document.body.append(ribbon);
+		const keys = ribbonCatalog(ribbon, new Set())
+			.filter(({ contextual }) => !contextual)
+			.map(({ key }) => key);
+		const last = 'view';
+		const ids = [
+			...panelOf(ribbon, last)!.querySelectorAll<HTMLElement>(
+				'button[aria-label]:not(.ribbon-overflow-button), select[aria-label], input[aria-label]',
+			),
+		].flatMap((control) => {
+			const id = ribbonControlId(control);
+			// A host can only hide what has an id.
+			if (!id) control.remove();
+			return id ? [id] : [];
+		});
+		expect(ids).not.toEqual([]);
+		writeRibbonLayout({
+			...EMPTY_RIBBON_LAYOUT,
+			hiddenTabs: keys.filter((key) => key !== last),
+		});
+		const shown = () => keys.filter((key) => !('tabHidden' in panelOf(ribbon, key)!.dataset));
+		applyRibbonVisibility(ribbon, true, []);
+		expect(shown()).toEqual([last]);
+		applyRibbonVisibility(ribbon, true, ids);
+		expect(shown()).toEqual([keys[0]]);
+		applyRibbonVisibility(ribbon, true, []);
+		expect(shown()).toEqual([last]);
 	});
 });

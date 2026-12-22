@@ -1,6 +1,7 @@
 import { panelsOf, setTabHidden } from './ribbon-tab-api';
 import { ribbonActionIdForLabel, type RibbonActionId } from 'ooxml-core/docx/ui';
 import { applyRibbonOrder, readRibbonLayout } from './ribbon-layout';
+import { hideUserTabs } from '../ribbon/customize/tab-panels';
 
 const HIDDEN = 'data-dve-hidden';
 const CONTROLS =
@@ -57,4 +58,5 @@ export function applyRibbonVisibility(
 		group.toggleAttribute(HIDDEN, allHidden(group));
 	for (const panel of panelsOf(toolbar))
 		setTabHidden(toolbar, panel.dataset.ribbonTab!, 'custom', allHidden(panel));
+	hideUserTabs(toolbar, layout.hiddenTabs);
 }

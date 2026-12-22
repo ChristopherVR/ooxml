@@ -17,6 +17,7 @@ import { isTabHidden, selectTab, setTabHidden, type RibbonElement } from 'ooxml-
 import { arrangeUserRibbon, readRibbonLayout } from './user-layout';
 import { RibbonVisibilityCache } from './visibility';
 import { isEmptyRibbonLayout } from '../../ribbon/customize/layout';
+import { hideUserTabs } from '../../ribbon/customize/tab-panels';
 import { wireCellStyleGalleries } from './cell-style-gallery';
 
 export interface RibbonHandlers {
@@ -74,6 +75,8 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 	/** Excel's tabs, and the same tabs as the user arranged them. */
 	let registered: readonly RibbonTab[] = [];
 	let tabs: readonly RibbonTab[] = [];
+	/** Tabs the user hid with Customize Ribbon. */
+	let userHiddenTabs: readonly string[] = [];
 	/** Commands the user hid with Customize Ribbon. */
 	let userHidden: ReadonlySet<string> = new Set();
 	const isHidden = (id: string) => userHidden.has(id) || handlers.isHidden(id);
@@ -124,13 +127,13 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 		registered = [...ribbonTabs()];
 		const layout = readRibbonLayout();
 		userHidden = new Set(layout.hidden);
-		const arranged = arrangeUserRibbon(
+		userHiddenTabs = layout.hiddenTabs;
+		tabs = arrangeUserRibbon(
 			registered,
 			layout,
 			handlers.hiddenTabs?.() ?? new Set(),
 			ctx.locale(),
 		);
-		({ tabs } = arranged);
 		// The overflow chevron reads its label from here, so a locale change reaches it on rebuild.
 		root.dataset.editorLocale = normalizeEditorLocale(ctx.locale());
 		root.setAttribute('aria-label', ctx.t('Ribbon'));
@@ -149,7 +152,6 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 			if (!tab.deferControls) renderGroups(panel, tab, scope);
 			panelMap.set(tab.id, panel);
 			root.append(panel);
-			root.setTabHidden(tab.id, 'user', arranged.hiddenTabs.has(tab.id));
 		}
 		syncAddIns();
 		refresh();
@@ -216,6 +218,7 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 		if (renderedDeferred) visibility.invalidate();
 		applyHiddenTabs(false);
 		visibility.apply(isHidden);
+		hideUserTabs(root, userHiddenTabs);
 	};
 
 	build();

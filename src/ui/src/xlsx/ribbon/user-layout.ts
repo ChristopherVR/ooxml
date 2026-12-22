@@ -5,7 +5,6 @@ import { localPreference } from '../../dialog/local-preference';
 import {
 	arrangeKeys,
 	arrangeRibbonKeys,
-	hiddenTabsOf,
 	type RibbonCatalog,
 	type RibbonCatalogCommand,
 } from '../../ribbon/customize/arrange';
@@ -112,19 +111,14 @@ function plainControls(tabs: readonly RibbonTab[], fixed: (tab: RibbonTab) => bo
 const isFixed = (hostHidden: ReadonlySet<string>) => (tab: RibbonTab) =>
 	tab.contextual !== undefined || hostHidden.has(tab.id);
 
-export interface UserRibbon {
-	readonly tabs: readonly RibbonTab[];
-	readonly hiddenTabs: ReadonlySet<string>;
-}
-
-/** Excel's tabs as the user arranged them. */
+/** Excel's tabs as the user arranged them, with those the user hid (see `hideUserTabs`). */
 export function arrangeUserRibbon(
 	tabs: readonly RibbonTab[],
 	layout: RibbonLayout,
 	hostHidden: ReadonlySet<string>,
 	locale = 'en',
-): UserRibbon {
-	if (isEmptyRibbonLayout(layout)) return { tabs, hiddenTabs: new Set() };
+): readonly RibbonTab[] {
+	if (isEmptyRibbonLayout(layout)) return tabs;
 	const fixed = isFixed(hostHidden);
 	const plain = plainControls(tabs, fixed);
 	const own = new Map(tabs.map((tab) => [tab.id, tab]));
@@ -150,7 +144,7 @@ export function arrangeUserRibbon(
 			}),
 		};
 	};
-	const arranged = arrangeRibbonKeys(
+	return arrangeRibbonKeys(
 		tabs.map((tab) => ({
 			key: tab.id,
 			groups: tab.groups.map((group) => groupKey(tab, group)),
@@ -163,8 +157,6 @@ export function arrangeUserRibbon(
 		// An empty group of the user's draws nothing, like one whose commands are all hidden.
 		groups: keys.filter((group) => groups.has(group) || isCustomGroup(group)).map(groupOf),
 	}));
-	const order = arranged.filter((tab) => !fixed(tab)).map(({ id }) => id);
-	return { tabs: arranged, hiddenTabs: hiddenTabsOf(order, layout) };
 }
 
 /** Excel's own ribbon for Customize Ribbon, without what the host took away. */

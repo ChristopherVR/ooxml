@@ -2966,7 +2966,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Still open: commands that are not plain ribbon buttons (menus, galleries, and commands the
       ribbon does not have) cannot be added to a group, custom tabs have no KeyTip in Word, and the
       groups of PowerPoint (drawn by each binding) and Visio (drawn when their tab first opens) stay
-      on their tab. The file is our own format, not Office's `.exportedUI`.
+      on their tab. The file is our own format, not Office's `.exportedUI`. In PowerPoint and Visio a
+      tab whose commands the host all hides stays in the ribbon, empty, where Word and Excel hide it.
 - [x] **P2** File > Options > Quick Access Toolbar saves command selection and order, visibility,
       labels and placement above or below the ribbon on this device.
 
