@@ -3451,3 +3451,17 @@ re-exports the new one:
   `picture-removal-dialog.ts` there without its dialog and worker.
 - `src/ui/src/picture-correction-filters.ts`, the correction filters of
   `src/ui/src/pptx/render/image-effect-corrections.ts`.
+
+### WordArt glyph envelope and gradients (2026-12-22)
+
+From `ChristopherVR/ooxml` at `4a7cb110ee`, so that Word and Excel bend letters as PowerPoint does;
+each old module re-exports the new one:
+
+- `src/ui/src/text-warp/` (`envelope-block.ts`, `envelope-layout.ts`, `envelope-measure.ts`,
+  `envelope-types.ts`, `envelope-wrap.ts`, `glyph-outline.ts`, `glyph-trace.ts` and
+  `glyph-trace-contour.ts`), from the `text-warp-` files of those names in
+  `src/ui/src/pptx/render/`, made strict without a change of behaviour; `defaults.ts` holds three
+  constants of `src/ui/src/pptx/constants.ts`.
+- `src/core/drawingml/word-art-gradient.ts`, the fill reader and writer of `word-art.ts` there,
+  extended to several stops and theme colours; `warp-adjustments.ts`, from `warpAdjustments` in
+  `src/core/docx/pdf-export/pdf-text-warp.ts`.
