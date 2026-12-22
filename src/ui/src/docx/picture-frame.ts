@@ -14,6 +14,53 @@ let serial = 0;
 type Picture3dModule = typeof import('./picture-3d');
 let picture3dModule: Picture3dModule | undefined;
 let picture3dLoading: Promise<Picture3dModule> | undefined;
+let picture3dReported: Promise<Picture3dModule> | undefined;
+
+/** Loads what draws bevels and cameras; after a failure the next call tries again. */
+function loadPicture3d(): Promise<Picture3dModule> {
+	return (picture3dLoading ??= import('./picture-3d').then(
+		(module) => (picture3dModule = module),
+		(cause: unknown) => {
+			picture3dLoading = undefined;
+			throw cause;
+		},
+	));
+}
+
+/**
+ * While bevels and cameras load: settles once the pictures drawn so far have theirs (true) or
+ * stay flat because the load failed (false). Undefined when nothing is waited for.
+ */
+export function pictures3dLoading(): Promise<boolean> | undefined {
+	if (picture3dModule) return undefined;
+	return picture3dLoading?.then(
+		() => true,
+		() => false,
+	);
+}
+
+/**
+ * Starts that load when `content` (a document's headers, footers and notes) holds a 3-D picture.
+ * Those may be drawn for the first time by the browser's own Print, which cannot wait; the body's
+ * pictures are drawn on the editing surface as the document opens.
+ */
+export function preloadPictures3d(content: unknown): void {
+	if (picture3dModule || picture3dLoading) return;
+	const seen = new Set<object>();
+	const pending = [content];
+	while (pending.length) {
+		const value = pending.pop();
+		if (typeof value !== 'object' || !value || ArrayBuffer.isView(value) || seen.has(value))
+			continue;
+		seen.add(value);
+		if ('picture3d' in value && value.picture3d) {
+			// A failure is reported by the first picture that is drawn flat for it.
+			loadPicture3d().catch(() => undefined);
+			return;
+		}
+		for (const item of Object.values(value)) pending.push(item);
+	}
+}
 
 /**
  * Bevels and cameras load with the first picture that has them; until then, and when they cannot
@@ -28,15 +75,14 @@ function draw3d(
 ): void {
 	if (!picture3d) return;
 	if (picture3dModule) return picture3dModule.applyPicture3d(svg, picture3d, width, height);
-	picture3dLoading ??= import('./picture-3d').then((module) => (picture3dModule = module));
-	picture3dLoading.then(
+	const load = loadPicture3d();
+	load.then(
 		(module) => module.applyPicture3d(svg, picture3d, width, height),
 		(cause: unknown) => {
-			const first = picture3dLoading !== undefined;
-			picture3dLoading = undefined;
 			const root = svg.getRootNode();
-			if (first && root instanceof ShadowRoot)
-				dispatchDocumentError(root.host as HTMLElement, cause);
+			if (picture3dReported === load || !(root instanceof ShadowRoot)) return;
+			picture3dReported = load;
+			dispatchDocumentError(root.host as HTMLElement, cause);
 		},
 	);
 }

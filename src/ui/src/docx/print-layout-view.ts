@@ -16,6 +16,7 @@ import {
 	type LayoutReviewOptions,
 } from 'ooxml-core/docx/layout';
 import { createCanvasMeasurer } from './canvas-measurer';
+import { pictures3dLoading, preloadPictures3d } from './picture-frame';
 import { applyPrintPageFill } from './print-page-fill';
 import {
 	renderPrintLayout,
@@ -118,6 +119,9 @@ export function createPrintLayoutController(
 	let pageForBlock: ReturnType<typeof printBlockPages> | undefined;
 	let pinnedPage: number | undefined;
 	let editorPage: number | undefined;
+	/** The print request waiting for its pictures; a later one, or another document, replaces it. */
+	let printing: object | undefined;
+	let snapshotsWait = false;
 	const pins = () => [pinnedPage, editorPage];
 	const beforePrint = () => {
 		if (element.isConnected && !element.hidden) handle?.renderAll();
@@ -144,6 +148,7 @@ export function createPrintLayoutController(
 			heldModel = model;
 			return;
 		}
+		if (!lastModel) preloadPictures3d([model.sections, model.footnotes, model.endnotes]);
 		lastModel = model;
 		const requested = loadWordHyphenation(model);
 		if (requested && !englishHyphenation && requested !== dictionaryLoad) {
@@ -320,6 +325,7 @@ export function createPrintLayoutController(
 			timer = undefined;
 			pendingModel = null;
 			lastModel = null;
+			printing = undefined;
 			heldModel = null;
 			held = false;
 			editorPage = undefined;
@@ -364,7 +370,21 @@ export function createPrintLayoutController(
 			return result ? { current: currentPage, total: result.pages.length } : null;
 		},
 		pageElements: () => [...pageSheets],
-		pageSnapshot: (index) => handle?.pageSnapshot(index),
+		pageSnapshot(index) {
+			const sheet = handle?.pageSnapshot(index);
+			const loading = snapshotsWait ? undefined : pictures3dLoading();
+			if (loading) {
+				// The copy keeps its 3-D pictures flat: have the pages copied again once they can be drawn.
+				snapshotsWait = true;
+				void loading.then((loaded) => {
+					snapshotsWait = false;
+					if (!loaded || !handle || connection === 'disconnected') return;
+					version++;
+					onLayout?.();
+				});
+			}
+			return sheet;
+		},
 		ensureBlock(id, offset) {
 			pinnedPage = pageForBlock?.(id, offset);
 			handle?.showPages(currentPage - 1, pins());
@@ -408,16 +428,27 @@ export function createPrintLayoutController(
 			relayout(model);
 			for (const warning of projectionWarnings) note(warning);
 			handle?.renderAll();
-			// Outside Print Layout this container is hidden and the print stylesheet hides the draft
-			// surface, so it is shown for the duration of window.print() and hidden again after.
-			const wasHidden = element.hidden;
-			element.hidden = false;
-			try {
-				printLayoutResult(result, note);
-			} finally {
-				element.hidden = wasHidden;
-				handle?.showPages(currentPage - 1, pins());
-			}
+			const printPages = () => {
+				// Outside Print Layout this container is hidden and the print stylesheet hides the draft
+				// surface, so it is shown for the duration of window.print() and hidden again after.
+				const wasHidden = element.hidden;
+				element.hidden = false;
+				try {
+					printLayoutResult(result, note);
+				} finally {
+					element.hidden = wasHidden;
+					handle?.showPages(currentPage - 1, pins());
+				}
+			};
+			const request = (printing = {});
+			const loading = pictures3dLoading();
+			if (!loading) return printPages();
+			// A page drawn just now has its 3-D pictures flat until their drawing code is there.
+			void loading.then(() => {
+				if (printing !== request) return;
+				handle?.renderAll();
+				printPages();
+			});
 		},
 		connect() {
 			if (connection === 'connected') return;
@@ -435,6 +466,7 @@ export function createPrintLayoutController(
 		disconnect() {
 			if (connection !== 'connected') return;
 			connection = 'disconnected';
+			printing = undefined;
 			if (timer) clearTimeout(timer);
 			timer = undefined;
 			pendingModel = null;
