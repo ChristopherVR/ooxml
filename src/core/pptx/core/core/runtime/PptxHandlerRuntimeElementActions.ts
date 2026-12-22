@@ -32,7 +32,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			code: 'SAVE_SLIDE_JUMP_TARGET_MISSING',
 			message: `A slide jump to slide index ${index} has no such slide in the saved deck; the link was not written.`,
 			severity: 'warning',
-			scope: 'element',
+			scope: 'save',
 			...(elementId ? { elementId } : {}),
 		});
 	}

@@ -251,7 +251,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					this.compatibilityService.reportWarning({
 						code: 'SAVE_SHAPE_ADJUSTMENT_INVALID_GUIDE',
 						message: `Shape '${el.id}' (preset '${presetGeometry}') had one or more shapeAdjustments keys that are not valid adjustment guides for this preset; they were dropped to avoid producing a file PowerPoint cannot open.`,
-						scope: 'element',
+						scope: 'save',
 						elementId: el.id,
 					});
 				}

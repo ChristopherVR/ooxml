@@ -186,18 +186,17 @@ describe('takeSaveWarningToasts', () => {
 			{ slideId: 'slide2.xml', elementId: '4' },
 			{ xmlPath: 'ppt/notesSlides/notesSlide1.xml' },
 		];
-		for (const place of places) {
+		const save = (count: number) => {
 			const bytes = new Uint8Array(1);
-			rememberSaveWarnings(deck, bytes, [{ ...lost('SAVE_ELEMENT_SKIPPED'), ...place }]);
-			expect(takeSaveWarningToasts(bytes)).toHaveLength(1);
-		}
-		const again = new Uint8Array(1);
-		rememberSaveWarnings(
-			deck,
-			again,
-			places.map((place) => ({ ...lost('SAVE_ELEMENT_SKIPPED'), ...place })),
-		);
-		expect(takeSaveWarningToasts(again)).toEqual([]);
+			const found = places
+				.slice(0, count)
+				.map((at) => ({ ...lost('SAVE_ELEMENT_SKIPPED'), ...at }));
+			rememberSaveWarnings(deck, bytes, found);
+			return takeSaveWarningToasts(bytes).length;
+		};
+		expect([1, 2, 3, 4, 4].map(save)).toEqual([1, 1, 1, 1, 0]);
+		// Gone from one save, a loss is new when it comes back.
+		expect([0, 1].map(save)).toEqual([0, 1]);
 	});
 
 	it('gives nothing for bytes that no save recorded', () => {

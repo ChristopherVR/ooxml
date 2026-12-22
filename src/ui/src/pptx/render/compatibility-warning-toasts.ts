@@ -167,7 +167,7 @@ interface SavedWarnings {
 }
 
 const savedWarnings = new WeakMap<Uint8Array, SavedWarnings>();
-/** Per deck, the losses its saves have shown. */
+/** Per deck, the losses of its last delivered save, all of them shown. */
 const shownLosses = new WeakMap<object, Set<string>>();
 
 /** What was lost and where: the same loss in another place is news. */
@@ -181,21 +181,21 @@ export function rememberSaveWarnings(
 	warnings: readonly (CompatibilityWarningSource & { readonly scope?: string })[],
 ): void {
 	const lost = warnings.filter(({ scope, severity }) => scope === 'save' && severity === 'warning');
-	if (lost.length) savedWarnings.set(bytes, { deck, warnings: lost });
+	savedWarnings.set(bytes, { deck, warnings: lost });
 }
 
 /**
- * The toasts for a delivered save, one per code: each loss (its code, slide, element and part) once
- * per open deck, and none that a load showed.
+ * The toasts for a delivered save, one per code, and none that a load showed. A loss (its code,
+ * slide, element and part) that the save before also had is not repeated; one that is back after a
+ * save without it is new.
  */
 export function takeSaveWarningToasts(bytes: Uint8Array): CompatibilityWarningToast[] {
 	const saved = savedWarnings.get(bytes);
 	if (!saved) return [];
 	savedWarnings.delete(bytes);
-	const shown = shownLosses.get(saved.deck) ?? new Set<string>();
-	shownLosses.set(saved.deck, shown);
-	const fresh = saved.warnings.filter((warning) => !shown.has(lossKey(warning)));
-	for (const warning of fresh) shown.add(lossKey(warning));
+	const shown = shownLosses.get(saved.deck);
+	shownLosses.set(saved.deck, new Set(saved.warnings.map(lossKey)));
+	const fresh = saved.warnings.filter((warning) => !shown?.has(lossKey(warning)));
 	return compatibilityWarningToasts(fresh);
 }
 
