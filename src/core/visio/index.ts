@@ -1,5 +1,5 @@
 /** VSDX parsing/editing and conservative legacy VSD preview scenes. */
-export const loadVisioStencilEditor = () => import('./stencil-editor');
+export const loadVisioStencilEditor = async () => (await import('./on-demand')).stencilEditor;
 export type { VisioStencilEdit, VisioStencilEditOptions, VisioStencilSave } from './stencil-editor';
 export type { VisioMasterFormat } from './master-format';
 export type { VisioDocumentMasterEdit } from './edit-document-master-commands';
@@ -502,7 +502,7 @@ export type {
 /** Every section of one ShapeSheet, inherited cells included. The reader loads when first used. */
 export const readVisioShapeSheet: typeof import('./shape-sheet').readVisioShapeSheet = async (
 	...args
-) => (await import('./shape-sheet')).readVisioShapeSheet(...args);
+) => (await import('./on-demand')).readVisioShapeSheet(...args);
 export type { VisioActionEdit } from './edit-action';
 export { rewriteControlFormula } from './control-formula';
 export { visioTabStarts, VISIO_DEFAULT_TAB_SPACING, type VisioTabSegment } from './tab-stops';

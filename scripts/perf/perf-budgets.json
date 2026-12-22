@@ -59,7 +59,7 @@
 		"package/ooxml-core/vba/worker": 223232,
 		"package/ooxml-core/vba/worker-source": 154624,
 		"package/ooxml-core/visio": 620544,
-		"package/ooxml-core/visio/collab": 53248,
+		"package/ooxml-core/visio/collab": 46080,
 		"package/ooxml-core/visio/load": 236544,
 		"package/ooxml-core/visio/ui": 638976,
 		"package/ooxml-core/xlsx": 1107968,

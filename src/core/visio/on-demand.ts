@@ -1,0 +1,10 @@
+// Code that only some drawings or commands need, loaded together with the first of them. One module
+// for all: each separate `import()` would cut the code they share with the rest into more pieces,
+// which costs every first load more than it saves.
+export { editVsdxDocumentMaster } from './edit-document-master';
+export { editVsdxMasterDrops } from './edit-master-drop';
+export { editVsdxMasterInstance } from './edit-master-instance';
+export { applySheetCellEdit } from './edit-sheet-cell-write';
+export { applySwimlaneEdit, swimlaneDeleteTargets } from './edit-swimlane-ops';
+export { readVisioShapeSheet } from './shape-sheet';
+export * as stencilEditor from './stencil-editor';
