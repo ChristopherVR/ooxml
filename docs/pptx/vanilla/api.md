@@ -370,7 +370,7 @@ duplicate, arrow keys nudge 1px (`Shift`+arrow for 10px), `Escape` deselect.
 | `save`         | `(format?: PptxSaveFormat) => Promise<Uint8Array>`             | Serialise the (edited) presentation (default `'pptx'`) and clear the dirty flag.              |
 | `getContent`   | `() => Promise<Uint8Array>`                                    | Alias of `save()`: the serialized `.pptx` bytes (shared-API name).                            |
 | `downloadAs`   | `(format: PptxSaveFormat, fileName?: string) => Promise<void>` | Save and trigger a browser download in a supported format (OpenXML, or legacy binary `.ppt`). |
-| `downloadPptx` | `(fileName?: string) => Promise<void>`                         | `save()` plus trigger a browser download (default `presentation.pptx`).                       |
+| `downloadPptx` | `(fileName?: string) => Promise<void>`                         | `save()` plus trigger a browser download (default: the open file's name).                     |
 
 ```ts
 type PptxSaveFormat = 'pptx' | 'ppsx' | 'pptm' | 'ppt';

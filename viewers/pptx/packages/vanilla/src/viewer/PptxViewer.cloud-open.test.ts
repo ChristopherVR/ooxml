@@ -272,10 +272,10 @@ describe('PptxViewer opening from a cloud place', () => {
 		const save = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => ({ fileName: 'Mine.pptx' }));
 		const { viewer } = await mount({ save });
 		viewer.createPresentation('blank');
-		await viewer.downloadPptx(viewer.getFileName());
+		await viewer.downloadPptx();
 		expect(viewer.getFileName()).toBe('Mine.pptx');
 		expect((await viewer.getSaveSnapshot()).keepOriginal).toBeUndefined();
-		await viewer.downloadPptx(viewer.getFileName());
+		await viewer.downloadPptx();
 		expect(save.mock.calls[1]?.[1]).toMatchObject({ reason: 'save', fileName: 'Mine.pptx' });
 	});
 

@@ -216,7 +216,7 @@ Active when `editable` is set (see [Getting Started > Editing](/svelte/getting-s
 | `deleteSelected` | `() => void`                                                   | Delete the selected element (no-op when nothing is selected).                 |
 | `save`           | `(format?: PptxSaveFormat) => Promise<Uint8Array>`             | Serialise the edited slides to bytes (`'pptx' \| 'ppsx' \| 'pptm' \| 'ppt'`). |
 | `downloadAs`     | `(format: PptxSaveFormat, fileName?: string) => Promise<void>` | Save + trigger a browser download in the given format.                        |
-| `downloadPptx`   | `(fileName?: string) => Promise<void>`                         | Save + download as `.pptx` (default name).                                    |
+| `downloadPptx`   | `(fileName?: string) => Promise<void>`                         | Save + download as `.pptx` (default: the open file's name).                   |
 
 Keyboard shortcuts, active whenever editing is enabled: `Ctrl`/`Cmd+Z` undo,
 `Ctrl`/`Cmd+Shift+Z` redo, `Delete`/`Backspace` delete, `Ctrl`/`Cmd+D` duplicate, arrow keys

@@ -82,12 +82,13 @@ export function createEditingApi(
 	// keeps the document unsaved, and so does an edit made while it was in flight.
 	const deliver = async (
 		format: PptxSaveFormat,
-		fileName: string,
+		requestedName: string | undefined,
 		reason: 'save' | 'saveAs',
 	): Promise<void> => {
 		const revision = savedPresentationRevision(saveChangeSources(editor));
 		const storage = getStorage();
 		const sourceName = getSourceName();
+		const fileName = savedPresentationFileName(requestedName || sourceName, format);
 		const bytes = await editor.serialize(reason === 'save' ? undefined : format);
 		const result = await deliverPresentationResult({
 			storage,
@@ -114,12 +115,12 @@ export function createEditingApi(
 		getSaveRevision: () => saveRevision.getRevision(),
 		getSaveSnapshot: () => saveRevision.snapshot(),
 		acknowledgeSave: (revision) => saveRevision.acknowledge(revision),
-		// Every name below goes through the shared save-name decision, so a host
+		// Without a name it is the open document's. Every name goes through the
+		// shared save-name decision, so a host
 		// that passes the deck it opened (`report.ppt`) gets `report.pptx` back
 		// rather than a `.ppt` whose bytes are an OpenXML package. With a host
 		// `storage` the bytes go to `storage.save()` instead of a download.
-		downloadAs: (format, fileName) =>
-			deliver(format, savedPresentationFileName(fileName, format), 'saveAs'),
-		downloadPptx: (fileName) => deliver('pptx', savedPresentationFileName(fileName), 'save'),
+		downloadAs: (format, fileName) => deliver(format, fileName, 'saveAs'),
+		downloadPptx: (fileName) => deliver('pptx', fileName, 'save'),
 	};
 }

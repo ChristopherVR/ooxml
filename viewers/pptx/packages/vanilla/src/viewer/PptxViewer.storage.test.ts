@@ -53,6 +53,15 @@ describe('PptxViewer host-owned storage', () => {
 		]);
 	});
 
+	it('saves under the name of the open file when none is given', async () => {
+		const metas: DocumentSaveMeta[] = [];
+		const storage: DocumentStorage = { save: async (_bytes, meta) => void metas.push(meta) };
+		const viewer = await mount({ storage, fileName: 'Quarterly.pptx' });
+		await viewer.downloadPptx();
+		await viewer.downloadAs('ppsx');
+		expect(metas.map((meta) => meta.fileName)).toStrictEqual(['Quarterly.pptx', 'Quarterly.ppsx']);
+	});
+
 	it('reports a failed save to onError and the save-failed notice without rejecting', async () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const onError = vi.fn();

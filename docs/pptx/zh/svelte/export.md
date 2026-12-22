@@ -136,7 +136,7 @@ await viewer?.print({
 | `save`         | `(format?: PptxSaveFormat) => Promise<Uint8Array>`             | 通过核心处理器序列化幻灯片，包括编辑后的内容。                |
 | `getContent`   | `() => Promise<Uint8Array>`                                    | 共享查看器约定中 `save()` 的别名。                            |
 | `downloadAs`   | `(format: PptxSaveFormat, fileName?: string) => Promise<void>` | 保存并以 `pptx`、`ppsx`、`pptm` 或 `ppt` 格式触发浏览器下载。 |
-| `downloadPptx` | `(fileName?: string) => Promise<void>`                         | 保存并使用默认名称下载 `.pptx`。                              |
+| `downloadPptx` | `(fileName?: string) => Promise<void>`                         | 保存并下载 `.pptx`（默认使用当前打开文件的名称）。            |
 
 ## SVG：独立函数 {#svg-standalone-functions}
 

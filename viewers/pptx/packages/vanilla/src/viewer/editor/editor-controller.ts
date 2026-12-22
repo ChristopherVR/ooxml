@@ -787,12 +787,14 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 	});
 	const deliverSave = async (
 		format: PptxSaveFormat,
-		fileName: string,
+		requestedName: string | undefined,
 		reason: 'save' | 'saveAs',
 	): Promise<void> => {
 		const revision = savedPresentationRevision(saveChangeSources());
 		const storage = deps.getStorage?.();
 		const sourceName = deps.getSourceName?.();
+		// Without a name it is the open document's.
+		const fileName = savedPresentationFileName(requestedName || sourceName, format);
 		const bytes = await ops.serialize(reason === 'save' ? undefined : format);
 		const result = await deliverPresentationResult({
 			storage,
@@ -976,10 +978,9 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		// that passes the deck it opened (`report.ppt`) gets `report.pptx` back
 		// rather than a `.ppt` whose bytes are an OpenXML package. With a host
 		// `storage` the bytes go to `storage.save()` instead of a download.
-		downloadAs: (format, fileName) =>
-			deliverSave(format, savedPresentationFileName(fileName, format), 'saveAs'),
+		downloadAs: (format, fileName) => deliverSave(format, fileName, 'saveAs'),
 		// File > Save: `.pptx`, reported to the host's storage as `save` (Save As is `downloadAs`).
-		downloadPptx: (fileName) => deliverSave('pptx', savedPresentationFileName(fileName), 'save'),
+		downloadPptx: (fileName) => deliverSave('pptx', fileName, 'save'),
 		destroy() {
 			unsubscribe();
 			cropMode.destroy();

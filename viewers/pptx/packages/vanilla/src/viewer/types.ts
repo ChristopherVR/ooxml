@@ -599,7 +599,7 @@ export interface PptxViewerInstance extends PowerPointViewerAPI, ViewerCustomiza
 	save(format?: PptxSaveFormat): Promise<Uint8Array>;
 	/** Save and download a presentation in a supported OpenXML format. */
 	downloadAs(format: PptxSaveFormat, fileName?: string): Promise<void>;
-	/** `save()` + trigger a browser download (default `presentation.pptx`). */
+	/** `save()` + trigger a browser download (default: the open file's name, else `presentation.pptx`). */
 	downloadPptx(fileName?: string): Promise<void>;
 	/** Delete the selected element (no-op without a selection). */
 	deleteSelected(): void;

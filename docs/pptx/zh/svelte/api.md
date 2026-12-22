@@ -184,7 +184,7 @@ const image = await createImageElementFromFile(file, canvasSize, signal);
 | `deleteSelected` | `() => void`                                                   | 删除选中元素，未选中时不执行操作。                                      |
 | `save`           | `(format?: PptxSaveFormat) => Promise<Uint8Array>`             | 将编辑后的幻灯片序列化为字节（`'pptx' \| 'ppsx' \| 'pptm' \| 'ppt'`）。 |
 | `downloadAs`     | `(format: PptxSaveFormat, fileName?: string) => Promise<void>` | 保存并以指定格式触发浏览器下载。                                        |
-| `downloadPptx`   | `(fileName?: string) => Promise<void>`                         | 保存并以默认名称下载 `.pptx`。                                          |
+| `downloadPptx`   | `(fileName?: string) => Promise<void>`                         | 保存并下载 `.pptx`（默认使用当前打开文件的名称）。                      |
 
 启用编辑时可使用以下键盘快捷键：`Ctrl` / `Cmd+Z` 撤销，`Ctrl` / `Cmd+Shift+Z` 重做，`Delete` / `Backspace` 删除，`Ctrl` / `Cmd+D` 复制，方向键微移（配合 `Shift` 使用更大步长），`Escape` 取消选择。
 

@@ -104,15 +104,23 @@ async function openFromCloud(file: CloudOpenedFile): Promise<void> {
 	await settle();
 }
 
-/** The title bar's Save command (the quick-access toolbar lives in a shadow root). */
-function saveButton(): HTMLButtonElement {
+/** The title bar's Save command (the quick-access toolbar lives in a shadow root), if rendered. */
+function findSaveButton(): HTMLButtonElement | undefined {
 	for (const host of document.querySelectorAll('*')) {
 		const button = host.shadowRoot?.querySelector<HTMLButtonElement>('[data-command="save"]');
 		if (button) {
 			return button;
 		}
 	}
-	throw new Error('no Save command rendered');
+	return undefined;
+}
+
+function saveButton(): HTMLButtonElement {
+	const button = findSaveButton();
+	if (!button) {
+		throw new Error('no Save command rendered');
+	}
+	return button;
 }
 
 async function cloudFile(
@@ -305,7 +313,8 @@ describe('powerPointViewer opening from a cloud place', () => {
 		await settle(() => viewer.getSlideCount() === 1);
 		await mounted!.setProps({ content: await viewer.getContent() });
 		await flushPromises();
-		await settle(() => viewer.getSlideCount() === 1, 100);
+		// The slide count is that of before until the content is loaded; Save is away meanwhile.
+		await settle(() => viewer.getSlideCount() === 1 && findSaveButton() !== undefined, 100);
 		saveButton().click();
 		await settle(() => save.mock.calls.length === 1, 100);
 		expect(save.mock.calls[0]?.[1]).toMatchObject({
