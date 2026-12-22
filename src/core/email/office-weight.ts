@@ -32,7 +32,8 @@ class Weight {
 function addBlocks(weight: Weight, blocks: readonly Block[]): void {
 	for (const block of blocks) {
 		if (block.type === 'paragraph') {
-			weight.add(1 + block.runs.length / RUNS);
+			// The first run is the paragraph's own: the reader gives an empty paragraph one, too.
+			weight.add(1 + Math.max(0, block.runs.length - 1) / RUNS);
 			for (const run of block.runs) {
 				weight.add(0, run.text.length);
 				if (!run.image) continue;

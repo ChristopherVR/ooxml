@@ -21,6 +21,9 @@ const model = (blocks: Block[], header: Block[] = []) =>
 it('counts the body once and the header on every page', () => {
 	expect(() => new StoryWeight(model(paragraphs(10)), LIMITS)).not.toThrow();
 	expect(() => new StoryWeight(model(paragraphs(11)), LIMITS)).toThrow(OfficeSizeError);
+	// The reader gives an empty paragraph a run of its own, which adds nothing.
+	const single = Array.from({ length: 10 }, () => paragraph());
+	expect(() => new StoryWeight(model(single), LIMITS)).not.toThrow();
 	const weight = new StoryWeight(model(paragraphs(9), paragraphs(2)), LIMITS);
 	expect(() => weight.check(5)).not.toThrow();
 	expect(() => weight.check(6)).toThrow(OfficeSizeError);
