@@ -44,6 +44,7 @@ import {
 } from './write-drawing-wrap';
 import { diagramRun } from './write-diagram-drawing';
 import { isOleDrawing } from './drawing-payload';
+import { alternateContentDrawing, findDrawingChild } from './drawing-children';
 import {
 	model3dAlternateContent,
 	officePackageDrawing,
@@ -58,14 +59,6 @@ const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
 const PIC_NS = 'http://schemas.openxmlformats.org/drawingml/2006/picture';
 const PICTURE_GRAPHIC_URI = 'http://schemas.openxmlformats.org/drawingml/2006/picture';
-
-/** The drawing in an `mc:AlternateContent` run child: the `mc:Choice` Word 2010+ reads. */
-export function alternateContentDrawing(content: XmlElement): XmlElement | undefined {
-	const choice = Array.from(content.childNodes)
-		.filter(isElement)
-		.find((node) => node.localName === 'Choice');
-	return choice && findDrawingChild(choice);
-}
 
 /** The run child that holds a drawing: the drawing itself, or the `mc:AlternateContent` around it. */
 function drawingContainer(run: XmlElement | undefined): XmlElement | undefined {
@@ -83,19 +76,6 @@ function drawingContainer(run: XmlElement | undefined): XmlElement | undefined {
 			alternateContentDrawing(child)
 		)
 			return child;
-	return undefined;
-}
-
-export function findDrawingChild(run: XmlElement | undefined): XmlElement | undefined {
-	if (!run) return undefined;
-	for (const child of Array.from(run.childNodes)) {
-		if (!isElement(child)) continue;
-		if (named(child, 'drawing') || named(child, 'pict') || isOleDrawing(child)) return child;
-		if (child.localName === 'AlternateContent') {
-			const inner = alternateContentDrawing(child);
-			if (inner) return inner;
-		}
-	}
 	return undefined;
 }
 

@@ -2,7 +2,7 @@
 // Reads a source paragraph's inline content back into the slots the model's runs came from, and
 // the position markers between them, so the writer can rebuild the paragraph without losing XML.
 import { alternateFallbackText } from './alternate-text';
-import { alternateContentDrawing } from './write-drawing';
+import { alternateContentDrawing } from './drawing-children';
 import { isSdt, sdtContent } from './content-control';
 import { customNoteReference } from './custom-note-mark';
 import { isEquationElement } from './equation';
