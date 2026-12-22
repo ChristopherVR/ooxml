@@ -37,7 +37,10 @@ import type { RegionSet } from './region-set';
 import { NO_REGIONS, replaceFrameContent } from './region-set';
 import type { Ribbon } from './ribbon/ribbon';
 import { createRibbon } from './ribbon/ribbon';
-import { mountRibbonCustomizationStyle } from './ribbon/ribbon-customization-style';
+import {
+	mountRibbonControlRegions,
+	mountRibbonCustomizationStyle,
+} from './ribbon/ribbon-customization-style';
 import type { RibbonHandlers } from './ribbon/ribbon-types';
 import type { RunProgramNoticeStack } from './run-program-notices';
 import { createRunProgramNoticeStack } from './run-program-notices';
@@ -535,6 +538,7 @@ export function buildViewerChrome(
 	root.appendChild(errorOverlay);
 	// The shared chrome sheet selects panes and wrappers by the attributes this writes.
 	const stopChromeState = observeEditorChromeState(root);
+	const stopRibbonControls = mountRibbonControlRegions(root, ribbon ? regions.support : undefined);
 
 	return {
 		root,
@@ -557,6 +561,7 @@ export function buildViewerChrome(
 		dispose() {
 			stopNotesHeight();
 			stopChromeState();
+			stopRibbonControls();
 		},
 		setLoading(loading, fontProgress) {
 			loadingOverlay.hidden = !loading;

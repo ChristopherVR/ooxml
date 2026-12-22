@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { openDialogDraft, submitDialogDraft } from 'ooxml-ui/pptx';
+import type { ViewerHyperlinkDraft } from 'ooxml-ui/pptx';
 import { elementActionToPptxAction, pptxActionToElementAction } from 'pptx-viewer-core';
 import type { ElementActionType, PptxAction, PptxElement } from 'pptx-viewer-core';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useResolvedCustomization } from '../composables/useViewerCustomization';
 import DialogFooter from './DialogFooter.vue';
 import ModalDialog from './ModalDialog.vue';
 
@@ -52,6 +55,24 @@ const actionType = ref<ElementActionType>('url');
 const url = ref('');
 const tooltip = ref('');
 const slideNumber = ref(1);
+const customization = useResolvedCustomization();
+/** Why a host's `dialogHooks.hyperlink` refused the link. */
+const refusal = ref('');
+
+/** The form as the host's hooks see it. */
+function currentDraft(): ViewerHyperlinkDraft {
+	const type = actionType.value;
+	return {
+		kind: type === 'slide' ? 'slide' : type === 'url' || type === 'none' ? 'url' : 'action',
+		url: type === 'url' ? url.value : '',
+		tooltip: tooltip.value,
+	};
+}
+
+function showDraft(draft: ViewerHyperlinkDraft): void {
+	url.value = draft.url;
+	tooltip.value = draft.tooltip;
+}
 
 const hasExistingLink = computed(() => Boolean(props.element?.actionClick));
 
@@ -76,6 +97,8 @@ watch(
 			url.value = '';
 			slideNumber.value = 1;
 		}
+		refusal.value = '';
+		showDraft(openDialogDraft(customization.value, 'hyperlink', currentDraft()));
 	},
 	{ immediate: true },
 );
@@ -89,6 +112,16 @@ function save(): void {
 		close();
 		return;
 	}
+	const submission = submitDialogDraft(customization.value, 'hyperlink', currentDraft(), t);
+	if (submission.status === 'invalid') {
+		refusal.value = submission.message;
+		return;
+	}
+	if (submission.status === 'handled') {
+		close();
+		return;
+	}
+	showDraft(submission.draft);
 	if (actionType.value === 'none') {
 		emit('save', { actionClick: undefined });
 		close();
@@ -122,8 +155,7 @@ function clear(): void {
 	actionType.value = 'none';
 	url.value = '';
 	tooltip.value = '';
-	emit('save', { actionClick: undefined });
-	close();
+	save();
 }
 
 const inputCls =
@@ -189,6 +221,8 @@ const inputCls =
 					@keydown.enter.prevent="save"
 				/>
 			</label>
+
+			<p v-if="refusal" role="alert" class="text-xs text-destructive">{{ refusal }}</p>
 		</div>
 
 		<template #footer>

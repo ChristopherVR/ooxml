@@ -2,6 +2,10 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EditorState } from '../../../editor/editor-state.svelte';
+import {
+	customizationContext,
+	ViewerCustomizationState,
+} from '../../../state/viewer-customization.svelte';
 import { allButtons, footerAction } from '../../dialog-footer.test-support';
 import HyperlinkDialog from './HyperlinkDialog.svelte';
 
@@ -116,5 +120,39 @@ describe('hyperlinkDialog', () => {
 		flushSync();
 
 		expect(editor.slides[0]?.elements[0]?.actionClick).toBeUndefined();
+	});
+});
+
+describe('hyperlinkDialog host hooks', () => {
+	it('keeps the dialog open on a refusal and applies what the host returns', () => {
+		const editor = makeEditor();
+		const onclose = vi.fn();
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const customization = new ViewerCustomizationState({
+			dialogHooks: {
+				hyperlink: {
+					validate: ({ url }) => (url.startsWith('https://') ? undefined : 'Use https'),
+					apply: ({ url }) => ({ url: `${url}/checked` }),
+				},
+			},
+		});
+		const instance = mount(HyperlinkDialog, {
+			target,
+			props: { editor, onclose },
+			context: customizationContext(customization),
+		});
+		flushSync();
+		cleanup = () => {
+			unmount(instance);
+			target.remove();
+		};
+		fillAndSave(target, 'http://old.test');
+		flushSync();
+		expect(target.querySelector('[role="alert"]')?.textContent).toBe('Use https');
+		expect(onclose).not.toHaveBeenCalled();
+		fillAndSave(target, 'https://new.test');
+		expect(editor.selectedElement?.actionClick?.url).toBe('https://new.test/checked');
+		expect(onclose).toHaveBeenCalledOnce();
 	});
 });

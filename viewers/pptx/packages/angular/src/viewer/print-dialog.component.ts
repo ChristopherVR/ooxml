@@ -33,8 +33,10 @@ import {
 	input,
 	output,
 	signal,
+	untracked,
 } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { openDialogDraft, submitDialogDraft } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 
 import type { DialogFooterActionSpec } from './dialog-footer.component';
@@ -49,6 +51,7 @@ import {
 } from './print-helpers';
 import type { PrintSettings } from './print-helpers';
 import { PrintSettingsPanelComponent } from './print-settings-panel.component';
+import { injectResolvedCustomization } from './viewer-customization.service';
 import { ViewerRegionHostComponent } from './viewer-region-host.component';
 import { ViewerRegionService } from './viewer-region.service';
 
@@ -110,6 +113,9 @@ export function printDialogClass(isMobile: boolean): string {
 							[activeSlideIndex]="activeSlideIndex()"
 							(settingsChange)="patch($event)"
 						/>
+						@if (refusal(); as message) {
+							<p class="pptx-ng-print-dialog__refusal" role="alert">{{ message }}</p>
+						}
 					</div>
 
 					<!-- Footer -->
@@ -129,6 +135,12 @@ export function printDialogClass(isMobile: boolean): string {
 	`,
 	styles: [
 		`
+			.pptx-ng-print-dialog__refusal {
+				margin: 12px 0 0;
+				font-size: 12px;
+				color: var(--pptx-destructive, #dc2626);
+			}
+
 			.pptx-ng-print-dialog__backdrop {
 				position: fixed;
 				inset: 0;
@@ -339,6 +351,11 @@ export class PrintDialogComponent {
 	/** Authoritative print settings, seeded from defaults. */
 	readonly settings = signal<PrintSettings>({ ...DEFAULT_PRINT_SETTINGS });
 
+	/** Why a host's `dialogHooks.print` refused the job. */
+	protected readonly refusal = signal('');
+	private readonly customization = injectResolvedCustomization();
+	private readonly translate = inject(TranslateService);
+
 	private _seeded = false;
 
 	constructor() {
@@ -351,7 +368,7 @@ export class PrintDialogComponent {
 			this._seeded = true;
 			const total = this.slides().length;
 			const optionDefaults = this.defaultSettings();
-			this.settings.set({
+			const settings: PrintSettings = {
 				...DEFAULT_PRINT_SETTINGS,
 				printWhat: optionDefaults?.printWhat ?? DEFAULT_PRINT_SETTINGS.printWhat,
 				colorMode: optionDefaults?.colorMode ?? DEFAULT_PRINT_SETTINGS.colorMode,
@@ -360,7 +377,9 @@ export class PrintDialogComponent {
 				scaleToFit: optionDefaults?.scaleToFit ?? DEFAULT_PRINT_SETTINGS.scaleToFit,
 				customRangeFrom: 1,
 				customRangeTo: Math.max(1, total),
-			});
+			};
+			const draft = openDialogDraft(untracked(this.customization), 'print', settings);
+			this.settings.set(validatePrintSettings(draft, total));
 		});
 	}
 
@@ -397,7 +416,20 @@ export class PrintDialogComponent {
 	}
 
 	onConfirm(): void {
-		this.print.emit(validatePrintSettings(this.settings(), this.slides().length));
+		const total = this.slides().length;
+		const submission = submitDialogDraft(
+			this.customization(),
+			'print',
+			validatePrintSettings(this.settings(), total),
+			(key) => this.translate.instant(key) as string,
+		);
+		if (submission.status === 'invalid') {
+			this.refusal.set(submission.message);
+		} else if (submission.status === 'handled') {
+			this.onCancel();
+		} else {
+			this.print.emit(validatePrintSettings(submission.draft, total));
+		}
 	}
 
 	onCancel(): void {

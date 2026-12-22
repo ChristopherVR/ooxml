@@ -5,11 +5,19 @@
  * component renders the ONE `<style>` element whose rules (built by the
  * shared `ribbonCustomizationCss`) hide every `data-ribbon-group` /
  * `data-ribbon-control` the host named, confined to that root so a second
- * viewer on the page is untouched.
+ * viewer on the page is untouched. It also keeps the host's replacements for
+ * single controls (`ribbon.controls`) mounted beside the ones they replace.
  */
 import type { ResolvedCustomization } from 'ooxml-ui/pptx';
-import { ribbonCustomizationCss } from 'ooxml-ui/pptx';
-import React, { useId, useMemo } from 'react';
+import {
+	createRibbonControlRegionMount,
+	RIBBON_SCOPE_ATTR,
+	ribbonCustomizationCss,
+} from 'ooxml-ui/pptx';
+import type { RibbonControlRegionMount } from 'ooxml-ui/pptx';
+import React, { useContext, useId, useLayoutEffect, useMemo, useRef } from 'react';
+
+import { ViewerRegionBaseContext } from './ViewerRegion';
 
 /**
  * A per-instance scope token. `useId` output carries punctuation (`:r1:`,
@@ -31,5 +39,21 @@ export function RibbonCustomizationStyle({
 	scope,
 }: RibbonCustomizationStyleProps): React.ReactElement {
 	const css = useMemo(() => ribbonCustomizationCss(resolved, scope), [resolved, scope]);
-	return <style data-pptx-ribbon-customization=''>{css}</style>;
+	const base = useContext(ViewerRegionBaseContext);
+	const styleRef = useRef<HTMLStyleElement>(null);
+	const controlsRef = useRef<RibbonControlRegionMount | null>(null);
+	useLayoutEffect(() => {
+		const controls = createRibbonControlRegionMount();
+		controlsRef.current = controls;
+		return () => controls.destroy();
+	}, []);
+	useLayoutEffect(() => {
+		const root = styleRef.current?.closest<HTMLElement>(`[${RIBBON_SCOPE_ATTR}]`);
+		controlsRef.current?.update(root, resolved, base ?? undefined);
+	}, [resolved, base]);
+	return (
+		<style ref={styleRef} data-pptx-ribbon-customization=''>
+			{css}
+		</style>
+	);
 }

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { DEFAULT_PRINT_SETTINGS, openDialogDraft, submitDialogDraft } from 'ooxml-ui/pptx';
+	import type { PrintSettings } from 'ooxml-ui/pptx';
+	import { untrack } from 'svelte';
 	import DialogFooter from './DialogFooter.svelte';
 	import ViewerRegion from './ViewerRegion.svelte';
 	import { useViewerCustomization } from '../state/viewer-customization.svelte';
@@ -29,44 +32,59 @@
 	// Host-supplied body (`regions['dialog.print']`): the frame and header stay.
 	const customization = useViewerCustomization();
 	const regionRenderer = $derived(customization.regionRenderer('dialog.print'));
-	// eslint-disable-next-line prefer-const
-	let printWhat = $state<'slides' | 'handouts' | 'notes' | 'outline'>(
-		defaultSettings?.printWhat ?? 'slides',
-	);
-	// eslint-disable-next-line prefer-const
-	let slideRange = $state<'all' | 'current' | 'custom'>('all');
-	// eslint-disable-next-line prefer-const
-	let slidesPerPage = $state<1 | 2 | 3 | 4 | 6 | 9>(6);
-	// eslint-disable-next-line prefer-const
-	let orientation = $state<'portrait' | 'landscape'>('landscape');
-	// eslint-disable-next-line prefer-const
-	let colorMode = $state<'color' | 'grayscale' | 'blackAndWhite'>(
-		defaultSettings?.colorMode ?? 'color',
-	);
-	// eslint-disable-next-line prefer-const
-	let frameSlides = $state(defaultSettings?.frameSlides ?? false);
-	// eslint-disable-next-line prefer-const
-	let customRangeFrom = $state(1);
-	let customRangeTo = $state(1);
-
-	$effect(() => {
-		if (customRangeTo === 1 && slideCount > 1) {customRangeTo = slideCount;}
-	});
-
-	function print(): void {
-		onprint({
-			printWhat,
-			slideRange,
-			slidesPerPage,
-			orientation,
-			colorMode,
-			frameSlides,
-			customRangeFrom: slideRange === 'current' ? current + 1 : customRangeFrom,
-			customRangeTo: slideRange === 'current' ? current + 1 : customRangeTo,
+	const seed = untrack(() =>
+		openDialogDraft(customization.resolved, 'print', {
+			...DEFAULT_PRINT_SETTINGS,
+			printWhat: defaultSettings?.printWhat ?? 'slides',
+			slidesPerPage: 6,
+			orientation: 'landscape',
+			colorMode: defaultSettings?.colorMode ?? 'color',
+			frameSlides: defaultSettings?.frameSlides ?? false,
+			slideRange: 'all',
+			customRangeFrom: 1,
+			customRangeTo: Math.max(1, slideCount),
 			// Options > Advanced > "Print scale to fit"; no dialog control of its
 			// own (PowerPoint keeps this an Options default, not a per-job choice).
 			scaleToFit: defaultSettings?.scaleToFit ?? true,
-		});
+		}),
+	);
+	let printWhat = $state<PrintSettings['printWhat']>(seed.printWhat);
+	let slideRange = $state<PrintSettings['slideRange']>(seed.slideRange);
+	let slidesPerPage = $state<PrintSettings['slidesPerPage']>(seed.slidesPerPage);
+	let orientation = $state<PrintSettings['orientation']>(seed.orientation);
+	let colorMode = $state<PrintSettings['colorMode']>(seed.colorMode);
+	let frameSlides = $state(seed.frameSlides);
+	// eslint-disable-next-line prefer-const
+	let customRangeFrom = $state(seed.customRangeFrom);
+	// eslint-disable-next-line prefer-const
+	let customRangeTo = $state(seed.customRangeTo);
+	/** Why a host's `dialogHooks.print` refused the job. */
+	let refusal = $state('');
+
+	function print(): void {
+		const submission = submitDialogDraft(
+			customization.resolved,
+			'print',
+			{
+				...seed,
+				printWhat,
+				slideRange,
+				slidesPerPage,
+				orientation,
+				colorMode,
+				frameSlides,
+				customRangeFrom: slideRange === 'current' ? current + 1 : customRangeFrom,
+				customRangeTo: slideRange === 'current' ? current + 1 : customRangeTo,
+			},
+			t,
+		);
+		if (submission.status === 'invalid') {
+			refusal = submission.message;
+			return;
+		}
+		if (submission.status === 'apply') {
+			onprint(submission.draft);
+		}
 		onclose();
 	}
 </script>
@@ -86,12 +104,13 @@
 			<label>{t('pptx.print.orientation')}<pptx-ui-select aria-label={t('pptx.print.orientation')} value={orientation} onchange={(event) => (orientation = event.currentTarget.value as typeof orientation)}><option value="landscape">{t('pptx.print.landscape')}</option><option value="portrait">{t('pptx.print.portrait')}</option></pptx-ui-select></label>
 			<label>{t('pptx.print.colorMode')}<pptx-ui-select aria-label={t('pptx.print.colorMode')} value={colorMode} onchange={(event) => (colorMode = event.currentTarget.value as typeof colorMode)}><option value="color">{t('pptx.print.color')}</option><option value="grayscale">{t('pptx.print.grayscale')}</option><option value="blackAndWhite">{t('pptx.print.pureBlackWhite')}</option></pptx-ui-select></label>
 			<label class="check"><pptx-ui-checkbox checked={frameSlides} onchange={(event) => (frameSlides = event.currentTarget.checked)}></pptx-ui-checkbox>{t('pptx.print.frameSlides')}</label>
+			{#if refusal}<p role="alert">{refusal}</p>{/if}
 		</div>
 		<footer><DialogFooter actions={[{ id: 'cancel', label: t('pptx.common.cancel') }, { id: 'print', label: t('pptx.print.printButton'), variant: 'primary', icon: 'print' }]} onaction={(id) => (id === 'print' ? print() : onclose())} /></footer>
 		{/if}
 	</section>
 </div>
 
-<style>
+<style>p{margin:0;color:var(--pptx-destructive, #dc2626);font-size:12px}
 	.backdrop{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;background:#0009}section{width:min(620px,calc(100vw - 32px));max-height:90vh;overflow:auto;border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:12px;background:var(--pptx-card, var(--office-surface, #f3f4f6));box-shadow:0 24px 80px #0009}header,footer{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--pptx-border, var(--office-border, #d1d5db))}h2{display:flex;align-items:center;gap:7px;margin:0;font-size:14px}.body{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:20px}.body label{display:grid;gap:6px;color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));font-size:11px}.body select,.body input{border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:6px;padding:8px;background:var(--pptx-muted, var(--office-surface, #f3f4f6));color:inherit}.body .check{display:flex;align-items:center;gap:8px}.range{display:flex;align-items:end;gap:8px}.range input{width:70px}button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:6px;padding:7px 11px;background:var(--pptx-muted, var(--office-surface, #f3f4f6));color:inherit}header button{border:0;background:transparent}footer{justify-content:flex-end;gap:8px;border-top:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-bottom:0}@media(max-width:767px){section{position:fixed;inset:auto 0 0;width:100%;max-height:88dvh;border-radius:16px 16px 0 0}.body{grid-template-columns:1fr}select{min-height:44px}button{min-height:44px!important}header button{min-width:44px!important}}
 </style>

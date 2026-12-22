@@ -1,9 +1,12 @@
 import type { ResolvedCustomization } from 'ooxml-ui/pptx';
 import {
+	createRibbonControlRegionMount,
 	EMPTY_RESOLVED_CUSTOMIZATION,
 	RIBBON_SCOPE_ATTR,
 	ribbonCustomizationCss,
 } from 'ooxml-ui/pptx';
+
+import type { RegionSupport } from '../region-set';
 
 let scopeCounter = 0;
 
@@ -42,4 +45,31 @@ export function mountRibbonCustomizationStyle(
 	update(resolved);
 	root.appendChild(el);
 	return { el, token, update };
+}
+
+/**
+ * Keep the host's replacements for single ribbon controls (`ribbon.controls`)
+ * mounted beside the ones they replace, until the returned function runs. A
+ * customisation change rebuilds the chrome, so the set of controls is fixed.
+ */
+export function mountRibbonControlRegions(
+	root: HTMLElement,
+	support: RegionSupport | undefined,
+): () => void {
+	if (!support || support.getResolved().ribbonControls.size === 0) {
+		return () => undefined;
+	}
+	const controls = createRibbonControlRegionMount();
+	const update = (): void =>
+		controls.update(
+			root,
+			support.getResolved(),
+			support.buildContext('inspector', () => undefined),
+		);
+	update();
+	const unsubscribe = support.subscribe(update);
+	return () => {
+		unsubscribe();
+		controls.destroy();
+	};
 }

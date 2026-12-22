@@ -8,10 +8,17 @@
  * given id removes is decided in shared, from the `data-ribbon-group` /
  * `data-ribbon-control` tags the ribbon components carry.
  */
-import { RIBBON_SCOPE_ATTR, ribbonCustomizationCss } from 'ooxml-ui/pptx';
+import {
+	createRibbonControlRegionMount,
+	RIBBON_SCOPE_ATTR,
+	ribbonCustomizationCss,
+} from 'ooxml-ui/pptx';
 import type { ResolvedCustomization } from 'ooxml-ui/pptx';
-import { computed, defineComponent, h } from 'vue';
+import { computed, defineComponent, h, onBeforeUnmount, ref, watchEffect } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
+
+import { useResolvedCustomization } from './useViewerCustomization';
+import { useRegionBase } from './useViewerRegions';
 
 let nextScope = 0;
 
@@ -35,12 +42,25 @@ export function useRibbonCustomizationStyle(
 
 /**
  * Renders the scoped stylesheet. A render function because SFC templates
- * strip `<style>` tags.
+ * strip `<style>` tags. It also keeps the host's replacements for single
+ * controls (`ribbon.controls`) mounted beside the ones they replace.
  */
 export const RibbonCustomizationStyle = defineComponent({
 	name: 'RibbonCustomizationStyle',
 	props: { css: { type: String, required: true } },
 	setup(props) {
-		return () => h('style', { 'data-pptx-ribbon-customization': '' }, props.css);
+		const style = ref<HTMLStyleElement>();
+		const resolved = useResolvedCustomization();
+		const base = useRegionBase();
+		const controls = createRibbonControlRegionMount();
+		watchEffect(
+			() => {
+				const root = style.value?.closest<HTMLElement>(`[${RIBBON_SCOPE_ATTR}]`);
+				controls.update(root, resolved.value, base?.value);
+			},
+			{ flush: 'post' },
+		);
+		onBeforeUnmount(() => controls.destroy());
+		return () => h('style', { ref: style, 'data-pptx-ribbon-customization': '' }, props.css);
 	},
 });

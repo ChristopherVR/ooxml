@@ -64,6 +64,7 @@ import {
 	setMasterViewBackgroundColor,
 	setMotionPath,
 	createBroadcastFollower,
+	createRibbonControlRegionMount,
 	slideSpaceElement,
 	templateSchemeFromTheme,
 	THEME_CATALOG,
@@ -2943,6 +2944,16 @@ export class PowerPointViewerComponent
 			selectedElementIds: this.outlineAuthoring.canvasSelectedIds(),
 			locale: this.localeCode(),
 		}));
+		// The host's replacements for single ribbon controls (`ribbon.controls`).
+		const ribbonControls = createRibbonControlRegionMount();
+		effect(() =>
+			ribbonControls.update(
+				this.viewerRoot()?.nativeElement,
+				this.customizationService.resolved(),
+				this.regions.base(),
+			),
+		);
+		this.destroyRef.onDestroy(() => ribbonControls.destroy());
 		let inspectorInitialized = false;
 		effect(() => {
 			const initiallyOpen = this.inspectorInitiallyOpen();

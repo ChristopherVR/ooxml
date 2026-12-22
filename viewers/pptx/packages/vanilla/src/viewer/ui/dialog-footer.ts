@@ -46,3 +46,16 @@ export function appendDialogActions(
 		buttons.find((button) => button.id === id)?.run(),
 	);
 }
+
+/** A line in a dialog's body for a refusal (a host's dialog hook); empty text hides it. */
+export function appendDialogRefusal(doc: Document, body: HTMLElement): (text: string) => void {
+	const line = doc.createElement('p');
+	line.setAttribute('role', 'alert');
+	line.style.cssText = 'margin:0;font-size:12px;color:var(--pptx-destructive, #dc2626)';
+	line.hidden = true;
+	body.append(line);
+	return (text) => {
+		line.textContent = text;
+		line.hidden = text === '';
+	};
+}

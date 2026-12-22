@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { DEFAULT_VIEWER_OPTIONS, resolveDefaultPrintSettings } from 'ooxml-ui/pptx';
+import {
+	DEFAULT_VIEWER_OPTIONS,
+	openDialogDraft,
+	resolveDefaultPrintSettings,
+	submitDialogDraft,
+} from 'ooxml-ui/pptx';
 /**
  * PrintDialog - full-featured print options dialog for the Vue viewer.
  *
@@ -24,6 +29,7 @@ import type { PptxSlide } from 'pptx-viewer-core';
 import { computed, inject, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useResolvedCustomization } from '../composables/useViewerCustomization';
 import { ViewerOptionsKey } from '../composables/useViewerOptionsStore';
 import DialogFooter from './DialogFooter.vue';
 import ModalDialog from './ModalDialog.vue';
@@ -79,6 +85,44 @@ const slidesPerPage = ref<HandoutSlidesPerPage>(resolveSlidesPerPage(props.defau
 const slideRange = ref<PrintSlideRange>('all');
 const customFrom = ref<number>(1);
 const customTo = ref<number>(props.slides.length);
+const customization = useResolvedCustomization();
+/** Why a host's `dialogHooks.print` refused the job. */
+const refusal = ref('');
+
+function currentSettings(): PrintSettings {
+	const total = props.slides.length || 1;
+	return {
+		printWhat: printWhat.value,
+		orientation: effectiveOrientation(printWhat.value, orientation.value),
+		colorMode: colorMode.value,
+		frameSlides: frameSlides.value,
+		slidesPerPage: slidesPerPage.value,
+		slideRange: slideRange.value,
+		customRangeFrom: Math.max(1, Math.min(customFrom.value, total)),
+		customRangeTo: Math.max(1, Math.min(customTo.value, total)),
+		// Options > Advanced > "Print scale to fit"; no dialog control of its own
+		// (PowerPoint keeps this an Options default, not a per-job choice).
+		scaleToFit: printOptionDefaults.value?.scaleToFit ?? true,
+	};
+}
+
+/** What the host's `draft` hook makes of the settings the dialog opens with. */
+function applyHostDraft(): void {
+	const draft = openDialogDraft(customization.value, 'print', currentSettings());
+	printWhat.value = draft.printWhat;
+	orientation.value = draft.orientation;
+	colorMode.value = draft.colorMode;
+	frameSlides.value = draft.frameSlides;
+	slidesPerPage.value = draft.slidesPerPage;
+	slideRange.value = draft.slideRange;
+	customFrom.value = draft.customRangeFrom;
+	customTo.value = draft.customRangeTo;
+	refusal.value = '';
+}
+
+if (props.open) {
+	applyHostDraft();
+}
 
 /** Re-seed the form from the props each time the dialog opens. */
 watch(
@@ -94,6 +138,7 @@ watch(
 			slideRange.value = 'all';
 			customFrom.value = 1;
 			customTo.value = props.slides.length;
+			applyHostDraft();
 		}
 	},
 );
@@ -134,19 +179,14 @@ function close(): void {
 }
 
 function confirmPrint(): void {
-	emit('print', {
-		printWhat: printWhat.value,
-		orientation: resolvedOrientation.value,
-		colorMode: colorMode.value,
-		frameSlides: frameSlides.value,
-		slidesPerPage: slidesPerPage.value,
-		slideRange: slideRange.value,
-		customRangeFrom: Math.max(1, Math.min(customFrom.value, totalSlides.value || 1)),
-		customRangeTo: Math.max(1, Math.min(customTo.value, totalSlides.value || 1)),
-		// Options > Advanced > "Print scale to fit"; no dialog control of its own
-		// (PowerPoint keeps this an Options default, not a per-job choice).
-		scaleToFit: printOptionDefaults.value?.scaleToFit ?? true,
-	});
+	const submission = submitDialogDraft(customization.value, 'print', currentSettings(), t);
+	if (submission.status === 'invalid') {
+		refusal.value = submission.message;
+	} else if (submission.status === 'handled') {
+		close();
+	} else {
+		emit('print', submission.draft);
+	}
 }
 </script>
 
@@ -228,6 +268,8 @@ function confirmPrint(): void {
 				</div>
 			</div>
 		</div>
+
+		<p v-if="refusal" role="alert" class="mt-3 text-xs text-destructive">{{ refusal }}</p>
 
 		<template #footer>
 			<span class="pptx-vue-print-estimate mr-auto text-xs text-muted-foreground">

@@ -53,6 +53,11 @@ export class ViewerRegionService {
 		return getRegionRenderer(resolved, id);
 	}
 
+	/** The part of a context every region shares; undefined until the root attached its state. */
+	base(): ViewerRegionBase | undefined {
+		return this.source?.();
+	}
+
 	/** The context for `region`; null until the root component attached its state. */
 	context(
 		region: ViewerRegionId | HostBackstageRegionId,

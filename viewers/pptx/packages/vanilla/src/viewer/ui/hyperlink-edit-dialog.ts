@@ -1,9 +1,14 @@
-import { buildClearHyperlinkPatch, buildHyperlinkPatch, seedHyperlinkDraft } from 'ooxml-ui/pptx';
+import {
+	buildHyperlinkPatch,
+	openDialogDraft,
+	seedHyperlinkDraft,
+	submitDialogDraft,
+} from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
 import { createEl } from '../render';
-import { appendDialogActions } from './dialog-footer';
+import { appendDialogActions, appendDialogRefusal } from './dialog-footer';
 import { createParityDialogShell } from './parity-dialog-shell';
 import type { RegionSet } from './region-set';
 
@@ -21,7 +26,11 @@ export function openHyperlinkEditDialog(
 		t('pptx.hyperlink.editTitle'),
 		regions && { regions },
 	);
-	const draft = seedHyperlinkDraft(element);
+	const customization = regions?.support?.getResolved();
+	const draft = openDialogDraft(customization, 'hyperlink', {
+		kind: 'url',
+		...seedHyperlinkDraft(element),
+	});
 	const field = (label: string, value: string): HTMLInputElement => {
 		const row = createEl(doc, 'label', 'pptxv-parity-select');
 		const caption = createEl(doc, 'span');
@@ -36,25 +45,31 @@ export function openHyperlinkEditDialog(
 	const url = field(t('pptx.hyperlink.urlLabel'), draft.url);
 	url.placeholder = t('pptx.hyperlink.urlPlaceholder');
 	const tooltip = field(t('pptx.hyperlink.tooltipLabel'), draft.tooltip);
+	const showRefusal = appendDialogRefusal(doc, shell.body);
+	const submit = (link: { url: string; tooltip: string }): void => {
+		const submission = submitDialogDraft(customization, 'hyperlink', { kind: 'url', ...link }, t);
+		if (submission.status === 'invalid') {
+			showRefusal(submission.message);
+			return;
+		}
+		if (submission.status === 'apply') {
+			onApply(buildHyperlinkPatch(element, submission.draft));
+		}
+		shell.close();
+	};
 	appendDialogActions(doc, shell.footer, [
 		{
 			id: 'remove',
 			label: t('pptx.hyperlinkDialog.removeLink'),
 			align: 'start',
-			run: () => {
-				onApply(buildClearHyperlinkPatch());
-				shell.close();
-			},
+			run: () => submit({ url: '', tooltip: '' }),
 		},
 		{ id: 'cancel', label: t('pptx.common.cancel'), run: shell.close },
 		{
 			id: 'apply',
 			label: t('pptx.hyperlinkDialog.apply'),
 			variant: 'primary',
-			run: () => {
-				onApply(buildHyperlinkPatch(element, { url: url.value, tooltip: tooltip.value }));
-				shell.close();
-			},
+			run: () => submit({ url: url.value, tooltip: tooltip.value }),
 		},
 	]);
 }

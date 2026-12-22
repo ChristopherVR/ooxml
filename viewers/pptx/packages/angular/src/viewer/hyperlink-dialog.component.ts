@@ -18,22 +18,25 @@ import {
 	Component,
 	computed,
 	effect,
+	inject,
 	input,
 	output,
 	signal,
+	untracked,
 } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { openDialogDraft, submitDialogDraft } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 
 import type { DialogFooterActionSpec } from './dialog-footer.component';
 import { DialogFooterComponent } from './dialog-footer.component';
 import {
-	buildClearHyperlinkPatch,
 	buildHyperlinkPatch,
 	hasExistingLink,
 	seedHyperlinkDraft,
 } from './hyperlink-dialog-helpers';
 import { ModalDialogComponent } from './modal-dialog.component';
+import { injectResolvedCustomization } from './viewer-customization.service';
 
 @Component({
 	selector: 'pptx-hyperlink-dialog',
@@ -74,6 +77,10 @@ import { ModalDialogComponent } from './modal-dialog.component';
 						(keydown.enter)="onEnter($event)"
 					/>
 				</label>
+
+				@if (refusal(); as message) {
+					<p class="pptx-ng-hyperlink-refusal" role="alert">{{ message }}</p>
+				}
 			</div>
 
 			<div footer>
@@ -111,6 +118,12 @@ import { ModalDialogComponent } from './modal-dialog.component';
 				border: 1px solid var(--pptx-border, #e5e7eb);
 				border-radius: 4px;
 				outline: none;
+			}
+
+			.pptx-ng-hyperlink-refusal {
+				margin: 0;
+				font-size: 12px;
+				color: var(--pptx-destructive, #dc2626);
 			}
 
 			.pptx-ng-hyperlink-input:focus {
@@ -161,6 +174,10 @@ export class HyperlinkDialogComponent {
 
 	readonly url = signal('');
 	readonly tooltip = signal('');
+	/** Why a host's `dialogHooks.hyperlink` refused the link. */
+	protected readonly refusal = signal('');
+	private readonly customization = injectResolvedCustomization();
+	private readonly translate = inject(TranslateService);
 
 	/** Whether the current element already has a hyperlink set. */
 	readonly hasLink = computed(() => hasExistingLink(this.element()));
@@ -170,7 +187,11 @@ export class HyperlinkDialogComponent {
 		// target element changes while open).
 		effect(() => {
 			if (this.open()) {
-				const draft = seedHyperlinkDraft(this.element());
+				const draft = openDialogDraft(untracked(this.customization), 'hyperlink', {
+					kind: 'url',
+					...seedHyperlinkDraft(this.element()),
+				});
+				this.refusal.set('');
 				this.url.set(draft.url);
 				this.tooltip.set(draft.tooltip);
 			}
@@ -196,15 +217,25 @@ export class HyperlinkDialogComponent {
 			this.onClose();
 			return;
 		}
-		const patch = buildHyperlinkPatch(element, { url: this.url(), tooltip: this.tooltip() });
-		this.save.emit(patch);
+		const submission = submitDialogDraft(
+			this.customization(),
+			'hyperlink',
+			{ kind: 'url', url: this.url(), tooltip: this.tooltip() },
+			(key) => this.translate.instant(key) as string,
+		);
+		if (submission.status === 'invalid') {
+			this.refusal.set(submission.message);
+			return;
+		}
+		if (submission.status === 'apply') {
+			this.save.emit(buildHyperlinkPatch(element, submission.draft));
+		}
 		this.onClose();
 	}
 
 	clear(): void {
 		this.url.set('');
 		this.tooltip.set('');
-		this.save.emit(buildClearHyperlinkPatch());
-		this.onClose();
+		this.apply();
 	}
 }

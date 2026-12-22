@@ -1,3 +1,5 @@
+import { openDialogDraft, submitDialogDraft } from 'ooxml-ui/pptx';
+import type { HyperlinkEditData } from 'ooxml-ui/pptx';
 import React, { useId, useState, useRef } from 'react';
 import { LuX } from 'react-icons/lu';
 
@@ -6,10 +8,12 @@ import { useModalFocus } from '../hooks/useModalFocus';
 import { useTranslation } from '../i18n/use-translation';
 import { cn } from '../utils';
 import { DialogFooter } from './DialogFooter';
+import { hyperlinkDraftOf, withHyperlinkDraft } from './hyperlink-edit-draft';
 import type { HyperlinkTargetType, HyperlinkActionVerb } from './hyperlink-edit-types';
 import { ACTION_VERB_MAP } from './hyperlink-edit-types';
 import { detectTargetType, parseEmailUrl, parseSlideFromUrl } from './hyperlink-edit-utils';
 import { HyperlinkTabContent } from './HyperlinkTabContent';
+import { useViewerCustomizationContext } from './viewer-customization-context';
 
 /**
  * Props for the {@link HyperlinkEditDialog} component.
@@ -20,16 +24,7 @@ interface HyperlinkEditDialogProps {
 	initialTooltip?: string;
 	initialAction?: string;
 	slideCount: number;
-	onConfirm: (data: {
-		targetType: HyperlinkTargetType;
-		url: string;
-		tooltip: string;
-		emailAddress: string;
-		emailSubject: string;
-		slideNumber: number;
-		filePath: string;
-		actionVerb: HyperlinkActionVerb;
-	}) => void;
+	onConfirm: (data: HyperlinkEditData) => void;
 	onCancel: () => void;
 }
 
@@ -46,7 +41,12 @@ interface HyperlinkEditDialogProps {
  * @param props - {@link HyperlinkEditDialogProps}
  * @returns The dialog element, or `null` when `open` is `false`.
  */
-export function HyperlinkEditDialog({
+export function HyperlinkEditDialog(props: HyperlinkEditDialogProps): React.ReactElement | null {
+	// Mounted per opening, so the fields start from the link the element has now.
+	return props.open ? <HyperlinkEditForm {...props} /> : null;
+}
+
+function HyperlinkEditForm({
 	open,
 	initialUrl,
 	initialTooltip,
@@ -54,8 +54,9 @@ export function HyperlinkEditDialog({
 	slideCount,
 	onConfirm,
 	onCancel,
-}: HyperlinkEditDialogProps): React.ReactElement | null {
+}: HyperlinkEditDialogProps): React.ReactElement {
 	const { t } = useTranslation();
+	const customization = useViewerCustomizationContext();
 	const { panelStyle, handlers: dragHandlers } = useModalDismissDrag(onCancel);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
@@ -63,32 +64,37 @@ export function HyperlinkEditDialog({
 	// Focus goes in, stays in, Escape cancels, and focus returns to the opener.
 	useModalFocus(open, panelRef, onCancel, inputRef);
 
-	const detectedType = detectTargetType(initialUrl, initialAction);
-	const emailParts = parseEmailUrl(initialUrl || '');
-	const detectedSlide = parseSlideFromUrl(initialUrl, initialAction);
-	const detectedVerb = initialAction
-		? ACTION_VERB_MAP[initialAction.toLowerCase()] || 'nextSlide'
-		: 'nextSlide';
-
-	const [targetType, setTargetType] = useState<HyperlinkTargetType>(detectedType);
-	const [url, setUrl] = useState(
-		detectedType === 'email' || detectedType === 'slide' || detectedType === 'action'
-			? ''
-			: initialUrl || '',
-	);
-	const [tooltip, setTooltip] = useState(initialTooltip || '');
-	const [emailAddress, setEmailAddress] = useState(emailParts.address);
-	const [emailSubject, setEmailSubject] = useState(emailParts.subject);
-	const [slideNumber, setSlideNumber] = useState(detectedSlide);
-	const [filePath, setFilePath] = useState(detectedType === 'file' ? initialUrl || '' : '');
-	const [actionVerb, setActionVerb] = useState<HyperlinkActionVerb>(detectedVerb);
-
-	if (!open) {
-		return null;
-	}
+	const [initial] = useState((): HyperlinkEditData => {
+		const targetType = detectTargetType(initialUrl, initialAction);
+		const email = parseEmailUrl(initialUrl || '');
+		const data: HyperlinkEditData = {
+			targetType,
+			url: targetType === 'url' ? initialUrl || '' : '',
+			tooltip: initialTooltip || '',
+			emailAddress: email.address,
+			emailSubject: email.subject,
+			slideNumber: parseSlideFromUrl(initialUrl, initialAction),
+			filePath: targetType === 'file' ? initialUrl || '' : '',
+			actionVerb: (initialAction && ACTION_VERB_MAP[initialAction.toLowerCase()]) || 'nextSlide',
+		};
+		return withHyperlinkDraft(
+			data,
+			openDialogDraft(customization, 'hyperlink', hyperlinkDraftOf(data)),
+		);
+	});
+	const [targetType, setTargetType] = useState<HyperlinkTargetType>(initial.targetType);
+	const [url, setUrl] = useState(initial.url);
+	const [tooltip, setTooltip] = useState(initial.tooltip);
+	const [emailAddress, setEmailAddress] = useState(initial.emailAddress);
+	const [emailSubject, setEmailSubject] = useState(initial.emailSubject);
+	const [slideNumber, setSlideNumber] = useState(initial.slideNumber);
+	const [filePath, setFilePath] = useState(initial.filePath);
+	const [actionVerb, setActionVerb] = useState<HyperlinkActionVerb>(initial.actionVerb);
+	/** Why a host's `dialogHooks.hyperlink` refused the link. */
+	const [refusal, setRefusal] = useState('');
 
 	const handleConfirm = () => {
-		onConfirm({
+		const data: HyperlinkEditData = {
 			targetType,
 			url,
 			tooltip,
@@ -97,7 +103,15 @@ export function HyperlinkEditDialog({
 			slideNumber,
 			filePath,
 			actionVerb,
-		});
+		};
+		const submission = submitDialogDraft(customization, 'hyperlink', hyperlinkDraftOf(data), t);
+		if (submission.status === 'invalid') {
+			setRefusal(submission.message);
+		} else if (submission.status === 'handled') {
+			onCancel();
+		} else {
+			onConfirm(withHyperlinkDraft(data, submission.draft));
+		}
 	};
 
 	const tabCls = (active: boolean) =>
@@ -206,6 +220,12 @@ export function HyperlinkEditDialog({
 						inputCls={inputCls}
 						onEnterConfirm={handleConfirm}
 					/>
+
+					{refusal && (
+						<p role='alert' className='px-4 pb-2 text-xs text-destructive'>
+							{refusal}
+						</p>
+					)}
 
 					{/* Footer */}
 					<div className='flex justify-end gap-2 px-4 py-3 border-t border-border'>

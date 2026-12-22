@@ -1,7 +1,10 @@
+import { DEFAULT_PRINT_SETTINGS, openDialogDraft, submitDialogDraft } from 'ooxml-ui/pptx';
+import type { PrintSettings } from 'ooxml-ui/pptx';
+
 import type { PrintOptions } from '../export/export-print';
 import type { Translator } from '../i18n';
 import { createEl } from '../render';
-import { appendDialogActions } from './dialog-footer';
+import { appendDialogActions, appendDialogRefusal } from './dialog-footer';
 import { createInspectorSelect } from './inspector/controls-extra';
 import { appendCheckRow, createParityDialogShell } from './parity-dialog-shell';
 import type { RegionSet } from './region-set';
@@ -29,6 +32,18 @@ export function openPrintSettingsDialog(
 	if (shell.replaced) {
 		return;
 	}
+	const customization = regions?.support?.getResolved();
+	const seed = openDialogDraft(customization, 'print', {
+		...DEFAULT_PRINT_SETTINGS,
+		...defaultSettings,
+		slideRange: 'all',
+		orientation: 'landscape',
+		customRangeFrom: 1,
+		customRangeTo: slideCount,
+		// Options > Advanced > "Print scale to fit"; no dialog control of its
+		// own (PowerPoint keeps this an Options default, not a per-job choice).
+		scaleToFit: defaultSettings?.scaleToFit ?? true,
+	});
 	const selectRow = (
 		label: string,
 		entries: readonly (readonly [string, string])[],
@@ -53,17 +68,18 @@ export function openPrintSettingsDialog(
 		['custom', t('pptx.print.customRange')],
 	]);
 	const custom = createEl(doc, 'div', 'pptxv-parity-range');
-	custom.hidden = true;
+	range.value = seed.slideRange;
+	custom.hidden = seed.slideRange !== 'custom';
 	const from = doc.createElement('input');
 	from.type = 'number';
 	from.min = '1';
 	from.max = String(slideCount);
-	from.value = '1';
+	from.value = String(seed.customRangeFrom);
 	const to = doc.createElement('input');
 	to.type = 'number';
 	to.min = '1';
 	to.max = String(slideCount);
-	to.value = String(slideCount);
+	to.value = String(seed.customRangeTo);
 	custom.append(from, doc.createTextNode(t('pptx.slideShow.to')), to);
 	shell.body.appendChild(custom);
 	range.addEventListener('change', () => {
@@ -75,9 +91,7 @@ export function openPrintSettingsDialog(
 		['handouts', t('pptx.print.handouts')],
 		['outline', t('pptx.print.outline')],
 	]);
-	if (defaultSettings?.printWhat) {
-		what.value = defaultSettings.printWhat;
-	}
+	what.value = seed.printWhat;
 	const orientation = selectRow(t('pptx.print.orientation'), [
 		['landscape', t('pptx.print.landscape')],
 		['portrait', t('pptx.print.portrait')],
@@ -87,15 +101,10 @@ export function openPrintSettingsDialog(
 		['grayscale', t('pptx.print.grayscale')],
 		['blackAndWhite', t('pptx.print.blackAndWhite')],
 	]);
-	if (defaultSettings?.colorMode) {
-		color.value = defaultSettings.colorMode;
-	}
-	const frame = appendCheckRow(
-		doc,
-		shell.body,
-		t('pptx.print.frameSlides'),
-		defaultSettings?.frameSlides ?? false,
-	);
+	orientation.value = seed.orientation;
+	color.value = seed.colorMode;
+	const frame = appendCheckRow(doc, shell.body, t('pptx.print.frameSlides'), seed.frameSlides);
+	const showRefusal = appendDialogRefusal(doc, shell.body);
 	appendDialogActions(doc, shell.footer, [
 		{ id: 'cancel', label: t('pptx.common.cancel'), run: shell.close },
 		{
@@ -104,18 +113,24 @@ export function openPrintSettingsDialog(
 			variant: 'primary',
 			icon: 'print',
 			run: () => {
-				onPrint({
-					slideRange: range.value as PrintOptions['slideRange'],
+				const draft: PrintSettings = {
+					...seed,
+					slideRange: range.value as PrintSettings['slideRange'],
 					customRangeFrom: Number(from.value),
 					customRangeTo: Number(to.value),
-					printWhat: what.value as PrintOptions['printWhat'],
-					orientation: orientation.value as PrintOptions['orientation'],
-					colorMode: color.value as PrintOptions['colorMode'],
+					printWhat: what.value as PrintSettings['printWhat'],
+					orientation: orientation.value as PrintSettings['orientation'],
+					colorMode: color.value as PrintSettings['colorMode'],
 					frameSlides: frame.checked,
-					// Options > Advanced > "Print scale to fit"; no dialog control of its
-					// own (PowerPoint keeps this an Options default, not a per-job choice).
-					scaleToFit: defaultSettings?.scaleToFit ?? true,
-				});
+				};
+				const submission = submitDialogDraft(customization, 'print', draft, t);
+				if (submission.status === 'invalid') {
+					showRefusal(submission.message);
+					return;
+				}
+				if (submission.status === 'apply') {
+					onPrint(submission.draft);
+				}
 				shell.close();
 			},
 		},

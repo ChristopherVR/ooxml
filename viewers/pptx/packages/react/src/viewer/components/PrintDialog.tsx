@@ -10,9 +10,12 @@ import {
 	effectiveOrientation as resolveOrientation,
 	estimatePageCount,
 	getDensePanelTouchTargetPx,
+	openDialogDraft,
 	resolveDefaultPrintSettings,
+	submitDialogDraft,
 } from 'ooxml-ui/pptx';
-import React, { useCallback, useMemo, useState } from 'react';
+import type { PrintSettings } from 'ooxml-ui/pptx';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LuPrinter, LuX } from 'react-icons/lu';
 
 import { useModalDismissDrag } from '../hooks';
@@ -30,6 +33,7 @@ import type {
 } from './print-dialog-types';
 import { HANDOUT_OPTIONS } from './print-dialog-types';
 import { PrintSettingsPanel } from './PrintSettingsPanel';
+import { useViewerCustomizationContext } from './viewer-customization-context';
 import { useViewerOptionsContext } from './viewer-options-context';
 import { ViewerRegion, useRegionRenderer } from './ViewerRegion';
 
@@ -102,33 +106,56 @@ export function PrintDialog({
 	);
 
 	// ── Handlers ────────────────────────────────────────────────────────
-	const handlePrint = useCallback(() => {
-		onPrint({
-			printWhat,
-			orientation: effectiveOrientation,
-			colorMode,
-			frameSlides,
-			slidesPerPage,
-			slideRange,
-			customRangeFrom: Math.max(1, Math.min(customFrom, slides.length)),
-			customRangeTo: Math.max(1, Math.min(customTo, slides.length)),
-			// Options > Advanced > "Print scale to fit"; no dialog control of its
-			// own (PowerPoint keeps this an Options default, not a per-job choice).
-			scaleToFit: printOptionDefaults?.scaleToFit ?? true,
-		});
-	}, [
+	const customization = useViewerCustomizationContext();
+	/** Why a host's `dialogHooks.print` refused the job. */
+	const [refusal, setRefusal] = useState('');
+	const settings: PrintSettings = {
 		printWhat,
-		effectiveOrientation,
+		orientation: effectiveOrientation,
 		colorMode,
 		frameSlides,
 		slidesPerPage,
 		slideRange,
-		customFrom,
-		customTo,
-		slides.length,
-		printOptionDefaults?.scaleToFit,
-		onPrint,
-	]);
+		customRangeFrom: Math.max(1, Math.min(customFrom, slides.length)),
+		customRangeTo: Math.max(1, Math.min(customTo, slides.length)),
+		// Options > Advanced > "Print scale to fit"; no dialog control of its
+		// own (PowerPoint keeps this an Options default, not a per-job choice).
+		scaleToFit: printOptionDefaults?.scaleToFit ?? true,
+	};
+
+	// The host's `draft` hook runs once per opening, over what the dialog is about to show.
+	const openingRef = useRef(() => {});
+	openingRef.current = () => {
+		setRefusal('');
+		const draft = openDialogDraft(customization, 'print', settings);
+		if (draft === settings) {
+			return;
+		}
+		setPrintWhat(draft.printWhat);
+		setOrientation(draft.orientation);
+		setColorMode(draft.colorMode);
+		setFrameSlides(draft.frameSlides);
+		setSlidesPerPage(draft.slidesPerPage);
+		setSlideRange(draft.slideRange);
+		setCustomFrom(draft.customRangeFrom);
+		setCustomTo(draft.customRangeTo);
+	};
+	useEffect(() => {
+		if (open) {
+			openingRef.current();
+		}
+	}, [open]);
+
+	const handlePrint = () => {
+		const submission = submitDialogDraft(customization, 'print', settings, t);
+		if (submission.status === 'invalid') {
+			setRefusal(submission.message);
+		} else if (submission.status === 'handled') {
+			onClose();
+		} else {
+			onPrint(submission.draft);
+		}
+	};
 
 	if (!open) {
 		return null;
@@ -223,6 +250,12 @@ export function PrintDialog({
 								</div>
 							)}
 						</div>
+
+						{refusal && (
+							<p role='alert' className='px-5 pb-2 text-xs text-destructive'>
+								{refusal}
+							</p>
+						)}
 
 						{/* Footer */}
 						<div className='flex items-center justify-between px-5 py-3 border-t border-border'>
