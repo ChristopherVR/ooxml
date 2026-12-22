@@ -13,6 +13,7 @@ describe('three-way text merge', () => {
 		// The same words put in by both are there once.
 		['Meet Ann', 'Meet Ann and Bob', 'Meet Ann and Bob today', 'Meet Ann and Bob today'],
 		['Meet Ann', 'Meet Ann and Bob', 'Meet Ann and Bob', 'Meet Ann and Bob'],
+		['one two three four', 'ONE two 3 four', 'one two 3 four', 'ONE two 3 four'],
 		['one two three four', 'one three four', 'one two four', 'one four'],
 		['one two three four', 'one four', 'one two four', 'one four'],
 		['今日は良い天気です', '昨日は良い天気です', '今日は良い天気でした', '昨日は良い天気でした'],
@@ -34,6 +35,9 @@ describe('three-way text merge', () => {
 		['12/03/2026', '14/03/2026', '12/04/2026'],
 		["don't", "won't", 'do'],
 		['Meet Ann', 'Meet Ann and Bob', 'Meet Ann and Carol'],
+		// Two versions of all of it, of which one kept a word: the words they share do not decide.
+		['Remote note: a plan', 'Local version kept', 'Remote version kept'],
+		['Hello world', 'Hi earth', 'Hello earth'],
 		['note', '', 'note more'],
 		['', 'mine', 'theirs'],
 		// Without spaces, characters next to each other may be one word.
