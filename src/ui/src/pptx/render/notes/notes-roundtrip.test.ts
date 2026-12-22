@@ -8,7 +8,7 @@ import { loadOnDemand } from '../../on-demand-loader';
 import { definePptxNotesPage } from '../../web-components/notes-page';
 import { updateSlideNotes } from '../editor-mutations';
 import { applyParagraphCommand, readEditorSegments, resolveNotesSegments } from './notes-editor';
-import { seedNotesEditor } from './notes-html';
+import { parseSegmentsFromRichEditor, seedNotesEditor } from './notes-html';
 import { editPlainNotes } from './notes-utils';
 
 definePptxNotesPage(customElements);
@@ -245,5 +245,34 @@ describe('Notes Page typing', () => {
 		await view.updateComplete;
 		expect(view.state!.slides[0]!.notes).toBe('First!');
 		expect(node.isConnected).toBe(true);
+	});
+});
+
+describe('an equation in the notes', () => {
+	const equation = (): TextSegment => ({
+		text: '[Equation]',
+		style: {},
+		equationXml: { 'm:oMath': {} },
+		equationSourceXml: { 'a14:m': { 'm:oMath': {} } },
+	});
+
+	it('is one locked piece that the rich editor reads back whole', () => {
+		const editor = document.createElement('div');
+		seedNotesEditor(editor, [{ text: 'If ', style: {} }, equation()]);
+		expect(editor.querySelector('[contenteditable="false"]')?.textContent).toBe('[Equation]');
+		expect(parseSegmentsFromRichEditor(editor)[1]).toMatchObject(equation());
+	});
+
+	it('does not swallow text typed next to it in the plain editor', () => {
+		const segments = [{ text: 'If ', style: {} }, equation()];
+		const typed = editPlainNotes(segments, 'If [Equation] then');
+		expect(typed.map(({ text, equationXml }) => [text, Boolean(equationXml)])).toEqual([
+			['If ', false],
+			['[Equation]', true],
+			[' then', false],
+		]);
+		const broken = editPlainNotes(segments, 'If [Equat]');
+		expect(broken.some(({ equationXml }) => equationXml)).toBe(false);
+		expect(broken.map(({ text }) => text).join('')).toBe('If [Equat]');
 	});
 });

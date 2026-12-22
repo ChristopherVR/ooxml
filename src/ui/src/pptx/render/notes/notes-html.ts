@@ -26,6 +26,7 @@ import {
 	paragraphBreak,
 	paragraphFields,
 	segmentsToParagraphs,
+	withoutEquation,
 	withoutParagraphFields,
 } from './notes-utils';
 
@@ -184,6 +185,8 @@ function editedRun(
 		delete segment.fieldGuid;
 		delete segment.fieldGuidAttr;
 		delete segment.fieldParagraphPropertiesXml;
+		// The same goes for an equation.
+		return withoutEquation(segment);
 	}
 	return segment;
 }
@@ -410,7 +413,7 @@ export function segmentsToEditorHtml(segments: TextSegment[], token?: string): s
 					}
 					const css = runCss(segment.style);
 					const text = escapeHtml(segment.text);
-					const locked = segment.fieldType ? ' contenteditable="false"' : '';
+					const locked = segment.fieldType || segment.equationXml ? ' contenteditable="false"' : '';
 					const link = resolveHyperlinkHref(segment.style.hyperlink);
 					if (link) {
 						const href = escapeHtml(link);

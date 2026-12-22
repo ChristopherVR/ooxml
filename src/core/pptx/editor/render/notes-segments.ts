@@ -117,9 +117,37 @@ export function normalizeSegments(segments: TextSegment[]): TextSegment[] {
 	return cleaned.length > 0 ? cleaned : [{ ...empty, text: '', style: {} }];
 }
 
+/** What an equation spells in the notes; its markup is on the segment. */
+const EQUATION_TEXT = '[Equation]';
+
+/** `segment` as plain text, for an equation whose text was edited. */
+export function withoutEquation(segment: TextSegment): TextSegment {
+	const { equationXml: _math, equationSourceXml: _source, ...run } = segment;
+	return run;
+}
+
+/** Text typed next to an equation is text of its own; an equation typed into is only text. */
+function separateEquation(segment: TextSegment): TextSegment[] {
+	if (!segment.equationXml || segment.text === EQUATION_TEXT) {
+		return [segment];
+	}
+	const at = segment.text.indexOf(EQUATION_TEXT);
+	if (at < 0) {
+		return [withoutEquation(segment)];
+	}
+	const end = at + EQUATION_TEXT.length;
+	return [
+		withoutEquation({ ...segment, text: segment.text.slice(0, at) }),
+		{ ...segment, text: EQUATION_TEXT },
+		withoutEquation({ ...segment, text: segment.text.slice(end) }),
+	]
+		.filter(({ text }) => text)
+		.map((piece, index) => (index > 0 ? withoutParagraphFields(piece) : piece));
+}
+
 /** The runs after the notes were edited as plain text: text that was not edited keeps its format. */
 export function editPlainNotes(segments: TextSegment[], text: string): TextSegment[] {
-	return normalizeSegments(editSegmentsText(segments, text));
+	return normalizeSegments(editSegmentsText(segments, text).flatMap(separateEquation));
 }
 
 export function parsePt(value: string | undefined): number | undefined {

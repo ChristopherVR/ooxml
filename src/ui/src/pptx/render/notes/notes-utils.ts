@@ -25,6 +25,7 @@ export {
 	parsePt,
 	segmentsToParagraphs,
 	segmentsToPlainText,
+	withoutEquation,
 	withoutParagraphFields,
 } from 'ooxml-core/pptx/editor/render/notes-segments';
 export type { NotesParagraph } from 'ooxml-core/pptx/editor/render/notes-segments';

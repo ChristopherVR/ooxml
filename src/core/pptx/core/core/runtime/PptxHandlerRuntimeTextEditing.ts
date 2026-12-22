@@ -1,15 +1,21 @@
 import { TextSegment, TextStyle, XmlObject } from '../../types';
 import { attachParagraphSource, lineBreakFields } from './notes-paragraph-edits';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeTextRunStyleExtraction';
+import { EQUATION_TAGS, equationSegment } from './paragraph-equation';
 import { paragraphContentEntries } from './paragraph-sibling-order';
 import { at } from '../../../../geometry/indexed';
 
 const REWRITE_CONTENT_TAGS: ReadonlySet<string> = new Set(['a:r', 'a:fld', 'a:br']);
+const STRUCTURE_CONTENT_TAGS: ReadonlySet<string> = new Set([
+	...REWRITE_CONTENT_TAGS,
+	...EQUATION_TAGS,
+]);
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
 	 * @param keepStructure Speaker notes: keep each run, field, line break and paragraph as its
-	 *   own segment instead of joining equal ones and spelling every break as text.
+	 *   own segment instead of joining equal ones and spelling every break as text, and read
+	 *   equations, which the save path would otherwise leave out of an edited paragraph.
 	 */
 	protected extractTextSegmentsFromTxBodyForRewrite(
 		txBody: XmlObject | undefined,
@@ -130,8 +136,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 			// Replay runs, fields and breaks in authored order: grouping them by tag
 			// moved every soft break to the end of its paragraph.
-			for (const [tag, item] of paragraphContentEntries(paragraph, REWRITE_CONTENT_TAGS).entries) {
-				if (tag === 'a:br') {
+			const contentTags = keepStructure ? STRUCTURE_CONTENT_TAGS : REWRITE_CONTENT_TAGS;
+			for (const [tag, item] of paragraphContentEntries(paragraph, contentTags).entries) {
+				if (!REWRITE_CONTENT_TAGS.has(tag)) {
+					const equation = equationSegment(tag, item);
+					if (equation) {
+						segments.push(equation);
+					}
+				} else if (tag === 'a:br') {
 					segments.push({
 						text: '\n',
 						style: this.cloneTextStyleValue(paragraphDefaultStyle),

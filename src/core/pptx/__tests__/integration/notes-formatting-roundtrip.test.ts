@@ -83,6 +83,24 @@ describe('speaker notes formatting', () => {
 		);
 	});
 
+	it('keeps an equation in its place when the text around it is edited', async () => {
+		const math =
+			'<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">' +
+			'<mc:Choice xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main" Requires="a14"><a14:m>' +
+			'<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>x=1</m:t></m:r></m:oMath>' +
+			'</a14:m></mc:Choice></mc:AlternateContent>';
+		const run = (text: string) => `<a:r><a:rPr lang="en-US"/><a:t>${text}</a:t></a:r>`;
+		const paragraph = (after: string) => `<a:p>${run('If ')}${math}${run(after)}</a:p>`;
+		const { body } = await edit((slide) => {
+			expect(slide.notes).toBe('If [Equation] then');
+			expect(textOf(slide.notesSegments!)).toBe(slide.notes);
+			return slide.notesSegments!.map((segment) =>
+				segment.text === ' then' ? { ...segment, text: ' stop' } : segment,
+			);
+		}, paragraph(' then'));
+		expect(body).toBe(paragraph(' stop'));
+	});
+
 	it('gives a link typed in the notes its own relationship', async () => {
 		const { body, rels } = await edit(() => [
 			{ text: 'New', style: { hyperlink: 'https://example.org/new' } },

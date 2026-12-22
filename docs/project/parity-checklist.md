@@ -4819,7 +4819,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       text box and preserves authored resize and aspect locks. The shared controls serve all five
       bindings; `e2e/pptx/ribbon-contextual-migration.spec.ts` saves and reopens the resized shape.
 - [ ] **P2** SmartArt Format's shape and style galleries are disabled, with a reason, for diagrams
-      without editable drawing shapes.
+      without editable drawing shapes: a file whose diagram has no drawing part would lose the
+      change, since saving updates that part but does not add one.
+- [ ] **P3** An equation in the speaker notes stays in the file when the text around it is edited
+      (`runtime/paragraph-equation.ts`), but the notes editors show it as `[Equation]` and cannot
+      change it.
 - [ ] **P1** Picture Format: Compress, Change Picture, Reset Picture (and size), Picture Border,
       Alt Text and Arrange work in all five bindings (`e2e/pptx/picture-format-commands.spec.ts`);
       Picture Layout converts the selected pictures into one of the built-in picture SmartArt

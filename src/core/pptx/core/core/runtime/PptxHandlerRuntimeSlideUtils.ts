@@ -5,10 +5,12 @@ import { xmlAttr, xmlAttrBool, xmlChild } from '../../utils/xml-access';
 import { knownNotesShapes } from '../builders/notes-page-shapes';
 import { notesContentKey } from '../builders/PptxSlideNotesPartUpdater';
 import { selectNotesBodyShapes } from './notes-body-shapes';
+import { EQUATION_TAGS, equationSegment } from './paragraph-equation';
 import { paragraphContentEntries } from './paragraph-sibling-order';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeBackgroundParsing';
 
 const PLAIN_TEXT_TAGS: ReadonlySet<string> = new Set(['a:r', 'a:fld', 'a:br']);
+const NOTES_TEXT_TAGS: ReadonlySet<string> = new Set([...PLAIN_TEXT_TAGS, ...EQUATION_TAGS]);
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
@@ -293,7 +295,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		return slideIdShowValue === '0' || slideIdShowValue === 'false';
 	}
 
-	protected extractTextFromTxBody(txBody: XmlObject | undefined): string {
+	protected extractTextFromTxBody(
+		txBody: XmlObject | undefined,
+		contentTags = PLAIN_TEXT_TAGS,
+	): string {
 		if (!txBody) {
 			return '';
 		}
@@ -311,8 +316,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				}
 			};
 			// Authored order, so a soft break stays between the runs it separates.
-			for (const [tag, item] of paragraphContentEntries(paragraph, PLAIN_TEXT_TAGS).entries) {
-				if (tag === 'a:br') {
+			for (const [tag, item] of paragraphContentEntries(paragraph, contentTags).entries) {
+				if (!PLAIN_TEXT_TAGS.has(tag)) {
+					pushText(equationSegment(tag, item)?.text);
+				} else if (tag === 'a:br') {
 					runTexts.push('\n');
 				} else {
 					pushText((item as XmlObject | undefined)?.['a:t']);
@@ -379,7 +386,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const parsedShapes: PptxElement[] = [];
 		shapes.forEach((shape, shapeIndex) => {
 			const txBody = shape?.['p:txBody'] as XmlObject | undefined;
-			const text = bodyShapes.has(shape) ? this.extractTextFromTxBody(txBody) : '';
+			const text = bodyShapes.has(shape) ? this.extractTextFromTxBody(txBody, NOTES_TEXT_TAGS) : '';
 			if (text.length > 0) {
 				notesChunks.push(text);
 				const segs = this.extractTextSegmentsFromTxBodyForRewrite(
