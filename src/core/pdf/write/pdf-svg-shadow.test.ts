@@ -43,6 +43,15 @@ describe('soft shadows in the SVG converter', () => {
 		expect(content).toMatch(/\n[\d.]+ 0 0 -[\d.]+ 17 \S+ cm\n\/Im0 Do/);
 	});
 
+	it('reports a widened blur whose spread it cannot draw', async () => {
+		const { notes, page } = await draw(
+			`<svg ${SVG}><defs><filter id="f"><feMorphology operator="dilate" radius="3"/><feGaussianBlur stdDeviation="2"/></filter></defs>` +
+				`<g filter="url(#f)"><rect width="5" height="5" fill="#000000"/><rect width="5" height="5" fill="#ff0000"/></g></svg>`,
+		);
+		expect(notes).toContain('filterDropped');
+		expect(page.images.size).toBe(0);
+	});
+
 	it('paints text shadows as soft copies and keeps reporting shadows it cannot blur', async () => {
 		const { notes, content } = await draw(
 			`<svg ${SVG}><defs><filter id="f"><feGaussianBlur stdDeviation="2"/></filter></defs>` +

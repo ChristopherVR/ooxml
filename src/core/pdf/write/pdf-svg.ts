@@ -237,6 +237,7 @@ class Converter {
 		if (
 			painted === 'none' &&
 			soft?.kind === 'blur' &&
+			!soft.spread &&
 			!glow &&
 			paintBlurredCopy(this.page, element, soft.sigma, opacity, context)
 		)
