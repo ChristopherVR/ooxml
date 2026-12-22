@@ -22,6 +22,7 @@ import {
 	controlsOf,
 	controlSpans,
 	everyControlSpan,
+	setControls,
 	type ControlSpan,
 } from './content-control-spans';
 import { markGenerated } from './generated-formatting';
@@ -287,24 +288,19 @@ export function updateControlProperties(
 	return mapInlineControls(tr, span, (own) => (own.id === span.control.id ? control : own));
 }
 
-/** Gives the text of `span` the controls `change` makes of each it is in; undefined takes one off. */
+/** Gives the text and objects of `span` the controls `change` makes of each it is in; undefined takes one off. */
 export function mapInlineControls(
 	tr: Transaction,
 	span: { from: number; to: number },
 	change: (control: ContentControl) => ContentControl | undefined,
 ): Transaction {
-	const { schema } = tr.doc.type;
-	const type = schema.marks.contentControl!;
 	tr.doc.nodesBetween(span.from, span.to, (node, pos) => {
 		const chain = node.isInline ? controlsOf(node) : [];
 		if (!chain.length) return true;
 		const next = chain.flatMap((control) => change(control) ?? []);
 		if (next.length === chain.length && next.every((control, at) => control === chain[at]))
 			return false;
-		const [from, to] = [Math.max(pos, span.from), Math.min(pos + node.nodeSize, span.to)];
-		const mark = markOfControls(schema, next);
-		if (mark) tr.addMark(from, to, mark);
-		else tr.removeMark(from, to, type);
+		setControls(tr, node, pos, next, span.from, span.to);
 		return false;
 	});
 	return tr;
@@ -409,7 +405,8 @@ export function typeOverPlaceholder(
 	);
 	if (span?.level === 'cell') return typeInCell(state, span, text, to);
 	if (span?.level === 'block') return typeInBlock(state, span, text, to);
-	if (span?.level !== 'inline') return undefined;
+	// A picture control holds no text: what is typed goes beside it, or replaces the picture.
+	if (span?.level !== 'inline' || span.control.kind === 'picture') return undefined;
 	const { control } = span;
 	if (control.kind === 'checkbox' || control.kind === 'dropDownList') {
 		// Only a tagged control's own edge can hold the caret inside it.
@@ -526,7 +523,8 @@ export function deleteToPlaceholder(
 	const { selection } = state;
 	const span = inputControlAt(controlSpans(state.doc), selection.from);
 	if (!span || span.level === 'block' || span.control.showingPlaceholder) return undefined;
-	if (!editable(state, span) || span.control.kind === 'checkbox') return undefined;
+	if (!editable(state, span) || ['checkbox', 'picture'].includes(span.control.kind))
+		return undefined;
 	if (!replaceable(state, span)) return undefined;
 	// Deleting a temporary control's text removes the control instead (content-control-temporary).
 	if (removedByEdit(span.control)) return undefined;

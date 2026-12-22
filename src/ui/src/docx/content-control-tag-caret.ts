@@ -11,8 +11,11 @@ import {
 import { inlineTagsAt, type TagEdge } from './content-control-tag-widgets';
 
 const controlMark = (mark: Mark) => mark.type.name === 'contentControl';
-const markAt = ($pos: ResolvedPos, edge: TagEdge) =>
-	(edge === 'start' ? $pos.nodeAfter : $pos.nodeBefore)?.marks.find(controlMark);
+/** The mark of text beside `$pos`; a picture there has its controls without one. */
+const markAt = ($pos: ResolvedPos, edge: TagEdge) => {
+	const node = edge === 'start' ? $pos.nodeAfter : $pos.nodeBefore;
+	return node?.marks.find(controlMark) ?? markOfControls($pos.doc.type.schema, controlsOf(node));
+};
 const opposite = (edge: TagEdge): TagEdge => (edge === 'start' ? 'end' : 'start');
 
 export function inlineCaretSide(

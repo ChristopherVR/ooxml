@@ -11,7 +11,6 @@ import {
 	ReplaceStep,
 } from 'prosemirror-transform';
 import { isContentControlLocked, type ContentControl } from '../content-control-model';
-import { inlineRunProperties } from './inline-run-properties';
 import {
 	CONTROL_EDIT_META,
 	deleteToPlaceholder,
@@ -27,6 +26,7 @@ import {
 	controlsOf,
 	controlsOfMark,
 	everyControlSpan,
+	withControls,
 	type ControlSpan,
 } from './content-control-spans';
 import { removeEditedTemporaryControls } from './content-control-temporary';
@@ -80,36 +80,23 @@ function changesAttributesOnly(step: RangeStep, doc: ProseMirrorNode): boolean {
 	);
 }
 
-/** The picture `step` gives other attributes to: a leaf is replaced whole, in the control it was in. */
-function changedPicture(step: RangeStep, doc: ProseMirrorNode): ProseMirrorNode | undefined {
-	if (!(step instanceof ReplaceStep)) return undefined;
-	const next = step.slice.content.firstChild;
-	const node = next?.type.name === 'image' ? doc.nodeAt(step.from) : null;
-	if (!node || node.type !== next!.type || step.slice.content.childCount !== 1) return undefined;
-	const control = inlineRunProperties(node).contentControl;
-	return step.to - step.from === node.nodeSize &&
-		sameControl(control, inlineRunProperties(next!).contentControl)
-		? node
-		: undefined;
-}
-
 /** Whether two controls have one id: the same control, whatever kind and lock either holds. */
 function sameId(left: unknown, right: unknown): boolean {
 	const id = (left as { id?: unknown } | null)?.id;
 	return typeof id === 'string' && id === (right as { id?: unknown } | null)?.id;
 }
 
-/** Whether `mark` puts text in the inline control `control` (`same` tells controls apart). */
-const isMarkOf = (mark: Mark, control: ContentControl, same = sameControl): boolean =>
-	mark.type.name === 'contentControl' && controlsOfMark(mark).some((held) => same(held, control));
+/** Whether `mark` puts text in the inline control `control`. */
+const isMarkOf = (mark: Mark, control: ContentControl): boolean =>
+	controlsOfMark(mark).some((held) => sameControl(held, control));
 
-/** Whether `node` holds the control of `span`: an inline one as its mark, another as its node's. */
+/** Whether `node` holds the control of `span`: an inline one among its own, another as its node's. */
 function holdsControl(
 	node: ProseMirrorNode,
 	span: ControlSpan | RowControlSpan,
 	same = sameControl,
 ): boolean {
-	if (span.level === 'inline') return node.marks.some((mark) => isMarkOf(mark, span.control, same));
+	if (span.level === 'inline') return controlsOf(node).some((held) => same(held, span.control));
 	const held = nodeControlOf(node);
 	return held?.level === span.level && same(held.value, span.control);
 }
@@ -148,12 +135,23 @@ function keepsControl(step: RangeStep, span: ControlSpan | RowControlSpan): bool
 	return putsBack(step, span);
 }
 
+/** Whether `step` puts an inline object in other controls, and changes nothing else of it. */
+function changesControlsOnly(step: AttrStep, doc: ProseMirrorNode, next: ProseMirrorNode) {
+	const [before, after] = [doc, next].map((each) => each.nodeAt(step.pos));
+	return (
+		step.attr === 'format' &&
+		before?.isInline &&
+		after &&
+		withControls(before, []).eq(withControls(after, []))
+	);
+}
+
 /** Whether a node is or holds a control of any level (inline, block, cell, table or row). */
 const hasControl = subtreeSome(
 	(node) =>
 		Boolean(node.attrs.contentControl) ||
 		Boolean(rowControlOf(node)) ||
-		node.marks.some((mark) => mark.type.name === 'contentControl'),
+		controlsOf(node).length > 0,
 );
 
 /** The text of an inline group that is in no control nested in it: those follow their own locks. */
@@ -225,15 +223,14 @@ export function violatesControlLock(
 	formatting = false,
 ): boolean {
 	const locked = locksFor(state.doc);
-	// An inline atom keeps its control with its run properties rather than as a mark.
-	const lockedAtom = (node: ProseMirrorNode | null | undefined) =>
-		Boolean(node && isContentControlLocked(inlineRunProperties(node).contentControl, 'content'));
+	if (!locked.length) return false;
 	return tr.steps.some((step, index) => {
 		if (formatting && changesFormattingOnly(step, tr.docs[index]!, tr.docs[index + 1] ?? tr.doc))
 			return false;
 		const before = tr.mapping.slice(0, index);
 		if (step instanceof AttrStep) {
-			if (lockedAtom(tr.docs[index]?.nodeAt(step.pos))) return true;
+			if (history && changesControlsOnly(step, tr.docs[index]!, tr.docs[index + 1] ?? tr.doc))
+				return false;
 			return locked.some(
 				(occurrence) =>
 					isContentControlLocked(occurrence.spans[0]!.control, 'content') &&
@@ -245,9 +242,6 @@ export function violatesControlLock(
 		const { from, to } = step as { from: number; to: number };
 		const inserts = from === to;
 		const kept = changesAttributesOnly(step, tr.docs[index]!);
-		const picture = changedPicture(step, tr.docs[index]!);
-		if (lockedAtom(picture)) return true;
-		if (!locked.length) return false;
 		return locked.some((occurrence) => {
 			const span = occurrence.spans[0]!;
 			const spanFrom = before.map(occurrence.from, 1);

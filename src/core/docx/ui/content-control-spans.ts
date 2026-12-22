@@ -1,9 +1,9 @@
 // Where content controls sit in the editor document: inline controls are runs of text sharing a
-// `contentControl` mark, block controls are consecutive paragraphs sharing a node attribute, and
+// `contentControl` mark, or part of the run properties of a picture or other object (`format`), block controls are consecutive paragraphs sharing a node attribute, and
 // cell controls are a table cell's node attribute. A block control around a table is the table's
 // node attribute; no command operates it, so it is listed apart (`tableControlSpans`).
 import type { Mark, Node as ProseMirrorNode, Schema } from 'prosemirror-model';
-import type { EditorState } from 'prosemirror-state';
+import type { EditorState, Transaction } from 'prosemirror-state';
 import type {
 	ContentControl,
 	ContentControlGlyph,
@@ -164,11 +164,12 @@ export function outerControls(data: unknown): ContentControl[] {
 	} catch {
 		return [];
 	}
-	if (!Array.isArray(list)) return [];
-	return list
-		.slice(0, MAX_OUTER)
-		.flatMap((value: unknown) => controlFromValue(value, 'inline') ?? []);
+	return controlList(list);
 }
+const controlList = (list: unknown): ContentControl[] =>
+	Array.isArray(list)
+		? list.slice(0, MAX_OUTER).flatMap((value: unknown) => controlFromValue(value, 'inline') ?? [])
+		: [];
 
 const chains = new WeakMap<Mark, readonly ContentControl[]>();
 
@@ -206,9 +207,74 @@ export function sharedControls(
 	return left.slice(0, depth);
 }
 
-/** The inline controls around `node`, outermost first. */
-export const controlsOf = (node: ProseMirrorNode | null | undefined): readonly ContentControl[] =>
-	node ? controlsOfMark(markOf(node)) : [];
+const objectChains = new WeakMap<ProseMirrorNode, readonly ContentControl[]>();
+
+/** The run properties an inline object keeps as JSON; none for text. */
+function objectProperties(node: ProseMirrorNode): Record<string, unknown> {
+	try {
+		return (JSON.parse(String(node.attrs.format)) as Record<string, unknown> | null) ?? {};
+	} catch {
+		return {};
+	}
+}
+
+/** The inline controls around `node`, outermost first: a text's by its mark, else an object's own. */
+export function controlsOf(node: ProseMirrorNode | null | undefined): readonly ContentControl[] {
+	const mark = node ? markOf(node) : undefined;
+	if (!node || mark || !String(node.attrs.format).includes('"contentControl"'))
+		return controlsOfMark(mark);
+	let chain = objectChains.get(node);
+	if (!chain) {
+		const { contentControl, outerContentControls } = objectProperties(node);
+		const own = controlFromValue(contentControl, 'inline');
+		chain = own ? [...controlList(outerContentControls), own] : [];
+		objectChains.set(node, chain);
+	}
+	return chain;
+}
+
+/** The inline `node` in the controls `chain` instead of those it is in. */
+export function withControls(
+	node: ProseMirrorNode,
+	chain: readonly ContentControl[],
+): ProseMirrorNode {
+	const marks = node.marks.filter((mark) => mark.type.name !== 'contentControl');
+	if (node.isText || !node.type.spec.attrs?.format) {
+		const mark = markOfControls(node.type.schema, chain);
+		return node.mark(mark ? mark.addToSet(marks) : marks);
+	}
+	const { contentControl: _own, outerContentControls: _outer, ...rest } = objectProperties(node);
+	const own = chain.at(-1);
+	const format = {
+		...rest,
+		...(own && { contentControl: own }),
+		...(chain.length > 1 && { outerContentControls: chain.slice(0, -1) }),
+	};
+	return node.type.create(
+		{ ...node.attrs, format: Object.keys(format).length ? JSON.stringify(format) : null },
+		node.content,
+		marks,
+	);
+}
+
+/** Puts the part of the inline `node` at `pos` that is between `from` and `to` in `chain`. */
+export function setControls(
+	tr: Transaction,
+	node: ProseMirrorNode,
+	pos: number,
+	chain: readonly ContentControl[],
+	from = pos,
+	to = pos + node.nodeSize,
+): void {
+	const [start, end] = [Math.max(pos, from), Math.min(pos + node.nodeSize, to)];
+	const next = withControls(node, chain);
+	const mark = markOf(next);
+	// An object's attribute: its controls stay in it when the document is shared.
+	if (next.attrs.format !== node.attrs.format)
+		tr.setNodeAttribute(pos, 'format', next.attrs.format);
+	if (mark) tr.addMark(start, end, mark);
+	else if (markOf(node)) tr.removeMark(start, end, markOf(node)!.type);
+}
 
 const markOf = (node: ProseMirrorNode): Mark | undefined =>
 	node.marks.find((mark) => mark.type.name === 'contentControl');

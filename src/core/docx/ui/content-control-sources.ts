@@ -4,17 +4,14 @@
 // Pasted ones stay only when this editor is where they come from: the document holds them (a copy
 // of one of its own controls), or a copy, cut or drag in this editor took them (a move). A control
 // from elsewhere is written from its modeled fields, and keeps only values of the kinds they hold.
-import { Fragment, Slice, type Mark, type Node as ProseMirrorNode } from 'prosemirror-model';
-import { markOfControls, controlsOfMark, controlSpans } from './content-control-spans';
+import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
+import { controlsOf, controlSpans, withControls } from './content-control-spans';
 
 /** The verbatim properties of the inline controls in `slice`. */
 export function controlSourcesOf(slice: Slice): string[] {
 	const sources: string[] = [];
 	slice.content.descendants((node) => {
-		for (const mark of node.marks) {
-			if (mark.type.name !== 'contentControl') continue;
-			for (const { sourceXml } of controlsOfMark(mark)) if (sourceXml) sources.push(sourceXml);
-		}
+		for (const { sourceXml } of controlsOf(node)) if (sourceXml) sources.push(sourceXml);
 	});
 	return sources;
 }
@@ -24,7 +21,7 @@ export function controlSourcesOf(slice: Slice): string[] {
  * cut or drag in the same editor took (`copied`), and its controls holding only values of the
  * kinds their fields hold (`controlOfMark`): a page can put any JSON in `data-sdt`, and an object
  * where text is drawn or saved would make the paste fail to draw or the document fail to save. A
- * mark that holds no control is taken off; its text stays.
+ * mark, or an object's property, that holds no control is taken off; its text or object stays.
  */
 export function pastedControlSources(
 	slice: Slice,
@@ -32,29 +29,29 @@ export function pastedControlSources(
 	copied: ReadonlySet<string> = new Set(),
 ): Slice {
 	let held: Set<string> | undefined;
-	const mapMark = (mark: Mark): Mark | undefined => {
-		if (mark.type.name !== 'contentControl') return mark;
-		const chain = controlsOfMark(mark).map((control) => {
+	const mapControls = (node: ProseMirrorNode): ProseMirrorNode => {
+		if (
+			!node.marks.some((mark) => mark.type.name === 'contentControl') &&
+			!/"(?:contentControl|outerContentControls)"/.test(String(node.attrs.format))
+		)
+			return node;
+		const chain = controlsOf(node).map((control) => {
 			if (!control.sourceXml || copied.has(control.sourceXml)) return control;
 			held ??= new Set(controlSpans(doc).flatMap((span) => span.control.sourceXml ?? []));
 			if (held.has(control.sourceXml)) return control;
 			const { sourceXml: _untrusted, ...modeled } = control;
 			return modeled;
 		});
-		let next: Mark | undefined;
+		let next: ProseMirrorNode;
 		try {
-			next = markOfControls(mark.type.schema, chain);
+			next = withControls(node, chain);
 		} catch {
-			return undefined;
+			return withControls(node, []);
 		}
-		return next?.eq(mark) ? mark : next;
+		return next.eq(node) ? node : next;
 	};
 	const mapNode = (node: ProseMirrorNode): ProseMirrorNode => {
-		const marks = node.marks.flatMap((mark) => mapMark(mark) ?? []);
-		const marked =
-			marks.length !== node.marks.length || marks.some((mark, index) => mark !== node.marks[index])
-				? node.mark(marks)
-				: node;
+		const marked = mapControls(node);
 		const content = mapFragment(node.content);
 		return content === node.content ? marked : marked.copy(content);
 	};

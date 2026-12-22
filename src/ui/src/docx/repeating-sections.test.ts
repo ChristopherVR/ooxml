@@ -3,7 +3,12 @@
 // its real plugin set: one undo step, locks, tracked changes, protection, headers, two co-authors.
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CONTROL_EDIT_META } from 'ooxml-core/docx/ui';
+import {
+	CONTROL_EDIT_META,
+	controlsOf,
+	controlSpans,
+	updateControlProperties,
+} from 'ooxml-core/docx/ui';
 import { undo, redo } from 'prosemirror-history';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -544,6 +549,66 @@ describe('inserting the controls', () => {
 		expect(xml).toMatch(/<w:sdtContent><w:tr\b/);
 		expect(xml.indexOf('r1')).toBeLessThan(xml.indexOf('<w:sdt>'));
 	});
+	describe('on a picture in a control', () => {
+		/** A picture between `a` and `b` in one rich text control, itself selected. */
+		async function pictureIn(lock?: 'contentLocked') {
+			const box = sdt('<w:alias w:val="Box"/>', run('ab'));
+			const editor = await open(await file(`<w:p>${box}</w:p>`));
+			const view = viewOf(editor);
+			view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
+			await insert(editor, 'picture');
+			const [control] = controlsOf(view.state.doc.nodeAt(2));
+			view.dispatch(
+				view.state.tr
+					.setNodeAttribute(2, 'format', JSON.stringify({ contentControl: control }))
+					.setMeta(CONTROL_EDIT_META, true),
+			);
+			const [span] = controlSpans(view.state.doc);
+			expect(controlSpans(view.state.doc)).toMatchObject([{ from: 1, to: 4 }]);
+			if (lock) view.dispatch(updateControlProperties(view.state, span!, { ...control!, lock }));
+			expect(view.state.selection).toMatchObject({ from: 2, to: 3 });
+			return editor;
+		}
+		it('keeps that control around both, and undoes', async () => {
+			const editor = await pictureIn();
+			const view = viewOf(editor);
+			const before = view.state.doc;
+			await insert(editor, 'picture');
+			const { xml } = await xmlOf(editor);
+			expect(unique(xml)).toBe(2);
+			expect(xml.replace(/\s*\n\s*/g, '')).toMatch(
+				/^(?:(?!<w:sdt>).)*<w:sdt>(?:(?!<w:sdt>).)*"Box".*>a<.*<w:sdt>(?:(?!<w:sdt>).)*<w:picture\/>(?:(?!<w:sdt>).)*<w:drawing>.*<\/w:sdt>.*>b<.*<\/w:sdt>/,
+			);
+			expect(selectedPictureControl(view.state)?.kind).toBe('picture');
+			undo(view.state, view.dispatch);
+			expect(view.state.doc.eq(before)).toBe(true);
+		});
+		it('says that its content is locked, and changes nothing', async () => {
+			const editor = await pictureIn('contentLocked');
+			const before = viewOf(editor).state.doc;
+			await insert(editor, 'picture');
+			expect(notice(editor)).toBe('A content control cannot be inserted here.');
+			expect(viewOf(editor).state.doc).toBe(before);
+		});
+		it('does not replace a picture whose control may not be deleted', async () => {
+			const editor = await open(await file(p('a')));
+			const view = viewOf(editor);
+			caretIn(view, 'a');
+			await insert(editor, 'picture');
+			const span = controlSpans(view.state.doc)[0]!;
+			view.dispatch(
+				updateControlProperties(view.state, span, { ...span.control, lock: 'sdtLocked' }),
+			);
+			const before = view.state.doc;
+			for (const value of ['picture', 'checkbox'] as const) {
+				coreOf(editor).inserts.handle({ type: 'insertContentControl', value });
+				await vi.waitFor(() => expect(notice(editor)).toBeTruthy());
+			}
+			expect(view.state.doc).toBe(before);
+			expect(unique((await xmlOf(editor)).xml)).toBe(1);
+		});
+	});
+
 	it('inserts the picture control and fills it, also after it was saved', async () => {
 		const editor = await open(await file(p('Photo: ')));
 		const view = viewOf(editor);

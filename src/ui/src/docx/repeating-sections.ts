@@ -2,9 +2,10 @@
 // controls, in the body, a header or footer, or a note. Loaded on first use. The edit is made on the model
 // (`ooxml-core`) and shown as one undoable change of the blocks it touched; one that cannot be
 // made, or cannot be saved faithfully, says why instead.
-import type { Block, ContentControl, DocumentModel, PendingMediaPart } from 'ooxml-core/docx';
+import type { Block, DocumentModel, PendingMediaPart } from 'ooxml-core/docx';
 import {
 	CONTROL_EDIT_META,
+	controlsOf,
 	deletesLocked,
 	isSharedDocument,
 	loadRepeatingSections,
@@ -12,6 +13,7 @@ import {
 	RESTRUCTURE_TABLE_META,
 	sharedNoteId,
 	swapInline,
+	withControls,
 	wordYjsPluginKey,
 	type SectionItemEdit,
 	type SectionItemRefusal,
@@ -275,12 +277,18 @@ export async function insertPictureControl(
 	const { selection } = state;
 	const place = placeForControl(state);
 	const selected = selection instanceof NodeSelection ? selection.node : undefined;
-	const held: { contentControl?: ContentControl } | undefined =
-		selected?.type === schema.nodes.image && selected.attrs.partName
-			? JSON.parse(selected.attrs.format || '{}')
-			: undefined;
-	const around = held && held.contentControl?.kind !== 'picture';
-	if (!place || (!around && !place.overPlaceholder && deletesLocked(state, place.from, place.to))) {
+	const held = controlsOf(selected);
+	const around =
+		selected?.type === schema.nodes.image &&
+		selected.attrs.partName &&
+		held.at(-1)?.kind !== 'picture';
+	// A picture control holds no other control, so it goes inside those the picture is in.
+	if (
+		!place ||
+		(around
+			? held.length > place.chain.length
+			: !place.overPlaceholder && deletesLocked(state, place.from, place.to))
+	) {
 		showProtectionNotice(
 			view,
 			translate(host.locale, 'A content control cannot be inserted here.'),
@@ -288,12 +296,11 @@ export async function insertPictureControl(
 		return false;
 	}
 	const { from, to, chain } = place;
-	const nested = chain.length > 0 && { outerContentControls: chain };
 	const tr = closeHistory(state.tr);
 	let placed: string | undefined;
 	if (selected && around) {
 		const contentControl = newPictureControl(storyOf(view, host).model, false);
-		const format = JSON.stringify({ ...held, contentControl, ...nested });
+		const { format } = withControls(selected, [...chain, contentControl]).attrs;
 		// Not the picture again: a bookmark or a comment around it would go with the old one.
 		tr.setNodeAttribute(selection.from, 'format', format);
 		tr.setSelection(NodeSelection.create(tr.doc, selection.from)).setMeta(CONTROL_EDIT_META, true);
@@ -302,14 +309,10 @@ export async function insertPictureControl(
 		const { relId, contentType, widthPx, heightPx } = placeholderPicture(partName);
 		host.stage(partName, { bytes: placeholderPicturePng(), contentType });
 		const contentControl = newPictureControl(storyOf(view, host).model, true);
-		const node = schema.nodes.image.create({
-			relId,
-			partName,
-			contentType,
-			widthPx,
-			heightPx,
-			format: JSON.stringify({ contentControl, ...nested }),
-		});
+		const node = withControls(
+			schema.nodes.image.create({ relId, partName, contentType, widthPx, heightPx }),
+			[...chain, contentControl],
+		);
 		if (place.overPlaceholder) swapInline(tr, from, to, node).setMeta(CONTROL_EDIT_META, true);
 		else tr.replaceSelectionWith(node, false);
 		placed = partName;

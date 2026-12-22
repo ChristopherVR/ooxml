@@ -10,21 +10,16 @@
 // attributes for the nodes around what it holds, which no parse rule reads. So the control of a
 // pasted paragraph, table, row or cell is taken only when it is one, at its level, and its verbatim
 // properties, as every control's end properties (`w:sdtEndPr`), follow the same rule.
-import {
-	Fragment,
-	Slice,
-	type Attrs,
-	type Mark,
-	type Node as ProseMirrorNode,
-} from 'prosemirror-model';
+import { Fragment, Slice, type Attrs, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { freshControlId, type ContentControl } from '../content-control-model';
 import { rowControlOf } from './content-control-rows';
 import {
 	controlFromValue,
-	markOfControls,
+	controlsOf,
 	controlsOfMark,
 	everyControlSpan,
+	withControls,
 } from './content-control-spans';
 
 type Verbatim = 'sourceXml' | 'endSourceXml';
@@ -88,9 +83,7 @@ export function otherControlSourcesOf(slice: Slice): string[] {
 	slice.content.descendants((node) => {
 		const holds = nodeControlOf(node);
 		if (holds) sources.push(...sourcesOf(controlFromValue(holds.value, holds.level)));
-		for (const mark of node.marks)
-			if (mark.type.name === 'contentControl')
-				for (const control of controlsOfMark(mark)) sources.push(...sourcesOf(control, INLINE));
+		for (const control of controlsOf(node)) sources.push(...sourcesOf(control, INLINE));
 	});
 	return sources;
 }
@@ -142,9 +135,7 @@ export function pastedControlSlice(
 	// A new id is new to the document and to the pasted content both.
 	const taken = new Set(inDocument);
 	slice.content.descendants((node) => {
-		for (const mark of node.marks)
-			if (mark.type.name === 'contentControl')
-				for (const { id } of controlsOfMark(mark)) taken.add(id);
+		for (const { id } of controlsOf(node)) taken.add(id);
 		const id = (node.attrs.contentControl as ContentControl | null | undefined)?.id;
 		const row = rowControlOf(node)?.id;
 		for (const found of [id, row]) if (found) taken.add(found);
@@ -170,21 +161,16 @@ export function pastedControlSlice(
 		const kept = withOwnSources(control, VERBATIM);
 		return level === 'block' ? kept : withNewId(kept);
 	};
-	const markOf = (mark: Mark): Mark => {
-		const pasted = mark.type.name === 'contentControl' ? controlsOfMark(mark) : [];
+	const inlineOf = (node: ProseMirrorNode): ProseMirrorNode => {
+		const pasted = controlsOf(node);
 		const chain = pasted.map((control) => {
 			const kept = withOwnSources(control, INLINE);
 			return joined.has(control.id) ? kept : withNewId(kept);
 		});
-		return chain.every((control, at) => control === pasted[at])
-			? mark
-			: markOfControls(mark.type.schema, chain)!;
+		return chain.every((control, at) => control === pasted[at]) ? node : withControls(node, chain);
 	};
 	const nodeOf = (node: ProseMirrorNode): ProseMirrorNode => {
-		if (node.isInline) {
-			const marks = node.marks.map(markOf);
-			return marks.some((mark, index) => mark !== node.marks[index]) ? node.mark(marks) : node;
-		}
+		if (node.isInline) return inlineOf(node);
 		const content = fragmentOf(node.content);
 		const holds = nodeControlOf(node);
 		const pasted = holds?.value == null ? undefined : pastedControl(holds.value, holds.level);

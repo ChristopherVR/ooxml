@@ -10,19 +10,19 @@ import {
 	ReplaceStep,
 } from 'prosemirror-transform';
 import { nodeControlOf } from './content-control-paste';
-import { controlsOfMark } from './content-control-spans';
+import type { ContentControl } from '../content-control-model';
+import { controlsOf, controlsOfMark } from './content-control-spans';
 
 const isTagged = (value: unknown): boolean =>
 	!!value && typeof value === 'object' && 'appearance' in value && value.appearance === 'tags';
 
-const controlMark = (node: ProseMirrorNode | null) =>
-	node?.marks.find((mark) => mark.type.name === 'contentControl');
-
 function holdsControl(node: ProseMirrorNode, tagsOnly: boolean): boolean {
-	const mark = controlMark(node);
-	const block = nodeControlOf(node)?.value;
-	return tagsOnly ? isTagged(block) || controlsOfMark(mark).some(isTagged) : !!(block || mark);
+	const held = [nodeControlOf(node)?.value, ...controlsOf(node)];
+	return held.some(tagsOnly ? isTagged : Boolean);
 }
+
+const sameChain = (left: readonly ContentControl[], right: readonly ContentControl[]): boolean =>
+	left === right || JSON.stringify(left) === JSON.stringify(right);
 
 /** A plain paragraph can separate two parts of one block control, even across a table. */
 function besideBlockControl($pos: ResolvedPos, dir: -1 | 1): boolean {
@@ -45,21 +45,26 @@ function textEditChangesControls(doc: ProseMirrorNode, step: ReplaceStep): boole
 	const $from = doc.resolve(from);
 	const $to = doc.resolve(to);
 	if (!$from.parent.isTextblock || !$from.sameParent($to)) return undefined;
-	const left = controlMark($from.nodeBefore);
-	const right = controlMark($to.nodeAfter);
+	const left = controlsOf($from.nodeBefore);
+	const right = controlsOf($to.nodeAfter);
 	let textOnly = true;
 	let insertedControl = false;
-	let extendsControl = from === to && !!left && !!right && left.eq(right);
+	let extendsControl = from === to && left.length > 0 && sameChain(left, right);
 	slice.content.forEach((node) => {
 		textOnly &&= node.isText;
-		const mark = controlMark(node);
-		insertedControl ||= !!mark;
-		extendsControl &&= !!left && !!mark && mark.eq(left);
+		const chain = controlsOf(node);
+		insertedControl ||= chain.length > 0;
+		extendsControl &&= sameChain(chain, left);
 	});
 	if (!textOnly) return undefined;
 	if (extendsControl) return false;
-	const type = doc.type.schema.marks.contentControl;
-	return insertedControl || (!!type && doc.rangeHasMark(from, to, type)) || !!(left && right);
+	let changed = insertedControl || (left.length > 0 && right.length > 0);
+	if (from < to)
+		doc.nodesBetween(from, to, (node) => {
+			changed ||= controlsOf(node).length > 0;
+			return !changed;
+		});
+	return changed;
 }
 
 function replacementChangesControls(
@@ -91,8 +96,8 @@ function replacementChangesControls(
 	const $to = doc.resolve(to);
 	// An inserted inline atom can separate two marked runs without replacing either.
 	return (
-		!!controlMark($from.nodeBefore) ||
-		!!controlMark($to.nodeAfter) ||
+		controlsOf($from.nodeBefore).length > 0 ||
+		controlsOf($to.nodeAfter).length > 0 ||
 		besideBlockControl($from, -1) ||
 		besideBlockControl($to, 1)
 	);
@@ -121,6 +126,8 @@ export function changesContentControlTags(tr: Transaction, hasTags: boolean): bo
 			if (!oldNode || !newNode) return false;
 			const previous = nodeControlOf(oldNode)?.value;
 			const next = nodeControlOf(newNode)?.value;
+			const [was, now] = [controlsOf(oldNode), controlsOf(newNode)];
+			if (!sameChain(was, now)) return hasTags || now.some(isTagged);
 			return previous !== next && (hasTags || isTagged(next));
 		}
 		return (

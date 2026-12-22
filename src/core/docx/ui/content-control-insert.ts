@@ -25,6 +25,7 @@ import {
 	controlsOfMark,
 	controlSpans,
 	everyControlSpan,
+	setControls,
 	type ControlSpan,
 } from './content-control-spans';
 import { markGenerated } from './generated-formatting';
@@ -140,11 +141,7 @@ function wrapText(
 	state.doc.nodesBetween(from, to, (node, pos) => {
 		if (!node.isInline) return true;
 		const nested = controlsOf(node).slice(chain.length);
-		tr.addMark(
-			Math.max(pos, from),
-			Math.min(pos + node.nodeSize, to),
-			markOfControls(state.schema, [...chain, control, ...nested])!,
-		);
+		setControls(tr, node, pos, [...chain, control, ...nested], from, to);
 		return false;
 	});
 	return tr;
