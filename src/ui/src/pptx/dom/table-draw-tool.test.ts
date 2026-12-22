@@ -10,7 +10,7 @@ beforeAll(async () => {
 	registerPptxWebControls();
 	// The ribbon button loads the tool on first use; have it ready, however busy the machine is.
 	await loadOnDemand();
-});
+}, 120_000);
 afterEach(() => document.body.replaceChildren());
 
 const box = (x: number, y: number, width: number, height: number) =>

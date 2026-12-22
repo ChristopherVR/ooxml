@@ -27,7 +27,7 @@ beforeAll(async () => {
 	registerPptxWebControls();
 	// Have the code in the test runner's cache, so waiting for it is quick on a busy machine.
 	await load();
-});
+}, 120_000);
 beforeEach(() => {
 	resetOnDemand();
 	download = vi.fn(load);

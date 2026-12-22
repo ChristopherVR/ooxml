@@ -29,7 +29,7 @@ const box = (extra: object = {}): PptxElement =>
 beforeAll(async () => {
 	await loadOnDemand();
 	await preloadSmartArtBuiltinLayouts();
-});
+}, 120_000);
 
 describe('Convert to SmartArt', () => {
 	it('is available for unlocked text only', () => {

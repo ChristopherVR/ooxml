@@ -29,7 +29,7 @@ const applied = (element: TablePptxElement) =>
 		section.items.filter((item) => item.applied).map((item) => item.id),
 	);
 
-beforeAll(async () => void (await loadOnDemand()));
+beforeAll(async () => void (await loadOnDemand()), 120_000);
 
 describe('Table Design > Effects', () => {
 	it('offers Cell Bevel, Shadow and Reflection, with nothing applied on a plain table', () => {

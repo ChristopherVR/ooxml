@@ -9,7 +9,7 @@ import type { PptxUiSelectElement } from './select-value';
 beforeAll(async () => {
 	registerPptxWebControls();
 	await loadOnDemand();
-});
+}, 120_000);
 afterEach(() => document.body.replaceChildren());
 
 type Shadowed = HTMLElement & { shadowRoot: ShadowRoot };

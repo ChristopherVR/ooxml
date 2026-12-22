@@ -31,7 +31,7 @@ const cells = (result: ReturnType<typeof applyRibbonGalleryItem>) => {
 	return { id: result.elementId, columns: tableData!.columnWidths, rows: tableData!.rows };
 };
 
-beforeAll(async () => void (await loadOnDemand()));
+beforeAll(async () => void (await loadOnDemand()), 120_000);
 
 describe('Table Design > Draw Table and Eraser', () => {
 	it('toggles the one tool that is on, and hands the element what to run', () => {

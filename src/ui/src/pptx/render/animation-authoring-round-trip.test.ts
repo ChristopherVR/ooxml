@@ -42,6 +42,18 @@ function countEffects(slideXml: string): number {
 	return (slideXml.match(/<p:cTn[^>]*presetClass=/g) ?? []).length;
 }
 
+/** An effect is saved only for something on the slide. */
+const textBox = (id: string, x = 50): PptxTextElement => ({
+	id,
+	type: 'text',
+	x,
+	y: 50,
+	width: 100,
+	height: 50,
+	text: id,
+	textStyle: {},
+});
+
 describe('element animation save/reload round trip', () => {
 	it('paints a second effect and writes ribbon timing edits into an existing timing tree', async () => {
 		const { handler, data } = await PptxHandler.create({
@@ -49,16 +61,6 @@ describe('element animation save/reload round trip', () => {
 			initialSlideCount: 1,
 		});
 		const [slide] = data.slides;
-		const textBox = (id: string, x: number): PptxTextElement => ({
-			id,
-			type: 'text',
-			x,
-			y: 50,
-			width: 100,
-			height: 50,
-			text: id,
-			textStyle: {},
-		});
 		const initial = await saveAndReload(handler, [
 			{ ...slide, elements: [textBox('source', 50), textBox('target', 200)] },
 		]);
@@ -126,7 +128,8 @@ describe('element animation save/reload round trip', () => {
 			title: 'Animation authoring',
 			initialSlideCount: 1,
 		});
-		const elementId = data.slides[0].elements[0]?.id ?? 'shape-under-test';
+		const elementId = 'box';
+		data.slides[0].elements = [textBox(elementId)];
 		const animations = setDuration(setAnimationEntrance([], elementId, 'zoomIn'), elementId, 900);
 
 		const { data: reloaded, bytes } = await saveAndReload(handler, [
@@ -135,7 +138,7 @@ describe('element animation save/reload round trip', () => {
 
 		// The editor list survives...
 		expect(reloaded.slides[0].animations?.[0]).toMatchObject({
-			elementId,
+			elementId: reloaded.slides[0].elements[0].id,
 			entrance: 'zoomIn',
 			durationMs: 900,
 		});
@@ -155,9 +158,8 @@ describe('element animation save/reload round trip', () => {
 			title: 'Animation add',
 			initialSlideCount: 1,
 		});
-		const [first, second] = data.slides[0].elements;
-		const firstId = first?.id ?? 'a';
-		const secondId = second?.id ?? 'b';
+		const [firstId, secondId] = ['a', 'b'];
+		data.slides[0].elements = [textBox(firstId), textBox(secondId, 200)];
 
 		const { data: once, handler: reopened } = await saveAndReload(handler, [
 			{ ...data.slides[0], animations: setAnimationEntrance([], firstId, 'fadeIn') },
@@ -166,7 +168,11 @@ describe('element animation save/reload round trip', () => {
 		const { data: twice, bytes } = await saveAndReload(reopened, [
 			{
 				...once.slides[0],
-				animations: setAnimationEntrance(once.slides[0].animations ?? [], secondId, 'flyIn'),
+				animations: setAnimationEntrance(
+					once.slides[0].animations ?? [],
+					once.slides[0].elements[1].id,
+					'flyIn',
+				),
 			},
 		]);
 
@@ -182,7 +188,8 @@ describe('element animation save/reload round trip', () => {
 			title: 'Animation cleared',
 			initialSlideCount: 1,
 		});
-		const elementId = data.slides[0].elements[0]?.id ?? 'shape-under-test';
+		const elementId = 'box';
+		data.slides[0].elements = [textBox(elementId)];
 
 		const { data: once, handler: reopened } = await saveAndReload(handler, [
 			{ ...data.slides[0], animations: setAnimationEntrance([], elementId, 'fadeIn') },
@@ -204,9 +211,8 @@ describe('element animation save/reload round trip', () => {
 			title: 'Animation remove',
 			initialSlideCount: 1,
 		});
-		const [first, second] = data.slides[0].elements;
-		const firstId = first?.id ?? 'a';
-		const secondId = second?.id ?? 'b';
+		const [firstId, secondId] = ['a', 'b'];
+		data.slides[0].elements = [textBox(firstId), textBox(secondId, 200)];
 
 		const authored = setAnimationEntrance(
 			setAnimationEntrance([], firstId, 'fadeIn'),
@@ -220,7 +226,7 @@ describe('element animation save/reload round trip', () => {
 		const { data: pruned, bytes } = await saveAndReload(reopened, [
 			{
 				...once.slides[0],
-				animations: removeAnimation(once.slides[0].animations ?? [], secondId),
+				animations: removeAnimation(once.slides[0].animations ?? [], once.slides[0].elements[1].id),
 			},
 		]);
 

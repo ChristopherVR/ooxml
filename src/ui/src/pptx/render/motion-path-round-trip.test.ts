@@ -6,7 +6,7 @@
  */
 import JSZip from 'jszip';
 import { PptxHandler } from 'ooxml-core/pptx';
-import type { PptxSlide } from 'ooxml-core/pptx';
+import type { PptxSlide, PptxTextElement } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
 import { applyMotionPathPreset, clearMotionPath, motionPathFor } from './motion-path-authoring';
@@ -35,6 +35,18 @@ async function readPart(bytes: Uint8Array, path: string): Promise<string> {
 	return part.async('string');
 }
 
+/** An effect is saved only for something on the slide. */
+const box: PptxTextElement = {
+	id: 'box',
+	type: 'text',
+	x: 50,
+	y: 50,
+	width: 100,
+	height: 50,
+	text: 'Box',
+	textStyle: {},
+};
+
 describe('motion path save/reload round trip', () => {
 	it('keeps an applied preset path and writes it as a p:animMotion node', async () => {
 		const { handler, data } = await PptxHandler.create({
@@ -42,7 +54,8 @@ describe('motion path save/reload round trip', () => {
 			initialSlideCount: 1,
 		});
 		const slide = data.slides[0];
-		const elementId = 'shape-under-test';
+		const elementId = box.id;
+		slide.elements = [box];
 		const slides: PptxSlide[] = [
 			{ ...slide, animations: applyMotionPathPreset([], elementId, 'arcUp') },
 		];
@@ -50,7 +63,9 @@ describe('motion path save/reload round trip', () => {
 		const { data: reloaded, bytes } = await saveAndReload(handler, slides);
 
 		const expected = motionPathPresetById('arcUp')?.path;
-		expect(motionPathFor(reloaded.slides[0].animations ?? [], elementId)).toBe(expected);
+		expect(
+			motionPathFor(reloaded.slides[0].animations ?? [], reloaded.slides[0].elements[0].id),
+		).toBe(expected);
 		// The native timing tree must carry it too, so PowerPoint (and this
 		// viewer's own slide-show engine) plays the motion after a reload.
 		const native = reloaded.slides[0].nativeAnimations ?? [];
@@ -64,7 +79,8 @@ describe('motion path save/reload round trip', () => {
 			title: 'Motion timing',
 			initialSlideCount: 1,
 		});
-		const elementId = 'shape-under-test';
+		const elementId = box.id;
+		data.slides[0].elements = [box];
 		const animations = applyMotionPathPreset([], elementId, 'lineRight').map((animation) => ({
 			...animation,
 			durationMs: 3200,
@@ -88,7 +104,8 @@ describe('motion path save/reload round trip', () => {
 			title: 'Motion cleared',
 			initialSlideCount: 1,
 		});
-		const elementId = 'shape-under-test';
+		const elementId = box.id;
+		data.slides[0].elements = [box];
 		const applied = applyMotionPathPreset([], elementId, 'circle');
 
 		const { data: reloaded } = await saveAndReload(handler, [

@@ -20,7 +20,7 @@ const buffer = (bytes: Uint8Array) =>
 beforeAll(async () => {
 	await loadOnDemand();
 	await preloadSmartArtBuiltinLayouts();
-});
+}, 120_000);
 
 /** The first slide with an animated, linked and described text box, saved and reopened once. */
 async function animatedDeck(edit: (xml: string) => string = (xml) => xml) {

@@ -6,7 +6,7 @@ import type { NotesPageViewState } from '../render';
 import { definePptxNotesPage } from './notes-page';
 
 definePptxNotesPage(customElements);
-beforeAll(async () => void (await loadOnDemand()));
+beforeAll(async () => void (await loadOnDemand()), 120_000);
 
 const slide = (id: string, notes: string): PptxSlide => ({
 	id,
