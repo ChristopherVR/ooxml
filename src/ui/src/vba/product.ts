@@ -177,6 +177,11 @@ export class ProductVba {
 		return this.enabled && !!this.#active?.runAssignedMacro(name);
 	}
 
+	/** The exit and entry macros of the form fields a user moved between; see the session. */
+	formFieldMacros(names: readonly string[]): void {
+		if (this.enabled) this.#active?.formFieldMacros(names);
+	}
+
 	macroShortcut(key: string): string | undefined {
 		return this.enabled ? this.#active?.macroShortcut(key) : undefined;
 	}

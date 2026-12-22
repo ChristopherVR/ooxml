@@ -114,12 +114,48 @@ function typedDay(text: string, order: string) {
 	if (iso) return iso;
 	const match = /^(\d{1,4})([./-])(\d{1,2})\2(\d{1,4})$/u.exec(text.trim());
 	if (!match) return undefined;
+	if (order.length !== 3) return undefined;
 	const parts = [match[1]!, match[3]!, match[4]!];
 	const year = parts[order.indexOf('y')]!;
 	const month = parts[order.indexOf('M')]!;
 	const day = parts[order.indexOf('d')]!;
 	if (year.length !== 4 || month.length > 2 || day.length > 2) return undefined;
 	return parseDay(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`);
+}
+
+/** A typed time of day as hours, minutes and seconds. */
+function typedTime(text: string): [number, number, number] | undefined {
+	const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([ap])\.?m\.?)?$/iu.exec(text);
+	if (!match) return undefined;
+	const half = match[4]?.toLowerCase();
+	let hour = Number(match[1]);
+	const [minute, second] = [Number(match[2]), Number(match[3] ?? 0)];
+	if (minute > 59 || second > 59 || (half ? hour < 1 || hour > 12 : hour > 23)) return undefined;
+	if (half) hour = (hour % 12) + (half === 'p' ? 12 : 0);
+	return [hour, minute, second];
+}
+
+/** A typed date, time, or both, whichever `picture` shows. A part that the picture has and the
+ * text lacks, or the reverse, leaves the text as it was typed. */
+function typedMoment(text: string, picture: string): Date | undefined {
+	if (text.length > 128) return undefined;
+	const tokens = picture.replace(/'[^']*'|"[^"]*"|d{3,4}|E{3,4}/gu, '');
+	const known = /yyyy|yy|M{1,4}|dd?|HH?|hh?|mm?|ss?|am\/pm|AM\/PM/gu;
+	if (/[A-Za-z]/u.test(tokens.replace(known, ''))) return undefined;
+	const parts = tokens.match(known) ?? [];
+	const order = parts.filter((part) => /^[yMd]/u.test(part)).map((part) => part[0]);
+	const clock = parts.some((part) => /^[Hh]/u.test(part));
+	if (order.length && !['Mdy', 'dMy', 'yMd'].includes(order.join(''))) return undefined;
+	const [, dayText = '', timeText = ''] =
+		/^(.*?)(?:(?:^|\s+)(\d{1,2}:.*))?$/u.exec(text.trim()) ?? [];
+	if (Boolean(dayText) !== order.length > 0 || Boolean(timeText) !== clock) return undefined;
+	const date = order.length ? typedDay(dayText, order.join('')) : new Date(2000, 0, 1);
+	const time = clock ? typedTime(timeText) : [0, 0, 0];
+	if (!date || !time) return undefined;
+	const shows = (letter: string) => parts.some((part) => part[0] === letter);
+	if ((time[1] && !shows('m')) || (time[2] && !shows('s'))) return undefined;
+	date.setHours(time[0]!, time[1], time[2]);
+	return date;
 }
 
 /** Format a locally edited text result as the caret leaves it. Invalid or
@@ -138,14 +174,7 @@ export function formatTypedFormText(
 		const amount = formNumber(text, picture, locale);
 		if (amount !== undefined) shown = formatNumber(amount, picture, locale);
 	} else if (input.type === 'date') {
-		const tokens = picture.replace(/'[^']*'|"[^"]*"|d{3,4}|E{3,4}/gu, '');
-		if (/[A-Za-z]/u.test(tokens.replace(/yyyy|yy|M{1,4}|dd?/gu, ''))) return undefined;
-		const order = tokens
-			.match(/yyyy|yy|M{1,4}|dd?/gu)
-			?.map((part) => part[0])
-			.join('');
-		if (order !== 'Mdy' && order !== 'dMy' && order !== 'yMd') return undefined;
-		const date = typedDay(text, order);
+		const date = typedMoment(text, picture);
 		if (date) shown = formatWordDate(date, picture, locale);
 	} else if (!input.type || input.type === 'regular') {
 		shown = textWithCase(text, picture);

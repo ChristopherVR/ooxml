@@ -8,6 +8,7 @@ import { bodyStory } from './vba-story';
 import { editDocumentTable } from './vba-table-edit';
 import { documentParagraphFormat } from './vba-paragraph-format';
 import { documentFont } from './vba-font';
+import { MACRO_EDIT_META } from './form-field-macros';
 import { replaceTargets } from './search-document';
 import {
 	bookmarkNameProblem,
@@ -189,7 +190,9 @@ export function documentVbaHost(
 				end - start >= 2 && body.text.endsWith('\r\u0007', end) ? body.visibleEnd(end) : end;
 			const { from, to } = body.positions(Math.min(start, tail), Math.min(visibleEnd, tail));
 			const selection = TextSelection.create(doc, from, to);
-			view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
+			view.dispatch(
+				view.state.tr.setSelection(selection).setMeta(MACRO_EDIT_META, true).scrollIntoView(),
+			);
 			selected = { selection, doc, start, end };
 		},
 		bookmarks: () => story(live().state.doc).bookmarks(),
@@ -285,7 +288,7 @@ export function documentVbaHost(
 				const expected = text.slice(0, start) + replacement + text.slice(to);
 				if (bodyStory(tr.doc).text !== expected)
 					throw new VbaHostError(4605, 'The replacement would change surrounding text.');
-				view.dispatch(tr);
+				view.dispatch(tr.setMeta(MACRO_EDIT_META, true));
 				if (view.state.doc === doc) throw new VbaHostError(4605, 'The selected text is protected.');
 			}
 			return start + replacement.length + (keepsMark ? 1 : 0);

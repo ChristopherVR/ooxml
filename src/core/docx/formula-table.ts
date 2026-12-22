@@ -217,6 +217,11 @@ const RESERVED = /^(?:ABOVE|BELOW|LEFT|RIGHT)$|^[A-Z]{1,2}\d{1,4}(?::[A-Z]{1,2}\
 /** The first number in `text`, as a formula reads a bookmark's text (`Total 5300 here` is 5300). */
 const FIRST_NUMBER = /-?(?:\d[\d,]*(?:\.\d*)?|\.\d+)/u;
 
+export function firstNumber(text: string): number | undefined {
+	const match = FIRST_NUMBER.exec(text);
+	return match ? Number(match[0].replace(/,/g, '')) : undefined;
+}
+
 /**
  * A formula's bookmark references: the first number in the text of the paragraph a bookmark
  * starts in (bookmark ranges are not modelled finer than that), by name as Word matches it.
@@ -235,10 +240,9 @@ function bookmarkNumbers(
 				for (const block of items)
 					if (block.type === 'paragraph') {
 						for (const bookmark of block.bookmarks ?? []) names!.add(bookmark.toLowerCase());
-						const match = block.bookmarks?.length && FIRST_NUMBER.exec(paragraphText(block));
-						if (match)
-							for (const bookmark of block.bookmarks!)
-								numbers!.set(bookmark.toUpperCase(), Number(match[0].replace(/,/g, '')));
+						const value = block.bookmarks?.length ? firstNumber(paragraphText(block)) : undefined;
+						if (value !== undefined)
+							for (const bookmark of block.bookmarks!) numbers!.set(bookmark.toUpperCase(), value);
 					} else
 						for (const row of block.rows)
 							for (const cell of row) visit(cell.sourceBlocks ?? cell.paragraphs);

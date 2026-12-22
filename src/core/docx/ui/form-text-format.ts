@@ -2,6 +2,7 @@ import type { Node } from 'prosemirror-model';
 import type { EditorState, Selection, Transaction } from 'prosemirror-state';
 import { calculateFormText, type FormOperand } from '../form-calculation';
 import { formatTypedFormText } from '../form-fill-values';
+import { firstNumber } from '../formula-table';
 import {
 	formFieldLocked,
 	formFieldOfNode,
@@ -24,7 +25,7 @@ function inside(selection: Selection, result: FormTextResult) {
 	return selection.from >= result.from && selection.to <= result.to;
 }
 
-function value(doc: Node, range: FormTextResult) {
+function value(doc: Node, range: Pick<FormTextResult, 'from' | 'to'>) {
 	return doc.textBetween(range.from, range.to, '\n', '\uFFFC');
 }
 
@@ -75,6 +76,55 @@ function plainResult(state: EditorState, result: FormTextResult) {
 	return { text: node.text!, locale: run?.language ?? properties.language };
 }
 
+/** The text a calculation reads: a result in several formats is one value, but it is only read,
+ * never rewritten. A nested field, an object or a tracked change has no one value. */
+function operandText(state: EditorState, { from, to }: FormTextResult) {
+	const start = state.doc.resolve(from);
+	if (from === to || start.parent !== state.doc.resolve(to).parent) return;
+	let language: string | undefined;
+	let plain = true;
+	state.doc.nodesBetween(from, to, (node) => {
+		if (node === start.parent || !node.isInline) return;
+		const run = node.isText ? inlineNodeRun(node) : undefined;
+		if (!run || run.revision) plain = false;
+		language ??= run?.language;
+	});
+	return plain ? { text: value(state.doc, { from, to }), locale: language } : undefined;
+}
+
+/** The first number in the text of each bookmark inside one paragraph, as Word's formulas read a
+ * bookmark. One around a field, or a name used twice, is left unread. */
+function bookmarkNumbers(doc: Node): (name: string) => number | undefined {
+	let numbers: Map<string, number | undefined> | undefined;
+	return (name) => {
+		if (!numbers) {
+			const found = new Map<string, number | undefined>();
+			numbers = found;
+			doc.descendants((node) => {
+				if (!node.isTextblock) return true;
+				const anchors: unknown = node.attrs.bookmarkAnchors;
+				if (!Array.isArray(anchors)) return false;
+				for (const { name: bookmark, edge, offset } of anchors) {
+					if (edge !== 'start') continue;
+					const end = anchors.find((anchor) => anchor.edge === 'end' && anchor.name === bookmark);
+					const key = String(bookmark).toUpperCase();
+					let number: number | undefined;
+					if (end && offset < end.offset && end.offset <= node.content.size) {
+						let plain = true;
+						node.nodesBetween(offset, end.offset, (child) => {
+							if (!child.isText || inlineNodeRun(child)?.revision) plain = false;
+						});
+						if (plain) number = firstNumber(node.textBetween(offset, end.offset));
+					}
+					found.set(key, found.has(key) ? undefined : number);
+				}
+				return false;
+			});
+		}
+		return numbers.get(name);
+	};
+}
+
 interface Operand extends FormOperand {
 	result?: FormTextResult;
 }
@@ -100,8 +150,9 @@ export function finishFormEdit(
 		const fields: Operand[] = formTextResults(state.doc).map((result) => {
 			const { field, begin } = result;
 			const plain = plainResult(state, result);
-			if (!plain || (field.textInput?.type === 'calculated' && formFieldLocked(state, begin)))
-				return { field };
+			const calculated = field.textInput?.type === 'calculated';
+			if (!plain && !calculated) return { field, ...operandText(state, result) };
+			if (!plain || (calculated && formFieldLocked(state, begin))) return { field };
 			const text = begin === leaving?.begin && formatted ? formatted : plain.text;
 			return { field, result, text, locale: plain.locale };
 		});
@@ -109,7 +160,7 @@ export function finishFormEdit(
 			const field = formFieldOfNode(node);
 			if (field && field.kind !== 'text') fields.push({ field });
 		});
-		for (const [{ result }, text] of calculateFormText(fields))
+		for (const [{ result }, text] of calculateFormText(fields, bookmarkNumbers(state.doc)))
 			if (result) changes.set(result, text);
 	}
 	if (!changes.size) return null;

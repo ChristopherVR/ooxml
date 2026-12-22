@@ -95,6 +95,7 @@ export class VbaDocumentSession {
 	#allowMacroSave = false;
 	#worksheetError: string | undefined;
 	#sheetActions: VbaWorksheetEvent[] = [];
+	#fieldMacros: string[] = [];
 	#revision = 0;
 	#diagnostics: VbaDiagnosticsByModule = new Map();
 	readonly #trustBars = new Map<HTMLElement, OfficeUiVbaTrustBar>();
@@ -738,17 +739,60 @@ export class VbaDocumentSession {
 			this.options.onNotice(this.#t('enableToRun'));
 			return true;
 		}
-		const target = name.toLowerCase();
-		const matches = project
-			.macros()
-			.filter(
-				(macro) =>
-					macro.name.toLowerCase() === target || macro.qualifiedName.toLowerCase() === target,
-			);
-		const [macro] = matches;
-		if (!macro || matches.length !== 1) return false;
-		void this.#execute(() => this.#runner.run(macro.qualifiedName));
+		const macro = this.#macroNamed(name);
+		if (!macro) return false;
+		void this.#execute(() => this.#runner.run(macro));
 		return true;
+	}
+
+	/** The one macro a file's assignment names, or nothing when none or several match. */
+	#macroNamed(name: string): string | undefined {
+		const target = name.toLowerCase();
+		const matches =
+			this.#project
+				?.macros()
+				.filter(
+					(macro) =>
+						macro.name.toLowerCase() === target || macro.qualifiedName.toLowerCase() === target,
+				) ?? [];
+		return matches.length === 1 ? matches[0]?.qualifiedName : undefined;
+	}
+
+	/**
+	 * The macros a Word form field names for leaving and entering it, in the order the user moved.
+	 * Moving through a form never asks for consent: nothing runs, now or later, before it is given.
+	 */
+	formFieldMacros(names: readonly string[]): void {
+		if (
+			this.options.product !== 'word' ||
+			!this.#project ||
+			!this.#enabled ||
+			this.#disposed ||
+			this.#opening ||
+			this.options.readOnly()
+		)
+			return;
+		for (const name of names) {
+			const macro = this.#macroNamed(name);
+			if (macro && this.#fieldMacros.length < 16) this.#fieldMacros.push(macro);
+		}
+		this.#drainFieldMacros();
+	}
+
+	#drainFieldMacros(): void {
+		if (!this.#fieldMacros.length || this.#busy) return;
+		if (!this.#ability.canRun || this.#disposed || this.options.readOnly()) {
+			this.#fieldMacros = [];
+			return;
+		}
+		const revision = this.#revision;
+		void this.#execute(async () => {
+			while (this.#fieldMacros.length && !this.#disposed && revision === this.#revision) {
+				if (this.options.readOnly()) break;
+				const result = await this.#runner.run(this.#fieldMacros.shift()!);
+				if (!result.ok) return result;
+			}
+		});
 	}
 
 	get workbookEventsEnabled(): boolean {
@@ -853,7 +897,7 @@ export class VbaDocumentSession {
 			}
 			const result = await work();
 			if (this.#disposed || revision !== this.#revision) return;
-			if (result && !result.ok) this.#sheetActions = [];
+			if (result && !result.ok) this.#clearActions();
 			if (result && !result.ok && result.status !== 'cancel' && !this.#disposed) {
 				const error = result.error;
 				const description = error?.description ?? result.message ?? result.status;
@@ -866,15 +910,22 @@ export class VbaDocumentSession {
 				await alertDialog({ host: this.options.dialogs, title: this.#t('errorTitle'), message });
 			}
 		} catch (error) {
-			this.#sheetActions = [];
+			this.#clearActions();
 			if (revision === this.#revision) this.#notifyError(error);
 		} finally {
 			this.#busy = false;
 			finish();
 			this.refresh();
-			if (revision === this.#revision) this.#drainSheetActions();
-			else this.#sheetActions = [];
+			if (revision === this.#revision) {
+				this.#drainSheetActions();
+				this.#drainFieldMacros();
+			} else this.#clearActions();
 		}
+	}
+
+	#clearActions(): void {
+		this.#sheetActions = [];
+		this.#fieldMacros = [];
 	}
 
 	#notifyError(error: unknown): void {
@@ -980,7 +1031,7 @@ export class VbaDocumentSession {
 		this.#disposed = true;
 		this.#basic?.dispose();
 		this.#basic = undefined;
-		this.#sheetActions = [];
+		this.#clearActions();
 		this.#events.abort();
 		this.#runner.dispose();
 		this.#clearTrust();

@@ -20,6 +20,7 @@ import {
 	tableStructureGuardPlugin,
 } from 'ooxml-core/docx/ui';
 import { contentControlViewPlugin } from './content-control-view';
+import { formFieldMacrosPlugin } from './form-field-macros';
 import { formFieldViewPlugin } from './form-field-view';
 import { editableRegionViewPlugin } from './editable-region-view';
 import { tabStopsPlugin } from './tab-stops-view';
@@ -80,6 +81,8 @@ export interface BodyPluginHost {
 	contentLockAllowsFormatting?(): boolean;
 	/** The selection came onto another field. */
 	fieldSelect?(field: FieldSelection): void;
+	/** Runs the macros a form names for leaving one of its fields and entering another. */
+	formFieldMacros?(names: readonly string[]): void;
 	reviewDisplayMode(): ReviewDisplayMode;
 	/** Review > Show Markup (formatting and reviewers); everything when absent. */
 	reviewMarkup?(): ReviewMarkup;
@@ -126,6 +129,9 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 			() => host.highlightEditableRegions?.() ?? true,
 		),
 		formFieldViewPlugin(() => host.model()),
+		...(host.formFieldMacros
+			? [formFieldMacrosPlugin(() => host.model().protection, host.formFieldMacros)]
+			: []),
 		symbolFontPlugin(),
 		positionalTabInputPlugin(),
 		autoCorrectPlugin(

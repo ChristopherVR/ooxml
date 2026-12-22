@@ -16,7 +16,9 @@ request uppercase, lowercase, first capital or title case.
 Opening the form leaves saved results alone. The editor keeps the typed text if
 formatting would exceed the length limit, the input cannot be interpreted or the
 result contains multiple differently formatted runs. It skips locked fields and
-tracked revisions. Entry and exit macros do not run.
+tracked revisions. In a form protected for filling in, the macros
+a field names for entry and exit run as the user moves between fields, once macros are enabled for
+the document. Until then nothing runs and nothing is queued.
 
 With [Calculate on exit](https://learn.microsoft.com/en-us/office/vba/api/word.formfield.calculateonexit)
 enabled on an input, the editor and `fillFormFields` refresh supported calculated text

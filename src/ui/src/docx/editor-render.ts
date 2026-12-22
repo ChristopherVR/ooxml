@@ -42,6 +42,7 @@ export function renderDocument(core: EditorCore): void {
 				atomicFields: () => core.atomicFields,
 				contentLockAllowsFormatting: () => core.contentLockAllowsFormatting,
 				fieldSelect: (field) => emit(core.element, 'field-select', field),
+				formFieldMacros: (names) => core.vba.formFieldMacros(names),
 				reviewDisplayMode: () => core.reviewDisplayMode,
 				reviewMarkup: () => core.reviewMarkup,
 				insertNote: (kind) => core.parts.insertNote(kind, canvas, paper),

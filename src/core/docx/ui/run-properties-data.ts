@@ -169,6 +169,7 @@ export const RUN_FIELDS: { readonly [K in keyof TextRun]?: Reader } = {
 			kind: oneOf('text', 'checkbox', 'dropDown'),
 			name,
 			...each(['enabled', 'calcOnExit'], flag),
+			...each(['entryMacro', 'exitMacro'], name),
 			...each(['helpText', 'statusText'], info),
 			textInput: object({
 				type: when(isStFFTextType),

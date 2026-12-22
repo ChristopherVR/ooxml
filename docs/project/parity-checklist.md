@@ -2228,9 +2228,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       picked. Qualified local entry and exit names follow standard module renames on save.
       Leaving an edited plain text result applies supported number and date pictures and
       text case. Calculate on exit updates plain numeric calculations with unambiguous
-      form references in the editor and `fillFormFields`. Entry and exit events, general
-      bookmark references, nested fields, mixed runs, other pictures and native checks
-      remain open (`docx/parse-warnings.ts`).
+      form references in the editor and `fillFormFields`. Times and dates with times follow their
+      pictures. In the editor, calculations also read a bookmark inside one paragraph and a value
+      in several formats. Entry and exit macros run as the user moves between the fields of a form
+      protected for filling in, in the document's macro session: only after macros are enabled, and
+      only procedures of the document's project (`ui/src/docx/form-field-macros.ts`). Bookmark
+      references in `fillFormFields`, nested fields, rewriting a result in several formats, number
+      pictures with `x`, `+` or `-`, `ActiveDocument.FormFields` for macros and native checks
+      (whether Word runs these macros outside a protected form) remain open
+      (`docx/parse-warnings.ts`).
 - [x] **P2** Refresh unlocked legacy form date and time results from their nested fields when
       paginating. The PDF for `tdf79435_legacyInputFields` matches Word line by line when
       replaying the reference export time.

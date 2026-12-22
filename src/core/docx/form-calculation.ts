@@ -12,8 +12,12 @@ export interface FormOperand {
 
 /** ECMA-376 17.16.10. A calculated text field holds its expression in
  * w:default. Resolve each named operand once across the whole form, in
- * dependency order, without treating an old result as a successful calculation. */
-export function calculateFormText<T extends FormOperand>(fields: readonly T[]): Map<T, string> {
+ * dependency order, without treating an old result as a successful calculation.
+ * `bookmark` reads a name (in capitals) that no field has. */
+export function calculateFormText<T extends FormOperand>(
+	fields: readonly T[],
+	bookmark?: (name: string) => number | undefined,
+): Map<T, string> {
 	const names = new Map<string, T | undefined>();
 	for (const item of fields) {
 		const key = item.field.name?.toUpperCase();
@@ -47,7 +51,9 @@ export function calculateFormText<T extends FormOperand>(fields: readonly T[]): 
 					expression.startsWith('=') ? expression : '=' + expression,
 					(name) => {
 						const target = names.get(name);
-						const number = target && resolve(target, depth + 1);
+						const number = names.has(name)
+							? target && resolve(target, depth + 1)
+							: bookmark?.(name);
 						return number === undefined ? undefined : [number];
 					},
 				);
