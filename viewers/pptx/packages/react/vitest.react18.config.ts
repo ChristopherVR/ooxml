@@ -95,6 +95,11 @@ export default defineConfig({
 				find: /^ooxml-ui\/pptx\/ai$/u,
 				replacement: src('../../../../src/ui/src/pptx/ai/index.ts'),
 			},
+			{
+				find: /^ooxml-ui\/pptx\/ai\/host$/u,
+				replacement: src('../../../../src/ui/src/pptx/ai/host.ts'),
+			},
+			{ find: /^ooxml-ui\/pptx\/render/u, replacement: src('../../../../src/ui/src/pptx/render') },
 			{ find: /^ooxml-ui\/pptx$/u, replacement: src('../../../../src/ui/src/pptx/index.ts') },
 		],
 	},
