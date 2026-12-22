@@ -8,9 +8,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { flushPromises, mount } from '@vue/test-utils';
-import type { PptxSlide } from 'pptx-viewer-core';
+import { readSlidesFromYDoc, reconcileSlidesInYDoc } from 'ooxml-ui/pptx';
+import type { YDocLike, YjsFactories } from 'ooxml-ui/pptx';
+import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
+import * as Y from 'yjs';
 
 import { useEditorHistory } from '../composables/useEditorHistory';
 import { useLoadContent } from '../composables/useLoadContent';
@@ -88,6 +91,31 @@ describe('slidesPane building block', () => {
 		expect(viewer.SlidesPane).toBe(SlidesPane);
 		expect(viewer.useSlideOperations).toBe(useSlideOperations);
 		expect(viewer.useSectionOperations).toBeTypeOf('function');
+	});
+
+	it('draws the template layer that slides of a shared session already carry', () => {
+		const picture = (id: string) =>
+			({
+				id,
+				type: 'image',
+				x: 0,
+				y: 0,
+				width: 10,
+				height: 10,
+				imageData: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+			}) as PptxElement;
+		const doc = new Y.Doc() as unknown as YDocLike;
+		reconcileSlidesInYDoc([{ ...slide('a'), elements: [picture('own')] }], doc, {
+			createMap: () => new Y.Map(),
+			createArray: () => new Y.Array(),
+			createText: () => new Y.Text(),
+		} as unknown as YjsFactories);
+		const slides = readSlidesFromYDoc(doc).map((shared) => ({
+			...shared,
+			elements: [picture('layout-logo'), ...shared.elements],
+		}));
+		const wrapper = mount(SlidesPane, { props: { slides, activeSlideIndex: 0, canvasSize } });
+		expect(wrapper.findAll('[data-pptx-chrome="slide-row"] img')).toHaveLength(2);
 	});
 
 	it('numbers thumbnails from the deck start number (firstSlideNum="45")', async () => {

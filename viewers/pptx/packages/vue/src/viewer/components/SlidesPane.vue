@@ -83,7 +83,7 @@ const props = withDefaults(
 		linkedContent?: boolean;
 	}>(),
 	{
-		templateElementsBySlideId: () => ({}),
+		templateElementsBySlideId: undefined,
 		mediaDataUrls: () => new Map<string, string>(),
 		sectionGroups: () => [],
 		canEdit: false,
@@ -138,7 +138,13 @@ provideSlidesPaneContexts(() => props);
 
 const THUMB_WIDTH = EDITOR_THUMBNAIL_WIDTH;
 
-const mergedSlides = computed(() => buildSaveSlides(props.slides, props.templateElementsBySlideId));
+// `buildSaveSlides` drops the inherited elements a shared session's slide carries, so slides that
+// already have their template layer must not go through it again.
+const mergedSlides = computed(() =>
+	props.templateElementsBySlideId
+		? buildSaveSlides(props.slides, props.templateElementsBySlideId)
+		: props.slides,
+);
 const mergedSlideById = computed(() => new Map(mergedSlides.value.map((s) => [s.id, s])));
 const hasSections = computed(() => props.sectionGroups.some((group) => group.section));
 // Grouping and order come from the host; only the slide objects are swapped
