@@ -1,6 +1,6 @@
 import { PICTURE_STYLES } from '../drawingml/picture-styles-catalog';
 import { galleryDrawingColor, pictureStyleFormat } from '../drawingml/picture-style-format';
-import { patchPictureEffects, type DrawingPictureEffect } from '../drawingml/picture-effects';
+import { patchPictureEffects } from '../drawingml/picture-effects';
 import {
 	defaultOuterShadow,
 	glowEffect,
@@ -9,18 +9,28 @@ import {
 	innerShadowEffect,
 	SHADOW_INNER_PRESETS,
 } from '../drawingml/shape-effects-catalog';
-import type { DrawingEffect } from '../drawingml/effect-model';
+import { withoutPictureLayer } from '../drawingml/picture-layer';
+import { recolorPictureEffects, type PictureRecolor } from '../drawingml/picture-recolor';
 import type { InlineImage } from './inline-model';
+import { canReplacePictureImage, pictureSourceMark } from './picture-change';
 import { uncroppedPictureSize } from './picture-crop-edit';
+import {
+	applyPictureEffectPreset,
+	setPictureEffects,
+	type PictureEffectSlot,
+} from './picture-effect-presets';
 import { EMU_PER_PIXEL } from './units';
 
 export type PictureFormatEdit =
 	| { key: 'width' | 'height' | 'weight' | 'transparency'; value: number }
 	| { key: 'style' | 'border'; value: string }
 	| { key: 'corrections'; brightness: number; contrast: number }
-	| { key: 'color'; value: 'original' | 'grayscale' | 'blackWhite' | 'sepia' }
+	| { key: 'color'; value: PictureRecolor }
 	| { key: 'effect'; value: 'none' | 'shadow' | 'inner' | 'glow' | 'softEdge' | 'reflection' }
-	| { key: 'reset' };
+	/** One preset of the Picture Effects menus, or `none` for that effect alone. */
+	| { key: 'effectPreset'; slot: PictureEffectSlot; value: string }
+	/** `size` (CSS px, the whole image) is Reset Picture & Size; without it the size stays. */
+	| { key: 'reset'; size?: { widthPx: number; heightPx: number } };
 
 function applyStyle(image: InlineImage, key: string): void {
 	const spec = PICTURE_STYLES.find((style) => style.key === key);
@@ -50,7 +60,6 @@ function applyEffect(
 	image: InlineImage,
 	pick: Extract<PictureFormatEdit, { key: 'effect' }>['value'],
 ): void {
-	const effects = image.effects?.effects ?? [];
 	const added =
 		pick === 'shadow'
 			? defaultOuterShadow()
@@ -63,44 +72,14 @@ function applyEffect(
 						: pick === 'reflection'
 							? reflectionEffect('tightTouching')
 							: undefined;
-	const order = [
-		'blur',
-		'fillOverlay',
-		'glow',
-		'innerShadow',
-		'outerShadow',
-		'presetShadow',
-		'reflection',
-		'softEdge',
-	];
-	const rank = (effect: DrawingEffect) => order.indexOf(effect.kind);
-	const kept = effects.filter((effect) =>
-		added ? effect.kind !== added.kind : effect.kind === 'unsupported',
+	const effects = image.effects?.effects ?? [];
+	setPictureEffects(
+		image,
+		effects.filter((effect) =>
+			added ? effect.kind !== added.kind : effect.kind === 'unsupported',
+		),
+		added,
 	);
-	if (added) {
-		const at = kept.findIndex((effect) => rank(effect) > rank(added));
-		kept.splice(at === -1 ? kept.length : at, 0, added);
-	}
-	image.effects = { ...image.effects, effects: kept };
-}
-
-function recolor(
-	source: DrawingPictureEffect[],
-	pick: Extract<PictureFormatEdit, { key: 'color' }>['value'],
-) {
-	const effects = source.filter(
-		(effect) =>
-			effect.kind !== 'grayscale' &&
-			!(effect.kind === 'standard' && ['duotone', 'biLevel'].includes(effect.name)),
-	);
-	if (pick === 'original') return effects;
-	if (pick === 'grayscale') return patchPictureEffects(effects, { grayscale: true });
-	return patchPictureEffects(effects, {
-		standard:
-			pick === 'blackWhite'
-				? { name: 'biLevel', values: { threshold: 0.5 } }
-				: { name: 'duotone', colors: ['#704214', '#FFFFE0'].map(galleryDrawingColor) },
-	});
 }
 
 /** Picture borders lie outside the picture. Keep the existing room for rotation and other effects. */
@@ -120,6 +99,35 @@ function reserveBorder(image: InlineImage, before: InlineImage): void {
 	};
 	if (placement) image.placement = { ...placement, effectExtentPx: insets };
 	else image.inlineEffectExtentPx = insets;
+}
+
+/** The untouched image and its own look again: the image before baked effects, no crop, no frame. */
+function resetPicture(
+	image: InlineImage,
+	before: InlineImage,
+	size?: { widthPx: number; heightPx: number },
+): void {
+	if (
+		size &&
+		!(size.widthPx > 0 && size.heightPx > 0 && Number.isFinite(size.widthPx / size.heightPx))
+	)
+		throw new RangeError('Invalid picture dimensions.');
+	delete image.outline;
+	delete image.frameFill;
+	delete image.geometry;
+	delete image.picture3d;
+	delete image.effects;
+	Object.assign(image, size ?? uncroppedPictureSize(before));
+	const { layer, ...fill } = before.pictureFill ?? { kind: 'picture' as const };
+	const kept = (fill.effects ?? []).filter(
+		(effect) => effect.kind === 'unsupported' || effect.kind === 'artistic',
+	);
+	if (layer && canReplacePictureImage(before)) {
+		Object.assign(image, pictureSourceMark(before));
+		image.partName = layer.partName;
+		image.contentType = layer.contentType;
+		image.pictureFill = { ...fill, crop: {}, effects: withoutPictureLayer(kept) };
+	} else image.pictureFill = { ...fill, ...(layer && { layer }), crop: {}, effects: kept };
 }
 
 /** Word's contextual Picture Format commands. Sizes are inches, border weights points and
@@ -147,6 +155,9 @@ export function formatPicture(before: InlineImage, edit: PictureFormatEdit): Inl
 			break;
 		case 'effect':
 			applyEffect(image, edit.value);
+			break;
+		case 'effectPreset':
+			applyPictureEffectPreset(image, edit.slot, edit.value);
 			break;
 		case 'border':
 			if (!edit.value) delete image.outline;
@@ -178,7 +189,7 @@ export function formatPicture(before: InlineImage, edit: PictureFormatEdit): Inl
 			};
 			break;
 		case 'color':
-			image.pictureFill = { ...fill, effects: recolor(effects, edit.value) };
+			image.pictureFill = { ...fill, effects: recolorPictureEffects(effects, edit.value) };
 			break;
 		case 'transparency':
 			if (edit.value < 0 || edit.value > 1) throw new RangeError('Invalid picture transparency.');
@@ -188,19 +199,7 @@ export function formatPicture(before: InlineImage, edit: PictureFormatEdit): Inl
 			};
 			break;
 		case 'reset':
-			delete image.outline;
-			delete image.frameFill;
-			delete image.geometry;
-			delete image.picture3d;
-			delete image.effects;
-			Object.assign(image, uncroppedPictureSize(before));
-			image.pictureFill = {
-				...fill,
-				crop: {},
-				effects: effects.filter(
-					(effect) => effect.kind === 'unsupported' || effect.kind === 'artistic',
-				),
-			};
+			resetPicture(image, before, edit.size);
 			break;
 	}
 	reserveBorder(image, before);

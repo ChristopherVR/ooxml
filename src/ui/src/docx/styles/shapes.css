@@ -32,6 +32,17 @@
 	margin: 0;
 	flex: none;
 }
+/* A text box edited in place: the editor lies over the box, whose own drawn text gives way. */
+.dve-text-box-content.dve-text-box-editor {
+	z-index: 3;
+	overflow: auto;
+	pointer-events: auto;
+	cursor: text;
+	outline: 1px dashed var(--blue, #2b579a);
+}
+[data-text-box-editing] :is(.dve-text-box-content, .dve-print-text-box):not(.dve-text-box-editor) {
+	visibility: hidden;
+}
 /* `vert`: lines run down, the first at the right; `vert270` is that turned half a turn. */
 .dve-text-box-vertical,
 .dve-text-box-upward {

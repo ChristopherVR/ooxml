@@ -209,6 +209,49 @@ export class PartsController {
 		);
 		return true;
 	}
+	/**
+	 * Edits a text box in place in `container`, on a page or on the continuous surface. `change`
+	 * stores the box's new blocks and says whether the document took them; when it did not, the
+	 * editor closes, so nothing is typed that is not kept.
+	 */
+	editTextBox(box: {
+		container: HTMLElement;
+		blocks: Block[];
+		change(blocks: Block[]): boolean;
+		closed(): void;
+	}): boolean {
+		if (!this.host.view()?.editable) return false;
+		this.closeActive?.();
+		const base = this.editorOptions();
+		const edge = () => {
+			const body = this.host.view();
+			body?.dispatch(closeHistory(body.state.tr));
+		};
+		openBlocksEditor(
+			box.container,
+			box.container,
+			box.blocks,
+			(blocks) => {
+				// Closed after ProseMirror has finished the transaction that was refused.
+				if (!box.change(blocks)) queueMicrotask(() => this.closeActive?.());
+			},
+			{
+				...base,
+				activate: (view) => {
+					base.activate?.(view);
+					edge();
+					this.host.refreshControls?.();
+				},
+				deactivate: (view) => {
+					base.deactivate?.(view);
+					edge();
+					box.closed();
+					this.host.refreshControls?.();
+				},
+			},
+		);
+		return true;
+	}
 	/** Closes the open header, footer or note editor, leaving the body focused unless told not to. */
 	closeOpenStory(focusBody = true): void {
 		this.closeActive?.();

@@ -10,6 +10,7 @@
 // cleared unless the new image has the old one's proportions.
 import { pictureCropOf, uncroppedPictureSize } from './picture-crop-edit';
 import type { InlineImage } from './inline-model';
+import { withoutPictureLayer, type PictureLayerSettings } from '../drawingml/picture-layer';
 
 /** The image Change Picture brings in: its new part and its natural size in CSS pixels. */
 export interface ReplacementPicture {
@@ -54,6 +55,40 @@ export const pictureSourceMark = ({
 }: Pick<InlineImage, 'relId' | 'partName' | 'sourcePartName'>): { sourcePartName?: string } =>
 	sourcePartName ? { sourcePartName } : {};
 
+/** `fill` without the untouched image a baked look was made from (`a14:imgProps`). */
+export function withoutLayer(
+	fill: NonNullable<InlineImage['pictureFill']>,
+): NonNullable<InlineImage['pictureFill']> {
+	const { layer: _layer, ...rest } = fill;
+	return rest.effects ? { ...rest, effects: withoutPictureLayer(rest.effects) } : rest;
+}
+
+/**
+ * A copy of `image` showing `next`, an image that `settings` were drawn into: the same picture in
+ * every other way. `original` is the untouched image, kept with the settings so they can change.
+ */
+export function bakePictureLook(
+	image: InlineImage,
+	next: { partName: string; contentType: string },
+	original: { partName: string; contentType: string },
+	settings: PictureLayerSettings,
+): InlineImage {
+	if (!image.pictureFill || image.svgPartName || !canReplacePictureImage(image))
+		throw new Error('Only a picture can be changed.');
+	return {
+		...image,
+		...pictureSourceMark(image),
+		partName: next.partName,
+		contentType: next.contentType,
+		pictureFill: {
+			...withoutLayer(image.pictureFill),
+			...(next.partName !== original.partName && {
+				layer: { ...settings, partName: original.partName, contentType: original.contentType },
+			}),
+		},
+	};
+}
+
 /**
  * A copy of `image` showing `next`. It keeps its relationship id and the part it was read with,
  * which is how the save finds the drawing to patch; the writer gives it a relationship of its own
@@ -73,7 +108,8 @@ export function replacePictureImage(image: InlineImage, next: ReplacementPicture
 		Math.abs(next.widthPx / next.heightPx / (whole.widthPx / Math.max(1e-9, whole.heightPx)) - 1) <
 			SAME_ASPECT;
 	let { widthPx, heightPx } = image;
-	let pictureFill = image.pictureFill;
+	// The untouched image kept beside the old one is not the new image's.
+	let pictureFill = withoutLayer(image.pictureFill);
 	if (!sameShape) {
 		const scale = Math.min(image.widthPx / next.widthPx, image.heightPx / next.heightPx);
 		widthPx = Math.max(1, next.widthPx * scale);

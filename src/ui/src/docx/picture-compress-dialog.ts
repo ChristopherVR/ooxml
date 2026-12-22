@@ -17,6 +17,7 @@ import { refusalReason } from './picture-image-edit';
 import {
 	DEFAULT_COMPRESS_PPI,
 	compressPictures,
+	outsidePictures,
 	pictureTargets,
 	planCompression,
 	type PictureCompressHost,
@@ -172,16 +173,20 @@ export function createPictureCompressDialog(host: PictureCompressDialogHost): Fo
 		count
 			? ` ${fill(t().refused, { n: count })} ${refusalReason(host.protection(), host.locale())}`
 			: '';
+	/** A run on the whole document is one on its body, which stores every header, note and box. */
+	const covered = () => (only.input.checked ? undefined : host.document?.view()) ?? host.view();
 	const plan = () => {
-		const view = host.view();
-		const targets = view ? pictureTargets(view, only.input.checked) : [];
-		const { compress, unsuitable, refused } = view
-			? planCompression(view, targets)
-			: { compress: [], unsuitable: 0, refused: 0 };
-		status.textContent = targets.length
-			? fill(t().plan, { n: compress.length, m: unsuitable }) + refusal(refused)
-			: t().none;
-		ok.disabled = !compress.length;
+		const view = covered();
+		const own = view && planCompression(view, pictureTargets(view, only.input.checked));
+		const outside = view && outsidePictures(host, view, only.input.checked);
+		const suitable = (own?.compress.length ?? 0) + (outside?.compress.length ?? 0);
+		const left = (own?.unsuitable ?? 0) + (outside?.unsuitable ?? 0);
+		const denied = (own?.refused ?? 0) + (outside?.refused ?? 0);
+		status.textContent =
+			suitable + left + denied
+				? fill(t().plan, { n: suitable, m: left }) + refusal(denied)
+				: t().none;
+		ok.disabled = !suitable;
 	};
 	const hide = () => {
 		finished = false;
@@ -193,8 +198,11 @@ export function createPictureCompressDialog(host: PictureCompressDialogHost): Fo
 	};
 	const submit = async () => {
 		if (finished) return hide();
-		const view = host.view();
-		if (!view || !host.canEdit() || running) return;
+		if (running || !host.canEdit()) return;
+		// Its text is written from the document, so an open story editor would show the old pictures.
+		if (!only.input.checked) host.document?.closeStory();
+		const view = covered();
+		if (!view) return;
 		const controller = (running = new AbortController());
 		const choice = {
 			ppi: Number(radios.find(({ input }) => input.checked)?.input.value ?? DEFAULT_COMPRESS_PPI),

@@ -103,6 +103,7 @@ export interface ShellParts {
 	printStoryEditing?: () => void;
 	/** Detaches in-page footnote and endnote editing. */
 	printNoteEditing?: () => void;
+	textBoxStories?: () => void;
 	/** Selection frame and gestures for floating pictures on the pages. */
 	printFloats?: PrintFloats;
 	/** Detaches read-only selection and keyboard navigation of the surface. */
@@ -351,6 +352,12 @@ export class EditorCore {
 			newMediaPartName: (contentType) =>
 				this.collab.yjs?.media.partName(contentType) ?? newPicturePartName(contentType),
 			stageMedia: (name, part) => this.collab.yjs?.media.publish(name, part),
+			stories: {
+				view: () => this.view,
+				model: () => this.model,
+				canEditStories: () => this.host.canEditOutsideBody(),
+				closeStory: () => this.parts.closeOpenStory(false),
+			},
 			mediaBytes: (name) =>
 				this.collab.yjs?.media.get(name)?.bytes ?? this.inserts.media(name, this.loaded?.media),
 		});
@@ -487,6 +494,9 @@ export class EditorCore {
 				this.shell.searchPanel?.element,
 				this.inserts.linkDialog.element,
 				this.inserts.pictureDialog.element,
+				this.inserts.compressDialog.element,
+				this.inserts.lookDialog.element,
+				this.inserts.removalDialog.element,
 				this.inserts.smartArt.dialog.element,
 				this.inserts.smartArt.pane,
 				...this.formatDialogs.elements,

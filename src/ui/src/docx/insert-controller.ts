@@ -70,6 +70,7 @@ import { loadWordAddInSelection } from './add-in-selection-loader';
 import { insertTextBox, selectedTextBox, updateTextBox } from './text-box-commands';
 import { focusView } from './focus-view';
 import type { PictureChangeHost } from './picture-change';
+import type { PictureLookHost } from './picture-look';
 import { pictureCopyPlugin } from './picture-copy';
 import { lazyDialog } from './lazy-dialog';
 import type { FormatDialog } from './font-dialog';
@@ -124,6 +125,13 @@ export interface InsertControllerHost {
 	stageMedia?(partName: string, part: PendingMediaPart): void;
 	/** The bytes of a media part of the document, in this session or loaded (Compress Pictures). */
 	mediaBytes?(partName: string): Uint8Array | undefined;
+	/** The whole document, for a command that also reaches headers, footers, notes and text boxes. */
+	stories?: {
+		view(): EditorView | undefined;
+		model(): DocumentModel;
+		canEditStories(): boolean;
+		closeStory(): void;
+	};
 }
 
 /** Picture, link, character style and hidden-text commands shared by every editor instance. */
@@ -135,6 +143,9 @@ export class InsertController {
 	readonly changeInput: HTMLInputElement;
 	/** Picture Format > Compress Pictures, built on first use. */
 	readonly compressDialog: FormatDialog;
+	/** Picture Format > Picture Look and Remove Background, built on first use. */
+	readonly lookDialog: FormatDialog;
+	readonly removalDialog: FormatDialog;
 	/** File chooser behind Bullets > Picture bullet. */
 	readonly bulletInput: HTMLInputElement;
 	/** Bytes for pictures inserted since the document was loaded; passed to save. */
@@ -176,9 +187,28 @@ export class InsertController {
 						refresh: () => host.refresh?.(),
 						protection: () => this.host.model().protection,
 						canEdit: () => Boolean(host.view()?.editable),
+						...(host.stories && { document: host.stories }),
 						locale: () => this.locale,
 						restoreFocus: () => focusView(host.view()),
 					}),
+				),
+			(error) => host.reportError(error),
+		);
+		const lookHost = () => ({
+			...this.pictureLookHost(),
+			restoreFocus: () => focusView(host.view()),
+		});
+		this.lookDialog = lazyDialog(
+			() =>
+				import('./picture-look-dialog').then(({ createPictureLookDialog }) =>
+					createPictureLookDialog(lookHost()),
+				),
+			(error) => host.reportError(error),
+		);
+		this.removalDialog = lazyDialog(
+			() =>
+				import('./picture-removal-dialog').then(({ createPictureRemovalDialog }) =>
+					createPictureRemovalDialog(lookHost()),
 				),
 			(error) => host.reportError(error),
 		);
@@ -323,6 +353,20 @@ export class InsertController {
 		} else if (action.type === 'picture' && action.key === 'compress') {
 			if (editable && view && selectedPicturePos(view.state) !== undefined)
 				this.compressDialog.open();
+		} else if (action.type === 'picture' && action.key === 'look') {
+			if (editable && view && selectedPicturePos(view.state) !== undefined) this.lookDialog.open();
+		} else if (action.type === 'picture' && action.key === 'removeBackground') {
+			if (editable && view && selectedPicturePos(view.state) !== undefined)
+				this.removalDialog.open();
+		} else if (action.type === 'picture' && action.key === 'resetSize') {
+			endCropMode();
+			if (editable)
+				void import('./picture-look')
+					.then(({ resetPictureAndSize }) => resetPictureAndSize(this.pictureLookHost()))
+					.catch((error) =>
+						this.host.reportError(error instanceof Error ? error : new Error(String(error))),
+					)
+					.finally(() => focusView(view));
 		} else if (action.type === 'picture') {
 			const pos = view && selectedPicturePos(view.state);
 			if (!view || !editable || pos === undefined) return true;
@@ -355,7 +399,7 @@ export class InsertController {
 				formatPictureAt(view, pos, action.edit);
 				focusView(view);
 			} else if (action.key === 'graphicsFill') void this.graphicsFill(view, pos);
-			else {
+			else if (action.key === 'wrap') {
 				setPictureWrap(view, action.value as DrawingWrap);
 				focusView(view);
 			}
@@ -404,10 +448,7 @@ export class InsertController {
 
 	/** Copied pictures carry their image: for the editor and for the read-only views inside it. */
 	pictureCopy(): Plugin {
-		return pictureCopyPlugin({
-			...this.pictureChangeHost(),
-			media: (partName) => this.host.mediaBytes?.(partName),
-		});
+		return pictureCopyPlugin(this.pictureLookHost());
 	}
 
 	/** Ctrl+K opens the link dialog; Ctrl/Cmd+Click follows a link like Word. */
@@ -484,6 +525,8 @@ export class InsertController {
 		if (this.linkDialog.isOpen) this.linkDialog.close();
 		if (this.pictureDialog.isOpen) this.pictureDialog.close();
 		this.compressDialog.close();
+		this.lookDialog.close();
+		this.removalDialog.close();
 	}
 
 	setLocale(locale: EditorLocale): void {
@@ -491,6 +534,8 @@ export class InsertController {
 		this.linkDialog.setLocale(locale);
 		this.pictureDialog.setLocale(locale);
 		this.compressDialog.setLocale(locale);
+		this.lookDialog.setLocale(locale);
+		this.removalDialog.setLocale(locale);
 		this.smartArt.setLocale(locale);
 		this.equations.setLocale(locale);
 		this.pictureInput.setAttribute('aria-label', translate(locale, 'Insert picture'));
@@ -717,6 +762,13 @@ export class InsertController {
 		} catch (cause) {
 			this.host.reportError(cause instanceof Error ? cause : new Error(String(cause)));
 		}
+	}
+
+	private pictureLookHost(): PictureLookHost {
+		return {
+			...this.pictureChangeHost(),
+			media: (partName) => this.host.mediaBytes?.(partName),
+		};
 	}
 
 	private pictureChangeHost(): PictureChangeHost {

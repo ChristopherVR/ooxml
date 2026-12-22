@@ -442,6 +442,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		delete core.shell.surfaceNavigation;
 		core.shell.printStoryEditing?.();
 		core.shell.printNoteEditing?.();
+		core.shell.textBoxStories?.();
 		core.shell.printFloats?.destroy();
 		delete core.shell.printFloats;
 		drawTab()?.destroyDraw(core);

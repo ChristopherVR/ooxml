@@ -165,8 +165,9 @@ detail and limits of each feature already built.
    Picture Format applies all 28 Picture Styles, sets a border and individual effects, adjusts
    brightness, contrast, colour and transparency, resets the picture and resizes it proportionally.
    The browser's saved edits reopen in Word 16 (`e2e/docx/picture-drop-wrap.spec.ts`).
-   Background removal, full artistic and colour galleries, compression, replacement, Picture
-   Layout and direct formatting of VML pictures remain open. Full Crop parity (Word's crop handles, Crop to Shape, crop by percent or length) is also still open.
+   Remove Background, Picture Look (sharpness, saturation, tone, recolour, artistic effects and
+   effect presets), Change Picture and Compress Pictures work with approximations of Office's own
+   filters. Picture Layout and direct formatting of VML pictures remain open. Full Crop parity (Word's crop handles, Crop to Shape, crop by percent or length) is also still open.
    Position presets work in Draft, Web Layout and Print Layout. Align, Group and switching
    between fixed and moving anchors still need Print Layout. Wrap
    point editing, grouping pictures or formatted objects, vertically laid-out table cells in Print

@@ -3715,10 +3715,24 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Picture Effects adds a shadow, inner shadow, glow, soft edge or reflection, and Height and
       Width resize proportionally. Crop, Wrap Text, Alt Text and Arrange stay available.
       `e2e/docx/picture-drop-wrap.spec.ts` checks preview, undo, save, reopen and reset.
-- [ ] **P1** Picture Format still needs Remove Background, sharpening, the wider recolour and
-      artistic galleries, Reset Picture & Size (Reset Picture itself works and keeps the size:
-      `docx/picture-format.test.ts`), complete effect preset menus, Picture Layout and direct frame
-      edits on legacy VML pictures. Change Picture (file and clipboard) and Compress Pictures work
+- [ ] **P1** Picture Format: Remove Background (with marks to keep and to remove), and Picture Look
+      with sharpening and softening, saturation, color tone, the wider recolour set, 20 artistic
+      effects and the full Shadow, Reflection, Glow, Soft Edges, Bevel and 3-D Rotation menus are
+      written (`docx/picture-layer.test.ts`, `docx/picture-format.test.ts`,
+      `docx/picture-effect-presets.test.ts`, `ui docx/picture-look.test.ts`,
+      `e2e/docx/picture-look.spec.ts`; not run yet). Sharpness, saturation, tone, artistic effects
+      and the removal are drawn into a new image and recorded as Word's picture layer, with the
+      untouched image kept beside it, so they can be changed again and Reset Picture and Reset
+      Picture & Size bring the original back. A double-click opens a text box that holds pictures,
+      tables or formatted text in place, where its pictures can be selected, and Compress with
+      "Apply only to this picture" off covers headers, footers, notes and text boxes too. Open:
+      the filters and the removal are our own approximations, not measured against Word; the
+      original is kept as PNG or JPEG, where Word writes HD Photo, and whether Word itself edits
+      such a layer has not been checked; a layer that Word wrote as HD Photo is kept but not
+      re-edited; only PNG and JPEG up to 16 megapixels can be changed; the presets are lists in a
+      dialog, without live previews; Picture Layout and direct frame edits on legacy VML pictures;
+      pictures in comments, in drawing groups and in legacy VML or linked text boxes cannot be
+      selected or compressed. Change Picture (file and clipboard) and Compress Pictures work
       (`docx/picture-change.test.ts`, `docx/picture-compress.test.ts`,
       `docx/picture-sources.test.ts`, `docx/picture-image-edit.test.ts`,
       `drawingml/raster-resample.test.ts`, `e2e/docx/picture-change.spec.ts`): in the body, table
@@ -3726,13 +3740,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       under protection, in locked content controls and for VML pictures and signature lines. The
       size rule of Change Picture (the same proportions keep size and crop, anything else fits
       inside the old frame) is a guess: no Microsoft statement of Word's rule was found and it was
-      not measured in Word. Open: pictures in comments and text boxes cannot be selected, so
-      neither command reaches them; Compress with "Apply only to this picture" off covers the
-      pictures of the part being edited (body, or the open header, footer or note), not the whole
-      document; a picture whose colour profile does not fit the result (CMYK, gray, damaged) is
-      skipped; a turned photo is stored upright when its cropped areas are deleted; accepting a tracked Change Picture leaves the old image part in the package, as
-      deleting any picture does; and a picture copied to another document brings its image along
-      only between editors on one page (between tabs it is left out, with a message).
+      not measured in Word. Also open: a picture whose colour profile does not fit the result
+      (CMYK, gray, damaged) is skipped by Compress; a turned photo is stored upright when its
+      cropped areas are deleted; accepting a tracked Change Picture leaves the old image part in
+      the package, as deleting any picture does; and a picture copied to another document brings
+      its image along only between editors on one page (between tabs it is left out, with a
+      message).
 - [x] **P2** Draw tab: drawing, the eraser, the lasso, Ink to Shape, Ink Replay and the clipboard
       work and save as Word ink (`docx/ink.test.ts`, `e2e/docx/draw-tab.spec.ts`). The Ruler
       (Stencils) lies on the pages as in PowerPoint and Excel (shared `office-ui-ink-canvas`),

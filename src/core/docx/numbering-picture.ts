@@ -101,6 +101,15 @@ export function resolvePictureBulletIntrinsicHeights(
 	}
 }
 
+/**
+ * The height of a raster image in points at its own resolution, or undefined when it is not a PNG,
+ * JPEG or GIF this can read or names no resolution (a JPEG without one).
+ */
+export const rasterPhysicalHeightPt = (
+	bytes: Uint8Array,
+	contentType: string,
+): number | undefined => pictureHeights.get(contentType)?.(bytes);
+
 const MAX_PICTURE_BULLET_BYTES = 8 * 1024 * 1024;
 const MAX_PICTURE_BULLET_DIMENSION = 16384;
 

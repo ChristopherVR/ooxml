@@ -3,7 +3,14 @@
 // (`ooxml-core/opc/compress-pictures`, the same ones the package-level compressor uses); this
 // module finds the pictures, gives each compressed image a part of its own (so a picture that was
 // not chosen, and an undo, still have the original) and applies the result in one step.
-import type { PendingMediaPart } from 'ooxml-core/docx';
+import {
+	canReplacePictureImage,
+	pictureSourceMark,
+	withoutPictureImageLayer,
+	type DocumentModel,
+	type InlineImage,
+	type PendingMediaPart,
+} from 'ooxml-core/docx';
 import { trackChangesPluginKey, wordYjsPluginKey } from 'ooxml-core/docx/ui';
 import {
 	compressPictureBytes,
@@ -15,6 +22,11 @@ import { NodeSelection } from 'prosemirror-state';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import type { PictureCodec } from './canvas-raster-codec';
+import {
+	collectStoryPictures,
+	picturesOutsideText,
+	type StoryPictures,
+} from './picture-compress-stories';
 import { isPictureNode, pictureOf, selectedPicturePos } from './picture-format-commands';
 import {
 	canReplaceImage,
@@ -39,6 +51,14 @@ export interface PictureCompressHost {
 	stageMedia(partName: string, part: PendingMediaPart): void;
 	pendingMedia: Map<string, PendingMediaPart>;
 	codec?(): PictureCodec | undefined;
+	/** The whole document, for a run that is not for one picture; without it only `view` is covered. */
+	document?: {
+		view(): EditorView | undefined;
+		model(): DocumentModel;
+		canEditStories(): boolean;
+		/** Ends the editing of a header, footer, note or text box, whose text the run may rewrite. */
+		closeStory(): void;
+	};
 	refresh?(): void;
 }
 
@@ -63,29 +83,29 @@ export interface CompressReport {
 	aborted?: boolean;
 }
 
-const crop = (node: ProseMirrorNode): PictureCropEdges => {
-	const edges = pictureOf(node).pictureFill?.crop ?? {};
+const crop = (image: InlineImage): PictureCropEdges => {
+	const edges = image.pictureFill?.crop ?? {};
 	return [edges.cropLeft ?? 0, edges.cropTop ?? 0, edges.cropRight ?? 0, edges.cropBottom ?? 0];
 };
 const hasCrop = (edges: PictureCropEdges) => edges.some((edge) => edge !== 0);
 const sameCrop = (a: PictureCropEdges, b: PictureCropEdges) => a.every((edge, i) => edge === b[i]);
 
 /** A picture stretched over its frame: a tiled fill or an offset fill rectangle is not. */
-function isPlainStretch(node: ProseMirrorNode): boolean {
-	const layout = pictureOf(node).pictureFill?.layout;
+function isPlainStretch(image: InlineImage): boolean {
+	const layout = image.pictureFill?.layout;
 	if (!layout) return true;
 	const insets = layout.fillRect ? Object.values(layout.fillRect) : [];
 	return !layout.tile && insets.every((inset) => !inset);
 }
 
 /** Whether the picture can be rewritten at all (a tiled fill or an SVG original cannot). */
-function isCompressible(node: ProseMirrorNode): boolean {
-	const type = String(node.attrs.contentType).toLowerCase();
+function isCompressible(image: InlineImage): boolean {
+	const type = String(image.contentType).toLowerCase();
 	return (
-		canReplaceImage(node) &&
-		!node.attrs.svgPartName &&
+		canReplacePictureImage(image) &&
+		!image.svgPartName &&
 		(type === 'image/png' || type === 'image/jpeg') &&
-		isPlainStretch(node)
+		isPlainStretch(image)
 	);
 }
 
@@ -106,7 +126,9 @@ export function pictureTargets(view: EditorView, onlyThisPicture: boolean): Pict
 
 /** What a run would do with `targets`: compress, leave for their format, or not be allowed to. */
 export function planCompression(view: EditorView, targets: readonly PictureTarget[]) {
-	const suitable = targets.filter(({ node }) => isCompressible(node));
+	const suitable = targets.filter(
+		({ node }) => canReplaceImage(node) && isCompressible(pictureOf(node)),
+	);
 	const compress = editableTargets(view.state, suitable);
 	return {
 		compress,
@@ -117,12 +139,44 @@ export function planCompression(view: EditorView, targets: readonly PictureTarge
 
 const yieldToBrowser = () => new Promise<void>((resolve) => setTimeout(resolve));
 
-interface Rewritten {
+/** What a run on the whole document reaches beyond `view`'s own text, when `view` is the body. */
+export function outsidePictures(
+	host: PictureCompressHost,
+	view: EditorView,
+	onlyThisPicture: boolean,
+): (StoryPictures & { compress: InlineImage[]; unsuitable: number }) | undefined {
+	const whole = host.document;
+	if (onlyThisPicture || !whole || whole.view() !== view) return undefined;
+	const found = collectStoryPictures(view.state, whole.model(), whole.canEditStories());
+	const compress = found.images.filter(isCompressible);
+	return { ...found, compress, unsuitable: found.images.length - compress.length };
+}
+
+interface Group {
 	targets: PictureTarget[];
+	images: InlineImage[];
+}
+
+interface Rewritten extends Group {
 	part: PendingMediaPart;
 	deletedCrop: boolean;
-	/** The size of the image they show now. */
+	/** The part they showed, and the size of its image. */
+	partName: string;
 	before: number;
+}
+
+/** `image` showing its compressed part. */
+function compressed(image: InlineImage, name: string, result: Rewritten): InlineImage {
+	// The untouched image behind a baked look goes too: it is what compressing is meant to save.
+	const whole = withoutPictureImageLayer(image.pictureFill ?? { kind: 'picture' });
+	const { crop: _crop, ...fill } = whole;
+	return {
+		...image,
+		...pictureSourceMark(image),
+		partName: name,
+		contentType: result.part.contentType,
+		pictureFill: result.deletedCrop ? fill : whole,
+	};
 }
 
 /** Compresses `targets` of the present document and applies the result as one undo step. */
@@ -135,41 +189,53 @@ export async function compressPictures(
 ): Promise<CompressReport> {
 	const { doc } = view.state;
 	const plan = planCompression(view, targets);
+	const outside = outsidePictures(host, view, choice.onlyThisPicture);
+	const refused = plan.refused + (outside?.refused ?? 0);
 	const report: CompressReport = {
 		compressed: 0,
-		skipped: plan.unsuitable + plan.refused,
-		refused: plan.refused,
+		skipped: plan.unsuitable + (outside?.unsuitable ?? 0) + refused,
+		refused,
 		bytesSaved: 0,
 	};
-	const groups = new Map<string, PictureTarget[]>();
-	for (const target of plan.compress) {
-		const partName = String(target.node.attrs.partName);
-		groups.set(partName, [...(groups.get(partName) ?? []), target]);
-	}
+	const groups = new Map<string, Group>();
+	const groupOf = (partName: string) => {
+		const group = groups.get(partName) ?? { targets: [], images: [] };
+		groups.set(partName, group);
+		return group;
+	};
+	for (const target of plan.compress)
+		groupOf(String(target.node.attrs.partName)).targets.push(target);
+	for (const image of outside?.compress ?? []) groupOf(image.partName).images.push(image);
 	const rewritten: Rewritten[] = [];
 	let outputBytes = 0;
 	const codec = host.codec?.();
 	for (const [partName, group] of groups) {
+		const count = group.targets.length + group.images.length;
 		const bytes = host.media(partName);
 		if (!bytes || rewritten.length >= MAX_IMAGES || outputBytes >= MAX_OUTPUT_BYTES) {
-			report.skipped += group.length;
+			report.skipped += count;
 			continue;
 		}
 		await yieldToBrowser();
 		if (signal?.aborted) return { ...report, aborted: true };
-		const outcome = await compressGroup(bytes, group, choice, codec);
+		const pictures = [...group.targets.map(({ node }) => pictureOf(node)), ...group.images];
+		const outcome = await compressGroup(bytes, pictures, choice, codec);
 		if (!outcome) {
-			report.skipped += group.length;
+			report.skipped += count;
 			continue;
 		}
 		outputBytes += outcome.part.bytes.length;
-		rewritten.push({ ...outcome, targets: group, before: bytes.length });
+		rewritten.push({ ...outcome, ...group, partName, before: bytes.length });
 	}
 	// The document may have moved on while the images were being read.
 	if (host.view() !== view || view.isDestroyed || !view.editable || signal?.aborted)
 		return { ...report, aborted: true };
 	const tr = view.state.tr;
+	// Nothing is staged or changed when a story was edited meanwhile.
+	if (outside && !outside.write(view.state.tr, view.state, new Map()))
+		return { ...report, aborted: true };
 	const added = new Map<string, Rewritten>();
+	const inStories = new Map<InlineImage, InlineImage>();
 	for (const result of rewritten) {
 		const present = result.targets.flatMap((target) => {
 			const pos = locatePicture(target, doc, view.state.doc);
@@ -178,7 +244,8 @@ export async function compressPictures(
 		const allowed = editableTargets(view.state, present);
 		report.refused += present.length - allowed.length;
 		report.skipped += result.targets.length - allowed.length;
-		if (!allowed.length) continue;
+		const { images } = result;
+		if (!allowed.length && !images.length) continue;
 		// Published only now, so that a run that stopped leaves no image in a shared document.
 		let name: string;
 		try {
@@ -186,23 +253,25 @@ export async function compressPictures(
 			host.stageMedia(name, result.part);
 		} catch (cause) {
 			report.error ??= cause instanceof Error ? cause : new Error(String(cause));
-			report.skipped += allowed.length;
+			report.skipped += allowed.length + images.length;
 			continue;
 		}
 		host.pendingMedia.set(name, result.part);
 		added.set(name, { ...result, targets: allowed });
 		for (const { node, pos } of allowed) {
-			const { crop: _crop, ...fill } = pictureOf(node).pictureFill ?? { kind: 'picture' as const };
+			const next = compressed(pictureOf(node), name, result);
 			tr.setNodeMarkup(pos, undefined, {
 				...node.attrs,
 				...sourceAttrs(node),
 				partName: name,
-				contentType: result.part.contentType,
-				pictureFill: JSON.stringify(result.deletedCrop ? fill : pictureOf(node).pictureFill),
+				contentType: next.contentType,
+				pictureFill: JSON.stringify(next.pictureFill),
 			});
 		}
+		for (const image of images) inStories.set(image, compressed(image, name, result));
 	}
 	if (!added.size) return report;
+	if (inStories.size) outside!.write(tr, view.state, inStories);
 	const history = wordYjsPluginKey.getState(view.state);
 	history?.stopCapturing();
 	// Compression is not an edit to the text: it is never recorded as a tracked change.
@@ -213,27 +282,32 @@ export async function compressPictures(
 	view.dispatch(closeHistory(tr));
 	history?.stopCapturing();
 	host.refresh?.();
-	countApplied(view.state.doc, added, report);
+	countApplied(host, view.state.doc, added, report, Boolean(outside));
 	return report;
 }
 
 /** Counts what the document shows now, which is what was applied, whatever was asked for. */
 function countApplied(
+	host: PictureCompressHost,
 	doc: ProseMirrorNode,
 	added: ReadonlyMap<string, Rewritten>,
 	report: CompressReport,
+	whole: boolean,
 ): void {
 	const shown = new Map<string, number>();
-	doc.descendants((node) => {
-		const { partName } = node.attrs;
-		if (partName) shown.set(partName, (shown.get(partName) ?? 0) + 1);
-	});
-	for (const [name, { targets, part, before }] of added) {
-		const applied = Math.min(targets.length, shown.get(name) ?? 0);
+	const count = (partName: unknown) => {
+		if (partName) shown.set(String(partName), (shown.get(String(partName)) ?? 0) + 1);
+	};
+	doc.descendants((node) => count(node.attrs.partName));
+	if (whole && host.document)
+		for (const { partName } of picturesOutsideText(doc, host.document.model())) count(partName);
+	for (const [name, { targets, images, part, partName, before }] of added) {
+		const asked = targets.length + images.length;
+		const applied = Math.min(asked, shown.get(name) ?? 0);
 		report.compressed += applied;
-		report.skipped += targets.length - applied;
-		report.refused += targets.length - applied;
-		if (applied && !shown.has(String(targets[0]!.node.attrs.partName)))
+		report.skipped += asked - applied;
+		report.refused += asked - applied;
+		if (applied && !shown.has(partName))
 			report.bytesSaved += Math.max(0, before - part.bytes.length);
 	}
 }
@@ -241,11 +315,11 @@ function countApplied(
 /** Compresses the image that the pictures of `group` share, or undefined when it stays as it is. */
 async function compressGroup(
 	bytes: Uint8Array,
-	group: readonly PictureTarget[],
+	group: readonly InlineImage[],
 	choice: CompressChoice,
 	codec: PictureCodec | undefined,
 ): Promise<{ part: PendingMediaPart; deletedCrop: boolean } | undefined> {
-	const edges = group.map(({ node }) => crop(node));
+	const edges = group.map(crop);
 	// A crop goes only when every picture using the image has the same one, as in the core.
 	const deleting =
 		choice.deleteCroppedAreas &&
@@ -254,11 +328,11 @@ async function compressGroup(
 	// What the most demanding picture needs; the others get at least that much.
 	let maxWidthPx = 0;
 	let maxHeightPx = 0;
-	for (const [index, { node }] of group.entries()) {
+	for (const [index, { widthPx, heightPx }] of group.entries()) {
 		const target = pictureTargetPixels(
 			{
-				widthInches: Number(node.attrs.widthPx) / PX_PER_INCH,
-				heightInches: Number(node.attrs.heightPx) / PX_PER_INCH,
+				widthInches: widthPx / PX_PER_INCH,
+				heightInches: heightPx / PX_PER_INCH,
 			},
 			hasCrop(edges[index]!) ? edges[index] : undefined,
 			choice.ppi,
@@ -268,7 +342,7 @@ async function compressGroup(
 		maxHeightPx = Math.max(maxHeightPx, target.maxHeightPx);
 	}
 	try {
-		const outcome = await compressPictureBytes(bytes, String(group[0]!.node.attrs.contentType), {
+		const outcome = await compressPictureBytes(bytes, String(group[0]!.contentType), {
 			target: { maxWidthPx, maxHeightPx },
 			...(deleting ? { crop: edges[0]!, deleteCrop: true } : {}),
 			targetPpi: choice.ppi,

@@ -1,6 +1,7 @@
 import { svgPictureRelationship } from '../drawingml/svg-picture';
 import { parseDrawingEffects } from '../drawingml/drawing-effects';
 import { parseDrawingPictureFill } from '../drawingml/picture-fill';
+import { readPictureLayer, type DrawingPictureLayer } from '../drawingml/picture-layer';
 import { imageContentType as guessContentType } from '../drawingml/image-content-type';
 import { parseCssDeclarations } from '../text/css-values';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
@@ -196,6 +197,14 @@ function resolvePicture(
 		contentType: contentTypeForPart(context.contentTypes, partName) ?? guessContentType(partName),
 	};
 }
+/** The untouched image behind a baked look, when a browser can draw from it again (not HD Photo). */
+function pictureLayer(blip: XmlElement, context: DrawingContext): { layer?: DrawingPictureLayer } {
+	const read = readPictureLayer(blip);
+	const original = read && resolvePicture(read.relId, context);
+	if (!original || !/^image\/(?:png|jpeg)$/i.test(original.contentType)) return {};
+	const { partName, contentType } = original;
+	return { layer: { ...read.settings, partName, contentType } };
+}
 /** The text of each paragraph in a `wps:txbx` text box, or undefined when the shape has none. */
 function textBoxParagraphs(graphicData: XmlElement | undefined): string[] | undefined {
 	const box = descendantNS(graphicData, WPS_NS, 'txbx');
@@ -333,7 +342,12 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 		return {
 			...picture,
 			...(blip?.parentNode
-				? { pictureFill: parseDrawingPictureFill(blip.parentNode as XmlElement) }
+				? {
+						pictureFill: {
+							...parseDrawingPictureFill(blip.parentNode as XmlElement),
+							...pictureLayer(blip, context),
+						},
+					}
 				: {}),
 			...(effects ? { effects } : {}),
 			...look,

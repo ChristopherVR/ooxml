@@ -252,6 +252,8 @@ export type RibbonAction =
 	| { type: 'picture'; key: 'graphicsFill' }
 	| { type: 'picture'; key: 'changePicture'; value: 'file' | 'clipboard' }
 	| { type: 'picture'; key: 'compress' }
+	/** Dialogs and commands that need the picture's image (`picture-look.ts`). */
+	| { type: 'picture'; key: 'look' | 'removeBackground' | 'resetSize' }
 	| { type: 'picture'; key: 'format'; edit: import('ooxml-core/docx').PictureFormatEdit }
 	| { type: 'link' }
 	| { type: 'characterStyle'; value: string }

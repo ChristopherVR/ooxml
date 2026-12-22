@@ -31,6 +31,12 @@ export function pictureFormatGroups(): HTMLElement[] {
 	correct.querySelector('select')!.dataset.corrections = '';
 	const adjust = group(
 		'Adjust',
+		tool(
+			'Remove Background',
+			'picture',
+			{ type: 'picture', key: 'removeBackground' },
+			{ large: true },
+		),
 		stack(
 			correct,
 			menuSelect(
@@ -41,6 +47,7 @@ export function pictureFormatGroups(): HTMLElement[] {
 					['grayscale', 'Grayscale'],
 					['blackWhite', 'Black and White'],
 					['sepia', 'Sepia'],
+					['washout', 'Washout'],
 				],
 				(value) =>
 					action({
@@ -80,8 +87,17 @@ export function pictureFormatGroups(): HTMLElement[] {
 					inline: true,
 				},
 			),
+			tool('Picture Look…', 'formatPicture', { type: 'picture', key: 'look' }, { inline: true }),
 		),
-		tool('Reset Picture', 'resetPicture', action({ key: 'reset' }), { large: true }),
+		stack(
+			tool('Reset Picture', 'resetPicture', action({ key: 'reset' }), { inline: true }),
+			tool(
+				'Reset Picture & Size',
+				'resetPicture',
+				{ type: 'picture', key: 'resetSize' },
+				{ inline: true },
+			),
+		),
 	);
 	const styles = group(
 		'Picture Styles',

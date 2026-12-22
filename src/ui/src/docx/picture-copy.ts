@@ -2,7 +2,7 @@
 // and both mean something else in another document. A copied picture also names what its image is,
 // so a paste knows whether this document has that very image; if not, it brings the image along.
 import { crc32 } from 'ooxml-core/digest';
-import type { PendingMediaPart } from 'ooxml-core/docx';
+import { withoutPictureImageLayer, type PendingMediaPart } from 'ooxml-core/docx';
 import { isImportedName } from 'ooxml-core/docx/layout';
 import { DOMSerializer, Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
@@ -54,7 +54,16 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 			const part = { bytes, contentType };
 			host.stageMedia(next, part);
 			host.pendingMedia.set(next, part);
-			return make({ relId: '', sourcePartName: null, partName: next });
+			// The untouched image behind a baked look stays with the document it came from.
+			const { pictureFill } = node.attrs;
+			return make({
+				relId: '',
+				sourcePartName: null,
+				partName: next,
+				...(pictureFill && {
+					pictureFill: JSON.stringify(withoutPictureImageLayer(JSON.parse(pictureFill))),
+				}),
+			});
 		} catch {
 			return undefined;
 		}

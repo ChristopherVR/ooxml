@@ -19,7 +19,7 @@ import {
 	type PicturePlacement,
 } from 'ooxml-core/docx';
 import type { CropInsets } from 'ooxml-core/geometry';
-import { violatesControlLock, wordYjsPluginKey } from 'ooxml-core/docx/ui';
+import { trackChangesPluginKey, violatesControlLock, wordYjsPluginKey } from 'ooxml-core/docx/ui';
 import { schema } from './schema';
 import { patchPictureEffects, type PictureEffectPatch } from 'ooxml-core/drawingml';
 
@@ -74,6 +74,8 @@ export function pictureOf(node: ProseMirrorNode): InlineImage {
 		relId: String(node.attrs.relId),
 		partName: String(node.attrs.partName),
 		contentType: String(node.attrs.contentType),
+		...(node.attrs.sourcePartName ? { sourcePartName: String(node.attrs.sourcePartName) } : {}),
+		...(node.attrs.svgPartName ? { svgPartName: String(node.attrs.svgPartName) } : {}),
 		widthPx: Number(node.attrs.widthPx),
 		heightPx: Number(node.attrs.heightPx),
 		// A picture inserted in this session has no source fill yet; it is a plain picture fill.
@@ -98,14 +100,20 @@ export function pictureWrapOf(node: ProseMirrorNode): DrawingWrap {
 	return drawingWrapOf(Boolean(node.attrs.anchored), parse(node.attrs.placement));
 }
 
-/** Writes `image`'s size, wrapping and fill onto the node at `pos` as one undoable step. */
-function applyPicture(view: EditorView, pos: number, image: InlineImage): boolean {
+/** Writes `image`'s size, wrapping, fill and image part onto the node at `pos` as one undoable step. */
+export function applyPicture(view: EditorView, pos: number, image: InlineImage): boolean {
 	const node = view.state.doc.nodeAt(pos);
 	if (!view.editable || !isPictureNode(node)) return false;
 	const history = wordYjsPluginKey.getState(view.state);
 	history?.stopCapturing();
+	const otherImage = image.partName !== node.attrs.partName;
 	const tr = view.state.tr.setNodeMarkup(pos, undefined, {
 		...node.attrs,
+		...(otherImage && {
+			partName: image.partName,
+			contentType: image.contentType,
+			sourcePartName: image.sourcePartName ?? null,
+		}),
 		widthPx: image.widthPx,
 		heightPx: image.heightPx,
 		anchored: Boolean(image.anchored),
@@ -120,6 +128,8 @@ function applyPicture(view: EditorView, pos: number, image: InlineImage): boolea
 			? JSON.stringify(image.inlineEffectExtentPx)
 			: null,
 	});
+	// A look drawn into the image is formatting, which Word does not track as another picture.
+	if (otherImage) tr.setMeta(trackChangesPluginKey, { tracked: true });
 	view.dispatch(closeHistory(tr.setSelection(NodeSelection.create(tr.doc, pos))));
 	history?.stopCapturing();
 	return true;

@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { PICTURE_STYLES } from '../drawingml/picture-styles-catalog';
+import { pictureRecolorOf } from '../drawingml/picture-recolor';
 import { loadDocx, type Paragraph } from './index';
 import { formatPicture, type PictureFormatEdit } from './picture-format';
 import { setDrawingWrap } from './drawing-wrap';
@@ -103,5 +104,80 @@ describe('Word Picture Format', () => {
 		expect(image.geometry).toBeUndefined();
 		expect(image.effects).toBeUndefined();
 		expect(image.pictureFill?.effects).toMatchObject([{ kind: 'unsupported', name: 'extLst' }]);
+	});
+});
+
+describe('Word Picture Format presets', () => {
+	it('replaces one effect slot at a time and keeps the others', async () => {
+		const { image } = await roundTrip([
+			{ key: 'effectPreset', slot: 'shadow', value: 'perspectiveUpperLeft' },
+			{ key: 'effectPreset', slot: 'glow', value: '8 accent2' },
+			{ key: 'effectPreset', slot: 'reflection', value: 'half4pt' },
+			{ key: 'effectPreset', slot: 'softEdge', value: '2.5' },
+			{ key: 'effectPreset', slot: 'shadow', value: 'insideTop' },
+			{ key: 'effectPreset', slot: 'softEdge', value: 'none' },
+		]);
+		expect(image.effects?.effects).toMatchObject([
+			{ kind: 'glow', radiusEmu: 101600, color: { kind: 'scheme', value: 'accent2' } },
+			{ kind: 'innerShadow', directionAngle: 16200000 },
+			{ kind: 'reflection', distanceEmu: 50800, endPosition: 55500 },
+		]);
+	});
+
+	it('sets a bevel and a camera and takes either off alone', async () => {
+		const both = await roundTrip([
+			{ key: 'effectPreset', slot: 'bevel', value: 'cross' },
+			{ key: 'effectPreset', slot: 'rotation', value: 'perspectiveLeft' },
+		]);
+		expect(both.image.picture3d).toMatchObject({
+			scene: { cameraPreset: 'perspectiveLeft', lightRigType: 'threePt' },
+			shape: { bevelTopType: 'cross' },
+		});
+		const flat = formatPicture(both.image, {
+			key: 'effectPreset',
+			slot: 'rotation',
+			value: 'none',
+		});
+		expect(flat.picture3d?.scene?.cameraPreset).toBe('orthographicFront');
+		expect(
+			formatPicture(flat, { key: 'effectPreset', slot: 'bevel', value: 'none' }).picture3d,
+		).toBeUndefined();
+	});
+
+	it('refuses presets that are not in the menus', async () => {
+		const loaded = await loadDocx(await picturePackage(`<w:p>${inlinePicture()}</w:p>`));
+		const image = pictures(loaded)[0]!.image!;
+		for (const [slot, value] of [
+			['shadow', 'nowhere'],
+			['glow', '9 accent1'],
+			['glow', '8 accent9'],
+			['softEdge', '3'],
+			['bevel', 'round'],
+			['rotation', 'orthographicFront'],
+		] as const)
+			expect(() => formatPicture(image, { key: 'effectPreset', slot, value })).toThrow(RangeError);
+		expect(() =>
+			formatPicture(image, { key: 'reset', size: { widthPx: NaN, heightPx: 1 } }),
+		).toThrow(RangeError);
+	});
+
+	it('recolours with theme accents and one recolour replaces another', async () => {
+		const { xml, image } = await roundTrip([
+			{ key: 'color', value: 'washout' },
+			{ key: 'color', value: 'accent2Light' },
+		]);
+		expect(xml).not.toContain('<a:lum ');
+		expect(xml).toContain('<a:schemeClr val="accent2"><a:lumMod val="55000"/>');
+		expect(pictureRecolorOf(image.pictureFill?.effects ?? [])).toBe('accent2Light');
+	});
+
+	it('resets the picture and its size', async () => {
+		const { image } = await roundTrip([
+			{ key: 'height', value: 1 },
+			{ key: 'effectPreset', slot: 'glow', value: '5 accent1' },
+			{ key: 'reset', size: { widthPx: 8, heightPx: 4 } },
+		]);
+		expect(image).toMatchObject({ widthPx: 8, heightPx: 4 });
+		expect(image.effects).toBeUndefined();
 	});
 });

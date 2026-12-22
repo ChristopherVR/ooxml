@@ -2,6 +2,7 @@ import { writePictureFrame } from './write-picture-frame';
 import { setSvgPictureRelationship } from '../drawingml/svg-picture';
 import { applyPictureCrop } from '../drawingml/picture-crop';
 import { applyPictureEffects } from '../drawingml/picture-effects';
+import { writePictureLayer } from '../drawingml/picture-layer';
 import { applyPictureLayout } from '../drawingml/picture-layout';
 import { MODEL3D_REL } from '../drawingml/model3d';
 import { RELATIONSHIP_TYPES } from '../opc/index';
@@ -522,6 +523,12 @@ function writeImageRun(
 				applyPictureEffects(blip, image.pictureFill.effects);
 			if (fill && image.pictureFill.layout !== undefined)
 				applyPictureLayout(fill, image.pictureFill.layout);
+			if (
+				blip &&
+				(base.partName !== image.partName ||
+					JSON.stringify(image.pictureFill.layer) !== JSON.stringify(base.pictureFill?.layer))
+			)
+				writeLayer(blip, image, allocator);
 		}
 		if (image.pictureFill) {
 			const props = oldDrawing.getElementsByTagNameNS(PIC_NS, 'spPr')[0];
@@ -555,8 +562,22 @@ function writeImageRun(
 			applyWebVideo(doc, docPr, image.webVideo);
 		}
 	}
+	const blip = drawing.getElementsByTagNameNS(A_NS, 'blip')[0];
+	if (blip && image.pictureFill?.layer) writeLayer(blip, image, allocator);
 	patchArrangement(doc, drawing, image);
 	clearNonProperties(node);
 	node.appendChild(drawing);
 	return node;
+}
+
+/** The untouched image and the settings of a baked look, or neither (`a14:imgProps`). */
+function writeLayer(
+	blip: XmlElement,
+	image: InlineImage,
+	allocator: RelationshipAllocator | undefined,
+): void {
+	const layer = image.pictureFill?.layer;
+	if (!layer) writePictureLayer(blip);
+	else if (allocator)
+		writePictureLayer(blip, { relId: allocator.addImage(layer.partName), settings: layer });
 }

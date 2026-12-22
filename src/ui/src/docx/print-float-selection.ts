@@ -263,6 +263,7 @@ export function attachPrintFloatSelection(host: PrintFloatHost): PrintFloats {
 		(event) => {
 			if (!host.printActive() || event.button !== 0 || !(event.target instanceof Element)) return;
 			if (host.pages.classList.contains('dve-print-story-editing')) return;
+			if (event.target.closest('.dve-text-box-editor')) return;
 			const grip = event.target.closest<HTMLElement>('[data-float-handle]');
 			const element = grip ? frameFor : floatAt(event.clientX, event.clientY);
 			if (!element) return;

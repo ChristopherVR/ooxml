@@ -93,7 +93,11 @@ export function shapeNodeView(
 			selected = false;
 			dom.classList.remove('dve-shape-selected');
 		},
-		stopEvent: (event) => event.target === handle || member.owns(event),
+		// The events of a text box edited in place (`text-box-story.ts`) are its own editor's.
+		stopEvent: (event) =>
+			event.target === handle ||
+			member.owns(event) ||
+			(event.target instanceof Element && Boolean(event.target.closest('.dve-text-box-editor'))),
 		ignoreMutation: () => true,
 		...(unsubscribe ? { destroy: unsubscribe } : {}),
 	};

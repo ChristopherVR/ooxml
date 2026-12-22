@@ -14,6 +14,7 @@ export function picturePartNames(blocks: readonly Block[]): Set<string> {
 				for (const part of [
 					image.partName,
 					image.svgPartName,
+					image.pictureFill?.layer?.partName,
 					...Object.values(image.diagram?.drawing?.pictureParts ?? {}),
 					...Object.values(image.diagram?.layoutSource?.pictureParts ?? {}),
 				])

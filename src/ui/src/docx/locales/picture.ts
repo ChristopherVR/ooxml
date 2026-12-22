@@ -9,6 +9,19 @@ const formatStrings = {
 	Grayscale: ['Nuances de gris', 'Graustufen', 'Escala de grises', '灰度'],
 	'Black and White': ['Noir et blanc', 'Schwarzweiß', 'Blanco y negro', '黑白'],
 	Sepia: ['Sépia', 'Sepia', 'Sepia', '棕褐色'],
+	'Remove Background': [
+		'Supprimer l’arrière-plan',
+		'Hintergrund entfernen',
+		'Quitar fondo',
+		'删除背景',
+	],
+	'Picture Look…': ['Aspect de l’image…', 'Bilddarstellung…', 'Aspecto de la imagen…', '图片外观…'],
+	'Reset Picture & Size': [
+		'Rétablir l’image et la taille',
+		'Bild und Größe zurücksetzen',
+		'Restablecer imagen y tamaño',
+		'重设图片和大小',
+	],
 	'No Effects': ['Aucun effet', 'Keine Effekte', 'Sin efectos', '无效果'],
 	'No Outline': ['Sans contour', 'Keine Kontur', 'Sin contorno', '无轮廓'],
 	'Picture Border options': [
