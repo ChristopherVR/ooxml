@@ -1152,9 +1152,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       are 3 to 10 times slower than the browser's native matcher (under 1.5 ms a call). Evidence:
       `regex/differential.test.ts` (3,000 random patterns against the browser's matcher).
 - [ ] **P2** Engine limits Excel does not have: a formula's work budget makes MMULT of two
-      arrays larger than about 1,400 by 1,400, and MDETERM or MINVERSE larger than about 840 by
-      840, `#NUM!` (left: raising them risks freezing the page, and Excel's own limit there was
-      not found). A tail-call LAMBDA recursion ends at 4,095 nested calls (`MAX_LAMBDA_DEPTH`),
+      arrays larger than about 1,400 by 1,400, MDETERM larger than about 1,500 by 1,500 and
+      MINVERSE larger than about 1,060 by 1,060 `#NUM!` (left: more work would freeze the page,
+      and Excel's own limit there was not found; both do only the updates their result needs). A tail-call LAMBDA recursion ends at 4,095 nested calls (`MAX_LAMBDA_DEPTH`),
       where Excel's reaches 5,459 levels (Excel's plain, accumulator and named recursions end at
       the engine's depth: `__fixtures__/excel-lambda-recursion.json`, `lambda-depth.test.ts`);
       a recursion through MAP, REDUCE or another function that calls a LAMBDA still nests on

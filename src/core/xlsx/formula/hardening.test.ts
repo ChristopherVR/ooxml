@@ -77,7 +77,8 @@ describe('formula array budget', () => {
 describe('formula work and text budget', () => {
 	it('stops a cubic matrix product, elimination and text growth with #NUM!', () => {
 		expect(calc('SUM(MMULT(SEQUENCE(1500,1500),SEQUENCE(1500,1500)))')).toEqual(E.NUM);
-		expect(calc('MDETERM(SEQUENCE(1000,1000))')).toEqual(E.NUM);
+		expect(calc('MDETERM(SEQUENCE(1600,1600))')).toEqual(E.NUM);
+		expect(calc('MINVERSE(MUNIT(1100))')).toEqual(E.NUM);
 		expect(calc('SUM(LEN(MAKEARRAY(2000,2000,LAMBDA(r,c,REPT("a",32767)&r&c))))')).toEqual(E.NUM);
 	});
 

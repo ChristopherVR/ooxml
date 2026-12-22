@@ -411,6 +411,19 @@ describe('dynamic array functions', () => {
 			[3, 4],
 		]);
 		expect(calc('MINVERSE({1,2;2,4})')).toEqual(E.NUM);
+		// Every pivot is taken from another row, so the rows and columns of the inverse move back.
+		expect(calcArray('MINVERSE({0,2,0;0,0,4;1,0,0})', {}, 3, 3)).toEqual([
+			[0, 0, 1],
+			[0.5, 0, 0],
+			[0, 0.25, 0],
+		]);
+		expect(
+			calcArray('MINVERSE({4,7;2,6})', {}, 2, 2)
+				.flat()
+				.map((v) => Number(v).toFixed(12)),
+		).toEqual(['0.600000000000', '-0.700000000000', '-0.200000000000', '0.400000000000']);
+		expect(calc('MDETERM({0,2,0;0,0,4;1,0,0})')).toBe(8);
+		expect(calc('MDETERM({3,6,1;1,1,0;3,10,2})')).toBeCloseTo(1, 12);
 		expect(calc('MMULT({1,2},{1,2})')).toEqual(E.VALUE);
 	});
 });

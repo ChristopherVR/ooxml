@@ -4,9 +4,9 @@ import { int, spec } from './helpers';
 import type { FunctionSpec } from './types';
 
 const C = 'Math & Trig';
-/** Work units of one multiply-add of MMULT, and of one step of elimination (measured, in ns). */
+/** Work units of one multiply-add of MMULT, and of one of elimination (measured, in ns). */
 const MULTIPLY_ADD_WORK = 1;
-const ELIMINATION_WORK = 5;
+const ELIMINATION_WORK = 2.5;
 
 /** A numeric matrix; text, blanks and logicals are #VALUE!. */
 function numbers(ctx: CallContext, value: Value | undefined): number[][] {
@@ -19,24 +19,28 @@ function numbers(ctx: CallContext, value: Value | undefined): number[][] {
 	);
 }
 
-function square(m: number[][]): number {
+function square(m: number[][], invert: boolean): number {
 	const n = m.length;
-	// Elimination is cubic: charged up front, before any of it runs.
-	chargeWork(n * n * n * ELIMINATION_WORK);
+	// Elimination is cubic: charged up front, before any of it runs. A determinant updates the part
+	// below and right of each pivot only, which adds up to a third of the cells an inverse updates.
+	chargeWork(((n * n * n) / (invert ? 1 : 3)) * ELIMINATION_WORK);
 	if (n === 0 || m.some((row) => row.length !== n)) fail(ERR.VALUE);
 	return n;
 }
 
-/** Gaussian elimination with partial pivoting; returns the determinant and, optionally, the inverse. */
+/**
+ * Gaussian elimination with partial pivoting; returns the determinant and, optionally, the inverse.
+ * The inverse is built in place: a column of the input is not read again once its pivot is done, so
+ * it holds the inverse's column of the row that gave the pivot.
+ */
 export function eliminate(
 	input: number[][],
 	invert: boolean,
 ): { det: number; inverse?: number[][] } {
-	const n = square(input);
+	const n = square(input, invert);
 	const a = input.map((row) => [...row]);
-	const inv: number[][] = Array.from({ length: n }, (_, i) =>
-		Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)),
-	);
+	/** The input row each row came from. */
+	const from = Array.from({ length: n }, (_, i) => i);
 	let det = 1;
 	for (let col = 0; col < n; col++) {
 		let pivot = col;
@@ -47,29 +51,31 @@ export function eliminate(
 		if (Math.abs(p) < 1e-300) return { det: 0 };
 		if (pivot !== col) {
 			[a[pivot], a[col]] = [a[col] as number[], a[pivot] as number[]];
-			[inv[pivot], inv[col]] = [inv[col] as number[], inv[pivot] as number[]];
+			[from[pivot], from[col]] = [from[col] as number, from[pivot] as number];
 			det = -det;
 		}
 		det *= p;
 		const row = a[col] as number[];
-		const irow = inv[col] as number[];
-		for (let j = 0; j < n; j++) {
-			row[j] = (row[j] as number) / p;
-			irow[j] = (irow[j] as number) / p;
-		}
-		for (let r = 0; r < n; r++) {
+		row[col] = 1;
+		const first = invert ? 0 : col + 1;
+		for (let j = first; j < n; j++) row[j] = (row[j] as number) / p;
+		for (let r = invert ? 0 : col + 1; r < n; r++) {
 			if (r === col) continue;
 			const target = a[r] as number[];
-			const itarget = inv[r] as number[];
 			const factor = target[col] as number;
 			if (factor === 0) continue;
-			for (let j = 0; j < n; j++) {
+			target[col] = 0;
+			for (let j = first; j < n; j++)
 				target[j] = (target[j] as number) - factor * (row[j] as number);
-				itarget[j] = (itarget[j] as number) - factor * (irow[j] as number);
-			}
 		}
 	}
-	return invert ? { det, inverse: inv } : { det };
+	if (!invert) return { det };
+	const inverse = a.map((row) => {
+		const line = Array<number>(n);
+		for (let k = 0; k < n; k++) line[from[k] as number] = row[k] as number;
+		return line;
+	});
+	return { det, inverse };
 }
 
 export const MATRIX_FUNCTIONS: FunctionSpec[] = [
