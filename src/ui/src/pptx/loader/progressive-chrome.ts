@@ -157,7 +157,7 @@ export function attachProgressiveChrome(
 	};
 	const observer = new MutationObserver(() => {
 		// The binding swapped its whole subtree (the loading screen for the editor).
-		if (!line.isConnected) root.append(line);
+		if (line.parentNode !== root) root.append(line);
 		hold();
 	});
 	const unsubscribe = controller.subscribe(show);
