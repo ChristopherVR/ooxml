@@ -1883,7 +1883,7 @@
 					"name": "OfficeUiCommentsPane",
 					"tagName": "office-ui-comments-pane",
 					"customElement": true,
-					"description": "`<office-ui-comments-pane>`: Office's comments pane, one UX for Word, Excel and PowerPoint. Threads show each comment's avatar initials, author, time and text, with Reply, Resolve/Reopen, Edit (own comments, by `currentAuthor`) and Delete, under a new-comment box. The pane never changes its threads: every action is an event and the product sets `threads` again. Arrow keys, Home and End move between threads; Enter or Space (or a click) selects one (`thread-select`) so the product can go to its anchor. Escape is left to the host. Properties: `threads`, `activeThreadId`, `readOnly` (controls shown but disabled), `listOnly` (no composer, replies or actions: a navigation list), `closable`, `addDisabled`, `currentAuthor`, `canResolve` and `canDelete` (host hooks; a control they refuse is left out), `labels` (partial, English defaults), `classNames` (product hook classes), `locale` (time formatting). Events (bubbling, composed): `comment-add` `{ text }`, `comment-reply` `{ threadId, text }`, `comment-edit` `{ threadId, commentId, text }`, `comment-delete` `{ threadId, commentId }`, `thread-resolve`, `thread-reopen` and `thread-select` `{ threadId }`, `comments-close`.",
+					"description": "`<office-ui-comments-pane>`: Office's comments pane, one UX for Word, Excel and PowerPoint. Threads show each comment's avatar initials, author, time and text, with Reply, Resolve/Reopen, Edit (own comments, by `currentAuthor`) and Delete, under a new-comment box. The pane never changes its threads: every action is an event and the product sets `threads` again. Arrow keys, Home and End move between threads; Enter or Space (or a click) selects one (`thread-select`) so the product can go to its anchor. Escape is left to the host. Properties: `threads`, `activeThreadId`, `readOnly` (controls shown but disabled), `highlight` (a part of a comment's text to mark; `revealHighlight()` scrolls to it), `listOnly` (no composer, replies or actions: a navigation list), `closable`, `addDisabled`, `currentAuthor`, `canResolve` and `canDelete` (host hooks; a control they refuse is left out), `checkEdit` (host hook: why an edit cannot be saved; the draft stays open), `labels` (partial, English defaults), `classNames` (product hook classes), `locale` (time formatting). Events (bubbling, composed): `comment-add` `{ text }`, `comment-reply` `{ threadId, text }`, `comment-edit` `{ threadId, commentId, text, runs? }`, `comment-delete` `{ threadId, commentId }`, `thread-resolve`, `thread-reopen` and `thread-select` `{ threadId }`, `comments-close`.",
 					"attributes": [
 						{
 							"name": "active-thread-id"
@@ -1934,6 +1934,10 @@
 						},
 						{
 							"kind": "field",
+							"name": "checkEdit"
+						},
+						{
+							"kind": "field",
 							"name": "classNames"
 						},
 						{
@@ -1950,6 +1954,10 @@
 								"text": "string"
 							},
 							"attribute": "current-author"
+						},
+						{
+							"kind": "field",
+							"name": "highlight"
 						},
 						{
 							"kind": "field",
@@ -2498,13 +2506,16 @@
 					"name": "OfficeUiFormatSection",
 					"tagName": "office-ui-format-section",
 					"customElement": true,
-					"description": "`<office-ui-format-section label open mixed>`: one collapsible section of a Format pane (Fill, Outline, Size and position, ...). A native disclosure (`<details>`/`<summary>`) in the shadow root, so Enter and Space toggle it and assistive technology announces it as expanded or collapsed; the slotted body stays mounted while closed. `open` is owned by the host: a click on the heading flips it and emits `office-section-toggle` with `{ open }` (cancelable; a cancelled event leaves the section as it was). `mixed` shows a small badge (`mixed-label`, default \"Mixed\") for a multi-selection whose values differ. `focus()` focuses the heading. Parts: `heading`, `label`, `badge` and `body`.",
+					"description": "`<office-ui-format-section label open mixed>`: one collapsible section of a Format pane (Fill, Outline, Size and position, ...). A native disclosure (`<details>`/`<summary>`) in the shadow root, so Enter and Space toggle it and assistive technology announces it as expanded or collapsed; the slotted body stays mounted while closed. `open` is owned by the host: a click on the heading flips it and emits `office-section-toggle` with `{ open }` (cancelable; a cancelled event leaves the section as it was). `mixed` shows a small badge (`mixed-label`, default \"Mixed\") for a multi-selection whose values differ. `mixedFields` lists the fields that differ above the body, described by `mixedHint`; one with an `action` gets a button that emits `office-mixed-apply` with `{ id }`. `focus()` focuses the heading. Parts: `heading`, `label`, `badge`, `mixed-fields` and `body`.",
 					"attributes": [
 						{
 							"name": "label"
 						},
 						{
 							"name": "mixed"
+						},
+						{
+							"name": "mixed-hint"
 						},
 						{
 							"name": "mixed-label"
@@ -2530,6 +2541,18 @@
 						},
 						{
 							"kind": "field",
+							"name": "mixedFields"
+						},
+						{
+							"kind": "field",
+							"name": "mixedHint",
+							"type": {
+								"text": "string"
+							},
+							"attribute": "mixed-hint"
+						},
+						{
+							"kind": "field",
 							"name": "mixedLabel",
 							"type": {
 								"text": "string"
@@ -2545,6 +2568,9 @@
 						}
 					],
 					"events": [
+						{
+							"name": "office-mixed-apply"
+						},
 						{
 							"name": "office-section-toggle"
 						}
@@ -3628,7 +3654,8 @@
 							"kind": "field",
 							"name": "page"
 						}
-					]
+					],
+					"events": []
 				}
 			],
 			"exports": [
@@ -4095,6 +4122,10 @@
 						},
 						{
 							"kind": "field",
+							"name": "message"
+						},
+						{
+							"kind": "field",
 							"name": "noNewGroups",
 							"type": {
 								"text": "boolean"
@@ -4107,6 +4138,10 @@
 							"type": {
 								"text": "string"
 							}
+						},
+						{
+							"kind": "field",
+							"name": "renaming"
 						},
 						{
 							"kind": "field",
