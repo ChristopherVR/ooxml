@@ -249,6 +249,13 @@ export const MCP_TOOL_ENTRIES: Record<string, McpToolEntry> = {
 		'slides',
 		'Replace geometry',
 	),
+	set_shape_adjustments: entry(
+		'Set adjust handles of a shape by guide name, keeping its geometry.',
+		mcpSchemas.SetShapeAdjustmentsSchema,
+		mcp.setShapeAdjustments,
+		'slides',
+		'Adjust shape',
+	),
 	set_element_lock: entry(
 		'Lock or unlock an element (move, resize, rotate, select, or text edit).',
 		mcpSchemas.SetElementLockSchema,
@@ -292,6 +299,13 @@ export const MCP_TOOL_ENTRIES: Record<string, McpToolEntry> = {
 		mcp.manageTableStructure,
 		'slides',
 		'Change table structure',
+	),
+	format_table_cells: entry(
+		'Set borders and margins of table cells, in points.',
+		mcpSchemas.FormatTableCellsSchema,
+		mcp.formatTableCells,
+		'slides',
+		'Format table cells',
 	),
 	create_chart: entry(
 		'Create a new chart element on a slide.',

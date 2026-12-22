@@ -44,11 +44,13 @@ const sharedEntries: NonNullable<Options['esbuildPlugins']>[number] = {
 // (`@christophervr/ole2`) inlined, which a plain tsc build cannot produce.
 const shared: Options = {
 	entry: {
+		'pptx/automation/schemas/cell-format-schemas': 'pptx/automation/schemas/cell-format-schemas.ts',
 		'pptx/automation/schemas/chart-formatting-schemas':
 			'pptx/automation/schemas/chart-formatting-schemas.ts',
 		'pptx/automation/schemas/chart-schemas': 'pptx/automation/schemas/chart-schemas.ts',
 		'pptx/automation/schemas/chart-user-shape-schemas':
 			'pptx/automation/schemas/chart-user-shape-schemas.ts',
+		'pptx/automation/schemas/custom-xml-schemas': 'pptx/automation/schemas/custom-xml-schemas.ts',
 		'pptx/automation/schemas/element-schemas': 'pptx/automation/schemas/element-schemas.ts',
 		'pptx/automation/schemas/export-schemas': 'pptx/automation/schemas/export-schemas.ts',
 		'pptx/automation/schemas/geometry-schemas': 'pptx/automation/schemas/geometry-schemas.ts',

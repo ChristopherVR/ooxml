@@ -1,4 +1,5 @@
 import { findLayoutByName, findLayoutByType } from '../../index';
+import type { PptxData, PptxSlide } from '../../index';
 
 import type { ToolContext, ToolResult } from '../types';
 import { generateElementId, validateSlideIndex } from './helpers';
@@ -63,36 +64,17 @@ export interface ApplyLayoutResult {
 	layoutName: string;
 }
 
-export function applyLayout(
-	ctx: ToolContext,
-	params: ApplyLayoutParams,
-): ToolResult<ApplyLayoutResult> {
-	const err = validateSlideIndex(params.slideIndex, ctx.pptxData.slides.length);
-	if (err) {
-		throw new Error(err);
-	}
-
-	let layout;
-	if (params.layoutName) {
-		layout = findLayoutByName(ctx.pptxData, params.layoutName);
-	} else if (params.layoutType) {
-		layout = findLayoutByType(ctx.pptxData, params.layoutType);
-	} else {
-		throw new Error('Either layoutName or layoutType must be provided.');
-	}
-
-	if (!layout) {
-		throw new Error(
-			`Layout not found: ${params.layoutName ?? params.layoutType}. Use get_layouts to see available layouts.`,
-		);
-	}
-
-	const slide = at(ctx.pptxData.slides, params.slideIndex);
+/** Points a slide at a layout and adds an empty placeholder for each one it has no counterpart of. */
+export function applyLayoutToSlide(
+	data: PptxData,
+	slide: PptxSlide,
+	layout: { name?: string | undefined; path?: string | undefined },
+): void {
 	slide.layoutName = layout.name;
 	if (layout.path) {
 		slide.layoutPath = layout.path;
 	}
-	const master = ctx.pptxData.slideMasters?.find((candidate) =>
+	const master = data.slideMasters?.find((candidate) =>
 		candidate.layouts?.some((definition) => definition.path === layout.path),
 	);
 	const definition = master?.layouts?.find((candidate) => candidate.path === layout.path);
@@ -128,8 +110,8 @@ export function applyLayout(
 			placeholderType: frame.type,
 			x: frame.x ?? inherited?.x ?? 0,
 			y: frame.y ?? inherited?.y ?? 0,
-			width: frame.width ?? inherited?.width ?? ctx.pptxData.width,
-			height: frame.height ?? inherited?.height ?? ctx.pptxData.height,
+			width: frame.width ?? inherited?.width ?? data.width,
+			height: frame.height ?? inherited?.height ?? data.height,
 			text: '',
 			textSegments: [{ text: '', style: {} }],
 			rawXml: {
@@ -142,6 +124,33 @@ export function applyLayout(
 			},
 		});
 	}
+}
+
+export function applyLayout(
+	ctx: ToolContext,
+	params: ApplyLayoutParams,
+): ToolResult<ApplyLayoutResult> {
+	const err = validateSlideIndex(params.slideIndex, ctx.pptxData.slides.length);
+	if (err) {
+		throw new Error(err);
+	}
+
+	let layout;
+	if (params.layoutName) {
+		layout = findLayoutByName(ctx.pptxData, params.layoutName);
+	} else if (params.layoutType) {
+		layout = findLayoutByType(ctx.pptxData, params.layoutType);
+	} else {
+		throw new Error('Either layoutName or layoutType must be provided.');
+	}
+
+	if (!layout) {
+		throw new Error(
+			`Layout not found: ${params.layoutName ?? params.layoutType}. Use get_layouts to see available layouts.`,
+		);
+	}
+
+	applyLayoutToSlide(ctx.pptxData, at(ctx.pptxData.slides, params.slideIndex), layout);
 
 	return {
 		pptxData: ctx.pptxData,

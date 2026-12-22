@@ -1910,6 +1910,323 @@
 		}
 	},
 	{
+		"name": "format_table_cells",
+		"kind": "edit",
+		"version": 1,
+		"extensions": [
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"slideIndex": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 9007199254740991,
+					"description": "Zero-based slide index"
+				},
+				"elementId": {
+					"type": "string",
+					"description": "Table element ID"
+				},
+				"cells": {
+					"description": "Zero-based cells to format; every cell when left out",
+					"minItems": 1,
+					"maxItems": 10000,
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"row": {
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 9007199254740991
+							},
+							"col": {
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 9007199254740991
+							}
+						},
+						"required": [
+							"row",
+							"col"
+						],
+						"additionalProperties": false
+					}
+				},
+				"borders": {
+					"description": "Lines to set on each cell; a line left out is kept",
+					"type": "object",
+					"properties": {
+						"top": {
+							"type": "object",
+							"properties": {
+								"color": {
+									"description": "Line colour, #RRGGBB",
+									"type": "string",
+									"pattern": "^#[0-9A-Fa-f]{6}$"
+								},
+								"weight": {
+									"description": "Line weight in points",
+									"type": "number",
+									"minimum": 0,
+									"maximum": 1584
+								},
+								"none": {
+									"description": "True removes the line",
+									"type": "boolean"
+								},
+								"dash": {
+									"description": "Preset dash style",
+									"type": "string",
+									"enum": [
+										"solid",
+										"dot",
+										"dash",
+										"lgDash",
+										"dashDot",
+										"lgDashDot",
+										"lgDashDotDot",
+										"sysDot",
+										"sysDash",
+										"sysDashDot",
+										"sysDashDotDot"
+									]
+								}
+							},
+							"additionalProperties": false
+						},
+						"bottom": {
+							"type": "object",
+							"properties": {
+								"color": {
+									"description": "Line colour, #RRGGBB",
+									"type": "string",
+									"pattern": "^#[0-9A-Fa-f]{6}$"
+								},
+								"weight": {
+									"description": "Line weight in points",
+									"type": "number",
+									"minimum": 0,
+									"maximum": 1584
+								},
+								"none": {
+									"description": "True removes the line",
+									"type": "boolean"
+								},
+								"dash": {
+									"description": "Preset dash style",
+									"type": "string",
+									"enum": [
+										"solid",
+										"dot",
+										"dash",
+										"lgDash",
+										"dashDot",
+										"lgDashDot",
+										"lgDashDotDot",
+										"sysDot",
+										"sysDash",
+										"sysDashDot",
+										"sysDashDotDot"
+									]
+								}
+							},
+							"additionalProperties": false
+						},
+						"left": {
+							"type": "object",
+							"properties": {
+								"color": {
+									"description": "Line colour, #RRGGBB",
+									"type": "string",
+									"pattern": "^#[0-9A-Fa-f]{6}$"
+								},
+								"weight": {
+									"description": "Line weight in points",
+									"type": "number",
+									"minimum": 0,
+									"maximum": 1584
+								},
+								"none": {
+									"description": "True removes the line",
+									"type": "boolean"
+								},
+								"dash": {
+									"description": "Preset dash style",
+									"type": "string",
+									"enum": [
+										"solid",
+										"dot",
+										"dash",
+										"lgDash",
+										"dashDot",
+										"lgDashDot",
+										"lgDashDotDot",
+										"sysDot",
+										"sysDash",
+										"sysDashDot",
+										"sysDashDotDot"
+									]
+								}
+							},
+							"additionalProperties": false
+						},
+						"right": {
+							"type": "object",
+							"properties": {
+								"color": {
+									"description": "Line colour, #RRGGBB",
+									"type": "string",
+									"pattern": "^#[0-9A-Fa-f]{6}$"
+								},
+								"weight": {
+									"description": "Line weight in points",
+									"type": "number",
+									"minimum": 0,
+									"maximum": 1584
+								},
+								"none": {
+									"description": "True removes the line",
+									"type": "boolean"
+								},
+								"dash": {
+									"description": "Preset dash style",
+									"type": "string",
+									"enum": [
+										"solid",
+										"dot",
+										"dash",
+										"lgDash",
+										"dashDot",
+										"lgDashDot",
+										"lgDashDotDot",
+										"sysDot",
+										"sysDash",
+										"sysDashDot",
+										"sysDashDotDot"
+									]
+								}
+							},
+							"additionalProperties": false
+						},
+						"diagonalDown": {
+							"type": "object",
+							"properties": {
+								"color": {
+									"description": "Line colour, #RRGGBB",
+									"type": "string",
+									"pattern": "^#[0-9A-Fa-f]{6}$"
+								},
+								"weight": {
+									"description": "Line weight in points",
+									"type": "number",
+									"minimum": 0,
+									"maximum": 1584
+								},
+								"none": {
+									"description": "True removes the line",
+									"type": "boolean"
+								}
+							},
+							"additionalProperties": false
+						},
+						"diagonalUp": {
+							"type": "object",
+							"properties": {
+								"color": {
+									"description": "Line colour, #RRGGBB",
+									"type": "string",
+									"pattern": "^#[0-9A-Fa-f]{6}$"
+								},
+								"weight": {
+									"description": "Line weight in points",
+									"type": "number",
+									"minimum": 0,
+									"maximum": 1584
+								},
+								"none": {
+									"description": "True removes the line",
+									"type": "boolean"
+								}
+							},
+							"additionalProperties": false
+						}
+					},
+					"additionalProperties": false
+				},
+				"margins": {
+					"description": "Cell margins in points; null returns one to the default",
+					"type": "object",
+					"properties": {
+						"top": {
+							"anyOf": [
+								{
+									"type": "number",
+									"minimum": 0,
+									"maximum": 4000
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"bottom": {
+							"anyOf": [
+								{
+									"type": "number",
+									"minimum": 0,
+									"maximum": 4000
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"left": {
+							"anyOf": [
+								{
+									"type": "number",
+									"minimum": 0,
+									"maximum": 4000
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"right": {
+							"anyOf": [
+								{
+									"type": "number",
+									"minimum": 0,
+									"maximum": 4000
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"additionalProperties": false
+				}
+			},
+			"required": [
+				"slideIndex",
+				"elementId"
+			],
+			"additionalProperties": false
+		}
+	},
+	{
 		"name": "get_layouts",
 		"kind": "read",
 		"version": 1,
@@ -2087,6 +2404,45 @@
 			"required": [
 				"json"
 			],
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "list_custom_xml_parts",
+		"kind": "read",
+		"version": 1,
+		"extensions": [
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"slideIndex": {
+					"description": "Zero-based slide whose own parts are meant; the presentation when left out",
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 9007199254740991
+				},
+				"namespace": {
+					"description": "Root namespace of the part",
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 2048
+				},
+				"storeId": {
+					"description": "Store id of the part",
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 64
+				}
+			},
 			"additionalProperties": false
 		}
 	},
@@ -2814,6 +3170,45 @@
 		}
 	},
 	{
+		"name": "remove_custom_xml_part",
+		"kind": "edit",
+		"version": 1,
+		"extensions": [
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"slideIndex": {
+					"description": "Zero-based slide whose own parts are meant; the presentation when left out",
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 9007199254740991
+				},
+				"namespace": {
+					"description": "Root namespace of the part",
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 2048
+				},
+				"storeId": {
+					"description": "Store id of the part",
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 64
+				}
+			},
+			"additionalProperties": false
+		}
+	},
+	{
 		"name": "rename_element",
 		"kind": "edit",
 		"version": 1,
@@ -3193,6 +3588,42 @@
 		}
 	},
 	{
+		"name": "set_custom_xml_part",
+		"kind": "edit",
+		"version": 1,
+		"extensions": [
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"slideIndex": {
+					"description": "Zero-based slide whose own parts are meant; the presentation when left out",
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 9007199254740991
+				},
+				"xml": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 1000000,
+					"description": "The part, as well-formed UTF-8 XML"
+				}
+			},
+			"required": [
+				"xml"
+			],
+			"additionalProperties": false
+		}
+	},
+	{
 		"name": "set_element_animation",
 		"kind": "edit",
 		"version": 1,
@@ -3296,6 +3727,54 @@
 				"slideIndex",
 				"elementId",
 				"locked"
+			],
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "set_shape_adjustments",
+		"kind": "edit",
+		"version": 1,
+		"extensions": [
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"slideIndex": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 9007199254740991,
+					"description": "Zero-based slide index"
+				},
+				"elementId": {
+					"type": "string",
+					"description": "Shape or connector element ID"
+				},
+				"adjustments": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string"
+					},
+					"additionalProperties": {
+						"type": "number",
+						"minimum": -2147483648,
+						"maximum": 2147483647
+					},
+					"description": "Raw guide values by name, e.g. { \"adj\": 16667 }: lengths in 1/100000 of the shape, angles in 1/60000 degree"
+				}
+			},
+			"required": [
+				"slideIndex",
+				"elementId",
+				"adjustments"
 			],
 			"additionalProperties": false
 		}

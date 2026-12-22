@@ -60,6 +60,8 @@ export type {
 
 export { updateTableCells, manageTableStructure } from './table-tools';
 export type { UpdateTableCellsParams, ManageTableStructureParams } from './table-tools';
+export { formatTableCells } from './table-cell-format';
+export type { FormatTableCellsParams, CellBorderInput } from './table-cell-format';
 
 export {
 	setTableStyleSection,
@@ -208,6 +210,8 @@ export type {
 
 export { replaceGeometry } from './geometry-tools';
 export type { ReplaceGeometryParams } from './geometry-tools';
+export { setShapeAdjustments } from './adjustment-tools';
+export type { SetShapeAdjustmentsParams, ShapeAdjustment } from './adjustment-tools';
 
 export { setElementLockT } from './lock-tools';
 export type { SetElementLockParams } from './lock-tools';

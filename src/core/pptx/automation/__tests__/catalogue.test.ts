@@ -19,7 +19,7 @@ const tool = (name: string) => {
 describe('pptx tool catalogue', () => {
 	it('keeps the established names, unique across every format', () => {
 		const names = pptxTools.map((t) => t.name);
-		expect(names).toHaveLength(74);
+		expect(names).toHaveLength(79);
 		const everything = [
 			...names,
 			...Object.values(automationTools).flatMap((l) => l.map((t) => t.name)),
@@ -30,7 +30,9 @@ describe('pptx tool catalogue', () => {
 			expect(t.input).not.toHaveProperty('filePath');
 			expect(t.fileInput).toHaveProperty('filePath');
 			const editable = ['.pptx', '.pptm', '.ppsx', '.ppsm', '.potx', '.potm', '.ppam'];
-			expect(t.extensions).toEqual(t.kind === 'read' ? [...editable, '.ppt'] : editable);
+			// Custom XML is read from the package, which a `.ppt` is not.
+			const readsPpt = t.kind === 'read' && t.name !== 'list_custom_xml_parts';
+			expect(t.extensions).toEqual(readsPpt ? [...editable, '.ppt'] : editable);
 			if (t.kind === 'read') expect(t.description.endsWith(UNTRUSTED_NOTE)).toBe(true);
 		}
 		expect(tool('find_text').kind).toBe('read');

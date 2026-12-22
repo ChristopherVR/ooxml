@@ -3,6 +3,7 @@ import * as contentTools from '../tools/content-tools';
 import * as elementTools from '../tools/element-tools';
 import * as slideTools from '../tools/slide-tools';
 import * as styleTools from '../tools/style-tools';
+import * as tableCellFormat from '../tools/table-cell-format';
 import * as tableStyleTools from '../tools/table-style-tools';
 import * as tableTools from '../tools/table-tools';
 import type { AutomationTool } from '../../../automation/tools/types';
@@ -149,6 +150,13 @@ export const slidesTools: readonly AutomationTool[] = [
 		'Insert or delete table rows and columns',
 		schemas.ManageTableStructureSchema,
 		(ctx, params) => tableTools.manageTableStructure(ctx, params),
+	),
+	deckTool(
+		'edit',
+		'format_table_cells',
+		'Set borders (colour, weight in points, dash, diagonals) and margins (points) of table cells. A line shared with a neighbouring cell is set on both.',
+		schemas.FormatTableCellsSchema,
+		(ctx, params) => tableCellFormat.formatTableCells(ctx, params),
 	),
 	deckTool(
 		'edit',

@@ -24,9 +24,11 @@ ask for one). They are grouped as:
 - Edit elements: update_element, update_element_style, move/resize via
   update_element, add_element, delete_elements, arrange_elements, clone_element,
   group_elements/ungroup_elements, batch_update_elements, set_element_animation,
-  set_element_lock, replace_geometry, manage_hyperlinks.
+  set_element_lock, replace_geometry, set_shape_adjustments,
+  manage_hyperlinks.
 - Text, tables, charts, SmartArt: replace_text, manage_comments,
-  update_table_cells, manage_table_structure, merge_tables, create_chart,
+  update_table_cells, manage_table_structure, format_table_cells,
+  merge_tables, create_chart,
   update_chart, add_chart_series, remove_chart_series, update_chart_series_data,
   manage_smart_art, apply_template.
 - Slides: add_slide, duplicate_slide, delete_slides, reorder_slides,

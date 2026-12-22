@@ -19,3 +19,5 @@ export * from './validation-schemas';
 export * from './presentation-schemas';
 export * from './layout-schemas';
 export * from './ole-schemas';
+export * from './cell-format-schemas';
+export * from './custom-xml-schemas';

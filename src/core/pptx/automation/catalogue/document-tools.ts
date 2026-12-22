@@ -1,6 +1,7 @@
 import * as schemas from '../schemas/index';
 import * as customShowTools from '../tools/custom-show-tools';
 import * as exportTools from '../tools/export-tools';
+import * as adjustmentTools from '../tools/adjustment-tools';
 import * as geometryTools from '../tools/geometry-tools';
 import * as hyperlinkTools from '../tools/hyperlink-tools';
 import * as jsonTools from '../tools/json-tools';
@@ -93,6 +94,17 @@ export const documentTools: readonly AutomationTool[] = [
 			geometryTools.replaceGeometry(ctx, {
 				...params,
 				adjustments: params.adjustments as Record<string, number> | undefined,
+			}),
+	),
+	deckTool(
+		'edit',
+		'set_shape_adjustments',
+		'Set adjust handles (raw guide values by name) of a shape or connector and keep its geometry and the other handles',
+		schemas.SetShapeAdjustmentsSchema,
+		(ctx, params) =>
+			adjustmentTools.setShapeAdjustments(ctx, {
+				...params,
+				adjustments: params.adjustments as Record<string, number>,
 			}),
 	),
 	deckTool(

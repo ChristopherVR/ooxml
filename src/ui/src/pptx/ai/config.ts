@@ -55,6 +55,7 @@ export type PptxAiToolName =
 	| 'batch_update_elements'
 	| 'update_element_style'
 	| 'replace_geometry'
+	| 'set_shape_adjustments'
 	| 'set_element_lock'
 	| 'manage_hyperlinks'
 	// ── MCP text / tables / charts / smartart ──
@@ -62,6 +63,7 @@ export type PptxAiToolName =
 	| 'manage_comments'
 	| 'update_table_cells'
 	| 'manage_table_structure'
+	| 'format_table_cells'
 	| 'create_chart'
 	| 'update_chart'
 	| 'add_chart_series'

@@ -60,6 +60,10 @@ export type {
 
 export { updateTableCells, manageTableStructure } from './table-tools';
 export type { UpdateTableCellsParams, ManageTableStructureParams } from './table-tools';
+export { formatTableCells } from './table-cell-format';
+export type { FormatTableCellsParams } from './table-cell-format';
+export { setShapeAdjustments } from './adjustment-tools';
+export type { SetShapeAdjustmentsParams } from './adjustment-tools';
 
 export {
 	setTableStyleSection,

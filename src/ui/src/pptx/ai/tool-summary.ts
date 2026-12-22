@@ -264,6 +264,11 @@ const TOOL_PHRASES: Record<string, ToolPhrase> = {
 		present: (i) => `Reshaping an element${onSlide(i)}`,
 		past: (i) => `Reshaped an element${onSlide(i)}`,
 	},
+	set_shape_adjustments: {
+		icon: 'shape',
+		present: (i) => `Adjusting a shape${onSlide(i)}`,
+		past: (i) => `Adjusted a shape${onSlide(i)}`,
+	},
 	set_element_lock: {
 		icon: 'shape',
 		present: (i) => `Locking an element${onSlide(i)}`,
@@ -300,6 +305,11 @@ const TOOL_PHRASES: Record<string, ToolPhrase> = {
 		icon: 'table',
 		present: (i) => `Changing a table${onSlide(i)}`,
 		past: (i) => `Changed a table${onSlide(i)}`,
+	},
+	format_table_cells: {
+		icon: 'table',
+		present: (i) => `Formatting table cells${onSlide(i)}`,
+		past: (i) => `Formatted table cells${onSlide(i)}`,
 	},
 	merge_tables: {
 		icon: 'table',
