@@ -103,7 +103,8 @@ export interface FormControlObject {
 	/** Local button assignment. Null means an external or conflicting assignment.
 	 * Original syntax stays in the drawing, worksheet and VML fragments. */
 	assignedMacro?: string | null;
-	/** The saved text of an assignment that is no local procedure, when only the VML shape has it. */
+	/** The saved text of an assignment that is no local procedure. Absent when the drawing, the
+	 * worksheet and the VML shape disagree: such a button is left alone. */
 	savedMacro?: string;
 	/** An explicit button edit updates the worksheet, DrawingML and VML together. */
 	assignmentEdited?: true;

@@ -4,6 +4,9 @@ import type { FormControlType } from '../model-shapes';
 import { isWorkbookTooLargeError, parseReadOnlyDataXml } from './limits';
 import { NoteBoxes } from './note-box';
 
+/** Longest text kept of an assignment that is no local procedure. */
+export const MAX_SAVED_MACRO = 1024;
+
 /** A local procedure or Module.Procedure. The [0] qualifier denotes this book.
  * Keep expressions, external links and conflicting representations inert. */
 export function buttonAssignment(raw: string): string | null {
@@ -162,7 +165,7 @@ export function legacyFormControls(vml: string, maxElements?: number) {
 				control.assignment = combineAssignment(control.assignment, formula.textContent ?? '');
 			const saved = formulas[0]?.textContent?.trim();
 			if (formulas.length === 1 && control.assignment === null && saved)
-				control.savedMacro = saved.slice(0, 1024);
+				control.savedMacro = saved.slice(0, MAX_SAVED_MACRO);
 			controls.set(id, control);
 		}
 	} catch (error) {

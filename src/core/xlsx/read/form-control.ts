@@ -13,9 +13,19 @@ import {
 	combineAssignment,
 	formControlType,
 	legacyFormControls,
+	MAX_SAVED_MACRO,
 } from './form-button';
 import { att, boolAttr, selfContainedXml, xFirst } from './xml-util';
 import { ACTIVEX_CONTENT, readActiveX } from './active-x';
+
+function frameMacro(raw: string | undefined): Partial<FormControlObject> {
+	if (!raw) return {};
+	const assignedMacro = buttonAssignment(raw);
+	const saved = assignedMacro === null && savedText(raw);
+	return { assignedMacro, ...(saved ? { savedMacro: saved } : {}) };
+}
+
+const savedText = (raw: string): string => raw.trim().slice(0, MAX_SAVED_MACRO);
 
 /** Reads a drawing-level `mc:AlternateContent` anchor that holds a form control shape. */
 export function readFormControlFrame(
@@ -40,7 +50,7 @@ export function readFormControlFrame(
 	const assigned = att(shape, 'macro');
 	return {
 		kind: 'formControl',
-		...(assigned ? { assignedMacro: buttonAssignment(assigned) } : {}),
+		...frameMacro(assigned),
 		anchor: anchorOf(anchorEl),
 		shapeId,
 		controlType: 'other',
@@ -187,7 +197,13 @@ export function attachFormControls(
 	const previews = new Map<number, string>();
 	const keepOffPaper = new Set<number>();
 	const assignments = new Map<number, string | null>();
-	const saved = new Map<number, string>();
+	// The one text every saved copy of an assignment has; null when a copy differs or is local.
+	const saved = new Map<number, string | null>();
+	const note = (id: number, assignment: string | null | undefined, raw: string | undefined) => {
+		if (assignment === undefined) return;
+		const text = (assignment === null && raw) || null;
+		saved.set(id, !saved.has(id) || saved.get(id) === text ? text : null);
+	};
 	const names = new Map<number, string>();
 	for (const control of Array.from(root.getElementsByTagNameNS(NS.x, 'control'))) {
 		const shapeId = Number(att(control, 'shapeId'));
@@ -200,7 +216,7 @@ export function attachFormControls(
 		const macro = att(props, 'macro');
 		if (macro) {
 			assignments.set(shapeId, combineAssignment(assignments.get(shapeId), macro));
-			saved.set(shapeId, macro.trim());
+			note(shapeId, buttonAssignment(macro), savedText(macro));
 		}
 		// An ActiveX control's picture: what Excel shows while the control is not running.
 		const previewRel = rels.get(relAttr(props, 'id') ?? '');
@@ -246,15 +262,12 @@ export function attachFormControls(
 		const { id, assignment } = button;
 		if (assignment !== undefined)
 			assignments.set(id, combineAssignment(assignments.get(id), assignment));
+		note(id, assignment, button.savedMacro);
 		if (byId.has(id) || parts.has(id)) continue;
 		const anchor = parseVmlAnchor(button.anchor);
 		if (!anchor) continue;
 		const assignedMacro = assignments.get(id);
-		// The worksheet's copy, when there is one, must agree before the text is shown.
-		const savedMacro =
-			assignedMacro === null && (saved.get(id) ?? button.savedMacro) === button.savedMacro
-				? button.savedMacro
-				: undefined;
+		const savedMacro = assignedMacro === null && saved.get(id);
 		sheet.drawings.push({
 			kind: 'formControl',
 			...button.state,
@@ -290,9 +303,17 @@ export function attachFormControls(
 		const shape = vml ? vmlShape(vml, control.shapeId) : undefined;
 		if (control.controlType === 'button' && !control.activeX) {
 			const assignment = assignments.get(control.shapeId);
+			const frameAssignment = control.assignedMacro;
 			if (assignment !== undefined)
 				control.assignedMacro = combineAssignment(control.assignedMacro, assignment);
-		} else delete control.assignedMacro;
+			note(control.shapeId, frameAssignment, control.savedMacro);
+			const text = control.assignedMacro === null && saved.get(control.shapeId);
+			if (text) control.savedMacro = text;
+			else delete control.savedMacro;
+		} else {
+			delete control.assignedMacro;
+			delete control.savedMacro;
+		}
 		const box = shape && vmlTextBox(shape);
 		const caption = box && captionInBox(box);
 		if (caption) control.caption = caption;

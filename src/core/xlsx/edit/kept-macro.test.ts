@@ -8,7 +8,9 @@ import {
 	saveXlsx,
 	type FormControlObject,
 } from '../index';
+import { NS, first, parseXml } from '../../xml/index';
 import { legacyFormControls } from '../read/form-button';
+import { attachFormControls, readFormControlFrame } from '../read/form-control';
 import { movedControlsVml } from '../write/form-control-anchor';
 import { groupKeptMacros } from './group-macros';
 import { canReplaceMacro, keptMacro, keptMacroOf } from './kept-macro';
@@ -72,13 +74,62 @@ it('reads a form button only when its assignment is not local', () => {
 			'<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"><mc:Choice Requires="a14"><xdr:twoCellAnchor><xdr:sp macro="[1]!Run"/></xdr:twoCellAnchor></mc:Choice></mc:AlternateContent>',
 		...over,
 	});
-	expect(keptMacro(button({ assignedMacro: null }))).toEqual({
+	expect(keptMacro(button({ assignedMacro: null, savedMacro: '[1]!Run' }))).toEqual({
 		name: 'Run',
 		kind: 'workbook',
 		link: 1,
 	});
 	expect(keptMacro(button({ assignedMacro: 'Run' }))).toBeUndefined();
-	expect(keptMacro(button({ assignedMacro: null, sourceXml: '' }))).toBeUndefined();
+	// Without the shared text the saved copies disagree.
+	expect(keptMacro(button({ assignedMacro: null }))).toBeUndefined();
+	expect(canReplaceMacro(button({ assignedMacro: null }))).toBe(false);
+});
+
+it.each([
+	['[1]!A', '[1]!A', '[1]!A', '[1]!A'],
+	['[1]!A', '[0]!Local', '[1]!A', undefined],
+	['[1]!A', '[1]!A', '[0]!Local', undefined],
+	['[1]!A', '[1]!B', '[1]!A', undefined],
+	['[0]!Local', '[1]!A', '[1]!A', undefined],
+])('compares the shape, worksheet and VML copies %s %s %s', (shape, props, vml, expected) => {
+	const alternate = parseXml(
+		'<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main"><mc:Choice Requires="a14"><xdr:twoCellAnchor>' +
+			`<xdr:sp macro="${shape}"><xdr:nvSpPr><xdr:cNvPr id="1025" name="Button"><a:extLst><a:ext uri="x"><a14:compatExt spid="_x0000_s1025"/></a:ext></a:extLst></xdr:cNvPr></xdr:nvSpPr></xdr:sp>` +
+			'</xdr:twoCellAnchor></mc:Choice></mc:AlternateContent>',
+		{ label: 'frame' },
+	).documentElement;
+	const control = readFormControlFrame(alternate, () =>
+		pictureAnchorAt({ row: 1, col: 1 }, 80, 20),
+	)!;
+	const sheet = createWorkbook().sheets[0]!;
+	sheet.drawings.push(control);
+	const root = parseXml(
+		'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+			`<legacyDrawing r:id="rId1"/><controls><control shapeId="1025" r:id="rId2"><controlPr macro="${props}"/></control></controls></worksheet>`,
+		{ label: 'sheet' },
+	).documentElement;
+	const texts: Record<string, string> = {
+		'vml.vml':
+			'<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:x="urn:schemas-microsoft-com:office:excel"><v:shape id="_x0000_s1025"><x:ClientData ObjectType="Button"><x:Anchor>1, 0, 1, 0, 2, 0, 2, 0</x:Anchor>' +
+			`<x:FmlaMacro>${vml}</x:FmlaMacro></x:ClientData></v:shape></xml>`,
+		'props.xml':
+			'<formControlPr xmlns="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" objectType="Button"/>',
+	};
+	const source = {
+		rels: () =>
+			new Map([
+				['rId1', { type: 'vml', target: 'vml.vml' }],
+				['rId2', { type: 'props', target: 'props.xml' }],
+			]),
+		target: (_part: string, rel: { target: string }) => rel.target,
+		text: (part: string) => texts[part],
+		contentType: () => undefined,
+	} as unknown as Parameters<typeof attachFormControls>[0];
+	attachFormControls(source, 'sheet.xml', root, sheet, first(root, 'legacyDrawing', NS.x));
+	expect(control.controlType).toBe('button');
+	expect(control.assignedMacro).toBeNull();
+	expect(control.savedMacro).toBe(expected);
+	expect(canReplaceMacro(control)).toBe(expected !== undefined);
 });
 
 it('describes the members of a group, which stay as they are', () => {

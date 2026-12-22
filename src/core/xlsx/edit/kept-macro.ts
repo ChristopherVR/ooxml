@@ -1,4 +1,4 @@
-import { parseXml, type XmlElement } from '../../xml/index';
+import { parseXml } from '../../xml/index';
 import type { DrawingObject } from '../model';
 import { buttonAssignment } from '../read/form-button';
 import { drawingMacroFrames, foreignAssignment } from './drawing-macros';
@@ -36,10 +36,11 @@ const known = new WeakMap<DrawingObject, { xml: string; macro: KeptMacro | undef
 /** The assignment of a button, picture, shape, connector or chart that is no local procedure. */
 export function keptMacro(drawing: DrawingObject): KeptMacro | undefined {
 	if (drawing.kind === 'formControl') {
-		// Null also stands for two saved forms that disagree; only a readable one is described.
+		// Null also stands for saved copies that disagree; only text they share is described.
 		if (drawing.activeX || drawing.assignedMacro !== null) return undefined;
-		if (drawing.savedMacro) return keptMacroOf(drawing.savedMacro);
-	} else if (drawing.kind !== 'image' && drawing.kind !== 'chart' && drawing.kind !== 'unsupported')
+		return drawing.savedMacro ? keptMacroOf(drawing.savedMacro) : undefined;
+	}
+	if (drawing.kind !== 'image' && drawing.kind !== 'chart' && drawing.kind !== 'unsupported')
 		return undefined;
 	const xml =
 		drawing.sourceXml ||
@@ -47,7 +48,7 @@ export function keptMacro(drawing: DrawingObject): KeptMacro | undefined {
 	if (!xml || !xml.includes('macro=')) return undefined;
 	const cached = known.get(drawing);
 	if (cached?.xml === xml) return cached.macro;
-	const macro = keptMacroOf(assignmentIn(xml, drawing.kind === 'formControl') ?? '');
+	const macro = keptMacroOf(assignmentIn(xml) ?? '');
 	known.set(drawing, { xml, macro });
 	return macro;
 }
@@ -59,14 +60,8 @@ export function canReplaceMacro(drawing: DrawingObject): boolean {
 		: !!foreignAssignment(drawing);
 }
 
-function assignmentIn(xml: string, control: boolean): string | undefined {
+function assignmentIn(xml: string): string | undefined {
 	const root = parseXml(xml, { label: 'Excel macro assignment' }).documentElement;
-	if (control) {
-		const frame: XmlElement | undefined = Array.from(root.getElementsByTagName('*')).find(
-			(node) => node.localName === 'sp',
-		);
-		return frame?.getAttribute('macro') ?? undefined;
-	}
 	const frames = drawingMacroFrames(root);
 	// The members of a group have assignments of their own.
 	return frames.length === 1 ? (frames[0]!.getAttribute('macro') ?? undefined) : undefined;
