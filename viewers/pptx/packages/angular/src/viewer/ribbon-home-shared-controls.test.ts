@@ -112,6 +112,8 @@ describe('shared Home adapters', () => {
 						}),
 						embeddedFonts: signal([]),
 						themeColorMap: signal({}),
+						notesMaster: () => undefined,
+						handoutMaster: () => undefined,
 						headerFooter: signal({}),
 						slideMasters: signal([]),
 					},
