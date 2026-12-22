@@ -127,24 +127,62 @@ interface SvgTextGeometry {
 	bodyStyle: TextStyle | undefined;
 	/** Normal autofit's line spacing reduction, subtracted from each proportional ratio. */
 	lineSpacingReduction?: number | undefined;
+	/** Columns the lines flow through, one after another. Default 1. */
+	columns?: number | undefined;
 }
 
-/** Positions the wrapped lines inside the DrawingML text body's vertical insets. */
-export function svgTextBaselines(lines: readonly SvgLine[], geometry: SvgTextGeometry): number[] {
-	const pitches = lineMetrics(lines, geometry);
-	const { bodyStyle, boxHeight } = geometry;
-	const textHeight = pitches.reduce((sum, { height }) => sum + height, 0);
-	const top = bodyStyle?.bodyInsetTop ?? 0;
-	const freeHeight = boxHeight - top - (bodyStyle?.bodyInsetBottom ?? 0) - textHeight;
-	let y = top;
-	if (bodyStyle?.vAlign === 'bottom') y += freeHeight;
-	if (bodyStyle?.vAlign === 'middle') y += freeHeight / 2;
-	return pitches.map(({ size, pitch, descent, height, spaceBefore }) => {
+/** The columns of a text body (`a:bodyPr/@numCol`), which the format caps at 16. */
+export function svgTextColumnCount(body: TextStyle | undefined): number {
+	const count = Math.round(Number(body?.columnCount ?? 1));
+	return Number.isFinite(count) ? Math.max(1, Math.min(16, count)) : 1;
+}
+
+/** Fills one column after another; what is too much for all of them stays in the last one. */
+function flowLines(metrics: ReturnType<typeof lineMetrics>, room: number, columns: number) {
+	let column = 0;
+	let y = 0;
+	let tallest = 0;
+	const places = metrics.map(({ height, spaceAfter, paragraphBefore }) => {
+		if (y > 0 && column < columns - 1 && y + height - spaceAfter > room + 0.01) {
+			column++;
+			// The space before a paragraph is not kept at the top of a further column.
+			y = -paragraphBefore;
+		}
+		y += height;
+		tallest = Math.max(tallest, y);
+		return column;
+	});
+	return { places, tallest };
+}
+
+/** The baseline and the column of each wrapped line inside the text body's vertical insets. */
+export function placeSvgTextLines(
+	lines: readonly SvgLine[],
+	geometry: SvgTextGeometry,
+): { baseline: number; column: number }[] {
+	const metrics = lineMetrics(lines, geometry);
+	const { bodyStyle, boxHeight, columns = 1 } = geometry;
+	const inset = bodyStyle?.bodyInsetTop ?? 0;
+	const room = boxHeight - inset - (bodyStyle?.bodyInsetBottom ?? 0);
+	const { places, tallest } = flowLines(metrics, room, columns);
+	let start = inset;
+	if (bodyStyle?.vAlign === 'bottom') start += room - tallest;
+	if (bodyStyle?.vAlign === 'middle') start += (room - tallest) / 2;
+	let y = start;
+	let current = 0;
+	return metrics.map(({ size, pitch, descent, height, spaceBefore, paragraphBefore }, index) => {
+		const column = places[index] ?? 0;
+		if (column !== current) y = start - paragraphBefore;
+		current = column;
 		const baseline = y + spaceBefore + powerPointBaseline(pitch, size, descent);
 		y += height;
-		return baseline;
+		return { baseline, column };
 	});
 }
+
+/** The baselines of the wrapped lines. */
+export const svgTextBaselines = (lines: readonly SvgLine[], geometry: SvgTextGeometry): number[] =>
+	placeSvgTextLines(lines, geometry).map(({ baseline }) => baseline);
 
 /** The height of the lines themselves, without the body's insets. */
 export const svgTextHeight = (lines: readonly SvgLine[], geometry: SvgTextGeometry): number =>
@@ -155,14 +193,15 @@ export function fitSvgText(
 	geometry: SvgTextGeometry,
 	layout: (scale: number) => SvgLine[],
 ): number {
-	const { boxHeight, bodyStyle, defaultFontSize } = geometry;
+	const { boxHeight, bodyStyle, defaultFontSize, columns = 1 } = geometry;
 	const room = boxHeight - (bodyStyle?.bodyInsetTop ?? 0) - (bodyStyle?.bodyInsetBottom ?? 0);
 	if (room <= 0) return 1;
 	const fits = (scale: number) =>
-		lineMetrics(layout(scale), {
-			...geometry,
-			defaultFontSize: defaultFontSize * scale,
-		}).reduce((height, line) => height + line.height, 0) <= room;
+		flowLines(
+			lineMetrics(layout(scale), { ...geometry, defaultFontSize: defaultFontSize * scale }),
+			room,
+			columns,
+		).tallest <= room;
 	if (fits(1)) return 1;
 	let minimum = 0.1;
 	let maximum = 1;
@@ -217,6 +256,8 @@ function lineMetrics(lines: readonly SvgLine[], geometry: SvgTextGeometry) {
 			size,
 			pitch,
 			spaceBefore,
+			paragraphBefore: spacing?.spaceBefore ?? 0,
+			spaceAfter: spacing?.spaceAfter ?? 0,
 			height: spaceBefore + pitch + under + (spacing?.spaceAfter ?? 0),
 			descent,
 		};

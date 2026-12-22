@@ -20,6 +20,8 @@ export interface SvgTextSegment extends TextSegment {
 	drawing?: SvgEquationDrawing;
 	/** How far a superscript (up, negative) or subscript is moved from the baseline. */
 	baselineShift?: number;
+	/** Takes its place in the line without being seen; another copy of the line shows it. */
+	invisible?: boolean;
 }
 
 /** The character a drawn equation occupies while its line is laid out. */

@@ -1,6 +1,7 @@
 import { blobUrlToDataUrl } from '../core/core/runtime/blob-url-to-data-url';
 import type { PptxElement } from '../core/types/elements';
 import type { PptxSlide } from '../core/types/presentation';
+import type { TextSegment } from '../core/types/text';
 
 /** Turns a picture address of the model into one a file can carry; `undefined` leaves it out. */
 export type PictureInliner = (url: string, quiet?: boolean) => Promise<string | undefined>;
@@ -55,6 +56,21 @@ export async function inlineSlidePictures(
 		const data = await inline(url, quiet);
 		return data === url ? owner : { ...owner, [key]: data };
 	};
+	const bullets = async <T extends { textSegments?: TextSegment[] | undefined }>(
+		owner: T,
+	): Promise<T> =>
+		owner.textSegments?.some(({ bulletInfo }) => bulletInfo?.imageDataUrl)
+			? {
+					...owner,
+					textSegments: await Promise.all(
+						owner.textSegments.map(async (segment) =>
+							segment.bulletInfo?.imageDataUrl
+								? { ...segment, bulletInfo: await field(segment.bulletInfo, 'imageDataUrl') }
+								: segment,
+						),
+					),
+				}
+			: owner;
 	const visit = async (source: PptxElement): Promise<PptxElement> => {
 		if (source.hidden) return source;
 		let element = source;
@@ -74,6 +90,7 @@ export async function inlineSlidePictures(
 			element = { ...element, imageData: element.svgData };
 		if ('shapeStyle' in element && element.shapeStyle?.fillImageUrl)
 			element = { ...element, shapeStyle: await field(element.shapeStyle, 'fillImageUrl') };
+		if (element.type === 'shape' || element.type === 'text') element = await bullets(element);
 		if (element.type === 'group')
 			return { ...element, children: await Promise.all(element.children.map(visit)) };
 		if (element.type === 'smartArt' && element.smartArtData?.drawingShapes) {
@@ -87,11 +104,12 @@ export async function inlineSlidePictures(
 				element.tableData.rows.map(async (row) => ({
 					...row,
 					cells: await Promise.all(
-						row.cells.map(async (cell) =>
-							cell.style?.backgroundImageFillData
+						row.cells.map(async (source) => {
+							const cell = await bullets(source);
+							return cell.style?.backgroundImageFillData
 								? { ...cell, style: await field(cell.style, 'backgroundImageFillData') }
-								: cell,
-						),
+								: cell;
+						}),
 					),
 				})),
 			);

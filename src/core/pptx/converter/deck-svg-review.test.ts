@@ -25,50 +25,6 @@ it.each([
 		'Scaled and skewed shadows are not drawn.',
 	],
 	[
-		'the shadow of a connector',
-		{ ...box, type: 'connector', shapeStyle: { shadowColor: '#000000' } },
-		'Shadows of lines are not drawn.',
-	],
-	[
-		'the shadow of a flat shape',
-		shape({ height: 0, shapeStyle: { strokeColor: '#FF0000', shadowColor: '#000000' } }),
-		'Shadows of lines are not drawn.',
-	],
-	[
-		'glow on a run in a table cell',
-		{
-			...box,
-			type: 'table',
-			tableData: {
-				columnWidths: [1],
-				rows: [
-					{
-						height: 40,
-						cells: [{ text: 'A', textSegments: [{ text: 'A', style: { textGlowRadius: 4 } }] }],
-					},
-				],
-			},
-		},
-		'Text glow is not drawn.',
-	],
-	[
-		'glow on a text that is only a field',
-		shape({
-			text: '',
-			textSegments: [{ text: '', fieldType: 'slidenum', style: { textGlowRadius: 4 } }],
-		}),
-		'Text glow is not drawn.',
-	],
-	[
-		'columns of a text that is only a field',
-		shape({
-			text: '',
-			textStyle: { columnCount: 2 },
-			textSegments: [{ text: '', fieldType: 'slidenum', style: {} }],
-		}),
-		'Text in columns is drawn as one column.',
-	],
-	[
 		'3-D SmartArt',
 		{
 			...box,
@@ -103,14 +59,6 @@ it('says nothing about the flat scene every SmartArt quick style names', async (
 	expect((await draw([art({ ...scene3d, cameraPreset: 'isometricTopUp' })])).messages).toEqual([
 		'3-D formatting is drawn flat.',
 	]);
-});
-
-it('keeps an object without height, whose shadow a browser cannot filter', async () => {
-	const { svg } = await draw([
-		shape({ height: 0, shapeStyle: { strokeColor: '#FF0000', shadowColor: '#000000' } }),
-	]);
-	expect(svg).toContain('stroke="#FF0000"');
-	expect(svg).not.toContain('filter=');
 });
 
 it('draws the SVG of a picture whose bitmap copy is an EMF without a warning', async () => {

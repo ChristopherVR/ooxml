@@ -7,51 +7,62 @@ const drawn = (value: number | undefined) => value !== undefined && value !== 0;
 
 function shapeEffects(style: ShapeStyle): (string | false | undefined)[] {
 	return [
-		drawn(style.glowRadius) && style.glowColor !== undefined && 'Glow is not drawn.',
-		drawn(style.softEdgeRadius) && 'Soft edges are not drawn.',
-		style.innerShadowColor !== undefined &&
-			style.innerShadowOpacity !== 0 &&
-			'Inner shadows are not drawn.',
-		(drawn(style.reflectionStartOpacity) || drawn(style.reflectionEndPosition)) &&
-			'Reflections are not drawn.',
-		drawn(style.blurRadius) && 'Blur is not drawn.',
 		(style.scene3d ?? style.shape3d) && '3-D formatting is drawn flat.',
-		style.compoundLine && style.compoundLine !== 'sng' && 'Compound lines are drawn as one line.',
 		(style.dagDuotone ?? style.dagFillOverlayColor ?? style.shapeFillOverlayColor) &&
 			'Effect overlays are not drawn.',
 	];
 }
 
+/** The effects that the export draws only around shapes, pictures and lines. */
+function outerEffects(style: ShapeStyle): (string | false | undefined)[] {
+	return [
+		style.shadowColor &&
+			style.shadowOpacity !== 0 &&
+			'Shadows of this kind of object are not drawn.',
+		drawn(style.glowRadius) && style.glowColor !== undefined && 'Glow is not drawn.',
+		drawn(style.softEdgeRadius) && 'Soft edges are not drawn.',
+		(drawn(style.reflectionStartOpacity) || drawn(style.reflectionEndPosition)) &&
+			'Reflections are not drawn.',
+	];
+}
+
 function textEffects(style: TextStyle): (string | false | undefined)[] {
 	return [
-		(style.textShadowColor ?? style.textInnerShadowColor ?? style.textPresetShadowName) &&
-			'Text shadows are not drawn.',
-		drawn(style.textGlowRadius) && 'Text glow is not drawn.',
-		style.textReflection && 'Text reflections are not drawn.',
 		style.text3d && '3-D text is drawn flat.',
-		(style.textFillPattern ?? style.textFillBlipXml) &&
-			'Pattern and picture text fills are drawn as a plain colour.',
+		style.textFillBlipXml && 'Picture text fills are drawn as a plain colour.',
+		(drawn(style.textAlphaModFix) ||
+			drawn(style.textAlphaMod) ||
+			drawn(style.textHslHue) ||
+			drawn(style.textHslSaturation) ||
+			drawn(style.textHslLuminance) ||
+			style.textClrChangeFrom ||
+			style.textDuotone) &&
+			'Colour effects of text are not drawn.',
 	];
 }
 
 function segmentEffects(segments: readonly TextSegment[] | undefined) {
-	return (segments ?? []).flatMap(({ style, bulletInfo, rubyText }) => [
+	return (segments ?? []).flatMap(({ style, rubyText }) => [
 		...textEffects(style ?? {}),
-		(bulletInfo?.imageRelId ?? bulletInfo?.imageDataUrl) && 'Picture bullets are not drawn.',
 		rubyText !== undefined && 'Phonetic guides are not drawn.',
 	]);
 }
+
+/** The objects that are drawn with their shadows, glow, soft edges and reflections. */
+const DRAWN_EFFECTS = new Set<PptxElement['type']>([
+	'shape',
+	'text',
+	'connector',
+	'image',
+	'picture',
+]);
 
 /** What the exporter knows it does not draw of one object, in words for the person exporting. */
 export function unpaintedFormatting(element: PptxElement): string[] {
 	const found =
 		'shapeStyle' in element && element.shapeStyle ? shapeEffects(element.shapeStyle) : [];
-	if (
-		element.type === 'connector' &&
-		element.shapeStyle?.shadowColor &&
-		element.shapeStyle.shadowOpacity !== 0
-	)
-		found.push('Shadows of lines are not drawn.');
+	if (!DRAWN_EFFECTS.has(element.type) && 'shapeStyle' in element && element.shapeStyle)
+		found.push(...outerEffects(element.shapeStyle));
 	const hasText = (segments: readonly TextSegment[] | undefined) =>
 		segments?.some(({ text, fieldType }) => Boolean(text.trim() || fieldType)) === true;
 	// A field can be the only text, and its value is not in `text` until it is drawn.
@@ -61,7 +72,6 @@ export function unpaintedFormatting(element: PptxElement): string[] {
 	) {
 		const body = element.textStyle;
 		found.push(
-			(body?.columnCount ?? 1) > 1 && 'Text in columns is drawn as one column.',
 			body?.textDirection === 'eaVert' &&
 				[...(element.text ?? '')].some(isEastAsianChar) &&
 				'Vertical East Asian text is drawn as horizontal text.',
@@ -79,8 +89,6 @@ export function unpaintedFormatting(element: PptxElement): string[] {
 				if (style)
 					found.push(
 						style.cell3D && '3-D formatting is drawn flat.',
-						style.textShadowColor && 'Text shadows are not drawn.',
-						drawn(style.textGlowRadius) && 'Text glow is not drawn.',
 						style.textDirection?.startsWith('wordArtVert') &&
 							'Stacked text is drawn as horizontal text.',
 					);

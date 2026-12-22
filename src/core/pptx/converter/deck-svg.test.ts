@@ -51,13 +51,13 @@ describe('exportDeckSvg', () => {
 				rId: 'r',
 				slideNumber: 1,
 				hidden,
-				elements: [shape({ shapeStyle: { glowRadius: 4, glowColor: '#FF0000' } })],
+				elements: [shape({ shapeStyle: { shape3d: {} } })],
 			}) as unknown as PptxSlide;
 		const data = { ...deck([]), slides: [slide(false), slide(true), slide(false)] } as PptxData;
 		expect((await exportDeckSvg(data)).slideIndices).toEqual([0, 2]);
 		expect(await exportDeckSvg(data, { slideIndices: [1] })).toMatchObject({ svgs: [] });
 		const all = await exportDeckSvg(data, { includeHidden: true });
-		expect(all.warnings).toEqual([{ message: 'Glow is not drawn.', slides: [1, 2, 3] }]);
+		expect(all.warnings).toEqual([{ message: '3-D formatting is drawn flat.', slides: [1, 2, 3] }]);
 	});
 
 	it('fills a shape with its picture and leaves out one the file does not hold', async () => {

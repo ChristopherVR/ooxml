@@ -366,4 +366,96 @@ export const cases: readonly SecurityCase[] = [
 		},
 		expected: { kept: true, reported: 1 },
 	},
+	{
+		name: 'effects, columns and picture bullets with hostile values stay inert',
+		limits: { ms: 3_000, heapMb: 192 },
+		async run() {
+			const address = 'url(http://pptx.test/effect#a)';
+			const shapeStyle = {
+				fillColor: '#FF0000',
+				strokeColor: '#00FF00',
+				strokeWidth: 4,
+				compoundLine: HOSTILE,
+				shadowColor: address,
+				glowColor: HOSTILE,
+				glowRadius: Number.POSITIVE_INFINITY,
+				innerShadowColor: address,
+				softEdgeRadius: 1e308,
+				blurRadius: 4,
+				reflectionStartOpacity: 0.5,
+				reflectionAlignment: HOSTILE,
+				reflectionDistance: 1e308,
+			};
+			const style = {
+				textShadowColor: address,
+				textGlowColor: HOSTILE,
+				textGlowRadius: 4,
+				textReflection: true,
+				textFillPattern: 'pct50',
+				textFillPatternForeground: address,
+			};
+			const bulletInfo = { imageRelId: 'rId2', imageDataUrl: 'http://pptx.test/bullet.png' };
+			const { svgs } = await exportDeckSvg(
+				deckOf(
+					slideOf([
+						{
+							...box,
+							type: 'shape',
+							shapeType: 'rect',
+							shapeStyle,
+							text: 'Caption',
+							textStyle: { columnCount: 1e9, columnSpacing: 1e9 },
+							textSegments: [
+								{ text: '', style, bulletInfo },
+								{ text: 'Caption', style },
+							],
+						},
+					]),
+				),
+			);
+			const svg = svgs.join('');
+			return {
+				active: active(svg),
+				address: svg.includes('pptx.test'),
+				numbers: /="[^"]*(?:NaN|Infinity)/u.test(svg),
+			};
+		},
+		expected: { active: [], address: false, numbers: false },
+	},
+	{
+		name: 'text whose runs all have effects of their own stays within the markup limit',
+		limits: { ms: 4_000, heapMb: 256 },
+		async run() {
+			const textSegments = Array.from({ length: 20_000 }, (_, index) => ({
+				text: 'ab ',
+				style: { textGlowColor: '#00FF00', textGlowRadius: 1 + (index % 7) },
+			}));
+			const text = textSegments.map((segment) => segment.text).join('');
+			const { svgs, warnings } = await exportDeckSvg(
+				deckOf(slideOf([{ ...box, type: 'text', text, textSegments }])),
+				{ limits: { elements: 5_000 } },
+			);
+			return { bounded: svgs.join('').length < 1_000_000, reported: warnings.length };
+		},
+		expected: { bounded: true, reported: 1 },
+	},
+	{
+		name: 'an export past its time limit draws nothing more and says so',
+		limits: { ms: 2_000, heapMb: 128 },
+		async run() {
+			const shapes = Array.from({ length: 1_000 }, () => ({ ...box, type: 'text', text: 'A' }));
+			const { svgs, warnings } = await exportDeckSvg(
+				deckOf(slideOf(shapes, { backgroundImage: 'http://pptx.test/background.png' })),
+				{ timeLimitMs: 0 },
+			);
+			return { active: svgs.flatMap(active), text: svgs[0]?.includes('<text'), slides: warnings };
+		},
+		expected: {
+			active: [],
+			text: false,
+			slides: [
+				{ message: 'Objects were left out: the export reached its time limit.', slides: [1] },
+			],
+		},
+	},
 ];

@@ -54,7 +54,8 @@ import {
 	measureSvgTextRun,
 	svgTextHeight,
 	svgCharacterSpacing,
-	svgTextBaselines,
+	placeSvgTextLines,
+	svgTextColumnCount,
 	svgTextLines,
 	type SvgTextMeasurer,
 	type SvgTextWidthOverride,
@@ -76,6 +77,8 @@ import { at } from '../../geometry/indexed';
 import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
 import { getRoundRectRadiusPx, getShapeType } from '../core/geometry/shape-geometry';
 import { getPatternTile } from '../../drawingml/preset-pattern-tile';
+import type { SvgEffects } from './svg-effects';
+import { svgShadowOffset } from './svg-shadow-offset';
 import { svgDropShadowElement } from '../../drawingml/drawing-shadow';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import { isEastAsianChar } from '../../text/east-asian';
@@ -144,6 +147,10 @@ export interface SvgExportOptions {
 	decorationStyle?: (style: TextStyle, underline: boolean) => string | undefined;
 	/** Draws a line that holds highlights or equations. */
 	placedLine?: typeof drawPlacedLine;
+	/** Draws glows, soft edges, reflections and the like; without it only plain shadows are drawn. */
+	effects?: SvgEffects;
+	/** Asked while drawing: once it answers `true`, the remaining objects are left out. */
+	outOfTime?: () => boolean;
 	/**
 	 * Draws an equation. Its stand-in text is written without this, `placedLine` or
 	 * `physicalTextSize`.
@@ -198,6 +205,8 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		equation: opts?.placedLine && opts.physicalTextSize ? opts.equation : undefined,
 		decorationStyle: opts?.decorationStyle,
 		placedLine: opts?.placedLine,
+		effects: opts?.effects,
+		outOfTime: opts?.outOfTime,
 		fieldText: opts?.fieldText,
 		chartSvg: opts?.chartSvg,
 		onPlaceholder: opts?.onPlaceholder,
@@ -224,6 +233,7 @@ interface RenderContext {
 	patternCounter: number;
 	pictureClipCounter: number;
 	textPathCounter: number;
+	effectCounter: number;
 	/** Whether the enclosing groups flip their content an odd number of times. */
 	mirrored: boolean;
 	/** Markup the slide may take, and what it took. */
@@ -249,6 +259,7 @@ function createRenderContext(slideIndex: number | string, limits?: SvgMarkupLimi
 		patternCounter: 0,
 		pictureClipCounter: 0,
 		textPathCounter: 0,
+		effectCounter: 0,
 		mirrored: false,
 	};
 }
@@ -324,6 +335,25 @@ class MarkupBudget {
 		)
 			throw new MarkupLimitError(this.#spent);
 	}
+}
+
+/** Where the effects put their definitions, which are held to what the slide may still take. */
+function effectHost(ctx: RenderContext, onUnpainted: SvgExportOptions['onUnpainted']) {
+	const budget = new MarkupBudget(ctx);
+	return {
+		onUnpainted,
+		budget,
+		define(markup: (id: string) => string, key?: string): string {
+			const known = key && ctx.markerCache.get(key);
+			if (known) return known;
+			const id = `fx_${ctx.slideIndex}_${++ctx.effectCounter}`;
+			const definition = markup(id);
+			budget.spend(definition);
+			ctx.defs.push(definition);
+			if (key) ctx.markerCache.set(key, id);
+			return id;
+		},
+	};
 }
 
 function registerGradient(
@@ -681,7 +711,8 @@ function renderText(
 					...(index ? [{ text: '\n', style: style ?? {} }] : []),
 					{ text: value, style: style ?? {} },
 				]);
-	const { equation } = defaults;
+	const { equation, effects } = defaults;
+	const host = ctx && effects && effectHost(ctx, defaults.onUnpainted);
 	const drawings = new Map<string, SvgEquationDrawing | undefined>();
 	const drawEquation: SvgEquationPainter | undefined =
 		equation &&
@@ -691,7 +722,9 @@ function renderText(
 			if (!drawings.has(key)) drawings.set(key, equation(source, size, scale));
 			return drawings.get(key);
 		});
-	const prepare = (segments: TextSegment[], fontScale: number) => {
+	const prepare = (source: TextSegment[], fontScale: number) => {
+		const segments =
+			host && defaults.placedLine ? effects.pictureBullets(source, baseFontSize, host) : source;
 		const drawn = svgCapsSegments(
 			svgSymbolSegments(
 				svgBulletSegments(
@@ -722,6 +755,10 @@ function renderText(
 			baseFontSize * fontScale,
 		);
 	};
+	const columns = defaults.physicalTextSize ? svgTextColumnCount(style) : 1;
+	const spacing = style?.columnSpacing;
+	const gap = spacing !== undefined && spacing > 0 && Number.isFinite(spacing) ? spacing : 0;
+	const columnWidth = Math.max(1, (width - left - right - gap * (columns - 1)) / columns);
 	const physicalLines = (fontScale: number) =>
 		layoutSvgParagraphs({
 			segments: renderedSegments,
@@ -729,7 +766,7 @@ function renderText(
 			body: style,
 			indents: el.paragraphIndents,
 			left,
-			right: width - right,
+			right: columns > 1 ? left + columnWidth : width - right,
 			fontFamily,
 			fontSize: baseFontSize * fontScale,
 			fontScale,
@@ -746,6 +783,7 @@ function renderText(
 							defaultFontFamily: fontFamily,
 							bodyStyle: style,
 							lineSpacingReduction,
+							columns,
 						},
 						physicalLines,
 					)))
@@ -795,6 +833,7 @@ function renderText(
 		if (segStyle.color && segStyle.color !== color) {
 			segAttrs.fill = segStyle.color;
 		}
+		if ((seg as SvgTextSegment).invisible) segAttrs.visibility = 'hidden';
 		if (segStyle.bold) {
 			segAttrs['font-weight'] = 'bold';
 		}
@@ -826,6 +865,15 @@ function renderText(
 			segAttrs['fill-opacity'] = segStyle.colorRef?.alpha;
 			const stops = segStyle.textFillGradientStops;
 			if (segStyle.textFillNone) segAttrs.fill = 'none';
+			else if ((seg as SvgTextSegment).invisible) segAttrs.fill = undefined;
+			else if (ctx && !stops?.length && segStyle.textFillPattern)
+				segAttrs.fill =
+					registerPattern(
+						ctx,
+						segStyle.textFillPattern,
+						segStyle.textFillPatternForeground,
+						segStyle.textFillPatternBackground,
+					) ?? segAttrs.fill;
 			else if (ctx && stops?.length)
 				segAttrs.fill =
 					registerGradient(ctx, {
@@ -861,8 +909,11 @@ function renderText(
 			: `translate(${el.width} 0) rotate(90)`;
 		return `<g${attrs({ transform })}>${markup}</g>`;
 	};
+	/** WordArt glyphs lie along paths of their own, so its effects take the text as a whole. */
+	const wordArt = (markup: string) =>
+		orient(host ? effects.wordArt(markup, renderedSegments, { width, height }, host) : markup);
 	if (ctx && defaults.textPaths && supportsSvgWarp(style, width, height)) {
-		return orient(
+		return wordArt(
 			renderSvgWarp({
 				width,
 				height,
@@ -897,7 +948,7 @@ function renderText(
 				return id;
 			},
 		});
-		if (envelope) return orient(envelope);
+		if (envelope) return wordArt(envelope);
 	}
 	if (defaults.physicalTextSize) {
 		const lines = physicalLines(fontScale);
@@ -907,6 +958,7 @@ function renderText(
 			defaultFontFamily: fontFamily,
 			bodyStyle: style,
 			lineSpacingReduction,
+			columns,
 		};
 		if (onHeight && !sideways) {
 			const total = svgTextHeight(lines, geometry);
@@ -915,8 +967,10 @@ function renderText(
 				total / lines.length,
 			);
 		}
-		const baselines = svgTextBaselines(lines, geometry);
-		const drawRuns = (
+		const places = placeSvgTextLines(lines, geometry);
+		const measureRun = (run: TextSegment) =>
+			measureSvgTextRun(run.text, run, fontSize, fontFamily, defaults.measureText);
+		const drawPlainRuns = (
 			runs: readonly TextSegment[],
 			x: number,
 			anchor: string,
@@ -932,6 +986,18 @@ function renderText(
 			});
 			return openText(x, anchor, baseline, rtl) + spans.join('') + '</text>';
 		};
+		const drawRuns: typeof drawPlainRuns = (runs, x, anchor, baseline, rtl) => {
+			const draw = (shown: readonly TextSegment[]) =>
+				drawPlainRuns(shown, x, anchor, baseline, rtl);
+			if (!host) return draw(runs);
+			const line = {
+				box: { width, height },
+				baseline,
+				size: runs.reduce((most, run) => Math.max(most, run.style.fontSize ?? fontSize), 0),
+				width: runs.reduce((sum, run) => sum + measureRun(run), Math.abs(x)),
+			};
+			return effects.text(runs, draw, line, host);
+		};
 		const drawLine = (line: SvgPhysicalTextLine, baseline: number) => {
 			const { runs, x, anchor } = line;
 			const rtl = defaults.forBrowser && line.rtl;
@@ -939,9 +1005,7 @@ function renderText(
 				runs.some((run) => run.style.highlightColor || (run as SvgTextSegment).drawing)
 				? defaults.placedLine(
 						{ runs, x, anchor, baseline, rtl, fontSize, color },
-						runs.map((run) =>
-							measureSvgTextRun(run.text, run, fontSize, fontFamily, defaults.measureText),
-						),
+						runs.map(measureRun),
 						drawRuns,
 					)
 				: drawRuns(runs, x, anchor, baseline, rtl);
@@ -949,15 +1013,22 @@ function renderText(
 		return orient(
 			lines
 				.map((line, index) => {
-					const baseline = at(baselines, index);
+					const { baseline, column } = at(places, index);
+					const shift = (style?.rtlColumns ? columns - 1 - column : column) * (columnWidth + gap);
 					const { bullet } = line;
-					return (
-						(bullet
-							? openText(bullet.x, line.rtl ? 'end' : 'start', baseline) +
-								span(bullet.run) +
-								'</text>'
-							: '') + (line.runs.length ? drawLine(line, baseline) : '')
-					);
+					const side = line.rtl ? 'end' : 'start';
+					const marker = !bullet
+						? ''
+						: (bullet.run as SvgTextSegment).drawing
+							? drawLine(
+									{ ...line, runs: [bullet.run], x: bullet.x + shift, anchor: side, rtl: false },
+									baseline,
+								)
+							: drawRuns([bullet.run], bullet.x + shift, side, baseline, false);
+					const markup =
+						marker + (line.runs.length ? drawLine({ ...line, x: line.x + shift }, baseline) : '');
+					host?.budget.spend(markup);
+					return markup;
 				})
 				.join(''),
 		);
@@ -977,6 +1048,49 @@ function renderText(
 	);
 }
 
+function hasPaintedFill(style: ShapeStyle): boolean {
+	return (
+		style.fillOpacity !== 0 &&
+		style.fillMode !== 'none' &&
+		(style.fillMode === 'gradient' ||
+			style.fillMode === 'pattern' ||
+			style.fillMode === 'image' ||
+			(style.fillColor !== undefined && style.fillColor !== '' && style.fillColor !== 'none'))
+	);
+}
+
+function hasPaintedStroke(style: ShapeStyle): boolean {
+	return Boolean(
+		style.strokeColor &&
+		style.strokeColor !== 'none' &&
+		style.strokeWidth !== 0 &&
+		style.strokeOpacity !== 0,
+	);
+}
+
+/**
+ * An object's paint with its effects. A shape that paints nothing itself gives them to its text
+ * (`text`, already drawn); otherwise the text is drawn over them.
+ */
+function renderShapeEffects(
+	body: string,
+	text: string,
+	el: PptxElementWithShapeStyle,
+	ctx: RenderContext,
+	defaults: ReturnType<typeof resolveDefaults>,
+): string {
+	const { effects } = defaults;
+	if (!effects) return renderShapeShadow(body, el, ctx, defaults) + text;
+	const style = el.shapeStyle;
+	if (!style) return body + text;
+	const host = effectHost(ctx, defaults.onUnpainted);
+	const isPicture = el.type === 'image' || el.type === 'picture';
+	const filled = isPicture || hasPaintedFill(style);
+	if (filled || hasPaintedStroke(style) || el.type === 'connector')
+		return effects.shape(body, el, filled, host) + text;
+	return text ? effects.shape(body + text, el, false, host) : body;
+}
+
 function renderShapeShadow(
 	body: string,
 	el: PptxElementWithShapeStyle,
@@ -988,20 +1102,8 @@ function renderShapeShadow(
 ): string {
 	const style = el.shapeStyle;
 	if (!style?.shadowColor || !body || style.shadowOpacity === 0) return body;
-	const hasFill =
-		style.fillOpacity !== 0 &&
-		style.fillMode !== 'none' &&
-		(style.fillMode === 'gradient' ||
-			style.fillMode === 'pattern' ||
-			style.fillMode === 'image' ||
-			(style.fillColor && style.fillColor !== 'none'));
-	const hasStroke =
-		style.strokeColor &&
-		style.strokeColor !== 'none' &&
-		style.strokeWidth !== 0 &&
-		style.strokeOpacity !== 0;
 	const isPicture = el.type === 'image' || el.type === 'picture';
-	if (!hasFill && !hasStroke && !isPicture) return body;
+	if (!hasPaintedFill(style) && !hasPaintedStroke(style) && !isPicture) return body;
 	if (
 		(style.shadowScaleX ?? 100000) !== 100000 ||
 		(style.shadowScaleY ?? 100000) !== 100000 ||
@@ -1016,15 +1118,12 @@ function renderShapeShadow(
 		onUnpainted?.('Shadows of lines are not drawn.');
 		return body;
 	}
-	let dx = style.shadowOffsetX ?? 0;
-	let dy = style.shadowOffsetY ?? 0;
-	if (style.shadowRotateWithShape === false) {
-		const angle = ((el.rotation ?? 0) * Math.PI) / 180;
-		const x = Math.cos(angle) * dx + Math.sin(angle) * dy;
-		const y = -Math.sin(angle) * dx + Math.cos(angle) * dy;
-		dx = el.flipHorizontal ? -x : x;
-		dy = el.flipVertical ? -y : y;
-	}
+	const { dx, dy } = svgShadowOffset(
+		el,
+		style.shadowOffsetX ?? 0,
+		style.shadowOffsetY ?? 0,
+		style.shadowRotateWithShape,
+	);
 	const id = registerFilter(ctx, el);
 	const shadow = svgDropShadowElement(
 		{
@@ -1042,14 +1141,31 @@ function renderShapeShadow(
 	return `<g filter="url(#${id})">${body}</g>`;
 }
 
+/** A compound line in its strands, or `undefined` for a plain line or one that stays whole. */
+function renderCompoundLine(
+	el: PptxElementWithShapeStyle,
+	stroke: Record<string, string | number | undefined>,
+	path: 'closed' | 'open' | 'straight',
+	draw: (paint: Record<string, string | number | undefined>, ends?: boolean) => string,
+	ctx: RenderContext,
+	{ effects, onUnpainted }: ReturnType<typeof resolveDefaults>,
+): string | undefined {
+	const compound = el.shapeStyle?.compoundLine;
+	const width = Number(stroke['stroke-width'] ?? 0);
+	if (!effects || !compound || compound === 'sng' || !(width > 0) || stroke.stroke === 'none')
+		return undefined;
+	const { define } = effectHost(ctx, onUnpainted);
+	const lines = effects.compoundLine({ compound, width, box: el, path, draw, stroke, define });
+	if (lines === undefined) onUnpainted?.('Some compound lines are drawn as one line.');
+	return lines;
+}
+
 function renderShapeBody(
 	el: PptxElement,
 	ctx: RenderContext,
-	{
-		forBrowser,
-		onUnpainted,
-	}: Pick<ReturnType<typeof resolveDefaults>, 'forBrowser' | 'onUnpainted'>,
+	defaults: ReturnType<typeof resolveDefaults>,
 ): string {
+	const { forBrowser, onUnpainted } = defaults;
 	if (el.type !== 'shape' && el.type !== 'text') {
 		return '';
 	}
@@ -1100,10 +1216,12 @@ function renderShapeBody(
 		ctx,
 	);
 	/** Line ends belong to open paths only. */
-	const endsOf = (d: string) =>
-		/z\s*$/iu.test(d)
-			? {}
-			: lineEndAttributes(ctx, shapeStyle, { color: strokeColor, width: strokeWidth });
+	let open = false;
+	const endsOf = (d: string) => {
+		if (/z\s*$/iu.test(d)) return {};
+		open = true;
+		return lineEndAttributes(ctx, shapeStyle, { color: strokeColor, width: strokeWidth });
+	};
 
 	let picture = '';
 	if (shapeStyle?.fillMode === 'image') {
@@ -1127,7 +1245,21 @@ function renderShapeBody(
 		'fill-opacity': fillOpacity,
 		'stroke-opacity': strokeOpacity,
 	};
-	return picture + renderShapeOutline(el, commonAttrs, endsOf);
+	const whole = renderShapeOutline(el, commonAttrs, endsOf);
+	const compound = renderCompoundLine(
+		el,
+		{ ...lineAttrs, 'stroke-opacity': strokeOpacity },
+		open ? 'open' : 'closed',
+		(paint, ends) => renderShapeOutline(el, paint, ends ? endsOf : () => ({})),
+		ctx,
+		defaults,
+	);
+	return (
+		picture +
+		(compound === undefined
+			? whole
+			: renderShapeOutline(el, { fill, 'fill-opacity': fillOpacity }, () => ({})) + compound)
+	);
 }
 
 /** The shape's own geometry, painted with `commonAttrs`. */
@@ -1272,9 +1404,9 @@ function outlinePath(
 function renderImageElement(
 	el: Extract<PptxElement, { type: 'image' | 'picture' }>,
 	ctx: RenderContext,
-	onPlaceholder: SvgExportOptions['onPlaceholder'],
-	forBrowser: boolean,
+	defaults: ReturnType<typeof resolveDefaults>,
 ): string {
+	const { onPlaceholder, forBrowser } = defaults;
 	const imageData = el.imageData;
 	if (!imageData) {
 		onPlaceholder?.(el.type);
@@ -1314,13 +1446,14 @@ function renderImageElement(
 			: '';
 	const strokeColor = style?.strokeColor;
 	const strokeWidth = style?.strokeWidth ?? 1;
-	const border =
+	const stroke =
 		strokeColor && strokeColor !== 'none' && strokeWidth > 0
-			? paint({
-					fill: 'none',
-					...strokeAttributes(style, strokeColor, strokeWidth, forBrowser, ctx),
-				})
-			: '';
+			? strokeAttributes(style, strokeColor, strokeWidth, forBrowser, ctx)
+			: undefined;
+	const border = stroke
+		? (renderCompoundLine(el, stroke, 'closed', paint, ctx, defaults) ??
+			paint({ fill: 'none', ...stroke }))
+		: '';
 	if (!clip) return backing + cropped + border;
 	const id = `picture-clip-${ctx.slideIndex}-${ctx.pictureClipCounter++}`;
 	ctx.defs.push(`<clipPath id="${id}"><path d="${escXml(clip)}" /></clipPath>`);
@@ -1335,7 +1468,11 @@ function registerFilter(ctx: RenderContext, el: PptxElement): string {
 	return `${ctx.slideIndex}-${i}`;
 }
 
-function renderConnector(el: PptxElement, ctx: RenderContext, forBrowser: boolean): string {
+function renderConnector(
+	el: PptxElement,
+	ctx: RenderContext,
+	defaults: ReturnType<typeof resolveDefaults>,
+): string {
 	if (el.type !== 'connector') {
 		return '';
 	}
@@ -1343,36 +1480,25 @@ function renderConnector(el: PptxElement, ctx: RenderContext, forBrowser: boolea
 	const shapeStyle = el.shapeStyle;
 	const strokeColor = shapeStyle?.strokeColor ?? '#000000';
 	const strokeWidth = shapeStyle?.strokeWidth ?? 1;
-
-	const line = {
-		...strokeAttributes(shapeStyle, strokeColor, strokeWidth, forBrowser, ctx),
-		...lineEndAttributes(ctx, shapeStyle, { color: strokeColor, width: strokeWidth }),
-	};
+	const stroke = strokeAttributes(shapeStyle, strokeColor, strokeWidth, defaults.forBrowser, ctx);
+	const ends = lineEndAttributes(ctx, shapeStyle, { color: strokeColor, width: strokeWidth });
 
 	const shapeType = el.shapeType;
-	if (shapeType && shapeType !== 'line' && shapeType !== 'straightConnector1') {
-		const evaluated = evaluatePresetShape(shapeType, el.width, el.height, el.shapeAdjustments);
-		if (evaluated?.paths.length) {
-			return evaluated.paths
-				.map(
-					({ d }) =>
-						`<path${attrs({
-							fill: 'none',
-							...line,
-							d,
-						})} />`,
-				)
-				.join('');
-		}
-	}
-
-	return `<line${attrs({
-		x1: 0,
-		y1: 0,
-		x2: el.width,
-		y2: el.height,
-		...line,
-	})} />`;
+	const paths =
+		shapeType && shapeType !== 'line' && shapeType !== 'straightConnector1'
+			? evaluatePresetShape(shapeType, el.width, el.height, el.shapeAdjustments)?.paths
+			: undefined;
+	const bent = paths?.length ? paths : undefined;
+	const draw = (paint: Record<string, string | number | undefined>, withEnds = false) => {
+		const line = withEnds ? { ...paint, ...ends } : paint;
+		return bent
+			? bent.map(({ d }) => `<path${attrs({ fill: 'none', ...line, d })} />`).join('')
+			: `<line${attrs({ x1: 0, y1: 0, x2: el.width, y2: el.height, ...line })} />`;
+	};
+	return (
+		renderCompoundLine(el, stroke, bent ? 'open' : 'straight', draw, ctx, defaults) ??
+		draw(stroke, true)
+	);
 }
 
 /** What a cell or a whole table is filled with, as a `fill` value and its opacity. */
@@ -1608,6 +1734,22 @@ function cellFontSize(
 	return points === undefined ? defaults.defaultFontSize : points * (96 / 72);
 }
 
+const CELL_TEXT_EFFECTS = [
+	'textShadowColor',
+	'textShadowBlur',
+	'textShadowOffsetX',
+	'textShadowOffsetY',
+	'textShadowOpacity',
+	'textGlowColor',
+	'textGlowRadius',
+	'textGlowOpacity',
+] as const;
+
+const cellTextEffects = (style: PptxTableCellStyle): Partial<TextStyle> =>
+	Object.fromEntries(
+		CELL_TEXT_EFFECTS.flatMap((key) => (style[key] === undefined ? [] : [[key, style[key]]])),
+	);
+
 function renderCellText(
 	table: PptxElement,
 	cell: PptxTableCell,
@@ -1634,6 +1776,8 @@ function renderCellText(
 		}),
 		align: own?.align,
 		...(own?.vAlign && { vAlign: own.vAlign }),
+		// A cell with runs has these on its runs.
+		...(own && !cell.textSegments?.length && cellTextEffects(own)),
 		bodyInsetLeft: own?.marginLeft ?? 9.6,
 		bodyInsetRight: own?.marginRight ?? 9.6,
 		bodyInsetTop: own?.marginTop ?? 4.8,
@@ -1743,6 +1887,9 @@ function renderPlaceholder(el: PptxElement): string {
 export const TOO_DEEP = 'Objects nested too deep in groups were left out.';
 const TOO_LARGE = 'An object was left out: the slide is too large to draw in full.';
 
+/** Objects reached after the time the caller allows. */
+export const TOO_SLOW = 'Objects were left out: the export reached its time limit.';
+
 /** Refuses an object that is bound to be too large, by what is known before it is drawn. */
 function reserveMarkup(el: PptxElement, ctx: RenderContext): void {
 	const budget = new MarkupBudget(ctx);
@@ -1775,7 +1922,11 @@ function renderElement(
 	defaults: ReturnType<typeof resolveDefaults>,
 	ctx: RenderContext,
 ): string {
-	const { onUnpainted } = defaults;
+	const { onUnpainted, outOfTime } = defaults;
+	if (outOfTime?.()) {
+		if (!el.hidden) onUnpainted?.(TOO_SLOW);
+		return '';
+	}
 	const firstDef = ctx.defs.length;
 	try {
 		if (el.type !== 'group' && !el.hidden) reserveMarkup(el, ctx);
@@ -1788,7 +1939,13 @@ function renderElement(
 		ctx.markerCache.clear();
 		ctx.wasted.elements += limit?.drawn.elements ?? 0;
 		ctx.wasted.characters += limit?.drawn.characters ?? 0;
-		onUnpainted?.(limit ? TOO_LARGE : 'An object could not be drawn and was left out.');
+		onUnpainted?.(
+			limit
+				? TOO_LARGE
+				: outOfTime?.()
+					? TOO_SLOW
+					: 'An object could not be drawn and was left out.',
+		);
 		return '';
 	}
 }
@@ -1836,25 +1993,25 @@ function paintElement(
 	switch (el.type) {
 		case 'text':
 		case 'shape':
-			inner =
-				renderShapeShadow(renderShapeBody(el, ctx, defaults), el, ctx, defaults) +
-				(ctx.mirrored !== mirrorsContent(el)
+			inner = renderShapeEffects(
+				renderShapeBody(el, ctx, defaults),
+				ctx.mirrored !== mirrorsContent(el)
 					? renderUnmirroredText(el, defaults, ctx)
-					: renderText(el, defaults, ctx));
-			break;
-
-		case 'connector':
-			inner = renderConnector(el, ctx, defaults.forBrowser);
-			break;
-
-		case 'image':
-		case 'picture':
-			inner = renderShapeShadow(
-				renderImageElement(el, ctx, defaults.onPlaceholder, defaults.forBrowser),
+					: renderText(el, defaults, ctx),
 				el,
 				ctx,
 				defaults,
 			);
+			break;
+
+		case 'connector':
+			inner = renderConnector(el, ctx, defaults);
+			if (defaults.effects) inner = renderShapeEffects(inner, '', el, ctx, defaults);
+			break;
+
+		case 'image':
+		case 'picture':
+			inner = renderShapeEffects(renderImageElement(el, ctx, defaults), '', el, ctx, defaults);
 			break;
 
 		case 'table':

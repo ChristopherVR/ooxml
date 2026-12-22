@@ -9,17 +9,23 @@ import { flattenElementsDeep, MAX_ELEMENT_DEPTH } from '../core/utils/flatten-el
 import { substituteFieldText } from '../core/utils/text-field-substitution';
 import { deckPictureInliner, inlineSlidePictures } from './deck-svg-pictures';
 import { usesStaticChart } from './static-chart-types';
+import { svgEffects } from './svg-effects';
 import { svgDecorationStyle } from './svg-decoration-style';
 import { drawPlacedLine } from './svg-placed-line';
 import { unpaintedFormatting } from './svg-unpainted';
 import { withoutIllegalXml } from './svg-xml';
-import { SvgExporter, TOO_DEEP, type SvgMarkupLimits } from './SvgExporter';
+import { SvgExporter, TOO_DEEP, TOO_SLOW, type SvgMarkupLimits } from './SvgExporter';
 
 /** What one exported slide, and all of them together, may hold. */
 const SLIDE_ELEMENTS = 250_000;
 const SLIDE_CHARACTERS = 128 * 1024 * 1024;
 const DECK_ELEMENTS = 2_000_000;
 const DECK_CHARACTERS = 512 * 1024 * 1024;
+
+/** How long an export draws unless the caller says otherwise. */
+const TIME_LIMIT_MS = 5 * 60_000;
+/** Text is measured often: the clock is read once in this many times. */
+const MEASURES_PER_LOOK = 256;
 
 const isEquation = ({ equationXml }: TextSegment) => equationXml !== undefined;
 
@@ -56,6 +62,11 @@ export interface DeckSvgOptions {
 	idPrefix?: string | undefined;
 	/** Lower limits for the markup, for tests and hosts with less memory. */
 	limits?: Partial<SvgMarkupLimits> | undefined;
+	/**
+	 * How long the export may draw, in milliseconds. Objects that are not drawn by then are left out,
+	 * with a warning. Default: five minutes; `Infinity` for no limit.
+	 */
+	timeLimitMs?: number | undefined;
 }
 
 /** Something on the slides that the SVG leaves out or draws differently. */
@@ -114,6 +125,13 @@ export async function exportDeckSvg(
 		warnings.set(message, entry);
 	};
 	const inline = deckPictureInliner(warn);
+	const deadline = Date.now() + (options.timeLimitMs ?? TIME_LIMIT_MS);
+	const outOfTime = () => Date.now() >= deadline;
+	let measures = 0;
+	/** Stops a text that takes too long to lay out; its object is then left out. */
+	const lookAtClock = () => {
+		if (++measures % MEASURES_PER_LOOK === 0 && outOfTime()) throw new Error('Out of time');
+	};
 
 	for (const index of slideIndices) {
 		slideNumber = index + 1;
@@ -121,7 +139,12 @@ export async function exportDeckSvg(
 		const whole = at(data.slides, index);
 		const source = { ...whole, elements: withoutDeepGroups(whole.elements, () => warn(TOO_DEEP)) };
 		const namespace = prefix ? `${prefix}-${index}` : index;
-		const pictured = await inlineSlidePictures(source, inline);
+		const late = outOfTime();
+		if (late && (source.elements.length > 0 || source.backgroundImage)) warn(TOO_SLOW);
+		// A picture address that was not read into data must never reach the file.
+		const pictured = late
+			? { ...source, elements: [], backgroundImage: undefined }
+			: await inlineSlidePictures(source, inline);
 		let slide = pictured;
 		try {
 			slide = tables?.withStaticTableStyles(pictured, data, warn) ?? pictured;
@@ -143,6 +166,8 @@ export async function exportDeckSvg(
 			forBrowser: true,
 			decorationStyle: svgDecorationStyle,
 			placedLine: drawPlacedLine,
+			effects: svgEffects,
+			outOfTime,
 			...(equations && {
 				equation: (source, size, scale) =>
 					equations.drawPptxEquation(source, size, scale) ??
@@ -151,8 +176,10 @@ export async function exportDeckSvg(
 			idNamespace: namespace,
 			wrapSmartArtLabels: true,
 			// NaN (a font or character without measured advances) keeps the exporter's own tables.
-			measureText: (text, { family, size, bold }) =>
-				(designTextWidthEm(text, family.split(',')[0] ?? '', bold) ?? Number.NaN) * size,
+			measureText: (text, { family, size, bold }) => {
+				lookAtClock();
+				return (designTextWidthEm(text, family.split(',')[0] ?? '', bold) ?? Number.NaN) * size;
+			},
 			// The measured advances are those of the upright faces.
 			knowsTextWidth: (text, { family, bold, italic }) =>
 				!italic && designTextWidthEm(text, family.split(',')[0] ?? '', bold) !== undefined,
