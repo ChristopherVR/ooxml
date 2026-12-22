@@ -131,7 +131,9 @@ function forest(people: readonly VisioOrgPerson[]): Node[] {
 export function visioOrgImportEdits(
 	page: VisioPage,
 	people: readonly VisioOrgPerson[],
-): { edits: VisioEdit[]; firstId: string } | string {
+	/** False leaves the page as it is: a chart that does not fit then overhangs it. */
+	grow = true,
+): { edits: VisioEdit[]; firstId: string; grows: boolean } | string {
 	const nodes = forest(people);
 	const lines = nodes.filter((node) => node.parent !== undefined);
 	const count = nodes.length;
@@ -161,9 +163,6 @@ export function visioOrgImportEdits(
 	let right = 0;
 	for (const shape of page.shapes) right = Math.max(right, visioShapePageBounds(shape).maxX);
 	const left = (right > 0 ? right + MARGIN : MARGIN) - chartLeft;
-	// A page that holds glued connectors cannot be resized by the editor yet, so a chart that does
-	// not fit overhangs it there.
-	const grow = page.connectors.length === 0;
 	const pageWidth = grow ? Math.max(page.width, left + chartWidth + MARGIN) : page.width;
 	const pageHeight = grow ? Math.max(page.height, chartHeight + 2 * MARGIN) : page.height;
 	const pageId = page.id;
@@ -194,8 +193,9 @@ export function visioOrgImportEdits(
 			!!node.person.assistant,
 		);
 	});
+	const grows = pageWidth > page.width || pageHeight > page.height;
 	const edits: VisioEdit[] = [
-		...(pageWidth > page.width || pageHeight > page.height
+		...(grows
 			? [{ type: 'set-page-size' as const, pageId, width: pageWidth, height: pageHeight }]
 			: []),
 		...drops,
@@ -211,7 +211,7 @@ export function visioOrgImportEdits(
 		]),
 		...reporting.flatMap((line) => line.glue),
 	];
-	return { edits, firstId: ids.positions[0]! };
+	return { edits, firstId: ids.positions[0]!, grows };
 }
 
 const dataOf = (person: VisioOrgPerson) => ({

@@ -112,3 +112,27 @@ it('leaves literal formula strings independent of page references and unknown fu
 	});
 	expect((await editVsdx(bytes, [command])).changedParts).toEqual(['visio/pages/pages.xml']);
 });
+it('resizes a page that holds a stencil connector with its glue and text formulas', async () => {
+	const ends = ['BeginX', 'BeginY', 'EndX', 'EndY'].map((name) =>
+		cell(name, 1, '_WALKGLUE(BegTrigger,EndTrigger,WalkPreference)'),
+	);
+	const text =
+		cell('TxtPinX', 1, 'SETATREF(Controls.TextPosition)') +
+		cell('XCon', 0, 'IF(OR(STRSAME(SHAPETEXT(TheText),&quot;&quot;),HideText),5,0)');
+	const connector = shape(
+		'2',
+		ends.join('') + cell('BegTrigger', 2, '_XFTRIGGER(Sheet.1!EventXFMod)') + text,
+		'Type="Shape" Master="4"',
+	);
+	const bytes = await fixture({
+		masters: [{ id: '4', shapes: shape('9', text, 'Type="Shape"') }],
+		pages: [
+			{
+				id: '0',
+				contents: `<Shapes>${shape('1')}${connector}</Shapes><Connects><Connect FromSheet="2" ToSheet="1"/></Connects>`,
+				pageCells,
+			},
+		],
+	});
+	expect((await editVsdx(bytes, [command])).changedParts).toEqual(['visio/pages/pages.xml']);
+});

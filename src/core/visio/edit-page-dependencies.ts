@@ -49,7 +49,6 @@ function needsRecalculation(
 				owner?.localName === 'Shape' &&
 				owner.namespaceURI === root.namespaceURI &&
 				(!attribute(owner, 'Type') || attribute(owner, 'Type') === 'Shape') &&
-				!owner.hasAttribute('Master') &&
 				!owner.hasAttribute('MasterShape') &&
 				!children(owner, 'Shapes').length &&
 				['BeginX', 'BeginY', 'EndX', 'EndY'].every(
@@ -88,19 +87,18 @@ function needsRecalculation(
 				container.parentNode === root &&
 				!!ownerId &&
 				visioGlueTriggerTarget(formula) === ownerId;
-			// Native connector text controls read only the named local cells/text.
-			// Retain them for decoration-only edits; every referenced formula elsewhere
-			// in the package still passes this same dependency scan.
-			const nativeJumpText =
-				jumpDecorationOnly &&
+			// Native connector text controls read only the named local cells/text, never a page
+			// setting; every referenced formula elsewhere in the package still passes this same
+			// dependency scan.
+			const nativeText =
 				node.localName === 'Cell' &&
 				node.namespaceURI === root.namespaceURI &&
 				((/^(TxtPinX|TxtPinY)$/.test(name) &&
 					/^\s*SETATREF\(Controls\.TextPosition(?:\.Y)?\)\s*$/i.test(formula)) ||
-					!!textSizeFormula(formula) ||
+					(!/ThePage\s*!|Pages\s*\[/i.test(code) && !!textSizeFormula(formula)) ||
 					(name === 'XCon' &&
 						/^\s*IF\(OR\(STRSAME\(SHAPETEXT\(TheText\),""\),HideText\),5,0\)\s*$/i.test(formula)));
-			if (nativeGlue || nativeJumpTrigger || nativeJumpText) continue;
+			if (nativeGlue || nativeJumpTrigger || nativeText) continue;
 			let references: readonly VisioFormulaReference[] = [];
 			let dynamic = false;
 			try {

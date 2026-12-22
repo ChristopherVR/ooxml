@@ -3,6 +3,7 @@ import {
 	visioOrgDeletePosition,
 	visioOrgHierarchy,
 	visioOrgImportEdits,
+	isEditCancellation,
 	visioOrgPeople,
 	visioOrgPosition,
 	visioOrgReLayout,
@@ -83,7 +84,15 @@ export class ViewerOrgChart {
 			if (!page || this.reason(state, 'import') !== undefined) return;
 			const plan = visioOrgImportEdits(page, people);
 			if (typeof plan === 'string') throw new Error(plan);
-			await this.controller.applyEdits(plan.edits);
+			try {
+				await this.controller.applyEdits(plan.edits);
+			} catch (error) {
+				// A page whose formulas keep it from growing takes the chart as it is.
+				const kept =
+					plan.grows && page.connectors.length && visioOrgImportEdits(page, people, false);
+				if (isEditCancellation(error) || !kept || typeof kept === 'string') throw error;
+				await this.controller.applyEdits(kept.edits);
+			}
 			this.controller.selectShapes([{ id: plan.firstId, name: '', pageId: page.id }]);
 		}, 'Imported the org chart.');
 	}

@@ -5055,8 +5055,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       Belt masters only show `User.ShapeType` and `msvReplaceClass`), no import from a
       directory, the Organization Chart Wizard's options or Compare/Update, an assistant's line
       still glues to the whole shape (it enters the assistant's side), the masters' theme-driven
-      colours and line patterns are reported as warnings, and a page that already holds connectors
-      cannot be grown for an imported chart.
+      colours and line patterns are reported as warnings. A page that already holds connectors
+      now grows for an imported chart too, unless its formulas read the page size in a way that
+      cannot be recalculated (`edit-page-dependencies.ts`; written 2026-12-22, tests not run yet).
 - [x] **P1** Group resize scales nested groups and rotated or flipped members as Visio does
       (`W' = W(cos^2 sx + sin^2 sy)`, checked against Visio 16 in
       `edit-group-resize-native.test.ts`); multi-selection resize takes groups, rotated shapes,

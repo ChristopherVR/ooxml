@@ -346,6 +346,14 @@ describe('org chart', () => {
 		const both = await pageOf(await apply(bytes, second.edits));
 		const added = both.shapes.find((shape) => shape.id === second.firstId)!;
 		expect(box(both, added.id).x - added.width / 2).toBeGreaterThan(right);
+		// The page holds connectors now, and still grows for a chart that is taller than it.
+		const wide = visioOrgImportEdits(page, people);
+		if (typeof wide === 'string') throw new Error(wide);
+		expect(wide.grows).toBe(true);
+		const grown = await pageOf(await apply(bytes, wide.edits));
+		expect(grown.width).toBeGreaterThan(page.width);
+		for (const shape of page.shapes) expect(box(grown, shape.id)).toEqual(box(page, shape.id));
+		expect(visioOrgImportEdits(page, people, false)).toMatchObject({ grows: false });
 		// Too many people for one batch say so instead of failing half way.
 		const many = Array.from({ length: 400 }, (_, index) => ({
 			name: `N${index}`,
