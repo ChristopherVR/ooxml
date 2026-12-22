@@ -84,7 +84,7 @@ is a visible diff. See [stability.md](../project/stability.md).
   from outside the document are refused, under any spelling Word reads (any case, quoted, after a
   backslash): INCLUDETEXT and its older name INCLUDE, INCLUDEPICTURE and IMPORT, LINK, DDE and
   DDEAUTO, which read a file, reach a network path or start a program when Word updates them, and DATABASE,
-  FILESIZE, TEMPLATE, USERNAME, USERINITIALS, USERADDRESS and INFO), `docx_remove_field` (the
+  FILESIZE, TEMPLATE, USERNAME, USERINITIALS, USERADDRESS, INFO, RD and PRINT), `docx_remove_field` (the
   innermost field holding a run, keeping its result as plain text unless `keepResult` is false;
   a field of the body or a table whose result spans blocks is reached from any of its runs, its
   result kept as plain content, tables included, or deleted with the text after it joining the

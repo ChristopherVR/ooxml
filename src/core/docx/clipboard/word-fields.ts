@@ -5,6 +5,7 @@
  * field span (`data-field`), so a pasted PAGE or DATE field stays a field.
  */
 import { parseDeclarations } from './css';
+import { fieldFromOutside } from '../field-from-outside';
 import { decodeEntities, escapeAttribute, tokenizeHtml } from './html-tokens';
 
 interface Field {
@@ -52,7 +53,8 @@ export class FieldTracker {
 		field.phase = 'result';
 		const code = field.code.replace(/\s+/g, ' ').trim();
 		// Only the outermost field's result is wrapped; nested results are part of its text.
-		if (this.fields.length !== 1 || !code) return '';
+		// One that reaches outside the document is not made a field: its result stays as text.
+		if (this.fields.length !== 1 || !code || fieldFromOutside(code)) return '';
 		field.openAt = depth;
 		return `<span data-field="${escapeAttribute(` ${code} `)}" data-field-simple="1">`;
 	}

@@ -171,4 +171,18 @@ describe('Word clipboard HTML', () => {
 		const numbered = normalize('word-numbered', 'merge').html;
 		expect(numbered).toContain('<p data-num-id="41" data-ilvl="0">Step one</p>');
 	});
+
+	it('keeps only the result of a field that reaches outside the document', () => {
+		const field = (code: string) =>
+			normalizeWordClipboardHtml(
+				'<html xmlns:w="urn:schemas-microsoft-com:office:word"><body><p>' +
+					`<!--[if supportFields]><span style='mso-element:field-begin'></span>${code}` +
+					"<span style='mso-element:field-separator'></span><![endif]-->Shown" +
+					"<!--[if supportFields]><span style='mso-element:field-end'></span><![endif]-->" +
+					'</p></body></html>',
+			);
+		expect(field(' DDEAUTO app file ')).toContain('Shown');
+		expect(field(' DDEAUTO app file ')).not.toContain('data-field');
+		expect(field(' PAGE ')).toContain('data-field=" PAGE "');
+	});
 });

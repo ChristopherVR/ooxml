@@ -1,6 +1,6 @@
 import { documentParagraphs } from '../docx/cell-blocks';
 import { isContentControlLocked } from '../docx/content-control-model';
-import { fieldFromOutside } from '../docx/field-notice';
+import { fieldFromOutside } from '../docx/field-from-outside';
 import { fieldResultSpans } from '../docx/field-result-spans';
 import { mergeFieldColumn } from '../docx/mail-merge/merge-field-column';
 import type { DocumentModel, Paragraph, TextRun } from '../docx/model';
