@@ -99,10 +99,15 @@ describe('picture reuse and refusals', () => {
 
 	it('does not inflate a JPEG with an abbreviated filter once the allowance is spent', async () => {
 		const pdf = await openPdf(sharedAbbreviatedJpegPagesPdf(12, 60 * MIB));
-		await pdf.page(0);
-		const started = performance.now();
-		for (let page = 1; page < 12; page++) await pdf.page(page);
-		expect(performance.now() - started).toBeLessThan(4_000);
+		const read = async (from: number, to: number) => {
+			const started = performance.now();
+			for (let page = from; page < to; page++) await pdf.page(page);
+			return performance.now() - started;
+		};
+		// The first pages inflate the picture and spend the allowance; the rest must not. Compared
+		// with each other, so that a slow runner slows both.
+		const inflating = await read(0, 6);
+		expect(await read(6, 12)).toBeLessThan(inflating / 2);
 	});
 
 	it('does not inflate a JPEG again once the document allowance is spent', async () => {
