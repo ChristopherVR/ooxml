@@ -3,7 +3,7 @@ import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { schema } from './schema';
-import { dispatchTableEdit, tableCaret } from './table-edit-transaction';
+import { dispatchTableEdit } from './table-edit-transaction';
 import {
 	canRestructure,
 	executeRestructure,
@@ -91,15 +91,11 @@ export function paragraphIdFactory(view: EditorView): () => string {
 	};
 }
 
-function emptyCell(nextId: () => string): ProseMirrorNode {
-	return schema.nodes.tableCell.create(null, schema.nodes.paragraph.create({ id: nextId() }));
-}
-
 function replacedTable(
 	view: EditorView,
 	ctx: Context,
 	rows: ProseMirrorNode[],
-	caret?: [row: number, column: number],
+	[row, column]: [row: number, column: number],
 ): void {
 	const next = ctx.table.copy(Fragment.fromArray(rows));
 	const transaction = view.state.tr.replaceWith(
@@ -107,18 +103,11 @@ function replacedTable(
 		ctx.tablePos + ctx.table.nodeSize,
 		next,
 	);
-	if (caret) {
-		const [row, column] = caret;
-		const pos =
-			row >= rows.length
-				? ctx.tablePos + next.nodeSize
-				: ctx.tablePos + 2 + cellOffset(next, row, column);
-		transaction.setSelection(Selection.near(transaction.doc.resolve(pos), 1));
-	} else {
-		transaction.setSelection(
-			tableCaret(transaction, next, ctx.tablePos, view.state.selection.$head),
-		);
-	}
+	const pos =
+		row >= rows.length
+			? ctx.tablePos + next.nodeSize
+			: ctx.tablePos + 2 + cellOffset(next, row, column);
+	transaction.setSelection(Selection.near(transaction.doc.resolve(pos), 1));
 	dispatchTableEdit(view, transaction.scrollIntoView());
 }
 
@@ -212,9 +201,9 @@ function tableAround(view: EditorView): Context | null {
 }
 
 /**
- * Applies a structural command to the table containing the selection: rows and columns of a
- * rectangular table directly, merged and nested tables, and merge and split, through the
- * merge-aware editor. `split` sizes Split Cells (it defaults to two columns).
+ * Applies a structural command to the table containing the selection: deletes rows and columns of a
+ * rectangular table directly, and does everything else through the merge-aware editor. `split`
+ * sizes Split Cells (it defaults to two columns).
  */
 export function executeTableCommand(
 	view: EditorView,
@@ -237,7 +226,6 @@ export function executeTableCommand(
 	const rows = Array.from({ length: ctx.table.childCount }, (_, index) => ctx.table.child(index));
 	const { firstRow, lastRow, firstCol, lastCol } = selectedBounds(view, ctx);
 	const width = expectDefined(rows[0], 'first table row').childCount;
-	const nextId = paragraphIdFactory(view);
 	if (action === 'deleteRow') {
 		if (lastRow - firstRow + 1 === rows.length) replaceWithParagraph(view, ctx);
 		else
@@ -249,17 +237,6 @@ export function executeTableCommand(
 			);
 		return true;
 	}
-	if (action === 'rowBefore' || action === 'rowAfter') {
-		const at = action === 'rowAfter' ? lastRow + 1 : firstRow;
-		const added = schema.nodes.tableRow.create(
-			null,
-			Array.from({ length: width }, () => emptyCell(nextId)),
-		);
-		rows.splice(at, 0, added);
-		replacedTable(view, ctx, rows);
-		return true;
-	}
-
 	if (action === 'deleteColumn') {
 		if (lastCol - firstCol + 1 === width) replaceWithParagraph(view, ctx);
 		else
@@ -280,16 +257,5 @@ export function executeTableCommand(
 		return true;
 	}
 
-	if (action !== 'columnBefore' && action !== 'columnAfter') return false;
-	const at = action === 'columnAfter' ? lastCol + 1 : firstCol;
-	replacedTable(
-		view,
-		ctx,
-		rows.map((row) => {
-			const cells = Array.from({ length: row.childCount }, (_, index) => row.child(index));
-			cells.splice(at, 0, emptyCell(nextId));
-			return row.copy(Fragment.fromArray(cells));
-		}),
-	);
-	return true;
+	return false;
 }
