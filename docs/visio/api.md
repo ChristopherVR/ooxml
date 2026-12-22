@@ -326,7 +326,9 @@ handles the cancelable DOM event with `preventDefault()`. Canceling the operatio
   drawing in place of theirs. `document-change` carries it like any other change: if you store from
   that event, handle the `new` `file-command` and switch to a new file there.
   `saveDrawing()` and `exportVsdx()` return `keepOriginal: true` for it until it is stored or you
-  call `markClean()`. A drawing you start yourself (`createBlankDrawing()`) saves as before.
+  call `markClean()`, on the element or on `viewer.controller`. `markClean()` is about the drawing
+  shown at that moment: if your own save of an older drawing ends after New or after another file
+  opened (`document-load` tells you), do not call it. A drawing you start yourself (`createBlankDrawing()`) saves as before.
 - Open calls `storage.open()` when the storage has one, instead of the file picker.
 - AutoRecover keeps its copies through `readRecovery`, `writeRecovery` and `clearRecovery`
   (keyed by the file name) instead of the viewer's IndexedDB database, when the storage provides

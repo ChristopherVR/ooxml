@@ -105,6 +105,14 @@ describe('<xlsx-editor> host-owned storage', () => {
 		},
 	);
 
+	it('is a new workbook from the first event the host hears', async () => {
+		const { core, host } = shellFixture();
+		const heard: boolean[] = [];
+		host.addEventListener('workbook-change', () => heard.push(core.startedNew));
+		await startNew(core, chrome(), 'invoice');
+		expect(heard).toEqual([true]);
+	});
+
 	it('ends that when a file opens, not when the host echoes the workbook back', async () => {
 		const { core } = shellFixture();
 		const { storage, saves } = recording();
