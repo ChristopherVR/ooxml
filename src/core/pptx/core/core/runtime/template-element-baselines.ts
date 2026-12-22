@@ -48,6 +48,9 @@ export class TemplateElementBaselineTracker {
 
 	private readonly pendingCopied = new Map<string, string>();
 
+	/** Elements whose shape in the part could not be told from another one: never written. */
+	private readonly refused = new Set<string>();
+
 	/** Every copy the save in progress looked at, keyed by element id. */
 	private readonly seen = new Map<string, SeenCopy[]>();
 
@@ -57,6 +60,7 @@ export class TemplateElementBaselineTracker {
 		this.copied.clear();
 		this.pendingCopied.clear();
 		this.pending.clear();
+		this.refused.clear();
 		this.seen.clear();
 		this.stale = new WeakSet();
 	}
@@ -72,6 +76,16 @@ export class TemplateElementBaselineTracker {
 			if (!this.baselines.has(element.id)) {
 				this.baselines.set(element.id, templateElementSignature(element));
 			}
+		}
+	}
+
+	/**
+	 * A shape from the file got its chart or diagram after {@link recordBaselines}: with the old
+	 * baseline every slide's copy looked edited, and the last one was written over the edit.
+	 */
+	completeBaseline(element: PptxElement): void {
+		if (this.baselines.has(element.id)) {
+			this.baselines.set(element.id, templateElementSignature(element));
 		}
 	}
 
@@ -126,6 +140,16 @@ export class TemplateElementBaselineTracker {
 	/** `element` is a copy that this save is about to bind to the part and write. */
 	noteCopy(element: PptxElement): void {
 		this.pendingCopied.set(element.id, templateElementSignature(element));
+	}
+
+	/** The part did not take the copy that {@link shouldWriteBack} let through, now or later. */
+	refuse(id: string): void {
+		this.pending.delete(id);
+		this.refused.add(id);
+	}
+
+	isRefused(id: string): boolean {
+		return this.refused.has(id);
 	}
 
 	private holds(id: string, signature: string): boolean {
