@@ -278,6 +278,8 @@ const storage: DocumentStorage = {
 - **Save.** File > Save, Save As and Ctrl+S call `storage.save(bytes, { fileName, mimeType, reason })`
   instead of downloading, with `reason` `'save'` or `'saveAs'`. When it resolves the document is
   marked saved, and a returned `{ fileName }` renames it.
+- **New.** A document started with File > New has no file yet: its first save has `reason: 'saveAs'`,
+  so a host never writes it over the file that was open before. New leaves a shared room.
 - **Open.** File > Open calls `storage.open()` when it exists; without it the browser file picker is
   used.
 - **Recovery.** `readRecovery`, `writeRecovery` and `clearRecovery` replace the library's IndexedDB

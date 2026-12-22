@@ -167,6 +167,7 @@ export async function loadInto(
 			prepareChartPainter(workbook),
 		]);
 		if (generation !== core.loadGeneration) return;
+		if (!replace) core.startedNew = false;
 		const stoppedOnPage = replace
 			? replace(workbook, deferCalculation)
 			: showWorkbook(
@@ -359,15 +360,41 @@ export function newInto(core: EditorCore, chrome?: FileChrome): void {
 export function templateInto(core: EditorCore, id: TemplateId, chrome?: FileChrome): void {
 	core.loadGeneration++;
 	const workbook = createTemplateWorkbook(id, core.ctx.t);
-	showWorkbook(
-		core,
-		workbook,
-		withExtension(
-			core.ctx.t(id === 'todo' ? 'To-do list' : id === 'budget' ? 'Monthly budget' : 'Invoice'),
-			'xlsx',
-		),
-		chrome,
+	showWorkbook(core, workbook, templateName(core, id), chrome);
+}
+
+/** File > New, blank or from a template, unless the host takes it over or the user declines. */
+export async function startNew(
+	core: EditorCore,
+	chrome?: FileChrome,
+	template?: TemplateId,
+): Promise<void> {
+	if (core.customization.commands.has(FILE_COMMAND_IDS.new)) return;
+	const document = template && (() => templateFile(core, template));
+	if (!announceFileCommand(core.host, 'new', undefined, document)) return;
+	if (
+		mayLose(core) &&
+		!(await confirmDiscard(core, 'Discard unsaved changes and start a new workbook?'))
+	)
+		return;
+	// Not into the room: peers would save the new workbook over the file they share.
+	if (core.collab.busy)
+		core.shell?.toast(core.ctx.t('Sharing stopped because another workbook was opened.'));
+	core.collab.stop();
+	if (template) templateInto(core, template, chrome);
+	else newInto(core, chrome);
+	core.startedNew = true;
+}
+
+const templateName = (core: EditorCore, id: TemplateId): string =>
+	withExtension(
+		core.ctx.t(id === 'todo' ? 'To-do list' : id === 'budget' ? 'Monthly budget' : 'Invoice'),
+		'xlsx',
 	);
+
+async function templateFile(core: EditorCore, id: TemplateId) {
+	const workbook = createTemplateWorkbook(id, core.ctx.t);
+	return { fileName: templateName(core, id), bytes: await saveXlsx(workbook) };
 }
 
 function commitDraft(core: EditorCore): Workbook {
@@ -847,7 +874,9 @@ async function saveDownload(
 		// A storage session updates its current file in place on Save, regardless of
 		// the suggested name. Ask for a copy whenever conversion changes its type.
 		const writeReason =
-			copyOnly || converted ? 'saveAs' : documentSaveReason(core.fileName, name, reason);
+			copyOnly || converted || core.startedNew
+				? 'saveAs'
+				: documentSaveReason(core.fileName, name, reason);
 		if (storage) {
 			const result = await saveToStorageResult(storage, bytes, {
 				...documentSaveMeta(name, writeReason, workbookMime(name)),
@@ -865,6 +894,7 @@ async function saveDownload(
 		} else downloadBytes(core.host.ownerDocument, bytes, name);
 		persisted = true;
 		const shown = sameFile() && !copyOnly ? core.workbook : undefined;
+		if (shown && storage) core.startedNew = false;
 		if (shown && !directDownload) rememberSaveFormat(shown, format);
 		if (
 			shown &&
@@ -951,17 +981,12 @@ export async function runFileCommand(
 	// point: no `file-command`, no `storage` call.
 	if (core.customization.commands.has(FILE_COMMAND_IDS[command])) return;
 	if ((command === 'save' || command === 'saveAs') && isSaving(core)) return;
-	if (!announceFileCommand(core.host, command, fileName)) return;
 	const { chrome } = options;
+	if (command !== 'new' && !announceFileCommand(core.host, command, fileName)) return;
 	try {
 		switch (command) {
 			case 'new':
-				if (
-					mayLose(core) &&
-					!(await confirmDiscard(core, 'Discard unsaved changes and start a new workbook?'))
-				)
-					return;
-				return newInto(core, chrome);
+				return await startNew(core, chrome);
 			case 'open': {
 				const mayOpen = await questionBeforeChoosing({
 					mayLose: () => mayLose(core),
@@ -1002,6 +1027,7 @@ export async function runFileCommand(
 				if (core.workbook !== closing) return;
 				core.loadGeneration++;
 				core.setWorkbook(undefined);
+				core.startedNew = false;
 				core.fileName = DEFAULT_FILE_NAME;
 				chrome?.fileNameChanged();
 				chrome?.setSaveState('saved');

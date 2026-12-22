@@ -44,6 +44,8 @@ export interface FileCommandDetail<C extends string = FileCommand> {
 	command: C;
 	/** Save As and the exports: the name the user chose, when there is one. */
 	fileName?: string;
+	/** `new` from a template (Excel): builds that document, for a host that opens it itself. */
+	document?: () => Promise<DocumentOpenResult>;
 }
 
 /** The event name every editor uses for {@link FileCommandDetail}. */
@@ -57,7 +59,11 @@ export function fileCommandDetail<C extends string>(
 	return fileName === undefined ? { command } : { command, fileName };
 }
 
-/** Why an editor is saving: File > Save (or the Quick Access button, or Ctrl+S) or Save As. */
+/**
+ * Why an editor is saving: File > Save (or the Quick Access button, or Ctrl+S) or Save As. A document
+ * started with File > New has no file yet, so its first save is `saveAs` whatever command ran: never
+ * write it over the file that was open before.
+ */
 export type DocumentSaveReason = 'save' | 'saveAs';
 
 /** What an editor tells the host about the bytes it hands to {@link DocumentStorage.save}. */

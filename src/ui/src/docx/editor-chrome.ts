@@ -420,6 +420,13 @@ export class EditorChrome {
 	}
 
 	/**
+	 * File > New started this document and the host's storage has not stored it yet. Its saves go out
+	 * as Save As, so a host never writes it over the file that was open before. A new name or an
+	 * assigned model does not end this (hosts echo the model back and rename the old file late).
+	 */
+	startedNew = false;
+
+	/**
 	 * Saves to the host's storage when there is one, else downloads a copy. An edit made while the
 	 * save runs keeps the document dirty: the saved bytes do not contain it.
 	 */
@@ -457,7 +464,10 @@ export class EditorChrome {
 			if (copyOnly) name = wordCopyName(name, source);
 			if (storage) {
 				const result = await saveToStorageResult(storage, bytes, {
-					...documentSaveMeta(name, copyOnly ? 'saveAs' : documentSaveReason(source, name, reason)),
+					...documentSaveMeta(
+						name,
+						copyOnly || this.startedNew ? 'saveAs' : documentSaveReason(source, name, reason),
+					),
 					...(copyOnly ? { keepOriginal: true } : {}),
 					onProgress: (progress) => {
 						if (!current()) return;
@@ -481,6 +491,7 @@ export class EditorChrome {
 			}
 			if (!current()) return;
 			this.fileName = name;
+			if (storage) this.startedNew = false;
 			this.setSaveState(edited() ? 'dirty' : storage ? 'saved' : 'saved-local');
 			if (!edited()) acknowledge?.(this.fileName);
 		} catch (error) {
@@ -556,6 +567,7 @@ export class EditorChrome {
 	private async startBlank(question: DiscardQuestion): Promise<boolean> {
 		if (!(await this.confirmDiscard(question))) return false;
 		this.host.newDocument();
+		this.startedNew = true;
 		this.fileName = DEFAULT_FILE_NAME;
 		this.setSaveState('saved');
 		return true;

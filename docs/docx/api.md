@@ -292,6 +292,12 @@ its own storage and is read-only when the provider says it cannot be edited; see
   stays dirty.
 - File > Open calls `storage.open()` when the storage has one and opens the `{ bytes, fileName }`
   it resolves with (`undefined` means the user canceled). Without `open` the file picker is used.
+- A document started with File > New has no file yet. Its first save arrives with `reason: 'saveAs'`,
+  whatever command ran and whatever `fileName` you set meanwhile, so do not write it over the file
+  you opened. Once `save` resolves, the document has the returned name and Save is a plain `'save'`
+  again. Opening a file ends it too. New also leaves a shared room, so nobody else gets the new
+  document in place of theirs. `document-change` carries it like any other change: if you store from
+  that event, handle the `new` `file-command` and switch to a new file there.
 - One save runs at a time: Save while a save is pending is ignored, not queued. An edit made while
   the host save runs keeps the document dirty, since the saved bytes do not contain it.
 - `file-command` still fires first. A host that calls `preventDefault()` handles the command

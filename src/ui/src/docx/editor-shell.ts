@@ -94,7 +94,11 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 		setReadOnly: (readOnly) => {
 			core.reportReadOnly(() => api.setReadOnly(readOnly));
 		},
-		newDocument: () => api.setDocumentModel(null),
+		newDocument: () => {
+			// Not into the room: peers would save the new document over the file they share.
+			core.room.stop();
+			api.setDocumentModel(null);
+		},
 		load: (bytes, name, cloud) => api.load(bytes, name, cloud),
 		...(core.recovery ? { recovery: core.recovery } : {}),
 		save: (kind) => api.saveBytes(kind),

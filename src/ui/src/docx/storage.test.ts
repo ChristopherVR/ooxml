@@ -84,6 +84,59 @@ describe('<docx-editor> host-owned storage', () => {
 		expect(editor.fileName).toBe('Final.docx');
 	});
 
+	it('stores a document from File > New as a new file, then saves to that one', async () => {
+		const editor = mount();
+		const { storage, saves } = recording({ fileName: 'Letter.docx' });
+		editor.storage = storage;
+		await chrome(editor).run('save');
+		await chrome(editor).run('new');
+		// Hosts echo the model of a change back, and may rename the old file late.
+		const echoed = editor.documentModel;
+		editor.documentModel = echoed;
+		editor.fileName = 'Report 2.docx';
+		await chrome(editor).run('save');
+		expect(saves[1]![1]).toMatchObject({ fileName: 'Report 2.docx', reason: 'saveAs' });
+		expect(saves[1]![1].keepOriginal).toBeUndefined();
+		expect(editor.fileName).toBe('Letter.docx');
+		await chrome(editor).run('save');
+		expect(saves.map(([, meta]) => meta.reason)).toEqual(['save', 'saveAs', 'save']);
+		expect(saves[2]![1].fileName).toBe('Letter.docx');
+	});
+
+	it('keeps asking for a new file until one was stored, and ends that when a file opens', async () => {
+		const editor = mount();
+		const bytes = await saveDocx(createDocument());
+		const reasons: string[] = [];
+		let fail = true;
+		editor.storage = {
+			save: async (_bytes, meta) => {
+				reasons.push(meta.reason);
+				if (fail) throw new Error('offline');
+			},
+		};
+		await chrome(editor).run('new');
+		await chrome(editor).run('save');
+		fail = false;
+		await chrome(editor).run('save');
+		await chrome(editor).run('new');
+		await editor.load(bytes, 'Opened.docx');
+		await chrome(editor).run('save');
+		expect(reasons).toEqual(['saveAs', 'saveAs', 'save']);
+	});
+
+	it('leaves the shared room before it starts a new document', async () => {
+		const editor = mount();
+		const { room } = (editor as unknown as { core: { room: { stop(): boolean } } }).core;
+		const shown: unknown[] = [];
+		const old = editor.documentModel;
+		vi.spyOn(room, 'stop').mockImplementation(() => {
+			shown.push(editor.documentModel);
+			return true;
+		});
+		await chrome(editor).run('new');
+		expect(shown).toEqual([old]);
+	});
+
 	it('does not call storage when the host cancels file-command', async () => {
 		const editor = mount();
 		const { storage, saves } = recording();

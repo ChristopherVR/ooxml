@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWorkbook } from 'ooxml-core/xlsx';
 import { loadWorkbook, saveWorkbook } from 'ooxml-core/xlsx/load';
-import type { DocumentSaveMeta, DocumentStorage } from 'ooxml-core/embedding';
-import { runFileCommand } from './editor-files';
+import type { DocumentSaveMeta, DocumentStorage, FileCommandDetail } from 'ooxml-core/embedding';
+import { loadInto, runFileCommand, startNew } from './editor-files';
 import * as fileCommands from './file-commands';
 import { shellFixture } from './test-support/shell';
 import { XlsxEditorElement, defineXlsxEditor } from './index';
@@ -86,6 +86,62 @@ describe('<xlsx-editor> host-owned storage', () => {
 		await runFileCommand(core, 'saveAs', 'Budget', { chrome: chrome() });
 		expect(saves[0]![1]).toMatchObject({ fileName: 'Budget.xlsx', reason: 'saveAs' });
 		expect(core.fileName).toBe('Budget final.xlsx');
+	});
+
+	it.each([undefined, 'invoice' as const])(
+		'stores a workbook from File > New (%s) as a new file, then saves to that one',
+		async (template) => {
+			const { core } = shellFixture();
+			const { storage, saves } = recording({ fileName: 'Stored.xlsx' });
+			core.storage = storage;
+			await runFileCommand(core, 'save', undefined);
+			await startNew(core, chrome(), template);
+			core.fileName = 'Renamed late.xlsx';
+			await runFileCommand(core, 'save', undefined);
+			expect(saves[1]![1]).toMatchObject({ fileName: 'Renamed late.xlsx', reason: 'saveAs' });
+			expect(saves[1]![1].keepOriginal).toBeUndefined();
+			await runFileCommand(core, 'save', undefined);
+			expect(saves[2]![1]).toMatchObject({ fileName: 'Stored.xlsx', reason: 'save' });
+		},
+	);
+
+	it('ends that when a file opens, not when the host echoes the workbook back', async () => {
+		const { core } = shellFixture();
+		const { storage, saves } = recording();
+		core.storage = storage;
+		await runFileCommand(core, 'new', undefined);
+		core.setWorkbook(core.workbook);
+		expect(core.startedNew).toBe(true);
+		await loadInto(core, await saveWorkbook(createWorkbook(), 'xlsx'), 'Opened.xlsx');
+		await runFileCommand(core, 'save', undefined);
+		expect(saves[0]![1]).toMatchObject({ fileName: 'Opened.xlsx', reason: 'save' });
+	});
+
+	it('leaves the shared room before it starts a new workbook', async () => {
+		const { core } = shellFixture();
+		const old = core.workbook;
+		const stop = vi.spyOn(core.collab, 'stop').mockImplementation(() => {
+			expect(core.workbook).toBe(old);
+		});
+		await runFileCommand(core, 'new', undefined);
+		expect(stop).toHaveBeenCalledTimes(1);
+		expect(core.workbook).not.toBe(old);
+	});
+
+	it('hands a template to a host that takes over New', async () => {
+		const { core, host } = shellFixture();
+		const old = core.workbook;
+		const details: FileCommandDetail[] = [];
+		host.addEventListener('file-command', (event) => {
+			event.preventDefault();
+			details.push((event as CustomEvent<FileCommandDetail>).detail);
+		});
+		await startNew(core, chrome(), 'invoice');
+		expect(core.workbook).toBe(old);
+		expect(details[0]?.command).toBe('new');
+		const { fileName, bytes } = await details[0]!.document!();
+		expect(fileName).toBe('Invoice.xlsx');
+		await expect(loadWorkbook(bytes)).resolves.toHaveProperty('sheets');
 	});
 
 	it('does not call storage when the host cancels file-command', async () => {
