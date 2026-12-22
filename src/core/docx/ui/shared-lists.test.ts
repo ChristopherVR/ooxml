@@ -329,6 +329,31 @@ describe('a header part that several sections use', () => {
 		}
 	});
 
+	it.each(['the removal', 'the addition'])(
+		'keeps its text when it leaves its last section and enters another, %s on top',
+		(last) => {
+			const headers = { default: { partName: 'word/header1.xml', blocks: blocks('kept') } };
+			const base = JSON.stringify([
+				{ endsAtBlockId: 'a', headers },
+				{ endsAtBlockId: 'b' },
+				{ endsAtBlockId: 'z' },
+			]);
+			const removed = JSON.stringify([{ endsAtBlockId: 'b' }, { endsAtBlockId: 'z' }]);
+			const added = JSON.stringify([
+				{ endsAtBlockId: 'a', headers },
+				{ endsAtBlockId: 'b', headers },
+				{ endsAtBlockId: 'z' },
+			]);
+			const [current, value] = last === 'the removal' ? [added, removed] : [removed, added];
+			const doc = schema.node('doc', { sectionParts: current });
+			const { doc: next } = new ListAttrStep('sectionParts', value, base).apply(doc);
+			expect(parseSectionParts(next!.attrs.sectionParts)).toMatchObject([
+				{ endsAtBlockId: 'b', headers },
+				{ endsAtBlockId: 'z' },
+			]);
+		},
+	);
+
 	it('is left out where its name leads out of the package', () => {
 		for (const name of ['../../evil.xml', 'word/../../evil.xml', 'word\\..\\evil.xml', ''])
 			expect(parseSectionParts(sections(part('x', name), part('y')))![0]!.headers).toEqual({});

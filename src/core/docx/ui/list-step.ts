@@ -86,6 +86,26 @@ export const entriesByKey = (lists: Lists): Map<string, Entry> =>
 const textsOf = (lists: Lists): Map<string, string> =>
 	new Map([...entriesByKey(lists)].map(([key, entry]) => [key, JSON.stringify(entry)]));
 
+/**
+ * Adds to `lists` the texts that its headers and footers name and it lacks, from the first of
+ * `sources` that has them: one person can take a header from its last section while another gives
+ * it to a section.
+ */
+function addNamedTexts(lists: Lists, sources: readonly Lists[]): void {
+	const held = new Set(lists.content?.map(({ id }) => id));
+	const named = new Set(
+		[...(lists.headers ?? []), ...(lists.footers ?? [])].map(
+			(slot) => (slot as Entry & { part?: { partName?: unknown } }).part?.partName,
+		),
+	);
+	for (const { content = [] } of sources)
+		for (const text of content)
+			if (named.has(text.id) && !held.has(text.id)) {
+				held.add(text.id);
+				(lists.content ??= []).push(text);
+			}
+}
+
 export function changedEntries(attr: string, from: unknown, to: unknown): ReadonlySet<string> {
 	const { read } = codecOf(attr);
 	const [before, after] = [textsOf(read(from) ?? {}), textsOf(read(to) ?? {})];
@@ -127,6 +147,7 @@ function changeEntries(
 				? [...kept, ...added]
 				: withParents([...kept, ...added], lists[name] ?? []);
 	}
+	addNamedTexts(changed, [lists, target]);
 	return write(changed);
 }
 
