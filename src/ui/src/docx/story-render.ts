@@ -19,6 +19,7 @@ import {
 	type ThemeCatalog,
 } from 'ooxml-core/docx';
 import { paragraphAttrs } from 'ooxml-core/docx/ui';
+import { renderDomSpec } from './render-dom-spec';
 import { schema } from './schema';
 import { runToInlineNodes } from './run-adapter';
 import { stylePreviewRuns } from './preview-run-styles';
@@ -86,7 +87,7 @@ function storySerializer(
 		}
 		if (node.attrs.shape) return shapeElement(node, model, options.pictureUrl);
 		if (node.attrs.ink || node.attrs.legacyInk) return inkNodeView(node).dom as HTMLElement;
-		const content = DOMSerializer.renderSpec(document, image(node)).dom as HTMLElement;
+		const content = renderDomSpec(node, image(node)).dom;
 		if (content.tagName !== 'IMG' || !options.pictureUrl) return content;
 		const frame = document.createElement('span');
 		placePicture(frame, node);

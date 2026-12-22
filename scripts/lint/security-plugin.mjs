@@ -1299,6 +1299,31 @@ const noUncheckedPastedJson = {
 	},
 };
 
+const noUnguardedDomSpec = {
+	meta: {
+		type: 'problem',
+		docs: {
+			description: 'ProseMirror is given the attributes when a DOM spec is drawn by hand.',
+		},
+		messages: {
+			raw: "Without the node's or mark's attributes as its fourth argument, renderSpec draws an array that a collaborator put among them as an element. Draw the spec with renderDomSpec (ooxml-ui docx/render-dom-spec) or a DOMSerializer's serializeNode.",
+		},
+		schema: [],
+	},
+	create(context) {
+		return {
+			CallExpression(node) {
+				if (
+					methodName(node) === 'renderSpec' &&
+					node.callee.object.name === 'DOMSerializer' &&
+					node.arguments.length < 4
+				)
+					context.report({ node, messageId: 'raw' });
+			},
+		};
+	},
+};
+
 export default {
 	meta: { name: 'security' },
 	rules: {
@@ -1322,5 +1347,6 @@ export default {
 		'no-unchecked-resource-src': noUncheckedResourceSrc,
 		'no-raw-markup-attribute': noRawMarkupAttribute,
 		'no-unchecked-pasted-json': noUncheckedPastedJson,
+		'no-unguarded-dom-spec': noUnguardedDomSpec,
 	},
 };

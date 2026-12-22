@@ -22,4 +22,11 @@ describe('image node placeholder', () => {
 		const spec = imageNodeSpec.toDOM!(node) as [string, Record<string, string>];
 		expect(spec[1].style).toBe('width:0px;height:30px');
 	});
+
+	it('draws its label as text, whatever a peer put in the attribute', () => {
+		const node = schema.nodes.image!.create({ unsupported: ['p', { title: 'x' }] });
+		expect((imageNodeSpec.toDOM!(node) as unknown as readonly unknown[])[2]).toBe(
+			'p,[object Object]',
+		);
+	});
 });

@@ -147,7 +147,7 @@ export function pictureElement(
 			width: '100%',
 			bottom: `${2.52 * (4 / 3)}px`,
 			height: `${object.rule.heightPx}px`,
-			background: object.rule.color,
+			backgroundColor: object.rule.color,
 			...(object.rule.shaded
 				? { boxShadow: 'inset 0.32px 0.32px 0 #a0a0a0, inset -0.32px -0.32px 0 #e3e3e3' }
 				: {}),
@@ -273,7 +273,7 @@ export function pictureElement(
 			top: `${shadow.dy}px`,
 			width: `${shadow.extent.widthPx}px`,
 			height: `${shadow.extent.heightPx}px`,
-			background: shadow.color.startsWith('#') ? shadow.color : `#${shadow.color}`,
+			backgroundColor: shadow.color.startsWith('#') ? shadow.color : `#${shadow.color}`,
 			opacity: String(shadow.opacity),
 			maskImage: `url(${JSON.stringify(url)})`,
 			maskSize: '100% 100%',

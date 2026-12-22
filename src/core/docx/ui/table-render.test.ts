@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { tableCellStyle, tableGridColumns, tableStyle } from './table-render';
+import {
+	cssBorderSide,
+	paragraphBoxCss,
+	tableCellStyle,
+	tableGridColumns,
+	tableStyle,
+} from './table-render';
 
 describe('tableGridColumns', () => {
 	it('gives the grid widths in pixels when there is one per column (#322)', () => {
@@ -51,5 +57,38 @@ describe('tableStyle', () => {
 		);
 		expect(tableStyle({ styleIndentTwips: 720 })).toContain('margin-left:48px');
 		expect(tableStyle({ alignment: 'left', styleAlignment: 'center' })).not.toContain('auto');
+	});
+});
+
+describe('style text from attributes that a co-author wrote', () => {
+	const color = '#000000;margin:9px';
+
+	it('draws a line from its checked colour, size and style only', () => {
+		expect(cssBorderSide({ style: 'dashed', sizeEighthPoints: 12, color: '#4472C4' })).toBe(
+			'2px dashed #4472C4',
+		);
+		expect(cssBorderSide({ style: 'single', color: 'auto' })).toBe('1px solid #000000');
+		const bad = { style: ['double'], sizeEighthPoints: '8px', color } as never;
+		expect(cssBorderSide(bad)).toBe('1px none #000000');
+	});
+
+	it('leaves out a cell fill that is no colour', () => {
+		expect(tableCellStyle({ shadingFill: '#D9E2F3' })).toContain('background-color:#D9E2F3');
+		expect(tableCellStyle({ shadingFill: color })).not.toContain('margin');
+		const borders = JSON.stringify({ right: { style: 'single', color, shadow: true } });
+		expect(tableCellStyle({ borders })).not.toContain('margin');
+		expect(tableStyle({ borders: JSON.stringify({ top: { style: 'single', color } }) })).toContain(
+			'--dve-cell-border:1px solid #000000',
+		);
+	});
+
+	it('reads margins and paragraph spaces as numbers', () => {
+		expect(tableCellStyle({ margins: 'null' })).toContain('padding:var(--dve-cell-padding-top');
+		expect(tableCellStyle({ margins: '{"left":"5px"}' })).toContain('var(--dve-cell-padding-left');
+		const top = { style: 'single', spacePoints: '1px;margin:9px' };
+		const group = { joinPrevious: false, joinNext: false, insideBelowPx: '9px' as never };
+		const css = paragraphBoxCss(JSON.stringify({ top }), color, undefined, group).join(';');
+		expect(css).toContain('padding-top:0px;padding-bottom:0px');
+		expect(css).not.toContain('margin');
 	});
 });

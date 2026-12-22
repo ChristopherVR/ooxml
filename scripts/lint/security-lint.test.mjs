@@ -139,6 +139,11 @@ describe('security lint rules', () => {
 			"export const rule = { getAttrs: (el: HTMLElement) => ({ props: clean(JSON.parse(el.getAttribute('data-x') ?? 'null')) }) }; export const read = (el: HTMLElement) => JSON.parse(el.dataset.own!);",
 		],
 		[
+			'no-unguarded-dom-spec',
+			'export const draw = (node: Node) => DOMSerializer.renderSpec(document, toDOM(node)).dom;',
+			'export const draw = (node: Node) => DOMSerializer.renderSpec(document, toDOM(node), null, node.attrs).dom;',
+		],
+		[
 			'no-super-linear-backtracking',
 			'export const f = (x: string) => /r="(\\w*?)(\\d+)"/.test(x);',
 			'export const f = (x: string) => /r="([A-Z]*)(\\d+)"/.test(x);',

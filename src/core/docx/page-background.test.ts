@@ -118,6 +118,7 @@ describe('page colour', () => {
 			expected!.slice(1).toUpperCase(),
 		);
 		expect(displayedPageColor({ pageColor: 'FFCC00' })).toBe('FFCC00');
+		expect(displayedPageColor({ pageColor: 'FFCC00 none' })).toBeUndefined();
 	});
 
 	it('writes a picked theme page colour with its cached value, as Word does', async () => {

@@ -1,7 +1,7 @@
-import { DOMSerializer } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 import type { MarkViewConstructor } from 'prosemirror-view';
 import type { ReviewDisplayMode } from 'ooxml-core/docx';
+import { renderDomSpec } from './render-dom-spec';
 
 const FORMAT_MARKS = [
 	'bold',
@@ -28,11 +28,9 @@ export function reviewRunMarksPlugin(getMode: () => ReviewDisplayMode): Plugin {
 	const markViews: Record<string, MarkViewConstructor> = {};
 	for (const name of FORMAT_MARKS)
 		markViews[name] = (mark, view, inline) => {
-			const rendered = DOMSerializer.renderSpec(
-				view.dom.ownerDocument,
-				mark.type.spec.toDOM!(mark, inline),
-			);
-			const dom = rendered.dom as HTMLElement;
+			const spec = mark.type.spec.toDOM!(mark, inline);
+			const rendered = renderDomSpec(mark, spec, view.dom.ownerDocument);
+			const { dom } = rendered;
 			const originals = new Map(
 				['style', 'class', 'lang', 'dir'].map((name) => [name, dom.getAttribute(name)]),
 			);

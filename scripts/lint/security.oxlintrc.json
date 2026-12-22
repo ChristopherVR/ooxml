@@ -31,7 +31,8 @@
 		"security/no-adjacent-overlapping-runs": "error",
 		"security/no-unchecked-resource-src": "error",
 		"security/no-raw-markup-attribute": "error",
-		"security/no-unchecked-pasted-json": "error"
+		"security/no-unchecked-pasted-json": "error",
+		"security/no-unguarded-dom-spec": "error"
 	},
 	"ignorePatterns": [
 		"**/dist/**",
@@ -62,7 +63,8 @@
 				"security/no-unchecked-resource-src": "off",
 				"security/no-remote-media-fetch": "off",
 				"security/no-raw-markup-attribute": "off",
-				"security/no-unchecked-pasted-json": "off"
+				"security/no-unchecked-pasted-json": "off",
+				"security/no-unguarded-dom-spec": "off"
 			}
 		},
 		{

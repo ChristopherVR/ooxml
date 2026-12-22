@@ -335,3 +335,21 @@ describe('document protection and form field shading settings', () => {
 		}
 	});
 });
+
+describe('a drop-down that a co-author wrote', () => {
+	const shown = (dropDown: unknown) =>
+		formFieldDisplayText({
+			text: '',
+			fieldChar: 'begin',
+			formField: { kind: 'dropDown', dropDown },
+		} as never);
+
+	it('shows an entry that is text, or nothing', () => {
+		expect(shown({ entries: ['a', 'b'], result: 1 })).toBe('b');
+		expect(shown({ entries: ['a', 'b'], result: 9, default: 1 })).toBe('b');
+		expect(shown({ entries: ['a', ['b']], result: 1 })).toBe('a');
+		expect(shown({ entries: ['a'], result: 0.5 })).toBe('a');
+		for (const entries of [[['b']], [], null, { 0: ['b'], length: 1 }])
+			expect(shown({ entries })).toBe('');
+	});
+});
