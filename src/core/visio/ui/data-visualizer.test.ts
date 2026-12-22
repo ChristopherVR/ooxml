@@ -117,6 +117,15 @@ describe('Data Visualizer', () => {
 		expect(now.steps.get('4')).not.toBe(was.steps.get('4'));
 		for (const key of ['1>2', '2>3', '3>5'])
 			expect(now.linkKeys.get(key)).toBe(was.linkKeys.get(key));
+		// What replaces a removed shape is named, so that its comments go over.
+		const plan = visioDataVisualizerEdits(before, parse(edited).steps, 'basic').batches[0]!;
+		expect(plan.filter((edit) => edit.type === 'delete-shape')).toContainEqual({
+			type: 'delete-shape',
+			pageId: before.id,
+			shapeId: was.steps.get('4'),
+			deferred: true,
+			replacedBy: { pageId: before.id, shapeId: now.steps.get('4') },
+		});
 		const text = (id: string) => after.shapes.find((shape) => shape.id === id)!.text.plainText;
 		expect(text(now.steps.get('3')!)).toBe('Dispatch');
 		expect(text(now.linkKeys.get('2>3')!)).toBe('Available');

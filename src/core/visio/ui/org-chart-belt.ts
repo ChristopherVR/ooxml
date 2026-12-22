@@ -96,6 +96,11 @@ export function visioOrgSwapMaster(
 			y: (box.minY + box.maxY) / 2 / ratio,
 		}),
 		rest,
-		removal: { type: 'delete-shape', pageId: page.id, shapeId: old.id },
+		removal: {
+			type: 'delete-shape',
+			pageId: page.id,
+			shapeId: old.id,
+			replacedBy: { pageId: page.id, shapeId: newId },
+		},
 	};
 }

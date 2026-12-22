@@ -70,7 +70,8 @@ async function named(bytes: Uint8Array, ids: readonly string[]) {
 	const zip = await JSZip.loadAsync(imported.bytes);
 	const path = 'visio/data/recordsets.xml';
 	const sets = await zip.file(path)!.async('string');
-	const rows = ids.map((id) => link(id)).join('') + link('1', '7');
+	const conflicts = ids.map((id) => link(id).replace('RowMap', 'RefreshConflict')).join('');
+	const rows = ids.map((id) => link(id)).join('') + link('1', '7') + conflicts;
 	zip.file(path, sets.replace('</DataRecordSet>', `${rows}</DataRecordSet>`));
 	return zip.generateAsync({ type: 'uint8array' });
 }
@@ -82,6 +83,7 @@ async function names(bytes: Uint8Array) {
 		rows: [...sets.matchAll(/<RowMap\b[^>]*\bPageID="(\d+)"[^>]*\bShapeID="(\d+)"/g)].map(
 			(match) => `${match[1]}/${match[2]}`,
 		),
+		conflicts: (sets.match(/<RefreshConflict\s/g) ?? []).length,
 		sets: (sets.match(/<DataRecordSet\s/g) ?? []).length,
 	};
 }
@@ -98,7 +100,12 @@ describe('what a deletion takes along', () => {
 	])('removes the comments and data links of %s, replies included', async (_, on, ids) => {
 		const bytes = await named(await drawing(), on);
 		const saved = await editVsdx(bytes, ids.map(remove));
-		expect(await names(saved.bytes)).toEqual({ comments: ['other page'], rows: ['7/1'], sets: 1 });
+		expect(await names(saved.bytes)).toEqual({
+			comments: ['other page'],
+			rows: ['7/1'],
+			conflicts: 0,
+			sets: 1,
+		});
 		expect(saved.changedParts).toEqual(
 			expect.arrayContaining(['visio/comments.xml', 'visio/data/recordsets.xml']),
 		);
@@ -111,6 +118,7 @@ describe('what a deletion takes along', () => {
 		expect(await names(saved.bytes)).toEqual({
 			comments: ['on 3', 'reply 3', 'other page'],
 			rows: ['0/3', '7/1'],
+			conflicts: 1,
 			sets: 1,
 		});
 		expect(saved.changedParts).not.toContain('visio/comments.xml');
@@ -123,6 +131,31 @@ describe('what a deletion takes along', () => {
 			{ type: 'create-rectangle', pageId: '0', shapeId: '3', x: 1, y: 1, width: 1, height: 1 },
 		]);
 		expect((await names(again.bytes)).comments).toEqual(['other page']);
+	});
+
+	it.each(['3', '20'])('hands those of shape %s to the shape that replaces it', async (id) => {
+		const bytes = await named(await drawing(), [id === '20' ? '21' : id]);
+		const replaced = { ...remove(id), replacedBy: { pageId: '7', shapeId: '1' } } as VisioEdit;
+		const saved = await editVsdx(bytes, [replaced]);
+		expect(await names(saved.bytes)).toMatchObject({ rows: ['7/1', '7/1'], conflicts: 1 });
+		const { comments } = await parseVsdx(saved.bytes);
+		expect(comments!.map((item) => `${item.pageId}/${item.shapeId}`)).toEqual(
+			comments!.map(() => '7/1'),
+		);
+		expect(comments).toHaveLength(3);
+	});
+
+	it('removes them when the replacement is not there, and refuses one that is no ID', async () => {
+		const bytes = await named(await drawing(), ['3']);
+		const replacedBy = (shapeId: unknown) =>
+			[{ ...remove('3'), replacedBy: { pageId: '0', shapeId } }] as VisioEdit[];
+		expect((await names((await editVsdx(bytes, replacedBy('99'))).bytes)).comments).toEqual([
+			'other page',
+		]);
+		for (const shapeId of ['0', '1/2', 7, null])
+			await expect(editVsdx(bytes, replacedBy(shapeId))).rejects.toMatchObject({
+				code: 'INVALID_EDIT',
+			});
 	});
 
 	it('removes those of a deleted page', async () => {

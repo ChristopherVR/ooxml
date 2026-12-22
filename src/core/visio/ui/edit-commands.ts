@@ -1,3 +1,4 @@
+import { snapshotReplacedBy } from '../edit-replaced-by';
 import { snapshotPositionFollower } from '../edit-commands';
 import type { VisioEdit } from '../index';
 import { isVisioFormatEdit, snapshotFormatting } from '../edit-formatting-commands';
@@ -189,6 +190,7 @@ export function snapshotEdits(edits: readonly VisioEdit[]): VisioEdit[] {
 					type: command.type,
 					...target,
 					...(command.deferred ? { deferred: true } : {}),
+					...snapshotReplacedBy(command.replacedBy),
 				};
 			case 'rotate-shape':
 				numbers(command.angle);

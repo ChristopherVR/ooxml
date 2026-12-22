@@ -97,6 +97,23 @@ describe('org chart Belt masters and reporting-line glue', () => {
 		expect(page.shapes.find((item) => item.id === plan.newId)?.name).toMatch(/^Position Belt/);
 	});
 
+	it('keeps the comments of a position that becomes a Manager Belt', async () => {
+		const bytes = await apply(await template(), [
+			{
+				type: 'add-comment',
+				pageId: '0',
+				shapeId: T(4),
+				author: 'Ada',
+				text: 'Hiring',
+				date: '2026-12-22T00:00:00Z',
+			},
+		]);
+		const plan = visioOrgAddPosition(await pageOf(bytes), T(4), 'subordinate')!;
+		const after = await parseVsdx(await apply(bytes, plan.edits));
+		const promoted = visioOrgHierarchy(after.pages[0]!).parentOf(plan.newId);
+		expect(after.comments).toMatchObject([{ text: 'Hiring', shapeId: promoted }]);
+	});
+
 	it('carries every Shape Data row of the position to the Manager Belt', async () => {
 		const bytes = await template();
 		const custom = await apply(bytes, [

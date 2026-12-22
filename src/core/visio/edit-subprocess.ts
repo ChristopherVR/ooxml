@@ -91,6 +91,8 @@ export async function editVsdxSubprocess(
 				type: 'delete-shape' as const,
 				pageId: edit.pageId,
 				shapeId,
+				// Its copy on the new page, with the comments made on it.
+				replacedBy: { pageId: edit.newPageId, shapeId },
 			})),
 		);
 		await step([

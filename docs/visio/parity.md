@@ -2025,7 +2025,10 @@ profile name) and Delete change single entries. The author is the File >
 Account profile name (or "Anonymous"). The core creates the comments part, its
 relationship and the content-type override when the drawing has none; at most
 10 000 comments of up to 16 384 characters are kept. Deleting a shape, lane or
-page deletes its comments and its data links with it, and the same undo brings them back. Commented shapes and the
+page deletes its comments and its data links with it, and the same undo brings
+them back when you edit alone. In a shared session the comments are one part and
+the last person to write it wins, so an undo or a deletion can cost a comment
+someone else made in the meantime. Commented shapes and the
 page show a count marker on the canvas that opens the conversation. Not
 supported: Visio for the web's threaded comments, @mentions, comment
 positioning on the page, and native Visio reopen of core-written comments (not

@@ -1,3 +1,4 @@
+import type { VisioShapeDelete } from '../edit-delete';
 import type { VisioEdit } from '../edit-commands';
 import type { VisioPage } from '../model';
 import { visioShapePageBounds } from './diagram-parts';
@@ -93,15 +94,17 @@ export function visioDataVisualizerEdits(
 	}
 	const gone = new Set(keptLinks.values());
 	const goneSteps = new Set(kept.values());
-	const removals: VisioEdit[] = [
+	const removals = new Map<string, VisioShapeDelete>();
+	for (const shapeId of [
 		...old.links.filter((shapeId) => !gone.has(shapeId)),
 		...[...old.steps.values()].filter((shapeId) => !goneSteps.has(shapeId)),
-	].map((shapeId): VisioEdit => ({
-		type: 'delete-shape',
-		pageId: page.id,
-		shapeId,
-		deferred: true,
-	}));
+	])
+		removals.set(shapeId, { type: 'delete-shape', pageId: page.id, shapeId, deferred: true });
+	/** What is drawn again keeps the comments made on the old shape. */
+	const replaces = (old: string | undefined, shapeId: string) => {
+		const removal = removals.get(old ?? '');
+		if (removal) removal.replacedBy = { pageId: page.id, shapeId };
+	};
 	const edits: VisioEdit[] = [];
 	const notes: string[] = [];
 	const pageEdits: VisioEdit[] = [];
@@ -212,6 +215,7 @@ export function visioDataVisualizerEdits(
 			});
 	}
 	const shapeIds = new Map(steps.map((step) => [step.id, kept.get(step.id) ?? id()]));
+	for (const [stepId, shapeId] of shapeIds) replaces(old.steps.get(stepId), shapeId);
 	const data = (shapeId: string, step: VisioVisualizerStep): VisioEdit[] => [
 		...step.values.map((value): VisioEdit => ({
 			type: 'set-shape-data',
@@ -284,6 +288,7 @@ export function visioDataVisualizerEdits(
 			const from = at.get(step.id)!;
 			const to = at.get(link.id)!;
 			const shapeId = id();
+			replaces(old.linkKeys.get(key), shapeId);
 			edits.push(
 				{
 					type: 'create-line',
@@ -311,7 +316,7 @@ export function visioDataVisualizerEdits(
 	// One batch, so a draw or redraw is one undo step. The caller falls back to applying page
 	// edits on their own when the page cannot be enlarged.
 	return {
-		batches: [[...pageEdits, ...edits, ...removals]].filter((batch) => batch.length),
+		batches: [[...pageEdits, ...edits, ...removals.values()]].filter((batch) => batch.length),
 		notes,
 	};
 }

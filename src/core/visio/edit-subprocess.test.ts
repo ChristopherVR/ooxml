@@ -87,6 +87,31 @@ describe('Visio subprocess', () => {
 		);
 	});
 
+	it('takes the comments of the selection to the new page', async () => {
+		const noted = await editVsdx(await drawing(), [
+			{
+				type: 'add-comment',
+				pageId: '0',
+				shapeId: '1',
+				author: 'Ada',
+				text: 'Check this',
+				date: '2026-12-22T00:00:00Z',
+			},
+		]);
+		const result = await editVsdx(noted.bytes, [
+			{
+				type: 'create-subprocess',
+				pageId: '0',
+				newPageId: '1',
+				name: 'Detail',
+				selection: { shapeIds: ['1', '2'], shapeId: '4', x: 3.5, y: 3, width: 1.5, height: 0.75 },
+			},
+		]);
+		expect((await parseVsdx(result.bytes)).comments).toMatchObject([
+			{ text: 'Check this', pageId: '1', shapeId: '1' },
+		]);
+	});
+
 	it('refuses invalid commands and refuses atomically when a step fails', async () => {
 		const bytes = await drawing();
 		const base = { type: 'create-subprocess', pageId: '0', newPageId: '1', name: 'X' } as const;

@@ -5089,12 +5089,15 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P1** A group drawn here is deleted with its members and the glue between them unless a member
       (by its master too) or its layer is locked. Comments, with their replies, and data links go
       with any shape, group member, lane or page that is deleted and come back with the same undo
-      (`edit-validation-prune.ts`); ungrouping removes the comments on the group itself, whose number
-      goes. A stencil shape is kept while other metadata or a page formula names
-      it (`edit-delete-references.ts`). A turned or flipped group lets go of straight
-      connectors (written 2026-12-22, tests not run yet). In a shared session, a comment another
-      person adds at the moment of the deletion can still be left without its shape.
-      Open: deleting a group in one transaction with other kinds of edits is refused, and so is
+      (`edit-validation-prune.ts`). They go over to the shape that replaces one (a promoted org
+      chart position, a redrawn Data Visualizer step, Create Subprocess from Selection). Ungrouping
+      removes the comments on the group itself, whose number goes. A stencil shape is kept while
+      other metadata or a page formula names it (`edit-delete-references.ts`). A turned or flipped group lets go of straight
+      connectors (written 2026-12-22, tests not run yet).
+      In a shared session the comments and the data links are each one part, and the last person to
+      write it wins: undo does not always bring a comment back once someone else has changed
+      another, and a deletion can cost a comment made at the same moment.
+      Open: merge comments per entry in a room; deleting a group in one transaction with other kinds of edits is refused, and so is
       ungrouping a turned group that holds stencil shapes or connectors with bends, whose result
       in Visio was not recorded.
 - [x] **P1** A group holding an instance of a group master moves, turns and resizes: the

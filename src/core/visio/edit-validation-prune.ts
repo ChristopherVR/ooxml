@@ -1,6 +1,7 @@
 import type { EditVsdxResult, VisioEdit } from './edit';
 import { openEditablePackage } from './edit-package';
 import { COMMENTS } from './edit-comments';
+import type { VisioReplacedBy } from './edit-replaced-by';
 import { openRelatedPart, writeRelatedPart, type RelatedPartKind } from './edit-related-part';
 import { DATA_RECORDSETS_TYPE } from './data-recordsets';
 import { VALIDATION } from './edit-validation-part';
@@ -68,6 +69,31 @@ async function removedByName(
 	return removed;
 }
 
+/** The deleted shapes, by `page/shape`, that another shape of the result takes the place of. */
+async function replacedShapes(
+	before: VisioPackage,
+	oldPages: PageParts,
+	now: VisioPackage,
+	newPages: PageParts,
+	edits: readonly VisioEdit[],
+): Promise<Map<string, VisioReplacedBy>> {
+	const result = new Map<string, VisioReplacedBy>();
+	for (const edit of edits) {
+		if (edit.type !== 'delete-shape' || !edit.replacedBy) continue;
+		const { pageId, shapeId } = edit.replacedBy;
+		const [old, next] = [oldPages.get(edit.pageId), newPages.get(pageId)];
+		if (!old || !next || !(await pageShapeIds(now, next)).has(shapeId)) continue;
+		const deleted = shapesOf(await visioXml(before, old, 'PageContents')).find(
+			(shape) => idOf(shape) === edit.shapeId,
+		);
+		// The members of a replaced group are other shapes in the new one: its own number is all
+		// that is known, so what is said about a member stays with the group.
+		for (const shape of deleted ? [deleted, ...shapesOf(deleted)] : [])
+			result.set(`${edit.pageId}/${idOf(shape)}`, { pageId, shapeId });
+	}
+	return result;
+}
+
 interface Named {
 	pageId?: string;
 	shapeId?: string;
@@ -100,7 +126,7 @@ const ISSUES: NamingPart = {
 	entries: (root) => children(child(root, 'Issues'), 'Issue'),
 	target: targetOf,
 };
-/** Comments and data links; the recordset a link belongs to stays. */
+/** Comments and data links with their refresh conflicts; the recordset they belong to stays. */
 const LINKS: readonly NamingPart[] = [
 	{
 		kind: COMMENTS,
@@ -109,7 +135,11 @@ const LINKS: readonly NamingPart[] = [
 	},
 	{
 		kind: RECORDSETS,
-		entries: (root) => children(root, 'DataRecordSet').flatMap((set) => children(set, 'RowMap')),
+		entries: (root) =>
+			children(root, 'DataRecordSet').flatMap((set) => [
+				...children(set, 'RowMap'),
+				...children(set, 'RefreshConflict'),
+			]),
 		target: ownTarget,
 	},
 ];
@@ -118,7 +148,8 @@ const mayRemove = (edit: VisioEdit) =>
 
 /**
  * Drops what names a shape or page that an edit removed, so that one that gets a freed ID later
- * starts without it: comments, the links of data rows, and saved Check Diagram issues. An edit
+ * starts without it: comments, the links of data rows, and saved Check Diagram issues. Comments
+ * and links of a shape that another one replaces go over to that one. An edit
  * that adds a shape or page also drops the issues that already named nothing: Visio leaves those
  * in the file until the next check. Everything else stays as it is.
  */
@@ -176,6 +207,7 @@ export async function dropNamesOfRemovedTargets(
 			else if (page === pageId && shapeId !== undefined && !had.has(shapeId))
 				stale.add(`${pageId}/${shapeId}`);
 	}
+	const replacements = await replacedShapes(before, oldPages, now, newPages, edits);
 	const isGone = (part: NamingPart, { pageId, shapeId }: Named) =>
 		pageId !== undefined &&
 		[pageId, `${pageId}/${shapeId}`].some(
@@ -201,7 +233,14 @@ export async function dropNamesOfRemovedTargets(
 		if (target.created) continue;
 		const gone = part.entries(target.root).filter((entry) => isGone(part, part.target(entry)));
 		if (!gone.length) continue;
-		for (const entry of gone) entry.parentNode!.removeChild(entry);
+		for (const entry of gone) {
+			const { pageId, shapeId } = part.target(entry);
+			const next = part === ISSUES ? undefined : replacements.get(`${pageId}/${shapeId}`);
+			if (next) {
+				entry.setAttribute('PageID', next.pageId);
+				entry.setAttribute('ShapeID', next.shapeId);
+			} else entry.parentNode!.removeChild(entry);
+		}
 		const pruned = await writeRelatedPart(context, part.kind, target, result.diagnostics);
 		final = {
 			...pruned,

@@ -1,3 +1,4 @@
+import { snapshotReplacedBy, type VisioReplacedBy } from './edit-replaced-by';
 import {
 	isVisioValidationEdit,
 	snapshotValidationEdit,
@@ -259,6 +260,8 @@ export type VisioGeometryEdit =
 			 * instance can only be deleted that way), still as one edit for the caller.
 			 */
 			deferred?: boolean;
+			/** The shape that takes this one's place; it keeps the comments and the data link. */
+			replacedBy?: VisioReplacedBy;
 	  })
 	| VisioConnectorEdit;
 /** Insert a new page after an existing page. By default only PageSheet settings are copied. */
@@ -609,7 +612,12 @@ export function snapshotVisioEdits(
 				};
 			}
 			case 'delete-shape':
-				return { ...target, type: edit.type, ...(edit.deferred ? { deferred: true } : {}) };
+				return {
+					...target,
+					type: edit.type,
+					...(edit.deferred ? { deferred: true } : {}),
+					...snapshotReplacedBy(edit.replacedBy),
+				};
 			default:
 				return fail('INVALID_EDIT', 'Unsupported edit command.');
 		}

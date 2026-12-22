@@ -8,7 +8,7 @@ import { VISIO_LEGACY_NS, VISIO_NS, attribute } from './sheet';
 
 const ID_ATTRIBUTES = ['FromSheet', 'ToSheet', 'ShapeID', 'SheetID'];
 /** Entries that go with their shape (`edit-validation-prune.ts`), by the document's part. */
-const PRUNED = { comments: 'CommentEntry', recordsets: 'RowMap' } as const;
+const PRUNED = { comments: ['CommentEntry'], recordsets: ['RowMap', 'RefreshConflict'] };
 /** Check Diagram's issues go with their shape too; masters number their shapes themselves. */
 const OTHER_SCOPES = new Set(['Validation', 'MasterContents', 'Masters']);
 
@@ -64,10 +64,10 @@ export async function assertDeletedUnreferenced(
 	};
 
 	const documentPart = await related(pkg, '', 'document');
-	const pruned = new Map<string, string>();
-	for (const [name, entry] of Object.entries(PRUNED)) {
+	const pruned = new Map<string, readonly string[]>();
+	for (const [name, entries] of Object.entries(PRUNED)) {
 		const path = documentPart && (await related(pkg, documentPart, name, false));
-		if (path) pruned.set(path, entry);
+		if (path) pruned.set(path, entries);
 	}
 	for (const path of pkg.paths()) {
 		if (!/^visio\/(?!masters\/).*\.xml$/i.test(path) || pagePaths.has(path)) continue;
@@ -85,7 +85,8 @@ export async function assertDeletedUnreferenced(
 			let { pageId } = item;
 			if (known(node)) {
 				// A style names no shape of a page.
-				if (node.localName === 'StyleSheets' || node.localName === pruned.get(path)) continue;
+				if (node.localName === 'StyleSheets' || pruned.get(path)?.includes(node.localName))
+					continue;
 				if (node.localName === 'Page' && root.localName === 'Pages') pageId = attribute(node, 'ID');
 				inspect(node, path, pageId);
 			}
