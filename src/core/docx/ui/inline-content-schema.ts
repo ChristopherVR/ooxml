@@ -70,6 +70,8 @@ export const imageNodeSpec: NodeSpec = {
 		title: { default: null },
 		drawingId: { default: null },
 		drawingName: { default: null },
+		/** Marked decorative in the file: assistive technology skips it. */
+		decorative: { default: null },
 		anchored: { default: false },
 		/** Floating picture wrapping/position (`PicturePlacement`) as JSON; display only. */
 		placement: { default: null },

@@ -216,6 +216,7 @@ const LABELS = {
 	'custom-complex-script-language-tag': 'Custom complex script language tag',
 	'run-direction': 'Run direction',
 	'track-changes': 'Track changes',
+	'check-accessibility': 'Check Accessibility',
 	'compare-documents': 'Compare',
 	'combine-documents': 'Combine',
 	'tracking-options': 'Tracking options',

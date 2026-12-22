@@ -254,6 +254,15 @@ export {
 	type RevisionSpan,
 	type UncomparedDocumentPart,
 } from './compare/index';
+export { checkDocumentAccessibility } from './accessibility';
+export type {
+	AccessibilityCheckOptions,
+	AccessibilityIssue,
+	AccessibilityLocation,
+	AccessibilityReport,
+	AccessibilityRule,
+	AccessibilitySeverity,
+} from './accessibility-check';
 export { DEFAULT_TABLE_BORDERS } from './table-defaults';
 export {
 	setTableAlignment,

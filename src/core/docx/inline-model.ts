@@ -102,6 +102,8 @@ export interface InlineImage {
 	drawingName?: string;
 	/** From `wp:docPr/@title`. */
 	title?: string;
+	/** Word's "Mark as decorative" (`adec:decorative` in the `wp:docPr` extensions); read only. */
+	decorative?: true;
 	/** Whether the drawing has a `wp:anchor` and participates in page float layout. */
 	anchored?: boolean;
 	/** An absolute legacy VML picture with source-backed placement. */

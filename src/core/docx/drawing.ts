@@ -299,6 +299,9 @@ function unsupportedKindLabel(uri: string): string {
 	return 'Drawing object';
 }
 
+/** The drawing extension that marks an object as decorative, for assistive technology to skip. */
+const DECORATIVE_NS = 'http://schemas.microsoft.com/office/drawing/2017/decorative';
+
 /** Parses a `w:drawing` (inline or floating) element into an inline image model, or an honest placeholder. */
 function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineImage {
 	const inline = firstNS(node, WP_NS, 'inline');
@@ -310,6 +313,8 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 	const altText = docPr?.getAttribute('descr') || undefined;
 	const title = docPr?.getAttribute('title') || undefined;
 	const drawingName = docPr?.getAttribute('name') || undefined;
+	const flag = descendantNS(docPr, DECORATIVE_NS, 'decorative')?.getAttribute('val');
+	const decorative = flag === '1' || flag === 'true' || undefined;
 	const anchored = Boolean(anchor && anchor !== inline) || undefined;
 	const placement = anchored && anchor ? parsePlacement(anchor) : undefined;
 	const graphicData = descendantNS(anchor, A_NS, 'graphicData');
@@ -341,7 +346,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 				: {}),
 			widthPx,
 			heightPx,
-			...definedProps({ altText, title, drawingName, anchored }),
+			...definedProps({ altText, title, drawingName, decorative, anchored }),
 			...(placement ? { placement } : {}),
 			...(svg ? { svgPartName: svg.partName } : {}),
 			...(webVideo ? { webVideo } : {}),
@@ -353,7 +358,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 			...preview,
 			widthPx,
 			heightPx,
-			...definedProps({ altText, title, drawingName, anchored }),
+			...definedProps({ altText, title, drawingName, decorative, anchored }),
 			...definedProps({ unsupported, payload }),
 			...(placement ? { placement } : {}),
 		};
@@ -365,7 +370,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 			contentType: 'application/octet-stream',
 			widthPx,
 			heightPx,
-			...definedProps({ altText, title, drawingName, anchored }),
+			...definedProps({ altText, title, drawingName, decorative, anchored }),
 			unsupported: 'Ink',
 			...(placement ? { placement } : {}),
 			ink: parseInkGraphic(graphicData, context.rels, widthPx, heightPx),
@@ -422,7 +427,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 		widthPx,
 		heightPx,
 		...(Object.values(inlineEffectExtentPx).some(Boolean) ? { inlineEffectExtentPx } : {}),
-		...definedProps({ altText, title, drawingName, anchored }),
+		...definedProps({ altText, title, drawingName, decorative, anchored }),
 		unsupported: textBox ? 'Text box' : unsupportedKindLabel(uri),
 		...(diagram ? { diagram } : {}),
 		...(chart ? { chart } : {}),
