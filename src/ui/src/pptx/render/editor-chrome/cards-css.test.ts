@@ -66,6 +66,39 @@ describe('cards look stylesheet', () => {
 		);
 	});
 
+	it('flattens the bordered cards inside the side pane, not the popovers or list rows', () => {
+		const { host, value } = mount('self');
+		host.querySelector('[data-pptx-chrome="inspector"]')!.insertAdjacentHTML(
+			'beforeend',
+			`<div id="vanilla" class="pptxv-inspector-section"></div>
+			<div id="vue" class="pptx-vue-media-card rounded border border-border bg-card p-2"></div>
+			<div id="row" class="rounded border border-border bg-muted p-2"></div>
+			<button id="button" class="rounded border border-border bg-card p-2"></button>`,
+		);
+		for (const card of ['#vanilla', '#vue']) {
+			expect(value(card, 'background')).toBe('transparent');
+			expect(value(card, 'padding')).toMatch(/^6px 0(px)? 10px$/);
+		}
+		expect(value('#row', 'background')).toBeUndefined();
+		expect(value('#button', 'background')).toBeUndefined();
+	});
+
+	it('lines the controls of caption rows up in a second column', () => {
+		const { host, value } = mount('self');
+		host.querySelector('[data-pptx-chrome="inspector"]')!.insertAdjacentHTML(
+			'beforeend',
+			`<label class="flex items-center gap-2"><span>A</span><input id="vue" type="text"></label>
+			<label class="pptxv-field pptxv-field-select"><span class="pptxv-field-label">B</span><pptx-ui-select id="vanilla"></pptx-ui-select></label>
+			<label class="flex items-center gap-2"><span>C</span><input id="check" type="checkbox"></label>
+			<div class="flex items-center gap-2"><span>D</span><input id="pair" type="number"><input type="number"></div>
+			<label class="flex flex-col"><span>E</span><input id="stacked" type="text"></label>`,
+		);
+		for (const control of ['#vue', '#vanilla'])
+			expect(value(control, 'margin-inline-start')).toBe('auto');
+		for (const control of ['#check', '#pair', '#stacked'])
+			expect(value(control, 'margin-inline-start')).toBeUndefined();
+	});
+
 	it('keeps the palette: no literal colours outside the shadow fallback', () => {
 		const withoutShadow = EDITOR_CARDS_CSS.replaceAll(/rgb\(60 64 67 \/ \d+%\)/g, '');
 		expect(withoutShadow).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);

@@ -68,8 +68,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `e2e/a11y/keyboard.spec.ts`.
 
 - [ ] **P2** The opt-in cards look (`data-office-look="cards"`, the suite Simple view default) is
-      uneven: Vanilla and Vue keep some bordered inner cards, not every field row becomes the
-      two-column grid. (The lists of selects, the font picker and submenus take the look's menu
+      uneven. Since 2026-12-22 PowerPoint's side pane draws the inner cards of Vanilla and Vue
+      without a border, and rows of one caption and one text, number or list control line up in two
+      columns; the browser check has not run yet. Rows with a colour well, several controls or a
+      stacked caption, and Angular's own row styles, keep their layout. (The lists of selects, the font picker and submenus take the look's menu
       radius and shadow since 2026-12-22.) In Simple view Word, Excel and Visio also pick up the pill
       status groups and 12px menus.
 - [ ] **P2** Japanese and Korean exist only for PowerPoint: the suite's shared language list

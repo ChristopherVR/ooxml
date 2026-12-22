@@ -13,6 +13,12 @@ const C = EDITOR_CARDS_ROOT;
 const LIGHT_SHADOW = '0 1px 3px rgb(60 64 67 / 20%), 0 2px 6px rgb(60 64 67 / 8%)';
 const FIELD =
 	':is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]), select, pptx-ui-select)';
+/** Cards inside the side pane: the marked ones, Vanilla's sections and bordered utility-class boxes. */
+const INNER_CARD =
+	':is([data-pptx-chrome="inspector-card"], .pptx-editor-card, .pptxv-inspector-section, div.border.bg-card.p-2)';
+/** A row holding one caption and its control, written as a flex row. */
+const FIELD_ROW =
+	':is(:is(label, div).flex.items-center.gap-2, .pptxv-field-select, .pptxv-inspector-section label:not([class]))';
 const SURFACES =
 	'[data-pptx-chrome="slides"], [data-pptx-chrome="inspector"], [data-pptx-chrome="notes"]';
 const SURFACE = `:is(${SURFACES})`;
@@ -86,7 +92,7 @@ export const EDITOR_CARDS_CSS = `
   ${C} :is([data-pptx-chrome="inspector-heading"], .pptx-editor-heading) {
     font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
   }
-  ${C} [data-pptx-chrome="inspector"] :is([data-pptx-chrome="inspector-card"], .pptx-editor-card) {
+  ${C} [data-pptx-chrome="inspector"] ${INNER_CARD} {
     padding: 6px 0 10px; border: 0; border-radius: 0; background: transparent;
   }
   ${C} [data-pptx-chrome="inspector"] ${FIELD} {
@@ -94,6 +100,11 @@ export const EDITOR_CARDS_CSS = `
     min-height: var(--office-pane-field-height, 32px);
     border-radius: var(--office-radius-control, 7px);
   }
+  /* Field rows share two columns: the caption takes what the control's 60% leaves. */
+  ${C} [data-pptx-chrome="inspector"] ${FIELD_ROW} > span:first-child + ${FIELD}:last-child {
+    flex: 0 1 60%; width: auto; min-width: 0; margin-inline-start: auto;
+  }
+  ${C} [data-pptx-chrome="inspector"] .pptxv-field-select > .pptxv-field-label { white-space: normal; }
   ${C} [data-pptx-chrome="inspector"] :is(.grid, [data-pptx-chrome="presentation-fields"]) { gap: 8px 10px; }
   ${C} :is(pptx-ui-theme-editor, pptx-ui-chart-format-pane):not([inline]) {
     overflow: hidden; border-left-color: transparent;
