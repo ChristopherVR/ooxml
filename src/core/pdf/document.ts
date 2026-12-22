@@ -27,6 +27,8 @@ export interface PdfLimits {
 	maxPages?: number;
 	/** Largest input, in bytes (512 MiB by default). */
 	maxFileBytes?: number;
+	/** Most decoded bytes of all object streams together; unlimited by default. */
+	maxObjectBytes?: number;
 }
 
 export interface PdfOpenOptions {
@@ -38,6 +40,7 @@ const DEFAULTS = {
 	maxStreamBytes: 64 * 1024 * 1024,
 	maxPages: 10_000,
 	maxFileBytes: 512 * 1024 * 1024,
+	maxObjectBytes: Infinity,
 };
 
 /** A page dictionary with the attributes it inherits from the page tree. */
@@ -54,6 +57,7 @@ export class PdfDocument {
 	readonly #cache = new Map<string, PdfValue>();
 	readonly #objectStreams = new Map<number, Promise<Map<number, PdfValue>>>();
 	readonly #memos = new Map<string, WeakMap<object, Promise<unknown>>>();
+	#objectBytes = 0;
 	readonly limits: Required<PdfLimits>;
 	/** What every page of this document may spend in all (see {@link PdfWork}). */
 	readonly work: PdfWork;
@@ -174,6 +178,8 @@ export class PdfDocument {
 				const stream = await this.resolve(new PdfRef(num, 0));
 				if (!(stream instanceof PdfStream)) return objects;
 				const data = await this.streamBytes(stream);
+				if ((this.#objectBytes += data.length) > this.limits.maxObjectBytes)
+					throw new Error('The PDF unpacks to too much data.');
 				const count = stream.dict.get('N');
 				const first = stream.dict.get('First');
 				if (!isNumber(count) || !isNumber(first)) return objects;
