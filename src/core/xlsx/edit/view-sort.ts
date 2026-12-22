@@ -122,8 +122,7 @@ export function setViewSort(
 		!target ||
 		matches.length !== 1 ||
 		options.leftToRight ||
-		keys.some((key) => key.customList?.some((value) => value.includes(','))) ||
-		new Set(keys.map((key) => key.col)).size !== keys.length
+		keys.some((key) => key.customList?.some((value) => value.includes(',')))
 	)
 		throw new Error(UNSUPPORTED_VIEW);
 	if (!keys.length) {

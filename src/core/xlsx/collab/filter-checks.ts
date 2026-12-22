@@ -8,6 +8,10 @@ import { every, isBool, isInt, isNum, optional, small } from './setting-checks';
 const isToken = (raw: unknown): boolean => typeof raw === 'string' && /^\w{1,32}$/.test(raw);
 const isAny = (raw: unknown): boolean => isNum(raw, -1e308, 1e308);
 
+/** An icon of a set: the first digit of its name says how many it has, and "NoIcons" has one. */
+const isIcon = (set: unknown, id: unknown): boolean =>
+	optional(id, (v) => isInt(v, (Number(String(set ?? 3)[0]) || 1) - 1));
+
 const isColor = (raw: unknown): boolean =>
 	isRecord(raw) &&
 	optional(raw.rgb, (v) => typeof v === 'string' && /^(?:[\da-f]{2}){3,4}$/i.test(v)) &&
@@ -87,8 +91,7 @@ const CRITERIA: Record<string, (raw: unknown) => boolean> = {
 		isBool(raw.cellColor) &&
 		optional(raw.dxfId, (v) => isInt(v, 2 ** 31)) &&
 		optional(raw.style, isDxf),
-	icon: (raw) =>
-		isRecord(raw) && isText(raw.iconSet, 64) && optional(raw.iconId, (v) => isInt(v, 64)),
+	icon: (raw) => isRecord(raw) && isText(raw.iconSet, 64) && isIcon(raw.iconSet, raw.iconId),
 	hiddenButton: isBool,
 };
 
@@ -134,7 +137,7 @@ export const isViewLevel = (level: Record<string, unknown>): boolean => {
 		(colored ? isDxf(style) : style === undefined) &&
 		(sortBy === 'icon' || (iconSet === undefined && iconId === undefined)) &&
 		optional(iconSet, (v) => isText(v, 64)) &&
-		optional(iconId, (v) => isInt(v, 64))
+		isIcon(iconSet, iconId)
 	);
 };
 
@@ -156,6 +159,6 @@ export const isSort = (raw: unknown): boolean =>
 			optional(c.dxfId, (v) => isInt(v, 2 ** 31)) &&
 			optional(c.style, isDxf) &&
 			optional(c.iconSet, (v) => isText(v, 64)) &&
-			optional(c.iconId, (v) => isInt(v, 64)),
+			isIcon(c.iconSet, c.iconId),
 	) &&
 	small(raw, 262_144);

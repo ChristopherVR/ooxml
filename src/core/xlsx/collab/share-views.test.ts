@@ -255,6 +255,7 @@ describe('sheet views in a shared workbook', () => {
 		['a colour without its format', { color: { cellColor: true, dxfId: 3 } }],
 		['a malformed format', { color: { cellColor: true, style: { fill: { type: 'gradient' } } } }],
 		['a malformed colour', { color: { cellColor: false, style: { font: { color: { rgb: 5 } } } } }],
+		['an icon the set does not have', { icon: { iconSet: '3Stars', iconId: 3 } }],
 		['conditions without a value', { custom: { conditions: [{ operator: 'equal' }] } }],
 	])('refuses a view with %s', async (_name, criteria) => {
 		const [a, b] = pair();

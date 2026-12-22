@@ -2,8 +2,9 @@
 // each view's name and GUID with the filters and sorts it applies.
 import { elements, NS, type XmlElement } from '../../xml/index';
 import { parseRange } from '../address';
+import { isX14IconSet, showsIconSet } from '../conditional-icons';
 import { hasFilterCriteria } from '../filter-menu';
-import { readFilterColumn } from './filter-columns';
+import { readFilterColumn, x14IconFilter } from './filter-columns';
 import { parseDxf } from './styles';
 import { att, boolAttr, numAttr, selfContainedXml, xAtt } from './xml-util';
 import { isWorkbookTooLargeError, parseReadOnlyDataXml } from './limits';
@@ -37,6 +38,8 @@ function modeledCriteria(filter: XmlElement) {
 		return false;
 	const [criteria, extra] = elements(filter);
 	if (!criteria) return true;
+	const icon = x14IconFilter(criteria);
+	if (icon) return !extra && !elements(icon).length && modeled(icon, 'iconSet', 'iconId');
 	if (extra || criteria.namespaceURI !== NS.x) return false;
 	const items = elements(criteria);
 	if (items.some((child) => child.namespaceURI !== NS.x || elements(child).length)) return false;
@@ -155,6 +158,7 @@ function filtersOf(
 	view: XmlElement,
 	resolve?: ReturnType<typeof identities>,
 	palette?: readonly string[],
+	sheet?: Worksheet,
 ): SheetViewFilter[] | undefined {
 	if (!modeled(view, 'id', 'name')) return;
 	const filters: SheetViewFilter[] = [];
@@ -183,7 +187,6 @@ function filtersOf(
 				if (!modeled(column, 'caseSensitive', 'sortMethod')) return;
 				if (entry.sort || (att(column, 'sortMethod') ?? 'none') !== 'none') return;
 				const levels: NonNullable<SheetViewFilter['sort']>['levels'] = [];
-				const sorted = new Set<number>();
 				for (const rule of elements(column)) {
 					if (rule.namespaceURI !== NAMED_SHEET_VIEWS_NS || rule.localName !== 'sortRule') return;
 					if (!modeled(rule, 'id', 'colId')) return;
@@ -221,11 +224,9 @@ function filtersOf(
 						offset === undefined ||
 						offset < 0 ||
 						!Number.isInteger(offset) ||
-						sorted.has(offset) ||
-						sorted.size >= 64
+						levels.length >= 64
 					)
 						return;
-					sorted.add(offset);
 					levels.push({ offset, ...order });
 				}
 				if (levels.length)
@@ -259,6 +260,9 @@ function filtersOf(
 			seen.add(offset);
 			if (!modeledCriteria(filter)) return;
 			const criterion = readFilterColumn(filter);
+			// Without a rule that shows the icons, the filter would hide every row or none.
+			const set = criterion.icon?.iconSet;
+			if (set && isX14IconSet(set) && sheet && !showsIconSet(sheet, set)) return;
 			if (!!dxf !== !!criterion.color) return;
 			if (dxf && criterion.color) criterion.color.style = parseDxf(dxf, new Map(), palette);
 			const [criteria] = elements(filter);
@@ -332,7 +336,7 @@ export function readNamedSheetViews(
 				const id = node.getAttribute('id') ?? '';
 				if (node.parentNode !== root || !id || ids.has(id.toLowerCase()) || !name) blockChanges?.();
 				ids.add(id.toLowerCase());
-				const filters = filtersOf(node, resolve, palette);
+				const filters = filtersOf(node, resolve, palette, sheet);
 				if (name)
 					views.push({
 						id,

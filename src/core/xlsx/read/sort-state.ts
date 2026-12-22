@@ -1,7 +1,8 @@
-import type { XmlElement } from '../../xml/index';
+import { elements, NS, type XmlElement } from '../../xml/index';
 import { parseRange } from '../address';
 import type { DifferentialStyle, SortBy, SortCondition, SortState } from '../model';
-import { att, boolAttr, numAttr, xChildren } from './xml-util';
+import { x14Choice } from './filter-columns';
+import { att, boolAttr, numAttr } from './xml-util';
 
 const SORT_BY = new Set<string>(['value', 'cellColor', 'fontColor', 'icon']);
 
@@ -13,7 +14,12 @@ export function readSortState(
 	const range = parseRange(att(node, 'ref') ?? '');
 	if (!node || !range) return undefined;
 	const conditions: SortCondition[] = [];
-	for (const child of xChildren(node, 'sortCondition')) {
+	for (const entry of elements(node)) {
+		const child =
+			entry.namespaceURI === NS.x && entry.localName === 'sortCondition'
+				? entry
+				: x14Choice(entry, 'sortCondition');
+		if (!child) continue;
 		const ref = parseRange(att(child, 'ref') ?? '');
 		if (!ref) continue;
 		const condition: SortCondition = { ref };

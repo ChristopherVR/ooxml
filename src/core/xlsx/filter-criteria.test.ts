@@ -153,12 +153,19 @@ describe('filter criteria evaluation', () => {
 		const sheet = workbook.sheets[0]!;
 		for (let i = 0; i < 3; i++) putCell(sheet, i + 1, 0, { value: i });
 		const range = parseRange('A1:A4')!;
-		const test = compileAutoFilter(
-			workbook,
-			sheet,
-			{ range, columns: [{ offset: 0, icon: { iconSet: '3Arrows', iconId: 2 } }] },
-			{ formatAt: (row) => ({ icon: { set: '3Arrows', index: row - 1 } }) },
-		);
-		expect([1, 2, 3].filter(test)).toEqual([3]);
+		const run = () =>
+			[1, 2, 3].filter(
+				compileAutoFilter(
+					workbook,
+					sheet,
+					{ range, columns: [{ offset: 0, icon: { iconSet: '3Arrows', iconId: 2 } }] },
+					{ formatAt: (row) => ({ icon: { set: '3Arrows', index: row - 1 } }) },
+				),
+			);
+		// No rule of the model shows the set (a custom one, say), so no row is hidden for it.
+		expect(run()).toEqual([1, 2, 3]);
+		const rule = { type: 'iconSet', priority: 1, iconSet: '3Arrows', thresholds: [] } as const;
+		sheet.conditionalFormats.push({ ranges: [range], rules: [{ ...rule, thresholds: [] }] });
+		expect(run()).toEqual([3]);
 	});
 });

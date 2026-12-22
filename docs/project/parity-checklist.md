@@ -1062,8 +1062,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       view, selections shown to and from collaborators are mapped to the sorted rows
       (`collab/view-rows.test.ts`; at most 1,000 rows and 32 pieces of a selection). An editor
       released before colour and icon sorts leaves such a shared view alone. Still preserved
-      without being applied: filters by an x14 icon set, sorts by stroke, two sort levels on one
-      column and sorts of rich values.
+      without being applied: sorts by stroke and sorts of rich values. Two sort levels on one column
+      and filters by the Excel 2010 icon sets (3 stars, 3 triangles, 5 boxes, as
+      `x14:iconFilter`, MS-XLSX 2.2.4.12) are applied and saved; what is written has not been
+      opened in Excel, and it holds no fallback for Excel 2007. A view that filters by such a set
+      stays unapplied when no icon rule of the model shows it.
+- [ ] **P2** Icon rules with icons of the user's own choice (`x14:iconSet/@custom`) or with a formula
+      that turns them on are kept in the file, but not drawn, edited, filtered or sorted by. Rules
+      and sorts with the 3 stars, 3 triangles and 5 boxes are read and written in the `x14`
+      extension (`conditional-extensions.ts`, `write/sort-state.ts`); not opened in Excel.
       ActiveX controls never run and their properties and events are not read.
 - [x] **P2** Collaboration does not share filters, panes and views, page setup, protection,
       floating images and drawings or document properties (PivotTables and in-cell pictures are

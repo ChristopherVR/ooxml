@@ -1,4 +1,5 @@
-import type { XmlElement } from '../../xml/index';
+import { elements, first, NS, type XmlElement } from '../../xml/index';
+import { isX14IconSet } from '../conditional-icons';
 import type {
 	AutoFilterColumn,
 	DateGroupItem,
@@ -7,7 +8,16 @@ import type {
 	DynamicFilterType,
 	FilterOperator,
 } from '../model';
-import { att, xAtt, boolAttr, numAttr, outerXml, xChildren, xFirst } from './xml-util';
+import {
+	att,
+	xAtt,
+	boolAttr,
+	numAttr,
+	outerXml,
+	selfContainedXml,
+	xChildren,
+	xFirst,
+} from './xml-util';
 
 /** The default SpreadsheetML declaration xmldom adds to a serialized fragment's first tag. */
 const MAIN_NS_DECL =
@@ -33,6 +43,28 @@ function readDateGroup(node: XmlElement): DateGroupItem | undefined {
 		if (value !== undefined) item[key] = value;
 	}
 	return item;
+}
+
+/** The one `x14` element in the choice of an `mc:AlternateContent`, when it has that name. */
+export function x14Choice(alternate: XmlElement | undefined, name: string): XmlElement | undefined {
+	if (alternate?.namespaceURI !== NS.mc || alternate.localName !== 'AlternateContent')
+		return undefined;
+	const choice = first(alternate, 'Choice', NS.mc);
+	const [node, extra] = choice ? elements(choice) : [];
+	return !extra && node?.namespaceURI === NS.x14 && node.localName === name ? node : undefined;
+}
+
+/**
+ * An icon filter of an Excel 2010 set: `x14:iconFilter` in the choice of an `mc:AlternateContent`
+ * (MS-XLSX 2.2.4.12). Undefined for anything else in there, which stays as read.
+ */
+export function x14IconFilter(alternate: XmlElement | undefined): XmlElement | undefined {
+	const icon = x14Choice(alternate, 'iconFilter');
+	const set = att(icon, 'iconSet');
+	const id = numAttr(icon, 'iconId');
+	return set && isX14IconSet(set) && Number.isInteger(id) && id! >= 0 && id! < Number(set[0])
+		? icon
+		: undefined;
 }
 
 /** Reads a `<filterColumn>`; `dxfs` resolves a colour filter's differential format. */
@@ -91,13 +123,16 @@ export function readFilterColumn(
 			...(style ? { style: structuredClone(style) } : {}),
 		};
 	}
-	const icon = xFirst(column, 'iconFilter');
+	const alternate = first(column, 'AlternateContent', NS.mc);
+	const icon = xFirst(column, 'iconFilter') ?? x14IconFilter(alternate);
 	const iconSet = att(icon, 'iconSet');
 	if (iconSet) {
 		const iconId = numAttr(icon, 'iconId');
 		entry.icon = { iconSet, ...(iconId !== undefined ? { iconId } : {}) };
 	}
 	if (boolAttr(column, 'hiddenButton')) entry.hiddenButton = true;
-	entry.sourceXml = outerXml(column).replace(MAIN_NS_DECL, '');
+	// A kept `Requires` needs its prefix declared inside the fragment.
+	const xml = alternate ? selfContainedXml(column) : outerXml(column);
+	entry.sourceXml = xml.replace(MAIN_NS_DECL, '');
 	return entry;
 }

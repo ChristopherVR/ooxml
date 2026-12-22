@@ -1,4 +1,5 @@
 import { NS, parseXml } from '../../xml/index';
+import { isX14IconSet } from '../conditional-icons';
 import type { AutoFilter, AutoFilterColumn } from '../model';
 import { readAutoFilter } from '../read/sheet-props';
 import { sameModel } from './snapshot';
@@ -42,6 +43,15 @@ function sourceCriteria(xml: string) {
 	}
 }
 
+/** An `x14` element for Excel 2010 with what older readers get instead (MS-XLSX 2.2.4.12). */
+export const x14ChoiceXml = (choice: string, fallback = ''): string =>
+	el(
+		'mc:AlternateContent',
+		{ 'xmlns:mc': NS.mc },
+		el('mc:Choice', { 'xmlns:x14': NS.x14, Requires: 'x14' }, choice) +
+			(fallback && el('mc:Fallback', {}, fallback)),
+	);
+
 function criteriaXml(column: AutoFilterColumn, styles: StyleWriter | undefined): string {
 	if (column.top10) {
 		const { top, percent, value, filterValue } = column.top10;
@@ -73,8 +83,12 @@ function criteriaXml(column: AutoFilterColumn, styles: StyleWriter | undefined):
 		const id = style && styles ? styles.dxfId(style) : dxfId;
 		return el('colorFilter', { dxfId: id, cellColor: cellColor ? undefined : false });
 	}
-	if (column.icon)
-		return el('iconFilter', { iconSet: column.icon.iconSet, iconId: column.icon.iconId });
+	if (column.icon) {
+		const { iconSet, iconId } = column.icon;
+		return iconId !== undefined && isX14IconSet(iconSet)
+			? x14ChoiceXml(el('x14:iconFilter', { iconSet, iconId }))
+			: el('iconFilter', { iconSet, iconId });
+	}
 	const values = (column.values ?? []).map((value) => el('filter', { val: xstring(value) }));
 	const groups = (column.dateGroups ?? []).map((g) =>
 		el('dateGroupItem', {

@@ -1,6 +1,7 @@
 // Evaluation of one AutoFilter column's criteria (ECMA-376 18.3.2): value checklist with date
 // groups, custom conditions, top 10, dynamic, colour and icon filters.
 import { getCell } from './cells';
+import { showsIconSet } from './conditional-icons';
 import { displayText } from './display-text';
 import { inDateGroup, inDynamicPeriod, todaySerial } from './filter-dynamic';
 import { compileWildcard } from './formula/functions/wildcard';
@@ -217,7 +218,8 @@ export function compileAutoFilter(
 			if (test) tests.push(test);
 		} else if (column.icon) {
 			const { iconSet, iconId } = column.icon;
-			if (options.formatAt)
+			// A set no modelled rule shows (a custom one, say) says nothing about the rows.
+			if (options.formatAt && (iconId === undefined || showsIconSet(sheet, iconSet)))
 				tests.push((row) => {
 					const icon = options.formatAt?.(row, col)?.icon;
 					return iconId === undefined ? !icon : icon?.set === iconSet && icon.index === iconId;

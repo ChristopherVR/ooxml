@@ -1,6 +1,7 @@
 import { NS } from '../../xml/index';
 import { boundingStart, formatAddress, formatRange } from '../address';
 import { dataBarBaseLengths } from '../conditional-extensions';
+import { isX14IconSet } from '../conditional-icons';
 import type { CfvoThreshold, ConditionalFormat, ConditionalRule } from '../model';
 import { writeFormulaText } from '../read/formula-text';
 import { timePeriodFormula } from '../time-period';
@@ -92,6 +93,8 @@ function ruleXml(rule: ConditionalRule, styles: StyleWriter, anchor: string): st
 			return el('cfRule', { ...base, ...stop }, bar + ext);
 		}
 		case 'iconSet':
+			// Written with the sheet's extensions (`conditionalExtensionsXml`).
+			if (isX14IconSet(rule.iconSet)) return '';
 			return el(
 				'cfRule',
 				{ ...base, ...stop },
@@ -165,6 +168,7 @@ export function conditionalFormatsXml(
 			const first = boundingStart(format.ranges);
 			const anchor = first ? formatAddress(first) : 'A1';
 			const rules = format.rules.map((rule) => ruleXml(rule, styles, anchor)).join('');
+			if (!rules) return '';
 			return `<conditionalFormatting sqref="${format.ranges.map((r) => formatRange(r)).join(' ')}">${rules}</conditionalFormatting>`;
 		})
 		.join('');

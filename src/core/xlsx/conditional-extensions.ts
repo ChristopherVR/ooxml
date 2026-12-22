@@ -1,10 +1,11 @@
 import { NS, buildXml, children, elements, first, parseXml, type XmlElement } from '../xml/index';
-import type { ConditionalFormat, ConditionalRule, Worksheet } from './model';
+import { isX14IconSet } from './conditional-icons';
+import type { CfvoThreshold, ConditionalFormat, ConditionalRule, Worksheet } from './model';
 import { formatRange } from './address';
 import { readExtendedConditionalFormula } from './read/conditional';
 import { parseSqref } from './read/sheet-props';
-import { descendants, selfContainedXml, numAttr } from './read/xml-util';
-import { inlineFragment } from './write/xml-out';
+import { boolAttr, descendants, selfContainedXml, numAttr } from './read/xml-util';
+import { el, escapeText, inlineFragment } from './write/xml-out';
 
 const URI = '{78C0D931-6437-407d-A8EE-F0AAD7539E65}';
 
@@ -57,7 +58,72 @@ function writeSettings(
 	}
 }
 
-/** Move linked x14 data-bar records into the rule model; leave unrelated extensions intact. */
+/**
+ * A rule with an icon set of Excel 2010, which it keeps only here. One with its own choice of icons
+ * or a formula that decides whether it shows is not modelled and stays as it is.
+ */
+function readIconRule(node: XmlElement): ConditionalRule | undefined {
+	const set = first(node, 'iconSet', NS.x14);
+	const iconSet = set?.getAttribute('iconSet') ?? undefined;
+	const priority = numAttr(node, 'priority') ?? 0;
+	if (!set || !isX14IconSet(iconSet) || priority <= 0 || elements(node).length > 1)
+		return undefined;
+	const cfvos = children(set, 'cfvo', NS.x14);
+	if (
+		boolAttr(set, 'custom') ||
+		cfvos.length !== Number(iconSet![0]) ||
+		cfvos.length !== elements(set).length ||
+		cfvos.some((cfvo) => elements(cfvo).some((child) => child.localName !== 'f'))
+	)
+		return undefined;
+	return {
+		type: 'iconSet',
+		iconSet: iconSet!,
+		priority,
+		thresholds: cfvos.map((cfvo) => {
+			const value = first(cfvo, 'f', NS.xm)?.textContent;
+			return {
+				type: (cfvo.getAttribute('type') ?? 'num') as CfvoThreshold['type'],
+				...(value ? { value } : {}),
+				...(boolAttr(cfvo, 'gte') === false ? { gte: false } : {}),
+			};
+		}),
+		...(boolAttr(set, 'reverse') ? { reverse: true } : {}),
+		...(boolAttr(set, 'showValue') === false ? { showValue: false } : {}),
+		...(boolAttr(node, 'stopIfTrue') ? { stopIfTrue: true } : {}),
+	};
+}
+
+const iconRuleXml = (rule: Extract<ConditionalRule, { type: 'iconSet' }>): string =>
+	el(
+		'x14:cfRule',
+		{
+			'xmlns:x14': NS.x14,
+			'xmlns:xm': NS.xm,
+			type: 'iconSet',
+			priority: rule.priority,
+			stopIfTrue: rule.stopIfTrue || undefined,
+		},
+		el(
+			'x14:iconSet',
+			{
+				iconSet: rule.iconSet,
+				showValue: rule.showValue === false ? false : undefined,
+				reverse: rule.reverse || undefined,
+			},
+			rule.thresholds
+				.map(({ type, value, gte }) =>
+					el(
+						'x14:cfvo',
+						{ type, gte: gte === false ? false : undefined },
+						value === undefined ? '' : `<xm:f>${escapeText(value)}</xm:f>`,
+					),
+				)
+				.join(''),
+		),
+	);
+
+/** Move x14 data-bar records and icon rules into the rule model; leave other extensions intact. */
 export function readConditionalExtensions(sheet: Worksheet): void {
 	const rules = new Map<string, Extract<ConditionalRule, { type: 'dataBar' }>>();
 	for (const format of sheet.conditionalFormats)
@@ -68,15 +134,25 @@ export function readConditionalExtensions(sheet: Worksheet): void {
 		const doc = parseXml(xml);
 		let changed = false;
 		for (const node of descendants(doc.documentElement, 'cfRule', NS.x14)) {
-			const rule = rules.get(node.getAttribute('id') ?? '');
-			if (!rule || node.getAttribute('type') !== 'dataBar') continue;
-			rule.extensionXml = selfContainedXml(node);
-			const bar = first(node, 'dataBar', NS.x14);
-			if (bar) {
-				rule.minLength = numAttr(bar, 'minLength') ?? 10;
-				rule.maxLength = numAttr(bar, 'maxLength') ?? 90;
-			}
 			const parent = node.parentNode;
+			const type = node.getAttribute('type');
+			const icons = type === 'iconSet' ? readIconRule(node) : undefined;
+			const rule = rules.get(node.getAttribute('id') ?? '');
+			if (icons) {
+				const group = parent as XmlElement | null;
+				const sqref = group && first(group, 'sqref', NS.xm)?.textContent;
+				const ranges = parseSqref(sqref ?? undefined);
+				if (!ranges.length) continue;
+				sheet.conditionalFormats.push({ ranges, rules: [icons] });
+			} else {
+				if (!rule || type !== 'dataBar') continue;
+				rule.extensionXml = selfContainedXml(node);
+				const bar = first(node, 'dataBar', NS.x14);
+				if (bar) {
+					rule.minLength = numAttr(bar, 'minLength') ?? 10;
+					rule.maxLength = numAttr(bar, 'maxLength') ?? 90;
+				}
+			}
 			parent?.removeChild(node);
 			if (parent && !elements(parent).some((e) => e.localName === 'cfRule')) {
 				const collection = parent.parentNode;
@@ -152,7 +228,11 @@ export function conditionalExtensionsXml(sheet: Worksheet): string {
 	let collection = first(ext, 'conditionalFormattings', NS.x14);
 	for (const format of sheet.conditionalFormats)
 		for (const rule of format.rules) {
-			if (rule.type !== 'dataBar' || !rule.extensionXml || !rule.extensionId) continue;
+			const icons = rule.type === 'iconSet' && isX14IconSet(rule.iconSet) && iconRuleXml(rule);
+			const bar =
+				rule.type === 'dataBar' && rule.extensionXml && rule.extensionId ? rule : undefined;
+			const xml = icons || bar?.extensionXml;
+			if (!xml || !format.ranges.length) continue;
 			if (!ext) {
 				ext = doc.createElementNS(NS.x, 'ext');
 				ext.setAttribute('uri', URI);
@@ -163,9 +243,11 @@ export function conditionalExtensionsXml(sheet: Worksheet): string {
 				ext.appendChild(collection);
 			}
 			const group = doc.createElementNS(NS.x14, 'x14:conditionalFormatting');
-			const node = doc.importNode(parseXml(rule.extensionXml).documentElement, true);
-			writeSettings(node, rule);
-			node.setAttribute('id', rule.extensionId);
+			const node = doc.importNode(parseXml(xml).documentElement, true);
+			if (bar) {
+				writeSettings(node, bar);
+				node.setAttribute('id', bar.extensionId!);
+			}
 			if (node.hasAttribute('priority')) node.setAttribute('priority', String(rule.priority));
 			group.appendChild(node);
 			const sqref = doc.createElementNS(NS.xm, 'xm:sqref');

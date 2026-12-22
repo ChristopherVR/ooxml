@@ -1,7 +1,9 @@
 import { parseXml } from '../../xml/index';
 import { formatRange } from '../address';
+import { isX14IconSet } from '../conditional-icons';
 import type { SortState, Table, Worksheet } from '../model';
 import { readSortState } from '../read/sort-state';
+import { x14ChoiceXml } from './filter-columns';
 import { sameModel } from './snapshot';
 import type { StyleWriter } from './styles';
 import { el } from './xml-out';
@@ -12,7 +14,7 @@ export function sortStateXml(state: SortState | undefined, styles?: StyleWriter)
 	const levels = state.conditions
 		.map((c) => {
 			const dxfId = c.style && styles ? styles.dxfId(c.style) : c.dxfId;
-			return el('sortCondition', {
+			const condition = {
 				descending: c.descending || undefined,
 				sortBy: c.sortBy && c.sortBy !== 'value' ? c.sortBy : undefined,
 				ref: formatRange(c.ref),
@@ -20,7 +22,14 @@ export function sortStateXml(state: SortState | undefined, styles?: StyleWriter)
 				dxfId,
 				iconSet: c.iconSet,
 				iconId: c.iconId,
-			});
+			};
+			if (!isX14IconSet(c.iconSet)) return el('sortCondition', condition);
+			// Older readers get the arrows of a set with as many icons.
+			const iconSet = `${c.iconSet![0]}Arrows`;
+			return x14ChoiceXml(
+				el('x14:sortCondition', condition),
+				el('sortCondition', { ...condition, iconSet }),
+			);
 		})
 		.join('');
 	return el(
