@@ -73,7 +73,13 @@ describe('<docx-editor> cloud file places', () => {
 		editor.fileProviders = [provider()];
 		chrome(editor).backstage.open('open');
 		const page = chrome(editor).backstage.element.querySelector('[data-backstage-page="open"]')!;
-		const switcher = page.querySelector('office-ui-open-places') as HTMLElement;
+		// This device is there while the cloud places load.
+		expect(page.textContent).toContain('Browse');
+		const switcher = await vi.waitFor(() => {
+			const found = page.querySelector<HTMLElement>('office-ui-open-places');
+			if (!found) throw new Error('The places have not loaded');
+			return found;
+		});
 		const tabs = () => [...switcher.shadowRoot!.querySelectorAll<HTMLElement>('[role="tab"]')];
 		expect(tabs().map((b) => b.textContent)).toEqual(['This device', 'Fake Drive']);
 		tabs()[1]!.click();

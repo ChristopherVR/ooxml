@@ -10,7 +10,6 @@ import type { BackstageOptions, BackstageOptionKey } from './backstage-options';
 import type { ResolvedWordCustomization, WordRegionContext } from './customization';
 import type { CloudFileProvider, CloudOpenedFile } from 'ooxml-core/embedding';
 import type { EditorLocale } from './localization';
-import { renderOpenPlaces } from './backstage-open';
 import { signaturePanel } from '../notices/signature-chrome';
 import type { QuickAccessPreferences } from '../chrome/quick-access';
 
@@ -242,9 +241,24 @@ export function renderOpen(context: PageContext): void {
 		}),
 		paragraph(t('Files are processed entirely in the browser.'), 'dve-backstage-muted'),
 	];
+	const page = heading(t('Open'));
+	content.replaceChildren(page, ...device());
 	const providers = handlers.fileProviders();
-	if (providers.length) return renderOpenPlaces(context, providers, device, heading(t('Open')));
-	content.replaceChildren(heading(t('Open')), ...device());
+	if (!providers.length) return;
+	// This device is there at once; the tabs of the cloud places join it when they have loaded.
+	import('./backstage-open').then(
+		({ renderOpenPlaces }) => {
+			if (!page.isConnected) return;
+			const focused = content.contains((content.getRootNode() as ShadowRoot).activeElement);
+			renderOpenPlaces(context, providers, device, page);
+			if (focused) content.querySelector('button')?.focus();
+		},
+		() => {
+			const failed = paragraph(t('cloud.failed'));
+			failed.setAttribute('role', 'alert');
+			if (page.isConnected) content.append(failed);
+		},
+	);
 }
 
 export function renderSaveAs({ handlers, t, content }: PageContext): void {
