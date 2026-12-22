@@ -27,6 +27,20 @@ export interface PictureRemovalHost {
 	fail(): void;
 }
 
+/** The marking buttons, drawn with the shared tokens: the surface sits in dialogs of several products. */
+const MARK_CSS = `.office-picture-marks:not([hidden]) { display: flex; gap: 8px; flex-wrap: wrap; }
+.office-picture-marks button { min-height: 30px; padding: 0 14px; font: inherit; cursor: pointer;
+	border: 1px solid var(--office-border, #c8c6c4); border-radius: var(--office-radius, 4px);
+	background: var(--office-surface, #fff); color: var(--office-foreground, #242424); }
+.office-picture-marks button:hover { background: var(--office-selected, #e5e7eb); }
+.office-picture-marks button[aria-pressed='true'] { border-color: var(--office-accent, #0f6cbd);
+	background: var(--office-selected, #e5e7eb); }
+.office-picture-marks button:focus-visible { outline: 2px solid var(--office-ring, #0f6cbd); outline-offset: 1px; }
+@media (forced-colors: active) {
+	.office-picture-marks button[aria-pressed='true'] { forced-color-adjust: none; border-color: Highlight;
+		background: Highlight; color: HighlightText; }
+}`;
+
 const limit = (value: number) => Math.max(0, Math.min(1, value));
 type Point = readonly [number, number];
 
@@ -64,13 +78,15 @@ export function createPictureRemoval(host: PictureRemovalHost) {
 	let url: string | undefined;
 	let busy = true;
 	const options = doc.createElement('div');
-	options.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
 	const foreground = doc.createElement('button');
 	const background = doc.createElement('button');
 	foreground.type = background.type = 'button';
 	foreground.textContent = strings.markKeep;
 	background.textContent = strings.markRemove;
-	options.append(foreground, background);
+	const style = doc.createElement('style');
+	style.textContent = MARK_CSS;
+	options.className = 'office-picture-marks';
+	options.append(style, foreground, background);
 	const choose = (value: typeof mode) => {
 		mode = value;
 		foreground.setAttribute('aria-pressed', String(value === 'foreground'));

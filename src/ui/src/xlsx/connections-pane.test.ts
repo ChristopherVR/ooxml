@@ -41,6 +41,9 @@ describe('Queries & Connections pane', () => {
 	it('opens beside the sheet, follows edits and closes with Escape', async () => {
 		const { ctx, pane, opener, names, button } = await open();
 		expect(pane.element.hidden).toBe(false);
+		// Its buttons and lists use the dialogs' styles, which no dialog has loaded yet.
+		expect(button('Refresh').className).toBe('xve-btn');
+		expect(ctx.root.querySelector('style')?.textContent).toContain('.xve-btn {');
 		expect(ctx.commands.get('data.queries-connections')?.checked?.(ctx)).toBe(true);
 		expect(names()).toEqual(['people']);
 		expect(pane.element.querySelector('[role="status"]')?.textContent).toContain('Loaded to');

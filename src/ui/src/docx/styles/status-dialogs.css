@@ -41,7 +41,9 @@
 	justify-content: flex-end;
 	gap: 8px;
 }
-.dve-dialog-actions button {
+/* Buttons away from the action row look the same; the rules of a single dialog win. */
+.dve-dialog-actions button,
+:where(.dve-dialog-button) {
 	min-height: 30px;
 	padding: 0 14px;
 	border: 1px solid var(--line);
@@ -51,12 +53,14 @@
 	font: inherit;
 	cursor: pointer;
 }
-.dve-dialog-actions .dve-dialog-primary {
+.dve-dialog-actions .dve-dialog-primary,
+:where(.dve-dialog-primary) {
 	border-color: var(--word);
 	background: var(--word);
 	color: var(--dve-primary-foreground, var(--office-accent-foreground, #fff));
 }
-.dve-dialog-actions button:disabled {
+.dve-dialog-actions button:disabled,
+:where(.dve-dialog-button:disabled) {
 	opacity: 0.55;
 	cursor: default;
 }

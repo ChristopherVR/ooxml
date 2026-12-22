@@ -164,6 +164,27 @@
 	align-self: flex-start;
 	margin-inline-start: 4px;
 }
+/* The plain buttons of the panes; a pane's own rules win. */
+:where(.xve-comments-pane, .xve-a11y-pane, .xve-pivot-pane, .xve-selection-pane) :where(button),
+:where(.xve-chart-series-pane > button) {
+	min-height: 28px;
+	padding: 3px 10px;
+	border: 1px solid var(--line);
+	border-radius: var(--xve-radius, var(--office-radius, 4px));
+	background: var(--surface);
+	color: var(--ink);
+	font: inherit;
+	cursor: pointer;
+}
+:where(.xve-comments-pane, .xve-a11y-pane, .xve-pivot-pane, .xve-selection-pane)
+	:where(button:hover:not(:disabled)),
+:where(.xve-chart-series-pane > button:hover) {
+	background: var(--xl-soft);
+}
+:where(.xve-pivot-pane button:disabled) {
+	opacity: 0.5;
+	cursor: default;
+}
 .xve-connections-pane .xve-listbox {
 	max-height: 40vh;
 }

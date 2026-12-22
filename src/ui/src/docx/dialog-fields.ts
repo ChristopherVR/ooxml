@@ -78,7 +78,7 @@ export function dialogButton(label: string, primary = false) {
 	const button = document.createElement('button');
 	button.type = 'button';
 	button.textContent = label;
-	if (primary) button.className = 'dve-dialog-primary';
+	button.className = primary ? 'dve-dialog-button dve-dialog-primary' : 'dve-dialog-button';
 	return button;
 }
 

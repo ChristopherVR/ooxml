@@ -33,7 +33,8 @@ export interface OpenDialog {
 
 const STYLE_ID = 'xve-command-dialog-css';
 
-function ensureStyles(ctx: EditorContext): void {
+/** Adds the styles of the dialogs' fields and buttons; a pane built from them needs it too. */
+export function ensureStyles(ctx: EditorContext): void {
 	if (ctx.root.getElementById?.(STYLE_ID) ?? ctx.root.querySelector(`#${STYLE_ID}`)) return;
 	const style = ctx.host.ownerDocument.createElement('style');
 	style.id = STYLE_ID;

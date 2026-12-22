@@ -12,7 +12,7 @@ import {
 	type ConnectionTarget,
 } from './dialogs/connections';
 import { listBox, tabs, text } from './dialogs/fields';
-import { button } from './dialogs/frame';
+import { button, ensureStyles } from './dialogs/frame';
 
 type Page = 'queries' | 'connections';
 
@@ -49,6 +49,7 @@ export function createConnectionsPane(ctx: EditorContext, element: HTMLElement) 
 
 	/** The pane's controls in the current language. */
 	function build() {
+		ensureStyles(ctx);
 		const heading = doc.createElement('h2');
 		heading.textContent = ctx.t('Queries & Connections');
 		element.setAttribute('aria-label', heading.textContent);
