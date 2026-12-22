@@ -1,6 +1,6 @@
 /** The profile and new-workspace forms, loaded when one of them is first opened. */
 import { $, escape, choose } from './ui.js';
-import { avatar } from './profile.js';
+import { avatar, unsavedFeedback } from './profile.js';
 import {
 	createAndSelectProfile,
 	currentProfile,
