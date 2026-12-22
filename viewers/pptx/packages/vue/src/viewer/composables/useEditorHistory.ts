@@ -8,6 +8,8 @@ import type { CollaborationHistory, HistoryTheme } from 'ooxml-ui/pptx';
 import { cloneElement, cloneSlide } from 'pptx-viewer-core';
 import type {
 	PptxHandler,
+	PptxHandoutMaster,
+	PptxNotesMaster,
 	PptxSection,
 	PptxSlide,
 	PptxSlideMaster,
@@ -103,6 +105,9 @@ export interface HistorySnapshot {
 	/** The theme's colour scheme, font scheme and name, and the colour map built from them. */
 	theme?: HistoryTheme;
 	themeColorMap?: Record<string, string>;
+	/** The Notes and Handout Masters: an edit replaces the whole value, so no copy is needed. */
+	notesMaster?: PptxNotesMaster | undefined;
+	handoutMaster?: PptxHandoutMaster | undefined;
 }
 
 /**
@@ -146,6 +151,9 @@ export interface UseEditorHistoryOptions {
 	onChange?: () => void;
 	/** The deck theme, recorded with every snapshot so a theme pick undoes like any other edit. */
 	theme?: EditorHistoryThemeSource;
+	/** The two masters outside `slides` that their own views edit. */
+	notesMaster?: Ref<PptxNotesMaster | undefined>;
+	handoutMaster?: Ref<PptxHandoutMaster | undefined>;
 }
 
 /**
@@ -192,6 +200,8 @@ export function useEditorHistory(
 					}
 				: {}),
 			template: cloneTemplateMap(templateElementsBySlideId?.value ?? {}),
+			notesMaster: options?.notesMaster?.value,
+			handoutMaster: options?.handoutMaster?.value,
 			...(theme ? { theme } : {}),
 			...(themeColorMap ? { themeColorMap: { ...themeColorMap } } : {}),
 		};
@@ -226,6 +236,8 @@ export function useEditorHistory(
 		if (templateElementsBySlideId) {
 			templateElementsBySlideId.value = cloneTemplateMap(snap.template);
 		}
+		if (options?.notesMaster) options.notesMaster.value = snap.notesMaster;
+		if (options?.handoutMaster) options.handoutMaster.value = snap.handoutMaster;
 		const active = options?.activeSlideIndex;
 		if (active) {
 			const last = Math.max(snap.slides.length - 1, 0);

@@ -47,6 +47,7 @@ function mountOverlay(canEdit = true, shape = textShape(SHAPE_ID)) {
 		handoutMaster,
 		canvasSize: ref({ width: 960, height: 540 }),
 		notesCanvasSize: ref(undefined),
+		pushHistory: vi.fn(),
 		markDirty: vi.fn(),
 	});
 	const wrapper = mount(MasterViewOverlay, {

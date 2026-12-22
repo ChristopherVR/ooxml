@@ -50,6 +50,8 @@ describe('undo of Home > Layout and of New Slide from a layout', () => {
 			themeColorMap: signal(undefined),
 			slideMasters: signal([]),
 			themeOptions: signal([]),
+			notesMaster: signal(undefined),
+			handoutMaster: signal(undefined),
 		};
 	}
 
@@ -209,6 +211,8 @@ describe('layout artwork hydration', () => {
 				theme: () => undefined,
 				themeColorMap: () => undefined,
 				slideMasters: () => [],
+				notesMaster: () => undefined,
+				handoutMaster: () => undefined,
 			},
 		});
 
@@ -237,6 +241,8 @@ describe('layout artwork hydration', () => {
 				theme: () => undefined,
 				themeColorMap: () => undefined,
 				slideMasters: () => [],
+				notesMaster: () => undefined,
+				handoutMaster: () => undefined,
 			},
 		});
 		svc.templateElementsBySlideId.set({ s1: [element('layout-old-art')] });
@@ -268,6 +274,8 @@ describe('layout artwork hydration', () => {
 				theme: () => undefined,
 				themeColorMap: () => undefined,
 				slideMasters: () => [],
+				notesMaster: () => undefined,
+				handoutMaster: () => undefined,
 			},
 		});
 		const applying = svc.applyLayout(0, 'layout-new');
@@ -295,6 +303,8 @@ describe('editorStateService align', () => {
 				themeColorMap: () => undefined,
 				getHandler: () => null,
 				slideMasters: () => [],
+				notesMaster: () => undefined,
+				handoutMaster: () => undefined,
 			},
 		});
 		svc.setSlides([slide('s1', [element('a', 30, 20), element('b', 300, 200)])]);
@@ -986,5 +996,37 @@ describe('a collaborator during a Design gallery preview', () => {
 		design.endPreview();
 		expect(svc.slides()[0]).toMatchObject({ backgroundColor: 'green', notes: 'theirs' });
 		expect(svc.committedSlides()).toBe(svc.slides());
+	});
+});
+
+describe('undo in the Notes and Handout Master views', () => {
+	it('takes back the master edit and not the slide edit before it', () => {
+		const svc = service();
+		const notesMaster = signal<{ path: string; backgroundColor?: string } | undefined>(undefined);
+		const loader = {
+			getHandler: () => null,
+			headerFooter: signal({}),
+			theme: signal(undefined),
+			themeColorMap: signal(undefined),
+			slideMasters: signal([]),
+			themeOptions: signal([]),
+			notesMaster,
+			handoutMaster: signal(undefined),
+		};
+		Object.assign(svc, { loader });
+		svc.updateElement(0, 'a', { x: 40 });
+		// Opening the view gives the deck its default master; an edit follows.
+		notesMaster.set({ path: 'notes' });
+		svc.beginTransform('Edit');
+		notesMaster.set({ path: 'notes', backgroundColor: '#FF0000' });
+		svc.undo();
+		expect(notesMaster()).toStrictEqual({ path: 'notes' });
+		expect(svc.slides()[0].elements[0].x).toBe(40);
+		svc.redo();
+		expect(notesMaster()?.backgroundColor).toBe('#FF0000');
+		svc.undo();
+		svc.undo();
+		expect(svc.slides()[0].elements[0].x).toBe(0);
+		expect(notesMaster()).toStrictEqual({ path: 'notes' });
 	});
 });

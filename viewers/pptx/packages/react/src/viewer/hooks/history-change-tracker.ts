@@ -7,7 +7,7 @@ import type {
 	PptxTheme,
 } from 'pptx-viewer-core';
 
-import type { CanvasSize, EditorHistorySnapshot } from '../types';
+import type { CanvasSize, EditorHistorySnapshot, HistoryAuxiliaryMasters } from '../types';
 import { cloneHistorySnapshot, cloneSlide } from '../utils/clone';
 import {
 	differsOnlyInMasterSet,
@@ -24,6 +24,8 @@ export interface RenderedDocument {
 	readonly templates: Record<string, PptxElement[]>;
 	readonly theme: PptxTheme | undefined;
 	readonly slideMasters: readonly PptxSlideMaster[] | undefined;
+	/** Whole, immutable values: an edit replaces one, so they are compared by identity. */
+	readonly auxiliaryMasters: HistoryAuxiliaryMasters;
 	/** Bumped by every `markDirty()`, i.e. by every local edit-commit choke point. */
 	readonly editNonce: number;
 	/** Bumped by a pointer interaction that ended, and by a run deferred behind one. */
@@ -100,7 +102,9 @@ export class HistoryChangeTracker {
 	examine(document: RenderedDocument, quiet = false): void {
 		const gate = gateOf(document);
 		this.#seenNonce = document.editNonce;
-		if (gate === this.#gate) {
+		this.#adoptNewMasters(document.auxiliaryMasters);
+		const mastersEdited = this.#mastersEdited(document.auxiliaryMasters);
+		if (gate === this.#gate && !mastersEdited) {
 			return;
 		}
 		this.#gate = gate;
@@ -119,7 +123,7 @@ export class HistoryChangeTracker {
 		// deliberately still lets it through, so it cannot swallow a same-tick edit) and stops on
 		// this comparison instead of being reported as a mutation.
 		const serialized = serializeHistoryDocument(snapshot);
-		if (serialized === this.#serialized) {
+		if (serialized === this.#serialized && !mastersEdited) {
 			// Only the view moved: no dirty flag, no undo entry.
 			this.#moveTo(snapshot.activeSlideIndex);
 			return;
@@ -131,7 +135,7 @@ export class HistoryChangeTracker {
 		// A master added or removed with nothing else changed is no undo step either: the
 		// snapshot only records which masters exist because each one's theme part is recorded.
 		// The first snapshot after a load is the baseline itself and reports nothing.
-		if (!previous || differsOnlyInMasterSet(previous, snapshot)) {
+		if (!previous || (!mastersEdited && differsOnlyInMasterSet(previous, snapshot))) {
 			return;
 		}
 		// The deck genuinely differs, which is the strongest "this document is dirty" signal there
@@ -235,6 +239,25 @@ export class HistoryChangeTracker {
 		this.#ahead = null;
 	}
 
+	/** A deck without a Notes or Handout Master gets one when its view opens: that is no edit. */
+	#adoptNewMasters(masters: HistoryAuxiliaryMasters): void {
+		if (this.#baseline) {
+			const { notesMaster, handoutMaster } = this.#baseline.auxiliaryMasters ?? {};
+			this.#baseline = {
+				...this.#baseline,
+				auxiliaryMasters: {
+					notesMaster: notesMaster ?? masters.notesMaster,
+					handoutMaster: handoutMaster ?? masters.handoutMaster,
+				},
+			};
+		}
+	}
+
+	#mastersEdited(masters: HistoryAuxiliaryMasters): boolean {
+		const known = this.#baseline?.auxiliaryMasters;
+		return Boolean(known) && !sameMasters(known, masters);
+	}
+
 	/** Keep the baseline's index current, so an undo returns to the slide that was edited. */
 	#moveTo(activeSlideIndex: number): void {
 		if (this.#baseline && this.#baseline.activeSlideIndex !== activeSlideIndex) {
@@ -263,6 +286,14 @@ function sameDocumentObjects(a: RenderedDocument, b: RenderedDocument): boolean 
 		a.slides === b.slides &&
 		a.templates === b.templates &&
 		a.theme === b.theme &&
-		a.slideMasters === b.slideMasters
+		a.slideMasters === b.slideMasters &&
+		sameMasters(a.auxiliaryMasters, b.auxiliaryMasters)
 	);
+}
+
+function sameMasters(
+	a: HistoryAuxiliaryMasters | undefined,
+	b: HistoryAuxiliaryMasters | undefined,
+): boolean {
+	return a?.notesMaster === b?.notesMaster && a?.handoutMaster === b?.handoutMaster;
 }

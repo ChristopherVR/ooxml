@@ -76,6 +76,11 @@ export interface EditorHistoryInput {
 	 * hook cannot reach, so the theme handlers do it.
 	 */
 	onRestoreTheme?: (theme: HistoryTheme) => void;
+	/** The two masters outside `slides` that their own views edit; an edit of one is an undo step. */
+	notesMaster?: PptxNotesMaster | undefined;
+	handoutMaster?: PptxHandoutMaster | undefined;
+	setNotesMaster?: (master: PptxNotesMaster | undefined) => void;
+	setHandoutMaster?: (master: PptxHandoutMaster | undefined) => void;
 	// Setters for applying snapshots
 	setSlides: (slides: PptxSlide[]) => void;
 	setCanvasSize: (size: CanvasSize) => void;
@@ -170,6 +175,10 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		theme,
 		slideMasters,
 		onRestoreTheme,
+		notesMaster,
+		handoutMaster,
+		setNotesMaster,
+		setHandoutMaster,
 		setSlides,
 		setCanvasSize,
 		setActiveSlideIndex,
@@ -230,12 +239,15 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 				...(sections ? { sections: structuredClone(sections) } : {}),
 				templateElementsBySlideId: cloneTemplateElementsBySlideId(templateElementsBySlideId),
 				...(recordedTheme ? { theme: recordedTheme } : {}),
+				auxiliaryMasters: { notesMaster, handoutMaster },
 				...(actionLabel ? { actionLabel } : {}),
 			};
 		},
 		[
 			activeSlideIndex,
 			canvasSize,
+			handoutMaster,
+			notesMaster,
 			sections,
 			slideMasters,
 			slides,
@@ -257,12 +269,18 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 				cloneTemplateElementsBySlideId(snapshot.templateElementsBySlideId),
 			);
 			setActiveSlideIndex(Math.min(snapshot.activeSlideIndex, maxSlideIndex));
+			if (snapshot.auxiliaryMasters) {
+				setNotesMaster?.(snapshot.auxiliaryMasters.notesMaster);
+				setHandoutMaster?.(snapshot.auxiliaryMasters.handoutMaster);
+			}
 			setSelectedElementIds([]);
 			setSelectedElementId(null);
 		},
 		[
 			setActiveSlideIndex,
 			setCanvasSize,
+			setHandoutMaster,
+			setNotesMaster,
 			setSelectedElementId,
 			setSelectedElementIds,
 			setSections,
@@ -310,6 +328,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		templates: templateElementsBySlideId,
 		theme,
 		slideMasters,
+		auxiliaryMasters: { notesMaster, handoutMaster },
 		editNonce: editCommitNonce,
 		pointerKey: `${pointerCommitNonce}|${pointerReleaseNonce}`,
 		snapshot: buildHistorySnapshot,
@@ -412,7 +431,9 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		canvasSize.width,
 		deferUntilPointerReleased,
 		editCommitNonce,
+		handoutMaster,
 		hasActivePointerInteraction,
+		notesMaster,
 		pointerCommitNonce,
 		pointerReleaseNonce,
 		slides,

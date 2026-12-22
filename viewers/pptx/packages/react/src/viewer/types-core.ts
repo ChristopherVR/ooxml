@@ -182,6 +182,12 @@ export type { ElementClipboardPayload } from 'ooxml-ui/pptx';
  * Contains the full slide deck state at a point in time so that
  * any editing operation can be reverted or replayed.
  */
+/** The two masters of the Notes and Handout Master views. */
+export interface HistoryAuxiliaryMasters {
+	notesMaster?: import('pptx-viewer-core').PptxNotesMaster | undefined;
+	handoutMaster?: import('pptx-viewer-core').PptxHandoutMaster | undefined;
+}
+
 export interface EditorHistorySnapshot {
 	width: number;
 	height: number;
@@ -191,6 +197,8 @@ export interface EditorHistorySnapshot {
 	templateElementsBySlideId: Record<string, PptxElement[]>;
 	/** The theme at that point, so undoing a theme pick puts the theme back with the slides. */
 	theme?: HistoryTheme;
+	/** The Notes and Handout Masters at that point: whole, immutable values, shared with the deck. */
+	auxiliaryMasters?: HistoryAuxiliaryMasters;
 	actionLabel?: string;
 }
 

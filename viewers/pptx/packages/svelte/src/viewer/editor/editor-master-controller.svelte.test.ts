@@ -76,4 +76,19 @@ describe('editorMasterController', () => {
 		expect(editor.masterOps.activeElements()).toBeNull();
 		expect(editor.masterOps.replace([])).toBeFalsy();
 	});
+
+	it('undoes a handout master edit and keeps the default master after it', () => {
+		const editor = make();
+		editor.pushHistory();
+		editor.slideMasters = [...editor.slideMasters];
+		editor.masterOps.enterTab('handout');
+		editor.masterOps.ensurePart({ width: 720, height: 960 });
+		const before = editor.handoutMaster?.slidesPerPage;
+		editor.masterOps.setHandoutSlidesPerPage(3);
+		editor.undo();
+		expect(editor.handoutMaster).toBeDefined();
+		expect(editor.handoutMaster?.slidesPerPage).toBe(before);
+		editor.undo();
+		expect(editor.handoutMaster).toBeDefined();
+	});
 });

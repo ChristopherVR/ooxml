@@ -131,13 +131,8 @@ function onOverlayKeyDown(event: KeyboardEvent): void {
 
 /** A drag / resize / rotate on a master or layout shape. */
 function onTransform(payload: TransformPayload): void {
-	props.state.onMasterViewElementUpdate(payload.id, {
-		x: payload.x,
-		y: payload.y,
-		width: payload.width,
-		height: payload.height,
-		rotation: payload.rotation,
-	});
+	const { x, y, width, height, rotation } = payload;
+	props.state.onMasterViewElementUpdate(payload.id, { x, y, width, height, rotation }, true);
 }
 
 /** The canvas' accessible name follows whichever master the tab is showing. */
@@ -220,6 +215,7 @@ function canvasLabel(): string {
 						:elements="state.activeMasterViewElements.value"
 						:selected-ids="selectedIds"
 						:zoom="stageScale"
+						@transform-start="state.onMasterViewTransformStart()"
 						@transform="onTransform"
 						@transform-end="onTransform"
 						@request-edit="(payload) => beginInlineEdit(payload.id)"

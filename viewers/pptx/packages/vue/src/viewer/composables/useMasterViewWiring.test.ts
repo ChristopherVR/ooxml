@@ -2,11 +2,13 @@ import type {
 	PptxElement,
 	PptxHandoutMaster,
 	PptxNotesMaster,
+	PptxSlide,
 	PptxSlideMaster,
 } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
 
+import { useEditorHistory } from './useEditorHistory';
 import { useMasterViewWiring } from './useMasterViewWiring';
 
 /**
@@ -43,6 +45,7 @@ function useWiring() {
 		handoutMaster,
 		canvasSize: ref({ width: 960, height: 540 }),
 		notesCanvasSize: ref({ width: 720, height: 960 }),
+		pushHistory: vi.fn(),
 		markDirty,
 	});
 	return { slideMasters, notesMaster, handoutMaster, markDirty, state };
@@ -199,5 +202,59 @@ describe('useMasterViewWiring background', () => {
 		state.masterViewTab.value = 'notes';
 		state.onMasterViewBackgroundChange('#222222');
 		expect(notesMaster.value?.backgroundColor).toBe('#222222');
+	});
+});
+
+describe('undo in the Notes and Handout Master views', () => {
+	function withHistory(notes?: PptxNotesMaster) {
+		const slides = shallowRef<PptxSlide[]>([{ id: 's1', rId: 'r1', slideNumber: 1, elements: [] }]);
+		const notesMaster = shallowRef<PptxNotesMaster | undefined>(notes);
+		const handoutMaster = shallowRef<PptxHandoutMaster | undefined>(undefined);
+		const history = useEditorHistory(slides, undefined, { notesMaster, handoutMaster });
+		const state = useMasterViewWiring({
+			slideMasters: shallowRef<PptxSlideMaster[]>([]),
+			notesMaster,
+			handoutMaster,
+			canvasSize: ref({ width: 960, height: 540 }),
+			notesCanvasSize: ref({ width: 720, height: 960 }),
+			pushHistory: () => history.pushHistory(),
+			markDirty: vi.fn(),
+		});
+		history.pushHistory();
+		slides.value = [...slides.value, { id: 's2', rId: 'r2', slideNumber: 2, elements: [] }];
+		return { slides, notesMaster, handoutMaster, history, state };
+	}
+	const NOTES = { path: 'notes', elements: [shape('notes-master-shape-0')] } as PptxNotesMaster;
+
+	it('undoes a whole drag of a notes master shape and leaves the slides alone', () => {
+		const { slides, notesMaster, history, state } = withHistory(NOTES);
+		state.masterViewTab.value = 'notes';
+		state.onMasterViewTransformStart();
+		for (const x of [5, 9, 12]) {
+			state.onMasterViewElementUpdate('notes-master-shape-0', { x }, true);
+		}
+		expect(notesMaster.value?.elements?.[0]?.x).toBe(12);
+		history.undo();
+		expect(notesMaster.value?.elements?.[0]?.x).toBe(0);
+		expect(slides.value).toHaveLength(2);
+		history.redo();
+		expect(notesMaster.value?.elements?.[0]?.x).toBe(12);
+	});
+
+	it('undoes a handout master setting on its own, and keeps the default master after it', async () => {
+		const { slides, handoutMaster, history, state } = withHistory();
+		state.masterViewTab.value = 'handout';
+		state.showMasterView.value = true;
+		await nextTick();
+		const initial = handoutMaster.value;
+		expect(initial).toBeDefined();
+		state.onHandoutSlidesPerPageChange(3);
+		history.undo();
+		expect(handoutMaster.value).toBe(initial);
+		expect(slides.value).toHaveLength(2);
+		history.undo();
+		await nextTick();
+		expect(slides.value).toHaveLength(1);
+		expect(handoutMaster.value).toBeDefined();
 	});
 });

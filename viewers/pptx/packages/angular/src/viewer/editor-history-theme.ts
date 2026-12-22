@@ -14,21 +14,29 @@ import {
 	withHistoryMasterThemes,
 } from 'ooxml-ui/pptx';
 import type { HistoryTheme } from 'ooxml-ui/pptx';
+import type { PptxHandoutMaster, PptxNotesMaster } from 'pptx-viewer-core';
 
 import type { LoadContentService } from './load-content.service';
 
-/** The theme part of an undo snapshot. */
+/** What an undo snapshot keeps of the loader: the theme, and the two masters outside the slides. */
 export interface RecordedTheme {
 	theme?: HistoryTheme;
 	themeColorMap?: Record<string, string>;
+	/** Whole values: an edit of the Notes or Handout Master replaces one, so no copy is needed. */
+	notesMaster?: PptxNotesMaster;
+	handoutMaster?: PptxHandoutMaster;
 }
 
 /** What an undo step records of the loader's theme. */
 export function recordLoaderTheme(loader: LoadContentService | null): RecordedTheme {
 	const theme = historyTheme(loader?.theme(), loader?.slideMasters());
 	const themeColorMap = loader?.themeColorMap();
+	const notesMaster = loader?.notesMaster();
+	const handoutMaster = loader?.handoutMaster();
 	return {
 		...(theme ? { theme } : {}),
+		...(notesMaster ? { notesMaster } : {}),
+		...(handoutMaster ? { handoutMaster } : {}),
 		...(themeColorMap ? { themeColorMap: { ...themeColorMap } } : {}),
 	};
 }
@@ -42,6 +50,9 @@ export function restoreLoaderTheme(
 	if (!loader) {
 		return;
 	}
+	// A step from before the view gave the deck its default master keeps that master.
+	loader.notesMaster.set(target.notesMaster ?? loader.notesMaster());
+	loader.handoutMaster.set(target.handoutMaster ?? loader.handoutMaster());
 	const theme = restoreCrossedTheme(
 		loader.theme(),
 		current.theme,

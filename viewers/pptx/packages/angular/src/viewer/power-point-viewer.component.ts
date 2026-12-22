@@ -1051,6 +1051,7 @@ const noopClose = (): void => undefined;
 						[notesCanvasSize]="loader.notesCanvasSize()"
 						[mediaDataUrls]="loader.mediaDataUrls()"
 						[editable]="canEdit()"
+						(stepStart)="beginMasterStep()"
 						(notesMasterChange)="updateNotesMaster($event)"
 						(handoutMasterChange)="updateHandoutMaster($event)"
 						(slideMastersChange)="updateSlideMasters($event)"
@@ -3980,6 +3981,9 @@ export class PowerPointViewerComponent
 		if (!write) {
 			return;
 		}
+		if (write.notesMaster || write.handoutMaster) {
+			this.beginMasterStep();
+		}
 		if (write.notesMaster) {
 			this.updateNotesMaster(write.notesMaster);
 		}
@@ -3995,6 +3999,7 @@ export class PowerPointViewerComponent
 	protected setHandoutSlidesPerPage(slidesPerPage: number): void {
 		const current = this.loader.handoutMaster();
 		if (current) {
+			this.beginMasterStep();
 			this.updateHandoutMaster({ ...current, slidesPerPage });
 		}
 	}
@@ -4003,6 +4008,11 @@ export class PowerPointViewerComponent
 	protected updateSlideMasters(masters: PptxSlideMaster[]): void {
 		this.loader.slideMasters.set(masters);
 		this.editor.dirty.set(true);
+	}
+
+	/** The Notes and Handout Masters are recorded with every undo step; see `recordLoaderTheme`. */
+	protected beginMasterStep(): void {
+		this.editor.beginTransform(this.translateService.instant('pptx.undoAction.edit'));
 	}
 
 	protected updateNotesMaster(master: PptxNotesMaster): void {

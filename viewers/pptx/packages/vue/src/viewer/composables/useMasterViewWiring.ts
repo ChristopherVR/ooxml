@@ -47,6 +47,8 @@ export interface UseMasterViewWiringOptions {
 	canvasSize: Ref<CanvasSize>;
 	/** The deck's `p:notesSz` in pixels. */
 	notesCanvasSize: Ref<CanvasSize | undefined>;
+	/** Record an undo step; called before a Notes or Handout Master edit. */
+	pushHistory: () => void;
 	/** Flag the deck as edited; these parts sit outside the watched `slides` array. */
 	markDirty: () => void;
 }
@@ -68,7 +70,14 @@ export interface UseMasterViewWiringResult extends UseMasterViewStateResult {
 	 * Write one master-view element edit back to the part that owns it. Vue was
 	 * the only binding with no master-view edit affordance at all.
 	 */
-	onMasterViewElementUpdate: (elementId: string, patch: Partial<PptxElement>) => void;
+	onMasterViewElementUpdate: (
+		elementId: string,
+		patch: Partial<PptxElement>,
+		/** A step of a drag whose undo step {@link onMasterViewTransformStart} already recorded. */
+		live?: boolean,
+	) => void;
+	/** A drag, resize or rotation begins: all of it is one undo step. */
+	onMasterViewTransformStart: () => void;
 	/**
 	 * Commit inline-edited text onto a master/layout shape, remapping the typed
 	 * plain text over the element's existing runs so per-run styling survives.
@@ -92,27 +101,19 @@ export function useMasterViewWiring(
 	const state = useMasterViewState();
 
 	function onNotesMasterBackgroundChange(backgroundColor: string): void {
-		if (!options.notesMaster.value) {
-			return;
-		}
-		options.notesMaster.value = { ...options.notesMaster.value, backgroundColor };
-		options.markDirty();
+		const notesMaster = options.notesMaster.value;
+		applyWrite(notesMaster ? { notesMaster: { ...notesMaster, backgroundColor } } : null);
 	}
 
 	function onHandoutMasterBackgroundChange(backgroundColor: string): void {
-		if (!options.handoutMaster.value) {
-			return;
-		}
-		options.handoutMaster.value = { ...options.handoutMaster.value, backgroundColor };
-		options.markDirty();
+		const handoutMaster = options.handoutMaster.value;
+		applyWrite(handoutMaster ? { handoutMaster: { ...handoutMaster, backgroundColor } } : null);
 	}
 
 	function onHandoutSlidesPerPageChange(slidesPerPage: number): void {
 		state.handoutSlidesPerPage.value = slidesPerPage;
-		if (options.handoutMaster.value) {
-			options.handoutMaster.value = { ...options.handoutMaster.value, slidesPerPage };
-			options.markDirty();
-		}
+		const handoutMaster = options.handoutMaster.value;
+		applyWrite(handoutMaster ? { handoutMaster: { ...handoutMaster, slidesPerPage } } : null);
 	}
 
 	/** The document + target the shared master-view rules operate on. */
@@ -172,9 +173,12 @@ export function useMasterViewWiring(
 	);
 
 	/** Land one shared `MasterViewWrite` on the refs the viewer holds. */
-	function applyWrite(write: MasterViewWrite | null): void {
+	function applyWrite(write: MasterViewWrite | null, live = false): void {
 		if (!write) {
 			return;
+		}
+		if (!live && (write.notesMaster || write.handoutMaster)) {
+			options.pushHistory();
 		}
 		if (write.slideMasters) {
 			options.slideMasters.value = write.slideMasters;
@@ -188,8 +192,21 @@ export function useMasterViewWiring(
 		options.markDirty();
 	}
 
-	function onMasterViewElementUpdate(elementId: string, patch: Partial<PptxElement>): void {
-		applyWrite(updateMasterViewElement(masterViewDocument(), masterViewTarget(), elementId, patch));
+	function onMasterViewElementUpdate(
+		elementId: string,
+		patch: Partial<PptxElement>,
+		live = false,
+	): void {
+		applyWrite(
+			updateMasterViewElement(masterViewDocument(), masterViewTarget(), elementId, patch),
+			live,
+		);
+	}
+
+	function onMasterViewTransformStart(): void {
+		if (state.masterViewTab.value !== 'slides') {
+			options.pushHistory();
+		}
 	}
 
 	function onMasterViewTextCommit(
@@ -249,6 +266,7 @@ export function useMasterViewWiring(
 		onHandoutMasterBackgroundChange,
 		onHandoutSlidesPerPageChange,
 		onMasterViewElementUpdate,
+		onMasterViewTransformStart,
 		onMasterViewTextCommit,
 		onMasterViewElementDelete,
 		activeMasterViewBackground,

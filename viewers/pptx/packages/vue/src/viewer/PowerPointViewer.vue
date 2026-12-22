@@ -688,6 +688,8 @@ const deckThemeName = (): string | undefined =>
 	loadedThemeName(deck.themeOptions.value, slideMasters.value);
 const history = useEditorHistory(slides, templateElementsBySlideId, {
 	sections,
+	notesMaster,
+	handoutMaster,
 	maxDepth: resolveHistoryDepth(viewerOptions.value),
 	activeSlideIndex,
 	onChange: () => emit('change'),
@@ -1523,6 +1525,7 @@ const masterView = useMasterViewWiring({
 	handoutMaster,
 	canvasSize,
 	notesCanvasSize: deck.notesCanvasSize,
+	pushHistory: () => history.pushHistory(),
 	markDirty: () => {
 		autosave.isDirty.value = true;
 	},

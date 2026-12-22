@@ -62,6 +62,7 @@ import { SlideCanvasComponent } from './slide-canvas.component';
 					[editingId]="editingId()"
 					(elementSelect)="selectElement($event)"
 					(backgroundClick)="selectedIds.set([])"
+					(transformStart)="beginStep()"
 					(transformUpdate)="updateTransform($event)"
 					(rotateUpdate)="updateTransform({ id: $event.id, box: { rotation: $event.rotation } })"
 					(textEditStart)="editingId.set($event.id)"
@@ -196,6 +197,8 @@ export class MasterViewCanvasComponent {
 
 	readonly notesMasterChange = output<PptxNotesMaster>();
 	readonly handoutMasterChange = output<PptxHandoutMaster>();
+	/** Emitted before the write that begins an undo step of the Notes or Handout Master. */
+	readonly stepStart = output<void>();
 	/** Slide-master / layout shape-tree edits made on the Slides tab. */
 	readonly slideMastersChange = output<PptxSlideMaster[]>();
 
@@ -246,7 +249,7 @@ export class MasterViewCanvasComponent {
 		id: string;
 		box: { x?: number; y?: number; width?: number; height?: number; rotation?: number };
 	}): void {
-		this.updateMasterElement(event.id, event.box);
+		this.updateMasterElement(event.id, event.box, true);
 	}
 
 	protected commitText(event: {
@@ -270,9 +273,10 @@ export class MasterViewCanvasComponent {
 	}
 
 	/** Route edits to the owning part, including a master's artwork painted on a layout. */
-	private updateMasterElement(id: string, patch: Partial<PptxElement>): void {
+	private updateMasterElement(id: string, patch: Partial<PptxElement>, live = false): void {
 		this.emitWrite(
 			updateMasterViewElement(this.masterViewDocument(), this.masterViewTarget(), id, patch),
+			live,
 		);
 	}
 
@@ -303,9 +307,19 @@ export class MasterViewCanvasComponent {
 		this.selectedIds.set([]);
 	}
 
-	private emitWrite(write: MasterViewWrite | null): void {
+	/** A drag, or a single edit, of the Notes or Handout Master is one undo step. */
+	protected beginStep(): void {
+		if (this.tab() !== 'slides') {
+			this.stepStart.emit();
+		}
+	}
+
+	private emitWrite(write: MasterViewWrite | null, live = false): void {
 		if (!write) {
 			return;
+		}
+		if (!live) {
+			this.beginStep();
 		}
 		if (write.slideMasters) {
 			this.slideMastersChange.emit(write.slideMasters);

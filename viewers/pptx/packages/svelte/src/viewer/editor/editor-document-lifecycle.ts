@@ -175,8 +175,9 @@ export function restoreEditorSnapshot(
 	state.slides = restored.slides;
 	state.templateElementsBySlideId = restored.templateElementsBySlideId;
 	state.slideMasters = restored.slideMasters;
-	state.notesMaster = restored.notesMaster;
-	state.handoutMaster = restored.handoutMaster;
+	// A step from before the view gave the deck its default master keeps that master.
+	state.notesMaster = restored.notesMaster ?? state.notesMaster;
+	state.handoutMaster = restored.handoutMaster ?? state.handoutMaster;
 	state.sections = restored.sections;
 	state.coreProperties = restored.coreProperties;
 	state.appProperties = restored.appProperties;

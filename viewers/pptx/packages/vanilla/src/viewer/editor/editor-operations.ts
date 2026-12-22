@@ -317,8 +317,9 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 			customProperties: structuredClone(next.customProperties),
 			templateElementsBySlideId: cloneTemplateElementsBySlideId(next.templateElementsBySlideId),
 			slideMasters: structuredClone(next.slideMasters),
-			notesMaster: structuredClone(next.notesMaster),
-			handoutMaster: structuredClone(next.handoutMaster),
+			// A step from before the view gave the deck its default master keeps that master.
+			notesMaster: structuredClone(next.notesMaster) ?? store.get().notesMaster,
+			handoutMaster: structuredClone(next.handoutMaster) ?? store.get().handoutMaster,
 			handoutSlidesPerPage: next.handoutSlidesPerPage,
 			presentationProperties: structuredClone(next.presentationProperties),
 			headerFooter: structuredClone(next.headerFooter),
