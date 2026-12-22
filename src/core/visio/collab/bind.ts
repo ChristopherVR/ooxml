@@ -159,7 +159,7 @@ export function bindDrawingSession(
 	const rebuild = async (): Promise<void> => {
 		// Connectors nobody could mend now (the code did not load) are mended with a later rebuild.
 		const connectors = hasLines()
-			? await loadModule(() => import('./on-demand'), 'repairConnectors').catch(() => undefined)
+			? await loadModule(() => import('./on-demand')).catch(() => undefined)
 			: undefined;
 		if (disposed) return;
 		if (host.canWrite() && !isSharedDrawingEmpty(shared)) {

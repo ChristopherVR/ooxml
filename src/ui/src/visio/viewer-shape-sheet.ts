@@ -28,10 +28,7 @@ export class ViewerShapeSheet {
 		const closed = this.#closed;
 		let Window: typeof ShapeSheetWindow;
 		try {
-			({ ShapeSheetWindow: Window } = await loadModule(
-				() => import('./shape-sheet-window'),
-				'ShapeSheetWindow',
-			));
+			({ ShapeSheetWindow: Window } = await loadModule(() => import('./shape-sheet-window')));
 		} catch (error) {
 			this.announce(editErrorMessage(error));
 			return;
