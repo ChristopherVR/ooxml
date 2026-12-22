@@ -136,6 +136,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.savedSlideFingerprints.clear();
 		this.slideShapeIds.clear();
 		this.readNotesParts.clear();
+		this.slideParts.clear();
 		this.reportedLostTriggers.clear();
 		this.unreadLostTriggers.clear();
 		this.chartDataBaselines.clear();

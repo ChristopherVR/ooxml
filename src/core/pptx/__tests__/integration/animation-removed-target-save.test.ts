@@ -66,7 +66,8 @@ async function open(source = SLIDE) {
 		return { xml, timing, reopened: (await new PptxHandler().load(buffer(bytes))).slides[0]! };
 	};
 	const named = (name: string) => slide.elements.find((element) => element.name === name)!;
-	const warnings = () => handler.getCompatibilityWarnings().map(({ code }) => code);
+	const warnings = (options?: { peek: boolean }) =>
+		handler.getCompatibilityWarnings(options).map(({ code }) => code);
 	return { slide, named, save, warnings };
 }
 
@@ -121,6 +122,7 @@ describe('timing of a deck animated in PowerPoint', () => {
 		const { slide, named, save, warnings } = await open();
 		const others = slide.elements.filter((element) => element !== named('Text'));
 		await save(others);
+		expect(warnings({ peek: true })).toContain('SAVE_ANIMATION_TRIGGER_REMOVED');
 		await save(others);
 		expect(warnings()).toContain('SAVE_ANIMATION_TRIGGER_REMOVED');
 		await save(others);

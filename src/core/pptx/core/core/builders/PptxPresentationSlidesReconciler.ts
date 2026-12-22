@@ -7,6 +7,7 @@ import { normalizeNamespaceUri } from '../../utils/strict-namespace-map';
 import type { PptxSaveState } from './PptxSaveSessionBuilder';
 import { buildSlideReferenceRemap } from './slide-reference-remap';
 import { duplicateSlideParts } from './duplicate-slide-parts';
+import { slidePartMark } from '../../utils/slide-part-mark';
 import { at } from '../../../../geometry/indexed';
 
 export interface PptxPresentationSlidesReconcilerInput {
@@ -29,6 +30,19 @@ export interface PptxPresentationSlidesReconcilerInput {
 	findSourceSlidePath: (sourceSlideId: string | undefined) => string | undefined;
 	loadSlideRelationships: (slidePath: string, slideRelsPath: string) => Promise<void>;
 	onSlidePartsDuplicated?: (copies: ReadonlyMap<string, string>) => void;
+	/** What the saves before this one gave each slide; without it a slide's id is its part. */
+	slideParts?: SlidePartAssignments;
+}
+
+/** The side of the slide part registry that the reconciler uses. */
+export interface SlidePartAssignments {
+	/** The part a slide was copied from, when that slide had one. */
+	partOf(id: string): string;
+	attached(slide: PptxSlide): void;
+	isReserved(part: string, slide: PptxSlide): boolean;
+	reservedRelationshipIds(): string[];
+	removedSldIds(): ReadonlyMap<string, string>;
+	removing(part: string, ids: { rId: string | undefined; sldId: string | undefined }): void;
 }
 
 export interface IPptxPresentationSlidesReconciler {
@@ -91,9 +105,10 @@ export class PptxPresentationSlidesReconciler implements IPptxPresentationSlides
 			staticRelationships.push(relationship);
 		}
 
+		const reservedRIds = new Set(input.slideParts?.reservedRelationshipIds());
 		const nextRelationshipId = (): string => {
 			let index = 1;
-			while (usedRIds.has(`rId${index}`)) {
+			while (usedRIds.has(`rId${index}`) || reservedRIds.has(`rId${index}`)) {
 				index += 1;
 			}
 			const relationshipId = `rId${index}`;
@@ -116,8 +131,11 @@ export class PptxPresentationSlidesReconciler implements IPptxPresentationSlides
 		// slide id pointed at. Custom shows / sections carry these old values
 		// and must be remapped to the reconciled ids after this method runs.
 		const originalRIdToPath = new Map<string, string>();
+		const originalPathToRId = new Map<string, string>();
 		for (const [relationshipId, target] of slideTargetByRid.entries()) {
-			originalRIdToPath.set(relationshipId, input.toSlidePathFromTarget(target));
+			const path = input.toSlidePathFromTarget(target);
+			originalRIdToPath.set(relationshipId, path);
+			originalPathToRId.set(path, relationshipId);
 		}
 
 		for (const slideIdEntry of existingSlideIds) {
@@ -130,6 +148,11 @@ export class PptxPresentationSlidesReconciler implements IPptxPresentationSlides
 			if (Number.isFinite(numericSlideId)) {
 				maxNumericSlideId = Math.max(maxNumericSlideId, numericSlideId);
 			}
+		}
+
+		const removedSldIds = input.slideParts?.removedSldIds();
+		for (const id of removedSldIds?.values() ?? []) {
+			maxNumericSlideId = Math.max(maxNumericSlideId, Number(id) || 0);
 		}
 
 		const originalSldIdToPath = new Map<string, string>();
@@ -149,11 +172,16 @@ export class PptxPresentationSlidesReconciler implements IPptxPresentationSlides
 
 			const existingSlideXml = input.slideMap.get(slide.id);
 			if (existingSlideXml) {
-				if (!slide.rId || slide.rId.length === 0 || !slideTargetByRid.has(slide.rId)) {
-					slide.rId = nextRelationshipId();
-				} else {
-					usedRIds.add(slide.rId);
+				// An undo can bring back a slide from before its first save, with no relationship
+				// id or with the one of the slide it was copied from.
+				const target = originalRIdToPath.get(slide.rId);
+				if (target !== slide.id) {
+					const own = originalPathToRId.get(slide.id);
+					const free = slide.rId && !usedRIds.has(slide.rId);
+					const unclaimed = target !== undefined && !input.slideMap.has(target);
+					slide.rId = own ?? (free || unclaimed ? slide.rId : nextRelationshipId());
 				}
+				usedRIds.add(slide.rId);
 				slideTargetByRid.set(slide.rId, input.toPresentationTarget(slide.id));
 				continue;
 			}
@@ -164,12 +192,17 @@ export class PptxPresentationSlidesReconciler implements IPptxPresentationSlides
 			// not inherit package parts merely because its rId collides.
 			const inheritedSource = originalRIdToPath.get(slide.rId);
 			const requestedSource =
+				input.findSourceSlidePath(slidePartMark(slide)) ??
 				slide.sourceSlideId ??
 				(inheritedSource && slide.rawXml === input.slideMap.get(inheritedSource)
 					? inheritedSource
 					: undefined);
 			const sourceSlidePath = input.findSourceSlidePath(
-				requestedSource ? (attachedPaths.get(requestedSource) ?? requestedSource) : undefined,
+				requestedSource
+					? (attachedPaths.get(requestedSource) ??
+							input.slideParts?.partOf(requestedSource) ??
+							requestedSource)
+					: undefined,
 			);
 			await this.attachNewSlide({
 				input,
@@ -180,12 +213,15 @@ export class PptxPresentationSlidesReconciler implements IPptxPresentationSlides
 				nextRelationshipId,
 			});
 			attachedPaths.set(originalId, slide.id);
+			input.slideParts?.attached(slide);
 		}
 
 		this.removeInactiveSlides({
 			input,
 			activeSlidePaths: new Set(input.slides.map((slide) => slide.id)),
 			slideTargetByRid,
+			originalPathToRId,
+			originalSldIdToPath,
 		});
 
 		relRoot['Relationship'] = [
@@ -207,9 +243,14 @@ export class PptxPresentationSlidesReconciler implements IPptxPresentationSlides
 					return existing;
 				}
 
-				maxNumericSlideId += 1;
+				// A slide that comes back after a save has the id that its section names it by.
+				const removedId = removedSldIds?.get(slide.id);
+				const id =
+					removedId !== undefined && !originalSldIdToPath.has(removedId)
+						? removedId
+						: String((maxNumericSlideId += 1));
 				return {
-					'@_id': String(maxNumericSlideId),
+					'@_id': id,
 					'@_r:id': slide.rId,
 				};
 			});
@@ -282,7 +323,10 @@ export class PptxPresentationSlidesReconciler implements IPptxPresentationSlides
 			? init.input.deepCloneXml(init.input.slideMap.get(sourceSlidePath))
 			: undefined;
 
-		const newSlidePath = `ppt/slides/slide${init.input.saveSession.nextSlideNumber()}.xml`;
+		let newSlidePath: string;
+		do {
+			newSlidePath = `ppt/slides/slide${init.input.saveSession.nextSlideNumber()}.xml`;
+		} while (init.input.slideParts?.isReserved(newSlidePath, init.slide));
 		const newSlideRid =
 			!init.slide.rId || init.slide.rId.length === 0 || init.usedRIds.has(init.slide.rId)
 				? init.nextRelationshipId()
@@ -357,7 +401,10 @@ export class PptxPresentationSlidesReconciler implements IPptxPresentationSlides
 		input: PptxPresentationSlidesReconcilerInput;
 		activeSlidePaths: Set<string>;
 		slideTargetByRid: Map<string, string>;
+		originalPathToRId: ReadonlyMap<string, string>;
+		originalSldIdToPath: ReadonlyMap<string, string>;
 	}): void {
+		const sldIds = new Map([...init.originalSldIdToPath].map(([id, path]) => [path, id]));
 		const knownSlidePaths = new Set<string>();
 		for (const [, target] of init.slideTargetByRid.entries()) {
 			knownSlidePaths.add(init.input.toSlidePathFromTarget(target));
@@ -373,6 +420,10 @@ export class PptxPresentationSlidesReconciler implements IPptxPresentationSlides
 				continue;
 			}
 
+			init.input.slideParts?.removing(slidePath, {
+				rId: init.originalPathToRId.get(slidePath),
+				sldId: sldIds.get(slidePath),
+			});
 			init.input.slideMap.delete(slidePath);
 			init.input.slideRelsMap.delete(slidePath);
 			init.input.zip.remove(slidePath);

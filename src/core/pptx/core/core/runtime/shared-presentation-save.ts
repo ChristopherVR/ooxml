@@ -3,6 +3,7 @@ import { relationshipsPartFor } from '../../../../opc/relationships';
 import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 import { isTemplateElementId } from '../../utils/group-ops';
 import { containsSharedModel, isSharedSlide, shareModel } from '../../utils/shared-model';
+import { markSlidePart, slidePartMark } from '../../utils/slide-part-mark';
 import { remapPartPaths } from '../builders/duplicate-slide-parts';
 import { applyPartBinding, type Binding } from './element-part-binding';
 import { elementRelationshipIds, type EnvelopeCopies } from './element-relationship-ids';
@@ -49,7 +50,7 @@ const baseRelationships = new WeakMap<JSZip, Map<string, JSZip.JSZipObject>>();
 function copySlide(slide: PptxSlide): PptxSlide {
 	// Inherited shapes are views onto a master/layout node. TemplateElementBaselineTracker
 	// distinguishes stale copies by identity and must still see the original objects.
-	const copy = packageSaveCopy(slide);
+	const copy = markSlidePart(packageSaveCopy(slide), slidePartMark(slide));
 	for (const [i, element] of slide.elements.entries()) {
 		if (isTemplateElementId(element.id)) copy.elements[i] = element;
 	}
@@ -80,6 +81,11 @@ export class SharedPresentationSave {
 	static capture(zip: JSZip, slides: PptxSlide[]): SharedPresentationSave | undefined {
 		if (!localSlides.has(zip) && !containsSharedModel(slides)) return undefined;
 		return new SharedPresentationSave(zip, slides.map(copySlide));
+	}
+
+	/** The ids that the room has for the slides, once {@link prepare} gave them their parts. */
+	get submittedIds(): string[] {
+		return this.submitted.map(({ id }) => id);
 	}
 
 	prepare(cachedXml: Map<string, XmlObject>): void {

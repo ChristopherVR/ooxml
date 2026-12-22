@@ -329,6 +329,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.savedSlideFingerprints.clear();
 		this.slideShapeIds.clear();
 		this.readNotesParts.clear();
+		this.slideParts.clear();
 		this.reportedLostTriggers.clear();
 		this.unreadLostTriggers.clear();
 		this.chartDataBaselines.clear();
@@ -480,12 +481,18 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		return this.createXmlBuilder(data);
 	}
 
-	getCompatibilityWarnings(): PptxCompatibilityWarning[] {
-		for (const [slideId, lost] of this.unreadLostTriggers) {
-			this.reportedLostTriggers.set(slideId, lost);
+	getCompatibilityWarnings(options?: { peek?: boolean }): PptxCompatibilityWarning[] {
+		if (!options?.peek) {
+			for (const [slideId, lost] of this.unreadLostTriggers) {
+				this.reportedLostTriggers.set(slideId, lost);
+			}
+			this.unreadLostTriggers.clear();
 		}
-		this.unreadLostTriggers.clear();
-		return this.compatibilityService.getWarnings();
+		// The editor knows a slide by its own id, a save by its part.
+		return this.compatibilityService.getWarnings().map((warning) => {
+			const id = warning.slideId && this.slideParts.idOf(warning.slideId);
+			return id && id !== warning.slideId ? { ...warning, slideId: id } : warning;
+		});
 	}
 
 	// ── Layout switching (GAP-E4) ──────────────────────────────────────
@@ -547,8 +554,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 *    writer reads template elements from `ctx.slide.elements` and writes
 	 *    their shape XML back into the owning `p:spTree`.
 	 *
-	 * @param slideId - The slide's archive path (the `PptxSlide.id`, e.g.
-	 *   `ppt/slides/slide1.xml`).
+	 * @param slideId - The `PptxSlide.id`: the archive path of a loaded slide
+	 *   (e.g. `ppt/slides/slide1.xml`), its own id for one made in the editor.
 	 * @returns Master + layout elements with prefixed ids (may be empty).
 	 */
 	async getTemplateElementsForSlide(slideId: string): Promise<PptxElement[]> {
@@ -556,6 +563,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// (`p:sld/@showMasterSp="0"`) does not display its inherited
 		// decorations, so there is nothing for a template-mode editor to
 		// select on it either.
+		slideId = this.slideParts.partOf(slideId);
 		const slideXml = this.slideMap.get(slideId);
 		if (slideXml && this.extractShowMasterShapes(slideXml) === false) {
 			return [];
@@ -579,7 +587,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return [];
 		}
 
-		const slidePath = slide.id;
+		const slidePath = this.slideParts.partOf(slide.id);
 		const masterPath = this.findMasterPathForSlide(slidePath);
 
 		if (!masterPath) {
@@ -673,7 +681,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			this.layoutXmlMap.set(layoutPath, layoutXml);
 		}
 
-		const slidePath = slide.id;
+		const slidePath = this.slideParts.partOf(slide.id);
 
 		// ── 1. Update the slide's .rels to point to the new layout ──────
 		const relativeTarget = `../slideLayouts/${layoutPath.split('/').pop()}`;

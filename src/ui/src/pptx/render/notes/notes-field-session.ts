@@ -39,19 +39,6 @@ export interface NotesEdit extends NotesEditState {
 }
 
 /**
- * Ids that a save replaced, by the id it gave: the first save of a slide added in the editor names
- * it after its package part. An undo, or a change made during that save, brings the first id back.
- */
-const renamed = new Map<string, string>();
-
-function sameSlide(a: string | undefined, b: string | undefined): boolean {
-	return (
-		a === b ||
-		(a !== undefined && b !== undefined && (renamed.get(a) === b || renamed.get(b) === a))
-	);
-}
-
-/**
  * The index of the slide an edit belongs to: `slide` is an id (-1 when that slide is gone), an index,
  * or nothing for the active slide.
  */
@@ -61,18 +48,15 @@ export function notesSlideIndex(
 	active: number,
 ): number {
 	if (typeof slide !== 'string') return slide ?? active;
-	const index = slides.findIndex(({ id }) => id === slide);
-	return index < 0 ? slides.findIndex(({ id }) => sameSlide(id, slide)) : index;
+	return slides.findIndex(({ id }) => id === slide);
 }
 
 export class NotesFieldSession {
 	/** The notes as the reader left them, reported or not. */
 	segments: TextSegment[] = resolveNotesSegments(undefined);
 	text = '';
-	/** The slide the notes belong to. The object, not its id: a save renames a new slide in place. */
-	#slide: PptxSlide | undefined;
-	/** The id it had when it was taken over. */
-	#id: string | undefined;
+	/** The slide the notes belong to. */
+	#slideId: string | undefined;
 	/** The presentation load the slide comes from. */
 	#deck: unknown;
 	/** The notes the slide has, as far as this field knows. */
@@ -81,20 +65,12 @@ export class NotesFieldSession {
 	/** What each field held when it was last filled or read. */
 	readonly #held = new WeakMap<HTMLElement, string>();
 
-	/** The id of the slide the notes belong to, as it is now. */
-	get slideId(): string | undefined {
-		const id = this.#slide?.id;
-		if (id !== this.#id && id !== undefined && this.#id !== undefined) renamed.set(id, this.#id);
-		return id;
-	}
-
 	/** Take over the slide's notes if they changed elsewhere. True: fill the field again. */
 	sync(slide: PptxSlide | undefined): boolean {
 		const segments = resolveNotesSegments(slide);
 		const key = notesKey(segments);
-		const same = sameSlide(this.slideId, slide?.id);
-		this.#slide = slide;
-		this.#id = slide?.id;
+		const same = this.#slideId === slide?.id;
+		this.#slideId = slide?.id;
 		if (same && (this.#edited || this.#known === key)) return false;
 		this.#known = key;
 		this.#edited = false;
@@ -154,7 +130,7 @@ export class NotesFieldSession {
 			this.#known = undefined;
 			return undefined;
 		}
-		return sameSlide(this.slideId, slide?.id) ? undefined : this.take();
+		return this.#slideId === slide?.id ? undefined : this.take();
 	}
 
 	/** The edit to commit, once. */
@@ -164,7 +140,7 @@ export class NotesFieldSession {
 		}
 		this.#edited = false;
 		this.#known = notesKey(this.segments);
-		return { text: this.text, segments: this.segments, slideId: this.slideId };
+		return { text: this.text, segments: this.segments, slideId: this.#slideId };
 	}
 
 	#set(segments: TextSegment[]): void {

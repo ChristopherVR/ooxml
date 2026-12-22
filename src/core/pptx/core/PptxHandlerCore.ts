@@ -166,10 +166,12 @@ export class PptxHandlerCore {
 	 * Warnings indicate features the editor cannot fully represent (e.g.
 	 * SmartArt, 3-D effects, embedded OLE objects).
 	 *
+	 * @param options - `peek`: read them without counting as told. A save repeats some warnings
+	 *   until somebody was told; use this until the result is shown.
 	 * @returns Array of {@link PptxCompatibilityWarning} objects.
 	 */
-	public getCompatibilityWarnings(): PptxCompatibilityWarning[] {
-		const warnings = this.runtime.getCompatibilityWarnings();
+	public getCompatibilityWarnings(options?: { peek?: boolean }): PptxCompatibilityWarning[] {
+		const warnings = this.runtime.getCompatibilityWarnings(options);
 		return this.sourceWarning ? [{ ...this.sourceWarning }, ...warnings] : warnings;
 	}
 

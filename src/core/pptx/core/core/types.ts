@@ -372,7 +372,7 @@ export interface IPptxHandlerRuntime {
 	 */
 	revokeBlobUrls(): void;
 
-	getCompatibilityWarnings(): PptxCompatibilityWarning[];
+	getCompatibilityWarnings(options?: { peek?: boolean }): PptxCompatibilityWarning[];
 	/** The bytes of the trusted VBA project as loaded or last saved, if any. Never parsed or run. */
 	getVbaProject?(): Uint8Array | undefined;
 	getVbaDescriptor?(): import('../../../opc/vba-part').VbaDescriptor | undefined;

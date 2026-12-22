@@ -21,6 +21,7 @@ import JSZip from 'jszip';
 import type { ZipSaveSnapshot } from '../../../../opc/zip-save';
 import type { VbaDescriptor } from '../../../../opc/vba-part';
 import type { PptxVbaState } from './vba-project-state';
+import { SlidePartRegistry, type SlidePartStore } from './slide-part-registry';
 
 import { PptxElementXmlBuilder } from '../../builders/PptxElementXmlBuilder';
 import type { ReadNotesPart } from '../builders/PptxSlideNotesPartUpdater';
@@ -161,6 +162,11 @@ export class PptxHandlerRuntime {
 	 * @see fingerprintSlide in `./slide-fingerprint`
 	 */
 	protected savedSlideFingerprints: Map<string, string> = new Map();
+	/** Which part holds which slide: a slide made in the editor keeps its own id over a save. */
+	protected readonly slideParts = new SlidePartRegistry();
+	protected get slidePartStore(): SlidePartStore {
+		return { zip: this.zip, slideMap: this.slideMap, slideRelsMap: this.slideRelsMap };
+	}
 	/** Per slide part, every shape id a save found there: what is missing now was removed. */
 	protected slideShapeIds: Map<string, Set<string>> = new Map();
 	/** Per slide part, how many effects without their trigger somebody was told about. */

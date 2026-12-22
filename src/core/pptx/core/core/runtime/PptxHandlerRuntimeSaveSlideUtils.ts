@@ -121,6 +121,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			findSourceSlidePath: (sourceSlideId) => this.findSourceSlidePath(sourceSlideId),
 			loadSlideRelationships: (slidePath, slideRelsPath) =>
 				this.loadSlideRelationships(slidePath, slideRelsPath),
+			slideParts: {
+				partOf: (id) => this.slideParts.partOf(id),
+				attached: (slide) => this.slideParts.attached(slide),
+				isReserved: (part, slide) => this.slideParts.isReserved(part, slide),
+				reservedRelationshipIds: () => this.slideParts.reservedRelationshipIds(),
+				removedSldIds: () => this.slideParts.removedSldIds(),
+				removing: (part, ids) => this.slideParts.removing(this.slidePartStore, part, ids),
+			},
 			onSlidePartsDuplicated: (copies) => {
 				this.adoptCopiedParts(copies);
 				params.shared?.recordDuplicate(copies);

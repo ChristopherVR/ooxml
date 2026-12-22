@@ -38,6 +38,7 @@ import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRunti
 import { validateElementGeometry, validateSlideGeometry } from './save-geometry-validation';
 import { archiveWithEditedPictures } from './save-picture-media';
 import { SlideFingerprintPass } from './slide-fingerprint';
+import type { SlidePartPlan } from './slide-part-registry';
 import { SharedPresentationSave } from './shared-presentation-save';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -84,16 +85,21 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const shared = SharedPresentationSave.capture(this.zip, slides);
 		// `saveQueue` never rejects (the catch below), so a failed save does not hold up this one.
 		const run = this.saveQueue.then(async () => {
+			let plan: SlidePartPlan | undefined;
 			try {
 				shared?.prepare(this.slideMap);
 				const valid = withValidCustomShowIds(shared?.slides ?? slides, options);
-				const bytes = await this.saveNow(valid.slides, valid.options, shared, wrap);
+				// Every slide gets its part as its id, on a view: the editor's slides keep their ids.
+				plan = await this.slideParts.plan(this.slidePartStore, valid.slides, shared?.submittedIds);
+				const bytes = await this.saveNow(plan.slides, valid.options, shared, wrap);
 				this.finishOleChanges(true);
-				shared?.commit(valid.slides);
+				shared?.commit(plan.slides);
 				return bytes;
 			} catch (error) {
 				this.finishOleChanges(false);
 				throw error;
+			} finally {
+				plan?.finish();
 			}
 		});
 		this.saveQueue = run.catch(() => undefined);
@@ -203,7 +209,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const elementSources = await readElementSourceRelationships(
 			this.zip,
 			parts,
-			shared?.sourceRelationships,
+			shared?.sourceRelationships ?? this.slideParts.removedRelationships(),
 		);
 		const slideReferenceRemap = await this.reconcilePresentationSlidesForSave({
 			slides,
