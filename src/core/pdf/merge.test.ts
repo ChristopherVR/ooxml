@@ -134,6 +134,13 @@ describe('mergePdfs', () => {
 		const link = `/Annots [<< /Subtype /Link /Rect [0 0 9 9] /A << /S /URI /URI (https://e.test/${'x'.repeat(3_000)}) >> >>]`;
 		const { bytes, undrawn } = await merge(simple(link));
 		expect([undrawn, latin(bytes).includes('/Link')]).toEqual([1, false]);
+		// The length alone decides, before the text is read.
+		const shared = Array.from(
+			{ length: 50 },
+			() => '<< /Subtype /Link /Rect [0 0 9 9] /A << /S /URI /URI 6 0 R >> >>',
+		);
+		const many = await merge(simple(`/Annots [${shared.join(' ')}]`, [`(${'x'.repeat(100_000)})`]));
+		expect(many.undrawn).toBe(50);
 	});
 
 	it('keeps layers that start hidden hidden', async () => {

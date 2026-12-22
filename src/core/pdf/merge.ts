@@ -87,8 +87,10 @@ async function annotationText(
 		const action = await document.dict(annotation.get('A'));
 		if (!isName(await document.resolve(action?.get('S')), 'URI')) return undefined;
 		const uri = await document.resolve(action?.get('URI'));
+		if (!(uri instanceof PdfString)) return undefined;
+		// Measured first: many links can share one address of megabytes.
+		if (uri.bytes.length > MAX_URI) return null;
 		if (!/^(?:https?|mailto):/i.test(decodeTextString(uri) ?? '')) return undefined;
-		if (uri instanceof PdfString && uri.bytes.length > MAX_URI) return null;
 		return `<< ${box} /Subtype /Link /F 4 /Border [0 0 0] /A << /S /URI /URI ${copier.text(uri)} >> >>`;
 	}
 	if (isName(await document.resolve(annotation.get('Subtype')), 'Popup')) return undefined;
