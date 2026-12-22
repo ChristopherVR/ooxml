@@ -12,20 +12,31 @@ import {
 import { canReplaceMacro } from '../edit/kept-macro';
 import type { DrawingObject, FormControlObject, Workbook } from '../model';
 import { nonVisual } from '../read/drawing-frames';
-import { buttonAssignment, formControlType } from '../read/form-button';
+import { buttonAssignment, formControlType, savedText } from '../read/form-button';
 import { checkDataXml, parseDataXml } from '../read/limits';
 import { changeMacro, movedControlsVml } from '../write/form-control-anchor';
 import type { BinaryPackage } from './source';
 import { withoutEdits } from './write-view';
 
+interface ButtonAction {
+	before: string | null | undefined;
+	/** The text every saved copy must have when `before` is no local procedure. */
+	text: string | undefined;
+	after: FormControlObject;
+}
+
 interface Actions {
-	buttons: Map<number, { before: string | null | undefined; after: FormControlObject }>;
+	buttons: Map<number, ButtonAction>;
 	frames: Map<number, { before: string | null; after: string | null }>;
 }
 
 function refuse(): never {
 	throw new Error('This macro assignment cannot be preserved in an Excel Binary Workbook copy.');
 }
+
+/** Whether a saved copy still is the assignment that was read, not another external one. */
+const isBefore = (raw: string, { before, text }: ButtonAction): boolean =>
+	buttonAssignment(raw) === before && (before !== null || savedText(raw) === text);
 
 function frameId(frame: XmlElement): number {
 	const id = Number(nonVisual(frame)?.getAttribute('id'));
@@ -117,7 +128,11 @@ function collect(before: DrawingObject[], after: DrawingObject[]): Actions {
 		)
 			refuse();
 		if (current.assignedMacro !== old.assignedMacro)
-			actions.buttons.set(id, { before: old.assignedMacro, after: structuredClone(current) });
+			actions.buttons.set(id, {
+				before: old.assignedMacro,
+				text: old.savedMacro,
+				after: structuredClone(current),
+			});
 	}
 	return actions;
 }
@@ -142,7 +157,7 @@ function patchButtons(xml: string, { buttons }: Actions, max: number): string {
 		const macros = children(control, 'FmlaMacro', NS.xv);
 		if (
 			macros.length > 1 ||
-			(macros.length ? buttonAssignment(macros[0]!.textContent ?? '') : undefined) !== edit.before
+			(macros.length ? !isBefore(macros[0]!.textContent ?? '', edit) : edit.before !== undefined)
 		)
 			refuse();
 		found.add(id);
@@ -183,7 +198,7 @@ function patchFrames(xml: string, { buttons, frames }: Actions, max: number): st
 					!Array.from(nv.getElementsByTagName('*')).some(
 						(node) => node.localName === 'compatExt',
 					) ||
-					(prior && buttonAssignment(prior) !== button.before)
+					(prior && !isBefore(prior, button))
 				)
 					refuse();
 				changeMacro(shape, button.after);

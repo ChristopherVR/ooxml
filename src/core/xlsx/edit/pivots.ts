@@ -25,6 +25,8 @@ import { setDateFormats } from './pivot-dates';
 import { normalizedFieldSubtotals } from '../pivot/subtotals';
 import { applyPivotChartUpdates } from './pivot-chart-updates';
 import { chartKitFor } from '../chart-engine';
+import { pivotUnsharedMessage } from '../pivot/share-limit';
+import { sharingWorkbook } from '../shared-view';
 import {
 	pivotHasSlicers,
 	detachSlicerPivot,
@@ -137,6 +139,10 @@ export function writePivot(
 	inside?: () => void,
 	fromCache = false,
 ): void {
+	// In a room the cells would reach the others without the report, or a report made shareable
+	// again would meet the copy each of them kept.
+	const unshared = old && sharingWorkbook(ctx.workbook) && pivotUnsharedMessage(old);
+	if (unshared) throw new Error(unshared);
 	const sheet = sheetAt(ctx.workbook, s);
 	const { grid, location } = plan(ctx, s, pivot, old, fromCache);
 	const next = { ...pivot, location, dirty: true };

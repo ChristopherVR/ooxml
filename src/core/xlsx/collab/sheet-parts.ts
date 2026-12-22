@@ -201,7 +201,15 @@ export function applySheetParts(
 		pivots.filter((pivot) => pivotShareable(pivot)),
 		pivotSpec,
 		(next) => {
-			sheet.pivotTables = [...next, ...unshared];
+			// The room's report replaces an unshared one of the same name; its cells are cells of the
+			// sheet and are left as they are.
+			const names = new Map(next.map((pivot) => [pivot.name.toLowerCase(), pivot]));
+			const kept = unshared.filter((pivot) => {
+				const shared = names.get(pivot.name.toLowerCase());
+				if (shared && shared.partName === undefined) pivotSpec.adopt?.(shared, pivot);
+				return !shared;
+			});
+			sheet.pivotTables = [...next, ...kept];
 		},
 	);
 	return changed;

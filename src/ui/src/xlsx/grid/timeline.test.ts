@@ -90,3 +90,22 @@ it('changes the time level from the level list', async () => {
 	layer.destroy();
 	view.destroy();
 });
+
+it('does not filter a report that a shared room does not have', async () => {
+	const { wb, ctx, container, layer, view } = await open('timeline-range');
+	const cache = wb.slicers!.timelineCaches[0]!;
+	const sheet = wb.sheets.find((entry) => entry.pivotTables?.length)!;
+	sheet.pivotTables = sheet.pivotTables!.map((pivot) => ({
+		...pivot,
+		moreConditions: [{ kind: 'dateOlderThan', value: 60_000, field: cache.sourceName }],
+	}));
+	const selection = structuredClone(cache.selection);
+	ctx.collaborationActive = () => true;
+	pointer(container.querySelector('[data-timeline-action=clear]')!, 'pointerdown');
+	const month = cell(container, 'Jun') ?? cell(container, 'Mar');
+	pointer(month, 'pointerdown');
+	pointer(month, 'pointerup');
+	expect(wb.slicers!.timelineCaches[0]!.selection).toEqual(selection);
+	layer.destroy();
+	view.destroy();
+});

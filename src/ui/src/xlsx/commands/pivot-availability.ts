@@ -1,11 +1,5 @@
-import { pivotTableAt, pivotUnsharedReason, type SkippedPivot } from 'ooxml-core/xlsx';
+import { pivotTableAt, pivotUnsharedMessage, type SkippedPivot } from 'ooxml-core/xlsx';
 import { editing, target, type EditorContext } from 'ooxml-core/xlsx/ui';
-
-const UNSHARED = {
-	size: 'This PivotTable is too large to share. Stop sharing to edit it.',
-	dateFilters:
-		'This PivotTable has a timeline and a date filter on one field, so it is not shared. Stop sharing to edit it.',
-} as const;
 
 /** The PivotTable under the active cell, when no drawing is selected. */
 export function selectedPivot(ctx: EditorContext) {
@@ -23,8 +17,22 @@ export function selectedPivot(ctx: EditorContext) {
 function unsharedPivot(ctx: EditorContext): string | undefined {
 	if (!ctx.collaborationActive?.()) return undefined;
 	const pivot = selectedPivot(ctx)?.pivot;
-	const reason = pivot && pivotUnsharedReason(pivot);
-	return reason && UNSHARED[reason];
+	return pivot && pivotUnsharedMessage(pivot);
+}
+
+/** Why a timeline connected to `reports` cannot filter them now: one of them is not shared. */
+export function unsharedReport(
+	ctx: EditorContext,
+	reports: readonly { tabId: number; name: string }[],
+): string | undefined {
+	if (!ctx.collaborationActive?.()) return undefined;
+	for (const { tabId, name } of reports) {
+		const sheet = ctx.workbook()?.sheets.find((entry) => entry.sheetId === tabId);
+		const pivot = sheet?.pivotTables?.find((entry) => entry.name === name);
+		const reason = pivot && pivotUnsharedMessage(pivot);
+		if (reason) return reason;
+	}
+	return undefined;
 }
 
 /** The PivotTables a Refresh All left as they were, for a message. */

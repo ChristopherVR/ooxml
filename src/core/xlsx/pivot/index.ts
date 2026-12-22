@@ -64,7 +64,7 @@ export async function recommendedPivotTables(
 ) {
 	return (await import('./recommend')).recommendPivots(...args);
 }
-export { MAX_SHARED_PIVOT_CHARS, pivotShareable, pivotUnsharedReason } from './share-limit';
+export { MAX_SHARED_PIVOT_CHARS, pivotShareable, pivotUnsharedMessage } from './share-limit';
 export {
 	PIVOT_AREAS,
 	PIVOT_NEEDS_FIELDS,

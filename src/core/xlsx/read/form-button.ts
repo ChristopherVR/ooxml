@@ -5,7 +5,10 @@ import { isWorkbookTooLargeError, parseReadOnlyDataXml } from './limits';
 import { NoteBoxes } from './note-box';
 
 /** Longest text kept of an assignment that is no local procedure. */
-export const MAX_SAVED_MACRO = 1024;
+const MAX_SAVED_MACRO = 1024;
+
+/** The text kept of a saved assignment, to compare its copies. */
+export const savedText = (raw: string): string => raw.trim().slice(0, MAX_SAVED_MACRO);
 
 /** A local procedure or Module.Procedure. The [0] qualifier denotes this book.
  * Keep expressions, external links and conflicting representations inert. */
@@ -163,9 +166,8 @@ export function legacyFormControls(vml: string, maxElements?: number) {
 			const formulas = children(data, 'FmlaMacro', NS.xv);
 			for (const formula of formulas)
 				control.assignment = combineAssignment(control.assignment, formula.textContent ?? '');
-			const saved = formulas[0]?.textContent?.trim();
-			if (formulas.length === 1 && control.assignment === null && saved)
-				control.savedMacro = saved.slice(0, MAX_SAVED_MACRO);
+			const saved = savedText(formulas[0]?.textContent ?? '');
+			if (formulas.length === 1 && control.assignment === null && saved) control.savedMacro = saved;
 			controls.set(id, control);
 		}
 	} catch (error) {

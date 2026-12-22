@@ -139,7 +139,45 @@ describe('sharing PivotTables', () => {
 		a.edit.addSheet('Notes');
 		sync(a, b);
 		expect(pivotsOf(a)).toEqual([both]);
+		// While sharing it neither changes nor is refreshed, as only its cells would travel.
+		const cells = text(a, 1, 1);
+		expect(() => a.edit.updatePivotTable(1, both.name, { condition: null })).toThrow(/not shared/);
+		a.edit.setCellInput(0, 1, 2, '100');
+		expect(a.edit.refreshAllPivotTables()).toMatchObject([
+			{ sheet: 1, name: both.name, reason: expect.stringContaining('not shared') },
+		]);
+		expect(text(a, 1, 1)).toBe(cells);
+		expect(pivotsOf(a)).toEqual([both]);
+		sync(a, b);
 		expect(pivotsOf(b)).toEqual([]);
+	});
+
+	it('replaces an unshared PivotTable by the one of its name that the room has', async () => {
+		const seed = dataBook();
+		const name = createEditSession(seed).createPivotTable(
+			1,
+			{ row: 0, col: 0 },
+			{ source: 'Data!A1:C5', rowField: 'Category', valueField: 'Amount' },
+		);
+		const bytes = await saveXlsx(seed);
+		const a = peer(await loadXlsx(bytes));
+		const mine = await loadXlsx(bytes);
+		const local = mine.sheets[1]!.pivotTables![0]!;
+		mine.sheets[1]!.pivotTables = [
+			{
+				...local,
+				dateFilter: { field: 'Category', start: 45_000, end: 45_100 },
+				condition: { kind: 'dateOlderThan', value: 45_050 },
+			},
+		];
+		const b = peer(mine, a);
+		sync(a, b);
+		expect(pivotsOf(b).map((pivot) => pivot.name)).toEqual([name]);
+		expect(pivotsOf(b)[0]?.condition).toBeUndefined();
+		expect(pivotsOf(b)[0]?.partName).toBe(local.partName);
+		expect(text(b, 1, 0)).toBe('Fruit');
+		const saved = await loadXlsx(await saveXlsx(b.edit.workbook));
+		expect(saved.sheets[1]?.pivotTables).toHaveLength(1);
 	});
 
 	it('keeps a PivotTable over the size limit local and never clears it', () => {

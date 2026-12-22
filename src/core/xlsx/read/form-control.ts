@@ -13,7 +13,7 @@ import {
 	combineAssignment,
 	formControlType,
 	legacyFormControls,
-	MAX_SAVED_MACRO,
+	savedText,
 } from './form-button';
 import { att, boolAttr, selfContainedXml, xFirst } from './xml-util';
 import { ACTIVEX_CONTENT, readActiveX } from './active-x';
@@ -24,8 +24,6 @@ function frameMacro(raw: string | undefined): Partial<FormControlObject> {
 	const saved = assignedMacro === null && savedText(raw);
 	return { assignedMacro, ...(saved ? { savedMacro: saved } : {}) };
 }
-
-const savedText = (raw: string): string => raw.trim().slice(0, MAX_SAVED_MACRO);
 
 /** Reads a drawing-level `mc:AlternateContent` anchor that holds a form control shape. */
 export function readFormControlFrame(

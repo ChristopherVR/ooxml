@@ -54,6 +54,7 @@ import {
 } from './picture-frame';
 import { paintInk } from './ink';
 import { paintPivotChartButtons } from './pivot-chart-buttons';
+import { unsharedReport } from '../commands/pivot-availability';
 
 type Picture3d = typeof import('./picture-3d');
 let picture3d: Picture3d | undefined;
@@ -792,6 +793,12 @@ export class DrawingLayer {
 		const found = timelineOf(view.workbook(), frame, view.ctx.locale());
 		const session = view.ctx.session();
 		if (!found || !session || view.ctx.readOnly()) return true;
+		// Clearing or changing the range would send a report the room does not have.
+		const unshared = unsharedReport(view.ctx, found.cache.pivots);
+		if (unshared) {
+			view.ctx.toast(view.ctx.t(unshared), 'warning');
+			return true;
+		}
 		if (clear) {
 			this.#guard(() => session.setTimelineSelection(found.cache.name, null));
 			return true;

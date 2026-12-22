@@ -35,6 +35,18 @@ export const pivotUnsharedReason = (pivot: PivotTable): 'dateFilters' | 'size' |
 	return sharedPivotSize(pivot) > MAX_SHARED_PIVOT_CHARS ? 'size' : undefined;
 };
 
+const UNSHARED = {
+	size: 'This PivotTable is too large to share. Stop sharing to edit it.',
+	dateFilters:
+		'This PivotTable has a timeline and a date filter on one field, so it is not shared. Stop sharing to edit it.',
+} as const;
+
+/** What to tell someone who edits `pivot` in a room; undefined when it is shared. */
+export function pivotUnsharedMessage(pivot: PivotTable): string | undefined {
+	const reason = pivotUnsharedReason(pivot);
+	return reason && UNSHARED[reason];
+}
+
 /** Whether `pivot` can be shared in a collaboration room. */
 export const pivotShareable = (pivot: PivotTable): boolean =>
 	pivotUnsharedReason(pivot) === undefined;

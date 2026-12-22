@@ -85,7 +85,7 @@ A workbook can link a picture at a web address instead of embedding it.
 - **Any address:** with the option on, a workbook or a co-author chooses the address, so it can also
   make the browser send requests to `localhost` and to servers on the reader's own network. Set the
   option only for workbooks and co-authors you trust. Addresses with a user name or password are
-  never requested.
+  never requested directly; where a server redirects a request cannot be checked.
 - **Shared rooms:** the address travels with the workbook; each participant's host decides.
 
 ## Excel data connections and external links
