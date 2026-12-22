@@ -537,6 +537,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		await this.applyVbaProjectPreservation(outputFormat);
 		await this.stripDigitalSignatures();
 		await this.repairStructuralIdsBeforeExport(slides);
+		this.reportLostTriggers(slides);
 		// Stage object metadata against the live format. A macro-free export
 		// must never feed its content type manifest back into the original.
 		const staged = await this.stageOleUpdates(this.zip);

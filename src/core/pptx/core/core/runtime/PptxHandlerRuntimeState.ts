@@ -163,8 +163,10 @@ export class PptxHandlerRuntime {
 	protected savedSlideFingerprints: Map<string, string> = new Map();
 	/** Per slide part, every shape id a save found there: what is missing now was removed. */
 	protected slideShapeIds: Map<string, Set<string>> = new Map();
-	/** Per slide part, how many effects without their trigger the last save told about. */
+	/** Per slide part, how many effects without their trigger somebody was told about. */
 	protected reportedLostTriggers: Map<string, number> = new Map();
+	/** The same count while nobody has read the warning: an autosave may have no reader. */
+	protected unreadLostTriggers: Map<string, number> = new Map();
 	/** What each notes part reads as, by path. */
 	protected readNotesParts: Map<string, ReadNotesPart> = new Map();
 

@@ -636,18 +636,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const { timing: prunedTiming, untriggered } = timingToWrite
 			? pruneRawTiming(timingToWrite, { removed, textless })
 			: { timing: undefined, untriggered: 0 };
-		// Told once: the slide keeps its triggers, so every later save finds the same ones missing.
 		triggersLost += untriggered;
-		const alreadyTold = this.reportedLostTriggers.get(slide.id) ?? 0;
-		this.reportedLostTriggers.set(slide.id, triggersLost);
-		if (triggersLost > 0 && triggersLost !== alreadyTold) {
-			this.compatibilityService.reportWarning({
-				code: 'SAVE_ANIMATION_TRIGGER_REMOVED',
-				message:
-					'An animation was started by a shape or bookmark that is no longer on the slide. It now starts on a click.',
-				scope: 'save',
-				slideId: slide.id,
-			});
+		if (triggersLost > 0 && triggersLost !== this.reportedLostTriggers.get(slide.id)) {
+			this.unreadLostTriggers.set(slide.id, triggersLost);
+		} else {
+			this.unreadLostTriggers.delete(slide.id);
+			if (triggersLost === 0) this.reportedLostTriggers.delete(slide.id);
 		}
 		if (timingToWrite && slide.animations?.some((animation) => animation.nativePaintTemplate)) {
 			// The tree owns the painted behaviours and their new ids from here on. The slide gets it
@@ -948,5 +942,23 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		// Append the rebuilt envelopes.
 		spTree['mc:AlternateContent'] = envelopes.length === 1 ? envelopes[0] : envelopes;
+	}
+
+	/**
+	 * Warn about effects that lost their trigger, once per slide: the slide keeps its triggers, so
+	 * every later save finds the same ones missing. Every save repeats what nobody has read yet,
+	 * also when it did not write that slide again.
+	 */
+	protected reportLostTriggers(slides: readonly PptxSlide[]): void {
+		for (const { id } of slides) {
+			if (!this.unreadLostTriggers.has(id)) continue;
+			this.compatibilityService.reportWarning({
+				code: 'SAVE_ANIMATION_TRIGGER_REMOVED',
+				message:
+					'An animation was started by a shape or bookmark that is no longer on the slide. It now starts on a click.',
+				scope: 'save',
+				slideId: id,
+			});
+		}
 	}
 }

@@ -102,9 +102,9 @@ describe('timing of a deck animated in PowerPoint', () => {
 			expect(timing.match(/presetClass="entr"/gu)).toHaveLength(2);
 			expect(timing).not.toContain('interactiveSeq');
 			expect(timing.match(/<p:cond delay="indefinite"/gu)).toHaveLength(2);
-			// Told once, not on every save.
+			// Told once, not again by a save after it was read.
 			expect(warnings().filter((code) => code === 'SAVE_ANIMATION_TRIGGER_REMOVED')).toHaveLength(
-				1,
+				round === 1 ? 1 : 0,
 			);
 			expect(timing).toMatch(/<p:bldP\b[^>]*spid="5"/u);
 			expect(reopened.nativeAnimations?.map(({ trigger }) => trigger)).toEqual([
@@ -115,6 +115,16 @@ describe('timing of a deck animated in PowerPoint', () => {
 			expect(slide.rawTiming).toBe(loaded);
 		}
 		expect(JSON.stringify(loaded)).toContain('"@_spid":"4"');
+	});
+
+	it('repeats the warning of a save that nobody read, such as an autosave', async () => {
+		const { slide, named, save, warnings } = await open();
+		const others = slide.elements.filter((element) => element !== named('Text'));
+		await save(others);
+		await save(others);
+		expect(warnings()).toContain('SAVE_ANIMATION_TRIGGER_REMOVED');
+		await save(others);
+		expect(warnings()).not.toContain('SAVE_ANIMATION_TRIGGER_REMOVED');
 	});
 
 	it('writes every effect again once the deletion is undone after a save', async () => {

@@ -330,6 +330,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.slideShapeIds.clear();
 		this.readNotesParts.clear();
 		this.reportedLostTriggers.clear();
+		this.unreadLostTriggers.clear();
 		this.chartDataBaselines.clear();
 		this.parsedParts.clear();
 		this.chartWorkbookDataBaselines.clear();
@@ -480,6 +481,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	getCompatibilityWarnings(): PptxCompatibilityWarning[] {
+		for (const [slideId, lost] of this.unreadLostTriggers) {
+			this.reportedLostTriggers.set(slideId, lost);
+		}
+		this.unreadLostTriggers.clear();
 		return this.compatibilityService.getWarnings();
 	}
 
