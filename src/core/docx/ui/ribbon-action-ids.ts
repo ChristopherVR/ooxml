@@ -343,7 +343,10 @@ export const RIBBON_ACTION_LABELS: Readonly<Record<RibbonActionId, string>> = LA
  * `element-api.test.ts` fails when a control is added to or removed from the ribbon without
  * updating them.
  */
-export const RIBBON_ACTION_IDS = Object.keys(LABELS) as readonly RibbonActionId[];
+export const RIBBON_ACTION_IDS = Object.keys(LABELS) as unknown as readonly [
+	RibbonActionId,
+	...RibbonActionId[],
+];
 
 export type { LegacyRibbonLabel };
 
