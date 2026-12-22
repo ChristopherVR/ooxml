@@ -9,7 +9,7 @@ const slide = (notes: string, notesSegments?: TextSegment[], id = 's1') =>
 
 function open(from: PptxSlide, tag: 'div' | 'textarea' = 'div') {
 	const field = document.createElement(tag);
-	const session = new NotesFieldSession();
+	const session = new NotesFieldSession(() => {});
 	expect(session.sync(from)).toBe(true);
 	session.fill(field);
 	return { field, session };
@@ -126,8 +126,8 @@ describe('NotesFieldSession', () => {
 		'neither commits nor refills a %s while a word is composed, and does both after it',
 		(tag) => {
 			const field = document.createElement(tag);
-			let settled = 0;
-			const session = new NotesFieldSession(() => settled++);
+			const settled: boolean[] = [];
+			const session = new NotesFieldSession((asked) => settled.push(asked));
 			session.sync(slide('Old'));
 			session.fill(field);
 			document.body.append(field);
@@ -146,7 +146,8 @@ describe('NotesFieldSession', () => {
 			expect(session.take()).toBeUndefined();
 			type('Old か');
 			field.dispatchEvent(new Event('compositionend'));
-			expect(settled).toBe(1);
+			// The edit was asked for meanwhile, as by a blur: it is to be committed now.
+			expect(settled).toStrictEqual([true]);
 			expect(session.take()?.text).toBe('Their Old か');
 			field.remove();
 		},
@@ -162,6 +163,39 @@ describe('NotesFieldSession', () => {
 		expect(session.take()).toBeUndefined();
 		field.remove();
 	});
+
+	it.each(['div', 'textarea'] as const)(
+		'keeps a word composed in a %s out of the slide that came up meanwhile',
+		(tag) => {
+			const { field, session } = open(slide('Old'), tag);
+			document.body.append(field);
+			const show = (text: string) => {
+				if (tag === 'textarea') (field as HTMLTextAreaElement).value = text;
+				else field.innerHTML = `<div>${text}</div>`;
+			};
+			field.dispatchEvent(new Event('compositionstart'));
+			show('Old k');
+			session.read(field);
+			const next = slide('Other', undefined, 's2');
+			expect(session.leave(next)).toMatchObject({ text: 'Old k', slideId: 's1' });
+			expect(session.sync(next)).toBe(true);
+			session.fill(field);
+			// The input method still puts its word where the caret was.
+			show('Otherk');
+			field.dispatchEvent(new InputEvent('input', { isComposing: true }));
+			expect(session.read(field)).toBe(false);
+			field.dispatchEvent(new Event('compositionend'));
+			expect(session.take()).toBeUndefined();
+			expect(tag === 'textarea' ? (field as HTMLTextAreaElement).value : field.textContent).toBe(
+				'Other',
+			);
+			show('Other typed');
+			field.dispatchEvent(new InputEvent('input'));
+			session.read(field);
+			expect(session.take()).toMatchObject({ text: 'Other typed', slideId: 's2' });
+			field.remove();
+		},
+	);
 
 	it('hands over what was composed when another slide comes up or the field is gone', () => {
 		const { field, session } = open(slide('Old'), 'textarea');

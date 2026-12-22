@@ -168,7 +168,7 @@ export class NotesPageBody {
 	}
 
 	#newSession(): NotesFieldSession {
-		return new NotesFieldSession(() => this.#edited());
+		return new NotesFieldSession((asked) => (asked ? this.commit() : this.#edited()));
 	}
 
 	#text(key: string): string {

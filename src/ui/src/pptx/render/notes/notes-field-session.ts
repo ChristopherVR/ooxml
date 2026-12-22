@@ -71,13 +71,20 @@ export class NotesFieldSession {
 	#edited = false;
 	/** The field an input method is composing in. */
 	#composing: HTMLElement | undefined;
+	/** A field whose composition began on the slide before: what it still types is not for this one. */
+	#left: HTMLElement | undefined;
+	/** `take` was asked for the edit during the composition, for example by a blur. */
+	#asked = false;
 	#style: PptxTextStyleLevels | undefined;
 	/** What each field held when it was last filled or read. */
 	readonly #held = new WeakMap<HTMLElement, string>();
 	readonly #watched = new WeakSet<HTMLElement>();
 
-	/** `settled` runs when a composition is over and read, for a caller that saves while typing. */
-	constructor(private readonly settled?: () => void) {}
+	/**
+	 * `settled` runs when a composition is over and read. `asked`: the edit was to be committed
+	 * meanwhile, so now is the time; otherwise a caller that saves while typing goes on with that.
+	 */
+	constructor(private readonly settled: (asked: boolean) => void) {}
 
 	/** Take over the slide's notes if they changed elsewhere. True: fill the field again. */
 	sync(slide: PptxSlide | undefined): boolean {
@@ -85,7 +92,7 @@ export class NotesFieldSession {
 		const key = notesKey(segments);
 		const same = this.#slideId === slide?.id;
 		this.#slideId = slide?.id;
-		if (!same) this.#composing = undefined;
+		if (!same) this.#abandon();
 		if (same && (this.#edited || this.#isComposing() || this.#known === key)) {
 			this.#theirs = this.#known === key ? undefined : segments;
 			return false;
@@ -111,6 +118,7 @@ export class NotesFieldSession {
 
 	/** Read what the reader did in a field that was filled. True when its contents changed. */
 	read(field: HTMLElement): boolean {
+		if (this.#left === field) return false;
 		const now = contents(field);
 		if ((this.#held.get(field) ?? now) === now) {
 			return false;
@@ -147,22 +155,24 @@ export class NotesFieldSession {
 	leave(slide: PptxSlide | undefined, deck?: unknown): NotesEdit | undefined {
 		if (deck !== this.#deck) {
 			this.#deck = deck;
-			this.#composing = undefined;
+			this.#abandon();
 			this.#edited = false;
 			this.#known = undefined;
 			return undefined;
 		}
 		if (this.#slideId === slide?.id) return undefined;
 		// The composition ends with the slide it was on.
-		this.#composing = undefined;
+		this.#abandon();
 		return this.take();
 	}
 
 	/** The edit to commit, once; nothing while a word is being composed. */
 	take(): NotesEdit | undefined {
-		if (!this.#edited || this.#isComposing()) {
+		if (this.#isComposing()) {
+			this.#asked = true;
 			return undefined;
 		}
+		if (!this.#edited) return undefined;
 		const segments = this.#theirs
 			? normalizeSegments(rebaseTextSegments(this.#base, this.segments, this.#theirs))
 			: this.segments;
@@ -179,18 +189,45 @@ export class NotesFieldSession {
 		return this.#composing?.isConnected === true;
 	}
 
+	/** The composition ends with the slide it was on, whatever the input method still does. */
+	#abandon(): void {
+		if (this.#isComposing()) this.#left = this.#composing;
+		this.#composing = undefined;
+		this.#asked = false;
+	}
+
 	#watch(field: HTMLElement): void {
 		if (this.#watched.has(field)) return;
 		this.#watched.add(field);
-		field.addEventListener('compositionstart', () => (this.#composing = field));
+		field.addEventListener('compositionstart', () => {
+			this.#composing = field;
+			this.#left = undefined;
+			this.#asked = false;
+		});
+		// Ordinary typing: the composition is over, whether or not its end was told.
+		field.addEventListener(
+			'input',
+			(event) => {
+				if (this.#left === field && !(event as InputEvent).isComposing) this.#left = undefined;
+			},
+			true,
+		);
 		field.addEventListener('compositionend', () => {
+			const asked = this.#asked;
 			this.#composing = undefined;
+			this.#asked = false;
+			if (this.#left === field) {
+				// The input method may have put its word into the notes of the slide that is up now.
+				this.#left = undefined;
+				this.fill(field, this.#style);
+				return;
+			}
 			this.read(field);
 			if (!this.#edited && this.#theirs) {
 				this.#adopt(this.#theirs, notesKey(this.#theirs));
 				this.fill(field, this.#style);
 			}
-			this.settled?.();
+			this.settled(asked);
 		});
 	}
 

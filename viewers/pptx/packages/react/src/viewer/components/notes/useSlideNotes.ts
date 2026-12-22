@@ -39,9 +39,9 @@ export function useSlideNotes({
 }: UseSlideNotesOptions) {
 	// The notes as typed, ahead of React's render: when to take over the slide's notes and what
 	// to commit. A blur or key commit can run before the render that follows an edit.
-	const settledRef = useRef<() => void>(() => {});
+	const settledRef = useRef<(asked: boolean) => void>(() => {});
 	const [session] = useState(() => {
-		const created = new NotesFieldSession(() => settledRef.current());
+		const created = new NotesFieldSession((asked) => settledRef.current(asked));
 		created.leave(undefined, deckLoad);
 		created.sync(activeSlide);
 		return created;
@@ -93,9 +93,13 @@ export function useSlideNotes({
 		}
 		debounceRef.current = setTimeout(flush, DEBOUNCE_MS);
 	}, [flush]);
-	settledRef.current = () => {
+	settledRef.current = (asked) => {
 		showTyped();
-		scheduleSave();
+		if (asked) {
+			flush();
+		} else {
+			scheduleSave();
+		}
 	};
 
 	useEffect(() => {
@@ -130,7 +134,9 @@ export function useSlideNotes({
 
 	const handlePlainChange = useCallback(
 		(e: React.ChangeEvent<HTMLTextAreaElement>) => {
-			if (!textareaRef.current || !session.read(textareaRef.current)) {
+			if (textareaRef.current) {
+				session.read(textareaRef.current);
+			} else {
 				session.edit(e.target.value);
 			}
 			showTyped();

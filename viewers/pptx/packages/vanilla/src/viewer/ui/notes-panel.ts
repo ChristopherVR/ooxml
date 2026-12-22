@@ -101,7 +101,10 @@ export function createNotesPanel(
 	let expanded = false;
 	let editable = false;
 	let richEnabled = defaultRichEnabled();
-	const session = new NotesFieldSession();
+	// A blur during a composition could not commit yet.
+	const session = new NotesFieldSession((asked) => {
+		if (asked) commit(richEnabled ? richEditor : textarea);
+	});
 	let currentSlide: PptxSlide | undefined;
 	let currentNotesStyle: PptxTextStyleLevels | undefined;
 

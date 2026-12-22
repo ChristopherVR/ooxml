@@ -117,8 +117,9 @@ export class NotesPanelComponent {
 	}
 
 	/** The notes as typed, when to fill the field again and what to commit. */
-	private readonly session = new NotesFieldSession(() => {
-		if (this.isRichEnabled()) this.scheduleSave();
+	private readonly session = new NotesFieldSession((asked) => {
+		if (asked) this.commit();
+		else if (this.isRichEnabled()) this.scheduleSave();
 	});
 	private filled: HTMLElement | undefined;
 	private debounceId: ReturnType<typeof setTimeout> | null = null;
