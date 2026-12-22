@@ -40,6 +40,7 @@ test('File > Info > Check for Issues removes hidden text and personal informatio
 	const { host, row, saved, close, undo } = await inspect(page);
 	for (const category of ['comments', 'properties', 'customXml', 'headersFooters', 'hiddenText'])
 		await expect(row(category)).toHaveAttribute('data-state', 'found');
+	await expect(row('collapsedHeadings')).toHaveAttribute('data-state', 'clear');
 	await expect(row('properties')).toContainText('Reviewer names');
 	await row('hiddenText').getByRole('button', { name: 'Remove All' }).click();
 	await row('properties').getByRole('button', { name: 'Remove All' }).click();
