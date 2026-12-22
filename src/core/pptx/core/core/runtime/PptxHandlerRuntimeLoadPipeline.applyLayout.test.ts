@@ -12,6 +12,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 import { rememberSlideBackgroundOrigin, slideBackgroundOrigin } from './authored-slide-background';
+import { SlidePartRegistry } from './slide-part-registry';
 
 type Harness = {
 	zip: { file: (path: string) => { async: (kind: string) => Promise<string> } | null };
@@ -21,6 +22,7 @@ type Harness = {
 	slideRelsMap: Map<string, Map<string, string>>;
 	layoutXmlMap: Map<string, XmlObject>;
 	layoutCache: Map<string, unknown>;
+	slideParts: SlidePartRegistry;
 	loadSlideRelationships: (path: string, rels: string) => Promise<void>;
 	getLayoutBackgroundColor: (slidePath: string) => Promise<string | undefined>;
 	getLayoutBackgroundGradient: (slidePath: string) => Promise<string | undefined>;
@@ -56,6 +58,7 @@ beforeAll(async () => {
 		harness.slideRelsMap = new Map();
 		harness.layoutXmlMap = new Map([[LAYOUT_PATH, LAYOUT_XML]]);
 		harness.layoutCache = new Map();
+		harness.slideParts = new SlidePartRegistry();
 		vi.spyOn(harness, 'loadSlideRelationships').mockImplementation(async () => undefined);
 		vi.spyOn(harness, 'getLayoutBackgroundColor').mockImplementation(async () => '#112233');
 		vi.spyOn(harness, 'getLayoutBackgroundGradient').mockImplementation(async () => undefined);
