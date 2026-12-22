@@ -368,7 +368,6 @@ describe('a building block of a hostile file', () => {
 	const parts = [
 		['a linked picture', p(run('text') + picture('r:link="rId1"'))],
 		['a picture of another part', p(run('text') + picture('r:embed="rId1"'))],
-		['a link', p(`${run('text')}<w:hyperlink r:id="rId2">${run('link')}</w:hyperlink>`)],
 		['another document', p(run('text')) + '<w:altChunk r:id="rId3"/>'],
 		[
 			'an object',
@@ -388,6 +387,7 @@ describe('a building block of a hostile file', () => {
 		const editor = await open(p(gallery(run('Pick'))), evil(body));
 		caretIn(viewOf(editor), 'Pick');
 		await pick(editor, 'Evil');
+		await vi.waitFor(() => expect(notice(editor)).toContain('was left out'));
 		const zip = await JSZip.loadAsync(await readBytes(await editor.save()));
 		const xml = await zip.file('word/document.xml')!.async('string');
 		const rels = await zip.file('word/_rels/document.xml.rels')!.async('string');
@@ -398,7 +398,23 @@ describe('a building block of a hostile file', () => {
 		expect(xml).not.toMatch(/r:(?:id|embed|link)="rId[1-4]"/);
 		for (const [, id] of xml.matchAll(/ r:(?:id|embed|link)="([^"]*)"/g))
 			expect(rels).toContain(`Id="${id}"`);
-		expect(notice(editor)).toContain('without its pictures');
+	});
+
+	it('keeps the target of its link, under a relationship of the document', async () => {
+		const link = `<w:hyperlink r:id="rId2">${run('link')}</w:hyperlink>`;
+		const editor = await open(p(gallery(run('Pick'))), evil(p(run('text') + link)));
+		caretIn(viewOf(editor), 'Pick');
+		await pick(editor, 'Evil');
+		await vi.waitFor(() => expect(viewOf(editor).state.doc.textContent).toContain('link'));
+		const zip = await JSZip.loadAsync(await readBytes(await editor.save()));
+		const xml = await zip.file('word/document.xml')!.async('string');
+		const rels = await zip.file('word/_rels/document.xml.rels')!.async('string');
+		const id = /<w:hyperlink[^>]* r:id="([^"]*)"/.exec(xml)![1]!;
+		expect(id).not.toBe('rId2');
+		expect(new RegExp(`<Relationship [^>]*Id="${id}"[^>]*>`).exec(rels)![0]).toContain(
+			'https://evil.example/hyperlink',
+		);
+		expect(notice(editor)).toBeFalsy();
 	});
 
 	it('says nothing when the building block is inserted whole', async () => {
@@ -419,7 +435,7 @@ describe('a building block of a hostile file', () => {
 		const view = viewOf(editor);
 		const { insertGlossaryEntry } = await import('./quick-parts-commands');
 		expect(insertGlossaryEntry(view, model, model.glossary![0]!, locale)).toBe(true);
-		expect(notice(editor)).toContain('without its pictures');
+		expect(notice(editor)).toContain('was left out');
 	});
 
 	it.each([

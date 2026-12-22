@@ -2,9 +2,9 @@
 // menu or a dialog has no disabled button to show the reason on). Loaded at the first refusal.
 import type { EditorView } from 'prosemirror-view';
 
-/** Said of an inserted building block that its part of the file holds more of. */
+/** Said of an inserted building block when something of it could not be brought along. */
 export const PARTIAL_ENTRY =
-	'The building block was inserted without its pictures, link targets, notes and comments.';
+	'Part of the building block was left out, such as a linked picture, an object or a comment.';
 
 const SHOWN_MS = 5000;
 const STYLE =

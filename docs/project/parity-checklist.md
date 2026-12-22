@@ -2817,8 +2817,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and the privacy flag cannot be turned off.
 - [ ] **P2** Content controls: a building-block gallery control (`w:docPartList`) lists the
       document's and the host's shared building blocks, not those of the user's Word templates or
-      Word's built-in ones; a document's building block goes in without its pictures, link targets, notes and
-      comments, which a notice says. Open for repeating sections: a comment that also covers text
+      Word's built-in ones; a document's building block brings its embedded pictures, link targets, notes and
+      comments (`docx/glossary-entry-content.test.ts`), but not its linked pictures, objects, charts or
+      pictures inside groups, no comments in a shared document or while changes are tracked, and
+      a comment's formatting is lost, which a notice says. Open for repeating sections: a comment that also covers text
       outside the item stays off the copy (Word not measured), items cannot be added or deleted where
       every change must be recorded (`forceTrackChanges`, tracked changes protection), and a bound
       section inside another bound section, or one whose data another control shows, is refused, as is a section in a table

@@ -2,7 +2,7 @@ import { isHeaderFooterDesign } from 'ooxml-core/docx';
 import type { FormatDialog } from './font-dialog';
 import type { InsertPartsHost } from './insert-parts-form';
 import type { EditorCore } from './editor-core';
-import { createInsertPartsHost } from './insert-parts-host';
+import { createInsertPartsHost, glossaryPartsHost } from './insert-parts-host';
 import type { InsertPartsKind, RibbonAction } from './ribbon-action';
 import './locales/insert-parts-translations';
 import { emit } from './events';
@@ -61,7 +61,7 @@ export async function insertPartsAction(
 		const { runQuickPart } = await import('./quick-parts-commands');
 		return runQuickPart(
 			view,
-			core.model,
+			glossaryPartsHost(core),
 			action.command,
 			core.locale,
 			core.buildingBlocks.entries(),

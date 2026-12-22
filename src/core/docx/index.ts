@@ -520,6 +520,12 @@ export {
 	type GlossaryEntry,
 	type GlossaryGallery,
 } from './glossary-document';
+export { readGlossaryEntryContent } from './glossary-entry-loader';
+export type {
+	GlossaryEntryContent,
+	GlossaryPlacement,
+	PlacedGlossaryEntry,
+} from './glossary-entry-content';
 export {
 	MAX_SHARED_BUILDING_BLOCKS,
 	parseSharedBuildingBlocks,

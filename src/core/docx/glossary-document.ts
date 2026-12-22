@@ -3,7 +3,8 @@
 // (`word/glossary/document.xml`, `w:docPart`). Quick Parts, AutoText and the Building Blocks
 // Organizer read them, insert them and add new ones from a selection. `glossary-write.ts` saves the
 // entries added or deleted, in a module of its own that loading a document does not need. Pictures
-// inside an entry are not resolved, since the glossary part has its own relationships.
+// inside an entry are not resolved here, since the glossary part has its own relationships:
+// `glossary-entry-content.ts` reads them when the entry is inserted.
 import type JSZip from 'jszip';
 import type { Block, DocumentModel, Paragraph } from './model';
 import { mapStoryBlocks } from './cell-blocks';
@@ -16,7 +17,7 @@ export const GLOSSARY_RELATIONSHIP =
 	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/glossaryDocument';
 export const GLOSSARY_PART = 'word/glossary/document.xml';
 /** The glossary's own size limit: a part larger than this is left alone and not listed. */
-const GLOSSARY_XML_LIMIT = 8_000_000;
+export const GLOSSARY_XML_LIMIT = 8_000_000;
 
 /** Word's building block galleries that Quick Parts and AutoText show. */
 export type GlossaryGallery = 'docParts' | 'autoTxt';

@@ -253,10 +253,14 @@ the control names: those of the document's glossary part, then the host's shared
 (`buildingBlocksStore`). Developer > Properties changes the gallery and category. Word's own templates are not available to the editor, so their entries are
 not listed. An entry of one paragraph goes in as text. One of several paragraphs or a table goes in
 as blocks, with the control around them, when the control fills its paragraph; otherwise a message
-says why not, as it does while Track Changes is on. An entry of the document's glossary part is
-inserted without its pictures, notes, comments and link targets: these name parts and relationships
-of the glossary, which the document does not have. A notice says so when the entry has any
-(`partial` on the entry), from the control and from Quick Parts. Around a cell, the entry's tables
+says why not, as it does while Track Changes is on. An entry of the document's glossary part
+that has pictures, links, notes or comments (`partial` on the entry) is read again from the package
+when it is inserted (`readGlossaryEntryContent`, loaded on demand), with the glossary's own
+relationships and parts. Its embedded pictures get parts of their own, its links their targets, and
+its notes and comments new ids, all in the undo step that inserts the text. Linked pictures, objects,
+charts, pictures inside groups and links the editor would not follow stay behind; so do notes in a
+header, footer or note, and comments there, in a shared document and while Track Changes is on. A
+notice says so whenever something was left out, from the control and from Quick Parts. Around a cell, the entry's tables
 are saved among its paragraphs; in a cell of a merged or nested table, a control takes one paragraph
 only, and a message says that the rows cannot change.
 

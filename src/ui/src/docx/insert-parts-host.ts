@@ -6,11 +6,26 @@ import type { EditorCore } from './editor-core';
 import type { InsertPartsHost } from './insert-parts-dialogs';
 import { focusView } from './focus-view';
 import { newPicturePartName } from './picture-commands';
-import { insertGlossaryEntry, selectionBlocks } from './quick-parts-commands';
+import type { GlossaryPartsHost } from './glossary-entry-parts';
+import { insertWholeEntry, selectionBlocks } from './quick-parts-commands';
 import { insertSignatureLine, insertWebVideo } from './insert-parts-insert';
 import { schema } from './schema';
 import { emit } from './events';
 import { translate, type LocalizationKey } from './localization';
+
+/** What a building block with pictures, notes or comments needs of the editor. */
+export const glossaryPartsHost = (core: EditorCore): GlossaryPartsHost => ({
+	model: () => core.model,
+	loadedModel: () => core.loaded?.model,
+	bodyView: () => core.view,
+	recordsChanges: () => core.recordsChanges(),
+	newMediaPartName: (contentType) =>
+		core.collab.yjs?.media.partName(contentType) ?? newPicturePartName(contentType),
+	stage(partName, part) {
+		core.collab.yjs?.media.publish(partName, part);
+		core.inserts.pendingMedia.set(partName, part);
+	},
+});
 
 /**
  * What the Quick Parts, Signature Line and Online Video dialogs use of the editor. Building blocks
@@ -59,8 +74,10 @@ export function createInsertPartsHost(core: EditorCore): InsertPartsHost {
 		},
 		insertEntry(entry) {
 			const target = view();
-			if (target) insertGlossaryEntry(target, core.model, entry, core.locale);
-			focusView(target);
+			if (!target) return focusView(target);
+			void insertWholeEntry(target, glossaryPartsHost(core), entry, core.locale)
+				.catch((error) => emit(core.element, 'document-error', error))
+				.finally(() => focusView(target));
 		},
 		selectionBlocks() {
 			const target = view();

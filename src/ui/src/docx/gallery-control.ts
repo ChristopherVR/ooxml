@@ -6,6 +6,8 @@ import {
 	type ContentControl,
 	type DocumentModel,
 	type GlossaryEntry,
+	type GlossaryEntryContent,
+	type PendingMediaPart,
 } from 'ooxml-core/docx';
 import {
 	anchorStartNames,
@@ -37,6 +39,10 @@ export interface GalleryControlHost {
 	/** Building blocks the host shares between documents. */
 	sharedGlossary(): readonly GlossaryEntry[];
 	recordsChanges(): boolean;
+	loadedModel?(): DocumentModel | undefined;
+	bodyView?(): EditorView | undefined;
+	newMediaPartName(contentType: string): string;
+	stage(partName: string, part: PendingMediaPart): void;
 	locale: EditorLocale;
 	tools: {
 		galleryControlAt: typeof import('./repeating-item-state').galleryControlAt;
@@ -86,20 +92,39 @@ export async function chooseBuildingBlock(
 		-1,
 		false,
 		(_name, index) => {
-			// A co-author can have changed the document while the list was open.
-			const now = host.tools.galleryControlAt(view.state);
-			if (!view.isDestroyed && view.editable && now?.control.id === id) {
-				const refused = insertInControl(view, host, core, now, entries[index]!);
-				if (refused) refuse(refused);
-				else if (entries[index]!.partial) refuse(PARTIAL_ENTRY);
-			}
-			host.tools.focusView(view);
+			const entry = entries[index]!;
+			const insert = (whole?: WholeEntry) => {
+				// A co-author can have changed the document while the list was open.
+				const now = view.isDestroyed ? undefined : host.tools.galleryControlAt(view.state);
+				if (view.editable && now?.control.id === id) {
+					const result = insertInControl(view, host, core, now, entry, whole);
+					if (typeof result === 'string') refuse(result);
+					else if (result) refuse(PARTIAL_ENTRY);
+				}
+				host.tools.focusView(view);
+			};
+			if (entry.partial) void readWhole(host, entry).then(insert, () => insert());
+			else insert();
 		},
 		() => {
 			host.tools.focusView(view);
 			return true;
 		},
 	);
+}
+
+/** An entry's own parts, and the module that puts them in the document. */
+interface WholeEntry {
+	content: GlossaryEntryContent;
+	parts: typeof import('./glossary-entry-parts');
+}
+async function readWhole(
+	host: GalleryControlHost,
+	entry: GlossaryEntry,
+): Promise<WholeEntry | undefined> {
+	const parts = await import('./glossary-entry-parts');
+	const content = await parts.entryContent(host, entry);
+	return content && { content, parts };
 }
 
 interface Range {
@@ -178,14 +203,18 @@ function carryRanges(tr: Transaction, before: ProseMirrorNode, from: number, to:
 	if (everywhere.length) tr.setMeta(editRestrictionKey, 'reset');
 }
 
-/** Replaces what the control `span` holds by a copy of `entry`; returns why it cannot. */
+/**
+ * Replaces what the control `span` holds by a copy of `entry`, with its own parts when they were
+ * read. Returns why it cannot, or whether something of the entry was left out.
+ */
 function insertInControl(
 	view: EditorView,
 	host: GalleryControlHost,
 	core: RepeatingSections,
 	span: ControlSpan,
 	entry: GlossaryEntry,
-): LocalizationKey | undefined {
+	whole?: WholeEntry,
+): LocalizationKey | boolean {
 	const { state } = view;
 	const { doc } = state;
 	if (!canReplaceControl(state, span)) return 'A locked content control does not allow this.';
@@ -235,8 +264,9 @@ function insertInControl(
 						];
 	const used = new Set(everyControlSpan(doc).map((other) => other.control.id));
 	const prefix = `bb${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}-${copies++}-`;
+	const placed = whole?.parts.placeEntry(view, host, whole.content, prefix);
 	const blocks = core.blocksInControls(
-		glossaryBlocksCopy(entry.blocks, prefix),
+		placed?.blocks ?? glossaryBlocksCopy(entry.blocks, prefix),
 		around,
 		inline,
 		used,
@@ -290,10 +320,13 @@ function insertInControl(
 		for (const mark of comments) tr.addMark(from, end, mark);
 	}
 	tr.setSelection(Selection.near(tr.doc.resolve(end), -1));
+	if (placed) whole!.parts.addEntryParts(tr, host, placed);
 	const history = wordYjsPluginKey.getState(state);
 	history?.stopCapturing();
 	if (span.level === 'cell') tr.setMeta(RESTRUCTURE_TABLE_META, true);
 	view.dispatch(tr.setMeta(CONTROL_EDIT_META, true).scrollIntoView());
 	history?.stopCapturing();
-	return view.state.doc === doc ? 'Editing is restricted by document protection' : undefined;
+	return view.state.doc === doc
+		? 'Editing is restricted by document protection'
+		: (placed?.partial ?? entry.partial ?? false);
 }

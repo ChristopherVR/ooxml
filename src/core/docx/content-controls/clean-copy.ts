@@ -53,7 +53,7 @@ export function cleanCopy(paragraph: Paragraph, env: CleanCopyEnvironment): Para
 }
 
 /** Whether a new drawing can be written from the model; the rest lives only in its source XML. */
-function writable(image: InlineImage): boolean {
+export function writable(image: InlineImage): boolean {
 	if (image.sourceXml) return true;
 	if (image.vmlFloat || image.vmlPicture || image.legacyInk || image.horizontalRule) return false;
 	if (image.payload?.kind === 'officePackage') return false;
