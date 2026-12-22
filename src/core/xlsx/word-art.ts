@@ -81,7 +81,8 @@ export function readWordArtShape(body: XmlElement | undefined): ShapeNode['wordA
 		(item) => item.namespaceURI === NS.a && item.localName === 'p',
 	);
 	const paragraph = paragraphs.length === 1 ? paragraphs[0] : undefined;
-	if (!paragraph) return undefined;
+	// The text of a line break or a field is not the run's, which is all that is written.
+	if (!paragraph || a(paragraph, 'br') || a(paragraph, 'fld')) return undefined;
 	const runs = elements(paragraph).filter(
 		(item) => item.namespaceURI === NS.a && item.localName === 'r',
 	);

@@ -53,10 +53,14 @@ export function pickWordArt(
 	style.textContent = css;
 	const body = doc.createElement('div');
 	body.className = 'office-word-art';
-	const input = doc.createElement('input');
-	input.type = 'text';
+	const lines = initial?.text.split('\n').length ?? 1;
+	const input = doc.createElement(lines > 1 ? 'textarea' : 'input');
+	if (input instanceof HTMLTextAreaElement) input.rows = Math.min(lines, 6);
+	else input.type = 'text';
 	input.setAttribute('aria-label', labels.text);
 	input.value = initial?.text ?? labels.placeholder;
+	/** As the field holds it, which can differ from the text given. */
+	const shown = input.value;
 	input.addEventListener('focus', () => input.select(), { once: true });
 	const choices = doc.createElement('div');
 	choices.className = 'office-word-art-choices';
@@ -119,9 +123,10 @@ export function pickWordArt(
 			: 0;
 		if (initial && selected < 0) selected = variants.push(initial.style) - 1;
 		const value = (): WordArtText | undefined => {
-			const text = input.value.trim();
+			const typed = lines > 1 ? input.value : input.value.trim();
+			const text = initial && input.value === shown ? initial.text : typed;
 			const chosen = variants[selected];
-			if (!chosen || !text) return undefined;
+			if (!chosen || !text.trim()) return undefined;
 			const { warp: _previousWarp, ...rest } = chosen;
 			const { fill: _fill, fillColor: _color, gradient: _gradient, ...effects } = rest;
 			const paint = edited ? { ...effects, ...edited } : rest;
@@ -143,7 +148,7 @@ export function pickWordArt(
 				? renderWordArtSvg({
 						id,
 						style: resolveWordArtTheme(current.style, theme),
-						lines: [current.text],
+						lines: current.text.split('\n'),
 						width: PREVIEW_WIDTH,
 						height: PREVIEW_HEIGHT,
 						fontPx: 32,
@@ -219,7 +224,9 @@ export function pickWordArt(
 			choices.querySelectorAll('button')[selected]?.focus();
 		});
 		input.addEventListener('keydown', (event) => {
-			if (event.key === 'Enter' && !event.isComposing) {
+			if (!(event instanceof KeyboardEvent) || event.key !== 'Enter' || event.isComposing) return;
+			// Enter starts a line in the field of several.
+			if (lines === 1 || event.ctrlKey || event.metaKey) {
 				event.preventDefault();
 				submit();
 			}
