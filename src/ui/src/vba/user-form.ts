@@ -98,6 +98,8 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 	}
 
 	protected override updated() {
+		// A form that was closed while its update waited has nothing to open or focus.
+		if (!this.isConnected) return;
 		const dialog = this.renderRoot.querySelector('dialog');
 		if (!dialog) return;
 		syncLists(dialog, this.model?.controls.map((item) => this.#shown(item)) ?? []);
