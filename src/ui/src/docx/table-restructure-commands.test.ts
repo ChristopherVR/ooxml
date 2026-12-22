@@ -153,10 +153,11 @@ describe('table commands on merged tables', () => {
 	describe('with a bookmark from D to the paragraph after the table', () => {
 		const from = '<w:bookmarkStart w:id="1" w:name="Span"/>';
 		const to = '<w:bookmarkEnd w:id="1"/>';
-		const xml = MERGED.replace(p('D'), p('D').replace('<w:p>', `<w:p>${from}`)).replace(
-			'<w:sectPr/>',
-			`${p('After').replace('</w:p>', `${to}</w:p>`)}<w:sectPr/>`,
-		);
+		const marked = (body: string, text: string) =>
+			body
+				.replace(p(text), p(text).replace('<w:p>', `<w:p>${from}`))
+				.replace('<w:sectPr/>', `${p('After').replace('</w:p>', `${to}</w:p>`)}<w:sectPr/>`);
+		const xml = marked(MERGED, 'D');
 		/** The text of the paragraphs that hold the two edges in the saved file. */
 		const edges = async (ctx: Awaited<ReturnType<typeof setup>>) => {
 			const saved = await ctx.loaded.save(docToModel(ctx.view.state.doc, ctx.loaded.model));
@@ -177,7 +178,7 @@ describe('table commands on merged tables', () => {
 			'keeps it when a row is added, undone and redone: tracked %s',
 			async (tracked) => {
 				const ctx = await setup(xml, 'C', tracked);
-				executeTableCommand(ctx.view, 'rowBefore');
+				expect(executeTableCommand(ctx.view, 'rowBefore')).toBe(true);
 				expect(await edges(ctx)).toEqual([['D'], ['After']]);
 				undo(ctx.view.state, ctx.view.dispatch);
 				expect(await edges(ctx)).toEqual([['D'], ['After']]);
@@ -186,11 +187,21 @@ describe('table commands on merged tables', () => {
 			},
 		);
 
-		it('starts it at the next text when its first column is deleted', async () => {
-			const ctx = await setup(xml, 'D');
-			executeTableCommand(ctx.view, 'deleteColumn');
-			expect(await edges(ctx)).toEqual([['After'], ['After']]);
-		});
+		// D's column cannot be deleted from the merged table: A above it spans two columns.
+		it.each([
+			['deleteRow', 'merged', xml, 'D'],
+			['deleteRow', 'plain', marked(SIMPLE, 'd'), 'd'],
+			['deleteColumn', 'plain', marked(SIMPLE, 'd'), 'd'],
+		] as [TableCommand, string, string, string][])(
+			'starts it at the next text after %s of its first cell in a %s table',
+			async (command, _kind, body, text) => {
+				const ctx = await setup(body, text);
+				expect(executeTableCommand(ctx.view, command)).toBe(true);
+				expect(await edges(ctx)).toEqual([['After'], ['After']]);
+				undo(ctx.view.state, ctx.view.dispatch);
+				expect(await edges(ctx)).toEqual([[text], ['After']]);
+			},
+		);
 	});
 
 	it('deletes a column and a row', async () => {
