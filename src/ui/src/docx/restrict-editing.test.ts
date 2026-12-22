@@ -1,14 +1,20 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createDocument, enforceProtection, type DocumentModel } from 'ooxml-core/docx';
+import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import type { PartsController } from './parts-controller';
 import { DocxEditorElement, registerDocxEditor } from './index';
 
 registerDocxEditor();
 
 type Core = { view: EditorView; formatDialogs: { open(kind: 'restrictEditing'): void } };
 
-function mount(protection: DocumentModel['protection']) {
+function mount(
+	protection: DocumentModel['protection'],
+	protectionUser?: { names?: string[]; groups?: string[] },
+	change?: (model: DocumentModel) => void,
+) {
 	const model = createDocument();
 	model.blocks = [
 		{
@@ -20,7 +26,9 @@ function mount(protection: DocumentModel['protection']) {
 		{ type: 'paragraph', id: 'p2', runs: [{ text: 'locked' }] },
 	];
 	if (protection) model.protection = protection;
+	change?.(model);
 	const editor = document.createElement('docx-editor') as DocxEditorElement;
+	if (protectionUser) editor.customization = { protectionUser };
 	editor.documentModel = model;
 	document.body.append(editor);
 	const core = (editor as unknown as { core: Core }).core;
@@ -122,5 +130,84 @@ describe('Restrict Editing', () => {
 		click('Stop protection');
 		expect(model().protection).toEqual({ edit: 'readOnly', enforced: false });
 		expect(enforceProtection('readOnly').enforced).toBe(true);
+	});
+
+	const forBob = (model: DocumentModel) => {
+		const [first, second] = model.blocks;
+		if (first?.type !== 'paragraph' || second?.type !== 'paragraph') throw new Error('paragraphs');
+		first.permissions = [{ id: '1', user: 'bob@example.com', from: 6, to: 11 }];
+		second.permissions = [{ id: '2', group: 'editors', from: 0, to: 6 }];
+	};
+
+	it('opens the exceptions of people and groups only for who the host names', () => {
+		const readOnly = { edit: 'readOnly', enforced: true } as const;
+		const type = (view: EditorView) => {
+			view.dispatch(view.state.tr.insertText('X', 8));
+			view.dispatch(view.state.tr.insertText('X', view.state.doc.firstChild!.nodeSize + 2));
+			return texts(view);
+		};
+		const unnamed = mount(readOnly, undefined, forBob);
+		unnamed.editor.reviewAuthor = 'bob@example.com';
+		expect(type(unnamed.view)).toEqual(['hello world', 'locked']);
+		expect(type(mount(readOnly, { names: ['Bob@example.com'] }, forBob).view)).toEqual([
+			'hello wXorld',
+			'locked',
+		]);
+		expect(type(mount(readOnly, { groups: ['editors'] }, forBob).view)).toEqual([
+			'hello world',
+			'lXocked',
+		]);
+	});
+
+	it('lists the people and groups of the file, and adds one', () => {
+		const { core, editor, view } = mount(undefined, undefined, forBob);
+		core.formatDialogs.open('restrictEditing');
+		const pane = editor.shadowRoot!.querySelector<HTMLElement>('.dve-restrict-pane')!;
+		const names = () =>
+			[...pane.querySelectorAll('.dve-restrict-people label')].map((label) => label.textContent);
+		expect(names()).toEqual(['Everyone', 'bob@example.com', 'editors']);
+		pane.querySelector<HTMLInputElement>('input[type="text"]')!.value = 'Ann';
+		[...pane.querySelectorAll('button')].find(({ textContent }) => textContent === 'Add')!.click();
+		expect(names()).toContain('Ann');
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 6)));
+		pane.querySelector<HTMLInputElement>('input[aria-label="Ann"]')!.click();
+		expect(view.state.doc.firstChild!.attrs.permissions).toEqual([
+			expect.objectContaining({ user: 'Ann', from: 0, to: 5 }),
+			expect.objectContaining({ user: 'bob@example.com', from: 6, to: 11 }),
+		]);
+	});
+
+	it('edits only the exceptions of a protected header', () => {
+		const { editor } = mount({ edit: 'readOnly', enforced: true }, undefined, (model) => {
+			model.sections = [
+				{
+					...model.sections![0]!,
+					headers: {
+						default: {
+							partName: 'word/header1.xml',
+							blocks: [
+								{
+									type: 'paragraph',
+									id: 'h1',
+									runs: [{ text: 'LO open CK' }],
+									permissions: [{ id: '9', group: 'everyone', from: 3, to: 7 }],
+								},
+							],
+						},
+					},
+				},
+			];
+		});
+		const parts = (editor as unknown as { core: { parts: PartsController } }).core.parts;
+		const slot = editor.shadowRoot!.querySelector('.dve-header-footer-slot[data-slot="default"]')!;
+		slot.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		const view = parts.activeView()!;
+		view.dispatch(view.state.tr.insertText('X', 2));
+		view.dispatch(view.state.tr.insertText('X', 5));
+		const model = (editor as unknown as { documentModel: DocumentModel }).documentModel;
+		const block = model.sections![0]!.headers!.default!.blocks[0]!;
+		expect(block.type === 'paragraph' && block.runs.map(({ text }) => text).join('')).toBe(
+			'LO oXpen CK',
+		);
 	});
 });

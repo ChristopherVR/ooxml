@@ -3,7 +3,7 @@
 // as editable: random edits around editable ranges, through the whole editor.
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it } from 'vitest';
-import { editRestrictionKey } from 'ooxml-core/docx/ui';
+import { editRestrictionKey, setEditableRegion } from 'ooxml-core/docx/ui';
 import { joinBackward, splitBlock } from 'prosemirror-commands';
 import { undo } from 'prosemirror-history';
 import { TextSelection, type Transaction } from 'prosemirror-state';
@@ -112,8 +112,8 @@ function edit(view: EditorView, pick: (below: number) => number): string {
 	const dispatch = (tr: Transaction) => view.dispatch(tr);
 	const caret = () =>
 		dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
-	const kind = pick(7);
-	const name = `${['type', 'delete', 'move', 'split', 'join', 'cut', 'undo'][kind]} ${node.textContent} ${at - pos - 1}`;
+	const kind = pick(8);
+	const name = `${['type', 'delete', 'move', 'split', 'join', 'cut', 'undo', 'exception'][kind]} ${node.textContent} ${at - pos - 1}`;
 	try {
 		if (kind === 0) dispatch(view.state.tr.insertText('xy', at));
 		else if (kind === 1) dispatch(view.state.tr.delete(pos, pos + node.nodeSize));
@@ -131,6 +131,13 @@ function edit(view: EditorView, pick: (below: number) => number): string {
 			const other = all[pick(all.length)]!;
 			const to = other.pos + 1 + pick(other.node.content.size + 1);
 			dispatch(view.state.tr.deleteRange(Math.min(at, to), Math.max(at, to)));
+		} else if (kind === 7) {
+			const other = all[pick(all.length)]!;
+			const to = other.pos + 1 + pick(other.node.content.size + 1);
+			const on = pick(2) === 0;
+			const result = setEditableRegion(view.state, on, Math.min(at, to), Math.max(at, to));
+			if ('tr' in result) dispatch(result.tr);
+			return `${name} to ${to} ${on ? 'on' : 'off'}`;
 		} else undo(view.state, dispatch);
 	} catch {
 		return `${name} (refused)`;

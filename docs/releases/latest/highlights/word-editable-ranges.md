@@ -11,3 +11,8 @@ certain opens nothing.
 
 Exceptions also stay with their text when paragraphs are moved, deleted or split, and when table
 columns are added or deleted.
+
+The Restrict Editing pane lists the people and groups a file makes exceptions for, adds new ones and
+changes exceptions that run over several paragraphs. An exception for a person or a group opens when
+the page showing the editor says who is editing (`customization.protectionUser`). Exceptions in
+headers, footers and notes can be edited, and Settings chooses which styles a document allows.

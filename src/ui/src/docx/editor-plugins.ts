@@ -9,6 +9,7 @@ import {
 	commentLifecyclePlugin,
 	type CommentThreadStore,
 	contentControlPlugin,
+	type EditingUser,
 	fieldGuardPlugin,
 	fieldSelectPlugin,
 	type FieldSelection,
@@ -68,6 +69,8 @@ export interface BodyPluginHost {
 	/** Object URL of a picture bullet's image part, when its bytes are loaded. */
 	pictureUrl?(partName: string, contentType: string): string | undefined;
 	reviewAuthor(): string;
+	/** Who the host says is editing, whose exceptions open in a protected document. */
+	protectionUser?(): EditingUser | undefined;
 	/** `customization.forceTrackChanges`: recording stays on (see `forced-tracking.ts`). */
 	forceTrackChanges?(): boolean;
 	highlightEditableRegions?(): boolean;
@@ -119,7 +122,7 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 		protectionPlugin(host),
 		editableRegionViewPlugin(
 			() => host.model().protection,
-			() => host.reviewAuthor(),
+			() => host.protectionUser?.(),
 			() => host.highlightEditableRegions?.() ?? true,
 		),
 		formFieldViewPlugin(() => host.model()),

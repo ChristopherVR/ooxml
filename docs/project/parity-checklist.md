@@ -2401,20 +2401,25 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Protection: forms, read-only, comments-only and tracked-changes-only protection are
       enforced, and Review > Restrict Editing starts and stops them (password checked with the
       ECMA-376 hash, written back on save).
-- [ ] **P2** Restrict Editing leftovers: only "Everyone" exceptions (no per-user list); an
-      exception that continues across paragraphs or sits between blocks, and column-range
-      permissions (`w:colFirst`), are enforced but cannot be edited in the pane (saving a table
-      whose cells changed turns a column range into one range for each paragraph it covers, so a
+- [ ] **P2** Restrict Editing leftovers: an exception for a person or a group opens only when the
+      host says who is editing (`customization.protectionUser`; the editor has no accounts of its
+      own), and Word's `none` and `current` groups are not interpreted. The pane divides an exception
+      that continues across paragraphs, or a column range (`w:colFirst`), into one for each paragraph
+      where it is changed (saving a table
+      whose cells changed does the same to a column range, so a
       row added later is outside it; a range whose
-      extent cannot be read for certain opens nothing, `docx/permission-extents.test.ts`); deleting
-      part of a paragraph around an exception and undoing it leaves the exception over all the
-      restored text until the file is reopened; text typed at the very end of an exception that began
-      in another paragraph is outside it in the saved file; headers, footers and notes are closed whole, their exceptions included; the
+      extent cannot be read for certain opens nothing, `docx/permission-extents.test.ts`); text typed
+      at the very end of an exception that began
+      in another paragraph is outside it in the saved file; exceptions in headers, footers and notes
+      are not editable in shared documents; undoing, in a protected document, a formatting change made
+      to locked header or note text before the protection started is not refused; the
       automation and MCP tools edit a protected document without asking; formatting protection
       ("Limit formatting to a selection of styles")
       refuses direct character and paragraph formatting and locked styles (`w:locked` on styles and
-      latent styles) in the body, headers, footers and notes, and disables those commands, but the pane
-      cannot choose which styles are locked, table, page, picture and theme formatting and the
+      latent styles, chosen under Settings in the pane) in the body, headers, footers and notes, and
+      disables those commands, but Word's recommended set of styles, "Allow AutoFormat to override"
+      and blocking Quick Style Set switching (`w:styleLockQFSet`, kept in the file) are not offered,
+      table, page and picture formatting and the
       formatting of inserted header and footer designs are not limited, cut or copied text and building
       blocks lose their direct formatting when they go in, a caption is refused while its style is locked,
       and automatic lists stay text; the Word 97 four-byte `w:hash`

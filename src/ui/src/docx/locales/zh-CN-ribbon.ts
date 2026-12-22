@@ -579,8 +579,11 @@ export const zhCNRibbon: RibbonStrings = {
 	'Incorrect password': '密码不正确',
 	'This protection uses a password that cannot be checked here': '此保护使用的密码无法在此处检查',
 	'Select text first': '请先选择文本',
-	'This exception continues into another paragraph; change it in Word':
-		'此例外项延续到另一个段落,请在 Word 中更改',
+	'User name or e-mail address': '用户名或电子邮件地址',
+	Gallery: '库',
+	'Settings...': '设置...',
+	'Checked styles are allowed': '选中的样式是允许的',
+	'Block theme or scheme switching': '阻止切换主题或方案',
 	'Choose the type of editing to allow': '请选择允许的编辑类型',
 	'Editing is restricted by document protection': '文档保护限制了编辑',
 	'Highlight the regions I can edit': '突出显示我可以编辑的区域',

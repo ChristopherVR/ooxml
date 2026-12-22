@@ -104,6 +104,7 @@ function patchMetadata(
 		['semiHidden', 'semiHidden'],
 		['unhideWhenUsed', 'unhideWhenUsed'],
 		['quickFormat', 'qFormat'],
+		['locked', 'locked'],
 	] as const) {
 		const after = value(key);
 		if (after !== prior?.[key]) setStyleValue(node, local, after);

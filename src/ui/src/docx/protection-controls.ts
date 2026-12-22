@@ -2,7 +2,7 @@
 // the ribbon: editing tabs are disabled (the viewing commands stay), and Track Changes and
 // Accept/Reject are disabled when tracked changes protection owns them.
 import { styleLocks, type DocumentModel, type DocumentProtection } from 'ooxml-core/docx';
-import { editRestrictionPlugin, restrictedControls } from 'ooxml-core/docx/ui';
+import { editRestrictionPlugin, restrictedControls, type EditingUser } from 'ooxml-core/docx/ui';
 import { findLocalizedControl, translate, type EditorLocale } from './localization';
 
 const REASON = 'Editing is restricted by document protection';
@@ -13,11 +13,12 @@ const TITLE = 'data-protection-title';
 export const protectionPlugin = (host: {
 	model(): DocumentModel;
 	locale(): EditorLocale;
-	reviewAuthor?(): string;
+	/** Who the host says is editing (`customization.protectionUser`). */
+	protectionUser?(): EditingUser | undefined;
 }) =>
 	editRestrictionPlugin(
 		() => host.model().protection,
-		() => host.reviewAuthor?.() ?? 'Author',
+		() => host.protectionUser?.(),
 		() => styleLocks(host.model()),
 		(view) =>
 			void import('./protection-notice').then((notice) =>

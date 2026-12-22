@@ -575,8 +575,11 @@ export const enRibbon = {
 	'This protection uses a password that cannot be checked here':
 		'This protection uses a password that cannot be checked here',
 	'Select text first': 'Select text first',
-	'This exception continues into another paragraph; change it in Word':
-		'This exception continues into another paragraph; change it in Word',
+	'User name or e-mail address': 'User name or e-mail address',
+	Gallery: 'Gallery',
+	'Settings...': 'Settings...',
+	'Checked styles are allowed': 'Checked styles are allowed',
+	'Block theme or scheme switching': 'Block theme or scheme switching',
 	'Choose the type of editing to allow': 'Choose the type of editing to allow',
 	'Editing is restricted by document protection': 'Editing is restricted by document protection',
 	'Highlight the regions I can edit': 'Highlight the regions I can edit',

@@ -52,6 +52,7 @@ async function readPart(zip: JSZip, path: string): Promise<string | undefined> {
 interface SettingsInfo extends CompatibilitySettings {
 	evenAndOddHeaders: boolean;
 	gutterAtTop?: boolean;
+	styleLockTheme?: boolean;
 	autoHyphenation: boolean;
 	hyphenationZoneTwips?: Twips;
 	consecutiveHyphenLimit?: number;
@@ -93,6 +94,7 @@ function parseSettingsFromRoot(root: XmlElement | null | undefined): SettingsInf
 		...(mathDisplayAlignment === undefined ? {} : { mathDisplayAlignment }),
 		evenAndOddHeaders: onOffElement(first(root, 'evenAndOddHeaders')) === true,
 		...(onOffElement(first(root, 'gutterAtTop')) === true ? { gutterAtTop: true } : {}),
+		...(onOffElement(first(root, 'styleLockTheme')) === true ? { styleLockTheme: true } : {}),
 		autoHyphenation: onOffElement(first(root, 'autoHyphenation')) === true,
 		...(hyphenationZoneTwips !== undefined ? { hyphenationZoneTwips } : {}),
 		...(consecutiveHyphenLimit !== undefined ? { consecutiveHyphenLimit } : {}),
@@ -166,6 +168,7 @@ export interface DocumentPartsResult extends CompatibilitySettings {
 	endnotePosition?: 'sectEnd' | 'docEnd';
 	evenAndOddHeaders?: boolean;
 	gutterAtTop?: boolean;
+	styleLockTheme?: boolean;
 	autoHyphenation?: boolean;
 	hyphenationZoneTwips?: Twips;
 	consecutiveHyphenLimit?: number;
@@ -323,6 +326,7 @@ export async function parseDocumentParts(
 			? { balanceSingleByteDoubleByteWidth: true }
 			: {}),
 		...(settings.gutterAtTop ? { gutterAtTop: true } : {}),
+		...(settings.styleLockTheme ? { styleLockTheme: true } : {}),
 		...(settings.autoHyphenation ? { autoHyphenation: true } : {}),
 		...(settings.hyphenationZoneTwips !== undefined
 			? { hyphenationZoneTwips: settings.hyphenationZoneTwips }

@@ -587,8 +587,11 @@ export const deRibbon: RibbonStrings = {
 	'This protection uses a password that cannot be checked here':
 		'Dieser Schutz verwendet ein Kennwort, das hier nicht geprüft werden kann',
 	'Select text first': 'Markieren Sie zuerst Text',
-	'This exception continues into another paragraph; change it in Word':
-		'Diese Ausnahme reicht in einen anderen Absatz; ändern Sie sie in Word',
+	'User name or e-mail address': 'Benutzername oder E-Mail-Adresse',
+	Gallery: 'Katalog',
+	'Settings...': 'Einstellungen...',
+	'Checked styles are allowed': 'Aktivierte Formatvorlagen sind zugelassen',
+	'Block theme or scheme switching': 'Wechsel des Designs oder Schemas sperren',
 	'Choose the type of editing to allow': 'Wählen Sie die zulässige Art der Bearbeitung',
 	'Editing is restricted by document protection':
 		'Die Bearbeitung ist durch den Dokumentschutz eingeschränkt',

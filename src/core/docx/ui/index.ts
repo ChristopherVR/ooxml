@@ -9,7 +9,11 @@ export * from './comment-commands';
 export { commentPointNodeSpec } from './comment-point';
 export * from './comment-anchors';
 export * from './comment-history';
-export { commentLifecyclePlugin, type CommentThreadStore } from './comment-lifecycle';
+export {
+	COPIED_COMMENTS_META,
+	commentLifecyclePlugin,
+	type CommentThreadStore,
+} from './comment-lifecycle';
 export * from './yjs-collaboration';
 export * from './yjs-media';
 export * from './yjs-comments';
@@ -110,6 +114,7 @@ export {
 } from '../find-format-replace';
 export * from '../find-format-document';
 export * from './edit-restriction';
+export { hasEditableText } from './story-exceptions';
 export { markGenerated } from './generated-formatting';
 export * from './restricted-controls';
 export { EQUATION_GALLERY, type GalleryEquation } from '../../math/equation-gallery';

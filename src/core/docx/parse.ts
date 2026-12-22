@@ -365,6 +365,7 @@ export async function readPackage(
 	if (parts.evenAndOddHeaders) model.evenAndOddHeaders = true;
 	if (parts.balanceSingleByteDoubleByteWidth) model.balanceSingleByteDoubleByteWidth = true;
 	if (parts.gutterAtTop) model.gutterAtTop = true;
+	if (parts.styleLockTheme) model.styleLockTheme = true;
 	if (parts.autoHyphenation) model.autoHyphenation = true;
 	if (parts.hyphenationZoneTwips !== undefined)
 		model.hyphenationZoneTwips = parts.hyphenationZoneTwips;
@@ -385,10 +386,10 @@ export async function readPackage(
 		model.warnings.push(oversizedPropertyPartWarning(PROPERTY_PART_NAMES.app));
 	if (packageProperties) model.packageProperties = packageProperties;
 	if (packageInformation) model.packageInformation = packageInformation;
-	if (mailMerge) model.mailMerge = mailMerge;
 	const collapsedHeadings = collapsedHeadingIds({ ...model, blocks });
 	if (collapsedHeadings.length)
 		model.packageInformation = { ...packageInformation, collapsedHeadings };
+	if (mailMerge) model.mailMerge = mailMerge;
 	await Promise.all([
 		readPlaceholderTexts(zip, drawings.rels, model),
 		readGlossaryEntries(zip, drawings.rels, model),

@@ -131,6 +131,30 @@ export function latentStyleLocked(latent: LatentStyles | undefined, id: string):
 	return name !== undefined && latentSettings(latentOf(latent), name).locked === true;
 }
 
+/** The latent table with the built-in styles of `locks` locked (true) or unlocked (false). */
+export function latentWithLocks(
+	latent: LatentStyles | undefined,
+	locks: ReadonlyMap<string, boolean>,
+): LatentStyles {
+	const base = latentOf(latent);
+	const names = new Map(
+		[...locks].map(([id, locked]) => [(builtins().get(id)?.name ?? id).toLowerCase(), locked]),
+	);
+	const exceptions = base.exceptions.map((entry) => {
+		const name = entry.name.toLowerCase();
+		const locked = names.get(name);
+		if (locked === undefined) return entry;
+		names.delete(name);
+		return { ...entry, locked };
+	});
+	for (const id of locks.keys()) {
+		const name = builtins().get(id)?.name;
+		const locked = name && names.get(name.toLowerCase());
+		if (name && typeof locked === 'boolean') exceptions.push({ name, locked });
+	}
+	return { ...base, exceptions };
+}
+
 /**
  * The built-in styles the document has not defined that Word lists, by the document's
  * `w:latentStyles` table (Word 16's for a document without one): a semi-hidden latent style is
@@ -229,10 +253,12 @@ function onlyNewList(catalog: NumberingCatalog, id: string): NumberingCatalog {
 }
 
 /** `catalogs` with metadata of style `id` (in both catalogs) replaced; undefined values removed. */
-function withMetadata<T extends Definitions>(
+export function withMetadata<T extends Definitions>(
 	catalogs: T,
 	id: string,
-	changes: Partial<Record<'uiPriority' | 'quickFormat' | 'unhideWhenUsed' | 'semiHidden', unknown>>,
+	changes: Partial<
+		Record<'uiPriority' | 'quickFormat' | 'unhideWhenUsed' | 'semiHidden' | 'locked', unknown>
+	>,
 ): T {
 	const patch = <S extends StyleMetadata>(style: S | undefined): S | undefined => {
 		if (!style) return undefined;

@@ -20,7 +20,14 @@ import { imageNodeView, type ImageMediaCache } from './image-media';
 import { buildNotesElement } from './notes-view';
 import { attachNoteEditing, withMark, withoutMark } from './note-editor';
 import { convertNotesInView, insertNote, type NoteKind } from './note-commands';
-import { sectionPartsJson, SectionPartsStep, HEADER_FOOTER_INPUT } from 'ooxml-core/docx/ui';
+import {
+	hasEditableText,
+	HEADER_FOOTER_INPUT,
+	rangeAllows,
+	sectionPartsJson,
+	SectionPartsStep,
+	type EditingUser,
+} from 'ooxml-core/docx/ui';
 import { trackChangesPlugin } from './track-changes-mode';
 import { effectiveHeaderFooter, withHeaderFooterLink } from './header-footer-link';
 import type { HeaderFooterContext } from './header-footer-ribbon';
@@ -49,6 +56,10 @@ export interface PartsControllerHost extends EditorHost {
 	forcesTracking?(): boolean;
 	/** The author tracked changes are recorded under. */
 	reviewAuthor?(): string;
+	/** Who the host says is editing, whose exceptions open in a protected document. */
+	protectionUser?(): EditingUser | undefined;
+	/** Whether the exceptions of a protected document's headers, footers and notes can be edited. */
+	canEditExceptions?(): boolean;
 	/** Collision-resistant ids for recorded revisions (shared with a collaboration session). */
 	revisionIds?(): ((kind: string) => string) | undefined;
 }
@@ -116,7 +127,7 @@ export class PartsController {
 		blocks: Block[];
 		closed(): void;
 	}): boolean {
-		if (!this.host.view()?.editable || !this.host.canEditOutsideBody()) return false;
+		if (!this.canEditStory(story.blocks)) return false;
 		this.closeActive?.();
 		this.shownSection = story.sectionIndex;
 		const base = this.editorOptions(true);
@@ -152,11 +163,10 @@ export class PartsController {
 		opened?(view: EditorView): void;
 		closed(): void;
 	}): boolean {
-		if (!this.host.view()?.editable || !this.host.canEditOutsideBody()) return false;
 		const model = this.host.model();
 		const notes = story.kind === 'footnote' ? model.footnotes : model.endnotes;
 		const note = notes?.find((item) => item.id === story.id);
-		if (!note) return false;
+		if (!note || !this.canEditStory(note.blocks)) return false;
 		this.closeActive?.();
 		const { editable, mark } = withoutMark(note.blocks);
 		const base = this.editorOptions();
@@ -225,6 +235,19 @@ export class PartsController {
 			view.dispatch(
 				closeHistory(view.state.tr).step(new SectionPartsStep(sectionPartsJson(next.sections))),
 			);
+	}
+
+	/**
+	 * Whether a header, footer or note can be edited: in a protected document only one that has text
+	 * this person may edit, and only that text (`protectionPlugin`).
+	 */
+	private canEditStory(blocks: readonly Block[]): boolean {
+		if (!this.host.view()?.editable) return false;
+		return (
+			this.host.canEditOutsideBody() ||
+			(this.host.canEditExceptions?.() === true &&
+				hasEditableText(blocks, (range) => rangeAllows(range, this.host.protectionUser?.())))
+		);
 	}
 
 	private editorOptions(header = false): InlineEditorOptions {
@@ -323,7 +346,7 @@ export class PartsController {
 		this.footerEl =
 			buildFooterElement(model, locale, this.shownSection, this.pictureUrl) ?? undefined;
 		this.notesEl = buildNotesElement(model, locale, this.pictureUrl) ?? undefined;
-		const editable = () => this.host.canEditOutsideBody();
+		const editable = (blocks: readonly Block[]) => this.canEditStory(blocks);
 		for (const [element, kind] of [
 			[this.headerEl, 'headers'],
 			[this.footerEl, 'footers'],
@@ -426,7 +449,7 @@ export class PartsController {
 	/** Replaces one footnote's or endnote's blocks. */
 	private updateNote(kind: NoteKind, id: string, blocks: Block[]): void {
 		const view = this.host.view();
-		if (!view?.editable || !this.host.canEditOutsideBody()) return;
+		if (!view || !this.canEditStory(blocks)) return;
 		const tr = notesTransaction(view.state, this.host.model(), kind, new Map([[id, blocks]]));
 		view.dispatch(tr.setMeta(HEADER_FOOTER_INPUT, true));
 	}
@@ -438,7 +461,7 @@ export class PartsController {
 		blocks: Block[],
 	): void {
 		const view = this.host.view();
-		if (!view?.editable || !this.host.canEditOutsideBody()) return;
+		if (!view || !this.canEditStory(blocks)) return;
 		const model = this.host.model();
 		const tr = headerFooterTransaction(view.state, model, kind, slot, this.shownSection, blocks);
 		view.dispatch(tr.setMeta(HEADER_FOOTER_INPUT, true));

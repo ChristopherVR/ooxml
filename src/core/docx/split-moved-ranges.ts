@@ -51,6 +51,15 @@ function brokenRanges(before: readonly Paragraph[], after: readonly Paragraph[])
 	const broken = new Set<string>();
 	if (!spans.size) return broken;
 	const places = new Map(after.map(({ id }, index) => [id, index]));
+	// One through several paragraphs that is gone from one was divided (Restrict Editing).
+	for (const paragraph of before) {
+		const place = places.get(paragraph.id);
+		const now = place === undefined ? undefined : idsOf(after[place]);
+		if (now)
+			for (const range of paragraph.permissions ?? [])
+				if ((range.fromPrevious || range.toNext || range.startsOutside) && !now.has(range.id))
+					broken.add(range.id);
+	}
 	const left = before.filter(({ id }) => places.has(id)).length;
 	// Where paragraphs were both added and deleted, the writer puts the new ones in the place of the
 	// old, and markers between blocks do not keep theirs.
@@ -192,8 +201,10 @@ export function splitMovedRanges(
 			own.length = 0;
 		}
 		// The editor numbers a new range after those it knows; a marker it was not shown may have it.
+		// And beside a range that is divided, the new ones take the place of its markers.
+		const divided = source?.permissions?.some(({ id }) => broken.has(id));
 		const added = addedRanges(paragraph, source).filter(
-			({ id }) => taken.has(id) && !broken.has(id),
+			({ id }) => (divided || taken.has(id)) && !broken.has(id),
 		);
 		if (own.length || added.length)
 			writeOwnRanges(paragraph, {

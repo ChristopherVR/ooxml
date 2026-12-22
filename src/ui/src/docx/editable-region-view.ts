@@ -1,6 +1,6 @@
 // Word highlights the regions a restricted document lets you edit; this draws the same.
 import type { DocumentProtection } from 'ooxml-core/docx';
-import { editRestrictionOf, editableRanges } from 'ooxml-core/docx/ui';
+import { editRestrictionOf, editableRanges, type EditingUser } from 'ooxml-core/docx/ui';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 
@@ -9,7 +9,7 @@ const key = new PluginKey('docx-editable-regions');
 /** Highlights the ranges the current user may edit while an editing restriction is enforced. */
 export function editableRegionViewPlugin(
 	protection: () => DocumentProtection | undefined,
-	user: () => string,
+	user: () => EditingUser | undefined,
 	enabled: () => boolean = () => true,
 ): Plugin {
 	return new Plugin({

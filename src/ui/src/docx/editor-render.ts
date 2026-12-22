@@ -36,6 +36,7 @@ export function renderDocument(core: EditorCore): void {
 				pictureUrl: (partName, contentType) => core.imageMedia.urlFor(partName, contentType),
 				reviewAuthor: () => core.reviewAuthor,
 				forceTrackChanges: () => core.viewOptions.customization.forceTrackChanges,
+				protectionUser: () => core.viewOptions.customization.protectionUser,
 				highlightEditableRegions: () => core.highlightEditableRegions,
 				atomicFields: () => core.atomicFields,
 				contentLockAllowsFormatting: () => core.contentLockAllowsFormatting,

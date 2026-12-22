@@ -7,8 +7,21 @@ export interface NoteEditingOptions {
 	editor?: InlineEditorOptions;
 	note(kind: NoteKind, id: string): Note | undefined;
 	change(kind: NoteKind, id: string, blocks: Block[]): void;
-	editable(): boolean;
+	editable(blocks: readonly Block[]): boolean;
 }
+
+/** The paragraph with its editable ranges where they are without (-1) or with (1) the mark. */
+const shifted = (paragraph: Paragraph, by: 1 | -1): Paragraph =>
+	paragraph.permissions
+		? {
+				...paragraph,
+				permissions: paragraph.permissions.map((range) => ({
+					...range,
+					from: Math.max(0, range.from + by),
+					to: Math.max(0, range.to + by),
+				})),
+			}
+		: paragraph;
 
 /** Splits off the note's automatic number mark so it can't be edited away. */
 export function withoutMark(blocks: Block[]): { editable: Block[]; mark?: TextRun } {
@@ -16,7 +29,7 @@ export function withoutMark(blocks: Block[]): { editable: Block[]; mark?: TextRu
 	if (first?.type !== 'paragraph' || !first.runs[0]?.noteMark) return { editable: blocks };
 	const [mark, ...runs] = first.runs;
 	return {
-		editable: [{ ...first, runs: runs.length ? runs : [{ text: '' }] }, ...rest],
+		editable: [{ ...shifted(first, -1), runs: runs.length ? runs : [{ text: '' }] }, ...rest],
 		mark,
 	};
 }
@@ -24,7 +37,7 @@ export function withoutMark(blocks: Block[]): { editable: Block[]; mark?: TextRu
 export function withMark(blocks: Block[], mark: TextRun | undefined): Block[] {
 	const [first, ...rest] = blocks;
 	if (!mark || first?.type !== 'paragraph') return blocks;
-	const paragraph: Paragraph = { ...first, runs: [mark, ...first.runs] };
+	const paragraph: Paragraph = { ...shifted(first, 1), runs: [mark, ...first.runs] };
 	return [paragraph, ...rest];
 }
 
@@ -38,9 +51,9 @@ export function attachNoteEditing(root: HTMLElement, options: NoteEditingOptions
 		if (!body) continue;
 		item.title = translateUiText(root, 'Double-click to edit');
 		item.addEventListener('dblclick', () => {
-			if (!options.editable() || item.classList.contains('dve-header-footer-editing')) return;
+			if (item.classList.contains('dve-header-footer-editing')) return;
 			const note = options.note(kind, id);
-			if (!note) return;
+			if (!note || !options.editable(note.blocks)) return;
 			const { editable, mark } = withoutMark(note.blocks);
 			openBlocksEditor(
 				item,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Schema } from 'prosemirror-model';
+import { history, redo, undo } from 'prosemirror-history';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import type { DocumentProtection, PermissionRange } from '../model';
 import {
@@ -9,6 +10,7 @@ import {
 	forcesTrackChanges,
 	locksStories,
 	permissionRanges,
+	rangeAllows,
 	setEditableRegion,
 } from './edit-restriction';
 
@@ -188,26 +190,130 @@ describe('exceptions', () => {
 		]);
 	});
 
-	it('leaves a range that goes on into another paragraph alone', () => {
+	it('divides a range that goes on into another paragraph where the selection changes it', () => {
 		const doc = schema.node('doc', null, [
 			schema.node(
 				'paragraph',
 				{ permissions: [{ ...everyone(0, 5), toNext: true }] },
 				schema.text('hello'),
 			),
-			schema.node('paragraph', null, schema.text('more')),
+			schema.node(
+				'paragraph',
+				{ permissions: [{ ...everyone(0, 4), fromPrevious: true }] },
+				schema.text('more'),
+			),
 		]);
 		const state = EditorState.create({
 			doc,
 			plugins: [
 				editRestrictionPlugin(
 					() => undefined,
-					() => 'Ann',
+					() => undefined,
 				),
 			],
 		});
-		expect(setEditableRegion(state, false, 2, 4)).toEqual({ error: 'spansParagraphs' });
+		const result = setEditableRegion(state, false, 2, 4);
+		if (!('tr' in result)) throw new Error('expected a transaction');
+		const after = state.applyTransaction(result.tr).state.doc;
+		const [first, second] = [after.child(0), after.child(1)].map(
+			(node) => node.attrs.permissions as PermissionRange[],
+		);
+		expect(first!.map(({ from, to }) => [from, to])).toEqual([
+			[0, 1],
+			[3, 5],
+		]);
+		expect(second!.map(({ from, to }) => [from, to])).toEqual([[0, 4]]);
+		const all = [...first!, ...second!];
+		expect(all.some((range) => range.toNext || range.fromPrevious)).toBe(false);
+		expect(new Set(all.map(({ id }) => id)).size).toBe(3);
+		expect(all.map(({ id }) => id)).not.toContain('1');
 		expect(setEditableRegion(state, true, 3, 3)).toEqual({ error: 'empty' });
+	});
+
+	it('keeps an exception for a person beside the one for everyone', () => {
+		const state = start(undefined);
+		const result = setEditableRegion(state, true, at(8), at(11), { user: 'bob@example.com' });
+		if (!('tr' in result)) throw new Error('expected a transaction');
+		const after = state.applyTransaction(result.tr).state;
+		expect(after.doc.firstChild!.attrs.permissions).toEqual([
+			everyone(6, 11),
+			{ id: '2', user: 'bob@example.com', from: 8, to: 11 },
+		]);
+		const off = setEditableRegion(after, false, at(0), at(11));
+		if (!('tr' in off)) throw new Error('expected a transaction');
+		expect(after.applyTransaction(off.tr).state.doc.firstChild!.attrs.permissions).toEqual([
+			{ id: '2', user: 'bob@example.com', from: 8, to: 11 },
+		]);
+	});
+});
+
+describe('who an exception is for', () => {
+	it.each([
+		[{ group: 'everyone' }, undefined, true],
+		[{ group: 'none' }, { groups: ['none'] }, false],
+		[{ group: 'editors' }, undefined, false],
+		[{ group: 'editors' }, { groups: ['Editors'] }, true],
+		[{ user: 'Bob' }, { groups: ['Bob'] }, false],
+		[{ user: 'Bob' }, { names: ['bob'] }, true],
+		[{ group: 'editors', user: 'Bob' }, { names: ['Bob'] }, false],
+		[{ group: 'editors', user: 'Bob' }, { names: ['Bob'], groups: ['editors'] }, true],
+		[{}, { names: ['Bob'] }, false],
+	])('%j for %j: %s', (range, user, allowed) => {
+		expect(rangeAllows(range, user)).toBe(allowed);
+	});
+});
+
+describe('undo around an exception', () => {
+	const restrict = { on: false };
+	const open = (state: EditorState) =>
+		editableRanges(state, undefined).map(({ from, to }) => state.doc.textBetween(from, to));
+	const begin = () =>
+		EditorState.create({
+			doc: start(undefined).doc,
+			plugins: [
+				history(),
+				editRestrictionPlugin(
+					() => (restrict.on ? protectedBy('readOnly') : undefined),
+					() => undefined,
+				),
+			],
+		});
+	const run = (state: EditorState, command: typeof undo) => {
+		let next = state;
+		command(state, (tr) => (next = state.applyTransaction(tr).state));
+		return next;
+	};
+	it.each([
+		['the text before it and part of it', 3, 8],
+		['part of it and the text after it', 8, 11],
+		['all of it with text before it', 2, 11],
+	])('opens only what was open after deleting %s', (_name, from, to) => {
+		restrict.on = false;
+		const state = begin();
+		const deleted = state.applyTransaction(state.tr.delete(at(from), at(to))).state;
+		const undone = run(deleted, undo);
+		expect(textOf(undone)).toBe('hello worldlocked');
+		expect(open(undone)).toEqual(['world']);
+		expect(undone.doc.firstChild!.attrs.permissions).toEqual([everyone(6, 11)]);
+	});
+	it('undoes an exception taken off part of the text', () => {
+		restrict.on = false;
+		const state = begin();
+		const off = setEditableRegion(state, false, at(8), at(11));
+		if (!('tr' in off)) throw new Error('expected a transaction');
+		const narrowed = state.applyTransaction(off.tr).state;
+		expect(open(narrowed)).toEqual(['wo']);
+		expect(open(run(narrowed, undo))).toEqual(['world']);
+	});
+	it('undoes and redoes typing in an exception of a protected document', () => {
+		restrict.on = true;
+		const state = begin();
+		const typed = state.applyTransaction(state.tr.insertText('big ', at(6))).state;
+		const undone = run(typed, undo);
+		expect(textOf(undone)).toBe('hello worldlocked');
+		expect(open(undone)).toEqual(['world']);
+		const redone = run(undone, redo);
+		expect(open(redone)).toEqual(['big world']);
 	});
 });
 

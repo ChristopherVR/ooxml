@@ -13,6 +13,7 @@ import type { ColumnsHost } from './columns-dialog';
 import { selectedTextBox } from './text-box-commands';
 import { blockPageNumbers } from './toc-commands';
 import { focusView } from './focus-view';
+import type { FormattingRestrictionsHost } from './formatting-restrictions-dialog';
 import { createRestrictEditingPane, type RestrictEditingHost } from './restrict-editing-pane';
 import type { DocumentInspectorHost } from './document-inspector-dialog';
 
@@ -51,6 +52,7 @@ export type FormatDialogKind =
 	| 'multilevelList'
 	| 'tracking'
 	| 'restrictEditing'
+	| 'formattingRestrictions'
 	| 'insertChart'
 	| 'changeChartType'
 	| 'chartData'
@@ -79,7 +81,9 @@ export interface FormatDialogsHost {
 	/** References > Footnotes > Convert Notes. */
 	convertNotes?: Omit<ConvertNotesHost, 'restoreFocus'>;
 	/** Review > Restrict Editing: the document's protection and how to change it. */
-	restrictEditing?: Omit<RestrictEditingHost, 'view'>;
+	restrictEditing?: Omit<RestrictEditingHost, 'view' | 'chooseStyles'>;
+	/** Review > Restrict Editing > Formatting restrictions > Settings. */
+	formattingRestrictions?: Pick<FormattingRestrictionsHost, 'canEdit' | 'store'>;
 	/** File > Info > Inspect Document: removing what the inspector finds. */
 	inspector?: Omit<DocumentInspectorHost, 'model' | 'restoreFocus'>;
 	/** The document theme, for chart previews. */
@@ -263,10 +267,20 @@ export class FormatDialogs {
 				view: () => (host.reviewView ? host.reviewView() : host.view()),
 				protection: () => host.restrictEditing?.protection(),
 				apply: (protection) => host.restrictEditing?.apply(protection),
-				user: () => host.restrictEditing?.user() ?? 'Author',
+				user: () => host.restrictEditing?.user(),
+				chooseStyles: (opener) => this.dialogs.formattingRestrictions.open(opener),
 				highlight: () => host.restrictEditing?.highlight() ?? true,
 				setHighlight: (on) => host.restrictEditing?.setHighlight(on),
 			}),
+			formattingRestrictions: lazy(() =>
+				import('./formatting-restrictions-dialog').then((m) =>
+					m.createFormattingRestrictionsDialog({
+						view: () => host.view(),
+						model: () => host.model(),
+						...(host.formattingRestrictions ?? { canEdit: () => false, store: () => {} }),
+					}),
+				),
+			),
 			inspectDocument: lazyDialog(
 				() =>
 					import('./document-inspector-dialog').then((m) =>

@@ -1,5 +1,6 @@
 // Review > Restrict Editing as Word's docked task pane: formatting restrictions, the one kind of
-// editing the document allows, the exceptions (editable regions for everyone), Find next region I
+// editing the document allows, the exceptions (editable regions for everyone, for groups and for
+// people; those of the file are listed), Find next region I
 // can edit, Highlight the regions I can edit, and Start/Stop Enforcing Protection with an
 // optional password.
 import {
@@ -7,7 +8,13 @@ import {
 	verifyProtectionPassword,
 	type DocumentProtection,
 } from 'ooxml-core/docx';
-import { editRestrictionKey, nextEditableRegion, setEditableRegion } from 'ooxml-core/docx/ui';
+import {
+	editRestrictionKey,
+	nextEditableRegion,
+	setEditableRegion,
+	type EditingUser,
+	type ExceptionFor,
+} from 'ooxml-core/docx/ui';
 import type { EditorView } from 'prosemirror-view';
 import { checkbox, dialogButton, fieldset, labelled, selectOf, textInput } from './dialog-fields';
 import type { FormatDialog } from './font-dialog';
@@ -19,8 +26,10 @@ export interface RestrictEditingHost {
 	protection(): DocumentProtection | undefined;
 	/** Stores the protection in the document (undefined stops it) and redraws what depends on it. */
 	apply(protection: DocumentProtection | undefined): void;
-	/** The review author, whose exceptions count. */
-	user(): string;
+	/** Who the host says is editing, whose exceptions count besides those for everyone. */
+	user(): EditingUser | undefined;
+	/** Opens the choice of allowed styles (formatting restrictions). */
+	chooseStyles(opener: HTMLElement): void;
 	highlight(): boolean;
 	setHighlight(on: boolean): void;
 }
@@ -33,7 +42,13 @@ const TYPES = [
 ] as const;
 
 const STYLE = `.dve-restrict-pane{flex:0 0 300px;min-width:0;max-width:40vw;display:flex;flex-direction:column;overflow:auto;background:var(--surface,#fff);border-left:1px solid var(--line,#ddd);font:13px/1.4 'Segoe UI',sans-serif;color:var(--ink,#222)}
-.dve-restrict-pane[hidden]{display:none}.dve-restrict-head{display:flex;justify-content:space-between;align-items:center;padding:12px}.dve-restrict-head button{border:0;background:none;color:inherit;font-size:20px;cursor:pointer}.dve-restrict-body{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}.dve-restrict-body fieldset{border:0;border-top:1px solid var(--line,#ddd);margin:0;padding:8px 0;display:flex;flex-direction:column;gap:6px}.dve-restrict-body legend{font-weight:600;padding:0 4px 0 0}.dve-restrict-body label{display:flex;flex-direction:column;gap:2px}.dve-restrict-body label.dve-dialog-check{flex-direction:row;align-items:center;gap:6px}.dve-restrict-body p{margin:0;color:var(--muted,#666)}.dve-restrict-actions{display:flex;gap:8px;flex-wrap:wrap}`;
+.dve-restrict-pane[hidden]{display:none}.dve-restrict-head{display:flex;justify-content:space-between;align-items:center;padding:12px}.dve-restrict-head button{border:0;background:none;color:inherit;font-size:20px;cursor:pointer}.dve-restrict-body{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}.dve-restrict-body fieldset{border:0;border-top:1px solid var(--line,#ddd);margin:0;padding:8px 0;display:flex;flex-direction:column;gap:6px}.dve-restrict-body legend{font-weight:600;padding:0 4px 0 0}.dve-restrict-body label{display:flex;flex-direction:column;gap:2px}.dve-restrict-body label.dve-dialog-check{flex-direction:row;align-items:center;gap:6px}.dve-restrict-body p{margin:0;color:var(--muted,#666)}.dve-restrict-people{display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto;overflow-wrap:anywhere}.dve-restrict-actions{display:flex;gap:8px;flex-wrap:wrap}`;
+
+const EVERYONE: ExceptionFor = { group: 'everyone' };
+/** A file can name any number of people; the pane lists this many. */
+const MAX_LISTED = 200;
+const keyOf = ({ group, user }: ExceptionFor) =>
+	JSON.stringify([group?.toLowerCase(), user?.toLowerCase()]);
 
 const password = () => {
 	const input = textInput();
@@ -55,10 +70,18 @@ export function createRestrictEditingPane(host: RestrictEditingHost): FormatDial
 		for (const message of messages) message.textContent = key ? translate(locale, key) : '';
 	};
 	const formatting = checkbox('Limit formatting to a selection of styles');
+	const settings = dialogButton('Settings...');
+	settings.addEventListener('click', () => host.chooseStyles(settings));
 	const restrict = checkbox('Allow only this type of editing in the document');
 	const type = selectOf(TYPES);
 	type.setAttribute('aria-label', 'Allow only this type of editing in the document');
-	const everyone = checkbox('Everyone');
+	/** Whom an exception can be for, one checkbox each. */
+	const people = document.createElement('div');
+	people.className = 'dve-restrict-people';
+	const name = textInput();
+	const addName = dialogButton('Add');
+	/** Names typed here that no exception of the document has yet. */
+	const added: ExceptionFor[] = [];
 	const first = password();
 	const again = password();
 	const secret = password();
@@ -88,9 +111,15 @@ export function createRestrictEditingPane(host: RestrictEditingHost): FormatDial
 		stop,
 	];
 	const settingsView = [
-		fieldset('Formatting restrictions', formatting.wrapper),
+		fieldset('Formatting restrictions', formatting.wrapper, settings),
 		fieldset('Editing restrictions', restrict.wrapper, type),
-		fieldset('Exceptions (optional)', everyone.wrapper, ...regionControls()),
+		fieldset(
+			'Exceptions (optional)',
+			people,
+			labelled('User name or e-mail address', name),
+			addName,
+			...regionControls(),
+		),
 		fieldset(
 			'Start enforcement',
 			labelled('Enter new password (optional)', first),
@@ -122,16 +151,52 @@ export function createRestrictEditingPane(host: RestrictEditingHost): FormatDial
 		const protection = host.protection();
 		return Boolean(protection?.enforced && protection.edit !== 'none');
 	};
-	/** Whether the whole selection lies in a region everyone may edit. */
-	const selectionIsEditable = (): boolean => {
+	/** Whether the whole selection lies in one region `who` may edit. */
+	const selectionIsEditable = (who: ExceptionFor): boolean => {
 		const view = host.view();
 		if (!view) return false;
 		const { from, to } = view.state.selection;
 		return (
 			from < to &&
 			(editRestrictionKey.getState(view.state) ?? []).some(
-				(range) => range.group === 'everyone' && range.from <= from && range.to >= to,
+				(range) => keyOf(range) === keyOf(who) && range.from <= from && range.to >= to,
 			)
+		);
+	};
+	const change = (who: ExceptionFor, input: HTMLInputElement) => {
+		const view = host.view();
+		if (!view) return;
+		const { from, to } = view.state.selection;
+		const result = setEditableRegion(view.state, input.checked, from, to, who);
+		if ('tr' in result) view.dispatch(result.tr);
+		else input.checked = false;
+		say('tr' in result ? '' : 'Select text first');
+	};
+	/** Everyone, the document's own groups and people, and those the host and the user name. */
+	const listPeople = () => {
+		const view = host.view();
+		const { names = [], groups = [] } = host.user() ?? {};
+		const listed = new Map<string, ExceptionFor>();
+		for (const { group, user } of [
+			EVERYONE,
+			// Before the document's: the list is cut at its end.
+			...added,
+			...((view && editRestrictionKey.getState(view.state)) ?? []),
+			...groups.map((group) => ({ group, user: undefined })),
+			...names.map((user) => ({ group: undefined, user })),
+		]) {
+			const who = { ...(group !== undefined && { group }), ...(user !== undefined && { user }) };
+			if ((group ?? user) && listed.size < MAX_LISTED && !listed.has(keyOf(who)))
+				listed.set(keyOf(who), who);
+		}
+		people.replaceChildren(
+			...[...listed.values()].map((who) => {
+				const label = [who.group, who.user].filter(Boolean).join(': ');
+				const box = checkbox(who.group === 'everyone' && !who.user ? 'Everyone' : label);
+				box.input.checked = selectionIsEditable(who);
+				box.input.addEventListener('change', () => change(who, box.input));
+				return box.wrapper;
+			}),
 		);
 	};
 	const render = () => {
@@ -151,7 +216,7 @@ export function createRestrictEditingPane(host: RestrictEditingHost): FormatDial
 			type.value = edit && edit !== 'none' ? edit : 'readOnly';
 			type.disabled = !restrict.input.checked;
 			first.value = again.value = '';
-			everyone.input.checked = selectionIsEditable();
+			listPeople();
 		}
 		localizeElement(element, locale);
 		title.textContent = translate(locale, 'Restrict editing');
@@ -160,21 +225,19 @@ export function createRestrictEditingPane(host: RestrictEditingHost): FormatDial
 	restrict.input.addEventListener('change', () => {
 		type.disabled = !restrict.input.checked;
 	});
-	everyone.input.addEventListener('change', () => {
-		const view = host.view();
-		if (!view) return;
-		const result = setEditableRegion(view.state, everyone.input.checked);
-		if ('tr' in result) {
-			view.dispatch(result.tr);
-			say('');
-		} else {
-			everyone.input.checked = selectionIsEditable();
-			say(
-				result.error === 'empty'
-					? 'Select text first'
-					: 'This exception continues into another paragraph; change it in Word',
-			);
-		}
+	const add = () => {
+		const user = name.value.trim();
+		if (!user) return;
+		added.unshift({ user });
+		name.value = '';
+		listPeople();
+		localizeElement(people, locale);
+	};
+	addName.addEventListener('click', add);
+	name.addEventListener('keydown', (event) => {
+		if (event.key !== 'Enter') return;
+		event.preventDefault();
+		add();
 	});
 	start.addEventListener('click', () => {
 		const edit = restrict.input.checked ? (type.value as DocumentProtection['edit']) : 'none';
@@ -218,6 +281,7 @@ export function createRestrictEditingPane(host: RestrictEditingHost): FormatDial
 			return !element.hidden;
 		},
 		open() {
+			added.length = 0;
 			element.replaceChildren(style, head, body);
 			render();
 			element.hidden = false;

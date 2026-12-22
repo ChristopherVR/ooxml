@@ -5,7 +5,7 @@ import { canEditDesign } from './design-ribbon-controls';
 
 export function applyDesignEdit(core: EditorCore, edit: DesignEdit): boolean {
 	const view = core.view;
-	if (!view || !canEditDesign(core)) return false;
+	if (!view || !canEditDesign(core, edit.kind === 'spacing' ? 'spacing' : 'theme')) return false;
 	const model = core.model;
 	const next = editDocumentDesign(model, edit);
 	const key = edit.kind === 'spacing' ? 'styleCatalogs' : 'documentTheme';

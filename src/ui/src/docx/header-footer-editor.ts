@@ -49,7 +49,7 @@ export interface HeaderFooterEditingOptions {
 	/** Called with the slot's new blocks after every edit. */
 	change(slot: HeaderFooterSlotName, blocks: Block[]): void;
 	/** Header/footer editing is off in Viewing mode and during collaboration. */
-	editable(): boolean;
+	editable(blocks: readonly Block[]): boolean;
 }
 
 /**
@@ -66,9 +66,10 @@ export function attachHeaderFooterEditing(
 		if (!name || !body) continue;
 		slot.title = translateUiText(root, 'Double-click to edit');
 		slot.addEventListener('dblclick', () => {
-			if (!options.editable() || slot.classList.contains('dve-header-footer-editing')) return;
+			if (slot.classList.contains('dve-header-footer-editing')) return;
 			const content = options.content(name);
-			if (content) openEditor(slot, body, name, content, options);
+			if (content && options.editable(content.blocks))
+				openEditor(slot, body, name, content, options);
 		});
 	}
 }

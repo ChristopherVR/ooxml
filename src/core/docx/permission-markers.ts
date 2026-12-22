@@ -63,14 +63,16 @@ export function changedPermissionMarkers(
 	length: number,
 ): { drop: Set<XmlElement>; added: PositionedMarker[] } | undefined {
 	const own = ownRanges.get(paragraph);
-	const rest = (list: Paragraph['permissions'] = []) =>
-		own ? list.filter(({ id }) => !own.instead.has(id)) : list;
-	const [now, was] = [rest(paragraph.permissions), rest(base?.permissions)];
 	// A range read from a file with a marker outside this paragraph keeps its markers where they are.
-	const spans = (list: readonly PermissionRange[]) =>
-		list.some((range) => range.fromPrevious || range.toNext || range.startsOutside);
-	const rewritten =
-		base && JSON.stringify(now) !== JSON.stringify(was) && !spans(now) && !spans(was);
+	const outside = new Set(
+		[...(paragraph.permissions ?? []), ...(base?.permissions ?? [])]
+			.filter((range) => range.fromPrevious || range.toNext || range.startsOutside)
+			.map(({ id }) => id),
+	);
+	const rest = (list: Paragraph['permissions'] = []) =>
+		list.filter(({ id }) => !outside.has(id) && !own?.instead.has(id));
+	const [now, was] = [rest(paragraph.permissions), rest(base?.permissions)];
+	const rewritten = base && JSON.stringify(now) !== JSON.stringify(was);
 	if (!own && !rewritten) return undefined;
 	// Markers of a range that opens nothing here (columns of a table, an extent that cannot be read)
 	// stay.

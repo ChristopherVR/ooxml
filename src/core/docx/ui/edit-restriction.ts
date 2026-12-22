@@ -1,8 +1,8 @@
 // Enforces Review > Restrict Editing (`w:documentProtection w:edit="readOnly|comments|trackedChanges"`)
 // like Word: read only allows edits only inside the editable ranges (`w:permStart`/`w:permEnd` for
-// everyone or the current user), comments only adds the comments as well, and tracked changes
-// forces Track Changes on and keeps it from being turned off. Forms protection has its own guard
-// (form-field-guard.ts).
+// everyone or for who the host says the user is), comments only adds the comments as well, and
+// tracked changes forces Track Changes on and keeps it from being turned off. Forms protection has
+// its own guard (form-field-guard.ts).
 import type { Slice, Node } from 'prosemirror-model';
 import {
 	Plugin,
@@ -21,10 +21,13 @@ import {
 	ReplaceStep,
 } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
+import { isHistoryTransaction } from 'prosemirror-history';
 import type { DocumentProtection, PermissionRange } from '../model';
 import { formattingTransactionAllowed } from './formatting-changes';
 import type { StyleLocks } from '../style-locks';
 import { stripPastedFormatting } from './formatting-restriction';
+import { HEADER_FOOTER_INPUT } from './header-footer-history';
+import { storyChangeAllowed } from './story-exceptions';
 
 export type EditRestriction = 'readOnly' | 'comments' | 'trackedChanges';
 
@@ -100,7 +103,38 @@ const inParagraph = (doc: Node, pos: number) =>
  * The ranges after `tr`. One whose whole paragraph was deleted covers nothing until that paragraph
  * is back (moved, or by undo): its `permissions` say what it covers, not what came in its place.
  */
-function followRanges(ranges: readonly EditableRange[], tr: Transaction): EditableRange[] {
+function followRanges(
+	ranges: readonly EditableRange[],
+	tr: Transaction,
+	enforced: boolean,
+): EditableRange[] {
+	const followed = mapRanges(ranges, tr);
+	const room = tr.getMeta('y-sync$') as { isUndoRedoOperation?: boolean } | undefined;
+	if (!isHistoryTransaction(tr) && !room?.isUndoRedoOperation) return followed;
+	// Undo puts text back at an edge of a range, or where all of it was, and the mapping alone takes
+	// that text in. The paragraphs say what the range covered then, but not what somebody else typed
+	// since: only what both cover is open.
+	const held = permissionRanges(tr.doc);
+	const gone = ({ id, from }: EditableRange) =>
+		!inParagraph(tr.doc, from) && !held.some((range) => range.id === id);
+	// Undoing one's own edits, exceptions changed in the pane included, while nothing is locked.
+	if (!enforced && !room) return [...held, ...followed.filter(gone)];
+	const undone = held.flatMap((range) => {
+		const same = followed.filter(({ id }) => id === range.id);
+		const near = same.filter((other) => touches(other, range.from, range.to));
+		if (!near.length) {
+			const { parent } = tr.doc.resolve(range.from);
+			return same.some(({ from }) => tr.doc.resolve(from).parent === parent) ? [] : [range];
+		}
+		const from = Math.max(range.from, Math.min(...near.map((other) => other.from)));
+		const to = Math.min(range.to, Math.max(...near.map((other) => other.to)));
+		return from <= to ? [{ ...range, from, to }] : [];
+	});
+	return [...undone, ...followed.filter(gone)];
+}
+
+/** The ranges after `tr` as its steps move them. */
+function mapRanges(ranges: readonly EditableRange[], tr: Transaction): EditableRange[] {
 	const kept: EditableRange[] = [];
 	const gone: EditableRange[] = [];
 	for (const range of ranges) {
@@ -125,25 +159,58 @@ function followRanges(ranges: readonly EditableRange[], tr: Transaction): Editab
 	return [...kept, ...found, ...waiting];
 }
 
-/** Whether `user` may edit the range: Word's "Everyone" exception, or the range's own user. */
-export const rangeAllows = (range: EditableRange, user: string): boolean =>
-	range.group === 'everyone' ||
-	(range.user !== undefined && range.user.toLowerCase() === user.toLowerCase());
+/** Who the host says is editing: the `w:ed` names and the `w:edGrp` groups that are theirs. */
+export interface EditingUser {
+	names?: readonly string[] | undefined;
+	groups?: readonly string[] | undefined;
+}
+
+/**
+ * Whether `user` may edit the range: Word's "Everyone" exception, one for a group they are in or
+ * one for them by name. Of a range that names both a group and a person, both must hold.
+ */
+export function rangeAllows(
+	{ group, user: name }: Pick<PermissionRange, 'group' | 'user'>,
+	user: EditingUser | string | undefined,
+): boolean {
+	const { names = [], groups = [] } = typeof user === 'string' ? { names: [user] } : (user ?? {});
+	const isIn = (list: readonly string[], value: string) =>
+		list.some((item) => item.toLowerCase() === value.toLowerCase());
+	if (group === undefined && name === undefined) return false;
+	return (
+		(group === undefined || group === 'everyone' || (group !== 'none' && isIn(groups, group))) &&
+		(name === undefined || isIn(names, name))
+	);
+}
 
 /** The ranges `user` may edit in `state`, mapped through every edit made since the document opened. */
-export const editableRanges = (state: EditorState, user: string): EditableRange[] =>
+export const editableRanges = (
+	state: EditorState,
+	user: EditingUser | string | undefined,
+): EditableRange[] =>
 	(editRestrictionKey.getState(state) ?? []).filter((range) => rangeAllows(range, user));
 
-/** Whether the transaction only changes the document the way the restriction allows. */
+/**
+ * Whether the transaction only changes the document the way the restriction allows, for a user who
+ * may edit `ranges` of `all` the document has, and those of its headers and notes `allows` names.
+ */
 export function transactionAllowed(
 	tr: Transaction,
 	restriction: EditRestriction,
 	ranges: readonly EditableRange[],
+	all: readonly EditableRange[] = ranges,
+	allows: (range: PermissionRange) => boolean = () => false,
 ): boolean {
 	return tr.steps.every((step, index) => {
 		if (step instanceof DocAttrStep) {
 			const { attr, value } = step as unknown as { attr: string; value: unknown };
 			if (restriction === 'trackedChanges') return !(attr === 'trackChanges' && !value);
+			if (attr === 'sectionParts' || attr === 'noteParts') {
+				// From the header or note's own editor, which has this guard too, or its undo.
+				if (!tr.getMeta(HEADER_FOOTER_INPUT) && !isHistoryTransaction(tr)) return false;
+				const now = (tr.docs[index + 1] ?? tr.doc).attrs[attr];
+				return storyChangeAllowed(attr, tr.docs[index]!.attrs[attr], now, allows);
+			}
 			return restriction === 'comments' && attr === 'commentThreads';
 		}
 		// Block ids are bookkeeping the editor assigns.
@@ -159,6 +226,11 @@ export function transactionAllowed(
 		const map = tr.mapping.slice(0, index);
 		const within = (from: number, to: number) =>
 			ranges.some((range) => from >= map.map(range.from, -1) && to <= map.map(range.to, 1));
+		// Undo restores where the ranges were (`followRanges`), but none that is gone since.
+		if (step instanceof AttrStep && step.attr === 'permissions' && isHistoryTransaction(tr))
+			return ((step.value as PermissionRange[] | null) ?? []).every(({ id, group, user }) =>
+				all.some((range) => range.id === id && range.group === group && range.user === user),
+			);
 		if (step instanceof AttrStep) {
 			const { pos } = step as unknown as { pos: number };
 			return within(pos, pos + 1);
@@ -201,14 +273,15 @@ export function refusesFormatting(view: EditorView): boolean {
 }
 
 /**
- * Rejects local edits the enforced restriction forbids. `user` names the person whose exceptions
- * count (the review author); the editable ranges follow the text through edits. With `styles`,
- * which says what styles are locked, formatting protection is enforced too, and `refused` is
- * called when an edit the user made was refused for its formatting.
+ * Rejects local edits the enforced restriction forbids. `user` says whose exceptions count besides
+ * those for everyone: who the host says is editing, not a name they gave. The editable ranges
+ * follow the text through edits. With `styles`, which says what styles are locked, formatting
+ * protection is enforced too, and `refused` is called when an edit the user made was refused for
+ * its formatting.
  */
 export function editRestrictionPlugin(
 	protection: () => DocumentProtection | undefined,
-	user: () => string,
+	user: () => EditingUser | string | undefined,
 	styles?: () => StyleLocks,
 	refused?: (view: EditorView) => void,
 ): Plugin<EditableRange[]> {
@@ -245,7 +318,7 @@ export function editRestrictionPlugin(
 				tr.getMeta(editRestrictionKey) === 'reset'
 					? permissionRanges(tr.doc)
 					: tr.docChanged
-						? followRanges(ranges, tr)
+						? followRanges(ranges, tr, editRestrictionOf(protection()) !== undefined)
 						: ranges,
 		},
 		// The paragraphs' `permissions` follow the text through edits, so saving and rebuilding the
@@ -302,7 +375,8 @@ export function editRestrictionPlugin(
 				if (node && JSON.stringify(node.attrs.permissions) !== JSON.stringify(list))
 					tr.setNodeAttribute(pos, 'permissions', list.length ? list : null);
 			}
-			return tr.docChanged ? tr.setMeta('addToHistory', false) : null;
+			// In the history with the edit, so that undoing it says where the ranges were.
+			return tr.docChanged ? tr : null;
 		},
 		filterTransaction: (tr, state) => {
 			const restriction = editRestrictionOf(protection());
@@ -310,7 +384,13 @@ export function editRestrictionPlugin(
 				restriction &&
 				tr.docChanged &&
 				!isRemote(tr) &&
-				!transactionAllowed(tr, restriction, editableRanges(state, user()))
+				!transactionAllowed(
+					tr,
+					restriction,
+					editableRanges(state, user()),
+					editRestrictionKey.getState(state) ?? [],
+					(range) => rangeAllows(range, user()),
+				)
 			)
 				return false;
 			// Formatting protection is its own restriction: it also holds in an editable range.
@@ -324,21 +404,27 @@ export function editRestrictionPlugin(
 }
 
 /** Why Restrict Editing's exceptions could not change the selection. */
-export type ExceptionResult = { tr: Transaction } | { error: 'spansParagraphs' | 'empty' };
+export type ExceptionResult = { tr: Transaction } | { error: 'empty' };
 
 const touches = (range: { from: number; to: number }, from: number, to: number) =>
 	range.from <= to && range.to >= from;
 
+/** Whom an exception is for. */
+export type ExceptionFor = Pick<PermissionRange, 'group' | 'user'>;
+const EVERYONE: ExceptionFor = { group: 'everyone' };
+const sameTerms = (a: ExceptionFor, b: ExceptionFor) => a.group === b.group && a.user === b.user;
+
 /**
- * Marks the selection as an editable region for everyone (Restrict Editing > Exceptions), or
- * takes the mark off it. The ranges are kept per paragraph; one that runs on into the paragraph
- * before or after (read from a file) is left to Word.
+ * Marks the selection as an editable region for `who`, everyone by default (Restrict Editing >
+ * Exceptions), or takes the mark off it. The ranges are kept per paragraph: one that runs through
+ * several, or over the columns of a table, becomes one range for each paragraph it covers.
  */
 export function setEditableRegion(
 	state: EditorState,
 	on: boolean,
 	from: number = state.selection.from,
 	to: number = state.selection.to,
+	who: ExceptionFor = EVERYONE,
 ): ExceptionResult {
 	if (from === to) return { error: 'empty' };
 	const all = editRestrictionKey.getState(state) ?? permissionRanges(state.doc);
@@ -348,65 +434,71 @@ export function setEditableRegion(
 		while (used.has(++last));
 		return String(last);
 	};
-	const tr = state.tr;
-	let blocked = false;
+	// The ranges that go on outside a paragraph where the selection changes them.
+	const divided = new Set<string | undefined>();
 	state.doc.nodesBetween(from, to, (node, pos) => {
+		if (node.type.name !== 'paragraph') return true;
+		const [start, end] = [Math.max(from, pos + 1), Math.min(to, pos + node.nodeSize - 1)];
+		for (const range of all)
+			if (
+				(range.fromPrevious || range.toNext || range.startsOutside) &&
+				sameTerms(range, who) &&
+				touches(range, start, end) &&
+				touches(range, pos + 1, pos + node.nodeSize - 1)
+			)
+				divided.add(range.id);
+		return false;
+	});
+	const tr = state.tr;
+	state.doc.descendants((node, pos) => {
 		if (node.type.name !== 'paragraph') return true;
 		const base = pos + 1;
 		const end = pos + node.nodeSize - 1;
+		const selected = pos + node.nodeSize > from && pos < to;
 		const own = all.filter((range) => range.from >= base && range.to <= end);
+		if (!selected && !own.some(({ id }) => divided.has(id))) return false;
+		const pieces = own.map(({ from: first, to: until, ...range }): PermissionRange => {
+			const place = { from: first - base, to: until - base };
+			const { fromPrevious: _from, toNext: _to, startsOutside: _starts, ...terms } = range;
+			return divided.has(range.id)
+				? { ...terms, ...place, id: newId() }
+				: { ...range, ...place, id: range.id ?? newId() };
+		});
 		const a = Math.max(from, base) - base;
 		const b = Math.min(to, end) - base;
-		if (b <= a && !(node.content.size === 0 && on)) return false;
-		if (
-			own.some(
-				(range) =>
-					(range.fromPrevious || range.toNext || range.startsOutside) &&
-					touches(range, base + a, base + b),
-			)
-		) {
-			blocked = true;
-			return false;
-		}
-		const everyone = own.filter((range) => range.group === 'everyone');
-		const others = own.filter((range) => range.group !== 'everyone');
-		const relative = (range: EditableRange): PermissionRange => ({
-			id: range.id ?? newId(),
-			...(range.group !== undefined && { group: range.group }),
-			...(range.user !== undefined && { user: range.user }),
-			from: range.from - base,
-			to: range.to - base,
-			...(range.fromPrevious && { fromPrevious: true as const }),
-			...(range.toNext && { toNext: true as const }),
-			...(range.startsOutside && { startsOutside: true as const }),
-		});
-		let kept: PermissionRange[];
-		if (on) {
-			const merged = everyone.filter((range) => touches(range, base + a, base + b));
-			const rest = everyone.filter((range) => !merged.includes(range));
-			const start = Math.min(a, ...merged.map((range) => range.from - base));
-			const finish = Math.max(b, ...merged.map((range) => range.to - base));
-			kept = [
-				...rest.map(relative),
-				{ id: merged[0]?.id ?? newId(), group: 'everyone', from: start, to: finish },
-			];
-		} else {
-			kept = [];
-			for (const range of everyone) {
-				const r = relative(range);
-				if (!touches(range, base + a, base + b) || r.to <= a || r.from >= b) kept.push(r);
-				else {
-					if (r.from < a) kept.push({ ...r, to: a });
-					if (r.to > b) kept.push({ ...r, id: r.from < a ? newId() : r.id, from: b });
+		let kept = pieces;
+		if (selected && (b > a || (node.content.size === 0 && on))) {
+			const mine = pieces.filter((range) => sameTerms(range, who));
+			const others = pieces.filter((range) => !sameTerms(range, who));
+			if (on) {
+				const merged = mine.filter((range) => touches(range, a, b));
+				kept = [
+					...others,
+					...mine.filter((range) => !merged.includes(range)),
+					{
+						id: merged[0]?.id ?? newId(),
+						...who,
+						from: Math.min(a, ...merged.map((range) => range.from)),
+						to: Math.max(b, ...merged.map((range) => range.to)),
+					},
+				];
+			} else {
+				kept = others;
+				for (const range of mine) {
+					if (range.to <= a || range.from >= b) kept.push(range);
+					else {
+						if (range.from < a) kept.push({ ...range, to: a });
+						if (range.to > b)
+							kept.push({ ...range, id: range.from < a ? newId() : range.id, from: b });
+					}
 				}
 			}
 		}
-		kept.push(...others.map(relative));
-		kept.sort((x, y) => x.from - y.from);
-		tr.setNodeAttribute(pos, 'permissions', kept.length ? kept : null);
+		kept = [...kept].sort((x, y) => x.from - y.from);
+		if (JSON.stringify(kept) !== JSON.stringify(node.attrs.permissions ?? []))
+			tr.setNodeAttribute(pos, 'permissions', kept.length ? kept : null);
 		return false;
 	});
-	if (blocked) return { error: 'spansParagraphs' };
 	return { tr: tr.setMeta(editRestrictionKey, 'reset') };
 }
 
@@ -414,7 +506,10 @@ export function setEditableRegion(
  * The next region `user` may edit after the selection (Word's "Find next region I can edit"),
  * wrapping to the first one, as a selection of its text; null when there is none.
  */
-export function nextEditableRegion(state: EditorState, user: string): TextSelection | null {
+export function nextEditableRegion(
+	state: EditorState,
+	user: EditingUser | string | undefined,
+): TextSelection | null {
 	const ranges = editableRanges(state, user)
 		.filter((range) => range.to >= range.from)
 		.sort((a, b) => a.from - b.from);

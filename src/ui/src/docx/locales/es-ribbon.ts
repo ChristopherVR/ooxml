@@ -585,8 +585,11 @@ export const esRibbon: RibbonStrings = {
 	'This protection uses a password that cannot be checked here':
 		'Esta protección usa una contraseña que no se puede comprobar aquí',
 	'Select text first': 'Seleccione primero el texto',
-	'This exception continues into another paragraph; change it in Word':
-		'Esta excepción continúa en otro párrafo; cámbiela en Word',
+	'User name or e-mail address': 'Nombre de usuario o dirección de correo',
+	Gallery: 'Galería',
+	'Settings...': 'Configuración...',
+	'Checked styles are allowed': 'Los estilos marcados están permitidos',
+	'Block theme or scheme switching': 'Bloquear el cambio de tema o combinación',
 	'Choose the type of editing to allow': 'Elija el tipo de edición que se permite',
 	'Editing is restricted by document protection':
 		'La edición está restringida por la protección del documento',

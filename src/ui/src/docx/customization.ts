@@ -5,6 +5,7 @@
  * one plain object; `resolveWordCustomization` turns it into the sets every render site asks,
  * so the ribbon, the File tab, the context menu, the shortcuts and the file commands agree.
  */
+import type { EditingUser } from 'ooxml-core/docx/ui';
 import {
 	FILE_RIBBON_TAB,
 	capabilityHiddenActions,
@@ -117,6 +118,12 @@ export type WordCustomization = EditorCustomization<
 	 * saves the tracking settings the document was opened with.
 	 */
 	readonly forceTrackChanges?: boolean | WordForcedTracking | undefined;
+	/**
+	 * Who is editing, as the host has established it: the names (`w:ed`, an account or e-mail) and
+	 * groups (`w:edGrp`, such as `editors`) whose Restrict Editing exceptions this person may edit.
+	 * Unset, only the exceptions for everyone open: `reviewAuthor` is a name anyone can type.
+	 */
+	readonly protectionUser?: EditingUser | null | undefined;
 };
 
 /** Whether `rule` lets `currentAuthor` act on a comment written by `commentAuthor`. */
@@ -160,6 +167,8 @@ export interface ResolvedWordCustomization {
 	readonly revisions: ResolvedWordRevisionPolicy;
 	/** `customization.forceTrackChanges` (`true` or an object). */
 	readonly forceTrackChanges: boolean;
+	/** `customization.protectionUser`. */
+	readonly protectionUser: EditingUser | undefined;
 	/** `customization.forceTrackChanges.restoreOnSave`. */
 	readonly restoreTrackingOnSave: boolean;
 }
@@ -196,6 +205,7 @@ export function resolveWordCustomization(
 		headerFooterCues: customization?.headerFooterCues === true,
 		revisions: resolveRevisionPolicy(customization?.revisions),
 		forceTrackChanges: forced === true || (typeof forced === 'object' && forced !== null),
+		protectionUser: customization?.protectionUser ?? undefined,
 		restoreTrackingOnSave: typeof forced === 'object' && forced?.restoreOnSave === true,
 	};
 }

@@ -328,6 +328,7 @@ export class EditorCore {
 			loadedModel: () => this.loaded?.model,
 			bodyView: () => this.view,
 			recordsChanges: () => this.recordsChanges(),
+			forcesTracking: () => this.viewOptions.customization.forceTrackChanges,
 			sharedGlossary: () => this.buildingBlocks.entries(),
 			contentWidth: () => this.contentWidth(),
 			paper: () => this.shell.paper,
@@ -423,10 +424,18 @@ export class EditorCore {
 					!this.readOnly && !this.collab.active && !locksStories(this.model.protection),
 				reportError: (cause) => dispatchDocumentError(this.element, cause),
 			}),
+			formattingRestrictions: {
+				canEdit: () => this.host.canEditOutsideBody() && !this.model.protection?.enforced,
+				store: (changes) => {
+					this.model = { ...this.model, ...changes };
+					this.markEditedOutsideBody();
+					this.refreshControls();
+				},
+			},
 			restrictEditing: {
 				protection: () => this.model.protection,
 				apply: (protection) => this.applyProtection(protection),
-				user: () => this.reviewAuthor,
+				user: () => this.viewOptions.customization.protectionUser,
 				highlight: () => this.highlightEditableRegions,
 				setHighlight: (on) => {
 					this.highlightEditableRegions = on;
@@ -460,6 +469,8 @@ export class EditorCore {
 			tracksChanges: () => this.recordsChanges(),
 			forcesTracking: () => this.viewOptions.customization.forceTrackChanges,
 			reviewAuthor: () => this.reviewAuthor,
+			protectionUser: () => this.viewOptions.customization.protectionUser,
+			canEditExceptions: () => !this.readOnly && !this.collab.active,
 			revisionIds: () => this.collab.ids,
 			images: () => this.imageMedia,
 			plugins: () => this.inserts.plugins(),

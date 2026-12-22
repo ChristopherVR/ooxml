@@ -26,10 +26,12 @@ export function designControl(
 	return button;
 }
 
-export function canEditDesign(core: EditorCore): boolean {
+/** Whether the design can be changed: with `menu`, that part of it (a locked theme stays). */
+export function canEditDesign(core: EditorCore, menu?: DesignMenu): boolean {
 	return Boolean(
 		!core.loading &&
 		core.view?.editable &&
+		!(core.model.styleLockTheme && menu && !['spacing', 'default'].includes(menu)) &&
 		core.host.canEditOutsideBody() &&
 		!core.model.protection?.enforced &&
 		!core.viewOptions.customization.forceTrackChanges,
@@ -39,7 +41,7 @@ export function canEditDesign(core: EditorCore): boolean {
 export function syncDesignControls(core: EditorCore, toolbar: HTMLElement): void {
 	for (const button of toolbar.querySelectorAll<HTMLButtonElement>('button[data-design]')) {
 		const noStore = button.dataset.design === 'default' && !core.wordDesignPreferences;
-		button.disabled = noStore || !canEditDesign(core);
+		button.disabled = noStore || !canEditDesign(core, button.dataset.design as DesignMenu);
 		const reason = button.disabled
 			? translate(core.locale, noStore ? 'design.noPreferences' : 'design.unavailable')
 			: undefined;

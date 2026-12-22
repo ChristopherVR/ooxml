@@ -452,9 +452,12 @@ export { latentStyleChoices, stylesForApply, type LatentStyleChoice } from './bu
 export {
 	allowedCharacterStyles,
 	allowedParagraphStyles,
+	styleLockChoices,
 	styleLocks,
+	type StyleLockChoice,
 	type StyleLocks,
 	type StyleLockSource,
+	withStyleLocks,
 } from './style-locks';
 
 export {

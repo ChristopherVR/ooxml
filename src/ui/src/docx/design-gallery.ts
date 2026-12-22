@@ -94,7 +94,7 @@ export function openDocumentDesign(
 	kind: DesignMenu,
 	presets: Presets,
 ): void {
-	if (!canEditDesign(core)) return;
+	if (!canEditDesign(core, kind)) return;
 	if (kind === 'default') {
 		openDesignDialog(core, anchor, kind, () => saveDefault(core, presets));
 		return;
