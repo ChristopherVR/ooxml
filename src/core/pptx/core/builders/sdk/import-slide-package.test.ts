@@ -98,7 +98,10 @@ describe('cross-deck package slide import', () => {
 			if (!listed) {
 				for (const [path, entry] of [
 					['ppt/presentation.xml', /<p:notesMasterIdLst>.*?<\/p:notesMasterIdLst>/u],
-					['ppt/_rels/presentation.xml.rels', /<Relationship [^>]*\/notesMaster"[^>]*>/u],
+					[
+						'ppt/_rels/presentation.xml.rels',
+						/<Relationship [^>]*\/notesMaster"[^>]*>(?:<\/Relationship>)?/u,
+					],
 				] as const) {
 					const xml = await sourceZip.file(path)!.async('string');
 					expect(xml).toMatch(entry);

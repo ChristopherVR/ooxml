@@ -238,7 +238,8 @@ describe('reResolveSlideColors', () => {
 		const result = reResolveSlideColors([makeSlide([table])], makeOldColorMap(), ION_COLORS);
 		const next = at(result, 0).elements![0] as Extract<PptxElement, { type: 'table' }>;
 		const style = next.tableData?.rows[0]?.cells[0]?.style;
-		expect(style?.gradientFillStops?.map((stop) => stop.color)).toEqual(['#B01513', '#123456']);
+		// A colour resolved from its theme reference is written in lower case.
+		expect(style?.gradientFillStops?.map((stop) => stop.color)).toEqual(['#b01513', '#123456']);
 		expect(style?.gradientFillCss).toBeUndefined();
 	});
 

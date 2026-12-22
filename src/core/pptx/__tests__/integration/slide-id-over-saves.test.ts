@@ -118,7 +118,9 @@ describe('slide ids over saves', () => {
 		expect(loaded.map(text)).toEqual(['First', 'Second', 'Added', 'Other']);
 		for (const index of [0, 2]) {
 			const picture = loaded[index]!.elements.find((element) => 'imageData' in element);
-			expect(picture).toMatchObject({ imageData: expect.stringMatching(/^(data|blob):/u) });
+			// A loaded picture names its part; the bytes are read when it is shown.
+			const { imagePath } = picture as { imagePath?: string };
+			expect(imagePath && after.zip.file(imagePath)).toBeTruthy();
 		}
 	});
 
@@ -152,7 +154,11 @@ describe('slide ids over saves', () => {
 	it('keeps an edit made while the save ran', async () => {
 		const { handler, slides } = await openDeck();
 		const added = copyOf(slides[0]!, 'Added');
-		const running = handler.save([...slides, added]);
+		let done = false;
+		const running = handler.save([...slides, added]).finally(() => (done = true));
+		// The save takes the slides when its turn comes; what changes from then on is newer.
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(done).toBe(false);
 		added.notes = 'Typed during the save';
 		const elements = [...added.elements];
 		added.elements = elements;

@@ -43,9 +43,18 @@ import { PptxHandler } from '../../core/PptxHandler';
 import type { PptxData } from '../../core/types';
 
 /** A freshly loaded deck whose master carries `<p:bgRef idx="1001">`. */
-async function loadGeneratedDeck(): Promise<{ handler: PptxHandler; data: PptxData }> {
+async function loadGeneratedDeck(
+	masterShape = '',
+): Promise<{ handler: PptxHandler; data: PptxData }> {
 	const seed = await PresentationBuilder.create();
-	const bytes = await seed.handler.save(seed.data.slides);
+	let bytes = await seed.handler.save(seed.data.slides);
+	if (masterShape) {
+		const zip = await JSZip.loadAsync(bytes);
+		const path = 'ppt/slideMasters/slideMaster1.xml';
+		const xml = await zip.file(path)!.async('string');
+		zip.file(path, xml.replace('</p:spTree>', `${masterShape}</p:spTree>`));
+		bytes = await zip.generateAsync({ type: 'uint8array' });
+	}
 	const handler = new PptxHandler();
 	const data = await handler.load(
 		bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
@@ -110,7 +119,10 @@ describe('slide master and layout background round-trip', () => {
 	});
 
 	it('writes the loaded master and layout again when a saved edit is undone', async () => {
-		const { handler, data } = await loadGeneratedDeck();
+		// The generated master has no shapes of its own.
+		const { handler, data } = await loadGeneratedDeck(
+			'<p:sp><p:nvSpPr><p:cNvPr id="90" name="Bar"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="952500" y="952500"/><a:ext cx="952500" cy="952500"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:sp>',
+		);
 		const loaded = structuredClone(data.slideMasters!);
 		const [master] = structuredClone(loaded);
 		master!.backgroundColor = '#ff0000';

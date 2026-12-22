@@ -73,7 +73,7 @@ describe('customer data package authoring', () => {
 		];
 		const authored = await handler.save(slides);
 		const authoredZip = await JSZip.loadAsync(authored);
-		const slidePath = slides[0].id;
+		const slidePath = 'ppt/slides/slide1.xml';
 		const slideXml = await authoredZip.file(slidePath)!.async('string');
 		authoredZip.file(
 			slidePath,

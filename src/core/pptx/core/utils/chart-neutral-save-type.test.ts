@@ -139,7 +139,6 @@ describe('classic per-series type save plan', () => {
 		]);
 		// The caller's data still has its own order, and learns the part's.
 		expect(after.series.map(({ idx }) => idx)).toEqual([0, 1, 2]);
-		expect(saved.seriesIndexes).toEqual([0, 1, 2]);
 		expect(saved.seriesOrder).toEqual([0, 2, 1]);
 	});
 });

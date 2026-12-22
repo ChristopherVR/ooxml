@@ -90,7 +90,14 @@ describe('neutral save of chart part settings', () => {
 				chart.varyColors = false;
 			}),
 		)!.xml;
-		expect(xml).toBe(PART.replace('<c:varyColors val="1"/>', '<c:varyColors val="0"/>'));
+		// The writer always declares the DrawingML prefix.
+		const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+		expect(xml).toBe(
+			PART.replace('<c:varyColors val="1"/>', '<c:varyColors val="0"/>').replace(
+				' xmlns:r=',
+				` xmlns:a="${A}" xmlns:r=`,
+			),
+		);
 	});
 
 	it('places the elements the package adapter encoded', () => {

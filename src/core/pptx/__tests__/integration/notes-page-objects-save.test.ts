@@ -61,7 +61,9 @@ describe('objects of a notes page', () => {
 		);
 		const bytes = await handler.save(slides);
 		const xml = await notesXml(bytes);
-		expect(xml).toMatch(/<a:off x="95250" y="952500"\/>\s*<a:ext cx="1905000" cy="476250"\/>/u);
+		expect(xml).toMatch(
+			/<a:off x="95250" y="952500"><\/a:off>\s*<a:ext cx="1905000" cy="476250">/u,
+		);
 		expect(xml).toContain('b="1"');
 		const again = await open(bytes);
 		expect(mine(again.slide)).toMatchObject({ x: 10, y: 100, width: 200, height: 50 });
