@@ -13,6 +13,11 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import {
+	PptxSlideNotesPartUpdater,
+	notesContentKey,
+} from '../../core/core/builders/PptxSlideNotesPartUpdater';
+import type { PptxSlide } from '../../core/types';
 import { markAllDirty, roundTrip } from './save-fidelity-harness';
 
 const SLIDE = 'ppt/slides/slide1.xml';
@@ -123,6 +128,36 @@ describe('rewritten notes paragraph markup', () => {
 		const before = await source.file(notes)!.async('string');
 		expect(before).toContain('<m:oMath');
 		expect(await saved.file(notes)!.async('string')).toBe(before);
+	});
+
+	it('knows a notes part by its path, not only by its text', async () => {
+		const written: string[] = [];
+		const slide = { id: 'ppt/slides/slide2.xml', notes: 'Same' } as PptxSlide;
+		await new PptxSlideNotesPartUpdater().updateNotesPart({
+			slide,
+			relationshipRegistry: {
+				findFirstByTypeOrTargetIncludes: () => ({ '@_Target': 'notesSlide2.xml' }),
+			},
+			slideNotesRelationshipType: 'http://example/notesSlide',
+			zip: {
+				file: (path: string, content?: string) => {
+					if (content !== undefined) written.push(path);
+					return path === 'notesSlide2.xml' ? { async: async () => '<p:notes/>' } : null;
+				},
+			},
+			parser: { parse: () => ({}) },
+			xmlBuilder: { build: () => '<p:notes/>' },
+			// The part of slide 1 has the same XML and text.
+			readNotesParts: new Map([
+				['notesSlide1.xml', { xml: '<p:notes/>', content: notesContentKey(slide) }],
+			]),
+			resolvePartPath: (_slide: string, target: string) => target,
+			updateNotesXmlText: () => true,
+			compatibilityReporter: { reportWarning: () => undefined },
+		} as unknown as Parameters<
+			InstanceType<typeof PptxSlideNotesPartUpdater>['updateNotesPart']
+		>[0]);
+		expect(written).toEqual(['notesSlide2.xml']);
 	});
 
 	it('keeps an empty <a:endParaRPr/> and writes <a:pPr> before the runs', async () => {

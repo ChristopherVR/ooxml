@@ -469,7 +469,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const merged = notesChunks.join('\n').trim();
 		const notes = merged.length > 0 ? merged : undefined;
 		const notesSegments = allSegments.length > 0 ? allSegments : undefined;
-		this.readNotesParts.set(notesXml, notesContentKey({ notes, notesSegments }));
+		this.readNotesParts.set(notesPath, {
+			xml: notesXml,
+			content: notesContentKey({ notes, notesSegments }),
+		});
 		return {
 			notes,
 			notesSegments,

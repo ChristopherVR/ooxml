@@ -23,6 +23,7 @@ import type { VbaDescriptor } from '../../../../opc/vba-part';
 import type { PptxVbaState } from './vba-project-state';
 
 import { PptxElementXmlBuilder } from '../../builders/PptxElementXmlBuilder';
+import type { ReadNotesPart } from '../builders/PptxSlideNotesPartUpdater';
 import type {
 	IPptxCompatibilityService,
 	IPptxEditorAnimationService,
@@ -162,8 +163,8 @@ export class PptxHandlerRuntime {
 	protected savedSlideFingerprints: Map<string, string> = new Map();
 	/** Per slide part, every shape id a save found there: what is missing now was removed. */
 	protected slideShapeIds: Map<string, Set<string>> = new Map();
-	/** What each notes part reads as (`notesContentKey`), by the part's XML. */
-	protected readNotesParts: Map<string, string> = new Map();
+	/** What each notes part reads as, by path. */
+	protected readNotesParts: Map<string, ReadNotesPart> = new Map();
 
 	/**
 	 * `chartData` as parsed or last serialized into the current ZIP,

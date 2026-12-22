@@ -18,6 +18,12 @@ export function notesContentKey({
 	return canonicalJson([notes ?? '', notesSegments ?? []]);
 }
 
+/** A notes part as it was last read or written, and what it says ({@link notesContentKey}). */
+export interface ReadNotesPart {
+	xml: string;
+	content: string;
+}
+
 export interface PptxSlideNotesPartUpdaterInput {
 	slide: PptxSlide;
 	relationshipRegistry: IPptxSlideRelationshipRegistry;
@@ -25,8 +31,8 @@ export interface PptxSlideNotesPartUpdaterInput {
 	zip: JSZip;
 	parser: XMLParser;
 	xmlBuilder: XMLBuilder;
-	/** What each notes part reads as ({@link notesContentKey}), by the part's XML. */
-	readNotesParts: Map<string, string>;
+	/** By part path. */
+	readNotesParts: Map<string, ReadNotesPart>;
 	resolvePartPath: (slidePath: string, relationshipTarget: string) => string;
 	updateNotesXmlText: (
 		notesXmlObject: XmlObject,
@@ -75,8 +81,9 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 
 		// Notes nobody edited stay as they are: rewriting them drops what the editor does not
 		// model (an equation, for one) because something else on the slide changed.
-		const key = notesContentKey(init.slide);
-		if (init.readNotesParts.get(notesXml) === key) {
+		const content = notesContentKey(init.slide);
+		const read = init.readNotesParts.get(notesPath);
+		if (read?.xml === notesXml && read.content === content) {
 			return;
 		}
 
@@ -109,7 +116,7 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 
 		const written = String(init.xmlBuilder.build(notesXmlObject));
 		init.zip.file(notesPath, written);
-		init.readNotesParts.set(written, key);
+		init.readNotesParts.set(notesPath, { xml: written, content });
 		if (relationships.length > known) {
 			init.zip.file(relsPath, this.buildRelationships(init, relationships));
 		}
