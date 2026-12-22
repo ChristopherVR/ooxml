@@ -26,7 +26,8 @@ export function storyDrawings(view: EditorView) {
 
 const panes = new WeakMap<EditorCore, (view: EditorView) => void>();
 
-function revealDrawing(core: EditorCore, view: EditorView, pos: number): void {
+/** Scrolls a drawing into view, on the printed page or the continuous surface. */
+export function revealDrawing(core: EditorCore, view: EditorView, pos: number): void {
 	if (core.pages.viewMode !== 'print' || view !== core.view) {
 		const node = view.nodeDOM(pos);
 		if (node instanceof Element) node.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });

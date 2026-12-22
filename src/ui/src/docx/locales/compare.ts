@@ -1,5 +1,12 @@
-/** Word's Compare Documents dialog. English keys, then French, German, Spanish and Simplified Chinese. */
+/** Word's Compare Documents dialog and the Review tab's accessibility group. English keys, then French, German, Spanish and Simplified Chinese. */
 const labels = {
+	Accessibility: ['Accessibilité', 'Barrierefreiheit', 'Accesibilidad', '辅助功能'],
+	'Check Accessibility': [
+		'Vérifier l’accessibilité',
+		'Barrierefreiheit überprüfen',
+		'Comprobar accesibilidad',
+		'检查辅助功能',
+	],
 	Back: ['Retour', 'Zurück', 'Atrás', '返回'],
 	Compare: ['Comparer', 'Vergleichen', 'Comparar', '比较'],
 	'Compare Documents': [

@@ -58,6 +58,21 @@ character's formatting. Text outside the match retains its formatting. Searching
 works in read-only mode; replacement is disabled. Existing DOCX preservation checks
 still apply when exporting edits around unsupported source content.
 
+## Check accessibility
+
+**Review > Check Accessibility** opens the Accessibility pane. It checks the document's body
+against the rules Microsoft publishes for Word: objects without alternative text, tables without a
+header row and content controls without a title are errors; tables with merged, split or nested
+cells and text that is hard to read on its background (below 4.5:1) are warnings; a document
+without heading styles gets a tip. Choose a finding to go to it. A button beside it opens Alt Text
+or the control's properties, turns on the table's header row or gives the text a readable color.
+The pane checks again as you edit.
+
+Objects marked as decorative are skipped. Headers, footers, notes and the text inside text boxes
+are not checked, and the pane has no fix for charts, SmartArt and table structure. Hosts can call
+`checkDocumentAccessibility(model)` from `ooxml-core/docx` for the same report, and hide the
+command with the `check-accessibility` action id.
+
 ## Multilingual documents
 
 Paragraph direction and text language are separate properties. Use **Paragraph

@@ -41,6 +41,10 @@ export function buildOtherPanels(panels: Map<string, HTMLElement>): void {
 				tool('Word count', 'wordCount', { type: 'wordCount' }, { large: true }),
 				tool('Read aloud', 'readAloud', { type: 'readAloud' }, { large: true }),
 			),
+			group(
+				'Accessibility',
+				tool('Check Accessibility', 'accessibility', { type: 'accessibility' }, { large: true }),
+			),
 			...createReviewControls(),
 			languageControls,
 		);

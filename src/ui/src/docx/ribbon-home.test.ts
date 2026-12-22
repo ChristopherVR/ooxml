@@ -175,6 +175,7 @@ describe('other tabs', () => {
 		].map((group) => group.getAttribute('data-label'));
 		expect(labels).toEqual([
 			'Proofing',
+			'Accessibility',
 			'Tracking',
 			'Changes',
 			'Comments',

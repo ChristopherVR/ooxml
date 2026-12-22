@@ -1,0 +1,24 @@
+.dve-accessibility-pane {
+	overflow: auto;
+}
+.dve-accessibility-pane h3 {
+	margin: 12px 0 0;
+	font-size: 0.875rem;
+}
+.dve-accessibility-pane p {
+	margin: 8px 0 0;
+	font-size: 0.8125rem;
+}
+.dve-accessibility-pane li > button {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.dve-accessibility-pane li > .dve-accessibility-fix {
+	width: auto;
+	margin: 0 0 6px 6px;
+	border-color: var(--office-border, currentColor);
+}
+.dve-accessibility-pane button:disabled {
+	cursor: default;
+	opacity: 0.6;
+}

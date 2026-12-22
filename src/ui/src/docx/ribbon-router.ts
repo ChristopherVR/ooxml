@@ -67,6 +67,16 @@ export function routeRibbonAction(
 			.catch((error: unknown) => core.host.reportError(error));
 		return;
 	}
+	if (action.type === 'accessibility') {
+		const generation = core.loadGeneration;
+		void import('./accessibility-pane')
+			.then(({ toggleAccessibilityPane }) => {
+				if (generation === core.loadGeneration && core.element.isConnected)
+					toggleAccessibilityPane(core, opener);
+			})
+			.catch((error: unknown) => core.host.reportError(error));
+		return;
+	}
 	if (action.type === 'references') {
 		if (referencesReason(core, action.key)) return;
 		core.mailings?.stopPreview();

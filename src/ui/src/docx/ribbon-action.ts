@@ -13,6 +13,7 @@ export type RibbonAction =
 	| { type: 'references'; key: import('./references-ribbon').ReferencesCommand }
 	| { type: 'smartArtFormat'; change: DiagramFormatChange }
 	| { type: 'help' }
+	| { type: 'accessibility' }
 	| { type: 'macros' }
 	| {
 			type: 'format';

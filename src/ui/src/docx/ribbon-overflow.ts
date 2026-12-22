@@ -24,6 +24,7 @@ export const GROUP_ICONS: Readonly<Record<string, RibbonIcon>> = {
 	Indent: 'indent',
 	Arrange: 'bringForward',
 	Proofing: 'spelling',
+	Accessibility: 'accessibility',
 	Tracking: 'track',
 	Changes: 'accept',
 	Comments: 'comment',
