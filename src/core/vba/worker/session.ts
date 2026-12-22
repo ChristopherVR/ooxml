@@ -196,6 +196,7 @@ class WorkerSession {
 		const initialize = (this.#initialize = new FormInitialize(
 			modules,
 			request.lazyUserForms ? owners : new Map(),
+			request.constants,
 			(module, finished) => this.#initializing(module, finished),
 		));
 		this.#loaded = {

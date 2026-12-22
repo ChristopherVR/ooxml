@@ -5,10 +5,10 @@
  * a call at the start of the procedure and before each of its normal exits. No line moves, and
  * positions on a changed line are mapped back.
  */
-import { parseModule } from 'vba-interpreter/lang';
+import { parseModule, tokenize } from 'vba-interpreter/lang';
 import { noMember, EMPTY, type VbaObject } from 'vba-interpreter/runtime';
 import { forEachStatement } from 'vba-interpreter/semantic';
-import type { VbaRunModule } from '../run/protocol';
+import type { VbaLoadRequest, VbaRunModule } from '../run/protocol';
 
 interface Position {
 	readonly module: string;
@@ -16,9 +16,22 @@ interface Position {
 	readonly column: number;
 }
 
-/** Where the Worker's copy differs: `length` characters were inserted at `column`. */
-interface Insertion extends Position {
-	readonly length: number;
+/** Where a line of the Worker's copy differs: an added call at `column`, the `through` characters
+ * added to the line up to there included. */
+interface Insertion {
+	readonly column: number;
+	readonly through: number;
+}
+
+/** A name no module contains. */
+function unusedName(modules: readonly VbaRunModule[]): string {
+	const used = new Set<string>();
+	for (const { name, source } of modules)
+		for (const text of [name, source])
+			for (const [, suffix] of text.matchAll(/FormInitialize_(\w*)/gi)) used.add(suffix!);
+	let free = 1;
+	while (used.has(String(free))) free++;
+	return 'FormInitialize_' + free;
 }
 
 export class FormInitialize {
@@ -30,11 +43,11 @@ export class FormInitialize {
 	constructor(
 		modules: readonly VbaRunModule[],
 		forms: ReadonlyMap<string, string>,
+		/** The conditional compilation constants, which decide what the interpreter compiles. */
+		readonly constants: VbaLoadRequest['constants'],
 		notify: (module: string, finished: boolean) => void,
 	) {
-		let name = 'FormInitialize_';
-		const taken = (word: string) => modules.some((m) => m.source.toLowerCase().includes(word));
-		while (forms.size && taken(name.toLowerCase())) name += '1';
+		const name = forms.size ? unusedName(modules) : '';
 		const marked: string[] = [];
 		this.modules = modules.map((m) => {
 			if (!forms.has(m.name)) return m;
@@ -65,22 +78,32 @@ export class FormInitialize {
 
 	/** Whether this is an added call, which a debugger passes over. */
 	isAdded(at: Position): boolean {
-		return this.#on(at).some((i) => i.column === at.column);
+		return this.#before(at, at.column + 1)?.column === at.column;
 	}
 
 	/** The position in the module as the page sent it. */
 	original<T extends Position>(at: T): T {
-		const before = this.#on(at).filter((i) => i.column < at.column);
-		if (!before.length) return at;
-		return { ...at, column: at.column - before.reduce((sum, i) => sum + i.length, 0) };
+		const last = this.#before(at, at.column);
+		return last ? { ...at, column: at.column - last.through } : at;
 	}
 
-	#on({ module, line }: Position): readonly Insertion[] {
-		return this.#insertions.get(module.toLowerCase() + ':' + line) ?? [];
+	/** The last insertion on the line before `column`. A line can hold very many. */
+	#before({ module, line }: Position, column: number): Insertion | undefined {
+		const found = this.#insertions.get(module.toLowerCase() + ':' + line) ?? [];
+		let low = 0;
+		let high = found.length;
+		while (low < high) {
+			const middle = (low + high) >> 1;
+			if (found[middle]!.column < column) low = middle + 1;
+			else high = middle;
+		}
+		return found[low - 1];
 	}
 
 	#mark({ name: module, source }: VbaRunModule, name: string, index: number): string | undefined {
-		const parsed = parseModule(source, { moduleKind: 'document' });
+		const parsed = parseModule(source, { moduleKind: 'document', constants: this.constants });
+		const { tokens } = tokenize(source);
+		const next = new Map(tokens.map((token, at) => [token.span.start.offset, at + 1]));
 		const inserts: { at: number; line: number; column: number; text: string }[] = [];
 		for (const proc of parsed.module.members) {
 			if (
@@ -89,13 +112,15 @@ export class FormInitialize {
 				proc.name.name.toLowerCase() !== 'userform_initialize'
 			)
 				continue;
-			const { offset, line, column } = proc.name.span.end;
-			// `()` and what may follow it on the line. Any other header keeps the plain behaviour.
-			const header = /^([ \t]*(?:\([ \t]*\))?)[ \t]*(?:['\r\n:]|$)/.exec(source.slice(offset));
-			if (!header) return undefined;
-			const skip = header[1]!.length;
+			// The header ends with the name or its empty parentheses, perhaps on a later line. The
+			// interpreter does not run a handler with parameters as the event.
+			const after = next.get(proc.name.span.start.offset);
+			if (after === undefined) return undefined;
+			const opens = tokens[after]?.text === '(';
+			if (opens && tokens[after + 1]?.text !== ')') return undefined;
+			const { offset, line, column } = (opens ? tokens[after + 1]! : proc.name).span.end;
 			// The call starts after the `: ` that separates it from the header.
-			inserts.push({ at: offset + skip, line, column: column + skip, text: `: ${name}.s${index}` });
+			inserts.push({ at: offset, line, column, text: `: ${name}.s${index}` });
 			const finish = ({ start }: typeof proc.span) =>
 				inserts.push({
 					at: start.offset,
@@ -121,10 +146,8 @@ export class FormInitialize {
 			const key = module.toLowerCase() + ':' + line;
 			const known = this.#insertions.get(key) ?? [];
 			known.push({
-				module,
-				line,
 				column: column + shift + (text.startsWith(': ') ? 2 : 0),
-				length: text.length,
+				through: shift + text.length,
 			});
 			this.#insertions.set(key, known);
 		}

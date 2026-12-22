@@ -25,7 +25,45 @@ Sub Loop_()
 Panel.Rows.ListIndex = 0
 End Sub`;
 
+/** What a macro reads from a form whose module is `form`. */
+async function readRows(form: string) {
+	const objects = new VbaHostObjects();
+	const runner = new VbaRunner({ start: channel, objects });
+	const binding = bindVbaUserForm(
+		objects,
+		{ name: 'Panel', kind: 'form', source: form },
+		{ controls: [{ name: 'Rows', kind: 'ListBox' }], onChange: () => {} },
+	);
+	const loaded = await runner.load({
+		modules: [
+			{ name: 'Main', kind: 'standard', source: 'Sub Work()\nPanel.Rows.AddItem "b"\nEnd Sub' },
+			binding.module,
+		],
+		documentObjects: [binding.documentObject],
+	});
+	await binding.initialize(runner, loaded, { defer: true });
+	await runner.run('Main.Work');
+	const rows = binding.snapshot().controls[0]!.list;
+	runner.dispose();
+	return rows;
+}
+
+const initialize = (header: string) =>
+	`Private Sub UserForm_Initialize${header}\nRows.AddItem "a"\nEnd Sub`;
+
 export const cases: readonly SecurityCase[] = [
+	{
+		name: 'a long run of spaces in the header of UserForm_Initialize is read once',
+		limits: { ms: 3_000, heapMb: 256 },
+		run: () => readRows(initialize(' '.repeat(80_000) + '( _\n)')),
+		expected: ['a', 'b'],
+	},
+	{
+		name: 'a form module cannot slow down the choice of a name it does not use',
+		limits: { ms: 3_000, heapMb: 256 },
+		run: () => readRows(`' FormInitialize_${'1'.repeat(120_000)}\n${initialize('()')}`),
+		expected: ['a', 'b'],
+	},
 	{
 		name: 'a form keeps bounded list text and ends a Change handler that changes its own list',
 		limits: { ms: 8_000, heapMb: 256 },

@@ -48,6 +48,7 @@ export async function setup(
 	source = trace,
 	options: Partial<VbaRunnerOptions> = {},
 	modal = false,
+	constants: Readonly<Record<string, number>> = {},
 ) {
 	const objects = new VbaHostObjects();
 	const output: string[] = [];
@@ -79,6 +80,7 @@ export async function setup(
 	const loaded = await runner.load({
 		modules: [{ name: 'Main', kind: 'standard', source: `Option Explicit\n${main}` }, form.module],
 		documentObjects: [form.documentObject],
+		constants,
 	});
 	expect(loaded.diagnostics).toEqual([]);
 	expect(await form.initialize(runner, loaded, { defer: true })).toMatchObject({ ok: true });

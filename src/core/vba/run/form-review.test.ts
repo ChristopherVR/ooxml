@@ -43,6 +43,36 @@ Debug.Print Panel.Cities.ListCount`),
 		expect(control('Cities').list).toEqual([]);
 	});
 
+	it.each([
+		'UserForm_Initialize( _\n)',
+		"UserForm_Initialize _\n( _\n) ' fills",
+		'[UserForm_Initialize]  (  )',
+	])('resets the form whatever the shape of the header: %j', async (header) => {
+		const { run, control } = await setup(
+			work('Panel.Note.Text = "try"'),
+			`Private Sub ${header}\nCities.AddItem "a"\nErr.Raise 6\nEnd Sub`,
+		);
+		expect(await run('Work')).toBe(6);
+		expect(control('Cities').list).toEqual([]);
+	});
+
+	it('follows the conditional compilation constants of the project', async () => {
+		const { run, control } = await setup(
+			work('Panel.Note.Text = "x"'),
+			`Private Sub UserForm_Initialize()
+Cities.AddItem "a"
+#If A Then
+Exit Sub
+#End If
+End Sub`,
+			{},
+			false,
+			{ A: 1 },
+		);
+		expect(await run('Work')).toEqual([]);
+		expect(control('Cities').list).toEqual(['a']);
+	});
+
 	// The interpreter counts an explicit call as the first use, so it does not run a second time.
 	it('keeps the form when code calls a finished Initialize', async () => {
 		const { run, control } = await setup(
