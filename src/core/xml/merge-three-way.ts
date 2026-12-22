@@ -311,7 +311,11 @@ export function mergeXmlThreeWay(
 		// A paragraph both moved, into different cells for example, would be there twice.
 		for (const [trace, count] of inventory(root, options).counts) {
 			const [before, left, right] = holds.map(({ counts }) => counts.get(trace) ?? 0);
-			const both = trace.startsWith('name ') ? 0 : left! + right! - before!;
+			const named = trace.startsWith('name ');
+			// In neither version: the words of an item both edited, put together where it is, or a name
+			// that was settled.
+			if (!left && !right && (!named || count === 1)) continue;
+			const both = named ? 0 : left! + right! - before!;
 			if (count > Math.max(left!, right!, both))
 				return { status: 'unresolved', issues: ['Content would be in the document twice'] };
 		}
