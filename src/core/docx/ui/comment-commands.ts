@@ -109,7 +109,7 @@ export function restoreCommentAnchors(
 /** Removes one comment id from every anchor range that carries it. */
 export function removeCommentAnchor(view: EditorView, id: string): void {
 	if (!view.editable || !view.state.schema.marks.comment) return;
-	const tr = commentAnchorTransaction(view, id);
+	const tr = withoutCommentAnchors(view.state.tr, new Set([id]));
 	if (tr.docChanged) view.dispatch(closeHistory(tr));
 }
 
@@ -118,24 +118,31 @@ export function removeCommentThread(view: EditorView, id: string): boolean {
 	if (!view.editable) return false;
 	const threads = commentThreadsFromDoc(view.state.doc);
 	if (!threads) return false;
-	const tr = commentAnchorTransaction(view, id);
+	const tr = withoutCommentAnchors(view.state.tr, new Set([id]));
 	setCommentThreads(tr, deleteComment(threads, id));
 	if (tr.docChanged) view.dispatch(closeHistory(tr));
 	return true;
 }
 
-function commentAnchorTransaction(view: EditorView, id: string): Transaction {
-	let tr = view.state.tr;
-	view.state.doc.descendants((node, pos) => {
-		const start = tr.mapping.map(pos);
+/** Takes the comments `ids` off everything in `from..to`, the whole document by default. */
+export function withoutCommentAnchors(
+	tr: Transaction,
+	ids: ReadonlySet<string>,
+	from = 0,
+	to = tr.doc.content.size,
+): Transaction {
+	const done = tr.steps.length;
+	const others = (id: string) => !ids.has(id);
+	tr.doc.nodesBetween(from, to, (node, pos) => {
+		const start = tr.mapping.slice(done).map(pos);
 		if (node.type.name === 'commentPoint') {
-			if (node.attrs.id === id) tr.delete(start, start + node.nodeSize);
+			if (ids.has(node.attrs.id)) tr.delete(start, start + node.nodeSize);
 			return;
 		}
 		if (hasInlineRunAttributes(node)) {
 			const run = inlineNodeRun(node);
-			if (run?.commentIds?.includes(id)) {
-				const remaining = run.commentIds.filter((existing) => existing !== id);
+			if (run?.commentIds && !run.commentIds.every(others)) {
+				const remaining = run.commentIds.filter(others);
 				delete run.commentIds;
 				if (remaining.length) run.commentIds = remaining;
 				setInlineRunFormatting(tr, start, run);
@@ -143,11 +150,11 @@ function commentAnchorTransaction(view: EditorView, id: string): Transaction {
 		}
 		if (!node.isInline) return;
 		for (const mark of node.marks) {
-			if (mark.type.name !== 'comment' || !(mark.attrs.ids as string[]).includes(id)) continue;
-			const remaining = (mark.attrs.ids as string[]).filter((existing) => existing !== id);
-			tr = tr.removeMark(start, start + node.nodeSize, mark);
+			if (mark.type.name !== 'comment' || (mark.attrs.ids as string[]).every(others)) continue;
+			const remaining = (mark.attrs.ids as string[]).filter(others);
+			tr.removeMark(start, start + node.nodeSize, mark);
 			if (remaining.length)
-				tr = tr.addMark(start, start + node.nodeSize, mark.type.create({ ids: remaining }));
+				tr.addMark(start, start + node.nodeSize, mark.type.create({ ids: remaining }));
 		}
 	});
 	return tr;

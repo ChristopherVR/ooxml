@@ -1,7 +1,16 @@
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { createIdGenerator } from '../../collab/identity';
 import { mapStoryBlocks } from '../cell-blocks';
-import type { DocumentModel } from '../model';
+import { isCommentPoint } from '../comment-points';
+import type { DocumentModel, Paragraph, TextRun } from '../model';
+import {
+	anchorsCurrent,
+	anchorStartNames,
+	paragraphAnchors,
+	type TextAnchor,
+} from '../text-anchors';
+import { commentIdsFromNode } from './comment-anchors';
+import { withoutCommentAnchors } from './comment-commands';
 
 /** Generates collision-resistant document IDs within one unique client session. */
 export function createCollaborationIdGenerator(clientId: string): (kind: string) => string {
@@ -60,6 +69,27 @@ function idsOfTheirOwn(ids: readonly string[]): (string | undefined)[] {
 }
 
 /**
+ * What the earlier copies of a paragraph hold that a document has once: comments and the edges of
+ * bookmarks. A later copy with them too would stretch the comment over all text between the two,
+ * and write the bookmark twice.
+ */
+class HeldOnce {
+	private readonly held = new Map<string, { comments: Set<string>; edges: Set<string> }>();
+
+	/** The comments and anchors of the next copy of `id` that an earlier copy holds. */
+	taken(id: string, comments: readonly string[], anchors: readonly TextAnchor[]) {
+		const held = this.held.get(id) ?? { comments: new Set(), edges: new Set() };
+		this.held.set(id, held);
+		const key = ({ edge, name }: TextAnchor) => `${edge} ${name}`;
+		const shared = new Set(comments.filter((comment) => held.comments.has(comment)));
+		const own = anchors.filter((anchor) => !held.edges.has(key(anchor)));
+		for (const comment of comments) held.comments.add(comment);
+		for (const anchor of anchors) held.edges.add(key(anchor));
+		return { shared, own };
+	}
+}
+
+/**
  * New ids for blocks that others' changes left with the id of an earlier block: two people who
  * moved the same text while apart each brought a copy. The id depends on the document alone, so
  * every editor that sees the two gives the second one the same id.
@@ -73,9 +103,38 @@ export function separateDuplicateIds(state: EditorState): Transaction | null {
 		ids.push(String(node.attrs.id || ''));
 	});
 	const transaction = state.tr.setMeta('addToHistory', false);
-	for (const [index, id] of idsOfTheirOwn(ids).entries())
-		if (id !== undefined) transaction.setNodeAttribute(places[index]!, 'id', id);
+	const own = idsOfTheirOwn(ids);
+	if (own.every((id) => id === undefined)) return null;
+	const once = new HeldOnce();
+	for (const [index, id] of own.entries()) {
+		const node = state.doc.nodeAt(places[index]!)!;
+		const at = transaction.mapping.map(places[index]!);
+		if (id !== undefined) transaction.setNodeAttribute(at, 'id', id);
+		if (node.type.name !== 'paragraph') continue;
+		const comments = new Set<string>();
+		node.descendants((child) => commentIdsFromNode(child).forEach((each) => comments.add(each)));
+		const anchors = (node.attrs.bookmarkAnchors as TextAnchor[] | null) ?? [];
+		const { shared, own: kept } = once.taken(ids[index]!, [...comments], anchors);
+		if (id === undefined) continue;
+		if (kept.length < anchors.length) {
+			transaction.setNodeAttribute(at, 'bookmarkAnchors', kept.length ? kept : null);
+			transaction.setNodeAttribute(at, 'bookmarks', anchorStartNames(kept));
+		}
+		if (shared.size) withoutCommentAnchors(transaction, shared, at, at + node.nodeSize);
+	}
 	return transaction.docChanged ? transaction : null;
+}
+
+/** `runs` without the comments `ids`, and without the points of only those. */
+function withoutComments(runs: readonly TextRun[], ids: ReadonlySet<string>): TextRun[] {
+	const left = runs.flatMap((run): TextRun[] => {
+		if (!run.commentIds?.some((id) => ids.has(id))) return [run];
+		const { commentIds, ...rest } = run;
+		const others = commentIds.filter((id) => !ids.has(id));
+		if (others.length) return [{ ...rest, commentIds: others }];
+		return isCommentPoint(run) ? [] : [rest];
+	});
+	return left.length ? left : [{ text: '' }];
 }
 
 /**
@@ -99,15 +158,44 @@ export function withSeparateIds(model: DocumentModel): DocumentModel {
 	const own = idsOfTheirOwn(ids);
 	if (own.every((id) => id === undefined)) return model;
 	let at = 0;
+	const once = new HeldOnce();
+	const separate = (paragraph: Paragraph): Paragraph => {
+		const id = own[at++];
+		const anchors = paragraph.bookmarkAnchors;
+		const placed = anchors?.anchors ?? [];
+		const starts = new Set(anchorStartNames(placed));
+		const { shared, own: kept } = once.taken(
+			paragraph.id,
+			paragraph.runs.flatMap((run) => run.commentIds ?? []),
+			// A name without an anchor is a bookmark around the paragraph.
+			[
+				...placed,
+				...(paragraph.bookmarks ?? [])
+					.filter((name) => !starts.has(name))
+					.map((name): TextAnchor => ({ name, edge: 'start', offset: 0 })),
+			],
+		);
+		if (id === undefined) return paragraph;
+		const { bookmarks, bookmarkAnchors: _anchors, ...rest } = paragraph;
+		const runs = shared.size ? withoutComments(paragraph.runs, shared) : paragraph.runs;
+		const names = new Set(anchorStartNames(kept));
+		const left = bookmarks?.filter((name) => names.has(name));
+		const anchorsLeft = placed.filter((anchor) => kept.includes(anchor));
+		return {
+			...rest,
+			id,
+			runs,
+			...(left?.length && { bookmarks: left }),
+			...(anchors &&
+				anchorsLeft.length > 0 && {
+					bookmarkAnchors: anchorsCurrent(paragraph.runs, anchors)
+						? paragraphAnchors(runs, anchorsLeft)
+						: { ...anchors, anchors: anchorsLeft },
+				}),
+		};
+	};
 	return {
 		...model,
-		blocks: mapStoryBlocks(
-			model.blocks,
-			(paragraph) => {
-				const id = own[at++];
-				return id === undefined ? paragraph : { ...paragraph, id };
-			},
-			(id) => own[at++] ?? id,
-		),
+		blocks: mapStoryBlocks(model.blocks, separate, (id) => own[at++] ?? id),
 	};
 }

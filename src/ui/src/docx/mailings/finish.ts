@@ -4,6 +4,7 @@ import {
 	type MailMergeData,
 } from 'ooxml-core/docx/mail-merge';
 import type { DocumentModel } from 'ooxml-core/docx';
+import { withSeparateIds } from 'ooxml-core/docx/ui';
 import type { EditorCore } from '../editor-core';
 import { saveEditorModel } from '../editor-save';
 import { openMergedDocument } from '../file-commands';
@@ -37,7 +38,8 @@ export async function finishWorkflow(
 			dialogMessage(dialog, text);
 			dialog.actions();
 		});
-	const model = core.model;
+	// The merge remembers which block each output block was made from, by these ids.
+	const model = withSeparateIds(core.model);
 	const provider = core.emailProvider;
 	const locale = core.locale;
 	const email =

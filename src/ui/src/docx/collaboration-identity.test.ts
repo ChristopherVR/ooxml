@@ -3,7 +3,10 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import type { DocumentModel, Paragraph, Table } from 'ooxml-core/docx';
 import { createDocument } from 'ooxml-core/docx';
 import {
+	anchorsCurrent,
+	commentIdsFromNode,
 	createCollaborationIdGenerator,
+	paragraphAnchors,
 	repairCollaborativeDocumentIds,
 	separateDuplicateIds,
 	withSeparateIds,
@@ -94,6 +97,56 @@ describe('collaboration document identities', () => {
 		expect(new Set(found.map(({ id }) => id)).size).toBe(3);
 		expect(cell.sourceBlocks!.filter(({ type }) => type === 'paragraph')).toEqual(cell.paragraphs);
 		expect(found.map(({ runs }) => runs[0]!.text)).toEqual(['one', 'three', 'two']);
+	});
+
+	it('leaves a comment and a bookmark on the first of two copies, in the room and in a save', () => {
+		const held = (id: string, value: string, own: string[] = []): Paragraph => {
+			const runs = [
+				{ text: value, commentIds: ['c1', ...own] },
+				{ text: '', commentIds: ['c1'] },
+				{ text: ' plain' },
+			];
+			return {
+				...text(id, value),
+				runs,
+				bookmarks: ['mark', ...own],
+				bookmarkAnchors: paragraphAnchors(
+					runs,
+					['mark', ...own].flatMap((name) => [
+						{ name, edge: 'start' as const, offset: 0 },
+						{ name, edge: 'end' as const, offset: 2 },
+					]),
+				),
+			};
+		};
+		const model = modelOf(held('a', 'one'), text('b', 'two'), held('a', 'three', ['z']));
+		const check = ([first, , second]: DocumentModel['blocks']) => {
+			const [kept, copy] = [first, second] as [Paragraph, Paragraph];
+			const comments = (paragraph: Paragraph) => [
+				...new Set(paragraph.runs.flatMap((run) => run.commentIds ?? [])),
+			];
+			expect(copy.id).toBe('a-2');
+			expect(comments(kept)).toEqual(['c1']);
+			expect(kept.bookmarks).toEqual(['mark']);
+			// What only the later copy holds stays.
+			expect(comments(copy)).toEqual(['z']);
+			expect(copy.bookmarks).toEqual(['z']);
+			expect(copy.bookmarkAnchors?.anchors.map(({ name }) => name)).toEqual(['z', 'z']);
+			expect(anchorsCurrent(copy.runs, copy.bookmarkAnchors)).toBe(true);
+			expect(copy.runs.map((run) => run.text).join('')).toBe('three plain');
+		};
+		check(withSeparateIds(model).blocks);
+		const state = EditorState.create({ doc: modelToDoc(model) });
+		const next = state.apply(separateDuplicateIds(state)!).doc;
+		const copy = next.child(2);
+		expect(copy.attrs.bookmarks).toEqual(['z']);
+		const ids = (node: typeof next) => {
+			const found = new Set<string>();
+			node.descendants((child) => commentIdsFromNode(child).forEach((id) => found.add(id)));
+			return [...found];
+		};
+		expect([ids(next.child(0)), ids(copy)]).toEqual([['c1'], ['z']]);
+		expect(copy.textContent).toBe('three plain');
 	});
 
 	it('returns a model without duplicates as it is', () => {

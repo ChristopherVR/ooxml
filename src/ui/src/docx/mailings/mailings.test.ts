@@ -112,6 +112,29 @@ it('round-trips an edited template and emits a separate finished document after 
 	expect(ribbon('Preview Results').disabled).toBe(true);
 });
 
+it('merges a document whose paragraphs others left with the same id', async () => {
+	const model = createDocument();
+	model.blocks = ['one', 'two'].map((text) => ({ type: 'paragraph', id: 'a', runs: [{ text }] }));
+	const { editor, ribbon, dialog, button } = await mount(model);
+	editor.mailMergeDataSource = { read: () => ({ fields: ['Name'], records: [{ Name: 'Ada' }] }) };
+	ribbon('Start Mail Merge').click();
+	must((await dialog()).querySelector('select')).value = 'formLetters';
+	button(await dialog(), 'OK').click();
+	ribbon('Select Recipients').click();
+	button(await dialog(), 'Use host recipients').click();
+	await vi.waitFor(() => expect(ribbon('Insert Merge Field').disabled).toBe(false));
+	let output: Uint8Array | undefined;
+	editor.addEventListener('file-command', (event) => {
+		if (event.detail.command !== 'openMergedDocument') return;
+		event.preventDefault();
+		output = event.detail.bytes;
+	});
+	ribbon('Finish & Merge').click();
+	button(await dialog(), 'Edit Individual Documents').click();
+	await vi.waitFor(() => expect(output).toBeDefined());
+	expect(content((await loadDocx(must(output))).model)).toEqual(['one', 'two']);
+});
+
 it('cancels selection edits, then applies filtering, sorting and stable record exclusions', async () => {
 	const { editor, dialog, button, ribbon, previewContains } = await mount();
 	ribbon('Select Recipients').click();
