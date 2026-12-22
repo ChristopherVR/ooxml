@@ -117,7 +117,9 @@ export function createSignDialog(core: EditorCore, requested?: SignatureLineSpec
 				...(line?.suggestedSignerTitle ? { signerRole: line.suggestedSignerTitle } : {}),
 			});
 			close();
-			await (core.element as unknown as { load(bytes: Uint8Array): Promise<void> }).load(signed);
+			await (
+				core.element as unknown as { loadSigned(bytes: Uint8Array): Promise<void> }
+			).loadSigned(signed);
 			// The signed file is what the host should keep: it is unsaved until the host saves it.
 			core.dirtyState.set(true);
 			core.shell.chrome?.setSaveState('dirty');

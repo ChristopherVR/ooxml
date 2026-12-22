@@ -525,8 +525,15 @@ export class EditorChrome {
 
 	private async newDocument(): Promise<void> {
 		if (!(await this.confirmDiscard('Discard unsaved changes and start a new document?'))) return;
-		this.host.newDocument();
+		// Before the host hears of the new document: it may save it at once.
+		const before = this.startedNew;
 		this.startedNew = true;
+		try {
+			this.host.newDocument();
+		} catch (error) {
+			this.startedNew = before;
+			throw error;
+		}
 		this.fileName = DEFAULT_FILE_NAME;
 		this.setSaveState('saved');
 	}

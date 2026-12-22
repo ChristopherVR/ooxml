@@ -374,9 +374,16 @@ export async function startNew(
 	if (core.collab.busy)
 		core.shell?.toast(core.ctx.t('Sharing stopped because another workbook was opened.'));
 	core.collab.stop();
-	if (template) templateInto(core, template, chrome);
-	else newInto(core, chrome);
+	// Before the host hears of the new workbook: it may save it at once.
+	const before = core.startedNew;
 	core.startedNew = true;
+	try {
+		if (template) templateInto(core, template, chrome);
+		else newInto(core, chrome);
+	} catch (error) {
+		core.startedNew = before;
+		throw error;
+	}
 }
 
 const templateName = (core: EditorCore, id: TemplateId): string =>

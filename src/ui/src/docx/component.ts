@@ -468,12 +468,21 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		);
 	}
 
+	/**
+	 * Shows the document just signed in place of the one it was made from. It is that same document:
+	 * it keeps its cloud file, or stays without a file when File > New started it.
+	 */
+	async loadSigned(bytes: Uint8Array): Promise<void> {
+		await this.openBytes(bytes, undefined, undefined, undefined, undefined, true);
+	}
+
 	private async openBytes(
 		input: Uint8Array | ArrayBuffer,
 		fileName?: string,
 		cloud?: CloudOpenedFile,
 		restored?: RecoveryEntry,
 		replacement?: ContentReplacement,
+		signed = false,
 	): Promise<void> {
 		const { core } = this;
 		this.assertDocumentReplaceable();
@@ -532,7 +541,15 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 			if (generation !== core.loadGeneration) return;
 			replacement?.begin(session);
 			core.imageMedia.release();
+			const { cloudFile } = core;
+			const { chrome } = core.shell;
+			const startedNew = chrome?.startedNew;
 			this.replaceDocument(session.model, session, false, !!replacement);
+			if (signed) {
+				if (chrome && startedNew) chrome.startedNew = true;
+				core.cloudFile = cloudFile;
+				core.reportReadOnly();
+			}
 			if (session.vba?.hasProject || session.vba?.suspicious)
 				core.vba.document(
 					{

@@ -84,6 +84,25 @@ describe('<docx-editor> host-owned storage', () => {
 		expect(editor.fileName).toBe('Final.docx');
 	});
 
+	it('keeps a new document without a file when it is signed', async () => {
+		const editor = mount();
+		const { storage, saves } = recording({ fileName: 'Letter.docx' });
+		editor.storage = storage;
+		const heard: boolean[] = [];
+		editor.addEventListener('document-load', () => heard.push(chrome(editor).startedNew));
+		await chrome(editor).run('new');
+		const signing = editor as unknown as { loadSigned(bytes: Uint8Array): Promise<void> };
+		await signing.loadSigned(await editor.saveBytes());
+		expect(heard).toEqual([true, true]);
+		await chrome(editor).run('save');
+		expect(saves[0]![1].reason).toBe('saveAs');
+		// Another file ends it.
+		await chrome(editor).run('new');
+		await editor.load(await saveDocx(createDocument()), 'Opened.docx');
+		await chrome(editor).run('save');
+		expect(saves[1]![1]).toMatchObject({ fileName: 'Opened.docx', reason: 'save' });
+	});
+
 	it('stores a document from File > New as a new file, then saves to that one', async () => {
 		const editor = mount();
 		const { storage, saves } = recording({ fileName: 'Letter.docx' });

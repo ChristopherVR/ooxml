@@ -334,7 +334,14 @@ export class VisioViewerElement extends BaseElement {
 	 * File > New started this drawing and it has not been stored yet: its first save is a Save As, so
 	 * a host never writes it over the file that was open before.
 	 */
-	#startedNew = false;
+	get #startedNew(): boolean {
+		const { sourceGeneration: source } = this.controller;
+		return source === this.#newSource || (!!this.#creating && source !== this.#creating.from);
+	}
+	/** The source (`sourceGeneration`) that File > New made; any other drawing has another one. */
+	#newSource: number | undefined;
+	/** A File > New that runs: what it shows is new from the moment the host hears of it. */
+	#creating: { from: number } | undefined;
 	#storage: DocumentStorage | undefined;
 	#fileProviders: readonly CloudFileProvider[] = [];
 	/** The storage of the drawing opened from a cloud place; it wins over `storage` until another loads. */
@@ -651,10 +658,18 @@ export class VisioViewerElement extends BaseElement {
 			startNew: async (template) => {
 				// First: an open room would take the new drawing, and peers save it over their file.
 				this.#share.stop();
-				const token = this.#loadToken + 1;
-				if (template && template !== 'blank') await this.createFromTemplate(template);
-				else await this.createBlankDrawing();
-				if (token === this.#loadToken) this.#startedNew = true;
+				const creating = { from: this.controller.sourceGeneration };
+				this.#creating = creating;
+				try {
+					if (template && template !== 'blank') await this.createFromTemplate(template);
+					else await this.createBlankDrawing();
+				} finally {
+					// Unless a file opened meanwhile, or the host has stored the new drawing already.
+					if (this.#creating === creating) {
+						if (this.#startedNew) this.#newSource = this.controller.sourceGeneration;
+						this.#creating = undefined;
+					}
+				}
 			},
 			startedNew: () => this.#startedNew,
 			exportVsdx: () => this.#saveDrawing(),
@@ -706,7 +721,7 @@ export class VisioViewerElement extends BaseElement {
 				// Then it stays dirty and keeps its AutoRecover copy, which may hold the newer edits.
 				if (this.#saveRevision() === revision && !state.edit.busy && !state.loading)
 					this.markClean();
-				this.#startedNew = false;
+				this.#stored();
 				this.#fileName = name;
 				this.#render(this.controller.state);
 			},
@@ -757,6 +772,8 @@ export class VisioViewerElement extends BaseElement {
 		this.#toolbar.addEventListener(RIBBON_MENUS_BUILT, (event) =>
 			this.#ribbonMenusBuilt((event as RibbonMenusBuiltEvent).detail.menus),
 		);
+		// A host may acknowledge its save on `viewer.controller`.
+		this.controller.onMarkClean = () => this.#stored();
 		this.#eventUnsubscribe = this.controller.onEvent((name, detail) => {
 			this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
 		});
@@ -870,6 +887,7 @@ export class VisioViewerElement extends BaseElement {
 		this.#assertAlive();
 		const token = ++this.#loadToken;
 		this.#forgetOpenedFile();
+		this.#creating = undefined;
 		try {
 			if (source instanceof Blob) {
 				const limits = this.limits;
@@ -886,7 +904,6 @@ export class VisioViewerElement extends BaseElement {
 		}
 		// A destroyed or superseded viewer keeps no name from a late load.
 		if (this.#disposed || token !== this.#loadToken) return;
-		this.#startedNew = false;
 		this.#fileName =
 			typeof File !== 'undefined' && source instanceof File ? source.name : (fileName ?? '');
 		this.#recoveredCopy = false;
@@ -1180,13 +1197,19 @@ export class VisioViewerElement extends BaseElement {
 		return this.#recoveredCopy;
 	}
 
-	/** Acknowledge a save performed by the host. */
+	/**
+	 * Acknowledge a save performed by the host. It is about the drawing shown now: after another one
+	 * opened, or File > New, do not call it for a save that began before.
+	 */
 	markClean(): void {
-		// The host has stored the drawing itself.
-		this.#startedNew = false;
 		this.#vbaDirty = false;
 		this.controller.markClean();
 		this.#recover.saved();
+	}
+	/** The drawing has a file of its own now. */
+	#stored(): void {
+		this.#newSource = undefined;
+		this.#creating = undefined;
 	}
 	/** Start Visio's Presentation Mode on the current foreground page (F5). */
 	startPresentation(): void {

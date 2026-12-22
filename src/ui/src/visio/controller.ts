@@ -1206,6 +1206,8 @@ export class ViewerController {
 		this.parser.cancel?.();
 		this.#change({ edit: this.#sourceEditState() });
 	}
+	/** Told when `markClean` runs: the viewer around it then knows that the host stored the drawing. */
+	onMarkClean: (() => void) | undefined;
 	/**
 	 * Declare the current content saved, for hosts that persist `exportVsdx()` themselves. Clears
 	 * `edit.dirty` and emits `document-change` with `dirty: false` and kind `save`. Later edits
@@ -1220,6 +1222,7 @@ export class ViewerController {
 		if (this.#state.edit.busy || this.#state.loading)
 			throw new Error('Wait for the current document operation before marking the drawing saved.');
 		const was = this.#state.edit.dirty;
+		this.onMarkClean?.();
 		history.markClean();
 		this.#change({ edit: this.#sourceEditState() });
 		if (was) this.#emit('document-change', { document, dirty: false, kind: 'save' });

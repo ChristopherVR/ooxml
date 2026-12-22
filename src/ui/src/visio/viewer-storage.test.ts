@@ -125,6 +125,54 @@ describe('<visio-viewer> file-command and host-owned storage', () => {
 		viewer.destroy();
 	});
 
+	it('still stores a new drawing as a new file after a copy was downloaded', async () => {
+		const { viewer, root } = await setup();
+		vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+		viewer.element.openBackstage('new');
+		root.querySelector<HTMLButtonElement>('[data-backstage-action="new-blank"]')!.click();
+		await vi.waitFor(async () =>
+			expect((await viewer.element.saveDrawing()).keepOriginal).toBe(true),
+		);
+		viewer.element.openBackstage('save-as');
+		clickSave(root);
+		await vi.waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalled());
+		expect((await viewer.element.saveDrawing()).keepOriginal).toBe(true);
+		viewer.element.markClean();
+		expect((await viewer.element.saveDrawing()).keepOriginal).toBeUndefined();
+		viewer.destroy();
+	});
+
+	it('treats a new drawing as new from its first event until its save is acknowledged', async () => {
+		const { viewer, root } = await setup();
+		await viewer.load(new File([new Uint8Array(await createVsdxFixture())], 'Old.vsdx'));
+		const heard: unknown[] = [];
+		viewer.element.addEventListener('document-load', () =>
+			heard.push(viewer.element.exportVsdx().keepOriginal),
+		);
+		viewer.element.openBackstage('new');
+		root.querySelector<HTMLButtonElement>('[data-backstage-action="new-blank"]')!.click();
+		await vi.waitFor(() => expect(viewer.element.fileName).toBe('New drawing.vsdx'));
+		expect(heard).toEqual([true]);
+		expect(viewer.element.exportVsdx().keepOriginal).toBe(true);
+		// The binding READMEs acknowledge a save on the controller.
+		viewer.controller.markClean();
+		expect(viewer.element.exportVsdx().keepOriginal).toBeUndefined();
+		viewer.destroy();
+	});
+
+	it('keeps the state of the drawing shown when New fails', async () => {
+		const { viewer, root } = await setup();
+		await viewer.load(new File([new Uint8Array(await createVsdxFixture())], 'Old.vsdx'));
+		const failing = vi
+			.spyOn(viewer.element, 'createBlankDrawing')
+			.mockRejectedValue(new Error('No drawing.'));
+		viewer.element.openBackstage('new');
+		root.querySelector<HTMLButtonElement>('[data-backstage-action="new-blank"]')!.click();
+		await vi.waitFor(() => expect(failing).toHaveBeenCalled());
+		expect(viewer.element.exportVsdx().keepOriginal).toBeUndefined();
+		viewer.destroy();
+	});
+
 	it('leaves the shared room before it starts a new drawing', async () => {
 		const { viewer, root } = await setup();
 		viewer.element.collaboration = { roomId: 'drawing', intent: 'join' };
