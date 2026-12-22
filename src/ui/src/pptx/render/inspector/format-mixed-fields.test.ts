@@ -5,6 +5,7 @@ import { planFormatFanOut } from './format-fan-out';
 import { formatMixedFieldPatch, formatMixedFields, formatMixedProps } from './format-mixed-fields';
 import type { FormatSectionId } from './format-sections';
 import { TABLE_TEXT_SECTIONS } from './table-text-fields';
+import { tableTextStyleOf } from './table-text-style';
 import { inspectorFieldPatch } from './inspector-field-model';
 
 const t = (key: string) => key;
@@ -136,5 +137,39 @@ describe('the whole-table Font section', () => {
 		// Points in a cell, model pixels in a text box.
 		expect(others[1]!.patch).toMatchObject({ textStyle: { fontSize: 32 } });
 		expect(ids([first, second], 'font')).toEqual(['fontSize']);
+	});
+
+	it('keeps a theme colour a theme colour between a text box and a table, both ways', () => {
+		const colorRef = { scheme: 'accent1' } as const;
+		const run = (color: string, ref?: object) => ({
+			text: 'x',
+			style: { color, ...(ref && { colorRef: ref }) },
+		});
+		const text = shape('s', {
+			text: 'x',
+			textStyle: { color: '#4472c4', colorRef },
+			textSegments: [run('#4472c4', colorRef)],
+		});
+		const plain = table('t', 12);
+		const [, themed] = applied([text, plain], 'font', 'color');
+		const cells = (themed as TablePptxElement).tableData!.rows[0]!.cells;
+		expect(cells.map((cell) => cell.style)).toEqual(
+			cells.map(() => expect.objectContaining({ color: '#4472c4', colorRef })),
+		);
+		expect(tableTextStyleOf(themed!)).toMatchObject({ color: '#4472c4', colorRef });
+
+		const fixed = shape('f', {
+			text: 'x',
+			textStyle: { color: '#ff0000' },
+			textSegments: [run('#ff0000')],
+		});
+		const [, box] = applied([themed!, fixed], 'font', 'color');
+		expect(box).toMatchObject({
+			textStyle: { color: '#4472c4', colorRef },
+			textSegments: [{ style: { color: '#4472c4', colorRef } }],
+		});
+		// A fixed colour takes the link away again.
+		const [, unlinked] = applied([fixed, themed!], 'font', 'color');
+		expect(tableTextStyleOf(unlinked!)).toMatchObject({ color: '#ff0000', colorRef: undefined });
 	});
 });

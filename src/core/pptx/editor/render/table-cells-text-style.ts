@@ -39,7 +39,7 @@ export interface TableCellRef {
 export type TableCellTextStyleUpdate = Partial<
 	Pick<
 		PptxTableCellStyle,
-		'bold' | 'italic' | 'underline' | 'color' | 'fontFamily' | 'fontSize' | 'align'
+		'bold' | 'italic' | 'underline' | 'color' | 'colorRef' | 'fontFamily' | 'fontSize' | 'align'
 	>
 > & { strikethrough?: boolean | undefined };
 
@@ -81,6 +81,10 @@ function runPatch(update: TableCellTextStyleUpdate): Partial<PptxTableCellTextRu
 
 function segmentPatch(update: TableCellTextStyleUpdate): Partial<TextStyle> {
 	const patch = runPatch(update) as Partial<TextStyle>;
+	if ('color' in update) {
+		// The link to the theme goes with the colour it belongs to.
+		patch.colorRef = update.colorRef;
+	}
 	if (typeof update.fontSize === 'number') {
 		patch.fontSize = update.fontSize * (96 / 72);
 	}
@@ -89,10 +93,8 @@ function segmentPatch(update: TableCellTextStyleUpdate): Partial<TextStyle> {
 
 function cellStylePatch(update: TableCellTextStyleUpdate): Partial<PptxTableCellStyle> {
 	const { strikethrough: _strikethrough, ...patch } = update;
-	// A picked colour replaces a theme colour reference, which would win on save.
-	return 'color' in update && !('colorRef' in update)
-		? { ...patch, colorRef: undefined, colorXml: undefined }
-		: patch;
+	// A picked colour replaces the cell's colour markup (`withCellStyle` drops an old reference).
+	return 'color' in update ? { ...patch, colorXml: undefined } : patch;
 }
 
 /** One cell with the formatting applied to its style and every run. */

@@ -5,9 +5,15 @@
  *
  * @module render/inspector/table-text-style
  */
-import type { PptxElement, TextStyle } from 'ooxml-core/pptx';
+import { themeColorRefFromColorChoice } from 'ooxml-core/pptx';
+import type { PptxElement, TablePptxElement, TextStyle, XmlObject } from 'ooxml-core/pptx';
 
-import { tableCellsTextFormat, tableCellsTextStylePatch } from '../table-cells-format';
+import {
+	ensureArray,
+	getTblFromRawXml,
+	tableCellsTextFormat,
+	tableCellsTextStylePatch,
+} from '../table-cells-format';
 import type { TableCellsFontUpdate } from '../table-cells-format';
 
 const PT_PER_PX = 72 / 96;
@@ -18,6 +24,7 @@ const SAME_KEYS = [
 	'underline',
 	'strikethrough',
 	'color',
+	'colorRef',
 	'fontFamily',
 	'highlightColor',
 	'characterSpacing',
@@ -45,9 +52,37 @@ export function tableTextStyleOf(element: PptxElement): Partial<TextStyle> | und
 		strikethrough,
 		fontFamily,
 		color,
+		colorRef: color === undefined ? undefined : firstRunColorRef(element),
 		fontSize: fontSize === undefined ? undefined : fontSize / PT_PER_PX,
 		align: cell?.style?.align ?? 'left',
 	};
+}
+
+/**
+ * The theme colour of the first cell's first run. A run keeps only the colour it resolved to, and
+ * the markup is what every edit of a cell keeps in step, so the link is read there.
+ */
+function firstRunColorRef(element: TablePptxElement): TextStyle['colorRef'] {
+	const rows = element.tableData?.rows ?? [];
+	const row = rows.findIndex((item) => item.cells.some((cell) => !cell.hMerge && !cell.vMerge));
+	const col = rows[row]?.cells.findIndex((cell) => !cell.hMerge && !cell.vMerge) ?? -1;
+	const cell = rows[row]?.cells[col];
+	const segment = cell?.textSegments?.find((item) => !item.isParagraphBreak && !item.isLineBreak);
+	if (segment || !element.rawXml) {
+		return segment?.style?.colorRef ?? cell?.style?.colorRef;
+	}
+	const list = (parent: XmlObject | undefined, name: string): XmlObject[] =>
+		ensureArray(parent?.[name] as XmlObject | XmlObject[] | undefined);
+	const table = getTblFromRawXml(element.rawXml);
+	const body = list(list(table, 'a:tr')[row], 'a:tc')[col]?.['a:txBody'] as XmlObject | undefined;
+	for (const paragraph of list(body, 'a:p')) {
+		const run = list(paragraph, 'a:r')[0];
+		if (run) {
+			const properties = run['a:rPr'] as XmlObject | undefined;
+			return themeColorRefFromColorChoice(properties?.['a:solidFill'] as XmlObject | undefined);
+		}
+	}
+	return cell?.style?.colorRef;
 }
 
 /** The patch a text change makes on every cell of a table; empty when none of it applies. */

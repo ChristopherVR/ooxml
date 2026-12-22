@@ -4,7 +4,8 @@
  *
  * @module runtime/table-cell-run-style-xml
  */
-import type { XmlObject } from '../../types';
+import { themeColorRefToSolidFill } from '../../color/theme-color-ref';
+import type { PptxThemeColorRef, XmlObject } from '../../types';
 
 /** Set a run attribute to `on` when `value` is truthy, remove it otherwise. */
 function setRunFlag(rPr: XmlObject, attribute: string, value: unknown, on: string): void {
@@ -49,8 +50,9 @@ function setRunLatinTypeface(rPr: XmlObject, typeface: string): void {
 
 /**
  * Apply bold, italic, underline, strikethrough, size (points, as on
- * `PptxTableCellStyle`), colour and font family updates to a run property
- * node in place. Keys absent from `styleUpdates` are left alone.
+ * `PptxTableCellStyle`), colour (a `colorRef` keeps its link to the theme)
+ * and font family updates to a run property node in place. Keys absent from
+ * `styleUpdates` are left alone.
  */
 export function applyCellRunStyleUpdates(
 	rPr: XmlObject,
@@ -81,7 +83,10 @@ export function applyCellRunStyleUpdates(
 				delete rPr[key];
 			}
 		}
-		rPr['a:solidFill'] = { 'a:srgbClr': { '@_val': hex } };
+		const colorRef = styleUpdates.colorRef as PptxThemeColorRef | undefined;
+		rPr['a:solidFill'] = colorRef
+			? themeColorRefToSolidFill(colorRef)
+			: { 'a:srgbClr': { '@_val': hex } };
 		for (const [key, value] of tail) {
 			if (
 				![

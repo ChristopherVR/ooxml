@@ -60,7 +60,12 @@ export function withCellStyle(
 	cell: PptxTableCell,
 	patch: Partial<PptxTableCellStyle>,
 ): PptxTableCell {
-	const next: PptxTableCell = { ...cell, style: { ...cell.style, ...patch } };
+	const style = { ...cell.style, ...patch };
+	if ('color' in patch && !('colorRef' in patch) && style.colorRef) {
+		// It names the colour that was replaced, and would win over the new one on save.
+		style.colorRef = undefined;
+	}
+	const next: PptxTableCell = { ...cell, style };
 	const { align } = patch;
 	if (align) {
 		next.paragraphs = cell.text

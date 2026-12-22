@@ -64,6 +64,7 @@ const BASE_KEYS = [
 	'underline',
 	'strikethrough',
 	'color',
+	'colorRef',
 	'fontFamily',
 	'fontSize',
 	'align',
@@ -87,7 +88,7 @@ const SHADOW_STYLE_KEYS = [
 
 const EMU_PER_PX = 9525;
 
-function ensureArray<T>(value: T | T[] | undefined): T[] {
+export function ensureArray<T>(value: T | T[] | undefined): T[] {
 	if (value === undefined) {
 		return [];
 	}
@@ -252,7 +253,8 @@ function withExtraCellStyle(
 	return next;
 }
 
-function getTblFromRawXml(rawXml: XmlObject): XmlObject | undefined {
+/** The `a:tbl` of a table's markup. */
+export function getTblFromRawXml(rawXml: XmlObject): XmlObject | undefined {
 	const graphic = rawXml['a:graphic'] as XmlObject | undefined;
 	const graphicData = graphic?.['a:graphicData'] as XmlObject | undefined;
 	return graphicData?.['a:tbl'] as XmlObject | undefined;

@@ -1,3 +1,4 @@
+import { themeColorRefToSolidFill } from '../../color/theme-color-ref';
 import type { PptxTableCellParagraph, PptxTableCellStyle, XmlObject } from '../../types';
 import {
 	buildSrgbColorChoice,
@@ -257,11 +258,9 @@ export function writeCellTextFormatting(
 				rPr['@_sz'] = String(Math.round(style.fontSize * 100));
 			}
 			if (style.color) {
-				rPr['a:solidFill'] = {
-					'a:srgbClr': {
-						'@_val': style.color.replace('#', ''),
-					},
-				};
+				rPr['a:solidFill'] = style.colorRef
+					? themeColorRefToSolidFill(style.colorRef)
+					: { 'a:srgbClr': { '@_val': style.color.replace('#', '') } };
 			}
 			// Preserve every other run child (a:t, a:rtl, etc.) in its
 			// original relative order, but force a:rPr to come first.

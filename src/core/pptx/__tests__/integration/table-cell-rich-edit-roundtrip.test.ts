@@ -139,6 +139,26 @@ describe('rich table cell editing round trip', () => {
 		expect(plain[0]).toMatchObject({ text: 'Plain', italic: true, fontSize: 20 });
 	});
 
+	it('writes a theme colour as a theme colour, and a fixed one after it as fixed', async () => {
+		const handler = new PptxHandler();
+		const data = await handler.load(await createTableDeck());
+		const colorRef = { scheme: 'accent2' } as const;
+		const themed = applyTableCellsTextStyle(tableOf(data.slides), undefined, {
+			color: '#ED7D31',
+			colorRef,
+		});
+		expect(themed.tableData!.rows[0]!.cells[1]!.style).toMatchObject({ colorRef });
+		const first = await saveAndReopen(handler, withTable(data.slides, themed));
+		const cells = (xml: string) => /<a:tbl>.*<\/a:tbl>/su.exec(xml)![0];
+		expect(cells(first.xml).match(/<a:schemeClr val="accent2"\/>/gu)).toHaveLength(4);
+		expect(cells(first.xml)).not.toContain('a:srgbClr');
+		const fixed = applyTableCellsTextStyle(themed, undefined, { color: '#112233' });
+		expect(fixed.tableData!.rows[0]!.cells[1]!.style?.colorRef).toBeUndefined();
+		const second = await saveAndReopen(handler, withTable(data.slides, fixed));
+		expect(cells(second.xml).match(/<a:srgbClr val="112233"\/>/gu)).toHaveLength(4);
+		expect(cells(second.xml)).not.toContain('accent2');
+	});
+
 	it('fills pasted values from the anchor, growing the table', async () => {
 		const handler = new PptxHandler();
 		const data = await handler.load(await createTableDeck());

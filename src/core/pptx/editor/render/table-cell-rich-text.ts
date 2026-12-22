@@ -64,7 +64,7 @@ function cellStyleRunStyle(style: PptxTableCellStyle | undefined): TextStyle {
 	if (!style) {
 		return run;
 	}
-	for (const key of ['bold', 'italic', 'underline', 'color', 'fontFamily'] as const) {
+	for (const key of ['bold', 'italic', 'underline', 'color', 'colorRef', 'fontFamily'] as const) {
 		if (style[key] !== undefined) {
 			(run as Record<string, unknown>)[key] = style[key];
 		}
