@@ -7,7 +7,7 @@ import type {
 	WordYjsCollaboration,
 	WordYjsOptions,
 } from 'ooxml-core/docx/ui';
-import { createCollaborationIdGenerator, ownMarkup, type OwnMarkup } from 'ooxml-core/docx/ui';
+import { createCollaborationIdGenerator, type OwnMarkup } from 'ooxml-core/docx/ui';
 import type { DocumentModel } from 'ooxml-core/docx';
 import type { EditorPresence } from './editor-presence';
 import type { CollabSession } from 'ooxml-core/collab/light';
@@ -53,14 +53,15 @@ export class CollaborationSession {
 
 	/** Counts the markup in `model`, given by the host, as the document's own. */
 	addOwnMarkup(model: Partial<DocumentModel>): void {
-		if (this.ownMarkup) this.ownMarkup = new Set([...this.ownMarkup, ...ownMarkup(model)]);
+		if (this.ownMarkup)
+			this.ownMarkup = new Set([...this.ownMarkup, ...docxCollaborationStack().ownMarkup(model)]);
 	}
 
 	/** Starts a step session for the document `own` describes: as it was read, and as it is now. */
 	start(config: CollaborationConfig, own: readonly (DocumentModel | undefined)[]): void {
 		if (this.active) throw new Error('Stop the current collaboration session first.');
 		const stack = this.stack();
-		this.ownMarkup ??= ownMarkup(...own);
+		this.ownMarkup ??= stack.ownMarkup(...own);
 		this.client = new stack.CollaborationClient(config);
 		this.presence = new stack.EditorPresence(config, this.element, this.getView);
 		this.ids = createCollaborationIdGenerator(config.clientId);
@@ -73,9 +74,10 @@ export class CollaborationSession {
 		options: WordYjsOptions,
 	): void {
 		if (this.active) throw new Error('Stop the current collaboration session first.');
+		const stack = this.stack();
 		// Before the first content of a co-author is in the document.
-		const markup = this.ownMarkup ?? ownMarkup(...own);
-		this.yjs = new (this.stack().WordYjsCollaboration)(session, doc, options);
+		const markup = this.ownMarkup ?? stack.ownMarkup(...own);
+		this.yjs = new stack.WordYjsCollaboration(session, doc, options);
 		this.ownMarkup = markup;
 		session.awareness.setLocalStateField('user', {
 			name: session.identity.userName,

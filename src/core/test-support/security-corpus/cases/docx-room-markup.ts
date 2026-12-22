@@ -68,6 +68,18 @@ const formula: Block = {
 	],
 };
 
+/** A text whose kept properties hold a field, and a link whose prefix only the document declares. */
+const kept: Block = {
+	type: 'paragraph',
+	id: 'p1',
+	runs: [
+		{
+			text: 'note',
+			sourceRunPropertiesXml: `<w:rPr xmlns:w="${WORD}">${field}<w:hyperlink r:id="rId1"/></w:rPr>`,
+		},
+	],
+};
+
 /** Which of the texts are in a part of the file that saving `model` gives. */
 async function found(shared: Partial<DocumentModel>): Promise<string[]> {
 	const model = withOwnMarkup({ ...createDocument(), ...shared }, ownMarkup());
@@ -77,7 +89,7 @@ async function found(shared: Partial<DocumentModel>): Promise<string[]> {
 			.filter((file) => !file.dir)
 			.map((file) => file.async('string')),
 	);
-	return ['INCLUDETEXT', 'example.invalid', 'r:id="rId1"><m:', '>note<'].filter((text) =>
+	return ['INCLUDETEXT', 'example.invalid', '"rId1"><m:', 'w:hyperlink', '>note<'].filter((text) =>
 		parts.some((part) => part.includes(text)),
 	);
 }
@@ -102,5 +114,17 @@ export const cases: readonly SecurityCase[] = [
 		limits: { ms: 3_000, heapMb: 128 },
 		run: () => found({ blocks: [formula] }),
 		expected: ['>note<'],
+	},
+	{
+		name: 'kept run properties from a room bring no field and no link',
+		limits: { ms: 3_000, heapMb: 128 },
+		run: () => found({ blocks: [kept] }),
+		expected: ['>note<'],
+	},
+	{
+		name: 'a mail merge from a room is saved without its data source',
+		limits: { ms: 3_000, heapMb: 128 },
+		run: () => found({ mailMerge: { dataSource: { target: 'https://example.invalid/' } } }),
+		expected: [],
 	},
 ];

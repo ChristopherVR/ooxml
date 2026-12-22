@@ -179,3 +179,106 @@ describe('withOwnMarkup for equations', () => {
 		}
 	});
 });
+
+describe('withOwnMarkup for the other fields that are markup', () => {
+	const paragraph = (extra: object, run: object = {}): Partial<DocumentModel> => ({
+		blocks: [{ type: 'paragraph', id: 'p1', runs: [{ text: 'a', ...run }], ...extra } as Block],
+	});
+	const acting = `<w:rPr xmlns:w="${W}"><w:fldSimple w:instr="DATE"/></w:rPr>`;
+	const plain = `<w:rPr xmlns:w="${W}"><w:b/></w:rPr>`;
+	const revision = { id: '1', kind: 'format' };
+	const cases: [string, (xml: string) => Partial<DocumentModel>, Partial<DocumentModel>][] = [
+		['kept run properties', (xml) => paragraph({}, { sourceRunPropertiesXml: xml }), paragraph({})],
+		[
+			'kept paragraph properties',
+			(xml) => paragraph({ sourceParagraphPropertiesXml: xml }),
+			paragraph({}),
+		],
+		[
+			'former run properties',
+			(xml) => paragraph({}, { formatRevision: { ...revision, previousRunPropertiesXml: xml } }),
+			paragraph(
+				{},
+				{ formatRevision: { ...revision, previousRunPropertiesXml: `<w:rPr xmlns:w="${W}"/>` } },
+			),
+		],
+		[
+			'a fill of a drawing',
+			(xml) =>
+				paragraph(
+					{},
+					{ image: picture({ frameFill: { kind: 'solid', sourceXml: xml } as never }) },
+				),
+			paragraph({}, { image: picture({ frameFill: { kind: 'solid' } as never }) }),
+		],
+		[
+			'one of several elements',
+			(xml) =>
+				paragraph({}, { image: picture({ textBoxContent: { extraXml: [plain, xml] } as never }) }),
+			paragraph({}, { image: picture({ textBoxContent: { extraXml: [plain] } as never }) }),
+		],
+	];
+
+	it.each(cases)('leaves out %s that would act', (_name, model, expected) => {
+		const shared = { ...createDocument(), ...model(acting) };
+		expect(withOwnMarkup(shared, ownMarkup())).toEqual({ ...createDocument(), ...expected });
+		expect(withOwnMarkup(structuredClone(shared), ownMarkup(shared))).toEqual(shared);
+	});
+
+	it.each(cases)('keeps %s that only format', (_name, model) => {
+		const shared = { ...createDocument(), ...model(plain) };
+		expect(withOwnMarkup(shared, ownMarkup())).toBe(shared);
+	});
+
+	it('keeps own markup that rejecting a tracked change moves to another field', () => {
+		const vendor = `<w:rPr xmlns:w="${W}"><v:x xmlns:v="urn:vendor"/></w:rPr>`;
+		const before = paragraph({}, { formatRevision: { previousRunPropertiesXml: vendor } });
+		const after = { ...createDocument(), ...paragraph({}, { restoredRunPropertiesXml: vendor }) };
+		expect(withOwnMarkup(after, ownMarkup(before))).toBe(after);
+		expect(withOwnMarkup(after, ownMarkup()).blocks).toEqual(paragraph({}).blocks);
+	});
+
+	it('reads the extensions and print settings of a chart as markup', () => {
+		const R = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+		const acts = `<c:extLst><c:ext uri="a"><c:x ${R} r:id="rId1"/></c:ext></c:extLst>`;
+		const chart = (space: object) => ({
+			...createDocument(),
+			...paragraph({}, { image: picture({ chart: { chartSpace: space } as never }) }),
+		});
+		const shared = chart({ extLst: acts, chartExtLst: acts, printSettings: acts, title: {} });
+		expect(withOwnMarkup(shared, ownMarkup())).toEqual(chart({ title: {} }));
+		expect(withOwnMarkup(shared, ownMarkup(shared))).toBe(shared);
+		const formats = chart({ extLst: '<c:extLst><c:ext uri="a"><c:x/></c:ext></c:extLst>' });
+		expect(withOwnMarkup(formats, ownMarkup())).toBe(formats);
+	});
+
+	it('writes the base text of a phonetic guide with more than text', () => {
+		const ruby = { sourceXml: acting, base: 'b', annotation: 'c' };
+		const shared = { ...createDocument(), ...paragraph({}, { text: '', ruby }) };
+		expect(withOwnMarkup(shared, ownMarkup()).blocks).toEqual(paragraph({}, { text: 'b' }).blocks);
+	});
+
+	it('leaves the markup of a content control to its writer', () => {
+		const contentControl = { id: '1', kind: 'text', level: 'block', sourceXml: acting };
+		const shared = { ...createDocument(), ...paragraph({ contentControl }) };
+		expect(withOwnMarkup(shared, ownMarkup())).toBe(shared);
+	});
+
+	it('leaves out the data source of a mail merge and a list of sources that is none', () => {
+		const mailMerge = { mainDocumentType: 'formLetters', query: 'a', dataSource: { target: 'b' } };
+		const packageInformation = { company: 'c', bibliography: { xml: '<a/>' } };
+		const shared = { ...createDocument(), mailMerge, packageInformation };
+		expect(withOwnMarkup(shared, ownMarkup())).toEqual({
+			...createDocument(),
+			mailMerge: { mainDocumentType: 'formLetters' },
+			packageInformation: { company: 'c' },
+		});
+		expect(withOwnMarkup(shared, ownMarkup(shared))).toBe(shared);
+	});
+
+	it('gives the same result for the same document', () => {
+		const own = ownMarkup();
+		const shared = { ...createDocument(), ...paragraph({}, { sourceRunPropertiesXml: acting }) };
+		expect(withOwnMarkup(shared, own).blocks[0]).toBe(withOwnMarkup({ ...shared }, own).blocks[0]);
+	});
+});
