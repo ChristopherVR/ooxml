@@ -20,6 +20,7 @@ import {
 	isElementIdInteractive,
 	mergeHostFontFamilies,
 	newTextElement,
+	pendingSlidesIntact,
 	pushRecentColor,
 	slideSpaceElement,
 	slideSpaceMembers,
@@ -137,6 +138,10 @@ export interface EditorStateDeps {
 	 */
 	setHandler?: (handler: PptxHandler, keepPrevious?: boolean, data?: PptxData) => void;
 	onChange?: () => void;
+	/** The slides to install when an edit asks for `next` (`PresentationLoader.acceptSlides`). */
+	acceptSlides?: (current: PptxSlide[], next: PptxSlide[]) => PptxSlide[];
+	/** What a save waits for first (`PresentationLoader.whenDeckLoaded`). */
+	whenDeckLoaded?: () => Promise<void> | undefined;
 	/**
 	 * The loaded deck's theme parts; an undo back to the loaded theme restores
 	 * the primary part's name. Optional for out-of-tree mounts and the unit tests.
@@ -167,7 +172,14 @@ export class EditorState {
 	 * options store is constructed after `EditorState`).
 	 */
 	transformCommittedText: (text: string, previous?: string) => string = (text) => text;
-	slides = $state.raw<PptxSlide[]>([]);
+	#slides = $state.raw<PptxSlide[]>([]);
+	get slides(): PptxSlide[] {
+		return this.#slides;
+	}
+	/** Every write obeys the rules of a deck that opened before all of it had parsed. */
+	set slides(next: PptxSlide[]) {
+		this.#slides = this.#deps.acceptSlides?.(this.#slides, next) ?? next;
+	}
 	templateElementsBySlideId = $state.raw<TemplateElementMap>({});
 	slideMasters = $state.raw<PptxSlideMaster[]>([]);
 	notesMaster = $state.raw<PptxNotesMaster | undefined>(undefined);
@@ -601,6 +613,11 @@ export class EditorState {
 		if (!this.editable) {
 			return;
 		}
+		// It reached a slide that has not parsed yet: the setter refuses it, so it is no step.
+		if (!pendingSlidesIntact(next)) {
+			this.slides = next;
+			return;
+		}
 		this.pushHistory(label);
 		this.slides = next;
 		this.commitChange();
@@ -725,6 +742,11 @@ export class EditorState {
 		this.cropOps.commit();
 		restoreEditorSnapshot(this, this.history.redo(this.snapshot()));
 		this.elementOps.resetNudge();
+	}
+
+	/** The rest of a deck that opened early, or `undefined`; see {@link EditorStateDeps}. */
+	whenDeckLoaded(): Promise<void> | undefined {
+		return this.#deps.whenDeckLoaded?.();
 	}
 
 	save(format?: PptxSaveFormat): Promise<Uint8Array> {

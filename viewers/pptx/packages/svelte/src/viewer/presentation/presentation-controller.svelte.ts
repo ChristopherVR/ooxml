@@ -412,6 +412,7 @@ export class PresentationController {
 		const step = resolveShowForward({
 			currentIndex: this.#deps.getCurrentIndex(),
 			currentSlide: this.#currentSlide(),
+			slides: this.#deps.getSlides(),
 			showOrder: this.#showOrder(),
 			endOfShow: this.#endOfShow,
 			fromClick,

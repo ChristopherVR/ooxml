@@ -62,7 +62,7 @@
 	import { provideElementRenderErrorReporter } from './state/element-render-errors';
 	import { provideRibbonAddIns } from './state/ribbon-add-ins';
 	import { provideRegionBase } from './state/viewer-regions';
-	import { effectiveHiddenActions, nextRibbonScopeToken, useCustomizationConstraints, useViewerCustomizationRoot } from './state/viewer-customization.svelte';
+	import { effectiveHiddenActions, followDeckLoading, nextRibbonScopeToken, useCustomizationConstraints, useViewerCustomizationRoot } from './state/viewer-customization.svelte';
 	import EditorChromeStyle from './components/EditorChromeStyle.svelte';
 	import RibbonCustomizationStyle from './components/RibbonCustomizationStyle.svelte';
 	import { useWindowViewport } from './state/window-viewport.svelte';
@@ -187,6 +187,7 @@
 	// on a long-press and no reliable dblclick, so the shared installer synthesises
 	// them on the controls that opt in with `data-pptx-touch-press`.
 	$effect(() => (rootEl ? installTouchPress(rootEl) : undefined));
+	followDeckLoading(customization, () => vm.loader.deckLoading);
 	useCustomizationConstraints(customization, vm.optionsState);
 
 	// Ribbon Display Options: one controller per viewer, created here and never per render.

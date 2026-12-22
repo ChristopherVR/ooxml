@@ -99,6 +99,8 @@ export interface AutosaveDeps {
 	getSeedNonce?: () => number;
 	/** The element whose inline editor is open; a closed editor's draft is dropped. */
 	getInlineEditingId?: () => string | null;
+	/** Whether the deck has unsaved edits, read when a load or an arriving slide reseeds it. */
+	getDirty?: () => boolean;
 	/** Host callback with the freshly-serialized bytes on each successful save. */
 	onSaved?: (bytes: Uint8Array) => void;
 }
@@ -163,7 +165,12 @@ export class AutosaveController {
 				if (loadCount !== this.#lastLoadCount || seedNonce !== this.#lastSeedNonce) {
 					this.#lastLoadCount = loadCount;
 					this.#lastSeedNonce = seedNonce;
-					this.#engine.markClean();
+					// Slides of a deck that opened early can arrive after the user's first edit.
+					if (deps.getDirty?.()) {
+						this.#engine.markEdited();
+					} else {
+						this.#engine.markClean();
+					}
 					return;
 				}
 				if (documentKey && !this.#previewGuard.isEdit(documentKey, held)) {

@@ -1,4 +1,5 @@
 import {
+	isPendingSlide,
 	EMPTY_RESOLVED_CUSTOMIZATION,
 	isEditingAllowed,
 	buildFieldSubstitutionContext,
@@ -26,6 +27,7 @@ import { createDeckApi } from '../editor/deck-api';
 import type { DeckApi } from '../editor/deck-api';
 import { createEditingApi } from '../editor/editing-api';
 import { serializeEditorState } from '../editor/editor-document-lifecycle';
+import { absorbArrivedSlides } from '../editor/editor-progressive';
 import { EditorState } from '../editor/editor-state.svelte';
 import { createExportingApi } from '../export/exporting-api';
 import type { PresentationController } from '../presentation';
@@ -128,7 +130,10 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		loadAudienceDeck: (bytes) => loader.load(bytes, 'bootstrap'),
 	});
 
+	let contentChangeWaits = false;
 	const editor = new EditorState({
+		acceptSlides: (current, next) => loader.acceptSlides(current, next),
+		whenDeckLoaded: () => loader.whenDeckLoaded(),
 		getCurrent: () => viewer.current,
 		enterInlineEdit: (id) => editorUi.controller.enterInlineEdit(id),
 		getAuthorName: () => options.getAuthorName?.(),
@@ -171,7 +176,19 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			options.onchange?.();
 			const oncontentchange = options.oncontentchange;
 			if (oncontentchange) {
-				void serializeEditorState(editor).then(oncontentchange, (error: unknown) =>
+				const waiting = loader.whenDeckLoaded();
+				if (contentChangeWaits) {
+					return;
+				}
+				// While the rest of the deck parses, any number of edits make one serialisation.
+				contentChangeWaits = Boolean(waiting);
+				const waited = (): void => {
+					contentChangeWaits = false;
+				};
+				const bytes = waiting
+					? waiting.finally(waited).then(() => serializeEditorState(editor))
+					: serializeEditorState(editor);
+				void bytes.then(oncontentchange, (error: unknown) =>
 					options.onerror?.(error instanceof Error ? error.message : String(error)),
 				);
 			}
@@ -257,6 +274,15 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		translate: options.t,
 		initialSlide: options.getInitialSlide() || undefined,
 	});
+	loader.earlyOpen = {
+		allowed: () => !options.collaboration && !collabCluster.collab.active,
+		isBusy: () =>
+			editor.interactionActive ||
+			editor.deckStyleHeld ||
+			editorUi.controller.hasActivePointerInteraction(),
+		abandoned: () => editor.setSlides([]),
+		absorb: (rewrite, assets, whole) => absorbArrivedSlides(editor, loader, rewrite, assets, whole),
+	};
 	loader.getGoogleFonts = () => editorUi.getGoogleFonts();
 	loader.hostFonts = options.hostFonts?.controller;
 	editor.getHostFontFamilies = () => options.hostFonts?.families ?? [];
@@ -447,14 +473,17 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			}
 		},
 	};
-	const exportingApi = createExportingApi(exportNotes.exportWiring.controller);
+	const exportingApi = createExportingApi(exportNotes.exportWiring.controller, () =>
+		loader.whenDeckLoaded(),
+	);
 	const deck = createDeckApi({
 		editor,
 		viewer,
 		getZoomPercent: () => derived.effectivePercent,
 		getMode: () => derived.viewerMode,
 		canEdit: () => getEditable() && !editorUi.readOnlyRec.locked,
-		isLoaded: () => !loader.loading && !loader.error,
+		isLoaded: () =>
+			!loader.loading && !loader.error && !isPendingSlide(editor.slides[viewer.current]),
 		hasActivePointerInteraction: () => editorUi.controller.hasActivePointerInteraction(),
 		commitPendingText: () =>
 			options.getRootEl()?.querySelector<HTMLElement>('[data-inline-editor]')?.blur(),

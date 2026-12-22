@@ -119,7 +119,8 @@ export function useCollabCluster(deps: CollabClusterDeps): CollabCluster {
 				deps.notify?.(toast);
 			}
 		},
-		getConfig: () => options.collaboration,
+		// A room never sees part of a deck.
+		getConfig: () => (loader.deckLoading ? undefined : options.collaboration),
 		onNotice: (toast) => deps.notify?.(toast),
 		getHistory: () => editor.history.controller,
 		getSourceBytes: sourceBytes,
@@ -241,7 +242,7 @@ export function useCollabCluster(deps: CollabClusterDeps): CollabCluster {
 	const autosaveActive = $derived(autosaveActivation.active);
 	const autosaveCtl = new AutosaveController({
 		isSharedSession: () => collab.active,
-		getEnabled: () => autosaveActive,
+		getEnabled: () => autosaveActive && !loader.deckLoading,
 		getIntervalMs: () =>
 			resolveAutosaveIntervalMs({
 				hostIntervalMs: options.autosaveIntervalMs,
@@ -265,6 +266,7 @@ export function useCollabCluster(deps: CollabClusterDeps): CollabCluster {
 		// slides; this changes WITH them, so the adoption cannot be mistaken for
 		// an edit. See `EditorState.seedNonce`.
 		getSeedNonce: () => editor.seedNonce,
+		getDirty: () => editor.dirty,
 		...(deps.getInlineEditingId ? { getInlineEditingId: deps.getInlineEditingId } : {}),
 		onSaved: (bytes) => options.onautosave?.(bytes),
 	});
@@ -283,7 +285,7 @@ export function useCollabCluster(deps: CollabClusterDeps): CollabCluster {
 		getStorage: options.getStorage,
 		getAutosaveAllowed: () => options.getAutosave() !== false,
 		getDirty: () => editor.dirty || !!deps.getInlineEditingId?.(),
-		getLoading: () => loader.loading,
+		getLoading: () => loader.loading || loader.deckLoading,
 		getError: () => loader.error,
 		getSlideCount: () => loader.slides.length,
 		getLoadCount: () => loader.loadCount,

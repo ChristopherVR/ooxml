@@ -263,6 +263,11 @@ export async function serializeEditorState(
 	state: EditorState,
 	format?: PptxSaveFormat,
 ): Promise<Uint8Array> {
+	// Never part of a deck: wait for the rest of one that opened early.
+	const waiting = state.whenDeckLoaded();
+	if (waiting) {
+		await waiting;
+	}
 	const handler = state.getHandler();
 	if (!handler) {
 		throw new Error('No presentation is loaded.');

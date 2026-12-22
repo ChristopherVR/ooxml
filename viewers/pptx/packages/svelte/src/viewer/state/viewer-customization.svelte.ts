@@ -192,6 +192,17 @@ export function followAllowExternalContent(
 	});
 }
 
+/** Leave out the commands that need a whole deck while one still parses. */
+export function followDeckLoading(
+	state: ViewerCustomizationState,
+	getDeckLoading: () => boolean,
+): void {
+	$effect.pre(() => {
+		const loading = getDeckLoading();
+		untrack(() => state.controller.setDeckLoading(loading));
+	});
+}
+
 /**
  * Follow the host `googleFonts` policy, which locks the Trust Center
  * "Download fonts" setting (off for `false` or an invalid mirror, on for a

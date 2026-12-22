@@ -70,6 +70,7 @@ export function createEditingApi(
 	const saveRevision = createSaveRevisionController({
 		getSources: () => saveChangeSources(editor),
 		serialize: () => editor.serialize(),
+		ready: () => editor.whenDeckLoaded(),
 		markClean: () => {
 			editor.dirty = false;
 			onSavedClean();
@@ -83,6 +84,11 @@ export function createEditingApi(
 		fileName: string,
 		reason: 'save' | 'saveAs',
 	): Promise<void> => {
+		// Slides that arrive while the save waits are no later edit.
+		const waiting = editor.whenDeckLoaded();
+		if (waiting) {
+			await waiting;
+		}
 		const revision = savedPresentationRevision(saveChangeSources(editor));
 		const storage = getStorage();
 		const sourceName = getSourceName();

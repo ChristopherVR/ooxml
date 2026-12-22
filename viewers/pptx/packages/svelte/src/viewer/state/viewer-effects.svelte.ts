@@ -105,6 +105,40 @@ export function useViewerEffects(deps: ViewerEffectsDeps): void {
 		}
 	});
 
+	/** Seed the editor from the loader: the whole deck, or `partsOnly` around the live slides. */
+	const seedEditor = (partsOnly: boolean): void => {
+		const seed = deps.editor[partsOnly ? 'adoptLoadedParts' : 'setSlides'].bind(deps.editor);
+		seed(
+			deps.loader.slides,
+			deps.loader.slideMasters,
+			deps.loader.notesMaster,
+			deps.loader.handoutMaster,
+			deps.loader.sections,
+			deps.loader.coreProperties,
+			deps.loader.appProperties,
+			deps.loader.customProperties,
+			deps.loader.headerFooter,
+			deps.loader.presentationProperties,
+			deps.loader.customShows,
+		);
+		// Seeded separately from setSlides for the same reason as the tag
+		// parts below: the Home tab's font dropdown leads with the deck's
+		// theme fonts and the families it embeds, neither of which is
+		// content the undo stack owns.
+		deps.editor.theme = deps.loader.presentationTheme;
+		// Also reseeds the File > Fonts "Embed fonts" toggle: a deck that
+		// arrives with embedded fonts keeps them on save, so the switch must
+		// start "on" or turning it off would be the only honest position.
+		deps.editor.adoptEmbeddedFontFamilies(deps.loader.embeddedFonts.map((font) => font.name));
+		// Seeded separately from setSlides (which clears them) so the
+		// parsed tag parts survive the load without becoming an undo step.
+		deps.editor.adoptTagCollections(deps.loader.tagCollections);
+		// Wave 4 B5: seed the comment @-mention typeahead's author list.
+		// Read-only round-trip metadata, like `theme` above, not an undo step.
+		deps.editor.modernCommentAuthors = deps.loader.modernCommentAuthors;
+		deps.editor.commentAuthors = deps.loader.commentAuthors;
+	};
+
 	let announcedLoadCount = 0;
 	$effect(() => {
 		const count = deps.loader.loadCount;
@@ -116,46 +150,43 @@ export function useViewerEffects(deps: ViewerEffectsDeps): void {
 			}
 			// Seed the editable slide array from the freshly-loaded presentation.
 			untrack(() => {
-				const seed = deps.editor[preserve ? 'adoptLoadedParts' : 'setSlides'].bind(deps.editor);
-				seed(
-					deps.loader.slides,
-					deps.loader.slideMasters,
-					deps.loader.notesMaster,
-					deps.loader.handoutMaster,
-					deps.loader.sections,
-					deps.loader.coreProperties,
-					deps.loader.appProperties,
-					deps.loader.customProperties,
-					deps.loader.headerFooter,
-					deps.loader.presentationProperties,
-					deps.loader.customShows,
-				);
-				// Seeded separately from setSlides for the same reason as the tag
-				// parts below: the Home tab's font dropdown leads with the deck's
-				// theme fonts and the families it embeds, neither of which is
-				// content the undo stack owns.
-				deps.editor.theme = deps.loader.presentationTheme;
-				// Also reseeds the File > Fonts "Embed fonts" toggle: a deck that
-				// arrives with embedded fonts keeps them on save, so the switch must
-				// start "on" or turning it off would be the only honest position.
-				deps.editor.adoptEmbeddedFontFamilies(deps.loader.embeddedFonts.map((font) => font.name));
-				// Seeded separately from setSlides (which clears them) so the
-				// parsed tag parts survive the load without becoming an undo step.
-				deps.editor.adoptTagCollections(deps.loader.tagCollections);
-				// Wave 4 B5: seed the comment @-mention typeahead's author list.
-				// Read-only round-trip metadata, like `theme` above, not an undo step.
-				deps.editor.modernCommentAuthors = deps.loader.modernCommentAuthors;
-				deps.editor.commentAuthors = deps.loader.commentAuthors;
+				seedEditor(preserve);
 				// Must run before this commit's effects flush: a live collab
 				// session re-adopts the shared doc's slides so the load cannot
 				// clobber (or publish over) already-synced room content.
 				deps.onContentApplied?.({ preserveSlides: preserve });
 			});
+			// A deck that opened early is announced when all of it has loaded, below.
+			if (untrack(() => deps.loader.deckLoading)) {
+				return;
+			}
 			deps.getOnload()?.({
 				slideCount: deps.loader.slides.length,
 				canvasSize: deps.loader.canvasSize,
 			});
 		}
+	});
+
+	// A deck that opened early has loaded whole. Its slides are in the editor already
+	// (`absorbArrivedSlides`); this adopts what surrounds them.
+	let announcedCompleteCount = 0;
+	$effect(() => {
+		const count = deps.loader.completeCount;
+		if (count === announcedCompleteCount) {
+			return;
+		}
+		announcedCompleteCount = count;
+		untrack(() => {
+			seedEditor(true);
+			// In the flush that installs those parts, so autosave reads them as loaded, not edited.
+			deps.editor.seedNonce += 1;
+			deps.viewer.setSlideCount(deps.editor.slides.length);
+			deps.onContentApplied?.({ preserveSlides: true });
+			deps.getOnload()?.({
+				slideCount: deps.editor.slides.length,
+				canvasSize: deps.loader.canvasSize,
+			});
+		});
 	});
 
 	let announcedError: string | null = null;
