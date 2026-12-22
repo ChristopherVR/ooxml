@@ -57,8 +57,8 @@ export const enBackstage: Readonly<Record<string, string>> = {
 	Email: 'Email',
 	'Send the drawing as an attachment.': 'Send the drawing as an attachment.',
 	'Create PDF/XPS Document': 'Create PDF/XPS Document',
-	'A vector PDF with one page per chosen foreground page at the page size and selectable text. Gradients are shadings and shadows are hard-edged offsets; glow is approximated; blur, soft edges and reflections are not drawn. Text uses standard fonts unless the host supplies fonts to embed. A page that cannot be drawn as vectors becomes a picture, and the report below says which. XPS is not offered.':
-		'A vector PDF with one page per chosen foreground page at the page size and selectable text. Gradients are shadings and shadows are hard-edged offsets; glow is approximated; blur, soft edges and reflections are not drawn. Text uses standard fonts unless the host supplies fonts to embed. A page that cannot be drawn as vectors becomes a picture, and the report below says which. XPS is not offered.',
+	'A vector PDF with one page per chosen foreground page at the page size and selectable text. Gradients stay vector; only the blurred part of a shadow, glow, soft edge or reflection is a picture. Text uses standard fonts unless the host supplies fonts to embed. A page that cannot be drawn as vectors becomes a picture, and the report below says which. XPS is not offered.':
+		'A vector PDF with one page per chosen foreground page at the page size and selectable text. Gradients stay vector; only the blurred part of a shadow, glow, soft edge or reflection is a picture. Text uses standard fonts unless the host supplies fonts to embed. A page that cannot be drawn as vectors becomes a picture, and the report below says which. XPS is not offered.',
 	'Change File Type': 'Change File Type',
 	'Visio Drawing (*.vsdx)': 'Visio Drawing (*.vsdx)',
 	'A copy of the drawing with your edits.': 'A copy of the drawing with your edits.',

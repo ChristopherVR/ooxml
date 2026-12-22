@@ -55,8 +55,8 @@ export const zhCNBackstage: Readonly<Record<string, string>> = {
 	Email: '电子邮件',
 	'Send the drawing as an attachment.': '以附件形式发送图表。',
 	'Create PDF/XPS Document': '创建 PDF/XPS 文档',
-	'A vector PDF with one page per chosen foreground page at the page size and selectable text. Gradients are shadings and shadows are hard-edged offsets; glow is approximated; blur, soft edges and reflections are not drawn. Text uses standard fonts unless the host supplies fonts to embed. A page that cannot be drawn as vectors becomes a picture, and the report below says which. XPS is not offered.':
-		'矢量 PDF，每个所选前景页对应一页，页面大小不变，文本可选择。渐变以着色方式绘制，阴影为硬边偏移；发光为近似效果；模糊、柔化边缘和倒影不绘制。除非宿主提供要嵌入的字体，否则文本使用标准字体。无法以矢量绘制的页面会变为图片，下方报告会说明哪些页面。不提供 XPS。',
+	'A vector PDF with one page per chosen foreground page at the page size and selectable text. Gradients stay vector; only the blurred part of a shadow, glow, soft edge or reflection is a picture. Text uses standard fonts unless the host supplies fonts to embed. A page that cannot be drawn as vectors becomes a picture, and the report below says which. XPS is not offered.':
+		'矢量 PDF，每个所选前景页对应一页，页面大小不变，文本可选择。渐变保持矢量；只有阴影、发光、柔化边缘或倒影的模糊部分是图片。除非宿主提供要嵌入的字体，否则文本使用标准字体。无法以矢量绘制的页面会变为图片，下方报告会说明哪些页面。不提供 XPS。',
 	'Change File Type': '更改文件类型',
 	'Visio Drawing (*.vsdx)': 'Visio 图表 (*.vsdx)',
 	'A copy of the drawing with your edits.': '包含您修改内容的图表副本。',

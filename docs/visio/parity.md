@@ -868,8 +868,9 @@ test saves and reopens the settings.
   preserves per-stop transparency, including the gradient transform (`viewer-pdf.test.ts`).
   A supported blurred shadow is a soft-masked image. Since 2026-12-22 (tests not run yet) a
   gradient outline is a shading pattern along the stroke, with one averaged opacity, a glow is a
-  blurred image of the widened shape, and a reflection fades out through a luminosity mask without
-  its blur. Soft edges are still left out and reported.
+  blurred image of the widened shape, a reflection fades out through a luminosity mask (its blur is
+  a picture), and soft edges are a blurred mask over the vector shape. A blurred reflection of a
+  shape with a hatch fill is drawn sharp and reported.
 - **Hatch fills.** The PDF repeats Visio's 8 × 8 PNG tile at six points per repeat, including
   its transparency and page-aligned axes. Surrounding paths stay vector and text stays
   selectable (`render-fill-pattern.test.ts`). Region gradients made of several triangles
@@ -887,7 +888,7 @@ test saves and reopens the settings.
   glyph-named CFF outlines is embedded whole as `/FontFile3` (PDF 1.6, CIDs are glyph ids;
   2026-12-22, tests not run yet); CID-keyed ones are refused. Checked with `pypdf` text extraction and a
   `pymupdf` render of an Arial subset (Latin, minus sign, Greek, Cyrillic). Nothing is bundled.
-  Still open: XPS, PDF/A, soft edges and the blur of reflections.
+  Still open: XPS and PDF/A.
 - **Compressed streams, 2026-10-30.** Every stream the writer makes is Flate (`/FlateDecode`):
   the font file (`/Length1` stays the uncompressed size), ToUnicode, page content and raw
   pictures. Pictures that already carry a filter (Flate or JPEG) are written as they are. The

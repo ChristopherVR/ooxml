@@ -167,19 +167,31 @@ describe('vector page conversion', () => {
 		expect([...glow!.data.slice(0, 3)]).toEqual([255, 204, 0]);
 	});
 
-	it('fades a reflection with a soft mask and says that its blur is missing', () => {
+	it('fades a reflection with a soft mask and blurs it as a picture', () => {
 		const model = scene();
 		const reflection = { size: 0.5, opacity: 0.4, distance: 0.1, blur: 0 };
 		model.pages[0]!.shapes[0]!.style.reflection = reflection;
 		const sharp = convert(model);
 		expect(sharp.fallback).toEqual([]);
 		expect(sharp.degraded).toEqual([]);
-		expect(sharp.page!.content).toMatch(/1 0 0 -1 0 -0\.1 cm\n\/Sh0Mask gs/);
+		expect(sharp.page!.content).toMatch(/1 0 0 -1 0 -0\.1 cm\nq\n\/Gr0Mask gs\n\/Gr0 Do/);
 		const text = latin1(buildVectorPdf([sharp.page!]));
 		expect(text).toContain('/SMask << /S /Luminosity');
 		expect(text).toContain('/C0 [0.4] /C1 [0]');
 		reflection.blur = 0.05;
-		expect(convert(model).degraded.join(' ')).toMatch(/Blur and soft-edge filters/);
+		const blurred = convert(model);
+		expect(blurred.degraded).toEqual([]);
+		expect(blurred.page!.groups.get('Gr0')!.content).toMatch(/\/Im\d+ Do/);
+	});
+
+	it('shows a shape with soft edges as vectors through a blurred mask', () => {
+		const model = scene();
+		model.pages[0]!.shapes[0]!.style.softEdges = 0.1;
+		const { page, degraded, fallback } = convert(model);
+		expect([fallback, degraded]).toEqual([[], []]);
+		const group = page!.groups.get('Gr0')!;
+		expect('image' in group.mask).toBe(true);
+		expect(group.content).toMatch(/ l\n/);
 	});
 
 	it('paints a gradient outline along the stroke', () => {

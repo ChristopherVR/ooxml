@@ -291,7 +291,7 @@ export function createBackstage(doc: Document): HTMLElement {
 				doc,
 				'export-pdf',
 				'Create PDF/XPS Document',
-				'A vector PDF with one page per chosen foreground page at the page size and selectable text. Gradients are shadings and shadows are hard-edged offsets; glow is approximated; blur, soft edges and reflections are not drawn. Text uses standard fonts unless the host supplies fonts to embed. A page that cannot be drawn as vectors becomes a picture, and the report below says which. XPS is not offered.',
+				'A vector PDF with one page per chosen foreground page at the page size and selectable text. Gradients stay vector; only the blurred part of a shadow, glow, soft edge or reflection is a picture. Text uses standard fonts unless the host supplies fonts to embed. A page that cannot be drawn as vectors becomes a picture, and the report below says which. XPS is not offered.',
 			),
 			pdfOptionsPanel(doc),
 			el(doc, 'h2', 'backstage-subheading', 'Change File Type'),

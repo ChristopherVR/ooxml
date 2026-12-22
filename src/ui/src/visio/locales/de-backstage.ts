@@ -57,8 +57,8 @@ export const deBackstage: Readonly<Record<string, string>> = {
 	Email: 'E-Mail',
 	'Send the drawing as an attachment.': 'Senden Sie die Zeichnung als Anhang.',
 	'Create PDF/XPS Document': 'PDF/XPS-Dokument erstellen',
-	'A vector PDF with one page per chosen foreground page at the page size and selectable text. Gradients are shadings and shadows are hard-edged offsets; glow is approximated; blur, soft edges and reflections are not drawn. Text uses standard fonts unless the host supplies fonts to embed. A page that cannot be drawn as vectors becomes a picture, and the report below says which. XPS is not offered.':
-		'Ein Vektor-PDF mit einer Seite je gewählter Vordergrundseite in der Seitengröße und mit auswählbarem Text. Verläufe werden als Schattierungen und Schatten als scharfkantige Versätze gezeichnet; Leuchten wird angenähert; Unschärfe, weiche Kanten und Spiegelungen werden nicht gezeichnet. Text verwendet Standardschriften, sofern der Host keine einzubettenden Schriften bereitstellt. Eine Seite, die sich nicht als Vektoren zeichnen lässt, wird zu einem Bild, und der Bericht unten nennt sie. XPS wird nicht angeboten.',
+	'A vector PDF with one page per chosen foreground page at the page size and selectable text. Gradients stay vector; only the blurred part of a shadow, glow, soft edge or reflection is a picture. Text uses standard fonts unless the host supplies fonts to embed. A page that cannot be drawn as vectors becomes a picture, and the report below says which. XPS is not offered.':
+		'Ein Vektor-PDF mit einer Seite je gewählter Vordergrundseite in der Seitengröße und mit auswählbarem Text. Verläufe bleiben Vektoren; nur der unscharfe Teil von Schatten, Leuchten, weichen Kanten oder Spiegelungen ist ein Bild. Text verwendet Standardschriften, sofern der Host keine einzubettenden Schriften bereitstellt. Eine Seite, die sich nicht als Vektoren zeichnen lässt, wird zu einem Bild, und der Bericht unten nennt sie. XPS wird nicht angeboten.',
 	'Change File Type': 'Dateityp ändern',
 	'Visio Drawing (*.vsdx)': 'Visio-Zeichnung (*.vsdx)',
 	'A copy of the drawing with your edits.': 'Eine Kopie der Zeichnung mit Ihren Änderungen.',

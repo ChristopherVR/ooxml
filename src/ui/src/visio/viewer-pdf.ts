@@ -61,8 +61,8 @@ export function pdfPageIndexes(model: VisioDocument, options: PdfExportOptions =
 /**
  * Pages as a PDF: vector paths, real (selectable) text and embedded pictures. Text uses the
  * 14 standard fonts (not embedded) unless the host passes `fonts`, which are subset and embedded.
- * Gradients are PDF shadings, in outlines too; shadows and glows are small blurred pictures and
- * reflections fade out without their blur; soft edges are not drawn. A page the vector path cannot represent (text no
+ * Gradients are PDF shadings, in outlines too; shadows, glows and blurred reflections are small
+ * pictures, and soft edges and the fade of a reflection are soft masks. A page the vector path cannot represent (text no
  * supplied font covers, charts, region gradients) becomes a picture page. The report says which and why
  * (`PdfPageReport.degraded` and `fallback`).
  */

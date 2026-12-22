@@ -5101,11 +5101,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       See `src/ui/src/visio/render-fill-pattern.test.ts` and `src/ui/src/visio/viewer-pdf.test.ts`.
 - [ ] **P1** PDF export still needs a host font for text outside WinAnsi to stay selectable.
       OpenType fonts with CFF outlines are embedded whole (`text/truetype/cff.ts`,
-      `pdf-embedded-font.ts`), gradient outlines are painted along the stroke, a glow is blurred and
-      a reflection fades out (`pdf-svg.ts`; all written 2026-12-22, tests not run yet). CID-keyed
-      CFF fonts, as many East Asian ones are, and fonts whose licence forbids embedding are refused
-      and reported. Region gradients still require a picture page. A gradient outline has one
-      averaged opacity, and a reflection is not blurred (reported). Soft edges, PDF/A and XPS remain
+      `pdf-embedded-font.ts`), gradient outlines are painted along the stroke, a glow, soft
+      edges and a blurred, fading reflection are drawn (`pdf-svg-effects.ts`; all written
+      2026-12-22, tests not run yet). CID-keyed CFF fonts, as many East Asian ones are, and fonts
+      whose licence forbids embedding are refused and reported. Region gradients still require a
+      picture page. A gradient outline has one averaged opacity (reported). PDF/A and XPS remain
       open.
 - [x] **P2** Page tabs drag to reorder, background pages only among themselves
       (`chrome/tab-drag.ts`, shared with Excel's sheet tabs; `e2e/visio/page-tab-drag.spec.ts`).
