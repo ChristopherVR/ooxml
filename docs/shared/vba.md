@@ -603,7 +603,8 @@ Load the returned `module` and `documentObject` with the rest of the project, th
 Use `Show vbModeless`, or specify `showModal: false` for a modeless design. The
 host delivers Initialize, Activate and Deactivate. Call `form.act(name, action)` for what the
 user does to a visible, enabled control: `{ kind: 'text', value }`, `{ kind: 'press' }`,
-`{ kind: 'select', rows }`, `{ kind: 'spin', up }` or `{ kind: 'scroll', value, done }`. It
+`{ kind: 'select', rows, active }`, `{ kind: 'spin', up }` or `{ kind: 'scroll', value, done }`.
+The optional `active` is the row a multi-select list moved to, which `ListIndex` reports. It
 changes the control and runs the handlers of the events that raises. `form.input(name, text)` and
 `form.click(name)` are short for the first two.
 A macro that assigns a different value also triggers the control's
@@ -619,7 +620,16 @@ the window or pressing Escape hides the form and preserves its fields.
 Use `Unload Me` or `Unload FormName` to run `QueryClose` with `vbFormCode`
 and discard the fields if the handler allows it. Replacing the document,
 editing the project or resetting the session discards the form. So does `End`, and an
-Initialize handler that fails: the next use starts from the design again, with empty lists.
+Initialize handler that fails, also when the caller's `On Error Resume Next` hides the failure:
+the next use starts from the design again, with empty lists. An explicit call of
+`UserForm_Initialize` counts as the first use, so it does not run the handler of a loaded form
+again; use `Unload` for that.
+
+The dialog is the element `office-ui-vba-user-form`, in a chunk of its own that a session loads for
+a project with a form it can run. If the chunk cannot be loaded, macros run with their forms
+unavailable and the editor shows a notice. To use the element yourself, await `loadVbaUserForm()`
+from `ooxml-ui/vba`. `registerVbaElements()` defines the other elements at once and starts that load
+without waiting for it.
 
 Hosts can use `form.initialize(runner, loaded, { defer: true })` to defer
 initialization on a Worker advertising `loaded.lazyUserForms`. Earlier Workers
@@ -650,7 +660,8 @@ rather than from the Immediate window, where its first event would initialize it
 | Scroll bar               | `Value`, `Min`, `Max`, `SmallChange`, `LargeChange`, `Orientation`                                                          | `Change`, `Scroll`             |
 
 Every control has `Name`, `Enabled`, `Visible`, `Tag` and `ControlTipText`, and all but the label
-have `TabStop` and `SetFocus`. Assigned values convert as VBA converts them, so
+have `TabStop` and `SetFocus`. `Name`, `ListCount` and `MatchFound` are read-only; the other
+properties can be assigned. Assigned values convert as VBA converts them, so
 `Total.Caption = Amount.Value` shows a number.
 
 The events follow Microsoft's pages for [Click](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/click-event),
@@ -662,12 +673,20 @@ and [Scroll](https://learn.microsoft.com/en-us/office/vba/language/reference/use
 - A list or combo box raises `Click` once a row is certain. Typed text that two rows share raises
   only `Change`. Setting a value to Null never raises `Click`.
 - `Scroll` runs while the user drags the scroll box, with the current `Value`, and `Change` when
-  the box is released. The keyboard and code raise `Change` alone. `Min` may be larger than `Max`.
+  the box is released. The keyboard, a click beside the box and code raise `Change` alone. `Min` may
+  be larger than `Max`.
+- `SpinUp` and `SpinDown` run for each press, also at the limit, where `Value` and `Change` rest.
+- With [`MultiSelect`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/multiselect-property-microsoft-forms)
+  `fmMultiSelectMulti` a click or Space turns one row on or off and the arrow keys only move. With
+  `fmMultiSelectExtended` Shift and Ctrl extend the selection.
 
 These parts were not compared with desktop Office: the order of events where the pages give none
 (an option losing its value comes first, `Change` comes before `SpinUp`), what stays selected when
 a selected row is removed (nothing), that a list keeps each item as text, and that
-`List` of an empty list is Null. A list has one
+`List` of an empty list is Null. Nor were changes a macro makes to the settings of a control:
+`MultiSelect` between one row and several clears the selection without an event, a selected option
+that moves to a group with a selected one turns off, `MaxLength` leaves longer text as it is, and a
+value the setting does not have raises error 380. A list has one
 column. A multi-select list raises `Change` but not `Click`.
 
 The lists of one form hold up to 10,000 rows and 1,048,576 characters together. More raises

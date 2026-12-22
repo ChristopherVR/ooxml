@@ -447,8 +447,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       scroll bars. Hosts support modeless forms and one modal form at a time. Macros fill
       and read lists, and user and macro changes raise Change, Click, SpinUp, SpinDown and
       Scroll. Option groups, tab order, Default and Cancel buttons and SetFocus work from the
-      keyboard. End, Reset and a failed Initialize return a form to its design
+      keyboard, and multi-select lists toggle rows with a click or Space. End, Reset and a
+      failed Initialize, trapped or not, return a form to its design
       ([form controls](../shared/vba.md#form-controls), `src/core/vba/run/form-choices.test.ts`,
+      `src/core/vba/run/form-review.test.ts`,
       `src/ui/src/vba/session/forms.test.ts`, `e2e/xlsx/vba-form.spec.ts`).
 - [ ] **P2** UserForms with nested frames do not open: `readVbaUserForm` in `ole2` returns no
       design for a form with a container site or a nested storage, so the reader must
