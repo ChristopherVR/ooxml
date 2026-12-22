@@ -59,12 +59,40 @@ describe('NotesFieldSession', () => {
 		expect(session.sync(slide('Old'))).toBe(true);
 	});
 
-	it('keeps an edit in progress when the slide changes under it', () => {
-		const { field, session } = open(slide('Old'), 'textarea');
-		(field as HTMLTextAreaElement).value = 'Typing';
-		session.read(field);
-		expect(session.sync(slide('Theirs'))).toBe(false);
-		expect(session.take()?.text).toBe('Typing');
+	it.each(['div', 'textarea'] as const)(
+		'commits what was typed in a %s with what a collaborator typed meanwhile',
+		(tag) => {
+			const { field, session } = open(slide('Old'), tag);
+			const type = (text: string) => {
+				if (tag === 'textarea') (field as HTMLTextAreaElement).value = text;
+				else field.innerHTML = `<div>${text}</div>`;
+				session.read(field);
+			};
+			type('Old typing');
+			expect(session.sync(slide('Their Old'))).toBe(false);
+			const edit = session.take()!;
+			expect(edit.text).toBe('Their Old typing');
+			// More typing before the slide has the edit is still an addition to what the field shows.
+			type('Old typing on');
+			expect(session.sync(slide(edit.text, edit.segments))).toBe(false);
+			const next = session.take()!;
+			expect(next.text).toBe('Their Old typing on');
+			expect(session.sync(slide(next.text, next.segments))).toBe(true);
+			session.fill(field);
+			expect(blur(session, field)).toBeUndefined();
+			expect(session.text).toBe('Their Old typing on');
+		},
+	);
+
+	it('keeps the caret in the words it was in when the notes are filled again', () => {
+		const { field, session } = open(slide('One\nTwo'), 'textarea');
+		document.body.append(field);
+		field.focus();
+		(field as HTMLTextAreaElement).setSelectionRange(5, 5);
+		expect(session.sync(slide('Zero\nOne\nTwo'))).toBe(true);
+		session.fill(field);
+		expect((field as HTMLTextAreaElement).selectionStart).toBe(10);
+		field.remove();
 	});
 
 	it('has nothing to commit once the typing was taken back', () => {

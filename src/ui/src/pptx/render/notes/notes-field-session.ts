@@ -5,12 +5,15 @@
  *
  * The field is uncontrolled. It is filled again when the slide's notes are no longer the ones it
  * was filled with or reported (another slide, an undo, an edit on the Notes Page), and never while
- * it holds an edit that was not reported. An edit is what the field holds now compared with what
- * it was given, so a blur, a second event for the same edit and a change that was typed back
- * report nothing.
+ * it holds an edit that was not reported. What a collaborator does to the notes meanwhile is merged
+ * into that edit when it is reported, and the field shows both after that. An edit is what the
+ * field holds now compared with what it was given, so a blur, a second event for the same edit and
+ * a change that was typed back report nothing.
  */
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'ooxml-core/pptx';
 
+import { rebaseTextSegments } from '../collaboration-reconcile';
+import { keepNotesCaret } from './notes-caret';
 import { applyParagraphCommand, readEditorSegments, resolveNotesSegments } from './notes-editor';
 import type { NotesEditState, NotesParagraphCommand } from './notes-editor';
 import { seedNotesEditor } from './notes-html';
@@ -61,6 +64,9 @@ export class NotesFieldSession {
 	#deck: unknown;
 	/** The notes the slide has, as far as this field knows. */
 	#known: string | undefined;
+	#base: TextSegment[] = [];
+	/** The slide's notes now, when they changed elsewhere since the edit in the field began. */
+	#theirs: TextSegment[] | undefined;
 	#edited = false;
 	/** What each field held when it was last filled or read. */
 	readonly #held = new WeakMap<HTMLElement, string>();
@@ -71,8 +77,13 @@ export class NotesFieldSession {
 		const key = notesKey(segments);
 		const same = this.#slideId === slide?.id;
 		this.#slideId = slide?.id;
-		if (same && (this.#edited || this.#known === key)) return false;
+		if (same && (this.#edited || this.#known === key)) {
+			this.#theirs = this.#known === key ? undefined : segments;
+			return false;
+		}
+		this.#theirs = undefined;
 		this.#known = key;
+		this.#base = segments;
 		this.#edited = false;
 		this.#set(segments);
 		return true;
@@ -80,11 +91,13 @@ export class NotesFieldSession {
 
 	/** Show the notes in a textarea or a contentEditable; `notesStyle` only affects how they look. */
 	fill(field: HTMLElement, notesStyle?: PptxTextStyleLevels): void {
-		if (isPlain(field)) {
-			field.value = this.text;
-		} else {
-			seedNotesEditor(field, this.segments, notesStyle);
-		}
+		keepNotesCaret(field, () => {
+			if (isPlain(field)) {
+				field.value = this.text;
+			} else {
+				seedNotesEditor(field, this.segments, notesStyle);
+			}
+		});
 		this.#held.set(field, contents(field));
 	}
 
@@ -138,9 +151,15 @@ export class NotesFieldSession {
 		if (!this.#edited) {
 			return undefined;
 		}
+		const segments = this.#theirs
+			? normalizeSegments(rebaseTextSegments(this.#base, this.segments, this.#theirs))
+			: this.segments;
 		this.#edited = false;
+		this.#theirs = undefined;
+		// What the field holds: when the slide has more than that, `sync` fills it again.
 		this.#known = notesKey(this.segments);
-		return { text: this.text, segments: this.segments, slideId: this.#slideId };
+		this.#base = this.segments;
+		return { text: segmentsToPlainText(segments), segments, slideId: this.#slideId };
 	}
 
 	#set(segments: TextSegment[]): void {
