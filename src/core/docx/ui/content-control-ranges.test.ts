@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Schema, type Node } from 'prosemirror-model';
 import { EditorState, Selection, SelectionRange, type Transaction } from 'prosemirror-state';
 import type { ContentControl, TextRun } from '../model';
-import { violatesControlLock } from './content-control-guard';
+import { contentControlPlugin } from './content-control-guard';
+import { insertContentControl } from './content-control-insert';
 import { editControlRanges } from './content-control-ranges';
 import { controlSpans } from './content-control-spans';
 import { runToInlineNodes } from './run-adapter';
@@ -59,11 +60,10 @@ const column = (...runs: TextRun[]) => {
 	);
 	const parts: [number, number][] = [];
 	doc.forEach((node, offset) => parts.push([offset + 1, offset + node.nodeSize - 1]));
-	const state = EditorState.create({ doc });
+	const state = EditorState.create({ doc, plugins: [contentControlPlugin()] });
 	return state.apply(state.tr.setSelection(new Parts(doc, parts)));
 };
-const edit = (state: EditorState, text: string) =>
-	editControlRanges(state, text, violatesControlLock);
+const edit = (state: EditorState, text: string) => editControlRanges(state, text);
 const shown = (result: Transaction | 'blocked' | undefined) => {
 	const { doc } = result as Transaction;
 	return [
@@ -111,7 +111,12 @@ describe('editing several ranges with content controls', () => {
 				]),
 			),
 		);
-		expect(edit(inside, 'x')).toBe('blocked');
+		const typed = edit(inside, 'x') as Transaction;
+		expect(inside.applyTransaction(typed).transactions).toEqual([]);
+	});
+
+	it('puts no new control in place of several ranges', () => {
+		expect(insertContentControl(column({ text: 'a' }, { text: 'b' }), 'text')).toBeUndefined();
 	});
 
 	it('leaves text without controls to ordinary editing', () => {

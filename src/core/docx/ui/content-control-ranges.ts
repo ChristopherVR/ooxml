@@ -6,6 +6,8 @@ import {
 	CONTROL_EDIT_META,
 	deleteToPlaceholder,
 	inputControlAt,
+	pasteInCell,
+	type ControlEditScope,
 	typeOverPlaceholder,
 } from './content-control-commands';
 import { controlSpans, type ControlSpan } from './content-control-spans';
@@ -49,21 +51,24 @@ const selecting = (doc: Transaction['doc'], { from, to }: Range): EditorState =>
 		selection: TextSelection.between(doc.resolve(from), doc.resolve(to)),
 	});
 
-function append(tr: Transaction, edit: Transaction): void {
+/** Adds the steps of `edit` to `tr`; `own` takes those of a control's own edit. */
+function append(tr: Transaction, edit: Transaction, own?: Set<number>): void {
+	for (let step = 0; own && step < edit.steps.length; step++) own.add(tr.steps.length + step);
 	for (const step of edit.steps) tr.step(step);
 	carryGenerated(edit, tr);
 }
 
 /**
- * Types `text` over the selected ranges, or deletes them without one: the text goes in the first and
- * the others are emptied, as in an ordinary edit, but a control that loses all its text shows its
- * placeholder again and one that shows it already keeps it. `'blocked'` where typing would change a
- * check box or list, or a lock (`locked`) forbids a part of it; undefined when ordinary editing does.
+ * Types or pastes `content` over the selected ranges, or deletes them when it is empty text: it goes
+ * in the first and the others are emptied, as in an ordinary edit, but a control that loses all its
+ * text shows its placeholder again and one that shows it already keeps it. `'blocked'` where new
+ * content would change a check box or list; undefined when ordinary editing does. Only the steps that
+ * are a control's own edit go past the locks and forms protection: the guards judge the others, and
+ * refuse the whole edit for one of them.
  */
 export function editControlRanges(
 	state: EditorState,
-	text: string,
-	locked: (tr: Transaction, state: EditorState) => boolean,
+	content: string | Slice,
 ): Transaction | 'blocked' | undefined {
 	const spans = controlSpans(state.doc);
 	if (!spans.length) return undefined;
@@ -71,15 +76,16 @@ export function editControlRanges(
 		.map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos }))
 		.sort((a, b) => a.from - b.from);
 	const placed = withControls(ranges, spans);
-	if (text && placed.some(({ range, near }) => altersChoice(range, near))) return 'blocked';
+	const adds = typeof content !== 'string' || content !== '';
+	if (adds && placed.some(({ range, near }) => altersChoice(range, near))) return 'blocked';
 	const own = new Set<Range>();
 	const kept = new Set<Range>();
 	for (const { range, near } of placed) {
 		const span = range.from < range.to ? inputControlAt(near, range.from) : undefined;
 		if (!span || range.from < span.from || range.to > span.to) continue;
-		if (span.control.showingPlaceholder) (text && range === ranges[0] ? own : kept).add(range);
+		if (span.control.showingPlaceholder) (adds && range === ranges[0] ? own : kept).add(range);
 		else if (
-			!(text && range === ranges[0]) &&
+			!(adds && range === ranges[0]) &&
 			deleteToPlaceholder(selecting(state.doc, range), 'forward')
 		)
 			own.add(range);
@@ -88,29 +94,33 @@ export function editControlRanges(
 	const tr = state.tr;
 	const [first] = ranges;
 	for (const range of [...ranges].reverse())
-		if (range.from < range.to && !own.has(range) && !kept.has(range) && !(text && range === first))
+		if (range.from < range.to && !own.has(range) && !kept.has(range) && !(adds && range === first))
 			tr.replaceRange(range.from, range.to, Slice.empty);
-	if (locked(tr, state)) return 'blocked';
+	const exempt = new Set<number>();
 	const ordinary = tr.mapping.slice(0);
 	const now = ({ from, to }: Range): Range => {
 		const start = ordinary.map(from, 1);
 		return { from: start, to: Math.max(start, ordinary.map(to, -1)) };
 	};
 	for (const range of [...own].reverse()) {
-		if (text && range === first) continue;
+		if (adds && range === first) continue;
 		const edit = deleteToPlaceholder(selecting(tr.doc, now(range)), 'forward');
-		if (edit) append(tr, edit);
+		if (edit) append(tr, edit, exempt);
 	}
 	const start = now(first!);
 	const target = selecting(tr.doc, start);
-	if (text) {
-		const typed = typeOverPlaceholder(target, start.from, text, start.to);
-		if (typed === 'blocked') return 'blocked';
-		const edit = typed ?? target.tr.insertText(text);
-		if (!typed && locked(edit, target)) return 'blocked';
-		append(tr, edit);
+	if (adds) {
+		const text = typeof content === 'string';
+		const placed = text
+			? typeOverPlaceholder(target, start.from, content, start.to)
+			: pasteInCell(target, content);
+		if (placed === 'blocked') return 'blocked';
+		const ordinaryEdit = () =>
+			text ? target.tr.insertText(content) : target.tr.replaceSelection(content);
+		const edit = placed ?? ordinaryEdit();
+		append(tr, edit, placed?.getMeta(CONTROL_EDIT_META) ? exempt : undefined);
 		tr.setSelection(TextSelection.near(tr.doc.resolve(edit.selection.to), -1));
 	} else tr.setSelection(TextSelection.near(tr.doc.resolve(start.from)));
-	// The locks are checked above; a control's own edits go past them.
-	return tr.setMeta(CONTROL_EDIT_META, true).scrollIntoView();
+	const scope: ControlEditScope = { steps: exempt };
+	return tr.setMeta(CONTROL_EDIT_META, scope).scrollIntoView();
 }

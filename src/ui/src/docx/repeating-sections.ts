@@ -5,6 +5,7 @@
 import type { Block, DocumentModel, PendingMediaPart } from 'ooxml-core/docx';
 import {
 	CONTROL_EDIT_META,
+	NEW_CONTROL,
 	controlsOf,
 	COPIED_COMMENTS_META,
 	deletesLocked,
@@ -181,7 +182,10 @@ function show(
 	const history = wordYjsPluginKey.getState(state);
 	history?.stopCapturing();
 	view.dispatch(
-		tr.setMeta(CONTROL_EDIT_META, true).setMeta(RESTRUCTURE_TABLE_META, true).scrollIntoView(),
+		tr
+			.setMeta(CONTROL_EDIT_META, item ? true : NEW_CONTROL)
+			.setMeta(RESTRUCTURE_TABLE_META, true)
+			.scrollIntoView(),
 	);
 	history?.stopCapturing();
 	if (view.state.doc !== state.doc) return true;
@@ -322,7 +326,10 @@ export async function insertPictureControl(
 		const { format } = withControls(selected, [...chain, contentControl]).attrs;
 		// Not the picture again: a bookmark or a comment around it would go with the old one.
 		tr.setNodeAttribute(selection.from, 'format', format);
-		tr.setSelection(NodeSelection.create(tr.doc, selection.from)).setMeta(CONTROL_EDIT_META, true);
+		tr.setSelection(NodeSelection.create(tr.doc, selection.from)).setMeta(
+			CONTROL_EDIT_META,
+			NEW_CONTROL,
+		);
 	} else {
 		const partName = host.newMediaPartName('image/png');
 		const { relId, contentType, widthPx, heightPx } = placeholderPicture(partName);
@@ -332,7 +339,8 @@ export async function insertPictureControl(
 			schema.nodes.image.create({ relId, partName, contentType, widthPx, heightPx }),
 			[...chain, contentControl],
 		);
-		if (place.overPlaceholder) swapInline(tr, from, to, node).setMeta(CONTROL_EDIT_META, true);
+		if (place.overPlaceholder)
+			swapInline(tr, from, to, node).setMeta(CONTROL_EDIT_META, NEW_CONTROL);
 		else tr.replaceSelectionWith(node, false);
 		placed = partName;
 	}

@@ -12,7 +12,7 @@ import {
 } from 'prosemirror-transform';
 import { isContentControlLocked, type ContentControl } from '../content-control-model';
 import {
-	CONTROL_EDIT_META,
+	controlEditSteps,
 	deleteToPlaceholder,
 	pasteInCell,
 	typeOverPlaceholder,
@@ -216,16 +216,20 @@ function locksFor(doc: ProseMirrorNode): readonly Occurrence[] {
  * Undo and redo (`history`) may take a control away whole, as undoing the paste that brought it
  * does; they are held to content locks as any other step is. With `formatting`, a step that only
  * changes run formatting (`changesFormattingOnly`) is not an edit: it changes no text and no control.
+ * `own` says which steps are the control's own edit and are not judged.
  */
 export function violatesControlLock(
 	tr: Transaction,
 	state: EditorState,
 	history = false,
 	formatting = false,
+	own: (step: number) => boolean = () => false,
 ): boolean {
+	if (tr.steps.every((_, index) => own(index))) return false;
 	const locked = locksFor(state.doc);
 	if (!locked.length) return false;
 	return tr.steps.some((step, index) => {
+		if (own(index)) return false;
 		if (formatting && changesFormattingOnly(step, tr.docs[index]!, tr.docs[index + 1] ?? tr.doc))
 			return false;
 		const before = tr.mapping.slice(0, index);
@@ -287,9 +291,14 @@ export function contentControlPlugin(formatting: () => boolean = () => false): P
 	return new Plugin({
 		filterTransaction: (tr, state) =>
 			!tr.docChanged ||
-			Boolean(tr.getMeta(CONTROL_EDIT_META)) ||
 			isRemote(tr) ||
-			!violatesControlLock(tr, state, isHistoryTransaction(tr), formatting()),
+			!violatesControlLock(
+				tr,
+				state,
+				isHistoryTransaction(tr),
+				formatting(),
+				controlEditSteps(tr, 'locks'),
+			),
 		appendTransaction: removeEditedTemporaryControls,
 		props: {
 			transformCopied: (slice) => {
@@ -308,7 +317,10 @@ export function contentControlPlugin(formatting: () => boolean = () => false): P
 					: slice,
 			handlePaste: (view, _event, slice) => {
 				if (!view.editable) return false;
-				const result = pasteInCell(view.state, slice);
+				const result =
+					view.state.selection.ranges.length > 1
+						? editControlRanges(view.state, slice)
+						: pasteInCell(view.state, slice);
 				if (result === 'blocked') return true;
 				if (!result) return false;
 				// As ProseMirror marks its own paste.
@@ -320,7 +332,7 @@ export function contentControlPlugin(formatting: () => boolean = () => false): P
 				// `from` and `to` are the first of several ranges: those are typed over together.
 				const result =
 					view.state.selection.ranges.length > 1
-						? editControlRanges(view.state, text, violatesControlLock)
+						? editControlRanges(view.state, text)
 						: typeOverPlaceholder(view.state, from, text, to);
 				if (result === 'blocked') return true;
 				if (!result) return false;
@@ -331,7 +343,7 @@ export function contentControlPlugin(formatting: () => boolean = () => false): P
 				if (!view.editable || (event.key !== 'Backspace' && event.key !== 'Delete')) return false;
 				const tr =
 					view.state.selection.ranges.length > 1
-						? editControlRanges(view.state, '', violatesControlLock)
+						? editControlRanges(view.state, '')
 						: deleteToPlaceholder(view.state, event.key === 'Backspace' ? 'backward' : 'forward');
 				if (tr === 'blocked') return true;
 				if (!tr) return false;

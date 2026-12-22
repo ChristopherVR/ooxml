@@ -12,7 +12,7 @@ import {
 	ReplaceStep,
 } from 'prosemirror-transform';
 import type { DocumentProtection } from '../model';
-import { CONTROL_EDIT_META } from './content-control-commands';
+import { controlEditSteps } from './content-control-commands';
 import { controlSpans } from './content-control-spans';
 import { FIELD_RESULT_REPAIR_META } from './field-guard';
 import {
@@ -69,12 +69,14 @@ type Range = { from: number; to: number };
 /**
  * Whether every step of a transaction stays inside a form field, a content control or a section
  * the protection leaves editable. `kept` are the marks the state keeps for the text typed next at
- * its caret, `at`.
+ * its caret, `at`; `exempt` says which steps are a control's own edit, which protection lets pass.
  */
 export function staysInFormFields(
 	tr: Transaction,
 	kept?: { marks: readonly Mark[]; at: number } | null,
+	exempt: (step: number) => boolean = () => false,
 ): boolean {
+	if (tr.steps.every((_, index) => exempt(index))) return true;
 	const doc = tr.before;
 	const results = formTextResults(doc);
 	const values: Range[] = results.filter(({ field }) => field.enabled !== false);
@@ -93,6 +95,7 @@ export function staysInFormFields(
 	const tracked = Boolean(tr.getMeta(trackChangesPluginKey));
 	let sectionsAfter: Range[] | undefined;
 	return tr.steps.every((step, index) => {
+		if (exempt(index)) return true;
 		const after = tr.docs[index + 1] ?? tr.doc;
 		// Sections end at blocks named by id: a new id must leave the unprotected ones as they were.
 		if (
@@ -229,10 +232,11 @@ export function formFieldGuardPlugin(protection: () => DocumentProtection | unde
 			if (limited && !isHistory(tr) && exceedsFormTextLength(tr)) return false;
 			if (!isFormsProtected(protection())) return true;
 			return (
-				Boolean(tr.getMeta(CONTROL_EDIT_META) || tr.getMeta(FORM_FIELD_EDIT_META)) ||
+				Boolean(tr.getMeta(FORM_FIELD_EDIT_META)) ||
 				staysInFormFields(
 					tr,
 					state.storedMarks && { marks: state.storedMarks, at: state.selection.from },
+					controlEditSteps(tr, 'forms'),
 				)
 			);
 		},

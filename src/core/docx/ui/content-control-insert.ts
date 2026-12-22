@@ -15,6 +15,7 @@ import {
 } from '../content-control-model';
 import {
 	CONTROL_EDIT_META,
+	type ControlEditScope,
 	PLACEHOLDER_STYLE,
 	placeholderChange,
 	swapInline,
@@ -78,6 +79,9 @@ function controlsAround(state: EditorState, spans: readonly ControlSpan[]): read
 	return around;
 }
 
+/** A new control goes past the locks, which its place was checked for, not past forms protection. */
+export const NEW_CONTROL: ControlEditScope = { forms: false };
+
 export interface Place {
 	from: number;
 	to: number;
@@ -89,10 +93,12 @@ export interface Place {
 /**
  * Where a new control goes for the selection: in the controls around it, over a placeholder that
  * one of them shows. Undefined where no control can be put: in one that holds only text or a value,
- * or whose content is locked.
+ * or whose content is locked, and for several selected ranges.
  */
 export function placeForControl(state: EditorState): Place | undefined {
-	const { from, to } = state.selection;
+	const { from, to, ranges } = state.selection;
+	// Several ranges would all be replaced, and only the first is looked at here.
+	if (ranges.length > 1) return undefined;
 	const around = controlsAround(state, controlSpans(state.doc));
 	const chain = around.map((span) => span.control);
 	const locked = [
@@ -178,7 +184,8 @@ export function insertContentControl(
 	const { from, to, chain } = place;
 	const wrapsText =
 		!selection.empty && !place.overPlaceholder && (kind === 'richText' || kind === 'text');
-	if (wrapsText) return wrapText(state, from, to, chain, base)?.setMeta(CONTROL_EDIT_META, true);
+	if (wrapsText)
+		return wrapText(state, from, to, chain, base)?.setMeta(CONTROL_EDIT_META, NEW_CONTROL);
 	if (!place.overPlaceholder && deletesLocked(state, from, to)) return undefined;
 	const change =
 		kind === 'checkbox'
@@ -196,7 +203,7 @@ export function insertContentControl(
 	// Word selects a new control's placeholder, so the first typed character replaces it.
 	if (kind !== 'checkbox')
 		tr.setSelection(TextSelection.create(tr.doc, from, from + change.text.length));
-	return tr.setMeta(CONTROL_EDIT_META, true);
+	return tr.setMeta(CONTROL_EDIT_META, NEW_CONTROL);
 }
 
 /**
@@ -226,5 +233,5 @@ export function insertBoundControl(
 		swapInline(tr, from, to, text);
 		tr.setSelection(TextSelection.create(tr.doc, from + text.nodeSize));
 	} else tr.replaceSelectionWith(text, false);
-	return tr.setMeta(CONTROL_EDIT_META, true);
+	return tr.setMeta(CONTROL_EDIT_META, NEW_CONTROL);
 }
