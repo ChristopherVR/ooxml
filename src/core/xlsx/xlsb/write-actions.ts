@@ -7,7 +7,9 @@ import {
 	drawingMacroFrames,
 	drawingMacroRename,
 	drawingWithMacro,
+	foreignAssignment,
 } from '../edit/drawing-macros';
+import { canReplaceMacro } from '../edit/kept-macro';
 import type { DrawingObject, FormControlObject, Workbook } from '../model';
 import { nonVisual } from '../read/drawing-frames';
 import { buttonAssignment, formControlType } from '../read/form-button';
@@ -17,7 +19,7 @@ import type { BinaryPackage } from './source';
 import { withoutEdits } from './write-view';
 
 interface Actions {
-	buttons: Map<number, { before: string | undefined; after: FormControlObject }>;
+	buttons: Map<number, { before: string | null | undefined; after: FormControlObject }>;
 	frames: Map<number, { before: string | null; after: string | null }>;
 }
 
@@ -48,7 +50,7 @@ function rename(before: DrawingObject, after: DrawingObject, actions: Actions): 
 	if (old.length !== next.length) refuse();
 	// A direct assignment may add or remove the attribute. Replay the same
 	// edit to prove that the frame and the model have no other changes.
-	if (old.length === 1 && drawingMacro(before) !== undefined) {
+	if (old.length === 1 && (drawingMacro(before) !== undefined || foreignAssignment(before))) {
 		const assigned = drawingMacro(after);
 		if (assigned === undefined) refuse();
 		if (deepEqual(drawingWithMacro(before, assigned || null), after)) {
@@ -104,11 +106,14 @@ function collect(before: DrawingObject[], after: DrawingObject[]): Actions {
 			!current.assignmentEdited ||
 			old.controlType !== 'button' ||
 			old.activeX ||
-			old.assignedMacro === null ||
+			(old.assignedMacro === null && !canReplaceMacro(old)) ||
 			current.assignedMacro === null ||
 			actions.frames.has(id) ||
 			actions.buttons.has(id) ||
-			!deepEqual(old, withoutEdits(old, current, ['assignedMacro', 'assignmentEdited']))
+			!deepEqual(
+				old,
+				withoutEdits(old, current, ['assignedMacro', 'savedMacro', 'assignmentEdited']),
+			)
 		)
 			refuse();
 		if (current.assignedMacro !== old.assignedMacro)

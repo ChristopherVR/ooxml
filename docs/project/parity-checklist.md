@@ -1336,9 +1336,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** External assignments and ActiveX events do not run. A button, picture, shape, connector
       or chart whose macro is in another workbook, or is an expression, says so on hover and in
       View > Assign Macro (with the linked file), and the assignment is kept on save
-      (`src/core/xlsx/edit/kept-macro.test.ts`); it cannot be replaced or cleared here, and one
-      inside a group or in an Excel Binary Workbook is not described. ActiveX controls show their
-      saved picture and the reason. A macro on the group
+      (`src/core/xlsx/edit/kept-macro.test.ts`). Assign Macro replaces or clears it with a local
+      procedure; members of a group, buttons that only the VML drawing has and `.xlsb` files are
+      described too. Two saved copies that disagree stay as they are, and a linked file is not
+      named for `.xlsb`. ActiveX controls show their saved picture and the reason. A macro on the group
       itself cannot be saved: the public schema gives `xdr:grpSp` (CT_GroupShape) no `macro`
       attribute (only `sp`, `cxnSp`, `pic` and `graphicFrame` have one), so the editor assigns
       and changes members only; to change an individual member's assignment, ungroup it first.

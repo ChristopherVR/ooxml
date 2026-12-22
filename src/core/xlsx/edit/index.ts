@@ -1,7 +1,7 @@
 export { createEditSession } from './session';
 export { drawingMacro } from './drawing-macros';
-export { keptMacro, type KeptMacro } from './kept-macro';
-export { groupDrawingMacros } from './group-macros';
+export { canReplaceMacro, keptMacro, type KeptMacro } from './kept-macro';
+export { groupDrawingMacros, groupKeptMacros } from './group-macros';
 export {
 	DEFAULT_VALIDATION_MESSAGE,
 	listValidationOptions,

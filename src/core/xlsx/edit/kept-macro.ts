@@ -1,9 +1,9 @@
 import { parseXml, type XmlElement } from '../../xml/index';
 import type { DrawingObject } from '../model';
 import { buttonAssignment } from '../read/form-button';
-import { drawingMacroFrames } from './drawing-macros';
+import { drawingMacroFrames, foreignAssignment } from './drawing-macros';
 
-/** A saved macro assignment this editor shows and keeps, but never runs or rewrites. */
+/** A saved macro assignment this editor shows and keeps, and never runs. */
 export interface KeptMacro {
 	/** The assignment as the file stores it, without the leading book qualifier when it has one. */
 	name: string;
@@ -38,6 +38,7 @@ export function keptMacro(drawing: DrawingObject): KeptMacro | undefined {
 	if (drawing.kind === 'formControl') {
 		// Null also stands for two saved forms that disagree; only a readable one is described.
 		if (drawing.activeX || drawing.assignedMacro !== null) return undefined;
+		if (drawing.savedMacro) return keptMacroOf(drawing.savedMacro);
 	} else if (drawing.kind !== 'image' && drawing.kind !== 'chart' && drawing.kind !== 'unsupported')
 		return undefined;
 	const xml =
@@ -49,6 +50,13 @@ export function keptMacro(drawing: DrawingObject): KeptMacro | undefined {
 	const macro = keptMacroOf(assignmentIn(xml, drawing.kind === 'formControl') ?? '');
 	known.set(drawing, { xml, macro });
 	return macro;
+}
+
+/** Whether Assign Macro can replace or clear a kept assignment. */
+export function canReplaceMacro(drawing: DrawingObject): boolean {
+	return drawing.kind === 'formControl'
+		? drawing.controlType === 'button' && !!keptMacro(drawing)
+		: !!foreignAssignment(drawing);
 }
 
 function assignmentIn(xml: string, control: boolean): string | undefined {

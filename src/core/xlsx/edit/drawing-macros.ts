@@ -73,10 +73,18 @@ export function drawingMacro(drawing: DrawingObject): string | undefined {
 	return name;
 }
 
+/** The raw assignment of a single frame that is no local procedure: kept text that an explicit
+ * edit may replace or clear. Undefined when the target is ambiguous or has another action. */
+export function foreignAssignment(drawing: DrawingObject): string | undefined {
+	if (drawing.kind === 'formControl' || drawingMacro(drawing) !== undefined) return undefined;
+	const entry = assignments.get(drawing);
+	return (entry && directFrame(entry.xml, entry.tag)?.frame.getAttribute('macro')) || undefined;
+}
+
 /** Change one non-control frame only. The caller owns history and protection. */
 export function drawingWithMacro(drawing: DrawingObject, name: string | null): DrawingObject {
 	if (
-		drawingMacro(drawing) === undefined ||
+		(drawingMacro(drawing) === undefined && !foreignAssignment(drawing)) ||
 		(drawing.kind !== 'image' && drawing.kind !== 'chart' && drawing.kind !== 'unsupported')
 	)
 		throw new Error(unavailable);

@@ -3,13 +3,25 @@ import type { DrawingObject } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { buttonAssignment } from '../read/form-button';
 import { directFrame, drawingMacro, hasOtherAction } from './drawing-macros';
+import { keptMacro, keptMacroOf, type KeptMacro } from './kept-macro';
 import { groupElement, pairGroupChildren } from './group-tree';
 
 /** Resolve a nested drawing's own local assignment. The outer anchor is
  * authoritative for an imported group. A newly grouped drawing retains
  * the original XML or model assignment on each leaf. */
-export function groupDrawingMacros(drawing: DrawingObject): ReadonlyMap<ShapeNode, string> {
-	const result = new Map<ShapeNode, string>();
+export const groupDrawingMacros = (drawing: DrawingObject): ReadonlyMap<ShapeNode, string> =>
+	memberMacros(drawing, (raw) => buttonAssignment(raw) ?? undefined, drawingMacro);
+
+/** The members' assignments that are no local procedure: shown and kept, never run. */
+export const groupKeptMacros = (drawing: DrawingObject): ReadonlyMap<ShapeNode, KeptMacro> =>
+	memberMacros(drawing, keptMacroOf, keptMacro);
+
+function memberMacros<T>(
+	drawing: DrawingObject,
+	parse: (raw: string) => T | undefined,
+	ofMember: (member: DrawingObject) => T | undefined,
+): ReadonlyMap<ShapeNode, T> {
+	const result = new Map<ShapeNode, T>();
 	if (drawing.kind !== 'unsupported' || drawing.shape?.kind !== 'group') return result;
 	const visit = (node: ShapeNode, element?: XmlElement): void => {
 		if (node.hidden || node.equationParagraphs) return;
@@ -24,15 +36,15 @@ export function groupDrawingMacros(drawing: DrawingObject): ReadonlyMap<ShapeNod
 			return;
 		}
 		if ((node.kind === 'picture' || node.kind === 'graphicFrame') && !node.member) return;
-		let name: string | null | undefined;
+		let name: T | undefined;
 		if (element) {
 			if (element.namespaceURI !== NS.xdr || hasOtherAction(element)) return;
-			name = buttonAssignment(element.getAttribute('macro') ?? '');
-		} else if (node.member) name = drawingMacro(node.member);
+			name = parse(element.getAttribute('macro') ?? '');
+		} else if (node.member) name = ofMember(node.member);
 		else if (node.sourceShapeXml) {
 			const target = directFrame(node.sourceShapeXml, node.kind === 'connector' ? 'cxnSp' : 'sp');
-			name = buttonAssignment(target?.frame.getAttribute('macro') ?? '');
-		} else if (node.localMacro) name = buttonAssignment(node.localMacro);
+			name = parse(target?.frame.getAttribute('macro') ?? '');
+		} else if (node.localMacro) name = parse(node.localMacro);
 		if (name) result.set(node, name);
 	};
 	if (!drawing.sourceXml) visit(drawing.shape);

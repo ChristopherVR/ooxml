@@ -8,7 +8,10 @@ import {
 	saveXlsx,
 	type FormControlObject,
 } from '../index';
-import { keptMacro, keptMacroOf } from './kept-macro';
+import { legacyFormControls } from '../read/form-button';
+import { movedControlsVml } from '../write/form-control-anchor';
+import { groupKeptMacros } from './group-macros';
+import { canReplaceMacro, keptMacro, keptMacroOf } from './kept-macro';
 
 it('tells a macro of another workbook from an expression and a local procedure', () => {
 	expect(keptMacroOf('[1]!Module1.Run')).toEqual({
@@ -48,8 +51,15 @@ it('describes and keeps an external assignment through edits and a save', async 
 	expect(keptMacro(external)).toEqual({ name: 'Module1.Run', kind: 'workbook', link: 2 });
 	const next = createEditSession(opened);
 	next.setCellValue(0, 0, 0, 'edited');
-	expect(() => next.assignDrawingMacro(0, 0, 'Run')).toThrow('unavailable');
-	expect(keptMacro(opened.sheets[0]!.drawings[0]!)?.name).toBe('Module1.Run');
+	const kept = await loadXlsx(await saveXlsx(opened));
+	expect(keptMacro(kept.sheets[0]!.drawings[0]!)?.name).toBe('Module1.Run');
+	expect(canReplaceMacro(opened.sheets[0]!.drawings[0]!)).toBe(true);
+	next.assignDrawingMacro(0, 0, 'Run');
+	expect(drawingMacro(opened.sheets[0]!.drawings[0]!)).toBe('Run');
+	next.undo();
+	next.assignDrawingMacro(0, 0, null);
+	const cleared = await loadXlsx(await saveXlsx(opened));
+	expect(drawingMacro(cleared.sheets[0]!.drawings[0]!)).toBe('');
 });
 
 it('reads a form button only when its assignment is not local', () => {
@@ -69,4 +79,66 @@ it('reads a form button only when its assignment is not local', () => {
 	});
 	expect(keptMacro(button({ assignedMacro: 'Run' }))).toBeUndefined();
 	expect(keptMacro(button({ assignedMacro: null, sourceXml: '' }))).toBeUndefined();
+});
+
+it('describes the members of a group, which stay as they are', () => {
+	const book = createWorkbook();
+	const edit = createEditSession(book);
+	for (const row of [1, 5])
+		edit.addShape(0, pictureAnchorAt({ row, col: 1 }, 120, 60), {
+			kind: 'preset',
+			preset: 'rect',
+			name: 'Shape ' + row,
+		});
+	edit.assignDrawingMacro(0, 0, 'Run');
+	edit.groupDrawings(0, [0, 1], 'Group');
+	const group = book.sheets[0]!.drawings[0]!;
+	expect(groupKeptMacros(group).size).toBe(0);
+	if (group.kind !== 'unsupported') throw new Error('Missing group');
+	const swap = (text: string) => text.replaceAll('[0]!Run', '[1]!Run');
+	const foreign = JSON.parse(swap(JSON.stringify(group))) as typeof group;
+	const members = foreign.shape?.children ?? [];
+	if (members[0]?.localMacro) members[0].localMacro = '[1]!Run';
+	expect([...groupKeptMacros(foreign).values()]).toEqual([
+		{ name: 'Run', kind: 'workbook', link: 1 },
+	]);
+	expect(canReplaceMacro(foreign)).toBe(false);
+});
+
+it('reads, replaces and clears the assignment of a button that only the VML shape has', () => {
+	const vml = (macros: string) =>
+		'<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">' +
+		'<v:shape id="_x0000_s1025"><x:ClientData ObjectType="Button"><x:Anchor>1, 0, 1, 0, 2, 0, 2, 0</x:Anchor>' +
+		`${macros}</x:ClientData></v:shape></xml>`;
+	const external = vml('<x:FmlaMacro>[1]!Run</x:FmlaMacro>');
+	const [read] = legacyFormControls(external).controls;
+	expect(read).toMatchObject({ assignment: null, savedMacro: '[1]!Run' });
+	const [two] = legacyFormControls(
+		vml('<x:FmlaMacro>[1]!A</x:FmlaMacro><x:FmlaMacro>[1]!B</x:FmlaMacro>'),
+	).controls;
+	expect(two?.savedMacro).toBeUndefined();
+
+	const book = createWorkbook();
+	book.sheets[0]!.drawings.push({
+		kind: 'formControl',
+		controlType: 'button',
+		shapeId: 1025,
+		anchor: pictureAnchorAt({ row: 1, col: 1 }, 80, 20),
+		sourceXml: '',
+		vmlOnly: true,
+		assignedMacro: null,
+		savedMacro: '[1]!Run',
+	});
+	expect(keptMacro(book.sheets[0]!.drawings[0]!)?.link).toBe(1);
+	const edit = createEditSession(book);
+	edit.assignDrawingMacro(0, 0, 'Local');
+	const local = book.sheets[0]!.drawings[0] as FormControlObject;
+	expect(local.savedMacro).toBeUndefined();
+	expect(legacyFormControls(movedControlsVml(external, [local])).controls[0]?.assignment).toBe(
+		'Local',
+	);
+	edit.undo();
+	edit.assignDrawingMacro(0, 0, null);
+	const cleared = book.sheets[0]!.drawings[0] as FormControlObject;
+	expect(movedControlsVml(external, [cleared])).not.toContain('FmlaMacro');
 });

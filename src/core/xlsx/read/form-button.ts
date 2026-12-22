@@ -59,6 +59,8 @@ interface LegacyControl {
 	anchor: string;
 	caption: string;
 	assignment?: string | null;
+	/** The one saved text of an assignment that is no local procedure. */
+	savedMacro?: string;
 	noPrint: boolean;
 	state: Pick<
 		FormControlObject,
@@ -155,8 +157,12 @@ export function legacyFormControls(vml: string, maxElements?: number) {
 				caption: first(shape, 'textbox', NS.v)?.textContent?.trim() ?? '',
 				noPrint: /^(false|0)$/i.test(first(data, 'PrintObject', NS.xv)?.textContent?.trim() ?? ''),
 			};
-			for (const formula of children(data, 'FmlaMacro', NS.xv))
+			const formulas = children(data, 'FmlaMacro', NS.xv);
+			for (const formula of formulas)
 				control.assignment = combineAssignment(control.assignment, formula.textContent ?? '');
+			const saved = formulas[0]?.textContent?.trim();
+			if (formulas.length === 1 && control.assignment === null && saved)
+				control.savedMacro = saved.slice(0, 1024);
 			controls.set(id, control);
 		}
 	} catch (error) {

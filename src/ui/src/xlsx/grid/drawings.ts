@@ -16,6 +16,7 @@ import {
 	createRefEvaluator,
 	currentXlsxGeometryKit,
 	drawingMacro,
+	groupKeptMacros,
 	keptMacro,
 	drawingNeedsGeometry,
 	loadXlsxGeometryEngine,
@@ -286,8 +287,10 @@ export class DrawingLayer {
 					if (macro && drawing.kind !== 'formControl')
 						paintDrawingMacro(view, node, drawing, macro);
 					// An action kept from another workbook explains itself on hover.
-					const kept = keptMacro(drawing);
-					if (kept) node.title = keptMacroReason(view.ctx, kept);
+					const own = keptMacro(drawing);
+					const kept = own ? [own] : [...groupKeptMacros(drawing).values()].slice(0, 5);
+					if (kept.length)
+						node.title = kept.map((item) => keptMacroReason(view.ctx, item)).join('\n');
 					node.xgActions =
 						groupActions || macro
 							? node.querySelectorAll<HTMLButtonElement>('.xg-drawing-action')

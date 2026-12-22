@@ -63,7 +63,11 @@ export function loadBinaryButtons(
 				shapeId: button.id,
 				anchor,
 				caption: button.caption,
-				...(assignment ? { assignedMacro: assignment } : {}),
+				...(assignment
+					? { assignedMacro: assignment }
+					: project && button.savedMacro
+						? { assignedMacro: null, savedMacro: button.savedMacro }
+						: {}),
 				...(button.noPrint ? { printObject: false } : {}),
 			});
 		}

@@ -187,6 +187,7 @@ export function attachFormControls(
 	const previews = new Map<number, string>();
 	const keepOffPaper = new Set<number>();
 	const assignments = new Map<number, string | null>();
+	const saved = new Map<number, string>();
 	const names = new Map<number, string>();
 	for (const control of Array.from(root.getElementsByTagNameNS(NS.x, 'control'))) {
 		const shapeId = Number(att(control, 'shapeId'));
@@ -197,7 +198,10 @@ export function attachFormControls(
 		if (target) parts.set(shapeId, target);
 		const props = xFirst(control, 'controlPr');
 		const macro = att(props, 'macro');
-		if (macro) assignments.set(shapeId, combineAssignment(assignments.get(shapeId), macro));
+		if (macro) {
+			assignments.set(shapeId, combineAssignment(assignments.get(shapeId), macro));
+			saved.set(shapeId, macro.trim());
+		}
 		// An ActiveX control's picture: what Excel shows while the control is not running.
 		const previewRel = rels.get(relAttr(props, 'id') ?? '');
 		const preview =
@@ -246,6 +250,11 @@ export function attachFormControls(
 		const anchor = parseVmlAnchor(button.anchor);
 		if (!anchor) continue;
 		const assignedMacro = assignments.get(id);
+		// The worksheet's copy, when there is one, must agree before the text is shown.
+		const savedMacro =
+			assignedMacro === null && (saved.get(id) ?? button.savedMacro) === button.savedMacro
+				? button.savedMacro
+				: undefined;
 		sheet.drawings.push({
 			kind: 'formControl',
 			...button.state,
@@ -255,6 +264,7 @@ export function attachFormControls(
 			vmlOnly: true,
 			caption: button.caption,
 			...(assignedMacro !== undefined ? { assignedMacro } : {}),
+			...(savedMacro ? { savedMacro } : {}),
 			...(button.noPrint ? { printObject: false } : {}),
 		});
 		originalIds.push(String(id));

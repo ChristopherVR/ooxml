@@ -5,6 +5,7 @@ import type { DrawingAnchor, DrawingObject } from '../model';
 import { removeSlicers } from '../slicer/book';
 import { buttonAssignment } from '../read/form-button';
 import { drawingMacro, drawingWithMacro } from './drawing-macros';
+import { canReplaceMacro } from './kept-macro';
 import { type EditContext, sheetAt, sheetDrawingAt } from './context';
 import {
 	normalizeWordArtGradient,
@@ -197,7 +198,7 @@ export function assignButtonMacro(
 		button.kind !== 'formControl' ||
 		button.controlType !== 'button' ||
 		button.activeX ||
-		button.assignedMacro === null ||
+		(button.assignedMacro === null && !canReplaceMacro(button)) ||
 		(name !== null && buttonAssignment(name) !== name) ||
 		sheet.drawings.some(
 			(item) => item !== button && item.kind === 'formControl' && item.shapeId === button.shapeId,
@@ -211,6 +212,7 @@ export function assignButtonMacro(
 		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			const next = { ...button, assignmentEdited: true as const };
+			delete next.savedMacro;
 			if (name === null) delete next.assignedMacro;
 			else next.assignedMacro = name;
 			sheet.drawings[index] = next;

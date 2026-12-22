@@ -1,7 +1,7 @@
 // View > Window and Macros. The browser editor shows one window per workbook, so New Window,
 // Arrange All, Hide, Unhide, View Side by Side and Switch Windows are present as in Excel but
 // disabled with that reason: they would need a host that can show the same workbook twice.
-import { drawingMacro, keptMacro } from 'ooxml-core/xlsx';
+import { canReplaceMacro, drawingMacro, groupKeptMacros, keptMacro } from 'ooxml-core/xlsx';
 import {
 	editing,
 	icon,
@@ -30,8 +30,12 @@ function selectedButton(ctx: EditorContext) {
 		return undefined;
 	const button = t.ws.drawings[index];
 	if (!button) return undefined;
-	const kept = keptMacro(button);
-	return kept || drawingMacro(button) !== undefined ? { t, index, button, kept } : undefined;
+	// What Assign Macro can only describe: a group's members, or an ambiguous target.
+	const own = keptMacro(button);
+	const kept = own ? (canReplaceMacro(button) ? [] : [own]) : [...groupKeptMacros(button).values()];
+	return own || kept.length || drawingMacro(button) !== undefined
+		? { t, index, button, own, kept }
+		: undefined;
 }
 
 export function windowCommands(): Command[] {
@@ -65,13 +69,13 @@ export function windowCommands(): Command[] {
 			lock: 'objects',
 			enabled: (ctx) => {
 				const selected = selectedButton(ctx);
-				return !!selected && (!!selected.kept || !!ctx.buttonMacros);
+				return !!selected && (!!selected.own || !!selected.kept.length || !!ctx.buttonMacros);
 			},
 			unavailable: 'Ctrl+click a button, picture, shape or chart to select it.',
 			run: async (ctx) => {
 				const selected = selectedButton(ctx);
 				if (!selected) return;
-				if (selected.kept) {
+				if (selected.kept.length) {
 					const { showKeptMacro } = await import('../dialogs/kept-macro');
 					await showKeptMacro(ctx, selected.t.workbook, selected.kept);
 					return;
