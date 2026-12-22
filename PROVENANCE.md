@@ -3436,3 +3436,18 @@ Word probes (`src/core/docx/__fixtures__/word-symbol-fallback/`) are recorded on
 of rich speaker notes unchanged from `ChristopherVR/ooxml`,
 `src/ui/src/pptx/render/notes/notes-utils.ts` at `dd929535fe`, with their tests. The UI module
 re-exports them and keeps the cursor lookup, which reads the DOM.
+||||||| parent of 9419de105c (refactor(drawingml): share picture looks and background removal)
+
+
+### Picture looks and Remove Background (2026-12-22)
+
+From `ChristopherVR/ooxml` at `4049f99fd5`, so that Word uses what PowerPoint had; each old module
+re-exports the new one:
+
+- `src/core/drawingml/picture-adjust-catalog.ts`, from
+  `src/ui/src/pptx/render/ribbon-galleries/picture-adjust-catalog.ts`, with the recolour keys added.
+- `src/ui/src/picture-segmentation.ts` and `picture-raster.ts`, from
+  `src/ui/src/pptx/web-components/`, and `picture-removal.ts`, the marking surface of
+  `picture-removal-dialog.ts` there without its dialog and worker.
+- `src/ui/src/picture-correction-filters.ts`, the correction filters of
+  `src/ui/src/pptx/render/image-effect-corrections.ts`.

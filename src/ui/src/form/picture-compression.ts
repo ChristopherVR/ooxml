@@ -6,7 +6,7 @@ export interface PictureCompression {
 	deleteCrop: boolean;
 }
 
-interface OpenPicture {
+export interface OpenPicture {
 	bitmap: ImageBitmap;
 	source: Blob;
 }

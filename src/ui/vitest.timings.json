@@ -1387,7 +1387,7 @@
 	"src/pptx/web-components/office-token-bridge.test.ts": 0.01,
 	"src/pptx/web-components/pdf-export-dialog.test.ts": 0.32,
 	"src/pptx/web-components/picture-ribbon.test.ts": 0.03,
-	"src/pptx/web-components/picture-segmentation.test.ts": 0.01,
+	"src/picture-segmentation.test.ts": 0.01,
 	"src/pptx/web-components/present-controls.test.ts": 0.24,
 	"src/pptx/web-components/record-camera-clip.test.ts": 0.31,
 	"src/pptx/web-components/registration-contract.test.ts": 0.46,

@@ -69,6 +69,7 @@ export * from './picture-crop';
 export * from './picture-effects';
 export * from './picture-fill';
 export * from './image-content-type';
+export { MAX_PICTURE_EDIT_BYTES, readPictureRasterHeader } from './picture-raster-header';
 export * from './text-3d-model';
 export * from './read-text-3d';
 export * from './write-text-3d';
@@ -78,6 +79,9 @@ export * from './picture-layout';
 export * from './picture-standard-effects';
 export * from './picture-transfer';
 export * from './picture-artistic';
+export * from './picture-layer';
+export * from './picture-adjust-catalog';
+export * from './picture-recolor';
 
 export { inspectRasterImage, RasterImageError, RASTER_IMAGE_LIMITS } from './raster-image';
 export type { RasterImageInfo, RasterImageOptions, RasterImageErrorCode } from './raster-image';

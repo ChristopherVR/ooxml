@@ -313,14 +313,16 @@ export const ROTATION_GROUPS: ReadonlyArray<{
 /** The scene PowerPoint writes around a bevel / camera pick. */
 export const DEFAULT_SCENE_LIGHT_RIG = { lightRigType: 'threePt', lightRigDirection: 't' } as const;
 
-/** The outer shadow Shape Effects > Shadow applies by default (Offset: Bottom Right). */
-export function defaultOuterShadow(): import('./effect-model').DrawingOuterShadow {
-	const { distEmu, dir, blurEmu, alpha, algn } = DEFAULT_OUTER_SHADOW_PRESET;
+function outerShadowOf(spec: ShadowPresetSpec): import('./effect-model').DrawingOuterShadow {
+	const { distEmu, dir, blurEmu, alpha, sx, sy, kx, algn } = spec;
 	return {
 		kind: 'outerShadow',
 		distanceEmu: distEmu,
 		directionAngle: dir,
 		blurRadiusEmu: blurEmu,
+		...(sx === undefined ? {} : { scaleX: sx }),
+		...(sy === undefined ? {} : { scaleY: sy }),
+		...(kx === undefined ? {} : { skewXAngle: kx }),
 		...(algn ? { alignment: algn } : {}),
 		color: {
 			kind: 'srgb',
@@ -330,8 +332,19 @@ export function defaultOuterShadow(): import('./effect-model').DrawingOuterShado
 	};
 }
 
+/** The outer shadow Shape Effects > Shadow applies by default (Offset: Bottom Right). */
+export const defaultOuterShadow = () => outerShadowOf(DEFAULT_OUTER_SHADOW_PRESET);
+
 type Effect = import('./effect-model').DrawingEffect;
 const EMU_PER_POINT = 12700;
+
+/** Shape Effects > Shadow > Outer or Perspective: the preset, or undefined for another key. */
+export function outerShadowEffect(key: string): Effect | undefined {
+	const spec = [...SHADOW_OUTER_PRESETS, ...SHADOW_PERSPECTIVE_PRESETS].find(
+		(preset) => preset.key === key,
+	);
+	return spec && outerShadowOf(spec);
+}
 
 /** Shape Effects > Shadow > Inner: the preset as an `a:innerShdw`, or undefined for another key. */
 export function innerShadowEffect(key: string): Effect | undefined {

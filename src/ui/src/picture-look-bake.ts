@@ -1,0 +1,165 @@
+// Draws a picture's look (Remove Background, sharpness, tone, saturation, an artistic effect) into
+// its image. Word shows the image it finds, so the result has to be in it; the filters are the ones
+// PowerPoint draws live, approximations of Office's own. DOM and canvas only, nothing leaves the
+// page.
+import {
+	readPictureRasterHeader,
+	type PictureBackgroundRemoval,
+	type PictureLayerSettings,
+} from 'ooxml-core/drawingml';
+import { openRaster, type OpenPicture } from './form/picture-compression';
+import { artisticPictureNodes, cssFilterNodes } from './picture-artistic-preview';
+import { correctionFilterTokens, sharpenFilterMarkup } from './picture-correction-filters';
+import { rasterSegmentationSample, removeRasterBackground } from './picture-raster';
+
+const NS = 'http://www.w3.org/2000/svg';
+/** The strength PowerPoint draws an artistic effect with when the picture names none. */
+const DEFAULT_ARTISTIC_RADIUS = 5;
+
+/** The image to draw from, with its size read from the bytes before anything decodes them. */
+export async function openPicture(bytes: Uint8Array): Promise<OpenPicture> {
+	const copy = new Uint8Array(bytes);
+	const header = readPictureRasterHeader(copy.buffer);
+	if (!header) throw new Error('Picture type or dimensions are unsupported');
+	return openRaster(new Blob([copy], { type: header.type }), header);
+}
+
+/** The filters of `settings`, innermost first: corrections, then the artistic effect. */
+function lookFilters(doc: Document, settings: PictureLayerSettings): SVGElement[][] {
+	const { sharpen = 0, temperature, saturation, artistic } = settings;
+	const css = correctionFilterTokens({
+		...(sharpen < 0 && { sharpenSoften: { amount: sharpen * 100000 } }),
+		...(temperature !== undefined && { colorTemperature: { colorTemp: temperature } }),
+		...(saturation !== undefined && { colorSaturation: { sat: saturation * 100000 } }),
+	}).join(' ');
+	const corrections = (css && cssFilterNodes(doc, css)) || [];
+	if (sharpen > 0) {
+		const holder = doc.createElementNS(NS, 'svg');
+		holder.innerHTML = sharpenFilterMarkup(sharpen * 100000);
+		corrections.push(...(Array.from(holder.children) as SVGElement[]));
+	}
+	const effect =
+		artistic &&
+		artisticPictureNodes(doc, artistic.name, artistic.radius ?? DEFAULT_ARTISTIC_RADIUS);
+	if (artistic && !effect) throw new Error('This artistic effect cannot be drawn');
+	return [corrections, effect ?? []].filter((nodes) => nodes.length > 0);
+}
+
+const dataUrl = (blob: Blob): Promise<string> =>
+	new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => resolve(String(reader.result));
+		reader.onerror = () => reject(reader.error ?? new Error('Could not read the picture.'));
+		reader.readAsDataURL(blob);
+	});
+
+/** Draws `source` through `filters`. Blurs and textures are sized for a picture `shownWidth` wide. */
+async function filterImage(
+	doc: Document,
+	source: Blob,
+	size: { width: number; height: number },
+	filters: readonly SVGElement[][],
+	shownWidth: number,
+	type: 'image/png' | 'image/jpeg',
+): Promise<Blob> {
+	const shown =
+		Number.isFinite(shownWidth) && shownWidth >= 1 ? Math.min(shownWidth, size.width) : size.width;
+	const height = (size.height * shown) / size.width;
+	const svg = doc.createElementNS(NS, 'svg');
+	svg.setAttribute('width', String(size.width));
+	svg.setAttribute('height', String(size.height));
+	svg.setAttribute('viewBox', `0 0 ${shown} ${height}`);
+	const picture = doc.createElementNS(NS, 'image');
+	picture.setAttribute('href', await dataUrl(source));
+	picture.setAttribute('width', String(shown));
+	picture.setAttribute('height', String(height));
+	picture.setAttribute('preserveAspectRatio', 'none');
+	let drawn: SVGElement = picture;
+	filters.forEach((nodes, index) => {
+		const filter = doc.createElementNS(NS, 'filter');
+		filter.id = `look-${index}`;
+		for (const [name, value] of [
+			['x', '0'],
+			['y', '0'],
+			['width', '1'],
+			['height', '1'],
+			['color-interpolation-filters', 'sRGB'],
+		] as const)
+			filter.setAttribute(name, value);
+		filter.append(...nodes);
+		const group = doc.createElementNS(NS, 'g');
+		group.setAttribute('filter', `url(#look-${index})`);
+		group.append(drawn);
+		svg.append(filter);
+		drawn = group;
+	});
+	svg.append(drawn);
+	const url = URL.createObjectURL(
+		new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }),
+	);
+	try {
+		const image = doc.createElement('img');
+		image.src = url;
+		await image.decode();
+		const canvas = doc.createElement('canvas');
+		canvas.width = size.width;
+		canvas.height = size.height;
+		const context = canvas.getContext('2d');
+		if (!context) throw new Error('Canvas is unavailable');
+		// A blur fades out at the edges of the image; a photo has no transparency to fade into.
+		if (type === 'image/jpeg') {
+			const plain = await createImageBitmap(source);
+			context.drawImage(plain, 0, 0, size.width, size.height);
+			plain.close();
+		}
+		context.drawImage(image, 0, 0, size.width, size.height);
+		const result = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
+		if (!result || result.type !== type) throw new Error('The picture could not be encoded');
+		return result;
+	} finally {
+		URL.revokeObjectURL(url);
+	}
+}
+
+export interface BakedPicture {
+	image: Blob;
+	/** What was kept, measured again from the marks. */
+	removal?: PictureBackgroundRemoval;
+}
+
+/** `picture` with `settings` drawn into it, at its own size. */
+export async function bakePicture(
+	doc: Document,
+	picture: OpenPicture,
+	settings: PictureLayerSettings,
+	shownWidth: number,
+): Promise<BakedPicture> {
+	const { bitmap } = picture;
+	let source = picture.source;
+	let removal: PictureBackgroundRemoval | undefined;
+	if (settings.removal) {
+		const removed = await removeRasterBackground(
+			bitmap,
+			rasterSegmentationSample(bitmap),
+			{
+				foreground: settings.removal.foregroundMarks ?? [],
+				background: settings.removal.backgroundMarks ?? [],
+			},
+			false,
+		);
+		source = removed.image;
+		removal = removed.removal;
+	}
+	const filters = lookFilters(doc, settings);
+	const image = filters.length
+		? await filterImage(
+				doc,
+				source,
+				{ width: bitmap.width, height: bitmap.height },
+				filters,
+				shownWidth,
+				source.type === 'image/jpeg' ? 'image/jpeg' : 'image/png',
+			)
+		: source;
+	return { image, ...(removal && { removal }) };
+}

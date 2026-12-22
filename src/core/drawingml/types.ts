@@ -49,6 +49,8 @@ export type DrawingFill =
 			sourceXml?: string;
 			crop?: import('./picture-crop').DrawingPictureCrop;
 			effects?: import('./picture-effects').DrawingPictureEffect[];
+			/** The untouched image and what was drawn into the shown one, when its owner resolved it. */
+			layer?: import('./picture-layer').DrawingPictureLayer;
 			unsupportedPicture?: string[];
 			layout?: import('./picture-layout').DrawingPictureLayout;
 	  }
