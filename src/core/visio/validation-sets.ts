@@ -163,7 +163,7 @@ export function gluedShapes(shape: RuleShape, direction: number): RuleShape[] {
 		return [
 			...new Set(
 				[outgoing ? undefined : line?.begin, incoming ? undefined : line?.end].filter(
-					(end) => end !== undefined && !end.oneD,
+					(end): end is RuleShape => end !== undefined && !end.oneD,
 				),
 			),
 		];
