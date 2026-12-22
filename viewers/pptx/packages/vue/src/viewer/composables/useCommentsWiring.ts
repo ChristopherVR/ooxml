@@ -86,6 +86,10 @@ export function useCommentsWiring(input: UseCommentsWiringInput): UseCommentsWir
 			}
 			commit(nextSlides);
 		},
+		deck: {
+			slides: () => slides.value,
+			commit: (next) => commit([...next]),
+		},
 	};
 
 	return { showComments, activeComments, panel, onCommentMarkerClick, reviewHost };

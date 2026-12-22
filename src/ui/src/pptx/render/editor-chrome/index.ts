@@ -3,6 +3,7 @@ import { EDITOR_CLUSTER_CSS } from './cluster-css';
 import { EDITOR_CONTROLS_CSS } from './controls-css';
 import { EDITOR_FONT_PICKER_CSS } from './font-picker-css';
 import { EDITOR_HOME_LAYOUT_CSS } from './home-layout-css';
+import { EDITOR_INK_VISIBILITY_CSS } from './ink-visibility-css';
 import { EDITOR_INSPECTOR_CSS } from './inspector-css';
 import { EDITOR_LAYOUT_CSS } from './layout-css';
 import { EDITOR_COLLAPSE_CSS } from './ribbon-collapse-css';
@@ -30,5 +31,6 @@ export const EDITOR_CHROME_CSS =
 	EDITOR_TASK_PANE_CSS +
 	EDITOR_TABLE_GRIDLINES_CSS +
 	EDITOR_VIEW_COLOR_CSS +
+	EDITOR_INK_VISIBILITY_CSS +
 	// Last: the opt-in cards look overrides the default look at equal weight.
 	EDITOR_CARDS_CSS;

@@ -5,6 +5,7 @@ import { definePptxSlideClipboard } from './slide-clipboard';
 export { slideClipboardLabels } from './slide-clipboard';
 /** The shared Office zoom slider, for a binding's own status bars (the Slide Sorter's zoom). */
 export { defineZoomSlider } from '../../form/zoom-slider';
+export type { PptxUiRibbonCustomizer, RibbonLayoutChangeEvent } from './ribbon-customizer';
 export { ribbonTab, ribbonTabButtons } from './ribbon-tabs';
 export type { PptxUiRibbonTabsElement } from './ribbon-tabs';
 export type { PptxUiSlideClipboardElement } from './slide-clipboard';
@@ -88,6 +89,7 @@ import { definePptxRibbonView } from './ribbon-view';
 import { definePptxSlideShowOptions } from './slide-show-options';
 import { definePptxStatusBar } from './status-bar';
 import { definePptxRibbonActions } from './ribbon-actions';
+import { definePptxRibbonCustomizer } from './ribbon-customizer';
 import { definePptxRibbonTabs } from './ribbon-tabs';
 import { definePptxSubtitleSettings } from './subtitle-settings';
 import { definePptxThemeEditor } from './theme-editor';
@@ -275,6 +277,7 @@ const controls = [
 	['pptx-ui-status-bar', definePptxStatusBar],
 	['pptx-ui-ribbon-actions', definePptxRibbonActions],
 	['pptx-ui-ribbon-tabs', definePptxRibbonTabs],
+	['pptx-ui-ribbon-customizer', definePptxRibbonCustomizer],
 	['pptx-ui-notes-page', definePptxNotesPage],
 	['pptx-ui-notes-toolbar', definePptxNotesToolbar],
 	['pptx-ui-context-menu', definePptxContextMenu],

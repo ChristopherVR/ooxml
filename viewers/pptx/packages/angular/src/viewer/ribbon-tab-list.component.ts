@@ -161,6 +161,7 @@ export class RibbonTabListComponent {
 			translate: (key) => this.translate.instant(key) as string,
 			active: this.activeAddIn() ?? this.activeTab(),
 			hiddenActions: this.hiddenActions(),
+			tabLayout: this.viewerOpts?.options().ribbon.tabLayout,
 			addInTabs: this.addInTabs(),
 			contextualTabs: this.contextualTabs(),
 			screenTip: (label) => (this.viewerOpts ? this.viewerOpts.screenTip(label) : label),

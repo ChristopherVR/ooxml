@@ -137,7 +137,7 @@
 		</div>
 	{:else if category === 'ribbon'}
 		<div slot="pane-ribbon">
-			<OptionsRibbonPane {options} ontabhiddenchange={(id, hidden) => optionsState.setRibbonTabHidden(id, hidden)} onreset={() => optionsState.reset('ribbon')} />
+			<OptionsRibbonPane {options} onlayoutchange={(layout) => optionsState.setRibbonLayout(layout)} />
 		</div>
 	{:else if category === 'quickAccess'}
 		<div slot="pane-quickAccess">

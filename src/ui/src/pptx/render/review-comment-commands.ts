@@ -8,7 +8,7 @@
  *
  * @module render/review-comment-commands
  */
-import type { PptxComment } from 'ooxml-core/pptx';
+import type { PptxComment, PptxSlide } from 'ooxml-core/pptx';
 
 import type { CommentLocation, SlideWithComments } from './comment-navigation';
 import {
@@ -34,6 +34,11 @@ export interface ReviewCommentsHost {
 	ensureCommentsOpen(): void;
 	/** Write the changed slides as ONE history entry. */
 	applyComments(changes: readonly SlideCommentsChange[]): void;
+	/** The whole slides, for Review > Spelling; `commit` writes them as ONE history entry. */
+	readonly deck?: {
+		slides(): readonly PptxSlide[];
+		commit(slides: readonly PptxSlide[]): void;
+	};
 	/** Where the comment rows render; defaults to the host document. */
 	root?(): ParentNode | null;
 }

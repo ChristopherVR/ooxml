@@ -150,8 +150,6 @@ export const translations = {
 	'pptx.options.ribbon.label': '自定义功能区',
 	'pptx.options.ribbon.description': '自定义功能区。',
 	'pptx.options.ribbon.tabsTitle': '主要选项卡',
-	'pptx.options.ribbon.tabsDescription': '取消选中选项卡可将其从功能区中隐藏。文件选项卡始终显示。',
-	'pptx.options.ribbon.reset': '重置功能区自定义',
 	'pptx.options.quickAccess.label': '快速访问工具栏',
 	'pptx.options.quickAccess.description': '自定义快速访问工具栏。',
 	'pptx.options.quickAccess.optionsTitle': '快速访问工具栏选项',

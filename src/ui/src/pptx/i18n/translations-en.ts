@@ -3794,9 +3794,6 @@ export const translationsEn: Record<string, string> = {
 	'pptx.options.ribbon.label': 'Customize Ribbon',
 	'pptx.options.ribbon.description': 'Customize the ribbon.',
 	'pptx.options.ribbon.tabsTitle': 'Main Tabs',
-	'pptx.options.ribbon.tabsDescription':
-		'Untick a tab to hide it from the ribbon. The File tab is always shown.',
-	'pptx.options.ribbon.reset': 'Reset ribbon customizations',
 	'pptx.options.quickAccess.label': 'Quick Access Toolbar',
 	'pptx.options.quickAccess.description': 'Customize the Quick Access Toolbar.',
 	'pptx.options.quickAccess.optionsTitle': 'Quick Access Toolbar options',

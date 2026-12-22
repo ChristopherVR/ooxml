@@ -25,4 +25,20 @@ describe('viewerOptionsService', () => {
 		new ViewerOptionsService().setValue('advanced', 'maximumUndoSteps', 42);
 		expect(new ViewerOptionsService().options().advanced.maximumUndoSteps).toBe(42);
 	});
+
+	it('keeps a Customize Ribbon layout until the ribbon is reset', () => {
+		const service = new ViewerOptionsService();
+		service.setRibbonLayout({
+			hidden: [],
+			hiddenTabs: ['review'],
+			tabs: ['view', 'home'],
+			names: { home: 'Start' },
+			groups: {},
+			commands: {},
+		});
+		expect(service.options().ribbon.hiddenTabIds).toStrictEqual(['review']);
+		expect(service.options().ribbon.tabLayout).toContain('Start');
+		service.reset('ribbon');
+		expect(service.options().ribbon.tabLayout).toBe('');
+	});
 });

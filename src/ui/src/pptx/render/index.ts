@@ -1022,7 +1022,9 @@ export * from './ribbon-slide-show-commands';
 export * from './ribbon-help-commands';
 export * from './ribbon-design-commands';
 export * from './ribbon-command-view';
+export * from './ink-visibility';
 export * from './ribbon-review-commands';
+export * from './review-proofing';
 export * from './ribbon-home-commands';
 // Transitions > Preview: replays the slide's transition on the editing stage,
 // which is the one thing that button does in every binding.
@@ -2038,6 +2040,7 @@ export * from './status-bar-state';
 export * from './notes-toolbar-state';
 export * from './title-bar-state';
 export * from './tab-row-actions';
+export * from './ribbon-tab-layout';
 export * from './ribbon-tab-row';
 
 export * from './slide-sorter-state';

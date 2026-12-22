@@ -1,6 +1,7 @@
 import type {
 	DocumentStorage,
 	PrintSettings,
+	RibbonLayout,
 	ToolbarTabId,
 	ViewerOptionPrimitive,
 	ViewerOptions,
@@ -93,6 +94,10 @@ export class ViewerOptionsState {
 	/** Restore a snapshot wholesale (the dialog's Cancel semantics). */
 	restore(snapshot: ViewerOptions): void {
 		this.#store.setOptions(snapshot);
+	}
+
+	setRibbonLayout(layout: RibbonLayout): void {
+		this.#store.setRibbonLayout(layout);
 	}
 
 	setRibbonTabHidden(tabId: ToolbarTabId, hidden: boolean): void {

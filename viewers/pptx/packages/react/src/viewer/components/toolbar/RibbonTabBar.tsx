@@ -47,6 +47,7 @@ export function RibbonTabBar(p: RibbonTabBarProps): React.ReactElement {
 		active: p.activeAddIn ?? p.activeContextual ?? p.activeSection,
 		hiddenActions: p.hiddenActions,
 		hiddenTabIds: viewerOptions.ribbon.hiddenTabIds,
+		tabLayout: viewerOptions.ribbon.tabLayout,
 		addInTabs: p.addInTabs,
 		contextualTabs: p.contextualTabs,
 		screenTip: (label) => resolveScreenTip(viewerOptions, label),

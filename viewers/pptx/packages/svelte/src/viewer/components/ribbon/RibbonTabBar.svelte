@@ -76,6 +76,7 @@
 			translate: t,
 			active,
 			hiddenActions,
+			tabLayout: optionsState.options.ribbon.tabLayout,
 			addInTabs,
 			contextualTabs,
 			screenTip: (label) => optionsState.screenTip(label),

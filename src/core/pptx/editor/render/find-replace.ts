@@ -8,6 +8,8 @@
 import { chartSourceReferenceCounts, findMatchChartSource } from './chart-find-source-guards';
 import type { PptxSlide } from '../../index';
 import { findSlideTextTargets, isFindBreak, replaceFindRuns } from './find-text-targets';
+
+export { findSlideTextTargets, isFindBreak, type FindTextTarget } from './find-text-targets';
 import { replaceFindTarget } from './find-replace-target';
 import { at } from '../../../geometry/indexed';
 

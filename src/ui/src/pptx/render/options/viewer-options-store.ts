@@ -1,3 +1,4 @@
+import { ribbonOptionsOf, type RibbonLayout } from '../ribbon-tab-layout';
 import type { ToolbarTabId } from '../toolbar-actions';
 import { readStoredViewerPrefs, writeStoredViewerPrefs } from '../viewer-prefs-storage';
 import { createViewerStore } from '../viewer-store';
@@ -39,6 +40,8 @@ export interface ViewerOptionsStore {
 	getValue(group: ViewerOptionsGroupId, key: string): ViewerOptionPrimitive | undefined;
 	/** Toggle a ribbon tab's visibility. The File tab is always kept visible. */
 	setRibbonTabHidden(tabId: ToolbarTabId, hidden: boolean): void;
+	/** Keep a Customize Ribbon layout: the hidden tabs, their order and their names. */
+	setRibbonLayout(layout: RibbonLayout): void;
 	setQuickAccessCommands(commandIds: readonly string[]): void;
 	/** Reset every option (or one tab-group) back to defaults. */
 	reset(group?: ViewerOptionsGroupId): void;
@@ -159,6 +162,11 @@ export function createViewerOptionsStore(init?: ViewerOptionsStoreInit): ViewerO
 			next.ribbon.hiddenTabIds = hidden
 				? [...current, tabId]
 				: current.filter((id) => id !== tabId);
+			commit(next);
+		},
+		setRibbonLayout: (layout) => {
+			const next = cloneViewerOptions(options());
+			next.ribbon = ribbonOptionsOf(layout);
 			commit(next);
 		},
 		setQuickAccessCommands: (commandIds) => {

@@ -35,3 +35,43 @@ export function captureInlineSymbolCaret(doc: Document) {
 		return symbol !== undefined && doc.execCommand('insertText', false, symbol);
 	};
 }
+
+/** The text selected in the shape being edited, kept while a dialog has the focus. */
+export interface InlineSelection {
+	readonly text: string;
+	/** Replaces the text and gives the editor its caret back; false when the editor has closed. */
+	replace(value: string): boolean;
+	/** Gives the editor its caret back unchanged. */
+	release(): void;
+}
+
+/** Widens a caret inside a word to the whole word. */
+function selectWord(range: Range): void {
+	const { startContainer: node, startOffset } = range;
+	if (!range.collapsed || node.nodeType !== Node.TEXT_NODE) return;
+	const text = node.nodeValue ?? '';
+	const inWord = (index: number) => /[\p{L}\p{M}'’-]/u.test(text[index] ?? '');
+	let start = startOffset;
+	let end = startOffset;
+	while (start > 0 && inWord(start - 1)) start--;
+	while (inWord(end)) end++;
+	range.setStart(node, start);
+	range.setEnd(node, end);
+}
+
+export function captureInlineSelection(doc: Document, word = false): InlineSelection | undefined {
+	const selection = doc.getSelection();
+	if (word && activeInlineEditor(doc) && selection?.rangeCount) selectWord(selection.getRangeAt(0));
+	let restore = captureInlineSymbolCaret(doc);
+	if (!restore) return undefined;
+	const finish = (value?: string): boolean => {
+		const done = restore?.(value) ?? false;
+		restore = undefined;
+		return done;
+	};
+	return {
+		text: selection?.toString() ?? '',
+		replace: finish,
+		release: () => void finish(),
+	};
+}

@@ -155,7 +155,7 @@ import { ViewerOptionsService } from './viewer-options.service';
 			[customFontFamilies]="customFonts.registeredFamilies()"
 			(optionChange)="viewerOpts.setValue($event.group, $event.key, $event.value)"
 			(restoreOptions)="viewerOpts.restore($event)"
-			(ribbonTabHiddenChange)="viewerOpts.setRibbonTabHidden($event.tabId, $event.hidden)"
+			(ribbonLayoutChange)="viewerOpts.setRibbonLayout($event)"
 			(quickAccessCommandsChange)="viewerOpts.setQuickAccessCommands($event)"
 			(resetOptions)="viewerOpts.reset($event)"
 			(clearCache)="onClearOptionsCache()"

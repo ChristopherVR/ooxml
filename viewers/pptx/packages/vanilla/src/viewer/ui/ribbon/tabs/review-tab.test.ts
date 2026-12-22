@@ -104,7 +104,6 @@ describe('createReviewTab', () => {
 			t('pptx.review.translate'),
 			t('pptx.common.previous'),
 			t('pptx.review.readOnly'),
-			t('pptx.review.hideInk'),
 		]) {
 			expect(button(tab.el, label).disabled).toBeTruthy();
 		}

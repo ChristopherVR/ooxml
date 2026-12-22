@@ -20,7 +20,7 @@ import { computed, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { cn } from '../../../utils';
-import { ScreenTipKey } from '../../composables/useViewerOptionsStore';
+import { ScreenTipKey, ViewerOptionsKey } from '../../composables/useViewerOptionsStore';
 import type { ToolbarSection, ViewerMode } from './ribbon-types';
 import TabRowActions from './TabRowActions.vue';
 
@@ -55,12 +55,14 @@ interface Props {
 const props = defineProps<Props>();
 const { t } = useI18n();
 const screenTip = inject(ScreenTipKey, (label: string) => label);
+const viewerOptions = inject(ViewerOptionsKey, undefined);
 
 /** The tab row as the shared element draws it; `visibleTabs` is already filtered. */
 const tabRow = computed(() =>
 	buildRibbonTabRow({
 		translate: (key) => t(key),
 		tabs: props.visibleTabs,
+		tabLayout: viewerOptions?.value.ribbon.tabLayout,
 		active: props.activeAddIn ?? props.toolbarSection,
 		addInTabs: props.addInTabs,
 		contextualTabs: props.contextualTabs,

@@ -25,8 +25,6 @@ export const OPTIONS_DIALOG_CSS = `
 .pptxv-options-action:disabled { opacity: .45; cursor: default; }
 
 /* ── Customize Ribbon pane ── */
-.pptxv-options-ribbon-list { display: flex; flex-direction: column; gap: 2px; padding: 6px; border: 1px solid var(--pptx-border); border-radius: 6px; }
-.pptxv-options-ribbon-list .pptxv-parity-check.is-locked { opacity: .55; cursor: not-allowed; }
 
 /* ── Quick Access pane ── */
 .pptxv-options-qa { display: flex; align-items: stretch; gap: 10px; }

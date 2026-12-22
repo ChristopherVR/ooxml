@@ -165,9 +165,6 @@ export const translations = {
 	'pptx.options.ribbon.label': 'リボンのユーザー設定',
 	'pptx.options.ribbon.description': 'リボンをカスタマイズします。',
 	'pptx.options.ribbon.tabsTitle': 'メイン タブ',
-	'pptx.options.ribbon.tabsDescription':
-		'リボンから非表示にするタブのチェックをオフにします。[ファイル] タブは常に表示されます。',
-	'pptx.options.ribbon.reset': 'リボンのユーザー設定をリセット',
 	'pptx.options.quickAccess.label': 'クイック アクセス ツール バー',
 	'pptx.options.quickAccess.description': 'クイック アクセス ツール バーをカスタマイズします。',
 	'pptx.options.quickAccess.optionsTitle': 'クイック アクセス ツール バーのオプション',

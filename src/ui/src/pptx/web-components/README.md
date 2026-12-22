@@ -92,6 +92,13 @@ button's ARIA attributes. The command's open shadow root exposes `part="button"`
 Icons come from shared trusted paths. Group captions and command sizing share the
 existing theme tokens; compact commands and toggle rows expand on touch.
 
+## Customize Ribbon
+
+`pptx-ui-ribbon-customizer` is the pane of File > Options > Customize Ribbon. It draws the shared
+`office-ui-ribbon-customizer`, which loads when the pane first shows. Set `state` from
+`buildRibbonCustomizerState(options.ribbon, translate)` and pass the layout of its
+`office-ribbon-layout` event to the options store's `setRibbonLayout`.
+
 ## Status bar (non-ribbon, #386)
 
 `pptx-ui-status-bar` is the first non-ribbon family. It differs from a ribbon

@@ -5,7 +5,7 @@
  * draws it, so a binding only builds this state from its own stores and routes the element's
  * `tab-select` and `collapse-toggle` events.
  *
- * The order is PowerPoint's: the fixed tabs (File first), the host's add-in tabs after them, then
+ * The order is PowerPoint's: the fixed tabs (File first, the others as Customize Ribbon has them), the host's add-in tabs after them, then
  * the contextual tabs the selection brings up (Shape Format, Picture Format, Table Design, ...).
  *
  * @module render/ribbon-tab-row
@@ -13,6 +13,7 @@
 
 import type { RibbonAddInTab } from './ribbon-add-ins';
 import { visibleRibbonAddIns } from './ribbon-add-ins';
+import { orderRibbonTabs, parseRibbonTabLayout, ribbonTabName } from './ribbon-tab-layout';
 import { contextualTabLabelKey } from './ribbon-galleries/gallery-placements';
 import type {
 	RibbonContextualTabId,
@@ -54,6 +55,8 @@ export interface RibbonTabRowInput {
 	readonly hiddenActions?: readonly ToolbarActionId[] | undefined;
 	/** Options > Customize Ribbon: tabs the user unticked. File always stays. */
 	readonly hiddenTabIds?: Iterable<string> | undefined;
+	/** Options > Customize Ribbon: the user's order and names of the tabs (`ribbon.tabLayout`). */
+	readonly tabLayout?: string | undefined;
 	/** The host's tabs (`ribbonAddIns`); unusable ids are dropped. */
 	readonly addInTabs?: readonly RibbonAddInTab[] | null | undefined;
 	/** The contextual tabs the selection brings up, in PowerPoint's order. */
@@ -83,11 +86,17 @@ export function buildRibbonTabRow(input: RibbonTabRowInput): RibbonTabRowState {
 			...(title ? { title } : {}),
 		};
 	};
+	const layout = parseRibbonTabLayout(input.tabLayout);
+	const tabs = orderRibbonTabs(input.tabs ?? TOOLBAR_TABS, layout);
 	const items: RibbonTabRowItem[] = [
-		...filterVisibleTabs(input.tabs ?? TOOLBAR_TABS, input.hiddenActions)
+		...filterVisibleTabs(tabs, input.hiddenActions)
 			.filter((tab) => !userHidden.has(tab.id))
 			.map((tab) =>
-				item(tab.id, input.translate(tab.labelKey), tab.id === 'file' ? 'file' : 'tab'),
+				item(
+					tab.id,
+					ribbonTabName(layout, tab.id) ?? input.translate(tab.labelKey),
+					tab.id === 'file' ? 'file' : 'tab',
+				),
 			),
 		// The host's own label: it is not a translation key.
 		...visibleRibbonAddIns(input.addInTabs).map((tab) => item(tab.id, tab.label, 'addIn')),

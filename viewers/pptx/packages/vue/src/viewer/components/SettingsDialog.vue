@@ -11,7 +11,7 @@
 import type {
 	PptxOptionsDialogBinding,
 	PptxOptionsDialogElement,
-	ToolbarTabId,
+	RibbonLayout,
 	ViewerAddinStatus,
 	ViewerOptions,
 	ViewerOptionsGroupId,
@@ -52,7 +52,7 @@ const props = defineProps<{
 	) => void;
 	/** Restore a snapshot wholesale (Cancel semantics). */
 	onRestoreOptions: (options: ViewerOptions) => void;
-	onRibbonTabHiddenChange: (tabId: ToolbarTabId, hidden: boolean) => void;
+	onRibbonLayoutChange: (layout: RibbonLayout) => void;
 	onQuickAccessCommandsChange: (commandIds: string[]) => void;
 	onResetOptions: (group?: ViewerOptionsGroupId) => void;
 	/** Options > Save > "Delete cached files". */
@@ -188,7 +188,7 @@ function resetQuickAccess(): void {
 				<div v-else-if="category === 'ribbon'" :slot="optionsPaneSlot('ribbon')">
 					<OptionsRibbonPane
 						:options="options"
-						:on-ribbon-tab-hidden-change="onRibbonTabHiddenChange"
+						:on-ribbon-layout-change="onRibbonLayoutChange"
 						:on-reset-ribbon="() => onResetOptions('ribbon')"
 					/>
 				</div>

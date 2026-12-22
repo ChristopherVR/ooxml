@@ -35,6 +35,7 @@ export const OFFICE_ALIAS_TAGS = [
 	'pptx-ui-ribbon-gallery',
 	'pptx-ui-ribbon-actions',
 	'pptx-ui-ribbon-tabs',
+	'pptx-ui-ribbon-customizer',
 	'pptx-ui-options-dialog',
 	'pptx-ui-smartart-text-pane',
 	'pptx-ui-format-section',

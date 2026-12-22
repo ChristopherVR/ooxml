@@ -9,8 +9,8 @@
 	 * `ReviewCommentsPanel.svelte`. Both open in the same docked popover, so
 	 * only one panel is on screen at a time.
 	 *
-	 * Thesaurus, Translate, Mark All Read, Read Only, Restrict Permission and
-	 * Hide Ink are disabled placeholders in every binding including React.
+	 * Thesaurus and Translate need a proofing service of the host. Mark All Read, Read Only and Restrict
+	 * Permission are disabled placeholders in every binding including React; the section runs Hide Ink.
 	 * Previous / Next / Delete walk the deck's comments (shared runner). They are rendered rather than dropped so a user
 	 * on Svelte sees the same tab a user on React does; see `RecordTab.svelte`
 	 * for why the placeholder labels resolve through `keyToLabel`.
@@ -25,6 +25,7 @@
 		findCommentLocation,
 		isReviewCommentCommand,
 		runReviewCommentCommand,
+		runReviewProofing,
 		trackActiveComment,
 	} from 'ooxml-ui/pptx';
 	import type { ReviewCommentsHost, RibbonCommandRequestEvent } from 'ooxml-ui/pptx';
@@ -79,11 +80,15 @@
 				});
 				editor.commitSlides(next);
 			},
+			deck: {
+				slides: () => editor.slides,
+				commit: (next) => editor.commitSlides([...next]),
+			},
 		};
 	});
 	const commentTotals = $derived(commentCounts(editor?.slides ?? [], editor?.currentSlideIndex ?? 0));
  const groups = $derived(buildReviewRibbon(t, {
-  editable: editor?.editable ?? false, spellCheck,
+  editable: editor?.editable ?? false, spellCheck, proofing: customization.resolved.proofing,
   canSpellCheck: Boolean(onspellcheckchange), canAccessibility: true, accessibilityOpen: activePanel === 'accessibility',
   canLanguage: Boolean(onlanguage), canCompare: Boolean(oncompare), canComments: Boolean(editor && chromeUi),
   commentsOpen: chromeUi?.commentsOpen,
@@ -93,6 +98,14 @@
  }));
  function request(event: Event): void {
   const id = (event as RibbonCommandRequestEvent).detail.id;
+  const proofed = runReviewProofing(id, {
+   providers: customization.resolved.proofing,
+   host: () => commentsHost,
+   editable: editor?.editable ?? false,
+   translate: t,
+   origin: event.currentTarget as Element,
+  });
+  if (proofed) {return;}
   if (isReviewCommentCommand(id)) {
    const navigation = id === 'review.comments.previous' || id === 'review.comments.next';
    if (commentsHost && (navigation || editor?.editable)) {

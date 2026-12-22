@@ -174,9 +174,6 @@ export const translations = {
 	'pptx.options.ribbon.label': 'Personalizar cinta de opciones',
 	'pptx.options.ribbon.description': 'Personalice la cinta de opciones.',
 	'pptx.options.ribbon.tabsTitle': 'Pestañas principales',
-	'pptx.options.ribbon.tabsDescription':
-		'Desmarque una pestaña para ocultarla de la cinta de opciones. La pestaña Archivo siempre se muestra.',
-	'pptx.options.ribbon.reset': 'Restablecer las personalizaciones de la cinta de opciones',
 	'pptx.options.quickAccess.label': 'Barra de herramientas de acceso rápido',
 	'pptx.options.quickAccess.description': 'Personalice la barra de herramientas de acceso rápido.',
 	'pptx.options.quickAccess.optionsTitle': 'Opciones de la barra de herramientas de acceso rápido',

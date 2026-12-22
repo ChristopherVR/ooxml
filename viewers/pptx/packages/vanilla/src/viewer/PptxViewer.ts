@@ -679,7 +679,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 				// cadence change applies without rebuilding the viewer.
 				setAutosaveIntervalMs: (ms) => this.sessions?.setAutosaveIntervalMs(ms),
 				setHistoryDepth: (depth) => this.editor?.setHistoryDepth(depth),
-				setRibbonHiddenTabs: (tabIds) => this.lifecycle?.chrome.ribbon?.setHiddenOptionTabs(tabIds),
+				setRibbonHiddenTabs: (tabIds, tabLayout) =>
+					this.lifecycle?.chrome.ribbon?.setHiddenOptionTabs(tabIds, tabLayout),
 				setRibbonAutoCollapse: (enabled) => this.ribbonDisplay.setAutoCollapse(enabled),
 				setSearchCollapsed: (collapsed) =>
 					this.lifecycle?.chrome.titleBar?.setSearchCollapsed(collapsed),

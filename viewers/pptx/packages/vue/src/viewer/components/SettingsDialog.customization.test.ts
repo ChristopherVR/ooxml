@@ -25,7 +25,7 @@ async function mountDialog(customization: ViewerCustomization, aiEnabled = false
 			options: store.getOptions(),
 			onOptionChange,
 			onRestoreOptions: vi.fn(),
-			onRibbonTabHiddenChange: vi.fn(),
+			onRibbonLayoutChange: vi.fn(),
 			onQuickAccessCommandsChange: vi.fn(),
 			onResetOptions: vi.fn(),
 			onClearCache: vi.fn(),

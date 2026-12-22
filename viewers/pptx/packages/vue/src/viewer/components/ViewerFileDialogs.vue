@@ -134,7 +134,7 @@ const emit = defineEmits<{
 		:options="viewerOptions"
 		:on-option-change="(group, key, value) => optionsStore.setValue(group, key, value)"
 		:on-restore-options="(snapshot) => optionsStore.setOptions(snapshot)"
-		:on-ribbon-tab-hidden-change="(tabId, hidden) => optionsStore.setRibbonTabHidden(tabId, hidden)"
+		:on-ribbon-layout-change="(layout) => optionsStore.setRibbonLayout(layout)"
 		:on-quick-access-commands-change="(ids) => optionsStore.setQuickAccessCommands(ids)"
 		:on-reset-options="(group) => optionsStore.reset(group)"
 		:on-clear-cache="onClearCache"

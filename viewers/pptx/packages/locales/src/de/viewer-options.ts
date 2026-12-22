@@ -162,9 +162,6 @@ export const translations = {
 	'pptx.options.ribbon.label': 'Menüband anpassen',
 	'pptx.options.ribbon.description': 'Passen Sie das Menüband an.',
 	'pptx.options.ribbon.tabsTitle': 'Hauptregisterkarten',
-	'pptx.options.ribbon.tabsDescription':
-		'Deaktivieren Sie eine Registerkarte, um sie im Menüband auszublenden. Die Registerkarte "Datei" wird immer angezeigt.',
-	'pptx.options.ribbon.reset': 'Menübandanpassungen zurücksetzen',
 	'pptx.options.quickAccess.label': 'Symbolleiste für den Schnellzugriff',
 	'pptx.options.quickAccess.description': 'Passen Sie die Symbolleiste für den Schnellzugriff an.',
 	'pptx.options.quickAccess.optionsTitle': 'Optionen der Symbolleiste für den Schnellzugriff',

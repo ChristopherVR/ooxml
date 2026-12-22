@@ -54,7 +54,7 @@ export interface Ribbon {
 	 * always survives; a hidden active tab falls back to Home (or the first
 	 * remaining tab).
 	 */
-	setHiddenOptionTabs(tabIds: readonly string[]): void;
+	setHiddenOptionTabs(tabIds: readonly string[], tabLayout?: string): void;
 	/**
 	 * Show the host's ribbon tabs after Help (`ribbonAddIns`). A tab that takes a built-in id is
 	 * left out; removing the tab that is showing falls back to the default tab.

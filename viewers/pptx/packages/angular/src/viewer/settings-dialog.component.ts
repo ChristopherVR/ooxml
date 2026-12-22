@@ -27,6 +27,7 @@ import type {
 	PptxOptionsDialogBinding,
 	PptxOptionsDialogElement,
 	PptxOptionsDialogInput,
+	RibbonLayout,
 	ThemeCatalogEntry,
 	ViewerAddinStatus,
 	ViewerOptionPrimitive,
@@ -41,7 +42,6 @@ import { AiSettingsSectionComponent } from './ai/ai-settings-section.component';
 import { OptionsAddInsPaneComponent } from './options-add-ins-pane.component';
 import { OptionsQuickAccessPaneComponent } from './options-quick-access-pane.component';
 import { OptionsRibbonPaneComponent } from './options-ribbon-pane.component';
-import type { RibbonTabHiddenChange } from './options-ribbon-pane.component';
 import { SettingsAppearanceTabComponent } from './settings-appearance-tab.component';
 import { SettingsCustomFontsComponent } from './settings-custom-fonts.component';
 import { SettingsLanguageTabComponent } from './settings-language-tab.component';
@@ -114,8 +114,7 @@ export interface OptionValueChange {
 						<div slot="pane-ribbon">
 							<pptx-options-ribbon-pane
 								[options]="options()"
-								(tabHiddenChange)="ribbonTabHiddenChange.emit($event)"
-								(resetRibbon)="resetOptions.emit('ribbon')"
+								(layoutChange)="ribbonLayoutChange.emit($event)"
 							/>
 						</div>
 					}
@@ -181,7 +180,7 @@ export class SettingsDialogComponent {
 	readonly optionChange = output<OptionValueChange>();
 	/** Restore a snapshot wholesale (Cancel semantics). */
 	readonly restoreOptions = output<ViewerOptions>();
-	readonly ribbonTabHiddenChange = output<RibbonTabHiddenChange>();
+	readonly ribbonLayoutChange = output<RibbonLayout>();
 	readonly quickAccessCommandsChange = output<string[]>();
 	/** Reset one tab-group (or everything when `undefined`). */
 	readonly resetOptions = output<ViewerOptionsGroupId | undefined>();

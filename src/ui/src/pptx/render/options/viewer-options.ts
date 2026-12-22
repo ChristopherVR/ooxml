@@ -147,6 +147,8 @@ export interface ViewerAdvancedOptions {
 export interface ViewerRibbonOptions {
 	/** Ribbon tabs unticked in Customize Ribbon. The File tab can never be hidden. */
 	hiddenTabIds: ToolbarTabId[];
+	/** The user's order and names of the tabs (`ribbon-tab-layout.ts`); empty for PowerPoint's. */
+	tabLayout: string;
 }
 
 export interface ViewerQuickAccessOptions {
@@ -255,7 +257,7 @@ export const DEFAULT_VIEWER_OPTIONS: ViewerOptions = {
 		pdfIncludeHiddenSlides: false,
 		pdfSlidesAsPictures: false,
 	},
-	ribbon: { hiddenTabIds: [] },
+	ribbon: { hiddenTabIds: [], tabLayout: '' },
 	quickAccess: {
 		visible: true,
 		position: 'above',
@@ -278,7 +280,7 @@ function cloneOptions(options: ViewerOptions): ViewerOptions {
 		save: { ...options.save },
 		accessibility: { ...options.accessibility },
 		advanced: { ...options.advanced },
-		ribbon: { hiddenTabIds: [...options.ribbon.hiddenTabIds] },
+		ribbon: { ...options.ribbon, hiddenTabIds: [...options.ribbon.hiddenTabIds] },
 		quickAccess: { ...options.quickAccess, commandIds: [...options.quickAccess.commandIds] },
 		trust: { ...options.trust },
 	};

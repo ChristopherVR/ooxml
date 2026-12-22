@@ -1,16 +1,16 @@
-import type { ViewerOptionsStore } from 'ooxml-ui/pptx';
-import { SHORTCUT_REFERENCE_ITEMS, TOOLBAR_TABS } from 'ooxml-ui/pptx';
+import type {
+	PptxUiRibbonCustomizer,
+	RibbonLayoutChangeEvent,
+	ViewerOptionsStore,
+} from 'ooxml-ui/pptx';
+import { buildRibbonCustomizerState, SHORTCUT_REFERENCE_ITEMS } from 'ooxml-ui/pptx';
 
 import type { Translator } from '../../i18n';
 import { createEl } from '../../render';
-import { createInspectorCheckbox } from '../inspector/controls-extra';
-import { appendOptionsAction } from './options-controls';
 
 /**
- * Options > Customize Ribbon: PowerPoint's "Main Tabs" checkbox tree over the
- * shared `TOOLBAR_TABS` registry (the File tab can never be hidden), a reset
- * button, and the keyboard-shortcut reference. Vanilla counterpart of React's
- * `OptionsRibbonPane`.
+ * Options > Customize Ribbon: the shared customizer for PowerPoint's tabs and the
+ * keyboard-shortcut reference. Vanilla counterpart of React's `OptionsRibbonPane`.
  */
 export function renderRibbonPane(
 	doc: Document,
@@ -21,28 +21,12 @@ export function renderRibbonPane(
 	const section = createEl(doc, 'section', 'pptxv-options-section');
 	const title = createEl(doc, 'h3');
 	title.textContent = t('pptx.options.ribbon.tabsTitle');
-	const description = createEl(doc, 'p', 'pptxv-options-section-desc');
-	description.textContent = t('pptx.options.ribbon.tabsDescription');
-	section.append(title, description);
-
-	const hidden = new Set(store.getOptions().ribbon.hiddenTabIds);
-	const list = createEl(doc, 'div', 'pptxv-options-ribbon-list');
-	for (const tab of TOOLBAR_TABS) {
-		const isFile = tab.id === 'file';
-		const row = createEl(doc, 'label', `pptxv-parity-check${isFile ? ' is-locked' : ''}`);
-		const input = createInspectorCheckbox(doc);
-		input.checked = isFile || !hidden.has(tab.id);
-		input.disabled = isFile;
-		input.addEventListener('change', () => {
-			store.setRibbonTabHidden(tab.id, !input.checked);
-		});
-		row.append(input, doc.createTextNode(t(tab.labelKey)));
-		list.appendChild(row);
-	}
-	section.appendChild(list);
-	appendOptionsAction(doc, section, t('pptx.options.ribbon.reset'), () => {
-		store.reset('ribbon');
+	const customizer = doc.createElement('pptx-ui-ribbon-customizer') as PptxUiRibbonCustomizer;
+	customizer.state = buildRibbonCustomizerState(store.getOptions().ribbon, t);
+	customizer.addEventListener('office-ribbon-layout', (event) => {
+		store.setRibbonLayout((event as RibbonLayoutChangeEvent).detail.layout);
 	});
+	section.append(title, customizer);
 	parent.appendChild(section);
 
 	appendShortcutReference(doc, t, parent);

@@ -332,6 +332,8 @@ const ElementRendererImpl: React.FC<ElementRendererProps> = /* @__PURE__ */ Reac
 				// `StaticElementRenderer` and the four non-React bindings' DOM pass
 				// stamp the same attribute.
 				data-pptx-action={isActionable ? 'click' : undefined}
+				// Review > Hide Ink hides what this marks (shared `ink-visibility`).
+				data-pptx-ink={el.type === 'ink' || el.type === 'contentPart' ? '' : undefined}
 				role={aria.role}
 				aria-label={aria.label}
 				aria-roledescription={aria.roleDescription}

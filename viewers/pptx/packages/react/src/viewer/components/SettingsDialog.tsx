@@ -2,7 +2,7 @@ import type {
 	PptxOptionsDialogBinding,
 	PptxOptionsDialogElement,
 	ThemeCatalogEntry,
-	ToolbarTabId,
+	RibbonLayout,
 	ViewerAddinStatus,
 	ViewerOptions,
 	ViewerOptionsGroupId,
@@ -48,7 +48,7 @@ export interface SettingsDialogProps {
 	) => void;
 	/** Restore a snapshot wholesale (Cancel semantics). */
 	onRestoreOptions: (options: ViewerOptions) => void;
-	onRibbonTabHiddenChange: (tabId: ToolbarTabId, hidden: boolean) => void;
+	onRibbonLayoutChange: (layout: RibbonLayout) => void;
 	onQuickAccessCommandsChange: (commandIds: string[]) => void;
 	onResetOptions: (group?: ViewerOptionsGroupId) => void;
 	/** Options > Save > "Delete cached files". */
@@ -91,7 +91,7 @@ function OpenSettingsDialog({
 	options,
 	onOptionChange,
 	onRestoreOptions,
-	onRibbonTabHiddenChange,
+	onRibbonLayoutChange,
 	onQuickAccessCommandsChange,
 	onResetOptions,
 	onClearCache,
@@ -207,11 +207,7 @@ function OpenSettingsDialog({
 			)}
 			{category === 'ribbon' && (
 				<div slot={optionsPaneSlot('ribbon')}>
-					<OptionsRibbonPane
-						options={options}
-						onRibbonTabHiddenChange={onRibbonTabHiddenChange}
-						onResetRibbon={() => onResetOptions('ribbon')}
-					/>
+					<OptionsRibbonPane options={options} onRibbonLayoutChange={onRibbonLayoutChange} />
 				</div>
 			)}
 			{category === 'quickAccess' && (

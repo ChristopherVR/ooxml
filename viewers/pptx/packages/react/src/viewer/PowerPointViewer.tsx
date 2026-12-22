@@ -1971,9 +1971,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					options={viewerOptions}
 					onOptionChange={(group, key, value) => optionsStore.setValue(group, key, value)}
 					onRestoreOptions={(snapshot) => optionsStore.setOptions(snapshot)}
-					onRibbonTabHiddenChange={(tabId, hidden) =>
-						optionsStore.setRibbonTabHidden(tabId, hidden)
-					}
+					onRibbonLayoutChange={(layout) => optionsStore.setRibbonLayout(layout)}
 					onQuickAccessCommandsChange={(commandIds) =>
 						optionsStore.setQuickAccessCommands(commandIds)
 					}

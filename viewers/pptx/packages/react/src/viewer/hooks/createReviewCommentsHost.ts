@@ -38,5 +38,12 @@ export function createReviewCommentsHost(input: ReviewCommentsHostInput): Review
 			);
 			markDirty();
 		},
+		deck: {
+			slides: () => s.slides,
+			commit: (slides) => {
+				updateSlides(() => [...slides]);
+				markDirty();
+			},
+		},
 	};
 }

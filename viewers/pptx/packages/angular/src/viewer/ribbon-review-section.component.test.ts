@@ -64,7 +64,6 @@ describe('review shared command adapter', () => {
 			'language.translate',
 			'comments.delete',
 			'protect.readOnly',
-			'ink.hideInk',
 		]) {
 			expect(button(id).disabled).toBeTruthy();
 		}

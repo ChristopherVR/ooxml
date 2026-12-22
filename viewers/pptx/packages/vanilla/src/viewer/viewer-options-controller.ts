@@ -46,7 +46,7 @@ export interface ViewerOptionsHost {
 	setAutosaveEnabled(enabled: boolean): void;
 	setAutosaveIntervalMs(ms: number): void;
 	setHistoryDepth(depth: number): void;
-	setRibbonHiddenTabs(tabIds: readonly ToolbarTabId[]): void;
+	setRibbonHiddenTabs(tabIds: readonly ToolbarTabId[], tabLayout: string): void;
 	/** Options > General > "Collapse the ribbon automatically" (on a short viewport). */
 	setRibbonAutoCollapse(enabled: boolean): void;
 	/** Options > General > "Collapse the search box by default". */
@@ -121,7 +121,7 @@ export function createViewerOptionsController(
 			// `autosaveIntervalMs` option outrank it.
 			host.setAutosaveIntervalMs(resolveAutosaveIntervalSeconds(options) * 1000);
 			host.setHistoryDepth(resolveHistoryDepth(options));
-			host.setRibbonHiddenTabs(options.ribbon.hiddenTabIds);
+			host.setRibbonHiddenTabs(options.ribbon.hiddenTabIds, options.ribbon.tabLayout);
 			host.setRibbonAutoCollapse(options.general.collapseRibbonAutomatically);
 			host.setSearchCollapsed(options.general.collapseSearchByDefault);
 			host.refreshQuickAccess();

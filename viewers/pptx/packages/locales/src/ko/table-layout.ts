@@ -86,5 +86,6 @@ export const translations = {
 	'pptx.review.nextCommentTitle': '다음 메모로 이동',
 	'pptx.review.noCommentsHint': '이 프레젠테이션에는 메모가 없습니다',
 	'pptx.review.noSelectedCommentHint': '먼저 이전 또는 다음을 사용하여 메모를 선택하세요',
+	'pptx.review.noProofingService': '호스트 앱에 이 언어 교정 서비스가 구성되지 않았습니다.',
 	'pptx.review.markAllReadHint': '이 뷰어의 메모에는 읽음 상태가 없으므로 표시할 항목이 없습니다',
 } as const;

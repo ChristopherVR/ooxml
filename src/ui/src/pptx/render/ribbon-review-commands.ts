@@ -1,3 +1,4 @@
+import type { ProofingProviders } from 'ooxml-core/embedding';
 import type { RibbonCommandView, RibbonGroupView } from './ribbon-command-view';
 
 export interface ReviewRibbonState {
@@ -11,6 +12,8 @@ export interface ReviewRibbonState {
 	canCompare?: boolean;
 	canComments?: boolean;
 	commentsOpen?: boolean;
+	/** The host's proofing services (`customization.proofing`). */
+	proofing?: ProofingProviders;
 	/** Comments on the current slide (the New Comment badge and Delete Slide Comments). */
 	commentCount?: number;
 	/** Comments in the whole presentation (Previous / Next / Delete All). */
@@ -42,16 +45,31 @@ export function buildReviewRibbon(t: Translate, state: ReviewRibbonState): Ribbo
 		fallback: string,
 		commands: RibbonCommandView[],
 	): RibbonGroupView => ({ id, label: label(key, fallback), commands });
+	const needsService = (service: unknown): Partial<RibbonCommandView> =>
+		service
+			? {}
+			: {
+					disabled: true,
+					title: label(
+						'pptx.review.noProofingService',
+						'Your host did not configure this proofing service.',
+					),
+				};
 	return [
 		group('review.proofing', 'pptx.review.proofing', 'Proofing', [
 			command('review.proofing.spelling', 'pptx.review.spelling', 'Spelling', 'spelling', {
-				active: state.spellCheck,
-				pressed: state.spellCheck,
-				disabled: state.canSpellCheck === false,
-				title: label('pptx.review.toggleSpellCheck', 'Toggle spell check'),
+				// With a host's service the command opens its dialog instead of a switch.
+				...(state.proofing?.spelling
+					? {}
+					: {
+							active: state.spellCheck,
+							pressed: state.spellCheck,
+							disabled: state.canSpellCheck === false,
+							title: label('pptx.review.toggleSpellCheck', 'Toggle spell check'),
+						}),
 			}),
 			command('review.proofing.thesaurus', 'pptx.review.thesaurus', 'Thesaurus', 'book', {
-				disabled: true,
+				...needsService(state.proofing?.thesaurus),
 			}),
 		]),
 		group('review.accessibility', 'pptx.review.accessibility', 'Accessibility', [
@@ -65,7 +83,7 @@ export function buildReviewRibbon(t: Translate, state: ReviewRibbonState): Ribbo
 		]),
 		group('review.language', 'pptx.review.language', 'Language', [
 			command('review.language.translate', 'pptx.review.translate', 'Translate', 'languages', {
-				disabled: true,
+				...needsService(state.proofing?.translation?.languages.length),
 			}),
 			command('review.language.language', 'pptx.review.language', 'Language', 'globe', {
 				disabled: !state.canLanguage,
@@ -161,9 +179,8 @@ export function buildReviewRibbon(t: Translate, state: ReviewRibbonState): Ribbo
 			),
 		]),
 		group('review.ink', 'pptx.review.ink', 'Ink', [
-			command('review.ink.hideInk', 'pptx.review.hideInk', 'Hide Ink', 'eyeOff', {
-				disabled: true,
-			}),
+			// The section element runs this one and keeps its pressed state (`ink-visibility.ts`).
+			command('review.ink.hideInk', 'pptx.review.hideInk', 'Hide Ink', 'eyeOff'),
 		]),
 	];
 }

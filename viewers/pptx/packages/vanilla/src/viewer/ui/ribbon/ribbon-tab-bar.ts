@@ -23,7 +23,7 @@ export interface RibbonTabBar {
 	 */
 	setContextualTabs(tabs: readonly RibbonContextualTabId[]): void;
 	/** Hide/show tab buttons per Options > Customize Ribbon (File always shown). */
-	setHiddenTabs(hidden: ReadonlySet<string>): void;
+	setHiddenTabs(hidden: ReadonlySet<string>, tabLayout?: string): void;
 	/** Set each tab's `title` from a ScreenTip resolver (Options > General). */
 	applyScreenTips(resolve: (label: string) => string | undefined): void;
 }
@@ -63,6 +63,8 @@ export function createRibbonTabBar(
 	let addInTabs: readonly RibbonAddInTab[] = [];
 	let contextualTabs: readonly RibbonContextualTabId[] = [];
 	let hiddenTabIds: ReadonlySet<string> = new Set();
+	/** The user's order and names of the tabs (Options > Customize Ribbon). */
+	let tabLayout = '';
 	let screenTip: ((label: string) => string | undefined) | undefined;
 	const render = (): void => {
 		el.state = buildRibbonTabRow({
@@ -70,6 +72,7 @@ export function createRibbonTabBar(
 			active,
 			hiddenActions,
 			hiddenTabIds,
+			tabLayout,
 			addInTabs,
 			contextualTabs,
 			screenTip,
@@ -127,8 +130,9 @@ export function createRibbonTabBar(
 			contextualTabs = [...tabs];
 			render();
 		},
-		setHiddenTabs(hidden) {
+		setHiddenTabs(hidden, layout = '') {
 			hiddenTabIds = hidden;
+			tabLayout = layout;
 			render();
 		},
 		applyScreenTips(resolve) {

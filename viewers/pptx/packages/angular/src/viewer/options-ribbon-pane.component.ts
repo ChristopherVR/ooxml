@@ -2,32 +2,23 @@
  * options-ribbon-pane.component.ts: Options > Customize Ribbon pane (Angular
  * port of React's `settings/OptionsRibbonPane.tsx`).
  *
- * Renders PowerPoint's "Main Tabs" checkbox tree over the shared
- * {@link TOOLBAR_TABS} registry (the File tab can never be hidden), a Reset
- * button that restores the ribbon group, and the keyboard-shortcut reference
- * list that backs the tab's `shortcutReference` special section.
+ * The shared customizer for PowerPoint's tabs, and the keyboard-shortcut reference list that backs
+ * the tab's `shortcutReference` special section.
  */
 import {
 	ChangeDetectionStrategy,
 	Component,
+	computed,
+	inject,
 	input,
 	output,
 	CUSTOM_ELEMENTS_SCHEMA,
 } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
-import { SHORTCUT_REFERENCE_ITEMS, TOOLBAR_TABS } from 'ooxml-ui/pptx';
-import type { ToolbarTabId, ViewerOptions } from 'ooxml-ui/pptx';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { buildRibbonCustomizerState, SHORTCUT_REFERENCE_ITEMS } from 'ooxml-ui/pptx';
+import type { RibbonLayout, RibbonLayoutChangeEvent, ViewerOptions } from 'ooxml-ui/pptx';
 
-/** One Customize Ribbon checkbox edit. */
-export interface RibbonTabHiddenChange {
-	tabId: ToolbarTabId;
-	hidden: boolean;
-}
-
-/** Whether a ribbon tab is ticked in Customize Ribbon (File always is). */
-export function isRibbonTabTicked(options: ViewerOptions, tabId: ToolbarTabId): boolean {
-	return tabId === 'file' || !options.ribbon.hiddenTabIds.includes(tabId);
-}
+import { translationsSignal } from './translations-signal';
 
 @Component({
 	selector: 'pptx-options-ribbon-pane',
@@ -39,22 +30,10 @@ export function isRibbonTabTicked(options: ViewerOptions, tabId: ToolbarTabId): 
 		<div class="pptx-ng-options-ribbon">
 			<section>
 				<h3>{{ 'pptx.options.ribbon.tabsTitle' | translate }}</h3>
-				<p class="pptx-ng-options-note">{{ 'pptx.options.ribbon.tabsDescription' | translate }}</p>
-				<div class="pptx-ng-options-ribbon-tabs">
-					@for (tab of tabs; track tab.id) {
-						<label class="pptx-ng-options-ribbon-tab" [class.is-locked]="tab.id === 'file'">
-							<pptx-ui-checkbox
-								[checked]="ticked(tab.id)"
-								[disabled]="tab.id === 'file'"
-								(change)="onTicked(tab.id, $event)"
-							></pptx-ui-checkbox>
-							<span>{{ tab.labelKey | translate }}</span>
-						</label>
-					}
-				</div>
-				<button type="button" class="pptx-ng-options-btn" (click)="resetRibbon.emit()">
-					{{ 'pptx.options.ribbon.reset' | translate }}
-				</button>
+				<pptx-ui-ribbon-customizer
+					[state]="customizer()"
+					(office-ribbon-layout)="onLayout($event)"
+				></pptx-ui-ribbon-customizer>
 			</section>
 
 			<section>
@@ -85,45 +64,6 @@ export function isRibbonTabTicked(options: ViewerOptions, tabId: ToolbarTabId): 
 				letter-spacing: 0.04em;
 				text-transform: uppercase;
 			}
-			.pptx-ng-options-note {
-				margin: 2px 0 6px;
-				color: var(--pptx-muted-foreground);
-				font-size: 11px;
-			}
-			.pptx-ng-options-ribbon-tabs {
-				margin-bottom: 8px;
-				padding: 6px;
-				border: 1px solid var(--pptx-border);
-				border-radius: 6px;
-			}
-			.pptx-ng-options-ribbon-tab {
-				display: flex;
-				align-items: center;
-				gap: 8px;
-				padding: 5px 6px;
-				border-radius: 4px;
-				font-size: 13px;
-				cursor: pointer;
-			}
-			.pptx-ng-options-ribbon-tab:hover {
-				background: var(--pptx-accent);
-			}
-			.pptx-ng-options-ribbon-tab.is-locked {
-				opacity: 0.6;
-				cursor: not-allowed;
-			}
-			.pptx-ng-options-btn {
-				padding: 5px 12px;
-				border: 1px solid var(--pptx-border);
-				border-radius: 4px;
-				background: transparent;
-				color: var(--pptx-foreground);
-				font-size: 12px;
-				cursor: pointer;
-			}
-			.pptx-ng-options-btn:hover {
-				background: var(--pptx-accent);
-			}
 			.pptx-ng-options-shortcut {
 				display: flex;
 				align-items: center;
@@ -147,18 +87,23 @@ export function isRibbonTabTicked(options: ViewerOptions, tabId: ToolbarTabId): 
 	],
 })
 export class OptionsRibbonPaneComponent {
+	private readonly translate = inject(TranslateService);
+	/** Re-read the tab names when the language or its dictionary changes. */
+	private readonly translations = translationsSignal(this.translate);
+
 	readonly options = input.required<ViewerOptions>();
-	readonly tabHiddenChange = output<RibbonTabHiddenChange>();
-	readonly resetRibbon = output<void>();
+	readonly layoutChange = output<RibbonLayout>();
 
-	protected readonly tabs = TOOLBAR_TABS;
 	protected readonly shortcuts = SHORTCUT_REFERENCE_ITEMS;
+	protected readonly customizer = computed(() => {
+		this.translations();
+		return buildRibbonCustomizerState(
+			this.options().ribbon,
+			(key) => this.translate.instant(key) as string,
+		);
+	});
 
-	protected ticked(tabId: ToolbarTabId): boolean {
-		return isRibbonTabTicked(this.options(), tabId);
-	}
-
-	protected onTicked(tabId: ToolbarTabId, event: Event): void {
-		this.tabHiddenChange.emit({ tabId, hidden: !(event.target as HTMLInputElement).checked });
+	protected onLayout(event: Event): void {
+		this.layoutChange.emit((event as RibbonLayoutChangeEvent).detail.layout);
 	}
 }

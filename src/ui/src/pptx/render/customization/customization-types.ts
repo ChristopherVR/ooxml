@@ -259,6 +259,11 @@ export interface ViewerCustomization {
 	hiddenDrawingTools?: readonly ViewerDrawingToolId[];
 	/** What the user may do (edit, export, print, share, copy, present, comment). */
 	capabilities?: ViewerCapabilities;
+	/**
+	 * The host's spelling, thesaurus and translation services for Review. Without one Spelling
+	 * switches the browser's checker and the other commands stay disabled.
+	 */
+	proofing?: import('ooxml-core/embedding').ProofingProviders;
 	/** Host UI that replaces built-in regions (settings, inspector, panels, pages). */
 	regions?: ViewerRegions;
 }

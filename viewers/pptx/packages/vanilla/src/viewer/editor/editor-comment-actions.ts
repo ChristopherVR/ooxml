@@ -47,6 +47,8 @@ export interface CommentActions {
 	toggleCommentResolved(id: string): void;
 	/** Rewrite the comments of several slides as ONE history entry (Review > Delete Slide / All Comments). */
 	applyChanges(changes: readonly SlideCommentsChange[]): void;
+	/** Writes whole slides as one history entry (Review > Spelling). */
+	commitSlides(slides: readonly PptxSlide[]): void;
 }
 
 export function updateSlideComments(
@@ -163,8 +165,14 @@ export function createCommentActions(deps: {
 				const change = changes.find((candidate) => candidate.slideIndex === index);
 				return change ? { ...slide, comments: change.comments } : slide;
 			});
+			this.commitSlides(slides);
+		},
+		commitSlides(slides) {
+			if (!deps.store.get().editable) {
+				return;
+			}
 			deps.ops.pushHistory();
-			deps.store.set({ slides });
+			deps.store.set({ slides: [...slides] });
 			deps.ops.commitChange();
 		},
 	};

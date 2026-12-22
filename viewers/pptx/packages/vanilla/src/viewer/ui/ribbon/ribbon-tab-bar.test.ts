@@ -40,4 +40,15 @@ describe('ribbon tab row', () => {
 		bar.applyScreenTips((label) => `${label}!`);
 		expect(ribbonTab(bar.el)!.title).toBe('File!');
 	});
+
+	it('shows the order and names Customize Ribbon keeps', () => {
+		const bar = createRibbonTabBar(document, createTranslator(), vi.fn());
+		bar.setHiddenTabs(
+			new Set(),
+			JSON.stringify({ tabs: ['view', 'home'], names: { home: 'Start' } }),
+		);
+		const labels = ribbonTabButtons(bar.el).map((tab) => tab.textContent);
+		expect(labels.slice(0, 2)).toEqual(['File', 'View']);
+		expect(labels).toContain('Start');
+	});
 });

@@ -87,5 +87,6 @@ export const translations: Record<string, string> = {
 	'pptx.review.nextCommentTitle': '转到下一条批注',
 	'pptx.review.noCommentsHint': '此演示文稿没有批注',
 	'pptx.review.noSelectedCommentHint': '请先使用“上一条”或“下一条”选择批注',
+	'pptx.review.noProofingService': '宿主应用未配置此校对服务。',
 	'pptx.review.markAllReadHint': '此查看器中的批注没有已读状态，因此无需标记',
 };

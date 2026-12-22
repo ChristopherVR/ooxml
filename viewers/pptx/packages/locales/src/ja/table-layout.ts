@@ -87,6 +87,7 @@ export const translations = {
 	'pptx.review.nextCommentTitle': '次のコメントへ移動します',
 	'pptx.review.noCommentsHint': 'このプレゼンテーションにはコメントがありません',
 	'pptx.review.noSelectedCommentHint': '先に [前へ] または [次へ] でコメントを選択してください',
+	'pptx.review.noProofingService': 'ホスト アプリでこの校正サービスが構成されていません。',
 	'pptx.review.markAllReadHint':
 		'このビューアーのコメントには既読状態がないため、既読にするものはありません',
 } as const;

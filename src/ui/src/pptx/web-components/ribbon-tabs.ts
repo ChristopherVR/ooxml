@@ -62,7 +62,10 @@ export function definePptxRibbonTabs(registry: CustomElementRegistry): void {
 			this.addEventListener('office-ribbon-select', this.#onSelect);
 			if (this.shadowRoot) {
 				this.shadowRoot.addEventListener('pointerdown', (event) => {
-					if (event.target instanceof HTMLElement && event.target.closest('[data-tab="insert"]')) {
+					if (
+						event.target instanceof HTMLElement &&
+						event.target.closest('[data-tab="insert"], [data-tab="review"]')
+					) {
 						preserveInlineSymbolCaret(event, this.ownerDocument);
 					}
 				});

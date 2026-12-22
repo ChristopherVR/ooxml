@@ -20,7 +20,7 @@ async function mountDialog() {
 			options: store.getOptions(),
 			onOptionChange: (group, key, value) => store.setValue(group, key, value),
 			onRestoreOptions,
-			onRibbonTabHiddenChange: (tabId, hidden) => store.setRibbonTabHidden(tabId, hidden),
+			onRibbonLayoutChange: (layout) => store.setRibbonLayout(layout),
 			onQuickAccessCommandsChange: (ids) => store.setQuickAccessCommands(ids),
 			onResetOptions: (group) => store.reset(group),
 			onClearCache: vi.fn(),
@@ -75,6 +75,20 @@ describe('settingsDialog (File > Options)', () => {
 		shadow().querySelector<HTMLInputElement>('[data-key="advanced.showGrid"] input')!.click();
 		await wrapper.vm.$nextTick();
 		expect(store.getOptions().advanced.showGrid).toBeTruthy();
+	});
+
+	it('hands the layout of the shared customizer to the options store', async () => {
+		const { store } = await mountDialog();
+		clickTab('Customize Ribbon');
+		await nextTick();
+		const customizer = document.body.querySelector('pptx-ui-ribbon-customizer')!;
+		expect(customizer.state!.catalog.map(({ key }) => key)).not.toContain('file');
+		customizer.dispatchEvent(
+			new CustomEvent('office-ribbon-layout', {
+				detail: { layout: { ...customizer.state!.layout, hiddenTabs: ['review'] }, reset: false },
+			}),
+		);
+		expect(store.getOptions().ribbon.hiddenTabIds).toStrictEqual(['review']);
 	});
 
 	it('shows the keyboard shortcut reference on the Customize Ribbon pane', async () => {

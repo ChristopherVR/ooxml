@@ -57,7 +57,7 @@ function dialogProps(overrides: Partial<SettingsDialogProps> = {}): SettingsDial
 		options: cloneViewerOptions(DEFAULT_VIEWER_OPTIONS),
 		onOptionChange: vi.fn<SettingsDialogProps['onOptionChange']>(),
 		onRestoreOptions: vi.fn<(options: ViewerOptions) => void>(),
-		onRibbonTabHiddenChange: vi.fn<SettingsDialogProps['onRibbonTabHiddenChange']>(),
+		onRibbonLayoutChange: vi.fn<SettingsDialogProps['onRibbonLayoutChange']>(),
 		onQuickAccessCommandsChange: vi.fn<(commandIds: string[]) => void>(),
 		onResetOptions: vi.fn<SettingsDialogProps['onResetOptions']>(),
 		onClearCache: vi.fn<() => void>(),

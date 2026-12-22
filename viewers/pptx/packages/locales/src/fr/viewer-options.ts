@@ -179,9 +179,6 @@ export const translations = {
 	'pptx.options.ribbon.label': 'Personnaliser le ruban',
 	'pptx.options.ribbon.description': 'Personnalisez le ruban.',
 	'pptx.options.ribbon.tabsTitle': 'Onglets principaux',
-	'pptx.options.ribbon.tabsDescription':
-		"Décochez un onglet pour le masquer du ruban. L'onglet Fichier est toujours affiché.",
-	'pptx.options.ribbon.reset': 'Réinitialiser les personnalisations du ruban',
 	'pptx.options.quickAccess.label': "Barre d'outils Accès rapide",
 	'pptx.options.quickAccess.description': "Personnalisez la barre d'outils Accès rapide.",
 	'pptx.options.quickAccess.optionsTitle': "Options de la barre d'outils Accès rapide",

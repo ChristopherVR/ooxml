@@ -4,12 +4,14 @@ import {
 	findCommentLocation,
 	isReviewCommentCommand,
 	runReviewCommentCommand,
+	runReviewProofing,
 	trackActiveComment,
 } from 'ooxml-ui/pptx';
 import type { ReviewCommentsHost, RibbonControlId } from 'ooxml-ui/pptx';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { useTranslation } from '../../i18n/use-translation';
+import { useViewerCustomizationContext } from '../viewer-customization-context';
 import { WebRibbonSection } from './WebRibbonSection';
 
 export interface ReviewSectionProps {
@@ -30,7 +32,11 @@ export function ReviewSection(p: ReviewSectionProps): React.ReactElement {
 	const { t } = useTranslation();
 	const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
 	useEffect(() => trackActiveComment(document, setActiveCommentId), []);
+	const { proofing } = useViewerCustomizationContext();
 	const host = p.commentsHost;
+	// A proofing dialog outlives the render that opened it and asks for the slides as they are.
+	const hostRef = useRef(host);
+	hostRef.current = host;
 	const slides = host?.slides() ?? [];
 	const counts = commentCounts(slides, host?.currentSlide() ?? 0);
 	// A comment that was deleted elsewhere is no longer current.
@@ -38,6 +44,7 @@ export function ReviewSection(p: ReviewSectionProps): React.ReactElement {
 	const groups = buildReviewRibbon(t, {
 		editable: p.canEdit,
 		spellCheck: p.spellCheckEnabled,
+		proofing,
 		canAccessibility: Boolean(p.onOpenAccessibilityCheck),
 		canLanguage: Boolean(p.onSetLanguage),
 		canCompare: Boolean(p.onCompare),
@@ -48,7 +55,17 @@ export function ReviewSection(p: ReviewSectionProps): React.ReactElement {
 		canNavigateComments: Boolean(host),
 		hasActiveComment,
 	});
-	const request = (id: RibbonControlId) => {
+	const request = (id: RibbonControlId, origin: Element) => {
+		const proofed = runReviewProofing(id, {
+			providers: proofing,
+			host: () => hostRef.current,
+			editable: p.canEdit,
+			translate: t,
+			origin,
+		});
+		if (proofed) {
+			return;
+		}
 		if (isReviewCommentCommand(id)) {
 			const navigation = id === 'review.comments.previous' || id === 'review.comments.next';
 			if (host && (navigation || p.canEdit)) {

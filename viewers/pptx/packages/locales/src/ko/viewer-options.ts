@@ -157,9 +157,6 @@ export const translations = {
 	'pptx.options.ribbon.label': '리본 사용자 지정',
 	'pptx.options.ribbon.description': '리본을 사용자 지정합니다.',
 	'pptx.options.ribbon.tabsTitle': '기본 탭',
-	'pptx.options.ribbon.tabsDescription':
-		'리본에서 숨길 탭의 선택을 취소하세요. 파일 탭은 항상 표시됩니다.',
-	'pptx.options.ribbon.reset': '리본 사용자 지정 다시 설정',
 	'pptx.options.quickAccess.label': '빠른 실행 도구 모음',
 	'pptx.options.quickAccess.description': '빠른 실행 도구 모음을 사용자 지정합니다.',
 	'pptx.options.quickAccess.optionsTitle': '빠른 실행 도구 모음 옵션',

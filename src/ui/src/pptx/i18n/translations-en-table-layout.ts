@@ -88,6 +88,7 @@ export const tableLayoutTranslationsEn: Record<string, string> = {
 	'pptx.review.nextCommentTitle': 'Go to the next comment',
 	'pptx.review.noCommentsHint': 'This presentation has no comments',
 	'pptx.review.noSelectedCommentHint': 'Use Previous or Next to select a comment first',
+	'pptx.review.noProofingService': 'Your host did not configure this proofing service.',
 	'pptx.review.markAllReadHint':
 		'Comments in this viewer keep no read state, so there is nothing to mark',
 };

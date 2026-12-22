@@ -1,29 +1,42 @@
-import type { ToolbarTabId, ViewerOptions } from 'ooxml-ui/pptx';
-import { SHORTCUT_REFERENCE_ITEMS, TOOLBAR_TABS } from 'ooxml-ui/pptx';
-import React from 'react';
+import type {
+	PptxUiRibbonCustomizer,
+	RibbonLayout,
+	RibbonLayoutChangeEvent,
+	ViewerOptions,
+} from 'ooxml-ui/pptx';
+import { buildRibbonCustomizerState, SHORTCUT_REFERENCE_ITEMS } from 'ooxml-ui/pptx';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { useTranslation } from '../../i18n/use-translation';
 import { cn } from '../../utils';
-import { WebCheckbox } from '../WebControls';
 
 export interface OptionsRibbonPaneProps {
 	options: ViewerOptions;
-	onRibbonTabHiddenChange: (tabId: ToolbarTabId, hidden: boolean) => void;
-	onResetRibbon: () => void;
+	onRibbonLayoutChange: (layout: RibbonLayout) => void;
 }
 
 /**
- * Options > Customize Ribbon: PowerPoint's "Main Tabs" checkbox tree over the
- * shared `TOOLBAR_TABS` registry, plus the keyboard-shortcut reference that
- * PowerPoint keeps behind "Keyboard shortcuts: Customize".
+ * Options > Customize Ribbon: the shared customizer for PowerPoint's tabs, plus the
+ * keyboard-shortcut reference that PowerPoint keeps behind "Keyboard shortcuts: Customize".
  */
 export function OptionsRibbonPane({
 	options,
-	onRibbonTabHiddenChange,
-	onResetRibbon,
+	onRibbonLayoutChange,
 }: OptionsRibbonPaneProps): React.ReactElement {
 	const { t } = useTranslation();
-	const hidden = new Set(options.ribbon.hiddenTabIds);
+	const customizer = useRef<PptxUiRibbonCustomizer>(null);
+	useLayoutEffect(() => {
+		if (customizer.current) {
+			customizer.current.state = buildRibbonCustomizerState(options.ribbon, (key) => t(key));
+		}
+	}, [options.ribbon, t]);
+	useEffect(() => {
+		const element = customizer.current;
+		const change = (event: Event) =>
+			onRibbonLayoutChange((event as RibbonLayoutChangeEvent).detail.layout);
+		element?.addEventListener('office-ribbon-layout', change);
+		return () => element?.removeEventListener('office-ribbon-layout', change);
+	}, [onRibbonLayoutChange]);
 
 	return (
 		<div className='space-y-5'>
@@ -31,38 +44,7 @@ export function OptionsRibbonPane({
 				<h3 className='mb-1 border-b border-border/60 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
 					{t('pptx.options.ribbon.tabsTitle')}
 				</h3>
-				<p className='mb-2 text-xs text-muted-foreground'>
-					{t('pptx.options.ribbon.tabsDescription')}
-				</p>
-				<div className='space-y-0.5 rounded border border-border/60 p-2'>
-					{TOOLBAR_TABS.map((tab) => {
-						const isFile = tab.id === 'file';
-						const isVisible = isFile || !hidden.has(tab.id);
-						return (
-							<label
-								key={tab.id}
-								className={cn(
-									'flex items-center gap-2 rounded px-2 py-1.5',
-									isFile ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-accent',
-								)}
-							>
-								<WebCheckbox
-									checked={isVisible}
-									disabled={isFile}
-									onChange={(event) => onRibbonTabHiddenChange(tab.id, !event.target.checked)}
-								/>
-								<span className='text-sm text-foreground'>{t(tab.labelKey)}</span>
-							</label>
-						);
-					})}
-				</div>
-				<button
-					type='button'
-					onClick={onResetRibbon}
-					className='mt-2 rounded border border-border px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-accent'
-				>
-					{t('pptx.options.ribbon.reset')}
-				</button>
+				<pptx-ui-ribbon-customizer ref={customizer} />
 			</section>
 
 			<section>

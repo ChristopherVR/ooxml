@@ -94,6 +94,8 @@ export interface ResolvedCustomization {
 	regions: ReadonlyMap<ViewerRegionId, ViewerRegionRenderer>;
 	/** Host File tab pages, in the order given. */
 	hostBackstagePages: readonly HostBackstagePage[];
+	/** The host's proofing services; empty without any. */
+	proofing: import('ooxml-core/embedding').ProofingProviders;
 }
 
 function addAll<T>(target: Set<T>, values: readonly T[] | undefined): void {
@@ -208,6 +210,7 @@ export function resolveCustomization(
 		capabilities: { ...c.capabilities },
 		regions: resolveRegions(c, panels, dialogs, pages),
 		hostBackstagePages: c.backstage?.extraPages ?? [],
+		proofing: c.proofing ?? {},
 	};
 }
 

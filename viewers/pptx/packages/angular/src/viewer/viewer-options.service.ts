@@ -39,6 +39,7 @@ import type {
 	PdfExportSettings,
 	DocumentStorage,
 	PrintSettings,
+	RibbonLayout,
 	ToolbarTabId,
 	ViewerOptionPrimitive,
 	ViewerOptions,
@@ -93,6 +94,10 @@ export class ViewerOptionsService {
 
 	setValue(group: ViewerOptionsGroupId, key: string, value: ViewerOptionPrimitive): void {
 		this.store.setValue(group, key, value);
+	}
+
+	setRibbonLayout(layout: RibbonLayout): void {
+		this.store.setRibbonLayout(layout);
 	}
 
 	setRibbonTabHidden(tabId: ToolbarTabId, hidden: boolean): void {

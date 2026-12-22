@@ -1,26 +1,27 @@
 <script setup lang="ts">
 /**
- * OptionsRibbonPane - Options > Customize Ribbon: PowerPoint's "Main Tabs"
- * checkbox list over the shared `TOOLBAR_TABS` registry (the File tab can
- * never be hidden), plus the keyboard-shortcut reference. Vue counterpart of
- * React's `settings/OptionsRibbonPane.tsx`.
+ * OptionsRibbonPane - Options > Customize Ribbon: the shared customizer for PowerPoint's tabs,
+ * plus the keyboard-shortcut reference. Vue counterpart of React's
+ * `settings/OptionsRibbonPane.tsx`.
  */
-import type { ToolbarTabId, ViewerOptions } from 'ooxml-ui/pptx';
-import { SHORTCUT_REFERENCE_ITEMS, TOOLBAR_TABS } from 'ooxml-ui/pptx';
+import type { RibbonLayout, RibbonLayoutChangeEvent, ViewerOptions } from 'ooxml-ui/pptx';
+import { buildRibbonCustomizerState, SHORTCUT_REFERENCE_ITEMS } from 'ooxml-ui/pptx';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 const props = defineProps<{
 	options: ViewerOptions;
-	onRibbonTabHiddenChange: (tabId: ToolbarTabId, hidden: boolean) => void;
-	onResetRibbon: () => void;
+	onRibbonLayoutChange: (layout: RibbonLayout) => void;
 }>();
 
 const { t } = useI18n();
 
-const tabs = TOOLBAR_TABS;
 const shortcuts = SHORTCUT_REFERENCE_ITEMS;
-const hidden = computed(() => new Set(props.options.ribbon.hiddenTabIds));
+const customizer = computed(() =>
+	buildRibbonCustomizerState(props.options.ribbon, (key) => t(key)),
+);
+const onLayout = (event: Event) =>
+	props.onRibbonLayoutChange((event as RibbonLayoutChangeEvent).detail.layout);
 </script>
 
 <template>
@@ -31,33 +32,7 @@ const hidden = computed(() => new Set(props.options.ribbon.hiddenTabIds));
 			>
 				{{ t('pptx.options.ribbon.tabsTitle') }}
 			</h3>
-			<p class="mb-2 text-xs text-muted-foreground">
-				{{ t('pptx.options.ribbon.tabsDescription') }}
-			</p>
-			<div class="space-y-0.5 rounded border border-border/60 p-2">
-				<label
-					v-for="tab in tabs"
-					:key="tab.id"
-					class="pptx-vue-options-ribbon-tab flex items-center gap-2 rounded px-2 py-1.5"
-					:class="
-						tab.id === 'file' ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-accent'
-					"
-				>
-					<pptx-ui-checkbox
-						:checked="tab.id === 'file' || !hidden.has(tab.id)"
-						:disabled="tab.id === 'file'"
-						@change="onRibbonTabHiddenChange(tab.id, !($event.target as HTMLInputElement).checked)"
-					/>
-					<span class="text-sm text-foreground">{{ t(tab.labelKey) }}</span>
-				</label>
-			</div>
-			<button
-				type="button"
-				class="mt-2 rounded border border-border px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-accent"
-				@click="onResetRibbon"
-			>
-				{{ t('pptx.options.ribbon.reset') }}
-			</button>
+			<pptx-ui-ribbon-customizer :state="customizer" @office-ribbon-layout="onLayout" />
 		</section>
 
 		<section>

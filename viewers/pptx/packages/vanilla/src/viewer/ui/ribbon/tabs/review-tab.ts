@@ -6,6 +6,7 @@ import {
 	isDialogAvailable,
 	isReviewCommentCommand,
 	runReviewCommentCommand,
+	runReviewProofing,
 	trackActiveComment,
 } from 'ooxml-ui/pptx';
 import type { RibbonCommandRequestEvent } from 'ooxml-ui/pptx';
@@ -37,6 +38,7 @@ export function createReviewTab(
 	let commentsOpen = false;
 	// The comment Previous / Next / Delete act on; follows the user's own picks in the panel.
 	let activeCommentId: string | null = null;
+	const providers = () => (handlers.getCustomization?.() ?? EMPTY_RESOLVED_CUSTOMIZATION).proofing;
 	const refresh = () => {
 		const host = handlers.reviewComments;
 		const slides = host?.slides() ?? [];
@@ -49,6 +51,7 @@ export function createReviewTab(
 			hasActiveComment: findCommentLocation(slides, activeCommentId) !== null,
 			editable,
 			spellCheck,
+			proofing: providers(),
 			canAccessibility: true,
 			canLanguage: true,
 			canCompare: true,
@@ -67,6 +70,16 @@ export function createReviewTab(
 	});
 	section.addEventListener('command-request', (event) => {
 		const id = (event as RibbonCommandRequestEvent).detail.id;
+		const proofed = runReviewProofing(id, {
+			providers: providers(),
+			host: () => handlers.reviewComments,
+			editable,
+			translate: t,
+			origin: section,
+		});
+		if (proofed) {
+			return;
+		}
 		if (isReviewCommentCommand(id)) {
 			const navigation = id === 'review.comments.previous' || id === 'review.comments.next';
 			const host = handlers.reviewComments;

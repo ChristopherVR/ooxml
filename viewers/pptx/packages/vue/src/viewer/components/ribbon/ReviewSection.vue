@@ -5,11 +5,14 @@ import {
 	findCommentLocation,
 	isReviewCommentCommand,
 	runReviewCommentCommand,
+	runReviewProofing,
 	trackActiveComment,
 } from 'ooxml-ui/pptx';
 import type { RibbonCommandRequestEvent, ReviewCommentsHost } from 'ooxml-ui/pptx';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import { useResolvedCustomization } from '../../composables/useViewerCustomization';
 
 interface Props {
 	canEdit: boolean;
@@ -28,6 +31,7 @@ interface Props {
 const props = defineProps<Props>();
 
 const { t } = useI18n();
+const customization = useResolvedCustomization();
 const activeCommentId = ref<string | null>(null);
 let stopTracking: (() => void) | undefined;
 onMounted(() => {
@@ -43,6 +47,7 @@ const groups = computed(() => {
 	return buildReviewRibbon(t, {
 		editable: props.canEdit,
 		spellCheck: props.spellCheckEnabled,
+		proofing: customization.value.proofing,
 		canAccessibility: Boolean(props.onOpenAccessibilityCheck),
 		canLanguage: Boolean(props.onSetLanguage),
 		canCompare: Boolean(props.onCompare),
@@ -57,6 +62,16 @@ const groups = computed(() => {
 });
 function request(event: Event): void {
 	const id = (event as RibbonCommandRequestEvent).detail.id;
+	const proofed = runReviewProofing(id, {
+		providers: customization.value.proofing,
+		host: () => props.commentsHost,
+		editable: props.canEdit,
+		translate: (key) => t(key),
+		origin: event.currentTarget as Element,
+	});
+	if (proofed) {
+		return;
+	}
 	if (isReviewCommentCommand(id)) {
 		const navigation = id === 'review.comments.previous' || id === 'review.comments.next';
 		if (props.commentsHost && (navigation || props.canEdit)) {

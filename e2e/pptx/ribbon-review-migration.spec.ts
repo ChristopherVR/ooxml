@@ -27,11 +27,16 @@ test('Review commands preserve proofing state, focus and native Language workflo
 	await expect(spelling).toBeFocused();
 	await spelling.press('Space');
 	await expect(spelling).toHaveAttribute('aria-pressed', previous!);
-	await expect(
-		section
-			.locator('[data-ribbon-group="review.ink"] [data-ribbon-control="review.ink.hideInk"]')
-			.getByRole('button'),
-	).toBeDisabled();
+	const hideInk = section
+		.locator('[data-ribbon-group="review.ink"] [data-ribbon-control="review.ink.hideInk"]')
+		.getByRole('button');
+	const root = page.locator('[data-pptx-editor-chrome]').first();
+	await hideInk.click();
+	await expect(hideInk).toHaveAttribute('aria-pressed', 'true');
+	await expect(root).toHaveAttribute('data-pptx-hide-ink', '');
+	await hideInk.click();
+	await expect(hideInk).toHaveAttribute('aria-pressed', 'false');
+	await expect(root).not.toHaveAttribute('data-pptx-hide-ink', '');
 	await page.screenshot({ path: info.outputPath('review-after.png') });
 	await section
 		.locator('[data-ribbon-control="review.language.language"]')

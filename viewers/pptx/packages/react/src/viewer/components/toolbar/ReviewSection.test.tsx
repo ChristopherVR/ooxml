@@ -105,7 +105,6 @@ describe('review shared commands', () => {
 			'comments.next',
 			'protect.readOnly',
 			'protect.restrictPermission',
-			'ink.hideInk',
 		]) {
 			expect(first.button(id).disabled).toBeTruthy();
 		}

@@ -219,6 +219,10 @@ export function buildChromeCallbacks(
 					}
 				},
 				applyComments: (changes) => deps.getEditActions().comments.applyChanges(changes),
+				deck: {
+					slides: () => deps.getSlides?.() ?? [],
+					commit: (slides) => deps.getEditActions().comments.commitSlides(slides),
+				},
 			},
 			openHyperlink: () => deps.openHyperlink(),
 			toggleTemplateEditing: () => deps.toggleTemplateEditing(),

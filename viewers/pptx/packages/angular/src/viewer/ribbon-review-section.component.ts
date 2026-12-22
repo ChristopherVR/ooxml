@@ -16,12 +16,14 @@ import {
 	findCommentLocation,
 	isReviewCommentCommand,
 	runReviewCommentCommand,
+	runReviewProofing,
 	trackActiveComment,
 } from 'ooxml-ui/pptx';
 import type { ReviewCommentsHost, RibbonCommandRequestEvent } from 'ooxml-ui/pptx';
 
 import { EditorStateService } from './editor-state.service';
 import { ReviewCommentsNavigationService } from './review-comments-navigation.service';
+import { injectResolvedCustomization } from './viewer-customization.service';
 import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 
 @Component({
@@ -36,6 +38,7 @@ export class RibbonReviewSectionComponent {
 	private readonly translator = inject(TranslateService);
 	private readonly editor = inject(EditorStateService, { optional: true });
 	private readonly nav = inject(ReviewCommentsNavigationService, { optional: true });
+	private readonly customization = injectResolvedCustomization();
 	private readonly panel = inject(ViewerInspectorPanelService, { optional: true });
 	/** The comment Previous / Next / Delete act on; follows the user's own picks in the panel. */
 	private readonly activeCommentId = signal<string | null>(null);
@@ -59,6 +62,10 @@ export class RibbonReviewSectionComponent {
 							return change ? { ...slide, comments: change.comments } : slide;
 						});
 						editor.applyReplacement(next);
+					},
+					deck: {
+						slides: () => this.editor?.slides() ?? [],
+						commit: (slides) => this.editor?.applyReplacement([...slides]),
 					},
 				}
 			: null;
@@ -95,6 +102,7 @@ export class RibbonReviewSectionComponent {
 		buildReviewRibbon((key) => this.translator.instant(key) as string, {
 			editable: this.canEdit,
 			spellCheck: this.spellCheckEnabled,
+			proofing: this.customization().proofing,
 			canAccessibility: true,
 			canLanguage: true,
 			canCompare: true,
@@ -120,6 +128,16 @@ export class RibbonReviewSectionComponent {
 	}
 	protected request(event: Event): void {
 		const id = (event as RibbonCommandRequestEvent).detail.id;
+		const proofed = runReviewProofing(id, {
+			providers: this.customization().proofing,
+			host: () => this.commentsHost,
+			editable: this.canEdit,
+			translate: (key) => this.translator.instant(key) as string,
+			origin: event.currentTarget as Element,
+		});
+		if (proofed) {
+			return;
+		}
 		if (isReviewCommentCommand(id)) {
 			const navigation = id === 'review.comments.previous' || id === 'review.comments.next';
 			if (this.commentsHost && (navigation || this.canEdit)) {

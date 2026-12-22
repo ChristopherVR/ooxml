@@ -90,6 +90,8 @@ export const translations: Record<string, string> = {
 	'pptx.review.noCommentsHint': 'Esta presentación no tiene comentarios',
 	'pptx.review.noSelectedCommentHint':
 		'Use Anterior o Siguiente para seleccionar primero un comentario',
+	'pptx.review.noProofingService':
+		'La aplicación anfitriona no ha configurado este servicio de corrección.',
 	'pptx.review.markAllReadHint':
 		'Los comentarios de este visor no guardan estado de lectura, así que no hay nada que marcar',
 };

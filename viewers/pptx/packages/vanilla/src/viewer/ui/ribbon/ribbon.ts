@@ -486,9 +486,9 @@ export function createRibbon(
 	let lastEditable = false;
 	let optionHiddenTabs = new Set<string>();
 
-	const setHiddenOptionTabs = (tabIds: readonly string[]): void => {
+	const setHiddenOptionTabs = (tabIds: readonly string[], tabLayout?: string): void => {
 		optionHiddenTabs = new Set(tabIds.filter((id) => id !== 'file'));
-		tabBar.setHiddenTabs(optionHiddenTabs);
+		tabBar.setHiddenTabs(optionHiddenTabs, tabLayout);
 		if (optionHiddenTabs.has(activeTab)) {
 			const fallback = optionHiddenTabs.has('home')
 				? visibleTabs.find((tab) => !optionHiddenTabs.has(tab.id))?.id

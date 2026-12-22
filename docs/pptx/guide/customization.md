@@ -190,7 +190,8 @@ immediately; nothing needs to be remounted.
 The older `hiddenActions` prop keeps working. It is unioned with
 `ribbon.hiddenTabs` and `ribbon.hiddenButtons`, so you can migrate at your own
 pace. The user's own File > Options > Customize Ribbon choices are unioned on
-top: a tab is shown only if neither the host nor the user hid it.
+top: a tab is shown only if neither the host nor the user hid it. The order and
+names the user gave the tabs apply to the tabs that remain; File stays first.
 
 ### Ribbon groups and controls
 
@@ -660,6 +661,26 @@ const customization: ViewerCustomization = {
 `label` is your own text and is not translated. Page ids must be unique among
 your pages; a repeated id is ignored. `addBackstagePage(page)` and
 `removeBackstagePage(id)` change them at runtime.
+
+## Proofing services
+
+`proofing` connects Review to spelling, thesaurus and translation services you run or choose. None
+is included and none is called by default: without `spelling`, Spelling switches the browser's own
+checker, and Thesaurus and Translate stay disabled.
+
+```ts
+const customization = {
+	proofing: {
+		language: 'en-US',
+		spelling: { check, addWord, userWords, removeWord },
+		thesaurus: { lookup },
+		translation: { languages: [{ code: 'fr', name: 'French' }], translate },
+	},
+};
+```
+
+Spelling walks the text and notes of the whole deck from the current slide. Thesaurus and Translate
+use the text selected in a shape. Each service gets text only after the user starts its command.
 
 ## Capabilities
 

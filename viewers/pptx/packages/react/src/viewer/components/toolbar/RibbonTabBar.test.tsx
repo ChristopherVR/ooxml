@@ -17,7 +17,11 @@ afterEach(() => {
 	for (const container of containers.splice(0)) container.remove();
 });
 
-function mount(props: Partial<RibbonTabBarProps> = {}, hiddenTabIds: string[] = []) {
+function mount(
+	props: Partial<RibbonTabBarProps> = {},
+	hiddenTabIds: string[] = [],
+	tabLayout = '',
+) {
 	globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 	const container = document.createElement('div');
 	document.body.append(container);
@@ -33,7 +37,7 @@ function mount(props: Partial<RibbonTabBarProps> = {}, hiddenTabIds: string[] = 
 	};
 	const options = {
 		...DEFAULT_VIEWER_OPTIONS,
-		ribbon: { ...DEFAULT_VIEWER_OPTIONS.ribbon, hiddenTabIds },
+		ribbon: { ...DEFAULT_VIEWER_OPTIONS.ribbon, hiddenTabIds, tabLayout },
 	} as typeof DEFAULT_VIEWER_OPTIONS;
 	const render = (next: Partial<RibbonTabBarProps> = {}) =>
 		act(() =>
@@ -52,6 +56,12 @@ function mount(props: Partial<RibbonTabBarProps> = {}, hiddenTabIds: string[] = 
 const labels = (root: ParentNode) => ribbonTabButtons(root).map((tab) => tab.textContent);
 
 describe('RibbonTabBar', () => {
+	it('shows the order and names Customize Ribbon keeps', () => {
+		const layout = JSON.stringify({ tabs: ['view', 'home'], names: { home: 'Start' } });
+		expect(labels(mount({}, [], layout).container).slice(0, 2)).toEqual(['File', 'View']);
+		expect(labels(mount({}, [], layout).container)).toContain('Start');
+	});
+
 	it('draws every fixed tab on the shared tab row, the actions in its slot', () => {
 		const { container, unmount } = mount();
 		const host = container.querySelector('pptx-ui-ribbon-tabs')!;
