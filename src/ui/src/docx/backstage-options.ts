@@ -7,10 +7,11 @@ import {
 	userInterfaceSection,
 } from '../controls-chrome';
 import type { OfficeOptionCategory, OfficeOptionValues, OptionsContext } from '../controls';
-import { proofingCategory } from '../dialog/options-proofing';
+import { customDictionaryAction, proofingCategory } from '../dialog/options-proofing';
 import {
 	WORD_PROOFING_DEFAULTS,
 	isWordProofingKey,
+	type DocumentProofingOptions,
 	type WordProofingOptions,
 } from './proofing-options';
 import { DEFAULT_RECOVERY_OPTIONS, recoveryCategory } from '../files/recovery-options';
@@ -37,7 +38,7 @@ import {
 	writeRecipientDelimiter,
 } from './mailings/recipient-preferences';
 
-export interface BackstageOptions extends Partial<WordProofingOptions> {
+export interface BackstageOptions extends Partial<WordProofingOptions>, DocumentProofingOptions {
 	locale: string;
 	theme: string;
 	author: string;
@@ -64,6 +65,8 @@ const LANGUAGES: ReadonlyArray<readonly [string, string]> = [
 ];
 const BOOLEAN_KEYS: readonly BackstageOptionKey[] = [
 	...Object.keys(WORD_PROOFING_DEFAULTS).filter(isWordProofingKey),
+	'hideSpellingErrors',
+	'hideGrammaticalErrors',
 	'showRuler',
 	'showMarks',
 	'showBookmarks',
@@ -88,6 +91,17 @@ export interface WordOptions {
 	show(category?: string): void;
 	/** Rebuilds the text after the display language changed. */
 	relocalize(): void;
+}
+
+/** Adds the settings the document itself keeps to Options > Proofing. */
+function withDocumentProofing(
+	category: OfficeOptionCategory,
+	controls: OfficeOptionCategory['sections'][number]['controls'],
+	t: (text: string) => string,
+): OfficeOptionCategory {
+	if (!controls.length) return category;
+	const section = { id: 'document-proofing', title: t('Exceptions for this document'), controls };
+	return { ...category, sections: [...category.sections, section] };
 }
 
 /** Word's File > Options: the categories of Word Options over the editor's real settings. */
@@ -153,10 +167,23 @@ function wordCategories(
 				? {}
 				: { disabled: t('Not available yet. The editing behaviour is fixed.') }),
 		},
-		proofingCategory(context, WORD_PROOFING_DEFAULTS, {
-			key: 'spellCheck',
-			info: "Uses your browser's spell checker while you edit.",
-		}),
+		withDocumentProofing(
+			proofingCategory(
+				context,
+				WORD_PROOFING_DEFAULTS,
+				{ key: 'spellCheck', info: "Uses your browser's spell checker while you edit." },
+				customDictionaryAction(
+					current.locale,
+					handlers.customization().proofing.spelling,
+					handlers.customDictionary,
+				),
+			),
+			[
+				...toggle('hideSpellingErrors', 'Hide spelling errors in this document only'),
+				...toggle('hideGrammaticalErrors', 'Hide grammar errors in this document only'),
+			],
+			t,
+		),
 		recoveryCategory(t),
 		{
 			id: 'data',
@@ -320,7 +347,7 @@ export function createWordOptions(
 			// The Customize Ribbon pane loads when the dialog opens; it is not part of the editor's start.
 			ribbon.replaceChildren();
 			void import('./backstage-customize').then(({ renderCustomizeRibbon }) =>
-				renderCustomizeRibbon(ribbon, handlers, t),
+				renderCustomizeRibbon(ribbon, handlers, handlers.options().locale),
 			);
 			element.category = category;
 			element.show();

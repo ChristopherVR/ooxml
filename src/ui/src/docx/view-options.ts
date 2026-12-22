@@ -38,12 +38,13 @@ export function applyViewOptions(core: EditorCore): void {
 	printLayout?.element.classList.toggle(HEADER_FOOTER_CUES, customization.headerFooterCues);
 	if (!toolbar) return;
 	setFontFamilyItems(toolbar, customization.fontFamilies);
+	// First: the user's layout does not move the groups of a tab the host removed.
+	applyHostRibbonTabs(toolbar, customization.hiddenTabs);
 	applyRibbonVisibility(
 		toolbar,
 		showToolbar,
 		mergeHiddenActions(hiddenActions, customization.hiddenActions),
 	);
-	applyHostRibbonTabs(toolbar, customization.hiddenTabs);
 	findLocalizedControl(toolbar, 'Page thumbnails')?.setAttribute(
 		'aria-pressed',
 		String(showThumbnails),

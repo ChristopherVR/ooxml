@@ -36,6 +36,20 @@ test.describe('File tab', () => {
 		await page.keyboard.type('Hello file tab');
 	});
 
+	test('Share describes the session and Close asks before it leaves a blank document', async ({
+		page,
+	}) => {
+		const editor = await openFile(page);
+		await navigate(editor, 'Share');
+		const share = editor.locator('[data-backstage-page="share"]');
+		await expect(share.getByRole('status')).toHaveText('Not sharing.');
+		await expect(share.locator('[data-share="open"]')).toBeVisible();
+		await navigate(editor, 'Close');
+		await page.getByRole('button', { name: 'Discard', exact: true }).click();
+		await expect(editor.locator('[data-backstage-page="home"]')).toBeVisible();
+		await expect(editor.locator('.ProseMirror').first()).not.toContainText('Hello file tab');
+	});
+
 	test('Info reports the document and its properties', async ({ page }) => {
 		const editor = await openFile(page);
 		await navigate(editor, 'Info');

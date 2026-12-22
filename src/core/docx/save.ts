@@ -378,6 +378,9 @@ export async function saveDocx(
 		await applySettingsFlag(zip, 'displayBackgroundShape', Boolean(model.pageColor));
 	if (Boolean(model.autoHyphenation) !== Boolean(binding?.base.autoHyphenation))
 		await applySettingsFlag(zip, 'autoHyphenation', Boolean(model.autoHyphenation));
+	for (const name of ['hideSpellingErrors', 'hideGrammaticalErrors'] as const)
+		if (Boolean(model[name]) !== Boolean(binding?.base[name]))
+			await applySettingsFlag(zip, name, Boolean(model[name]));
 	if (model.trackChanges !== binding?.base.trackChanges)
 		await applyTrackChangesSetting(zip, model.trackChanges === true);
 	if (!deepEqual(model.protection, binding?.base.protection))

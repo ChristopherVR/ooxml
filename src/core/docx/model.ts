@@ -254,6 +254,10 @@ export interface DocumentModel {
 	styleLockQFSet?: boolean;
 	/** `w:autoHyphenation` in settings.xml: Word hyphenates words at line ends. */
 	autoHyphenation?: boolean;
+	/** `w:hideSpellingErrors`: spelling errors are not marked in this document. */
+	hideSpellingErrors?: boolean;
+	/** `w:hideGrammaticalErrors`: grammar errors are not marked in this document. */
+	hideGrammaticalErrors?: boolean;
 	/** Document variables (`w:docVars` in settings.xml) by name, as DOCVARIABLE shows them; read-only. */
 	documentVariables?: Readonly<Record<string, string>>;
 	/** Document default interval for tab stops. */

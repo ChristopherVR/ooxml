@@ -16,6 +16,7 @@ import { closeRibbonPopover } from './ribbon-popover';
 import { setHeadingLevel } from './heading-commands';
 import { readAloudAvailable } from './read-aloud';
 import { showWordCount } from './word-count-panel';
+import { inkHidden, setInkHidden } from './ink-visibility';
 import { syncSpellingButton } from './spelling';
 import { applyParagraphFormat, readParagraphFormat } from './paragraph-format';
 import { selectAll } from 'prosemirror-commands';
@@ -291,8 +292,15 @@ export function routeRibbonAction(
 		);
 		if (anchor && target) showWordCount(anchor, target, core.locale);
 	} else if (action.type === 'spelling' && target) {
-		target.dom.spellcheck = !target.dom.spellcheck;
-		syncSpellingButton(shell.toolbar, target);
+		if (core.viewOptions.customization.proofing.spelling) core.runProofing('spelling');
+		else {
+			target.dom.spellcheck = !target.dom.spellcheck;
+			syncSpellingButton(shell.toolbar, target);
+		}
+	} else if (action.type === 'hideInk') {
+		setInkHidden(core, !inkHidden(core));
+	} else if (action.type === 'proofing') {
+		core.runProofing(action.command);
 	} else if (action.type === 'navigation') {
 		shell.headings?.setOpen(!shell.headings.isOpen);
 		core.refreshControls();

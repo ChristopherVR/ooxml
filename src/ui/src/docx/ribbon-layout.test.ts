@@ -6,12 +6,16 @@ import {
 	commandUnits,
 	EMPTY_RIBBON_LAYOUT,
 	groupsOf,
-	moveKey,
+	groupKey,
+	ribbonCatalog,
 	normalizeRibbonLayout,
 	readRibbonLayout,
 	RIBBON_LAYOUT_KEY,
 	writeRibbonLayout,
 } from './ribbon-layout';
+import { moveKey } from '../ribbon/customize/edit';
+import type { RibbonLayout } from '../ribbon/customize/layout';
+import { setRibbonLocale } from './ribbon';
 import { panelOf } from './ribbon-tab-api';
 import { applyRibbonVisibility } from './ribbon-visibility';
 
@@ -35,7 +39,7 @@ describe('Customize Ribbon layout', () => {
 		expect(commands).toContain('bold');
 		const [first, second] = commands;
 		applyRibbonOrder(ribbon, {
-			hidden: [],
+			...EMPTY_RIBBON_LAYOUT,
 			groups: { home: ['home:Font', 'home:Clipboard'] },
 			commands: { 'home:Font': moveKey(commands, second!, -1) },
 		});
@@ -68,9 +72,9 @@ describe('Customize Ribbon layout', () => {
 		const ribbon = createRibbon();
 		document.body.append(ribbon);
 		writeRibbonLayout({
+			...EMPTY_RIBBON_LAYOUT,
 			hidden: ['bold'],
 			groups: { home: ['home:Font', 'home:Clipboard'] },
-			commands: {},
 		});
 		applyRibbonVisibility(ribbon, true, []);
 		expect(ribbon.querySelector('[aria-label="Bold"]')!.hasAttribute('data-dve-hidden')).toBe(true);
@@ -82,14 +86,65 @@ describe('Customize Ribbon layout', () => {
 		expect(normalizeRibbonLayout('x')).toEqual(EMPTY_RIBBON_LAYOUT);
 		expect(
 			normalizeRibbonLayout({ hidden: ['bold', 3, 'bold'], groups: { home: 'x' }, commands: [] }),
-		).toEqual({ hidden: ['bold'], groups: { home: [] }, commands: {} });
+		).toEqual({ ...EMPTY_RIBBON_LAYOUT, hidden: ['bold'], groups: { home: [] } });
 		localStorage.setItem(RIBBON_LAYOUT_KEY, '{oops');
 		expect(readRibbonLayout()).toEqual(EMPTY_RIBBON_LAYOUT);
 	});
 
-	it('moves a key one place and stops at either end', () => {
-		expect(moveKey(['a', 'b', 'c'], 'b', -1)).toEqual(['b', 'a', 'c']);
-		expect(moveKey(['a', 'b', 'c'], 'c', 1)).toEqual(['a', 'b', 'c']);
-		expect(moveKey(['a', 'b'], 'z', 1)).toEqual(['a', 'b']);
+	const custom: RibbonLayout = {
+		...EMPTY_RIBBON_LAYOUT,
+		tabs: ['custom-tab-1', 'home'],
+		names: { 'custom-tab-1': 'Mine', 'custom-group-1': 'Tools', 'home:Font': 'Letters' },
+		groups: { 'custom-tab-1': ['custom-group-1', 'home:Font'] },
+		commands: { 'custom-group-1': ['bold', 'no-such-command'] },
+	};
+	const ribbonWith = (layout: RibbonLayout) => {
+		const ribbon = createRibbon();
+		document.body.append(ribbon);
+		applyRibbonOrder(ribbon, layout);
+		return ribbon;
+	};
+
+	it('puts a group of another tab and a group of its own on a tab the user made', () => {
+		const ribbon = ribbonWith(custom);
+		const tab = panelOf(ribbon, 'custom-tab-1')!;
+		expect(tab.dataset.label).toBe('Mine');
+		expect(groupsOf(tab).map(groupKey)).toEqual(['custom-group-1', 'home:Font']);
+		expect(groupNames(ribbon)).not.toContain('Font');
+		expect(groupsOf(tab)[1]!.dataset.caption).toBe('Letters');
+		applyRibbonOrder(ribbon, EMPTY_RIBBON_LAYOUT);
+		expect(panelOf(ribbon, 'custom-tab-1')).toBeFalsy();
+		expect(ribbon.querySelector('[data-custom-group]')).toBeNull();
+		expect(groupNames(ribbon).slice(0, 2)).toEqual(['Clipboard', 'Font']);
+		expect(groupsOf(home(ribbon))[1]!.dataset.caption).not.toBe('Letters');
+	});
+
+	it('presses the one real button from the button of a custom group and mirrors its state', async () => {
+		const ribbon = ribbonWith(custom);
+		const bold = ribbon.querySelector<HTMLButtonElement>('[aria-label="Bold"]')!;
+		const copies = ribbon.querySelectorAll<HTMLButtonElement>('.ribbon-custom-command');
+		expect(copies).toHaveLength(1);
+		expect(copies[0]!.textContent).toBe('Bold');
+		let pressed = 0;
+		bold.addEventListener('click', () => pressed++);
+		copies[0]!.click();
+		expect(pressed).toBe(1);
+		bold.setAttribute('aria-pressed', 'true');
+		await Promise.resolve();
+		expect(copies[0]!.getAttribute('aria-pressed')).toBe('true');
+		// The same layout again leaves the button, and the focus on it, alone.
+		applyRibbonOrder(ribbon, custom);
+		expect(ribbon.querySelector('.ribbon-custom-command')).toBe(copies[0]);
+	});
+
+	it("keeps the user's names when the language changes and lists Word's own", () => {
+		writeRibbonLayout({ ...EMPTY_RIBBON_LAYOUT, names: { home: 'Start' } });
+		const ribbon = createRibbon();
+		document.body.append(ribbon);
+		applyRibbonVisibility(ribbon, true, []);
+		setRibbonLocale(ribbon, 'de');
+		expect(home(ribbon).dataset.label).toBe('Start');
+		const tab = ribbonCatalog(ribbon, new Set()).find(({ key }) => key === 'home')!;
+		expect(tab.label).not.toBe('Start');
 	});
 });

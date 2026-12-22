@@ -120,6 +120,8 @@ export const deApp: AppStrings = {
 	'No matching commands': 'Keine passenden Befehle',
 	'Discard unsaved changes and open another document?':
 		'Nicht gespeicherte Änderungen verwerfen und ein anderes Dokument öffnen?',
+	'Discard unsaved changes and close this document?':
+		'Nicht gespeicherte Änderungen verwerfen und dieses Dokument schließen?',
 	'Discard unsaved changes and start a new document?':
 		'Nicht gespeicherte Änderungen verwerfen und ein neues Dokument beginnen?',
 	'Character style': 'Zeichenformatvorlage',
@@ -272,9 +274,6 @@ export const deApp: AppStrings = {
 	'Blue, Accent 5': 'Blau, Akzent 5',
 	'Green, Accent 6': 'Grün, Akzent 6',
 	'Customize Ribbon': 'Menüband anpassen',
-	'Reset all customizations': 'Alle Anpassungen zurücksetzen',
-	'Choose which commands the ribbon shows.':
-		'Wählen Sie die Befehle aus, die im Menüband angezeigt werden.',
 	'Zoom to': 'Zoomen auf',
 	Percent: 'Prozent',
 	'Percent:': 'Prozent:',

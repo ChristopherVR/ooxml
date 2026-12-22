@@ -32,12 +32,16 @@ export function buildOtherPanels(panels: Map<string, HTMLElement>): void {
 	languageControls.setAttribute('role', 'group');
 	languageControls.setAttribute('aria-label', 'Language');
 	languageControls.dataset.label = 'Language';
+	languageControls.prepend(
+		tool('Translate', 'translate', { type: 'proofing', command: 'translate' }, { large: true }),
+	);
 	panels
 		.get('Review')!
 		.append(
 			group(
 				'Proofing',
 				tool('Spelling', 'spelling', { type: 'spelling' }, { large: true }),
+				tool('Thesaurus', 'thesaurus', { type: 'proofing', command: 'thesaurus' }, { large: true }),
 				tool('Word count', 'wordCount', { type: 'wordCount' }, { large: true }),
 				tool('Read aloud', 'readAloud', { type: 'readAloud' }, { large: true }),
 			),

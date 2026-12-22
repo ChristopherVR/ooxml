@@ -69,7 +69,7 @@ export function preloadEditor(kind) {
 	return loaders[kind]?.();
 }
 /** File commands the suite handles itself, for every editor (Visio raises only these). */
-export const SUITE_FILE_COMMANDS = new Set(['save', 'new', 'open', 'share']);
+export const SUITE_FILE_COMMANDS = new Set(['save', 'new', 'open', 'share', 'close']);
 /** Commands that carry a generated or embedded file (`fileName`, `bytes`) to open as a new session. */
 export const OPEN_BYTES_COMMANDS = new Set(['openMergedDocument', 'openEmbeddedDocument']);
 

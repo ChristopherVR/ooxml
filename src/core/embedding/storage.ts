@@ -33,7 +33,7 @@ export type FileCommand =
 	| 'close';
 
 /** The File commands `<docx-editor>` announces. */
-export type WordFileCommand = Exclude<FileCommand, 'exportCsv' | 'close'>;
+export type WordFileCommand = Exclude<FileCommand, 'exportCsv'>;
 /** The File commands `<xlsx-editor>` announces. */
 export type ExcelFileCommand = Exclude<FileCommand, 'exportText' | 'exportPdf'>;
 /** The File commands `<visio-viewer>` announces. */

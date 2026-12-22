@@ -1,3 +1,4 @@
+import type { ShareDialogHost } from '../dialog/share-controller';
 import type { FileRecovery } from '../files/file-recovery';
 import { PROPERTY_FIELDS, type DocumentModel } from 'ooxml-core/docx';
 import { icon } from './chrome-icons';
@@ -18,6 +19,8 @@ export interface BackstageHandlers {
 	recovery?: FileRecovery;
 	fileCommand(command: FileCommand, fileName?: string): void;
 	close(): void;
+	/** The collaboration session File > Share describes and stops. */
+	sharing(): Pick<ShareDialogHost, 'state' | 'stop'>;
 	summary(): {
 		fileName: string;
 		extension?: 'docx' | 'docm' | 'dotx' | 'dotm';
@@ -29,6 +32,8 @@ export interface BackstageHandlers {
 	};
 	options(): BackstageOptions;
 	manageAddIns?(): void;
+	/** Opens the user's dictionary at the host's spelling service. */
+	customDictionary?(): void;
 	macrosDisabled?(): boolean;
 	setOption(key: BackstageOptionKey, value: string): void;
 	quickAccess?: QuickAccessPreferences;
@@ -60,18 +65,18 @@ export interface PageContext {
 	content: HTMLElement;
 }
 
-const heading = (text: string, level: 'h2' | 'h3' = 'h2') => {
+export const heading = (text: string, level: 'h2' | 'h3' = 'h2') => {
 	const element = document.createElement(level);
 	element.textContent = text;
 	return element;
 };
-const paragraph = (text: string, className = '') => {
+export const paragraph = (text: string, className = '') => {
 	const element = document.createElement('p');
 	element.textContent = text;
 	if (className) element.className = className;
 	return element;
 };
-const primary = (label: string, onClick: () => void) => {
+export const primary = (label: string, onClick: () => void) => {
 	const button = document.createElement('button');
 	button.type = 'button';
 	button.className = 'dve-backstage-primary';

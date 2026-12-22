@@ -181,6 +181,8 @@ export function setRibbonLocale(root: HTMLElement, value: string): void {
 	root.setAttribute('collapse-label', translate(locale, 'Collapse the ribbon'));
 	syncSelectTitles(root);
 	syncButtonTitles(root);
+	// The translation wrote over the names the user gave.
+	reapplyRibbonVisibility(root);
 	refitRibbon(root);
 }
 

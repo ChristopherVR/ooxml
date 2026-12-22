@@ -1,3 +1,4 @@
+import { spellingAttributes } from './spelling';
 import { isUpdateRefusal } from 'ooxml-core/collab/light';
 import { EditorState, NodeSelection, Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -113,7 +114,7 @@ export function renderDocument(core: EditorCore): void {
 	ensureShadowSelection();
 	core.view = new EditorView(paper, {
 		state,
-		attributes: { spellcheck: String(core.viewOptions.proofing.spellCheck) },
+		attributes: spellingAttributes(core.viewOptions.proofing),
 		editable: () => core.canEditBody(),
 		handleScrollToSelection: () => core.pages.viewMode === 'print',
 		dispatchTransaction(transaction) {

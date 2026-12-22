@@ -29,6 +29,9 @@ import type { EditorView } from 'prosemirror-view';
 import type { ClockFieldDefaults, DocumentModel, DocxLoadLimits } from 'ooxml-core/docx';
 import { inspectorActions } from './document-inspector-apply';
 import { createDocument } from 'ooxml-core/docx';
+import type { WordProofingCommand } from './proofing';
+import { syncInkButton } from './ink-visibility';
+import { syncProofingButtons } from './spelling';
 import type { loadDocument } from 'ooxml-core/docx/load';
 import { refreshEditorControls } from './editor-controls';
 import { assignMissingParagraphIds, docToModel } from './model-adapter';
@@ -625,6 +628,17 @@ export class EditorCore {
 		return !this.collab.active && this.host.canEditOutsideBody();
 	}
 
+	/** Opens a proofing dialog over the host's services; the text goes nowhere else. */
+	runProofing(command: WordProofingCommand): void {
+		const generation = this.loadGeneration;
+		void import('./proofing')
+			.then(({ runProofing }) => {
+				if (generation === this.loadGeneration && this.element.isConnected)
+					runProofing(this, command);
+			})
+			.catch((error: unknown) => this.host.reportError(error));
+	}
+
 	/** The ribbon acts on an open header/footer/note editor, otherwise on the main text. */
 	targetView(): EditorView | undefined {
 		return this.parts.activeView() ?? this.view;
@@ -838,6 +852,8 @@ export class EditorCore {
 			this.pages.viewMode === 'print',
 			{ policy: this.viewOptions.customization.revisions, author: this.reviewAuthor },
 		);
+		if (toolbar) syncProofingButtons(toolbar, this.viewOptions.customization.proofing, this.locale);
+		syncInkButton(this);
 		if (toolbar) syncDesignControls(this, toolbar);
 		if (
 			toolbar &&

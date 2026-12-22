@@ -114,6 +114,8 @@ export const frApp: AppStrings = {
 	'No matching commands': 'Aucune commande correspondante',
 	'Discard unsaved changes and open another document?':
 		'Abandonner les modifications non enregistrées et ouvrir un autre document ?',
+	'Discard unsaved changes and close this document?':
+		'Abandonner les modifications non enregistrées et fermer ce document ?',
 	'Discard unsaved changes and start a new document?':
 		'Abandonner les modifications non enregistrées et créer un document ?',
 	'Character style': 'Style de caractère',
@@ -264,8 +266,6 @@ export const frApp: AppStrings = {
 	'Blue, Accent 5': 'Bleu, Accentuation 5',
 	'Green, Accent 6': 'Vert, Accentuation 6',
 	'Customize Ribbon': 'Personnaliser le ruban',
-	'Reset all customizations': 'Réinitialiser toutes les personnalisations',
-	'Choose which commands the ribbon shows.': 'Choisissez les commandes affichées dans le ruban.',
 	'Zoom to': 'Zoom sur',
 	Percent: 'Pourcentage',
 	'Percent:': 'Pourcentage :',

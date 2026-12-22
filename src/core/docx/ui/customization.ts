@@ -77,14 +77,15 @@ export type WordFileCommandId =
 	| 'exportText'
 	| 'exportPdf'
 	| 'print'
-	| 'share';
+	| 'share'
+	| 'close';
 
 /** The File commands each disabled capability removes (and refuses to run). */
 export const WORD_CAPABILITY_FILE_COMMANDS: CapabilityActionMap<
 	WordCapabilityId,
 	WordFileCommandId
 > = {
-	open: ['new', 'open'],
+	open: ['new', 'open', 'close'],
 	save: ['save'],
 	export: ['saveAs', 'export', 'exportText', 'exportPdf'],
 	print: ['print'],
@@ -99,6 +100,8 @@ export type WordBackstagePageId =
 	| 'saveAs'
 	| 'print'
 	| 'export'
+	| 'share'
+	| 'close'
 	| 'options';
 
 /** The File tab entries each disabled capability removes. */
@@ -106,10 +109,11 @@ export const WORD_CAPABILITY_BACKSTAGE_PAGES: CapabilityActionMap<
 	WordCapabilityId,
 	WordBackstagePageId
 > = {
-	open: ['new', 'open'],
+	open: ['new', 'open', 'close'],
 	save: ['save'],
 	export: ['saveAs', 'export'],
 	print: ['print'],
+	share: ['share'],
 	settings: ['options'],
 };
 

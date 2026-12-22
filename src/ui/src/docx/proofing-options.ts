@@ -12,6 +12,17 @@ export const WORD_PROOFING_DEFAULTS: Readonly<WordProofingOptions> = {
 	commonTypos: true,
 };
 
+/** Options > Proofing > Exceptions for this document: kept in the file, not in the editor. */
+export interface DocumentProofingOptions {
+	/** `w:hideSpellingErrors`. */
+	hideSpellingErrors?: boolean;
+	/** `w:hideGrammaticalErrors`; nothing here checks grammar, so it only reaches the saved file. */
+	hideGrammaticalErrors?: boolean;
+}
+
+export const isDocumentProofingKey = (key: string): key is keyof DocumentProofingOptions =>
+	key === 'hideSpellingErrors' || key === 'hideGrammaticalErrors';
+
 export function isWordProofingKey(key: string): key is keyof WordProofingOptions {
 	return Object.hasOwn(WORD_PROOFING_DEFAULTS, key);
 }

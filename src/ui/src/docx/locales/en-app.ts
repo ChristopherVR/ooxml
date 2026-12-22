@@ -109,6 +109,8 @@ export const enApp = {
 	'No matching commands': 'No matching commands',
 	'Discard unsaved changes and open another document?':
 		'Discard unsaved changes and open another document?',
+	'Discard unsaved changes and close this document?':
+		'Discard unsaved changes and close this document?',
 	'Discard unsaved changes and start a new document?':
 		'Discard unsaved changes and start a new document?',
 	'Character style': 'Character style',
@@ -259,8 +261,6 @@ export const enApp = {
 	'Blue, Accent 5': 'Blue, Accent 5',
 	'Green, Accent 6': 'Green, Accent 6',
 	'Customize Ribbon': 'Customize Ribbon',
-	'Reset all customizations': 'Reset all customizations',
-	'Choose which commands the ribbon shows.': 'Choose which commands the ribbon shows.',
 	'Zoom to': 'Zoom to',
 	Percent: 'Percent',
 	'Percent:': 'Percent:',

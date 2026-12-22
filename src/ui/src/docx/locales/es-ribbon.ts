@@ -226,6 +226,15 @@ export const esRibbon: RibbonStrings = {
 	'One page': 'Una página',
 	'Word count': 'Contar palabras',
 	Spelling: 'Ortografía',
+	Thesaurus: 'Sinónimos',
+	Translate: 'Traducir',
+	'Exceptions for this document': 'Excepciones para este documento',
+	'Hide spelling errors in this document only':
+		'Ocultar errores de ortografía solo en este documento',
+	'Hide grammar errors in this document only':
+		'Ocultar errores de gramática solo en este documento',
+	'Your host did not configure this proofing service.':
+		'La aplicación anfitriona no ha configurado este servicio de corrección.',
 	'More Symbols…': 'Más símbolos…',
 	Symbol: 'Símbolo',
 	'Line numbers': 'Números de línea',
@@ -582,6 +591,8 @@ export const esRibbon: RibbonStrings = {
 	Help: 'Ayuda',
 	'Not available in this editor': 'No disponible en este editor',
 	Protect: 'Proteger',
+	Ink: 'Entrada de lápiz',
+	'Hide Ink': 'Ocultar entrada de lápiz',
 	'Restrict editing': 'Restringir edición',
 	'Formatting restrictions': 'Restricciones de formato',
 	'Limit formatting to a selection of styles': 'Limitar el formato a una selección de estilos',

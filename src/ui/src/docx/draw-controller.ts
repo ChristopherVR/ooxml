@@ -102,6 +102,8 @@ export class DocxDrawController {
 			return;
 		}
 		injectDrawStyles(scroller);
+		// A drawing tool shows the ink again: new strokes would otherwise vanish as they end.
+		if (tool) scroller.removeAttribute('data-hide-ink');
 		scroller.classList.add('dve-inking');
 		if (this.#canvas.parentElement !== scroller) scroller.append(this.#canvas);
 		Object.assign(this.#canvas.style, {

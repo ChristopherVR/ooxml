@@ -219,6 +219,15 @@ export const frRibbon: RibbonStrings = {
 	'One page': 'Une page',
 	'Word count': 'Nombre de mots',
 	Spelling: 'Orthographe',
+	Thesaurus: 'Dictionnaire des synonymes',
+	Translate: 'Traduire',
+	'Exceptions for this document': 'Exceptions pour ce document',
+	'Hide spelling errors in this document only':
+		'Masquer les fautes d’orthographe dans ce document uniquement',
+	'Hide grammar errors in this document only':
+		'Masquer les fautes de grammaire dans ce document uniquement',
+	'Your host did not configure this proofing service.':
+		'L’application hôte n’a pas configuré ce service de vérification.',
 	'More Symbols…': 'Autres symboles…',
 	Symbol: 'Symbole',
 	'Line numbers': 'Numéros de ligne',
@@ -575,6 +584,8 @@ export const frRibbon: RibbonStrings = {
 	Help: 'Aide',
 	'Not available in this editor': 'Indisponible dans cet éditeur',
 	Protect: 'Protéger',
+	Ink: 'Encre',
+	'Hide Ink': 'Masquer l’encre',
 	'Restrict editing': 'Restreindre la modification',
 	'Formatting restrictions': 'Restrictions de mise en forme',
 	'Limit formatting to a selection of styles': 'Limiter la mise en forme à une sélection de styles',

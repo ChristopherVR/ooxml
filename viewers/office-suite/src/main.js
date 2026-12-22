@@ -47,6 +47,8 @@ const sessions = new SuiteSessions(store, $('editors'), renderTabs, async (comma
 			await saveDocument(id);
 		} else if (command === 'open') chooseOpen();
 		else if (command === 'share') await share(id);
+		// The tab closes as from its own button: the edits are saved in the profile first.
+		else if (command === 'close') await fileActions.closeTabs([id]);
 		else if (command === 'openMergedDocument' || command === 'openEmbeddedDocument') {
 			const doc =
 				command === 'openEmbeddedDocument' && /^visio\/embeddings\/[^/]+$/u.test(detail.path)

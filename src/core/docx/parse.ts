@@ -369,6 +369,8 @@ export async function readPackage(
 	if (parts.styleLockTheme) model.styleLockTheme = true;
 	if (parts.styleLockQFSet) model.styleLockQFSet = true;
 	if (parts.autoHyphenation) model.autoHyphenation = true;
+	if (parts.hideSpellingErrors) model.hideSpellingErrors = true;
+	if (parts.hideGrammaticalErrors) model.hideGrammaticalErrors = true;
 	if (parts.hyphenationZoneTwips !== undefined)
 		model.hyphenationZoneTwips = parts.hyphenationZoneTwips;
 	if (parts.consecutiveHyphenLimit !== undefined)

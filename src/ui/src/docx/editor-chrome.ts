@@ -88,6 +88,8 @@ export interface ChromeHost {
 	/** Editor options shown on File > Options. */
 	options(): BackstageOptions;
 	manageAddIns(): void;
+	/** Opens the user's dictionary at the host's spelling service. */
+	customDictionary(): void;
 	setOption(key: BackstageOptionKey, value: string): void;
 	hiddenActions(): readonly string[];
 	setHiddenActions(ids: string[]): void;
@@ -100,6 +102,11 @@ export interface ChromeHost {
 }
 
 export const DEFAULT_FILE_NAME = 'Document1.docx';
+
+type DiscardQuestion =
+	| 'Discard unsaved changes and open another document?'
+	| 'Discard unsaved changes and start a new document?'
+	| 'Discard unsaved changes and close this document?';
 
 /**
  * Title bar, ribbon tab-row actions (editing mode, Comments, Share), File tab/backstage, status
@@ -142,6 +149,7 @@ export class EditorChrome {
 		});
 		this.backstage = createBackstage({
 			fileCommand: (command, fileName) => void this.run(command, fileName),
+			sharing: () => host.share(),
 			close: () => this.closeBackstage(),
 			summary: () => ({
 				fileName: this._fileName,
@@ -155,6 +163,7 @@ export class EditorChrome {
 			...(host.recovery ? { recovery: host.recovery } : {}),
 			options: () => host.options(),
 			manageAddIns: () => host.manageAddIns(),
+			customDictionary: () => host.customDictionary(),
 			macrosDisabled: () => host.element.hasAttribute('disable-macros'),
 			setOption: (key, value) => host.setOption(key, value),
 			quickAccess,
@@ -230,6 +239,7 @@ export class EditorChrome {
 		});
 		this.host.element.addEventListener('collaboration-change', () => {
 			this.shareDialog?.refresh();
+			this.backstage.sharingChanged();
 			this.ribbonActions.setSharing(this.host.collaborating());
 		});
 	}
@@ -315,7 +325,9 @@ export class EditorChrome {
 		}
 		if (!announceFileCommand(this.host.element, command, fileName)) return;
 		try {
-			if (command === 'new') await this.newDocument();
+			if (command === 'new')
+				await this.startBlank('Discard unsaved changes and start a new document?');
+			else if (command === 'close') await this.closeDocument();
 			else if (command === 'open') await this.open();
 			else if (command === 'print') this.host.print();
 			else if (command === 'exportPdf') await this.exportPdf();
@@ -489,11 +501,7 @@ export class EditorChrome {
 	}
 
 	/** Whether another document may take this one's place; asks when it has unsaved changes. */
-	private async confirmDiscard(
-		question:
-			| 'Discard unsaved changes and open another document?'
-			| 'Discard unsaved changes and start a new document?',
-	): Promise<boolean> {
+	private async confirmDiscard(question: DiscardQuestion): Promise<boolean> {
 		if (!this.isDirty) return true;
 		const locale = this.host.locale();
 		return confirmDialog({
@@ -506,11 +514,19 @@ export class EditorChrome {
 		});
 	}
 
-	private async newDocument(): Promise<void> {
-		if (!(await this.confirmDiscard('Discard unsaved changes and start a new document?'))) return;
+	/** Replaces the document with a blank one, after asking about unsaved changes. */
+	private async startBlank(question: DiscardQuestion): Promise<boolean> {
+		if (!(await this.confirmDiscard(question))) return false;
 		this.host.newDocument();
 		this.fileName = DEFAULT_FILE_NAME;
 		this.setSaveState('saved');
+		return true;
+	}
+
+	/** The element always holds a document, so Close leaves a blank one and shows File > Home. */
+	private async closeDocument(): Promise<void> {
+		if (await this.startBlank('Discard unsaved changes and close this document?'))
+			this.backstage.open('home');
 	}
 
 	private async openSelectedFile(): Promise<void> {

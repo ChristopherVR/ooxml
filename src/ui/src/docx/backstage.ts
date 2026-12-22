@@ -15,6 +15,7 @@ import {
 	type BackstageHandlers,
 	type PageContext,
 } from './backstage-pages';
+import { renderShare } from './backstage-share';
 import { createWordOptions } from './backstage-options';
 import { createHostBackstagePages } from '../embedding/host-backstage';
 import type { WordRegionContext } from './customization';
@@ -29,6 +30,7 @@ export type BackstagePage =
 	| 'saveAs'
 	| 'print'
 	| 'export'
+	| 'share'
 	| 'account'
 	| 'options'
 	| 'customize';
@@ -48,6 +50,8 @@ export interface Backstage {
 	 * the host pages (`backstage.extraPages`) and delivers a fresh context to mounted ones.
 	 */
 	refresh(): void;
+	/** Redraws File > Share after the session changed. */
+	sharingChanged(): void;
 	/** Tears the host pages down. */
 	destroy(): void;
 }
@@ -58,8 +62,8 @@ type BackstageElement = HTMLElement & {
 	show(page?: string): void;
 };
 
-/** Navigation order. Save sits among the file actions and has no page of its own. */
-const NAV: Array<{ id: BackstagePage | 'save'; label: string; footer?: boolean }> = [
+/** Navigation order. Save and Close sit among the file actions and have no page of their own. */
+const NAV: Array<{ id: BackstagePage | 'save' | 'close'; label: string; footer?: boolean }> = [
 	{ id: 'home', label: 'Home' },
 	{ id: 'info', label: 'Info' },
 	{ id: 'new', label: 'New' },
@@ -68,6 +72,8 @@ const NAV: Array<{ id: BackstagePage | 'save'; label: string; footer?: boolean }
 	{ id: 'saveAs', label: 'Save As' },
 	{ id: 'print', label: 'Print' },
 	{ id: 'export', label: 'Export' },
+	{ id: 'share', label: 'Share' },
+	{ id: 'close', label: 'Close' },
 	{ id: 'account', label: 'Account' },
 	{ id: 'options', label: 'Options', footer: true },
 ];
@@ -80,12 +86,13 @@ const RENDERERS: Record<ContentPage, (context: PageContext) => void> = {
 	saveAs: renderSaveAs,
 	print: renderPrint,
 	export: renderExport,
+	share: renderShare,
 	account: renderAccount,
 };
 
 /**
- * Word's File view. Left: Back, Info, New, Open, Save and its siblings (Save As, Print, Export)
- * and Options; right: the selected page. Info shows properties and compatibility notes, Save As
+ * Word's File view. Left: Back, Info, New, Open, Save and its siblings (Save As, Print, Export),
+ * Share, Close and Options; right: the selected page. Info shows properties and compatibility notes, Save As
  * takes a file name, Export offers PDF (through printing), DOCX and plain text, and Options sets
  * the editor's language, theme and review author.
  */
@@ -97,7 +104,7 @@ export function createBackstage(handlers: BackstageHandlers): Backstage {
 	const t = (text: string) => translateUiText(element, text);
 	const pages = new Map<BackstagePage, HTMLElement>();
 	for (const { id } of NAV) {
-		if (id === 'save' || id === 'options') continue;
+		if (id === 'save' || id === 'close' || id === 'options') continue;
 		const page = document.createElement('div');
 		page.className = 'dve-backstage-content';
 		page.dataset.backstagePage = id;
@@ -149,10 +156,10 @@ export function createBackstage(handlers: BackstageHandlers): Backstage {
 	element.addEventListener('office-backstage-select', (event) => {
 		const { id } = (event as CustomEvent<{ id: string }>).detail;
 		if (hostPages.show(id)) return;
-		if (id === 'save') {
+		if (id === 'save' || id === 'close') {
 			event.preventDefault();
 			handlers.close();
-			handlers.fileCommand('save' satisfies FileCommand);
+			handlers.fileCommand(id satisfies FileCommand);
 		} else if (id === 'options') {
 			event.preventDefault();
 			showOptions();
@@ -194,6 +201,9 @@ export function createBackstage(handlers: BackstageHandlers): Backstage {
 		refresh() {
 			localize();
 			hostPages.refresh();
+		},
+		sharingChanged() {
+			if (element.open && current === 'share') draw('share');
 		},
 		destroy() {
 			hostPages.destroy();

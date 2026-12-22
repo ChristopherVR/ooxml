@@ -17,6 +17,7 @@ import {
 	type HostMenuCommand,
 	type HostRegionContextBase,
 	type HostRegionRenderer,
+	type ProofingProviders,
 } from 'ooxml-core/embedding';
 import {
 	WORD_CAPABILITY_ACTIONS,
@@ -171,6 +172,8 @@ export interface ResolvedWordCustomization {
 	readonly protectionUser: EditingUser | undefined;
 	/** `customization.forceTrackChanges.restoreOnSave`. */
 	readonly restoreTrackingOnSave: boolean;
+	/** The host's spelling, thesaurus and translation services (`customization.proofing`). */
+	readonly proofing: ProofingProviders;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -207,6 +210,7 @@ export function resolveWordCustomization(
 		forceTrackChanges: forced === true || (typeof forced === 'object' && forced !== null),
 		protectionUser: customization?.protectionUser ?? undefined,
 		restoreTrackingOnSave: typeof forced === 'object' && forced?.restoreOnSave === true,
+		proofing: customization?.proofing ?? {},
 	};
 }
 

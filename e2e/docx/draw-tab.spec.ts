@@ -477,3 +477,19 @@ test('Draw > Ruler: a stroke drawn along its edge is straight, and it turns from
 	await button.click();
 	await expect(ruler).toHaveCount(0);
 });
+
+test('Review > Hide Ink hides the drawings until it is pressed again', async ({ page }) => {
+	await page.setViewportSize({ width: 1600, height: 900 });
+	await openSample(page, 'vanilla');
+	const draw = await openDraw(page);
+	await draw.getByRole('button', { name: 'Pen: 0.5 mm, Red' }).click();
+	await drawOnPage(page, 200, 200, wave);
+	await expect(inkFloats(page).first()).toBeVisible();
+	await editor(page).getByRole('tab', { name: 'Review', exact: true }).click();
+	const hide = editor(page).getByRole('button', { name: 'Hide Ink', exact: true });
+	await hide.click();
+	await expect(hide).toHaveAttribute('aria-pressed', 'true');
+	await expect(inkFloats(page).first()).toBeHidden();
+	await hide.click();
+	await expect(inkFloats(page).first()).toBeVisible();
+});

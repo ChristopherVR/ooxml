@@ -22,13 +22,11 @@ test('File > Customize Ribbon hides and restores commands', async ({ page }) => 
 		await dialog.getByRole('tab', { name: 'Customize Ribbon' }).click();
 	};
 	await openCustomize();
-	await editor
-		.locator('.dve-customize-row', { hasText: /^Bold$/ })
-		.locator('input')
-		.uncheck();
-	await editor
-		.locator('.dve-customize-row', { hasText: /^Select Recipients$/ })
-		.locator('input')
+	const customizer = editor.locator('office-ui-ribbon-customizer');
+	await customizer.getByRole('checkbox', { name: 'Bold', exact: true }).first().uncheck();
+	await customizer
+		.getByRole('checkbox', { name: 'Select Recipients', exact: true })
+		.first()
 		.uncheck();
 	await dialog.locator('[data-action="ok"]').click();
 	await expect(editor.getByRole('button', { name: 'Bold', exact: true })).toBeHidden();
@@ -73,6 +71,35 @@ test('File > Customize Ribbon reorders groups and keeps the layout in the next s
 	await editor.getByRole('button', { name: 'Reset all customizations' }).click();
 	await dialog.locator('[data-action="ok"]').click();
 	expect(await homeGroups()).toEqual(['Clipboard', 'Font']);
+});
+
+test('Customize Ribbon makes a tab with a moved group, and exports and imports the layout', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1700, height: 800 });
+	await openSample(page);
+	const editor = page.locator('docx-editor');
+	const dialog = editor.locator('office-ui-options-dialog');
+	const customizer = editor.locator('office-ui-ribbon-customizer');
+	const openCustomize = async () => {
+		await editor.locator('.dve-ribbon .file').click();
+		await editor.locator('.dve-backstage .item', { hasText: 'Options' }).click();
+		await dialog.getByRole('tab', { name: 'Customize Ribbon' }).click();
+	};
+	await openCustomize();
+	await customizer.getByRole('button', { name: 'New Tab' }).click();
+	await customizer.getByRole('textbox').fill('Mine');
+	await customizer.getByRole('textbox').press('Enter');
+	await customizer.getByRole('combobox', { name: 'Tab of Font' }).selectOption({ label: 'Mine' });
+	const download = page.waitForEvent('download');
+	await customizer.getByRole('button', { name: 'Export layout' }).click();
+	const file = await (await download).path();
+	await customizer.getByRole('button', { name: 'Reset all customizations' }).click();
+	await expect(editor.getByRole('tab', { name: 'Mine' })).toHaveCount(0);
+	await customizer.locator('input[type="file"]').setInputFiles(file);
+	await dialog.locator('[data-action="ok"]').click();
+	await editor.getByRole('tab', { name: 'Mine' }).click();
+	await expect(editor.getByRole('button', { name: 'Bold', exact: true })).toBeVisible();
 });
 
 test('Tell me opens a Mailings command directly from Home', async ({ page }) => {

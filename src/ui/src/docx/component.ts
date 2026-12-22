@@ -1,3 +1,4 @@
+import { setInkHidden } from './ink-visibility';
 import { releaseDetachedStyles } from '../detached-styles';
 import { definer } from '../registry';
 import { installOfficeUiThemeFor } from '../theme';
@@ -682,6 +683,8 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 			delete core.mailings;
 			this.removeAttribute('data-highlight-merge-fields');
 			this.recovery.reset();
+			// Hide Ink belongs to the document it was chosen for.
+			setInkHidden(core, false);
 		}
 		core.readAloud.stop();
 		core.detachedState = undefined;

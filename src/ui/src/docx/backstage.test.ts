@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { COLLABORATION_OFF_STATE, type CollaborationState } from 'ooxml-core/collab/light';
 import { createDocument } from 'ooxml-core/docx';
 import type { CloudFileProvider } from 'ooxml-core/embedding';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -37,6 +38,7 @@ function setup(overrides: Partial<BackstageHandlers> = {}) {
 		ribbon: () => undefined,
 		hiddenActions: () => [],
 		setHiddenActions: () => {},
+		sharing: () => ({ state: () => COLLABORATION_OFF_STATE, stop: () => undefined }),
 		customization: () => EMPTY_WORD_CUSTOMIZATION,
 		fileProviders: () => [],
 		openCloudFile: async () => undefined,
@@ -136,6 +138,8 @@ describe('File backstage', () => {
 			'Save As',
 			'Print',
 			'Export',
+			'Share',
+			'Close',
 			'Options',
 		]);
 	});
@@ -224,6 +228,39 @@ describe('File backstage', () => {
 		backstage.open('export');
 		click(backstage.element, 'Export as plain text');
 		expect(calls.map(([command]) => command)).toEqual(['exportPdf', 'export', 'exportText']);
+	});
+
+	it('Share says what the session is doing, opens the dialog and stops the session', () => {
+		let state: CollaborationState = COLLABORATION_OFF_STATE;
+		const stop = vi.fn();
+		const { backstage, calls } = setup({ sharing: () => ({ state: () => state, stop }) });
+		backstage.open('share');
+		const page = backstage.element.querySelector('[data-backstage-page="share"]')!;
+		expect(page.querySelector('[role="status"]')!.textContent).toBe('Not sharing.');
+		expect(page.querySelector('[data-share="stop"]')).toBeNull();
+		state = {
+			active: true,
+			roomId: 'doc-1',
+			status: 'connected',
+			synced: true,
+			people: [{ clientId: 1, name: '<b>Ada</b>', color: '#112233', self: true }],
+		};
+		backstage.sharingChanged();
+		expect(page.querySelector('[role="status"]')!.textContent).toBe('Connected.');
+		expect(page.textContent).toContain('doc-1');
+		expect(page.querySelector('b')).toBeNull();
+		page.querySelector<HTMLButtonElement>('[data-share="stop"]')!.click();
+		expect(stop).toHaveBeenCalledOnce();
+		page.querySelector<HTMLButtonElement>('[data-share="open"]')!.click();
+		expect(calls).toEqual([['share', undefined]]);
+	});
+
+	it('Close closes the File view and sends the command', async () => {
+		const { backstage, calls, handlers } = setup();
+		backstage.open('info');
+		(await navButtons(backstage.element)).find((b) => b.textContent?.trim() === 'Close')!.click();
+		expect(handlers.close).toHaveBeenCalled();
+		expect(calls).toEqual([['close', undefined]]);
 	});
 
 	it('Print shows paper facts and prints', () => {
@@ -332,10 +369,15 @@ describe('File backstage', () => {
 });
 
 /** The Customize Ribbon pane loads when the dialog opens. */
-const customizeReady = (dialog: HTMLElement) =>
-	vi.waitFor(() =>
-		expect(dialog.querySelector('.dve-customize-tab, .dve-options-note')).not.toBeNull(),
+async function customizeReady(dialog: HTMLElement): Promise<ShadowRoot> {
+	await vi.waitFor(() =>
+		expect(
+			dialog.querySelector('office-ui-ribbon-customizer')?.shadowRoot?.querySelector('section'),
+		).toBeTruthy(),
 	);
+	return dialog.querySelector('office-ui-ribbon-customizer')!.shadowRoot!;
+}
+const EMPTY = { hidden: [], hiddenTabs: [], tabs: [], names: {}, groups: {}, commands: {} };
 
 describe('Customize Ribbon', () => {
 	it('lists every command with a checkbox and reports the unchecked ones as hidden', async () => {
@@ -348,11 +390,12 @@ describe('Customize Ribbon', () => {
 			setHiddenActions: (ids) => hidden.push(ids),
 		});
 		backstage.open('customize');
-		await customizeReady(backstage.optionsDialog);
+		const pane = await customizeReady(backstage.optionsDialog);
 		const dialog = backstage.optionsDialog as OptionsDialog;
 		expect(dialog.category).toBe('ribbon');
-		const boxes = [...dialog.querySelectorAll<HTMLInputElement>('.dve-customize-row input')];
-		const named = (label: string) => boxes.find((b) => b.parentElement!.textContent === label)!;
+		const boxes = [...pane.querySelectorAll<HTMLInputElement>('label.row input')];
+		const named = (label: string) =>
+			boxes.find((b) => b.parentElement!.textContent!.trim() === label)!;
 		expect(boxes.length).toBeGreaterThan(40);
 		expect(named('Bold').checked).toBe(true);
 		expect(named('Italic').checked).toBe(false);
@@ -360,7 +403,7 @@ describe('Customize Ribbon', () => {
 		named('Select Recipients').click();
 		named('Bold').click();
 		expect(hidden.at(-1)).toEqual(expect.arrayContaining(['bold', 'italic', 'select-recipients']));
-		dialog.querySelector<HTMLButtonElement>('.dve-options-action')!.click();
+		pane.querySelector<HTMLButtonElement>('[data-focus="reset"]')!.click();
 		expect(hidden.at(-1)).toEqual([]);
 	});
 
@@ -375,13 +418,12 @@ describe('Customize Ribbon', () => {
 				resolveWordCustomization({ capabilities: { print: false, copy: false } }),
 		});
 		backstage.open('customize');
-		await customizeReady(backstage.optionsDialog);
-		const dialog = backstage.optionsDialog as OptionsDialog;
-		const labels = [...dialog.querySelectorAll('.dve-customize-row')].map((row) => row.textContent);
+		const pane = await customizeReady(backstage.optionsDialog);
+		const labels = [...pane.querySelectorAll('label.row')].map((row) => row.textContent!.trim());
 		expect(labels).toContain('Bold');
 		expect(labels).not.toContain('Print');
 		expect(labels).not.toContain('Copy');
-		dialog.querySelector<HTMLButtonElement>('.dve-options-action')!.click();
+		pane.querySelector<HTMLButtonElement>('[data-focus="reset"]')!.click();
 		expect(hidden.at(-1)).toEqual([]);
 	});
 
@@ -395,9 +437,9 @@ describe('Customize Ribbon', () => {
 			setHiddenActions: (ids) => (hiddenNow = ids),
 		});
 		backstage.open('customize');
-		await customizeReady(backstage.optionsDialog);
+		const pane = await customizeReady(backstage.optionsDialog);
 		const dialog = backstage.optionsDialog as OptionsDialog;
-		dialog.querySelector<HTMLInputElement>('.dve-customize-row input')!.click();
+		pane.querySelector<HTMLInputElement>('label.row input')!.click();
 		expect(hiddenNow).not.toEqual(['italic']);
 		dialog.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="cancel"]')!.click();
 		expect(hiddenNow).toEqual(['italic']);
@@ -424,19 +466,18 @@ describe('Customize Ribbon', () => {
 			].map((control) => control.getAttribute('aria-label'));
 		const before = homeGroups();
 		backstage.open('customize');
-		await customizeReady(backstage.optionsDialog);
-		const dialog = backstage.optionsDialog as OptionsDialog;
+		const pane = await customizeReady(backstage.optionsDialog);
 		const button = (label: string) =>
-			dialog.querySelector<HTMLButtonElement>(`.dve-customize-move[aria-label="${label}"]`)!;
+			pane.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 		expect(button('Move Clipboard up').disabled).toBe(true);
 		button('Move Font up').click();
 		expect(homeGroups().slice(0, 2)).toEqual(['Font', 'Clipboard']);
 		// Focus stays on the group's buttons, now that Move up is off at the top.
-		expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Font down');
+		expect(pane.activeElement?.getAttribute('aria-label')).toBe('Move Font down');
 		const italicBefore = fontCommands().indexOf('Italic');
 		button('Move Italic up').click();
 		expect(fontCommands().indexOf('Italic')).toBe(italicBefore - 1);
-		dialog.querySelector<HTMLInputElement>('.dve-customize-row input')!.click();
+		pane.querySelector<HTMLInputElement>('label.row input')!.click();
 		const stored = JSON.parse(localStorage.getItem('ooxml.docx.ribbonLayout')!);
 		expect(stored.groups.home.slice(0, 2)).toEqual(['home:Font', 'home:Clipboard']);
 		expect(stored.commands['home:Font']).toContain('italic');
@@ -450,15 +491,11 @@ describe('Customize Ribbon', () => {
 			'Font',
 		);
 
-		dialog.querySelector<HTMLButtonElement>('.dve-options-action')!.click();
+		pane.querySelector<HTMLButtonElement>('[data-focus="reset"]')!.click();
 		expect(homeGroups()).toEqual(before);
 		expect(fontCommands().indexOf('Italic')).toBe(italicBefore);
 		expect(hiddenNow).toEqual([]);
-		expect(JSON.parse(localStorage.getItem('ooxml.docx.ribbonLayout')!)).toEqual({
-			hidden: [],
-			groups: {},
-			commands: {},
-		});
+		expect(JSON.parse(localStorage.getItem('ooxml.docx.ribbonLayout')!)).toEqual(EMPTY);
 	});
 
 	it('puts the order back when the dialog is cancelled', async () => {
@@ -468,17 +505,13 @@ describe('Customize Ribbon', () => {
 		const first = () =>
 			ribbon.querySelector('#dve-panel-home > .ribbon-group')!.getAttribute('data-label');
 		backstage.open('customize');
-		await customizeReady(backstage.optionsDialog);
+		const pane = await customizeReady(backstage.optionsDialog);
 		const dialog = backstage.optionsDialog as OptionsDialog;
-		dialog
-			.querySelector<HTMLButtonElement>('.dve-customize-move[aria-label="Move Font up"]')!
-			.click();
+		pane.querySelector<HTMLButtonElement>('button[aria-label="Move Font up"]')!.click();
 		expect(first()).toBe('Font');
 		dialog.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="cancel"]')!.click();
 		expect(first()).toBe('Clipboard');
-		expect(localStorage.getItem('ooxml.docx.ribbonLayout')).toBe(
-			JSON.stringify({ hidden: [], groups: {}, commands: {} }),
-		);
+		expect(localStorage.getItem('ooxml.docx.ribbonLayout')).toBe(JSON.stringify(EMPTY));
 	});
 
 	it('shows the Customize Ribbon page in the display language', async () => {
@@ -490,15 +523,14 @@ describe('Customize Ribbon', () => {
 		backstage.element.dataset.editorLocale = 'fr';
 		backstage.relocalize();
 		backstage.open('customize');
-		await customizeReady(backstage.optionsDialog);
+		const pane = await customizeReady(backstage.optionsDialog);
 		const dialog = backstage.optionsDialog as OptionsDialog;
 		expect(tabs(dialog)).toContain('Personnaliser le ruban');
 		expect(dialog.shadowRoot!.querySelector('[data-action="cancel"]')!.textContent).toContain(
 			'Annuler',
 		);
-		const text = dialog.textContent!;
+		const text = pane.textContent!;
 		expect(text).toContain('Réinitialiser toutes les personnalisations');
-		expect(text).toContain('Choisissez les commandes affichées dans le ruban.');
 	});
 });
 

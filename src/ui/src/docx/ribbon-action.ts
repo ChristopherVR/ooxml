@@ -100,6 +100,7 @@ export type RibbonAction =
 	| { type: 'blankPage' }
 	| { type: 'readAloud' }
 	| { type: 'gridlines' }
+	| { type: 'hideInk' }
 	| { type: 'navigation' }
 	| { type: 'shading'; value: string; theme?: ThemeColorReference }
 	| {
@@ -144,6 +145,7 @@ export type RibbonAction =
 	| { type: 'zoomFit'; mode: 'actual' | 'width' | 'page' | 'pages' }
 	| { type: 'wordCount' }
 	| { type: 'spelling' }
+	| { type: 'proofing'; command: 'thesaurus' | 'translate' }
 	| { type: 'insertSymbol'; value: string }
 	| { type: 'openSymbolGallery' }
 	| { type: 'dropCap'; value: 'none' | 'drop' | 'margin' }

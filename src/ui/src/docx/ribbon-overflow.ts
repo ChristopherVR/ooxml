@@ -58,7 +58,7 @@ const overflow = createRibbonOverflow({
 	groupIcons: GROUP_ICONS,
 	fallbackIcon: 'moreStyles',
 	ribbon: '.dve-ribbon',
-	command: 'button[data-action]',
+	command: 'button[data-action], .ribbon-custom-command',
 	naturalWidth: true,
 	preferExpanded: (group, panel) =>
 		(group.dataset.label === 'Add-ins' && panel.dataset.panel === 'Insert') ||

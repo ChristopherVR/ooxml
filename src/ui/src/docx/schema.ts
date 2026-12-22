@@ -127,6 +127,9 @@ export const schema = new Schema({
 				pageColorTheme: { default: null },
 				/** `w:autoHyphenation` from settings.xml. */
 				autoHyphenation: { default: false },
+				/** `w:hideSpellingErrors` and `w:hideGrammaticalErrors` from settings.xml. */
+				hideSpellingErrors: { default: false },
+				hideGrammaticalErrors: { default: false },
 				footnoteNumFmt: { default: null },
 				endnoteNumFmt: { default: null },
 				/** Section layout (no header/footer content) as JSON, so page setup is undoable. */

@@ -226,6 +226,14 @@ export const deRibbon: RibbonStrings = {
 	'One page': 'Eine Seite',
 	'Word count': 'Wörter zählen',
 	Spelling: 'Rechtschreibung',
+	Thesaurus: 'Thesaurus',
+	Translate: 'Übersetzen',
+	'Exceptions for this document': 'Ausnahmen für dieses Dokument',
+	'Hide spelling errors in this document only':
+		'Rechtschreibfehler nur in diesem Dokument ausblenden',
+	'Hide grammar errors in this document only': 'Grammatikfehler nur in diesem Dokument ausblenden',
+	'Your host did not configure this proofing service.':
+		'Die Hostanwendung hat diesen Korrekturdienst nicht konfiguriert.',
 	'More Symbols…': 'Weitere Symbole…',
 	Symbol: 'Symbol',
 	'Line numbers': 'Zeilennummern',
@@ -583,6 +591,8 @@ export const deRibbon: RibbonStrings = {
 	Help: 'Hilfe',
 	'Not available in this editor': 'In diesem Editor nicht verfügbar',
 	Protect: 'Schützen',
+	Ink: 'Freihand',
+	'Hide Ink': 'Freihand ausblenden',
 	'Restrict editing': 'Bearbeitung einschränken',
 	'Formatting restrictions': 'Formatierungseinschränkungen',
 	'Limit formatting to a selection of styles':

@@ -1,4 +1,5 @@
-import { isWordProofingKey } from './proofing-options';
+import { isDocumentProofingKey, isWordProofingKey } from './proofing-options';
+import { spellingAttributes } from './spelling';
 import { syncRibbonAddIns } from '../ribbon/add-in-tabs';
 import { fieldCodeDisplay } from './field-commands';
 import { loadDrawTab } from './draw-loader';
@@ -74,6 +75,7 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			(!core.vba.hasProjectChanges ||
 				!!(core.loaded.saveBinaryWithVba && core.vba.binaryProjectEdit('word'))),
 		ribbon: () => shell.toolbar,
+		customDictionary: () => core.runProofing('dictionary'),
 		manageAddIns: () => core.inserts.handle({ type: 'officeAddIns', mode: 'myAddIns' }),
 		wordCount: () => {
 			const doc = core.view?.state.doc;
@@ -133,6 +135,8 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			theme: core.theme,
 			author: core.reviewAuthor,
 			...core.viewOptions.proofing,
+			hideSpellingErrors: Boolean(core.model.hideSpellingErrors),
+			hideGrammaticalErrors: Boolean(core.model.hideGrammaticalErrors),
 			showRuler: Boolean(shell.canvas?.querySelector('.dve-ruler')),
 			showMarks: shell.paper?.hasAttribute('data-show-marks') ?? false,
 			showBookmarks: core.inserts.bookmarksShown,
@@ -145,9 +149,11 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			else if (isWordProofingKey(key)) {
 				core.viewOptions.proofing[key] = value === 'true';
 				if (key === 'spellCheck')
-					core.view?.setProps({
-						attributes: { spellcheck: value },
-					});
+					core.view?.setProps({ attributes: spellingAttributes(core.viewOptions.proofing) });
+			} else if (isDocumentProofingKey(key)) {
+				const { view } = core;
+				if (view && core.canEditBody() && view.state.doc.attrs[key] !== (value === 'true'))
+					view.dispatch(view.state.tr.setDocAttribute(key, value === 'true'));
 			} else if (key === 'showBookmarks') core.inserts.setShowBookmarks(value === 'true');
 			else if (key === 'updateFieldsBeforePrint')
 				core.viewOptions.updateFieldsBeforePrint = value === 'true';

@@ -64,5 +64,6 @@ export function createReviewControls(): HTMLElement[] {
 		tool('Compare', 'compare', { type: 'compareDocuments' }, big),
 		tool('Combine', 'combine', { type: 'compareDocuments', combine: true }, big),
 	);
-	return [tracking, changes, comments, compare, protect];
+	const ink = group('Ink', tool('Hide Ink', 'hideInk', { type: 'hideInk' }, big));
+	return [tracking, changes, comments, compare, protect, ink];
 }

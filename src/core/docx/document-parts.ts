@@ -55,6 +55,8 @@ interface SettingsInfo extends CompatibilitySettings {
 	styleLockTheme?: boolean;
 	styleLockQFSet?: boolean;
 	autoHyphenation: boolean;
+	hideSpellingErrors?: boolean;
+	hideGrammaticalErrors?: boolean;
 	hyphenationZoneTwips?: Twips;
 	consecutiveHyphenLimit?: number;
 	doNotHyphenateCaps?: boolean;
@@ -98,6 +100,8 @@ function parseSettingsFromRoot(root: XmlElement | null | undefined): SettingsInf
 		...(onOffElement(first(root, 'styleLockTheme')) === true ? { styleLockTheme: true } : {}),
 		...(onOffElement(first(root, 'styleLockQFSet')) === true ? { styleLockQFSet: true } : {}),
 		autoHyphenation: onOffElement(first(root, 'autoHyphenation')) === true,
+		hideSpellingErrors: onOffElement(first(root, 'hideSpellingErrors')) === true,
+		hideGrammaticalErrors: onOffElement(first(root, 'hideGrammaticalErrors')) === true,
 		...(hyphenationZoneTwips !== undefined ? { hyphenationZoneTwips } : {}),
 		...(consecutiveHyphenLimit !== undefined ? { consecutiveHyphenLimit } : {}),
 		...(doNotHyphenateCaps ? { doNotHyphenateCaps: true } : {}),
@@ -173,6 +177,8 @@ export interface DocumentPartsResult extends CompatibilitySettings {
 	styleLockTheme?: boolean;
 	styleLockQFSet?: boolean;
 	autoHyphenation?: boolean;
+	hideSpellingErrors?: boolean;
+	hideGrammaticalErrors?: boolean;
 	hyphenationZoneTwips?: Twips;
 	consecutiveHyphenLimit?: number;
 	doNotHyphenateCaps?: boolean;
@@ -338,6 +344,8 @@ export async function parseDocumentParts(
 		...(settings.styleLockTheme ? { styleLockTheme: true } : {}),
 		...(settings.styleLockQFSet ? { styleLockQFSet: true } : {}),
 		...(settings.autoHyphenation ? { autoHyphenation: true } : {}),
+		...(settings.hideSpellingErrors ? { hideSpellingErrors: true } : {}),
+		...(settings.hideGrammaticalErrors ? { hideGrammaticalErrors: true } : {}),
 		...(settings.hyphenationZoneTwips !== undefined
 			? { hyphenationZoneTwips: settings.hyphenationZoneTwips }
 			: {}),

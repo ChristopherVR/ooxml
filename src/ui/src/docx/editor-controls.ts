@@ -44,6 +44,8 @@ const READ_ONLY_ACTIONS = new Set([
 	'One page',
 	'Word count',
 	'Spelling',
+	'Thesaurus',
+	'Translate',
 	'Read aloud',
 	'Gridlines',
 	'Ruler',

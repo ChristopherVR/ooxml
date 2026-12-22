@@ -59,8 +59,8 @@ describe('<docx-editor> customization', () => {
 			'compare-documents',
 			'combine-documents',
 		]);
-		expect([...resolved.fileCommands]).toEqual(['print', 'new', 'open']);
-		expect([...resolved.backstagePages]).toEqual(['print', 'new', 'open', 'options']);
+		expect([...resolved.fileCommands]).toEqual(['print', 'new', 'open', 'close']);
+		expect([...resolved.backstagePages]).toEqual(['print', 'new', 'open', 'close', 'options']);
 		expect([...resolved.shortcuts]).toEqual(['print']);
 		expect([...resolved.menuItems]).toEqual(['cut', 'copy']);
 		expect(resolved.blockCopy).toBe(true);

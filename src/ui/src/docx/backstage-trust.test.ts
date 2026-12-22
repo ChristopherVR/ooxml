@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { COLLABORATION_OFF_STATE } from 'ooxml-core/collab/light';
 import { createDocument, type DocumentModel } from 'ooxml-core/docx';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetWebfontSessionCache } from '../fonts/webfonts';
@@ -49,6 +50,7 @@ function dialogFor(options: BackstageOptions) {
 	const handlers: BackstageHandlers = {
 		fileCommand: () => {},
 		close: vi.fn(),
+		sharing: () => ({ state: () => COLLABORATION_OFF_STATE, stop: () => undefined }),
 		summary: () => ({
 			fileName: 'Report.docx',
 			model,

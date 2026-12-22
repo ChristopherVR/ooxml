@@ -181,6 +181,7 @@ describe('other tabs', () => {
 			'Comments',
 			'Compare',
 			'Protect',
+			'Ink',
 			'Language',
 		]);
 	});

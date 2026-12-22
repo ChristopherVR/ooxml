@@ -121,6 +121,8 @@ export const esApp: AppStrings = {
 	'No matching commands': 'No hay comandos coincidentes',
 	'Discard unsaved changes and open another document?':
 		'¿Descartar los cambios sin guardar y abrir otro documento?',
+	'Discard unsaved changes and close this document?':
+		'¿Descartar los cambios sin guardar y cerrar este documento?',
 	'Discard unsaved changes and start a new document?':
 		'¿Descartar los cambios sin guardar y empezar un documento nuevo?',
 	'Character style': 'Estilo de carácter',
@@ -271,8 +273,6 @@ export const esApp: AppStrings = {
 	'Blue, Accent 5': 'Azul, Énfasis 5',
 	'Green, Accent 6': 'Verde, Énfasis 6',
 	'Customize Ribbon': 'Personalizar la cinta de opciones',
-	'Reset all customizations': 'Restablecer todas las personalizaciones',
-	'Choose which commands the ribbon shows.': 'Elija los comandos que muestra la cinta de opciones.',
 	'Zoom to': 'Ampliar a',
 	Percent: 'Porcentaje',
 	'Percent:': 'Porcentaje:',

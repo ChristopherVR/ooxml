@@ -122,6 +122,8 @@ export function modelToDoc(model: DocumentModel) {
 			pageColor: model.pageColor ?? null,
 			pageColorTheme: model.pageColorTheme ?? null,
 			autoHyphenation: Boolean(model.autoHyphenation),
+			hideSpellingErrors: Boolean(model.hideSpellingErrors),
+			hideGrammaticalErrors: Boolean(model.hideGrammaticalErrors),
 			footnoteNumFmt: model.footnoteNumFmt ?? null,
 			endnoteNumFmt: model.endnoteNumFmt ?? null,
 		},
@@ -520,6 +522,8 @@ function convertDocToModel(
 		pageColorTheme: _pageColorTheme,
 		pageFill: priorPageFill,
 		autoHyphenation: _hyphenation,
+		hideSpellingErrors: _hideSpelling,
+		hideGrammaticalErrors: _hideGrammar,
 		mailMerge: priorMailMerge,
 		...kept
 	} = prior;
@@ -575,6 +579,8 @@ function convertDocToModel(
 		// Saving a new page colour replaces w:background, and its fill with it.
 		...(priorPageFill && pageColorKept(prior, doc.attrs) ? { pageFill: priorPageFill } : {}),
 		...(doc.attrs.autoHyphenation ? { autoHyphenation: true } : {}),
+		...(doc.attrs.hideSpellingErrors ? { hideSpellingErrors: true } : {}),
+		...(doc.attrs.hideGrammaticalErrors ? { hideGrammaticalErrors: true } : {}),
 		...(sections ? { sections } : {}),
 		page: {
 			width: doc.attrs.pageWidth,
