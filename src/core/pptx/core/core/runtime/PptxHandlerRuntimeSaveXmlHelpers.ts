@@ -292,8 +292,17 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		let at = siblings.indexOf(el.rawXml as XmlObject);
 		if (at < 0) {
 			const same = siblings.filter((node) => this.isSameShapeIdentity(key, node, shape));
-			// Which of several shapes with one id and name is meant is not known: leave them all.
-			if (same.length > 1) return same[0]!;
+			if (same.length > 1) {
+				// Which of several shapes with one id and name is meant is not known: leave them all, and
+				// do not take one of them for the element's, or its next edit would be written there.
+				this.compatibilityService.reportWarning({
+					code: 'TEMPLATE_SHAPE_AMBIGUOUS',
+					message: `A change to '${el.id}' was not saved: its layout or master has several shapes with its id and name.`,
+					scope: 'save',
+					elementId: el.id,
+				});
+				return shape;
+			}
 			at = same.length ? siblings.indexOf(same[0]!) : -1;
 		}
 		const replaced = siblings[at];

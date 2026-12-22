@@ -435,7 +435,8 @@ describe('layout shapes in a shared session', () => {
 			const saved = await JSZip.loadAsync(await opened.save([shareModel(model)]));
 			return saved.file(slide.layoutPath!)!.async('string');
 		};
-		return { inherited, logo: inherited.find(({ name }) => name === 'Logo')!, layout };
+		const logo = inherited.find(({ name }) => name === 'Logo')!;
+		return { inherited, logo, layout, opened };
 	}
 	const renamed = (element: PptxElement, id = element.id): PptxElement =>
 		({
@@ -480,9 +481,16 @@ describe('layout shapes in a shared session', () => {
 	});
 
 	it('are left alone when it is not known which of two is meant', async () => {
-		const { inherited, logo, layout } = await withLogo(2);
+		const { inherited, logo, layout, opened } = await withLogo(2);
 		const others = inherited.filter((element) => element !== logo);
-		const xml = await layout([...others, renamed(logo)]);
-		expect(xml.match(/Ours/gu)).toHaveLength(2);
+		const edited = renamed(logo);
+		// The second save must not write into the one that the first took for it.
+		for (let save = 0; save < 2; save++) {
+			const xml = await layout([...others, edited]);
+			expect(xml.match(/Ours/gu)).toHaveLength(2);
+			expect(opened.getCompatibilityWarnings({ peek: true })).toContainEqual(
+				expect.objectContaining({ code: 'TEMPLATE_SHAPE_AMBIGUOUS', elementId: edited.id }),
+			);
+		}
 	});
 });
