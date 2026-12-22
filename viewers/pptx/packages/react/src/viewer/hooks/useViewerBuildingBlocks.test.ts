@@ -1246,7 +1246,9 @@ describe('useViewerBuildingBlocks', () => {
 			expect(autosaveInputs.at(-1)?.filePath).toBe('host/Host.pptx');
 		});
 		await act(async () => latest!.toolbarProps.onCreatePresentation('blank'));
-		expect(releaseDocument).toHaveBeenCalledOnce();
+		// It opens like a file: Undo could not give the old slides their file back.
+		await flushUntil(() => latest?.toolbarProps.fileName === undefined);
+		expect(releaseDocument).toHaveBeenCalledExactlyOnceWith(true);
 		expect(latest!.toolbarProps.fileName).toBeUndefined();
 		expect(autosaveInputs.at(-1)?.filePath).toMatch(/^new:/u);
 

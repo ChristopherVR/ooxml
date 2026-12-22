@@ -77,6 +77,8 @@ export interface UseViewerBuildingBlocksStateInput {
 	userName?: string;
 	handle?: React.ForwardedRef<PowerPointViewerHandle>;
 	setContent: React.Dispatch<React.SetStateAction<ArrayBuffer | Uint8Array | null>>;
+	/** Version History: open a kept version in this presentation's place. */
+	restoreVersion: (bytes: Uint8Array) => void;
 	onContentChange?: (content: Uint8Array) => void;
 	onDirtyChange?: (dirty: boolean) => void;
 	onActiveSlideChange?: (index: number) => void;
@@ -110,7 +112,7 @@ export interface ViewerBuildingBlocksState {
 	handleEnterRehearsalMode: () => void;
 	autosaveStatus: AutosaveStatus;
 	/** Call before File > New swaps the slides. */
-	releaseDocument: () => void;
+	releaseDocument: (discard?: boolean) => void;
 	/** Families the host `fonts` registered and loaded, for the toolbar's font pickers. */
 	hostFontFamilies: readonly string[];
 	/**
@@ -317,6 +319,7 @@ export function useViewerBuildingBlocksState(
 		error,
 		ref: handle ?? null,
 		setContent,
+		restoreVersion: input.restoreVersion,
 		onContentChange,
 		onDirtyChange,
 		onActiveSlideChange,

@@ -83,6 +83,17 @@ async function click(element: Element | null | undefined): Promise<void> {
 	await flushPromises();
 }
 
+/** File tab, New, the first template. */
+async function newPresentation(): Promise<void> {
+	const root = mounted!.element.parentElement ?? document.body;
+	await click([...ribbonTabButtons(root)].find((tab) => tab.textContent?.trim() === 'File'));
+	await click(
+		[...document.querySelectorAll('button')].find((button) =>
+			button.textContent?.includes(translationsEn[BACKSTAGE_TEMPLATES[0]!.nameKey]),
+		),
+	);
+}
+
 /** File tab, Open, the OneDrive place; then the place reports `file` as opened. */
 async function openFromCloud(file: CloudOpenedFile): Promise<void> {
 	const root = mounted!.element.parentElement ?? document.body;
@@ -252,6 +263,26 @@ describe('powerPointViewer opening from a cloud place', () => {
 		expect(viewer.getSlideCount()).toBe(4);
 	});
 
+	it('makes a new presentation editable when Protected View locks the open one', async () => {
+		localStorage.setItem(
+			'pptx-viewer-prefs',
+			JSON.stringify({ options: { trust: { openInProtectedView: true } } }),
+		);
+		try {
+			const viewer = await mountViewer({ save: vi.fn(async () => undefined) });
+			viewer.addSlide(0);
+			await flushPromises();
+			expect(viewer.getSlideCount()).toBe(2);
+			await newPresentation();
+			await settle(() => viewer.getSlideCount() === 1, 100);
+			viewer.addSlide(0);
+			await flushPromises();
+			expect(viewer.getSlideCount()).toBe(2);
+		} finally {
+			localStorage.removeItem('pptx-viewer-prefs');
+		}
+	});
+
 	it.each(['host', 'cloud'])('never saves a new presentation over the %s file', async (from) => {
 		const hostSave = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => undefined);
 		const cloudSave = vi.fn(async () => undefined);
@@ -260,13 +291,7 @@ describe('powerPointViewer opening from a cloud place', () => {
 			await openFromCloud(await cloudFile({ save: cloudSave }, true, 4));
 			await settle(() => viewer.getSlideCount() === 4, 100);
 		}
-		const root = mounted!.element.parentElement ?? document.body;
-		await click([...ribbonTabButtons(root)].find((tab) => tab.textContent?.trim() === 'File'));
-		await click(
-			[...document.querySelectorAll('button')].find((button) =>
-				button.textContent?.includes(translationsEn[BACKSTAGE_TEMPLATES[0]!.nameKey]),
-			),
-		);
+		await newPresentation();
 		await settle(() => viewer.getSlideCount() === 1);
 		expect(viewer.getSlideCount()).toBe(1);
 		saveButton().click();

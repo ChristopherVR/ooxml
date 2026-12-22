@@ -2,8 +2,7 @@ import {
 	createDeckReplacement,
 	createSaveProgressController,
 	createCloudDocumentController,
-	openPptxFile,
-	readBackstageRecentFile,
+	hasNamedSaveTarget,
 	resolveCloudDocumentView,
 	resolveCollaborationConfig,
 	resolveCollaborationShellEditability,
@@ -51,6 +50,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useTranslation } from '../i18n/use-translation';
 import { useController } from './useController';
+import { useLoadNotifications } from './useLoadNotifications';
 import { buildCanvasProps } from './useViewerBuildingBlocks-canvas-props';
 import { useSlidesPaneProps } from './useViewerBuildingBlocks-slides-pane-props';
 import { buildToolbarProps } from './useViewerBuildingBlocks-toolbar-props';
@@ -116,7 +116,7 @@ export function useViewerBuildingBlocks(
 	// After File > New the host's file name and path belong to the replaced document.
 	const documentOrigin = useMemo(() => createCloudDocumentController(), []);
 	const { file, created } = useController(documentOrigin);
-	const { fileName, filePath, newDocument } = resolveCloudDocumentView(
+	const documentView = resolveCloudDocumentView(
 		file,
 		{
 			storage: undefined,
@@ -126,6 +126,7 @@ export function useViewerBuildingBlocks(
 		},
 		created,
 	);
+	const { fileName, filePath, newDocument } = documentView;
 	useEffect(() => {
 		setContent(incomingContent ?? null);
 		setLoadOrigin('bootstrap');
@@ -133,7 +134,11 @@ export function useViewerBuildingBlocks(
 	}, [incomingContent, documentOrigin]);
 
 	// File > Open and Recent ask before unsaved changes go. These blocks save through the host.
-	const openDeckRef = useRef({ isDirty: false, root: (): HTMLElement | null => null });
+	const openDeckRef = useRef({
+		isDirty: false,
+		named: false,
+		root: (): HTMLElement | null => null,
+	});
 	const tRef = useRef(t);
 	tRef.current = t;
 	const deckReplacement = useMemo(
@@ -148,27 +153,25 @@ export function useViewerBuildingBlocks(
 	);
 	useEffect(() => deckReplacement.loadStarted(), [content, deckReplacement]);
 	const onOpenFile = useCallback(() => {
-		void deckReplacement.open({
-			read: openPptxFile,
-			load: (picked) => {
-				documentOrigin.clear();
-				setLoadOrigin('user');
-				setContent(picked.buffer);
-			},
+		void deckReplacement.openDevice((buffer) => {
+			documentOrigin.clear();
+			setLoadOrigin('user');
+			setContent(buffer);
 		});
 	}, [deckReplacement, documentOrigin]);
 	const onOpenRecentFile = useCallback(
 		(key: string) => {
-			void deckReplacement.open({
-				read: () => readBackstageRecentFile(key),
-				load: (bytes) => {
-					documentOrigin.clear();
-					setLoadOrigin('user');
-					setContent(bytes);
-				},
+			void deckReplacement.openRecent(key, undefined, (bytes) => {
+				documentOrigin.clear();
+				setLoadOrigin('user');
+				setContent(bytes);
 			});
 		},
 		[deckReplacement, documentOrigin],
+	);
+	const restoreVersion = useCallback(
+		(bytes: Uint8Array) => void deckReplacement.restoreVersion(bytes, setContent),
+		[deckReplacement],
 	);
 
 	const core = useViewerBuildingBlocksCore({
@@ -195,7 +198,19 @@ export function useViewerBuildingBlocks(
 		slideSectionGroups,
 		viewerOptions,
 	} = core;
-	openDeckRef.current = { isDirty: state.isDirty, root: () => state.containerRef.current };
+	openDeckRef.current = {
+		isDirty: state.isDirty,
+		named: hasNamedSaveTarget(documentView),
+		root: () => state.containerRef.current,
+	};
+	useLoadNotifications({
+		loading,
+		error,
+		slideCount: slides.length,
+		canvasSize: state.canvasSize,
+		onLoad: deckReplacement.loaded,
+		onError: undefined,
+	});
 	// Shared slides can arrive before their original PPTX resources finish loading.
 	const canEdit = resolveCollaborationShellEditability({
 		authorizedCanEdit: requestedCanEdit,
@@ -241,6 +256,7 @@ export function useViewerBuildingBlocks(
 		userName,
 		handle,
 		setContent,
+		restoreVersion,
 		onContentChange,
 		onDirtyChange,
 		onActiveSlideChange,
@@ -305,9 +321,26 @@ export function useViewerBuildingBlocks(
 		onOpenSettings,
 		onOpenHeaderFooter,
 		onOpenShareDialog,
-		onNewPresentation: () => {
-			releaseDocument();
-			documentOrigin.startNew({ fileName: hostFileName, filePath: hostFilePath });
+		onNewPresentation: (templateId, swap) => {
+			const startNew = () =>
+				documentOrigin.startNew({ fileName: hostFileName, filePath: hostFilePath });
+			void deckReplacement.create({
+				templateId,
+				opensAsFile: () => openDeckRef.current.named,
+				undoable: true,
+				swap: () => {
+					// First: the old document's autosave still has to see the old slides.
+					releaseDocument();
+					startNew();
+					swap();
+				},
+				load: (bytes) => {
+					releaseDocument(true);
+					startNew();
+					setLoadOrigin('user');
+					setContent(bytes);
+				},
+			});
 		},
 		onOpenFile,
 		onOpenRecentFile,

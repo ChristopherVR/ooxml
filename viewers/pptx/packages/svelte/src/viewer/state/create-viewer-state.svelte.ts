@@ -437,6 +437,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		onError: (message) => options.onerror?.(message),
 	});
 	loader.onLoadStarted = replacement.loadStarted;
+	loader.onLoaded = replacement.loaded;
 	const openCloudFile = (file: CloudOpenedFile): void => {
 		void replacement.open({
 			read: () => file,
@@ -684,6 +685,8 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		endPresenterShow: presenter.endPresenterShow,
 		togglePresenterAudience: presenter.togglePresenterAudience,
 		closeSignatureWarning: collabCluster.closeSignatureWarning,
+		restoreVersion: (bytes: Uint8Array) =>
+			void replacement.restoreVersion(bytes, () => loader.load(bytes)),
 		openFile: createOpenFile(loader, replacement, () => options.onopenfile, cloudDocument.clear),
 		openRecentFile: createOpenRecentFile(loader, replacement, getHostStorage, cloudDocument.clear),
 		createPresentation: createNewPresentation({
@@ -691,6 +694,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			replacement,
 			editor,
 			autosave: collabCluster.autosaveCtl,
+			isProtectedView: isProtectedViewActive,
 			startNew: () =>
 				cloudDocument.startNew(
 					options.getHostDocumentName?.() ?? {

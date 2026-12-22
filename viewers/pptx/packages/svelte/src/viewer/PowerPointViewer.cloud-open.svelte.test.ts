@@ -260,6 +260,29 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		expect(instance.isDirty()).toBe(false);
 	});
 
+	it('makes a new presentation editable when Protected View locks the open one', async () => {
+		localStorage.setItem(
+			'pptx-viewer-prefs',
+			JSON.stringify({ options: { trust: { openInProtectedView: true } } }),
+		);
+		try {
+			const { target, instance } = await mountViewer({ save: vi.fn(async () => undefined) });
+			const slides = instance.getSlideCount();
+			instance.addSlide(0);
+			flushSync();
+			expect(instance.getSlideCount()).toBe(slides);
+			click([...ribbonTabButtons(target)].find((tab) => tab.textContent?.trim() === 'File'));
+			click(target.querySelector('.templates button'));
+			await vi.waitFor(() => expect(instance.getSlideCount()).toBe(1), { timeout: 15000 });
+			flushSync();
+			instance.addSlide(0);
+			flushSync();
+			expect(instance.getSlideCount()).toBe(2);
+		} finally {
+			localStorage.removeItem('pptx-viewer-prefs');
+		}
+	});
+
 	it.each(['host', 'cloud'])('never saves a new presentation over the %s file', async (from) => {
 		const hostSave = vi.fn(async (_bytes: Uint8Array, _meta: unknown) => undefined);
 		const cloudSave = vi.fn(async () => undefined);

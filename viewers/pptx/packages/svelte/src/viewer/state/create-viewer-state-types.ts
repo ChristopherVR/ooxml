@@ -290,6 +290,8 @@ export interface ViewerStateBag {
 	closeSignatureWarning(): void;
 	/** File > Open > "Browse this device" (host override, else the native picker). */
 	openFile(): void;
+	/** Version History: open a kept version in this presentation's place. */
+	restoreVersion(bytes: Uint8Array): void;
 	/** File > Open > Recent. */
 	openRecentFile(key: string): void;
 	/** File > New and its templates: a new document that belongs to no file yet. */

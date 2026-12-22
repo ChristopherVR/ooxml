@@ -67,6 +67,8 @@ export interface LoadingControllerDeps {
 	getHostFonts?: () => { readonly ready: Promise<unknown> } | null | undefined;
 	/** Trust Center > "Open documents in Protected View" (same lazy-read reason). */
 	shouldOpenProtectedView?: () => boolean;
+	/** The whole presentation has loaded. */
+	onLoaded?: () => void;
 	/**
 	 * Apply the editable state a completed load resolves to, through the
 	 * central editable gate (`PptxViewer.setEditable`), so Protected View
@@ -475,6 +477,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 					loadOptions,
 				);
 			}
+			deps.onLoaded?.();
 			options.onLoad?.({
 				slideCount: store.get().slides.length,
 				canvasSize: loaded.canvasSize,

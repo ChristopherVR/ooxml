@@ -108,7 +108,7 @@ export interface SessionControllers {
 	/** Force an immediate autosave (no-op when autosave is disabled). */
 	autosaveNow(): Promise<void>;
 	/** File > New is about to replace the document: keep its last edits under its own key. */
-	releaseAutosaveDocument(): void;
+	releaseAutosaveDocument(discard?: boolean): void;
 	/**
 	 * Apply the user's AutoSave preference. INERT when the host passed
 	 * `autosave: false`: that option is a policy ceiling, and a preference can
@@ -282,7 +282,7 @@ export function createSessionControllers(deps: SessionControllersDeps): SessionC
 		beginCollaborationContentLoad: (origin) => collaboration.beginContentLoad(origin),
 		notifyCollaborationContentLoaded: (origin) => collaboration.notifyContentLoaded(origin),
 		autosaveNow: () => autosave.saveNow(),
-		releaseAutosaveDocument: () => autosave.releaseDocument(),
+		releaseAutosaveDocument: (discard) => autosave.releaseDocument(discard),
 		setAutosaveEnabled(enabled) {
 			// `setEnabled` reports whether the preference was applied at all; a
 			// host that passed `autosave: false` makes the toggle inert, and a

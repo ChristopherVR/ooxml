@@ -48,7 +48,8 @@ export interface UseIOHandlersInput {
 	 * output format, so the downloaded file carries every save option Save does.
 	 */
 	serializeSlides: SerializeSlides;
-	setContent: React.Dispatch<React.SetStateAction<ArrayBuffer | Uint8Array | null>>;
+	/** Opens a version from Version History. */
+	setContent: (content: Uint8Array) => void;
 	/** The host's `onPropertiesChange` (document-properties edits). */
 	onPropertiesChange?: ((updates: Partial<PptxCoreProperties>) => void) | undefined;
 	/** The host's `onNotesUpdate` (speaker-notes edits). */

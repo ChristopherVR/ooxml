@@ -29,11 +29,10 @@ import {
 	makeSlideId,
 	remapZoomTargets,
 	mayLeaveSlideShow,
-	openPptxFile,
 	parsePresentationSessionId,
 	prepareElementForInsertion,
 	pruneExpiredAutosaveSnapshots,
-	readBackstageRecentFile,
+	hasNamedSaveTarget,
 	readOnlySessionActions,
 	readStoredViewerPrefs,
 	reflowSmartArtData,
@@ -463,6 +462,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getHostFonts: () => this.hostFonts,
 			shouldOpenProtectedView: () => this.optionsController?.isProtectedView() ?? false,
 			setEditableForLoad: (editable) => this.setEditable(editable),
+			onLoaded: () => this.replacement.loaded(),
 		});
 		this.renderer = createRenderController({
 			doc: this.doc,
@@ -1310,29 +1310,27 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			this.options.onOpenFile();
 			return;
 		}
-		void this.replacement.open({
-			read: openPptxFile,
-			load: (picked) => this.loadFile(picked.buffer),
-		});
+		void this.replacement.openDevice((buffer) => this.loadFile(buffer));
 	}
 
 	openRecentFile(key: string): void {
-		void this.replacement.open({
-			read: () => readBackstageRecentFile(key, this.options.storage),
-			load: (bytes) => this.loadFile(bytes),
-		});
+		void this.replacement.openRecent(key, this.options.storage, (bytes) => this.loadFile(bytes));
 	}
 
 	createPresentation(templateId: string): void {
-		// While a deck loads, or after its load failed, there is no package whose slides could be
-		// swapped: the new presentation opens like a file.
+		// The new presentation opens like a file while a deck loads or after its load failed (there
+		// is no package whose slides could be swapped), in Protected View, and when the open document
+		// has a file or name to save to, which Undo could not give back.
 		const startNew = () => {
 			this.cloudDocument.startNew(this.hostDocumentName());
 			this.applyCloudDocument();
 		};
 		void this.replacement.create({
 			templateId,
-			opensAsFile: () => this.store.get().deckLoading,
+			opensAsFile: () => {
+				const { deckLoading, protectedView } = this.store.get();
+				return deckLoading || protectedView || hasNamedSaveTarget(this.documentView());
+			},
 			undoable: true,
 			swap: () => {
 				// The last edits go to the old document's recovery copy, then its file, name and key
@@ -1352,6 +1350,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 				this.editor.commitSlides(createBackstagePresentation(templateId), 0);
 			},
 			load: (bytes) => {
+				this.sessions.releaseAutosaveDocument(true);
 				startNew();
 				return this.loadDocument(bytes, { skipProtectedView: true });
 			},
@@ -1799,7 +1798,10 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			storage: this.documentView().storage,
 			// A prior local AutoRecover snapshot of the SAME document, not a new
 			// file being opened, so Protected View does not apply.
-			onRestore: (bytes) => this.loadDocument(bytes, { skipProtectedView: true }),
+			onRestore: (bytes) =>
+				void this.replacement.restoreVersion(bytes, () =>
+					this.loadDocument(bytes, { skipProtectedView: true }),
+				),
 		});
 	}
 

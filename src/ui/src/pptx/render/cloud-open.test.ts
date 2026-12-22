@@ -8,6 +8,7 @@ import {
 	cloudFilesLabels,
 	createCloudDocumentController,
 	connectedServicesLabels,
+	hasNamedSaveTarget,
 	resolveCloudDocumentView,
 	openPlacesLabels,
 } from './cloud-open';
@@ -166,6 +167,17 @@ describe('cloud document', () => {
 		const view = resolveCloudDocumentView(null, unkept, controller.getSnapshot().created);
 		expect(view.filePath).toBeUndefined();
 		expect(view.newDocument).toBeDefined();
+	});
+
+	it('has a place to save to unless it is new or nothing was named', () => {
+		const controller = createCloudDocumentController();
+		const nothing = { storage: undefined, canEdit: true, fileName: undefined, filePath: undefined };
+		expect(hasNamedSaveTarget(resolveCloudDocumentView(null, nothing))).toBe(false);
+		expect(hasNamedSaveTarget(resolveCloudDocumentView(null, host))).toBe(true);
+		expect(hasNamedSaveTarget(resolveCloudDocumentView(file(true), nothing))).toBe(true);
+		controller.startNew(host);
+		const { created } = controller.getSnapshot();
+		expect(hasNamedSaveTarget(resolveCloudDocumentView(null, host, created))).toBe(false);
 	});
 
 	it('ends when another document loads or the host names it', () => {

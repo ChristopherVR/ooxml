@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { takeAutosaveRecovery } from './autosave-recovery';
+import { getAcknowledgedAutosaveRecoveryTimestamp } from './autosave-recovery-acknowledgement';
 import { createSaveProgressController } from './controller/save-progress-controller';
 import { createDeckReplacement } from './deck-replacement';
 
@@ -113,6 +115,67 @@ describe('File > Open', () => {
 		await replacement.open({ read: () => Promise.reject(error), load });
 		expect(onError).toHaveBeenCalledExactlyOnceWith('pptx.viewer.loadError', error);
 		expect(load).not.toHaveBeenCalled();
+	});
+});
+
+describe('the deck this tab reopens after a refresh', () => {
+	const remember = () => vi.fn(() => ({ fileName: 'picked.pptx', data: new Uint8Array([1]) }));
+
+	it('is remembered once the presentation asked for has loaded', async () => {
+		const { replacement, read } = setup();
+		const remembered = remember();
+		// Some bindings start the load inside `load`, others after it.
+		await replacement.open({ read, load: replacement.loadStarted, remember: remembered });
+		expect(remembered).not.toHaveBeenCalled();
+		replacement.loaded();
+		replacement.loaded();
+		expect(remembered).toHaveBeenCalledExactlyOnceWith('file');
+	});
+
+	it('is not one that was dropped, or whose load failed', async () => {
+		const { deck, replacement, read, load } = setup();
+		const dropped = remember();
+		const done = replacement.open({ read, load, remember: dropped });
+		replacement.loadStarted();
+		await done;
+		replacement.loaded();
+		expect(load).not.toHaveBeenCalled();
+
+		const failed = remember();
+		await replacement.open({ read, load, remember: failed });
+		replacement.loadStarted();
+		// No `loaded`: that load ended in an error, and the host loads something else.
+		replacement.loadStarted();
+		replacement.loaded();
+
+		deck.dirty = true;
+		const refused = replacement.open({ read, load, remember: failed });
+		answer('cancel');
+		await refused;
+		replacement.loaded();
+		expect(dropped).not.toHaveBeenCalled();
+		expect(failed).not.toHaveBeenCalled();
+	});
+});
+
+describe('Version History', () => {
+	const version = { key: 'deck.pptx', timestamp: 5, data: new Uint8Array([1]) };
+
+	it('asks before a version replaces changes, and keeps a refused one on offer', async () => {
+		const { replacement, load } = setup(true);
+		const refused = replacement.restoreVersion(takeAutosaveRecovery(version), load);
+		expect(getAcknowledgedAutosaveRecoveryTimestamp(version.key)).toBe(5);
+		answer('cancel');
+		await refused;
+		expect(load).not.toHaveBeenCalled();
+		expect(getAcknowledgedAutosaveRecoveryTimestamp(version.key)).toBeUndefined();
+
+		const bytes = takeAutosaveRecovery(version);
+		const restored = replacement.restoreVersion(bytes, load);
+		answer('confirm');
+		await restored;
+		expect(load).toHaveBeenCalledExactlyOnceWith(bytes);
+		expect(getAcknowledgedAutosaveRecoveryTimestamp(version.key)).toBe(5);
 	});
 });
 

@@ -102,7 +102,7 @@ export interface AutosaveController {
 	/** In-progress inline text: a changed draft is an edit and goes into the snapshot. */
 	noteInlineDraft(draft: InlineTextDraft | null): void;
 	/** File > New is about to replace the document: keep its last edits under its own key. */
-	releaseDocument(): void;
+	releaseDocument(discard?: boolean): void;
 	/** Current status. */
 	getStatus(): AutosaveStatus;
 	/** Re-read the activation verdict (the toggle or edit-ability changed). */
@@ -219,9 +219,9 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 			checkRecovery(store.get());
 			engine.noteInlineDraft(draft);
 		},
-		releaseDocument() {
+		releaseDocument(discard) {
 			inlineDraft = false;
-			engine.releaseDocument();
+			engine.releaseDocument(discard);
 		},
 		getStatus: () => status,
 		refresh: () => engine.refresh(),

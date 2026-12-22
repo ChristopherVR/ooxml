@@ -138,8 +138,9 @@ export interface AutosaveController extends PptxController<AutosaveControllerSta
 	 * The document is about to be replaced by a new one (File > New). Call it BEFORE the slides or
 	 * the file key change: edits no snapshot holds yet are serialised at once and written under the
 	 * current key, whatever the key is by then. The engine starts clean for the next document.
+	 * `discard`: the user gave those edits up, so nothing is written.
 	 */
-	releaseDocument(): void;
+	releaseDocument(discard?: boolean): void;
 	/** Re-read the activation, the file key and the cadence. */
 	refresh(): void;
 	destroy(): void;
@@ -358,9 +359,9 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 		);
 	};
 
-	const releaseDocument = (): void => {
+	const releaseDocument = (discard = false): void => {
 		const filePath = deps.getFilePath();
-		if (!destroyed && isActive() && filePath && store.getSnapshot().dirty) {
+		if (!discard && !destroyed && isActive() && filePath && store.getSnapshot().dirty) {
 			const storage = deps.getStorage?.();
 			// Serialising starts here, while the old slides are still the document. A write already
 			// in flight for them lands first, so this newer copy is the one that stays.

@@ -4,7 +4,6 @@ import type { DocumentStorage } from 'ooxml-core/embedding';
 
 import { hostRecoveryStore } from './autosave-host-store';
 import { getAutosaveSnapshot, listAutosaveSnapshots } from './autosave-store';
-import { rememberSessionDeck } from './session-restore';
 import { createBlankSlide } from './slide-operations';
 
 /** The recent-files search control is visually owned by its outer frame. */
@@ -233,13 +232,7 @@ export async function listBackstageRecentFiles(
 	}
 }
 
-/**
- * Load a recent file's bytes for File > Open > Recent.
- *
- * Like the picker (see `openPptxFile`), the reopened deck is remembered for
- * this browser tab: the viewer swaps it in without telling the host, so a host
- * that restores on load would otherwise reopen the deck it handed in.
- */
+/** Read a recent file's bytes for File > Open > Recent. */
 export async function readBackstageRecentFile(
 	key: string,
 	storage?: DocumentStorage | null,
@@ -247,11 +240,7 @@ export async function readBackstageRecentFile(
 	if (!hostRecoveryStore(storage) && typeof indexedDB === 'undefined') {
 		return undefined;
 	}
-	const data = (await getAutosaveSnapshot(key, storage))?.data;
-	if (data) {
-		void rememberSessionDeck(key, data);
-	}
-	return data;
+	return (await getAutosaveSnapshot(key, storage))?.data;
 }
 
 /**

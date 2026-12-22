@@ -64,8 +64,8 @@ export interface UseAutosaveResult {
 	autosaveStatus: AutosaveStatus;
 	/** Manually trigger an autosave right now. */
 	triggerAutosave: () => Promise<void>;
-	/** File > New is about to replace the document: keep its last edits under its own key. */
-	releaseDocument: () => void;
+	/** File > New is about to replace the document: keep its last edits, unless discarded. */
+	releaseDocument: (discard?: boolean) => void;
 }
 
 // ---------------------------------------------------------------------------

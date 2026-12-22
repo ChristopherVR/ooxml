@@ -149,6 +149,14 @@ export interface CloudDocumentView extends CloudDocumentHostValues {
 	readonly newDocument?: string;
 }
 
+/**
+ * Whether Save has a place to write the open document to. File > New then starts a clean document
+ * instead of an undoable swap: after Undo, the old slides would no longer know their file.
+ */
+export function hasNamedSaveTarget(view: CloudDocumentView): boolean {
+	return !view.newDocument && Boolean(view.storage || view.fileName || view.filePath);
+}
+
 const newDocumentStorages = new WeakMap<DocumentStorage, DocumentStorage>();
 
 /** `storage` for a document without a file: every save is a Save As, so no old file is written. */

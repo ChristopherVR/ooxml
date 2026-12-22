@@ -168,6 +168,7 @@ export function useViewerEffects(deps: ViewerEffectsDeps): void {
 			if (untrack(() => deps.loader.deckLoading)) {
 				return;
 			}
+			deps.loader.onLoaded?.();
 			deps.getOnload()?.({
 				slideCount: deps.loader.slides.length,
 				canvasSize: deps.loader.canvasSize,
@@ -189,6 +190,7 @@ export function useViewerEffects(deps: ViewerEffectsDeps): void {
 			seedSurroundings();
 			deps.viewer.setSlideCount(deps.editor.slides.length);
 			deps.onContentApplied?.({ preserveSlides: true, openedEarly: true });
+			deps.loader.onLoaded?.();
 			deps.getOnload()?.({
 				slideCount: deps.editor.slides.length,
 				canvasSize: deps.loader.canvasSize,

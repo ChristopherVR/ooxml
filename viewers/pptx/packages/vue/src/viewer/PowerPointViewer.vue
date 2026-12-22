@@ -617,8 +617,9 @@ function createPresentation(templateId: string): void {
 	void replacement.create({
 		templateId,
 		// While a deck loads, or after its load failed, there is no package whose slides could be
-		// swapped: the new presentation opens like a file.
-		opensAsFile: () => deckLoading.value,
+		// swapped, and Protected View locks the ones that are there: the new presentation opens
+		// like a file.
+		opensAsFile: () => deckLoading.value || protectedViewActive.value,
 		// The swap is no undo step here.
 		undoable: false,
 		swap: () => {
@@ -633,6 +634,7 @@ function createPresentation(templateId: string): void {
 			selection.selectedElementIds.value = [];
 		},
 		load: (bytes) => {
+			autosave.engine.releaseDocument(true);
 			startNew();
 			createdContent = bytes;
 			source.openBytes(bytes);
@@ -813,6 +815,7 @@ watch(slideCount, (count) => {
 // `load` / `error`: the Svelte and vanilla bindings' load notifications.
 watch(wholeDeckLoading, (isLoading, wasLoading) => {
 	if (wasLoading && !isLoading && !error.value) {
+		replacement.loaded();
 		emit('load', { slideCount: slides.value.length, canvasSize: canvasSize.value });
 	}
 });

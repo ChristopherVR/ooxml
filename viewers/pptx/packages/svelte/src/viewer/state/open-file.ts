@@ -1,5 +1,5 @@
 import type { DeckReplacement, DocumentStorage } from 'ooxml-ui/pptx';
-import { createBackstagePresentation, openPptxFile, readBackstageRecentFile } from 'ooxml-ui/pptx';
+import { createBackstagePresentation } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 
 import type { PresentationLoader } from './presentation-loader.svelte';
@@ -29,12 +29,9 @@ export function createOpenFile(
 			override();
 			return;
 		}
-		void replacement.open({
-			read: openPptxFile,
-			load: (picked) => {
-				onPicked?.();
-				return loader.load(picked.buffer);
-			},
+		void replacement.openDevice((buffer) => {
+			onPicked?.();
+			return loader.load(buffer);
 		});
 	};
 }
@@ -47,12 +44,9 @@ export function createOpenRecentFile(
 	onPicked: () => void,
 ): (key: string) => void {
 	return (key) => {
-		void replacement.open({
-			read: () => readBackstageRecentFile(key, getStorage()),
-			load: (bytes) => {
-				onPicked();
-				return loader.load(bytes);
-			},
+		void replacement.openRecent(key, getStorage(), (bytes) => {
+			onPicked();
+			return loader.load(bytes);
 		});
 	};
 }
@@ -61,7 +55,9 @@ export interface NewPresentationDeps {
 	loader: PresentationLoader;
 	replacement: DeckReplacement;
 	editor: { setSlides(slides: PptxSlide[]): void };
-	autosave: { releaseDocument(): void };
+	autosave: { releaseDocument(discard?: boolean): void };
+	/** Protected View locks the slides, so they cannot be swapped. */
+	isProtectedView: () => boolean;
 	/** Let go of the old document's file, name and key, so no later save reaches them. */
 	startNew: () => void;
 	/** Gets the bytes of a presentation that opens like a file, before they load. */
@@ -70,14 +66,15 @@ export interface NewPresentationDeps {
 
 /**
  * File > New. It swaps the slides of the open deck, but while a deck loads, or after its load
- * failed, there is no package to keep: then the new presentation opens like a file.
+ * failed, there is no package to keep, and Protected View locks its slides: then the new
+ * presentation opens like a file.
  */
 export function createNewPresentation(deps: NewPresentationDeps): (templateId: string) => void {
-	const { loader, replacement, editor, autosave, startNew, onOpened } = deps;
+	const { loader, replacement, editor, autosave, isProtectedView, startNew, onOpened } = deps;
 	return (templateId) => {
 		void replacement.create({
 			templateId,
-			opensAsFile: () => loader.deckLoading,
+			opensAsFile: () => loader.deckLoading || isProtectedView(),
 			// `setSlides` starts a new undo history.
 			undoable: false,
 			swap: () => {
@@ -87,6 +84,7 @@ export function createNewPresentation(deps: NewPresentationDeps): (templateId: s
 				editor.setSlides(createBackstagePresentation(templateId));
 			},
 			load: (bytes) => {
+				autosave.releaseDocument(true);
 				startNew();
 				onOpened(bytes);
 				return loader.load(bytes);

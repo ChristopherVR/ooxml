@@ -167,6 +167,8 @@ export interface UseViewerIntegrationInput {
 	error: string | null;
 	ref: ForwardedRef<PowerPointViewerHandle>;
 	setContent: Dispatch<SetStateAction<ArrayBuffer | Uint8Array | null>>;
+	/** Version History: open a kept version in this presentation's place. */
+	restoreVersion: (bytes: Uint8Array) => void;
 	onContentChange: ((content: Uint8Array) => void) | undefined;
 	onDirtyChange: ((dirty: boolean) => void) | undefined;
 	onActiveSlideChange: ((index: number) => void) | undefined;
@@ -209,7 +211,7 @@ export interface ViewerIntegrationResult {
 	handleEnterRehearsalMode: AnnotationHandlersResult['handleEnterRehearsalMode'];
 	autosaveStatus: AutosaveStatus;
 	/** Call before File > New swaps the slides (see `AutosaveController.releaseDocument`). */
-	releaseDocument: () => void;
+	releaseDocument: (discard?: boolean) => void;
 	/** The values a save is built from, read fresh (File > Save compares them before and after). */
 	getChangeSources: () => readonly unknown[];
 	/** What a save waits for first (see `ContentLifecycleResult`). */
@@ -346,35 +348,35 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		getChangeSources,
 		whenDeckLoaded,
 	} = useContentLifecycle({
-			earlyOpen: input.earlyOpen,
-			content,
-			filePath,
-			storage,
-			autosaveEnabled,
-			autosaveIntervalMs,
-			onAutosave,
-			// The File > Fonts toggle, finally reaching a save call.
-			embedFonts: dialogs.embedFontsEnabled,
-			sharedSession,
-			slides,
-			state,
-			history,
-			ops: editorOps.ops,
-			transformCommittedText: input.transformCommittedText,
-			actionSoundHandlerRef,
-			setIsEncryptedDialogOpen,
-			password: dialogs.presentationPassword ?? undefined,
-			onContentApplied: () => setLoadVersion((v) => v + 1),
-			onDeckShown: () => setShownVersion((v) => v + 1),
-			allowExternalImages,
-			initialSlide,
-			googleFonts,
-			hostFonts: hostFonts.hostFontsRef,
-			limits,
-			setReadOnlyRecommendation,
-			setModifyVerifier,
-			setCompatToasts,
-		});
+		earlyOpen: input.earlyOpen,
+		content,
+		filePath,
+		storage,
+		autosaveEnabled,
+		autosaveIntervalMs,
+		onAutosave,
+		// The File > Fonts toggle, finally reaching a save call.
+		embedFonts: dialogs.embedFontsEnabled,
+		sharedSession,
+		slides,
+		state,
+		history,
+		ops: editorOps.ops,
+		transformCommittedText: input.transformCommittedText,
+		actionSoundHandlerRef,
+		setIsEncryptedDialogOpen,
+		password: dialogs.presentationPassword ?? undefined,
+		onContentApplied: () => setLoadVersion((v) => v + 1),
+		onDeckShown: () => setShownVersion((v) => v + 1),
+		allowExternalImages,
+		initialSlide,
+		googleFonts,
+		hostFonts: hostFonts.hostFontsRef,
+		limits,
+		setReadOnlyRecommendation,
+		setModifyVerifier,
+		setCompatToasts,
+	});
 
 	// The render that shows the finished deck is committed: whatever waited for it runs now.
 	const { progressiveDeckRef } = state;
@@ -416,7 +418,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		zoom,
 		handlerRef,
 		serializeSlides,
-		setContent,
+		setContent: input.restoreVersion,
 		onPropertiesChange,
 		onNotesUpdate,
 		allowExternalImages,

@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { createNewPresentation } from './open-file';
 import type { PresentationLoader } from './presentation-loader.svelte';
 
-function setup(deckLoading: boolean, dirty = false) {
+function setup(deckLoading: boolean, dirty = false, protectedView = false) {
 	const load = vi.fn(async () => undefined);
 	const setSlides = vi.fn();
 	const onReplaced = vi.fn();
@@ -28,6 +28,7 @@ function setup(deckLoading: boolean, dirty = false) {
 			replacement,
 			editor: { setSlides },
 			autosave: { releaseDocument },
+			isProtectedView: () => protectedView,
 			startNew,
 			onOpened: onReplaced,
 		}),
@@ -46,8 +47,15 @@ it('swaps the slides of a deck that has loaded', () => {
 	expect(load).not.toHaveBeenCalled();
 });
 
-it('opens the new presentation like a file while the open deck is not whole', async () => {
-	const { create, load, setSlides, onReplaced } = setup(true);
+it.each([
+	['while the open deck is not whole', true, false],
+	['when Protected View locks the open deck', false, true],
+])('opens the new presentation like a file %s', async (_when, deckLoading, protectedView) => {
+	const { create, load, setSlides, onReplaced, startNew } = setup(
+		deckLoading,
+		false,
+		protectedView,
+	);
 	create('blank');
 	await vi.waitFor(() => expect(load).toHaveBeenCalledExactlyOnceWith(expect.any(Uint8Array)));
 	expect(onReplaced).toHaveBeenCalledOnce();

@@ -39,9 +39,8 @@ Without `storage` the viewer downloads the saved file. With it, Save and every S
   entry, including Save As > PowerPoint Presentation (.pptx).
 
 A presentation started with File > New belongs to no file. Its saves arrive as `'saveAs'` with the
-name `presentation.pptx`, whatever command ran, also after Undo brought the old slides back (React
-and vanilla), so do not write them over the file you opened. Its recovery copy has a key of its
-own. This ends when another document loads or you pass another `fileName` or `filePath`. A
+name `presentation.pptx`, whatever command ran, so do not write them over the file you opened. Undo
+does not go back from it to the presentation of a file. Its recovery copy has a key of its own. This ends when another document loads or you pass another `fileName` or `filePath`. A
 snapshot of it (`getSaveSnapshot()`) carries `keepOriginal: true` for the same reason.
 
 A failed save (the host's `save()` rejected, or serialising failed) is reported the same way in

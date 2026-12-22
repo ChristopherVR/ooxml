@@ -51,10 +51,9 @@ import {
 	isFeatureEnabled,
 	isPanelVisible,
 	mergeHostFontFamilies,
-	openPptxFile,
 	playFeedbackSound,
 	RIBBON_SCOPE_ATTR,
-	readBackstageRecentFile,
+	hasNamedSaveTarget,
 	saveFailureMessage,
 	savedPresentationRevision,
 	withSaveFailureToast,
@@ -316,14 +315,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		// until another document is loaded (shared `render/cloud-open`).
 		const cloudDocument = useMemo(() => createCloudDocumentController(), []);
 		const { file: cloudFile, created: createdDocument } = useController(cloudDocument);
-		const {
-			storage: viewerStorage,
-			fileName,
-			filePath,
-			newDocument,
-			// `readOnly` takes editing away from a host that also allows it.
-			canEdit: hostCanEdit,
-		} = resolveCloudDocumentView(
+		const documentView = resolveCloudDocumentView(
 			cloudFile,
 			{
 				storage: hostStorage,
@@ -333,6 +325,14 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			},
 			createdDocument,
 		);
+		const {
+			storage: viewerStorage,
+			fileName,
+			filePath,
+			newDocument,
+			// `readOnly` takes editing away from a host that also allows it.
+			canEdit: hostCanEdit,
+		} = documentView;
 		// Saves to the host's storage report their steps (upload, merge) to the status bar.
 		const saveProgress = useMemo(() => createSaveProgressController(), []);
 		const saveProgressState = useController(saveProgress);
@@ -409,7 +409,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		// File > New, Open, Recent and the cloud places: whether to ask, and what still applies.
 		const replacedDeckRef = useRef({
 			isDirty: false,
-			deckLoading: false,
+			newOpensAsFile: false,
+			discardEdits: (): void => undefined,
 			root: (): HTMLElement | null => null,
 		});
 		const replacementHostRef = useRef({ t, onError });
@@ -469,13 +470,10 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				hostOpenFile();
 				return;
 			}
-			void deckReplacement.open({
-				read: openPptxFile,
-				load: (picked) => {
-					cloudDocument.clear();
-					setLoadOrigin('user');
-					setContent(picked.buffer);
-				},
+			void deckReplacement.openDevice((buffer) => {
+				cloudDocument.clear();
+				setLoadOrigin('user');
+				setContent(buffer);
 			});
 		}, [hostOpenFile, cloudDocument, deckReplacement]);
 		// File > Open > a cloud place: load the bytes like any open, then let the file's storage,
@@ -502,20 +500,22 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		);
 		const handleOpenRecentFile = useCallback(
 			(key: string) => {
-				void deckReplacement.open({
-					read: () => readBackstageRecentFile(key, hostStorage),
-					load: (bytes) => {
-						cloudDocument.clear();
-						setLoadOrigin('user');
-						setContent(bytes);
-					},
+				void deckReplacement.openRecent(key, hostStorage, (bytes) => {
+					cloudDocument.clear();
+					setLoadOrigin('user');
+					setContent(bytes);
 				});
 			},
 			[hostStorage, cloudDocument, deckReplacement],
 		);
+		const restoreVersion = useCallback(
+			(bytes: Uint8Array) => void deckReplacement.restoreVersion(bytes, setContent),
+			[deckReplacement],
+		);
 
-		// File > New while a deck loads, or after its load failed: there is no package whose slides
-		// could be swapped, so the new presentation opens like a file.
+		// File > New opens like a file while a deck loads or after its load failed (there is no
+		// package whose slides could be swapped), in Protected View, and when the open document has
+		// a file or name to save to, which Undo could not give back.
 		const createdContentRef = useRef<Uint8Array | null>(null);
 		const startNewDocument = useCallback(
 			() => cloudDocument.startNew({ fileName: hostFileName, filePath: hostFilePath }),
@@ -525,10 +525,11 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			(templateId: string, swap: () => void) => {
 				void deckReplacement.create({
 					templateId,
-					opensAsFile: () => replacedDeckRef.current.deckLoading,
+					opensAsFile: () => replacedDeckRef.current.newOpensAsFile,
 					undoable: true,
 					swap,
 					load: (bytes) => {
+						replacedDeckRef.current.discardEdits();
 						startNewDocument();
 						setLoadOrigin('user');
 						createdContentRef.current = bytes;
@@ -686,7 +687,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		const { deckLoading } = state;
 		replacedDeckRef.current = {
 			isDirty: state.isDirty,
-			deckLoading,
+			newOpensAsFile: deckLoading || isProtectedView || hasNamedSaveTarget(documentView),
+			discardEdits: replacedDeckRef.current.discardEdits,
 			root: () => containerRef.current,
 		};
 		// Commands that need the whole deck are left out until it has parsed.
@@ -699,7 +701,10 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			error,
 			slideCount: slides.length,
 			canvasSize,
-			onLoad,
+			onLoad: (detail) => {
+				deckReplacement.loaded();
+				onLoad?.(detail);
+			},
 			onError,
 		});
 
@@ -1360,6 +1365,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			error,
 			ref,
 			setContent,
+			restoreVersion,
 			onContentChange,
 			onDirtyChange,
 			onActiveSlideChange,
@@ -1632,6 +1638,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		const deckLoad = shownVersion + deckReplacements;
 		// File > New swaps the slides: the last edits go to the old document's recovery copy, then
 		// its file, name and key are let go, so no later Save or autosave reaches them.
+		replacedDeckRef.current.discardEdits = () => releaseDocument(true);
 		const beginNewPresentation = (): void => {
 			releaseDocument();
 			startNewDocument();

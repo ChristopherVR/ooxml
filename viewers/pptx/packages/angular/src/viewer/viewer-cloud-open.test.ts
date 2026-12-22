@@ -174,7 +174,7 @@ describe('ViewerFileIOService opening from a cloud place', () => {
 	it('knows the presentation the user created from a file the user opened', async () => {
 		const { fileIO, view } = harness({ save: vi.fn() });
 		expect(fileIO.isCreatedContent()).toBe(false);
-		fileIO.openCreated(await deck(1), { fileName: 'Host.pptx' });
+		fileIO.openCreated(await deck(1), { fileName: 'Host.pptx', filePath: 'host/Host.pptx' });
 		expect(view().newDocument).toBeDefined();
 		expect(fileIO.isCreatedContent()).toBe(true);
 		fileIO.openCloudFile(await cloudFile({ save: vi.fn() }));

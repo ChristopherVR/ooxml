@@ -138,6 +138,16 @@ function click(element: Element | null | undefined): void {
 	act(() => (element as HTMLElement).click());
 }
 
+/** File tab, New, the first template. */
+function newPresentation(): void {
+	click([...ribbonTabButtons(container)].find((tab) => tab.textContent === 'File'));
+	click(
+		[...container.querySelectorAll('button')].find((button) =>
+			button.textContent?.includes(translationsEn[BACKSTAGE_TEMPLATES[0]!.nameKey]),
+		),
+	);
+}
+
 /** File tab, Open; then the place reports `file` as opened, and its slides load. */
 async function openFromCloud(viewer: LiveHandle, file: TestCloudFile): Promise<void> {
 	const slides = file.slides;
@@ -337,19 +347,57 @@ describe('PowerPointViewer opening from a cloud place', () => {
 				expect.objectContaining({ reason: 'saveAs', fileName: 'presentation.pptx' }),
 			);
 		};
-		click([...ribbonTabButtons(container)].find((tab) => tab.textContent === 'File'));
-		click(
-			[...container.querySelectorAll('button')].find((button) =>
-				button.textContent?.includes(translationsEn[BACKSTAGE_TEMPLATES[0]!.nameKey]),
-			),
-		);
+		newPresentation();
+		await until('the new presentation', () => viewer().getSlideCount() === 1);
 		await settle();
-		expect(viewer().getSlideCount()).toBe(1);
 		await save(1);
 
-		// Undo brings the old slides back, still without the file they came from.
+		// A clean document: Undo cannot bring slides back whose file is gone.
 		act(() => viewer().undo());
 		await settle();
-		await save(2);
+		expect(viewer().getSlideCount()).toBe(1);
+	});
+
+	it('asks before New leaves an edited file', async () => {
+		const viewer = await mount({ save: vi.fn(async () => undefined) });
+		await act(async () => {
+			viewer().addSlide(0);
+			await Promise.resolve();
+		});
+		const slides = viewer().getSlideCount();
+		newPresentation();
+		await act(async () => answer('cancel'));
+		await settle();
+		expect(viewer().getSlideCount()).toBe(slides);
+		newPresentation();
+		await act(async () => answer('confirm'));
+		await until('the new presentation', () => viewer().getSlideCount() === 1);
+		expect(viewer().isDirty()).toBe(false);
+	});
+
+	it('makes a new presentation editable when Protected View locks the open one', async () => {
+		localStorage.setItem(
+			'pptx-viewer-prefs',
+			JSON.stringify({ options: { trust: { openInProtectedView: true } } }),
+		);
+		try {
+			const viewer = await mount({ save: vi.fn(async () => undefined) });
+			const slides = viewer().getSlideCount();
+			await act(async () => {
+				viewer().addSlide(0);
+				await Promise.resolve();
+			});
+			expect(viewer().getSlideCount()).toBe(slides);
+			newPresentation();
+			await until('the new presentation', () => viewer().getSlideCount() === 1);
+			await settle();
+			await act(async () => {
+				viewer().addSlide(0);
+				await Promise.resolve();
+			});
+			expect(viewer().getSlideCount()).toBe(2);
+		} finally {
+			localStorage.removeItem('pptx-viewer-prefs');
+		}
 	});
 });

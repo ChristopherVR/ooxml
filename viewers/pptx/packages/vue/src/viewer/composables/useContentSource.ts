@@ -8,7 +8,6 @@
  * always wins over a locally-opened file.
  */
 import type { CollabLoadOrigin, DeckReplacement, DocumentStorage } from 'ooxml-ui/pptx';
-import { openPptxFile, readBackstageRecentFile } from 'ooxml-ui/pptx';
 import type { ComputedRef, Ref } from 'vue';
 import { computed, ref, watch } from 'vue';
 
@@ -62,22 +61,16 @@ export function useContentSource(options: UseContentSourceOptions): UseContentSo
 			override();
 			return;
 		}
-		void options.replacement.open({
-			read: openPptxFile,
-			load: (picked) => {
-				options.onDocumentReplaced?.();
-				internalContent.value = new Uint8Array(picked.buffer);
-			},
+		void options.replacement.openDevice((buffer) => {
+			options.onDocumentReplaced?.();
+			internalContent.value = new Uint8Array(buffer);
 		});
 	}
 
 	function handleOpenRecentFile(key: string): void {
-		void options.replacement.open({
-			read: () => readBackstageRecentFile(key, options.storage?.()),
-			load: (bytes) => {
-				options.onDocumentReplaced?.();
-				internalContent.value = bytes;
-			},
+		void options.replacement.openRecent(key, options.storage?.(), (bytes) => {
+			options.onDocumentReplaced?.();
+			internalContent.value = bytes;
 		});
 	}
 

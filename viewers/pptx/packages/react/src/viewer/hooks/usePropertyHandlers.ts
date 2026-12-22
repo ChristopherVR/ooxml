@@ -31,7 +31,8 @@ export interface UsePropertyHandlersInput {
 	slides: PptxSlide[];
 	activeSlideIndex: number;
 	canvasSize: CanvasSize;
-	setContent: React.Dispatch<React.SetStateAction<ArrayBuffer | Uint8Array | null>>;
+	/** Opens a version from Version History. */
+	setContent: (content: Uint8Array) => void;
 	setPresentationProperties: React.Dispatch<React.SetStateAction<PptxPresentationProperties>>;
 	setCoreProperties: React.Dispatch<React.SetStateAction<PptxCoreProperties | null>>;
 	setAppProperties: React.Dispatch<React.SetStateAction<PptxAppProperties | null>>;

@@ -40,8 +40,6 @@ import {
 	savedPresentationRevision,
 	exportDeckJson,
 	createDeckReplacement,
-	openPptxFile,
-	readBackstageRecentFile,
 	savedPresentationFileName,
 	presentationSavedFormat,
 } from 'ooxml-ui/pptx';
@@ -157,12 +155,9 @@ export class ViewerFileIOService {
 
 	/** File > Open > Recent. */
 	openRecentFile(key: string): void {
-		void this.replacement.open({
-			read: () => readBackstageRecentFile(key, this.storage()),
-			load: (bytes) => {
-				this.clearCloudFile();
-				this.contentOverride.set(bytes);
-			},
+		void this.replacement.openRecent(key, this.storage(), (bytes) => {
+			this.clearCloudFile();
+			this.contentOverride.set(bytes);
 		});
 	}
 
@@ -436,12 +431,9 @@ export class ViewerFileIOService {
 			override();
 			return;
 		}
-		void this.replacement.open({
-			read: openPptxFile,
-			load: (picked) => {
-				this.clearCloudFile();
-				this.contentOverride.set(new Uint8Array(picked.buffer));
-			},
+		void this.replacement.openDevice((buffer) => {
+			this.clearCloudFile();
+			this.contentOverride.set(new Uint8Array(buffer));
 		});
 	}
 }

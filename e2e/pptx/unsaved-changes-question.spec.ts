@@ -34,6 +34,24 @@ async function browse(page: Page): Promise<void> {
 		.click();
 }
 
+async function newBlank(page: Page): Promise<void> {
+	await openFileTab(page);
+	await backstage(page)
+		.getByRole('button', { name: /Blank Presentation/u })
+		.first()
+		.click();
+}
+
+/** Trust Center > Open presentations in Protected View. */
+async function openInProtectedView(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		localStorage.setItem(
+			'pptx-viewer-prefs',
+			JSON.stringify({ options: { trust: { openInProtectedView: true } } }),
+		);
+	});
+}
+
 test('File > Open asks once about unsaved changes, before the file picker', async ({ page }) => {
 	await page.goto('./');
 	await page.locator('#file-input').setInputFiles(fixture('sample-deck.pptx'));
@@ -67,13 +85,34 @@ test('File > Open asks once about unsaved changes, before the file picker', asyn
 	await expect(question(page)).toHaveCount(0);
 });
 
+test('File > New asks before it leaves an edited file', async ({ page }) => {
+	await page.goto('./');
+	await page.locator('#file-input').setInputFiles(fixture('sample-deck.pptx'));
+	await expect(page.getByText(/\b1 of 7\b/u).first()).toBeVisible({ timeout: 90_000 });
+	await page.getByRole('button', { name: 'New Slide', exact: true }).first().click();
+	await expect(page.getByText(/\bof 8\b/u).first()).toBeVisible();
+	await newBlank(page);
+	await question(page).getByRole('button', { name: 'Cancel' }).click();
+	await expect(page.getByText(/\bof 8\b/u).first()).toBeVisible();
+	await newBlank(page);
+	await question(page).getByRole('button', { name: 'Discard' }).click();
+	await expect(page.getByText(/\b1 of 1\b/u).first()).toBeVisible({ timeout: 60_000 });
+});
+
+test('a presentation created from Protected View can be edited', async ({ page }) => {
+	await openInProtectedView(page);
+	await page.goto('./');
+	await page.locator('#file-input').setInputFiles(fixture('sample-deck.pptx'));
+	await expect(page.getByText(/\b1 of 7\b/u).first()).toBeVisible({ timeout: 90_000 });
+	await newBlank(page);
+	await expect(page.getByText(/\b1 of 1\b/u).first()).toBeVisible({ timeout: 60_000 });
+	await expect(question(page)).toHaveCount(0);
+	await page.getByRole('button', { name: 'New Slide', exact: true }).first().click();
+	await expect(page.getByText(/\bof 2\b/u).first()).toBeVisible();
+});
+
 test('a presentation created while another loads is not in Protected View', async ({ page }) => {
-	await page.addInitScript(() => {
-		localStorage.setItem(
-			'pptx-viewer-prefs',
-			JSON.stringify({ options: { trust: { openInProtectedView: true } } }),
-		);
-	});
+	await openInProtectedView(page);
 	await page.goto('./');
 	await page.locator('#file-input').setInputFiles({
 		name: 'long.pptx',
@@ -81,11 +120,7 @@ test('a presentation created while another loads is not in Protected View', asyn
 		buffer: Buffer.from(await makePptxOpeningDeck(PPTX_OPEN_LARGE)),
 	});
 	await expect(page.locator('[data-pptx-loading-slides]')).toBeVisible({ timeout: 45_000 });
-	await openFileTab(page);
-	await backstage(page)
-		.getByRole('button', { name: /Blank Presentation/u })
-		.first()
-		.click();
+	await newBlank(page);
 	await expect(page.getByText(/\b1 of 1\b/u).first()).toBeVisible({ timeout: 60_000 });
 	await expect(question(page)).toHaveCount(0);
 	await page.getByRole('button', { name: 'New Slide', exact: true }).first().click();

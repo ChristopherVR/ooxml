@@ -321,6 +321,22 @@ describe('createAutosaveController inline drafts and a clean editor', () => {
 		]);
 	});
 
+	it('writes nothing for a replaced document whose edits the user discarded', async () => {
+		const writeSnapshot = vi.fn(async () => undefined);
+		const controller = createAutosaveController({
+			getActivation: () => ({ active: true }),
+			getFilePath: () => 'old.pptx',
+			getIntervalMs: () => INTERVAL,
+			serialize: async () => new Uint8Array([1]),
+			writeSnapshot,
+		});
+		controller.markEdited();
+		controller.releaseDocument(true);
+		await vi.advanceTimersByTimeAsync(INTERVAL * 2);
+		expect(writeSnapshot).not.toHaveBeenCalled();
+		expect(controller.getSnapshot().dirty).toBe(false);
+	});
+
 	it('writes nothing for a replaced document without edits', async () => {
 		const writeSnapshot = vi.fn(async () => undefined);
 		const controller = createAutosaveController({

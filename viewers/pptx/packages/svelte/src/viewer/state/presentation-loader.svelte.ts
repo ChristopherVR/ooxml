@@ -97,6 +97,8 @@ export class PresentationLoader {
 	source: Uint8Array | ArrayBuffer | null = null;
 	/** Told that a load starts, whoever asked for it. */
 	onLoadStarted?: () => void;
+	/** Told when the whole presentation has loaded without an error. */
+	onLoaded?: () => void;
 	/** Parsed slides with lazily-loaded image URLs patched in. */
 	slides = $state.raw<PptxSlide[]>([]);
 	/** Parsed slide-master hierarchy for the dedicated master workspace. */

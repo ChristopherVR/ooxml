@@ -1,11 +1,17 @@
-import { backstagePresentationBytes } from './backstage';
+import type { DocumentStorage } from 'ooxml-core/embedding';
+
+import { forgetFailedRecovery } from './autosave-recovery';
+import { backstagePresentationBytes, readBackstageRecentFile } from './backstage';
 import type { SaveProgressController } from './controller/save-progress-controller';
+import { openPptxFile } from './open-file-picker';
+import { rememberSessionDeck } from './session-restore';
 import { confirmDiscardChangesDialog, type ViewerDialogContext } from './viewer-dialogs';
 
 /**
- * File > New, Open, Recent and the cloud places put another presentation in this one's place. This
- * is the one decision behind them for every binding: ask first when work could be lost, never let
- * a slow New land on a presentation that was opened after it, and report what failed.
+ * File > New, Open, Recent, the cloud places and Version History put another presentation in this
+ * one's place. This is the one decision behind them for every binding: ask first when work could be
+ * lost, never let a slow New land on a presentation that was opened after it, and report what
+ * failed.
  *
  * A host that sets new bytes or calls the viewer's API does not come through here, so it is never
  * asked. Neither is one that handles File > Open itself (`onOpenFile`): what becomes of the open
@@ -27,11 +33,16 @@ export interface OpenReplacement<T> {
 	read: () => T | null | undefined | Promise<T | null | undefined>;
 	/** Loads what was read. */
 	load: (file: T) => unknown;
+	/** What this browser tab reopens after a refresh, once the presentation has loaded. */
+	remember?: (file: T) => { fileName: string; data: Uint8Array };
 }
 
 export interface NewReplacement {
 	templateId: string;
-	/** Whether the open deck has no whole package yet, so New must open like a file. */
+	/**
+	 * Whether New opens like a file instead of swapping the slides: the open deck has no whole
+	 * package yet, Undo could not give it its file back, or Protected View locks it.
+	 */
 	opensAsFile: () => boolean;
 	/** Whether Undo brings the old slides back after {@link swap}; then nothing is lost. */
 	undoable: boolean;
@@ -42,17 +53,32 @@ export interface NewReplacement {
 }
 
 export interface DeckReplacement {
-	/** File > Open and Recent. Asks before `read`, so no picker opens after a "no". */
-	open: <T>(request: OpenReplacement<T>) => Promise<void>;
+	/** Asks before `read`, so no picker opens after a "no". Tells whether something was loaded. */
+	open: <T>(request: OpenReplacement<T>) => Promise<boolean>;
+	/** File > Open > this device. */
+	openDevice: (load: (buffer: ArrayBuffer) => unknown) => Promise<boolean>;
+	/** File > Open > Recent. */
+	openRecent: (
+		key: string,
+		storage: DocumentStorage | undefined,
+		load: (bytes: Uint8Array) => unknown,
+	) => Promise<boolean>;
+	/** Version History: a version that is not loaded after all stays on offer. */
+	restoreVersion: (bytes: Uint8Array, load: (bytes: Uint8Array) => unknown) => Promise<void>;
 	/** File > New. */
 	create: (request: NewReplacement) => Promise<void>;
 	/** Every load calls this as it starts, whoever asked for it. */
 	loadStarted: () => void;
+	/** Every load calls this when the whole presentation is there, never after a failure. */
+	loaded: () => void;
 }
 
 export function createDeckReplacement(options: DeckReplacementOptions): DeckReplacement {
 	let loads = 0;
 	let asking = false;
+	/** The tab's deck after a refresh: of the load asked for here, then of the one that runs. */
+	let requested: (() => void) | undefined;
+	let loading: (() => void) | undefined;
 
 	/** Whether the request may go on. Without a question this answers in the same task. */
 	const mayReplace = (kind: 'new' | 'open'): true | Promise<boolean> => {
@@ -80,26 +106,61 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 		}
 	};
 
+	const open = async <T>({ read, load, remember }: OpenReplacement<T>): Promise<boolean> => {
+		let opened = false;
+		await run(async () => {
+			const answer = mayReplace('open');
+			if (answer !== true && !(await answer)) {
+				return;
+			}
+			const before = loads;
+			const found = read();
+			// A file at hand loads in the same task.
+			const file = found instanceof Promise ? await found : found;
+			if (file && loads === before) {
+				loads += 1;
+				opened = true;
+				requested =
+					remember &&
+					(() => {
+						const { fileName, data } = remember(file);
+						void rememberSessionDeck(fileName, data);
+					});
+				await load(file);
+			}
+		});
+		return opened;
+	};
+
 	return {
 		loadStarted() {
 			loads += 1;
+			loading = requested;
+			requested = undefined;
 			options.saves.documentChanged();
 		},
-		open: ({ read, load }) =>
-			run(async () => {
-				const answer = mayReplace('open');
-				if (answer !== true && !(await answer)) {
-					return;
-				}
-				const before = loads;
-				const found = read();
-				// A file at hand loads in the same task.
-				const file = found instanceof Promise ? await found : found;
-				if (file && loads === before) {
-					loads += 1;
-					await load(file);
-				}
+		loaded() {
+			loading?.();
+			loading = undefined;
+		},
+		open,
+		openDevice: (load) =>
+			open({
+				read: openPptxFile,
+				load: ({ buffer }) => load(buffer),
+				remember: ({ file, buffer }) => ({ fileName: file.name, data: new Uint8Array(buffer) }),
 			}),
+		openRecent: (key, storage, load) =>
+			open({
+				read: () => readBackstageRecentFile(key, storage),
+				load,
+				remember: (data) => ({ fileName: key, data }),
+			}),
+		async restoreVersion(bytes, load) {
+			if (!(await open({ read: () => bytes, load }))) {
+				forgetFailedRecovery(bytes);
+			}
+		},
 		create: ({ templateId, opensAsFile, undoable, swap, load }) =>
 			run(async () => {
 				if (opensAsFile() || !undoable) {

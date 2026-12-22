@@ -232,8 +232,8 @@ export class AutosaveController {
 	}
 
 	/** File > New is about to replace the document: keep its last edits under its own key. */
-	releaseDocument(): void {
-		this.#engine.releaseDocument();
+	releaseDocument(discard?: boolean): void {
+		this.#engine.releaseDocument(discard);
 	}
 
 	markVbaEdited(): void {

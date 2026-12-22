@@ -3280,7 +3280,10 @@ export class PowerPointViewerComponent
 
 		// `load` / `error`: the Svelte and vanilla bindings' load notifications.
 		const notifyLoad = createLoadNotifier({
-			load: (detail) => this.load.emit(detail),
+			load: (detail) => {
+				this.fileIO.replacement.loaded();
+				this.load.emit(detail);
+			},
 			error: (message) => this.error.emit(message),
 		});
 		effect(() => {
@@ -4168,10 +4171,11 @@ export class PowerPointViewerComponent
 
 	protected onCreatePresentation(templateId: string): void {
 		// While a deck loads, or after its load failed, there is no package whose slides could be
-		// swapped: the new presentation opens like a file.
+		// swapped, and Protected View locks the ones that are there: the new presentation opens
+		// like a file.
 		void this.fileIO.replacement.create({
 			templateId,
-			opensAsFile: () => this.loader.deckLoading(),
+			opensAsFile: () => this.loader.deckLoading() || this.protectedViewActive(),
 			// `setSlides` starts a new undo history.
 			undoable: false,
 			swap: () => {
@@ -4183,7 +4187,10 @@ export class PowerPointViewerComponent
 				this.editor.setSlides(createBackstagePresentation(templateId));
 				this.activeSlideIndex.set(0);
 			},
-			load: (bytes) => this.fileIO.openCreated(bytes, this.hostDocumentName()),
+			load: (bytes) => {
+				this.autosave.releaseDocument(true);
+				this.fileIO.openCreated(bytes, this.hostDocumentName());
+			},
 		});
 	}
 
@@ -4862,7 +4869,9 @@ export class PowerPointViewerComponent
 
 	/** Swap the deck for a restored version-history snapshot. */
 	protected onRestoreVersion(bytes: Uint8Array): void {
-		this.fileIO.contentOverride.set(bytes);
+		void this.fileIO.replacement.restoreVersion(bytes, () =>
+			this.fileIO.contentOverride.set(bytes),
+		);
 	}
 
 	/** Apply one legacy preference snapshot onto the scattered live signals. */

@@ -257,14 +257,45 @@ describe('PptxViewer opening from a cloud place', () => {
 		expect(viewer.getSlideCount()).toBe(2);
 	});
 
-	it('starts a new presentation without a question, because Undo brings the old one back', async () => {
+	it('asks before New leaves an edited file, and not where Undo brings the slides back', async () => {
 		const { viewer } = await mount({ save: vi.fn(async () => undefined) });
+		viewer.addSlide(0);
+		viewer.createPresentation('blank');
+		answer('cancel');
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(viewer.getSlideCount()).toBe(3);
+		expect(viewer.getFileName()).toBe('Host.pptx');
+		viewer.createPresentation('blank');
+		answer('confirm');
+		await until(() => viewer.getSlideCount() === 1);
+		expect(viewer.canUndo()).toBe(false);
+
+		// This one has no file yet, so the next New is a step that Undo takes back.
+		viewer.addSlide(0);
 		viewer.addSlide(0);
 		viewer.createPresentation('blank');
 		expect(document.querySelector('office-ui-message-dialog')).toBeNull();
 		expect(viewer.getSlideCount()).toBe(1);
 		viewer.undo();
 		expect(viewer.getSlideCount()).toBe(3);
+	});
+
+	it('makes a new presentation editable when Protected View locks the open one', async () => {
+		localStorage.setItem(
+			'pptx-viewer-prefs',
+			JSON.stringify({ options: { trust: { openInProtectedView: true } } }),
+		);
+		try {
+			const { viewer } = await mount({ save: vi.fn(async () => undefined) });
+			viewer.addSlide(0);
+			expect(viewer.getSlideCount()).toBe(2);
+			viewer.createPresentation('blank');
+			await until(() => viewer.getSlideCount() === 1);
+			viewer.addSlide(0);
+			expect(viewer.getSlideCount()).toBe(2);
+		} finally {
+			localStorage.removeItem('pptx-viewer-prefs');
+		}
 	});
 
 	it.each(['host', 'cloud'])('never saves a new presentation over the %s file', async (from) => {
@@ -283,16 +314,16 @@ describe('PptxViewer opening from a cloud place', () => {
 			);
 		};
 		viewer.createPresentation('blank');
+		await until(() => viewer.getSlideCount() === 1);
 		expect(viewer.getSlideCount()).toBe(1);
 		expect(viewer.getFileName()).toBeUndefined();
 		// A host that stores the bytes itself (the Office suite) is told to keep its file.
 		expect((await viewer.getSaveSnapshot()).keepOriginal).toBe(true);
 		await save();
 
-		// Undo brings the old slides back, still without the file they came from.
+		// A clean document: Undo cannot bring slides back whose file is gone.
 		viewer.undo();
-		expect(viewer.getSlideCount()).toBe(from === 'cloud' ? 4 : 2);
-		await save();
+		expect(viewer.getSlideCount()).toBe(1);
 
 		await viewer.loadFile(await deck(2));
 		expect(viewer.getFileName()).toBe('Host.pptx');
