@@ -416,4 +416,45 @@ export const cases: readonly SecurityCase[] = [
 		},
 		expected: { saved: ['s1'], mine: false },
 	},
+	{
+		name: 'a value a peer spoils and takes out again leaves the deck readable',
+		limits: { ms: 2_000, heapMb: 160 },
+		run() {
+			/** Whether another change of the peer, on which the last one waits, never arrives. */
+			const idsRead = (isLate: boolean) => {
+				const peer = new Y.Doc();
+				const elements = [
+					{ ...box, id: 't', type: 'table', tableData: { columnWidths: [1], rows: [] } },
+					{ ...box, id: 'g', type: 'group', children: [] },
+				];
+				const slide = { id: 's', rId: 'rId2', slideNumber: 1, elements } as unknown as PptxSlide;
+				reconcileSlidesInYDoc([slide], peer as unknown as YDocLike, factories);
+				const receiver = new Y.Doc();
+				Y.applyUpdate(receiver, Y.encodeStateAsUpdate(peer));
+				const sent: Uint8Array[] = [];
+				peer.on('update', (update: Uint8Array) => sent.push(update));
+				const shared = peer.getArray<Y.Map<unknown>>(YDOC_SLIDES_KEY).get(0);
+				const [table, group] = (shared.get('elements') as Y.Array<Y.Map<unknown>>).toArray();
+				const change = (edit: (map: Y.Map<unknown>, key: string) => void) =>
+					peer.transact(() => {
+						edit(table!, '_td');
+						edit(group!, '_ch');
+					});
+				change((map, key) => map.set(key, '{bad'));
+				change((map) => map.set('altText', 'first'));
+				change((map, key) => {
+					map.set('altText', 'second');
+					map.delete(key);
+				});
+				const read = () =>
+					readSlidesFromYDoc(receiver as unknown as YDocLike)[0]?.elements.map(({ id }) => id);
+				Y.applyUpdate(receiver, sent[0]!);
+				read();
+				(isLate ? [2] : [1, 2]).forEach((at) => Y.applyUpdate(receiver, sent[at]!));
+				return read();
+			};
+			return { all: idsRead(false), late: idsRead(true) };
+		},
+		expected: { all: ['t', 'g'], late: ['t', 'g'] },
+	},
 ];

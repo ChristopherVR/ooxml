@@ -516,18 +516,24 @@ function hold(ymap: YMapLike, key: string, text: string, named: unknown): void {
 		lastHeld.set(ymap, held.set(key, new Map(pair)));
 	}
 }
-/** A value and its note as `ymap` has them, or as it last had them when it now has neither. */
-function heldBy(ymap: YMapLike, key: string): Kept {
+/** Whether a change is waiting for an earlier one. Without it, what is not there was taken out. */
+function isWaiting(ydoc: YDocLike): boolean {
+	const { store } = ydoc as { store?: { pendingStructs?: unknown; pendingDs?: unknown } };
+	return Boolean(store?.pendingStructs ?? store?.pendingDs);
+}
+/** A value and its note as `ymap` has them, or as it last had them while a change is waiting. */
+function heldBy(ydoc: YDocLike, ymap: YMapLike, key: string): Kept {
 	const text = ymap.get(key);
 	if (typeof text !== 'string') {
-		return lastHeld.get(ymap)?.get(key) ?? ymap;
+		return (isWaiting(ydoc) && lastHeld.get(ymap)?.get(key)) || ymap;
 	}
 	hold(ymap, key, text, ymap.get(noteKey(key)));
 	return ymap;
 }
 /** What `ymap` lacks only because a change has yet to arrive in full, by key. */
-export function awaitedValues(ymap: YMapLike): Map<string, unknown> {
-	const held = [...(lastHeld.get(ymap) ?? [])].filter(([key]) => ymap.get(key) === undefined);
+export function awaitedValues(ydoc: YDocLike, ymap: YMapLike): Map<string, unknown> {
+	const all = isWaiting(ydoc) ? [...(lastHeld.get(ymap) ?? [])] : [];
+	const held = all.filter(([key]) => ymap.get(key) === undefined);
 	return new Map(held.flatMap(([, pair]) => [...pair]).filter(([, value]) => value !== undefined));
 }
 
@@ -597,7 +603,7 @@ export function roomEdits(
 			for (const key of Object.keys(FIELDS)) {
 				const name = valueKey(place, key);
 				if (byValue.has(name) && !before.has(name)) {
-					const held = heldBy(ymap, key);
+					const held = heldBy(ydoc, ymap, key);
 					const keys = [key, noteKey(key)];
 					before.set(name, new Map(keys.map((item) => [item, held.get(item)])));
 				}
@@ -752,7 +758,7 @@ export function roomEdits(
 
 	return {
 		read(ymap, place, key, lost) {
-			const kept = heldBy(ymap, key);
+			const kept = heldBy(ydoc, ymap, key);
 			const raw = textAt(kept, key);
 			if (raw === undefined && NEVER_EMPTY.has(FIELDS[key]!)) {
 				return undefined;
@@ -775,7 +781,7 @@ export function roomEdits(
 		},
 		write(ymap, place, key, next, isNew = false) {
 			const name = valueKey(place, key);
-			const kept: Kept | undefined = isNew ? before.get(name) : heldBy(ymap, key);
+			const kept: Kept | undefined = isNew ? before.get(name) : heldBy(ydoc, ymap, key);
 			if (!kept) {
 				// A new item: what was noted for one of the same id before it is not about this one.
 				forget(name);
@@ -842,7 +848,7 @@ export function roomEdits(
 					done.add(name);
 					const mark = noteKey(key);
 					// An item that the undo brought back has only what it has now.
-					const held = heldBy(ymap, key);
+					const held = heldBy(ydoc, ymap, key);
 					const was: Kept = before.get(name) ?? new Map([key, mark].map((k) => [k, held.get(k)]));
 					const kept = textAt(was, key);
 					const found = state(was, name, key);

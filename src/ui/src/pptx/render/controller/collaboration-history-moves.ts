@@ -104,7 +104,7 @@ export function createMoveRepair(
 	let counted = notedEdits(ydoc).size;
 	const assets = getAssetsMap(ydoc);
 	let known = indexMaps(slides);
-	const deletedValues = createDeletedValues(slides);
+	const deletedValues = createDeletedValues(ydoc, slides);
 	/** A slide as every reader sees it, with the changes `edits` still has to merge. */
 	const read = (map: YMapLike, edits = roomEdits(ydoc)): PptxSlide =>
 		readSlideFromYMap(map, assets, undefined, edits);

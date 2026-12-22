@@ -10,7 +10,7 @@
 import type { UndoManager } from 'yjs';
 
 import { awaitedValues } from '../collaboration-reconcile';
-import type { YArrayLike, YMapLike } from '../collaboration-sync';
+import type { YArrayLike, YDocLike, YMapLike } from '../collaboration-sync';
 
 type StackItem = UndoManager['undoStack'][number];
 type Values = ReadonlyMap<string, unknown>;
@@ -32,8 +32,8 @@ function forEachMap(slides: YArrayLike, visit: (map: YMapLike, name: string) => 
 }
 
 /** The fields of a map; not its text or its shapes, which Yjs restores by their own parts. */
-function valuesOf(map: YMapLike): Values {
-	const values = awaitedValues(map);
+function valuesOf(ydoc: YDocLike, map: YMapLike): Values {
+	const values = awaitedValues(ydoc, map);
 	map.forEach((value: unknown, key: string) => {
 		if (typeof (value as { observe?: unknown } | null)?.observe !== 'function') {
 			values.set(key, value);
@@ -55,7 +55,7 @@ export interface DeletedValues {
 	fill: (item: StackItem, before: ReadonlySet<YMapLike>) => void;
 }
 
-export function createDeletedValues(slides: YArrayLike): DeletedValues {
+export function createDeletedValues(ydoc: YDocLike, slides: YArrayLike): DeletedValues {
 	const key = Symbol('deleted-values');
 	let held: Map<YMapLike, { name: string; values: Values }> | undefined;
 	const present = (): Set<YMapLike> => {
@@ -68,7 +68,7 @@ export function createDeletedValues(slides: YArrayLike): DeletedValues {
 	return {
 		hold() {
 			held = new Map();
-			forEachMap(slides, (map, name) => held!.set(map, { name, values: valuesOf(map) }));
+			forEachMap(slides, (map, name) => held!.set(map, { name, values: valuesOf(ydoc, map) }));
 		},
 		record(item) {
 			const now = present();

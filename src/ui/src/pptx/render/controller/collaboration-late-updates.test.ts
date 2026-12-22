@@ -237,6 +237,15 @@ describe('a shape deleted while somebody else changes it', () => {
 		}
 	});
 
+	it('leaves a table out that somebody took out of its shape', () => {
+		const { author, other } = room([10, 11]);
+		const [slide] = author.doc.getArray<Y.Map<unknown>>('pptx:slides').toArray();
+		(slide!.get('elements') as Y.Array<Y.Map<unknown>>).get(1).delete('_td');
+		Y.applyUpdate(other.doc, Y.encodeStateAsUpdate(author.doc), 'remote');
+		const [page] = readSlidesFromYDoc(other.doc) as unknown as Page[];
+		expect(page!.elements[1]).not.toHaveProperty('tableData');
+	});
+
 	it('comes back with the fields it had, also when it is deleted and restored again', () => {
 		for (const ids of ORDERS) {
 			const { author, other, settle } = room(ids);
