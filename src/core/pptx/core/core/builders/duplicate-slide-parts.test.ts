@@ -45,11 +45,12 @@ async function sourceDeck(withDependencies = false): Promise<Uint8Array> {
 	slide.addMedia('audio', 'data:audio/wav;base64,UklGRgQAAABXQVZF');
 	data.slides.push(slide.build());
 	const zip = await JSZip.loadAsync(await handler.save(data.slides));
-	const slideXml = await zip.file(at(data.slides, 0).id)!.async('string');
+	const slidePart = at(await slideParts(zip), 0);
+	const slideXml = await zip.file(slidePart)!.async('string');
 	const withLink = slideXml.replace('</a:rPr>', '<a:hlinkClick r:id="sourceLink42"/></a:rPr>');
 	expect(withLink).not.toBe(slideXml);
-	zip.file(at(data.slides, 0).id, withLink);
-	const relsPath = relationshipsPartFor(at(data.slides, 0).id);
+	zip.file(slidePart, withLink);
+	const relsPath = relationshipsPartFor(slidePart);
 	const rels = parseRelationships(await zip.file(relsPath)!.async('string'));
 	rels.set('sourceLink42', {
 		id: 'sourceLink42',
@@ -119,6 +120,18 @@ async function sourceDeck(withDependencies = false): Promise<Uint8Array> {
 	return zip.generateAsync({ type: 'uint8array' });
 }
 
+/** The slide parts in deck order. A slide keeps its own id over a save, so the id does not tell. */
+async function slideParts(zip: JSZip): Promise<string[]> {
+	const part = 'ppt/presentation.xml';
+	const relationships = parseRelationships(
+		await zip.file(relationshipsPartFor(part))!.async('string'),
+	);
+	const xml = await zip.file(part)!.async('string');
+	return [...xml.matchAll(/<p:sldId [^>]*r:id="([^"]+)"/gu)].map(([, id]) =>
+		resolvePartPath(part, relationships.get(id!)!.target),
+	);
+}
+
 async function relatedPart(zip: JSZip, part: string, type: string): Promise<string> {
 	const relationships = parseRelationships(
 		await zip.file(relationshipsPartFor(part))!.async('string'),
@@ -174,17 +187,18 @@ describe('duplicated slide package ownership', () => {
 			const clone = at(data.slides, 1);
 			const saved = await handler.save(data.slides);
 			const zip = await JSZip.loadAsync(saved);
-			await assertResolvedReferences(zip, original.id);
-			await assertResolvedReferences(zip, clone.id);
+			const [originalPart, clonePart] = (await slideParts(zip)) as [string, string];
+			await assertResolvedReferences(zip, originalPart);
+			await assertResolvedReferences(zip, clonePart);
 			for (const type of ['chart', 'notesSlide', 'image', 'media']) {
-				const sourcePart = await relatedPart(zip, original.id, type);
-				const clonedPart = await relatedPart(zip, clone.id, type);
+				const sourcePart = await relatedPart(zip, originalPart, type);
+				const clonedPart = await relatedPart(zip, clonePart, type);
 				expect(clonedPart).not.toBe(sourcePart);
 				if (type === 'notesSlide')
-					expect(await relatedPart(zip, clonedPart, 'slide')).toBe(clone.id);
+					expect(await relatedPart(zip, clonedPart, 'slide')).toBe(clonePart);
 			}
 			const cloneRels = parseRelationships(
-				await zip.file(relationshipsPartFor(clone.id))!.async('string'),
+				await zip.file(relationshipsPartFor(clonePart))!.async('string'),
 			);
 			expect([...cloneRels.values()].find((rel) => rel.type.endsWith('/hyperlink'))).toMatchObject({
 				mode: 'External',
@@ -219,9 +233,10 @@ describe('duplicated slide package ownership', () => {
 		const data = await handler.load(buffer(await sourceDeck(true)));
 		data.slides.push(duplicateSlide(at(data.slides, 0), 2));
 		const zip = await JSZip.loadAsync(await handler.save(data.slides));
-		const sourceChart = await relatedPart(zip, at(data.slides, 0).id, 'chart');
-		const clonedChart = await relatedPart(zip, at(data.slides, 1).id, 'chart');
-		await assertResolvedReferences(zip, at(data.slides, 1).id);
+		const parts = await slideParts(zip);
+		const sourceChart = await relatedPart(zip, at(parts, 0), 'chart');
+		const clonedChart = await relatedPart(zip, at(parts, 1), 'chart');
+		await assertResolvedReferences(zip, at(parts, 1));
 		await assertResolvedReferences(zip, clonedChart);
 		expect(await zip.file(clonedChart)!.async('string')).toBe(
 			await zip.file(sourceChart)!.async('string'),
@@ -264,12 +279,13 @@ describe('duplicated slide package ownership', () => {
 		const data = await handler.load(buffer(bytes));
 		data.slides.push(duplicateSlide(at(data.slides, 0), data.slides.length + 1));
 		const zip = await JSZip.loadAsync(await handler.save(data.slides));
-		const sourcePart = await relatedPart(zip, at(data.slides, 0).id, 'chart');
-		const copiedPart = await relatedPart(zip, data.slides.at(-1)!.id, 'chart');
+		const parts = await slideParts(zip);
+		const sourcePart = await relatedPart(zip, at(parts, 0), 'chart');
+		const copiedPart = await relatedPart(zip, parts.at(-1)!, 'chart');
 		expect(await zip.file(copiedPart)!.async('uint8array')).toEqual(
 			await zip.file(sourcePart)!.async('uint8array'),
 		);
-		await assertResolvedReferences(zip, data.slides.at(-1)!.id);
+		await assertResolvedReferences(zip, parts.at(-1)!);
 		await assertResolvedReferences(zip, copiedPart);
 	});
 
@@ -286,9 +302,10 @@ describe('duplicated slide package ownership', () => {
 		/** The numbers in the first sheet of the workbook each chart reads. */
 		const workbooks = async (saved: ArrayBuffer) => {
 			const zip = await JSZip.loadAsync(saved);
+			const parts = await slideParts(zip);
 			return Promise.all(
-				[source, copy].map(async (slide) => {
-					const part = await relatedPart(zip, await relatedPart(zip, slide.id, 'chart'), 'package');
+				[at(parts, 2), parts.at(-1)!].map(async (slide) => {
+					const part = await relatedPart(zip, await relatedPart(zip, slide, 'chart'), 'package');
 					const sheet = (await loadXlsx(await zip.file(part)!.async('uint8array'))).sheets[0]!;
 					return [...sheet.rows.values()].flatMap((row) =>
 						[...row.values()]
@@ -318,15 +335,16 @@ describe('duplicated slide package ownership', () => {
 		data.slides.push(duplicateSlide(at(data.slides, 0), 2));
 		data.slides.push(new SlideBuilder(3).addImage('data:image/png;base64,AQID').build());
 		const zip = await JSZip.loadAsync(await handler.save(data.slides));
-		const sourceImage = await relatedPart(zip, at(data.slides, 0).id, 'image');
-		const clonedImage = await relatedPart(zip, at(data.slides, 1).id, 'image');
-		const newImage = await relatedPart(zip, at(data.slides, 2).id, 'image');
+		const parts = await slideParts(zip);
+		const sourceImage = await relatedPart(zip, at(parts, 0), 'image');
+		const clonedImage = await relatedPart(zip, at(parts, 1), 'image');
+		const newImage = await relatedPart(zip, at(parts, 2), 'image');
 		expect(newImage).not.toBe(clonedImage);
 		expect(await zip.file(clonedImage)!.async('uint8array')).toEqual(
 			await zip.file(sourceImage)!.async('uint8array'),
 		);
 		expect(await zip.file(newImage)!.async('uint8array')).toEqual(new Uint8Array([1, 2, 3]));
-		await assertResolvedReferences(zip, at(data.slides, 2).id);
+		await assertResolvedReferences(zip, at(parts, 2));
 	});
 
 	it('does not copy unrelated parts when a foreign blank slide has a colliding rId', async () => {
@@ -339,7 +357,7 @@ describe('duplicated slide package ownership', () => {
 		data.slides.push(unrelated);
 		const zip = await JSZip.loadAsync(await handler.save(data.slides));
 		const relationships = parseRelationships(
-			await zip.file(relationshipsPartFor(unrelated.id))!.async('string'),
+			await zip.file(relationshipsPartFor((await slideParts(zip)).at(-1)!))!.async('string'),
 		);
 		expect(
 			[...relationships.values()].some(
