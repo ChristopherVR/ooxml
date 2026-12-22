@@ -13,7 +13,10 @@ import { children, getW, isElement, named, parseReadOnly, WORD_NS, type XmlEleme
 
 type Relationships = ReadonlyMap<string, Relationship>;
 
-export interface FoundChunk extends Pick<ImportedContent, 'inCell' | 'inBox' | 'story'> {
+export interface FoundChunk extends Pick<
+	ImportedContent,
+	'inCell' | 'inBox' | 'story' | 'siblings'
+> {
 	element: XmlElement;
 	/** The relationships of the part the element is in. */
 	rels: Relationships;
@@ -73,6 +76,7 @@ function visitBlocks(
 				element,
 				...(block && { before: block }),
 				...(previous && { after: previous }),
+				...(where.story !== undefined && { siblings: own.length }),
 				index,
 			});
 			continue;

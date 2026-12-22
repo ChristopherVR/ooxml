@@ -268,6 +268,7 @@ export async function readAltChunks(
 				...(found.inCell && { inCell: true as const }),
 				...(found.inBox && { inBox: true as const }),
 				...(found.story !== undefined && { story: found.story }),
+				...(found.siblings !== undefined && { siblings: found.siblings }),
 				...adopted,
 			});
 			if (chunk.incomplete)

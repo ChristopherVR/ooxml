@@ -275,6 +275,42 @@ describe('altChunk content', () => {
 		},
 	);
 
+	it('keeps the place of a chunk in a header whose paragraphs were replaced', async () => {
+		const { model, save } = await loadDocx(
+			await altChunkDocx(p('end'), [htmlPart('<p>in</p>')], undefined, [
+				{ kind: 'header', content: p('a') + chunkElement(1) + p('b') + chunkElement(1) },
+			]),
+		);
+		const header = model.sections![0]!.headers!.default!;
+		const read = header.blocks as Paragraph[];
+		const typed = (text: string): Paragraph => ({
+			type: 'paragraph',
+			id: `new-${text}`,
+			runs: [{ text }],
+		});
+		const headerOf = (own: DocumentModel) =>
+			texts(withImportedContent(own).sections![0]!.headers!.default!.blocks as Paragraph[]);
+		for (const [blocks, expected] of [
+			[
+				[typed('c'), typed('d')],
+				['c', 'in', 'd', 'in'],
+			],
+			[[typed('c')], ['c', 'in', 'in']],
+			[
+				[typed('c'), typed('d'), typed('e')],
+				['c', 'd', 'e', 'in', 'in'],
+			],
+			[
+				[typed('c'), typed('d'), read[1]!],
+				['c', 'd', 'in', 'b', 'in'],
+			],
+		] as const) {
+			header.blocks = [...blocks];
+			expect(headerOf(model)).toEqual(expected);
+			expect(headerOf((await loadDocx(await save(model))).model)).toEqual(expected);
+		}
+	});
+
 	it('shows a package whose parts are UTF-16', async () => {
 		const zip = await JSZip.loadAsync(await altChunkDocx(p('wide'), []));
 		const xml = await zip.file('word/document.xml')!.async('string');

@@ -21,6 +21,8 @@ export interface ImportedContent {
 	after?: string;
 	/** How many blocks of the body come before it, for a chunk whose neighbours were deleted. */
 	index: number;
+	/** How many blocks its header, footer or note was read with. */
+	siblings?: number;
 	/** It stands in a table cell or a text box, so it goes when its neighbours do. */
 	inCell?: true;
 	inBox?: true;
@@ -53,6 +55,25 @@ const sourceIndex = (id: string): number => {
 	const digits = /^[pt](\d{1,9})$/.exec(id)?.[1];
 	return digits === undefined ? -1 : Number(digits);
 };
+
+/**
+ * Where saving leaves a chunk of a header, footer or note among `blocks` once the blocks beside it
+ * are gone (`write-slots.ts`): as many blocks take the places of the old ones, else the new ones
+ * go where the first removed block was, before the chunk that followed it.
+ */
+function looseIndex(content: ImportedContent, blocks: readonly Block[]): number {
+	if (!content.index || content.siblings === blocks.length)
+		return Math.min(content.index, blocks.length);
+	const [kind, note] = content.story!.split(':');
+	const prefix =
+		note === undefined
+			? `${content.story!.replace(/[^a-z0-9]+/gi, '')}-`
+			: `${kind === 'footnote' ? 'fn' : 'en'}${note}-`;
+	const next = blocks.findIndex(
+		({ id }) => id.startsWith(prefix) && sourceIndex(id.slice(prefix.length)) >= content.index,
+	);
+	return next < 0 ? blocks.length : next;
+}
 
 /**
  * Where each chunk goes among the blocks a document has now: beside the block it stood next to,
@@ -254,10 +275,9 @@ export function withImportedContent(model: DocumentModel): DocumentModel {
 	const insertions: Insertions = { before: new Map(), after: new Map() };
 	const end: Block[] = [];
 	/**
-	 * What a header, footer or note shows before its own blocks: the chunks that stood beside none of
-	 * them. A story that held only a chunk is saved with it before the text typed since.
+	 * The chunks of headers, footers and notes that stood beside none of the blocks there now.
 	 */
-	const leading = new Map<string, Block[]>();
+	const loose = new Map<string, ImportedContent[]>();
 	const body = model.blocks.map((block) => block.id);
 	for (const place of importedContentPlaces(contents, ids, body)) {
 		if (place.block === undefined) {
@@ -267,22 +287,28 @@ export function withImportedContent(model: DocumentModel): DocumentModel {
 		const side = place.after ? insertions.after : insertions.before;
 		side.set(place.block, [...(side.get(place.block) ?? []), ...place.content.blocks]);
 	}
-	for (const { story, before, after, inCell, inBox, blocks } of contents)
-		if (
-			story !== undefined &&
-			!inCell &&
-			!inBox &&
-			![before, after].some((id) => id && ids.has(id))
-		)
-			leading.set(story, [...(leading.get(story) ?? []), ...blocks]);
+	for (const content of contents) {
+		const { story, before, after, inCell, inBox } = content;
+		if (story === undefined || inCell || inBox) continue;
+		if ([before, after].some((id) => id !== undefined && ids.has(id))) continue;
+		loose.set(story, [...(loose.get(story) ?? []), content]);
+	}
 	/** One result for each list, since sections share their headers and footers. */
 	const done = new Map<Block[], Block[]>();
 	const inStory = (blocks: Block[], story: string | undefined): Block[] => {
 		let next = done.get(blocks);
 		if (!next) {
-			const lead = story === undefined ? undefined : leading.get(story);
-			const own = insertInto(blocks, insertions, depth);
-			next = lead ? [...lead, ...own] : own;
+			const chunks = story === undefined ? undefined : loose.get(story);
+			if (chunks) {
+				next = [];
+				let from = 0;
+				for (const chunk of chunks) {
+					const to = Math.max(from, looseIndex(chunk, blocks));
+					next = next.concat(insertInto(blocks.slice(from, to), insertions, depth), chunk.blocks);
+					from = to;
+				}
+				next = next.concat(insertInto(blocks.slice(from), insertions, depth));
+			} else next = insertInto(blocks, insertions, depth);
 			done.set(blocks, next);
 		}
 		return next;

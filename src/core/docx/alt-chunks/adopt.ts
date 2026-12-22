@@ -9,7 +9,7 @@ import { twips } from '../units';
 
 export type AdoptedContent = Omit<
 	ImportedContent,
-	'partName' | 'before' | 'after' | 'index' | 'inCell' | 'inBox' | 'story'
+	'partName' | 'before' | 'after' | 'index' | 'inCell' | 'inBox' | 'story' | 'siblings'
 >;
 
 export interface AdoptOptions {
