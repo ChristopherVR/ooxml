@@ -14,6 +14,7 @@ import {
 	WordYjsCollaboration,
 } from 'ooxml-core/docx/ui';
 import { EditorPresence } from './editor-presence';
+import { clearLeftOut, reportLeftOut } from './left-out-notice';
 import * as sharedBody from './shared-body';
 import { SharedDrawings } from './shared-save';
 import { yjsPresence } from './yjs-presence';
@@ -21,11 +22,13 @@ import { yjsPresence } from './yjs-presence';
 export const docxCollaborationStack = {
 	CollaborationClient,
 	EditorPresence,
+	clearLeftOut,
 	WordYjsCollaboration,
 	equationEdited,
 	openCollaborationSession,
 	ownMarkup,
 	refreshWordYjsPresence,
+	reportLeftOut,
 	sharedBody,
 	SharedDrawings,
 	withOwnMarkup,

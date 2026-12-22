@@ -70,6 +70,8 @@ import type { PageNavigator } from './page-navigator';
 import type { HeadingNavigator } from './heading-navigator';
 import type { DocxChartFormatPane } from './chart-format-pane';
 import { HEADER_FOOTER_INPUT, leftOut, locksStories } from 'ooxml-core/docx/ui';
+import { LEFT_OUT_MESSAGE } from 'ooxml-core/collab/light';
+import { docxCollaborationStack } from './collaboration-loader';
 import { newPicturePartName } from './picture-commands';
 import { stageWatermarkPicture, watermarkPictureSize } from './watermark-picture';
 import { applyViewOptions, ViewOptions } from './view-options';
@@ -780,9 +782,7 @@ export class EditorCore {
 		this.refreshControls();
 		if (remote && leftOut.count > this.leftOutSeen && this.leftOutReported !== this.collab.ids) {
 			this.leftOutReported = this.collab.ids;
-			void import('./left-out-notice')
-				.then(({ reportLeftOut }) => reportLeftOut(this.element, this.locale))
-				.catch((error: unknown) => this.host.reportError(error));
+			docxCollaborationStack().reportLeftOut(this, LEFT_OUT_MESSAGE);
 		}
 		this.leftOutSeen = leftOut.count;
 		if (docChanged || remote) this.scheduleCollaborationSend();

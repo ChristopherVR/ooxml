@@ -1,10 +1,9 @@
 import { carryMergeRecords, saveDocx, type DocumentModel, type SaveOptions } from 'ooxml-core/docx';
 import { LEFT_OUT_MESSAGE } from 'ooxml-core/collab/light';
-import { translateCollabText } from 'ooxml-core/i18n';
+import { docxCollaborationStack } from './collaboration-loader';
 import { outgoingModel } from './current-model';
 import type { EditorCore } from './editor-core';
 import { modifiedStamp } from './editor-attributes';
-import { emit } from './events';
 import { savedTracking } from './forced-tracking';
 import { protectWordCopy } from './protected-copies';
 
@@ -23,7 +22,7 @@ export function saveEditorModel(
 	const tell = () => {
 		if (!own || told.has(own)) return;
 		told.add(own);
-		emit(core.element, 'document-warning', translateCollabText(LEFT_OUT_MESSAGE, core.locale));
+		docxCollaborationStack().reportLeftOut(core, LEFT_OUT_MESSAGE);
 	};
 	if (checked !== projection) tell();
 	// In a collaboration room forcing never writes the room's settings, so they are saved as is.

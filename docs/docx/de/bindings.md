@@ -152,26 +152,26 @@ Auch Änderungen an `reviewDisplay` werden weitergeleitet. Verwenden Sie `final`
 
 Die übrigen Eigenschaften werden in jedem Binding unter ihrem eigenen Namen gleich weitergeleitet: `documentModel`, `readOnly`, `locale`, `theme`, `showThumbnails`, `atomicFields`, `highlightEditableControls`, `contentLockAllowsFormatting`, `fieldShading`, `decorations`, `readAloud`, `showToolbar`, `hiddenActions`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `onlineVideoHosts`, `onlineVideoSearch`, `buildingBlocksStore`, `fieldFileSource`, `documentSigner`, `fonts`, `limits` und `customization`. Ihre Bedeutung steht in [der Element-API](/de/api). Die vollständige Liste ist `EDITOR_PROP_KEYS` im gemeinsamen Vertrag (`viewers/docx/packages/bindings/src/contract.ts`).
 
-| Elementereignis        | React / Solid / Vanilla-Option | Vue-Ereignis           | Angular-Output        | Svelte-Callback         |
-| ---------------------- | ------------------------------ | ---------------------- | --------------------- | ----------------------- |
-| `document-change`      | `onDocumentChange(model)`      | `document-change`      | `documentChange`      | `ondocumentchange`      |
-| `document-error`       | `onDocumentError(error)`       | `document-error`       | `documentError`       | `ondocumenterror`       |
-| `page-change`          | `onPageChange(detail)`         | `page-change`          | `pageChange`          | `onpagechange`          |
-| `dirty-change`         | `onDirtyChange(dirty)`         | `dirty-change`         | `dirtyChange`         | `ondirtychange`         |
-| `office-ribbon-add-in` | `onRibbonAddIn(detail)`        | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         |
-| `collaboration-change` | `onCollaborationChange(state)` | `collaboration-change` | `collaborationChange` | `oncollaborationchange` |
-| `field-select`         | `onFieldSelect(field)`         | `field-select`         | `fieldSelect`         | `onfieldselect`         |
-| `selection-change`     | `onSelectionChange(range)`     | `selection-change`     | `selectionChange`     | `onselectionchange`     |
-| `file-command`         | `onFileCommand(event)`         | `file-command`         | `fileCommand`         | `onfilecommand`         |
-| `document-warning`     | `onDocumentWarning(message)`   | `document-warning`     | `documentWarning`     | `ondocumentwarning`     |
-| `readonly-change`      | `onReadOnlyChange(readOnly)`   | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      |
-| `ribbon-action`        | `onRibbonAction(detail)`       | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
-| `ribbon-customize`     | `onRibbonCustomize(ids)`       | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
-| `document-load`        | `onDocumentLoad(detail)`       | `document-load`        | `documentLoad`        | `ondocumentload`        |
-| `zoom-change`          | `onZoomChange(percent)`        | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
-| `mode-change`          | `onModeChange(detail)`         | `mode-change`          | `modeChange`          | `onmodechange`          |
+| Elementereignis        | React / Solid / Vanilla-Option      | Vue-Ereignis           | Angular-Output        | Svelte-Callback         |
+| ---------------------- | ----------------------------------- | ---------------------- | --------------------- | ----------------------- |
+| `document-change`      | `onDocumentChange(model)`           | `document-change`      | `documentChange`      | `ondocumentchange`      |
+| `document-error`       | `onDocumentError(error)`            | `document-error`       | `documentError`       | `ondocumenterror`       |
+| `page-change`          | `onPageChange(detail)`              | `page-change`          | `pageChange`          | `onpagechange`          |
+| `dirty-change`         | `onDirtyChange(dirty)`              | `dirty-change`         | `dirtyChange`         | `ondirtychange`         |
+| `office-ribbon-add-in` | `onRibbonAddIn(detail)`             | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         |
+| `collaboration-change` | `onCollaborationChange(state)`      | `collaboration-change` | `collaborationChange` | `oncollaborationchange` |
+| `field-select`         | `onFieldSelect(field)`              | `field-select`         | `fieldSelect`         | `onfieldselect`         |
+| `selection-change`     | `onSelectionChange(range)`          | `selection-change`     | `selectionChange`     | `onselectionchange`     |
+| `file-command`         | `onFileCommand(event)`              | `file-command`         | `fileCommand`         | `onfilecommand`         |
+| `document-warning`     | `onDocumentWarning(message, event)` | `document-warning`     | `documentWarning`     | `ondocumentwarning`     |
+| `readonly-change`      | `onReadOnlyChange(readOnly)`        | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      |
+| `ribbon-action`        | `onRibbonAction(detail)`            | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
+| `ribbon-customize`     | `onRibbonCustomize(ids)`            | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
+| `document-load`        | `onDocumentLoad(detail)`            | `document-load`        | `documentLoad`        | `ondocumentload`        |
+| `zoom-change`          | `onZoomChange(percent)`             | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
+| `mode-change`          | `onModeChange(detail)`              | `mode-change`          | `modeChange`          | `onmodechange`          |
 
-`file-command` ist das einzige abbrechbare Ereignis. Deshalb erhält sein Handler das Ereignis selbst und nicht dessen Detail. Rufen Sie `event.preventDefault()` auf, um einen Dateibefehl zu übernehmen (Speichern, Öffnen, Neu und so weiter). `event.detail.command` gibt an, welcher Befehl es ist. Die Handler von Vue, Angular und Svelte erhalten dasselbe `CustomEvent`-Objekt. Die anderen Ereignisse übergeben ihr Detail direkt.
+`file-command` ist abbrechbar. Deshalb erhält sein Handler das Ereignis selbst und nicht dessen Detail. Rufen Sie `event.preventDefault()` auf, um einen Dateibefehl zu übernehmen (Speichern, Öffnen, Neu und so weiter). `event.detail.command` gibt an, welcher Befehl es ist. Die Handler von Vue, Angular und Svelte erhalten dasselbe `CustomEvent`-Objekt. `document-warning` übergibt `(message, event)`: Den Hinweis, dass Inhalte eines Mitbearbeiters ausgelassen wurden, zeigt der Editor selbst; `event.preventDefault()` verhindert das, wenn Sie ihn anzeigen (in Angular über das DOM-Ereignis, `(document-warning)="..."`). Die anderen Ereignisse übergeben ihr Detail direkt.
 
 ## Das imperative Handle {#the-imperative-handle}
 

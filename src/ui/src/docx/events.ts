@@ -42,6 +42,10 @@ export interface DocxEditorEventMap {
 	/** Loading, saving, printing or an edit failed. */
 	'document-error': CustomEvent<Error>;
 	/** Non-fatal notice, for example that a print layout could not be produced faithfully. */
+	/**
+	 * A non-fatal notice. The one about content of a co-author that was left out is cancelable: the
+	 * editor shows it in a bar unless the host calls `preventDefault()` to show it itself.
+	 */
 	'document-warning': CustomEvent<string>;
 	/**
 	 * Read-only changed: the user toggled it from the editor chrome, the host's switch changed or a

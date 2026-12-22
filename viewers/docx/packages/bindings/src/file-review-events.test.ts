@@ -77,11 +77,12 @@ describe('shared adapter: forwarded element events', () => {
 			onRibbonCustomize,
 		});
 		const action = { type: 'bold' };
-		binding.element.dispatchEvent(new CustomEvent('document-warning', { detail: 'Print issue' }));
+		const warning = new CustomEvent('document-warning', { detail: 'Print issue' });
+		binding.element.dispatchEvent(warning);
 		binding.element.dispatchEvent(new CustomEvent('readonly-change', { detail: DETAIL }));
 		binding.element.dispatchEvent(new CustomEvent('ribbon-action', { detail: action }));
 		binding.element.dispatchEvent(new CustomEvent('ribbon-customize', { detail: ['bold'] }));
-		expect(onDocumentWarning).toHaveBeenCalledWith('Print issue');
+		expect(onDocumentWarning).toHaveBeenCalledWith('Print issue', warning);
 		expect(onReadOnlyChange).toHaveBeenCalledWith(true, DETAIL);
 		expect(onRibbonAction).toHaveBeenCalledWith(action);
 		expect(onRibbonCustomize).toHaveBeenCalledWith(['bold']);
