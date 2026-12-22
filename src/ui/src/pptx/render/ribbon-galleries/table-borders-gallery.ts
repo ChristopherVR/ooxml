@@ -11,10 +11,10 @@
  *
  * @module render/ribbon-galleries/table-borders-gallery
  */
+import { CELL_LINE_KEYS } from 'ooxml-core/pptx';
 import type { PptxTableCellStyle } from 'ooxml-core/pptx';
 import {
 	NO_TABLE_EDGE,
-	TABLE_DIAGONAL_KEYS,
 	tableEdgeDrawn,
 	withTableEdge,
 } from 'ooxml-core/pptx/editor/render/table-cell-edges';
@@ -23,7 +23,7 @@ import type { TableEdgeLine } from 'ooxml-core/pptx/editor/render/table-cell-edg
 import type { RibbonGalleryModule } from './gallery-module';
 import type { RibbonGalleryContext, TableBorderPen } from './gallery-types';
 import { BORDER_ENTRIES as ENTRIES, borderTile as tile } from './table-border-entries';
-import type { BorderEntry as Entry, EdgeClass, Side } from './table-border-entries';
+import type { BorderEntry as Entry, Diagonal, EdgeClass, Side } from './table-border-entries';
 import { penWidthPx, tablePenOf } from './table-border-pen';
 import { mapCellStyles, selectionBounds, type TableSelectionBounds } from './table-layout-ops';
 
@@ -31,8 +31,8 @@ function penLine(pen: TableBorderPen): TableEdgeLine {
 	return { width: penWidthPx(pen.weight), color: pen.color, dash: pen.dash };
 }
 
-function diagonalDrawn(style: PptxTableCellStyle | undefined, diagonal: 'Down' | 'Up'): boolean {
-	const width = style?.[TABLE_DIAGONAL_KEYS[diagonal].width];
+function diagonalDrawn(style: PptxTableCellStyle | undefined, diagonal: Diagonal): boolean {
+	const width = style?.[CELL_LINE_KEYS[diagonal].width];
 	return typeof width === 'number' && width > 0;
 }
 
@@ -53,17 +53,17 @@ function edgesFor(
 		const bottom = row === range.maxRow ? has('outsideBottom') : has('insideH');
 		const left = column === range.minColumn ? has('outsideLeft') : has('insideV');
 		const right = column === range.maxColumn ? has('outsideRight') : has('insideV');
-		if (top) out.push(['Top', line]);
-		if (bottom) out.push(['Bottom', line]);
-		if (left) out.push(['Left', line]);
-		if (right) out.push(['Right', line]);
+		if (top) out.push(['top', line]);
+		if (bottom) out.push(['bottom', line]);
+		if (left) out.push(['left', line]);
+		if (right) out.push(['right', line]);
 		return out;
 	}
 	// The neighbour across an outside edge takes the same line on the edge it shares.
-	if (inColumns && row === range.minRow - 1 && has('outsideTop')) out.push(['Bottom', line]);
-	if (inColumns && row === range.maxRow + 1 && has('outsideBottom')) out.push(['Top', line]);
-	if (inRows && column === range.minColumn - 1 && has('outsideLeft')) out.push(['Right', line]);
-	if (inRows && column === range.maxColumn + 1 && has('outsideRight')) out.push(['Left', line]);
+	if (inColumns && row === range.minRow - 1 && has('outsideTop')) out.push(['bottom', line]);
+	if (inColumns && row === range.maxRow + 1 && has('outsideBottom')) out.push(['top', line]);
+	if (inRows && column === range.minColumn - 1 && has('outsideLeft')) out.push(['right', line]);
+	if (inRows && column === range.maxColumn + 1 && has('outsideRight')) out.push(['left', line]);
 	return out;
 }
 
@@ -87,18 +87,22 @@ function restyleFor(
 			column >= range.minColumn &&
 			column <= range.maxColumn;
 		if (inRange && entry.diagonal && !clear) {
-			const keys = TABLE_DIAGONAL_KEYS[entry.diagonal];
+			const keys = CELL_LINE_KEYS[entry.diagonal];
 			next = { ...(next ?? style) };
 			next[keys.width] = line.width;
 			next[keys.color] = line.color;
 		}
-		const diagonals: Array<'Down' | 'Up'> =
-			entry.id === 'noBorder' ? ['Down', 'Up'] : clear && entry.diagonal ? [entry.diagonal] : [];
+		const diagonals: Diagonal[] =
+			entry.id === 'noBorder'
+				? ['diagonalDown', 'diagonalUp']
+				: clear && entry.diagonal
+					? [entry.diagonal]
+					: [];
 		if (inRange && diagonals.length > 0) {
 			next = { ...(next ?? style) };
 			for (const diagonal of diagonals) {
-				delete next[TABLE_DIAGONAL_KEYS[diagonal].width];
-				delete next[TABLE_DIAGONAL_KEYS[diagonal].color];
+				delete next[CELL_LINE_KEYS[diagonal].width];
+				delete next[CELL_LINE_KEYS[diagonal].color];
 			}
 		}
 		return next;

@@ -10,8 +10,9 @@
  */
 import type { PptxTableData, TablePptxElement, TextSegment } from '../../core/types';
 import { updateMergeAttrsInRawXml } from '../../core/core/runtime/table-cell-rawxml-ops';
-import { NO_TABLE_EDGE, TABLE_DIAGONAL_KEYS, withTableEdge } from './table-cell-edges';
-import type { TableEdgeLine, TableEdgeSide } from './table-cell-edges';
+import { CELL_LINE_KEYS, type CellSide } from '../../core/utils/table-cell-lines';
+import { NO_TABLE_EDGE, withTableEdge } from './table-cell-edges';
+import type { TableEdgeLine } from './table-cell-edges';
 import { insertTableElementColumn, insertTableElementRow } from './table-data-grid-ops';
 import { tableCellSegments, withCellSegments } from './table-cell-rich-text';
 import { tableCellSourceXml } from './table-cell-source';
@@ -129,7 +130,7 @@ function lineAt(at: number, grid: TableDrawGrid, axis: Axis): number {
 function mapStyles(
 	data: PptxTableData,
 	region: CellRect,
-	restyle: (row: number, column: number) => Array<[TableEdgeSide, TableEdgeLine]>,
+	restyle: (row: number, column: number) => Array<[CellSide, TableEdgeLine]>,
 ): PptxTableData {
 	return {
 		...data,
@@ -160,15 +161,15 @@ function mapStyles(
 function edgeRegion(
 	data: PptxTableData,
 	region: CellRect,
-	side: TableEdgeSide,
+	side: CellSide,
 	line: TableEdgeLine,
 ): PptxTableData {
 	const onEdge = (row: number, column: number) =>
-		side === 'Top'
+		side === 'top'
 			? row === region.startRow
-			: side === 'Bottom'
+			: side === 'bottom'
 				? row === region.endRow
-				: side === 'Left'
+				: side === 'left'
 					? column === region.startCol
 					: column === region.endCol;
 	return mapStyles(data, region, (row, column) =>
@@ -236,8 +237,8 @@ function withData(
 }
 
 const SIDES = {
-	column: { before: 'Right', after: 'Left' },
-	row: { before: 'Bottom', after: 'Top' },
+	column: { before: 'right', after: 'left' },
+	row: { before: 'bottom', after: 'top' },
 } as const;
 
 /** Split every region the line crosses at grid line `index`, and draw the line there. */
@@ -342,7 +343,7 @@ export function drawTableStroke(
 	const diagonal = diagonalCell(stroke, grid, regions);
 	if (diagonal) {
 		const down = (stroke.x1 - stroke.x0) * (stroke.y1 - stroke.y0) > 0 !== Boolean(grid.rtl);
-		const keys = TABLE_DIAGONAL_KEYS[down ? 'Down' : 'Up'];
+		const keys = CELL_LINE_KEYS[down ? 'diagonalDown' : 'diagonalUp'];
 		const cell = data.rows[diagonal.startRow]!.cells[diagonal.startCol]!;
 		const style = { ...cell.style, [keys.width]: line.width, [keys.color]: line.color };
 		return withData(element, element, {
@@ -464,11 +465,11 @@ export function eraseTableStroke(
 function carryFarEdge(
 	data: PptxTableData,
 	anchor: CellRect,
-	side: 'Right' | 'Bottom',
+	side: 'right' | 'bottom',
 	from: PptxTableData['rows'][number]['cells'][number]['style'],
 ): PptxTableData {
 	const [width, color, dash] =
-		side === 'Right'
+		side === 'right'
 			? [from?.borderRightWidth, from?.borderRightColor, from?.borderRightDash]
 			: [from?.borderBottomWidth, from?.borderBottomColor, from?.borderBottomDash];
 	if (width === undefined || color === undefined) return data;
