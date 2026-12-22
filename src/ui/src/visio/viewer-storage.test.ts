@@ -100,6 +100,46 @@ describe('<visio-viewer> file-command and host-owned storage', () => {
 		viewer.destroy();
 	});
 
+	it('stores a drawing from File > New as a new file, then saves to that one', async () => {
+		const { storage, saves } = recording({ fileName: 'Plan.vsdx' });
+		const { viewer, root } = await setup({ storage });
+		await viewer.load(new File([new Uint8Array(await createVsdxFixture())], 'Old.vsdx'));
+		expect((await viewer.element.saveDrawing()).keepOriginal).toBeUndefined();
+		const drawing = viewer.element.document;
+		viewer.element.openBackstage('new');
+		root.querySelector<HTMLButtonElement>('[data-backstage-action="new-blank"]')!.click();
+		await vi.waitFor(() => expect(viewer.element.fileName).toBe('New drawing.vsdx'));
+		expect(viewer.element.document).not.toBe(drawing);
+		await vi.waitFor(async () =>
+			expect((await viewer.element.saveDrawing()).keepOriginal).toBe(true),
+		);
+		viewer.element.openBackstage('save-as');
+		clickSave(root);
+		await vi.waitFor(() => expect(viewer.element.fileName).toBe('Plan.vsdx'));
+		expect(saves[0]![1]).toMatchObject({ fileName: 'New drawing.vsdx', reason: 'saveAs' });
+		expect(saves[0]![1].keepOriginal).toBeUndefined();
+		viewer.element.openBackstage('save-as');
+		clickSave(root);
+		await vi.waitFor(() => expect(saves).toHaveLength(2));
+		expect(saves[1]![1]).toMatchObject({ fileName: 'Plan.vsdx', reason: 'save' });
+		viewer.destroy();
+	});
+
+	it('leaves the shared room before it starts a new drawing', async () => {
+		const { viewer, root } = await setup();
+		viewer.element.collaboration = { roomId: 'drawing', intent: 'join' };
+		let shared: unknown = 'not asked';
+		const create = viewer.element.createBlankDrawing.bind(viewer.element);
+		vi.spyOn(viewer.element, 'createBlankDrawing').mockImplementation((options) => {
+			shared = viewer.element.collaboration;
+			return create(options);
+		});
+		viewer.element.openBackstage('new');
+		root.querySelector<HTMLButtonElement>('[data-backstage-action="new-blank"]')!.click();
+		await vi.waitFor(() => expect(shared).toBeNull());
+		viewer.destroy();
+	});
+
 	it('does nothing when a binding callback returns false or a listener cancels', async () => {
 		const { storage, saves } = recording();
 		const seen: unknown[] = [];

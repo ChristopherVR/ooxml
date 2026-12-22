@@ -3,7 +3,7 @@
  * as a cancelable `file-command` event so hosts can take over file I/O; when no host cancels it the
  * editor runs a browser-only default (file picker, download, print).
  */
-import { documentMimeType, fileCommandDetail } from 'ooxml-core/embedding';
+import { documentMimeType, fileCommandDetail, type FileCommandDetail } from 'ooxml-core/embedding';
 import { xlsxSaveExtension, type SaveXlsxOptions, type Workbook } from 'ooxml-core/xlsx';
 import { emit, type FileCommand } from './events';
 
@@ -32,8 +32,10 @@ export function announceFileCommand(
 	host: HTMLElement,
 	command: FileCommand,
 	fileName?: string,
+	document?: FileCommandDetail['document'],
 ): boolean {
-	return emit(host, 'file-command', fileCommandDetail(command, fileName));
+	const detail = fileCommandDetail(command, fileName);
+	return emit(host, 'file-command', document ? { ...detail, document } : detail);
 }
 
 export const extensionOf = (fileName: string): string =>

@@ -132,6 +132,12 @@ export class EditorCore {
 	 * Save As go there instead of `storage`, until another workbook is shown.
 	 */
 	fileStorage: DocumentStorage | undefined = undefined;
+	/**
+	 * File > New started this workbook and the host's storage has not stored it yet. Its saves go out
+	 * as Save As, so a host never writes it over the file that was open before. A new name or an
+	 * assigned model does not end this (hosts echo the model back and rename the old file late).
+	 */
+	startedNew = false;
 	/** Cloud places File > Open offers next to "This device" (`fileProviders`). */
 	fileProviders: readonly CloudFileProvider[] = [];
 	imageProvider: ImageProvider | undefined;

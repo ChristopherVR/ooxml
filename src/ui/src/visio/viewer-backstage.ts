@@ -45,8 +45,10 @@ export interface BackstageHost {
 	/** The display language (`locale`, else the Options language, else the page's): see the translator. */
 	locale(): string;
 	load(source: VsdxSource): Promise<void>;
-	createBlankDrawing(): Promise<void>;
-	createFromTemplate(template: VisioTemplateId): Promise<void>;
+	/** File > New: a drawing without a file, outside the room the old one was shared in. */
+	startNew(template?: VisioTemplateId): Promise<void>;
+	/** File > New started the drawing and host storage has not stored it yet. */
+	startedNew?(): boolean;
 	exportVsdx():
 		| { bytes: Uint8Array; dirty: boolean; keepOriginal?: boolean }
 		| Promise<{ bytes: Uint8Array; dirty: boolean; keepOriginal?: boolean }>;
@@ -212,8 +214,7 @@ export class ViewerBackstage {
 				if (this.#custom().commands.has('new-blank')) return;
 				if (!this.#announce('new')) return;
 				if (this.host.dirty?.() && !(await this.#discard('start a new drawing'))) return;
-				if (template && template !== 'blank') await this.host.createFromTemplate(template);
-				else await this.host.createBlankDrawing();
+				await this.host.startNew(template);
 			},
 			() => !!(this.#state?.loading || this.#state?.edit.busy),
 			this.host.announce,
@@ -545,6 +546,7 @@ export class ViewerBackstage {
 					);
 				},
 				keepOriginal,
+				this.host.startedNew?.(),
 			);
 			if (source !== this.host.sourceGeneration?.() || keepOriginal || result.keepOriginal) return;
 			this.host.savedToStorage?.(result.fileName, revision);

@@ -75,13 +75,15 @@ export async function saveDrawingResult(
 	fileName: string,
 	onProgress?: DocumentSaveMeta['onProgress'],
 	keepOriginal = false,
+	/** The drawing has no file yet: its first save is a Save As under its own name. */
+	startedNew = false,
 ) {
 	const extension = await savedDrawingExtension(fileName, bytes);
 	const name = storageFileName(fileName, extension);
 	const target = keepOriginal ? name.replace(/\.[^.]+$/, `-copy.${extension}`) : name;
 	const meta = documentSaveMeta(
 		target,
-		keepOriginal ? 'saveAs' : documentSaveReason(fileName, target),
+		keepOriginal || startedNew ? 'saveAs' : documentSaveReason(fileName, target),
 	);
 	return saveToStorageResult(storage, bytes, {
 		...meta,

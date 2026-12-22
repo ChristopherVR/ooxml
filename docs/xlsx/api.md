@@ -151,6 +151,14 @@ editor.addEventListener('file-command', (event) => {
   reported as `workbook-error` and the workbook stays dirty.
 - File > Open calls `storage.open()` when the storage has one and opens the `{ bytes, fileName }`
   it resolves with (`undefined` means the user canceled). Without `open` the file picker is used.
+- A workbook started with File > New has no file yet. Its first save arrives with `reason: 'saveAs'`,
+  whatever command ran and whatever `fileName` you set meanwhile, so do not write it over the file
+  you opened. Once `save` resolves, the workbook has the returned name and Save is a plain `'save'`
+  again. Opening a file ends it too. New also leaves a shared room, so nobody else gets the new
+  workbook in place of theirs. `workbook-change` carries it like any other change: if you store from
+  that event, handle the `new` `file-command` and switch to a new file there.
+  A template raises the same event, with `detail.document()` to build its `{ fileName, bytes }`.
+  A workbook you start yourself (`newWorkbook()`) saves as before.
 - One save runs at a time: Save while a save is pending is ignored, not queued. An edit made while
   the host save runs keeps the workbook dirty, since the saved bytes do not contain it.
 - `file-command` still fires first; a host that calls `preventDefault()` handles the command

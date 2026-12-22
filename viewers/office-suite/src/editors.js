@@ -420,7 +420,12 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 			event.preventDefault();
 			// Native custom-element events are fire-and-forget; the suite callback reports failures.
 			void Promise.resolve()
-				.then(() => command(detail.command, detail))
+				.then(async () =>
+					// Excel's New from a template: a file of its own in a new tab, like a blank one.
+					detail.command === 'new' && detail.document
+						? command('openMergedDocument', await detail.document())
+						: command(detail.command, detail),
+				)
 				.catch(() => {});
 		}
 	});

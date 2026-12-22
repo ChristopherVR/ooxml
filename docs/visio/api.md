@@ -311,7 +311,7 @@ handles the cancelable DOM event with `preventDefault()`. Canceling the operatio
 `ooxml-core/embedding`. When it is set:
 
 - Save hands the drawing to `storage.save(bytes, meta)` instead of downloading a copy. `meta` is
-  `{ fileName, mimeType: 'application/vnd.ms-visio.drawing', reason: 'save' }`, the name being the
+  `{ fileName, mimeType: 'application/vnd.ms-visio.drawing', reason }`, the name being the
   drawing's own as a `.vsdx`. Once it resolves the drawing is marked saved; a `{ fileName }` it
   resolves with becomes the drawing's name.
   A rejection is reported as `document-error` and the drawing stays dirty with its AutoRecover
@@ -319,6 +319,14 @@ handles the cancelable DOM event with `preventDefault()`. Canceling the operatio
   the host save runs keeps the drawing dirty and its AutoRecover copy.
 - A command a capability removed (`save: false`, `open: false`) raises no `file-command` and
   never reaches `storage`.
+- A drawing started with File > New has no file yet. Its first save arrives with `reason: 'saveAs'`,
+  whatever command ran and whatever `fileName` you set meanwhile, so do not write it over the file
+  you opened. Once `save` resolves, the drawing has the returned name and Save is a plain `'save'`
+  again. Opening a file ends it too. New also leaves a shared room, so nobody else gets the new
+  drawing in place of theirs. `document-change` carries it like any other change: if you store from
+  that event, handle the `new` `file-command` and switch to a new file there.
+  `saveDrawing()` and `exportVsdx()` return `keepOriginal: true` for it until it is stored or you
+  call `markClean()`. A drawing you start yourself (`createBlankDrawing()`) saves as before.
 - Open calls `storage.open()` when the storage has one, instead of the file picker.
 - AutoRecover keeps its copies through `readRecovery`, `writeRecovery` and `clearRecovery`
   (keyed by the file name) instead of the viewer's IndexedDB database, when the storage provides

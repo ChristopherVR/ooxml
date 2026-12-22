@@ -682,6 +682,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 			const signed = model.signatures?.state;
 			core.signatureLocked = signed === 'verified' || signed === 'verified-untrusted';
 			core.endCloudFile();
+			if (session && core.shell.chrome) core.shell.chrome.startedNew = false;
 		}
 		core.inserts.reset();
 		drawTab()?.resetDraw(core);

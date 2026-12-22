@@ -330,6 +330,11 @@ export class VisioViewerElement extends BaseElement {
 	#sizePosition: ViewerSizePosition;
 	#inlineSize: ViewerInlineSize;
 	#fileName = '';
+	/**
+	 * File > New started this drawing and it has not been stored yet: its first save is a Save As, so
+	 * a host never writes it over the file that was open before.
+	 */
+	#startedNew = false;
 	#storage: DocumentStorage | undefined;
 	#fileProviders: readonly CloudFileProvider[] = [];
 	/** The storage of the drawing opened from a cloud place; it wins over `storage` until another loads. */
@@ -643,9 +648,16 @@ export class VisioViewerElement extends BaseElement {
 			fileName: () => this.#fileName,
 			locale: () => this.#locale(),
 			load: (source) => this.load(source),
-			createBlankDrawing: () => this.createBlankDrawing(),
-			createFromTemplate: (template) => this.createFromTemplate(template),
-			exportVsdx: () => this.saveDrawing(),
+			startNew: async (template) => {
+				// First: an open room would take the new drawing, and peers save it over their file.
+				this.#share.stop();
+				const token = this.#loadToken + 1;
+				if (template && template !== 'blank') await this.createFromTemplate(template);
+				else await this.createBlankDrawing();
+				if (token === this.#loadToken) this.#startedNew = true;
+			},
+			startedNew: () => this.#startedNew,
+			exportVsdx: () => this.#saveDrawing(),
 			exportLegacyCopy: (edits) => this.controller.exportLegacyCopy(edits),
 			// A downloaded copy exists as a file: the AutoRecover copy has done its job.
 			downloaded: () => this.#recover.saved(),
@@ -694,6 +706,7 @@ export class VisioViewerElement extends BaseElement {
 				// Then it stays dirty and keeps its AutoRecover copy, which may hold the newer edits.
 				if (this.#saveRevision() === revision && !state.edit.busy && !state.loading)
 					this.markClean();
+				this.#startedNew = false;
 				this.#fileName = name;
 				this.#render(this.controller.state);
 			},
@@ -873,6 +886,7 @@ export class VisioViewerElement extends BaseElement {
 		}
 		// A destroyed or superseded viewer keeps no name from a late load.
 		if (this.#disposed || token !== this.#loadToken) return;
+		this.#startedNew = false;
 		this.#fileName =
 			typeof File !== 'undefined' && source instanceof File ? source.name : (fileName ?? '');
 		this.#recoveredCopy = false;
@@ -1111,13 +1125,25 @@ export class VisioViewerElement extends BaseElement {
 		if (this.#vba.hasProjectChanges)
 			throw new Error('Use saveDrawing() to include the pending VBA project edits.');
 		const drawing = this.controller.exportVsdx();
-		return this.requiresSignatureCopy || this.requiresMacroCopy || this.requiresRecoveryCopy
+		return this.#startedNew ||
+			this.requiresSignatureCopy ||
+			this.requiresMacroCopy ||
+			this.requiresRecoveryCopy
 			? { ...drawing, keepOriginal: true }
 			: drawing;
 	}
 
-	/** Saves the drawing with any edits from the VBA editor. */
+	/**
+	 * Saves the drawing with any edits from the VBA editor. With `keepOriginal: true` the bytes must
+	 * not replace the file that was opened: they leave something out, or File > New started a drawing
+	 * without a file.
+	 */
 	async saveDrawing(): Promise<ReturnType<ViewerController['exportVsdx']>> {
+		const startedNew = this.#startedNew;
+		const drawing = await this.#saveDrawing();
+		return startedNew ? { ...drawing, keepOriginal: true } : drawing;
+	}
+	async #saveDrawing(): Promise<ReturnType<ViewerController['exportVsdx']>> {
 		this.#assertAlive();
 		const revision = this.#saveRevision();
 		const drawing = this.controller.exportVsdx();
@@ -1156,6 +1182,8 @@ export class VisioViewerElement extends BaseElement {
 
 	/** Acknowledge a save performed by the host. */
 	markClean(): void {
+		// The host has stored the drawing itself.
+		this.#startedNew = false;
 		this.#vbaDirty = false;
 		this.controller.markClean();
 		this.#recover.saved();

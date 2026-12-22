@@ -15,7 +15,7 @@ import {
 	openCloudFile,
 	reportError,
 	runFileCommand,
-	templateInto,
+	startNew,
 	type FileChrome,
 } from './editor-files';
 import { emit, type FileCommand } from './events';
@@ -118,7 +118,8 @@ export function buildShell(core: EditorCore): Shell {
 		fileName: () => core.fileName,
 		saveState: () => saveState,
 		fileCommand: (command, fileName) => void fileCommand(command, fileName),
-		newFromTemplate: (id) => templateInto(core, id, chrome),
+		newFromTemplate: (id) =>
+			void startNew(core, chrome, id).catch((cause) => reportError(core, cause)),
 		fileProviders: () => core.fileProviders,
 		openCloudFile(file) {
 			void openCloudFile(core, file, chrome, closeBackstage).catch((cause) =>
