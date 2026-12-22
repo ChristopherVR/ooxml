@@ -37,7 +37,10 @@ import {
 	REASON,
 	select,
 	viewOf,
+	setUpLimitedEditors,
 } from './__fixtures__/limited-editor';
+
+setUpLimitedEditors();
 
 /** The whole document, without the ids and bookmark names that differ from run to run. */
 const exact = (doc: Node) =>

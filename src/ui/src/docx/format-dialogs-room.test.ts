@@ -8,9 +8,11 @@ import {
 } from 'ooxml-core/collab';
 import type { Paragraph } from 'ooxml-core/docx';
 import { afterEach, expect, it, vi } from 'vitest';
-import { mount, p, select, viewOf } from './__fixtures__/limited-editor';
+import { mount, p, select, viewOf, setUpLimitedEditors } from './__fixtures__/limited-editor';
 import { editorBindings } from './editor-commands';
 import type { DocxEditorElement } from './index';
+
+setUpLimitedEditors();
 
 const sessions: CollabSession[] = [];
 const editors: DocxEditorElement[] = [];

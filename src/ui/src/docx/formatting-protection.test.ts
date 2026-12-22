@@ -36,7 +36,10 @@ import {
 	shown,
 	type,
 	viewOf,
+	setUpLimitedEditors,
 } from './__fixtures__/limited-editor';
+
+setUpLimitedEditors();
 
 const sessions: CollabSession[] = [];
 afterEach(() => {

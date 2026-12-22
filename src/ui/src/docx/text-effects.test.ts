@@ -13,7 +13,10 @@ import {
 	p,
 	select,
 	viewOf,
+	setUpLimitedEditors,
 } from './__fixtures__/limited-editor';
+
+setUpLimitedEditors();
 
 const mount = (blocks: unknown[], rest: Partial<DocumentModel> = {}, limited = false) =>
 	mountLimited(blocks as never, rest, limited);

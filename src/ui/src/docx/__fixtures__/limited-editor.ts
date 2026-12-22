@@ -7,19 +7,25 @@ import { createDocument, type Block, type DocumentModel, type TextRun } from 'oo
 import type { EditorCore } from '../editor-core';
 import { registerDocxEditor, type DocxEditorElement } from '../index';
 
-registerDocxEditor();
-afterEach(() => document.body.replaceChildren());
-beforeAll(() => {
-	// jsdom has neither, and ProseMirror's paste and focus ask for them.
-	vi.stubGlobal('ClipboardEvent', globalThis.ClipboardEvent ?? class extends Event {});
-	Object.assign(document, { execCommand: () => false });
-	vi.spyOn(EditorView.prototype, 'focus').mockImplementation(() => {});
-	return () => {
-		vi.unstubAllGlobals();
-		vi.restoreAllMocks();
-		delete (document as unknown as { execCommand?: unknown }).execCommand;
-	};
-});
+/**
+ * Call once in a test file that mounts these editors. Not done on import: files that share a worker
+ * share this module, and only the first one would get the set-up.
+ */
+export function setUpLimitedEditors(): void {
+	registerDocxEditor();
+	afterEach(() => document.body.replaceChildren());
+	beforeAll(() => {
+		// jsdom has neither, and ProseMirror's paste and focus ask for them.
+		vi.stubGlobal('ClipboardEvent', globalThis.ClipboardEvent ?? class extends Event {});
+		Object.assign(document, { execCommand: () => false });
+		vi.spyOn(EditorView.prototype, 'focus').mockImplementation(() => {});
+		return () => {
+			vi.unstubAllGlobals();
+			vi.restoreAllMocks();
+			delete (document as unknown as { execCommand?: unknown }).execCommand;
+		};
+	});
+}
 export const LIMITED = { edit: 'none', enforced: true, formatting: true } as const;
 export const REASON = 'Editing is restricted by document protection';
 export const coreOf = (editor: DocxEditorElement) => (editor as unknown as { core: EditorCore }).core;
