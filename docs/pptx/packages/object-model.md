@@ -57,7 +57,7 @@ Details that are worth knowing:
 - **Adjustments:** `adjustments.get(index)` and `set(index, value)` use a fraction of the shape for a length and degrees for an angle. The MCP tool `set_shape_adjustments` takes the raw guide values instead.
 - **Cell borders:** a line between two cells is set on both. A border property is `null` while the table style decides it.
 - **Ids:** a slide id is its number in the file. Layout and master ids are part names; treat them as opaque.
-- **Custom XML:** changing a part that another slide uses too gives this slide a copy with a new `id`. The object you hold still works; load its `id` again.
+- **Custom XML:** changing a part that another slide uses too gives this slide a copy with a new `id`. The object you hold still works. Load its `id` again in the next sync: one loaded in the sync that makes the copy is still the old one.
 - **Inserting slides:** both decks need the same slide size, and a source deck with embedded fonts or its own table styles is refused.
 
 ## What is not covered

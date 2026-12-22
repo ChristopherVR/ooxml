@@ -8,21 +8,27 @@ export class SessionIds {
 	readonly #shapes = new Map<string, number>();
 	readonly #repaired = new Map<string, number>();
 
-	/** The store ids of custom XML parts that became copies, by their owner and the id before. */
-	readonly #customXml = new Map<string, string>();
+	/**
+	 * The store ids custom XML parts got as copies, by their owner and the id before. All of them: a
+	 * batch that failed, or one that was undone and redone, may have left another one in the file.
+	 */
+	readonly #customXml = new Map<string, Set<string>>();
 
 	renameCustomXml(owner: string, from: string, to: string): void {
-		this.#customXml.set(JSON.stringify([owner, from]), to);
+		const key = JSON.stringify([owner, from]);
+		const targets = this.#customXml.get(key) ?? new Set();
+		this.#customXml.set(key, targets.add(to));
 	}
 
-	/** The id a script knows a part by, then the ones it got later. */
+	/** The id a script knows a part by, then every one it may have got later. */
 	*customXmlIds(owner: string, id: string): Generator<string> {
-		for (
-			let next: string | undefined = id;
-			next !== undefined;
-			next = this.#customXml.get(JSON.stringify([owner, next]))
-		)
+		const ids = new Set([id]);
+		// The set grows while it is walked, so copies of copies are followed too.
+		for (const next of ids) {
 			yield next;
+			for (const target of this.#customXml.get(JSON.stringify([owner, next])) ?? [])
+				ids.add(target);
+		}
 	}
 
 	nextSlideKey(): string {
