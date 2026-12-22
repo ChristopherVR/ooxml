@@ -83,16 +83,15 @@ describe('bookmarks in headers, footers and notes', () => {
 	it('are deleted from a note with their text, and leave the other notes alone', async () => {
 		const loaded = await load(`<w:p>${run('h')}</w:p>`, SPAN);
 		const [first] = note(loaded.model);
-		const rest = { ...first!, runs: [{ text: 'One ' }], bookmarks: [] };
-		delete rest.bookmarkAnchors;
+		// What the editor gives for a paragraph that lost its last bookmark.
+		const runs = [{ text: 'One ' }];
+		const rest = { ...first!, runs, bookmarks: [], bookmarkAnchors: paragraphAnchors(runs, []) };
 		const xml = await saved(
 			loaded,
 			{
 				...loaded.model,
 				footnotes: loaded.model.footnotes!.map((item) =>
-					item.id === '2'
-						? { ...item, blocks: [{ ...rest, bookmarkAnchors: paragraphAnchors(rest.runs, []) }] }
-						: item,
+					item.id === '2' ? { ...item, blocks: [rest] } : item,
 				),
 			},
 			'word/footnotes.xml',

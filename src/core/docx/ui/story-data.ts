@@ -126,6 +126,9 @@ const SHARED: Readonly<Record<string, Reader>> = {
 	formatRevision: revision,
 	...each(['borders', 'shadingThemeFill', 'percentageShading', 'writtenProperties'], structure),
 };
+/** Bookmark edges in a paragraph and the length of a name: far past what Word lets a user make. */
+const MAX_ANCHORS = 2000;
+const MAX_ANCHOR_NAME = 1024;
 const PARAGRAPH: Readonly<Record<string, Reader>> = {
 	...SHARED,
 	...each(['sourceParagraphPropertiesXml', 'restoredParagraphPropertiesXml'], paragraphXml),
@@ -137,10 +140,13 @@ const PARAGRAPH: Readonly<Record<string, Reader>> = {
 		(value) =>
 			isObject(value) &&
 			typeof value.basis === 'string' &&
+			Array.isArray(value.anchors) &&
+			value.anchors.length <= MAX_ANCHORS &&
 			every(
 				(anchor) =>
 					isObject(anchor) &&
 					typeof anchor.name === 'string' &&
+					anchor.name.length <= MAX_ANCHOR_NAME &&
 					(anchor.edge === 'start' || anchor.edge === 'end') &&
 					isUnsignedInteger(anchor.offset),
 			)(value.anchors) !== undefined,

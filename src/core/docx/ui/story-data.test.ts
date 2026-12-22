@@ -307,3 +307,18 @@ describe('the blocks of notes, headers and footers', () => {
 		expect(JSON.stringify(parseSectionParts(headers))).toBe(headers);
 	});
 });
+
+describe('the bookmark anchors of a co-author', () => {
+	const anchor = (name: string, offset = 0) => ({ name, edge: 'start' as const, offset });
+	const kept = (anchors: unknown[]) => {
+		const block = paragraph({ bookmarkAnchors: { basis: 'note', anchors } });
+		return (noted([block]).footnotes![0]!.blocks[0] as Paragraph).bookmarkAnchors;
+	};
+
+	it('are taken up to a number and a length of name', () => {
+		expect(kept([anchor('a', 2)])?.anchors).toEqual([anchor('a', 2)]);
+		expect(kept(Array.from({ length: 2001 }, (_, at) => anchor(`b${at}`)))).toBeUndefined();
+		expect(kept([anchor('n'.repeat(1025))])).toBeUndefined();
+		expect(kept([anchor('a', -1)])).toBeUndefined();
+	});
+});

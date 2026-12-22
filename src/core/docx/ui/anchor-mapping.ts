@@ -26,7 +26,8 @@ export interface PlacedAnchor extends TextAnchor {
 
 /**
  * On a transaction that shows content whose anchors were already moved with their text (what undo
- * or a co-author made of an open header, footer or note): they are taken as they come.
+ * or a co-author made of an open header, footer or note): they are taken as they come. Its value is
+ * the positions of the textblocks whose anchors do not match their text (`staleTextblocks`).
  */
 export const CARRIES_ANCHORS_META = 'dve-carries-anchors';
 
@@ -184,9 +185,14 @@ export function storeAnchors(
 	return tr;
 }
 
+const anchorKey = ({ name, edge, offset, block }: TextAnchor) =>
+	`${edge}:${offset}:${block ? 1 : 0}:${name}`;
+
 /** Whether every anchor of `anchors` is one of `stored`. */
 function anchorsWithin(anchors: readonly TextAnchor[], stored: readonly TextAnchor[] | null) {
-	return anchors.every((anchor) => stored?.some((each) => sameAnchorList([each], [anchor])));
+	if (!anchors.length) return true;
+	const keys = new Set(stored?.map(anchorKey));
+	return anchors.every((anchor) => keys.has(anchorKey(anchor)));
 }
 
 /** Textblocks whose anchors were kept up to date with their text, by anchor attribute. */
@@ -243,6 +249,18 @@ function staleNames(doc: ProseMirrorNode, attr: string): Set<string> {
 		return false;
 	});
 	return names;
+}
+
+/** The positions of the textblocks of `doc` that hold anchors which are not current. */
+export function staleTextblocks(doc: ProseMirrorNode, attr: string): Set<number> {
+	const found = new Set<number>();
+	doc.descendants((node, pos) => {
+		if (!node.isTextblock) return true;
+		if ((node.attrs[attr] as unknown[] | null)?.length && !anchorsCurrentIn(node, attr))
+			found.add(pos);
+		return false;
+	});
+	return found;
 }
 
 /** The textblocks of `doc` that hold an anchor of `names`. */
@@ -322,11 +340,12 @@ export function anchorMappingPlugin(options: {
 			const received = trs.find((tr) => receivedSteps(tr) !== undefined);
 			const rebased = received && rebasedAnchors(received, attr, rules);
 			// A collaborator's change carries the anchors that collaborator's editor moved.
-			if (
-				trs.some((tr) => fromRoom(tr) || tr.getMeta(CARRIES_ANCHORS_META)) ||
-				(received && !rebased)
-			) {
+			const carried = trs
+				.map((tr) => tr.getMeta(CARRIES_ANCHORS_META) as ReadonlySet<number> | undefined)
+				.find((stale) => stale);
+			if (carried || trs.some(fromRoom) || (received && !rebased)) {
 				const uncertain = holding(newState.doc, attr, staleNames(oldState.doc, attr));
+				for (const at of carried ?? []) uncertain.add(at);
 				markDocument(newState.doc, attr, oldState.doc, uncertain);
 				return null;
 			}

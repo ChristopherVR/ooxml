@@ -1,5 +1,5 @@
-// Bookmarks in the editors of the body, headers, footers and notes: each paragraph's `bookmarkAnchors` attribute holds the bookmark
-// edges it contains at editor offsets, and `bookmarks` the names starting there. The plugin moves
+// Bookmarks in the editors of the body, headers, footers and notes: each paragraph's
+// `bookmarkAnchors` attribute holds the bookmark edges it contains at editor offsets, and `bookmarks` the names starting there. The plugin moves
 // them through every edit as Word does (`anchorMappingPlugin`); the model adapter converts them to
 // and from the model's character positions.
 import type { Paragraph, TextRun } from 'ooxml-core/docx';
@@ -69,16 +69,25 @@ export function paragraphNodeWithBookmarks(
 	return node;
 }
 
+/** Whether the paragraph holds an edge of a bookmark, or the name of one without its place. */
+const holdsBookmarks = (node: ProseMirrorNode): boolean =>
+	Boolean(
+		(node.attrs[BOOKMARK_ANCHORS] as TextAnchor[] | null)?.length ||
+		(node.attrs.bookmarks as string[] | null)?.length,
+	);
+
 /**
  * The model anchors of a paragraph node with these runs. Anchors the bookmark plugin did not keep
  * up to date (an editor without it) are those of `previous`, which the writer then moves by a
- * text diff.
+ * text diff. A paragraph that lost its last bookmark has an empty list, so that a marker left in it
+ * (the end of a bookmark that started before it) is not kept.
  */
 export function modelBookmarkAnchors(
 	node: ProseMirrorNode,
 	runs: readonly TextRun[],
 	previous: Paragraph | undefined,
 ): ParagraphAnchors | undefined {
+	if (!holdsBookmarks(node)) return previous?.bookmarkAnchors && paragraphAnchors(runs, []);
 	if (!anchorsCurrentIn(node, BOOKMARK_ANCHORS)) return previous?.bookmarkAnchors;
 	const anchors = node.attrs[BOOKMARK_ANCHORS] as TextAnchor[] | null;
 	return anchors?.length
@@ -92,7 +101,7 @@ export function sameBookmarkAnchors(
 	node: ProseMirrorNode,
 	runs: readonly TextRun[],
 ): boolean {
-	if (!anchorsCurrentIn(node, BOOKMARK_ANCHORS)) return true;
+	if (holdsBookmarks(node) && !anchorsCurrentIn(node, BOOKMARK_ANCHORS)) return true;
 	return sameAnchorList(
 		modelBookmarkAnchors(node, runs, previous)?.anchors,
 		previous.bookmarkAnchors?.anchors,

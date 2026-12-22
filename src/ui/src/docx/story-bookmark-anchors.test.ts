@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { anchorsCurrent, paragraphAnchors, type TextAnchor } from 'ooxml-core/docx/ui';
+import {
+	anchorsCurrent,
+	notePartsJson,
+	NotePartsStep,
+	paragraphAnchors,
+	type TextAnchor,
+} from 'ooxml-core/docx/ui';
 import {
 	createDocument,
 	type Block,
@@ -108,6 +114,18 @@ describe.each(['header', 'note'] as const)('bookmarks in the editor of a %s', (s
 		expect((blocksOf(element.documentModel!, story)[0] as Paragraph).bookmarks ?? []).toEqual([]);
 	});
 
+	it('do not come back when the same text is typed again', () => {
+		const { element } = open();
+		const view = openStory(element, story);
+		view.dispatch(view.state.tr.delete(5, 8));
+		const lost = blocksOf(element.documentModel!, story)[0] as Paragraph;
+		expect(lost.bookmarkAnchors?.anchors).toEqual([]);
+		view.dispatch(view.state.tr.insertText('two', 5));
+		const again = blocksOf(element.documentModel!, story)[0] as Paragraph;
+		expect(again.bookmarkAnchors?.anchors).toEqual([]);
+		expect(again.bookmarks ?? []).toEqual([]);
+	});
+
 	it('come back where they were on undo, and on redo', () => {
 		const { element, body } = open();
 		const view = openStory(element, story);
@@ -122,6 +140,23 @@ describe.each(['header', 'note'] as const)('bookmarks in the editor of a %s', (s
 		redo(target.state, target.dispatch);
 		expect(shown(element, story)).toEqual([`${mark}XOne [b two]`]);
 	});
+});
+
+it('stay inexact when an older editor changed the text of an open note without them', () => {
+	const { element, body } = open();
+	const view = openStory(element, 'note');
+	const model = element.documentModel!;
+	const [first] = model.footnotes![0]!.blocks as Paragraph[];
+	const changed = { ...first!, runs: [first!.runs[0]!, { text: 'Number One two' }] };
+	body.dispatch(
+		body.state.tr.step(
+			new NotePartsStep(notePartsJson({ ...model, footnotes: [{ id: '1', blocks: [changed] }] })),
+		),
+	);
+	expect(view.state.doc.textContent).toBe('Number One two');
+	expect(shown(element, 'note')[0]).toMatch(/^~/);
+	view.dispatch(view.state.tr.insertText('!', view.state.doc.content.size - 1));
+	expect(shown(element, 'note')[0]).toMatch(/^~/);
 });
 
 describe('the number mark of a note', () => {

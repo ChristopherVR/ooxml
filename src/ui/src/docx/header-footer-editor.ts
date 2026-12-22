@@ -12,7 +12,8 @@ import {
 	type StyleCatalogs,
 } from 'ooxml-core/docx';
 import { pastedFieldsPlugin, positionalTabInputPlugin } from 'ooxml-core/docx/ui';
-import { CARRIES_ANCHORS_META } from 'ooxml-core/docx/ui';
+import { CARRIES_ANCHORS_META, staleTextblocks } from 'ooxml-core/docx/ui';
+import { BOOKMARK_ANCHORS } from './bookmark-anchors';
 import { REMOTE_TRANSACTION_META } from './track-changes-mode';
 import { assignMissingParagraphIds, docToModel, modelToDoc } from './model-adapter';
 import { editorKeymap } from './editor-commands';
@@ -97,7 +98,7 @@ function contentStep(state: EditorState, next: DocumentNode): Transaction | unde
 		tr = state.tr.replaceWith(0, state.doc.content.size, next.content);
 	return tr
 		.setMeta(REMOTE_TRANSACTION_META, true)
-		.setMeta(CARRIES_ANCHORS_META, true)
+		.setMeta(CARRIES_ANCHORS_META, staleTextblocks(next, BOOKMARK_ANCHORS))
 		.setMeta('addToHistory', false);
 }
 
