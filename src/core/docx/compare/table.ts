@@ -10,6 +10,7 @@ import {
 	compareCellFormat,
 	markTableCells,
 } from './table-format';
+import { combineTables } from './combine/table';
 import { keptRow } from './kept-row';
 import { columnChange, compareRowCells } from './table-column';
 import { rowSteps, uniqueTextRows, type Row } from './table-rows';
@@ -18,7 +19,7 @@ import { compareStoryTextBoxes } from './text-boxes';
 export { matchesRowsInPlace } from './table-rows';
 
 /** A result row's properties; a row of the original keeps no content control. */
-function rowProperties(
+export function rowProperties(
 	properties: TableRowProperties | undefined,
 	revision?: TableRowProperties['revision'],
 	original = false,
@@ -30,7 +31,7 @@ function rowProperties(
 	return result;
 }
 
-function paragraphsOf(blocks: Block[]): Paragraph[] {
+export function paragraphsOf(blocks: Block[]): Paragraph[] {
 	return blocks.filter((block): block is Paragraph => block.type === 'paragraph');
 }
 
@@ -83,7 +84,7 @@ export const tableLayout = (table: Table): string =>
 	JSON.stringify(table.rows.map((row) => row.map((cell) => cell.paragraphs.map((p) => p.id))));
 
 /** Whether the writer can save `result` over the revised table it came from. */
-function writable(result: Table, revised: Table, context: CompareContext): boolean {
+export function writable(result: Table, revised: Table, context: CompareContext): boolean {
 	if (tableLayout(result) === context.sourceLayout(revised.id)) return true;
 	const width = result.rows[0]?.length ?? 0;
 	return Boolean(revised.structureEditable) && result.rows.every((row) => row.length === width);
@@ -139,6 +140,7 @@ export function compareTables(
 	context: CompareContext,
 	compareCellTextBoxes: boolean,
 ): Block[] {
+	if (context.combine) return combineTables(original, revised, context);
 	const summary = { ...context.summary };
 	const textBoxesMatched = context.textBoxesMatched;
 	const originalTextRows = compareCellTextBoxes ? uniqueTextRows(original) : [];
@@ -149,7 +151,8 @@ export function compareTables(
 	const steps = column
 		? original.rows.map((_, i) => ({ kind: 'pair' as const, a: i, b: i }))
 		: rowSteps(original, revised, context.granularity);
-	if (steps.some((step) => step.kind === 'remerge')) return replaced(original, revised, context);
+	if (steps.some((step) => step.kind === 'remerge'))
+		return replacedTable(original, revised, context);
 	for (const step of steps) {
 		if (step.kind === 'remerge') continue;
 		if (step.kind === 'pair') {
@@ -210,12 +213,12 @@ export function compareTables(
 	if (!writable(result, revised, context)) {
 		Object.assign(context.summary, summary);
 		context.textBoxesMatched = textBoxesMatched;
-		return replaced(original, revised, context);
+		return replacedTable(original, revised, context);
 	}
 	return [result];
 }
 
-function replaced(original: Table, revised: Table, context: CompareContext): Block[] {
+export function replacedTable(original: Table, revised: Table, context: CompareContext): Block[] {
 	context.warn(
 		'A table whose rows or columns cannot be restructured is shown deleted and inserted whole.',
 	);

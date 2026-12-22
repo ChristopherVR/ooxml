@@ -38,11 +38,45 @@ function threadOf(root: Comment, comments: readonly Comment[]): string {
 	]);
 }
 
+/**
+ * The comments two reviewed copies share: the same author, date and text, a reply only within a
+ * shared thread. Repeated comments pair in order.
+ */
+export function sharedComments(
+	before: readonly Comment[] = [],
+	after: readonly Comment[] = [],
+): Map<string, string> {
+	const shared = new Map<string, string>();
+	const keyOf = (comment: Comment, parent: string | undefined) =>
+		JSON.stringify([comment.author, comment.initials, comment.date, comment.text, parent]);
+	const available = new Map<string, string[]>();
+	for (const comment of after) {
+		const key = keyOf(comment, comment.parentId);
+		const ids = available.get(key);
+		if (ids) ids.push(comment.id);
+		else available.set(key, [comment.id]);
+	}
+	// Threads first, so a reply can name the revised comment it answers.
+	const ordered = [
+		...before.filter((comment) => !comment.parentId),
+		...before.filter((comment) => comment.parentId),
+	];
+	for (const comment of ordered) {
+		const parent = comment.parentId && shared.get(comment.parentId);
+		if (comment.parentId && !parent) continue;
+		const twin = available.get(keyOf(comment, parent || undefined))?.shift();
+		if (twin !== undefined) shared.set(comment.id, twin);
+	}
+	return shared;
+}
+
 /** Source comment IDs are local to the original package, as are reply parents. */
 export function planImportedComments(
 	before: DocumentModel,
 	after: DocumentModel,
 	content: ReadonlyMap<string, CommentContent> = new Map(),
+	/** Comments both copies have, original id to revised id: shown once, as the revised one. */
+	shared: ReadonlyMap<string, string> = new Map(),
 ) {
 	const originals = new Map((before.comments ?? []).map((comment) => [comment.id, comment]));
 	const occupied = new Set((after.comments ?? []).map((comment) => comment.id));
@@ -57,6 +91,8 @@ export function planImportedComments(
 	}
 	let next = 0;
 	function allocate(id: string): string | undefined {
+		const twin = shared.get(id);
+		if (twin !== undefined) return twin;
 		const existing = preserved.get(id);
 		if (existing) return existing.id;
 		const source = originals.get(id);
@@ -88,7 +124,10 @@ export function planImportedComments(
 			const comment = originals.get(current);
 			const added = allocate(current);
 			if (!comment || !added) continue;
-			if (comment.parentId && current !== comment.parentId) {
+			if (shared.has(current)) {
+				// The revised thread stands for it; only the replies the original added are brought.
+				if (comment.parentId && !seen.has(comment.parentId)) queue.push(comment.parentId);
+			} else if (comment.parentId && current !== comment.parentId) {
 				const parent = allocate(comment.parentId);
 				if (parent) {
 					preserved.get(current)!.parentId = parent;
@@ -102,7 +141,11 @@ export function planImportedComments(
 	return {
 		importAnchor,
 		/** Original ids whose comment the result shows, by the id it has there. */
-		imported: () => new Map([...preserved].map(([id, comment]) => [comment.id, id])),
+		imported: () =>
+			new Map([
+				...[...shared].map(([id, twin]) => [twin, id] as const),
+				...[...preserved].map(([id, comment]) => [comment.id, id] as const),
+			]),
 		/**
 		 * The result's comments: the revised document's and the original's that are anchored in
 		 * `model`, less the original threads repeated unchanged at the same text (`dropped`).

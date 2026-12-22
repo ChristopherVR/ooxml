@@ -1,8 +1,36 @@
 import type { Block, SectionProperties } from '../model';
-import { SECTION_ELEMENT_KEYS } from '../property-revisions';
-import type { CompareContext } from './context';
+import { priorSectionProperties, SECTION_ELEMENT_KEYS } from '../property-revisions';
+import type { CombineState, CompareContext } from './context';
 
 const KEYS = Object.values(SECTION_ELEMENT_KEYS).flat();
+
+/** Two copies of a section, one or both with a tracked property change: one change stays. */
+function combinedSection(
+	before: SectionProperties,
+	section: SectionProperties,
+	combine: CombineState,
+): SectionProperties {
+	if (before === section || !before.formatRevision) return section;
+	const changed = Object.keys(
+		priorSectionProperties(before.formatRevision) ?? {},
+	) as (keyof SectionProperties)[];
+	const same = changed.every(
+		(key) => JSON.stringify(before[key] ?? null) === JSON.stringify(section[key] ?? null),
+	);
+	if (section.formatRevision) {
+		if (same) return section;
+		combine.conflicts.formatting++;
+		if (combine.formatting === 'revised') return section;
+	}
+	const result = Object.fromEntries(
+		Object.entries({
+			...section,
+			...Object.fromEntries(changed.map((key) => [key, before[key]])),
+			formatRevision: before.formatRevision,
+		}).filter(([, value]) => value !== undefined),
+	);
+	return result as unknown as SectionProperties;
+}
 
 export function compareSections(
 	original: SectionProperties[] | undefined,
@@ -10,7 +38,8 @@ export function compareSections(
 	blocks: Block[],
 	context: CompareContext,
 ): SectionProperties[] | undefined {
-	if (!context.compareFormatting) return revised;
+	const { combine } = context;
+	if (!context.compareFormatting && !combine) return revised;
 	if ((original?.length ?? 0) !== (revised?.length ?? 0)) {
 		context.omitted.add('sections');
 		context.warn(
@@ -22,6 +51,9 @@ export function compareSections(
 	return revised?.map((section, index) => {
 		const before = original?.[index];
 		if (!before) return section;
+		if (combine && (before.formatRevision || section.formatRevision))
+			return combinedSection(before, section, combine);
+		if (!context.compareFormatting) return section;
 		const prior = Object.fromEntries(
 			KEYS.filter(
 				(key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(section[key] ?? null),

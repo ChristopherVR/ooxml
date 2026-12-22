@@ -21,8 +21,15 @@ interface Span {
 	order: number;
 }
 
+/**
+ * Whether the comparison recorded a revision itself. A combination keeps its inputs' own changes,
+ * which are never turned into moves.
+ */
+type RecordedHere = (revision: Revision) => boolean;
+const everything: RecordedHere = () => true;
+
 /** Each paragraph's maximal runs of one insertion or deletion, in document order. */
-function trackedSpans(blocks: Block[]): Span[] {
+function trackedSpans(blocks: Block[], recorded: RecordedHere): Span[] {
 	const spans: Span[] = [];
 	mapBlockParagraphs(blocks, (paragraph) => {
 		let start = 0;
@@ -31,7 +38,7 @@ function trackedSpans(blocks: Block[]): Span[] {
 			let end = start + 1;
 			while (end < paragraph.runs.length && paragraph.runs[end]!.revision === revision) end++;
 			const kind = revision?.kind;
-			if ((kind === 'insert' || kind === 'delete') && !revision!.move) {
+			if ((kind === 'insert' || kind === 'delete') && !revision!.move && recorded(revision!)) {
 				const text = paragraph.runs
 					.slice(start, end)
 					.map((run) => run.text)
@@ -103,8 +110,14 @@ const adjacent = (a: Span, b: Span) =>
  * order; a deletion next to an insertion of the same words is a replacement, not a move. Only the
  * pairs Word records ({@link recordedByWord}) unless `all` is set.
  */
-export function movePairs(blocks: Block[], all = false): [Span, Span][] {
-	const spans = trackedSpans(blocks).filter((span) => span.key.split(' ').length >= MIN_MOVE_WORDS);
+export function movePairs(
+	blocks: Block[],
+	all = false,
+	recorded: RecordedHere = everything,
+): [Span, Span][] {
+	const spans = trackedSpans(blocks, recorded).filter(
+		(span) => span.key.split(' ').length >= MIN_MOVE_WORDS,
+	);
 	const inserts = spans.filter((span) => span.kind === 'insert');
 	const used = new Set<Span>();
 	const pairs: [Span, Span][] = [];
@@ -131,14 +144,19 @@ export function movePairs(blocks: Block[], all = false): [Span, Span][] {
  * insertion; repeated texts pair in order; a moved text that was reformatted keeps `w:rPrChange`
  * on its moved-to side.
  */
-export function markTextMoves(blocks: Block[], context: CompareContext, all = false): Block[] {
+export function markTextMoves(
+	blocks: Block[],
+	context: CompareContext,
+	all = false,
+	recorded: RecordedHere = everything,
+): Block[] {
 	const replaced = new Map<Paragraph, Map<number, { end: number; runs: TextRun[] }>>();
 	const replace = (span: Span, runs: TextRun[]) => {
 		const byStart = replaced.get(span.paragraph) ?? new Map();
 		byStart.set(span.start, { end: span.end, runs });
 		replaced.set(span.paragraph, byStart);
 	};
-	for (const [from, to] of movePairs(blocks, all)) {
+	for (const [from, to] of movePairs(blocks, all, recorded)) {
 		const name = context.blockId();
 		const side = (span: Span, kind: 'moveFrom' | 'moveTo') => {
 			const [lead, core, trail] = trimEdges(span.paragraph.runs.slice(span.start, span.end));

@@ -164,5 +164,8 @@ export function markParagraphMoves(
  * Whether the compared body still shows moved text (three words or more) that Word records as a
  * move (or any moved text, with `all`) as a deletion and an insertion.
  */
-export const hasUnrecordedMoves = (blocks: Block[], all = false): boolean =>
-	movePairs(blocks, all).length > 0;
+export const hasUnrecordedMoves = (
+	blocks: Block[],
+	all = false,
+	recorded?: Parameters<typeof movePairs>[2],
+): boolean => movePairs(blocks, all, recorded).length > 0;

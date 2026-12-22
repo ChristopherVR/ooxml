@@ -1,6 +1,6 @@
 import { indexZipArchive } from '../../opc/zip-archive';
 import { openZip } from '../../opc/zip-limits';
-import type { Block, DocumentModel } from '../model';
+import type { Block, Comment, DocumentModel, Revision } from '../model';
 import { documentBlockLists, mapDocumentRevisionParagraphs } from '../document-paragraphs';
 import { loadDocx } from '../parse';
 import { hasUnmatchedTextBoxFallback } from '../patch-text-box-blocks';
@@ -18,11 +18,12 @@ import { addOriginalParts, readDrawingSources } from './drawing-source';
 import { trackLinkFields } from './link-fields';
 import { OriginalParts } from './part-import';
 import { alignSections } from './section-align';
-import { finishComments, planImportedComments } from './comments';
+import { baseBlocks, isolateRevisions, settleMoves } from './combine/revisions';
+import { finishComments, planImportedComments, sharedComments } from './comments';
 import { createContext, revisionDate } from './context';
 import { annotateFormatSignatures } from './effective-format';
 import { compareHeadersAndFooters } from './header-footer';
-import { simpleHeaderFooterLinks } from './header-footer-links';
+import { simpleHeaderFooterLinks, type SimpleHeaderFooterLinks } from './header-footer-links';
 import { compareNotes, prepareNoteComparison } from './notes';
 import { hasUnrecordedMoves, markParagraphMoves } from './paragraph-moves';
 import { compareSections } from './section-format';
@@ -32,6 +33,8 @@ import { tableLayout } from './table';
 import { compareStoryTextBoxes, countTextBoxes } from './text-boxes';
 import {
 	UNCOMPARED_DOCUMENT_PARTS,
+	type CombineDocumentsOptions,
+	type CombineDocumentsResult,
 	type CompareDocumentsOptions,
 	type CompareDocumentsResult,
 } from './types';
@@ -113,6 +116,19 @@ function picturedParagraphs(model: DocumentModel): string[] {
 	return ids;
 }
 
+/** Whether a comment both copies have is resolved in one of them only (the revised one stays). */
+function sharedStateDiffers(
+	before: readonly Comment[] | undefined,
+	after: readonly Comment[] | undefined,
+	shared: ReadonlyMap<string, string>,
+): boolean {
+	const twins = new Map((after ?? []).map((comment) => [comment.id, comment]));
+	return (before ?? []).some((comment) => {
+		const twin = twins.get(shared.get(comment.id) ?? '');
+		return twin !== undefined && Boolean(twin.resolved) !== Boolean(comment.resolved);
+	});
+}
+
 /** Paragraphs compared again as whole insertions before a save failure is final. */
 const MAX_WHOLE_PARAGRAPHS = 64;
 
@@ -133,13 +149,65 @@ export async function compareDocuments(
 	revised: Uint8Array | ArrayBuffer,
 	options: CompareDocumentsOptions,
 ): Promise<CompareDocumentsResult> {
+	const { conflicts: _none, ...result } = await compareInputs(original, revised, options);
+	return result;
+}
+
+/**
+ * Word's Review > Combine: both reviewed copies' tracked changes in one document, each still its
+ * reviewer's, on the text the copies started from. What differs without tracking is marked as
+ * changes by `author`. See `docs/docx/dev/compare.md` for how overlapping changes come out.
+ */
+export async function combineDocuments(
+	original: Uint8Array | ArrayBuffer,
+	revised: Uint8Array | ArrayBuffer,
+	options: CombineDocumentsOptions,
+): Promise<CombineDocumentsResult> {
+	const { keepFormattingFrom = 'original', ...compared } = options;
+	const result = await compareInputs(original, revised, compared, keepFormattingFrom);
+	const seen = new Set<string>();
+	const summary = { insertions: 0, deletions: 0, formatChanges: 0 };
+	const reviewers = new Map<string, number>();
+	for (const { id, kind, author } of listRevisions(result.model)) {
+		const key = `${kind}:${id}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		if (kind === 'insert' || kind === 'moveTo' || kind === 'cellInsert') summary.insertions++;
+		else if (kind === 'delete' || kind === 'moveFrom' || kind === 'cellDelete') summary.deletions++;
+		else summary.formatChanges++;
+		reviewers.set(author, (reviewers.get(author) ?? 0) + 1);
+	}
+	return {
+		...result,
+		summary,
+		reviewers: [...reviewers].map(([author, changes]) => ({ author, changes })),
+	};
+}
+
+/** Whether the engine recorded a revision itself (`createContext` numbers them `compare-n`). */
+const recordedHere = (revision: Revision) => revision.id.startsWith('compare-');
+
+async function compareInputs(
+	original: Uint8Array | ArrayBuffer,
+	revised: Uint8Array | ArrayBuffer,
+	options: CompareDocumentsOptions,
+	combineFormatting?: 'original' | 'revised',
+): Promise<CompareDocumentsResult & Pick<CombineDocumentsResult, 'conflicts'>> {
 	const [originalDocument, revisedDocument] = await Promise.all([
 		loadDocx(toBytes(original)),
 		loadDocx(toBytes(revised)),
 	]);
 	const accepted: string[] = [];
-	const originalAccepted = acceptForComparison(originalDocument.model, accepted);
-	const after = acceptForComparison(revisedDocument.model, accepted);
+	const combining = combineFormatting !== undefined;
+	const originalAccepted = combining
+		? isolateRevisions(originalDocument.model)
+		: acceptForComparison(originalDocument.model, accepted);
+	const after = combining
+		? revisedDocument.model
+		: acceptForComparison(revisedDocument.model, accepted);
+	const shared = combining
+		? sharedComments(originalAccepted.comments, after.comments)
+		: new Map<string, string>();
 	const granularity = options.granularity ?? 'word';
 	const compareFormatting = options.compareFormatting ?? true;
 	const compareHeaders = options.compareHeaders ?? true;
@@ -151,7 +219,14 @@ export async function compareDocuments(
 	// Formatting is compared as each document's styles resolve it, not as its XML spells it out.
 	if (compareFormatting)
 		for (const model of [originalAccepted, after]) annotateFormatSignatures(model);
-	const notes = prepareNoteComparison(originalAccepted, after, granularity);
+	const notes = prepareNoteComparison(
+		originalAccepted,
+		after,
+		granularity,
+		combining
+			? { original: baseBlocks(originalAccepted.blocks), revised: baseBlocks(after.blocks) }
+			: undefined,
+	);
 	const archivePartNames = (input: typeof revised) => {
 		let partNames: ReadonlySet<string> | undefined;
 		return () => {
@@ -168,12 +243,14 @@ export async function compareDocuments(
 	};
 	const revisedPartNames = archivePartNames(revised);
 	const before = notes.normalized;
+	const noLinks: SimpleHeaderFooterLinks = new Map();
 	const [unmatchedOriginalStories, unmatchedRevisedStories, originalLinks, revisedLinks] =
 		await Promise.all([
 			unmatchedHeaderFooters(toBytes(original), before),
 			unmatchedHeaderFooters(toBytes(revised), after),
-			simpleHeaderFooterLinks(toBytes(original), before),
-			simpleHeaderFooterLinks(toBytes(revised), after),
+			// A combination aligns stories with links like any other.
+			combining ? noLinks : simpleHeaderFooterLinks(toBytes(original), before),
+			combining ? noLinks : simpleHeaderFooterLinks(toBytes(revised), after),
 		]);
 	const originalTextBoxCount = countTextBoxes(before);
 	const revisedTextBoxCount = countTextBoxes(after);
@@ -196,7 +273,11 @@ export async function compareDocuments(
 	const whole = new Set<string>();
 	for (;;) {
 		const warnings = [...accepted];
-		const importedComments = planImportedComments(before, after, commentContent);
+		const importedComments = planImportedComments(before, after, commentContent, shared);
+		const combine = combineFormatting && {
+			formatting: combineFormatting,
+			conflicts: { text: 0, formatting: 0 },
+		};
 		// Without comment comparison the original's comments are not carried into the result.
 		const importCommentAnchor = compareComments ? importedComments.importAnchor : () => undefined;
 		if (whole.size)
@@ -217,7 +298,10 @@ export async function compareDocuments(
 			sourceLayouts,
 			whole,
 			warnings,
+			combine,
 		});
+		if (sharedStateDiffers(before.comments, after.comments, shared))
+			context.omitted.add('comments');
 		const boxes = compareStoryTextBoxes(before.blocks, after.blocks, context, compareStory);
 		const body = compareStory(
 			boxes.original,
@@ -226,11 +310,13 @@ export async function compareDocuments(
 			compareTextBoxes && originalTextBoxCount > 0 && revisedTextBoxCount > 0,
 		);
 		const blocks = compareMoves
-			? markTextMoves(
-					markParagraphMoves(before.blocks, after.blocks, body, context),
-					context,
-					allTextMoves,
-				)
+			? combining
+				? markTextMoves(body, context, allTextMoves, recordedHere)
+				: markTextMoves(
+						markParagraphMoves(before.blocks, after.blocks, body, context),
+						context,
+						allTextMoves,
+					)
 			: body;
 		const aligned = alignSections(before.sections, after.sections, blocks, context);
 		const forced = aligned.force.filter((id) => !whole.has(id));
@@ -276,6 +362,7 @@ export async function compareDocuments(
 		const result: DocumentModel = trackLinkFields(
 			structuredClone({ ...after, ...comparedNotes, blocks, ...(sections && { sections }) }),
 		);
+		if (combine) combine.conflicts.text += settleMoves(result);
 		if (context.importedTableStyles.size)
 			result.tableStyles = {
 				warnings: after.tableStyles?.warnings ?? [],
@@ -304,10 +391,12 @@ export async function compareDocuments(
 			model: reloaded.model,
 			summary: context.summary,
 			warnings,
+			conflicts: combine?.conflicts ?? { text: 0, formatting: 0 },
 			notCompared: UNCOMPARED_DOCUMENT_PARTS.filter((part) => {
 				if (part === 'headersAndFooters') return !complete;
 				if (part === 'notes') return !compareFootnotes || context.omitted.has(part);
-				if (part === 'comments') return !compareComments || !commentsShown;
+				if (part === 'comments')
+					return !compareComments || !commentsShown || context.omitted.has(part);
 				if (part === 'textBoxes')
 					// Each box is compared in place, or shown deleted or inserted whole.
 					return (
@@ -316,7 +405,11 @@ export async function compareDocuments(
 						context.textBoxesMatched + countTextBoxes(result, 'delete') !== originalTextBoxCount ||
 						context.textBoxesMatched + countTextBoxes(result, 'insert') !== revisedTextBoxCount
 					);
-				if (part === 'moves') return !compareMoves || hasUnrecordedMoves(blocks, allTextMoves);
+				if (part === 'moves')
+					return (
+						!compareMoves ||
+						hasUnrecordedMoves(blocks, allTextMoves, combining ? recordedHere : undefined)
+					);
 				if (part === 'sections' || part === 'tableFormatting')
 					return !context.compareFormatting || context.omitted.has(part);
 				if (part === 'paragraphFormatting')

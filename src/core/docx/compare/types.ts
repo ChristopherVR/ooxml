@@ -40,6 +40,15 @@ export interface CompareDocumentsOptions {
 	allTextMoves?: boolean;
 }
 
+/** `author` labels what differs between the copies without tracking. */
+export interface CombineDocumentsOptions extends CompareDocumentsOptions {
+	/**
+	 * Whose formatting stays where both copies changed the same text's formatting: a document can
+	 * hold one formatting change per text. Default `original`.
+	 */
+	keepFormattingFrom?: 'original' | 'revised';
+}
+
 /** Document parts a comparison may report as omitted or incomplete. */
 export const UNCOMPARED_DOCUMENT_PARTS = [
 	/** Some header/footer slots were not compared. */
@@ -80,4 +89,14 @@ export interface CompareDocumentsResult {
 	warnings: string[];
 	/** Parts that were not compared in full for this result. */
 	notCompared: readonly UncomparedDocumentPart[];
+}
+
+export interface CombineDocumentsResult extends CompareDocumentsResult {
+	/** Every reviewer with tracked changes in the result, and how many each has. */
+	reviewers: { author: string; changes: number }[];
+	/**
+	 * Places both copies changed: `text` where each inserted its own text (both are shown, the
+	 * original's first) or a move came apart, `formatting` where one copy's formatting had to give way.
+	 */
+	conflicts: { text: number; formatting: number };
 }

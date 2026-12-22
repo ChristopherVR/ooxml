@@ -1,6 +1,7 @@
 import { documentRevisionBlockLists, mapBlockParagraphs } from '../document-paragraphs';
 import type { Block, DocumentModel, InlineImage, Paragraph } from '../model';
 import type { CompareContext } from './context';
+import { insertionOf } from './combine/revisions';
 import { isAtomicRun } from './tokens';
 
 /** The warning given when a text box compared in place also changed position. */
@@ -9,7 +10,8 @@ export const MOVED_BOX_WARNING =
 
 const textOf = (paragraph: Paragraph) =>
 	paragraph.runs
-		.filter((run) => !run.image)
+		// A combination pairs boxes by the text both copies started from.
+		.filter((run) => !run.image && !insertionOf(run))
 		.map((run) => run.text)
 		.join('');
 

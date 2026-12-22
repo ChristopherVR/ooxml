@@ -1,5 +1,6 @@
 import type { Block } from '../model';
 import { StoryBuilder, type StreamOp } from './build';
+import { carriedStory, combineStory } from './combine/story';
 import type { CompareContext } from './context';
 import { diffKeys, orderReplacements, type DiffOp } from './diff';
 import { slideRegions } from './slide';
@@ -202,6 +203,7 @@ export function compareStory(
 	context: CompareContext,
 	compareCellTextBoxes = false,
 ): Block[] {
+	if (context.combine) return combineStory(original, revised, context);
 	const builder = new StoryBuilder(context);
 	for (const op of storyOps(original, revised, context)) {
 		if (op.kind === 'equal' && op.a.kind === 'table' && op.b.kind === 'table')
@@ -222,6 +224,8 @@ export function wholeStory(
 	kind: 'insert' | 'delete',
 	context: CompareContext,
 ): Block[] {
+	if (context.combine)
+		return carriedStory(blocks, kind === 'delete' ? 'original' : 'revised', context, kind);
 	const builder = new StoryBuilder(context);
 	for (const block of blocks) {
 		if (block.type === 'table') {

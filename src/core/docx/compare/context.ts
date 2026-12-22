@@ -16,6 +16,14 @@ export type ChangeKind =
 	| 'rowChange'
 	| 'cellChange';
 
+/** What a combination of two reviewed copies needs beyond a comparison, and what it counts. */
+export interface CombineState {
+	/** Whose formatting stays where both copies changed it. */
+	formatting: 'original' | 'revised';
+	/** Places where both copies inserted different text, or formatted the same text differently. */
+	conflicts: { text: number; formatting: number };
+}
+
 /** Shared state of one comparison: options, the revision factory and what it reports. */
 export interface CompareContext {
 	granularity: CompareGranularity;
@@ -24,6 +32,8 @@ export interface CompareContext {
 	compareFormatting: boolean;
 	/** Whether text inside matched text boxes is compared (Word's `CompareTextboxes`). */
 	compareTextBoxes: boolean;
+	/** Set when two reviewed copies are combined: each input's tracked changes stay in the result. */
+	combine?: CombineState;
 	/** A new revision with a provisional id; saving numbers it with the document's allocator. */
 	revision(kind: ChangeKind, previousPropertiesXml?: string): Revision;
 	/** A new block id, for content carried over from the original. */
@@ -76,6 +86,7 @@ export interface ContextOptions {
 	sourceLayouts: ReadonlyMap<string, string>;
 	whole: ReadonlySet<string>;
 	warnings: string[];
+	combine?: CombineState | undefined;
 }
 
 /** Word's revision date form: seconds, no fraction (`2026-11-15T07:26:00Z`). */
@@ -132,6 +143,7 @@ export function createContext(options: ContextOptions): CompareContext {
 		whole: options.whole,
 		compareFormatting: options.compareFormatting,
 		compareTextBoxes: options.compareTextBoxes,
+		...(options.combine && { combine: options.combine }),
 		revision: revisionFor,
 		omitted,
 		textBoxesMatched: 0,

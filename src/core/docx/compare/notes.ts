@@ -1,5 +1,6 @@
 import { documentBlockLists, mapDocumentParagraphs } from '../document-paragraphs';
 import type { Block, DocumentModel, Note, Paragraph, Table, TextRun } from '../model';
+import { carriedStory } from './combine/story';
 import type { CompareContext } from './context';
 import { compareStory } from './story';
 import { matchesRowsInPlace } from './table';
@@ -276,6 +277,11 @@ export function prepareNoteComparison(
 	original: DocumentModel,
 	revised: DocumentModel,
 	granularity: CompareGranularity,
+	/** The bodies to pair notes by, when the documents' own hold tracked changes (a combination). */
+	bodies: { original: Block[]; revised: Block[] } = {
+		original: original.blocks,
+		revised: revised.blocks,
+	},
 ) {
 	const references = (model: DocumentModel) =>
 		documentBlockLists(model)
@@ -285,9 +291,9 @@ export function prepareNoteComparison(
 	const afterReferences = references(revised);
 	const originalAnchors =
 		beforeReferences.length && afterReferences.length
-			? anchors(original.blocks)
+			? anchors(bodies.original)
 			: new Map<string, Ref[]>();
-	const revisedAnchors = originalAnchors.size ? anchors(revised.blocks) : new Map<string, Ref[]>();
+	const revisedAnchors = originalAnchors.size ? anchors(bodies.revised) : new Map<string, Ref[]>();
 	const refIds = new Map<string, string>();
 	const originalRefs = new Map<string, number>();
 	const revisedRefs = new Map<string, number>();
@@ -341,11 +347,11 @@ export function prepareNoteComparison(
 	const hasUnpairedReferences = () =>
 		originalRefs.size > refIds.size && revisedRefs.size > stories.size;
 	if (hasUnpairedReferences())
-		for (const [a, b] of editedAnchorPairs(original.blocks, revised.blocks, granularity, refIds))
+		for (const [a, b] of editedAnchorPairs(bodies.original, bodies.revised, granularity, refIds))
 			pair(a, b, true);
 	// Insertions and deletions can cancel out without keeping individual paragraph positions.
 	if (hasUnpairedReferences())
-		for (const [a, b] of shiftedAnchorPairs(original.blocks, revised.blocks)) pair(a, b, true);
+		for (const [a, b] of shiftedAnchorPairs(bodies.original, bodies.revised)) pair(a, b, true);
 	const occupied = {
 		footnote: new Set(revisions.footnote.keys()),
 		endnote: new Set(revisions.endnote.keys()),
@@ -411,6 +417,14 @@ export function compareNotes(
 			// Without note comparison a paired note keeps its revised text; a deleted note is still
 			// shown as deleted text so rejecting its reference gives the original note back.
 			if (!compareText && story.original && story.revised) continue;
+			// A note only one copy has goes with its reference, which carries the tracked change.
+			if (context.combine && (!story.original || !story.revised)) {
+				const blocks = story.original
+					? carriedStory(story.original.blocks, 'original', context)
+					: (next.get(id)?.blocks ?? story.revised!.blocks);
+				next.set(story.id, { id: story.id, blocks });
+				continue;
+			}
 			const before = story.original?.blocks ?? [
 				{ type: 'paragraph' as const, id: context.blockId(), runs: [] },
 			];

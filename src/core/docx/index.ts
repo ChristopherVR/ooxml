@@ -241,9 +241,12 @@ export {
 	tablePropertyRevisions,
 } from './property-revisions';
 export {
+	combineDocuments,
 	compareDocuments,
 	UNCOMPARED_DOCUMENT_PARTS,
 	revisionSpans,
+	type CombineDocumentsOptions,
+	type CombineDocumentsResult,
 	type CompareDocumentsOptions,
 	type CompareDocumentsResult,
 	type CompareGranularity,

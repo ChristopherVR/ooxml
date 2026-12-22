@@ -73,7 +73,7 @@ function drawingText(run: TextRun): string {
 	return parts.length ? '\u0001' + JSON.stringify(parts) : '';
 }
 
-const atomicKey = (run: TextRun): string => {
+export const atomicKey = (run: TextRun): string => {
 	if (run.ruby) {
 		const { sourceXml: _source, ...tiers } = run.ruby;
 		return '\uFFFCRuby:' + JSON.stringify(tiers);
@@ -84,7 +84,7 @@ const atomicKey = (run: TextRun): string => {
 		: '\uFFFC' + JSON.stringify(run, ATOMIC_FIELDS) + drawingText(run);
 };
 
-function splitText(text: string, granularity: CompareGranularity): string[] {
+export function splitText(text: string, granularity: CompareGranularity): string[] {
 	return granularity === 'character' ? Array.from(text) : (text.match(WORD) ?? []);
 }
 
@@ -92,7 +92,7 @@ function splitText(text: string, granularity: CompareGranularity): string[] {
  * What a run's hyperlink adds to its text's keys: text that gained, lost or changed its link
  * differs, so it shows deleted and inserted, as Word 16 records it (OOXML cannot track a link).
  */
-const linkKey = (run: TextRun): string =>
+export const linkKey = (run: TextRun): string =>
 	run.link && (run.link.href !== undefined || run.link.anchor !== undefined)
 		? '\u0002' + JSON.stringify([run.link.href ?? null, run.link.anchor ?? null])
 		: '';
