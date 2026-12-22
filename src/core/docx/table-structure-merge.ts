@@ -77,20 +77,24 @@ export function closeRect(table: Table, rect: GridRect): GridRect | undefined {
  * `lastCol - firstCol + 1` columns.
  */
 export function mergeCells(table: Table, rect: GridRect, newId: IdFactory): Table | undefined {
-	const grid = tableGrid(table);
-	if (!grid) return undefined;
+	const next = copyTable(table);
+	return mergeCellsIn(next, rect, newId) ? next : undefined;
+}
+
+/** `mergeCells` on `next` itself, a copy the caller owns; false, with nothing changed, if refused. */
+export function mergeCellsIn(next: Table, rect: GridRect, newId: IdFactory): boolean {
+	const grid = tableGrid(next);
+	if (!grid) return false;
 	const within = cellsWithin(grid, rect);
-	if (!within) return undefined;
+	if (!within) return false;
 	const origins = within
 		.filter((entry) => entry.cell.verticalMerge !== 'continue')
 		.sort((a, b) => a.row - b.row || a.col - b.col);
 	const [head, ...absorbed] = origins;
-	if (!head || !absorbed.length) return undefined;
+	if (!head || !absorbed.length) return false;
 	if (absorbed.some((entry) => entry.cell.sourceBlocks?.length || entry.cell.nestedTables?.length))
-		return undefined;
-	const next = copyTable(table);
-	const keep = next.rows[head.row]?.[head.index];
-	if (!keep) return undefined;
+		return false;
+	const keep = head.cell;
 	const paragraphs = [...keep.paragraphs];
 	const extra = absorbed.flatMap((entry) =>
 		hasContent(entry.cell) ? entry.cell.paragraphs.filter((p) => !isEmpty(p)) : [],
@@ -103,7 +107,7 @@ export function mergeCells(table: Table, rect: GridRect, newId: IdFactory): Tabl
 	const width = rect.lastCol - rect.firstCol + 1;
 	if (width > 1) keep.gridSpan = width;
 	else delete keep.gridSpan;
-	const total = sumWidths(table, rect.firstCol, rect.lastCol);
+	const total = sumWidths(next, rect.firstCol, rect.lastCol);
 	if (keep.widthTwips !== undefined && total !== undefined) keep.widthTwips = total;
 	if (rect.lastRow > rect.firstRow) keep.verticalMerge = 'restart';
 	else delete keep.verticalMerge;
@@ -124,5 +128,5 @@ export function mergeCells(table: Table, rect: GridRect, newId: IdFactory): Tabl
 		row.splice(index, inside.length, replacement);
 	}
 	normalizeMerges(next);
-	return next;
+	return true;
 }

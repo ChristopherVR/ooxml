@@ -11,6 +11,7 @@ import {
 	mergeOrigin,
 	rowSpanOf,
 	tableGrid,
+	tooManyColumns,
 	type GridCell,
 	type TableGrid,
 } from './table-grid';
@@ -202,6 +203,7 @@ function splitDown(
 			row.splice(member.index + 1, 0, right);
 		}
 	}
+	if (tooManyColumns(gridWidths.length, grid.columns)) return undefined;
 	if (hasRowGaps(next) && !settleRowGaps(next)) return undefined;
 	return tableGrid(next) ? next : undefined;
 }

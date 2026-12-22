@@ -5,8 +5,8 @@
 import type { Table } from './model';
 import type { DrawCellRef } from './table-draw';
 import { mergeOrigin, rowSpanOf, tableGrid, type GridCell, type TableGrid } from './table-grid';
-import type { IdFactory } from './table-structure-cells';
-import { mergeCells, type GridRect } from './table-structure-merge';
+import { copyTable, type IdFactory } from './table-structure-cells';
+import { mergeCellsIn, type GridRect } from './table-structure-merge';
 
 /** A cell side the Eraser touched; `fraction` is where along that side (0 to 1). */
 export interface ErasedEdge extends DrawCellRef {
@@ -59,20 +59,20 @@ function besideEdge(grid: TableGrid, edge: ErasedEdge): Beside | 'outer' | undef
 	return { a: { row: row - 1, col }, b: { row, col }, vertical: false };
 }
 
-/** Merges the cells beside an inner line; the table itself when an earlier merge took the line. */
-function eraseBetween(table: Table, line: Beside, newId: IdFactory): Table | undefined {
+/** Merges the cells beside an inner line of `table`; false when nothing changed. */
+function eraseBetween(table: Table, line: Beside, newId: IdFactory): boolean {
 	const grid = tableGrid(table);
 	const a = grid?.cellAt(line.a.row, line.a.col);
 	const b = grid?.cellAt(line.b.row, line.b.col);
-	if (!grid || !a || !b) return undefined;
+	if (!grid || !a || !b) return false;
 	const [first, second] = [mergeOrigin(grid, a), mergeOrigin(grid, b)];
-	if (first === second) return table;
+	if (first === second) return false;
 	const [ra, rb] = [rectOf(grid, first), rectOf(grid, second)];
 	const aligned = line.vertical
 		? ra.firstRow === rb.firstRow && ra.lastRow === rb.lastRow
 		: ra.firstCol === rb.firstCol && ra.lastCol === rb.lastCol;
-	if (!aligned) return undefined;
-	return mergeCells(
+	if (!aligned) return false;
+	return mergeCellsIn(
 		table,
 		{
 			firstRow: Math.min(ra.firstRow, rb.firstRow),
@@ -104,9 +104,12 @@ export function eraseTableEdges(
 		else if (beside) inner.push(beside);
 	}
 	// A merge keeps the grid's rows and columns, so the lines found before it stay where they are.
-	let result = table;
-	for (const line of inner) result = eraseBetween(result, line, newId) ?? result;
-	if (result !== table) return { kind: 'merged', table: result };
+	if (inner.length) {
+		const next = copyTable(table);
+		let merged = false;
+		for (const line of inner) merged = eraseBetween(next, line, newId) || merged;
+		if (merged) return { kind: 'merged', table: next };
+	}
 	return outer.length ? { kind: 'outer', edges: outer } : { kind: 'refused' };
 }
 

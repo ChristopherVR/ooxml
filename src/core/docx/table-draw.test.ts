@@ -318,3 +318,21 @@ describe('drawnTableBox', () => {
 		expect(drawnTableBox(100, 600)).toBeUndefined();
 	});
 });
+
+describe('the most columns a table may have', () => {
+	it('draws up to 63 columns and no more', () => {
+		const line = { orientation: 'vertical', row: 0, index: 0, fraction: 0.5 } as const;
+		expect(drawTableLine(plain(1, 62), line, newId)?.grid).toHaveLength(63);
+		expect(drawTableLine(plain(1, 63), line, newId)).toBeUndefined();
+	});
+});
+
+it('erases on a copy: the table it was given stays as it was', () => {
+	const table = plain(3, 2);
+	const before = structuredClone(table);
+	const edges = [0, 1, 2].map((row) => ({ row, index: 0, side: 'right' as const }));
+	const outcome = eraseTableEdges(table, edges, newId);
+	if (outcome.kind !== 'merged') throw new Error(outcome.kind);
+	expect(shape(outcome.table).map((row) => row.length)).toEqual([1, 1, 1]);
+	expect(table).toEqual(before);
+});

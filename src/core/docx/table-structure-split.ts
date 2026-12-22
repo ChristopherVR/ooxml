@@ -5,7 +5,15 @@
 // even cells and a grid rebuilt from every row's cell edges, and a vertical merge comes apart into
 // a divisor of its rows.
 import type { Table, TableCell } from './model';
-import { continuationsOf, rowSpanOf, tableGrid, type GridCell, type TableGrid } from './table-grid';
+import {
+	continuationsOf,
+	MAX_TABLE_COLUMNS,
+	rowSpanOf,
+	tableGrid,
+	tooManyColumns,
+	type GridCell,
+	type TableGrid,
+} from './table-grid';
 import { edgesOf, regridFromEdges, type PlacedCell } from './table-regrid';
 import {
 	copiedRowProperties,
@@ -24,8 +32,6 @@ export interface SplitCellOptions {
 	readonly keepParagraphsInFirstCell?: boolean;
 }
 
-/** The most columns or rows Word's Split Cells accepts. */
-const MAX_SPLIT = 63;
 /** A new cell edge this close to an existing one (0.01 inch) takes its place. */
 const EDGE_SNAP_TWIPS = 15;
 
@@ -72,7 +78,7 @@ export function splitCell(
 	const grid = tableGrid(table);
 	const origin = grid?.rows[row]?.[index];
 	if (!grid || !origin || origin.cell.verticalMerge === 'continue') return undefined;
-	if (![rows, columns].every((n) => Number.isInteger(n) && n >= 1 && n <= MAX_SPLIT))
+	if (![rows, columns].every((n) => Number.isInteger(n) && n >= 1 && n <= MAX_TABLE_COLUMNS))
 		return undefined;
 	if (rows === 1 && columns === 1) return undefined;
 	const height = rowSpanOf(grid, origin);
@@ -94,7 +100,8 @@ export function splitCell(
 		else uncouple(next, members, height / rows, columns);
 	}
 	normalizeMerges(next);
-	return tableGrid(next) ? next : undefined;
+	const split = tableGrid(next);
+	return split && !tooManyColumns(split.columns, grid.columns) ? next : undefined;
 }
 
 /** The parts of a split that keeps the grid's lines, adding columns to a cell of one column. */

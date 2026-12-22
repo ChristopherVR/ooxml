@@ -41,6 +41,13 @@ export interface TableGrid {
  */
 export const MAX_GRID_SPAN = 1_000;
 
+/** The most columns Word gives a table; no edit goes past it. */
+export const MAX_TABLE_COLUMNS = 63;
+
+/** Whether an edit made `columns` grid columns out of `before`, more than a table may have. */
+export const tooManyColumns = (columns: number, before: number): boolean =>
+	columns > MAX_TABLE_COLUMNS && columns > before;
+
 export const spanOf = (cell: TableCell): number => Math.max(1, cell.gridSpan ?? 1);
 
 /** Grid columns a row covers, with those its `w:gridBefore` and `w:gridAfter` leave empty. */

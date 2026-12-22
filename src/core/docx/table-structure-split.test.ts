@@ -93,4 +93,15 @@ describe('Split Cells into a count that rebuilds the grid', () => {
 		expect(splitCell(table, 0, 0, 1, 5, newId)).toBeUndefined();
 		expect(splitCell(wide(), 0, 0, 1, 64, newId)).toBeUndefined();
 	});
+
+	it('refuses a split that takes the table past 63 columns', () => {
+		const table: Table = {
+			type: 'table',
+			id: 't',
+			grid: Array.from({ length: 62 }, () => twips(1000)),
+			rows: [Array.from({ length: 62 }, (_, i) => cell(`c${i}`))],
+		};
+		expect(tableGrid(splitCell(table, 0, 0, 1, 2, newId)!)?.columns).toBe(63);
+		expect(splitCell(table, 0, 0, 1, 3, newId)).toBeUndefined();
+	});
 });
