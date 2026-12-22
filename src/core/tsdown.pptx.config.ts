@@ -96,6 +96,7 @@ export default defineConfig({
 		'pptx/editor/render/slide-search': 'pptx/editor/render/slide-search.ts',
 		'pptx/editor/render/slide-size-rescale': 'pptx/editor/render/slide-size-rescale.ts',
 		'pptx/editor/render/slide-transition-edits': 'pptx/editor/render/slide-transition-edits.ts',
+		'pptx/editor/render/notes-segments': 'pptx/editor/render/notes-segments.ts',
 		'pptx/editor/render/segments-text-edit': 'pptx/editor/render/segments-text-edit.ts',
 		'pptx/editor/render/table-cell-edit': 'pptx/editor/render/table-cell-edit.ts',
 		'pptx/editor/render/table-cell-merge': 'pptx/editor/render/table-cell-merge.ts',

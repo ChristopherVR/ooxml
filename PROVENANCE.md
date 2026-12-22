@@ -3422,3 +3422,10 @@ committed. It was read on Windows 10.0.26300 with the fonts Microsoft 365 instal
 differs between Windows builds (Segoe UI Symbol, Segoe UI Emoji, Yu Gothic and Roboto read
 differently on another build), so the table header names the build; regenerate on the build the
 Word probes (`src/core/docx/__fixtures__/word-symbol-fallback/`) are recorded on.
+
+### PowerPoint notes segments (2026-12-22)
+
+`src/core/pptx/editor/render/notes-segments.ts` takes the paragraph, bullet and plain-text functions
+of rich speaker notes unchanged from `ChristopherVR/ooxml`,
+`src/ui/src/pptx/render/notes/notes-utils.ts` at `dd929535fe`, with their tests. The UI module
+re-exports them and keeps the cursor lookup, which reads the DOM.
