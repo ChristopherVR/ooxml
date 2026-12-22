@@ -63,6 +63,14 @@ export const esText: Readonly<Record<string, string>> = {
 	'Embedded Excel charts are not supported.': 'No se admiten los gráficos de Excel incrustados.',
 	'Insert Object': 'Insertar objeto',
 	Cancel: 'Cancelar',
+	'Unsaved changes': 'Cambios sin guardar',
+	Discard: 'Descartar',
+	'Discard unsaved changes and start a new drawing?':
+		'¿Descartar los cambios sin guardar y empezar un dibujo nuevo?',
+	'Discard unsaved changes and open another drawing?':
+		'¿Descartar los cambios sin guardar y abrir otro dibujo?',
+	'Discard unsaved changes and close this drawing?':
+		'¿Descartar los cambios sin guardar y cerrar este dibujo?',
 	'Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.':
 		'Elige un archivo DOCX, XLSX o PPTX sin macros de hasta 16 MiB.',
 	'Document embedded as an icon.': 'Se ha insertado el documento como icono.',

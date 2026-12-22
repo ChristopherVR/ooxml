@@ -58,6 +58,11 @@ export const zhCNText: Readonly<Record<string, string>> = {
 	'Embedded Excel charts are not supported.': '不支持嵌入的 Excel 图表。',
 	'Insert Object': '插入对象',
 	Cancel: '取消',
+	'Unsaved changes': '未保存的更改',
+	Discard: '放弃',
+	'Discard unsaved changes and start a new drawing?': '要放弃未保存的更改并新建绘图吗？',
+	'Discard unsaved changes and open another drawing?': '要放弃未保存的更改并打开其他绘图吗？',
+	'Discard unsaved changes and close this drawing?': '要放弃未保存的更改并关闭此绘图吗？',
 	'Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.':
 		'请选择不含宏且不超过 16 MiB 的 DOCX、XLSX 或 PPTX 文件。',
 	'Document embedded as an icon.': '已将文档嵌入为图标。',

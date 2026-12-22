@@ -60,6 +60,14 @@ export const enText: Readonly<Record<string, string>> = {
 	'Embedded Excel charts are not supported.': 'Embedded Excel charts are not supported.',
 	'Insert Object': 'Insert Object',
 	Cancel: 'Cancel',
+	'Unsaved changes': 'Unsaved changes',
+	Discard: 'Discard',
+	'Discard unsaved changes and start a new drawing?':
+		'Discard unsaved changes and start a new drawing?',
+	'Discard unsaved changes and open another drawing?':
+		'Discard unsaved changes and open another drawing?',
+	'Discard unsaved changes and close this drawing?':
+		'Discard unsaved changes and close this drawing?',
 	'Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.':
 		'Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.',
 	'Document embedded as an icon.': 'Document embedded as an icon.',
