@@ -658,6 +658,7 @@ export class LoadContentService {
 			createProgressiveSlidePreview({
 				...previewOptions,
 				isCurrent: () => token === this.renderToken,
+				source: raw,
 				editor: earlyOpen && {
 					blobUrls: loadBlobUrls,
 					allowed: () => untracked(() => earlyOpen.allowed()),

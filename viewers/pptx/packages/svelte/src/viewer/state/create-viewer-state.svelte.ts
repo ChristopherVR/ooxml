@@ -43,7 +43,7 @@ import { ExternalContentState } from './external-content.svelte';
 import { provideFieldContext } from './field-context';
 import { createInspectorDeckActions, provideInspectorDeck } from './inspector-deck';
 import { provideLinkedContent } from './linked-content';
-import { createOpenFile } from './open-file';
+import { createNewPresentation, createOpenFile } from './open-file';
 import { PresentationLoader } from './presentation-loader.svelte';
 import { runQuickAccessCommand } from './quick-access-commands';
 import { provideRenderContext, renderContextSourceFor } from './render-context';
@@ -668,6 +668,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		togglePresenterAudience: presenter.togglePresenterAudience,
 		closeSignatureWarning: collabCluster.closeSignatureWarning,
 		openFile: createOpenFile(loader, () => options.onopenfile, cloudDocument.clear),
+		createPresentation: createNewPresentation(loader, editor, cloudDocument.clear),
 		cloudDocument,
 		saveProgress,
 		runQuickAccessCommand: (id) =>

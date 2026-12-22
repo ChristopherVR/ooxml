@@ -462,6 +462,7 @@ export function useLoadContent(
 				...options.preview,
 				initialSlide: options.getInitialSlide?.(),
 				isCurrent: () => token === renderToken,
+				source: raw,
 				editor: earlyOpen && {
 					blobUrls: loadBlobUrls,
 					allowed: earlyOpen.allowed,
@@ -652,6 +653,7 @@ export function useLoadContent(
 			if (early && earlyOpen) {
 				// The view, selection and undo steps made meanwhile stay as they are.
 				progressive.absorb(early.rewrite, early.assets, earlyOpen, {
+					slideMasters: parsed.slideMasters ?? [],
 					notesMaster: parsed.notesMaster,
 					handoutMaster: parsed.handoutMaster,
 					theme: historyTheme(parsed.theme, parsed.slideMasters ?? []),

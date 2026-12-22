@@ -5,7 +5,12 @@ import type {
 	ProgressiveDeckController,
 	ProgressiveRewrite,
 } from 'ooxml-ui/pptx';
-import type { PptxHandoutMaster, PptxNotesMaster, PptxSlide } from 'pptx-viewer-core';
+import type {
+	PptxHandoutMaster,
+	PptxNotesMaster,
+	PptxSlide,
+	PptxSlideMaster,
+} from 'pptx-viewer-core';
 import { customRef, ref } from 'vue';
 import type { Ref, ShallowRef } from 'vue';
 
@@ -35,6 +40,7 @@ export interface EarlyOpenOptions {
 /** The deck-wide parts of an undo state that the finished load supplies. */
 export interface LoadedHistoryParts {
 	theme: HistoryTheme | undefined;
+	slideMasters: PptxSlideMaster[];
 	themeColorMap: Record<string, string> | undefined;
 	notesMaster: PptxNotesMaster | undefined;
 	handoutMaster: PptxHandoutMaster | undefined;
@@ -105,13 +111,19 @@ export function useProgressiveDeck(
 			loaded?: LoadedHistoryParts,
 		): void {
 			host.rewriteHistory(({ theme, themeColorMap, notesMaster, handoutMaster, ...snapshot }) => {
-				const parts = loaded ?? { theme, themeColorMap, notesMaster, handoutMaster };
+				const parts: Partial<LoadedHistoryParts> = loaded ?? {
+					theme,
+					themeColorMap,
+					notesMaster,
+					handoutMaster,
+				};
 				return {
 					...snapshot,
 					notesMaster: parts.notesMaster,
 					handoutMaster: parts.handoutMaster,
 					slides: rewrite(snapshot.slides, true),
 					template: { ...snapshot.template, ...structuredClone(assets.templates) },
+					...(parts.slideMasters && { slideMasters: parts.slideMasters }),
 					...(parts.theme && { theme: parts.theme }),
 					...(parts.themeColorMap && { themeColorMap: { ...parts.themeColorMap } }),
 				};

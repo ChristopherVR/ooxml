@@ -177,6 +177,8 @@ export interface UseLoadContentInput {
 				isEdited: () => boolean;
 				/** What a copy of the loaded slides is written from. */
 				copy: () => IncompleteDeckCopy;
+				/** The load failed with this message, but the edited slides stay open. */
+				incomplete: (message: string) => void;
 		  }
 		| undefined;
 	progressiveDeckRef?: React.MutableRefObject<ProgressiveDeckController | null>;
@@ -454,6 +456,7 @@ export function useLoadContent({
 			isCurrent: () => !cancelled && token === renderTokenRef.current,
 			translate: translateRef.current,
 			initialSlide: initialSlideRef.current,
+			source: content,
 			editor: progressiveDeckRef &&
 				setDeckLoading && {
 					blobUrls: loadBlobUrls,
@@ -661,6 +664,7 @@ export function useLoadContent({
 					absorb(early.rewrite, early.assets, {
 						width: parsed.width ?? DEFAULT_CANVAS_WIDTH,
 						height: parsed.height ?? DEFAULT_CANVAS_HEIGHT,
+						slideMasters: parsed.slideMasters ?? [],
 						auxiliaryMasters: {
 							notesMaster: parsed.notesMaster,
 							handoutMaster: parsed.handoutMaster,
@@ -691,6 +695,7 @@ export function useLoadContent({
 				if (kept) {
 					resources.commit();
 					console.error('[pptx] The presentation did not finish loading:', err);
+					earlyOpenRef.current?.incomplete(pptxLoadErrorMessage(err, translateRef.current));
 				} else if (!cancelled && token === renderTokenRef.current) {
 					dropProgressive();
 					if (err instanceof EncryptedFileError) {

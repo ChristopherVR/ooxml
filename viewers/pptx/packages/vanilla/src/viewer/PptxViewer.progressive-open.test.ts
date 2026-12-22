@@ -81,7 +81,15 @@ it('refuses a command on a slide that has not parsed', async () => {
 		await held.entered;
 		const before = viewer.store.get().slides;
 		viewer.duplicateSlides([LONG_DECK - 1]);
+		viewer.toggleHideSlides([LONG_DECK - 1]);
 		expect(viewer.store.get().slides).toBe(before);
+		expect(viewer.canUndo()).toBe(false);
+		// Redo survives a refused command.
+		viewer.moveSlide(0, 2);
+		viewer.undo();
+		viewer.duplicateSlides([LONG_DECK - 1]);
+		expect(viewer.canRedo()).toBe(true);
+		expect(() => viewer.exportJson()).toThrow(/not finished loading/u);
 	} finally {
 		held.release();
 		viewer.destroy();
@@ -106,6 +114,15 @@ it('keeps an edited deck when the load fails, and saves nothing', async () => {
 		viewer.undo();
 		expect(titles(viewer).slice(0, 3)).toEqual(['Slide 1', 'Slide 2', 'Slide 3']);
 		expect(document.querySelector('[data-pptx-deck-incomplete] button')).not.toBeNull();
+		expect(() => viewer.exportJson()).toThrow(/not finished loading/u);
+
+		// File > New leaves the incomplete deck behind: what it opens can be saved.
+		viewer.createPresentation('warm');
+		await vi.waitFor(() => expect(viewer.store.get().deckLoading).toBe(false));
+		await vi.waitFor(() => expect(viewer.getSlideCount()).toBe(1));
+		expect(document.querySelector('[data-pptx-deck-incomplete]')).toBeNull();
+		expect(viewer.canUndo()).toBe(false);
+		expect((await viewer.save()).byteLength).toBeGreaterThan(0);
 	} finally {
 		viewer.destroy();
 	}
@@ -158,6 +175,25 @@ it('opens whole for a viewer that is told to join a room', async () => {
 		expect(viewer.store.get()).toMatchObject({ loading: true, deckLoading: false, slides: [] });
 	} finally {
 		held.release();
+		viewer.destroy();
+	}
+});
+
+it('opens a new presentation while a deck still loads, and drops that load', async () => {
+	const source = await longPresentation(PptxHandler);
+	const held = holdPresentationParse(PptxHandler);
+	const onError = vi.fn();
+	const viewer = open(source, { onError });
+	try {
+		await held.entered;
+		viewer.createPresentation('blank');
+		await vi.waitFor(() => expect(viewer.getSlideCount()).toBe(1));
+		held.fail();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(viewer.store.get()).toMatchObject({ error: null, deckLoading: false });
+		expect(viewer.getSlideCount()).toBe(1);
+		expect(onError).not.toHaveBeenCalled();
+	} finally {
 		viewer.destroy();
 	}
 });

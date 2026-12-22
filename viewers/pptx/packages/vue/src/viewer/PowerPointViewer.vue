@@ -50,6 +50,7 @@ import {
 	buildFieldSubstitutionContext,
 	canInteractWithElement,
 	computeGridSpacingPx,
+	backstagePresentationBytes,
 	createBackstagePresentation,
 	createCloudDocumentController,
 	clearAutosaveSnapshots,
@@ -588,7 +589,19 @@ const compatToasts = useCompatibilityToasts({
 	signatureNotice: () => signatureLoadNotice(signatureStatusView(signatures.value, locale.value)),
 });
 
+async function openNewPresentation(templateId: string): Promise<void> {
+	const bytes = await backstagePresentationBytes(templateId);
+	cloudDocument.clear();
+	source.openBytes(bytes);
+}
+
 function createPresentation(templateId: string): void {
+	// While a deck loads, or after its load failed, there is no package whose slides could be
+	// swapped: the new presentation opens like a file.
+	if (deckLoading.value) {
+		void openNewPresentation(templateId);
+		return;
+	}
 	slides.value = createBackstagePresentation(templateId);
 	deckReplacements.value += 1;
 	templateElementsBySlideId.value = {};

@@ -4,6 +4,7 @@ import {
 	buildDeckSaveOptions,
 	collectAccessibilityIssues,
 	commitElementUpdateBatch,
+	backstagePresentationBytes,
 	createBackstagePresentation,
 	createBlankSlide,
 	createCloudDocumentController,
@@ -21,6 +22,7 @@ import {
 	insertSlidePaste,
 	isEditingAllowed,
 	isPendingSlide,
+	pendingSlidesIntact,
 	isPanelVisible,
 	loadDeckWebfontOutlines,
 	loadPresenterSessionDeck,
@@ -1299,6 +1301,16 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	}
 
 	createPresentation(templateId: string): void {
+		// While a deck loads, or after its load failed, there is no package whose slides could be
+		// swapped: the new presentation opens like a file.
+		if (this.store.get().deckLoading) {
+			void (async () => {
+				await this.loadFile(await backstagePresentationBytes(templateId), {
+					skipProtectedView: true,
+				});
+			})();
+			return;
+		}
 		this.clearCloudFile();
 		// The load first: what is still typed belongs to the presentation that goes.
 		this.store.set({ deckLoad: this.store.get().deckLoad + 1 });
@@ -1475,7 +1487,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			return;
 		}
 		const state = this.store.get();
-		this.editor.commitSlides(insertSlidePaste(state.slides, request), request.insertAt);
+		const next = insertSlidePaste(state.slides, request);
+		this.editor.commitSlides(next, request.insertAt);
+		if (!pendingSlidesIntact(next)) {
+			return;
+		}
 		this.store.set({
 			templateElementsBySlideId: applySlidePasteTemplates(state.templateElementsBySlideId, request),
 		});

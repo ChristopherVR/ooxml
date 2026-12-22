@@ -69,7 +69,11 @@ export interface PptxViewerCallbacks {
 	onHyperlinkClick?: import('ooxml-ui/pptx').HyperlinkClickHandler;
 	/** Fired after a presentation loads successfully. */
 	onLoad?: (info: { slideCount: number; canvasSize: CanvasSize }) => void;
-	/** Fired when a load fails, and for each failed Save / Save As (message is best-effort). */
+	/**
+	 * Fired when a load fails, and for each failed Save / Save As (message is best-effort).
+	 * An edited long deck whose load fails stays open, unsaved, so do not unmount the viewer on this
+	 * event without asking.
+	 */
 	onError?: (message: string, error: unknown) => void;
 	/**
 	 * Reports a slide element omitted because its renderer threw, with

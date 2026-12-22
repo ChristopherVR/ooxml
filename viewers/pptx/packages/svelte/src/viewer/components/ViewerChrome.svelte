@@ -252,6 +252,7 @@
 		}}
 		{exportUi}
 		onopenfile={vm.openFile}
+		oncreatepresentation={vm.createPresentation}
 		onopenrecent={(key) => {
 			void (async () => {
 				const bytes = await readBackstageRecentFile(key, viewerStorage());
@@ -381,6 +382,7 @@
 			}}
 			{exportUi}
 			onopenfile={vm.openFile}
+			oncreatepresentation={vm.createPresentation}
 			onopenrecent={(key) => {
 				void (async () => {
 					const bytes = await readBackstageRecentFile(key, viewerStorage());

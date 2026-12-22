@@ -286,6 +286,8 @@ export interface ViewerStateBag {
 	closeSignatureWarning(): void;
 	/** File > Open > "Browse this device" (host override, else the native picker). */
 	openFile(): void;
+	/** File > New for a backstage template. */
+	createPresentation(templateId: string): void;
 	/** The File > Open cloud file now open; cleared when another document is loaded. */
 	cloudDocument: CloudDocumentController;
 	/** Progress of a save to the host's storage (upload, merge), read by the status bar. */

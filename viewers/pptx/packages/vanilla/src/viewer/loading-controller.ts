@@ -327,6 +327,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 			isCurrent: () => token === loadToken,
 			translate: deps.getTranslator(),
 			initialSlide: options.initialSlide,
+			source,
 			editor: {
 				blobUrls: loadBlobUrls,
 				allowed: () => Boolean(deps.getEditor()) && !deps.isCollaborating?.(),

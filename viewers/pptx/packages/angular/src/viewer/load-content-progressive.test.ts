@@ -50,6 +50,12 @@ it('keeps an edit and its undo state while the other slides arrive', async () =>
 		// A command that reaches a slide nobody has seen changes nothing and is no undo step.
 		editor.applyReplacement(before.map((slide) => ({ ...slide, hidden: true })));
 		expect(editor.slides()).toBe(before);
+		editor.undo();
+		editor.duplicateSlide(LONG_DECK - 1);
+		editor.updateSlide(LONG_DECK - 1, { hidden: true });
+		expect(editor.canRedo()).toBe(true);
+		expect(editor.canUndo()).toBe(false);
+		editor.redo();
 		held.release();
 		await loaded;
 		expect(loader.deckLoading()).toBe(false);

@@ -331,7 +331,11 @@ export interface PowerPointViewerProps extends ViewportFitOptions {
 	 * and canvas size.
 	 */
 	onLoad?: (detail: ViewerLoadDetail) => void;
-	/** Fired once per distinct load failure, and for each failed Save / Save As, with a human-readable message. */
+	/**
+	 * Fired once per distinct load failure, and for each failed Save / Save As, with a human-readable message.
+	 * An edited long deck whose load fails stays open, unsaved, so do not unmount the viewer on this
+	 * event without asking.
+	 */
 	onError?: (message: string) => void;
 	/**
 	 * Reports a slide element omitted after a render or lifecycle error, on every surface of the

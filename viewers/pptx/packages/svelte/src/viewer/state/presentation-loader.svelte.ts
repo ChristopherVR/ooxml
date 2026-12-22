@@ -390,6 +390,7 @@ export class PresentationLoader {
 			createProgressiveSlidePreview({
 				...previewOptions,
 				isCurrent: () => token === this.#renderToken,
+				source: raw,
 				editor: earlyOpen && {
 					blobUrls: loadBlobUrls,
 					allowed: earlyOpen.allowed,

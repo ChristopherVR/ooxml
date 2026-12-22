@@ -120,6 +120,7 @@ it('keeps what the user changed around the slides, and gives undo the loaded mas
 		expect(loader.customShows.value).toMatchObject([{ id: '7' }]);
 		expect(shown).toHaveBeenCalledOnce();
 		expect(stored.value).toMatchObject({ notesMaster });
+		expect(stored.value?.slideMasters).toHaveLength(loader.slideMasters.value.length);
 	} finally {
 		held.release();
 		scope.stop();

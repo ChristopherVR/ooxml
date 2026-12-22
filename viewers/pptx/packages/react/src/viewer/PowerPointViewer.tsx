@@ -53,6 +53,7 @@ import {
 	openPptxFile,
 	playFeedbackSound,
 	RIBBON_SCOPE_ATTR,
+	backstagePresentationBytes,
 	readBackstageRecentFile,
 	saveFailureMessage,
 	savedPresentationRevision,
@@ -480,6 +481,20 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				})();
 			},
 			[hostStorage, cloudDocument],
+		);
+
+		// File > New while a deck loads, or after its load failed: there is no package whose slides
+		// could be swapped, so the new presentation opens like a file.
+		const handleOpenNewPresentation = useCallback(
+			(templateId: string) => {
+				void (async () => {
+					const bytes = await backstagePresentationBytes(templateId);
+					cloudDocument.clear();
+					setLoadOrigin('user');
+					setContent(bytes);
+				})();
+			},
+			[cloudDocument],
 		);
 
 		// ── File > Options store ─────────────────────────────────────
@@ -1260,6 +1275,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					hasActivePointerGesture() ||
 					state.cropDraggingRef.current ||
 					Boolean(state.deckStyleHeldRef.current),
+				incomplete: (message) => onError?.(message),
 			},
 			// Host `googleFonts` first, else Trust Center > "Download fonts"; read per render, so the
 			// managed webfont link follows the option and the next load never sees a stale value.
@@ -1711,6 +1727,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 											}
 											mode={mode}
 											onNewPresentation={countDeckReplacement}
+											onOpenNewPresentation={deckLoading ? handleOpenNewPresentation : undefined}
 											onImportSlides={(source, indexes) =>
 												slidePackageClipboardRef.current!.importSlides(
 													activeSlideIndex + 1,

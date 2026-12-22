@@ -62,6 +62,8 @@ export interface ViewerToolbarSectionProps {
 	mode: ViewerMode;
 	/** File > New replaced the presentation. */
 	onNewPresentation?: () => void;
+	/** Opens File > New as a file of its own, while the open deck has no package to reuse. */
+	onOpenNewPresentation?: ((templateId: string) => void) | undefined;
 	onImportSlides?: (source: ArrayBuffer, indexes: readonly number[]) => Promise<void>;
 	canEdit: boolean;
 	loadPicture?: (path: string) => Promise<string | undefined>;
@@ -243,6 +245,7 @@ export function ViewerToolbarSection(props: ViewerToolbarSectionProps) {
 	const {
 		mode,
 		onNewPresentation,
+		onOpenNewPresentation,
 		canEdit,
 		state: s,
 		selectedElement,
@@ -752,6 +755,10 @@ export function ViewerToolbarSection(props: ViewerToolbarSectionProps) {
 				onOpenFile={onOpenFile}
 				onOpenRecentFile={onOpenRecentFile}
 				onCreatePresentation={(templateId) => {
+					if (onOpenNewPresentation) {
+						onOpenNewPresentation(templateId);
+						return;
+					}
 					s.setSlides(createBackstagePresentation(templateId));
 					s.setActiveSlideIndex(0);
 					s.setSelectedElementId(null);

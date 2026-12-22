@@ -469,7 +469,11 @@ export interface PowerPointViewerEmits {
 	(e: 'collaboration-change', state: CollaborationState): void;
 	/** Fired each time a presentation finishes loading without an error. */
 	(e: 'load', detail: ViewerLoadDetail): void;
-	/** Fired once per distinct load failure, with a human-readable message. */
+	/**
+	 * Fired once per distinct load failure, with a human-readable message.
+	 * An edited long deck whose load fails stays open, unsaved, so do not unmount the viewer on this
+	 * event without asking.
+	 */
 	(e: 'error', message: string): void;
 	/** Fired when the user enables or disables autosave (title bar or File > Options). */
 	(e: 'autosave-toggle', enabled: boolean): void;

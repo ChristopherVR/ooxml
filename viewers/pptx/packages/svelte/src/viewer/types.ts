@@ -338,7 +338,11 @@ export interface PowerPointViewerProps extends ViewportFitOptions {
 	authorName?: string;
 	/** Fired after a presentation finishes loading. */
 	onload?: (detail: ViewerLoadDetail) => void;
-	/** Fired when a load fails (message is human-readable). */
+	/**
+	 * Fired when a load fails (message is human-readable).
+	 * An edited long deck whose load fails stays open, unsaved, so do not unmount the viewer on this
+	 * event without asking.
+	 */
 	onerror?: (message: string) => void;
 	/** Fired when the active slide changes (0-based index). */
 	onslidechange?: (index: number) => void;

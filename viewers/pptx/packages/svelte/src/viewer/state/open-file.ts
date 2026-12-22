@@ -1,4 +1,9 @@
-import { openPptxFile } from 'ooxml-ui/pptx';
+import {
+	backstagePresentationBytes,
+	createBackstagePresentation,
+	openPptxFile,
+} from 'ooxml-ui/pptx';
+import type { PptxSlide } from 'pptx-viewer-core';
 
 import type { PresentationLoader } from './presentation-loader.svelte';
 
@@ -32,6 +37,28 @@ export function createOpenFile(
 				onPicked?.();
 				await loader.load(picked.buffer);
 			}
+		})();
+	};
+}
+
+/**
+ * File > New. It swaps the slides of the open deck, but while a deck loads, or after its load
+ * failed, there is no package to keep: then the new presentation opens like a file.
+ */
+export function createNewPresentation(
+	loader: PresentationLoader,
+	editor: { setSlides(slides: PptxSlide[]): void },
+	onReplaced: () => void,
+): (templateId: string) => void {
+	return (templateId) => {
+		if (!loader.deckLoading) {
+			editor.setSlides(createBackstagePresentation(templateId));
+			return;
+		}
+		void (async () => {
+			const bytes = await backstagePresentationBytes(templateId);
+			onReplaced();
+			await loader.load(bytes);
 		})();
 	};
 }

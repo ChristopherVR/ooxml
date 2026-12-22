@@ -179,6 +179,16 @@ export function createBackstagePresentation(templateId: string): PptxSlide[] {
 	return [{ ...slide, ...(TEMPLATE_BACKGROUNDS[templateId] ?? TEMPLATE_BACKGROUNDS.blank) }];
 }
 
+/**
+ * The same as a package of its own, for a binding whose open deck has none to keep: one that is
+ * still loading, or whose load failed. Open it through the normal load path. The package engine
+ * comes with the first call.
+ */
+export async function backstagePresentationBytes(templateId: string): Promise<Uint8Array> {
+	const { buildBackstagePresentation } = await import('../loader/backstage-deck');
+	return buildBackstagePresentation(templateId);
+}
+
 function splitFilePath(
 	path: string,
 	translate?: BackstageTranslate,

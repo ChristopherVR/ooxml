@@ -87,4 +87,17 @@ test('an edited deck whose last slide is damaged stays open and is offered as a 
 	await notice.getByRole('button').click();
 	expect((await download).suggestedFilename()).toBe('damaged-incomplete.pptx');
 	await expect(notice.getByRole('status')).toContainText('damaged-incomplete.pptx');
+
+	// File > New leaves the incomplete deck behind.
+	await page
+		.getByRole('toolbar', { name: 'Presentation toolbar' })
+		.getByRole('tab', { name: 'File', exact: true })
+		.click();
+	await page
+		.getByRole('dialog', { name: 'File' })
+		.getByRole('button', { name: /Blank Presentation/u })
+		.first()
+		.click();
+	await expect(notice).toHaveCount(0);
+	await expect(title).toHaveCount(0);
 });

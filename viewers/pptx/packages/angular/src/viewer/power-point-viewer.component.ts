@@ -31,6 +31,7 @@ import {
 	notifyDrawCanvas,
 	applyPreferenceToOptions,
 	buildRasterPictureElement,
+	backstagePresentationBytes,
 	createBackstagePresentation,
 	clearClosedAutosaveSnapshot,
 	deleteAutosaveSnapshot,
@@ -2045,7 +2046,11 @@ export class PowerPointViewerComponent
 	readonly collaborationChange = output<CollaborationState>();
 	/** Fired each time a presentation finishes loading without an error. */
 	readonly load = output<ViewerLoadDetail>();
-	/** Fired once per distinct load failure, with a human-readable message. */
+	/**
+	 * Fired once per distinct load failure, with a human-readable message.
+	 * An edited long deck whose load fails stays open, unsaved, so do not unmount the viewer on this
+	 * event without asking.
+	 */
 	readonly error = output<string>();
 	/** Fired after a vector PDF export with what it approximated (effects as pictures, fonts). */
 	readonly pdfExportReport = output<VectorPdfExportResult>();
@@ -4150,6 +4155,16 @@ export class PowerPointViewerComponent
 	}
 
 	protected onCreatePresentation(templateId: string): void {
+		// While a deck loads, or after its load failed, there is no package whose slides could be
+		// swapped: the new presentation opens like a file.
+		if (this.loader.deckLoading()) {
+			void (async () => {
+				const bytes = await backstagePresentationBytes(templateId);
+				this.fileIO.clearCloudFile();
+				this.fileIO.contentOverride.set(bytes);
+			})();
+			return;
+		}
 		// A new presentation is not the cloud file: it saves to the host storage again.
 		this.fileIO.clearCloudFile();
 		this.loader.markDeckLoad();

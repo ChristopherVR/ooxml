@@ -4343,8 +4343,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Still open: deck-wide commands and Replace cannot run before the end, and Find covers only the
       slides parsed so far; an incomplete deck keeps no crash-recovery snapshot, and has no copy when
       the package itself cannot be read back; a slide show
-      waits at an unparsed slide but an automatic advance does not resume by itself; and in Vue,
-      Angular and vanilla a refused command can leave an undo step that changes nothing.
+      waits at an unparsed slide but an automatic advance does not resume by itself; and a refused
+      insert on an unparsed slide (Vue, Angular, vanilla), or a refused change of its background,
+      transition or notes (vanilla), still leaves an undo step that changes nothing and clears Redo.
+- [ ] **P1** The Office suite app opens a long presentation whole. `SuiteSessions.open`
+      (`viewers/office-suite/src/session.js`) shows "Opening" over the editor until `loadFile()` has
+      ended, so the slides that parsed cannot be edited meanwhile, and `editors.js` destroys the
+      viewer on any error during the load, so an edited deck whose load fails would not stay open.
 - [x] **P2** File shows the open presentation's name in every binding. Angular, Vue and vanilla
       now pass the active document name to the File footer, including when it changes.
       Evidence: `e2e/pptx/backstage-nav-spacing.spec.ts` and the vanilla cloud-open viewer test.

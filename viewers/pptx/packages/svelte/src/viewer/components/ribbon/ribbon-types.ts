@@ -145,6 +145,8 @@ export interface RibbonProps {
 	exportUi?: ExportUiState;
 	onopenfile?: () => void;
 	onopenrecent?: (key: string) => void;
+	/** File > New for a backstage template; without it the slides of the open deck are swapped. */
+	oncreatepresentation?: (templateId: string) => void;
 
 	/**
 	 * Publish a new PRESENTATION theme (Design > Browse Themes / Edit Theme and

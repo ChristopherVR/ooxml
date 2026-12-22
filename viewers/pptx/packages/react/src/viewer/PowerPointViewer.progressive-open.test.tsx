@@ -15,7 +15,9 @@ import type { PowerPointViewerHandle } from './types';
 
 afterEach(() => vi.restoreAllMocks());
 
-async function openLongDeck(props: { onLoad?: () => void } = {}) {
+async function openLongDeck(
+	props: { onLoad?: () => void; onError?: (message: string) => void } = {},
+) {
 	const content = await longPresentation(PptxHandler);
 	const held = holdPresentationParse(PptxHandler);
 	const viewer = React.createRef<PowerPointViewerHandle>();
@@ -98,7 +100,8 @@ it('edits a parsed slide while the rest parses, and saves the whole deck', async
 
 it('keeps an edited deck when the load fails, and saves nothing', async () => {
 	vi.spyOn(console, 'error').mockImplementation(() => undefined);
-	const { held, host, viewer, close } = await openLongDeck();
+	const onError = vi.fn();
+	const { held, host, viewer, close } = await openLongDeck({ onError });
 	try {
 		const id = viewer.getElements(0).at(-1)!.id;
 		const { x } = viewer.getElements(0).at(-1)!;
@@ -110,6 +113,7 @@ it('keeps an edited deck when the load fails, and saves nothing', async () => {
 		expect(viewer.getSlideCount()).toBe(LONG_DECK);
 		expect(viewer.getElements(0).at(-1)!.x).toBe(123);
 		expect(viewer.isDirty()).toBe(true);
+		expect(onError).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/./u));
 		await expect(viewer.getContent()).rejects.toThrow(/did not finish/u);
 		expect(host.querySelector('[data-pptx-deck-incomplete] button')).not.toBeNull();
 		await act(async () => viewer.undo());
