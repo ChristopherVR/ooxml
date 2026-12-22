@@ -302,6 +302,17 @@ describe('table commands on a nested table', () => {
 		expect(inner.grid).toEqual([2000, 2000, 2000]);
 	});
 
+	it('keeps the nested table in one part when its cell is split', async () => {
+		const ctx = await setup(INNER_OUTER(p('more') + INNER), 'outer');
+		expect(executeTableCommand(ctx.view, 'splitCell', { rows: 1, columns: 2 })).toBe(true);
+		const { saved, xml } = await roundTrip(ctx);
+		expect(xml.match(/<w:t>i1<\/w:t>/g)).toHaveLength(1);
+		const nested = saved.rows[0]!.map((each) =>
+			Boolean(each.sourceBlocks?.some((block) => block.type === 'table')),
+		);
+		expect(nested).toEqual([true, false, false]);
+	});
+
 	it('merges cells of the inner table', async () => {
 		const ctx = await setup(INNER_OUTER(INNER), 'i1');
 		const { doc } = ctx.view.state;

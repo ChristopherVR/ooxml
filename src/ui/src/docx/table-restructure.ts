@@ -219,8 +219,12 @@ export function nodeFromResult(
 			}
 			const content: ProseMirrorNode[] = [];
 			const wanted = new Set(ids);
+			// A split deals the paragraphs out over several cells. What else the source holds (a nested
+			// table) goes with its first paragraph, into one of them.
+			const lead = source?.children.find((child) => child.type.name === 'paragraph');
+			const first = lead !== undefined && wanted.has(String(lead.attrs.id));
 			source?.forEach((child) => {
-				if (child.type.name !== 'paragraph' || wanted.has(String(child.attrs.id)))
+				if (child.type.name === 'paragraph' ? wanted.has(String(child.attrs.id)) : first)
 					content.push(child);
 			});
 			const present = new Set(content.map((child) => String(child.attrs.id)));
