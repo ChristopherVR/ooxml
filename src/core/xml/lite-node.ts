@@ -94,26 +94,33 @@ function collect(
 	return out;
 }
 
+/**
+ * A read-only DOM element. Its fields are described here because bundlers ship the comments inside a
+ * class body:
+ * - `attrs`: attribute names and values, alternating (elements carry few attributes).
+ * - `sourceStart`, `sourceEnd`: the element's offsets in its source string (the end is exclusive),
+ *   and `innerStart`, `innerEnd` those of its content, when `recordSpans` was set.
+ * - `_ns` (internal): the namespaces in scope, shared with the parent when unchanged.
+ * - `_source` (internal): the normalized source string, when `recordSpans` was set.
+ * - `_siblingIndex` (internal): the index in `parentNode.childNodes` for O(1) `nextSibling` lookups,
+ *   -1 when unset.
+ * - `attributes`: the default namespace does not apply to those without a prefix (XML Namespaces
+ *   1.0, section 6.2).
+ * - `removeChild`: serialization reads `childNodes`, so the child leaves the output.
+ * - `asElement`: the element typed for readers written against the read-only DOM subset.
+ */
 export class LiteElement {
 	readonly nodeType = 1;
 	readonly prefix: string | null;
 	parentNode: LiteElement | null = null;
 	readonly childNodes: LiteNode[] = [];
-	/** Attribute names and values, alternating (elements carry few attributes). */
 	readonly attrs: string[];
-	/** Inclusive start offset of this element in its source string, when `recordSpans` was set. */
 	sourceStart?: number;
-	/** Exclusive end offset of this element in its source string, when `recordSpans` was set. */
 	sourceEnd?: number;
-	/** Start offset of this element's inner content, when `recordSpans` was set. */
 	innerStart?: number;
-	/** End offset of this element's inner content, when `recordSpans` was set. */
 	innerEnd?: number;
-	/** @internal Active namespace scope map (shared immutable reference with parent when unchanged). */
 	_ns?: ReadonlyMap<string, string>;
-	/** @internal Normalized source string when `recordSpans` was enabled. */
 	_source?: string;
-	/** @internal Index inside `parentNode.childNodes` for O(1) `nextSibling` lookups (-1 when unset). */
 	_siblingIndex = -1;
 	private _attrsCache?: LiteAttrList;
 
@@ -151,7 +158,6 @@ export class LiteElement {
 		return this.childNodes.at(-1) ?? null;
 	}
 
-	/** DOM `removeChild`; serialization reads `childNodes`, so the child leaves the output. */
 	removeChild<T extends LiteNode>(child: T): T {
 		const index = this.childNodes.indexOf(child);
 		if (index < 0) throw new Error('The node to be removed is not a child of this node.');
@@ -200,7 +206,6 @@ export class LiteElement {
 				name,
 				localName: prefix ? name.slice(colon + 1) : name,
 				prefix,
-				// XML Namespaces 1.0 section 6.2: default namespace does not apply to unprefixed attributes.
 				namespaceURI: name === 'xmlns' ? XMLNS_NS : prefix ? this.lookupNamespaceURI(prefix) : null,
 				value,
 			});
@@ -253,7 +258,6 @@ export class LiteElement {
 		return collect(this.childNodes, tagged(tagName));
 	}
 
-	/** This element typed as a DOM element for readers written against the read-only DOM subset. */
 	asElement(): XmlElement {
 		return this as unknown as XmlElement;
 	}
