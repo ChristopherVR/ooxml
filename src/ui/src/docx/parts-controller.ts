@@ -259,6 +259,7 @@ export class PartsController {
 				image: imageNodeView(this.host.images(), {
 					theme: () => this.host.model().theme,
 					model: () => this.host.model(),
+					locale: () => this.host.locale(),
 				}),
 			},
 			plugins: [

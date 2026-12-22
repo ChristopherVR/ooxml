@@ -59,6 +59,17 @@ function controlLabel(xml: string): string {
 	return caption ? `${kind}: ${short}${short === caption ? '' : '\u2026'}` : kind;
 }
 
+async function readControl(zip: JSZip, partName: string): Promise<string> {
+	const file = zip.file(partName);
+	if (file && declaredEntrySize(file) <= MAX_CONTROL_BYTES)
+		try {
+			return controlLabel(await file.async('string'));
+		} catch {
+			// A damaged control part leaves the name of the kind.
+		}
+	return 'ActiveX control';
+}
+
 /** Sets the placeholder text (`unsupported`) of the objects of the main document. */
 export async function labelObjects(
 	blocks: Block[],
@@ -71,6 +82,8 @@ export async function labelObjects(
 			if (image?.unsupported === 'Embedded object' && objects.length < MAX_OBJECTS)
 				objects.push(image);
 	});
+	/** What each control part says: several objects can name the same one. */
+	const labels = new Map<string, string>();
 	for (const image of objects) {
 		const rel = rels.get(image.relId);
 		if (!rel || rel.mode === 'External') continue;
@@ -80,13 +93,11 @@ export async function labelObjects(
 			if (kind) image.unsupported = kind;
 			continue;
 		}
-		image.unsupported = 'ActiveX control';
-		const file = zip.file(partName);
-		if (!file || declaredEntrySize(file) > MAX_CONTROL_BYTES) continue;
-		try {
-			image.unsupported = controlLabel(await file.async('string'));
-		} catch {
-			// A damaged control part leaves the name of the kind.
+		let label = labels.get(partName);
+		if (label === undefined) {
+			label = await readControl(zip, partName);
+			labels.set(partName, label);
 		}
+		image.unsupported = label;
 	}
 }

@@ -21,6 +21,46 @@ export function splitCommentParagraphs(
 	return start === text.length + 1 ? paragraphs : undefined;
 }
 
+const lineCount = (text: string): number => text.split('\n').length;
+
+/** Where the paragraphs end in `text`, by what changed. Undefined when a paragraph mark went. */
+function endsByChange(before: readonly string[], text: string): number[] | undefined {
+	const old = before.join('\n');
+	const changes = diffText(old, text);
+	const ends: number[] = [];
+	let next = 0;
+	let shift = 0;
+	let position = -1;
+	for (const paragraph of before) {
+		position += paragraph.length + 1;
+		if (position === old.length) break;
+		while (next < changes.length && changes[next]!.fromEnd <= position) {
+			shift = changes[next]!.toEnd - changes[next]!.fromEnd;
+			next++;
+		}
+		// What is put in right before the mark stays in its paragraph; this change takes it away.
+		if (next < changes.length && changes[next]!.fromStart <= position) return undefined;
+		ends.push(position + shift);
+	}
+	ends.push(text.length);
+	return ends;
+}
+
+/** The same line by line, only when most lines stand unchanged where they were. */
+function endsByLine(before: readonly string[], text: string): number[] | undefined {
+	const old = before.join('\n').split('\n');
+	const lines = text.split('\n');
+	const same = lines.filter((line, index) => line === old[index]).length;
+	if (old.length !== lines.length || same * 2 <= lines.length) return undefined;
+	let line = 0;
+	let offset = -1;
+	return before.map((paragraph) => {
+		for (const last = line + lineCount(paragraph); line < last; line++)
+			offset += lines[line]!.length + 1;
+		return offset;
+	});
+}
+
 /**
  * The paragraphs `before` as they are in `text`, an edit of them all: a new line belongs to the
  * paragraph it was typed in. Undefined when a paragraph was removed or joined to another.
@@ -29,37 +69,8 @@ export function editedCommentParagraphs(
 	before: readonly string[],
 	text: string,
 ): string[] | undefined {
-	const old = before.join('\n');
-	const count = (value: string) => value.split('\n').length;
-	const ends: number[] = [];
-	if (count(old) === count(text)) {
-		// The same lines, whatever became of their words.
-		const lines = text.split('\n');
-		let line = 0;
-		let offset = -1;
-		for (const paragraph of before) {
-			for (const last = line + count(paragraph); line < last; line++)
-				offset += lines[line]!.length + 1;
-			ends.push(offset);
-		}
-	} else {
-		const changes = diffText(old, text);
-		let next = 0;
-		let shift = 0;
-		let position = -1;
-		for (const paragraph of before) {
-			position += paragraph.length + 1;
-			if (position === old.length) break;
-			while (next < changes.length && changes[next]!.fromEnd <= position) {
-				shift = changes[next]!.toEnd - changes[next]!.fromEnd;
-				next++;
-			}
-			// What is put in right before the mark stays in its paragraph; this change takes it away.
-			if (next < changes.length && changes[next]!.fromStart <= position) return undefined;
-			ends.push(position + shift);
-		}
-		ends.push(text.length);
-	}
+	const ends = endsByChange(before, text) ?? endsByLine(before, text);
+	if (!ends) return undefined;
 	let start = 0;
 	const paragraphs = ends.map((end) => {
 		const paragraph = text.slice(start, end);

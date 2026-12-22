@@ -189,8 +189,10 @@ export function patchCommentText(
 			if (paragraphText(paragraph) !== kept[index]) patchParagraphText(paragraph, kept[index]!);
 		return;
 	}
+	// Without the place of each paragraph an edit could drop one that holds only a picture.
+	if (paragraphs.length && !commentTextEditable(element)) return;
 	const lines = commentParagraphs(paragraphs, text);
-	if (paragraphs.length && lines.length !== paragraphs.length && commentTextEditable(element))
+	if (paragraphs.length && lines.length !== paragraphs.length)
 		return reflowComment(element, paragraphs, lines);
 	for (let index = 0; index < Math.max(lines.length, paragraphs.length); index++) {
 		let paragraph = paragraphs[index];

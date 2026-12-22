@@ -17,6 +17,7 @@ import { paintPicture } from './picture-paint';
 import { placePicture } from './picture-frame';
 import type { DocumentModel, ThemeCatalog } from 'ooxml-core/docx';
 import type { EditorLocale } from './localization';
+import { objectLabel } from './object-label';
 
 /**
  * The type a picture's URL is created with. The node's `contentType` can come from a collaboration
@@ -205,7 +206,15 @@ export function imageNodeView(cache: ImageMediaCache, options: ImageNodeViewOpti
 		if (node.attrs.chart) return chartNodeView(node, view, getPos, options);
 		const content = renderSpec(node);
 		// A placeholder (unsupported drawing or text box) shows static child text that ProseMirror must leave alone.
-		if (content.tagName !== 'IMG') return { dom: content, ignoreMutation: () => true };
+		if (content.tagName !== 'IMG') {
+			// Its first child is the kind of object, before the lines of a text box.
+			if (content.firstChild)
+				content.firstChild.textContent = objectLabel(
+					options.locale?.() ?? 'en',
+					String(node.attrs.unsupported),
+				);
+			return { dom: content, ignoreMutation: () => true };
+		}
 		let painted: SVGSVGElement | undefined;
 		const urlFor = (part: string, type: string) => cache.urlFor(part, type);
 		const refresh = () => {

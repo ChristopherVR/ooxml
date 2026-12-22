@@ -58,14 +58,9 @@ const textFrameOnly: ShapeSpec = {
 type PictureResolver = (id: string) => GroupPicture | undefined;
 
 /** What of a shape its fill covers, for the picture that is its fill. */
-function filledOutline(
-	shape: ShapeSpec | undefined,
-): Pick<GroupPicture, 'geometry' | 'fillPaths'> | undefined {
-	if (shape?.vmlPaths) {
-		const filled = shape.vmlPaths.filter((path) => path.fill !== 'none');
-		return filled.length ? { fillPaths: filled } : undefined;
-	}
-	return shape && shape.preset !== 'rect' ? { geometry: { preset: shape.preset } } : undefined;
+function filledOutline(shape: ShapeSpec | undefined): Pick<GroupPicture, 'geometry' | 'fillPaths'> {
+	if (shape?.vmlPaths) return { fillPaths: shape.vmlPaths.filter((path) => path.fill !== 'none') };
+	return shape && shape.preset !== 'rect' ? { geometry: { preset: shape.preset } } : {};
 }
 
 /**
@@ -78,8 +73,11 @@ function pictureOf(
 	artwork: ShapeSpec | undefined,
 ): GroupPicture | undefined {
 	let data = vmlImageData(shape);
-	const isFill = !data;
+	let outline: ReturnType<typeof filledOutline> = {};
 	if (!data) {
+		outline = filledOutline(artwork);
+		// None of its paths takes a fill.
+		if (outline.fillPaths && !outline.fillPaths.length) return;
 		const fill = first(shape, 'fill', VML_NS);
 		if (
 			fill?.getAttribute('type') !== 'frame' ||
@@ -99,7 +97,7 @@ function pictureOf(
 		...(pictureFill.crop || pictureFill.effects ? { pictureFill } : {}),
 		...(altText && { altText }),
 		...(shape.localName === 'oval' && { geometry: { preset: 'ellipse' } }),
-		...(isFill && filledOutline(artwork)),
+		...outline,
 	};
 }
 

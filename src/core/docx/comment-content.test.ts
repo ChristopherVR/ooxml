@@ -90,6 +90,21 @@ describe('comments with pictures and tables', () => {
 		]);
 	});
 
+	it.each([undefined, [1], [999]])(
+		'saves every paragraph when a co-author sends text without their places (%j)',
+		async (fixedParagraphs) => {
+			const loaded = await loadDocx(await docx(`<w:p>${PICTURE}</w:p><w:p>${text('end')}</w:p>`));
+			const { fixedParagraphs: _own, ...comment } = loaded.model.comments![0]!;
+			const saved = await loaded.save({
+				...loaded.model,
+				comments: [{ ...comment, text: 'short', ...(fixedParagraphs && { fixedParagraphs }) }],
+			});
+			const xml = await (await JSZip.loadAsync(saved)).file('word/comments.xml')!.async('string');
+			expect(xml).toContain('r:embed="rId1"');
+			expect(xml.match(/<w:p[ >]/g)).toHaveLength(2);
+		},
+	);
+
 	it('leaves a plain comment as it was', async () => {
 		const { model } = await loadDocx(await docx(`<w:p>${text('plain')}</w:p>`));
 		expect(model.commentContent).toBeUndefined();
@@ -102,6 +117,8 @@ describe('the paragraphs of an edited comment', () => {
 		expect(editedCommentParagraphs(['a', 'b'], 'a\nb\nc')).toEqual(['a', 'b\nc']);
 		expect(editedCommentParagraphs(['a\nx', 'b'], 'q\nx\nz')).toEqual(['q\nx', 'z']);
 		expect(editedCommentParagraphs(['ab', 'c'], 'abc')).toBeUndefined();
+		// As many lines as before, but the first two cells were joined.
+		expect(editedCommentParagraphs(['a', 'b', 'c'], 'ab\nc\nnew')).toBeUndefined();
 	});
 
 	it('takes only lengths that fit the text', () => {

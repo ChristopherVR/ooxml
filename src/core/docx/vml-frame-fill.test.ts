@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { DrawingContext } from './drawing';
+import { appendSvg, createSvg } from '../drawingml/svg-elements';
+import { buildXml } from '../xml/index';
+import { appendGroupPicture } from './group-picture-svg';
+import type { GroupPicture } from './shape-model';
 import { parseVmlTextBox } from './vml-text-box';
 import { parseXml } from './xml';
 
@@ -20,6 +24,43 @@ describe('a VML picture fill', () => {
 		expect(filled?.fillPaths).toHaveLength(1);
 		expect(filled?.fillPaths?.[0]?.commands).toHaveLength(4);
 		expect(filled?.geometry).toBeUndefined();
+	});
+
+	it('is not drawn where no path takes a fill', () => {
+		expect(
+			frameFill(
+				'<v:shape style="width:75pt;height:75pt" coordsize="100,100" path="m50,0l100,100,0,100xnfe">FILL</v:shape>',
+			),
+		).toBeUndefined();
+	});
+
+	it('leaves the hole of a ring open, and survives paths a co-author made up', () => {
+		const clip = (fillPaths: unknown) => {
+			const svg = createSvg();
+			const defs = appendSvg(svg, 'defs', {});
+			const own = { ...picture, fillPaths } as unknown as GroupPicture;
+			appendGroupPicture(svg, own, 100, 100, defs, 'x', undefined);
+			return buildXml(svg).split('</clipPath>')[0]!;
+		};
+		const square = (at: number, size: number) => [
+			{ op: 'M', x: at, y: at },
+			{ op: 'L', x: at + size, y: at },
+			{ op: 'L', x: at + size, y: at + size },
+			{ op: 'L', x: at, y: at + size },
+			{ op: 'Z' },
+		];
+		const path = (commands: unknown) => ({ width: 100, height: 100, commands });
+		const ring = clip([path([...square(0, 100), ...square(25, 50)]), path(square(0, 10))]);
+		expect(ring.match(/<path/g)).toHaveLength(2);
+		expect(ring.match(/clip-rule="evenodd"/g)).toHaveLength(2);
+		for (const broken of [
+			'x',
+			[null],
+			[path('x')],
+			[path([{ op: 'M', x: 'a', y: 1 }])],
+			[path(square(0, 1e300))],
+		])
+			expect(clip(broken)).toContain('d="M0 0H100V100H0Z"');
 	});
 
 	it('is cut to a preset outline, and fills a rectangle', () => {

@@ -3,6 +3,7 @@
 // flipped and bordered in its box. Its `<image>` names the package part (`docx-part:`), which
 // Print Layout, the editor and PDF export resolve to the picture's bytes.
 import { drawingPathData } from '../drawingml/path-data';
+import type { DrawingPath } from '../drawingml/types';
 import { appendSvg, type createSvg } from '../drawingml/svg-elements';
 import { imageRectFromCrop } from '../geometry/picture-crop';
 import { appendPictureBorder, shapePathData } from './picture-frame-svg';
@@ -23,6 +24,26 @@ export const DOCX_PART_HREF = 'docx-part:';
 /** The package part a grouped picture's `href` names, or undefined for any other address. */
 export function docxPartOfHref(href: string): string | undefined {
 	return href.startsWith(DOCX_PART_HREF) ? href.slice(DOCX_PART_HREF.length) : undefined;
+}
+
+const MAX_FILL_PATHS = 1_024;
+/** Farther out than any page: a browser draws nothing of a path with such a point. */
+const MAX_COORDINATE = 1_000_000;
+
+/** The outlines that can be drawn. They can come from a co-author, so nothing about them is sure. */
+function fillPathData(paths: unknown, w: number, h: number): string[] {
+	if (!Array.isArray(paths)) return [];
+	return (paths as DrawingPath[]).slice(0, MAX_FILL_PATHS).flatMap((path) => {
+		try {
+			const data = drawingPathData(path, w, h);
+			const numbers = data.match(/NaN|Infinity|-?[\d.]+(?:e[-+]?\d+)?/gi) ?? [];
+			return numbers.length && numbers.every((item) => Math.abs(Number(item)) <= MAX_COORDINATE)
+				? [data]
+				: [];
+		} catch {
+			return [];
+		}
+	});
 }
 
 /** A picture inside a group: its visible crop of the bitmap, turned and bordered in its box. */
@@ -47,11 +68,10 @@ export function appendGroupPicture(
 	const group = appendSvg(parent, 'g', transform ? { transform } : {});
 	const clipId = `${idPrefix}-clip`;
 	const clip = appendSvg(defs, 'clipPath', { id: clipId });
-	appendSvg(clip, 'path', {
-		d:
-			picture.fillPaths?.map((path) => drawingPathData(path, w, h)).join(' ') ||
-			shapePathData(picture.geometry, w, h),
-	});
+	// Each path is filled by itself with the even-odd rule, as the shape's own outline is.
+	const outlines = fillPathData(picture.fillPaths, w, h);
+	for (const d of outlines) appendSvg(clip, 'path', { d, 'clip-rule': 'evenodd' });
+	if (!outlines.length) appendSvg(clip, 'path', { d: shapePathData(picture.geometry, w, h) });
 	const image = imageRectFromCrop(
 		{ x: 0, y: 0, width: w, height: h },
 		{ cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0, ...picture.pictureFill?.crop },

@@ -190,7 +190,11 @@ export function createCommentsPanel(options: CommentsPanelOptions): CommentsPane
 		};
 		panel.activeThreadId = options.activeId?.() ?? null;
 		panel.threads = wordCommentThreads(comments, (comment) => {
-			const blocks = shownCommentContent(comment, commentContent?.[comment.id]);
+			// A pasted copy has an id of its own and shows what it was copied from.
+			const source = [comment.id, comment.copiedFromId].find(
+				(id) => id !== undefined && commentContent && Object.hasOwn(commentContent, id),
+			);
+			const blocks = shownCommentContent(comment, source ? commentContent?.[source] : undefined);
 			return blocks && paneContent(blocks, locale, options.pictureUrl);
 		});
 	}
