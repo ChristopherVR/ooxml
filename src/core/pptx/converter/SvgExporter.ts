@@ -142,9 +142,12 @@ export interface SvgExportOptions {
 	forBrowser?: boolean;
 	/** CSS for underline and strike styles that `text-decoration` alone cannot name. */
 	decorationStyle?: (style: TextStyle, underline: boolean) => string | undefined;
-	/** Draws a line that holds highlights or equations, which `equation` needs as well. */
+	/** Draws a line that holds highlights or equations. */
 	placedLine?: typeof drawPlacedLine;
-	/** Draws an equation. Without it the equation's stand-in text is written. */
+	/**
+	 * Draws an equation. Its stand-in text is written without this, `placedLine` or
+	 * `physicalTextSize`.
+	 */
 	equation?: SvgEquationPainter;
 	/** Leave out each object that would take the slide past these bounds, and report it. */
 	limits?: SvgMarkupLimits;
@@ -191,7 +194,8 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		textPaths: opts?.textPaths !== false,
 		hyperlinkColor: opts?.hyperlinkColor,
 		forBrowser: opts?.forBrowser === true,
-		equation: opts?.equation,
+		// A drawn equation has to be placed in its line; otherwise its stand-in text is written.
+		equation: opts?.placedLine && opts.physicalTextSize ? opts.equation : undefined,
 		decorationStyle: opts?.decorationStyle,
 		placedLine: opts?.placedLine,
 		fieldText: opts?.fieldText,
@@ -760,16 +764,19 @@ function renderText(
 	}
 
 	const openText = (x: number | undefined, anchor: string, y?: number, rtl = false) =>
-		`<text${attrs({
-			x,
-			y,
-			// In right-to-left text the start of a line is its right end.
-			direction: rtl ? 'rtl' : undefined,
-			'text-anchor': rtl && anchor !== 'middle' ? (anchor === 'start' ? 'end' : 'start') : anchor,
-			'font-family': fontStack(fontFamily),
-			'font-size': fontSize,
-			fill: color,
-		})}>`;
+		`<text${attrs(
+			{
+				x,
+				y,
+				// In right-to-left text the start of a line is its right end.
+				direction: rtl ? 'rtl' : undefined,
+				'text-anchor': rtl && anchor !== 'middle' ? (anchor === 'start' ? 'end' : 'start') : anchor,
+				'font-family': fontStack(fontFamily),
+				'font-size': fontSize,
+				fill: color,
+			},
+			true,
+		)}>`;
 	const span = (seg: TextSegment, lineStart = false, fittedWidth?: number, dy = 0) => {
 		const segStyle = seg.style;
 		const segAttrs: Record<string, string | number | undefined> = {};
@@ -845,7 +852,7 @@ function renderText(
 			segAttrs.lengthAdjust = 'spacingAndGlyphs';
 		}
 
-		return `<tspan${attrs(segAttrs)}>${escXml(seg.text)}</tspan>`;
+		return `<tspan${attrs(segAttrs, true)}>${escXml(seg.text)}</tspan>`;
 	};
 	const orient = (markup: string) => {
 		if (!sideways || !markup) return markup;
@@ -1574,15 +1581,18 @@ function renderTable(
 			);
 		else if (cell.text && !defaults.physicalTextSize)
 			add(
-				`<text${attrs({
-					x: box.x + 4,
-					y: box.y + box.height / 2,
-					'dominant-baseline': 'central',
-					'font-family': defaults.defaultFontFamily,
-					'font-size': cellFontSize(cell.style, undefined, defaults),
-					fill: cell.style?.color ?? '#000000',
-					'font-weight': cell.style?.bold ? 'bold' : undefined,
-				})}>${escXml(cell.text)}</text>`,
+				`<text${attrs(
+					{
+						x: box.x + 4,
+						y: box.y + box.height / 2,
+						'dominant-baseline': 'central',
+						'font-family': defaults.defaultFontFamily,
+						'font-size': cellFontSize(cell.style, undefined, defaults),
+						fill: cell.style?.color ?? '#000000',
+						'font-weight': cell.style?.bold ? 'bold' : undefined,
+					},
+					true,
+				)}>${escXml(cell.text)}</text>`,
 			);
 	}
 	return parts.join('') + edges.markup(columns, tops, strokeDashArray) + diagonals.join('');

@@ -236,3 +236,39 @@ it('draws no bullet on a paragraph without text, as PowerPoint does', async () =
 		'3.',
 	]);
 });
+
+it('grows a table row by one line for a font of its own, not for one that stands in', async () => {
+	const below = async (fontFamily: string) => {
+		const row = (text: string) => ({
+			height: 40,
+			cells: [{ text, style: { fontFamily, fontSize: 18 } }],
+		});
+		const table = {
+			id: 'table',
+			type: 'table',
+			x: 0,
+			y: 0,
+			width: 80,
+			height: 80,
+			// "AB AB" is 69.6 px wide in the test font and the cell has room for 60.8 px.
+			tableData: { columnWidths: [1], rows: [row('AB AB'), row('BA')] },
+		};
+		const { bytes } = await exportPptxPdf(
+			{
+				width: 960,
+				height: 540,
+				slides: [{ id: 's', rId: 'rId1', slideNumber: 1, elements: [table] }],
+			} as unknown as PptxData,
+			{
+				fonts: [{ family: 'Body', data: syntheticTrueType() }],
+				fontSubstitutions: { Missing: 'Body' },
+			},
+		);
+		const pdf = await openPdf(bytes);
+		const span = (await pdf.page(0)).spans.find(({ text }) => text === 'BA');
+		if (!span) throw new Error('No second row');
+		return span.y;
+	};
+	const [own, substitute] = [await below('Body'), await below('Missing')];
+	expect(Math.abs(own - substitute)).toBeGreaterThan(15);
+});

@@ -44,15 +44,22 @@ function isSafeValue(name: string, value: string): boolean {
 	return !NUMBERS.test(name) || !/NaN|Infinity|undefined/u.test(value);
 }
 
-/** A refused value is left out, except a fill: SVG paints a missing one black. */
-const refused = (name: string) => (name === 'fill' ? ' fill="none"' : '');
+/**
+ * A refused value is left out, except the fill of a shape: SVG paints a missing one black. Text
+ * without a fill stays readable, in black or the colour of the text around it.
+ */
+const refused = (name: string, text: boolean) => (name === 'fill' && !text ? ' fill="none"' : '');
 
 /** Encode values for a fixed set of trusted SVG attribute names at the render site. */
-export function svgAttributes(map: Record<string, string | number | undefined>): string {
+export function svgAttributes(
+	map: Record<string, string | number | undefined>,
+	/** The attributes are those of a `text` or `tspan`. */
+	text = false,
+): string {
 	let out = '';
 	for (const [k, v] of Object.entries(map)) {
 		if (v !== undefined && v !== '')
-			out += isSafeValue(k, String(v)) ? ` ${k}="${escapeSvgXml(String(v))}"` : refused(k);
+			out += isSafeValue(k, String(v)) ? ` ${k}="${escapeSvgXml(String(v))}"` : refused(k, text);
 	}
 	return out;
 }
@@ -61,7 +68,14 @@ export function svgAttributes(map: Record<string, string | number | undefined>):
  * Markup whose attributes were written out by a painter of its own, without the values
  * {@link svgAttributes} would have refused. The values are expected to be escaped already.
  */
-export const withSafeSvgValues = (markup: string): string =>
-	markup.replace(/ ([\w-]+)="([^"<>]*)"/gu, (attribute, name: string, value: string) =>
-		isSafeValue(name, value) ? attribute : refused(name),
+export function withSafeSvgValues(markup: string): string {
+	let text = false;
+	return markup.replace(
+		/<([a-z]+)| ([\w-]+)="([^"<>]*)"/giu,
+		(match, tag: string | undefined, name: string, value: string) => {
+			if (!tag) return isSafeValue(name, value) ? match : refused(name, text);
+			text = tag === 'text' || tag === 'tspan';
+			return match;
+		},
 	);
+}

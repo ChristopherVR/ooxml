@@ -25,6 +25,9 @@ import type { PptxPdfLayout } from './page-layout';
 import { selectPptxPdfSlides, type PptxPdfSelection } from './selection';
 import { validatePptxPdfLayout, validatePptxPdfPageSize, writePptxPdfPages } from './write-pages';
 
+const firstFamily = (family: string) =>
+	(family.split(',')[0] ?? '').trim().replace(/^['"]|['"]$/g, '');
+
 export { writePptxPdfPages } from './write-pages';
 export { paintPptxPdfNotes } from './notes-pages';
 export { writePptxPdfOutline } from './outline';
@@ -127,8 +130,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 	const fonts = staticPdfFonts(options);
 	const substituteTextWidth = (text: string, style: Parameters<SvgTextMeasurer>[1]) => {
 		if (fonts.prefers(style.family) || style.italic) return undefined;
-		const family = style.family.split(',')[0]?.trim() ?? '';
-		const em = designTextWidthEm(text, family, style.bold);
+		const em = designTextWidthEm(text, firstFamily(style.family), style.bold);
 		return em === undefined ? undefined : em * style.size;
 	};
 	const notes = new Set<string>();
@@ -193,7 +195,10 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 						substituteTextWidth(text, style) ?? staticPdfText(text, style, fonts).width,
 					substituteTextWidth,
 					knowsTextWidth: (text, style) =>
-						fonts.has(style.family) || substituteTextWidth(text, style) !== undefined,
+						// Not a font that only stands in for the deck's (`fontSubstitutions`).
+						fonts.fonts.some(
+							({ family }) => family.toLowerCase() === firstFamily(style.family).toLowerCase(),
+						) || substituteTextWidth(text, style) !== undefined,
 					hasSymbolGlyph(family, character) {
 						const code = character.codePointAt(0);
 						if (code === undefined || !fonts.has(family)) return false;

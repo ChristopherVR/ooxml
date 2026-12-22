@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import type { PptxElement } from '../core/types/elements';
 import type { PptxData, PptxSlide } from '../core/types/presentation';
 import { exportDeckSvg, type DeckSvgOptions } from './deck-svg';
+import { SvgExporter } from './SvgExporter';
 
 const box = { id: 'box', x: 10, y: 10, width: 200, height: 100 };
 const SVG_PICTURE = 'data:image/svg+xml;base64,PHN2Zy8+';
@@ -248,4 +249,67 @@ it('counts the elements it could not use against the deck', async () => {
 	});
 	expect(svg.length).toBeLessThan(1_000);
 	expect(messages).toEqual(['An object was left out: the slide is too large to draw in full.']);
+});
+
+it('leaves text with a refused colour readable and gives a shape no fill', async () => {
+	const address = 'url(http://pptx.test/a#b)';
+	const { svg } = await draw([
+		shape({
+			shapeStyle: { fillColor: address },
+			text: 'Words',
+			textStyle: { color: address },
+			textSegments: [{ text: 'Words', style: { color: 'var(--x)' } }],
+		}),
+	]);
+	const text = /<text[^>]*>(?:<tspan[^>]*>)?Words/u.exec(svg)?.[0];
+	expect(text).toBeDefined();
+	expect(text).not.toContain('fill=');
+	expect(svg).toContain('fill="none"');
+	expect(svg).not.toContain('pptx.test');
+});
+
+it('does not take the widths of italic text as known', async () => {
+	const below = async (italic: boolean) => {
+		const cell = (text: string) => ({ text, style: { fontFamily: 'Arial', fontSize: 18, italic } });
+		const { svg } = await draw([
+			{
+				...box,
+				width: 80,
+				type: 'table',
+				tableData: {
+					columnWidths: [1],
+					rows: [
+						{ height: 40, cells: [cell('mmm mmm')] },
+						{ height: 40, cells: [cell('Below')] },
+					],
+				},
+			},
+		]);
+		return Number(/translate\(0 ([\d.]+)\)"><text[^>]*>(?:<tspan[^>]*>)?Below/u.exec(svg)?.[1]);
+	};
+	expect(await below(true)).toBe(40);
+	expect(await below(false)).toBeGreaterThan(60);
+});
+
+it('writes the stand-in text of an equation when the host cannot place its drawing', () => {
+	const text = '[Equation]';
+	const slide = {
+		id: 's',
+		rId: 'rId1',
+		slideNumber: 1,
+		elements: [
+			{
+				...box,
+				type: 'text',
+				text,
+				textSegments: [{ text, style: {}, equationXml: { 'm:oMath': {} } }],
+			},
+		],
+	} as unknown as PptxSlide;
+	const drawing = { svg: '<path d="M0 0"/>', widthPx: 20, heightPx: 20, descentPx: 5 };
+	const svg = SvgExporter.exportSlide(slide, 320, 200, {
+		physicalTextSize: true,
+		equation: () => drawing as never,
+	});
+	expect(svg).toContain(text);
 });

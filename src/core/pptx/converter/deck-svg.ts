@@ -153,6 +153,9 @@ export async function exportDeckSvg(
 			// NaN (a font or character without measured advances) keeps the exporter's own tables.
 			measureText: (text, { family, size, bold }) =>
 				(designTextWidthEm(text, family.split(',')[0] ?? '', bold) ?? Number.NaN) * size,
+			// The measured advances are those of the upright faces.
+			knowsTextWidth: (text, { family, bold, italic }) =>
+				!italic && designTextWidthEm(text, family.split(',')[0] ?? '', bold) !== undefined,
 			fieldText: (segment) =>
 				substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
 			chartSvg: (element: ChartPptxElement) => {
