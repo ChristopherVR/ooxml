@@ -89,3 +89,7 @@ it('breaks a long line where measuring it from its start would', () => {
 	const each = advance(word);
 	expect(lines[0]).toBe(word.repeat(Math.floor((1_000 + 2) / each)).trim());
 });
+
+it('keeps words whole in a line without room when it may not break them', () => {
+	expect(strings(wrapStyledRuns([{ text: 'one two' }], -10, measure))).toEqual(['one', 'two']);
+});

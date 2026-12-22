@@ -141,11 +141,11 @@ export function wrapStyledRuns<T extends { text: string }>(
 		const extended = line.with([...separator, ...group.pieces]);
 		spaces = [];
 		if (!line.empty && extended.total > lineWidth()) flush();
-		else if (wordWidth <= lineWidth()) {
+		else if (!options.breakWords || wordWidth <= lineWidth()) {
 			line.append([...separator, ...group.pieces], extended);
 			continue;
 		} else line.append(separator, line.with(separator));
-		if (wordWidth > lineWidth()) {
+		if (options.breakWords && wordWidth > lineWidth()) {
 			for (const piece of group.pieces) {
 				for (const { segment } of graphemes.segment(piece.text)) {
 					const next = [{ ...piece, text: segment }];
