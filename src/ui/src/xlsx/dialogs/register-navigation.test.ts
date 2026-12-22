@@ -3,7 +3,7 @@ import { createWorkbook, FUNCTION_CATALOG } from 'ooxml-core/xlsx';
 import { afterEach, describe, expect, it } from 'vitest';
 import { STRINGS } from 'ooxml-core/xlsx/ui';
 import { SHORTCUTS } from '../keyboard';
-import { clickButton, createTestContext, dialogEl } from '../commands/test-support';
+import { clickButton, createTestContext, waitForDialog } from '../commands/test-support';
 import { registerNavigationDialogs } from './register-navigation';
 
 afterEach(() => (document.body.innerHTML = ''));
@@ -34,7 +34,7 @@ describe('navigation dialog strings', () => {
 		ctx.session()!.setDefinedName({ name: 'N', formula: '1' });
 		for (const [name, props] of DIALOGS) {
 			const done = ctx.dialogs.open(name, props);
-			const dialog = dialogEl(ctx, name);
+			const dialog = await waitForDialog(ctx, name);
 			for (const b of dialog.querySelectorAll<HTMLButtonElement>('button'))
 				if (/Options/.test(b.textContent ?? '')) b.click();
 			clickButton(

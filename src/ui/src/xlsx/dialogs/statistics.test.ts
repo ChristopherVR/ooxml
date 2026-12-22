@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { createWorkbook } from 'ooxml-core/xlsx';
 import { afterEach, describe, expect, it } from 'vitest';
-import { clickButton, createTestContext, dialogEl, pressKey } from '../commands/test-support';
+import {
+	clickButton,
+	createTestContext,
+	dialogEl,
+	pressKey,
+	waitForDialog,
+} from '../commands/test-support';
 import { registerNavigationDialogs } from './register-navigation';
 
 afterEach(() => (document.body.innerHTML = ''));
@@ -47,12 +53,12 @@ describe('help dialogs', () => {
 			run: () => undefined,
 		});
 		const help = ctx.dialogs.open('shortcut-help');
-		const rows = cells(dialogEl(ctx, 'shortcut-help').querySelector('tbody')!);
+		const rows = cells((await waitForDialog(ctx, 'shortcut-help')).querySelector('tbody')!);
 		expect(rows.some((r) => r[0] === 'Bold')).toBe(true);
 		clickButton(dialogEl(ctx, 'shortcut-help'), 'Close');
 		await help;
 		const about = ctx.dialogs.open('feature-status');
-		const text = dialogEl(ctx, 'feature-status').textContent ?? '';
+		const text = (await waitForDialog(ctx, 'feature-status')).textContent ?? '';
 		expect(text).toContain(
 			'Worksheet PivotTables with nested rows and columns, up to sixteen values and a report filter',
 		);
