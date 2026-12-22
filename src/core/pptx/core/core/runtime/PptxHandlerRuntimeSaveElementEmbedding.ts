@@ -58,6 +58,8 @@ const P14_MEDIA_RELATIONSHIP_TYPE = 'http://schemas.microsoft.com/office/2007/re
 export interface SaveSlideContext {
 	readonly connectorShapeIds?: ReadonlyMap<string, string>;
 	readonly slide: PptxSlide;
+	/** While inherited shapes are written into their layout or master: the slide that shows them. */
+	readonly hostSlideId?: string;
 	readonly slideRelationships: XmlObject[];
 	readonly slideRelationshipRegistry: IPptxSlideRelationshipRegistry;
 	readonly resolveHyperlinkRelationshipId: (

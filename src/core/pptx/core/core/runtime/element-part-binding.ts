@@ -69,6 +69,8 @@ export interface ElementPart {
 	readonly id: string;
 	readonly elements: readonly PptxElement[];
 	readonly template?: true;
+	/** Shapes of the template that a slide shows: their ids carry the `layout-` / `master-` prefix. */
+	readonly inherited?: true;
 }
 
 export interface ElementPartBindingInput {
@@ -98,14 +100,19 @@ export interface ElementPartBindingInput {
 
 /**
  * Every element on a slide, group members included, in paint order. Layout and master elements
- * shown on the slide (`layout-` / `master-` ids) are saved into their own part and are skipped.
+ * shown on the slide (`layout-` / `master-` ids) are saved into their own part and are skipped,
+ * unless the list is one of that part's own (`inherited`).
  */
-function collectElements(elements: readonly PptxElement[], out: PptxElement[]): void {
+function collectElements(
+	elements: readonly PptxElement[],
+	out: PptxElement[],
+	inherited = false,
+): void {
 	for (let i = 0; i < elements.length; i++) {
 		const element = elements[i]!;
-		if (isTemplateElementId(element.id)) continue;
+		if (!inherited && isTemplateElementId(element.id)) continue;
 		out.push(element);
-		if (element.type === 'group') collectElements(element.children, out);
+		if (element.type === 'group') collectElements(element.children, out, inherited);
 	}
 }
 
@@ -132,7 +139,7 @@ export async function readElementSourceRelationships(
 	for (let s = 0; s < slides.length; s++) {
 		const slide = slides[s]!;
 		scratch.length = 0;
-		collectElements(slide.elements, scratch);
+		collectElements(slide.elements, scratch, slide.inherited);
 		for (let i = 0; i < scratch.length; i++) {
 			const element = scratch[i]!;
 			const source = element.relationshipSourcePath;
@@ -281,7 +288,7 @@ export async function bindElementParts(input: ElementPartBindingInput): Promise<
 	const scratch: PptxElement[] = [];
 	for (const slide of input.slides) {
 		scratch.length = 0;
-		collectElements(slide.elements, scratch);
+		collectElements(slide.elements, scratch, slide.inherited);
 		const envelopes: EnvelopeCopies = new Map();
 		const alternateIds = new WeakMap<object, ReadonlySet<string>>();
 		const reused = new WeakMap<object, Map<string, string>>();
@@ -311,9 +318,11 @@ export async function bindElementParts(input: ElementPartBindingInput): Promise<
 			// The other template can be absent from the save options. Its original bytes and
 			// all parts they reference still belong to it, even without an in-memory claimant.
 			// A slide deleted this save keeps nothing: what moves off it keeps its parts.
+			// An inherited shape is listed only when it is a copy, also one made on the same part.
 			const crossesTemplate =
-				source !== slide.id &&
-				(slide.template || (!slidePaths.has(source) && !SLIDE_PART.test(source)));
+				slide.inherited ||
+				(source !== slide.id &&
+					(slide.template || (!slidePaths.has(source) && !SLIDE_PART.test(source))));
 			const declared = source === slide.id ? slideRels : await readRelationships(source);
 			const binding: Binding = { renames: new Map(), copies: new Map() };
 			const envelope = element.rawXml && alternateContentBlocks.get(element.rawXml);

@@ -22,6 +22,9 @@
 import type { PptxElement } from '../../types';
 import { templateElementSignature } from './master-part-element-signature';
 
+/** Ids the loader gives inherited shapes; another handler can have parsed one that has no baseline here. */
+const LOADED_ID = /^(?:layout-layout|master-master)-/u;
+
 interface SeenCopy {
 	readonly element: PptxElement;
 	readonly signature: string;
@@ -37,12 +40,22 @@ export class TemplateElementBaselineTracker {
 	/** Element id -> signature written back during the save in progress. */
 	private readonly pending = new Map<string, string>();
 
+	/**
+	 * Element id -> signature a pasted copy had before its relationships were bound to the part.
+	 * A room hands over that same copy on every save; the part already holds it.
+	 */
+	private readonly copied = new Map<string, string>();
+
+	private readonly pendingCopied = new Map<string, string>();
+
 	/** Every copy the save in progress looked at, keyed by element id. */
 	private readonly seen = new Map<string, SeenCopy[]>();
 
 	/** Forget everything; called wherever the other per-load caches are cleared. */
 	reset(): void {
 		this.baselines.clear();
+		this.copied.clear();
+		this.pendingCopied.clear();
 		this.pending.clear();
 		this.seen.clear();
 		this.stale = new WeakSet();
@@ -64,6 +77,7 @@ export class TemplateElementBaselineTracker {
 
 	/** Drop any bookkeeping left over from a save that did not complete. */
 	beginSave(): void {
+		this.pendingCopied.clear();
 		this.pending.clear();
 		this.seen.clear();
 	}
@@ -80,11 +94,37 @@ export class TemplateElementBaselineTracker {
 		const signature = templateElementSignature(element);
 		this.remember(element, signature);
 		const baseline = this.baselines.get(element.id);
-		if (baseline !== undefined && baseline === signature) {
+		if (baseline !== undefined && this.holds(element.id, signature)) {
 			return false;
 		}
 		this.pending.set(element.id, signature);
 		return true;
+	}
+
+	/** Whether {@link shouldWriteBack} would write this copy, asked without recording anything. */
+	needsWrite(element: PptxElement): boolean {
+		if (this.stale.has(element)) return false;
+		return !this.holds(element.id, templateElementSignature(element));
+	}
+
+	/** `element` is a copy that this save is about to bind to the part and write. */
+	noteCopy(element: PptxElement): void {
+		this.pendingCopied.set(element.id, templateElementSignature(element));
+	}
+
+	private holds(id: string, signature: string): boolean {
+		return this.baselines.get(id) === signature || this.copied.get(id) === signature;
+	}
+
+	/** The part no longer holds this shape: its return is a change again. */
+	forget(id: string): void {
+		this.baselines.delete(id);
+		this.copied.delete(id);
+	}
+
+	/** Whether no part held this shape at load, nor after any save since: it was added here. */
+	isAdded(element: PptxElement): boolean {
+		return !this.baselines.has(element.id) && !LOADED_ID.test(element.id);
 	}
 
 	/**
@@ -101,7 +141,11 @@ export class TemplateElementBaselineTracker {
 				}
 			}
 			this.baselines.set(id, signature);
+			const copied = this.pendingCopied.get(id);
+			if (copied === undefined) this.copied.delete(id);
+			else this.copied.set(id, copied);
 		}
+		this.pendingCopied.clear();
 		this.pending.clear();
 		this.seen.clear();
 	}

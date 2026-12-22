@@ -148,6 +148,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.layoutCache.clear();
 		this.masterCache.clear();
 		this.templateElementBaselines.reset();
+		this.addedTemplateShapes.reset();
 		this.layoutXmlMap.clear();
 		this.masterXmlMap.clear();
 		this.dirtyTemplatePaths.clear();

@@ -1,6 +1,8 @@
 import { XmlObject, PptxSlide, PptxElement } from '../../types';
 import { buildGuideListExtension, P14_GUIDE_URI, P15_GUIDE_URI } from '../../utils/guide-utils';
 import { safeResolveZipPath } from '../../utils/safe-path';
+import { xmlPath } from '../../utils/xml-access';
+import { noteRemovedTemplateShape } from './template-sp-tree-order';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveMediaTimingWrite';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -174,6 +176,18 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		return undefined;
 	}
 
+	/** The layout or master that an inherited shape shown on `slide` is written into. */
+	protected inheritedPartOf(
+		slide: Pick<PptxSlide, 'id' | 'layoutPath'>,
+		elementId: string,
+	): string | undefined {
+		// A layout picked this session is on the slide before its relationship is written.
+		const layout = slide.layoutPath || this.resolveLayoutPathForSlide(slide.id);
+		return layout && elementId.startsWith('master-')
+			? this.resolveMasterPathForLayout(layout)
+			: layout;
+	}
+
 	protected getTemplateSpTree(slidePath: string, elementId: string): XmlObject | undefined {
 		const layoutPath = this.resolveLayoutPathForSlide(slidePath);
 		if (!layoutPath) {
@@ -195,6 +209,46 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		return (
 			(layoutXml?.['p:sldLayout'] as XmlObject | undefined)?.['p:cSld'] as XmlObject | undefined
 		)?.['p:spTree'] as XmlObject | undefined;
+	}
+
+	/**
+	 * Put the written shape of an inherited element in its template's tree. One added this session
+	 * is found by its element: a pasted or undone one can have the id and name of another shape.
+	 */
+	protected attachInheritedShape(
+		el: PptxElement,
+		shape: XmlObject,
+		tree: XmlObject,
+		{ slide, hostSlideId }: { slide: Pick<PptxSlide, 'id'>; hostSlideId?: string },
+	): XmlObject {
+		// Without a host slide the part was not found, and these are the slide's own relationships.
+		const part = hostSlideId && slide.id;
+		const added = this.addedTemplateShapes;
+		if (!part || !(this.templateElementBaselines.isAdded(el) || added.has(part, el.id)))
+			return this.ensureTemplateShapeAttached(tree, el.type, shape);
+		const tag = this.getTreeBucketKeyForElementType(el.type);
+		added.attach(shape, { part, id: el.id, slide: hostSlideId, tree, tag });
+		return shape;
+	}
+
+	/** Take the shapes whose addition was undone since the last save out of their parts. */
+	protected removeUndoneTemplateShapes(slides: readonly PptxSlide[]): void {
+		const undone = this.addedTemplateShapes.takeUndone(slides, (slide, id) =>
+			this.inheritedPartOf(slide, id),
+		);
+		for (const { part, id, tag, node } of undone) {
+			const tree =
+				xmlPath(this.layoutXmlMap.get(part), 'p:sldLayout', 'p:cSld', 'p:spTree') ??
+				xmlPath(this.masterXmlMap.get(part), 'p:sldMaster', 'p:cSld', 'p:spTree');
+			this.templateElementBaselines.forget(id);
+			if (!tree) continue;
+			const siblings = this.ensureArray(tree[tag]) as XmlObject[];
+			const at = siblings.indexOf(node);
+			if (at < 0) continue;
+			noteRemovedTemplateShape(this, part, tag, at);
+			tree[tag] = siblings.filter((sibling) => sibling !== node);
+			this.dirtyTemplatePaths.add(part);
+		}
 	}
 
 	protected isSameShapeIdentity(key: string, left: XmlObject, right: XmlObject): boolean {
@@ -229,7 +283,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const key = this.getTreeBucketKeyForElementType(elementType);
 		const existingBucket = this.ensureArray(spTree[key]) as XmlObject[];
 		for (const candidate of existingBucket) {
-			if (this.isSameShapeIdentity(key, candidate, shape)) {
+			if (candidate === shape || this.isSameShapeIdentity(key, candidate, shape)) {
 				return candidate;
 			}
 		}

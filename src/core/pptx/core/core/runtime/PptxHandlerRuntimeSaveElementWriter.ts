@@ -432,14 +432,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		grpXml: XmlObject,
 		ctx: SaveSlideContext,
 	): void {
-		const templateSpTree = this.getTemplateSpTree(ctx.slide.id, el.id);
+		const templateSpTree = this.getTemplateSpTree(ctx.hostSlideId ?? ctx.slide.id, el.id);
 		if (!templateSpTree) {
 			return;
 		}
 		collapseOrderedXmlChildren(grpXml);
 		const raw = el.rawXml as XmlObject | undefined;
 		const attached = raw ? replaceXmlNodeContents(raw, grpXml) : grpXml;
-		el.rawXml = this.ensureTemplateShapeAttached(templateSpTree, 'group', attached);
+		el.rawXml = this.attachInheritedShape(el, attached, templateSpTree, ctx);
 	}
 
 	/** Non-visual property containers that hold a `p:cNvPr`. */
@@ -607,7 +607,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return;
 		}
 		if (ownTemplate) {
-			const layoutPath = this.resolveLayoutPathForSlide(ctx.slide.id);
+			const layoutPath = this.resolveLayoutPathForSlide(ctx.hostSlideId ?? ctx.slide.id);
 			if (layoutPath) {
 				if (el.id.startsWith('master-')) {
 					const masterPath = this.resolveMasterPathForLayout(layoutPath);
@@ -923,9 +923,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		// Template elements
 		if (this.isOwnTemplateElement(el, ctx)) {
-			const templateSpTree = this.getTemplateSpTree(ctx.slide.id, el.id);
+			const templateSpTree = this.getTemplateSpTree(ctx.hostSlideId ?? ctx.slide.id, el.id);
 			if (templateSpTree) {
-				el.rawXml = this.ensureTemplateShapeAttached(templateSpTree, el.type, shape);
+				el.rawXml = this.attachInheritedShape(el, shape, templateSpTree, ctx);
 			}
 			return;
 		}

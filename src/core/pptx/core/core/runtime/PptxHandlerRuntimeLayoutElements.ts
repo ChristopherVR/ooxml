@@ -51,6 +51,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * @param layoutPath - Archive path of the `p:sldLayout` part.
 	 */
 	protected async getLayoutElementsByPath(layoutPath: string): Promise<PptxElement[]> {
+		this.addedTemplateShapes.keepAll();
 		// Check cache first
 		if (this.layoutCache.has(layoutPath)) {
 			return this.layoutCache.get(layoutPath)!;

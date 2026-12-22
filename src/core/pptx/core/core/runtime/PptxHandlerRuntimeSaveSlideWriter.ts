@@ -1,11 +1,12 @@
 import { createOfficeGuid } from '../../../../crypto/uuid';
+import { relationshipsPartFor } from '../../../../opc/relationships';
 import { saveEnvironmentOf } from '../../../../opc/reproducible';
 import { remapEditorAnimationsToShapeIds, resolveConnectorShapeIds } from '../../services';
 import { pruneRawTiming, shapeTreeIds } from '../../services/animation-raw-timing-prune';
 import { paragraphRangesForAnimations } from '../../services/animation-paragraph-ranges';
 import { writeCommonSlideDataName } from '../../services/slide-name';
 import { XmlObject, PptxComment, PptxSlide } from '../../types';
-import type { MediaPptxElement, PptxElementAnimation } from '../../types';
+import type { MediaPptxElement, PptxElement, PptxElementAnimation } from '../../types';
 import type { AlternateContentBlock } from '../../utils';
 import { applyActiveXControlsToSlide, SHAPE_TREE_ELEMENT_TAGS } from '../../utils';
 import { usesModernCommentFormat } from '../../utils/comment-thread-format';
@@ -29,6 +30,7 @@ import { relativePartTarget } from './chart-part-registration';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveElementWriter';
 import { hasPendingOleEdits } from './PptxHandlerRuntimeSaveOleContent';
 import type { SlideShapeCollectors, SaveSlideContext } from './PptxHandlerRuntimeSaveElementWriter';
+import { inheritedPartContext, type InheritedPartContext } from './inherited-element-parts';
 import { applyShapeIdMapToSlide } from './save-structural-id-gate';
 import { fingerprintSlide, slideMatchesFingerprint } from './slide-fingerprint';
 import type { SlideFingerprintPass } from './slide-fingerprint';
@@ -582,10 +584,16 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// the position of the element that produced it so the interleaved order
 		// can be restored just before serialization.
 		const childOrder = new SpTreeChildOrderTracker(collectors);
+		const inherited = new Map<string, InheritedPartContext>();
 		for (const el of slide.elements) {
-			this.processSlideElement(el, collectors, ctx);
+			this.processSlideElement(
+				el,
+				collectors,
+				(await this.inheritedContextFor(el, ctx, inherited, slidePaths, constants)) ?? ctx,
+			);
 			childOrder.capture();
 		}
+		this.writeInheritedRelationships(inherited);
 
 		// Assign lists back to spTree
 		spTree['p:sp'] = collectors.shapes;
@@ -727,6 +735,46 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// actually produced the bytes: anything mutated afterwards is a genuine
 		// difference and must be rewritten on the next save.
 		this.savedSlideFingerprints.set(slide.id, fingerprintSlide(slide));
+	}
+
+	/**
+	 * Where an inherited shape that this save writes puts its relationships: on the layout or master
+	 * its markup goes to. Undefined for the slide's own shapes and for inherited ones left alone.
+	 */
+	private async inheritedContextFor(
+		el: PptxElement,
+		slide: SaveSlideContext,
+		contexts: Map<string, InheritedPartContext>,
+		slidePaths: readonly string[],
+		constants: PptxSaveConstants,
+	): Promise<SaveSlideContext | undefined> {
+		if (!this.isTemplateElementId(el.id) || !this.templateElementBaselines.needsWrite(el)) return;
+		const part = this.inheritedPartOf(slide.slide, el.id);
+		if (!part) return;
+		let inherited = contexts.get(part);
+		if (!inherited) {
+			inherited = await inheritedPartContext({
+				part,
+				slide,
+				slidePaths,
+				readXml: (path) => this.readPartXml(path),
+				buildXml: (xml) => this.builder.build(xml),
+				relationshipsNamespace: constants.relationshipsNamespace,
+			});
+			contexts.set(part, inherited);
+			// The part can have been given relationships since it was loaded.
+			this.slideRelsMap.set(part, inherited.context.getSlideRelationshipMap());
+		}
+		return inherited.context;
+	}
+
+	private writeInheritedRelationships(contexts: ReadonlyMap<string, InheritedPartContext>): void {
+		for (const [part, { context, changedRelationships }] of contexts) {
+			const xml = changedRelationships();
+			if (xml === undefined) continue;
+			this.zip.file(relationshipsPartFor(part), xml);
+			this.slideRelsMap.set(part, context.getSlideRelationshipMap());
+		}
 	}
 
 	/**

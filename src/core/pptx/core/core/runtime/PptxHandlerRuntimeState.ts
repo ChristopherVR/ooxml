@@ -78,6 +78,7 @@ import { ParsedPartCache } from './parsed-part-cache';
 import type { ChartDataSheets } from '../../utils/chart-workbook-sheets';
 import { LoadPartReader, readPartText, readPartXml } from './load-part-reader';
 import { readOptionalPartText, refusedPartWarning } from './refused-parts';
+import { AddedTemplateShapes } from './added-template-shapes';
 import { TemplateElementBaselineTracker } from './template-element-baselines';
 
 import { alternateContentBlocks } from './package-save-copy';
@@ -239,6 +240,9 @@ export class PptxHandlerRuntime {
 	 * actually edited; see `template-element-baselines.ts`.
 	 */
 	protected templateElementBaselines = new TemplateElementBaselineTracker();
+
+	/** Shapes added to layouts and masters among a slide's inherited shapes this session. */
+	protected addedTemplateShapes = new AddedTemplateShapes();
 
 	/** Raw parsed layout XML objects keyed by layout archive path. */
 	protected layoutXmlMap: Map<string, XmlObject> = new Map();

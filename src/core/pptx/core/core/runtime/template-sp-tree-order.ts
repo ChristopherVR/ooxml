@@ -93,6 +93,38 @@ export function rememberTemplateSpTreePositions(
 	byPart.set(partPath, positions);
 }
 
+/** Shapes taken out of a part since its XML was last written, in the order they went. */
+const removedByRuntime = new WeakMap<object, Map<string, Array<{ tag: string; index: number }>>>();
+
+/**
+ * `tag[index]` was removed from the cached tree of `partPath`: the order read from the part's XML
+ * at the next write must not give its place to the shape that moved up.
+ */
+export function noteRemovedTemplateShape(
+	runtime: object,
+	partPath: string,
+	tag: string,
+	index: number,
+): void {
+	const byPart = removedByRuntime.get(runtime) ?? new Map();
+	removedByRuntime.set(runtime, byPart);
+	byPart.set(partPath, [...(byPart.get(partPath) ?? []), { tag, index }]);
+}
+
+function sourcePlan(runtime: object, partPath: string, sourceXml: string): SpTreeChildPlan[] {
+	let plan = [...scanSpTreeDocumentOrder(sourceXml)];
+	for (const removed of removedByRuntime.get(runtime)?.get(partPath) ?? []) {
+		plan = plan.flatMap((entry) => {
+			if (entry.tag !== removed.tag || entry.indexInType < removed.index) return [entry];
+			return entry.indexInType === removed.index
+				? []
+				: [{ ...entry, indexInType: entry.indexInType - 1 }];
+		});
+	}
+	removedByRuntime.get(runtime)?.delete(partPath);
+	return plan;
+}
+
 /**
  * Replace one entry of `container[tag]` without touching the input.
  *
@@ -207,7 +239,11 @@ export function orderedTemplatePartXml(options: {
 	const rebuilt = positionsByRuntime.get(runtime)?.get(partPath);
 	const ordered = rebuilt
 		? orderShapeTreeChildren(rewrapped, (node) => rebuilt.get(node), getLocalName)
-		: orderContainer(rewrapped, sourceXml ? scanSpTreeDocumentOrder(sourceXml) : [], getLocalName);
+		: orderContainer(
+				rewrapped,
+				sourceXml ? sourcePlan(runtime, partPath, sourceXml) : [],
+				getLocalName,
+			);
 	if (ordered === spTree) {
 		return withOrderedTableParagraphs(xmlObj, true);
 	}

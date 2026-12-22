@@ -4138,6 +4138,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] A slide jump specified by index on a layout or master writes an internal slide relationship
       relative to that template. Out-of-range targets are omitted rather than leaving a dangling link.
 - [ ] **P2** Rebind all other cross-template relationships, including linked and owned parts.
+      Now also for what is pasted or edited among a slide's inherited shapes: the layout or master
+      it is written into gets the relationships (pictures, linked pictures, links, media) and its
+      own copy of a chart, diagram or object, also when it was copied inside that same part. A
+      pasted shape is found by its element across saves, so undo and redo after a save land on it
+      and undoing the paste takes it out again (`added-template-shapes.ts`,
+      `inherited-element-parts.ts`; tests written, not yet run). A pasted connector loses the ends
+      that name shapes outside the paste. Open: undoing a paste after a save keeps the shape when
+      its layout has no other shape of its own or its shapes were read again meanwhile (layout
+      gallery, change of layout); an undo after a save can leave an unused chart part in the file;
+      a layout or master shape pasted in Slide Master view with a `layout-` / `master-` id.
 - [x] **P1** Collaborators starting from the same deck can save a chart copied between slides
       with conflicting relationship ids, edit it independently and paste it again after one
       client has saved the source slide's deletion (`collaboration-chart-save.test.ts`).

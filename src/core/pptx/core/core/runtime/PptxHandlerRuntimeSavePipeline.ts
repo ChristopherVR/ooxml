@@ -27,6 +27,7 @@ import {
 	readElementSourceRelationships,
 	type ElementPart,
 } from './element-part-binding';
+import { inheritedElementParts } from './inherited-element-parts';
 import { masterPartElementsChanged } from './master-part-element-signature';
 import { shouldKeepSourceCommentAuthors } from './comment-authors-retention';
 import { refreshZoomPreviews } from './refresh-zoom-previews';
@@ -216,7 +217,21 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		for (const slide of slides) {
 			slide.elements = detachBorrowedElements(slide.elements, slide.id);
 		}
-		const parts: ElementPart[] = [...slides, ...editedTemplates.values()];
+		this.templateElementBaselines.beginSave();
+		const parts: ElementPart[] = [
+			...slides,
+			...editedTemplates.values(),
+			...inheritedElementParts(
+				slides,
+				(slide, elementId) => this.inheritedPartOf(slide, elementId),
+				(element) => this.templateElementBaselines.needsWrite(element),
+				(part, element) =>
+					(this.templateElementBaselines.isAdded(element) ||
+						this.addedTemplateShapes.has(part, element.id)) &&
+					this.addedTemplateShapes.isCopy(part, element),
+				(element) => this.templateElementBaselines.noteCopy(element),
+			),
+		];
 		const elementSources = await readElementSourceRelationships(
 			this.zip,
 			parts,
@@ -232,7 +247,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			relationshipsNamespace,
 		});
 		await this.bindSlideElementParts(
-			[...slides, ...editedTemplates.values()],
+			parts,
 			elementSources,
 			saveConstants.slideImageRelationshipType,
 			shared,
@@ -245,7 +260,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		// Process each slide (this may embed new media files that register
 		// extensions in usedMediaPaths, so content-types must be updated after).
-		this.templateElementBaselines.beginSave();
+		this.removeUndoneTemplateShapes(slides);
 		// Every slide has its part by now (new ones were given theirs above): a slide jump made in
 		// the editor resolves its target slide's part from its index.
 		const slidePaths = slides.map((slide) => slide.id);
