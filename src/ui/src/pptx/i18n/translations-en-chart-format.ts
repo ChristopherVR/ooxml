@@ -1,5 +1,6 @@
 import { chartFormatEn } from '../../chart/format-pane-locales/en';
-import { prefixChartFormatStrings } from '../../chart/format-pane-locales/index';
+// Not from the index, which holds the captions of every other language too.
+import { prefixChartFormatStrings } from '../../chart/format-pane-locales/locales';
 
 /** English copy for the chart Format task panes and the Chart Format contextual tab. */
 export const chartFormatTranslationsEn: Record<string, string> = {
