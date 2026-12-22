@@ -14,7 +14,11 @@ another takes one out, and numbered lists keep counting up when two people add i
 What you type in a table or chart stays with its row and column when someone else adds or removes
 others, as long as it is clear which one it belongs to. When it is not, or when two people both
 change the columns, or merge cells where the other adds or removes a row or column, the shared table
-stays as it is and a notice says that your own unshared change to it could not be kept. If two
-people change one table at the very same moment, the later change is kept.
+stays as it is and a notice says that your own change to it could not be kept.
+
+Two people can also work on one thing at the very same moment: cells of one table, values of one
+chart, shapes in one group, comments on one slide, and the same speaker notes, which are merged
+letter by letter. Everyone in the room needs this version for that. Undoing a grouping keeps what
+others changed in its shapes.
 
 Learn more: [Collaboration](../../../shared/collab.md)

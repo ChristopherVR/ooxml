@@ -4139,11 +4139,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       client has saved the source slide's deletion (`collaboration-chart-save.test.ts`).
 - [ ] **P1** Collaboration still relies on the base package for source parts. A client missing
       an original chart or embedded object cannot reconstruct it from a peer's part name and
-      relationship id alone.
-- [ ] **P1** Edits two people make to one PowerPoint object at the same moment can lose one
-      person's work: typing in the same slide's speaker notes, drawing or erasing a table line
-      while someone types in a cell of that table, and Convert to SmartArt while someone types in
-      the text box (see "PowerPoint limits" in `docs/shared/collab.md`).
+      relationship id alone: its save is refused with an error that names the object
+      (`element-source-parts.ts`), and nothing says so before that.
+- [ ] **P1** Convert to SmartArt while someone else types in the text box at the same moment: the
+      diagram has the text as it was at the conversion (see "PowerPoint limits" in
+      `docs/shared/collab.md`). Speaker notes two people type at once, and a table line drawn or
+      erased while someone types in a cell, are merged now (`collaboration-edits.ts`,
+      `collaboration-edits.test.ts`, `notes-field-session.test.ts`).
 - [ ] **P1** `.ppt` export turns video and non-WAV audio into pictures.
 - [ ] **P1** Clipboard interop with desktop Office is partial. Done: HTML (`text/html`, CF_HTML)
       pastes into a text box being edited as formatted runs, bullets, numbering and links, and
@@ -4184,25 +4186,28 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 ### Editing and slide show
 
 - [ ] **P2** What a shared presentation still loses when two people act before seeing each other's
-      change, because the room holds it as one value (`docs/shared/collab.md`): an edit to the very
-      slide or element someone moves, groups or ungroups (Yjs has no move, so it is written again),
-      edits in the shapes of one group, in one table or in one chart, and comments added to one
-      slide (the last writer's stay). Two people grouping the same shapes at once leave both groups,
-      each with the shapes (ungrouping one then shows a second copy that the room does not keep),
-      and undoing a grouping takes back what others changed in its shapes since. A grouping that is
-      not published yet is dropped when a collaborator deleted, moved, resized or grouped one of its
-      shapes. Letters typed in a paragraph that the other takes out at that moment join the next one.
-      Each needs an addition to the room format that released clients can ignore.
-- [ ] **P2** A person's unshared change to a shared table or chart is dropped, with a notice, when
+      change (`docs/shared/collab.md`): an edit to the very slide or element someone moves, groups
+      or ungroups (Yjs has no move, so it is written again), except to its table, chart, group
+      shapes, notes or comments. Two people grouping the same shapes at once leave both groups,
+      each with the shapes (ungrouping one then shows a second copy that the room does not keep). A
+      grouping that is not published yet is dropped when a collaborator deleted, moved, resized or
+      grouped one of its shapes, and undoing one leaves the group when a collaborator moved or
+      resized it since. Letters typed in a paragraph that the other takes out at that moment join
+      the next one. Changes at the same moment inside one table, chart or group and comments on one
+      slide are merged through the notes in `pptx:edits`, which released clients ignore, and
+      undoing a grouping keeps what others changed in its shapes (`collaboration-edits.test.ts`,
+      `collaboration-history.test.ts`).
+- [ ] **P2** A person's change to a shared table or chart that is unshared, or made at the same
+      moment as another's, is dropped, with a notice, when
       both changed its columns, when one changed columns and the other rows, when a changed cell's
       row or column cannot be told apart from another (its name was replaced, or it moved), or when
       merged cells no longer fit the other's rows and columns. Among paragraphs that differ by a
       letter or two, an edit can end up in the wrong one when the other person took one out, changed
       one and added one before sharing. Rows, columns and paragraphs have no id in the room to merge
       them by (`src/core/pptx/editor/render/collaboration-grid-match.ts`, `docs/shared/collab.md`).
-- [ ] **P2** Presentation properties > Theme can take back a collaborator's change that arrives
-      while the theme is applied: the bindings pass the slides of before, wait for the theme part
-      and then show the result (`applyThemeByPath`, read in the code, not reproduced in a room).
+- [ ] **P2** Presentation properties > Theme no longer takes back a collaborator's change that
+      arrives while the theme part loads: `applyThemeByPath` reads the slides once the part is
+      there, through a getter in every binding (`theme-by-path.test.ts`; not tried in a room yet).
 - [x] **P2** Small caps (`a:rPr/@cap="small"`) draw each lowercase letter as its capital at a
       plain 0.8 of the run's size and everything else (spaces, digits, punctuation, capitals) at
       full size, with the authored character spacing scaled the same way and no reduction in a
