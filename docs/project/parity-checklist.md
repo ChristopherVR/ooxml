@@ -2776,11 +2776,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       with scale and washout (`docx/picture-watermark.ts`, `e2e/docx/picture-watermark.spec.ts`).
 - [x] **P2** Convert to Endnote/Footnote also appears on a right-click inside a note's own text,
       as in Word, and converts that note (`src/ui/src/docx/convert-notes.test.ts`).
-- [ ] **P2** Note conversion leftovers: a note of the opened file that holds charts, shapes, text
-      boxes, embedded objects or floating pictures moves with them as written
+- [ ] **P2** Note conversion leftovers: a note of the opened file moves as written, with its
+      charts, shapes, text boxes, embedded objects, floating pictures and `altChunk` content
       (`docx/write-moved-notes.ts`). Notes that hold SmartArt, or such drawings added since the file
-      was opened, are still left in place and reported. Draft view leaves text and picture
-      watermarks out: Word shows them only in Print Layout, reading views and print.
+      was opened, are still left in place and reported. Draft view leaves watermarks out, as Word's
+      does for its drawing layer.
 - [ ] **P2** Inspect Document (File > Info > Check for Issues) inspects and undoably removes
       comments and revisions, document properties and personal information (setting and honouring
       `w:removePersonalInformation` and `w:removeDateAndTime`), custom XML data, header and footer

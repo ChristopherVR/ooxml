@@ -109,6 +109,16 @@ describe('painted paths', () => {
 		expect(result.rules).toEqual([expect.objectContaining({ clipped: true })]);
 	});
 
+	it('paints nothing through clips that do not meet', async () => {
+		const result = await page(
+			'q 0 0 10 100 re W n 50 0 10 100 re W n 10 10 m 50 10 l 30 90 l h W n ' +
+				'1 0 0 rg 0 0 100 100 re f 0 0 m 100 0 l 50 90 l f Q',
+		);
+		expect(result.paths).toEqual([]);
+		expect(result.rules).toEqual([]);
+		expect(result.notes).toEqual([]);
+	});
+
 	it('gives a form drawing the colour of the content that draws it', async () => {
 		const bytes = buildPdf([
 			'<< /Type /Catalog /Pages 2 0 R >>',

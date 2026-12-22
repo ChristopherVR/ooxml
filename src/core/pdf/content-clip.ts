@@ -153,6 +153,7 @@ export function intersectClips(
 		x1: Math.min(clip.x1, next.x1),
 		y1: Math.min(clip.y1, next.y1),
 	};
+	if (box.x1 <= box.x0 || box.y1 <= box.y0) return EMPTY;
 	if (clip.rect && next.rect) return { ...box, rect: true };
 	// A rectangle around the other region takes nothing from it.
 	if (clip.rect && boxCovers(clip, next, 0.01)) return next;

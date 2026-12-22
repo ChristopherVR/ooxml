@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { convertNotes, loadDocx, type DocumentModel, type Paragraph } from './index';
+import { withImportedContent } from './imported-content';
 import { at, expectParagraph } from './test-support/access';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -238,6 +239,42 @@ describe('convertNotes', () => {
 			expect(footnotes).toContain('<c:chart');
 			expect(footnotes).toContain('prst="ellipse"');
 			expect(footnotes).not.toContain('endnoteRef');
+		});
+
+		it('takes an altChunk along, on the page and in the file', async () => {
+			const zip = await JSZip.loadAsync(await fixture());
+			const chunk = '<w:altChunk r:id="rId1"/>';
+			const own = note('footnote', '1', text(' Before'));
+			zip.file(
+				'word/footnotes.xml',
+				`<w:footnotes ${ns}>${separators('footnote')}${own.replace('</w:footnote>', `${chunk}<w:p>${text('After')}</w:p></w:footnote>`)}${note('footnote', '2', text(' Second foot.'))}</w:footnotes>`,
+			);
+			zip.file(
+				'word/_rels/footnotes.xml.rels',
+				`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/aFChunk" Target="chunk.txt"/></Relationships>`,
+			);
+			zip.file('word/chunk.txt', 'Imported');
+			zip.file(
+				'[Content_Types].xml',
+				'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="txt" ContentType="text/plain"/><Default Extension="png" ContentType="image/png"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/></Types>',
+			);
+			const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+			expect(loaded.model.importedContent?.[0]?.story).toBe('footnote:1');
+			const { model } = convertNotes(loaded.model, 'footnotesToEndnotes');
+			const shown = at(withImportedContent(model).endnotes, 1).blocks.map((block) =>
+				noteText({ blocks: [block] }),
+			);
+			expect(shown).toEqual([' Before', 'Imported', 'After']);
+			const bytes = await loaded.save(model);
+			const id = /<w:altChunk [^>]*r:id="([^"]+)"/.exec(
+				await part(bytes, 'word/endnotes.xml'),
+			)![1]!;
+			expect(await part(bytes, 'word/_rels/endnotes.xml.rels')).toMatch(
+				new RegExp(`Id="${id}"[^>]*Target="chunk.txt"`),
+			);
+			expect(await part(bytes, 'word/chunk.txt')).toBe('Imported');
+			const again = (await loadDocx(bytes)).model;
+			expect(again.importedContent?.[0]?.story).toBe('endnote:2');
 		});
 
 		it('leaves SmartArt where it is, and saves a note whose source is made up', async () => {

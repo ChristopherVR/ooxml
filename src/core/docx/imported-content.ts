@@ -50,6 +50,9 @@ export interface ImportedContentPlace {
 	after?: true;
 }
 
+/** What the ids of a note's blocks start with, before the note's own id. */
+const NOTE_PREFIX = { footnote: 'fn', endnote: 'en' } as const;
+
 /** A body block's place in the source, from the id the loader gave it. */
 const sourceIndex = (id: string): number => {
 	const digits = /^[pt](\d{1,9})$/.exec(id)?.[1];
@@ -68,7 +71,7 @@ function looseIndex(content: ImportedContent, blocks: readonly Block[]): number 
 	const prefix =
 		note === undefined
 			? `${content.story!.replace(/[^a-z0-9]+/gi, '')}-`
-			: `${kind === 'footnote' ? 'fn' : 'en'}${note}-`;
+			: `${NOTE_PREFIX[kind as keyof typeof NOTE_PREFIX]}${note}-`;
 	const next = blocks.findIndex(
 		({ id }) => id.startsWith(prefix) && sourceIndex(id.slice(prefix.length)) >= content.index,
 	);
@@ -250,19 +253,50 @@ function mapSame<T>(items: T[], map: (item: T) => T): T[] {
 	return next.some((item, index) => item !== items[index]) ? next : items;
 }
 
+/** The chunks as they stand now: those of a note that Convert Notes moved go with it. */
+function withMovedNotes(
+	contents: readonly ImportedContent[],
+	model: DocumentModel,
+	ids: ReadonlySet<string>,
+): readonly ImportedContent[] {
+	const moved = new Map<string, { story: string; from: string; to: string }>();
+	for (const kind of ['footnote', 'endnote'] as const)
+		for (const { id, movedFrom } of model[`${kind}s`] ?? [])
+			if (movedFrom)
+				moved.set(`${movedFrom.kind}:${movedFrom.id}`, {
+					story: `${kind}:${id}`,
+					from: `${NOTE_PREFIX[movedFrom.kind]}${movedFrom.id}-`,
+					to: `${NOTE_PREFIX[kind]}${movedFrom.as}-`,
+				});
+	if (!moved.size) return contents;
+	return contents.map((content) => {
+		const place = content.story === undefined ? undefined : moved.get(content.story);
+		if (!place) return content;
+		// Paragraphs took ids of the new note; tables kept theirs.
+		const now = (id: string) =>
+			!ids.has(id) && id.startsWith(place.from) ? place.to + id.slice(place.from.length) : id;
+		return {
+			...content,
+			story: place.story,
+			...(content.before !== undefined && { before: now(content.before) }),
+			...(content.after !== undefined && { after: now(content.after) }),
+		};
+	});
+}
+
 /**
  * `model` with the content of its `w:altChunk` parts in place, for drawing only: never save it.
  * The model itself when it has none.
  */
 export function withImportedContent(model: DocumentModel): DocumentModel {
-	const { importedContent: contents, ...host } = model;
-	if (!contents) return model;
-	if (!contents.length) return host;
+	const { importedContent: read, ...host } = model;
+	if (!read) return model;
+	if (!read.length) return host;
 	const depth: Depth = {
-		cells: contents.some((content) => content.inCell),
-		boxes: contents.some((content) => content.inBox),
+		cells: read.some((content) => content.inCell),
+		boxes: read.some((content) => content.inBox),
 	};
-	const stories = contents.some((content) => content.story !== undefined);
+	const stories = read.some((content) => content.story !== undefined);
 	const { sections, footnotes = [], endnotes = [] } = model;
 	const ids = collectIds(model.blocks, depth, new Set());
 	if (stories) {
@@ -272,6 +306,7 @@ export function withImportedContent(model: DocumentModel): DocumentModel {
 					if (slot) collectIds(slot.blocks, depth, ids);
 		for (const note of [...footnotes, ...endnotes]) collectIds(note.blocks, depth, ids);
 	}
+	const contents = stories ? withMovedNotes(read, model, ids) : read;
 	const insertions: Insertions = { before: new Map(), after: new Map() };
 	const end: Block[] = [];
 	/**
@@ -335,7 +370,7 @@ export function withImportedContent(model: DocumentModel): DocumentModel {
 	const blocks = insertInto(model.blocks, insertions, depth);
 	return {
 		...host,
-		...catalogsWith(model, contents),
+		...catalogsWith(model, read),
 		...(stories &&
 			sections && {
 				sections: sections.map((section) => ({

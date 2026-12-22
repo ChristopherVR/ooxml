@@ -138,13 +138,14 @@ function maxId(notes: readonly Note[] | undefined, reserved: Iterable<string> = 
 
 /**
  * Plans moving the selected notes to the other part. `reservedIds` holds ids each part already
- * uses on disk (such as notes deleted this session), so a moved note never takes one over; a
- * note with drawings the model does not hold in full moves only when it is one of them.
+ * uses on disk (such as notes deleted this session), so a moved note never takes one over. A
+ * note that is one of them moves as the file has it, with what the model does not hold
+ * (`movedFrom`): drawings, imported content, content controls. The others are rebuilt.
  */
 export function planNoteConversion(
 	parts: NoteParts,
 	selection: NoteSelection,
-	styles: StyleCatalogs = {},
+	styles: StyleCatalogs & Pick<DocumentModel, 'importedContent'> = {},
 	reservedIds: Partial<Record<NoteKind, Iterable<string>>> = {},
 	/** Makes the ids of moved notes in a shared document, where counting on would clash. */
 	newId?: () => string,
@@ -170,9 +171,10 @@ export function planNoteConversion(
 				plan[KEY[from]].push(note);
 				continue;
 			}
-			const origin =
-				note.movedFrom ??
-				(!movesAsModel(note) && saved[from].has(note.id) ? { kind: from, id: note.id } : undefined);
+			const inFile =
+				saved[from].has(note.id) ||
+				styles.importedContent?.some(({ story }) => story === `${from}:${note.id}`);
+			const origin = note.movedFrom ?? (inFile ? { kind: from, id: note.id } : undefined);
 			if (origin ? holdsDiagram(note) : !movesAsModel(note)) {
 				plan.skipped.push({ kind: from, id: note.id });
 				plan[KEY[from]].push(note);

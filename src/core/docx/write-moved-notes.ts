@@ -1,6 +1,7 @@
 // A footnote or endnote that Convert Notes moved to the other part (`Note.movedFrom`), taken from
-// the part the file was read with: charts, shapes, text boxes and floating pictures are kept only
-// there, so the note's element is copied as written, with the relationships its XML names.
+// the part the file was read with: charts, shapes, text boxes, floating pictures and `w:altChunk`
+// are kept only there, so the note's element is copied as written, with the relationships its XML
+// names.
 import type JSZip from 'jszip';
 import { cloneSourceElement } from './block-copies';
 import { declareIgnorableExtension } from './ligatures';
@@ -82,7 +83,7 @@ function convertMarkup(note: XmlElement, from: NoteKind, to: NoteKind, model: Do
 		if (!inTextBox(paragraph, note)) restyle(paragraph, 'pPr', 'pStyle', 'text');
 	for (const mark of Array.from(note.getElementsByTagNameNS(WORD_NS, `${from}Ref`))) {
 		const run = mark.parentNode;
-		if (!isElement(run) || inTextBox(mark, note)) continue;
+		if (!run || !isElement(run) || inTextBox(mark, note)) continue;
 		restyle(run, 'rPr', 'rStyle', 'mark');
 		run.replaceChild(makeW(note.ownerDocument, `${to}Ref`), mark);
 	}
@@ -151,7 +152,7 @@ function withRelationshipIds<T>(value: T, ids: ReadonlyMap<string, string>, dept
 	return Object.fromEntries(
 		Object.entries(value).map(([key, item]: [string, unknown]) => [
 			key,
-			key === 'relId' && typeof item === 'string'
+			(key === 'relId' || key === 'relationshipId') && typeof item === 'string'
 				? (ids.get(item) ?? item)
 				: key === 'ink'
 					? item
