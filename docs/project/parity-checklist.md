@@ -1001,6 +1001,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`slicer/connections.ts`, `edit/slicer-connections.ts`). Evidence: workbooks and cells Excel
       16 saved through COM (`__fixtures__/generate-excel-pivot-connections.ps1`); the saved results
       reopen in Excel 16 without repair. See the open item below.
+- [ ] **P2** Selections of slicers and timelines are not shared in a room. When the report of the
+      room replaces an unshared one of the same name (`collab/sheet-parts.ts`), the selection of a
+      local timeline may no longer match it, and a save may leave that timeline out.
 - [ ] **P1** PivotTables that stay read-only and preserved (`pivot/admission.ts`,
       `pivot/read.ts`): sources outside the workbook (external connections, OLAP and the Data
       Model); a calculated item on a grouped field (Microsoft documents that the field has to be
