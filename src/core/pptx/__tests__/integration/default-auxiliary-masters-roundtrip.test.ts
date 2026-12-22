@@ -77,6 +77,18 @@ describe('default notes and handout masters', () => {
 		},
 	);
 
+	it('keeps the slide picture from being rotated or stretched after an edit', async () => {
+		const { handler, data } = await blankDeck();
+		const master = createDefaultNotesMaster({ now });
+		const elements = master.elements!.map((element) => ({ ...element, x: element.x + 10 }));
+		const saved = await handler.save(data.slides, { notesMaster: { ...master, elements } });
+		const zip = await JSZip.loadAsync(saved);
+		const xml = await zip.file('ppt/notesMasters/notesMaster1.xml')!.async('string');
+		const locks = xml.match(/<a:spLocks[^>]*noRot="1"[^>]*>/gu);
+		expect(locks).toHaveLength(1);
+		expect(locks![0]).toMatch(/noChangeAspect="1"/u);
+	});
+
 	it('keeps the five text levels of the notes body', async () => {
 		const { handler, data } = await blankDeck();
 		const saved = await handler.save(data.slides, {

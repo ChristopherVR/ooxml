@@ -262,7 +262,10 @@ function placeholderElement(
 		shapeType: 'rect',
 		shapeStyle:
 			spec.role === 'sldImg' ? { strokeColor: '#000000', strokeWidth: 12700 / EMU_PER_PIXEL } : {},
-		locks: { noGrouping: true },
+		locks: {
+			noGrouping: true,
+			...(spec.role === 'sldImg' && { noRotation: true, noChangeAspect: true }),
+		},
 		rawXml: shapeXml(spec, index, frame, now),
 	};
 }
