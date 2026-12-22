@@ -130,10 +130,12 @@ function places(
 
 function decorations(core: EditorCore, doc: ProseMirrorNode): DecorationSet {
 	const contents = core.model.importedContent;
-	if (!contents?.length) return DecorationSet.empty;
+	// Not that of a header or note: text pasted from one can bring its paragraph's id to the body.
+	const inBody = contents?.filter(({ story }) => story === undefined);
+	if (!contents || !inBody?.length) return DecorationSet.empty;
 	return DecorationSet.create(
 		doc,
-		places(doc, contents).map(({ position, place: { content } }) =>
+		places(doc, inBody).map(({ position, place: { content } }) =>
 			Decoration.widget(position, () => contentElement(core, content), {
 				// Before a caret at the start of the next block; the file's order among themselves.
 				side: contents.indexOf(content) - contents.length,
