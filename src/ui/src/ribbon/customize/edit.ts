@@ -76,7 +76,7 @@ export class RibbonLayoutEditor {
 
 	/** Gives a tab or group a name; an empty one returns the product's. */
 	rename(key: string, name: string): RibbonLayout {
-		const next = name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ').trim();
+		const next = name.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim();
 		const names = without(this.layout.names, new Set([key]));
 		const own = this.catalog
 			.flatMap((tab) => [tab, ...tab.groups])
