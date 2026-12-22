@@ -1,0 +1,359 @@
+/**
+ * collaboration-grid-match.ts: find the rows and columns of a table or of chart data in two later
+ * versions of it (see collaboration-rebase-grid.ts).
+ */
+import { deepEqual } from '../../../opc/model-equality';
+import type { Alignment } from './collaboration-align';
+import { align, pairGaps } from './collaboration-align';
+
+export type Rec = Record<string, unknown>;
+export interface Kind {
+	header: string;
+	rows: string;
+	/** The fields of a row that hold one item for each column, and what one without a value has. */
+	lists: Readonly<Record<string, unknown>>;
+	/** The fields of a row that hold items for some columns, each naming its column in `idx`. */
+	points: readonly string[];
+}
+export const close = (a: unknown, b: unknown): boolean =>
+	typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-9;
+
+/** Comparisons of cells one search may make: a collaborator decides how large a table is. */
+const MAX_COMPARISONS = 4_000_000;
+
+export const listOf = (value: unknown, key: string): readonly unknown[] => {
+	const list = (value as Rec | undefined)?.[key];
+	return Array.isArray(list) ? list : [];
+};
+
+export interface Grid {
+	value: Rec;
+	header: readonly unknown[];
+	rows: readonly Rec[];
+	columns: number;
+	/** What each cell says, by row; '' for nothing. */
+	texts: string[][];
+	/** The categories of a chart. The headings of a table are its first row. */
+	heads?: string[];
+}
+
+export function gridOf(value: Rec, kind: Kind): Grid {
+	const header = listOf(value, kind.header);
+	const rows = listOf(value, kind.rows) as readonly Rec[];
+	const lengths = rows.flatMap((row) =>
+		Object.keys(kind.lists).map((key) => listOf(row, key).length),
+	);
+	const columns = lengths.reduce((most, length) => Math.max(most, length), header.length);
+	const said = (item: unknown): string => {
+		const text = typeof item === 'object' && item !== null ? (item as Rec).text : item;
+		return text === undefined || text === null || text === 0 || text === false ? '' : String(text);
+	};
+	const texts = rows.map((row) => {
+		const lists = Object.keys(kind.lists).map((key) => listOf(row, key));
+		return Array.from({ length: columns }, (_, column) => {
+			const parts = lists.map((list) => said(list[column]));
+			return parts.some(Boolean) ? parts.join('\u0000') : '';
+		});
+	});
+	return {
+		value,
+		header,
+		rows,
+		columns,
+		texts,
+		...(kind.header === 'categories' ? { heads: header.map(said) } : {}),
+	};
+}
+
+/** `align`, with equal ends left out when both lists are as long, and at all when they are huge. */
+function alignLists(
+	base: number,
+	next: number,
+	cost: number,
+	same: (from: number, to: number) => boolean,
+	score: (from: number, to: number) => number,
+	prefer: (from: number) => number,
+): Alignment | undefined {
+	let [start, end] = [0, 0];
+	if (base === next || base * next * cost > MAX_COMPARISONS) {
+		const least = Math.min(base, next);
+		while (start < least && same(start, start)) {
+			start++;
+		}
+		while (end < least - start && same(base - 1 - end, next - 1 - end)) {
+			end++;
+		}
+	}
+	const [old, now] = [base - start - end, next - start - end];
+	const place = (index: number): number => (index < start ? index : index + next - base);
+	const inside = (index: number): boolean => index >= start && index < base - end;
+	if (old * now * cost > MAX_COMPARISONS) {
+		return base === next
+			? { to: Array.from({ length: base }, (_, i) => i), options: (i) => [i], gaps: [] }
+			: undefined;
+	}
+	const found = align(
+		old,
+		now,
+		(from, to) => score(from + start, to + start),
+		(from) => prefer(from + start),
+	);
+	const moved = (to: number | undefined): number | undefined =>
+		to === undefined ? undefined : to + start;
+	return {
+		to: Array.from({ length: base }, (_, index) =>
+			inside(index) ? moved(found.to[index - start]) : place(index),
+		),
+		options: (index) => (inside(index) ? found.options(index - start).map(moved) : [place(index)]),
+		gaps: found.gaps.map((gap) => ({
+			base: gap.base.map((index) => index + start),
+			next: gap.next.map((index) => index + start),
+		})),
+	};
+}
+
+export interface Version {
+	grid: Grid;
+	rows: Alignment;
+	columns: Alignment;
+}
+
+/** What a row says, whichever columns it says it in. */
+function wordsOf(grid: Grid): string[][] {
+	return grid.rows.map((row, index) => {
+		const name = typeof row.name === 'string' ? [`name ${row.name}`] : [];
+		return [...name, ...grid.texts[index]!.filter((text) => text !== '')];
+	});
+}
+
+/**
+ * Finds the rows and columns of `base` in `next`. Between equal answers those win that keep what
+ * `changed` says somebody else edited.
+ */
+function versionOf(
+	base: Grid,
+	next: Grid,
+	changed: { row: (row: number) => boolean; column: (column: number) => boolean },
+): Version | undefined {
+	const [words, newWords] = [wordsOf(base), wordsOf(next)];
+	const counts = words.map((row) => {
+		const count = new Map<string, number>();
+		row.forEach((word) => count.set(word, (count.get(word) ?? 0) + 1));
+		return count;
+	});
+	const rows = alignLists(
+		base.rows.length,
+		next.rows.length,
+		base.columns + 1,
+		(from, to) =>
+			deepEqual(base.texts[from], next.texts[to]) && deepEqual(words[from], newWords[to]),
+		(from, to) => {
+			// More than half of it has to be the same.
+			const left = new Map(counts[from]);
+			let shared = 0;
+			for (const word of newWords[to]!) {
+				const count = left.get(word) ?? 0;
+				shared += count > 0 ? 1 : 0;
+				left.set(word, count - 1);
+			}
+			return 2 * shared - Math.max(words[from]!.length, newWords[to]!.length);
+		},
+		(row) => (changed.row(row) ? 1 : 0),
+	);
+	if (!rows) {
+		return undefined;
+	}
+	pairGaps(rows);
+
+	const lines = rows.to.flatMap((to, from) =>
+		to === undefined
+			? []
+			: [
+					{
+						old: base.texts[from]!,
+						now: next.texts[to]!,
+						weight: from === 0 && !base.heads ? 2 : 1,
+					},
+				],
+	);
+	if (base.heads && next.heads) {
+		lines.push({ old: base.heads, now: next.heads, weight: 2 });
+	}
+	// The rarer a value is in its row, the more it says about its column.
+	const weights = lines.map(({ old, weight }) => {
+		const count = new Map<string, number>();
+		old.forEach((text) => count.set(text, (count.get(text) ?? 0) + 1));
+		return old.map((text) =>
+			text === ''
+				? 0
+				: weight * Math.round((10 * (old.length + 1 - count.get(text)!)) / old.length),
+		);
+	});
+	const closeTo = (from: number, to: number): boolean => close(base.header[from], next.header[to]);
+	const columns = alignLists(
+		base.columns,
+		next.columns,
+		lines.length,
+		(from, to) => lines.every(({ old, now }) => old[from] === now[to]),
+		(from, to) => {
+			let score = 0;
+			lines.forEach(({ old, now }, line) => {
+				if (old[from] && now[to]) {
+					score += old[from] === now[to] ? weights[line]![from]! : -weights[line]![from]!;
+				}
+			});
+			// A column keeps its width beside a new one, which tells equal columns apart.
+			return score * (base.columns + 1) + (closeTo(from, to) ? 1 : 0);
+		},
+		(column) => (changed.column(column) ? 1 : 0),
+	);
+	if (!columns) {
+		return undefined;
+	}
+	pairGaps(columns);
+	return { grid: next, rows, columns };
+}
+
+export const isMoved = (found: Alignment, next: number): boolean =>
+	found.to.length !== next || found.to.some((to, index) => to !== index);
+
+/** The cells of a row or column, for telling whether it is still the same one. */
+type Cells = (index: number) => readonly string[];
+
+/** Whether a text is still there, or only got longer or shorter at one end: "Cost", "Cost total". */
+function lives(old: string, now: string): boolean {
+	if (old === '' || now === '') {
+		return false;
+	}
+	const [short, long] = old.length < now.length ? [old, now] : [now, old];
+	const digits = (text: string): string => text.replace(/\D/gu, '');
+	return (long.startsWith(short) || long.endsWith(short)) && digits(long) === digits(short);
+}
+
+/**
+ * Whether it is sure where each item went that somebody else `changed`. One that said something of
+ * which nothing is left may as well be gone, and what is there now another.
+ */
+function isCertain(
+	found: Alignment,
+	changed: (index: number) => boolean,
+	old: Cells,
+	now: Cells,
+): boolean {
+	const same = (index: number, to: number): boolean => deepEqual(old(index), now(to));
+	const isBlank = (cells: readonly string[]): boolean => cells.every((text) => text === '');
+	const newOnes = found.gaps.flatMap((gap) => gap.next);
+	const inGap = new Map(
+		found.gaps.flatMap((gap) => gap.base.map((index) => [index, gap] as const)),
+	);
+	return found.to.every((to, index) => {
+		if (!changed(index)) {
+			return true;
+		}
+		const cells = old(index);
+		if (to === undefined) {
+			// Taken out, unless it was moved, or is one of several new ones in its place.
+			const isNew = inGap.get(index)?.next.length;
+			return !isNew && (isBlank(cells) || !newOnes.some((place) => same(index, place)));
+		}
+		if (!isBlank(cells) && !now(to).some((text, place) => lives(cells[place]!, text))) {
+			return false;
+		}
+		// Every answer is as good for an item that is still as it was in one of its places.
+		const options = found.options(index);
+		return options.length < 2 || options.some((place) => place !== undefined && same(index, place));
+	});
+}
+
+/** Which rows and columns `next` edited, by their place in the base. */
+function changesIn(base: Grid, next: Version, kind: Kind): { rows: boolean[]; columns: boolean[] } {
+	const fields = [...Object.keys(kind.lists), ...kind.points];
+	const rows = base.rows.map(() => false);
+	const columns = Array.from({ length: base.columns }, () => false);
+	const itemAt = (row: Rec | undefined, key: string, column: number | undefined): unknown => {
+		if (column === undefined) {
+			return undefined;
+		}
+		if (!kind.points.includes(key)) {
+			return listOf(row, key)[column];
+		}
+		const point = listOf(row, key).find((item) => (item as Rec | undefined)?.idx === column);
+		return point && { ...(point as Rec), idx: 0 };
+	};
+	base.rows.forEach((row, index) => {
+		const to = next.rows.to[index];
+		const now = to === undefined ? undefined : next.grid.rows[to];
+		if (!now || deepEqual(row, now)) {
+			return;
+		}
+		rows[index] = true;
+		for (let column = 0; column < base.columns; column++) {
+			const place = next.columns.to[column];
+			columns[column] ||= fields.some(
+				(key) => !deepEqual(itemAt(row, key, column), itemAt(now, key, place)),
+			);
+		}
+	});
+	columns.forEach((_, column) => {
+		const place = next.columns.to[column];
+		columns[column] =
+			place !== undefined &&
+			(columns[column]! || !deepEqual(base.header[column], next.grid.header[place]));
+	});
+	return { rows, columns };
+}
+
+/** The matches of both versions, or undefined when they cannot be put together. */
+export function matchBoth(
+	kind: Kind,
+	base: Grid,
+	local: Grid,
+	room: Grid,
+): [Version, Version] | undefined {
+	const nothing = { row: () => false, column: () => false };
+	const first = [versionOf(base, local, nothing), versionOf(base, room, nothing)];
+	if (!first[0] || !first[1]) {
+		return undefined;
+	}
+	const result = [first[0], first[1]] as [Version, Version];
+	for (const side of [0, 1] as const) {
+		const edits = changesIn(base, result[1 - side]!, kind);
+		const changed = {
+			row: (row: number) => edits.rows[row] === true,
+			column: (column: number) => edits.columns[column] === true,
+		};
+		const { grid } = result[side];
+		const found = versionOf(base, grid, changed);
+		if (!found) {
+			return undefined;
+		}
+		result[side] = found;
+		const inBase = found.rows.to.flatMap((to, from) => (to === undefined ? [] : [{ from, to }]));
+		const columnOf =
+			({ texts, heads }: Grid, key: 'from' | 'to'): Cells =>
+			(column) => [
+				...inBase.map((row) => texts[row[key]]![column] ?? ''),
+				...(heads ? [heads[column] ?? ''] : []),
+			];
+		const rowOf =
+			({ rows, texts }: Grid, places: readonly (number | undefined)[]): Cells =>
+			(row) => [
+				typeof rows[row]!.name === 'string' ? rows[row]!.name : '',
+				...places.map((place) => (place === undefined ? '' : (texts[row]![place] ?? ''))),
+			];
+		const all = Array.from({ length: base.columns }, (_, column) => column);
+		if (
+			!isCertain(found.rows, changed.row, rowOf(base, all), rowOf(grid, found.columns.to)) ||
+			!isCertain(found.columns, changed.column, columnOf(base, 'from'), columnOf(grid, 'to'))
+		) {
+			return undefined;
+		}
+	}
+	const [mine, theirs] = result.map((side) => ({
+		rows: isMoved(side.rows, side.grid.rows.length),
+		columns: isMoved(side.columns, side.grid.columns),
+	})) as [{ rows: boolean; columns: boolean }, { rows: boolean; columns: boolean }];
+	const crossed =
+		(mine.columns && (theirs.columns || theirs.rows)) || (theirs.columns && mine.rows);
+	return crossed ? undefined : result;
+}

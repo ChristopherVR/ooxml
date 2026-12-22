@@ -1,68 +1,98 @@
 /**
  * collaboration-rebase-sequence.ts: merge two versions of a list whose items have no id, such as
- * table rows or chart series (see collaboration-rebase.ts). Rows and columns that change together are
- * in collaboration-rebase-grid.ts.
+ * the runs of a cell (see collaboration-rebase.ts). Tables and charts are in
+ * collaboration-rebase-grid.ts.
  */
 import { deepEqual } from '../../../opc/model-equality';
+import type { Alignment } from './collaboration-align';
+import { align, pairGaps } from './collaboration-align';
 
-/** A version as its base with one run of items put in (or taken out), the others edited in place. */
-interface Edit {
-	/** Where the run starts in the base. */
-	at: number;
-	added: readonly unknown[];
-	removed: number;
-	/** What became of the base's item, for those that stayed. */
-	itemAt: (index: number) => unknown;
+/** Pairs of items a comparison may look at: a collaborator decides how long a list is. */
+const MAX_PAIRS = 40_000;
+
+/** One item of the result: where it is in each version. */
+export interface Place {
+	base?: number;
+	local?: number;
+	room?: number;
 }
+type Side = readonly [Pick<Alignment, 'to'>, number];
 
-/** Finds the place of the run that leaves the most other items unchanged; the last one if several. */
-function editOf(base: readonly unknown[], next: readonly unknown[]): Edit {
-	const shorter = Math.min(base.length, next.length);
-	const shift = next.length - base.length;
-	// How many items stay the same behind a run at `shorter`, then at each place before it.
-	let same = 0;
-	const behind: number[] = Array.from({ length: shorter + 1 });
-	behind[shorter] = 0;
-	for (let i = shorter - 1; i >= 0; i--) {
-		const [old, item] = shift > 0 ? [base[i], next[i + shift]] : [base[i - shift], next[i]];
-		same += deepEqual(old, item) ? 1 : 0;
-		behind[i] = same;
-	}
-	let [at, most, before] = [0, -1, 0];
-	for (let i = 0; i <= shorter; i++) {
-		if (before + behind[i]! >= most) {
-			[at, most] = [i, before + behind[i]!];
+/** The order of the result: what either put in stays, what either took out goes. */
+export function placesOf(count: number, local: Side, room: Side): Place[] {
+	const addedBefore = ([match, next]: Side): number[][] => {
+		const added: number[][] = Array.from({ length: count + 1 }, () => []);
+		let place = 0;
+		for (let index = 0; index <= count; index++) {
+			const end = index < count ? match.to[index] : next;
+			for (; end !== undefined && place < end; place++) {
+				added[index]!.push(place);
+			}
+			place = end === undefined ? place : end + 1;
 		}
-		before += i < shorter && deepEqual(base[i], next[i]) ? 1 : 0;
-	}
-	return {
-		at,
-		added: shift > 0 ? next.slice(at, at + shift) : [],
-		removed: Math.max(-shift, 0),
-		itemAt: (index) => next[index < at ? index : index + shift],
+		return added;
 	};
+	const [mine, theirs] = [addedBefore(local), addedBefore(room)];
+	const result: Place[] = [];
+	for (let index = 0; index <= count; index++) {
+		theirs[index]!.forEach((place) => result.push({ room: place }));
+		mine[index]!.forEach((place) => result.push({ local: place }));
+		const [own, other] = [local[0].to[index], room[0].to[index]];
+		if (own !== undefined && other !== undefined) {
+			result.push({ base: index, local: own, room: other });
+		}
+	}
+	return result;
 }
 
-/** `room` with what `local` changed since `base`: rows put in or taken out, and items edited. */
+function matchItems(base: readonly unknown[], next: readonly unknown[]): (number | undefined)[] {
+	const least = Math.min(base.length, next.length);
+	let start = 0;
+	while (start < least && deepEqual(base[start], next[start])) {
+		start++;
+	}
+	let end = 0;
+	while (end < least - start && deepEqual(base.at(-1 - end), next.at(-1 - end))) {
+		end++;
+	}
+	const [old, now] = [base.length - start - end, next.length - start - end];
+	const place = (index: number): number | undefined =>
+		index < start
+			? index
+			: index >= base.length - end
+				? index + next.length - base.length
+				: undefined;
+	const to = base.map((_item, index) => place(index));
+	if (old * now <= MAX_PAIRS) {
+		const found = align(old, now, (from, at) =>
+			deepEqual(base[start + from], next[start + at]) ? 1 : -1,
+		);
+		pairGaps(found, true);
+		found.to.forEach((at, from) => (to[start + from] = at === undefined ? at : start + at));
+	} else {
+		for (let index = 0; index < Math.min(old, now); index++) {
+			to[start + index] = start + index;
+		}
+	}
+	return to;
+}
+
+/** `room` with what `local` changed since `base`: items put in or taken out, and items edited. */
 export function rebaseSequence(
 	base: readonly unknown[],
 	local: readonly unknown[],
 	room: readonly unknown[],
 	merge: (base: unknown, local: unknown, room: unknown) => unknown,
 ): unknown[] {
-	const [theirs, mine] = [editOf(base, room), editOf(base, local)];
-	const gone = ({ at, removed }: Edit, index: number): boolean =>
-		index >= at && index < at + removed;
-	const result: unknown[] = [];
-	for (let index = 0; index <= base.length; index++) {
-		for (const { at, added } of [theirs, mine]) {
-			if (at === index) {
-				added.forEach((item) => result.push(item));
-			}
-		}
-		if (index < base.length && !gone(theirs, index) && !gone(mine, index)) {
-			result.push(merge(base[index], mine.itemAt(index), theirs.itemAt(index)));
-		}
-	}
-	return result;
+	return placesOf(
+		base.length,
+		[{ to: matchItems(base, local) }, local.length],
+		[{ to: matchItems(base, room) }, room.length],
+	).map((place) =>
+		place.base === undefined
+			? place.local === undefined
+				? room[place.room!]
+				: local[place.local]
+			: merge(base[place.base], local[place.local!], room[place.room!]),
+	);
 }
