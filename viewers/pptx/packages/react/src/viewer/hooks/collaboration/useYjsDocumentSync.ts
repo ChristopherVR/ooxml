@@ -7,6 +7,7 @@ import type {
 } from 'ooxml-ui/pptx';
 import {
 	configureCollaborationMedia,
+	continueRoomValues,
 	createRoomBaseline,
 	createRoomJoinTracker,
 	reconcileSlidesInYDoc,
@@ -76,6 +77,7 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 	// Once per room, before any effect below reads or writes its slides.
 	useEffect(() => {
 		if (doc) {
+			continueRoomValues(doc, latestMedia.current.slides);
 			configureCollaborationMedia(doc, {
 				localMediaUrl: (path) => latestMedia.current.mediaDataUrls?.get(path),
 			});

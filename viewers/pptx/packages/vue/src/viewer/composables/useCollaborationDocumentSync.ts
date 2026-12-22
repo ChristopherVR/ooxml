@@ -9,6 +9,7 @@ import type {
 import type { SyncGate } from 'ooxml-ui/pptx';
 import {
 	configureCollaborationMedia,
+	continueRoomValues,
 	createCollaborationLivePatcher,
 	createRoomBaseline,
 	createRoomJoinTracker,
@@ -115,6 +116,7 @@ export function useCollaborationDocumentSync(
 		doc = nextDoc;
 		factories = nextFactories;
 		// Before the room's slides are read or written.
+		continueRoomValues(nextDoc, options.getHeldDeck?.()?.slides ?? options.slides.value);
 		configureCollaborationMedia(nextDoc, {
 			localMediaUrl: (path) => options.getMediaDataUrls?.().get(path),
 		});

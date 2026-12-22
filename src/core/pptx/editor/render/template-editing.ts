@@ -1,3 +1,4 @@
+import { isSharedSlide } from '../../core/utils/shared-model';
 import { markSlideOrigin } from '../../index';
 import type { PptxElement, PptxSlide } from '../../index';
 
@@ -79,15 +80,23 @@ export function partitionTemplateElements(slides: PptxSlide[]): TemplateElementP
 	return { slides: nextSlides, templateElementsBySlideId };
 }
 
-/** Merge editable layout/master elements behind slide-owned elements for save/export. */
+/**
+ * Merge editable layout/master elements behind slide-owned elements for save/export. In a shared
+ * session an inherited element among the slide's own came from the room, and is left out: only the
+ * page's own store changes a layout or master.
+ */
 export function buildSaveSlides(
 	slides: readonly PptxSlide[],
 	templateElementsBySlideId: Readonly<Record<string, readonly PptxElement[]>>,
 ): PptxSlide[] {
 	return slides.map((slide) => {
 		const template = templateElementsBySlideId[slide.id];
-		return template?.length
-			? markSlideOrigin({ ...slide, elements: [...template, ...slide.elements] }, slide)
+		const own =
+			slide.elements.some(isTemplateElement) && isSharedSlide(slide)
+				? slide.elements.filter((element) => !isTemplateElement(element))
+				: slide.elements;
+		return template?.length || own !== slide.elements
+			? markSlideOrigin({ ...slide, elements: [...(template ?? []), ...own] }, slide)
 			: slide;
 	});
 }

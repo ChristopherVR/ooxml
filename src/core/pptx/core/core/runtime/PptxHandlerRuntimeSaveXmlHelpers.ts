@@ -290,7 +290,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const siblings = this.ensureArray(spTree[key]) as XmlObject[];
 		if (siblings.includes(shape)) return shape;
 		let at = siblings.indexOf(el.rawXml as XmlObject);
-		if (at < 0) at = siblings.findIndex((node) => this.isSameShapeIdentity(key, node, shape));
+		if (at < 0) {
+			const same = siblings.filter((node) => this.isSameShapeIdentity(key, node, shape));
+			// Which of several shapes with one id and name is meant is not known: leave them all.
+			if (same.length > 1) return same[0]!;
+			at = same.length ? siblings.indexOf(same[0]!) : -1;
+		}
 		const replaced = siblings[at];
 		if (replaced) {
 			const block = this.alternateContentBlockByRawXml.get(replaced);

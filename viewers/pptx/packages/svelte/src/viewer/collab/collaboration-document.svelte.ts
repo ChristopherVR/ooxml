@@ -10,6 +10,7 @@ import type {
 } from 'ooxml-ui/pptx';
 import {
 	configureCollaborationMedia,
+	continueRoomValues,
 	createCollaborationLivePatcher,
 	createRoomBaseline,
 	createRoomJoinTracker,
@@ -78,6 +79,7 @@ export class CollaborationDocument {
 		this.#doc = doc;
 		this.#factories = factories;
 		// Before the room's slides are read or written.
+		continueRoomValues(doc, this.#deps.getSlides());
 		configureCollaborationMedia(doc, {
 			localMediaUrl: (path) => this.#deps.getMediaDataUrls?.().get(path),
 		});

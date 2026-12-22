@@ -4,36 +4,77 @@
  * A save keeps what the person at this page made, and leaves out what came from the others
  * (`core/core/runtime/shared-content-guard`). The room itself does not say who wrote a value, so
  * this page notes each one the first time it meets it: read from the room it is someone else's,
- * about to be written while the room does not have it, it is this page's own. A room opened
- * again after a reload counts as someone else's; the save then says what it left out.
+ * about to be written while the room does not have it, it is this page's own. The record goes with
+ * the open deck from room to room. A room opened again after a reload, or in a second tab, counts
+ * as someone else's; the save then says what it left out.
  */
 import type { PptxSlide } from 'ooxml-core/pptx';
 
 import { sharedWeakMap } from '../../../opc/shared-state';
 import { actingFacts } from '../../core/core/runtime/acting-content';
-import { shareModel, type ValueOrigins } from '../../core/utils/shared-model';
+import { originsOf, shareModel, type ValueOrigins } from '../../core/utils/shared-model';
 import { decodeDelta, type DeltaOp } from './collaboration-text-codec';
 
-export class RoomValues implements ValueOrigins {
-	private readonly local = new Set<string>();
-	private readonly foreign = new Set<string>();
+interface Facts {
+	readonly local: Set<string>;
+	readonly foreign: Set<string>;
 	/** Slides looked at already. An edit puts a new object in the place of a slide. */
-	private readonly noted = new WeakSet<object>();
+	readonly noted: WeakSet<object>;
+	/** The rooms the deck is or was in. A room that was left does not have to be kept for this. */
+	readonly rooms: Set<WeakRef<object>>;
+}
 
-	/** @param readRoom - Pass every slide the room has now to {@link received}. */
-	constructor(private readonly readRoom: () => void) {}
+const noFacts = (): Facts => ({
+	local: new Set(),
+	foreign: new Set(),
+	noted: new WeakSet(),
+	rooms: new Set(),
+});
+
+/**
+ * The record of one open deck on this page, for every room the deck is shared in while it is open.
+ * The slides carry it (`shareModel`), so a deck that leaves a room takes it to the next one.
+ */
+export class RoomValues implements ValueOrigins {
+	private facts = noFacts();
+
+	/** @param readRoom - Pass every slide a room has now to {@link received}. */
+	constructor(private readonly readRoom: (ydoc: object, values: RoomValues) => void) {}
+
+	enter(ydoc: object): void {
+		if (![...this.facts.rooms].some((room) => room.deref() === ydoc)) {
+			this.facts.rooms.add(new WeakRef(ydoc));
+		}
+	}
+
+	/** Go on with the record of the deck that is shown in this room; what that one knows counts. */
+	continueWith(deck: RoomValues): void {
+		const [mine, known] = [this.facts, deck.facts];
+		if (mine === known) return;
+		for (const fact of mine.local) if (!known.foreign.has(fact)) known.local.add(fact);
+		for (const fact of mine.foreign) if (!known.local.has(fact)) known.foreign.add(fact);
+		for (const room of mine.rooms) known.rooms.add(room);
+		this.facts = known;
+	}
+
+	/** Another file was opened in the room. */
+	startOver(ydoc: object): void {
+		this.facts = noFacts();
+		this.enter(ydoc);
+	}
 
 	received(slide: PptxSlide): void {
-		for (const fact of actingFacts(slide)) if (!this.local.has(fact)) this.foreign.add(fact);
-		this.noted.add(shareModel(slide, this));
+		const { local, foreign, noted } = this.facts;
+		for (const fact of actingFacts(slide)) if (!local.has(fact)) foreign.add(fact);
+		noted.add(shareModel(slide, this));
 	}
 
 	/** Call before the room gets `slides`. */
 	publishing(slides: readonly PptxSlide[]): void {
 		for (const slide of slides) {
-			if (this.noted.has(slide)) continue;
+			if (this.facts.noted.has(slide)) continue;
 			actingFacts(slide).forEach((fact) => this.isLocal(fact));
-			this.noted.add(shareModel(slide, this));
+			this.facts.noted.add(shareModel(slide, this));
 		}
 	}
 
@@ -49,27 +90,40 @@ export class RoomValues implements ValueOrigins {
 	}
 
 	isLocal(fact: string): boolean {
-		if (this.local.has(fact)) return true;
-		if (this.foreign.has(fact)) return false;
+		const { local, foreign, rooms } = this.facts;
+		if (local.has(fact)) return true;
+		if (foreign.has(fact)) return false;
 		try {
-			this.readRoom();
+			for (const room of rooms) {
+				const ydoc = room.deref();
+				if (ydoc) this.readRoom(ydoc, this);
+			}
 		} catch {
 			return false;
 		}
-		if (this.foreign.has(fact)) return false;
-		this.local.add(fact);
+		if (foreign.has(fact)) return false;
+		local.add(fact);
 		return true;
 	}
 }
 
-const rooms = sharedWeakMap<object, RoomValues>('pptx.roomValues.v1');
+const records = sharedWeakMap<object, RoomValues>('pptx.roomValues.v2');
 
-/** The one record of `ydoc`; `readRoom` is used by the first call only. */
-export function roomValues(ydoc: object, readRoom: (values: RoomValues) => void): RoomValues {
-	let values = rooms.get(ydoc);
+/** The record that is used in the room of `ydoc`. */
+export function roomValues(
+	ydoc: object,
+	readRoom: (ydoc: object, values: RoomValues) => void,
+): RoomValues {
+	let values = records.get(ydoc);
 	if (!values) {
-		const created: RoomValues = new RoomValues(() => readRoom(created));
-		rooms.set(ydoc, (values = created));
+		records.set(ydoc, (values = new RoomValues(readRoom)));
+		values.enter(ydoc);
 	}
 	return values;
+}
+
+/** The record the shown deck brings from a room it was in before, if it was in one. */
+export function valuesOfDeck(slides: readonly PptxSlide[]): RoomValues | undefined {
+	const origins = originsOf(slides);
+	return origins && 'continueWith' in origins ? (origins as RoomValues) : undefined;
 }

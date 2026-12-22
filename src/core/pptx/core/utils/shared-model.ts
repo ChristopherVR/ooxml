@@ -41,6 +41,19 @@ export function originsOf(slides: readonly PptxSlide[]): ValueOrigins | undefine
 	return undefined;
 }
 
+const received = sharedWeakMap<object, true>('pptx.receivedElement.v1');
+
+/** Note that `element` was read from a room, as opposed to written to one from here. */
+export function markReceived(element: PptxElement): PptxElement {
+	received.set(element, true);
+	if (element.rawXml && typeof element.rawXml === 'object') received.set(element.rawXml, true);
+	return element;
+}
+
+/** Whether `element` was read from a room, also when it was edited here since. */
+export const isReceived = (element: PptxElement): boolean =>
+	received.has(element) || !!(element.rawXml && received.has(element.rawXml));
+
 function sharedElement(element: PptxElement): boolean {
 	return (
 		shared.has(element) ||

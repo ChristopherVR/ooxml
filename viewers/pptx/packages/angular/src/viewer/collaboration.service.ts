@@ -29,6 +29,7 @@ import {
 	bindCollaborationHistory,
 	buildCollaborationState,
 	configureCollaborationMedia,
+	continueRoomValues,
 	collaborationFailureMessageKey,
 	collaborationHistoryReady,
 	collaborationRefusalToast,
@@ -213,7 +214,9 @@ export class CollaborationService {
 	private attach(live: CollabYSession, config: CollaborationConfig): void {
 		const options = this.lastOptions;
 		// Before the room's slides are read or written.
-		configureCollaborationMedia(config.externalSession?.doc ?? live.doc, {
+		const room = config.externalSession?.doc ?? live.doc;
+		continueRoomValues(room, options.getSlides?.() ?? []);
+		configureCollaborationMedia(room, {
 			localMediaUrl: (path) => options.getMediaDataUrls?.().get(path),
 		});
 		const deps = {

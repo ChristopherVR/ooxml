@@ -8,7 +8,12 @@ import type { PptxElement, PptxSlide } from '../../core/types';
 import { cloneSlide } from '../../core/utils/clone-utils';
 import { shareModel } from '../../core/utils/shared-model';
 import { reconcileSlidesInYDoc } from '../../editor/render/collaboration-reconcile';
-import { noteLocalText, readSlidesFromYDoc } from '../../editor/render/collaboration-sync';
+import {
+	continueRoomValues,
+	noteLocalText,
+	readSlidesFromYDoc,
+} from '../../editor/render/collaboration-sync';
+import { buildSaveSlides } from '../../editor/render/template-editing';
 import { asDoc, factories } from '../helpers/package-collaboration';
 
 const box = { x: 10, y: 10, width: 100, height: 50 };
@@ -351,5 +356,133 @@ describe('what the person at this page adds in a session', () => {
 		const file = await saved(handler, readSlidesFromYDoc(asDoc(doc)));
 		expect(file.rels).toContain('file:///C:/typed.docx');
 		expect(file.codes).not.toContain(CODE);
+	});
+
+	/** The room after someone else put `element` on the first slide of it. */
+	const addedByOther = (doc: Y.Doc, element: PptxElement): PptxSlide[] => {
+		const theirs = new Y.Doc();
+		Y.applyUpdate(theirs, Y.encodeStateAsUpdate(doc));
+		publish(theirs, [withShape(readSlidesFromYDoc(asDoc(theirs))[0]!, element)]);
+		Y.applyUpdate(doc, Y.encodeStateAsUpdate(theirs));
+		return readSlidesFromYDoc(asDoc(doc));
+	};
+
+	it.each(['attached', 'only published'])(
+		"does not count a co-author's when the deck is shared again in a new room (%s)",
+		async (how) => {
+			const { handler, slides } = await open();
+			const first = new Y.Doc();
+			publish(first, slides);
+			const shown = addedByOther(first, shape(macro));
+			const second = new Y.Doc();
+			if (how === 'attached') continueRoomValues(asDoc(second), shown);
+			else readSlidesFromYDoc(asDoc(second));
+			publish(second, shown);
+			const file = await saved(handler, readSlidesFromYDoc(asDoc(second)));
+			expect(file.slide).not.toContain('ppaction://macro');
+			expect(file.codes).toContain(CODE);
+		},
+	);
+
+	it('stays theirs when they leave and rejoin without a reload', async () => {
+		const { handler, slides } = await open();
+		const first = new Y.Doc();
+		publish(first, [withShape(slides[0]!, shape({ actionClick: PROGRAM }))]);
+		const shown = readSlidesFromYDoc(asDoc(first));
+		const again = new Y.Doc();
+		continueRoomValues(asDoc(again), shown);
+		Y.applyUpdate(again, Y.encodeStateAsUpdate(first));
+		const file = await saved(handler, readSlidesFromYDoc(asDoc(again)));
+		expect(file.slide).toContain('ppaction://program');
+		expect(file.codes).not.toContain(CODE);
+	});
+
+	it('is forgotten when another file is opened in the room', async () => {
+		const mine = await open();
+		const doc = new Y.Doc();
+		publish(doc, [withShape(mine.slides[0]!, shape({ actionClick: PROGRAM }))]);
+		const other = await open();
+		publish(doc, other.slides);
+		const shown = addedByOther(doc, shape({ actionClick: PROGRAM }));
+		const file = await saved(other.handler, shown);
+		expect(file.slide).not.toContain('ppaction://program');
+		expect(file.codes).toContain(CODE);
+	});
+});
+
+describe('layout shapes in a shared session', () => {
+	const LOGO =
+		'<p:sp><p:nvSpPr><p:cNvPr id="900" name="Logo"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>' +
+		'<a:xfrm><a:off x="0" y="0"/><a:ext cx="952500" cy="952500"/></a:xfrm>' +
+		'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/>' +
+		'<a:p><a:r><a:t>Ours</a:t></a:r></a:p></p:txBody></p:sp>';
+
+	async function withLogo(copies = 1) {
+		const { handler, data, createSlide } = await PresentationBuilder.create();
+		data.slides.push(createSlide('Blank').build());
+		const zip = await JSZip.loadAsync(await handler.save(data.slides));
+		for (const path of Object.keys(zip.files)) {
+			if (!/^ppt\/slideLayouts\/[^/]+\.xml$/u.test(path)) continue;
+			const xml = await zip.file(path)!.async('string');
+			zip.file(path, xml.replace('</p:spTree>', `${LOGO.repeat(copies)}</p:spTree>`));
+		}
+		const opened = new PptxHandler();
+		const { slides } = await opened.load(await zip.generateAsync({ type: 'arraybuffer' }));
+		const slide = slides[0]!;
+		const inherited = slide.elements.filter(({ id }) => /^(?:layout|master)-/u.test(id));
+		const layout = async (elements: PptxElement[]) => {
+			const model = { ...slide, elements, isDirty: true };
+			const saved = await JSZip.loadAsync(await opened.save([shareModel(model)]));
+			return saved.file(slide.layoutPath!)!.async('string');
+		};
+		return { inherited, logo: inherited.find(({ name }) => name === 'Logo')!, layout };
+	}
+	const renamed = (element: PptxElement, id = element.id): PptxElement =>
+		({
+			...structuredClone(element),
+			id,
+			text: 'Theirs',
+			textSegments: [{ text: 'Theirs', style: {} }],
+		}) as unknown as PptxElement;
+	/** `element` as this page reads it from a room someone else wrote it to. */
+	const fromRoom = (element: PptxElement): PptxElement => {
+		const doc = new Y.Doc();
+		const slide = { id: 's', rId: 'rId1', slideNumber: 1, elements: [element] };
+		reconcileSlidesInYDoc([slide as unknown as PptxSlide], asDoc(doc), factories);
+		return readSlidesFromYDoc(asDoc(doc))[0]!.elements[0]!;
+	};
+
+	it('are not replaced or added to by what comes from the room, also edited here', async () => {
+		const { inherited, logo, layout } = await withLogo();
+		const theirs = fromRoom(renamed(logo));
+		const added = fromRoom(renamed(logo, 'layout-new'));
+		const xml = await layout([...inherited, theirs, { ...theirs, x: 9 }, added]);
+		expect(xml).toContain('Ours');
+		expect(xml).not.toContain('Theirs');
+	});
+
+	it('are taken from the store of this page when a shared slide is put together', async () => {
+		const { inherited, logo } = await withLogo();
+		const theirs = { ...fromRoom(renamed(logo)), rawXml: undefined };
+		const slide = shareModel({ id: 's', elements: [theirs] } as unknown as PptxSlide);
+		expect(buildSaveSlides([slide], { s: inherited })[0]!.elements).toEqual(inherited);
+		expect(buildSaveSlides([slide], {})[0]!.elements).toEqual([]);
+	});
+
+	it('are changed and pasted by the person at this page, also from a shape of the room', async () => {
+		const { inherited, logo, layout } = await withLogo();
+		const pasted = structuredClone(fromRoom(renamed(logo, 'copied')));
+		pasted.id = 'layout-pasted';
+		delete pasted.shapeId;
+		const xml = await layout([...inherited, pasted]);
+		expect(xml).toContain('Ours');
+		expect(xml).toContain('Theirs');
+	});
+
+	it('are left alone when it is not known which of two is meant', async () => {
+		const { inherited, logo, layout } = await withLogo(2);
+		const others = inherited.filter((element) => element !== logo);
+		const xml = await layout([...others, renamed(logo)]);
+		expect(xml.match(/Ours/gu)).toHaveLength(2);
 	});
 });

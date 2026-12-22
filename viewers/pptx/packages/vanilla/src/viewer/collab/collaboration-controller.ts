@@ -11,6 +11,7 @@ import {
 	bindCollaborationHistory,
 	collaborationHistoryReady,
 	configureCollaborationMedia,
+	continueRoomValues,
 	collaborationRefusalToast,
 	createCollaborationLivePatcher,
 	createCollaborationSessionController,
@@ -181,7 +182,9 @@ export function createCollaborationController(
 		currentYDoc = created.doc;
 		yFactories = created.factories;
 		// Before the room's slides are read or written.
-		configureCollaborationMedia(config.externalSession?.doc ?? created.doc, {
+		const room = config.externalSession?.doc ?? created.doc;
+		continueRoomValues(room, store.get().heldDeck?.slides ?? store.get().slides);
+		configureCollaborationMedia(room, {
 			localMediaUrl: (path) => store.get().mediaDataUrls.get(path),
 		});
 		presence = createPresenceController(

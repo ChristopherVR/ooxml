@@ -226,7 +226,13 @@ Edits to the Slide, Notes and Handout Masters are not shared at all; they stay w
 
 A deck from a room can hold more than text and pictures: a click that runs a program or a macro, a link to a file, an OLE command, media or an OLE object linked from another machine, a timing command. The model keeps all of it, so nobody else loses it, but **a save writes it only when the opened file itself has it, or the person at this page made it** (`shared-content-guard.ts`). Web, mail and telephone links, slide jumps, custom shows and the commands of the show and its media are always saved. What is left out is named in a warning after the save. An equation is saved without what is not part of one (`src/core/math/plain-equation.ts`), and markup keys that are not names are never written (`shared-markup-names.ts`).
 
-A room does not say who wrote a value, so each page keeps its own record (`collaboration-room-values.ts`): a value it reads from the room is someone else's, and one it is about to write that the room does not have yet is its own. The record ends with the page. A person who reloads it before saving gets what they added back from the room, where it counts as someone else's, and the same goes for a value that a co-author had added first; the save leaves it out and says that it is not known who added it.
+A room does not say who wrote a value, so each page keeps its own record (`collaboration-room-values.ts`): a value it reads from the room is someone else's, and one it is about to write that the room does not have yet is its own. There is one record per page and open deck. The deck takes it along when it leaves a room and is shared again or rejoins (`continueRoomValues`, called by every binding as it attaches), and it ends when another file is opened or the page is closed. So these count as someone else's, and the save leaves them out and says that it is not known who added them:
+
+- what a person added before they reloaded the page without saving;
+- what the same person adds in a second tab or on another device;
+- a value that a co-author had added first, also when this person adds the same one later.
+
+Layouts and masters are not shared, so a layout or master shape that comes from the room is not written into the file. A person who pastes a shape into a layout during a session has it in their own file only; a co-author's file keeps its layout as it was.
 
 Not looked at: the bytes of an embedded OLE object, which can be a program, and relationship ids in the markup a co-author sends.
 

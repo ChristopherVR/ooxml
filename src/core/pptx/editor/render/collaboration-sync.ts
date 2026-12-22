@@ -62,7 +62,7 @@ import {
 	sanitizeRemoteSlide,
 	sharedSlideRecord,
 } from './collaboration-remote-values';
-import { type RoomValues, roomValues } from './collaboration-room-values';
+import { type RoomValues, roomValues, valuesOfDeck } from './collaboration-room-values';
 import type { DeltaOp, YTextLike } from './collaboration-text-codec';
 import { encodeTextBody, decodeTextBody, isYTextLike } from './collaboration-text-codec';
 import type { YTextEditableLike } from './collaboration-text-merge';
@@ -71,7 +71,7 @@ import type { TextSessionPositions } from './collaboration-text-session';
 import { inlineListBodyText } from './inline-list-body';
 import { segmentsToPlainText } from './notes-segments';
 import { safeIdToken } from '../../../opc/part-name';
-import { shareModel } from '../../core/utils/shared-model';
+import { markReceived, shareModel } from '../../core/utils/shared-model';
 
 export * from './collaboration-assets';
 export { YDOC_EDIT_STEPS_KEY, YDOC_EDITS_KEY } from './collaboration-edits';
@@ -501,7 +501,7 @@ export function readElementFromYMap(
 	if (Array.isArray(element.textSegments) && element.textSegments.length > 0) {
 		element.text = inlineListBodyText(element.textSegments as TextSegment[]);
 	}
-	return shareModel(element as unknown as PptxElement);
+	return markReceived(shareModel(element as unknown as PptxElement));
 }
 
 // ---------------------------------------------------------------------------
@@ -696,7 +696,7 @@ export function writeSlidesToYDoc(
 	factories: YjsFactories,
 	origin?: unknown,
 ): void {
-	valuesOfRoom(ydoc).publishing(slides);
+	notePublishing(ydoc, slides);
 	const assets = getAssetsMap(ydoc);
 	const media = collaborationMedia(ydoc);
 	const shared = collectSharedMedia(
@@ -742,8 +742,33 @@ function readRoom(ydoc: YDocLike, values: RoomValues): PptxSlide[] {
 }
 
 /** Who put what into the room; a writer tells it first what it is about to write. */
-export const valuesOfRoom = (ydoc: YDocLike): RoomValues =>
-	roomValues(ydoc, (values) => void readRoom(ydoc, values));
+const valuesOfRoom = (ydoc: YDocLike): RoomValues =>
+	roomValues(ydoc, (room, values) => void readRoom(room as YDocLike, values));
+
+/**
+ * The deck shown while this page enters a room. Call it before the room is read or written: what
+ * the person made in a room this deck was in before stays theirs, and what others made does not
+ * become theirs.
+ */
+export function continueRoomValues(ydoc: YDocLike, shown: readonly PptxSlide[]): void {
+	const deck = valuesOfDeck(shown);
+	if (deck) {
+		valuesOfRoom(ydoc).continueWith(deck);
+	}
+}
+
+/** Note whose values `slides` have, just before they are written to the room. */
+export function notePublishing(ydoc: YDocLike, slides: readonly PptxSlide[]): void {
+	const values = valuesOfRoom(ydoc);
+	const deck = valuesOfDeck(slides);
+	if (deck) {
+		values.continueWith(deck);
+	} else if (slides.some(({ rawXml }) => typeof rawXml === 'object')) {
+		// Slides read from a file, none of which was in a room: another file was opened.
+		values.startOver(ydoc);
+	}
+	values.publishing(slides);
+}
 
 /** Tell the room's record of values that `delta` is about to be typed into it at this page. */
 export const noteLocalText = (ydoc: YDocLike, delta: readonly DeltaOp[]): void =>

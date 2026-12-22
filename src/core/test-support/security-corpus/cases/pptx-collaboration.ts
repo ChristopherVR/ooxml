@@ -3,7 +3,9 @@ import * as Y from 'yjs';
 
 import { PresentationBuilder } from '../../../pptx/core/builders/sdk/PresentationBuilder';
 import { guardSharedContent } from '../../../pptx/core/core/runtime/shared-content-guard';
+import { SharedPresentationSave } from '../../../pptx/core/core/runtime/shared-presentation-save';
 import type { PptxSlide } from '../../../pptx/core/types';
+import { originsOf } from '../../../pptx/core/utils/shared-model';
 import { reconcileSlidesInYDoc } from '../../../pptx/editor/render/collaboration-reconcile';
 import {
 	configureCollaborationMedia,
@@ -381,5 +383,32 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { saved: false, elements: ['g', 's1', 's2'], unchanged: true },
+	},
+	{
+		name: 'a layout shape from a room is not written, and a macro stays foreign in a new room',
+		limits: { ms: 2_000, heapMb: 160 },
+		run() {
+			const action = 'ppaction://macro?name=Run';
+			const elements = [
+				{ ...box, id: 'layout-layout1-1', type: 'shape', name: 'Logo' },
+				{ ...box, id: 's1', type: 'shape', actionClick: { action } },
+			];
+			const theirs = new Y.Doc();
+			const slide = { id: 's', rId: 'rId2', slideNumber: 1, elements } as unknown as PptxSlide;
+			writeSlidesToYDoc([slide], theirs as unknown as YDocLike, factories);
+			const first = new Y.Doc();
+			Y.applyUpdate(first, Y.encodeStateAsUpdate(theirs));
+			const shown = readSlidesFromYDoc(first as unknown as YDocLike);
+			const second = new Y.Doc() as unknown as YDocLike;
+			reconcileSlidesInYDoc(shown, second, factories);
+			const again = readSlidesFromYDoc(second);
+			return {
+				saved: SharedPresentationSave.capture(new JSZip(), again)?.slides[0]?.elements.map(
+					({ id }) => id,
+				),
+				mine: originsOf(again)?.isLocal(`action ${action}`),
+			};
+		},
+		expected: { saved: ['s1'], mine: false },
 	},
 ];

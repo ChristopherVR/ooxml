@@ -4,6 +4,7 @@ import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 import { isTemplateElementId } from '../../utils/group-ops';
 import {
 	containsSharedModel,
+	isReceived,
 	isSharedSlide,
 	originsOf,
 	shareModel,
@@ -54,6 +55,9 @@ const localSlides = new WeakMap<object, Map<string, LocalSlide>>();
 // Retain only references to the base relationship entries. Read one only if it is needed.
 const baseRelationships = new WeakMap<JSZip, Map<string, JSZip.JSZipObject>>();
 
+const fromRoomTemplate = (element: PptxElement): boolean =>
+	isTemplateElementId(element.id) && isReceived(element);
+
 function copySlide(slide: PptxSlide): PptxSlide {
 	// Inherited shapes are views onto a master/layout node. TemplateElementBaselineTracker
 	// distinguishes stale copies by identity and must still see the original objects.
@@ -61,6 +65,9 @@ function copySlide(slide: PptxSlide): PptxSlide {
 	for (const [i, element] of slide.elements.entries()) {
 		if (isTemplateElementId(element.id)) copy.elements[i] = element;
 	}
+	// Layouts and masters are not shared: only this page's own copies are written into them. One
+	// from the room would replace the shape for every slide.
+	copy.elements = copy.elements.filter((element) => !fromRoomTemplate(element));
 	// The slide writer only resolves a background by package path for room slides.
 	return isSharedSlide(slide) ? shareModel(copy) : copy;
 }

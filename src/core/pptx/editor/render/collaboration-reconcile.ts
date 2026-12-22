@@ -34,11 +34,11 @@ import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from './collaborati
 import {
 	COMPLEX_ELEMENT_FIELDS,
 	COMPLEX_SLIDE_FIELDS,
+	notePublishing,
 	SCALAR_ELEMENT_KEYS,
 	SCALAR_SLIDE_KEYS,
 	sharedElementRecord,
 	slideFields,
-	valuesOfRoom,
 	writeElementToYMap,
 	writeSlideToYMap,
 	YDOC_SLIDES_KEY,
@@ -396,7 +396,7 @@ export function reconcileSlidesInYDoc(
 	factories: YjsFactories,
 	origin: unknown = LOCAL_SYNC_ORIGIN,
 ): void {
-	valuesOfRoom(ydoc).publishing(slides);
+	notePublishing(ydoc, slides);
 	const assets = getAssetsMap(ydoc);
 	const media = collaborationMedia(ydoc);
 	const shared = collectSharedMedia(
