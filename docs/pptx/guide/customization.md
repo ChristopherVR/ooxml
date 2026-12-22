@@ -537,7 +537,8 @@ function, a different tag, or different `properties`. Define mount functions
 once (outside a render function, or memoised), as you do for the rest of the
 `customization` object.
 
-A renderer that throws is caught and logged; it never takes the viewer down.
+A renderer that throws is caught and logged; it never takes the viewer down. When the renderer of a
+single ribbon control throws while mounting, the built-in control comes back.
 
 ### When a region is mounted
 

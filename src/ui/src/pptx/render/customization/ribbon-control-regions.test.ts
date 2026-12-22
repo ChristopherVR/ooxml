@@ -78,6 +78,37 @@ describe('replaced ribbon controls', () => {
 		expect(click).toHaveBeenCalledOnce();
 	});
 
+	it('is disabled while a group around the built-in is held', async () => {
+		const group = root.querySelector<HTMLElement>('.group')!;
+		const click = vi.fn();
+		bold().addEventListener('click', click);
+		group.setAttribute('inert', '');
+		await observed();
+		expect(contexts.at(-1)).toMatchObject({ disabled: true });
+		expect(contexts.at(-1)!.run()).toBe(false);
+		expect(click).not.toHaveBeenCalled();
+		group.removeAttribute('inert');
+		await observed();
+		expect(contexts.at(-1)).toMatchObject({ disabled: false });
+	});
+
+	it('leaves the built-in in place of a renderer that throws, until another one is given', () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const broken = vi.fn((container: HTMLElement) => {
+			container.textContent = 'half';
+			throw new Error('no');
+		});
+		attached.update(new Map([['home.font.bold', broken]]), base);
+		expect(bold().hasAttribute('data-pptx-control-replaced')).toBe(false);
+		expect(hosts()[0]?.textContent).toBe('');
+		attached.update(new Map([['home.font.bold', broken]]), { ...base, activeSlideIndex: 1 });
+		expect(broken).toHaveBeenCalledOnce();
+		attached.update(new Map([['home.font.bold', renderer]]), base);
+		expect(bold().hasAttribute('data-pptx-control-replaced')).toBe(true);
+		expect(hosts()[0]?.textContent).toBe('host');
+		error.mockRestore();
+	});
+
 	it('does not run a control that opens a menu', () => {
 		bold().setAttribute('aria-haspopup', 'menu');
 		expect(contexts.at(-1)!.run()).toBe(false);

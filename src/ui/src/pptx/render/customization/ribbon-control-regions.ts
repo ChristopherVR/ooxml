@@ -26,6 +26,10 @@ interface Entry {
 	id: RibbonControlId;
 	container: HTMLElement;
 	host: HostRegionHost<RibbonControlRegionContext>;
+	/** The host's renderer, and it as mounted: with a note of whether it threw. */
+	renderer?: RibbonControlRenderer | undefined;
+	mount?: RibbonControlRenderer;
+	failed?: boolean;
 	/** Follows the built-in's own state, inside its shadow root too. */
 	state: MutationObserver;
 }
@@ -52,17 +56,41 @@ function commandOf(builtIn: Element): { button: Element | undefined; root: Eleme
 	return { button: undefined, root: builtIn.shadowRoot ?? builtIn };
 }
 
-const isDisabled = (button: Element | undefined): boolean =>
-	!button || button.matches(':disabled, [aria-disabled="true"]');
+/** Also while the viewer holds the control or a group around it, as during a deck's load. */
+const isDisabled = (builtIn: Element, button: Element | undefined): boolean =>
+	!button ||
+	button.matches(':disabled, [aria-disabled="true"]') ||
+	builtIn.closest('[inert]') !== null;
 
 function run(builtIn: Element): boolean {
 	const { button } = commandOf(builtIn);
 	const popup = button?.getAttribute('aria-haspopup');
-	if (!button || isDisabled(button) || (popup && popup !== 'false')) {
+	if (!button || isDisabled(builtIn, button) || (popup && popup !== 'false')) {
 		return false;
 	}
 	(button as HTMLElement).click();
 	return true;
+}
+
+/** `renderer` in the form to mount, the same one for as long as the renderer stays the same. */
+function mountOf(entry: Entry, renderer: RibbonControlRenderer): RibbonControlRenderer {
+	if (typeof renderer !== 'function') {
+		entry.renderer = undefined;
+		return renderer;
+	}
+	if (!entry.mount || entry.renderer !== renderer) {
+		entry.renderer = renderer;
+		entry.failed = false;
+		entry.mount = (container, context) => {
+			try {
+				return renderer(container, context);
+			} catch (error) {
+				entry.failed = true;
+				throw error;
+			}
+		};
+	}
+	return entry.mount;
 }
 
 /** Follow the ribbon under `root` until destroyed. */
@@ -85,13 +113,22 @@ export function attachRibbonControlRegions(root: HTMLElement): AttachedRibbonCon
 			return;
 		}
 		const { button } = commandOf(builtIn);
-		entry.host.render(renderer, {
+		entry.host.render(mountOf(entry, renderer), {
 			...base,
 			region: `ribbon.${entry.id}`,
-			disabled: isDisabled(button),
+			disabled: isDisabled(builtIn, button),
 			pressed: button?.getAttribute('aria-pressed') === 'true',
 			run: () => run(builtIn),
 		});
+		// A renderer that threw leaves nothing to click: the built-in comes back.
+		const failed =
+			typeof renderer === 'function'
+				? entry.failed === true
+				: entry.container.childElementCount === 0;
+		builtIn.toggleAttribute(RIBBON_CONTROL_REPLACED_ATTR, !failed);
+		if (failed) {
+			entry.container.replaceChildren();
+		}
 	}
 
 	function create(builtIn: Element, id: RibbonControlId): Entry {
@@ -138,7 +175,6 @@ export function attachRibbonControlRegions(root: HTMLElement): AttachedRibbonCon
 				if (builtIn.nextSibling !== entry.container) {
 					builtIn.after(entry.container);
 				}
-				builtIn.setAttribute(RIBBON_CONTROL_REPLACED_ATTR, '');
 				render(builtIn, entry);
 			}
 		}
@@ -164,7 +200,7 @@ export function attachRibbonControlRegions(root: HTMLElement): AttachedRibbonCon
 	});
 	observer.observe(root, {
 		attributes: true,
-		attributeFilter: [RIBBON_CONTROL_ATTR],
+		attributeFilter: [RIBBON_CONTROL_ATTR, 'inert'],
 		childList: true,
 		subtree: true,
 	});
