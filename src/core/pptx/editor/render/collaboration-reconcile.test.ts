@@ -90,6 +90,19 @@ describe('objects of a notes page', () => {
 		).toEqual(['notes-added-a', 'notes-added-b']);
 	});
 
+	it('tells everyone that the last object was taken out, until there is another', () => {
+		const [a, b] = [new Y.Doc(), new Y.Doc()];
+		writeSlidesToYDoc(page(makeElement('one', '1')), asDoc(a), factories);
+		syncDocs(a, b);
+		reconcileSlidesInYDoc(page(), asDoc(a), factories);
+		syncDocs(a, b);
+		// Without a list, a save would keep the objects of the file.
+		for (const doc of [a, b]) expect(shapesIn(doc)).toEqual([]);
+		reconcileSlidesInYDoc(page(makeElement('notes-added-b', 'B')), asDoc(b), factories);
+		syncDocs(a, b);
+		for (const doc of [a, b]) expect(shapesIn(doc)).toMatchObject([{ id: 'notes-added-b' }]);
+	});
+
 	it('reads the list of an older room, and replaces it with the next change', () => {
 		const doc = new Y.Doc();
 		writeSlidesToYDoc([makeSlide('s1', [])], asDoc(doc), factories);

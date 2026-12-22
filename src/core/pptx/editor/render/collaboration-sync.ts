@@ -355,7 +355,7 @@ export const COMPLEX_SLIDE_FIELDS: Readonly<Record<string, string>> = {
 	nativeAnimations: '_na',
 	rawTiming: '_rt',
 	notesSegments: '_ns',
-	// Read from older rooms only: these are elements of their own now, see `writeSlideToYMap`.
+	// In older rooms. These are elements of their own now, see `writeSlideToYMap` and `slideFields`.
 	notesShapes: '_nsh',
 	notesClrMapOverride: '_ncm',
 	comments: '_cm',
@@ -508,9 +508,16 @@ export function readElementFromYMap(
 // Slide serialization
 // ---------------------------------------------------------------------------
 
-/** The slide's own fields. The objects of its notes page are written as elements, one by one. */
+/**
+ * The slide's own fields. The objects of its notes page are written as elements, one by one; that
+ * there are none any more is said here, or a save would keep those of the file.
+ */
 export function slideFields(slide: PptxSlide): Record<string, unknown> {
-	return { ...sharedSlideRecord(slide), notesShapes: undefined };
+	const { notesShapes } = slide;
+	return {
+		...sharedSlideRecord(slide),
+		notesShapes: notesShapes?.length === 0 ? notesShapes : undefined,
+	};
 }
 
 function writeElements(
