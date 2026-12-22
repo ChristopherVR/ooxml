@@ -115,6 +115,6 @@ describe('pictureElement horizontal line', () => {
 		expect(element.style.width).toBe('600px');
 		expect(rule.style.height).toBe('2px');
 		expect(rule.style.bottom).toBe(`${2.52 * (4 / 3)}px`);
-		expect(rule.style.background).toBe('rgb(160, 160, 160)');
+		expect(rule.style.backgroundColor).toBe('rgb(160, 160, 160)');
 	});
 });
