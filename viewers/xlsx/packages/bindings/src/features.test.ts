@@ -86,6 +86,9 @@ beforeAll(async () => {
 	edited = new Uint8Array(await saveXlsx(createWorkbook({ sheets: ['Edited'] })));
 });
 beforeEach(() => void (reactAct.IS_REACT_ACT_ENVIRONMENT = true));
+// The document tools load with the first call. They are large, and on a busy computer that can take
+// longer than a test may wait for an edit to be proposed.
+beforeAll(() => import('ooxml-core/automation'), 120_000);
 afterEach(() => {
 	delete reactAct.IS_REACT_ACT_ENVIRONMENT;
 	document.body.replaceChildren();

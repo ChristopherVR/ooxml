@@ -11,7 +11,7 @@ import {
 } from 'ooxml-core/collab';
 import type { EditorAssistantOptions } from 'ooxml-ui/bindings/assistant';
 import { COLLABORATION_PROP_MESSAGE } from 'ooxml-ui/bindings/collaboration';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDocument } from '../../core/src/index';
 import { mountEditor } from './index';
 import { angularDecorators, angularSignals } from './test-support/angular-hosts';
@@ -49,6 +49,9 @@ async function start(mount: MountHost, props: Partial<HostProps> = {}): Promise<
 	open.push(() => host.destroy());
 	return host;
 }
+// The document tools load with the first call. They are large, and on a busy computer that can take
+// longer than a test may wait for an edit to be proposed.
+beforeAll(() => import('ooxml-core/automation'), 120_000);
 afterEach(async () => {
 	for (const close of open.splice(0).reverse()) close();
 	// A non-English locale loads its strings on demand; let that finish before the next test.

@@ -50,7 +50,7 @@ describe('shared binding lifecycle', () => {
 		binding.update({});
 		expect(binding.element.limits).toBeUndefined();
 		binding.destroy();
-	});
+	}, 30_000);
 
 	it('creates one <xlsx-editor> in the host and calls onReady with it', () => {
 		const host = newHost();

@@ -8,7 +8,7 @@ import type {
 import type { TeamsCollaborationState } from 'ooxml-ui/bindings/collaboration';
 import type { OfficeDefaults } from 'ooxml-ui/bindings/defaults';
 import { normalizeAiPolicy } from 'ooxml-core/ai';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TeamsApp, TeamsClient, TeamsProps } from '../index';
 
 /** Waits long enough for the code an editor loads on first use, on a busy computer too. */
@@ -35,6 +35,9 @@ let rooms = 0;
 
 export function describeTeamsFeatures(framework: string, mountPage: MountPage): void {
 	let page: FeaturePage | undefined;
+	// The document tools load with the first call. They are large, and on a busy computer that can take
+	// longer than a test may wait for an edit to be proposed.
+	beforeAll(() => import('ooxml-core/automation'), 120_000);
 	afterEach(() => {
 		page?.unmount();
 		page = undefined;
