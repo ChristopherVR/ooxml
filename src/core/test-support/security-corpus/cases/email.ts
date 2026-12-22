@@ -591,4 +591,33 @@ export const cases: readonly SecurityCase[] = [
 		},
 		expected: [TOO_LARGE, TOO_LARGE, TOO_LARGE],
 	},
+	{
+		// Each run carried the whole name and the whole address: gigabytes for a file of a megabyte.
+		name: 'a font name or link address of a megabyte in a repeated OpenDocument cell is left out',
+		limits: { ms: 20_000, heapMb: 768 },
+		async run() {
+			const urn = 'urn:oasis:names:tc:opendocument:xmlns:';
+			const long = 'x'.repeat(1_000_000);
+			const note = '<t:note><t:note-body><t:p>n</t:p></t:note-body></t:note>';
+			const cells = [
+				'<t:span t:style-name="T">a</t:span>',
+				`<t:a l:href="https://e.test/${long}">${`a${note}`.repeat(3)}</t:a>`,
+			];
+			const { loadOdt } = await import('../../../docx/load/odt');
+			const sizes: boolean[] = [];
+			for (const cell of cells) {
+				const loaded = await loadOdt(
+					zipSync({
+						mimetype: [binary('application/vnd.oasis.opendocument.text'), { level: 0 }],
+						'content.xml': binary(
+							`<o:document-content xmlns:o="${urn}office:1.0" xmlns:t="${urn}text:1.0" xmlns:b="${urn}table:1.0" xmlns:s="${urn}style:1.0" xmlns:f="${urn}xsl-fo-compatible:1.0" xmlns:l="http://www.w3.org/1999/xlink"><o:automatic-styles><s:style s:name="T" s:family="text"><s:text-properties f:font-family="${long}"/></s:style></o:automatic-styles><o:body><o:text><b:table><b:table-row><b:table-cell b:number-columns-repeated="5000"><t:p>${cell}</t:p></b:table-cell></b:table-row></b:table></o:text></o:body></o:document-content>`,
+						),
+					}),
+				);
+				sizes.push(JSON.stringify(loaded.model.blocks).length < 50_000_000);
+			}
+			return sizes;
+		},
+		expected: [true, true],
+	},
 ];

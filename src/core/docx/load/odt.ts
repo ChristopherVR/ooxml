@@ -23,6 +23,8 @@ const FIELD_NAMES = new Map([
 ]);
 /** Most spaces that `text:s` elements may ask for in one document. */
 const MAX_SPACES = 1_000_000;
+/** The longest link address that is kept. Each run of a link repeats it. */
+const MAX_ADDRESS = 4096;
 type InlineFormatting = Omit<TextRun, 'text'>;
 
 export async function loadOdt(bytes: Uint8Array, limits?: DocxLoadLimits): Promise<LoadedDocument> {
@@ -157,6 +159,14 @@ class OdtReader {
 		return text;
 	}
 
+	/** Counts what a run repeats of its formatting: its link and fonts are written with each run. */
+	private keepFormat(run: InlineFormatting): void {
+		this.keep(run.link?.href ?? '');
+		this.keep(run.fontFamily ?? '');
+		this.keep(run.fontFamilyEastAsia ?? '');
+		this.keep(run.fontFamilyComplexScript ?? '');
+	}
+
 	/** `textContent`, with its nodes and its length counted. */
 	private textOf(node: Element | undefined): string {
 		const read = (parent: Element): string => {
@@ -273,6 +283,7 @@ class OdtReader {
 			if (!text) return;
 			if (this.annotations.size) this.charge(this.annotations.size);
 			this.keep(text);
+			this.keepFormat(format);
 			runs.push({
 				...format,
 				text,
@@ -340,8 +351,10 @@ class OdtReader {
 						break;
 					case 'a': {
 						const href = attr(el, ODF.xlink, 'href');
-						this.keep(href ?? '');
-						await walk(el, isWordNavigableHref(href) ? { ...format, link: { href } } : format);
+						const usable = isWordNavigableHref(href) && href.length <= MAX_ADDRESS;
+						if (href && href.length > MAX_ADDRESS)
+							this.warnings.add('A link address that is too long was left out.');
+						await walk(el, usable ? { ...format, link: { href } } : format);
 						break;
 					}
 					case 's': {
@@ -382,6 +395,7 @@ class OdtReader {
 						const instr = FIELD_NAMES.get(el.localName);
 						if (instr) {
 							flushSpace();
+							this.keepFormat(format);
 							runs.push({
 								...format,
 								text: this.textOf(el),

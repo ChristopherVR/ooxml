@@ -2,7 +2,7 @@ import type { Block, Table, TableCell } from '../model';
 import type { NumberingCatalog, NumberingLevelDefinition } from '../numbering-model';
 import type { ImportedDocument } from './import-document';
 import { signedTwips, twips } from '../units';
-import { ODF, attr, child, elements, lengthPx, type OdtStyles } from './odt-styles';
+import { ODF, attr, child, elements, lengthPx, shortName, type OdtStyles } from './odt-styles';
 
 const NUMBER_FORMATS = new Map<string, NumberingLevelDefinition['numFmt']>([
 	['1', 'decimal'],
@@ -42,8 +42,8 @@ export class OdtStructures {
 				const level = positive(attr(el, ODF.text, 'level')) - 1;
 				if (level >= 9 || el.namespaceURI !== ODF.text) continue;
 				const format = attr(el, ODF.style, 'num-format');
-				const prefix = attr(el, ODF.style, 'num-prefix') ?? '';
-				const suffix = attr(el, ODF.style, 'num-suffix') ?? '';
+				const prefix = shortName(attr(el, ODF.style, 'num-prefix')) ?? '';
+				const suffix = shortName(attr(el, ODF.style, 'num-suffix')) ?? '';
 				const numeric = el.localName === 'list-level-style-number';
 				const displayed = Math.min(level + 1, positive(attr(el, ODF.text, 'display-levels')));
 				const marker = Array.from(
@@ -62,7 +62,7 @@ export class OdtStructures {
 					numFmt: numeric ? (NUMBER_FORMATS.get(format ?? '1') ?? 'decimal') : 'bullet',
 					lvlText: numeric
 						? `${prefix}${marker}${suffix}`
-						: (attr(el, ODF.text, 'bullet-char') ?? '\u2022'),
+						: (shortName(attr(el, ODF.text, 'bullet-char')) ?? '\u2022'),
 					...(left !== undefined && { indentLeftTwips: signedTwips(Math.round(left * 15)) }),
 					...(firstLine !== undefined &&
 						(firstLine < 0

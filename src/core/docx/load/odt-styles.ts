@@ -4,9 +4,13 @@ import { ODF, lengthPx } from '../../xml/odf';
 
 export { ODF, lengthPx };
 
+/** Every run repeats the names of its fonts and list labels, so one of no use is left out. */
+export const shortName = (name: string | undefined): string | undefined =>
+	name && name.length <= 255 ? name : undefined;
+
 export function fontFamily(face: Element): string | undefined {
 	const value = attr(face, ODF.svg, 'font-family') ?? attr(face, ODF.style, 'name');
-	return value?.replace(/^(['"])(.*)\1$/, '$2').trim() || undefined;
+	return shortName(value?.replace(/^(['"])(.*)\1$/, '$2').trim());
 }
 
 export function elements(parent: Element | undefined): Element[] {
@@ -78,12 +82,15 @@ function runFormatting(el: Element | undefined, fonts: ReadonlyMap<string, strin
 	if (!el) return {};
 	const format: RunFormatting = {};
 	const name = attr(el, ODF.style, 'font-name');
-	const family = (name && fonts.get(name)) ?? attr(el, ODF.fo, 'font-family') ?? name;
+	const family =
+		(name && fonts.get(name)) || shortName(attr(el, ODF.fo, 'font-family')) || shortName(name);
 	if (family) format.fontFamily = family.replace(/^(['"])(.*)\1$/, '$2');
-	const asian = attr(el, ODF.style, 'font-name-asian');
-	const complex = attr(el, ODF.style, 'font-name-complex');
-	if (asian) format.fontFamilyEastAsia = fonts.get(asian) ?? asian;
-	if (complex) format.fontFamilyComplexScript = fonts.get(complex) ?? complex;
+	const asian = attr(el, ODF.style, 'font-name-asian') ?? '';
+	const complex = attr(el, ODF.style, 'font-name-complex') ?? '';
+	const eastAsia = fonts.get(asian) ?? shortName(asian);
+	const complexScript = fonts.get(complex) ?? shortName(complex);
+	if (eastAsia) format.fontFamilyEastAsia = eastAsia;
+	if (complexScript) format.fontFamilyComplexScript = complexScript;
 	const px = lengthPx(attr(el, ODF.fo, 'font-size'));
 	if (px !== undefined && px >= 2 / 3 && px <= 2184) format.fontSize = Math.round(px * 1.5) / 2;
 	const weight = attr(el, ODF.fo, 'font-weight');
