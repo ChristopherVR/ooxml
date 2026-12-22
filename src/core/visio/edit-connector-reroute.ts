@@ -201,7 +201,10 @@ export function rerouteConnector(
 		if (!groupConnector(shape)) return spaced;
 		// Glue and obstacle routing use page axes. A grouped connector stores all of its
 		// coordinates, including the bend, in its immediate parent's frame.
-		const parent = worldFrame(shapeChain(root, attribute(shape, 'ID')!)!.slice(0, -1));
+		const parents = shapeChain(root, attribute(shape, 'ID')!)!.slice(0, -1);
+		// Just ungrouped: the page is its frame.
+		if (!parents.length) return spaced;
+		const parent = worldFrame(parents);
 		return spaced.map(
 			(vertex) =>
 				localPoint(parent.transform, vertex) ??

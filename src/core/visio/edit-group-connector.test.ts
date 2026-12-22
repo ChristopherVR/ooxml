@@ -242,7 +242,52 @@ it('groups and ungroups shapes while a connector outside stays glued to one', as
 	expect(await placed(back)).toEqual(before);
 });
 
-it('will not ungroup a turned group that holds a connector', async () => {
+it('ungroups a turned group with a straight connector, which stays on its shapes', async () => {
+	const blank = await createVsdx();
+	const pageId = (await parseVsdx(blank)).pages[0]!.id;
+	const drawn = (
+		await editVsdx(blank, [
+			{ type: 'create-rectangle', pageId, shapeId: '1', x: 2, y: 2, width: 1, height: 1 },
+			{ type: 'create-rectangle', pageId, shapeId: '2', x: 6, y: 5, width: 1, height: 1 },
+			{
+				type: 'create-line',
+				pageId,
+				shapeId: '3',
+				beginX: 2,
+				beginY: 2,
+				endX: 6,
+				endY: 5,
+				route: 'straight',
+				connect: { begin: '1', end: '2' },
+			},
+		])
+	).bytes;
+	const page = (await parseVsdx(drawn)).pages[0]!;
+	const command = visioGroupCommand(page, ['1', '2', '3'])!;
+	const turned = (
+		await editVsdx(drawn, [
+			command,
+			{ type: 'rotate-shape', pageId, shapeId: command.shapeId, angle: Math.PI / 2 },
+		])
+	).bytes;
+	const [first, second] = await placed(turned);
+	const ungroup = visioUngroupCommand((await parseVsdx(turned)).pages[0]!, [command.shapeId])!;
+	const loose = (await editVsdx(turned, [ungroup])).bytes;
+	const [one, two, ends] = await placed(loose);
+	expect([one, two]).toEqual([first, second]);
+	for (const [box, end] of [
+		[one!, ends![0]!],
+		[two!, ends![1]!],
+	] as const)
+		for (const axis of [0, 1]) {
+			const range = [box[0]![axis]!, box[1]![axis]!].sort((a, b) => a - b);
+			expect(end[axis]).toBeGreaterThanOrEqual(range[0]! - 1e-6);
+			expect(end[axis]).toBeLessThanOrEqual(range[1]! + 1e-6);
+		}
+	expect((await parseVsdx(loose)).pages[0]!.connectors).toHaveLength(2);
+});
+
+it('will not ungroup a turned group that holds a bent connector', async () => {
 	const turned = (await editVsdx(await source(), [turn])).bytes;
 	expect(visioUngroupCommand((await parseVsdx(turned)).pages[0]!, ['4'])).toBeUndefined();
 	await expect(editVsdx(turned, [{ type: 'ungroup-shape', ...group }])).rejects.toMatchObject({

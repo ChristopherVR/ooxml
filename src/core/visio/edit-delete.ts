@@ -10,6 +10,45 @@ import { attribute, children, VISIO_NS, VISIO_LEGACY_NS } from './sheet';
 
 export type VisioShapeDelete = Extract<VisioGeometryEdit, { type: 'delete-shape' }>;
 
+/**
+ * A group drawn here goes with its members, as Visio deletes it: every shape in it and the glue
+ * between them. A member that is itself protected against deletion keeps the group.
+ */
+function localGroupTree(root: Element, shapeId: string, check: () => void) {
+	const matches = pageShapes(root).filter((shape) => attribute(shape, 'ID') === shapeId);
+	const group = matches[0];
+	if (
+		matches.length !== 1 ||
+		attribute(group, 'Type') !== 'Group' ||
+		group!.hasAttribute('Master') ||
+		group!.hasAttribute('MasterShape') ||
+		['1', 'true'].includes(attribute(group, 'Del') ?? '') ||
+		!children(group, 'Shapes').length
+	)
+		return undefined;
+	const ids = new Set<string>();
+	const pending = [group!];
+	while (pending.length) {
+		check();
+		const shape = pending.pop()!;
+		const id = attribute(shape, 'ID');
+		if (!id || ids.has(id))
+			fail('UNSUPPORTED_GEOMETRY_EDIT', 'A shape in the group has no sheet ID of its own.');
+		ids.add(id);
+		if (numeric(cells(shape).get('LockDelete'), 0) !== 0)
+			fail('EDIT_PROTECTED_CELL', 'LockDelete prevents this operation.');
+		for (const container of children(shape, 'Shapes'))
+			pending.push(...children(container, 'Shape'));
+	}
+	return { group: group!, ids };
+}
+const nestedShapes = (shape: Element) =>
+	Array.from(shape.getElementsByTagName('*')).filter(
+		(node) =>
+			(node.namespaceURI === VISIO_NS || node.namespaceURI === VISIO_LEGACY_NS) &&
+			node.localName === 'Shape',
+	).length;
+
 /** Pure deletion transactions remove reference-closed local leaves after complete admission.
  * Retained formulas and caches are unchanged. `instances` are stencil shapes the caller proved
  * deletable (`admitInstanceDeletes`): they go whole, sub-shapes included, and a stencil connector
@@ -40,14 +79,10 @@ export function deleteVisioShapes(
 			shapes.push(instance);
 			continue;
 		}
-		const shape = admitted(root, edit.shapeId, undefined, undefined, 'delete');
-		if (
-			Array.from(shape.getElementsByTagName('*')).some(
-				(node) =>
-					(node.namespaceURI === VISIO_NS || node.namespaceURI === VISIO_LEGACY_NS) &&
-					node.localName === 'Shape',
-			)
-		)
+		const tree = localGroupTree(root, edit.shapeId, check);
+		const shape = tree?.group ?? admitted(root, edit.shapeId, undefined, undefined, 'delete');
+		for (const id of tree?.ids ?? []) ids.add(id);
+		if (nestedShapes(shape) !== (tree ? tree.ids.size - 1 : 0))
 			fail(
 				'UNSUPPORTED_GEOMETRY_EDIT',
 				'Nested shape identities cannot be removed as a local leaf.',

@@ -4980,6 +4980,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       right-angle and curved ones drawn here, with both shapes they are glued to. Regrouping the
       drawing Visio 16 saved gives back its connector cells exactly. A connector outside stays
       glued to a shape that is grouped or ungrouped (`edit-group-connector.test.ts`).
+- [ ] **P1** A group drawn here is deleted with its members and the glue between them unless a member
+      or its layer is locked, and a turned or flipped group lets go of straight connectors (written
+      2026-12-22, tests not run yet). Open: ungrouping a turned group that holds stencil shapes or
+      connectors with bends, whose result in Visio was not recorded.
 - [x] **P1** A group holding an instance of a group master moves, turns and resizes: the
       instance is scaled as any member and its sub-shapes follow by their master's formulas, with
       the cells they get when that instance is resized on the page (`edit-instance-group.test.ts`).
@@ -5068,7 +5072,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       `edit-data-graphic*.ts`; ledger 2026-10-31, wave 6).
 - [ ] **P1** Data graphics still fall back to separate marked shapes for an instance of a stencil
       master (so every Data Visualizer shape) and for ordinary groups: Visio's own structure there
-      is a group holding an inheriting copy of the shape plus the callouts, not written yet. The
+      is a group holding an inheriting copy of the shape plus the callouts, not written yet: MS-VSDX
+      says how a member inherits (`MasterShape`), but not which cells, Shape Data, text and glue
+      Visio leaves on the group and which it moves to the copy, so that needs a recording. The
       callout masters are this package's own minimal ones with Visio's names (Text callout, Data
       bar 1, Status icons), not the DVCALL stencil's, so Visio's gallery of icon sets, data bar
       styles and callout shapes is not offered; the `msvDGPosition` drag handle, the Data

@@ -194,6 +194,34 @@ describe('atomic reference-closed deletion', () => {
 			),
 		).rejects.toThrow('dependency');
 	});
+	const member = (id: string, extra = '') => leaf(id, extra, 'Type="Shape"');
+	const grouped = (inner: string, extra = '') =>
+		shape(
+			'5',
+			cell('Width', 4) +
+				cell('Height', 2) +
+				cell('PinX', 2) +
+				cell('PinY', 2) +
+				extra +
+				`<Shapes>${inner}</Shapes>`,
+			'Type="Group"',
+		);
+	it('removes a group with its members and the formulas between them', async () => {
+		const inner = member('1', link('2')) + member('2', link('5'));
+		const result = await editVsdx(await source(grouped(inner) + control()), [remove('5')]);
+		const page = (await parseVsdx(result.bytes)).pages[0]!;
+		expect(page.shapes.map((node) => node.id)).toEqual(['3']);
+	});
+	it('keeps a group whose member is locked against deletion or read from outside', async () => {
+		const locked = grouped(member('1', cell('LockDelete', 1)));
+		await expect(editVsdx(await source(locked), [remove('5')])).rejects.toMatchObject({
+			code: 'EDIT_PROTECTED_CELL',
+		});
+		const read = section('User', `<Row N="Link">${cell('Value', 2, 'GUARD(Sheet.1!PinX)')}</Row>`);
+		await expect(
+			editVsdx(await source(grouped(member('1')) + leaf('3', read)), [remove('5')]),
+		).rejects.toMatchObject({ code: 'EDIT_REFERENCED_DELETE' });
+	});
 	it('refuses concealed nested identities that could leave retained references dangling', async () => {
 		const nested = leaf('1', `<Unknown>${leaf('4')}</Unknown>`);
 		await expect(

@@ -117,8 +117,8 @@ export async function prepareGroupResizeInstances(
 }
 
 /**
- * A group resize is refused while any member sits on a locked layer, as the same resize of that
- * member on its own would be. Layer membership does not otherwise touch geometry.
+ * Resizing a group, or deleting one drawn here, is refused while any member sits on a locked layer,
+ * as the same edit of that member on its own would be. Layer membership does not otherwise touch geometry.
  */
 export async function assertGroupMemberLayersUnlocked(
 	pkg: VisioPackage,
@@ -127,7 +127,7 @@ export async function assertGroupMemberLayersUnlocked(
 	check: () => void,
 ): Promise<void> {
 	for (const command of commands) {
-		if (command.type !== 'resize-shape') continue;
+		if (command.type !== 'resize-shape' && command.type !== 'delete-shape') continue;
 		const root = roots.get(command.pageId);
 		const top = root
 			? children(children(root, 'Shapes')[0], 'Shape').find(
@@ -135,6 +135,7 @@ export async function assertGroupMemberLayersUnlocked(
 				)
 			: undefined;
 		if (!top || attribute(top, 'Type') !== 'Group') continue;
+		if (command.type === 'delete-shape' && top.hasAttribute('Master')) continue;
 		const pending = [top];
 		while (pending.length) {
 			check();

@@ -84,6 +84,10 @@ export function visioGroupCommand(
 	};
 }
 
+/** A connector of one straight run, which is drawn again between its shapes. */
+const straight = (shape: VisioShape): boolean =>
+	shape.geometry.length === 1 && /^\s*M[\d\s,.eE+-]*L[\d\s,.eE+-]*$/.test(shape.geometry[0]!.path);
+
 /** Ungroup exactly one selected top-level group. */
 export function visioUngroupCommand(
 	page: VisioPage,
@@ -92,9 +96,11 @@ export function visioUngroupCommand(
 	const id = shapeIds.length === 1 ? shapeIds[0]! : undefined;
 	const group = id === undefined ? undefined : visioMovableGroup(page, id);
 	if (!group || page.connectors.some((connection) => connection.toShapeId === id)) return undefined;
-	// A turned or flipped group cannot let go of what keeps its own pose formulas.
+	// A turned or flipped group cannot let go of what keeps its own pose formulas, nor of bends.
 	if (
-		group.children.some((member) => member.masterId || member.kind === 'connector') &&
+		group.children.some((member) =>
+			member.kind === 'connector' ? !straight(member) : member.masterId,
+		) &&
 		[1, 0, 0, 1].some((value, index) => Math.abs(group.transform[index]! - value) > 1e-9)
 	)
 		return undefined;

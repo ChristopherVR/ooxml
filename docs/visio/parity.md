@@ -1505,15 +1505,14 @@ Still refused, with a plain reason:
 - Grouping a line of a stencil, or a connector without both of the shapes it is glued to.
 - Pasting a stencil shape into another drawing, or onto another page: the
   clipboard needs the same master and the same page settings.
-- Ungrouping a rotated or flipped group that holds stencil shapes or connectors, or a
+- Ungrouping a rotated or flipped group that holds stencil shapes or connectors with bends, or a
   group that a connector is glued to.
 - Change Shape when a connector is glued to a connection point of the shape,
   when a glued connector would have to follow another size, or when the shape
   changed its master's outline by hand. A drawn shape still changes to a Basic
   Shapes outline, not to a master; a stencil shape changes to a master, not to
   an outline.
-- Deleting a group that was made here, and duplicating a drawn shape that has a
-  connector glued to it.
+- Duplicating a drawn shape that has a connector glued to it.
 
 Different from Visio: Change Shape keeps the shape's sheet ID where Visio
 assigns a new one; a grouped stencil shape gets a plain position in the group

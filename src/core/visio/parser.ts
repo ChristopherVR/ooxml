@@ -395,15 +395,16 @@ export async function parseVsdxWithSheets(
 			);
 		if (visitSheet) {
 			visitSheet(undefined, sheet, sheet);
-			context.visitSheet = !sheetOf
-				? visitSheet
-				: (id, effective, _own, source) => {
-						// A member of a master instance arrives merged with its master's shape; its own
-						// cells are those written on the page, at the end of the path read above.
-						let own = rawShapes[0];
-						while (own && own.id !== id) own = own.children[0];
-						visitSheet(id, effective, own, source);
-					};
+			// A member of a master instance arrives merged with its master's shape; its own cells are
+			// those written on the page. A part only the master has is not on the page at all.
+			const onPage = new Map<string, (typeof rawShapes)[number]>();
+			for (const pending = [...rawShapes]; pending.length;) {
+				const shape = pending.pop()!;
+				if (!onPage.has(shape.id)) onPage.set(shape.id, shape);
+				for (const member of shape.children) pending.push(member);
+			}
+			context.visitSheet = (id, effective, _own, source) =>
+				visitSheet(id, effective, id === undefined ? undefined : onPage.get(id), source);
 		}
 		const shapes = normalizeShapes(rawShapes, context);
 		delete context.visitSheet;

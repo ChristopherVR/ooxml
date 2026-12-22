@@ -11,6 +11,7 @@ import {
 	proveLocalShapeTree,
 } from './edit-group-rotation';
 import { shiftGroupConnector } from './edit-group-connector';
+import { rerouteConnector, routeOf } from './edit-connector-reroute';
 import { isNativeGlueCell } from './edit-connector-glue';
 import { effectiveCells } from './edit-stencil-connector';
 import {
@@ -224,7 +225,9 @@ export function groupVisioShapes(
 /** Native Ungroup: direct members return to page coordinates through the group's pin,
  * rotation and flips; the group sheet (with its own data) is removed. Returns member IDs.
  * A stencil member (`instances`) takes its page pin as a local value; it cannot yet leave a
- * rotated or flipped group, because its angle would have to change with it.
+ * rotated or flipped group, because its angle would have to change with it. A straight connector
+ * can: it is drawn again between the shapes it is glued to. What Visio makes of the bends of
+ * another route, which would no longer run along the page, was not recorded.
  */
 export function ungroupVisioShape(
 	root: Element,
@@ -303,13 +306,16 @@ export function ungroupVisioShape(
 	const parent = transformOf(group);
 	const [a, b, c, d, e, f] = parent.matrix;
 	const oneFlip = parent.flipX !== parent.flipY;
+	const turned = parent.angle !== 0 || parent.flipX || parent.flipY;
 	if (
-		members.some((member) => instances.has(member) || groupConnector(member)) &&
-		(parent.angle !== 0 || parent.flipX || parent.flipY)
+		turned &&
+		members.some((member) =>
+			groupConnector(member) ? routeOf(member) !== 'straight' : instances.has(member),
+		)
 	)
 		fail(
 			'UNSUPPORTED_GROUP_EDIT',
-			'A rotated or flipped group that holds stencil shapes or connectors cannot be ungrouped yet.',
+			'A rotated or flipped group that holds stencil shapes or bent connectors cannot be ungrouped yet.',
 		);
 	const plans = members.map((member) => {
 		const box = transformOf(member, instances);
@@ -335,7 +341,7 @@ export function ungroupVisioShape(
 	for (const plan of plans) {
 		const instance = instances.get(plan.member);
 		if (groupConnector(plan.member)) {
-			shiftGroupConnector(plan.member, clean(e), clean(f));
+			if (!turned) shiftGroupConnector(plan.member, clean(e), clean(f));
 			container.insertBefore(plan.member, group);
 			continue;
 		}
@@ -356,5 +362,11 @@ export function ungroupVisioShape(
 		container.insertBefore(plan.member, group);
 	}
 	container.removeChild(group);
+	// Its shapes are in place now, so the line between them is known.
+	if (turned)
+		for (const { member } of plans) {
+			const line = groupConnector(member);
+			if (line) rerouteConnector(new Map([[edit.pageId, root]]), edit.pageId, line, check);
+		}
 	return [...memberIds];
 }
