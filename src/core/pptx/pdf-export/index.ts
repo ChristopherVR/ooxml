@@ -28,6 +28,7 @@ import { validatePptxPdfLayout, validatePptxPdfPageSize, writePptxPdfPages } fro
 export { writePptxPdfPages } from './write-pages';
 export { paintPptxPdfNotes } from './notes-pages';
 export { writePptxPdfOutline } from './outline';
+export { exportPptxFilePdf } from './file-export';
 export type { PptxPdfLayout } from './page-layout';
 export type { PptxPdfSelection } from './selection';
 export type { PptxPdfImageLoader } from './pictures';
