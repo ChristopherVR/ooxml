@@ -646,9 +646,8 @@ test.describe('collaboration sync', () => {
 				.locator(`[data-pptx-viewport] [data-element-id="${elementId}"]`)
 				.boundingBox())!;
 			const hostDelta = { x: hostAfter.x - box.x, y: hostAfter.y - box.y };
-			// The shape may snap to a neighbour, up to 6 screen pixels away (Angular), plus rounding.
-			expect(Math.abs(hostDelta.x - dragBy.x)).toBeLessThanOrEqual(6.5);
-			expect(Math.abs(hostDelta.y - dragBy.y)).toBeLessThanOrEqual(6.5);
+			expect(Math.abs(hostDelta.x - dragBy.x)).toBeLessThanOrEqual(5);
+			expect(Math.abs(hostDelta.y - dragBy.y)).toBeLessThanOrEqual(5);
 
 			// ... and the peer observes the same geometry change. Both pages share
 			// one viewport size, so their stage scales match and the on-screen

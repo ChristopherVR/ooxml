@@ -1,5 +1,5 @@
 import type { SnapBox, SnapGuide } from './snap-guides';
-import { computeSnap, snapToGridStep } from './snap-guides';
+import { computeSnap, SNAP_THRESHOLD, snapToGridStep } from './snap-guides';
 
 /**
  * The span-guide move snap: the box snaps to the closest edge or centre of the
@@ -18,8 +18,8 @@ export interface SpanSnapRulerGuide {
 export interface SpanSnapMoveOptions {
 	/** The other boxes on the stage (the moving one left out). */
 	others: readonly SnapBox[];
-	/** Snap distance in slide px (the screen distance divided by the zoom). */
-	threshold: number;
+	/** Snap distance in slide px at every zoom; the other canvases' `SNAP_THRESHOLD` when absent. */
+	threshold?: number;
 	snapToShape: boolean;
 	/** Grid spacing applied after the shape snap, or null for no grid snap. */
 	gridSize: number | null;
@@ -62,9 +62,10 @@ export function snapMoveToSpanGuides(
 	options: SpanSnapMoveOptions,
 ): SpanSnapMoveResult {
 	let { x, y } = box;
+	const { threshold = SNAP_THRESHOLD } = options;
 	let guides: SnapGuide[] = [];
 	if (options.snapToShape) {
-		const snap = computeSnap(box, options.others, options.threshold);
+		const snap = computeSnap(box, options.others, threshold);
 		x = snap.x;
 		y = snap.y;
 		guides = snap.guides;
@@ -75,8 +76,8 @@ export function snapMoveToSpanGuides(
 		y = snapToGridStep(y, options.gridSize);
 	}
 	if (options.rulerGuides) {
-		x = snapToRulerGuides(x, box.width, 'x', options.rulerGuides, options.threshold);
-		y = snapToRulerGuides(y, box.height, 'y', options.rulerGuides, options.threshold);
+		x = snapToRulerGuides(x, box.width, 'x', options.rulerGuides, threshold);
+		y = snapToRulerGuides(y, box.height, 'y', options.rulerGuides, threshold);
 	}
 	return { x, y, guides };
 }

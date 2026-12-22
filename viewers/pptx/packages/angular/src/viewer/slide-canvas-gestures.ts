@@ -29,9 +29,6 @@ import { createGestureController, snapMoveToSpanGuides } from 'ooxml-ui/pptx';
 import { MIN_RESIZE } from './drag-resize';
 import type { Box } from './drag-resize';
 
-/** Snap distance (screen pixels) for alignment guides. */
-const SNAP_SCREEN_PX = 6;
-
 /** What the canvas supplies to the gestures and receives from them. */
 export interface SlideCanvasGestureHost {
 	/** On-screen scale (user zoom folded with the auto-fit). */
@@ -86,7 +83,6 @@ export function createSlideCanvasGestures(host: SlideCanvasGestureHost): SlideCa
 		snapMove: (box, id) => {
 			const result = snapMoveToSpanGuides(box, {
 				others: host.snapOthers(id),
-				threshold: SNAP_SCREEN_PX / (host.scale() || 1),
 				snapToShape: host.snapToShape(),
 				gridSize: host.snapToGrid() ? host.gridSize() : null,
 				rulerGuides: host.rulerGuides(),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { SNAP_THRESHOLD } from './snap-guides';
 import { snapMoveToSpanGuides } from './span-snap-move';
 
 const box = { x: 103, y: 50, width: 40, height: 20 };
@@ -15,6 +16,13 @@ describe('snapMoveToSpanGuides', () => {
 		const result = snapMoveToSpanGuides(box, { ...off, others: [other], snapToShape: true });
 		expect(result.x).toBe(100);
 		expect(result.guides).toContainEqual(expect.objectContaining({ axis: 'x', pos: 100 }));
+	});
+
+	it('snaps over the same distance as the other canvases unless told otherwise', () => {
+		const near = { others: [other], snapToShape: true, gridSize: null, rulerGuides: null };
+		const at = (gap: number) => ({ ...box, x: other.x - gap, width: 500 });
+		expect(snapMoveToSpanGuides(at(SNAP_THRESHOLD - 1), near).x).toBe(other.x);
+		expect(snapMoveToSpanGuides(at(SNAP_THRESHOLD + 1), near).x).toBe(other.x - 7);
 	});
 
 	it('applies the grid after the shape snap', () => {
