@@ -32,12 +32,13 @@ const inSet = (set: UndoneStep['deletions'], { client, clock }: Y.ID): boolean =
 const inRanges = (ranges: readonly DrawnRange[] | undefined, { client, clock }: Y.ID): boolean =>
 	!!ranges?.some(([by, from, to]) => by === client && clock >= from && clock < to);
 
+const idKey = ({ client, clock }: Y.ID): string => `${client}:${clock}`;
+
 const same = (a: Y.ID | null, b: Y.ID): boolean => !!a && Y.compareIDs(a, b);
 
 const rawOf = (item: Y.Item): unknown => item.content.getContent().at(-1);
 
 interface LostValue {
-	item: Y.Item;
 	pivot: PivotTable;
 	/** The definition the undone step had replaced. */
 	replaced: boolean;
@@ -53,23 +54,27 @@ function lostValues(
 	const items: LostValue[] = [];
 	const current = map._map.get(key);
 	// Each person's own earlier values are behind the last one they wrote: `origin` leads there.
-	const chains: (Y.ID | null)[] = [current?.origin ?? null];
+	const chains = new Set<string>();
+	const expect = (origin: Y.ID | null | undefined): void => {
+		if (origin) chains.add(idKey(origin));
+	};
+	expect(current?.origin);
+	let read = 0;
 	for (let item = current?.left ?? null; item; item = item.left) {
-		const { lastId, origin } = item;
-		const chain = chains.findIndex((id) => same(id, lastId));
-		if (chain >= 0) chains[chain] = origin;
-		else chains.push(origin);
+		const seen = chains.delete(idKey(item.lastId));
+		expect(item.origin);
 		if (!item.deleted) continue;
-		const now = inSet(transaction.deleteSet, item.id);
-		const lost = chain < 0 && now;
-		const replaced = !!step && inSet(step.deletions, item.id);
+		const now = Y.isDeleted(transaction.deleteSet, item.id);
+		const lost = !seen && now;
+		const replaced = !!step && Y.isDeleted(step.deletions, item.id);
 		const undone = !!step && (now || replaced);
 		if (!lost && !undone) continue;
 		const raw = rawOf(item);
 		if (!isRecord(raw)) continue;
-		if (items.length === MAX_FORMER) return { items, more: true };
+		// One that cannot be read counts too: checking it is most of the work.
+		if (read++ === MAX_FORMER) return { items, more: true };
 		const pivot = pivotSpec.decode(raw.d);
-		if (pivot) items.push({ item, pivot, replaced });
+		if (pivot) items.push({ pivot, replaced });
 	}
 	return { items, more: false };
 }
@@ -112,7 +117,12 @@ export function mergedPivots(input: MergeInput): MergedReport[] {
 			const entry = id === undefined ? undefined : map._map.get(key);
 			if (!entry || entry.deleted) continue;
 			const { client } = entry.id;
-			/** An older release adds no range, so only the writer tells its cells apart. */
+			/**
+			 * Whether the ranges say who drew the cells. A room only older releases wrote has none, so
+			 * there the writer tells. One of those that edits a report copies the ranges it read and adds
+			 * none for its own cells, which then count as foreign: only cells that also differ from the
+			 * layout are affected, and only by a mark.
+			 */
 			const stamped = !!pivot.drawn?.by.length;
 			const foreign = (row: number, col: number): boolean => {
 				const item = itemAt(row, col);
@@ -155,7 +165,7 @@ export function mergedPivots(input: MergeInput): MergedReport[] {
 					if (same(from.redone, item.id)) return from;
 				return undefined;
 			};
-			const formers = items.map(({ item: lost, pivot: former, replaced }): FormerReport => {
+			const formers = items.map(({ pivot: former, replaced }): FormerReport => {
 				const live = (row: number, col: number): Y.Item | undefined => {
 					const item = rangeContains(former.location, { row, col }) ? itemAt(row, col) : undefined;
 					return item?.deleted ? undefined : item;
@@ -168,10 +178,6 @@ export function mergedPivots(input: MergeInput): MergedReport[] {
 						if (inRanges(former.drawn?.by, item.id)) return true;
 						const from = replaced ? revived(item) : undefined;
 						return !!from && inRanges(former.drawn?.by, from.id);
-					},
-					suspect(row, col) {
-						const item = live(row, col);
-						return !!item && (item.id.client === lost.id.client || !!revived(item));
 					},
 				};
 			});
@@ -196,7 +202,7 @@ export function restoreUndonePivots(
 		const last = map._map.get(key);
 		if (!last || !inSet(transaction.deleteSet, last.id)) continue;
 		let former = last.left;
-		while (former && !inSet(step.deletions, former.id)) former = former.left;
+		while (former && !Y.isDeleted(step.deletions, former.id)) former = former.left;
 		const raw = former && rawOf(former);
 		if (isRecord(raw)) map.set(key, raw);
 	}

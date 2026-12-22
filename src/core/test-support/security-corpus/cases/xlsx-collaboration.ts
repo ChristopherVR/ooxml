@@ -1,5 +1,6 @@
 import * as Y from 'yjs';
 
+import { getCell } from '../../../xlsx/cells';
 import { bindWorkbookSession, type WorkbookCollabHost } from '../../../xlsx/collab/bind';
 import { sharedWorkbook } from '../../../xlsx/collab/schema';
 import { createEditSession } from '../../../xlsx/edit/session';
@@ -55,5 +56,44 @@ export const cases: readonly SecurityCase[] = [
 			views: [{ id: LAST, name: 'table', filters: [] }],
 			saved: true,
 		},
+	},
+	{
+		name: 'a report location as large as the sheet is never walked after a merge',
+		// The walk this replaced took 17 billion steps.
+		limits: { ms: 10_000, heapMb: 256 },
+		run() {
+			const workbook = createWorkbook({ sheets: ['Data', 'Summary'] });
+			const edit = createEditSession(workbook);
+			['Kind', 'Sum', 'Fruit', '3', 'Veg', '4'].forEach((text, n) =>
+				edit.setCellInput(0, Math.floor(n / 2), n % 2, text),
+			);
+			const name = edit.createPivotTable(
+				1,
+				{ row: 0, col: 0 },
+				{ source: 'Data!A1:B3', rowField: 'Kind', valueField: 'Sum' },
+			);
+			const doc = new Y.Doc();
+			doc.clientID = 2;
+			const errors: unknown[] = [];
+			bindWorkbookSession(hostOf(doc), edit, { onError: (error) => errors.push(error) });
+			const peer = new Y.Doc();
+			peer.clientID = 1; // The lower id loses the write made at the same moment.
+			Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+			const { pivots } = sharedWorkbook(peer).parts;
+			const [key, entry] = [...pivots.entries()][0] as [string, { i: number; d: object }];
+			const location = { start: { row: 0, col: 0 }, end: { row: 1_048_575, col: 16_383 } };
+			pivots.set(key, { ...entry, d: { ...entry.d, location } });
+			edit.updatePivotTable(1, name, { valueCaption: 'Total' });
+			edit.setCellInput(1, 9, 3, 'mine');
+			Y.applyUpdate(doc, Y.encodeStateAsUpdate(peer, Y.encodeStateVector(doc)));
+			const sheet = edit.workbook.sheets[1]!;
+			return {
+				errors: errors.length,
+				caption: sheet.pivotTables?.[0]?.valueCaption,
+				first: getCell(sheet, 1, 0)?.value,
+				typed: getCell(sheet, 9, 3)?.value,
+			};
+		},
+		expected: { errors: 0, caption: 'Total', first: 'Fruit', typed: 'mine' },
 	},
 ];

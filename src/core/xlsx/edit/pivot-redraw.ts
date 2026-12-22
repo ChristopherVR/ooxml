@@ -14,7 +14,7 @@ import {
 	rangeContains,
 	rangesIntersect,
 } from '../address';
-import { deleteCell, getCell, putCell } from '../cells';
+import { deleteCell, forEachCellInRange, getCell, putCell } from '../cells';
 import type { CellValue, PivotTable, Workbook, Worksheet } from '../model';
 import { pivotGrid, type PivotGrid } from '../pivot/aggregate';
 import { isPivotFill, markPivotOutput, pivotFills, pivotOutputMixed } from '../pivot/output-marks';
@@ -29,8 +29,6 @@ export interface FormerReport {
 	pivot: PivotTable;
 	/** Proven: its drawing wrote what the cell holds now. */
 	drew(row: number, col: number): boolean;
-	/** Not proven, but its author wrote the cell: worth a mark when it looks like the drawing. */
-	suspect(row: number, col: number): boolean;
 }
 
 /** A report whose cells may not be its own after a merge. */
@@ -197,20 +195,21 @@ export function redrawPivots(
 					if (!own) drawn.push({ sheet: index, row, col });
 				}
 			for (const former of formers) {
-				const { start, end } = former.pivot.location;
-				for (let { row } = start; row <= end.row; row++)
-					for (let { col } = start; col <= end.col; col++) {
-						const at = { row, col };
-						if (rangeContains(location, at)) continue;
-						const cell = getCell(sheet, row, col);
-						if (!cell || cell.value === null || cell.formula !== undefined) continue;
-						const proven = former.drew(row, col);
-						if (!proven && !former.suspect(row, col)) continue;
-						if (intersectsPivot(sheet, { start: at, end: at })) continue;
-						if (!looksLike(former, row, col, cell.value)) continue;
-						if (proven) clear(row, col);
-						else left = true;
-					}
+				// The location comes from the room and can be the whole sheet: visit stored cells only.
+				const own: { row: number; col: number }[] = [];
+				forEachCellInRange(sheet, former.pivot.location, (cell, row, col) => {
+					const at = { row, col };
+					if (
+						cell.value !== null &&
+						cell.formula === undefined &&
+						!rangeContains(location, at) &&
+						former.drew(row, col) &&
+						!intersectsPivot(sheet, { start: at, end: at }) &&
+						looksLike(former, row, col, cell.value)
+					)
+						own.push(at);
+				});
+				for (const { row, col } of own) clear(row, col);
 			}
 			return left;
 		}
