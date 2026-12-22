@@ -30,7 +30,7 @@ export interface VisioFormulaWrite {
 	apply(): () => void;
 }
 export interface VisioFormulaWriter {
-	/** The edit with each size, pin and angle inside the limits its cell sets. */
+	/** The edit with each size, pin and angle it changes inside the limits its cell sets. */
 	limited<T extends VisioGeometryEdit>(edit: T): T;
 	/** Undefined for a cell that takes a plain constant. */
 	plan(name: string, value: number): VisioFormulaWrite | undefined;
@@ -161,16 +161,19 @@ export function visioFormulaWriter(
 		put(values);
 		return () => put(saved);
 	};
+	/** A value the edit leaves as it is saved never asks its limits, which may not be readable. */
+	const limitChanged = (name: string, value: number): number =>
+		Number(attribute(cells(shape).get(name), 'V')) === value ? value : limit(name, value);
 	return {
 		limited(given) {
 			const edit = { ...given } as VisioGeometryEdit;
 			if (edit.type === 'move-shape') {
-				edit.x = limit('PinX', edit.x);
-				edit.y = limit('PinY', edit.y);
+				edit.x = limitChanged('PinX', edit.x);
+				edit.y = limitChanged('PinY', edit.y);
 			} else if (edit.type === 'resize-shape') {
-				edit.width = limit('Width', edit.width);
-				edit.height = limit('Height', edit.height);
-			} else if (edit.type === 'rotate-shape') edit.angle = limit('Angle', edit.angle);
+				edit.width = limitChanged('Width', edit.width);
+				edit.height = limitChanged('Height', edit.height);
+			} else if (edit.type === 'rotate-shape') edit.angle = limitChanged('Angle', edit.angle);
 			return edit as typeof given;
 		},
 		plan(name, value) {

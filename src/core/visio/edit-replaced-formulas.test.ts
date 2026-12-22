@@ -204,6 +204,23 @@ describe('a plain edit of a cell that holds a formula', () => {
 			expect(bytes).toEqual(before);
 		},
 	);
+	const unreadable = 'BOUND(3,0,FALSE,0,6)';
+	it.each([
+		['PinY', { ...move, y: 3 }, 'PinX', 5],
+		['PinX', { ...move, x: 3 }, 'PinY', 4],
+		['Height', { ...resize, height: 1 }, 'Width', 4],
+		['Width', { ...resize, width: 2 }, 'Height', 2],
+		['Height', { ...resize, height: 1, anchor: { x: 0, y: 0 } }, 'Width', 4],
+	] as [string, VisioEdit, string, number][])(
+		'never asks the limits of %s when the edit leaves it alone',
+		async (name, edit, changed, expected) => {
+			const { bytes } = await editVsdx(await page(shape('1', sheet({ [name]: unreadable }))), [
+				edit,
+			]);
+			expect((await read(bytes, '1', changed)).value).toBe(expected);
+			expect((await read(bytes, '1', name)).formula).toBe(unreadable);
+		},
+	);
 	it('keeps a handle resize whose size meets its limit at the anchor', async () => {
 		const bytes = await page(
 			shape('1', sheet({ Width: 'BOUND(2 IN,0,FALSE,0 IN,3 IN)', LocPinX: 'Width*0.5' })),
