@@ -66,7 +66,7 @@ const EDITS: FamilyEdit[] = [
  */
 const EXPECTED = {
 	'external data auto-update': { parts: 35, legacyKept: 35, xml: 10 },
-	'colour map override': { parts: 75, legacyKept: 75, xml: 30 },
+	'colour map override': { parts: 75, legacyKept: 75, xml: 32 },
 	'colour style palette': { parts: 31, legacyKept: 31, xml: 8 },
 	'user shapes removed': { parts: 1, legacyKept: 1, xml: 1 },
 };

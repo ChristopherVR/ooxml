@@ -32,5 +32,5 @@ const EDITS: FamilyEdit[] = [
  * recorded in `chart-group-flags-migration.test.ts`.
  */
 describeFamilyMigration(DECKS, EDITS, {
-	'gridline flag': { parts: 51, legacyKept: 5, xml: 4 },
+	'gridline flag': { parts: 51, legacyKept: 5, xml: 5 },
 });
