@@ -90,6 +90,7 @@ export {
 	exportSlideToSvgBlob,
 	exportAllSlidesToSvg,
 	exportAllSlidesToSvgBlobs,
+	exportDeckSvgBlobs,
 } from './export-svg';
 export type { SvgExportSingleSlideOptions, SvgExportAllOptions } from './export-svg';
 

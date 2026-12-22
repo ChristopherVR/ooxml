@@ -9,7 +9,10 @@ style and their rows grow for the text, charts have axes, legends and labels, eq
 instead of printed as "[Equation]", Chinese and Japanese text wraps at its box, and Arabic text
 reads right to left with its bullets at the right.
 
-The export also tells you what it left out, such as a glow or a 3-D bevel, slide by slide. The files
+Shadows, glow, soft edges and reflections come along too, and so do text columns and picture
+bullets. The viewers print slides through the same drawing.
+
+The export also tells you what it left out, such as a 3-D bevel, slide by slide. The files
 load nothing from the web.
 
 ![A slide exported before and after the change](../assets/powerpoint-svg-deck-export.webp)

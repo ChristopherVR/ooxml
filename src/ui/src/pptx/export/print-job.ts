@@ -93,8 +93,8 @@ export interface PrintJobPlan {
 	readonly slideIndices: readonly number[];
 	readonly output: PrintJobOutput;
 	/**
-	 * `true` when the document can only be assembled after awaiting slide
-	 * captures. A `window.open` based opener must then open its window before
+	 * `true` when the document can only be assembled after awaiting the slides
+	 * (their captures, or their vector drawing). A `window.open` based opener must then open its window before
 	 * the first await (`openPendingPrintWindow`), or the browser blocks it as a
 	 * popup; it can open the finished document in one call otherwise.
 	 */
@@ -186,7 +186,7 @@ export function planPrintJob(settings: PrintJobSettings, deck: PrintJobDeck): Pr
 		printWhat: validated.printWhat,
 		slideIndices,
 		output,
-		openWindowFirst: output === 'raster',
+		openWindowFirst: output !== 'outline',
 		orientation: validated.orientation,
 		title: printJobTitle(validated),
 	};

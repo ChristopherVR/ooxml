@@ -163,6 +163,19 @@ describe('usePrint', () => {
 		expect(html).not.toContain('Title 6');
 	});
 
+	it('draws the slides with the theme font of the deck', async () => {
+		const openPrintWindow = vi.fn().mockReturnValue(true);
+		const { print } = usePrint({
+			slides: ref(makeSlides(1)),
+			activeSlideIndex: ref(0),
+			rasterizeSlide: vi.fn(),
+			openPrintWindow,
+			printContext: () => ({ theme: { fontScheme: { minorFont: { latin: 'Deck Body Font' } } } }),
+		});
+		await print(baseSettings());
+		expect(openPrintWindow.mock.calls[0][0]).toContain('Deck Body Font');
+	});
+
 	it('prints chart geometry through the core SVG exporter', async () => {
 		const chartSlide: PptxSlide = {
 			id: 'chart-slide',
@@ -197,8 +210,7 @@ describe('usePrint', () => {
 
 		expect(rasterizeSlide).not.toHaveBeenCalled();
 		const html = openPrintWindow.mock.calls[0][0] as string;
-		expect(html).toContain('data-pptx-element="chart"');
-		expect(html).toContain('data-chart-mark="bar"');
+		expect(html).toMatch(/>\s*A\s*</u);
 		expect(html).not.toContain('>chart</text>');
 	});
 

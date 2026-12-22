@@ -1075,6 +1075,13 @@ const printer = usePrint({
 	rasterizeSlide,
 	slideSize: canvasSize,
 	handoutMaster,
+	printContext: () => ({
+		theme: pptxTheme.value,
+		tableStyleMap: tableStyleMap.value,
+		headerFooter: headerFooter.value,
+		customProperties: customProperties.value,
+		firstSlideNumber: deck.firstSlideNumber.value,
+	}),
 	canOpen: () => dialogAvailable('print'),
 });
 

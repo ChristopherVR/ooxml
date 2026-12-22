@@ -1,18 +1,24 @@
-import type { CanvasSize, PrintJobCapture, PrintJobPlan, PrintSettings } from 'ooxml-ui/pptx';
+import type {
+	CanvasSize,
+	PrintJobCapture,
+	PrintJobPlan,
+	PrintSettings,
+	VectorPrintContext,
+} from 'ooxml-ui/pptx';
 import {
 	buildOutlinePrintJobDocument,
 	buildRasterPrintJobDocument,
-	buildVectorPrintJobDocument,
+	openPendingPrint,
 	planPrintJob,
 	printHtmlDocument,
 	printJobRasterFallback,
+	vectorPrintDocument,
 } from 'ooxml-ui/pptx';
 import type { PptxHandoutMaster, PptxSlide } from 'pptx-viewer-core';
 
 import { createTranslator } from '../../i18n/translator';
 import type { Translator } from '../../i18n/translator';
 import type { RasterizeSlide } from './export-controller.svelte';
-import { exportSlideToSvg } from './export-svg';
 
 /**
  * Print flow: the shared `planPrintJob` decides what prints (range, current
@@ -20,15 +26,15 @@ import { exportSlideToSvg } from './export-svg';
  * the shared `build*PrintJobDocument` functions assemble the DOMPurify-hardened
  * document. This module (the Svelte counterpart of Vue's `usePrint`) keeps
  * only its capture and its opener: it exports direct slide pages as vector SVG
- * (captured instead when the export throws), rasterises notes/handout
+ * (captured instead when the export cannot draw one), rasterises notes/handout
  * thumbnails, and opens the print surface.
  *
  * **Print surface / popup-blocker caveats:** the default opener renders the
  * document into a hidden same-origin `<iframe srcdoc>` and calls
  * `contentWindow.print()`, so no popup window is involved and popup blockers
  * cannot interfere (`document.write` is avoided too). iOS and iPadOS print the
- * parent page for an iframe, so there it opens a print window instead, which a
- * popup blocker can refuse once the print flow has awaited its capture. A host that prefers a
+ * parent page for an iframe, so there it opens a print window instead, before it
+ * draws or captures the slides. A host that prefers a
  * visible print window can inject its own {@link OpenPrintWindow} via the
  * controller deps; note that a `window.open`-based opener only succeeds inside
  * a user gesture (a click handler) and returns `null` under popup blockers,
@@ -67,6 +73,8 @@ export interface PrintDeps {
 	 * rects, in the `handouts` print mode.
 	 */
 	getHandoutMaster?(): PptxHandoutMaster | undefined;
+	/** The deck's theme, table styles and field values, for the vector export. */
+	getPrintContext?(): VectorPrintContext | undefined;
 	/** Live translator for the print window title. English when omitted. */
 	getTranslator?(): Translator;
 }
@@ -79,24 +87,6 @@ export interface PrintDeps {
  */
 export function defaultOpenPrintWindow(htmlDocument: string): boolean {
 	return printHtmlDocument(htmlDocument);
-}
-
-/** The vector document of a `vector` plan, or `undefined` when the SVG export threw. */
-function vectorDocument(
-	plan: PrintJobPlan,
-	title: string,
-	slides: PptxSlide[],
-	size: CanvasSize,
-): string | undefined {
-	try {
-		const svgs = plan.slideIndices.map((index) =>
-			exportSlideToSvg(slides[index] as PptxSlide, size.width, size.height),
-		);
-		return buildVectorPrintJobDocument(plan, title, svgs, size);
-	} catch (err) {
-		console.warn('[PowerPointViewer] SVG print failed, falling back to raster:', err);
-		return undefined;
-	}
 }
 
 /**
@@ -123,12 +113,24 @@ export async function printSlides(deps: PrintDeps, options: PrintOptions = {}): 
 		return openWindow(buildOutlinePrintJobDocument(plan, title(plan), slides));
 	}
 
+	// Drawing and capturing both await: the default surface opens its window now where it needs one.
+	const pending = deps.openPrintWindow
+		? { print: deps.openPrintWindow, cancel: () => {} }
+		: openPendingPrint(t('pptx.print.preparingToPrint'));
+	if (!pending) {
+		return false;
+	}
+
 	// Full-page slides use the core data-model SVG exporter. This preserves
 	// rich vector content such as chart marks and avoids DOM raster capture.
 	if (plan.output === 'vector') {
-		const html = vectorDocument(plan, title(plan), slides, deps.getCanvasSize());
+		const html = await vectorPrintDocument(plan, title(plan), {
+			...deps.getPrintContext?.(),
+			slides,
+			size: deps.getCanvasSize(),
+		});
 		if (html !== undefined) {
-			return openWindow(html);
+			return pending.print(html);
 		}
 	}
 
@@ -138,11 +140,16 @@ export async function printSlides(deps: PrintDeps, options: PrintOptions = {}): 
 	const job = printJobRasterFallback(plan);
 	const printScaleMultiplier = deps.getPrintHighQuality?.() ? 2 : 1;
 	const captures: PrintJobCapture[] = [];
-	for (const slideIndex of job.slideIndices) {
-		const canvas = await deps.rasterizeSlide(slideIndex, printScaleMultiplier);
-		captures.push({ slideIndex, dataUrl: canvas.toDataURL('image/png') });
+	try {
+		for (const slideIndex of job.slideIndices) {
+			const canvas = await deps.rasterizeSlide(slideIndex, printScaleMultiplier);
+			captures.push({ slideIndex, dataUrl: canvas.toDataURL('image/png') });
+		}
+	} catch (error) {
+		pending.cancel();
+		throw error;
 	}
-	return openWindow(
+	return pending.print(
 		buildRasterPrintJobDocument(job, title(job), captures, slides, deps.getHandoutMaster?.()),
 	);
 }

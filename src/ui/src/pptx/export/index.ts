@@ -79,6 +79,8 @@ export * from './print-frame';
 // The print job plan every binding's Print dialog runs (slides, output path,
 // window timing, translated title) and the documents it assembles.
 export * from './print-job';
+// The slides of a vector print, drawn with the deck's theme, table styles, fields and pictures.
+export * from './vector-print';
 // Pure WebM video planning: frame-segment timing, fps maths, MediaRecorder MIME
 // selection. The MediaRecorder/canvas capture driver stays in each binding.
 export * from './video-plan';

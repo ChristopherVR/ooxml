@@ -8,7 +8,12 @@
  */
 import { currentWebKitEnvironment, isIosWebKit } from '../render/webkit-engine';
 import type { WebKitEnvironment } from '../render/webkit-engine';
-import { openPrintWindow, printWhenFontsReady } from './print-window';
+import {
+	finishPrintWindow,
+	openPendingPrintWindow,
+	openPrintWindow,
+	printWhenFontsReady,
+} from './print-window';
 
 /** How long the hidden print iframe survives if `afterprint` never fires. */
 export const PRINT_FRAME_FALLBACK_TTL_MS = 60_000;
@@ -35,6 +40,38 @@ export function printHtmlDocument(htmlDocument: string, options: PrintHtmlOption
 		return openPrintWindow(htmlDocument);
 	}
 	return printInHiddenFrame(options.doc ?? document, htmlDocument);
+}
+
+/** A print whose document is still being put together. */
+export interface PendingPrint {
+	/** Print the finished document; `false` when the surface could not be opened. */
+	print(htmlDocument: string): boolean;
+	/** Give up: closes the window that waits for the document, if there is one. */
+	cancel(): void;
+}
+
+/**
+ * Like {@link printHtmlDocument} for a document that takes awaiting: called inside the click, it
+ * opens the window right away where one is needed (iOS), with `preparingLabel` in it. `null` when
+ * that window was blocked.
+ */
+export function openPendingPrint(
+	preparingLabel: string,
+	options: PrintHtmlOptions = {},
+): PendingPrint | null {
+	if (!printNeedsWindow(options.env ?? currentWebKitEnvironment())) {
+		return { print: (html) => printHtmlDocument(html, options), cancel: () => {} };
+	}
+	const pending = openPendingPrintWindow(preparingLabel);
+	return (
+		pending && {
+			print: (html) => {
+				finishPrintWindow(pending, html);
+				return true;
+			},
+			cancel: () => pending.close(),
+		}
+	);
 }
 
 /**

@@ -170,6 +170,10 @@ import { exportSlideToSvg, exportSlideToSvgBlob, exportSlideAsSvg } from 'pptx-s
 `width`/`height` are the canvas size in pixels from the `onload` payload. The `exportAll*`
 variants take the full parsed `PptxData` from a [`pptx-viewer-core`](/core/) handler.
 
+These functions know only what you pass them. For files that leave the browser, use
+`exportDeckSvgBlobs(data, options?)`: it draws with the deck's theme, table styles and fields, puts
+the pictures inside the files, and resolves to `{ blobs, slideIndices, warnings }`.
+
 Options (`SvgExportSingleSlideOptions` / `SvgExportAllOptions`):
 
 | Option              | Type       | Default | Description                                    |

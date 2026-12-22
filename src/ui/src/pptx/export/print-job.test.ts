@@ -69,7 +69,7 @@ describe('planPrintJob', () => {
 		expect(plan.printWhat).toBe('slides');
 		expect(plan.output).toBe('vector');
 		expect(plan.slideIndices).toStrictEqual([0, 1, 2]);
-		expect(plan.openWindowFirst).toBeFalsy();
+		expect(plan.openWindowFirst).toBeTruthy();
 		expect(plan.orientation).toBe('landscape');
 		expect(plan.title).toStrictEqual({ key: 'pptx.sections.slides' });
 	});

@@ -150,6 +150,17 @@ describe('usePrintHandlers print jobs', () => {
 		expect(html).not.toContain('data:image/png');
 	});
 
+	it('draws the slides with the theme font of the deck', async () => {
+		const handlers = renderPrintHandlers({
+			slides: makeSlides(1),
+			printContext: { theme: { fontScheme: { minorFont: { latin: 'Deck Body Font' } } } },
+		});
+
+		await print(handlers, settings());
+
+		expect(printedHtml()).toContain('Deck Body Font');
+	});
+
 	it('captures only the planned slide for notes pages', async () => {
 		const setActiveSlideIndex = vi.fn();
 		const handlers = renderPrintHandlers({

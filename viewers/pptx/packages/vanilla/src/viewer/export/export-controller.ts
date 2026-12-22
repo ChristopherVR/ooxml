@@ -85,6 +85,8 @@ export interface ExportControllerDeps {
 	getIncludeHiddenSlides?: ExportCaptureDeps['getIncludeHiddenSlides'];
 	/** Options > Advanced > "High quality" raster scale for the print fallback path. */
 	getPrintHighQuality?: ExportCaptureDeps['getPrintHighQuality'];
+	/** Whether this viewer draws the deck's linked web content. */
+	getLinkedContentAllowed?: ExportCaptureDeps['getLinkedContentAllowed'];
 	/** The document the capture stage is mounted in. */
 	doc?: Document;
 	/** Mount a slide on the capture stage, for the vector PDF export. */
@@ -192,6 +194,7 @@ export function createExportController(deps: ExportControllerDeps): ExportContro
 		getTranslator: deps.getTranslator,
 		getIncludeHiddenSlides: deps.getIncludeHiddenSlides,
 		getPrintHighQuality: deps.getPrintHighQuality,
+		getLinkedContentAllowed: deps.getLinkedContentAllowed,
 	};
 
 	type PrintModule = typeof import('./export-print');

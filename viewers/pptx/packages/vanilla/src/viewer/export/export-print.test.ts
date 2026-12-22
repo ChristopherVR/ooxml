@@ -83,8 +83,32 @@ describe('runPrint', () => {
 		expect(html).toContain('size: landscape');
 		expect(html.match(/print-slide-page/gu)?.length).toBeGreaterThanOrEqual(3);
 		expect(html).toContain('<svg xmlns="http://www.w3.org/2000/svg"');
-		expect(html).toContain('data-chart-mark="bar"');
+		expect(html).toMatch(/>\s*Q1\s*</u);
 		expect(html).not.toContain(PNG_DATA_URL);
+	});
+
+	it('draws the slides with the theme font of the deck and without withheld web pictures', async () => {
+		const deps = makeDeps(1);
+		const box = { x: 0, y: 0, width: 300, height: 50 };
+		deps.store.set({
+			fontScheme: { minorFont: { latin: 'Deck Body Font' } },
+			slides: [
+				{
+					id: 's',
+					elements: [
+						{ id: 't', type: 'text', text: 'Body', ...box },
+						{ id: 'p', type: 'picture', imageData: 'https://example.com/a.png', ...box },
+					],
+				} as unknown as PptxSlide,
+			],
+		});
+		const openPrintWindow = vi.fn((_html: string) => true);
+
+		await runPrint(deps, { openPrintWindow });
+
+		const html = openPrintWindow.mock.calls[0][0];
+		expect(html).toContain('Deck Body Font');
+		expect(html).not.toContain('example.com');
 	});
 
 	it('prints only the current slide for the current range', async () => {

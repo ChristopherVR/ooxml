@@ -98,6 +98,8 @@ Complete public surface (exact signatures):
 exportSlideToSvg(slide: PptxSlide, width: number, height: number, options?: SvgExportOptions): string;
 exportSlideToSvgBlob(slide: PptxSlide, width: number, height: number, options?: SvgExportOptions): Blob;
 exportAllSlidesToSvg(data: PptxData, options?: SvgExportOptions): string[];
+// Files drawn with the deck's theme and table styles, with their pictures inside
+exportDeckSvgBlobs(data: PptxData, options?): Promise<{ blobs: Blob[]; slideIndices: number[]; warnings: DeckSvgWarning[] }>;
 
 // Presentation bytes
 savePptx(bytes: Uint8Array, fileName: string): void;
@@ -178,7 +180,9 @@ print(
 `slidesPerPage` (`1 | 2 | 3 | 4 | 6 | 9`, default `6`), `slideRange`
 (`'all' | 'current' | 'custom'`), `customRangeFrom`, `customRangeTo`. Slides print as vector SVG
 and the outline as HTML (no rasterisation); notes and handouts rasterise each selected slide via
-`captureSlide`.
+`captureSlide`. The optional last argument passes the deck's theme, table styles and fields to the
+vector pages. When a slide holds something the SVG would leave out, such as a linked picture, the
+slides are captured instead.
 
 ## Progress and cancellation
 

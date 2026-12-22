@@ -68,6 +68,33 @@ describe('isSafeSvgMarkup', () => {
 	it('rejects markup containing a <script> tag', () => {
 		expect(isSafeSvgMarkup(`<svg>${SCRIPT_PAYLOAD}</svg>`)).toBeFalsy();
 	});
+
+	it('accepts the words of a slide that look like code', () => {
+		for (const words of [' onclick = run()', 'javascript:', 'an onload=x'])
+			expect(isSafeSvgMarkup(`<svg><text aria-label="${words}">${words}</text></svg>`)).toBe(
+				!words.includes('javascript:'),
+			);
+		expect(isSafeSvgMarkup('<svg><text>javascript:</text></svg>')).toBeTruthy();
+	});
+
+	it('still finds handlers, whatever the markup around them', () => {
+		for (const markup of [
+			'<svg onload="x()"></svg>',
+			'<svg><g fill="a"onclick="x()"/></svg>',
+			'<svg><g title=">" onclick="x()"/></svg>',
+			"<svg><g title='\"' onclick='x()'/></svg>",
+			'<svg><a href="javascript:x()"/></svg>',
+			'<svg><feImage href="https://example.com/a.svg"/></svg>',
+		])
+			expect(isSafeSvgMarkup(markup), markup).toBeFalsy();
+	});
+
+	it('lets a <use> repeat only an object of the same slide', () => {
+		expect(isSafeSvgMarkup('<svg><use href="#a" xlink:href="#a"/></svg>')).toBeTruthy();
+		for (const target of ['https://example.com/a.svg#b', 'data:image/svg+xml,x#b', '&#104;ttps:x'])
+			for (const name of ['href', 'xlink:href'])
+				expect(isSafeSvgMarkup(`<svg><use href="#a" ${name}="${target}"/></svg>`)).toBeFalsy();
+	});
 });
 
 describe('sanitizePixelDimension', () => {

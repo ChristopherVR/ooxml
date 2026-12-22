@@ -20,6 +20,7 @@ export type { ExportCaptureDeps } from './export-types';
 export {
 	exportAllSlidesToSvg,
 	exportAllSlidesToSvgBlobs,
+	exportDeckSvgBlobs,
 	exportSlideToSvg,
 	exportSlideToSvgBlob,
 } from './export-svg';

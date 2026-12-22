@@ -31,7 +31,12 @@ import {
 	renderElementTiled,
 	renderElementTilesRaster,
 } from './export-raster-tiles';
-import { exportAllSlidesToSvg, exportSlideToSvg, exportSlideToSvgBlob } from './export-svg';
+import {
+	exportAllSlidesToSvg,
+	exportDeckSvgBlobs,
+	exportSlideToSvg,
+	exportSlideToSvgBlob,
+} from './export-svg';
 import {
 	clampGifDimensions,
 	encodeGif,
@@ -70,6 +75,13 @@ export class ExportService {
 	/** Build SVG strings for all selected slides in a parsed presentation. */
 	exportAllSlidesToSvg(data: PptxData, options?: SvgExportOptions): string[] {
 		return exportAllSlidesToSvg(data, options);
+	}
+
+	/** Every slide as an SVG file, drawn with the deck's context and with its pictures inside. */
+	exportDeckSvgBlobs(
+		...args: Parameters<typeof exportDeckSvgBlobs>
+	): ReturnType<typeof exportDeckSvgBlobs> {
+		return exportDeckSvgBlobs(...args);
 	}
 
 	/**

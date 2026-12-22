@@ -38,6 +38,7 @@ export {
 	exportSlideToSvgBlob,
 	exportAllSlidesToSvg,
 	exportAllSlidesToSvgBlobs,
+	exportDeckSvgBlobs,
 } from './viewer';
 export type {
 	PowerPointViewerProps,

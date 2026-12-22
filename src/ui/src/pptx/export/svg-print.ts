@@ -123,12 +123,38 @@ const UNSAFE_SVG_SUBSTRINGS = [
 	'<iframe',
 	'<embed',
 	'<object',
+	'<feimage',
 	// eslint-disable-next-line no-script-url -- security deny-list entry: verifies the scheme is rejected, never executed.
 	'javascript:',
 ];
 
 /** Matches an `on<event>=` handler attribute, e.g. `onload=`, `onclick=`. */
 const EVENT_HANDLER_ATTR_RE = /\son\w+\s*=/iu;
+
+const TAG_RE = /<[^<>]*>/gu;
+const QUOTED_VALUE_RE = /"[^"]*"|'[^']*'/gu;
+
+/**
+ * The part of the markup the deny-list looks at: its tags. The words of a slide may well say
+ * "javascript:" or "onclick =". Markup with a `<` or `>` outside a tag is not split, but searched
+ * whole.
+ */
+function taggedMarkup(svg: string): string {
+	return /[<>]/u.test(svg.replace(TAG_RE, '')) ? svg : (svg.match(TAG_RE) ?? []).join('\n');
+}
+
+/** The markup with each quoted attribute value blanked; unchanged when its quotes do not pair up. */
+function withoutValues(markup: string): string {
+	return markup.replace(TAG_RE, (tag) => {
+		const bare = tag.replace(QUOTED_VALUE_RE, ' ');
+		return /["']/u.test(bare) ? tag : bare;
+	});
+}
+
+/** Whether a `<use>` names anything but an object of its own document. */
+function usesForeignObject(markup: string): boolean {
+	return (markup.match(/<use\b[^<>]*>/giu) ?? []).some((tag) => /href\s*=(?!\s*["']#)/iu.test(tag));
+}
 
 /**
  * Guard against a malformed or tampered per-slide SVG string breaking out
@@ -142,7 +168,7 @@ const EVENT_HANDLER_ATTR_RE = /\son\w+\s*=/iu;
  * rejected outright. The deny-list then additionally screens for common
  * SVG-based script-injection vectors (`<script>`, `<foreignObject>` (which
  * can embed arbitrary HTML), `on*=` event handler attributes, `javascript:`
- * URIs) so a crafted-but-still-`<svg>...</svg>`-shaped payload is also
+ * URIs, `<use>` of another document) so a crafted-but-still-`<svg>...</svg>`-shaped payload is also
  * rejected.
  */
 export function isSafeSvgMarkup(svg: string): boolean {
@@ -151,12 +177,13 @@ export function isSafeSvgMarkup(svg: string): boolean {
 		return false;
 	}
 
-	const lower = trimmed.toLowerCase();
+	const markup = taggedMarkup(trimmed);
+	const lower = markup.toLowerCase();
 	if (UNSAFE_SVG_SUBSTRINGS.some((needle) => lower.includes(needle))) {
 		return false;
 	}
 
-	return !EVENT_HANDLER_ATTR_RE.test(trimmed);
+	return !EVENT_HANDLER_ATTR_RE.test(withoutValues(markup)) && !usesForeignObject(markup);
 }
 
 /**
@@ -175,7 +202,12 @@ function sanitizeSlideSvg(svg: string, width: number, height: number): string {
 	if (!isSafeSvgMarkup(svg)) {
 		return '';
 	}
-	const sanitized = sanitizeMarkupOrEmpty(svg, { USE_PROFILES: { svg: true } }).trim();
+	const sanitized = sanitizeMarkupOrEmpty(svg, {
+		USE_PROFILES: { svg: true, svgFilters: true },
+		// Warped text and tiled backgrounds repeat an object of the slide; `isSafeSvgMarkup` has
+		// refused every reference that leaves the document.
+		ADD_TAGS: ['use'],
+	}).trim();
 	if (!sanitized || sanitized.toLowerCase().startsWith('<svg')) {
 		return sanitized;
 	}

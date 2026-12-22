@@ -38,6 +38,7 @@ export type {
 export {
 	exportAllSlidesToSvg,
 	exportAllSlidesToSvgBlobs,
+	exportDeckSvgBlobs,
 	exportSlideAsSvg,
 	exportSlideToSvg,
 	exportSlideToSvgBlob,

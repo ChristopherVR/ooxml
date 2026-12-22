@@ -95,9 +95,23 @@ describe('printSlides', () => {
 		expect(html).toContain('<title>Slides</title>');
 		expect(html).toContain('size: landscape');
 		expect(html).toContain('class="print-slide-page"');
-		expect(html).toContain('data-pptx-element="chart"');
-		expect(html).toContain('data-chart-mark="bar"');
+		expect(html).toMatch(/>\s*Q1\s*</u);
 		expect(html).not.toContain('data:image/png');
+	});
+
+	it('draws the slides with the theme font of the deck', async () => {
+		const slide = {
+			id: 's',
+			elements: [{ id: 't', type: 'text', text: 'Body', x: 0, y: 0, width: 300, height: 50 }],
+		} as unknown as PptxSlide;
+		const harness = make({
+			getSlides: () => [slide],
+			getPrintContext: () => ({
+				theme: { fontScheme: { minorFont: { latin: 'Deck Body Font' } } },
+			}),
+		});
+		await printSlides(harness.deps);
+		expect(harness.html()).toContain('Deck Body Font');
 	});
 
 	it('prints only the active slide for the current range', async () => {

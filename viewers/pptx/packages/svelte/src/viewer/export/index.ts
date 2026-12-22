@@ -15,6 +15,7 @@ export type { SvgExportAllOptions, SvgExportSingleSlideOptions } from './export-
 export {
 	exportAllSlidesToSvg,
 	exportAllSlidesToSvgBlobs,
+	exportDeckSvgBlobs,
 	exportSlideAsSvg,
 	exportSlideToSvg,
 	exportSlideToSvgBlob,

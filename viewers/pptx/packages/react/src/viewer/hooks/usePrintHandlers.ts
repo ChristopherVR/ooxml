@@ -5,10 +5,10 @@
  * What prints, through which path and under which window title is decided
  * once for every binding by the shared `planPrintJob`; this hook keeps only
  * its capture and its opener:
- * 1. **Vector slides**: each planned slide goes through the core SVG
- *    exporter, producing resolution-independent print output that stays sharp
- *    at any DPI, with no slide flicker. Falls back to the raster path when
- *    the export throws.
+ * 1. **Vector slides**: the planned slides go through the core SVG exporter
+ *    with the deck's own context (`vectorPrintDocument`), producing print
+ *    output that stays sharp at any DPI, with no slide flicker. Falls back to
+ *    the raster path when the export cannot draw them.
  * 2. **Raster** (notes pages, handouts, and the vector fallback): each planned
  *    slide is shown on the live stage and captured via html2canvas as a PNG
  *    data URL.
@@ -17,15 +17,16 @@
 import {
 	buildOutlinePrintJobDocument,
 	buildRasterPrintJobDocument,
-	buildVectorPrintJobDocument,
 	finishPrintWindow,
+	linkedContentView,
 	openPendingPrintWindow,
 	openPrintWindow,
 	planPrintJob,
 	printJobRasterFallback,
 	resolveImageResolutionScale,
+	vectorPrintDocument,
 } from 'ooxml-ui/pptx';
-import type { PrintJobPlan } from 'ooxml-ui/pptx';
+import type { PrintJobPlan, VectorPrintContext } from 'ooxml-ui/pptx';
 import type { PptxData, PptxElement, PptxHandoutMaster, PptxSlide } from 'pptx-viewer-core';
 import { useState } from 'react';
 import type { RefObject } from 'react';
@@ -35,7 +36,6 @@ import { useViewerOptionsContext } from '../components/viewer-options-context';
 import { useTranslation } from '../i18n/use-translation';
 import type { CanvasSize } from '../types';
 import { captureSlidesAsPngDataUrls } from '../utils/export';
-import { exportSlideToSvg } from '../utils/export-svg';
 import { buildSaveSlides } from '../utils/template-editing';
 
 /* ------------------------------------------------------------------ */
@@ -57,6 +57,10 @@ export interface UsePrintHandlersInput {
 	templateElementsBySlideId?: Record<string, PptxElement[]>;
 	/** The deck's handout master, painted on every handouts page. */
 	handoutMaster?: PptxHandoutMaster;
+	/** The deck's theme, table styles and field values, for the vector export. */
+	printContext?: VectorPrintContext;
+	/** This viewer draws the deck's linked web content; it is withheld from the export otherwise. */
+	linkedContentAllowed?: boolean;
 	/** @deprecated Pass `canvasSize` and `handoutMaster`; only its `handoutMaster` is still read. */
 	pptxData?: PptxData;
 }
@@ -94,9 +98,12 @@ export function usePrintHandlers(input: UsePrintHandlersInput): PrintHandlersRes
 
 	/** The complete slides (template elements merged back) the plan prints from. */
 	const deckSlides = (): PptxSlide[] =>
-		input.templateElementsBySlideId
-			? buildSaveSlides(slides, input.templateElementsBySlideId)
-			: slides;
+		linkedContentView(
+			input.templateElementsBySlideId
+				? buildSaveSlides(slides, input.templateElementsBySlideId)
+				: slides,
+			input.linkedContentAllowed === true,
+		);
 
 	const plan = (settings: PrintSettings, deck: PptxSlide[]) =>
 		planPrintJob(settings, {
@@ -148,34 +155,10 @@ export function usePrintHandlers(input: UsePrintHandlersInput): PrintHandlersRes
 		}
 	};
 
-	/** Opens the print window now, still inside the click, then captures. */
-	const startRasterPrint = async (job: PrintJobPlan, deck: PptxSlide[]) => {
-		const printWindow = openPendingPrintWindow(t('pptx.print.preparingToPrint'));
-		if (!printWindow) {
-			console.warn(BLOCKED_WARNING);
-			return;
-		}
-		await runRasterPrint(printWindow, job, deck);
-	};
-
-	/** The vector document of a `vector` job, or `undefined` when the SVG export threw. */
-	const vectorDocument = (job: PrintJobPlan, deck: PptxSlide[]): string | undefined => {
-		try {
-			const svgs = job.slideIndices.map((index) =>
-				exportSlideToSvg(deck[index], canvasSize.width, canvasSize.height),
-			);
-			return buildVectorPrintJobDocument(job, title(job), svgs, canvasSize);
-		} catch (err) {
-			console.warn('[PowerPointViewer] SVG print path failed, falling back to raster:', err);
-			return undefined;
-		}
-	};
-
 	/**
-	 * Runs a planned job. The outline and vector slides are assembled
-	 * synchronously, inside the click, and opened in one call; captured pages
-	 * open a placeholder window first. A failed vector export falls back to
-	 * captures: nothing was awaited yet, so that window can still open.
+	 * Runs a planned job. The outline is assembled and opened in one call;
+	 * slides open a placeholder window first, still inside the click, since
+	 * drawing or capturing them awaits.
 	 */
 	const runPrintJob = async (settings: PrintSettings, vector: boolean) => {
 		setIsPrintDialogOpen(false);
@@ -188,12 +171,24 @@ export function usePrintHandlers(input: UsePrintHandlersInput): PrintHandlersRes
 			openNow(buildOutlinePrintJobDocument(job, title(job), deck));
 			return;
 		}
-		const html = vector && job.output === 'vector' ? vectorDocument(job, deck) : undefined;
-		if (html !== undefined) {
-			openNow(html);
+		const printWindow = openPendingPrintWindow(t('pptx.print.preparingToPrint'));
+		if (!printWindow) {
+			console.warn(BLOCKED_WARNING);
 			return;
 		}
-		await startRasterPrint(printJobRasterFallback(job), deck);
+		const html =
+			vector && job.output === 'vector'
+				? await vectorPrintDocument(job, title(job), {
+						...input.printContext,
+						slides: deck,
+						size: canvasSize,
+					})
+				: undefined;
+		if (html !== undefined) {
+			finishPrintWindow(printWindow, html);
+			return;
+		}
+		await runRasterPrint(printWindow, printJobRasterFallback(job), deck);
 	};
 
 	/** Single entry point for the "Print" button inside `PrintDialog`. */

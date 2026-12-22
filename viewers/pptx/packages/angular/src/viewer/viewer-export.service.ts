@@ -334,6 +334,14 @@ export class ViewerExportService {
 				this.loader.canvasSize(),
 				includeHiddenSlides,
 				this.loader.handoutMaster(),
+				{
+					theme: this.loader.theme(),
+					themeColorMap: this.loader.themeColorMap(),
+					tableStyleMap: this.loader.tableStyleMap(),
+					headerFooter: this.loader.headerFooter(),
+					customProperties: this.loader.customProperties(),
+					firstSlideNumber: this.loader.firstSlideNumber(),
+				},
 			);
 		} finally {
 			host.activeSlideIndex.set(original);

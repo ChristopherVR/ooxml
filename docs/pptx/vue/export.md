@@ -70,7 +70,8 @@ API):
 
 ```ts
 import { exportSlideToSvg, exportAllSlidesToSvg } from 'pptx-vue-viewer';
-// also: exportSlideToSvgBlob, exportAllSlidesToSvgBlobs
+// also: exportSlideToSvgBlob, exportAllSlidesToSvgBlobs, and exportDeckSvgBlobs(data), which
+// draws with the deck's theme and table styles and puts the pictures inside the files
 
 const svg: string = exportSlideToSvg(slide, width, height, options);
 const all: string[] = exportAllSlidesToSvg(pptxData, options);

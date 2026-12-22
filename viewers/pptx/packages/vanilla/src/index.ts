@@ -199,6 +199,7 @@ export type {
 export {
 	exportAllSlidesToSvg,
 	exportAllSlidesToSvgBlobs,
+	exportDeckSvgBlobs,
 	exportSlideToSvg,
 	exportSlideToSvgBlob,
 } from './viewer';

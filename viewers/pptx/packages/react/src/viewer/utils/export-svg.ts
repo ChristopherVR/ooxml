@@ -20,6 +20,13 @@ import type { SvgExportOptions, PptxSlide, PptxData } from 'pptx-viewer-core';
 import { downloadBlob } from './export-helpers';
 import type { ExportProgressCallback } from './export-helpers';
 
+/**
+ * All slides with the deck's theme, table styles and fields, and with their pictures inside the
+ * files. The functions below know only the slide they are given.
+ */
+export { exportDeckSvgBlobs } from 'ooxml-ui/pptx';
+export type { DeckSvgFiles } from 'ooxml-ui/pptx';
+
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */

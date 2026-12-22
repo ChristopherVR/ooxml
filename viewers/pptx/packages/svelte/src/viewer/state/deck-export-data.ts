@@ -17,6 +17,7 @@ export function buildDeckExportData(editor: EditorState, loader: PresentationLoa
 		theme: loader.presentationTheme,
 		themeOptions: loader.themeOptions,
 		tableStyleMap: loader.tableStyleMap,
+		firstSlideNumber: loader.firstSlideNumber,
 		slideMasters: loader.slideMasters,
 		notesMaster: loader.notesMaster,
 		handoutMaster: loader.handoutMaster,

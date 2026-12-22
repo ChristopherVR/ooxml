@@ -10,6 +10,8 @@
  * strings, which the print job places in a document that carries the face once, stay as they are.
  */
 
+import { exportDeckSvg } from 'ooxml-core/pptx';
+import type { DeckSvgOptions, DeckSvgResult, PptxData } from 'ooxml-core/pptx';
 import { SYMBOL_FALLBACK_FAMILY } from 'ooxml-core/text';
 
 import { SYMBOL_FALLBACK_CSS } from '../../fonts/symbol-fallback-css';
@@ -39,4 +41,22 @@ export function svgFileBlob(svg: string, options?: SvgFileOptions): Blob {
 	return new Blob([options?.embedSymbolFallback === false ? svg : embedSymbolFallbackFace(svg)], {
 		type: 'image/svg+xml;charset=utf-8',
 	});
+}
+
+/** The slides of a deck as SVG files, and what they leave out or draw differently. */
+export interface DeckSvgFiles extends Omit<DeckSvgResult, 'svgs'> {
+	/** One `image/svg+xml` file per exported slide. */
+	blobs: Blob[];
+}
+
+/**
+ * The slides of a deck as files, drawn with the deck's theme, table styles and field values, and
+ * with their pictures inside. The per-slide functions of the bindings know only the slide.
+ */
+export async function exportDeckSvgBlobs(
+	data: PptxData,
+	{ embedSymbolFallback, ...options }: DeckSvgOptions & SvgFileOptions = {},
+): Promise<DeckSvgFiles> {
+	const { svgs, ...rest } = await exportDeckSvg(data, options);
+	return { ...rest, blobs: svgs.map((svg) => svgFileBlob(svg, { embedSymbolFallback })) };
 }

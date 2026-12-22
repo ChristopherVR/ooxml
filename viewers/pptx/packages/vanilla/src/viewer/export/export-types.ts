@@ -79,4 +79,6 @@ export interface ExportCaptureDeps {
 	getIncludeHiddenSlides?(): boolean;
 	/** Options > Advanced > "High quality" raster scale for the print fallback path. */
 	getPrintHighQuality?(): boolean;
+	/** Whether this viewer draws the deck's linked web content; withheld from print otherwise. */
+	getLinkedContentAllowed?(): boolean;
 }

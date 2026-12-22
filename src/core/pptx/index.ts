@@ -56,7 +56,7 @@ export type {
 } from './converter';
 
 // ── Headless SVG exporter ──
-export { SvgExporter, exportDeckSvg } from './converter';
+export { SvgExporter, deckSvgLeftOut, exportDeckSvg } from './converter';
 export type {
 	DeckSvgOptions,
 	DeckSvgResult,

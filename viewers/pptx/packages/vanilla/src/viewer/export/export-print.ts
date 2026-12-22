@@ -1,20 +1,19 @@
-import type { CanvasSize, PrintJobCapture, PrintJobPlan, PrintSettings } from 'ooxml-ui/pptx';
+import type { PrintJobCapture, PrintJobPlan, PrintSettings } from 'ooxml-ui/pptx';
 import {
 	buildOutlinePrintJobDocument,
 	buildRasterPrintJobDocument,
 	buildSaveSlides,
-	buildVectorPrintJobDocument,
 	exportAbortError,
 	finishPrintWindow as finishPendingWindow,
+	linkedContentView,
 	openPendingPrintWindow as openPendingWindow,
 	openPrintWindow as defaultOpenPrintWindow,
 	planPrintJob,
 	printJobRasterFallback,
+	vectorPrintDocument,
 } from 'ooxml-ui/pptx';
-import type { PptxSlide } from 'pptx-viewer-core';
 
 import { createTranslator } from '../i18n';
-import { exportSlideToSvg } from './export-svg';
 import type { ExportCaptureDeps, ExportProgress } from './export-types';
 
 /**
@@ -24,7 +23,7 @@ import type { ExportCaptureDeps, ExportProgress } from './export-types';
  * DOMPurify-hardened document, and the shared print-window helpers keep the
  * window clear of popup blocking. Only the capture and the opener live here:
  * full-page slides go through the core SVG exporter (captured instead when it
- * throws), notes pages and handouts are rasterised slide by slide.
+ * cannot draw one), notes pages and handouts are rasterised slide by slide.
  */
 
 /**
@@ -68,7 +67,10 @@ export async function runPrint(
 	const state = deps.store.get();
 	// The store keeps layout and master elements apart from each slide; the
 	// vector export and the outline need the complete slides.
-	const slides = buildSaveSlides(state.slides, state.templateElementsBySlideId);
+	const slides = linkedContentView(
+		buildSaveSlides(state.slides, state.templateElementsBySlideId),
+		deps.getLinkedContentAllowed?.() === true,
+	);
 	const plan = planPrintJob(settings, {
 		slides,
 		activeSlideIndex: state.currentSlide,
@@ -85,14 +87,7 @@ export async function runPrint(
 		return openWindow(buildOutlinePrintJobDocument(plan, title(plan), slides));
 	}
 
-	if (plan.output === 'vector') {
-		const html = vectorDocument(plan, title(plan), slides, state.canvasSize, options);
-		if (html !== undefined) {
-			return openWindow(html);
-		}
-	}
-
-	// Rasterising each slide below `await`s, so the default opener must grab
+	// Drawing and capturing the slides below `await`s, so the default opener must grab
 	// the window NOW, before that first await, or it gets popup-blocked. A
 	// custom `openPrintWindow` owns its own timing and gets the finished
 	// document in a single call, as documented.
@@ -102,6 +97,35 @@ export async function runPrint(
 		: openPendingWindow(t('pptx.print.preparingToPrint'));
 	if (!openPrintWindow && !pendingWindow) {
 		return false;
+	}
+
+	const finish = (html: string): boolean => {
+		if (!pendingWindow) return openWindow(html);
+		finishPendingWindow(pendingWindow, html);
+		return true;
+	};
+	if (plan.output === 'vector') {
+		let html: string | undefined;
+		try {
+			html = await vectorPrintDocument(
+				plan,
+				title(plan),
+				{
+					theme: state,
+					tableStyleMap: state.tableStyleMap,
+					headerFooter: state.headerFooter,
+					customProperties: state.customProperties,
+					firstSlideNumber: state.firstSlideNumber,
+					slides,
+					size: state.canvasSize,
+				},
+				{ onProgress, signal },
+			);
+		} catch (error) {
+			pendingWindow?.close();
+			throw error;
+		}
+		if (html !== undefined) return finish(html);
 	}
 
 	// Options > Advanced > "High quality" raster scale for the capture path,
@@ -122,41 +146,5 @@ export async function runPrint(
 	onProgress?.(total, total);
 
 	const html = buildRasterPrintJobDocument(job, title(job), captures, slides, state.handoutMaster);
-	if (pendingWindow) {
-		finishPendingWindow(pendingWindow, html);
-		return true;
-	}
-	return openWindow(html);
-}
-
-/**
- * The vector document of a `vector` plan, or `undefined` when the SVG export
- * threw. Reports progress per exported slide and honours an abort between them.
- */
-function vectorDocument(
-	plan: PrintJobPlan,
-	title: string,
-	slides: PptxSlide[],
-	size: CanvasSize,
-	{ onProgress, signal }: Pick<PrintOptions, 'onProgress' | 'signal'>,
-): string | undefined {
-	const total = plan.slideIndices.length;
-	const svgs: string[] = [];
-	try {
-		for (const [position, slideIndex] of plan.slideIndices.entries()) {
-			if (signal?.aborted) {
-				throw exportAbortError();
-			}
-			onProgress?.(position, total);
-			svgs.push(exportSlideToSvg(slides[slideIndex], size.width, size.height));
-		}
-	} catch (err) {
-		if (signal?.aborted) {
-			throw err;
-		}
-		console.warn('[PowerPointViewer] SVG print failed, falling back to raster:', err);
-		return undefined;
-	}
-	onProgress?.(total, total);
-	return buildVectorPrintJobDocument(plan, title, svgs, size);
+	return finish(html);
 }

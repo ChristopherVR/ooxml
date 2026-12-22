@@ -1,5 +1,5 @@
 import type { PptxData } from '../core/types/presentation';
-import type { DeckSvgOptions, DeckSvgResult } from './deck-svg';
+import type { DeckSvgOptions, DeckSvgResult, DeckSvgWarning } from './deck-svg';
 
 export type { DeckSvgOptions, DeckSvgResult, DeckSvgWarning } from './deck-svg';
 
@@ -15,4 +15,9 @@ export async function exportDeckSvg(
 ): Promise<DeckSvgResult> {
 	const deck = await import('./deck-svg');
 	return deck.exportDeckSvg(data, options);
+}
+
+/** Whether a warning is about content the files lack, rather than content drawn differently. */
+export function deckSvgLeftOut({ message }: DeckSvgWarning): boolean {
+	return /\bleft out\b/u.test(message);
 }

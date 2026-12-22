@@ -160,6 +160,14 @@ export function useIOHandlers(input: UseIOHandlersInput): IOHandlersResult {
 		canvasSize,
 		templateElementsBySlideId: state.templateElementsBySlideId,
 		handoutMaster: state.handoutMaster,
+		linkedContentAllowed: allowExternalImages === true,
+		printContext: {
+			theme: state.theme,
+			tableStyleMap: state.tableStyleMap,
+			headerFooter: state.headerFooter,
+			customProperties: state.customProperties,
+			firstSlideNumber: state.firstSlideNumber,
+		},
 	});
 
 	const themeHandlers = useThemeHandlers({

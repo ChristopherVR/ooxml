@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import type { PptxData, PptxSlide } from '../core/types/presentation';
 import { exportDeckSvg, type DeckSvgOptions } from './deck-svg';
+import { deckSvgLeftOut } from './export-deck-svg';
+import { TOO_DEEP, TOO_SLOW } from './SvgExporter';
 import { drawCompoundLine } from './svg-compound-line';
 import { drawReflection } from './svg-reflection';
 
@@ -291,6 +293,12 @@ describe('picture bullets', () => {
 		expect(svg).not.toContain('pptx.test');
 		expect(messages).toContain('A picture bullet was drawn as a dot.');
 	});
+});
+
+it('tells content that is missing from content drawn differently', () => {
+	const about = (message: string) => deckSvgLeftOut({ message, slides: [1] });
+	expect([TOO_SLOW, TOO_DEEP, 'A picture fill was left out.'].every(about)).toBe(true);
+	expect(about('A picture bullet was drawn as a dot.')).toBe(false);
 });
 
 it('leaves a reflection that cannot be drawn upright to the caller', () => {

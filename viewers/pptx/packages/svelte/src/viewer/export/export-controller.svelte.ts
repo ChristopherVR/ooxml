@@ -378,6 +378,7 @@ export class ExportController {
 					getIncludeHiddenSlides: this.#deps.getIncludeHiddenSlides,
 					getPrintHighQuality: this.#deps.getPrintHighQuality,
 					getHandoutMaster: () => this.#deps.getDeckData?.()?.handoutMaster,
+					getPrintContext: () => this.#deps.getDeckData?.(),
 					getTranslator: this.#deps.getTranslator,
 				},
 				options,

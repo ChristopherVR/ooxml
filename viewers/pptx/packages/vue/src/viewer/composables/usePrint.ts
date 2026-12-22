@@ -1,21 +1,20 @@
 import {
 	buildOutlinePrintJobDocument,
 	buildRasterPrintJobDocument,
-	buildVectorPrintJobDocument,
 	DEFAULT_VIEWER_OPTIONS,
 	finishPrintWindow as finishPendingPrintWindow,
 	openPendingPrintWindow,
 	openPrintWindow as sharedOpenPrintWindow,
 	planPrintJob,
 	printJobRasterFallback,
+	vectorPrintDocument,
 } from 'ooxml-ui/pptx';
-import type { PrintJobCapture, PrintJobPlan } from 'ooxml-ui/pptx';
+import type { PrintJobCapture, PrintJobPlan, VectorPrintContext } from 'ooxml-ui/pptx';
 import type { PptxHandoutMaster, PptxSlide } from 'pptx-viewer-core';
 import { inject, ref } from 'vue';
 import type { Ref } from 'vue';
 
 import type { PrintSettings } from '../components/print-dialog-types';
-import { exportSlideToSvg } from '../export-svg';
 import type { CanvasSize } from '../types';
 import { useSafeTranslate } from './useSafeTranslate';
 import { ViewerOptionsKey } from './useViewerOptionsStore';
@@ -25,7 +24,7 @@ import { ViewerOptionsKey } from './useViewerOptionsStore';
  * viewer. What prints, through which path and under which (translated) window
  * title is decided by the shared `planPrintJob`; this composable keeps only
  * its capture and its opener. Direct slide printing uses core SVG output
- * (captured instead when the export throws); notes and handouts use the DOM
+ * (captured instead when the export cannot draw a slide); notes and handouts use the DOM
  * raster path.
  *
  * The DOM-touching pieces are injected so the composable is unit-testable with
@@ -67,6 +66,8 @@ export interface UsePrintOptions {
 	 * rects, in the `handouts` print mode.
 	 */
 	handoutMaster?: Ref<PptxHandoutMaster | undefined>;
+	/** The deck's theme, table styles and field values, for the vector export. */
+	printContext?: () => VectorPrintContext;
 	/** False while the host removed the Print dialog (UI customisation); opening is a no-op. */
 	canOpen?: () => boolean;
 }
@@ -122,12 +123,12 @@ export function usePrint(options: UsePrintOptions): UsePrintResult {
 	const title = (plan: PrintJobPlan): string => t(plan.title.key, plan.title.params);
 
 	/**
-	 * Capture each planned slide and hand the document to the opener. The
+	 * Draw (or capture) each planned slide and hand the document to the opener. The
 	 * default opener grabs its window before the first await (see
 	 * `openPendingPrintWindow`), or the browser blocks it as a popup; a
 	 * host-supplied opener owns its own timing and gets the finished document.
 	 */
-	async function printCaptured(plan: PrintJobPlan, slideList: PptxSlide[]): Promise<void> {
+	async function printSlides(plan: PrintJobPlan, slideList: PptxSlide[]): Promise<void> {
 		const pendingWindow = customOpenWindow
 			? undefined
 			: openPendingPrintWindow(t('pptx.print.preparingToPrint'));
@@ -137,7 +138,25 @@ export function usePrint(options: UsePrintOptions): UsePrintResult {
 			);
 			return;
 		}
+		const finish = (html: string): void => {
+			if (pendingWindow) {
+				finishPendingPrintWindow(pendingWindow, html);
+			} else {
+				customOpenWindow?.(html);
+			}
+		};
 		try {
+			if (plan.output === 'vector') {
+				const vector = await vectorPrintDocument(plan, title(plan), {
+					...options.printContext?.(),
+					slides: slideList,
+					size: slideSize.value,
+				});
+				if (vector !== undefined) {
+					finish(vector);
+					return;
+				}
+			}
 			const viewerOptions = injectedViewerOptions?.value ?? DEFAULT_VIEWER_OPTIONS;
 			// Options > Advanced > "High quality" raster scale, composed on top of
 			// the host's own baseline (2x * Options > Advanced > Image Size/Quality).
@@ -148,17 +167,13 @@ export function usePrint(options: UsePrintOptions): UsePrintResult {
 				captures.push({ slideIndex, dataUrl: canvas.toDataURL('image/png') });
 			}
 			const html = buildRasterPrintJobDocument(
-				plan,
+				printJobRasterFallback(plan),
 				title(plan),
 				captures,
 				slideList,
 				options.handoutMaster?.value,
 			);
-			if (pendingWindow) {
-				finishPendingPrintWindow(pendingWindow, html);
-			} else {
-				customOpenWindow?.(html);
-			}
+			finish(html);
 		} catch (err) {
 			console.error('[PowerPointViewer] Print layout failed:', err);
 			pendingWindow?.close();
@@ -185,20 +200,7 @@ export function usePrint(options: UsePrintOptions): UsePrintResult {
 			return;
 		}
 
-		if (plan.output === 'vector') {
-			try {
-				const size = slideSize.value;
-				const svgs = plan.slideIndices.map((index) =>
-					exportSlideToSvg(slideList[index], size.width, size.height),
-				);
-				openWindow(buildVectorPrintJobDocument(plan, title(plan), svgs, size));
-				return;
-			} catch (err) {
-				console.warn('[PowerPointViewer] SVG print failed, falling back to raster:', err);
-			}
-		}
-
-		await printCaptured(printJobRasterFallback(plan), slideList);
+		await printSlides(plan, slideList);
 	}
 
 	return { isPrintDialogOpen, openPrintDialog, closePrintDialog, print };

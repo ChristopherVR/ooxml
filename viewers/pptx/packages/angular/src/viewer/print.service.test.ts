@@ -79,12 +79,32 @@ describe('printService SVG slides', () => {
 
 		expect(opened).toBeTruthy();
 		expect(captureSlide).not.toHaveBeenCalled();
-		expect(write).toHaveBeenCalledOnce();
-		const documentHtml = String(write.mock.calls[0][0]);
+		// The placeholder written inside the click, then the document.
+		expect(write).toHaveBeenCalledTimes(2);
+		const documentHtml = String(write.mock.calls[1][0]);
 		expect(documentHtml).toContain('<svg');
-		expect(documentHtml).toContain('data-pptx-element="chart"');
-		expect(documentHtml).toContain('data-chart-mark="bar"');
+		expect(documentHtml).toMatch(/>\s*Q1\s*</u);
 		expect(documentHtml).toContain('Quarterly revenue');
+	});
+
+	it('draws the slides with the theme font of the deck', async () => {
+		const slide = {
+			id: 'slide-1',
+			elements: [{ id: 't', type: 'text', text: 'Body', x: 0, y: 0, width: 300, height: 50 }],
+		} as unknown as PptxSlide;
+
+		await service().print(
+			{ ...DEFAULT_PRINT_SETTINGS, printWhat: 'slides' },
+			[slide],
+			0,
+			vi.fn(async () => null),
+			{ width: 960, height: 540 },
+			false,
+			undefined,
+			{ theme: { fontScheme: { minorFont: { latin: 'Deck Body Font' } } } },
+		);
+
+		expect(String(write.mock.calls.at(-1)?.[0])).toContain('Deck Body Font');
 	});
 
 	it('keeps notes pages on the raster capture path', async () => {

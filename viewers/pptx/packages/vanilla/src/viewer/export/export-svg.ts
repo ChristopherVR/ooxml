@@ -1,4 +1,4 @@
-import { svgFileBlob } from 'ooxml-ui/pptx';
+import { exportDeckSvgBlobs as deckSvgBlobs, svgFileBlob } from 'ooxml-ui/pptx';
 import type { SvgFileOptions } from 'ooxml-ui/pptx';
 import type {
 	PptxData,
@@ -6,6 +6,16 @@ import type {
 	SvgExportOptions as CoreSvgExportOptions,
 } from 'pptx-viewer-core';
 import { SvgExporter } from 'pptx-viewer-core';
+
+/**
+ * All slides with the deck's theme, table styles and fields, and with their pictures inside the
+ * files. The functions below know only the slide they are given.
+ */
+export function exportDeckSvgBlobs(
+	...args: Parameters<typeof deckSvgBlobs>
+): ReturnType<typeof deckSvgBlobs> {
+	return deckSvgBlobs(...args);
+}
 
 /**
  * Options for the SVG exporters. A local alias rather than a re-export of

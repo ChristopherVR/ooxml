@@ -43,6 +43,7 @@ export {
 	exportSlideAsSvg,
 	exportAllSlidesToSvg,
 	exportAllSlidesToSvgBlobs,
+	exportDeckSvgBlobs,
 } from './export-svg';
 
 export type { SvgPrintOptions, SvgPrintResult } from './svg-print-serializer';

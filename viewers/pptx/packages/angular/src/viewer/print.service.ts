@@ -26,17 +26,16 @@ import {
 	DEFAULT_CANVAS_WIDTH,
 	buildOutlinePrintJobDocument,
 	buildRasterPrintJobDocument,
-	buildVectorPrintJobDocument,
 	finishPrintWindow,
 	openPendingPrintWindow,
 	openPrintWindow,
 	planPrintJob,
 	printJobRasterFallback,
+	vectorPrintDocument,
 } from 'ooxml-ui/pptx';
-import type { PrintJobCapture, PrintJobPlan, PrintJobSlideSize } from 'ooxml-ui/pptx';
+import type { PrintJobCapture, PrintJobPlan, VectorPrintContext } from 'ooxml-ui/pptx';
 import type { PptxHandoutMaster, PptxSlide } from 'pptx-viewer-core';
 
-import { exportSlideToSvg } from './export-svg';
 import { DEFAULT_PRINT_SETTINGS, validatePrintSettings } from './print-helpers';
 import type { PrintSettings } from './print-helpers';
 import { ViewerCustomizationService } from './viewer-customization.service';
@@ -87,7 +86,7 @@ export class PrintService {
 	 * `planPrintJob`; this service keeps only its capture and its opener.
 	 *
 	 * Outline and full-page slides need no rasterisation (the slides are core
-	 * SVG; they are captured instead when the SVG export throws). Notes and
+	 * SVG; they are captured instead when the export cannot draw one). Notes and
 	 * handouts call `captureSlide` sequentially and skip slides that fail.
 	 *
 	 * @returns `true` if a print window was opened, `false` if blocked (popup
@@ -111,6 +110,8 @@ export class PrintService {
 		 * `undefined` so existing callers keep printing the bare grid.
 		 */
 		handoutMaster?: PptxHandoutMaster,
+		/** The deck's theme, table styles and field values, for the vector export. */
+		context: VectorPrintContext = {},
 	): Promise<boolean> {
 		this.closeDialog();
 
@@ -123,13 +124,24 @@ export class PrintService {
 		if (plan.output === 'outline') {
 			return this._open(buildOutlinePrintJobDocument(plan, title, slides));
 		}
+		// Drawing and capturing both await, so the print window has to be opened
+		// NOW, or the browser silently blocks it as a popup the instant the call
+		// stack leaves the click's user gesture (see `openPendingPrintWindow`).
+		const pendingWindow = openPendingPrintWindow(
+			this.translate.instant('pptx.print.preparingToPrint'),
+		);
+		if (!pendingWindow) {
+			return false;
+		}
 		if (plan.output === 'vector') {
-			const html = this._vectorDocument(plan, title, slides, slideSize);
+			const html = await vectorPrintDocument(plan, title, { ...context, slides, size: slideSize });
 			if (html !== undefined) {
-				return this._open(html);
+				finishPrintWindow(pendingWindow, html);
+				return true;
 			}
 		}
 		return this._printCaptured(
+			pendingWindow,
 			printJobRasterFallback(plan),
 			title,
 			slides,
@@ -138,44 +150,15 @@ export class PrintService {
 		);
 	}
 
-	/** The vector document of a `vector` plan, or `undefined` when the SVG export threw. */
-	private _vectorDocument(
-		plan: PrintJobPlan,
-		title: string,
-		slides: PptxSlide[],
-		slideSize: PrintJobSlideSize,
-	): string | undefined {
-		try {
-			const svgs = plan.slideIndices.map((index) =>
-				exportSlideToSvg(slides[index], slideSize.width, slideSize.height),
-			);
-			return buildVectorPrintJobDocument(plan, title, svgs, slideSize);
-		} catch (err) {
-			console.warn('[PowerPointViewer] SVG print failed, falling back to raster:', err);
-			return undefined;
-		}
-	}
-
-	/**
-	 * Capture the plan's slides to PNG data URLs and print them. `captureSlide`
-	 * awaits per slide, so the print window has to be opened NOW, before that
-	 * first await, or the browser silently blocks it as a popup the instant the
-	 * call stack leaves the click's user gesture (see `openPendingPrintWindow`).
-	 */
+	/** Capture the plan's slides one by one to PNG data URLs and print them. */
 	private async _printCaptured(
+		pendingWindow: Window,
 		plan: PrintJobPlan,
 		title: string,
 		slides: PptxSlide[],
 		captureSlide: CaptureSlideFn,
 		handoutMaster: PptxHandoutMaster | undefined,
 	): Promise<boolean> {
-		const pendingWindow = openPendingPrintWindow(
-			this.translate.instant('pptx.print.preparingToPrint'),
-		);
-		if (!pendingWindow) {
-			return false;
-		}
-
 		const captures: PrintJobCapture[] = [];
 		for (const slideIndex of plan.slideIndices) {
 			const dataUrl = await captureSlide(slideIndex);
@@ -201,10 +184,10 @@ export class PrintService {
 
 	/**
 	 * Open a print window, write the document, focus, and trigger printing, all
-	 * in one synchronous call. Used by the outline/slides paths, which never
-	 * `await` before this point so the window is never at risk of being popup
-	 * blocked -- no need for the placeholder-then-real-document split `print`'s
-	 * notes/handouts branch needs (see `openPendingPrintWindow`/`finishPrintWindow`).
+	 * in one synchronous call. Used by the outline path, which never
+	 * `await`s before this point so the window is never at risk of being popup
+	 * blocked -- no need for the placeholder-then-real-document split the
+	 * slides need (see `openPendingPrintWindow`/`finishPrintWindow`).
 	 */
 	private _open(htmlDocument: string): boolean {
 		return openPrintWindow(htmlDocument);

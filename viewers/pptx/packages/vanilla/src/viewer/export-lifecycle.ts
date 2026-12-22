@@ -176,6 +176,7 @@ export function createExportLifecycle(deps: ExportLifecycleDeps): ExportLifecycl
 		getTranslator: deps.getTranslator,
 		getIncludeHiddenSlides: deps.getIncludeHiddenSlides,
 		getPrintHighQuality: deps.getPrintHighQuality,
+		getLinkedContentAllowed: () => deps.getLinkedContentAllowed?.() === true,
 		onPdfExportReport: (result) => deps.onPdfExportReport?.(result),
 		...(deps.notify ? { notify: (toast: CompatibilityWarningToast) => deps.notify?.(toast) } : {}),
 		...(deps.dismissNotice ? { dismissNotice: (id: string) => deps.dismissNotice?.(id) } : {}),
