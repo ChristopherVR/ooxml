@@ -1,80 +1,63 @@
 /** Keeps the caret where the reader is typing when a notes field is filled again. */
 import { commonPrefixLength, commonSuffixLength } from '../collaboration-text-merge';
 
-/** The paragraphs of the field as text, one line each. */
-const linesOf = (field: HTMLElement): string[] =>
-	Array.from(field.children, (child) => child.textContent ?? '');
-
-/** The selection, also inside a shadow root where the browser tells it there. */
-function selectionOf(field: HTMLElement): Selection | null {
-	const root = field.getRootNode() as Node & { getSelection?: () => Selection | null };
-	return root.getSelection?.() ?? field.ownerDocument.getSelection();
-}
-
-function richCaret(field: HTMLElement): number | undefined {
-	const selection = selectionOf(field);
-	const node = selection?.focusNode;
-	const index = Array.from(field.children).findIndex((child) => node && child.contains(node));
-	if (!selection || !node || index < 0) {
-		return undefined;
-	}
-	const range = field.ownerDocument.createRange();
-	range.setStart(field.children[index]!, 0);
-	range.setEnd(node, selection.focusOffset);
-	const before = linesOf(field).slice(0, index);
-	return before.reduce((sum, line) => sum + line.length + 1, 0) + range.toString().length;
-}
-
-function placeRichCaret(field: HTMLElement, caret: number): void {
-	let rest = caret;
-	let index = 0;
-	const lines = linesOf(field);
-	while (index < lines.length - 1 && rest > lines[index]!.length) {
-		rest -= lines[index]!.length + 1;
-		index++;
-	}
-	let target: Node | undefined = field.children[index];
-	if (!target) {
-		return;
-	}
-	const walker = field.ownerDocument.createTreeWalker(target, NodeFilter.SHOW_TEXT);
-	let offset = 0;
-	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-		const { length } = node as Text;
-		target = node;
-		offset = Math.min(rest, length);
-		if (rest <= length) {
-			break;
-		}
-		rest -= length;
-	}
-	selectionOf(field)?.collapse(target, offset);
-}
-
 /** Run `fill`, which replaces what the field shows, and put the caret back in the same words. */
 export function keepNotesCaret(field: HTMLElement, fill: () => void): void {
-	const plain = field.tagName === 'TEXTAREA' ? (field as HTMLTextAreaElement) : undefined;
-	const root = field.getRootNode() as Document | ShadowRoot;
-	const textOf = (): string => plain?.value ?? linesOf(field).join('\n');
-	const caret =
-		root.activeElement === field ? (plain ? plain.selectionEnd : richCaret(field)) : undefined;
-	const before = textOf();
+	const root = field.getRootNode() as Document;
+	const plain = 'value' in field ? (field as HTMLTextAreaElement) : undefined;
+	/** The paragraphs of the field, one line each. */
+	const lines = (): string[] =>
+		plain ? [plain.value] : Array.from(field.children, (line) => line.textContent ?? '');
+	// A browser that tells the selection inside a shadow root does so there.
+	const selection = root.getSelection?.() ?? field.ownerDocument.getSelection();
+	const before = lines().join('\n');
+	let caret = -1;
+	const node = selection?.focusNode;
+	if (root.activeElement !== field) {
+		// Nobody is typing here.
+	} else if (plain) {
+		caret = plain.selectionEnd;
+	} else if (node) {
+		const line = Array.from(field.children).findIndex((child) => child.contains(node));
+		if (line >= 0) {
+			const range = field.ownerDocument.createRange();
+			range.setStart(field, 0);
+			range.setEnd(node, selection.focusOffset);
+			// The text up to the caret, and one for the end of each paragraph before its own.
+			caret = range.toString().length + line;
+		}
+	}
 	fill();
-	if (caret === undefined) {
+	if (caret < 0) {
 		return;
 	}
-	const now = textOf();
+	const now = lines().join('\n');
 	const start = commonPrefixLength(before, now);
 	const end = commonSuffixLength(before, now, start);
-	const place =
-		caret <= start
-			? caret
-			: caret >= before.length - end
-				? now.length - (before.length - caret)
-				: Math.min(caret, now.length - end);
+	if (caret >= before.length - end && caret > start) {
+		caret += now.length - before.length;
+	} else if (caret > start) {
+		caret = Math.min(caret, now.length - end);
+	}
 	if (plain) {
-		plain.setSelectionRange(place, place);
-	} else {
-		placeRichCaret(field, place);
+		plain.setSelectionRange(caret, caret);
+		return;
+	}
+	for (const line of field.children) {
+		const { length } = line.textContent ?? '';
+		if (caret <= length) {
+			// A paragraph without text has no character to stand at.
+			selection?.collapse(line, 0);
+			const walker = field.ownerDocument.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+			for (let text = walker.nextNode() as Text | null; text; text = walker.nextNode() as Text) {
+				if (caret <= text.length) {
+					selection?.collapse(text, caret);
+					return;
+				}
+				caret -= text.length;
+			}
+			return;
+		}
+		caret -= length + 1;
 	}
 }

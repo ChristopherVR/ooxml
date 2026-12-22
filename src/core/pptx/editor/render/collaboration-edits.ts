@@ -75,10 +75,10 @@ function hashOf(text: string): string {
 	let [a, b] = [0x811c9dc5, 0x1000193];
 	for (let index = 0; index < text.length; index++) {
 		const code = text.charCodeAt(index);
-		a = Math.imul(a ^ code, 0x01000193);
+		a = Math.imul(a ^ code, 0x1000193);
 		b = Math.imul(b ^ code, 0x9e3779b1) ^ (b >>> 15);
 	}
-	return `${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}.${text.length.toString(36)}`;
+	return [a, b, text.length].join('.');
 }
 
 function patchOf(from: string, to: string): Patch {
@@ -117,10 +117,9 @@ function isNote(value: unknown): value is Note {
 		Array.isArray(p) &&
 		p.length > 0 &&
 		p.length <= MAX_NOTES &&
-		p.every((id) => typeof id === 'string') &&
+		[h, ...p].every((id) => typeof id === 'string') &&
 		isPatch(d) &&
-		(m === undefined || isPatch(m)) &&
-		typeof h === 'string'
+		(m === undefined || isPatch(m))
 	);
 }
 
@@ -282,8 +281,8 @@ export function roomEdits(ydoc: YDocLike, slides?: YArrayLike): RoomEdits {
 	});
 	const valueKey = ([slideId, elementId = '']: EditPlace, key: string): string =>
 		JSON.stringify([slideId ?? null, elementId, key]);
-	const textAt = (kept: Kept | undefined, key: string): string | undefined => {
-		const value = kept?.get(key);
+	const textAt = (kept: Kept, key: string): string | undefined => {
+		const value = kept.get(key);
 		return typeof value === 'string' ? value : undefined;
 	};
 
@@ -334,8 +333,8 @@ export function roomEdits(ydoc: YDocLike, slides?: YArrayLike): RoomEdits {
 		const own = ownNotes.get(ydoc) ?? new Set();
 		ownNotes.set(ydoc, own.add(id));
 		// The oldest go first, so that no note outlives the one that includes it.
-		const lengthOf = ({ d, m }: Note): number =>
-			d[1].length + d[2].length + (m ? m[1].length + m[2].length : 0);
+		const sizeOf = (patch?: Patch): number => (patch ? patch[1].length + patch[2].length : 0);
+		const lengthOf = ({ d, m }: Note): number => sizeOf(d) + sizeOf(m);
 		let length = [...notes.values()].reduce((sum, item) => sum + lengthOf(item), 0);
 		for (const [old, item] of [...notes].sort(([, a], [, b]) => a.n - b.n)) {
 			if (old === id || (notes.size <= MAX_NOTES && length <= MAX_NOTES_LENGTH)) {
