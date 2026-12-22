@@ -14,6 +14,7 @@ import {
 	pixel,
 } from '../../__tests__/helpers/package-collaboration';
 import { renameFixtureParts } from '../../__tests__/helpers/rename-package-parts';
+import { relationshipsPartFor } from '../../../opc/relationships';
 import { parseXml, NS } from '../../../xml';
 
 describe('package backed collaboration save and undo', () => {
@@ -212,8 +213,14 @@ describe('package backed collaboration save and undo', () => {
 				await editor.save(seed.slice(1));
 				const saved = await editor.save(seed);
 				const restored = await JSZip.loadAsync(saved);
-				const xml = await restored.file(path)!.async('string');
-				const relationships = await restored.file(rels)!.async('string');
+				const reopened = await reader.load(Uint8Array.from(saved).buffer, {
+					eagerDecodeImages: true,
+					preferDataUrls: true,
+				});
+				// A slide that comes back in a shared session gets a part with a name of its own.
+				const part = reopened.slides[0]!.id;
+				const xml = await restored.file(part)!.async('string');
+				const relationships = await restored.file(relationshipsPartFor(part))!.async('string');
 				for (const [, id] of xml.matchAll(/r:(?:embed|link)="([^"]+)"/gu))
 					expect(relationships).toContain(`Id="${id}"`);
 				if (linked) {
@@ -227,10 +234,6 @@ describe('package backed collaboration save and undo', () => {
 						other.split(',')[1],
 					);
 				}
-				const reopened = await reader.load(Uint8Array.from(saved).buffer, {
-					eagerDecodeImages: true,
-					preferDataUrls: true,
-				});
 				expect(reopened.slides[0]?.backgroundImage).toBe(pixel);
 				if (foreground)
 					expect(reopened.slides[0]?.elements).toContainEqual(

@@ -402,7 +402,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// A room names an unedited background by its package path, or may carry it inline
 		// instead of this handler's object URL. Preserve the original XML or inheritance only
 		// when it is still the same part, or the inline data holds exactly its bytes.
-		const loadedBackground = slideBackgroundOrigin(this, slide.id);
+		// A slide that came back in a shared session is in a part of another name than it was read from.
+		const loadedBackground =
+			slideBackgroundOrigin(this, slide.id) ??
+			slideBackgroundOrigin(this, this.slideParts.idOf(slide.id));
 		const backgroundSlide = await slideWithPackageBackground(slide, loadedBackground, (path) =>
 			this.getImageData(path),
 		);
