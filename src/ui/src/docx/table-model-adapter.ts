@@ -21,11 +21,13 @@ import type {
 import { schema } from './schema';
 import { parseBordersJson, tableCellViews, tableGrid, tableViewAttrs } from 'ooxml-core/docx/ui';
 import {
-	cellContent,
 	convertRestructuredTable,
+	setCellContent,
 	structureChanged,
+	tablesInCells,
+	type NestedConverter,
 } from './table-restructure-convert';
-import { gridOf, slotsOf } from './table-restructure';
+import { gridOf } from './table-restructure';
 import { tableRevisionAttribute } from './table-revision-model';
 
 function cellKey(cell: TableCell): string {
@@ -211,7 +213,7 @@ export function tableFormattingFromNode(node: ProseMirrorNode): {
 export function convertSimpleTable(
 	node: ProseMirrorNode,
 	convertParagraph: (paragraph: ProseMirrorNode) => Paragraph,
-	convertNested: (table: ProseMirrorNode) => Table,
+	convertNested: NestedConverter,
 	prior?: Table,
 ): Table['rows'] {
 	let merged = false;
@@ -220,37 +222,22 @@ export function convertSimpleTable(
 			merged ||= Number(attrs.colspan) > 1 || Number(attrs.rowspan) > 1;
 		}),
 	);
-	// The merged layout first, then what each cell holds: there is no source cell to take it from.
 	if (merged && !prior) {
 		const empty: Table = { type: 'table', id: '', rows: [] };
-		const { rows } = convertRestructuredTable(
-			node,
-			empty,
-			convertParagraph,
-			() => empty,
-			heldControl,
-		);
-		for (const [index, slots] of slotsOf(node).entries())
-			for (const [at, { cell, offset }] of slots.entries())
-				if (!offset)
-					Object.assign(rows[index]![at]!, cellContent(cell, convertParagraph, convertNested), {
-						...(cell.attrs.textDirection && { textDirection: cell.attrs.textDirection }),
-					});
-		return rows;
+		return convertRestructuredTable(node, empty, convertParagraph, convertNested, heldControl).rows;
 	}
 	// Preserve untouched descriptors by source cell identity; direct border, shading and margin edits use
 	// node attributes so editing text never flattens inherited table-style formatting.
 	const priorCells = new Map<string, TableCell>();
 	for (const row of prior?.rows ?? []) for (const cell of row) priorCells.set(cellKey(cell), cell);
+	const known = tablesInCells(prior);
 	const legacy = !node.attrs.tablePropertiesKnown;
 	const rows: Table['rows'] = [];
 	node.forEach((row) => {
 		const cells: Table['rows'][number] = [];
 		row.forEach((cell) => {
-			const content = cellContent(cell, convertParagraph, convertNested);
 			const source = priorCells.get(String(cell.attrs.sourceCellKey || ''));
 			const {
-				paragraphs: _previous,
 				borders: _borders,
 				margins: _margins,
 				verticalAlign: _verticalAlign,
@@ -264,7 +251,7 @@ export function convertSimpleTable(
 			const widthTwips = readWidthTwips(cell.attrs.widthTwips);
 			const widthPercent =
 				readWidthPercent(cell.attrs.widthPercent) ?? (legacy ? source?.widthPercent : undefined);
-			cells.push({
+			const target: TableCell = {
 				...structuredClone(properties),
 				...(widthTwips !== undefined && { widthTwips }),
 				...(widthPercent !== undefined && { widthPercent }),
@@ -281,10 +268,10 @@ export function convertSimpleTable(
 					? { margins: JSON.parse(cell.attrs.margins) as NonNullable<TableCell['margins']> }
 					: {}),
 				...heldControl(cell, source?.contentControl),
-				...content,
-			});
+			};
+			setCellContent(target, cell, convertParagraph, convertNested, known);
+			cells.push(target);
 			if (cell.attrs.shadingEdited) {
-				const target = cells[cells.length - 1]!;
 				delete target.shadingThemeFill;
 				delete target.percentageShading;
 				target.shadingFill = String(cell.attrs.directShadingFill);
@@ -305,7 +292,9 @@ export function convertMergedTable(
 	node: ProseMirrorNode,
 	prior: Table,
 	convertParagraph: (paragraph: ProseMirrorNode) => Paragraph,
+	convertNested: NestedConverter,
 ): Table {
+	const known = tablesInCells(prior);
 	const updated = structuredClone(prior);
 	delete updated.contentControl;
 	Object.assign(updated, tableControl(node, prior));
@@ -325,24 +314,10 @@ export function convertMergedTable(
 		row.forEach((cellNode) => {
 			const target = cellByKey.get(String(cellNode.attrs.sourceCellKey || ''));
 			if (!target) return;
-			const paragraphs: Paragraph[] = [];
-			const nested: ProseMirrorNode[] = [];
-			cellNode.forEach((child) => {
-				if (child.type.name === 'paragraph') paragraphs.push(convertParagraph(child));
-				else if (child.type.name === 'table') nested.push(child);
-			});
-			if (paragraphs.length) target.paragraphs = paragraphs;
+			setCellContent(target, cellNode, convertParagraph, convertNested, known);
 			const control = target.contentControl;
 			delete target.contentControl;
 			Object.assign(target, heldControl(cellNode, control));
-			let index = 0;
-			if (target.sourceBlocks)
-				target.sourceBlocks = target.sourceBlocks.map((block) => {
-					const node = block.type === 'table' ? nested[index++] : undefined;
-					return node && block.type === 'table'
-						? convertStructuredTable(node, block, convertParagraph)
-						: block;
-				});
 		}),
 	);
 	return updated;
@@ -356,17 +331,18 @@ export function convertStructuredTable(
 	node: ProseMirrorNode,
 	prior: Table,
 	convertParagraph: (paragraph: ProseMirrorNode) => Paragraph,
+	convertNested: NestedConverter,
 ): Table {
 	if (
 		(!node.attrs.restructurable && node.attrs.structureEditable === false) ||
 		!structureChanged(node, prior)
 	)
-		return convertMergedTable(node, prior, convertParagraph);
+		return convertMergedTable(node, prior, convertParagraph, convertNested);
 	const updated = convertRestructuredTable(
 		node,
 		prior,
 		convertParagraph,
-		(inner, innerPrior) => convertStructuredTable(inner, innerPrior, convertParagraph),
+		convertNested,
 		heldControl,
 	);
 	delete updated.contentControl;

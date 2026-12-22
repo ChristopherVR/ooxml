@@ -48,7 +48,7 @@ export type NestedWriter = (
 	doc: XmlDocument,
 	tc: XmlElement,
 	cell: TableCell,
-	base: TableCell,
+	base: TableCell | undefined,
 ) => void;
 
 const set = (element: XmlElement, name: string, value: string): void =>
@@ -163,8 +163,7 @@ export function writeRestructuredTable(
 		row.forEach((cell, ci) => {
 			const tc = oldCells[ri]?.[ci];
 			if (!tc) return;
-			const id = cell.paragraphs[0]?.id;
-			if (id) cellById.set(id, { tc, model: cell, row: ri });
+			for (const { id } of cell.paragraphs) cellById.set(id, { tc, model: cell, row: ri });
 			const flat = flatCellParagraphs(tc);
 			cell.paragraphs.forEach((model, pi) => {
 				const entry = flat[pi];
@@ -172,10 +171,13 @@ export function writeRestructuredTable(
 			});
 		}),
 	);
+	// The cell a result cell comes from: that of its first paragraph the source has.
+	const sourceOf = (cell: TableCell | undefined) =>
+		cell?.paragraphs.map(({ id }) => cellById.get(id)).find(Boolean);
 	const usedRows = new Set<number>();
 	const sourceRows = table.rows.map((row) => {
 		const sourceRow = row
-			.map((cell) => cellById.get(cell.paragraphs[0]?.id ?? '')?.row)
+			.map((cell) => sourceOf(cell)?.row)
 			.find((index): index is number => index !== undefined && !usedRows.has(index));
 		if (sourceRow !== undefined) usedRows.add(sourceRow);
 		return sourceRow;
@@ -187,7 +189,7 @@ export function writeRestructuredTable(
 	const usedCells = new Set<XmlElement>();
 	const reused = table.rows.map((row, rowIndex) =>
 		row.map((cell) => {
-			const source = cellById.get(cell.paragraphs[0]?.id ?? '');
+			const source = sourceOf(cell);
 			if (!source || source.row !== sourceRows[rowIndex] || usedCells.has(source.tc)) return;
 			usedCells.add(source.tc);
 			return source;
@@ -242,7 +244,7 @@ export function writeRestructuredTable(
 			});
 			// A block control around a cell's paragraphs follows the model as in the body.
 			placeCellParagraphs(doc, tc, flat, cell.paragraphs, nextParagraphs);
-			if (reuse) writeNested(doc, tc, cell, reuse.model);
+			writeNested(doc, tc, cell, reuse?.model);
 			return tc;
 		});
 		const previous = sourceRow === undefined ? [] : (oldCells[sourceRow] ?? []);
@@ -263,7 +265,7 @@ export function writeRestructuredTable(
 		placeInOrder(tr, previous, nextCells, 'tc');
 		// A new cell goes outside the cell controls around its neighbours, as in Word.
 		nextCells.forEach((tc, ci) => {
-			const prior = cellById.get(row[ci]?.paragraphs[0]?.id ?? '');
+			const prior = sourceOf(row[ci]);
 			placeTableControl(doc, tc, row[ci]?.contentControl, prior?.model.contentControl);
 		});
 		unwrapDroppedControls(

@@ -422,11 +422,12 @@ function convertDocToModel(
 		return id;
 	};
 
-	const convertTable = (node: ProseMirrorNode): Table => {
+	const convertTable = (node: ProseMirrorNode, held?: Table): Table => {
 		const id = String(node.attrs.id || `t-edit-${++nextId}`);
 		// A copy has a new id; its structure comes from the table it was copied from.
 		const copiedFrom = node.attrs.copiedFrom;
 		const prior =
+			held ??
 			priorTables.get(id) ??
 			(typeof copiedFrom === 'string' ? priorTables.get(copiedFrom) : undefined);
 		const asParagraph = (n: unknown) => convertParagraph(n as typeof doc);
@@ -435,7 +436,7 @@ function convertDocToModel(
 			(prior.structureEditable === false ||
 				(node.attrs.structureEditable === false && node.attrs.restructurable))
 		) {
-			const table = { ...convertStructuredTable(node, prior, asParagraph), id };
+			const table = { ...convertStructuredTable(node, prior, asParagraph, convertTable), id };
 			return prior.id === id ? table : withOwnIds(table, prior, freshId);
 		} else {
 			const {

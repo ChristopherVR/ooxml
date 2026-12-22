@@ -45,21 +45,47 @@ export function structureChanged(node: ProseMirrorNode, prior: Table): boolean {
 	);
 }
 
-export type NestedConverter = (node: ProseMirrorNode, prior: Table) => Table;
+/** A table in a cell back to the model, from `prior`, the one it was, when the document had it. */
+export type NestedConverter = (node: ProseMirrorNode, prior?: Table) => Table;
 
-/** The paragraphs of a cell, and its blocks in order when tables are among them. */
-export function cellContent(
+/** The tables in the cells of `table`, by id. */
+export const tablesInCells = (table: Table | undefined): ReadonlyMap<string, Table> =>
+	new Map(
+		(table?.rows ?? [])
+			.flat()
+			.flatMap((cell) => cell.sourceBlocks ?? [])
+			.flatMap((block) => (block.type === 'table' ? [[block.id, block]] : [])),
+	);
+
+/**
+ * Puts the paragraphs and tables the editor's cell holds in `target`, in their order. A table of
+ * `known` (`tablesInCells`) is built from what it was, any other one as a new table.
+ */
+export function setCellContent(
+	target: TableCell,
 	cell: ProseMirrorNode,
 	convertParagraph: (paragraph: ProseMirrorNode) => Paragraph,
-	convertNested: (table: ProseMirrorNode) => Table,
-): Pick<TableCell, 'paragraphs' | 'sourceBlocks'> {
+	convertNested: NestedConverter,
+	known: ReadonlyMap<string, Table>,
+): void {
 	const blocks: Block[] = [];
+	let preview = false;
 	cell.forEach((child) => {
 		if (child.type.name === 'paragraph') blocks.push(convertParagraph(child));
-		else if (child.type.name === 'table') blocks.push(convertNested(child));
+		else if (child.type.name === 'table') {
+			const { id, copiedFrom } = child.attrs;
+			blocks.push(convertNested(child, known.get(id) ?? known.get(copiedFrom)));
+		} else preview = true;
 	});
 	const paragraphs = blocks.filter((block) => block.type === 'paragraph');
-	return { paragraphs, ...(paragraphs.length < blocks.length && { sourceBlocks: blocks }) };
+	if (paragraphs.length) target.paragraphs = paragraphs;
+	// An older editor of the room shows a picture of the tables only: they stay as they were.
+	if (preview) return;
+	if (paragraphs.length < blocks.length) target.sourceBlocks = blocks;
+	else {
+		delete target.sourceBlocks;
+		delete target.nestedTables;
+	}
 }
 
 /**
@@ -79,6 +105,7 @@ export function convertRestructuredTable(
 	else delete updated.restructurable;
 	const sources = new Map<string, TableCell>();
 	for (const row of prior.rows) for (const cell of row) sources.set(keyOf(cell), cell);
+	const known = tablesInCells(prior);
 	const before = tableGrid(prior);
 	const merged = new Map<string, number>();
 	for (const entry of before?.rows.flat() ?? [])
@@ -106,13 +133,7 @@ export function convertRestructuredTable(
 				!(base?.verticalMerge === 'restart' && (merged.get(slot.key) ?? 1) === 1)
 			)
 				delete cell.verticalMerge;
-			const paragraphs: Paragraph[] = [];
-			const nested: ProseMirrorNode[] = [];
-			slot.cell.forEach((child) => {
-				if (child.type.name === 'paragraph') paragraphs.push(convertParagraph(child));
-				else if (child.type.name === 'table') nested.push(child);
-			});
-			if (paragraphs.length) cell.paragraphs = paragraphs;
+			setCellContent(cell, slot.cell, convertParagraph, convertNested, known);
 			const attrs = slot.cell.attrs;
 			if (!base || attrs.shadingEdited) {
 				delete cell.shadingThemeFill;
@@ -126,14 +147,9 @@ export function convertRestructuredTable(
 				cell.margins = JSON.parse(attrs.margins) as NonNullable<TableCell['margins']>;
 			if (typeof attrs.verticalAlign === 'string')
 				cell.verticalAlign = attrs.verticalAlign as NonNullable<TableCell['verticalAlign']>;
+			if (!base && attrs.textDirection) cell.textDirection = attrs.textDirection;
 			delete cell.contentControl;
 			Object.assign(cell, heldControl(slot.cell, base?.contentControl));
-			let index = 0;
-			if (cell.sourceBlocks)
-				cell.sourceBlocks = cell.sourceBlocks.map((block) => {
-					const target = block.type === 'table' ? nested[index++] : undefined;
-					return target && block.type === 'table' ? convertNested(target, block) : block;
-				});
 			return cell;
 		}),
 	);
