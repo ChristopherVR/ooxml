@@ -29,8 +29,9 @@ import { rebaseGroups } from './collaboration-rebase-groups';
 import { rebaseGrid } from './collaboration-rebase-grid';
 import { rebaseSequence } from './collaboration-rebase-sequence';
 import { rebaseTextSegments } from './collaboration-rebase-text';
-import { REMOTE_EDIT_DROPPED } from './collaboration-remote-values';
+import { droppedEditWarning, REMOTE_EDIT_DROPPED } from './collaboration-remote-values';
 import { inlineListBodyText } from './inline-list-body';
+import { segmentsToPlainText } from './notes-segments';
 
 type Rec = Record<string, unknown>;
 
@@ -129,7 +130,10 @@ function rebaseValue(
 	} else if (base === undefined && isRecord(local) && isRecord(room)) {
 		base = {};
 	}
-	if (key === 'textSegments' && [base, local, room].every(Array.isArray)) {
+	if (
+		(key === 'textSegments' || key === 'notesSegments') &&
+		[base, local, room].every(Array.isArray)
+	) {
 		return rebaseTextSegments(base as TextSegment[], local as TextSegment[], room as TextSegment[]);
 	}
 	// Source XML is only valid as a whole.
@@ -198,14 +202,9 @@ function rebaseRecord(base: Rec, local: Rec, room: Rec, carry?: Carry, merged: R
 			...((result.warnings as PptxCompatibilityWarning[] | undefined) ?? []).filter(
 				(item) => item.code !== REMOTE_EDIT_DROPPED,
 			),
-			...dropped.splice(known).map((elementId): PptxCompatibilityWarning => ({
-				code: REMOTE_EDIT_DROPPED,
-				message: `An unshared change to a table or chart was not kept (${++notices}).`,
-				severity: 'warning',
-				scope: 'element',
-				slideId: String(room.id),
-				elementId,
-			})),
+			...dropped
+				.splice(known)
+				.map((elementId) => droppedEditWarning(String(room.id), elementId, String(++notices))),
 		];
 	}
 	if (!changed) {
@@ -215,7 +214,30 @@ function rebaseRecord(base: Rec, local: Rec, room: Rec, carry?: Carry, merged: R
 	if (Array.isArray(result.textSegments) && result.textSegments.length > 0) {
 		result.text = inlineListBodyText(result.textSegments as TextSegment[]);
 	}
+	const notes = result.notesSegments;
+	if (Array.isArray(notes) && notes !== local.notesSegments && notes !== room.notesSegments) {
+		result.notes = segmentsToPlainText(notes as TextSegment[]);
+	}
 	return result;
+}
+
+/**
+ * One field that two people changed at the same moment (collaboration-edits.ts), merged like the
+ * unpublished edits above; undefined when it cannot be.
+ */
+export function rebaseField(
+	key: string,
+	base: unknown,
+	local: unknown,
+	room: unknown,
+): { value: unknown } | undefined {
+	dropped = [];
+	isConflict = false;
+	const value = rebaseValue(key, base, local, room);
+	const isMerged = !isConflict && dropped.length === 0;
+	dropped = [];
+	isConflict = false;
+	return isMerged ? { value } : undefined;
 }
 
 /**

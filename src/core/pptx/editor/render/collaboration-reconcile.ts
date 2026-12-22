@@ -26,6 +26,7 @@ import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
 import { getAssetsMap, reconcileAssetFields } from './collaboration-assets';
 import { type CollaborationMedia, collaborationMedia } from './collaboration-media';
+import { type EditPlace, isLoggedKey, type RoomEdits, roomEdits } from './collaboration-edits';
 import { forgetLiveText } from './collaboration-live-text';
 import { collectSharedMedia, sharedValue, stringifyShared } from './collaboration-media-token';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from './collaboration-sync';
@@ -53,7 +54,9 @@ import { longestIncreasing } from '../../../geometry/longest-increasing';
 
 export { createRoomBaseline, type RoomBaseline } from './collaboration-baseline';
 export { noteLiveText } from './collaboration-live-text';
+export { roomEdits } from './collaboration-edits';
 export { rebaseSlides } from './collaboration-rebase';
+export { rebaseTextSegments } from './collaboration-rebase-text';
 
 /** Transaction origin used for local reconcile writes. */
 export const LOCAL_SYNC_ORIGIN = 'pptx-viewer:local-sync';
@@ -89,9 +92,15 @@ function reconcileComplexFields(
 	ymap: YMapLike,
 	rec: Record<string, unknown>,
 	fields: Readonly<Record<string, string>>,
+	place: EditPlace,
+	edits: RoomEdits | undefined,
 ): void {
 	for (const [original, prefixed] of Object.entries(fields)) {
 		const next = rec[original] === undefined ? undefined : stringifyShared(rec[original]);
+		if (edits && isLoggedKey(prefixed)) {
+			edits.write(ymap, place, prefixed, next);
+			continue;
+		}
 		const current = ymap.get(prefixed);
 		if (next === undefined) {
 			if (current !== undefined) {
@@ -148,11 +157,12 @@ export function reconcileElementYMap(
 	assets: YMapLike,
 	media?: CollaborationMedia,
 	slideId?: string,
+	edits?: RoomEdits,
 ): void {
 	const rec = sharedElementRecord(element, media);
 	const ownsText = hasCollaborationTextLease(ymap, element);
 	reconcileScalars(ymap, rec, SCALAR_ELEMENT_KEYS, ownsText ? 'text' : undefined);
-	reconcileComplexFields(ymap, rec, COMPLEX_ELEMENT_FIELDS);
+	reconcileComplexFields(ymap, rec, COMPLEX_ELEMENT_FIELDS, [slideId, element.id], edits);
 	if (!ownsText) {
 		reconcileElementTextBody(ymap, rec, factories);
 	}
@@ -308,10 +318,11 @@ export function reconcileSlideYMap(
 	factories: YjsFactories,
 	assets: YMapLike,
 	media?: CollaborationMedia,
+	edits?: RoomEdits,
 ): void {
 	const rec = slideFields(slide);
 	reconcileScalars(ymap, rec, SCALAR_SLIDE_KEYS);
-	reconcileComplexFields(ymap, rec, COMPLEX_SLIDE_FIELDS);
+	reconcileComplexFields(ymap, rec, COMPLEX_SLIDE_FIELDS, [slide.id], edits);
 
 	const listOf = (key: 'elements' | 'notesShapes'): YArrayLike => {
 		const existing = ymap.get(key);
@@ -320,20 +331,21 @@ export function reconcileSlideYMap(
 		ymap.set(key, created);
 		return created;
 	};
-	const adapter: ReconcileAdapter<PptxElement> = {
+	const adapterFor = (noted?: RoomEdits): ReconcileAdapter<PptxElement> => ({
 		idOf: (el) => (typeof el.id === 'string' ? el.id : undefined),
 		create: (el) => {
 			const map = factories.createMap();
-			writeElementToYMap(el, map, factories, assets, media, slide.id);
+			writeElementToYMap(el, map, factories, assets, media, slide.id, noted);
 			return map;
 		},
-		update: (map, el) => reconcileElementYMap(map, el, factories, assets, media, slide.id),
-	};
-	reconcileYArrayById(listOf('elements'), slide.elements, adapter);
+		update: (map, el) => reconcileElementYMap(map, el, factories, assets, media, slide.id, noted),
+	});
+	reconcileYArrayById(listOf('elements'), slide.elements, adapterFor(edits));
 	const { notesShapes = [] } = slide;
 	// A slide of an older room has no such list until its notes page has an object.
 	if (notesShapes.length > 0 || ymap.get('notesShapes') !== undefined) {
-		reconcileYArrayById(listOf('notesShapes'), notesShapes, adapter);
+		// `edits` is about the slide's own elements, whose ids these may share.
+		reconcileYArrayById(listOf('notesShapes'), notesShapes, adapterFor());
 	}
 }
 
@@ -384,14 +396,15 @@ export function reconcileSlidesInYDoc(
 		() =>
 			ydoc.transact(() => {
 				const arr = ydoc.getArray(YDOC_SLIDES_KEY);
+				const edits = roomEdits(ydoc, arr);
 				reconcileYArrayById<PptxSlide>(arr, slides, {
 					idOf: (slide) => (typeof slide.id === 'string' ? slide.id : undefined),
 					create: (slide) => {
 						const map = factories.createMap();
-						writeSlideToYMap(slide, map, factories, assets, media);
+						writeSlideToYMap(slide, map, factories, assets, media, edits);
 						return map;
 					},
-					update: (map, slide) => reconcileSlideYMap(map, slide, factories, assets, media),
+					update: (map, slide) => reconcileSlideYMap(map, slide, factories, assets, media, edits),
 				});
 			}, origin),
 		media.dataUrlIds(),

@@ -39,6 +39,20 @@ export const REMOTE_MEDIA_UNREADABLE = 'COLLABORATION_MEDIA_UNREADABLE';
 /** Warning code for a change to a table or chart that a collaborator's change left no place for. */
 export const REMOTE_EDIT_DROPPED = 'COLLABORATION_EDIT_DROPPED';
 
+/** The notice for it. `notice` tells it from the next one for the same table. */
+export const droppedEditWarning = (
+	slideId: string,
+	elementId: string,
+	notice: string,
+): PptxCompatibilityWarning => ({
+	code: REMOTE_EDIT_DROPPED,
+	message: `A change to a table or chart was not kept (${notice}).`,
+	severity: 'warning',
+	scope: 'element',
+	slideId,
+	elementId,
+});
+
 /** One value a peer sent that was left out of this client's deck. */
 export interface RemoteValueRejection {
 	/** The element it belonged to; absent when the element itself was left out. */

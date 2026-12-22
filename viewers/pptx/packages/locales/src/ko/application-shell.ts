@@ -257,7 +257,7 @@ export const translations = {
 	'pptx.compatibility.embeddedFontNotEmbeddable':
 		'글꼴의 라이선스에서 편집 가능한 프레젠테이션에 포함하는 것을 허용하지 않아 글꼴을 포함하지 않았습니다.',
 	'pptx.compatibility.collaborationEditDropped':
-		'다른 사용자가 같은 표 또는 차트를 변경했습니다. 아직 공유되지 않은 내 변경 내용을 유지할 수 없었습니다.',
+		'다른 사용자가 같은 표 또는 차트를 변경했습니다. 내 변경 내용을 유지할 수 없었습니다.',
 	'pptx.compatibility.collaborationMediaUnreadable':
 		'공동 작업자가 공유한 그림이나 동영상을 저장 위치에서 읽을 수 없어 표시되지 않습니다.',
 	'pptx.compatibility.collaborationMediaWithheld':

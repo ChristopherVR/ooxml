@@ -16,6 +16,7 @@
  *   Each slide Y.Map has scalar keys + `_`-prefixed JSON blobs + `elements` + `notesShapes`
  *   (the objects of its notes page, in the same form as its elements)
  *   Each element Y.Map has scalar keys + `_`-prefixed JSON blobs + `textBody`
+ *   pptx:edits  - what each edit did to a table, chart, group, notes or comments
  *   textBody is a Y.Text with one delta-op per TextSegment
  *
  * NOTE: packages/tools' pptx-codec.ts implements a similar schema but with
@@ -38,6 +39,13 @@ import {
 	readAssetFields,
 	writeAssetFields,
 } from './collaboration-assets';
+import {
+	isEditNoteKey,
+	isLoggedKey,
+	observeEdits,
+	type RoomEdits,
+	roomEdits,
+} from './collaboration-edits';
 import { type CollaborationMedia, collaborationMedia } from './collaboration-media';
 import { rememberLiveText } from './collaboration-live-text';
 import { collectSharedMedia, sharedValue, stringifyShared } from './collaboration-media-token';
@@ -48,6 +56,7 @@ import {
 	parseInbound,
 } from './collaboration-media-values';
 import {
+	droppedEditWarning,
 	type RemoteValueRejection,
 	sanitizeRemoteElements,
 	sanitizeRemoteSlide,
@@ -59,9 +68,12 @@ import type { YTextEditableLike } from './collaboration-text-merge';
 import type { TrackedTextPosition } from './collaboration-text-positions';
 import type { TextSessionPositions } from './collaboration-text-session';
 import { inlineListBodyText } from './inline-list-body';
+import { segmentsToPlainText } from './notes-segments';
+import { safeIdToken } from '../../../opc/part-name';
 import { shareModel } from '../../core/utils/shared-model';
 
 export * from './collaboration-assets';
+export { YDOC_EDITS_KEY } from './collaboration-edits';
 export * from './collaboration-media';
 export * from './collaboration-package';
 export * from './collaboration-remote-values';
@@ -395,6 +407,7 @@ export function writeElementToYMap(
 	assets: YMapLike,
 	media?: CollaborationMedia,
 	slideId?: string,
+	edits?: RoomEdits,
 ): void {
 	const rec = sharedElementRecord(element, media);
 	for (const [key, value] of Object.entries(rec)) {
@@ -410,7 +423,12 @@ export function writeElementToYMap(
 				ymap.set('textBody', ytext);
 			}
 		} else if (COMPLEX_ELEMENT_FIELDS[key]) {
-			ymap.set(COMPLEX_ELEMENT_FIELDS[key], stringifyShared(value));
+			const name = COMPLEX_ELEMENT_FIELDS[key];
+			if (edits && isLoggedKey(name)) {
+				edits.write(ymap, [slideId, element.id], name, stringifyShared(value), true);
+			} else {
+				ymap.set(name, stringifyShared(value));
+			}
 		}
 	}
 	writeAssetFields(rec.id as string, rec, ymap, assets, slideId);
@@ -438,27 +456,33 @@ function inboundFields(
 
 /**
  * Read one element. With `media`, the room's media tokens become this page's URLs and the
- * values this viewer must not show are left out; `issues` collects the ones to report.
+ * values this viewer must not show are left out; `issues` collects the ones to report. With
+ * `edits`, changes made at the same moment are merged; `lost` gets this page's that could not be.
  */
 export function readElementFromYMap(
 	ymap: YMapLike,
 	assets: YMapLike,
 	media?: CollaborationMedia,
 	issues: MediaValueIssue[] = [],
+	slideId?: string,
+	edits?: RoomEdits,
+	lost: string[] = [],
 ): PptxElement {
 	const element: Record<string, unknown> = {};
+	const place = [slideId, ymap.get('id') as string] as const;
 	ymap.forEach((value: unknown, key: string) => {
 		if (key === 'textBody') {
 			if (isYTextLike(value)) {
 				const segments = decodeTextBody(value);
 				element.textSegments = media ? mapInbound(media, segments, issues) : segments;
 			}
-		} else if (isAssetRefKey(key) || isAssetVersionKey(key)) {
+		} else if (isAssetRefKey(key) || isAssetVersionKey(key) || isEditNoteKey(key)) {
 			// Ref pointers are resolved by readAssetFields below; version
-			// counters are an internal sync token, never a PptxElement field.
+			// counters and edit notes are internal sync tokens, never PptxElement fields.
 		} else if (REV_COMPLEX_ELEMENT[key]) {
 			try {
-				element[REV_COMPLEX_ELEMENT[key]] = parseInbound(media, value as string, issues);
+				const text = edits && isLoggedKey(key) ? edits.read(ymap, place, key, lost) : value;
+				element[REV_COMPLEX_ELEMENT[key]] = parseInbound(media, text as string, issues);
 			} catch {
 				/* skip */
 			}
@@ -494,11 +518,12 @@ function writeElements(
 	assets: YMapLike,
 	media: CollaborationMedia | undefined,
 	slideId: string,
+	edits?: RoomEdits,
 ): YArrayLike {
 	const array = factories.createArray();
 	for (const el of elements) {
 		const map = factories.createMap();
-		writeElementToYMap(el, map, factories, assets, media, slideId);
+		writeElementToYMap(el, map, factories, assets, media, slideId, edits);
 		array.push([map]);
 	}
 	return array;
@@ -510,6 +535,7 @@ export function writeSlideToYMap(
 	factories: YjsFactories,
 	assets: YMapLike,
 	media?: CollaborationMedia,
+	edits?: RoomEdits,
 ): void {
 	const rec = slideFields(slide);
 	for (const key of SCALAR_SLIDE_KEYS) {
@@ -518,29 +544,47 @@ export function writeSlideToYMap(
 		}
 	}
 	for (const [original, prefixed] of Object.entries(COMPLEX_SLIDE_FIELDS)) {
-		if (rec[original] !== undefined) {
-			ymap.set(prefixed, stringifyShared(rec[original]));
+		const next = rec[original] === undefined ? undefined : stringifyShared(rec[original]);
+		if (edits && isLoggedKey(prefixed)) {
+			edits.write(ymap, [slide.id], prefixed, next, true);
+		} else if (next !== undefined) {
+			ymap.set(prefixed, next);
 		}
 	}
-	const write = (elements: readonly PptxElement[]) =>
-		writeElements(elements, factories, assets, media, slide.id);
-	ymap.set('elements', write(slide.elements));
+	ymap.set('elements', writeElements(slide.elements, factories, assets, media, slide.id, edits));
 	// Also when there are none: two people who each add the first one add to the same list.
-	ymap.set('notesShapes', write(slide.notesShapes ?? []));
+	// `edits` is about the slide's own elements, whose ids these may share.
+	const notesShapes = writeElements(slide.notesShapes ?? [], factories, assets, media, slide.id);
+	ymap.set('notesShapes', notesShapes);
 }
 
-/** Read a list of elements; what `media` had to leave out is added to `rejected`. */
+/**
+ * Read a list of elements; what `media` had to leave out is added to `rejected`. With `edits`,
+ * changes made at the same moment are merged, and `onLost` gets those that could not be.
+ */
 function readElements(
 	array: YArrayLike | undefined,
 	assets: YMapLike,
 	media: CollaborationMedia | undefined,
 	rejected: RemoteValueRejection[],
+	slideId?: string,
+	edits?: RoomEdits,
+	onLost?: (elementId: string, note: string) => void,
 ): PptxElement[] {
 	const elements: PptxElement[] = [];
 	const seen = new Set<string>();
 	for (let i = 0; i < (array?.length ?? 0); i++) {
 		const issues: MediaValueIssue[] = [];
-		const element = readElementFromYMap(array!.get(i) as YMapLike, assets, media, issues);
+		const lost: string[] = [];
+		const element = readElementFromYMap(
+			array!.get(i) as YMapLike,
+			assets,
+			media,
+			issues,
+			slideId,
+			edits,
+			lost,
+		);
 		const id = (element as { id?: unknown }).id;
 		// Two people undoing one deletion leave the shape twice. The first copy counts, which is
 		// also the one the next write keeps (`reconcileYArrayById`).
@@ -552,6 +596,9 @@ function readElements(
 		}
 		for (const { field, reason } of issues) {
 			rejected.push(typeof id === 'string' ? { elementId: id, field, reason } : { field, reason });
+		}
+		if (typeof id === 'string') {
+			lost.forEach((note) => onLost?.(id, note));
 		}
 		elements.push(element);
 	}
@@ -566,9 +613,13 @@ export function readSlideFromYMap(
 	ymap: YMapLike,
 	assets: YMapLike,
 	media?: CollaborationMedia,
+	edits?: RoomEdits,
 ): PptxSlide {
 	const slide: Record<string, unknown> = {};
 	const slideIssues: MediaValueIssue[] = [];
+	const lost: string[] = [];
+	const slideId = ymap.get('id') as string | undefined;
+	const lostOn: [elementId: string, note: string][] = [];
 	for (const key of SCALAR_SLIDE_KEYS) {
 		const v = ymap.get(key);
 		if (v !== undefined) {
@@ -576,10 +627,14 @@ export function readSlideFromYMap(
 		}
 	}
 	for (const [prefixed, original] of Object.entries(REV_COMPLEX_SLIDE)) {
-		const v = ymap.get(prefixed) as string | undefined;
+		const own = ymap.get(prefixed) as string | undefined;
+		const v = edits && isLoggedKey(prefixed) ? edits.read(ymap, [slideId], prefixed, lost) : own;
 		if (v !== undefined) {
 			try {
 				slide[original] = parseInbound(media, v, slideIssues);
+				if (original === 'notesSegments' && v !== own) {
+					slide.notes = segmentsToPlainText(slide[original] as TextSegment[]);
+				}
 			} catch {
 				/* skip */
 			}
@@ -592,14 +647,31 @@ export function readSlideFromYMap(
 		field,
 		reason,
 	}));
-	const read = (key: string) =>
-		readElements(ymap.get(key) as YArrayLike | undefined, assets, media, rejected);
-	slide.elements = sanitizeRemoteElements(read('elements'), rejected, media);
-	const notesShapes = read('notesShapes');
+	const listOf = (key: string) => ymap.get(key) as YArrayLike | undefined;
+	const elements = readElements(
+		listOf('elements'),
+		assets,
+		media,
+		rejected,
+		slideId,
+		edits,
+		(elementId, note) => lostOn.push([elementId, note]),
+	);
+	slide.elements = sanitizeRemoteElements(elements, rejected, media);
+	const notesShapes = readElements(listOf('notesShapes'), assets, media, rejected);
 	if (notesShapes.length > 0) {
 		slide.notesShapes = notesShapes;
 	}
 	sanitizeRemoteSlide(slide, rejected, media);
+	if (lostOn.length > 0) {
+		const warnings = Array.isArray(slide.warnings) ? (slide.warnings as unknown[]) : [];
+		slide.warnings = [
+			...warnings,
+			...lostOn.map(([elementId, note]) =>
+				droppedEditWarning(String(slide.id), safeIdToken(elementId), note),
+			),
+		];
+	}
 	return shareModel(slide as unknown as PptxSlide);
 }
 
@@ -627,6 +699,7 @@ export function writeSlidesToYDoc(
 				if (arr.length > 0) {
 					arr.delete(0, arr.length);
 				}
+				roomEdits(ydoc).clear();
 				for (const slide of slides) {
 					const ymap = factories.createMap();
 					writeSlideToYMap(slide, ymap, factories, assets, media);
@@ -646,6 +719,7 @@ export function writeSlidesToYDoc(
 export function readSlidesFromYDoc(ydoc: YDocLike): PptxSlide[] {
 	const assets = getAssetsMap(ydoc);
 	const media = collaborationMedia(ydoc);
+	const edits = roomEdits(ydoc);
 	const arr = ydoc.getArray(YDOC_SLIDES_KEY);
 	const slides: PptxSlide[] = [];
 	const seen = new Set<string>();
@@ -658,7 +732,7 @@ export function readSlidesFromYDoc(ydoc: YDocLike): PptxSlide[] {
 			}
 			seen.add(id);
 		}
-		slides.push(readSlideFromYMap(map, assets, media));
+		slides.push(readSlideFromYMap(map, assets, media, edits));
 	}
 	rememberLiveText(ydoc, slides);
 	return slides;
@@ -674,8 +748,10 @@ export function observeYDocSlides(ydoc: YDocLike, onChange: YDeepObserver): () =
 	const arr = ydoc.getArray(YDOC_SLIDES_KEY);
 	arr.observeDeep(onChange);
 	const unobserveMedia = collaborationMedia(ydoc).observe(onChange);
+	const unobserveEdits = observeEdits(ydoc, arr, onChange);
 	return () => {
 		arr.unobserveDeep(onChange);
 		unobserveMedia();
+		unobserveEdits();
 	};
 }

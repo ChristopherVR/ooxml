@@ -1,6 +1,8 @@
 // Compatibility exports: document operations live in ooxml-core.
 export {
 	createRoomBaseline,
+	rebaseTextSegments,
+	roomEdits,
 	LOCAL_SYNC_ORIGIN,
 	rebaseSlides,
 	reconcileElementTextBody,

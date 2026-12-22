@@ -172,6 +172,99 @@ describe('collaboration history', () => {
 			doc.destroy();
 		}
 	});
+
+	describe('with someone else in the room', () => {
+		const factories = {
+			createArray: () => new Y.Array(),
+			createMap: () => new Y.Map(),
+			createText: () => new Y.Text(),
+		};
+		const shape = (id: string, x: number) => ({
+			id,
+			type: 'shape' as const,
+			x,
+			y: 0,
+			width: 10,
+			height: 10,
+		});
+		type Slides = ReturnType<typeof readSlidesFromYDoc>;
+		function pair() {
+			const [alice, bob] = [new Y.Doc(), new Y.Doc()];
+			const slide = { id: 's1', slideNumber: 1, elements: [shape('a', 5), shape('b', 20)] };
+			reconcileSlidesInYDoc([slide] as unknown as Slides, alice, factories);
+			Y.applyUpdate(bob, Y.encodeStateAsUpdate(alice), 'remote');
+			const history = createCollaborationHistory(
+				alice,
+				Y.UndoManager,
+				LOCAL_SYNC_ORIGIN,
+				factories,
+			);
+			const edit = (doc: Y.Doc, change: (slides: Slides) => void): void => {
+				const slides = structuredClone(readSlidesFromYDoc(doc));
+				change(slides);
+				reconcileSlidesInYDoc(slides, doc, factories);
+			};
+			const sync = (): void => {
+				Y.applyUpdate(bob, Y.encodeStateAsUpdate(alice), 'remote');
+				Y.applyUpdate(alice, Y.encodeStateAsUpdate(bob), 'remote');
+			};
+			return { alice, bob, history, edit, sync };
+		}
+
+		it('undoes a grouping and keeps what they changed in its shapes', () => {
+			const { alice, bob, history, edit, sync } = pair();
+			edit(alice, ([slide]) => {
+				const children = slide!.elements.map((item) => ({ ...item, x: item.x - 5 }));
+				slide!.elements = [
+					{ ...shape('g', 5), type: 'group', width: 25, children },
+				] as unknown as typeof slide.elements;
+			});
+			sync();
+			edit(bob, ([slide]) => {
+				const [group] = slide!.elements as unknown as { children: { altText?: string }[] }[];
+				group!.children[1]!.altText = 'theirs';
+			});
+			sync();
+			history.undo();
+			sync();
+			for (const doc of [alice, bob]) {
+				expect(readSlidesFromYDoc(doc)[0]!.elements).toMatchObject([
+					{ id: 'a', x: 5 },
+					{ id: 'b', x: 20, altText: 'theirs' },
+				]);
+			}
+			history.redo();
+			const [group] = readSlidesFromYDoc(alice)[0]!.elements as unknown as {
+				children: object[];
+			}[];
+			expect(group!.children).toMatchObject([
+				{ id: 'a', x: 0 },
+				{ id: 'b', x: 15, altText: 'theirs' },
+			]);
+			history.destroy();
+		});
+
+		it('undoes a comment written at the same moment as theirs, and only that', () => {
+			const { alice, bob, history, edit, sync } = pair();
+			const add =
+				(id: string) =>
+				([slide]: Slides): void => {
+					slide!.comments = [...(slide!.comments ?? []), { id, text: id }];
+				};
+			edit(alice, add('mine'));
+			edit(bob, add('theirs'));
+			sync();
+			expect(readSlidesFromYDoc(alice)[0]!.comments).toHaveLength(2);
+			history.undo();
+			sync();
+			for (const doc of [alice, bob]) {
+				expect(readSlidesFromYDoc(doc)[0]!.comments?.map((item) => item.id)).toStrictEqual([
+					'theirs',
+				]);
+			}
+			history.destroy();
+		});
+	});
 });
 
 describe('bindCollaborationHistory', () => {

@@ -1,17 +1,19 @@
 /**
- * collaboration-history-moves.ts: what a room's undo and redo keep when they reverse a move.
+ * collaboration-history-moves.ts: what a room's undo and redo keep when they reverse a move or a
+ * grouping.
  *
  * Yjs has no move, so moving a slide or a shape writes a new copy of it and deletes the old one.
  * Undoing that brings the old copy back, without anything collaborators changed on the new one
  * since: their edits were reverted, a slide they had deleted came back, and one they had moved
  * again was there twice. This records what each moved slide looked like right after the move and,
- * after the undo, puts back what others did to it since (outside every undo history).
+ * after the undo, puts back what others did to it since (outside every undo history). Grouping and
+ * ungrouping are the same: the shapes are written again, inside the group or beside it.
  */
 import type { PptxSlide } from 'ooxml-core/pptx';
 import type { Doc, UndoManager } from 'yjs';
 
 import { getAssetsMap } from '../collaboration-assets';
-import { rebaseSlides, reconcileSlideYMap } from '../collaboration-reconcile';
+import { rebaseSlides, reconcileSlideYMap, roomEdits } from '../collaboration-reconcile';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from '../collaboration-sync';
 import { readSlideFromYMap, YDOC_SLIDES_KEY } from '../collaboration-sync';
 
@@ -30,6 +32,9 @@ const idOf = (map: unknown): string | undefined => {
 const entriesOf = (list: unknown): YMapLike[] =>
 	((list as YArrayLike | undefined)?.toArray?.() ?? []) as YMapLike[];
 
+/** The maps of groups, noted while they are there: a deleted one can no longer be read. */
+const groupMaps = new WeakSet<YMapLike>();
+
 /** The map of every slide and shape by id; the first copy counts, as for every reader. */
 function indexMaps(slides: YArrayLike): Map<string, Map<string, YMapLike>> {
 	const index = new Map<string, Map<string, YMapLike>>();
@@ -43,11 +48,21 @@ function indexMaps(slides: YArrayLike): Map<string, Map<string, YMapLike>> {
 			const id = idOf(element);
 			if (id && !maps.has(id)) {
 				maps.set(id, element);
+				if (element.get('type') === 'group') {
+					groupMaps.add(element);
+				}
 			}
 		}
 		index.set(slideId, maps);
 	}
 	return index;
+}
+
+/** Whether shapes went into a new group, or came out of one that is gone. */
+function isRegrouped(before: Map<string, YMapLike>, now: Map<string, YMapLike>): boolean {
+	const isGroupOnlyIn = (maps: Map<string, YMapLike>, other: Map<string, YMapLike>): boolean =>
+		[...maps].some(([id, map]) => !other.has(id) && groupMaps.has(map));
+	return isGroupOnlyIn(now, before) || isGroupOnlyIn(before, now);
 }
 
 /** Delete the copies the undo brought back of items that others moved again: theirs stays. */
@@ -79,6 +94,9 @@ export function createMoveRepair(
 	const key = Symbol('moved-slides');
 	const assets = getAssetsMap(ydoc);
 	let known = indexMaps(slides);
+	/** A slide as every reader sees it, with the changes `edits` still has to merge. */
+	const read = (map: YMapLike, edits = roomEdits(ydoc)): PptxSlide =>
+		readSlideFromYMap(map, assets, undefined, edits);
 
 	const movedIn = (item: StackItem): MovedSlides | undefined =>
 		item.meta.get(key) as MovedSlides | undefined;
@@ -87,11 +105,14 @@ export function createMoveRepair(
 	const record = ({ stackItem }: { stackItem: StackItem }): void => {
 		const moved: MovedSlides = movedIn(stackItem) ?? new Map();
 		const now = indexMaps(slides);
+		const edits = roomEdits(ydoc);
 		for (const [slideId, maps] of now) {
 			const before = known.get(slideId);
-			const rebuilt = [...maps].some(([id, map]) => (before?.get(id) ?? map) !== map);
+			const rebuilt =
+				[...maps].some(([id, map]) => (before?.get(id) ?? map) !== map) ||
+				(before !== undefined && isRegrouped(before, maps));
 			if (rebuilt || moved.has(slideId)) {
-				moved.set(slideId, readSlideFromYMap(maps.get('')!, assets));
+				moved.set(slideId, read(maps.get('')!, edits));
 			}
 		}
 		// A slide this step moved and then deleted has no state of its own to keep: undo restores it
@@ -128,6 +149,7 @@ export function createMoveRepair(
 		before: Map<string, PptxSlide>,
 		maps: Map<string, Map<string, YMapLike>>,
 	): void => {
+		const edits = roomEdits(ydoc, slides);
 		dropRestoredCopies(slides, (id) => (moved.has(id) ? maps.get(id)?.get('') : undefined));
 		const entries = entriesOf(slides);
 		for (let i = entries.length - 1; i >= 0; i--) {
@@ -146,9 +168,9 @@ export function createMoveRepair(
 			if (JSON.stringify(room) === JSON.stringify(base)) {
 				continue;
 			}
-			const [kept] = rebaseSlides([base], [readSlideFromYMap(map, assets)], [room]);
+			const [kept] = rebaseSlides([base], [read(map, edits)], [room]);
 			if (kept) {
-				reconcileSlideYMap(map, kept, factories, assets);
+				reconcileSlideYMap(map, kept, factories, assets, undefined, edits);
 			}
 		}
 	};
@@ -166,7 +188,7 @@ export function createMoveRepair(
 			for (const id of ids) {
 				const map = maps.get(id)?.get('');
 				if (map) {
-					before.set(id, readSlideFromYMap(map, assets));
+					before.set(id, read(map));
 				}
 			}
 			let popped: MovedSlides | undefined;
@@ -196,7 +218,7 @@ export function createMoveRepair(
 			for (const id of [...(states?.keys() ?? [])]) {
 				const map = moved.has(id) ? known.get(id)?.get('') : undefined;
 				if (map) {
-					states?.set(id, readSlideFromYMap(map, assets));
+					states?.set(id, read(map));
 				}
 			}
 		},

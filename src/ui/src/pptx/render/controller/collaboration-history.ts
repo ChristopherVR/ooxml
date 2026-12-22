@@ -4,7 +4,7 @@ import type { Doc, UndoManager } from 'yjs';
 import { YDOC_ASSETS_KEY } from '../collaboration-assets';
 import { LOCAL_SYNC_ORIGIN } from '../collaboration-reconcile';
 import type { YjsFactories } from '../collaboration-sync';
-import { YDOC_SLIDES_KEY } from '../collaboration-sync';
+import { YDOC_EDITS_KEY, YDOC_SLIDES_KEY } from '../collaboration-sync';
 import { createMoveRepair } from './collaboration-history-moves';
 import type { PptxController } from './controller';
 import { createControllerStore } from './controller';
@@ -104,10 +104,13 @@ export function createCollaborationHistory(
 ): CollaborationHistory {
 	const slides = doc.getArray(YDOC_SLIDES_KEY);
 	let established = slides.length > 0;
-	const manager = new UndoManagerClass([slides, doc.getMap(YDOC_ASSETS_KEY)], {
-		trackedOrigins: new Set([localOrigin]),
-		captureTransaction: () => established,
-	});
+	const manager = new UndoManagerClass(
+		[slides, doc.getMap(YDOC_ASSETS_KEY), doc.getMap(YDOC_EDITS_KEY)],
+		{
+			trackedOrigins: new Set([localOrigin]),
+			captureTransaction: () => established,
+		},
+	);
 	const establish = (): void => {
 		if (slides.length > 0) established = true;
 	};
