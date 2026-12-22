@@ -85,7 +85,7 @@ The `ref` handle (`PowerPointViewerHandle`) has `getContent`, navigation (`goTo`
 
 ## Events
 
-Callback props, most used first: `onContentChange` (the edited bytes), `onDirtyChange`, `onActiveSlideChange`, `onSelectionChange`, `onLoad`, `onError`, `onChange`, `onModeChange`, `onZoomChange`, `onSlideCountChange`, `onAutosave`, `onCollaborationChange`, `onHyperlinkClick`, `onOpenFile`, `onThemeChange`, `onLocaleChange` and `onPdfExportReport`. See the [props reference](https://christophervr.github.io/ooxml/pptx/react/props).
+Callback props, most used first: `onContentChange` (the edited bytes), `onDirtyChange`, `onActiveSlideChange`, `onSelectionChange`, `onLoad`, `onError`, `onChange`, `onModeChange`, `onZoomChange`, `onSlideCountChange`, `onAutosave`, `onCollaborationChange`, `onHyperlinkClick`, `onOpenFile`, `onNewFile`, `onThemeChange`, `onLocaleChange` and `onPdfExportReport`. See the [props reference](https://christophervr.github.io/ooxml/pptx/react/props).
 
 ## Your own UI
 

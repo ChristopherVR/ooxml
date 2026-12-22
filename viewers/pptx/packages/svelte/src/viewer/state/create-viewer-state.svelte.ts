@@ -608,6 +608,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		closeSignatureWarning: collabCluster.closeSignatureWarning,
 		openFile: createOpenFile(loader, () => options.onopenfile, cloudDocument.clear),
 		createPresentation: createNewPresentation({
+			getOverride: () => options.onnewfile,
 			editor,
 			autosave: collabCluster.autosaveCtl,
 			startNew: () =>

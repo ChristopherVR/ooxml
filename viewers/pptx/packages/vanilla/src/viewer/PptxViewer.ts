@@ -1280,7 +1280,12 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		})();
 	}
 
+	/** File > New. The host's `onNewFile`, when it has one, is invoked instead. */
 	createPresentation(templateId: string): void {
+		if (this.options.onNewFile) {
+			this.options.onNewFile(templateId);
+			return;
+		}
 		if (this.getCollaborationState().active) {
 			this.store.set({
 				compatToasts: [

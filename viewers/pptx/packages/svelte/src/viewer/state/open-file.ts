@@ -43,6 +43,8 @@ export function createOpenFile(
  * are let go (`startNew`), so no later Save or autosave reaches them.
  */
 export function createNewPresentation(deps: {
+	/** The host's own New (`onnewfile`), read at each command. */
+	getOverride: () => ((templateId: string) => void) | undefined;
 	editor: { setSlides(slides: PptxSlide[]): void };
 	autosave: { releaseDocument(): void };
 	startNew: () => void;
@@ -51,6 +53,11 @@ export function createNewPresentation(deps: {
 	notify: (toast: CompatibilityWarningToast) => void;
 }): (templateId: string) => void {
 	return (templateId) => {
+		const override = deps.getOverride();
+		if (override) {
+			override(templateId);
+			return;
+		}
 		if (deps.isShared()) {
 			deps.notify(NEW_WHILE_SHARED_TOAST);
 			return;

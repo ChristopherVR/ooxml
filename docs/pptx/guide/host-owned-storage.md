@@ -53,6 +53,7 @@ own. A snapshot of it (`getSaveSnapshot()`) carries `keepOriginal: true` for the
 - `getContent()`, the content change event and the autosave event deliver the slides on screen,
   after New those of the new presentation, and their payload does not say so. Do not write them
   over the file you opened; use `storage` or `getSaveSnapshot()`, which tell the two apart.
+- A host that opens New itself (`onNewFile`) meets none of this.
 - In a collaboration session New does nothing but show a notice, because the new slides would
   replace those of everyone.
 
@@ -84,4 +85,7 @@ the viewer leaves the host's copies alone, and retention is the host's job.
 
 The Word, Excel and Visio elements announce a cancelable `file-command` event before Save, Open
 and New. The PowerPoint bindings have no such event: to take over saving, pass `storage`; to take
-over File > Open, use `onOpenFile` (Vue and Angular: the `onOpenFile` input).
+over File > Open and File > New, use `onOpenFile` and `onNewFile` (Vue and Angular: the inputs of
+those names; Svelte: `onopenfile` and `onnewfile`). `onNewFile` gets the id of the template that
+was picked, and `backstagePresentationBytes(id)` from `ooxml-ui/pptx` makes its presentation, for
+you to open as a document of its own. The open presentation is not touched.

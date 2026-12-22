@@ -562,6 +562,10 @@ const compatToasts = useCompatibilityToasts({
 });
 
 function createPresentation(templateId: string): void {
+	if (props.onNewFile) {
+		props.onNewFile(templateId);
+		return;
+	}
 	if (collaboration.collabActive.value) {
 		compatToasts.notify(NEW_WHILE_SHARED_TOAST);
 		return;

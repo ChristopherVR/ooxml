@@ -112,6 +112,7 @@ callback-prop shape rather than the emit convention used elsewhere in this compo
 | `surfaceChart3D`, `barChart3D`, `lineChart3D`, `areaChart3D`, `pieChart3D` | `boolean`                         | `false` | Independently opt in to interactive Three.js renderers for the matching 3D chart kinds. Each falls back to SVG when `three` is unavailable or the chart cannot render as a WebGL scene.                                        |
 | `ai`                                                                       | `PptxAiAssistant \| PptxAiConfig` | -       | Enables the optional AI assistant: pass `createAiAssistant(config)` from `pptx-vue-viewer/ai`, or a plain `PptxAiConfig`. Its SDK peers load only when the panel is opened; omit this prop to leave the assistant unavailable. |
 | `onOpenFile`                                                               | `() => void`                      | -       | Host override for the File > Open action: bypasses the built-in file picker; the host then supplies a new `content` prop instead.                                                                                              |
+| `onNewFile`                                                                | `(templateId: string) => void`    | -       | Host override for File > New and its templates: the open presentation stays, and the host opens the new one. `backstagePresentationBytes(templateId)` (`ooxml-ui/pptx`) makes its bytes.                                       |
 
 ## Theming
 
@@ -200,6 +201,7 @@ interface PowerPointViewerProps {
 	collaboration?: CollaborationInput;
 	shareDefaults?: { roomId?: string; userName?: string; serverUrl?: string };
 	onOpenFile?: () => void;
+	onNewFile?: (templateId: string) => void;
 	onHyperlinkClick?: HyperlinkClickHandler;
 	onThemeChange?: (key: string) => void;
 	onLocaleChange?: (code: string) => void;

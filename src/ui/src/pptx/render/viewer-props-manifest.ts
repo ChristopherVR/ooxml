@@ -136,8 +136,8 @@ export const VIEWER_PROPS: readonly ViewerSurfaceEntry[] = [
 /**
  * Events. Default spelling by binding: react `onX`, vue `x-y` emit, angular `xY` output,
  * svelte `onxy`, vanilla `onX`. Vue and Angular take some host callbacks as props or inputs
- * (`onHyperlinkClick`, `onOpenFile`, `onThemeChange`, `onLocaleChange`); those are named in
- * `names`.
+ * (`onHyperlinkClick`, `onOpenFile`, `onNewFile`, `onThemeChange`, `onLocaleChange`); those are
+ * named in `names`.
  */
 export const VIEWER_EVENTS: readonly ViewerSurfaceEntry[] = [
 	{ id: 'dirtyChange' },
@@ -170,6 +170,7 @@ export const VIEWER_EVENTS: readonly ViewerSurfaceEntry[] = [
 	{ id: 'collaborationChange' },
 	{ id: 'hyperlinkClick', names: { vue: 'onHyperlinkClick', angular: 'onHyperlinkClick' } },
 	{ id: 'openFile', names: { vue: 'onOpenFile', angular: 'onOpenFile' } },
+	{ id: 'newFile', names: { vue: 'onNewFile', angular: 'onNewFile' } },
 	{
 		id: 'themeChange',
 		names: { vue: 'onThemeChange', angular: 'onThemeChange', svelte: 'onThemeChange' },

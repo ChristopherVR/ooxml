@@ -144,6 +144,12 @@ export interface PptxViewerCallbacks {
 	 * this is invoked instead; the host then supplies the deck through `loadFile`.
 	 */
 	onOpenFile?: () => void;
+	/**
+	 * Host override for File > New and its templates. When provided, the open presentation stays as
+	 * it is and this is invoked with the template's id instead; `backstagePresentationBytes(id)`
+	 * (`ooxml-ui/pptx`) makes the new presentation, for the host to open where it wants.
+	 */
+	onNewFile?: (templateId: string) => void;
 }
 
 /** Optional host transport for audience windows that cannot share the presenter's browser storage. */

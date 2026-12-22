@@ -264,6 +264,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			onLoad,
 			onError,
 			onOpenFile: hostOpenFile,
+			onNewFile,
 			theme,
 			defaultThemeKey,
 			availableThemes,
@@ -1526,7 +1527,11 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		const [deckReplacements, countDeckReplacement] = useReducer((count: number) => count + 1, 0);
 		// File > New: the last edits go to the old document's recovery copy, then its file, name and
 		// key are let go, so no later Save or autosave reaches them.
-		const handleNewPresentation = (): boolean => {
+		const handleNewPresentation = (templateId: string): boolean => {
+			if (onNewFile) {
+				onNewFile(templateId);
+				return false;
+			}
 			if (collaboration) {
 				compatToastsState.setToasts((toasts) => [
 					NEW_WHILE_SHARED_TOAST,

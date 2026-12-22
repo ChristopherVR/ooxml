@@ -81,7 +81,7 @@ The bound instance (`PowerPointViewerApi`) has `getContent`, navigation (`goTo`,
 
 ## Events
 
-Callback props, most used first: `oncontentchange` (the edited bytes), `ondirtychange`, `onslidechange`, `onselectionchange`, `onload`, `onerror`, `onchange`, `onmodechange`, `onzoomchange`, `onslidecountchange`, `onautosave`, `oncollaborationchange`, `onhyperlinkclick`, `onopenfile` and `onpdfexportreport`, plus `onThemeChange`, `onLocaleChange` and `onElementRenderError`. See the [props reference](https://christophervr.github.io/ooxml/pptx/svelte/props).
+Callback props, most used first: `oncontentchange` (the edited bytes), `ondirtychange`, `onslidechange`, `onselectionchange`, `onload`, `onerror`, `onchange`, `onmodechange`, `onzoomchange`, `onslidecountchange`, `onautosave`, `oncollaborationchange`, `onhyperlinkclick`, `onopenfile`, `onnewfile` and `onpdfexportreport`, plus `onThemeChange`, `onLocaleChange` and `onElementRenderError`. See the [props reference](https://christophervr.github.io/ooxml/pptx/svelte/props).
 
 ## Your own UI
 

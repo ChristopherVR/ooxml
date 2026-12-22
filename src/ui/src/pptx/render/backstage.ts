@@ -179,6 +179,15 @@ export function createBackstagePresentation(templateId: string): PptxSlide[] {
 	return [{ ...slide, ...(TEMPLATE_BACKGROUNDS[templateId] ?? TEMPLATE_BACKGROUNDS.blank) }];
 }
 
+/**
+ * The same as a package of its own, for a host that opens File > New itself (`onNewFile`). The
+ * package engine comes with the first call.
+ */
+export async function backstagePresentationBytes(templateId: string): Promise<Uint8Array> {
+	const { buildBackstagePresentation } = await import('../loader/backstage-deck');
+	return buildBackstagePresentation(templateId);
+}
+
 function splitFilePath(
 	path: string,
 	translate?: BackstageTranslate,

@@ -59,7 +59,7 @@ const sessions = new SuiteSessions(store, $('editors'), renderTabs, async (comma
 					'The file is open, but the Home list did not refresh. Save any open edits before reloading Office.',
 				),
 			);
-		} else await create((await store.get(id)).kind);
+		} else await create((await store.get(id)).kind, detail?.templateId);
 	} catch (error) {
 		reportSuiteError(error);
 		throw error;
@@ -411,10 +411,10 @@ const blankNames = {
 	pptx: 'Presentation',
 	vsdx: 'Drawing',
 };
-async function create(kind) {
+async function create(kind, templateId) {
 	void preloadEditor(kind)?.catch(() => {});
 	const name = `${blankNames[kind]} ${files.filter((d) => d.kind === kind).length + 1}.${kind}`;
-	const bytes = await blankDocument(kind);
+	const bytes = await blankDocument(kind, templateId);
 	let doc;
 	try {
 		doc = await store.create(name, bytes);

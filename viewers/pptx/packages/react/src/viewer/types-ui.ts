@@ -346,6 +346,12 @@ export interface PowerPointViewerProps extends ViewportFitOptions {
 	 * viewer opens its own picker and loads the chosen presentation in place.
 	 */
 	onOpenFile?: () => void;
+	/**
+	 * Host override for File > New and its templates. When provided, the open presentation stays as
+	 * it is and this is invoked with the template's id instead; `backstagePresentationBytes(id)`
+	 * (`ooxml-ui/pptx`) makes the new presentation, for the host to open where it wants.
+	 */
+	onNewFile?: (templateId: string) => void;
 
 	/** Whether editing actions are enabled */
 	canEdit?: boolean;

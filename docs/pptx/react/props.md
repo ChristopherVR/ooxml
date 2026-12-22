@@ -97,6 +97,7 @@ These match the Svelte and vanilla bindings; the defaults and clamping are share
 | `onCollaborationStatus` | `(status: ConnectionStatus) => void`                         | -       | Called on every collaboration connection-status transition.                                                                                                                                                  |
 | `onPdfExportReport`     | `(result: VectorPdfExportResult) => void`                    | -       | Called after a vector PDF export (File > Export > PDF) that approximated something: the elements drawn as pictures, substituted fonts and the rest, as codes with parameters. The user also sees one notice. |
 | `onOpenFile`            | `() => void`                                                 | -       | Host override for the File > Open action: bypasses the built-in file picker; the host then supplies a new `content` buffer instead.                                                                          |
+| `onNewFile`             | `(templateId: string) => void`                               | -       | Host override for File > New and its templates: the open presentation stays, and the host opens the new one. `backstagePresentationBytes(templateId)` (`ooxml-ui/pptx`) makes its bytes.                     |
 
 ::: info
 `onContentChange` delivers a `Uint8Array` (the serialized document), not a boolean. To pull content
@@ -226,6 +227,7 @@ interface PowerPointViewerProps {
 	onPresentationChange?: (presenting: boolean) => void;
 	onCollaborationStatus?: (status: ConnectionStatus) => void;
 	onOpenFile?: () => void;
+	onNewFile?: (templateId: string) => void;
 	onLoad?: (detail: ViewerLoadDetail) => void;
 	onError?: (message: string) => void;
 	onElementRenderError?: ElementRenderErrorHandler;

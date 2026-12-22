@@ -113,7 +113,7 @@ The component instance has `getContent`, navigation (`goTo`, `goNext`, `goPrev`)
 
 ## Events
 
-Outputs, most used first: `(contentChange)` (the edited bytes), `(dirtyChange)`, `(activeSlideChange)`, `(selectionChange)`, `(load)`, `(error)`, `(documentChange)`, `(modeChange)`, `(zoomChange)`, `(slideCountChange)`, `(autosaved)`, `(collaborationChange)` and `(pdfExportReport)`. A few host callbacks are inputs instead: `onOpenFile`, `onHyperlinkClick`, `onThemeChange`, `onLocaleChange` and `onElementRenderError`. See the [inputs reference](https://christophervr.github.io/ooxml/pptx/angular/props).
+Outputs, most used first: `(contentChange)` (the edited bytes), `(dirtyChange)`, `(activeSlideChange)`, `(selectionChange)`, `(load)`, `(error)`, `(documentChange)`, `(modeChange)`, `(zoomChange)`, `(slideCountChange)`, `(autosaved)`, `(collaborationChange)` and `(pdfExportReport)`. A few host callbacks are inputs instead: `onOpenFile`, `onNewFile`, `onHyperlinkClick`, `onThemeChange`, `onLocaleChange` and `onElementRenderError`. See the [inputs reference](https://christophervr.github.io/ooxml/pptx/angular/props).
 
 ## Your own UI
 
