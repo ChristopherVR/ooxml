@@ -6,9 +6,12 @@
 
 import type { PdfDocument, PdfLimits } from '../pdf/document';
 import { mergePdfs, openForMerge } from '../pdf/merge';
+import { PdfTimeError } from '../pdf/xref';
 import { officeExport } from './append-office';
 import { parseEmail } from './detect';
+import { shownName } from './header-fields';
 import type { EmailAttachment } from './model';
+import { OfficeSizeError } from './office-size';
 import { EmailLoadError } from './on-demand';
 import type { EmailAppendedFile, EmailPdfOptions } from './pdf-export';
 import type { PdfWriter } from './pdf-flow';
@@ -19,6 +22,10 @@ export class AppendBudget {
 	files: number;
 	bytes: number;
 	pages: number;
+	/** Bytes the appended pages may still take, however small the files were. */
+	output = 256 * 1024 * 1024;
+	/** When (as `Date.now()` counts) no more files are printed or copied. */
+	readonly deadline: number;
 	readonly maxFileBytes: number;
 	readonly maxDepth: number;
 	constructor(append: EmailPdfOptions['appendAttachments']) {
@@ -30,11 +37,12 @@ export class AppendBudget {
 		this.pages = limit(own.maxPages, 500);
 		this.maxFileBytes = limit(own.maxFileBytes, 25 * 1024 * 1024);
 		this.maxDepth = limit(own.maxDepth, 3);
+		this.deadline = Date.now() + limit(own.maxTime, 60_000);
 	}
 }
 
-/** Most bytes the appended pages may take, however small the files were. */
-const MAX_OUTPUT = 256 * 1024 * 1024;
+/** The longest one PDF file may be read and copied for, in milliseconds. */
+const MAX_FILE_TIME = 10_000;
 const PDF_LIMITS: PdfLimits = {
 	maxStreamBytes: 32 * 1024 * 1024,
 	maxObjectBytes: 128 * 1024 * 1024,
@@ -118,6 +126,10 @@ function reasonOf(error: unknown): string {
 	if (error instanceof LeftOut) return error.message;
 	if (error instanceof EmailLoadError)
 		return 'the part of the program that prints it could not be loaded';
+	if (error instanceof OfficeSizeError) return 'the file holds too much to print';
+	if (error instanceof Error && /\bmax(?:Pages|Slides)\b/.test(error.message))
+		return 'the attached files have too many pages';
+	if (error instanceof PdfTimeError) return 'reading the file took too long';
 	const code = (error as { code?: unknown } | null)?.code;
 	if (code === 'password-required' || (error instanceof Error && /protected/.test(error.message)))
 		return 'the file is protected';
@@ -137,11 +149,12 @@ export async function appendFiles(
 ): Promise<AppendedFiles> {
 	const files: EmailAppendedFile[] = [];
 	const parts: AppendedFiles['parts'] = [];
-	let output = 0;
 	for (const attachment of attachments) {
 		const { name, bytes } = attachment;
 		try {
 			if (budget.files < 1) throw new LeftOut('too many files are attached');
+			if (Date.now() >= budget.deadline)
+				throw new LeftOut('printing the attached files took too long');
 			if (budget.pages < 1) throw new LeftOut('the attached files have too many pages');
 			if (bytes.length > budget.maxFileBytes || bytes.length > budget.bytes)
 				throw new LeftOut('the file is too large');
@@ -151,23 +164,37 @@ export async function appendFiles(
 				if (!printMessage) throw new LeftOut('messages are attached within messages too deeply');
 				return printMessage(message);
 			};
-			const before = budget.pages;
+			const { pages: before, output } = budget;
 			const context = { name, writer, options, pagesLeft: before };
 			const printed = await print(attachment, context, nest);
 			if (options.pdfA && printed.report?.pdfA && !printed.report.pdfA.conformant)
 				throw new LeftOut('it could not be written as PDF/A');
-			const document = await openForMerge(printed.bytes, { ...PDF_LIMITS, maxPages: before + 1 });
+			const deadline = Math.min(budget.deadline, Date.now() + MAX_FILE_TIME);
+			const document = await openForMerge(printed.bytes, {
+				...PDF_LIMITS,
+				maxPages: before + 1,
+				deadline,
+			});
 			if (document.pages.length > before)
 				throw new LeftOut('the attached files have too many pages');
 			// Copied once on its own, so a file that cannot be copied does not lose the others.
-			const own = await mergePdfs([{ document, title: name }]);
-			if ((output += own.bytes.length) > MAX_OUTPUT) throw new LeftOut('the file is too large');
-			parts.push({ title: name, document: await reopen(own.bytes) });
-			// This counts the files an attached message appended to itself, too.
+			const title = shownName(name);
+			const limits = { maxBytes: output, deadline };
+			const own = await mergePdfs([{ document, title, limits }]);
+			if (own.bytes.length > output) throw new LeftOut('the file is too large');
+			parts.push({ title, document: await reopen(own.bytes) });
+			// Both count the files an attached message appended to itself, too.
 			budget.pages = before - document.pages.length;
+			budget.output = output - own.bytes.length;
 			const notes = (printed.report?.omitted ?? []).map(({ reason }) => reason);
 			if (own.undrawn)
-				notes.push('Notes or form fields that the file does not say how to draw are left out.');
+				notes.push(
+					'Notes or form fields that the file does not say how to draw, or links with very long addresses, are left out.',
+				);
+			if (document.missingPages)
+				notes.push(
+					`The file is damaged: ${document.missingPages} of the pages it lists are missing or listed twice.`,
+				);
 			files.push({ name, pages: document.pages.length, ...(notes.length && { notes }) });
 		} catch (error) {
 			files.push({ name, pages: 0, reason: reasonOf(error) });

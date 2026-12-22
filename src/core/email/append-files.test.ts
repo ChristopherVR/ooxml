@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { describe, expect, it, vi } from 'vitest';
 import { encodePng } from '../drawingml/raster-encode';
 import { ieeeCrc32 } from '../digest/crc32';
 import { openPdf } from '../pdf';
 import { PdfDocument } from '../pdf/document';
 import type { PdfStream } from '../pdf/objects';
+import { AppendBudget, appendFiles } from './append-files';
 import { latin1 } from './charsets';
 import type { EmailAttachment, EmailMessage } from './model';
 import { exportEmailPdf, type EmailPdfOptions } from './pdf-export';
@@ -67,7 +69,7 @@ describe('appendAttachments', () => {
 			['h.eml', undefined],
 		]);
 		expect(texts[0]).toContain('Attached files');
-		expect(texts[0]).toContain('a.pdf: 1 page.');
+		expect(texts[0]).toMatch(/1\. +a\.pdf +1 +page\./);
 		const all = texts.join('|');
 		const order = ['From a PDF', 'Pear', 'Attached note', 'Deep', 'Plain eml'].map((text) =>
 			all.indexOf(text),
@@ -100,7 +102,7 @@ describe('appendAttachments', () => {
 			'picture.png': damaged,
 		});
 		expect(texts).toHaveLength(1);
-		expect(texts[0]).toContain('tool.exe: not added, this kind of file is not printed.');
+		expect(texts[0]).toMatch(/1\. +tool\.exe +Not added: +this kind of file is +not printed\./);
 	});
 
 	it('keeps to its limits over attached messages too', async () => {
@@ -136,6 +138,105 @@ describe('appendAttachments', () => {
 		const loop = withFiles();
 		loop.attachments.push(file('loop', new Uint8Array(), { message: loop }));
 		expect(await reasons(loop, true)).toEqual([3]);
+	});
+
+	it('shares one time limit and one output total between all files', async () => {
+		const files = withFiles(file('a.png', PNG), file('b.png', PNG));
+		const late = 'printing the attached files took too long';
+		const { report } = await print(files, { appendAttachments: { maxTime: 0 } });
+		expect(report.appended!.map(({ reason }) => reason)).toEqual([late, late]);
+
+		const budget = new AppendBudget(true);
+		const writer = await import('../pdf/write/index');
+		const run = () => appendFiles(files.attachments, budget, {}, writer, undefined);
+		const before = budget.output;
+		const first = await run();
+		const used = before - budget.output;
+		expect(used).toBe(first.parts.length * (used / 2));
+		// Room for one more of the two files, whichever message asks for them.
+		budget.output = used * 0.75;
+		expect((await run()).files.map(({ pages }) => pages)).toEqual([1, 0]);
+	});
+
+	it('does not let a file name pass for its own words', async () => {
+		const name = `a.pdf${' '.repeat(400)}2. b.pdf 3 pages.\u202e\n\u2066fdp.exe`;
+		const { report, texts } = await print(
+			withFiles(file(name, utf8('MZ')), file('x'.repeat(5_000), utf8('MZ'))),
+		);
+		expect(report.appended![0]!.name).toBe(name);
+		expect(texts[0]!.match(/Not added:/g)).toHaveLength(2);
+		// The name stands in a column that ends before that of the status.
+		expect(texts[0]).toMatch(
+			/1\. +a\.pdf 2\. b\.pdf 3 pages\. +fdp\.exe +Not added: .*\. +2\. +x+ +Not added: /,
+		);
+		expect(texts[0]!.length).toBeLessThan(1_500);
+		expect(texts[0]).not.toMatch(/[\u202a-\u202e\u2066-\u2069]/);
+	});
+
+	it('stops a Word file at the page limit and an Office file that holds too much', async () => {
+		const word = fixture('../docx/__fixtures__/chart.docx');
+		const zip = unzipSync(word);
+		const xml = strFromU8(zip['word/document.xml']!);
+		const filled = (paragraph: string, count: number) =>
+			zipSync({
+				...zip,
+				'word/document.xml': strToU8(xml.replace('<w:body>', `<w:body>${paragraph.repeat(count)}`)),
+			});
+		const { report } = await print(
+			withFiles(
+				file('long.docx', filled('<w:p><w:r><w:br w:type="page"/></w:r></w:p>', 40)),
+				file('vast.docx', filled('<w:p/>', 100_000)),
+			),
+			{ appendAttachments: { maxPages: 20 } },
+		);
+		expect(report.appended!.map(({ reason }) => reason)).toEqual([
+			'the attached files have too many pages',
+			'the file holds too much to print',
+		]);
+	}, 60_000);
+
+	it('says that pages of a damaged PDF are missing', async () => {
+		const pdf = [
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Kids [3 0 R 3 0 R 9 0 R] >>',
+			'<< /Type /Page /Parent 2 0 R >>',
+		];
+		const { report } = await print(
+			withFiles(
+				file(
+					'a.pdf',
+					utf8(
+						`%PDF-1.7\n${pdf.map((body, at) => `${at + 1} 0 obj\n${body}\nendobj\n`).join('')}trailer\n<< /Root 1 0 R >>`,
+					),
+				),
+			),
+		);
+		expect(report.appended).toEqual([
+			{
+				name: 'a.pdf',
+				pages: 1,
+				notes: ['The file is damaged: 2 of the pages it lists are missing or listed twice.'],
+			},
+		]);
+	});
+
+	it('keeps the pages of the message when the files cannot be joined to it', async () => {
+		const merge = await import('../pdf/merge');
+		const real = merge.mergePdfs;
+		const failing = vi.spyOn(merge, 'mergePdfs').mockImplementation(async (sources) => {
+			if (sources.length > 1) throw new Error('no');
+			return real(sources);
+		});
+		try {
+			const { report, texts } = await print(withFiles(file('a.png', PNG)));
+			expect(report.pages).toBe(1);
+			expect(report.appended).toEqual([
+				{ name: 'a.png', pages: 0, reason: 'the files could not be joined to the message' },
+			]);
+			expect(texts[0]).toMatch(/could not be +joined/);
+		} finally {
+			failing.mockRestore();
+		}
 	});
 
 	it('turns a picture upright, as its Exif orientation says', async () => {

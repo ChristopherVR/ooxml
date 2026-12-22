@@ -7,7 +7,10 @@ import { encodeBase64 } from '../digest/base64';
 import { headerFields, describeNotices } from './header-fields';
 import type { EmailHtmlExportOptions, EmailHtmlExportResult } from './html-export';
 import { BODY_CLASS, escapeHtml, isRasterPictureDataUrl, sanitizeEmailHtml } from './html-sanitize';
+import { readEmailHtml } from './html-flow';
 import type { EmailAttachment, EmailMessage } from './model';
+import { AttachedPictures, pictureSources } from './shown-pictures';
+import { oneLine } from './trim';
 
 const MAX_INLINE_PICTURE_BYTES = 12 * 1024 * 1024;
 const MAX_INLINE_PICTURES_TOTAL_BYTES = 24 * 1024 * 1024;
@@ -50,9 +53,9 @@ export function emailHtmlDocument(
 	message: EmailMessage,
 	options: EmailHtmlExportOptions,
 ): EmailHtmlExportResult {
-	const byId = new Map<string, EmailAttachment>();
-	for (const attachment of message.attachments)
-		if (attachment.contentId) byId.set(attachment.contentId.toLowerCase(), attachment);
+	const attached = new AttachedPictures(message.attachments);
+	/** The files whose pictures the document holds. */
+	const included = new Set<EmailAttachment>();
 	const omitted = new Map<string, string>();
 	const notInterpreted = describeNotices(message);
 	if (notInterpreted) omitted.set('not-interpreted', notInterpreted);
@@ -71,20 +74,18 @@ export function emailHtmlDocument(
 			if (src.length > MAX_INLINE_PICTURE_BYTES) return null;
 			const data = src.replace(/\s+/g, '');
 			if (!isRasterPictureDataUrl(data)) return undefined;
-			return reservePicture(data.length) ? data : null;
+			if (!reservePicture(data.length)) return null;
+			for (const file of attached.files(data)) included.add(file);
+			return data;
 		}
-		let id = src.slice(4);
-		try {
-			id = decodeURIComponent(id);
-		} catch {
-			// Keep the id as written.
-		}
-		const attachment = byId.get(id.toLowerCase());
+		const attachment = attached.byId(src);
 		const type = attachment && pictureType(attachment);
 		if (!attachment || !type) return undefined;
 		const prefix = `data:${type};base64,`;
 		const bytes = prefix.length + Math.ceil(attachment.bytes.length / 3) * 4;
-		return reservePicture(bytes) ? prefix + encodeBase64(attachment.bytes) : null;
+		if (!reservePicture(bytes)) return null;
+		included.add(attachment);
+		return prefix + encodeBase64(attachment.bytes);
 	};
 	let body = '';
 	let css = '';
@@ -113,7 +114,13 @@ export function emailHtmlDocument(
 		body = `<pre class="ooxml-email-text">${escapeHtml(message.body.text)}</pre>`;
 		printed = 'text';
 	}
-	const fields = headerFields(message, options)
+	// A picture that the body holds but hides does not count as shown.
+	const visible = new Set<EmailAttachment>();
+	if (included.size)
+		for (const src of pictureSources(readEmailHtml(message.body.html ?? '').blocks))
+			for (const file of attached.files(src)) if (included.has(file)) visible.add(file);
+	const listed = message.attachments.filter((attachment) => !visible.has(attachment));
+	const fields = headerFields(message, options, listed)
 		.map(
 			([label, value]) =>
 				`<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`,
@@ -128,7 +135,7 @@ export function emailHtmlDocument(
 <meta http-equiv="Content-Security-Policy" content="${CSP}">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(message.subject)}</title>
+<title>${escapeHtml(oneLine(message.subject, 1000))}</title>
 <style>
 ${HEADER_CSS}
 ${css}
@@ -140,6 +147,6 @@ ${css}
 	return {
 		html,
 		report: { body: printed, omitted: [...omitted].map(([kind, reason]) => ({ kind, reason })) },
-		attachments: message.attachments.filter((attachment) => !attachment.inline),
+		attachments: listed,
 	};
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { encodePng } from '../drawingml/raster-encode';
+import { exportEmailHtml } from './html-export';
 import { parseMsg } from './msg';
+import { exportEmailPdf } from './pdf-export';
 import { rtfBody } from './rtf-body';
 import { buildMsg, compressRtfLiterals, type MsgProp } from './test-support/msg-builder';
 
@@ -77,6 +79,19 @@ describe('files attached within an RTF body', () => {
 		]);
 	});
 
+	it('are listed when the picture cannot be drawn', async () => {
+		const listed = async (bytes: Uint8Array) => {
+			const parsed = message('a{\\objattph}b\\par', [attach('p.png', 3, bytes)]);
+			return [
+				(await exportEmailPdf(parsed)).attachments.length,
+				(await exportEmailHtml(parsed)).attachments.length,
+			];
+		};
+		expect(await listed(PNG)).toEqual([0, 0]);
+		// The HTML export leaves decoding to the browser.
+		expect((await listed(PNG.subarray(0, 24)))[0]).toBe(1);
+	});
+
 	it('stay in the list when the text places another number of files', () => {
 		const parsed = message('a{\\objattph}b\\par', [
 			attach('p.png', 1, PNG),
@@ -104,6 +119,20 @@ describe('the cells of an RTF table', () => {
 		);
 		expect(html).toMatch(/<td colspan="2" style="width:100pt"><p[^>]*>e<\/p>/);
 		expect(html!.match(/<td/g)).toHaveLength(5);
+	});
+
+	it('take the text of any number of rows merged into them', () => {
+		const row = (merge: string, text: string) =>
+			`\\trowd${merge}\\clbrdrb\\brdrs\\brdrw10\\cellx1000 ${text}\\cell\\row`;
+		const { html } = read(
+			row('\\clvmgf', 'a') +
+				row('\\clvmrg', 'b') +
+				row('\\clvmrg', '') +
+				row('\\clvmrg', 'c') +
+				'\\pard',
+		);
+		expect(html).toMatch(/<td rowspan="4"[^>]*><p[^>]*>a<\/p><p[^>]*>b<\/p><p[^>]*>c<\/p><\/td>/);
+		expect(html!.match(/border-bottom/g)).toHaveLength(1);
 	});
 
 	it('keep the text of a table within a cell', () => {

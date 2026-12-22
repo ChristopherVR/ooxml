@@ -5,9 +5,13 @@ import { decodeBase64 } from '../digest/base64';
 import { decodeGifFirstFrame } from '../drawingml/gif-decode';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../drawingml/raster-image';
 import type { PdfImageResource } from '../pdf/write/index';
+import type { Slice } from './layout-ops';
 import type { EmailAttachment } from './model';
+import { AttachedPictures, isVisible } from './shown-pictures';
 import type { PdfWriter } from './pdf-flow';
 
+/** A drawing has no pixels of its own. */
+const LARGE = { width: Infinity, height: Infinity };
 const MISSING = 'A picture that is missing or not PNG, JPEG or GIF is shown by its description.';
 
 /** A GIF's first frame as an image resource with its transparency, or `undefined`. */
@@ -42,27 +46,22 @@ export function gifResource(bytes: Uint8Array): PdfImageResource | undefined {
 }
 
 export class PictureResolver {
-	readonly #byId = new Map<string, EmailAttachment>();
+	readonly #attached: AttachedPictures;
+	/** The attached files behind each picture. */
+	readonly #files = new Map<PdfImageResource, EmailAttachment[]>();
 	readonly #cache = new Map<string, PdfImageResource | undefined>();
 	constructor(
 		readonly writer: PdfWriter,
 		attachments: readonly EmailAttachment[],
 		readonly omitted: Map<string, string>,
 	) {
-		for (const attachment of attachments)
-			if (attachment.contentId) this.#byId.set(attachment.contentId.toLowerCase(), attachment);
+		this.#attached = new AttachedPictures(attachments);
 	}
 	resolve(src: string): PdfImageResource | undefined {
 		if (this.#cache.has(src)) return this.#cache.get(src);
 		let resource: PdfImageResource | undefined;
 		if (/^cid:/i.test(src)) {
-			let id = src.slice(4);
-			try {
-				id = decodeURIComponent(id);
-			} catch {
-				// Keep the id as written.
-			}
-			const attachment = this.#byId.get(id.toLowerCase());
+			const attachment = this.#attached.byId(src);
 			resource = attachment ? this.#picture(attachment.bytes) : undefined;
 			if (!resource) this.omitted.set('picture', MISSING);
 		} else if (/^data:/i.test(src)) {
@@ -74,8 +73,25 @@ export class PictureResolver {
 				'Pictures on the web are not downloaded; their descriptions are printed instead.',
 			);
 		}
+		if (resource) this.#files.set(resource, this.#attached.files(src));
 		if (this.#cache.size < 1000) this.#cache.set(src, resource);
 		return resource;
+	}
+	/** The attached files that the laid-out body draws large enough to be seen. */
+	shown(slices: readonly Slice[], scale: number): Set<EmailAttachment> {
+		const shown = new Set<EmailAttachment>();
+		const add = (resource: PdfImageResource) => {
+			for (const file of this.#files.get(resource) ?? []) shown.add(file);
+		};
+		for (const { ops } of slices)
+			for (const op of ops) {
+				if (op.kind === 'image' || op.kind === 'backdrop') {
+					const { w, h } = op.kind === 'image' ? op : op.tile;
+					if (isVisible(w * scale, h * scale, op.resource)) add(op.resource);
+				} else if (op.kind === 'drawing' && isVisible(op.w * scale, op.h * scale, LARGE))
+					for (const image of op.drawing.images.values()) add(image);
+			}
+		return shown;
 	}
 	#dataPicture(src: string): PdfImageResource | undefined {
 		const gif = /^data:image\/gif;base64,/i.exec(src);

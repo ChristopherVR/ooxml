@@ -25,9 +25,12 @@ export function mimeTypeOf(name: string): string {
 	return found ?? 'application/octet-stream';
 }
 
-/** An attachment the HTML body refers to by `cid:` is shown in place, not listed. */
+/**
+ * Mark the attachments the HTML body refers to by `cid:`. An export still lists one that it could
+ * not draw or that the body hides.
+ */
 export function markInlineAttachments(message: EmailMessage): void {
-	const html = message.body.html;
+	const html = message.body.html && withoutComments(message.body.html);
 	if (!html) return;
 	const referenced = new Set<string>();
 	for (const match of html.matchAll(/cid:([^"'\s>)]{1,256})/gi))
@@ -35,6 +38,19 @@ export function markInlineAttachments(message: EmailMessage): void {
 	for (const attachment of message.attachments)
 		if (attachment.contentId && referenced.has(attachment.contentId.toLowerCase()))
 			attachment.inline = true;
+}
+
+function withoutComments(html: string): string {
+	let out = '';
+	let at = 0;
+	for (;;) {
+		const start = html.indexOf('<!--', at);
+		if (start < 0) return out + html.slice(at);
+		out += html.slice(at, start);
+		const end = html.indexOf('-->', start + 4);
+		if (end < 0) return out;
+		at = end + 3;
+	}
 }
 
 function safeDecode(text: string): string {

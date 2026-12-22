@@ -14,6 +14,7 @@ import {
 	type RtfParagraph,
 	type RtfRun,
 } from './rtf-html';
+import { trimEndOf } from './trim';
 
 /** Font charsets (`\fcharsetN`) to Windows code pages. */
 const CHARSET_PAGES: Readonly<Record<number, number>> = {
@@ -249,7 +250,7 @@ export function readRtfBody(bytes: Uint8Array, attached: readonly RtfPlacedFile[
 	walk(root, { suppress: false, page, uc: 1, run, para: {} }, writer, mode, page, formatting);
 	const output = writer.result();
 	if (mode === 'html') return { html: output };
-	const text = output.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+	const text = trimEndOf(output.replace(/\r\n?/g, '\n'), '\n');
 	if (!html) return { text };
 	const omitted: string[] = [];
 	if (writer.pictures.omitted)

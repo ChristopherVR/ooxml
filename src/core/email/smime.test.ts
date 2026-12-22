@@ -125,6 +125,18 @@ describe('S/MIME content', () => {
 	it('says that encrypted and unreadable content is there', () => {
 		expect(parseEml(opaque(der(0x30, ENVELOPED))).notices).toEqual([{ kind: 'encrypted' }]);
 		expect(parseEml(opaque(Uint8Array.of(1, 2))).notices).toEqual([{ kind: 'unreadable' }]);
+		const named = (name: string, bytes: Uint8Array) =>
+			parseEml(
+				utf8(
+					`Subject: S\r\nContent-Type: application/octet-stream; name="${name}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${encodeBase64(bytes)}`,
+				),
+			);
+		expect(named('smime.p7m', der(0x30, ENVELOPED)).notices).toEqual([{ kind: 'encrypted' }]);
+		expect(named('Contract.P7M', der(0x30, ENVELOPED)).notices).toEqual([{ kind: 'encrypted' }]);
+		expect(named('smime.p7m', signedData(utf8(INNER))).body.text).toBe('The signed text.');
+		// A signed document is a file of its own, not the message.
+		const contract = named('contract.pdf.p7m', signedData(utf8('%PDF-1.7')));
+		expect([contract.notices, contract.body]).toEqual([undefined, {}]);
 		const pgp = 'Content-Type: multipart/encrypted; boundary="b"\r\n\r\n--b\r\n\r\nx\r\n--b--';
 		expect(parseEml(utf8(pgp)).notices).toEqual([{ kind: 'encrypted' }]);
 	});
@@ -170,7 +182,32 @@ describe('S/MIME in an Outlook message', () => {
 		expect(encrypted.notices).toEqual([{ kind: 'encrypted' }]);
 		expect(encrypted.body.text).toBe('Outlook copy');
 		expect(msg('IPM.Note.SMIME', utf8('junk')).notices).toEqual([{ kind: 'unreadable' }]);
-		expect(msg('IPM.Note', utf8(clear)).notices).toBeUndefined();
+		// Of another class, the message keeps its own body.
+		const plain = msg('IPM.Note', signedData(utf8(INNER)));
+		expect(plain.body.text).toBe('Outlook copy');
+		expect(plain.notices).toEqual([{ kind: 'unreadable' }]);
+		expect(msg('IPM.Note', der(0x30, ENVELOPED)).notices).toEqual([{ kind: 'encrypted' }]);
+	});
+
+	it('says that a protected message is there when its attachments do not fit the class', () => {
+		const file = (name: string, bytes: Uint8Array) => ({
+			props: [
+				{ id: 0x3705, int: 1 },
+				{ id: 0x3707, unicode: name },
+				{ id: 0x3701, binary: bytes },
+			],
+		});
+		const read = (...attachments: ReturnType<typeof file>[]) =>
+			parseMsg(buildMsg({ props: [{ id: 0x001a, unicode: 'IPM.Note.SMIME' }], attachments }));
+		expect(read().notices).toEqual([{ kind: 'unreadable' }]);
+		const other = file('a.txt', utf8('a'));
+		expect(read(other, other).notices).toEqual([{ kind: 'unreadable' }]);
+		expect(read(other, file('smime.p7m', der(0x30, ENVELOPED))).notices).toEqual([
+			{ kind: 'encrypted' },
+		]);
+		expect(read(other, file('smime.p7m', signedData(utf8(INNER)))).body.text?.trim()).toBe(
+			'The signed text.',
+		);
 	});
 
 	it('names an embedded OLE object on the page', async () => {

@@ -98,6 +98,11 @@ export function msgCalendar(
 		firstDay && lastDay && day ? { date: day, floating: true, allDay: true } : { date };
 	if (start) event.start = time(start, firstDay);
 	if (end) event.end = time(end, lastDay);
+	// PidLidAppointmentCounterProposal, PidLidAppointmentProposedStartWhole and ...EndWhole.
+	if (flag(0x8257)) {
+		const [from, to] = [props.time(id(0x8250)), props.time(id(0x8251))];
+		event.proposed = { ...(from && { start: { date: from } }), ...(to && { end: { date: to } }) };
+	}
 
 	const pattern = props.binary(id(0x8216));
 	const recurrence = pattern && msgRecurrence(pattern);

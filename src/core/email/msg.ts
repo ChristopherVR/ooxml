@@ -97,9 +97,7 @@ function readMessage(reader: Reader, props: MsgProperties, depth: number): Email
 	if (calendar) message.calendar = calendar;
 	const placed = readAttachments(reader, props, message, depth);
 	readBody(reader, props, message, placed);
-	const [signed, another] = message.attachments;
-	if (signed && !another && /^IPM\..*\bSMIME\b/i.test(props.string(0x001a) ?? ''))
-		readSmimeEntity(signed.bytes, message, budget, depth + 1);
+	readSmimeEntity(message, props.string(0x001a) ?? '', budget, depth + 1);
 	markInlineAttachments(message);
 	return message;
 }

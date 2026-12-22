@@ -174,6 +174,8 @@ const NAMES: MsgSpec['names'] = [
 	[APPOINTMENT_SET, 0x825e, 0x8007],
 	[APPOINTMENT_SET, 0x8232, 0x8008],
 	[APPOINTMENT_SET, 0x8223, 0x8009],
+	[APPOINTMENT_SET, 0x8257, 0x800b],
+	[APPOINTMENT_SET, 0x8250, 0x800c],
 	[MEETING_SET, 0x0002, 0x800a],
 ];
 const person = (name: string, type: number, flags = 1, status = 0): MsgProp[] => [
@@ -242,6 +244,24 @@ describe('an Outlook calendar item', () => {
 			attendees: [{ name: 'Ann', status: 'TENTATIVE' }],
 		});
 		expect(item('IPM.Schedule.Meeting.Canceled', []).calendar?.method).toBe('CANCEL');
+	});
+
+	it('prints the time that an answer proposes', () => {
+		const when = (...props: MsgProp[]) =>
+			new Map(
+				headerFields(
+					item('IPM.Schedule.Meeting.Resp.Tent', [
+						{ id: 0x8002, time: START },
+						{ id: 0x800b, bool: true },
+						...props,
+					]),
+					{ locale: 'en-US', timeZone: 'UTC' },
+				),
+			).get('When:');
+		expect(when({ id: 0x800c, time: new Date('2026-09-09T09:00:00Z') })).toMatch(
+			/May 1, 2026.* \(new time proposed: .*September 9, 2026.*\)$/,
+		);
+		expect(when()).toMatch(/\(a new time is proposed, not shown here\)$/);
 	});
 
 	it('names no organizer for an appointment that is not a meeting', () => {

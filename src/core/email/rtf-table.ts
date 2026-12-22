@@ -13,7 +13,8 @@ const points = (twips: number) => `${Math.round(twips / 2) / 10}pt`;
 interface CellFormat {
 	left: number;
 	right: number;
-	css: string[];
+	/** One value for each CSS property, however often the row sets it. */
+	css: Map<string, string>;
 	/** `\clmgf` or `\clmrg`, and `\clvmgf` or `\clvmrg`: the first cell of a merge, or one after it. */
 	across?: 'first' | 'next';
 	down?: 'first' | 'next';
@@ -35,7 +36,7 @@ export class RtfRowFormat {
 	readonly cells: CellFormat[] = [];
 	#left = 0;
 	#merge: Pick<CellFormat, 'across' | 'down'> = {};
-	#css: string[] = [];
+	#css = new Map<string, string>();
 	#borders: (Border | undefined)[] = [];
 	#border: Border | undefined;
 	/** Take in a control word; false when it does not define a cell. */
@@ -51,10 +52,11 @@ export class RtfRowFormat {
 		else if (word === 'clvmgf' || word === 'clvmrg')
 			this.#merge.down = word === 'clvmgf' ? 'first' : 'next';
 		else if (word === 'clcbpat') {
-			if (color) this.#css.push(`background-color:${color}`);
+			if (color) this.#css.set('background-color', color);
 		} else if (/^clvertal[tcb]$/.test(word))
-			this.#css.push(
-				`vertical-align:${{ t: 'top', c: 'middle', b: 'bottom' }[word.slice(-1)] ?? 'top'}`,
+			this.#css.set(
+				'vertical-align',
+				{ t: 'top', c: 'middle', b: 'bottom' }[word.slice(-1)] ?? 'top',
 			);
 		else if (this.#border && word === 'brdrw')
 			this.#border.width = Math.min(Math.max(value ?? 0, 0), 255) / 20;
@@ -70,12 +72,12 @@ export class RtfRowFormat {
 		const css = this.#css;
 		this.#borders.forEach((border, side) => {
 			if (border?.style && border.style !== 'none' && border.width)
-				css.push(`border-${SIDES[side]}:${border.width}pt ${border.style} ${border.color}`);
+				css.set(`border-${SIDES[side]}`, `${border.width}pt ${border.style} ${border.color}`);
 		});
 		const left = this.cells.at(-1)?.right ?? this.#left;
 		this.cells.push({ left, right, css, ...this.#merge });
 		this.#merge = {};
-		this.#css = [];
+		this.#css = new Map();
 		this.#borders = [];
 		this.#border = undefined;
 	}
@@ -104,7 +106,9 @@ export function rtfTableHtml(rows: readonly (readonly RtfCell[])[]): string {
 		return next < 0 ? edges.length - 1 : next - 1;
 	};
 	interface Placed {
-		html: string;
+		/** The text of the cell and of those merged into it, and whether all of it is blank. */
+		html: string[];
+		blank: boolean;
 		format?: CellFormat | undefined;
 		right: number;
 		rows: number;
@@ -112,31 +116,36 @@ export function rtfTableHtml(rows: readonly (readonly RtfCell[])[]): string {
 	}
 	/** The first cell of each vertical merge that is still open, by its column. */
 	const open = new Map<number, Placed>();
-	const join = (cell: Placed, html: string) => {
-		if (!BLANK.test(html)) cell.html = BLANK.test(cell.html) ? html : cell.html + html;
+	const join = (cell: Placed, { html, blank }: Pick<Placed, 'html' | 'blank'>) => {
+		if (blank) return;
+		if (cell.blank) cell.html = [];
+		for (const piece of html) cell.html.push(piece);
+		cell.blank = false;
 	};
 	/** The last cell of a merge draws its far border. */
 	const edge = ({ format }: Placed, last: CellFormat, side: string) => {
 		if (!format) return;
-		const isSide = (rule: string) => rule.startsWith(`border-${side}`);
-		format.css = [...format.css.filter((rule) => !isSide(rule)), ...last.css.filter(isSide)];
+		const border = last.css.get(`border-${side}`);
+		if (border) format.css.set(`border-${side}`, border);
+		else format.css.delete(`border-${side}`);
 	};
 	let bordered = false;
 	const placedRows = rows.map((row) => {
 		const merged: Placed[] = [];
 		for (const { html, format } of row) {
+			const text = { html: [html], blank: BLANK.test(html) };
 			const last = merged.at(-1);
 			if (format?.across === 'next' && last) {
-				join(last, html);
+				join(last, text);
 				last.right = Math.max(last.right, format.right);
 				edge(last, format, 'right');
-			} else merged.push({ html, format, right: format?.right ?? 0, rows: 1, columns: 1 });
+			} else merged.push({ ...text, format, right: format?.right ?? 0, rows: 1, columns: 1 });
 		}
 		const placed: Placed[] = [];
 		let at = 0;
 		for (const cell of merged) {
 			const { format } = cell;
-			if (format?.css.some((rule) => rule.startsWith('border'))) bordered = true;
+			if (format && SIDES.some((side) => format.css.has(`border-${side}`))) bordered = true;
 			if (!format || !edges.length || cell.right <= format.left) {
 				placed.push(cell);
 				continue;
@@ -147,7 +156,7 @@ export function rtfTableHtml(rows: readonly (readonly RtfCell[])[]): string {
 			const above = open.get(from);
 			if (format.down === 'next' && above?.columns === cell.columns) {
 				above.rows++;
-				join(above, cell.html);
+				join(above, cell);
 				edge(above, format, 'bottom');
 				at = to;
 				continue;
@@ -155,7 +164,7 @@ export function rtfTableHtml(rows: readonly (readonly RtfCell[])[]): string {
 			open.delete(from);
 			if (format.down === 'first') open.set(from, cell);
 			// A row that starts further in than the table does.
-			if (!at && from) placed.push({ html: '', right: 0, rows: 1, columns: from });
+			if (!at && from) placed.push({ html: [], blank: true, right: 0, rows: 1, columns: from });
 			at = to;
 			placed.push(cell);
 		}
@@ -166,11 +175,11 @@ export function rtfTableHtml(rows: readonly (readonly RtfCell[])[]): string {
 			`<tr>${row
 				.map(({ html: content, format, right, rows: down, columns }) => {
 					const width = format ? right - format.left : 0;
-					const css = [...(width > 0 ? [`width:${points(width)}`] : []), ...(format?.css ?? [])];
-					if (down > 1 && !css.some((rule) => rule.startsWith('vertical')))
-						css.push('vertical-align:top');
+					const css = Array.from(format?.css ?? [], ([property, value]) => `${property}:${value}`);
+					if (width > 0) css.unshift(`width:${points(width)}`);
+					if (down > 1 && !format?.css.has('vertical-align')) css.push('vertical-align:top');
 					const spans = `${columns > 1 ? ` colspan="${columns}"` : ''}${down > 1 ? ` rowspan="${down}"` : ''}`;
-					return `<td${spans}${css.length ? ` style="${css.join(';')}"` : ''}>${content}</td>`;
+					return `<td${spans}${css.length ? ` style="${css.join(';')}"` : ''}>${content.join('')}</td>`;
 				})
 				.join('')}</tr>`,
 	);

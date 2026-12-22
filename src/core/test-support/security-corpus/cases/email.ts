@@ -1,4 +1,4 @@
-import { zlibSync } from 'fflate';
+import { zipSync, zlibSync } from 'fflate';
 import { buildCompoundFile, type CompoundFileNode } from '@christophervr/ole2/ole2-tree-write';
 import { encodeBase64 } from '../../../digest/base64';
 import { encodePng } from '../../../drawingml/raster-encode';
@@ -14,6 +14,8 @@ import {
 import { msgRecurrence } from '../../../email/msg-recurrence';
 import { readSmime } from '../../../email/smime';
 import { latin1 } from '../../../email/charsets';
+import { buildMsg } from '../../../email/test-support/msg-builder';
+import { openPdf } from '../../../pdf/index';
 import { EmailBudget } from '../../../email/limits';
 import type { SecurityCase } from '../case';
 
@@ -118,6 +120,29 @@ async function appended(files: readonly { name: string; bytes: Uint8Array }[]) {
 		{ appendAttachments: true },
 	);
 	return { bytes, files: report.appended?.map(({ pages, reason }) => reason ?? pages) };
+}
+
+const utf16 = (text: string) => {
+	const bytes = new Uint8Array(text.length * 2);
+	for (let at = 0; at < text.length; at++) bytes[at * 2] = text.charCodeAt(at);
+	return bytes;
+};
+
+/** A Word file with the given body. */
+function docx(body: string): Uint8Array {
+	const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+	const packages = 'http://schemas.openxmlformats.org/package/2006';
+	return zipSync({
+		'[Content_Types].xml': binary(
+			`<Types xmlns="${packages}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
+		),
+		'_rels/.rels': binary(
+			`<Relationships xmlns="${packages}/relationships"><Relationship Id="r" Type="${office}/officeDocument" Target="word/document.xml"/></Relationships>`,
+		),
+		'word/document.xml': binary(
+			`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`,
+		),
+	});
 }
 
 const TOO_LARGE = 'the file is damaged, too large or could not be printed';
@@ -295,5 +320,103 @@ export const cases: readonly SecurityCase[] = [
 			return (await appended([{ name: 'a.pdf', bytes: objectStreamBomb(30) }])).files;
 		},
 		expected: [TOO_LARGE],
+	},
+	{
+		// 1.3 million empty paragraphs in 12 KB ended the process at a 2 GB heap.
+		name: 'attached Office files that hold too much are refused before they are read',
+		limits: { ms: 10_000, heapMb: 256 },
+		async run() {
+			const many = (count: number, text: string) => text.repeat(count);
+			const { files } = await appended([
+				{ name: 'a.docx', bytes: docx(many(1_300_000, '<w:p/>')) },
+				{ name: 'b.docx', bytes: docx(`<w:p>${many(1_300_000, '<w:r/>')}</w:p>`) },
+				// The part is found by its content, not its name, and in UTF-16, too.
+				{
+					name: 'c.odt',
+					bytes: zipSync({
+						mimetype: [binary('application/vnd.oasis.opendocument.text'), { level: 0 }],
+						'media/a.png': utf16(`<a>${many(100_000, '<text:p/>')}</a>`),
+					}),
+				},
+				{ name: 'd.pptx', bytes: zipSync({ 'a.xml': binary(many(300_000, '<a:p></a:p>')) }) },
+				{ name: 'e.xlsx', bytes: zipSync({ 'a.xml': binary(many(900_000, '<c/>')) }) },
+				{ name: 'f.csv', bytes: binary(many(1_000_000, '1,2,3\n')) },
+				{ name: 'g.rtf', bytes: binary(`{\\rtf1 ${many(330_000, 'a\\par ')}}`) },
+			]);
+			return files;
+		},
+		expected: Array.from({ length: 7 }, () => 'the file holds too much to print'),
+	},
+	{
+		name: 'an attached Word file of endless pages stops while it is laid out',
+		limits: { ms: 20_000, heapMb: 768 },
+		run: async () =>
+			(await appended([{ name: 'a.docx', bytes: docx('<w:p/>'.repeat(59_000)) }])).files,
+		expected: ['the attached files have too many pages'],
+	},
+	{
+		// 15 s and more before, in `parseMsg` itself.
+		name: 'RTF rows merged into one cell and runs of line breaks take time in proportion',
+		limits: { ms: 5_000, heapMb: 512 },
+		run() {
+			const first = `\\trowd\\clvmgf\\cellx500${'\\par'.repeat(30_000)} a\\cell\\row`;
+			const next = '\\trowd\\clvmrg\\clbrdrb\\brdrs\\brdrw10\\cellx500 b\\cell\\row';
+			const shaded = `\\trowd${'\\clcbpat1'.repeat(50_000)}\\clvmgf\\cellx500 c\\cell\\row`;
+			const color = '{\\colortbl;\\red1\\green1\\blue1;}';
+			const merged = rtfBody(
+				binary(`{\\rtf1${color}${first}${next.repeat(1_000)}${shaded}${next.repeat(1_000)}}`),
+			);
+			const breaks = rtfBody(binary(`{\\rtf1 ${`${'\\par'.repeat(100_000)} x`.repeat(3)}}`));
+			return {
+				cells: merged.html!.split('<td').length - 1,
+				shades: merged.html!.split('background-color').length - 1,
+				text: breaks.text!.length,
+			};
+		},
+		expected: { cells: 2, shades: 1, text: 300_003 },
+	},
+	{
+		name: 'a .msg name of a million zero characters is trimmed at once',
+		limits: { ms: 3_000, heapMb: 256 },
+		run: () =>
+			parseMsg(buildMsg({ props: [{ id: 0x0037, unicode: `${'\0'.repeat(1_000_000)}x` }] })).subject
+				.length,
+		expected: 1_000_001,
+	},
+	{
+		name: 'the name of an attached file cannot pass for lines of the list or turn its words round',
+		limits: { ms: 5_000, heapMb: 256 },
+		async run() {
+			const name = `a.pdf${' '.repeat(1_000_000)}\u202e\n2. b.pdf 3 pages.`;
+			const { bytes } = await appended([{ name, bytes: binary('MZ') }]);
+			const { spans } = await (await openPdf(bytes)).page(0);
+			const text = spans.map((span) => span.text).join(' ');
+			return {
+				numbers: text.match(/\b1\./g)?.length,
+				status: text.split('Not added').length - 1,
+				turned: /[\u202a-\u202e]/.test(text),
+				short: text.length < 600,
+			};
+		},
+		expected: { numbers: 1, status: 1, turned: false, short: true },
+	},
+	{
+		name: 'a file that the body only names in a comment or hides is still listed',
+		limits: { ms: 5_000, heapMb: 256 },
+		async run() {
+			const png = encodeBase64(encodePng(1, 1, Uint8Array.of(1, 2, 3)));
+			const listed = [];
+			for (const html of ['<!-- cid:c1 -->', '<img src="cid:c1" hidden style="display:none">']) {
+				const message = parseEml(
+					binary(
+						`Subject: S\r\nContent-Type: multipart/related; boundary=b\r\n\r\n--b\r\nContent-Type: text/html\r\n\r\n${html}\r\n--b\r\nContent-Type: image/png; name="a.png"\r\nContent-ID: <c1>\r\nContent-Transfer-Encoding: base64\r\n\r\n${png}\r\n--b--`,
+					),
+				);
+				listed.push((await exportEmailPdf(message)).attachments.length);
+				listed.push((await exportEmailHtml(message)).attachments.length);
+			}
+			return listed;
+		},
+		expected: [1, 1, 1, 1],
 	},
 ];

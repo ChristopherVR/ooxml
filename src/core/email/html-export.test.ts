@@ -54,10 +54,26 @@ describe('exportEmailHtml', () => {
 		])
 			expect(html).toContain(field);
 		expect(html).not.toContain('secret@example.test');
-		expect(html).not.toContain('pic.png');
+		expect(html).toContain('pic.png');
 		expect(html).toContain('<p>Hello <b>team</b></p>');
 		expect(result.report).toEqual({ body: 'html', omitted: [] });
-		expect(result.attachments.map((attachment) => attachment.name)).toEqual(['menu.pdf']);
+		// The body does not show the picture, so it is listed.
+		expect(result.attachments.map((attachment) => attachment.name)).toEqual([
+			'pic.png',
+			'menu.pdf',
+		]);
+	});
+
+	it('lists every file but the pictures that the body shows', async () => {
+		const names = async (html: string) =>
+			(await exportEmailHtml(message(html))).attachments.map(({ name }) => name);
+		expect(await names('<img src="cid:pic@x">')).toEqual(['menu.pdf']);
+		for (const hidden of [
+			'<!-- <img src="cid:pic@x"> -->',
+			'<div style="display:none"><img src="cid:pic@x"></div>',
+			'<img src="cid:pic@x" width="1" height="1">',
+		])
+			expect(await names(hidden)).toEqual(['pic.png', 'menu.pdf']);
 	});
 
 	it('inlines cid: pictures as data: URLs and drops remote ones for their description', async () => {

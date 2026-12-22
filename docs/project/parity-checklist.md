@@ -345,11 +345,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       paragraph borders, nested tables' columns and metafile pictures stay open. Invitations and
       Outlook items print When, Where, Repeats (common rules in words, any other as written and
       marked), Organizer and Attendees with role and answer (`email/calendar.test.ts`,
-      `email/msg-calendar.test.ts`); a series' changed or cancelled dates are counted, not listed.
+      `email/msg-calendar.test.ts`); a series' changed or cancelled dates and
+      an invitation's further events are counted, not listed.
       Signed S/MIME content is read without checking the signature, and encrypted content and OLE
       objects are named on the page, not interpreted (`email/smime.test.ts`). `appendAttachments`
       adds attached PDF, Word, Excel, PowerPoint, picture and message pages within limits
-      (`email/append-files.test.ts`, `pdf/merge.test.ts`); other kinds, and PDF files in a PDF/A
+      (`email/append-files.test.ts`, `email/office-size.test.ts`, `pdf/merge.test.ts`); other kinds,
+      Office files that hold too much (more than 60,000 Word paragraphs and cells, for example), and PDF files in a PDF/A
       export, are named and left out, and the joined file has no PDF/A validator evidence yet.
 - [ ] **P1** VBA Macros dialog (`<office-ui-vba-macros-dialog>`): Excel, Word and Visio open
       it from View > Macros and Alt+F8. PowerPoint exposes the same commands in the suite and

@@ -1,4 +1,4 @@
-// The meeting a message carries, as a summary for its header block: the first event of an
+// The meeting a message carries, as a summary for its header block: the meeting of an
 // iCalendar part (RFC 5545 `text/calendar`, as invitations send it) or an Outlook item
 // (`msg-calendar`), with its recurrence rule (put into words by `calendar-text`) and attendees.
 // Alarms, and the single dates a series adds, changes or cancels, are not read, only counted.
@@ -42,6 +42,10 @@ export interface EmailCalendarEvent {
 	recurrenceText?: string;
 	/** How many dates the series adds, changes or cancels. */
 	exceptions?: number;
+	/** How many other events the calendar part holds that are not dates of this series. */
+	moreEvents?: number;
+	/** The other time an attendee's answer to an Outlook meeting proposes. */
+	proposed?: { start?: EmailCalendarTime; end?: EmailCalendarTime };
 	start?: EmailCalendarTime;
 	end?: EmailCalendarTime;
 }
@@ -136,13 +140,15 @@ function contentLine(line: string) {
 	return { name: name.toUpperCase(), params, value: line.slice(colon + 1).slice(0, MAX_VALUE) };
 }
 
-/** The first event of an iCalendar text, or `undefined` when it holds none. */
+/** The meeting of an iCalendar text, with a count of its other events, or `undefined` for none. */
 export function parseCalendar(text: string): EmailCalendarEvent | undefined {
 	const lines = text
 		.slice(0, MAX_CALENDAR_CHARS)
 		.replace(/\r?\n[ \t]/g, '')
 		.split(/\r?\n/);
-	const event: EmailCalendarEvent = {};
+	let event: EmailCalendarEvent = {};
+	/** Every event read, and whether it stands for one date of a series (`RECURRENCE-ID`). */
+	const events: { event: EmailCalendarEvent; single: boolean }[] = [];
 	let method: string | undefined;
 	let depth = 0;
 	let inEvent = false;
@@ -153,18 +159,23 @@ export function parseCalendar(text: string): EmailCalendarEvent | undefined {
 		const { name, params, value } = parsed;
 		if (name === 'BEGIN') {
 			depth++;
-			if (value.toUpperCase() === 'VEVENT' && !inEvent) [inEvent, eventDepth] = [true, depth];
+			if (value.trim().toUpperCase() === 'VEVENT' && !inEvent) {
+				[inEvent, eventDepth] = [true, depth];
+				event = {};
+				events.push({ event, single: false });
+			}
 			continue;
 		}
 		if (name === 'END') {
 			depth--;
-			if (value.toUpperCase() === 'VEVENT' && inEvent) break;
+			if (value.trim().toUpperCase() === 'VEVENT') inEvent = false;
 			continue;
 		}
 		if (name === 'METHOD' && depth === 1) method = value.trim().toUpperCase().slice(0, 32);
 		// An alarm inside the event has its own summary and attendees.
 		if (!inEvent || depth > eventDepth) continue;
-		if (name === 'SUMMARY') event.summary = unescape(value).trim();
+		if (name === 'RECURRENCE-ID') events.at(-1)!.single = true;
+		else if (name === 'SUMMARY') event.summary = unescape(value).trim();
 		else if (name === 'LOCATION') event.location = unescape(value).trim();
 		else if (name === 'DTSTART' || name === 'DTEND') {
 			const time = calendarTime(value, params.get('TZID'));
@@ -187,6 +198,12 @@ export function parseCalendar(text: string): EmailCalendarEvent | undefined {
 				});
 		}
 	}
-	if (!inEvent) return undefined;
-	return method ? { method, ...event } : event;
+	const main = (events.find((found) => !found.single) ?? events[0])?.event;
+	if (!main) return undefined;
+	const singles = events.filter((found) => found.single && found.event !== main).length;
+	// Changed dates of a series are counted with it; anything else is a meeting of its own.
+	const changed = main.recurrence ? singles : 0;
+	if (changed) main.exceptions = (main.exceptions ?? 0) + changed;
+	if (events.length - 1 > changed) main.moreEvents = events.length - 1 - changed;
+	return method ? { method, ...main } : main;
 }

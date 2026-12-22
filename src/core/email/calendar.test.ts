@@ -119,6 +119,30 @@ describe('recurrence and attendees', () => {
 		);
 	});
 
+	it('counts the changed dates of a series and the other events of the part', () => {
+		const part = (...events: string[][]) =>
+			parseCalendar(
+				[
+					'BEGIN:VCALENDAR',
+					...events.flatMap((lines) => ['BEGIN:VEVENT', ...lines, 'END:VEVENT']),
+					'END:VCALENDAR',
+				].join('\r\n'),
+			)!;
+		const series = ['SUMMARY:Series', 'RRULE:FREQ=DAILY'];
+		const moved = ['SUMMARY:Moved', 'RECURRENCE-ID:20260311T100000Z'];
+		expect(part(moved, series, moved, ['SUMMARY:Other'])).toEqual({
+			summary: 'Series',
+			recurrence: 'FREQ=DAILY',
+			exceptions: 2,
+			moreEvents: 1,
+		});
+		const single = part(moved, moved);
+		expect(single).toEqual({ summary: 'Moved', moreEvents: 1 });
+		expect(new Map(headerFields(message(single), {})).get('Note:')).toBe(
+			'The invitation holds 1 more event, not shown here.',
+		);
+	});
+
 	it('says that dates were cancelled or added without listing them', () => {
 		const calendar = event([
 			'RRULE:FREQ=DAILY',

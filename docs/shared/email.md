@@ -40,7 +40,9 @@ Both produce one `EmailMessage`: `subject`, `from`, `to`, `cc`, `bcc`, `date`, `
 `notices` and `warnings`. A notice states that the message is `signed` (unchecked), holds `encrypted`
 or `unreadable` protected content, or an `ole-object` (by `name`). The PDF and HTML exports print
 them in a Note field of the header block and list them in `report.omitted` as `not-interpreted`;
-with `header: false` only the report has them. An attachment the HTML body shows through `cid:` is marked `inline`.
+with `header: false` only the report has them. An attachment the HTML body refers to through `cid:` is
+marked `inline` (a reference in a comment does not count). Whether it is then listed is decided when
+the message is exported, by what the page shows.
 
 `calendar` is the meeting a message carries: the first event of a `text/calendar` part (an
 invitation, read by `parseCalendar`: method, summary, location, organizer, up to 200 attendees with
@@ -55,7 +57,8 @@ data) is printed in the item's own words (`recurrenceText`) or as one that could
 block puts common recurrence rules into English words and prints any other rule as written, marked
 as not described. A series is never expanded into dates: dates it adds, changes or cancels are
 counted (`exceptions`) and the page says how many are not listed. Attendees past the first 200 are
-counted too (`moreAttendees`).
+counted too (`moreAttendees`), and so are the other events of the part (`moreEvents`), which are not
+shown. The time an Outlook answer proposes instead is printed beside the meeting's (`proposed`).
 
 ### Limits
 
@@ -155,7 +158,8 @@ An HTML body is laid out the way a browser prints it, in outline:
   is not printed (a background picture, or `backgrounds: false`), the text is printed black, or
   white on a dark background.
 
-The result holds the PDF `bytes`, the listed `attachments` (not the inline pictures) for the caller
+The result holds the PDF `bytes`, the listed `attachments` (every file but the pictures the page
+draws: one that is hidden, a pixel wide, or does not decode is listed) for the caller
 to save or convert, and a `report` like the other exporters': pages, which body was printed, the
 embedded and substituted fonts, what was `omitted` (`layout` lists the simplifications above) and
 the PDF/A level.
@@ -168,17 +172,37 @@ turned as their Exif orientation says), attached messages (`.eml`, `.msg`), and 
 and PowerPoint exports of this package open, by file extension or MIME type. Those exports load
 only when a file needs them.
 
-An "Attached files" list after the body names every file with its number of pages or the reason it
-was left out, and `report.appended` holds the same with each export's own notes. A file is left out
+A numbered "Attached files" list after the body names every file with its number of pages or the
+reason it was left out, and `report.appended` holds the same with each export's own notes. A file is left out
 when its kind is not printed, or it is password-protected, damaged or past a limit. Limits hold for the
 whole export, attached messages included, and can be set by passing an object: `maxFiles` (20),
-`maxFileBytes` (25 MiB), `maxTotalBytes` (100 MiB), `maxPages` (500) and `maxDepth` (3 messages
-within messages).
+`maxFileBytes` (25 MiB), `maxTotalBytes` (100 MiB), `maxPages` (500), `maxDepth` (3 messages within
+messages) and `maxTime` (60,000 ms for all files together; an attached PDF gets at most 10 seconds of
+it). The time is checked between files and while a PDF is read and copied; a Word, Excel or PowerPoint
+file that has been started is bounded by its size instead. The copied PDF files may add 256 MiB in all.
+
+A file may be small and still hold millions of paragraphs, so Office files are counted before they are
+opened, and refused as holding too much to print above:
+
+| Kind       | XML elements | Items                     | Characters |
+| ---------- | ------------ | ------------------------- | ---------- |
+| Word       | 500,000      | 60,000 paragraphs, cells  | 5 million  |
+| PowerPoint | 500,000      | 60,000 paragraphs, shapes | 500,000    |
+| Excel      | 1.5 million  | 500,000 cells and rows    | 50 million |
+
+An OpenDocument text, RTF or other file converted to Word is held to 20,000 items, and a binary `.xls`
+to 10 MiB. A Word file also stops while it is laid out once it passes the pages left.
+
+Names, addresses and other values of the message are printed as one line each: white space is
+collapsed, control characters and those that turn the direction of text are dropped, and a long value
+is cut with an ellipsis (a name at 200 characters, a field value at 1,000). The result and report keep
+the name as the message has it.
 
 An attached PDF is copied page by page, not redrawn. Scripts, actions, embedded files, links
 within the file, its own outline, tags and layer switches are left behind; web and mail links
-stay, form fields and notes keep their stored look but cannot be edited, and those without a
-stored look are counted in the notes. With `pdfA`, attached PDF files and any file that could not
+stay (an address over 2,048 bytes is dropped and counted), form fields and notes keep their stored
+look but cannot be edited, and those without a stored look are counted in the notes. A layer that
+starts hidden stays hidden. Pages that a damaged file lists but does not hold are counted, too. With `pdfA`, attached PDF files and any file that could not
 be written as PDF/A are left out. The joined file has not been checked with a PDF/A validator.
 
 Printing loads its parts on first use. When one cannot be loaded, the export rejects with an

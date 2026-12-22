@@ -15,7 +15,7 @@ const SIGNATURES: readonly [type: string, bytes: readonly number[]][] = [
 ];
 
 /** Base64 in pieces: one string grown by characters keeps many times its size in memory. */
-function base64(bytes: Uint8Array): string {
+export function encodeBase64Pieces(bytes: Uint8Array): string {
 	const pieces: string[] = [];
 	for (let at = 0; at < bytes.length; at += 49_152)
 		pieces.push(encodeBase64(bytes.subarray(at, at + 49_152)));
@@ -32,7 +32,7 @@ export class RtfPictures {
 		if (!type || bytes.length > MAX_PICTURE || this.#total + bytes.length > MAX_PICTURES)
 			return undefined;
 		this.#total += bytes.length;
-		return `<img src="data:image/${type};base64,${base64(bytes)}" alt="${alt}"${css && ` style="${css}"`}>`;
+		return `<img src="data:image/${type};base64,${encodeBase64Pieces(bytes)}" alt="${alt}"${css && ` style="${css}"`}>`;
 	}
 	/** The picture of a `\pict` group at its size on the page. */
 	read(group: RtfGroup): string {

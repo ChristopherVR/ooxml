@@ -3,7 +3,13 @@
 // its tables, boxes and backgrounds, scaled to the page width when it is wider.
 
 import type { AppendBudget } from './append-files';
-import { DEFAULT_LABELS, describeNotices, formatAddress, headerFields } from './header-fields';
+import {
+	DEFAULT_LABELS,
+	describeNotices,
+	formatAddress,
+	headerFields,
+	shownName,
+} from './header-fields';
 import { emailTextBlocks, readEmailHtml, type EmailBlock } from './html-flow';
 import type { EmailStyleSheet } from './html-style';
 import { layoutBlocks, MAX_FRAMED_BOXES, type LayoutContext } from './layout-blocks';
@@ -22,17 +28,26 @@ import { pageSize, PdfFlow, type PdfWriter } from './pdf-flow';
 import { onDemand } from './on-demand';
 import { PictureResolver } from './pictures';
 import { readEmailDrawings } from './svg-drawing';
+import { oneLine } from './trim';
 
 /** The narrowest a wide layout is scaled to, as a share of its width. */
 const MIN_SCALE = 0.3;
 
 export { formatSent } from './header-fields';
 
+/** What printing a message shares with the messages attached to it. */
+interface AttachedState {
+	budget?: AppendBudget;
+	depth: number;
+	/** Set to print again without the files, when they could not be joined to the message. */
+	failed?: EmailAppendedFile[];
+}
+
 export async function renderEmailPdf(
 	writer: PdfWriter,
 	message: EmailMessage,
 	options: EmailPdfOptions,
-	attached: { budget?: AppendBudget; depth: number } = { depth: 0 },
+	attached: AttachedState = { depth: 0 },
 ): Promise<EmailPdfResult> {
 	const { buildVectorPdf, pdfALevel, staticPdfFonts } = writer;
 	const size = pageSize(options);
@@ -56,9 +71,6 @@ export async function renderEmailPdf(
 	);
 	const omitted = new Map<string, string>();
 	const notes = new Set<string>(message.warnings);
-	const listed = message.attachments.filter((attachment) => !attachment.inline);
-
-	if (options.header !== false) printHeader(flow, message, options, fontSize);
 
 	let body: EmailPdfReport['body'] = 'none';
 	let blocks: EmailBlock[] = [];
@@ -94,16 +106,21 @@ export async function renderEmailPdf(
 		table: layoutTable,
 		intrinsic: (block) => intrinsic([block], context, (table) => tableIntrinsic(table, context)),
 	};
-	for (const slice of layoutBlocks(blocks, 0, flow.contentWidth / scale, 'FFFFFF', context))
-		flow.place(slice, scale);
+	const slices = layoutBlocks(blocks, 0, flow.contentWidth / scale, 'FFFFFF', context);
+	// The header above the body lists every file that the body does not show.
+	const shown = pictures.shown(slices, scale);
+	const listed = message.attachments.filter((attachment) => !shown.has(attachment));
+	if (options.header !== false) printHeader(flow, message, options, fontSize, listed);
+	for (const slice of slices) flow.place(slice, scale);
 	if (context.unframed) {
 		const layout = omitted.get('layout');
 		const note = `Boxes nested more than ${MAX_FRAMED_BOXES} deep are printed without backgrounds or borders.`;
 		omitted.set('layout', layout ? `${layout} ${note}` : note);
 	}
 
-	const appended =
-		options.appendAttachments && listed.length
+	const appended = attached.failed
+		? { files: attached.failed, parts: [] }
+		: options.appendAttachments && listed.length
 			? await appendListed(writer, listed, options, attached)
 			: undefined;
 	if (appended) printAppended(flow, appended.files, options, fontSize);
@@ -123,7 +140,7 @@ export async function renderEmailPdf(
 	const pages = flow.pages;
 	const level = pdfALevel(pages);
 	let bytes = buildVectorPdf(pages, {
-		...(message.subject && { title: message.subject }),
+		...(message.subject && { title: oneLine(message.subject, 1000) }),
 		...(message.from && { author: formatAddress(message.from) }),
 		...(options.pdfA && { pdfA: true, pdfALevel: level }),
 		...(options.date && { date: options.date }),
@@ -132,17 +149,21 @@ export async function renderEmailPdf(
 		notes.add('PDF/A needs every font embedded: pass `fonts` for the text families.');
 	if (appended?.parts.length) {
 		const { mergePdfs, openForMerge } = await onDemand(import('../pdf/merge'), 'The PDF joiner');
-		const unlimited = {
-			maxObjects: Infinity,
-			maxBytes: Infinity,
-			maxAnnotations: Infinity,
-			maxTime: Infinity,
-		};
-		const document = await openForMerge(bytes, { maxFileBytes: Infinity, maxPages: Infinity });
-		const own = { document, title: message.subject || 'Message' };
-		({ bytes } = await mergePdfs(
-			[own, ...appended.parts].map((part) => ({ ...part, limits: unlimited })),
-		));
+		// Each file was copied within its limits already.
+		const limits = { maxObjects: Infinity, maxBytes: Infinity, maxAnnotations: Infinity };
+		try {
+			const document = await openForMerge(bytes, { maxFileBytes: Infinity, maxPages: Infinity });
+			const own = { document, title: oneLine(message.subject, 200) || 'Message' };
+			({ bytes } = await mergePdfs([own, ...appended.parts].map((part) => ({ ...part, limits }))));
+		} catch {
+			const reason = 'the files could not be joined to the message';
+			const failed = appended.files.map(({ name, reason: own }) => ({
+				name,
+				pages: 0,
+				reason: own ?? reason,
+			}));
+			return renderEmailPdf(writer, message, options, { ...attached, failed });
+		}
 	}
 	const report: EmailPdfReport = {
 		pages: pages.length + (appended?.files.reduce((sum, file) => sum + file.pages, 0) ?? 0),
@@ -164,7 +185,7 @@ async function appendListed(
 	writer: PdfWriter,
 	listed: readonly EmailAttachment[],
 	options: EmailPdfOptions,
-	attached: { budget?: AppendBudget; depth: number },
+	attached: AttachedState,
 ) {
 	const { AppendBudget: Budget, appendFiles } = await onDemand(
 		import('./append-files'),
@@ -178,27 +199,47 @@ async function appendListed(
 	return appendFiles(listed, budget, options, writer, depth <= budget.maxDepth ? print : undefined);
 }
 
-/** The list of attached files: how many pages each adds, or why it is left out. */
+/**
+ * The list of attached files: a number, the name, and in a column of its own how many pages the
+ * file adds or why it is left out, so that no name can pass for the exporter's words.
+ */
 function printAppended(
 	flow: PdfFlow,
 	files: readonly EmailAppendedFile[],
 	options: EmailPdfOptions,
 	fontSize: number,
 ): void {
-	const print = (text: string, bold = false) => {
+	const lines = (text: string, width: number, bold = false) => {
 		const items: Item[] = [{ kind: 'text', run: { text, size: fontSize, ...(bold && { bold }) } }];
 		const bidi = bidiParagraph(flow, items, 'ltr');
-		for (const line of breakItems(flow, bidi.items, flow.contentWidth))
-			flow.place(lineSlice(bidi.order(line), 0, fontSize, 'FFFFFF'));
+		return breakItems(flow, bidi.items, width).map((line) => bidi.order(line));
 	};
 	flow.place({ height: fontSize, ops: [] });
-	print(options.labels?.appended ?? DEFAULT_LABELS.appended, true);
-	for (const { name, pages, reason, notes } of files)
-		print(
-			reason
-				? `${name}: not added, ${reason}.`
-				: `${name}: ${pages} page${pages === 1 ? '' : 's'}${notes ? ', with parts left out' : ''}.`,
-		);
+	const title = options.labels?.appended ?? DEFAULT_LABELS.appended;
+	for (const line of lines(title, flow.contentWidth, true))
+		flow.place(lineSlice(line, 0, fontSize, 'FFFFFF'));
+	const nameAt = fontSize * 2.5;
+	const statusAt = nameAt + (flow.contentWidth - nameAt) * 0.55;
+	files.forEach(({ name, pages, reason, notes }, index) => {
+		const status = reason
+			? `Not added: ${reason}.`
+			: `${pages} page${pages === 1 ? '' : 's'}${notes ? ', with parts left out' : ''}.`;
+		const columns = [
+			{ x: 0, lines: lines(`${index + 1}.`, nameAt) },
+			{ x: nameAt, lines: lines(shownName(name), statusAt - nameAt - fontSize) },
+			{ x: statusAt, lines: lines(status, flow.contentWidth - statusAt) },
+		];
+		for (let row = 0; columns.some((column) => row < column.lines.length); row++) {
+			const parts = columns.flatMap(({ x, lines: own }) => {
+				const line = own[row];
+				return line ? [lineSlice(line, x, fontSize, 'FFFFFF')] : [];
+			});
+			flow.place({
+				height: Math.max(...parts.map((part) => part.height)),
+				ops: parts.flatMap((part) => part.ops),
+			});
+		}
+	});
 }
 
 /** The heading, the thick rule and the label / value fields. */
@@ -207,6 +248,7 @@ function printHeader(
 	message: EmailMessage,
 	options: EmailPdfOptions,
 	fontSize: number,
+	listed: readonly EmailAttachment[],
 ): void {
 	/** The lines of a value, its right-to-left words in display order. */
 	const lines = (value: string, size: number, width: number, bold = false) => {
@@ -231,7 +273,7 @@ function printHeader(
 		),
 	);
 	const valueWidth = Math.max(flow.contentWidth - labelWidth, fontSize * 4);
-	for (const [label, value] of headerFields(message, options)) {
+	for (const [label, value] of headerFields(message, options, listed)) {
 		lines(value, fontSize, valueWidth).forEach((line, index) => {
 			const slice = lineSlice(line, labelWidth, fontSize, 'FFFFFF');
 			if (!index) {

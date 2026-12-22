@@ -51,16 +51,32 @@ export function parseEml(input: Uint8Array | ArrayBuffer, options: EmailReadOpti
 }
 
 /**
- * Read the S/MIME content an Outlook message keeps in its one attachment ([MS-OXOSMIME]): a whole
- * `multipart/signed` entity, or opaque signed or encrypted data. Its body and attachments join
+ * Read the S/MIME content an Outlook message keeps in an attachment ([MS-OXOSMIME]), its only one
+ * by the specification: a whole `multipart/signed` entity, or opaque signed or encrypted data. Its body and attachments join
  * `message`; a body found there replaces the one Outlook copied out of it.
  */
 export function readSmimeEntity(
-	bytes: Uint8Array,
 	message: EmailMessage,
+	outlookClass: string,
 	budget: EmailBudget,
 	depth: number,
 ): void {
+	const secure = /^IPM\..*\bSMIME\b/i.test(outlookClass);
+	const files = [...message.attachments];
+	const typed = files.filter(({ mimeType, name }) => smimeType(mimeType, name));
+	const only = secure && files.length === 1 ? files[0] : undefined;
+	const body = only ?? files.find(({ mimeType, name }) => smimeType(mimeType, name) === 'body');
+	for (const file of typed)
+		if (file !== body && readSmime(file.bytes).kind === 'encrypted')
+			addNotice(message, 'encrypted');
+	// The message says it is protected, but not by what: no attachment, or none of the right kind.
+	if (!body) return secure ? addNotice(message, 'unreadable') : undefined;
+	const { bytes } = body;
+	// Beside an ordinary body, such a file is only an attachment, which does not replace the body.
+	if (!secure && Object.keys(message.body).length) {
+		const encrypted = readSmime(bytes).kind === 'encrypted';
+		return addNotice(message, encrypted ? 'encrypted' : 'unreadable');
+	}
 	const context: Context = { source: '', budget, message, segments: [] };
 	const entity = bytes[0] === 0x30 ? undefined : latin1(bytes);
 	if (entity === undefined) walkSmime(context, bytes, depth, undefined);
@@ -94,6 +110,16 @@ function walkEntity(
 		depth,
 		group,
 	);
+}
+
+/**
+ * Whether a part is S/MIME data: the message itself (`body`), under its own type or, as some
+ * gateways send it, as `smime.p7m` of no particular type; or another `.p7m` file (`file`).
+ */
+function smimeType(mime: string, name: string): 'body' | 'file' | undefined {
+	if (/^application\/(?:x-)?pkcs7-mime$/.test(mime)) return 'body';
+	if (!/\.p7m$/i.test(name.slice(-8))) return undefined;
+	return mime === 'application/octet-stream' && /^smime\.p7m$/i.test(name) ? 'body' : 'file';
 }
 
 /** Walk what opaque S/MIME data holds, or note why it is not shown. */
@@ -264,7 +290,9 @@ function walkPart(
 		}
 	}
 	message.attachments.push(attachment);
-	if (/^application\/(?:x-)?pkcs7-mime$/.test(mime)) walkSmime(context, bytes, depth, group);
+	const smime = smimeType(mime, attachment.name);
+	if (smime === 'body') walkSmime(context, bytes, depth, group);
+	else if (smime && readSmime(bytes).kind === 'encrypted') addNotice(message, 'encrypted');
 }
 
 /** The byte ranges of a multipart body's parts, between its boundary delimiter lines. */

@@ -2,8 +2,9 @@
 
 import type { EmailCalendarEvent, EmailCalendarTime } from './calendar';
 import { describeAttendees, describeRepeats } from './calendar-text';
-import type { EmailAddress, EmailMessage } from './model';
+import type { EmailAddress, EmailAttachment, EmailMessage } from './model';
 import type { EmailPdfLabels } from './pdf-export';
+import { oneLine } from './trim';
 
 export const DEFAULT_LABELS: EmailPdfLabels = {
 	from: 'From:',
@@ -22,8 +23,18 @@ export const DEFAULT_LABELS: EmailPdfLabels = {
 	appended: 'Attached files',
 };
 
-export const formatAddress = ({ name, address }: EmailAddress): string =>
-	name && address && name !== address ? `${name} <${address}>` : (name ?? address ?? '');
+/** The most characters of a name, and of a longer value such as a subject, that are printed. */
+const MAX_NAME = 200;
+const MAX_VALUE = 1000;
+
+/** The name of an attached file as it is printed. */
+export const shownName = (name: string): string => oneLine(name, MAX_NAME) || 'unnamed';
+
+export function formatAddress(person: EmailAddress): string {
+	const name = oneLine(person.name ?? '', MAX_NAME);
+	const address = oneLine(person.address ?? '', 320);
+	return name && address && name !== address ? `${name} <${address}>` : name || address;
+}
 
 export function formatSent(date: Date, options: { locale?: string; timeZone?: string }): string {
 	try {
@@ -66,7 +77,7 @@ export function formatWhen(
 		else if (!!end.floating === !!start.floating && !!end.allDay === !!start.allDay)
 			text = formatter.formatRange(start.date, shown(end));
 		else text = `${formatter.format(start.date)} - ${format(end).format(shown(end))}`;
-		if (start.floating && start.zone) text += ` (${start.zone})`;
+		if (start.floating && start.zone) text += ` (${oneLine(start.zone, 64)})`;
 		return plainSpaces(text);
 	} catch {
 		return start.date.toISOString();
@@ -80,14 +91,28 @@ const NOTICES = {
 };
 
 /** What the page has to say about content that is not shown, or shown unchecked. */
-export function describeNotices({ notices = [] }: EmailMessage): string {
+export function describeNotices({ notices = [], calendar }: EmailMessage): string {
 	const objects = notices.filter((notice) => notice.kind === 'ole-object');
 	const text = notices.flatMap(({ kind }) => (kind === 'ole-object' ? [] : [NOTICES[kind]]));
 	if (objects.length)
 		text.push(
-			`Embedded objects are not shown: ${objects.map(({ name }) => name ?? 'unnamed').join('; ')}.`,
+			`Embedded objects are not shown: ${objects.map(({ name }) => shownName(name ?? '')).join('; ')}.`,
 		);
+	const more = calendar?.moreEvents;
+	if (more)
+		text.push(`The invitation holds ${more} more event${more === 1 ? '' : 's'}, not shown here.`);
 	return text.join(' ');
+}
+
+/** The time of a meeting, and the other one an attendee proposes. */
+function describeWhen(event: EmailCalendarEvent, options: HeaderOptions): string {
+	const when = formatWhen(event, options);
+	if (!event.proposed) return when;
+	const proposed = formatWhen(event.proposed, options);
+	const note = proposed
+		? `new time proposed: ${proposed}`
+		: 'a new time is proposed, not shown here';
+	return when ? `${when} (${note})` : note;
 }
 
 export interface HeaderOptions {
@@ -97,8 +122,15 @@ export interface HeaderOptions {
 	includeBcc?: boolean;
 }
 
-/** The header block's label and value pairs, in order, empty fields left out. */
-export function headerFields(message: EmailMessage, options: HeaderOptions): [string, string][] {
+/**
+ * The header block's label and value pairs, in order, empty fields left out. `listed` are the
+ * attachments that the body does not show.
+ */
+export function headerFields(
+	message: EmailMessage,
+	options: HeaderOptions,
+	listed: readonly EmailAttachment[] = message.attachments.filter(({ inline }) => !inline),
+): [string, string][] {
 	const labels = { ...DEFAULT_LABELS, ...options.labels };
 	const list = (addresses: readonly EmailAddress[]) => addresses.map(formatAddress).join('; ');
 	const authors = message.authors ?? (message.from ? [message.from] : []);
@@ -108,10 +140,13 @@ export function headerFields(message: EmailMessage, options: HeaderOptions): [st
 		[labels.to, list(message.to)],
 		[labels.cc, list(message.cc)],
 		[labels.bcc, options.includeBcc ? list(message.bcc) : ''],
-		[labels.subject, message.subject],
-		[labels.when, message.calendar ? formatWhen(message.calendar, options) : ''],
-		[labels.location, message.calendar?.location ?? ''],
-		[labels.repeats, message.calendar ? describeRepeats(message.calendar, options.locale) : ''],
+		[labels.subject, oneLine(message.subject, MAX_VALUE)],
+		[labels.when, message.calendar ? describeWhen(message.calendar, options) : ''],
+		[labels.location, oneLine(message.calendar?.location ?? '', MAX_VALUE)],
+		[
+			labels.repeats,
+			message.calendar ? oneLine(describeRepeats(message.calendar, options.locale), MAX_VALUE) : '',
+		],
 		[
 			labels.organizer,
 			message.calendar?.organizer ? formatAddress(message.calendar.organizer) : '',
@@ -126,13 +161,7 @@ export function headerFields(message: EmailMessage, options: HeaderOptions): [st
 					)
 				: '',
 		],
-		[
-			labels.attachments,
-			message.attachments
-				.filter((attachment) => !attachment.inline)
-				.map((attachment) => attachment.name)
-				.join('; '),
-		],
+		[labels.attachments, listed.map(({ name }) => shownName(name)).join('; ')],
 		[labels.note, describeNotices(message)],
 	];
 	return fields.filter(([, value]) => value);

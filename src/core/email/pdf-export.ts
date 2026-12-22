@@ -37,6 +37,11 @@ export interface EmailAppendOptions {
 	maxPages?: number;
 	/** How deep files attached to attached messages are followed; 3 by default. */
 	maxDepth?: number;
+	/**
+	 * How long files are printed and copied for, in milliseconds; 60,000 by default. A file being
+	 * printed when the time is up is finished; those after it are listed as left out.
+	 */
+	maxTime?: number;
 }
 
 /** What became of one attached file. */
@@ -115,7 +120,7 @@ export interface EmailPdfReport {
 export interface EmailPdfResult {
 	bytes: Uint8Array;
 	report: EmailPdfReport;
-	/** The listed attachments (not the inline pictures), for the caller to save or convert. */
+	/** The listed attachments (every one but the pictures the pages show), for the caller to save or convert. */
 	attachments: EmailAttachment[];
 }
 

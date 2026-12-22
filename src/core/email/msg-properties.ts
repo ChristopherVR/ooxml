@@ -4,6 +4,7 @@
 
 import type { Ole2DirectoryEntry, Ole2File } from '@christophervr/ole2/ole2-parser-types';
 import { codePageLabel, decodeText } from './charsets';
+import { trimEndOf } from './trim';
 
 const STREAM = 2;
 const PROPERTIES = '__PROPERTIES_VERSION1.0';
@@ -76,12 +77,11 @@ export class MsgProperties {
 	/** A string property, Unicode or 8-bit (decoded in the message's code page). */
 	string(id: number): string | undefined {
 		const unicode = this.#stream(`__SUBSTG1.0_${hex4(id)}${hex4(PT_UNICODE)}`);
-		if (unicode)
-			return new TextDecoder('utf-16le').decode(unicode).replace(/\0+$/, '') || undefined;
+		if (unicode) return trimEndOf(new TextDecoder('utf-16le').decode(unicode), '\0') || undefined;
 		const ansi = this.#stream(`__SUBSTG1.0_${hex4(id)}${hex4(PT_STRING8)}`);
 		if (!ansi) return undefined;
 		const label = codePageLabel(this.codePage ?? 0);
-		return decodeText(ansi, label).replace(/\0+$/, '') || undefined;
+		return trimEndOf(decodeText(ansi, label), '\0') || undefined;
 	}
 	/** A 32-bit integer (`PtypInteger32`) or boolean property. */
 	int(id: number): number | undefined {
