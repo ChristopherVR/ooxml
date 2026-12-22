@@ -1412,12 +1412,18 @@ export class VisioViewerElement extends BaseElement {
 			navigator.language
 		);
 	}
+	/**
+	 * The shared theme picks the Japanese, Korean and Chinese interface fonts by this attribute. The
+	 * constructor also localizes, and an element may not gain attributes there: it waits for the page.
+	 */
+	#markLanguage(): void {
+		if (this.isConnected) this.dataset.officeLanguage = normalizeVisioLocale(this.#locale());
+	}
 	#localizeRibbon(): void {
 		if (this.#disposed || !this.#overflow) return;
 		// Another language's dictionary loads on first use; the ribbon is translated again then.
 		const locale = normalizeVisioLocale(this.#locale());
-		// The shared theme picks the Japanese, Korean and Chinese interface fonts by it.
-		this.dataset.officeLanguage = locale;
+		this.#markLanguage();
 		if (!hasVisioRibbonStrings(locale))
 			void loadVisioRibbonStrings(locale).then(
 				() => this.#localizeRibbon(),
@@ -1444,6 +1450,7 @@ export class VisioViewerElement extends BaseElement {
 	connectedCallback(): void {
 		if (this.#disposed) return;
 		installOfficeUiThemeFor(this);
+		this.#markLanguage();
 		// Office Theme: the host's status-bar attribute wins; otherwise the choice saved in Options.
 		const savedTheme = readStatusBarTheme();
 		if (!this.hasAttribute('status-bar') && savedTheme) this.statusBar = savedTheme;
