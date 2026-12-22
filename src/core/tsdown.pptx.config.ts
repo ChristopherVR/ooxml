@@ -73,10 +73,12 @@ export default defineConfig({
 		'pptx/editor/render/collaboration-text-snapshot-positions':
 			'pptx/editor/render/collaboration-text-snapshot-positions.ts',
 		'pptx/editor/render/deck-save-encryption': 'pptx/editor/render/deck-save-encryption.ts',
+		'pptx/editor/render/effect-profile': 'pptx/editor/render/effect-profile.ts',
 		'pptx/editor/render/master-history': 'pptx/editor/render/master-history.ts',
 		'pptx/editor/render/editor-history': 'pptx/editor/render/editor-history.ts',
 		'pptx/editor/render/editor-mutations': 'pptx/editor/render/editor-mutations.ts',
 		'pptx/editor/render/element-locks': 'pptx/editor/render/element-locks.ts',
+		'pptx/editor/render/silhouette-filter': 'pptx/editor/render/silhouette-filter.ts',
 		'pptx/editor/render/vba-shape': 'pptx/editor/render/vba-shape.ts',
 		'pptx/editor/render/element-operations': 'pptx/editor/render/element-operations.ts',
 		'pptx/editor/render/element': 'pptx/editor/render/element.ts',
