@@ -6,6 +6,13 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.19.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.19.1) - 2026-12-22
+
+### Bug Fixes
+
+- **text:** Merge two people's changes by whole words ([f05371f](https://github.com/ChristopherVR/ooxml/commit/f05371ff1f08eb452963db53675eabab80777ba5))
+- **text:** Ask when both rewrote one phrase differently ([a37a2ad](https://github.com/ChristopherVR/ooxml/commit/a37a2ad1f48286154db4ec43b8e5c894ed614a14))
+
 ## [5.19.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.19.0) - 2026-12-22
 
 ### Features

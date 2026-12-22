@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.23.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.23.1) - 2026-12-22
+
+### Bug Fixes
+
+- **ui:** Leave the focus alone when a macro form is closed ([74311a7](https://github.com/ChristopherVR/ooxml/commit/74311a74cc3ee091c1cf5d368023ee7fd7eaea75))
+
 ## [2.23.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.23.0) - 2026-12-22
 
 ### Features
